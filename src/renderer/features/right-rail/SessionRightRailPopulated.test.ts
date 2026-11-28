@@ -4,11 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionDeviceStore } from '../../stores/sessionDeviceStore';
 import { SessionRightRail } from './SessionRightRail';
-import { readInvestigationArtifact } from './investigationPreviewActions';
 import type { AgentRunPresentation } from '@shared/types/agenticTrace';
 import type { CaptureReplayState } from '@shared/types/captureReplay';
 import type { InvestigationArtifactRow } from '@shared/types/trace';
-import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
+import type { InvestigationReadIpcResult, InvestigationReadRequest } from '@shared/types/renderdocInvestigation';
 
 const state = vi.hoisted(() => ({
   tracePresentation: null as AgentRunPresentation | null,
@@ -18,6 +17,11 @@ const state = vi.hoisted(() => ({
   receive: vi.fn(),
   recovery: null as import('@shared/types/captureReplay').CaptureRecoveryStatus | null,
   restoreRecovery: vi.fn(async () => null),
+  readInvestigation: vi.fn<(request: InvestigationReadRequest) => Promise<InvestigationReadIpcResult>>(async () => ({
+    ok: false,
+    status: 'error',
+    error: 'Artifact storage unavailable',
+  })),
 }));
 vi.mock('../../stores/workflowStore', () => ({
   useWorkflowStore: (select: (value: typeof state) => unknown) => select(state),
@@ -48,9 +52,10 @@ vi.mock('./useCapturePreview', () => ({
     error: false,
   }),
 }));
-vi.mock('./investigationPreviewActions', () => ({
-  readInvestigationArtifact: vi.fn(async () => ({ ok: false, status: 'error', error: 'Artifact storage unavailable' })),
-}));
+vi.mock('../../hooks/useElectronApi', () => {
+  const api = { investigation: { read: state.readInvestigation } };
+  return { useElectronApi: () => api };
+});
 
 const artifact: InvestigationArtifactRow = {
   artifactId: 'artifact-1',
@@ -233,7 +238,7 @@ describe('populated session rail', () => {
       act(() => root.unmount());
     }
   });
-  it('presents an incomplete typed report as seven readable sections without hiding its limits', async () => {
+  it('leads with the draft conclusion, shows the evidence limits and keeps source references in diagnostics', async () => {
     const reportRow: InvestigationArtifactRow = {
       ...artifact,
       kind: 'report',
@@ -280,7 +285,7 @@ describe('populated session rail', () => {
         },
       },
     };
-    vi.mocked(readInvestigationArtifact).mockResolvedValueOnce(payload);
+    state.readInvestigation.mockResolvedValueOnce(payload);
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
@@ -290,9 +295,10 @@ describe('populated session rail', () => {
       const preview = host.querySelector<HTMLButtonElement>('.right-rail-investigation-list button');
       await act(async () => preview!.click());
       const dialog = document.querySelector('[data-testid="investigation-preview"]');
-      expect(dialog?.querySelectorAll('.investigation-report section')).toHaveLength(7);
+      expect(dialog?.querySelector('.investigation-report section')?.textContent).toContain(
+        'Partial; no causal fix verified.',
+      );
       expect(dialog?.textContent).toContain('The root cause remains unknown.');
-      expect(dialog?.textContent).toContain('Partial; no causal fix verified.');
       expect(dialog?.textContent).toContain('No intervention or restored-state receipt.');
       const sections = [...(dialog?.querySelectorAll('.investigation-report section') ?? [])]
         .map((section) => section.textContent)
@@ -300,6 +306,7 @@ describe('populated session rail', () => {
       expect(sections).not.toMatch(/\b0\d\b|partial|ev-1248/);
       // Record ids leave through the copy action; none is printed in the report.
       expect(dialog?.textContent).not.toContain('ev-1248');
+      expect(dialog?.textContent).not.toContain('session://plans/example');
       expect(dialog?.querySelector('.investigation-report-copy-diagnostics')).not.toBeNull();
       act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
       expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
@@ -321,7 +328,7 @@ describe('populated session rail', () => {
       expect(row?.textContent).not.toContain('control.rightRail.artifacts.status.stale');
       const preview = row;
       await act(async () => preview!.click());
-      expect(readInvestigationArtifact).toHaveBeenCalledExactlyOnceWith({
+      expect(state.readInvestigation).toHaveBeenCalledExactlyOnceWith({
         sessionId: 'session',
         artifactId: artifact.artifactId,
         expectedHash: artifact.contentHash,

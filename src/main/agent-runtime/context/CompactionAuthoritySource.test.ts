@@ -47,6 +47,26 @@ beforeEach(() => {
   io.read.mockReturnValue({ hash: 'a'.repeat(64) });
 });
 describe('authoritative compaction checkpoint', () => {
+  it.each(['只读调查。', '最多替换两次。', '调查画面异常。'])(
+    'keeps the source of %s and the independent tool receipts recoverable at the signed checkpoint',
+    async (request) => {
+      const messages = [
+        { role: 'user' as const, content: request, timestamp: 1 },
+        {
+          role: 'toolResult' as const,
+          toolName: 'shell',
+          toolCallId: 'inspect',
+          timestamp: 2,
+          isError: false,
+          content: [{ type: 'text' as const, text: 'sample value 0.4' }],
+        },
+      ];
+      const ref = await saveCompactionAuthoritySource('session', messages);
+      const envelope = JSON.parse(io.write.mock.calls.at(-1)![2] as string);
+      expect(JSON.parse(envelope.chunks.join('')).journalMessages).toEqual(messages);
+      expect(() => verifyCompactionAuthoritySource('session', ref)).not.toThrow();
+    },
+  );
   it('archives competing synthetic cases and conditional negatives as recoverable source material', async () => {
     const source = { cases: investigationMethodCases, capsule: investigationMethodCapsule };
     const messages = [{ role: 'user' as const, content: JSON.stringify(source), timestamp: 1 }];

@@ -88,9 +88,9 @@ export const zhComposer = {
   'composer.permission.auto-review': '自动审查',
   'composer.permission.full-access': '完全访问',
   'composer.permission.custom': '自定义',
-  'composer.permission.defaultDesc': '常规工具和计划已授权的回放实验直接执行。需要额外权限时询问你。',
+  'composer.permission.defaultDesc': '常规工具和通过现场检查的可逆回放实验直接执行。需要额外权限时询问你。',
   'composer.permission.auto-reviewDesc':
-    '常规工具和计划已授权的回放实验通过宿主检查即执行。本机命令或 Python 需要审核时，由模型评估影响。需要人工授权时询问你。',
+    '常规工具和通过现场检查的可逆回放实验直接执行。本机命令或 Python 需要审核时，由模型评估影响。需要人工授权时询问你。',
   'composer.permission.full-accessDesc': '信任本机文件与命令。工具上限、受保护文件和明确的审批要求仍生效。',
   'composer.permission.customDesc': '按 设置 › 策略 中的可访问目录与命令规则执行',
   'composer.toolApprovalContext': '审批上下文',

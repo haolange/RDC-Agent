@@ -1,17 +1,13 @@
 import React from 'react';
 import { useI18n } from '../../i18n';
-import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
+import { CopyDiagnosticsButton } from '../CopyDiagnostics';
 import { Badge } from '../../ui/Badge';
 import type { ClaimRecord, InvestigationReport } from '@shared/types/renderdocInvestigation';
 
 const prefix = 'control.rightRail.artifacts.preview.report' as const;
 
-/**
- * The report reads as a document: what was asked, what was found, how it was checked, where it stops and what it
- * concludes. Each claim carries one verification label. Record ids, scope pairs and settlement states are not shown;
- * the copy-diagnostics button at the end carries them.
- */
-export const RightRailReportView: React.FC<{ report: InvestigationReport }> = ({ report }) => {
+/** Present the finding first and keep its source references with the diagnostics. */
+export const InvestigationReportView: React.FC<{ report: InvestigationReport }> = ({ report }) => {
   const { t } = useI18n();
   const contract = report.reportContract;
   const missing = t(`${prefix}.notRecorded`);
@@ -26,6 +22,7 @@ export const RightRailReportView: React.FC<{ report: InvestigationReport }> = ({
     [t(`${prefix}.evidenceIds`), report.evidenceIds],
     [t(`${prefix}.experimentIds`), report.experimentIds],
     [t(`${prefix}.artifactIds`), contract?.artifactIds ?? []],
+    [t(`${prefix}.references`), contract?.links ? [contract.links] : []],
     [t(`${prefix}.scope`), scopes],
     [t(`${prefix}.status`), contract?.status ? [contract.status] : []],
     [t(`${prefix}.candidateStatus`), contract?.candidateStatus ? [contract.candidateStatus] : []],
@@ -33,8 +30,10 @@ export const RightRailReportView: React.FC<{ report: InvestigationReport }> = ({
 
   return (
     <article className="investigation-report" aria-label={t(`${prefix}.title`)}>
-      <ReportSection title={t(`${prefix}.goal`)}>{text(report.summary)}</ReportSection>
-      <ReportSection title={t(`${prefix}.plan`)}>{text(contract?.links)}</ReportSection>
+      {contract?.conclusion && <ReportSection title={t(`${prefix}.conclusion`)}>{contract.conclusion}</ReportSection>}
+      {report.summary !== contract?.conclusion && (
+        <ReportSection title={t(`${prefix}.summary`)}>{text(report.summary)}</ReportSection>
+      )}
       <ReportSection title={t(debuggerMission ? `${prefix}.evidence` : `${prefix}.evidenceGeneral`)}>
         {text(contract?.evidence)}
       </ReportSection>
@@ -54,7 +53,6 @@ export const RightRailReportView: React.FC<{ report: InvestigationReport }> = ({
         {text(contract?.verification)}
       </ReportSection>
       <ReportSection title={t(`${prefix}.limits`)}>{text(contract?.limitations)}</ReportSection>
-      <ReportSection title={t(`${prefix}.conclusion`)}>{text(contract?.conclusion)}</ReportSection>
       <CopyDiagnosticsButton
         className="investigation-report-copy-diagnostics"
         facts={diagnostics.map(([label, values]) => ({ label, value: values.join(' · ') }))}

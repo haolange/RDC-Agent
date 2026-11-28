@@ -66,7 +66,7 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
         {expanded ? (
           <>
             {document.error ? <FailureAlert reason={document.error} contextKey="app.error.actionFailed" /> : null}
-            <PlanDocumentBody plan={plan} document={document} />
+            <PlanDocumentBody document={document} />
             <Button variant="ghost" size="sm" className="plan-reply-card__fold" onClick={() => setExpanded(false)}>
               {t('chat.planReplyCollapse')}
             </Button>

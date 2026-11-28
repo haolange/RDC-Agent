@@ -1165,6 +1165,20 @@ describe('RuntimeToolAssembly', () => {
     ).toThrow();
   });
 
+  it('accepts a live investigation plan without a grant and rejects retired submission fields', () => {
+    const tool = toolToDefinition(createAssembly().createPlanArtifactTool('sess-1'));
+    const plan = {
+      title: 'Investigation',
+      summary: ['Locate the first change'],
+      content: '## Work\nCompare the frame.',
+      captureScope: { inputIds: ['frame'], deviceId: 'device', comparisonGoal: 'Trace the symptom.' },
+    };
+    expect(toolValidator.validate(tool, plan)).toEqual(plan);
+    for (const extra of [{ authorizations: [] }, { observationOnlyReason: 'Read only.' }]) {
+      expect(() => toolValidator.validate(tool, { ...plan, ...extra })).toThrow();
+    }
+  });
+
   it('createPlanArtifactTool is a fail-closed stub', async () => {
     const assembly = createAssembly();
     const tool = assembly.createPlanArtifactTool('sess-1');

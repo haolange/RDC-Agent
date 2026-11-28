@@ -213,6 +213,29 @@ describe('completeProfileTurn kernel cancellation', () => {
     expect(messageOf(events.at(-1))).toMatchObject({ status: 'complete', content: 'Canonical final' });
   });
 
+  it('appends the domain-verified report link when the canonical reply omits it', async () => {
+    const report = { uri: 'session://investigation/records/result.json', hash: `sha256:${'c'.repeat(64)}` };
+    orchestrator.sendProfileMessage.mockImplementationOnce(async (turn) => {
+      turn.onTerminalContext({
+        messages: [],
+        executionIdentity: {},
+        status: 'complete',
+        completionReceipt: {
+          turnId: 'turn-1',
+          runtimePlanFingerprint: 'frozen-plan',
+          finalAnswerText: 'Partial findings.',
+          deliveredReport: report,
+        },
+      });
+      return 'tool commentary';
+    });
+    const { events, done } = runTurn();
+    await done;
+    const message = messageOf(events.at(-1));
+    expect(message?.content).toMatch(/^Partial findings\.\n\n\[[^\]]+\]\(/);
+    expect(message?.content).toContain(`(${report.uri}#${report.hash})`);
+  });
+
   it.each(['completed', 'partial', 'blocked'] as const)(
     'closes the approved execution on delivery, keeping it open when blocked: %s',
     async (disposition) => {

@@ -6,8 +6,8 @@
 
 Composer 暴露：`Default`、`Auto-review`、`Full access`、`Custom`。主进程 `AgentPermissionPolicy` 为权威，结合 profile 天花板、permission mode、workspace root、tool metadata、`CompiledPolicy`。可读根、可写根、允许/拒绝命令前缀只在 Custom 生效，在 Settings 的 Custom 规则中编辑；保存等待主进程确认，不乐观生效。
 
-- `Default`：例行 workspace 只读、已验证的例行原生回放操作及宿主确认由计划授权的可逆干预可自动执行。外部文件、网络和未获授权的变更按策略询问用户。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
-- `Auto-review`：宿主按确定性规则准入，例行原生操作和已获批准、可恢复的干预走规则。普通 shell 命令与 Python 等任意宿主代码才可送独立的模型审核；其它需要权限确认的动作询问用户。模型无法判断时弹一次绑定本次调用的人工批准卡。
+- `Default`：例行 workspace 只读、允许目录内新建取证文件及所属回放上通过现场检查的读取和可逆干预可直接执行。外部文件、网络和受限变更按策略询问用户。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
+- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令与 Python 需要自动审核时，独立的权限模型评估对宿主的实际影响。其它需要人工确认的动作询问用户。模型无法判断时弹一次绑定本次调用的人工批准卡。
 - `Full access`：显式信任本地文件与命令；仍受 primitive 硬约束（二进制/`.rdc`、realpath、灾难 shell、SSRF）。capture、Git 元数据、规范 Knowledge 与应用自有文件在任何挡位都不是写入目标；写入受保护的配置或凭据路径在 Full access 下仍需用户确认。
 - `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀；网络工具仍需审批。
 
@@ -70,7 +70,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 | `shellCommand` | 该参数的命令文本先过灾难硬拒绝与文件工具绕行检查（任何模式都先于权限求值），再按自定义拒绝/允许前缀、风险分析、工作区外路径与例行命令集分级；内置只有 `shell` 声明 |
 | `hostCode` | 任意宿主代码。`code_interpreter` 声明 Python 代码参数，进入模型审核时只发送实际代码及相关宿主上下文 |
 | `capture.nativeOperation` | 原生 RDC 操作（`shell.rdc`）交给注册的 RDC 操作策略判定，再取 policy 审批下限 |
-| `capture.replayLifecycle` | 改变 owning 回放的步骤（`rdc_probe` 的 `capture_select` / `capture_restore` / `capture_recover`）要求 `full` 天花板，按模式审批；自动审查时由准入事实判定，已批准计划的 `captureScope` 即其授权，回放此刻能否改变读获批 capture 控制器的 `readiness()` |
+| `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
 | `knowledgeRoots: 'read-access'` | 冻结的 Knowledge 读根并入本次调用的免审批读根 |
 
 原生回放的准入由宿主按实际操作合同计算。原生审批、审计和策略下限使用冻结目录内的 `rd.*` 操作名。目录搜索、查看和列举使用与执行结果一致的 `rdc_tool.tools.search`、`rdc_tool.tools.describe`、`rdc_tool.tools.list`。这些调用同时适用 `shell` 的通用策略约束。工具访问分类（`src/shared/constants/toolAccess.ts`）仍按配置声明的工具名。
@@ -200,11 +200,11 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 ### 自动审查
 
-用户批准计划时确定调查目标与结构化干预范围。宿主在实际调用时校验权限；独立 Verifier 核对调查证据。模型权限审核只处理任意宿主命令与代码的权限。
+用户批准调查目标、方法和交接。General 依原始请求、现场证据和实际工具选择下一项检查。宿主在实际调用时校验工具权限与现场条件，独立 Verifier 核对调查证据。
 
 | 关口 | 回答的问题 | 依据 |
 |---|---|---|
-| 计划批准（人） | 这次调查和其中的干预要不要做 | 计划正文与授权清单 |
+| 计划批准（人） | 是否按这份计划开始调查 | 用户请求、计划正文、Task 与声明式交接 |
 | 原生准入（宿主） | 具体回放动作是否合规、范围是否受控 | 冻结操作合同、归属、路径与宿主回执 |
 | 宿主命令审核（Auto-review） | 此次 shell 命令或 Python 的宿主影响是否符合用户意图 | 实际命令或代码、明确用户消息与宿主上下文 |
 | 独立审查员 | 证据是否支撑结论 | 原始证据，含图像 |
@@ -213,42 +213,33 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 1. 本回合同一动作（工具名与参数 sha256）此前被拒且事实未变，或曾被人工拒绝：按规则拒绝，不再送审。
 2. 任何宿主硬检查失败都按规则拒绝，指出失败项。显式 user floor 和宿主敏感路径仍需要单次人工批准。
-3. 冻结目录中可例行执行的原生动作和已获结构化授权的可逆干预，经规则核验即可执行。获批计划缺相应授权或固定目标不匹配时直接拒绝，修订须重新批准。无计划的直接干预也须通过宿主的可逆检查，并按当前权限模式处理。Default、Auto-review、Custom 逐次询问用户，Full access 仍受显式策略下限和路径保护约束。
+3. 在允许该工具的权限模式下，例行原生动作与通过现场检查的可逆干预直接执行。普通会话和 Mission 交接后的会话共用这条规则。工具身份、真实效果和显式策略下限决定是否弹卡，每次执行都要复核当前绑定与权限版本。
 4. 任意宿主命令或代码在需要自动审核时送模型；其余没有规则许可的动作需要人工批准。
 
-检查项是封闭枚举（`src/shared/constants/admissionChecks.ts`），每项带补救方：`agent` 是 Agent 能补上的事实，`host-or-user` 是宿主或用户的前置条件。拒绝以结构化工具结果返回：`AUTO_REVIEW_DENIED`、每个检查项及其补救方、出口（人工批准或调整权限模式）。
+检查项由 `src/shared/constants/admissionChecks.ts` 定义。`agent` 表示 Agent 可补齐事实，`host-or-user` 表示需要宿主或用户提供条件。工具结果保留拒绝来源、失败项和补救方式。宿主准入或执行前复核拒绝使用 `TOOL_PERMISSION_DENIED`，要先满足现场条件；自动审查拒绝使用 `AUTO_REVIEW_DENIED`，按实际决定给出可行出口。
 
 | 检查项 | 含义 | 补救方 |
 |---|---|---|
-| `authorized` | 用户授权该动作，包括有效的结构化计划授权 | host-or-user |
-| `target-matches` | 目标与授权一致 | host-or-user |
-| `effects-bounded` | 效果在授权范围内 | host-or-user |
+| `authorized` | 所申请的操作有相应许可 | host-or-user |
+| `target-matches` | 选择的 capture 在已确认的输入范围内 | host-or-user |
+| `effects-bounded` | 宿主命令的文件、进程或网络影响在授权范围内 | host-or-user |
 | `identity-current` | 现场身份有效、独占 owning 回放 | host-or-user |
 | `baseline-recorded` | 基线有效 | agent |
 | `source-bound` | 修改绑定所替换的源 | agent |
 | `rollback-available` | 冻结目录可以回滚 | host-or-user |
-| `prior-reverted` | 上一次批准的修改已撤回 | agent |
-| `instances-remaining` | 仍有授权次数 | host-or-user |
+| `prior-reverted` | 同一回放的前一次干预已撤销 | agent |
 
 **领域适配器**由 RDC 模块在启动时注册（`src/main/rdc/rdcAdmission.ts`），领域词汇只出现在适配器里：
 
 - 回放生命周期：
-  - 已批准计划的 `captureScope` 就是授权；`capture_select` 的输入还须在范围内。
-  - 回放此刻能否改变，读获批 capture 控制器的 `readiness()`，与执行层和 Capture 面板读的是同一个答案：lease 被隔离时只放行 `capture_recover`，其余一律按规则拒绝。
-  - 只有获批 General 的 owning 回合在 `full` 天花板下才能改变回放。
-  - 回到签名原位的 `capture_restore` 风险为 low。实际恢复准入仍由执行时的 `classifyRecovery` 判定。
-  - 没有获批计划或 capture 控制器时按规则拒绝。
+  - `capture_select` 要求目标在计划的 `captureScope` 内。回到本回合的签名入口只依赖所属现场和工具策略。
+  - owning General 的 `full` 天花板及控制器的 `readiness()` 同时生效。lease 被隔离时只可 `capture_recover`，由实际进程身份与 `classifyRecovery` 决定能否重建。
+  - `capture_restore` 风险为 low，宿主实测位置与签名入口一致才确认恢复。其他执行者及未获得回放控制器的操作按规则拒绝。
 - 可逆干预（如 shader 替换）：
-  - 本回合独占 owning 回放；同一 experimentId 在当前回放上有已签名的基线测量；操作合同声明源 hash 参数时，修改须绑定所替换源的 hash；冻结目录有可用回滚覆盖该效果。
-  - 授权项覆盖时，另查效果不超出授权、批准之后已签名的干预回执数低于上限，以及 `rollback-before-next` 下上一次修改已撤回。
-  - 目标在执行中才定位时，`targetCondition` 用人话描述要找的对象，调查步骤列首选查法和等价路径。宿主按结构化目标字段、回放归属、效果、次数及撤回条件准入。General 在用户指定的限制内选择查法，Verifier 核对证据能否定位这个对象。替换作用于此次回放中使用同一 shader 资源的绘制。
-
-**计划授权清单**：`plan_artifact.authorizations` 逐项声明冻结目录中的 intervention 操作、目标（`eventId`／`stage`／`shaderId`，各须等于动作参数）、效果类别、可逆性要求（`rollback-available` 或 `rollback-before-next`）和授权次数上限（1–16；是被授权的效果实例数，不是阶段配额）。
-
-- 计划门逐项核对它不超过静态策略：每个声明的执行目标都是 `full` 天花板；policy 允许原生操作；操作在冻结目录中、是 replay 范围的 intervention 且能力可用；授权的效果覆盖它的全部非例行效果；有可用回滚；目标字段是该操作的合法参数；计划同时声明 `captureScope`。任一不满足即以 `PLAN_AUTHORIZATION_INVALID` 拒绝整份计划并说明原因。若策略要求人工，仍按具体调用批准。
-- 授权项写入宿主生成的调查合同附录，随计划 hash 冻结；修订计划会清除 offer，授权随之失效。计数由宿主从持久的签名回执推导。
-- 计划授权在既有 profile、policy 与权限模式内生效，Default 复用已批准的结构化授权。计划门与计划阅读器列出次数、撤回办法和现场定位说明。
-- 使用回放的 Debugger 计划在提交时提出可逆干预，或把此次只读的具体依据写入用户可见的计划。尚待定位的目标可用现场选择条件表达。提交计划本身只供审阅，用户批准后执行。
+  - 执行回合独占当前 lease。本实验在同一回放上有已签名的基线测量，操作声明的源 hash 绑定到实际源，冻结目录中的撤销能力覆盖干预效果。
+  - 宿主核对同一回放上所有仍生效的干预。换实验名或换次序都须先撤销上一项。撤销操作仅匹配本会话在当前回放持有的实际替换。撤销后，下一次干预适用相同规则。
+  - 结案核对同一组回执。有活动替换时继续恢复。有可核验的撤销故障时，`partial` 或 `blocked` 记录恢复状态和用户仍需处理的事项。
+  - 用户原话中的只读、次数或指定对象，由执行 Agent 在交接与续跑时结合工具回执遵守。计划估算用于安排检查。宿主继续执行工具策略、回放与文件边界及既有资源预算。
 
 **模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求。
 

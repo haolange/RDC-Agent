@@ -73,59 +73,67 @@ const base = {
   projectId: id,
   turnId: id,
   operationId: id,
-  planUri: id,
-  planHash: hash,
+  planUri: id.nullable(),
+  planHash: hash.nullable(),
   recordedAt: z.number().int().nonnegative(),
 };
-const receiptSchema = z.discriminatedUnion('event', [
-  z.object({ ...base, event: z.literal('baseline'), original: point.nullable() }).strict(),
-  z.object({ ...base, event: z.literal('resolved'), baseline: reference, observed: point.nullable() }).strict(),
-  z
-    .object({
-      ...base,
-      event: z.literal('intent'),
-      original: point.nullable(),
-      from: point.nullable(),
-      destination: destination.nullable(),
-      recovery: recovery.optional(),
-    })
-    .strict(),
-  z
-    .object({ ...base, event: z.literal('daemon-stopped'), intent: reference, contextId: id, stopped: z.literal(true) })
-    .strict(),
-  z
-    .object({
-      ...base,
-      event: z.literal('transition'),
-      intent: reference,
-      from: point.nullable(),
-      to: point.nullable(),
-      previousFingerprint: fingerprint,
-      runtimeFingerprint: fingerprint,
-      daemonStopped: reference.optional(),
-      restored: z.boolean(),
-      lostWithProcess: lostWithProcess.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
-      event: z.literal('position-restored'),
-      intent: reference,
-      from: point,
-      to: point,
-      runtimeFingerprint: fingerprint,
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
-      event: z.literal('failed'),
-      intent: reference,
-      code: z.string().regex(/^[A-Z][A-Z0-9_]{0,127}$/),
-    })
-    .strict(),
-]);
+const receiptSchema = z
+  .discriminatedUnion('event', [
+    z.object({ ...base, event: z.literal('baseline'), original: point.nullable() }).strict(),
+    z.object({ ...base, event: z.literal('resolved'), baseline: reference, observed: point.nullable() }).strict(),
+    z
+      .object({
+        ...base,
+        event: z.literal('intent'),
+        original: point.nullable(),
+        from: point.nullable(),
+        destination: destination.nullable(),
+        recovery: recovery.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        ...base,
+        event: z.literal('daemon-stopped'),
+        intent: reference,
+        contextId: id,
+        stopped: z.literal(true),
+      })
+      .strict(),
+    z
+      .object({
+        ...base,
+        event: z.literal('transition'),
+        intent: reference,
+        from: point.nullable(),
+        to: point.nullable(),
+        previousFingerprint: fingerprint,
+        runtimeFingerprint: fingerprint,
+        daemonStopped: reference.optional(),
+        restored: z.boolean(),
+        lostWithProcess: lostWithProcess.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        ...base,
+        event: z.literal('position-restored'),
+        intent: reference,
+        from: point,
+        to: point,
+        runtimeFingerprint: fingerprint,
+      })
+      .strict(),
+    z
+      .object({
+        ...base,
+        event: z.literal('failed'),
+        intent: reference,
+        code: z.string().regex(/^[A-Z][A-Z0-9_]{0,127}$/),
+      })
+      .strict(),
+  ])
+  .refine((receipt) => (receipt.planUri === null) === (receipt.planHash === null), 'Plan URI and hash must be paired.');
 export type RdcLifecycleReceipt = z.infer<typeof receiptSchema>;
 export type RdcLifecyclePoint = z.infer<typeof point>;
 
@@ -276,12 +284,13 @@ export class RdcLifecycleReceipts {
     if (!outstanding.length) return null;
     const first = outstanding[0];
     const baseline = first.value;
-    // The chain spans every later turn of the same plan: a turn that adopts the record keeps signing under its own id.
+    // A plan may be continued in a later turn. A direct General turn has only its own signed chain.
     const relevant = values.filter(
       (item) =>
         item.value.recordedAt >= baseline.recordedAt &&
         item.value.planHash === baseline.planHash &&
-        item.value.planUri === baseline.planUri,
+        item.value.planUri === baseline.planUri &&
+        (baseline.planUri !== null || item.value.turnId === baseline.turnId),
     );
     const identities = new Map<string, { contextId: string; processIdentity: RdcProcessIdentity; stopped: boolean }>();
     const add = (snapshot: z.infer<typeof native> | null | undefined) => {

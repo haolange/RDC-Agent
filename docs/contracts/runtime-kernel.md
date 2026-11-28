@@ -329,7 +329,7 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 | `concurrency`（必填） | 并发类：`shared` 可与同组并行调用并发、取共享资源锁；`exclusive` 独占执行与资源锁；`orchestration-parallel` / `orchestration-serial` 只派发或等待，前者可并行、后者独占调度，二者都不取资源锁（委派出的效果自行取锁） |
 | `interaction` | 宿主代为发起的人工提问：`user-input`（`ask_user`）或 `plan-review`（`plan_artifact`，用户批准的结果结束规划回合） |
 | `presentation` | 结果呈现：`pinEvidence` 小于卸货阈值也保留证据 URI/hash；`keepErrorResults` 错误结果同样制品化；`deliversNativeFailure` 原生 RDC 失败的交付结果以证据制品返回 |
-| `capture` | 由已校验参数判定：`live` 触及实时回放、`requiresApprovedScope` 需要计划冻结的 capture scope、`recovers` 授权后取锁前 join 受影响子执行、`nativeOperation` 原生 RDC 操作（由注册的 RDC 操作策略授权）、`replayLifecycle` 返回改变 owning 回放的步骤（`capture_select` / `capture_restore` / `capture_recover`） |
+| `capture` | 已校验参数决定各项能力。`live` 触及实时回放，`recovers` 在授权后取锁前 join 受影响子执行，`nativeOperation` 由注册的 RDC 操作策略授权，`replayLifecycle` 标记改变 owning 回放的步骤（`capture_select` / `capture_restore` / `capture_recover`）。 |
 | `shellCommand` | 持有宿主 shell 命令文本的参数名：灾难硬拒绝、文件工具绕行检查、命令前缀规则、风险分析与例行命令集都作用于它 |
 | `knowledgeRoots` | `read-access` 把冻结 Knowledge 根并入本次临时可读根；`reference` 只在执行上下文传入供引用格式化 |
 | `dispatchesSubagent` / `activatesDeferredTools` | 每次调用预留一个 subagent 预算 / 成功结果激活其列出的 deferred 工具 |
@@ -466,8 +466,8 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 无内置 RDC toolchain。
 
 - Settings `tooling.rdcCli` 配对同安装捆绑 Python 与 `cli/run_cli.py`，`shell.rdc` 按冻结 catalog、权限和 owning lease 执行；`shell.command` 不得调用 RDC。
-- 获批 Mission 的实时 RDC 工作还须在计划中冻结 capture scope；缺少时允许离线工作和目录查询，不允许实时操作或委派 live lease。
-- `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning root turn 的 `accessCeiling === 'full'`（内置 General 为 full，其他 profile 取决于声明）；仅获批 General 的 `capture_select`、`capture_restore`、`capture_recover` 另要求 agentId 为 general，并还须通过当前 permission mode 与 mutation policy floor。
+- 访问当前会话的回放取决于冻结的工具身份、Profile、租约与运行时策略。切换 capture 或使用计划的恢复控制器时核对计划冻结的输入与设备。
+- `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning root turn 的 `accessCeiling === 'full'`（内置 General 为 full，其他 profile 取决于声明）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
 - 选择只接收批准的 inputId；路径、设备、context 和 lease 由主进程核验，不由模型填写。
 - 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。
 - 仓库不硬编码本机安装路径；Local + Android-origin capture 不得静默 fallback remote。
@@ -511,7 +511,7 @@ Plan 经 session artifact plans 类别版本化：同意前覆盖 `session://pla
 
 ### Harness、领域与上下文边界
 
-通用完成检查不按身份或 depth 推断 Big Loop。handoff Hook 只在人的动作下触发：批准计划门（`PlanApprovalTransaction`）或点声明续跑（`applyDeclaredHandoff`），模型与 runtime 不触发它。获批计划携带主进程生成的 Mission 合同，General 执行时继承领域完成校验；普通 General 对话不受垂直门禁影响。Checkpoint、实验回执和相关 Challenge 在领域服务校验；partial/blocked/cancelled 不提升报告。自然语言前缀不控制终态。
+通用完成检查不按身份或 depth 推断 Big Loop。handoff Hook 只由用户批准计划门（`PlanApprovalTransaction`）或点击声明续跑（`applyDeclaredHandoff`）触发。获批计划携带主进程生成的 Mission 合同，General 执行时继承领域完成校验。Checkpoint、实验回执和相关 Challenge 在领域服务校验。有调查成果的 partial 绑定本轮可打开的 draft Report，completed 则绑定满足完成条件的 ready Report。普通 General 与 Mission 交接都须结清各自回放上的干预。终态由声明和可核验记录决定。
 
 Compact 使用原始 Journal、Task/执行记录及应用层组装的领域记录，不由通用 compactor 猜测调查步骤。
 
@@ -544,7 +544,7 @@ Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`�
 
 - 准备记录实际 Profile 来源/hash、Skill、模型/推理与被审成果版本；独立审查须读取获授的当前成果。
 - 省略要求不代表历史记录已证明独立性。
-- `plan_artifact.authorizations` 声明计划批准的可逆干预，由计划门按静态策略校验后随调查合同冻结，见 [permissions.md](permissions.md)「自动审查」。
+- 调查计划保留用户目标、调查方法、用户明确限制及现场引用。执行 Agent 对照原话和回执遵守限制。每个原生工具的许可取自实际调用时的 Tool Policy，见[权限合同](permissions.md)。
 - `plan_artifact.requiredTaskIds` 从所属 TaskStore 生成目标、依赖与要求快照并纳入批准 hash；本规划回合创建的 Task 仍为 pending／blocked 时，必须显式传入必需 Task ID 或空数组，正文提及 Task 不自动建立绑定，也不把所有 Task 猜成必需。
 - 提交审阅前核对独立来源 Task 存在且不是审查任务自身，执行时仍核对实际成果版本。
 - 批准绑定不能通过修改 Task、换同义 Task 或旧结果削弱，改变义务须走原计划修订。

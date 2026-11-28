@@ -1,8 +1,8 @@
-import { PLAN_INVESTIGATION_HEADING } from '../types/planInvestigation';
 import { PLAN_TASK_REQUIREMENTS_HEADING } from '../types/taskExecution';
 
 /** Planner-written appendix holding the references only the executor needs. */
 export const PLAN_EXECUTION_REFERENCES_HEADING = '## Execution references';
+export const PLAN_INVESTIGATION_HEADING = '## Investigation execution contract';
 
 const APPENDIX_HEADINGS = [
   PLAN_EXECUTION_REFERENCES_HEADING,

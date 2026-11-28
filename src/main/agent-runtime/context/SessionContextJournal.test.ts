@@ -208,6 +208,19 @@ function entry(overrides: Partial<SessionContextTurnEntry> = {}): SessionContext
 }
 
 describe('SessionContextJournal v2', () => {
+  it.each(['只读调查。', '最多替换两次。', '调查画面异常。'])(
+    'restores the original request and the planning Agent’s estimate as distinct sources: %s',
+    (request) => {
+      const plan = '预计做四次检查。';
+      const user = { role: 'user' as const, content: request, timestamp: 1 };
+      const estimate = assistant([{ type: 'text', text: plan }]);
+      vi.spyOn(sessionContextStore, 'readSessionContextJournal').mockReturnValue([
+        entry({ agentId: 'debugger', messages: [user, estimate] }),
+      ]);
+      const restored = new SessionContextJournal().materialize('session-1', ['turn-1'], responsesPlan);
+      expect(restored.messages).toEqual([user, estimate]);
+    },
+  );
   it('replays an exact artifact only for the matching execution identity', () => {
     const exact = filterSessionContextMessageArtifacts(encryptedAssistant(), responsesPlan);
     expect(exact.replayed).toBe(1);

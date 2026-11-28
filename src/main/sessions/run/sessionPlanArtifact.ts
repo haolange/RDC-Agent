@@ -1,8 +1,6 @@
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import { PLAN_TASK_REQUIREMENTS_HEADING } from '@shared/types/taskExecution';
-import { PLAN_INVESTIGATION_HEADING } from '@shared/types/planInvestigation';
-import { splitPlanAppendix } from '@shared/utils/planAppendix';
+import { PLAN_INVESTIGATION_HEADING, splitPlanAppendix } from '@shared/utils/planAppendix';
 import { AppError } from '@shared/errors/appError';
 import { formatSessionArtifactUri, shortArtifactHash } from '../artifacts/sessionArtifactContract';
 import {
@@ -10,7 +8,8 @@ import {
   type SessionArtifactResolver,
   type SessionArtifactWriteResult,
 } from '../artifacts/SessionArtifactResolver';
-import { normalizeSha256 } from '../../runtime/contentHash';
+import { StorageSchemaError } from '../../runtime/storedDocument';
+import { normalizeSha256, sha256Hex } from '../../runtime/contentHash';
 import { renderInvestigationPlanContract, parseInvestigationPlanContract } from './investigationPlanContract';
 import { renderPlanTaskRequirements, parsePlanTaskRequirements } from './planTaskRequirements';
 import { assertReaderFacingPlan } from './planBodyContract';
@@ -80,7 +79,6 @@ export class PlanArtifactWriter {
   /** Reads and checks the live plan the person approved and names its frozen copy; nothing is written yet. */
   stageFrozenPlan(sessionId: string, expectedHash: string): StagedFrozenPlan {
     const { markdown, hash } = this.readMarkdown(sessionId, LIVE_PLAN_URI, expectedHash);
-    parseInvestigationPlanContract(markdown);
     const stamp = new Date().toISOString().replace(/[:.]/g, '');
     const uri = formatSessionArtifactUri('plans', `plan-${stamp}-${shortArtifactHash(hash)}.md`);
     return { uri, markdown, hash, taskRequirements: parsePlanTaskRequirements(markdown) };
@@ -98,17 +96,24 @@ export class PlanArtifactWriter {
     this.resolver.reconcileUsage(sessionId);
   }
 
-  readMarkdown(sessionId: string, uri: string, expectedHash: string): { markdown: string; hash: string; uri: string } {
+  readMarkdown(sessionId: string, uri: string, expectedHash: string) {
     const resolved = this.resolver.resolve(sessionId, uri);
     if (!fs.existsSync(resolved.absolutePath)) {
       throw new AppError('PLAN_NOT_FOUND', uri);
     }
     const bytes = fs.readFileSync(resolved.absolutePath);
-    const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+    const hash = sha256Hex(bytes);
     if (normalizeSha256(expectedHash) !== hash) {
       throw new AppError('PLAN_HASH_MISMATCH', 'sha256 does not match expectedHash.');
     }
-    return { markdown: bytes.toString('utf8'), hash, uri: resolved.uri };
+    const markdown = bytes.toString('utf8');
+    try {
+      return { markdown, investigation: parseInvestigationPlanContract(markdown), hash, uri: resolved.uri };
+    } catch (error) {
+      throw new StorageSchemaError(
+        `${resolved.absolutePath}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }
 

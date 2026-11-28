@@ -17,9 +17,7 @@ export function createTurnPermissionReview(run: AgentTurnRun): {
     turnId: turnHandle.turnId,
     agentId: input.agentId,
     accessCeiling: effectivePlan.accessCeiling,
-    approved: approvedExecution
-      ? { approvedAt: approvedExecution.offer.approvedAt, contract: approvedExecution.investigation }
-      : null,
+    captureScope: approvedExecution?.investigation?.captureScope ?? null,
     captureReadiness: () => turnHandle.captureControl?.readiness() ?? null,
   });
   const reviewPermission: PermissionReviewer = (action, signal) =>

@@ -3,6 +3,7 @@ import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { isSessionArtifactUri } from '@shared/types/sessionArtifact';
+import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { useI18n } from '../../i18n';
 import { Icon, type IconName } from '../../ui/Icon';
 import { normalizeAssistantMarkdown } from './normalizeAssistantMarkdown';
@@ -51,9 +52,12 @@ const CALLOUT_ICONS: Record<CalloutKind, IconName> = {
   caution: 'error',
 };
 
-/** Session artifacts and Windows paths survive the URL filter for images only; they resolve through the media channel. */
+/** Local destinations have distinct readers. Only a versioned Investigation record is a navigable session link. */
 const urlTransform: NonNullable<Options['urlTransform']> = (url, key) =>
-  key === 'src' && (isSessionArtifactUri(url) || /^[a-z]:[\\/]/i.test(url)) ? url : defaultUrlTransform(url);
+  (key === 'src' && (isSessionArtifactUri(url) || /^[a-z]:[\\/]/i.test(url))) ||
+  (key === 'href' && parseInvestigationRecordLink(url))
+    ? url
+    : defaultUrlTransform(url);
 
 type CodeElement = React.ReactElement<{ className?: string; children?: React.ReactNode }>;
 type PreNode = { children?: Array<{ tagName?: string; data?: { meta?: unknown } }> };

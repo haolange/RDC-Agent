@@ -226,9 +226,6 @@ export type TurnProducer = {
   join: () => Promise<void>;
 };
 
-export const APPROVED_CAPTURE_SCOPE_REQUIRED =
-  'APPROVED_CAPTURE_SCOPE_REQUIRED: This approved Mission has no frozen capture scope. Return to the Mission and submit plan_artifact.captureScope with the intended registered inputs and selected device for review before using live RDC.';
-
 export interface AbortAndJoinOptions {
   graceMs?: number;
   forceAfterMs?: number;
@@ -251,6 +248,8 @@ export class TurnHandle {
   taskPreparation: import('@shared/types/taskExecution').TaskExecutionPreparation | null = null;
   runtimeEpochs: import('../tasks/taskExecutionSchemas').TaskRuntimeEpoch[] = [];
   captureControl: import('./ApprovedCaptureController').ApprovedCaptureController | null = null;
+  /** Before the first live operation on an already-open replay, observe and sign the user's entry once. */
+  prepareCaptureControl: (() => Promise<void>) | null = null;
   /** Structured model-declared completion, populated only by turn_complete. */
   completionDeclaration: TurnCompletionDeclaration | null = null;
   /** Frozen domain preconditions checked before a completion declaration is recorded. */
@@ -259,8 +258,6 @@ export class TurnHandle {
   reviewCompletionDeclaration: ((declaration: TurnCompletionDeclaration) => Promise<string | undefined>) | null = null;
   /** This turn executes an approved plan and must not complete while delegated work remains active. */
   requiresApprovedGoalClosure = false;
-  /** A Mission without a reviewed capture scope may continue offline but cannot use live RDC. */
-  requiresApprovedCaptureScope = false;
   /** Current ordinary provider-loop budget, observed at the request boundary. */
   providerLoopBudget: { remaining: number; limit: number } | null = null;
 

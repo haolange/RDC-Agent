@@ -101,8 +101,6 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       requiredTaskIds?: string[];
       taskRevisions?: unknown[];
       captureScope?: unknown;
-      authorizations?: unknown[];
-      observationOnlyReason?: string;
     },
     { sessionId: string | null }
   > {
@@ -136,60 +134,11 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             additionalProperties: false,
             required: ['inputIds', 'deviceId', 'comparisonGoal'],
             description:
-              'For any planned live RDC work, including a single current capture and its recovery or restoration, list the intended registered project input IDs, the already selected replay device ID, and the investigation goal. Read these IDs from runtime_context.capturePlanning. The host verifies and freezes their content hashes for user review. Offline-only plans may omit this field.',
+              'For capture selection, name the registered inputs and device from runtime_context.capturePlanning and describe the comparison. The host freezes their hashes. General uses its owning lease to investigate the current capture and return to its entry.',
             properties: {
               inputIds: { type: 'array', minItems: 1, maxItems: 32, items: { type: 'string', minLength: 1 } },
               deviceId: { type: 'string', minLength: 1 },
               comparisonGoal: { type: 'string', minLength: 1, maxLength: 4000 },
-            },
-          },
-          observationOnlyReason: {
-            type: 'string',
-            minLength: 1,
-            maxLength: 1000,
-            description:
-              'For an observation-only Debugger capture plan, give the user’s observational goal or the verified capability limitation in the same words as the visible plan. For a cause investigation with a feasible bounded experiment, propose authorizations instead. A target to be located during execution can use targetCondition.',
-          },
-          authorizations: {
-            type: 'array',
-            minItems: 1,
-            maxItems: 16,
-            description:
-              'For each reversible tool, specify the capture scope, fixed target fields, effect, rollback and total uses. For a target located during replay, describe the intended object in targetCondition. Put proposed checks and equivalent alternatives in the investigation steps. General locates the object and the independent verifier checks the evidence.',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              required: ['operation', 'target', 'effect', 'reversibility', 'maxInstances'],
-              properties: {
-                operation: { type: 'string', minLength: 1 },
-                target: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    eventId: { type: 'integer', minimum: 0 },
-                    stage: {
-                      type: 'string',
-                      minLength: 1,
-                      description: "Exact stage value from the operation's catalog input schema.",
-                    },
-                    shaderId: { type: 'string', minLength: 1 },
-                  },
-                },
-                targetCondition: {
-                  type: 'string',
-                  minLength: 1,
-                  maxLength: 1000,
-                  description:
-                    'Describe the intended object in plain language. Put fixed identifiers in target and methods for finding the object in the plan steps.',
-                },
-                effect: {
-                  type: 'string',
-                  minLength: 1,
-                  description: "Exact intervention effect identifier from the operation's catalog effects.",
-                },
-                reversibility: { type: 'string', enum: ['rollback-available', 'rollback-before-next'] },
-                maxInstances: { type: 'integer', minimum: 1, maximum: 16 },
-              },
             },
           },
           taskRevisions: {

@@ -5,29 +5,29 @@ description: Compose an Investigation report as a View that must not raise Claim
 
 # Report Composition
 
-写调查报告时用这份方法。报告是调查记录的一个视图（kind 为 `report`），不是新的事实来源：它投影已有的 Claim、Evidence、Experiment 和 Challenge，不改数值、范围、验证等级和结论。
+报告（`kind=report`）投影当前 Claim、Evidence、Experiment 和 Challenge，保留原始数值、范围和验证等级。
 
 ## 结论怎样写
 
-报告和终答都按同一顺序：
+报告与终答同序：
 
-1. **结论**（`reportContract.conclusion`）：第一句写证据支持的最强结论，后面跟一个等级标签，取自结论所依 Claim 的 `verification`：`[Observed]`、`[Reconstructed]`、`[Differential-Supported]`、`[Replay-Counterfactual]`；未经验证的陈述标 `[Inferred]` 或 `[Unresolved]`。实验合格（定义见 $debugger-causal-method）时，结论写成因果，不加"支持""可能"之类的限定。一条结论一个标签，正文不再重复限定语。
+1. **结论**（`reportContract.conclusion`）：直接从核验过的主张写起。Debugger 写“哪项改动使哪里发生了什么变化”，Analyzer 写用户所问的关系，Optimizer 写测得的收益及条件。按来源标 `[Observed]`、`[Reconstructed]`、`[Differential-Supported]`、`[Replay-Counterfactual]`、`[Inferred]` 或 `[Unresolved]`。有可执行的方向就接着给出。
 2. **证据**（`evidence`）与**验证覆盖**（`verification`）：关键读数、实验前后、独立审查读过什么。
-3. **未知项与未覆盖的范围**（`limitations`）：单独成段。审查结果里标 `not_required` 的备注放在这里，不改结论措辞。
+3. **限制**（`limitations`）：只在影响用户选择下一步时交代一次。
 
-结论写到已有验证等级。只有定位时，首句明示已定位的现象和待证的根因。
+仅定位时写已找到的现象和位置。因果 Claim 尚待结算时，原始操作与读数仍可据实交付。
 
 ## 写作步骤
 
-1. 读一次 report schema，以及本周期已经确定的相关记录。不另造替代记录，不反复列举同一批未变的记录。
-2. Claim 存在当前 ClaimSet 的 `items` 里；`investigation_list(kind=claim)` 只列独立的 Claim，结果为空不代表 ClaimSet 没有 Claim。读当前 ClaimSet，投影相关成员，不复制成独立 Claim。
+1. 读 report schema 和本轮相关记录，核对最新审查实际看过的材料、结论和保留意见。
+2. 从当前 ClaimSet 的 `items` 和独立 Claim 中直接投影相关主张。
 3. 每条投影带非空的 `compactProvenance`，来源的 `claimId`、`epistemic`、`verification` 逐字一致，投影的认识等级不高于来源中最低的一条（`S-CLAIM-01`，`report-contract` hook 会检查）。版式只改布局、字体、图示和叙述。
 4. 用 `investigation_write` 写 `kind=report`。发布 ready 报告时 `reportContract` 带齐 `conclusion`、`evidence`、`verification`、`limitations`、`status`（只能是 `verified`／`conclusive`／`complete`）、`links`、`artifactIds`（非空）和 `candidateStatus`（`none`／`session-created`／`not-requested`）。
-5. 在 `turn_complete.evidenceRefs` 里写当前 ready 报告的 `contentUri` 和 `contentHash`；终答给用户可访问的报告链接和结论，内部编号和哈希不必写进正文。终检判定声明无效时，按反馈修正后再次声明。
+5. 把终答采用的证据和复审结果逐项与报告对照。结论、核验覆盖或限制有变化，就用 `supersedes` 更新报告，在 `links` 引用所据复审的 `resultRef`，保留仍成立的缺口。无变化沿用原版。在 `turn_complete.evidenceRefs` 引用交付版的 `contentUri` 和 `contentHash`，终答与该版一致。
 
-调查是 partial、inconclusive 或 blocked 时，报告保持 `draft`，写清缺的是哪项验证，声明 `partial` 或 `blocked`。写入失败时读错误和相关 schema，不重复同一组读取。
+有成果而未完成时写 `draft` 报告，给出证据和缺口，按实情声明 `partial` 或 `blocked`。尚无成果可直接说明阻碍。
 
-通用章节：Goal、Input、Environment、Capability、Plan、Task Timeline、Evidence、Claims、Experiments、Challenges、Limitations、Artifact Index。只有本回合确实创建了 Session Candidate 才提它；用户没有要求时不创建 Knowledge Candidate。
+通用章节：Goal、Input、Environment、Capability、Plan、Task Timeline、Evidence、Claims、Experiments、Challenges、Limitations、Artifact Index。只提本轮创建的 Session Candidate，按用户要求创建 Knowledge Candidate。
 
 ## 各 Mission 的章节
 

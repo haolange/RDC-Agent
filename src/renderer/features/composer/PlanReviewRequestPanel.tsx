@@ -6,7 +6,6 @@ import { IconButton } from '../../ui/IconButton';
 import { InlineError } from '../../ui/InlineError';
 import { FailureAlert } from '../../patterns/FailureAlert';
 import { HandoffActionRow } from '../../patterns/HandoffActionRow/HandoffActionRow';
-import { PlanAuthorizationList } from '../../patterns/PlanAuthorizationList/PlanAuthorizationList';
 import { cancelPlanReview } from '../../services/planReviewService';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { ComposerModelEffortControl, type ComposerModelSaveState } from './ComposerModelEffortControl';
@@ -106,7 +105,6 @@ export const PlanReviewRequestPanel: React.FC<{
         </IconButton>
       </div>
       <div className="composer-plan-review__body">
-        <PlanAuthorizationList authorizations={request.planReview.authorizations ?? []} />
         <HandoffActionRow
           presentation="decisions"
           options={request.planReview.handoffOptions}

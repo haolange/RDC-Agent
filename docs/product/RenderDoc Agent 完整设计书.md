@@ -231,7 +231,7 @@ Budget Violation → Cost Location → Limiting Mechanism
 
 ### 可验证性
 
-凡是涉及 Root Cause 或 Optimization Causality 的结论，必须通过下列手段验证，否则不标为因果已验证：
+Root Cause 或 Optimization Causality 通过与该主张范围相符的可逆干预、对照和复测验证。按对象和测量需要选择手段：
 
 - Differential；
 - Minimal Intervention；
@@ -840,7 +840,7 @@ Debugger 在规划阶段设计，General 在执行阶段按需调用 pass-analys
 
 1. User Goal；
 2. Mission 类型；
-3. 已知输入与批准范围（哪些 Capture、哪些设备、允许哪类实验）；
+3. 已知输入、Capture 与设备，以及用户明确给出的范围和限制；
 4. 初始事实，以及对象锚点的状态：用户确认、两条独立路径互相印证、仅候选，或尚未建立；
 5. 初始 Hypothesis 或分析方向；
 6. 建议的检查顺序；
@@ -978,7 +978,7 @@ Mission 读取 Checkpoint，重新检索 Knowledge
 | `cancelled` | 用户取消 |
 | `budget_paused` | 预算或期限耗尽，已写 Checkpoint，可在补充预算后继续 |
 
-`partial`、`blocked`、`budget_paused` 必须逐项列出未决工作：缺口是什么、试过什么、被什么阻止、什么条件下可以恢复。
+`partial`、`blocked`、`budget_paused` 必须逐项列出未决工作：缺口是什么、试过什么、被什么阻止、什么条件下可以恢复。有调查成果的 `partial` 通过 `investigation_write` 写一份 draft Report，终答链接到这份报告。报告保留已核验的局部结论、证据和待解决的问题。
 
 `completed` 的条件：必需覆盖完成；结论达到所声明的验证等级；没有开放的 Challenge（Challenge 只记录阻止结论按现措辞成立的缺口，不影响结论成立的审查备注进入交付的未知项）；交付写清结论、证据、验证覆盖与未决项；General 已写 Mission Checkpoint 与 ready Report，并将当前报告的 URI 和内容哈希附在完成声明中；回放现场已恢复到进入时的位置。
 
@@ -989,7 +989,7 @@ Mission 读取 Checkpoint，重新检索 Knowledge
 3. 审查完成：核查了指定内容，可以留下仍然开放的问题。
 4. 目标达到完成条件：即上面的 `completed`。
 
-完成一次实验不等于验证了 Root Cause。Verifier 完成审查并指出缺口，父任务不能把它当成已解决。模型没有调用工具就给出的终答，不算目标完成。
+General 分别结算实验、主张与任务。实验的恢复证据来自撤销后按原条件复测的结果；离场时回到会话入口另行核对。入口恢复故障影响交付状态，已保存的实验和审查按各自证据如实交付。
 
 ---
 
@@ -1590,7 +1590,7 @@ Tool 返回或视觉观察到的原始现象。
 
 ## 7.4 Root Cause 结构
 
-Debugger 的 Root Cause 应拆成：
+Debugger 的 Root Cause 按以下七项组织。每项填到证据覆盖的层次，未知项保留为 unknown。回放验证了哪项改动影响症状，即可据此给出回放内的修复方向；更深的设备或工程机制有自己的证据时再归因。
 
 ```text
 Trigger
@@ -1640,7 +1640,7 @@ Counterfactual:
 - Metrics；
 - Visual Validation；
 - Timing Protocol；
-- Result；
+- Result，`result.accepted` 记录是否达到原假说的预期或实验验收条件，`summary` 记录实际结果。Verifier 按待审 Claim 所指的实际结果核验；
 - Limitations；
 - Rollback；
 - World State。
@@ -2605,7 +2605,7 @@ Debugger 是 Mission：只读规划，交付 `plan.md`。下面三件事由 Debu
 
 规划不能只写"之后定位 Draw，再分析 Shader"，也不必为了填出精确 ID 先完成整场调查。只读能力能安全取得的范围应先取得，并带来源、精度和未知项交接；取不到时说明缺什么、哪项首批检查能取得它。规划阶段的探测能力是显式的只读闭集，需要扩大时修改工具与权限合同，不靠提示词扩权。执行阶段继承有效范围；因身份变化、证据不足或出现反证需要重验时说明理由。
 
-Debugger 计划的授权清单圈定实际可逆干预的操作、已知目标字段、效果、次数和撤回条件。对暂不确定的目标，正文说明怎样在回放中找到对象和核对归属。宿主依据结构化范围准入，General 执行并保存原始材料，Verifier 核对实际对象是否符合计划方法和证据。
+Debugger 计划说明需要区分哪些解释、预期会观察到什么，以及怎样在回放中定位待确认的对象。用户明确给出的只读、对象或次数限制随交接和 Task 续跑传给 General，由 General 对照原话与回执遵守。工具策略和现场检查通过后，General 可依新证据选择下一个可逆实验。Verifier 独立核对实际对象、对照和恢复结果。有效检查尚可执行时，局部结论通过后继续解决原问题。
 
 ---
 
@@ -2713,7 +2713,9 @@ First Bad Event 是写入目标区域的 Event 中，最早一个使被观察量
 
 ### 最小干预
 
-一次实验只改一个变量，改动范围尽量小（一个 Shader 分支、一个状态、一个绑定），并验证改动确实生效。实验顺序是 baseline → 干预 → 观察 → 撤销 → 确认回到 baseline。干预后异常消失且撤销后重现，因果成立；同时写明这个结论适用的范围。
+选择能区分解释的变量，验证实际生效的改动范围。按 baseline → 干预 → 观察 → 撤销 → 复测 baseline 留存五份签名回执。按所问现象比较目标与对照，保持采样条件一致。可逆干预使症状随预测改变、对照支持这一归因且经独立核验，就直接指出它对该回放造成的效果。联合干预的效果归于整组。
+
+补证针对会动摇这条主张的具体问题，例如已有记录显示同一时段还有另一项变更。对图像外观的验证以实际输出和区域为准，精确数值的主张核对对应读数。更深的机制、排他性或适用范围只有在需要回答这些问题时才扩大验证。
 
 ### 用户跳过澄清
 
@@ -2727,18 +2729,18 @@ First Bad Event 是写入目标区域的 Event 中，最早一个使被观察量
 
 - Symptom Anchor 已确立（用户确认或两条路径互相印证）；
 - First Bad Event 已定位；
-- Root Cause 已拆分；
-- 替代 Hypothesis 已处理；
-- 至少一个 Counterfactual：干预后结果恢复，撤销后回到 baseline；
+- Root Cause 给出回放内成立的原因与作用范围，其余层次按 7.4 标记；
+- 现有材料中能改变该归因的竞争解释已区分；
+- 至少一个 Counterfactual 使所问症状随预测改变，撤销后按同一条件复测回到 baseline；
 - Scope 明确；
 - Verifier 读过当前版本的原始证据，没有开放的 Challenge。
 
-交付的是回放内验证过的原因和修复方向，不是对项目源码的修改。
+先交付本次回放验证的原因，再给相应的修复方向。
 
 ### `partial`
 
 - 已定位错误范围，有强 Hypothesis，但 Backend 不支持充分的 Counterfactual；
-- 或多个机制仍无法区分，Evidence 不足；
+- 或现有 Evidence 仍无法区分会改变答案的机制；
 - 或锚点仍是"仅候选"。
 
 逐项给出未决工作和恢复条件（见 5.7）。
@@ -3840,7 +3842,7 @@ Visual Design Skill 只能改变：
 
 ## 14.4 报告可信度标识
 
-每个关键结论带一个短标签，正文不再重复限定语：一条结论一个标签，不写成段的免责说明。标签直接用 7.3 的 Verification Level，与结论所依 Claim 的 `verification` 一致：
+每个关键结论带一个 7.3 的验证等级标签。引用 Claim 的陈述沿用其 `verification`。因果 Claim 尚待结算时，也可以按 `Observed` 直接陈述原始证据记录的操作、读数和撤销结果。
 
 ```text
 Observed
@@ -3851,7 +3853,7 @@ Replay-Counterfactual
 
 这是产品自身能达到的四档，因果结论须为 Replay-Counterfactual。未经验证的陈述标 Inferred 或 Unresolved，由 Claim 类型与 Confidence 表达。
 
-报告和就地交付的第一句写证据支持的最强结论并带标签，随后是证据；未知项与未覆盖的范围单独成段，放在结论之后。不影响结论成立的审查备注写进未知项，不改结论的措辞。
+首句回答用户的问题，写清哪个对象、操作或关系已得到验证以及对处理问题的意义，随后给关键证据。补证和复审改变了结论或覆盖范围时，更新交付报告。影响用户决定的未知项与离场状态在结论之后交代。
 
 Optimizer 必须明确：
 
@@ -4321,7 +4323,7 @@ completedExperiments:
   - exp-01
   - exp-02
 openChallenges:
-  - chal-02：尚未排除编译器代码生成变化是唯一原因
+  - chal-02：仅重编译的对照也改变了目标读数，尚需区分重编译与变量改动的影响
 reasonForReplan: 原计划假设纹理解码失败，证据已将其排除
 currentWorldStateId: ws-restored-02
 criticalArtifactRefs:

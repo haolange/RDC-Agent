@@ -19,32 +19,27 @@ export interface AdmissionFact {
   basis: string;
 }
 
-/** `covered`: an approved authorization names this operation, so all facts holding admits it. */
+/** A covered operation is fully decided by the host's facts about its tool and execution context. */
 export interface AdmissionAssessment {
   coverage: 'covered' | 'uncovered';
   facts: AdmissionFact[];
 }
 
-/** What the approved plan of this execution froze for admission: when it was approved and its contract. */
-export interface ApprovedAdmissionScope {
-  approvedAt: number;
-  contract: InvestigationPlanContract | null;
-}
-
-/** The turn an action belongs to: identity, the approved plan, and the verified entry position on demand. */
 export interface AdmissionTurn {
   sessionId: string;
   projectId: string | null;
   turnId: string;
   agentId: string;
   accessCeiling: AgentAccessCeiling;
-  approved: ApprovedAdmissionScope | null;
+  captureScope: NonNullable<InvestigationPlanContract['captureScope']> | null;
   /** Whether the turn's approved capture can change now, or null when the turn owns no approved capture. */
   captureReadiness: () => CaptureReadiness | null;
 }
 
 export interface AdmissionRequest {
   decision: AgentPermissionDecision;
+  /** Checks another tool needed to complete the operation, such as its catalog rollback. */
+  isToolDenied?: (name: string) => boolean;
   toolCall: ToolCall;
   tool: AgentTool;
   executionContext?: ToolExecutionContext;
@@ -78,7 +73,7 @@ export function decideAdmission(
       failedChecks: [...new Set(failing.map((fact) => fact.check))],
       reason: failing.map((fact) => fact.basis).join(' '),
     });
-  if (requiresHostChecks && !assessment)
+  if (requiresHostChecks && (assessment?.coverage !== 'covered' || !assessment.facts.length))
     return ruleVerdict({
       verdict: 'deny',
       failedChecks: ['identity-current'],
@@ -88,7 +83,7 @@ export function decideAdmission(
     return ruleVerdict({
       verdict: 'allow',
       failedChecks: [],
-      reason: 'The approved plan covers this operation and every host check holds.',
+      reason: 'The tool is allowed and every host check holds.',
     });
   if (hostProgram) return { route: 'model' };
   if (!assessment && risk === 'low')

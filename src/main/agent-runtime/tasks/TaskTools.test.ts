@@ -21,6 +21,25 @@ function textOf(result: { content: Array<{ type: string; text?: string }> }): st
 }
 
 describe('TaskTools', () => {
+  it('keeps the user wording on a continued Task without converting a planning estimate to a resource limit', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    roots.push(dir);
+    const registry = new TaskRegistry(resolvingStore(dir));
+    const description = '用户说「最多替换两次」。预计另外取样四次。';
+    const task = await registry.createTask('Investigate', { description });
+    const update = createTaskTools(registry).find((tool) => tool.name === 'task_update')!;
+    await update.execute('start', { taskId: task.id, status: 'in_progress' });
+    await update.execute('wait', { taskId: task.id, status: 'blocked', statusReason: 'Wait for capture' });
+    await update.execute('resume', { taskId: task.id, status: 'in_progress' });
+    const reopened = new TaskRegistry(resolvingStore(dir));
+    const get = createTaskTools(reopened).find((tool) => tool.name === 'task_get')!;
+    expect(textOf(await get.execute('read-resumed', { taskId: task.id }))).toContain(description);
+    const resumed = await reopened.getTask(task.id);
+    expect(resumed?.description).toBe(description);
+    const execution = await registry.getExecution(resumed!.currentExecutionId!);
+    expect(execution?.generation).toBe(2);
+    expect(execution?.budget?.maxToolCalls).toBeUndefined();
+  });
   it('does not acknowledge a result without settling its execution', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
     roots.push(dir);

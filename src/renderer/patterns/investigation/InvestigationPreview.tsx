@@ -9,13 +9,14 @@ import { Badge } from '../../ui/Badge';
 import { Skeleton } from '../../ui/Skeleton';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { InlineError } from '../../ui/InlineError';
-import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
+import { CopyDiagnosticsButton } from '../CopyDiagnostics';
 import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
-import { RightRailReportView } from './RightRailReportView';
-import { readInvestigationArtifact } from './investigationPreviewActions';
+import { readInvestigationArtifact } from '../../services/investigationArtifacts';
+import { useElectronApi } from '../../hooks/useElectronApi';
+import { InvestigationReportView } from './InvestigationReportView';
 import type { InvestigationArtifactRow } from '@shared/types/trace';
-import './RightRailInvestigationPreview.css';
+import './InvestigationPreview.css';
 
 type PreviewStatus = 'empty' | 'loading' | 'ready' | 'degraded' | 'error' | 'hash-mismatch';
 
@@ -32,29 +33,22 @@ const recordText = (record: unknown): string => {
  * integrity check says so first and loudly. The id, hash, version time, load state and superseded record are not
  * shown; the copy-diagnostics button carries them.
  */
-export const RightRailInvestigationPreview: React.FC<{
+export const InvestigationPreview: React.FC<{
   sessionId: string;
-  row: InvestigationArtifactRow;
+  row: Pick<InvestigationArtifactRow, 'artifactId' | 'contentHash'> &
+    Partial<Pick<InvestigationArtifactRow, 'createdAt' | 'title' | 'degraded' | 'kind' | 'status'>>;
   onClose: () => void;
 }> = ({ sessionId, row, onClose }) => {
   const { t } = useI18n();
+  const api = useElectronApi();
   const read = useAsyncValue(
     row.contentHash ? JSON.stringify([sessionId, row.artifactId, row.contentHash]) : null,
-    async (): Promise<InvestigationReadIpcResult> => {
-      const payload = await readInvestigationArtifact({
+    () =>
+      readInvestigationArtifact(api, {
         sessionId,
         artifactId: row.artifactId,
         expectedHash: row.contentHash!,
-      });
-      return (
-        payload ?? {
-          ok: false,
-          status: 'error',
-          errorCode: 'INVESTIGATION_SESSION_DENIED',
-          error: 'investigation:read is unavailable',
-        }
-      );
-    },
+      }),
   );
   const result: InvestigationReadIpcResult | null =
     read.status === 'ready'
@@ -67,7 +61,14 @@ export const RightRailInvestigationPreview: React.FC<{
 
   const hash = result?.contentHash || row.contentHash;
   const manifest = result?.manifest;
-  const heading = manifest?.title || row.title || t(`control.rightRail.artifacts.kind.${row.kind}` as TranslationKey);
+  const heading =
+    manifest?.title ||
+    row.title ||
+    t(
+      row.kind
+        ? (`control.rightRail.artifacts.kind.${row.kind}` as TranslationKey)
+        : 'control.rightRail.artifacts.title',
+    );
   const recordStatus = manifest?.status ?? row.status;
   const integrityFailed = status === 'hash-mismatch' || status === 'degraded' || row.degraded;
   const statement = manifest?.kind === 'report' ? '' : recordText(result?.record);
@@ -79,13 +80,15 @@ export const RightRailInvestigationPreview: React.FC<{
       title={heading}
       onClose={onClose}
       closeLabel={t('control.rightRail.artifacts.preview.close')}
-      size={row.kind === 'report' ? 'lg' : 'md'}
+      size={(manifest?.kind ?? row.kind) === 'report' ? 'lg' : 'md'}
       dataTestId="investigation-preview"
       className="investigation-preview-content"
     >
-      <div className="investigation-preview-status">
-        <Badge variant="outline">{t(`control.rightRail.artifacts.status.${recordStatus}` as TranslationKey)}</Badge>
-      </div>
+      {recordStatus && (
+        <div className="investigation-preview-status">
+          <Badge variant="outline">{t(`control.rightRail.artifacts.status.${recordStatus}` as TranslationKey)}</Badge>
+        </div>
+      )}
       {integrityFailed ? (
         <InlineError data-testid="investigation-preview-integrity" detail={result?.error}>
           {t(
@@ -101,7 +104,7 @@ export const RightRailInvestigationPreview: React.FC<{
         <p className="investigation-preview-message">{t('control.rightRail.artifacts.preview.empty')}</p>
       ) : null}
       {result?.record && manifest?.kind === 'report' ? (
-        <RightRailReportView report={result.record as InvestigationReport} />
+        <InvestigationReportView report={result.record as InvestigationReport} />
       ) : null}
       {statement ? <p className="investigation-preview-statement">{statement}</p> : null}
       <CopyDiagnosticsButton
@@ -117,5 +120,3 @@ export const RightRailInvestigationPreview: React.FC<{
     </TaskDialog>
   );
 };
-
-export default RightRailInvestigationPreview;

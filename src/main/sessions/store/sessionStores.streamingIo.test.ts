@@ -104,6 +104,48 @@ function makeMessage(
 }
 
 describe('conversationHistoryStore streaming I/O', () => {
+  it('names the unchanged history file when a saved plan review has an unknown field', async () => {
+    const { projectWorkspaceStore, sessionRecordStore, conversationHistoryStore } = await import('./sessionStores');
+    await projectWorkspaceStore.initializeWorkspace();
+    const project = await projectWorkspaceStore.createProject(path.join(tempRoot, 'project-root'));
+    const session = sessionRecordStore.createSession(project.projectId, 'plan-history');
+    const file = conversationHistoryStore.getConversationPath(session.sessionId);
+    const planReview = {
+      planId: 'plan',
+      revision: 1,
+      title: 'Plan',
+      summary: ['Investigate'],
+      sections: [],
+      hash: 'a'.repeat(64),
+      uri: 'session://plans/plan.md',
+      status: 'awaiting',
+      handoffOptions: [{ agent: 'general', label: 'Execute' }],
+    } as const;
+    const message = makeMessage({
+      id: 'assistant',
+      sessionId: session.sessionId,
+      projectId: project.projectId,
+      content: '',
+    });
+    const stored = (review: unknown) =>
+      JSON.stringify({
+        ...message,
+        workTrace: {
+          status: 'complete',
+          updatedAt: 1,
+          blocks: [{ id: 'review', kind: 'plan_review', status: 'complete', toolCalls: [{ planReview: review }] }],
+        },
+      }) + '\n';
+    const original = stored({ ...planReview, authorizations: [] });
+    fs.writeFileSync(file, original);
+    expect(() => conversationHistoryStore.readConversationHistory(session.sessionId)).toThrowError(
+      expect.objectContaining({ code: 'STORAGE_SCHEMA', message: expect.stringContaining(file) }),
+    );
+    expect(fs.readFileSync(file, 'utf8')).toBe(original);
+    fs.writeFileSync(file, stored(planReview));
+    const messages = conversationHistoryStore.readConversationHistory(session.sessionId);
+    expect(messages[0]?.workTrace?.blocks[0]?.toolCalls[0]?.planReview).toEqual(planReview);
+  });
   it('writes deltas for streaming updates and compacts without full-snapshot amplification', async () => {
     const { projectWorkspaceStore, sessionRecordStore, conversationHistoryStore } = await import('./sessionStores');
     await projectWorkspaceStore.initializeWorkspace();

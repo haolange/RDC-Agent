@@ -31,7 +31,7 @@ export function debuggerCompletionGap(
     if (experiment.manifest.mission !== 'debugger')
       return `Experiment ${claim.experimentId} belongs to a different Mission.`;
     const exp = experiment.record as ExperimentRecord;
-    if (!exp.executionEvidence || exp.result?.accepted === false)
+    if (!exp.executionEvidence)
       return `Experiment ${exp.experimentId} must support the conclusion with signed execution evidence.`;
     const { baseline, variant } = exp.executionEvidence;
     const sourceEntries = (claim.compactProvenance ?? []).flatMap(({ sourceClaimId }) => {

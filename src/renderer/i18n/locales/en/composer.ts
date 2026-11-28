@@ -90,9 +90,9 @@ export const enComposer = {
   'composer.permission.full-access': 'Full access',
   'composer.permission.custom': 'Custom',
   'composer.permission.defaultDesc':
-    'Routine tools and replay experiments approved in the plan run directly. You decide actions that need extra permission.',
+    'Routine tools and reversible replay experiments run after host checks. You decide actions that need extra permission.',
   'composer.permission.auto-reviewDesc':
-    'Routine tools and replay experiments approved in the plan run after host checks. A model assesses local commands or Python when review is needed. Actions requiring your approval ask you.',
+    'Routine tools and reversible replay experiments run after host checks. A model assesses local commands or Python when review is needed. Actions requiring your approval ask you.',
   'composer.permission.full-accessDesc':
     'Trust local file and command access. Tool ceilings, protected files and explicit approval requirements still apply.',
   'composer.permission.customDesc': 'Follows the access roots and command rules in Settings › Policy.',

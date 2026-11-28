@@ -75,8 +75,6 @@ export type ReplayLifecycleStep = 'capture_select' | 'capture_restore' | 'captur
 export interface AgentToolCaptureAccess {
   /** The call reads or drives the live replay, so the approved capture controller must allow live access. */
   readonly live: (args: Record<string, unknown>) => boolean;
-  /** The call operates on the capture and needs a plan-frozen capture scope in an approved execution. */
-  readonly requiresApprovedScope: (args: Record<string, unknown>) => boolean;
   /** The call recovers a faulted capture: affected children are joined after authorization, before the resource claim. */
   readonly recovers?: (args: Record<string, unknown>) => boolean;
   /** The call runs a native RDC operation through the turn binding; the registered RDC operation policy authorizes it. */

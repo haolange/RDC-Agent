@@ -14,6 +14,7 @@ import { TokenizerService } from '../core/TokenizerService';
 import { isExplicitStructuredToolCallingRejection } from '../capabilities/RouteCapabilityResolver';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
+import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { RdcRecoveryBlockedError } from './RuntimeCaptureRecovery';
 import {
   turnCoordinator,
@@ -36,6 +37,7 @@ import {
   createMissionPlanningFeedback,
   createTerminalResponseGuard,
   installCompletionReadinessValidator,
+  recordTerminalReplayRestoration,
 } from './AgentTurnCompletionGuards';
 import { subscribeAgentTurnEvents, type AgentTurnOutput } from './AgentTurnSubscription';
 import { createTurnPermissionReview } from './TurnPermissionReview';
@@ -268,7 +270,7 @@ export class AgentTurnRunner {
     };
     const { runtimeTools, activeToolDefinitions, sharedEventContext } = this.bindTurnTools(run);
     const effectivePlan = preparedRuntime.effectivePlan;
-    await this.initializeApprovedCapture(run);
+    await this.prepareCaptureRestoration(run);
     const toolExecutor = this.createTurnToolExecutor(run, sharedEventContext, activeToolDefinitions);
     const promptCache = preparedRuntime.promptCache;
     const streamOptions: StreamOptions = {
@@ -334,16 +336,13 @@ export class AgentTurnRunner {
     };
   }
 
-  /** Approved-goal review, the approved capture scope requirement and the completion readiness validator. */
+  /** Approved-goal review, replay restoration and the completion readiness validator. */
   private installCompletionGuards(run: AgentTurnRun) {
     const { preparedRuntime, turnHandle, executionScopeId } = run;
     turnHandle.requiresApprovedGoalClosure = Boolean(preparedRuntime.approvedExecution);
     const approvedGoalContinuation = createApprovedGoalContinuation(turnHandle, executionScopeId);
     turnHandle.reviewCompletionDeclaration = (declaration) =>
       approvedGoalContinuation.reviewDeclaration(declaration, preparedRuntime.approvedExecution);
-    turnHandle.requiresApprovedCaptureScope = Boolean(
-      preparedRuntime.approvedExecution?.investigation && !preparedRuntime.approvedExecution.investigation.captureScope,
-    );
     const captureRestorationFeedback = createCaptureRestorationFeedback(run);
     installCompletionReadinessValidator(
       run,
@@ -481,38 +480,43 @@ export class AgentTurnRunner {
     };
   }
 
-  /** An approved plan with a frozen capture scope hands the owning General turn its capture controller. */
-  private async initializeApprovedCapture(run: AgentTurnRun): Promise<void> {
+  /** Only the owning General can move the replay. Capture its entry before the first such call, or a planned switch. */
+  private async prepareCaptureRestoration(run: AgentTurnRun): Promise<void> {
     const { input, preparedRuntime, turnHandle, executionScopeId } = run;
-    const approvedCapture = preparedRuntime.approvedExecution?.investigation?.captureScope;
-    if (!approvedCapture) return;
+    const plan = preparedRuntime.effectivePlan;
+    const approved = preparedRuntime.approvedExecution;
+    const captureScope = approved?.investigation?.captureScope;
+    const projectId = input.projectId ?? plan.projectId;
     if (
       !input.sessionId ||
-      !input.projectId ||
+      !projectId ||
       input.agentId !== GENERAL_AGENT_ID ||
-      !preparedRuntime.approvedExecution?.investigation
+      plan.accessCeiling !== 'full' ||
+      plan.excludeRdcLeaseTools ||
+      plan.delegationCapsule
     ) {
-      throw new AppError('RDC_CAPTURE_SCOPE_INVALID', 'approved capture work requires the owning General session.');
+      if (captureScope)
+        throw new AppError('RDC_CAPTURE_SCOPE_INVALID', 'approved capture work requires the owning General session.');
+      return;
     }
-    const approved = preparedRuntime.approvedExecution;
-    const host = createApprovedCaptureHost({
-      sessionId: executionScopeId,
-      projectId: input.projectId,
-      offer: approved.offer,
-      contract: approved.investigation!,
-      turn: turnHandle,
-    });
-    turnHandle.captureControl = new ApprovedCaptureController({
-      sessionId: executionScopeId,
-      projectId: input.projectId,
-      planUri: approved.offer.plan.uri,
-      planHash: approved.offer.plan.hash,
-      captureScope: approvedCapture,
-      turn: turnHandle,
-      host,
-    });
+    if (!captureScope && getRdcTurnBinding(plan)?.identity?.ownerSessionId !== executionScopeId) return;
+    const initialize = async () => {
+      const authority = { sessionId: executionScopeId, projectId, turn: turnHandle };
+      const control = new ApprovedCaptureController({
+        ...authority,
+        planUri: approved?.offer.plan.uri ?? null,
+        planHash: approved?.offer.plan.hash ?? null,
+        captureScope,
+        host: createApprovedCaptureHost({ ...authority, approved }),
+      });
+      await control.initialize();
+      turnHandle.captureControl = control;
+    };
+    let preparing: Promise<void> | undefined;
+    turnHandle.prepareCaptureControl = () => (preparing ??= initialize());
+    if (!captureScope) return;
     try {
-      await turnHandle.captureControl.initialize();
+      await turnHandle.prepareCaptureControl();
     } catch (error) {
       // A replay the host could not recover ends the turn before the model runs, under the recovery's own code.
       if (error instanceof AppError) throw new RdcRecoveryBlockedError(error.code, error.message);
@@ -558,6 +562,7 @@ export class AgentTurnRunner {
           preparedRuntime.approvedExecution?.investigation?.mission ??
           turnHandle.runtimePlan?.investigationMission ??
           undefined,
+        investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
         turnId: turnHandle.turnId,
         sessionId: executionScopeId,
         finalAnswerText: output.canonicalFinalAnswerText,
@@ -565,27 +570,15 @@ export class AgentTurnRunner {
         evidenceRefs: turnHandle.completionDeclaration?.evidenceRefs,
         budgetEvidence: completionBudgetEvidence(turnHandle),
       };
-      await this.deps.validateCompletion(completionInput);
-      if (turnHandle.captureControl) {
-        let restored = false;
-        try {
-          restored = await turnHandle.captureControl.recordTerminalRestoration(turnHandle.signal);
-        } catch (error) {
-          if (turnHandle.completionDeclaration?.disposition === 'completed') throw error;
-        }
-        if (!restored && turnHandle.completionDeclaration?.disposition === 'completed') {
-          throw new AppError(
-            'RDC_RESTORE_UNCONFIRMED',
-            'the original capture position has no verified terminal receipt.',
-          );
-        }
-      }
+      const deliveredReport = await this.deps.validateCompletion(completionInput);
+      await recordTerminalReplayRestoration(run);
       completionReceipt = {
         turnId: turnHandle.turnId,
         initialRuntimePlanFingerprint: effectivePlan.fingerprint,
         runtimePlanFingerprint: turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
         runtimeEpochs: structuredClone(turnHandle.runtimeEpochs),
         finalAnswerText: output.canonicalFinalAnswerText,
+        ...(deliveredReport ? { deliveredReport } : {}),
       };
       return output.responseText;
     } catch (error) {

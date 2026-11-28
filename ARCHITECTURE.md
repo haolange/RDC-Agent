@@ -110,7 +110,7 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
 
 显式 Provider 能力探测经主进程冻结 RequestPlan/凭据并使用 PromptPlan；批量任务只在内存中按账号与配置身份串行运行，可取消并等待请求释放。Fast 按实际 binding 的服务端证据判定，短请求不能独自证明隐式 Max 扩窗；窗口、输入预算、输出与压缩字段分别计算。证据、缓存与 UI 契约见 Provider 架构文档。
 
-计划授权区与 Composer 共用会话模型覆盖和回合参数：
+计划确认区与 Composer 共用会话模型覆盖和回合参数：
 
 - 进入计划审批不切换到执行目标 Agent 的默认模型；无覆盖时继续使用当前对话的有效模型。
 - 批准前，继承的模型与 Effort、Fast、Max 经既有接口一并保存到同一 SessionRecord，使交接后的新请求保持一致。保存中或保存失败时不能批准计划；授权交接等待最新保存，并核对当前选择的模型可执行性。
@@ -188,7 +188,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 ### 安全与信任
 
 - **Secret**：`safeStorage` 不可用则 fail-closed；secret 不进入 renderer / IPC 明文 / Trace / RequestPlan。
-- **自动审查**：例行原生操作和获批可逆干预由宿主按冻结目录、结构化范围和当前回执准入，Default 也复用已批准的授权。只有普通 shell 或 Python 才可进入独立、无工具的权限模型，判断实际宿主影响是否符合人明确给出的意图。模型判定 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与文件覆盖走人工批准；硬拒绝、profile、路径、租约与恢复约束覆盖所有模式。模型路由取自 Settings 并随回合冻结。细节见 [`docs/contracts/permissions.md`](docs/contracts/permissions.md)「自动审查」。
+- **自动审查**依据实际工具、当前权限模式和有效策略。Default 与 Auto-review 均直接执行通过宿主校验的例行原生操作和可逆干预。普通 shell 或 Python 需要自动审核时，由独立、无工具的权限模型判断文件、网络与进程影响。判定为 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与支持覆盖的既有文件按权限合同处理。硬拒绝、profile、路径、租约和恢复约束对所有模式有效。审核模型路由取自 Settings 并随回合冻结。见 [工具权限合同](docs/contracts/permissions.md)。
 - **IPC Zod**：全部 IPC handler 经 `parseIpcArgs`；非法 payload fail-closed；`approvalToken` 单次消费。
   - 反方向同样在边界校验一次：main 推送给 renderer 的每个事件在任何监听器之前按 `src/shared/renderer-api/eventPayloads.ts` 的通道 schema 检查，非法 payload 丢弃并记一条 renderer console 警告（只含通道与失败路径）。
   - 流式 `conversation:event` 与体量大的投影只校验信封。
@@ -637,17 +637,17 @@ Mission runtime allowlist：
 - Skill 发现：`tool_search` / `skills` / `skill_read`
 - Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general` 和 `knowledge-scout`）
 - 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）+ 只读 `rdc_probe`。
-  - 获批 Mission 使用实时 RDC 前，计划须冻结已登记的输入和设备，即使只使用当前一份 capture。缺少该合同时可继续离线工作和目录查询，但不能使用或委派 live lease，须经计划门修订。
-  - 具备冻结范围的 owning General 的 `captureRestoration` 是带签名回执引用的入口基线，实时位置仍须实际查询。
+  - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
+  - owning General 第一次操作当前回放前签名入口基线。跨 capture 计划在执行前签名。之后由 `captureRestoration` 返回该基线及回执，实时位置另行观察。
 
 **`rdc_probe`**：
 
 - 唯一执行路径：Settings `tooling.rdcCli` 指定的同安装捆绑 Python 与 `cli/run_cli.py`（lease 仅当前 session）。只读 action 编译为真实命令；获批 General 的 capture 生命周期复用主进程会话服务。应用 session ID 不作为 CLI replay ID；拥有者 daemon context 显式绑定。
-- 输入为 `enumerate` / `doctor` / `version` / `probe` / `preview_status`，以及获批拥有者的 `capture_select(inputId)` / `capture_restore` / `capture_recover`。
+- 输入为 `enumerate` / `doctor` / `version` / `probe` / `preview_status`，以及拥有者的 `capture_restore` / `capture_recover` 和按已冻结输入选择的 `capture_select(inputId)`。
   - 模型不提供路径或 context ID。
   - `probe` 仅允许共享闭集内的只读查询（`context_status`、`resource_list`、`event_list`、`event_search`、`event_show`、`pipeline_show`、`vfs_ls`、`vfs_cat`），不接受任意 argv；`event_list` 按 `offset/limit` 分页，`event_search` 按名称、ActionFlags 与事件范围过滤。
 - 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`rdc_probe` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
-- capture 切换与恢复要经过当前权限和 policy、批准的输入与设备、资源释放、身份重准备及签名回执；只读 Mission 不获得这些生命周期权限。
+- capture 切换核验冻结的输入与设备，入口恢复核验签名位置。两者均检查当前权限和 policy、现场身份及回执；只读 Mission 仅可探测。
 - Agent 的 `capture_recover` 与 Capture 面板共用 `classifyRecovery`（keep / rebuild / quarantined）。它只读 `context status`，按身份链与签名回执里的次数预算判断。任何权限模式下，一次工具调用使获批回放进入隔离时，宿主在返回工具结果前尝试恢复。成功时返回恢复回执并要求重新取基线，受阻时把具体原因与可用出口交给 Agent，回合继续。见 `docs/architecture/rdc-runtime.md`「身份链恢复」。
 - General 需要 Live RDC mutate（shader replace、replay variant、timing experiment apply）时走 `shell` + Settings action，且必须持有 exclusive lease。
 
@@ -790,8 +790,8 @@ Task 可通过通用 `executionRequirements` 声明必要的执行方式、必�
 - 审批授权来自 main-owned PlanReviewProjection 与运行时 reviewId，以持久 plan-state/历史/文件证明来源，不依赖仍存活的 Promise 或历史 streaming。
 - 正常、重开和重启恢复共用决定链，不自动执行或复活旧回合；活跃反馈返回原循环，恢复反馈是携带已核验计划引用的新用户规划请求。恢复边界见 session-projection 契约。
 
-计划批准给出调查的结构化干预范围：
+计划确认冻结调查目标、Task 义务与声明式交接。跨 capture 选择使用计划记录的现场身份，恢复使用宿主签名的入口。
 
-- 计划用 `plan_artifact.authorizations` 列出要用户批准的可逆干预；计划门按 profile 天花板、policy、冻结目录与 `captureScope` 校验，不合格整份退回。授权项随计划 hash 冻结，修订即失效，计划卡用人话列出它们。
-- 计划写待定目标的定位方法；执行回合按可核验的结构化字段、回放归属和回执准入。计划范围外的干预由用户修订计划批准；宿主影响的权限模型只评估任意本地命令或代码。
-- General 执行原生取证并保留实验回执。独立 Verifier 核对原始观察、实际目标与主张是否成立；证据尚不够区分解释时由 Generator 提出下一项检查。
+- 计划正文写候选解释、区分方法、成功条件和用户原话中的限制。执行时才可定位的对象写明定位办法。General 直接进入或由 Mission 交接时，同一现场、工具和策略得到同一干预权限。
+- Agent 在交接、压缩和 Task 续跑中保留用户明确提出的边界，并用实际回执核对执行。计划里的工作量估算只供安排步骤。RDC 工具在调用时检查可逆干预的宿主条件。
+- General 操作回放并保留实验回执。Generator 根据未解决的问题提出下一项区分检查，Verifier 独立核对实际对象、原始观察与主张。部分交付含有调查成果时，General 写出可打开的草稿报告。

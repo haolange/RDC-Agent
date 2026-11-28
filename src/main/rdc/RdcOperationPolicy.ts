@@ -22,6 +22,7 @@ const allowedEffects = new Set([
   'shader_replacement',
 ]);
 const scopes = new Set(['global', 'context', 'replay', 'capture']);
+const routineReplayEffects = new Set(['replay_position', 'replay_position_temporary', 'artifact_write']);
 const identityKey =
   /^(session_?id|context_?id|daemon_?context|target_?context_?id|owner_?session_?id|owner_?lease_?id|runtime_?owner|remote_?id|capture_?file_?id)$/i;
 export const isMainOwnedRdcIdentityKey = (key: string): boolean => identityKey.test(key);
@@ -30,7 +31,12 @@ function denied(message: string): never {
 }
 
 /** Same ownership check before approval and immediately before native execution. */
-export function assertRdcBindingOwnership(context?: ToolExecutionContext) {
+export function assertRdcBindingOwnership(
+  context?: Pick<
+    ToolExecutionContext,
+    'sessionId' | 'projectId' | 'turnId' | 'accessCeiling' | 'excludeRdcLeaseTools' | 'rdcBinding'
+  >,
+) {
   if (
     !context ||
     !allowsNativeRdcExecution(context) ||
@@ -121,6 +127,25 @@ export function rdcToolRisk(definition: RdcOperationDefinition): 'low' | 'medium
   if (!rdcOperationCapability(definition).available) return 'high';
   if (definition.evidence_kind === 'intervention' || definition.effects.includes('context_metadata')) return 'medium';
   return 'low';
+}
+
+/** A reversible intervention needs a rollback on the same replay that undoes precisely its non-routine effects. */
+export function revertsIntervention(rollback: RdcOperationDefinition, change: RdcOperationDefinition): boolean {
+  if (
+    change.scope !== 'replay' ||
+    change.evidence_kind !== 'intervention' ||
+    rollback.scope !== 'replay' ||
+    rollback.evidence_kind !== 'rollback' ||
+    !rdcOperationCapability(rollback).available
+  )
+    return false;
+  const changes = change.effects.filter((effect) => !routineReplayEffects.has(effect));
+  const restores = rollback.effects.filter((effect) => !routineReplayEffects.has(effect));
+  return (
+    changes.length > 0 &&
+    changes.every((effect) => restores.includes(effect)) &&
+    restores.every((effect) => changes.includes(effect))
+  );
 }
 
 export function rdcCapabilityPolicy() {

@@ -59,7 +59,7 @@ describe('turn admission memory', () => {
     turnId: 'turn',
     agentId: 'general',
     accessCeiling: 'full',
-    approved: null,
+    captureScope: null,
     captureReadiness: () => null,
   });
   const request = {

@@ -148,7 +148,7 @@ beforeEach(() => {
   mock.permission.mockReturnValue({ revision: 1, mode: 'full-access' });
   mock.active.mockResolvedValue([]);
   mock.entries.mockReturnValue([]);
-  mock.readPlan.mockReturnValue({ markdown: 'plan' });
+  mock.readPlan.mockReturnValue({ investigation: contract });
   mock.parsePlan.mockReturnValue(contract);
   mock.open.mockResolvedValue(undefined);
   mock.close.mockResolvedValue(true);
@@ -244,7 +244,15 @@ function fixture() {
   const binding = freezeRdcTurnBinding(cli, [], lease);
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
   setRdcInteractionLock('s', 't', true);
-  return { host: createApprovedCaptureHost({ sessionId: 's', projectId: 'p', offer, contract, turn }), binding };
+  return {
+    host: createApprovedCaptureHost({
+      sessionId: 's',
+      projectId: 'p',
+      approved: { offer, investigation: contract },
+      turn,
+    }),
+    binding,
+  };
 }
 
 it('verifies the registered bytes, device, projection and native snapshot before a capture change', async () => {

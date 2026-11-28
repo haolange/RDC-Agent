@@ -490,7 +490,7 @@ export class ConversationHistoryStore {
       .sort((left, right) => left.createdAt - right.createdAt)
       .map((message) => ({
         ...message,
-        ...readStoredWorkTrace(message.workTrace ?? null),
+        ...readStoredWorkTrace(message.workTrace ?? null, filePath),
       }));
 
     return { messages, rawRecordCount: result.records.length };

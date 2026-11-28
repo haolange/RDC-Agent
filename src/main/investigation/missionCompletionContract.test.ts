@@ -18,6 +18,8 @@ import {
   writeDraft,
   writeReadyReport,
 } from '../testing/investigationTestFixtures';
+import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { executionReceiptFixtures } from '../testing/investigationExecutionFixtures';
 import { InvestigationError } from './investigationErrors';
 import { debuggerCompletionGap } from './debuggerCompletion';
 import {
@@ -62,6 +64,88 @@ const reportRef = (report: { contentUri: string; contentHash: string }) => ({
 });
 
 describe('missionCompletionContract', () => {
+  it('requires a draft after an actual measurement even before the model wraps it in an investigation record', () => {
+    const { resolver, service } = createInvestigationHarness();
+    const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+    const measurement = executionReceiptFixtures(SESSION_ID, 'timing')[0]!;
+    const ref = receipts.write(measurement);
+    const input = {
+      profileId: 'general',
+      completionContract: 'investigation-report' as const,
+      investigationMission: 'optimizer' as const,
+      sessionId: SESSION_ID,
+      investigationStartedAt: measurement.startedAt,
+      disposition: 'partial' as const,
+      service,
+    };
+    expect(() => enforceMissionTurnReadiness(input)).toThrow(/draft report/);
+    const next = { ...input, investigationStartedAt: measurement.completedAt + 1 };
+    expect(() => enforceMissionTurnReadiness(next)).not.toThrow();
+    expect(() =>
+      enforceMissionTurnReadiness({ ...next, evidenceRefs: [{ uri: ref.uri, hash: ref.expectedHash }] }),
+    ).toThrow(/draft report/);
+  });
+  it('delivers a current draft for partial findings and permits an early stop without findings', () => {
+    const { resolver, service } = createInvestigationHarness();
+    const input = {
+      profileId: 'general',
+      completionContract: 'investigation-report' as const,
+      investigationMission: 'analyzer' as const,
+      investigationStartedAt: Date.parse('2026-09-01T00:00:00Z'),
+      sessionId: SESSION_ID,
+      disposition: 'partial' as const,
+      finalAnswerText: 'The producer pass is known. The inputs could not all be observed.',
+      service,
+    };
+    writeDraft(service, 'world_state', baselineWorld('baseline'), { mission: 'analyzer' });
+    expect(enforceMissionTurnCompletion(input)).toBeUndefined();
+    const evidence = writeDraft(service, 'evidence', evidenceOf('baseline', seedNote(resolver)), {
+      mission: 'analyzer',
+    });
+    const earlyNextCycle = { ...input, investigationStartedAt: input.investigationStartedAt + 1 };
+    expect(enforceMissionTurnCompletion(earlyNextCycle)).toBeUndefined();
+    expect(() => enforceMissionTurnReadiness(input)).toThrow(/investigation_write/);
+    expect(() =>
+      writeDraft(service, 'report', sampleReport({ mission: 'analyzer', claims: [] }), {
+        mission: 'analyzer',
+        artifactId: 'not/an-opaque-id',
+      }),
+    ).toThrow(/opaque investigation id/);
+    expect(() => enforceMissionTurnCompletion({ ...input, evidenceRefs: [reportRef(evidence)] })).toThrow(
+      /draft report/,
+    );
+    const report = writeDraft(service, 'report', sampleReport({ mission: 'analyzer', claims: [] }), {
+      mission: 'analyzer',
+    });
+    const refs = { ...input, evidenceRefs: [reportRef(report)] };
+    expect(() => enforceMissionTurnReadiness(refs)).not.toThrow();
+    expect(enforceMissionTurnCompletion(refs)).toEqual(reportRef(report));
+    expect(() => enforceMissionTurnReadiness({ ...input, evidenceRefs: [reportRef(evidence)] })).toThrow(
+      /evidenceRefs/,
+    );
+    expect(() =>
+      enforceMissionTurnReadiness({ ...earlyNextCycle, evidenceRefs: [reportRef(evidence), reportRef(report)] }),
+    ).toThrow(/draft report/);
+    const reviewed = writeDraft(
+      service,
+      'report',
+      sampleReport({
+        mission: 'analyzer',
+        claims: [],
+        reportContract: sampleReportContract([evidence.manifest.artifactId], {
+          status: 'partial',
+          verification: 'The producer was independently checked. The consumer remains unknown.',
+        }),
+      }),
+      { mission: 'analyzer', supersedes: report.manifest.artifactId },
+    );
+    expect(() => enforceMissionTurnCompletion(refs)).toThrow(/evidenceRefs/);
+    const reviewedInput = { ...input, evidenceRefs: [reportRef(reviewed)] };
+    expect(() => enforceMissionTurnReadiness(reviewedInput)).not.toThrow();
+    expect(enforceMissionTurnCompletion(reviewedInput)).toEqual(reportRef(reviewed));
+    expect(enforceMissionTurnCompletion({ ...input, disposition: 'blocked' })).toBeUndefined();
+  });
+
   it('binds the exact declared report without requiring internal identifiers in the answer', () => {
     const { resolver, service } = createInvestigationHarness();
     seedCheckpoint(service, 'analyzer');
@@ -92,8 +176,31 @@ describe('missionCompletionContract', () => {
         evidenceRefs: [{ uri: report.contentUri, hash: report.contentHash.slice(7) }],
       }).reportArtifactId,
     ).toBe(report.manifest.artifactId);
-    writeDraft(service, 'report', report.record, { mission: 'analyzer', supersedes: report.manifest.artifactId });
+    const rework = writeDraft(service, 'report', report.record, {
+      mission: 'analyzer',
+      supersedes: report.manifest.artifactId,
+    });
     expect(() => assertMissionTurnCompletion(input)).toThrow(/ready kind=report/);
+    const reviewed = writeDraft(
+      service,
+      'report',
+      {
+        ...report.record,
+        reportContract: sampleReportContract([source.manifest.artifactId], {
+          verification: 'The independent review covered the producer and consumer records.',
+        }),
+      },
+      {
+        mission: 'analyzer',
+        status: 'ready',
+        sourceRefs: report.manifest.sourceRefs,
+        supersedes: rework.manifest.artifactId,
+      },
+    );
+    expect(() => enforceMissionTurnReadiness(input)).toThrow(/evidenceRefs/);
+    const reviewedInput = { ...input, evidenceRefs: [reportRef(reviewed)] };
+    expect(() => enforceMissionTurnReadiness(reviewedInput)).not.toThrow();
+    expect(enforceMissionTurnCompletion(reviewedInput)).toEqual(reportRef(reviewed));
   });
 
   it('rejects missing completion artifacts and references at declaration time', () => {
@@ -541,12 +648,16 @@ describe('missionCompletionContract', () => {
     ).toThrow(failure.message);
   });
 
-  it('requires the same independent review to have read the current causal source and original comparison', () => {
+  it('accepts a reviewed effect when an experiment misses its prediction and requires review of the same evidence', () => {
     const { service, resolver } = createInvestigationHarness();
     seedCheckpoint(service, 'debugger');
-    const { claims, experimentIds, independentReviews } = seedMissionMethod(service, resolver, 'debugger');
+    const { claims, experimentIds, independentReviews } = seedMissionMethod(service, resolver, 'debugger', {
+      summary: 'The replacement changed the target and the control. The predicted target-only fix failed.',
+      accepted: false,
+    });
     const report = sampleReport({ mission: 'debugger', claims, experimentIds });
     const [source, experiment, baseline, variant] = independentReviews[0];
+    expect(debuggerCompletionGap(report, service, SESSION_ID, independentReviews)).toBeUndefined();
     expect(
       debuggerCompletionGap(report, service, SESSION_ID, [
         [source, experiment],
@@ -604,6 +715,7 @@ function seedMissionMethod(
   service: ReturnType<typeof createInvestigationHarness>['service'],
   resolver: ReturnType<typeof createInvestigationHarness>['resolver'],
   mission: (typeof MISSIONS)[number],
+  result?: ExperimentRecord['result'],
 ) {
   if (mission === 'analyzer') {
     writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission });
@@ -632,15 +744,18 @@ function seedMissionMethod(
   const experiment = writeDraft(
     service,
     'experiment',
-    recordedExperiment({
-      experimentId: 'exp-method',
-      hypothesisClaimId: `claim-${mission}`,
-      baselineWorldStateId: 'ws-baseline',
-      variantWorldStateId: 'ws-var',
-      restoredWorldStateId: 'ws-restored',
-      verifyEvidenceIds: ['ev-verify'],
-      protocolKind: 'A-B-A',
-    }),
+    {
+      ...recordedExperiment({
+        experimentId: 'exp-method',
+        hypothesisClaimId: `claim-${mission}`,
+        baselineWorldStateId: 'ws-baseline',
+        variantWorldStateId: 'ws-var',
+        restoredWorldStateId: 'ws-restored',
+        verifyEvidenceIds: ['ev-verify'],
+        protocolKind: 'A-B-A',
+      }),
+      ...(result && { result }),
+    },
     { mission },
   );
   const source =
@@ -650,6 +765,7 @@ function seedMissionMethod(
           'claim',
           {
             ...hypothesisClaim('ws-baseline', 'claim-cause'),
+            statement: 'Replacing the shader changed the measured output at E1.',
             claimKind: 'causal_conclusion',
             epistemic: 'derived',
             verification: 'replay_counterfactual',

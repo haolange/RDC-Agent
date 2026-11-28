@@ -233,7 +233,7 @@ export function createExecutionContextWindow(input: {
       source.usage = generated.usage;
       const { sections } = reconcileHandoffReferences(generated, authority.artifactRefs);
       sections.criticalContext.unshift(
-        `Original evidence and media: ${source.uri} sha256:${source.hash}. Read original sources before relying on compressed claims or visual conclusions.`,
+        `Original evidence and media: ${source.uri} sha256:${source.hash}. Recover the user's exact scope, answers and tool receipts here before relying on a summary or plan estimate.`,
       );
       return createStructuredHandoffMessage(
         assembleDerivedContextView(messages, {

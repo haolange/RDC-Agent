@@ -38,7 +38,7 @@ const requiredFiles = [
   'src/renderer/features/right-rail/SessionRightRail.tsx',
   'src/renderer/features/right-rail/ProjectCaptureImportPanel.tsx',
   'src/renderer/features/right-rail/RightRailArtifactList.tsx',
-  'src/renderer/features/right-rail/RightRailInvestigationPreview.tsx',
+  'src/renderer/patterns/investigation/InvestigationPreview.tsx',
   'src/renderer/features/right-rail/RightRailArtifactGlyphs.tsx',
   'src/renderer/features/right-rail/RightRailOutputList.tsx',
   'src/renderer/features/right-rail/RightRailContext.tsx',
@@ -58,7 +58,7 @@ assertRetiredAbsent(fail);
 for (const component of [
   'src/renderer/features/right-rail/SessionRightRail.tsx',
   'src/renderer/features/right-rail/RightRailArtifactList.tsx',
-  'src/renderer/features/right-rail/RightRailInvestigationPreview.tsx',
+  'src/renderer/patterns/investigation/InvestigationPreview.tsx',
   'src/renderer/features/right-rail/RightRailArtifactGlyphs.tsx',
   'src/renderer/features/right-rail/RightRailOutputList.tsx',
   'src/renderer/features/right-rail/RightRailContext.tsx',
@@ -152,7 +152,7 @@ const artifactList = [
 ].join('\n');
 for (const required of [
   'RightRailArtifactGlyph',
-  'RightRailInvestigationPreview',
+  'InvestigationPreview',
   'TaskDialog',
   'totalCount',
   'listInvestigationArtifacts',
@@ -164,11 +164,11 @@ for (const forbidden of ['artifactStore', 'readdirSync', 'session:investigation:
 }
 
 const artifactPreview = [
-  read('src/renderer/features/right-rail/RightRailInvestigationPreview.tsx'),
-  read('src/renderer/features/right-rail/investigationPreviewActions.ts'),
+  read('src/renderer/patterns/investigation/InvestigationPreview.tsx'),
+  read('src/renderer/services/investigationArtifacts.ts'),
 ].join('\n');
 for (const required of ['investigation.read', 'expectedHash', 'TaskDialog', 'CopyDiagnosticsButton', 'hash-mismatch']) {
-  requireText(artifactPreview, required, `RightRailInvestigationPreview must retain ${required}`);
+  requireText(artifactPreview, required, `InvestigationPreview must retain ${required}`);
 }
 for (const forbidden of [
   'artifactStore',
@@ -180,7 +180,7 @@ for (const forbidden of [
   'investigation-preview-id',
   'browse.copy.',
 ]) {
-  forbidText(artifactPreview, forbidden, `RightRailInvestigationPreview must not retain ${forbidden}`);
+  forbidText(artifactPreview, forbidden, `InvestigationPreview must not retain ${forbidden}`);
 }
 
 const artifactGlyphs = read('src/renderer/features/right-rail/RightRailArtifactGlyphs.tsx');
@@ -292,7 +292,7 @@ for (const retired of ['EID ', 'control.replay.more', '<h2 className="right-rail
   forbidText(capturePanel, retired, `Capture must retire ${retired}`);
 requireText(capturePanel, 'CopyDiagnosticsButton', 'Capture hands context and device ids to the clipboard');
 forbidText(capturePanel, 'capture-replay-diagnostics', 'Capture must not restore a diagnostics disclosure');
-const reportView = read('src/renderer/features/right-rail/RightRailReportView.tsx');
+const reportView = read('src/renderer/patterns/investigation/InvestigationReportView.tsx');
 for (const retired of [
   'investigation-report-note',
   'investigation-report-meta',

@@ -6,9 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { FileTaskStore, TaskRegistry } from '../tasks';
 import { snapshotTaskRequirement } from '../tasks/TaskExecutionRequirements';
 import { MissionCompletionError } from '../../investigation/missionCompletionContract';
-import { rdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
-import { executionReceiptFixtures } from '../../testing/investigationExecutionFixtures';
 import { createApprovedGoalContinuation } from './ApprovedGoalContinuation';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
 import { TurnHandle } from './TurnCoordinator';
@@ -136,7 +134,7 @@ it('requires a new declaration after further tool work but accepts a new declara
   expect(turn.completionDeclaration).toBe(updated);
 });
 
-it('compares a claimed strategy blocker to the frozen plan and signed use, even when all Tasks are settled', async () => {
+it('compares a claimed strategy blocker to the reviewed goal, even when all Tasks are settled', async () => {
   const { registry, turn } = await fixture();
   const plan = { uri: 'session://plans/scope.md', hash: 'a'.repeat(64) };
   const approved: NonNullable<PreparedAgentRuntime['approvedExecution']> = {
@@ -149,36 +147,13 @@ it('compares a claimed strategy blocker to the frozen plan and signed use, even 
       prompt: 'Investigate the symptom',
       approvedAt: 10,
     },
-    investigation: {
-      mission: 'debugger',
-      authorizations: [
-        {
-          operation: 'rd.shader.edit_and_replace',
-          target: { stage: 'ps' },
-          targetCondition: 'The draw that produces the user-selected region.',
-          effect: 'shader_replacement',
-          maxInstances: 4,
-          reversibility: 'rollback-before-next',
-        },
-      ],
-    },
+    investigation: { mission: 'debugger' },
   };
   const read = vi.spyOn(planArtifactWriter, 'readMarkdown').mockReturnValue({
     ...plan,
+    investigation: approved.investigation,
     markdown: 'Compare both candidate mechanisms on this replay.\n\n## Execution references\nprivate-appendix',
   });
-  const receipt = {
-    ...executionReceiptFixtures('session', 'control')[1],
-    args: { stage: 'ps' },
-  };
-  const list = vi
-    .spyOn(rdcExecutionReceipts, 'list')
-    .mockReturnValue([
-      receipt,
-      { ...receipt, completedAt: 9 },
-      { ...receipt, args: { stage: 'vs' } },
-      { ...receipt, evidence: { kind: 'rollback', replacementId: 'replacement' } },
-    ]);
   try {
     const goal = createApprovedGoalContinuation(turn, 'session', registry);
     const candidate = unresolvedPartial('Current mechanism remains unverified.');
@@ -194,14 +169,9 @@ it('compares a claimed strategy blocker to the frozen plan and signed use, even 
     expect(read).toHaveBeenCalledWith('session', plan.uri, plan.hash);
     expect(feedback).toContain('Compare both candidate mechanisms on this replay.');
     expect(feedback).not.toContain('private-appendix');
-    expect(feedback).toContain('The draw that produces the user-selected region.');
-    expect(feedback).toContain('"maxInstances":4');
-    expect(feedback).toContain('"applied":1');
     expect(await goal.reviewDeclaration(declaration, approved)).toBeUndefined();
-    expect(list).toHaveBeenCalledTimes(1);
   } finally {
     read.mockRestore();
-    list.mockRestore();
   }
 });
 
@@ -235,6 +205,21 @@ it('invalidates a declaration when its report reference or other completion cond
     }),
   ).toContain('call turn_complete again');
   expect(turn.completionDeclaration).toBeNull();
+});
+
+it('reopens a partial declaration when its investigation deliverable is missing', async () => {
+  const { registry, turn } = await fixture();
+  const goal = createApprovedGoalContinuation(turn, 'session', registry);
+  const partial = unresolvedPartial();
+  turn.completionDeclaration = partial;
+  const feedback = await goal.closingCheck(() => {
+    throw new MissionCompletionError('missing_report', 'Write the draft report for these findings.');
+  });
+  expect(feedback).toContain('Write the draft report for these findings.');
+  expect(turn.completionDeclaration).toBeNull();
+  turn.completionDeclaration = partial;
+  expect(await goal.closingCheck(() => undefined)).toBeUndefined();
+  expect(turn.completionDeclaration).toBe(partial);
 });
 
 it('preserves cancellation, explicit limits, pending handoffs and turns without an approved goal', async () => {

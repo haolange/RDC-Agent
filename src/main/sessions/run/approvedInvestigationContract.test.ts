@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { renderInvestigationPlanContract } from './investigationPlanContract';
 import { approvedInvestigationContract } from './approvedInvestigationContract';
 import type { ExecutionOffer } from './executionOffer';
 
@@ -13,15 +12,11 @@ const offer: ExecutionOffer = {
   approvedAt: 1,
 };
 
-it('keeps historical plans readable but requires a matching reviewed contract for a Mission handoff', () => {
-  const original = '# Historical plan\n\nInvestigate.';
-  expect(() => approvedInvestigationContract(offer, original)).toThrow('APPROVED_PLAN_REVIEW_REQUIRED');
-  expect(original).toBe('# Historical plan\n\nInvestigate.');
-  expect(() => approvedInvestigationContract(offer, renderInvestigationPlanContract({ mission: 'debugger' }))).toThrow(
-    'APPROVED_PLAN_REVIEW_REQUIRED',
-  );
-  expect(approvedInvestigationContract(offer, renderInvestigationPlanContract({ mission: 'analyzer' }))).toEqual({
+it('requires a matching reviewed investigation contract for a Mission handoff', () => {
+  expect(() => approvedInvestigationContract(offer, null)).toThrow('APPROVED_PLAN_REVIEW_REQUIRED');
+  expect(() => approvedInvestigationContract(offer, { mission: 'debugger' })).toThrow('APPROVED_PLAN_REVIEW_REQUIRED');
+  expect(approvedInvestigationContract(offer, { mission: 'analyzer' })).toEqual({
     mission: 'analyzer',
   });
-  expect(approvedInvestigationContract({ ...offer, sourceAgentId: 'custom' }, original)).toBeNull();
+  expect(approvedInvestigationContract({ ...offer, sourceAgentId: 'custom' }, null)).toBeNull();
 });

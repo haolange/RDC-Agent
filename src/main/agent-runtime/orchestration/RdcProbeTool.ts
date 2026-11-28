@@ -173,7 +173,6 @@ export const RDC_PROBE_TOOL_SPEC: AgentToolSpec = {
   requiresApproval: false,
   capture: {
     live: reachesLiveCapture,
-    requiresApprovedScope: reachesLiveCapture,
     recovers: (args) => args.action === 'capture_recover',
     replayLifecycle: (args) =>
       args.action === 'capture_select' || args.action === 'capture_restore' || args.action === 'capture_recover'
@@ -201,7 +200,7 @@ export function createRdcProbeTool(
     name: 'rdc_probe',
     label: 'RDC Probe',
     description:
-      'Read native RDC JSON through the frozen session binding. Successful probe queries expose a session evidence URI/hash for explicit delegation; the full native result is kept, and a large one is stored as an artifact you can page and search with artifact_read. Native results report their own pagination: page event_list with offset/limit (or narrow it with eventId, maxDepth, nameContains) until pagination.truncated is false, and use event_search for name, ActionFlags or event-id-range queries. For an approved capture plan, the owning General may select a frozen inputId, recover a quarantined same-input failure, or restore the original capture and position. A capture_restore result includes the host-observed comparison with the signed entry baseline, even when changed is false; this is a current observation, not the terminal restoration receipt. While the turn is active, terminalReceiptPending is expected and is not by itself a blocker when restored is true: continue other permitted work and declare the actual outcome without inventing a terminal receipt. The runtime reobserves and signs during terminalization, and a completed outcome cannot commit if restoration is unconfirmed. Join relevant child executions before recovery; experiments still open are recorded as interrupted by the replay process, their earlier receipts stay bound to the old process, and a new baseline is required afterwards. Recovery runs only when the recorded process exits explain the change, and each approved capture has a bounded number of recovery attempts per turn. The runtime checks the owning device, permissions, identity and receipts; never supply filesystem paths or context IDs. Event list: {"action":"probe","args":{"action":"event_list","limit":100}}; draws in a range: {"action":"probe","args":{"action":"event_search","eventIdMin":300,"eventIdMax":500,"flagsInclude":["Drawcall"]}}.',
+      'Read native RDC JSON from the bound session. Delegate the returned evidence URI and hash. Use artifact_read to page or search large results. Page event_list with offset/limit until pagination.truncated is false, or narrow by eventId, maxDepth or nameContains. Use event_search for names, ActionFlags or event ranges. The owning General can restore its signed entry. capture_restore compares the current position with that entry, including when changed is false. When restored is true, proceed with delivery. The host checks again and signs the terminal receipt as the turn ends. Selecting another capture uses an inputId from the frozen plan. To recover a quarantined replay, join relevant child executions first. The host verifies ownership and the recorded process exit, and limits recovery attempts per input and turn. An interrupted experiment keeps its receipts with the old process. Measure a new baseline after recovery. Supply the requested probe arguments or inputId. Event list: {"action":"probe","args":{"action":"event_list","limit":100}}. Draws in a range: {"action":"probe","args":{"action":"event_search","eventIdMin":300,"eventIdMax":500,"flagsInclude":["Drawcall"]}}.',
     parameters: probeParameters,
     permissionHint: 'readonly',
     spec: RDC_PROBE_TOOL_SPEC,
@@ -238,7 +237,7 @@ export function createRdcProbeTool(
             !context.turnId ||
             !context.captureControl
           ) {
-            throw new AppError('RDC_CAPTURE_SCOPE_DENIED', 'the approved owning General turn is required.');
+            throw new AppError('RDC_CAPTURE_SCOPE_DENIED', 'the owning General turn is required.');
           }
           const changed =
             input.action === 'capture_select'

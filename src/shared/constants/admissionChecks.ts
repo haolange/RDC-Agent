@@ -11,7 +11,6 @@ export const ADMISSION_CHECKS = [
   'source-bound',
   'rollback-available',
   'prior-reverted',
-  'instances-remaining',
 ] as const;
 
 export type AdmissionCheck = (typeof ADMISSION_CHECKS)[number];
@@ -31,7 +30,6 @@ export const ADMISSION_CHECK_REMEDY: Readonly<Record<AdmissionCheck, AdmissionRe
   'source-bound': 'agent',
   'rollback-available': 'host-or-user',
   'prior-reverted': 'agent',
-  'instances-remaining': 'host-or-user',
 };
 
 export const PERMISSION_REVIEW_VERDICTS = ['allow', 'deny', 'undecidable'] as const;

@@ -1,14 +1,13 @@
 import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { parseShellRdcInput } from './RdcShellInput';
-import {
-  appliedPlanInterventions,
-  isOutstandingIntervention,
-  reviewableEffects,
-  rollbackFor,
-  targetMatches,
-} from './rdcInterventionAuthorization';
+import { revertsIntervention } from './RdcOperationPolicy';
 import { readReplayIsolation } from './RdcHostControls';
-import { rdcExecutionReceipts, type RdcExecutionReceipts } from './RdcExecutionReceipts';
+import {
+  outstandingInterventions,
+  rdcExecutionReceipts,
+  receiptsForReplay,
+  type RdcExecutionReceipts,
+} from './RdcExecutionReceipts';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type {
   AdmissionAdapter,
@@ -41,12 +40,7 @@ function sourceBinding(definition: RdcOperationDefinition, args: Record<string, 
   );
 }
 
-/**
- * Host facts for a reversible intervention such as a shader replacement: the owning replay is exclusively held, the
- * experiment's baseline was measured on this replay, the edit is bound to the source it changes and the frozen catalog
- * can revert it. When the approved plan authorizes the operation, the target, effects, approved count and, if asked,
- * the revert of the previous change are checked against it.
- */
+/** Replay interventions are admitted from the live binding and signed evidence. The agent chooses the target. */
 function assessIntervention(
   request: AdmissionRequest,
   turn: AdmissionTurn,
@@ -60,10 +54,8 @@ function assessIntervention(
   if (!context?.sessionId || !context.projectId || !binding || !identity || !input || 'discovery' in input) return null;
   const definitions = binding.definitions as readonly RdcOperationDefinition[];
   const definition = definitions.find((item) => item.name === input.operation);
-  const effects = definition ? reviewableEffects(definition) : [];
-  if (!definition || definition.evidence_kind !== 'intervention' || !effects.length) return null;
-  const receipts = host.receipts.list(context.sessionId);
-  const replaySessionId = identity.runtimeContext?.replaySessionId;
+  if (!definition || definition.evidence_kind !== 'intervention') return null;
+  const receipts = receiptsForReplay(host.receipts.list(context.sessionId), identity);
   const isolation = host.replayIsolation(
     {
       sessionId: context.sessionId,
@@ -74,22 +66,29 @@ function assessIntervention(
     context,
   );
   const experimentId = input.experimentId;
-  const baseline =
-    experimentId !== undefined &&
-    receipts.some(
-      (receipt) =>
-        receipt.evidence.kind === 'measurement' &&
-        receipt.experimentId === experimentId &&
-        receipt.contextId === identity.contextId &&
-        receipt.leaseVersion === identity.version &&
-        receipt.replaySessionId === replaySessionId,
-    );
-  const rollback = effects.every((effect) => rollbackFor(definitions, effect));
+  const baseline = receipts.some(
+    (receipt) =>
+      receipt.evidence.kind === 'measurement' &&
+      receipt.experimentId === experimentId &&
+      outstandingInterventions(receipts.filter((prior) => prior.completedAt <= receipt.startedAt)).length === 0,
+  );
+  const rollback = definitions.some(
+    (item) => revertsIntervention(item, definition) && !request.isToolDenied?.(item.name),
+  );
+  const owner =
+    isolation.available &&
+    context.sessionId === turn.sessionId &&
+    context.projectId === turn.projectId &&
+    context.turnId === turn.turnId &&
+    context.agentId === turn.agentId &&
+    turn.accessCeiling === 'full' &&
+    (!turn.captureScope || context.captureControl?.coversBoundReplay(identity) === true);
+  const restored = outstandingInterventions(receipts).length === 0;
   const facts: AdmissionFact[] = [
     fact(
       'identity-current',
-      isolation.available,
-      isolation.available
+      owner,
+      owner
         ? 'This turn holds the owning replay exclusively.'
         : 'This turn does not hold the owning replay exclusively.',
     ),
@@ -105,79 +104,33 @@ function assessIntervention(
     fact(
       'rollback-available',
       rollback,
-      rollback ? 'The frozen catalog can revert this change.' : 'The frozen catalog has no way to revert this change.',
+      rollback
+        ? 'An available tool can revert this change.'
+        : 'No permitted tool in the frozen catalog can revert this change.',
     ),
   ];
   const source = sourceBinding(definition, input.args);
   if (source) facts.push(source);
-  const approved = turn.approved;
-  if (!approved) return { coverage: 'uncovered', facts };
-  const authorizations = (approved.contract?.authorizations ?? []).filter((item) => item.operation === input.operation);
-  const inScope =
-    context.sessionId === turn.sessionId &&
-    context.projectId === turn.projectId &&
-    context.turnId === turn.turnId &&
-    context.captureControl?.coversBoundReplay(identity) === true;
   facts.push(
     fact(
-      'target-matches',
-      inScope,
-      inScope
-        ? 'The current capture, device and replay match the approved capture scope.'
-        : 'The current capture, device or replay is outside the approved capture scope.',
+      'prior-reverted',
+      restored,
+      restored
+        ? 'No earlier change is still applied on this replay.'
+        : 'Revert the outstanding change on this replay before applying another.',
     ),
   );
-  const authorization = authorizations.find((item) => targetMatches(item.target, input.args));
-  if (!authorization) {
-    facts.push(
-      authorizations.length
-        ? fact('target-matches', false, 'The call does not match the fixed target fields of the approved operation.')
-        : fact('authorized', false, 'This plan has no grant for this operation. Submit a revised plan for approval.'),
-    );
-    return { coverage: 'uncovered', facts };
-  }
-  const applied = appliedPlanInterventions(receipts, authorization, approved.approvedAt);
-  const bounded = effects.every((effect) => effect === authorization.effect);
-  facts.push(
-    fact('authorized', true, 'The approved plan grants this operation within its structured scope.'),
-    fact(
-      'effects-bounded',
-      bounded,
-      bounded
-        ? `The catalog effects of this operation stay within the approved effect class ${authorization.effect}.`
-        : 'The change reaches beyond the approved effect.',
-    ),
-    fact(
-      'instances-remaining',
-      applied.length < authorization.maxInstances,
-      `${applied.length} of ${authorization.maxInstances} approved changes have been made.`,
-    ),
-  );
-  facts.push(fact('target-matches', true, 'The action matches every fixed target field in the grant.'));
-  if (authorization.reversibility === 'rollback-before-next') {
-    const outstanding = applied.some((change) => isOutstandingIntervention(change, receipts));
-    facts.push(
-      fact(
-        'prior-reverted',
-        !outstanding,
-        outstanding
-          ? 'The previous approved change is still applied; revert it before the next one.'
-          : 'No earlier approved change is still applied.',
-      ),
-    );
-  }
   return { coverage: 'covered', facts };
 }
 
 /**
- * Host facts for changing the owning replay. The approved plan's capture scope is the authorization; whether the
- * replay can change now is the controller's readiness, the same answer execution and the Capture panel read. Selecting
- * a scoped input, restoring the signed entry position and recovering the same capture are all within the scope.
+ * Selection needs a named input in a frozen scope. Returning to the signed entry and recovering the same
+ * replay use the owning controller's identity and readiness.
  */
 function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): AdmissionAssessment | null {
   const step = request.tool.spec.capture?.replayLifecycle?.(request.toolCall.arguments) ?? null;
   if (!step) return null;
-  const scope = turn.approved?.contract?.captureScope?.inputs.map((entry) => entry.inputId) ?? null;
+  const scope = turn.captureScope?.inputs;
   const owner = turn.agentId === GENERAL_AGENT_ID && turn.accessCeiling === 'full';
   const readiness = turn.captureReadiness();
   // A quarantine blocks every change but the recovery that acts on it.
@@ -187,10 +140,14 @@ function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): 
   const facts: AdmissionFact[] = [
     fact(
       'authorized',
-      scope !== null,
-      scope
-        ? "The approved plan's capture scope covers changing the owning replay."
-        : 'No approved plan with a capture scope belongs to this execution.',
+      step === 'capture_select' ? scope !== undefined : readiness !== null,
+      step === 'capture_select'
+        ? scope
+          ? 'The approved plan lists selectable capture inputs.'
+          : 'Selecting another input requires a frozen capture scope.'
+        : readiness
+          ? 'The owning turn has a signed capture entry.'
+          : 'This turn has no signed capture entry.',
     ),
     fact(
       'identity-current',
@@ -200,13 +157,13 @@ function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): 
         : usable
           ? 'This is the owning execution turn and its replay can change now.'
           : readiness === null
-            ? 'This turn owns no approved capture.'
+            ? 'This turn owns no managed replay.'
             : `The replay cannot change now (${readiness.state === 'blocked' ? readiness.code : 'ready'}).`,
     ),
   ];
   if (step === 'capture_select' && scope) {
     const inputId = request.toolCall.arguments.inputId;
-    const inScope = typeof inputId === 'string' && scope.includes(inputId);
+    const inScope = typeof inputId === 'string' && scope.some((entry) => entry.inputId === inputId);
     facts.push(
       fact(
         'target-matches',

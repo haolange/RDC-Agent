@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { splitPlanAppendix } from '@shared/utils/planAppendix';
 import { useI18n } from '../../i18n';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
-import { PlanAuthorizationList } from '../../patterns/PlanAuthorizationList/PlanAuthorizationList';
 import { Details } from '../../ui/Details';
 import { Skeleton } from '../../ui/Skeleton';
 import { useAsyncValue } from '../../lib/useAsyncValue';
@@ -45,11 +44,8 @@ export function usePlanDocument(plan: ConversationPlanReview, sessionId: string 
   };
 }
 
-/** The plan as a person reads it: the body, the interventions it authorizes, and the execution appendix folded. */
-export const PlanDocumentBody: React.FC<{ plan: ConversationPlanReview; document: PlanDocument }> = ({
-  plan,
-  document,
-}) => {
+/** The plan as a person reads it: the body and the folded execution appendix. */
+export const PlanDocumentBody: React.FC<{ document: PlanDocument }> = ({ document }) => {
   const { t } = useI18n();
   return (
     <div className="plan-document" aria-busy={document.loading}>
@@ -60,7 +56,6 @@ export const PlanDocumentBody: React.FC<{ plan: ConversationPlanReview; document
       ) : document.markdown ? (
         <>
           <MessageMarkdown content={document.parts.body} />
-          <PlanAuthorizationList authorizations={plan.authorizations ?? []} />
           {document.parts.appendix ? (
             <Details
               variant="panel"

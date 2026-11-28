@@ -11,7 +11,7 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 
 形状：一条 Evidence（`kind: evidence`）加一条配套的 `observed_fact` Claim。
 
-1. 用同一 capture 里的目标区与控制区、以及更早的写入，找到最早出现症状的区域；没有参考图也可以做。记录外观和覆盖范围，不预设什么是正确的。
+1. 用同一 capture 的目标区、控制区和更早的写入找到症状最早出现的位置，记录当时的外观与覆盖范围。
 2. 按 $pixel-forensics 区分重建的片元历史、测试标志与格式限制，按 $capture-facts 核对现场。
 3. 先写 WorldState，再写 `observed` 的 Evidence，见 $artifact-provenance。图像挂原始调用供核对事件、附件与通道。改走备用检查时，挂原检查失败回执和备用结果。
 4. 配套 Claim 可以在 `scope.eventId` 里重复事件号，保持 `observed_fact`，不设 `declaresCounterfactual`，不带因果的 `experimentId`。
@@ -24,16 +24,16 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 2. 解释用 `claimKind: hypothesis`、`epistemic: inferred`、`experimentId: null`、非空 `scope`，连接 `supports`／`contradicts`。保留有依据且可区分的解释，其他已排除时一个就够。
 3. 把最小区分检查列为 Task，写出支持与削弱各预测的读数。干预或追踪不可用时，查各路径的必要绑定和参数；前提关闭可排除该路径，开启只能保留。读数相同就保留不确定。
 
-矩阵里的行不在这里升级为 `causal_conclusion`。
+因果主张由下面的实验产生。
 
 ## Counterfactual
 
 形状：一条合格的 Experiment，加一条 `causal_conclusion`（或 `declaresCounterfactual: true`）的 Claim。
 
-1. 围绕 `hypothesisClaimId` 比较变体、基线与用户期望。症状随正常输出一起消失，只能定位贡献。一个变量可贯穿多步运算：保留输入和算法，检验完整路径的预测，再逐段回退定位。联合干预的结论限于整组。
-2. 用 RDC-Tool CLI 实测并留读数与对照图。归因依赖唯一活动替换时，在各阶段测量前后枚举替换，用同一回放的 `invocation.startedAt`、`completedAt` 对齐回执。重装配、编译或替换可能影响输出时做同途径空对照，缺测时收窄结论。
-3. 基线、变体、恢复的 Evidence 绑定对应 WorldState。用 `supersedes` 更新设计稿，填实测状态、五份签名回执和撤销结果，结算为 `recorded` 或 `rolled_back`，再读现行版本。
-4. 干预改变症状、撤销复原且对照成立，写引用该 `experimentId` 的因果 Claim，根因填七元组 `rootCause`。旁证缺测只限制依赖它的主张；它对因果判断必需且仍可测，就在授权内重测。已解释本回放的症状时，更深层机制单列未知。
-5. 因果成立后，原因若指向一个可以直接读到的输入（一张贴图、一个常量），读出它并把读数写进结论。
+1. 围绕 `hypothesisClaimId` 记录实际改变的变量、目标与对照。整组干预回答整组的作用；正常输出也受影响时，交代副作用，再选能区分解释的改动。
+2. 在同一回放对齐基线、干预、变体、撤销和恢复五份签名回执。按所问结果比较原始图像或读数。已有证据指向并行改动、重装配或采样差异时，选能分辨它的现场记录或对照。
+3. 测量绑定对应 WorldState。撤销并按原条件复测后，用 `supersedes` 写入回执，将该实验结算为 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
+4. 比较预测与结果。改变该变量时症状随之改变、撤销后复原，且对照支持这一解释，经独立核验就写“这项干预使本回放的目标发生了什么变化”。因果 Claim 引用 `experimentId`，`rootCause` 写到已验证的触发、位置、机制和范围，未知项标明。
+5. 再问哪一项机制证据会改变给用户的修复方向；能直接读到输入或区分解释时继续查。项目源码、设备内部行为等更深层判断各用自身的证据。
 
 不写 Knowledge，不调用 `memory_write`。

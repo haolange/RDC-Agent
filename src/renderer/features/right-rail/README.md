@@ -4,7 +4,7 @@
 
 数据来自 main-owned `tracePresentation.rightPanel`，各列表不重建运行时状态。Artifact 与 Output 继续保持各自语义；`CapturePanel` 及其 hooks（`useCaptureActions` 负责打开、关闭、刷新与导出图像）维护请求 scope、当前预览对象 URL 与回放队列，不把设备进程存在解释成服务成功。
 
-Investigation Artifact 行通过所属 session 和预期 hash 调用 `investigation:read`，预览在 `TaskDialog` 中打开。Report 的七节预览（`RightRailReportView`）只投影现有 `InvestigationReport`／`reportContract`，缺失字段诚实标明未记录；其它记录显示记录自身的陈述文字。预览不展示原始 JSON，ID、hash、版本与读取状态只经「复制诊断信息」进入剪贴板。
+Investigation Artifact 行通过所属 session 和预期 hash 调用 `investigation:read`，预览在 `TaskDialog` 中打开。`InvestigationReportView` 先显示报告结论，再展示摘要、证据、主张、实验与审查。其他记录显示记录自身的陈述。来源引用、ID、hash、版本与读取状态由「复制诊断信息」提供。
 
 `RightRail.css` 是唯一样式入口，按 shell、共享行、调查内容、资源、项目 Capture 导入、drawer 顺序加载职责模块。声明顺序保持稳定；`CaptureReplay.css` 与调查预览保留专属样式。改样式需核对每个标签的空态和有内容状态，不能只验证标签标题。
 

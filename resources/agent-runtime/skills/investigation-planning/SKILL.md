@@ -9,13 +9,13 @@ audience:
 
 # 调查规划
 
-三个 Mission 用只读探测规划，General 执行。正文给用户判断方向与授权，执行引用交给 General。领域策略见各自的 coordinator。
+三个 Mission 用只读探测规划，General 执行。用户审阅方向和交付条件。领域策略见各自的 coordinator。
 
 ## 先弄清要查什么
 
 1. 读 `runtime_context`、已打开 capture 的只读探测与用户附件。
 2. 有歧义才用 `ask_user` 逐步询问区域、预期、参考、范围或完成条件。接受不知道、跳过和自由回答。
-3. 分记用户描述、工具观察和推测。澄清更新目标、范围和完成标准，修改授权在计划里单列。
+3. 把用户明确的限制按原话写进计划和相关 Task，分清用户回答、观察和推测。
 4. 计划修订会影响已有 Task 时，先取消并 join 旧执行，再修订和重新委派。
 
 ## 查历史知识
@@ -31,7 +31,7 @@ audience:
 ## 要解决的问题        用户原话；我们的理解；调查类型；查到什么程度算完成
 ## 已经知道的          已确认的事实；目标对象定位到哪一步、依据是什么（用户确认、两条路径互相印证或仅候选）；可用的 capture 和设备；历史案例及其在这里的适用程度
 ## 打算怎么查          方向｜预期观察｜反证｜区分检查。按信息价值安排首批检查，注明依赖、委派和独立核验
-## 可能需要你参与的地方  待澄清的问题；本次批准覆盖的 capture、设备、干预对象或定位条件、效果、次数、撤销办法
+## 可能需要你参与的地方  影响执行的歧义，或需要用户选择的目标、输入和取舍
 ## 什么时候停，交付什么  完成条件；停止条件；当前能力的上限；已知风险；哪些发现说明方向错了、需要回到规划
 ## Execution references  结构化字段放不下、执行方又需要的引用：Knowledge 来源、工具结果、锚点记录、Checkpoint
 ```
@@ -42,9 +42,9 @@ audience:
 
 - 本回合建了未完成的 Task：填 `requiredTaskIds`，确无必需 Task 填 `[]`。正文里写 Task 名称不会冻结要求。
 - 有竞争解释时，把“提出下一项区分检查”建为必需 Task（`mode=subagent`、`profileId=generator`）。需要先定位就单独结算定位 Task，随后 Generator 读材料、General 实测。独立审查另建 Verifier Task。
-- 要用实时回放：填 `captureScope`（已登记的 `inputIds`、当前 `deviceId` 和调查目标，取自 `runtime_context.capturePlanning`）。临时切换事件并在结束时恢复入口位置属于导航，不需另批。
-- 可逆工具填 `authorizations`。固定字段写入 `target`，待定位对象用 `targetCondition` 描述。调查步骤写首选查法和等价替代。交代效果、撤销和含空对照的总次数。替换影响共用该着色器的绘制。
-- 已批准的 Task 定义或用户限制需要变更：经 `plan_artifact.taskRevisions` 正常修订，不静默删除。
+- 当前回放由 General 按工具策略操作。需切换 capture，或需按计划重建、恢复入口时，用 `runtime_context.capturePlanning` 提供的输入与设备填写 `captureScope`。
+- 实验写明预测、对照与恢复；目标和变体由 General 按现场证据选定。
+- 已批准的 Task 定义经 `plan_artifact.taskRevisions` 修订。放宽用户限制须有用户的新指示。
 
 额度权威在 Harness。请求上限见 `runtime:execution-limits`，Task 与 Capsule 的工具数、子执行数和期限由主进程冻结，消费与余量读 `task_get.budgetSnapshot`／`requestUsage`。停止条件只用这些额度与用户明确规定的限制；工作量可估算，不自编阶段配额。
 

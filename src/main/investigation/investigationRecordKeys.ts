@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import {
+  INVESTIGATION_OPAQUE_ID,
   type ChallengeRecord,
   type ClaimRecord,
   type ClaimSet,
@@ -12,6 +13,7 @@ import {
   type WorldState,
 } from '@shared/types/renderdocInvestigation';
 import { formatSessionArtifactUri } from '../sessions/artifacts/sessionArtifactContract';
+import { InvestigationError } from './investigationErrors';
 
 export const INDEX_URI = formatSessionArtifactUri('investigation', 'index.json');
 
@@ -44,6 +46,12 @@ export function directoryHasJson(dir: string): boolean {
 }
 
 export function contentUriFor(artifactId: string): string {
+  if (!INVESTIGATION_OPAQUE_ID.test(artifactId)) {
+    throw new InvestigationError(
+      'INVESTIGATION_SCHEMA_INVALID',
+      'artifactId must be an opaque investigation id of at most 128 characters.',
+    );
+  }
   return formatSessionArtifactUri('investigation', `records/${artifactId}.json`);
 }
 

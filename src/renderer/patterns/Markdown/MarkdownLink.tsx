@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { normalizeWebUrl, webHostname } from '@shared/utils/webUrl';
+import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { OverflowFade } from '../../ui/OverflowFade';
 import { FaviconImage } from '../FaviconImage';
+import { InvestigationPreview } from '../investigation/InvestigationPreview';
 import { useMarkdownSourceScope, type MarkdownSource } from './markdownSources';
 
 type AnchorProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & { node?: unknown };
@@ -24,13 +26,34 @@ export const CitationPill: React.FC<{ source: MarkdownSource }> = ({ source }) =
 );
 
 /**
- * Links in rendered Markdown. In-page anchors (footnotes) keep their ids and aria wiring and never open a window; a link
- * to a page this turn read becomes a citation pill; any other link opens outside the app (https only, enforced by the
- * main process) and names its site on hover.
+ * Versioned records open the current session's reader. Footnotes stay on this page, visited sources become citations
+ * and web links open outside the app under the main process's URL policy.
  */
 export const MarkdownLink: React.FC<AnchorProps> = ({ href, children, node: _node, ...rest }) => {
-  const { sources } = useMarkdownSourceScope();
+  const { sources, sessionId } = useMarkdownSourceScope();
+  const [opened, setOpened] = useState<{ href: string; sessionId: string } | null>(null);
   if (!href) return <span>{children}</span>;
+  const record = parseInvestigationRecordLink(href);
+  if (record) {
+    if (!sessionId) return <span>{children}</span>;
+    return (
+      <>
+        <a
+          href={href}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.preventDefault();
+            setOpened({ href, sessionId });
+          }}
+        >
+          {children}
+        </a>
+        {opened?.href === href && opened.sessionId === sessionId && (
+          <InvestigationPreview sessionId={sessionId} row={record} onClose={() => setOpened(null)} />
+        )}
+      </>
+    );
+  }
   if (href.startsWith('#'))
     return (
       <a href={href} {...rest}>

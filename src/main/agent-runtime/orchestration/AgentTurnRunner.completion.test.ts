@@ -25,8 +25,13 @@ const goal = vi.hoisted(() => ({
 }));
 vi.mock('./ApprovedGoalContinuation', () => ({ createApprovedGoalContinuation: () => goal }));
 
+import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
 import { MissionCompletionError } from '../../investigation/missionCompletionContract';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
+import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
+import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
+import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { compileFixturePolicy } from '../../testing/policyFixture';
 import { AgentTurnRunner, type AgentTurnRunnerDeps } from './AgentTurnRunner';
 import { turnCoordinator, type TurnHandle } from './TurnCoordinator';
 import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
@@ -35,6 +40,7 @@ import type { AgentLoopEvent, AssistantMessage } from '../core/types';
 import type { PreparedAgentRuntime } from './orchestratorTypes';
 import type { AgentSlotRequest } from './AgentSlotFactory';
 import type { TurnCompletionReadinessValidator, TurnCompletionValidator } from '../agent/TurnCompletionValidator';
+import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
 
 function harness(
   scope: string,
@@ -139,10 +145,10 @@ function harness(
     slotRequest = request;
     return slot;
   });
-  const run = () =>
+  const run = (agentId = 'custom-planner') =>
     runner.runAgentTurn({
-      agentId: 'custom-planner',
-      profileId: 'custom-planner',
+      agentId,
+      profileId: agentId,
       providerId: 'fixture',
       modelId: 'model',
       content: 'Inspect',
@@ -473,27 +479,118 @@ describe('Agent turn completion boundary', () => {
     );
   });
 
-  it('marks an approved Mission without a frozen capture scope before its tools run', async () => {
-    const { run, preparedRuntime } = harness(
-      'completion-unscoped-capture',
-      vi.fn(),
-      false,
-      () => undefined,
-      async (turn) => {
-        expect(turn.requiresApprovedCaptureScope).toBe(true);
-      },
-    );
-    preparedRuntime.effectivePlan = {
-      ...preparedRuntime.effectivePlan,
-      completionContract: 'final-answer',
-      investigationMission: null,
-    };
-    preparedRuntime.approvedExecution = {
-      offer: {} as never,
-      investigation: { mission: 'optimizer' },
-    };
-    await run();
-  });
+  it.each([false, true])(
+    'settles the current replay before a declaration or terminal answer without capture control (handoff %s)',
+    async (handoff) => {
+      const sessionId = 'completion-owned-intervention-' + handoff;
+      const lease = setRdcRuntimeContextForSession(
+        sessionId,
+        {
+          contextId: sessionId,
+          replaySessionId: 'replay',
+          captureFileId: 'capture',
+          runtimeOwner: sessionId,
+          ownerLeaseId: 'lease',
+          backend: 'local',
+          updatedAt: Date.now(),
+        },
+        { projectId: 'project' },
+      )!;
+      const operation = {
+        name: 'rd.fixture.change',
+        scope: 'replay',
+        effects: ['shader_replacement'],
+        evidence_kind: 'intervention',
+        prerequisites: [],
+      } as unknown as RdcOperationDefinition;
+      const change = {
+        sessionId,
+        experimentId: 'experiment',
+        operation: operation.name,
+        leaseVersion: lease.version,
+        contextId: lease.contextId,
+        replaySessionId: 'replay',
+        completedAt: 2,
+        evidence: { kind: 'intervention', replacementId: 'replacement' },
+      } as RdcExecutionReceipt;
+      const previous = {
+        ...change,
+        completedAt: 0,
+        experimentId: 'concluded',
+        evidence: { kind: 'intervention', replacementId: 'previous' },
+      } as RdcExecutionReceipt;
+      const rolledBack = {
+        ...previous,
+        startedAt: 1,
+        evidence: { kind: 'rollback', replacementId: 'previous' },
+      } as RdcExecutionReceipt;
+      const signed = vi.spyOn(rdcExecutionReceipts, 'list').mockReturnValue([previous, rolledBack, change]);
+      const { run, preparedRuntime } = harness(
+        sessionId,
+        vi.fn(),
+        false,
+        () => undefined,
+        async (turn, request) => {
+          expect(turn.captureControl).toBeNull();
+          expect(turn.prepareCaptureControl).toBeTypeOf('function');
+          for (const disposition of ['completed', 'partial'] as const) {
+            const declaration = { disposition, evidenceRefs: [] };
+            await expect(turn.validateCompletionReadiness?.(declaration)).rejects.toThrow(
+              /Revert replacement in experiment/,
+            );
+            turn.completionDeclaration = declaration;
+            expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toContain('rd.fixture.restore');
+            expect(turn.completionDeclaration).toBeNull();
+          }
+          setRdcRuntimeContextForSession(sessionId, null);
+          const recovery = {
+            summary: 'Owning replay is unavailable',
+            outputs: {},
+            counterevidence: [],
+            sideEffects: [],
+            scope: 'Replay',
+            unresolved: [
+              {
+                gap: 'Verify restoration',
+                attempted: 'Owner unavailable',
+                blocker: 'external' as const,
+                resumeWhen: 'Replay is available',
+              },
+            ],
+            recoveryState: ['RDC_EXECUTION_DENIED: cannot verify restoration on the lost lease'],
+          };
+          await expect(
+            turn.validateCompletionReadiness?.({ disposition: 'completed', result: recovery, evidenceRefs: [] }),
+          ).rejects.toThrow('RDC_EXECUTION_DENIED');
+          await expect(
+            turn.validateCompletionReadiness?.({ disposition: 'partial', result: recovery, evidenceRefs: [] }),
+          ).resolves.toBeUndefined();
+        },
+      );
+      preparedRuntime.effectivePlan = {
+        ...preparedRuntime.effectivePlan,
+        accessCeiling: 'full',
+        projectId: 'project',
+        policy: compileFixturePolicy({}),
+      };
+      bindRdcTurn(
+        preparedRuntime.effectivePlan,
+        freezeRdcTurnBinding(
+          { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'fixture' },
+          [operation, { ...operation, name: 'rd.fixture.restore', evidence_kind: 'rollback' }],
+          lease,
+        ),
+      );
+      if (handoff) preparedRuntime.approvedExecution = { offer: {} as never, investigation: { mission: 'debugger' } };
+      try {
+        // The fixture submits a fresh completed answer after the guard. The terminal commit must check again.
+        await expect(run('general')).rejects.toThrow('RDC_RESTORE_UNCONFIRMED');
+      } finally {
+        signed.mockRestore();
+        setRdcRuntimeContextForSession(sessionId, null);
+      }
+    },
+  );
 
   it('gives the model the signed baseline and the observed mismatch before invalidating completion', async () => {
     let feedback: string | undefined;

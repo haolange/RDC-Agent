@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { schemaValidationError } from '../../runtime/storedDocument';
+import type { ConversationPlanReview } from '@shared/types/planReview';
 import type {
   ConversationLoopItem,
   ConversationToolCall,
@@ -82,6 +85,25 @@ const THINKING_ARTIFACT_KINDS: readonly unknown[] = [
   'unknown',
 ] satisfies ThinkingArtifactKind[];
 
+const handoffIdentity = z.strictObject({ agent: z.string(), label: z.string() });
+const storedPlanReview: z.ZodType<ConversationPlanReview> = z.strictObject({
+  planId: z.string(),
+  revision: z.number().int().positive(),
+  uri: z.string(),
+  hash: z.string(),
+  title: z.string(),
+  summary: z.array(z.string()),
+  sections: z.array(z.strictObject({ heading: z.string(), body: z.string() })),
+  status: z.enum(['awaiting', 'approved', 'rejected', 'superseded', 'cancelled']),
+  decision: z
+    .discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('approve'), handoff: handoffIdentity }),
+      z.strictObject({ kind: z.literal('reject'), feedback: z.string() }),
+    ])
+    .optional(),
+  handoffOptions: z.array(handoffIdentity.extend({ labelTranslations: z.record(z.string(), z.string()).optional() })),
+});
+
 function isStoredLoopItem(item: unknown): item is ConversationLoopItem {
   if (!item || typeof item !== 'object') return false;
   const candidate = item as Record<string, unknown>;
@@ -107,13 +129,24 @@ function isStoredLoopItem(item: unknown): item is ConversationLoopItem {
  * The stored trace when it matches the current shape. A record in another shape is dropped and the
  * message is flagged, so the transcript can say the process record could not be read.
  */
-export function readStoredWorkTrace(trace: ConversationWorkTrace | null | undefined): {
+export function readStoredWorkTrace(
+  trace: ConversationWorkTrace | null | undefined,
+  filePath: string,
+): {
   workTrace: ConversationWorkTrace | null;
   workTraceDiscarded?: true;
 } {
   if (!trace) return { workTrace: null };
   const workTrace = sanitizeStoredWorkTrace(trace);
-  return workTrace ? { workTrace } : { workTrace: null, workTraceDiscarded: true };
+  if (!workTrace) return { workTrace: null, workTraceDiscarded: true };
+  for (const block of workTrace.blocks) {
+    for (const call of block.toolCalls) {
+      if (call.planReview === undefined) continue;
+      const review = storedPlanReview.safeParse(call.planReview);
+      if (!review.success) throw schemaValidationError(filePath, review.error.issues);
+    }
+  }
+  return { workTrace };
 }
 
 export function sanitizeStoredWorkTrace(trace: ConversationWorkTrace | null | undefined): ConversationWorkTrace | null {

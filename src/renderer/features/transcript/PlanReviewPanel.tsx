@@ -134,7 +134,7 @@ export const PlanReviewPanel: React.FC<{
         ) : undefined
       }
     >
-      <PlanDocumentBody plan={plan} document={document} />
+      <PlanDocumentBody document={document} />
     </ReadingSheet>
   );
 };

@@ -93,7 +93,7 @@ export function captureExitFor(code: string): CaptureExit {
   return code === 'RDC_RECOVERY_PROCESS_UNEXPLAINED' ? 'restart' : 'ask-user';
 }
 
-/** One approved goal owns one serial capture transition chain. */
+/** The owning General preserves its signed entry; a frozen capture scope also permits listed input changes. */
 export class ApprovedCaptureController {
   private original: RdcLifecyclePoint | null | undefined;
   private baseline: InvestigationContentRef | null = null;
@@ -110,9 +110,9 @@ export class ApprovedCaptureController {
     private readonly input: {
       sessionId: string;
       projectId: string;
-      planUri: string;
-      planHash: string;
-      captureScope: NonNullable<InvestigationPlanContract['captureScope']>;
+      planUri: string | null;
+      planHash: string | null;
+      captureScope?: InvestigationPlanContract['captureScope'];
       turn: TurnHandle;
       host: ApprovedCaptureHost;
       ledger?: Pick<LifecycleLedger, 'record'>;
@@ -128,6 +128,15 @@ export class ApprovedCaptureController {
     this.input.host.assertPlan();
     const quarantined = this.input.host.quarantinedContext();
     const record = this.input.host.pendingRecord();
+    if (record && !this.input.captureScope) {
+      const entry = record.baseline.original?.native;
+      const identity = this.current().binding.identity;
+      if (!entry || !identity || entry.contextId !== identity.contextId || entry.leaseVersion !== identity.version)
+        throw new AppError(
+          'RDC_RECOVERY_SCOPE_INVALID',
+          'the pending entry belongs to another replay; use Capture recovery.',
+        );
+    }
     if (quarantined && record && this.continuesChain(record, quarantined)) return this.adoptPendingRecovery(record);
     if (record || this.input.host.sessionFaulted()) await this.input.host.recoverSession();
     this.original = await this.input.host.snapshot(this.current().binding, this.input.turn.signal);
@@ -146,6 +155,7 @@ export class ApprovedCaptureController {
     quarantined: { contextId: string; leaseVersion: number },
   ): boolean {
     return (
+      this.input.planUri !== null &&
       record.baseline.planUri === this.input.planUri &&
       record.baseline.planHash === this.planHash() &&
       record.latest?.native.contextId === quarantined.contextId &&
@@ -171,9 +181,10 @@ export class ApprovedCaptureController {
     signal?: AbortSignal,
   ): Promise<{ changed: boolean; receipt?: InvestigationContentRef; current: RdcLifecyclePoint | null }> {
     this.assertRecovered();
-    const chosen = this.input.captureScope.inputs.find((item) => item.inputId === inputId);
-    if (!chosen) throw new AppError('RDC_CAPTURE_NOT_APPROVED', 'input is not in the approved plan.');
-    const destination = { inputId, contentSha256: chosen.contentSha256, deviceId: this.input.captureScope.deviceId };
+    const scope = this.input.captureScope;
+    const chosen = scope?.inputs.find((item) => item.inputId === inputId);
+    if (!scope || !chosen) throw new AppError('RDC_CAPTURE_NOT_APPROVED', 'input is not in the approved plan.');
+    const destination = { inputId, contentSha256: chosen.contentSha256, deviceId: scope.deviceId };
     this.input.host.assertPlan();
     await this.input.host.verifyDestination(destination);
     const from = await this.input.host.snapshot(this.current().binding, signal);
@@ -215,7 +226,6 @@ export class ApprovedCaptureController {
   /** Check the last host-verified capture and device against the plan and the exact replay being changed. */
   coversBoundReplay(identity: RdcLeaseIdentity): boolean {
     const point = this.lastVerified;
-    const scope = this.input.captureScope;
     return (
       !!point &&
       this.readiness().state === 'ready' &&
@@ -224,12 +234,20 @@ export class ApprovedCaptureController {
       point.native.leaseVersion === identity.version &&
       point.native.replaySessionId === identity.runtimeContext?.replaySessionId &&
       point.native.captureFileId === identity.runtimeContext.captureFileId &&
-      point.deviceId === scope.deviceId &&
-      scope.inputs.some((item) => item.inputId === point.inputId && item.contentSha256 === point.contentSha256)
+      this.coversInput(point)
     );
   }
 
-  /** The signed entry point belongs only to the approved owning General turn. */
+  /** No cross-capture scope restricts this controller to the input actually observed at entry. */
+  private coversInput(point: RdcLifecyclePoint): boolean {
+    const scope = this.input.captureScope;
+    return scope
+      ? point.deviceId === scope.deviceId &&
+          scope.inputs.some((item) => item.inputId === point.inputId && item.contentSha256 === point.contentSha256)
+      : !!this.original && sameCapture(point, this.original);
+  }
+
+  /** The signed entry point belongs only to its owning General turn. */
   restorationBaselineFor(
     scope: Pick<ToolExecutionContext, 'sessionId' | 'projectId' | 'turnId' | 'agentId' | 'accessCeiling'>,
   ) {
@@ -299,6 +317,8 @@ export class ApprovedCaptureController {
     this.input.host.assertPlan();
     const from = await this.input.host.snapshot(this.current().binding, signal);
     this.lastVerified = from;
+    if (!this.input.captureScope && (!from || !this.coversInput(from)))
+      throw new AppError('RDC_RESTORE_OWNER_INVALID', 'the current replay differs from the signed entry.');
     if (samePosition(from, this.original!)) return { changed: false };
     if (this.original && sameCapture(from, this.original)) {
       await this.input.host.quiescent();
@@ -386,13 +406,7 @@ export class ApprovedCaptureController {
     const guard = this.input.host.recoveryGuard(permissionRevision);
     guard();
     const from = this.verified();
-    if (
-      !from ||
-      !this.input.captureScope.inputs.some(
-        (item) => item.inputId === from.inputId && item.contentSha256 === from.contentSha256,
-      ) ||
-      from.deviceId !== this.input.captureScope.deviceId
-    )
+    if (!from || !this.coversInput(from))
       throw new AppError('RDC_RECOVERY_SCOPE_INVALID', 'no verified approved capture is available.');
     await this.input.host.joinRecoveryChild(signal);
     guard();
@@ -672,8 +686,8 @@ export class ApprovedCaptureController {
     if (readiness.state === 'blocked' && readiness.exit !== 'agent-recover')
       throw new AppError(readiness.code, readinessMessage(readiness));
   }
-  private planHash(): string {
-    return this.input.planHash.replace(/^sha256:/u, '');
+  private planHash(): string | null {
+    return this.input.planHash?.replace(/^sha256:/u, '') ?? null;
   }
   private base(operationId: string) {
     return {

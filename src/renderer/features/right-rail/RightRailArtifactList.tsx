@@ -7,9 +7,10 @@ import { TaskDialog } from '../../ui/TaskDialog';
 import { Chevron } from '../../ui/Chevron';
 import { Skeleton } from '../../ui/Skeleton';
 import { RevisionLanes } from '../../lib/revisionLanes';
+import { InvestigationPreview } from '../../patterns/investigation/InvestigationPreview';
+import { listInvestigationArtifacts } from '../../services/investigationArtifacts';
+import { useElectronApi } from '../../hooks/useElectronApi';
 import { RightRailArtifactGlyph } from './RightRailArtifactGlyphs';
-import { RightRailInvestigationPreview } from './RightRailInvestigationPreview';
-import { listInvestigationArtifacts } from './investigationPreviewActions';
 import type {
   InvestigationArtifactRow,
   InvestigationArtifactsPanelViewModel,
@@ -59,6 +60,7 @@ function ScopedArtifactList({
 }) {
   const { t } = useI18n();
   const [all, setAll] = useState(false);
+  const api = useElectronApi();
   const [preview, setPreview] = useState<InvestigationArtifactRow | null>(null);
   const [page, setPage] = useState<InvestigationListPage | null>(null);
   const [loading, setLoading] = useState(false);
@@ -73,7 +75,7 @@ function ScopedArtifactList({
     const current = () => lanes.isLatest('page', revision);
     setLoading(true);
     setError(false);
-    void listInvestigationArtifacts({ projectId, sessionId, cursor })
+    void listInvestigationArtifacts(api, { projectId, sessionId, cursor })
       .then((next) => {
         if (!current()) return;
         if (next.storeDegraded) {
@@ -100,7 +102,7 @@ function ScopedArtifactList({
     return () => {
       lanes.forget('page');
     };
-  }, [lanes, all, projectId, sessionId, cursor, attempt]);
+  }, [api, lanes, all, projectId, sessionId, cursor, attempt]);
   return (
     <>
       <ArtifactRows rows={artifacts.rows} select={setPreview} />
@@ -147,7 +149,7 @@ function ScopedArtifactList({
         )}
       </TaskDialog>
       {preview && (
-        <RightRailInvestigationPreview
+        <InvestigationPreview
           key={preview.artifactId}
           sessionId={sessionId}
           row={preview}

@@ -41,7 +41,6 @@ import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { freezeDelegationCapsule } from './delegationCapsule';
 import { createEphemeralScopeId } from './executionScope';
 import {
-  APPROVED_CAPTURE_SCOPE_REQUIRED,
   assertSubagentBudgetAllowsChild,
   consumeReservedSubagentSlot,
   createSubagentBudgetState,
@@ -132,10 +131,6 @@ export class SubagentRunner implements SubagentToolHost {
   }> {
     const capsule = input.capsule;
     const rdcDelegation = resolveRdcDelegation(capsule.domainExtensions);
-    const parentTurn = input.parentTurn ?? this.activeTurns.getActiveTurn(input.parentSessionId);
-    if (rdcDelegation.requiresLease && parentTurn?.requiresApprovedCaptureScope) {
-      throw new Error(APPROVED_CAPTURE_SCOPE_REQUIRED);
-    }
     const task = capsule.task;
     // Resolve and authorize the exact project profile before mutating parent budgets or emitting a child event.
     const effectiveProfiles = agentManifestService.getEffectiveProfiles(

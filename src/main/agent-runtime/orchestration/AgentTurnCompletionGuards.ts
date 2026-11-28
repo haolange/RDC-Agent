@@ -4,9 +4,11 @@
  * a reviewed Mission plan and the approved goal's closing checks.
  */
 
+import { AppError } from '@shared/errors/appError';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
+import { replayInterventionRestorationFeedback } from './ReplayInterventionRestoration';
 import type { createApprovedGoalContinuation } from './ApprovedGoalContinuation';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { AgentTurnRun } from './AgentTurnRunner';
@@ -17,6 +19,35 @@ import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 type ApprovedGoalContinuation = ReturnType<typeof createApprovedGoalContinuation>;
 type CaptureRestorationFeedback = (declaration: TurnCompletionDeclaration | null) => Promise<string | undefined>;
 
+/** At commit, independently recheck signed interventions and sign the entry position for a managed capture. */
+export async function recordTerminalReplayRestoration(run: AgentTurnRun): Promise<void> {
+  const { turnHandle } = run;
+  const interventions = replayInterventionRestorationFeedback(run, turnHandle.completionDeclaration);
+  if (interventions) throw new AppError('RDC_RESTORE_UNCONFIRMED', interventions);
+  const control = turnHandle.captureControl;
+  if (!control) return;
+  const reportedFailure = acknowledgesRestoreFailure(turnHandle.completionDeclaration, run.captureRestoreFailure);
+  let restored: boolean;
+  try {
+    restored = await control.recordTerminalRestoration(turnHandle.signal);
+  } catch (error) {
+    if (!reportedFailure) throw error;
+    return;
+  }
+  if (!restored && !reportedFailure)
+    throw new AppError('RDC_RESTORE_UNCONFIRMED', 'the original capture position has no verified terminal receipt.');
+}
+
+function acknowledgesRestoreFailure(declaration: TurnCompletionDeclaration | null, failure: string | null): boolean {
+  return (
+    !!failure &&
+    declaration !== null &&
+    declaration.disposition !== 'completed' &&
+    !!declaration.result?.unresolved.length &&
+    declaration.result.recoveryState.some((value) => value.includes(failure))
+  );
+}
+
 /**
  * Feedback while the approved capture is not back at its signed entry position. An acknowledged
  * restore failure in a partial/blocked declaration needs no further feedback.
@@ -24,14 +55,12 @@ type CaptureRestorationFeedback = (declaration: TurnCompletionDeclaration | null
 export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRestorationFeedback {
   const { turnHandle } = run;
   return async (declaration) => {
+    const interventions = replayInterventionRestorationFeedback(run, declaration);
+    if (interventions) return interventions;
     const control = turnHandle.captureControl;
     if (!control) return undefined;
     run.captureRestoreFailure = control.lastRestoreError ?? run.captureRestoreFailure;
-    const acknowledged =
-      run.captureRestoreFailure &&
-      declaration?.disposition !== 'completed' &&
-      declaration?.result?.recoveryState.some((value) => value.includes(run.captureRestoreFailure!));
-    if (acknowledged) return undefined;
+    if (acknowledgesRestoreFailure(declaration, run.captureRestoreFailure)) return undefined;
     try {
       const status = await control.restorationStatus(turnHandle.signal);
       if (!status.restored)
@@ -64,6 +93,7 @@ export function installCompletionReadinessValidator(
         preparedRuntime.approvedExecution?.investigation?.mission ??
         preparedRuntime.effectivePlan.investigationMission ??
         undefined,
+      investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
       sessionId: executionScopeId,
       disposition: declaration.disposition,
       evidenceRefs: declaration.evidenceRefs,
@@ -144,30 +174,37 @@ export function createTerminalResponseGuard(
     }
     const planningFeedback = missionPlanningFeedback();
     if (planningFeedback) return planningFeedback;
-    if (!turnHandle.requiresApprovedGoalClosure) return undefined;
-    if (
-      input.options?.allowInformationalReply &&
-      !turnHandle.completionDeclaration &&
-      turnHandle.policyBudget.toolCalls === toolCallsAtEntry
-    )
-      return undefined;
-    const incomplete = await approvedGoalContinuation.closingCheck();
-    if (incomplete) return incomplete;
+    const goalClosure =
+      turnHandle.requiresApprovedGoalClosure &&
+      !(
+        input.options?.allowInformationalReply &&
+        !turnHandle.completionDeclaration &&
+        turnHandle.policyBudget.toolCalls === toolCallsAtEntry
+      );
+    if (goalClosure) {
+      const incomplete = await approvedGoalContinuation.closingCheck();
+      if (incomplete) return incomplete;
+    }
     const restorationFeedback = await captureRestorationFeedback(turnHandle.completionDeclaration);
     if (restorationFeedback) {
       turnHandle.completionDeclaration = null;
       return `${restorationFeedback}\nThe previous completion declaration is no longer active; call turn_complete again.`;
     }
+    if (!goalClosure) return undefined;
     return approvedGoalContinuation.closingCheck(() => {
       if (preparedRuntime.approvedExecution)
         assertApprovedExecutionCurrent(executionScopeId, input.agentId, preparedRuntime.approvedExecution.offer);
       const mission = preparedRuntime.approvedExecution?.investigation?.mission;
-      if (!mission || !['completed', 'budget_paused'].includes(turnHandle.completionDeclaration?.disposition ?? ''))
+      if (
+        !mission ||
+        !['completed', 'partial', 'budget_paused'].includes(turnHandle.completionDeclaration?.disposition ?? '')
+      )
         return;
       return guards.validateCompletion({
         profileId: input.agentId,
         completionContract: 'investigation-report',
         investigationMission: mission,
+        investigationStartedAt: preparedRuntime.approvedExecution!.offer.approvedAt,
         sessionId: executionScopeId,
         disposition: turnHandle.completionDeclaration!.disposition,
         evidenceRefs: turnHandle.completionDeclaration!.evidenceRefs,

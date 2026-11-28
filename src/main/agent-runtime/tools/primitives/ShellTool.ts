@@ -210,8 +210,7 @@ export const shellTool: AgentTool<
     category: 'system',
     requiresApproval: true,
     capture: {
-      live: (args) => args.rdc !== undefined,
-      requiresApprovedScope: (args) => isRecord(args.rdc) && 'operation' in args.rdc,
+      live: (args) => isRecord(args.rdc) && 'operation' in args.rdc,
       nativeOperation: (args) => args.rdc !== undefined,
     },
     shellCommand: 'command',

@@ -184,7 +184,7 @@ export function createRuntimeContextTool(
     name: 'runtime_context',
     label: 'Runtime Context',
     description:
-      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, rdc contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. An approved owning General turn may also see captureRestoration, its signed frozen entry baseline, which is not the live replay position. Use rdc_probe for current observations. Offline children omit rdc and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
+      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, rdc contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. The owning General sees captureRestoration once the host signs the entry before live work. This baseline preserves the original position. Use rdc_probe for current observations. Offline children omit rdc and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
     pollable: true,
     parameters: {
       type: 'object',

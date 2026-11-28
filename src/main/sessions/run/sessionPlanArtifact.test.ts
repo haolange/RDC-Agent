@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ describe('PlanArtifactWriter', () => {
     await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
   });
 
-  it('overwrites session://plans/plan.md and freezes an approved copy', async () => {
+  async function fixture() {
     const projectsRoot = await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-artifact-'));
     roots.push(projectsRoot);
     const sessionPath = path.join(projectsRoot, 'sess');
@@ -36,6 +36,11 @@ describe('PlanArtifactWriter', () => {
 
     const resolver = new SessionArtifactResolver({ resolveSessionPath: () => sessionPath, io: new StorageIo() });
     const writer = new PlanArtifactWriter(resolver);
+    return { writer, resolver };
+  }
+
+  it('overwrites session://plans/plan.md and freezes an approved copy', async () => {
+    const { writer } = await fixture();
     const first = writer.writeLivePlan('sess', '# first\n\n## Goal\none\n');
     const second = writer.writeLivePlan('sess', '# second\n\n## Goal\ntwo\n');
     expect(first.uri).toBe(LIVE_PLAN_URI);
@@ -50,6 +55,19 @@ describe('PlanArtifactWriter', () => {
     expect(() => writer.readMarkdown('sess', frozen.uri, second.hash)).toThrow('PLAN_NOT_FOUND');
     const live = writer.readMarkdown('sess', LIVE_PLAN_URI, second.hash);
     expect(live.markdown).toContain('## Goal\ntwo');
+  });
+  it('rejects a retired contract when opening a live or frozen plan and leaves the original file intact', async () => {
+    const { writer, resolver } = await fixture();
+    const markdown =
+      '## Investigation execution contract\n\n```json\n{"mission":"debugger","authorizations":[]}\n```\n';
+    for (const uri of [LIVE_PLAN_URI, 'session://plans/plan-historical.md']) {
+      const { hash } = resolver.write('sess', uri, markdown);
+      const { absolutePath } = resolver.resolve('sess', uri);
+      expect(() => writer.readMarkdown('sess', uri, hash)).toThrowError(
+        expect.objectContaining({ code: 'STORAGE_SCHEMA', message: expect.stringContaining(absolutePath) }),
+      );
+      expect(await readFile(absolutePath, 'utf8')).toBe(markdown);
+    }
   });
 });
 

@@ -66,7 +66,7 @@ describe('investigation system contract', () => {
     expect(method).toContain('知识综合用 knowledge-scout');
     expect(method).toContain('独立审查用 verifier');
     expect(method).toContain('单次 lookup、必要抽查及低成本操作由 General 直接完成');
-    expect(method).toContain('General 自己读取 skeptic-review 不等于独立审查');
+    expect(method).toContain('由绑定的 Verifier Task 独立核验');
     expect(readRepo('resources/agent-runtime/agents/knowledge-scout.agent.md')).toContain('  - knowledge-scout');
     expect(readRepo('resources/agent-runtime/agents/shader-analyst.agent.md')).toContain('  - shader-ir-analysis');
     expect(readRepo('resources/agent-runtime/agents/verifier.agent.md')).toContain('  - skeptic-review');
@@ -78,7 +78,8 @@ describe('investigation system contract', () => {
     expect(method).toMatch(/task_get\.budgetSnapshot/);
     expect(method).toContain('用户明确规定的限制');
     expect(method).toContain('不自编阶段配额');
-    expect(method).toMatch(/plan_artifact\.taskRevisions` 正常修订，不静默删除/);
+    expect(method).toContain('plan_artifact.taskRevisions');
+    expect(method).toContain('放宽用户限制须有用户的新指示');
     expect(method).not.toMatch(/阶段账表|分配阶段预算|阶段写成硬限/);
     const orchestrator = readRepo('resources/agent-runtime/skills/execution-orchestrator/SKILL.md');
     expect(orchestrator).not.toMatch(/归入对应阶段/);

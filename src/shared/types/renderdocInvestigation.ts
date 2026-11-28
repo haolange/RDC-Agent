@@ -422,6 +422,18 @@ export function bareInvestigationHash(value: string): string {
     .replace(/^sha256:/, '');
 }
 
+/** A link to the exact record bytes in the reader's current session. */
+export function investigationRecordLink(uri: string, hash: string): string {
+  return `${uri}#${hash}`;
+}
+
+export const INVESTIGATION_OPAQUE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+export function parseInvestigationRecordLink(link: string): { artifactId: string; contentHash: string } | null {
+  const match = /^session:\/\/investigation\/records\/([^/#?]+)\.json#(sha256:[a-fA-F0-9]{64})$/.exec(link);
+  return match && INVESTIGATION_OPAQUE_ID.test(match[1]!) ? { artifactId: match[1]!, contentHash: match[2]! } : null;
+}
+
 type InvestigationReadIpcStatus = 'ready' | 'degraded' | 'error' | 'hash-mismatch';
 
 export interface InvestigationReadRequest {

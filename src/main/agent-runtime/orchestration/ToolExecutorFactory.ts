@@ -202,7 +202,7 @@ export class ToolExecutorFactory {
     if (!validated.ok) return validated.result;
     const call: ValidatedToolCall = { toolCall, tool, args: validated.value };
     const activeTurn = this.deps.activeTurns.getActiveTurn(runtimeContext?.sessionId ?? sessionId);
-    const captureDenial = captureAccessDenial(call, activeTurn);
+    const captureDenial = await captureAccessDenial(call, activeTurn);
     if (captureDenial) return denyTool(captureDenial);
     if (tool.spec.interaction === 'user-input') {
       return this.executeAskUserTool(

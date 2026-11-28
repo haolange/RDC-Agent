@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseInvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
+import * as investigationPlanning from '../../rdc/prepareInvestigationPlan';
 
 import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
@@ -139,113 +140,6 @@ vi.mock('../interactions/AgentPlanReviewRequestService', () => ({
 }));
 
 describe('ToolExecutorFactory', () => {
-  it('requires a frozen capture scope before an approved Mission can use live RDC, while allowing offline work and catalog discovery', async () => {
-    const shell = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'shell result' }] }));
-    const probe = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'probe result' }] }));
-    const turn = {
-      requiresApprovedCaptureScope: true,
-      captureControl: null,
-      runtimePlan: null,
-      generation: 1,
-      isLive: () => true,
-    };
-    const toolMap = new Map([
-      ['shell', { ...shellTool, execute: shell }],
-      [
-        'rdc_probe',
-        {
-          name: 'rdc_probe',
-          description: 'probe',
-          parameters: { type: 'object', properties: {} },
-          spec: RDC_PROBE_TOOL_SPEC,
-          execute: probe,
-        },
-      ],
-    ]);
-    const factory = new ToolExecutorFactory({
-      slots: { getSlot: () => null } as never,
-      deferredActivation: {} as never,
-      activeTurns: { getActiveTurn: () => turn as never },
-      tools: { resolveRuntimeTools: () => ({ toolMap: toolMap as never, definitions: [], deferredDefinitions: [] }) },
-      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
-    });
-    const pin = vi.spyOn(toolResultArtifacts, 'artifactizeToolResult').mockImplementation((input) => input.result);
-    const executor = preparedExecutor(factory, 'general', ['shell', 'rdc_probe'], 'unscoped-mission', {
-      sessionId: 'unscoped-mission',
-      turnId: 'turn',
-      projectId: 'p',
-      projectRootPath: process.cwd(),
-      effectivePlan: {
-        routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['shell', 'rdc_probe'],
-        skillIntersection: null,
-        activatedDeferredTools: ['rdc_probe'],
-      } as never,
-    });
-    try {
-      for (const call of [
-        { id: 'timing', name: 'shell', arguments: { rdc: { operation: 'rd.perf.get_frame_timing', args: {} } } },
-        {
-          id: 'probe',
-          name: 'rdc_probe',
-          arguments: { action: 'probe', args: { action: 'event_show', eventId: '11' } },
-        },
-        { id: 'restore', name: 'rdc_probe', arguments: { action: 'capture_restore' } },
-      ]) {
-        const result = await executor.execute({ type: 'toolCall', ...call });
-        expect(result.isError).toBe(true);
-        expect(JSON.stringify(result.content)).toContain('APPROVED_CAPTURE_SCOPE_REQUIRED');
-      }
-      expect(shell).not.toHaveBeenCalled();
-      expect(probe).not.toHaveBeenCalled();
-
-      expect(
-        (
-          await executor.execute({
-            type: 'toolCall',
-            id: 'catalog',
-            name: 'shell',
-            arguments: { rdc: { discovery: { kind: 'describe', operation: 'rd.perf.get_frame_timing' } } },
-          })
-        ).isError,
-      ).not.toBe(true);
-      expect(
-        (
-          await executor.execute({
-            type: 'toolCall',
-            id: 'offline',
-            name: 'shell',
-            arguments: { command: 'Write-Output offline' },
-          })
-        ).isError,
-      ).not.toBe(true);
-      expect(
-        (
-          await executor.execute({
-            type: 'toolCall',
-            id: 'version',
-            name: 'rdc_probe',
-            arguments: { action: 'version' },
-          })
-        ).isError,
-      ).not.toBe(true);
-      expect(shell).toHaveBeenCalledTimes(2);
-      expect(probe).toHaveBeenCalledOnce();
-
-      turn.requiresApprovedCaptureScope = false;
-      const ordinary = await executor.execute({
-        type: 'toolCall',
-        id: 'ordinary',
-        name: 'shell',
-        arguments: { rdc: { operation: 'rd.perf.get_frame_timing', args: {} } },
-      });
-      expect(ordinary.isError).not.toBe(true);
-      expect(shell).toHaveBeenCalledTimes(3);
-    } finally {
-      pin.mockRestore();
-    }
-  });
-
   it('has the host recover a replay the call left quarantined and reports it beside the result', async () => {
     runtimePermissionStateService.commitMode('auto-review');
     let isolated = false;
@@ -2359,7 +2253,18 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
     }
   });
 
-  it('includes the prepared Mission contract in the exact Markdown sent for user review', async () => {
+  it('submits a live Debugger plan with its verified capture and no experimental quota', async () => {
+    const captureScope = { deviceId: 'device', inputIds: ['frame'], comparisonGoal: 'Locate the first change.' };
+    const investigation = {
+      mission: 'debugger' as const,
+      captureScope: {
+        projectId: 'project',
+        deviceId: captureScope.deviceId,
+        comparisonGoal: captureScope.comparisonGoal,
+        inputs: [{ inputId: 'frame', fileName: 'frame.rdc', contentSha256: 'a'.repeat(64) }],
+      },
+    };
+    const prepare = vi.spyOn(investigationPlanning, 'prepareInvestigationPlan').mockResolvedValue(investigation);
     const write = vi
       .spyOn(planArtifactWriter, 'writeLivePlan')
       .mockReturnValue({ uri: 'session://plans/plan.md', hash: 'a'.repeat(64) } as never);
@@ -2374,8 +2279,8 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
         effectivePlan: {
           routeCapability: TEST_ROUTE_CAPABILITY,
           completionContract: 'investigation-report',
-          investigationMission: 'analyzer',
-          projectId: null,
+          investigationMission: 'debugger',
+          projectId: 'project',
           profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
         },
       } as never;
@@ -2384,17 +2289,24 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           id: 'plan-call',
           type: 'toolCall',
           name: 'plan_artifact',
-          arguments: { title: 'Plan', summary: ['Analyze'], content: 'Work' },
+          arguments: {
+            title: 'Plan',
+            summary: ['Investigate'],
+            content: 'Compare candidate explanations.',
+            captureScope,
+          },
         },
-        agentId: 'analyzer',
+        agentId: 'debugger',
         runtimeContext: context,
       });
       expect(result.isError, JSON.stringify(result.content)).toBe(false);
-      expect(parseInvestigationPlanContract(write.mock.calls[0][1])).toEqual({ mission: 'analyzer' });
+      expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ captureScope, mission: 'debugger' }));
+      expect(parseInvestigationPlanContract(write.mock.calls[0][1])).toEqual(investigation);
       expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview.sections).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ heading: 'Investigation execution contract' })]),
       );
     } finally {
+      prepare.mockRestore();
       write.mockRestore();
       begin.mockRestore();
       vi.mocked(agentPlanReviewRequestService.request).mockClear();

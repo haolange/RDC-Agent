@@ -12,6 +12,7 @@ import { hashesEqual } from './investigationHash';
 import { assertOptimizerExperimentClose, assertReportContractPresent } from './investigationInvariants';
 import { openReportChallenges } from './challengeEligibility';
 import { debuggerCompletionGap } from './debuggerCompletion';
+import { findPartialInvestigationResults } from './partialInvestigationResults';
 import type { InvestigationReadResult } from './investigationArtifactWrite';
 import type { CompletionArtifactRef } from '../sessions/run/executionOffer';
 
@@ -67,6 +68,7 @@ export interface MissionCompletionReceipt {
   checkpointId: string;
   checkpointArtifactId: string;
   reportArtifactId: string;
+  reportContentUri: string;
   reportContentHash: string;
 }
 
@@ -84,10 +86,12 @@ function declaredMission(input: MissionReadinessInput): InvestigationMission | n
   return null;
 }
 
-export function enforceMissionTurnCompletion(input: MissionCompletionInput): MissionCompletionReceipt | void {
-  if (!declaredMission(input)) return;
+export function enforceMissionTurnCompletion(input: MissionCompletionInput): CompletionArtifactRef | void {
+  const mission = declaredMission(input);
+  if (!mission) return;
   if (!input.disposition) return;
-  if (input.disposition === 'partial' || input.disposition === 'blocked' || input.disposition === 'cancelled') return;
+  if (input.disposition === 'blocked' || input.disposition === 'cancelled') return;
+  if (input.disposition === 'partial') return asCompletionDenial(() => partialReportRef(input, mission));
   if (input.disposition === 'budget_paused') {
     if (allowsBudgetPause(input, input.service ?? investigationArtifactService)) return;
     throw new MissionCompletionError(
@@ -95,7 +99,8 @@ export function enforceMissionTurnCompletion(input: MissionCompletionInput): Mis
       'budget pause requires a current root limit and a referenced current checkpoint with unresolved work.',
     );
   }
-  return asCompletionDenial(() => assertMissionTurnCompletion(input));
+  const report = asCompletionDenial(() => assertMissionTurnCompletion(input));
+  return { uri: report.reportContentUri, hash: report.reportContentHash };
 }
 
 /**
@@ -114,7 +119,13 @@ function asCompletionDenial<T>(check: () => T): T {
 
 /** Check the declared report before completion and check it again at the terminal boundary. */
 export function enforceMissionTurnReadiness(input: MissionReadinessInput): void {
-  if (!declaredMission(input) || input.disposition !== 'completed') return;
+  const declared = declaredMission(input);
+  if (!declared) return;
+  if (input.disposition === 'partial') {
+    asCompletionDenial(() => partialReportRef(input, declared));
+    return;
+  }
+  if (input.disposition !== 'completed') return;
   asCompletionDenial(() => {
     const { mission, sessionId, service, readyReports } = requireMissionCompletionArtifacts(input);
     const report = requireReferencedReport(input, mission, readyReports);
@@ -196,27 +207,47 @@ export function assertMissionTurnCompletion(input: MissionCompletionInput): Miss
     checkpointId: (checkpoint.record as MissionCheckpoint).checkpointId,
     checkpointArtifactId: checkpoint.manifest.artifactId,
     reportArtifactId: report.manifest.artifactId,
+    reportContentUri: report.contentUri,
     reportContentHash: report.contentHash,
   };
+}
+
+function partialReportRef(input: MissionReadinessInput, mission: InvestigationMission): CompletionArtifactRef | void {
+  if (!input.sessionId || (input.investigationStartedAt === undefined && !input.evidenceRefs?.length)) return;
+  const results = findPartialInvestigationResults(
+    input.service ?? investigationArtifactService,
+    input.sessionId,
+    mission,
+    input,
+  );
+  if (!results) return;
+  if (!results.length)
+    throw new MissionCompletionError(
+      'missing_report',
+      'This investigation has findings. Use investigation_write to save a draft report of the findings and unresolved work, then cite its contentUri and contentHash in turn_complete.evidenceRefs.',
+    );
+  const report = requireReferencedReport(input, mission, results, 'draft');
+  return { uri: report.contentUri, hash: report.contentHash };
 }
 
 function requireReferencedReport(
   input: MissionReadinessInput,
   mission: InvestigationMission,
-  readyReports: InvestigationReadResult[],
+  reports: InvestigationReadResult[],
+  status: 'ready' | 'draft' = 'ready',
 ): InvestigationReadResult {
-  const referenced = readyReports.filter((report) =>
+  const referenced = reports.filter((report) =>
     (input.evidenceRefs ?? []).some(
       (ref) => ref.uri === report.contentUri && hashesEqual(ref.hash, report.contentHash),
     ),
   );
   const report = referenced.at(-1);
   if (report) return report;
-  const reportRefs = readyReports.map((entry) => `${entry.contentUri} ${entry.contentHash}`);
+  const reportRefs = reports.map((entry) => `${entry.contentUri} ${entry.contentHash}`);
   throw new MissionCompletionError(
     'report_not_bound',
-    `turn_complete evidenceRefs must include the exact URI and contentHash of a current ready report. Ready report references: ${reportRefs.join('; ')}`,
-    { mission, reportArtifactIds: readyReports.map((entry) => entry.manifest.artifactId) },
+    `turn_complete evidenceRefs must include the exact URI and contentHash of a current ${status} report: ${reportRefs.join('; ')}`,
+    { mission, reportArtifactIds: reports.map((entry) => entry.manifest.artifactId) },
   );
 }
 

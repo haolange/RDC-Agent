@@ -1,14 +1,12 @@
 import { AppError } from '@shared/errors/appError';
-import { parseInvestigationPlanContract } from './investigationPlanContract';
 import type { InvestigationPlanContract } from './investigationPlanContract';
 import type { ExecutionOffer } from './executionOffer';
 
-/** Old approved plans remain readable, but cannot claim the newer Mission completion contract. */
+/** A Mission handoff requires the investigation mission recorded in its frozen plan. */
 export function approvedInvestigationContract(
   offer: ExecutionOffer,
-  markdown: string,
+  contract: InvestigationPlanContract | null,
 ): InvestigationPlanContract | null {
-  const contract = parseInvestigationPlanContract(markdown);
   const mission = ['debugger', 'analyzer', 'optimizer'].includes(offer.sourceAgentId) ? offer.sourceAgentId : null;
   if (mission && (!contract || contract.mission !== mission)) {
     throw new AppError(

@@ -1,9 +1,13 @@
 import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
 import { assertRdcDiscovery, parseShellRdcInput } from './RdcShellInput';
-import { assertRdcBindingOwnership, authorizeRdcOperation, rdcToolRisk } from './RdcOperationPolicy';
+import {
+  assertRdcBindingOwnership,
+  authorizeRdcOperation,
+  revertsIntervention,
+  rdcToolRisk,
+} from './RdcOperationPolicy';
 import { rdcExistingOutputFiles } from './rdcOutputFiles';
-import { rdcExecutionReceipts } from './RdcExecutionReceipts';
-import { isOutstandingIntervention, reviewableEffects } from './rdcInterventionAuthorization';
+import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type {
   AgentPermissionDecision,
@@ -32,20 +36,13 @@ function restoresOwnChange(
   experimentId: string | undefined,
 ): boolean {
   if (definition.evidence_kind !== 'rollback' || !experimentId || typeof args.replacement_id !== 'string') return false;
-  const effects = reviewableEffects(definition);
-  if (effects.length !== 1 || effects[0] !== 'shader_replacement') return false;
-  const identity = context.rdcBinding!.identity!;
-  const receipts = rdcExecutionReceipts.list(context.sessionId!);
-  return receipts.some(
-    (receipt) =>
-      receipt.contextId === identity.contextId &&
-      receipt.leaseVersion === identity.version &&
-      receipt.replaySessionId === identity.runtimeContext!.replaySessionId &&
-      receipt.experimentId === experimentId &&
-      receipt.evidence.kind === 'intervention' &&
-      receipt.evidence.replacementId === args.replacement_id &&
-      isOutstandingIntervention(receipt, receipts),
+  const binding = context.rdcBinding!;
+  const receipts = receiptsForReplay(rdcExecutionReceipts.list(context.sessionId!), binding.identity!);
+  const original = outstandingInterventions(receipts).find(
+    (receipt) => receipt.experimentId === experimentId && receipt.evidence.replacementId === args.replacement_id,
   );
+  const change = original && binding.definitions.find((item) => item.name === original.operation);
+  return !!change && revertsIntervention(definition, change as RdcOperationDefinition);
 }
 
 function denied(reason: string): AgentPermissionDecision {
@@ -83,6 +80,7 @@ export function evaluateRdcShellBaseline(
     return {
       ...request(mode, 'Read the frozen RDC catalog.', 'low', true),
       operation,
+      permissionHint: 'readonly',
     };
   }
   if (!input.executionContext)
@@ -108,6 +106,13 @@ export function evaluateRdcShellBaseline(
       return { ...denied('Rollback needs the outstanding signed change on this replay and experiment.'), operation };
     const risk = rdcToolRisk(admitted.definition);
     const intervention = admitted.definition.evidence_kind === 'intervention';
+    const routine = intervention || risk === 'low';
+    const writes = admitted.definition.path_inputs.some(
+      (entry) => entry.access === 'write' && admitted.args[entry.name] != null,
+    );
+    const mutates = admitted.definition.effects.some(
+      (effect) => effect !== 'artifact_write' && effect !== 'replay_position_temporary',
+    );
     const targets = ['event_id', 'stage', 'shader_id', 'replacement_id'].flatMap((key) =>
       admitted.args[key] === undefined ? [] : [`${key}=${String(admitted.args[key])}`],
     );
@@ -130,15 +135,11 @@ export function evaluateRdcShellBaseline(
           }
         : mode === 'full-access'
           ? { action: 'allow' as const, risk, reason: description, temporaryPathRoots: [] }
-          : request(
-              intervention ? 'auto-review' : risk === 'low' ? mode : 'default',
-              description,
-              risk,
-              risk === 'low',
-            );
+          : request(routine ? mode : 'default', description, risk, routine);
     return {
       ...decision,
       operation,
+      permissionHint: writes || mutates ? 'mutation' : 'readonly',
       requiresHostChecks: intervention,
       ...(protectedPaths.length ? { rdcProtectedPaths: protectedPaths } : {}),
       ...(overwriteFiles.length ? { rdcOverwriteFiles: overwriteFiles } : {}),

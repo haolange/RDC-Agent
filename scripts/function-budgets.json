@@ -18,7 +18,7 @@
       "lines": 209
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
-      "lines": 237
+      "lines": 226
     },
     "src/main/agent-runtime/orchestration/BackgroundSubagentService.ts": {
       "lines": 317
@@ -34,8 +34,8 @@
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 438,
-      "complexity": 114
+      "lines": 434,
+      "complexity": 110
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
       "lines": 367,

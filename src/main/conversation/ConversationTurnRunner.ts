@@ -2,6 +2,7 @@ import { ROOT_BRANCH_ID } from '@shared/types/conversationBranch';
 import { buildMessageUpdateEvent, type MessageUpdateType } from '@shared/conversation/messageUpdateEvent';
 import { nowMs } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
+import { investigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { isHandoffOfferedAtTurnEnd } from '../agent-runtime/interactions/handoffSurface';
 import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
 import { agentUserInputRequestService } from '../agent-runtime/interactions/AgentUserInputRequestService';
@@ -326,6 +327,13 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     });
     this.canonicalOutput = { finalAnswerText: receipt.finalAnswerText };
     if (!this.approvedPlanExit) requireCanonicalFinalAnswer(this.canonicalOutput);
+    if (receipt.deliveredReport) {
+      const { uri, hash } = receipt.deliveredReport;
+      const link = investigationRecordLink(uri, hash);
+      this.canonicalOutput = {
+        finalAnswerText: `${receipt.finalAnswerText.trimEnd()}\n\n[${diagnosticText('investigationReport')}](${link})`,
+      };
+    }
   }
 
   private recordTurnFailure(error: unknown): void {

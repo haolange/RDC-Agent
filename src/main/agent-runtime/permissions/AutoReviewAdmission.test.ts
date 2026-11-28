@@ -25,7 +25,7 @@ const turn = () =>
     turnId: 'turn',
     agentId: 'general',
     accessCeiling: 'full',
-    approved: null,
+    captureScope: null,
     captureReadiness: () => null,
   });
 function flow(
@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 describe('auto-review admission', () => {
-  it('admits an action the approved plan covers, with every host fact holding, by rule and with no model request', async () => {
+  it('admits a recognized operation, with every host fact holding, by rule and with no model request', async () => {
     assessment = {
       coverage: 'covered',
       facts: [
@@ -92,18 +92,18 @@ describe('auto-review admission', () => {
       });
       assessment = {
         coverage: 'covered',
-        facts: [{ check: 'instances-remaining', state: 'holds', basis: 'One remaining.' }],
+        facts: [{ check: 'prior-reverted', state: 'holds', basis: 'Replay restored.' }],
       };
       const reviewer = vi.fn<PermissionReviewer>();
       const permit = await flow(reviewer, turn(), undefined, mode);
       expect(permit.recheckHostFacts).toBeTypeOf('function');
       expect(permit.recheckHostFacts).not.toThrow();
       assessment.facts[0] = {
-        check: 'instances-remaining',
+        check: 'prior-reverted',
         state: 'fails',
-        basis: 'The previous call spent the grant.',
+        basis: 'Revert the earlier change first.',
       };
-      expect(permit.recheckHostFacts).toThrow('The previous call spent the grant.');
+      expect(permit.recheckHostFacts).toThrow('Revert the earlier change first.');
       expect(reviewer).not.toHaveBeenCalled();
       expect(audit.record).toHaveBeenLastCalledWith(
         expect.objectContaining({ tool: 'rd.example.change', approved: false }),
@@ -145,7 +145,14 @@ describe('auto-review admission', () => {
     await expect(flow(vi.fn(), turn(), answer)).rejects.toThrow('User denied this tool call. Confirm stage=ps.');
     expect(audit.record).toHaveBeenLastCalledWith(expect.objectContaining({ decidedBy: 'user', approved: false }));
     assessment.facts[0] = { check: 'prior-reverted', state: 'fails', basis: 'Revert the earlier change first.' };
-    await expect(flow(vi.fn(), turn(), answer)).rejects.toThrow('Revert the earlier change first.');
+    await expect(flow(vi.fn(), turn(), answer, 'default')).rejects.toMatchObject({
+      details: {
+        code: 'TOOL_PERMISSION_DENIED',
+        failedChecks: [{ check: 'prior-reverted', remedy: 'agent' }],
+        exits: ['satisfy-host-checks'],
+        reason: expect.stringContaining('Revert the earlier change first.'),
+      },
+    });
     expect(cards).toHaveLength(2);
   });
 

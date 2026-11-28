@@ -1,8 +1,12 @@
+import { rmSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { bindRdcTurn, freezeRdcTurnBinding, getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { noteRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
+import { RdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
+import { createInvestigationHarness } from '../../testing/investigationTestFixtures';
 import { TurnHandle } from './TurnCoordinator';
 import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
+import { createRdcProbeTool } from './RdcProbeTool';
 import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
@@ -40,7 +44,7 @@ function point(inputId: string, eventId: number): RdcLifecyclePoint {
     },
   };
 }
-function fixture() {
+function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture') {
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
   turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
   turn.promptPlan = { systemPrompt: 'prompt' } as PromptPlan;
@@ -113,17 +117,20 @@ function fixture() {
   const controller = new ApprovedCaptureController({
     sessionId: 's',
     projectId: 'p',
-    planUri: 'session://plans/p.md',
-    planHash: 'f'.repeat(64),
-    captureScope: {
-      projectId: 'p',
-      deviceId: 'device',
-      comparisonGoal: 'compare',
-      inputs: [
-        { inputId: 'a', fileName: 'a.rdc', contentSha256: 'a'.repeat(64) },
-        { inputId: 'b', fileName: 'b.rdc', contentSha256: 'b'.repeat(64) },
-      ],
-    },
+    planUri: entry === 'direct' ? null : 'session://plans/p.md',
+    planHash: entry === 'direct' ? null : 'f'.repeat(64),
+    captureScope:
+      entry === 'cross-capture'
+        ? {
+            projectId: 'p',
+            deviceId: 'device',
+            comparisonGoal: 'compare',
+            inputs: [
+              { inputId: 'a', fileName: 'a.rdc', contentSha256: 'a'.repeat(64) },
+              { inputId: 'b', fileName: 'b.rdc', contentSha256: 'b'.repeat(64) },
+            ],
+          }
+        : undefined,
     turn,
     host,
     ledger: { record: (event: LifecycleEvent) => ledger.push(event) > 0 },
@@ -143,7 +150,61 @@ function fixture() {
   };
 }
 
-it('binds an intervention grant to the approved file content, device and current lease', async () => {
+it.each(['direct', 'mission'] as const)(
+  'restores the signed entry via rdc_probe on a %s turn without cross-capture scope',
+  async (entry) => {
+    const f = fixture(entry);
+    const { resolver, sessionPath } = createInvestigationHarness('rdc-entry-', { sessionId: 's' });
+    const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+    f.host.writeReceipt = (receipt) => receipts.write(receipt);
+    const ctx = {
+      sessionId: 's',
+      projectId: 'p',
+      turnId: 't',
+      agentId: 'general',
+      accessCeiling: 'full' as const,
+      projectRootPath: '.',
+      workspaceRoot: '.',
+      rdcBinding: getRdcTurnBinding(f.turn.runtimePlan!),
+      captureControl: f.controller,
+    };
+    const probe = createRdcProbeTool('s', 'p');
+    try {
+      await f.controller.initialize();
+      expect(receipts.pending('s', 'p')?.baseline).toMatchObject({
+        original: point('a', 42),
+        planUri: entry === 'direct' ? null : 'session://plans/p.md',
+      });
+      f.setCurrent(point('a', 17));
+      expect(await f.controller.recordTerminalRestoration()).toBe(false);
+      const denied = await probe.execute(
+        'other',
+        { action: 'capture_select', inputId: 'b' },
+        undefined,
+        undefined,
+        ctx,
+      );
+      expect(denied.details).toMatchObject({ code: 'RDC_CAPTURE_NOT_APPROVED' });
+      const restored = await probe.execute('back', { action: 'capture_restore' }, undefined, undefined, ctx);
+      expect(restored.details).toMatchObject({
+        changed: true,
+        restoration: { restored: true, current: point('a', 42), terminalReceiptPending: true },
+      });
+      expect(f.host.open).not.toHaveBeenCalled();
+      expect(await f.controller.recordTerminalRestoration()).toBe(true);
+      expect(receipts.pending('s', 'p')).toBeNull();
+      f.setCurrent(point('b', 17));
+      const drifted = await probe.execute('drifted', { action: 'capture_restore' }, undefined, undefined, ctx);
+      expect(drifted.details).toMatchObject({ code: 'RDC_RESTORE_OWNER_INVALID' });
+      expect(f.host.open).not.toHaveBeenCalled();
+      expect(f.host.close).not.toHaveBeenCalled();
+    } finally {
+      rmSync(sessionPath, { recursive: true, force: true });
+    }
+  },
+);
+
+it('binds the frozen input content and device to the current lease', async () => {
   const f = fixture();
   const identity = {
     ownerSessionId: 's',

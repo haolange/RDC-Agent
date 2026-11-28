@@ -1,5 +1,31 @@
 # Acceptance Ledger
 
+## 2026-11-29：WhiteHair 在 Default 确认局部灯精度干预的效果并自动交还回放
+
+- 提交：`0d77c915` 加本轮工作区改动。
+- 证据：`.local/tool-policy-20261128-b31f/evidence/default-evidence.zip`，会话 `sess_59ca3d6a5892`。含计划、实机回执、独立复核、交付报告和源码差分。三张原始对照图与证据包同目录。
+- 内置 Browser、Android darwin、128 次 GPT-6.1 Terra Medium / Default 请求。获批计划使用当前 capture；Generator 提出区分实验，Verifier 两次独立复核。第一次质疑重新装配的影响，General 自行追加注释空对照。
+- E1248 只去掉 %493 的 RelaxedPrecision 后，头发 HDR 目标点 RGB 从 (0.641, 0.516, 0.453) 降到 (0.021, 0.015, 0.013)。单项变体令大片白发转深，撤销后恢复。空对照的输出与基线逐字节相同。两组各有五份签名回执。
+- `capture_restore` 按工具策略放行，终场签名确认 E3029、原输出目标和零活动替换。终答声明 completed，并能打开含最新复核的 ready 报告。
+- 人工介入：原话开场，应询确认可见位置，点击执行计划，一次批准编辑已导出的 shader 文本以添加空对照注释。原生实验与交还回放均自动执行，权限模型调用为零。
+
+## 2026-11-29：WhiteHair 在 Default 撤销了替换，回到入口事件时被宿主拦截
+
+- 提交：`0d77c915` 加本轮工作区改动。
+- 证据：`.local/tool-policy-20261128-b31f/evidence/default-entry-restore-failure.zip`，会话 `sess_dd0b5fec3da9`。包含签名回执、权限决定、拒绝原文、草稿和独立审查。
+- Auto 交付后新开隔离会话，Android darwin，145 次真实请求均为 GPT-6.1 Terra Medium 与 Default。整组精度、空操作和单项 %493 三组替换与撤销直接执行，每组五份回执。单项的基线、变体、撤销导出分别与 Auto 同一阶段的图像逐字节一致。
+- Verifier 指出单项实验缺少变体测量两端的活动替换枚举，最终草稿保留了该限制，终答可打开草稿。本次计划使用当前 capture，未声明跨 capture 输入；宿主未记录签名入口，拒绝 `capture_restore`。终答为 partial，回放停在 E1248。
+- 人工介入：原话开场，应询说明可见位置和预期，批准计划及两次新建 Markdown 笔记。交付后通过 Capture 面板恢复 E3029，核对最终画面并关闭回放。
+
+## 2026-11-29：WhiteHair 在 Auto Review 自主完成四组实验并恢复现场
+
+- 提交：`0d77c915` 加本轮工作区改动。
+- 证据：`.local/tool-policy-20261128-b31f/evidence/auto-evidence.zip`，会话 `sess_c353fad67b43`。含冻结计划、审批记录、原始回执、独立审查、报告和单项补丁。
+- 内置 Browser，Android darwin，207 次真实请求均为 GPT-6.1 Terra Medium 与 Auto Review。16 次导出纹理、4 次替换和 4 次撤销按规则放行；权限模型调用和人工工具审批均为零。
+- E1248 的单项变体只去掉 %493 的 RelaxedPrecision。头发目标点 HDR RGB 从 (0.555, 0.453, 0.398) 降至 (0.0295, 0.0217, 0.0186)，相邻对照发丝也变暗。空操作图、单项撤销图均与基线逐字节一致。终答时在 E3029，无活动替换。
+- 最后一次 Verifier 复核了五份回执，支持该指定干预在本次回放中的局部因果。源码修复与硬件执行精度仍未知。终答可打开 draft；草稿保留了前一轮“未授回执”的判断，真实 UI 核对揭示报告没有随复审更新。
+- 人工介入：原话开场，应询说明可见外观，点击一次执行计划；交付后点开报告并关闭回放。
+
 ## 2026-11-28：WhiteHair 在 Default 复用计划授权，四次替换均自动执行
 
 - 提交：`917bf518` 加本轮工作区改动。

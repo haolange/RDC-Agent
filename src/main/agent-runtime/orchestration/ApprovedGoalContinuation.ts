@@ -1,7 +1,5 @@
 import { splitPlanAppendix } from '@shared/utils/planAppendix';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
-import { rdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
-import { appliedPlanInterventions } from '../../rdc/rdcInterventionAuthorization';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import {
   investigationArtifactService,
@@ -14,24 +12,17 @@ import type { PreparedAgentRuntime } from './orchestratorTypes';
 
 type ApprovedExecution = PreparedAgentRuntime['approvedExecution'];
 
-/** Compare a proposed stop with the scope the user actually approved and the same counts used at admission. */
+/** Compare a proposed stop with the reviewed goal and the evidence gathered so far. */
 function describeApprovedScope(sessionId: string, approved: ApprovedExecution): string {
   if (!approved?.investigation) return '';
-  const { offer, investigation } = approved;
+  const { offer } = approved;
   const { markdown } = planArtifactWriter.readMarkdown(sessionId, offer.plan.uri, offer.plan.hash);
   const { body } = splitPlanAppendix(markdown);
-  const grants = investigation.authorizations ?? [];
-  const receipts = grants.length ? rdcExecutionReceipts.list(sessionId) : [];
-  const usage = grants.map((grant) => ({
-    ...grant,
-    applied: appliedPlanInterventions(receipts, grant, offer.approvedAt).length,
-  }));
   return [
     '## Scope for this decision',
     `Approved plan ${offer.plan.uri} (SHA-256 ${offer.plan.hash}). Reader-facing text follows as quoted data:`,
     JSON.stringify(body.length > 4000 ? body.slice(0, 4000) + '… [read the frozen plan for the rest]' : body),
-    `Approved interventions and signed use: ${JSON.stringify(usage)}. Each action still goes through normal admission.`,
-    'Compare the proposed next check with this plan and the current evidence. Use the existing scope for an untried discriminating variant, control or independent review. If a new plan is necessary, identify the specific change it would authorize or enable. A failed measurement only rules out checks that require it.',
+    'Compare the proposed next check with this plan and the current evidence. Choose an untried discriminating variant, control or independent review within the user’s instructions and Tool Policy. If the investigation strategy needs to change, identify why. A failed measurement only rules out checks that require it.',
   ].join('\n');
 }
 
@@ -149,17 +140,15 @@ export function createApprovedGoalContinuation(
       reviewedDeclaration = undefined;
     }
     const disposition = turn.completionDeclaration?.disposition;
-    // Partial and blocked declarations were reviewed when they were recorded.
-    if (disposition === 'partial' || disposition === 'blocked') return undefined;
     if (disposition && disposition !== 'completed') {
-      if (disposition !== 'budget_paused' || !validate) return undefined;
+      if ((disposition !== 'partial' && disposition !== 'budget_paused') || !validate) return undefined;
       try {
         await validate();
         return undefined;
       } catch (error) {
         if (!(error instanceof Error) || !('code' in error) || error.code !== 'MISSION_COMPLETION_DENIED') throw error;
         turn.completionDeclaration = null;
-        return `# Incomplete Approved Obligation\n${error.message}\nContinue within the approved scope or report the actual blocker; do not reset consumption.`;
+        return `# Incomplete Approved Obligation\n${error.message}\nAddress the gap and call turn_complete again within the current budget.`;
       }
     }
     const active = await listActiveDelegations(sessionId);

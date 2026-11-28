@@ -127,7 +127,6 @@ export const enErrors = {
   'errors.PERMISSION_REVIEW_TIMEOUT': "The reviewer didn't answer in time, so the action wasn't run.",
   'errors.PERMISSION_REVIEW_UNAVAILABLE': "No reviewer is available, so the action wasn't run.",
   'errors.PERMISSION_STATE_UNINITIALIZED': 'Permission settings are still loading. Try again in a moment.',
-  'errors.PLAN_AUTHORIZATION_INVALID': "An intervention in the plan can't be authorized as written.",
   'errors.PLAN_CAPTURE_SCOPE_INVALID': 'Only an investigation plan can choose captures.',
   'errors.PLAN_REFERENCE_DENIED': "That plan can't be used here.",
   'errors.PLAN_SESSION_DENIED': 'This plan review belongs to another conversation.',
@@ -174,8 +173,6 @@ export const enErrors = {
   'errors.AGENT_OVERRIDE_NOT_DIAGNOSED': 'This file no longer has that problem. Refresh the list.',
   'errors.AGENT_PROJECT_ROOT_REQUIRED': 'Open the project that owns this Agent first.',
   'errors.AGENT_TOOLS_EMPTY': "This Agent has no tools, so it can't run.",
-  'errors.APPROVED_CAPTURE_SCOPE_REQUIRED':
-    "This approved plan didn't choose captures. Return to the Mission and submit the plan again.",
   'errors.APPROVED_PLAN_REVIEW_REQUIRED': "This older plan can't be run. Return to the Mission and submit it again.",
   'errors.ARTIFACT_CATEGORY_UNKNOWN': "This kind of session file isn't recognized.",
   'errors.ARTIFACT_HASH_MISMATCH': "A session file doesn't match its recorded contents.",

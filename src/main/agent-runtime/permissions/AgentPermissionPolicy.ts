@@ -36,10 +36,10 @@ export interface AgentPermissionDecision {
   temporaryPathRoots: string[];
   /** The logical operation evaluated by policy, including a native operation carried by shell. */
   operation?: string;
+  /** Capability of the concrete operation carried by a transport, for class-wide policy floors. */
+  permissionHint?: AgentTool['permissionHint'];
   /** An intervention or capture lifecycle step must pass its domain adapter in every mode. */
   requiresHostChecks?: boolean;
-  /** An explicit auto-review floor also applies to a grant decided in Default mode. */
-  policyAutoReview?: boolean;
   /** Run under the resource claim after permission revision has been checked. */
   recheckHostFacts?: () => void;
   rdcOverwriteFiles?: ToolExecutionContext['rdcOverwriteFiles'];
@@ -325,7 +325,7 @@ function applyFloor(
   if (floor === 'none' || decision.action === 'deny') return decision;
   const action = floor === 'user' ? 'ask_user' : 'auto_review';
   if (DECISION_STRENGTH[action] < DECISION_STRENGTH[decision.action]) return decision;
-  if (floor === 'auto_review') return { ...decision, action, policyAutoReview: true };
+  if (floor === 'auto_review') return { ...decision, action };
   return {
     ...decision,
     action,
@@ -348,7 +348,7 @@ function toolPolicyDenial(
 function applyPolicyFloor(
   input: AgentPermissionDecisionInput,
   baseline: AgentPermissionDecision,
-  hint = input.tool.permissionHint,
+  hint = baseline.permissionHint ?? input.tool.permissionHint,
 ): AgentPermissionDecision {
   const policy = input.compiledPolicy;
   if (!policy) return baseline;
@@ -411,16 +411,18 @@ export class AgentPermissionPolicyService {
     if (blocked) return blocked;
     if (replayAction) {
       if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED: replay lifecycle requires a full access ceiling.');
-      const baseline =
-        mode === 'full-access'
-          ? { action: 'allow' as const, risk: 'low' as const, temporaryPathRoots: [] }
-          : request(
-              'auto-review',
-              `${replayAction} changes the owning replay.`,
-              // Returning to the user's own signed position is the safest change there is.
-              replayAction === 'capture_restore' ? 'low' : 'medium',
-            );
-      return applyPolicyFloor(input, { ...baseline, operation: replayAction, requiresHostChecks: true }, 'mutation');
+      return applyPolicyFloor(
+        input,
+        {
+          action: mode === 'auto-review' ? 'auto_review' : 'allow',
+          risk: replayAction === 'capture_restore' ? 'low' : 'medium',
+          reason: `${replayAction} changes the owning replay.`,
+          temporaryPathRoots: [],
+          operation: replayAction,
+          requiresHostChecks: true,
+        },
+        'mutation',
+      );
     }
 
     // Catastrophic shell patterns are hard-denied in every mode, including full-access.

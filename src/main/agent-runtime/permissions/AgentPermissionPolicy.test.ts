@@ -1149,6 +1149,7 @@ describe('file routing across permission modes', () => {
       operation: definition.name,
     });
     expect(evaluate({}, 'default').action).toBe('allow');
+    expect(evaluate({}, 'default', definition.name, undefined, { approval: 'mutation' }).action).toBe('allow');
     for (const key of ['shell', definition.name]) {
       expect(
         evaluate({}, 'default', definition.name, undefined, { approvalFloorByTool: { [key]: 'user' } }),
@@ -1217,13 +1218,15 @@ describe('file routing across permission modes', () => {
       risk: 'medium',
       operation: replacement.name,
     });
-    expect(evaluate({}, 'default')).toMatchObject({ action: 'auto_review', requiresHostChecks: true });
+    expect(evaluate({}, 'default')).toMatchObject({ action: 'allow', requiresHostChecks: true });
+    expect(evaluate({}, 'default', replacement.name, undefined, { approval: 'mutation' }).action).toBe('ask_user');
     const receipt = {
       contextId: 'owned',
       leaseVersion: 7,
       replaySessionId: 'replay',
       experimentId: 'probe',
       evidence: { kind: 'intervention', replacementId: 'ours' },
+      operation: replacement.name,
     } as RdcExecutionReceipt;
     const signed = vi.spyOn(rdcExecutionReceipts, 'list').mockReturnValue([receipt]);
     const revert = (id: string) => evaluate({ replacement_id: id }, 'default', rollback.name, 'probe');

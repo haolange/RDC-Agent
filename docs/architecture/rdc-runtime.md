@@ -47,14 +47,15 @@ RDC-Tool 的 canonical JSON 对原生非有限浮点值使用字符串 `"NaN"`�
 - 打开时的原始响应不会作为实时事件或目标暴露；实时位置须另行查询。
 - 它只暴露现有主进程身份事实，不授予 capture 生命周期操作权限，也不证明实验已经回滚。
 
-获批 Mission 计划需要实时 RDC 时，`plan_artifact.captureScope` 须冻结拟使用的已登记输入和当前设备，包括只使用当前一份 capture 的情况。
+Mission 使用 `plan_artifact.captureScope` 冻结调查中允许切换的已登记输入和设备。
 
 - 正文提及抓帧不生成该合同。
-- 缺少 scope 的获批执行仍可处理离线材料和查询目录，但实时 RDC 操作及 live lease 委派被拒绝，须回 Mission 经计划门修订；历史计划不被补写。
-- 已冻结范围的 owning General 在相同 session、project、turn 和 full ceiling 下可读取 `captureRestoration`：入口时主进程观察并签名的原始位置及回执 URI/hash，或明确的初始化失败。
+- 普通 General 与 Mission 交接后的 General 共用回放恢复机制。仅使用已打开的回放时，在第一次触及现场前用 owning 租约和回合独占锁观察、签名入口事件、目标和替换集合。纯聊天和目录发现不会打开回放或采集基线。跨 capture 计划在执行前采集基线。
+- 拥有者以相同 session、project、turn 和 full ceiling 读取 `captureRestoration` 的原始位置及回执 URI/hash。没有计划的回执按 turn 归属。选择其他输入需要冻结范围；当前输入的恢复只使用签名位置和已验证的现场身份。
 - 空位置是已验证的空基线，不等于初始化失败；这份冻结基线不随 capture 切换更新，也不是当前现场。
 - 离线子执行和其他 scope 不获得该基线。
 - 终答前发现位置不一致时，反馈包含签名基线和当次实际观察，要求通过 `capture_restore` 恢复并重新声明；只有再次实际核验和终态签名才能闭合恢复。
+- 普通 General 和 Mission 交接均在结案时核对当前回放的签名干预与撤销回执。仍有活动替换时先撤销。租约丢失、撤销工具被禁或针对该替换的实际撤销失败时，部分交付应写明真实失败与剩余恢复操作。
 
 同一响应的 `hostControls` 提供宿主的可复查控制事实。
 
@@ -397,7 +398,7 @@ Android 的 remote_display 由同一远程连接的原生呈现确认驱动，�
 
 ## 审批前原生事实
 
-权限策略与执行入口共享 owning binding 校验和 authorizeRdcOperation。宿主核对冻结 catalog 的 scope/effects、主进程注入的身份、参数和文件边界，按具体 `rd.*` 记录决定。读取、测量、临时调试和受控新文件导出可按规则执行。可逆干预另核对当前回放的基线签名回执、操作和固定目标字段、全部效果、源绑定、回滚能力与已批准的次数；Default 也使用这份授权。获批计划范围外的干预须修订计划。执行前和进入原生队列后继续校验身份；恢复失败仍隔离。目录查询读取冻结目录。
+权限策略与执行入口共用 owning binding 校验和 authorizeRdcOperation。宿主核对冻结 catalog 的 scope/effects、主进程注入的身份、参数和文件边界，按具体 `rd.*` 记录决定。读取、测量、临时调试和受控新文件导出可按规则执行。可逆干预另查顶层执行者独占回放、本实验的签名基线、操作要求的源绑定、可用的回滚工具以及前一次干预的撤销回执。普通 General 与计划交接进入的 General 使用同一准入路径。执行前和进入原生队列后继续校验身份，恢复失败时隔离租约。目录查询读取冻结目录。
 
 显式 user floor、受保护路径和已有文件覆盖在所有挡位都要求用户批准。可暂存的普通原生输出在受控位置生成并按目标发布，已存在的显式普通文件逐个批准覆盖。目录批准不授予覆盖其子文件，执行期间出现的冲突文件保留原样。`rd.session.observe` 要求全新 PNG。`rd.shader.edit_and_replace` 的可选 `output_dir` 由宿主独占创建，供 daemon 保留有效的持久输出路径。任意宿主 shell/Python 的模型审核走独立权限合同。
 

@@ -114,7 +114,7 @@ Reasoning 使用 `raw | summary | opaque | none | unknown`。语义来自 Provid
 
 General 默认只预载 execution-orchestrator；renderdoc-investigation 按真实调查目标匹配，简单问答不路由。显式 Skill、profile 默认 Skill 和 execute 合同的 requiredSkillIds 合并去重；prepareTurn 校验可用性与工具权限交集，冻结来源，来源变化要求重新准备。skill_read 仍只读方法，不重算在途权限。
 
-Agent `max-turns` 属于 profile 资源，按 builtin < user < project 整资源替换解析，再与 policy 取较小者冻结进 prepareTurn；未声明 `max-turns` 时不设固定上限。Skill 方法只引用这些冻结额度与用户明确限制，不在计划中另设阶段配额硬门。
+Agent `max-turns` 属于 profile 资源，按 builtin < user < project 整资源替换解析，再与 policy 取较小者冻结进 prepareTurn。未声明 `max-turns` 时不设固定上限。Skill 用计划中的顺序与估算组织调查。执行者沿当前分支找回用户明确给出的限制，对照工具回执遵守。工具权限由实际工具、模式和策略决定，既有资源预算由宿主执行。
 
 Mission 必须先经 `plan_artifact` 计划门：用户点声明的 continue handoff 才冻结 Plan 并放行同 hash / 同 target 的 execute。RenderDoc Mission 的 execute 合同固定绑定共享执行方法、对应领域方法、`rdc-tool-shell` 和一本专业工具手册：Debugger 使用 `debugger-rdc-tools`，Analyzer 使用 `analyzer-rdc-tools`，Optimizer 使用 `optimizer-rdc-tools`。General 可发现四本手册；每条 Mission 可按需只读共享手册和对应的专业手册及引用，提前核对参数、输出及调用成本，其它专业手册保持不可见。知识可见性沿用 builtin/user/project 覆盖与来源解析，不自动预载、不授予执行或工作区编辑权限。Mission 的 plan-only、General 的 requiredSkillIds 真正预载与冻结工具交集不变；手册成员表是知识覆盖，不是权限表。未知操作、身份覆盖、路径越界或未满足前置条件仍在主进程执行前拒绝。
 
@@ -126,7 +126,7 @@ Plan、声明交接、显式预算与领域完成校验见 [runtime-kernel.md](.
 
 `resources/agent-runtime/agents/`、`resources/agent-runtime/skills/`、`resources/agent-runtime/prompts/` 下的 Profile、Skill 和 prompt 决定产品里的 Agent 怎样调查。它们是产品数据，由 PromptPlan 在运行时注入模型：不是本库源代码，也不是写给编码 Agent 的指令。根目录 `AGENTS.md` 只约束修改本库的编码 Agent，产品运行时不读取它（见上文 Project Instructions）。部分文本被测试钉住，修改它们是在修改一个受测的产品制品，按下面的规则做：
 
-- **证据等级用短标签表达**。产品内 Agent 用设计书 7.3 的验证等级（Observed、Reconstructed、Differential-Supported、Replay-Counterfactual）和未验证的 Inferred、Unresolved 标注结论，不把推测写成事实；报告第一句给出证据支持的最强结论并带一个标签，未知项单独成段，不在正文里反复写限定语。
+- **验证等级随主张表达**。首句用设计书 7.3 的等级回答用户的问题。直接操作和观察用 Observed，结构重建、差分、回放因果用各自的验证等级。影响下一步决定的边界放在结论之后；推断与未决项分别用 Inferred、Unresolved。
 - **写正向主线，不堆禁令**。说明下一步怎样判断和行动。权限、身份、消费、来源和 schema 已由代码强制的约束，不在方法文本里复述。
 - **一条标准一个出处**。同一条判据只在一个 Skill 里定义，其他 Skill 用 `$skill-id` 引用，不各写一份；生成方和审查方依据同一份定义。
 - **只减不增**。改动后每个文件的净字节数不增加；要加一句，先删掉等量的旧内容。用 `src/main/testing/InstructionCost.offline.test.ts` 对比各 Agent 的 PromptPlan 前后字节，基线用 `RDC_AGENT_OFFLINE_COST_BASE` 指定。

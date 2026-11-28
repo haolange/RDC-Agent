@@ -1,12 +1,12 @@
 import { z } from 'zod';
+import { INVESTIGATION_OPAQUE_ID } from '@shared/types/renderdocInvestigation';
 import { ipcNonEmptyString } from './IpcPayloadGuard';
 
 const INVESTIGATION_HASH_RE = /^sha256:[a-fA-F0-9]{64}$/;
-const INVESTIGATION_OPAQUE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function investigationOpaqueId(maxLength: number, label: string) {
   return ipcNonEmptyString(maxLength, label).regex(
-    INVESTIGATION_OPAQUE_ID_RE,
+    INVESTIGATION_OPAQUE_ID,
     `${label} must be an opaque investigation id`,
   );
 }

@@ -48,7 +48,7 @@ describe('PlanReviewStateStore', () => {
     expect(nextCycle.planId).not.toBe(first.planId);
     expect(nextCycle.revision).toBe(1);
   });
-  it("withdraws the approved offer, and with it the plan's authorized interventions, when a revision begins", async () => {
+  it('withdraws the approved handoff offer when a revision begins', async () => {
     roots.push(await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-state-')));
     const clear = vi.spyOn(executionOfferStore, 'clear').mockImplementation(() => undefined);
     try {

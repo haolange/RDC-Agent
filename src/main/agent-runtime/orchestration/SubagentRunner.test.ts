@@ -914,56 +914,6 @@ describe('SubagentRunner', () => {
     );
   });
 
-  it('does not delegate the live lease from an approved Mission without a frozen capture scope', async () => {
-    clearRdcContextLeases();
-    setRdcRuntimeContextForSession(
-      'parent',
-      {
-        contextId: 'ctx-live',
-        runtimeOwner: 'local',
-        ownerLeaseId: 'lease:live',
-        backend: 'local',
-        updatedAt: Date.now(),
-        captureId: 'cap-live',
-      } satisfies RdcRuntimeContext,
-      { projectId: 'proj-1' },
-    );
-    const sendProfileMessage = vi.fn(async () => 'should-not-run');
-    const runner = wireSubagentRunner({
-      sendProfileMessage,
-      systemPromptForAgent: () => 'fallback',
-      getActiveTurn: () => null,
-    });
-    const parentTurn = {
-      turnId: 'turn-parent',
-      requiresApprovedCaptureScope: true,
-      subagentBudget: createSubagentBudgetState(),
-      registerProducer: () => () => undefined,
-      generation: 1,
-      signal: new AbortController().signal,
-      policyBudget: createPolicyBudgetState(),
-      isLive: () => true,
-      eventSink: { sessionId: 'parent' },
-    } as unknown as TurnHandle;
-    try {
-      await expect(
-        runner.runSubagent({
-          parentAgentId: 'general',
-          parentAccessCeiling: 'full',
-          parentToolCallId: 'parent-tool',
-          targetProfile: 'ask',
-          capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
-          parentSessionId: 'parent',
-          projectId: 'proj-1',
-          parentTurn,
-        }),
-      ).rejects.toThrow('APPROVED_CAPTURE_SCOPE_REQUIRED');
-      expect(sendProfileMessage).not.toHaveBeenCalled();
-    } finally {
-      clearRdcContextLeases();
-    }
-  });
-
   it('grants a delegated lease before the child turn and revokes it after', async () => {
     clearRdcContextLeases();
     setRdcRuntimeContextForSession(

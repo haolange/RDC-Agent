@@ -17,7 +17,7 @@ audience:
    - 候选区域属于哪个对象还不确定时，从对象侧核对：`rd.texture.render_overlay` 的 Drawcall 高亮或 `rd.texture.diff` 的事件前后差异给出 draw 的实际覆盖。
    - 批量写记录前，先做能排除解释的最小只读配对：同一原生纹理、subresource 和坐标上，取事件前后的目标点与控制点，再看 history 里各片元的 valid、passed、shader-out、pre/post-mod。回执缺字段或读数矛盾时保留 unknown，不以猜测值设计干预。
 3. **读候选事件的输入**。按需读 pipeline sections、bindings、constant buffers、vertex/index、post-transform mesh 和 shader source/reflection；失败不当成空绑定。Pixel History 给出 surviving `primitive_id` 而归属未知时，先试 `rd.shader.debug_start`，再用 `rd.mesh.get_drawcall_mesh_config` 的有界范围核对；索引、顶点属性、纹理／常量和 shader 路径在同一回放里闭合，才提高归属等级。
-4. **干预**。shader debugger 和替换只用于计划里的区分检查。`rd.shader.get_source` 返回 `source_available=false` 时，按 `fallback_args` 指定的 target 读反汇编和该次 `edit_plan`；展示用反汇编的只读 edit plan 不代表没有可编辑路径。没有源码时，在可编辑的中间表示上只改一处，其余保持原样。`allowed_edit_inputs` 是可选的输入形式，`allowed_ops` 只限制结构化便利操作。每个反事实实验记录真实 replacement，按 baseline → variant → restored 撤销和恢复。
+4. **干预**。按证据选择能区分解释的 shader 调试或替换。`rd.shader.get_source` 返回 `source_available=false` 时，按 `fallback_args` 指定的 target 读反汇编和本次 `edit_plan`。展示用反汇编只读时，查可编辑的中间表示。修改所检验的变量，记录实际生效范围。`allowed_edit_inputs` 是可选输入形式，`allowed_ops` 只限制结构化便利操作。记录真实 replacement，按 baseline → variant → restored 撤销和恢复。
    - 需要工作文件构建变体时，用 `rd.export.shader_bundle`（`disassembly_target` 与编辑视图一致）导出，核对 manifest 后做最小 diff，再用 `rd.shader.compile.source_path` 验证。
 5. **导出最小证据**。只导出支撑当前 Claim 的内容；unsupported 不是空结果。
 

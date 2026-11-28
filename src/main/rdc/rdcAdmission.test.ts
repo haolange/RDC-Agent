@@ -8,7 +8,6 @@ import { createRdcAdmissionAdapter, type RdcAdmissionHost } from './rdcAdmission
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
 import type { RdcExecutionReceipt } from './RdcExecutionReceipts';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
-import type { PlanAuthorization } from '@shared/types/planInvestigation';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 
 const replacement: RdcOperationDefinition = {
@@ -76,17 +75,11 @@ const turn: AdmissionTurn = {
   turnId: 'turn',
   agentId: 'general',
   accessCeiling: 'full',
-  approved: {
-    approvedAt: 1,
-    contract: {
-      mission: 'debugger',
-      captureScope: {
-        projectId: 'project',
-        deviceId: 'device',
-        comparisonGoal: 'Find the bad write.',
-        inputs: [{ inputId: 'capture-a', fileName: 'a.rdc', contentSha256: 'f'.repeat(64) }],
-      },
-    },
+  captureScope: {
+    projectId: 'project',
+    deviceId: 'device',
+    comparisonGoal: 'Find the bad write.',
+    inputs: [{ inputId: 'capture-a', fileName: 'a.rdc', contentSha256: 'f'.repeat(64) }],
   },
   captureReadiness: () => ({ state: 'ready' }),
 };
@@ -123,12 +116,15 @@ const route = (assessment: ReturnType<ReturnType<typeof createRdcAdmissionAdapte
 const boundArgs = { stage: 'ps', event_id: 1248, expected_source_hash: 'a'.repeat(64) };
 
 describe('shader replacement facts', () => {
-  it('refuses an intervention omitted by the approved plan', () => {
-    const assessment = createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment'), turn);
-    expect(route(assessment)).toMatchObject({
-      route: 'rule',
-      verdict: { verdict: 'deny', failedChecks: ['authorized'] },
-    });
+  it('checks the same scoped or ordinary replay by tool, independently of the selected target', () => {
+    const adapter = createRdcAdmissionAdapter(host());
+    for (const captureScope of [null, turn.captureScope]) {
+      for (const event_id of [42, 53]) {
+        expect(
+          route(adapter(shaderRequest({ ...boundArgs, event_id }, 'experiment'), { ...turn, captureScope })),
+        ).toMatchObject({ route: 'rule', verdict: { verdict: 'allow' } });
+      }
+    }
   });
 
   it.each([
@@ -154,7 +150,10 @@ describe('shader replacement facts', () => {
   ] as const)('refuses by rule, without the model, for %s', (_name, args, experimentId, admissionHost, ctx, checks) => {
     expect(
       route(
-        createRdcAdmissionAdapter(admissionHost)(shaderRequest(args, experimentId, ctx), { ...turn, approved: null }),
+        createRdcAdmissionAdapter(admissionHost)(shaderRequest(args, experimentId, ctx), {
+          ...turn,
+          captureScope: null,
+        }),
       ),
     ).toMatchObject({ route: 'rule', verdict: { verdict: 'deny', failedChecks: checks } });
   });
@@ -176,6 +175,17 @@ describe('shader replacement facts', () => {
 
 describe('replay lifecycle facts', () => {
   const adapter = createRdcAdmissionAdapter(host());
+  it('admits returning to a signed entry without deriving permission to select another input', () => {
+    const owner = { ...turn, captureScope: null };
+    expect(route(adapter(lifecycleRequest({ action: 'capture_restore' }), owner))).toMatchObject({
+      route: 'rule',
+      verdict: { verdict: 'allow' },
+    });
+    expect(route(adapter(lifecycleRequest({ action: 'capture_select', inputId: 'capture-a' }), owner))).toMatchObject({
+      route: 'rule',
+      verdict: { verdict: 'deny', failedChecks: ['authorized'] },
+    });
+  });
   it("admits selecting a scoped input and restoring the signed entry by the plan's capture scope", () => {
     expect(route(adapter(lifecycleRequest({ action: 'capture_select', inputId: 'capture-a' }), turn))).toMatchObject({
       route: 'rule',
@@ -207,7 +217,7 @@ describe('replay lifecycle facts', () => {
       route: 'rule',
       verdict: { verdict: 'deny', failedChecks: ['identity-current'] },
     });
-    const unscoped: AdmissionTurn = { ...turn, approved: null, captureReadiness: () => null };
+    const unscoped: AdmissionTurn = { ...turn, captureScope: null, captureReadiness: () => null };
     expect(route(adapter(lifecycleRequest({ action: 'capture_recover' }), unscoped))).toMatchObject({
       route: 'rule',
       verdict: { verdict: 'deny', failedChecks: ['authorized', 'identity-current'] },
@@ -215,108 +225,62 @@ describe('replay lifecycle facts', () => {
   });
 });
 
-describe('authorized interventions', () => {
-  const authorization: PlanAuthorization = {
+describe('current replay guards', () => {
+  const applied = {
+    ...baselineReceipt,
     operation: replacement.name,
-    target: { eventId: 1248, stage: 'ps' },
-    effect: 'shader_replacement',
-    reversibility: 'rollback-available',
-    maxInstances: 2,
-  };
-  const authorizedTurn = (overrides: Partial<PlanAuthorization> = {}): AdmissionTurn => ({
-    ...turn,
-    approved: {
-      approvedAt: 1,
-      contract: { ...turn.approved!.contract!, authorizations: [{ ...authorization, ...overrides }] },
-    },
-  });
-  const applied = (replacementId: string) =>
-    ({
-      ...baselineReceipt,
-      operation: replacement.name,
-      args: { event_id: 1248, stage: 'ps' },
-      completedAt: 5,
-      evidence: { kind: 'intervention', replacementId },
-    }) as RdcExecutionReceipt;
-  const reverted = (replacementId: string) =>
-    ({ ...applied(replacementId), evidence: { kind: 'rollback', replacementId } }) as RdcExecutionReceipt;
-
-  it('admits a covered, reversible replacement whose facts all hold by rule, without the model', () => {
-    const assessment = createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment'), authorizedTurn());
-    expect(assessment?.coverage).toBe('covered');
-    expect(route(assessment)).toMatchObject({ route: 'rule', verdict: { verdict: 'allow', failedChecks: [] } });
-  });
-
-  it('admits a late-bound target by its tool grant and checks the approved count', () => {
-    const targetCondition = 'The shader bound to the first writer of the selected region.';
-    const turnWithCriterion = authorizedTurn({ target: { stage: 'ps' }, targetCondition, maxInstances: 1 });
-    const req = shaderRequest(boundArgs, 'experiment');
-    expect(route(createRdcAdmissionAdapter(host())(req, turnWithCriterion))).toMatchObject({
-      route: 'rule',
-      verdict: { verdict: 'allow' },
-    });
-    expect(
-      route(createRdcAdmissionAdapter(host([baselineReceipt, applied('r1')]))(req, turnWithCriterion)),
-    ).toMatchObject({ route: 'rule', verdict: { verdict: 'deny', failedChecks: ['instances-remaining'] } });
-  });
+    experimentId: 'previous',
+    completedAt: 5,
+    evidence: { kind: 'intervention', replacementId: 'r1' },
+  } as RdcExecutionReceipt;
+  const reverted = {
+    ...applied,
+    startedAt: 6,
+    completedAt: 7,
+    evidence: { kind: 'rollback', replacementId: 'r1' },
+  } as RdcExecutionReceipt;
 
   it.each([
-    [
-      'no approved changes left',
-      boundArgs,
-      [baselineReceipt, applied('r1'), reverted('r1'), applied('r2')],
-      {},
-      ['instances-remaining'],
-    ],
-    [
-      'an unreverted previous change',
-      boundArgs,
-      [baselineReceipt, applied('r1')],
-      { reversibility: 'rollback-before-next' },
-      ['prior-reverted'],
-    ],
-    [
-      'a rollback for a matching identifier on another lease',
-      boundArgs,
-      [baselineReceipt, applied('r1'), { ...reverted('r1'), leaseVersion: 2 }],
-      { reversibility: 'rollback-before-next' },
-      ['prior-reverted'],
-    ],
-    ['an unbound source', { stage: 'ps', event_id: 1248 }, [baselineReceipt], {}, ['source-bound']],
-  ] as const)('refuses a covered replacement by rule for %s', (_name, args, receipts, overrides, checks) => {
+    ['outstanding change from another experiment', [applied]],
+    ['rollback on another lease', [applied, { ...reverted, leaseVersion: 2 }]],
+    ['rollback credited to the wrong experiment', [applied, { ...reverted, experimentId: 'other' }]],
+  ] as const)('blocks another intervention with an %s', (_reason, receipts) => {
     expect(
       route(
-        createRdcAdmissionAdapter(host([...receipts]))(shaderRequest(args, 'experiment'), authorizedTurn(overrides)),
+        createRdcAdmissionAdapter(host([baselineReceipt, ...receipts]))(shaderRequest(boundArgs, 'experiment'), turn),
       ),
-    ).toMatchObject({ route: 'rule', verdict: { verdict: 'deny', failedChecks: checks } });
+    ).toMatchObject({ verdict: { verdict: 'deny', failedChecks: ['prior-reverted'] } });
   });
 
-  it('admits the next change once the previous one is reverted, and counts only changes since approval', () => {
-    const receipts = [baselineReceipt, applied('r1'), reverted('r1'), { ...applied('old'), completedAt: 0 }];
+  it('admits a new change after the outstanding change is reverted on the same replay', () => {
     expect(
       route(
-        createRdcAdmissionAdapter(host(receipts))(
+        createRdcAdmissionAdapter(host([baselineReceipt, applied, reverted]))(
           shaderRequest(boundArgs, 'experiment'),
-          authorizedTurn({ reversibility: 'rollback-before-next' }),
+          turn,
         ),
       ),
-    ).toMatchObject({ route: 'rule', verdict: { verdict: 'allow' } });
+    ).toMatchObject({ verdict: { verdict: 'allow' } });
   });
 
-  it('refuses an ungranted operation and a mismatched fixed target', () => {
-    const other = authorizedTurn({ operation: 'rd.shader.other_change' });
-    expect(route(createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment'), other))).toMatchObject({
-      route: 'rule',
-      verdict: { verdict: 'deny', failedChecks: ['authorized'] },
-    });
-    const elsewhere = createRdcAdmissionAdapter(host())(
-      shaderRequest({ ...boundArgs, event_id: 999 }, 'experiment'),
-      authorizedTurn(),
-    );
-    expect(elsewhere?.coverage).toBe('uncovered');
-    expect(route(elsewhere)).toMatchObject({
-      route: 'rule',
-      verdict: { verdict: 'deny', failedChecks: ['target-matches'] },
+  it('requires a clean baseline when the only measurement was taken under an earlier intervention', () => {
+    const underChange = { ...baselineReceipt, startedAt: 5, completedAt: 6 };
+    expect(
+      route(
+        createRdcAdmissionAdapter(host([applied, underChange, reverted]))(shaderRequest(boundArgs, 'experiment'), turn),
+      ),
+    ).toMatchObject({ verdict: { verdict: 'deny', failedChecks: ['baseline-recorded'] } });
+  });
+
+  it('requires a permitted rollback and a matching capture when a controller manages it', () => {
+    const request = shaderRequest(boundArgs, 'experiment');
+    expect(
+      route(createRdcAdmissionAdapter(host())({ ...request, isToolDenied: (name) => name === revert.name }, turn)),
+    ).toMatchObject({ verdict: { verdict: 'deny', failedChecks: ['rollback-available'] } });
+    const ctx = context();
+    ctx.captureControl = { coversBoundReplay: () => false } as unknown as ToolExecutionContext['captureControl'];
+    expect(route(createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment', ctx), turn))).toMatchObject({
+      verdict: { verdict: 'deny', failedChecks: ['identity-current'] },
     });
   });
 });

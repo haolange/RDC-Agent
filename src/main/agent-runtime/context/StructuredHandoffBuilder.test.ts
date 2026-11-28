@@ -40,6 +40,19 @@ const assistant = (): AssistantMessage => ({
 });
 
 describe('StructuredHandoffBuilder', () => {
+  it('keeps planning estimates in a prior compressed handoff distinct from original user instructions', () => {
+    const transcript = serializeHandoffSourceTranscript([
+      { role: 'user', content: '只读调查。', timestamp: 1 },
+      {
+        role: 'user',
+        content: '预计做四次检查。',
+        timestamp: 2,
+        derivedContext: { viewId: 'view', handoffId: 'handoff', sourceHash: 'source' },
+      },
+    ]);
+    expect(transcript).toContain('"role":"user","text":"只读调查。"');
+    expect(transcript).toContain('"role":"derived-context","text":"预计做四次检查。"');
+  });
   it('serializes a redacted transcript without reasoning artifacts', () => {
     const messages: AgentMessage[] = [
       {

@@ -32,20 +32,30 @@ import type { TurnHandle } from './TurnCoordinator';
 import type { ApprovedCaptureHost } from './ApprovedCaptureController';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
+type ApprovedExecution = { offer: ExecutionOffer; investigation: InvestigationPlanContract | null };
+
+function assertCapturePlan(sessionId: string, projectId: string, { offer, investigation }: ApprovedExecution): void {
+  if (
+    offer.targetAgentId !== 'general' ||
+    (investigation?.captureScope && investigation.captureScope.projectId !== projectId)
+  )
+    throw new AppError('RDC_CAPTURE_SCOPE_INVALID', 'the owning General session and project are required.');
+  assertApprovedExecutionCurrent(sessionId, 'general', offer);
+  const plan = planArtifactWriter.readMarkdown(sessionId, offer.plan.uri, offer.plan.hash);
+  if (JSON.stringify(approvedInvestigationContract(offer, plan.investigation)) !== JSON.stringify(investigation))
+    throw new AppError('APPROVED_PLAN_CHANGED', 'capture scope changed after preparation.');
+}
 
 /** Concrete main-process adapter; every destination is re-resolved from the owning project. */
 export function createApprovedCaptureHost(input: {
   sessionId: string;
   projectId: string;
-  offer: ExecutionOffer;
-  contract: InvestigationPlanContract;
+  approved?: ApprovedExecution | null;
   turn: TurnHandle;
 }): ApprovedCaptureHost {
   const scope = { sessionId: input.sessionId, projectId: input.projectId };
-  const captureScope = input.contract.captureScope;
-  if (!captureScope || captureScope.projectId !== input.projectId || input.offer.targetAgentId !== 'general') {
-    throw new AppError('RDC_CAPTURE_SCOPE_INVALID', 'an approved owning General capture scope is required.');
-  }
+  const approved = input.approved;
+  const captureScope = approved?.investigation?.captureScope;
   const assertOwningTurn = () => {
     if (!input.turn.isLive(input.turn.generation) || !ownsRdcInteractionLock(input.sessionId, input.turn.turnId)) {
       throw new AppError('RDC_CAPTURE_OWNER_INVALID', 'the owning active turn lock is required.');
@@ -53,15 +63,7 @@ export function createApprovedCaptureHost(input: {
   };
   const assertPlan = () => {
     assertOwningTurn();
-    assertApprovedExecutionCurrent(input.sessionId, 'general', input.offer);
-    const markdown = planArtifactWriter.readMarkdown(
-      input.sessionId,
-      input.offer.plan.uri,
-      input.offer.plan.hash,
-    ).markdown;
-    const current = approvedInvestigationContract(input.offer, markdown);
-    if (JSON.stringify(current) !== JSON.stringify(input.contract))
-      throw new AppError('APPROVED_PLAN_CHANGED', 'capture scope changed after preparation.');
+    if (approved) assertCapturePlan(input.sessionId, input.projectId, approved);
   };
   const project = () => {
     if (sessionRecordStore.readSession(input.sessionId)?.projectId !== input.projectId)
@@ -77,7 +79,7 @@ export function createApprovedCaptureHost(input: {
     if (
       !capture ||
       capture.contentSha256 !== destination.contentSha256 ||
-      destination.deviceId !== captureScope.deviceId ||
+      (captureScope && destination.deviceId !== captureScope.deviceId) ||
       (await verifyPlanInput(value, capture)) !== destination.contentSha256
     )
       throw new AppError('RDC_APPROVED_CAPTURE_CHANGED', 'the registered input no longer matches its frozen bytes.');

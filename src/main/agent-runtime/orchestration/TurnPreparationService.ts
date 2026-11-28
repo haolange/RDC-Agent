@@ -555,7 +555,7 @@ function freezeApprovedExecution(
     offer: structuredClone(offer),
     investigation: approvedInvestigationContract(
       offer,
-      planArtifactWriter.readMarkdown(sessionId, offer.plan.uri, offer.plan.hash).markdown,
+      planArtifactWriter.readMarkdown(sessionId, offer.plan.uri, offer.plan.hash).investigation,
     ),
   };
 }

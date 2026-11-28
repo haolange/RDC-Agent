@@ -478,6 +478,20 @@ export class InvestigationArtifactService {
   assertExecutionEvidence(sessionId: string, experiment: ExperimentRecord): void {
     assertExecutionEvidence(sessionId, experiment, this.receiptStore);
   }
+  hasSignedMeasurement(
+    sessionId: string,
+    since: number | undefined,
+    cited: readonly { uri: string; hash: string }[],
+  ): boolean {
+    return this.receiptStore
+      .listWithRefs(sessionId)
+      .some(
+        ({ receipt, ref }) =>
+          receipt.evidence.kind === 'measurement' &&
+          ((since !== undefined && receipt.startedAt >= since) ||
+            cited.some((item) => item.uri === ref.uri && hashesEqual(item.hash, ref.expectedHash))),
+      );
+  }
   matchesMeasuredImage(
     sessionId: string,
     measurement: InvestigationContentRef,

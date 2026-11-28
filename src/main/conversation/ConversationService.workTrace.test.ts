@@ -245,8 +245,8 @@ describe('ConversationService work trace tool approvals', () => {
         },
       ],
     } as unknown as Parameters<typeof readStoredWorkTrace>[0];
-    expect(readStoredWorkTrace(legacy)).toEqual({ workTrace: null, workTraceDiscarded: true });
-    expect(readStoredWorkTrace(null)).toEqual({ workTrace: null });
+    expect(readStoredWorkTrace(legacy, 'conversation.jsonl')).toEqual({ workTrace: null, workTraceDiscarded: true });
+    expect(readStoredWorkTrace(null, 'conversation.jsonl')).toEqual({ workTrace: null });
   });
 
   it('nests approval.requested and approval.answered under the matching tool call', () => {

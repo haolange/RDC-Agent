@@ -2,6 +2,9 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { investigationRecordLink } from '@shared/types/renderdocInvestigation';
+import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
+import { MarkdownSourceProvider } from '../../patterns/Markdown/markdownSources';
 import { RightRailArtifactList } from './RightRailArtifactList';
 import { RightRailContext } from './RightRailContext';
 import type { InvestigationArtifactRow, InvestigationListPage, TaskContextPanelViewModel } from '@shared/types/trace';
@@ -21,10 +24,10 @@ vi.mock('../../lib/clipboard', () => ({
     }
   },
 }));
-vi.mock('./investigationPreviewActions', () => ({
-  listInvestigationArtifacts: data.list,
-  readInvestigationArtifact: data.read,
-}));
+vi.mock('../../hooks/useElectronApi', () => {
+  const api = { investigation: { list: data.list, read: data.read } };
+  return { useElectronApi: () => api };
+});
 vi.mock('../../i18n', () => ({
   useI18n: () => ({ t: (key: string, values?: { count: number }) => (values ? `${key}:${values.count}` : key) }),
 }));
@@ -67,6 +70,28 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
+});
+it('opens the exact report linked in a reply through the session reader and refuses unbound local paths', async () => {
+  const uri = 'session://investigation/records/current-report.json';
+  const hash = `sha256:${'e'.repeat(64)}`;
+  const content = `[Report](${investigationRecordLink(uri, hash)}) [Local](file:///outside/report) [Unversioned](${uri})`;
+  const answer = (sessionId: string | null) =>
+    createElement(MarkdownSourceProvider, {
+      sources: [],
+      sessionId,
+      children: createElement(MessageMarkdown, { content, deferHeavyPlugins: true }),
+    });
+  await act(async () => root.render(answer(null)));
+  expect(host.querySelector('a')).toBeNull();
+  await act(async () => root.render(answer('owner')));
+  const links = host.querySelectorAll('a');
+  expect(links).toHaveLength(1);
+  expect(links[0]?.textContent).toBe('Report');
+  await click(links[0]);
+  expect(data.read).toHaveBeenCalledWith({ sessionId: 'owner', artifactId: 'current-report', expectedHash: hash });
+  expect(document.querySelector('[data-testid="investigation-preview-integrity"]')).not.toBeNull();
+  await act(async () => root.render(answer('new-session')));
+  expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
 });
 it.each([0, 5, 6])('shows only five artifact rows and a functional overflow entry for %i total', async (total) => {
   await act(async () =>

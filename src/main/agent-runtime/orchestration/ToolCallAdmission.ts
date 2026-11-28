@@ -8,7 +8,7 @@
 import { toolToDefinition } from '../agent/AgentTool';
 import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
 import { ToolValidationError, toolValidator } from '../core/ToolValidator';
-import { APPROVED_CAPTURE_SCOPE_REQUIRED, reserveDispatchBudget, type TurnHandle } from './TurnCoordinator';
+import { reserveDispatchBudget, type TurnHandle } from './TurnCoordinator';
 import { normalizeToolName } from './RuntimeToolPolicy';
 import { isDeferredToolName } from './deferredTools';
 import type { ActiveTurnLookup, ToolExecutorRuntimeContext } from './orchestratorTypes';
@@ -163,20 +163,18 @@ export function validateToolArguments(
   }
 }
 
-/** Live capture work needs a plan-frozen scope in an approved execution and the controller's live access. */
-export function captureAccessDenial(call: ValidatedToolCall, activeTurn: TurnHandle | null): string | null {
+/** A turn managing capture selection and restoration checks its controller before any live access. */
+export async function captureAccessDenial(
+  call: ValidatedToolCall,
+  activeTurn: TurnHandle | null,
+): Promise<string | null> {
   const capture = call.tool.spec.capture;
-  if (!capture) return null;
-  if (activeTurn?.requiresApprovedCaptureScope && capture.requiresApprovedScope(call.args)) {
-    return APPROVED_CAPTURE_SCOPE_REQUIRED;
-  }
-  const captureControl = activeTurn?.captureControl;
-  if (captureControl && capture.live(call.args)) {
-    try {
-      captureControl.assertLiveAccess(capture.recovers?.(call.args) === true);
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
+  if (!activeTurn || !capture?.live(call.args)) return null;
+  try {
+    await activeTurn.prepareCaptureControl?.();
+    activeTurn.captureControl?.assertLiveAccess(capture.recovers?.(call.args) === true);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
   }
   return null;
 }

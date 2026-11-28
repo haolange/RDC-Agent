@@ -12,12 +12,13 @@ import {
   type ToolApprovalRequestInput,
 } from './AgentToolApprovalRequestService';
 import { routeAdmissionRequest, type TurnAdmission } from './PermissionAdmission';
+import { isToolDeniedByPolicy } from './PolicyCompiler';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 import type { PermissionReviewer } from './PermissionReviewRuntime';
 
-/** What the agent reads when auto-review refuses: which checks failed, who can make each hold, and the way out. */
-export interface AutoReviewDenial {
-  code: 'AUTO_REVIEW_DENIED';
+/** The refusal names its source, the failed checks and the available remedies. */
+interface AdmissionDenial {
+  code: 'TOOL_PERMISSION_DENIED' | 'AUTO_REVIEW_DENIED';
   risk: AgentPermissionDecision['risk'];
   failedChecks: { check: AdmissionCheck; remedy: AdmissionRemedy }[];
   exits: ('human-approval' | 'permission-mode' | 'satisfy-host-checks')[];
@@ -29,16 +30,20 @@ export class ToolPermissionDenied extends AppError {
   constructor(
     message: string,
     readonly requiresApproval = false,
-    readonly details?: AutoReviewDenial,
+    readonly details?: AdmissionDenial,
   ) {
     super('TOOL_PERMISSION_DENIED', message);
     this.name = 'ToolPermissionDenied';
   }
 }
 
-function autoReviewDenial(risk: AgentPermissionDecision['risk'], outcome: AutoReviewOutcome): ToolPermissionDenied {
-  const details: AutoReviewDenial = {
-    code: 'AUTO_REVIEW_DENIED',
+function admissionDenial(
+  code: AdmissionDenial['code'],
+  risk: AgentPermissionDecision['risk'],
+  outcome: AutoReviewOutcome,
+): ToolPermissionDenied {
+  const details: AdmissionDenial = {
+    code,
     risk,
     failedChecks: outcome.failedChecks.map((check) => ({ check, remedy: ADMISSION_CHECK_REMEDY[check] })),
     exits:
@@ -48,11 +53,7 @@ function autoReviewDenial(risk: AgentPermissionDecision['risk'], outcome: AutoRe
     reason: outcome.reason,
     ...(outcome.errorCode ? { errorCode: outcome.errorCode } : {}),
   };
-  return new ToolPermissionDenied(
-    `AUTO_REVIEW_DENIED: the action was not executed.\n${JSON.stringify(details)}`,
-    false,
-    details,
-  );
+  return new ToolPermissionDenied(`The action was not executed.\n${JSON.stringify(details)}`, false, details);
 }
 
 export interface ToolPermissionAuthorizationInput {
@@ -74,7 +75,14 @@ export async function authorizeToolPermission(
   const argumentsSha256 = auditArgumentsHash(toolCall.arguments);
   const operation = decision.operation ?? toolCall.name;
   const approval = input.approval ? { ...input.approval, toolName: operation } : undefined;
-  const request = { decision, toolCall, tool: input.decision.tool, executionContext: input.decision.executionContext };
+  const policy = input.decision.compiledPolicy;
+  const request = {
+    decision,
+    toolCall,
+    tool: input.decision.tool,
+    executionContext: input.decision.executionContext,
+    isToolDenied: policy && ((name: string) => isToolDeniedByPolicy(policy, name)),
+  };
   const assess = () =>
     input.review?.admission?.assess(request, argumentsSha256) ?? {
       route: routeAdmissionRequest(request),
@@ -103,16 +111,12 @@ export async function authorizeToolPermission(
       if (route.route !== 'rule') throw new ToolPermissionDenied('Required host checks did not decide the operation.');
       if (route.verdict.verdict === 'deny') {
         recordPolicyDecision(false, route.verdict.reason);
-        throw autoReviewDenial(decision.risk, { ...route.verdict, reviewMethod: 'rule' });
+        throw admissionDenial('TOOL_PERMISSION_DENIED', decision.risk, { ...route.verdict, reviewMethod: 'rule' });
       }
       return route.verdict;
     };
     // An explicit user floor and protected paths still require their own authorization after all host guards hold.
-    if (decision.action !== 'auto_review' || permissionState.mode !== 'auto-review') {
-      const verdict = check();
-      if (decision.action === 'auto_review' && !decision.policyAutoReview)
-        decision.action = verdict.verdict === 'allow' ? 'allow' : 'ask_user';
-    }
+    if (decision.action !== 'auto_review') check();
     decision.recheckHostFacts = () => {
       check();
     };
@@ -173,7 +177,7 @@ export async function authorizeToolPermission(
       settle?.({ verdict: 'allow', failedChecks: [], reason: 'The user approved this action once.' });
     } else {
       if (!verdict.errorCode) settle?.(verdict);
-      if (verdict.verdict !== 'allow') throw autoReviewDenial(decision.risk, verdict);
+      if (verdict.verdict !== 'allow') throw admissionDenial('AUTO_REVIEW_DENIED', decision.risk, verdict);
     }
   }
   input.assertLive();
