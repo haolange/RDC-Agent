@@ -1089,6 +1089,36 @@ describe('buildWorkProcessPresentation', () => {
     expect(JSON.parse(resultPreview).data.details).toEqual({ evidenceArtifact: { ref, hash }, matched: 12 });
   });
 
+  it('uses the named catalog action in the shell result details', () => {
+    const resultPreview = buildToolResultPreview({
+      content: [{ type: 'text', text: 'Pipeline state' }],
+      details: { operation: 'rdc_tool.tools.search', exitCode: 0 },
+    });
+    const row = createToolRowForPresentation(
+      { id: 'discovery', toolName: 'shell', status: 'complete', startedAt: now, resultPreview },
+      t,
+    );
+    expect(row).toMatchObject({ type: 'tool', commandText: '搜索 RenderDoc 工具目录' });
+  });
+
+  it('explains a catalog policy floor while the shell call awaits approval', () => {
+    const row = createToolRowForPresentation(
+      {
+        id: 'discovery',
+        toolName: 'shell',
+        status: 'running',
+        startedAt: now,
+        approval: {
+          approvalId: 'review',
+          status: 'pending',
+          reason: 'Policy requires approval for shell. Read the frozen RDC catalog.',
+        },
+      },
+      t,
+    );
+    expect(row).toMatchObject({ type: 'tool', approval: { message: '当前策略要求你批准读取 RenderDoc 工具目录。' } });
+  });
+
   it('preserves receipt-like lines printed by a tool and the complete failure reason', () => {
     const printed = `Evidence ref: session://tool-outputs/printed.json\nhash: ${'cd'.repeat(32)}\nUnable to read the capture`;
     const resultPreview = buildToolResultPreview({ content: [{ type: 'text', text: printed }] });

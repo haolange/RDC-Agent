@@ -2605,6 +2605,8 @@ Debugger 是 Mission：只读规划，交付 `plan.md`。下面三件事由 Debu
 
 规划不能只写"之后定位 Draw，再分析 Shader"，也不必为了填出精确 ID 先完成整场调查。只读能力能安全取得的范围应先取得，并带来源、精度和未知项交接；取不到时说明缺什么、哪项首批检查能取得它。规划阶段的探测能力是显式的只读闭集，需要扩大时修改工具与权限合同，不靠提示词扩权。执行阶段继承有效范围；因身份变化、证据不足或出现反证需要重验时说明理由。
 
+Debugger 计划的授权清单圈定实际可逆干预的操作、已知目标字段、效果、次数和撤回条件。对暂不确定的目标，正文说明怎样在回放中找到对象和核对归属。宿主依据结构化范围准入，General 执行并保存原始材料，Verifier 核对实际对象是否符合计划方法和证据。
+
 ---
 
 ## 10.3 Execution 阶段
@@ -2615,9 +2617,9 @@ Debugger 是 Mission：只读规划，交付 `plan.md`。下面三件事由 Debu
 - Pixel Analyst：像素历史、区域数值与外观判断；
 - Shader Analyst：Shader 与 IR；
 - Resource Analyst：Resource 版本与跨 Capture 对齐；
-- Generator：提出可区分的 Hypothesis；
+- Generator：证据尚无法区分解释时，提出下一项可区分的检查和各自的预期读数，交给 General 执行；
 - Knowledge Scout：综合历史知识；
-- Verifier：独立审查；
+- Verifier 读取当前主张的原始证据，核对可逆实验的五份签名回执。图像实验保持采样条件一致，独立保存基线、变体与恢复图，便于按阶段复核。
 - Report Writer：撰写报告。
 
 ---

@@ -10,6 +10,7 @@ import {
 } from '../../investigation/missionCompletionContract';
 import { TokenizerService } from '../core/TokenizerService';
 import { scopedMemoryStores } from '../memory/MemoryStore';
+import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { AgentOrchestrator } from './AgentOrchestrator';
 import { AgentSlotRegistry } from './AgentSlotRegistry';
 import { AgentTurnRunner } from './AgentTurnRunner';
@@ -25,12 +26,19 @@ import { ToolExecutorFactory } from './ToolExecutorFactory';
 import { TurnPreparationService } from './TurnPreparationService';
 import { turnCoordinator } from './TurnCoordinator';
 import { resolveExecutionScopeId } from './executionScope';
+import type { TurnCompletionInput } from '../agent/TurnCompletionValidator';
 import type { ActiveTurnLookup } from './orchestratorTypes';
 
 /** The live turn of a session or scope, as the turn coordinator owns it. */
 const activeTurns: ActiveTurnLookup = {
   getActiveTurn: (sessionId) => turnCoordinator.getActive(resolveExecutionScopeId(sessionId)),
 };
+
+async function withCurrentReviews<T extends Omit<TurnCompletionInput, 'finalAnswerText'>>(input: T) {
+  if (!input.sessionId || input.disposition !== 'completed' || input.investigationMission !== 'debugger') return input;
+  const registry = new TaskRegistry(createSessionTaskStore(input.sessionId));
+  return { ...input, independentReviews: await registry.currentIndependentReads('verifier') };
+}
 
 export function createAgentOrchestrator(): AgentOrchestrator {
   const slots = new AgentSlotRegistry();
@@ -54,8 +62,8 @@ export function createAgentOrchestrator(): AgentOrchestrator {
   const toolExecutors = new ToolExecutorFactory({ slots, deferredActivation, activeTurns, tools, toolPolicy: tools });
   const turnPrep = new TurnPreparationService({ mcp, deferredActivation, tools });
   const turnRunner = new AgentTurnRunner({
-    validateCompletion: enforceMissionTurnCompletion,
-    validateCompletionReadiness: enforceMissionTurnReadiness,
+    validateCompletion: async (input) => enforceMissionTurnCompletion(await withCurrentReviews(input)),
+    validateCompletionReadiness: async (input) => enforceMissionTurnReadiness(await withCurrentReviews(input)),
     slots,
     deferredActivation,
     tokenizerService,

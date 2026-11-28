@@ -8,7 +8,7 @@ import {
   type RdcLifecycleReceipts,
   type RdcLostWithProcess,
 } from '../../rdc/RdcLifecycleReceipts';
-import { getRdcTurnBinding, type RdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { getRdcTurnBinding, type RdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
 import { observedRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import { lifecycleLedger, type LifecycleLedger } from '../../runtime/LifecycleLedger';
 import { RDC_RECOVERY_ATTEMPT_LIMIT } from '../../rdc/RdcRecoveryClassification';
@@ -210,6 +210,23 @@ export class ApprovedCaptureController {
   /** The owning lease is quarantined, or this turn adopted one that still waits for its recovery. */
   quarantined(): boolean {
     return this.pendingRecovery || this.input.host.quarantinedContext() !== null;
+  }
+
+  /** Check the last host-verified capture and device against the plan and the exact replay being changed. */
+  coversBoundReplay(identity: RdcLeaseIdentity): boolean {
+    const point = this.lastVerified;
+    const scope = this.input.captureScope;
+    return (
+      !!point &&
+      this.readiness().state === 'ready' &&
+      identity.ownerSessionId === this.input.sessionId &&
+      point.native.contextId === identity.contextId &&
+      point.native.leaseVersion === identity.version &&
+      point.native.replaySessionId === identity.runtimeContext?.replaySessionId &&
+      point.native.captureFileId === identity.runtimeContext.captureFileId &&
+      point.deviceId === scope.deviceId &&
+      scope.inputs.some((item) => item.inputId === point.inputId && item.contentSha256 === point.contentSha256)
+    );
   }
 
   /** The signed entry point belongs only to the approved owning General turn. */

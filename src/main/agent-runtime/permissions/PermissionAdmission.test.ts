@@ -12,12 +12,12 @@ const holds = (check: AdmissionFact['check']): AdmissionFact => ({ check, state:
 const fails = (check: AdmissionFact['check']): AdmissionFact => ({ check, state: 'fails', basis: `${check} fails.` });
 
 describe('admission decision order', () => {
-  it('admits a low-risk action without an adapter by rule and sends any other to the model without facts', () => {
+  it('admits a low-risk action without an adapter by rule and sends only a host program to the model', () => {
     expect(decideAdmission(null, 'low', 'Read inside the project')).toEqual({
       route: 'rule',
       verdict: { verdict: 'allow', failedChecks: [], reason: 'RULE_APPROVED: Read inside the project' },
     });
-    expect(decideAdmission(null, 'medium', 'Shell command')).toEqual({ route: 'model', facts: [] });
+    expect(decideAdmission(null, 'medium', 'Shell command', true)).toEqual({ route: 'model' });
   });
 
   it('refuses by rule and names every failing check, whatever the coverage', () => {
@@ -43,7 +43,10 @@ describe('admission decision order', () => {
 
   it('never admits an uncovered action by rule, even when every fact it has holds', () => {
     const facts = [holds('source-bound'), holds('identity-current')];
-    expect(decideAdmission({ coverage: 'uncovered', facts }, 'low', 'x')).toEqual({ route: 'model', facts });
+    expect(decideAdmission({ coverage: 'uncovered', facts }, 'low', 'x')).toMatchObject({
+      route: 'rule',
+      verdict: { verdict: 'undecidable', failedChecks: ['authorized'] },
+    });
   });
 });
 
@@ -61,8 +64,8 @@ describe('turn admission memory', () => {
   });
   const request = {
     decision: { action: 'auto_review', risk: 'medium', reason: 'Probe', temporaryPathRoots: [] },
-    toolCall: { id: 'call', name: 'memory-probe', arguments: {} },
-    tool: { spec: {} },
+    toolCall: { id: 'call', name: 'memory-probe', arguments: { command: 'ls' } },
+    tool: { spec: { shellCommand: 'command' } },
   } as unknown as AdmissionRequest;
   const refused = { verdict: 'deny', failedChecks: ['authorized'], reason: 'Outside the plan.' } as const;
 

@@ -1,5 +1,7 @@
+import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
 import { allowsNativeRdcExecution } from '@shared/constants/toolAccess';
 import { AppError } from '@shared/errors/appError';
+import { samePath } from '../platform/paths';
 import {
   assertRdcBindingOwnership,
   authorizeRdcOperation,
@@ -7,9 +9,11 @@ import {
   rdcCapabilityPolicy,
   rdcCatalogCapabilitySummary,
   rdcOperationCapability,
+  rdcToolRisk,
 } from './RdcOperationPolicy';
 import { operationFingerprint, rdcDigest } from './RdcOperationCatalog';
 import { isUnchangedShaderResult, validateExecutionEvidence, verifyRollbackIdentity } from './RdcValidatedEvidence';
+import { RdcOutputFiles } from './rdcOutputFiles';
 import { runRdcOperation } from './RdcOperationCoordinator';
 import { assertRdcDiscovery, RdcShellInputSchema, type RdcShellInput } from './RdcShellInput';
 import { assertRdcContextLeaseOwnership, registerRdcFault } from './RdcRuntimeContextRegistry';
@@ -79,6 +83,7 @@ function callableRdcDefinition(definition: RdcOperationDefinition): Record<strin
     description: definition.description,
     scope: definition.scope,
     effects: definition.effects,
+    risk: rdcToolRisk(definition),
     evidence_kind: definition.evidence_kind,
     path_inputs: definition.path_inputs,
     input_schema: inputSchema,
@@ -134,6 +139,7 @@ function searchRdcDefinitions(definitions: readonly RdcOperationDefinition[], qu
       description: item.description,
       scope: item.scope,
       effects: item.effects,
+      risk: rdcToolRisk(item),
       evidence_kind: item.evidence_kind,
     })),
     total: matches.length,
@@ -274,6 +280,47 @@ function qualifiedNativeFailure(
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(details) }], details };
 }
 
+function discoverRdcOperations(
+  request: Extract<RdcShellInput, { discovery: unknown }>['discovery'],
+  binding: NonNullable<ToolExecutionContext['rdcBinding']>,
+) {
+  if (operationFingerprint(binding.definitions) !== binding.definitionsFingerprint)
+    throw new AppError('RDC_EXECUTION_DENIED', 'invalid frozen catalog.');
+  assertRdcDiscovery(request, binding);
+  let data: unknown;
+  if (request.kind === 'describe') {
+    const definition = binding.definitions.find((item) => item.name === request.operation) as
+      RdcOperationDefinition | undefined;
+    data = callableRdcDefinition(definition!);
+  } else if (request.kind === 'list') {
+    const offset = request.cursor?.offset ?? 0;
+    const definitions = binding.definitions as readonly RdcOperationDefinition[];
+    const end = Math.min(offset + request.limit, definitions.length);
+    data = {
+      total: definitions.length,
+      offset,
+      truncated: end < definitions.length,
+      next: end < definitions.length ? { offset: end, fingerprint: binding.definitionsFingerprint } : null,
+      policy: rdcCapabilityPolicy(),
+      capabilitySummary: rdcCatalogCapabilitySummary(definitions),
+      operations: definitions.slice(offset, end).map((item) => ({
+        name: item.name,
+        scope: item.scope,
+        effects: item.effects,
+        risk: rdcToolRisk(item),
+        evidence_kind: item.evidence_kind,
+        capabilityAdmission: rdcOperationCapability(item),
+      })),
+    };
+  } else {
+    data = searchRdcDefinitions(binding.definitions as readonly RdcOperationDefinition[], request.query, request.limit);
+  }
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify({ fingerprint: binding.definitionsFingerprint, data }) }],
+    details: { operation: RDC_DISCOVERY_OPERATIONS[request.kind], exitCode: 0 },
+  };
+}
+
 export async function executeRdcShell(
   raw: RdcShellInput,
   toolCallId: string,
@@ -305,48 +352,7 @@ export async function executeRdcShell(
   const lease = assertRdcBindingOwnership(context);
   const cli = context.rdcBinding!.cli;
   const identity = context.rdcBinding!.identity!;
-  if ('discovery' in input) {
-    const binding = context.rdcBinding!;
-    if (operationFingerprint(binding.definitions) !== binding.definitionsFingerprint)
-      throw new AppError('RDC_EXECUTION_DENIED', 'invalid frozen catalog.');
-    const request = input.discovery;
-    assertRdcDiscovery(request, binding);
-    let data: unknown;
-    if (request.kind === 'describe') {
-      const definition = binding.definitions.find((item) => item.name === request.operation) as
-        RdcOperationDefinition | undefined;
-      data = callableRdcDefinition(definition!);
-    } else if (request.kind === 'list') {
-      const offset = request.cursor?.offset ?? 0;
-      const definitions = binding.definitions as readonly RdcOperationDefinition[];
-      const end = Math.min(offset + request.limit, definitions.length);
-      data = {
-        total: definitions.length,
-        offset,
-        truncated: end < definitions.length,
-        next: end < definitions.length ? { offset: end, fingerprint: binding.definitionsFingerprint } : null,
-        policy: rdcCapabilityPolicy(),
-        capabilitySummary: rdcCatalogCapabilitySummary(definitions),
-        operations: definitions.slice(offset, end).map((item) => ({
-          name: item.name,
-          scope: item.scope,
-          effects: item.effects,
-          evidence_kind: item.evidence_kind,
-          capabilityAdmission: rdcOperationCapability(item),
-        })),
-      };
-    } else {
-      data = searchRdcDefinitions(
-        binding.definitions as readonly RdcOperationDefinition[],
-        request.query,
-        request.limit,
-      );
-    }
-    return {
-      content: [{ type: 'text', text: JSON.stringify({ fingerprint: binding.definitionsFingerprint, data }) }],
-      details: { operation: `rdc_tool.tools.${request.kind}`, exitCode: 0 },
-    };
-  }
+  if ('discovery' in input) return discoverRdcOperations(input.discovery, context.rdcBinding!);
   const sessionId = context.sessionId;
   const projectId = context.projectId;
   const turnId = context.turnId;
@@ -358,29 +364,35 @@ export async function executeRdcShell(
   ) {
     throw new AppError('RDC_EXECUTION_DENIED', 'capture/replay identity changed since prepareTurn.');
   }
-  const { definition, args } = authorizeRdcOperation(
-    input.operation,
-    input.args,
-    context,
-    replaySessionId,
-    frozenCaptureId,
-  );
-  if (input.experimentId && !definition.evidence_kind)
-    throw new AppError(
-      'RDC_EVIDENCE_INVALID',
-      `${input.operation} has no supported evidence capability; no native operation was executed. ` +
-        'Discover and describe a compatible measurement/intervention/rollback operation in the frozen catalog before requesting an experiment receipt. ' +
-        'Ordinary tool output cannot replace the returned receipt.uri/expectedHash.',
-    );
-  verifyRollbackIdentity(definition, args, lease.contextId, input.experimentId);
-  // Establish durable signing capability before a potentially mutating call.
-  if (input.experimentId) rdcExecutionReceipts.prepare();
   return runRdcOperation(lease.contextId, async () => {
     signal?.throwIfAborted();
     const queuedLease = assertRdcContextLeaseOwnership({ sessionId, projectId });
     if (!queuedLease || queuedLease.version !== lease.version || queuedLease.contextId !== lease.contextId) {
       throw new AppError('RDC_EXECUTION_DENIED', 'binding changed while queued.');
     }
+    const { definition, args, protectedPaths } = authorizeRdcOperation(
+      input.operation,
+      input.args,
+      context,
+      replaySessionId,
+      frozenCaptureId,
+    );
+    if (protectedPaths.some((target) => !context.rdcProtectedPaths?.some((allowed) => samePath(allowed, target))))
+      throw new AppError(
+        'RDC_EXECUTION_DENIED',
+        'Protected RDC input requires specific authorization for the resolved path.',
+      );
+    if (input.experimentId && !definition.evidence_kind)
+      throw new AppError(
+        'RDC_EVIDENCE_INVALID',
+        `${input.operation} has no supported evidence capability; no native operation was executed. ` +
+          'Discover and describe a compatible measurement/intervention/rollback operation in the frozen catalog before requesting an experiment receipt. ' +
+          'Ordinary tool output cannot replace the returned receipt.uri/expectedHash.',
+      );
+    // Establish durable signing capability before a potentially mutating call.
+    if (input.experimentId) rdcExecutionReceipts.prepare();
+    verifyRollbackIdentity(definition, args, lease.contextId, input.experimentId);
+    const outputs = new RdcOutputFiles(definition, args, context, input.args);
     const startedAt = Date.now();
     let lastInvocation: ReturnType<typeof rdcInvocationRecord> | undefined;
     // Set by readReplayEvent on every replay read.
@@ -430,6 +442,18 @@ export async function executeRdcShell(
       }
       return Number(runtime!.active_event_id);
     };
+    const observeReplay = async () => {
+      if (definition.effects.some((effect) => ['replay_position', 'shader_replacement'].includes(effect))) {
+        const { rdcSessionService } = await import('./RdcSessionService');
+        await rdcSessionService.observeAgentOperation(
+          { sessionId: sessionId, projectId: projectId },
+          input.operation,
+          toolCallId,
+          cli,
+          true,
+        );
+      }
+    };
     let originalEvent: number | undefined;
     let originalReplayState: typeof lastReplayState = null;
     try {
@@ -437,19 +461,19 @@ export async function executeRdcShell(
       originalEvent =
         temporaryReplayRead ||
         verifyTruncatedBufferRead ||
-        input.operation === 'rd.export.screenshot' ||
-        input.operation === 'rd.shader.get_source' ||
-        input.operation === 'rd.shader.get_constant_buffer_contents' ||
-        input.operation === 'rd.texture.get_pixel_history' ||
         [
+          'rd.export.screenshot',
+          'rd.shader.get_source',
+          'rd.shader.get_constant_buffer_contents',
+          'rd.texture.get_pixel_history',
           'rd.texture.get_data',
           'rd.texture.get_region_values',
           'rd.texture.get_histogram',
           'rd.texture.compute_stats',
           'rd.texture.diff',
-        ].includes(input.operation) ||
-        input.operation === 'rd.shader.debug_start' ||
-        input.operation === 'rd.shader.edit_and_replace'
+          'rd.shader.debug_start',
+          'rd.shader.edit_and_replace',
+        ].includes(input.operation)
           ? await readReplayEvent()
           : undefined;
       originalReplayState = lastReplayState;
@@ -457,13 +481,13 @@ export async function executeRdcShell(
       phase = 'native';
       const result = await rdcCliInvokerService.executeCLI(
         'call',
-        [input.operation, '--args-json', JSON.stringify(args), '--daemon-context', lease.contextId],
+        [input.operation, '--args-json', JSON.stringify(outputs.args), '--daemon-context', lease.contextId],
         { abortSignal: signal, contextId: lease.contextId, settings: cli, onProgress },
       );
       cancellation = result.cancellation;
       truncatedBufferRead = verifyTruncatedBufferRead && result.exitCode === 0 && result.stdoutTruncated === true;
       signal?.throwIfAborted();
-      const payload = parseRdcNativeResult(result, undefined, input.operation);
+      let payload = parseRdcNativeResult(result, undefined, input.operation);
       phase = 'verifying';
       if (
         payload.result_kind !== input.operation ||
@@ -489,7 +513,11 @@ export async function executeRdcShell(
       ) {
         throw new AppError('RDC_CLI_PROTOCOL', 'temporary replay operation did not prove restoration.');
       }
+      // Observe a completed export before publication can fail, while the native lease still owns its result.
+      if (outputs.hasOutputs) await observeReplay();
       phase = 'settled';
+      signal?.throwIfAborted();
+      payload = outputs.publish(payload);
       const unchangedShader = isUnchangedShaderResult(definition, payload.data);
       const evidence =
         input.experimentId && !unchangedShader
@@ -497,12 +525,13 @@ export async function executeRdcShell(
               definition,
               args,
               payload.data,
-              context,
+              { ...context, publishedImage: outputs.evidenceImage(args, payload.data) },
               lease.contextId,
               input.experimentId,
             )
           : null;
       signal?.throwIfAborted();
+      const executionInterval = { startedAt, completedAt: Date.now() };
       const receipt =
         input.experimentId && evidence
           ? rdcExecutionReceipts.write(
@@ -525,31 +554,20 @@ export async function executeRdcShell(
                 argsFingerprint: rdcDigest(args),
                 result: payload.data,
                 resultHash: rdcDigest(payload.data),
-                startedAt,
-                completedAt: Date.now(),
+                ...executionInterval,
                 exitCode: 0,
               },
               signal,
             )
           : undefined;
-      // Perf dispatch awaits all sampling before returning; observe only after its completed result and receipt.
-      if (definition.effects.some((effect) => ['replay_position', 'shader_replacement'].includes(effect))) {
-        const { rdcSessionService } = await import('./RdcSessionService');
-        await rdcSessionService.observeAgentOperation(
-          { sessionId: sessionId, projectId: projectId },
-          input.operation,
-          toolCallId,
-          cli,
-          true,
-        );
-      }
+      if (!outputs.hasOutputs) await observeReplay();
       const rdcExecutionIdentity = {
         productSessionId: sessionId,
         contextId: lease.contextId,
         replaySessionId,
         captureFileId: frozenCaptureId,
       };
-      const invocation = rdcInvocationRecord(input.operation, args);
+      const invocation = { ...rdcInvocationRecord(input.operation, args), ...executionInterval };
       const executionEvidence = unchangedShader
         ? {
             status: 'not-executed',
@@ -559,6 +577,7 @@ export async function executeRdcShell(
               'Native status=noop: no build or shader replacement was performed. No intervention receipt was issued.',
           }
         : undefined;
+      outputs.commit();
       return {
         content: [
           {
@@ -620,6 +639,8 @@ export async function executeRdcShell(
           invocation: failedInvocation,
         });
       throw error;
+    } finally {
+      outputs.close();
     }
   });
 }

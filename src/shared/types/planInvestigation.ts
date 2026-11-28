@@ -18,12 +18,13 @@ export interface PlanAuthorizationTarget {
 }
 
 /**
- * One intervention the user approves with the plan. It only narrows what auto-review may admit without asking: it
- * never lifts the profile ceiling, policy, permission mode or tool metadata.
+ * A bounded replay tool grant approved with the plan. Every mode retains profile ceilings and policy floors.
  */
 export interface PlanAuthorization {
   operation: string;
   target: PlanAuthorizationTarget;
+  /** The object General locates in the approved replay. The verifier checks the identification evidence. */
+  targetCondition?: string;
   effect: string;
   reversibility: PlanAuthorizationReversibility;
   maxInstances: number;

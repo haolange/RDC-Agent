@@ -56,8 +56,8 @@ import {
 import { deriveChildPolicyBudget, flushPolicyBudgetObservers } from './DelegationBudget';
 import { DelegationConfigurationError } from './DelegationConfigurationError';
 import { createSubagentTools, type SubagentToolHost } from './SubagentTool';
+import { reviewedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { DelegationCapsule } from './delegationCapsule';
-import type { DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
 import type { ActiveTurnLookup, AgentProfileTurnOptions } from './orchestratorTypes';
 import type { ProfileTurnRequest } from './ProfileTurnRunner';
@@ -464,7 +464,7 @@ export class SubagentRunner implements SubagentToolHost {
             onProviderRequestCommitted: input.onProviderRequestCommitted,
             excludeRdcLeaseTools: !rdcDelegation.requiresLease,
             onTerminalContext: (terminal) => {
-              completionDeclaration = terminal.completionDeclaration ?? null;
+              completionDeclaration = reviewedDeclaration(terminal.completionDeclaration, ownedTask, subagentSessionId);
             },
             onEvent: (event: AgentEvent) => {
               if (event.type === 'approval.requested' || event.type === 'approval.answered') {

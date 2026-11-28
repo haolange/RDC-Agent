@@ -132,4 +132,10 @@ describe('review evidence closure', () => {
     expect(closure.refs).toEqual([uri('claim-anchor'), uri('ws-obs'), uri('ev-anchor')]);
     expect(closure.omitted).toEqual([{ uri: 'session://tool-outputs/history.json', reason: 'outside-parent-grant' }]);
   });
+
+  it('grants evidence named by the claim even when recorded in a different world state', () => {
+    const source = { name: 'source', kind: 'claim', record: claim('source', { evidenceIds: ['ev-verify'] }) };
+    const closure = reviewEvidenceClosure(service([...records, source]), 'owner', [uri('source')]);
+    expect(closure.refs).toContain('session://tool-outputs/restored.png');
+  });
 });

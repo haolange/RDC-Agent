@@ -1,9 +1,14 @@
 import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { parseShellRdcInput } from './RdcShellInput';
-import { reviewableEffects, rollbackFor, targetMatches } from './rdcInterventionAuthorization';
+import {
+  appliedPlanInterventions,
+  isOutstandingIntervention,
+  reviewableEffects,
+  rollbackFor,
+  targetMatches,
+} from './rdcInterventionAuthorization';
 import { readReplayIsolation } from './RdcHostControls';
 import { rdcExecutionReceipts, type RdcExecutionReceipts } from './RdcExecutionReceipts';
-import { hasProtectedPathInput } from './rdcShellPermission';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type {
   AdmissionAdapter,
@@ -20,6 +25,21 @@ const fact = (check: AdmissionFact['check'], holds: boolean, basis: string): Adm
   state: holds ? 'holds' : 'fails',
   basis,
 });
+
+function sourceBinding(definition: RdcOperationDefinition, args: Record<string, unknown>): AdmissionFact | null {
+  const properties = definition.input_schema.properties as Record<string, unknown>;
+  if (!definition.effects.includes('shader_replacement') && !Object.hasOwn(properties, 'expected_source_hash'))
+    return null;
+  const hash = args.expected_source_hash;
+  const bound = Object.hasOwn(properties, 'expected_source_hash') && typeof hash === 'string' && SHA256.test(hash);
+  return fact(
+    'source-bound',
+    bound,
+    bound
+      ? 'The native operation checks the expected hash of the source it replaces.'
+      : 'The intervention must bind the source it changes through the catalog’s expected_source_hash argument.',
+  );
+}
 
 /**
  * Host facts for a reversible intervention such as a shader replacement: the owning replay is exclusively held, the
@@ -41,13 +61,7 @@ function assessIntervention(
   const definitions = binding.definitions as readonly RdcOperationDefinition[];
   const definition = definitions.find((item) => item.name === input.operation);
   const effects = definition ? reviewableEffects(definition) : [];
-  if (
-    !definition ||
-    definition.evidence_kind !== 'intervention' ||
-    !effects.length ||
-    hasProtectedPathInput(definition, input.args)
-  )
-    return null;
+  if (!definition || definition.evidence_kind !== 'intervention' || !effects.length) return null;
   const receipts = host.receipts.list(context.sessionId);
   const replaySessionId = identity.runtimeContext?.replaySessionId;
   const isolation = host.replayIsolation(
@@ -94,46 +108,44 @@ function assessIntervention(
       rollback ? 'The frozen catalog can revert this change.' : 'The frozen catalog has no way to revert this change.',
     ),
   ];
-  const properties = (definition.input_schema as { properties?: Record<string, unknown> }).properties ?? {};
-  if ('expected_source_hash' in properties) {
-    const sourceHash = input.args.expected_source_hash;
-    const bound = typeof sourceHash === 'string' && SHA256.test(sourceHash);
-    facts.push(
-      fact(
-        'source-bound',
-        bound,
-        bound
-          ? 'The edit names the hash of the source it replaces; a different source is refused before any change.'
-          : 'The edit does not name the hash of the source it replaces.',
-      ),
-    );
-  }
+  const source = sourceBinding(definition, input.args);
+  if (source) facts.push(source);
   const approved = turn.approved;
-  const authorizations = (approved?.contract?.authorizations ?? []).filter(
-    (item) => item.operation === input.operation,
+  if (!approved) return { coverage: 'uncovered', facts };
+  const authorizations = (approved.contract?.authorizations ?? []).filter((item) => item.operation === input.operation);
+  const inScope =
+    context.sessionId === turn.sessionId &&
+    context.projectId === turn.projectId &&
+    context.turnId === turn.turnId &&
+    context.captureControl?.coversBoundReplay(identity) === true;
+  facts.push(
+    fact(
+      'target-matches',
+      inScope,
+      inScope
+        ? 'The current capture, device and replay match the approved capture scope.'
+        : 'The current capture, device or replay is outside the approved capture scope.',
+    ),
   );
-  // No authorization, or one for another target: the plan could not name this draw in advance, so whether the change
-  // is within what the user approved is the semantic remainder the review model decides, with these facts.
   const authorization = authorizations.find((item) => targetMatches(item.target, input.args));
-  if (!approved || !authorization) return { coverage: 'uncovered', facts };
-  const applied = receipts.filter(
-    (receipt) =>
-      receipt.evidence.kind === 'intervention' &&
-      receipt.operation === authorization.operation &&
-      receipt.completedAt >= approved.approvedAt &&
-      targetMatches(authorization.target, receipt.args),
-  );
-  const reverted = new Set(
-    receipts.flatMap((receipt) => (receipt.evidence.kind === 'rollback' ? [receipt.evidence.replacementId] : [])),
-  );
+  if (!authorization) {
+    facts.push(
+      authorizations.length
+        ? fact('target-matches', false, 'The call does not match the fixed target fields of the approved operation.')
+        : fact('authorized', false, 'This plan has no grant for this operation. Submit a revised plan for approval.'),
+    );
+    return { coverage: 'uncovered', facts };
+  }
+  const applied = appliedPlanInterventions(receipts, authorization, approved.approvedAt);
   const bounded = effects.every((effect) => effect === authorization.effect);
   facts.push(
-    fact('authorized', true, 'The approved plan authorizes this intervention.'),
-    fact('target-matches', true, 'The action changes the target the approved plan names.'),
+    fact('authorized', true, 'The approved plan grants this operation within its structured scope.'),
     fact(
       'effects-bounded',
       bounded,
-      bounded ? 'The change stays within the approved effect.' : 'The change reaches beyond the approved effect.',
+      bounded
+        ? `The catalog effects of this operation stay within the approved effect class ${authorization.effect}.`
+        : 'The change reaches beyond the approved effect.',
     ),
     fact(
       'instances-remaining',
@@ -141,10 +153,9 @@ function assessIntervention(
       `${applied.length} of ${authorization.maxInstances} approved changes have been made.`,
     ),
   );
+  facts.push(fact('target-matches', true, 'The action matches every fixed target field in the grant.'));
   if (authorization.reversibility === 'rollback-before-next') {
-    const outstanding = applied.some(
-      (receipt) => receipt.evidence.kind === 'intervention' && !reverted.has(receipt.evidence.replacementId),
-    );
+    const outstanding = applied.some((change) => isOutstandingIntervention(change, receipts));
     facts.push(
       fact(
         'prior-reverted',

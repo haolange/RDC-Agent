@@ -45,13 +45,14 @@ function context(definitions: RdcOperationDefinition[] = [replacement, revert]):
     projectId: 'project',
     turnId: 'turn',
     agentId: 'general',
+    captureControl: { coversBoundReplay: () => true },
     accessCeiling: 'full',
     rdcBinding: freezeRdcTurnBinding(
       { enabled: true, command: 'tool', argsPrefix: [], noProgressTimeoutMs: 60_000 } as never,
       definitions as never,
       lease,
     ),
-  } as ToolExecutionContext;
+  } as unknown as ToolExecutionContext;
 }
 const baselineReceipt = {
   experimentId: 'experiment',
@@ -122,16 +123,12 @@ const route = (assessment: ReturnType<ReturnType<typeof createRdcAdmissionAdapte
 const boundArgs = { stage: 'ps', event_id: 1248, expected_source_hash: 'a'.repeat(64) };
 
 describe('shader replacement facts', () => {
-  it('sends a replacement whose host facts all hold, but which no authorization covers, to the model with them', () => {
+  it('refuses an intervention omitted by the approved plan', () => {
     const assessment = createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment'), turn);
-    expect(assessment?.coverage).toBe('uncovered');
-    expect(route(assessment)).toMatchObject({ route: 'model' });
-    expect(
-      assessment?.facts
-        .filter((fact) => fact.state === 'holds')
-        .map((fact) => fact.check)
-        .sort(),
-    ).toEqual(['baseline-recorded', 'identity-current', 'rollback-available', 'source-bound']);
+    expect(route(assessment)).toMatchObject({
+      route: 'rule',
+      verdict: { verdict: 'deny', failedChecks: ['authorized'] },
+    });
   });
 
   it.each([
@@ -155,9 +152,11 @@ describe('shader replacement facts', () => {
       ['identity-current'],
     ],
   ] as const)('refuses by rule, without the model, for %s', (_name, args, experimentId, admissionHost, ctx, checks) => {
-    expect(route(createRdcAdmissionAdapter(admissionHost)(shaderRequest(args, experimentId, ctx), turn))).toMatchObject(
-      { route: 'rule', verdict: { verdict: 'deny', failedChecks: checks } },
-    );
+    expect(
+      route(
+        createRdcAdmissionAdapter(admissionHost)(shaderRequest(args, experimentId, ctx), { ...turn, approved: null }),
+      ),
+    ).toMatchObject({ route: 'rule', verdict: { verdict: 'deny', failedChecks: checks } });
   });
 
   it('leaves non-intervention native operations and non-native tools to the existing review', () => {
@@ -248,6 +247,19 @@ describe('authorized interventions', () => {
     expect(route(assessment)).toMatchObject({ route: 'rule', verdict: { verdict: 'allow', failedChecks: [] } });
   });
 
+  it('admits a late-bound target by its tool grant and checks the approved count', () => {
+    const targetCondition = 'The shader bound to the first writer of the selected region.';
+    const turnWithCriterion = authorizedTurn({ target: { stage: 'ps' }, targetCondition, maxInstances: 1 });
+    const req = shaderRequest(boundArgs, 'experiment');
+    expect(route(createRdcAdmissionAdapter(host())(req, turnWithCriterion))).toMatchObject({
+      route: 'rule',
+      verdict: { verdict: 'allow' },
+    });
+    expect(
+      route(createRdcAdmissionAdapter(host([baselineReceipt, applied('r1')]))(req, turnWithCriterion)),
+    ).toMatchObject({ route: 'rule', verdict: { verdict: 'deny', failedChecks: ['instances-remaining'] } });
+  });
+
   it.each([
     [
       'no approved changes left',
@@ -260,6 +272,13 @@ describe('authorized interventions', () => {
       'an unreverted previous change',
       boundArgs,
       [baselineReceipt, applied('r1')],
+      { reversibility: 'rollback-before-next' },
+      ['prior-reverted'],
+    ],
+    [
+      'a rollback for a matching identifier on another lease',
+      boundArgs,
+      [baselineReceipt, applied('r1'), { ...reverted('r1'), leaseVersion: 2 }],
       { reversibility: 'rollback-before-next' },
       ['prior-reverted'],
     ],
@@ -284,14 +303,20 @@ describe('authorized interventions', () => {
     ).toMatchObject({ route: 'rule', verdict: { verdict: 'allow' } });
   });
 
-  it('leaves an intervention no authorization item names, or names for another target, to the model', () => {
+  it('refuses an ungranted operation and a mismatched fixed target', () => {
     const other = authorizedTurn({ operation: 'rd.shader.other_change' });
-    expect(route(createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment'), other)).route).toBe('model');
+    expect(route(createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment'), other))).toMatchObject({
+      route: 'rule',
+      verdict: { verdict: 'deny', failedChecks: ['authorized'] },
+    });
     const elsewhere = createRdcAdmissionAdapter(host())(
       shaderRequest({ ...boundArgs, event_id: 999 }, 'experiment'),
       authorizedTurn(),
     );
     expect(elsewhere?.coverage).toBe('uncovered');
-    expect(route(elsewhere).route).toBe('model');
+    expect(route(elsewhere)).toMatchObject({
+      route: 'rule',
+      verdict: { verdict: 'deny', failedChecks: ['target-matches'] },
+    });
   });
 });

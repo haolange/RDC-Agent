@@ -14,8 +14,8 @@ const base = {
   risk: 'medium',
   reason: 'Owned replay change',
   context: { sessionId: 'session', turnId: 'turn', agentId: 'general' },
-  action: { tool: 'shell', arguments: { rdc: {} }, reason: 'Owned replay change' },
-  route: { route: 'model', facts: [] },
+  action: { tool: 'shell', arguments: { command: 'python report.py' } },
+  route: { route: 'model' },
 } as const;
 it('approves rule-safe actions without requesting a model verdict', async () => {
   const reviewer = vi.fn();

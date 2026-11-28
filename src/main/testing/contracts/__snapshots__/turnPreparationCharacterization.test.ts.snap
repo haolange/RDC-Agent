@@ -72,7 +72,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Analyzer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Reconstruct or compare to the depth required by the approved goal; distinguish observed, reconstructed and authoring claims without inventing missing layers. Complete the required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Analyzer.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -93,7 +93,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "91ef7e4bcb9e4b5de57d2eb685a0e0113c61300e6755d779cba8c21d19547dab",
+      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -286,7 +286,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Analyzer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Reconstruct or compare to the depth required by the approved goal; distinguish observed, reconstructed and authoring claims without inventing missing layers. Complete the required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Analyzer.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -307,7 +307,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "91ef7e4bcb9e4b5de57d2eb685a0e0113c61300e6755d779cba8c21d19547dab",
+      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -500,7 +500,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Analyzer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Reconstruct or compare to the depth required by the approved goal; distinguish observed, reconstructed and authoring claims without inventing missing layers. Complete the required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Analyzer.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -521,7 +521,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "91ef7e4bcb9e4b5de57d2eb685a0e0113c61300e6755d779cba8c21d19547dab",
+      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -714,7 +714,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Analyzer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Reconstruct or compare to the depth required by the approved goal; distinguish observed, reconstructed and authoring claims without inventing missing layers. Complete the required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Analyzer.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -735,7 +735,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "91ef7e4bcb9e4b5de57d2eb685a0e0113c61300e6755d779cba8c21d19547dab",
+      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -932,7 +932,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Analyzer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Reconstruct or compare to the depth required by the approved goal; distinguish observed, reconstructed and authoring claims without inventing missing layers. Complete the required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Analyzer.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -953,7 +953,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "91ef7e4bcb9e4b5de57d2eb685a0e0113c61300e6755d779cba8c21d19547dab",
+      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1145,7 +1145,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Debugger plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Execute the approved scope with the preloaded methods and runtime gates. Complete its required work, independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Debugger.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1167,7 +1167,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "8889543276cd1682ed6574f20a0a60de10c39c8ada386bae56b8daf57a50ceee",
+      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1360,7 +1360,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Debugger plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Execute the approved scope with the preloaded methods and runtime gates. Complete its required work, independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Debugger.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1382,7 +1382,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "8889543276cd1682ed6574f20a0a60de10c39c8ada386bae56b8daf57a50ceee",
+      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1575,7 +1575,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Debugger plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Execute the approved scope with the preloaded methods and runtime gates. Complete its required work, independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Debugger.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1597,7 +1597,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "8889543276cd1682ed6574f20a0a60de10c39c8ada386bae56b8daf57a50ceee",
+      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1790,7 +1790,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Debugger plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Execute the approved scope with the preloaded methods and runtime gates. Complete its required work, independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Debugger.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1812,7 +1812,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "8889543276cd1682ed6574f20a0a60de10c39c8ada386bae56b8daf57a50ceee",
+      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -2009,7 +2009,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Debugger plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Execute the approved scope with the preloaded methods and runtime gates. Complete its required work, independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Debugger.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -2031,7 +2031,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "8889543276cd1682ed6574f20a0a60de10c39c8ada386bae56b8daf57a50ceee",
+      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -2225,7 +2225,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "64d9faa4850190c3c2682dabd653283be8df0f00a12de9ca6f8132ccbd289beb",
+      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2439,7 +2439,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "64d9faa4850190c3c2682dabd653283be8df0f00a12de9ca6f8132ccbd289beb",
+      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2652,7 +2652,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "64d9faa4850190c3c2682dabd653283be8df0f00a12de9ca6f8132ccbd289beb",
+      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2865,7 +2865,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "64d9faa4850190c3c2682dabd653283be8df0f00a12de9ca6f8132ccbd289beb",
+      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3082,7 +3082,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "64d9faa4850190c3c2682dabd653283be8df0f00a12de9ca6f8132ccbd289beb",
+      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3292,7 +3292,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Optimizer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Qualify the baseline, noise and quality constraints before approved measurements or reversible experiments; static estimates and local timings do not prove end-to-end benefit. Complete required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Optimizer.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3313,7 +3313,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "80c3506a4edc2d8720751fa3cc3e51980862c3e2f775d4b2b06815c5937b5d85",
+      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3506,7 +3506,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Optimizer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Qualify the baseline, noise and quality constraints before approved measurements or reversible experiments; static estimates and local timings do not prove end-to-end benefit. Complete required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Optimizer.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3527,7 +3527,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "80c3506a4edc2d8720751fa3cc3e51980862c3e2f775d4b2b06815c5937b5d85",
+      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3720,7 +3720,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Optimizer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Qualify the baseline, noise and quality constraints before approved measurements or reversible experiments; static estimates and local timings do not prove end-to-end benefit. Complete required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Optimizer.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3741,7 +3741,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "80c3506a4edc2d8720751fa3cc3e51980862c3e2f775d4b2b06815c5937b5d85",
+      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3934,7 +3934,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Optimizer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Qualify the baseline, noise and quality constraints before approved measurements or reversible experiments; static estimates and local timings do not prove end-to-end benefit. Complete required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Optimizer.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3955,7 +3955,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "80c3506a4edc2d8720751fa3cc3e51980862c3e2f775d4b2b06815c5937b5d85",
+      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
     },
     "profileSkills": [
       "investigation-planning",
@@ -4152,7 +4152,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "The Optimizer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Qualify the baseline, noise and quality constraints before approved measurements or reversible experiments; static estimates and local timings do not prove end-to-end benefit. Complete required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Optimizer.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -4173,7 +4173,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "80c3506a4edc2d8720751fa3cc3e51980862c3e2f775d4b2b06815c5937b5d85",
+      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
     },
     "profileSkills": [
       "investigation-planning",

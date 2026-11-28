@@ -60,10 +60,12 @@ import {
   SESSION_ID,
   baselineWorld,
   createInvestigationHarness,
-  hypothesisClaim,
+  evidenceOf,
+  observedClaim,
   projectClaim,
   sampleChallenge,
   sampleCheckpoint,
+  seedNote,
   writeDraft,
   writeReadyReport,
 } from '../../testing/investigationTestFixtures';
@@ -559,17 +561,19 @@ describe('RuntimeToolAssembly', () => {
   });
 
   it('returns an unresolved report challenge through the assembled completion tool', { timeout: 15_000 }, async () => {
-    const { service, sessionPath } = createInvestigationHarness();
+    const { resolver, service, sessionPath } = createInvestigationHarness();
     try {
-      writeDraft(service, 'world_state', baselineWorld('ws-baseline'), { mission: 'debugger' });
+      const mission = 'analyzer';
+      writeDraft(service, 'world_state', baselineWorld('ws-baseline'), { mission });
       writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), {
-        mission: 'debugger',
+        mission,
       });
-      const source = writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-assembly'), {
-        mission: 'debugger',
+      writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission });
+      const source = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-assembly'), {
+        mission,
       });
       const report = writeReadyReport(service, {
-        mission: 'debugger',
+        mission,
         source,
         claims: [projectClaim(source.record as never, 'claim-assembly-projected')],
       });
@@ -577,13 +581,14 @@ describe('RuntimeToolAssembly', () => {
         service,
         'challenge',
         sampleChallenge({ challengeId: 'challenge-assembly', targetId: 'claim-assembly' }),
+        { mission },
       );
       const turn = new TurnHandle({ sessionKey: SESSION_ID, turnId: 'turn-assembly', generation: 1 });
       turn.validateCompletionReadiness = (declaration) =>
         enforceMissionTurnReadiness({
           profileId: 'general',
           completionContract: 'investigation-report',
-          investigationMission: 'debugger',
+          investigationMission: mission,
           sessionId: SESSION_ID,
           disposition: declaration.disposition,
           evidenceRefs: declaration.evidenceRefs,
@@ -610,7 +615,7 @@ describe('RuntimeToolAssembly', () => {
           status: 'resolved',
           resolutionClaimId: 'claim-assembly',
         }),
-        { supersedes: challenge.manifest.artifactId },
+        { mission, supersedes: challenge.manifest.artifactId },
       );
       await tool.execute('completed', {
         disposition: 'completed',
@@ -620,7 +625,7 @@ describe('RuntimeToolAssembly', () => {
         assertMissionTurnCompletion({
           profileId: 'general',
           completionContract: 'investigation-report',
-          investigationMission: 'debugger',
+          investigationMission: mission,
           sessionId: SESSION_ID,
           finalAnswerText: 'See the report.',
           evidenceRefs: turn.completionDeclaration?.evidenceRefs,
@@ -839,8 +844,35 @@ describe('RuntimeToolAssembly', () => {
     } as never);
     const result = await createRuntimeContextTool('sess-1', 'proj-1').execute('tc-1', {});
     expect(result.details).toEqual({ available: false, requiresRecovery: true });
-    expect(result.content[0]).toMatchObject({ type: 'text', text: expect.stringContaining('Close it in Capture') });
+    const body = JSON.parse((result.content[0] as { text: string }).text);
+    expect(body.rdc).not.toHaveProperty('recoveryAction');
+    expect(body.rdc.note).toContain('after the turn releases control');
     expect(result.content[0]).not.toMatchObject({ text: expect.stringContaining('not open') });
+  });
+
+  it('routes an approved owning turn to its controlled recovery while the Capture panel is locked', async () => {
+    vi.mocked(getRdcContextLease).mockReturnValueOnce({
+      ownerSessionId: 'sess-1',
+      ownerProjectId: 'proj-1',
+      quarantineReason: 'uncertain native result',
+    } as never);
+    const context = {
+      sessionId: 'sess-1',
+      projectId: 'proj-1',
+      captureControl: { restorationBaselineFor: () => ({ available: true }) },
+    } as never;
+    const result = await createRuntimeContextTool('sess-1', 'proj-1').execute(
+      'context',
+      {},
+      undefined,
+      undefined,
+      context,
+    );
+    expect(JSON.parse((result.content[0] as { text: string }).text).rdc).toMatchObject({
+      available: false,
+      requiresRecovery: true,
+      recoveryAction: { tool: 'rdc_probe', arguments: { action: 'capture_recover' } },
+    });
   });
 
   it('createRuntimeContextTool does not disclose another project’s retained lease', async () => {

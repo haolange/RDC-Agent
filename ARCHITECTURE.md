@@ -188,7 +188,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 ### 安全与信任
 
 - **Secret**：`safeStorage` 不可用则 fail-closed；secret 不进入 renderer / IPC 明文 / Trace / RequestPlan。
-- **自动审查**：准入先由宿主决定。适配器计算的事实不成立即按规则拒绝，已批准计划的授权覆盖且事实全部成立即按规则批准，其余才交给独立、无工具的审核模型；模型判定 `undecidable` 时只弹一张绑定本次调用的人工卡。授权清单只收窄、不超过静态策略；审核模型取自 Settings、随回合冻结，不沿用被审回合的路由；任何情形不切换 Full access。细节见 [`docs/contracts/permissions.md`](docs/contracts/permissions.md)「自动审查」。
+- **自动审查**：例行原生操作和获批可逆干预由宿主按冻结目录、结构化范围和当前回执准入，Default 也复用已批准的授权。只有普通 shell 或 Python 才可进入独立、无工具的权限模型，判断实际宿主影响是否符合人明确给出的意图。模型判定 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与文件覆盖走人工批准；硬拒绝、profile、路径、租约与恢复约束覆盖所有模式。模型路由取自 Settings 并随回合冻结。细节见 [`docs/contracts/permissions.md`](docs/contracts/permissions.md)「自动审查」。
 - **IPC Zod**：全部 IPC handler 经 `parseIpcArgs`；非法 payload fail-closed；`approvalToken` 单次消费。
   - 反方向同样在边界校验一次：main 推送给 renderer 的每个事件在任何监听器之前按 `src/shared/renderer-api/eventPayloads.ts` 的通道 schema 检查，非法 payload 丢弃并记一条 renderer console 警告（只含通道与失败路径）。
   - 流式 `conversation:event` 与体量大的投影只校验信封。
@@ -648,7 +648,7 @@ Mission runtime allowlist：
   - `probe` 仅允许共享闭集内的只读查询（`context_status`、`resource_list`、`event_list`、`event_search`、`event_show`、`pipeline_show`、`vfs_ls`、`vfs_cat`），不接受任意 argv；`event_list` 按 `offset/limit` 分页，`event_search` 按名称、ActionFlags 与事件范围过滤。
 - 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`rdc_probe` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
 - capture 切换与恢复要经过当前权限和 policy、批准的输入与设备、资源释放、身份重准备及签名回执；只读 Mission 不获得这些生命周期权限。
-- 恢复准入只有 `classifyRecovery`（keep / rebuild / quarantined），Agent 的 `capture_recover` 与用户在 Capture 的恢复共用；它只读 `context status`（不拉起 worker），按身份链与签名回执里的持久次数预算判断。full 或 auto-review 权限下，获批 capture 上的 `RDC_OPERATION_STUCK` / `RDC_WORKER_LOST` 由工具后步骤在判 rebuild 时同轮自动恢复，否则以具体阻塞码结束该轮；其它模式只报告结论并提供 `capture_recover`（`docs/architecture/rdc-runtime.md`「身份链恢复」）。
+- Agent 的 `capture_recover` 与 Capture 面板共用 `classifyRecovery`（keep / rebuild / quarantined）。它只读 `context status`，按身份链与签名回执里的次数预算判断。任何权限模式下，一次工具调用使获批回放进入隔离时，宿主在返回工具结果前尝试恢复。成功时返回恢复回执并要求重新取基线，受阻时把具体原因与可用出口交给 Agent，回合继续。见 `docs/architecture/rdc-runtime.md`「身份链恢复」。
 - General 需要 Live RDC mutate（shader replace、replay variant、timing experiment apply）时走 `shell` + Settings action，且必须持有 exclusive lease。
 
 Mission 的禁止面：`shell`、`code_interpreter`、`write` / `edit` / `git` / `file-manage`、`output_register`、`memory_write` / `memory_delete`、session create/delete/rewrite/branch、model/settings mutation、generic filesystem、MCP tools、project/output/external mutation，以及任意不在共享只读查询闭集中的 RDC action。
@@ -670,6 +670,7 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
 - **获批 Mission 计划**由 General 继承对应领域完成合同。`completed` 经 turn / Mission 收口门禁检查：必要 Task、当前版本核验、相关 open Challenge、活动子执行、可解引用的 `MissionCheckpoint`、ready report、canonical `final_answer` 与原现场恢复。
 - **证据引用**：`turn_complete.evidenceRefs` 精确引用当前 ready report 的 URI 和内容哈希。
   - 声明前检查该报告的完整领域合同（报告状态、所需实验与相关未解 Challenge），缺口作为工具错误返回。
+  - Debugger 根因结论须投影当前因果 Claim 并引用同一合格实验。独立 verifier 的已结算执行保留实际读取的版本。完成时核对来源 Claim（可在 ClaimSet 中）、实验和原始基线／变体测量。以原图核验时，两张图的字节须分别匹配对应阶段签名测量中的 SHA-256。
   - 终答提交时重新核验相同的引用与合同；用户正文不必重复内部标识。
 - **未完成**：提前终答的缺口返回同一执行；真实停止或阻塞保留对应 disposition。`partial` / `inconclusive` / `blocked` / `cancelled` / `budget_paused` 不伪装 completed，也不能只靠 Hook、模型文本或 `output_register` 完成。
 - **交付**：合同闭合后 General 就地交付报告；需要战略改变时保存缺口，由用户切回 Mission。未继承调查合同的普通 General 不受垂直门禁约束。
@@ -789,8 +790,8 @@ Task 可通过通用 `executionRequirements` 声明必要的执行方式、必�
 - 审批授权来自 main-owned PlanReviewProjection 与运行时 reviewId，以持久 plan-state/历史/文件证明来源，不依赖仍存活的 Promise 或历史 streaming。
 - 正常、重开和重启恢复共用决定链，不自动执行或复活旧回合；活跃反馈返回原循环，恢复反馈是携带已核验计划引用的新用户规划请求。恢复边界见 session-projection 契约。
 
-计划批准同时是干预的准入：
+计划批准给出调查的结构化干预范围：
 
 - 计划用 `plan_artifact.authorizations` 列出要用户批准的可逆干预；计划门按 profile 天花板、policy、冻结目录与 `captureScope` 校验，不合格整份退回。授权项随计划 hash 冻结，修订即失效，计划卡用人话列出它们。
-- 执行回合的自动审查先按授权项与宿主事实确定性判定；模型只判断授权覆盖不到的语义余量，判不了就转交一次人工批准。
-- 三道关口各答一个问题：计划批准决定做什么，准入决定这个动作是否在授权内且可逆，独立审查员判断证据是否支撑结论；准入层不看图像、不判断结论真伪。
+- 计划写待定目标的定位方法；执行回合按可核验的结构化字段、回放归属和回执准入。计划范围外的干预由用户修订计划批准；宿主影响的权限模型只评估任意本地命令或代码。
+- General 执行原生取证并保留实验回执。独立 Verifier 核对原始观察、实际目标与主张是否成立；证据尚不够区分解释时由 Generator 提出下一项检查。

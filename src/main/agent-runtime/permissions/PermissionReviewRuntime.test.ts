@@ -34,7 +34,7 @@ const input: Parameters<typeof executePermissionReview>[0] = {
   credentialHandle: 'opaque-secret-handle',
   reasoning: {} as never,
   authority: 'User requested a bounded test edit and restoration.',
-  action: { tool: 'edit_file', arguments: { path: 'test.txt' }, reason: 'review' },
+  action: { tool: 'shell', arguments: { command: 'python report.py' } },
 };
 function providerResult(text: string, stopReason: AssistantMessage['stopReason'] = 'stop') {
   const message = {
@@ -62,6 +62,7 @@ it.each([
   '{"verdict":"undecidable","failedChecks":[],"reason":"no check named"}',
   '{"verdict":"allow","failedChecks":["authorized"],"reason":"allow names a failure"}',
   '{"verdict":"deny","failedChecks":["looks-risky"],"reason":"unknown check"}',
+  '{"verdict":"deny","failedChecks":["baseline-recorded"],"reason":"model assessed investigation evidence"}',
   '{"verdict":"deny","failedChecks":["authorized","authorized"],"reason":"repeated"}',
   '```json\n{}\n```',
   '{"verdict":"allow","failedChecks":[],"reason":"   "}',
@@ -70,8 +71,8 @@ it.each([
 });
 it.each([
   { verdict: 'allow', failedChecks: [] },
-  { verdict: 'deny', failedChecks: ['target-matches', 'source-bound'] },
-  { verdict: 'undecidable', failedChecks: ['baseline-recorded'] },
+  { verdict: 'deny', failedChecks: ['authorized', 'effects-bounded'] },
+  { verdict: 'undecidable', failedChecks: ['effects-bounded'] },
 ] as const)('accepts the closed $verdict verdict with its named checks', (value) => {
   expect(parsePermissionReview(JSON.stringify({ ...value, reason: ' Plain reason. ' }))).toEqual({
     ...value,
@@ -144,20 +145,6 @@ it('fails closed before provider dispatch when exact authority exceeds the fixed
   await expect(executePermissionReview({ ...input, authority: 'a'.repeat(200000) })).rejects.toThrow('CONTEXT_LIMIT');
   expect(mock.stream).not.toHaveBeenCalled();
 });
-it('fits a full approved authority above the old 16k limit without dropping evidence or adding tools', async () => {
-  providerResult('{"verdict":"deny","failedChecks":["authorized"],"reason":"Reviewed the complete authority."}');
-  await executePermissionReview({
-    ...input,
-    authority: 'a'.repeat(72000),
-    evidence: { originalObservation: 'retained' },
-  });
-  const snapshot = mock.write.mock.calls[0][0].value;
-  expect(snapshot.promptPlan.totalTokenEstimate).toBeGreaterThan(16000);
-  expect(snapshot.promptPlan.totalTokenEstimate).toBeLessThanOrEqual(32768 - 1024);
-  expect(snapshot.messages[0].content).toContain('originalObservation');
-  expect(snapshot.tools).toEqual([]);
-  expect(mock.stream).toHaveBeenCalledOnce();
-});
 it('respects a tighter frozen route budget before dispatch', async () => {
   await expect(
     executePermissionReview({
@@ -177,24 +164,46 @@ it('does not dispatch without a durable request receipt', async () => {
 });
 it('rejects credential-bearing actions before sending any automatic review request', async () => {
   await expect(
-    executePermissionReview({ ...input, action: { ...input.action, arguments: { password: 'private-material' } } }),
+    executePermissionReview({
+      ...input,
+      action: { ...input.action, arguments: { command: 'password=private-material' } },
+    }),
   ).rejects.toThrow('SENSITIVE_INPUT');
   expect(mock.stream).not.toHaveBeenCalled();
   expect(mock.write).not.toHaveBeenCalled();
 });
 
-it('keeps the cached prefix byte-identical for two different actions under the same plan', async () => {
-  providerResult('{"verdict":"allow","failedChecks":[],"reason":"Within the plan."}');
-  await executePermissionReview({ ...input, action: { tool: 'edit_file', arguments: { path: 'a.txt' }, reason: 'a' } });
+it('keeps the authority prefix stable and sends only exact host actions and whitelisted context', async () => {
+  providerResult('{"verdict":"allow","failedChecks":[],"reason":"Within the explicit request."}');
+  const action = {
+    ...input.action,
+    arguments: { ...input.action.arguments, rationale: 'unreviewed hypothesis' },
+    reason: 'experimental rationale',
+    facts: { workspaceRoot: '/project', experimentId: 'private-experiment', diff: 'raw diff' },
+  };
+  await executePermissionReview({ ...input, action });
   await executePermissionReview({
     ...input,
-    action: { tool: 'shell', arguments: { rdc: { operation: 'rd.shader.edit_and_replace' } }, reason: 'b' },
-    evidence: { recent: ['different'] },
+    action: { tool: 'code_interpreter', arguments: { code: 'print(123)' } },
   });
   const [first, second] = mock.write.mock.calls.map(([snapshot]) => snapshot.value);
   expect(first.promptPlan.systemPrompt).toBe(second.promptPlan.systemPrompt);
   expect(first.promptPlan.stablePrefix).toEqual(second.promptPlan.stablePrefix);
   expect(first.promptPlan.systemPrompt).toContain(input.authority);
-  expect(first.messages[0].content).not.toBe(second.messages[0].content);
-  expect(first.messages[0].content).not.toContain(input.authority);
+  expect(JSON.parse(first.messages[0].content)).toEqual({
+    pendingAction: { tool: 'shell', command: 'python report.py', timeout: null },
+    hostContext: { workspaceRoot: '/project' },
+  });
+  expect(JSON.parse(second.messages[0].content)).toEqual({
+    pendingAction: { tool: 'code_interpreter', code: 'print(123)', language: 'python' },
+    hostContext: { workspaceRoot: null },
+  });
+});
+
+it.each([
+  { tool: 'shell', arguments: { rdc: { operation: 'rd.shader.edit_and_replace' } } },
+  { tool: 'edit_file', arguments: { path: 'a.txt' } },
+])('refuses to dispatch an ineligible $tool action', async (action) => {
+  await expect(executePermissionReview({ ...input, action })).rejects.toThrow('PERMISSION_REVIEW_UNAVAILABLE');
+  expect(mock.stream).not.toHaveBeenCalled();
 });

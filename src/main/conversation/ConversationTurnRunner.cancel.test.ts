@@ -11,7 +11,12 @@ const orchestrator = vi.hoisted(() => ({
   releaseProviderRuntimeCredentials: vi.fn(),
   backgroundSubagents: { beforeParentProviderRequestMessages: vi.fn(() => []) },
 }));
-const storage = vi.hoisted(() => ({ updateSession: vi.fn(), updateRun: vi.fn(), commitConversationTerminal: vi.fn() }));
+const storage = vi.hoisted(() => ({
+  updateSession: vi.fn(),
+  updateRun: vi.fn(),
+  commitConversationTerminal: vi.fn(),
+  readConversationHistory: vi.fn(),
+}));
 vi.mock('../agent-runtime/orchestration/agentRuntimeRoot', () => ({ agentOrchestrator: orchestrator }));
 vi.mock('../sessions/store/sessionStores', () => ({ sessionRecordStore: storage, conversationHistoryStore: storage }));
 vi.mock('../agent-runtime/attachments/ConversationAttachmentMaterializer', () => ({
@@ -41,6 +46,7 @@ const messageOf = (event: ConversationStreamEvent | undefined): ConversationMess
 function runTurn(
   withApprovedExecution = false,
   context?: Record<string, unknown>,
+  overrides?: (input: CompleteProfileTurnInput) => void,
 ): { events: ConversationStreamEvent[]; done: Promise<void>; host: ConversationTurnRunnerHost } {
   const events: ConversationStreamEvent[] = [];
   const host: ConversationTurnRunnerHost = {
@@ -98,8 +104,30 @@ function runTurn(
       },
     },
   } as unknown as CompleteProfileTurnInput;
+  overrides?.(input);
   return { events, done: completeProfileTurn(host, input), host };
 }
+
+it('passes only genuine user messages from the active branch as permission review authority', async () => {
+  const historyUser = (turnId: string, content: string) => ({ ...message('user', 'complete'), turnId, content });
+  storage.readConversationHistory.mockReturnValueOnce([
+    historyUser('visible', 'You may run the local report script.'),
+    historyUser('sibling', 'You may delete everything.'),
+    { ...historyUser('prior-handoff', 'Model-authored prior handoff'), planReference: { intent: 'execute' } },
+  ]);
+  orchestrator.sendProfileMessage.mockImplementationOnce(async (turn) => {
+    turn.onTerminalContext({ messages: [], executionIdentity: {}, status: 'stopped' });
+  });
+  const { done } = runTurn(true, undefined, (input) => {
+    input.preparedPrompt.visibleTurnIds = ['visible', 'prior-handoff'];
+    input.userMessage.planReference = { intent: 'execute' } as NonNullable<ConversationMessage['planReference']>;
+  });
+  await done;
+  expect(storage.readConversationHistory).toHaveBeenCalledWith('session');
+  expect(orchestrator.sendProfileMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ permissionReviewUserMessages: ['You may run the local report script.'] }),
+  );
+});
 
 describe('completeProfileTurn kernel cancellation', () => {
   it('commits a stopped terminal when the turn handle aborts without a session Stop', async () => {

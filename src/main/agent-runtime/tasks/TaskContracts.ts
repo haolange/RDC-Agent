@@ -22,6 +22,8 @@ export interface TaskCompletionResult {
   resultRef?: string;
   resultHash?: string;
   evidenceRefs?: Array<{ uri: string; hash: string }>;
+  /** Host-observed reads by this independent execution, as distinct from citations in its answer. */
+  reviewedArtifacts?: Array<{ uri: string; hash: string }>;
   counterevidence?: string[];
   /** Structured items; plain strings only appear in results recorded before items were structured. */
   unresolved?: Array<UnresolvedItem | string>;
@@ -151,6 +153,7 @@ const TaskCompletionResultSchema: ZodType<TaskCompletionResult> = z.object({
   resultRef: z.string().optional(),
   resultHash: z.string().optional(),
   evidenceRefs: z.array(z.object({ uri: z.string(), hash: z.string() })).optional(),
+  reviewedArtifacts: z.array(z.object({ uri: z.string(), hash: z.string() })).optional(),
   counterevidence: z.array(z.string()).optional(),
   unresolved: z
     .array(

@@ -21,13 +21,17 @@ export const PlanAuthorizationSchema: z.ZodType<PlanAuthorization> = z
         stage: z.string().trim().min(1).max(32).optional(),
         shaderId: z.string().trim().min(1).max(256).optional(),
       })
-      .strict()
-      .refine((target) => Object.keys(target).length > 0, 'An authorization names at least one target field.'),
+      .strict(),
+    targetCondition: z.string().trim().min(1).max(1000).optional(),
     effect: z.string().regex(/^[a-z_]+$/),
     reversibility: z.enum(PLAN_AUTHORIZATION_REVERSIBILITY),
     maxInstances: z.number().int().min(1).max(PLAN_AUTHORIZATION_MAX_INSTANCES),
   })
-  .strict();
+  .strict()
+  .refine(
+    (item) => Object.keys(item.target).length > 0 || !!item.targetCondition,
+    'An authorization needs fixed target fields or a description of the object to locate.',
+  );
 
 /** Main-generated facts included in the plan the user reviews and approves. */
 export const InvestigationPlanContractSchema = z

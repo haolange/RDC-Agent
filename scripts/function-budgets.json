@@ -42,22 +42,18 @@
       "complexity": 108
     },
     "src/main/agent-runtime/orchestration/ToolExecutorFactory.ts": {
-      "lines": 165
+      "lines": 161
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
-      "lines": 166,
-      "complexity": 60
+      "lines": 156,
+      "complexity": 55
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
       "lines": 418,
       "complexity": 47
     },
     "src/main/agent-runtime/permissions/AgentPermissionPolicy.ts": {
-      "lines": 155,
-      "complexity": 50
-    },
-    "src/main/agent-runtime/permissions/PermissionReviewAuthority.ts": {
-      "lines": 190
+      "complexity": 42
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 263
@@ -117,7 +113,7 @@
       "complexity": 90
     },
     "src/main/rdc/executeRdcShell.ts": {
-      "lines": 343,
+      "lines": 317,
       "complexity": 49
     },
     "src/main/rdc/RdcDevicePreparation.ts": {
@@ -142,8 +138,7 @@
       "params": 7
     },
     "src/main/rdc/RdcValidatedEvidence.ts": {
-      "lines": 157,
-      "complexity": 76
+      "complexity": 68
     },
     "src/main/rdc/RecordedRdcRequest.ts": {
       "complexity": 48

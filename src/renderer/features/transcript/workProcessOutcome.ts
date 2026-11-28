@@ -32,7 +32,7 @@ export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: 
     };
   }
   if (toolName === 'turn_complete') {
-    const disposition = args?.disposition;
+    const disposition = details?.disposition ?? args?.disposition;
     if (
       disposition === 'completed' ||
       disposition === 'partial' ||

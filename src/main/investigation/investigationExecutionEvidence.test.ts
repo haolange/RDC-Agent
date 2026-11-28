@@ -58,6 +58,36 @@ describe('native execution evidence', () => {
       ),
     ).not.toThrow();
   });
+  it('binds a reviewed image to the bytes measured during that experiment phase', () => {
+    const { resolver, service } = createInvestigationHarness();
+    const writeImage = (name: string, base64: string) =>
+      resolver.write(SESSION_ID, `session://tool-outputs/${name}.png`, Buffer.from(base64, 'base64'), {
+        mimeType: 'image/png',
+      });
+    const baseline = writeImage(
+      'baseline',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    const other = writeImage(
+      'other',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9X8AAAAASUVORK5CYII=',
+    );
+    const refs = seedExecutionEvidence(
+      new RdcExecutionReceipts(resolver, () => 'test-receipt-key'),
+      SESSION_ID,
+      'measured-image',
+      (rows) => {
+        rows[0].evidence = {
+          kind: 'measurement',
+          method: 'image',
+          conditionsFingerprint: 'b'.repeat(64),
+          values: { sha256: baseline.hash },
+        };
+      },
+    );
+    expect(service.matchesMeasuredImage(SESSION_ID, refs.baseline, baseline.uri, baseline.hash)).toBe(true);
+    expect(service.matchesMeasuredImage(SESSION_ID, refs.baseline, other.uri, other.hash)).toBe(false);
+  });
   it('accepts distinct image output paths while requiring identical sampling arguments', () => {
     const { store, experiment } = harness();
     experiment.executionEvidence = seedExecutionEvidence(store, SESSION_ID, experiment.experimentId, (records) => {

@@ -12,6 +12,7 @@ const classify = (status: RdcContextStatus, extra: Partial<Parameters<typeof cla
   classifyRecovery({
     verified,
     replaySessionId: 'replay',
+    verifiedCaptureFileId: 'file',
     status,
     deviceActionPending: false,
     budget: null,
@@ -54,6 +55,21 @@ it('rebuilds when every worker change is explained by a confirmed exit of the ve
   expect(classify(replacedStatus())).toEqual({ decision: 'rebuild', reason: 'worker-exited', lost });
   // The session's own worker_exit explains the last hop even after the bounded lifecycle dropped its entry.
   expect(classify({ ...stuckContextStatus(), worker_lifecycle: [] })).toMatchObject({ decision: 'rebuild' });
+});
+
+it('reopens an identifiably fatal controller on the current capture with its original worker still alive', () => {
+  const status = liveContextStatus();
+  const session = status.sessions[0]!;
+  session.recovery = { ...session.recovery, status: 'requires_restart', requires_restart: true };
+  expect(classify(status, { faultCode: 'replay_fatal_error' })).toEqual({
+    decision: 'rebuild',
+    reason: 'replay-requires-restart',
+    lost: { workers: [] },
+  });
+  expect(classify(status, { faultCode: 'replay_health_unavailable' }).decision).toBe('quarantined');
+  expect(classify({ ...status, current_capture_file_id: 'other' }, { faultCode: 'replay_fatal_error' }).decision).toBe(
+    'quarantined',
+  );
 });
 
 it('quarantines a worker change without an exit receipt of exactly the verified worker', () => {

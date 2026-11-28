@@ -5,6 +5,7 @@ interface Grant {
   ownerSessionId: string;
   refs: Map<string, string>;
   outputs: Set<string>;
+  reads: Map<string, string>;
 }
 const grants = new Map<string, Grant>();
 /** Freeze explicit read references before child prepareTurn. Never infer ownership from a session-id suffix. */
@@ -25,7 +26,7 @@ export function grantDelegatedArtifactAccess(
     const artifact = resolver.read(ownerSessionId, uri, { limit: 1, expectedHash: parent?.refs.get(uri) });
     allowed.set(uri, artifact.hash);
   }
-  const grant = { ownerSessionId, refs: allowed, outputs: new Set<string>() };
+  const grant: Grant = { ownerSessionId, refs: allowed, outputs: new Set(), reads: new Map() };
   grants.set(childSessionId, grant);
   return () => {
     if (grants.get(childSessionId) !== grant) return;
@@ -43,18 +44,15 @@ export function delegatedArtifactReferences(sessionId: string): Array<{ uri: str
   const grant = grants.get(sessionId);
   return grant ? [...grant.refs].map(([uri, hash]) => ({ uri, hash })) : null;
 }
-/**
- * A delegated execution names granted artifacts by URI only: the grant already binds the exact version it may read,
- * so a hash copied by the model is refused rather than compared.
- */
-export function assertGrantBindsVersion(sessionId: string | null | undefined, expectedHash: string | undefined): void {
-  if (expectedHash && sessionId && grants.has(sessionId))
-    throw new SessionArtifactError(
-      'ARTIFACT_SESSION_DENIED',
-      'a delegated execution reads granted artifacts by URI; omit expectedHash, the grant binds the version.',
-    );
+/** Only successful content reads count. Listing, granting and writing an artifact do not read its evidence. */
+export function recordDelegatedContentRead(sessionId: string, uri: string, hash: string): void {
+  const grant = grants.get(sessionId);
+  if (grant && !grant.outputs.has(uri)) grant.reads.set(uri, hash);
 }
 
+export function delegatedContentReads(sessionId: string): Array<{ uri: string; hash: string }> {
+  return Array.from(grants.get(sessionId)?.reads ?? [], ([uri, hash]) => ({ uri, hash }));
+}
 export function resolveDelegatedArtifactRead(
   sessionId: string,
   uri: string,

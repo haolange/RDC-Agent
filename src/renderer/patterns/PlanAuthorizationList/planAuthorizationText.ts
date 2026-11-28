@@ -30,6 +30,10 @@ export function planAuthorizationText(item: PlanAuthorization, t: Translator): {
           ? 'chat.planAuthorizationRevertBeforeNext'
           : 'chat.planAuthorizationReversible',
       ),
-    ].join(t('chat.listSeparator')),
+      item.target.eventId === undefined && !item.target.shaderId ? t('chat.planAuthorizationLocateInReplay') : '',
+      item.targetCondition ? t('chat.planAuthorizationTargetDescription', { description: item.targetCondition }) : '',
+    ]
+      .filter(Boolean)
+      .join(t('chat.listSeparator')),
   };
 }

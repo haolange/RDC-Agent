@@ -131,10 +131,16 @@ export class RdcExecutionReceipts {
    * integrity proof, so no caller-supplied hash is involved; one unverifiable receipt fails the whole listing.
    */
   list(sessionId: string): RdcExecutionReceipt[] {
+    return this.listWithRefs(sessionId).map(({ receipt }) => receipt);
+  }
+  listWithRefs(sessionId: string): Array<{ receipt: RdcExecutionReceipt; ref: InvestigationContentRef }> {
     return this.resolver
       .list(sessionId, 'tool-outputs')
       .filter((uri) => uri.startsWith(RECEIPT_URI_PREFIX))
-      .map((uri) => this.verify(sessionId, this.resolver.read(sessionId, uri)));
+      .map((uri) => {
+        const read = this.resolver.read(sessionId, uri);
+        return { receipt: this.verify(sessionId, read), ref: { uri, expectedHash: 'sha256:' + read.hash } };
+      });
   }
   private verify(sessionId: string, read: SessionArtifactReadResult): RdcExecutionReceipt {
     if (read.category !== 'tool-outputs' || read.truncated || !read.text)

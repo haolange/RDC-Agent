@@ -77,6 +77,36 @@ describe('semantic tool summaries', () => {
     expect(html).toContain(t('chat.toolOutcomeItemDetail', { attempted: item.attempted, resumeWhen: item.resumeWhen }));
     expect(html).not.toContain('malformed');
   });
+  it('renders the recorded disposition when a long declaration truncates its argument preview', () => {
+    const item = {
+      gap: 'Missing restored measurement',
+      attempted: 'Replayed the variant',
+      blocker: 'capability',
+      resumeWhen: 'Restore replay access',
+    };
+    const row = createToolRowForPresentation(
+      {
+        id: 'long-declaration',
+        toolName: 'turn_complete',
+        status: 'complete',
+        startedAt: 1,
+        argsPreview: '{"disposition":"partial","evidenceRefs":[{"uri":"session://',
+        resultPreview: JSON.stringify({
+          ok: true,
+          data: {
+            content: [{ type: 'text', text: 'Turn completion recorded: partial.' }],
+            details: { disposition: 'partial', unresolved: [item] },
+          },
+        }),
+      },
+      t,
+    );
+    expect(row.type === 'tool' && row.outcome).toEqual({
+      type: 'completion',
+      disposition: 'partial',
+      unresolved: [item],
+    });
+  });
   it('preserves the full search count instead of counting sampled names', () => {
     expect(
       project('tool_search', {}, { total: 20, matches: [{ name: 'subagent' }, { name: 'background_join' }] }).outcome,

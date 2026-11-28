@@ -1,15 +1,66 @@
 import { describe, expect, it } from 'vitest';
-import { grantDelegatedArtifactAccess } from '../sessions/artifacts/DelegatedArtifactAccess';
+import { delegatedContentReads, grantDelegatedArtifactAccess } from '../sessions/artifacts/DelegatedArtifactAccess';
+import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { seedExecutionEvidence } from '../testing/investigationExecutionFixtures';
 import {
   baselineWorld,
   createInvestigationHarness,
+  hypothesisClaim,
   observedClaim,
+  recordedExperiment,
   sampleChallenge,
   writeDraft,
   reopenInvestigationHarness,
 } from '../testing/investigationTestFixtures';
 import { createInvestigationTools } from './InvestigationTools';
+import { describeOpenInvestigationWork } from './openInvestigationWork';
 describe('delegated investigation writes', () => {
+  it('recovers only the open experiment’s signed calls for the owner without granting them to its reviewer', async () => {
+    const { resolver, service, sessionId } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('base'));
+    writeDraft(service, 'claim', hypothesisClaim('base'));
+    const design = recordedExperiment({
+      experimentId: 'trial',
+      hypothesisClaimId: 'claim-hyp',
+      baselineWorldStateId: 'base',
+      variantWorldStateId: 'base',
+      restoredWorldStateId: 'base',
+      verifyEvidenceIds: [],
+      status: 'designed',
+      executed: false,
+      baselineRestored: false,
+    });
+    const artifact = service.writeRecord(sessionId, {
+      kind: 'experiment',
+      mission: 'debugger',
+      status: 'draft',
+      title: 'Trial',
+      summary: 'Planned comparison',
+      record: design,
+    });
+    const store = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+    seedExecutionEvidence(store, sessionId, 'another-trial');
+    expect(describeOpenInvestigationWork(service, sessionId)).toBe('');
+    const refs = seedExecutionEvidence(store, sessionId, design.experimentId);
+    const read = (id: string) =>
+      createInvestigationTools(id, { service })
+        .find((tool) => tool.name === 'investigation_read')!
+        .execute('read-experiment', { artifactId: artifact.manifest.artifactId });
+    const root = await read(sessionId);
+    expect(root.details).toMatchObject({
+      record: { status: 'designed' },
+      signedCalls: Object.values(refs).map((ref) => ({ experimentId: 'trial', ref })),
+    });
+    expect(describeOpenInvestigationWork(service, sessionId)).toContain('intervention: trial.');
+    const release = grantDelegatedArtifactAccess('trial-review', sessionId, [artifact.contentUri], resolver);
+    try {
+      const delegated = await read('trial-review');
+      expect(delegated.isError).not.toBe(true);
+      expect(JSON.stringify(delegated)).not.toContain(refs.baseline.uri);
+    } finally {
+      release();
+    }
+  });
   it('exposes authoritative version metadata without granting the predecessor or permitting a false hash', async () => {
     const { service, resolver, sessionId } = createInvestigationHarness();
     const first = writeDraft(service, 'world_state', baselineWorld('versioned-world'));
@@ -20,8 +71,14 @@ describe('delegated investigation writes', () => {
     try {
       const tools = createInvestigationTools('version-reader', { service });
       const read = tools.find((tool) => tool.name === 'investigation_read')!;
-      const result = await read.execute('read', { artifactId: revised.manifest.artifactId });
+      await tools.find((tool) => tool.name === 'investigation_list')!.execute('list-before-read', {});
+      expect(delegatedContentReads('version-reader')).toEqual([]);
+      const result = await read.execute('read', {
+        artifactId: revised.manifest.artifactId,
+        expectedHash: revised.contentHash,
+      });
       expect(result.isError).not.toBe(true);
+      expect(delegatedContentReads('version-reader')).toEqual([{ uri: revised.contentUri, hash: revised.contentHash }]);
       expect(result.content[0]).toMatchObject({
         text: expect.stringContaining(
           JSON.stringify({

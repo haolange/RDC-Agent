@@ -287,6 +287,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       requestPlan: input.planning.plan,
       preparedTurn: input.preparedTurn,
       allowInformationalReply: input.userMessage.planReference?.intent !== 'execute',
+      permissionReviewUserMessages: permissionReviewUserMessages(input),
       userContent: userInput.content,
       visibleTurnIds: prepared.visibleTurnIds,
       activeBranchId: this.assistantMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID,
@@ -757,6 +758,18 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       this.currentLoopProviderOutputRefs = [];
     }
   };
+}
+
+function permissionReviewUserMessages(input: CompleteProfileTurnInput): string[] {
+  const sessionId = input.context.session?.sessionId;
+  const visible = new Set(input.preparedPrompt.visibleTurnIds);
+  const history = sessionId && visible.size ? conversationHistoryStore.readConversationHistory(sessionId) : [];
+  return [
+    ...history.filter((message) => visible.has(message.turnId) && message.turnId !== input.userMessage.turnId),
+    input.userMessage,
+  ]
+    .filter((message) => message.role === 'user' && message.planReference?.intent !== 'execute')
+    .map((message) => message.content);
 }
 
 function outputSummary(llmDiagnostic: ConversationMessageDiagnostic | null, approvedPlanExit: boolean): string {

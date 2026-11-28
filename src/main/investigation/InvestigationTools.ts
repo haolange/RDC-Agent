@@ -1,19 +1,20 @@
 import {
   INVESTIGATION_ARTIFACT_KINDS,
   INVESTIGATION_ARTIFACT_STATUSES,
+  type ExperimentRecord,
   type InvestigationMission,
 } from '@shared/types/renderdocInvestigation';
 import {
-  assertGrantBindsVersion,
   delegatedArtifactOwner,
   resolveDelegatedArtifactRead,
+  recordDelegatedContentRead,
   grantDelegatedOutput,
   assertDelegatedArtifactWrite,
 } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
-import { recordKeyOf } from './investigationRecordKeys';
+import { contentUriFor, recordKeyOf } from './investigationRecordKeys';
 import {
   investigationArtifactService,
   type InvestigationArtifactService,
@@ -151,7 +152,7 @@ function createInvestigationReadTool(
     name: 'investigation_read',
     label: 'Read Investigation Artifact',
     description:
-      'Read one session-owned rdc.investigation artifact by artifactId. Fails closed if the hash or schema does not match.',
+      'Read one session-owned investigation record by artifactId. For an open Experiment the owning session also receives its signed native calls in order, with the exact receipt references for executionEvidence.',
     parameters: {
       type: 'object',
       required: ['artifactId'],
@@ -159,7 +160,8 @@ function createInvestigationReadTool(
         artifactId: { type: 'string', description: 'Investigation artifact id' },
         expectedHash: {
           type: 'string',
-          description: 'Optional sha256 of the content bytes; omit in a delegated execution, where the grant binds it.',
+          description:
+            'Optional SHA-256 of the record bytes. A delegated read uses its frozen grant hash and accepts a matching expectedHash.',
         },
       },
     },
@@ -177,15 +179,31 @@ function createInvestigationReadTool(
         const artifactId = asString(args.artifactId);
         if (!artifactId)
           return errorResult(new InvestigationError('INVESTIGATION_SCHEMA_INVALID', 'artifactId is required'));
-        assertGrantBindsVersion(sessionId, asString(args.expectedHash) || undefined);
-        const result = deps.service.readRecord(
-          delegatedArtifactOwner(sessionId) ?? sessionId,
+        const expectedHash = asString(args.expectedHash) || undefined;
+        const scope = sessionId
+          ? resolveDelegatedArtifactRead(sessionId, contentUriFor(artifactId), expectedHash)
+          : { sessionId, expectedHash };
+        const result = deps.service.readRecord(scope.sessionId, artifactId, scope.expectedHash);
+        if (sessionId) recordDelegatedContentRead(sessionId, result.contentUri, result.contentHash);
+        const experiment = result.manifest.kind === 'experiment' ? (result.record as ExperimentRecord) : undefined;
+        const signedCalls =
+          scope.sessionId === sessionId &&
+          sessionId &&
+          (experiment?.status === 'designed' || experiment?.status === 'running')
+            ? deps.service.signedExperimentCalls(sessionId, new Set([experiment.experimentId]))
+            : undefined;
+        const metadata = {
           artifactId,
-          asString(args.expectedHash) || undefined,
-        );
-        if (sessionId) resolveDelegatedArtifactRead(sessionId, result.contentUri, result.contentHash);
+          status: result.manifest.status,
+          contentRef: result.contentUri,
+          contentHash: result.contentHash,
+          supersedes: result.manifest.supersedes ?? null,
+        };
         return textResult(
-          `${result.manifest.kind}\t${result.manifest.status}\t${result.manifest.title}\nmetadata\t${JSON.stringify({ artifactId, status: result.manifest.status, contentRef: result.contentUri, contentHash: result.contentHash, supersedes: result.manifest.supersedes ?? null })}\n${JSON.stringify(result.record)}`,
+          `${result.manifest.kind}\t${result.manifest.status}\t${result.manifest.title}\nmetadata\t${JSON.stringify(metadata)}\n${JSON.stringify(result.record)}` +
+            (signedCalls?.length
+              ? `\nSigned native calls for this experiment (chronological): ${JSON.stringify(signedCalls)}`
+              : ''),
           {
             ok: true,
             artifactId,
@@ -193,6 +211,7 @@ function createInvestigationReadTool(
             record: result.record,
             contentUri: result.contentUri,
             contentHash: result.contentHash,
+            signedCalls,
           },
         );
       } catch (error) {

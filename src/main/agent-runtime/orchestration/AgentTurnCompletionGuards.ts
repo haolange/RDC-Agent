@@ -164,7 +164,7 @@ export function createTerminalResponseGuard(
       const mission = preparedRuntime.approvedExecution?.investigation?.mission;
       if (!mission || !['completed', 'budget_paused'].includes(turnHandle.completionDeclaration?.disposition ?? ''))
         return;
-      guards.validateCompletion({
+      return guards.validateCompletion({
         profileId: input.agentId,
         completionContract: 'investigation-report',
         investigationMission: mission,

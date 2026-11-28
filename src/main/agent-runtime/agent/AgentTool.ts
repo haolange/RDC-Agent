@@ -1,3 +1,5 @@
+import { toolAccessOf } from '@shared/constants/toolAccess';
+import type { RdcOutputIdentity } from '../../rdc/rdcOutputIdentity';
 import type { RdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import type { ImageContent, JsonSchema, TextContent, ToolDefinition } from '../core/types';
 
@@ -31,6 +33,10 @@ export interface ToolExecutionContext {
   visionInputMode?: 'native' | 'disabled';
   /** Per-call temporary path roots; never module-global. */
   temporaryAllowedPathRoots?: readonly string[];
+  /** Existing regular files approved for replacement by this exact native call. */
+  rdcOverwriteFiles?: readonly RdcOutputIdentity[];
+  /** Exact protected native paths approved by the user for this call. */
+  rdcProtectedPaths?: readonly string[];
   /** Frozen Knowledge roots for reference formatting; not a filesystem access grant. */
   knowledgeReadRoots?: readonly string[];
 }
@@ -81,8 +87,8 @@ export interface AgentToolCaptureAccess {
 
 /**
  * Behaviour the runtime reads from the tool rather than from its name. `concurrency` is required for every
- * tool; MCP tools share `MCP_TOOL_SPEC`. `category` and `requiresApproval` are discovery facts listed by
- * `tool_search`; a tool that omits them is listed without a category and as not requiring approval.
+ * tool; MCP tools share `MCP_TOOL_SPEC`. Discovery combines an explicit approval requirement with
+ * declared effects and the tool's access class. Actual authorization applies to each call.
  */
 export interface AgentToolSpec {
   readonly concurrency: AgentToolConcurrency;
@@ -108,6 +114,8 @@ export interface AgentToolSpec {
    * the file-tool bypass check, command prefix rules, the risk analyzer and the routine command set to it.
    */
   readonly shellCommand?: string;
+  /** Argument containing code executed by the configured local interpreter. */
+  readonly hostCode?: string;
 }
 
 /**
@@ -156,6 +164,21 @@ export interface AgentTool<TParams extends object = Record<string, unknown>, TDe
     onUpdate?: (partialResult: unknown) => void,
     context?: ToolExecutionContext,
   ): Promise<AgentToolResult<TDetails>>;
+}
+
+export function toolMayRequireApproval(tool: Pick<AgentTool, 'name' | 'spec' | 'permissionHint' | 'effects'>): boolean {
+  const access = toolAccessOf(tool.name);
+  return Boolean(
+    tool.spec.requiresApproval ||
+    tool.spec.shellCommand ||
+    tool.spec.hostCode ||
+    tool.effects?.network ||
+    tool.effects?.writes?.length ||
+    tool.permissionHint === 'mutation' ||
+    tool.permissionHint === 'destructive' ||
+    access === 'mutate' ||
+    access === 'execute',
+  );
 }
 
 export function toolToDefinition(

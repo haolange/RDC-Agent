@@ -143,6 +143,25 @@ function fixture() {
   };
 }
 
+it('binds an intervention grant to the approved file content, device and current lease', async () => {
+  const f = fixture();
+  const identity = {
+    ownerSessionId: 's',
+    contextId: 'context-a',
+    version: 1,
+    runtimeContext: { replaySessionId: 'replay-a', captureFileId: 'file-a' },
+  };
+  await f.controller.initialize();
+  expect(f.controller.coversBoundReplay(identity)).toBe(true);
+  expect(f.controller.coversBoundReplay({ ...identity, version: 2 })).toBe(false);
+  for (const change of [{ inputId: 'other' }, { deviceId: 'other' }, { contentSha256: 'c'.repeat(64) }]) {
+    const other = fixture();
+    other.setCurrent({ ...point('a', 42), ...change });
+    await other.controller.initialize();
+    expect(other.controller.coversBoundReplay(identity)).toBe(false);
+  }
+});
+
 it('switches only approved captures, records epochs, and restores the original event and target', async () => {
   const f = fixture();
   await f.controller.initialize();

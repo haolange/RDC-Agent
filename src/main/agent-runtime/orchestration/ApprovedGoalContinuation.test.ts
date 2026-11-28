@@ -6,10 +6,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { FileTaskStore, TaskRegistry } from '../tasks';
 import { snapshotTaskRequirement } from '../tasks/TaskExecutionRequirements';
 import { MissionCompletionError } from '../../investigation/missionCompletionContract';
+import { rdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
+import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
+import { executionReceiptFixtures } from '../../testing/investigationExecutionFixtures';
 import { createApprovedGoalContinuation } from './ApprovedGoalContinuation';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
 import { TurnHandle } from './TurnCoordinator';
 import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
+import type { PreparedAgentRuntime } from './orchestratorTypes';
 
 vi.mock('./DirectTaskTurnLifecycle', () => ({ listActiveDelegations: vi.fn(async () => []) }));
 
@@ -130,6 +134,75 @@ it('requires a new declaration after further tool work but accepts a new declara
   turn.completionDeclaration = updated;
   expect(await goal.closingCheck()).toBeUndefined();
   expect(turn.completionDeclaration).toBe(updated);
+});
+
+it('compares a claimed strategy blocker to the frozen plan and signed use, even when all Tasks are settled', async () => {
+  const { registry, turn } = await fixture();
+  const plan = { uri: 'session://plans/scope.md', hash: 'a'.repeat(64) };
+  const approved: NonNullable<PreparedAgentRuntime['approvedExecution']> = {
+    offer: {
+      sourceAgentId: 'debugger',
+      targetAgentId: 'general',
+      plan,
+      requiredSkillIds: [],
+      label: 'Execute',
+      prompt: 'Investigate the symptom',
+      approvedAt: 10,
+    },
+    investigation: {
+      mission: 'debugger',
+      authorizations: [
+        {
+          operation: 'rd.shader.edit_and_replace',
+          target: { stage: 'ps' },
+          targetCondition: 'The draw that produces the user-selected region.',
+          effect: 'shader_replacement',
+          maxInstances: 4,
+          reversibility: 'rollback-before-next',
+        },
+      ],
+    },
+  };
+  const read = vi.spyOn(planArtifactWriter, 'readMarkdown').mockReturnValue({
+    ...plan,
+    markdown: 'Compare both candidate mechanisms on this replay.\n\n## Execution references\nprivate-appendix',
+  });
+  const receipt = {
+    ...executionReceiptFixtures('session', 'control')[1],
+    args: { stage: 'ps' },
+  };
+  const list = vi
+    .spyOn(rdcExecutionReceipts, 'list')
+    .mockReturnValue([
+      receipt,
+      { ...receipt, completedAt: 9 },
+      { ...receipt, args: { stage: 'vs' } },
+      { ...receipt, evidence: { kind: 'rollback', replacementId: 'replacement' } },
+    ]);
+  try {
+    const goal = createApprovedGoalContinuation(turn, 'session', registry);
+    const candidate = unresolvedPartial('Current mechanism remains unverified.');
+    const declaration = {
+      ...candidate,
+      disposition: 'blocked' as const,
+      result: {
+        ...candidate.result,
+        unresolved: [{ ...candidate.result.unresolved[0], blocker: 'strategy' as const }],
+      },
+    };
+    const feedback = await goal.reviewDeclaration(declaration, approved);
+    expect(read).toHaveBeenCalledWith('session', plan.uri, plan.hash);
+    expect(feedback).toContain('Compare both candidate mechanisms on this replay.');
+    expect(feedback).not.toContain('private-appendix');
+    expect(feedback).toContain('The draw that produces the user-selected region.');
+    expect(feedback).toContain('"maxInstances":4');
+    expect(feedback).toContain('"applied":1');
+    expect(await goal.reviewDeclaration(declaration, approved)).toBeUndefined();
+    expect(list).toHaveBeenCalledTimes(1);
+  } finally {
+    read.mockRestore();
+    list.mockRestore();
+  }
 });
 
 it('reviews the same open work again once a host-verified condition changes', async () => {

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -131,6 +131,7 @@ it('enumerates the complete frozen capability surface in hash-bound pages withou
   definitions.push({ ...definition, name: 'rd.buffer.write', effects: ['buffer_write'] });
   const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, definitions, lease) };
   const first = await executeRdcShell({ discovery: { kind: 'list', limit: 20 } }, 'page-1', undefined, bound);
+  expect(first.details).toMatchObject({ operation: 'rdc_tool.tools.list' });
   const page = JSON.parse((first.content[0] as { text: string }).text);
   expect(page.data).toMatchObject({
     total: 23,
@@ -145,6 +146,7 @@ it('enumerates the complete frozen capability surface in hash-bound pages withou
     policy: { argumentChecksStillRequired: true, isAuthorization: false },
   });
   expect(page.data.operations).toHaveLength(20);
+  expect(page.data.operations[0].risk).toBe('low');
   const last = await executeRdcShell(
     { discovery: { kind: 'list', cursor: page.data.next, limit: 20 } },
     'page-2',
@@ -548,10 +550,15 @@ describe('structured RDC shell', () => {
       captureFileId: 'native-capture',
     });
     expect(result.details).toMatchObject({ rdcExecutionIdentity: text.rdcExecutionIdentity });
+    const { startedAt, completedAt } = mock.write.mock.calls[0]![0];
+    expect(startedAt).toBeGreaterThan(0);
+    expect(completedAt).toBeGreaterThanOrEqual(startedAt);
     expect(JSON.parse((result.content[0] as { text: string }).text).invocation).toMatchObject({
       kind: 'main-validated-cli-arguments',
       operation: input.operation,
       args: { session_id: 'native-replay' },
+      startedAt,
+      completedAt,
     });
     expect(result.details).toMatchObject({
       invocation: { args: { session_id: 'native-replay' }, argsFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) },
@@ -1243,7 +1250,10 @@ describe('structured RDC shell', () => {
     expect(mock.execute).not.toHaveBeenCalled();
   });
   it('does not persist ordinary native queries without an experiment binding', async () => {
-    await executeRdcShell({ operation: input.operation, args: {} }, 'call', undefined, context);
+    const result = await executeRdcShell({ operation: input.operation, args: {} }, 'call', undefined, context);
+    expect(result.details).toMatchObject({
+      invocation: { startedAt: expect.any(Number), completedAt: expect.any(Number) },
+    });
     expect(mock.prepare).not.toHaveBeenCalled();
     expect(mock.write).not.toHaveBeenCalled();
   });
@@ -1364,7 +1374,11 @@ it('discovers from frozen definitions without CLI execution or receipts', async 
     undefined,
     context,
   );
-  expect(JSON.stringify(result)).toContain(definition.name);
+  expect(result.details).toMatchObject({ operation: 'rdc_tool.tools.search' });
+  expect(JSON.parse((result.content[0] as { text: string }).text).data.matches[0]).toMatchObject({
+    name: definition.name,
+    risk: 'low',
+  });
   expect(mock.execute).not.toHaveBeenCalled();
   expect(mock.write).not.toHaveBeenCalled();
   const described = await executeRdcShell(
@@ -1373,19 +1387,85 @@ it('discovers from frozen definitions without CLI execution or receipts', async 
     undefined,
     context,
   );
+  expect(described.details).toMatchObject({ operation: 'rdc_tool.tools.describe' });
   const payload = JSON.parse((described.content[0] as { text: string }).text) as {
     fingerprint: string;
     data: {
       input_schema: { properties: Record<string, unknown>; required: string[] };
       host_supplied_identity: string[];
+      risk: string;
     };
   };
   expect(payload.fingerprint).toBe(context.rdcBinding!.definitionsFingerprint);
   expect(payload.data.input_schema.properties).not.toHaveProperty('session_id');
   expect(payload.data.input_schema.required).not.toContain('session_id');
   expect(payload.data.host_supplied_identity).toEqual(['session_id']);
+  expect(payload.data.risk).toBe('low');
   expect(definition.input_schema.properties).toHaveProperty('session_id');
 });
+it('signs the image published under its derived name and reports the requested path in the invocation', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'rdc-shell-export-'));
+  try {
+    const requestPath = path.join(root, 'image.jpeg');
+    const published = path.join(root, 'image.png');
+    const exporter: RdcOperationDefinition = {
+      ...definition,
+      name: 'rd.export.texture',
+      namespace: 'export',
+      effects: ['replay_position', 'artifact_write'],
+      path_inputs: [{ name: 'output_path', access: 'write' }],
+      input_schema: {
+        properties: { session_id: { type: 'string' }, output_path: { type: 'string' } },
+        additionalProperties: false,
+      },
+    };
+    const bound = {
+      ...context,
+      projectRootPath: root,
+      rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [exporter], lease),
+    };
+    const args = { output_path: requestPath };
+    const operation = exporter.name;
+    const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0]);
+    mock.execute.mockImplementation(async (_verb, argv: string[]) => {
+      const staged = JSON.parse(argv[2]!).output_path;
+      expect(path.basename(staged)).toBe('image.jpeg');
+      expect(staged).not.toBe(requestPath);
+      const actual = path.join(path.dirname(staged), 'image.png');
+      writeFileSync(actual, png);
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({
+          ok: true,
+          result_kind: operation,
+          meta: { process_identity: processIdentity },
+          data: { saved_path: actual, resolved_event_id: 11 },
+          artifacts: [actual],
+        }),
+      };
+    });
+    const result = await executeRdcShell({ operation, args, experimentId: 'experiment' }, 'export', undefined, bound);
+    expect(mock.write.mock.calls[0]?.[0]).toMatchObject({
+      args,
+      result: { saved_path: published },
+      evidence: { kind: 'measurement', method: 'image', values: { bytes: png.length } },
+    });
+    const message = JSON.parse((result.content[0] as { text: string }).text);
+    expect(message.result.artifacts).toEqual([published]);
+    expect(message.invocation.args.output_path).toBe(requestPath);
+    expect(readFileSync(published)).toEqual(png);
+    await expect(
+      executeRdcShell({ operation, args, experimentId: 'experiment' }, 'colliding', undefined, bound),
+    ).rejects.toThrow(/already exists/);
+    expect(mock.write).toHaveBeenCalledTimes(1);
+    expect(mock.observe).toHaveBeenCalledTimes(2);
+    expect(mock.quarantine).not.toHaveBeenCalled();
+    expect(readdirSync(root)).toEqual(['image.png']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it('ranks the named native export above a loosely described output operation', async () => {
   const exportTexture: RdcOperationDefinition = {
     ...definition,
@@ -1774,7 +1854,7 @@ it.each([
       name: 'rd.shader.edit_and_replace',
       namespace: 'shader',
       effects: ['replay_position', 'shader_replacement'],
-      evidence_kind: null,
+      evidence_kind: 'intervention',
     };
     const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [edit], lease) };
     const snapshot = (event: number) => ({

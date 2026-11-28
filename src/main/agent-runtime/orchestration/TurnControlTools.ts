@@ -153,6 +153,29 @@ export function createTurnCompletionTool(
   };
 }
 
+function unavailableReplayContext(
+  sessionId: string | null | undefined,
+  projectId: string | null | undefined,
+  canRecover: boolean,
+) {
+  const lease = sessionId ? getRdcContextLease(sessionId) : null;
+  const requiresRecovery =
+    !!lease && lease.ownerSessionId === sessionId && lease.ownerProjectId === projectId && !!lease.quarantineReason;
+  const note = requiresRecovery
+    ? 'Replay needs controlled recovery. Use the owning turn’s recoveryAction if available. If runtimeRecovery reported a blocked exit, follow its code and keep the earlier evidence. For an operator recovery, finish the turn first; Restore original position in Capture becomes available after the turn releases control.'
+    : sessionId
+      ? 'The capture is not open in this session. Ask the user to select the capture and click Open in the Capture section. Preserve the confirmed goal; do not describe internal leases or diagnose a rendering cause.'
+      : 'RDC replay identity requires an owning sessionId (no global fallback).';
+  return {
+    available: false,
+    requiresRecovery,
+    ...(requiresRecovery && canRecover
+      ? { recoveryAction: { tool: 'rdc_probe', arguments: { action: 'capture_recover' } } }
+      : {}),
+    note,
+  };
+}
+
 export function createRuntimeContextTool(
   sessionId?: string | null,
   projectId?: string | null,
@@ -227,17 +250,7 @@ export function createRuntimeContextTool(
       });
       const runtimeContext = lease?.runtimeContext ?? null;
       if (!runtimeContext || !lease) {
-        const retainedLease = sessionId ? getRdcContextLease(sessionId) : null;
-        const requiresRecovery =
-          !!retainedLease &&
-          retainedLease.ownerSessionId === sessionId &&
-          retainedLease.ownerProjectId === projectId &&
-          !!retainedLease.quarantineReason;
-        const note = requiresRecovery
-          ? 'The capture is open, but replay requires controlled recovery. Close it in Capture, confirm that close succeeds, then reopen before further RDC operations. Preserve the confirmed goal and earlier evidence.'
-          : sessionId
-            ? 'The capture is not open in this session. Ask the user to select the capture and click Open in the Capture section. Preserve the confirmed goal; do not describe internal leases or diagnose a rendering cause.'
-            : 'RDC replay identity requires an owning sessionId (no global fallback).';
+        const rdc = unavailableReplayContext(sessionId, projectId, baseline?.available === true);
         return {
           content: [
             {
@@ -247,14 +260,14 @@ export function createRuntimeContextTool(
                   ...identity,
                   capturePlanning,
                   ...captureRestoration,
-                  rdc: { available: false, requiresRecovery, note },
+                  rdc,
                 },
                 null,
                 2,
               ),
             },
           ],
-          details: { available: false, requiresRecovery },
+          details: { available: false, requiresRecovery: rdc.requiresRecovery },
         };
       }
       const ownerSessionId = lease.delegatedFrom ?? sessionId;

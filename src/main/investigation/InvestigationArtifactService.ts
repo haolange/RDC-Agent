@@ -7,6 +7,7 @@ import {
   type ExperimentRecord,
   type InvestigationArtifactKind,
   type InvestigationArtifactManifest,
+  type InvestigationContentRef,
   type InvestigationRecord,
   type InvestigationReport,
   type WorldState,
@@ -421,10 +422,10 @@ export class InvestigationArtifactService {
     const visiting = new Set<string>();
     const lookup = {} as InvestigationLookup;
     const take = <T extends InvestigationRecord>(kind: InvestigationArtifactKind, id: string): T | null => {
-      if (!verify) return this.findRecord<T>(sessionId, kind, id);
+      if (!verify) return this.findRecord<T>(sessionId, kind, id)?.record ?? null;
       const key = `${kind}:${id}`;
       if (memo.has(key)) return memo.get(key) as T | null;
-      const record = this.findRecord<T>(sessionId, kind, id);
+      const record = this.findRecord<T>(sessionId, kind, id)?.record;
       if (!record) {
         memo.set(key, null);
         return null;
@@ -459,9 +460,41 @@ export class InvestigationArtifactService {
     this.recordChecks.assertRecordInvariants(sessionId, kind, record, this.createLookup(sessionId));
   }
 
-  /** Record bodies verified against the index and validated against their record type's schema. */
+  /** Actual native calls in execution order. Callers retain the responsibility for matching the phases and results. */
+  signedExperimentCalls(sessionId: string, experimentIds: ReadonlySet<string>) {
+    return this.receiptStore
+      .listWithRefs(sessionId)
+      .filter(({ receipt }) => experimentIds.has(receipt.experimentId))
+      .sort((a, b) => a.receipt.startedAt - b.receipt.startedAt || a.receipt.completedAt - b.receipt.completedAt)
+      .map(({ receipt, ref }) => ({
+        experimentId: receipt.experimentId,
+        kind: receipt.evidence.kind,
+        operation: receipt.operation,
+        toolCallId: receipt.toolCallId,
+        ref,
+      }));
+  }
+
   assertExecutionEvidence(sessionId: string, experiment: ExperimentRecord): void {
     assertExecutionEvidence(sessionId, experiment, this.receiptStore);
+  }
+  matchesMeasuredImage(
+    sessionId: string,
+    measurement: InvestigationContentRef,
+    uri: string,
+    readHash: string,
+  ): boolean {
+    const { evidence } = this.receiptStore.read(sessionId, measurement);
+    if (evidence.kind !== 'measurement' || evidence.method !== 'image') return false;
+    const values = evidence.values;
+    return (
+      typeof values === 'object' &&
+      values !== null &&
+      'sha256' in values &&
+      typeof values.sha256 === 'string' &&
+      hashesEqual(values.sha256, readHash) &&
+      this.recordChecks.assertContentRef(sessionId, uri, readHash).startsWith('image/')
+    );
   }
 
   private recordReader(sessionId: string): InvestigationMutationReader {
@@ -477,17 +510,29 @@ export class InvestigationArtifactService {
     };
   }
 
+  /** The exact current artifact that supplies a semantic ID, including a member of a ClaimSet. */
+  currentRecordVersion(
+    sessionId: string,
+    kind: 'claim' | 'experiment',
+    recordKey: string,
+  ): InvestigationIndexEntry | null {
+    return this.withSessionLock(sessionId, () => {
+      const entry = this.findRecord(sessionId, kind, recordKey)?.entry;
+      return entry && (entry.status === 'ready' || entry.status === 'draft') ? entry : null;
+    });
+  }
+
   private findRecord<T extends InvestigationRecord>(
     sessionId: string,
     kind: InvestigationArtifactKind,
     recordKey: string,
-  ): T | null {
+  ): { record: T; entry: InvestigationIndexEntry } | null {
     const live = this.readIndex(sessionId).artifacts.filter((entry) => entry.status !== 'superseded');
     const standalone = live.filter((entry) => entry.kind === kind && entry.recordKey === recordKey).at(-1);
     // Historical lifecycle records stay readable by artifact ID, not as current semantic refs.
     if (standalone?.status === 'stale' && (kind === 'challenge' || kind === 'experiment')) return null;
     const reader = this.recordReader(sessionId);
-    if (standalone) return reader.readRecordBody(standalone) as T;
+    if (standalone) return { record: reader.readRecordBody(standalone) as T, entry: standalone };
     if (kind !== 'claim' && kind !== 'evidence') return null;
     for (const entry of live
       .filter((item) => item.kind === (kind === 'claim' ? 'claim_set' : 'evidence_pack'))
@@ -496,7 +541,7 @@ export class InvestigationArtifactService {
         kind === 'claim'
           ? reader.readRecordBodyOf(entry, 'ClaimSet').items.find((item) => item.claimId === recordKey)
           : reader.readRecordBodyOf(entry, 'EvidencePack').items.find((item) => item.evidenceId === recordKey);
-      if (match) return match as T;
+      if (match) return { record: match as T, entry };
     }
     return null;
   }

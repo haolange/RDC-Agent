@@ -100,15 +100,21 @@ describe.skipIf(!enabled)('native process execution and signed A-B-A (explicit d
         expect(result.isError).not.toBe(true);
         return result.details!.receipt as InvestigationContentRef;
       };
-      const outputPath = path.join(directory, 'frame.png');
       const action = await native('event', ['show', '--event-id', String(eventId)]);
       const outputs = (action.data.action as { outputs: string[] }).outputs;
       const textureId = outputs.find((id) => id !== 'ResourceId::0');
       expect(textureId).toBeTruthy();
-      const measurement = { event_id: eventId, texture_id: textureId, output_path: outputPath, file_format: 'png' };
-      const baseline = await invoke('baseline', 'rd.export.texture', measurement);
-      const baselineHash = hash(outputPath);
-      copyFileSync(outputPath, path.join(directory, 'baseline.png'));
+      const measure = async (phase: string) => {
+        const outputPath = path.join(directory, phase + '.png');
+        const receipt = await invoke(phase, 'rd.export.texture', {
+          event_id: eventId,
+          texture_id: textureId,
+          output_path: outputPath,
+          file_format: 'png',
+        });
+        return { receipt, imageHash: hash(outputPath) };
+      };
+      const { receipt: baseline, imageHash: baselineHash } = await measure('baseline');
       const intervention = await invoke('intervention', 'rd.shader.edit_and_replace', {
         event_id: eventId,
         stage: 'ps',
@@ -119,13 +125,9 @@ describe.skipIf(!enabled)('native process execution and signed A-B-A (explicit d
           '#version 450\nlayout(location=0) out vec4 outColor;\nvoid main(){outColor=vec4(1.0,0.0,1.0,1.0);}',
       });
       const replacementId = receipts.read(sessionId, intervention).result.replacement_id;
-      const variant = await invoke('variant', 'rd.export.texture', measurement);
-      const variantHash = hash(outputPath);
-      copyFileSync(outputPath, path.join(directory, 'variant.png'));
+      const { receipt: variant, imageHash: variantHash } = await measure('variant');
       const rollback = await invoke('rollback', 'rd.shader.revert_replacement', { replacement_id: replacementId });
-      const restored = await invoke('restored', 'rd.export.texture', measurement);
-      const restoredHash = hash(outputPath);
-      copyFileSync(outputPath, path.join(directory, 'restored.png'));
+      const { receipt: restored, imageHash: restoredHash } = await measure('restored');
       evidence = { baseline, intervention, variant, rollback, restored };
       assertExecutionEvidence(
         sessionId,

@@ -5,7 +5,6 @@ description: Route RenderDoc capture investigations of incorrect rendering, rend
 
 # RenderDoc Investigation
 
-仅当任务需要对 capture 进行证据驱动调查时使用本入口。错误渲染或根因定位交给 Debugger；渲染架构解释交给 Analyzer；GPU 成本与保真优化交给 Optimizer。术语解释、普通代码问题和无需调查的简单查询由 General 直接完成。
-在终答里写清应使用哪一只 Mission，由用户通过 UI 切换；不要调用已删除的交接工具，也不要假装已经切到了 Mission。不要在入口重复执行领域调查方法；由接收方规划，用户批准后再点 声明的执行按钮。
+错误渲染交给 Debugger，渲染架构交给 Analyzer，GPU 成本与保真优化交给 Optimizer。General 直接回答术语、普通代码问题和简单查询。需要调查时，在终答指明 Mission，由用户切换、审阅计划并点击执行。
 
-如果你是处理已批准计划的 Generator 子执行，规划和交接已经发生：在获授材料与任务范围内执行调查分析，形成可检验的解释和下一项检查，不要求用户重新切换 Mission。live RDC 操作由 General 拥有；必要证据由 General 采集并明确授权。
+Generator 对照原目标，把计划里仍有依据的解释与新证据一起考虑。为最接近的两个解释分别预测同一次检查的结果。若减弱某项会让正常和异常输出一起减弱，这只定位贡献。下一项优先保留正常功能、输入和其余运算，只改变两种解释有分歧的属性，配同途径空对照。观测手段失效时换测法，原解释凭证据裁决。给 General 可执行的检查、适用条件和排除标准。

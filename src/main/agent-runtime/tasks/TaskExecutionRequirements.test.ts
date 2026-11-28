@@ -350,8 +350,14 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
     requiredSkillIds: ['analysis-method'],
     budget: { toolCalls: 3, maxToolCalls: 8 },
   });
-  await registry.bindExecutionPreparation(reviewed.id, 1, reviewPreparation());
-  await registry.settleExecution(reviewed.id, { expectedGeneration: 1, status: 'completed', result });
+  await registry.bindExecutionPreparation(reviewed.id, 1, { ...reviewPreparation(), profileId: 'verifier' });
+  await registry.settleExecution(reviewed.id, {
+    expectedGeneration: 1,
+    status: 'completed',
+    result: { ...result, reviewedArtifacts: [sourceArtifact] },
+  });
+  expect(await registry.currentIndependentReads('verifier')).toEqual([[sourceArtifact]]);
+  expect(await registry.currentIndependentReads('generator')).toEqual([]);
   const dependent = await registry.createTask('Use reviewed findings', { blockedBy: [review.id] });
   expect(await registry.canStart(dependent.id)).toBe(true);
   approve([
@@ -371,6 +377,7 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
 
   live = nextArtifact;
   expect(await registry.canStart(dependent.id)).toBe(false);
+  expect(await registry.currentIndependentReads('verifier')).toEqual([]);
   const update = createTaskTools(registry).find((tool) => tool.name === 'task_update')!;
   await expect(
     update.execute('revise-with-status', {

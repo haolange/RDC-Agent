@@ -40,6 +40,8 @@ export interface TurnEventSink {
 export interface TurnCompletionDeclaration {
   disposition: 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
   evidenceRefs: readonly { uri: string; hash: string }[];
+  /** Set by the host when an independent child finishes, outside the model's tool arguments. */
+  reviewedArtifacts?: Array<{ uri: string; hash: string }>;
   result?: {
     summary: string;
     outputs: Record<string, string>;

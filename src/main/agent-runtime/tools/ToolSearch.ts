@@ -2,9 +2,12 @@
  * ToolSearch — 运行时工具发现 AgentTool。
  */
 import { createHash } from 'node:crypto';
-import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
+import { toolMayRequireApproval, type AgentTool, type AgentToolResult } from '../agent/AgentTool';
 
-export type ToolSearchToolInfo = Pick<AgentTool, 'name' | 'description' | 'parameters' | 'spec'>;
+export type ToolSearchToolInfo = Pick<
+  AgentTool,
+  'name' | 'description' | 'parameters' | 'spec' | 'permissionHint' | 'effects'
+>;
 
 export interface ToolSearchParams {
   query?: string;
@@ -74,7 +77,7 @@ export function searchTools(tools: ToolSearchToolInfo[], params: ToolSearchParam
     matches = matches.filter((tool) => (tool.spec.category ?? '').toLowerCase() === category);
   }
   if (requiresApproval !== undefined) {
-    matches = matches.filter((tool) => (tool.spec.requiresApproval ?? false) === requiresApproval);
+    matches = matches.filter((tool) => toolMayRequireApproval(tool) === requiresApproval);
   }
 
   if (query) {
@@ -88,7 +91,7 @@ export function searchTools(tools: ToolSearchToolInfo[], params: ToolSearchParam
     name: tool.name,
     description: tool.description,
     category: tool.spec.category,
-    requiresApproval: tool.spec.requiresApproval ?? false,
+    requiresApproval: toolMayRequireApproval(tool),
     parameters: tool.parameters,
   }));
 
@@ -128,7 +131,11 @@ export function formatToolSearchResult(page: ToolSearchPage): string {
     return lines.join('\n');
   });
 
-  return `Found ${page.total} tools (showing ${rangeLabel}):\n${blocks.join('\n')}`;
+  return [
+    `Found ${page.total} tools (showing ${rangeLabel}):`,
+    'requiresApproval describes default capability. The permission mode, arguments and affected resources determine approval for each call.',
+    ...blocks,
+  ].join('\n');
 }
 
 export function createToolSetFingerprint(tools: readonly ToolSearchToolInfo[]): string {
@@ -138,6 +145,9 @@ export function createToolSetFingerprint(tools: readonly ToolSearchToolInfo[]): 
       description: tool.description,
       parameters: tool.parameters,
       spec: tool.spec,
+      permissionHint: tool.permissionHint,
+      effects: tool.effects,
+      requiresApproval: toolMayRequireApproval(tool),
     }))
     .sort((left, right) => left.name.localeCompare(right.name));
   return createHash('sha256').update(stableSerialize(canonicalTools)).digest('hex').slice(0, 24);
@@ -165,7 +175,11 @@ export function createToolSearchTool(getAllTools: () => ToolSearchToolInfo[]): A
       properties: {
         query: { type: 'string', description: 'Search keywords (space-separated; ranked name or description matches)' },
         category: { type: 'string', description: 'Filter by category (file, search, system, comm, web, task)' },
-        requires_approval: { type: 'boolean', description: 'Filter by whether the tool requires approval' },
+        requires_approval: {
+          type: 'boolean',
+          description:
+            'Filter by default approval capability; individual calls depend on permission mode, arguments and affected resources.',
+        },
         limit: { type: 'number', description: `Max results to return (default ${DEFAULT_LIMIT}, max ${MAX_LIMIT})` },
         offset: { type: 'number', description: 'Result offset for pagination (default 0)' },
       },

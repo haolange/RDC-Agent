@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorizeRdcOperation, validateRdcArguments } from './RdcOperationPolicy';
+import { authorizeRdcOperation, rdcToolRisk, validateRdcArguments } from './RdcOperationPolicy';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
@@ -49,6 +49,15 @@ function context(item: RdcOperationDefinition): ToolExecutionContext {
   };
 }
 describe('capability execution policy', () => {
+  it('grades exports and accountable rollbacks as low and rejects replacements with unknown evidence semantics', () => {
+    expect(rdcToolRisk(definition({ effects: ['artifact_write', 'replay_position'] }))).toBe('low');
+    expect(rdcToolRisk(definition({ effects: ['shader_replacement'], evidence_kind: 'rollback' }))).toBe('low');
+    expect(rdcToolRisk(definition({ effects: ['shader_replacement'], evidence_kind: 'intervention' }))).toBe('medium');
+    const opaque = definition({ effects: ['shader_replacement'] });
+    expect(rdcToolRisk(opaque)).toBe('high');
+    expect(() => authorizeRdcOperation(opaque.name, {}, context(opaque), 'replay')).toThrow(/contract/);
+  });
+
   it('accepts a discovered texture query beyond the removed six-domain restriction', () => {
     const item = definition();
     expect(authorizeRdcOperation(item.name, {}, context(item), 'replay').args).toEqual({ session_id: 'replay' });

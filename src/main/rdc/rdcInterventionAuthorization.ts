@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { validateRdcArguments, rdcOperationCapability } from './RdcOperationPolicy';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
+import type { RdcExecutionReceipt } from './RdcExecutionReceipts';
 import type { PlanAuthorization, PlanAuthorizationTarget } from '@shared/types/planInvestigation';
+import type { InvestigationPlanContract } from '../sessions/run/investigationPlanContract';
 
 /** Effects every replay operation may have; a reversible intervention is authorized for its other effects. */
 const ROUTINE_REPLAY_EFFECTS: ReadonlySet<string> = new Set([
@@ -41,6 +43,41 @@ export function targetMatches(target: PlanAuthorizationTarget, args: Record<stri
   );
 }
 
+/** Signed changes charged to one approved scope, including changes already rolled back. */
+export function appliedPlanInterventions(
+  receipts: readonly RdcExecutionReceipt[],
+  authorization: PlanAuthorization,
+  approvedAt: number,
+): RdcExecutionReceipt[] {
+  return receipts.filter(
+    (receipt) =>
+      receipt.evidence.kind === 'intervention' &&
+      receipt.operation === authorization.operation &&
+      receipt.completedAt >= approvedAt &&
+      targetMatches(authorization.target, receipt.args),
+  );
+}
+
+export function isOutstandingIntervention(
+  change: RdcExecutionReceipt,
+  receipts: readonly RdcExecutionReceipt[],
+): boolean {
+  const evidence = change.evidence;
+  return (
+    evidence.kind === 'intervention' &&
+    !receipts.some(
+      (receipt) =>
+        receipt.evidence.kind === 'rollback' &&
+        receipt.evidence.replacementId === evidence.replacementId &&
+        receipt.contextId === change.contextId &&
+        receipt.leaseVersion === change.leaseVersion &&
+        receipt.replaySessionId === change.replaySessionId &&
+        receipt.experimentId === change.experimentId &&
+        receipt.completedAt >= change.completedAt,
+    )
+  );
+}
+
 const ProposalSchema = z
   .array(
     z
@@ -53,6 +90,7 @@ const ProposalSchema = z
             shaderId: z.string().trim().min(1).max(256).optional(),
           })
           .strict(),
+        targetCondition: z.string().trim().min(1).max(1000).optional(),
         effect: z.string().trim().min(1).max(64),
         reversibility: z.enum(['rollback-available', 'rollback-before-next']),
         maxInstances: z.number().int().min(1).max(16),
@@ -66,6 +104,25 @@ const invalid = (message: string): never => {
   throw new AppError('PLAN_AUTHORIZATION_INVALID', message);
 };
 
+/** A capture-based Debugger plan exposes the proposed experiment or the reason observation can satisfy its scope. */
+export function assertDebuggerPlanScope(
+  contract: InvestigationPlanContract | null,
+  args: Record<string, unknown>,
+  content: string,
+): void {
+  if (contract?.mission !== 'debugger' || !contract.captureScope) return;
+  if (args.authorizations !== undefined) {
+    if (args.observationOnlyReason !== undefined)
+      invalid('A plan proposing interventions cannot also be observation-only.');
+    return;
+  }
+  const reason = args.observationOnlyReason;
+  if (typeof reason !== 'string' || !reason.trim() || !content.includes(reason.trim()))
+    invalid(
+      'A live Debugger plan must decide how it can answer the original goal. For a cause investigation, propose bounded reversible interventions now, using targetCondition for an object located later. Planning is read-only; approving the proposed plan authorizes General to execute it. If the user wants observation only, or a concrete capability limit prevents any suitable reversible experiment, supply observationOnlyReason and state that same reason in the visible plan.',
+    );
+}
+
 /**
  * Validates the interventions a plan asks the user to approve against the static boundary they can only narrow: the
  * execution profiles' ceiling, the policy, the frozen catalog's contracts and the plan's capture scope. Any item that
@@ -76,8 +133,8 @@ export function preparePlanAuthorizations(input: {
   definitions: readonly RdcOperationDefinition[];
   /** Every declared execution target runs with a full access ceiling, which native replay changes require. */
   targetsHaveFullCeiling: boolean;
-  /** The policy neither denies native operations nor always requires the user for them. */
-  policyAllowsReview: boolean;
+  /** A tool-specific user floor still applies independently to each invocation. */
+  policyAllowsOperation: (operation: string) => boolean;
   hasCaptureScope: boolean;
 }): PlanAuthorization[] {
   const parsed = ProposalSchema.safeParse(input.proposals);
@@ -85,10 +142,9 @@ export function preparePlanAuthorizations(input: {
   if (!input.hasCaptureScope) return invalid('authorized interventions need the capture scope they change.');
   if (!input.targetsHaveFullCeiling)
     return invalid('the execution profile cannot change a replay, so an intervention cannot be authorized for it.');
-  if (!input.policyAllowsReview)
-    return invalid('policy denies native operations or always requires your approval for them.');
   const seen = new Set<string>();
   return parsed.data.map((item) => {
+    if (!input.policyAllowsOperation(item.operation)) return invalid(`policy denies ${item.operation}.`);
     const definition = input.definitions.find((candidate) => candidate.name === item.operation);
     if (!definition) return invalid(`${item.operation} is not in the frozen tool catalog.`);
     if (definition.evidence_kind !== 'intervention' || definition.scope !== 'replay')
@@ -101,7 +157,8 @@ export function preparePlanAuthorizations(input: {
       );
     if (!rollbackFor(input.definitions, item.effect)) return invalid(`no catalog rollback reverts ${item.effect}.`);
     const { target } = item;
-    if (!Object.keys(target).length) return invalid(`${item.operation} needs at least one target field.`);
+    if (!Object.keys(target).length && !item.targetCondition)
+      return invalid(`${item.operation} needs a target field or a description of the object to locate.`);
     const args = Object.fromEntries(
       Object.entries(target).map(([field, value]) => [TARGET_ARGUMENT[field as keyof PlanAuthorizationTarget], value]),
     );

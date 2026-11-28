@@ -11,7 +11,7 @@ import {
   type AutoReviewOutcome,
   type ToolApprovalRequestInput,
 } from './AgentToolApprovalRequestService';
-import { decideAdmission, type TurnAdmission } from './PermissionAdmission';
+import { routeAdmissionRequest, type TurnAdmission } from './PermissionAdmission';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 import type { PermissionReviewer } from './PermissionReviewRuntime';
 
@@ -20,7 +20,7 @@ export interface AutoReviewDenial {
   code: 'AUTO_REVIEW_DENIED';
   risk: AgentPermissionDecision['risk'];
   failedChecks: { check: AdmissionCheck; remedy: AdmissionRemedy }[];
-  exits: ['human-approval', 'permission-mode'];
+  exits: ('human-approval' | 'permission-mode' | 'satisfy-host-checks')[];
   reason: string;
   errorCode?: string;
 }
@@ -41,7 +41,10 @@ function autoReviewDenial(risk: AgentPermissionDecision['risk'], outcome: AutoRe
     code: 'AUTO_REVIEW_DENIED',
     risk,
     failedChecks: outcome.failedChecks.map((check) => ({ check, remedy: ADMISSION_CHECK_REMEDY[check] })),
-    exits: ['human-approval', 'permission-mode'],
+    exits:
+      outcome.reviewMethod === 'rule' && outcome.failedChecks.length
+        ? ['satisfy-host-checks']
+        : ['human-approval', 'permission-mode'],
     reason: outcome.reason,
     ...(outcome.errorCode ? { errorCode: outcome.errorCode } : {}),
   };
@@ -57,7 +60,6 @@ export interface ToolPermissionAuthorizationInput {
   approval?: Omit<ToolApprovalRequestInput, 'reason' | 'risk' | 'signal' | 'argumentsSha256'>;
   /** This turn's admission (host facts first) and the review model for what they leave open. */
   review?: { admission?: TurnAdmission; reviewPermission?: PermissionReviewer };
-  executionBudget?: object;
   assertLive: () => void;
 }
 
@@ -70,67 +72,83 @@ export async function authorizeToolPermission(
   const decision = agentPermissionPolicyService.evaluate({ ...input.decision, permissionState });
   const toolCall = input.decision.toolCall;
   const argumentsSha256 = auditArgumentsHash(toolCall.arguments);
-  const recordPolicyDecision = (approved: boolean) =>
+  const operation = decision.operation ?? toolCall.name;
+  const approval = input.approval ? { ...input.approval, toolName: operation } : undefined;
+  const request = { decision, toolCall, tool: input.decision.tool, executionContext: input.decision.executionContext };
+  const assess = () =>
+    input.review?.admission?.assess(request, argumentsSha256) ?? {
+      route: routeAdmissionRequest(request),
+      settle: undefined,
+    };
+  const recordPolicyDecision = (approved: boolean, reason = decision.reason) =>
     auditLog.record({
       kind: 'tool-decision',
       decidedBy: 'policy',
       approved,
-      tool: toolCall.name,
+      tool: operation,
       toolCallId: toolCall.id,
       argumentsSha256,
       risk: decision.risk,
-      sessionId: input.approval?.sessionId ?? null,
-      turnId: input.approval?.turnId,
-      ...(decision.reason ? { reason: decision.reason.slice(0, 200) } : {}),
+      sessionId: approval?.sessionId ?? null,
+      turnId: approval?.turnId,
+      ...(reason ? { reason: reason.slice(0, 200) } : {}),
     });
   if (decision.action === 'deny') {
     recordPolicyDecision(false);
     throw new ToolPermissionDenied(decision.reason ?? 'Policy denied this tool call.');
   }
+  if (decision.requiresHostChecks) {
+    const check = () => {
+      const { route } = assess();
+      if (route.route !== 'rule') throw new ToolPermissionDenied('Required host checks did not decide the operation.');
+      if (route.verdict.verdict === 'deny') {
+        recordPolicyDecision(false, route.verdict.reason);
+        throw autoReviewDenial(decision.risk, { ...route.verdict, reviewMethod: 'rule' });
+      }
+      return route.verdict;
+    };
+    // An explicit user floor and protected paths still require their own authorization after all host guards hold.
+    if (decision.action !== 'auto_review' || permissionState.mode !== 'auto-review') {
+      const verdict = check();
+      if (decision.action === 'auto_review' && !decision.policyAutoReview)
+        decision.action = verdict.verdict === 'allow' ? 'allow' : 'ask_user';
+    }
+    decision.recheckHostFacts = () => {
+      check();
+    };
+  }
   if (decision.action === 'allow') recordPolicyDecision(true);
   if (decision.action === 'ask_user') {
-    if (!input.approval)
+    if (!approval)
       throw new ToolPermissionDenied(decision.reason ?? 'Tool approval requires an active conversation turn.', true);
+    const reason = decision.reason ?? 'Tool requires approval.';
     const approved = await agentToolApprovalRequestService.request({
-      ...input.approval,
+      ...approval,
       argumentsSha256,
-      reason: decision.reason ?? 'Tool requires approval.',
+      reason,
       risk: decision.risk,
       signal,
     });
-    if (!approved) throw new ToolPermissionDenied('User denied this tool call.');
+    if (!approved) throw new ToolPermissionDenied(`User denied this tool call. ${reason}`);
   }
   if (decision.action === 'auto_review') {
-    if (!input.approval) throw new ToolPermissionDenied('Auto-review requires an active conversation turn.');
-    const reason = decision.reason ?? 'Review required';
-    const admission = input.review?.admission;
-    const { route, settle } = admission
-      ? admission.assess(
-          {
-            decision,
-            toolCall,
-            tool: input.decision.tool,
-            executionContext: input.decision.executionContext,
-          },
-          argumentsSha256,
-        )
-      : { route: decideAdmission(null, decision.risk, reason), settle: undefined };
+    if (!approval) throw new ToolPermissionDenied('Auto-review requires an active conversation turn.');
+    const { route, settle } = assess();
     const verdict = await agentToolApprovalRequestService.autoReview({
-      ...input.approval,
+      ...approval,
       argumentsSha256,
       route,
-      action: {
-        tool: input.decision.toolCall.name,
-        arguments: structuredClone(input.decision.toolCall.arguments),
-        reason,
-        facts: {
-          ...decision.operationFacts,
-          ...(route.route === 'model' && route.facts.length ? { hostChecks: route.facts } : {}),
-          executionBudget: input.executionBudget ? { ...input.executionBudget, observedAt: Date.now() } : null,
-        },
-      },
+      action:
+        route.route === 'model'
+          ? {
+              tool: toolCall.name,
+              arguments: structuredClone(toolCall.arguments),
+              facts: {
+                workspaceRoot: input.decision.executionContext?.workspaceRoot ?? input.decision.projectRootPath ?? null,
+              },
+            }
+          : undefined,
       reviewer: input.review?.reviewPermission,
-      tool: input.decision.tool,
       reason: decision.reason ?? 'Tool requires review.',
       risk: decision.risk,
       signal,
@@ -138,9 +156,9 @@ export async function authorizeToolPermission(
     if (verdict.verdict === 'undecidable' && !verdict.errorCode) {
       // The one way out of an undecidable review: the user decides this exact call once. Never a mode change.
       const approved = await agentToolApprovalRequestService.request({
-        ...input.approval,
+        ...approval,
         argumentsSha256,
-        reason,
+        reason: verdict.reason,
         risk: decision.risk,
         signal,
         escalation: { reviewer: 'auto_review', reviewMethod: verdict.reviewMethod, failedChecks: verdict.failedChecks },
@@ -150,7 +168,7 @@ export async function authorizeToolPermission(
           { verdict: 'deny', failedChecks: verdict.failedChecks, reason: 'The user denied this action.' },
           { byUser: true },
         );
-        throw new ToolPermissionDenied('User denied this tool call after auto-review could not decide it.');
+        throw new ToolPermissionDenied(`User denied this tool call. ${verdict.reason}`);
       }
       settle?.({ verdict: 'allow', failedChecks: [], reason: 'The user approved this action once.' });
     } else {

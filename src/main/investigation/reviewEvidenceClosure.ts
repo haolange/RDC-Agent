@@ -97,6 +97,7 @@ export function reviewEvidenceClosure(
   const followClaim = (item: ClaimRecord) => {
     visit(byId.worldState.get(item.worldStateId));
     if (item.experimentId) visit(byId.experiment.get(item.experimentId));
+    for (const id of item.evidenceIds ?? []) visit(byId.evidence.get(id));
     for (const source of item.compactProvenance ?? []) claim(source.sourceClaimId);
     for (const uri of byId.evidenceForClaim.get(item.claimId) ?? []) visit(uri);
     for (const uri of byId.evidenceForWorldState.get(item.worldStateId) ?? []) visit(uri);

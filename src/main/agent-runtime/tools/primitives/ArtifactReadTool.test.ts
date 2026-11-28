@@ -11,7 +11,10 @@ vi.mock('../../../sessions/artifacts/SessionArtifactResolver', () => ({
 }));
 
 import { SessionArtifactError } from '../../../sessions/artifacts/sessionArtifactContract';
-import { grantDelegatedArtifactAccess } from '../../../sessions/artifacts/DelegatedArtifactAccess';
+import {
+  delegatedContentReads,
+  grantDelegatedArtifactAccess,
+} from '../../../sessions/artifacts/DelegatedArtifactAccess';
 import { artifactReadTool } from './ArtifactReadTool';
 
 describe('ArtifactReadTool', () => {
@@ -55,12 +58,13 @@ describe('ArtifactReadTool', () => {
         }),
       );
       expect(result.details).toMatchObject({ hash, textView, search: { totalMatches: 0 } });
+      expect(delegatedContentReads('child-text')).toEqual([]);
       expect(result.content[0]).toMatchObject({ text: expect.stringContaining(`utf8-sha256=${textView.sha256}`) });
       expect(recordedRequest).not.toHaveBeenCalled();
       read.mockClear();
       const automatic = await artifactReadTool.execute(
         'automatic',
-        { uri, search: 'needle' },
+        { uri, expectedHash: hash, search: 'needle' },
         undefined,
         undefined,
         context,
@@ -92,7 +96,7 @@ describe('ArtifactReadTool', () => {
         context,
       );
       expect(changed.isError).toBe(true);
-      expect(changed.content[0]).toMatchObject({ text: expect.stringContaining('ARTIFACT_SESSION_DENIED') });
+      expect(changed.content[0]).toMatchObject({ text: expect.stringContaining('ARTIFACT_HASH_MISMATCH') });
       expect(read).not.toHaveBeenCalled();
     } finally {
       release();

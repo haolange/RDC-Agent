@@ -336,6 +336,8 @@ async function admitQuarantinedContext(
     verified,
     replaySessionId,
     status,
+    faultCode: lease.quarantineCause?.code,
+    verifiedCaptureFileId: lease.runtimeContext.captureFileId,
     deviceActionPending: !!rdcSessionService.snapshotReplayForSession(scope).preparation.issue?.deviceAction,
     budget: null,
     processesExited: rdcContextProcessesExited(verified),

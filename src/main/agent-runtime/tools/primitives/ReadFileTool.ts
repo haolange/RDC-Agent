@@ -76,7 +76,7 @@ export const readFileTool: AgentTool<ReadFileParams, ReadFileDetails | FileAudit
       textComparison: {
         type: 'boolean',
         description:
-          'Audit only: require valid NUL-free UTF-8, preserve BOM/bare CR, normalize only CRLF to LF. Return normalized hashes and common prefix/suffix line counts plus bounded middle spans. A truncated middle is not a full diff; hashes/equality still cover complete inputs.',
+          'Audit NUL-free UTF-8, normalizing only CRLF to LF. Returns whole-text hashes, common lines and bounded changed spans. When available, comparison.text.unifiedHunk is the complete patch from path to compareWith.path, including original whitespace and line positions.',
       },
       offset: {
         type: 'integer',

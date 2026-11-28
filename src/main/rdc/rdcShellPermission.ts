@@ -1,7 +1,10 @@
-import { fileOperationBoundary } from '../runtime/FileOperationBoundary';
+import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
 import { assertRdcDiscovery, parseShellRdcInput } from './RdcShellInput';
-import { assertRdcBindingOwnership, authorizeRdcOperation } from './RdcOperationPolicy';
-import { readRdcHostControls } from './RdcHostControls';
+import { assertRdcBindingOwnership, authorizeRdcOperation, rdcToolRisk } from './RdcOperationPolicy';
+import { rdcExistingOutputFiles } from './rdcOutputFiles';
+import { rdcExecutionReceipts } from './RdcExecutionReceipts';
+import { isOutstandingIntervention, reviewableEffects } from './rdcInterventionAuthorization';
+import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type {
   AgentPermissionDecision,
   AgentPermissionDecisionInput,
@@ -14,29 +17,46 @@ function request(
   mode: AgentPermissionMode,
   reason: string,
   risk: AgentPermissionDecision['risk'],
+  routine = false,
 ): AgentPermissionDecision {
   if (mode === 'auto-review') return { action: 'auto_review', reason, risk, temporaryPathRoots: [] };
+  if (routine) return { action: 'allow', reason, risk, temporaryPathRoots: [] };
   return { action: 'ask_user', reason, risk, temporaryPathRoots: [] };
+}
+
+/** A revert restores authority already exercised on this exact replay and experiment. */
+function restoresOwnChange(
+  definition: RdcOperationDefinition,
+  args: Record<string, unknown>,
+  context: ToolExecutionContext,
+  experimentId: string | undefined,
+): boolean {
+  if (definition.evidence_kind !== 'rollback' || !experimentId || typeof args.replacement_id !== 'string') return false;
+  const effects = reviewableEffects(definition);
+  if (effects.length !== 1 || effects[0] !== 'shader_replacement') return false;
+  const identity = context.rdcBinding!.identity!;
+  const receipts = rdcExecutionReceipts.list(context.sessionId!);
+  return receipts.some(
+    (receipt) =>
+      receipt.contextId === identity.contextId &&
+      receipt.leaseVersion === identity.version &&
+      receipt.replaySessionId === identity.runtimeContext!.replaySessionId &&
+      receipt.experimentId === experimentId &&
+      receipt.evidence.kind === 'intervention' &&
+      receipt.evidence.replacementId === args.replacement_id &&
+      isOutstandingIntervention(receipt, receipts),
+  );
 }
 
 function denied(reason: string): AgentPermissionDecision {
   return { action: 'deny', reason, risk: 'high', temporaryPathRoots: [] };
 }
 
-/** Whether any path argument of the operation names a protected file; such input needs specific authorization. */
-export function hasProtectedPathInput(definition: RdcOperationDefinition, args: Record<string, unknown>): boolean {
-  return definition.path_inputs.some((entry) => {
-    const values = args[entry.name];
-    return (Array.isArray(values) ? values : [values]).some(
-      (value) => typeof value === 'string' && fileOperationBoundary(value).protected,
-    );
-  });
-}
-
 export function evaluateRdcShellBaseline(
   input: AgentPermissionDecisionInput,
   mode: AgentPermissionMode,
   ceiling: AgentAccessCeiling,
+  checkDenial: (operation: string) => AgentPermissionDecision | undefined,
 ): AgentPermissionDecision {
   let rdcRequest;
   try {
@@ -45,26 +65,28 @@ export function evaluateRdcShellBaseline(
     return denied(`SHELL_INPUT_INVALID: ${error instanceof Error ? error.message : String(error)}`);
   }
   if (!rdcRequest) return denied('SHELL_INPUT_INVALID: shell.rdc payload is missing.');
-  if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED: native RDC execution requires a full access ceiling.');
+  const operation =
+    'discovery' in rdcRequest ? RDC_DISCOVERY_OPERATIONS[rdcRequest.discovery.kind] : rdcRequest.operation;
+  const blocked = checkDenial(operation);
+  if (blocked) return blocked;
+  if (ceiling !== 'full')
+    return { ...denied('RDC_EXECUTION_DENIED: native RDC execution requires a full access ceiling.'), operation };
   if ('discovery' in rdcRequest) {
-    if (input.executionContext) {
-      try {
-        assertRdcBindingOwnership(input.executionContext);
-        assertRdcDiscovery(rdcRequest.discovery, input.executionContext.rdcBinding!);
-      } catch (error) {
-        return denied(error instanceof Error ? error.message : String(error));
-      }
+    if (!input.executionContext)
+      return { ...denied('RDC_EXECUTION_DENIED: frozen catalog binding is missing.'), operation };
+    try {
+      assertRdcBindingOwnership(input.executionContext);
+      assertRdcDiscovery(rdcRequest.discovery, input.executionContext.rdcBinding!);
+    } catch (error) {
+      return { ...denied(error instanceof Error ? error.message : String(error)), operation };
     }
-    return mode === 'full-access'
-      ? { action: 'allow', risk: 'low', temporaryPathRoots: [] }
-      : request(
-          mode,
-          `Frozen RDC catalog ${rdcRequest.discovery.kind}; reads definitions without native execution.`,
-          'low',
-        );
+    return {
+      ...request(mode, 'Read the frozen RDC catalog.', 'low', true),
+      operation,
+    };
   }
   if (!input.executionContext)
-    return request(mode, `Native RDC operation requires verified execution context: ${rdcRequest.operation}`, 'high');
+    return { ...denied('RDC_EXECUTION_DENIED: native execution context is missing.'), operation };
   try {
     const lease = assertRdcBindingOwnership(input.executionContext);
     const admitted = authorizeRdcOperation(
@@ -74,52 +96,54 @@ export function evaluateRdcShellBaseline(
       lease.runtimeContext.replaySessionId!,
       lease.runtimeContext.captureFileId,
     );
-    const effects = admitted.definition.effects;
-    const changesShader = effects.includes('shader_replacement');
-    const protectedPaths = hasProtectedPathInput(admitted.definition, admitted.args);
+    const protectedPaths = admitted.protectedPaths;
+    const overwriteFiles = rdcExistingOutputFiles(admitted.definition, admitted.args);
+    const restoresReplacement = restoresOwnChange(
+      admitted.definition,
+      admitted.args,
+      input.executionContext,
+      rdcRequest.experimentId,
+    );
+    if (admitted.definition.evidence_kind === 'rollback' && !restoresReplacement)
+      return { ...denied('Rollback needs the outstanding signed change on this replay and experiment.'), operation };
+    const risk = rdcToolRisk(admitted.definition);
+    const intervention = admitted.definition.evidence_kind === 'intervention';
+    const targets = ['event_id', 'stage', 'shader_id', 'replacement_id'].flatMap((key) =>
+      admitted.args[key] === undefined ? [] : [`${key}=${String(admitted.args[key])}`],
+    );
+    const description = targets.length ? `${operation} (${targets.join(', ')}).` : `${operation}.`;
     const decision =
-      mode === 'full-access'
-        ? { action: 'allow' as const, risk: 'low' as const, temporaryPathRoots: [] }
-        : request(
-            mode,
-            protectedPaths
-              ? 'Protected native filesystem input requires specific authorization.'
-              : changesShader
-                ? 'Owned replay shader change requires authorization review.'
-                : 'Validated operation within the owning replay and workspace.',
-            protectedPaths ? 'high' : changesShader ? 'medium' : 'low',
-          );
+      protectedPaths.length || overwriteFiles.length
+        ? {
+            action: 'ask_user' as const,
+            risk: 'high' as const,
+            temporaryPathRoots: [],
+            reason: [
+              protectedPaths.length ? 'Access protected paths: ' + protectedPaths.join(', ') + '.' : '',
+              overwriteFiles.length
+                ? 'Replace existing files: ' + overwriteFiles.map((file) => file.path).join(', ') + '.'
+                : '',
+              description,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          }
+        : mode === 'full-access'
+          ? { action: 'allow' as const, risk, reason: description, temporaryPathRoots: [] }
+          : request(
+              intervention ? 'auto-review' : risk === 'low' ? mode : 'default',
+              description,
+              risk,
+              risk === 'low',
+            );
     return {
       ...decision,
-      operationFacts: {
-        operation: admitted.definition.name,
-        scope: admitted.definition.scope,
-        operationContract: {
-          description: admitted.definition.description,
-          inputSchema: admitted.definition.input_schema,
-          pathInputs: admitted.definition.path_inputs,
-          prerequisites: admitted.definition.prerequisites,
-        },
-        effects,
-        evidenceKind: admitted.definition.evidence_kind,
-        arguments: admitted.args,
-        experimentId: rdcRequest.experimentId ?? null,
-        catalogFingerprint: input.executionContext.rdcBinding!.definitionsFingerprint,
-        hostControls:
-          changesShader || protectedPaths
-            ? readRdcHostControls(
-                {
-                  sessionId: input.executionContext.sessionId!,
-                  projectId: input.executionContext.projectId!,
-                  contextId: lease.contextId,
-                  leaseVersion: lease.version,
-                },
-                input.executionContext,
-              )
-            : undefined,
-      },
+      operation,
+      requiresHostChecks: intervention,
+      ...(protectedPaths.length ? { rdcProtectedPaths: protectedPaths } : {}),
+      ...(overwriteFiles.length ? { rdcOverwriteFiles: overwriteFiles } : {}),
     };
   } catch (error) {
-    return denied(error instanceof Error ? error.message : String(error));
+    return { ...denied(error instanceof Error ? error.message : String(error)), operation };
   }
 }

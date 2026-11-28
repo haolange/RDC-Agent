@@ -112,6 +112,8 @@ export async function inspectQuarantinedCapture(input: {
     verified: point.native.processIdentity,
     replaySessionId: point.native.replaySessionId,
     status,
+    faultCode: lease.quarantineCause.code,
+    verifiedCaptureFileId: point.native.captureFileId,
     deviceActionPending: !!state.preparation.issue?.deviceAction,
     budget: { attempts, limit: RDC_RECOVERY_ATTEMPT_LIMIT },
     processesExited: rdcContextProcessesExited(point.native.processIdentity),

@@ -27,7 +27,7 @@ handoffs:
     labelTranslations:
       zh-CN: 执行计划
     agent: general
-    prompt: The Analyzer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Reconstruct or compare to the depth required by the approved goal; distinguish observed, reconstructed and authoring claims without inventing missing layers. Complete the required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Analyzer.
+    prompt: Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.
     send: true
     surface: plan-gate
     requiredToolIds:

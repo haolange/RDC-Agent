@@ -1,4 +1,4 @@
-import type { ChallengeRecord, MissionCheckpoint } from '@shared/types/renderdocInvestigation';
+import type { ChallengeRecord, ExperimentRecord, MissionCheckpoint } from '@shared/types/renderdocInvestigation';
 import type { InvestigationArtifactService } from './InvestigationArtifactService';
 
 const MAX_CHALLENGES = 12;
@@ -52,7 +52,7 @@ export function collectOpenInvestigationWork(
 
 /** Prompt section restating recorded open work for a reassessment. */
 export function describeOpenInvestigationWork(service: InvestigationArtifactService, sessionId: string): string {
-  const records = ['checkpoint', 'challenge'].flatMap((kind) =>
+  const records = ['checkpoint', 'challenge', 'experiment'].flatMap((kind) =>
     service
       .list(sessionId, { kind })
       .filter((entry) => entry.status === 'ready' || entry.status === 'draft')
@@ -64,16 +64,31 @@ export function describeOpenInvestigationWork(service: InvestigationArtifactServ
       })),
   );
   const work = collectOpenInvestigationWork(records);
-  if (!work) return '';
   const lines: string[] = [];
-  if (work.frontier)
+  const pending = records
+    .filter(({ kind }) => kind === 'experiment')
+    .map(({ record }) => record as ExperimentRecord)
+    .filter(({ status }) => status === 'designed' || status === 'running');
+  if (pending.length) {
+    const calls = service.signedExperimentCalls(sessionId, new Set(pending.map((item) => item.experimentId)));
+    const withInterventions = new Set(
+      calls.filter(({ kind }) => kind === 'intervention').map(({ experimentId }) => experimentId),
+    );
+    if (withInterventions.size)
+      lines.push(
+        `Experiment records still open after a signed native intervention: ${[...withInterventions].join(', ')}. Read each applicable experiment with investigation_read for the exact receipt references. If the measurements and rollback support the approved goal, version the design with the observed phase states and executionEvidence, then review the current result. An open design alone does not establish or refute the cause.`,
+      );
+  }
+  if (work?.frontier)
     lines.push(`Unresolved frontier recorded in checkpoint ${work.frontier.checkpointId}:\n${work.frontier.text}`);
-  if (work.challenges.length) {
+  if (work?.challenges.length) {
     lines.push(
       'Open Challenges:',
       ...work.challenges.map((item) => `- ${item.challengeId} on ${item.target}: ${item.followUp}`),
     );
     if (work.omittedChallenges) lines.push(`- …and ${work.omittedChallenges} more; list them with investigation_list.`);
   }
-  return `\n## Open work you recorded\n${lines.join('\n')}\nFor each item, either perform its next check now or state the concrete condition that prevents it.`;
+  return lines.length
+    ? `\n## Open work you recorded\n${lines.join('\n')}\nFor each item, either perform its next check now or state the concrete condition that prevents it.`
+    : '';
 }

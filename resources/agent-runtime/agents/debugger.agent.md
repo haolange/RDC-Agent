@@ -27,7 +27,7 @@ handoffs:
     labelTranslations:
       zh-CN: 执行计划
     agent: general
-    prompt: The Debugger plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Execute the approved scope with the preloaded methods and runtime gates. Complete its required work, independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Debugger.
+    prompt: Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.
     send: true
     surface: plan-gate
     requiredToolIds:

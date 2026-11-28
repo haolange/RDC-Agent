@@ -27,7 +27,7 @@ handoffs:
     labelTranslations:
       zh-CN: 执行计划
     agent: general
-    prompt: The Optimizer plan has already passed review and is frozen; this is the General execution turn. Earlier instructions to submit or await approval describe the completed planning turn. Qualify the baseline, noise and quality constraints before approved measurements or reversible experiments; static estimates and local timings do not prove end-to-end benefit. Complete required independent review, relevant Challenges and recovery before declaring completion in place; otherwise report the concrete partial or blocked state. If strategy must change, record the checkpoint and gaps so the user can return to Optimizer.
+    prompt: Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.
     send: true
     surface: plan-gate
     requiredToolIds:

@@ -3,7 +3,11 @@ import path from 'node:path';
 import { allowsNativeRdcExecution } from '@shared/constants/toolAccess';
 import { AppError } from '@shared/errors/appError';
 import { safeResolvePath } from '../runtime/toolFiles';
-import { assertFileWriteBoundary } from '../runtime/FileOperationBoundary';
+import {
+  assertFileReadBoundary,
+  assertFileWriteBoundary,
+  fileOperationBoundary,
+} from '../runtime/FileOperationBoundary';
 import { operationFingerprint } from './RdcOperationCatalog';
 import { assertRdcContextLeaseOwnership, getRdcContextLease } from './RdcRuntimeContextRegistry';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
@@ -90,6 +94,12 @@ export function rdcOperationCapability(definition: RdcOperationDefinition | unde
     return { available: false, reason: 'operation capability is unavailable to General' };
   }
   if (
+    definition.effects.includes('shader_replacement') &&
+    definition.evidence_kind !== 'intervention' &&
+    definition.evidence_kind !== 'rollback'
+  )
+    return { available: false, reason: 'replay replacement lacks its intervention or rollback contract' };
+  if (
     !Array.isArray(definition.prerequisites) ||
     definition.prerequisites.some(
       (item: unknown) =>
@@ -105,6 +115,12 @@ export function rdcOperationCapability(definition: RdcOperationDefinition | unde
     return { available: false, reason: 'unknown prerequisite' };
   }
   return { available: true, reason: null };
+}
+
+export function rdcToolRisk(definition: RdcOperationDefinition): 'low' | 'medium' | 'high' {
+  if (!rdcOperationCapability(definition).available) return 'high';
+  if (definition.evidence_kind === 'intervention' || definition.effects.includes('context_metadata')) return 'medium';
+  return 'low';
 }
 
 export function rdcCapabilityPolicy() {
@@ -210,7 +226,7 @@ export function authorizeRdcOperation(
   context: ToolExecutionContext,
   replaySessionId: string,
   captureFileId?: string,
-): { definition: RdcOperationDefinition; args: Record<string, unknown> } {
+): { definition: RdcOperationDefinition; args: Record<string, unknown>; protectedPaths: string[] } {
   const binding = context.rdcBinding;
   if (!binding || operationFingerprint(binding.definitions) !== binding.definitionsFingerprint)
     denied('frozen catalog fingerprint is invalid');
@@ -254,14 +270,20 @@ export function authorizeRdcOperation(
     )
       denied('invalid virtual path');
   }
+  const protectedPaths = new Set<string>();
+  const checkProtected = (file: string) => {
+    if (fileOperationBoundary(file).protected) protectedPaths.add(file);
+  };
   for (const entry of definition.path_inputs) {
     const value = args[entry.name];
     if (value === undefined || value === null) continue;
     const check = (item: unknown): string => {
       if (typeof item !== 'string') denied('invalid filesystem input');
       const resolved = safeResolvePath(item, undefined, context);
+      checkProtected(resolved);
       if (entry.access === 'write') assertFileWriteBoundary(resolved);
       if (entry.access !== 'write') {
+        assertFileReadBoundary(resolved);
         const stat = fs.statSync(resolved);
         if (entry.access === 'read_directory' ? !stat.isDirectory() : !stat.isFile())
           denied('filesystem input has the wrong kind');
@@ -294,6 +316,8 @@ export function authorizeRdcOperation(
           .find((candidate) => fs.existsSync(candidate));
         if (!file) denied('shader include cannot be resolved inside the allowed directories');
         if (visited.has(file)) continue;
+        checkProtected(file);
+        assertFileReadBoundary(file);
         visited.add(file);
         inspect(fs.readFileSync(file, 'utf8'), path.dirname(file), depth + 1);
       }
@@ -306,5 +330,5 @@ export function authorizeRdcOperation(
       0,
     );
   }
-  return { definition, args };
+  return { definition, args, protectedPaths: [...protectedPaths] };
 }

@@ -39,3 +39,26 @@ it.each([
 it('renders nothing when the plan authorizes no change', () => {
   expect(renderToStaticMarkup(createElement(PlanAuthorizationList, { authorizations: [] }))).toBe('');
 });
+
+it.each([
+  ['zh-CN', { stage: 'ps' }, '写入选中区域的着色器', '由 General 在获批回放中定位对象', '调查对象 · '],
+  [
+    'en',
+    {},
+    'The shader that writes the selected region',
+    'General locates the target in the approved replay',
+    'Investigation target · ',
+  ],
+] as const)(
+  'explains how an unfixed target will be located in %s',
+  (language, target, targetCondition, location, label) => {
+    locale.language = language;
+    const html = renderToStaticMarkup(
+      createElement(PlanAuthorizationList, {
+        authorizations: [{ ...replacement, target, targetCondition }],
+      }),
+    );
+    expect(html).toContain(location);
+    expect(html).toContain(label + targetCondition);
+  },
+);

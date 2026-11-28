@@ -74,6 +74,8 @@ export const enComposer = {
   'composer.toolApprovalRisk.high': 'High risk',
   'composer.toolApprovalGenericTool': 'Tool',
   'composer.toolApprovalMcpTool': 'MCP tool from {server}',
+  'composer.toolApprovalRdcOperation': 'RDC · {action} ({area})',
+  'composer.toolApprovalRdcCatalogPolicy': 'Your policy requires approval to read the RenderDoc catalog.',
   'composer.markdownWrite': 'Write',
   'composer.markdownPreview': 'Preview',
   'composer.markdownWriteTip': 'Edit Markdown source',
@@ -87,10 +89,12 @@ export const enComposer = {
   'composer.permission.auto-review': 'Auto-review',
   'composer.permission.full-access': 'Full access',
   'composer.permission.custom': 'Custom',
-  'composer.permission.defaultDesc': 'Workspace routine actions run; external or risky actions ask first.',
+  'composer.permission.defaultDesc':
+    'Routine tools and replay experiments approved in the plan run directly. You decide actions that need extra permission.',
   'composer.permission.auto-reviewDesc':
-    'Actions the approved plan covers and the host verifies run; others get an independent review, and you decide what it cannot. Explicit approval restrictions still apply.',
-  'composer.permission.full-accessDesc': 'Every action runs without asking. Use it only when you fully trust the task.',
+    'Routine tools and replay experiments approved in the plan run after host checks. A model assesses local commands or Python when review is needed. Actions requiring your approval ask you.',
+  'composer.permission.full-accessDesc':
+    'Trust local file and command access. Tool ceilings, protected files and explicit approval requirements still apply.',
   'composer.permission.customDesc': 'Follows the access roots and command rules in Settings › Policy.',
   'composer.toolApprovalContext': 'Approval context',
   'composer.toolApprovalEscalated': "Auto-review couldn't confirm: {checks}. Decide whether to run it this once.",

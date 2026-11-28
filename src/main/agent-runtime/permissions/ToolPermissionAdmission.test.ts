@@ -250,8 +250,8 @@ describe('final tool permission admission', () => {
           context: { sessionId: 'child', turnId: 'turn' },
           signal,
           onEvent: (event) => events.push(event),
-          action: { tool: 'shell', arguments: {}, reason: 'test', facts: {} },
-          route: { route: 'model', facts: [] },
+          action: { tool: 'shell', arguments: { command: 'python report.py' } },
+          route: { route: 'model' },
           reviewer: async () => {
             reviewerStarted.resolve();
             return review.promise;

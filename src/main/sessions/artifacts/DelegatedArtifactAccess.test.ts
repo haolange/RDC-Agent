@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInvestigationHarness, SESSION_ID } from '../../testing/investigationTestFixtures';
 import {
-  assertGrantBindsVersion,
   grantDelegatedArtifactAccess,
   resolveDelegatedArtifactRead,
   assertDelegatedArtifactWrite,
@@ -59,16 +58,15 @@ describe('delegated artifact grants', () => {
     expect(() => grantDelegatedArtifactAccess('child', 'root', [uri], { read })).toThrow(/hash/);
     expect(resolveDelegatedArtifactRead('child', uri).sessionId).toBe('child');
   });
-  it('reads granted material by URI alone, refuses a copied hash and refuses material changed after the grant', () => {
+  it('pins the same granted version with or without an explicit matching hash and rejects changed content', () => {
     const { resolver } = createInvestigationHarness();
     const granted = resolver.write(SESSION_ID, 'session://tool-outputs/review-input.json', '{"reading":1}', {
       mimeType: 'application/json',
     });
     const release = grantDelegatedArtifactAccess('reviewer', SESSION_ID, [granted.uri], resolver);
     try {
-      expect(() => assertGrantBindsVersion('reviewer', granted.hash)).toThrow(/ARTIFACT_SESSION_DENIED/);
-      expect(() => assertGrantBindsVersion(SESSION_ID, granted.hash)).not.toThrow();
       const scope = resolveDelegatedArtifactRead('reviewer', granted.uri);
+      expect(resolveDelegatedArtifactRead('reviewer', granted.uri, granted.hash)).toEqual(scope);
       expect(resolver.read(scope.sessionId, granted.uri, { expectedHash: scope.expectedHash }).text).toBe(
         '{"reading":1}',
       );

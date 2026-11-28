@@ -198,9 +198,9 @@ export class InvestigationRecordChecks {
     }
   }
 
-  assertContentRef(sessionId: string, uri: string, expectedHash: string): void {
+  assertContentRef(sessionId: string, uri: string, expectedHash: string): string {
     try {
-      this.host.resolver.read(sessionId, uri, { expectedHash: expectedHash.replace(/^sha256:/i, '') });
+      return this.host.resolver.read(sessionId, uri, { expectedHash: expectedHash.replace(/^sha256:/i, '') }).mimeType;
     } catch (error) {
       if (error instanceof InvestigationError) throw error;
       if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_HASH_MISMATCH') {

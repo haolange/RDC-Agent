@@ -9,17 +9,13 @@ import type { AgentPermissionDecision } from './AgentPermissionPolicy';
 import type { PermissionReviewVerdict } from './PermissionReviewRuntime';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 
-/**
- * Admission: a pending action under auto-review is decided by host-verified facts first. The review model only sees
- * what those facts cannot settle. Domain adapters compute the facts; this module owns the order of decision.
- */
 /** A fact the host cannot verify fails: a text model cannot verify host state either. */
 export type AdmissionFactState = 'holds' | 'fails';
 
 export interface AdmissionFact {
   check: AdmissionCheck;
   state: AdmissionFactState;
-  /** One plain sentence on what the host verified, for the review model and the audit trail. */
+  /** One plain sentence on what the host verified, for the permission decision. */
   basis: string;
 }
 
@@ -64,39 +60,64 @@ export function registerAdmissionAdapter(adapter: AdmissionAdapter): void {
   if (!adapters.includes(adapter)) adapters.push(adapter);
 }
 
-export type AdmissionRoute =
-  { route: 'rule'; verdict: PermissionReviewVerdict } | { route: 'model'; facts: readonly AdmissionFact[] };
+export type AdmissionRoute = { route: 'rule'; verdict: PermissionReviewVerdict } | { route: 'model' };
 
 const ruleVerdict = (verdict: PermissionReviewVerdict): AdmissionRoute => ({ route: 'rule', verdict });
 
-/**
- * The order of decision. Without an adapter a low-risk action is admitted by rule and anything else goes to the model.
- * With one, a failing fact refuses, a covered action whose facts all hold is admitted, and an uncovered one goes to the
- * model with its facts attached.
- */
 export function decideAdmission(
   assessment: AdmissionAssessment | null,
   risk: AgentPermissionDecision['risk'],
   reason: string,
+  hostProgram = false,
+  requiresHostChecks = false,
 ): AdmissionRoute {
-  if (!assessment)
-    return risk === 'low'
-      ? ruleVerdict({ verdict: 'allow', failedChecks: [], reason: `RULE_APPROVED: ${reason}` })
-      : { route: 'model', facts: [] };
-  const failing = assessment.facts.filter((fact) => fact.state === 'fails');
+  const failing = assessment?.facts.filter((fact) => fact.state === 'fails') ?? [];
   if (failing.length)
     return ruleVerdict({
       verdict: 'deny',
       failedChecks: [...new Set(failing.map((fact) => fact.check))],
       reason: failing.map((fact) => fact.basis).join(' '),
     });
-  if (assessment.coverage === 'covered')
+  if (requiresHostChecks && !assessment)
+    return ruleVerdict({
+      verdict: 'deny',
+      failedChecks: ['identity-current'],
+      reason: 'Required host checks are unavailable.',
+    });
+  if (assessment?.coverage === 'covered')
     return ruleVerdict({
       verdict: 'allow',
       failedChecks: [],
-      reason: 'The approved plan covers this action and every host check holds.',
+      reason: 'The approved plan covers this operation and every host check holds.',
     });
-  return { route: 'model', facts: assessment.facts };
+  if (hostProgram) return { route: 'model' };
+  if (!assessment && risk === 'low')
+    return ruleVerdict({ verdict: 'allow', failedChecks: [], reason: `RULE_APPROVED: ${reason}` });
+  return ruleVerdict({
+    verdict: 'undecidable',
+    failedChecks: ['authorized'],
+    reason: `Specific user authorization required. ${reason}`,
+  });
+}
+
+/** Only a host command or actual interpreter source can require review of arbitrary program effects. */
+export function routeAdmissionRequest(
+  request: AdmissionRequest,
+  assessment: AdmissionAssessment | null = null,
+): AdmissionRoute {
+  const spec = request.tool.spec;
+  const arg = spec.shellCommand ?? spec.hostCode;
+  const hostProgram =
+    !!arg &&
+    typeof request.toolCall.arguments[arg] === 'string' &&
+    !spec.capture?.nativeOperation?.(request.toolCall.arguments);
+  return decideAdmission(
+    assessment,
+    request.decision.risk,
+    request.decision.reason ?? 'Review required',
+    hostProgram,
+    request.decision.requiresHostChecks,
+  );
 }
 
 interface SettledRefusal {
@@ -138,7 +159,7 @@ export class TurnAdmission {
             ...previous.verdict,
             reason: `Refused earlier in this turn with the same facts. ${previous.verdict.reason}`,
           })
-        : decideAdmission(assessment, request.decision.risk, request.decision.reason ?? 'Review required');
+        : routeAdmissionRequest(request, assessment);
     return {
       route,
       settle: (verdict, options) => {

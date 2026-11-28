@@ -110,6 +110,25 @@ function textIdentity(text: string): TextIdentity {
   return { normalization: 'crlf-to-lf', sha256: digest(text), bytes: Buffer.byteLength(text) };
 }
 
+/** A complete, bounded unified hunk for LF-terminated changed lines, including insertions at file boundaries. */
+function unifiedHunk(left: string[], right: string[], prefix: number, suffix: number): string | undefined {
+  if (!suffix && (left.at(-1) !== '' || right.at(-1) !== '')) return undefined;
+  // split('\n') includes a final empty sentinel. It is never a line to add or remove.
+  const leftEnd = left.length - Math.max(1, suffix);
+  const rightEnd = right.length - Math.max(1, suffix);
+  const change = Math.min(prefix, leftEnd, rightEnd);
+  const start = Math.max(0, change - 1);
+  const range = (end: number) => `${end === start ? start : start + 1},${end - start}`;
+  const lines = [
+    `@@ -${range(leftEnd)} +${range(rightEnd)} @@`,
+    ...left.slice(start, change).map((line) => ` ${line}`),
+    ...left.slice(change, leftEnd).map((line) => `-${line}`),
+    ...right.slice(change, rightEnd).map((line) => `+${line}`),
+  ];
+  const hunk = `${lines.join('\n')}\n`;
+  return Buffer.byteLength(hunk) <= CHANGE_PREVIEW_BYTES ? hunk : undefined;
+}
+
 function compareText(left: string, right: string) {
   const a = left.split('\n'),
     b = right.split('\n');
@@ -120,6 +139,8 @@ function compareText(left: string, right: string) {
     suffix += 1;
   const leftChanged = a.slice(prefix, a.length - suffix).join('\n');
   const rightChanged = b.slice(prefix, b.length - suffix).join('\n');
+  const truncated =
+    Buffer.byteLength(leftChanged) > CHANGE_PREVIEW_BYTES || Buffer.byteLength(rightChanged) > CHANGE_PREVIEW_BYTES;
   return {
     equal: left === right,
     commonPrefixLines: prefix,
@@ -128,8 +149,8 @@ function compareText(left: string, right: string) {
     rightTotalLines: b.length,
     leftChanged: truncateOutput(leftChanged, CHANGE_PREVIEW_BYTES),
     rightChanged: truncateOutput(rightChanged, CHANGE_PREVIEW_BYTES),
-    truncated:
-      Buffer.byteLength(leftChanged) > CHANGE_PREVIEW_BYTES || Buffer.byteLength(rightChanged) > CHANGE_PREVIEW_BYTES,
+    truncated,
+    unifiedHunk: left !== right && !truncated ? unifiedHunk(a, b, prefix, suffix) : undefined,
   };
 }
 

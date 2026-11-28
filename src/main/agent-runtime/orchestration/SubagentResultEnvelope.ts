@@ -1,10 +1,11 @@
 import { AppError } from '@shared/errors/appError';
+import { delegatedContentReads } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
 import {
   sessionArtifactResolver,
   type SessionArtifactResolver,
 } from '../../sessions/artifacts/SessionArtifactResolver';
-import type { TaskCompletionResult, TaskExecutionRecord } from '../tasks';
+import type { TaskCompletionResult, TaskExecutionRecord, TaskRecord } from '../tasks';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 
 export interface PersistedSubagentResult {
@@ -14,6 +15,14 @@ export interface PersistedSubagentResult {
 export interface DelegationSourceFailure {
   code: 'ARTIFACT_NOT_FOUND';
   message: string;
+}
+export function reviewedDeclaration(
+  declaration: TurnCompletionDeclaration | null | undefined,
+  task: TaskRecord | null,
+  childSessionId: string,
+): TurnCompletionDeclaration | null {
+  if (!declaration || !task?.executionRequirements?.independentOfTaskIds.length) return declaration ?? null;
+  return { ...declaration, reviewedArtifacts: delegatedContentReads(childSessionId) };
 }
 export function persistSubagentResult(
   sessionId: string,
@@ -98,6 +107,7 @@ export function normalizeSubagentResult(
       resultRef,
       resultHash,
       evidenceRefs: [...declaration.evidenceRefs],
+      ...(declaration.reviewedArtifacts ? { reviewedArtifacts: declaration.reviewedArtifacts } : {}),
       counterevidence: [...result.counterevidence],
       unresolved: [...result.unresolved],
       scope: result.scope,

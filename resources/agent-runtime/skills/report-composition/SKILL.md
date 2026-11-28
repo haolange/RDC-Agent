@@ -15,7 +15,7 @@ description: Compose an Investigation report as a View that must not raise Claim
 2. **证据**（`evidence`）与**验证覆盖**（`verification`）：关键读数、实验前后、独立审查读过什么。
 3. **未知项与未覆盖的范围**（`limitations`）：单独成段。审查结果里标 `not_required` 的备注放在这里，不改结论措辞。
 
-证据只够差分支持时，结论就写到差分支持并标 `[Differential-Supported]`；没有实验支持的结论不写成因果。
+结论写到已有验证等级。只有定位时，首句明示已定位的现象和待证的根因。
 
 ## 写作步骤
 
@@ -33,6 +33,6 @@ description: Compose an Investigation report as a View that must not raise Claim
 
 通过已有的 Claim、Evidence、Experiment 编号投影，不加报告专用字段或新 kind。
 
-- **Debugger**：症状（预期与实际、复现）；First Bad Event（$debugger-causal-method 写的 `observed_fact` 与 Evidence）；Root Cause（被接受的因果 Claim 上的七元组）；Counterfactual（合格的 Experiment 与对应 Claim）；修复方向，只有打过补丁且验证了恢复结果才写已执行，否则写未执行。
-- **Analyzer**：Observed Model、Resource Versioning、Pass Reconstruction、Shader Fingerprint／Block、Traceability、Architecture Model 版本（当前与被替代的）、Unknown Frontier。Observed／Reconstructed／Authoring 沿用来源 `claimKind`，不在报告里抬层。
-- **Optimizer**：Baseline 与 Noise Floor、Frame Breakdown、Cost／Limiter／Mechanism、实验类别（Ablation／Equivalent／Trade-off）与 A-B-A 结果、视觉与数值回归、不能回退的约束。回放收益不等于工程运行时收益。
+- **Debugger**：症状、首次异常与读数、根因七元组、回放内修复方向。投影被审因果 Claim 并在 `experimentIds` 引用同一实验，展示目标区与对照区干预前后及撤销结果。
+- **Analyzer**：沿用户所问输出展示 Pass、资源版本及生产者与消费者，可回查证据。按需列 shader 指纹、跨 capture 对齐、模型版本和 Unknown Frontier，保留 Observed／Reconstructed／Authoring 层次。
+- **Optimizer**：Frame Breakdown 与 Cost／Limiter／Mechanism，Ablation／Equivalent／Trade-off 实验，基线、噪声、变体、恢复值与视觉代价。量化高于噪声的回放收益和适用范围。

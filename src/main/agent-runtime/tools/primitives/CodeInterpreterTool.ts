@@ -68,6 +68,7 @@ export const codeInterpreterTool: AgentTool<InterpreterParams, InterpreterDetail
     concurrency: 'exclusive',
     isDestructive: false,
     sideEffect: 'process',
+    hostCode: 'code',
     category: 'system',
     requiresApproval: true,
     // An executed run is evidence whatever its exit status.

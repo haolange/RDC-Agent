@@ -5,6 +5,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { RDC_DISCOVERY_OPERATION_IDS } from '@shared/constants/rdcDiscoveryOperations';
 import { parseShellRdcInput, type RdcShellInput } from '../../../rdc/RdcShellInput';
 import { executeRdcShell } from '../../../rdc/executeRdcShell';
 import { createRdcProgressReporter } from '../../../rdc/RdcOperationProgress';
@@ -96,12 +97,7 @@ function isNativeRdcEvidence(result: AgentToolResult): boolean {
     typeof details.operation !== 'string'
   )
     return false;
-  return (
-    details.operation.startsWith('rd.') ||
-    details.operation === 'rdc_tool.tools.search' ||
-    details.operation === 'rdc_tool.tools.describe' ||
-    details.operation === 'rdc_tool.tools.list'
-  );
+  return details.operation.startsWith('rd.') || RDC_DISCOVERY_OPERATION_IDS.has(details.operation);
 }
 
 export const shellTool: AgentTool<

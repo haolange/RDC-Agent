@@ -11,7 +11,9 @@ import { InvestigationError } from './investigationErrors';
 import { hashesEqual } from './investigationHash';
 import { assertOptimizerExperimentClose, assertReportContractPresent } from './investigationInvariants';
 import { openReportChallenges } from './challengeEligibility';
+import { debuggerCompletionGap } from './debuggerCompletion';
 import type { InvestigationReadResult } from './investigationArtifactWrite';
+import type { CompletionArtifactRef } from '../sessions/run/executionOffer';
 
 export const MISSION_COMPLETION_DENIED = 'MISSION_COMPLETION_DENIED';
 
@@ -56,6 +58,7 @@ export function reportStatusForbidsCompleted(statusChapter: string): boolean {
 
 export interface MissionCompletionInput extends TurnCompletionInput {
   service?: InvestigationArtifactService;
+  independentReviews?: readonly (readonly CompletionArtifactRef[])[];
 }
 
 type MissionReadinessInput = Omit<MissionCompletionInput, 'finalAnswerText'>;
@@ -115,7 +118,7 @@ export function enforceMissionTurnReadiness(input: MissionReadinessInput): void 
   asCompletionDenial(() => {
     const { mission, sessionId, service, readyReports } = requireMissionCompletionArtifacts(input);
     const report = requireReferencedReport(input, mission, readyReports);
-    assertReportEligible(report, mission, service, sessionId);
+    assertReportEligible(report, mission, service, sessionId, input.independentReviews);
   });
 }
 
@@ -187,7 +190,7 @@ export function assertMissionTurnCompletion(input: MissionCompletionInput): Miss
     throw new MissionCompletionError('missing_final_answer', 'Mission completion requires a canonical final answer.');
   }
   const report = requireReferencedReport(input, mission, readyReports);
-  assertReportEligible(report, mission, service, sessionId);
+  assertReportEligible(report, mission, service, sessionId, input.independentReviews);
 
   return {
     checkpointId: (checkpoint.record as MissionCheckpoint).checkpointId,
@@ -222,6 +225,7 @@ function assertReportEligible(
   mission: InvestigationMission,
   service: InvestigationArtifactService,
   sessionId: string,
+  independentReviews: MissionCompletionInput['independentReviews'],
 ): void {
   if (report.manifest.status !== 'ready' || report.manifest.kind !== 'report') {
     throw new MissionCompletionError('report_not_ready', 'report must be kind=report and status=ready', {
@@ -257,6 +261,10 @@ function assertReportEligible(
   }
 
   assertMissionMethodSurface(mission, body, service, sessionId);
+  if (mission === 'debugger') {
+    const gap = debuggerCompletionGap(body, service, sessionId, independentReviews ?? []);
+    if (gap) throw new MissionCompletionError('mission_method', gap);
+  }
   const openChallenges = openReportChallenges(service, sessionId, body);
   if (openChallenges.length) {
     throw new MissionCompletionError(

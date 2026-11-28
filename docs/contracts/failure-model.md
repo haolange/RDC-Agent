@@ -84,8 +84,9 @@
 | RDC delegated lease 退出未确认 | Security + Integrity | 隔离 parent lease（`revokeDelegatedLease` 缺停止证明即 quarantine，原因沿用子 lease 的故障或记为 `RDC_RECOVERY_CHILD_EXIT_UNCONFIRMED`）；不得回退 parent 或并发第二 owner |
 | RDC 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerRdcFault`：隔离 owning lease，原因必填（操作、原生参数的 `rdcDigest`、观察到的码，取消为 `RDC_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；probe 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误，`executeRdcShell` 保留主进程复核安全的例外 |
 | 获批 capture 切换／恢复的身份或退出无法核实 | Security + Integrity | 停止现场操作并隔离；保留签名 baseline 和未恢复状态，不能将 context clear 当成 daemon 已退出，也不将新现场补入旧实验 |
-| RDC 恢复的进程变化无法由退出回执解释 | Integrity | `classifyRecovery` 判 `RDC_RECOVERY_PROCESS_UNEXPLAINED`：Agent 与用户恢复共用这一准入，只读 `context status`（不拉起 worker）；写 intent 与 failed 回执后停止，lease 保持隔离（`docs/architecture/rdc-runtime.md`「身份链恢复」） |
-| 获批 capture 上 RDC worker 卡死或丢失 | Availability | 故障照常登记并附栈日志；full-access / auto-review 下判 rebuild 即同轮自动恢复并继续，否则该轮以具体阻塞码结束（`CONVERSATION_RDC_RECOVERY_BLOCKED`，不报成模型请求失败）；其它模式报告结论并提供 `capture_recover` |
+| RDC 恢复的进程变化无法由退出回执解释 | Integrity | Agent 与用户恢复共用 `classifyRecovery`；只读 `context status` 后记录 `RDC_RECOVERY_PROCESS_UNEXPLAINED` 并保持隔离。恢复 intent 在准入后签发（`docs/architecture/rdc-runtime.md`「身份链恢复」）。 |
+| RDC 控制器已报告致命故障，原 daemon 和 worker 身份均未变 | Availability | 同一 lease 的原生故障与当前 capture、session 的 `requires_restart` 互证后，走有界的关闭和重建，重新取基线。仅无法探测健康时保留隔离。 |
+| 工具调用使获批回放进入隔离，包括 worker 卡死或丢失 | Availability | 所有模式共用恢复判定。宿主在同一回合尝试重建，在本次工具结果附恢复回执或具体阻塞码及出口。重建后 Agent 重新取基线，受阻时按出口继续处理。回合开始前的自愈失败另按 `CONVERSATION_RDC_RECOVERY_BLOCKED` 结束准备 |
 | RDC 恢复次数用尽 | Availability | 同一 {输入、内容、设备} 的 Agent 恢复按本回合签下的 intent 计数，每回合至多 2 次，之后 `RDC_RECOVERY_BUDGET_EXHAUSTED`；被拒的判定不计数，新回合重新计数；用户在 Capture 面板的恢复不计入 |
 | JSONL 坏行 diagnostics | Integrity | 不静默当成功；调用方 assert |
 | JSONL 末尾残行（追加中断） | Integrity | 读取时作为 `tornTail` 返回，之前的完整记录照常可读，会话不因此打不开；下一次追加或回合终态提交前，残行字节原样移入同目录 `<file>.torn-<ts>`（fsync 后）再截断，并经运行日志报告 `JSONL_TORN_TAIL`；只缺换行的完整记录补换行保留 |

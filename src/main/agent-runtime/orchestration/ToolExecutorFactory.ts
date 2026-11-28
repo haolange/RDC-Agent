@@ -52,6 +52,15 @@ import type { AgentRole } from '@shared/types/agent';
 import type { AgentPermissionDecision } from '../permissions/AgentPermissionPolicy';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 
+function sessionAttachmentsRootFor(sessionId: string | null): string | null {
+  if (!sessionId) return null;
+  try {
+    return sessionRecordStore.getSessionAttachmentsDir(sessionId);
+  } catch {
+    return null;
+  }
+}
+
 export interface ToolExecutorFactoryDeps extends ToolCallAdmissionDeps {
   deferredActivation: DeferredToolActivationTracker;
   tools: Pick<RuntimeToolResolver, 'resolveRuntimeTools'>;
@@ -282,14 +291,6 @@ export class ToolExecutorFactory {
     const { toolCall, tool, args: validatedArgs } = call;
     const validatedToolCall: ToolCallContent = { ...toolCall, arguments: validatedArgs };
     const executorSessionId = runtimeContext?.sessionId ?? sessionId ?? null;
-    let sessionAttachmentsRoot: string | null = null;
-    if (executorSessionId) {
-      try {
-        sessionAttachmentsRoot = sessionRecordStore.getSessionAttachmentsDir(executorSessionId);
-      } catch {
-        sessionAttachmentsRoot = null;
-      }
-    }
     const knowledgeReadRoots = plan?.knowledgeReadRoots ?? [];
     const projectRootPath = runtimeContext?.projectRootPath ?? plan?.projectRootPath ?? null;
     const toolContext = this.buildExecutionContext(scope, tool, executorSessionId);
@@ -326,9 +327,14 @@ export class ToolExecutorFactory {
       const executeEffect = (permissionDecision: AgentPermissionDecision, permissionState: RuntimePermissionState) =>
         withProcessExecutionOwner(runtimeContext?.sessionId ?? sessionId, () =>
           withTemporaryPathAccess(
-            toolContext,
+            {
+              ...toolContext,
+              rdcOverwriteFiles: permissionDecision.rdcOverwriteFiles,
+              rdcProtectedPaths: permissionDecision.rdcProtectedPaths,
+            },
             [...permissionDecision.temporaryPathRoots, ...(injectKnowledgeRoots ? knowledgeReadRoots : [])],
             (scopedContext) => {
+              permissionDecision.recheckHostFacts?.();
               announceExecution(permissionState);
               return tool.execute(toolCall.id, validatedArgs, signal, onUpdate, scopedContext);
             },
@@ -370,7 +376,7 @@ export class ToolExecutorFactory {
                 projectRootPath,
                 permissionConstraints,
                 compiledPolicy: plan.policy,
-                sessionAttachmentsRoot,
+                sessionAttachmentsRoot: sessionAttachmentsRootFor(executorSessionId),
                 knowledgeReadRoots,
               },
               approval:
@@ -386,7 +392,6 @@ export class ToolExecutorFactory {
                     }
                   : undefined,
               review: runtimeContext,
-              executionBudget: policyBudget,
               assertLive,
             },
             snapshot,

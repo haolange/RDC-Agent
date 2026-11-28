@@ -2,7 +2,14 @@
  * ToolSearch 纯函数与工厂测试。
  */
 import { describe, expect, it } from 'vitest';
-import { createToolSearchTool, formatToolSearchResult, searchTools, type ToolSearchToolInfo } from './ToolSearch';
+import { webFetchTool, webSearchTool } from './primitives/WebTools';
+import {
+  createToolSearchTool,
+  createToolSetFingerprint,
+  formatToolSearchResult,
+  searchTools,
+  type ToolSearchToolInfo,
+} from './ToolSearch';
 import type { AgentTool } from '../agent/AgentTool';
 
 function fakeTool(partial: {
@@ -84,6 +91,27 @@ describe('searchTools', () => {
     expect(page.matches[0]?.requiresApproval).toBe(true);
   });
 
+  it('filters declared network access and external execution separately from session-only records', () => {
+    const record = { ...fakeTool({ name: 'task_update' }), permissionHint: 'session_mutation' as const };
+    const tools = [webFetchTool, webSearchTool, record, fakeTool({ name: 'mcp__fixture__inspect' })];
+    expect(searchTools(tools, { requires_approval: true }).matches.map(({ name }) => name)).toEqual([
+      'mcp__fixture__inspect',
+      'web_fetch',
+      'web_search',
+    ]);
+    expect(searchTools(tools, { requires_approval: false }).matches).toEqual([
+      expect.objectContaining({ name: 'task_update', requiresApproval: false }),
+    ]);
+  });
+
+  it('fingerprints the effects and permission hint used by discovery and permission review', () => {
+    const tool = fakeTool({ name: 'read_file', requiresApproval: false });
+    const network = { ...tool, effects: { network: true } };
+    const mutation = { ...tool, permissionHint: 'mutation' as const };
+    expect(new Set([tool, network, mutation].map((entry) => createToolSetFingerprint([entry]))).size).toBe(3);
+    expect(searchTools([mutation]).matches[0]?.requiresApproval).toBe(true);
+  });
+
   it('applies default limit 20 and clamps max to 50', () => {
     const many = Array.from({ length: 60 }, (_, i) =>
       fakeTool({
@@ -144,6 +172,7 @@ describe('formatToolSearchResult', () => {
     expect(text).toContain('description: First tool');
     expect(text).toContain('category: system');
     expect(text).toContain('requiresApproval: true');
+    expect(text).toContain('determine approval for each call');
     expect(text).toContain('"type": "object"');
     expect(text).not.toContain('name: beta');
   });

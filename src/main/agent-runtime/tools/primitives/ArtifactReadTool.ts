@@ -5,8 +5,8 @@ import {
   ARTIFACT_READ_MAX_OUTPUT_LINES,
 } from '../../../sessions/artifacts/sessionArtifactContract';
 import {
-  assertGrantBindsVersion,
   resolveDelegatedArtifactRead,
+  recordDelegatedContentRead,
 } from '../../../sessions/artifacts/DelegatedArtifactAccess';
 import { sessionArtifactResolver } from '../../../sessions/artifacts/SessionArtifactResolver';
 import {
@@ -57,7 +57,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
   description:
     'Read a session-owned artifact by session:// URI. Only the owning session can be read. ' +
     `Returns at most ${ARTIFACT_TOOL_PAGE_BYTES} bytes / ${ARTIFACT_READ_MAX_OUTPUT_LINES} lines. Follow the returned next offset and column with the same expectedHash; concatenate page bodies without adding separators. ` +
-    'For image or plain-text reads, omit JSON selectors entirely. Ordinary search on a tool result with one text block searches that decoded text and returns its separate hash and provenance; multiple text blocks require an explicit textPointer. jsonTextPointers parses JSON-encoded strings at successive RFC 6901 pointers after decoding json-chunks; [] validates the document itself. With textPointer, select a final plain string instead of JSON statistics: page/search its exact decoded text, with separate UTF-8 hash and decoding provenance. search is a case-sensitive single-line literal over the complete selected text, not a regex; returns bounded excerpts, total non-overlapping match count and a next cursor. Keep all selectors/search unchanged when continuing. JSON inspection, text selection and search require expectedHash, except in a delegated execution, which omits it: the grant binds the version. No code is executed; matches and statistics do not prove domain or control-flow claims.',
+    'For image or plain-text reads, omit JSON selectors entirely. Ordinary search on a tool result with one text block searches that decoded text and returns its separate hash and provenance; multiple text blocks require an explicit textPointer. jsonTextPointers parses JSON-encoded strings at successive RFC 6901 pointers after decoding json-chunks; [] validates the document itself. With textPointer, select a final plain string instead of JSON statistics: page/search its exact decoded text, with separate UTF-8 hash and decoding provenance. search is a case-sensitive single-line literal over the complete selected text, not a regex; returns bounded excerpts, total non-overlapping match count and a next cursor. Keep all selectors/search unchanged when continuing. JSON inspection, text selection and search require a pinned version. For a delegated read the grant pins the version and any supplied expectedHash must match. No code is executed; matches and statistics do not prove domain or control-flow claims.',
   parameters: {
     type: 'object',
     properties: {
@@ -92,14 +92,14 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       expectedHash: {
         type: 'string',
         description:
-          'Optional SHA-256: 64 hex digits or sha256:<64 hex> from an Investigation record. Fail-closed with ARTIFACT_HASH_MISMATCH on mismatch. Omit in a delegated execution: the grant binds the version.',
+          'Optional SHA-256: 64 hex digits or sha256:<64 hex> from an Investigation record. Fail-closed with ARTIFACT_HASH_MISMATCH on mismatch. A delegated read uses its frozen grant hash and accepts a matching expectedHash.',
       },
       jsonTextPointers: {
         type: 'array',
         maxItems: 4,
         items: { type: 'string', maxLength: 256 },
         description:
-          'JSON artifacts only. Omit this property entirely when reading images or plain text; [] enables JSON inspection and is not a neutral default. Requires expectedHash. After decoding any json-chunks envelope, parse JSON text selected by each successive RFC 6901 pointer, e.g. ["/content/0/text", "/payloadJson"]. Empty array validates the JSON document. Statistics concern the final decoded value, not just the displayed page; layer hashes concern original file bytes or decoded UTF-8 text as labeled.',
+          'JSON artifacts only. Omit this property entirely when reading images or plain text; [] enables JSON inspection and is not a neutral default. Requires expectedHash or a version-pinned grant. After decoding any json-chunks envelope, parse JSON text selected by each successive RFC 6901 pointer, e.g. ["/content/0/text", "/payloadJson"]. Empty array validates the JSON document. Statistics concern the final decoded value, not just the displayed page; layer hashes concern original file bytes or decoded UTF-8 text as labeled.',
       },
       textPointer: {
         type: 'string',
@@ -111,7 +111,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         type: 'string',
         minLength: 1,
         maxLength: 256,
-        description: `Optional case-sensitive single-line literal search over the full selected text. A tool result's unique text block is decoded automatically when JSON selectors are omitted; its textView identifies the selected text and hash. Counts all non-overlapping matches; returns at most ${ARTIFACT_TEXT_SEARCH_MAX_MATCHES} bounded excerpts within the page byte budget. limit bounds returned matches; next is the first omitted match. No match is an actual empty search, not a domain conclusion. Requires expectedHash.`,
+        description: `Optional case-sensitive single-line literal search over the full selected text. A tool result's unique text block is decoded automatically when JSON selectors are omitted; its textView identifies the selected text and hash. Counts all non-overlapping matches; returns at most ${ARTIFACT_TEXT_SEARCH_MAX_MATCHES} bounded excerpts within the page byte budget. limit bounds returned matches; next is the first omitted match. No match is an actual empty search, not a domain conclusion. Requires expectedHash or a version-pinned grant.`,
       },
     },
     required: ['uri'],
@@ -149,7 +149,6 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
           'ARTIFACT_REQUEST_UNAVAILABLE',
           'Choose either one recorded request or the operation index, not both.',
         );
-      assertGrantBindsVersion(context.sessionId, params.expectedHash);
       const scope = resolveDelegatedArtifactRead(context.sessionId, params.uri, params.expectedHash);
       const result = sessionArtifactResolver.read(scope.sessionId, params.uri, {
         offset: params.offset,
@@ -189,6 +188,8 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
           : params.includeRecordedRequest === true
             ? materializeRecordedRdcRequest(context, params.uri, scope.expectedHash)
             : undefined;
+      if (result.imageData || (body && (!result.search || result.search.returnedMatches > 0)))
+        recordDelegatedContentRead(context.sessionId, result.uri, result.hash);
       return {
         content: [
           { type: 'text', text: body ? `${header}\n\n${body}` : header },

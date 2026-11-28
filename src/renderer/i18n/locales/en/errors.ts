@@ -114,11 +114,9 @@ export const enErrors = {
   'errors.PERMISSION_ADMISSION_STALE': "The action changed after it was approved, so it wasn't run.",
   'errors.PERMISSION_CONSTRAINTS_MISSING':
     "This turn wasn't prepared with permission settings, so the tool didn't run.",
-  'errors.PERMISSION_REVIEW_AUTHORITY_CHANGED': 'The approved plan no longer matches, so the review stopped.',
   'errors.PERMISSION_REVIEW_CANCELLED': 'The permission review was cancelled.',
   'errors.PERMISSION_REVIEW_CONTEXT_LIMIT':
     "The action is too large for the reviewer model to check, so it wasn't run.",
-  'errors.PERMISSION_REVIEW_EVIDENCE_INVALID': "The review evidence doesn't match this run, so the action wasn't run.",
   'errors.PERMISSION_REVIEW_FAILED': "The review request failed, so the action wasn't run.",
   'errors.PERMISSION_REVIEW_INCOMPLETE': "The reviewer didn't reach a decision, so the action wasn't run.",
   'errors.PERMISSION_REVIEW_INVALID': "The reviewer's answer couldn't be read, so the action wasn't run.",

@@ -10,11 +10,11 @@ audience:
 
 # RDC-Tool CLI Shell
 
-调用 RenderDoc 能力前后读这份说明：怎样找到操作、怎样调用、怎样读结果、实验回执怎样取。Mission 读它来规划参数和成本；General 在已打开 capture 的 owning context 里用结构化 `shell.rdc` 执行。可用的操作以本回合冻结的 catalog 为准，专业成员、参数与示例见当前 handoff 绑定的那一本手册（`$debugger-rdc-tools`／`$analyzer-rdc-tools`／`$optimizer-rdc-tools`）。
+Mission 规划参数与成本；General 在已打开 capture 的 owning context 用 `shell.rdc` 执行。操作以冻结 catalog 为准，参数与示例见 handoff 对应的 $debugger-rdc-tools、$analyzer-rdc-tools 或 $optimizer-rdc-tools。
 
 ## 找到操作
 
-- 读专业手册的 `references/` 正文用 `skill_read` 的 `reference`（例如 `skill_id="debugger-rdc-tools", reference="references/tools.md"`），按返回的整文件 hash 和截断状态用 `offset`／`limit` 分页。这一步不打开 capture，也不执行 RDC。
+- 用 `skill_read` 的 `reference` 读手册（例：`skill_id="debugger-rdc-tools", reference="references/tools.md"`），按整文件 hash 和截断状态用 `offset`／`limit` 分页。
 - 在冻结目录里定向发现，不启动 CLI：
 
 ```json
@@ -23,7 +23,7 @@ audience:
 {"rdc":{"discovery":{"kind":"list","limit":20}}}
 ```
 
-- 搜索按相关度排序，保留部分匹配的候选；结合 `total`／`truncated` 判断覆盖，空结果或截断不证明目录里没有这种能力，换短的区分词或精确操作名再试。`list` 的 `next` 原样作为下一页 `cursor`。
+- 搜索含部分匹配，按相关度排序。用 `total`／`truncated` 判断覆盖，空或截断时换短词或精确操作名。`list` 的 `next` 原样用作 `cursor`。
 - 调用前用 `describe` 读完整参数、前置条件、`effects` 和 `evidence_kind`；候选名称不能代替它。`available` 只是静态准入，不是操作授权。
 
 ## 调用
@@ -33,8 +33,8 @@ audience:
 ```
 
 - 只提交 operation、业务 args，以及实验需要时的 `experimentId`。`capture_file_id`、`session_id`、context 等身份由主进程注入。capture 打开关闭、context 切换、remote、daemon 生命周期和全局设置走应用的专门入口。
-- 每个操作独立调用；互不依赖的 discovery、describe 和制品读取可以放进同一个模型响应。依赖前一结果的查询、分页游标，以及干预、采证、恢复的先后要等结果回来。不要用 `shell.command` 调用 rdc 或 Python 入口。
-- 统计和小型读回默认在内存里处理；需要文件时写到有权限的位置，用完清理。大结果先分页或限定区域。
+- 每个操作单独调用。发现和制品读取无依赖可并列；分页、干预、取证、恢复依次等结果。
+- 导出用本轮独有的文件名，按阶段保存证据。遇到重名就换一个新路径。大结果分页或限定区域。
 
 ## 读结果
 
@@ -49,8 +49,10 @@ audience:
 
 ## 实验回执
 
-- 实验前先 `describe` 所选操作的 `evidence_kind`：baseline、variant、restored 用受支持的 measurement，干预和撤销分别是 intervention 和 rollback；普通像素查询只作补充观察。三次 measurement 用相同的操作、参数和采样条件。
-- 每次真实调用传同一个 `experimentId`，保存结果返回的 `receipt.uri` 和 `receipt.expectedHash`，填进 `Experiment.executionEvidence` 对应阶段。外层 `session://tool-outputs/call_*.json` 是工具输出，不是签名回执；缺签名的阶段保留为不合格尝试，不补签。
+- 用 `describe` 核对 `evidence_kind`。基线、变体、恢复用同一 measurement 和采样条件，各存一份新文件。干预和撤销用 intervention 和 rollback。普通像素查询可补充观察。
+- 按 `edit_plan` 选有界操作，或编辑原文副本，用 `read_file` 的双文件 audit 比较文本。支持 `diff_text` 时直接提交 `comparison.text.unifiedHunk` 和原文哈希；只在差异完整时使用。涉及新操作数时，把它的定义和用处一并挂到实验依据上，让人看得出改了哪个变量。
+- 提交时核对目标事件、阶段、当前绑定 shader 和原文的 `expected_source_hash`。共用该资源的绘制都会看到变体。把定位和对照的原始读数挂到实验引用的证据上。
+- 各阶段传同一 `experimentId`。把 `receipt.uri`／`receipt.expectedHash` 填入 `Experiment.executionEvidence`；General 可用 `investigation_read` 读实验设计，按时间找回签名回执。外层工具输出不能代签。
 - `rd.shader.edit_and_replace` 把变更登记到所属 replay；`rd.shader.list_replacements` 枚举同一活动集合，`rd.shader.revert_replacement` 撤销指定项。WorldState 的 `shaderReplacement`／`patchStack` 引用的是同一状态在基线、变体、恢复态各自的枚举回执。
 - 确认冻结目录在本次权限下没有可达的数据写入或替换操作时，只能把该范围的 `dataState` 记为不适用；不可枚举、effects 未知或查询失败都保持 unknown。
 - `runtime_context.hostControls` 的 `artifactCapacity` 是点时余量，不是预留；`operationBudget.noProgressTimeoutMs` 是每个 RDC 操作的无进展耐心，持续有进展的操作没有总时长，静默超过它的操作被判定卡住。字段 unavailable 时保持未知。

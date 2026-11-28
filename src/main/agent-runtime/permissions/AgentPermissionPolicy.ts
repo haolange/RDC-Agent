@@ -1,8 +1,10 @@
 import * as path from 'path';
-import { isToolWithinCeiling, toolAccessOf } from '@shared/constants/toolAccess';
+import { isToolWithinCeiling } from '@shared/constants/toolAccess';
+import { BUILTIN_AGENT_TOOL_ID_SET } from '@shared/constants/agentToolTokens';
 import { agentAccessCeiling, type AgentAccessCeiling } from '@shared/types/agentManifest';
 import { expandHomePath } from '../../platform/paths';
 import { defaultShellKind } from '../../platform/shell';
+import { toolMayRequireApproval } from '../agent/AgentTool';
 import { matchShellHardDeny } from '../tools/primitives/shellHardDeny';
 import { resolveConfiguredShell } from '../../tools/resolveConfiguredShell';
 import { isWithinRootAllowingAliases } from '../../runtime/toolFiles';
@@ -12,8 +14,8 @@ import { matchShellFileToolBypass } from './shellFileToolBypass';
 import { matchesDeniedCommandPrefix, shellCommandRiskAnalyzer } from './ShellCommandRiskAnalyzer';
 import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from './PolicyCompiler';
 import type { AgentPermissionMode, AgentPermissionSettings } from '@shared/types/settings';
-import type { CompiledPolicy } from './PolicyCompiler';
-import type { AgentTool, ReplayLifecycleStep, ToolExecutionContext } from '../agent/AgentTool';
+import type { CompiledPolicy, PolicyApprovalFloor } from './PolicyCompiler';
+import type { AgentTool, ToolExecutionContext } from '../agent/AgentTool';
 import type { ToolCall } from '@shared/types/tool';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 import type { ShellKind } from '../../runtime/ShellResolver';
@@ -27,28 +29,28 @@ import type { ShellKind } from '../../runtime/ShellResolver';
  */
 export type AgentPermissionDecisionAction = 'allow' | 'ask_user' | 'auto_review' | 'deny';
 
-/** The operation contract the reviewer receives for each replay lifecycle step a tool declares (`spec.capture`). */
-const REPLAY_LIFECYCLE_CONTRACT: Record<ReplayLifecycleStep, string> = {
-  capture_select: 'Select the registered input named by inputId on the device frozen in the approved plan.',
-  capture_restore:
-    'Verify the signed entry position and, if needed, restore only its owning replay, event and output target. Reopening can use only the recorded entry input and device. An empty entry position means closing the owning replay.',
-  capture_recover:
-    'Release the faulted lease only after checking its owner and process identity, then reopen the same approved capture and device under a new replay context. The call supplies no replacement target.',
-};
-
 export interface AgentPermissionDecision {
   action: AgentPermissionDecisionAction;
   reason?: string;
   risk: 'low' | 'medium' | 'high';
   temporaryPathRoots: string[];
-  /** Main-owned operation facts; no executable, environment or credential material. */
-  operationFacts?: Record<string, unknown>;
+  /** The logical operation evaluated by policy, including a native operation carried by shell. */
+  operation?: string;
+  /** An intervention or capture lifecycle step must pass its domain adapter in every mode. */
+  requiresHostChecks?: boolean;
+  /** An explicit auto-review floor also applies to a grant decided in Default mode. */
+  policyAutoReview?: boolean;
+  /** Run under the resource claim after permission revision has been checked. */
+  recheckHostFacts?: () => void;
+  rdcOverwriteFiles?: ToolExecutionContext['rdcOverwriteFiles'];
+  rdcProtectedPaths?: readonly string[];
 }
 
 export type RdcShellBaseline = (
   input: AgentPermissionDecisionInput,
   mode: AgentPermissionMode,
   ceiling: AgentAccessCeiling,
+  checkDenial: (operation: string) => AgentPermissionDecision | undefined,
 ) => AgentPermissionDecision;
 
 let rdcShellBaseline: RdcShellBaseline | null = null;
@@ -277,6 +279,32 @@ function isDangerousCommand(command: string): boolean {
   return DANGEROUS_COMMAND_PATTERNS.some((pattern) => pattern.test(command));
 }
 
+function classifyShellCommand(
+  command: string,
+  mode: AgentPermissionMode,
+  customRules: AgentPermissionSettings,
+  workspaceRoot: string | null,
+): AgentPermissionDecision {
+  if (!command) return denied('Shell command is empty.', 'medium');
+  if (isCommandAllowedByRule(command, customRules)) {
+    return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
+  }
+  const analysis = shellCommandRiskAnalyzer.analyze(command);
+  if (analysis.risk === 'high' || isDangerousCommand(command)) {
+    return request(mode, `Shell command requires review: ${command}`, 'high');
+  }
+  if (!workspaceRoot) {
+    return request(mode, `No project is open, so the shell has no workspace to run within: ${command}`, 'medium');
+  }
+  if (commandUsesExternalPath(command, workspaceRoot)) {
+    return request(mode, `Shell command references paths outside the workspace: ${command}`, 'medium');
+  }
+  if (isRoutineCommand(command, customRules)) {
+    return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
+  }
+  return request(mode, `Shell command is not in the routine command set: ${command}`, 'medium');
+}
+
 function denied(reason: string, risk: AgentPermissionDecision['risk'] = 'high'): AgentPermissionDecision {
   return { action: 'deny', reason, risk, temporaryPathRoots: [] };
 }
@@ -289,37 +317,45 @@ const DECISION_STRENGTH: Record<AgentPermissionDecisionAction, number> = {
   deny: 3,
 };
 
-function floorAction(floor: 'none' | 'auto_review' | 'user', toolName: string): AgentPermissionDecision | null {
-  if (floor === 'none') return null;
-  if (floor === 'auto_review') {
-    return {
-      action: 'auto_review',
-      reason: `Compiled policy requires auto-review for tool "${toolName}".`,
-      risk: 'medium',
-      temporaryPathRoots: [],
-    };
-  }
+function applyFloor(
+  decision: AgentPermissionDecision,
+  floor: PolicyApprovalFloor,
+  name: string,
+): AgentPermissionDecision {
+  if (floor === 'none' || decision.action === 'deny') return decision;
+  const action = floor === 'user' ? 'ask_user' : 'auto_review';
+  if (DECISION_STRENGTH[action] < DECISION_STRENGTH[decision.action]) return decision;
+  if (floor === 'auto_review') return { ...decision, action, policyAutoReview: true };
   return {
-    action: 'ask_user',
-    reason: `Compiled policy requires approval for tool "${toolName}".`,
-    risk: 'high',
-    temporaryPathRoots: [],
+    ...decision,
+    action,
+    reason: [`Policy requires approval for ${name}.`, decision.reason].filter(Boolean).join(' '),
   };
 }
 
-function maxDecision(
+function toolPolicyDenial(
+  input: AgentPermissionDecisionInput,
+  operation?: string,
+): AgentPermissionDecision | undefined {
+  const policy = input.compiledPolicy;
+  if (!policy) return;
+  const transport = input.toolCall.name;
+  for (const name of operation ? [transport, operation] : [transport]) {
+    if (isToolDeniedByPolicy(policy, name)) return { ...denied(`Policy deniedTools blocked ${name}.`), operation };
+  }
+}
+
+function applyPolicyFloor(
+  input: AgentPermissionDecisionInput,
   baseline: AgentPermissionDecision,
-  floor: AgentPermissionDecision | null,
+  hint = input.tool.permissionHint,
 ): AgentPermissionDecision {
-  if (!floor) return baseline;
-  return DECISION_STRENGTH[floor.action] > DECISION_STRENGTH[baseline.action]
-    ? {
-        ...floor,
-        operationFacts: baseline.operationFacts,
-        temporaryPathRoots:
-          floor.temporaryPathRoots.length > 0 ? floor.temporaryPathRoots : baseline.temporaryPathRoots,
-      }
-    : baseline;
+  const policy = input.compiledPolicy;
+  if (!policy) return baseline;
+  const transport = input.toolCall.name;
+  const operation = baseline.operation;
+  const decision = applyFloor(baseline, resolvePolicyApprovalFloor(policy, transport, hint), transport);
+  return operation ? applyFloor(decision, resolvePolicyApprovalFloor(policy, operation), operation) : decision;
 }
 
 function request(
@@ -354,47 +390,37 @@ export class AgentPermissionPolicyService {
       );
     }
 
-    if (input.compiledPolicy && isToolDeniedByPolicy(input.compiledPolicy, toolName)) {
-      return denied(`Policy deniedTools blocked tool "${input.toolCall.name}".`, 'high');
-    }
+    if (
+      !BUILTIN_AGENT_TOOL_ID_SET.has(toolName) &&
+      !(toolName.startsWith('mcp__') && input.effectiveToolNames?.includes(input.toolCall.name))
+    )
+      return denied(`Tool "${input.toolCall.name}" has no registered permission contract.`);
 
     // Tool behaviour comes from the tool's declared spec, never from its name.
     const { spec } = input.tool;
+    if (spec.capture?.nativeOperation?.(input.toolCall.arguments)) {
+      if (!rdcShellBaseline)
+        return denied('RDC_PERMISSION_UNREGISTERED: shell.rdc has no registered operation policy.', 'high');
+      return applyPolicyFloor(
+        input,
+        rdcShellBaseline(input, mode, ceiling, (operation) => toolPolicyDenial(input, operation)),
+      );
+    }
     const replayAction = spec.capture?.replayLifecycle?.(input.toolCall.arguments) ?? null;
+    const blocked = toolPolicyDenial(input, replayAction ?? undefined);
+    if (blocked) return blocked;
     if (replayAction) {
       if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED: replay lifecycle requires a full access ceiling.');
       const baseline =
         mode === 'full-access'
           ? { action: 'allow' as const, risk: 'low' as const, temporaryPathRoots: [] }
           : request(
-              mode,
-              'Changing the owning replay requires authorization under the current permission mode.',
+              'auto-review',
+              `${replayAction} changes the owning replay.`,
               // Returning to the user's own signed position is the safest change there is.
               replayAction === 'capture_restore' ? 'low' : 'medium',
             );
-      const floor = input.compiledPolicy
-        ? resolvePolicyApprovalFloor(input.compiledPolicy, toolName, 'mutation')
-        : 'none';
-      return maxDecision(
-        {
-          ...baseline,
-          operationFacts: {
-            operation: replayAction,
-            scope: 'owning approved replay',
-            operationContract: { description: REPLAY_LIFECYCLE_CONTRACT[replayAction] },
-          },
-        },
-        floorAction(floor, input.toolCall.name),
-      );
-    }
-
-    if (spec.capture?.nativeOperation?.(input.toolCall.arguments)) {
-      if (!rdcShellBaseline)
-        return denied('RDC_PERMISSION_UNREGISTERED: shell.rdc has no registered operation policy.', 'high');
-      const rdcBaseline = rdcShellBaseline(input, mode, ceiling);
-      if (!input.compiledPolicy) return rdcBaseline;
-      const floor = resolvePolicyApprovalFloor(input.compiledPolicy, toolName, input.tool.permissionHint);
-      return maxDecision(rdcBaseline, floorAction(floor, input.toolCall.name));
+      return applyPolicyFloor(input, { ...baseline, operation: replayAction, requiresHostChecks: true }, 'mutation');
     }
 
     // Catastrophic shell patterns are hard-denied in every mode, including full-access.
@@ -408,17 +434,16 @@ export class AgentPermissionPolicyService {
       if (bypass) return denied(bypass);
     }
 
-    const baseline = this.evaluateBaseline(input, permissions, mode, toolName, workspaceRoot);
-    if (!input.compiledPolicy) return baseline;
-    const floor = resolvePolicyApprovalFloor(input.compiledPolicy, toolName, input.tool.permissionHint);
-    return maxDecision(baseline, floorAction(floor, input.toolCall.name));
+    const baseline = this.evaluateBaseline(input, permissions, mode, workspaceRoot);
+    if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !spec.shellCommand && !spec.hostCode)
+      baseline.action = 'ask_user';
+    return applyPolicyFloor(input, baseline);
   }
 
   private evaluateBaseline(
     input: AgentPermissionDecisionInput,
     permissions: AgentPermissionSettings,
     mode: AgentPermissionMode,
-    toolName: string,
     workspaceRoot: string | null,
   ): AgentPermissionDecision {
     const { reads, writes } = effectTargets(input.tool, input.toolCall);
@@ -498,27 +523,8 @@ export class AgentPermissionPolicyService {
       );
     }
 
-    if (commandArgument) {
-      const command = extractStringArg(input.toolCall, commandArgument);
-      if (!command) return denied('Shell command is empty.', 'medium');
-      if (isCommandAllowedByRule(command, customRules)) {
-        return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
-      }
-      const analysis = shellCommandRiskAnalyzer.analyze(command);
-      if (analysis.risk === 'high' || isDangerousCommand(command)) {
-        return request(mode, `Shell command requires review: ${command}`, 'high');
-      }
-      if (!workspaceRoot) {
-        return request(mode, `No project is open, so the shell has no workspace to run within: ${command}`, 'medium');
-      }
-      if (commandUsesExternalPath(command, workspaceRoot)) {
-        return request(mode, `Shell command references paths outside the workspace: ${command}`, 'medium');
-      }
-      if (isRoutineCommand(command, customRules)) {
-        return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
-      }
-      return request(mode, `Shell command is not in the routine command set: ${command}`, 'medium');
-    }
+    if (commandArgument)
+      return classifyShellCommand(extractStringArg(input.toolCall, commandArgument), mode, customRules, workspaceRoot);
 
     if (
       input.tool.effects?.writes?.length ||
@@ -537,7 +543,7 @@ export class AgentPermissionPolicyService {
           : request(
               mode,
               `Tool "${input.toolCall.name}" changes workspace files; runtime read-before-edit and path checks remain enforced.`,
-              'low',
+              input.tool.permissionHint === 'destructive' ? 'high' : 'low',
             );
       }
       if (mode === 'custom' && externalTargets.length > 0) {
@@ -566,14 +572,8 @@ export class AgentPermissionPolicyService {
       );
     }
 
-    const access = toolAccessOf(toolName);
-    if (access === 'mutate' || access === 'execute') {
-      return request(
-        mode,
-        `Tool "${input.toolCall.name}" ${access === 'execute' ? 'runs a process or external integration' : 'changes workspace or user resources'}.`,
-        'medium',
-      );
-    }
+    if (toolMayRequireApproval(input.tool))
+      return request(mode, `Tool "${input.toolCall.name}" requires authorization for its declared effects.`, 'medium');
 
     return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
   }

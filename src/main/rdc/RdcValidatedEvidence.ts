@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { AppError } from '@shared/errors/appError';
 import { safeResolvePath } from '../runtime/toolFiles';
+import { rdcOutputIdentity, readRdcOutputIdentity, sameRdcOutput, type RdcOutputIdentity } from './rdcOutputIdentity';
 import { canonicalJson } from './RdcOperationCatalog';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
@@ -61,7 +62,7 @@ export async function validateExecutionEvidence(
   definition: RdcOperationDefinition,
   args: Record<string, unknown>,
   result: Record<string, unknown>,
-  context: ToolExecutionContext,
+  context: ToolExecutionContext & { publishedImage?: RdcOutputIdentity },
   contextId: string,
   experimentId: string,
 ): Promise<RdcValidatedEvidence> {
@@ -179,27 +180,10 @@ export async function validateExecutionEvidence(
   const imagePath = result.image_path ?? result.saved_path;
   if (typeof imagePath === 'string' && typeof args.output_path === 'string') {
     const resolved = safeResolvePath(imagePath, undefined, context);
-    if (resolved !== safeResolvePath(args.output_path, undefined, context)) invalid();
-    const stat = fs.statSync(resolved);
+    const expected = context.publishedImage;
     const resolvedEvent = result.resolved_event_id ?? args.event_id;
-    if (!stat.isFile() || stat.size <= 0 || stat.size > 64 * 1024 * 1024 || !eventId(resolvedEvent)) invalid();
-    const header = Buffer.alloc(10);
-    const fd = fs.openSync(resolved, 'r');
-    try {
-      fs.readSync(fd, header, 0, header.length, 0);
-    } finally {
-      fs.closeSync(fd);
-    }
-    if (!(
-      header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
-      header.readUInt16BE(0) === 0xffd8 ||
-      header.readUInt32LE(0) === 20000630 ||
-      header.toString('ascii').startsWith('#?RADIANCE') ||
-      header.toString('ascii').startsWith('#?RGBE')
-    ))
-      invalid();
-    const hash = createHash('sha256');
-    for await (const chunk of fs.createReadStream(resolved)) hash.update(chunk);
+    if (!expected || resolved !== expected.path || !eventId(resolvedEvent)) invalid();
+    const values = await readPublishedImage(resolved, expected);
     return {
       kind: 'measurement',
       method: 'image',
@@ -210,8 +194,44 @@ export async function validateExecutionEvidence(
         height: result.height ?? null,
         format: result.selected_formats ?? args.file_format ?? 'png',
       }),
-      values: { sha256: hash.digest('hex'), bytes: stat.size },
+      values,
     };
   }
   return invalid();
+}
+
+async function readPublishedImage(
+  file: string,
+  expected: RdcOutputIdentity,
+): Promise<{ sha256: string; bytes: number }> {
+  const handle = await fs.promises.open(file, 'r');
+  let values: { sha256: string; bytes: number };
+  try {
+    const stat = await handle.stat({ bigint: true });
+    if (
+      !stat.isFile() ||
+      stat.size <= 0n ||
+      stat.size > 64n * 1024n * 1024n ||
+      !sameRdcOutput(expected, rdcOutputIdentity(file, stat))
+    )
+      invalid();
+    const header = Buffer.alloc(10);
+    await handle.read(header, 0, header.length, 0);
+    if (!(
+      header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
+      header.readUInt16BE(0) === 0xffd8 ||
+      header.readUInt32LE(0) === 20000630 ||
+      header.toString('ascii').startsWith('#?RADIANCE') ||
+      header.toString('ascii').startsWith('#?RGBE')
+    ))
+      invalid();
+    const hash = createHash('sha256');
+    for await (const chunk of handle.createReadStream({ start: 0, autoClose: false })) hash.update(chunk);
+    if (!sameRdcOutput(expected, rdcOutputIdentity(file, await handle.stat({ bigint: true })))) invalid();
+    values = { sha256: hash.digest('hex'), bytes: Number(stat.size) };
+  } finally {
+    await handle.close();
+  }
+  if (!sameRdcOutput(expected, readRdcOutputIdentity(file))) invalid();
+  return values;
 }

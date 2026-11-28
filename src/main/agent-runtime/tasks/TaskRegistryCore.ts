@@ -88,6 +88,24 @@ export class TaskRegistryCore {
       executions: await this.store.listExecutions(),
     }));
   }
+  async currentIndependentReads(profileId: string): Promise<Array<Array<{ uri: string; hash: string }>>> {
+    const { tasks, executions } = await this.readConsistentSnapshot();
+    const current = new Map(tasks.map((task) => [task.id, task]));
+    return executions
+      .filter(
+        (execution) =>
+          execution.id === current.get(execution.taskId)?.currentExecutionId &&
+          current.get(execution.taskId)?.status === 'completed' &&
+          execution.mode === 'subagent' &&
+          execution.status === 'completed' &&
+          execution.preparation?.profileId === profileId &&
+          execution.independentSources?.length &&
+          execution.independentSources.every(
+            (source) => current.get(source.taskId)?.currentExecutionId === source.executionId,
+          ),
+      )
+      .flatMap((execution) => (execution.result?.reviewedArtifacts ? [execution.result.reviewedArtifacts] : []));
+  }
   async canStart(id: string): Promise<boolean> {
     const task = await this.store.loadTask(id);
     if (!task) return false;

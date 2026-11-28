@@ -13,11 +13,11 @@ import { composePlanMarkdown, planArtifactWriter, sectionsFromMarkdown } from '.
 import { planReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { prepareInvestigationPlan } from '../../rdc/prepareInvestigationPlan';
-import { preparePlanAuthorizations } from '../../rdc/rdcInterventionAuthorization';
+import { assertDebuggerPlanScope, preparePlanAuthorizations } from '../../rdc/rdcInterventionAuthorization';
 import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
 import { resolveEnabledAgentDefinition } from '../../settings/agent-manifests/effectiveAgentSnapshot';
-import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from '../permissions/PolicyCompiler';
+import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
 import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { TaskRegistry, createSessionTaskStore, getDelegatedTaskScope } from '../tasks';
 import { preparePlanTaskRequirements } from '../tasks/TaskExecutionRequirements';
@@ -207,6 +207,7 @@ async function freezePlanInvestigation(submission: PlanSubmission): Promise<Plan
           },
         })
       : null;
+  assertDebuggerPlanScope(contract, args, submission.content);
   if (args.authorizations === undefined) return contract;
   if (!contract || !sourcePlan)
     throw new AppError('PLAN_AUTHORIZATION_INVALID', 'interventions can be authorized only in an investigation plan.');
@@ -219,9 +220,8 @@ async function freezePlanInvestigation(submission: PlanSubmission): Promise<Plan
       targetsHaveFullCeiling: submission.handoffOptions.every(
         (handoff) => agentAccessCeiling(resolveEnabledAgentDefinition(handoff.agent, projectRoot)) === 'full',
       ),
-      policyAllowsReview:
-        !isToolDeniedByPolicy(sourcePlan.policy, 'shell') &&
-        resolvePolicyApprovalFloor(sourcePlan.policy, 'shell', 'mutation') !== 'user',
+      policyAllowsOperation: (operation) =>
+        !isToolDeniedByPolicy(sourcePlan.policy, 'shell') && !isToolDeniedByPolicy(sourcePlan.policy, operation),
       hasCaptureScope: Boolean(contract.captureScope),
     }),
   };

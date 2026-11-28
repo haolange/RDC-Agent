@@ -189,6 +189,8 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 冻结目录搜索包含并返回 `evidence_kind`，支持按 measurement/intervention/rollback 发现候选，完整参数仍由 describe 核对；不建立第二份操作白名单。无证据能力的操作携带 experimentId 时在原生执行前明确拒绝，并提示核对冻结目录与实际 receipt 引用。Experiment 使用每次结果返回的 `receipt.uri/expectedHash`，普通工具输出及其外层制品不能代替签名文件。方法资源要求干预前取得 baseline 签名，缺失阶段保持未证，不事后补签或自动追认旧实验。
 
+图像实验固定事件、纹理和成像条件。基线、变体、恢复分别导出到新文件，回执按各自的实际图像内容签名，三张图可独立复核。
+
 专业手册与共享执行 Skill 经 Mission 声明续跑上的 requiredSkillIds 写入 session execution offer，并在 General prepareTurn 真正加载。Mission 在规划期可按需只读共享手册及对应专业手册和引用，核对操作参数与采证成本；读取不启动 CLI、不取得 lease、不改变冻结执行工具面。手册是操作知识，主进程执行规则是权限权威。生成参考及示例校验见 `pnpm run check:rdc-tool-guides`。
 
 ## 内嵌回放、观察与 Session ownership
@@ -320,6 +322,7 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 普通结构化 RDC 调用成功后，主进程在结果正文和 details 同时附带 `invocation`：`main-validated-cli-arguments`、operation、实际送入冻结 CLI 的参数和 canonical SHA-256 指纹，含主进程解析注入的 replay 身份；不包含 transport 环境或凭据。
 
 - 敏感参数键存在时显式省略参数正文并标记原因。
+- 成功调用的 `invocation.startedAt` 和 `completedAt` 记录主进程在所属回放串行执行区内的起止时间，实验签名回执使用同一对时间。独立审查可以把原生状态枚举与每个测量阶段按时间对齐。
 - 它说明本次调用参数，不替代原生结果、签名实验回执或恢复证明。
 - 历史结果不回填；原模型请求只能通过 owning root General 的 hash-bound `artifact_read.includeRecordedRequest` 从已提交的 SessionContextJournal 生成独立限定来源凭据，再显式授予审查者。
 - 正在执行的 turn 尚未提交，同一 turn 内重复查询不能取回其原请求；不可用时不从 native 参数或其他来源伪造模型请求。
@@ -371,6 +374,7 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 | 结论 | 条件 |
 | --- | --- |
 | keep | 核验过的 daemon 与 worker 都存活且身份（pid + start_generation）不变，replay session 存活且没有 `requires_restart` |
+| rebuild（controller） | 两个进程身份均未变，主进程已在该 lease 记录原生控制器的 `replay_fatal_error`，只读状态也确认当前 session 和 capture 对应的回放需要重启，且没有 worker 退出回执。正常关闭并重开相同回放，重新取基线，`lost.workers` 为空。仅健康探测失败不满足此条件。 |
 | rebuild（worker） | daemon 仍是核验过的那一个；从核验过的 worker 起，每一次 worker 变化都有该 worker 本身的退出回执（`worker_lifecycle` 中 `exit_confirmed` 的 exited 记录，或 session 的 `worker_exit`），replay session 等待重启；`lost` 列出这些已确认退出的 worker 及其原因、trace/request id 与栈日志 |
 | rebuild（daemon） | 核验过的 daemon 未回答状态读取或已被另一个取代：用 pid + 启动世代探测到它与 worker 都已退出为 `daemon-exited`；它未回答、仍在运行且由本应用进程启动（`OwnedRdcDaemonRegistry` 有记录）为 `daemon-stopped`，恢复先按命令行核对后终止它，再确认两者退出（`terminateOwnedRdcContext`） |
 | quarantined | 其余一切为 `RDC_RECOVERY_PROCESS_UNEXPLAINED`（退出未确认、身份复用、session 自称存活却换了 worker、非本应用的 daemon 未回答等）；设备动作未决为 `RDC_DEVICE_ACTION_UNCONFIRMED` |
@@ -393,7 +397,9 @@ Android 的 remote_display 由同一远程连接的原生呈现确认驱动，�
 
 ## 审批前原生事实
 
-权限策略与执行入口共享 owning binding 校验和 authorizeRdcOperation：只有冻结 catalog 的已知 scope/effects、主进程身份注入、参数及文件边界全部成立才分类。无副作用读取、测量和受控 artifact/replay 操作可按 low 自动批准；shader replacement 和敏感配置路径分别进入 medium/high 审核。模型审核只评估当前动作与实际用户授权，不提供 lease、能力或签名资格；执行前及队列后继续校验身份，恢复失败仍隔离。目录查询保持冻结目录语义，不调用原生 CLI。
+权限策略与执行入口共享 owning binding 校验和 authorizeRdcOperation。宿主核对冻结 catalog 的 scope/effects、主进程注入的身份、参数和文件边界，按具体 `rd.*` 记录决定。读取、测量、临时调试和受控新文件导出可按规则执行。可逆干预另核对当前回放的基线签名回执、操作和固定目标字段、全部效果、源绑定、回滚能力与已批准的次数；Default 也使用这份授权。获批计划范围外的干预须修订计划。执行前和进入原生队列后继续校验身份；恢复失败仍隔离。目录查询读取冻结目录。
+
+显式 user floor、受保护路径和已有文件覆盖在所有挡位都要求用户批准。可暂存的普通原生输出在受控位置生成并按目标发布，已存在的显式普通文件逐个批准覆盖。目录批准不授予覆盖其子文件，执行期间出现的冲突文件保留原样。`rd.session.observe` 要求全新 PNG。`rd.shader.edit_and_replace` 的可选 `output_dir` 由宿主独占创建，供 daemon 保留有效的持久输出路径。任意宿主 shell/Python 的模型审核走独立权限合同。
 
 ### 主机工具与设备发现
 

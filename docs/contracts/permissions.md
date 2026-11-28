@@ -6,10 +6,10 @@
 
 Composer 暴露：`Default`、`Auto-review`、`Full access`、`Custom`。主进程 `AgentPermissionPolicy` 为权威，结合 profile 天花板、permission mode、workspace root、tool metadata、`CompiledPolicy`。可读根、可写根、允许/拒绝命令前缀只在 Custom 生效，在 Settings 的 Custom 规则中编辑；保存等待主进程确认，不乐观生效。
 
-- `Default`：例行 workspace 只读可自动；外部文件、网络、变更、破坏性 shell、未知命令需审批。没有打开项目时不存在 workspace，任何文件读取与 shell 都需审批。
-- `Auto-review`：先由宿主准入。确定性规则与准入事实能定的按规则批准或拒绝，已批准计划的授权覆盖且事实全部成立的动作直接执行；其余提交一次独立、无工具的模型审核，模型无法判断时只弹一张绑定本次调用的人工批准卡。没有有效批准不执行；不切换到 Full access，也不改动权限模式（见「自动审查」）。
+- `Default`：例行 workspace 只读、已验证的例行原生回放操作及宿主确认由计划授权的可逆干预可自动执行。外部文件、网络和未获授权的变更按策略询问用户。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
+- `Auto-review`：宿主按确定性规则准入，例行原生操作和已获批准、可恢复的干预走规则。普通 shell 命令与 Python 等任意宿主代码才可送独立的模型审核；其它需要权限确认的动作询问用户。模型无法判断时弹一次绑定本次调用的人工批准卡。
 - `Full access`：显式信任本地文件与命令；仍受 primitive 硬约束（二进制/`.rdc`、realpath、灾难 shell、SSRF）。capture、Git 元数据、规范 Knowledge 与应用自有文件在任何挡位都不是写入目标；写入受保护的配置或凭据路径在 Full access 下仍需用户确认。
-- `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀。这些列表对 Default 与 Auto-review 无效；网络工具仍需审批。Full access 仍不能越过 profile 天花板。
+- `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀；网络工具仍需审批。
 
 工具按 observe / record / mutate / execute 分类（`src/shared/constants/toolAccess.ts`）；`read-only` = observe + record，`workspace-write` 再加 mutate，`full` 再加 execute；未知工具与 MCP 按 execute；Full access 权限模式不能抬高 profile 天花板；原生 `shell.rdc` 要求 `full`。
 
@@ -27,7 +27,7 @@ Composer 暴露：`Default`、`Auto-review`、`Full access`、`Custom`。主进�
 - 应用根下的 `*-trust.json`：只由授予信任的人写入。
 - `<userData>/state/**`（审计日志、会话记录、trace 等）；唯一例外是 `sessions/**/artifacts/**`，那是工具产出运行制品的位置。
 
-这条边界约束的是声明了路径效果的工具。Shell 在 Full access 下按命令信任执行，命令内部的重定向或子进程写盘不经路径检查，这是 Full access 的系统性局限；需要硬边界时使用 Default、Auto-review 或 Custom。
+这条边界约束的是声明了路径效果的工具。普通 shell 和 Python 按宿主进程权限执行，命令内部的重定向或子进程写盘没有应用级路径隔离。各模式在派发这类动作之前实施各自的权限检查。
 
 读取另有一条任何挡位都生效的硬边界：`<appStateRoot>/crash` 下的 minidump（进程内存快照，可能含解密后的 provider 密钥）与凭据目录（`<userData>/secrets`、`~/.rdc-agent/secrets`）不经任何 agent 文件工具读取、复制、移动、搜索或列出（`assertFileReadBoundary` / `fileReadProtection`，`FILE_READ_PROTECTED`）。比较用 realpath 拼写，路径中的符号链接另由 `safeResolvePath` 拒绝，目录遍历不跟随链接。Shell 不在这条边界内：Full access 下的命令仍能读取这些文件，这是同一系统性局限。未声明效果的工具按访问类别：observe / record 自动，mutate / execute 需审批。
 
@@ -68,11 +68,12 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 | spec 特征 | 权限层的用法 |
 |---|---|
 | `shellCommand` | 该参数的命令文本先过灾难硬拒绝与文件工具绕行检查（任何模式都先于权限求值），再按自定义拒绝/允许前缀、风险分析、工作区外路径与例行命令集分级；内置只有 `shell` 声明 |
+| `hostCode` | 任意宿主代码。`code_interpreter` 声明 Python 代码参数，进入模型审核时只发送实际代码及相关宿主上下文 |
 | `capture.nativeOperation` | 原生 RDC 操作（`shell.rdc`）交给注册的 RDC 操作策略判定，再取 policy 审批下限 |
 | `capture.replayLifecycle` | 改变 owning 回放的步骤（`rdc_probe` 的 `capture_select` / `capture_restore` / `capture_recover`）要求 `full` 天花板，按模式审批；自动审查时由准入事实判定，已批准计划的 `captureScope` 即其授权，回放此刻能否改变读获批 capture 控制器的 `readiness()` |
 | `knowledgeRoots: 'read-access'` | 冻结的 Knowledge 读根并入本次调用的免审批读根 |
 
-自动审查先按被审工具的 spec 交给领域适配器计算准入事实；送审时把待审动作（工具名、参数、原因、操作事实与准入事实）原样发给审核模型，spec 本身不发送。工具访问分类（`src/shared/constants/toolAccess.ts`）与 policy 的工具名单仍按名称，它们是按名称声明的配置而非工具行为。
+原生回放的准入由宿主按实际操作合同计算。原生审批、审计和策略下限使用冻结目录内的 `rd.*` 操作名。目录搜索、查看和列举使用与执行结果一致的 `rdc_tool.tools.search`、`rdc_tool.tools.describe`、`rdc_tool.tools.list`。这些调用同时适用 `shell` 的通用策略约束。工具访问分类（`src/shared/constants/toolAccess.ts`）仍按配置声明的工具名。
 
 ## Electron Sandbox
 
@@ -135,6 +136,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - **审计日志**：`<userData>/state/audit.jsonl` 只追加、不改写、不裁剪，每行带 `at` 与 `origin`（`desktop` / `browser-qa` / `runtime`）。参数只记指纹不记内容。记录内容：
   - 每次 high-impact IPC 调用：执行前一条 `outcome: requested`，执行后一条 `ok` 或 `error`（带错误码）。
   - 每个工具决定：策略放行与拒绝、用户批准与拒绝、自动审查结论，含工具名、调用 id、参数 sha256、风险。
+  - 用户拒绝某次调用后，Agent 收到审批卡上同一条理由，可据此判明被拒的具体动作。
   - 权限设置的前后值。
 - **先记录后生效（fail-closed）**：决定记录写入失败时抛 `AUDIT_WRITE_FAILED`，它描述的动作不发生——IPC handler 不执行，工具不执行，用户的批准不生效（审批保持待答），自动审查按拒绝结算，权限设置不写盘。IPC 的结果记录写在动作之后，此时动作已经发生，写失败只报 stderr，不把成功的调用改报为失败。
 
@@ -185,8 +187,10 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - **风险分类器不是安全边界**；真正边界是 PermissionPolicy + `shellHardDeny` + 原生身份/路径等执行检查与操作系统权限。Electron renderer sandbox 不隔离主进程派生的普通 shell；不得宣称存在命令级 OS sandbox。
 - shell.rdc 与 shell.command 互斥。
   - 严格合法的 search/describe/list 仅读冻结目录，按 low risk 审核；原生操作先复用执行边界验证 owning root 的 full 天花板 profile、冻结 binding/catalog、lease、scope/effects、参数与路径。
-  - 已验证的读取、测量、受控 artifact 写入及可恢复 replay 位置操作按 low risk；shader replacement 等可逆干预按 medium 进入准入（见「自动审查」），敏感配置路径按 high。
-  - 未知效果、身份覆盖、非法参数或越权直接拒绝，不由审核模型补授权。
+  - 冻结目录查询和所属回放中已经校验的读取、定位、临时 shader 调试与受控新文件输出属于例行操作。Auto-review 记录规则决定。
+  - 建立 shader replacement 须通过宿主的可逆干预检查。撤销须匹配当前租约、回放与实验中签名回执记载的未撤回替换。
+  - 未知效果、身份覆盖、非法参数或越权直接拒绝。受保护路径、已有文件覆盖及显式 user floor 需要人工批准，即使是 Auto-review 或 Full access。
+  - 原生输出默认只发布新文件。工具支持覆盖时，已有的显式普通文件目标逐文件批准，目录授权不包含子文件覆盖。只支持新建的目标在审批前发现重名就返回换名提示，执行时再核对。`rd.session.observe` 使用新的 PNG 路径，`rd.shader.edit_and_replace` 的可选 `output_dir` 由宿主独占创建。发布时遇到后来出现的同名文件或多格式输出冲突，保留原件。
   - 实际执行再次验证，保留串行、取消、恢复及签名证据合同。
 - 普通 shell 的例行/允许前缀必须覆盖每个静态简单子命令；用户允许 `git status` 不授权后续 `git reset --hard`。
   - shell 里的 git 不属于例行命令：仓库配置可以指定 git 运行的程序。
@@ -196,27 +200,27 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 ### 自动审查
 
-准入决定发生在人在场的时候：用户批准计划时，就决定了调查和其中的干预要不要做。之后每次动作只做宿主的确定性检查，模型只处理检查覆盖不到的语义余量，上下文小而稳定。
+用户批准计划时确定调查目标与结构化干预范围。宿主在实际调用时校验权限；独立 Verifier 核对调查证据。模型权限审核只处理任意宿主命令与代码的权限。
 
 | 关口 | 回答的问题 | 依据 |
 |---|---|---|
 | 计划批准（人） | 这次调查和其中的干预要不要做 | 计划正文与授权清单 |
-| 准入（规则为主，模型处理余量） | 这个具体动作是否在已批准授权内且可逆 | 宿主核验的结构化事实（文本） |
+| 原生准入（宿主） | 具体回放动作是否合规、范围是否受控 | 冻结操作合同、归属、路径与宿主回执 |
+| 宿主命令审核（Auto-review） | 此次 shell 命令或 Python 的宿主影响是否符合用户意图 | 实际命令或代码、明确用户消息与宿主上下文 |
 | 独立审查员 | 证据是否支撑结论 | 原始证据，含图像 |
 
-**决定链**（`src/main/agent-runtime/permissions/PermissionAdmission.ts`）只在决策为 `auto_review` 时运行，决策格与 floor 不变：
+**决定链**（`src/main/agent-runtime/permissions/PermissionAdmission.ts`）使用当前权限模式和策略下限：
 
 1. 本回合同一动作（工具名与参数 sha256）此前被拒且事实未变，或曾被人工拒绝：按规则拒绝，不再送审。
-2. 没有领域适配器认得的动作：已验证的低风险动作按规则批准，其余送模型。
-3. 任一事实不成立：按规则拒绝，并指名不成立的检查项。宿主核实不了的事实也算不成立，因为只看文本的模型同样核实不了宿主状态，所以这类事实从不送模型。
-4. 授权覆盖且全部事实成立：按规则批准。
-5. 授权未覆盖的动作送模型判断语义余量，事实随动作一起提交。
+2. 任何宿主硬检查失败都按规则拒绝，指出失败项。显式 user floor 和宿主敏感路径仍需要单次人工批准。
+3. 冻结目录中可例行执行的原生动作和已获结构化授权的可逆干预，经规则核验即可执行。获批计划缺相应授权或固定目标不匹配时直接拒绝，修订须重新批准。无计划的直接干预也须通过宿主的可逆检查，并按当前权限模式处理。Default、Auto-review、Custom 逐次询问用户，Full access 仍受显式策略下限和路径保护约束。
+4. 任意宿主命令或代码在需要自动审核时送模型；其余没有规则许可的动作需要人工批准。
 
 检查项是封闭枚举（`src/shared/constants/admissionChecks.ts`），每项带补救方：`agent` 是 Agent 能补上的事实，`host-or-user` 是宿主或用户的前置条件。拒绝以结构化工具结果返回：`AUTO_REVIEW_DENIED`、每个检查项及其补救方、出口（人工批准或调整权限模式）。
 
 | 检查项 | 含义 | 补救方 |
 |---|---|---|
-| `authorized` | 计划授权该动作 | host-or-user |
+| `authorized` | 用户授权该动作，包括有效的结构化计划授权 | host-or-user |
 | `target-matches` | 目标与授权一致 | host-or-user |
 | `effects-bounded` | 效果在授权范围内 | host-or-user |
 | `identity-current` | 现场身份有效、独占 owning 回放 | host-or-user |
@@ -237,41 +241,25 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - 可逆干预（如 shader 替换）：
   - 本回合独占 owning 回放；同一 experimentId 在当前回放上有已签名的基线测量；操作合同声明源 hash 参数时，修改须绑定所替换源的 hash；冻结目录有可用回滚覆盖该效果。
   - 授权项覆盖时，另查效果不超出授权、批准之后已签名的干预回执数低于上限，以及 `rollback-before-next` 下上一次修改已撤回。
-  - 没有授权项、或授权项针对另一个目标的同一操作，记为授权未覆盖并送模型判断：计划不可能事先知道调查会落到哪一个 draw。
-- 带受保护路径输入的原生操作不由适配器判定，按原审核路径处理。
+  - 目标在执行中才定位时，`targetCondition` 用人话描述要找的对象，调查步骤列首选查法和等价路径。宿主按结构化目标字段、回放归属、效果、次数及撤回条件准入。General 在用户指定的限制内选择查法，Verifier 核对证据能否定位这个对象。替换作用于此次回放中使用同一 shader 资源的绘制。
 
 **计划授权清单**：`plan_artifact.authorizations` 逐项声明冻结目录中的 intervention 操作、目标（`eventId`／`stage`／`shaderId`，各须等于动作参数）、效果类别、可逆性要求（`rollback-available` 或 `rollback-before-next`）和授权次数上限（1–16；是被授权的效果实例数，不是阶段配额）。
 
-- 计划门逐项核对它不超过静态策略：每个声明的执行目标都是 `full` 天花板；policy 不拒绝原生操作，也不对其设 user floor；操作在冻结目录中、是 replay 范围的 intervention 且能力可用；授权的效果覆盖它的全部非例行效果；有可用回滚；目标字段是该操作的合法参数；计划同时声明 `captureScope`。任一不满足即以 `PLAN_AUTHORIZATION_INVALID` 拒绝整份计划并说明原因。
+- 计划门逐项核对它不超过静态策略：每个声明的执行目标都是 `full` 天花板；policy 允许原生操作；操作在冻结目录中、是 replay 范围的 intervention 且能力可用；授权的效果覆盖它的全部非例行效果；有可用回滚；目标字段是该操作的合法参数；计划同时声明 `captureScope`。任一不满足即以 `PLAN_AUTHORIZATION_INVALID` 拒绝整份计划并说明原因。若策略要求人工，仍按具体调用批准。
 - 授权项写入宿主生成的调查合同附录，随计划 hash 冻结；修订计划会清除 offer，授权随之失效。计数由宿主从持久的签名回执推导。
-- 授权只收窄自动审查可以直接放行的范围，不抬高 profile 天花板、policy、权限模式或工具元数据；Default 下仍逐次询问。计划门与计划阅读器用人话列出授权项，目录名与标识不上界面。
+- 计划授权在既有 profile、policy 与权限模式内生效，Default 复用已批准的结构化授权。计划门与计划阅读器列出次数、撤回办法和现场定位说明。
+- 使用回放的 Debugger 计划在提交时提出可逆干预，或把此次只读的具体依据写入用户可见的计划。尚待定位的目标可用现场选择条件表达。提交计划本身只供审阅，用户批准后执行。
 
-**模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求，没有 Agent 身份、Task 或 RDC lease。
+**模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求。
 
-- 规则只判断动作与已批准授权一致且可逆：已批准计划的前提采信，不重新验证；输入只有文本和截断摘录，不得因看不到图像或完整反汇编而拒绝；宿主事实是权威。
-- 判决是严格封闭的 `{ verdict: allow | deny | undecidable, failedChecks, reason }`：allow 不列检查项，deny 与 undecidable 至少列一项；reason 写给用户，不含 ID、哈希或 URI。界面以本地化的检查项呈现拒绝，模型原文只进原始回执。
-- 原生动作同时传递已验证的冻结操作合同（说明、完整 input schema、路径参数及前置条件），审核据此解释参数语义，不从字段名猜测；合同不建立用户授权，也不替代执行校验。
+- 判断实际命令或 Python 的文件、网络与进程影响是否有用户授权、是否受控。影响依赖未见的脚本内容或 shell 未冻结的工作目录时，可判为无法决定。
+- 判决是严格封闭的 `{ verdict: allow | deny | undecidable, failedChecks, reason }`。`allow` 不列检查项，其它结论至少列一项，模型只可使用 `authorized` 和 `effects-bounded`。理由写给用户，说明具体动作和限制。
 
 **无法判断**：判决为 `undecidable` 时弹一张人工批准卡，说明审核无法确认的检查项，绑定本次调用、单次有效。人工拒绝即终局，同一动作在本回合不再送审，也不再弹卡。任何情形都不切换到 Full access，也不改动权限模式。审计分两阶段：自动审查记录 `verdict: undecidable`，人工决定记录 `escalatedFrom: auto-review`。
 
 **审核模型与路由**：模型取 Settings → Agents 的「自动审查模型」（`agentModels.review`），逐字段回落到默认模型，见 [`../product/agent-manifest-models.md`](../product/agent-manifest-models.md)。路由、RequestPlan 与推理合同在 prepareTurn 随回合冻结（`src/main/agent-runtime/permissions/PermissionReviewRoute.ts`）；每次审核按该路由的 provider 单独租用凭据并在请求结束后释放，与回合同一 provider 时复用回合凭据。路由不可用或凭据租用失败以 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE` 拒绝，从不回落到回合模型。
 
-**输入与缓存**：稳定前缀在前，即规则段和授权段（真实 user 消息、经 hash 核验的已批准计划及其授权清单）；单个动作的载荷在后（待审动作、操作事实与准入事实、当前隔离 slot 的有界工具观察）。同一计划下不同动作的前缀逐字节相同；审核以独立的缓存亲和（`<session>#permission-review`）写入 prompt cache，不触及对话缓存。
-
-- 历史原生回执须先由主进程校验签名、hash 和归属，保留原 context/time；持久记录仅证明 bytes/schema/存在，不把其正文或 intent 自述升级为执行证明。
-- 敏感文件观察不进入审核，凭据型动作在发送前拒绝；模型的工具参数和授权自述均不是用户许可。
-- 父执行历史不泄露给隔离子执行。
-
-工具观察最多保留 16 种不同实际调用的最后结果，以工具名和实际调用参数区分；只有相同调用可替代旧观察，不把不同文件、审计选择器或目录目标合并。
-
-- 其中最多 8 条优先保留当前动作明确引用或实际参数键值相同的既有成功观察，再用最近观察填满；不读取其它执行历史或现场，不按领域判断重要性。
-- 参数只整理观察，不提供授权，也不将失败调用变成成功证明。
-- 实际调用参数、主进程身份、调用回执元数据分别有界传递，避免正文前缀挤掉身份；截断附原始长度与 hash。
-- JSON 先结构化脱敏，受保护文件正文省略。
-- 文件审计的实际差异与原生结果正文随观察传递，不能仅有调用参数却声称已提供结果。
-- 该投影不推断前置条件、不重读现场、不赋予记录正文执行证明。
-
-待审命令字面引用的文件，其同执行槽成功 `read_file` 观察优先保留并以 8192 字符为正文上限；超限仍明确截断，受保护路径与凭据脱敏规则不变。读取是历史观察，不证明文件当前字节，也不构成执行授权。
+**输入与缓存**：规则与当前会话分支中真实用户消息构成稳定前缀，随后是实际命令或 Python 和已知的工作区边界。计划交接、模型和派生文本、原生结果、工具历史、实验回执、文件差异及其他调查材料没有进入审核。子执行不继承父级消息授权。用户文案脱敏；待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
 
 每个待审批调用最多一次模型审核，30 秒上限；输入最多 32768 估算 tokens，并服从审核路由的更紧输入预算及扣除 1024 输出预留后的窗口；输出最多 1024 tokens。超限、缺路由、服务失败、非法响应、超时、取消或过期 generation 均拒绝并保留原因；不重试、不静默 fallback、不自动重启 Turn。明确的 user policy floor 仍人工审批，deny 仍不可覆写。
 
@@ -313,7 +301,7 @@ shell 的 command 与 rdc 互斥；ToolValidator oneOf/not 与执行入口双重
 - 模型不可传 capture/replay/context identity。
 - 操作权限按冻结 catalog 的 scope、effects、前置条件、参数和路径声明校验，不按命名空间授权。
 - 未知操作或影响 fail-closed；生命周期、remote、全局配置、窗口及销毁仍由应用专门入口管理。
-- 回放生命周期自动审查接收主进程定义的操作目标和效果；当前权限模式、审批下限及执行时的归属检查仍然适用。
+- 回放生命周期按主进程定义的操作目标和效果确定性准入；当前权限模式、审批下限及执行时的归属检查仍然适用。
 - Skill 仅提供知识，不能扩权。
 
 执行回执仅由主进程在真实原生成功调用后签名，key 在 safeStorage；模型提交的 result JSON、普通 shell 输出或 artifact hash 本身不具备 provenance。签名校验与 SessionArtifactResolver 所有权/hash 同时成立才可引用。实验关闭和新完成必须满足五阶段真实调用与同 replacement 的回滚；每份回执都带 daemon／worker 进程身份。详见 docs/architecture/rdc-runtime.md。
@@ -341,7 +329,7 @@ Agent 只绑定同安装捆绑 Python（按宿主布局，见 docs/architecture/
 
 ### 自动审查展示
 
-自动审查以主进程 reviewer=auto_review 识别，只在 Work Process 展示规则/独立审核及真实结论，不是人工待回答请求。审核无法判断时转交的人工批准带 `escalatedFrom`：Work Process 显示「自动审查无法判断 · 询问你」，Composer 的批准卡说明审核无法确认的检查项。Composer 只提供真实人工请求的批准入口，混合请求分别结算，不改变人工 policy floor。审核来源不从命令文本、风险或 ID 格式推测。
+自动审查以主进程 reviewer=auto_review 识别。审核无法判断时转交的人工批准带 `escalatedFrom`，Work Process 显示「自动审查无法判断 · 询问你」，Composer 展示审查员给出的具体理由和未确认的检查项。人工拒绝后，General 收到该理由和拒绝结果。原生人工批准卡显示具体 RDC 操作，真实人工请求逐次结算。审核来源由主进程标记。
 
 ## 会话 Remote 自动准备
 

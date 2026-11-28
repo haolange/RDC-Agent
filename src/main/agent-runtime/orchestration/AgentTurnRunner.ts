@@ -339,7 +339,8 @@ export class AgentTurnRunner {
     const { preparedRuntime, turnHandle, executionScopeId } = run;
     turnHandle.requiresApprovedGoalClosure = Boolean(preparedRuntime.approvedExecution);
     const approvedGoalContinuation = createApprovedGoalContinuation(turnHandle, executionScopeId);
-    turnHandle.reviewCompletionDeclaration = (declaration) => approvedGoalContinuation.reviewDeclaration(declaration);
+    turnHandle.reviewCompletionDeclaration = (declaration) =>
+      approvedGoalContinuation.reviewDeclaration(declaration, preparedRuntime.approvedExecution);
     turnHandle.requiresApprovedCaptureScope = Boolean(
       preparedRuntime.approvedExecution?.investigation && !preparedRuntime.approvedExecution.investigation.captureScope,
     );
@@ -564,7 +565,7 @@ export class AgentTurnRunner {
         evidenceRefs: turnHandle.completionDeclaration?.evidenceRefs,
         budgetEvidence: completionBudgetEvidence(turnHandle),
       };
-      this.deps.validateCompletion(completionInput);
+      await this.deps.validateCompletion(completionInput);
       if (turnHandle.captureControl) {
         let restored = false;
         try {

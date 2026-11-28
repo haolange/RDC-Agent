@@ -13,7 +13,6 @@ import type { AdmissionRoute } from './PermissionAdmission';
 import type { AgentRole } from '@shared/types/agent';
 import type { ToolApprovalEscalation } from '@shared/constants/admissionChecks';
 import type { AgentApprovalEventPayload, AgentEvent } from '@shared/types/agentRuntime';
-import type { AgentTool } from '../agent/AgentTool';
 
 export interface ToolApprovalRequestInput {
   agentId: AgentRole;
@@ -114,11 +113,10 @@ export class AgentToolApprovalRequestService {
 
   async autoReview(
     input: ToolApprovalRequestInput & {
-      /** The admission decision: settled by host rule, or left to the model with the host facts attached. */
+      /** The admission decision: settled by host rule or routed to the model for a host command. */
       route: AdmissionRoute;
       action?: PermissionReviewAction;
       reviewer?: PermissionReviewer;
-      tool?: Pick<AgentTool, 'spec'>;
     },
   ): Promise<AutoReviewOutcome> {
     const reviewMethod = input.route.route;
@@ -155,7 +153,7 @@ export class AgentToolApprovalRequestService {
       } else {
         if (!input.reviewer || !input.action)
           throw new PermissionReviewError('PERMISSION_REVIEW_UNAVAILABLE', 'no frozen reviewer is available.');
-        const result = await awaitReview(input.reviewer(input.action, input.signal, input.tool), input.signal);
+        const result = await awaitReview(input.reviewer(input.action, input.signal), input.signal);
         // Only the strict verdict crosses this boundary; route/failure metadata belongs to the host.
         verdict = { verdict: result.verdict, failedChecks: [...result.failedChecks], reason: result.reason };
       }

@@ -28,12 +28,17 @@ const turn = () =>
     approved: null,
     captureReadiness: () => null,
   });
-function flow(reviewer: PermissionReviewer, admission = turn(), onEvent: (event: AgentEvent) => void = () => {}) {
+function flow(
+  reviewer: PermissionReviewer,
+  admission = turn(),
+  onEvent: (event: AgentEvent) => void = () => {},
+  mode: RuntimePermissionState['mode'] = 'auto-review',
+) {
   return authorizeToolPermission(
     {
       decision: {
-        toolCall: { type: 'toolCall', id: 'call', name: 'admission-flow', arguments: { change: 1 } },
-        tool: { spec: {} },
+        toolCall: { type: 'toolCall', id: 'call', name: 'admission-flow', arguments: { command: 'git status' } },
+        tool: { spec: { shellCommand: 'command' } },
       },
       approval: {
         agentId: 'general',
@@ -47,7 +52,7 @@ function flow(reviewer: PermissionReviewer, admission = turn(), onEvent: (event:
       review: { reviewPermission: reviewer, admission },
       assertLive: vi.fn(),
     } as unknown as Parameters<typeof authorizeToolPermission>[0],
-    {} as RuntimePermissionState,
+    { mode, revision: 1 },
     new AbortController().signal,
   );
 }
@@ -75,6 +80,75 @@ describe('auto-review admission', () => {
     );
   });
 
+  it.each(['default', 'auto-review'] as const)(
+    'rechecks a granted operation under the execution claim in %s',
+    async (mode) => {
+      evaluate.mockReturnValue({
+        action: 'auto_review',
+        operation: 'rd.example.change',
+        requiresHostChecks: true,
+        risk: 'medium',
+        temporaryPathRoots: [],
+      });
+      assessment = {
+        coverage: 'covered',
+        facts: [{ check: 'instances-remaining', state: 'holds', basis: 'One remaining.' }],
+      };
+      const reviewer = vi.fn<PermissionReviewer>();
+      const permit = await flow(reviewer, turn(), undefined, mode);
+      expect(permit.recheckHostFacts).toBeTypeOf('function');
+      expect(permit.recheckHostFacts).not.toThrow();
+      assessment.facts[0] = {
+        check: 'instances-remaining',
+        state: 'fails',
+        basis: 'The previous call spent the grant.',
+      };
+      expect(permit.recheckHostFacts).toThrow('The previous call spent the grant.');
+      expect(reviewer).not.toHaveBeenCalled();
+      expect(audit.record).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tool: 'rd.example.change', approved: false }),
+      );
+    },
+  );
+
+  it('preserves a user floor on the actual operation and refuses an unmet guard before a card can be answered', async () => {
+    evaluate.mockReturnValue({
+      action: 'ask_user',
+      operation: 'rd.example.change',
+      requiresHostChecks: true,
+      risk: 'high',
+      temporaryPathRoots: [],
+      reason: 'Confirm stage=ps.',
+    });
+    const cards: AgentEvent[] = [];
+    let approved = true;
+    const answer = (event: AgentEvent) => {
+      if (event.type !== 'approval.requested') return;
+      cards.push(event);
+      const payload = event.payload as { approvalId: string };
+      queueMicrotask(() =>
+        agentToolApprovalRequestService.answer({
+          sessionId: 'session',
+          turnId: 'turn',
+          approvalId: payload.approvalId,
+          approved,
+        }),
+      );
+    };
+    assessment = {
+      coverage: 'covered',
+      facts: [{ check: 'target-matches', state: 'holds', basis: 'Matching target.' }],
+    };
+    await flow(vi.fn(), turn(), answer);
+    expect(cards[0]?.payload).toMatchObject({ toolName: 'rd.example.change', reason: 'Confirm stage=ps.' });
+    approved = false;
+    await expect(flow(vi.fn(), turn(), answer)).rejects.toThrow('User denied this tool call. Confirm stage=ps.');
+    expect(audit.record).toHaveBeenLastCalledWith(expect.objectContaining({ decidedBy: 'user', approved: false }));
+    assessment.facts[0] = { check: 'prior-reverted', state: 'fails', basis: 'Revert the earlier change first.' };
+    await expect(flow(vi.fn(), turn(), answer)).rejects.toThrow('Revert the earlier change first.');
+    expect(cards).toHaveLength(2);
+  });
+
   it('refuses a failing host fact by rule and names it, with no model request', async () => {
     assessment = {
       coverage: 'covered',
@@ -95,7 +169,7 @@ describe('auto-review admission', () => {
     );
   });
 
-  it('gives the model the host facts of an uncovered action and does not resample an unchanged refusal', async () => {
+  it('limits a host program review to its workspace and does not resample an unchanged refusal', async () => {
     assessment = { coverage: 'uncovered', facts: [{ check: 'identity-current', state: 'holds', basis: 'Held.' }] };
     const reviewer = vi.fn<PermissionReviewer>(async () => ({
       verdict: 'deny',
@@ -104,7 +178,7 @@ describe('auto-review admission', () => {
     }));
     const admission = turn();
     await expect(flow(reviewer, admission)).rejects.toBeInstanceOf(ToolPermissionDenied);
-    expect(reviewer.mock.calls[0]?.[0].facts).toMatchObject({ hostChecks: assessment.facts });
+    expect(reviewer.mock.calls[0]?.[0].facts).toEqual({ workspaceRoot: null });
     await expect(flow(reviewer, admission)).rejects.toBeInstanceOf(ToolPermissionDenied);
     expect(reviewer).toHaveBeenCalledOnce();
   });
@@ -138,6 +212,7 @@ describe('auto-review admission', () => {
       await expect(flow(undecidable, turn(), answering(true, cards))).resolves.toMatchObject({ action: 'auto_review' });
       expect(cards).toHaveLength(1);
       expect(cards[0]?.payload).toMatchObject({
+        reason: 'The baseline cannot be established from text.',
         escalatedFrom: { reviewer: 'auto_review', reviewMethod: 'model', failedChecks: ['baseline-recorded'] },
       });
       expect(audit.record.mock.calls.map(([record]) => [record.decidedBy, record.verdict])).toEqual([
@@ -150,7 +225,9 @@ describe('auto-review admission', () => {
     it("keeps the user's refusal final: the same call is refused again without another card or review", async () => {
       const cards: AgentEvent[] = [];
       const admission = turn();
-      await expect(flow(undecidable, admission, answering(false, cards))).rejects.toBeInstanceOf(ToolPermissionDenied);
+      await expect(flow(undecidable, admission, answering(false, cards))).rejects.toThrow(
+        'User denied this tool call. The baseline cannot be established from text.',
+      );
       assessment = { coverage: 'uncovered', facts: [{ check: 'source-bound', state: 'holds', basis: 'Changed.' }] };
       await expect(flow(undecidable, admission, answering(true, cards))).rejects.toBeInstanceOf(ToolPermissionDenied);
       expect(cards).toHaveLength(1);

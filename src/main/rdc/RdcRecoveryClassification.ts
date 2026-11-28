@@ -49,7 +49,8 @@ const unexplained = (reason: string): RdcRecoveryClassification => ({
  * - keep: the verified daemon and worker are alive and the replay session is live without `requires_restart`.
  * - rebuild: the verified daemon is alive, and every worker change since the verified worker is explained by an exit
  *   receipt (a `worker_lifecycle` exit with `exit_confirmed`, or the session's `worker_exit`) of exactly that worker
- *   (pid + start_generation); the replay session is waiting for a restart.
+ *   (pid + start_generation); the replay session is waiting for a restart. A fatal controller on the same verified
+ *   processes can also require a new replay without any worker exit.
  * - rebuild, daemon side: the verified daemon does not answer (or another one does) and both verified processes
  *   have exited (`daemon-exited`), or it does not answer, is still running and was started by this application,
  *   which then stops it before rebuilding (`daemon-stopped`).
@@ -62,6 +63,9 @@ export function classifyRecovery(input: {
   verified: RdcProcessIdentity;
   replaySessionId: string;
   status: RdcContextStatus;
+  /** First native error recorded by main on this lease. A controller can fail while its worker remains healthy. */
+  faultCode?: string;
+  verifiedCaptureFileId?: string;
   deviceActionPending: boolean;
   budget: { attempts: number; limit: number } | null;
   /** The verified daemon and worker are both gone, probed by pid and birth. */
@@ -95,7 +99,17 @@ export function classifyRecovery(input: {
   if (!chain.length) {
     if (session.is_live && !session.recovery.requires_restart)
       return { decision: 'keep', reason: 'verified-processes-live' };
-    // The verified worker still runs, so only a confirmed exit of an earlier worker can explain the lost replay.
+    if (
+      input.faultCode === 'replay_fatal_error' &&
+      session.recovery.requires_restart &&
+      !exit &&
+      !!input.verifiedCaptureFileId &&
+      status.current_session_id === session.session_id &&
+      status.current_capture_file_id === input.verifiedCaptureFileId &&
+      session.capture_file_id === input.verifiedCaptureFileId
+    )
+      return { decision: 'rebuild', reason: 'replay-requires-restart', lost: { workers: [] } };
+    // A confirmed exit of an earlier worker can also explain why this replay needs to reopen.
     if (
       session.recovery.requires_restart &&
       exit &&

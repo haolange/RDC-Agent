@@ -126,8 +126,29 @@ describe('hash-bound read_file audit', () => {
       context,
     );
     expect(result.details).toMatchObject({
-      comparison: { bytesEqual: false, text: { equal: false, truncated: true } },
+      comparison: { bytesEqual: false, text: { equal: false, truncated: true, unifiedHunk: undefined } },
     });
+  });
+
+  it.each([
+    ['first\r\n  old\r\nlast', 'first\n  new\nlast', '@@ -1,2 +1,2 @@\n first\n-  old\n+  new\n'],
+    ['', 'one\n', '@@ -0,0 +1,1 @@\n+one\n'],
+    ['one\n', '', '@@ -1,1 +0,0 @@\n-one\n'],
+    ['one\n', 'one\n\n', '@@ -1,1 +1,2 @@\n one\n+\n'],
+    ['first\nold', 'first\nnew', undefined],
+  ] as const)('returns only a complete bounded patch for %j to %j', async (left, right, expected) => {
+    const { context } = await fixture(left, right);
+    const result = await audit(
+      {
+        path: 'a.bin',
+        mode: 'audit',
+        expectedHash: hash(left),
+        compareWith: { path: 'b.bin', expectedHash: hash(right) },
+        textComparison: true,
+      },
+      context,
+    );
+    expect(result.details).toMatchObject({ comparison: { text: { unifiedHunk: expected } } });
   });
 
   it('rejects either changed input, missing expected hash and ambiguous paging', async () => {
