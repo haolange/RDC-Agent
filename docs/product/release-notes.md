@@ -1,4 +1,4 @@
-# RDC-Agent 0.6.0-rc.9
+# RDC-Agent 0.6.0-rc.10
 
 **Windows x64 · 未签名预发布 / Unsigned prerelease**
 

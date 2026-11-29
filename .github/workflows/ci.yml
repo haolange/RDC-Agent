@@ -1,4 +1,6 @@
 name: CI
+env:
+  RDC_AGENT_RELEASE_CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc') && 'prerelease' || '' }}
 
 on:
   push:
