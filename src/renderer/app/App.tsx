@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { DebuggerPage } from '../features/transcript/DebuggerPage';
 import { UserMenu } from '../shell/UserMenu';
 import { TitleBar } from '../shell/TitleBar';
-import { SettingsModal } from '../features/settings/SettingsModal';
 import { KnowledgeCenterModal } from '../features/knowledge/KnowledgeCenterModal';
 import { useComposer } from '../features/composer/useComposer';
 import { AppShell } from '../shell/AppShell';
@@ -26,6 +25,22 @@ import { AppProviders } from './AppProviders';
 import { NotificationToast } from './NotificationToast';
 import { CommandPaletteController } from './CommandPaletteController';
 import type { ResolvedTheme } from '@shared/types/settings';
+
+const SettingsModal = lazy(() =>
+  import('../features/settings/SettingsModal').then((module) => ({ default: module.SettingsModal })),
+);
+
+function SettingsOverlay(props: React.ComponentProps<typeof SettingsModal>) {
+  const [visited, setVisited] = useState(false);
+  useEffect(() => {
+    if (props.open) setVisited(true);
+  }, [props.open]);
+  return props.open || visited ? (
+    <Suspense fallback={null}>
+      <SettingsModal {...props} />
+    </Suspense>
+  ) : null;
+}
 
 const App: React.FC = () => {
   const { t } = useI18n();
@@ -241,7 +256,7 @@ const App: React.FC = () => {
               }}
             />
 
-            <SettingsModal open={settingsModalOpen} settings={settings} onClose={closeSettingsModal} />
+            <SettingsOverlay open={settingsModalOpen} settings={settings} onClose={closeSettingsModal} />
 
             <KnowledgeCenterModal open={knowledgeCenterOpen} onClose={() => setKnowledgeCenterOpen(false)} />
 
