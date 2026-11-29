@@ -21,14 +21,14 @@
 
 .settings-modal-close {
   flex: none;
-  width: var(--control-height-lg);
-  height: var(--control-height-lg);
+  width: var(--control-height-md);
+  height: var(--control-height-md);
   min-height: 0;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--control-radius);
   background: transparent;
   color: var(--token-text-secondary);
   cursor: pointer;
