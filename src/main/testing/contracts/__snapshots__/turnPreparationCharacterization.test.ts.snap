@@ -2225,7 +2225,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
+      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2439,7 +2439,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
+      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2652,7 +2652,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
+      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2865,7 +2865,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
+      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3082,7 +3082,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f493392d1e4a63f31eff6d7fe9b66cb6d57bf2f33377bec62b3d1719ae2708d8",
+      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
     },
     "profileSkills": [
       "execution-orchestrator",

@@ -101,7 +101,7 @@ Report 由 Report Writer 从合格的 Claim 与 Evidence 整理而成，不升�
 
 首次启动不弹引导对话框：空工作台列出仍缺的准备项（RDC 工具、模型服务、项目），每项直达对应设置，全部完成后清单消失；标题栏的「?」随时重开这份清单。自行配置 Provider/Model 和项目即可使用 General，未配置 RDC 不影响 General。
 
-当前源码版本 **0.6.0-rc.8 按未签名预发布通道交付**；可下载版本以 [Releases](https://github.com/haolange/RDC-Agent/releases) 为准。Windows 可能提示未知发布者，受管理电脑可能阻止运行。仅从本仓库 Releases 下载并核对 SHA-256；不要关闭安全防护。稳定正式版仍保留签名要求。
+当前源码版本 **0.6.0-rc.9 按未签名预发布通道交付**；可下载版本以 [Releases](https://github.com/haolange/RDC-Agent/releases) 为准。Windows 可能提示未知发布者，受管理电脑可能阻止运行。仅从本仓库 Releases 下载并核对 SHA-256；不要关闭安全防护。稳定正式版仍保留签名要求。
 
 RDC 调查另从 [RDC-Tool Releases](https://github.com/haolange/RDC-Tool/releases) 下载自包含 zip，解压后在 Settings → Tools 检测安装或选择目录，再验证并应用：
 

@@ -382,5 +382,4 @@ jobs:
         run: |
           $assets = @(Get-ChildItem release -File | Where-Object { $_.Name -match '\.(exe|zip)$' } | ForEach-Object { $_.FullName })
           $assets += 'release/SHA256SUMS.txt', 'release/sbom.cdx.json', 'release/sbom.cdx.json.sha256'
-          $notes = "Unsigned prerelease. Windows SmartScreen warns before the first start; verify the download against SHA256SUMS.txt. The SBOM lists every bundled dependency."
-          gh release create "${{ github.ref_name }}" @assets --prerelease --title "RDC-Agent ${{ github.ref_name }}" --notes $notes
+          gh release create "${{ github.ref_name }}" @assets --prerelease --title "RDC-Agent ${{ github.ref_name }}" --notes-file docs/product/release-notes.md

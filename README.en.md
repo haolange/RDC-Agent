@@ -95,7 +95,7 @@ The release surface is **Windows-only**; the source runs on Windows and Linux (x
 
 ## Download and first use
 
-Windows releases provide an NSIS installer (`*-setup.exe`) and a portable zip. Extract the whole zip before running `RdcAgent.exe`; Node.js and pnpm are only needed for source development. Source version **0.6.0-rc.8 targets the unsigned prerelease channel**; see [Releases](https://github.com/haolange/RDC-Agent/releases) for available downloads. Windows may warn about an unknown publisher or block execution under managed security policies. Download only from this repository and verify SHA-256; do not disable security protections. Stable releases still require signing.
+Windows releases provide an NSIS installer (`*-setup.exe`) and a portable zip. Extract the whole zip before running `RdcAgent.exe`; Node.js and pnpm are only needed for source development. Source version **0.6.0-rc.9 targets the unsigned prerelease channel**; see [Releases](https://github.com/haolange/RDC-Agent/releases) for available downloads. Windows may warn about an unknown publisher or block execution under managed security policies. Download only from this repository and verify SHA-256; do not disable security protections. Stable releases still require signing.
 
 First launch opens no guide dialog: the empty workbench lists the setup steps still missing (RDC tool, model service, project), each step links straight to its setting, and the list disappears once everything is done. The title bar's question mark reopens the same list at any time. Configure your own provider/API key and model in Settings to use General; General works without RDC.
 
