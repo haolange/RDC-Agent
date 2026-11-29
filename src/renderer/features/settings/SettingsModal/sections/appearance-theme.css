@@ -36,6 +36,10 @@
   margin-top: var(--space-4);
 }
 
+.appearance-chrome-card .color-field-hex.input {
+  width: 100%;
+}
+
 .appearance-preset-picker,
 .appearance-text-field,
 .appearance-contrast-field {
