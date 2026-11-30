@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/transcript_feature/subagent_delegation_plan
+title: 子代理委派任务转录与呈现
+scope:
+    - src/renderer/features/transcript/SubagentRow.tsx
+    - src/renderer/features/transcript/SubagentCallDetails.tsx
+    - src/renderer/features/transcript/SubagentProgressDots.tsx
+    - src/renderer/features/transcript/DelegatedToolReceipt.tsx
+    - src/renderer/features/transcript/DelegationBody.tsx
+    - src/renderer/features/transcript/DelegationTaskDocument.tsx
+    - src/renderer/features/transcript/HandoffSuggestionRow.tsx
+    - src/renderer/features/transcript/useDelegationContent.ts
+    - src/renderer/features/transcript/useDelegationTrace.ts
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b02a5ce3-9773-47f0-a343-e2026859bcb1
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 2c6ebfbd-3205-405b-999d-0237f8548857
+        title: 子代理委派任务转录与呈现
+    coding_conventions:
+        id: 4672d402-b4b2-400f-b1fe-7a12c4f7d08d
+        title: 子代理委派任务转录与呈现
+    overview:
+        id: 47fc53d8-c33a-4eea-aeb5-d4e14289299b
+        title: 子代理委派任务转录与呈现
+    tech_stack:
+        id: e536b43d-95b7-4401-b388-74da70df7cc8
+        title: 子代理委派任务转录与呈现

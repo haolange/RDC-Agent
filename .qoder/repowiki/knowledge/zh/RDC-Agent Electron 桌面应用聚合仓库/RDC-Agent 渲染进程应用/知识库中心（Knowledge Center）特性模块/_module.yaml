@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer_app/knowledge_feature
+title: 知识库中心（Knowledge Center）特性模块
+scope:
+    - src/renderer/features/knowledge/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: fc3267ee-2e4c-4a08-806b-08ce175ba8fa
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: 1939c941-3def-483e-a193-1d595253e078
+        title: 知识库中心（Knowledge Center）特性模块
+    coding_conventions:
+        id: a3606c7f-8acd-4fc0-af26-9c4a7fbcbb81
+        title: 知识库中心（Knowledge Center）特性模块
+    overview:
+        id: c9c138f8-08c7-47fc-acb0-62843668694e
+        title: 知识库中心（Knowledge Center）特性模块
+    tech_stack:
+        id: cd30ef4f-b201-4c3a-85cd-cb7ede8fe417
+        title: 知识库中心（Knowledge Center）特性模块

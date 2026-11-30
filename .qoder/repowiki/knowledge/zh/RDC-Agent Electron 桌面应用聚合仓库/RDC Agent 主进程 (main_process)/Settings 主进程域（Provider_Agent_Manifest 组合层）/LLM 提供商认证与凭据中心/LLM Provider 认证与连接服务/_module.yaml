@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/settings/provider_auth/core_connection_services
+title: LLM Provider 认证与连接服务
+scope:
+    - src/main/settings/provider-auth/
+    - src/main/settings/provider-auth/oauth/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/browser_app_bridge
+      reason: provider_auth/core_connection_services 使用 browser_app_bridge 的本地 HTTP server 作为 OAuth 回调端点。
+    - path: renderer_app/settings_feature
+      reason: settings_feature 打开 Providers 设置页通过 rdcIpc.invoke('providers/connect/*') 调用 core_connection_services 的 OAuth 登录与凭据刷新流程。
+kk_module_id: c4df5a2b-837d-4a48-90ae-45717ff6b3ca
+kk_cards:
+    architecture_design:
+        id: 4a9d547d-2717-4e1c-998c-7f6d492a54ee
+        title: LLM Provider 认证与连接服务
+    coding_conventions:
+        id: 6c8b3c51-be73-4c0d-b2c1-a1b1850de3ed
+        title: LLM Provider 认证与连接服务
+    overview:
+        id: 978fe4df-2b69-4568-90d1-aa46d9d2ebb1
+        title: LLM Provider 认证与连接服务
+    tech_stack:
+        id: 2b157f73-7437-42d7-b3a0-7afacebaa6e2
+        title: LLM Provider 认证与连接服务

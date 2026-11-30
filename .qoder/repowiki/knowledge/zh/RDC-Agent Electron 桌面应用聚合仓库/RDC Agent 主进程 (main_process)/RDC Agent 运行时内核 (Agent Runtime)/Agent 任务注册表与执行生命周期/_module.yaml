@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/agent_runtime/tasks
+title: Agent 任务注册表与执行生命周期
+scope:
+    - src/main/agent-runtime/tasks/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 532f5317-72a0-4c1d-a509-5bd91deecaff
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 674b7451-5a61-4065-a99a-bc8a8a72b6cd
+        title: Agent 任务注册表与执行生命周期
+    coding_conventions:
+        id: aba1783c-d1db-4a56-be55-a7acff25822b
+        title: Agent 任务注册表与执行生命周期
+    overview:
+        id: 25993645-397a-4e05-8d77-5ab48f303f17
+        title: Agent 任务注册表与执行生命周期
+    tech_stack:
+        id: da93c02e-90d0-4961-85f5-0618bf4bc861
+        title: Agent 任务注册表与执行生命周期

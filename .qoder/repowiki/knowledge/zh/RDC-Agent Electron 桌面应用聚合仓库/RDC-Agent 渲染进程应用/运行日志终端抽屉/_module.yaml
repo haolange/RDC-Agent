@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: renderer_app/terminal_feature
+title: 运行日志终端抽屉
+scope:
+    - src/renderer/features/terminal/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/shell_and_layout
+      reason: 渲染外壳在主菜单下打开运行日志 Drawer，与 terminalStore 同步。
+    - path: main_process/runtime_framework
+      reason: terminal_feature 的终端日志消费 rdcIpc.invoke('logs/stream')，与 runtime_framework 审计日志订阅对接。
+kk_module_id: 4a5621ec-cd7f-42f5-8d85-c3bd7205c4e5
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 20675d7b-7edd-4312-a96a-5f2d311e60d2
+        title: 运行日志终端抽屉
+    coding_conventions:
+        id: 62278463-b4d4-41ed-95b1-f007d194280a
+        title: 运行日志终端抽屉
+    overview:
+        id: 98c58eb2-9e8d-413b-a3c3-16b8310a2d81
+        title: 运行日志终端抽屉
+    tech_stack:
+        id: 7f2c664f-c35a-4256-a164-9c4323368555
+        title: 运行日志终端抽屉
+    unique_setup_and_commands:
+        id: 78755d17-2e68-4d76-bb5b-db9ce206c566
+        title: 运行日志终端抽屉

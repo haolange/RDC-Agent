@@ -1,0 +1,40 @@
+schema_version: 1
+module_path: main_process/ipc_layer
+title: 主进程 IPC 通道层
+scope:
+    - src/main/ipc/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings/provider_auth
+      reason: ipc_layer 对 'settings/providers' channel 注册 handler，由 provider_auth/core_connection_services 暴露 Provider 连接状态与 OAuth 流程。
+    - path: main_process/settings/agent_manifests
+      reason: ipc_layer 对 'settings/agents' channel 注册 handler，由 settings/agent_manifests 暴露有效 Agent 清单与权限上限查询接口。
+    - path: main_process/conversation
+      reason: ipc_layer 对 'conversation/*' channel 注册 handler，由 conversation 模块暴露会话创建与流式输出接口。
+    - path: main_process/settings/provider_catalog
+      reason: ipc_layer 对 'provider-catalog/*' channel 注册 handler，由 settings/provider_catalog/effective_catalog_service 暴露目录查询 API。
+    - path: renderer_app/platform_api
+      reason: 渲染 IPC 桥层通过 rdcIpc channel 统一调用主进程 ipc_layer 的 handler。
+    - path: main_process/settings/settings_core
+      reason: ipc_layer 对 'settings/*' channel 注册 handler，由 settings/settings_core 暴露用户设置与服务配置 API。
+    - path: main_process/agent_runtime
+      reason: ipc_layer 对 'agent-runtime/orchestration/*' channel 注册 handler，将渲染端请求路由到 agent_runtime orchestration。
+kk_module_id: 2f482dbd-bdfa-40c2-8226-e4575cafe291
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: a1db9f3a-ed01-4bdb-83d9-86f937ea8dbe
+        title: 主进程 IPC 通道层
+    coding_conventions:
+        id: 310270c1-f72f-4b78-98fc-3500a538da04
+        title: 主进程 IPC 通道层
+    overview:
+        id: cb14186b-5342-4fff-bb02-599924123758
+        title: 主进程 IPC 通道层
+    tech_stack:
+        id: f7b87ab5-1c24-4b02-aa96-4282f7d22e82
+        title: 主进程 IPC 通道层
+    unique_setup_and_commands:
+        id: 4b274292-479a-4ebf-91d5-db8a2740bb9d
+        title: 主进程 IPC 通道层

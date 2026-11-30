@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer_app/transcript_feature
+title: 转写（Transcript）展示功能域
+scope:
+    - src/renderer/features/transcript/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a7e98b3b-f979-4f21-98fa-5b7787fff236
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 671e7747-09c6-4880-94f4-f2f7bbb4e727
+        title: 转写（Transcript）展示功能域
+    coding_conventions:
+        id: 65b9eebd-6df6-4e70-a6c6-e78f1072f805
+        title: 转写（Transcript）展示功能域
+    overview:
+        id: bc672ae5-aca2-4f11-bcfd-726e90c6713e
+        title: 转写（Transcript）展示功能域
+    tech_stack:
+        id: b9dbc842-0b3d-4669-a0f5-1fbc4c002a46
+        title: 转写（Transcript）展示功能域

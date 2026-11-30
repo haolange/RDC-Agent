@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: main_process/settings/settings_core
+title: 设置核心服务与持久化
+scope:
+    - src/main/settings/settings-core/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/tools_shell_invocation
+      reason: settings_core 通过 rdc-tool CLI 进程调用启动系统 RDC-Tool，与 tools_shell_invocation 子进程封装边界通信。
+kk_module_id: ca1c5ab9-dd91-4e25-8046-4ef2a6d19518
+kk_cards:
+    architecture_design:
+        id: b1cb420e-9e2f-41b0-ba0d-ceee70cb3cf6
+        title: 设置核心服务与持久化
+    coding_conventions:
+        id: 962ae706-ac74-4a3c-a79a-f6578d85d38c
+        title: 设置核心服务与持久化
+    overview:
+        id: 10677b78-fa37-4372-a842-f9746fbc0e14
+        title: 设置核心服务与持久化
+    tech_stack:
+        id: e35985de-9280-44b7-8894-7849c12f685e
+        title: 设置核心服务与持久化

@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: main_process/lifecycle_and_window
+title: 主进程生命周期管理与窗口基础设施
+scope:
+    - src/main/lifecycle/
+    - src/main/window/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f2a05109-9304-41f0-a0dc-2231283abed0
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: e924a64c-1201-41d2-a1a3-2eeabfc9693e
+        title: 主进程生命周期管理与窗口基础设施
+    coding_conventions:
+        id: 29100594-048f-455c-9a6d-e18ab2aa9ee5
+        title: 主进程生命周期管理与窗口基础设施
+    overview:
+        id: 68947bd2-a0ff-4c48-a3b3-9ec8aef58936
+        title: 主进程生命周期管理与窗口基础设施
+    tech_stack:
+        id: 7e2a5460-436f-4dfd-8dce-7e18dbf43b1c
+        title: 主进程生命周期管理与窗口基础设施

@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/shell_and_layout
+title: 渲染进程外壳与应用启动
+scope:
+    - src/renderer/shell/
+    - src/renderer/app/
+    - src/renderer/styles/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/transcript_feature
+      reason: 渲染外壳装配 Transcript 为中央消息区域，并订阅跨会话 IPC 事件桥。
+    - path: main_process/browser_app_bridge
+      reason: renderer shell_and_layout 在 Electron dev 模式下通过 platform_api 反向代理启动 browser_app_bridge 提供的 Vite 开发渲染器。
+kk_module_id: 9a7101d7-31b4-42ff-a205-f4d39b1f5049
+kk_cards:
+    architecture_design:
+        id: 9bf0f218-a8c8-4d0f-a37b-3fc75c9f5bc8
+        title: 渲染进程外壳与应用启动
+    coding_conventions:
+        id: 1e13708a-7cc7-4970-b74a-2aba33a45d20
+        title: 渲染进程外壳与应用启动
+    overview:
+        id: e1f9e9d4-8cdc-4e41-91a3-4caa59972177
+        title: 渲染进程外壳与应用启动
+    tech_stack:
+        id: ecf81172-8784-4621-9cc7-d13a0d7a8020
+        title: 渲染进程外壳与应用启动
+    unique_setup_and_commands:
+        id: 29d41736-7c48-4324-9010-576543059bbb
+        title: 渲染进程外壳与应用启动

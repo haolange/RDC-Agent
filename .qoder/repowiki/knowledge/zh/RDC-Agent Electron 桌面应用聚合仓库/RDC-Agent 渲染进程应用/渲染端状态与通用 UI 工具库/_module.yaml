@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: renderer_app/stores_state
+title: 渲染端状态与通用 UI 工具库
+scope:
+    - src/renderer/stores/
+    - src/renderer/lib/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/platform_utilities
+      reason: platform_utilities 提供的加密存储服务被 hooks、tools_shell_invocation、sessions store 等主进程模块共享使用以持久化敏感凭据。
+    - path: main_process/settings/settings_core
+      reason: settings/settings_core 提供设置持久化服务，而 renderer_app/stores_state 在渲染层使用 Zustand store 镜像当前设置状态。
+kk_module_id: 4bef3888-6f13-4a4f-b427-e5561740406c
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: 1067cdf2-280a-4ef2-8dbc-3b8a0feb22e7
+        title: 渲染端状态与通用 UI 工具库
+    coding_conventions:
+        id: efea3198-3d69-4bfd-874d-b9c33faba8cd
+        title: 渲染端状态与通用 UI 工具库
+    overview:
+        id: b2a6dd9e-bd7c-4f6f-b9bf-c9f3895a7c4e
+        title: 渲染端状态与通用 UI 工具库
+    tech_stack:
+        id: 5c2fed1a-2db8-4baf-8c78-d1a46d7d6791
+        title: 渲染端状态与通用 UI 工具库

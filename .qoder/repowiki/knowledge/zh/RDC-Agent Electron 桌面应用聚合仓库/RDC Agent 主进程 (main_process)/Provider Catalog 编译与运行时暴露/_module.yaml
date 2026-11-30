@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/provider_catalog
+title: Provider Catalog 编译与运行时暴露
+scope:
+    - src/main/provider-catalog/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/runtime_framework
+      reason: provider_catalog 构建期编译的索引与 runtime_framework 暴露的只读 API 是同一 Provider Catalog 数据的两个表达（编译产物 vs 运行时查询）。
+kk_module_id: 9ca9d0d9-2f9c-41c0-8ee5-34fd7705765f
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: e4266414-f0fe-4f59-8ab6-ac306dffe6d9
+        title: Provider Catalog 编译与运行时暴露
+    coding_conventions:
+        id: a20211eb-6f61-425a-8360-ed47aee1fd98
+        title: Provider Catalog 编译与运行时暴露
+    overview:
+        id: 3b72473c-da6f-4236-92bd-5c6a9a6851fb
+        title: Provider Catalog 编译与运行时暴露
+    tech_stack:
+        id: a9f9dee6-d44f-4711-a00a-8fa390ee0d5a
+        title: Provider Catalog 编译与运行时暴露

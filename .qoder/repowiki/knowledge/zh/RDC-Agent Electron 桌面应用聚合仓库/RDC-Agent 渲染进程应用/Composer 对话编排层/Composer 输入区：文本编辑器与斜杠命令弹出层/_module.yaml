@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: renderer_app/composer_feature/message_editor_input_flow
+title: Composer 输入区：文本编辑器与斜杠命令弹出层
+scope:
+    - src/renderer/features/composer/ComposerEditor.tsx
+    - src/renderer/features/composer/ComposerMarkdownInput.tsx
+    - src/renderer/features/composer/SlashCommandPopover.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/commands
+      reason: message_editor_input_flow 的斜杠命令 popover 调用 main_process/commands 的命令目录以获取可用命令分组过滤。
+kk_module_id: d35de200-b504-4c3e-8d44-81f6290e6099
+kk_cards:
+    architecture_design:
+        id: cb43cff4-7a7c-4fdc-b785-07b90457259e
+        title: Composer 输入区：文本编辑器与斜杠命令弹出层
+    coding_conventions:
+        id: 476d8166-8677-4cef-9ce4-fbe79f01a3e5
+        title: Composer 输入区：文本编辑器与斜杠命令弹出层
+    overview:
+        id: 367a3ebd-03ca-4011-8c40-79ba1f5d8a97
+        title: Composer 输入区：文本编辑器与斜杠命令弹出层
+    tech_stack:
+        id: 98996094-d3e8-4854-a198-050091f12cd6
+        title: Composer 输入区：文本编辑器与斜杠命令弹出层

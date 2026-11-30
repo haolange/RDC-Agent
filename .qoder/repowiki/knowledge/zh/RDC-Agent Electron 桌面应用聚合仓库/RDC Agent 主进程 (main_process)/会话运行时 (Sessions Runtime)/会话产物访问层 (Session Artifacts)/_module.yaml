@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: main_process/sessions/artifacts
+title: 会话产物访问层 (Session Artifacts)
+scope:
+    - src/main/sessions/artifacts/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/knowledge_feature
+      reason: knowledge feature 使用 session:// 协议读取 knowledge 产物，由 sessions/artifacts 暴露统一产物访问层。
+kk_module_id: 380233bc-92fb-471f-beb8-09d5d81cdc19
+kk_cards:
+    architecture_design:
+        id: 81b566a9-9252-4dec-8922-c814a682e7af
+        title: 会话产物访问层 (Session Artifacts)
+    coding_conventions:
+        id: 4852c453-1b9e-4954-9eac-aedaf5924b1a
+        title: 会话产物访问层 (Session Artifacts)
+    overview:
+        id: 2fc9d59c-436b-43ee-bede-3c010358fef6
+        title: 会话产物访问层 (Session Artifacts)
+    tech_stack:
+        id: d135bf43-3035-46b7-8f72-b54b58052ab3
+        title: 会话产物访问层 (Session Artifacts)

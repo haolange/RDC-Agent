@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/agent_runtime/reasoning_artifacts
+title: 推理产物与跨轮次续传工件
+scope:
+    - src/main/agent-runtime/reasoning/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 01691bcd-a86a-4327-a636-ad45e92f72e0
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 7413a36f-1a8f-4130-86bb-665eea2b22fa
+        title: 推理产物与跨轮次续传工件
+    coding_conventions:
+        id: 0881e2da-3de2-4f3a-ab1e-7e688f281d8e
+        title: 推理产物与跨轮次续传工件
+    overview:
+        id: 11f3d9f2-d569-4847-a1c9-a77e0247250f
+        title: 推理产物与跨轮次续传工件
+    tech_stack:
+        id: f0ad7be3-87d3-4e12-8cf0-42f8fe9a3346
+        title: 推理产物与跨轮次续传工件

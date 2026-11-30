@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer_app/captures_feature
+title: Capture 设备选择与准备 UI
+scope:
+    - src/renderer/features/captures/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 69e0e72a-3c17-4f1e-8aa5-06dafdf9ac0c
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 3e67f391-618a-4a67-9b20-59279d7605ea
+        title: Capture 设备选择与准备 UI
+    coding_conventions:
+        id: 429dd018-60e8-4d0b-a535-6c7659a3a7a2
+        title: Capture 设备选择与准备 UI
+    overview:
+        id: 65b78dd2-b27c-4f61-bcb7-8a5cd5401546
+        title: Capture 设备选择与准备 UI
+    tech_stack:
+        id: b8efbefc-d4d8-4f3e-8958-a03ef94c6e5c
+        title: Capture 设备选择与准备 UI

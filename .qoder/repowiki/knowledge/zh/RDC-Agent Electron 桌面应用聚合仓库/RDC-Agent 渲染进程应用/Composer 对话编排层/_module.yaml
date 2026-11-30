@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: renderer_app/composer_feature
+title: Composer 对话编排层
+scope:
+    - src/renderer/features/composer/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/interactions
+      reason: Composer 提交计划审批/拒绝通过 IPC 路由到 interaction handler（plan review）。
+    - path: main_process/conversation
+      reason: 渲染端 Composer 通过 platform_api 的 rdcIpc.invoke('conversation/new') → main 侧 ConversationService.newConversation。
+    - path: renderer_app/shell_and_layout
+      reason: 渲染外壳装配 Composer 为工作区左栏（对话面板），消费其 Context 暴露的 ComposerView。
+kk_module_id: 4977d748-1be3-4228-a28f-8f0d01fb3d8b
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: d9b7d883-38a5-4dc8-bcb8-ac5b4ae74690
+        title: Composer 对话编排层
+    coding_conventions:
+        id: 4b6d3ad5-49b8-41eb-a930-45acfbffd2db
+        title: Composer 对话编排层
+    overview:
+        id: f5d83294-a221-4492-9b3b-001e4a4209c8
+        title: Composer 对话编排层
+    tech_stack:
+        id: 5857640c-51c5-4d28-839e-ad1050c360a0
+        title: Composer 对话编排层

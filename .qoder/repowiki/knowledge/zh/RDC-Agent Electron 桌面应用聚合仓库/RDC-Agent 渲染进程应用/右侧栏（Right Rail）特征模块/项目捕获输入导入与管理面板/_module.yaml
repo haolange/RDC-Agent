@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature/project_capture_import
+title: 项目捕获输入导入与管理面板
+scope:
+    - src/renderer/features/right-rail/ProjectCaptureImportPanel.tsx
+    - src/renderer/features/right-rail/ProjectCaptureReferenceDialog.tsx
+    - src/renderer/features/right-rail/projectCaptureActions.ts
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7b100c39-ae2e-4743-888e-77afd8f6ee70
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: dbbc1c24-ae4e-4722-a138-0df9ff2ddc9d
+        title: 项目捕获输入导入与管理面板
+    coding_conventions:
+        id: c3667c3c-e12b-410f-8ede-7f4085da3c17
+        title: 项目捕获输入导入与管理面板
+    overview:
+        id: 8f410bc9-01d3-4429-836a-f01fe843c9e9
+        title: 项目捕获输入导入与管理面板
+    tech_stack:
+        id: ba4f3754-e63e-4a06-8c8c-5d2b8a1fb7d8
+        title: 项目捕获输入导入与管理面板

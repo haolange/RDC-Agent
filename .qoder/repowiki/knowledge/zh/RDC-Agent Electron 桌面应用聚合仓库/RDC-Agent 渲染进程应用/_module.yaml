@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer_app
+title: RDC-Agent 渲染进程应用
+scope:
+    - src/renderer/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process
+      reason: 渲染进程应用通过 Electron IPC 与主进程模块交互，是前后端边界的主消费者。
+kk_module_id: 343637cc-86db-45ac-8b7f-5bb2d84c0932
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 52840d28-dbc2-422b-8d31-3336a4547a86
+        title: RDC-Agent 渲染进程应用
+    coding_conventions:
+        id: 6bbf09da-6c0b-4902-a266-5b7f34f9d682
+        title: RDC-Agent 渲染进程应用
+    overview:
+        id: ab2af397-24a2-4c2e-a208-df5da3bd3658
+        title: RDC-Agent 渲染进程应用
+    tech_stack:
+        id: 6f0baca0-56c3-4f93-93a8-432bb8058ea3
+        title: RDC-Agent 渲染进程应用

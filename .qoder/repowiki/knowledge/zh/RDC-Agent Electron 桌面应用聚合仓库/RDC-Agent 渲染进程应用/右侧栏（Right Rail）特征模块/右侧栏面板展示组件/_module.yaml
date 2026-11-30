@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature/panel_widgets
+title: 右侧栏面板展示组件
+scope:
+    - src/renderer/features/right-rail/RightRailArtifactGlyphs.tsx
+    - src/renderer/features/right-rail/RightRailArtifactList.tsx
+    - src/renderer/features/right-rail/RightRailOutputList.tsx
+    - src/renderer/features/right-rail/RightRailEmptyVisuals.tsx
+    - src/renderer/features/right-rail/RightRailEmptyState.tsx
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 21e7b3b7-e312-42a0-a74f-e1cf74dede9f
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: d70595ec-99b9-4b1b-9f8c-4f47f3292be0
+        title: 右侧栏面板展示组件
+    coding_conventions:
+        id: 236b1653-ad43-47a7-81a2-4ece523abee6
+        title: 右侧栏面板展示组件
+    overview:
+        id: 525237ec-08ce-4964-8706-ce77cc4bdb52
+        title: 右侧栏面板展示组件
+    tech_stack:
+        id: c0b15d46-3179-4e3e-b403-7b508f5ae0a1
+        title: 右侧栏面板展示组件

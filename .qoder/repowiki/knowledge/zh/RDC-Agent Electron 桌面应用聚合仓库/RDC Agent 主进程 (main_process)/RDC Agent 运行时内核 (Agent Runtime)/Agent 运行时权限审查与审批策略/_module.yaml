@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/agent_runtime/permissions
+title: Agent 运行时权限审查与审批策略
+scope:
+    - src/main/agent-runtime/permissions/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: dff5f46e-3758-4209-a16e-9872d31dd042
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: bac24eff-889b-45fa-a593-007fb01dc835
+        title: Agent 运行时权限审查与审批策略
+    coding_conventions:
+        id: 0bd6a0b2-07d6-4779-9539-69104b3823cf
+        title: Agent 运行时权限审查与审批策略
+    overview:
+        id: 193f4b6e-66d7-46e1-89bb-7721b5e8fd5f
+        title: Agent 运行时权限审查与审批策略
+    tech_stack:
+        id: fcf18b16-0649-4f2c-b8a3-f5deb424ea5a
+        title: Agent 运行时权限审查与审批策略

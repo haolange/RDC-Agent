@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/testing_support
+title: 主进程测试支撑与契约测试套件
+scope:
+    - src/main/testing/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 65f91923-c632-44a3-9caa-7f8c012de4b0
+kk_ordinal: 17
+kk_cards:
+    architecture_design:
+        id: c4ed93ea-ede5-4003-9240-208f2bf33fc7
+        title: 主进程测试支撑与契约测试套件
+    coding_conventions:
+        id: 6baa378b-8f3f-46e8-9754-df049dee28b8
+        title: 主进程测试支撑与契约测试套件
+    overview:
+        id: 13caf71a-8201-470c-81c0-a0cb61436346
+        title: 主进程测试支撑与契约测试套件
+    tech_stack:
+        id: 30c2f1e6-feb3-4cc8-8fb2-21ea69070e2e
+        title: 主进程测试支撑与契约测试套件

@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/settings_feature
+title: 设置中心（Settings Center）
+scope:
+    - src/renderer/features/settings/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings/settings_core
+      reason: settings_feature 的 Providers 面板消费 settings_core 的用户设置来显示当前 Provider 认证状态。
+    - path: main_process/runtime_framework
+      reason: settings_feature 打开 Runtime tab 时调用 rdcIpc.invoke('settings/runtime') → runtime_framework 提供的环境信息与服务状态。
+    - path: main_process/tools_shell_invocation
+      reason: settings_core 在 Settings UI 打开 Tooling tab 时调用 tools_shell_invocation 检查系统 RDC-Tool CLI 是否可执行。
+    - path: main_process/settings/provider_catalog/effective_catalog_service
+      reason: settings_feature Provider 设置页通过 rdcIpc.invoke('providers/discover') 触发 effective catalog service 重新探测模型清单。
+kk_module_id: c9968c56-d4a9-4657-b16b-1683d4aaa68b
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 4afa4a1d-6a2e-4cad-ab02-6f082324a295
+        title: 设置中心（Settings Center）
+    coding_conventions:
+        id: e941761c-5fc1-40eb-9958-3b96b0ddc084
+        title: 设置中心（Settings Center）
+    overview:
+        id: d5b6a6ec-1c78-4820-9129-9deb20a69507
+        title: 设置中心（Settings Center）
+    tech_stack:
+        id: 4aadb10f-e10b-4508-87ab-1f9ff778adb0
+        title: 设置中心（Settings Center）

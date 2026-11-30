@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: renderer_app/composer_feature/attachments_and_context_tray
+title: Composer 附件拖拽与上下文托盘
+scope:
+    - src/renderer/features/composer/ComposerAttachIngest.tsx
+    - src/renderer/features/composer/ComposerAttachmentTray.tsx
+    - src/renderer/features/composer/ComposerSkillChips.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: shared_code/utils
+      reason: composer_feature 的 attachments_and_context_tray 使用 shared_code/utils 的附件工具进行文件校验与文本抽取。
+kk_module_id: c1843ad6-a158-455f-a296-8fd01c10e451
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 6831aafe-2a00-4df1-a39d-02d2fd7cd838
+        title: Composer 附件拖拽与上下文托盘
+    coding_conventions:
+        id: 1e663636-d8fa-4e35-bd72-4d11b052ff64
+        title: Composer 附件拖拽与上下文托盘
+    overview:
+        id: 7db9f6f4-3078-45b3-b434-b402337d7cfa
+        title: Composer 附件拖拽与上下文托盘
+    tech_stack:
+        id: 0f800bd1-fc75-4d88-aba5-5d0cb7b73823
+        title: Composer 附件拖拽与上下文托盘

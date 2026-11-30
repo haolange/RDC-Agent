@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: assets_and_resources
+title: Agent 运行时资源与 Hook 模板
+scope:
+    - resources/
+    - .github/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: fa94e432-0b6c-4a81-9e62-b5ec822305ac
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: e24b3829-b63c-41f4-8acd-cf1799c73f75
+        title: Agent 运行时资源与 Hook 模板
+    coding_conventions:
+        id: 0d58a2de-bd06-4ad6-a3cf-1326eb2913f3
+        title: Agent 运行时资源与 Hook 模板
+    overview:
+        id: f39a2bdc-1fa6-4241-8236-4fe4aed7888a
+        title: Agent 运行时资源与 Hook 模板
+    tech_stack:
+        id: b29326cb-fb9b-488d-a686-8078a3eaa78f
+        title: Agent 运行时资源与 Hook 模板
+    unique_setup_and_commands:
+        id: fdea1f7c-99c7-4670-9e52-d40e37496fea
+        title: Agent 运行时资源与 Hook 模板

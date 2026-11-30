@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: renderer_app/transcript_feature/message_bubble_view
+title: 会话气泡与转录列表渲染
+scope:
+    - src/renderer/features/transcript/MessageBubble.tsx
+    - src/renderer/features/transcript/MessageActions.tsx
+    - src/renderer/features/transcript/MessageAttachments.tsx
+    - src/renderer/features/transcript/PlanCard.tsx
+    - src/renderer/features/transcript/VirtualMessageList.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/transcript_feature/agent_chat_ui
+      reason: transcript message_bubble_view 渲染 Markdown/Mermaid/代码块样式，消费 AgentChat.css 主题定义。
+kk_module_id: 021ed46e-2815-4f7b-99da-8e8d6a11dfad
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 793cbea5-849d-4553-89c7-4993a224cd0a
+        title: 会话气泡与转录列表渲染
+    coding_conventions:
+        id: 4ee5c0c0-38c8-4e2f-b41a-d85561a3c02e
+        title: 会话气泡与转录列表渲染
+    overview:
+        id: 61b1997d-480f-48a6-9ced-41fbd31e9d7c
+        title: 会话气泡与转录列表渲染
+    tech_stack:
+        id: 24065ccd-4ed4-43bb-8dec-13aaa2e5cfcd
+        title: 会话气泡与转录列表渲染

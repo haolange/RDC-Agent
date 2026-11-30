@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: shared_code/provider_catalog
+title: Provider 清单与适配器注册中心
+scope:
+    - src/shared/provider-catalog/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/provider_catalog
+      reason: provider_catalog 构建期 compile_index.ts 读取 src/shared/provider-catalog/manifests/*.json，生成主进程侧的有效目录索引。
+kk_module_id: 846502a4-84b7-4ffe-8527-919ad6c0cdc8
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 7bb5ebfc-aeff-48e0-9ad0-2a373749d1f6
+        title: Provider 清单与适配器注册中心
+    coding_conventions:
+        id: 2062e43f-34a9-4f07-93c4-ea77c5b500bc
+        title: Provider 清单与适配器注册中心
+    overview:
+        id: b093ab43-1251-4d97-8233-742a687389b8
+        title: Provider 清单与适配器注册中心
+    tech_stack:
+        id: d5e7ebb1-2dca-47e3-8c4c-9a94b365b015
+        title: Provider 清单与适配器注册中心

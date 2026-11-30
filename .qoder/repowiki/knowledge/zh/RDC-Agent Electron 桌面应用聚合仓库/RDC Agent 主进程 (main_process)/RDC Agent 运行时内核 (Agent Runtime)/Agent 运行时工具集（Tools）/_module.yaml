@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/agent_runtime/tools
+title: Agent 运行时工具集（Tools）
+scope:
+    - src/main/agent-runtime/tools/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c743efaf-c693-42a5-a8f7-1ed0265a0826
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: 7a8ac48a-cb1f-463d-907e-01ae412a541d
+        title: Agent 运行时工具集（Tools）
+    coding_conventions:
+        id: e16d40d2-aa4f-4049-a1ea-00b4d1d5b633
+        title: Agent 运行时工具集（Tools）
+    overview:
+        id: b47e373f-1c5c-48ac-97c4-f48b0f81bc1d
+        title: Agent 运行时工具集（Tools）
+    tech_stack:
+        id: 8a4d58c5-90bb-481c-94e3-7755c5201f03
+        title: Agent 运行时工具集（Tools）

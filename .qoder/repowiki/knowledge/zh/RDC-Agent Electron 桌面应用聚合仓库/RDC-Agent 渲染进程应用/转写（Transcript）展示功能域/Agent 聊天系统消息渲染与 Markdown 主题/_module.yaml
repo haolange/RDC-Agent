@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: renderer_app/transcript_feature/agent_chat_ui
+title: Agent 聊天系统消息渲染与 Markdown 主题
+scope:
+    - src/renderer/features/transcript/AgentChat.css
+    - src/renderer/features/transcript/AgentChat.extras.css
+    - src/renderer/features/transcript/AgentChat.markdown.css
+    - src/renderer/features/transcript/SystemMessage.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/transcript_feature/plan_reader_panel
+      reason: plan_reader_panel 在计划审阅面板中复用 AgentChat markdown 渲染能力与调试工作区。
+kk_module_id: 023b0a3f-0eab-445b-817d-488fdbe57a95
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 4b84b546-8b6f-43ad-badd-7eb067c7587f
+        title: Agent 聊天系统消息渲染与 Markdown 主题
+    coding_conventions:
+        id: 50a48915-7206-4a36-acc5-69348f748028
+        title: Agent 聊天系统消息渲染与 Markdown 主题
+    overview:
+        id: 0998f53b-9760-44d4-b7f4-48d8f30aad31
+        title: Agent 聊天系统消息渲染与 Markdown 主题
+    tech_stack:
+        id: 86e7f4dd-3f90-4d9d-8396-823b9834cc55
+        title: Agent 聊天系统消息渲染与 Markdown 主题

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: renderer_app/composer_feature/plan_review_workflow
+title: 计划审查交互工作流
+scope:
+    - src/renderer/features/composer/PlanReviewRequestPanel.tsx
+    - src/renderer/features/composer/planReviewRequestModel.ts
+    - src/renderer/features/composer/usePlanReviewSubmit.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/interactions
+      reason: composer plan_review_workflow 向 agent_runtime/interactions 提交 PlanReviewHandler 审批回调，触发重规划或执行 turn。
+kk_module_id: 52b1a13f-2d14-4a77-9b56-95f71f56f205
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 27912f5e-d1ae-40e6-a957-8a3275161c6c
+        title: 计划审查交互工作流
+    coding_conventions:
+        id: c0f28204-0288-495c-ace2-2f56f752cec9
+        title: 计划审查交互工作流
+    overview:
+        id: 977372d8-5c70-49dc-9af3-870a4d4ad9c1
+        title: 计划审查交互工作流
+    tech_stack:
+        id: 0ad624be-6c9f-4279-90f8-68bf87b17c38
+        title: 计划审查交互工作流

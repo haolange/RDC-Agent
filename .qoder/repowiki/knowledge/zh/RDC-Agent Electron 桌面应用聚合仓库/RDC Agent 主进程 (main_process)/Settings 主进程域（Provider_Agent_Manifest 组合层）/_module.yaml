@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: main_process/settings
+title: Settings 主进程域（Provider/Agent/Manifest 组合层）
+scope:
+    - src/main/settings/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a0ba8fe5-954c-4ef0-9f04-fcb8467bef4a
+kk_ordinal: 16
+kk_cards:
+    architecture_design:
+        id: aa0dd963-d5af-4704-8b7c-56546fada9b7
+        title: Settings 主进程域（Provider/Agent/Manifest 组合层）
+    coding_conventions:
+        id: f9ebcaf0-52da-4119-9291-d81bb3d7fac8
+        title: Settings 主进程域（Provider/Agent/Manifest 组合层）
+    overview:
+        id: 301d3db4-d6b8-4c19-af0c-7ffaa737642e
+        title: Settings 主进程域（Provider/Agent/Manifest 组合层）
+    tech_stack:
+        id: 079a0c49-0b93-4030-8e95-26c20d74148f
+        title: Settings 主进程域（Provider/Agent/Manifest 组合层）
+    unique_setup_and_commands:
+        id: 8d4e654e-8dea-4e0b-88ba-673fccce789e
+        title: Settings 主进程域（Provider/Agent/Manifest 组合层）

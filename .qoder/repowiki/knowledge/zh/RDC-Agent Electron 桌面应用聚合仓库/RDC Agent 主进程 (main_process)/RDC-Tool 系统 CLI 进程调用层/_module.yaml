@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/tools_shell_invocation
+title: RDC-Tool 系统 CLI 进程调用层
+scope:
+    - src/main/tools/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: d9f6b741-86c9-4ba3-b079-3f3a12c7c025
+kk_ordinal: 18
+kk_cards:
+    architecture_design:
+        id: 9a04c60e-1696-47a5-97f5-707e0099ecd9
+        title: RDC-Tool 系统 CLI 进程调用层
+    coding_conventions:
+        id: 1e60931a-aaf7-4578-90ba-26cb89a0c2fe
+        title: RDC-Tool 系统 CLI 进程调用层
+    overview:
+        id: 791f5446-434d-41ac-8417-cddb5fd9c426
+        title: RDC-Tool 系统 CLI 进程调用层
+    tech_stack:
+        id: afa1ebc3-5c1c-4e83-9459-644fd5cdaaab
+        title: RDC-Tool 系统 CLI 进程调用层

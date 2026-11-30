@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: main_process/sessions/store
+title: 会话存储层 (Sessions File Store)
+scope:
+    - src/main/sessions/store/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/reports
+      reason: sessions store 持久化 run/会话元数据，而 reports/artifacts 在同一 sessions-run 目录写入工件记录，两者共享同一工作区路径。
+    - path: renderer_app/sidebar_feature
+      reason: renderer_app/sidebar_feature 的会话列表消费 rdcIpc.invoke('sessions/list') → main_process/sessions/store 以获取项目与会话树。
+    - path: main_process/investigation
+      reason: investigation artifact 存储位于 sessions store 工作区目录中，由 investigation service 与 session store 共享路径命名规范。
+    - path: main_process/lifecycle_and_window
+      reason: sessions store 在 Session、Run、对话历史变更时由 lifecycle_and_window 窗口模块监听并更新应用菜单。
+kk_module_id: 71d3dfa0-bfc2-4f2d-922c-ac69299a4575
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: fe3ed67f-b8bc-475d-bb2b-b5b8dd682080
+        title: 会话存储层 (Sessions File Store)
+    coding_conventions:
+        id: c3197127-fca0-4e0b-afea-7e6b1057427b
+        title: 会话存储层 (Sessions File Store)
+    overview:
+        id: a60bc1d4-c279-4095-a9c5-71c75fc951b0
+        title: 会话存储层 (Sessions File Store)
+    tech_stack:
+        id: b573ffb1-ae56-4795-8ee0-39f111cd7569
+        title: 会话存储层 (Sessions File Store)

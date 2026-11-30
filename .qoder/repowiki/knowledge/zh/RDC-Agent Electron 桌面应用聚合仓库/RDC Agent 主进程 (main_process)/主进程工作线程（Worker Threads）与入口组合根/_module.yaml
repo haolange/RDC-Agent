@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: main_process/workers_index_entry
+title: 主进程工作线程（Worker Threads）与入口组合根
+scope:
+    - src/main/workers/
+    - src/main/index.ts
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: fbac4a21-e63a-4eca-9632-a011195c2827
+kk_ordinal: 20
+kk_cards:
+    architecture_design:
+        id: c1efbd3f-7aeb-4d17-a711-a9cdeb67b4de
+        title: 主进程工作线程（Worker Threads）与入口组合根
+    coding_conventions:
+        id: 0ce66bf3-15da-4910-b9c5-1e460208c310
+        title: 主进程工作线程（Worker Threads）与入口组合根
+    overview:
+        id: b91ac568-46a7-408e-8458-d8293ad9586b
+        title: 主进程工作线程（Worker Threads）与入口组合根
+    tech_stack:
+        id: 008c5d2d-50ec-4b56-b3a6-be727752f78a
+        title: 主进程工作线程（Worker Threads）与入口组合根

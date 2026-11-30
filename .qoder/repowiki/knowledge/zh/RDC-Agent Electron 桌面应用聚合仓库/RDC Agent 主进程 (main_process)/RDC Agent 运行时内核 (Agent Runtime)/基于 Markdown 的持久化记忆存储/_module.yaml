@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/agent_runtime/memory_store
+title: 基于 Markdown 的持久化记忆存储
+scope:
+    - src/main/agent-runtime/memory/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/sessions/store
+      reason: agent_runtime/memory_store 以 Markdown frontmatter 文件格式持久化 agent 记忆，由 sessions/store 的工作区路径管理其生命周期。
+kk_module_id: 438bd41e-1474-4f89-b560-65076682e3fb
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 7c1e7076-c909-4bb9-acc9-0a59bd526dc2
+        title: 基于 Markdown 的持久化记忆存储
+    coding_conventions:
+        id: 4a1e266d-b530-4f71-8a36-50b4258682b2
+        title: 基于 Markdown 的持久化记忆存储
+    overview:
+        id: 0d3984bd-03bc-4a33-a838-24afd5502e36
+        title: 基于 Markdown 的持久化记忆存储
+    tech_stack:
+        id: 47420552-18a1-4c7a-924e-4fddf342f02d
+        title: 基于 Markdown 的持久化记忆存储

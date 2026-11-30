@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: build_and_scripts/fidelity_evals
+title: Fidelity Evaluation & Contract Baselines
+scope:
+    - scripts/fidelity/
+    - scripts/evals/
+source_files: []
+depends_on: []
+related_to:
+    - path: shared_code/constants
+      reason: fidelity_evals 与 visual_diff_tool 共同维护 scripts/fidelity 下的回放夹具与基线数据，作为 RDC-Agent 保真度审计的联合入口。
+kk_module_id: 6ef91956-6054-4aa0-85b7-8b300d7f2d67
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: f26f4c1a-c3e7-4126-92c3-7dbc943baf49
+        title: Fidelity Evaluation & Contract Baselines
+    coding_conventions:
+        id: afe46c88-09b0-40ab-8763-ee5f1de0bb52
+        title: Fidelity Evaluation & Contract Baselines
+    overview:
+        id: b29a6927-fb47-423c-9db1-1e8a93e47292
+        title: Fidelity Evaluation & Contract Baselines
+    tech_stack:
+        id: 3fb1563e-96ae-4e8a-85d0-ab7a46ee262d
+        title: Fidelity Evaluation & Contract Baselines
+    unique_setup_and_commands:
+        id: ea8b6a18-39f1-41e4-96e6-a543ffcafac0
+        title: Fidelity Evaluation & Contract Baselines

@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: main_process/settings/provider_catalog/catalog_types_and_persistence
+title: Provider Catalog 类型、持久化状态与请求契约
+scope:
+    - src/main/settings/provider-catalog/effectiveCatalogTypes.ts
+    - src/main/settings/provider-catalog/providerCatalogTypes.ts
+    - src/main/settings/provider-catalog/persistedCatalogStateSchema.ts
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 8b897313-36c6-4d39-b7da-d1ae49511aa2
+kk_cards:
+    architecture_design:
+        id: eecaab18-3b51-4c7c-bdd6-eba9f4ec4aa5
+        title: Provider Catalog 类型、持久化状态与请求契约
+    coding_conventions:
+        id: b369086a-f9ca-4ed4-a325-0a41556ba079
+        title: Provider Catalog 类型、持久化状态与请求契约
+    overview:
+        id: e45c8cd2-a024-4521-bc80-6545b93d8e58
+        title: Provider Catalog 类型、持久化状态与请求契约
+    tech_stack:
+        id: 11ffba24-f332-44a7-a4b2-3ef7ac646a85
+        title: Provider Catalog 类型、持久化状态与请求契约

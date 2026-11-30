@@ -63,4 +63,5 @@ desktop.ini
 /.local/
 
 # IDE-generated repository wikis are not part of the source tree
-/.qoder/
+/.codex/
+/.claude/

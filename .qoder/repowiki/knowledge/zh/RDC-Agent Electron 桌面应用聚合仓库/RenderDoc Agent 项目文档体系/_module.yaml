@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: documentation
+title: RenderDoc Agent 项目文档体系
+scope:
+    - docs/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 2396889c-82ae-4c11-9db2-b1ce123ee18d
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 39fb1544-edba-4e86-81f8-6ead668eb97b
+        title: RenderDoc Agent 项目文档体系
+    coding_conventions:
+        id: d3ac4e27-8ebc-4143-9038-f459d65bff4e
+        title: RenderDoc Agent 项目文档体系
+    overview:
+        id: 02cdcd77-a74a-4326-8cfa-89e903cd1361
+        title: RenderDoc Agent 项目文档体系
+    tech_stack:
+        id: bc4153e0-84b9-44b3-8e49-ebeb72b3064c
+        title: RenderDoc Agent 项目文档体系
+    unique_setup_and_commands:
+        id: 00e7e4e5-f339-478a-97c1-6a0e5a22a30a
+        title: RenderDoc Agent 项目文档体系

@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/agent_runtime/interactions
+title: 计划审查、用户输入与交接（Handoff）交互层
+scope:
+    - src/main/agent-runtime/interactions/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 660acfe5-39b4-4517-9863-38cc7f3f96e6
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: bf8f12ab-1f57-484d-9b8f-2f21a8a38d4c
+        title: 计划审查、用户输入与交接（Handoff）交互层
+    coding_conventions:
+        id: d8ba3543-19a9-4cb9-9fbd-c72569709a81
+        title: 计划审查、用户输入与交接（Handoff）交互层
+    overview:
+        id: 6d72b45d-9340-48c8-ad6a-a7f139901d08
+        title: 计划审查、用户输入与交接（Handoff）交互层
+    tech_stack:
+        id: 93db9cf3-07c1-42c5-9c5d-75fc6bf62899
+        title: 计划审查、用户输入与交接（Handoff）交互层

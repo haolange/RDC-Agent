@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/sessions
+title: 会话运行时 (Sessions Runtime)
+scope:
+    - src/main/sessions/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c915f880-14d4-482c-8020-143cc71318eb
+kk_ordinal: 15
+kk_cards:
+    architecture_design:
+        id: fbd3392a-7add-4e1f-af73-ee6866902d71
+        title: 会话运行时 (Sessions Runtime)
+    coding_conventions:
+        id: 42ef4718-a0ca-4700-9511-37bc745f2160
+        title: 会话运行时 (Sessions Runtime)
+    overview:
+        id: 45f610b5-3544-4673-ab7f-40da08daacb8
+        title: 会话运行时 (Sessions Runtime)
+    tech_stack:
+        id: 8f6a66a1-3ec7-4117-af5f-32d8e5f8b04f
+        title: 会话运行时 (Sessions Runtime)

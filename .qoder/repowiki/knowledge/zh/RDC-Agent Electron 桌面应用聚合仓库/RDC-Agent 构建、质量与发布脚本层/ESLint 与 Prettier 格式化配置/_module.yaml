@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: build_and_scripts/lint_prettier_configs
+title: ESLint 与 Prettier 格式化配置
+scope:
+    - eslint.config.mjs
+    - .prettierrc.json
+    - .prettierignore
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: df1e160c-21d8-48e4-80f3-cda375fdbc60
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: e0cf5329-f103-4dd9-9e5a-aaf1aed366e7
+        title: ESLint 与 Prettier 格式化配置
+    coding_conventions:
+        id: d4c49438-d4d0-4fb4-be82-eaf4c072b910
+        title: ESLint 与 Prettier 格式化配置
+    overview:
+        id: 01f7a99d-080e-4043-873f-947fe0192c56
+        title: ESLint 与 Prettier 格式化配置
+    tech_stack:
+        id: 3be101db-360b-4424-b341-538490e6507f
+        title: ESLint 与 Prettier 格式化配置

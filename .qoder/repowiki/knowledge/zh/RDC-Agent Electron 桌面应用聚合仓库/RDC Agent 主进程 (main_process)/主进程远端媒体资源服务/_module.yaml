@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/media_services
+title: 主进程远端媒体资源服务
+scope:
+    - src/main/media/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/platform_utilities
+      reason: media_services 通过 platform_utilities 的平台抽象访问安装布局中的资源目录以加载本地图片与图标缓存。
+kk_module_id: 82df57ad-b240-45a4-a131-c0ec0220df31
+kk_ordinal: 19
+kk_cards:
+    architecture_design:
+        id: 66f46386-8507-4780-9db9-1c00dde6c4e6
+        title: 主进程远端媒体资源服务
+    coding_conventions:
+        id: d32c93b0-3878-479b-8c74-232a16725ce2
+        title: 主进程远端媒体资源服务
+    overview:
+        id: 086307d0-1004-4ea8-93e4-dfb38fe17634
+        title: 主进程远端媒体资源服务
+    tech_stack:
+        id: a799ff34-1c7a-4858-83ed-31d9e293cd07
+        title: 主进程远端媒体资源服务

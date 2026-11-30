@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: build_and_scripts/release_artifacts
+title: 发布制品签名、SBOM 与包验证脚本
+scope:
+    - scripts/release/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a9b35f9b-9470-47da-9628-cbe7c5fbcd8d
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 8afd8195-992a-4ffa-ba39-8d560fe9c5be
+        title: 发布制品签名、SBOM 与包验证脚本
+    coding_conventions:
+        id: cfabc9b6-c5ef-4b1d-8d5a-b717693650d2
+        title: 发布制品签名、SBOM 与包验证脚本
+    overview:
+        id: 91f2c88f-b7cd-4c3a-8052-bd8a78280af7
+        title: 发布制品签名、SBOM 与包验证脚本
+    tech_stack:
+        id: fb17950d-6ea5-40db-a10d-6a5e139d7386
+        title: 发布制品签名、SBOM 与包验证脚本
+    unique_setup_and_commands:
+        id: fa7d0ba4-a21b-47ac-a118-8babbaa602c7
+        title: 发布制品签名、SBOM 与包验证脚本

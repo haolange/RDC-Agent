@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/reports
+title: 会话输出与 Artifacts 管理
+scope:
+    - src/main/reports/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7c2486b7-8dea-422c-afcd-b4095f700cc3
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: d68d7342-296f-4546-af7e-85b168010226
+        title: 会话输出与 Artifacts 管理
+    coding_conventions:
+        id: 945fb66f-9e60-44e2-9052-d16a9c86275a
+        title: 会话输出与 Artifacts 管理
+    overview:
+        id: 77a5251f-137e-48f8-a153-a140edfa9864
+        title: 会话输出与 Artifacts 管理
+    tech_stack:
+        id: 69a79e7f-8d0a-4f8e-a0c5-8b284962d993
+        title: 会话输出与 Artifacts 管理

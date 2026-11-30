@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: build_and_scripts/visual_diff_tool
+title: 视觉回归测试工具 (Visual-Diff)
+scope:
+    - scripts/visual-diff/
+source_files: []
+depends_on: []
+related_to:
+    - path: build_and_scripts/fidelity_evals
+      reason: build_and_scripts/fidelity_evals 与 build_and_scripts/visual_diff_tool 都承担 UI 质量门禁职责，但前者面向契约覆盖率后者面向像素级视觉回归。
+    - path: renderer_app/platform_api
+      reason: visual_diff_tool 通过 platform_api.windowApi 调用 Electron 渲染树的截图与录制功能执行视觉回归测试。
+kk_module_id: 5380468e-3b8f-4c67-88ae-2caa65bdb1fb
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 84a4546f-6a7b-4125-89ec-ad6073b512a3
+        title: 视觉回归测试工具 (Visual-Diff)
+    coding_conventions:
+        id: e2aa4af4-f08f-4c92-8ff5-a0d4ddef362e
+        title: 视觉回归测试工具 (Visual-Diff)
+    overview:
+        id: 7830b9b7-b437-4ad8-9c41-4746fce11296
+        title: 视觉回归测试工具 (Visual-Diff)
+    tech_stack:
+        id: 5a0d92af-9f0b-475b-a25a-41b8c432891b
+        title: 视觉回归测试工具 (Visual-Diff)
+    unique_setup_and_commands:
+        id: 948f9646-fe39-4756-9d78-9a1cdf68d792
+        title: 视觉回归测试工具 (Visual-Diff)

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/settings/provider_catalog
+title: Provider Catalog 主进程编排层
+scope:
+    - src/main/settings/provider-catalog/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings/provider_auth/core_connection_services
+      reason: provider_catalog 在 provider_auth/core_connection_services 完成 OAuth 连接后触发 catalog refresh，注入新账户能力。
+    - path: renderer_app/settings_feature
+      reason: settings_feature 调用 rdcIpc.invoke('settings/providers/sync') → provider_catalog effective catalog 服务。
+kk_module_id: 7d7f2fdf-4725-498e-8d75-c75ec9bb98e1
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 99e406f0-92f3-40d3-8d7e-7f6f31515401
+        title: Provider Catalog 主进程编排层
+    coding_conventions:
+        id: c427f67a-8ac3-496f-bacc-32de331afcc5
+        title: Provider Catalog 主进程编排层
+    overview:
+        id: 06a200a3-110c-4169-b40b-4a5f362cda65
+        title: Provider Catalog 主进程编排层
+    tech_stack:
+        id: 93e2f186-7991-41a3-90c2-5356fa6231e4
+        title: Provider Catalog 主进程编排层

@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: shared_code/constants
+title: 共享常量、声明与测试夹具
+scope:
+    - src/shared/constants/
+    - src/shared/fixtures/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/knowledge_feature
+      reason: knowledge feature 的知识卡片搜索使用 shared_code/constants 中定义的 TopicSuggestion schema 与能力枚举进行结果过滤。
+kk_module_id: a04b50ac-edc1-49c6-94d6-6e58eb5ba35a
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: fb580631-2dfa-4fbf-8ae8-6300d1a1c73c
+        title: 共享常量、声明与测试夹具
+    coding_conventions:
+        id: 52c7c8fd-9e04-4329-808b-ec92e9ad57f0
+        title: 共享常量、声明与测试夹具
+    overview:
+        id: 5b1345da-66ac-4386-ae8d-bd0acc66f660
+        title: 共享常量、声明与测试夹具

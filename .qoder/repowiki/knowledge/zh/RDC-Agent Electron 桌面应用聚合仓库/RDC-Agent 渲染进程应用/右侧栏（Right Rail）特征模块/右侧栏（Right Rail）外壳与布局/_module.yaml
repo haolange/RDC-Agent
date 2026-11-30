@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature/right_rail_shell
+title: 右侧栏（Right Rail）外壳与布局
+scope:
+    - src/renderer/features/right-rail/RightRailShell.css
+    - src/renderer/features/right-rail/RightRail.tsx
+    - src/renderer/features/right-rail/RightRailRows.css
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/right_rail_feature/session_right_rail
+      reason: right_rail_feature/right_rail_shell 组合 session_right_rail 展示会话检查器与任务/制品列表。
+    - path: renderer_app/right_rail_feature/capture_workflow
+      reason: right_rail_feature/right_rail_shell 组合 capture_workflow、project_capture_import、session_right_rail、tasks_list 等右侧栏子模块为统一布局。
+kk_module_id: 320ef28f-3135-4182-ba9b-2fa20dba9dcf
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: e9ac5541-5d1c-4441-b243-8592803f5c1e
+        title: 右侧栏（Right Rail）外壳与布局
+    coding_conventions:
+        id: d2d99ff3-5c54-429f-b5cb-b4623d60fd53
+        title: 右侧栏（Right Rail）外壳与布局
+    overview:
+        id: 9717a717-4e43-4e11-ab2b-3e6c0fa7b07b
+        title: 右侧栏（Right Rail）外壳与布局
+    tech_stack:
+        id: c83e88b9-066e-404f-aff7-d977e148e3af
+        title: 右侧栏（Right Rail）外壳与布局

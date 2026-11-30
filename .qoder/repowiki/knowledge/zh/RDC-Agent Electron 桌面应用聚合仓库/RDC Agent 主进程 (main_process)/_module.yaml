@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process
+title: RDC Agent 主进程 (main_process)
+scope:
+    - src/main/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e7c4214d-7cad-4306-8f04-e5adf422acde
+kk_cards:
+    architecture_design:
+        id: 8d14375a-81d9-44a4-bec5-4d7775590127
+        title: RDC Agent 主进程 (main_process)
+    coding_conventions:
+        id: e0f85b5b-2d01-4cef-8063-f3c29e848c7d
+        title: RDC Agent 主进程 (main_process)
+    overview:
+        id: f39d4034-2ca0-4bb9-a1bd-eb10e7a33662
+        title: RDC Agent 主进程 (main_process)
+    tech_stack:
+        id: df144eed-4047-452c-bf41-32abf8b57bd9
+        title: RDC Agent 主进程 (main_process)
+    unique_setup_and_commands:
+        id: a0bfd996-bbe3-4768-b827-29d2dac3b342
+        title: RDC Agent 主进程 (main_process)

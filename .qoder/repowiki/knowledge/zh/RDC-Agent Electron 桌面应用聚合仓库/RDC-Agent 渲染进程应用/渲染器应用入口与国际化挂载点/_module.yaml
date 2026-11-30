@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/app_entry
+title: 渲染器应用入口与国际化挂载点
+scope:
+    - src/renderer/index.html
+    - src/renderer/main.tsx
+    - src/renderer/i18n.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: shared_code/renderer_api
+      reason: app_entry 加载 shared_code/renderer_api 生成的类型安全 Electron API 对象并注入 window.electronAPI。
+    - path: shared_code/theme
+      reason: app_entry 的 main.tsx 初始化 shared_code/theme 的主题系统（CSS 变量注入）并在窗口启动时挂载 i18n 渲染上下文。
+    - path: renderer_app/i18n_and_assets
+      reason: i18n_and_assets 与 app_entry 共同提供 React Intl 的 locale 包与共享测试夹具，供渲染进程多语言支持。
+kk_module_id: 2a2eff9c-c726-468f-9d0c-61693e4027c0
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: ae9e53a1-1b23-482f-8c94-68ea85fbeb2e
+        title: 渲染器应用入口与国际化挂载点
+    coding_conventions:
+        id: b41e5193-1bec-443a-a5b5-227903fbf3ac
+        title: 渲染器应用入口与国际化挂载点
+    overview:
+        id: 019668c2-9eb2-4da2-8d34-3fbc2be401c1
+        title: 渲染器应用入口与国际化挂载点
+    tech_stack:
+        id: 6a9c8959-4f90-4a75-8ead-85c4ee9e40b7
+        title: 渲染器应用入口与国际化挂载点

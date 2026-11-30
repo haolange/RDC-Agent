@@ -1,0 +1,41 @@
+schema_version: 1
+module_path: renderer_app/transcript_feature/hooks_models_utils
+title: Transcript 展示辅助与状态钩子
+scope:
+    - src/renderer/features/transcript/subagentPresentation.ts
+    - src/renderer/features/transcript/subagentRowModel.ts
+    - src/renderer/features/transcript/systemMessagePresentation.ts
+    - src/renderer/features/transcript/answerSources.ts
+    - src/renderer/features/transcript/groupImageRows.ts
+    - src/renderer/features/transcript/groupWebRows.ts
+    - src/renderer/features/transcript/delegationTaskView.ts
+    - src/renderer/features/transcript/useSubagentDisclosure.ts
+    - src/renderer/features/transcript/useSubagentRow.ts
+    - src/renderer/features/transcript/useTranscriptScroll.ts
+    - src/renderer/features/transcript/useUserMessageRewrite.ts
+    - src/renderer/features/transcript/useWorkClock.ts
+    - src/renderer/features/transcript/useWorkProcessTrack.ts
+    - src/renderer/features/transcript/usePlanPreviewOverflow.ts
+    - src/renderer/features/transcript/usePlanReviewActions.ts
+    - src/renderer/features/transcript/workProcessActiveSignal.ts
+    - src/renderer/features/transcript/workProcessOutcome.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/transcript_feature/subagent_delegation_plan
+      reason: hooks_models_utils 提供的工作流展示建模被 subagent_delegation_plan 与 tasks_list 共享用于 WorkProcess 行聚合。
+kk_module_id: 3bcda994-f99a-468d-8634-108e33de1309
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 92ae91f3-dc8b-4493-8314-a442b0381e6d
+        title: Transcript 展示辅助与状态钩子
+    coding_conventions:
+        id: 6f50b423-6317-4422-adf1-b9446c9bc1ed
+        title: Transcript 展示辅助与状态钩子
+    overview:
+        id: 2df7f1b2-4607-4d54-8c1b-1c9252fe8a1b
+        title: Transcript 展示辅助与状态钩子
+    tech_stack:
+        id: b032c90d-8e73-4228-b779-ad7e1e2bec0c
+        title: Transcript 展示辅助与状态钩子

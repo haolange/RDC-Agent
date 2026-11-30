@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/agent_runtime/core_primitives
+title: Agent Runtime 核心原语
+scope:
+    - src/main/agent-runtime/core/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/providers
+      reason: agent_runtime/providers 实现统一的流式推理协议，core_primitives 定义 ProviderEvent、TokenMeter、ToolCallSchema 等共享边界类型。
+kk_module_id: 11eb6454-5fa8-4d5f-beca-815c668c0e38
+kk_ordinal: 14
+kk_cards:
+    architecture_design:
+        id: 251f95df-b406-4482-9391-8a7f76168231
+        title: Agent Runtime 核心原语
+    coding_conventions:
+        id: ef30da79-d5ea-45ac-a023-eece96bb6cb1
+        title: Agent Runtime 核心原语
+    overview:
+        id: 980a928f-3720-4f00-8f1c-bcd787408717
+        title: Agent Runtime 核心原语
+    tech_stack:
+        id: dc3295a0-dcaf-4e29-8b6d-32dea8da8826
+        title: Agent Runtime 核心原语

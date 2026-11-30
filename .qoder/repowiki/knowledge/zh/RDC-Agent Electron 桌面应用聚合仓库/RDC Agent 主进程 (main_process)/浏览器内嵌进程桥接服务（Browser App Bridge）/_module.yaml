@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: main_process/browser_app_bridge
+title: 浏览器内嵌进程桥接服务（Browser App Bridge）
+scope:
+    - src/main/browserAppBridge/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c734dd5e-d7e3-4995-a8c9-5996e5f7d656
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 5f852363-feb6-440f-bc6f-03c08f6296d6
+        title: 浏览器内嵌进程桥接服务（Browser App Bridge）
+    coding_conventions:
+        id: 86429f57-3ee7-4685-b9ed-96daa59409f5
+        title: 浏览器内嵌进程桥接服务（Browser App Bridge）
+    overview:
+        id: 552062e7-2170-4a9e-8045-04061a3255b4
+        title: 浏览器内嵌进程桥接服务（Browser App Bridge）
+    tech_stack:
+        id: c8178e42-f78d-4ad2-bfd2-519ddb5eccd9
+        title: 浏览器内嵌进程桥接服务（Browser App Bridge）
+    unique_setup_and_commands:
+        id: d8a73354-b212-43e9-8f11-a1ad9af66c3d
+        title: 浏览器内嵌进程桥接服务（Browser App Bridge）

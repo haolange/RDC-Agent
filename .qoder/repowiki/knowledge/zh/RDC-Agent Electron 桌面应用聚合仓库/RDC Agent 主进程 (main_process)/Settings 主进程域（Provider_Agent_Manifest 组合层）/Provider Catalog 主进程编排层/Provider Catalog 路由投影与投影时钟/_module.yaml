@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: main_process/settings/provider_catalog/projection_clock_routing
+title: Provider Catalog 路由投影与投影时钟
+scope:
+    - src/main/settings/provider-catalog/CatalogProjectionClock.ts
+    - src/main/settings/provider-catalog/ProviderRouteProjection.ts
+    - src/main/settings/provider-catalog/compiledAgentRoutes.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings/agent_manifests
+      reason: agent_manifests 扫描的 Agent Route 投影由 provider_catalog/projection_clock_routing 转换为 LlmAgentRoute，被 orchestratoin 消费以装配 PromptPlan。
+    - path: main_process/settings/provider_auth/core_connection_services
+      reason: settings/provider_catalog/projection_clock_routing 中的 ProviderRouteProjection 被 settings/core_connection_services 调用以生成有效模型路由快照。
+kk_module_id: 00bd31aa-8b91-487d-b533-f9e6df56238c
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: e2a457d2-19df-48bc-a6a3-79bf24f63caf
+        title: Provider Catalog 路由投影与投影时钟
+    coding_conventions:
+        id: 0482598d-07e7-4708-8043-9c3e4f54431e
+        title: Provider Catalog 路由投影与投影时钟
+    overview:
+        id: 0e2ec6b5-2f35-44fe-9128-47d9038064ce
+        title: Provider Catalog 路由投影与投影时钟
+    tech_stack:
+        id: 66d8cd03-9301-4d24-a489-c49a7fddcdc8
+        title: Provider Catalog 路由投影与投影时钟

@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer_app/sidebar_feature
+title: 侧边栏项目与会话导航
+scope:
+    - src/renderer/features/sidebar/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/shell_and_layout
+      reason: 渲染外壳在左侧装载 Sidebar 进行项目与会话导航。
+kk_module_id: 8df06ee1-f33c-4bca-b360-f1884611e7ec
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: c45e6dc4-1210-477c-abb6-6e1e56fd19e0
+        title: 侧边栏项目与会话导航
+    coding_conventions:
+        id: 9cf665ba-0c40-40a4-b926-e67a7b65cff8
+        title: 侧边栏项目与会话导航
+    overview:
+        id: 5859e8c7-92bd-449a-b8e9-8048686b6722
+        title: 侧边栏项目与会话导航
+    tech_stack:
+        id: f770f41e-1d6c-4704-954c-c5c5f7c0cf8a
+        title: 侧边栏项目与会话导航

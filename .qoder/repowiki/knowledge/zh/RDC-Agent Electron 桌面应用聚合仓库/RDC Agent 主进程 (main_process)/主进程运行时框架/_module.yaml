@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/runtime_framework
+title: 主进程运行时框架
+scope:
+    - src/main/runtime/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: d4f51cb0-0e95-4833-ba2e-039b8b05138f
+kk_ordinal: 14
+kk_cards:
+    architecture_design:
+        id: 234c078a-dbb0-4aa2-a2e9-2cb0560787b3
+        title: 主进程运行时框架
+    coding_conventions:
+        id: 7d29ad24-ae2e-4317-aa8f-cf93ce2d19d8
+        title: 主进程运行时框架
+    overview:
+        id: 291a5f35-2418-495b-9066-8316e2188d3e
+        title: 主进程运行时框架
+    tech_stack:
+        id: 12ce51f3-30e9-496d-9a4f-58ce7260464e
+        title: 主进程运行时框架

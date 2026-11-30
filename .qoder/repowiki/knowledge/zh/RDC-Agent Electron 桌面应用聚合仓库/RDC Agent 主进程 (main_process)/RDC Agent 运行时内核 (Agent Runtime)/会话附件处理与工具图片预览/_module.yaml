@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/agent_runtime/attachments
+title: 会话附件处理与工具图片预览
+scope:
+    - src/main/agent-runtime/attachments/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 10a71941-8910-43aa-a11b-02490c0109b4
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: 881fe1a8-c329-4742-aab0-81ec91b105d0
+        title: 会话附件处理与工具图片预览
+    coding_conventions:
+        id: 2239c686-46e2-452d-b721-f0fe1ac06002
+        title: 会话附件处理与工具图片预览
+    overview:
+        id: 25beaa3b-f310-4b99-9ef9-0291b6b47076
+        title: 会话附件处理与工具图片预览
+    tech_stack:
+        id: 91e48078-75f0-4625-a177-1b1016495bed
+        title: 会话附件处理与工具图片预览

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/knowledge
+title: 知识图谱与知识卡片持久化
+scope:
+    - src/main/knowledge/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/ipc_layer
+      reason: ipc_layer 对 'knowledge/*' channel 注册 handler，由 main_process/knowledge 模块暴露知识卡片 CRUD、索引与导入导出 API。
+    - path: renderer_app/knowledge_feature
+      reason: 渲染端 platform_api 调用 rdcIpc.invoke('knowledge/*')，路由到 main_process/knowledge 服务。
+kk_module_id: 0fbd81f1-73ec-43b8-a12c-dfa92ba5f4bc
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 0d95abed-35ba-44a9-8ef2-949b9092bd51
+        title: 知识图谱与知识卡片持久化
+    coding_conventions:
+        id: 37c03838-5bbf-4a88-9b50-b7da5723c3a7
+        title: 知识图谱与知识卡片持久化
+    overview:
+        id: ccfd24f5-0463-4df3-8558-018f0bdfb1e7
+        title: 知识图谱与知识卡片持久化
+    tech_stack:
+        id: e92ff2c1-4fff-4316-86ad-ec6cab5db487
+        title: 知识图谱与知识卡片持久化

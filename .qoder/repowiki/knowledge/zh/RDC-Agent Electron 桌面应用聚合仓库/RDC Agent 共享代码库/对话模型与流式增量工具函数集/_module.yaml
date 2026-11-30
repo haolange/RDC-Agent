@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: shared_code/conversation_models
+title: 对话模型与流式增量工具函数集
+scope:
+    - src/shared/conversation/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/conversation
+      reason: conversation 主进程实现将 LLM turn 转换为 shared conversation models（分叉、增量等）后投给渲染器。
+    - path: renderer_app/transcript_feature
+      reason: transcript 展示消费 shared conversation model 以聚合消息行、分支与循环阶段。
+kk_module_id: 3b7815c5-a506-48cb-8c5b-1e28d865e2f1
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 8b697cc5-a8ba-438b-a604-6515756aba20
+        title: 对话模型与流式增量工具函数集
+    coding_conventions:
+        id: 297ab60e-f283-487a-9f00-de86cadb5f95
+        title: 对话模型与流式增量工具函数集
+    overview:
+        id: 0a361be8-eb9b-4ae7-8267-d13bfabe0150
+        title: 对话模型与流式增量工具函数集
+    tech_stack:
+        id: b416680b-f86d-4995-acd0-102ebb7edec8
+        title: 对话模型与流式增量工具函数集

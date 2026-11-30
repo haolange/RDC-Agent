@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/settings/provider_auth/oauth_flows
+title: LLM 提供商 OAuth 登录流程
+scope:
+    - src/main/settings/provider-auth/oauth/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/browser_app_bridge
+      reason: settings_feature 打开 OAuth 登录页时由 main_process/browser_app_bridge 托管本地站点并通过 Cookie+Token 认证重定向回回调 URL。
+kk_module_id: 89d8bae6-c80f-408b-af35-9ea512ec4f07
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 0464cf31-8266-42a1-b0be-d8878e956f67
+        title: LLM 提供商 OAuth 登录流程
+    coding_conventions:
+        id: 3e76bfc7-99e5-4c88-b0e7-128b960eae42
+        title: LLM 提供商 OAuth 登录流程
+    overview:
+        id: 2e2008a8-91b3-4e84-b05f-01f42f9bc71c
+        title: LLM 提供商 OAuth 登录流程
+    tech_stack:
+        id: 9f8cf280-18d8-4b7d-8ff6-b04eb113feb9
+        title: LLM 提供商 OAuth 登录流程

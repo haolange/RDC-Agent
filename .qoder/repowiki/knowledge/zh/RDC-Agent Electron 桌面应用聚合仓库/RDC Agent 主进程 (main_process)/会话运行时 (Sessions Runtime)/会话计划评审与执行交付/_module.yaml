@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/sessions/run
+title: 会话计划评审与执行交付
+scope:
+    - src/main/sessions/run/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e2fcc8f2-eda6-4b8c-826f-90af2b530773
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 771bd643-8808-4f41-8d87-2178ff8ac4b7
+        title: 会话计划评审与执行交付
+    coding_conventions:
+        id: 391b4a4a-76a3-46fa-98e1-8259a7071d62
+        title: 会话计划评审与执行交付
+    overview:
+        id: 288719ab-e94a-46b8-8a59-a7c90c839f36
+        title: 会话计划评审与执行交付
+    tech_stack:
+        id: 25d3b264-68c2-4f1a-af24-f1409c981224
+        title: 会话计划评审与执行交付

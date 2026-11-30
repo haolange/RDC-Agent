@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/settings/provider_catalog/effective_catalog_service
+title: Effective Catalog 服务与合并
+scope:
+    - src/main/settings/provider-catalog/EffectiveCatalogService.ts
+    - src/main/settings/provider-catalog/effectiveCatalogMerge.ts
+    - src/main/settings/provider-catalog/catalogChangePublisher.ts
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e0813731-c6cb-46dd-ad75-f2cc4e96b3e6
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 465ee4de-694b-4c9a-99f3-ca7982c0cf31
+        title: Effective Catalog 服务与合并
+    coding_conventions:
+        id: a7a8b4a6-4df5-4a8e-b388-39753d08423e
+        title: Effective Catalog 服务与合并
+    overview:
+        id: 01e9be03-5fc2-4284-b8c0-6e3cf0f9a4b5
+        title: Effective Catalog 服务与合并
+    tech_stack:
+        id: 7fe88e08-9cd6-4b6f-8026-e5109731845a
+        title: Effective Catalog 服务与合并

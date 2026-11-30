@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: build_and_scripts/launch_and_dev_helpers
+title: RDC-Agent 启动器、开发者与质量检查脚本集
+scope:
+    - scripts/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: cda1b5ec-ed6d-45d6-8b28-d09b161fbf52
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: b6c9e546-2a09-4cd1-bfbd-ba71c02b9d34
+        title: RDC-Agent 启动器、开发者与质量检查脚本集
+    coding_conventions:
+        id: 6afb8a5c-1f46-46fe-9cb4-7662a5fea7dc
+        title: RDC-Agent 启动器、开发者与质量检查脚本集
+    overview:
+        id: ce568e7d-a600-40ea-b045-8885fdbf305f
+        title: RDC-Agent 启动器、开发者与质量检查脚本集
+    tech_stack:
+        id: 149037e3-e52c-4172-b592-516f25624a47
+        title: RDC-Agent 启动器、开发者与质量检查脚本集
+    unique_setup_and_commands:
+        id: c3971020-f63f-469b-be59-e1685b389bf8
+        title: RDC-Agent 启动器、开发者与质量检查脚本集

@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: main_process/agent_runtime/orchestration
+title: Agent Orchestration & Turn Lifecycle
+scope:
+    - src/main/agent-runtime/orchestration/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7a9231bb-4070-4eff-8ba2-c72b10a4732c
+kk_cards:
+    architecture_design:
+        id: c32c02bf-29c4-4e31-9f13-26c805aec6bd
+        title: Agent Orchestration & Turn Lifecycle
+    coding_conventions:
+        id: 6ab3e067-b8d5-406c-a63e-6ea0d20f428e
+        title: Agent Orchestration & Turn Lifecycle
+    overview:
+        id: 952dc77b-5d3c-4a8a-bb54-703ce9b0da95
+        title: Agent Orchestration & Turn Lifecycle
+    tech_stack:
+        id: ba15d5f8-d35b-4698-9365-2e6a1bdffa28
+        title: Agent Orchestration & Turn Lifecycle

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature/capture_workflow
+title: 捕获回放右侧面板
+scope:
+    - src/renderer/features/right-rail/CaptureWorkspace.tsx
+    - src/renderer/features/right-rail/CapturePanel.tsx
+    - src/renderer/features/right-rail/captureReplay.test.ts
+    - src/renderer/features/right-rail/replayApplyQueue.test.ts
+    - src/renderer/features/right-rail/useCapturePreview.test.ts
+    - src/renderer/features/right-rail/useCaptureRecovery.test.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/right_rail_feature/project_capture_import
+      reason: right_rail_feature/capture_workflow 与 right_rail_feature/project_capture_import 都提供右侧栏工作面板，但前者处理录制回放后者管理捕获文件导入。
+kk_module_id: 6e8ef86a-654a-4372-bc35-714b4c00ab24
+kk_cards:
+    architecture_design:
+        id: 75322d8c-c50c-4231-bd22-c0c20d35e9a3
+        title: 捕获回放右侧面板
+    coding_conventions:
+        id: 92f3a364-704d-44ff-b3cb-e1a1808c3d62
+        title: 捕获回放右侧面板
+    overview:
+        id: c90e2f91-6f71-4636-ad8e-25c97f5fe40a
+        title: 捕获回放右侧面板
+    tech_stack:
+        id: 907500f0-5e2f-4c2a-a84a-79e6b0de5a75
+        title: 捕获回放右侧面板

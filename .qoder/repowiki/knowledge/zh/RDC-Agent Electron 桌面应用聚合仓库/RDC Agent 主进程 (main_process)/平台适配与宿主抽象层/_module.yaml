@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/platform_utilities
+title: 平台适配与宿主抽象层
+scope:
+    - src/main/platform/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/runtime_framework
+      reason: runtime_framework 使用 platform_utilities 的平台抽象封装原生子进程、文件与安装布局差异。
+    - path: main_process/agent_runtime/permissions
+      reason: agent_runtime/permissions 调用 platform_utilities 的 shell、路径与加密存储以在审批流程中访问本机文件系统。
+kk_module_id: c778dc96-cb61-41e0-865a-18736bdcaf24
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: b7f50b8b-0a19-4d6e-b8de-baea590f12a2
+        title: 平台适配与宿主抽象层
+    coding_conventions:
+        id: 9254b799-5d23-49e1-a446-17c33b7c050c
+        title: 平台适配与宿主抽象层
+    overview:
+        id: 195ea54c-2087-4ea8-8d59-032a134708a3
+        title: 平台适配与宿主抽象层
+    tech_stack:
+        id: 38aca26f-cebb-4816-9976-3b038e5ef0d6
+        title: 平台适配与宿主抽象层

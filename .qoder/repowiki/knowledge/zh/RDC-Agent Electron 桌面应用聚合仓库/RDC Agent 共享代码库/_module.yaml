@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: shared_code
+title: RDC Agent 共享代码库
+scope:
+    - src/shared/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: df7c9ac0-7ca5-4776-8a95-568524c9745c
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: da7d542a-c5e5-46ca-bfa5-4b0bf03b3097
+        title: RDC Agent 共享代码库
+    coding_conventions:
+        id: 0922c742-266b-4d66-8c18-def5b08f95b5
+        title: RDC Agent 共享代码库
+    overview:
+        id: f8022bf1-c1f1-4179-848b-ef5939d5f6a6
+        title: RDC Agent 共享代码库
+    tech_stack:
+        id: 0a3f7118-42ee-4330-b17b-14a24da8c9a1
+        title: RDC Agent 共享代码库

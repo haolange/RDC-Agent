@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/platform_api
+title: 渲染层平台适配与应用服务
+scope:
+    - src/renderer/platform/
+    - src/renderer/hooks/
+    - src/renderer/services/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/browser_app_bridge
+      reason: browser_app_bridge 在端口 0 上托管 HTTP 服务器并通过 Cookie+Bearer Token 认证将渲染进程以同源方式挂载到本端口。
+    - path: main_process/settings/settings_core
+      reason: platform_api 的 rdcIpc 通过 IPC channel 'settings/*' 调用 main_process/settings/settings_core 的用户设置服务。
+    - path: main_process/lifecycle_and_window
+      reason: platform_api 暴露快照服务，通过 rdcIpc.invoke('snapshot/*') 调用主进程生命周期/窗口模块的截图与录制能力。
+kk_module_id: af0bfdd9-0090-44ad-af23-d9c69f5d55cb
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: 856a8891-1269-4a5e-874b-6ee0574e221d
+        title: 渲染层平台适配与应用服务
+    coding_conventions:
+        id: acdb76c6-e905-47dc-8a1b-6525f5fc1694
+        title: 渲染层平台适配与应用服务
+    overview:
+        id: 17e368aa-3f63-4950-a9e3-c7f7a09d9ff0
+        title: 渲染层平台适配与应用服务
+    tech_stack:
+        id: 5e5a3bca-1fad-44a2-8020-39b5539e49a0
+        title: 渲染层平台适配与应用服务

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/settings/provider_catalog/live_provider_parsers
+title: 实时模型目录解析与投影
+scope:
+    - src/main/settings/provider-catalog/LiveProviderCatalogParsers.ts
+    - src/main/settings/provider-catalog/LiveProviderOAuthContracts.ts
+    - src/main/settings/provider-catalog/LiveProviderCatalogProjection.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings/provider_catalog/effective_catalog_service
+      reason: settings/provider_catalog/live_provider_parsers 解析上游供应商清单，由 effective_catalog_service 消费其投影结果并纳入最终目录快照。
+kk_module_id: 89d5e374-be8f-4d93-9bf1-c1151d8dcc02
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: e6e46641-ad90-480e-92b9-6da6a7343a5a
+        title: 实时模型目录解析与投影
+    coding_conventions:
+        id: eaa59409-b9bc-436e-818c-7eb2c41c3587
+        title: 实时模型目录解析与投影
+    overview:
+        id: 23e687e8-f07a-46b2-b949-01e36302272b
+        title: 实时模型目录解析与投影
+    tech_stack:
+        id: c6d6cdea-f377-434d-8cb5-d793b9184294
+        title: 实时模型目录解析与投影

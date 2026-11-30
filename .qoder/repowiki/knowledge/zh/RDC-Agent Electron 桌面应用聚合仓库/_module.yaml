@@ -1,0 +1,53 @@
+schema_version: 1
+module_path: root
+title: RDC-Agent Electron 桌面应用聚合仓库
+scope:
+    - README.en.md
+    - ARCHITECTURE.md
+    - DESIGN.md
+    - AGENTS.md
+    - package.json
+    - pnpm-workspace.yaml
+    - electron-builder.json
+    - electron.vite.config.ts
+    - vite.renderer.config.ts
+    - vitest.config.ts
+    - .gitignore
+    - patches/
+    - pnpm-lock.yaml
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 1fd3228c-f3df-4a87-a344-9f40a1979deb
+kk_cards:
+    architecture_design:
+        id: 75a3e5b0-a465-4956-9589-7610ac1feddd
+        title: RDC-Agent Electron 桌面应用聚合仓库
+    overview:
+        id: 8f4d8b8e-6da1-4ee8-849e-b7ff26bfa682
+        title: RDC-Agent Electron 桌面应用聚合仓库
+    build_system:
+        id: 8a9b14d7-74d0-4f72-a1dd-e213371e7481
+        title: pnpm + electron-vite + electron-builder 多目标 Electron 工程构建与发布系统
+    configuration_system:
+        id: 0d56175e-8fbb-40b2-8b4a-c5d6350fc446
+        title: RDC-Agent 配置系统：基于 JSON + zod 的用户设置分层
+    dependency_management:
+        id: fbfc0c66-58b3-46d2-8253-4881dc597438
+        title: pnpm workspace + lockfile + patch 治理的依赖管理
+    error_handling:
+        id: 5f97aabe-2491-466b-b23f-b4e7787285c5
+        title: 集中式 ErrorCode + AppError 错误模型（跨主进程/渲染进程的编码化错误传递）
+    frontend_style:
+        id: f9b5f571-6df2-4e49-ab22-441fffc33805
+        title: 基于 CSS Custom Properties + TypeScript Theme Compiler 的 RDC-Agent 设计系统
+    logging_system:
+        id: a580bef6-91f0-4e65-b515-5f9803a76c59
+        title: RDC Agent 进程内运行时日志系统（RuntimeLogService）
+kk_repo_cards:
+    - build_system
+    - configuration_system
+    - dependency_management
+    - error_handling
+    - frontend_style
+    - logging_system

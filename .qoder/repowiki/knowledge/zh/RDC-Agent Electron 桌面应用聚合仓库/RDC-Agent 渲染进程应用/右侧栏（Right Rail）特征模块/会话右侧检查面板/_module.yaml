@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature/session_right_rail
+title: 会话右侧检查面板
+scope:
+    - src/renderer/features/right-rail/SessionRightRail.tsx
+    - src/renderer/features/right-rail/SessionRightRail.test.ts
+    - src/renderer/features/right-rail/SessionRightRailPopulated.test.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/reports
+      reason: session_right_rail 通过 rdcIpc.invoke('report/*') 消费会话级输出与 artifacts 列表。
+    - path: renderer_app/right_rail_feature/tasks_list
+      reason: session_right_rail 使用 tasks_list 渲染 WorkProcess 子任务进度，同时消费 panel_widgets 的工件与输出列表。
+kk_module_id: 527fa692-d905-4b3e-bc0e-820df199adb1
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: d834a59e-7196-4f89-8d27-04eafeaeffcd
+        title: 会话右侧检查面板
+    coding_conventions:
+        id: c319e5be-e013-4e7a-9202-79e008a8cf0a
+        title: 会话右侧检查面板
+    overview:
+        id: e8778581-f412-4f98-8f3d-4fcaaab441f2
+        title: 会话右侧检查面板

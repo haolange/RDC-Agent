@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: main_process/settings/agent_manifests
+title: Agent Manifest 加载与运行时快照
+scope:
+    - src/main/settings/agent-manifests/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/orchestration
+      reason: agent_runtime/orchestration 使用 settings/agent_manifests 提供的有效 Agent Profile、工具清单与权限策略来初始化 Turn。
+    - path: renderer_app/settings_feature
+      reason: settings 设置中心打开 Agents tab 时调用 main_process/settings/agent_manifests 的清单扫描与运行时快照 API。
+    - path: assets_and_resources
+      reason: settings agent_manifests 解析 .agent.md 清单时读取 resources/ 中的 SKILL 定义与工具参考清单作为运行期依赖。
+kk_module_id: 5ec189e6-4efb-4271-bf12-12a67694a39a
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 9b32fc35-b6a9-4a2a-a448-1c16e51e786a
+        title: Agent Manifest 加载与运行时快照
+    coding_conventions:
+        id: 9bb613d8-97ea-4340-b6a7-a540194b320c
+        title: Agent Manifest 加载与运行时快照
+    overview:
+        id: 82a8aea1-e04f-46b3-bcc9-0a5367d2d5e0
+        title: Agent Manifest 加载与运行时快照
+    tech_stack:
+        id: 73c5c7c3-d3e0-474a-b47f-dedf10a24921
+        title: Agent Manifest 加载与运行时快照

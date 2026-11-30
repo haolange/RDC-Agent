@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer_app/i18n_and_assets
+title: 渲染进程本地化与静态资源
+scope:
+    - src/renderer/i18n/
+    - src/renderer/public/
+    - src/renderer/testing/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: dd784636-1a5a-40cf-932b-67f9a84b4dfb
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: d5596c87-0818-4662-b6c2-ab5aaf7ca8e1
+        title: 渲染进程本地化与静态资源
+    coding_conventions:
+        id: f70274bd-e5f5-4a5a-9db0-53a8fbbe16c8
+        title: 渲染进程本地化与静态资源
+    overview:
+        id: 821e2c1c-b92c-4890-8425-6e27f2f50d42
+        title: 渲染进程本地化与静态资源
+    tech_stack:
+        id: 66b64a4b-b748-45b9-b865-f9877334084d
+        title: 渲染进程本地化与静态资源

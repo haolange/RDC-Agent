@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: build_and_scripts/quality_gates
+title: 构建质量门禁与脚本工具集
+scope:
+    - scripts/
+source_files: []
+depends_on: []
+related_to:
+    - path: build_and_scripts/release_artifacts
+      reason: quality_gates 调用 release_artifacts 生成 SHA-256 校验列表与 CycloneDX SBOM，并在分发前验证已打包包的完整性。
+    - path: build_and_scripts/launch_and_dev_helpers
+      reason: quality_gates 调用 launch_and_dev_helpers 的启动器脚本以验证桌面/浏览器冒烟测试。
+    - path: build_and_scripts/lint_prettier_configs
+      reason: quality_gates 在 CI 中依次调用 lint_prettier_configs、launch_and_dev_helpers、visual_diff_tool、release_artifacts 等脚本实现全链路门禁。
+kk_module_id: 35d1c702-97d4-450e-b450-6c2c3e1505c7
+kk_cards:
+    architecture_design:
+        id: 516994b5-3a39-4768-a59f-053a593bc70c
+        title: 构建质量门禁与脚本工具集
+    coding_conventions:
+        id: 955ba50f-7392-49a0-bc25-5d69ba97200d
+        title: 构建质量门禁与脚本工具集
+    overview:
+        id: d6d299d2-12dd-4f52-91c3-b5db98200dff
+        title: 构建质量门禁与脚本工具集
+    tech_stack:
+        id: 9f9a2247-e175-44b2-b77c-534d13e5ec6e
+        title: 构建质量门禁与脚本工具集
+    unique_setup_and_commands:
+        id: a4086bbd-028a-4172-8ca1-e41d194b690c
+        title: 构建质量门禁与脚本工具集

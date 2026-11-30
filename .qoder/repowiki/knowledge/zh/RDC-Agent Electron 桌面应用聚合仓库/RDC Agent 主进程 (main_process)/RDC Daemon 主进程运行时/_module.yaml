@@ -1,0 +1,33 @@
+schema_version: 1
+module_path: main_process/rdc_daemon
+title: RDC Daemon 主进程运行时
+scope:
+    - src/main/rdc/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/ipc_layer
+      reason: ipc_layer 对 'rdc/*' channel 注册 handler，由 main_process/rdc_daemon 暴露设备发现、录制与回放操作接口。
+    - path: renderer_app/captures_feature
+      reason: captures_feature 调用 platform_api.getCaptureDevices() → rdcIpc.invoke('rdc/devices/list')，与 RDC Daemon 设备发现 API 对接。
+    - path: renderer_app/right_rail_feature/capture_workflow
+      reason: capture_workflow 通过 rdcIpc.invoke('rdc/*') 与 main_process/rdc_daemon 交互进行设备操作、截图与回放。
+    - path: renderer_app/right_rail_feature/project_capture_import
+      reason: project_capture_import 通过 platform_api.projectService 调用 rdc-daemon 进行捕获文件导入与管理。
+    - path: main_process/agent_runtime/tools
+      reason: agent_runtime/orchestration 通过 rdc-daemon session service 执行 capture/replay 等远程调试工具作为 Agent 可执行动作。
+kk_module_id: 03ec5691-7e1f-4d9d-88f1-4a795eef4130
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: 0201a0c0-371c-495d-8612-0f3265b4c835
+        title: RDC Daemon 主进程运行时
+    coding_conventions:
+        id: 04bc394a-c8a0-482b-ac98-1463c92f256d
+        title: RDC Daemon 主进程运行时
+    overview:
+        id: 9b67b537-c8cd-4dad-a863-91c58adc86db
+        title: RDC Daemon 主进程运行时
+    tech_stack:
+        id: 8108c76b-41c5-4c22-9879-6831b5e5ee7e
+        title: RDC Daemon 主进程运行时

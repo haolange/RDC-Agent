@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: shared_code/types
+title: RDC Agent 共享类型定义集
+scope:
+    - src/shared/types/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 27fb909d-9883-4141-a87b-316b00325688
+kk_cards:
+    architecture_design:
+        id: 5c0eae31-2796-4313-9ab5-49f9934b8d60
+        title: RDC Agent 共享类型定义集
+    coding_conventions:
+        id: fccdd200-8154-4dc7-ab41-cb3b9ea86612
+        title: RDC Agent 共享类型定义集
+    overview:
+        id: 9e8ca458-225b-4399-acb1-d0b48e6aa954
+        title: RDC Agent 共享类型定义集
+    tech_stack:
+        id: ea87bc73-be2a-4de4-9fe3-fde37139fbce
+        title: RDC Agent 共享类型定义集

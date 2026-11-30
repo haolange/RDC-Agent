@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/agent_runtime/agent_core
+title: Agent 运行核心（主循环、工具调度与 MCP 管理）
+scope:
+    - src/main/agent-runtime/agent/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/tools
+      reason: agent_core 在状态机主循环中调用 tools 注册的工具执行器，并通过 permissions 进行工具调用的风险分类与审批。
+kk_module_id: 3f7ce50e-ccbb-4d8e-8e37-85e971bfd12f
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: a9b3ac9c-2e57-49ea-8b04-c8e7e15c31ea
+        title: Agent 运行核心（主循环、工具调度与 MCP 管理）
+    coding_conventions:
+        id: e81ebe58-0729-4cd0-9cea-5818ef6b40f8
+        title: Agent 运行核心（主循环、工具调度与 MCP 管理）
+    overview:
+        id: 1771f10d-b4cc-433e-ad04-15f60c7d3826
+        title: Agent 运行核心（主循环、工具调度与 MCP 管理）
+    tech_stack:
+        id: d69ee22f-e819-49a7-bf92-ec3c04e241ca
+        title: Agent 运行核心（主循环、工具调度与 MCP 管理）

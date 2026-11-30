@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: shared_code/renderer_api
+title: 渲染器 API 桥接层
+scope:
+    - src/shared/renderer-api/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/ipc_layer
+      reason: shared_code/renderer_api 生成类型安全的 Electron IPC client，其 channel 名与能力标签与 main_process/ipc_layer 的注册 handler 一一对应。
+    - path: renderer_app/platform_api
+      reason: shared_code 生成类型安全的渲染器 API，由 renderer platform_api 注入为 window.electronAPI。
+kk_module_id: 2a7d2b4e-dea5-4800-9bce-478f044b19e3
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 6e784a99-9544-4a7f-add3-f488ee754e72
+        title: 渲染器 API 桥接层
+    coding_conventions:
+        id: 87e4d052-2a9d-4ec6-8d25-7d207bdf1071
+        title: 渲染器 API 桥接层
+    overview:
+        id: c12adfb4-163a-47a2-b324-773adbbe424a
+        title: 渲染器 API 桥接层
+    tech_stack:
+        id: 9a6dd42e-dd59-49dd-9bbe-a57c1dde9413
+        title: 渲染器 API 桥接层

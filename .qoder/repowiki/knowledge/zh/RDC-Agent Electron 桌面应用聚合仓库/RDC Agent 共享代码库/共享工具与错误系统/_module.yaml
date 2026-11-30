@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: shared_code/utils
+title: 共享工具与错误系统
+scope:
+    - src/shared/utils/
+    - src/shared/errors/
+    - src/shared/attachmentPresentation.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/knowledge_feature
+      reason: knowledge feature 的知识卡片导入使用 shared_code/utils 的附件哈希与文本提取工具进行文件校验与内容抽取。
+kk_module_id: e9684880-5e22-43ce-8852-1e445afa5526
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: a70d7641-1ca9-4913-987d-ca0020084909
+        title: 共享工具与错误系统
+    coding_conventions:
+        id: 37858438-173b-4fe4-8ec9-10a3631da39c
+        title: 共享工具与错误系统
+    overview:
+        id: 535e9be3-52d7-435d-a953-fe4540f7d8a5
+        title: 共享工具与错误系统
+    tech_stack:
+        id: 7a6a6def-3a96-4dee-8a90-f9211c013fb7
+        title: 共享工具与错误系统

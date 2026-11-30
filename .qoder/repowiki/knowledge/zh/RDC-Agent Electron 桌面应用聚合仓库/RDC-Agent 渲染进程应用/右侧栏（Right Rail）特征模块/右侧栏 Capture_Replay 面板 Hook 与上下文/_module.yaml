@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature/shared_hooks_and_state
+title: 右侧栏 Capture/Replay 面板 Hook 与上下文
+scope:
+    - src/renderer/features/right-rail/RightRailContext.tsx
+    - src/renderer/features/right-rail/useCaptureActions.ts
+    - src/renderer/features/right-rail/useCaptureReplay.ts
+    - src/renderer/features/right-rail/replayApplyQueue.ts
+    - src/renderer/features/right-rail/useCapturePreview.ts
+    - src/renderer/features/right-rail/useCaptureRecovery.ts
+    - src/renderer/features/right-rail/capturePanelActions.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/right_rail_feature/capture_workflow
+      reason: capture_workflow 与 project_capture_import 共享 right_rail/shared_hooks_and_state 中的 CaptureContext 与队列机制。
+kk_module_id: 522546ae-1ab7-4a62-8810-ec936679e075
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 1b4c7cb5-4055-42a0-980b-21be0868ae4a
+        title: 右侧栏 Capture/Replay 面板 Hook 与上下文
+    coding_conventions:
+        id: dc43ee2f-fee8-4d5c-9a10-88c7fa1e4be1
+        title: 右侧栏 Capture/Replay 面板 Hook 与上下文
+    overview:
+        id: 05333684-bf2e-4963-8077-7424b1a298c6
+        title: 右侧栏 Capture/Replay 面板 Hook 与上下文
+    tech_stack:
+        id: e687219b-fc1a-476a-bf53-4a9279e2d5ef
+        title: 右侧栏 Capture/Replay 面板 Hook 与上下文

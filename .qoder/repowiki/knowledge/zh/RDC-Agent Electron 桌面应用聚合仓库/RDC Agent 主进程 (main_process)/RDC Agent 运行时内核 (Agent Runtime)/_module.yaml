@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: main_process/agent_runtime
+title: RDC Agent 运行时内核 (Agent Runtime)
+scope:
+    - src/main/agent-runtime/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/workers_index_entry
+      reason: worker_threads 中的正则匹配与对话回合上下文计算被 agent_runtime/context_windows 与 agents/orchestration 作为独立进程调用。
+kk_module_id: d1171dd8-60fe-4dc4-8910-e157a91fa945
+kk_cards:
+    architecture_design:
+        id: 29796db2-96d7-4714-8de9-b3d65f6a74ce
+        title: RDC Agent 运行时内核 (Agent Runtime)
+    coding_conventions:
+        id: 0802afd5-0a11-4de9-9b93-446c7386d453
+        title: RDC Agent 运行时内核 (Agent Runtime)
+    overview:
+        id: f7490162-136a-4be3-a7ac-918e153f5dbb
+        title: RDC Agent 运行时内核 (Agent Runtime)
+    tech_stack:
+        id: 54dd8ef7-cfe7-4c3f-a54c-4d900c0e213b
+        title: RDC Agent 运行时内核 (Agent Runtime)

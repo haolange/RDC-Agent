@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/settings/provider_catalog/request_planner
+title: 模型请求规划与观测证据
+scope:
+    - src/main/settings/provider-catalog/RequestPlanner.ts
+    - src/main/settings/provider-catalog/ObservedModelEvidence.ts
+    - src/main/settings/provider-catalog/ProviderProbeEvidence.ts
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings/provider_catalog/effective_catalog_service
+      reason: settings/provider_catalog/effective_catalog_service 与 settings/provider_catalog/request_planner 共同实现 effective catalog：前者负责缓存合并后者负责请求规划。
+kk_module_id: b5d94aba-1518-499d-b6eb-a4e8b1964fd2
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 3e6a61b9-07e1-4a06-9191-19122f5f8d35
+        title: 模型请求规划与观测证据
+    coding_conventions:
+        id: 38e9b80e-4ad5-47fb-bb9f-dd63210709e0
+        title: 模型请求规划与观测证据
+    overview:
+        id: e97a2b16-cd46-45d2-bda1-49389fafa1f7
+        title: 模型请求规划与观测证据
+    tech_stack:
+        id: 551d4b95-817c-48de-8cc9-c6a7884622c5
+        title: 模型请求规划与观测证据

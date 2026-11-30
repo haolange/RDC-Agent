@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/agent_runtime/context_windows
+title: Agent 上下文窗口与压缩委派（Windows）
+scope:
+    - src/main/agent-runtime/context/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/workers_index_entry
+      reason: agent_runtime/context_windows 通过 worker_threads 接口调用 workers_index_entry 中封装的正则匹配与上下文计算逻辑以避免阻塞主线程。
+kk_module_id: 47f55fc1-7ee6-4e1f-bf1a-46b70206915d
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: 03a3b7c8-2f56-4485-b552-90739083be1d
+        title: Agent 上下文窗口与压缩委派（Windows）
+    coding_conventions:
+        id: 6f7f8d89-ef1b-42ad-bdbc-31db89acc7d8
+        title: Agent 上下文窗口与压缩委派（Windows）
+    overview:
+        id: 5e6ff5b8-1162-4961-8dbf-3341f9588c1e
+        title: Agent 上下文窗口与压缩委派（Windows）
+    tech_stack:
+        id: 82fcbda2-bab5-4759-a7e6-7448f3c24d21
+        title: Agent 上下文窗口与压缩委派（Windows）

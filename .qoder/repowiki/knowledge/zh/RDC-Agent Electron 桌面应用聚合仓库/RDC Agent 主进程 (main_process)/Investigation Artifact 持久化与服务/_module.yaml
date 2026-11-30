@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: main_process/investigation
+title: Investigation Artifact 持久化与服务
+scope:
+    - src/main/investigation/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/lifecycle_and_window
+      reason: investigation 模块在交互调试中通过 platform_api.snapshots() → lifecycle_and_window 捕获截图并挂到证据附件上。
+kk_module_id: d8f2b570-b70d-4a64-a451-7837235fd9ce
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: c297f785-194a-464b-a79b-455244062fa2
+        title: Investigation Artifact 持久化与服务
+    coding_conventions:
+        id: bb674c13-4874-40e1-a41c-5ab172e81df5
+        title: Investigation Artifact 持久化与服务
+    overview:
+        id: f97f9d0e-1183-44af-8cec-cc1543cd9794
+        title: Investigation Artifact 持久化与服务
+    tech_stack:
+        id: 5df8c94c-22ab-4d24-991b-6f430533a596
+        title: Investigation Artifact 持久化与服务
+    unique_setup_and_commands:
+        id: 00e0963a-3861-4d2d-a3af-51712e6de215
+        title: Investigation Artifact 持久化与服务

@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/agent_trace
+title: Agent Trace 持久化与投影构建
+scope:
+    - src/main/agent-trace/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/transcript_feature
+      reason: agent_trace 通过 rdcIpc.invoke('agent-trace/*') 将运行期事件投递给渲染层进行面板可视化。
+kk_module_id: 3d005868-46fd-4549-8a95-5a5ff9d6691a
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 7f7637a9-708a-461c-8e31-6d49ff2de49a
+        title: Agent Trace 持久化与投影构建
+    coding_conventions:
+        id: 0da89812-bf3d-487e-855b-92e098701f64
+        title: Agent Trace 持久化与投影构建
+    overview:
+        id: c79eb4aa-d16f-478d-8743-ec101551663c
+        title: Agent Trace 持久化与投影构建
+    tech_stack:
+        id: fe2c9f6e-9d3c-49dc-98da-619178c9f336
+        title: Agent Trace 持久化与投影构建

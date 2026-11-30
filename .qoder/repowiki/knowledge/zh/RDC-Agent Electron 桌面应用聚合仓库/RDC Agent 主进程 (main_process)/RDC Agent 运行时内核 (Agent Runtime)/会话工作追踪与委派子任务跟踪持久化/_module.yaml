@@ -1,0 +1,21 @@
+schema_version: 1
+module_path: main_process/agent_runtime/work_trace
+title: 会话工作追踪与委派子任务跟踪持久化
+scope:
+    - src/main/agent-runtime/workTrace/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/orchestration
+      reason: agent_runtime/orchestration 消费 conversation models（shared_code/conversation_models）生成 ConversationWorkTrace，由 work_trace 持久化委派任务。
+    - path: renderer_app/transcript_feature/subagent_delegation_plan
+      reason: work_trace 为子代理委派任务持久化 JSONL 委托跟踪文件，subagent_delegation_plan 在 transcript 渲染消费这些事件。
+kk_module_id: 6ae8ed39-0b45-4cc8-8770-956e7c9a0404
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: 4653bc82-74dd-4e98-ba4b-bd070c7d11a8
+        title: 会话工作追踪与委派子任务跟踪持久化
+    overview:
+        id: 11278812-e065-4043-a84b-9a9c745f13d1
+        title: 会话工作追踪与委派子任务跟踪持久化

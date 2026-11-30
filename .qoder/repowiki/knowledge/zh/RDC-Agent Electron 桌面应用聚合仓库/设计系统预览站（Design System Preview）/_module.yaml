@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: design_system_preview
+title: 设计系统预览站（Design System Preview）
+scope:
+    - designs/rdc-agent-design-system/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 3b4b2f50-9429-4541-bda8-be809959c0e2
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 5c8e0ef4-b826-4378-9d2c-be4aabfaa2ba
+        title: 设计系统预览站（Design System Preview）
+    coding_conventions:
+        id: 5ddaf04a-da2b-482f-b01d-6d80ebb0120e
+        title: 设计系统预览站（Design System Preview）
+    overview:
+        id: 8f73d939-e297-4dc7-be3a-de1866f92c09
+        title: 设计系统预览站（Design System Preview）
+    tech_stack:
+        id: c2071efe-e37d-475d-b2a8-89967208b828
+        title: 设计系统预览站（Design System Preview）
+    unique_setup_and_commands:
+        id: a53e05ef-7ff7-4583-aed2-19fc1ef33e32
+        title: 设计系统预览站（Design System Preview）

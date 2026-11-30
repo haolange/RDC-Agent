@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: renderer_app/composer_feature/effort_control_ui
+title: Composer 模型 Effort/推理强度控制面板
+scope:
+    - src/renderer/features/composer/ComposerModelEffortControl.tsx
+    - src/renderer/features/composer/ComposerModelEffortPanel.tsx
+    - src/renderer/features/composer/EffortMaxField.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/conversation
+      reason: composer_feature/effort_control_ui 通过 rdcIpc.invoke('conversation/new') 将 effort/maxContext 变化重新提交为新的 turn 请求到 main_process/conversation。
+    - path: main_process/agent_runtime/orchestration
+      reason: effort_control_ui 的推理强度控制调用 orchestration 设置的 maxContext/fast model 偏好，并触发 conversation/new 重建 turn。
+kk_module_id: 2d3f1e0d-334a-427b-a3ee-1830e9dfb78c
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 8b1781af-951f-45e0-8f2d-f31214c0eb3f
+        title: Composer 模型 Effort/推理强度控制面板
+    coding_conventions:
+        id: e4eb19e4-b267-4efe-b6e3-87e5e5c00c44
+        title: Composer 模型 Effort/推理强度控制面板
+    overview:
+        id: 1b069304-3406-45d8-a084-74ef48c07801
+        title: Composer 模型 Effort/推理强度控制面板
+    tech_stack:
+        id: 4f2331bb-0291-4ccf-a5d6-95008c52722e
+        title: Composer 模型 Effort/推理强度控制面板

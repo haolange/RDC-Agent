@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: renderer_app/transcript_feature/conversation_threading
+title: 对话转录与消息编辑 UI
+scope:
+    - src/renderer/features/transcript/index.tsx
+    - src/renderer/features/transcript/ConversationThread.tsx
+    - src/renderer/features/transcript/UserMessageEditForm.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/transcript_feature/message_bubble_view
+      reason: transcript_feature/conversation_threading 与 transcript_feature/message_bubble_view 分别渲染会话列表容器与消息气泡，是 transcript 的并列组件。
+kk_module_id: 0048505a-1ee9-4441-944e-ab2c6c99617f
+kk_cards:
+    architecture_design:
+        id: bc76f020-7054-48ee-9019-847f9f56f322
+        title: 对话转录与消息编辑 UI
+    coding_conventions:
+        id: da7296a1-cab9-421e-a145-670260a0b715
+        title: 对话转录与消息编辑 UI
+    overview:
+        id: 435559c0-bbf7-4420-8758-f8e041a2cd5b
+        title: 对话转录与消息编辑 UI
+    tech_stack:
+        id: 22fb160b-b4c5-42a6-b113-6189b50e7cea
+        title: 对话转录与消息编辑 UI

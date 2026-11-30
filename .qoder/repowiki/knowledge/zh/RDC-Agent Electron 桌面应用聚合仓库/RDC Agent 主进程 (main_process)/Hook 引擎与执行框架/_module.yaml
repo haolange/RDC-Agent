@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/hooks
+title: Hook 引擎与执行框架
+scope:
+    - src/main/hooks/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/platform_utilities
+      reason: hooks 引擎执行脚本时通过 platform_utilities 统一跨平台的路径、Shell、进程与加密存储差异。
+    - path: assets_and_resources
+      reason: hooks 引擎执行主进程生命周期事件（如应用启动、会话切换）时调用 assets_and_resources 内的 Hook 模板脚本。
+kk_module_id: 4195b80d-eaee-4922-a814-097ad944a656
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: c7bb21f8-8822-49b7-afbd-9754316d2ef2
+        title: Hook 引擎与执行框架
+    coding_conventions:
+        id: 538e76c2-2326-4ba1-b48f-416a58dac454
+        title: Hook 引擎与执行框架
+    overview:
+        id: f7fc377b-14e3-4e14-a89d-3e3ba6f19b1f
+        title: Hook 引擎与执行框架
+    tech_stack:
+        id: 79a5e345-5eeb-4a71-aa45-0f57bc3ca5ee
+        title: Hook 引擎与执行框架

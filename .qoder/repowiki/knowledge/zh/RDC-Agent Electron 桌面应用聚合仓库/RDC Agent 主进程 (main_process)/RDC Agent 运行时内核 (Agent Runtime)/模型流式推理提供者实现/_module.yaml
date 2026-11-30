@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/agent_runtime/providers
+title: 模型流式推理提供者实现
+scope:
+    - src/main/agent-runtime/providers/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b885bfc9-f9f2-4548-b3be-ee9fbd80a047
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 931163c3-61e5-48e6-a6f0-5973e75bea7a
+        title: 模型流式推理提供者实现
+    coding_conventions:
+        id: 9b0e5793-1e07-43a3-b1c2-f9b3b8a64870
+        title: 模型流式推理提供者实现
+    overview:
+        id: 578f8349-6f90-4143-a627-76f580ff4f9e
+        title: 模型流式推理提供者实现
+    tech_stack:
+        id: 39037695-4757-45de-89af-29cda78603d2
+        title: 模型流式推理提供者实现

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: main_process/conversation
+title: 对话回合与流式输出主进程实现
+scope:
+    - src/main/conversation/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/sidebar_feature
+      reason: sidebar_feature 的会话列表消费 conversation/new-stream IPC channel 以实时渲染新对话并在 sidebar 中显示当前 session 标题。
+    - path: renderer_app/transcript_feature
+      reason: transcript 消费 conversation/stream-events 与 new-turn IPC 消息以流式更新转录列表。
+    - path: main_process/sessions
+      reason: agent_runtime/orchestration 启动 conversation turn 时调用 main_process/sessions/run 执行已批准的计划与 Execution Offer。
+kk_module_id: 7548f566-35c2-4ac7-af0d-c435a4793edd
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 65de5e43-7647-477c-98e2-b4af9db53e55
+        title: 对话回合与流式输出主进程实现
+    coding_conventions:
+        id: 6a451196-2598-4056-870d-a1588e0088b0
+        title: 对话回合与流式输出主进程实现
+    overview:
+        id: 6877e053-e2d4-4378-862c-848dfdf6a9e3
+        title: 对话回合与流式输出主进程实现
+    tech_stack:
+        id: 37844d80-8fd3-4430-a018-407597001718
+        title: 对话回合与流式输出主进程实现

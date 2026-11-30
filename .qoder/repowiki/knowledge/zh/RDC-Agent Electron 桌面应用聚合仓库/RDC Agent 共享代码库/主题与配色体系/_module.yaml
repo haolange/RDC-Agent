@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: shared_code/theme
+title: 主题与配色体系
+scope:
+    - src/shared/theme/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b90d7de4-b911-4617-b8eb-173d1200df85
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: fe425a83-9eb3-47fd-b693-9f8786dece7c
+        title: 主题与配色体系
+    coding_conventions:
+        id: a3b2aaca-afef-4f2d-8ccd-cb19ffda101a
+        title: 主题与配色体系
+    overview:
+        id: e196e269-dddd-41c0-9bf9-d1ec5300d2b1
+        title: 主题与配色体系
+    tech_stack:
+        id: 7f32379d-a71b-4695-93e0-0e00094cf762
+        title: 主题与配色体系

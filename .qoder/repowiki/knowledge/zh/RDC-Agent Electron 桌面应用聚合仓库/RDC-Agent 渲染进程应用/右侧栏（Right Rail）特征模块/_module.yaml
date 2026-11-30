@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature
+title: 右侧栏（Right Rail）特征模块
+scope:
+    - src/renderer/features/right-rail/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/shell_and_layout
+      reason: 渲染外壳在右侧装载 RightRailShell，按 session/项目切换面板视图。
+kk_module_id: 6fc5fa0d-1179-46d8-8224-b6d45cd8ebe4
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 0ec56ea4-d870-4cdb-bad1-5fd247db7462
+        title: 右侧栏（Right Rail）特征模块
+    coding_conventions:
+        id: db51eb2e-e8ce-4b10-9875-4cbe7fbe0e98
+        title: 右侧栏（Right Rail）特征模块
+    overview:
+        id: dd0fe178-f603-40f0-92d7-ca446895d90c
+        title: 右侧栏（Right Rail）特征模块
+    tech_stack:
+        id: 1592ccd3-1601-4aa1-b89e-6b91100c31fc
+        title: 右侧栏（Right Rail）特征模块

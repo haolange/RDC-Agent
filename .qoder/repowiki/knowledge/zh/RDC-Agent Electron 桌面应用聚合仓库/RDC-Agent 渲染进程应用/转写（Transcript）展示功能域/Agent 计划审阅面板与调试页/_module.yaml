@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: renderer_app/transcript_feature/plan_reader_panel
+title: Agent 计划审阅面板与调试页
+scope:
+    - src/renderer/features/transcript/DebuggerPage.tsx
+    - src/renderer/features/transcript/Debugger.css
+    - src/renderer/features/transcript/PlanReaderHost.tsx
+    - src/renderer/features/transcript/PlanReviewPanel.tsx
+    - src/renderer/features/transcript/PlanReplyCard.tsx
+    - src/renderer/features/transcript/PlanDocument.tsx
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e820dbe9-ca04-48fb-beef-d995150121c1
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 7e362766-c5d3-4ba2-89b1-432e6fcae369
+        title: Agent 计划审阅面板与调试页
+    coding_conventions:
+        id: 77f30b09-45ce-444b-a7a9-b9916718b7cd
+        title: Agent 计划审阅面板与调试页
+    overview:
+        id: 5fd2849d-d888-4697-96b9-23bc1ce61072
+        title: Agent 计划审阅面板与调试页
+    tech_stack:
+        id: 78c731a8-41a6-40ec-b433-5d8523ee3e27
+        title: Agent 计划审阅面板与调试页

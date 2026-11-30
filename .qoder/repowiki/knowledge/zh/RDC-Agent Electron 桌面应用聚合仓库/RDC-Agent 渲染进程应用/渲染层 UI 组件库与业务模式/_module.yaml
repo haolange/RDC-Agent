@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/ui_library
+title: 渲染层 UI 组件库与业务模式
+scope:
+    - src/renderer/ui/
+    - src/renderer/patterns/
+source_files: []
+depends_on: []
+related_to:
+    - path: shared_code/constants
+      reason: ui_library 消费 shared_code/constants 的能力清单与枚举定义以渲染可用命令、模型能力等 UI 元素。
+    - path: main_process/commands
+      reason: 命令面板通过 rdcIpc.invoke('commands/execute') 调用主进程 commands 子系统的斜杠命令处理器。
+kk_module_id: 5e61e7ab-be61-42cf-8ebe-47237b15edcf
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 95b6cfee-1a68-4043-a4d2-9a3917560056
+        title: 渲染层 UI 组件库与业务模式
+    coding_conventions:
+        id: e9eedee6-7c2d-43b9-82f1-db9b0fd776fc
+        title: 渲染层 UI 组件库与业务模式
+    overview:
+        id: a36a4a2d-060b-4bfe-87f4-b04baacde58d
+        title: 渲染层 UI 组件库与业务模式
+    tech_stack:
+        id: dd454401-2fa9-4d6e-9211-23e850395c06
+        title: 渲染层 UI 组件库与业务模式
+    unique_setup_and_commands:
+        id: 50399897-39bd-48cd-833f-207a79acc2a2
+        title: 渲染层 UI 组件库与业务模式

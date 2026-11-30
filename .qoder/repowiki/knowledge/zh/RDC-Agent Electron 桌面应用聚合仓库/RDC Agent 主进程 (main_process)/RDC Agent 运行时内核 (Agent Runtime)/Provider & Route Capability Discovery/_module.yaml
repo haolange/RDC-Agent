@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: main_process/agent_runtime/capabilities
+title: Provider & Route Capability Discovery
+scope:
+    - src/main/agent-runtime/capabilities/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/ipc_layer
+      reason: ipc_layer 对 'agent-runtime/capabilities/*' channel 注册 handler，由 agent_runtime/capabilities 暴露能力探测与 RequestPlan API。
+    - path: main_process/settings/provider_catalog/live_provider_parsers
+      reason: agent_runtime/capabilities 调用 live_provider_parsers 解析后的 CatalogModelContribution 进行能力探测（tool calling/reasoning/streaming）。
+    - path: main_process/settings/provider_catalog/request_planner
+      reason: capabilities 模块在 turn 准备阶段探测 LLM Provider 能力并更新 RequestPlan 中的可用模型集合。
+    - path: renderer_app/settings_feature
+      reason: settings 设置中心通过 rdcIpc.invoke('agent-runtime/capabilities') 触发 capabilities 的能力探测与 RequestPlan 计算以更新模型选择。
+kk_module_id: 0308b7b1-260a-4a16-baa8-d7207ebc6f97
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 41b21bc8-29eb-4980-99ee-7f51c5c9981b
+        title: Provider & Route Capability Discovery
+    coding_conventions:
+        id: 6ee84d53-581b-416a-bc7d-497efa50719b
+        title: Provider & Route Capability Discovery
+    overview:
+        id: 20915c19-44b5-4921-b589-6b464a8c6afc
+        title: Provider & Route Capability Discovery
+    tech_stack:
+        id: 224440cd-7861-4575-86af-fdc5e98df82b
+        title: Provider & Route Capability Discovery

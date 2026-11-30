@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: build_and_scripts
+title: RDC-Agent 构建、质量与发布脚本层
+scope:
+    - scripts/
+    - eslint.config.mjs
+    - .prettierrc.json
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 55c8701a-7c63-48af-bd70-38dc5c5a34fb
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 11dc987d-bd10-4e9b-afd3-de6834921112
+        title: RDC-Agent 构建、质量与发布脚本层
+    coding_conventions:
+        id: 567d92fa-de8e-4a92-bc7e-7121bd66b62a
+        title: RDC-Agent 构建、质量与发布脚本层
+    overview:
+        id: 9468c48e-4cc7-4882-9b0a-c46dd32f08a9
+        title: RDC-Agent 构建、质量与发布脚本层
+    tech_stack:
+        id: 359165eb-a707-42ee-aef4-8e208fa49cbe
+        title: RDC-Agent 构建、质量与发布脚本层
+    unique_setup_and_commands:
+        id: 90b8b1b4-dbf2-4e80-b45b-81500d3f4a14
+        title: RDC-Agent 构建、质量与发布脚本层

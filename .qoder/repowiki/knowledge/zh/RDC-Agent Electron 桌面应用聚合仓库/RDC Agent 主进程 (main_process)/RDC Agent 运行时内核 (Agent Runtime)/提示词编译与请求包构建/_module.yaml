@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/agent_runtime/prompt_compilation
+title: 提示词编译与请求包构建
+scope:
+    - src/main/agent-runtime/prompt/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/agent_core
+      reason: agent_core 在执行每个 turn 时通过 prompt_compilation 组装 Agent Profile、Skill Catalog、工具清单为 PromptPlan/PromptCache。
+    - path: assets_and_resources
+      reason: agent_runtime/prompt_compilation 使用 assets_and_resources 中的内置提示词模板、SKILL 定义与工具参考清单构建 PromptPlan。
+kk_module_id: 033d52d1-4a11-4d32-91f3-9720ef36b01e
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 160327ac-4250-4a4f-a143-c1ad83f493d6
+        title: 提示词编译与请求包构建
+    coding_conventions:
+        id: 576204a3-ac07-4b04-8789-df07a3ccbda8
+        title: 提示词编译与请求包构建
+    overview:
+        id: 2b63ea72-e76e-449b-a470-3c5980a03909
+        title: 提示词编译与请求包构建
+    tech_stack:
+        id: dadef739-0473-46d7-a222-a4f757c77b5c
+        title: 提示词编译与请求包构建

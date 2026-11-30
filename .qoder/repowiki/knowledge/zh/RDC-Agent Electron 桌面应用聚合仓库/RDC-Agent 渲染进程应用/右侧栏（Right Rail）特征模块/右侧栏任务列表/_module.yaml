@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: renderer_app/right_rail_feature/tasks_list
+title: 右侧栏任务列表
+scope:
+    - src/renderer/features/right-rail/RightRailTaskList.tsx
+    - src/renderer/features/right-rail/RightRailTaskList.test.ts
+    - src/renderer/features/right-rail/RightRailTasks.css
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/sessions/run
+      reason: right_rail tasks_list 渲染 WorkProcess 进度，与 sessions/run 的计划评审状态同步以显示审批流转。
+kk_module_id: c2d9ae31-6b57-4af3-9c8e-2f2f6682dee5
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 3d333482-02e3-48dd-b150-5bcb3b459b43
+        title: 右侧栏任务列表
+    coding_conventions:
+        id: 49413576-2d6e-4e8a-a2bc-d15c72b8e32c
+        title: 右侧栏任务列表
+    overview:
+        id: 308f7bcd-f4cd-431b-901f-78073b7d80a9
+        title: 右侧栏任务列表
+    tech_stack:
+        id: e7934336-d009-4fc0-a2d9-09907bd474c7
+        title: 右侧栏任务列表
+    unique_setup_and_commands:
+        id: bb1bcba8-0867-4980-99e9-b8494b4472ac
+        title: 右侧栏任务列表

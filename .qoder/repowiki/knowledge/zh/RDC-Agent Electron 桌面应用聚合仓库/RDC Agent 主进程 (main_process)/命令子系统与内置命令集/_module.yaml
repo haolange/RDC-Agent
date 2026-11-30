@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/commands
+title: 命令子系统与内置命令集
+scope:
+    - src/main/commands/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e68d70d3-c575-41bb-b777-76b203c7001d
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 4e0608e8-535c-4fe2-aae7-e18e4eb88541
+        title: 命令子系统与内置命令集
+    coding_conventions:
+        id: d473f527-bf68-4bbb-bdbb-1302a458c9ea
+        title: 命令子系统与内置命令集
+    overview:
+        id: 86ae2fc7-8bbb-4a3b-a2ad-5b0041135f7a
+        title: 命令子系统与内置命令集
+    tech_stack:
+        id: 7faae7fa-7302-4a55-bd8e-dde486432428
+        title: 命令子系统与内置命令集

@@ -1,0 +1,1393 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: zh-CN
+commit: f186926530e2d8703ab9b48ea88285be54d62528
+branch: main
+exported_at: "2026-11-30T05:42:22Z"
+modules:
+    assets_and_resources:
+        dir_name: Agent 运行时资源与 Hook 模板
+        title: Agent 运行时资源与 Hook 模板
+        scope:
+            - resources/
+            - .github/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    build_and_scripts:
+        dir_name: RDC-Agent 构建、质量与发布脚本层
+        title: RDC-Agent 构建、质量与发布脚本层
+        scope:
+            - scripts/
+            - eslint.config.mjs
+            - .prettierrc.json
+        source_files: []
+        children:
+            - build_and_scripts/fidelity_evals
+            - build_and_scripts/launch_and_dev_helpers
+            - build_and_scripts/lint_prettier_configs
+            - build_and_scripts/quality_gates
+            - build_and_scripts/release_artifacts
+            - build_and_scripts/visual_diff_tool
+        depends_on: []
+        related_to: []
+    build_and_scripts/fidelity_evals:
+        dir_name: Fidelity Evaluation & Contract Baselines
+        title: Fidelity Evaluation & Contract Baselines
+        scope:
+            - scripts/fidelity/
+            - scripts/evals/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: shared_code/constants
+              reason: fidelity_evals 与 visual_diff_tool 共同维护 scripts/fidelity 下的回放夹具与基线数据，作为 RDC-Agent 保真度审计的联合入口。
+    build_and_scripts/launch_and_dev_helpers:
+        dir_name: RDC-Agent 启动器、开发者与质量检查脚本集
+        title: RDC-Agent 启动器、开发者与质量检查脚本集
+        scope:
+            - scripts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    build_and_scripts/lint_prettier_configs:
+        dir_name: ESLint 与 Prettier 格式化配置
+        title: ESLint 与 Prettier 格式化配置
+        scope:
+            - eslint.config.mjs
+            - .prettierrc.json
+            - .prettierignore
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    build_and_scripts/quality_gates:
+        dir_name: 构建质量门禁与脚本工具集
+        title: 构建质量门禁与脚本工具集
+        scope:
+            - scripts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: build_and_scripts/release_artifacts
+              reason: quality_gates 调用 release_artifacts 生成 SHA-256 校验列表与 CycloneDX SBOM，并在分发前验证已打包包的完整性。
+            - path: build_and_scripts/launch_and_dev_helpers
+              reason: quality_gates 调用 launch_and_dev_helpers 的启动器脚本以验证桌面/浏览器冒烟测试。
+            - path: build_and_scripts/lint_prettier_configs
+              reason: quality_gates 在 CI 中依次调用 lint_prettier_configs、launch_and_dev_helpers、visual_diff_tool、release_artifacts 等脚本实现全链路门禁。
+    build_and_scripts/release_artifacts:
+        dir_name: 发布制品签名、SBOM 与包验证脚本
+        title: 发布制品签名、SBOM 与包验证脚本
+        scope:
+            - scripts/release/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    build_and_scripts/visual_diff_tool:
+        dir_name: 视觉回归测试工具 (Visual-Diff)
+        title: 视觉回归测试工具 (Visual-Diff)
+        scope:
+            - scripts/visual-diff/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: build_and_scripts/fidelity_evals
+              reason: build_and_scripts/fidelity_evals 与 build_and_scripts/visual_diff_tool 都承担 UI 质量门禁职责，但前者面向契约覆盖率后者面向像素级视觉回归。
+            - path: renderer_app/platform_api
+              reason: visual_diff_tool 通过 platform_api.windowApi 调用 Electron 渲染树的截图与录制功能执行视觉回归测试。
+    design_system_preview:
+        dir_name: 设计系统预览站（Design System Preview）
+        title: 设计系统预览站（Design System Preview）
+        scope:
+            - designs/rdc-agent-design-system/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    documentation:
+        dir_name: RenderDoc Agent 项目文档体系
+        title: RenderDoc Agent 项目文档体系
+        scope:
+            - docs/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process:
+        dir_name: RDC Agent 主进程 (main_process)
+        title: RDC Agent 主进程 (main_process)
+        scope:
+            - src/main/
+        source_files: []
+        children:
+            - main_process/agent_runtime
+            - main_process/agent_trace
+            - main_process/browser_app_bridge
+            - main_process/commands
+            - main_process/conversation
+            - main_process/hooks
+            - main_process/investigation
+            - main_process/ipc_layer
+            - main_process/knowledge
+            - main_process/lifecycle_and_window
+            - main_process/media_services
+            - main_process/platform_utilities
+            - main_process/provider_catalog
+            - main_process/rdc_daemon
+            - main_process/reports
+            - main_process/runtime_framework
+            - main_process/sessions
+            - main_process/settings
+            - main_process/testing_support
+            - main_process/tools_shell_invocation
+            - main_process/workers_index_entry
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime:
+        dir_name: RDC Agent 运行时内核 (Agent Runtime)
+        title: RDC Agent 运行时内核 (Agent Runtime)
+        scope:
+            - src/main/agent-runtime/
+        source_files: []
+        children:
+            - main_process/agent_runtime/agent_core
+            - main_process/agent_runtime/attachments
+            - main_process/agent_runtime/capabilities
+            - main_process/agent_runtime/context_windows
+            - main_process/agent_runtime/core_primitives
+            - main_process/agent_runtime/interactions
+            - main_process/agent_runtime/memory_store
+            - main_process/agent_runtime/orchestration
+            - main_process/agent_runtime/permissions
+            - main_process/agent_runtime/prompt_compilation
+            - main_process/agent_runtime/providers
+            - main_process/agent_runtime/reasoning_artifacts
+            - main_process/agent_runtime/tasks
+            - main_process/agent_runtime/tools
+            - main_process/agent_runtime/work_trace
+        depends_on: []
+        related_to:
+            - path: main_process/workers_index_entry
+              reason: worker_threads 中的正则匹配与对话回合上下文计算被 agent_runtime/context_windows 与 agents/orchestration 作为独立进程调用。
+    main_process/agent_runtime/agent_core:
+        dir_name: Agent 运行核心（主循环、工具调度与 MCP 管理）
+        title: Agent 运行核心（主循环、工具调度与 MCP 管理）
+        scope:
+            - src/main/agent-runtime/agent/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/agent_runtime/tools
+              reason: agent_core 在状态机主循环中调用 tools 注册的工具执行器，并通过 permissions 进行工具调用的风险分类与审批。
+    main_process/agent_runtime/attachments:
+        dir_name: 会话附件处理与工具图片预览
+        title: 会话附件处理与工具图片预览
+        scope:
+            - src/main/agent-runtime/attachments/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/capabilities:
+        dir_name: Provider & Route Capability Discovery
+        title: Provider & Route Capability Discovery
+        scope:
+            - src/main/agent-runtime/capabilities/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/ipc_layer
+              reason: ipc_layer 对 'agent-runtime/capabilities/*' channel 注册 handler，由 agent_runtime/capabilities 暴露能力探测与 RequestPlan API。
+            - path: main_process/settings/provider_catalog/live_provider_parsers
+              reason: agent_runtime/capabilities 调用 live_provider_parsers 解析后的 CatalogModelContribution 进行能力探测（tool calling/reasoning/streaming）。
+            - path: main_process/settings/provider_catalog/request_planner
+              reason: capabilities 模块在 turn 准备阶段探测 LLM Provider 能力并更新 RequestPlan 中的可用模型集合。
+            - path: renderer_app/settings_feature
+              reason: settings 设置中心通过 rdcIpc.invoke('agent-runtime/capabilities') 触发 capabilities 的能力探测与 RequestPlan 计算以更新模型选择。
+    main_process/agent_runtime/context_windows:
+        dir_name: Agent 上下文窗口与压缩委派（Windows）
+        title: Agent 上下文窗口与压缩委派（Windows）
+        scope:
+            - src/main/agent-runtime/context/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/workers_index_entry
+              reason: agent_runtime/context_windows 通过 worker_threads 接口调用 workers_index_entry 中封装的正则匹配与上下文计算逻辑以避免阻塞主线程。
+    main_process/agent_runtime/core_primitives:
+        dir_name: Agent Runtime 核心原语
+        title: Agent Runtime 核心原语
+        scope:
+            - src/main/agent-runtime/core/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/agent_runtime/providers
+              reason: agent_runtime/providers 实现统一的流式推理协议，core_primitives 定义 ProviderEvent、TokenMeter、ToolCallSchema 等共享边界类型。
+    main_process/agent_runtime/interactions:
+        dir_name: 计划审查、用户输入与交接（Handoff）交互层
+        title: 计划审查、用户输入与交接（Handoff）交互层
+        scope:
+            - src/main/agent-runtime/interactions/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/memory_store:
+        dir_name: 基于 Markdown 的持久化记忆存储
+        title: 基于 Markdown 的持久化记忆存储
+        scope:
+            - src/main/agent-runtime/memory/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/sessions/store
+              reason: agent_runtime/memory_store 以 Markdown frontmatter 文件格式持久化 agent 记忆，由 sessions/store 的工作区路径管理其生命周期。
+    main_process/agent_runtime/orchestration:
+        dir_name: Agent Orchestration & Turn Lifecycle
+        title: Agent Orchestration & Turn Lifecycle
+        scope:
+            - src/main/agent-runtime/orchestration/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/permissions:
+        dir_name: Agent 运行时权限审查与审批策略
+        title: Agent 运行时权限审查与审批策略
+        scope:
+            - src/main/agent-runtime/permissions/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/prompt_compilation:
+        dir_name: 提示词编译与请求包构建
+        title: 提示词编译与请求包构建
+        scope:
+            - src/main/agent-runtime/prompt/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/agent_runtime/agent_core
+              reason: agent_core 在执行每个 turn 时通过 prompt_compilation 组装 Agent Profile、Skill Catalog、工具清单为 PromptPlan/PromptCache。
+            - path: assets_and_resources
+              reason: agent_runtime/prompt_compilation 使用 assets_and_resources 中的内置提示词模板、SKILL 定义与工具参考清单构建 PromptPlan。
+    main_process/agent_runtime/providers:
+        dir_name: 模型流式推理提供者实现
+        title: 模型流式推理提供者实现
+        scope:
+            - src/main/agent-runtime/providers/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/reasoning_artifacts:
+        dir_name: 推理产物与跨轮次续传工件
+        title: 推理产物与跨轮次续传工件
+        scope:
+            - src/main/agent-runtime/reasoning/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/tasks:
+        dir_name: Agent 任务注册表与执行生命周期
+        title: Agent 任务注册表与执行生命周期
+        scope:
+            - src/main/agent-runtime/tasks/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/tools:
+        dir_name: Agent 运行时工具集（Tools）
+        title: Agent 运行时工具集（Tools）
+        scope:
+            - src/main/agent-runtime/tools/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/agent_runtime/work_trace:
+        dir_name: 会话工作追踪与委派子任务跟踪持久化
+        title: 会话工作追踪与委派子任务跟踪持久化
+        scope:
+            - src/main/agent-runtime/workTrace/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/agent_runtime/orchestration
+              reason: agent_runtime/orchestration 消费 conversation models（shared_code/conversation_models）生成 ConversationWorkTrace，由 work_trace 持久化委派任务。
+            - path: renderer_app/transcript_feature/subagent_delegation_plan
+              reason: work_trace 为子代理委派任务持久化 JSONL 委托跟踪文件，subagent_delegation_plan 在 transcript 渲染消费这些事件。
+    main_process/agent_trace:
+        dir_name: Agent Trace 持久化与投影构建
+        title: Agent Trace 持久化与投影构建
+        scope:
+            - src/main/agent-trace/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/transcript_feature
+              reason: agent_trace 通过 rdcIpc.invoke('agent-trace/*') 将运行期事件投递给渲染层进行面板可视化。
+    main_process/browser_app_bridge:
+        dir_name: 浏览器内嵌进程桥接服务（Browser App Bridge）
+        title: 浏览器内嵌进程桥接服务（Browser App Bridge）
+        scope:
+            - src/main/browserAppBridge/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/commands:
+        dir_name: 命令子系统与内置命令集
+        title: 命令子系统与内置命令集
+        scope:
+            - src/main/commands/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/conversation:
+        dir_name: 对话回合与流式输出主进程实现
+        title: 对话回合与流式输出主进程实现
+        scope:
+            - src/main/conversation/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/sidebar_feature
+              reason: sidebar_feature 的会话列表消费 conversation/new-stream IPC channel 以实时渲染新对话并在 sidebar 中显示当前 session 标题。
+            - path: renderer_app/transcript_feature
+              reason: transcript 消费 conversation/stream-events 与 new-turn IPC 消息以流式更新转录列表。
+            - path: main_process/sessions
+              reason: agent_runtime/orchestration 启动 conversation turn 时调用 main_process/sessions/run 执行已批准的计划与 Execution Offer。
+    main_process/hooks:
+        dir_name: Hook 引擎与执行框架
+        title: Hook 引擎与执行框架
+        scope:
+            - src/main/hooks/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/platform_utilities
+              reason: hooks 引擎执行脚本时通过 platform_utilities 统一跨平台的路径、Shell、进程与加密存储差异。
+            - path: assets_and_resources
+              reason: hooks 引擎执行主进程生命周期事件（如应用启动、会话切换）时调用 assets_and_resources 内的 Hook 模板脚本。
+    main_process/investigation:
+        dir_name: Investigation Artifact 持久化与服务
+        title: Investigation Artifact 持久化与服务
+        scope:
+            - src/main/investigation/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/lifecycle_and_window
+              reason: investigation 模块在交互调试中通过 platform_api.snapshots() → lifecycle_and_window 捕获截图并挂到证据附件上。
+    main_process/ipc_layer:
+        dir_name: 主进程 IPC 通道层
+        title: 主进程 IPC 通道层
+        scope:
+            - src/main/ipc/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/settings/provider_auth
+              reason: ipc_layer 对 'settings/providers' channel 注册 handler，由 provider_auth/core_connection_services 暴露 Provider 连接状态与 OAuth 流程。
+            - path: main_process/settings/agent_manifests
+              reason: ipc_layer 对 'settings/agents' channel 注册 handler，由 settings/agent_manifests 暴露有效 Agent 清单与权限上限查询接口。
+            - path: main_process/conversation
+              reason: ipc_layer 对 'conversation/*' channel 注册 handler，由 conversation 模块暴露会话创建与流式输出接口。
+            - path: main_process/settings/provider_catalog
+              reason: ipc_layer 对 'provider-catalog/*' channel 注册 handler，由 settings/provider_catalog/effective_catalog_service 暴露目录查询 API。
+            - path: renderer_app/platform_api
+              reason: 渲染 IPC 桥层通过 rdcIpc channel 统一调用主进程 ipc_layer 的 handler。
+            - path: main_process/settings/settings_core
+              reason: ipc_layer 对 'settings/*' channel 注册 handler，由 settings/settings_core 暴露用户设置与服务配置 API。
+            - path: main_process/agent_runtime
+              reason: ipc_layer 对 'agent-runtime/orchestration/*' channel 注册 handler，将渲染端请求路由到 agent_runtime orchestration。
+    main_process/knowledge:
+        dir_name: 知识图谱与知识卡片持久化
+        title: 知识图谱与知识卡片持久化
+        scope:
+            - src/main/knowledge/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/ipc_layer
+              reason: ipc_layer 对 'knowledge/*' channel 注册 handler，由 main_process/knowledge 模块暴露知识卡片 CRUD、索引与导入导出 API。
+            - path: renderer_app/knowledge_feature
+              reason: 渲染端 platform_api 调用 rdcIpc.invoke('knowledge/*')，路由到 main_process/knowledge 服务。
+    main_process/lifecycle_and_window:
+        dir_name: 主进程生命周期管理与窗口基础设施
+        title: 主进程生命周期管理与窗口基础设施
+        scope:
+            - src/main/lifecycle/
+            - src/main/window/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/media_services:
+        dir_name: 主进程远端媒体资源服务
+        title: 主进程远端媒体资源服务
+        scope:
+            - src/main/media/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/platform_utilities
+              reason: media_services 通过 platform_utilities 的平台抽象访问安装布局中的资源目录以加载本地图片与图标缓存。
+    main_process/platform_utilities:
+        dir_name: 平台适配与宿主抽象层
+        title: 平台适配与宿主抽象层
+        scope:
+            - src/main/platform/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/runtime_framework
+              reason: runtime_framework 使用 platform_utilities 的平台抽象封装原生子进程、文件与安装布局差异。
+            - path: main_process/agent_runtime/permissions
+              reason: agent_runtime/permissions 调用 platform_utilities 的 shell、路径与加密存储以在审批流程中访问本机文件系统。
+    main_process/provider_catalog:
+        dir_name: Provider Catalog 编译与运行时暴露
+        title: Provider Catalog 编译与运行时暴露
+        scope:
+            - src/main/provider-catalog/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/runtime_framework
+              reason: provider_catalog 构建期编译的索引与 runtime_framework 暴露的只读 API 是同一 Provider Catalog 数据的两个表达（编译产物 vs 运行时查询）。
+    main_process/rdc_daemon:
+        dir_name: RDC Daemon 主进程运行时
+        title: RDC Daemon 主进程运行时
+        scope:
+            - src/main/rdc/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/ipc_layer
+              reason: ipc_layer 对 'rdc/*' channel 注册 handler，由 main_process/rdc_daemon 暴露设备发现、录制与回放操作接口。
+            - path: renderer_app/captures_feature
+              reason: captures_feature 调用 platform_api.getCaptureDevices() → rdcIpc.invoke('rdc/devices/list')，与 RDC Daemon 设备发现 API 对接。
+            - path: renderer_app/right_rail_feature/capture_workflow
+              reason: capture_workflow 通过 rdcIpc.invoke('rdc/*') 与 main_process/rdc_daemon 交互进行设备操作、截图与回放。
+            - path: renderer_app/right_rail_feature/project_capture_import
+              reason: project_capture_import 通过 platform_api.projectService 调用 rdc-daemon 进行捕获文件导入与管理。
+            - path: main_process/agent_runtime/tools
+              reason: agent_runtime/orchestration 通过 rdc-daemon session service 执行 capture/replay 等远程调试工具作为 Agent 可执行动作。
+    main_process/reports:
+        dir_name: 会话输出与 Artifacts 管理
+        title: 会话输出与 Artifacts 管理
+        scope:
+            - src/main/reports/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/runtime_framework:
+        dir_name: 主进程运行时框架
+        title: 主进程运行时框架
+        scope:
+            - src/main/runtime/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/sessions:
+        dir_name: 会话运行时 (Sessions Runtime)
+        title: 会话运行时 (Sessions Runtime)
+        scope:
+            - src/main/sessions/
+        source_files: []
+        children:
+            - main_process/sessions/artifacts
+            - main_process/sessions/run
+            - main_process/sessions/store
+        depends_on: []
+        related_to: []
+    main_process/sessions/artifacts:
+        dir_name: 会话产物访问层 (Session Artifacts)
+        title: 会话产物访问层 (Session Artifacts)
+        scope:
+            - src/main/sessions/artifacts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/knowledge_feature
+              reason: knowledge feature 使用 session:// 协议读取 knowledge 产物，由 sessions/artifacts 暴露统一产物访问层。
+    main_process/sessions/run:
+        dir_name: 会话计划评审与执行交付
+        title: 会话计划评审与执行交付
+        scope:
+            - src/main/sessions/run/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/sessions/store:
+        dir_name: 会话存储层 (Sessions File Store)
+        title: 会话存储层 (Sessions File Store)
+        scope:
+            - src/main/sessions/store/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/reports
+              reason: sessions store 持久化 run/会话元数据，而 reports/artifacts 在同一 sessions-run 目录写入工件记录，两者共享同一工作区路径。
+            - path: renderer_app/sidebar_feature
+              reason: renderer_app/sidebar_feature 的会话列表消费 rdcIpc.invoke('sessions/list') → main_process/sessions/store 以获取项目与会话树。
+            - path: main_process/investigation
+              reason: investigation artifact 存储位于 sessions store 工作区目录中，由 investigation service 与 session store 共享路径命名规范。
+            - path: main_process/lifecycle_and_window
+              reason: sessions store 在 Session、Run、对话历史变更时由 lifecycle_and_window 窗口模块监听并更新应用菜单。
+    main_process/settings:
+        dir_name: Settings 主进程域（Provider_Agent_Manifest 组合层）
+        title: Settings 主进程域（Provider/Agent/Manifest 组合层）
+        scope:
+            - src/main/settings/
+        source_files: []
+        children:
+            - main_process/settings/agent_manifests
+            - main_process/settings/provider_auth
+            - main_process/settings/provider_catalog
+            - main_process/settings/settings_core
+        depends_on: []
+        related_to: []
+    main_process/settings/agent_manifests:
+        dir_name: Agent Manifest 加载与运行时快照
+        title: Agent Manifest 加载与运行时快照
+        scope:
+            - src/main/settings/agent-manifests/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/agent_runtime/orchestration
+              reason: agent_runtime/orchestration 使用 settings/agent_manifests 提供的有效 Agent Profile、工具清单与权限策略来初始化 Turn。
+            - path: renderer_app/settings_feature
+              reason: settings 设置中心打开 Agents tab 时调用 main_process/settings/agent_manifests 的清单扫描与运行时快照 API。
+            - path: assets_and_resources
+              reason: settings agent_manifests 解析 .agent.md 清单时读取 resources/ 中的 SKILL 定义与工具参考清单作为运行期依赖。
+    main_process/settings/provider_auth:
+        dir_name: LLM 提供商认证与凭据中心
+        title: LLM 提供商认证与凭据中心
+        scope:
+            - src/main/settings/provider-auth/
+        source_files: []
+        children:
+            - main_process/settings/provider_auth/core_connection_services
+            - main_process/settings/provider_auth/oauth_flows
+        depends_on: []
+        related_to:
+            - path: renderer_app/settings_feature
+              reason: 设置中心调用 settings_service 的 Provider OAuth flow，与 provider_auth/core_connection_services 通信。
+    main_process/settings/provider_auth/core_connection_services:
+        dir_name: LLM Provider 认证与连接服务
+        title: LLM Provider 认证与连接服务
+        scope:
+            - src/main/settings/provider-auth/
+            - src/main/settings/provider-auth/oauth/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/browser_app_bridge
+              reason: provider_auth/core_connection_services 使用 browser_app_bridge 的本地 HTTP server 作为 OAuth 回调端点。
+            - path: renderer_app/settings_feature
+              reason: settings_feature 打开 Providers 设置页通过 rdcIpc.invoke('providers/connect/*') 调用 core_connection_services 的 OAuth 登录与凭据刷新流程。
+    main_process/settings/provider_auth/oauth_flows:
+        dir_name: LLM 提供商 OAuth 登录流程
+        title: LLM 提供商 OAuth 登录流程
+        scope:
+            - src/main/settings/provider-auth/oauth/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/browser_app_bridge
+              reason: settings_feature 打开 OAuth 登录页时由 main_process/browser_app_bridge 托管本地站点并通过 Cookie+Token 认证重定向回回调 URL。
+    main_process/settings/provider_catalog:
+        dir_name: Provider Catalog 主进程编排层
+        title: Provider Catalog 主进程编排层
+        scope:
+            - src/main/settings/provider-catalog/
+        source_files: []
+        children:
+            - main_process/settings/provider_catalog/catalog_types_and_persistence
+            - main_process/settings/provider_catalog/effective_catalog_service
+            - main_process/settings/provider_catalog/live_provider_parsers
+            - main_process/settings/provider_catalog/projection_clock_routing
+            - main_process/settings/provider_catalog/request_planner
+        depends_on: []
+        related_to:
+            - path: main_process/settings/provider_auth/core_connection_services
+              reason: provider_catalog 在 provider_auth/core_connection_services 完成 OAuth 连接后触发 catalog refresh，注入新账户能力。
+            - path: renderer_app/settings_feature
+              reason: settings_feature 调用 rdcIpc.invoke('settings/providers/sync') → provider_catalog effective catalog 服务。
+    main_process/settings/provider_catalog/catalog_types_and_persistence:
+        dir_name: Provider Catalog 类型、持久化状态与请求契约
+        title: Provider Catalog 类型、持久化状态与请求契约
+        scope:
+            - src/main/settings/provider-catalog/effectiveCatalogTypes.ts
+            - src/main/settings/provider-catalog/providerCatalogTypes.ts
+            - src/main/settings/provider-catalog/persistedCatalogStateSchema.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/settings/provider_catalog/effective_catalog_service:
+        dir_name: Effective Catalog 服务与合并
+        title: Effective Catalog 服务与合并
+        scope:
+            - src/main/settings/provider-catalog/EffectiveCatalogService.ts
+            - src/main/settings/provider-catalog/effectiveCatalogMerge.ts
+            - src/main/settings/provider-catalog/catalogChangePublisher.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/settings/provider_catalog/live_provider_parsers:
+        dir_name: 实时模型目录解析与投影
+        title: 实时模型目录解析与投影
+        scope:
+            - src/main/settings/provider-catalog/LiveProviderCatalogParsers.ts
+            - src/main/settings/provider-catalog/LiveProviderOAuthContracts.ts
+            - src/main/settings/provider-catalog/LiveProviderCatalogProjection.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/settings/provider_catalog/effective_catalog_service
+              reason: settings/provider_catalog/live_provider_parsers 解析上游供应商清单，由 effective_catalog_service 消费其投影结果并纳入最终目录快照。
+    main_process/settings/provider_catalog/projection_clock_routing:
+        dir_name: Provider Catalog 路由投影与投影时钟
+        title: Provider Catalog 路由投影与投影时钟
+        scope:
+            - src/main/settings/provider-catalog/CatalogProjectionClock.ts
+            - src/main/settings/provider-catalog/ProviderRouteProjection.ts
+            - src/main/settings/provider-catalog/compiledAgentRoutes.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/settings/agent_manifests
+              reason: agent_manifests 扫描的 Agent Route 投影由 provider_catalog/projection_clock_routing 转换为 LlmAgentRoute，被 orchestratoin 消费以装配 PromptPlan。
+            - path: main_process/settings/provider_auth/core_connection_services
+              reason: settings/provider_catalog/projection_clock_routing 中的 ProviderRouteProjection 被 settings/core_connection_services 调用以生成有效模型路由快照。
+    main_process/settings/provider_catalog/request_planner:
+        dir_name: 模型请求规划与观测证据
+        title: 模型请求规划与观测证据
+        scope:
+            - src/main/settings/provider-catalog/RequestPlanner.ts
+            - src/main/settings/provider-catalog/ObservedModelEvidence.ts
+            - src/main/settings/provider-catalog/ProviderProbeEvidence.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/settings/provider_catalog/effective_catalog_service
+              reason: settings/provider_catalog/effective_catalog_service 与 settings/provider_catalog/request_planner 共同实现 effective catalog：前者负责缓存合并后者负责请求规划。
+    main_process/settings/settings_core:
+        dir_name: 设置核心服务与持久化
+        title: 设置核心服务与持久化
+        scope:
+            - src/main/settings/settings-core/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/tools_shell_invocation
+              reason: settings_core 通过 rdc-tool CLI 进程调用启动系统 RDC-Tool，与 tools_shell_invocation 子进程封装边界通信。
+    main_process/testing_support:
+        dir_name: 主进程测试支撑与契约测试套件
+        title: 主进程测试支撑与契约测试套件
+        scope:
+            - src/main/testing/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/tools_shell_invocation:
+        dir_name: RDC-Tool 系统 CLI 进程调用层
+        title: RDC-Tool 系统 CLI 进程调用层
+        scope:
+            - src/main/tools/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    main_process/workers_index_entry:
+        dir_name: 主进程工作线程（Worker Threads）与入口组合根
+        title: 主进程工作线程（Worker Threads）与入口组合根
+        scope:
+            - src/main/workers/
+            - src/main/index.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app:
+        dir_name: RDC-Agent 渲染进程应用
+        title: RDC-Agent 渲染进程应用
+        scope:
+            - src/renderer/
+        source_files: []
+        children:
+            - renderer_app/app_entry
+            - renderer_app/captures_feature
+            - renderer_app/composer_feature
+            - renderer_app/i18n_and_assets
+            - renderer_app/knowledge_feature
+            - renderer_app/platform_api
+            - renderer_app/right_rail_feature
+            - renderer_app/settings_feature
+            - renderer_app/shell_and_layout
+            - renderer_app/sidebar_feature
+            - renderer_app/stores_state
+            - renderer_app/terminal_feature
+            - renderer_app/transcript_feature
+            - renderer_app/ui_library
+        depends_on: []
+        related_to:
+            - path: main_process
+              reason: 渲染进程应用通过 Electron IPC 与主进程模块交互，是前后端边界的主消费者。
+    renderer_app/app_entry:
+        dir_name: 渲染器应用入口与国际化挂载点
+        title: 渲染器应用入口与国际化挂载点
+        scope:
+            - src/renderer/index.html
+            - src/renderer/main.tsx
+            - src/renderer/i18n.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: shared_code/renderer_api
+              reason: app_entry 加载 shared_code/renderer_api 生成的类型安全 Electron API 对象并注入 window.electronAPI。
+            - path: shared_code/theme
+              reason: app_entry 的 main.tsx 初始化 shared_code/theme 的主题系统（CSS 变量注入）并在窗口启动时挂载 i18n 渲染上下文。
+            - path: renderer_app/i18n_and_assets
+              reason: i18n_and_assets 与 app_entry 共同提供 React Intl 的 locale 包与共享测试夹具，供渲染进程多语言支持。
+    renderer_app/captures_feature:
+        dir_name: Capture 设备选择与准备 UI
+        title: Capture 设备选择与准备 UI
+        scope:
+            - src/renderer/features/captures/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app/composer_feature:
+        dir_name: Composer 对话编排层
+        title: Composer 对话编排层
+        scope:
+            - src/renderer/features/composer/
+        source_files: []
+        children:
+            - renderer_app/composer_feature/agent_model_config
+            - renderer_app/composer_feature/attachments_and_context_tray
+            - renderer_app/composer_feature/effort_control_ui
+            - renderer_app/composer_feature/message_editor_input_flow
+            - renderer_app/composer_feature/plan_review_workflow
+            - renderer_app/composer_feature/tool_invocation_and_pending_requests
+        depends_on: []
+        related_to:
+            - path: main_process/agent_runtime/interactions
+              reason: Composer 提交计划审批/拒绝通过 IPC 路由到 interaction handler（plan review）。
+            - path: main_process/conversation
+              reason: 渲染端 Composer 通过 platform_api 的 rdcIpc.invoke('conversation/new') → main 侧 ConversationService.newConversation。
+            - path: renderer_app/shell_and_layout
+              reason: 渲染外壳装配 Composer 为工作区左栏（对话面板），消费其 Context 暴露的 ComposerView。
+    renderer_app/composer_feature/agent_model_config:
+        dir_name: Composer Agent、模型与权限模式选择器
+        title: Composer Agent、模型与权限模式选择器
+        scope:
+            - src/renderer/features/composer/ComposerAgentMenu.tsx
+            - src/renderer/features/composer/ComposerModelPickerPanel.tsx
+            - src/renderer/features/composer/PermissionModeSelector.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/settings/provider_catalog
+              reason: composer agent_model_config 消费 EffectiveCatalogSnapshot 以选择可用的 LLM 模型，依赖 main_process/settings/provider_catalog。
+            - path: renderer_app/composer_feature/message_editor_input_flow
+              reason: composer_feature/message_editor_input_flow 与 composer_feature/agent_model_config 分别承担输入编辑和模型选择，是 Composer 容器的并列子模块。
+            - path: main_process/settings/provider_catalog/effective_catalog_service
+              reason: agent_model_config 中的模型选择面板消费 effective catalog snapshot，通过 platform_api.providerService 提供实时模型列表。
+    renderer_app/composer_feature/attachments_and_context_tray:
+        dir_name: Composer 附件拖拽与上下文托盘
+        title: Composer 附件拖拽与上下文托盘
+        scope:
+            - src/renderer/features/composer/ComposerAttachIngest.tsx
+            - src/renderer/features/composer/ComposerAttachmentTray.tsx
+            - src/renderer/features/composer/ComposerSkillChips.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: shared_code/utils
+              reason: composer_feature 的 attachments_and_context_tray 使用 shared_code/utils 的附件工具进行文件校验与文本抽取。
+    renderer_app/composer_feature/effort_control_ui:
+        dir_name: Composer 模型 Effort_推理强度控制面板
+        title: Composer 模型 Effort/推理强度控制面板
+        scope:
+            - src/renderer/features/composer/ComposerModelEffortControl.tsx
+            - src/renderer/features/composer/ComposerModelEffortPanel.tsx
+            - src/renderer/features/composer/EffortMaxField.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/conversation
+              reason: composer_feature/effort_control_ui 通过 rdcIpc.invoke('conversation/new') 将 effort/maxContext 变化重新提交为新的 turn 请求到 main_process/conversation。
+            - path: main_process/agent_runtime/orchestration
+              reason: effort_control_ui 的推理强度控制调用 orchestration 设置的 maxContext/fast model 偏好，并触发 conversation/new 重建 turn。
+    renderer_app/composer_feature/message_editor_input_flow:
+        dir_name: Composer 输入区：文本编辑器与斜杠命令弹出层
+        title: Composer 输入区：文本编辑器与斜杠命令弹出层
+        scope:
+            - src/renderer/features/composer/ComposerEditor.tsx
+            - src/renderer/features/composer/ComposerMarkdownInput.tsx
+            - src/renderer/features/composer/SlashCommandPopover.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/commands
+              reason: message_editor_input_flow 的斜杠命令 popover 调用 main_process/commands 的命令目录以获取可用命令分组过滤。
+    renderer_app/composer_feature/plan_review_workflow:
+        dir_name: 计划审查交互工作流
+        title: 计划审查交互工作流
+        scope:
+            - src/renderer/features/composer/PlanReviewRequestPanel.tsx
+            - src/renderer/features/composer/planReviewRequestModel.ts
+            - src/renderer/features/composer/usePlanReviewSubmit.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/agent_runtime/interactions
+              reason: composer plan_review_workflow 向 agent_runtime/interactions 提交 PlanReviewHandler 审批回调，触发重规划或执行 turn。
+    renderer_app/composer_feature/tool_invocation_and_pending_requests:
+        dir_name: Composer 挂起请求处理与多形态请求面板
+        title: Composer 挂起请求处理与多形态请求面板
+        scope:
+            - src/renderer/features/composer/ComposerPendingRequest.tsx
+            - src/renderer/features/composer/ToolApprovalRequestPanel.tsx
+            - src/renderer/features/composer/UserInputRequestPanel.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/conversation
+              reason: composer_feature/tool_invocation_and_pending_requests 在工具调用期间订阅 main_process/conversation/stream-events IPC channel 以实时刷新挂起面板。
+            - path: main_process/agent_runtime/permissions
+              reason: composer_feature 的挂起请求面板通过 rdcIpc.invoke('agent-runtime/permissions/*') 向 permissions 模块提交审批结果。
+    renderer_app/i18n_and_assets:
+        dir_name: 渲染进程本地化与静态资源
+        title: 渲染进程本地化与静态资源
+        scope:
+            - src/renderer/i18n/
+            - src/renderer/public/
+            - src/renderer/testing/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app/knowledge_feature:
+        dir_name: 知识库中心（Knowledge Center）特性模块
+        title: 知识库中心（Knowledge Center）特性模块
+        scope:
+            - src/renderer/features/knowledge/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app/platform_api:
+        dir_name: 渲染层平台适配与应用服务
+        title: 渲染层平台适配与应用服务
+        scope:
+            - src/renderer/platform/
+            - src/renderer/hooks/
+            - src/renderer/services/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/browser_app_bridge
+              reason: browser_app_bridge 在端口 0 上托管 HTTP 服务器并通过 Cookie+Bearer Token 认证将渲染进程以同源方式挂载到本端口。
+            - path: main_process/settings/settings_core
+              reason: platform_api 的 rdcIpc 通过 IPC channel 'settings/*' 调用 main_process/settings/settings_core 的用户设置服务。
+            - path: main_process/lifecycle_and_window
+              reason: platform_api 暴露快照服务，通过 rdcIpc.invoke('snapshot/*') 调用主进程生命周期/窗口模块的截图与录制能力。
+    renderer_app/right_rail_feature:
+        dir_name: 右侧栏（Right Rail）特征模块
+        title: 右侧栏（Right Rail）特征模块
+        scope:
+            - src/renderer/features/right-rail/
+        source_files: []
+        children:
+            - renderer_app/right_rail_feature/capture_workflow
+            - renderer_app/right_rail_feature/panel_widgets
+            - renderer_app/right_rail_feature/project_capture_import
+            - renderer_app/right_rail_feature/right_rail_shell
+            - renderer_app/right_rail_feature/session_right_rail
+            - renderer_app/right_rail_feature/shared_hooks_and_state
+            - renderer_app/right_rail_feature/tasks_list
+        depends_on: []
+        related_to:
+            - path: renderer_app/shell_and_layout
+              reason: 渲染外壳在右侧装载 RightRailShell，按 session/项目切换面板视图。
+    renderer_app/right_rail_feature/capture_workflow:
+        dir_name: 捕获回放右侧面板
+        title: 捕获回放右侧面板
+        scope:
+            - src/renderer/features/right-rail/CaptureWorkspace.tsx
+            - src/renderer/features/right-rail/CapturePanel.tsx
+            - src/renderer/features/right-rail/captureReplay.test.ts
+            - src/renderer/features/right-rail/replayApplyQueue.test.ts
+            - src/renderer/features/right-rail/useCapturePreview.test.ts
+            - src/renderer/features/right-rail/useCaptureRecovery.test.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/right_rail_feature/project_capture_import
+              reason: right_rail_feature/capture_workflow 与 right_rail_feature/project_capture_import 都提供右侧栏工作面板，但前者处理录制回放后者管理捕获文件导入。
+    renderer_app/right_rail_feature/panel_widgets:
+        dir_name: 右侧栏面板展示组件
+        title: 右侧栏面板展示组件
+        scope:
+            - src/renderer/features/right-rail/RightRailArtifactGlyphs.tsx
+            - src/renderer/features/right-rail/RightRailArtifactList.tsx
+            - src/renderer/features/right-rail/RightRailOutputList.tsx
+            - src/renderer/features/right-rail/RightRailEmptyVisuals.tsx
+            - src/renderer/features/right-rail/RightRailEmptyState.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app/right_rail_feature/project_capture_import:
+        dir_name: 项目捕获输入导入与管理面板
+        title: 项目捕获输入导入与管理面板
+        scope:
+            - src/renderer/features/right-rail/ProjectCaptureImportPanel.tsx
+            - src/renderer/features/right-rail/ProjectCaptureReferenceDialog.tsx
+            - src/renderer/features/right-rail/projectCaptureActions.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app/right_rail_feature/right_rail_shell:
+        dir_name: 右侧栏（Right Rail）外壳与布局
+        title: 右侧栏（Right Rail）外壳与布局
+        scope:
+            - src/renderer/features/right-rail/RightRailShell.css
+            - src/renderer/features/right-rail/RightRail.tsx
+            - src/renderer/features/right-rail/RightRailRows.css
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/right_rail_feature/session_right_rail
+              reason: right_rail_feature/right_rail_shell 组合 session_right_rail 展示会话检查器与任务/制品列表。
+            - path: renderer_app/right_rail_feature/capture_workflow
+              reason: right_rail_feature/right_rail_shell 组合 capture_workflow、project_capture_import、session_right_rail、tasks_list 等右侧栏子模块为统一布局。
+    renderer_app/right_rail_feature/session_right_rail:
+        dir_name: 会话右侧检查面板
+        title: 会话右侧检查面板
+        scope:
+            - src/renderer/features/right-rail/SessionRightRail.tsx
+            - src/renderer/features/right-rail/SessionRightRail.test.ts
+            - src/renderer/features/right-rail/SessionRightRailPopulated.test.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/reports
+              reason: session_right_rail 通过 rdcIpc.invoke('report/*') 消费会话级输出与 artifacts 列表。
+            - path: renderer_app/right_rail_feature/tasks_list
+              reason: session_right_rail 使用 tasks_list 渲染 WorkProcess 子任务进度，同时消费 panel_widgets 的工件与输出列表。
+    renderer_app/right_rail_feature/shared_hooks_and_state:
+        dir_name: 右侧栏 Capture_Replay 面板 Hook 与上下文
+        title: 右侧栏 Capture/Replay 面板 Hook 与上下文
+        scope:
+            - src/renderer/features/right-rail/RightRailContext.tsx
+            - src/renderer/features/right-rail/useCaptureActions.ts
+            - src/renderer/features/right-rail/useCaptureReplay.ts
+            - src/renderer/features/right-rail/replayApplyQueue.ts
+            - src/renderer/features/right-rail/useCapturePreview.ts
+            - src/renderer/features/right-rail/useCaptureRecovery.ts
+            - src/renderer/features/right-rail/capturePanelActions.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/right_rail_feature/capture_workflow
+              reason: capture_workflow 与 project_capture_import 共享 right_rail/shared_hooks_and_state 中的 CaptureContext 与队列机制。
+    renderer_app/right_rail_feature/tasks_list:
+        dir_name: 右侧栏任务列表
+        title: 右侧栏任务列表
+        scope:
+            - src/renderer/features/right-rail/RightRailTaskList.tsx
+            - src/renderer/features/right-rail/RightRailTaskList.test.ts
+            - src/renderer/features/right-rail/RightRailTasks.css
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/sessions/run
+              reason: right_rail tasks_list 渲染 WorkProcess 进度，与 sessions/run 的计划评审状态同步以显示审批流转。
+    renderer_app/settings_feature:
+        dir_name: 设置中心（Settings Center）
+        title: 设置中心（Settings Center）
+        scope:
+            - src/renderer/features/settings/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/settings/settings_core
+              reason: settings_feature 的 Providers 面板消费 settings_core 的用户设置来显示当前 Provider 认证状态。
+            - path: main_process/runtime_framework
+              reason: settings_feature 打开 Runtime tab 时调用 rdcIpc.invoke('settings/runtime') → runtime_framework 提供的环境信息与服务状态。
+            - path: main_process/tools_shell_invocation
+              reason: settings_core 在 Settings UI 打开 Tooling tab 时调用 tools_shell_invocation 检查系统 RDC-Tool CLI 是否可执行。
+            - path: main_process/settings/provider_catalog/effective_catalog_service
+              reason: settings_feature Provider 设置页通过 rdcIpc.invoke('providers/discover') 触发 effective catalog service 重新探测模型清单。
+    renderer_app/shell_and_layout:
+        dir_name: 渲染进程外壳与应用启动
+        title: 渲染进程外壳与应用启动
+        scope:
+            - src/renderer/shell/
+            - src/renderer/app/
+            - src/renderer/styles/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/transcript_feature
+              reason: 渲染外壳装配 Transcript 为中央消息区域，并订阅跨会话 IPC 事件桥。
+            - path: main_process/browser_app_bridge
+              reason: renderer shell_and_layout 在 Electron dev 模式下通过 platform_api 反向代理启动 browser_app_bridge 提供的 Vite 开发渲染器。
+    renderer_app/sidebar_feature:
+        dir_name: 侧边栏项目与会话导航
+        title: 侧边栏项目与会话导航
+        scope:
+            - src/renderer/features/sidebar/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/shell_and_layout
+              reason: 渲染外壳在左侧装载 Sidebar 进行项目与会话导航。
+    renderer_app/stores_state:
+        dir_name: 渲染端状态与通用 UI 工具库
+        title: 渲染端状态与通用 UI 工具库
+        scope:
+            - src/renderer/stores/
+            - src/renderer/lib/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/platform_utilities
+              reason: platform_utilities 提供的加密存储服务被 hooks、tools_shell_invocation、sessions store 等主进程模块共享使用以持久化敏感凭据。
+            - path: main_process/settings/settings_core
+              reason: settings/settings_core 提供设置持久化服务，而 renderer_app/stores_state 在渲染层使用 Zustand store 镜像当前设置状态。
+    renderer_app/terminal_feature:
+        dir_name: 运行日志终端抽屉
+        title: 运行日志终端抽屉
+        scope:
+            - src/renderer/features/terminal/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/shell_and_layout
+              reason: 渲染外壳在主菜单下打开运行日志 Drawer，与 terminalStore 同步。
+            - path: main_process/runtime_framework
+              reason: terminal_feature 的终端日志消费 rdcIpc.invoke('logs/stream')，与 runtime_framework 审计日志订阅对接。
+    renderer_app/transcript_feature:
+        dir_name: 转写（Transcript）展示功能域
+        title: 转写（Transcript）展示功能域
+        scope:
+            - src/renderer/features/transcript/
+        source_files: []
+        children:
+            - renderer_app/transcript_feature/agent_chat_ui
+            - renderer_app/transcript_feature/conversation_threading
+            - renderer_app/transcript_feature/hooks_models_utils
+            - renderer_app/transcript_feature/message_bubble_view
+            - renderer_app/transcript_feature/plan_reader_panel
+            - renderer_app/transcript_feature/subagent_delegation_plan
+        depends_on: []
+        related_to: []
+    renderer_app/transcript_feature/agent_chat_ui:
+        dir_name: Agent 聊天系统消息渲染与 Markdown 主题
+        title: Agent 聊天系统消息渲染与 Markdown 主题
+        scope:
+            - src/renderer/features/transcript/AgentChat.css
+            - src/renderer/features/transcript/AgentChat.extras.css
+            - src/renderer/features/transcript/AgentChat.markdown.css
+            - src/renderer/features/transcript/SystemMessage.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/transcript_feature/plan_reader_panel
+              reason: plan_reader_panel 在计划审阅面板中复用 AgentChat markdown 渲染能力与调试工作区。
+    renderer_app/transcript_feature/conversation_threading:
+        dir_name: 对话转录与消息编辑 UI
+        title: 对话转录与消息编辑 UI
+        scope:
+            - src/renderer/features/transcript/index.tsx
+            - src/renderer/features/transcript/ConversationThread.tsx
+            - src/renderer/features/transcript/UserMessageEditForm.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/transcript_feature/message_bubble_view
+              reason: transcript_feature/conversation_threading 与 transcript_feature/message_bubble_view 分别渲染会话列表容器与消息气泡，是 transcript 的并列组件。
+    renderer_app/transcript_feature/hooks_models_utils:
+        dir_name: Transcript 展示辅助与状态钩子
+        title: Transcript 展示辅助与状态钩子
+        scope:
+            - src/renderer/features/transcript/subagentPresentation.ts
+            - src/renderer/features/transcript/subagentRowModel.ts
+            - src/renderer/features/transcript/systemMessagePresentation.ts
+            - src/renderer/features/transcript/answerSources.ts
+            - src/renderer/features/transcript/groupImageRows.ts
+            - src/renderer/features/transcript/groupWebRows.ts
+            - src/renderer/features/transcript/delegationTaskView.ts
+            - src/renderer/features/transcript/useSubagentDisclosure.ts
+            - src/renderer/features/transcript/useSubagentRow.ts
+            - src/renderer/features/transcript/useTranscriptScroll.ts
+            - src/renderer/features/transcript/useUserMessageRewrite.ts
+            - src/renderer/features/transcript/useWorkClock.ts
+            - src/renderer/features/transcript/useWorkProcessTrack.ts
+            - src/renderer/features/transcript/usePlanPreviewOverflow.ts
+            - src/renderer/features/transcript/usePlanReviewActions.ts
+            - src/renderer/features/transcript/workProcessActiveSignal.ts
+            - src/renderer/features/transcript/workProcessOutcome.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/transcript_feature/subagent_delegation_plan
+              reason: hooks_models_utils 提供的工作流展示建模被 subagent_delegation_plan 与 tasks_list 共享用于 WorkProcess 行聚合。
+    renderer_app/transcript_feature/message_bubble_view:
+        dir_name: 会话气泡与转录列表渲染
+        title: 会话气泡与转录列表渲染
+        scope:
+            - src/renderer/features/transcript/MessageBubble.tsx
+            - src/renderer/features/transcript/MessageActions.tsx
+            - src/renderer/features/transcript/MessageAttachments.tsx
+            - src/renderer/features/transcript/PlanCard.tsx
+            - src/renderer/features/transcript/VirtualMessageList.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/transcript_feature/agent_chat_ui
+              reason: transcript message_bubble_view 渲染 Markdown/Mermaid/代码块样式，消费 AgentChat.css 主题定义。
+    renderer_app/transcript_feature/plan_reader_panel:
+        dir_name: Agent 计划审阅面板与调试页
+        title: Agent 计划审阅面板与调试页
+        scope:
+            - src/renderer/features/transcript/DebuggerPage.tsx
+            - src/renderer/features/transcript/Debugger.css
+            - src/renderer/features/transcript/PlanReaderHost.tsx
+            - src/renderer/features/transcript/PlanReviewPanel.tsx
+            - src/renderer/features/transcript/PlanReplyCard.tsx
+            - src/renderer/features/transcript/PlanDocument.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app/transcript_feature/subagent_delegation_plan:
+        dir_name: 子代理委派任务转录与呈现
+        title: 子代理委派任务转录与呈现
+        scope:
+            - src/renderer/features/transcript/SubagentRow.tsx
+            - src/renderer/features/transcript/SubagentCallDetails.tsx
+            - src/renderer/features/transcript/SubagentProgressDots.tsx
+            - src/renderer/features/transcript/DelegatedToolReceipt.tsx
+            - src/renderer/features/transcript/DelegationBody.tsx
+            - src/renderer/features/transcript/DelegationTaskDocument.tsx
+            - src/renderer/features/transcript/HandoffSuggestionRow.tsx
+            - src/renderer/features/transcript/useDelegationContent.ts
+            - src/renderer/features/transcript/useDelegationTrace.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer_app/ui_library:
+        dir_name: 渲染层 UI 组件库与业务模式
+        title: 渲染层 UI 组件库与业务模式
+        scope:
+            - src/renderer/ui/
+            - src/renderer/patterns/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: shared_code/constants
+              reason: ui_library 消费 shared_code/constants 的能力清单与枚举定义以渲染可用命令、模型能力等 UI 元素。
+            - path: main_process/commands
+              reason: 命令面板通过 rdcIpc.invoke('commands/execute') 调用主进程 commands 子系统的斜杠命令处理器。
+    root:
+        dir_name: RDC-Agent Electron 桌面应用聚合仓库
+        title: RDC-Agent Electron 桌面应用聚合仓库
+        scope:
+            - README.en.md
+            - ARCHITECTURE.md
+            - DESIGN.md
+            - AGENTS.md
+            - package.json
+            - pnpm-workspace.yaml
+            - electron-builder.json
+            - electron.vite.config.ts
+            - vite.renderer.config.ts
+            - vitest.config.ts
+            - .gitignore
+            - patches/
+            - pnpm-lock.yaml
+        source_files: []
+        children:
+            - assets_and_resources
+            - build_and_scripts
+            - design_system_preview
+            - documentation
+            - main_process
+            - renderer_app
+            - shared_code
+        depends_on: []
+        related_to: []
+    shared_code:
+        dir_name: RDC Agent 共享代码库
+        title: RDC Agent 共享代码库
+        scope:
+            - src/shared/
+        source_files: []
+        children:
+            - shared_code/constants
+            - shared_code/conversation_models
+            - shared_code/provider_catalog
+            - shared_code/renderer_api
+            - shared_code/theme
+            - shared_code/types
+            - shared_code/utils
+        depends_on: []
+        related_to: []
+    shared_code/constants:
+        dir_name: 共享常量、声明与测试夹具
+        title: 共享常量、声明与测试夹具
+        scope:
+            - src/shared/constants/
+            - src/shared/fixtures/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/knowledge_feature
+              reason: knowledge feature 的知识卡片搜索使用 shared_code/constants 中定义的 TopicSuggestion schema 与能力枚举进行结果过滤。
+    shared_code/conversation_models:
+        dir_name: 对话模型与流式增量工具函数集
+        title: 对话模型与流式增量工具函数集
+        scope:
+            - src/shared/conversation/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/conversation
+              reason: conversation 主进程实现将 LLM turn 转换为 shared conversation models（分叉、增量等）后投给渲染器。
+            - path: renderer_app/transcript_feature
+              reason: transcript 展示消费 shared conversation model 以聚合消息行、分支与循环阶段。
+    shared_code/provider_catalog:
+        dir_name: Provider 清单与适配器注册中心
+        title: Provider 清单与适配器注册中心
+        scope:
+            - src/shared/provider-catalog/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/provider_catalog
+              reason: provider_catalog 构建期 compile_index.ts 读取 src/shared/provider-catalog/manifests/*.json，生成主进程侧的有效目录索引。
+    shared_code/renderer_api:
+        dir_name: 渲染器 API 桥接层
+        title: 渲染器 API 桥接层
+        scope:
+            - src/shared/renderer-api/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: main_process/ipc_layer
+              reason: shared_code/renderer_api 生成类型安全的 Electron IPC client，其 channel 名与能力标签与 main_process/ipc_layer 的注册 handler 一一对应。
+            - path: renderer_app/platform_api
+              reason: shared_code 生成类型安全的渲染器 API，由 renderer platform_api 注入为 window.electronAPI。
+    shared_code/theme:
+        dir_name: 主题与配色体系
+        title: 主题与配色体系
+        scope:
+            - src/shared/theme/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    shared_code/types:
+        dir_name: RDC Agent 共享类型定义集
+        title: RDC Agent 共享类型定义集
+        scope:
+            - src/shared/types/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    shared_code/utils:
+        dir_name: 共享工具与错误系统
+        title: 共享工具与错误系统
+        scope:
+            - src/shared/utils/
+            - src/shared/errors/
+            - src/shared/attachmentPresentation.ts
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer_app/knowledge_feature
+              reason: knowledge feature 的知识卡片导入使用 shared_code/utils 的附件哈希与文本提取工具进行文件校验与内容抽取。

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: renderer_app/composer_feature/tool_invocation_and_pending_requests
+title: Composer 挂起请求处理与多形态请求面板
+scope:
+    - src/renderer/features/composer/ComposerPendingRequest.tsx
+    - src/renderer/features/composer/ToolApprovalRequestPanel.tsx
+    - src/renderer/features/composer/UserInputRequestPanel.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/conversation
+      reason: composer_feature/tool_invocation_and_pending_requests 在工具调用期间订阅 main_process/conversation/stream-events IPC channel 以实时刷新挂起面板。
+    - path: main_process/agent_runtime/permissions
+      reason: composer_feature 的挂起请求面板通过 rdcIpc.invoke('agent-runtime/permissions/*') 向 permissions 模块提交审批结果。
+kk_module_id: 7469e5e2-5dbb-4eb0-832f-2e77337ead1e
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: ea5909c3-2092-4e74-b8ad-61e07d7faabd
+        title: Composer 挂起请求处理与多形态请求面板
+    coding_conventions:
+        id: 6ed74f38-f76c-4a88-84a8-d9a2ca58729d
+        title: Composer 挂起请求处理与多形态请求面板
+    overview:
+        id: de6ac145-4b68-4e1f-aa0f-35711767f7f4
+        title: Composer 挂起请求处理与多形态请求面板
+    tech_stack:
+        id: bac99b00-21ef-4ae6-9f72-79dbf3195d7b
+        title: Composer 挂起请求处理与多形态请求面板

@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: renderer_app/composer_feature/agent_model_config
+title: Composer Agent、模型与权限模式选择器
+scope:
+    - src/renderer/features/composer/ComposerAgentMenu.tsx
+    - src/renderer/features/composer/ComposerModelPickerPanel.tsx
+    - src/renderer/features/composer/PermissionModeSelector.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings/provider_catalog
+      reason: composer agent_model_config 消费 EffectiveCatalogSnapshot 以选择可用的 LLM 模型，依赖 main_process/settings/provider_catalog。
+    - path: renderer_app/composer_feature/message_editor_input_flow
+      reason: composer_feature/message_editor_input_flow 与 composer_feature/agent_model_config 分别承担输入编辑和模型选择，是 Composer 容器的并列子模块。
+    - path: main_process/settings/provider_catalog/effective_catalog_service
+      reason: agent_model_config 中的模型选择面板消费 effective catalog snapshot，通过 platform_api.providerService 提供实时模型列表。
+kk_module_id: 59cbfb4e-c1d5-4d12-a138-a1956a4a87a3
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 6d03de82-f6d2-4ba3-b38e-2846c634024a
+        title: Composer Agent、模型与权限模式选择器
+    coding_conventions:
+        id: caa7f4af-5e45-4594-b207-4327ddef850a
+        title: Composer Agent、模型与权限模式选择器
+    overview:
+        id: 42399963-344c-41d4-b876-6a90735cf1d0
+        title: Composer Agent、模型与权限模式选择器
+    tech_stack:
+        id: 49c607b8-fdfa-45b3-857e-ba5c86d34276
+        title: Composer Agent、模型与权限模式选择器
