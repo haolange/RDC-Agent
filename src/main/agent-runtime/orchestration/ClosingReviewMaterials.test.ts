@@ -19,7 +19,7 @@ import {
   type ClosingReviewSubject,
 } from './ClosingReviewMaterials';
 import type { TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
-import type { AgentMessage } from '../core/types';
+import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 
 const PLAN_URI = 'session://plans/plan-1-abc.md';
@@ -244,8 +244,12 @@ describe('closing review materials', () => {
       isError: false,
       timestamp: 2,
     });
+    const firstRead = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    expect(firstRead).not.toBe(first);
+    // A check redone after a rejection is new work even when it reads the same.
+    state.messages.push({ ...(state.messages.at(-1) as ToolResultMessage), toolCallId: 'call-3', timestamp: 3 });
     const afterRead = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
-    expect(afterRead).not.toBe(first);
+    expect(afterRead).not.toBe(firstRead);
     state.executions[0] = { ...state.executions[0]!, status: 'completed' };
     const afterSettle = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
     expect(afterSettle).not.toBe(afterRead);

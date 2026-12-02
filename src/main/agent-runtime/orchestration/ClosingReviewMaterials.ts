@@ -155,13 +155,12 @@ export async function readClosingWorkIndex(
       .listWithRefs(subject.sessionId)
       .map(({ ref }) => bareInvestigationHash(ref.expectedHash))
       .sort(),
-    evidentialResults: [
-      ...new Set(
-        results
-          .filter((result) => isEvidential(result.toolName))
-          .map((result) => stableDigest([result.toolName, result.isError, semanticToolResultDigest(result)])),
-      ),
-    ].sort(),
+    // Every evidential result counts, a repeated check included: a measurement redone after a rejection is new work
+    // even when it reads the same, and the review is the one to judge whether it settles the action it asked for.
+    evidentialResults: results
+      .filter((result) => isEvidential(result.toolName))
+      .map((result) => stableDigest([result.toolName, result.isError, semanticToolResultDigest(result)]))
+      .sort(),
     failedThisTurn: results
       .filter((result) => result.isError && result.toolName !== 'turn_complete')
       .slice(-FAILED_RESULTS_SENT)
@@ -177,8 +176,8 @@ export async function readClosingWorkIndex(
 
 /**
  * The key a verdict is reused under. It holds the declared disposition and every fact that can change whether
- * stopping is right: record versions (except reports, whose rewording changes nothing), signed native receipts, the
- * set of this turn's evidential results, Task and execution states, permission, capture and host-verified conditions.
+ * stopping is right: record versions (except reports, whose rewording changes nothing), signed native receipts, every
+ * evidential result of this turn, Task and execution states, permission, capture and host-verified conditions.
  * The declaration's wording is not part of it, and neither is the tool-call count: `turn_complete` does not move that
  * count, any unrelated call would, and background settlement or a permission change would not.
  */
