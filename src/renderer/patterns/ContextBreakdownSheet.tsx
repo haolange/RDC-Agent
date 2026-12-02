@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { formatTokenCount } from '@shared/utils/tokens';
 import { useDynStyle } from '../lib/useDynStyle';
 import { useI18n } from '../i18n';
@@ -32,17 +32,20 @@ const ContextBarSegment: React.FC<{
   id?: ContextUsageBreakdownId;
   widthPercent: number;
   title?: string;
-}> = ({ id, widthPercent, title }) => {
+  active?: boolean;
+  onActivate?: (id: ContextUsageBreakdownId) => void;
+}> = ({ id, widthPercent, title, active = false, onActivate }) => {
   const dynStyle = useDynStyle({
     '--context-segment-width': `${widthPercent}%`,
   });
 
   return (
     <span
-      className="context-breakdown-bar-segment"
+      className={`context-breakdown-bar-segment${active ? ' is-active' : ''}`}
       aria-hidden="true"
       data-segment={id}
       data-tooltip={title}
+      onPointerEnter={id && onActivate ? () => onActivate(id) : undefined}
       {...dynStyle}
     />
   );
@@ -99,6 +102,7 @@ export const ContextBreakdownContent: React.FC<ContextBreakdownContentProps> = (
   onDetailsExpandedChange,
 }) => {
   const { t } = useI18n();
+  const [linkedSegment, setLinkedSegment] = useState<ContextUsageBreakdownId | null>(null);
   const showPrepared = phase === 'current' && prepared !== null;
   const awaitingWindow = showPrepared && awaitsExecutionContextWindow(prepared);
   // A new request must not erase the last truthful snapshot before its own
@@ -181,13 +185,15 @@ export const ContextBreakdownContent: React.FC<ContextBreakdownContentProps> = (
           </span>
         </div>
         <div className="context-breakdown-scale" {...thresholdStyle}>
-          <div className="context-breakdown-bar" aria-hidden="true">
+          <div className="context-breakdown-bar" aria-hidden="true" onPointerLeave={() => setLinkedSegment(null)}>
             {barEntries.map((entry) => (
               <ContextBarSegment
                 key={entry.id}
                 id={entry.id}
                 widthPercent={pct(entry.tokens)}
                 title={`${t(SEGMENT_LABEL_KEYS[entry.id])} · ${formatTokenCount(entry.tokens)}`}
+                active={linkedSegment === entry.id}
+                onActivate={setLinkedSegment}
               />
             ))}
             {barEntries.length === 0 &&
@@ -256,6 +262,9 @@ export const ContextBreakdownContent: React.FC<ContextBreakdownContentProps> = (
             entries={breakdown}
             unavailable={!hasAuthoritativeBreakdown}
             estimatedFreeSpace={showEstimated}
+            linkedId={linkedSegment}
+            barSegmentIds={barEntries.map((entry) => entry.id)}
+            onLinkedId={setLinkedSegment}
           />
         </section>
       </Disclosure>

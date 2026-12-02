@@ -77,6 +77,9 @@ it('shows the reader-facing body and keeps the execution appendix collapsed', as
     expect(references).toContain('task_1795001979310_9f3a2b1c');
     expect(references).toContain('### Task execution requirements');
     expect(references).not.toContain('Execution references');
+    for (const label of ['chat.planReviewExport', 'chat.planReviewSave', 'chat.planReviewCopy']) {
+      expect(panel.querySelector(`[aria-label="${label}"]`)?.getAttribute('data-tooltip')).toBe(label);
+    }
   } finally {
     await act(async () => root.unmount());
     host.remove();

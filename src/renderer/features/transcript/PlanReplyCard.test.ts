@@ -8,10 +8,14 @@ vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('../../patterns/Markdown/MessageMarkdown', () => ({
   MessageMarkdown: ({ content }: { content: string }) => createElement('div', { 'data-markdown': true }, content),
 }));
-const readPlan = vi.fn(async () => ({
-  markdown: '# Find the stripe\n\nRead the shadow pass before and after.\n\n## Execution references\n- Task',
+const planMarkdown = '# Find the stripe\n\nRead the shadow pass before and after.\n\n## Execution references\n- Task';
+const readPlan = vi.fn(async () => ({ markdown: planMarkdown }));
+const copyPlan = vi.fn(async () => true);
+const saveToProject = vi.fn(async () => true);
+const exportPlan = vi.fn(async () => true);
+vi.mock('./usePlanReviewActions', () => ({
+  usePlanReviewActions: () => ({ readPlan, copyPlan, saveToProject, exportPlan }),
 }));
-vi.mock('./usePlanReviewActions', () => ({ usePlanReviewActions: () => ({ readPlan }) }));
 
 it('opens the approved plan in place with its verified text, and folds it again', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -52,6 +56,47 @@ it('opens the approved plan in place with its verified text, and folds it again'
     await act(async () => toggle().click());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     expect(host.querySelector('[data-testid="plan-appendix"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps document actions off the folded card, and copying the opened plan leaves it open', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const { PlanReplyCard } = await import('./PlanReplyCard');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const plan = {
+    planId: 'p',
+    revision: 2,
+    uri: 'session://plans/plan.md',
+    hash: 'h',
+    title: 'Find the stripe',
+    summary: ['Read the shadow pass'],
+    sections: [],
+    handoffOptions: [],
+    status: 'approved',
+  } as ConversationPlanReview;
+  const action = (label: string) => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+  try {
+    await act(async () => root.render(createElement(PlanReplyCard, { plan, sessionId: 's' })));
+    expect(action('chat.planReviewExport')).toBeNull();
+    expect(action('chat.planReviewSave')).toBeNull();
+    expect(action('chat.planReviewCopy')).toBeNull();
+
+    await act(async () => host.querySelector<HTMLElement>('[data-testid="plan-reply-card"]')!.click());
+    expect(host.querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
+    const copy = action('chat.planReviewCopy');
+    expect(copy?.getAttribute('data-tooltip')).toBe('chat.planReviewCopy');
+    expect(action('chat.planReviewExport')?.getAttribute('data-tooltip')).toBe('chat.planReviewExport');
+    expect(action('chat.planReviewSave')?.getAttribute('data-tooltip')).toBe('chat.planReviewSave');
+
+    await act(async () => copy!.click());
+    expect(copyPlan).toHaveBeenCalledWith(planMarkdown);
+    expect(host.querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
   } finally {
     await act(async () => root.unmount());
     host.remove();

@@ -137,8 +137,14 @@
   min-width: 0;
   width: var(--context-segment-width, 0%);
   border-radius: var(--radius-sm);
-  transition: width var(--transition-fast);
+  transition:
+    width var(--transition-fast),
+    opacity var(--transition-fast);
   background: var(--token-context-deferred);
+}
+
+.context-breakdown-bar:has(.is-active) > .context-breakdown-bar-segment:not(.is-active) {
+  opacity: 0.55;
 }
 
 .context-breakdown-bar-segment:not([data-segment]) {

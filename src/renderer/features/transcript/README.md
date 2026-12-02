@@ -21,7 +21,7 @@
 
 Work Process 保持左侧内容轨道锚定。可见卡片的右侧收口以既有左侧层级 gutter 为基准，避免把根节点的宽度收窄量误当成卡片边界；tool call、commentary、thinking/summary、审批、计划和任务内容统一继承该边界。中等容器按实际内容宽度减少收口，窄容器取消额外收口以避免溢出。Composer 仍由工作台外部 rail 独立控制，不能通过 Transcript 样式改变其宽度或运行态视觉。
 
-`Debugger.css` 仅负责页面容器。原计划表单与旧提问表单的无消费者样式不再保留；当前计划卡和阅读面板分别拥有 `plan-card.css` / `plan-review-panel.css`。
+`Debugger.css` 仅负责页面容器。原计划表单与旧提问表单的无消费者样式不再保留；计划卡拥有 `plan-card.css`，下载、保存和复制拥有 `plan-document-actions.css`。
 
 ## 验证
 

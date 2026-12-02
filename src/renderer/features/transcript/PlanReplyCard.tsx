@@ -8,13 +8,14 @@ import { Chevron } from '../../ui/Chevron';
 import { PlainButton } from '../../ui/PlainButton';
 import { planPreview } from './planPreview';
 import { usePlanPreviewOverflow } from './usePlanPreviewOverflow';
+import { usePlanDocumentCommands } from './PlanDocumentActions';
 import { PlanDocumentBody, usePlanDocument } from './PlanDocument';
 import type { ConversationPlanReview } from '@shared/types/planReview';
 import './plan-card.css';
 
 /**
- * The approved plan a reply delivers. Folded, it shows the opening of the plan under a fade; opened, the full verified
- * plan unfolds in the transcript itself, read by scrolling like any reply (Working's plan card opens the reader).
+ * The approved plan a reply delivers. Folded, it shows the opening under a fade in the shared card shell. Opened, the
+ * verified plan and its document actions unfold in the transcript. Working's plan card opens the reader instead.
  */
 export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: string | null }> = ({
   plan,
@@ -28,6 +29,17 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
   const { previewRef, overflowing } = usePlanPreviewOverflow(expanded ? '' : preview);
   // The full text is read only once the person opens the card, and again for a new revision.
   const document = usePlanDocument(plan, expanded ? sessionId : null);
+  const request =
+    sessionId === null
+      ? null
+      : {
+          sessionId,
+          planId: plan.planId,
+          revision: plan.revision,
+          uri: plan.uri,
+          expectedHash: plan.hash,
+        };
+  const commands = usePlanDocumentCommands(request, document.markdown, document.loading);
 
   return (
     <section
@@ -62,6 +74,17 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
           </span>
         )}
       </PlainButton>
+      {expanded ? <div className="plan-reply-card__actions">{commands.buttons}</div> : null}
+      {expanded && (commands.notice || commands.failure) ? (
+        <div className="plan-reply-card__action-status">
+          {commands.notice ? (
+            <p className="plan-document-actions__notice" role="status">
+              {commands.notice}
+            </p>
+          ) : null}
+          {commands.failure ? <FailureAlert reason={commands.failure} contextKey="app.error.actionFailed" /> : null}
+        </div>
+      ) : null}
       <div id={bodyId} className="plan-reply-card__body">
         {expanded ? (
           <>
