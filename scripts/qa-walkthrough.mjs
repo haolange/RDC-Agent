@@ -228,7 +228,7 @@ try {
   await step('settings-agents', async () => {
     await openSettings(page, 'agents');
     // Delegated Agents run on their own configured route, so the stub model becomes the default model.
-    await page.getByTestId('settings-agent-default-model').getByTestId('settings-model-cascade-trigger').click();
+    await page.getByTestId('settings-agent-default-model').getByTestId('settings-model-cascade-trigger').first().click();
     await page.locator('.settings-model-option[data-model-id="qa-stub:4b"]').first().click();
     await page.waitForTimeout(1500);
     await shot('04-settings-agents');
