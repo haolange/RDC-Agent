@@ -191,7 +191,7 @@ try {
 
   await step('project', async () => {
     const result = await page.evaluate((root) => window.electronAPI.project.add(root), projectRoot);
-    if (!result?.success) throw new Error(result?.error ?? 'project:add failed');
+    if (!result?.project) throw new Error('project:add returned no project');
     await page.reload();
     await page.waitForURL(/\/app/);
     await page.waitForTimeout(1500);
