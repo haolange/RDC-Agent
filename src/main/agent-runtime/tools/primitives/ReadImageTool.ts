@@ -47,7 +47,7 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
   name: 'read_image',
   label: '查看图片',
   description:
-    'Read an image (png/jpeg/gif/webp) from the workspace or frozen Knowledge read scope for vision-capable routes. Optionally read a rectangular region in source-image pixels, without writing a file. For declared Knowledge images, use knowledge_read readImageArgs exactly; its relative declarations are not workspace paths. Returns the SHA-256 of exact image-block bytes and, for a region, the source hash, dimensions and coordinates. Non-vision routes and paths outside the effective read scope fail closed.',
+    'Read an image (png/jpeg/gif/webp) from the workspace or frozen Knowledge read scope for vision-capable routes. Optionally read a rectangular region in source-image pixels, without writing a file. For declared Knowledge images, use knowledge_read readImageArgs exactly; its relative declarations are not workspace paths. Returns the SHA-256 of exact image-block bytes and, for a region, the source hash, dimensions and coordinates. Every successful read keeps those pixels and pins the image bytes as a session artifact, listing that image URI and hash for an explicit delegate grant. Non-vision routes and paths outside the effective read scope fail closed.',
   parameters: {
     type: 'object',
     properties: {
@@ -79,6 +79,7 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
     category: 'file',
     requiresApproval: false,
     knowledgeRoots: 'read-access',
+    presentation: { pinEvidence: () => true },
   },
   permissionHint: 'readonly',
   effects: { reads: ['path'] },

@@ -600,6 +600,7 @@ export type ConversationPreflightErrorCode =
   | 'PROMPT_OVERHEAD_EXCEEDS_BUDGET'
   | 'CONTEXT_CANNOT_FIT'
   | 'TURN_COMMIT_FAILED'
+  | 'CLOSING_REVIEW_ROUTE_UNAVAILABLE'
   | 'PREFLIGHT_FAILED';
 
 export type ConversationSendResult =

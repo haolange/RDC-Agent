@@ -160,6 +160,38 @@ describe('ToolResultArtifactizer', () => {
     );
   });
 
+  it('pins a small read_image, keeps its pixels, and lists the image leaf', () => {
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-small-image-'));
+    roots.push(sessionPath);
+    fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
+    const resolver = resolverFor(sessionPath);
+    const image = { type: 'image' as const, data: Buffer.from('tiny-png').toString('base64'), mimeType: 'image/png' };
+    const original = { content: [{ type: 'text' as const, text: 'Viewed image' }, image] };
+    const result = artifactizeToolResult({
+      sessionId: 'sess-1',
+      toolCallId: 'small-image',
+      toolName: 'read_image',
+      result: original,
+      resolver,
+      pinBelowThreshold: true,
+    });
+    const hash = crypto.createHash('sha256').update(Buffer.from(image.data, 'base64')).digest('hex');
+    const uri = `session://tool-outputs/image-${hash}.png`;
+    expect(result.content).toContainEqual(image);
+    expect(
+      result.content
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('\n'),
+    ).toContain(`${uri}\nsha256:${hash}`);
+    const release = grantDelegatedArtifactAccess('reviewer', 'sess-1', [uri], resolver);
+    try {
+      expect(resolveDelegatedArtifactRead('reviewer', uri, hash).expectedHash).toBe(hash);
+    } finally {
+      release();
+    }
+  });
+
   it('leaves results at or below the 32 KiB threshold in place', () => {
     const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-below-'));
     roots.push(sessionPath);
