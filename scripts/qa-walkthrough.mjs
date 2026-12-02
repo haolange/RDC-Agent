@@ -391,6 +391,39 @@ try {
     await page.waitForTimeout(500);
     await page.locator('.work-process-header').last().scrollIntoViewIfNeeded();
     await shot('14e-partial-working');
+    // The closing review sent the first partial back with one check, then accepted it: both verdicts are visible
+    // in Working, and the turn published exactly one reply.
+    const working = page.locator('.work-process').last();
+    for (const verdict of ['收尾复核未通过', '收尾复核已通过'])
+      if (!(await working.getByText(verdict, { exact: false }).count())) throw new Error(`missing verdict: ${verdict}`);
+    if ((await page.getByText('导入 capture 后，从事件树开始继续').count()) !== 1)
+      throw new Error('the partial reply is not published exactly once');
+  });
+
+  await step('partial-skip', async () => {
+    // A reply written before declaring again is sent back by the runtime and folds into one unpublished-reply card.
+    await page.getByTestId('debugger-start-button').waitFor({ timeout: 180_000 });
+    await page.getByTestId('composer-mode-pill').click();
+    await page
+      .getByRole('menuitemradio', { name: /Debugger/ })
+      .or(page.getByRole('option', { name: /Debugger/ }))
+      .first()
+      .click();
+    await send('qa:partial-skip 定位这一帧唯一的 draw 调用，并读取它的管线状态。');
+    await page.getByTestId('plan-review-request-panel').waitFor({ timeout: 90_000 });
+    await page
+      .getByTestId('plan-review-request-panel')
+      .getByTestId('handoff-action-row')
+      .getByRole('button')
+      .first()
+      .click();
+    await page.getByTestId('debugger-start-button').waitFor({ timeout: 180_000 });
+    await page.locator('.work-process-header').last().click();
+    await page.waitForTimeout(500);
+    const card = page.locator('.work-process').last().getByTestId('superseded-answer-card');
+    if ((await card.count()) !== 1) throw new Error('the premature reply is not folded into one card');
+    await card.scrollIntoViewIfNeeded();
+    await shot('14f-partial-skip-card');
   });
 
   await step('light', async () => {
