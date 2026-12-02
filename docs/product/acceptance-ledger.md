@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-03：第 2 轮补测，Luna 接受写明恢复核对的部分结果
+
+- 提交：`480aec19`
+- 证据：本地：`rg -n "Turn completion accepted: partial" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_fde4899395ce/sess_f7e781c62f5b/conversation.jsonl"`
+- 收尾复核 GPT-6 Luna high。会话 `sess_f7e781c62f5b`，项目只有 crop.png。3 次复核：前两次退回是因为终答没有写全三部分，其间相同申报被沿用。
+- 补上交付说明后复核接受。终答分开写了裁剪图观察、无法确认的绘制覆盖图，以及取得原图或映射回执后恢复核对对应关系。
+- 人工介入：把 partial 申报拆成第三个任务后批准计划，并批准一次输出登记。
+
 ## 2026-12-03：第 1 轮收尾复核跟随调查模型，A 退回后再接受
 
 - 提交：`afc6b067` 加本轮工作区改动。
