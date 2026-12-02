@@ -396,8 +396,8 @@ try {
     const working = page.locator('.work-process').last();
     for (const verdict of ['收尾复核未通过', '收尾复核已通过'])
       if (!(await working.getByText(verdict, { exact: false }).count())) throw new Error(`missing verdict: ${verdict}`);
-    if ((await page.getByText('导入 capture 后，从事件树开始继续').count()) !== 1)
-      throw new Error('the partial reply is not published exactly once');
+    const published = page.getByText('导入 capture 后，从事件树开始继续', { exact: false }).filter({ visible: true });
+    if ((await published.count()) !== 1) throw new Error('the partial reply is not published exactly once');
   });
 
   await step('partial-skip', async () => {
@@ -420,7 +420,8 @@ try {
     await page.getByTestId('debugger-start-button').waitFor({ timeout: 180_000 });
     await page.locator('.work-process-header').last().click();
     await page.waitForTimeout(500);
-    const card = page.locator('.work-process').last().getByTestId('superseded-answer-card');
+    const card = page.getByTestId('superseded-answer-card');
+    await card.first().waitFor({ state: 'attached', timeout: 15_000 });
     if ((await card.count()) !== 1) throw new Error('the premature reply is not folded into one card');
     await card.scrollIntoViewIfNeeded();
     await shot('14f-partial-skip-card');
