@@ -396,7 +396,7 @@ try {
     const working = page.locator('.work-process').last();
     for (const verdict of ['收尾复核未通过', '收尾复核已通过'])
       if (!(await working.getByText(verdict, { exact: false }).count())) throw new Error(`missing verdict: ${verdict}`);
-    const published = page.getByText('导入 capture 后，从事件树开始继续', { exact: false }).filter({ visible: true });
+    const published = page.getByTestId('message-bubble-assistant').getByText('导入 capture 后，从事件树开始继续');
     if ((await published.count()) !== 1) throw new Error('the partial reply is not published exactly once');
   });
 

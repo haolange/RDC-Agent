@@ -582,6 +582,37 @@ describe('buildWorkProcessPresentation', () => {
     ]);
   });
 
+  it('keeps a sent-back answer folded in the Working of the message that published the later one', () => {
+    const answerLoop = (id: string, order: number, text: string) => ({
+      id,
+      kind: 'llm_turn' as const,
+      title: 'LLM turn',
+      status: 'complete' as const,
+      result: {
+        status: 'complete' as const,
+        toolCallIds: [],
+        stopReason: 'end_turn' as const,
+        outputPhase: 'final_answer' as const,
+      },
+      items: [textItem(text, order, { phase: 'final_answer' })],
+      toolCalls: [],
+      startedAt: now + order * 100,
+      completedAt: now + order * 100 + 50,
+    });
+    const presentation = buildWorkProcessPresentation(
+      {
+        status: 'complete',
+        updatedAt: now + 3000,
+        blocks: [answerLoop('loop-premature', 1, 'Premature report.'), answerLoop('loop-final', 5, 'Final report.')],
+      },
+      t,
+      { reply: 'Final report.' },
+    );
+    expect(rowsOfType(presentation.rows, 'output').map(({ text, superseded }) => ({ text, superseded }))).toEqual([
+      { text: 'Premature report.', superseded: true },
+    ]);
+  });
+
   it('keeps streaming final_answer text tagged as the answer', () => {
     const presentation = buildWorkProcessPresentation(
       {
