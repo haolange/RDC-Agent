@@ -494,6 +494,17 @@ export const enErrors = {
   'errors.ARTIFACT_REQUEST_UNAVAILABLE': 'Choose either one recorded request or the operation index, not both.',
   'errors.ATTACHMENT_HASH_ABORTED': 'Attaching was cancelled.',
   'errors.BACKGROUND_SHUTTING_DOWN': 'RDC-Agent is closing, so no new background work starts.',
+  'errors.CLOSING_REVIEW_CANCELLED': 'The closing review was cancelled; the declaration did not take effect.',
+  'errors.CLOSING_REVIEW_CONTEXT_LIMIT':
+    "The closing review's materials exceed the review model's input limit. The investigation is kept and the plan stays open.",
+  'errors.CLOSING_REVIEW_INCOMPLETE': "The closing-review model didn't return a complete verdict.",
+  'errors.CLOSING_REVIEW_INVALID': "The closing-review model's verdict wasn't in the expected form.",
+  'errors.CLOSING_REVIEW_MATERIALS_UNAVAILABLE':
+    "The closing review's materials couldn't be read. The investigation is kept and the plan stays open.",
+  'errors.CLOSING_REVIEW_PROVIDER_FAILED': 'The request to the closing-review model failed.',
+  'errors.CLOSING_REVIEW_ROUTE_UNAVAILABLE':
+    "The closing-review model in Settings › Agents isn't available. The investigation didn't close and the plan stays open.",
+  'errors.CLOSING_REVIEW_TIMEOUT': "The closing-review model didn't answer in time.",
   'errors.CODE_INTERPRETER_DISABLED': 'The code interpreter is off. Turn it on in Settings.',
   'errors.COMPACTION_ROUTE_UNAVAILABLE': 'No model is available for compaction.',
   'errors.COMPACTION_SCOPE_UNAVAILABLE': "Compaction isn't available here.",

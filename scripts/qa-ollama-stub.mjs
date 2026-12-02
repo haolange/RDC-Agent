@@ -14,17 +14,21 @@
 //                and thinking every few steps, then a long Markdown answer — the scale of a real investigation
 //     qa:plan    (Mission agents) thinking → plan_artifact; the plan gate then pauses the turn. A rejection with
 //                feedback returns in the same turn, and the stub submits the next revision with one more step
-//     qa:partial  like qa:plan, but the approved execution reports an honest partial result: two checks, then
-//                turn_complete(partial); a reassessment (inside the tool result or as a runtime follow-up) gets one
-//                more check and the same declaration again, then a reply with a table
+//     qa:partial  like qa:plan, but the approved execution reports a partial result: two checks, then
+//                turn_complete(partial); the closing review sends it back with one more check to run, the stub runs
+//                it and declares again, the review accepts, and one reply with a table follows
+//     qa:partial-skip  like qa:partial, but after the rejection the stub first writes a premature reply; the runtime
+//                sends it back (it shows folded as an unpublished reply), then the flow continues as above
 //     qa:markdown an answer exercising the Markdown renderer: headings, callout, table, titled and long code, Mermaid,
 //                footnote and a project image (docs/frame.png, written by the walkthrough)
 //     qa:subagent thinking → tool_search loads `subagent` → one waited delegation to Verifier → answer; the child
 //                 (recognised by the delegated task text) declares a completed result through turn_complete
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
 //   blocked outcome after its `glob`: the workspace has no capture, so the frozen goal cannot finish here.
-//   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Approved Goal Reassessment") continue
+//   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Closing Review Pending") continue
 //   the scripted turn instead of restarting it.
+//   A closing review (a request with no tools whose rules open with CLOSING_REVIEW_MARKER) is answered with a strict
+//   verdict: the first partial declaration of a turn is sent back with one check to run; every other is accepted.
 // Usage: node scripts/qa-ollama-stub.mjs [port]   (default 11434); then connect Settings › Ollama with
 // its default Base URL (or http://127.0.0.1:<port>/v1).
 import http from 'node:http';
@@ -164,6 +168,9 @@ const CHILD_COMPLETION = {
 
 const CHILD_DELAY_MS = 4000;
 
+const CLOSING_REVIEW_MARKER = 'You are the closing review of an approved investigation.';
+const PREMATURE_ANSWER = ['## 结论\n\n工作区里没有 capture，调查到此为止。\n'];
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function readBody(request) {
@@ -269,6 +276,7 @@ function sessionScenario(history) {
     .filter((entry) => entry.role === 'user' && !isRuntimeFollowUp(entry))
     .map((entry) => String(entry.content ?? ''));
   const planning = prompts.findLast((prompt) => prompt.includes('qa:plan') || prompt.includes('qa:partial'));
+  if (planning?.includes('qa:partial-skip')) return 'qa:partial-skip-flow';
   return planning?.includes('qa:partial') ? 'qa:partial-flow' : planning ? 'qa:plan-flow' : undefined;
 }
 
@@ -341,21 +349,17 @@ function longScenario(state, tools) {
   return text(LONG_ANSWER);
 }
 
-/** Runtime reassessments arrive either inside a tool result or as a Markdown-headed runtime follow-up. */
-const isReassessment = (entry) => typeof entry.content === 'string' && entry.content.includes('Reassessment');
-const isDeclaration = (entry) =>
-  entry.role === 'tool' && String(entry.content ?? '').includes('Turn completion recorded');
+const resultText = (entry) => (entry.role === 'tool' ? String(entry.content ?? '') : '');
+const isDeclarationResult = (entry) => /^Turn completion (accepted|not accepted|recorded)/.test(resultText(entry));
+const isAcceptance = (entry) => /^Turn completion (accepted|recorded)/.test(resultText(entry));
 
 /**
- * The approved execution of qa:partial: two checks, an honest partial declaration, one more check after each
- * reassessment the runtime asks for, then a reply. The stub never invents progress it did not make.
+ * The approved execution of qa:partial: two checks, a partial declaration, then whatever the closing review decided.
+ * After a rejection the stub runs the one check it named and declares again; after an acceptance it replies. With
+ * `premature`, it first writes a reply without declaring, which the runtime sends back. It never invents progress.
  */
-function partialExecution(state, tools) {
+function partialExecution(state, tools, premature) {
   const { after } = state;
-  const declarations = after.filter(isDeclaration).length;
-  const lastReassessment = after.findLastIndex(isReassessment);
-  // A reassessment is answered once the stub has declared again after it; three declarations end the script.
-  const pending = lastReassessment >= 0 && declarations < 3 && !after.slice(lastReassessment + 1).some(isDeclaration);
   if (state.toolResults.length === 0)
     return [
       ...thinking(['先核对工作区里有没有 capture，', '再决定能做到哪一步。']),
@@ -369,22 +373,40 @@ function partialExecution(state, tools) {
         ['glob', { pattern: '**/*.rdc' }],
       ]),
     ];
-  if (declarations === 0) return [toolCalls([['turn_complete', PARTIAL_COMPLETION]])];
-  if (pending) {
-    const checkedSince = after
-      .slice(lastReassessment + 1)
-      .filter((entry) => entry.role === 'tool' && !isDeclaration(entry)).length;
-    if (checkedSince === 0)
-      return [
-        ...thinking(['复评要求再确认一次，', '换个范围找 capture。']),
-        toolCalls([['glob', { pattern: '**/*.rdc' }]]),
-      ];
-    return [toolCalls([['turn_complete', PARTIAL_COMPLETION]])];
-  }
-  return text(PARTIAL_ANSWER);
+  const lastDeclaration = after.findLastIndex(isDeclarationResult);
+  if (lastDeclaration < 0) return [toolCalls([['turn_complete', PARTIAL_COMPLETION]])];
+  if (isAcceptance(after[lastDeclaration])) return text(PARTIAL_ANSWER);
+  const since = after.slice(lastDeclaration + 1);
+  const replied = since.some((entry) => entry.role === 'assistant' && !(entry.tool_calls ?? []).length);
+  if (premature && !replied) return text(PREMATURE_ANSWER);
+  if (!since.some((entry) => entry.role === 'tool'))
+    return [
+      ...thinking(['收尾复核要求在整个工作区再找一次，', '换个范围找 capture。']),
+      toolCalls([['glob', { pattern: '**/*.rdc' }]]),
+    ];
+  return [toolCalls([['turn_complete', PARTIAL_COMPLETION]])];
+}
+
+/** A closing review's strict verdict: the turn's first partial is sent back once, everything else is accepted. */
+function closingReviewVerdict(body) {
+  const materials = JSON.parse(
+    String((body.messages ?? []).findLast((entry) => entry.role === 'user')?.content ?? '{}'),
+  );
+  const rejectedBefore = (materials.previousVerdicts ?? []).some((verdict) => verdict.verdict === 'reject');
+  const verdict =
+    materials.declaration?.disposition === 'partial' && !rejectedBefore
+      ? {
+          verdict: 'reject',
+          basis: '只核对了根目录和 docs 目录，整个工作区还没有找过 capture。',
+          action: { kind: 'investigate', instruction: '在整个工作区里再查一次 .rdc 文件，然后重新声明。', refs: [] },
+        }
+      : { verdict: 'accept', basis: '批准范围内能做的检查都已做完，剩余工作要等 capture 导入。', action: null };
+  return text([JSON.stringify(verdict)]);
 }
 
 function chatChunks(body) {
+  const system = String((body.messages ?? []).find((entry) => entry.role === 'system')?.content ?? '');
+  if (!(body.tools ?? []).length && system.startsWith(CLOSING_REVIEW_MARKER)) return closingReviewVerdict(body);
   const tools = new Set((body.tools ?? []).map((tool) => tool.function?.name));
   if (tools.has('capability_check')) return [toolCalls([['capability_check', { ok: true }]])];
   const state = turnState(body);
@@ -442,7 +464,9 @@ function chatChunks(body) {
       ];
     return text(['工作区里没有 .rdc capture，需要先导入。']);
   }
-  const planning = ['qa:plan', 'qa:partial', 'qa:plan-flow', 'qa:partial-flow'].includes(state.scenario);
+  const planning = ['qa:plan', 'qa:partial', 'qa:plan-flow', 'qa:partial-flow', 'qa:partial-skip-flow'].includes(
+    state.scenario,
+  );
   // A rejected revision comes back as the plan_artifact result in the same turn; the stub submits the next one.
   const rejected = state.toolResults.at(-1)?.startsWith('rejected\nfeedback:');
   if (planning && tools.has('plan_artifact') && (state.step === 0 || rejected)) {
@@ -454,8 +478,9 @@ function chatChunks(body) {
       toolCalls([['plan_artifact', planRevision(revision)]]),
     ];
   }
-  if (state.scenario === 'qa:partial-flow' && tools.has('turn_complete')) return partialExecution(state, tools);
-  const declared = state.toolResults.some((result) => result.includes('Turn completion recorded'));
+  if (state.scenario.startsWith('qa:partial') && state.scenario.endsWith('-flow') && tools.has('turn_complete'))
+    return partialExecution(state, tools, state.scenario === 'qa:partial-skip-flow');
+  const declared = state.toolResults.some((result) => /^Turn completion (accepted|recorded)/.test(result));
   if (tools.has('turn_complete') && state.toolResults.length > 0 && !declared)
     return [toolCalls([['turn_complete', BLOCKED_COMPLETION]])];
   if (state.toolResults.length > 0 || !tools.has('glob')) return text(ANSWER);

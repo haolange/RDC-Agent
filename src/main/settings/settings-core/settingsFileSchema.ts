@@ -139,6 +139,7 @@ const AgentModelsSchema: z.ZodType<AgentModelSettings> = z
     default: AgentModelBindingSchema,
     byAgent: z.record(text.refine(isSafeAgentProfileId, 'expected an Agent id'), AgentModelBindingSchema),
     review: AgentModelBindingSchema.optional(),
+    closingReview: AgentModelBindingSchema.optional(),
   })
   .strict();
 

@@ -43,8 +43,8 @@ export function settleTextPhase(
 }
 
 /**
- * Loops whose answer the turn did not end on: the runtime sent them back and another loop followed. Their text
- * reads as commentary; only the last answering loop of a turn is its answer.
+ * Loops whose answer the turn did not end on: the runtime sent them back and another loop followed. Only the last
+ * answering loop of a turn is its answer; an earlier one is shown folded as an unpublished reply.
  */
 export function supersededAnswerLoopIds(
   blocks: ReadonlyArray<Pick<ConversationWorkBlock, 'id' | 'kind' | 'result'>>,
@@ -56,14 +56,6 @@ export function supersededAnswerLoopIds(
       .filter((block) => block.result?.outputPhase === 'final_answer')
       .map((block) => block.id),
   );
-}
-
-/** The phase a text block presents with once its loop is known to be superseded. */
-export function presentedTextPhase(
-  phase: ConversationLoopOutputPhase | undefined,
-  superseded: boolean,
-): ConversationLoopOutputPhase | undefined {
-  return superseded ? 'commentary' : phase;
 }
 
 /** A settled loop's answer text: its final-phase text blocks, in order. Empty for any other loop. */

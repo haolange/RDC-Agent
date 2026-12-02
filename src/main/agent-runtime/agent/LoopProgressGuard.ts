@@ -97,7 +97,17 @@ export function createToolRoundFingerprint(
       };
     }),
   };
-  return createHash('sha256').update(stableSerialize(round)).digest('hex');
+  return stableDigest(round);
+}
+
+/** The SHA-256 of a value's stable serialization: key order and volatile formatting never change it. */
+export function stableDigest(value: unknown): string {
+  return createHash('sha256').update(stableSerialize(value)).digest('hex');
+}
+
+/** One tool result's semantic digest: its text and details without timestamps, call ids or whitespace changes. */
+export function semanticToolResultDigest(result: ToolResultMessage): string {
+  return stableDigest(normalizeToolResult(result));
 }
 
 function normalizeToolResult(result: ToolResultMessage): unknown {

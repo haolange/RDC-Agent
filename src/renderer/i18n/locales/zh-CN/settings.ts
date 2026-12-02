@@ -278,6 +278,12 @@ export const zhSettings = {
   'settings.agentDefaultModelHint': '没有单独设置模型或推理档位的智能体使用这里的选择。',
   'settings.agentReviewModelTitle': '自动审查模型',
   'settings.agentReviewModelHint': '“自动审查”模式下判断工具调用是否在你批准的范围内；未设置时使用默认模型。',
+  'settings.agentClosingReviewModelTitle': '收尾复核模型',
+  'settings.agentClosingReviewModelHint':
+    '调查准备收尾时，判断这次批准的目标是否真的做完、还有没有该做的检查；未设置时使用调查所用的模型。',
+  'settings.agentClosingReviewModelCost': '每次调查收尾前会额外调用一次，退回后重新申报会再调用，用量计入该次调查。',
+  'settings.agentModelFollowExecution': '跟随调查所用模型',
+  'settings.agentReasoningFollowExecution': '跟随调查所用档位',
   'settings.agentModelNotSet': '未设置',
   'settings.agentModelUseDefault': '跟随默认（{model}）',
   'settings.agentReasoningFollowDefault': '跟随默认',

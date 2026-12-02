@@ -606,6 +606,11 @@ export interface AgentModelSettings {
   byAgent: Record<string, AgentModelBinding>;
   /** The auto-review model; absent, or an omitted field, follows the default binding. */
   review?: AgentModelBinding;
+  /**
+   * The closing-review model of approved investigations; absent follows the execution's own model and reasoning. It
+   * never follows the default binding.
+   */
+  closingReview?: AgentModelBinding;
 }
 
 export interface AppSettings {
@@ -667,6 +672,10 @@ export type SettingsPatchOp =
   /** Sets one field of the auto-review binding; null clears it so the default applies again. */
   | ({ op: 'agentModels.setReview' } & (
       { field: 'model'; value: string | null } | { field: 'reasoningLevel'; value: ReasoningSelection | null }
+    ))
+  /** Sets one field of the closing-review binding; null clears it so the execution's own model applies again. */
+  | ({ op: 'agentModels.setClosingReview' } & (
+      { field: 'model'; value: string | null } | { field: 'reasoningLevel'; value: ReasoningSelection | null }
     ));
 
 /** The Agent model bindings a patch changed; null means the Agent no longer has its own binding. */
@@ -675,6 +684,8 @@ export interface AgentModelChanges {
   byAgent?: Record<string, AgentModelBinding | null>;
   /** null means the auto-review follows the default binding again. */
   review?: AgentModelBinding | null;
+  /** null means the closing review follows the execution's own model again. */
+  closingReview?: AgentModelBinding | null;
 }
 
 /** What `settings:patch` committed: each changed section as stored, and only the Agent model bindings it changed. */

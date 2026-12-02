@@ -8,8 +8,6 @@ import {
   enforceMissionTurnCompletion,
   enforceMissionTurnReadiness,
 } from '../../investigation/missionCompletionContract';
-import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
-import { describeOpenInvestigationWork } from '../../investigation/openInvestigationWork';
 import { TokenizerService } from '../core/TokenizerService';
 import { scopedMemoryStores } from '../memory/MemoryStore';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
@@ -66,9 +64,6 @@ export function createAgentOrchestrator(): AgentOrchestrator {
   const turnRunner = new AgentTurnRunner({
     validateCompletion: async (input) => enforceMissionTurnCompletion(await withCurrentReviews(input)),
     validateCompletionReadiness: async (input) => enforceMissionTurnReadiness(await withCurrentReviews(input)),
-    continuationHooks: {
-      describeOpenWork: (sessionId) => describeOpenInvestigationWork(investigationArtifactService, sessionId),
-    },
     slots,
     deferredActivation,
     tokenizerService,

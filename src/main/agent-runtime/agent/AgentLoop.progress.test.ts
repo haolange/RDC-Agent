@@ -19,7 +19,8 @@ import {
   writeDraft,
   writeReadyReport,
 } from '../../testing/investigationTestFixtures';
-import { createApprovedGoalContinuation } from '../orchestration/ApprovedGoalContinuation';
+import { createApprovedGoalClosingCheck } from '../orchestration/AgentTurnCompletionGuards';
+import { createTurnCompletionTool } from '../orchestration/TurnControlTools';
 import { TurnHandle } from '../orchestration/TurnCoordinator';
 import { FileTaskStore, TaskRegistry, resolveSessionTasksDir } from '../tasks';
 import { snapshotTaskRequirement } from '../tasks/TaskExecutionRequirements';
@@ -36,6 +37,8 @@ import type {
   ToolResultMessage,
 } from '../core/types';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
+import type { AgentTurnRun } from '../orchestration/AgentTurnRunner';
+import type { ClosingReviewDecision, ClosingReviewGate } from '../orchestration/ClosingReviewGate';
 
 const TEST_MODEL: Model = {
   id: 'test-model',
@@ -682,44 +685,81 @@ const cleanupTaskDir = async (taskDir: string, sessionId: string) => {
   await rm(taskDir, { recursive: true, force: true });
 };
 
-/** turn_complete as the runtime assembles it: record the declaration, then return its review in the same result. */
+/** A closing review that answers each reviewed declaration with the next scripted verdict. */
+const scriptedGate = (verdicts: Array<'accept' | 'reject'>): ClosingReviewGate & { decisions: number } => {
+  let pending: string | undefined;
+  const gate = {
+    decisions: 0,
+    terminalFailure: null,
+    reviews: (disposition: string) => ['completed', 'partial', 'blocked'].includes(disposition),
+    noteUnreviewedDeclaration: () => undefined,
+    noteConditionsChanged: () => undefined,
+    acceptedIsCurrent: async () => true,
+    pendingObligation: () => pending,
+    decide: async (declaration: { disposition: string }): Promise<ClosingReviewDecision> => {
+      gate.decisions += 1;
+      const verdict = verdicts.shift()!;
+      pending = verdict === 'reject' ? '# Closing Review Pending\nSettle the remaining branch.' : undefined;
+      return verdict === 'accept'
+        ? {
+            accepted: true,
+            text: `Turn completion accepted: ${declaration.disposition}.`,
+            details: { verdict: 'accept', basis: 'The approved goal is answered.', reused: false },
+          }
+        : {
+            accepted: false,
+            text: `Turn completion not accepted: ${declaration.disposition}. Next action (investigate): settle the remaining branch.`,
+            details: {
+              verdict: 'reject',
+              basis: 'One approved branch was not inspected.',
+              action: { kind: 'investigate', instruction: 'Inspect the remaining branch.' },
+              reused: false,
+            },
+          };
+    },
+  };
+  return gate;
+};
+
+/** turn_complete exactly as the runtime assembles it, with the scripted declarations as its arguments. */
 const declaringExecutor = (
   turn: TurnHandle,
-  goal: ReturnType<typeof createApprovedGoalContinuation>,
   declarations: Array<{ disposition: 'partial' | 'completed'; evidenceRefs: [] }>,
   onOther?: (name: string) => Promise<void>,
-) => ({
-  execute: async (call: { id: string; name: string; arguments: Record<string, unknown> }) => {
-    if (call.name !== 'turn_complete') {
-      await onOther?.(call.name);
-      return toolExecutor.execute(call as never);
-    }
-    const declaration = declarations.shift()!;
-    turn.completionDeclaration = declaration;
-    const review = await goal.reviewDeclaration(declaration);
-    return {
-      role: 'toolResult' as const,
-      toolCallId: call.id,
-      toolName: call.name,
-      isError: false,
-      timestamp: Date.now(),
-      content: [
-        {
-          type: 'text' as const,
-          text: `Turn completion recorded: ${declaration.disposition}.${review ? `\n\n${review}` : ''}`,
-        },
-      ],
-    };
-  },
-});
+) => {
+  const tool = createTurnCompletionTool(turn);
+  return {
+    execute: async (call: { id: string; name: string; arguments: Record<string, unknown> }) => {
+      if (call.name !== 'turn_complete') {
+        await onOther?.(call.name);
+        return toolExecutor.execute(call as never);
+      }
+      const result = await tool.execute(call.id, declarations.shift()! as never);
+      return {
+        role: 'toolResult' as const,
+        toolCallId: call.id,
+        toolName: call.name,
+        isError: false,
+        timestamp: Date.now(),
+        content: result.content as ToolResultMessage['content'],
+        details: result.details,
+      };
+    },
+  };
+};
 
-it('returns an unfinished approved Task with the partial declaration so the turn ends in one reply', async () => {
+const closingRun = (turn: TurnHandle, sessionId: string) =>
+  ({ turnHandle: turn, executionScopeId: sessionId }) as unknown as AgentTurnRun;
+
+it('returns a rejected partial in its own tool result so the same turn continues and ends in one reply', async () => {
   const sessionId = `completion-partial-feedback-${randomUUID()}`;
   const taskDir = resolveSessionTasksDir(sessionId);
   let approved: ReturnType<typeof snapshotTaskRequirement>[] = [];
   const registry = new TaskRegistry(new FileTaskStore(taskDir, async () => approved));
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: randomUUID(), generation: 1 });
   turn.requiresApprovedGoalClosure = true;
+  const gate = scriptedGate(['reject', 'accept']);
+  turn.closingReview = gate;
   try {
     const task = await registry.createTask('Finish approved investigation');
     approved = [snapshotTaskRequirement(task)];
@@ -743,14 +783,7 @@ it('returns an unfinished approved Task with the partial declaration so the turn
         if (step <= steps.length)
           return providerStream({
             ...toolUseMessage(step),
-            content: [
-              {
-                type: 'toolCall',
-                id: `step-${step}`,
-                name: steps[step - 1]!,
-                arguments: {},
-              },
-            ],
+            content: [{ type: 'toolCall', id: `step-${step}`, name: steps[step - 1]!, arguments: {} }],
           });
         return providerStream({
           ...toolUseMessage(step),
@@ -765,7 +798,7 @@ it('returns an unfinished approved Task with the partial declaration so the turn
       description: name,
       parameters: { type: 'object' },
     }));
-    const goal = createApprovedGoalContinuation(turn, sessionId, registry);
+    const closingCheck = createApprovedGoalClosingCheck(closingRun(turn, sessionId), gate, registry);
     const { stream } = agentLoop(
       [],
       context,
@@ -773,12 +806,11 @@ it('returns an unfinished approved Task with the partial declaration so the turn
         model: TEST_MODEL,
         convertToLlm: (messages) => messages as Message[],
         streamOptions: { requestPlan: TEST_REQUEST_PLAN },
-        beforeTerminalResponse: () => goal.closingCheck(),
+        beforeTerminalResponse: () => closingCheck(),
       },
       provider,
       declaringExecutor(
         turn,
-        goal,
         [
           { disposition: 'partial', evidenceRefs: [] },
           { disposition: 'completed', evidenceRefs: [] },
@@ -796,15 +828,14 @@ it('returns an unfinished approved Task with the partial declaration so the turn
     );
     await consume(stream);
     expect(requests).toHaveLength(4);
-    const review = JSON.stringify(requests[1].messages.at(-1));
-    expect(review).toContain('Approved Goal Reassessment');
-    expect(review).toContain(task.id);
+    expect(JSON.stringify(requests[1].messages.at(-1))).toContain('Turn completion not accepted: partial.');
     const texts = requests
       .at(-1)!
       .messages.filter(
         (message) => message.role === 'assistant' && message.content.some((block) => block.type === 'text'),
       );
     expect(texts).toHaveLength(0);
+    expect(gate.decisions).toBe(2);
     expect(turn.completionDeclaration?.disposition).toBe('completed');
     expect((await registry.getTask(task.id))?.status).toBe('completed');
   } finally {
@@ -812,13 +843,15 @@ it('returns an unfinished approved Task with the partial declaration so the turn
   }
 });
 
-it('keeps an honest partial when its review leaves no useful work', async () => {
-  const sessionId = `completion-partial-unchanged-${randomUUID()}`;
+it('records a partial only once the closing review accepts it, then takes the reply', async () => {
+  const sessionId = `completion-partial-accepted-${randomUUID()}`;
   const taskDir = resolveSessionTasksDir(sessionId);
   let approved: ReturnType<typeof snapshotTaskRequirement>[] = [];
   const registry = new TaskRegistry(new FileTaskStore(taskDir, async () => approved));
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: randomUUID(), generation: 1 });
   turn.requiresApprovedGoalClosure = true;
+  const gate = scriptedGate(['accept']);
+  turn.closingReview = gate;
   try {
     const task = await registry.createTask('Finish approved investigation');
     approved = [snapshotTaskRequirement(task)];
@@ -843,8 +876,7 @@ it('keeps an honest partial when its review leaves no useful work', async () => 
     context.runtime!.current.activeTools = [
       { name: 'turn_complete', description: 'turn_complete', parameters: { type: 'object' } },
     ];
-    const goal = createApprovedGoalContinuation(turn, sessionId, registry);
-    const declaration = { disposition: 'partial' as const, evidenceRefs: [] as [] };
+    const closingCheck = createApprovedGoalClosingCheck(closingRun(turn, sessionId), gate, registry);
     const { stream } = agentLoop(
       [],
       context,
@@ -852,15 +884,15 @@ it('keeps an honest partial when its review leaves no useful work', async () => 
         model: TEST_MODEL,
         convertToLlm: (messages) => messages as Message[],
         streamOptions: { requestPlan: TEST_REQUEST_PLAN },
-        beforeTerminalResponse: () => goal.closingCheck(),
+        beforeTerminalResponse: () => closingCheck(),
       },
       provider,
-      declaringExecutor(turn, goal, [declaration]),
+      declaringExecutor(turn, [{ disposition: 'partial', evidenceRefs: [] }]),
     );
     await consume(stream);
     expect(requests).toHaveLength(2);
-    expect(JSON.stringify(requests[1].messages.at(-1))).toContain('Approved Goal Reassessment');
-    expect(turn.completionDeclaration).toBe(declaration);
+    expect(JSON.stringify(requests[1].messages.at(-1))).toContain('Turn completion accepted: partial.');
+    expect(turn.completionDeclaration).toMatchObject({ disposition: 'partial' });
   } finally {
     await cleanupTaskDir(taskDir, sessionId);
   }
@@ -910,7 +942,7 @@ it('accepts a normal final answer when the declaration binds the exact report', 
     context.runtime!.current.activeTools = [
       { name: 'turn_complete', description: 'Declare completion', parameters: { type: 'object' } },
     ];
-    const approvedGoalContinuation = createApprovedGoalContinuation(turn, sessionId);
+    const closingCheck = createApprovedGoalClosingCheck(closingRun(turn, sessionId), null);
     const { stream } = agentLoop(
       [],
       context,
@@ -919,7 +951,7 @@ it('accepts a normal final answer when the declaration binds the exact report', 
         convertToLlm: (messages) => messages as Message[],
         streamOptions: { requestPlan: TEST_REQUEST_PLAN },
         beforeTerminalResponse: (message) =>
-          approvedGoalContinuation.closingCheck(() => {
+          closingCheck(() => {
             assertMissionTurnCompletion({
               profileId: 'general',
               completionContract: 'investigation-report',

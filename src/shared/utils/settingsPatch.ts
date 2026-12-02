@@ -28,8 +28,20 @@ export interface SettingsPatchView {
 
 type OpOf<K extends SettingsPatchOp['op']> = Extract<SettingsPatchOp, { op: K }>;
 export type AgentModelPatchOp = OpOf<
-  'agentModels.setDefault' | 'agentModels.setAgentField' | 'agentModels.clearAgentField' | 'agentModels.setReview'
+  | 'agentModels.setDefault'
+  | 'agentModels.setAgentField'
+  | 'agentModels.clearAgentField'
+  | 'agentModels.setReview'
+  | 'agentModels.setClosingReview'
 >;
+
+/** The optional bindings beside the default and the Agents, keyed by the op that sets one of their fields. */
+const OPTIONAL_BINDING_OF = {
+  'agentModels.setReview': 'review',
+  'agentModels.setClosingReview': 'closingReview',
+} as const;
+type OptionalBindingKey = (typeof OPTIONAL_BINDING_OF)[keyof typeof OPTIONAL_BINDING_OF];
+const OPTIONAL_BINDING_KEYS: readonly OptionalBindingKey[] = Object.values(OPTIONAL_BINDING_OF);
 
 export const isAgentModelPatchOp = (op: SettingsPatchOp): op is AgentModelPatchOp => op.op.startsWith('agentModels.');
 
@@ -74,18 +86,29 @@ function withField(
 
 const isEmptyBinding = (binding: AgentModelBinding): boolean => !binding.model && !binding.reasoningLevel;
 
+/** The settings with one optional binding replaced; an absent or empty one is removed so its fallback applies. */
+function withOptionalBinding(
+  settings: AgentModelSettings,
+  key: OptionalBindingKey,
+  binding: AgentModelBinding | null | undefined,
+): AgentModelSettings {
+  const next = { ...settings };
+  if (!binding || isEmptyBinding(binding)) delete next[key];
+  else next[key] = binding;
+  return next;
+}
+
 /**
- * One field of one binding. An Agent or auto-review binding left without fields is removed, so the default applies
- * again.
+ * One field of one binding. An Agent, auto-review or closing-review binding left without fields is removed, so its
+ * fallback applies again.
  */
 export function applyAgentModelOp(settings: AgentModelSettings, op: AgentModelPatchOp): AgentModelSettings {
   if (op.op === 'agentModels.setDefault') {
     return { ...settings, default: withField(settings.default, op.field, op.value) };
   }
-  if (op.op === 'agentModels.setReview') {
-    const { review: _previous, ...rest } = settings;
-    const review = withField(settings.review ?? {}, op.field, op.value);
-    return isEmptyBinding(review) ? rest : { ...rest, review };
+  if (op.op === 'agentModels.setReview' || op.op === 'agentModels.setClosingReview') {
+    const key = OPTIONAL_BINDING_OF[op.op];
+    return withOptionalBinding(settings, key, withField(settings[key] ?? {}, op.field, op.value));
   }
   const value = op.op === 'agentModels.setAgentField' ? op.value : null;
   const binding = withField(settings.byAgent[op.agentId] ?? {}, op.field, value);
@@ -124,12 +147,15 @@ const sameBinding = (left: AgentModelBinding | undefined, right: AgentModelBindi
 export function diffAgentModels(before: AgentModelSettings, after: AgentModelSettings): AgentModelChanges | undefined {
   const changes: AgentModelChanges = {};
   if (!sameBinding(before.default, after.default)) changes.default = after.default;
-  if (!sameBinding(before.review, after.review)) changes.review = after.review ?? null;
+  for (const key of OPTIONAL_BINDING_KEYS) {
+    if (!sameBinding(before[key], after[key])) changes[key] = after[key] ?? null;
+  }
   for (const agentId of new Set([...Object.keys(before.byAgent), ...Object.keys(after.byAgent)])) {
     if (sameBinding(before.byAgent[agentId], after.byAgent[agentId])) continue;
     (changes.byAgent ??= {})[agentId] = after.byAgent[agentId] ?? null;
   }
-  return changes.default || changes.byAgent || changes.review !== undefined ? changes : undefined;
+  const optionalChanged = OPTIONAL_BINDING_KEYS.some((key) => changes[key] !== undefined);
+  return changes.default || changes.byAgent || optionalChanged ? changes : undefined;
 }
 
 /** Applies committed binding changes to Agent model settings. */
@@ -139,6 +165,8 @@ export function applyAgentModelChanges(settings: AgentModelSettings, changes: Ag
     if (binding) byAgent[agentId] = binding;
     else delete byAgent[agentId];
   }
-  const review = changes.review === undefined ? settings.review : changes.review;
-  return { default: changes.default ?? settings.default, byAgent, ...(review ? { review } : {}) };
+  return OPTIONAL_BINDING_KEYS.reduce(
+    (next, key) => withOptionalBinding(next, key, changes[key] === undefined ? settings[key] : changes[key]),
+    { default: changes.default ?? settings.default, byAgent } as AgentModelSettings,
+  );
 }

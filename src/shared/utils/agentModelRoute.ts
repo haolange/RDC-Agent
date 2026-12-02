@@ -56,3 +56,33 @@ export function resolvePermissionReviewModel(
 ): ResolvedAgentModel {
   return resolveBinding(settings.review ?? {}, settings.default);
 }
+
+/**
+ * How the closing review of an approved investigation picks its model. Unlike every other binding it never follows
+ * the default: absent, it uses the execution's own route; with only a reasoning level, the execution's model at that
+ * level; with a model, that model at the bound level or the model's own default.
+ */
+export type ClosingReviewModelChoice =
+  | { kind: 'follow-execution' }
+  | { kind: 'execution-model'; reasoningLevel: import('../types/modelCapability').ReasoningSelection }
+  | {
+      kind: 'model';
+      route: CanonicalAgentModelId | null;
+      reasoningLevel?: import('../types/modelCapability').ReasoningSelection;
+    };
+
+export function resolveClosingReviewModel(
+  settings: import('../types/settings').AgentModelSettings,
+): ClosingReviewModelChoice {
+  const binding = settings.closingReview ?? {};
+  if (binding.model) {
+    return {
+      kind: 'model',
+      route: splitCanonicalAgentModelId(binding.model),
+      ...(binding.reasoningLevel ? { reasoningLevel: binding.reasoningLevel } : {}),
+    };
+  }
+  return binding.reasoningLevel
+    ? { kind: 'execution-model', reasoningLevel: binding.reasoningLevel }
+    : { kind: 'follow-execution' };
+}

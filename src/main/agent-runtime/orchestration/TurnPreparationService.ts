@@ -31,12 +31,12 @@ import { sessionContextJournal } from '../context/SessionContextJournal';
 import { agentRuntimeConfigService } from '../../settings/agent-manifests/AgentRuntimeConfigService';
 import { mcpDescriptorHash } from '../../settings/settings-core/McpTrustService';
 import { settingsService } from '../../settings/settings-core/SettingsService';
-import { freezePermissionReviewRoute } from '../permissions/PermissionReviewRoute';
 import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
 import { partitionDeferredTools, preactivateWorkflowTools } from './deferredTools';
 import { buildContextUsageBreakdown } from './contextUsageBreakdown';
+import { freezeReviewRoutes } from './ReviewRoutes';
 import {
   countContinuationDecisions,
   type FrozenAttachmentManifestEntry,
@@ -460,11 +460,7 @@ export class TurnPreparationService {
           mcpConnectionErrors,
           mcpLease,
           credentialHandle: input.credentialHandle,
-          permissionReview: freezePermissionReviewRoute({
-            agentModels: turnSettings.agentModels,
-            providers: settingsService.providerConnections,
-            projectRootPath: input.projectRootPath,
-          }),
+          ...freezeReviewRoutes(turnSettings.agentModels, input, !!approvedExecution),
           promptCache,
           effectivePlan,
           approvedExecution,

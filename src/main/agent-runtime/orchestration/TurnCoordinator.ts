@@ -258,8 +258,11 @@ export class TurnHandle {
   completionDeclaration: TurnCompletionDeclaration | null = null;
   /** Frozen domain preconditions checked before a completion declaration is recorded. */
   validateCompletionReadiness: ((declaration: TurnCompletionDeclaration) => void | Promise<void>) | null = null;
-  /** Facts about unfinished approved work returned with a recorded declaration, before the Agent writes a reply. */
-  reviewCompletionDeclaration: ((declaration: TurnCompletionDeclaration) => Promise<string | undefined>) | null = null;
+  /**
+   * The closing review of an approved execution's own turn: a completed, partial or blocked declaration takes effect
+   * only once it accepts. Null for every other turn, delegated children included.
+   */
+  closingReview: import('./ClosingReviewGate').ClosingReviewGate | null = null;
   /** This turn executes an approved plan and must not complete while delegated work remains active. */
   requiresApprovedGoalClosure = false;
   /** Current ordinary provider-loop budget, observed at the request boundary. */

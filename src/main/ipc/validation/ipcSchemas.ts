@@ -182,6 +182,13 @@ const agentModelFieldValue = <T extends z.ZodRawShape>(shape: T) =>
     z.object({ ...shape, field: z.literal('reasoningLevel'), value: reasoningSelection }).strict(),
   ]);
 
+/** Sets one field of a binding that is not an Agent's; null clears the field. */
+const nullableBindingFieldOp = <Op extends string>(op: Op) =>
+  z.discriminatedUnion('field', [
+    z.object({ op: z.literal(op), field: z.literal('model'), value: agentModelId.nullable() }).strict(),
+    z.object({ op: z.literal(op), field: z.literal('reasoningLevel'), value: reasoningSelection.nullable() }).strict(),
+  ]);
+
 /** One `settings:patch` op; provider state is not part of a patch (it changes through the provider commands). */
 const SettingsPatchOpSchema = z.union([
   z.object({ op: z.literal('appearance'), value: appearancePatch }).strict(),
@@ -190,30 +197,9 @@ const SettingsPatchOpSchema = z.union([
   z.object({ op: z.literal('tooling'), value: toolingPatch }).strict(),
   z.object({ op: z.literal('agentRuntime'), value: agentRuntimePatch }).strict(),
   z.object({ op: z.literal('globalInstructions'), value: settingsString(200_000) }).strict(),
-  z.discriminatedUnion('field', [
-    z
-      .object({ op: z.literal('agentModels.setDefault'), field: z.literal('model'), value: agentModelId.nullable() })
-      .strict(),
-    z
-      .object({
-        op: z.literal('agentModels.setDefault'),
-        field: z.literal('reasoningLevel'),
-        value: reasoningSelection.nullable(),
-      })
-      .strict(),
-  ]),
-  z.discriminatedUnion('field', [
-    z
-      .object({ op: z.literal('agentModels.setReview'), field: z.literal('model'), value: agentModelId.nullable() })
-      .strict(),
-    z
-      .object({
-        op: z.literal('agentModels.setReview'),
-        field: z.literal('reasoningLevel'),
-        value: reasoningSelection.nullable(),
-      })
-      .strict(),
-  ]),
+  nullableBindingFieldOp('agentModels.setDefault'),
+  nullableBindingFieldOp('agentModels.setReview'),
+  nullableBindingFieldOp('agentModels.setClosingReview'),
   agentModelFieldValue({ op: z.literal('agentModels.setAgentField'), agentId: agentProfileId }),
   z
     .object({

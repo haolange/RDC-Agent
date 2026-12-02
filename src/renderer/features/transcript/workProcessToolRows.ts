@@ -33,7 +33,7 @@ import { unwrapToolContentLayer } from './workProcessToolContent';
 import { emptyUnwrappedContent } from './workProcessToolContentShared';
 import { extractWebToolPresentation } from './workProcessWebPresentation';
 import { formatDurationMs, normalizeWorkProcessText, compactText } from './workProcessFormat';
-import { getToolOutcome } from './workProcessOutcome';
+import { getToolOutcome, toolOutcomeVerb } from './workProcessOutcome';
 import type { LocalizedTranslator, Translator } from '../../i18n/messages';
 
 // prettier-ignore
@@ -93,11 +93,15 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
         ) || undefined
       : undefined;
 
+  const outcome =
+    status === 'complete'
+      ? getToolOutcome(normalizeToolName(call.toolName), parsedResult, call.argsPreview)
+      : undefined;
   return {
     type: 'tool',
     id: call.id,
     status,
-    verb: getToolVerb(call.toolName, status, call.approval, t),
+    verb: toolOutcomeVerb(outcome, t) ?? getToolVerb(call.toolName, status, call.approval, t),
     category: t(display.category),
     icon: display.icon,
     groupKind: display.groupKind,
@@ -113,10 +117,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
     previewLines,
     rawLines: suppressApprovalPreview ? [] : createDetailLines(prettyPrint(call.error || call.resultPreview), 40),
     bodyText: unwrapped.bodyText,
-    outcome:
-      status === 'complete'
-        ? getToolOutcome(normalizeToolName(call.toolName), parsedResult, call.argsPreview)
-        : undefined,
+    outcome,
     bodyLines: unwrapped.bodyLines,
     previewKind: unwrapped.previewKind,
     commandText: unwrapped.commandText,

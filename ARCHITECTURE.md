@@ -188,7 +188,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 ### 安全与信任
 
 - **Secret**：`safeStorage` 不可用则 fail-closed；secret 不进入 renderer / IPC 明文 / Trace / RequestPlan。
-- **自动审查**依据实际工具、当前权限模式和有效策略。Default 与 Auto-review 均直接执行通过宿主校验的例行原生操作和可逆干预。普通 shell 或 Python 需要自动审核时，由独立、无工具的权限模型判断文件、网络与进程影响。判定为 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与支持覆盖的既有文件按权限合同处理。硬拒绝、profile、路径、租约和恢复约束对所有模式有效。审核模型路由取自 Settings 并随回合冻结。见 [工具权限合同](docs/contracts/permissions.md)。
+- **自动审查**依据实际工具、当前权限模式和有效策略。Default 与 Auto-review 均直接执行通过宿主校验的例行原生操作和可逆干预。普通 shell 或 Python 需要自动审核时，由独立、无工具的权限模型判断文件、网络与进程影响。判定为 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与支持覆盖的既有文件按权限合同处理。硬拒绝、profile、路径、租约和恢复约束对所有模式有效。审核模型路由取自 Settings 并随回合冻结（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`）。见 [工具权限合同](docs/contracts/permissions.md)。
 - **IPC Zod**：全部 IPC handler 经 `parseIpcArgs`；非法 payload fail-closed；`approvalToken` 单次消费。
   - 反方向同样在边界校验一次：main 推送给 renderer 的每个事件在任何监听器之前按 `src/shared/renderer-api/eventPayloads.ts` 的通道 schema 检查，非法 payload 丢弃并记一条 renderer console 警告（只含通道与失败路径）。
   - 流式 `conversation:event` 与体量大的投影只校验信封。
@@ -452,7 +452,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 
 **renderer 写入**：
 
-- renderer 只经 `settings:patch` 写设置：一组按序应用、一次提交的判别联合 op。外观、布局、个人资料、本机工具、Agent 运行时、全局指令各为一个分区 op；`agentModels` 只有字段级的 `setDefault` / `setAgentField` / `clearAgentField`，并发编辑不同字段互不覆盖。
+- renderer 只经 `settings:patch` 写设置：一组按序应用、一次提交的判别联合 op。外观、布局、个人资料、本机工具、Agent 运行时、全局指令各为一个分区 op；`agentModels` 只有字段级的 `setDefault` / `setAgentField` / `clearAgentField` / `setReview` / `setClosingReview`，并发编辑不同字段互不覆盖。
 - `update` 逐 op 合并、按已提交值清洗、写盘、递增 revision，并广播 `settings:changed { revision, sections }`。回包只有 `{ revision, changed }`（改动的分区与改动的 Agent 绑定），常见写入远小于 2 KB。
 - provider 状态不在 patch 里，只经各 provider 命令逐个写入；模型开关 `settings:saveProviderDefinition` 只带模型选择与发起时的连接身份，只提交模型变化。
 - renderer 乐观应用 op；失败只回滚该意图改的内容，较新的意图保留。
@@ -674,7 +674,8 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
   - 终答提交时重新核验相同的引用与合同；用户正文不必重复内部标识。
 - **未完成**：提前终答的缺口返回同一执行；真实停止或阻塞保留对应 disposition。`partial` / `inconclusive` / `blocked` / `cancelled` / `budget_paused` 不伪装 completed，也不能只靠 Hook、模型文本或 `output_register` 完成。
 - **交付**：合同闭合后 General 就地交付报告；需要战略改变时保存缺口，由用户切回 Mission。未继承调查合同的普通 General 不受垂直门禁约束。
-- **结局**：`completed` 与 `partial` 都关闭已批准的执行（partial 是写明不确定点的交付，是否开新一轮由用户决定）。需要用户才能解决的事在回合内用 `ask_user` 解决，`blocked` 不关闭计划，以便继续。
+- **收尾复核**：获批执行的 General 申报 `completed`、`partial` 或 `blocked` 时，程序先核对上述硬条件，再由一次独立、无工具的收尾复核判断"按这次批准的约定，现在能停吗"。复核接受，声明才生效，General 写唯一终答；复核退回，声明保持无效，同一工具结果给出依据和一个具体动作，同一回合继续。复核审整个任务（目标是否交齐、停手理由是否成立），可直接采信 Verifier 对技术主张的结论，不重做技术核验。裁决按工作状态复用，原样重提或只改写报告沿用先前裁决。模型取 Settings 的「收尾复核模型」，未设置时沿用本次执行的路由；复核失败从不算作通过，自动重试用尽后本回合以可恢复错误结束，计划保持开启。规划回合、普通对话与委派子执行不经复核。合同见 [`docs/contracts/runtime-kernel.md`](docs/contracts/runtime-kernel.md)「收尾复核」。
+- **结局**：经收尾复核接受的 `completed` 与 `partial` 都关闭已批准的执行（partial 是写明不确定点的交付，是否开新一轮由用户决定）。需要用户才能解决的事在回合内用 `ask_user` 解决，`blocked` 不关闭计划，以便继续。
 
 ## Right Rail Authority
 

@@ -1,4 +1,4 @@
-import { loopTextItems, loopThinkingItems, presentedTextPhase } from '@shared/conversation/loopItems';
+import { loopTextItems, loopThinkingItems } from '@shared/conversation/loopItems';
 import { formatDurationMs } from './workProcessFormat';
 import { groupImageRows } from './groupImageRows';
 import { groupWebRows } from './groupWebRows';
@@ -87,18 +87,7 @@ export function projectLlmTurn(
         row: ctx.createToolRow(call),
       })),
     ),
-    ...loopTextItems(block).map((item) => ({
-      order: item.displayOrder,
-      time: block.startedAt,
-      row: {
-        type: 'output',
-        id: `${block.id}:output:${item.providerOutputRef.contentIndex}`,
-        status: item.status === 'streaming' ? 'running' : 'complete',
-        text: item.text,
-        phase: presentedTextPhase(item.phase, superseded),
-        duration: '',
-      } as WorkProcessRow,
-    })),
+    ...loopOutputRows(block, superseded),
   ];
   // Each visible thinking block is its own row at the position it first streamed in.
   const thinkingRows = loopThinkingItems(block).flatMap((item) => {
@@ -198,4 +187,48 @@ function groupSectionSteps(steps: (WorkProcessRow | null)[], language: AppLangua
     }
   }
   return output.concat(groupImageRows(groupWebRows(run, language)));
+}
+
+/**
+ * A loop's text rows. A loop whose answer the turn did not end on (the runtime sent it back and another loop followed)
+ * shows that answer once, folded into one card at the position it started streaming; its commentary stays as written.
+ */
+function loopOutputRows(block: ConversationWorkBlock, superseded: boolean) {
+  const items = loopTextItems(block);
+  const answer = superseded ? items.filter((item) => item.phase !== 'commentary') : [];
+  const rows = items
+    .filter((item) => !answer.includes(item))
+    .map((item) => ({
+      order: item.displayOrder,
+      time: block.startedAt,
+      row: {
+        type: 'output',
+        id: `${block.id}:output:${item.providerOutputRef.contentIndex}`,
+        status: item.status === 'streaming' ? 'running' : 'complete',
+        text: item.text,
+        phase: item.phase,
+        duration: '',
+      } as WorkProcessRow,
+    }));
+  const first = answer[0];
+  if (!first) return rows;
+  return [
+    ...rows,
+    {
+      order: first.displayOrder,
+      time: block.startedAt,
+      row: {
+        type: 'output',
+        id: `${block.id}:superseded-answer`,
+        status: 'complete',
+        text: answer
+          .map((item) => item.text)
+          .join('')
+          .trim(),
+        phase: 'commentary',
+        superseded: true,
+        duration: '',
+      } as WorkProcessRow,
+    },
+  ];
 }

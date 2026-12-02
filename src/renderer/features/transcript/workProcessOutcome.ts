@@ -1,8 +1,20 @@
 import { INVESTIGATION_ARTIFACT_KINDS, INVESTIGATION_ARTIFACT_STATUSES } from '@shared/types/renderdocInvestigation';
 import { UNRESOLVED_BLOCKERS, type UnresolvedItem } from '@shared/types/unresolvedWork';
+import { CLOSING_REVIEW_VERDICTS, type ClosingReviewVerdict } from '@shared/types/closingReview';
+import { isErrorCode, type ErrorCode } from '@shared/errors/errorCodes';
 import { parsePreview, toRecord } from './workProcessContentText';
 import { getDetailsRecord } from './workProcessWebPresentation';
 import type { InvestigationArtifactKind, InvestigationArtifactStatus } from '@shared/types/renderdocInvestigation';
+import type { Translator } from '../../i18n/messages';
+
+/** The closing review of a declaration as the Work Process shows it: plain sentences, never references. */
+export interface ToolOutcomeReview {
+  verdict: ClosingReviewVerdict;
+  basis?: string;
+  nextAction?: string;
+  reused: boolean;
+  errorCode?: ErrorCode;
+}
 
 export type ToolOutcome =
   | { type: 'investigation'; title: string; kind?: InvestigationArtifactKind; status?: InvestigationArtifactStatus }
@@ -10,10 +22,32 @@ export type ToolOutcome =
       type: 'completion';
       disposition: 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
       unresolved?: UnresolvedItem[];
+      review?: ToolOutcomeReview;
     }
   | { type: 'toolSearch'; count: number; names: string[] };
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+function closingReviewOf(details: Record<string, unknown> | null | undefined): ToolOutcomeReview | undefined {
+  const review = toRecord(details?.closingReview);
+  const verdict = CLOSING_REVIEW_VERDICTS.find((value) => value === review?.verdict);
+  if (!review || !verdict) return undefined;
+  const errorCode =
+    typeof review.errorCode === 'string' && isErrorCode(review.errorCode) ? review.errorCode : undefined;
+  return {
+    verdict,
+    ...(text(review.basis) ? { basis: text(review.basis) } : {}),
+    ...(text(toRecord(review.action)?.instruction) ? { nextAction: text(toRecord(review.action)?.instruction) } : {}),
+    reused: review.reused === true,
+    ...(errorCode ? { errorCode } : {}),
+  };
+}
+
+/** The verb a closing-reviewed declaration reads with: what the review decided, not that a declaration was recorded. */
+export function toolOutcomeVerb(outcome: ToolOutcome | undefined, t: Translator): string | undefined {
+  const verdict = outcome?.type === 'completion' ? outcome.review?.verdict : undefined;
+  return verdict ? t(`chat.toolOutcomeClosingReview.${verdict}`) : undefined;
+}
 
 /** Present structured results; protocol receipts remain in the existing details/raw path. */
 export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: string): ToolOutcome | undefined {
@@ -57,7 +91,13 @@ export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: 
               : [];
           })
         : [];
-      return unresolved.length ? { type: 'completion', disposition, unresolved } : { type: 'completion', disposition };
+      const review = closingReviewOf(details);
+      return {
+        type: 'completion',
+        disposition,
+        ...(unresolved.length ? { unresolved } : {}),
+        ...(review ? { review } : {}),
+      };
     }
   }
   if (toolName === 'tool_search' && Array.isArray(details?.matches)) {

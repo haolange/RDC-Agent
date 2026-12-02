@@ -1,10 +1,11 @@
 import {
   executePermissionReview,
   permissionReviewAuthority,
+  PermissionReviewError,
   type PermissionReviewer,
 } from '../permissions/PermissionReviewRuntime';
 import { TurnAdmission } from '../permissions/PermissionAdmission';
-import { withPermissionReviewRoute } from '../permissions/PermissionReviewRoute';
+import { withFrozenReviewRoute } from './ReviewRoutes';
 import type { AgentTurnRun } from './AgentTurnRunner';
 
 /** Admission owns the host checks. The model sees the pending command and explicit human intent. */
@@ -24,9 +25,10 @@ export function createTurnPermissionReview(run: AgentTurnRun): {
     captureReadiness: () => turnHandle.captureControl?.readiness() ?? null,
   });
   const reviewPermission: PermissionReviewer = (action, signal) =>
-    withPermissionReviewRoute(
+    withFrozenReviewRoute(
       preparedRuntime.permissionReview,
       { providerId: requestPlan.providerId, credentialHandle: preparedRuntime.credentialHandle },
+      (reason) => new PermissionReviewError('PERMISSION_REVIEW_ROUTE_UNAVAILABLE', reason),
       (route, credentialHandle) =>
         executePermissionReview({
           sessionId: executionScopeId,
@@ -34,7 +36,7 @@ export function createTurnPermissionReview(run: AgentTurnRun): {
           credentialHandle,
           reasoning: route.reasoning,
           authority: permissionReviewAuthority({
-            userMessages: input.options?.permissionReviewUserMessages ?? [],
+            userMessages: input.options?.reviewUserMessages ?? [],
             delegated: !!effectivePlan.delegationCapsule,
           }),
           action,

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatTokenCount } from '@shared/utils/tokens';
+import { cn } from '../lib/cn';
 import { useDynStyle } from '../lib/useDynStyle';
 import { useI18n } from '../i18n';
 import { Disclosure } from '../ui/Disclosure';
@@ -41,7 +42,7 @@ const ContextBarSegment: React.FC<{
 
   return (
     <span
-      className={`context-breakdown-bar-segment${active ? ' is-active' : ''}`}
+      className={cn('context-breakdown-bar-segment', active && 'is-active')}
       aria-hidden="true"
       data-segment={id}
       data-tooltip={title}

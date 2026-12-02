@@ -14,6 +14,7 @@ import { AgentLoopTerminationError } from '../agent-runtime/agent/LoopProgressGu
 import { RdcRecoveryBlockedError } from '../agent-runtime/orchestration/RuntimeCaptureRecovery';
 import { isMissionCompletionError } from '../investigation/missionCompletionContract';
 import { InvestigationError } from '../investigation/investigationErrors';
+import { isClosingReviewFailure } from '../agent-runtime/orchestration/ClosingReviewRuntime';
 import {
   createConversationDiagnostic,
   getAgentLabel,
@@ -23,6 +24,18 @@ import {
 import { diagnosticText } from './diagnosticText';
 import type { ErrorCategory } from '../agent-runtime/agent/ErrorClassification';
 import type { ConversationMessageDiagnostic } from '@shared/types/conversation';
+
+/** A turn the host stopped on its own blocker: a replay it could not recover, or a closing review that could not finish. */
+function stoppedTurnCode(
+  error: unknown,
+):
+  | readonly ['CONVERSATION_CLOSING_REVIEW_FAILED', 'closingReviewFailed']
+  | readonly ['CONVERSATION_RDC_RECOVERY_BLOCKED', 'rdcRecoveryBlocked']
+  | null {
+  if (isClosingReviewFailure(error)) return ['CONVERSATION_CLOSING_REVIEW_FAILED', 'closingReviewFailed'];
+  if (error instanceof RdcRecoveryBlockedError) return ['CONVERSATION_RDC_RECOVERY_BLOCKED', 'rdcRecoveryBlocked'];
+  return null;
+}
 
 export function createTurnFailedDiagnostic(
   route: Pick<AgentRoutePreflightOk, 'agentId' | 'providerId' | 'modelId'>,
@@ -56,12 +69,13 @@ export function createTurnFailedDiagnostic(
       technicalMessage: redactTechnicalMessage(error),
     });
   }
-  if (error instanceof RdcRecoveryBlockedError) {
+  const stopped = stoppedTurnCode(error);
+  if (stopped) {
     return createConversationDiagnostic({
       agentId: route.agentId,
-      code: 'CONVERSATION_RDC_RECOVERY_BLOCKED',
+      code: stopped[0],
       severity: 'error',
-      userMessage: diagnosticText('rdcRecoveryBlocked'),
+      userMessage: diagnosticText(stopped[1]),
       providerId: route.providerId,
       modelId: route.modelId,
       technicalMessage: redactTechnicalMessage(error),

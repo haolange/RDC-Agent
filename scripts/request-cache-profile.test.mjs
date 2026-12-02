@@ -156,9 +156,20 @@ test('rejects a malformed snapshot instead of skipping it', () => {
   }
 });
 
-test('keeps permission reviews on their own chain and reports their cache reads apart from the root turn', () => {
+test('keeps permission and closing reviews on their own chains, apart from the root turn', () => {
   const rules = { id: 'runtime:permission-review', kind: 'runtime-fact', content: 'review rules' };
   const authority = { id: 'runtime:permission-review-authority', kind: 'runtime-fact', content: 'plan authority' };
+  const closingRules = { id: 'runtime:closing-review', kind: 'runtime-fact', content: 'closing rules' };
+  const closing = (callIndex, materials, usage) => ({
+    ...snapshot(callIndex, {
+      segments: [closingRules],
+      messages: [{ role: 'user', content: materials, timestamp: 1 }],
+      tools: [],
+      usage,
+    }),
+    turnId: `closing-review-${callIndex}`,
+    cache: { enabled: true },
+  });
   const review = (callIndex, action, usage) => ({
     ...snapshot(callIndex, {
       segments: [rules, authority],
@@ -178,6 +189,8 @@ test('keeps permission reviews on their own chain and reports their cache reads 
       usage: { inputTokens: 1100, cacheReadTokens: 1000 },
     }),
     review(3, 'second action', { inputTokens: 320, cacheReadTokens: 280 }),
+    closing(4, 'first declaration', { inputTokens: 900, cacheReadTokens: 0 }),
+    closing(5, 'second declaration', { inputTokens: 950, cacheReadTokens: 600 }),
   ];
   const { requests, summary } = profileRequests(root);
   const byKind = (kind) => requests.filter((row) => row.kind === kind);
@@ -191,5 +204,10 @@ test('keeps permission reviews on their own chain and reports their cache reads 
     [null, 'input'],
   );
   assert.equal(summary.byKind['permission-review'].cacheReadRatio, 280 / 620);
+  assert.deepEqual(
+    byKind('closing-review').map((row) => row.difference && row.difference.region),
+    [null, 'input'],
+  );
+  assert.equal(summary.byKind['closing-review'].cacheReadRatio, 600 / 1850);
   assert.equal(summary.byKind.root.cacheReadRatio, 1000 / 2100);
 });

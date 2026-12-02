@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest';
+import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
+import { formatInvestigationContentHash } from '../../investigation/investigationHash';
+import { renderPlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
+import {
+  baselineWorld,
+  createInvestigationHarness,
+  evidenceOf,
+  sampleCheckpoint,
+  SESSION_ID,
+  writeDraft,
+} from '../../testing/investigationTestFixtures';
+import {
+  buildClosingReviewMaterials,
+  closingWorkKey,
+  readClosingAgreement,
+  readClosingWorkIndex,
+  type ClosingReviewSources,
+  type ClosingReviewSubject,
+} from './ClosingReviewMaterials';
+import type { TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
+import type { AgentMessage } from '../core/types';
+import type { TurnCompletionDeclaration } from './TurnCoordinator';
+
+const PLAN_URI = 'session://plans/plan-1-abc.md';
+const PLAN_HASH = 'a'.repeat(64);
+const PLAN = [
+  '# Provenance of the marked region',
+  '',
+  '## 什么时候停，交付什么',
+  'If the source cannot be verified and every authorized route is used, a partial result is allowed.',
+  '',
+  renderPlanTaskRequirements([
+    {
+      taskId: 'provenance',
+      revision: 1,
+      subject: 'Verify the crop provenance',
+      description: 'Independent review of the crop and its source.',
+      blockedBy: [],
+      completionRequirements: ['provenance'],
+      executionRequirements: {
+        mode: 'subagent',
+        profileId: 'verifier',
+        requiredSkillIds: [],
+        independentOfTaskIds: [],
+      },
+    },
+  ]),
+].join('\n');
+
+function writeImage(resolver: ReturnType<typeof createInvestigationHarness>['resolver'], name: string, body: string) {
+  const uri = formatSessionArtifactUri('investigation', `archive/${name}`);
+  const written = resolver.write(SESSION_ID, uri, body, { mimeType: 'application/json' });
+  return { uri, hash: formatInvestigationContentHash(written.hash) };
+}
+
+function scenario(withOriginal: boolean) {
+  const harness = createInvestigationHarness('rdc-closing-');
+  const { resolver, service } = harness;
+  writeDraft(service, 'world_state', baselineWorld('ws'));
+  const crop = writeImage(resolver, 'crop.json', '{"png":"crop"}');
+  writeDraft(service, 'evidence', evidenceOf('ws', crop, 'ev-crop'));
+  const original = withOriginal ? writeImage(resolver, 'original.json', '{"png":"original"}') : null;
+  const receipt = withOriginal ? writeImage(resolver, 'read-receipt.json', '{"rect":[1,0,1,1]}') : null;
+  if (original && receipt) {
+    writeDraft(service, 'evidence', {
+      ...evidenceOf('ws', original, 'ev-original'),
+      artifactRefs: [original, receipt].map((ref) => ({ uri: ref.uri, expectedHash: ref.hash })),
+    });
+  }
+  writeDraft(service, 'checkpoint', {
+    ...sampleCheckpoint({ currentWorldStateId: 'ws' }),
+    unresolvedFrontier: 'Crop source.',
+  });
+  const tasks: TaskRecord[] = [
+    {
+      id: 'provenance',
+      subject: 'Verify the crop provenance',
+      description: '',
+      status: 'partial',
+      statusReason: 'Only the crop was reviewed.',
+      blockedBy: [],
+      blocks: [],
+      completionRequirements: ['provenance'],
+      executionRequired: true,
+      executionIds: ['exec-1'],
+      revision: 1,
+    } as unknown as TaskRecord,
+  ];
+  const executions: TaskExecutionRecord[] = [
+    {
+      id: 'exec-1',
+      taskId: 'provenance',
+      mode: 'subagent',
+      status: 'partial',
+      preparation: { profileId: 'verifier' },
+      result: {
+        disposition: 'partial',
+        summary: 'The crop shows a green pixel; its source was not provided.',
+        outputs: {},
+        reviewedArtifacts: [{ uri: crop.uri, hash: crop.hash }],
+      },
+    } as unknown as TaskExecutionRecord,
+  ];
+  const messages: AgentMessage[] = [];
+  let permissionRevision = 1;
+  const sources: ClosingReviewSources = {
+    investigation: service,
+    receipts: { listWithRefs: () => [] },
+    tasks: () => ({ readConsistentSnapshot: async () => ({ tasks, executions }) }),
+    toolOutputCount: () => 0,
+    readPlan: () => PLAN,
+    activeDelegations: async () => [],
+    permission: () => ({ mode: 'default', revision: permissionRevision }),
+  };
+  const subject: ClosingReviewSubject = {
+    sessionId: SESSION_ID,
+    turnStartedAt: 0,
+    approved: {
+      offer: { plan: { uri: PLAN_URI, hash: PLAN_HASH }, approvedAt: '2026-09-01T00:00:00.000Z' } as never,
+      investigation: { mission: 'debugger', verificationTarget: 'observed_evidence' },
+    },
+    userMessages: ['Which overlay was the marked region cropped from? Only read the attached archive.'],
+    effectivePlan: {
+      accessCeiling: 'read-only',
+      toolAllowlist: ['artifact_read', 'subagent'],
+      skillIntersection: null,
+      profileDelegates: ['verifier'],
+    },
+    messages: () => messages,
+    capture: () => 'none',
+    restoreFailure: () => null,
+    budget: () => ({
+      providerRequestsLeft: 20,
+      providerRequestLimit: 40,
+      toolCalls: 6,
+      maxToolCalls: null,
+      wallMsLeft: null,
+    }),
+  };
+  return {
+    ...harness,
+    crop,
+    original,
+    receipt,
+    tasks,
+    executions,
+    messages,
+    sources,
+    subject,
+    bumpPermission: () => (permissionRevision += 1),
+  };
+}
+
+const partial = (summary: string): TurnCompletionDeclaration => ({
+  disposition: 'partial',
+  evidenceRefs: [],
+  result: {
+    summary,
+    outputs: {},
+    counterevidence: [],
+    unresolved: [
+      {
+        gap: 'Crop provenance',
+        attempted: 'Reviewed the crop.',
+        blocker: 'external',
+        resumeWhen: 'A source is given.',
+      },
+    ],
+    scope: 'archive only',
+    sideEffects: [],
+    recoveryState: [],
+  },
+});
+
+async function materialsFor(state: ReturnType<typeof scenario>, budgetTokens = 64_000) {
+  const agreement = readClosingAgreement(state.subject, state.sources);
+  const index = await readClosingWorkIndex(state.subject, 0, state.sources);
+  return {
+    agreement,
+    index,
+    materials: buildClosingReviewMaterials({
+      subject: state.subject,
+      agreement,
+      index,
+      declaration: partial('Pipeline verified; crop source open.'),
+      previousVerdicts: [],
+      budgetTokens,
+    }),
+  };
+}
+
+const key = (ref: { uri: string; hash: string }) => `${ref.uri}#${ref.hash.replace(/^sha256:/, '')}`;
+
+describe('closing review materials', () => {
+  it('carries the full plan, the user words and every exact reference the archive holds (case A)', async () => {
+    const state = scenario(true);
+    const { agreement, materials } = await materialsFor(state);
+    expect(agreement.content).toContain('Only read the attached archive.');
+    expect(agreement.content).toContain('## Task execution requirements');
+    for (const ref of [state.crop, state.original!, state.receipt!]) expect(materials.refs).toContain(key(ref));
+    const parsed = JSON.parse(materials.content);
+    expect(parsed.approvedTasks[0].executions[0]).toMatchObject({
+      profileId: 'verifier',
+      result: { reviewedArtifacts: [{ uri: state.crop.uri }] },
+    });
+    expect(parsed.feasibility).toMatchObject({ tools: ['artifact_read', 'subagent'], delegates: ['verifier'] });
+    expect(parsed.omitted).toEqual([]);
+  });
+
+  it('offers no source reference when the archive holds only the crop (case B)', async () => {
+    const state = scenario(false);
+    const { materials } = await materialsFor(state);
+    expect([...materials.refs].filter((ref) => ref.includes('/archive/'))).toEqual([key(state.crop)]);
+  });
+
+  it('keeps the work key across rewording and report rewrites but changes it with new facts', async () => {
+    const state = scenario(true);
+    const first = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    writeDraft(state.service, 'report', {
+      title: 'Draft',
+      mission: 'debugger',
+      summary: 'x',
+      claimIds: [],
+      evidenceIds: [],
+      experimentIds: [],
+    });
+    expect(closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial')).toBe(first);
+    expect(closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'completed')).not.toBe(first);
+    state.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call-1',
+      toolName: 'runtime_context',
+      content: [{ type: 'text', text: '{}' }],
+      isError: false,
+      timestamp: 1,
+    });
+    expect(closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial')).toBe(first);
+    state.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call-2',
+      toolName: 'artifact_read',
+      content: [{ type: 'text', text: 'original pixels' }],
+      isError: false,
+      timestamp: 2,
+    });
+    const afterRead = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    expect(afterRead).not.toBe(first);
+    state.executions[0] = { ...state.executions[0]!, status: 'completed' };
+    const afterSettle = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    expect(afterSettle).not.toBe(afterRead);
+    state.bumpPermission();
+    const afterPermission = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    expect(afterPermission).not.toBe(afterSettle);
+    expect(closingWorkKey(await readClosingWorkIndex(state.subject, 1, state.sources), 'partial')).not.toBe(
+      afterPermission,
+    );
+  });
+
+  it('names what the budget left out and fails rather than pass when the mandatory part cannot fit', async () => {
+    const state = scenario(true);
+    const { agreement, index, materials } = await materialsFor(state);
+    const tight = buildClosingReviewMaterials({
+      subject: state.subject,
+      agreement,
+      index,
+      declaration: partial('Pipeline verified; crop source open.'),
+      previousVerdicts: [],
+      budgetTokens: Math.ceil(materials.content.length / 4) - 40,
+    });
+    const parsed = JSON.parse(tight.content) as {
+      omitted: Array<{ section: string; sent: number; omitted: number }>;
+      records: Record<string, unknown[]>;
+    };
+    expect(parsed.omitted).toEqual([{ section: 'evidence', sent: 1, omitted: 1, reason: 'input budget' }]);
+    expect(parsed.records.checkpoint).toHaveLength(1);
+    expect(() =>
+      buildClosingReviewMaterials({
+        subject: state.subject,
+        agreement,
+        index,
+        declaration: partial('x'.repeat(4000)),
+        previousVerdicts: [],
+        budgetTokens: 200,
+      }),
+    ).toThrow(expect.objectContaining({ code: 'CLOSING_REVIEW_CONTEXT_LIMIT' }));
+  });
+});

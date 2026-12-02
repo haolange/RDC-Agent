@@ -230,6 +230,24 @@ describe('SettingsService provider persistence', () => {
     });
   });
 
+  it('stores the closing-review binding in the strict settings file and reads it back after a restart', async () => {
+    const { SettingsService } = await import('./SettingsService');
+    const first = new SettingsService();
+    first.initialize();
+    const next = first.update([
+      { op: 'agentModels.setClosingReview', field: 'model', value: 'deepseek:deepseek-flash' },
+      { op: 'agentModels.setClosingReview', field: 'reasoningLevel', value: 'high' },
+    ]);
+    expect(next.changed).toEqual({
+      agentModels: { closingReview: { model: 'deepseek:deepseek-flash', reasoningLevel: 'high' } },
+    });
+    const restarted = new SettingsService();
+    expect(restarted.initialize().user.agentModels.closingReview).toEqual({
+      model: 'deepseek:deepseek-flash',
+      reasoningLevel: 'high',
+    });
+  });
+
   it('picks up a secret written outside the app only when external inputs are re-checked', async () => {
     await createVerifiedPersistedSettings();
     const { SettingsService } = await import('./SettingsService');

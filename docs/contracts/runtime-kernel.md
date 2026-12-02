@@ -64,8 +64,8 @@ Scoped Runtime Resolution
 `PromptPlan` 每段含 id、kind、scope、source path/hash、precedence、content、token estimate、`stable|volatile`。
 
 - 会话回合与 profile/子执行回合都经同一 `buildTurnPromptPlan`（`src/main/agent-runtime/orchestration/TurnPromptPlan.ts`）解析分层指令、预载 skill 并按 skill 收窄工具；调用方只负责解析 profile 与冻结事实。
-- 能力探测、压缩交接与权限审核这三类不带会话历史、不执行工具的单次请求统一走 `executeAuxiliaryRequest`（`src/main/agent-runtime/prompt/AuxiliaryRequest.ts`），共用请求快照、路由、凭据与缓存规则，请求被取消则不记录完成。压缩不写 prompt cache；探测按路由的真实缓存行为写入；权限审核使用 Settings 中的审核模型路由（不沿用回合路由），并以独立的缓存亲和写入自己的稳定前缀。
-- 压缩与权限审核不提供工具；探测提供一个无副作用的 `capability_check`，由调用方判读回执。
+- 能力探测、压缩交接、权限审核与收尾复核这四类不带会话历史、不执行工具的单次请求统一走 `executeAuxiliaryRequest`（`src/main/agent-runtime/prompt/AuxiliaryRequest.ts`），共用请求快照、路由、凭据与缓存规则，请求被取消则不记录完成。压缩不写 prompt cache；探测按路由的真实缓存行为写入；两种审核都经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出严格 JSON 裁决请求，以各自独立的缓存亲和（`<session>#permission-review`、`<session>#closing-review`）写入自己的稳定前缀。权限审核使用 Settings 中的审核模型路由（不沿用回合路由）；收尾复核使用 Settings 中的收尾复核模型，未设置时沿用本次执行的路由。两条路由都在准备阶段由 `src/main/agent-runtime/orchestration/ReviewRoutes.ts` 冻结。
+- 压缩与两种审核不提供工具；探测提供一个无副作用的 `capability_check`，由调用方判读回执。
 - 稳定前缀指纹锚定 prompt-cache。
 - Session 重建路径：`conversation.jsonl` + `conversation-branches.json` + `session-context.jsonl`。
 - `shell-state.json` 写入 `{ state: { cwd } }`，只存 cwd；损坏或其他格式写下的文件报 `STORAGE_CORRUPT` 并旁存副本。
@@ -187,21 +187,21 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 - 重复无进展、取消及明确限制仍可终止；回合异常结束时未结算执行记为 blocked，并报告对应的本地失败。
 - 只有真实网络、鉴权、配额或 wire 故障才产生 `CONVERSATION_LLM_REQUEST_FAILED`。
 
-获批目标声明 partial／blocked 时，复评在 `turn_complete` 记录声明的同一个工具结果里返回，而不是在 Agent 写完回复之后再送回：声明先被记录，结果附上实际状态与记录原因，要求 Agent 对照计划与证据区分可执行工作和真实阻塞。
+### 收尾复核
 
-- 复评同时列出最新有效 Checkpoint 的 unresolvedFrontier 与开放 Challenge 的 requiredFollowUp（Challenge 最多 12 项，余量提示用 `investigation_list`），要求逐项执行下一步检查或说明具体阻碍条件；存在合法且有价值的检查时应续用原 Task 实际执行，并在回复前再次 `turn_complete`，不能只列出后结束。
-- 没有可执行工作时直接写回复，原声明保留。
-- 复评只在存在未完成的获批 Task、未满足的获批执行合同，或 Task 均已结算但 partial 仍列出未决工作时出现；没有仍在后台运行的委派，且明确请求上限内仍有余量。
-- 这样一个回合只产生一份回复。
+获批执行的 General 回合申报 `completed`、`partial` 或 `blocked` 时，声明先经程序硬条件（直接 Task 结算、获批 Task、结构化未决项、预算证据、报告与 Checkpoint、五份签名回执、现场恢复，即 `turn_complete` 的 validate 与 `validateCompletionReadiness`），再由一次独立的收尾复核判断：按这次批准的约定，现在能以所申报的状态停下吗。复核接受，声明才生效，General 写本回合唯一的终答；复核退回，声明保持无效，同一个工具结果给出依据与一个具体动作，同一回合的 General 继续工作。`cancelled` 与 `budget_paused` 不经复核；普通对话、规划回合和委派子执行的 `turn_complete` 各按原有合同结束（闸门只在 `requiresApprovedGoalClosure` 且不是子执行时安装，`src/main/agent-runtime/orchestration/TurnClosingReview.ts`）。
 
-同一组未决工作只复评一次：键是未决项（gap、blocker、resumeWhen）加未完成获批 Task 的状态与原因，与证据 URI／hash 无关，Agent 改写调查记录不会再触发一轮。
+- **形态**：一次不带工具的单次请求，规则与严格裁决 schema 是代码常量（`src/main/agent-runtime/orchestration/ClosingReviewRuntime.ts`），不是 `.agent.md`，不开放给用户或项目改写。回复中出现工具调用、非终态结束或不合 schema 都是失败，不是裁决。
+- **裁决**：`{ verdict: accept | reject, basis, action }`。`accept` 不带动作；`reject` 恰好带一个动作：`investigate`（指明要做的检查及所需精确引用）、`ask_user`（要问的问题）或 `correct_disposition`（应改为的状态）。`basis` 与 `instruction` 是用户语言的一两句人话，不含标识、哈希或 URI；精确引用只放在 `refs`，且必须取自本次材料，否则判为无效。
+- **材料**（`src/main/agent-runtime/orchestration/ClosingReviewMaterials.ts`）：稳定前缀是规则与约定——用户原话（与权限审核同源的真实用户消息）、按 URI 与 hash 校验的冻结计划全文（含附录的执行合同与 Task 要求）、调查合同与批准时间。易变部分是本次申报、本回合此前的裁决、可行性（权限、capture、设备、可用工具与可委派对象、预算剩余、活跃委派、本回合失败的工具结果）、获批 Task 及其执行结果、记录计数；其后按优先级装入 Checkpoint、开放 Challenge、Claim、实验、其它执行与 Verifier 读取、证据、报告（`src/main/investigation/investigationClosingFacts.ts`），装不下的部分写明省略多少。必带部分超出输入预算时以 `CLOSING_REVIEW_CONTEXT_LIMIT` 失败，从不当作通过。材料发送前经 `redactSecretsDeep`。
+- **复用**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：裁决按工作状态键缓存。键由申报状态、除报告外的调查记录版本、签名回执、本回合有证据意义的工具结果集合、Task 与执行状态、权限 revision、capture 状态与恢复故障、活跃委派和主进程确认的条件版本组成；申报措辞与工具调用计数不在其中。原样重提或只改写报告沿用先前裁决，不再请求模型；新测量、新记录、Task 结算、权限或现场变化才重新复核，并把此前的裁决与其后是否有新工作一并交给复核。
+- **迟到与换代**：复核期间回合中止、换代或交接，裁决作废并按取消处理；接受前再核对批准的计划未变（`APPROVED_PLAN_CHANGED`）。
+- **预算**：复核计入本次执行的用量与期限，不跳过。退回发生在请求预算窗口内时，工具结果附宿主说明：剩余请求不够执行动作时写 Checkpoint 并以 `budget_paused` 收尾；只剩不带工具的最后一次请求时，如实说明本回合将在限额处停下、计划保持开启。
+- **回合末检查**（`createApprovedGoalClosingCheck`）：已接受的声明在其后工作状态变化时作废（`# Closing Review Required`）；没有生效声明而上一次被退回时，复述依据与动作（`# Closing Review Pending`）；其余照旧检查活跃委派、未结算的获批 Task、缺失声明与最终领域合同。模型跳过工具直接写总结同样被送回，重复送回同一义务按无进展终止。
+- **失败与结束**：超时、无效或不完整的回复与暂时性 Provider 故障由宿主自动重试，一个周期最多 6 次，间隔 1、2、4、8、16 秒或 Provider 要求的等待（有上限），不超过回合剩余时长，取消立即停止。一个周期用尽时工具结果说明复核未完成、声明未生效，允许再申报一次；再次用尽，或遇到路由不可用、上下文超限、材料读不到这类重试无法改变的失败，`ToolExecutor.shouldEndTurnAfterToolResult` 结束本回合，`AgentTurnRunner` 抛出该 `CLOSING_REVIEW_*` 错误，诊断为 `CONVERSATION_CLOSING_REVIEW_FAILED`。成果保留，不写 `approvedExecutionCompletion`，计划保持开启。设置的收尾复核模型无法规划时，获批执行在准备阶段即以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 失败。
+- **记录**：申报内容是 `turn_complete` 的参数，裁决（`verdict`、`basis`、动作说明、`reused`、`errorCode`）写入同一工具结果的 `details.closingReview`，随工作过程持久化，重开会话仍在；每次复核请求另有 `closingReview` 控制位的请求快照。
 
-- 主进程确认现场已恢复到签名入口时（此前的 partial／blocked 声明曾因位置不符被要求恢复），记一次条件变化，同一组未决工作可以再复评一次，并说明恢复带来的可执行性。
-- 复评后又调用工具，旧声明随回合末检查作废，必须重新声明，以免用旧结果覆盖新增工作。
-- 回合末检查只处理协议违约（未声明、已失效的 completed、`budget_paused` 校验），不再因 partial 送回复评。
-- 反馈不推断专业结论、不自动重复失败操作、不改变权限或预算；取消、交接及明确限额仍按各自合同处理。
-
-被回合末检查送回的那次回复不是本回合的回复：下一轮 loop 开始时，主进程把它的阶段记为 commentary；渲染层用 `src/shared/conversation/loopItems.ts` 的同一条规则投影，旧会话不改写数据也按叙述显示。
+被回合末检查送回的那次回复不是本回合的回复。主进程不改写它的数据；渲染层按 `src/shared/conversation/loopItems.ts` 的同一条规则识别被取代的作答 loop，在工作过程里把它折叠成一张"这版答复未发布"卡片，旧会话同样如此，终答只有最后一次作答。
 
 ## Tools 与 Permission（执行侧）
 
@@ -626,6 +626,7 @@ subagent（mode=background） 必须绑定 Task，持久化启动状态后返回
 - `budget_paused` 另须同时满足：（1）运行时经共享校验 `src/main/runtime/completionBudgetEvidence.ts` 观察到当前 root 预算证据——Provider 轮次剩余 1–5（且不超过上限），或工具调用消耗已达有限上限（`turn_complete` 本身豁免 `maxToolCalls` 额度拒绝，以便额度用尽后仍可提交停点声明）；未观察到 root 预算上限则拒绝；（2）同一 mission 存在 ready/draft Checkpoint，其 `unresolvedFrontier` 非空，且 `evidenceRefs` 以 uri+hash 引用该 Checkpoint。
 - 旧 Task 结果中的字符串项只读保留，不迁移。
 - 声明 completed 时，调查合同要求 evidenceRefs 精确指向当前 ready 报告的 contentUri 和 contentHash，并检查其完整领域合同；存储或意外错误直接上报。
+- 获批执行的 completed／partial／blocked 只在收尾复核接受后才记录（见上文「收尾复核」）；被退回或复核未完成时声明不生效。
 - 终答提交前重新核验同一结构化引用及报告资格，已记录的声明本身不是终态回执。
 - 用户终答仍须存在并交付调查结果，无须在正文重复内部 ID 和哈希。
 - unresolved 表达认识与适用条件，不自动成为 missingRequirements；完成要求仍由 Task 的必需输出及执行状态校验，不能由通用 runtime 推测科学结论。

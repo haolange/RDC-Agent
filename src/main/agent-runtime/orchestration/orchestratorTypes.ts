@@ -42,8 +42,11 @@ export interface AgentTurnContext {
 export interface AgentTurnOptions {
   /** A new user message may ask about an earlier run without carrying out approved work. */
   allowInformationalReply?: boolean;
-  /** Human-authored text from the selected conversation branch, as verified by its owning entry point. */
-  permissionReviewUserMessages?: readonly string[];
+  /**
+   * Human-authored text from the selected conversation branch, as verified by its owning entry point. The auto-review
+   * and the closing review read intent and the user's original goal from it.
+   */
+  reviewUserMessages?: readonly string[];
   /** Internal callback before model/tool effects; facts come from the prepared runtime. */
   onTaskPreparation?: (preparation: import('@shared/types/taskExecution').TaskExecutionPreparation) => Promise<void>;
   signal?: AbortSignal;
@@ -144,7 +147,9 @@ export interface PreparedAgentRuntime {
   mcpLease: McpConnectionLease | null;
   credentialHandle: string;
   /** The auto-review route frozen with the turn; it never borrows the turn's own model. */
-  permissionReview: import('../permissions/PermissionReviewRoute').PermissionReviewRoute;
+  permissionReview: import('./ReviewRoutes').FrozenReviewRoute;
+  /** The closing-review route of an approved execution, frozen with the turn; null for every other turn. */
+  closingReview: import('./ReviewRoutes').ReadyReviewRoute | null;
   promptCache: CompiledPromptCache;
   effectivePlan: EffectiveRuntimePlan;
   /** The approved, hash-verified plan for this execution, if present. */

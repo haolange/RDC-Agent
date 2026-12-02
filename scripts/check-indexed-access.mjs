@@ -18,7 +18,6 @@ const PENDING_DIRECTORIES = new Set([
   'src/main/agent-runtime/agent',
   'src/main/agent-runtime/context',
   'src/main/agent-runtime/memory',
-  'src/main/agent-runtime/orchestration',
   'src/main/agent-runtime/permissions',
   'src/main/agent-runtime/prompt',
   'src/main/agent-runtime/providers',

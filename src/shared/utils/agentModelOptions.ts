@@ -37,8 +37,8 @@ export function buildAgentModelOptions({
   catalogs,
 }: AgentModelOptionInputs): AgentModelOption[] {
   const referenced = new Set([
-    ...[agentModels.default, ...Object.values(agentModels.byAgent)]
-      .map((binding) => binding.model ?? '')
+    ...[agentModels.default, agentModels.review, agentModels.closingReview, ...Object.values(agentModels.byAgent)]
+      .map((binding) => binding?.model ?? '')
       .filter(Boolean),
     ...routes.map((route) => canonicalAgentModelId(route.providerId, route.modelId)).filter(Boolean),
   ]);

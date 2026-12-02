@@ -15,16 +15,25 @@ vi.mock('../context/DebuggerLlmService', () => ({ debuggerLlmService: { recordAg
 vi.mock('../../sessions/run/handoffSkills', () => ({ assertApprovedExecutionCurrent: vi.fn() }));
 vi.mock('./DirectTaskTurnLifecycle', () => ({
   listUnfinishedDirectTasks: vi.fn(async () => []),
+  listActiveDelegations: vi.fn(async () => []),
   settleUnfinishedDirectTasks: vi.fn(async () => 0),
   settleJoinedTurnTaskExecutions: vi.fn(async () => undefined),
 }));
-const goal = vi.hoisted(() => ({
-  reviewDeclaration: vi.fn(async () => undefined),
-  closingCheck: vi.fn(async () => undefined),
+const gate = vi.hoisted(() => ({
+  reviews: () => true,
+  decide: vi.fn(),
+  noteUnreviewedDeclaration: vi.fn(),
   noteConditionsChanged: vi.fn(),
+  pendingObligation: () => undefined,
+  acceptedIsCurrent: async () => true,
+  terminalFailure: null as { toolCallId: string; error: Error } | null,
 }));
-vi.mock('./ApprovedGoalContinuation', () => ({ createApprovedGoalContinuation: () => goal }));
+vi.mock('./TurnClosingReview', () => ({
+  createTurnClosingReview: (run: { preparedRuntime: { approvedExecution?: unknown } }) =>
+    run.preparedRuntime.approvedExecution ? gate : null,
+}));
 
+import { AppError } from '@shared/errors/appError';
 import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
 import { MissionCompletionError } from '../../investigation/missionCompletionContract';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
@@ -324,6 +333,29 @@ describe('Agent turn completion boundary', () => {
     const { run, terminal } = harness('completion-failed', validate);
     await expect(run()).rejects.toBe(failure);
     expect(validate).toHaveBeenCalledTimes(1);
+    expect(terminal.mock.calls[0]?.[1]).toBe('error');
+    expect(terminal.mock.calls[0]?.[5]).toBeUndefined();
+  });
+
+  it('fails the turn with the closing-review code and no receipt when its review could not finish', async () => {
+    const failure = new AppError('CLOSING_REVIEW_PROVIDER_FAILED', 'server_error: unavailable');
+    const validate = vi.fn();
+    const { run, terminal, preparedRuntime } = harness(
+      'completion-closing-failed',
+      validate,
+      false,
+      undefined,
+      async () => {
+        gate.terminalFailure = { toolCallId: 'call', error: failure };
+      },
+    );
+    preparedRuntime.approvedExecution = { offer: {} as never, investigation: { mission: 'debugger' } };
+    try {
+      await expect(run()).rejects.toBe(failure);
+    } finally {
+      gate.terminalFailure = null;
+    }
+    expect(validate).not.toHaveBeenCalled();
     expect(terminal.mock.calls[0]?.[1]).toBe('error');
     expect(terminal.mock.calls[0]?.[5]).toBeUndefined();
   });
@@ -752,14 +784,12 @@ describe('Agent turn completion boundary', () => {
         const budget = turn.policyBudget;
         await expect(turn.validateCompletionReadiness?.(partial)).rejects.toThrow('Capture Restoration Required');
         restored = true;
-        goal.noteConditionsChanged.mockClear();
+        gate.noteConditionsChanged.mockClear();
         await expect(turn.validateCompletionReadiness?.(partial)).resolves.toBeUndefined();
-        expect(goal.noteConditionsChanged).toHaveBeenCalledWith(
-          expect.stringContaining('verifies the signed entry position'),
-        );
+        expect(gate.noteConditionsChanged).toHaveBeenCalledTimes(1);
         expect(turn.policyBudget).toBe(budget);
         await expect(turn.validateCompletionReadiness?.(partial)).resolves.toBeUndefined();
-        expect(goal.noteConditionsChanged).toHaveBeenCalledTimes(1);
+        expect(gate.noteConditionsChanged).toHaveBeenCalledTimes(1);
         expect(status).toHaveBeenCalledTimes(3);
         turn.captureControl = null;
       },

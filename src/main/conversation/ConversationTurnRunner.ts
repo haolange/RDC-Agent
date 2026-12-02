@@ -288,7 +288,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       requestPlan: input.planning.plan,
       preparedTurn: input.preparedTurn,
       allowInformationalReply: input.userMessage.planReference?.intent !== 'execute',
-      permissionReviewUserMessages: permissionReviewUserMessages(input),
+      reviewUserMessages: reviewUserMessages(input),
       userContent: userInput.content,
       visibleTurnIds: prepared.visibleTurnIds,
       activeBranchId: this.assistantMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID,
@@ -768,7 +768,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   };
 }
 
-function permissionReviewUserMessages(input: CompleteProfileTurnInput): string[] {
+function reviewUserMessages(input: CompleteProfileTurnInput): string[] {
   const sessionId = input.context.session?.sessionId;
   const visible = new Set(input.preparedPrompt.visibleTurnIds);
   const history = sessionId && visible.size ? conversationHistoryStore.readConversationHistory(sessionId) : [];
@@ -793,6 +793,8 @@ function outputSummary(llmDiagnostic: ConversationMessageDiagnostic | null, appr
       return 'An unfinished direct Task prevented turn completion.';
     case 'CONVERSATION_RDC_RECOVERY_BLOCKED':
       return 'The replay could not be recovered before the model started; the turn stopped on its blocker.';
+    case 'CONVERSATION_CLOSING_REVIEW_FAILED':
+      return 'The closing review could not finish; the turn stopped with the approved plan open.';
     case 'CONVERSATION_PROVIDER_STREAM_PROTOCOL_VIOLATION':
       return 'Provider stream protocol integrity check failed.';
     case 'MISSION_COMPLETION_DENIED':
