@@ -1,8 +1,10 @@
-import { hydrateLoadedSessionSurface } from '../../../stores/sessionProjectionHydration';
+import {
+  forgetSessionStores,
+  hydrateLoadedSessionSurface,
+  switchSessionStores,
+} from '../../../stores/sessionLifecycle';
 import { useConversationStore } from '../../../stores/conversationStore';
 import { useSessionStore } from '../../../stores/sessionStore';
-import { useSessionProjectionStore } from '../../../stores/sessionProjectionStore';
-import { applySessionSwitchHygiene } from '../../../stores/sessionSwitchHygiene';
 import { acceptSessionSnapshot } from '../../../stores/sessionRecordStore';
 import {
   captureSelectionSnapshot,
@@ -24,7 +26,7 @@ export async function selectSessionOp(
 
   if (options.optimisticSession) {
     if (previousSessionId !== options.optimisticSession.sessionId)
-      applySessionSwitchHygiene({
+      switchSessionStores({
         previousSessionId,
         nextSessionId: options.optimisticSession.sessionId,
       });
@@ -60,7 +62,7 @@ export async function selectSessionOp(
   const { result } = outcome;
   const opened = result.session.record;
   if ((options.optimisticSession?.sessionId ?? previousSessionId) !== opened.sessionId) {
-    applySessionSwitchHygiene({
+    switchSessionStores({
       previousSessionId: options.optimisticSession?.sessionId ?? previousSessionId,
       nextSessionId: opened.sessionId,
     });
@@ -109,7 +111,7 @@ export async function handleSessionCreateOp(ctx: ProjectSelectionHandlerOpsConte
     const created = result.session.record;
     const previousSessionId = ctx.getCurrentSession()?.sessionId ?? null;
     const sameProject = ctx.getCurrentProject()?.projectId === targetProject.projectId;
-    applySessionSwitchHygiene({
+    switchSessionStores({
       previousSessionId,
       nextSessionId: created.sessionId,
     });
@@ -161,7 +163,7 @@ export async function handleSessionRemoveOp(
     }
     const { result } = removal;
 
-    useSessionProjectionStore.getState().evictSession(session.sessionId);
+    forgetSessionStores(session.sessionId);
 
     const nextSessions = await ctx.loadProjectSessionList(session.projectId);
     if (!ctx.isLatestSelectionRequest(requestId)) {
@@ -177,7 +179,7 @@ export async function handleSessionRemoveOp(
 
       if (result.nextSession) acceptSessionSnapshot(result.nextSession);
       const nextSession = result.nextSession?.record ?? nextSessions[0] ?? null;
-      applySessionSwitchHygiene({
+      switchSessionStores({
         previousSessionId: session.sessionId,
         nextSessionId: nextSession?.sessionId ?? null,
       });
@@ -212,7 +214,7 @@ export async function handleSessionActivateOp(
   const previousSessionId = ctx.getCurrentSession()?.sessionId ?? null;
   onCloseRename();
   if (previousSessionId !== session.sessionId) {
-    applySessionSwitchHygiene({ previousSessionId, nextSessionId: session.sessionId });
+    switchSessionStores({ previousSessionId, nextSessionId: session.sessionId });
   }
   useSessionStore.getState().clearUsageSnapshot();
   ctx.setCurrentProject(project);

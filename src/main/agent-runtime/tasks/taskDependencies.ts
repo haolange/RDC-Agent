@@ -7,6 +7,7 @@ import type { TaskExecutionRecord, TaskRecord } from './TaskContracts';
  */
 export function isPartialDelivery(dependency: TaskRecord, proof?: TaskExecutionRecord | null): boolean {
   return (
+    dependency.status === 'partial' &&
     dependency.disposition === 'partial' &&
     proof?.taskId === dependency.id &&
     proof.taskRevision === dependency.revision &&

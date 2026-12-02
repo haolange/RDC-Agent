@@ -21,7 +21,6 @@ import type {
   InvestigationRecord,
   InvestigationRecordType,
   InvestigationReport,
-  MissionCheckpoint,
 } from '@shared/types/renderdocInvestigation';
 import type { InvestigationTxnMutation } from './investigationTxn';
 
@@ -244,24 +243,10 @@ export function collectRetiredRecordDependents(
             (evidence) => citesClaim(evidence.claimIds) || citesExperiment(evidence.experimentId),
           );
           break;
-        case 'checkpoint': {
-          const checkpoint = record as MissionCheckpoint;
-          dependent =
-            citesClaim(checkpoint.established) ||
-            citesClaim(checkpoint.rejected) ||
-            checkpoint.completedExperiments.some((id) => citesRecord('experiment', id)) ||
-            checkpoint.openChallenges.some((id) => citesRecord('challenge', id));
-          break;
-        }
         case 'report': {
           const report = record as InvestigationReport;
           dependent =
-            report.claims.some(
-              (claim) =>
-                citesClaim(claim.supports) ||
-                citesClaim(claim.contradicts) ||
-                claim.compactProvenance?.some((source) => citesRecord('claim', source.sourceClaimId)),
-            ) ||
+            citesClaim(report.claimIds) ||
             report.experimentIds.some((id) => citesRecord('experiment', id)) ||
             report.evidenceIds.some((id) => citesRecord('evidence', id));
           break;

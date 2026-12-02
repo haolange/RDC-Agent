@@ -15,7 +15,7 @@ export type RdcValidatedEvidence =
       values: unknown;
     }
   | { kind: 'intervention' | 'rollback'; replacementId: string };
-const replacements = new Map<string, { contextId: string; experimentId: string }>();
+export type ActiveReplacement = { replacementId: string; contextId: string; experimentId: string };
 const digest = (value: unknown) => createHash('sha256').update(canonicalJson(value)).digest('hex');
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
 const eventId = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -52,10 +52,15 @@ export function verifyRollbackIdentity(
   args: Record<string, unknown>,
   contextId: string,
   experimentId?: string,
+  activeReplacements: readonly ActiveReplacement[] = [],
 ): void {
   if (definition.evidence_kind !== 'rollback' || !experimentId) return;
-  const known = replacements.get(String(args.replacement_id));
-  if (!known || known.contextId !== contextId || known.experimentId !== experimentId)
+  const replacementId = String(args.replacement_id);
+  const known = activeReplacements.some(
+    (entry) =>
+      entry.replacementId === replacementId && entry.contextId === contextId && entry.experimentId === experimentId,
+  );
+  if (!known)
     throw new AppError('RDC_EVIDENCE_INVALID', 'rollback must match a host-verified intervention for this experiment.');
 }
 export async function validateExecutionEvidence(
@@ -65,6 +70,7 @@ export async function validateExecutionEvidence(
   context: ToolExecutionContext & { publishedImage?: RdcOutputIdentity },
   contextId: string,
   experimentId: string,
+  activeReplacements: readonly ActiveReplacement[] = [],
 ): Promise<RdcValidatedEvidence> {
   if (definition.evidence_kind === 'intervention') {
     if (
@@ -78,7 +84,6 @@ export async function validateExecutionEvidence(
       (result.replacement as Record<string, unknown>).status !== 'applied'
     )
       invalid();
-    replacements.set(result.replacement_id, { contextId, experimentId });
     return { kind: 'intervention', replacementId: result.replacement_id };
   }
   if (definition.evidence_kind === 'rollback') {
@@ -89,8 +94,7 @@ export async function validateExecutionEvidence(
       result.reverted !== true
     )
       invalid();
-    verifyRollbackIdentity(definition, args, contextId, experimentId);
-    replacements.delete(result.replacement_id);
+    verifyRollbackIdentity(definition, args, contextId, experimentId, activeReplacements);
     return { kind: 'rollback', replacementId: result.replacement_id };
   }
   if (definition.evidence_kind !== 'measurement') invalid();
@@ -99,9 +103,9 @@ export async function validateExecutionEvidence(
     const sampling = timing.sampling as Record<string, unknown> | undefined;
     const range = timing.range as Record<string, unknown> | undefined;
     const captureId = context.rdcBinding?.identity?.runtimeContext?.captureFileId;
-    const expectedReplacements = [...replacements.entries()]
-      .filter(([, value]) => value.contextId === contextId)
-      .map(([id]) => id)
+    const expectedReplacements = activeReplacements
+      .filter((entry) => entry.contextId === contextId)
+      .map((entry) => entry.replacementId)
       .sort();
     if (
       !captureId ||

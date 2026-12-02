@@ -2,7 +2,6 @@ import { useCaptureStore } from '../stores/captureStore';
 import { useConversationStore } from '../stores/conversationStore';
 import { useProjectStore } from '../stores/projectStore';
 import { useSessionStore } from '../stores/sessionStore';
-import { useSessionProjectionStore } from '../stores/sessionProjectionStore';
 import { useWorkflowStore } from '../stores/workflowStore';
 import { useComposerSessionContextStore } from '../stores/composerSessionContextStore';
 import { useComposerModelDraftStore } from '../stores/composerModelDraftStore';
@@ -21,18 +20,9 @@ export function resetWorkbenchStores(): void {
   useCaptureStore.getState().reset();
   useConversationStore.getState().reset();
   useWorkflowStore.getState().reset();
-  useSessionProjectionStore.getState().reset();
   useComposerSessionContextStore.getState().resetForSessionSwitch();
   useComposerSessionContextStore.getState().setLastSent(null);
   useComposerModelDraftStore.getState().reset();
   useSessionRecordStore.getState().reset();
-  useSessionStore.setState({
-    currentRun: null,
-    currentRunUsage: null,
-    lastKnownUsage: null,
-    usageStale: false,
-    preparedTurnContext: null,
-    conversationPreparationPhase: 'idle',
-    conversationTerminalTurnId: null,
-  });
+  useSessionStore.getState().reset();
 }

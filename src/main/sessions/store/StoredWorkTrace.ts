@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INVESTIGATION_MISSIONS, INVESTIGATION_VERIFICATION_TARGETS } from '@shared/types/renderdocInvestigation';
 import { schemaValidationError } from '../../runtime/storedDocument';
 import type { ConversationPlanReview } from '@shared/types/planReview';
 import type {
@@ -102,6 +103,8 @@ const storedPlanReview: z.ZodType<ConversationPlanReview> = z.strictObject({
     ])
     .optional(),
   handoffOptions: z.array(handoffIdentity.extend({ labelTranslations: z.record(z.string(), z.string()).optional() })),
+  investigationMission: z.enum(INVESTIGATION_MISSIONS).optional(),
+  verificationTarget: z.enum(INVESTIGATION_VERIFICATION_TARGETS).optional(),
 });
 
 function isStoredLoopItem(item: unknown): item is ConversationLoopItem {

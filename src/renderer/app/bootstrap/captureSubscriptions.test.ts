@@ -5,15 +5,17 @@ import type { ContextSnapshot } from '@shared/types/session';
 
 const state = vi.hoisted(() => ({
   project: { currentProject: { projectId: 'project' }, currentSessionId: 'a' },
-  capture: { setContextSnapshot: vi.fn(), setCaptures: vi.fn(), setOpenedCapture: vi.fn() },
-  projection: { projectContextSnapshot: vi.fn(), projectOpenedCapture: vi.fn() },
+  capture: {
+    setContextSnapshot: vi.fn(),
+    setCaptures: vi.fn(),
+    setOpenedCapture: vi.fn(),
+    setSessionContextSnapshot: vi.fn(),
+    setSessionOpenedCapture: vi.fn(),
+  },
   device: { loadDevices: vi.fn(), applyStatusPayload: vi.fn() },
 }));
 vi.mock('../../stores/projectStore', () => ({ useProjectStore: { getState: () => state.project } }));
 vi.mock('../../stores/captureStore', () => ({ useCaptureStore: { getState: () => state.capture } }));
-vi.mock('../../stores/sessionProjectionStore', () => ({
-  useSessionProjectionStore: { getState: () => state.projection },
-}));
 vi.mock('../../stores/deviceStore', () => ({ useDeviceStore: { getState: () => state.device } }));
 
 describe('capture event subscriptions', () => {
@@ -22,11 +24,11 @@ describe('capture event subscriptions', () => {
     state.project.currentSessionId = 'a';
   });
 
-  it('keeps background snapshots in their projection without updating active capture UI', () => {
+  it('keeps background snapshots in their session slice without updating active capture UI', () => {
     const sync = vi.fn();
     const projector = createCaptureProjection({} as ElectronAPI, sync);
     projector.projectScopedContext({ projectId: 'project', sessionId: 'b', payload: null });
-    expect(state.projection.projectContextSnapshot).toHaveBeenCalledWith('b', null);
+    expect(state.capture.setSessionContextSnapshot).toHaveBeenCalledWith('b', null, []);
     expect(state.capture.setContextSnapshot).not.toHaveBeenCalled();
     projector.projectScopedContext({ projectId: 'project', sessionId: 'a', payload: null });
     expect(state.capture.setCaptures).toHaveBeenCalledWith([]);
@@ -44,7 +46,7 @@ describe('capture event subscriptions', () => {
     resolveContext(null);
     await context;
     await Promise.resolve();
-    expect(state.projection.projectContextSnapshot).toHaveBeenCalledWith('a', null);
+    expect(state.capture.setSessionContextSnapshot).toHaveBeenCalledWith('a', null, []);
     expect(state.capture.setContextSnapshot).not.toHaveBeenCalled();
     expect(state.capture.setOpenedCapture).not.toHaveBeenCalled();
   });

@@ -5,7 +5,6 @@ import { useProjectStore } from '../../stores/projectStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { applyConversationTurnResult } from '../../stores/conversationSendHelpers';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import { createConversationRequestId } from '../../services/conversationRequestId';
 import { buildConversationConfigurationCommit } from '../../stores/conversationConfigurationCommit';
 import { resolveComposerProfileId } from '../../stores/conversationSendHelpers';
@@ -13,6 +12,7 @@ import { useComposerSessionContextStore } from '../../stores/composerSessionCont
 import { getCurrentSessionView } from '../../stores/sessionRecordStore';
 import { readComposerEffectiveModel } from '../../hooks/useComposerEffectiveModel';
 import { readComposerAgentId } from '../../hooks/useComposerAgentId';
+import { useTurnControlsReader } from '../../hooks/turnControlsReaderContext';
 import { buildOptimisticRewriteSnapshot } from './optimisticRewriteSnapshot';
 import type { ConversationMessage } from '@shared/types/conversation';
 
@@ -25,12 +25,16 @@ export function useUserMessageRewrite(message: ConversationMessage) {
   const setSessions = useProjectStore((state) => state.setSessions);
   const setCurrentRun = useSessionStore((state) => state.setCurrentRun);
   const setTracePresentation = useWorkflowStore((state) => state.setTracePresentation);
+  const getTurnControls = useTurnControlsReader();
 
   return useCallback(
     async (nextContent: string) => {
       const electronAPI = getElectronApi();
       if (!electronAPI) {
         throw new Error('App bridge is not available.');
+      }
+      if (!getTurnControls) {
+        throw new Error('Composer controls require ComposerTurnControlsProvider');
       }
 
       const previousMessages = useConversationStore.getState().allConversationMessages;
@@ -83,7 +87,7 @@ export function useUserMessageRewrite(message: ConversationMessage) {
               mimeType: attachment.mimeType,
               size: attachment.size,
             })) ?? [],
-          turnControls: { ...useTurnControlsStore.getState().turnControls },
+          turnControls: { ...getTurnControls() },
           configurationCommit: configuration.configurationCommit,
         });
 
@@ -138,6 +142,7 @@ export function useUserMessageRewrite(message: ConversationMessage) {
       setCurrentRun,
       setSessions,
       setTracePresentation,
+      getTurnControls,
       upsertConversationMessages,
     ],
   );

@@ -3,7 +3,6 @@ import { TaskRegistry } from '../agent-runtime/tasks/TaskRegistry';
 import { rdcSessionService } from '../rdc/RdcSessionService';
 import { listSessionArtifactSources } from '../reports/SessionArtifactSource';
 import { conversationHistoryStore, projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
-import { runtimePermissionStateService } from '../runtime/RuntimePermissionStateService';
 import { requestSnapshotStore } from '../agent-runtime/prompt';
 import { mapRightRailInvestigationArtifacts } from './rightRailInvestigationArtifacts';
 import { collectSessionTaskContextResources } from './rightRailTaskContextResources';
@@ -30,7 +29,6 @@ const emptyRightPanel = (sessionId: string): RightPanelViewModel => ({
       workingDirectory: '',
       configurationPhase: 'next_turn',
       agentProfile: '',
-      permission: 'default',
       resources: [],
     },
     rdc: {
@@ -79,7 +77,6 @@ export class RightRailProjectionService {
       sources,
       runs: input.runs,
     });
-    const permissionState = runtimePermissionStateService.getSnapshot();
     const taskResources = collectSessionTaskContextResources({
       messages: conversations,
       promptSegments,
@@ -92,7 +89,6 @@ export class RightRailProjectionService {
       profileId: input.profileId,
       attachments: sources,
       resources: taskResources,
-      permissionMode: permissionState.mode,
     });
     // Projection consumes the last committed scan; it must not enqueue a new
     // full capture hash for every trace update. Opening and plan approval

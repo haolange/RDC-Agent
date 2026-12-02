@@ -64,7 +64,11 @@ export const SessionSetModelOverrideArgsSchema = z.tuple([
     ),
 ]);
 
-export const SessionSetAgentIdArgsSchema = z.tuple([ipcId(128, 'sessionId'), ipcNonEmptyString(128, 'agentId')]);
+export const SessionSetAgentIdArgsSchema = z.tuple([
+  ipcId(128, 'sessionId'),
+  ipcNonEmptyString(128, 'agentId'),
+  z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+]);
 
 export const SessionApplyDeclaredHandoffArgsSchema = z.tuple([
   ipcId(128, 'sessionId'),

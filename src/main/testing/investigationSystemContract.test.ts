@@ -42,7 +42,6 @@ import {
   observedClaim,
   overwriteInvestigationRecordBody,
   plantInvestigationRecord,
-  projectClaim,
   recordedExperiment,
   reopenInvestigationHarness,
   sampleChallenge,
@@ -301,20 +300,23 @@ describe('investigation system contract', () => {
     const reportClaim: ClaimRecord = {
       ...source,
       claimId: 'claim-in-report',
-      projectionKind: null,
-      compactProvenance: null,
+      projectionKind: 'report',
+      compactProvenance: [],
     };
+    expect(() => writeDraft(service, 'claim', reportClaim)).toThrow(
+      /S-CLAIM-01|compactProvenance|INVESTIGATION_INVARIANT_VIOLATION|INVESTIGATION_SCHEMA_INVALID/,
+    );
     expect(() =>
       service.writeRecord(SESSION_ID, {
         kind: 'report',
         mission: 'debugger',
-        title: 'No provenance',
-        summary: 'report claim must be projected',
-        record: sampleReport({ claims: [reportClaim] }),
+        title: 'Unresolved claim in ready report',
+        summary: 'ready report requires resolvable claims',
+        record: sampleReport({ claimIds: ['claim-does-not-exist'] }),
         sourceRefs: [{ artifactId: sourceClaim.manifest.artifactId, expectedHash: sourceClaim.contentHash }],
         status: 'ready',
       }),
-    ).toThrow(/S-CLAIM-01|compactProvenance|INVESTIGATION_INVARIANT_VIOLATION/);
+    ).toThrow(/INVESTIGATION_REF_UNRESOLVED|S-CLAIM-01/);
   });
 
   it('investigation.contract.s-causal.positive-negative', { timeout: 15_000 }, () => {
@@ -471,7 +473,7 @@ describe('investigation system contract', () => {
     const evidence = writeDraft(service, 'evidence', evidenceOf('ws-sctx', note, 'ev-sctx'));
     expect(service.readRecord(SESSION_ID, evidence.manifest.artifactId).record).toMatchObject({
       evidenceId: 'ev-sctx',
-      contentHashes: [note.hash],
+      artifactRefs: [{ uri: note.uri, expectedHash: note.hash }],
     });
     resolver.write(SESSION_ID, note.uri, '{"note":"mutated-after-write"}\n', { mimeType: 'application/json' });
     const closed = /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|S-CTX-01/;
@@ -620,7 +622,6 @@ describe('investigation system contract', () => {
       sampleCheckpoint({
         established: [(hyp.record as ClaimRecord).claimId],
         completedExperiments: ['exp-1'],
-        openChallenges: ['ch-1'],
         currentWorldStateId: 'ws-a',
         criticalArtifactRefs: [
           world.manifest.artifactId,
@@ -635,7 +636,6 @@ describe('investigation system contract', () => {
       checkpointId: 'cp-1',
       currentWorldStateId: 'ws-a',
       completedExperiments: ['exp-1'],
-      openChallenges: ['ch-1'],
     });
     expect(() =>
       writeDraft(
@@ -644,18 +644,6 @@ describe('investigation system contract', () => {
         sampleCheckpoint({
           checkpointId: 'cp-ghost-exp',
           completedExperiments: ['exp-missing'],
-          currentWorldStateId: 'ws-a',
-          criticalArtifactRefs: [world.manifest.artifactId],
-        }),
-      ),
-    ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
-    expect(() =>
-      writeDraft(
-        service,
-        'checkpoint',
-        sampleCheckpoint({
-          checkpointId: 'cp-ghost-challenge',
-          openChallenges: ['ch-missing'],
           currentWorldStateId: 'ws-a',
           criticalArtifactRefs: [world.manifest.artifactId],
         }),
@@ -676,18 +664,13 @@ describe('investigation system contract', () => {
     expect.hasAssertions();
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
-    const current = (recordKey: string) => {
-      const entry = service
-        .list(SESSION_ID)
-        .find((item) => item.recordKey === recordKey && item.status !== 'superseded');
-      return entry ? service.readRecord(SESSION_ID, entry.artifactId) : undefined;
-    };
-    writeDraft(service, 'world_state', baselineWorld('ws-base'));
-    // The variant is observed before its experiment exists: judged polluted, its Evidence stale.
+    const base = writeDraft(service, 'world_state', baselineWorld('ws-base'));
+    // Writing a mutated WorldState preserves its recorded validity without silent write-time pollution or closure ID rotation.
     const variant = writeDraft(service, 'world_state', exclusiveWorld('ws-var', true));
-    expect(variant.record).toMatchObject({ validity: 'polluted' });
+    expect(variant.record).toMatchObject({ validity: 'valid' });
     const variantEvidence = writeDraft(service, 'evidence', evidenceOf('ws-var', note, 'ev-var'));
-    expect(variantEvidence.record).toMatchObject({ stale: true });
+    expect(variantEvidence.record).toMatchObject({ stale: false });
+    const variantClaim = writeDraft(service, 'claim', observedClaim('ws-var', 'claim-var', ['ev-var']));
     writeDraft(service, 'world_state', baselineWorld('ws-restored'));
     writeDraft(service, 'claim', hypothesisClaim('ws-base'));
     writeDraft(service, 'evidence', evidenceOf('ws-restored', note, 'ev-rdc'));
@@ -705,12 +688,21 @@ describe('investigation system contract', () => {
         }),
       ),
     ).toThrow(/INVESTIGATION_REF_UNRESOLVED|S-RDC-01/);
-    expect(current('ws-var')?.record).toMatchObject({ validity: 'polluted' });
-    // Closing the experiment with verified rollback judges S-RDC-01 again in the same transaction.
+    // A ready report relying on a mutated WorldState without a closed isolated experiment fails S-RDC-01 fail-fast.
+    expect(() =>
+      writeReadyReport(service, {
+        mission: 'debugger',
+        source: variantClaim,
+        claimIds: ['claim-var'],
+        evidenceIds: ['ev-var'],
+      }),
+    ).toThrow(/S-RDC-01/);
+    // Closing the experiment with verified rollback satisfies S-RDC-01 without generating shadow supersede copies.
     writeDraft(
       service,
       'experiment',
       recordedExperiment({
+        experimentId: 'exp-closed',
         hypothesisClaimId: 'claim-hyp',
         baselineWorldStateId: 'ws-base',
         variantWorldStateId: 'ws-var',
@@ -718,39 +710,26 @@ describe('investigation system contract', () => {
         verifyEvidenceIds: ['ev-rdc'],
       }),
     );
-    expect(current('ws-var')).toMatchObject({
-      record: { validity: 'valid' },
-      manifest: { supersedes: variant.manifest.artifactId },
-    });
-    expect(current('ev-var')).toMatchObject({
-      record: { stale: false },
-      manifest: { supersedes: variantEvidence.manifest.artifactId },
-    });
-    expect(service.readRecord(SESSION_ID, variant.manifest.artifactId)).toMatchObject({
-      record: { validity: 'polluted' },
-      manifest: { status: 'superseded' },
-    });
-    // An experiment that only claims a rollback, without closing on signed receipts, isolates nothing.
-    const polluted = writeDraft(service, 'world_state', exclusiveWorld('ws-dirty', true));
-    expect(polluted.record).toMatchObject({ validity: 'polluted' });
-    const stale = writeDraft(service, 'evidence', evidenceOf('ws-dirty', note, 'ev-stale'));
-    expect(stale.record).toMatchObject({ stale: true });
-    writeDraft(service, 'experiment', {
-      ...recordedExperiment({
-        experimentId: 'exp-claimed',
-        hypothesisClaimId: 'claim-hyp',
-        baselineWorldStateId: 'ws-base',
-        variantWorldStateId: 'ws-dirty',
-        restoredWorldStateId: 'ws-restored',
-        verifyEvidenceIds: ['ev-rdc'],
+    expect(
+      writeReadyReport(service, {
+        mission: 'debugger',
+        source: variantClaim,
+        claimIds: ['claim-var'],
+        evidenceIds: ['ev-var'],
+        experimentIds: ['exp-closed'],
+      }).manifest.status,
+    ).toBe('ready');
+    // Explicitly recording a polluted WorldState prevents ready report completion.
+    writeDraft(service, 'world_state', { ...exclusiveWorld('ws-dirty', true), validity: 'polluted' });
+    const dirtyClaim = writeDraft(service, 'claim', hypothesisClaim('ws-dirty', 'claim-dirty'));
+    expect(() =>
+      writeReadyReport(service, {
+        mission: 'debugger',
+        source: dirtyClaim,
+        claimIds: ['claim-dirty'],
       }),
-      status: 'running',
-    });
-    const rewritten = writeDraft(service, 'world_state', exclusiveWorld('ws-dirty', true), {
-      supersedes: polluted.manifest.artifactId,
-    });
-    expect(rewritten.record).toMatchObject({ validity: 'polluted' });
-    expect(current('ev-stale')?.record).toMatchObject({ stale: true });
+    ).toThrow(/S-RDC-01/);
+    expect(base.manifest.kind).toBe('world_state');
   });
 
   it('investigation.contract.non-invasion', () => {
@@ -894,8 +873,8 @@ describe('investigation system contract', () => {
         summary: 'report path must carry Analyzer mission context',
         record: sampleReport({
           mission: 'analyzer',
-          claims: [
-            {
+          claimIds: [
+            writeDraft(service, 'claim', {
               ...observedClaim('ws-baseline', 'claim-report-authoring-as-observed'),
               projectionKind: 'report',
               compactProvenance: [
@@ -905,7 +884,7 @@ describe('investigation system contract', () => {
                   sourceVerificationLevel: authoringRecord.verification,
                 },
               ],
-            },
+            }).manifest.artifactId,
           ],
           reportContract: sampleReportContract([authoring.manifest.artifactId]),
         }),
@@ -1038,18 +1017,6 @@ describe('investigation system contract', () => {
     const legalSource = service.createLookup(SESSION_ID).getClaim('claim-opt');
     expect(legalSource).toBeTruthy();
     if (!legalSource) throw new Error('expected optimizer hypothesis');
-    const projectedOpt: ClaimRecord = {
-      ...legalSource,
-      claimId: 'claim-opt-report',
-      projectionKind: 'report',
-      compactProvenance: [
-        {
-          sourceClaimId: legalSource.claimId,
-          sourceEpistemicStatus: legalSource.epistemic,
-          sourceVerificationLevel: legalSource.verification,
-        },
-      ],
-    };
     expect(() =>
       service.writeRecord(SESSION_ID, {
         kind: 'report',
@@ -1058,13 +1025,13 @@ describe('investigation system contract', () => {
         summary: 'must not become ready',
         record: sampleReport({
           mission: 'optimizer',
-          claims: [],
+          claimIds: [],
           reportContract: sampleReportContract(['artifact-does-not-exist']),
         }),
         sourceRefs: [{ artifactId: legal.manifest.artifactId, expectedHash: legal.contentHash }],
         status: 'ready',
       }),
-    ).toThrow(/S-CLAIM-01|INVESTIGATION_REF_UNRESOLVED|artifact|claims/);
+    ).toThrow(/S-CLAIM-01|INVESTIGATION_REF_UNRESOLVED|artifact|claimIds/);
     plantInvestigationRecord(resolver, {
       artifactId: 'art-exp-disguised-plant',
       kind: 'experiment',
@@ -1089,7 +1056,7 @@ describe('investigation system contract', () => {
         summary: 'masqueraded debugger experiment is not qualifying',
         record: sampleReport({
           mission: 'optimizer',
-          claims: [projectedOpt],
+          claimIds: [legalSource.claimId],
           experimentIds: ['exp-planted-no-rollback'],
           reportContract: sampleReportContract([legal.manifest.artifactId]),
         }),
@@ -1267,14 +1234,14 @@ describe('investigation system contract', () => {
       }),
       { mission: 'analyzer' },
     );
-    writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
     const observed = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-one-layer'), {
       mission: 'analyzer',
     });
     const report = writeReadyReport(service, {
       mission: 'analyzer',
       source: observed,
-      claims: [projectClaim(observed.record as never, 'claim-one-layer-proj')],
+      claimIds: ['claim-one-layer'],
     });
     expect(() =>
       assertMissionTurnCompletion({
@@ -1284,6 +1251,12 @@ describe('investigation system contract', () => {
         sessionId: SESSION_ID,
         finalAnswerText: `${report.manifest.artifactId} ${report.contentHash}`,
         evidenceRefs: [{ uri: report.contentUri, hash: report.contentHash }],
+        independentReviews: [
+          [
+            { uri: observed.contentUri, hash: observed.contentHash },
+            { uri: ev.contentUri, hash: ev.contentHash },
+          ],
+        ],
         service,
       }),
     ).not.toThrow();

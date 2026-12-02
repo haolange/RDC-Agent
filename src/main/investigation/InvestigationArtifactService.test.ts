@@ -58,7 +58,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     expect(writeDraft(service, 'evidence', evidence).record).toMatchObject({ evidenceId: 'ev-hash-correction' });
   });
 
-  it('derives packed evidence hashes while preserving previously stored records', () => {
+  it('rejects legacy contentHashes on write and preserves strict EvidenceRecord fields', () => {
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
     writeDraft(service, 'world_state', baselineWorld('ws-evidence-input'));
@@ -70,33 +70,49 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       recordKey: historical.evidenceId,
       record: historical,
     });
-    const before = resolver.read(SESSION_ID, 'session://investigation/records/art-historical.json').hash;
-    expect(service.readRecord(SESSION_ID, 'art-historical').record).toEqual(historical);
-    const packed = writeDraft(service, 'evidence_pack', {
-      items: [evidenceOf('ws-evidence-input', note, 'ev-packed-input')],
+    expect(() => service.readRecord(SESSION_ID, 'art-historical')).toThrow(
+      /INVESTIGATION_INDEX_CORRUPT[\s\S]*contentHashes/,
+    );
+    const clean = createInvestigationHarness();
+    const cleanNote = seedNote(clean.resolver);
+    writeDraft(clean.service, 'world_state', baselineWorld('ws-evidence-input'));
+    const packed = writeDraft(clean.service, 'evidence_pack', {
+      items: [evidenceOf('ws-evidence-input', cleanNote, 'ev-packed-input')],
     });
     expect(packed.record).toMatchObject({
-      items: [{ artifactRefs: [{ expectedHash: note.hash }], contentHashes: [note.hash] }],
+      items: [{ artifactRefs: [{ expectedHash: cleanNote.hash }] }],
     });
     expect(() =>
-      writeDraft(service, 'evidence_pack', {
-        items: [{ ...evidenceOf('ws-evidence-input', note, 'ev-packed-duplicate'), contentHashes: [note.hash] }],
+      writeDraft(clean.service, 'evidence_pack', {
+        items: [
+          { ...evidenceOf('ws-evidence-input', cleanNote, 'ev-packed-duplicate'), contentHashes: [cleanNote.hash] },
+        ],
       }),
     ).toThrow(/INVESTIGATION_SCHEMA_INVALID/);
-    expect(resolver.read(SESSION_ID, 'session://investigation/records/art-historical.json').hash).toBe(before);
   });
 
-  it('qualifies captured variant evidence only after closing the linked experiment restoration', () => {
+  it('enforces S-RDC-01 on ready reports without silent write mutation or closure supersede rotation', () => {
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
     writeDraft(service, 'world_state', baselineWorld('ws-close-baseline'));
-    const anchor = writeDraft(service, 'world_state', {
-      ...baselineWorld('ws-close-variant'),
-      kind: 'unknown',
-      validity: 'unknown',
-    });
+    const variant = writeDraft(service, 'world_state', exclusiveWorld('ws-close-variant', true));
+    expect(variant.record).toMatchObject({ validity: 'valid' });
     writeDraft(service, 'world_state', baselineWorld('ws-close-restored'));
     writeDraft(service, 'claim', hypothesisClaim('ws-close-baseline'));
+    const variantEvidence = writeDraft(service, 'evidence', evidenceOf('ws-close-variant', note, 'ev-close-variant'));
+    const variantClaim = writeDraft(
+      service,
+      'claim',
+      observedClaim('ws-close-variant', 'claim-close-variant', ['ev-close-variant']),
+    );
+    expect(() =>
+      writeReadyReport(service, {
+        mission: 'debugger',
+        source: variantClaim,
+        claimIds: ['claim-close-variant'],
+        evidenceIds: ['ev-close-variant'],
+      }),
+    ).toThrow(/S-RDC-01/);
     const design = recordedExperiment({
       experimentId: 'exp-close',
       hypothesisClaimId: 'claim-hyp',
@@ -110,7 +126,6 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     });
     design.result = { summary: 'Not executed; planned state anchors only', accepted: false };
     const planned = writeDraft(service, 'experiment', design);
-    // Synthetic receipt fixtures exercise record ordering, not native execution.
     writeDraft(service, 'evidence', evidenceOf('ws-close-restored', note, 'ev-close-restored'));
     writeDraft(
       service,
@@ -122,47 +137,17 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       },
       { supersedes: planned.manifest.artifactId },
     );
-    const observed = writeDraft(service, 'world_state', exclusiveWorld('ws-close-variant', true), {
-      supersedes: anchor.manifest.artifactId,
-    });
-    expect(observed.record).toMatchObject({ worldStateId: 'ws-close-variant', validity: 'valid' });
-    const evidence = writeDraft(service, 'evidence', {
-      ...evidenceOf('ws-close-variant', note, 'ev-close-variant'),
-      experimentId: 'exp-close',
-    });
-    expect(evidence.record).toMatchObject({ stale: false });
     expect(service.createLookup(SESSION_ID).getEvidence('ev-close-variant')).toMatchObject({ stale: false });
-    expect(service.readRecord(SESSION_ID, anchor.manifest.artifactId).manifest.status).toBe('superseded');
-  });
-
-  it('keeps an unlinked or unrestored variant polluted instead of inferring restoration from exclusivity', () => {
-    const { resolver, service } = createInvestigationHarness();
-    const note = seedNote(resolver);
-    writeDraft(service, 'world_state', baselineWorld('ws-open-baseline'));
-    const anchor = writeDraft(service, 'world_state', baselineWorld('ws-open-variant'));
-    writeDraft(service, 'world_state', baselineWorld('ws-open-restored'));
-    writeDraft(service, 'claim', hypothesisClaim('ws-open-baseline'));
-    const design = recordedExperiment({
-      experimentId: 'exp-open',
-      hypothesisClaimId: 'claim-hyp',
-      baselineWorldStateId: 'ws-open-baseline',
-      variantWorldStateId: 'ws-open-variant',
-      restoredWorldStateId: 'ws-open-restored',
-      verifyEvidenceIds: [],
-      executed: false,
-      baselineRestored: false,
-      status: 'designed',
-    });
-    design.result = { summary: 'Not executed; planned state anchors only', accepted: false };
-    writeDraft(service, 'experiment', design);
-    const unlinked = writeDraft(service, 'world_state', exclusiveWorld('ws-unlinked-variant', true));
-    expect(unlinked.record).toMatchObject({ validity: 'polluted' });
-    const linked = writeDraft(service, 'world_state', exclusiveWorld('ws-open-variant', true), {
-      supersedes: anchor.manifest.artifactId,
-    });
-    expect(linked.record).toMatchObject({ validity: 'polluted' });
-    const evidence = writeDraft(service, 'evidence', evidenceOf('ws-open-variant', note, 'ev-open-variant'));
-    expect(evidence.record).toMatchObject({ stale: true });
+    expect(variantEvidence.manifest.status).toBe('draft');
+    expect(
+      writeReadyReport(service, {
+        mission: 'debugger',
+        source: variantClaim,
+        claimIds: ['claim-close-variant'],
+        evidenceIds: ['ev-close-variant'],
+        experimentIds: ['exp-close'],
+      }).manifest.status,
+    ).toBe('ready');
   });
 
   it('keeps archive record reads linear while checking every stored body', () => {
@@ -202,7 +187,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       ...evidenceOf('ws-corrected', seedNote(resolver), 'ev-corrected'),
       artifactRefs: [],
     };
-    const unsupported = { ...unsupportedInput, contentHashes: [] };
+    const unsupported = unsupportedInput;
     plantInvestigationRecord(resolver, {
       artifactId: 'art-unsupported-evidence',
       kind: 'evidence',
@@ -426,7 +411,10 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       record: evidenceOf('ws-report-evidence', note, 'ev-report-evidence'),
     });
     expect(written.isError).not.toBe(true);
-    expect((written.details as { record: { contentHashes: string[] } }).record.contentHashes).toEqual([note.hash]);
+    expect(
+      (written.details as { record: { artifactRefs: Array<{ uri: string; expectedHash: string }> } }).record
+        .artifactRefs,
+    ).toEqual([{ uri: note.uri, expectedHash: note.hash }]);
     expect(written.content).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ text: expect.stringContaining('recordKey=ev-report-evidence') }),
@@ -438,7 +426,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       mission: 'debugger',
       title: 'report',
       summary: 'report',
-      record: sampleReport({ claims: [], evidenceIds: [artifactId] }),
+      record: sampleReport({ claimIds: [], evidenceIds: [artifactId] }),
     });
     expect(rejected.isError).toBe(true);
     expect(rejected.content).toEqual(
@@ -451,7 +439,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       mission: 'debugger',
       title: 'report',
       summary: 'report',
-      record: sampleReport({ claims: [], evidenceIds: ['ev-report-evidence'] }),
+      record: sampleReport({ claimIds: [], evidenceIds: ['ev-report-evidence'] }),
     });
     expect(corrected.isError).not.toBe(true);
   });
@@ -499,9 +487,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       evidencePack.details as { schema: { properties: { items: { items: { properties: Record<string, unknown> } } } } }
     ).schema;
     expect(packSchema.properties.items.items.properties.contentHashes).toBeUndefined();
-    expect((evidence.details as { recordIdPolicy: string }).recordIdPolicy).toContain(
-      'service derives stored contentHashes',
-    );
+    expect((evidence.details as { recordIdPolicy: string }).recordIdPolicy).toContain('artifactRefs URI');
     expect((world.details as { nextStep: string }).nextStep).toContain('tool_search query=investigation_read');
     expect((claimSet.details as { recordIdPolicy: string }).recordIdPolicy).toContain('define ClaimRecords');
     const schemaContent = world.content[0];
@@ -514,13 +500,13 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     const claimSetSchema = JSON.parse(claimSetContent.text);
     expect(claimSetSchema.recordIdPolicy).toContain('retain the IDs of continuing claims');
     expect(claimSetSchema.schema.properties.items.items.properties.projectionKind.description).toContain(
-      'null for an original Claim',
+      'original Claim',
     );
     expect(claimSetSchema.schema.properties.items.items.properties.compactProvenance.description).toContain(
-      'a projection, including a report Claim',
+      'original Claim',
     );
     const reportSchema = (report.details as { schema: { properties: Record<string, unknown> } }).schema;
-    expect(JSON.stringify(reportSchema.properties.claims)).toContain('Current ClaimSet items are valid sources');
+    expect(JSON.stringify(reportSchema.properties.claimIds)).toContain('ClaimRecord.claimId');
     expect(JSON.stringify(reportSchema.properties.evidenceIds)).toContain('EvidenceRecord.evidenceId');
     expect(JSON.stringify(reportSchema.properties.reportContract)).toContain(
       'exactly verified, conclusive or complete',
@@ -528,7 +514,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     expect((await schemaTool.execute('invalid', { kind: 'not_a_kind' })).isError).toBe(true);
   });
 
-  it('explains how to correct original Claim fields without accepting an unproven projection', async () => {
+  it('allows omitting optional projection fields on original Claims while rejecting unproven projections', async () => {
     const { service } = createInvestigationHarness();
     writeDraft(service, 'world_state', baselineWorld('ws-original-claim'));
     const write = createInvestigationTools(SESSION_ID, { service }).find(
@@ -544,19 +530,16 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       title: 'Architecture Model',
       summary: 'Observed structure',
     };
-    const missing = await write.execute('missing-fields', { ...args, record: { items: [omitted] } });
-    expect(missing.isError).toBe(true);
-    expect(JSON.stringify(missing.content)).toContain('null for an original Claim');
     const projected = await write.execute('empty-projection', {
       ...args,
       record: { items: [{ ...original, projectionKind: 'compact', compactProvenance: [] }] },
     });
     expect(projected.isError).toBe(true);
-    expect(JSON.stringify(projected.content)).toContain('original Claim uses null for both');
+    expect(JSON.stringify(projected.content)).toContain('may omit or use null for both');
     expect(service.list(SESSION_ID).some((item) => item.kind === 'claim_set')).toBe(false);
-    const corrected = await write.execute('original', { ...args, record: { items: [original] } });
-    expect(corrected.isError).not.toBe(true);
-    expect(corrected.details).toMatchObject({ ok: true });
+    const savedOmitted = await write.execute('omitted-original', { ...args, record: { items: [omitted] } });
+    expect(savedOmitted.isError).not.toBe(true);
+    expect(savedOmitted.details).toMatchObject({ ok: true });
   });
 
   it('finds report sources inside a current ClaimSet even when no standalone Claim artifact matches', async () => {
@@ -579,13 +562,13 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     expect(filtered.details).toMatchObject({ count: 0 });
     expect(JSON.stringify(filtered.content)).toContain('No Investigation artifacts match the requested filters');
     expect(JSON.stringify(filtered.content)).toContain('ClaimSet items');
-    expect(() => writeReadyReport(service, { mission: 'analyzer', source: model, claims: [] })).toThrow(
-      /ClaimSet items/,
+    expect(() => writeReadyReport(service, { mission: 'analyzer', source: model, claimIds: [] })).toThrow(
+      /claimIds|ClaimSet item/,
     );
     const report = writeReadyReport(service, {
       mission: 'analyzer',
       source: model,
-      claims: [projectClaim(claim, 'claim-report')],
+      claimIds: [claim.claimId],
     });
     expect(report.manifest.status).toBe('ready');
     expect(service.createLookup(SESSION_ID).getClaim(claim.claimId)).toMatchObject(claim);
@@ -630,19 +613,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       service,
       'report',
       sampleReport({
-        claims: [
-          {
-            ...observedClaim('ws-baseline', 'cl-cite'),
-            projectionKind: 'report',
-            compactProvenance: [
-              {
-                sourceClaimId: 'cl-cite',
-                sourceEpistemicStatus: 'observed',
-                sourceVerificationLevel: 'observed',
-              },
-            ],
-          },
-        ],
+        claimIds: ['cl-cite'],
       }),
       { title: 'cite', summary: 'cite' },
     );
@@ -672,7 +643,10 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         verifyEvidenceIds: ['ev-ghost'],
       }),
     });
-    const polluted = writeDraft(service, 'world_state', exclusiveWorld('ws-dirty-iso', true));
+    const polluted = writeDraft(service, 'world_state', {
+      ...exclusiveWorld('ws-dirty-iso', true),
+      validity: 'polluted',
+    });
     expect(polluted.record).toMatchObject({ validity: 'polluted' });
     expect(() =>
       writeDraft(
@@ -694,7 +668,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
     const world = writeDraft(service, 'world_state', baselineWorld());
-    const claim = writeDraft(service, 'claim', observedClaim('ws-baseline'));
+    writeDraft(service, 'claim', observedClaim('ws-baseline'));
     const evidence = writeDraft(service, 'evidence', evidenceOf('ws-baseline', note, 'ev-pack'));
     expect(
       writeDraft(service, 'evidence_pack', { items: [evidenceOf('ws-baseline', note, 'ev-pack-item')] }).manifest.kind,
@@ -702,24 +676,12 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     expect(
       writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-baseline', 'claim-set-1')] }).manifest.kind,
     ).toBe('claim_set');
-    const projected: ClaimRecord = {
-      ...(claim.record as ClaimRecord),
-      claimId: 'claim-projected-report',
-      projectionKind: 'report',
-      compactProvenance: [
-        {
-          sourceClaimId: (claim.record as ClaimRecord).claimId,
-          sourceEpistemicStatus: (claim.record as ClaimRecord).epistemic,
-          sourceVerificationLevel: (claim.record as ClaimRecord).verification,
-        },
-      ],
-    };
     expect(
       writeDraft(
         service,
         'report',
         sampleReport({
-          claims: [projected],
+          claimIds: ['claim-obs'],
           evidenceIds: ['ev-pack'],
         }),
       ).manifest.kind,
@@ -739,7 +701,16 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         service,
         'report',
         sampleReport({
-          claims: [projected],
+          claimIds: ['claim-missing-ref'],
+        }),
+      ),
+    ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
+    expect(() =>
+      writeDraft(
+        service,
+        'report',
+        sampleReport({
+          claimIds: ['claim-obs'],
           evidenceIds: ['ev-ghost'],
         }),
       ),
@@ -749,48 +720,32 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         service,
         'report',
         sampleReport({
-          claims: [projected],
+          claimIds: ['claim-obs'],
           evidenceIds: ['ev-pack'],
           experimentIds: ['exp-ghost'],
         }),
       ),
     ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
     expect(() =>
-      writeDraft(
-        service,
-        'report',
-        sampleReport({
-          claims: [
-            {
-              ...(claim.record as ClaimRecord),
-              claimId: 'claim-no-prov',
-              projectionKind: null,
-              compactProvenance: null,
-            },
-          ],
-        }),
-      ),
+      writeDraft(service, 'claim', {
+        ...observedClaim('ws-baseline', 'claim-no-prov'),
+        projectionKind: 'report',
+        compactProvenance: [],
+      }),
     ).toThrow(/S-CLAIM-01|compactProvenance/);
     expect(() =>
       service.writeRecord(SESSION_ID, {
         kind: 'report',
         mission: 'debugger',
         title: 'ready denied',
-        summary: 'no provenance',
+        summary: 'empty claimIds',
         record: sampleReport({
-          claims: [
-            {
-              ...(claim.record as ClaimRecord),
-              claimId: 'claim-ready-denied',
-              projectionKind: null,
-              compactProvenance: null,
-            },
-          ],
+          claimIds: [],
         }),
         sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
         status: 'ready',
       }),
-    ).toThrow(/S-CLAIM-01|compactProvenance|INVESTIGATION_READY_DENIED|INVESTIGATION_INVARIANT/);
+    ).toThrow(/S-CLAIM-01|claimIds|INVESTIGATION_READY_DENIED|INVESTIGATION_INVARIANT/);
     expect(evidence.manifest.kind).toBe('evidence');
   });
 
@@ -805,7 +760,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         summary: 'input debugger vs body analyzer',
         record: sampleReport({
           mission: 'analyzer',
-          claims: [],
+          claimIds: [],
         }),
       });
     } catch (error) {
@@ -826,6 +781,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       {
         ...exclusiveWorld('ws-stale-src', true),
         replay: { adapter: 'vk', driver: 'adreno', device: 'device-0' },
+        validity: 'polluted',
       },
       { supersedes: world.manifest.artifactId },
     );
@@ -1071,7 +1027,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
   });
 
   it.each(['claim', 'experiment'] as const)(
-    'stales checkpoint references through a retired %s challenge without losing audit records',
+    'keeps checkpoints live when claims supersede while staling dependent challenges and preserving audit records (%s)',
     (targetType) => {
       const { service } = createInvestigationHarness();
       const world = writeDraft(service, 'world_state', baselineWorld('ws-checkpoint-retire'));
@@ -1107,11 +1063,10 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         kind: 'checkpoint',
         mission: 'debugger',
         title: 'Current checkpoint',
-        summary: 'Open challenge',
+        summary: 'Pre-supersede snapshot',
         status: 'ready',
         record: sampleCheckpoint({
           currentWorldStateId: 'ws-checkpoint-retire',
-          openChallenges: ['ch-before-checkpoint'],
         }),
         sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
       });
@@ -1125,24 +1080,16 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       );
       expect(
         service.list(SESSION_ID).find((entry) => entry.artifactId === checkpoint.manifest.artifactId)?.status,
-      ).toBe('stale');
+      ).toBe('ready');
+      expect(service.list(SESSION_ID).find((entry) => entry.artifactId === challenge.manifest.artifactId)?.status).toBe(
+        'stale',
+      );
       const historical = service.readRecord(SESSION_ID, checkpoint.manifest.artifactId, checkpoint.contentHash);
-      expect(historical.manifest.status).toBe('stale');
+      expect(historical.manifest.status).toBe('ready');
       expect(historical.contentHash).toBe(checkpoint.contentHash);
       expect(service.readAllRecords(SESSION_ID).map((item) => item.manifest.artifactId)).toContain(
         challenge.manifest.artifactId,
       );
-      expect(() =>
-        writeDraft(
-          service,
-          'checkpoint',
-          sampleCheckpoint({
-            checkpointId: 'cp-expired-challenge',
-            currentWorldStateId: 'ws-checkpoint-retire',
-            openChallenges: ['ch-before-checkpoint'],
-          }),
-        ),
-      ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
       if (targetType === 'experiment')
         expect(() =>
           writeDraft(
@@ -1218,16 +1165,15 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
           targetId: 'exp-retired-evidence',
         }),
       );
-      const report = writeDraft(service, 'report', sampleReport({ claims: [], evidenceIds: ['ev-retired'] }));
+      const report = writeDraft(service, 'report', sampleReport({ claimIds: [], evidenceIds: ['ev-retired'] }));
       const checkpoint = service.writeRecord(SESSION_ID, {
         kind: 'checkpoint',
         mission: 'debugger',
         title: 'Evidence review',
-        summary: 'Keep open challenge',
+        summary: 'Checkpoint snapshot',
         status: 'ready',
         record: sampleCheckpoint({
           currentWorldStateId: 'ws-retired-evidence',
-          openChallenges: ['ch-retired-evidence'],
         }),
         sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
       });
@@ -1245,11 +1191,14 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         ],
       });
       expect(service.readRecord(SESSION_ID, replacement.manifest.artifactId).manifest.status).toBe('ready');
-      for (const artifact of [experiment, challenge, experimentChallenge, report, checkpoint]) {
+      for (const artifact of [experiment, challenge, experimentChallenge, report]) {
         expect(service.readRecord(SESSION_ID, artifact.manifest.artifactId, artifact.contentHash).manifest.status).toBe(
           'stale',
         );
       }
+      expect(
+        service.readRecord(SESSION_ID, checkpoint.manifest.artifactId, checkpoint.contentHash).manifest.status,
+      ).toBe('ready');
       expect(service.readRecord(SESSION_ID, challenge.manifest.artifactId).record).toMatchObject({
         status: 'open',
         targetRef: { type: 'evidence', id: 'ev-retired' },
@@ -1270,17 +1219,6 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
           }),
         ),
       ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
-      expect(() =>
-        writeDraft(
-          service,
-          'checkpoint',
-          sampleCheckpoint({
-            checkpointId: 'cp-invalid-retired-challenge',
-            currentWorldStateId: 'ws-retired-evidence',
-            openChallenges: ['ch-retired-evidence'],
-          }),
-        ),
-      ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
       expect(
         service.readAllRecords(SESSION_ID).find((item) => item.manifest.artifactId === old.manifest.artifactId)
           ?.manifest.status,
@@ -1289,7 +1227,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     },
   );
 
-  it('repairs a prior evidence supersede with an open challenge and checkpoint left live', () => {
+  it('repairs a prior evidence supersede with a dependent challenge left live while preserving checkpoint state', () => {
     const { resolver, service } = createInvestigationHarness();
     const world = writeDraft(service, 'world_state', baselineWorld('ws-evidence-repair'));
     const note = seedNote(resolver);
@@ -1311,16 +1249,15 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       kind: 'checkpoint',
       mission: 'debugger',
       title: 'Recovery checkpoint',
-      summary: 'Original challenge',
+      summary: 'Original checkpoint',
       status: 'ready',
-      record: sampleCheckpoint({ currentWorldStateId: 'ws-evidence-repair', openChallenges: ['ch-evidence-repair'] }),
+      record: sampleCheckpoint({ currentWorldStateId: 'ws-evidence-repair' }),
       sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
     });
     writeDraft(service, 'evidence', evidenceOf('ws-evidence-repair', note, 'ev-after-repair'), {
       supersedes: old.manifest.artifactId,
     });
-    const repairIds = new Set([challenge.manifest.artifactId, checkpoint.manifest.artifactId]);
-    for (const id of repairIds) overwriteInvestigationManifest(resolver, id, { status: 'ready' });
+    overwriteInvestigationManifest(resolver, challenge.manifest.artifactId, { status: 'ready' });
     const file = indexPath(resolver.resolve(SESSION_ID, 'session://investigation/index.json').sessionPath);
     const index = JSON.parse(readFileSync(file, 'utf8')) as {
       artifacts: Array<{ artifactId: string; status: string }>;
@@ -1330,21 +1267,22 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       serializeInvestigationJson({
         ...index,
         artifacts: index.artifacts.map((entry) =>
-          repairIds.has(entry.artifactId) ? { ...entry, status: 'ready' } : entry,
+          entry.artifactId === challenge.manifest.artifactId ? { ...entry, status: 'ready' } : entry,
         ),
       }),
     );
     expect(service.listForProjection(SESSION_ID).storeDegraded).toBe(false);
-    for (const artifact of [challenge, checkpoint]) {
-      const historical = service.readRecord(SESSION_ID, artifact.manifest.artifactId, artifact.contentHash);
-      expect(historical.manifest.status).toBe('stale');
-      expect(historical.contentHash).toBe(artifact.contentHash);
-    }
+    const repairedChallenge = service.readRecord(SESSION_ID, challenge.manifest.artifactId, challenge.contentHash);
+    expect(repairedChallenge.manifest.status).toBe('stale');
+    expect(repairedChallenge.contentHash).toBe(challenge.contentHash);
+    expect(service.readRecord(SESSION_ID, checkpoint.manifest.artifactId, checkpoint.contentHash).manifest.status).toBe(
+      'ready',
+    );
     expect(service.readAllRecords(SESSION_ID)).toHaveLength(5);
   });
 
-  it('repairs an existing checkpoint after its challenge was already marked stale', () => {
-    const { resolver, service } = createInvestigationHarness();
+  it('keeps checkpoint active during read repair after a claim set supersedes', () => {
+    const { service } = createInvestigationHarness();
     writeDraft(service, 'world_state', baselineWorld('ws-stale-checkpoint'));
     const oldSet = writeDraft(service, 'claim_set', {
       items: [hypothesisClaim('ws-stale-checkpoint', 'claim-old-cp')],
@@ -1359,7 +1297,6 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       'checkpoint',
       sampleCheckpoint({
         currentWorldStateId: 'ws-stale-checkpoint',
-        openChallenges: ['ch-old-cp'],
       }),
     );
     writeDraft(
@@ -1370,24 +1307,10 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         supersedes: oldSet.manifest.artifactId,
       },
     );
-    overwriteInvestigationManifest(resolver, checkpoint.manifest.artifactId, { status: 'draft' });
-    const file = indexPath(resolver.resolve(SESSION_ID, 'session://investigation/index.json').sessionPath);
-    const index = JSON.parse(readFileSync(file, 'utf8')) as {
-      artifacts: Array<{ artifactId: string; status: string }>;
-    };
-    writeFileSync(
-      file,
-      serializeInvestigationJson({
-        ...index,
-        artifacts: index.artifacts.map((entry) =>
-          entry.artifactId === checkpoint.manifest.artifactId ? { ...entry, status: 'draft' } : entry,
-        ),
-      }),
-    );
     expect(service.listForProjection(SESSION_ID).storeDegraded).toBe(false);
     const archived = service.readAllRecords(SESSION_ID);
     expect(archived.find((item) => item.manifest.artifactId === checkpoint.manifest.artifactId)?.manifest.status).toBe(
-      'stale',
+      'draft',
     );
     expect(service.readRecord(SESSION_ID, checkpoint.manifest.artifactId, checkpoint.contentHash).contentHash).toBe(
       checkpoint.contentHash,
@@ -1493,19 +1416,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         service,
         'report',
         sampleReport({
-          claims: [
-            {
-              ...hypothesisClaim('ws-agg-a', 'claim-report-from-set'),
-              projectionKind: 'report',
-              compactProvenance: [
-                {
-                  sourceClaimId: source.claimId,
-                  sourceEpistemicStatus: source.epistemic,
-                  sourceVerificationLevel: source.verification,
-                },
-              ],
-            },
-          ],
+          claimIds: [source.claimId],
           evidenceIds: ['ev-pack-only'],
         }),
       ).manifest.kind,
@@ -1627,23 +1538,11 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         items: [hypothesisClaim('ws-comp', 'claim-owned')],
       }),
     ).toThrow(/INVESTIGATION_DUPLICATE_ID/);
-    const projected = (claimId: string): ClaimRecord => ({
-      ...(claim.record as ClaimRecord),
-      claimId,
-      projectionKind: 'report',
-      compactProvenance: [
-        {
-          sourceClaimId: (claim.record as ClaimRecord).claimId,
-          sourceEpistemicStatus: (claim.record as ClaimRecord).epistemic,
-          sourceVerificationLevel: (claim.record as ClaimRecord).verification,
-        },
-      ],
-    });
     const cited = writeDraft(
       service,
       'report',
       sampleReport({
-        claims: [projected('claim-owned')],
+        claimIds: [(claim.record as ClaimRecord).claimId],
         evidenceIds: ['ev-owned'],
       }),
     );
@@ -1653,7 +1552,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       service,
       'report',
       sampleReport({
-        claims: [projected('claim-report-1')],
+        claimIds: ['claim-owned'],
         evidenceIds: ['ev-owned'],
       }),
     );
@@ -1661,7 +1560,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       service,
       'report',
       sampleReport({
-        claims: [projected('claim-report-2')],
+        claimIds: ['claim-owned'],
         evidenceIds: ['ev-owned'],
       }),
     );
@@ -1670,7 +1569,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       service,
       'report',
       sampleReport({
-        claims: [projected('claim-report-3')],
+        claimIds: ['claim-owned'],
         evidenceIds: ['ev-owned'],
       }),
       { supersedes: report.manifest.artifactId },
@@ -1807,23 +1706,12 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         contradicts: ['claim-set-only'],
       }).manifest.kind,
     ).toBe('claim');
-    const projected: ClaimRecord = {
-      ...hypothesisClaim('ws-a', 'claim-report-from-set'),
-      projectionKind: 'report',
-      compactProvenance: [
-        {
-          sourceClaimId: 'claim-set-only',
-          sourceEpistemicStatus: 'inferred',
-          sourceVerificationLevel: 'reconstructed',
-        },
-      ],
-    };
     expect(
       writeDraft(
         service,
         'report',
         sampleReport({
-          claims: [projected],
+          claimIds: ['claim-set-only'],
           evidenceIds: ['ev-pack-only'],
         }),
       ).manifest.kind,
@@ -1873,6 +1761,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       {
         ...exclusiveWorld('ws-pack-stale', true),
         replay: { adapter: 'vk', driver: 'adreno', device: 'device-0' },
+        validity: 'polluted',
       },
       { supersedes: world.manifest.artifactId },
     );
@@ -1921,6 +1810,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       {
         ...exclusiveWorld('ws-ready-src', true),
         replay: { adapter: 'vk', driver: 'adreno', device: 'device-0' },
+        validity: 'polluted',
       },
       { supersedes: world.manifest.artifactId },
     );
@@ -1975,23 +1865,11 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         verifyEvidenceIds: ['ev-shared'],
       }),
     );
-    const projected = (claimId: string): ClaimRecord => ({
-      ...(source.record as ClaimRecord),
-      claimId,
-      projectionKind: 'report',
-      compactProvenance: [
-        {
-          sourceClaimId: (source.record as ClaimRecord).claimId,
-          sourceEpistemicStatus: (source.record as ClaimRecord).epistemic,
-          sourceVerificationLevel: (source.record as ClaimRecord).verification,
-        },
-      ],
-    });
     const first = writeDraft(
       service,
       'report',
       sampleReport({
-        claims: [projected('claim-rep-a')],
+        claimIds: [(source.record as ClaimRecord).claimId],
         evidenceIds: ['ev-shared'],
         experimentIds: ['exp-shared'],
       }),
@@ -2000,7 +1878,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       service,
       'report',
       sampleReport({
-        claims: [projected('claim-rep-b')],
+        claimIds: [(source.record as ClaimRecord).claimId],
         evidenceIds: ['ev-shared'],
         experimentIds: ['exp-shared'],
       }),
@@ -2387,20 +2265,30 @@ describe('S-EVIDENCE-01: observed claims rest on evidence', () => {
     const { resolver, service } = createInvestigationHarness();
     const source = writeDraft(service, 'world_state', baselineWorld('ws-report-ev'));
     const uncited = writeDraft(service, 'claim', observedClaim('ws-report-ev', 'claim-report-uncited', []));
+    const projUncited = writeDraft(
+      service,
+      'claim',
+      projectClaim(uncited.record as ClaimRecord, 'claim-report-uncited-proj'),
+    );
     expect(() =>
       writeReadyReport(service, {
         mission: 'debugger',
         source,
-        claims: [projectClaim(uncited.record as ClaimRecord, 'claim-report-uncited-proj')],
+        claimIds: [(projUncited.record as ClaimRecord).claimId],
       }),
     ).toThrow(/S-EVIDENCE-01/);
     writeDraft(service, 'evidence', evidenceOf('ws-report-ev', seedNote(resolver), 'ev-report'));
     const cited = writeDraft(service, 'claim', observedClaim('ws-report-ev', 'claim-report-cited', ['ev-report']));
+    const projCited = writeDraft(
+      service,
+      'claim',
+      projectClaim(cited.record as ClaimRecord, 'claim-report-cited-proj'),
+    );
     expect(
       writeReadyReport(service, {
         mission: 'debugger',
         source,
-        claims: [projectClaim(cited.record as ClaimRecord, 'claim-report-cited-proj')],
+        claimIds: [(projCited.record as ClaimRecord).claimId],
       }).manifest.status,
     ).toBe('ready');
   });

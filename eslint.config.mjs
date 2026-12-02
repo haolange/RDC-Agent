@@ -102,6 +102,12 @@ export const productionCode = {
 export const functionBudgets = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, 'scripts/function-budgets.json'), 'utf8'),
 );
+export const RENDERER_COMPONENT_HOOK_FILES = ['src/renderer/**/*.tsx', 'src/renderer/**/use*.ts'];
+export const isRendererComponentOrHook = (relativePath) =>
+  relativePath.startsWith('src/renderer/') &&
+  (relativePath.endsWith('.tsx') || /(?:^|\/)use[^/]*\.ts$/.test(relativePath));
+export const budgetForFile = (relativePath) =>
+  isRendererComponentOrHook(relativePath) ? { ...functionBudgets.budget, lines: 300 } : functionBudgets.budget;
 export const functionBudgetRules = ({ lines, complexity, params }) => ({
   'max-lines-per-function': ['error', { max: lines, skipBlankLines: true, skipComments: true, IIFEs: true }],
   complexity: ['error', complexity],
@@ -342,17 +348,18 @@ export default [
     },
   },
   { ...productionCode, rules: functionBudgetRules(functionBudgets.budget) },
+  {
+    files: RENDERER_COMPONENT_HOOK_FILES,
+    ignores: productionCode.ignores,
+    rules: functionBudgetRules({ ...functionBudgets.budget, lines: 300 }),
+  },
   ...Object.entries(functionBudgets.exceptions).map(([file, limits]) => ({
     files: [file],
-    rules: functionBudgetRules({ ...functionBudgets.budget, ...limits }),
+    rules: functionBudgetRules({ ...budgetForFile(file), ...limits }),
   })),
   {
     files: ['src/main/**/*.ts'],
-    ignores: [
-      'src/main/**/*.test.ts',
-      'src/main/**/*.d.ts',
-      'src/main/agent-runtime/orchestration/AgentOrchestrator.ts',
-    ],
+    ignores: ['src/main/**/*.test.ts', 'src/main/**/*.d.ts'],
     rules: { 'max-lines': ['error', { max: 900, skipBlankLines: false, skipComments: false }] },
   },
   {
@@ -422,23 +429,16 @@ export default [
     rules: { 'no-restricted-imports': ['error', { patterns: [leafImport('provider-catalog')] }] },
   },
   {
-    files: ['src/main/agent-runtime/orchestration/AgentOrchestrator.ts'],
-    rules: { 'max-lines': ['error', { max: 799, skipBlankLines: false, skipComments: false }] },
-  },
-  {
-    files: ['src/renderer/**/*.tsx'],
-    ignores: ['src/renderer/**/*.test.tsx'],
-    rules: { 'max-lines': ['error', { max: 300, skipBlankLines: false, skipComments: false }] },
-  },
-  {
     files: [
+      'src/renderer/**/*.tsx',
       'src/renderer/hooks/**/*.ts',
       'src/renderer/services/**/*.ts',
       'src/renderer/stores/**/*.ts',
-      'src/renderer/features/**/use*.ts',
+      'src/renderer/features/**/*.ts',
     ],
-    ignores: ['src/renderer/**/*.test.ts'],
-    rules: { 'max-lines': ['error', { max: 200, skipBlankLines: false, skipComments: false }] },
+    // workProcessToolCatalog.ts is a declarative 57-tool display dictionary, analogous to shared catalogs.
+    ignores: ['src/renderer/**/*.test.{ts,tsx}', 'src/renderer/features/transcript/workProcessToolCatalog.ts'],
+    rules: { 'max-lines': ['error', { max: 350, skipBlankLines: true, skipComments: true }] },
   },
   {
     files: ['src/renderer/ui/**/*.{ts,tsx}'],

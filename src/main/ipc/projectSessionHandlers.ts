@@ -331,7 +331,7 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
       return { session: sessionRevisions.snapshot(updated) };
     },
     'session:setAgentId': async (_event, ...rawArgs: unknown[]) => {
-      const [id, agentId] = parseIpcArgs(SessionSetAgentIdArgsSchema, rawArgs, {
+      const [id, agentId, clientRevision] = parseIpcArgs(SessionSetAgentIdArgsSchema, rawArgs, {
         label: 'session:setAgentId',
         maxBytes: 4 * 1024,
       });
@@ -342,8 +342,13 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
       if (!resolveEnabledAgentDefinition(agentId, projectRoot)) {
         throw new AppError('CONVERSATION_AGENT_UNAVAILABLE', `requested profile \`${agentId}\` is not enabled.`);
       }
-      const updated = sessionRecordStore.updateSession(id, { agentId });
+      const fields = sessionModelLanes.newer(id, { agentId, clientRevision });
+      const updated =
+        Object.keys(fields).length > 0
+          ? sessionRecordStore.updateSession(id, fields)
+          : sessionRecordStore.readSession(id);
       if (!updated) throw new AppError('SESSION_NOT_FOUND', id);
+      sessionModelLanes.wrote(id, clientRevision, fields);
       return { session: sessionRevisions.snapshot(updated) };
     },
     'session:applyDeclaredHandoff': async (_event, ...rawArgs: unknown[]) => {

@@ -138,6 +138,8 @@ export interface PreparedAgentRuntime {
   runtimeTools: ResolvedRuntimeTools;
   activeToolDefinitions: ToolDefinition[];
   routeCapability: AgentRouteCapability;
+  /** Frozen RequestPlan carried directly from turn preparation so sendPrepared never re-plans. */
+  requestPlan?: RequestPlan;
   mcpConnectionErrors: string[];
   mcpLease: McpConnectionLease | null;
   credentialHandle: string;
@@ -194,6 +196,8 @@ export interface ToolExecutorRuntimeContext {
   projectId?: string | null;
   /** Turn 冻结的 EffectiveRuntimePlan；Prompt/Executor 共用 planId/fingerprint。 */
   effectivePlan?: EffectiveRuntimePlan;
+  /** Pre-resolved live runtime tools for this turn; skips duplicate tool resolution in ToolExecutorFactory. */
+  resolvedTools?: Map<string, AgentTool>;
   policyBudget?: PolicyBudgetState;
 }
 

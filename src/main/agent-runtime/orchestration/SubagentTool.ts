@@ -11,9 +11,14 @@ import {
   getDelegatedTaskScope,
 } from '../tasks';
 import { parseDelegationCapsule } from './delegationCapsule';
-import { normalizeSubagentResult, persistSubagentResult, projectSubagentResult } from './SubagentResultEnvelope';
+import { projectSubagentResult } from './SubagentResultEnvelope';
 import { bindTaskRootBudget } from './TaskRootBudget';
-import { registerPolicyBudgetObserver } from './DelegationBudget';
+import {
+  attachExecutionBudgetObserver,
+  buildRestoredPolicyBudget,
+  persistAndNormalizeSubagentOutcome,
+  settleSubagentTaskExecution,
+} from './TaskSubagentExecution';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { TurnHandle } from './TurnCoordinator';
 import type { ActiveTurnLookup } from './orchestratorTypes';
@@ -239,38 +244,16 @@ export function createSubagentTools(
           taskId: taskId || undefined,
           executionId: execution?.id,
           taskExecutionGeneration: execution?.generation,
-          restoredPolicyBudget: execution
-            ? {
-                toolCalls: execution.budget.toolCalls,
-                subagents: execution.budget.subagents,
-                childDepth: execution.budget.childDepth,
-                reservedSubagentSlots: 0,
-                maxToolCalls: execution.budget.maxToolCalls ?? Number.MAX_SAFE_INTEGER,
-                maxSubagents: execution.budget.maxSubagents ?? Number.MAX_SAFE_INTEGER,
-                maxChildDepth: execution.budget.maxChildDepth ?? Number.MAX_SAFE_INTEGER,
-                wallStartedAt: execution.budget.startedAt,
-                maxWallTimeMs: execution.budget.deadlineAt
-                  ? Math.max(0, execution.budget.deadlineAt - execution.budget.startedAt)
-                  : Number.MAX_SAFE_INTEGER,
-              }
-            : undefined,
+          restoredPolicyBudget: execution ? buildRestoredPolicyBudget(execution) : undefined,
           onPolicyBudget:
             execution && ownerSessionId
               ? (childBudget) => {
                   const registry = new TaskRegistry(createSessionTaskStore(ownerSessionId));
-                  releaseExecutionBudgetObserver = registerPolicyBudgetObserver(childBudget, (snapshot) =>
-                    registry
-                      .updateExecutionBudget(execution!.id, {
-                        expectedGeneration: execution!.generation,
-                        toolCalls: snapshot.toolCalls,
-                        subagents: snapshot.subagents,
-                        childDepth: snapshot.childDepth,
-                        maxToolCalls: snapshot.maxToolCalls,
-                        maxSubagents: snapshot.maxSubagents,
-                        maxChildDepth: snapshot.maxChildDepth,
-                        deadlineAt: snapshot.wallStartedAt + snapshot.maxWallTimeMs,
-                      })
-                      .then(() => undefined),
+                  releaseExecutionBudgetObserver = attachExecutionBudgetObserver(
+                    registry,
+                    execution!.id,
+                    execution!.generation,
+                    childBudget,
                   );
                 }
               : undefined,
@@ -284,94 +267,25 @@ export function createSubagentTools(
           subagentId: generateEventId('subagent'),
         };
       }
-      let resultArtifact: ReturnType<typeof persistSubagentResult> | undefined;
-      let resultPersistenceError: unknown;
-      if (ownerSessionId) {
-        try {
-          resultArtifact = persistSubagentResult(ownerSessionId, execution?.id ?? result.subagentId, result);
-        } catch (error) {
-          resultPersistenceError = error;
-        }
-      }
-      const envelope = resultPersistenceError
-        ? {
-            disposition: 'blocked' as const,
-            summary: 'Subagent result persistence failed.',
-            outputs: {},
-            error:
-              resultPersistenceError instanceof Error ? resultPersistenceError.message : String(resultPersistenceError),
-            missingRequirements: ['Durable result artifact'],
-          }
-        : normalizeSubagentResult(
-            result.text,
-            result.status,
-            result.completionDeclaration,
-            resultArtifact,
-            result.sourceFailure,
-          );
+      const { envelope, resultArtifact } = persistAndNormalizeSubagentOutcome({
+        ownerSessionId,
+        artifactOwnerId: execution?.id ?? result.subagentId,
+        payload: result,
+        outcome: result,
+      });
       try {
         if (execution && ownerSessionId) {
           const registry = new TaskRegistry(createSessionTaskStore(ownerSessionId));
-          const current = await registry.getExecution(execution.id);
-          if (
-            current &&
-            !['completed', 'partial', 'blocked', 'failed', 'cancelled', 'interrupted', 'cancelling'].includes(
-              current.status,
-            )
-          ) {
-            if (result.policyBudget) {
-              await registry.updateExecutionBudget(execution.id, {
-                expectedGeneration: execution.generation,
-                toolCalls: result.policyBudget.toolCalls,
-                subagents: result.policyBudget.subagents,
-                childDepth: result.policyBudget.childDepth,
-                maxToolCalls: result.policyBudget.maxToolCalls,
-                maxSubagents: result.policyBudget.maxSubagents,
-                maxChildDepth: result.policyBudget.maxChildDepth,
-                deadlineAt: result.policyBudget.wallStartedAt + result.policyBudget.maxWallTimeMs,
-              });
-            }
-            await registry.settleExecution(execution.id, {
-              expectedGeneration: execution.generation,
-              status:
-                result.status === 'cancelled'
-                  ? envelope.disposition === 'blocked'
-                    ? 'blocked'
-                    : 'cancelled'
-                  : result.status === 'failed'
-                    ? 'failed'
-                    : envelope.disposition === 'completed'
-                      ? 'completed'
-                      : envelope.disposition,
-              result: envelope,
-            });
-          }
+          await settleSubagentTaskExecution({
+            registry,
+            execution,
+            outcomeStatus: result.status,
+            envelope,
+            finalPolicyBudget: result.policyBudget,
+            resultArtifact,
+            rethrowOnError: true,
+          });
         }
-      } catch (error) {
-        if (execution && ownerSessionId) {
-          const registry = new TaskRegistry(createSessionTaskStore(ownerSessionId));
-          const current = await registry.getExecution(execution.id);
-          if (
-            current &&
-            !['completed', 'partial', 'blocked', 'failed', 'cancelled', 'interrupted', 'cancelling'].includes(
-              current.status,
-            )
-          ) {
-            const message = error instanceof Error ? error.message : String(error);
-            await registry.settleExecution(execution.id, {
-              expectedGeneration: execution.generation,
-              status: 'failed',
-              result: {
-                disposition: 'blocked',
-                summary: `Subagent Task settlement failed: ${message}`,
-                outputs: {},
-                resultRef: resultArtifact?.uri,
-                resultHash: resultArtifact?.hash,
-              },
-            });
-          }
-        }
-        throw error;
       } finally {
         releaseExecutionBudgetObserver?.();
         unregisterOwner?.();

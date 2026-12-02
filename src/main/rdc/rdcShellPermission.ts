@@ -8,13 +8,13 @@ import {
 } from './RdcOperationPolicy';
 import { rdcExistingOutputFiles } from './rdcOutputFiles';
 import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
+import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type {
   AgentPermissionDecision,
   AgentPermissionDecisionInput,
 } from '../agent-runtime/permissions/AgentPermissionPolicy';
 import type { AgentAccessCeiling } from '@shared/types/agentManifest';
-import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type { AgentPermissionMode } from '@shared/types/settings';
 
 function request(
@@ -143,6 +143,22 @@ export function evaluateRdcShellBaseline(
       requiresHostChecks: intervention,
       ...(protectedPaths.length ? { rdcProtectedPaths: protectedPaths } : {}),
       ...(overwriteFiles.length ? { rdcOverwriteFiles: overwriteFiles } : {}),
+      ...(decision.action === 'allow' && protectedPaths.length === 0 && overwriteFiles.length === 0
+        ? {
+            rdcAuthorized: {
+              operation: rdcRequest.operation,
+              contextId: lease.contextId,
+              leaseVersion: lease.version,
+              replaySessionId: lease.runtimeContext.replaySessionId!,
+              captureFileId: lease.runtimeContext.captureFileId,
+              argsFingerprint: rdcDigest(rdcRequest.args),
+              definition: admitted.definition,
+              args: admitted.args,
+              protectedPaths: admitted.protectedPaths,
+              syncFastPath: true,
+            },
+          }
+        : {}),
     };
   } catch (error) {
     return { ...denied(error instanceof Error ? error.message : String(error)), operation };

@@ -5,6 +5,19 @@ import type { ImageContent, JsonSchema, TextContent, ToolDefinition } from '../c
 
 export type AgentToolPermissionHint = 'readonly' | 'session_mutation' | 'mutation' | 'destructive';
 
+export interface AuthorizedRdcCall {
+  operation: string;
+  contextId: string;
+  leaseVersion: number;
+  replaySessionId: string;
+  captureFileId?: string;
+  argsFingerprint: string;
+  definition: import('../../rdc/RdcOperationCatalog').RdcOperationDefinition;
+  args: Record<string, unknown>;
+  protectedPaths: readonly string[];
+  syncFastPath: boolean;
+}
+
 /**
  * 工具执行上下文：把当前会话的 project root 透传到工具执行层，
  * 使文件/搜索/shell 工具相对「当前激活项目」解析路径，而不是应用 process.cwd()。
@@ -18,6 +31,8 @@ export interface ToolExecutionContext {
   successfulFileReads?: Set<string>;
   /** Main-owned, private execution binding; never serialized to the model. */
   rdcBinding?: RdcTurnBinding;
+  /** Validated native RDC call cached from synchronous baseline admission. */
+  rdcAuthorized?: AuthorizedRdcCall;
   /** Main-owned approved capture lifecycle; never serialized as a tool argument. */
   captureControl?: import('../orchestration/ApprovedCaptureController').ApprovedCaptureController;
   agentId?: string;
@@ -105,6 +120,8 @@ export interface AgentToolSpec {
   readonly knowledgeRoots?: 'read-access' | 'reference';
   /** Each call reserves one subagent from the delegation budget before its group is dispatched. */
   readonly dispatchesSubagent?: boolean;
+  /** Lifecycle declaration tools (such as `turn_complete`) remain callable once `maxToolCalls` is reached. */
+  readonly exemptFromToolCallBudget?: boolean;
   /** A successful result names deferred tools that become active for the rest of the turn. */
   readonly activatesDeferredTools?: boolean;
   /**

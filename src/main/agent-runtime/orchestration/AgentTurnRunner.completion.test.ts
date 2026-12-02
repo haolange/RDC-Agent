@@ -210,6 +210,10 @@ describe('Agent turn completion boundary', () => {
         };
         expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toBeUndefined();
         turn.approvedPlan = null;
+        turn.completionDeclaration = { disposition: 'partial', evidenceRefs: [] };
+        expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toBeUndefined();
+        turn.completionDeclaration = { disposition: 'blocked', evidenceRefs: [] };
+        expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toBeUndefined();
         turn.completionDeclaration = { disposition: 'completed', evidenceRefs: [] };
         expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toBeUndefined();
       },
@@ -220,7 +224,10 @@ describe('Agent turn completion boundary', () => {
     };
     await run();
     expect(validate).toHaveBeenCalledWith(
-      expect.objectContaining({ disposition: 'completed', investigationMission: 'debugger' }),
+      expect.objectContaining({
+        disposition: 'completed',
+        investigationMission: 'debugger',
+      }),
     );
   });
 
@@ -438,11 +445,15 @@ describe('Agent turn completion boundary', () => {
     };
     preparedRuntime.approvedExecution = {
       offer: {} as never,
-      investigation: { mission: 'analyzer' },
+      investigation: { mission: 'analyzer', verificationTarget: 'observed_evidence' },
     };
     await run();
     expect(validate).toHaveBeenCalledWith(
-      expect.objectContaining({ completionContract: 'investigation-report', investigationMission: 'analyzer' }),
+      expect.objectContaining({
+        completionContract: 'investigation-report',
+        investigationMission: 'analyzer',
+        verificationTarget: 'observed_evidence',
+      }),
     );
   });
 

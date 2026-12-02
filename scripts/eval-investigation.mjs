@@ -95,7 +95,15 @@ export function gradeEvidence(records, refResolves = () => true) {
   }
   const uncited = [];
   for (const report of reports) {
-    for (const claim of report.claims ?? []) {
+    for (const claimId of report.claimIds ?? []) {
+      const claim = claims.get(claimId);
+      if (!claim) continue;
+      if (claim.projectionKind == null && (!claim.compactProvenance || claim.compactProvenance.length === 0)) {
+        if (claim.epistemic === 'observed' && !(claim.evidenceIds ?? []).some((id) => evidence.has(id))) {
+          uncited.push(claim.claimId);
+        }
+        continue;
+      }
       for (const entry of claim.compactProvenance ?? []) {
         const source = claims.get(entry.sourceClaimId);
         if (source?.epistemic !== 'observed') continue;

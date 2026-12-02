@@ -501,7 +501,7 @@ it('continues a source after an independent partial review returns useful findin
     status: 'partial',
     result: { ...result, disposition: 'partial', unresolved: ['Check the cited source.'] },
   });
-  expect(await registry.getTask(review.id)).toMatchObject({ status: 'blocked' });
+  expect(await registry.getTask(review.id)).toMatchObject({ status: 'partial' });
   expect(
     await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent-next') }),
   ).toMatchObject({ generation: 2 });

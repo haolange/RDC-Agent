@@ -62,7 +62,6 @@ import {
   createInvestigationHarness,
   evidenceOf,
   observedClaim,
-  projectClaim,
   sampleChallenge,
   sampleCheckpoint,
   seedNote,
@@ -568,15 +567,21 @@ describe('RuntimeToolAssembly', () => {
       writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), {
         mission,
       });
-      writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission });
+      const evidence = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission });
       const source = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-assembly'), {
         mission,
       });
       const report = writeReadyReport(service, {
         mission,
         source,
-        claims: [projectClaim(source.record as never, 'claim-assembly-projected')],
+        claimIds: ['claim-assembly'],
       });
+      const independentReviews = [
+        [
+          { uri: source.contentUri, hash: source.contentHash },
+          { uri: evidence.contentUri, hash: evidence.contentHash },
+        ],
+      ];
       const challenge = writeDraft(
         service,
         'challenge',
@@ -592,6 +597,7 @@ describe('RuntimeToolAssembly', () => {
           sessionId: SESSION_ID,
           disposition: declaration.disposition,
           evidenceRefs: declaration.evidenceRefs,
+          independentReviews,
           service,
         });
       const tool = createAssembly()
@@ -629,6 +635,7 @@ describe('RuntimeToolAssembly', () => {
           sessionId: SESSION_ID,
           finalAnswerText: 'See the report.',
           evidenceRefs: turn.completionDeclaration?.evidenceRefs,
+          independentReviews,
           service,
         }).reportArtifactId,
       ).toBe(report.manifest.artifactId);

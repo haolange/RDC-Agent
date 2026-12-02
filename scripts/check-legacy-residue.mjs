@@ -88,7 +88,6 @@ const isExactSymbolAllowlist = (rel, line, symbol) => {
   if (symbol === FORBIDDEN.askTurn && line.includes(FORBIDDEN.groupAskTurns)) return false;
 
   if (symbol === FORBIDDEN.legacyGlobalMirror || symbol === FORBIDDEN.getRdcRuntimeContext) {
-    if (rel === 'scripts/check-orchestrator-facade.mjs') return true;
     if (rel === 'AGENTS.md' && /禁止/.test(line)) return true;
     if (rel.startsWith('docs/contracts/') && /禁止/.test(line)) return true;
     if (rel === 'ARCHITECTURE.md' && /禁止/.test(line)) return true;

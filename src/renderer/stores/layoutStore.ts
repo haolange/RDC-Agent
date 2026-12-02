@@ -11,6 +11,10 @@ import {
   TERMINAL_MAX_HEIGHT,
   TERMINAL_MIN_HEIGHT,
 } from '@shared/constants/layout';
+import { translate } from '../i18n';
+import { isBrowserBridgeChannelDeniedError } from '../platform/browserAppBridge/BrowserAppBridge';
+import { useAppSettingsStore } from './appSettingsStore';
+import { notify } from './notificationStore';
 import type { AppSettings } from '@shared/types/settings';
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
@@ -66,8 +70,9 @@ const persistLayout = async (
       },
     ]);
   } catch (error) {
-    // Browser QA intentionally denies settings writes; keep this in-memory layout usable.
-    console.warn('[layout] could not save the layout', error);
+    if (isBrowserBridgeChannelDeniedError(error, 'settings:patch')) return;
+    const language = useAppSettingsStore.getState().settings.appearance.language;
+    notify.failure(error, (key, vars) => translate(language, key, vars), 'app.error.saveFailed');
   }
 };
 

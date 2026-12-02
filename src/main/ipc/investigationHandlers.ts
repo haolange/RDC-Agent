@@ -7,7 +7,11 @@ import { sessionRecordStore } from '../sessions/store/sessionStores';
 import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigationArtifacts';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { InvestigationReadArgsSchema, InvestigationListArgsSchema } from './validation/investigationSchemas';
-import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
+import type {
+  ClaimRecord,
+  InvestigationReadIpcResult,
+  InvestigationReport,
+} from '@shared/types/renderdocInvestigation';
 import type { WorkbenchIpcContext, WorkbenchIpcState } from './workbenchContext';
 
 function sessionDenied(message: string): InvestigationReadIpcResult {
@@ -94,12 +98,22 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
         request.artifactId,
         request.expectedHash,
       );
+      const resolvedClaims =
+        result.manifest.kind === 'report'
+          ? (() => {
+              const lookup = investigationArtifactService.createLookup(request.sessionId);
+              return (result.record as InvestigationReport).claimIds
+                .map((claimId) => lookup.getClaim(claimId))
+                .filter((claim): claim is ClaimRecord => claim !== null);
+            })()
+          : undefined;
       return {
         ok: true,
         status: 'ready',
         manifest: result.manifest,
         record: result.record,
         contentHash: result.contentHash,
+        ...(resolvedClaims ? { resolvedClaims } : {}),
       } satisfies InvestigationReadIpcResult;
     } catch (error) {
       return mapInvestigationReadError(error);

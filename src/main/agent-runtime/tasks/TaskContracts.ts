@@ -178,7 +178,7 @@ export const TaskRecordSchema: ZodType<TaskRecord> = z.object({
   id: z.string(),
   subject: z.string(),
   description: z.string(),
-  status: z.enum(['pending', 'in_progress', 'blocked', 'completed', 'cancelled']),
+  status: z.enum(['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled']),
   statusReason: z.string().optional(),
   disposition: TaskDispositionSchema.optional(),
   owner: z.string().optional(),

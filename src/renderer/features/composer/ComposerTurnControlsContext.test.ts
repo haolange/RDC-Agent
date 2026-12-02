@@ -1,13 +1,21 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react';
+import { act, createElement, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import { ComposerTurnControlsProvider, useComposerTurnControls } from './ComposerTurnControlsContext';
+import type { CapabilityResolutionState } from '../../lib/capabilityResolution';
 import type { EffectiveModel } from '@shared/types/providerCapability';
 import type { SessionRecord } from '@shared/types/session';
 vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 const agentDefaults = vi.hoisted(() => ({ reasoningLevel: undefined as 'high' | 'xhigh' | undefined }));
+const capabilityHarness = vi.hoisted(() => ({
+  current: { status: 'loading' } as CapabilityResolutionState,
+  listeners: new Set<(state: CapabilityResolutionState) => void>(),
+}));
+function setTestCapabilityState(next: CapabilityResolutionState) {
+  capabilityHarness.current = next;
+  capabilityHarness.listeners.forEach((listener) => listener(next));
+}
 vi.mock('../../stores/appSettingsStore', () => ({
   useAppSettingsStore: (select: (state: unknown) => unknown) =>
     select({
@@ -21,7 +29,23 @@ vi.mock('../../stores/appSettingsStore', () => ({
 vi.mock('../../hooks/useComposerEffectiveModel', () => ({
   useComposerEffectiveModel: () => ({ effective: { providerId: 'p', modelId: 'm' } }),
 }));
-vi.mock('./useEffectiveModelCapability', () => ({ useEffectiveModelCapability: () => () => {} }));
+vi.mock('./useEffectiveModelCapability', () => ({
+  useEffectiveModelCapability: (
+    _agentId: string,
+    _route: unknown,
+    _hydrated: boolean,
+    setState: (state: CapabilityResolutionState) => void,
+  ) => {
+    useEffect(() => {
+      capabilityHarness.listeners.add(setState);
+      setState(capabilityHarness.current);
+      return () => {
+        capabilityHarness.listeners.delete(setState);
+      };
+    }, [setState]);
+    return () => {};
+  },
+}));
 const model: EffectiveModel = {
   providerId: 'p',
   modelId: 'm',
@@ -63,8 +87,10 @@ const session = {
   sessionId: 's',
   turnControls: { reasoningLevel: 'low', maxContextMode: false, fastModel: false },
 } as SessionRecord;
+const latest = { controls: null as ReturnType<typeof useComposerTurnControls> | null };
 function Consumer() {
   const controls = useComposerTurnControls();
+  latest.controls = controls;
   return createElement(
     'button',
     { onClick: () => controls.updateTurnControls({ reasoningLevel: 'high' }) },
@@ -74,7 +100,7 @@ function Consumer() {
 it('starts from the Agent reasoning and retains an unavailable default until the user explicitly replaces it', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   agentDefaults.reasoningLevel = 'high';
-  useTurnControlsStore.setState({ capabilityState: { status: 'ready', model }, controlsByCapabilityKey: {} });
+  setTestCapabilityState({ status: 'ready', model });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -91,9 +117,9 @@ it('starts from the Agent reasoning and retains an unavailable default until the
     expect(host.textContent).toBe('high');
     agentDefaults.reasoningLevel = 'xhigh';
     await act(async () => render());
-    expect(useTurnControlsStore.getState().turnControls.reasoningLevel).toBe('xhigh');
+    expect(latest.controls?.turnControls.reasoningLevel).toBe('xhigh');
     await act(async () => host.querySelector('button')!.click());
-    expect(useTurnControlsStore.getState().turnControls.reasoningLevel).toBe('high');
+    expect(latest.controls?.turnControls.reasoningLevel).toBe('high');
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -103,7 +129,7 @@ it('starts from the Agent reasoning and retains an unavailable default until the
 });
 it('preserves an edited effort across review revisions and return to the editor, and resets for another session', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  useTurnControlsStore.setState({ capabilityState: { status: 'ready', model }, controlsByCapabilityKey: {} });
+  setTestCapabilityState({ status: 'ready', model });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -149,10 +175,7 @@ it('restores persisted effort when a new session arrives while its capability is
       },
     },
   };
-  useTurnControlsStore.setState({
-    capabilityState: { status: 'ready', model: selectableOffModel },
-    controlsByCapabilityKey: {},
-  });
+  setTestCapabilityState({ status: 'ready', model: selectableOffModel });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -168,13 +191,11 @@ it('restores persisted effort when a new session arrives while its capability is
     await act(async () => render(null));
     expect(host.textContent).toBe('low');
     await act(async () => {
-      useTurnControlsStore.setState({ capabilityState: { status: 'loading' } });
+      setTestCapabilityState({ status: 'loading' });
       render(session);
     });
-    expect(useTurnControlsStore.getState().turnControls).toEqual(session.turnControls);
-    await act(async () =>
-      useTurnControlsStore.setState({ capabilityState: { status: 'ready', model: selectableOffModel } }),
-    );
+    expect(latest.controls?.turnControls).toEqual(session.turnControls);
+    await act(async () => setTestCapabilityState({ status: 'ready', model: selectableOffModel }));
     expect(host.textContent).toBe('low');
     // The next ordinary render must keep the restored choice instead of a temporary Off.
     await act(async () => render({ ...session }));
@@ -202,7 +223,7 @@ it('retains every conversation control through review remounts, refresh and the 
   };
   const selected = { reasoningLevel: 'high' as const, fastModel: true, maxContextMode: true };
   const persisted = { ...session, modelOverride: { providerId: 'p', modelId: 'm' }, turnControls: selected };
-  useTurnControlsStore.setState({ capabilityState: { status: 'loading' }, controlsByCapabilityKey: {} });
+  setTestCapabilityState({ status: 'loading' });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -216,17 +237,18 @@ it('retains every conversation control through review remounts, refresh and the 
     );
   try {
     await act(async () => render('debugger', 'editor'));
-    expect(useTurnControlsStore.getState().turnControls).toEqual(selected);
-    await act(async () => useTurnControlsStore.setState({ capabilityState: { status: 'ready', model: capable } }));
+    expect(latest.controls?.turnControls).toEqual(selected);
+    await act(async () => setTestCapabilityState({ status: 'ready', model: capable }));
     await act(async () => render('debugger', 'review'));
     await act(async () => render('debugger', 'review-revised'));
     await act(async () =>
-      useTurnControlsStore.setState({
-        capabilityState: { status: 'refreshing', model: { ...capable, catalogRevision: 'refreshed' } },
+      setTestCapabilityState({
+        status: 'refreshing',
+        model: { ...capable, catalogRevision: 'refreshed' },
       }),
     );
     await act(async () => render('general', 'editor'));
-    expect(useTurnControlsStore.getState().turnControls).toEqual(selected);
+    expect(latest.controls?.turnControls).toEqual(selected);
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -236,7 +258,7 @@ it('retains every conversation control through review remounts, refresh and the 
 
 it('keeps the approved selection when switching back to an Agent with older controls on the same model', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  useTurnControlsStore.setState({ capabilityState: { status: 'ready', model }, controlsByCapabilityKey: {} });
+  setTestCapabilityState({ status: 'ready', model });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);

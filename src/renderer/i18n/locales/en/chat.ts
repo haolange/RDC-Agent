@@ -358,6 +358,8 @@ export const enChat = {
   'chat.planReviewStop': 'Stop current request',
   'chat.planReviewReopen': 'Review again',
   'chat.planReviewReopened': 'Plan review restored',
+  'chat.planReviewObservedEvidenceNote':
+    'Verification scope: observed evidence only (localization or state inspection, without causal replay experiments).',
   'chat.handoffSuggestionTitle': 'Continue',
   'chat.approvedPlanReady': 'An approved plan is ready to continue.',
   'chat.subagentComplete': 'Completed',

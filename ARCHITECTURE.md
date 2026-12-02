@@ -136,7 +136,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 | Session `modelOverride`（所有权 / 冻结时机 / 不传子 agent） | 本文件 Architecture Principles §9；实现：`SessionRecord` + `resolveAgentRoutePreflight` |
 | 权限、Bridge、Secret、MCP trust、Sandbox、CSP、IPC | [`docs/contracts/permissions.md`](docs/contracts/permissions.md) |
 | Fail-closed 三分类、错误契约与存储原语 | [`docs/contracts/failure-model.md`](docs/contracts/failure-model.md) |
-| Orchestrator façade 体量 / 职责外提 | 本文件核心 Invariant + `pnpm run check:orchestrator-facade` |
+| Orchestrator façade 体量 / 职责外提 | 本文件核心 Invariant |
 | Profiles / Skills / Hooks / Memory / RDC 产品规格 | [`docs/product/`](docs/product/) |
 | RenderDoc 领域目标权威 | [`docs/product/RenderDoc Agent 完整设计书.md`](<docs/product/RenderDoc Agent 完整设计书.md>)（第 0 章为已定裁决）；工程合同冲突以本文件为准 |
 | RDC 操作契约、lease、回放身份、Android 回执 | [`docs/architecture/rdc-runtime.md`](docs/architecture/rdc-runtime.md) |
@@ -255,9 +255,9 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - Prompt 与 Executor 共用；在途 turn 不读可变 Settings。唯一的动态授权输入是主进程成功提交的全局权限挡位 mode/revision，在每个工具最终准入前采样。
 - **AgentState 复合键**：`sessionId|ephemeralScope` + `agentId`；IPC bridge 丢弃无 sessionId 的事件。renderer 不保存 Agent 状态、证据事件或 run 列表的镜像：Agent 胶囊由会话视图派生，证据事件直接进时间线，当前 run 只有 `currentRun`。
 - **Session Projection**：主进程允许多 session 并行 turn；renderer 仅投影 `currentSessionId` 指向的会话。权威见 [`docs/contracts/session-projection.md`](docs/contracts/session-projection.md)；门禁 `pnpm run check:session-projection`。
-  - 带 `sessionId` 的 IPC 流式/投影事件必须经 active-session gate，后台写入 `sessionProjectionStore`。
+  - 带 `sessionId` 的 IPC 流式/投影事件经 active-session gate；后台会话直接更新 `conversationStore`、`workflowStore`、`captureStore` 与 `sessionStore` 各自的 `bySessionId` 有界 LRU 切片（`sessionLru.ts`，上限 16 个会话），`useIpcEventBridge` 切换会话时不拆卸重建 IPC 订阅。
   - 会话事实单一来源：主进程内存 `SessionRevisionRegistry` 为每次 `SessionRecordStore` 写入编号 `{ epoch, n }` 并广播 `session:recordChanged`；携带会话的响应一律附带 revision。renderer `sessionRecordStore` 只接受更新的 revision，人的在途意图只作覆盖层。
-  - 模型覆盖与回合参数是会话的两条客户端 revision lane，主进程 `SessionModelLanes` 按字段拒绝较旧的写入。
+  - Agent 选择（`session:setAgentId`）、模型覆盖与回合参数是会话的三条客户端 revision lane，主进程 `SessionModelLanes` 按字段拒绝较旧的写入。
   - 一次请求的 turn/消息/分支 id 由共享的 `conversationTurnIds(requestId)` 派生；renderer 先显示的消息就是主进程消息的 id，不做占位替换。
   - Composer draft 恢复与 Stop/Rewrite monotonic 绑定 owning session/`requestId`。
 - **流式消息增量**：消息的流式更新以 `message_delta` 离开主进程，只携带自上次更新以来变化的字段与工作块，按 `seq` / `baseSeq` 编号，首个更新完整；`message_completed` / `message_errored` 保持整条并结束流。
@@ -277,7 +277,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 规划上限走 `resolvePlanningOutputTokens`（声明值 / 拆窗差值 / 窗口本身）。每次 LLM call 的 `max_tokens` = `min(规划上限, window − promptTokens − safety)`；缺省输出上限 = 剩余窗口，不把缺省写成 0。
   - 装不下时先压缩，仍装不下再 `CONTEXT_CANNOT_FIT` fail-closed。
   - 本地 token 估算（`TokenizerService`，gpt-tokenizer）按执行 scope 与模型用 Provider 上报的 `inputTokens` 校准（`TokenCountCalibration`）：首个上报设定「上报 / 估算」比例，之后每次上报向新比例移动一半，比例限制在 0.5–2。`promptTokens` 与执行途中的压缩阈值都按该比例换算。
-- **Orchestrator façade**：`AgentOrchestrator.ts` 保持 façade（少于 800 行，ESLint `max-lines`）；turn 准备、tool 装配、executor、turn/subagent runner、prompt-plan、memory UI 等职责外提到协作单元。`pnpm run check:orchestrator-facade` 度量它导入的不同模块数（fan-out）与最长函数体行数，预算取实测最大值，只降不升。
+- **Orchestrator façade**：`AgentOrchestrator.ts` 保持 façade（少于 800 行，ESLint `max-lines`）；turn 准备、tool 装配、executor、turn/subagent runner、prompt-plan、memory UI 等职责外提到协作单元，体量与函数拆分由 `check:architecture` 与 `check:function-budgets` 守护。
 
 ### 工作记录与 Tasks
 
@@ -534,14 +534,14 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 - **访问**：模型经四个 deferred 工具访问：`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`。记录只写 session-owned Session Artifact；Artifacts 卡只投影该 namespace。仓库只用脱敏 fixture。
 - **机器判定的系统不变量**：`S-CTX-01` / `S-STATE-01` / `S-CLAIM-01` / `S-EVIDENCE-01` / `S-CAUSAL-01` / `S-RDC-01`。认识论偏序为 `unknown < inferred < derived < observed`；Confidence 与 Verification 分离。
 - **`ready`**：结构化 `sourceRefs`（`{ artifactId, expectedHash }`）`>= 1`，各 `expectedHash` 与源当前 sha256 匹配，`contentHash` 等于 `contentRef` 正文字节的 sha256；旧版本标 `superseded`。
-- **`S-CLAIM-01`**：compact / report / view 投影 Claim 必须带 `compactProvenance`。
+- **`S-CLAIM-01`**：compact / report / view 投影 Claim 必须带 `compactProvenance`；Report 经 `claimIds` 引用 Claim，由 `investigation:read` 在主进程服务端解引用返回，不再内嵌副本。
 - **`S-EVIDENCE-01`**：以 `ready` 写入的非投影 observed Claim（含 ClaimSet 各项）必须在 `evidenceIds` 引用至少一条可解引用的 EvidenceRecord；`ready` report 的投影结论经 `compactProvenance` 回指的 observed 源 Claim 同样须满足。草稿可先写后补证据；读回的记录不追溯判定。
 - **`S-CAUSAL-01`**：causal / counterfactual Claim 必须引用可解引用的 `ExperimentRecord`，且该实验 `intervention.type != none`、`status ∈ {recorded, rolled_back}`、`rollback.executed === true`、`rollback.baselineRestored === true`，并存在 verify evidence。
 - **`S-RDC-01`**：mutate 必有收口的 Experiment（`recorded` / `rolled_back`，即五份阶段回执已验签，属于同一 owning lease、进程与交互锁）与 rollback / restored 验证，否则 `polluted` / `stale`；WorldState 不记录 Agent 自报的排他标记。写入时判定一次；实验以已核验的执行证据收口（`recorded` / `rolled_back`）时在同一事务内重判，隔离成立则经 `supersedes` 给 WorldState 与随之 stale 的 Evidence 写新版本，历史版本保留。
 - **领域边界**：Analyzer `claimKind` 不越 Observed / Reconstructed / Authoring 层；Optimizer 无 rollback 的 mutate 不得关闭。
 - **事务**：record / manifest / index / supersede / stale-propagation 经 journal / temp-set / commit marker / atomic replace 同一事务；启动恢复只见完整旧版或完整新版；损坏/部分事务显式 `degraded`，不伪装 empty。
 - **读取**：renderer 读取正文的唯一通道是 `investigation:read`；投影携带完整 `contentHash`。
-- **方法与 Hook**：Agent 在 `.agent.md` 声明的默认 Skill 随准备实际预装，其他方法按需加载。三条 Mission 方法面接到 Coordinator / 方法 Skill / `mission-plan-handoff-check` / `report-contract` / Delegation Capsule 纪律。内置 Hook 为 `artifact-integrity` / `mission-plan-handoff-check` / `rdc-shell-audit` / `report-contract`。
+- **方法与 Hook**：Agent 在 `.agent.md` 声明的默认 Skill 随准备实际预装，其他方法按需加载。三条 Mission 方法与 `skeptic-review` / `report-composition` / `execution-orchestrator` / `debugger-coordinator` / `investigation-planning` Skill 对接宿主领域校验与 Delegation Capsule 纪律；默认不再附带内置子进程 Hook（用户或项目仍可声明自定义 Hook）。
 - **完成合同**：见裁决 L。
 - 门禁 `pnpm run check:investigation-system`。
 
@@ -670,7 +670,7 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
 - **获批 Mission 计划**由 General 继承对应领域完成合同。`completed` 经 turn / Mission 收口门禁检查：必要 Task、当前版本核验、相关 open Challenge、活动子执行、可解引用的 `MissionCheckpoint`、ready report、canonical `final_answer` 与原现场恢复。
 - **证据引用**：`turn_complete.evidenceRefs` 精确引用当前 ready report 的 URI 和内容哈希。
   - 声明前检查该报告的完整领域合同（报告状态、所需实验与相关未解 Challenge），缺口作为工具错误返回。
-  - Debugger 根因结论须投影当前因果 Claim 并引用同一合格实验。独立 verifier 的已结算执行保留实际读取的版本。完成时核对来源 Claim（可在 ClaimSet 中）、实验和原始基线／变体测量。以原图核验时，两张图的字节须分别匹配对应阶段签名测量中的 SHA-256。
+  - Debugger 目标在计划合同由 `verificationTarget` 区分：定位/状态检查等 `observed_evidence` 目标可凭充分的当前观测证据完成；凡声明因果/反事实（`causal_counterfactual`）的根因结论，须投影当前因果 Claim 并引用同一合格实验（五份签名回执）。`debugger` / `analyzer` / `optimizer` 对称支持独立 `verifier` 的已结算读取核验：完成时核对来源 Claim（可在 ClaimSet 中）、实验和原始基线／变体测量；以原图核验时，两张图的字节须分别匹配对应阶段签名测量中的 SHA-256。
   - 终答提交时重新核验相同的引用与合同；用户正文不必重复内部标识。
 - **未完成**：提前终答的缺口返回同一执行；真实停止或阻塞保留对应 disposition。`partial` / `inconclusive` / `blocked` / `cancelled` / `budget_paused` 不伪装 completed，也不能只靠 Hook、模型文本或 `output_register` 完成。
 - **交付**：合同闭合后 General 就地交付报告；需要战略改变时保存缺口，由用户切回 Mission。未继承调查合同的普通 General 不受垂直门禁约束。
@@ -687,7 +687,7 @@ Session 五卡：
 
 - **Tasks** 消费 canonical `taskProjection`，是单一规范列表（`RightPanelViewModel.tasks: TaskRailItem[]`）。
   - 按创建序排列，已完成项就地保留，与 transcript 同序同态；状态与标题分离，完成不划线，行内不显示序号；执行事实只在悬停与详情呈现。
-  - 每项带 TaskRegistry 状态 `status` 与展示态 `displayState`：未完成、未取消的 Task 当前执行为 `failed` / `interrupted` 时显示为 `failed`；以 partial 结算的 Task（记录为 `blocked`）显示为 `partial`，即「部分完成」；其余等于 `status`。
+  - 每项带 TaskRegistry 状态 `status` 与展示态 `displayState`：未完成、未取消的 Task 当前执行为 `failed` / `interrupted` 时显示为 `failed`；以 `partial` 结算的 Task 作为一等状态直接记为 `partial`（`displayState` 亦为 `partial`，即「部分完成」）；其余等于 `status`。
   - `execution` 只取当前执行记录的事实（`mode`、`dispatch` wait／background、实际 Agent、模型与推理档位），不从文本推断。
 - **Artifacts** 只投影 main-owned `rdc.investigation` Investigation Artifacts（不是 Working Directory 扫描，也不是 `output_register`）。`InvestigationArtifactRow` 携带完整 `contentHash`（renderer 只缩显）。
 - **Outputs** 只接受 `output_register` 发布的用户输出文件，拒绝 inputs 与 plan；Investigation Artifacts 不混进 Outputs。

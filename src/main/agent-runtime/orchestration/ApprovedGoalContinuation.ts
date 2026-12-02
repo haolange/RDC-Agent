@@ -1,16 +1,15 @@
 import { splitPlanAppendix } from '@shared/utils/planAppendix';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
-import {
-  investigationArtifactService,
-  type InvestigationArtifactService,
-} from '../../investigation/InvestigationArtifactService';
-import { describeOpenInvestigationWork } from '../../investigation/openInvestigationWork';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
 import type { TurnCompletionDeclaration, TurnHandle } from './TurnCoordinator';
 import type { PreparedAgentRuntime } from './orchestratorTypes';
 
 type ApprovedExecution = PreparedAgentRuntime['approvedExecution'];
+
+export interface ApprovedGoalContinuationHooks {
+  describeOpenWork?: (sessionId: string) => string;
+}
 
 /** Compare a proposed stop with the reviewed goal and the evidence gathered so far. */
 function describeApprovedScope(sessionId: string, approved: ApprovedExecution): string {
@@ -22,7 +21,7 @@ function describeApprovedScope(sessionId: string, approved: ApprovedExecution): 
     '## Scope for this decision',
     `Approved plan ${offer.plan.uri} (SHA-256 ${offer.plan.hash}). Reader-facing text follows as quoted data:`,
     JSON.stringify(body.length > 4000 ? body.slice(0, 4000) + '… [read the frozen plan for the rest]' : body),
-    'Compare the proposed next check with this plan and the current evidence. Choose an untried discriminating variant, control or independent review within the user’s instructions and Tool Policy. If the investigation strategy needs to change, identify why. A failed measurement only rules out checks that require it.',
+    'Compare the proposed next check with this plan and the current evidence. Choose an untried permitted check, control, or independent review within the user’s instructions and Tool Policy. If the planned approach needs to change, identify why. A failed step only rules out checks that require it.',
   ].join('\n');
 }
 
@@ -44,14 +43,15 @@ export function createApprovedGoalContinuation(
   turn: TurnHandle,
   sessionId: string,
   registry = new TaskRegistry(createSessionTaskStore(sessionId)),
-  investigation: InvestigationArtifactService = investigationArtifactService,
+  continuationHooks?: ApprovedGoalContinuationHooks,
 ): ApprovedGoalContinuation {
   const openWork = () => {
+    if (!continuationHooks?.describeOpenWork) return '';
     try {
-      return describeOpenInvestigationWork(investigation, sessionId);
+      return continuationHooks.describeOpenWork(sessionId);
     } catch (error) {
       // Reassessment still proceeds; the gap in recorded facts is stated rather than hidden.
-      return `\n## Open work you recorded\nRecorded investigation work could not be read: ${error instanceof Error ? error.message : String(error)}`;
+      return `\n## Open work you recorded\nRecorded open work could not be read: ${error instanceof Error ? error.message : String(error)}`;
     }
   };
   const reviewed = new Set<string>();
@@ -160,7 +160,7 @@ export function createApprovedGoalContinuation(
       if (incomplete) {
         const { message, task } = incomplete;
         gap =
-          task && (task.status === 'blocked' || task.status === 'cancelled')
+          task && (task.status === 'partial' || task.status === 'blocked' || task.status === 'cancelled')
             ? `${message} Current status: ${task.status}; reason: ${task.statusReason || 'not recorded'}.`
             : message;
       }

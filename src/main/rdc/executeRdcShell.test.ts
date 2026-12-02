@@ -6,10 +6,11 @@ import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
 import { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { artifactizeToolResult } from '../agent-runtime/tools/ToolResultArtifactizer';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
+import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
+import * as RdcOperationPolicy from './RdcOperationPolicy';
 import { executeRdcShell } from './executeRdcShell';
 import { RdcShellInputSchema } from './RdcShellInput';
 import { verifyRollbackIdentity } from './RdcValidatedEvidence';
-import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 const mock = vi.hoisted(() => ({
   execute: vi.fn(),
@@ -17,6 +18,7 @@ const mock = vi.hoisted(() => ({
   retainedLease: vi.fn(),
   prepare: vi.fn(),
   write: vi.fn(),
+  list: vi.fn(() => []),
   quarantine: vi.fn(),
   observe: vi.fn(),
 }));
@@ -29,7 +31,7 @@ vi.mock('./RdcRuntimeContextRegistry', () => ({
 }));
 vi.mock('./RdcExecutionReceipts', async (importOriginal) => {
   const original = await importOriginal<typeof import('./RdcExecutionReceipts')>();
-  return { ...original, rdcExecutionReceipts: { prepare: mock.prepare, write: mock.write } };
+  return { ...original, rdcExecutionReceipts: { prepare: mock.prepare, write: mock.write, list: mock.list } };
 });
 const definition: RdcOperationDefinition = {
   name: 'rd.perf.get_event_durations',
@@ -782,6 +784,42 @@ describe('structured RDC shell', () => {
     await expect(
       executeRdcShell({ operation: query.name, args: {} }, 'follow-up', undefined, bound),
     ).resolves.toBeDefined();
+  });
+
+  it('reuses synchronous rdcAuthorized admission without re-running authorizeRdcOperation', async () => {
+    const query: RdcOperationDefinition = { ...definition, name: 'rd.resource.list', effects: [], evidence_kind: null };
+    const bound = {
+      ...context,
+      rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [query], lease),
+    };
+    const admitted = RdcOperationPolicy.authorizeRdcOperation(query.name, {}, bound, 'native-replay', 'native-capture');
+    const spy = vi.spyOn(RdcOperationPolicy, 'authorizeRdcOperation');
+    mock.lease.mockReturnValue(lease);
+    mock.execute.mockResolvedValueOnce({
+      exitCode: 0,
+      stdout: JSON.stringify({ ok: true, result_kind: query.name, data: { resources: [] } }),
+    });
+    try {
+      const result = await executeRdcShell({ operation: query.name, args: {} }, 'sync-fast', undefined, {
+        ...bound,
+        rdcAuthorized: {
+          operation: query.name,
+          contextId: lease.contextId,
+          leaseVersion: lease.version,
+          replaySessionId: 'native-replay',
+          captureFileId: 'native-capture',
+          argsFingerprint: rdcDigest({}),
+          definition: admitted.definition,
+          args: admitted.args,
+          protectedPaths: admitted.protectedPaths,
+          syncFastPath: true,
+        },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
   it.each(['status', 'id', 'event', 'hash', 'build', 'lease', 'observe', 'cancel'])(
     'does not trust an unchanged shader result with invalid %s',

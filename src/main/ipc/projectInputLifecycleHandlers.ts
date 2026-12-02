@@ -1,7 +1,7 @@
 import { watch, type FSWatcher } from 'node:fs';
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
-import { isBrowserQaFullAccessRun } from '../runtime/browserQaRun';
+import { confirmInMainProcess } from '../window/mainConfirmation';
 import { ProjectInputLifecycle } from '../rdc/captures/ProjectInputLifecycle';
 import { replayHistoryStore } from '../rdc/captures/replay/ReplayHistoryStore';
 import { projectWorkspaceStore } from '../sessions/store/sessionStores';
@@ -37,8 +37,6 @@ async function confirmRemoval(
   sessions: string[],
   reference: boolean,
 ): Promise<boolean> {
-  const owner = BrowserWindow.getFocusedWindow() ?? undefined;
-  if (!owner) return isBrowserQaFullAccessRun();
   const english = settingsService.snapshot().user.appearance.language === 'en';
   const action = english ? (reference ? 'Remove reference' : 'Delete capture') : reference ? '移除引用' : '删除抓帧';
   const consequence = english
@@ -51,12 +49,8 @@ async function confirmRemoval(
   const history = english
     ? 'Associated replay history will also be cleared when no other input references the same content. Chats, reports and formal investigation evidence will be kept.'
     : '没有其他同内容输入引用时，也会清理各会话关联的回放足迹。聊天、报告和正式调查证据保留。';
-  const result = await dialog.showMessageBox(owner, {
-    type: 'warning',
-    buttons: [action, english ? 'Cancel' : '取消'],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
+  return confirmInMainProcess({
+    action: reference ? 'project.input.detach' : 'project.input.delete',
     title: english
       ? reference
         ? 'Remove external capture reference'
@@ -66,8 +60,9 @@ async function confirmRemoval(
         : '删除项目抓帧',
     message: english ? `${action} ${fileName}?` : `${reference ? '移除引用' : '删除'} ${fileName}？`,
     detail: `${filePath}\n\n${consequence}${history}${sessions.length ? `\n${english ? 'Associated sessions: ' : '关联会话：'}${sessions.join(', ')}` : ''}`,
+    confirmLabel: action,
+    cancelLabel: english ? 'Cancel' : '取消',
   });
-  return result.response === 0;
 }
 
 /** Installs one reconciliation path for imports, refresh, startup and file changes. */

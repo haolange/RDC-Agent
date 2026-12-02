@@ -36,7 +36,13 @@ describe('OutputRegistrationTool', () => {
   it('copies an explicit project file into the owning run and registers it', async () => {
     fs.writeFileSync(path.join(root, 'report.md'), '# report');
 
-    const result = await tool().execute('call-a', { path: 'report.md', title: 'Capture report', kind: 'report' });
+    const registeredTool = tool();
+    expect(registeredTool.spec.sideEffect).toBe('session');
+    const result = await registeredTool.execute('call-a', {
+      path: 'report.md',
+      title: 'Capture report',
+      kind: 'report',
+    });
 
     expect(result.isError).not.toBe(true);
     expect(result.details?.path).toContain(path.join('.state', 'run', 'artifacts'));
@@ -44,7 +50,13 @@ describe('OutputRegistrationTool', () => {
     expect(mocks.register).toHaveBeenCalledWith(
       'session-a',
       'run-a',
-      expect.objectContaining({ title: 'Capture report', kind: 'report' }),
+      expect.objectContaining({
+        title: 'Capture report',
+        kind: 'report',
+        mimeType: 'text/markdown',
+        sizeBytes: 8,
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      }),
     );
   });
 

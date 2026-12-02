@@ -1,4 +1,5 @@
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -488,5 +489,134 @@ describe('Knowledge five services', () => {
         confirmation: { explicitHumanConfirmation: true },
       }),
     ).rejects.toMatchObject({ code: 'KNOWLEDGE_ASSETS_MISSING' });
+  });
+
+  it('writes staged images first, rolls them back if card commit fails, and prunes orphaned case images on update', async () => {
+    const root = tempDir();
+    try {
+      const pngA = Buffer.from('png-a');
+      const pngB = Buffer.from('png-b');
+      const failingWrite = new KnowledgeWriteService({
+        listSpaces: () => [space(root)],
+        now: () => new Date('2026-09-01T00:00:00.000Z'),
+        writeFile: async () => {
+          throw new Error('card commit failure');
+        },
+      });
+      const failingCard: KnowledgeCardRecord = {
+        ...draftCard('cases/case-1.md'),
+        spaceId: 'wrong-space',
+        caseId: 'case-1',
+        images: [{ relativePath: 'cases/case-1/observed.png', role: 'observed' }],
+      };
+      await expect(
+        failingWrite.write({
+          spaceId: 'user',
+          card: failingCard,
+          permissionMode: 'default',
+          confirmation: { explicitHumanConfirmation: true },
+          stagedImages: [
+            {
+              relativePath: 'cases/case-1/observed.png',
+              role: 'observed',
+              bytes: pngA,
+              sha256: createHash('sha256').update(pngA).digest('hex'),
+            },
+          ],
+        }),
+      ).rejects.toThrow('card commit failure');
+      expect(existsSync(path.join(root, 'cases/case-1/observed.png'))).toBe(false);
+
+      const { write } = createStack({ root });
+      await write.write({
+        spaceId: 'user',
+        card: failingCard,
+        permissionMode: 'default',
+        confirmation: { explicitHumanConfirmation: true },
+        stagedImages: [
+          {
+            relativePath: 'cases/case-1/observed.png',
+            role: 'observed',
+            bytes: pngA,
+            sha256: createHash('sha256').update(pngA).digest('hex'),
+          },
+        ],
+      });
+      expect(existsSync(path.join(root, 'cases/case-1/observed.png'))).toBe(true);
+
+      await write.write({
+        spaceId: 'user',
+        card: { ...failingCard, images: [{ relativePath: 'cases/case-1/reference.png', role: 'reference' }] },
+        permissionMode: 'default',
+        confirmation: { explicitHumanConfirmation: true },
+        stagedImages: [
+          {
+            relativePath: 'cases/case-1/reference.png',
+            role: 'reference',
+            bytes: pngB,
+            sha256: createHash('sha256').update(pngB).digest('hex'),
+          },
+        ],
+      });
+      expect(existsSync(path.join(root, 'cases/case-1/observed.png'))).toBe(false);
+      expect(existsSync(path.join(root, 'cases/case-1/reference.png'))).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves per-lane scores and avoids cross-space cardId collisions during multi-lane queries', async () => {
+    const userRoot = tempDir();
+    const projectRoot = tempDir();
+    try {
+      const spaces: KnowledgeSpace[] = [
+        space(userRoot),
+        { spaceId: 'project:p1', kind: 'project', label: 'Project P1', rootPath: projectRoot, projectId: 'p1' },
+      ];
+      mkdirSync(path.join(userRoot, 'facts'), { recursive: true });
+      mkdirSync(path.join(projectRoot, 'facts'), { recursive: true });
+      const cardA = { ...draftCard('facts/shared.md'), cardId: 'shared-card', title: 'Vulkan Alpha', spaceId: 'user' };
+      const cardB = {
+        ...draftCard('facts/shared.md'),
+        cardId: 'shared-card',
+        title: 'Vulkan Beta',
+        spaceId: 'project:p1',
+      };
+      writeFileSync(path.join(userRoot, cardA.relativePath), serializeKnowledgeCard(cardA), 'utf8');
+      writeFileSync(path.join(projectRoot, cardB.relativePath), serializeKnowledgeCard(cardB), 'utf8');
+
+      const index = new KnowledgeIndexService({
+        listSpaces: () => spaces,
+        snapshotPath: () => path.join(userRoot, 'index.json'),
+        storage: createStorage(),
+        now: () => new Date('2026-09-01T00:00:00.000Z'),
+        readFile: (filePath) => readFile(filePath, 'utf8'),
+        statMtime: async () => Date.parse('2026-09-01T00:00:00.000Z'),
+      });
+      const query = new KnowledgeQueryService({
+        listSpaces: () => spaces,
+        index,
+        readFile: (filePath) => readFile(filePath, 'utf8'),
+        statMtime: async () => Date.parse('2026-09-01T00:00:00.000Z'),
+        readTopics: () => new KnowledgeTopicStore(() => userRoot).read(),
+      });
+
+      const result = await query.query({ text: 'Vulkan', relativePath: 'facts/shared.md' });
+      expect(result.hits).toHaveLength(2);
+      expect(result.hits.map((hit) => hit.spaceId).sort()).toEqual(['project:p1', 'user']);
+      for (const laneResult of result.lanes) {
+        for (const hit of laneResult.hits) {
+          expect(hit.lanes).toEqual([laneResult.lane]);
+        }
+      }
+      const laneSumForUser = result.lanes.reduce(
+        (sum, laneResult) => sum + (laneResult.hits.find((h) => h.spaceId === 'user')?.score ?? 0),
+        0,
+      );
+      expect(result.hits.find((hit) => hit.spaceId === 'user')?.score).toBeCloseTo(laneSumForUser);
+    } finally {
+      rmSync(userRoot, { recursive: true, force: true });
+      rmSync(projectRoot, { recursive: true, force: true });
+    }
   });
 });

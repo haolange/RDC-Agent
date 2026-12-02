@@ -1,23 +1,16 @@
 import { useConversationStore } from '../stores/conversationStore';
-import { ACTIVE_ASSISTANT_STATUSES } from '../stores/conversationStoreModel';
+import { hasReplyInFlight } from '../stores/conversationStoreModel';
 import { useProjectStore } from '../stores/projectStore';
-import { useSessionProjectionStore } from '../stores/sessionProjectionStore';
-import type { ConversationMessage } from '@shared/types/conversation';
-
-const hasReplyInFlight = (messages: readonly ConversationMessage[]): boolean =>
-  messages.some((message) => message.role === 'assistant' && ACTIVE_ASSISTANT_STATUSES.has(message.status));
 
 /**
- * Whether a session has a reply in flight: the open session reads the live conversation, every other session reads
- * the projection that background conversation events keep current.
+ * Whether a session has a reply in flight: reads the active session live, or background sessions from their cached
+ * slice kept current by conversation events.
  */
 export function useSessionRunning(sessionId: string): boolean {
   const openSessionId = useProjectStore((state) => state.currentSessionId);
-  const live = useConversationStore(
-    (state) => openSessionId === sessionId && hasReplyInFlight(state.allConversationMessages),
+  return useConversationStore((state) =>
+    openSessionId === sessionId
+      ? hasReplyInFlight(state.allConversationMessages)
+      : hasReplyInFlight(state.bySessionId[sessionId]?.allConversationMessages ?? []),
   );
-  const background = useSessionProjectionStore(
-    (state) => openSessionId !== sessionId && hasReplyInFlight(state.bySessionId[sessionId]?.allMessages ?? []),
-  );
-  return live || background;
 }

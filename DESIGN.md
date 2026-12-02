@@ -68,7 +68,7 @@ RDC-Agent 是现代精密工作台，参照 Linear / Raycast / Arc 的完成度�
 - **豁免**仅限 token 与动效定义层（`design-system.css`、`design-tokens.css`、`design-motion.css`、`design-base.css`、`design-reduced-motion.css`）；`styles/global/*` 不豁免。
 - **变量必须有定义**：引用不存在的变量不会报错，只会让整条声明失效并继承父值。
 - 图标只来自 `ui/Icon`。
-- 受门禁锁定的 renderer 文件路径集中登记在 [`scripts/fidelity/renderer-contract.json`](scripts/fidelity/renderer-contract.json)。组件结构和依赖方向遵循 ARCHITECTURE.md 的 Renderer 架构。
+- renderer 模块结构与依赖方向由 `pnpm run check:renderer-structure` 守卫（遵循 `ARCHITECTURE.md` 的 Renderer 架构），文件行数上限统一由 ESLint `max-lines`（350 行）及组件/hook `max-lines-per-function`（300 行）执行。
 
 ## 浅色主题与多语言
 

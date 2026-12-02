@@ -276,6 +276,40 @@ it.each(['session', 'revision'])(
   },
 );
 
+it('shows the observed-evidence scope note only when debugger or optimizer overrides causal verification', async () => {
+  await render({
+    ...request,
+    planReview: {
+      ...request.planReview,
+      investigationMission: 'debugger',
+      verificationTarget: 'observed_evidence',
+    },
+  });
+  expect(host.querySelector('[data-testid="plan-review-scope-note"]')?.textContent).toContain(
+    'chat.planReviewObservedEvidenceNote',
+  );
+
+  await render({
+    ...request,
+    planReview: {
+      ...request.planReview,
+      investigationMission: 'analyzer',
+      verificationTarget: 'observed_evidence',
+    },
+  });
+  expect(host.querySelector('[data-testid="plan-review-scope-note"]')).toBeNull();
+
+  await render({
+    ...request,
+    planReview: {
+      ...request.planReview,
+      investigationMission: 'debugger',
+      verificationTarget: 'causal_counterfactual',
+    },
+  });
+  expect(host.querySelector('[data-testid="plan-review-scope-note"]')).toBeNull();
+});
+
 it('holds approval while a model saves, retains failures and still allows stop', async () => {
   const onStop = vi.fn(async () => {});
   mock.stop.mockImplementation(onStop);

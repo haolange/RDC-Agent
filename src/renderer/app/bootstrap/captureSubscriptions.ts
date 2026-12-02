@@ -2,12 +2,10 @@ import { useCaptureStore } from '../../stores/captureStore';
 import { useDeviceStore } from '../../stores/deviceStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { isActiveSessionScope } from '../../stores/sessionEventGate';
-import { useSessionProjectionStore } from '../../stores/sessionProjectionStore';
 import type { ContextSnapshot, SessionScopedPayload } from '@shared/types/session';
 
 import type { ElectronAPI } from '@shared/types/electron';
 import type { EventBridgeOptions } from './eventBridgeOptions';
-const projection = () => useSessionProjectionStore.getState();
 
 export function subscribeCaptureStatusChanged(
   electronAPI: ElectronAPI,
@@ -36,7 +34,9 @@ export function createCaptureProjection(
   syncCapturesFromSnapshot: EventBridgeOptions['syncCapturesFromSnapshot'],
 ) {
   const projectScopedContext = (event: SessionScopedPayload<ContextSnapshot | null>) => {
-    projection().projectContextSnapshot(event.sessionId, event.payload);
+    useCaptureStore
+      .getState()
+      .setSessionContextSnapshot(event.sessionId, event.payload, event.payload?.captureDescriptors ?? []);
     if (!isActiveSessionScope(event)) return;
     useCaptureStore.getState().setContextSnapshot(event.payload);
     if (event.payload) syncCapturesFromSnapshot(event.payload);
@@ -46,7 +46,7 @@ export function createCaptureProjection(
   const projectScopedOpenedCapture = (
     event: SessionScopedPayload<ReturnType<typeof useCaptureStore.getState>['openedCapture']>,
   ) => {
-    projection().projectOpenedCapture(event.sessionId, event.payload);
+    useCaptureStore.getState().setSessionOpenedCapture(event.sessionId, event.payload);
     if (isActiveSessionScope(event)) useCaptureStore.getState().setOpenedCapture(event.payload);
   };
 

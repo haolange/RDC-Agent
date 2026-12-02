@@ -21,7 +21,7 @@ const MAX_TEXT = 1_000;
 /** Main-owned context controls: small results still keep a durable URI/hash as evidence. */
 export const RUNTIME_CONTEXT_TOOL_SPEC: AgentToolSpec = {
   isReadOnly: true,
-  concurrency: 'exclusive',
+  concurrency: 'shared',
   isDestructive: false,
   sideEffect: 'session',
   category: 'system',
@@ -105,11 +105,12 @@ export function createTurnCompletionTool(
     permissionHint: 'readonly',
     spec: {
       isReadOnly: true,
-      concurrency: 'exclusive',
+      concurrency: 'orchestration-serial',
       isDestructive: false,
       sideEffect: 'session',
       category: 'task',
       requiresApproval: false,
+      exemptFromToolCallBudget: true,
     },
     async execute(_toolCallId, args) {
       const disposition = args.disposition;

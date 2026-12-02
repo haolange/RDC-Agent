@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 // A small CSS reader for the renderer gates: rules with their selector list, declarations, enclosing at-rules and line.
 // It understands nesting through braces only, which is all renderer CSS uses (no CSS nesting syntax).
 
@@ -72,4 +75,36 @@ export function readDeclarations(body) {
     declarations.push([part.slice(0, colon).trim().toLowerCase(), part.slice(colon + 1).trim(), at]);
   }
   return declarations;
+}
+
+/** Read a CSS entry file and inline relative `@import` siblings. */
+export function readCssBundle(root, relativePath) {
+  const normalize = (value) => value.replace(/\\/g, '/');
+  const seen = new Set();
+  const walk = (rel) => {
+    const normalized = normalize(rel);
+    if (seen.has(normalized)) return '';
+    seen.add(normalized);
+    const absolute = path.join(root, normalized);
+    if (!fs.existsSync(absolute)) {
+      throw new Error(`[cssRules] missing CSS import: ${normalized}`);
+    }
+    const css = fs.readFileSync(absolute, 'utf8');
+    const imports = [...css.matchAll(/@import\s+['"](\.[^'"]+)['"]/g)].map((match) => match[1]);
+    const dir = path.posix.dirname(normalized);
+    const body = css.replace(/@import\s+['"]\.[^'"]+['"];?\s*/g, '');
+    const children = imports.map((imp) => walk(path.posix.normalize(`${dir}/${imp}`)));
+    return [...children, body].join('\n');
+  };
+  return walk(relativePath);
+}
+
+/** Structural rules hold at zero: any hit fails the gate. */
+export function requireZeroHits({ id, hits }) {
+  const current = typeof hits === 'number' ? hits : hits.length;
+  if (current > 0) {
+    console.error(`[${id}] ${current} hit(s); the rule allows none.`);
+    process.exit(1);
+  }
+  console.log(`[${id}] OK`);
 }

@@ -122,11 +122,14 @@ export function admitToolCall(
 }
 
 /** A call not reserved with its group reserves itself; returns the exhausted limit, if any. */
-export function reserveCallBudget(scope: ToolExecutorScope, toolCall: ToolCall): string | null {
+export function reserveCallBudget(scope: ToolExecutorScope, toolCall: ToolCall, tool?: AgentTool): string | null {
   const policyBudget = scope.runtimeContext?.policyBudget;
   const alreadyReserved = scope.reservedCallIds.delete(toolCall.id);
   if (policyBudget && !alreadyReserved) {
-    const reserved = reserveDispatchBudget(policyBudget, { toolCalls: 1, subagents: 0 });
+    const reserved = reserveDispatchBudget(policyBudget, {
+      toolCalls: tool?.spec.exemptFromToolCallBudget ? 0 : 1,
+      subagents: 0,
+    });
     if (!reserved.ok) return reserved.limit;
   }
   return null;

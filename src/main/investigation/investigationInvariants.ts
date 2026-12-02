@@ -128,10 +128,6 @@ export function assertSCausal01(claim: ClaimRecord, lookup: InvestigationLookup)
   }
 }
 
-export function worldStateMarksEvidenceStale(worldState: WorldState, verdict: { staleEvidence: boolean }): boolean {
-  return verdict.staleEvidence || worldState.validity === 'polluted' || worldState.validity === 'stale';
-}
-
 export function assertAnalyzerClaimLayer(claim: ClaimRecord, lookup?: InvestigationLookup): void {
   const layer = analyzerExplanationLayer(claim.claimKind);
   if (!layer) return;
@@ -233,10 +229,10 @@ export function assertReportContractPresent(
       { invariantId: 'S-CLAIM-01' },
     );
   }
-  if (report.claims.length < 1) {
+  if (report.claimIds.length < 1) {
     throw new InvestigationError(
       'INVESTIGATION_INVARIANT_VIOLATION',
-      'ready report requires projected conclusion claims that satisfy S-CLAIM-01. Current ClaimSet items are resolvable sources: read the ClaimSet and project each source claimId, epistemic and verification into compactProvenance; standalone Claim artifacts are not required.',
+      'ready report requires at least one resolvable claimId in report.claimIds (Standalone Claim or current ClaimSet item).',
       { invariantId: 'S-CLAIM-01' },
     );
   }
@@ -250,9 +246,83 @@ export function assertReportContractPresent(
     }
   }
   const mission = options?.mission ?? report.mission;
-  for (const claim of report.claims) {
-    assertSClaim01(claim, lookup, { treatAsProjected: true });
+  for (const claimId of report.claimIds) {
+    const claim = lookup.getClaim(claimId);
+    if (!claim) {
+      throw new InvestigationError(
+        'INVESTIGATION_REF_UNRESOLVED',
+        `report claim ${claimId} is not resolvable; claimIds must reference an existing ClaimRecord or ClaimSet item.`,
+      );
+    }
+    assertSClaim01(claim, lookup);
     if (mission === 'analyzer') assertAnalyzerClaimLayer(claim, lookup);
+    assertReportWorldStateIsolated(claim.worldStateId, claim.experimentId ?? null, report, lookup);
+    for (const evidenceId of claim.evidenceIds ?? []) {
+      const evidence = lookup.getEvidence(evidenceId);
+      if (!evidence) continue;
+      if (evidence.stale) {
+        throw new InvestigationError(
+          'INVESTIGATION_INVARIANT_VIOLATION',
+          `report cannot cite stale evidence ${evidenceId}`,
+          { invariantId: 'S-RDC-01', details: { evidenceId } },
+        );
+      }
+      assertReportWorldStateIsolated(evidence.worldStateId, evidence.experimentId ?? null, report, lookup);
+    }
+  }
+  for (const evidenceId of report.evidenceIds) {
+    const evidence = lookup.getEvidence(evidenceId);
+    if (!evidence) {
+      throw new InvestigationError(
+        'INVESTIGATION_REF_UNRESOLVED',
+        `report evidence ${evidenceId} is not resolvable; evidenceIds use EvidenceRecord.evidenceId (or an EvidencePack item), not artifactId. Read the evidence artifact to inspect its record key.`,
+      );
+    }
+    if (evidence.stale) {
+      throw new InvestigationError(
+        'INVESTIGATION_INVARIANT_VIOLATION',
+        `report cannot cite stale evidence ${evidenceId}`,
+        { invariantId: 'S-RDC-01', details: { evidenceId } },
+      );
+    }
+    assertReportWorldStateIsolated(evidence.worldStateId, evidence.experimentId ?? null, report, lookup);
+  }
+}
+
+function assertReportWorldStateIsolated(
+  worldStateId: string,
+  experimentId: string | null,
+  report: InvestigationReport,
+  lookup: InvestigationLookup,
+): void {
+  const worldState = lookup.getWorldState(worldStateId);
+  if (!worldState) return;
+  if (worldState.validity === 'polluted' || worldState.validity === 'stale') {
+    throw new InvestigationError(
+      'INVESTIGATION_INVARIANT_VIOLATION',
+      `report cannot depend on ${worldState.validity} worldState ${worldStateId}`,
+      { invariantId: 'S-RDC-01', details: { worldStateId, validity: worldState.validity } },
+    );
+  }
+  if (!isWorldStateMutated(worldState)) return;
+  const candidateIds = [experimentId, ...report.experimentIds].filter(
+    (id): id is string => typeof id === 'string' && id.trim().length > 0,
+  );
+  const isolated = candidateIds.some((id) => {
+    const exp = lookup.getExperiment(id);
+    if (!exp) return false;
+    const matchesState =
+      exp.variantWorldStateId === worldStateId ||
+      exp.baselineWorldStateId === worldStateId ||
+      exp.restoredWorldStateId === worldStateId;
+    return matchesState && !evaluateSRdc01({ worldState, experiment: exp, lookup }).polluted;
+  });
+  if (!isolated) {
+    throw new InvestigationError(
+      'INVESTIGATION_INVARIANT_VIOLATION',
+      `mutated worldState ${worldStateId} requires a closed isolated experiment with verified rollback before completion`,
+      { invariantId: 'S-RDC-01', details: { worldStateId } },
+    );
   }
 }
 
@@ -341,8 +411,15 @@ export function assertReportRecordRefs(
       assertOptimizerExperimentClose(experiment, mission);
     }
   }
-  for (const claim of report.claims) {
-    assertClaimRecordRefs(claim, lookup, { treatAsProjected: true, mission });
+  for (const claimId of report.claimIds) {
+    const claim = lookup.getClaim(claimId);
+    if (!claim) {
+      throw new InvestigationError(
+        'INVESTIGATION_REF_UNRESOLVED',
+        `report claim ${claimId} is not resolvable; claimIds must reference an existing ClaimRecord or ClaimSet item.`,
+      );
+    }
+    assertClaimRecordRefs(claim, lookup, { mission });
   }
 }
 
@@ -362,7 +439,6 @@ export function assertCheckpointRecordRefs(
   checkpoint: {
     currentWorldStateId: string;
     completedExperiments: string[];
-    openChallenges: string[];
     criticalArtifactRefs: string[];
     established: string[];
     rejected: string[];
@@ -375,11 +451,6 @@ export function assertCheckpointRecordRefs(
   for (const experimentId of checkpoint.completedExperiments) {
     if (!lookup.getExperiment(experimentId)) {
       throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', `experiment ${experimentId}`);
-    }
-  }
-  for (const challengeId of checkpoint.openChallenges) {
-    if (!lookup.getChallenge?.(challengeId)) {
-      throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', `challenge ${challengeId}`);
     }
   }
   for (const artifactId of checkpoint.criticalArtifactRefs) {
@@ -474,9 +545,6 @@ export function collectProjectedClaims(record: unknown): ClaimRecord[] {
   if (Array.isArray(value.items)) {
     return value.items.filter((item): item is ClaimRecord => isClaimRecord(item));
   }
-  if (Array.isArray(value.claims)) {
-    return value.claims.filter((item): item is ClaimRecord => isClaimRecord(item));
-  }
   return isClaimRecord(record) ? [record] : [];
 }
 
@@ -495,8 +563,10 @@ export function assertReadyObservedEvidence(kind: string, record: unknown, looku
   if (kind === 'claim') assertObservedClaimEvidence(record as ClaimRecord, lookup);
   if (kind === 'claim_set') for (const claim of (record as ClaimSet).items) assertObservedClaimEvidence(claim, lookup);
   if (kind === 'report') {
-    for (const claim of (record as InvestigationReport).claims)
-      assertObservedClaimEvidence(claim, lookup, { treatAsProjected: true });
+    for (const claimId of (record as InvestigationReport).claimIds) {
+      const claim = lookup.getClaim(claimId);
+      if (claim) assertObservedClaimEvidence(claim, lookup);
+    }
   }
 }
 

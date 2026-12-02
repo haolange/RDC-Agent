@@ -277,7 +277,6 @@ export class SubagentRunner implements SubagentToolHost {
     let configurationError: DelegationConfigurationError['code'] | undefined;
     let childPromise: Promise<string> | null = null;
     let completionDeclaration: import('./TurnCoordinator').TurnCompletionDeclaration | null = null;
-    const seenToolCallIds = new Set<string>();
     const childBudget = createSubagentBudgetState(
       {
         ...parentBudget.budget,
@@ -287,7 +286,6 @@ export class SubagentRunner implements SubagentToolHost {
       },
       parentBudget.depth + 1,
     );
-    childBudget.aggregateToolCalls = parentBudget.aggregateToolCalls;
 
     let finishLifecycle!: () => void;
     const lifecycleFinished = new Promise<void>((resolve) => {
@@ -479,15 +477,6 @@ export class SubagentRunner implements SubagentToolHost {
                   delegationTraceStore.setParentReceipt(ownerSessionId, completed.toolCallId, completed.result);
                 }
               }
-              if (event.type === 'tool.started' || event.type === 'tool.completed' || event.type === 'tool.denied') {
-                const toolCallId = event.payload.toolCallId.trim();
-                // Count once per unique toolCallId; skip events without a stable id.
-                if (toolCallId && !seenToolCallIds.has(toolCallId)) {
-                  seenToolCallIds.add(toolCallId);
-                  parentBudget.aggregateToolCalls += 1;
-                  childBudget.aggregateToolCalls = parentBudget.aggregateToolCalls;
-                }
-              }
             },
           }),
       );
@@ -525,8 +514,6 @@ export class SubagentRunner implements SubagentToolHost {
         if (parentSignal) {
           parentSignal.removeEventListener('abort', onParentAbort);
         }
-        // Propagate child budget usage back to parent.
-        parentBudget.aggregateToolCalls = Math.max(parentBudget.aggregateToolCalls, childBudget.aggregateToolCalls);
       } finally {
         finishSubagentBudgetChild(parentBudget);
         finishLifecycle();

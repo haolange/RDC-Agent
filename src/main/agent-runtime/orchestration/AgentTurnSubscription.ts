@@ -5,7 +5,6 @@
  */
 
 import { resolveConversationLoopOutputPhase } from '@shared/conversation/loopOutputPhase';
-import { charsToTokens } from '@shared/utils/tokens';
 import { claimStructuredToolCallingEvidence } from '../capabilities/RouteCapabilityResolver';
 import {
   buildDiagnosticAgentEvent,
@@ -13,9 +12,10 @@ import {
   translateCoreToSharedAgentEvent,
 } from '../AgentEventBridge';
 import { debuggerLlmService } from '../context/DebuggerLlmService';
-import { isMcpPrefixedToolName, partitionDeferredTools } from './deferredTools';
+import { partitionDeferredTools } from './deferredTools';
 import { isSuccessfulProviderResponse, reportedUsageFields } from './AgentSlotFactory';
 import { persistToolCallingSupport } from './AgentTurnCapabilityObservations';
+import { buildContextUsageBreakdown } from './contextUsageBreakdown';
 import type { AgentTurnRun, AgentTurnSetup } from './AgentTurnRunner';
 import type { AgentSlot } from './AgentSlotRegistry';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
@@ -151,7 +151,7 @@ function recordAssistantMessage(
     output.partialFinalSnapshot = undefined;
   }
   if (isSuccessfulProviderResponse(message)) {
-    const precomputedBreakdown = buildContextUsageBreakdown(
+    const precomputedBreakdown = buildSlotContextUsageBreakdown(
       setup.activeSlot,
       setup.runtimeTools.definitions,
       run.preparedRuntime.promptPlan,
@@ -205,74 +205,19 @@ function recordAssistantMessage(
  * 按当前实际注入的工具定义计量（含本 turn 内新激活的 deferred 工具）；
  * deferred 段仅计未激活 schema 估算，且仅在 >0 时加入。
  */
-function buildContextUsageBreakdown(
+function buildSlotContextUsageBreakdown(
   activeSlot: AgentSlot,
   allDefinitions: readonly ToolDefinition[],
   promptPlan: PromptPlan,
 ): ContextUsageBreakdownEntry[] {
   const injectedDefs = activeSlot.agent.state.tools ?? [];
-  const { deferredMcp: deferredMcpDefs, deferredBuiltin: deferredBuiltinDefs } = partitionDeferredTools(
-    allDefinitions,
-    activeSlot.activatedDeferredTools,
-  );
-  const isMcpDef = (d: ToolDefinition) => isMcpPrefixedToolName(d.name);
-  const isSubagentDef = (d: ToolDefinition) => d.name === 'subagent';
-  const mcpDefs = injectedDefs.filter(isMcpDef);
-  const subagentDefs = injectedDefs.filter(isSubagentDef);
-  const systemDefs = injectedDefs.filter((d) => !isMcpDef(d) && !isSubagentDef(d));
-
-  const pm = promptPlan.metrics;
-  const systemPromptChars = pm.systemPrompt;
-  const rulesChars = pm.scopedInstructions;
-  const skillsChars = pm.skills;
-
-  // 压缩统计：在 message_end 时对当前 agent 的消息历史分类。
-  const compressionStats = activeSlot.contextManager.classifyMessages(activeSlot.agent.messages as AgentMessage[]);
-
-  return [
-    { id: 'system_prompt', tokens: charsToTokens(systemPromptChars) },
-    ...(rulesChars > 0 ? [{ id: 'memory_files' as const, tokens: charsToTokens(rulesChars) }] : []),
-    ...(skillsChars > 0 ? [{ id: 'skills' as const, tokens: charsToTokens(skillsChars) }] : []),
-    { id: 'system_tools', tokens: charsToTokens(JSON.stringify(systemDefs).length), count: systemDefs.length },
-    ...(mcpDefs.length > 0
-      ? [
-          {
-            id: 'mcp_tools' as const,
-            tokens: charsToTokens(JSON.stringify(mcpDefs).length),
-            count: mcpDefs.length,
-          },
-        ]
-      : []),
-    ...(deferredMcpDefs.length > 0
-      ? [
-          {
-            id: 'mcp_tools_deferred' as const,
-            tokens: charsToTokens(JSON.stringify(deferredMcpDefs).length),
-            count: deferredMcpDefs.length,
-          },
-        ]
-      : []),
-    ...(deferredBuiltinDefs.length > 0
-      ? [
-          {
-            id: 'builtin_tools_deferred' as const,
-            tokens: charsToTokens(JSON.stringify(deferredBuiltinDefs).length),
-            count: deferredBuiltinDefs.length,
-          },
-        ]
-      : []),
-    ...(subagentDefs.length > 0
-      ? [
-          {
-            id: 'subagent_definitions' as const,
-            tokens: charsToTokens(JSON.stringify(subagentDefs).length),
-            count: subagentDefs.length,
-          },
-        ]
-      : []),
-    ...(compressionStats.summaryTokens > 0
-      ? [{ id: 'summarized_conversation' as const, tokens: compressionStats.summaryTokens }]
-      : []),
-    { id: 'conversation', tokens: compressionStats.conversationTokens, count: compressionStats.conversationCount },
-  ];
+  const { deferredMcp, deferredBuiltin } = partitionDeferredTools(allDefinitions, activeSlot.activatedDeferredTools);
+  const classified = activeSlot.contextManager.classifyMessages(activeSlot.agent.messages as AgentMessage[]);
+  return buildContextUsageBreakdown({
+    promptMetrics: promptPlan.metrics,
+    activeTools: injectedDefs,
+    deferredMcp,
+    deferredBuiltin,
+    classified,
+  });
 }

@@ -10,6 +10,7 @@ import { inspectHandoffRequest, type HandoffSendPayload } from './composerHandof
 import { isComposerExecutionIdle } from './composerTurnIdle';
 import type { PendingAttachmentDraft } from '../../types/attachments';
 import type { useI18n } from '../../i18n';
+import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
 type Translate = ReturnType<typeof useI18n>['t'];
 
@@ -31,6 +32,7 @@ interface ComposerSendOptions {
   pendingSkillIds: string[];
   setPendingSkillIds: Dispatch<SetStateAction<string[]>>;
   armPendingSkill: (skillId: string, skillName?: string) => void;
+  getTurnControls: () => ConversationTurnControls;
 }
 
 export function useComposerSend(options: ComposerSendOptions) {
@@ -121,6 +123,7 @@ export function useComposerSend(options: ComposerSendOptions) {
           setPromptValue: composer.setPromptValue,
           setPendingAttachments: composer.setPendingAttachments,
           setPendingSkillIds: composer.setPendingSkillIds,
+          turnControls: { ...composer.getTurnControls() },
           ...writers,
           t: composer.t,
           preserveDraft: Boolean(handoff),

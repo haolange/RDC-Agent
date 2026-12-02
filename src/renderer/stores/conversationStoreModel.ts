@@ -2,6 +2,7 @@ import {
   compareConversationMessages,
   resolveVisibleConversationMessages,
 } from '@shared/conversation/conversationBranchResolver';
+import type { SessionCacheState } from './sessionLru';
 import type { AgentTimelineEntry } from '@shared/types/agent';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
@@ -10,6 +11,9 @@ import type { ReasoningSummary } from '@shared/types/workflow';
 const TERMINAL_ASSISTANT_STATUSES = new Set<ConversationMessage['status']>(['complete', 'error', 'stopped']);
 
 export const ACTIVE_ASSISTANT_STATUSES = new Set<ConversationMessage['status']>(['draft', 'streaming']);
+
+export const hasReplyInFlight = (messages: readonly ConversationMessage[]): boolean =>
+  messages.some((message) => message.role === 'assistant' && ACTIVE_ASSISTANT_STATUSES.has(message.status));
 
 export const sortConversationMessages = (messages: ConversationMessage[]): ConversationMessage[] =>
   messages.slice().sort(compareConversationMessages);
@@ -56,7 +60,7 @@ export const mergeConversationMessages = (
   return sortConversationMessages(Array.from(byId.values()));
 };
 
-export interface ConversationState {
+export interface ConversationSessionSlice {
   allConversationMessages: ConversationMessage[];
   conversationMessages: ConversationMessage[];
   branchState: ConversationBranchState | null;
@@ -66,11 +70,23 @@ export interface ConversationState {
   monotonicStoppedRequestIds: string[];
   revokedRequestIds: string[];
   latestMessageActivityAt: number;
-  /** The session whose saved history is being read; the transcript shows a placeholder, not the empty home. */
-  historyLoadingSessionId: string | null;
   /** The session whose history and trace this renderer last loaded from main (cleared on every switch). */
   surfaceSessionId: string | null;
+}
+
+export interface ConversationState extends ConversationSessionSlice, SessionCacheState<ConversationSessionSlice> {
+  /** The session whose saved history is being read; the transcript shows a placeholder, not the empty home. */
+  historyLoadingSessionId: string | null;
   setHistoryLoadingSessionId: (sessionId: string | null) => void;
+  activateSession: (sessionId: string | null) => void;
+  hydrateSessionSnapshot: (
+    sessionId: string,
+    messages: ConversationMessage[],
+    branchState?: ConversationBranchState | null,
+    markSurfaceLoaded?: boolean,
+  ) => void;
+  upsertSessionMessages: (sessionId: string, messages: ConversationMessage[]) => void;
+  removeSession: (sessionId: string) => void;
   setConversationMessages: (messages: ConversationMessage[]) => void;
   setBranchState: (branchState: ConversationBranchState | null) => void;
   setConversationSnapshot: (messages: ConversationMessage[], branchState?: ConversationBranchState | null) => void;
@@ -92,16 +108,36 @@ export interface ConversationState {
   reset: () => void;
 }
 
-export const initialConversationState = {
-  allConversationMessages: [] as ConversationMessage[],
-  conversationMessages: [] as ConversationMessage[],
-  branchState: null as ConversationBranchState | null,
-  timeline: [] as AgentTimelineEntry[],
-  reasoningSummaries: [] as ReasoningSummary[],
-  monotonicStoppedTurnIds: [] as string[],
-  monotonicStoppedRequestIds: [] as string[],
-  revokedRequestIds: [] as string[],
+export const createEmptyConversationSlice = (): ConversationSessionSlice => ({
+  allConversationMessages: [],
+  conversationMessages: [],
+  branchState: null,
+  timeline: [],
+  reasoningSummaries: [],
+  monotonicStoppedTurnIds: [],
+  monotonicStoppedRequestIds: [],
+  revokedRequestIds: [],
   latestMessageActivityAt: 0,
+  surfaceSessionId: null,
+});
+
+export const extractConversationSlice = (state: ConversationSessionSlice): ConversationSessionSlice => ({
+  allConversationMessages: state.allConversationMessages,
+  conversationMessages: state.conversationMessages,
+  branchState: state.branchState,
+  timeline: state.timeline,
+  reasoningSummaries: state.reasoningSummaries,
+  monotonicStoppedTurnIds: state.monotonicStoppedTurnIds,
+  monotonicStoppedRequestIds: state.monotonicStoppedRequestIds,
+  revokedRequestIds: state.revokedRequestIds,
+  latestMessageActivityAt: state.latestMessageActivityAt,
+  surfaceSessionId: state.surfaceSessionId,
+});
+
+export const initialConversationState = {
+  ...createEmptyConversationSlice(),
+  activeSessionId: null as string | null,
+  bySessionId: {} as Record<string, ConversationSessionSlice>,
+  lruOrder: [] as string[],
   historyLoadingSessionId: null as string | null,
-  surfaceSessionId: null as string | null,
 };

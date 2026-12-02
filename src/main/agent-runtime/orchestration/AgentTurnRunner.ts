@@ -26,7 +26,7 @@ import {
 import { agentSlotKey, type AgentSlot, type AgentSlotRegistry } from './AgentSlotRegistry';
 import { requireExecutionScopeId } from './executionScope';
 import { settleJoinedTurnTaskExecutions, settleUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
-import { createApprovedGoalContinuation } from './ApprovedGoalContinuation';
+import { createApprovedGoalContinuation, type ApprovedGoalContinuationHooks } from './ApprovedGoalContinuation';
 import { cancelTurnInteractionRequests } from './cancelTurnInteractionRequests';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import { createOrReuseAgentSlot, type AgentSlotRequest } from './AgentSlotFactory';
@@ -76,6 +76,7 @@ export interface TurnToolExecutors {
 export interface AgentTurnRunnerDeps {
   validateCompletion: TurnCompletionValidator;
   validateCompletionReadiness: TurnCompletionReadinessValidator;
+  continuationHooks?: ApprovedGoalContinuationHooks;
   slots: AgentSlotRegistry;
   deferredActivation: DeferredToolActivationTracker;
   tokenizerService: TokenizerService;
@@ -212,9 +213,6 @@ export class AgentTurnRunner {
           input.options?.subagentBudget ??
           createSubagentBudgetState({
             ...DEFAULT_SUBAGENT_BUDGET,
-            maxDepth: turnPolicy.maxChildDepth,
-            maxChildren: turnPolicy.maxSubagents,
-            maxAggregateToolCalls: turnPolicy.maxToolCalls,
             maxAggregateWallMs: turnPolicy.maxWallTimeMs,
           }),
         policyBudget: createPolicyBudgetState(
@@ -271,7 +269,12 @@ export class AgentTurnRunner {
     const { runtimeTools, activeToolDefinitions, sharedEventContext } = this.bindTurnTools(run);
     const effectivePlan = preparedRuntime.effectivePlan;
     await this.prepareCaptureRestoration(run);
-    const toolExecutor = this.createTurnToolExecutor(run, sharedEventContext, activeToolDefinitions);
+    const toolExecutor = this.createTurnToolExecutor(
+      run,
+      sharedEventContext,
+      activeToolDefinitions,
+      runtimeTools.toolMap,
+    );
     const promptCache = preparedRuntime.promptCache;
     const streamOptions: StreamOptions = {
       temperature: requestPlan.temperature,
@@ -340,7 +343,12 @@ export class AgentTurnRunner {
   private installCompletionGuards(run: AgentTurnRun) {
     const { preparedRuntime, turnHandle, executionScopeId } = run;
     turnHandle.requiresApprovedGoalClosure = Boolean(preparedRuntime.approvedExecution);
-    const approvedGoalContinuation = createApprovedGoalContinuation(turnHandle, executionScopeId);
+    const approvedGoalContinuation = createApprovedGoalContinuation(
+      turnHandle,
+      executionScopeId,
+      undefined,
+      this.deps.continuationHooks,
+    );
     turnHandle.reviewCompletionDeclaration = (declaration) =>
       approvedGoalContinuation.reviewDeclaration(declaration, preparedRuntime.approvedExecution);
     const captureRestorationFeedback = createCaptureRestorationFeedback(run);
@@ -360,7 +368,9 @@ export class AgentTurnRunner {
   private bindTurnTools(run: AgentTurnRun) {
     const { input, preparedRuntime, turnHandle, executionScopeId, mcpLease, slotKey } = run;
     const { promptPlan, routeCapability } = preparedRuntime;
-    const frozenToolAllowlist = [...preparedRuntime.effectivePlan.toolAllowlist];
+    const frozenToolAllowlist = [
+      ...(preparedRuntime.effectivePlan.skillIntersection ?? preparedRuntime.effectivePlan.toolAllowlist),
+    ];
     const liveRuntimeTools = this.deps.tools.resolveRuntimeTools(
       input.agentId,
       frozenToolAllowlist,
@@ -417,6 +427,7 @@ export class AgentTurnRunner {
     run: AgentTurnRun,
     sharedEventContext: AgentEventBridgeContext,
     activeToolDefinitions: ToolDefinition[],
+    resolvedTools: Map<string, import('../agent/AgentTool').AgentTool>,
   ): ToolExecutor {
     const { input, preparedRuntime, turnHandle, executionScopeId, mcpLease } = run;
     const { routeCapability, effectivePlan } = preparedRuntime;
@@ -434,6 +445,7 @@ export class AgentTurnRunner {
       projectId: effectivePlan.projectId ?? input.projectId ?? null,
       mcpPoolKey: mcpLease?.poolKey ?? null,
       effectivePlan,
+      resolvedTools,
       policyBudget: turnHandle.policyBudget,
       ...createTurnPermissionReview(run),
     });
@@ -562,6 +574,7 @@ export class AgentTurnRunner {
           preparedRuntime.approvedExecution?.investigation?.mission ??
           turnHandle.runtimePlan?.investigationMission ??
           undefined,
+        verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
         investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
         turnId: turnHandle.turnId,
         sessionId: executionScopeId,

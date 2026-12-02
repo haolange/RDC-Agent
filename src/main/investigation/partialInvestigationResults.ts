@@ -57,7 +57,7 @@ export function findPartialInvestigationResults(
     if (result.manifest.mission !== mission) continue;
     if (
       result.manifest.kind === 'report' &&
-      result.manifest.status === 'draft' &&
+      (result.manifest.status === 'draft' || result.manifest.status === 'ready') &&
       (inCycle || input.investigationStartedAt === undefined)
     )
       drafts.push(result);

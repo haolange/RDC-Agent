@@ -7,8 +7,15 @@ import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTo
 import { createInvestigationTools } from '../../investigation/InvestigationTools';
 import { RDC_PROBE_TOOL_SPEC } from '../orchestration/RdcProbeTool';
 import { RuntimeToolAssembly } from '../orchestration/RuntimeToolAssembly';
-import { RUNTIME_CONTEXT_TOOL_SPEC } from '../orchestration/TurnControlTools';
-import { createAskUserTool } from '../orchestration/WorkbenchTools';
+import { createTurnCompletionTool, RUNTIME_CONTEXT_TOOL_SPEC } from '../orchestration/TurnControlTools';
+import {
+  createAskUserTool,
+  createMcpCatalogTool,
+  createMemoryReadTool,
+  createMemorySearchTool,
+  createSkillReadTool,
+  createSkillsCatalogTool,
+} from '../orchestration/WorkbenchTools';
 import { MCP_TOOL_SPEC } from './MCPManager';
 import {
   countSubagentDispatches,
@@ -51,7 +58,6 @@ describe('toolConcurrency', () => {
       ['task_create', createTaskCreateTool({} as never).spec],
       ['task_update', createTaskUpdateTool({} as never).spec],
       ['task_stop', createTaskStopTool({} as never).spec],
-      ['runtime_context', RUNTIME_CONTEXT_TOOL_SPEC],
       ['rdc_probe', RDC_PROBE_TOOL_SPEC],
       ['ask_user', createAskUserTool('general').spec],
       ['plan_artifact', assembly.createPlanArtifactTool('session').spec],
@@ -66,6 +72,26 @@ describe('toolConcurrency', () => {
       expect(declared, name).toBeDefined();
       expect(isConcurrencySafeSpec(declared), name).toBe(false);
     }
+  });
+
+  it('marks read-only context, memory, skill and catalog tools as shared and turn_complete as orchestration-serial', () => {
+    const shared: Array<[string, AgentToolSpec]> = [
+      ['runtime_context', RUNTIME_CONTEXT_TOOL_SPEC],
+      ['memory_search', createMemorySearchTool({} as never).spec],
+      ['memory_read', createMemoryReadTool({} as never).spec],
+      ['skills', createSkillsCatalogTool('general').spec],
+      ['skill_read', createSkillReadTool('general').spec],
+      ['mcp', createMcpCatalogTool({} as never).spec],
+    ];
+    for (const [name, declared] of shared) {
+      expect(isConcurrencySafeSpec(declared), name).toBe(true);
+      expect(resourceClaimOf(declared), name).toBe('shared');
+    }
+
+    const turnComplete = createTurnCompletionTool().spec;
+    expect(turnComplete.concurrency).toBe('orchestration-serial');
+    expect(isConcurrencySafeSpec(turnComplete)).toBe(false);
+    expect(resourceClaimOf(turnComplete)).toBe('none');
   });
 
   it('counts only calls whose tool declares a subagent dispatch', () => {

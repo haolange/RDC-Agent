@@ -3,7 +3,6 @@ import { conversationTurnIds } from '@shared/conversation/conversationTurnIds';
 import { useConversationStore } from '../../stores/conversationStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useSessionRecordStore } from '../../stores/sessionRecordStore';
-import { useSessionProjectionStore } from '../../stores/sessionProjectionStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { applyConversationTurnResult } from '../../stores/conversationSendHelpers';
 import type { ConversationTurnResult } from '@shared/types/conversation';
@@ -84,7 +83,6 @@ describe('applyConversationTurnResult session isolation', () => {
   beforeEach(() => {
     useConversationStore.getState().reset();
     useWorkflowStore.getState().reset();
-    useSessionProjectionStore.getState().reset();
     useSessionRecordStore.getState().reset();
     useProjectStore.setState({ rightRailTarget: 'project', currentSessionId: 'session-a' });
   });
@@ -139,7 +137,9 @@ describe('applyConversationTurnResult session isolation', () => {
 
     expect(useConversationStore.getState().conversationMessages).toHaveLength(0);
     expect(
-      useSessionProjectionStore.getState().bySessionId['session-a']?.allMessages.some((m) => m.id === 'assistant-1'),
+      useConversationStore
+        .getState()
+        .bySessionId['session-a']?.allConversationMessages.some((m) => m.id === 'assistant-1'),
     ).toBe(true);
     expect(useProjectStore.getState().rightRailTarget).toBe('project');
   });
@@ -171,7 +171,7 @@ describe('applyConversationTurnResult session isolation', () => {
     expect(projectList).not.toHaveBeenCalled();
     expect(useProjectStore.getState().currentProject?.projectId).toBe('project-2');
     expect(useConversationStore.getState().conversationMessages).toHaveLength(0);
-    expect(useSessionProjectionStore.getState().bySessionId['session-a']?.allMessages).toHaveLength(2);
+    expect(useConversationStore.getState().bySessionId['session-a']?.allConversationMessages).toHaveLength(2);
   });
 
   it('still applies the first turn when its own project has no selected session', async () => {

@@ -206,7 +206,8 @@ export class TaskRegistryCore {
       if (missing.length)
         throw new TaskCompletionUnavailable(`Task result is missing requirements: ${missing.join(', ')}`);
       await this.assertCompletionClosure(task, visiting);
-      if (this.options.validateResultRef && !(await this.options.validateResultRef(task, effective)))
+      const validateResultRef = this.options.validateResultRef ?? this.store.validateResultRef;
+      if (validateResultRef && !(await validateResultRef(task, effective)))
         throw new TaskCompletionUnavailable(INVALID_RESULT_REFERENCE);
     } finally {
       visiting.delete(task.id);
@@ -219,7 +220,7 @@ export class TaskRegistryCore {
    * The review itself is complete when it has checked its scope, open Challenges included.
    */
   protected async assertResultUnchallenged(task: TaskRecord, result?: TaskCompletionResult): Promise<void> {
-    const check = this.options.openChallengesForResult;
+    const check = this.options.openChallengesForResult ?? this.store.openChallengesForResult;
     if (!check || task.status === 'completed' || task.executionRequirements?.independentOfTaskIds.length) return;
     const effective =
       result ??
@@ -276,7 +277,7 @@ export class TaskRegistryCore {
   }
   protected async canContinueInvalidatedTask(task: TaskRecord): Promise<boolean> {
     if (await canReexecuteInvalidatedTask(task, this.store)) return true;
-    if (task.status !== 'blocked') return false;
+    if (task.status !== 'blocked' && task.status !== 'partial') return false;
     const executions = await this.store.listExecutions(task.id);
     const previous = executions.filter((execution) => execution.status === 'completed').at(-1);
     return previous

@@ -44,6 +44,7 @@ export interface AgentPermissionDecision {
   recheckHostFacts?: () => void;
   rdcOverwriteFiles?: ToolExecutionContext['rdcOverwriteFiles'];
   rdcProtectedPaths?: readonly string[];
+  rdcAuthorized?: ToolExecutionContext['rdcAuthorized'];
 }
 
 export type RdcShellBaseline = (
@@ -478,51 +479,24 @@ export class AgentPermissionPolicyService {
       return denied('Custom policy denied this command prefix (word-boundary match).');
     }
 
-    const configuredReadableRoots = customRules.readableRoots.map(resolveConfiguredRoot);
     const configuredWritableRoots = customRules.writableRoots.map(resolveConfiguredRoot);
     const sessionAttachmentsRoot = input.sessionAttachmentsRoot ? path.resolve(input.sessionAttachmentsRoot) : null;
     const knowledgeReadRoots =
       input.tool.spec.knowledgeRoots === 'read-access'
         ? (input.knowledgeReadRoots ?? []).map((root) => path.resolve(root))
         : [];
-    const readRoots = [...configuredReadableRoots, ...(sessionAttachmentsRoot ? [sessionAttachmentsRoot] : [])];
+    const readRoots = [
+      ...customRules.readableRoots.map(resolveConfiguredRoot),
+      ...(sessionAttachmentsRoot ? [sessionAttachmentsRoot] : []),
+    ];
 
-    if (declaresReads(input.tool) && writes.length === 0 && !input.tool.effects?.writes?.length) {
-      if (!workspaceRoot && reads.length === 0) {
-        return request(
-          mode,
-          `No project is open, so "${input.toolCall.name}" has no workspace to read within.`,
-          'medium',
-        );
-      }
-      const targets = reads.map((target) => resolveToolTarget(target, workspaceRoot));
-      const externalTargets = targets.filter((target) => !isInsideWorkspace(target, workspaceRoot));
-      if (externalTargets.length === 0) {
-        return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
-      }
-      const allowedTargets = externalTargets.filter(
-        (target) =>
-          readRoots.some((root) => isWithinRoot(target, root)) ||
-          knowledgeReadRoots.some((root) => isWithinRootAllowingAliases(target, root)),
-      );
-      if (allowedTargets.length === externalTargets.length) {
-        const matchingKnowledgeRoots = knowledgeReadRoots.filter((root) =>
-          externalTargets.some((target) => isWithinRootAllowingAliases(target, root)),
-        );
-        return {
-          action: 'allow',
-          risk: 'low',
-          temporaryPathRoots: [...new Set([...allowedTargets, ...matchingKnowledgeRoots])],
-        };
-      }
-      return request(
-        mode,
-        workspaceRoot
-          ? `Read access is outside the workspace: ${externalTargets.join(', ')}`
-          : `No project is open; reading requires approval: ${externalTargets.join(', ')}`,
-        'medium',
-        externalTargets,
-      );
+    if (
+      declaresReads(input.tool) &&
+      writes.length === 0 &&
+      !input.tool.effects?.writes?.length &&
+      !toolMayRequireApproval(input.tool)
+    ) {
+      return this.evaluateReadBaseline(input, mode, workspaceRoot, reads, readRoots, knowledgeReadRoots);
     }
 
     if (commandArgument)
@@ -578,6 +552,51 @@ export class AgentPermissionPolicyService {
       return request(mode, `Tool "${input.toolCall.name}" requires authorization for its declared effects.`, 'medium');
 
     return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
+  }
+
+  private evaluateReadBaseline(
+    input: AgentPermissionDecisionInput,
+    mode: AgentPermissionMode,
+    workspaceRoot: string | null,
+    reads: readonly string[],
+    readRoots: readonly string[],
+    knowledgeReadRoots: readonly string[],
+  ): AgentPermissionDecision {
+    if (!workspaceRoot && reads.length === 0) {
+      return request(
+        mode,
+        `No project is open, so "${input.toolCall.name}" has no workspace to read within.`,
+        'medium',
+      );
+    }
+    const targets = reads.map((target) => resolveToolTarget(target, workspaceRoot));
+    const externalTargets = targets.filter((target) => !isInsideWorkspace(target, workspaceRoot));
+    if (externalTargets.length === 0) {
+      return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
+    }
+    const allowedTargets = externalTargets.filter(
+      (target) =>
+        readRoots.some((root) => isWithinRoot(target, root)) ||
+        knowledgeReadRoots.some((root) => isWithinRootAllowingAliases(target, root)),
+    );
+    if (allowedTargets.length === externalTargets.length) {
+      const matchingKnowledgeRoots = knowledgeReadRoots.filter((root) =>
+        externalTargets.some((target) => isWithinRootAllowingAliases(target, root)),
+      );
+      return {
+        action: 'allow',
+        risk: 'low',
+        temporaryPathRoots: [...new Set([...allowedTargets, ...matchingKnowledgeRoots])],
+      };
+    }
+    return request(
+      mode,
+      workspaceRoot
+        ? `Read access is outside the workspace: ${externalTargets.join(', ')}`
+        : `No project is open; reading requires approval: ${externalTargets.join(', ')}`,
+      'medium',
+      externalTargets,
+    );
   }
 }
 

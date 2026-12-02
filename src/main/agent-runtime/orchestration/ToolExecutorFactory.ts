@@ -24,7 +24,7 @@ import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { reserveDispatchBudget } from './TurnCoordinator';
 import { normalizeToolName } from './RuntimeToolPolicy';
-import { extractDeferredToolNamesFromToolSearchDetails } from './deferredTools';
+import { extractDeferredToolNamesFromToolSearchDetails, isMcpPrefixedToolName } from './deferredTools';
 import { flushPolicyBudgetObservers } from './DelegationBudget';
 import { executePlanArtifact, type PlanArtifactToolCall } from './PlanArtifactSubmission';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
@@ -130,7 +130,7 @@ export class ToolExecutorFactory {
       isConcurrencySafe: (toolCall: ToolCall) => isConcurrencySafeSpec(specOf(toolCall.name)),
       reserveDispatchBudget: (toolCalls: ToolCall[]) => {
         const cost = {
-          toolCalls: toolCalls.length,
+          toolCalls: toolCalls.filter((call) => specOf(call.name)?.exemptFromToolCallBudget !== true).length,
           subagents: countSubagentDispatches(toolCalls.map((call) => specOf(call.name))),
         };
         const reserved = reserveDispatchBudget(runtimeContext?.policyBudget, cost);
@@ -155,18 +155,20 @@ export class ToolExecutorFactory {
   ): ToolExecutorScope {
     const plan = runtimeContext?.effectivePlan;
     const effectiveToolAllowlist = plan ? [...plan.toolAllowlist] : toolAllowlist;
-    const tools = this.deps.tools.resolveRuntimeTools(
-      agentId,
-      // Match the prepared schemas, including the tool_search closure. Building
-      // from the broader profile list advertises tools the frozen Skill forbids.
-      [...(plan?.skillIntersection ?? effectiveToolAllowlist)],
-      sessionId,
-      this.deps.activeTurns.getActiveTurn(sessionId),
-      runtimeContext?.projectId ?? plan?.projectId,
-      runtimeContext?.projectRootPath ?? plan?.projectRootPath,
-      runtimeContext?.mcpPoolKey ?? null,
-      { excludeRdcLeaseTools: plan?.excludeRdcLeaseTools === true, excludeSubagent: plan?.excludeSubagent === true },
-    ).toolMap;
+    const tools =
+      runtimeContext?.resolvedTools ??
+      this.deps.tools.resolveRuntimeTools(
+        agentId,
+        // Match the prepared schemas, including the tool_search closure. Building
+        // from the broader profile list advertises tools the frozen Skill forbids.
+        [...(plan?.skillIntersection ?? effectiveToolAllowlist)],
+        sessionId,
+        this.deps.activeTurns.getActiveTurn(sessionId),
+        runtimeContext?.projectId ?? plan?.projectId,
+        runtimeContext?.projectRootPath ?? plan?.projectRootPath,
+        runtimeContext?.mcpPoolKey ?? null,
+        { excludeRdcLeaseTools: plan?.excludeRdcLeaseTools === true, excludeSubagent: plan?.excludeSubagent === true },
+      ).toolMap;
     // Skill allowed-tools 收窄集（DESIGN Skills 条款：只收窄、不扩展）。
     // 多 skill：allowedTools = ∩(skill_i) ∩ runtimeAllowlist（空声明不参与）。
     return {
@@ -195,7 +197,7 @@ export class ToolExecutorFactory {
     const admitted = admitToolCall(this.deps, scope, toolCall, denyTool);
     if (!admitted.ok) return admitted.result;
     const tool = admitted.value;
-    const exhaustedLimit = reserveCallBudget(scope, toolCall);
+    const exhaustedLimit = reserveCallBudget(scope, toolCall, tool);
     if (exhaustedLimit) return this.createPolicyLimitToolResult(toolCall, agentId, exhaustedLimit);
     await flushPolicyBudgetObservers(runtimeContext?.policyBudget);
     const validated = validateToolArguments(tool, toolCall);
@@ -278,6 +280,38 @@ export class ToolExecutorFactory {
     };
   }
 
+  private async runBeforeCallHooks(
+    scope: ToolExecutorScope,
+    toolCall: ToolCallContent,
+    validatedArgs: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const beforeHooks = await this.triggerRuntimeHooks(
+      'tool.before-call',
+      scope.agentId,
+      scope.runtimeContext,
+      {
+        toolName: toolCall.name,
+        toolCallId: toolCall.id,
+        arguments: structuredClone(validatedArgs),
+      },
+      signal,
+    );
+    if (!beforeHooks.allowed) {
+      throw new ToolPermissionDenied(
+        `A blocking lifecycle hook denied this tool call: ${beforeHooks.reason ?? 'reason unavailable'}`,
+      );
+    }
+  }
+
+  private resolveExecutionResourceKey(scope: ToolExecutorScope, toolCallName: string): string {
+    const projectRootPath = scope.runtimeContext?.projectRootPath ?? scope.plan?.projectRootPath ?? null;
+    const ownerSessionId = rootScopeId(scope.runtimeContext?.sessionId ?? scope.sessionId ?? 'ephemeral');
+    return isMcpPrefixedToolName(toolCallName) && scope.runtimeContext?.mcpPoolKey
+      ? `mcp::${scope.runtimeContext.mcpPoolKey}`
+      : toolResourceKey(projectRootPath, ownerSessionId);
+  }
+
   /** Final permission admission, resource claim, the tool effect, lifecycle hooks and result presentation. */
   private async executeToolEffect(
     scope: ToolExecutorScope,
@@ -311,18 +345,6 @@ export class ToolExecutorFactory {
       };
       if (!permissionConstraints)
         return denyTool('PERMISSION_CONSTRAINTS_MISSING: a prepared runtime plan is required.');
-      const beforeExecute = async () => {
-        const beforeHooks = await this.triggerRuntimeHooks('tool.before-call', agentId, runtimeContext, {
-          toolName: toolCall.name,
-          toolCallId: toolCall.id,
-          arguments: structuredClone(validatedArgs),
-        });
-        if (!beforeHooks.allowed) {
-          throw new ToolPermissionDenied(
-            `A blocking lifecycle hook denied this tool call: ${beforeHooks.reason ?? 'reason unavailable'}`,
-          );
-        }
-      };
       const injectKnowledgeRoots = tool.spec.knowledgeRoots === 'read-access';
       const executeEffect = (permissionDecision: AgentPermissionDecision, permissionState: RuntimePermissionState) =>
         withProcessExecutionOwner(runtimeContext?.sessionId ?? sessionId, () =>
@@ -331,6 +353,7 @@ export class ToolExecutorFactory {
               ...toolContext,
               rdcOverwriteFiles: permissionDecision.rdcOverwriteFiles,
               rdcProtectedPaths: permissionDecision.rdcProtectedPaths,
+              rdcAuthorized: permissionDecision.rdcAuthorized,
             },
             [...permissionDecision.temporaryPathRoots, ...(injectKnowledgeRoots ? knowledgeReadRoots : [])],
             (scopedContext) => {
@@ -341,13 +364,9 @@ export class ToolExecutorFactory {
           ),
         );
       // Unsafe effects from parent and detached children share the same
-      // session/project gate. Orchestration calls take no claim; locking a
+      // session/project/pool gate. Orchestration calls take no claim; locking a
       // dispatcher here would deadlock while awaiting child effects.
-      const ownerSessionId = rootScopeId(runtimeContext?.sessionId ?? sessionId ?? 'ephemeral');
-      // Project files/shell state are shared across sessions; use the
-      // canonical project root when available and fall back to session
-      // ownership only for ephemeral/no-project execution.
-      const resourceKey = toolResourceKey(projectRootPath, ownerSessionId);
+      const resourceKey = this.resolveExecutionResourceKey(scope, toolCall.name);
       const admissionTurn = this.deps.activeTurns.getActiveTurn(executorSessionId);
       const admissionGeneration = admissionTurn?.generation;
       const argumentIdentity = JSON.stringify(validatedArgs);
@@ -361,7 +380,7 @@ export class ToolExecutorFactory {
       };
       const result = await executeWithPermissionAdmission({
         signal,
-        beforeExecute,
+        beforeExecute: () => this.runBeforeCallHooks(scope, toolCall, validatedArgs, signal),
         assertLive,
         authorize: (snapshot, approvalSignal) =>
           authorizeToolPermission(
@@ -492,16 +511,19 @@ export class ToolExecutorFactory {
     agentId: AgentRole,
     runtimeContext: ToolExecutorRuntimeContext | undefined,
     payload: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<{ allowed: boolean; reason?: string }> {
     const projectRoot = runtimeContext?.projectRootPath ?? undefined;
+    const toolName = typeof payload.toolName === 'string' ? payload.toolName : undefined;
     hookEngine.load(appPathService.getUserRdcPaths().hooksPath, projectRoot ?? undefined);
+    if (!hookEngine.hasMatchingHooks(event, agentId, toolName)) return { allowed: true };
     const results = await toolResourceArbiter
-      .runExclusive(toolResourceKey(projectRoot, runtimeContext?.sessionId ?? 'ephemeral'), undefined, () =>
+      .runExclusive(toolResourceKey(projectRoot, runtimeContext?.sessionId ?? 'ephemeral'), signal, () =>
         withProcessExecutionOwner(runtimeContext?.sessionId, () =>
           hookEngine.trigger(event, {
             event,
             agentId,
-            toolName: typeof payload.toolName === 'string' ? payload.toolName : undefined,
+            toolName,
             sessionId: runtimeContext?.sessionId ?? undefined,
             projectRoot: projectRoot ?? undefined,
             payload,
@@ -509,9 +531,16 @@ export class ToolExecutorFactory {
         ),
       )
       .catch(() => null);
-    // A quarantined process prevents further hook effects; the original tool
+    // A quarantined or aborted process prevents further hook effects; the original tool
     // result must still reach the caller without waiting for an unknown exit.
-    if (!results) return { allowed: false, reason: 'Hook process state could not be confirmed' };
+    if (!results) {
+      return {
+        allowed: false,
+        reason: signal?.aborted
+          ? 'Tool call cancelled while waiting for hook.'
+          : 'Hook process state could not be confirmed',
+      };
+    }
     for (const result of results) {
       if (!runtimeContext?.eventContext || !runtimeContext.onEvent) continue;
       runtimeContext.onEvent(

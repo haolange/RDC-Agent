@@ -251,7 +251,7 @@ export async function canContinueReviewedSource(task: TaskRecord, store: TaskSto
   if ((await store.loadExecution(task.currentExecutionId))?.status !== 'completed') return false;
   for (const review of await store.listTasks()) {
     if (
-      !['completed', 'blocked'].includes(review.status) ||
+      !['completed', 'partial', 'blocked'].includes(review.status) ||
       !review.currentExecutionId ||
       !review.executionRequirements?.independentOfTaskIds.includes(task.id)
     )

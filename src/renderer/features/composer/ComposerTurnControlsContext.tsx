@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { TurnControlsReaderContext } from '../../hooks/turnControlsReaderContext';
 import { useTurnControls } from './useTurnControls';
 import type { SessionRecord } from '@shared/types/session';
 
@@ -15,7 +16,11 @@ export function ComposerTurnControlsProvider({
   children: ReactNode;
 }) {
   const controls = useTurnControls(agentId, currentSession);
-  return <Context.Provider value={controls}>{children}</Context.Provider>;
+  return (
+    <TurnControlsReaderContext.Provider value={controls.getTurnControls}>
+      <Context.Provider value={controls}>{children}</Context.Provider>
+    </TurnControlsReaderContext.Provider>
+  );
 }
 
 export function useComposerTurnControls() {

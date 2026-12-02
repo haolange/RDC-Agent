@@ -105,6 +105,8 @@ export function matchShellFileToolBypass(
         const args = segment.slice(first + 1).map((token) => token.value);
         if (
           name === 'rdc-tool' ||
+          name === 'renderdoccmd' ||
+          name === 'qrenderdoc' ||
           name.startsWith('rdx') ||
           ((name === 'py' || /^python(?:\d+(?:\.\d+)*)?$/.test(name)) &&
             (args.some((arg) => /(?:^|[/\\])run_cli\.py$/i.test(arg)) ||

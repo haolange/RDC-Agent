@@ -8,7 +8,6 @@ import {
   exclusiveWorld,
   hypothesisClaim,
   observedClaim,
-  projectClaim,
   recordedExperiment,
   sampleCheckpoint,
   sampleChallenge,
@@ -106,7 +105,7 @@ describe('missionCompletionContract', () => {
     expect(enforceMissionTurnCompletion(earlyNextCycle)).toBeUndefined();
     expect(() => enforceMissionTurnReadiness(input)).toThrow(/investigation_write/);
     expect(() =>
-      writeDraft(service, 'report', sampleReport({ mission: 'analyzer', claims: [] }), {
+      writeDraft(service, 'report', sampleReport({ mission: 'analyzer', claimIds: [] }), {
         mission: 'analyzer',
         artifactId: 'not/an-opaque-id',
       }),
@@ -114,7 +113,7 @@ describe('missionCompletionContract', () => {
     expect(() => enforceMissionTurnCompletion({ ...input, evidenceRefs: [reportRef(evidence)] })).toThrow(
       /draft report/,
     );
-    const report = writeDraft(service, 'report', sampleReport({ mission: 'analyzer', claims: [] }), {
+    const report = writeDraft(service, 'report', sampleReport({ mission: 'analyzer', claimIds: [] }), {
       mission: 'analyzer',
     });
     const refs = { ...input, evidenceRefs: [reportRef(report)] };
@@ -131,7 +130,7 @@ describe('missionCompletionContract', () => {
       'report',
       sampleReport({
         mission: 'analyzer',
-        claims: [],
+        claimIds: [],
         reportContract: sampleReportContract([evidence.manifest.artifactId], {
           status: 'partial',
           verification: 'The producer was independently checked. The consumer remains unknown.',
@@ -149,14 +148,16 @@ describe('missionCompletionContract', () => {
   it('binds the exact declared report without requiring internal identifiers in the answer', () => {
     const { resolver, service } = createInvestigationHarness();
     seedCheckpoint(service, 'analyzer');
-    writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
+      mission: 'analyzer',
+    });
     const source = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-declared-report'), {
       mission: 'analyzer',
     });
     const report = writeReadyReport(service, {
       mission: 'analyzer',
       source,
-      claims: [projectClaim(source.record as never, 'claim-declared-report-projection')],
+      claimIds: ['claim-declared-report'],
     });
     const input = {
       profileId: 'general',
@@ -165,6 +166,7 @@ describe('missionCompletionContract', () => {
       sessionId: SESSION_ID,
       disposition: 'completed' as const,
       evidenceRefs: [{ uri: report.contentUri, hash: report.contentHash }],
+      independentReviews: [[reportRef(source), reportRef(ev)]],
       finalAnswerText: 'The analysis is complete. [Read the report](report.md).',
       service,
     };
@@ -220,7 +222,7 @@ describe('missionCompletionContract', () => {
     const report = writeReadyReport(service, {
       mission: 'debugger',
       source: claim,
-      claims: [projectClaim(claim.record as never, 'claim-readiness-proj')],
+      claimIds: [(claim.record as ClaimRecord).claimId],
     });
     expect(() => enforceMissionTurnReadiness(input)).toThrow(/evidenceRefs/);
     expect(() => enforceMissionTurnReadiness({ ...input, evidenceRefs: [reportRef(report)] })).toThrow(
@@ -355,7 +357,7 @@ describe('missionCompletionContract', () => {
     const report = writeReadyReport(service, {
       mission,
       source: claim,
-      claims: [projectClaim(claim.record as never, `claim-${mission}-proj`)],
+      claimIds: [`claim-${mission}`],
     });
     const finalAnswer = `See ${report.manifest.artifactId} ${report.contentHash}`;
     expect(() =>
@@ -390,7 +392,7 @@ describe('missionCompletionContract', () => {
     const report = writeReadyReport(service, {
       mission,
       source: claim,
-      claims: extras.claims,
+      claimIds: extras.claimIds,
       evidenceIds: extras.evidenceIds,
       experimentIds: extras.experimentIds,
     });
@@ -444,7 +446,7 @@ describe('missionCompletionContract', () => {
     const report = writeReadyReport(service, {
       mission: 'debugger',
       source: claim,
-      claims: [projectClaim(claim.record as never, 'claim-status-pending')],
+      claimIds: ['claim-debugger'],
       reportContract: sampleReportContract([claim.manifest.artifactId], { status: 'Pending' }),
     });
     expect(() =>
@@ -474,14 +476,16 @@ describe('missionCompletionContract', () => {
   it('allows an appropriately scoped Analyzer report without inventing other explanation layers', () => {
     const { resolver, service } = createInvestigationHarness();
     seedCheckpoint(service, 'analyzer');
-    writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
+      mission: 'analyzer',
+    });
     const observed = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-analyzer-obs'), {
       mission: 'analyzer',
     });
     const report = writeReadyReport(service, {
       mission: 'analyzer',
       source: observed,
-      claims: [projectClaim(observed.record as never, 'claim-analyzer-obs-proj')],
+      claimIds: ['claim-analyzer-obs'],
     });
     expect(() =>
       assertMissionTurnCompletion({
@@ -491,6 +495,7 @@ describe('missionCompletionContract', () => {
         sessionId: SESSION_ID,
         finalAnswerText: `${report.manifest.artifactId} ${report.contentHash}`,
         evidenceRefs: [reportRef(report)],
+        independentReviews: [[reportRef(observed), reportRef(ev)]],
         service,
       }),
     ).not.toThrow();
@@ -515,7 +520,7 @@ describe('missionCompletionContract', () => {
       const report = writeReadyReport(service, {
         mission: 'debugger',
         source,
-        claims: [projectClaim(source.record as never, 'projected-conclusion')],
+        claimIds: [(source.record as ClaimRecord).claimId],
         experimentIds,
       });
       const input = {
@@ -561,14 +566,14 @@ describe('missionCompletionContract', () => {
     const { service, resolver } = createInvestigationHarness();
     seedCheckpoint(service, 'debugger');
     const { claim, experimentIds, independentReviews } = seedMissionMethod(service, resolver, 'debugger');
-    const claims = [projectClaim(claim.record as never, 'claim-multiple-reports')];
+    const claimIds = [(claim.record as ClaimRecord).claimId];
     const pending = writeReadyReport(service, {
       mission: 'debugger',
       source: claim,
-      claims,
+      claimIds,
       reportContract: sampleReportContract([claim.manifest.artifactId], { status: 'Pending' }),
     });
-    const complete = writeReadyReport(service, { mission: 'debugger', source: claim, claims, experimentIds });
+    const complete = writeReadyReport(service, { mission: 'debugger', source: claim, claimIds, experimentIds });
     const input = {
       profileId: 'debugger',
       completionContract: 'investigation-report' as const,
@@ -599,7 +604,7 @@ describe('missionCompletionContract', () => {
     const source = hypothesisClaim('ws-baseline', 'claim-lookup');
     const record = sampleReport({
       mission: 'debugger',
-      claims: [projectClaim(source, 'claim-lookup-projected')],
+      claimIds: [source.claimId],
       reportContract: sampleReportContract(['source-artifact']),
     });
     const lookup = {
@@ -651,11 +656,11 @@ describe('missionCompletionContract', () => {
   it('accepts a reviewed effect when an experiment misses its prediction and requires review of the same evidence', () => {
     const { service, resolver } = createInvestigationHarness();
     seedCheckpoint(service, 'debugger');
-    const { claims, experimentIds, independentReviews } = seedMissionMethod(service, resolver, 'debugger', {
+    const { claimIds, experimentIds, independentReviews } = seedMissionMethod(service, resolver, 'debugger', {
       summary: 'The replacement changed the target and the control. The predicted target-only fix failed.',
       accepted: false,
     });
-    const report = sampleReport({ mission: 'debugger', claims, experimentIds });
+    const report = sampleReport({ mission: 'debugger', claimIds, experimentIds });
     const [source, experiment, baseline, variant] = independentReviews[0];
     expect(debuggerCompletionGap(report, service, SESSION_ID, independentReviews)).toBeUndefined();
     expect(
@@ -674,6 +679,115 @@ describe('missionCompletionContract', () => {
     );
   });
 
+  it('allows observed_evidence debugger completion with verified independent reads while keeping S-CAUSAL-01 strict', () => {
+    const { service, resolver } = createInvestigationHarness();
+    seedCheckpoint(service, 'debugger');
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver), 'ev-loc'), {
+      mission: 'debugger',
+    });
+    const obs = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-loc', ['ev-loc']), {
+      mission: 'debugger',
+    });
+    const hyp = writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-loc-hyp'), {
+      mission: 'debugger',
+    });
+    const report = writeReadyReport(service, {
+      mission: 'debugger',
+      source: obs,
+      claimIds: ['claim-loc'],
+      evidenceIds: ['ev-loc'],
+    });
+    const base = {
+      profileId: 'general',
+      completionContract: 'investigation-report' as const,
+      investigationMission: 'debugger' as const,
+      verificationTarget: 'observed_evidence' as const,
+      sessionId: SESSION_ID,
+      disposition: 'completed' as const,
+      evidenceRefs: [reportRef(report)],
+      finalAnswerText: 'Localized the failing binding cleanly.',
+      service,
+    };
+    expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [] })).toThrow(/Independent verifier/);
+    expect(() =>
+      assertMissionTurnCompletion({ ...base, independentReviews: [[reportRef(obs), reportRef(ev)]] }),
+    ).not.toThrow();
+
+    // Even when verificationTarget is observed_evidence, a report with a causal claim cannot bypass S-CAUSAL-01/receipts.
+    const hypReport = writeReadyReport(service, {
+      mission: 'debugger',
+      source: hyp,
+      claimIds: ['claim-loc-hyp'],
+    });
+    expect(() =>
+      enforceMissionTurnReadiness({
+        ...base,
+        evidenceRefs: [reportRef(hypReport)],
+        independentReviews: [[reportRef(hyp)]],
+      }),
+    ).toThrow(/non-stale observed evidence/);
+  });
+
+  it('enforces independent verifier reads symmetrically on Analyzer and Optimizer', () => {
+    const { service, resolver } = createInvestigationHarness();
+    for (const mission of ['analyzer', 'optimizer'] as const) {
+      const h = createInvestigationHarness();
+      seedCheckpoint(h.service, mission);
+      const extras = seedMissionMethod(h.service, h.resolver, mission);
+      const report = writeReadyReport(h.service, {
+        mission,
+        source: extras.claim,
+        claimIds: extras.claimIds,
+        evidenceIds: extras.evidenceIds,
+        experimentIds: extras.experimentIds,
+      });
+      expect(() =>
+        enforceMissionTurnReadiness({
+          profileId: 'general',
+          completionContract: 'investigation-report',
+          investigationMission: mission,
+          sessionId: SESSION_ID,
+          disposition: 'completed',
+          evidenceRefs: [reportRef(report)],
+          independentReviews: [],
+          service: h.service,
+        }),
+      ).toThrow(/Independent verifier/);
+    }
+    expect(service).toBeDefined();
+    expect(resolver).toBeDefined();
+  });
+
+  it('delivers a ready report under partial disposition', () => {
+    const { service, resolver } = createInvestigationHarness();
+    seedCheckpoint(service, 'debugger');
+    const claim = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-ready-partial', ['ev-p']), {
+      mission: 'debugger',
+    });
+    // Seed evidence before writing ready report
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver), 'ev-p'), {
+      mission: 'debugger',
+    });
+    expect(ev.manifest.kind).toBe('evidence');
+    const report = writeReadyReport(service, {
+      mission: 'debugger',
+      source: claim,
+      claimIds: ['claim-ready-partial'],
+    });
+    expect(
+      enforceMissionTurnCompletion({
+        profileId: 'general',
+        completionContract: 'investigation-report',
+        investigationMission: 'debugger',
+        sessionId: SESSION_ID,
+        disposition: 'partial',
+        evidenceRefs: [reportRef(report)],
+        finalAnswerText: 'Delivered ready localization report under partial budget.',
+        service,
+      }),
+    ).toEqual(reportRef(report));
+  });
+
   it('rejects an Optimizer declaration when no ready report has a qualifying experiment', { timeout: 15_000 }, () => {
     const { service } = createInvestigationHarness();
     seedCheckpoint(service, 'optimizer');
@@ -681,7 +795,7 @@ describe('missionCompletionContract', () => {
     const report = writeReadyReport(service, {
       mission: 'optimizer',
       source: claim,
-      claims: [projectClaim(claim.record as never, 'claim-optimizer-no-experiment')],
+      claimIds: ['claim-optimizer'],
     });
     expect(() =>
       enforceMissionTurnReadiness({
@@ -718,7 +832,7 @@ function seedMissionMethod(
   result?: ExperimentRecord['result'],
 ) {
   if (mission === 'analyzer') {
-    writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission });
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission });
     const observed = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-analyzer'), { mission });
     const reconstructed = writeDraft(service, 'claim', derivedStructureClaim('ws-baseline', 'claim-analyzer-recon'), {
       mission,
@@ -726,14 +840,10 @@ function seedMissionMethod(
     const authoring = writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-analyzer-auth'), { mission });
     return {
       claim: observed,
-      claims: [
-        projectClaim(observed.record as never, 'claim-analyzer-obs-proj'),
-        projectClaim(reconstructed.record as never, 'claim-analyzer-recon-proj'),
-        projectClaim(authoring.record as never, 'claim-analyzer-auth-proj'),
-      ],
+      claimIds: ['claim-analyzer', 'claim-analyzer-recon', 'claim-analyzer-auth'],
       evidenceIds: [],
       experimentIds: [],
-      independentReviews: [],
+      independentReviews: [[reportRef(observed), reportRef(reconstructed), reportRef(authoring), reportRef(ev)]],
     };
   }
   const claim = writeDraft(service, 'claim', hypothesisClaim('ws-baseline', `claim-${mission}`), { mission });
@@ -777,7 +887,7 @@ function seedMissionMethod(
   const measured = (experiment.record as ExperimentRecord).executionEvidence!;
   return {
     claim: source,
-    claims: [projectClaim(source.record as ClaimRecord, `claim-${mission}-proj`)],
+    claimIds: [(source.record as ClaimRecord).claimId],
     evidenceIds: ['ev-verify'],
     experimentIds: ['exp-method'],
     independentReviews: [

@@ -299,9 +299,10 @@ export class KnowledgeQueryService {
       hits.sort((left, right) => right.score - left.score || left.relativePath.localeCompare(right.relativePath));
       laneResults.push({ lane, hits });
       for (const hit of hits) {
-        const existing = merged.get(hit.cardId);
+        const mergeKey = `${hit.spaceId}\0${hit.cardId}`;
+        const existing = merged.get(mergeKey);
         if (!existing) {
-          merged.set(hit.cardId, hit);
+          merged.set(mergeKey, { ...hit, lanes: [...hit.lanes] });
           continue;
         }
         existing.score += hit.score;
@@ -314,11 +315,14 @@ export class KnowledgeQueryService {
     );
     const offset = request.offset ?? 0;
     const hits = request.limit === undefined ? ordered.slice(offset) : ordered.slice(offset, offset + request.limit);
-    const pageIds = new Set(hits.map((hit) => hit.cardId));
+    const pageKeys = new Set(hits.map((hit) => `${hit.spaceId}\0${hit.cardId}`));
     const { offset: _offset, limit: _limit, expectedRevision: _expectedRevision, ...semanticRequest } = request;
     return {
       hits,
-      lanes: laneResults.map((result) => ({ ...result, hits: result.hits.filter((hit) => pageIds.has(hit.cardId)) })),
+      lanes: laneResults.map((result) => ({
+        ...result,
+        hits: result.hits.filter((hit) => pageKeys.has(`${hit.spaceId}\0${hit.cardId}`)),
+      })),
       revision,
       total: ordered.length,
       ...(offset + hits.length < ordered.length ? { nextOffset: offset + hits.length } : {}),

@@ -2,8 +2,13 @@ import { createRequire } from 'module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scriptExists, scriptRead, scriptReadCssBundle } from './renderer-contract.mjs';
+import { readCssBundle } from './lib/cssRules.mjs';
 import './check-component-catalog.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const scriptExists = (relativePath) => fs.existsSync(path.join(repoRoot, relativePath));
+const scriptRead = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
+const scriptReadCssBundle = (relativePath) => readCssBundle(repoRoot, relativePath);
 
 const require = createRequire(import.meta.url);
 require('./register-ts-source.cjs');
@@ -112,7 +117,6 @@ assert(
   'dark Max rail stays translucent so the pixel field remains readable',
 );
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const composerChromeSource = scriptReadCssBundle('src/renderer/features/composer/composer-chrome.css');
 const knowledgeSidebarCss = fs.readFileSync(
   path.join(repoRoot, 'src/renderer/features/knowledge/KnowledgeCenterModal/knowledge-center-sidebar.css'),

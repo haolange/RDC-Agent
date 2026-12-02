@@ -4,8 +4,7 @@ import { useProjectStore } from '../../stores/projectStore';
 import { useRuntimePermissionStore } from '../../stores/runtimePermissionStore';
 import { acceptSessionSnapshot, receiveSessionList } from '../../stores/sessionRecordStore';
 import { useSessionStore } from '../../stores/sessionStore';
-import { applySessionSwitchHygiene } from '../../stores/sessionSwitchHygiene';
-import { hydrateLoadedSessionSurface } from '../../stores/sessionProjectionHydration';
+import { hydrateLoadedSessionSurface, switchSessionStores } from '../../stores/sessionLifecycle';
 import { readCompiledComposerRoute } from '../../lib/composerEffectiveModel';
 import { readComposerEffectiveModel } from '../../hooks/useComposerEffectiveModel';
 import { notify } from '../../stores/notificationStore';
@@ -77,7 +76,7 @@ async function loadSession(sessionId: string): Promise<void> {
 
   const opened = result.session.record;
   if (previousSessionId !== opened.sessionId) {
-    applySessionSwitchHygiene({ previousSessionId, nextSessionId: opened.sessionId });
+    switchSessionStores({ previousSessionId, nextSessionId: opened.sessionId });
   }
   acceptSessionSnapshot(result.session);
   projectStore.setCurrentSessionId(opened.sessionId);

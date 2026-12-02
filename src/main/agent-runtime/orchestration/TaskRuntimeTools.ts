@@ -8,9 +8,6 @@ import {
   taskStoreForExecutionScope,
   getDelegatedTaskScope,
 } from '../tasks';
-import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
-import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
-import { openChallengesForCitedRecords } from '../../investigation/challengeEligibility';
 import { requestSnapshotStore } from '../prompt/RequestSnapshotStore';
 import { traceProjectionRefreshService } from './TraceProjectionRefreshService';
 import { bindTaskRootBudget } from './TaskRootBudget';
@@ -29,28 +26,7 @@ export function createTaskRuntimeTools(input: {
   const isSubagent = resolvedSessionId ? isSubagentScopeId(resolvedSessionId) : false;
   const store = taskStoreForExecutionScope(resolvedSessionId, delegatedScope?.ownerSessionId, createSessionTaskStore);
   const ownerSessionId = delegatedScope?.ownerSessionId ?? resolvedSessionId;
-  const registry = new TaskRegistry(store, {
-    validateResultRef: async (_task, result) => {
-      if (!result.resultRef) return true;
-      if (!ownerSessionId || !result.resultHash) return false;
-      try {
-        const verified = sessionArtifactResolver.read(ownerSessionId, result.resultRef, {
-          expectedHash: result.resultHash,
-          limit: 1,
-        });
-        return verified.hash === result.resultHash;
-      } catch {
-        return false;
-      }
-    },
-    openChallengesForResult: async (result) =>
-      ownerSessionId
-        ? openChallengesForCitedRecords(investigationArtifactService, ownerSessionId, [
-            ...(result.resultRef ? [result.resultRef] : []),
-            ...(result.evidenceRefs ?? []).map((ref) => ref.uri),
-          ])
-        : [],
-  });
+  const registry = new TaskRegistry(store);
   registry.onTaskChange = ({ type, task, snapshot }) => {
     if (resolvedSessionId && !isSubagent) traceProjectionRefreshService.schedule(resolvedSessionId);
     const sink = input.turnHandle?.eventSink ?? input.activeTurns.getActiveTurn(resolvedSessionId)?.eventSink;

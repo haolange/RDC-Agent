@@ -11,7 +11,7 @@ import ts from 'typescript';
 import { moduleReferences, patternStoreActions } from './renderer-source-analysis.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertContractIntegrity, contractRel, requireZeroHits } from './renderer-contract.mjs';
+import { requireZeroHits } from './lib/cssRules.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -187,11 +187,9 @@ const visitRuntime = (relative) => {
     if (target) visitRuntime(target);
   }
 };
-visitRuntime(contractRel('main.mainTsx'));
-for (const key of ['shell.appShellCss', 'shell.appShellMiscCss']) {
-  if (!reachable.has(contractRel(key))) fail(`${contractRel(key)}: disconnected from renderer entry`);
+visitRuntime('src/renderer/main.tsx');
+for (const cssRel of ['src/renderer/shell/AppShell.css', 'src/renderer/shell/AppShell.misc.css']) {
+  if (!reachable.has(cssRel)) fail(`${cssRel}: disconnected from renderer entry`);
 }
-
-assertContractIntegrity(fail);
 
 requireZeroHits({ id: 'renderer-structure', hits: hitCount });

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { z, type ZodType } from 'zod';
 import { nowIso } from '@shared/utils/id';
+import { sha256Hex } from '../runtime/contentHash';
 import { runScopedStore } from '../sessions/store/RunScopedStore';
 import type { ArtifactRecord } from './artifactRecord';
 
@@ -65,12 +66,20 @@ export class ArtifactStore {
   register(sessionId: string, runId: string, record: ArtifactRecord): ArtifactRecord {
     this.assertRunBinding(sessionId, runId, record);
     const scopedPath = this.resolveArtifactPath(sessionId, runId, record.filePath);
-    const stat = fs.existsSync(scopedPath) ? fs.statSync(scopedPath) : null;
+    const stat = fs.existsSync(scopedPath) ? fs.lstatSync(scopedPath) : null;
+    if (stat?.isSymbolicLink()) {
+      throw new Error(`Artifact path must not be a symbolic link: ${record.filePath}`);
+    }
+    if (stat && !stat.isFile()) {
+      throw new Error(`Artifact path must name a regular file: ${record.filePath}`);
+    }
+    const sha256 = record.sha256 ?? (stat ? sha256Hex(fs.readFileSync(scopedPath)) : undefined);
     const now = nowIso();
     const nextRecord: ArtifactRecord = {
       ...record,
       filePath: scopedPath,
       sizeBytes: stat?.size ?? record.sizeBytes,
+      ...(sha256 ? { sha256 } : {}),
       createdAt: record.createdAt || now,
       updatedAt: now,
     };

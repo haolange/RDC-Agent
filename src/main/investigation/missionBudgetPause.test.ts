@@ -6,7 +6,7 @@ import {
   sampleCheckpoint,
   writeDraft,
 } from '../testing/investigationTestFixtures';
-import { enforceMissionTurnCompletion } from './missionCompletionContract';
+import { enforceMissionTurnCompletion, enforceMissionTurnReadiness } from './missionCompletionContract';
 
 it('requires current budget evidence and the exact Mission checkpoint for a General budget pause', () => {
   const { service, sessionPath, sessionId } = createInvestigationHarness();
@@ -27,6 +27,7 @@ it('requires current budget evidence and the exact Mission checkpoint for a Gene
     };
     const ref = { uri: checkpoint.contentUri, hash: checkpoint.contentHash };
     expect(() => enforceMissionTurnCompletion({ ...base, evidenceRefs: [ref] })).toThrow('current root limit');
+    expect(() => enforceMissionTurnReadiness({ ...base, evidenceRefs: [ref] })).toThrow('current root limit');
     expect(() =>
       enforceMissionTurnCompletion({
         ...base,
@@ -39,6 +40,13 @@ it('requires current budget evidence and the exact Mission checkpoint for a Gene
         ...base,
         evidenceRefs: [ref],
         budgetEvidence: { kind: 'provider-turns', remaining: 2, limit: 10 },
+      }),
+    ).not.toThrow();
+    expect(() =>
+      enforceMissionTurnReadiness({
+        ...base,
+        evidenceRefs: [ref],
+        budgetEvidence: { kind: 'tool-calls', consumed: 3, limit: 3 },
       }),
     ).not.toThrow();
   } finally {

@@ -34,6 +34,17 @@
   font-weight: var(--font-semibold);
 }
 
+.composer-plan-review__scope-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-left: 2px solid var(--token-border-default);
+  background: var(--token-bg-muted);
+  border-radius: var(--radius-sm);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--leading-normal);
+}
+
 .composer-plan-review__feedback {
   flex: 1;
   min-width: 0;

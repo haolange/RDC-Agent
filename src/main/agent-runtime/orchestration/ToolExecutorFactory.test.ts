@@ -79,8 +79,9 @@ vi.mock('../core/ToolValidator', () => ({
     validate: (_definition: unknown, args: Record<string, unknown> = {}) => args,
   },
 }));
-const { hookTrigger } = vi.hoisted(() => ({
+const { hookTrigger, hookHasMatch } = vi.hoisted(() => ({
   hookTrigger: vi.fn(async () => [] as Array<{ allowed: boolean; status: string }>),
+  hookHasMatch: vi.fn(() => true),
 }));
 /** Every built EffectiveRuntimePlan carries its route capability. */
 const TEST_ROUTE_CAPABILITY = { visionInputMode: 'disabled' } as const;
@@ -91,6 +92,7 @@ const approvalRequest = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('../../hooks/HookEngine', () => ({
   hookEngine: {
     load: vi.fn(),
+    hasMatchingHooks: hookHasMatch,
     trigger: hookTrigger,
     run: async () => ({ continue: true }),
   },
@@ -1219,10 +1221,10 @@ describe('ToolExecutorFactory', () => {
     const onEvent = vi.fn();
     hookTrigger.mockResolvedValueOnce([
       {
-        hookId: 'artifact-integrity',
+        hookId: 'custom-integrity',
         status: 'failed',
         allowed: false,
-        reason: 'artifact-integrity: sourceRefs[0] expectedHash must be sha256:<64 hex>',
+        reason: 'custom-integrity: sourceRefs[0] expectedHash must be sha256:<64 hex>',
       },
     ] as never);
     const factory = new ToolExecutorFactory({
@@ -1244,7 +1246,7 @@ describe('ToolExecutorFactory', () => {
     );
     expect(result).toEqual({
       allowed: false,
-      reason: 'artifact-integrity: sourceRefs[0] expectedHash must be sha256:<64 hex>',
+      reason: 'custom-integrity: sourceRefs[0] expectedHash must be sha256:<64 hex>',
     });
     expect(onEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1284,6 +1286,71 @@ describe('ToolExecutorFactory', () => {
         payload: expect.objectContaining({ code: 'hook.completed', toolCallId: 'call-a' }),
       }),
     );
+  });
+
+  it('skips resource lock acquisition and hook trigger when no loaded hook matches', async () => {
+    hookHasMatch.mockReturnValueOnce(false);
+    hookTrigger.mockClear();
+    const lockSpy = vi.spyOn(toolResourceArbiter, 'runExclusive');
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap: new Map(), definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    try {
+      await expect(
+        factory.triggerRuntimeHooks('tool.before-call', 'ask', { sessionId: 'session-fast' } as never, {
+          toolName: 'read_file',
+        }),
+      ).resolves.toEqual({ allowed: true });
+      expect(lockSpy).not.toHaveBeenCalled();
+      expect(hookTrigger).not.toHaveBeenCalled();
+    } finally {
+      lockSpy.mockRestore();
+    }
+  });
+
+  it('serializes MCP tool execution by mcp::<poolKey> rather than locking unrelated project keys', async () => {
+    hookHasMatch.mockReturnValue(false);
+    const lockSpy = vi.spyOn(toolResourceArbiter, 'runExclusive');
+    const executeMcp = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }));
+    const toolMap = new Map([
+      [
+        'mcp__docs__search',
+        {
+          name: 'mcp__docs__search',
+          description: 'mcp',
+          parameters: { type: 'object', properties: {} },
+          spec: EXCLUSIVE_SPEC,
+          execute: executeMcp,
+        },
+      ],
+    ]);
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    try {
+      const result = await preparedExecutor(factory, 'ask', ['mcp__docs__search'], 'session-mcp', {
+        mcpPoolKey: 'pool-a',
+        effectivePlan: { activatedDeferredTools: ['mcp__docs__search'] } as never,
+      }).execute({
+        type: 'toolCall',
+        id: 'mcp-1',
+        name: 'mcp__docs__search',
+        arguments: {},
+      });
+      expect(result.isError).not.toBe(true);
+      expect(lockSpy).toHaveBeenCalledWith('mcp::pool-a', undefined, expect.any(Function));
+    } finally {
+      lockSpy.mockRestore();
+      hookHasMatch.mockReturnValue(true);
+    }
   });
 
   it('activateDeferredTools no-ops without activation or tools', () => {
@@ -1544,6 +1611,7 @@ describe('ToolExecutorFactory', () => {
 
   it('enforces the frozen maxToolCalls and wall-clock policy budget before execution', async () => {
     const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }));
+    const turnCompleteExecute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'paused' }] }));
     const toolMap = new Map([
       [
         'read_file',
@@ -1553,6 +1621,16 @@ describe('ToolExecutorFactory', () => {
           parameters: { type: 'object', properties: {} },
           spec: readFileTool.spec,
           execute,
+        },
+      ],
+      [
+        'turn_complete',
+        {
+          name: 'turn_complete',
+          description: 'complete turn',
+          parameters: { type: 'object', properties: {} },
+          spec: { ...readFileTool.spec, concurrency: 'orchestration-serial' as const, exemptFromToolCallBudget: true },
+          execute: turnCompleteExecute,
         },
       ],
     ]);
@@ -1573,10 +1651,10 @@ describe('ToolExecutorFactory', () => {
       maxChildDepth: 3,
       maxWallTimeMs: 60_000,
     };
-    const executor = preparedExecutor(factory, 'ask', ['read_file'], null, {
+    const executor = preparedExecutor(factory, 'ask', ['read_file', 'turn_complete'], null, {
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['read_file'],
+        toolAllowlist: ['read_file', 'turn_complete'],
         skillIntersection: null,
         projectId: null,
         projectRootPath: null,
@@ -1585,9 +1663,17 @@ describe('ToolExecutorFactory', () => {
     });
     const first = await executor.execute({ type: 'toolCall', id: 'first', name: 'read_file', arguments: {} });
     const second = await executor.execute({ type: 'toolCall', id: 'second', name: 'read_file', arguments: {} });
+    const completeAtLimit = await executor.execute({
+      type: 'toolCall',
+      id: 'complete',
+      name: 'turn_complete',
+      arguments: {},
+    });
     expect(first.isError).not.toBe(true);
     expect(second).toMatchObject({ isError: true, details: { code: 'POLICY_LIMIT_EXCEEDED', limit: 'maxToolCalls' } });
+    expect(completeAtLimit.isError).not.toBe(true);
     expect(execute).toHaveBeenCalledOnce();
+    expect(turnCompleteExecute).toHaveBeenCalledOnce();
 
     const expired = { ...budget, toolCalls: 0, wallStartedAt: Date.now() - 100, maxWallTimeMs: 1 };
     const expiredExecutor = preparedExecutor(factory, 'ask', ['read_file'], null, {
@@ -1613,6 +1699,7 @@ describe('ToolExecutorFactory', () => {
       content: [{ type: 'text' as const, text: 'ok' }],
       details: { ok: true },
     }));
+    const turnCompleteExecute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'paused' }] }));
     const toolMap = new Map([
       [
         'read_file',
@@ -1622,6 +1709,16 @@ describe('ToolExecutorFactory', () => {
           parameters: { type: 'object', properties: {} },
           spec: readFileTool.spec,
           execute,
+        },
+      ],
+      [
+        'turn_complete',
+        {
+          name: 'turn_complete',
+          description: 'complete turn',
+          parameters: { type: 'object', properties: {} },
+          spec: { ...readFileTool.spec, concurrency: 'orchestration-serial' as const, exemptFromToolCallBudget: true },
+          execute: turnCompleteExecute,
         },
       ],
     ]);
@@ -2257,6 +2354,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
     const captureScope = { deviceId: 'device', inputIds: ['frame'], comparisonGoal: 'Locate the first change.' };
     const investigation = {
       mission: 'debugger' as const,
+      verificationTarget: 'observed_evidence' as const,
       captureScope: {
         projectId: 'project',
         deviceId: captureScope.deviceId,
@@ -2294,14 +2392,25 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             summary: ['Investigate'],
             content: 'Compare candidate explanations.',
             captureScope,
+            verificationTarget: 'observed_evidence',
           },
         },
         agentId: 'debugger',
         runtimeContext: context,
       });
       expect(result.isError, JSON.stringify(result.content)).toBe(false);
-      expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ captureScope, mission: 'debugger' }));
+      expect(prepare).toHaveBeenCalledWith(
+        expect.objectContaining({
+          captureScope,
+          mission: 'debugger',
+          verificationTarget: 'observed_evidence',
+        }),
+      );
       expect(parseInvestigationPlanContract(write.mock.calls[0][1])).toEqual(investigation);
+      expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview).toMatchObject({
+        investigationMission: 'debugger',
+        verificationTarget: 'observed_evidence',
+      });
       expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview.sections).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ heading: 'Investigation execution contract' })]),
       );

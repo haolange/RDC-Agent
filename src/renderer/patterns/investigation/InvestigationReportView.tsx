@@ -7,13 +7,16 @@ import type { ClaimRecord, InvestigationReport } from '@shared/types/renderdocIn
 const prefix = 'control.rightRail.artifacts.preview.report' as const;
 
 /** Present the finding first and keep its source references with the diagnostics. */
-export const InvestigationReportView: React.FC<{ report: InvestigationReport }> = ({ report }) => {
+export const InvestigationReportView: React.FC<{ report: InvestigationReport; resolvedClaims?: ClaimRecord[] }> = ({
+  report,
+  resolvedClaims = [],
+}) => {
   const { t } = useI18n();
   const contract = report.reportContract;
   const missing = t(`${prefix}.notRecorded`);
   const text = (value: string | undefined) => value?.trim() || missing;
   const debuggerMission = report.mission === 'debugger';
-  const scopes = report.claims.flatMap((claim) =>
+  const scopes = resolvedClaims.flatMap((claim) =>
     Object.entries(claim.scope)
       .filter(([, value]) => Boolean(value))
       .map(([key, value]) => `${key}=${value}`),
@@ -39,9 +42,9 @@ export const InvestigationReportView: React.FC<{ report: InvestigationReport }> 
       </ReportSection>
       <section>
         <h3>{t(debuggerMission ? `${prefix}.claims` : `${prefix}.claimsGeneral`)}</h3>
-        {report.claims.length ? (
+        {resolvedClaims.length ? (
           <ul className="investigation-report-claims">
-            {report.claims.map((claim) => (
+            {resolvedClaims.map((claim) => (
               <ReportClaim key={claim.claimId} claim={claim} />
             ))}
           </ul>

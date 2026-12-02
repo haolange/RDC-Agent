@@ -1,6 +1,6 @@
 import { AppError } from '@shared/errors/appError';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applySessionSwitchHygiene } from '../../../stores/sessionSwitchHygiene';
+import { activateSessionStores, switchSessionStores } from '../../../stores/sessionLifecycle';
 import { handleProjectSelectOp, loadProjectsOp, loadSessionsOp } from './projectSelectionProjectOps';
 import { handleSessionActivateOp, handleSessionCreateOp, selectSessionOp } from './projectSelectionSessionOps';
 import type { ProjectSelectionHandlerOpsContext, ProjectSelectionLoaderOpsContext } from './projectSelectionContext';
@@ -14,7 +14,6 @@ vi.mock('../../../stores/conversationStore', () => ({
     getState: () => ({ setTimeline: vi.fn(), historyLoadingSessionId: null, setHistoryLoadingSessionId: vi.fn() }),
   },
 }));
-vi.mock('../../../stores/sessionProjectionHydration', () => ({ hydrateLoadedSessionSurface: vi.fn() }));
 vi.mock('../../../stores/projectStore', () => ({
   useProjectStore: { getState: () => ({ currentProject: null, currentSessionId: null, rightRailTarget: 'project' }) },
 }));
@@ -24,11 +23,11 @@ vi.mock('../../../stores/sessionStore', () => ({
 vi.mock('../../../stores/captureStore', () => ({
   useCaptureStore: { getState: () => ({ captures: [] }) },
 }));
-vi.mock('../../../stores/sessionSwitchHygiene', () => ({
-  applySessionSwitchHygiene: vi.fn(),
-}));
-vi.mock('../../../stores/sessionProjectionStore', () => ({
-  useSessionProjectionStore: { getState: () => ({ activateSession }) },
+vi.mock('../../../stores/sessionLifecycle', () => ({
+  hydrateLoadedSessionSurface: vi.fn(),
+  switchSessionStores: vi.fn(),
+  activateSessionStores: activateSession,
+  forgetSessionStores: vi.fn(),
 }));
 
 function project(projectId: string): ProjectRecord {
@@ -50,7 +49,7 @@ function project(projectId: string): ProjectRecord {
 it.each([false, true])(
   'preserves review and handoff state on same-session revalidation (optimistic=%s)',
   async (optimistic) => {
-    vi.mocked(applySessionSwitchHygiene).mockClear();
+    vi.mocked(switchSessionStores).mockClear();
     const session = { sessionId: 'session-a', projectId: 'proj_a', agentId: 'general' } as never;
     vi.stubGlobal('window', {
       electronAPI: {
@@ -76,7 +75,7 @@ it.each([false, true])(
     } as unknown as ProjectSelectionLoaderOpsContext;
     try {
       expect(await selectSessionOp(ctx, 'session-a', optimistic ? { optimisticSession: session } : {})).toBe(true);
-      expect(applySessionSwitchHygiene).not.toHaveBeenCalled();
+      expect(switchSessionStores).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -166,14 +165,14 @@ describe('loadSessionsOp project-aware settings refresh', () => {
 
     await loadSessionsOp(ctx, project('proj_b'), { autoSelectSession: false, requestId: 1 });
 
-    expect(applySessionSwitchHygiene).toHaveBeenCalledWith({ previousSessionId: 'session-a', nextSessionId: null });
+    expect(switchSessionStores).toHaveBeenCalledWith({ previousSessionId: 'session-a', nextSessionId: null });
     expect(setCurrentSessionId).toHaveBeenCalledWith(null);
   });
 });
 
 it('clears the active session before projecting another project root', async () => {
   const order: string[] = [];
-  vi.mocked(applySessionSwitchHygiene).mockImplementation(() => {
+  vi.mocked(switchSessionStores).mockImplementation(() => {
     order.push('hygiene');
   });
   const ctx = {
@@ -199,13 +198,13 @@ it('clears the active session before projecting another project root', async () 
 
   await handleProjectSelectOp(ctx, project('proj_b'));
 
-  expect(applySessionSwitchHygiene).toHaveBeenCalledWith({ previousSessionId: 'session-a', nextSessionId: null });
+  expect(switchSessionStores).toHaveBeenCalledWith({ previousSessionId: 'session-a', nextSessionId: null });
   expect(order).toEqual(['hygiene', 'clearSession', 'setProject', 'loadSessions']);
 });
 
 it('clears the former session before projecting a session in another project', async () => {
   const order: string[] = [];
-  vi.mocked(applySessionSwitchHygiene).mockImplementation(() => {
+  vi.mocked(switchSessionStores).mockImplementation(() => {
     order.push('hygiene');
   });
   const ctx = {
@@ -239,7 +238,7 @@ it('clears the former session before projecting a session in another project', a
     vi.fn(),
   );
 
-  expect(applySessionSwitchHygiene).toHaveBeenCalledWith({
+  expect(switchSessionStores).toHaveBeenCalledWith({
     previousSessionId: 'session-a',
     nextSessionId: 'session-b',
   });
@@ -290,7 +289,7 @@ it('restores the former selection when cross-project activation is rejected', as
   });
   expect(setCurrentProject).toHaveBeenLastCalledWith(formerProject);
   expect(setCurrentSessionId).toHaveBeenLastCalledWith('session-a');
-  expect(activateSession).toHaveBeenCalledWith('session-a');
+  expect(activateSessionStores).toHaveBeenCalledWith('session-a');
   vi.unstubAllGlobals();
 });
 

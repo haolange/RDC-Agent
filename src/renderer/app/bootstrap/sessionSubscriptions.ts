@@ -5,13 +5,11 @@ import { notify } from '../../stores/notificationStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { acceptSessionSnapshot } from '../../stores/sessionRecordStore';
 import { isActiveSessionEvent, isActiveSessionScope } from '../../stores/sessionEventGate';
-import { useSessionProjectionStore } from '../../stores/sessionProjectionStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
 
 import type { ElectronAPI } from '@shared/types/electron';
 import type { EventBridgeOptions } from './eventBridgeOptions';
-const projection = () => useSessionProjectionStore.getState();
 
 /** Every session write main makes. The record store is keyed by session and keeps the newest revision, so no gate applies. */
 export function subscribeSessionRecordChanged(electronAPI: ElectronAPI) {
@@ -21,7 +19,7 @@ export function subscribeSessionRecordChanged(electronAPI: ElectronAPI) {
 export function subscribeRunUsageChanged(electronAPI: ElectronAPI) {
   return electronAPI.events.onRunUsageChanged((event) => {
     if (useProjectStore.getState().currentSessionId !== event.sessionId) {
-      projection().projectRunUsage(event.sessionId, event.payload, null);
+      useSessionStore.getState().setSessionRunUsage(event.sessionId, event.payload, null);
       return;
     }
 
@@ -29,7 +27,6 @@ export function subscribeRunUsageChanged(electronAPI: ElectronAPI) {
     const activeRunId = session.currentRun?.runId ?? null;
     if (!acceptsContextUsage(session, event.payload, activeRunId)) return;
 
-    projection().projectRunUsage(event.sessionId, event.payload, activeRunId);
     session.setCurrentRunUsage(event.payload);
   });
 }
@@ -37,7 +34,7 @@ export function subscribeRunUsageChanged(electronAPI: ElectronAPI) {
 export function subscribeTraceProjectionChanged(electronAPI: ElectronAPI) {
   return electronAPI.events.onTraceProjectionChanged((payload) => {
     if (!isActiveSessionScope(payload)) {
-      projection().projectTrace(payload.sessionId, payload.presentation);
+      useWorkflowStore.getState().setSessionTracePresentation(payload.sessionId, payload.presentation);
       return;
     }
     useWorkflowStore.getState().setTracePresentation(payload.presentation);
@@ -60,6 +57,9 @@ export function subscribeEvidenceEventAdded(electronAPI: ElectronAPI) {
 export function subscribeRunStatusChanged(electronAPI: ElectronAPI) {
   return electronAPI.events.onRunStatusChanged((payload) => {
     if (!isActiveSessionEvent(payload.sessionId)) {
+      useSessionStore
+        .getState()
+        .updateSessionRunStatus(payload.sessionId, payload.runId, payload.status, payload.stopReason);
       return;
     }
     const session = useSessionStore.getState();

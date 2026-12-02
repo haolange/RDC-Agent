@@ -84,6 +84,13 @@ function channelsFromPreload() {
 /** Window chrome the bridge does not serve; the desktop answers are fixed so both modes agree. */
 const DESKTOP_ANSWERS = { 'window:isMaximized': false };
 
+const stableArgsKey = (args) =>
+  JSON.stringify(args ?? [], (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value,
+  );
+
 /** Record: one bridge session; every renderer call goes to the real backend and its answer is kept in call order. */
 function createRecorder(bootstrapUrl) {
   const origin = new URL(bootstrapUrl).origin;
@@ -111,12 +118,13 @@ function createRecorder(bootstrapUrl) {
         body: JSON.stringify({ channel, args }),
       });
       const body = await response.json().catch(() => ({ success: false, error: `HTTP ${response.status}` }));
+      const argsKey = stableArgsKey(args);
       // A handler failure is an answer like any other: the desktop host hands the same error result to the renderer.
       const entry = body.appError
-        ? { result: { __rdcIpcError: body.appError } }
+        ? { argsKey, result: { __rdcIpcError: body.appError } }
         : body.success
-          ? { result: body.result ?? null }
-          : { error: String(body.error ?? `HTTP ${response.status}`) };
+          ? { argsKey, result: body.result ?? null }
+          : { argsKey, error: String(body.error ?? `HTTP ${response.status}`) };
       (recorded[channel] ??= []).push(entry);
       if (entry.error) throw new Error(entry.error);
       latest.answers.set(channel, entry.result);
@@ -139,14 +147,13 @@ function withTheme(value, theme, depth = 0) {
 }
 
 /**
- * Replay: the n-th call of a channel gets its n-th recorded answer; calls past the end repeat the last one. A
- * scenario's `respond` entries change one answer ({channel, call}: n-th call, default 1): `delayMs` answers late,
- * `hold` keeps the answer until a `release` step names the channel (oldest held first, or the one its `call` names,
- * so releasing call 2 before call 1 delivers a reordered pair), `error` answers with that IPC error payload and
- * `result` with that value instead of the recorded one (the state a failed write leaves behind).
+ * Replay: matches recorded entries by stable argument key (when recorded) and call order; calls past the end fail
+ * explicitly unless the scenario or entry opts into `repeatLast: true`. A scenario's `respond` entries override one
+ * answer ({channel, call}: n-th call, default 1).
  */
-function createReplayer(responses, respond, theme) {
+function createReplayer(responses, respond, theme, options = {}) {
   const calls = {};
+  const consumed = {};
   const unanswered = new Set();
   const held = [];
   const latest = { answers: new Map(), calls: new Map() };
@@ -172,7 +179,28 @@ function createReplayer(responses, respond, theme) {
       }
       calls[channel] = (calls[channel] ?? 0) + 1;
       const call = calls[channel];
-      const entry = entries[Math.min(call, entries.length) - 1];
+      const used = (consumed[channel] ??= new Set());
+      const argsKey = stableArgsKey(args);
+      let entryIndex = entries.findIndex(
+        (candidate, idx) => !used.has(idx) && candidate.argsKey !== undefined && candidate.argsKey === argsKey,
+      );
+      if (entryIndex < 0) {
+        entryIndex = entries.findIndex((_, idx) => !used.has(idx));
+      }
+      let entry;
+      if (entryIndex >= 0) {
+        used.add(entryIndex);
+        entry = entries[entryIndex];
+      } else {
+        const allowRepeat =
+          options.repeatLast === true ||
+          (Array.isArray(options.repeatChannels) && options.repeatChannels.includes(channel)) ||
+          entries.at(-1)?.repeatLast === true;
+        if (!allowRepeat) {
+          throw new Error(`VISUAL_DIFF_CALL_EXCEEDED: ${channel} (call ${call} > ${entries.length})`);
+        }
+        entry = entries.at(-1);
+      }
       const change = respond.find((item) => item.channel === channel && (item.call ?? 1) === call);
       pending += 1;
       try {
@@ -514,7 +542,10 @@ let renders = 0;
 /** One scenario in one variant: the steps under the L3 sampler, then the L1 fingerprint and the L2 bitmap. */
 async function renderVariant(scenario, variant) {
   const [theme, widthText] = variant.split('-');
-  const answerer = createReplayer(scenario.responses, scenario.respond ?? [], theme);
+  const answerer = createReplayer(scenario.responses, scenario.respond ?? [], theme, {
+    repeatLast: scenario.repeatLast,
+    repeatChannels: scenario.repeatChannels,
+  });
   const window = await openWindow({
     theme,
     width: Number(widthText),

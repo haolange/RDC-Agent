@@ -212,6 +212,14 @@ export class HookEngine {
     }));
   }
 
+  hasMatchingHooks(event: HookEvent, agentId?: string, toolName?: string): boolean {
+    const context: HookContext = { event, agentId, toolName };
+    return this.loaded.some(
+      (entry) =>
+        entry.definition.enabled && entry.definition.event === event && this.matches(entry.definition, context),
+    );
+  }
+
   trustProjectHook(projectRoot: string, hookId: string): HookTrustState {
     return this.trustHook(hookId, projectRoot);
   }

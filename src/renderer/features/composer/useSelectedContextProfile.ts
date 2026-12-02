@@ -1,13 +1,12 @@
 import { resolvedCapability } from '../../lib/capabilityResolution';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
+import { useComposerTurnControls } from './ComposerTurnControlsContext';
 import { resolveSelectedContextProfile, type SelectedContextProfile } from './selectedContextProfile';
 
 export type { SelectedContextProfile };
 
 export function useSelectedContextProfile(): SelectedContextProfile | null {
-  const capabilityState = useTurnControlsStore((state) => state.capabilityState);
-  const controls = useTurnControlsStore((state) => state.turnControls);
+  const { capabilityState, turnControls: controls } = useComposerTurnControls();
   const compactionThresholdPercent = useAppSettingsStore(
     (state) => state.settings.agentRuntime.context.compactionThresholdPercent,
   );

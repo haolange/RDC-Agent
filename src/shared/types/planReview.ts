@@ -1,5 +1,6 @@
 import type { ManifestTextTranslations } from './agentManifest';
 import type { ConversationTurnControls } from './modelCapability';
+import type { InvestigationMission, InvestigationVerificationTarget } from './renderdocInvestigation';
 import type { SessionModelOverride, SessionRecordSnapshot, SessionRevision } from './session';
 
 export type PlanReviewStatus = 'awaiting' | 'approved' | 'rejected' | 'superseded' | 'cancelled';
@@ -45,6 +46,8 @@ export interface ConversationPlanReview {
   status: PlanReviewStatus;
   decision?: PlanReviewDecision;
   handoffOptions: PlanReviewHandoffOption[];
+  investigationMission?: InvestigationMission;
+  verificationTarget?: InvestigationVerificationTarget;
 }
 
 export interface PlanReadRequest {

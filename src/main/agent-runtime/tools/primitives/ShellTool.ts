@@ -49,9 +49,17 @@ const sessionShellLocks = new Map<string, Promise<unknown>>();
 function withSessionShellLock<T>(sessionId: string | null, work: () => Promise<T>): Promise<T> {
   if (!sessionId) return work();
   const previous = sessionShellLocks.get(sessionId) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(work);
-  sessionShellLocks.set(sessionId, next);
-  return next;
+  const run = previous.catch(() => undefined).then(work);
+  const tail = run.then(
+    () => {
+      if (sessionShellLocks.get(sessionId) === tail) sessionShellLocks.delete(sessionId);
+    },
+    () => {
+      if (sessionShellLocks.get(sessionId) === tail) sessionShellLocks.delete(sessionId);
+    },
+  );
+  sessionShellLocks.set(sessionId, tail);
+  return run;
 }
 
 function resolvePersistedCwd(sessionId: string | null, projectRoot: string): string {

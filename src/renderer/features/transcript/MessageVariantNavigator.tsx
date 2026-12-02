@@ -5,7 +5,7 @@ import {
   shouldShowForkNavigatorForMessage,
 } from '@shared/conversation/conversationBranchResolver';
 import { switchConversationBranch } from '../../hooks/conversationPreview';
-import { hydrateLoadedSessionSurface } from '../../stores/sessionProjectionHydration';
+import { hydrateLoadedSessionSurface } from '../../stores/sessionLifecycle';
 import { useI18n } from '../../i18n';
 import { notify } from '../../stores/notificationStore';
 import { Chevron } from '../../ui/Chevron';

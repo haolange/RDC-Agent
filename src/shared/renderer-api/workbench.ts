@@ -42,7 +42,7 @@ export function createSessionApi(transport: RendererApiTransport): SessionApi {
     remove: (id) => transport.invoke('session:remove', id),
     open: (id) => transport.invoke('session:open', id),
     setModelOverride: (id, request) => transport.invoke('session:setModelOverride', id, request),
-    setAgentId: (id, agentId) => transport.invoke('session:setAgentId', id, agentId),
+    setAgentId: (id, agentId, clientRevision) => transport.invoke('session:setAgentId', id, agentId, clientRevision),
     applyDeclaredHandoff: (id, agent, label, expectedPlanHash) =>
       expectedPlanHash
         ? transport.invoke('session:applyDeclaredHandoff', id, agent, label, expectedPlanHash)

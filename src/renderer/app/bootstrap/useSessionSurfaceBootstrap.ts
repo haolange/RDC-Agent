@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { RevisionLanes } from '../../lib/revisionLanes';
 import { mapActionEventToTimelineEntry } from '../../services/conversationTimeline';
-import { hydrateLoadedSessionSurface } from '../../stores/sessionProjectionHydration';
+import { activateSessionStores, hydrateLoadedSessionSurface } from '../../stores/sessionLifecycle';
 import { useConversationStore } from '../../stores/conversationStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useSessionStore } from '../../stores/sessionStore';
@@ -50,9 +50,7 @@ export function useSessionSurfaceBootstrap(shellReady: boolean): void {
   useEffect(() => {
     const electronAPI = window.electronAPI;
     if (!sessionId) {
-      useConversationStore.getState().setConversationSnapshot([], null);
-      useConversationStore.getState().setTimeline([]);
-      useWorkflowStore.getState().setTracePresentation(null);
+      activateSessionStores(null);
       return;
     }
     if (!shellReady) return;

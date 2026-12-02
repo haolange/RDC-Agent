@@ -415,7 +415,7 @@ allowedTools = ∩(skill_i) ∩ runtimeAllowlist
 唯一引擎是 `HookEngine`。
 
 - 逐文件解析 `*.hook.yml`：单个文件格式不合法时只把它记入 `invalidFiles()` 并作为 Runtime overview 诊断显示，其余 hook 照常加载与分发。
-- 分发根：`resources/agent-runtime/hooks`（builtin）< `~/.rdc-agent/hooks` < `<project>/.rdc-agent/hooks`，与 `ScopedResourceResolver` 同序。
+- 分发根：`resources/agent-runtime/hooks`（builtin，默认不附带内置子进程 Hook）< `~/.rdc-agent/hooks` < `<project>/.rdc-agent/hooks`，与 `ScopedResourceResolver` 同序。
 - 每次分发（含每个工具调用）都先 `load`：hook 文件只在三个分发根的戳（`.hook.yml` 文件名及各自的修改时间与大小，`externalInput.directoryStamp`）变化后才重新解析，应用内写入或删除 hook 时 `reloadFiles` 直接失效，磁盘上的修改在下一次分发生效；无效文件诊断随解析结果保留。
 - 信任不缓存：user/project hook 的 trust 指纹（解析出的定义、引用文件、executable）与信任记录每次 `load` 照旧重算；builtin hook 按 scope 信任，不计算完整指纹。
 - Hook trust 指纹、builtin/user/project 信任规则与旧 trust 失效见 [permissions.md](permissions.md)「Hook Trust」。
@@ -492,7 +492,6 @@ RDC runtime context 仅绑定 per-session lease（`RdcRuntimeContextRegistry`）
 - `src/main/runtime/ProcessSupervisor.ts`、`src/main/lifecycle/ShutdownCoordinator.ts`
 - `src/main/agent-runtime/` — prompt、providers、permissions、tools
 - `src/main/conversation/` — Conversation、journal、Work Process 策略
-- 门禁：`pnpm run check:orchestrator-facade`（挂于 `check:architecture`）
 
 
 ## 通用 Harness 与声明续跑
@@ -624,7 +623,7 @@ subagent（mode=background） 必须绑定 Task，持久化启动状态后返回
 - 结构化 turn_complete 的 disposition、evidenceRefs 位于顶层，result 包含 summary、outputs、counterevidence、unresolved、scope、sideEffects、recoveryState，其中 summary 必填。
 - unresolved 最多 32 项，每项为 `{ gap, attempted, blocker, resumeWhen }`，四个文本字段均非空且各最多 1000 字符，blocker 取 capability／permission／budget／strategy／external／not_required，任一项不合格则整次声明被拒；`not_required` 表示不属于目标所需的工作，不满足真实阻塞要求。
 - 获批目标的 partial／blocked／budget_paused 须有 summary，且至少一项 blocker 不为 not_required。
-- `budget_paused` 另须同时满足：（1）运行时观察到当前 root 预算证据——Provider 轮次剩余 1–5（且不超过上限），或工具调用消耗已达有限上限；未观察到 root 预算上限则拒绝；（2）同一 mission 存在 ready/draft Checkpoint，其 `unresolvedFrontier` 非空，且 `evidenceRefs` 以 uri+hash 引用该 Checkpoint。
+- `budget_paused` 另须同时满足：（1）运行时经共享校验 `src/main/runtime/completionBudgetEvidence.ts` 观察到当前 root 预算证据——Provider 轮次剩余 1–5（且不超过上限），或工具调用消耗已达有限上限（`turn_complete` 本身豁免 `maxToolCalls` 额度拒绝，以便额度用尽后仍可提交停点声明）；未观察到 root 预算上限则拒绝；（2）同一 mission 存在 ready/draft Checkpoint，其 `unresolvedFrontier` 非空，且 `evidenceRefs` 以 uri+hash 引用该 Checkpoint。
 - 旧 Task 结果中的字符串项只读保留，不迁移。
 - 声明 completed 时，调查合同要求 evidenceRefs 精确指向当前 ready 报告的 contentUri 和 contentHash，并检查其完整领域合同；存储或意外错误直接上报。
 - 终答提交前重新核验同一结构化引用及报告资格，已记录的声明本身不是终态回执。
@@ -729,7 +728,7 @@ Agent 只绑定同安装捆绑 Python（按宿主布局，见 docs/architecture/
 
 主子可见工作过程共享终态收束：完成、失败和停止冻结所属 loop 与思考状态；未执行工具标为 skipped，已启动但无回执的工具明确失败，不推造成功。独立 Task 生命周期不因父执行完成而终止。模型输入包装不承担产品标题或正文的结构契约。
 
-任务依赖准入与等待投影共用 taskDependencyWait：依赖须 completed/disposition=completed，需要执行的任务还须匹配当前任务 ID、revision、currentExecutionId 的 completed 执行与结果；当前 revision 的 partial 执行若带有效结果引用（`isPartialDelivery`），同样满足依赖，下游带着它写明的不确定点继续。waitingOn 只描述 pending 的依赖等待，不转换为 blocked，不放宽准入。事件快照在已有写锁中读取任务/执行，右栏通过一致性读取获取同一对数据，不嵌套存储锁。blockedBy 表示先后依赖；正常等待不应写成 blocked。
+任务依赖准入与等待投影共用 taskDependencyWait：依赖须 completed/disposition=completed，需要执行的任务还须匹配当前任务 ID、revision、currentExecutionId 的 completed 执行与结果；当前 revision 的一等 `status: 'partial'` Task 若带有效结果引用（`isPartialDelivery`），同样满足依赖，下游带着它写明的不确定点继续。waitingOn 只描述 pending 的依赖等待，不转换为 blocked，不放宽准入。事件快照在已有写锁中读取任务/执行，右栏通过一致性读取获取同一对数据，不嵌套存储锁。blockedBy 表示先后依赖；正常等待不应写成 blocked。
 
 自动审查见 [permissions.md](permissions.md)「自动审查」；硬性 policy/user floor、Task 准入、Skill 工具交集与 owning lease 均不被准入或审核批准替代。有效 profile 的声明交接及 requiredSkillIds 必须呈现在 PromptPlan，批准后的声明变更需重新审阅，不能沿用旧 offer 改写准备合同。
 

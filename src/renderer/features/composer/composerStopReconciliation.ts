@@ -5,7 +5,6 @@ import {
   useComposerSessionContextStore,
 } from '../../stores/composerSessionContextStore';
 import { isActiveSessionEvent } from '../../stores/sessionEventGate';
-import { useSessionProjectionStore } from '../../stores/sessionProjectionStore';
 import { stopWorkTrace } from '../../lib/stopWorkTrace';
 import { ACTIVE_ASSISTANT_STATUSES, selectActiveAssistantForTurn } from './composerStopSelection';
 import type { ConversationCancelActiveTurnResult, ConversationMessage } from '@shared/types/conversation';
@@ -38,7 +37,7 @@ export async function reconcileConversationStop(options: {
       if (isActiveSessionEvent(sessionId)) {
         useConversationStore.getState().upsertConversationMessage(terminal);
       } else {
-        useSessionProjectionStore.getState().projectConversationMessage(sessionId, terminal);
+        useConversationStore.getState().upsertSessionMessages(sessionId, [terminal]);
       }
       if (turnOwnership) useComposerSessionContextStore.getState().clearActiveTurnIfOwned(turnOwnership);
       return;

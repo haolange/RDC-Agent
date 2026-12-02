@@ -4322,8 +4322,6 @@ rejected:
 completedExperiments:
   - exp-01
   - exp-02
-openChallenges:
-  - chal-02：仅重编译的对照也改变了目标读数，尚需区分重编译与变量改动的影响
 reasonForReplan: 原计划假设纹理解码失败，证据已将其排除
 currentWorldStateId: ws-restored-02
 criticalArtifactRefs:

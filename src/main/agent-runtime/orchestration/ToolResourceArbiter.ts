@@ -28,8 +28,7 @@ export class ToolResourceArbiter {
   }
 
   async runExclusive<T>(key: string, signal: AbortSignal | undefined, operation: () => Promise<T>): Promise<T> {
-    // Project paths do not prove shell/MCP effects are disjoint. Keep all unsafe effects serial.
-    return this.run(key, true, signal, () => this.run('unsafe-effects::global', true, signal, operation));
+    return this.run(key, true, signal, operation);
   }
 
   private async run<T>(

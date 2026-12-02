@@ -15,7 +15,6 @@ const rightPanel = {
       workingDirectory: '.',
       configurationPhase: 'current_turn',
       agentProfile: 'general',
-      permission: 'default',
       resources: [],
     },
     rdc: { capture: null, availableCaptures: [], runtime: {}, diagnostics: [] },

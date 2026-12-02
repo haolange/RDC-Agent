@@ -18,10 +18,10 @@
       "lines": 209
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
-      "lines": 226
+      "lines": 213
     },
     "src/main/agent-runtime/orchestration/BackgroundSubagentService.ts": {
-      "lines": 317
+      "lines": 252
     },
     "src/main/agent-runtime/orchestration/BackgroundTaskTools.ts": {
       "lines": 155
@@ -34,26 +34,19 @@
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 434,
+      "lines": 423,
       "complexity": 110
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 367,
-      "complexity": 108
-    },
-    "src/main/agent-runtime/orchestration/ToolExecutorFactory.ts": {
-      "lines": 161
+      "lines": 276,
+      "complexity": 85
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
       "lines": 156,
       "complexity": 55
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 418,
-      "complexity": 47
-    },
-    "src/main/agent-runtime/permissions/AgentPermissionPolicy.ts": {
-      "complexity": 42
+      "lines": 362
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 263
@@ -63,14 +56,14 @@
       "complexity": 81
     },
     "src/main/agent-runtime/tasks/TaskRegistry.ts": {
-      "complexity": 55
+      "complexity": 57
     },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
       "complexity": 95
     },
     "src/main/agent-runtime/tasks/TaskTools.ts": {
-      "lines": 175,
-      "complexity": 50
+      "lines": 173,
+      "complexity": 51
     },
     "src/main/agent-runtime/tools/primitives/GrepTool.ts": {
       "params": 8
@@ -113,8 +106,8 @@
       "complexity": 90
     },
     "src/main/rdc/executeRdcShell.ts": {
-      "lines": 317,
-      "complexity": 49
+      "lines": 318,
+      "complexity": 55
     },
     "src/main/rdc/RdcDevicePreparation.ts": {
       "lines": 226,
@@ -138,7 +131,8 @@
       "params": 7
     },
     "src/main/rdc/RdcValidatedEvidence.ts": {
-      "complexity": 68
+      "complexity": 69,
+      "params": 7
     },
     "src/main/rdc/RecordedRdcRequest.ts": {
       "complexity": 48
@@ -183,136 +177,36 @@
     "src/main/settings/settings-core/SettingsService.ts": {
       "params": 8
     },
-    "src/renderer/app/App.tsx": {
-      "lines": 213
-    },
-    "src/renderer/app/useWorkbenchLayout.ts": {
-      "lines": 191
-    },
-    "src/renderer/app/WorkbenchShell.tsx": {
-      "lines": 171
-    },
-    "src/renderer/features/captures/DeviceSelector/index.tsx": {
-      "lines": 183
-    },
     "src/renderer/features/composer/ComposerModelEffortControl.tsx": {
-      "lines": 201,
       "complexity": 43
     },
-    "src/renderer/features/composer/ComposerModelEffortPanel.tsx": {
-      "lines": 183
-    },
-    "src/renderer/features/composer/ComposerModelPickerPanel.tsx": {
-      "lines": 152
-    },
     "src/renderer/features/composer/composerSendFlow.ts": {
-      "lines": 239,
+      "lines": 240,
       "complexity": 47
     },
     "src/renderer/features/composer/EffortMaxField.tsx": {
       "params": 9
     },
-    "src/renderer/features/composer/useComposer.ts": {
-      "lines": 159
-    },
-    "src/renderer/features/composer/useComposerAttachments.ts": {
-      "lines": 168
-    },
-    "src/renderer/features/composer/useComposerEffortControl.ts": {
-      "lines": 151
-    },
-    "src/renderer/features/composer/UserInputRequestPanel.tsx": {
-      "lines": 253
-    },
-    "src/renderer/features/composer/useTurnControls.ts": {
-      "lines": 152
-    },
-    "src/renderer/features/knowledge/KnowledgeCenterModal/index.tsx": {
-      "lines": 206
-    },
-    "src/renderer/features/knowledge/KnowledgeCenterModal/panels/ExportKnowledgeDialog.tsx": {
-      "lines": 169
-    },
-    "src/renderer/features/knowledge/KnowledgeCenterModal/panels/ImportKnowledgeDialog.tsx": {
-      "lines": 165
-    },
-    "src/renderer/features/knowledge/KnowledgeCenterModal/panels/KnowledgeTopicsDialog.tsx": {
-      "lines": 167
-    },
-    "src/renderer/features/knowledge/KnowledgeCenterModal/useKnowledgeExport.ts": {
-      "lines": 162
-    },
-    "src/renderer/features/knowledge/KnowledgeCenterModal/useKnowledgeWriteConfirm.ts": {
-      "lines": 165
-    },
     "src/renderer/features/right-rail/CapturePanel.tsx": {
-      "lines": 194,
       "complexity": 70
     },
     "src/renderer/features/right-rail/CaptureReplayControls.tsx": {
-      "lines": 164,
       "complexity": 45
     },
-    "src/renderer/features/settings/SettingsModal/index.tsx": {
-      "lines": 152
-    },
-    "src/renderer/features/settings/SettingsModal/sections/AgentHandoffCard.tsx": {
-      "lines": 204
-    },
-    "src/renderer/features/settings/SettingsModal/sections/AgentManifestEditor.tsx": {
-      "lines": 163
-    },
-    "src/renderer/features/settings/SettingsModal/sections/AgentModelCascadeSelect.tsx": {
-      "lines": 179
-    },
-    "src/renderer/features/settings/SettingsModal/sections/AgentsSettings.tsx": {
-      "lines": 206
-    },
-    "src/renderer/features/settings/SettingsModal/sections/HooksSettings.tsx": {
-      "lines": 169
-    },
     "src/renderer/features/settings/SettingsModal/sections/ProviderAccountOAuthPanel.tsx": {
-      "lines": 166,
       "complexity": 50
     },
     "src/renderer/features/settings/SettingsModal/sections/ProviderConnectDialog.tsx": {
-      "lines": 230,
       "complexity": 43
     },
-    "src/renderer/features/settings/SettingsModal/sections/ProviderConnectionFields.tsx": {
-      "lines": 223
-    },
     "src/renderer/features/settings/SettingsModal/sections/ProviderProbeBatchPanel.tsx": {
-      "lines": 157,
       "complexity": 52
     },
     "src/renderer/features/settings/SettingsModal/sections/RuntimeScopePanel.tsx": {
-      "lines": 238,
       "complexity": 53
-    },
-    "src/renderer/features/settings/SettingsModal/SettingsCenterNav.tsx": {
-      "lines": 165
     },
     "src/renderer/features/settings/SettingsModal/settingsModalActions.ts": {
       "lines": 169
-    },
-    "src/renderer/features/settings/SettingsModal/SettingsPageContent.tsx": {
-      "lines": 165
-    },
-    "src/renderer/features/settings/SettingsModal/useProviderConnectionDraft.ts": {
-      "lines": 151
-    },
-    "src/renderer/features/settings/SettingsModal/useSettingsModal.ts": {
-      "lines": 156
-    },
-    "src/renderer/features/sidebar/Sidebar/index.tsx": {
-      "lines": 175
-    },
-    "src/renderer/features/sidebar/Sidebar/RenamePopoverPanels.tsx": {
-      "lines": 171
-    },
-    "src/renderer/features/transcript/SubagentRowBody.tsx": {
-      "lines": 155
     },
     "src/renderer/features/transcript/workProcessCatalogContent.ts": {
       "complexity": 47
@@ -337,7 +231,6 @@
       "params": 8
     },
     "src/renderer/patterns/ContextBreakdownSheet.tsx": {
-      "lines": 170,
       "complexity": 66
     },
     "src/renderer/patterns/DevicePreparationStatus.tsx": {
@@ -346,14 +239,8 @@
     "src/renderer/shell/layoutGeometry.ts": {
       "params": 7
     },
-    "src/renderer/ui/ImageViewer.tsx": {
-      "lines": 179
-    },
-    "src/renderer/ui/Popover.tsx": {
-      "lines": 172
-    },
-    "src/renderer/ui/Select/index.tsx": {
-      "lines": 231
+    "src/renderer/stores/conversationStore.ts": {
+      "lines": 175
     },
     "src/shared/utils/agentModelOptions.ts": {
       "lines": 170

@@ -19,48 +19,6 @@ const EMBEDDING_RUNTIME_FORBIDDEN = [
 
 const FORBIDDEN_RULES = [
   {
-    id: 'knowledge.forbidden.browse.service',
-    file: 'src/main/runtime/KnowledgeBrowseService.ts',
-    pattern: 'export class KnowledgeBrowseService',
-    probe: 'source-pattern',
-    note: 'browse-only KnowledgeBrowseService resurrection is forbidden',
-  },
-  {
-    id: 'knowledge.forbidden.browse.ipc',
-    file: 'src/main/ipc/knowledgeHandlers.ts',
-    pattern: 'knowledgeBrowseService',
-    probe: 'source-pattern',
-    note: 'browse-only IPC handlers are forbidden',
-  },
-  {
-    id: 'knowledge.forbidden.browse.channels',
-    file: 'src/shared/renderer-api/channels.ts',
-    pattern: 'knowledge:listSpaces',
-    probe: 'source-pattern',
-    note: 'browse-only renderer channels are forbidden',
-  },
-  {
-    id: 'knowledge.forbidden.browse.dto',
-    file: 'src/shared/types/knowledge.ts',
-    pattern: 'Knowledge Center browse contract',
-    probe: 'source-pattern',
-    note: 'browse-only Knowledge DTO contract is forbidden',
-  },
-  {
-    id: 'knowledge.forbidden.browse.ui-doc',
-    file: 'docs/ui/knowledge-center.md',
-    pattern: 'KnowledgeBrowseService',
-    probe: 'source-pattern',
-    note: 'UI doc must not describe browse-only Knowledge Center',
-  },
-  {
-    id: 'knowledge.forbidden.browse.coverage-exclusion',
-    file: 'vitest.config.ts',
-    pattern: 'src/main/runtime/KnowledgeBrowseService.ts',
-    probe: 'source-pattern',
-    note: 'coverage exclusion for browse-only service is forbidden',
-  },
-  {
     id: 'knowledge.forbidden.candidate.in-memory-map',
     file: 'src/main/knowledge',
     pattern: '(?:this\\.)?(candidates|drafts|reviews)\\s*=\\s*new\\s+Map',
@@ -73,13 +31,6 @@ const FORBIDDEN_RULES = [
     pattern: 'putCandidate|createCandidate',
     probe: 'source-pattern',
     note: 'knowledge import must not create a Candidate',
-  },
-  {
-    id: 'knowledge.forbidden.import.session-inbox',
-    file: 'src/main/knowledge/KnowledgeCandidateService.ts',
-    pattern: 'ingestToStaging|ingestPathToStaging|persistDraftResult|putDraft|listStagedDrafts',
-    probe: 'source-pattern',
-    note: 'session inbox ingest helpers are forbidden',
   },
   {
     id: 'knowledge.forbidden.skill.scout-write',

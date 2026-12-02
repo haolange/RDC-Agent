@@ -380,7 +380,7 @@ it('keeps one event sequence and wording across process densities without invent
           id: 'diagnostic-hook.completed',
           kind: 'diagnostic',
           title: 'Runtime diagnostic',
-          summary: 'Hook rdc-shell-audit: completed',
+          summary: 'Hook custom-audit: completed',
           diagnosticSeverity: 'info',
           status: 'complete',
           toolCalls: [],
@@ -443,7 +443,7 @@ it('keeps one event sequence and wording across process densities without invent
     expect(document.querySelectorAll('.work-process-tool-card-body')).toHaveLength(3);
     expect(document.querySelector('[data-testid="work-process-hook-diagnostic-card"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="work-process-hook-diagnostic-card"]')?.textContent).not.toContain(
-      'Hook rdc-shell-audit: completed',
+      'Hook custom-audit: completed',
     );
     expect(document.querySelector('.work-process-thinking-summary')?.textContent).toContain('已思考 · 20ms');
     expect([...document.querySelectorAll('[data-testid="work-process-output"]')]).toHaveLength(0);
@@ -473,7 +473,7 @@ it('keeps an unlinked historical Hook in its event slot with its original messag
     status: 'complete' as const,
     severity: 'info' as const,
     isHookDiagnostic: true,
-    message: 'Hook rdc-shell-audit: completed',
+    message: 'Hook custom-audit: completed',
     detailLines: [],
     duration: '',
   };

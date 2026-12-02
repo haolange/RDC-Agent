@@ -42,11 +42,6 @@ vi.mock('../rdc/RdcSessionService', () => ({
   },
 }));
 vi.mock('../reports/SessionArtifactSource', () => ({ listSessionArtifactSources: async () => [] }));
-vi.mock('../runtime/RuntimePermissionStateService', () => ({
-  runtimePermissionStateService: {
-    getSnapshot: () => ({ mode: 'default' }),
-  },
-}));
 vi.mock('../agent-runtime/prompt', () => ({ requestSnapshotStore: { listPromptSegments: () => [] } }));
 vi.mock('./rightRailInvestigationArtifacts', () => ({
   mapRightRailInvestigationArtifacts: () => ({ rows: [], totalCount: 0, storeDegraded: false }),

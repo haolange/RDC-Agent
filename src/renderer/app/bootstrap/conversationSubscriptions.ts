@@ -1,6 +1,5 @@
 import { useConversationStore } from '../../stores/conversationStore';
 import { isActiveSessionEvent } from '../../stores/sessionEventGate';
-import { useSessionProjectionStore } from '../../stores/sessionProjectionStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useToolProgressStore } from '../../stores/toolProgressStore';
 import { createConversationEventBatcher } from './conversationEventBatcher';
@@ -8,7 +7,6 @@ import { createConversationMessageAssembler } from './conversationMessageAssembl
 import type { ConversationStreamEvent } from '@shared/types/conversation';
 
 import type { ElectronAPI } from '@shared/types/electron';
-const projection = () => useSessionProjectionStore.getState();
 
 export function subscribeToolExecutionComplete(electronAPI: ElectronAPI) {
   return electronAPI.events.onToolExecutionComplete((trace) => {
@@ -53,9 +51,11 @@ export function subscribeConversation(electronAPI: ElectronAPI) {
       const terminal = event.type === 'message_completed' || event.type === 'message_errored';
       if (!isActiveSessionEvent(sessionId)) {
         if (sessionId) {
-          projection().projectConversationMessage(sessionId, event.message);
+          useConversationStore.getState().upsertSessionMessages(sessionId, [event.message]);
           if (terminal) {
-            projection().projectConversationTerminal(sessionId, event.turnId, event.type === 'message_completed');
+            useSessionStore
+              .getState()
+              .markSessionTurnTerminal(sessionId, event.turnId, event.type === 'message_completed');
           }
         }
         return;
@@ -63,7 +63,6 @@ export function subscribeConversation(electronAPI: ElectronAPI) {
       const conversation = useConversationStore.getState();
       conversation.upsertConversationMessage(event.message);
       if (terminal) {
-        projection().projectConversationTerminal(sessionId, event.turnId, event.type === 'message_completed');
         useSessionStore.getState().markConversationTurnTerminal(event.turnId, event.type === 'message_completed');
       }
     },
@@ -72,9 +71,11 @@ export function subscribeConversation(electronAPI: ElectronAPI) {
   const handleConversationEvent = (event: ConversationStreamEvent) => {
     if (!isActiveSessionEvent(event.sessionId)) {
       if (event.type === 'message_patched' || event.type === 'message_completed' || event.type === 'message_errored') {
-        projection().projectConversationMessage(event.sessionId, event.message);
+        useConversationStore.getState().upsertSessionMessages(event.sessionId, [event.message]);
         if (event.type === 'message_completed' || event.type === 'message_errored') {
-          projection().projectConversationTerminal(event.sessionId, event.turnId, event.type === 'message_completed');
+          useSessionStore
+            .getState()
+            .markSessionTurnTerminal(event.sessionId, event.turnId, event.type === 'message_completed');
         }
       }
       return;

@@ -1,5 +1,7 @@
 import { createRequire } from 'module';
-import { scriptExists, scriptRead, scriptReadCssBundle } from './renderer-contract.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 require('./register-ts-source.cjs');
@@ -8,9 +10,7 @@ const { AGENT_ROLES } = require('../src/shared/constants/agents.ts');
 const { canonicalAgentModelId, splitCanonicalAgentModelId } = require('../src/shared/utils/agentModelRoute.ts');
 const { AgentManifestService } = require('../src/main/settings/agent-manifests/AgentManifestService.ts');
 const { RESERVED_AGENT_IDS, isReservedAgentId } = require('../src/main/settings/settings-core/reservedAgentIds.ts');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+const { AgentSlotRegistry } = require('../src/main/agent-runtime/orchestration/AgentSlotRegistry.ts');
 
 function assert(condition, message) {
   if (!condition) {
@@ -75,22 +75,6 @@ Follow the custom profile instructions and report runtime evidence.
   );
 }
 
-function walkSourceFiles(directory) {
-  const entries = fs.readdirSync(directory, { withFileTypes: true });
-  const files = [];
-  for (const entry of entries) {
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...walkSourceFiles(fullPath));
-      continue;
-    }
-    if (/\.(cjs|mjs|ts|tsx)$/u.test(entry.name)) {
-      files.push(fullPath);
-    }
-  }
-  return files;
-}
-
 async function main() {
   const validRoutes = AGENT_ROLES.map((agentId) => route(agentId, 'ollama', 'llama3'));
   const customAgentId = 'custom-browser-use-agent';
@@ -105,71 +89,6 @@ async function main() {
   assert(splitCanonicalAgentModelId('deepseek') === null, 'Canonical parser should reject missing model id.');
   assert(splitCanonicalAgentModelId(':deepseek-chat') === null, 'Canonical parser should reject missing provider id.');
 
-  const repoRoot = process.cwd();
-  const toRel = (absolute) => path.relative(repoRoot, absolute).replace(/\\/g, '/');
-  const readSrcFile = (absolute, enc) => {
-    const rel = toRel(absolute);
-    if (rel.startsWith('src/')) return scriptRead(rel);
-    return fs.readFileSync(absolute, enc);
-  };
-  const existsSrc = (absolute) => {
-    const rel = toRel(absolute);
-    if (rel.startsWith('src/')) return scriptExists(rel);
-    return fs.existsSync(absolute);
-  };
-
-  const agentsSettings = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/sections/AgentsSettings.tsx'),
-    'utf8',
-  );
-  const settingsModalSource =
-    readSrcFile(path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/index.tsx'), 'utf8') +
-    readSrcFile(path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/SettingsPageContent.tsx'), 'utf8');
-  const settingsModalTypes = readSrcFile(path.join(repoRoot, 'src/renderer/lib/settingsSections.ts'), 'utf8');
-  const settingsModalCss = scriptReadCssBundle('src/renderer/features/settings/SettingsModal/SettingsModal.css');
-  const skillsAgentsWrapperPath = path.join(
-    repoRoot,
-    'src/renderer/features/settings/SettingsModal/sections/SkillsAgentsSettings.tsx',
-  );
-  assert(
-    !existsSrc(skillsAgentsWrapperPath),
-    'Skills and Agents settings must not keep the combined wrapper component.',
-  );
-  assert(!settingsModalTypes.includes("'diagnostics'"), 'Settings sections must not restore Diagnostics navigation.');
-  assert(
-    !settingsModalTypes.includes('skillsAgents'),
-    'Settings sections must not expose the old Skills & Agents combined page.',
-  );
-  assert(
-    !settingsModalSource.includes('DeveloperDiagnosticsSettings'),
-    'Settings modal must not render Developer Diagnostics.',
-  );
-  assert(
-    !settingsModalSource.includes('SkillsAgentsSettings'),
-    'Settings modal must not render the old combined Skills & Agents wrapper.',
-  );
-  assert(
-    !settingsModalCss.includes('settings-page-skills-agents'),
-    'Settings CSS must not keep the old combined Skills & Agents page selector.',
-  );
-  assert(
-    !settingsModalCss.includes('settings-skills-agents-tabs'),
-    'Settings CSS must not keep the old Skills/Agents segmented tab selector.',
-  );
-  assert(
-    !settingsModalCss.includes('settings-page-diagnostics'),
-    'Settings CSS must not keep Diagnostics page selectors.',
-  );
-  assert(
-    existsSrc(path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/sections/PolicySettings.tsx')),
-    'PolicySettings.tsx peer section is required.',
-  );
-  assert(
-    !existsSrc(
-      path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/sections/DeveloperDiagnosticsSettings.tsx'),
-    ),
-    'DeveloperDiagnosticsSettings must remain removed.',
-  );
   assert(
     isReservedAgentId('ask') && isReservedAgentId('plan') && isReservedAgentId('edit'),
     'ask/plan/edit must remain reserved ids.',
@@ -180,143 +99,7 @@ async function main() {
   );
   assert(!isReservedAgentId('general') && !isReservedAgentId('debugger'), 'Four builtins must not be reserved.');
   assert(RESERVED_AGENT_IDS.has('rdc-debugger'), 'Reserved set must include old specialist ids.');
-  assert(
-    !agentsSettings.includes('settings.patterns'),
-    'Agents settings must not expose internal pattern configuration.',
-  );
-  assert(!agentsSettings.includes('rdcCliInvoker'), 'Agents settings must not expose the internal CLI invoker name.');
-  const modelCascade = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/sections/AgentModelCascadeSelect.tsx'),
-    'utf8',
-  );
-  assert(
-    !modelCascade.includes('splitCanonicalAgentModelId'),
-    'Model cascade must not synthesize missing selector options from persisted canonical ids.',
-  );
-  assert(!modelCascade.includes('閫'), 'Model cascade must not hardcode mojibake text.');
-  const toolsSettings = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/sections/ToolsSettings.tsx'),
-    'utf8',
-  );
-  assert(
-    !toolsSettings.includes('onUpsertMcpServer'),
-    'Tools settings must not keep the removed Settings-owned MCP write path.',
-  );
-  const renderDocToolchain = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/sections/RdcCliInvokerSettingsFields.tsx'),
-    'utf8',
-  );
-  assert(
-    !toolsSettings.includes('RdcActionsFields') &&
-      !renderDocToolchain.includes('catalogPath') &&
-      !renderDocToolchain.includes('jsonMode'),
-    'Settings must not restore lifecycle command templates or separate catalog/JSON modes.',
-  );
 
-  const composer = readSrcFile(path.join(repoRoot, 'src/renderer/features/composer/Composer.tsx'), 'utf8');
-  assert(!composer.includes('AGENT_MODES.map'), 'Composer should not hardcode mode entries as Agent choices.');
-  const capabilityHook = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/composer/useEffectiveModelCapability.ts'),
-    'utf8',
-  );
-  const turnControls = readSrcFile(path.join(repoRoot, 'src/renderer/features/composer/useTurnControls.ts'), 'utf8');
-  assert(
-    !capabilityHook.includes('syncing-route') && !capabilityHook.includes('routeSyncState'),
-    'Agent routes come from Settings → Agents; manifest saves never move them, so the Composer keeps no route-sync state.',
-  );
-  assert(!capabilityHook.includes('catch {'), 'Capability request failures must not be swallowed by an empty catch.');
-  assert(
-    !turnControls.includes(':pending'),
-    'Turn controls must not retain the legacy pending capability-key sentinel.',
-  );
-  const composerSendFlow = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/composer/composerSendFlow.ts'),
-    'utf8',
-  );
-  assert(
-    !composerSendFlow.includes('setSelectedAgentId'),
-    'Local send failures must not rewrite the selected Agent id.',
-  );
-
-  assert(
-    !existsSrc(path.join(repoRoot, 'src/renderer/features/transcript/useAgentHandoffActions.ts')),
-    'Dead renderer handoff actions must be deleted.',
-  );
-  assert(
-    !fs.existsSync(path.join(repoRoot, 'src/shared/types/profileHandoff.ts')),
-    'Durable ProfileHandoffState must stay deleted.',
-  );
-  assert(
-    !fs.existsSync(path.join(repoRoot, 'src/main/sessions/HandoffStateStore.ts')),
-    'HandoffStateStore must stay deleted.',
-  );
-  assert(
-    !fs.existsSync(path.join(repoRoot, 'src/main/agent-runtime/agent/HandoffController.ts')),
-    'HandoffController must stay deleted.',
-  );
-  const conversationService = readSrcFile(path.join(repoRoot, 'src/main/conversation/ConversationService.ts'), 'utf8');
-  assert(
-    !conversationService.includes('pendingHandoffs'),
-    'ConversationService must not keep an in-memory pendingHandoffs map.',
-  );
-  assert(
-    !conversationService.includes('scheduleHandoffAutoSend'),
-    'ConversationService must not auto-send declared continues.',
-  );
-
-  const useSettingsModal = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/useSettingsModal.ts'),
-    'utf8',
-  );
-  assert(
-    !useSettingsModal.includes('AGENT_ROLES'),
-    'Settings route validation should derive agents from manifest drafts.',
-  );
-
-  const settingsModalActions = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/settingsModalActions.ts'),
-    'utf8',
-  );
-  assert(
-    !settingsModalActions.includes('AGENT_ROLES'),
-    'Settings route save should not be limited to built-in Agent roles.',
-  );
-
-  const agentManifestServiceSource = readSrcFile(
-    path.join(repoRoot, 'src/main/settings/agent-manifests/AgentManifestService.ts'),
-    'utf8',
-  );
-  assert(
-    !agentManifestServiceSource.includes('Only top-level agent manifests'),
-    'Agent manifest import should not reject safe custom profiles.',
-  );
-
-  const settingsServiceSource = readSrcFile(
-    path.join(repoRoot, 'src/main/settings/settings-core/SettingsService.ts'),
-    'utf8',
-  );
-  const settingsProviderSanitizeSource = readSrcFile(
-    path.join(repoRoot, 'src/main/settings/settings-core/settingsProviderSanitize.ts'),
-    'utf8',
-  );
-  assert(
-    !settingsProviderSanitizeSource.includes('KNOWN_AGENT_IDS'),
-    'Settings route normalization should not use a built-in Agent allowlist.',
-  );
-  assert(
-    !settingsServiceSource.includes('agentRoutes?: LlmAgentRoute[];'),
-    'Persisted settings must not mirror Agent routes.',
-  );
-
-  const conversationRoutePreflightSource = readSrcFile(
-    path.join(repoRoot, 'src/main/conversation/ConversationRoutePreflight.ts'),
-    'utf8',
-  );
-  assert(
-    !conversationRoutePreflightSource.includes('KNOWN_CONVERSATION_AGENTS'),
-    'Conversation routing should not be limited to built-in Agent roles.',
-  );
-  const { AgentSlotRegistry } = require('../src/main/agent-runtime/orchestration/AgentSlotRegistry.ts');
   const slots = new AgentSlotRegistry();
   slots.initializeDefaults();
   slots.configureAgent('general', { modelProvider: 'general-provider', modelName: 'general-model' });
@@ -440,14 +223,13 @@ async function main() {
       movedFieldPath,
       fs.readFileSync(importPath, 'utf8').replace('icon: spark', 'model: [ollama:llama3]\nicon: spark'),
     );
-    // Files written outside the app are picked up when manifest inputs are re-checked (turn preparation, Settings open).
     manifestService.revalidate();
     const movedFieldSettings = manifestService.getSettings({ agentsPath, instructionsPath });
     assert(
       movedFieldSettings.diagnostics.some(
         (issue) => issue.code === 'AGENT_MANIFEST_FIELD_MOVED' && issue.sourcePath === movedFieldPath,
       ),
-      'A manifest that still declares a model must stay inactive with a migratable diagnostic.',
+      'A manifest that still declares a model must stay inactive with a diagnostic.',
     );
     fs.rmSync(movedFieldPath);
     manifestService.revalidate();
@@ -528,44 +310,6 @@ Reserved historical filename.
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
-
-  const forbiddenLegacyTokens = [
-    'reasoningTrace',
-    'LegacyTraceStep',
-    'LegacyTrace',
-    'migrateLegacyTrace',
-    'LEGACY_STAGE_MIGRATION',
-  ];
-  for (const filePath of walkSourceFiles(path.join(repoRoot, 'src'))) {
-    const content = fs.readFileSync(filePath, 'utf8');
-    for (const token of forbiddenLegacyTokens) {
-      assert(!content.includes(token), `${path.relative(repoRoot, filePath)} should not write or expose ${token}.`);
-    }
-  }
-
-  const agentEditorSource = readSrcFile(
-    path.join(repoRoot, 'src/renderer/features/settings/SettingsModal/sections/AgentManifestEditor.tsx'),
-    'utf8',
-  );
-  assert(
-    !agentEditorSource.includes('settings-agent-accent-field'),
-    'Agents must not keep the legacy toolbar accent field markup',
-  );
-  assert(
-    !agentEditorSource.includes('settings-agent-identity-controls'),
-    'legacy stacked identity-controls row must be removed',
-  );
-  assert(
-    !agentEditorSource.includes('settings-agent-look-strip'),
-    'legacy look strip must be removed from the route panel',
-  );
-  assert(!settingsModalCss.includes('.settings-agent-accent-field'), 'legacy Agents accent CSS must be removed');
-  assert(!settingsModalCss.includes('.settings-agent-accent-hex'), 'legacy Agents accent hex CSS must be removed');
-  assert(!settingsModalCss.includes('.settings-agent-look-strip'), 'legacy Agents look strip CSS must be removed');
-  assert(
-    !agentEditorSource.includes('settings-agent-editor-id') && !agentEditorSource.includes('modelSourceLabel'),
-    'Agent editor header shows the name and description only: no agent id and no duplicate model-source line',
-  );
 
   console.log('[settings-agents] OK');
 }

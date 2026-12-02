@@ -125,7 +125,7 @@ it('returns an orphan result but quarantines its resource until observed exit', 
   ).resolves.toBe('unconfirmed_orphan');
   await expect(arbiter.runShared('project', undefined, async () => 'bad')).rejects.toThrow('quarantined');
   await expect(arbiter.runShared('unrelated', undefined, async () => 'ok')).resolves.toBe('ok');
-  await expect(arbiter.runExclusive('unrelated', undefined, async () => 'bad')).rejects.toThrow('quarantined');
+  await expect(arbiter.runExclusive('unrelated', undefined, async () => 'ok')).resolves.toBe('ok');
   close();
   await new Promise((resolve) => setImmediate(resolve));
   await expect(arbiter.runExclusive('project', undefined, async () => 'recovered')).resolves.toBe('recovered');
@@ -176,25 +176,31 @@ it('rechecks cancellation between queued grant and operation continuation', asyn
   await expect(arbiter.runExclusive('key', undefined, async () => 'released')).resolves.toBe('released');
 });
 
-it('serializes unsafe effects across projects while unrelated safe reads remain available', async () => {
+it('allows unsafe effects across unrelated projects in parallel while serializing within each key', async () => {
   const arbiter = new ToolResourceArbiter();
-  let release!: () => void;
-  let secondStarted = false;
+  let releaseA!: () => void;
+  let sameProjectStarted = false;
+  let secondProjectStarted = false;
   const first = arbiter.runExclusive(
     'project-A',
     undefined,
     () =>
       new Promise<void>((resolve) => {
-        release = resolve;
+        releaseA = resolve;
       }),
   );
   await new Promise((resolve) => setImmediate(resolve));
+  const sameProject = arbiter.runExclusive('project-A', undefined, async () => {
+    sameProjectStarted = true;
+  });
   const second = arbiter.runExclusive('project-B', undefined, async () => {
-    secondStarted = true;
+    secondProjectStarted = true;
   });
   await arbiter.runShared('project-C', undefined, async () => 'safe');
-  expect(secondStarted).toBe(false);
-  release();
-  await Promise.all([first, second]);
-  expect(secondStarted).toBe(true);
+  await second;
+  expect(secondProjectStarted).toBe(true);
+  expect(sameProjectStarted).toBe(false);
+  releaseA();
+  await Promise.all([first, sameProject]);
+  expect(sameProjectStarted).toBe(true);
 });

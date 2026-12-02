@@ -170,21 +170,20 @@ export class TaskRegistry extends TaskExecutionLedger {
           'Cancelled Task definitions cannot change; explicitly resume the same Task only in a later user-requested turn.',
         );
       }
-      if (next === 'blocked' && !(updates.statusReason ?? task.statusReason)?.trim())
-        throw new Error('Blocked tasks require a statusReason.');
+      if ((next === 'blocked' || next === 'partial') && !(updates.statusReason ?? task.statusReason)?.trim())
+        throw new Error('Partial or blocked tasks require a statusReason.');
       if (next === 'in_progress' && !(await this.canStart(taskId)))
         throw new Error('Task dependencies are not completed with verified results.');
       if (next === 'in_progress' && task.executionRequired && !task.currentExecutionId)
         throw new Error('Executable tasks must be started through startExecution.');
-      if (next === 'pending' && task.currentExecutionId) {
+      if ((next === 'pending' || next === 'blocked' || next === 'partial') && task.currentExecutionId) {
         const active = await this.store.loadExecution(task.currentExecutionId);
         if (active && !isTerminalExecutionStatus(active.status))
-          throw new Error('Settle or cancel and join the active execution before returning its task to pending.');
-      }
-      if (next === 'blocked' && task.currentExecutionId) {
-        const active = await this.store.loadExecution(task.currentExecutionId);
-        if (active && !isTerminalExecutionStatus(active.status))
-          throw new Error('Settle or cancel the active execution before blocking its task.');
+          throw new Error(
+            next === 'pending'
+              ? 'Settle or cancel and join the active execution before returning its task to pending.'
+              : `Settle or cancel the active execution before marking its task ${next}.`,
+          );
       }
       if (next === 'completed') {
         await this.assertCanComplete(task, updates.result);
@@ -209,10 +208,11 @@ export class TaskRegistry extends TaskExecutionLedger {
       }
       if (updates.metadata !== undefined) task.metadata = { ...(task.metadata ?? {}), ...updates.metadata };
       task.status = next;
-      task.statusReason = updates.statusReason ?? (next === 'blocked' ? task.statusReason : undefined);
+      task.statusReason =
+        updates.statusReason ?? (next === 'blocked' || next === 'partial' ? task.statusReason : undefined);
       task.disposition =
         updates.result?.disposition ??
-        (next === 'cancelled' ? 'cancelled' : next === 'blocked' ? 'blocked' : task.disposition);
+        (next === 'cancelled' || next === 'blocked' || next === 'partial' ? next : task.disposition);
       if (semanticsChanged) task.revision += 1;
       task.updatedAt = Date.now();
       await this.assertApprovedRequirement(task);
@@ -317,7 +317,8 @@ export class TaskRegistry extends TaskExecutionLedger {
         throw new Error('Task execution cancellation is in progress.');
       if (!isTerminalExecutionStatus(options.status)) throw new Error('Execution status is not terminal.');
       validateResult(options.result, options.status);
-      if (this.options.validateResultRef && !(await this.options.validateResultRef(task, options.result)))
+      const validateResultRef = this.options.validateResultRef ?? this.store.validateResultRef;
+      if (validateResultRef && !(await validateResultRef(task, options.result)))
         throw new Error(INVALID_RESULT_REFERENCE);
       const missing = task.completionRequirements.filter((key) => !options.result.outputs[key]);
       if (options.result.disposition === 'completed' && missing.length)
@@ -339,9 +340,11 @@ export class TaskRegistry extends TaskExecutionLedger {
       task.status =
         options.result.disposition === 'completed'
           ? 'completed'
-          : options.result.disposition === 'cancelled'
-            ? 'cancelled'
-            : 'blocked';
+          : options.result.disposition === 'partial'
+            ? 'partial'
+            : options.result.disposition === 'cancelled'
+              ? 'cancelled'
+              : 'blocked';
       task.disposition = options.result.disposition;
       task.statusReason = options.result.disposition === 'completed' ? undefined : options.result.summary;
       task.updatedAt = execution.updatedAt;

@@ -14,7 +14,6 @@ import {
   createInvestigationHarness,
   evidenceOf,
   observedClaim,
-  projectClaim,
   sampleCheckpoint,
   seedNote,
   writeDraft,
@@ -876,13 +875,21 @@ it('accepts a normal final answer when the declaration binds the exact report', 
     writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), {
       mission: 'analyzer',
     });
-    writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
+    const evidence = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
+      mission: 'analyzer',
+    });
     const source = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-retry'), { mission: 'analyzer' });
     const report = writeReadyReport(service, {
       mission: 'analyzer',
       source,
-      claims: [projectClaim(source.record as never, 'claim-retry-projected')],
+      claimIds: ['claim-retry'],
     });
+    const independentReviews = [
+      [
+        { uri: source.contentUri, hash: source.contentHash },
+        { uri: evidence.contentUri, hash: evidence.contentHash },
+      ],
+    ];
     const requests: Context[] = [];
     turn.completionDeclaration = {
       disposition: 'completed',
@@ -919,6 +926,7 @@ it('accepts a normal final answer when the declaration binds the exact report', 
               investigationMission: 'analyzer',
               sessionId: SESSION_ID,
               service,
+              independentReviews,
               evidenceRefs: turn.completionDeclaration?.evidenceRefs,
               finalAnswerText: message.content
                 .filter((block) => block.type === 'text')

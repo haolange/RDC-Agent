@@ -142,7 +142,7 @@ export function reviewEvidenceClosure(
       }
       case 'report': {
         const report = node.record as InvestigationReport;
-        report.claims.forEach(followClaim);
+        for (const id of report.claimIds) claim(id);
         for (const id of report.evidenceIds) visit(byId.evidence.get(id));
         for (const id of report.experimentIds) visit(byId.experiment.get(id));
         break;

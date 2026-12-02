@@ -10,7 +10,7 @@
 - 跨项目选择项目根而不选会话时，先缓存并清空旧 session 的 transcript、运行态、右栏与 Composer 上下文，再投影目标项目；此时 `currentSession=null` 不代表旧 turn 又成为前台。旧 turn 的流事件及最终返回留在所属 session cache，不能重新选择旧项目或会话。仅从当前所选项目的无会话 Composer 发出的首轮结果可以建立前台新 session。
 - Sidebar 每个项目节点只投影 `session.projectId` 与该节点一致的会话；乐观切换期间旧项目的 session 列表不能暂挂到新项目标题下。
 - Main `session:open` / `session:create` 更新权威 current；不 abort 其它 session 的 active turn（多 session 并行是契约意图，见 `concurrencyContract`）。
-  - `session:open` 一次返回会话、当前 run、run 列表、history 与 trace 投影；renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`，唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉证据链与 workflow 状态、不再重复拉取 history 与 trace，会话记录（Agent、模型、标题）变化不触发重拉；每次切换由 switch hygiene 清空 `surfaceSessionId`。
+  - `session:open` 一次返回会话、当前 run、run 列表、history 与 trace 投影；renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`，唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉证据链与 workflow 状态、不再重复拉取 history 与 trace，会话记录（Agent、模型、标题）变化不触发重拉；切换会话时通过 `sessionLifecycle` 切换到目标会话 slice。
   - 同项目新建会话只发 create、open 与会话列表三个请求，跨项目才走项目选择与项目级设置重载。
 - Capture 所有权仍按 `ownerSessionId` fail-closed（见 `permissions.md`）。
 
@@ -25,7 +25,7 @@
 - 每个携带会话的响应都附带该会话最后一次写入的 revision，形状是 `SessionRecordSnapshot { record, revision }`：`project:select`、`session:list/create/rename/remove/open/setModelOverride/setAgentId/applyDeclaredHandoff`，以及 `conversation:sendMessage` / `rewriteFromMessage` 的 `turn.session`。记录与 revision 在同一同步段内配对，中间不跨 await；之后的写入经新的广播到达。
 - Renderer `sessionRecordStore.records` 按会话只接受更新的 revision：epoch 不同（主进程已重启）一律接受，同 epoch 只接受更大的 `n`；迟到的旧响应或旧事件不覆盖新记录。该 store 按会话分键，后台会话的记录也是当前事实，`session:recordChanged` 不经 active-session gate。
 - `pending` 是在途意图的覆盖层：人改 Agent 或模型时先 `beginIntent`，界面立刻显示；主进程应答（无论是否被接受）后 `settleIntent`。同一字段的后一个意图替换前一个，前一个的迟到应答不再影响显示；失败只移除覆盖层，视图回到主进程持有的记录。`useSessionView(id)` 返回 record 加覆盖层；`useCurrentSessionView()` 是当前会话的视图。
-- 模型覆盖与回合参数是会话的两条 revision lane（`src/renderer/lib/revisionLanes.ts`）：每次选择立即以该 lane 的下一个客户端 revision 发 `session:setModelOverride(sessionId, { modelOverride? | turnControls?, clientRevision })`，只带自己改的字段，renderer 不排队。主进程 `SessionModelLanes` 按字段记住已写入的最新 revision，在模型校验的 await 之后、同步写入前比较，较旧的意图不覆盖较新的写入；两条 lane 互不覆盖。回合参数的保存状态只由该 lane 最新的一次保存决定。
+- Agent 选择（`session:setAgentId`）、模型覆盖与回合参数是会话的三条 revision lane（`src/renderer/lib/revisionLanes.ts`）：每次选择立即以该 lane 的下一个客户端 revision 发 `session:setAgentId` 或 `session:setModelOverride(sessionId, { modelOverride? | turnControls?, clientRevision })`，只带自己改的字段，renderer 不排队。主进程 `SessionModelLanes` 按字段记住已写入的最新 revision，在校验的 await 之后、同步写入前比较，较旧的意图不覆盖较新的写入；三条 lane 互不覆盖。回合参数的保存状态只由该 lane 最新的一次保存决定。
 - `projectStore` 只保留 `currentSessionId` 与侧栏列表行；`layoutStore` 不镜像 Agent。Composer 的 Agent 胶囊由 `useComposerAgentId` 从会话视图派生；会话尚不存在时用该项目 Composer 的草稿 Agent，首轮发送后由主进程写入新会话。没有任何其它位置整体覆写会话对象或另存 Agent。
 
 ## IPC 门控
@@ -34,10 +34,10 @@
 
 | 事件族 | 门控字段 | Active 路径 | Background 路径 |
 | --- | --- | --- | --- |
-| `conversation:*` stream | `event.sessionId` | upsert active conversation | `sessionProjectionStore.projectSession` |
-| `trace:projectionChanged` | `payload.sessionId` | `setTracePresentation` | cache workflow.trace |
+| `conversation:*` stream | `event.sessionId` | upsert active conversation | `bySessionId` bounded LRU (`sessionLru.ts`) |
+| `trace:projectionChanged` | `payload.sessionId` | `setTracePresentation` | cache workflow slice in `workflowStore` |
 | workflow 状态 | 无 push | `workflow.getState` / restore → `setWorkflowState` | 无 push |
-| `workflow:runStatusChanged` / `workflow:runUsageChanged` | `runId` 或 `sessionId` | 已有 currentRun/session 比对 | ignore / cache |
+| `workflow:runStatusChanged` / `workflow:runUsageChanged` | `runId` 或 `sessionId` | 已有 currentRun/session 比对 | cache session slice in `sessionStore` |
 | `tool:executionComplete` / `evidence:eventAdded` | turn 所属 `sessionId` 或 message 归属 | 仅追加 active timeline，不改写消息 | ignore |
 
 `conversation:*` 的流式更新以 `message_delta` 到达。renderer 先由 `conversationMessageAssembler` 重建整条消息，再经上表门控进入 active 或后台路径；接续不上上次已应用更新的增量被丢弃，消息经 `conversation:getMessageSnapshot` 续流（协议见 [`../architecture/data-flow.md`](../architecture/data-flow.md)「Agent Turn」）。
@@ -105,19 +105,19 @@ interface ActiveTurnContext {
 - Stop 只读当前 session 的 context；禁止依赖跨 session 的 stale `activeRequestIdRef`。
 - Send、Rewrite、Stop 与运行中菜单状态都按 `sessionId + requestId + agentId` 投影。Monotonic stop 以 **`requestId` 为主**、`turnId` 为辅；turn id 从发送起就是主进程的 id，已停止的 request 拒绝迟到 `draft`/`streaming` patch。
 
-## Session 切换 Hygiene
+## Session 切换与有界 LRU 缓存
 
 切换或新建 session 时同步：
 
-跨项目直接选择 session 时，Immediate 清理必须先于 `currentProject/currentSessionId` 的乐观切换；不能等异步 `project.select` 和 session 列表完成后才清理，否则新项目加载期间会短暂显示旧项目 transcript 与右栏。
-若目标项目或会话选择被拒绝，恢复原选择及其缓存投影，错误只展示在当前导航入口。
+跨项目直接选择 session 时，`switchSessionStores` 必须先于 `currentProject/currentSessionId` 的乐观切换完成缓存保存与目标 slice 激活；不能等异步 `project.select` 和 session 列表完成后才切换，否则新项目加载期间会短暂显示旧项目 transcript 与右栏。
+若目标项目或会话选择被拒绝，恢复原选择及其缓存切片，错误只展示在当前导航入口。
 
-1. Immediate：`setConversationSnapshot([], null)`、`setTracePresentation(null)`、`setWorkflowState(null)`、clear usage / prepared turn；
-2. Dispose 并重建 `conversationEventBatcher`（丢弃 pending RAF）；
+1. Immediate：`sessionLifecycle.switchSessionStores` 保存旧会话状态并直接从 `conversationStore`、`workflowStore`、`captureStore`、`sessionStore` 各自的 `bySessionId` 有界 LRU 缓存（`sessionLru.ts`，`MAX_SESSION_CACHE_SIZE = 16`，淘汰时保护活动与运行中会话）激活目标会话 slice（miss 则初始化空 slice）；
+2. `useIpcEventBridge` 在切换会话时不拆卸或重建 IPC 订阅及 `conversationEventBatcher`，仅按新 `activeSessionId` 触发捕获上下文补拉；
 3. Reset composer active turn context / lastSent（若 lastSent 不属于新 session）；
-4. Async pull history / trace；若 cache 命中则优先 hydrate。
+4. Async pull history / trace；命中已激活 slice 时按 `surfaceSessionId` 避免重复拉取。
 
-切回后台 session：`activateSession` 从 `sessionProjectionStore` hydrate，miss 则 IPC `getHistory` / `getProjection`。
+切回后台 session：`switchSessionStores` / `activateSessionStores` 直接激活各领域 store 的 LRU 切片，miss 则 IPC `getHistory` / `getProjection`。
 
 ## Stop / Rewrite
 
@@ -131,7 +131,7 @@ interface ActiveTurnContext {
 
 ## 验证
 
-- 单元：`sessionEventGate`、`sessionRecordStore`（revision 次序、覆盖层）、Agent 切换迟到应答与失败回退、会话模型 lane（renderer 与主进程 `SessionModelLanes`）、`conversationTurnIds`、composer restore session bind、monotonic requestId、projection cache activate。
+- 单元：`sessionEventGate`、`sessionRecordStore`（revision 次序、覆盖层）、Agent 切换迟到应答与失败回退、会话三 lane（renderer 与主进程 `SessionModelLanes`）、`conversationTurnIds`、composer restore session bind、monotonic requestId、`sessionLru` LRU 切片与 `useIpcEventBridge` 不断流。
 - 静态：`pnpm run check:session-projection`。
 - Browser QA：删尽 QA project sessions → 新建隔离 session → 多 session 串台 / Stop / Rewrite 矩阵（见 `AGENTS.md`）。
 

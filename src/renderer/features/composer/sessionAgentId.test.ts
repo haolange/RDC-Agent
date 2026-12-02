@@ -57,7 +57,7 @@ describe('Composer Agent pill', () => {
     expect(readComposerAgentId()).toBe('debugger');
     answer({ success: true, session: { record: record('debugger'), revision: { epoch: 'e', n: 2 } } });
     await switching;
-    expect(setAgentId).toHaveBeenCalledWith('sess_1', 'debugger');
+    expect(setAgentId).toHaveBeenCalledWith('sess_1', 'debugger', expect.any(Number));
     expect(useSessionRecordStore.getState().pending).toEqual({});
     expect(readComposerAgentId()).toBe('debugger');
   });

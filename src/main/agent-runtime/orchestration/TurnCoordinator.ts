@@ -119,8 +119,12 @@ export function reserveDispatchBudget(
   // Check every ceiling before mutating any ledger; same-turn reservations are atomic.
   for (const budget of chain) {
     if (Date.now() - budget.wallStartedAt >= budget.maxWallTimeMs) return { ok: false, limit: 'maxWallTimeMs' };
-    if (budget.toolCalls + cost.toolCalls > budget.maxToolCalls) return { ok: false, limit: 'maxToolCalls' };
-    if (budget.subagents + cost.subagents > budget.maxSubagents) return { ok: false, limit: 'maxSubagents' };
+    if (cost.toolCalls > 0 && budget.toolCalls + cost.toolCalls > budget.maxToolCalls) {
+      return { ok: false, limit: 'maxToolCalls' };
+    }
+    if (cost.subagents > 0 && budget.subagents + cost.subagents > budget.maxSubagents) {
+      return { ok: false, limit: 'maxSubagents' };
+    }
   }
   for (const budget of chain) {
     budget.toolCalls += cost.toolCalls;

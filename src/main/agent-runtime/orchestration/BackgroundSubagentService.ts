@@ -9,18 +9,22 @@ import {
   type TaskRecord,
 } from '../tasks';
 import { requestSnapshotStore } from '../prompt';
-import { grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { traceProjectionRefreshService } from './TraceProjectionRefreshService';
-import { policyBudgetChain, registerPolicyBudgetObserver } from './DelegationBudget';
+import { policyBudgetChain } from './DelegationBudget';
 import {
-  bounded,
-  normalizeSubagentResult,
   persistSubagentResult,
   projectSubagentExecution,
   type DelegationSourceFailure,
 } from './SubagentResultEnvelope';
+import {
+  attachExecutionBudgetObserver,
+  buildRestoredPolicyBudget,
+  persistAndNormalizeSubagentOutcome,
+  settleSubagentTaskExecution,
+  syncExecutionBudgetSnapshot,
+} from './TaskSubagentExecution';
 import { bindTaskRootBudget } from './TaskRootBudget';
 import { createBackgroundTaskTools } from './BackgroundTaskTools';
 import type { AgentRole } from '@shared/types/agent';
@@ -214,18 +218,7 @@ export class BackgroundSubagentService {
       requestedProfileId: input.targetProfile,
       requestedInputArtifactRefs: delegationCapsuleArtifactRefs(input.capsule),
     });
-    const restoredPolicyBudget: PolicyBudgetState = {
-      toolCalls: execution.budget.toolCalls,
-      subagents: execution.budget.subagents,
-      childDepth: execution.budget.childDepth,
-      wallStartedAt: execution.budget.startedAt,
-      maxToolCalls: execution.budget.maxToolCalls ?? Number.MAX_SAFE_INTEGER,
-      maxSubagents: execution.budget.maxSubagents ?? Number.MAX_SAFE_INTEGER,
-      maxChildDepth: execution.budget.maxChildDepth ?? Number.MAX_SAFE_INTEGER,
-      maxWallTimeMs: execution.budget.deadlineAt
-        ? Math.max(1, execution.budget.deadlineAt - execution.budget.startedAt)
-        : Number.MAX_SAFE_INTEGER,
-    };
+    const restoredPolicyBudget = buildRestoredPolicyBudget(execution);
     const effectiveInput = { ...input, restoredPolicyBudget };
     this.executionSessions.set(execution.id, input.sessionId);
     this.executionTraceOwners.set(execution.id, {
@@ -278,33 +271,16 @@ export class BackgroundSubagentService {
     const parentExecution = input.parentExecutionId ? await registry.getExecution(input.parentExecutionId) : null;
     const releaseParentBudgetObserver =
       input.policyBudget && parentExecution
-        ? registerPolicyBudgetObserver(input.policyBudget, (snapshot) =>
-            registry
-              .updateExecutionBudget(input.parentExecutionId!, {
-                expectedGeneration: parentExecution.generation,
-                toolCalls: snapshot.toolCalls,
-                subagents: snapshot.subagents,
-                childDepth: snapshot.childDepth,
-                maxToolCalls: snapshot.maxToolCalls,
-                maxSubagents: snapshot.maxSubagents,
-                maxChildDepth: snapshot.maxChildDepth,
-                deadlineAt: snapshot.wallStartedAt + snapshot.maxWallTimeMs,
-              })
-              .then(() => undefined),
+        ? attachExecutionBudgetObserver(
+            registry,
+            input.parentExecutionId!,
+            parentExecution.generation,
+            input.policyBudget,
           )
         : undefined;
     const checkpointBudget = async () => {
       if (!livePolicyBudget) return;
-      await registry.updateExecutionBudget(execution.id, {
-        expectedGeneration: execution.generation,
-        toolCalls: livePolicyBudget.toolCalls,
-        subagents: livePolicyBudget.subagents,
-        childDepth: livePolicyBudget.childDepth,
-        maxToolCalls: livePolicyBudget.maxToolCalls,
-        maxSubagents: livePolicyBudget.maxSubagents,
-        maxChildDepth: livePolicyBudget.maxChildDepth,
-        deadlineAt: livePolicyBudget.wallStartedAt + livePolicyBudget.maxWallTimeMs,
-      });
+      await syncExecutionBudgetSnapshot(registry, execution.id, execution.generation, livePolicyBudget);
     };
     const beforeProviderRequestMessages = async () => {
       await checkpointBudget();
@@ -460,18 +436,12 @@ export class BackgroundSubagentService {
         beforeProviderRequestMessages,
         onPolicyBudget: (budget) => {
           livePolicyBudget = budget;
-          releaseChildBudgetObserver ??= registerPolicyBudgetObserver(budget, async (snapshot) => {
-            await registry.updateExecutionBudget(execution.id, {
-              expectedGeneration: execution.generation,
-              toolCalls: snapshot.toolCalls,
-              subagents: snapshot.subagents,
-              childDepth: snapshot.childDepth,
-              maxToolCalls: snapshot.maxToolCalls,
-              maxSubagents: snapshot.maxSubagents,
-              maxChildDepth: snapshot.maxChildDepth,
-              deadlineAt: snapshot.wallStartedAt + snapshot.maxWallTimeMs,
-            });
-          });
+          releaseChildBudgetObserver ??= attachExecutionBudgetObserver(
+            registry,
+            execution.id,
+            execution.generation,
+            budget,
+          );
         },
         onProviderRequestCommitted: async (requestId) => {
           if (planBound) return;
@@ -492,74 +462,32 @@ export class BackgroundSubagentService {
       releaseChildBudgetObserver?.();
       releaseParentBudgetObserver?.();
     }
-    await registry.updateExecutionBudget(execution.id, {
-      expectedGeneration: execution.generation,
-      toolCalls: value.policyBudget?.toolCalls,
-      subagents: value.policyBudget?.subagents,
-      childDepth: value.policyBudget?.childDepth,
-      maxToolCalls: value.policyBudget?.maxToolCalls,
-      maxSubagents: value.policyBudget?.maxSubagents,
-      maxChildDepth: value.policyBudget?.maxChildDepth,
-      deadlineAt: value.policyBudget ? value.policyBudget.wallStartedAt + value.policyBudget.maxWallTimeMs : undefined,
-    });
-    let savedResult: { uri: string; hash: string } | undefined;
-    let artifactError: string | undefined;
-    try {
-      const saved = this.persistResult(input.sessionId, execution.id, {
+    if (value.policyBudget) {
+      await syncExecutionBudgetSnapshot(registry, execution.id, execution.generation, value.policyBudget);
+    }
+    const { envelope, resultArtifact } = persistAndNormalizeSubagentOutcome({
+      ownerSessionId: input.sessionId,
+      originSessionId: input.originSessionId,
+      artifactOwnerId: execution.id,
+      payload: {
         status: value.status,
         text: value.text,
         completionDeclaration: value.completionDeclaration,
-      });
-      savedResult = saved;
-      if (input.originSessionId && input.originSessionId !== input.sessionId)
-        grantDelegatedOutput(input.originSessionId, saved.uri, saved.hash);
-    } catch (error) {
-      artifactError = error instanceof Error ? error.message : String(error);
-    }
-    const envelope = savedResult
-      ? normalizeSubagentResult(value.text, value.status, value.completionDeclaration, savedResult, value.sourceFailure)
-      : {
-          disposition: 'blocked' as const,
-          summary: 'Background result persistence failed.',
-          outputs: {},
-          error: bounded(artifactError ?? 'Unknown artifact persistence failure.', 2_000),
-          missingRequirements: ['Durable result artifact'],
-        };
-    const status = value.status === 'complete' || value.status === 'cancelled' ? envelope.disposition : value.status;
+      },
+      outcome: value,
+      persistResult: this.persistResult,
+      failureSummary: 'Background result persistence failed.',
+    });
     const current = await registry.getExecution(execution.id);
     if (current?.status === 'cancelling') return; // TaskRegistry owns the cancellation terminal commit after join.
-    let settledEnvelope = envelope;
-    try {
-      await registry.settleExecution(execution.id, {
-        status:
-          status === 'cancelled'
-            ? 'cancelled'
-            : status === 'failed'
-              ? 'failed'
-              : status === 'blocked'
-                ? 'blocked'
-                : status === 'partial'
-                  ? 'partial'
-                  : 'completed',
-        result: envelope,
-        expectedGeneration: execution.generation,
-      });
-    } catch (error) {
-      settledEnvelope = {
-        disposition: 'blocked',
-        summary: 'Background result did not satisfy the Task completion contract.',
-        outputs: {},
-        resultRef: envelope.resultRef,
-        resultHash: envelope.resultHash,
-        error: bounded(error instanceof Error ? error.message : String(error), 2_000),
-        missingRequirements: envelope.missingRequirements,
-      };
-      await registry.settleExecution(execution.id, {
-        status: 'failed',
-        result: settledEnvelope,
-        expectedGeneration: execution.generation,
-      });
-    }
+    await settleSubagentTaskExecution({
+      registry,
+      execution,
+      outcomeStatus: value.status,
+      envelope,
+      resultArtifact,
+      contractFailureSummary: 'Background result did not satisfy the Task completion contract.',
+    });
     await registry.appendExecutionMessage(execution.id, {
       expectedGeneration: execution.generation,
       kind: 'result',

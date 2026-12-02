@@ -128,7 +128,7 @@ export function createMemorySearchTool(
       },
     },
     permissionHint: 'readonly',
-    spec: { isReadOnly: true, concurrency: 'exclusive', isDestructive: false, sideEffect: 'none' },
+    spec: { isReadOnly: true, concurrency: 'shared', isDestructive: false, sideEffect: 'none' },
     async execute(_id, args, _signal, _update, context) {
       const records = await resolveStore(args.scope, context?.projectRootPath).searchMemories(
         args.query ?? '',
@@ -171,7 +171,7 @@ export function createMemoryReadTool(
       },
     },
     permissionHint: 'readonly',
-    spec: { isReadOnly: true, concurrency: 'exclusive', isDestructive: false, sideEffect: 'none' },
+    spec: { isReadOnly: true, concurrency: 'shared', isDestructive: false, sideEffect: 'none' },
     async execute(_id, args, _signal, _update, context) {
       const record = await resolveStore(args.scope, context?.projectRootPath).getMemory(args.name);
       return {
@@ -315,7 +315,7 @@ export function createSkillsCatalogTool(agentId: AgentRole): AgentTool<{ query?:
       },
     },
     permissionHint: 'readonly',
-    spec: { isReadOnly: true, concurrency: 'exclusive', isDestructive: false, sideEffect: 'none' },
+    spec: { isReadOnly: true, concurrency: 'shared', isDestructive: false, sideEffect: 'none' },
     async execute(_toolCallId, args, _signal, _onUpdate, context) {
       const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : '';
       const skills = agentRuntimeConfigService
@@ -370,7 +370,7 @@ export function createSkillReadTool(
       },
     },
     permissionHint: 'readonly',
-    spec: { isReadOnly: true, concurrency: 'exclusive', isDestructive: false, sideEffect: 'none' },
+    spec: { isReadOnly: true, concurrency: 'shared', isDestructive: false, sideEffect: 'none' },
     async execute(_toolCallId, args, signal, _onUpdate, context) {
       const skillKey = typeof args.skill_id === 'string' ? args.skill_id.trim() : '';
       if (!skillKey) {
@@ -469,7 +469,7 @@ export function createMcpCatalogTool(
       },
     },
     permissionHint: 'readonly',
-    spec: { isReadOnly: true, concurrency: 'exclusive', isDestructive: false, sideEffect: 'none' },
+    spec: { isReadOnly: true, concurrency: 'shared', isDestructive: false, sideEffect: 'none' },
     async execute(_toolCallId, args, _signal, _onUpdate, context) {
       const query = typeof args.query === 'string' ? args.query : undefined;
       const servers = mcp.getMcpServerStatusSummary(context?.projectRootPath ?? null, query);

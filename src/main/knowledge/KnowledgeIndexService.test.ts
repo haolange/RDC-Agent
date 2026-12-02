@@ -57,4 +57,35 @@ describe('KnowledgeIndexService rebuild', () => {
     await expect(index.isSnapshotStale()).resolves.toBe(true);
     expect((await index.getOrRebuild()).cards.map((entry) => entry.title)).toEqual(['One', 'Three', 'Two']);
   });
+
+  it('indexes h1 through h6 markdown headings consistently', async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-know-index-headings-'));
+    roots.push(root);
+    const spaceRoot = path.join(root, 'space');
+    mkdirSync(path.join(spaceRoot, 'facts'), { recursive: true });
+    writeFileSync(
+      path.join(spaceRoot, 'facts', 'headings.md'),
+      [
+        '---',
+        'title: Headings test',
+        'type: fact',
+        '---',
+        '',
+        '# H1 Title',
+        '### H3 Section',
+        '#### H4 Subsection',
+        '###### H6 Leaf',
+      ].join('\n'),
+    );
+    const index = new KnowledgeIndexService({
+      listSpaces: () => [{ spaceId: 'user', kind: 'user', label: 'User', rootPath: spaceRoot }],
+      snapshotPath: () => path.join(root, 'knowledge-index.json'),
+      storage: new StorageIo(),
+      now: () => new Date('2026-11-25T09:30:00.000Z'),
+      readFile: (filePath) => fs.readFile(filePath, 'utf8'),
+      statMtime: async (filePath) => Math.trunc((await fs.stat(filePath)).mtimeMs),
+    });
+    const snapshot = await index.rebuild();
+    expect(snapshot.cards[0].headings).toEqual(['H1 Title', 'H3 Section', 'H4 Subsection', 'H6 Leaf']);
+  });
 });

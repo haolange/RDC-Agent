@@ -3,6 +3,8 @@ import path from 'path';
 import { generateEventId, nowIso } from '@shared/utils/id';
 import { runScopedStore } from '../sessions/store/RunScopedStore';
 import { assertFileReadBoundary } from '../runtime/FileOperationBoundary';
+import { inferAttachmentMimeType } from '../runtime/attachmentClassify';
+import { sha256Hex } from '../runtime/contentHash';
 import { safeResolvePath } from '../runtime/toolFiles';
 import { artifactStore } from './ArtifactStore';
 import type { ArtifactKind, ArtifactRecord } from './artifactRecord';
@@ -65,7 +67,7 @@ export function createOutputRegistrationTool(
       isReadOnly: false,
       concurrency: 'exclusive',
       isDestructive: false,
-      sideEffect: 'filesystem',
+      sideEffect: 'session',
       category: 'file',
       requiresApproval: false,
     },
@@ -111,9 +113,23 @@ export function createOutputRegistrationTool(
       const artifactId = generateEventId('output');
       const outputName = `${artifactId}-${path.basename(sourcePath)}`;
       const runRoot = runScopedStore.getRunRoot(sessionId, runId);
-      const targetPath = path.resolve(runRoot, 'artifacts', outputName);
-      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-      fs.copyFileSync(sourcePath, targetPath);
+      const artifactsDir = path.resolve(runRoot, 'artifacts');
+      fs.mkdirSync(artifactsDir, { recursive: true });
+      if (fs.lstatSync(artifactsDir).isSymbolicLink()) {
+        throw new Error('Artifact directory must not be a symbolic link.');
+      }
+      const realRunRoot = fs.realpathSync.native(runRoot);
+      const realArtifactsDir = fs.realpathSync.native(artifactsDir);
+      if (realArtifactsDir !== realRunRoot && !isInside(realRunRoot, realArtifactsDir)) {
+        throw new Error('Artifact directory escaped owning run root.');
+      }
+      const targetPath = path.resolve(artifactsDir, outputName);
+      if (!isInside(artifactsDir, targetPath)) {
+        throw new Error('Output destination escaped artifact directory.');
+      }
+      const bytes = fs.readFileSync(sourcePath);
+      const sha256 = sha256Hex(bytes);
+      fs.writeFileSync(targetPath, bytes, { flag: 'wx' });
 
       const now = nowIso();
       const kind = OUTPUT_KINDS.includes(params.kind as ArtifactKind) ? (params.kind as ArtifactKind) : 'note';
@@ -125,8 +141,9 @@ export function createOutputRegistrationTool(
         title:
           typeof params.title === 'string' && params.title.trim() ? params.title.trim() : path.basename(sourcePath),
         filePath: targetPath,
-        mimeType: 'application/octet-stream',
-        sizeBytes: stat.size,
+        mimeType: inferAttachmentMimeType(sourcePath) ?? 'application/octet-stream',
+        sizeBytes: bytes.byteLength,
+        sha256,
         evidenceIds: [],
         metadata: { sourcePath },
         createdAt: now,

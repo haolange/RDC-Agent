@@ -8,8 +8,7 @@
  *   testing/ directory; a module nothing imports is dead.
  * - Forwarding layers. A class whose public methods mostly pass their parameters unchanged to one call on a member,
  *   and a module whose every exported function passes its parameters unchanged to an imported function, add a name
- *   without behaviour; callers depend on the owner directly. The AgentOrchestrator façade is measured by
- *   check-orchestrator-facade instead.
+ *   without behaviour; callers depend on the owner directly. AgentOrchestrator remains the single runtime façade.
  *
  * Tests, testing/, fixtures/ and __fixtures__/ directories and declaration files are outside the production tree, as
  * in the coverage configuration.

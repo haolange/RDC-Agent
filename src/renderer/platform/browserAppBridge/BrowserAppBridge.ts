@@ -122,6 +122,16 @@ export function browserAppBridgeInstalled(): boolean {
   return typeof window !== 'undefined' && Boolean((window as BrowserBridgeWindow)[BRIDGE_MARKER]);
 }
 
+const BRIDGE_CHANNEL_DENIED_PREFIX = 'Channel not allowed on browser bridge:';
+
+/** True when `error` is Browser QA's intentional channel capability denial for a read-only run. */
+export function isBrowserBridgeChannelDeniedError(error: unknown, channel?: RendererInvokeChannel): boolean {
+  if (!browserAppBridgeInstalled() || !(error instanceof Error)) return false;
+  return channel
+    ? error.message === `${BRIDGE_CHANNEL_DENIED_PREFIX} ${channel}`
+    : error.message.startsWith(BRIDGE_CHANNEL_DENIED_PREFIX);
+}
+
 export function installBrowserAppBridge(): void {
   if (typeof window === 'undefined') return;
 

@@ -93,7 +93,6 @@ function presentation(): AgentRunPresentation {
           workingDirectory: '/project',
           configurationPhase: 'current_turn',
           agentProfile: 'general',
-          permission: 'default',
           resources: [],
         },
         rdc: {
@@ -270,7 +269,7 @@ describe('populated session rail', () => {
         title: reportRow.title,
         mission: 'debugger',
         summary: 'The root cause remains unknown.',
-        claims: [],
+        claimIds: [],
         evidenceIds: ['ev-1248'],
         experimentIds: [],
         reportContract: {

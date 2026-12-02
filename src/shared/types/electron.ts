@@ -534,7 +534,7 @@ export interface ElectronAPI {
     open: (id: string) => Promise<SessionOpenResult>;
     /** Sets the session's model override and/or turn controls on their revision lanes. */
     setModelOverride: (id: string, request: SessionModelWriteRequest) => Promise<{ session: SessionRecordSnapshot }>;
-    setAgentId: (id: string, agentId: string) => Promise<{ session: SessionRecordSnapshot }>;
+    setAgentId: (id: string, agentId: string, clientRevision: number) => Promise<{ session: SessionRecordSnapshot }>;
     applyDeclaredHandoff: (
       id: string,
       agent: string,

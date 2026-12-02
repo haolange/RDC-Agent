@@ -160,7 +160,7 @@ export function evidenceOf(
   worldStateId: string,
   artifact: { uri: string; hash: string },
   evidenceId = 'ev-1',
-): Omit<EvidenceRecord, 'contentHashes'> {
+): EvidenceRecord {
   return {
     evidenceId,
     mission: 'debugger',
@@ -239,7 +239,6 @@ export function sampleCheckpoint(input: {
   established?: string[];
   rejected?: string[];
   completedExperiments?: string[];
-  openChallenges?: string[];
   currentWorldStateId: string;
   criticalArtifactRefs?: string[];
   reasonForReplan?: string;
@@ -251,7 +250,6 @@ export function sampleCheckpoint(input: {
     established: input.established ?? [],
     rejected: input.rejected ?? [],
     completedExperiments: input.completedExperiments ?? [],
-    openChallenges: input.openChallenges ?? [],
     reasonForReplan: input.reasonForReplan,
     currentWorldStateId: input.currentWorldStateId,
     criticalArtifactRefs: input.criticalArtifactRefs ?? [],
@@ -277,7 +275,7 @@ export function sampleReportContract(
 }
 
 export function sampleReport(input: {
-  claims: ClaimRecord[];
+  claimIds: string[];
   evidenceIds?: string[];
   experimentIds?: string[];
   mission?: InvestigationMission;
@@ -286,8 +284,8 @@ export function sampleReport(input: {
   return {
     title: 'Investigation report',
     mission: input.mission ?? 'debugger',
-    summary: 'Projected report',
-    claims: input.claims,
+    summary: 'Investigation report summary',
+    claimIds: input.claimIds,
     evidenceIds: input.evidenceIds ?? [],
     experimentIds: input.experimentIds ?? [],
     reportContract: input.reportContract,
@@ -465,7 +463,7 @@ export function writeReadyReport(
   input: {
     mission: InvestigationMission;
     source: { manifest: { artifactId: string }; contentHash: string };
-    claims: ClaimRecord[];
+    claimIds: string[];
     evidenceIds?: string[];
     experimentIds?: string[];
     reportContract?: InvestigationReportContract;
@@ -479,7 +477,7 @@ export function writeReadyReport(
     summary: 'Ready completion report',
     record: sampleReport({
       mission: input.mission,
-      claims: input.claims,
+      claimIds: input.claimIds,
       evidenceIds: input.evidenceIds,
       experimentIds: input.experimentIds,
       reportContract: input.reportContract ?? sampleReportContract([sourceId]),

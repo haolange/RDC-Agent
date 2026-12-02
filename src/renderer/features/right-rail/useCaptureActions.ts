@@ -6,7 +6,6 @@ import { errorDetail } from '../../lib/errorDetail';
 import { useDeviceStore } from '../../stores/deviceStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
-import { useSessionProjectionStore } from '../../stores/sessionProjectionStore';
 import {
   clearOpenedCapture,
   getTraceProjection,
@@ -36,9 +35,14 @@ export function useCaptureActions(
   const refreshProjection = useCallback(async () => {
     await reload();
     const { presentation } = await getTraceProjection(scope.sessionId);
-    useSessionProjectionStore.getState().projectTrace(scope.sessionId, presentation);
-    if (useProjectStore.getState().currentSessionId === scope.sessionId)
-      useWorkflowStore.getState().setTracePresentation(presentation);
+    const workflow = useWorkflowStore.getState();
+    workflow.setSessionTracePresentation(scope.sessionId, presentation);
+    if (
+      useProjectStore.getState().currentSessionId === scope.sessionId &&
+      workflow.activeSessionId !== scope.sessionId
+    ) {
+      workflow.setTracePresentation(presentation);
+    }
   }, [reload, scope]);
   const run = async (
     operation: CaptureAction,

@@ -6,7 +6,6 @@ import { useConversationStore } from '../../stores/conversationStore';
 import { useComposerSessionContextStore } from '../../stores/composerSessionContextStore';
 import { useNotificationStore } from '../../stores/notificationStore';
 import { useProjectStore } from '../../stores/projectStore';
-import { useSessionProjectionStore } from '../../stores/sessionProjectionStore';
 import { useComposerStop } from './useComposerStop';
 import type { SessionRecord } from '@shared/types/session';
 import type { ConversationCancelActiveTurnResult, ConversationMessage } from '@shared/types/conversation';
@@ -74,7 +73,6 @@ beforeEach(() => {
   useComposerSessionContextStore.getState().resetForSessionSwitch();
   useComposerSessionContextStore.getState().beginTurn(ownership);
   useProjectStore.getState().setCurrentSessionId(session.sessionId);
-  useSessionProjectionStore.getState().reset();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -162,7 +160,7 @@ it('routes a delayed terminal read to its owning cache after switching sessions'
   await act(async () => stop());
   expect(useConversationStore.getState().conversationMessages).toEqual([other]);
   expect(useComposerSessionContextStore.getState().activeTurn?.requestId).toBe('request-b');
-  expect(useSessionProjectionStore.getState().bySessionId['session-a'].allMessages).toEqual([completed()]);
+  expect(useConversationStore.getState().bySessionId['session-a'].allConversationMessages).toEqual([completed()]);
 });
 
 it('merges only the stopped turn without replacing a newer request in the same session', async () => {

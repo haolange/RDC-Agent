@@ -112,7 +112,6 @@ export function buildTaskContext(input: {
   attachments: SessionArtifactSource[];
   resources: TaskContextResource[];
   profileId?: string;
-  permissionMode: string;
 }): ContextPanelViewModel['task'] {
   const latest = input.runs.slice().sort((left, right) => right.startedAt - left.startedAt)[0];
   const mode = latest?.profileId ?? input.profileId ?? DEFAULT_AGENT_ID;
@@ -137,7 +136,6 @@ export function buildTaskContext(input: {
     workingDirectory: input.session.sessionPath,
     configurationPhase: latest && running.has(latest.status) ? 'current_turn' : 'next_turn',
     agentProfile: profile.displayName,
-    permission: input.permissionMode,
     resources: distinctResources,
   };
 }

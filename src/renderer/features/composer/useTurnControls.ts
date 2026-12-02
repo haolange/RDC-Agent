@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clampReasoningSelection } from '@shared/types/modelCapability';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import { buildInitialTurnControls, sanitizeTurnControls } from '../../lib/turnControlsUtils';
 import {
   buildSessionTurnControlsKey,
@@ -14,16 +13,30 @@ import { useComposerEffectiveModel } from '../../hooks/useComposerEffectiveModel
 import { useEffectiveModelCapability } from './useEffectiveModelCapability';
 import { isSessionTurnControlsSaving } from './sessionModelOverride';
 import { useTurnControlsSave } from './useTurnControlsSave';
+import type { CapabilityResolutionState } from '../../lib/capabilityResolution';
 import type { SessionRecord } from '@shared/types/session';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 
 export function useTurnControls(agentId: string, currentSession: SessionRecord | null) {
-  const turnControls = useTurnControlsStore((state) => state.turnControls);
-  const capabilityState = useTurnControlsStore((state) => state.capabilityState);
-  const setTurnControls = useTurnControlsStore((state) => state.setTurnControls);
-  const setCapabilityState = useTurnControlsStore((state) => state.setCapabilityState);
-  const rememberControls = useTurnControlsStore((state) => state.rememberControls);
-  const clearRememberedControls = useTurnControlsStore((state) => state.clearRememberedControls);
+  const [turnControls, setTurnControlsState] = useState<ConversationTurnControls>(() => buildInitialTurnControls(null));
+  const [capabilityState, setCapabilityState] = useState<CapabilityResolutionState>({ status: 'loading' });
+  const turnControlsRef = useRef(turnControls);
+  const controlsByCapabilityKeyRef = useRef<Record<string, ConversationTurnControls>>({});
+  const setTurnControls = useCallback(
+    (next: ConversationTurnControls | ((prev: ConversationTurnControls) => ConversationTurnControls)) => {
+      const nextValue = typeof next === 'function' ? next(turnControlsRef.current) : next;
+      turnControlsRef.current = nextValue;
+      setTurnControlsState(nextValue);
+    },
+    [],
+  );
+  const getTurnControls = useCallback(() => turnControlsRef.current, []);
+  const rememberControls = useCallback((key: string, controls: ConversationTurnControls) => {
+    controlsByCapabilityKeyRef.current[key] = controls;
+  }, []);
+  const clearRememberedControls = useCallback(() => {
+    controlsByCapabilityKeyRef.current = {};
+  }, []);
   const settings = useAppSettingsStore((state) => state.settings);
   const agentReasoning = settings.agents.definitions.find((definition) => definition.id === agentId)?.reasoningLevel;
   const { effective } = useComposerEffectiveModel(agentId, currentSession);
@@ -65,14 +78,14 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
       lastSessionControlsKeyRef.current !== sessionControlsKey &&
       !(sessionId && isSessionTurnControlsSaving(sessionId));
     const previousCapabilityKey = lastCapabilityKeyRef.current;
-    const store = useTurnControlsStore.getState();
+    const currentTurnControls = turnControlsRef.current;
 
     if (sessionChanged) {
       clearRememberedControls();
       explicitReasoningRef.current = false;
     }
     if (!capability || !capabilityKey) {
-      if (!sessionChanged && previousCapabilityKey) rememberControls(previousCapabilityKey, store.turnControls);
+      if (!sessionChanged && previousCapabilityKey) rememberControls(previousCapabilityKey, currentTurnControls);
       lastCapabilityKeyRef.current = null;
       if (sessionChanged || sessionControlsChanged) {
         pendingSessionRestoreRef.current = true;
@@ -84,9 +97,9 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
     }
 
     if (previousCapabilityKey && previousCapabilityKey !== capabilityKey && !sessionChanged) {
-      rememberControls(previousCapabilityKey, store.turnControls);
+      rememberControls(previousCapabilityKey, currentTurnControls);
     }
-    const rememberedControls = useTurnControlsStore.getState().controlsByCapabilityKey[capabilityKey];
+    const rememberedControls = controlsByCapabilityKeyRef.current[capabilityKey];
     let nextControls = resolveTurnControlsForCapabilityChange({
       previousCapabilityKey,
       nextCapabilityKey: capabilityKey,
@@ -94,7 +107,7 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
       sessionControlsChanged: sessionControlsChanged || pendingSessionRestoreRef.current,
       capability,
       sessionControls,
-      currentControls: store.turnControls,
+      currentControls: currentTurnControls,
       rememberedControls,
       sameModelRoute: lastRouteIdentityRef.current === routeIdentity,
     });
@@ -109,7 +122,7 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
     const originallyRequested =
       sessionChanged || sessionControlsChanged || pendingSessionRestoreRef.current
         ? (sessionControls ?? nextControls)
-        : store.turnControls;
+        : currentTurnControls;
     nextControls = preserveUnavailableAgentReasoning(originallyRequested, nextControls);
     setTurnControls(nextControls);
     pendingSessionRestoreRef.current = false;
@@ -146,7 +159,7 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
     (patch: Partial<ConversationTurnControls>) => {
       if (!capability || !capabilityKey) return;
       if (patch.reasoningLevel !== undefined) explicitReasoningRef.current = true;
-      const requested = { ...useTurnControlsStore.getState().turnControls, ...patch };
+      const requested = { ...turnControlsRef.current, ...patch };
       const next = preserveUnavailableAgentReasoning(requested, sanitizeTurnControls(requested, capability));
       rememberControls(capabilityKey, next);
       setTurnControls(next);
@@ -155,11 +168,12 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
     [capability, capabilityKey, preserveUnavailableAgentReasoning, rememberControls, setTurnControls, saveControls],
   );
   const retrySave = useCallback(() => {
-    void saveControls(useTurnControlsStore.getState().turnControls);
+    void saveControls(turnControlsRef.current);
   }, [saveControls]);
 
   return {
     turnControls,
+    getTurnControls,
     agentReasoning,
     capability,
     capabilityState,

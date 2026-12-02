@@ -5,11 +5,11 @@ import { useConversationStore } from '../../stores/conversationStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useCurrentSessionView } from '../../stores/sessionRecordStore';
 import { useSessionStore } from '../../stores/sessionStore';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import { usePreparedSessionDevice } from '../../hooks/useSessionDevicePreparation';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { useComposerAgentId } from '../../hooks/useComposerAgentId';
 import { agentArgumentHint } from '../../lib/agentDescription';
+import { useComposerTurnControls } from './ComposerTurnControlsContext';
 import { useComposerAttachments } from './useComposerAttachments';
 import { useComposerPendingSkills } from './useComposerPendingSkills';
 import { useComposerSend } from './useComposerSend';
@@ -100,6 +100,8 @@ export function useComposer(options: {
       };
   const currentModeLabel = selectedAgent?.name ?? currentModeConfig.label;
 
+  const { capabilityState, getTurnControls } = useComposerTurnControls();
+
   const send = useComposerSend({
     t,
     selectedAgentId,
@@ -118,6 +120,7 @@ export function useComposer(options: {
     pendingSkillIds: pendingSkills.pendingSkillIds,
     setPendingSkillIds: pendingSkills.setPendingSkillIds,
     armPendingSkill: pendingSkills.armPendingSkill,
+    getTurnControls,
   });
 
   const hasMessageContent = Boolean(promptValue.trim());
@@ -131,7 +134,6 @@ export function useComposer(options: {
     isComposerBusy: send.isComposerBusy,
     stopPending: send.stopPending,
   });
-  const capabilityState = useTurnControlsStore((state) => state.capabilityState);
   const modelReady = capabilityState.status === 'ready' || capabilityState.status === 'refreshing';
   const primaryButtonDisabled =
     send.stopPending ||

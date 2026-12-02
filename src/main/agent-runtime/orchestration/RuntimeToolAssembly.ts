@@ -101,6 +101,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       requiredTaskIds?: string[];
       taskRevisions?: unknown[];
       captureScope?: unknown;
+      verificationTarget?: unknown;
     },
     { sessionId: string | null }
   > {
@@ -140,6 +141,12 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
               deviceId: { type: 'string', minLength: 1 },
               comparisonGoal: { type: 'string', minLength: 1, maxLength: 4000 },
             },
+          },
+          verificationTarget: {
+            type: 'string',
+            enum: ['causal_counterfactual', 'observed_evidence'],
+            description:
+              'Optional verification target for an investigation plan. Debugger and Optimizer default to causal_counterfactual; set observed_evidence only when the goal is strictly localization, state/binding inspection, or read-only analysis without claiming a causal root cause.',
           },
           taskRevisions: {
             type: 'array',

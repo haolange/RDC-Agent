@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { FileTaskStore, TaskRegistry } from '../tasks';
 import { snapshotTaskRequirement } from '../tasks/TaskExecutionRequirements';
 import { MissionCompletionError } from '../../investigation/missionCompletionContract';
+import { describeOpenInvestigationWork } from '../../investigation/openInvestigationWork';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { createApprovedGoalContinuation } from './ApprovedGoalContinuation';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
@@ -327,7 +328,9 @@ it('restates the recorded frontier and open Challenge follow-ups in a single rea
     list: (_session: string, filter: { kind: string }) => index.filter((item) => item.kind === filter.kind),
     readRecord: (_session: string, artifactId: string) => ({ record: records[artifactId] }),
   } as never;
-  const goal = createApprovedGoalContinuation(turn, 'session', registry, investigation);
+  const goal = createApprovedGoalContinuation(turn, 'session', registry, {
+    describeOpenWork: (sid) => describeOpenInvestigationWork(investigation, sid),
+  });
   const declaration = {
     disposition: 'partial' as const,
     evidenceRefs: [],
@@ -356,11 +359,17 @@ it('restates the recorded frontier and open Challenge follow-ups in a single rea
   expect(await goal.reviewDeclaration(declaration)).toBeUndefined();
 
   const unreadable = createApprovedGoalContinuation(turn, 'session', registry, {
-    list: () => {
-      throw new Error('INVESTIGATION_STORE_CORRUPT: index unreadable');
-    },
-  } as never);
+    describeOpenWork: (sid) =>
+      describeOpenInvestigationWork(
+        {
+          list: () => {
+            throw new Error('INVESTIGATION_STORE_CORRUPT: index unreadable');
+          },
+        } as never,
+        sid,
+      ),
+  });
   expect(await unreadable.reviewDeclaration(declaration)).toContain(
-    'Recorded investigation work could not be read: INVESTIGATION_STORE_CORRUPT',
+    'Recorded open work could not be read: INVESTIGATION_STORE_CORRUPT',
   );
 });

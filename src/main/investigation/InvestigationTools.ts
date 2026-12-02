@@ -124,11 +124,11 @@ function createInvestigationSchemaTool(): AgentTool {
         'Schema only. To retrieve an existing record, use tool_search query=investigation_read; to enumerate records, use tool_search query=investigation_list; to save a record, use tool_search query=investigation_write. Repeating this call does not retrieve record content.';
       const recordIdPolicy =
         entry.kind === 'claim_set'
-          ? 'ClaimSet.items define ClaimRecords, not references to previously written claims. New claimIds must be unique; when versioning through supersedes, retain the IDs of continuing claims. Current items can be sources for report projections.'
+          ? 'ClaimSet.items define ClaimRecords, not references to previously written claims. New claimIds must be unique; when versioning through supersedes, retain the IDs of continuing claims.'
           : entry.kind === 'report'
-            ? 'A ready report projects existing ClaimRecords, including members of a current ClaimSet. Read the source ClaimSet and preserve each source claimId, epistemic and verification in compactProvenance.'
+            ? 'A report cites existing ClaimRecord IDs in claimIds (including members of a current ClaimSet). Read the source Claim or ClaimSet first and reference each claimId directly.'
             : entry.kind === 'evidence' || entry.kind === 'evidence_pack'
-              ? 'Write each artifactRefs URI and expectedHash once. The service derives stored contentHashes; omit that derived field even when copying a previously read record.'
+              ? 'Write each artifactRefs URI and its verified expectedHash once from the source artifact read.'
               : undefined;
       return textResult(
         JSON.stringify({

@@ -68,6 +68,23 @@ it('freezes the verified registered capture and selected device for the plan rev
     },
   });
   expect(await prepareInvestigationPlan(f.base)).toEqual({ mission: 'analyzer' });
+  expect(
+    await prepareInvestigationPlan({
+      ...f.base,
+      mission: 'debugger',
+      verificationTarget: 'observed_evidence',
+      captureScope: f.captureScope,
+    }),
+  ).toEqual({
+    mission: 'debugger',
+    verificationTarget: 'observed_evidence',
+    captureScope: {
+      projectId: 'project',
+      deviceId: 'device',
+      comparisonGoal: 'Compare passes',
+      inputs: [{ inputId: 'one', fileName: 'one.rdc', contentSha256: f.hash }],
+    },
+  });
 });
 
 it('rejects unregistered, changed, duplicate or wrong-device inputs before approval', async () => {

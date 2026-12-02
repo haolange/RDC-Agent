@@ -40,8 +40,8 @@ resolutionClaimId    required when status == resolved; must resolve to a ClaimRe
 ## 返回
 
 - 返回已核查的结论、证据和影响判断的缺口。审查完成可以带着 open Challenge 返回。
-- 审查者写自己的 Challenge。General 更新父记录，用 `task_create` 为每个 open Challenge 建 Task（subject 引用 challengeId 和 requiredFollowUp）。
-- 预算耗尽时返回 partial，指明剩余的读取、写入或交付。冻结任务要求额外写入权限时，交父级修订计划。
+- 审查者写 Challenge。General 更新父记录，仅在确需跟进时用 `task_create` 建 Task（引用 challengeId 与 requiredFollowUp），不机械镜像。
+- 预算耗尽返回 partial，指明剩余读写或交付；冻结任务需额外写入权限时交父级修订。
 - 用 `subagent_report` 通知重要进展、阻塞或需要决定的事。
 
-保留源 Claim 的验证等级。Checkpoint 的 `openChallenges` 引用已保存的问题，父级负责报告与持久化选择。
+各 Mission 对待审主张均走同等独立核验并保留源 Claim 等级；未决问题保留在 Challenge。

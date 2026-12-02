@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SessionModelLanes } from './sessionModelLanes';
-import { SessionSetModelOverrideArgsSchema } from './validation/projectSessionSchemas';
+import { SessionSetAgentIdArgsSchema, SessionSetModelOverrideArgsSchema } from './validation/projectSessionSchemas';
 
 const controls = { reasoningLevel: 'high' as const, fastModel: false, maxContextMode: false };
 
@@ -15,11 +15,14 @@ describe('session model lanes', () => {
     expect(lanes.newer('s', { modelOverride: { providerId: 'p', modelId: 'x' }, clientRevision: 10 })).toEqual({});
   });
 
-  it('orders the model and the controls as separate lanes, so neither intent loses the other', () => {
+  it('orders the model, controls, and agentId as separate lanes, so neither intent loses the other', () => {
     const lanes = new SessionModelLanes();
     lanes.wrote('s', 20, lanes.newer('s', { modelOverride: null, clientRevision: 20 }));
-    // Controls chosen before the model change still land: their lane has written nothing newer.
+    // Controls or agentId chosen before the model change still land: their lanes have written nothing newer.
     expect(lanes.newer('s', { turnControls: controls, clientRevision: 10 })).toEqual({ turnControls: controls });
+    expect(lanes.newer('s', { agentId: 'debugger', clientRevision: 10 })).toEqual({ agentId: 'debugger' });
+    lanes.wrote('s', 30, lanes.newer('s', { agentId: 'analyzer', clientRevision: 30 }));
+    expect(lanes.newer('s', { agentId: 'optimizer', clientRevision: 25 })).toEqual({});
     expect(lanes.newer('other', { modelOverride: null, clientRevision: 5 })).toEqual({ modelOverride: null });
   });
 
@@ -31,5 +34,8 @@ describe('session model lanes', () => {
     expect(SessionSetModelOverrideArgsSchema.safeParse(['s', { modelOverride: null, clientRevision: 0 }]).success).toBe(
       false,
     );
+    expect(SessionSetAgentIdArgsSchema.safeParse(['s', 'debugger', 1]).success).toBe(true);
+    expect(SessionSetAgentIdArgsSchema.safeParse(['s', 'debugger']).success).toBe(false);
+    expect(SessionSetAgentIdArgsSchema.safeParse(['s', 'debugger', 0]).success).toBe(false);
   });
 });

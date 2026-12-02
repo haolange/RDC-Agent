@@ -1,21 +1,29 @@
-import type { SessionModelWriteRequest, SessionRecord } from '@shared/types/session';
+import type { SessionModelOverride, SessionRecord } from '@shared/types/session';
+import type { ConversationTurnControls } from '@shared/types/modelCapability';
 
-type SessionModelField = 'modelOverride' | 'turnControls';
+type SessionModelField = 'modelOverride' | 'turnControls' | 'agentId';
 export type SessionModelFields = Partial<Pick<SessionRecord, SessionModelField>>;
 
-const FIELDS: readonly SessionModelField[] = ['modelOverride', 'turnControls'];
+export interface SessionModelLaneInput {
+  modelOverride?: SessionModelOverride | null;
+  turnControls?: ConversationTurnControls;
+  agentId?: string;
+  clientRevision: number;
+}
+
+const FIELDS: readonly SessionModelField[] = ['modelOverride', 'turnControls', 'agentId'];
 
 /**
- * Main's ordering of the session model lanes. Each field `session:setModelOverride` writes (the model override, the
- * turn controls) keeps the newest client revision written for a session; an intent that arrives, or finishes checking
- * its model, after a newer one was written leaves that field alone. The renderer therefore sends every choice at once
- * instead of queueing it behind the previous one. Memory only: revisions come from the renderer's clock and only grow.
+ * Main's ordering of the session model lanes. Each field written via `session:setModelOverride` or `session:setAgentId`
+ * (the model override, the turn controls, the session Agent) keeps the newest client revision written for a session;
+ * an intent that arrives, or finishes checking, after a newer one was written leaves that field alone. Memory only:
+ * revisions come from the renderer's clock and only grow.
  */
 export class SessionModelLanes {
   private readonly written = new Map<string, Partial<Record<SessionModelField, number>>>();
 
   /** The fields of `request` that are newer than what their lane last wrote for the session. */
-  newer(sessionId: string, request: SessionModelWriteRequest): SessionModelFields {
+  newer(sessionId: string, request: SessionModelLaneInput): SessionModelFields {
     const written = this.written.get(sessionId) ?? {};
     const fields: SessionModelFields = {};
     if (request.modelOverride !== undefined && request.clientRevision > (written.modelOverride ?? 0)) {
@@ -23,6 +31,9 @@ export class SessionModelLanes {
     }
     if (request.turnControls !== undefined && request.clientRevision > (written.turnControls ?? 0)) {
       fields.turnControls = request.turnControls;
+    }
+    if (request.agentId !== undefined && request.clientRevision > (written.agentId ?? 0)) {
+      fields.agentId = request.agentId;
     }
     return fields;
   }

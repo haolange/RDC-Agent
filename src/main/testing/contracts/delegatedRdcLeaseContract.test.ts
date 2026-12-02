@@ -190,8 +190,7 @@ describe('delegatedRdcLeaseContract: stable order', () => {
         isConcurrencySafeSpec(RDC_PROBE_TOOL_SPEC),
       ]),
     ).toEqual([
-      { callIndexes: [0], parallel: true },
-      { callIndexes: [1], parallel: false },
+      { callIndexes: [0, 1], parallel: true },
       { callIndexes: [2], parallel: false },
     ]);
   });

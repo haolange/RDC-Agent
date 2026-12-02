@@ -67,6 +67,30 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
         return false;
       }
     },
+    async (_task, result) => {
+      if (!result.resultRef) return true;
+      if (!result.resultHash) return false;
+      try {
+        const { sessionArtifactResolver } = await import('../../sessions/artifacts/SessionArtifactResolver');
+        const verified = sessionArtifactResolver.read(sessionId, result.resultRef, {
+          expectedHash: result.resultHash,
+          limit: 1,
+        });
+        return verified.hash === result.resultHash;
+      } catch {
+        return false;
+      }
+    },
+    async (result) => {
+      const uris = [
+        ...(result.resultRef ? [result.resultRef] : []),
+        ...(result.evidenceRefs ?? []).map((ref) => ref.uri),
+      ];
+      if (!uris.length) return [];
+      const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');
+      const { openChallengesForCitedRecords } = await import('../../investigation/challengeEligibility');
+      return openChallengesForCitedRecords(investigationArtifactService, sessionId, uris);
+    },
   );
 }
 

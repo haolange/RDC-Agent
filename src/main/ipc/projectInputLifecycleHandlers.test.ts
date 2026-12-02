@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn(),
   refresh: vi.fn(async () => []),
   language: 'zh-CN',
-  owner: {} as object | undefined,
+  owner: { isDestroyed: () => false } as object | undefined,
   confirm: vi.fn(async () => ({ response: 0 })),
   prepare: vi.fn(),
   remove: vi.fn(),
@@ -24,7 +24,10 @@ vi.mock('electron', () => ({
       mocks.quit = callback;
     },
   },
-  BrowserWindow: { getFocusedWindow: () => mocks.owner },
+  BrowserWindow: {
+    getFocusedWindow: () => mocks.owner,
+    getAllWindows: () => (mocks.owner ? [mocks.owner] : []),
+  },
   dialog: { showMessageBox: mocks.confirm },
   ipcMain: {
     handle: (name: string, handler: (...args: unknown[]) => Promise<Record<string, unknown>>) =>

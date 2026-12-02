@@ -70,8 +70,6 @@ const RUNTIME_TOOL_ALIASES: Record<string, string> = {
   notebook_edit: 'notebook_edit',
 };
 
-const SHADER_EDIT_TOOLS = ['rd.shader.edit_and_replace', 'rd.macro.shader_hotfix_validate'];
-
 function expandToken(toolName: string): string[] {
   const expanded = CANONICAL_TOOL_TOKEN_EXPANSIONS[toolName];
   if (expanded) return expanded;
@@ -105,23 +103,17 @@ export function resolveAgentToolAllowlist(agentId: AgentRole): string[] {
   return finalizeAllowlist(agentId, manifest?.tools ?? [], agentAccessCeiling(manifest));
 }
 
-export function isBuiltinToolAllowedForAgent(toolName: string, _agentId: AgentRole): boolean {
-  return !SHADER_EDIT_TOOLS.includes(normalizeToolName(toolName));
-}
-
 export function isToolAllowedByFrozenAllowlist(
   toolName: string,
-  agentId: AgentRole,
+  _agentId: AgentRole,
   toolAllowlist: readonly string[],
 ): boolean {
-  if (!isBuiltinToolAllowedForAgent(toolName, agentId)) return false;
   const normalizedToolName = normalizeToolName(toolName);
   const expandedAllowlist = toolAllowlist.flatMap(expandToken);
   return matchesAllowlistPattern(normalizedToolName, expandedAllowlist);
 }
 
 export function isToolAllowedForAgent(toolName: string, agentId: AgentRole): boolean {
-  if (!isBuiltinToolAllowedForAgent(toolName, agentId)) return false;
   return isToolAllowedByFrozenAllowlist(toolName, agentId, resolveAgentToolAllowlist(agentId));
 }
 

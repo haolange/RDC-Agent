@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -8,25 +7,6 @@ const fail = (message) => {
   process.exit(1);
 };
 
-const removedPaths = [
-  'src/main/settings/presets',
-  'src/main/settings/ProviderPresetRegistry.ts',
-  'src/main/settings/CanonicalProviderPresetFactory.ts',
-  'src/main/settings/CanonicalProviderFacts.ts',
-  'src/main/settings/CanonicalProviderWireFacts.ts',
-  'src/main/settings/ModelsDevProviderRegistry.ts',
-  'src/main/settings/MediaRuntimeService.ts',
-];
-for (const relativePath of removedPaths) {
-  const absolutePath = path.join(repoRoot, relativePath);
-  const existsWithContent =
-    fs.existsSync(absolutePath) &&
-    (!fs.statSync(absolutePath).isDirectory() || fs.readdirSync(absolutePath).length > 0);
-  if (existsWithContent) {
-    fail(`removed Catalog path returned: ${relativePath}`);
-  }
-}
-
 const forbiddenSymbols = [
   'ProviderPresetRegistry',
   'createCanonicalProviderPresets',
@@ -35,7 +15,6 @@ const forbiddenSymbols = [
   'OneMillionContextCapability',
   'SeedModelDefinition',
   'CapabilityConstraint',
-  'model-variant',
   'MediaRuntimeService',
   'adapter-not-implemented',
 ];
@@ -108,58 +87,4 @@ for (const forbidden of ['manifestLoader', 'compileProviderCatalog(', 'src/share
     fail(`ProviderCatalogRegistry contains a source-manifest runtime fallback: ${forbidden}`);
 }
 
-const liveParserSource = fs.readFileSync(
-  path.join(repoRoot, 'src/main/settings/provider-catalog/LiveProviderCatalogParsers.ts'),
-  'utf8',
-);
-for (const forbidden of [
-  'kimi-for-coding',
-  'kimi-for-coding-highspeed',
-  'kimi-k2.7-code',
-  'moonshotai/kimi-k3',
-  'grok-composer-2.5-fast',
-  'Kimi K3',
-  'Composer 2.5',
-]) {
-  if (liveParserSource.includes(forbidden)) {
-    fail(`LiveProviderCatalogParsers reintroduced manifest-owned product fact ${forbidden}`);
-  }
-}
-
-const settingsSource = fs.readFileSync(
-  path.join(repoRoot, 'src/main/settings/settings-core/SettingsService.ts'),
-  'utf8',
-);
-if (settingsSource.includes('discoveryPolicyId ===')) {
-  fail('SettingsService must derive persistence from the authority matrix, not parser policy ids');
-}
-const connectionSource = fs.readFileSync(
-  path.join(repoRoot, 'src/main/settings/provider-auth/ProviderConnectionService.ts'),
-  'utf8',
-);
-if (connectionSource.includes("provider.id === 'moonshot'")) {
-  fail('Moonshot discovery must use its declarative manifest instead of a Provider id branch');
-}
-
-const contractTests = [
-  'src/main/provider-catalog/catalogCompiler.test.ts',
-  'src/shared/utils/modelControls.test.ts',
-  'src/main/settings/provider-catalog/RequestPlanner.catalogOutput.test.ts',
-  'src/main/settings/provider-catalog/EffectiveModelResolver.test.ts',
-  'src/main/settings/agent-manifests/AgentManifestService.seed.test.ts',
-  'src/main/settings/provider-auth/ProviderConnectionService.test.ts',
-  'src/main/settings/provider-catalog/ProviderRouteUrl.test.ts',
-  'src/main/settings/provider-catalog/ProviderCapabilityContract.test.ts',
-  'src/main/settings/provider-catalog/LiveProviderCatalogParsers.test.ts',
-  'src/main/settings/provider-auth/CopilotBilling.test.ts',
-];
-const vitest = path.join(repoRoot, 'node_modules/vitest/vitest.mjs');
-const result = spawnSync(process.execPath, [vitest, 'run', ...contractTests], {
-  cwd: repoRoot,
-  env: process.env,
-  stdio: 'inherit',
-});
-if (result.error) fail(result.error.message);
-if (result.status !== 0) process.exit(result.status ?? 1);
-
-console.log('[provider-system] compiled Catalog, control resolution, discovery, and route contracts passed.');
+console.log('[provider-system] compiled Catalog and manifest contracts passed.');

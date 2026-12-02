@@ -28,8 +28,6 @@ import {
   assertSClaim01,
   assertSState01,
   collectProjectedClaims,
-  evaluateSRdc01,
-  worldStateMarksEvidenceStale,
   type InvestigationLookup,
 } from './investigationInvariants';
 import { inferWorldStateId, isWorldStateBoundKind } from './investigationRecordKeys';
@@ -124,7 +122,6 @@ export class InvestigationRecordChecks {
         record as {
           currentWorldStateId: string;
           completedExperiments: string[];
-          openChallenges: string[];
           criticalArtifactRefs: string[];
           established: string[];
           rejected: string[];
@@ -141,38 +138,6 @@ export class InvestigationRecordChecks {
         if (isCausalOrCounterfactualClaim(claim)) assertSCausal01(claim, recordLookup);
       }
     }
-  }
-
-  applyRdcIsolation(
-    sessionId: string,
-    kind: InvestigationArtifactKind,
-    record: InvestigationRecord,
-    lookup: InvestigationLookup,
-  ): { record: InvestigationRecord; markEvidenceStaleFor?: string } {
-    if (kind === 'world_state') {
-      const worldState = { ...(record as WorldState) };
-      const experiment = this.findExperimentForWorldState(sessionId, worldState.worldStateId);
-      const verdict = evaluateSRdc01({ worldState, experiment, lookup });
-      if (verdict.polluted) {
-        worldState.validity = 'polluted';
-      }
-      return {
-        record: worldState,
-        markEvidenceStaleFor: worldStateMarksEvidenceStale(worldState, verdict) ? worldState.worldStateId : undefined,
-      };
-    }
-    if (kind === 'evidence') {
-      return { record: this.applyEvidenceStale(sessionId, record as EvidenceRecord, lookup) };
-    }
-    if (kind === 'evidence_pack') {
-      const pack = record as EvidencePack;
-      return {
-        record: {
-          items: pack.items.map((evidence) => this.applyEvidenceStale(sessionId, evidence, lookup)),
-        },
-      };
-    }
-    return { record };
   }
 
   assertSourceRef(sessionId: string, source: ArtifactSourceRef): void {
@@ -220,35 +185,10 @@ export class InvestigationRecordChecks {
   private assertEvidenceInvariants(sessionId: string, evidence: EvidenceRecord, lookup: InvestigationLookup): void {
     assertSState01(evidence, lookup);
     assertObservedToolEvidenceHasArtifact(evidence);
-    if (evidence.contentHashes.length !== evidence.artifactRefs.length) {
-      throw new InvestigationError(
-        'INVESTIGATION_HASH_MISMATCH',
-        'contentHashes must correspond 1:1 with artifactRefs: each entry is the matching artifactRef expectedHash, not the capture hash.',
-      );
-    }
-    for (const [index, ref] of evidence.artifactRefs.entries()) {
+    for (const ref of evidence.artifactRefs) {
       this.assertContentRef(sessionId, ref.uri, ref.expectedHash);
-      if (!hashesEqual(evidence.contentHashes[index], ref.expectedHash)) {
-        throw new InvestigationError(
-          'INVESTIGATION_HASH_MISMATCH',
-          `contentHashes[${index}] does not match artifactRefs[${index}] current content`,
-        );
-      }
     }
     assertEvidenceLinks(evidence, lookup);
-  }
-
-  private applyEvidenceStale(sessionId: string, evidence: EvidenceRecord, lookup: InvestigationLookup): EvidenceRecord {
-    const next = { ...evidence };
-    const worldState = lookup.getWorldState(next.worldStateId);
-    if (worldState) {
-      const experiment = this.findExperimentForWorldState(sessionId, worldState.worldStateId);
-      const verdict = evaluateSRdc01({ worldState, experiment, lookup });
-      if (worldStateMarksEvidenceStale(worldState, verdict)) {
-        next.stale = true;
-      }
-    }
-    return next;
   }
 
   resolveBoundWorldStateId(
@@ -277,22 +217,5 @@ export class InvestigationRecordChecks {
       throw worldStateBindError(ready, `worldState ${provided} is not resolvable`);
     }
     return bound;
-  }
-
-  private findExperimentForWorldState(sessionId: string, worldStateId: string): ExperimentRecord | null {
-    const entries = this.host
-      .readIndex(sessionId)
-      .artifacts.filter((entry) => entry.kind === 'experiment' && entry.status !== 'superseded');
-    for (const entry of entries) {
-      const experiment = this.host.recordReader(sessionId).readRecordBodyOf(entry, 'ExperimentRecord');
-      if (
-        experiment.baselineWorldStateId === worldStateId ||
-        experiment.variantWorldStateId === worldStateId ||
-        experiment.restoredWorldStateId === worldStateId
-      ) {
-        return experiment;
-      }
-    }
-    return null;
   }
 }

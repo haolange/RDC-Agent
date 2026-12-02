@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { writeFileAtomic } from '../runtime/atomicFile';
 import { StorageIo } from '../runtime/StorageIo';
-import { assertSafeKnowledgeWriteTarget } from './knowledgeFs';
+import { assertSafeKnowledgeWriteTarget, isPathInside } from './knowledgeFs';
 import { isKnowledgeImagePathAllowed } from './knowledgeImages';
 import {
   hashKnowledgeImportBytes,
@@ -178,9 +178,23 @@ class KnowledgeImportRollback {
   }
 
   async restore(): Promise<void> {
+    const resolvedRoot = path.resolve(this.rootPath);
     for (const [absolutePath, previous] of [...this.saved].reverse()) {
-      if (previous === null) await fs.rm(absolutePath, { force: true });
-      else await writeFileAtomic(absolutePath, previous);
+      if (previous === null) {
+        await fs.rm(absolutePath, { force: true });
+        let current = path.dirname(absolutePath);
+        while (current !== resolvedRoot && isPathInside(resolvedRoot, current)) {
+          try {
+            if ((await fs.readdir(current)).length > 0) break;
+            await fs.rmdir(current);
+            current = path.dirname(current);
+          } catch {
+            break;
+          }
+        }
+      } else {
+        await writeFileAtomic(absolutePath, previous);
+      }
     }
   }
 }
@@ -258,6 +272,7 @@ export class KnowledgeImportService {
     const rollback = new KnowledgeImportRollback(this.spaceRoot(request.spaceId));
     const items: KnowledgeImportItem[] = [];
     let done = 0;
+    let dirty = false;
     onProgress?.('writing', 0, total);
     try {
       for (const entry of planned) {
@@ -267,19 +282,23 @@ export class KnowledgeImportService {
         }
         signal?.throwIfAborted();
         await rollback.capture(entry.write.card);
+        dirty = true;
         const written = await this.deps.write.write({
           spaceId: request.spaceId,
           card: entry.write.card,
           permissionMode: 'default',
           confirmation: { explicitHumanConfirmation: true },
+          skipIndexRebuild: true,
           ...(entry.write.stagedImages ? { stagedImages: entry.write.stagedImages } : {}),
         });
         items.push({ ...entry.item, record: written });
         done += 1;
         onProgress?.('writing', done, total);
       }
+      if (dirty) await this.deps.write.rebuildIndex();
     } catch (error) {
-      if (signal?.aborted) await rollback.restore();
+      await rollback.restore();
+      if (dirty) await this.deps.write.rebuildIndex();
       throw error;
     }
     return publicResult(ingested, items);

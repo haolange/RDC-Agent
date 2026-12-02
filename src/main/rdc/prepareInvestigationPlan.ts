@@ -1,6 +1,10 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
+import {
+  INVESTIGATION_VERIFICATION_TARGETS,
+  type InvestigationVerificationTarget,
+} from '@shared/types/renderdocInvestigation';
 import { hashCaptureFile } from '../runtime/captureContentHash';
 import { safePath } from '../runtime/replayFileSafety';
 import { verifyExternalCaptureReference } from '../runtime/ExternalCaptureReference';
@@ -26,12 +30,26 @@ export interface InvestigationPlanHost {
 /** Snapshot verified registered inputs without refreshing or reconciling an active replay. */
 export async function prepareInvestigationPlan(input: {
   mission: InvestigationPlanContract['mission'];
+  verificationTarget?: InvestigationVerificationTarget;
   sessionId: string;
   projectId: string | null;
   captureScope?: unknown;
   host: InvestigationPlanHost;
 }): Promise<InvestigationPlanContract> {
-  if (input.captureScope === undefined) return { mission: input.mission };
+  if (
+    input.verificationTarget !== undefined &&
+    !(INVESTIGATION_VERIFICATION_TARGETS as readonly string[]).includes(input.verificationTarget)
+  ) {
+    throw new AppError(
+      'PLAN_INVESTIGATION_INVALID',
+      `verificationTarget must be one of ${INVESTIGATION_VERIFICATION_TARGETS.join(', ')}.`,
+    );
+  }
+  const baseContract: InvestigationPlanContract = {
+    mission: input.mission,
+    ...(input.verificationTarget ? { verificationTarget: input.verificationTarget } : {}),
+  };
+  if (input.captureScope === undefined) return baseContract;
   const proposal = proposalSchema.parse(input.captureScope);
   if (new Set(proposal.inputIds).size !== proposal.inputIds.length)
     throw new AppError('PLAN_CAPTURE_SCOPE_INVALID', 'duplicate inputs.');
@@ -53,7 +71,7 @@ export async function prepareInvestigationPlan(input: {
     inputs.push({ inputId, fileName: capture.fileName, contentSha256: hash });
   }
   return {
-    mission: input.mission,
+    ...baseContract,
     captureScope: {
       projectId: input.projectId,
       deviceId,

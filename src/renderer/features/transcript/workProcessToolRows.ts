@@ -36,40 +36,11 @@ import { formatDurationMs, normalizeWorkProcessText, compactText } from './workP
 import { getToolOutcome } from './workProcessOutcome';
 import type { LocalizedTranslator, Translator } from '../../i18n/messages';
 
+// prettier-ignore
 const TARGET_KEYS = [
-  'uri',
-  'ref',
-  'path',
-  'title',
-  'file',
-  'filePath',
-  'filepath',
-  'target',
-  'pattern',
-  'query',
-  'code',
-  'key',
-  'skill_id',
-  'skillId',
-  'url',
-  'spaceId',
-  'cardId',
-  'relativePath',
-  'command',
-  'cmd',
-  'cwd',
-  'glob',
-  'include',
-  'input',
-  'subject',
-  'taskId',
-  'name',
-  'agent',
-  'source',
-  'destination',
-  'dest',
-  'from',
-  'to',
+  'uri', 'ref', 'path', 'title', 'file', 'filePath', 'filepath', 'target', 'pattern', 'query', 'code', 'key',
+  'skill_id', 'skillId', 'url', 'spaceId', 'cardId', 'relativePath', 'command', 'cmd', 'cwd', 'glob', 'include',
+  'input', 'subject', 'taskId', 'name', 'agent', 'source', 'destination', 'dest', 'from', 'to',
 ];
 
 const RAW_PAYLOAD_TARGET_KEYS = new Set(['content', 'text', 'body', 'payload']);
@@ -211,6 +182,40 @@ const withoutMachinePrefix = (line: string): string => {
   return rest.trim() || line;
 };
 
+const APPROVAL_RISK_KEYS = {
+  low: 'chat.workProcessRiskLow',
+  medium: 'chat.workProcessRiskMedium',
+  high: 'chat.workProcessRiskHigh',
+} as const;
+
+const APPROVAL_REVIEW_META_KEYS = {
+  rule: 'chat.workProcessRuleReview',
+  model: 'chat.workProcessModelReview',
+} as const;
+
+const APPROVAL_STATUS_VERBS = {
+  rule: {
+    pending: 'chat.workProcessRulePending',
+    approved: 'chat.workProcessRuleApproved',
+    rejected: 'chat.workProcessRuleRejected',
+  },
+  model: {
+    pending: 'chat.workProcessModelPending',
+    approved: 'chat.workProcessModelApproved',
+    rejected: 'chat.workProcessModelRejected',
+  },
+  auto: {
+    pending: 'chat.workProcessAutoReviewPending',
+    approved: 'chat.workProcessAutoReviewApproved',
+    rejected: 'chat.workProcessAutoReviewRejected',
+  },
+  manual: {
+    pending: 'chat.workProcessApprovalPending',
+    approved: 'chat.workProcessApprovalApproved',
+    rejected: 'chat.workProcessApprovalRejected',
+  },
+} as const;
+
 const createToolApprovalPresentation = (
   approval: ConversationToolApproval | undefined,
   t: Translator,
@@ -231,21 +236,17 @@ const createToolApprovalPresentation = (
       : (isAutoReview ? autoReviewRefusal(approval, t) : escalationMessage(approval, t)) ||
         compactText(messageSource || fallbackApprovalMessage(approval.status, t), 300);
   const riskKey =
-    approval.risk === 'low'
-      ? 'chat.workProcessRiskLow'
-      : approval.risk === 'medium'
-        ? 'chat.workProcessRiskMedium'
-        : approval.risk === 'high'
-          ? 'chat.workProcessRiskHigh'
-          : undefined;
+    approval.risk && approval.risk in APPROVAL_RISK_KEYS
+      ? APPROVAL_RISK_KEYS[approval.risk as keyof typeof APPROVAL_RISK_KEYS]
+      : undefined;
+  const reviewMetaKey =
+    approval.reviewMethod && approval.reviewMethod in APPROVAL_REVIEW_META_KEYS
+      ? APPROVAL_REVIEW_META_KEYS[approval.reviewMethod as keyof typeof APPROVAL_REVIEW_META_KEYS]
+      : 'chat.workProcessAutoReviewMeta';
   const metaLines = [
     approval.risk ? (riskKey ? t(riskKey) : t('chat.approvalRisk', { risk: approval.risk })) : '',
     isAutoReview
-      ? approval.reviewMethod === 'rule'
-        ? t('chat.workProcessRuleReview')
-        : approval.reviewMethod === 'model'
-          ? t('chat.workProcessModelReview')
-          : t('chat.workProcessAutoReviewMeta')
+      ? t(reviewMetaKey)
       : approval.escalatedFrom
         ? t('chat.workProcessEscalatedMeta')
         : t('chat.workProcessManualReviewMeta'),
@@ -294,23 +295,8 @@ const getToolApprovalVerb = (approval: ConversationToolApproval, isAutoReview: b
         : 'chat.workProcessApprovalCancelled',
     );
   if (status === 'rejected' && errorCode) return t('chat.workProcessReviewIncomplete');
-  if (isAutoReview && reviewMethod === 'rule')
-    return status === 'pending'
-      ? t('chat.workProcessRulePending')
-      : status === 'approved'
-        ? t('chat.workProcessRuleApproved')
-        : t('chat.workProcessRuleRejected');
-  if (isAutoReview && reviewMethod === 'model')
-    return status === 'pending'
-      ? t('chat.workProcessModelPending')
-      : status === 'approved'
-        ? t('chat.workProcessModelApproved')
-        : t('chat.workProcessModelRejected');
-  if (status === 'pending')
-    return isAutoReview ? t('chat.workProcessAutoReviewPending') : t('chat.workProcessApprovalPending');
-  if (status === 'approved')
-    return isAutoReview ? t('chat.workProcessAutoReviewApproved') : t('chat.workProcessApprovalApproved');
-  return isAutoReview ? t('chat.workProcessAutoReviewRejected') : t('chat.workProcessApprovalRejected');
+  const lane = isAutoReview ? (reviewMethod === 'rule' || reviewMethod === 'model' ? reviewMethod : 'auto') : 'manual';
+  return t(APPROVAL_STATUS_VERBS[lane][status]);
 };
 
 const fallbackApprovalMessage = (status: ConversationToolApprovalStatus, t: Translator): string => {

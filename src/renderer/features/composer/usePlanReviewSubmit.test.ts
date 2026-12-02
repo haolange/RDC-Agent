@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { usePlanReviewStore } from '../../stores/planReviewStore';
 import { useSessionStore } from '../../stores/sessionStore';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import { usePlanReviewSubmit } from './usePlanReviewSubmit';
 import type { ConversationMessage } from '@shared/types/conversation';
+import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { PendingPlanReviewRequest } from './planReviewRequestModel';
 import type { SessionModelOverride } from '@shared/types/session';
 
@@ -22,6 +22,10 @@ const mock = vi.hoisted(() => ({
   sessionListeners: new Set<() => void>(),
   conversationListeners: new Set<() => void>(),
   sourceRoute: { providerId: 'p', modelId: 'model' } as { providerId: string; modelId: string } | undefined,
+  turnControls: { reasoningLevel: 'high', maxContextMode: false, fastModel: false } as ConversationTurnControls,
+}));
+vi.mock('./ComposerTurnControlsContext', () => ({
+  useComposerTurnControls: () => ({ getTurnControls: () => mock.turnControls }),
 }));
 vi.mock('./sessionModelOverride', () => ({ flushSessionModelSaves: mock.flush }));
 vi.mock('../../stores/appSettingsStore', () => ({
@@ -184,7 +188,7 @@ beforeEach(() => {
   usePlanReviewStore.getState().reset();
   publishReview();
   mock.sourceRoute = { providerId: 'p', modelId: 'model' };
-  useTurnControlsStore.setState({ turnControls: controls });
+  mock.turnControls = controls;
   mock.flush.mockReturnValue(undefined);
   mock.sessionListeners.clear();
   mock.conversationListeners.clear();
@@ -295,7 +299,7 @@ it('waits for queued edits and approves with the latest model and controls', asy
   expect(mock.answer).not.toHaveBeenCalled();
   mock.modelOverride = { providerId: 'grok-account', modelId: 'grok-4.7' };
   const latest = { reasoningLevel: 'low' as const, fastModel: false, maxContextMode: true };
-  useTurnControlsStore.setState({ turnControls: latest });
+  mock.turnControls = latest;
   finish();
   await running;
   expect(mock.answer).toHaveBeenCalledExactlyOnceWith(

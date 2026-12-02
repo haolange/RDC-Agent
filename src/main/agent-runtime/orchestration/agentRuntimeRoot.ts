@@ -8,6 +8,8 @@ import {
   enforceMissionTurnCompletion,
   enforceMissionTurnReadiness,
 } from '../../investigation/missionCompletionContract';
+import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
+import { describeOpenInvestigationWork } from '../../investigation/openInvestigationWork';
 import { TokenizerService } from '../core/TokenizerService';
 import { scopedMemoryStores } from '../memory/MemoryStore';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
@@ -35,7 +37,7 @@ const activeTurns: ActiveTurnLookup = {
 };
 
 async function withCurrentReviews<T extends Omit<TurnCompletionInput, 'finalAnswerText'>>(input: T) {
-  if (!input.sessionId || input.disposition !== 'completed' || input.investigationMission !== 'debugger') return input;
+  if (!input.sessionId || input.disposition !== 'completed' || !input.investigationMission) return input;
   const registry = new TaskRegistry(createSessionTaskStore(input.sessionId));
   return { ...input, independentReviews: await registry.currentIndependentReads('verifier') };
 }
@@ -64,6 +66,9 @@ export function createAgentOrchestrator(): AgentOrchestrator {
   const turnRunner = new AgentTurnRunner({
     validateCompletion: async (input) => enforceMissionTurnCompletion(await withCurrentReviews(input)),
     validateCompletionReadiness: async (input) => enforceMissionTurnReadiness(await withCurrentReviews(input)),
+    continuationHooks: {
+      describeOpenWork: (sessionId) => describeOpenInvestigationWork(investigationArtifactService, sessionId),
+    },
     slots,
     deferredActivation,
     tokenizerService,

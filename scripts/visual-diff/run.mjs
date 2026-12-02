@@ -375,6 +375,16 @@ function interactionChanges(base, head) {
   return lines;
 }
 
+function isLayerAllowed(allowed, head, layer) {
+  return (
+    allowed.has('*') ||
+    allowed.has(head.scenario) ||
+    allowed.has(head.id) ||
+    allowed.has(`${head.scenario}:${layer}`) ||
+    allowed.has(`${head.id}:${layer}`)
+  );
+}
+
 function compare(baseDir, headDir) {
   const allowed = allowedScenarios();
   const results = fs.readdirSync(headDir).filter((name) => name.endsWith('.json'));
@@ -390,24 +400,33 @@ function compare(baseDir, headDir) {
       base.l2 === head.l2
         ? 0
         : changedPixels(path.join(baseDir, `${head.id}.png`), path.join(headDir, `${head.id}.png`));
-    const changed = [base.l1 !== head.l1 && 'L1', pixels > 0 && `L2 (${pixels} px)`, base.l3 !== head.l3 && 'L3'];
+    const l1Changed = base.l1 !== head.l1;
+    const l2Changed = pixels > 0;
+    const l3Changed = base.l3 !== head.l3;
+    const changed = [l1Changed && 'L1', l2Changed && `L2 (${pixels} px)`, l3Changed && 'L3'];
     if (!changed.some(Boolean)) continue;
-    const declared = allowed.has(head.scenario) || allowed.has(head.id) || allowed.has('*');
+    const unapprovedLayers = [
+      l1Changed && !isLayerAllowed(allowed, head, 'l1') && 'l1',
+      l2Changed && !isLayerAllowed(allowed, head, 'l2') && 'l2',
+      l3Changed && !isLayerAllowed(allowed, head, 'l3') && 'l3',
+    ].filter(Boolean);
+    const declared = unapprovedLayers.length === 0;
     console.log(
-      `[visual-diff] ${head.id}: ${changed.filter(Boolean).join('+')} changed${declared ? ' (declared)' : ''}`,
+      `[visual-diff] ${head.id}: ${changed.filter(Boolean).join('+')} changed` +
+        `${declared ? ' (declared)' : ` (unapproved: ${unapprovedLayers.join(',')})`}`,
     );
-    if (base.l1 !== head.l1) {
+    if (l1Changed) {
       const before = new Set(base.nodes);
       const after = new Set(head.nodes);
       for (const node of head.nodes.filter((entry) => !before.has(entry)).slice(0, 8)) console.log(`    + ${node}`);
       for (const node of base.nodes.filter((entry) => !after.has(entry)).slice(0, 8)) console.log(`    - ${node}`);
     }
-    if (base.l3 !== head.l3) for (const line of interactionChanges(base, head).slice(0, 12)) console.log(`    ${line}`);
+    if (l3Changed) for (const line of interactionChanges(base, head).slice(0, 12)) console.log(`    ${line}`);
     if (!declared) unexpected.add(head.scenario);
   }
   if (unexpected.size)
     fail(
-      `undeclared differences: ${[...unexpected].join(', ')} (add "Visual-Diff-Allow: <ids>" to the commit that intends them)`,
+      `undeclared differences: ${[...unexpected].join(', ')} (add "Visual-Diff-Allow: <ids>" or "<id>:l1/l2/l3" to the commit that intends them)`,
     );
   console.log(`[visual-diff] OK (${results.length} renders)`);
 }

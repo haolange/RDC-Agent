@@ -3,15 +3,18 @@ import { DebuggerPage } from '../features/transcript/DebuggerPage';
 import { UserMenu } from '../shell/UserMenu';
 import { TitleBar } from '../shell/TitleBar';
 import { KnowledgeCenterModal } from '../features/knowledge/KnowledgeCenterModal';
+import { ComposerTurnControlsProvider } from '../features/composer/ComposerTurnControlsContext';
 import { useComposer } from '../features/composer/useComposer';
 import { AppShell } from '../shell/AppShell';
 import { WindowControls } from '../shell/TitleBar/WindowControls';
 import { useLayoutStore } from '../stores/layoutStore';
 import { useProjectStore } from '../stores/projectStore';
+import { useCurrentSessionView } from '../stores/sessionRecordStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { useAppSettingsStore } from '../stores/appSettingsStore';
 import { useTerminalStore } from '../stores/terminalStore';
 import { useI18n } from '../i18n';
+import { useComposerAgentId } from '../hooks/useComposerAgentId';
 import { useWindowControls } from '../hooks/useWindowControls';
 import { ProductLogo } from '../ui/ProductLogo';
 import { useSettingsNavigationStore } from '../stores/settingsNavigationStore';
@@ -42,7 +45,7 @@ function SettingsOverlay(props: React.ComponentProps<typeof SettingsModal>) {
   ) : null;
 }
 
-const App: React.FC = () => {
+const WorkbenchApp: React.FC = () => {
   const { t } = useI18n();
   const [isLoading, setIsLoading] = useState(true);
   const [, setConnectionStatus] = useState<'connected' | 'degraded' | 'offline'>('offline');
@@ -273,6 +276,16 @@ const App: React.FC = () => {
         }
       />
     </AppProviders>
+  );
+};
+
+const App: React.FC = () => {
+  const currentSession = useCurrentSessionView();
+  const selectedAgentId = useComposerAgentId();
+  return (
+    <ComposerTurnControlsProvider agentId={selectedAgentId} currentSession={currentSession}>
+      <WorkbenchApp />
+    </ComposerTurnControlsProvider>
   );
 };
 

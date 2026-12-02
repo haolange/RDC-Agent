@@ -31,8 +31,9 @@ export function collectOpenInvestigationWork(
     .filter((item) => item.kind === 'checkpoint')
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const checkpoint = latest?.record as MissionCheckpoint | undefined;
-  const frontier = checkpoint?.unresolvedFrontier.trim()
-    ? { checkpointId: checkpoint.checkpointId, text: clip(checkpoint.unresolvedFrontier.trim(), 2000) }
+  const unresolvedFrontier = checkpoint?.unresolvedFrontier?.trim() ?? '';
+  const frontier = unresolvedFrontier
+    ? { checkpointId: checkpoint!.checkpointId, text: clip(unresolvedFrontier, 2000) }
     : undefined;
   const open = active
     .filter((item) => item.kind === 'challenge')

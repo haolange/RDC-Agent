@@ -1,4 +1,6 @@
 import type { CompletionArtifactRef } from '../../sessions/run/executionOffer';
+import type { TurnBudgetEvidence } from '../../runtime/completionBudgetEvidence';
+import type { InvestigationVerificationTarget } from '@shared/types/renderdocInvestigation';
 
 export type CompletionDisposition = 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
 
@@ -8,6 +10,8 @@ export interface TurnCompletionInput {
   completionContract?: 'final-answer' | 'investigation-report';
   /** Mission declared by a preloaded skill when the contract is investigation-report. */
   investigationMission?: 'debugger' | 'analyzer' | 'optimizer';
+  /** Verification scope frozen in an approved plan, when an investigation overrides its mission default. */
+  verificationTarget?: InvestigationVerificationTarget;
   /** The approved investigation's start, or this turn's start for a direct Mission evaluation. */
   investigationStartedAt?: number;
   sessionId?: string | null;
@@ -15,9 +19,7 @@ export interface TurnCompletionInput {
   disposition?: CompletionDisposition;
   evidenceRefs?: readonly CompletionArtifactRef[];
   /** Host-observed limits in this turn; never populated from model arguments. */
-  budgetEvidence?:
-    | { kind: 'provider-turns'; remaining: number; limit: number }
-    | { kind: 'tool-calls'; consumed: number; limit: number };
+  budgetEvidence?: TurnBudgetEvidence;
 }
 export type TurnCompletionValidator = (
   input: TurnCompletionInput,

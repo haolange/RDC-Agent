@@ -34,6 +34,8 @@ import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { ReplayDeviceEntry } from '@shared/types/device';
 import type { RdcTurnBinding } from './RdcTurnBindings';
 import type { CaptureRecoveryStatus, CaptureReplayState } from '@shared/types/captureReplay';
+import type { RdcRecoveryClassification } from './RdcRecoveryClassification';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 
 function authorize(scope: SessionScope): void {
   if (sessionRecordStore.readSession(scope.sessionId)?.projectId !== scope.projectId)
@@ -245,34 +247,73 @@ async function closeFaultedReplay(
   scope: SessionScope,
   binding: RdcTurnBinding,
   exitedProcesses: RdcContextProcesses | undefined,
+  signal?: AbortSignal,
+  onDaemonStopped?: (contextId: string) => void,
 ): Promise<void> {
   const latest = rdcSessionService.snapshotReplayForSession(scope);
   if (
     !(await rdcSessionService.clearOpenedCaptureForSession(scope, {
       binding,
+      signal,
       expectedGeneration: latest.generation,
+      ...(onDaemonStopped ? { onDaemonStopped: (receipt) => onDaemonStopped(receipt.contextId) } : {}),
       exitedProcesses,
     }))
   )
     throw new AppError('RDC_RECOVERY_CLOSE_UNCONFIRMED');
 }
 
-/** Reopen the input on its device under a fresh binding; the caller observes the reopened position. */
+/** Clear the quarantined context, confirm its daemon stopped, then prepare the same device and reopen the same input. */
+export async function reopenQuarantinedCapture(input: {
+  sessionId: string;
+  projectId: string;
+  turnId: string;
+  destination: Destination;
+  resolved: { capture: { inputId: string; filePath: string }; device: ReplayDeviceEntry };
+  binding: RdcTurnBinding;
+  signal: AbortSignal | undefined;
+  onStopped: (contextId: string) => void;
+  guard: () => void;
+  /** The classified failure: a silent daemon is stopped, and an exited one is closed without native calls. */
+  fault: { classification: RdcRecoveryClassification; processes: RdcContextProcesses };
+}): Promise<void> {
+  const scope = { sessionId: input.sessionId, projectId: input.projectId };
+  const faulted = getRdcContextLease(input.sessionId)?.contextId;
+  if (!faulted) throw new AppError('RDC_RECOVERY_IDENTITY_UNVERIFIED', 'the faulted lease is gone.');
+  const exitedProcesses = releaseFaultedRdcContext(faulted, input.fault.classification, input.fault.processes);
+  await closeFaultedReplay(scope, input.binding, exitedProcesses, input.signal, (contextId) =>
+    input.onStopped(contextId),
+  );
+  input.guard();
+  input.signal?.throwIfAborted();
+  await reopenInput(scope, {
+    destination: input.destination,
+    ...input.resolved,
+    binding: input.binding,
+    owner: input.turnId,
+    guard: input.guard,
+    signal: input.signal,
+  });
+}
+
+/** Reopen the input on its device under an explicit or fresh binding; the caller observes the reopened position. */
 async function reopenInput(
   scope: SessionScope,
   input: {
     destination: Destination;
     capture: { inputId: string; filePath: string };
     device: ReplayDeviceEntry;
-    cli: RdcCliInvokerSettings;
-    catalog: readonly Record<string, unknown>[];
     owner: string;
     guard: () => void;
+    binding?: RdcTurnBinding;
+    cli?: RdcCliInvokerSettings;
+    catalog?: readonly Record<string, unknown>[];
+    signal?: AbortSignal;
   },
 ): Promise<void> {
-  const { destination, capture, device, guard } = input;
+  const { destination, capture, device, guard, signal } = input;
   const closed = rdcSessionService.snapshotReplayForSession(scope);
-  const newBinding = freezeRdcTurnBinding(input.cli, input.catalog, null);
+  const activeBinding = input.binding ?? freezeRdcTurnBinding(input.cli!, input.catalog!, null);
   const prepared = await rdcSessionService.prepareAgentDevice(
     {
       projectId: scope.projectId,
@@ -280,7 +321,7 @@ async function reopenInput(
       deviceId: device.id,
       bindingGeneration: closed.generation,
     },
-    { binding: newBinding, turnId: input.owner, assertAuthorized: guard },
+    { binding: activeBinding, turnId: input.owner, ...(signal ? { signal } : {}), assertAuthorized: guard },
   );
   if (!prepared.success)
     throw new AppError(
@@ -288,6 +329,7 @@ async function reopenInput(
       prepared.error?.code ?? 'device preparation did not complete',
     );
   guard();
+  signal?.throwIfAborted();
   const liveDevice = replayDeviceService.getDeviceById(device.id);
   if (
     !liveDevice ||
@@ -305,7 +347,8 @@ async function reopenInput(
       replayDevice: liveDevice,
     },
     {
-      binding: newBinding,
+      binding: activeBinding,
+      ...(signal ? { signal } : {}),
       expectedGeneration: prepared.state.generation,
       expectedCaptureSha256: destination.contentSha256,
     },
@@ -355,16 +398,21 @@ async function admitQuarantinedContext(
   return releaseFaultedRdcContext(lease.contextId, classification, verified);
 }
 
-async function observedPosition(scope: SessionScope): Promise<RdcLifecyclePoint | null> {
-  const state = rdcSessionService.snapshotReplayForSession(scope);
-  const lease = getRdcContextLease(scope.sessionId);
-  if (!state.contextId && !lease && !rdcSessionService.snapshotOpenedCaptureForSession(scope)) return null;
-  // A quarantined context can be closed by this explicit user action, but cannot be claimed as an observed position.
-  if (lease?.quarantineReason || state.phase === 'error') return null;
+export async function verifyOpenReplayPosition(input: {
+  scope: SessionScope;
+  state: CaptureReplayState;
+  binding: RdcTurnBinding | null | undefined;
+  errorCode: ErrorCode;
+  signal?: AbortSignal;
+  strictProjection?: boolean;
+  assertCurrent?: (destination: Destination, openedFilePath: string) => Promise<void>;
+}): Promise<RdcLifecyclePoint> {
+  const { scope, state, binding, errorCode, signal, strictProjection } = input;
   const owner = assertRdcContextLeaseOwnership(scope);
+  const lease = getRdcContextLease(scope.sessionId);
   const opened = rdcSessionService.snapshotOpenedCaptureForSession(scope);
-  const binding = rdcSessionService.recoveryBinding(scope);
   if (
+    lease?.quarantineReason ||
     !owner ||
     !opened ||
     !binding ||
@@ -373,22 +421,48 @@ async function observedPosition(scope: SessionScope): Promise<RdcLifecyclePoint 
     !state.captureHash ||
     !state.replayDeviceId ||
     !state.observation ||
-    state.contextId !== owner.contextId ||
+    (!strictProjection && state.contextId !== owner.contextId) ||
     opened.contextId !== owner.contextId ||
-    opened.inputId !== state.inputId
+    opened.inputId !== state.inputId ||
+    (strictProjection &&
+      (opened.status !== 'open' ||
+        opened.deviceId !== state.replayDeviceId ||
+        owner.runtimeContext.deviceId !== state.replayDeviceId ||
+        opened.captureFileId !== owner.runtimeContext.captureFileId ||
+        opened.replaySessionId !== owner.runtimeContext.replaySessionId))
   ) {
-    throw new AppError('RDC_RECOVERY_IDENTITY_UNVERIFIED');
+    throw new AppError(errorCode, 'current replay projection is incomplete or inconsistent.');
   }
-  const native = await readRdcSwitchSnapshot({ ...scope, binding });
-  if (native.eventId !== state.appliedEventId) throw new AppError('RDC_RECOVERY_IDENTITY_UNVERIFIED');
-  return {
+  const destination: Destination = {
     inputId: state.inputId,
     contentSha256: state.captureHash,
     deviceId: state.replayDeviceId,
+  };
+  await input.assertCurrent?.(destination, opened.filePath);
+  const native = await readRdcSwitchSnapshot({ ...scope, binding, signal });
+  if (native.eventId !== state.appliedEventId) {
+    throw new AppError(errorCode, 'native and displayed event positions differ.');
+  }
+  return {
+    ...destination,
     native,
     target: state.target,
     isFinalOutput: state.isFinalOutput,
   };
+}
+
+async function observedPosition(scope: SessionScope): Promise<RdcLifecyclePoint | null> {
+  const state = rdcSessionService.snapshotReplayForSession(scope);
+  const lease = getRdcContextLease(scope.sessionId);
+  if (!state.contextId && !lease && !rdcSessionService.snapshotOpenedCaptureForSession(scope)) return null;
+  // A quarantined context can be closed by this explicit user action, but cannot be claimed as an observed position.
+  if (lease?.quarantineReason || state.phase === 'error') return null;
+  return verifyOpenReplayPosition({
+    scope,
+    state,
+    binding: rdcSessionService.recoveryBinding(scope),
+    errorCode: 'RDC_RECOVERY_IDENTITY_UNVERIFIED',
+  });
 }
 
 function assertPriorProcessesReleased(

@@ -122,7 +122,6 @@ const EvidenceRecordShape = z
         })
         .strict(),
     ),
-    contentHashes: z.array(hashValue),
     taskRef: optionalNonEmpty,
     claimIds: z.array(nonEmpty),
     experimentId: nonEmpty.nullable().optional(),
@@ -145,9 +144,6 @@ export const EvidencePackSchema: ZodType<EvidencePack> = z
     items: z.array(EvidenceRecordShape),
   })
   .strict();
-
-const EvidenceWriteShape = EvidenceRecordShape.omit({ contentHashes: true });
-const EvidencePackWriteShape = z.object({ items: z.array(EvidenceWriteShape) }).strict();
 
 const ClaimScopeSchema = z
   .object({
@@ -173,9 +169,9 @@ const CompactProvenanceSchema = z
   .strict();
 
 const projectionKindHelp =
-  'Required: use null for an original Claim; compact, report, and view denote projections of existing Claims.';
+  'Optional for an original Claim (omit or null); compact, report, and view denote projections of existing Claims.';
 const compactProvenanceHelp =
-  'Required: use null for an original Claim; a projection, including a report Claim, needs a non-empty array of source Claim fields.';
+  'Optional for an original Claim (omit or null); a projection requires a non-empty array of source Claim fields.';
 
 const ClaimRecordShape = z
   .object({
@@ -220,10 +216,12 @@ const ClaimRecordShape = z
     projectionKind: z
       .enum(CLAIM_PROJECTION_KINDS, { error: projectionKindHelp })
       .nullable()
+      .optional()
       .describe(projectionKindHelp),
     compactProvenance: z
       .array(CompactProvenanceSchema, { error: compactProvenanceHelp })
       .nullable()
+      .optional()
       .describe(compactProvenanceHelp),
   })
   .strict()
@@ -240,7 +238,7 @@ const ClaimRecordShape = z
         code: z.ZodIssueCode.custom,
         path: ['compactProvenance'],
         message:
-          'projected Claim requires non-empty compactProvenance; an original Claim uses null for both projectionKind and compactProvenance',
+          'projected Claim requires non-empty compactProvenance; an original Claim may omit or use null for both',
       });
     }
   });
@@ -367,7 +365,6 @@ export const MissionCheckpointSchema: ZodType<MissionCheckpoint> = z
     established: z.array(nonEmpty).describe('Resolvable investigation ClaimRecord.claimId values; not artifact URIs.'),
     rejected: z.array(nonEmpty).describe('Resolvable investigation ClaimRecord.claimId values; not artifact URIs.'),
     completedExperiments: z.array(nonEmpty).describe('Resolvable investigation ExperimentRecord.experimentId values.'),
-    openChallenges: z.array(nonEmpty).describe('Resolvable investigation ChallengeRecord.challengeId values.'),
     reasonForReplan: optionalNonEmpty,
     currentWorldStateId: nonEmpty.describe('Resolvable investigation WorldState.worldStateId.'),
     criticalArtifactRefs: z
@@ -375,7 +372,7 @@ export const MissionCheckpointSchema: ZodType<MissionCheckpoint> = z
       .describe(
         'Resolvable investigation manifest artifactId values (for example invart-...); not session:// URI strings. Raw content URI and hash pairs belong in EvidenceRecord.artifactRefs.',
       ),
-    unresolvedFrontier: nonEmpty,
+    unresolvedFrontier: optionalNonEmpty,
   })
   .strict();
 
@@ -384,10 +381,10 @@ export const InvestigationReportSchema: ZodType<InvestigationReport> = z
     title: nonEmpty,
     mission: z.enum(INVESTIGATION_MISSIONS),
     summary: nonEmpty,
-    claims: z
-      .array(ClaimRecordShape)
+    claimIds: z
+      .array(nonEmpty)
       .describe(
-        'A ready report needs projected conclusion Claims with source provenance. Current ClaimSet items are valid sources; an empty array cannot qualify a ready report.',
+        'Logical ClaimRecord.claimId values (including ClaimSet item IDs); a ready report requires at least one resolvable claimId.',
       ),
     evidenceIds: z
       .array(nonEmpty)
@@ -483,33 +480,12 @@ const RECORD_SCHEMAS: { [Type in InvestigationRecordType]: ZodType<Investigation
   InvestigationReport: InvestigationReportSchema,
 };
 
-/** The write shape exposed to callers; persisted records retain their canonical read shape. */
+/** The schema exposed to callers for one investigation record type. */
 export function getInvestigationRecordJsonSchema(recordType: string): Record<string, unknown> {
-  const schema =
-    recordType === 'EvidenceRecord'
-      ? EvidenceWriteShape
-      : recordType === 'EvidencePack'
-        ? EvidencePackWriteShape
-        : RECORD_SCHEMAS[requireRecordType(recordType)];
-  return z.toJSONSchema(schema, { target: 'draft-2020-12', io: 'input' }) as Record<string, unknown>;
-}
-
-/** Derive the stored duplicate from the caller's single set of hash-bound references. */
-export function parseInvestigationWriteRecord(recordType: string, value: unknown): InvestigationRecord {
-  if (recordType === 'EvidenceRecord') {
-    const input = EvidenceWriteShape.parse(value);
-    return EvidenceRecordSchema.parse({ ...input, contentHashes: input.artifactRefs.map((ref) => ref.expectedHash) });
-  }
-  if (recordType === 'EvidencePack') {
-    const input = EvidencePackWriteShape.parse(value);
-    return EvidencePackSchema.parse({
-      items: input.items.map((item) => ({
-        ...item,
-        contentHashes: item.artifactRefs.map((ref) => ref.expectedHash),
-      })),
-    });
-  }
-  return parseInvestigationRecord(recordType, value);
+  return z.toJSONSchema(RECORD_SCHEMAS[requireRecordType(recordType)], {
+    target: 'draft-2020-12',
+    io: 'input',
+  }) as Record<string, unknown>;
 }
 
 function requireRecordType(recordType: string): InvestigationRecordType {

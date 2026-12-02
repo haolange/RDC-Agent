@@ -463,10 +463,11 @@ describe('SubagentRunner', () => {
     }
   });
 
-  it('counts unique toolCallId once across started/completed/denied', async () => {
+  it('starts the active-child wall clock on first delegation and leaves PolicyBudgetState as tool counter', async () => {
     const parentBudget = createSubagentBudgetState();
     parentBudget.wallStartedAt = Date.now() - parentBudget.budget.maxAggregateWallMs - 1;
     const beforeFirstChild = Date.now();
+    const policyBudget = createPolicyBudgetState();
     const runner = wireSubagentRunner({
       sendProfileMessage: async (_agentId, _content, options) => {
         options?.onEvent?.({
@@ -485,22 +486,6 @@ describe('SubagentRunner', () => {
           agentId: 'ask',
           payload: { toolCallId: 'same', toolName: 'grep', result: { ok: true, duration_ms: 1 } },
         });
-        options?.onEvent?.({
-          id: 'e3',
-          type: 'tool.denied',
-          timestamp: Date.now(),
-          sessionId: 's',
-          agentId: 'ask',
-          payload: { toolCallId: 'same', toolName: 'grep', reason: 'no' },
-        });
-        options?.onEvent?.({
-          id: 'e4',
-          type: 'tool.started',
-          timestamp: Date.now(),
-          sessionId: 's',
-          agentId: 'ask',
-          payload: { toolCallId: 'other', toolName: 'read', args: {} },
-        });
         return 'ok';
       },
       systemPromptForAgent: () => 'fallback',
@@ -509,63 +494,7 @@ describe('SubagentRunner', () => {
     const parentTurn = {
       subagentBudget: parentBudget,
       signal: new AbortController().signal,
-      policyBudget: createPolicyBudgetState(),
-      generation: 1,
-      isLive: () => true,
-      registerProducer: () => () => undefined,
-      eventSink: { sessionId: 'parent', onEvent: () => undefined },
-    } as unknown as TurnHandle;
-    await runner.runSubagent({
-      parentAgentId: 'debugger',
-      parentAccessCeiling: 'full',
-      parentToolCallId: 'parent-tool',
-      targetProfile: 'ask',
-      capsule: testCapsule(),
-      parentSessionId: 'parent',
-      parentTurn,
-    });
-    expect(parentBudget.aggregateToolCalls).toBe(2);
-    expect(parentBudget.childrenSpawned).toBe(1);
-    expect(parentBudget.wallStartedAt).toBeGreaterThanOrEqual(beforeFirstChild);
-  });
-
-  it('does not inflate aggregateToolCalls for events without toolCallId', async () => {
-    const parentBudget = createSubagentBudgetState();
-    const runner = wireSubagentRunner({
-      sendProfileMessage: async (_agentId, _content, options) => {
-        options?.onEvent?.({
-          id: 'e1',
-          type: 'tool.started',
-          timestamp: Date.now(),
-          sessionId: 's',
-          agentId: 'ask',
-          payload: { toolCallId: '', toolName: 'grep', args: {} },
-        });
-        options?.onEvent?.({
-          id: 'e2',
-          type: 'tool.completed',
-          timestamp: Date.now(),
-          sessionId: 's',
-          agentId: 'ask',
-          payload: { toolCallId: '   ', toolName: 'grep', result: { ok: true, duration_ms: 1 } },
-        });
-        options?.onEvent?.({
-          id: 'e3',
-          type: 'tool.denied',
-          timestamp: Date.now(),
-          sessionId: 's',
-          agentId: 'ask',
-          payload: { toolCallId: '', toolName: 'grep', reason: 'no' },
-        });
-        return 'ok';
-      },
-      systemPromptForAgent: () => 'fallback',
-      getActiveTurn: () => null,
-    });
-    const parentTurn = {
-      subagentBudget: parentBudget,
-      signal: new AbortController().signal,
-      policyBudget: createPolicyBudgetState(),
+      policyBudget,
       generation: 1,
       isLive: () => true,
       registerProducer: () => () => undefined,
@@ -581,6 +510,9 @@ describe('SubagentRunner', () => {
       parentTurn,
     });
     expect(parentBudget.aggregateToolCalls).toBe(0);
+    expect(policyBudget.subagents).toBe(1);
+    expect(parentBudget.childrenSpawned).toBe(1);
+    expect(parentBudget.wallStartedAt).toBeGreaterThanOrEqual(beforeFirstChild);
   });
 
   it('createSubagentTools executes a self run when frozen delegates are empty', async () => {

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppError } from '@shared/errors/appError';
 import { expectMonotonicProgress } from '../testing/knowledgeProgress';
 import { createDisposableImportService } from './KnowledgeImportService';
+import { KnowledgeWriteService } from './KnowledgeWriteService';
 
 const roots: string[] = [];
 
@@ -177,5 +178,34 @@ describe('KnowledgeImportService', () => {
     expect(leaked.items[0]?.status).toBe('quarantine');
     expect(leaked.items[0]?.reason).toBe('absolute-path');
     expect(readdirSync(spaceRoot)).toEqual([]);
+  });
+
+  it('rolls back written cards, directories and skips repeated index rebuilds on unexpected mid-batch failure', async () => {
+    const spaceRoot = tempRoot('rdc-know-import-fail-');
+    const rebuildCalls: number[] = [];
+    let writes = 0;
+    const writer = new KnowledgeWriteService({
+      listSpaces: () => [{ spaceId: 'user', kind: 'user', label: 'User', rootPath: spaceRoot }],
+      now: () => new Date('2026-09-01T00:00:00.000Z'),
+      writeFile: async (filePath, contents) => {
+        writes += 1;
+        if (writes === 2) throw new Error('disk write failure');
+        mkdirSync(path.dirname(filePath), { recursive: true });
+        writeFileSync(filePath, contents, 'utf8');
+      },
+      index: {
+        rebuild: async () => {
+          rebuildCalls.push(1);
+          return { revision: 'r1', builtAt: '2026-09-01T00:00:00.000Z', cards: [] };
+        },
+      } as never,
+    });
+    const importer = createDisposableImportService({ spaceRoot, write: writer });
+    await expect(importer.importToSpace({ spaceId: 'user', source: packageYaml(['Alpha', 'Beta']) })).rejects.toThrow(
+      'disk write failure',
+    );
+
+    expect(readdirSync(spaceRoot).filter((name) => name !== 'knowledge-index.json')).toEqual([]);
+    expect(rebuildCalls).toHaveLength(1);
   });
 });

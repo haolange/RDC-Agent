@@ -11,7 +11,7 @@ import { InvestigationError } from './investigationErrors';
 import { hashesEqual } from './investigationHash';
 import { assertOptimizerExperimentClose, assertReportContractPresent } from './investigationInvariants';
 import { openReportChallenges } from './challengeEligibility';
-import { debuggerCompletionGap } from './debuggerCompletion';
+import { debuggerCompletionGap, verifyIndependentReportReads } from './debuggerCompletion';
 import { findPartialInvestigationResults } from './partialInvestigationResults';
 import type { InvestigationReadResult } from './investigationArtifactWrite';
 import type { CompletionArtifactRef } from '../sessions/run/executionOffer';
@@ -93,14 +93,19 @@ export function enforceMissionTurnCompletion(input: MissionCompletionInput): Com
   if (input.disposition === 'blocked' || input.disposition === 'cancelled') return;
   if (input.disposition === 'partial') return asCompletionDenial(() => partialReportRef(input, mission));
   if (input.disposition === 'budget_paused') {
-    if (allowsBudgetPause(input, input.service ?? investigationArtifactService)) return;
-    throw new MissionCompletionError(
-      'budget_evidence',
-      'budget pause requires a current root limit and a referenced current checkpoint with unresolved work.',
-    );
+    assertBudgetPauseAllowed(input);
+    return;
   }
   const report = asCompletionDenial(() => assertMissionTurnCompletion(input));
   return { uri: report.reportContentUri, hash: report.reportContentHash };
+}
+
+function assertBudgetPauseAllowed(input: MissionReadinessInput): void {
+  if (allowsBudgetPause({ ...input, finalAnswerText: '' }, input.service ?? investigationArtifactService)) return;
+  throw new MissionCompletionError(
+    'budget_evidence',
+    'budget pause requires a current root limit and a referenced current checkpoint with unresolved work.',
+  );
 }
 
 /**
@@ -125,11 +130,15 @@ export function enforceMissionTurnReadiness(input: MissionReadinessInput): void 
     asCompletionDenial(() => partialReportRef(input, declared));
     return;
   }
+  if (input.disposition === 'budget_paused') {
+    assertBudgetPauseAllowed(input);
+    return;
+  }
   if (input.disposition !== 'completed') return;
   asCompletionDenial(() => {
     const { mission, sessionId, service, readyReports } = requireMissionCompletionArtifacts(input);
     const report = requireReferencedReport(input, mission, readyReports);
-    assertReportEligible(report, mission, service, sessionId, input.independentReviews);
+    assertReportEligible(report, mission, service, sessionId, input.independentReviews, input.verificationTarget);
   });
 }
 
@@ -201,7 +210,7 @@ export function assertMissionTurnCompletion(input: MissionCompletionInput): Miss
     throw new MissionCompletionError('missing_final_answer', 'Mission completion requires a canonical final answer.');
   }
   const report = requireReferencedReport(input, mission, readyReports);
-  assertReportEligible(report, mission, service, sessionId, input.independentReviews);
+  assertReportEligible(report, mission, service, sessionId, input.independentReviews, input.verificationTarget);
 
   return {
     checkpointId: (checkpoint.record as MissionCheckpoint).checkpointId,
@@ -257,6 +266,7 @@ function assertReportEligible(
   service: InvestigationArtifactService,
   sessionId: string,
   independentReviews: MissionCompletionInput['independentReviews'],
+  verificationTarget: MissionCompletionInput['verificationTarget'],
 ): void {
   if (report.manifest.status !== 'ready' || report.manifest.kind !== 'report') {
     throw new MissionCompletionError('report_not_ready', 'report must be kind=report and status=ready', {
@@ -292,10 +302,11 @@ function assertReportEligible(
   }
 
   assertMissionMethodSurface(mission, body, service, sessionId);
-  if (mission === 'debugger') {
-    const gap = debuggerCompletionGap(body, service, sessionId, independentReviews ?? []);
-    if (gap) throw new MissionCompletionError('mission_method', gap);
-  }
+  const gap =
+    mission === 'debugger'
+      ? debuggerCompletionGap(body, service, sessionId, independentReviews ?? [], verificationTarget)
+      : verifyIndependentReportReads(body, service, sessionId, independentReviews ?? []);
+  if (gap) throw new MissionCompletionError('mission_method', gap);
   const openChallenges = openReportChallenges(service, sessionId, body);
   if (openChallenges.length) {
     throw new MissionCompletionError(

@@ -1,13 +1,16 @@
 import { getElectronApi } from '../../platform/getElectronApi';
+import { RevisionLanes } from '../../lib/revisionLanes';
 import { useProjectStore } from '../../stores/projectStore';
 import { useSessionRecordStore } from '../../stores/sessionRecordStore';
 import { writeComposerDraftAgent } from '../../stores/composerModelDraftStore';
 import type { PlanReviewHandoffSuggestion } from '@shared/types/planReview';
 
+const agentLanes = new RevisionLanes();
+
 /**
- * Switches the session's Agent. The choice shows at once as a pending intent; main's answer replaces it only when its
- * revision is newer than the record held, so a late answer to an earlier switch cannot undo a later one. A failure
- * drops the intent and the record's Agent shows again.
+ * Switches the session's Agent on its revision lane. The choice shows at once as a pending intent; main writes only
+ * revisions newer than its last write for that session's Agent lane, and main's answer replaces the record only when
+ * its session revision is newer than the one held. A failure drops the intent and the record's Agent shows again.
  */
 export async function persistSessionAgentId(
   sessionId: string | null | undefined,
@@ -19,10 +22,11 @@ export async function persistSessionAgentId(
   }
   const api = getElectronApi();
   if (!api) return { ok: false, error: 'BRIDGE_UNAVAILABLE' };
+  const clientRevision = agentLanes.begin(sessionId);
   const records = useSessionRecordStore.getState();
   const intentId = records.beginIntent(sessionId, { agentId });
   try {
-    records.accept((await api.session.setAgentId(sessionId, agentId)).session);
+    records.accept((await api.session.setAgentId(sessionId, agentId, clientRevision)).session);
     return { ok: true };
   } catch (error) {
     return { ok: false, error };

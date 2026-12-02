@@ -5,6 +5,10 @@
  */
 
 import { AppError } from '@shared/errors/appError';
+import {
+  INVESTIGATION_VERIFICATION_TARGETS,
+  type InvestigationVerificationTarget,
+} from '@shared/types/renderdocInvestigation';
 import { isHandoffContinueAction } from '../interactions/handoffSurface';
 import { agentPlanReviewRequestService } from '../interactions/AgentPlanReviewRequestService';
 import { assertDeclaredHandoffForPlan } from '../interactions/applyDeclaredHandoff';
@@ -185,9 +189,26 @@ async function freezePlanInvestigation(submission: PlanSubmission): Promise<Plan
   if (args.captureScope !== undefined && (!sourcePlan || sourcePlan.completionContract !== 'investigation-report')) {
     throw new AppError('PLAN_CAPTURE_SCOPE_INVALID', 'capture scope requires an investigation plan.');
   }
+  let verificationTarget: InvestigationVerificationTarget | undefined;
+  if (args.verificationTarget !== undefined) {
+    if (!sourcePlan || sourcePlan.completionContract !== 'investigation-report') {
+      throw new AppError('PLAN_INVESTIGATION_INVALID', 'verificationTarget requires an investigation plan.');
+    }
+    if (
+      typeof args.verificationTarget !== 'string' ||
+      !(INVESTIGATION_VERIFICATION_TARGETS as readonly string[]).includes(args.verificationTarget)
+    ) {
+      throw new AppError(
+        'PLAN_INVESTIGATION_INVALID',
+        `verificationTarget must be one of ${INVESTIGATION_VERIFICATION_TARGETS.join(', ')}.`,
+      );
+    }
+    verificationTarget = args.verificationTarget as InvestigationVerificationTarget;
+  }
   return sourcePlan?.completionContract === 'investigation-report' && sourcePlan.investigationMission
     ? await prepareInvestigationPlan({
         mission: sourcePlan.investigationMission,
+        verificationTarget,
         sessionId,
         projectId: runtimeContext.projectId ?? sourcePlan.projectId,
         captureScope: args.captureScope,
@@ -233,6 +254,8 @@ async function submitPlanForReview(
     sections: sectionsFromMarkdown(markdown),
     status: 'awaiting' as const,
     handoffOptions,
+    ...(investigation?.mission ? { investigationMission: investigation.mission } : {}),
+    ...(investigation?.verificationTarget ? { verificationTarget: investigation.verificationTarget } : {}),
   };
   const answer = await agentPlanReviewRequestService.request({
     agentId,

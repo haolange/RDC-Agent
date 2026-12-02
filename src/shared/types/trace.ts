@@ -136,7 +136,6 @@ export interface TaskContextPanelViewModel {
   workingDirectory: string;
   configurationPhase: 'current_turn' | 'next_turn';
   agentProfile: string;
-  permission: string;
   resources: TaskContextResource[];
 }
 

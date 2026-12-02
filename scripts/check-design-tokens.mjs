@@ -24,8 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireZeroHits } from './renderer-contract.mjs';
-import { stripCssComments } from './lib/cssRules.mjs';
+import { requireZeroHits, stripCssComments } from './lib/cssRules.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

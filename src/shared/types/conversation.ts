@@ -25,14 +25,13 @@ export type ConversationMessageStatus = 'draft' | 'streaming' | 'complete' | 'er
 type ConversationWorkBlockStatus = 'pending' | 'running' | 'complete' | 'error' | 'cancelled';
 
 /** Durable TaskRegistry lifecycle state carried by task work-trace blocks. */
-export type ConversationTaskStatus = 'pending' | 'in_progress' | 'blocked' | 'completed' | 'cancelled';
+export type ConversationTaskStatus = 'pending' | 'in_progress' | 'partial' | 'blocked' | 'completed' | 'cancelled';
 
 /**
  * What a Task shows: its TaskRegistry status, or `failed` while the logical Task is still open but its current
- * execution ended `failed` / `interrupted` (TaskRegistry records such a Task as `blocked` with the error as reason),
- * or `partial` for a Task settled with a partial result (also recorded as `blocked`, with its gaps as reason).
+ * execution ended `failed` / `interrupted`.
  */
-export type TaskDisplayState = ConversationTaskStatus | 'failed' | 'partial';
+export type TaskDisplayState = ConversationTaskStatus | 'failed';
 
 export type ConversationDiagnosticSeverity = 'info' | 'warning' | 'error';
 

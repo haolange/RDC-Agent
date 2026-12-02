@@ -18,7 +18,8 @@ export interface MainConfirmation {
  * logged (`isBrowserQaFullAccessRun`).
  */
 export async function confirmInMainProcess(request: MainConfirmation): Promise<boolean> {
-  const owner = BrowserWindow.getFocusedWindow() ?? undefined;
+  const owner =
+    BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((win) => !win.isDestroyed()) ?? undefined;
   if (!owner) {
     if (!isBrowserQaFullAccessRun()) return false;
     runtimeLogService.log({

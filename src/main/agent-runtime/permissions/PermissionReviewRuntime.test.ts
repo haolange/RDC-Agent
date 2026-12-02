@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { executePermissionReview, parsePermissionReview } from './PermissionReviewRuntime';
+import { executePermissionReview, parsePermissionReview, permissionReviewAuthority } from './PermissionReviewRuntime';
 import type { AssistantMessage } from '../core/types';
 
 const mock = vi.hoisted(() => ({
@@ -206,4 +206,12 @@ it.each([
 ])('refuses to dispatch an ineligible $tool action', async (action) => {
   await expect(executePermissionReview({ ...input, action })).rejects.toThrow('PERMISSION_REVIEW_UNAVAILABLE');
   expect(mock.stream).not.toHaveBeenCalled();
+});
+
+it('keeps explicit user intent, redacts credentials and withholds parent messages from delegated review', () => {
+  const userMessages = ['Run the local report script in the project.', 'api_key=private-material'];
+  const authority = permissionReviewAuthority({ userMessages, delegated: false });
+  expect(authority).toContain(userMessages[0]);
+  expect(authority).not.toContain('private-material');
+  expect(permissionReviewAuthority({ userMessages, delegated: true })).toBe('{"delegated":true,"userMessages":[]}');
 });

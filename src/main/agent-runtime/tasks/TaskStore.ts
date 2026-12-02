@@ -17,6 +17,7 @@ import {
   TaskExecutionRecordSchema,
   TaskRecordSchema,
   TaskRootBudgetRecordSchema,
+  type TaskCompletionResult,
   type TaskExecutionMessage,
   type TaskExecutionRecord,
   type TaskRecord,
@@ -72,6 +73,9 @@ export interface TaskStore {
   /** The current hash of a reviewable result, resolved by the host; null when nothing reviewable is there. */
   reviewArtifactHash?: (uri: string) => Promise<string | null>;
   verifyRuntimeEpoch?: (epoch: TaskRuntimeEpoch, preparation: TaskExecutionPreparation) => Promise<boolean>;
+  validateResultRef?: (task: TaskRecord, result: TaskCompletionResult) => Promise<boolean>;
+  /** Open Challenges against the investigation records a result cites; they keep the Task from completing. */
+  openChallengesForResult?: (result: TaskCompletionResult) => Promise<Array<{ challengeId: string; followUp: string }>>;
   loadTask(id: string): Promise<TaskRecord | null>;
   saveTask(task: TaskRecord): Promise<void>;
   listTasks(): Promise<TaskRecord[]>;
@@ -99,6 +103,10 @@ export class FileTaskStore implements TaskStore {
     readonly readApprovedRequirements?: () => Promise<PlanTaskRequirement[]>,
     readonly reviewArtifactHash?: (uri: string) => Promise<string | null>,
     readonly verifyRuntimeEpoch?: (epoch: TaskRuntimeEpoch, preparation: TaskExecutionPreparation) => Promise<boolean>,
+    readonly validateResultRef?: (task: TaskRecord, result: TaskCompletionResult) => Promise<boolean>,
+    readonly openChallengesForResult?: (
+      result: TaskCompletionResult,
+    ) => Promise<Array<{ challengeId: string; followUp: string }>>,
   ) {
     this.root = path.resolve(tasksDir);
     this.statePath = path.join(this.root, 'task-state.json');
@@ -371,7 +379,7 @@ function validateState(state: TaskStateDocument): void {
       typeof task.updatedAt !== 'number' ||
       (task.creationTurnRef !== undefined &&
         (typeof task.creationTurnRef !== 'string' || !task.creationTurnRef.trim())) ||
-      !['pending', 'in_progress', 'blocked', 'completed', 'cancelled'].includes(task.status)
+      !['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled'].includes(task.status)
     ) {
       throw new Error(`Malformed canonical task record: ${id}.`);
     }

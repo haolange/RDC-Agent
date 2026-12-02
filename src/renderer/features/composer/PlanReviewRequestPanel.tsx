@@ -105,6 +105,13 @@ export const PlanReviewRequestPanel: React.FC<{
         </IconButton>
       </div>
       <div className="composer-plan-review__body">
+        {request.planReview.verificationTarget === 'observed_evidence' &&
+        (request.planReview.investigationMission === 'debugger' ||
+          request.planReview.investigationMission === 'optimizer') ? (
+          <p className="composer-plan-review__scope-note" role="note" data-testid="plan-review-scope-note">
+            {t('chat.planReviewObservedEvidenceNote')}
+          </p>
+        ) : null}
         <HandoffActionRow
           presentation="decisions"
           options={request.planReview.handoffOptions}

@@ -17,7 +17,6 @@ import { ComposerFooter } from './ComposerFooter';
 import { useSlashCommand } from './useSlashCommand';
 import { ComposerMarkdownModeTabs } from './ComposerMarkdownModeTabs';
 import { ComposerMenuRegistryProvider } from './useComposerMenuRegistry';
-import { ComposerTurnControlsProvider } from './ComposerTurnControlsContext';
 import { ComposerAttachIngest } from './ComposerAttachIngest';
 import { ComposerAttachmentTray } from './ComposerAttachmentTray';
 import { ComposerViewProvider, type ComposerMarkdownMode, type ComposerView } from './ComposerControllerContext';
@@ -121,70 +120,67 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
     visionSupported,
   };
   return (
-    <ComposerTurnControlsProvider agentId={selectedAgentId} currentSession={currentSession}>
-      {/* A session switch starts a fresh Composer; a request arriving or settling only changes which menus may be open. */}
-      <ComposerMenuRegistryProvider
-        key={composerScopeKey}
-        scope={pendingRequest ? composerPendingRequestKey(pendingRequest) : 'composer'}
-      >
-        <ComposerViewProvider value={view}>
-          <div className="composer-frame" {...requestReserveStyle}>
-            {pendingRequest ? (
-              <ComposerPendingRequest
-                shellRef={assignRequestShell}
-                pending={pendingRequest}
-                composeAccentStyle={composeAccentStyle}
-                agentId={pendingRequest.kind === 'plan-review' ? selectedAgentId : (activeAgentId ?? selectedAgentId)}
-                currentSession={currentSession}
-                continuation={composer.planReviewContinuation}
+    <ComposerMenuRegistryProvider
+      key={composerScopeKey}
+      scope={pendingRequest ? composerPendingRequestKey(pendingRequest) : 'composer'}
+    >
+      <ComposerViewProvider value={view}>
+        <div className="composer-frame" {...requestReserveStyle}>
+          {pendingRequest ? (
+            <ComposerPendingRequest
+              shellRef={assignRequestShell}
+              pending={pendingRequest}
+              composeAccentStyle={composeAccentStyle}
+              agentId={pendingRequest.kind === 'plan-review' ? selectedAgentId : (activeAgentId ?? selectedAgentId)}
+              currentSession={currentSession}
+              continuation={composer.planReviewContinuation}
+            />
+          ) : (
+            <div
+              ref={shellRef}
+              className={`composer-shell ${isComposerBusy ? 'is-running' : ''}${composerMarkdown ? ' has-markdown-mode' : ''}`}
+              {...composeAccentStyle}
+              onDragOver={attachmentDrop.handleDragOver}
+              onDragLeave={attachmentDrop.handleDragLeave}
+              onDrop={attachmentDrop.handleDrop}
+              onPaste={attachmentDrop.handlePaste}
+            >
+              <ApprovedPlanHandoff sessionId={currentSession?.sessionId} disabled={isComposerBusy} />
+              <ComposerAttachIngest
+                fileInputRef={fileInputRef}
+                isDropActive={isDropActive}
+                dropHint={t('app.attachDropHint')}
+                onFiles={(files) => void handleFilesIngest(files)}
               />
-            ) : (
-              <div
-                ref={shellRef}
-                className={`composer-shell ${isComposerBusy ? 'is-running' : ''}${composerMarkdown ? ' has-markdown-mode' : ''}`}
-                {...composeAccentStyle}
-                onDragOver={attachmentDrop.handleDragOver}
-                onDragLeave={attachmentDrop.handleDragLeave}
-                onDrop={attachmentDrop.handleDrop}
-                onPaste={attachmentDrop.handlePaste}
-              >
-                <ApprovedPlanHandoff sessionId={currentSession?.sessionId} disabled={isComposerBusy} />
-                <ComposerAttachIngest
-                  fileInputRef={fileInputRef}
-                  isDropActive={isDropActive}
-                  dropHint={t('app.attachDropHint')}
-                  onFiles={(files) => void handleFilesIngest(files)}
+              {composerMarkdown ? (
+                <ComposerMarkdownModeTabs
+                  mode={markdownMode}
+                  onModeChange={setMarkdownMode}
+                  disabled={isComposerBusy}
                 />
-                {composerMarkdown ? (
-                  <ComposerMarkdownModeTabs
-                    mode={markdownMode}
-                    onModeChange={setMarkdownMode}
-                    disabled={isComposerBusy}
-                  />
-                ) : null}
-                <ComposerAttachmentTray />
-                {composer.handoff.error ? (
-                  <InlineError
-                    detail={
-                      composer.handoff.error === 'HANDOFF_DELIVERY_UNCONFIRMED' ? undefined : composer.handoff.error
-                    }
-                    onRetry={() => void composer.handoff.retry()}
-                    retryLabel={t(composer.handoff.checking ? 'app.handoffCheckDelivery' : 'app.handoffRetry')}
-                  >
-                    {t(
-                      composer.handoff.error === 'HANDOFF_DELIVERY_UNCONFIRMED'
-                        ? 'app.handoffUnconfirmed'
-                        : 'app.handoffFailed',
-                    )}
-                  </InlineError>
-                ) : null}
-                <ComposerEditor />
-                <ComposerFooter />
-              </div>
-            )}
-          </div>
-        </ComposerViewProvider>
-      </ComposerMenuRegistryProvider>
-    </ComposerTurnControlsProvider>
+              ) : null}
+              <ComposerAttachmentTray />
+              {composer.handoff.error ? (
+                <InlineError
+                  detail={
+                    composer.handoff.error === 'HANDOFF_DELIVERY_UNCONFIRMED' ? undefined : composer.handoff.error
+                  }
+                  onRetry={() => void composer.handoff.retry()}
+                  retryLabel={t(composer.handoff.checking ? 'app.handoffCheckDelivery' : 'app.handoffRetry')}
+                >
+                  {t(
+                    composer.handoff.error === 'HANDOFF_DELIVERY_UNCONFIRMED'
+                      ? 'app.handoffUnconfirmed'
+                      : 'app.handoffFailed',
+                  )}
+                </InlineError>
+              ) : null}
+              <ComposerEditor />
+              <ComposerFooter />
+            </div>
+          )}
+        </div>
+      </ComposerViewProvider>
+    </ComposerMenuRegistryProvider>
   );
 };

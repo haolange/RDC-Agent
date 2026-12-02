@@ -1,5 +1,5 @@
 import { useSessionStore } from '../../../stores/sessionStore';
-import { applySessionSwitchHygiene } from '../../../stores/sessionSwitchHygiene';
+import { switchSessionStores } from '../../../stores/sessionLifecycle';
 import { selectSessionOp } from './projectSelectionSessionOps';
 import {
   captureSelectionSnapshot,
@@ -50,7 +50,7 @@ export async function loadSessionsOp(
   if (!autoSelectSession) {
     ctx.setRightRailTarget(options.rightRailTarget ?? 'project');
     if (currentSession?.projectId && currentSession.projectId !== selectedProject.projectId) {
-      applySessionSwitchHygiene({ previousSessionId: currentSession.sessionId, nextSessionId: null });
+      switchSessionStores({ previousSessionId: currentSession.sessionId, nextSessionId: null });
       ctx.setCurrentSessionId(null);
       ctx.setCurrentRun(null);
       ctx.setCaptures([]);
@@ -72,7 +72,7 @@ export async function loadSessionsOp(
 
   if (!targetSessionId) {
     if (currentSession) {
-      applySessionSwitchHygiene({ previousSessionId: currentSession.sessionId, nextSessionId: null });
+      switchSessionStores({ previousSessionId: currentSession.sessionId, nextSessionId: null });
     }
     ctx.setRightRailTarget(options.rightRailTarget ?? 'project');
     ctx.setCurrentSessionId(null);
@@ -112,7 +112,7 @@ export async function loadProjectsOp(
   if (!targetProject) {
     const currentSession = ctx.getCurrentSession();
     if (currentSession) {
-      applySessionSwitchHygiene({ previousSessionId: currentSession.sessionId, nextSessionId: null });
+      switchSessionStores({ previousSessionId: currentSession.sessionId, nextSessionId: null });
     }
     ctx.setCurrentProject(null);
     useSessionStore.getState().clearUsageSnapshot();
@@ -177,7 +177,7 @@ export async function handleProjectSelectOp(ctx: ProjectSelectionHandlerOpsConte
   const rollbackState = captureSelectionSnapshot();
   const currentSession = ctx.getCurrentSession();
   if (currentSession?.projectId && currentSession.projectId !== project.projectId) {
-    applySessionSwitchHygiene({ previousSessionId: currentSession.sessionId, nextSessionId: null });
+    switchSessionStores({ previousSessionId: currentSession.sessionId, nextSessionId: null });
     ctx.setCurrentSessionId(null);
     ctx.setCurrentRun(null);
     ctx.setCaptures([]);

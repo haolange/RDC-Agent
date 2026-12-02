@@ -83,22 +83,34 @@ export function installCompletionReadinessValidator(
   captureRestorationFeedback: CaptureRestorationFeedback,
 ): void {
   const { input, preparedRuntime, turnHandle, executionScopeId } = run;
+  let lastVerifiedKey: string | null = null;
   turnHandle.validateCompletionReadiness = async (declaration) => {
-    await validateCompletionReadiness({
-      profileId: input.agentId,
-      completionContract: preparedRuntime.approvedExecution?.investigation
-        ? 'investigation-report'
-        : preparedRuntime.effectivePlan.completionContract,
-      investigationMission:
-        preparedRuntime.approvedExecution?.investigation?.mission ??
-        preparedRuntime.effectivePlan.investigationMission ??
-        undefined,
-      investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
-      sessionId: executionScopeId,
-      disposition: declaration.disposition,
-      evidenceRefs: declaration.evidenceRefs,
-      budgetEvidence: completionBudgetEvidence(turnHandle),
-    });
+    const budgetEvidence = completionBudgetEvidence(turnHandle);
+    const readinessKey = JSON.stringify([
+      declaration.disposition,
+      declaration.evidenceRefs,
+      turnHandle.policyBudget.toolCalls,
+      budgetEvidence,
+    ]);
+    if (lastVerifiedKey !== readinessKey) {
+      await validateCompletionReadiness({
+        profileId: input.agentId,
+        completionContract: preparedRuntime.approvedExecution?.investigation
+          ? 'investigation-report'
+          : preparedRuntime.effectivePlan.completionContract,
+        investigationMission:
+          preparedRuntime.approvedExecution?.investigation?.mission ??
+          preparedRuntime.effectivePlan.investigationMission ??
+          undefined,
+        verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
+        investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
+        sessionId: executionScopeId,
+        disposition: declaration.disposition,
+        evidenceRefs: declaration.evidenceRefs,
+        budgetEvidence,
+      });
+      lastVerifiedKey = readinessKey;
+    }
     const feedback = await captureRestorationFeedback(declaration);
     if (feedback) {
       if (preparedRuntime.approvedExecution && ['partial', 'blocked'].includes(declaration.disposition)) {
@@ -129,7 +141,9 @@ export function createMissionPlanningFeedback(
       !plan.profileHandoffs.some((handoff) => handoff.surface === 'plan-gate') ||
       preparedRuntime.approvedExecution ||
       turnHandle.approvedPlan ||
-      turnHandle.completionDeclaration?.disposition === 'completed'
+      turnHandle.completionDeclaration?.disposition === 'completed' ||
+      turnHandle.completionDeclaration?.disposition === 'partial' ||
+      turnHandle.completionDeclaration?.disposition === 'blocked'
     )
       return undefined;
     return '# Mission Plan Required\nSubmit a plan with plan_artifact for user review, or use ask_user when clarification is needed before planning.';
@@ -167,7 +181,7 @@ export function createTerminalResponseGuard(
         ? '\nThe previous completion declaration is no longer active; declare completion again after settling the Tasks.'
         : '';
       turnHandle.completionDeclaration = null;
-      return `# Unsettled Direct Tasks\nThe current turn still owns unfinished direct Tasks: ${unfinished.map((item) => item.taskId).join(', ')}. Continue useful work within the authorized scope, or use task_update to record a concrete blocker. Settle the Tasks before ending the turn; do not reset consumption or alter the deadline.${redeclare}`;
+      return `# Unsettled Direct Tasks\nThe current turn still owns unfinished direct Tasks: ${unfinished.map((item) => item.taskId).join(', ')}. Continue useful work within the authorized scope, or use task_update to record a concrete blocker or partial result. Settle the Tasks before ending the turn; do not reset consumption or alter the deadline.${redeclare}`;
     }
     if (capsule && !turnHandle.completionDeclaration?.result) {
       return '# Delegated Result Required\nThe delegated execution has not declared a structured result. Use turn_complete with result.summary, result.outputs (including the Task completion keys), counterevidence, unresolved, scope, sideEffects and recoveryState. Preserve the actual evidence and choose an honest partial or blocked disposition when work cannot be completed. Do not invent results, reset consumption or alter the deadline.';
@@ -204,6 +218,7 @@ export function createTerminalResponseGuard(
         profileId: input.agentId,
         completionContract: 'investigation-report',
         investigationMission: mission,
+        verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
         investigationStartedAt: preparedRuntime.approvedExecution!.offer.approvedAt,
         sessionId: executionScopeId,
         disposition: turnHandle.completionDeclaration!.disposition,

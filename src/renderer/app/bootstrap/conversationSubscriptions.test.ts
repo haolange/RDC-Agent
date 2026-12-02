@@ -8,16 +8,13 @@ const state = vi.hoisted(() => ({
   currentSession: 'a',
   conversation: {
     upsertConversationMessage: vi.fn(),
+    upsertSessionMessages: vi.fn(),
     patchAssistantMessageByTurnId: vi.fn(),
     addTimelineEntry: vi.fn(),
   },
-  projection: { projectConversationMessage: vi.fn(), projectConversationTerminal: vi.fn() },
-  session: { markConversationTurnTerminal: vi.fn() },
+  session: { markConversationTurnTerminal: vi.fn(), markSessionTurnTerminal: vi.fn() },
 }));
 vi.mock('../../stores/conversationStore', () => ({ useConversationStore: { getState: () => state.conversation } }));
-vi.mock('../../stores/sessionProjectionStore', () => ({
-  useSessionProjectionStore: { getState: () => state.projection },
-}));
 vi.mock('../../stores/sessionStore', () => ({ useSessionStore: { getState: () => state.session } }));
 vi.mock('../../stores/sessionEventGate', () => ({ isActiveSessionEvent: (id: string) => id === state.currentSession }));
 
@@ -53,7 +50,7 @@ describe('conversation stream ownership and cleanup', () => {
     state.currentSession = 'a';
   });
 
-  it('projects background terminal messages without modifying active conversation state', () => {
+  it('routes background terminal messages into their session slice without modifying active state', () => {
     const { event, subscription } = setup();
     event({
       type: 'message_completed',
@@ -61,11 +58,10 @@ describe('conversation stream ownership and cleanup', () => {
       turnId: 'turn',
       message: { ...message, sessionId: 'b', status: 'complete' },
     });
-    expect(state.projection.projectConversationMessage).toHaveBeenCalledWith(
-      'b',
+    expect(state.conversation.upsertSessionMessages).toHaveBeenCalledWith('b', [
       expect.objectContaining({ sessionId: 'b' }),
-    );
-    expect(state.projection.projectConversationTerminal).toHaveBeenCalledWith('b', 'turn', true);
+    ]);
+    expect(state.session.markSessionTurnTerminal).toHaveBeenCalledWith('b', 'turn', true);
     expect(state.conversation.upsertConversationMessage).not.toHaveBeenCalled();
     expect(state.session.markConversationTurnTerminal).not.toHaveBeenCalled();
     subscription.disposeBatcher();
@@ -82,7 +78,7 @@ describe('conversation stream ownership and cleanup', () => {
     event({ type: 'message_patched', sessionId: 'a', turnId: 'turn', message });
     state.currentSession = 'b';
     frame(0);
-    expect(state.projection.projectConversationMessage).toHaveBeenCalledWith('a', message);
+    expect(state.conversation.upsertSessionMessages).toHaveBeenCalledWith('a', [message]);
     expect(state.conversation.upsertConversationMessage).not.toHaveBeenCalled();
     subscription.disposeBatcher();
     subscription.unsubscribe();

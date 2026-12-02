@@ -11,7 +11,6 @@ import {
   resolveComposerProfileId,
   toConversationAttachmentInputs,
 } from '../../stores/conversationSendHelpers';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import {
   restoreLastSentIfCurrentSession,
   useComposerSessionContextStore,
@@ -28,6 +27,7 @@ import type { AgentRunPresentation } from '@shared/types/agenticTrace';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
+import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { Translator } from '../../i18n/messages';
 
 export { createConversationRequestId };
@@ -69,6 +69,7 @@ export async function sendComposerConversationTurn(options: {
   setSessions: (sessions: SessionRecord[]) => void;
   setCurrentRun: (run: RunSummary | null) => void;
   setTracePresentation: (presentation: AgentRunPresentation | null) => void;
+  turnControls: ConversationTurnControls;
   t: Translator;
   preserveDraft?: boolean;
   planReference?: import('@shared/types/planReview').PlanReferenceRequest;
@@ -205,7 +206,7 @@ export async function sendComposerConversationTurn(options: {
           modelOverride: readComposerEffectiveModel(selectedAgentId, currentSession, currentProject?.projectId),
         });
     const profileId = resolveComposerProfileId(selectedAgentId);
-    const turnControls = { ...useTurnControlsStore.getState().turnControls };
+    const turnControls = { ...options.turnControls };
     dispatchStarted = true;
     const result = await electronAPI.conversation.sendMessage({
       requestId,

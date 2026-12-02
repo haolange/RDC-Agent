@@ -7,9 +7,9 @@ import { useConversationStore } from '../../stores/conversationStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { acceptSessionSnapshot, getSessionView, useSessionRecordStore } from '../../stores/sessionRecordStore';
 import { useComposerSessionContextStore } from '../../stores/composerSessionContextStore';
-import { useTurnControlsStore } from '../../stores/turnControlsStore';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { readCompiledComposerRoute, resolveComposerEffectiveModel } from '../../lib/composerEffectiveModel';
+import { useComposerTurnControls } from './ComposerTurnControlsContext';
 import { flushSessionModelSaves } from './sessionModelOverride';
 import { isComposerExecutionIdle } from './composerTurnIdle';
 import type { PendingPlanReviewRequest } from './planReviewRequestModel';
@@ -57,6 +57,7 @@ function untilTurnIdle(live: () => boolean): Promise<boolean> {
  */
 export const usePlanReviewSubmit = (continuation: PlanReviewContinuation) => {
   const api = useElectronApi();
+  const { getTurnControls } = useComposerTurnControls();
   return useCallback(
     async (request: PendingPlanReviewRequest, decision: PlanReviewDecision): Promise<void> => {
       if (!api) throw new Error('Conversation API is not available.');
@@ -94,7 +95,7 @@ export const usePlanReviewSubmit = (continuation: PlanReviewContinuation) => {
             decision,
             expectedPlanHash: request.planReview.hash,
             model: { providerId: route.providerId, modelId: route.modelId },
-            controls: { ...useTurnControlsStore.getState().turnControls },
+            controls: { ...getTurnControls() },
             baseRevision: base.revision,
           };
         } else {
@@ -146,6 +147,6 @@ export const usePlanReviewSubmit = (continuation: PlanReviewContinuation) => {
         offReview();
       }
     },
-    [api, continuation],
+    [api, continuation, getTurnControls],
   );
 };

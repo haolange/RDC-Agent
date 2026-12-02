@@ -20,8 +20,8 @@ description: Compose an Investigation report as a View that must not raise Claim
 ## 写作步骤
 
 1. 读 report schema 和本轮相关记录，核对最新审查实际看过的材料、结论和保留意见。
-2. 从当前 ClaimSet 的 `items` 和独立 Claim 中直接投影相关主张。
-3. 每条投影带非空的 `compactProvenance`，来源的 `claimId`、`epistemic`、`verification` 逐字一致，投影的认识等级不高于来源中最低的一条（`S-CLAIM-01`，`report-contract` hook 会检查）。版式只改布局、字体、图示和叙述。
+2. 在 `report.claimIds` 引用相关已保存的 `ClaimRecord` ID（读取时服务端解析），不内联改写 Claim。
+3. 仅声明 `projectionKind` 的 Claim 须带非空 `compactProvenance`（`claimId`、`epistemic`、`verification` 一致且等级不超过来源最低者，`S-CLAIM-01`）。版式只改布局和叙述。
 4. 用 `investigation_write` 写 `kind=report`。发布 ready 报告时 `reportContract` 带齐 `conclusion`、`evidence`、`verification`、`limitations`、`status`（只能是 `verified`／`conclusive`／`complete`）、`links`、`artifactIds`（非空）和 `candidateStatus`（`none`／`session-created`／`not-requested`）。
 5. 把终答采用的证据和复审结果逐项与报告对照。结论、核验覆盖或限制有变化，就用 `supersedes` 更新报告，在 `links` 引用所据复审的 `resultRef`，保留仍成立的缺口。无变化沿用原版。在 `turn_complete.evidenceRefs` 引用交付版的 `contentUri` 和 `contentHash`，终答与该版一致。
 

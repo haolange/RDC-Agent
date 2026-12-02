@@ -88,14 +88,16 @@ describe('TaskTools', () => {
 
     await update.execute('resume', { taskId: task.id, status: 'in_progress' });
     const resumedId = (await registry.getTask(task.id))!.currentExecutionId!;
-    await update.execute('settle-partial', { taskId: task.id, status: 'blocked', result });
+    const dependent = await registry.createTask('Follow-up work', { blockedBy: [task.id] });
+    const settledPartial = await update.execute('settle-partial', { taskId: task.id, status: 'partial', result });
     expect(await registry.getExecution(resumedId)).toMatchObject({
       generation: 2,
       status: 'partial',
       result: { ...result, resultHash: 'a'.repeat(64) },
       budget: { toolCalls: 4, maxToolCalls: 10, deadlineAt: deadline },
     });
-    expect(await registry.getTask(task.id)).toMatchObject({ status: 'blocked', disposition: 'partial' });
+    expect(await registry.getTask(task.id)).toMatchObject({ status: 'partial', disposition: 'partial' });
+    expect((settledPartial.details as { unblocked: string[] }).unblocked).toEqual([dependent.id]);
   });
 
   it('binds the host-read hash of a result URI and keeps the Task active for a reference naming no result', async () => {

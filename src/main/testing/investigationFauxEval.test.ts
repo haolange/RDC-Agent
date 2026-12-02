@@ -9,7 +9,7 @@ import { createInvestigationTools } from '../investigation/InvestigationTools';
 import { clearRdcContextLeases, setRdcRuntimeContextForSession } from '../rdc/RdcRuntimeContextRegistry';
 import { freezeRdcTurnBinding } from '../rdc/RdcTurnBindings';
 import { applyTerminalAppend, prepareTerminalAppend } from '../sessions/store/ConversationTerminalAppend';
-import { createInvestigationHarness, projectClaim, sampleReportContract } from './investigationTestFixtures';
+import { createInvestigationHarness, sampleReportContract } from './investigationTestFixtures';
 import { createTestRequestPlan } from './createTestRequestPlan';
 import type { AgentTool } from '../agent-runtime/agent/AgentTool';
 import type { ProviderStrategy } from '../agent-runtime/core/ProviderRegistry';
@@ -217,10 +217,10 @@ function scriptedModel(context: Context): ToolCallContent | string {
         title: 'Frame structure',
         mission: 'debugger',
         summary: 'Answers read from the replay',
-        claims: [projectClaim(treeClaim, 'report-tree'), projectClaim(pipelineClaim, 'report-pipeline')],
+        claimIds: [treeClaim.claimId, pipelineClaim.claimId],
         evidenceIds: ['ev-tree', 'ev-pipeline'],
         experimentIds: [],
-        // investigation_write answers `<artifactId>\t<kind>\t...`; the report links the two Claims it projects.
+        // investigation_write answers `<artifactId>\t<kind>\t...`; the report links the two Claims it cites.
         reportContract: sampleReportContract(
           results.slice(5, 7).map((result) => (result.content[0] as { text: string }).text.split('\t')[0]!),
         ),

@@ -96,6 +96,7 @@ describe('InvestigationArtifactService transactions', () => {
           summary: 'txn fault',
           record: {
             ...exclusiveWorld('ws-txn', true),
+            validity: 'polluted',
             replay: { adapter: 'vk', driver: 'adreno', device: 'device-0' },
           },
           supersedes: world.manifest.artifactId,

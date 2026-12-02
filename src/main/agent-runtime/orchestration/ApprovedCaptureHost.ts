@@ -8,7 +8,7 @@ import {
 } from '../../rdc/RdcRuntimeContextRegistry';
 import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
 import { rdcLifecycleReceipts, type RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
-import { readRdcSwitchSnapshot } from '../../rdc/RdcSwitchSnapshot';
+import { reopenQuarantinedCapture, verifyOpenReplayPosition } from '../../rdc/RdcCaptureRecovery';
 import { ownsRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { selectedProbeDeviceId } from '../../rdc/RdcProbeLifecycle';
 import { replayDeviceService } from '../../rdc/captures/ReplayDeviceService';
@@ -24,7 +24,7 @@ import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
 import { prepareRdcRuntimeEpoch } from './RdcRuntimeReprepare';
 import { joinFaultedRdcChild } from './RdcRecoveryChildren';
-import { inspectQuarantinedCapture, reopenQuarantinedCapture, sessionRecoveryHost } from './ApprovedCaptureRecovery';
+import { inspectQuarantinedCapture, sessionRecoveryHost } from './ApprovedCaptureRecovery';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import type { ExecutionOffer } from '../../sessions/run/executionOffer';
@@ -118,38 +118,25 @@ export function createApprovedCaptureHost(input: {
       const lease = getRdcContextLease(input.sessionId);
       const opened = rdcSessionService.snapshotOpenedCaptureForSession(scope);
       if (!lease && !opened && !binding.identity && !state.inputId) return null;
-      if (
-        !lease ||
-        !opened ||
-        !binding.identity ||
-        state.phase !== 'ready' ||
-        !state.inputId ||
-        !state.captureHash ||
-        !state.replayDeviceId ||
-        !state.observation ||
-        opened.status !== 'open' ||
-        opened.inputId !== state.inputId ||
-        opened.deviceId !== state.replayDeviceId ||
-        lease.runtimeContext.deviceId !== state.replayDeviceId ||
-        opened.contextId !== lease.contextId ||
-        opened.captureFileId !== lease.runtimeContext.captureFileId ||
-        opened.replaySessionId !== lease.runtimeContext.replaySessionId
-      )
+      if (!binding.identity) {
         throw new AppError('RDC_SWITCH_STATE_UNVERIFIED', 'current replay projection is incomplete or inconsistent.');
-      const destination = { inputId: state.inputId, contentSha256: state.captureHash, deviceId: state.replayDeviceId };
-      const resolved = await resolve(destination);
-      if (!samePath(opened.filePath, resolved.capture.filePath))
-        throw new AppError('RDC_SWITCH_STATE_UNVERIFIED', 'opened capture path differs from the registered input.');
-      const native = await readRdcSwitchSnapshot({ ...scope, binding, signal });
+      }
+      const point = await verifyOpenReplayPosition({
+        scope,
+        state,
+        binding,
+        errorCode: 'RDC_SWITCH_STATE_UNVERIFIED',
+        signal,
+        strictProjection: true,
+        assertCurrent: async (destination, openedFilePath) => {
+          const resolved = await resolve(destination);
+          if (!samePath(openedFilePath, resolved.capture.filePath)) {
+            throw new AppError('RDC_SWITCH_STATE_UNVERIFIED', 'opened capture path differs from the registered input.');
+          }
+        },
+      });
       assertOwningTurn();
-      if (native.eventId !== state.appliedEventId)
-        throw new AppError('RDC_SWITCH_STATE_UNVERIFIED', 'native and displayed event positions differ.');
-      return {
-        ...destination,
-        native,
-        target: state.target,
-        isFinalOutput: state.isFinalOutput,
-      } satisfies RdcLifecyclePoint;
+      return point;
     },
     async verifyDestination(destination) {
       await resolve(destination);

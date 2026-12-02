@@ -35,7 +35,8 @@ import { freezePermissionReviewRoute } from '../permissions/PermissionReviewRout
 import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
-import { isMcpPrefixedToolName, partitionDeferredTools, preactivateWorkflowTools } from './deferredTools';
+import { partitionDeferredTools, preactivateWorkflowTools } from './deferredTools';
+import { buildContextUsageBreakdown } from './contextUsageBreakdown';
 import {
   countContinuationDecisions,
   type FrozenAttachmentManifestEntry,
@@ -46,12 +47,12 @@ import {
 import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { EffectiveAgentProfile } from '../../settings/agent-manifests/agentRuntimeTypes';
-import type { ContextUsageBreakdownEntry, PreparedTurnContextSummary } from '@shared/types/session';
+import type { PreparedTurnContextSummary } from '@shared/types/session';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
 import type { AgentRole } from '@shared/types/agent';
-import type { UserMessage, ToolDefinition } from '../core/types';
+import type { UserMessage } from '../core/types';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
 
@@ -316,73 +317,15 @@ export class TurnPreparationService {
       });
       // Preparation measures the complete input. The execution-owned coordinator
       // validates and compacts at the first provider boundary with a transcript sink.
-
-      const isMcp = (definition: ToolDefinition) => isMcpPrefixedToolName(definition.name);
-      const isSubagent = (definition: ToolDefinition) => definition.name === 'subagent';
-      const mcpDefinitions = activeToolDefinitions.filter(isMcp);
-      const subagentDefinitions = activeToolDefinitions.filter(isSubagent);
-      const systemDefinitions = activeToolDefinitions.filter(
-        (definition) => !isMcp(definition) && !isSubagent(definition),
-      );
-      const classified = computation.classification;
-      const metrics = promptPlan.metrics;
-      const breakdown: ContextUsageBreakdownEntry[] = [
-        { id: 'system_prompt', tokens: charsToTokens(metrics.systemPrompt) },
-        ...(metrics.scopedInstructions > 0
-          ? [{ id: 'memory_files' as const, tokens: charsToTokens(metrics.scopedInstructions) }]
-          : []),
-        ...(metrics.skills > 0 ? [{ id: 'skills' as const, tokens: charsToTokens(metrics.skills) }] : []),
-        {
-          id: 'system_tools',
-          tokens: charsToTokens(JSON.stringify(systemDefinitions).length),
-          count: systemDefinitions.length,
-        },
-        ...(mcpDefinitions.length > 0
-          ? [
-              {
-                id: 'mcp_tools' as const,
-                tokens: charsToTokens(JSON.stringify(mcpDefinitions).length),
-                count: mcpDefinitions.length,
-              },
-            ]
-          : []),
-        ...(deferredMcp.length > 0
-          ? [
-              {
-                id: 'mcp_tools_deferred' as const,
-                tokens: charsToTokens(JSON.stringify(deferredMcp).length),
-                count: deferredMcp.length,
-              },
-            ]
-          : []),
-        ...(deferredBuiltin.length > 0
-          ? [
-              {
-                id: 'builtin_tools_deferred' as const,
-                tokens: charsToTokens(JSON.stringify(deferredBuiltin).length),
-                count: deferredBuiltin.length,
-              },
-            ]
-          : []),
-        ...(subagentDefinitions.length > 0
-          ? [
-              {
-                id: 'subagent_definitions' as const,
-                tokens: charsToTokens(JSON.stringify(subagentDefinitions).length),
-                count: subagentDefinitions.length,
-              },
-            ]
-          : []),
-        ...(classified.summaryTokens > 0
-          ? [{ id: 'summarized_conversation' as const, tokens: classified.summaryTokens }]
-          : []),
-        {
-          id: 'conversation',
-          tokens: classified.conversationTokens + input.imageTokenAdjustment,
-          count: classified.conversationCount,
-        },
-        { id: 'free', tokens: Math.max(0, input.requestPlan.contextBudgetTokens - preparedInputTokens) },
-      ];
+      const breakdown = buildContextUsageBreakdown({
+        promptMetrics: promptPlan.metrics,
+        activeTools: activeToolDefinitions,
+        deferredMcp,
+        deferredBuiltin,
+        classified: computation.classification,
+        imageTokenAdjustment: input.imageTokenAdjustment,
+        freeTokens: Math.max(0, input.requestPlan.contextBudgetTokens - preparedInputTokens),
+      });
       requestEnvelopeBuilder.build({
         promptPlan,
         sessionId: input.sessionId ?? undefined,
@@ -513,6 +456,7 @@ export class TurnPreparationService {
           runtimeTools,
           activeToolDefinitions,
           routeCapability: input.routeCapability,
+          requestPlan: input.requestPlan,
           mcpConnectionErrors,
           mcpLease,
           credentialHandle: input.credentialHandle,

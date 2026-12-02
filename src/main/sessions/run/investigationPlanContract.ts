@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
+import { INVESTIGATION_VERIFICATION_TARGETS } from '@shared/types/renderdocInvestigation';
 import { PLAN_INVESTIGATION_HEADING } from '@shared/utils/planAppendix';
 import { PLAN_TASK_REQUIREMENTS_HEADING } from '@shared/types/taskExecution';
 
@@ -10,6 +11,7 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/);
 export const InvestigationPlanContractSchema = z
   .object({
     mission: z.enum(['debugger', 'analyzer', 'optimizer']),
+    verificationTarget: z.enum(INVESTIGATION_VERIFICATION_TARGETS).optional(),
     captureScope: z
       .object({
         projectId: id,

@@ -21,14 +21,14 @@ const task = (id: string, status: TaskStatus, createdAt: number, extras: Partial
   ...(extras.disposition ? { disposition: extras.disposition } : {}),
 });
 
-it('shows a Task settled partial as partly done, not as blocked', () => {
+it('preserves first-class partial and blocked statuses and lets failed executions override displayState', () => {
   const items = projectTaskItems([
-    task('partial', 'blocked', 1, { disposition: 'partial', statusReason: 'Shader debug is unsupported here.' }),
+    task('partial', 'partial', 1, { disposition: 'partial', statusReason: 'Shader debug is unsupported here.' }),
     task('blocked', 'blocked', 2, { disposition: 'blocked' }),
   ]);
-  expect(items.map((item) => [item.displayState, item.statusReason])).toEqual([
-    ['partial', 'Shader debug is unsupported here.'],
-    ['blocked', undefined],
+  expect(items.map((item) => [item.status, item.displayState, item.statusReason])).toEqual([
+    ['partial', 'partial', 'Shader debug is unsupported here.'],
+    ['blocked', 'blocked', undefined],
   ]);
 });
 

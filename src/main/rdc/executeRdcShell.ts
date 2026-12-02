@@ -1,5 +1,4 @@
 import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
-import { allowsNativeRdcExecution } from '@shared/constants/toolAccess';
 import { AppError } from '@shared/errors/appError';
 import { samePath } from '../platform/paths';
 import {
@@ -12,7 +11,12 @@ import {
   rdcToolRisk,
 } from './RdcOperationPolicy';
 import { operationFingerprint, rdcDigest } from './RdcOperationCatalog';
-import { isUnchangedShaderResult, validateExecutionEvidence, verifyRollbackIdentity } from './RdcValidatedEvidence';
+import {
+  isUnchangedShaderResult,
+  validateExecutionEvidence,
+  verifyRollbackIdentity,
+  type ActiveReplacement,
+} from './RdcValidatedEvidence';
 import { RdcOutputFiles } from './rdcOutputFiles';
 import { runRdcOperation } from './RdcOperationCoordinator';
 import { assertRdcDiscovery, RdcShellInputSchema, type RdcShellInput } from './RdcShellInput';
@@ -24,7 +28,7 @@ import {
   rdcFaultCode,
   RdcNativeFailure,
 } from './RdcNativeProtocol';
-import { rdcExecutionReceipts } from './RdcExecutionReceipts';
+import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
 import { rdcInvocationRecord } from './RdcInvocationRecord';
 import { parseRdcProcessIdentity } from './RdcProcessIdentity';
 import { rdcFailureQuarantines, type RdcCallPhase } from './rdcQuarantineDecision';
@@ -321,6 +325,44 @@ function discoverRdcOperations(
   };
 }
 
+function activeReplacementsForLease(
+  sessionId: string,
+  identity: NonNullable<ToolExecutionContext['rdcBinding']>['identity'],
+): ActiveReplacement[] {
+  if (!identity) return [];
+  return outstandingInterventions(receiptsForReplay(rdcExecutionReceipts.list(sessionId), identity)).map((receipt) => ({
+    replacementId: receipt.evidence.replacementId,
+    contextId: receipt.contextId,
+    experimentId: receipt.experimentId,
+  }));
+}
+
+function resolveAuthorizedOperation(
+  input: { operation: string; args: Record<string, unknown> },
+  context: ToolExecutionContext,
+  lease: { contextId: string; version: number },
+  replaySessionId: string,
+  frozenCaptureId: string | undefined,
+): { definition: RdcOperationDefinition; args: Record<string, unknown>; protectedPaths: readonly string[] } {
+  const cached = context.rdcAuthorized;
+  if (
+    cached?.syncFastPath &&
+    cached.contextId === lease.contextId &&
+    cached.leaseVersion === lease.version &&
+    cached.replaySessionId === replaySessionId &&
+    cached.captureFileId === frozenCaptureId &&
+    cached.operation === input.operation &&
+    cached.argsFingerprint === rdcDigest(input.args)
+  ) {
+    return {
+      definition: cached.definition,
+      args: structuredClone(cached.args),
+      protectedPaths: cached.protectedPaths,
+    };
+  }
+  return authorizeRdcOperation(input.operation, input.args, context, replaySessionId, frozenCaptureId);
+}
+
 export async function executeRdcShell(
   raw: RdcShellInput,
   toolCallId: string,
@@ -336,26 +378,14 @@ export async function executeRdcShell(
 > {
   const input = RdcShellInputSchema.parse(raw);
   signal?.throwIfAborted();
-  if (
-    !context ||
-    !allowsNativeRdcExecution(context) ||
-    context.excludeRdcLeaseTools ||
-    !context.sessionId ||
-    !context.projectId ||
-    !context.turnId
-  ) {
-    throw new AppError(
-      'RDC_EXECUTION_DENIED',
-      'native RDC execution requires a full access ceiling and the owning turn.',
-    );
-  }
   const lease = assertRdcBindingOwnership(context);
-  const cli = context.rdcBinding!.cli;
-  const identity = context.rdcBinding!.identity!;
-  if ('discovery' in input) return discoverRdcOperations(input.discovery, context.rdcBinding!);
-  const sessionId = context.sessionId;
-  const projectId = context.projectId;
-  const turnId = context.turnId;
+  const ownedContext = context!;
+  const cli = ownedContext.rdcBinding!.cli;
+  const identity = ownedContext.rdcBinding!.identity!;
+  if ('discovery' in input) return discoverRdcOperations(input.discovery, ownedContext.rdcBinding!);
+  const sessionId = ownedContext.sessionId!;
+  const projectId = ownedContext.projectId!;
+  const turnId = ownedContext.turnId!;
   const replaySessionId = lease.runtimeContext.replaySessionId!;
   const frozenCaptureId = identity.runtimeContext?.captureFileId;
   if (
@@ -370,14 +400,14 @@ export async function executeRdcShell(
     if (!queuedLease || queuedLease.version !== lease.version || queuedLease.contextId !== lease.contextId) {
       throw new AppError('RDC_EXECUTION_DENIED', 'binding changed while queued.');
     }
-    const { definition, args, protectedPaths } = authorizeRdcOperation(
-      input.operation,
-      input.args,
-      context,
+    const { definition, args, protectedPaths } = resolveAuthorizedOperation(
+      input,
+      ownedContext,
+      queuedLease,
       replaySessionId,
       frozenCaptureId,
     );
-    if (protectedPaths.some((target) => !context.rdcProtectedPaths?.some((allowed) => samePath(allowed, target))))
+    if (protectedPaths.some((target) => !ownedContext.rdcProtectedPaths?.some((allowed) => samePath(allowed, target))))
       throw new AppError(
         'RDC_EXECUTION_DENIED',
         'Protected RDC input requires specific authorization for the resolved path.',
@@ -391,8 +421,16 @@ export async function executeRdcShell(
       );
     // Establish durable signing capability before a potentially mutating call.
     if (input.experimentId) rdcExecutionReceipts.prepare();
-    verifyRollbackIdentity(definition, args, lease.contextId, input.experimentId);
-    const outputs = new RdcOutputFiles(definition, args, context, input.args);
+    if (input.experimentId && definition.evidence_kind === 'rollback') {
+      verifyRollbackIdentity(
+        definition,
+        args,
+        lease.contextId,
+        input.experimentId,
+        activeReplacementsForLease(sessionId, identity),
+      );
+    }
+    const outputs = new RdcOutputFiles(definition, args, ownedContext, input.args);
     const startedAt = Date.now();
     let lastInvocation: ReturnType<typeof rdcInvocationRecord> | undefined;
     // Set by readReplayEvent on every replay read.
@@ -519,15 +557,20 @@ export async function executeRdcShell(
       signal?.throwIfAborted();
       payload = outputs.publish(payload);
       const unchangedShader = isUnchangedShaderResult(definition, payload.data);
+      const needsActiveReplacements =
+        Boolean(input.experimentId) &&
+        !unchangedShader &&
+        (definition.evidence_kind === 'rollback' || Boolean(payload.data.frame_timing));
       const evidence =
         input.experimentId && !unchangedShader
           ? await validateExecutionEvidence(
               definition,
               args,
               payload.data,
-              { ...context, publishedImage: outputs.evidenceImage(args, payload.data) },
+              { ...ownedContext, publishedImage: outputs.evidenceImage(args, payload.data) },
               lease.contextId,
               input.experimentId,
+              needsActiveReplacements ? activeReplacementsForLease(sessionId, identity) : [],
             )
           : null;
       signal?.throwIfAborted();
@@ -545,7 +588,7 @@ export async function executeRdcShell(
                 leaseVersion: lease.version,
                 replaySessionId: replaySessionId,
                 operation: input.operation,
-                definitionsFingerprint: context.rdcBinding!.definitionsFingerprint,
+                definitionsFingerprint: ownedContext.rdcBinding!.definitionsFingerprint,
                 processIdentity: parseRdcProcessIdentity(
                   (payload.meta as Record<string, unknown> | undefined)?.process_identity,
                 ),

@@ -35,27 +35,32 @@ it('records sampling identity separately from measured values', async () => {
   expect(first.kind).toBe('measurement');
   expect(first).not.toEqual(changed);
 });
-it('requires a verified applied replacement before signing rollback', async () => {
+it('requires a host-verified active replacement matching context and experiment before signing rollback', async () => {
   const intervention = { evidence_kind: 'intervention' } as RdcOperationDefinition;
   const rollback = { evidence_kind: 'rollback' } as RdcOperationDefinition;
-  expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'owned', 'e')).toThrow();
+  expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'owned', 'e', [])).toThrow();
   await expect(
     validateExecutionEvidence(intervention, {}, { replacement_id: 'r', status: 'noop' }, context, 'owned', 'e'),
   ).rejects.toThrow();
-  await validateExecutionEvidence(
-    intervention,
-    {},
-    {
-      replacement_id: 'r',
-      status: 'applied',
-      resolved_event_id: 1,
-      replacement: { replacement_id: 'r', status: 'applied' },
-    },
-    context,
-    'owned',
-    'e',
-  );
-  expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'foreign', 'e')).toThrow();
+  expect(
+    await validateExecutionEvidence(
+      intervention,
+      {},
+      {
+        replacement_id: 'r',
+        status: 'applied',
+        resolved_event_id: 1,
+        replacement: { replacement_id: 'r', status: 'applied' },
+      },
+      context,
+      'owned',
+      'e',
+    ),
+  ).toEqual({ kind: 'intervention', replacementId: 'r' });
+
+  const active = [{ replacementId: 'r', contextId: 'owned', experimentId: 'e' }];
+  expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'foreign', 'e', active)).toThrow();
+  expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'owned', 'other-exp', active)).toThrow();
   await expect(
     validateExecutionEvidence(
       rollback,
@@ -64,6 +69,7 @@ it('requires a verified applied replacement before signing rollback', async () =
       context,
       'owned',
       'e',
+      active,
     ),
   ).rejects.toThrow();
   expect(
@@ -74,9 +80,10 @@ it('requires a verified applied replacement before signing rollback', async () =
       context,
       'owned',
       'e',
+      active,
     ),
   ).toEqual({ kind: 'rollback', replacementId: 'r' });
-  expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'owned', 'e')).toThrow();
+  expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'owned', 'e', [])).toThrow();
 });
 
 const frameContext = {

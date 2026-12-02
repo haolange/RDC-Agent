@@ -78,8 +78,8 @@ export function openReportChallenges(
   report: InvestigationReport,
 ): string[] {
   return openChallengesAgainst(service, sessionId, {
-    claims: report.claims,
-    claimIds: [],
+    claims: [],
+    claimIds: report.claimIds,
     evidenceIds: report.evidenceIds,
     experimentIds: report.experimentIds,
   }).map((challenge) => challenge.challengeId);
@@ -94,6 +94,7 @@ export function openChallengesForCitedRecords(
   sessionId: string,
   uris: readonly string[],
 ): OpenChallenge[] {
+  if (!uris.length) return [];
   const cited = new Set(uris);
   const entries = service
     .list(sessionId)
@@ -110,7 +111,7 @@ export function openChallengesForCitedRecords(
     switch (entry.kind) {
       case 'report': {
         const report = record as InvestigationReport;
-        seeds.claims.push(...report.claims);
+        seeds.claimIds.push(...report.claimIds);
         seeds.evidenceIds.push(...report.evidenceIds);
         seeds.experimentIds.push(...report.experimentIds);
         break;

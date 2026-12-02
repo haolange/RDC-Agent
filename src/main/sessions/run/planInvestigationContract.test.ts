@@ -29,6 +29,20 @@ describe('investigation plan contract', () => {
     expect(parsePlanTaskRequirements(plan)).toEqual(tasks);
   });
 
+  it('round-trips optional verificationTarget cleanly', () => {
+    const investigation = {
+      mission: 'debugger' as const,
+      verificationTarget: 'observed_evidence' as const,
+    };
+    const plan = composePlanMarkdown({
+      title: 'Localized check',
+      summary: ['Inspect the binding'],
+      content: '## Scope\nRead binding state only.',
+      investigation,
+    });
+    expect(parseInvestigationPlanContract(plan)).toEqual(investigation);
+  });
+
   it('rejects forged, duplicate or malformed sections without interpreting prose as authority', () => {
     expect(() =>
       composePlanMarkdown({

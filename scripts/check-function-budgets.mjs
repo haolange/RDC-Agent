@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tsParser from '@typescript-eslint/parser';
 import { ESLint } from 'eslint';
-import { functionBudgetRules, functionBudgets, productionCode } from '../eslint.config.mjs';
+import { budgetForFile, functionBudgetRules, functionBudgets, productionCode } from '../eslint.config.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const budgetsPath = path.join(repoRoot, 'scripts/function-budgets.json');
@@ -66,19 +66,21 @@ async function measure(patterns) {
   return measured;
 }
 
-const aboveBudget = (maxima) =>
-  Object.fromEntries(
+const aboveBudget = (file, maxima) => {
+  const fileBudget = budgetForFile(file);
+  return Object.fromEntries(
     Object.keys(METRICS)
-      .filter((metric) => maxima[metric] > budget[metric])
+      .filter((metric) => maxima[metric] > fileBudget[metric])
       .map((metric) => [metric, maxima[metric]]),
   );
+};
 
 if (process.argv.includes('--write')) {
   const measured = await measure(productionCode.files);
   const next = Object.fromEntries(
     [...measured]
       .sort(([left], [right]) => left.localeCompare(right))
-      .map(([file, maxima]) => [file, aboveBudget(maxima)])
+      .map(([file, maxima]) => [file, aboveBudget(file, maxima)])
       .filter(([, entry]) => Object.keys(entry).length > 0),
   );
   fs.writeFileSync(budgetsPath, `${JSON.stringify({ budget, exceptions: next }, null, 2)}\n`, 'utf8');
@@ -94,13 +96,14 @@ for (const file of listed.filter((entry) => !present.includes(entry))) {
 }
 const measured = present.length > 0 ? await measure(present) : new Map();
 for (const [file, maxima] of measured) {
+  const fileBudget = budgetForFile(file);
   for (const [metric, allowed] of Object.entries(exceptions[file])) {
     if (!(metric in METRICS)) {
       problems.push(`${file}: unknown metric ${metric}`);
-    } else if (allowed <= budget[metric]) {
-      problems.push(`${file}: ${metric} ${allowed} is within the budget ${budget[metric]}; remove it`);
+    } else if (allowed <= fileBudget[metric]) {
+      problems.push(`${file}: ${metric} ${allowed} is within the budget ${fileBudget[metric]}; remove it`);
     } else if (maxima[metric] < allowed) {
-      const fix = maxima[metric] > budget[metric] ? `lower it to ${maxima[metric]}` : 'remove it';
+      const fix = maxima[metric] > fileBudget[metric] ? `lower it to ${maxima[metric]}` : 'remove it';
       problems.push(`${file}: ${metric} listed ${allowed}, largest function needs ${maxima[metric]}; ${fix}`);
     }
   }
@@ -112,6 +115,6 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `[function-budgets] OK (budget ${budget.lines} lines / complexity ${budget.complexity} / ${budget.params} params; ` +
+  `[function-budgets] OK (budget ${budget.lines} lines [300 for renderer components/hooks] / complexity ${budget.complexity} / ${budget.params} params; ` +
     `${listed.length} file(s) above it, each held at its measured maximum)`,
 );

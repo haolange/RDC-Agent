@@ -122,11 +122,23 @@ export class ProfileTurnRunner {
   /** Runs a conversation turn on the runtime it was prepared with. */
   sendPrepared(turn: PreparedProfileTurn): Promise<string> {
     const { preparedTurn, ...request } = turn;
-    return this.runProfileTurn(request, async (scope) => {
-      const snapshot = this.resolveProfileSnapshot(request);
-      const route = this.completeRoute(request, scope, snapshot, this.configuredRoute(request, snapshot));
-      const requestPlan = this.planProfileRequest(request, route, preparedTurn);
-      return { route, requestPlan, preparedTurn };
+    return this.runProfileTurn(request, async () => {
+      const plan = request.requestPlan ?? preparedTurn.runtime.requestPlan;
+      if (!plan) {
+        throw new Error('RequestPlan is required for every prepared profile turn.');
+      }
+      const { providerId, effectiveModelId } = preparedTurn.summary.route;
+      return {
+        route: { providerId, modelId: effectiveModelId },
+        requestPlan: {
+          plan,
+          controls: request.turnControls ?? preparedTurn.summary.controls,
+          capability: preparedTurn.effectiveModel,
+          promptPlan: preparedTurn.runtime.promptPlan,
+          toolAllowlist: resolveProfileToolAllowlist(preparedTurn.toolAllowlist, request, preparedTurn),
+        },
+        preparedTurn,
+      };
     });
   }
 
@@ -136,14 +148,18 @@ export class ProfileTurnRunner {
       const route = await this.resolveChildRoute(request, scope);
       const requestPlan = this.planProfileRequest(request, route, null);
       const preparedTurn = await this.prepareChildRuntime(request, scope, route, requestPlan);
-      return { route, requestPlan, preparedTurn };
+      return {
+        route: { providerId: route.config.modelProvider, modelId: route.config.modelName },
+        requestPlan,
+        preparedTurn,
+      };
     });
   }
 
   private async runProfileTurn(
     request: ProfileTurnRequest,
     prepare: (scope: ProfileTurnScope) => Promise<{
-      route: ProfileRoute;
+      route: { providerId: string; modelId: string };
       requestPlan: ProfileRequestPlan;
       preparedTurn: PreparedAgentTurnContext;
     }>,
@@ -423,7 +439,7 @@ export class ProfileTurnRunner {
   private runPreparedTurn(
     request: ProfileTurnRequest,
     scope: ProfileTurnScope,
-    route: ProfileRoute,
+    route: { providerId: string; modelId: string },
     requestPlan: ProfileRequestPlan,
     preparedTurn: PreparedAgentTurnContext,
   ): Promise<string> {
@@ -432,8 +448,8 @@ export class ProfileTurnRunner {
     return this.deps.turnRunner.runAgentTurn({
       agentId,
       content,
-      providerId: route.config.modelProvider,
-      modelId: route.config.modelName,
+      providerId: route.providerId,
+      modelId: route.modelId,
       profileId: agentId,
       runId: options.runId,
       sessionId: scope.executionScopeId,
@@ -465,7 +481,11 @@ export class ProfileTurnRunner {
     });
   }
 
-  private logProfileTurn(request: ProfileTurnRequest, route: ProfileRoute, responseText: string): void {
+  private logProfileTurn(
+    request: ProfileTurnRequest,
+    route: { providerId: string; modelId: string },
+    responseText: string,
+  ): void {
     runtimeLogService.log({
       scope: request.sessionId ? 'session' : 'app',
       namespace: 'agent',
@@ -475,8 +495,8 @@ export class ProfileTurnRunner {
       sessionId: request.sessionId,
       raw: {
         agentId: request.agentId,
-        providerId: route.config.modelProvider,
-        modelId: route.config.modelName,
+        providerId: route.providerId,
+        modelId: route.modelId,
       },
     });
   }

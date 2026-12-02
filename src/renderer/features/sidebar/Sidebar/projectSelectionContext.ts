@@ -1,7 +1,7 @@
 import { useCaptureStore } from '../../../stores/captureStore';
 import { useProjectStore } from '../../../stores/projectStore';
 import { useSessionStore } from '../../../stores/sessionStore';
-import { useSessionProjectionStore } from '../../../stores/sessionProjectionStore';
+import { activateSessionStores } from '../../../stores/sessionLifecycle';
 import type { TranslationKey } from '../../../i18n';
 import type { ProjectRecord, SessionRecord } from '@shared/types/session';
 import type { RightRailTarget } from './types';
@@ -74,6 +74,6 @@ export function restoreSelectionSnapshot(ctx: ProjectSelectionLoaderOpsContext, 
   ctx.setCurrentRun(snapshot.currentRun);
   ctx.setCaptures(snapshot.captures);
   if (snapshot.currentSessionId) {
-    useSessionProjectionStore.getState().activateSession(snapshot.currentSessionId);
+    activateSessionStores(snapshot.currentSessionId);
   }
 }

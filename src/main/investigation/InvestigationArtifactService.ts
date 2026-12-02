@@ -18,7 +18,6 @@ import { SessionArtifactResolver, sessionArtifactResolver } from '../sessions/ar
 import { formatInvestigationContentHash } from './investigationHash';
 import { readCompleteInvestigationArtifact } from './investigationArtifactRead';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
-import { collectClosureIsolation } from './investigationClosureIsolation';
 import { InvestigationError, isInvestigationStoreDegraded, toInvestigationError } from './investigationErrors';
 import {
   collectStalePropagation,
@@ -70,7 +69,6 @@ import {
   InvestigationArtifactManifestSchema,
   InvestigationIndexDocumentSchema,
   parseInvestigationRecord,
-  parseInvestigationWriteRecord,
 } from './investigationRecordSchemas';
 import {
   rejectOpaqueWriteInput,
@@ -136,7 +134,7 @@ export class InvestigationArtifactService {
     const kindEntry = requireInvestigationKind(input.kind);
     let parsed: InvestigationRecord;
     try {
-      parsed = parseInvestigationWriteRecord(kindEntry.recordType, input.record);
+      parsed = parseInvestigationRecord(kindEntry.recordType, input.record);
     } catch (error) {
       throw new InvestigationError(
         'INVESTIGATION_SCHEMA_INVALID',
@@ -162,8 +160,6 @@ export class InvestigationArtifactService {
       record: parsed,
       supersedes,
     });
-    const isolation = this.recordChecks.applyRdcIsolation(sessionId, kindEntry.kind, parsed, lookup);
-    parsed = isolation.record;
     const contentUri = contentUriFor(artifactId);
     const contentText = serializeInvestigationJson(parsed);
     const contentHash = sha256Prefixed(contentText);
@@ -202,8 +198,11 @@ export class InvestigationArtifactService {
     const mutations: InvestigationTxnMutation[] = [];
     const mutationReader = withPendingInvestigationMutations(this.recordReader(sessionId), mutations);
     let workingIndex = this.readIndexSnapshot(sessionId);
-    if (isolation.markEvidenceStaleFor) {
-      const stale = collectStalePropagation(mutationReader, isolation.markEvidenceStaleFor, workingIndex);
+    if (
+      kindEntry.kind === 'world_state' &&
+      ((parsed as WorldState).validity === 'polluted' || (parsed as WorldState).validity === 'stale')
+    ) {
+      const stale = collectStalePropagation(mutationReader, (parsed as WorldState).worldStateId, workingIndex);
       mutations.push(...stale.mutations);
       workingIndex = stale.index;
     }
@@ -224,18 +223,6 @@ export class InvestigationArtifactService {
         mutations.push(...stale.mutations);
         workingIndex = stale.index;
       }
-    }
-    if (kindEntry.kind === 'experiment') {
-      const closure = collectClosureIsolation({
-        experiment: parsed as ExperimentRecord,
-        lookup,
-        reader: mutationReader,
-        index: workingIndex,
-        artifactId: () => generateEventId('invart'),
-        now: manifest.createdAt,
-      });
-      mutations.push(...closure.mutations);
-      workingIndex = closure.index;
     }
     if (requestedReady) assertReadySourcesUnchanged(sourceRefs, workingIndex);
     mutations.push({ uri: contentUri, text: contentText, role: 'content' });
@@ -524,10 +511,10 @@ export class InvestigationArtifactService {
     };
   }
 
-  /** The exact current artifact that supplies a semantic ID, including a member of a ClaimSet. */
+  /** The exact current artifact that supplies a semantic ID, including a member of a ClaimSet or EvidencePack. */
   currentRecordVersion(
     sessionId: string,
-    kind: 'claim' | 'experiment',
+    kind: 'claim' | 'evidence' | 'experiment',
     recordKey: string,
   ): InvestigationIndexEntry | null {
     return this.withSessionLock(sessionId, () => {

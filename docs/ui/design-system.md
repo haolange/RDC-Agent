@@ -535,7 +535,7 @@ pnpm run typecheck
 `check:design-tokens` 豁免仅限 token 与动效定义层：`design-system.css`、`design-tokens.css`、`design-motion.css`、`design-base.css`、`design-reduced-motion.css`（与脚本的 `EXEMPT_PREFIXES` 一致）。新增豁免必须先改本文件再改脚本。
 
 
-受门禁锁定的 renderer 文件路径集中登记在 [`scripts/fidelity/renderer-contract.json`](../../scripts/fidelity/renderer-contract.json)：`files` 为必存在锚点，`retired` 为必须保持删除的退役路径。移动或重命名这些文件时只改该 manifest。
+renderer 分层依赖与 UI 契约分别由 `pnpm run check:renderer-structure`、`pnpm run check:design-tokens` 与 `pnpm run check:ui-contract` 守护，文件与函数体量由 ESLint 与 `pnpm run check:function-budgets` 统一约束，不再另行维护文件白名单。
 
 浏览器真实会话覆盖 Settings → Appearance、agent accent、Light/Dark、Compose Effort 染色边界（见 [`appearance-checklist.md`](appearance-checklist.md)）。验收前须重启最新 `start:agent-browser`，并删除该 QA project 下全部 session 后新建隔离 session。
 

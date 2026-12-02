@@ -3,7 +3,7 @@ import { useConversationStore } from './conversationStore';
 import { useProjectStore } from './projectStore';
 import { acceptSessionSnapshot, receiveSessionList } from './sessionRecordStore';
 import { getActiveSessionId, isActiveSessionEvent } from './sessionEventGate';
-import { useSessionProjectionStore } from './sessionProjectionStore';
+import { useWorkflowStore } from './workflowStore';
 import type { ConversationMessage, ConversationTurnResult } from '@shared/types/conversation';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
@@ -90,11 +90,10 @@ export async function applyConversationTurnResult(options: {
   // Records are keyed by session and kept by revision, so a background turn's session is current data too.
   if (result.session) acceptSessionSnapshot(result.session);
   if (turnSessionId && backgroundTurn) {
-    for (const message of forceStoppedMessages(result.messages ?? [result.userMessage, result.assistantDraftMessage])) {
-      useSessionProjectionStore.getState().projectConversationMessage(turnSessionId, message);
-    }
+    const messages = forceStoppedMessages(result.messages ?? [result.userMessage, result.assistantDraftMessage]);
+    useConversationStore.getState().upsertSessionMessages(turnSessionId, messages);
     if (result.tracePresentation) {
-      useSessionProjectionStore.getState().projectTrace(turnSessionId, result.tracePresentation);
+      useWorkflowStore.getState().setSessionTracePresentation(turnSessionId, result.tracePresentation);
     }
     return;
   }
@@ -153,7 +152,7 @@ export async function applyConversationTurnResult(options: {
 
   if (result.tracePresentation) {
     if (turnSessionId && !isActiveSessionEvent(turnSessionId)) {
-      useSessionProjectionStore.getState().projectTrace(turnSessionId, result.tracePresentation);
+      useWorkflowStore.getState().setSessionTracePresentation(turnSessionId, result.tracePresentation);
     } else {
       setTracePresentation(result.tracePresentation);
     }

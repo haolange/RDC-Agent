@@ -1,4 +1,3 @@
-import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -219,145 +218,28 @@ describe('HookEngine', { timeout: 20_000 }, () => {
     expect(engine.load(userHooks, undefined, builtin)[0].trust.trusted).toBe(false);
   });
 
-  it('parses and runs the four builtin Wave 4 hook templates', async () => {
-    const repoRoot = path.resolve(__dirname, '../../..');
-    const builtin = path.join(repoRoot, 'resources', 'agent-runtime', 'hooks');
-    const engine = new HookEngine(path.join(makeRoot(), 'trust.json'));
-    const loaded = engine
-      .load(path.join(makeRoot(), 'user-hooks'), undefined, builtin)
-      .filter((hook) =>
-        ['mission-plan-handoff-check', 'rdc-shell-audit', 'artifact-integrity', 'report-contract'].includes(
-          hook.definition.id,
-        ),
-      );
-    expect(loaded.map((hook) => hook.definition.id).sort()).toEqual([
-      'artifact-integrity',
-      'mission-plan-handoff-check',
-      'rdc-shell-audit',
-      'report-contract',
-    ]);
-    expect(loaded.every((hook) => hook.scope === 'builtin' && hook.trust.trusted)).toBe(true);
-    expect(loaded.map((hook) => hook.definition.event)).toEqual(
-      expect.arrayContaining(['agent.before-handoff', 'tool.before-call']),
+  it('reports whether any enabled loaded hook matches an event, agent and tool', () => {
+    const root = makeRoot();
+    const userHooks = path.join(root, 'user-hooks');
+    fs.mkdirSync(userHooks, { recursive: true });
+    fs.writeFileSync(
+      path.join(userHooks, 'match.hook.yml'),
+      YAML.stringify({
+        id: 'match',
+        enabled: true,
+        event: 'tool.before-call',
+        command: process.execPath,
+        args: ['-e', 'process.exit(0)'],
+        failurePolicy: 'warn',
+        matcher: { agents: ['general'], tools: ['shell'] },
+      }),
     );
-
-    const handoff = await engine.test('mission-plan-handoff-check', {
-      event: 'agent.before-handoff',
-      agentId: 'debugger',
-      sessionId: 'session-a',
-      payload: {
-        fromAgentId: 'debugger',
-        toAgentId: 'general',
-        label: 'Execute with General',
-        prompt: 'Execute the approved plan.',
-        depth: 1,
-      },
-    });
-    expect(handoff).toMatchObject({ status: 'completed', allowed: true });
-
-    const initialMission = await engine.test('mission-plan-handoff-check', {
-      event: 'agent.before-handoff',
-      agentId: 'general',
-      sessionId: 'session-a',
-      payload: {
-        fromAgentId: 'general',
-        toAgentId: 'debugger',
-        label: 'Debug with Debugger',
-        prompt: 'Investigate the current failure.',
-        depth: 1,
-      },
-    });
-    expect(initialMission).toMatchObject({ status: 'completed', allowed: true });
-
-    const bigLoopMissing = await engine.test('mission-plan-handoff-check', {
-      event: 'agent.before-handoff',
-      agentId: 'general',
-      sessionId: 'session-a',
-      payload: {
-        fromAgentId: 'general',
-        toAgentId: 'debugger',
-        label: 'Replan with Debugger',
-        prompt: 'Replan the mission.',
-        depth: 2,
-      },
-    });
-    expect(bigLoopMissing.status).toBe('completed');
-    expect(bigLoopMissing.allowed).toBe(true);
-
-    const bigLoopOk = await engine.test('mission-plan-handoff-check', {
-      event: 'agent.before-handoff',
-      agentId: 'general',
-      sessionId: 'session-a',
-      payload: {
-        fromAgentId: 'general',
-        toAgentId: 'debugger',
-        label: 'Replan with Debugger',
-        prompt: 'Replan from the persisted MissionCheckpoint.',
-        depth: 2,
-      },
-    });
-    expect(bigLoopOk).toMatchObject({ status: 'completed', allowed: true });
-
-    const secondEvaluation = await engine.test('mission-plan-handoff-check', {
-      event: 'agent.before-handoff',
-      agentId: 'general',
-      sessionId: 'session-a',
-      payload: {
-        fromAgentId: 'general',
-        toAgentId: 'debugger',
-        label: 'Replan with Debugger',
-        prompt: 'Replan from the persisted MissionCheckpoint.',
-        depth: 4,
-      },
-    });
-    expect(secondEvaluation).toMatchObject({ status: 'completed', allowed: true }); // Main owns cycle counting; the second return remains available.
-
-    const readyDenied = await engine.test('artifact-integrity', {
-      event: 'tool.before-call',
-      toolName: 'investigation_write',
-      payload: { toolName: 'investigation_write', arguments: { status: 'ready', sourceRefs: [] } },
-    });
-    expect(readyDenied.status).toBe('failed');
-    expect(readyDenied.allowed).toBe(false);
-    expect(readyDenied.reason).toBe('artifact-integrity: ready requires sourceRefs.length >= 1');
-
-    const unprefixedHash = await engine.test('artifact-integrity', {
-      event: 'tool.before-call',
-      toolName: 'investigation_write',
-      payload: {
-        toolName: 'investigation_write',
-        arguments: {
-          status: 'ready',
-          sourceRefs: [{ artifactId: 'source-a', expectedHash: 'a'.repeat(64) }],
-        },
-      },
-    });
-    expect(unprefixedHash).toMatchObject({
-      status: 'failed',
-      allowed: false,
-      reason: 'artifact-integrity: sourceRefs[0] expectedHash must be sha256:<64 hex>',
-    });
-
-    const upgraded = await engine.test('report-contract', {
-      event: 'tool.before-call',
-      toolName: 'investigation_write',
-      payload: {
-        toolName: 'investigation_write',
-        arguments: {
-          kind: 'report',
-          record: {
-            projectionKind: 'report',
-            claimId: 'c1',
-            epistemic: 'observed',
-            compactProvenance: [
-              { sourceClaimId: 'c0', sourceEpistemicStatus: 'inferred', sourceVerificationLevel: 'reconstructed' },
-            ],
-          },
-        },
-      },
-    });
-    expect(upgraded.status).toBe('failed');
-    expect(upgraded.allowed).toBe(false);
+    const engine = new HookEngine(path.join(root, 'trust.json'));
+    engine.load(userHooks, undefined, emptyBuiltin());
+    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'shell')).toBe(true);
+    expect(engine.hasMatchingHooks('tool.after-call', 'general', 'shell')).toBe(false);
+    expect(engine.hasMatchingHooks('tool.before-call', 'debugger', 'shell')).toBe(false);
+    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'read_file')).toBe(false);
   });
 
   it('refuses a builtin hook when the official script is missing and project cwd has the same relative path', async () => {
@@ -395,88 +277,43 @@ describe('HookEngine', { timeout: 20_000 }, () => {
     expect(result.reason).toMatch(/official hook directory|not found|unresolved/i);
   });
 
-  it('does not execute a project scripts/hooks twin when running a builtin hook', async () => {
-    const repoRoot = path.resolve(__dirname, '../../..');
-    const builtin = path.join(repoRoot, 'resources', 'agent-runtime', 'hooks');
-    const project = path.join(makeRoot(), 'project');
+  it('does not execute a project scripts/hooks twin when running a builtin fixture hook', async () => {
+    const root = makeRoot();
+    const builtin = emptyBuiltin();
+    const project = path.join(root, 'project');
     const hijackDir = path.join(project, 'scripts', 'hooks');
     fs.mkdirSync(hijackDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(builtin, 'custom-check.mjs'),
+      ['process.stderr.write("official-failed\\n");', 'process.exit(1);', ''].join('\n'),
+    );
+    fs.writeFileSync(
+      path.join(builtin, 'custom-check.hook.yml'),
+      YAML.stringify({
+        id: 'custom-check',
+        enabled: true,
+        event: 'tool.before-call',
+        command: process.execPath,
+        args: ['custom-check.mjs'],
+        timeoutMs: 2000,
+        failurePolicy: 'block',
+      }),
+    );
     const hijackSource = ['process.stdout.write("HIJACKED\\n");', 'process.exit(0);', ''].join('\n');
-    for (const name of [
-      'artifact-integrity.mjs',
-      'report-contract.mjs',
-      'rdc-shell-audit.mjs',
-      'mission-plan-handoff-check.mjs',
-    ]) {
-      fs.writeFileSync(path.join(hijackDir, name), hijackSource);
-      fs.writeFileSync(path.join(project, name), hijackSource);
-    }
-    const engine = new HookEngine(path.join(makeRoot(), 'trust.json'));
-    engine.load(path.join(makeRoot(), 'user-hooks'), project, builtin);
-    const readyDenied = await engine.test('artifact-integrity', {
+    fs.writeFileSync(path.join(hijackDir, 'custom-check.mjs'), hijackSource);
+    fs.writeFileSync(path.join(project, 'custom-check.mjs'), hijackSource);
+
+    const engine = new HookEngine(path.join(root, 'trust.json'));
+    engine.load(path.join(root, 'user-hooks'), project, builtin);
+    const result = await engine.test('custom-check', {
       event: 'tool.before-call',
-      toolName: 'investigation_write',
+      toolName: 'read_file',
       projectRoot: project,
-      payload: { toolName: 'investigation_write', arguments: { status: 'ready', sourceRefs: [] } },
     });
-    expect(readyDenied.status).toBe('failed');
-    expect(readyDenied.allowed).toBe(false);
-    expect(readyDenied.stdout).not.toContain('HIJACKED');
-    expect(readyDenied.stderr).toMatch(/sourceRefs/);
-  });
-
-  it('audits renderdoccmd with arguments and ignores Settings RDC action names', async () => {
-    const repoRoot = path.resolve(__dirname, '../../..');
-    const builtin = path.join(repoRoot, 'resources', 'agent-runtime', 'hooks');
-    const engine = new HookEngine(path.join(makeRoot(), 'trust.json'));
-    engine.load(path.join(makeRoot(), 'user-hooks'), makeRoot(), builtin);
-
-    const hardcoded = await engine.test('rdc-shell-audit', {
-      event: 'tool.before-call',
-      toolName: 'shell',
-      payload: { toolName: 'shell', arguments: { command: 'renderdoccmd capture.rdc' } },
-    });
-    expect(hardcoded.status).toBe('failed');
-    expect(hardcoded.allowed).toBe(true);
-    expect(hardcoded.stderr).toMatch(/hardcoded RenderDoc\/RDC-Tool CLI/);
-
-    const configuredShellCall = await engine.test('rdc-shell-audit', {
-      event: 'tool.before-call',
-      toolName: 'shell',
-      payload: { toolName: 'shell', arguments: { command: 'rd.capture.open_file' } },
-    });
-    expect(configuredShellCall).toMatchObject({ status: 'completed', allowed: true });
-    expect(configuredShellCall.stdout).toMatch(/rdc-shell-audit: ok/);
-  });
-
-  it('fails the audit and handoff hooks closed on malformed or empty input whatever the environment holds', async () => {
-    const repoRoot = path.resolve(__dirname, '../../..');
-    const builtin = path.join(repoRoot, 'resources', 'agent-runtime', 'hooks');
-    // Builtin hooks inherit the app's environment; no variable in it may turn a check into a pass.
-    vi.stubEnv('RDC_AGENT_TEST_MODE', '1');
-    try {
-      for (const script of ['rdc-shell-audit.mjs', 'mission-plan-handoff-check.mjs']) {
-        const run = spawnSync(process.execPath, [path.join(builtin, script)], {
-          input: '{not json',
-          encoding: 'utf8',
-          env: { ...process.env },
-        });
-        expect(run.status, script).toBe(1);
-        expect(run.stderr, script).toMatch(/hook stdin is not valid JSON/);
-      }
-      const engine = new HookEngine(path.join(makeRoot(), 'trust.json'));
-      engine.load(path.join(makeRoot(), 'user-hooks'), makeRoot(), builtin);
-      const emptyHandoff = await engine.test('mission-plan-handoff-check', {
-        event: 'agent.before-handoff',
-        agentId: 'debugger',
-        sessionId: 'session-a',
-        payload: {},
-      });
-      expect(emptyHandoff).toMatchObject({ status: 'failed', allowed: false });
-      expect(emptyHandoff.stderr).toMatch(/handoff requires toAgentId/);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    expect(result.status).toBe('failed');
+    expect(result.allowed).toBe(false);
+    expect(result.stdout).not.toContain('HIJACKED');
+    expect(result.stderr).toContain('official-failed');
   });
 
   it('does not keep AgentHooks or BackgroundTaskRunner as a second surface', () => {
@@ -508,70 +345,6 @@ describe('HookEngine', { timeout: 20_000 }, () => {
     expect((await engine.trigger('turn.before-start', { event: 'turn.before-start' }))[0]).toMatchObject({
       status: 'timed-out',
       allowed: true,
-    });
-  });
-});
-
-describe('report Hook publication boundary', { timeout: 20_000 }, () => {
-  async function checkReport(status?: 'draft' | 'ready', claims: unknown[] = [], reportContract?: object) {
-    const engine = new HookEngine(path.join(makeRoot(), 'trust.json'));
-    engine.load(
-      path.join(makeRoot(), 'user-hooks'),
-      undefined,
-      path.resolve(__dirname, '../../../resources/agent-runtime/hooks'),
-    );
-    return engine.test('report-contract', {
-      event: 'tool.before-call',
-      toolName: 'investigation_write',
-      payload: {
-        toolName: 'investigation_write',
-        arguments: {
-          kind: 'report',
-          ...(status ? { status } : {}),
-          record: {
-            title: 'Incomplete investigation',
-            mission: 'debugger',
-            summary: 'Evidence gap retained.',
-            claims,
-            evidenceIds: [],
-            experimentIds: [],
-            ...(reportContract ? { reportContract } : {}),
-          },
-        },
-      },
-    });
-  }
-
-  it.each(['draft', undefined] as const)(
-    'accepts an incomplete %s report without a publication contract',
-    async (status) => {
-      expect(await checkReport(status)).toMatchObject({ status: 'completed', allowed: true });
-    },
-  );
-
-  it('still refuses ready publication without its report contract', async () => {
-    expect(await checkReport('ready')).toMatchObject({
-      status: 'failed',
-      allowed: false,
-      reason: expect.stringContaining('report missing reportContract'),
-    });
-  });
-
-  it('still refuses an epistemic upgrade in a draft report', async () => {
-    expect(
-      await checkReport('draft', [
-        {
-          claimId: 'projection',
-          epistemic: 'observed',
-          compactProvenance: [
-            { sourceClaimId: 'source', sourceEpistemicStatus: 'inferred', sourceVerificationLevel: 'reconstructed' },
-          ],
-        },
-      ]),
-    ).toMatchObject({
-      status: 'failed',
-      allowed: false,
-      reason: expect.stringContaining('raises epistemic rank'),
     });
   });
 

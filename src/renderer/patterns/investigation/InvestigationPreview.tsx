@@ -104,7 +104,7 @@ export const InvestigationPreview: React.FC<{
         <p className="investigation-preview-message">{t('control.rightRail.artifacts.preview.empty')}</p>
       ) : null}
       {result?.record && manifest?.kind === 'report' ? (
-        <InvestigationReportView report={result.record as InvestigationReport} />
+        <InvestigationReportView report={result.record as InvestigationReport} resolvedClaims={result.resolvedClaims} />
       ) : null}
       {statement ? <p className="investigation-preview-statement">{statement}</p> : null}
       <CopyDiagnosticsButton

@@ -7,6 +7,13 @@
 export const INVESTIGATION_MISSIONS = ['debugger', 'analyzer', 'optimizer'] as const;
 export type InvestigationMission = (typeof INVESTIGATION_MISSIONS)[number];
 
+export const INVESTIGATION_VERIFICATION_TARGETS = ['causal_counterfactual', 'observed_evidence'] as const;
+export type InvestigationVerificationTarget = (typeof INVESTIGATION_VERIFICATION_TARGETS)[number];
+
+export function defaultVerificationTarget(mission: InvestigationMission): InvestigationVerificationTarget {
+  return mission === 'analyzer' ? 'observed_evidence' : 'causal_counterfactual';
+}
+
 export const EPISTEMIC_STATUSES = ['unknown', 'inferred', 'derived', 'observed'] as const;
 export type EpistemicStatus = (typeof EPISTEMIC_STATUSES)[number];
 
@@ -202,7 +209,6 @@ export interface EvidenceRecord {
   worldStateId: string;
   source: EvidenceSource;
   artifactRefs: InvestigationContentRef[];
-  contentHashes: string[];
   taskRef?: string;
   claimIds: string[];
   experimentId?: string | null;
@@ -264,8 +270,8 @@ export interface ClaimRecord {
   scope: InvestigationClaimScope;
   rootCause?: ClaimRootCause;
   decision?: ClaimDecision;
-  projectionKind: ClaimProjectionKind | null;
-  compactProvenance: CompactProvenanceEntry[] | null;
+  projectionKind?: ClaimProjectionKind | null;
+  compactProvenance?: CompactProvenanceEntry[] | null;
 }
 
 export interface ClaimSet {
@@ -352,11 +358,10 @@ export interface MissionCheckpoint {
   established: string[];
   rejected: string[];
   completedExperiments: string[];
-  openChallenges: string[];
   reasonForReplan?: string;
   currentWorldStateId: string;
   criticalArtifactRefs: string[];
-  unresolvedFrontier: string;
+  unresolvedFrontier?: string;
 }
 
 export const REPORT_CANDIDATE_STATUSES = ['none', 'session-created', 'not-requested'] as const;
@@ -377,7 +382,7 @@ export interface InvestigationReport {
   title: string;
   mission: InvestigationMission;
   summary: string;
-  claims: ClaimRecord[];
+  claimIds: string[];
   evidenceIds: string[];
   experimentIds: string[];
   reportContract?: InvestigationReportContract;
@@ -449,5 +454,6 @@ export interface InvestigationReadIpcResult {
   errorCode?: string;
   manifest?: InvestigationArtifactManifest;
   record?: InvestigationRecord;
+  resolvedClaims?: ClaimRecord[];
   contentHash?: string;
 }

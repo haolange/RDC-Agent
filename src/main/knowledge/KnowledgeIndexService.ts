@@ -56,7 +56,7 @@ export function contentHashOf(source: string): string {
 
 function toEntry(space: KnowledgeSpace, relativePath: string, source: string, updatedAt: number): KnowledgeIndexEntry {
   const parsed = parseKnowledgeFrontmatter(source, { spaceId: space.spaceId, relativePath });
-  const headings = [...source.matchAll(/^#{1,3}\s+(.+)$/gm)].map((match) => match[1].trim());
+  const headings = [...source.matchAll(/^#{1,6}\s+(.+)$/gm)].map((match) => match[1].trim());
   const lexical = [parsed.record.title, parsed.body, relativePath].join('\n').toLocaleLowerCase();
   const preview = parsed.record.preview ?? extractPreview(parsed.body);
   return {

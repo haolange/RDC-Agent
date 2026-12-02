@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { mergeCapturesWithSnapshot } from '../../services/conversationTimeline';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { useCaptureStore } from '../../stores/captureStore';
@@ -43,20 +43,33 @@ export function useSyncCapturesFromSnapshot() {
 }
 
 export function useIpcEventBridge(options: EventBridgeOptions): void {
-  const { syncCapturesFromSnapshot, setSettingsModalOpen, setWindowMaximized, t } = options;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   const setSystemTheme = useAppSettingsStore((state) => state.setSystemTheme);
+  const setSystemThemeRef = useRef(setSystemTheme);
+  setSystemThemeRef.current = setSystemTheme;
+
   const activeSessionId = useProjectStore((state) => state.currentSessionId);
+  const hydrateCapturesRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const electronAPI = window.electronAPI;
+    const syncCaptures = (snapshot: ContextSnapshot) => optionsRef.current.syncCapturesFromSnapshot(snapshot);
+    const tForward: EventBridgeOptions['t'] = (key, params) => optionsRef.current.t(key, params);
+    const setSettingsModalOpenForward: EventBridgeOptions['setSettingsModalOpen'] = (open) =>
+      optionsRef.current.setSettingsModalOpen(open);
+    const setWindowMaximizedForward: EventBridgeOptions['setWindowMaximized'] = (maximized) =>
+      optionsRef.current.setWindowMaximized(maximized);
+    const setSystemThemeForward = (theme: 'light' | 'dark') => setSystemThemeRef.current(theme);
 
     const unsubscribePermissionState = subscribePermissionState(electronAPI);
     const unsubscribeSessionRecordChanged = subscribeSessionRecordChanged(electronAPI);
     const unsubscribeRunUsageChanged = subscribeRunUsageChanged(electronAPI);
     const unsubscribeTraceProjectionChanged = subscribeTraceProjectionChanged(electronAPI);
 
-    const captureProjection = createCaptureProjection(electronAPI, syncCapturesFromSnapshot);
+    const captureProjection = createCaptureProjection(electronAPI, syncCaptures);
+    hydrateCapturesRef.current = () => captureProjection.hydrate();
     const { projectScopedContext, projectScopedOpenedCapture } = captureProjection;
     const unsubscribeContextChanged = electronAPI.events.onContextChanged(projectScopedContext);
 
@@ -67,21 +80,21 @@ export function useIpcEventBridge(options: EventBridgeOptions): void {
     const unsubscribeRunStatusChanged = subscribeRunStatusChanged(electronAPI);
     const unsubscribeDeviceStatusChanged = subscribeDeviceStatusChanged(electronAPI);
     const unsubscribeProjectInputsChanged = subscribeProjectInputsChanged(electronAPI);
-    const unsubscribeProjectInputsError = subscribeProjectInputsError(electronAPI, t);
+    const unsubscribeProjectInputsError = subscribeProjectInputsError(electronAPI, tForward);
     const unsubscribeOpenedCaptureStateChanged = electronAPI.events.onOpenedCaptureStateChanged((event) => {
       projectScopedOpenedCapture(event);
     });
     const unsubscribeRuntimeLogAppended = subscribeRuntimeLogAppended(electronAPI);
-    const unsubscribeAppThemeChanged = subscribeAppThemeChanged(electronAPI, setSystemTheme);
+    const unsubscribeAppThemeChanged = subscribeAppThemeChanged(electronAPI, setSystemThemeForward);
 
-    captureProjection.hydrate();
     const unsubscribeShellCommands = subscribeShellCommands(electronAPI, {
-      t,
-      setSettingsModalOpen,
-      setWindowMaximized,
+      t: tForward,
+      setSettingsModalOpen: setSettingsModalOpenForward,
+      setWindowMaximized: setWindowMaximizedForward,
     });
 
     return () => {
+      hydrateCapturesRef.current = null;
       unsubscribePermissionState();
       unsubscribeSessionRecordChanged();
       conversation.disposeBatcher();
@@ -101,5 +114,9 @@ export function useIpcEventBridge(options: EventBridgeOptions): void {
       conversation.unsubscribe();
       unsubscribeShellCommands();
     };
-  }, [activeSessionId, setSettingsModalOpen, setSystemTheme, setWindowMaximized, syncCapturesFromSnapshot, t]);
+  }, []);
+
+  useEffect(() => {
+    hydrateCapturesRef.current?.();
+  }, [activeSessionId]);
 }

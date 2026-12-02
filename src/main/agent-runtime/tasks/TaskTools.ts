@@ -38,7 +38,7 @@ export interface TaskToolExecutionContext {
 }
 
 /** 允许工具更新的状态值。 */
-const ALLOWED_STATUS: TaskStatus[] = ['pending', 'in_progress', 'blocked', 'completed', 'cancelled'];
+const ALLOWED_STATUS: TaskStatus[] = ['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled'];
 
 /**
  * 基于一个 `TaskRegistry` 实例创建 5 个工具。
@@ -199,14 +199,14 @@ export function createTaskUpdateTool(
     name: 'task_update',
     label: 'Update Task',
     description:
-      'Update an existing Task. Unfinished prerequisites keep a Task pending; blocked records a real obstacle or incomplete execution result, not ordinary dependency waiting. status=in_progress starts a new direct execution; call it once per execution, never as a progress note or before dispatching Task-owned delegated work. After the user explicitly requests continuation in a later turn, resumeCancelled=true can continue the same cancelled goal after all producers joined; history and consumed budgets remain. A completed source Task may run again after its actual result has been independently reviewed, including when the original snapshot remains readable; settle the new execution with the revised resultRef, then dispatch the same review Task against that version. A source that became invalid or a review bound to a superseded source can also be reexecuted. Prior executions, consumption and deadlines remain. The delegated runner claims its own execution in both wait and background modes. Do the Task work before status=completed or blocked settles its direct execution; a partial result leaves the Task blocked. Send result in the same call as status=completed or blocked; a settled execution cannot be rewritten. To continue useful work, start a new execution of the same Task with its existing consumption and deadline. For independent review, result.resultRef must identify the actual result being reviewed, not merely a supporting receipt; the runtime binds its current hash. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. Omit status for description or metadata edits.',
+      'Update an existing Task. Unfinished prerequisites keep a Task pending; blocked records a real obstacle or failed execution result, while partial settles an execution that delivered partial output with remaining gaps; blocked is never used for ordinary dependency waiting. status=in_progress starts a new direct execution; call it once per execution, never as a progress note or before dispatching Task-owned delegated work. After the user explicitly requests continuation in a later turn, resumeCancelled=true can continue the same cancelled goal after all producers joined; history and consumed budgets remain. A completed source Task may run again after its actual result has been independently reviewed, including when the original snapshot remains readable; settle the new execution with the revised resultRef, then dispatch the same review Task against that version. A source that became invalid or a review bound to a superseded source can also be reexecuted. Prior executions, consumption and deadlines remain. The delegated runner claims its own execution in both wait and background modes. Do the Task work before status=completed, partial, or blocked settles its direct execution. Send result in the same call as status=completed, partial, or blocked; a settled execution cannot be rewritten. To continue useful work, start a new execution of the same Task with its existing consumption and deadline. For independent review, result.resultRef must identify the actual result being reviewed, not merely a supporting receipt; the runtime binds its current hash. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. Omit status for description or metadata edits.',
     parameters: {
       type: 'object',
       properties: {
         taskId: { type: 'string' },
         status: {
           type: 'string',
-          enum: ['pending', 'in_progress', 'blocked', 'completed', 'cancelled'],
+          enum: ['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled'],
         },
         statusReason: { type: 'string' },
         resumeCancelled: {
@@ -292,9 +292,9 @@ export function createTaskUpdateTool(
           : undefined;
 
       const result = await withResultHash(registry, readCompletionResult(params.result));
-      if (result && status !== 'completed' && status !== 'blocked') {
+      if (result && status !== 'completed' && status !== 'partial' && status !== 'blocked') {
         throw new Error(
-          'Task result must accompany status=completed or blocked when settling a direct execution. A settled execution cannot be rewritten; start a new execution of the same Task to continue.',
+          'Task result must accompany status=completed, partial, or blocked when settling a direct execution. A settled execution cannot be rewritten; start a new execution of the same Task to continue.',
         );
       }
       const hasSemanticUpdates =
@@ -323,18 +323,16 @@ export function createTaskUpdateTool(
         } else {
           updated = await registry.cancelTask(taskId, statusReason ?? 'Cancelled by task owner.');
         }
-      } else if (status === 'completed' || status === 'blocked') {
+      } else if (status === 'completed' || status === 'partial' || status === 'blocked') {
         const task = await registry.getTask(taskId);
         if (!task?.currentExecutionId) throw new Error('Task must be started before it can be settled.');
         const execution = await registry.getExecution(task.currentExecutionId);
         if (!execution) throw new Error('Current task execution is missing.');
         if (execution.mode !== 'direct')
           throw new Error('Managed subagent and handoff executions are settled by their execution owner.');
-        const disposition = status === 'completed' ? 'completed' : status;
-        const effective = result ?? { disposition, summary: statusReason ?? `Task ${status}.`, outputs: {} };
-        const executionStatus = effective.disposition === 'partial' ? 'partial' : status;
+        const effective = result ?? { disposition: status, summary: statusReason ?? `Task ${status}.`, outputs: {} };
         await registry.settleExecution(execution.id, {
-          status: executionStatus,
+          status,
           result: effective,
           expectedGeneration: execution.generation,
         });
@@ -354,7 +352,7 @@ export function createTaskUpdateTool(
         });
 
       let unblocked: TaskRecord[] = [];
-      if (status === 'completed') {
+      if (status === 'completed' || status === 'partial') {
         unblocked = await registry.getUnblockedTasks(updated.id);
       }
 
@@ -692,6 +690,7 @@ function formatTaskLine(task: TaskRecord): string {
 const STATUS_ICON: Record<TaskStatus, string> = {
   pending: '○',
   in_progress: '●',
+  partial: '◐',
   blocked: '!',
   completed: '✓',
   cancelled: '×',

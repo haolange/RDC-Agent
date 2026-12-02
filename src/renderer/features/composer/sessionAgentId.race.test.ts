@@ -9,14 +9,20 @@ import { getSessionView, useSessionRecordStore } from '../../stores/sessionRecor
  */
 const pending = vi.hoisted(
   () =>
-    [] as Array<{ agentId: string; n: number; resolve: (value: unknown) => void; reject: (reason: unknown) => void }>,
+    [] as Array<{
+      agentId: string;
+      clientRevision: number;
+      n: number;
+      resolve: (value: unknown) => void;
+      reject: (reason: unknown) => void;
+    }>,
 );
 vi.mock('../../platform/getElectronApi', () => ({
   getElectronApi: () => ({
     session: {
-      setAgentId: (_sessionId: string, agentId: string) =>
+      setAgentId: (_sessionId: string, agentId: string, clientRevision: number) =>
         new Promise((resolve, reject) => {
-          pending.push({ agentId, n: pending.length + 2, resolve, reject });
+          pending.push({ agentId, clientRevision, n: pending.length + 2, resolve, reject });
         }),
     },
   }),
@@ -55,6 +61,7 @@ beforeEach(() => {
 it('keeps the latest Agent choice when an earlier switch is answered last', async () => {
   const first = persistSessionAgentId('session-a', 'debugger');
   const second = persistSessionAgentId('session-a', 'analyzer');
+  expect(request('analyzer').clientRevision).toBeGreaterThan(request('debugger').clientRevision);
   expect(getSessionView('session-a')?.agentId).toBe('analyzer');
   respond('analyzer');
   await second;

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const electron = vi.hoisted(() => ({
   focused: undefined as object | undefined,
+  windows: [] as Array<{ isDestroyed: () => boolean }>,
   isPackaged: false,
   showMessageBox: vi.fn(async () => ({ response: 1 })),
 }));
@@ -11,7 +12,10 @@ vi.mock('electron', () => ({
       return electron.isPackaged;
     },
   },
-  BrowserWindow: { getFocusedWindow: () => electron.focused },
+  BrowserWindow: {
+    getFocusedWindow: () => electron.focused,
+    getAllWindows: () => electron.windows,
+  },
   dialog: { showMessageBox: electron.showMessageBox },
 }));
 vi.mock('../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi.fn() } }));
@@ -31,6 +35,7 @@ describe('main-process confirmation', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     electron.focused = undefined;
+    electron.windows = [];
     electron.isPackaged = false;
     electron.showMessageBox.mockReset();
   });
@@ -61,5 +66,13 @@ describe('main-process confirmation', () => {
         detail: request.detail,
       }),
     );
+  });
+
+  it('falls back to an open non-destroyed window when the desktop window is unfocused', async () => {
+    const mainWindow = { isDestroyed: () => false };
+    electron.windows = [{ isDestroyed: () => true }, mainWindow];
+    electron.showMessageBox.mockResolvedValueOnce({ response: 0 });
+    await expect(confirmInMainProcess(request)).resolves.toBe(true);
+    expect(electron.showMessageBox).toHaveBeenCalledWith(mainWindow, expect.any(Object));
   });
 });

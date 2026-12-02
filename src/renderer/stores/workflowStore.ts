@@ -1,17 +1,36 @@
 import { create } from 'zustand';
-import { useRuntimePermissionStore } from './runtimePermissionStore';
+import {
+  activateSessionSlice,
+  applyActiveSlicePatch,
+  removeSessionSlice,
+  updateSessionSlice,
+  type SessionCacheState,
+} from './sessionLru';
 import type { AgentRunPresentation } from '@shared/types/agenticTrace';
 import type { RightPanelViewModel } from '@shared/types/trace';
 import type { WorkflowState } from '@shared/types/workflow';
 
-interface WorkflowStoreState {
+interface WorkflowSessionSlice {
   workflowState: WorkflowState | null;
   tracePresentation: AgentRunPresentation | null;
+}
 
+interface WorkflowStoreState extends WorkflowSessionSlice, SessionCacheState<WorkflowSessionSlice> {
+  activateSession: (sessionId: string | null) => void;
+  setSessionWorkflowState: (sessionId: string, workflowState: WorkflowState | null) => void;
+  setSessionTracePresentation: (sessionId: string, presentation: AgentRunPresentation | null) => void;
+  removeSession: (sessionId: string) => void;
   setWorkflowState: (workflowState: WorkflowState | null) => void;
   setTracePresentation: (presentation: AgentRunPresentation | null) => void;
   reset: () => void;
 }
+
+const emptyWorkflowSlice = (): WorkflowSessionSlice => ({ workflowState: null, tracePresentation: null });
+const extractWorkflowSlice = (state: WorkflowSessionSlice): WorkflowSessionSlice => ({
+  workflowState: state.workflowState,
+  tracePresentation: state.tracePresentation,
+});
+const notProtected = (): boolean => false;
 
 function sameRightPanel(current: RightPanelViewModel, next: RightPanelViewModel): boolean {
   return (
@@ -34,31 +53,46 @@ function sameTracePresentation(current: AgentRunPresentation | null, next: Agent
 }
 
 export const useWorkflowStore = create<WorkflowStoreState>((set) => ({
-  workflowState: null,
-  tracePresentation: null,
+  ...emptyWorkflowSlice(),
+  activeSessionId: null,
+  bySessionId: {},
+  lruOrder: [],
 
-  setWorkflowState: (workflowState) => set({ workflowState }),
+  activateSession: (sessionId) =>
+    set((state) => activateSessionSlice(state, sessionId, emptyWorkflowSlice, extractWorkflowSlice, notProtected)),
+  setSessionWorkflowState: (sessionId, workflowState) =>
+    set((state) =>
+      updateSessionSlice(
+        state,
+        sessionId,
+        emptyWorkflowSlice,
+        extractWorkflowSlice,
+        (slice) => ({ ...slice, workflowState }),
+        notProtected,
+      ),
+    ),
+  setSessionTracePresentation: (sessionId, presentation) =>
+    set((state) =>
+      updateSessionSlice(
+        state,
+        sessionId,
+        emptyWorkflowSlice,
+        extractWorkflowSlice,
+        (slice) =>
+          sameTracePresentation(slice.tracePresentation, presentation)
+            ? slice
+            : { ...slice, tracePresentation: presentation },
+        notProtected,
+      ),
+    ),
+  removeSession: (sessionId) => set((state) => removeSessionSlice(state, sessionId, emptyWorkflowSlice)),
+  setWorkflowState: (workflowState) =>
+    set((state) => applyActiveSlicePatch(state, { workflowState }, extractWorkflowSlice, notProtected)),
   setTracePresentation: (presentation) =>
-    set((state) => {
-      const mode = useRuntimePermissionStore.getState().snapshot?.mode;
-      const tracePresentation =
-        presentation && mode && presentation.rightPanel.context.task.permission !== mode
-          ? {
-              ...presentation,
-              rightPanel: {
-                ...presentation.rightPanel,
-                context: {
-                  ...presentation.rightPanel.context,
-                  task: { ...presentation.rightPanel.context.task, permission: mode },
-                },
-              },
-            }
-          : presentation;
-      return sameTracePresentation(state.tracePresentation, tracePresentation) ? state : { tracePresentation };
-    }),
-  reset: () =>
-    set({
-      workflowState: null,
-      tracePresentation: null,
-    }),
+    set((state) =>
+      sameTracePresentation(state.tracePresentation, presentation)
+        ? state
+        : applyActiveSlicePatch(state, { tracePresentation: presentation }, extractWorkflowSlice, notProtected),
+    ),
+  reset: () => set({ ...emptyWorkflowSlice(), activeSessionId: null, bySessionId: {}, lruOrder: [] }),
 }));
