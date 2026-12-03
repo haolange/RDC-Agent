@@ -412,7 +412,7 @@ export const enErrors = {
   'errors.RDC_REMOTE_MISMATCH': "The remote replay doesn't match the selected connection.",
   'errors.RDC_REPREPARE_CATALOG_CHANGED': 'RDC-Tool changed since this turn started.',
   'errors.RDC_REPREPARE_FROZEN_PLAN_CHANGED': "This turn's preparation is missing.",
-  'errors.RDC_REPREPARE_IDENTITY_MISSING': "This turn's replay identity is missing.",
+  'errors.RDC_REPREPARE_IDENTITY_UNCHANGED': 'The replay changed position without a new replay identity.',
   'errors.RDC_RESTORE_CLOSE_UNCONFIRMED': "Closing the capture during restore couldn't be confirmed.",
   'errors.RDC_RESTORE_PROCESS_MISMATCH': 'The replay process changed during restore.',
   'errors.RDC_RESTORE_UNCONFIRMED': "Restoring the capture position couldn't be confirmed.",

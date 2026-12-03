@@ -300,7 +300,7 @@ Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 57 ids，含 `shell` 
 - 硬链接、符号链接、MIME、文件/会话配额及委派检查保持原拒绝边界，配额仍按真实文件逐项计量；复用只避免新增副本，不追溯释放既有占用。
 - 相同像素仅证明 payload 相同，不证明 replay 连续性、实验阶段或相同来源。
 
-`native-structured` 路由：core schema 常驻；extended / `mcp__*` deferred，经 `tool_search` 等契约路径激活。未激活调用 → `TOOL_NOT_ACTIVATED`。计划审阅门 `plan_artifact` 与 Tasks 工具仅在冻结有效工具集允许时预激活。`completion-contract: investigation-report` 的回合，以及交接声明 `requiredToolIds` 中、且仍在接收方冻结工具集内的工具，会预先激活。普通回合仍按需发现；天花板、Skill 与 Policy 过滤均在预激活之前执行。
+`native-structured` 路由：core schema 常驻；extended / `mcp__*` deferred，经 `tool_search` 等契约路径激活。未激活调用 → `TOOL_NOT_ACTIVATED`。计划审阅门 `plan_artifact` 与 Tasks 工具仅在冻结有效工具集允许时预激活。`completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活四个 `investigation_*`，交接声明 `requiredToolIds` 中、且仍在接收方冻结工具集内的工具也会预先激活，使首个请求起工具表即固定。普通回合仍按需发现；天花板、Skill 与 Policy 过滤均在预激活之前执行。
 
 `investigation_list` 的 `kind` / `status` 可选；传 `any` 或省略即包含全部对应值，其他允许值作精确过滤。工具目录列出允许值，未知值须明确拒绝，不能把错误输入解释成“本会话无调查产物”。
 
@@ -469,7 +469,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 - 访问当前会话的回放取决于冻结的工具身份、Profile、租约与运行时策略。切换 capture 或使用计划的恢复控制器时核对计划冻结的输入与设备。
 - `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning root turn 的 `accessCeiling === 'full'`（内置 General 为 full，其他 profile 取决于声明）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
 - 选择只接收批准的 inputId；路径、设备、context 和 lease 由主进程核验，不由模型填写。
-- 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。
+- 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。PromptPlan 不携带运行时身份，重新准备只换 RDC binding 与计划指纹，回合内 instructions 逐字节不变；新 binding 指纹与上一 epoch 相同时以 `RDC_REPREPARE_IDENTITY_UNCHANGED` 拒绝。
 - 仓库不硬编码本机安装路径；Local + Android-origin capture 不得静默 fallback remote。
 
 RDC runtime context 仅绑定 per-session lease（`RdcRuntimeContextRegistry`），工具路径经 `assertRdcContextLeaseOwnership`，不得回退 parent。delegated lease 的授予、撤销证明与隔离，以及禁止恢复 `legacyGlobalMirror` / `getRdcRuntimeContext` 全局 API，见 [permissions.md](permissions.md)「RDC Context Lease」。未请求 `domainExtensions.rdc` 的 child 在 allowlist 编译期不得看到 `rdc_probe`（`runtime_context` 保留但不返回 rdc 载荷）。

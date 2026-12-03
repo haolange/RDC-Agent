@@ -163,44 +163,6 @@ const toolExecutor = {
 };
 
 describe('AgentLoop progress termination', () => {
-  it('uses the newly prepared identity on the next request without creating a user message', async () => {
-    let current = 'old context';
-    let calls = 0;
-    const requests: Context[] = [];
-    const provider: ProviderStrategy = {
-      api: TEST_MODEL.api,
-      stream: (_model, request) => {
-        requests.push(request);
-        return providerStream(
-          ++calls === 1
-            ? toolUseMessage(1)
-            : { ...toolUseMessage(2), content: [{ type: 'text', text: 'done' }], stopReason: 'stop' },
-        );
-      },
-    };
-    const executor: ToolExecutor = {
-      execute: async (call) => {
-        current = 'new context';
-        return toolExecutor.execute(call);
-      },
-    };
-    const { stream } = agentLoop(
-      [],
-      createContext(),
-      {
-        model: TEST_MODEL,
-        convertToLlm: (messages) => messages as Message[],
-        streamOptions: { requestPlan: TEST_REQUEST_PLAN },
-        resolvePromptPlan: () => ({ systemPrompt: current, segments: [] }),
-      },
-      provider,
-      executor,
-    );
-    await consume(stream);
-    expect(requests.map((request) => request.systemPrompt)).toEqual(['old context', 'new context']);
-    expect(requests[1].messages.filter((message) => message.role === 'user')).toHaveLength(1);
-  });
-
   it.each([true, false])('starts and times only the actual tool effect (admitted=%s)', async (admitted) => {
     let now = 1_000;
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);

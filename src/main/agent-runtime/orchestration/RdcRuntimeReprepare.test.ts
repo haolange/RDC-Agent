@@ -5,9 +5,8 @@ import { compileFixturePolicy } from '../../testing/policyFixture';
 import { freezeRdcTurnBinding, getRdcTurnBinding, rdcBindingFingerprint } from '../../rdc/RdcTurnBindings';
 import { prepareRdcRuntimeEpoch } from './RdcRuntimeReprepare';
 import type { RdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
 
-it('rebuilds the next request from frozen authority and refuses catalog or prior-plan drift', () => {
+it('rebuilds the next epoch from frozen authority with the PromptPlan unchanged and refuses drift', () => {
   const cli = {
     enabled: true,
     command: 'rdc',
@@ -33,44 +32,6 @@ it('rebuilds the next request from frozen authority and refuses catalog or prior
   } as RdcContextLease;
   const catalog = [{ name: 'rd.test', effects: [] }];
   const previousBinding = freezeRdcTurnBinding(cli, catalog, old);
-  const previousPrompt = {
-    id: 'prompt',
-    systemPrompt: 'stable\n\nold',
-    totalTokenEstimate: 2,
-    segments: [
-      {
-        id: 'core',
-        kind: 'core-contract',
-        scope: 'builtin',
-        sourcePath: 'builtin',
-        sourceHash: 'hash',
-        precedence: 0,
-        content: 'stable',
-        tokenEstimate: 1,
-        stability: 'stable',
-      },
-      {
-        id: 'runtime:identity',
-        kind: 'runtime-fact',
-        scope: 'runtime',
-        sourcePath: 'runtime://identity',
-        sourceHash: 'hash',
-        precedence: 1,
-        content: 'old',
-        tokenEstimate: 1,
-        stability: 'volatile',
-      },
-    ],
-    stablePrefix: {
-      fingerprint: 'stable',
-      segmentIds: ['core'],
-      sourceHashes: [],
-      tokenEstimate: 1,
-      volatileSegmentIds: ['runtime:identity'],
-    },
-    metrics: { systemPrompt: 11, scopedInstructions: 0, skills: 0 },
-    diagnostics: [],
-  } as PromptPlan;
   const previousPlan = buildEffectiveRuntimePlan({
     agentId: 'general',
     projectId: 'p',
@@ -97,16 +58,14 @@ it('rebuilds the next request from frozen authority and refuses catalog or prior
       structuredOutputMode: 'native',
     },
     requestPlan: { executionIdentity: { fingerprint: 'request' } },
-    promptPlan: previousPrompt,
+    promptPlan: { systemPrompt: 'frozen prompt' },
     policy: compileFixturePolicy({}),
     rdcBindingFingerprint: rdcBindingFingerprint(previousBinding),
   });
   const args = {
     sessionId: 's',
     projectId: 'p',
-    permissionRevision: 2,
     previousPlan,
-    previousPrompt,
     previousBinding,
     lease,
     catalog,
@@ -115,14 +74,18 @@ it('rebuilds the next request from frozen authority and refuses catalog or prior
   expect(result.plan.fingerprint).not.toBe(previousPlan.fingerprint);
   expect(result.plan.permissionConstraints).toEqual(previousPlan.permissionConstraints);
   expect(result.plan.requestPlanFingerprint).toBe(previousPlan.requestPlanFingerprint);
-  expect(result.prompt.systemPrompt).toContain('new-replay');
+  expect(result.plan.promptPlanFingerprint).toBe(previousPlan.promptPlanFingerprint);
   expect(getRdcTurnBinding(result.plan)).toEqual(result.binding);
   expect(() => prepareRdcRuntimeEpoch({ ...args, catalog: [{ name: 'changed' }] })).toThrow(
     'RDC_REPREPARE_CATALOG_CHANGED',
   );
+  expect(() => prepareRdcRuntimeEpoch({ ...args, previousPlan: { ...previousPlan, fingerprint: 'tampered' } })).toThrow(
+    'RDC_REPREPARE_FROZEN_PLAN_CHANGED',
+  );
   expect(() =>
-    prepareRdcRuntimeEpoch({ ...args, previousPrompt: { ...previousPrompt, systemPrompt: 'tampered' } }),
+    prepareRdcRuntimeEpoch({ ...args, previousBinding: freezeRdcTurnBinding(cli, catalog, lease), lease }),
   ).toThrow('RDC_REPREPARE_FROZEN_PLAN_CHANGED');
+  expect(() => prepareRdcRuntimeEpoch({ ...args, lease: old })).toThrow('RDC_REPREPARE_IDENTITY_UNCHANGED');
   expect(() => prepareRdcRuntimeEpoch({ ...args, lease: { ...lease, ownerProjectId: 'other' } })).toThrow(
     'RDC_REPREPARE_OWNER_INVALID',
   );

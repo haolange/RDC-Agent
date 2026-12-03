@@ -311,7 +311,6 @@ export class AgentTurnRunner {
       onLoopBudget: (remaining, limit) => {
         turnHandle.providerLoopBudget = { remaining, limit };
       },
-      resolvePromptPlan: () => turnHandle.promptPlan ?? promptPlan,
       resolveRuntimeFingerprint: () => turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
       beforeTerminalResponse: createTerminalResponseGuard(run, {
         validateCompletion: this.deps.validateCompletion,
@@ -361,7 +360,7 @@ export class AgentTurnRunner {
    */
   private bindTurnTools(run: AgentTurnRun) {
     const { input, preparedRuntime, turnHandle, executionScopeId, mcpLease, slotKey } = run;
-    const { promptPlan, routeCapability } = preparedRuntime;
+    const { routeCapability } = preparedRuntime;
     const frozenToolAllowlist = [
       ...(preparedRuntime.effectivePlan.skillIntersection ?? preparedRuntime.effectivePlan.toolAllowlist),
     ];
@@ -412,7 +411,6 @@ export class AgentTurnRunner {
     turnHandle.agentSlotKey = slotKey;
     const effectivePlan = preparedRuntime.effectivePlan;
     turnHandle.runtimePlan = effectivePlan;
-    turnHandle.promptPlan = promptPlan;
     return { runtimeTools, activeToolDefinitions, sharedEventContext };
   }
 

@@ -12,13 +12,13 @@
       "complexity": 43
     },
     "src/main/agent-runtime/EffectiveRuntimePlan.ts": {
-      "lines": 153
+      "lines": 152
     },
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
-      "lines": 209
+      "lines": 206
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
-      "lines": 213
+      "lines": 211
     },
     "src/main/agent-runtime/orchestration/BackgroundSubagentService.ts": {
       "lines": 252
@@ -46,10 +46,10 @@
       "complexity": 55
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 358
+      "lines": 352
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
-      "lines": 263
+      "lines": 244
     },
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
       "lines": 239,

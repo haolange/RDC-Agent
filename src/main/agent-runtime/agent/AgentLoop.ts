@@ -98,7 +98,6 @@ export interface AgentLoopConfig {
   /** Runtime-owned incomplete obligation, or undefined when this response may end. */
   beforeTerminalResponse?: (message: AssistantMessage) => Promise<string | undefined>;
   onLoopBudget?: (remaining: number, limit: number) => void;
-  resolvePromptPlan?: () => Pick<import('@shared/types/rdcRuntime').PromptPlan, 'systemPrompt' | 'segments'>;
 }
 
 /** Agent 上下文（messages 可在 loop 内增长；tools 经 runtime revision COW）。 */
@@ -780,10 +779,9 @@ async function buildProviderRequest(
   }
 
   // 3. 构建 LLM Context（tools 优先读 runtime.current，支持 deferred COW revision）
-  const currentPrompt = config.resolvePromptPlan?.();
   let llmContext: Context = {
-    systemPrompt: currentPrompt?.systemPrompt ?? context.systemPrompt,
-    systemPromptSegments: currentPrompt?.segments ?? context.systemPromptSegments,
+    systemPrompt: context.systemPrompt,
+    systemPromptSegments: context.systemPromptSegments,
     messages: llmMessages,
     tools: allowToolUse ? (context.runtime?.current.activeTools ?? context.tools) : [],
   };

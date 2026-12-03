@@ -49,7 +49,7 @@ describe('EffectiveRuntimePlan', () => {
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'request' } },
-      promptPlan: { systemPrompt: 'old identity' },
+      promptPlan: { systemPrompt: 'frozen prompt' },
       policy: compileFixturePolicy({ limits: { maxTurns: 20 } }),
       rdcBindingFingerprint: 'old-rdc',
       skillIntersection: ['read_file'],
@@ -58,15 +58,9 @@ describe('EffectiveRuntimePlan', () => {
       mcpDescriptorHash: 'mcp',
       attachmentManifestFingerprint: 'attachments',
     });
-    const same = rebuildEffectiveRuntimePlan(original, {
-      rdcBindingFingerprint: 'old-rdc',
-      systemPrompt: 'old identity',
-    });
+    const same = rebuildEffectiveRuntimePlan(original, { rdcBindingFingerprint: 'old-rdc' });
     expect(same.fingerprint).toBe(original.fingerprint);
-    const next = rebuildEffectiveRuntimePlan(original, {
-      rdcBindingFingerprint: 'new-rdc',
-      systemPrompt: 'new identity',
-    });
+    const next = rebuildEffectiveRuntimePlan(original, { rdcBindingFingerprint: 'new-rdc' });
     expect(next.fingerprint).not.toBe(original.fingerprint);
     expect(next.planId).not.toBe(original.planId);
     expect(next).toMatchObject({
@@ -78,6 +72,7 @@ describe('EffectiveRuntimePlan', () => {
       toolAllowlist: original.toolAllowlist,
       skillIntersection: original.skillIntersection,
       requestPlanFingerprint: original.requestPlanFingerprint,
+      promptPlanFingerprint: original.promptPlanFingerprint,
       rdcBindingFingerprint: 'new-rdc',
     });
     expect(original.rdcBindingFingerprint).toBe('old-rdc');

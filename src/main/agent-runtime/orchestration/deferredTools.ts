@@ -33,7 +33,7 @@ export const WORKFLOW_TOOL_NAMES = [
   'output_register',
 ] as const;
 
-/** Investigation records are required for Mission evaluation and declared execution. */
+/** Investigation records close Mission evaluation, declared execution and every delegated child's work. */
 export const MISSION_EXECUTION_TOOL_NAMES = [
   'investigation_schema',
   'investigation_read',
@@ -43,8 +43,8 @@ export const MISSION_EXECUTION_TOOL_NAMES = [
 
 /**
  * Inject workflow gates already granted by the effective runtime before the first
- * request. Mission evaluation and declared Mission execution also need Investigation
- * records to close the approved work. Role, Skill, and policy filtering happen before
+ * request. Mission evaluation, declared Mission execution and delegated children also
+ * need Investigation records to close their work. Role, Skill, and policy filtering happen before
  * this function, so preactivation never grants a filtered tool.
  * The set belongs to DeferredToolActivationTracker, so later tool rounds share it.
  */

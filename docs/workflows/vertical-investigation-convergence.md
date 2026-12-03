@@ -427,14 +427,12 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 
 | 部分 | 来源 | 回合内会变吗 |
 |---|---|---|
-| tools | `RuntimeToolAssembly.ts` 中 `resolveRuntimeTools` 的装配顺序；已激活的 deferred 工具追加在末尾（`deferredTools.ts` 的 `partitionDeferredTools`） | `tool_search` 激活新工具时变（`ToolExecutorFactory.ts` 的 `activateDeferredTools`）；只剩一次请求时发空工具表（`AgentLoop.ts` 生成请求时传入的 `remainingTurns > 1`） |
+| tools | `RuntimeToolAssembly.ts` 中 `resolveRuntimeTools` 的装配顺序；已激活的 deferred 工具追加在末尾（`deferredTools.ts` 的 `partitionDeferredTools`）；Mission 与带委派 Capsule 的子 Agent 在首个请求前预激活 Investigation 工具（`TurnPreparationService.ts` 的 `preactivateWorkflowTools` 调用） | `tool_search` 激活新工具时变（`ToolExecutorFactory.ts` 的 `activateDeferredTools`）；只剩一次请求时发空工具表（`AgentLoop.ts` 生成请求时传入的 `remainingTurns > 1`） |
 | instructions：core 四份文本、文件工具路由、Agent 正文、项目指令、预载 Skill、Skill 目录、工具能力表 | `PromptPlanBuilder.build` 中 `# Runtime Facts` 之前的各段，回合开始时冻结 | 不变 |
 | instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`RdcTurnBindings.ts` 的 `freezeRdcTurnBinding` | 不变 |
-| instructions：`runtime:identity` | `PromptPlanRuntimeIdentity.ts` 的 `refreshPromptPlanRuntimeIdentity` | 获批的 capture 切换或现场恢复后变，之后保持 |
-| instructions：`runtime:continuation` | `RuntimeContinuationGuard.next`（`RuntimeContinuation.ts`）给出指令，`AgentLoop.ts` 的 `runtimeContinuationInstruction` 追加在末尾 | 只出现在"终答被运行时义务退回"后的那一次请求 |
 | instructions：`runtime:permission` | `RuntimePermissionContext.ts` 的 `appendRuntimePermissionContext`，每次请求追加在末尾 | 用户切换权限挡位时变 |
 | input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
-| input：临时尾消息 | 无进展提示、余量提醒（`AgentLoop.ts` 的 `turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`），不落盘 | 只影响当次请求的末尾 |
+| input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`），不落盘 | 只影响当次请求的末尾 |
 
 一个回合内，instructions 与 tools 在上表列出的少数事件之外逐字节不变。跨回合时 PromptPlan 重建，tool-loop 内的 reasoning 项从 journal 丢弃（`SessionContextJournal.ts` 的 `canonicalizeTerminalContextMessages` 与 `sanitizeContinuationForJournal`），新回合的历史从上一回合第一条带工具调用的助手消息起与前一请求不同。
 

@@ -170,6 +170,15 @@ function serializeActivatedDeferred(value: ReadonlySet<string> | readonly string
  * Prompt 与 Tool Executor 必须引用同一 planId/fingerprint。
  */
 export function buildEffectiveRuntimePlan(input: BuildEffectiveRuntimePlanInput): EffectiveRuntimePlan {
+  const { promptPlan, ...rest } = input;
+  return composeEffectiveRuntimePlan({ ...rest, promptPlanFingerprint: stableHash([promptPlan.systemPrompt]) });
+}
+
+type ComposeEffectiveRuntimePlanInput = Omit<BuildEffectiveRuntimePlanInput, 'promptPlan'> & {
+  promptPlanFingerprint: string;
+};
+
+function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): EffectiveRuntimePlan {
   const policy = input.policy ?? compileEffectivePolicy(input.projectRootPath);
   const permissionConstraints: Omit<AgentPermissionSettings, 'mode'> = {
     readableRoots: [...input.permissionConstraints.readableRoots],
@@ -249,7 +258,6 @@ export function buildEffectiveRuntimePlan(input: BuildEffectiveRuntimePlanInput)
   const mcpDescriptorHash = input.mcpDescriptorHash ?? null;
   const policyFingerprint = policyFingerprintOf(policy);
   const requestPlanFingerprint = input.requestPlan.executionIdentity.fingerprint;
-  const promptPlanFingerprint = stableHash([input.promptPlan.systemPrompt]);
   const attachmentManifestFingerprint = input.attachmentManifestFingerprint ?? null;
   const contextCompactionPercent = resolveEffectiveCompactionPercent(
     input.compactionThresholdPercent ?? DEFAULT_CONTEXT_COMPACTION_PERCENT,
@@ -279,7 +287,7 @@ export function buildEffectiveRuntimePlan(input: BuildEffectiveRuntimePlanInput)
     contextCompactionPercent,
     input.routeCapability.toolCallingMode,
     requestPlanFingerprint,
-    promptPlanFingerprint,
+    input.promptPlanFingerprint,
     attachmentManifestFingerprint,
     input.rdcBindingFingerprint ?? null,
     excludeRdcLeaseTools,
@@ -313,7 +321,7 @@ export function buildEffectiveRuntimePlan(input: BuildEffectiveRuntimePlanInput)
     contextCompactionPercent,
     routeCapability: input.routeCapability,
     requestPlanFingerprint,
-    promptPlanFingerprint,
+    promptPlanFingerprint: input.promptPlanFingerprint,
     attachmentManifestFingerprint,
     excludeRdcLeaseTools,
     excludeSubagent,
@@ -323,12 +331,15 @@ export function buildEffectiveRuntimePlan(input: BuildEffectiveRuntimePlanInput)
   };
 }
 
-/** Rebuild an existing frozen plan for a new RDC identity without re-reading settings or widening authority. */
+/**
+ * Rebuild an existing frozen plan for a new RDC identity without re-reading settings or widening authority.
+ * The PromptPlan stays frozen for the whole turn, so only the RDC binding can change the fingerprint.
+ */
 export function rebuildEffectiveRuntimePlan(
   previous: EffectiveRuntimePlan,
-  input: { rdcBindingFingerprint: string; systemPrompt: string },
+  input: { rdcBindingFingerprint: string },
 ): EffectiveRuntimePlan {
-  return buildEffectiveRuntimePlan({
+  return composeEffectiveRuntimePlan({
     agentId: previous.agentId,
     projectRootPath: previous.projectRootPath,
     projectId: previous.projectId,
@@ -356,7 +367,7 @@ export function rebuildEffectiveRuntimePlan(
     policy: previous.policy,
     routeCapability: previous.routeCapability,
     requestPlan: { executionIdentity: { fingerprint: previous.requestPlanFingerprint } },
-    promptPlan: { systemPrompt: input.systemPrompt },
+    promptPlanFingerprint: previous.promptPlanFingerprint,
     investigationMission: previous.investigationMission,
     skillIntersection: previous.skillIntersection,
     visibleToolNames: previous.visibleToolNames,

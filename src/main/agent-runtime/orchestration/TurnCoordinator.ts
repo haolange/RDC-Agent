@@ -248,7 +248,6 @@ export class TurnHandle {
   readonly policyBudget: PolicyBudgetState;
   /** Frozen runtime authority installed before any tool can execute. */
   runtimePlan: EffectiveRuntimePlan | null = null;
-  promptPlan: import('@shared/types/rdcRuntime').PromptPlan | null = null;
   taskPreparation: import('@shared/types/taskExecution').TaskExecutionPreparation | null = null;
   runtimeEpochs: import('../tasks/taskExecutionSchemas').TaskRuntimeEpoch[] = [];
   captureControl: import('./ApprovedCaptureController').ApprovedCaptureController | null = null;

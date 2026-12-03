@@ -7,31 +7,30 @@ import {
 } from '../../rdc/RdcTurnBindings';
 import { operationFingerprint } from '../../rdc/RdcOperationCatalog';
 import { rebuildEffectiveRuntimePlan, type EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
-import { refreshPromptPlanRuntimeIdentity } from '../prompt/PromptPlanRuntimeIdentity';
 import type { RdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
 
-/** Compile the next identity from frozen authority; installation is a separate host transaction. */
+/**
+ * Compile the next RDC identity from frozen authority; installation is a separate host transaction.
+ * The PromptPlan carries no replay identity, so it stays frozen and the model reads identity from
+ * runtime_context; only the binding and the plan fingerprint move to the new epoch.
+ */
 export function prepareRdcRuntimeEpoch(input: {
   sessionId: string;
   projectId: string;
-  permissionRevision: number | null;
   previousPlan: EffectiveRuntimePlan;
-  previousPrompt: PromptPlan;
   previousBinding: RdcTurnBinding;
   lease: RdcContextLease | null;
   catalog: readonly Record<string, unknown>[];
-}): { plan: EffectiveRuntimePlan; prompt: PromptPlan; binding: RdcTurnBinding } {
-  const { previousPlan, previousPrompt, previousBinding, lease } = input;
+}): { plan: EffectiveRuntimePlan; binding: RdcTurnBinding } {
+  const { previousPlan, previousBinding, lease } = input;
+  const previousBindingFingerprint = rdcBindingFingerprint(previousBinding);
   if (
     previousPlan.projectId !== input.projectId ||
-    previousPlan.rdcBindingFingerprint !== rdcBindingFingerprint(previousBinding) ||
-    rebuildEffectiveRuntimePlan(previousPlan, {
-      rdcBindingFingerprint: rdcBindingFingerprint(previousBinding),
-      systemPrompt: previousPrompt.systemPrompt,
-    }).fingerprint !== previousPlan.fingerprint
+    previousPlan.rdcBindingFingerprint !== previousBindingFingerprint ||
+    rebuildEffectiveRuntimePlan(previousPlan, { rdcBindingFingerprint: previousBindingFingerprint }).fingerprint !==
+      previousPlan.fingerprint
   ) {
-    throw new AppError('RDC_REPREPARE_FROZEN_PLAN_CHANGED', 'the prior plan, prompt and binding no longer agree.');
+    throw new AppError('RDC_REPREPARE_FROZEN_PLAN_CHANGED', 'the prior plan and binding no longer agree.');
   }
   if (
     lease &&
@@ -48,11 +47,11 @@ export function prepareRdcRuntimeEpoch(input: {
     throw new AppError('RDC_REPREPARE_CATALOG_CHANGED', 'the native operation contract differs from the frozen turn.');
   }
   const binding = freezeRdcTurnBinding(previousBinding.cli, input.catalog, lease);
-  const prompt = refreshPromptPlanRuntimeIdentity(previousPrompt, input.sessionId, input.permissionRevision, lease);
-  const plan = rebuildEffectiveRuntimePlan(previousPlan, {
-    rdcBindingFingerprint: rdcBindingFingerprint(binding),
-    systemPrompt: prompt.systemPrompt,
-  });
+  const bindingFingerprint = rdcBindingFingerprint(binding);
+  if (bindingFingerprint === previousBindingFingerprint) {
+    throw new AppError('RDC_REPREPARE_IDENTITY_UNCHANGED', 'a runtime epoch requires a new RDC identity.');
+  }
+  const plan = rebuildEffectiveRuntimePlan(previousPlan, { rdcBindingFingerprint: bindingFingerprint });
   bindRdcTurn(plan, binding);
-  return { plan, prompt, binding };
+  return { plan, binding };
 }

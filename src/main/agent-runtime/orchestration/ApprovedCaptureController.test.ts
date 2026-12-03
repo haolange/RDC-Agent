@@ -7,7 +7,6 @@ import { createInvestigationHarness } from '../../testing/investigationTestFixtu
 import { TurnHandle } from './TurnCoordinator';
 import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
 import { createRdcProbeTool } from './RdcProbeTool';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { LifecycleEvent } from '../../runtime/LifecycleLedger';
@@ -47,7 +46,6 @@ function point(inputId: string, eventId: number): RdcLifecyclePoint {
 function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture') {
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
   turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
-  turn.promptPlan = { systemPrompt: 'prompt' } as PromptPlan;
   const firstBinding = freezeRdcTurnBinding(cli, [], null);
   bindRdcTurn(turn.runtimePlan, firstBinding);
   let current: RdcLifecyclePoint | null = point('a', 42);

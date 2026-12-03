@@ -10,10 +10,7 @@ import { formatShellInterpreterLabel } from '../../runtime/ShellResolver';
 import { resolveConfiguredShell } from '../../tools/resolveConfiguredShell';
 import { sessionContextStore } from '../../sessions/store/sessionStores';
 import { resolveAgentMaxTurns } from '../agent/ExecutionLimits';
-import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
-import { getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
 import { applyRequestPlanFacts } from './RequestPlanFacts';
-import { runtimeIdentityContent } from './RuntimeIdentity';
 import type { PromptPlan, PromptSegment, ResourceScope, SkillMetadata } from '@shared/types/rdcRuntime';
 import type { EffectiveAgentProfile, SkillLoadResult } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { ScopedInstructionResolution } from '../../runtime/scopedResourceTypes';
@@ -231,26 +228,6 @@ export class PromptPlanBuilder {
       sourceHash: hashScopedResource(runtimeFactsContent),
       stability: 'volatile',
       content: runtimeFactsContent,
-    });
-
-    const scopeId = input.sessionId?.trim() || null;
-    const permissionSnapshot = (() => {
-      try {
-        return runtimePermissionStateService.getSnapshot();
-      } catch {
-        return null;
-      }
-    })();
-    const lease = scopeId ? getRdcContextLease(scopeId) : null;
-    const identityContent = runtimeIdentityContent(scopeId, permissionSnapshot?.revision ?? null, lease);
-    push({
-      id: 'runtime:identity',
-      kind: 'runtime-fact',
-      scope: 'runtime',
-      sourcePath: 'runtime://identity',
-      sourceHash: hashScopedResource(identityContent),
-      stability: 'volatile',
-      content: identityContent,
     });
 
     const catalog = new Map(

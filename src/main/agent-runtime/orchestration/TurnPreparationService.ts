@@ -34,7 +34,7 @@ import { settingsService } from '../../settings/settings-core/SettingsService';
 import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
-import { partitionDeferredTools, preactivateWorkflowTools } from './deferredTools';
+import { MISSION_EXECUTION_TOOL_NAMES, partitionDeferredTools, preactivateWorkflowTools } from './deferredTools';
 import { buildContextUsageBreakdown } from './contextUsageBreakdown';
 import { freezeReviewRoutes } from './ReviewRoutes';
 import {
@@ -261,14 +261,8 @@ export class TurnPreparationService {
       const slotKey = agentSlotKey(executionScopeId, input.agentId);
       const toolSignature = this.deps.tools.createToolSignature(runtimeTools.definitions);
       const activatedDeferredTools = this.deps.deferredActivation.resolveActivatedSet(slotKey, toolSignature);
-      const investigationTools = [
-        'investigation_schema',
-        'investigation_read',
-        'investigation_write',
-        'investigation_list',
-      ];
       preactivateWorkflowTools(runtimeTools.definitions, activatedDeferredTools, [
-        ...(agentCompletionContract(input.effectiveProfile) === 'investigation-report' ? investigationTools : []),
+        ...preactivatedInvestigationTools(input.effectiveProfile, input.frozenDelegationCapsule),
         ...(approvedExecutionOffer?.requiredToolIds ?? []),
       ]);
       const { injected, deferredMcp, deferredBuiltin } = partitionDeferredTools(
@@ -471,6 +465,18 @@ export class TurnPreparationService {
       throw error;
     }
   }
+}
+
+/**
+ * Mission evaluation closes its work in Investigation records, and a delegated child reads and writes the records
+ * its capsule hands it. Both get the tools before the first request, so the tool list never changes mid-run and
+ * the cached prefix survives the whole execution.
+ */
+function preactivatedInvestigationTools(
+  profile: Parameters<typeof agentCompletionContract>[0],
+  capsule: import('./delegationCapsule').DelegationCapsule | undefined,
+): readonly string[] {
+  return agentCompletionContract(profile) === 'investigation-report' || capsule ? MISSION_EXECUTION_TOOL_NAMES : [];
 }
 
 /**

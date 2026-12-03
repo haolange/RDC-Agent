@@ -384,7 +384,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.RDC_REMOTE_MISMATCH': '远程回放与所选连接不一致。',
   'errors.RDC_REPREPARE_CATALOG_CHANGED': '本回合开始后 RDC-Tool 发生了变化。',
   'errors.RDC_REPREPARE_FROZEN_PLAN_CHANGED': '本回合的准备内容缺失。',
-  'errors.RDC_REPREPARE_IDENTITY_MISSING': '本回合的回放身份缺失。',
+  'errors.RDC_REPREPARE_IDENTITY_UNCHANGED': '回放切换后没有产生新的回放身份。',
   'errors.RDC_RESTORE_CLOSE_UNCONFIRMED': '无法确认还原期间 capture 已关闭。',
   'errors.RDC_RESTORE_PROCESS_MISMATCH': '还原期间回放进程发生了变化。',
   'errors.RDC_RESTORE_UNCONFIRMED': '无法确认已恢复 capture 位置。',

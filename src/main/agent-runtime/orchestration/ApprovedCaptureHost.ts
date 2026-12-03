@@ -231,9 +231,7 @@ export function createApprovedCaptureHost(input: {
       }
       return prepareRdcRuntimeEpoch({
         ...scope,
-        permissionRevision: runtimePermissionStateService.getSnapshot().revision,
         previousPlan: previous.plan,
-        previousPrompt: previous.prompt,
         previousBinding: previous.binding,
         lease,
         catalog,

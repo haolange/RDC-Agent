@@ -20,12 +20,11 @@ import type { RdcRecoveryObservation } from '../../rdc/RdcContextStatus';
 import type { RdcRecoveryClassification } from '../../rdc/RdcRecoveryClassification';
 import type { RdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { ToolExecutionContext } from '../agent/AgentTool';
 import type { TurnHandle } from './TurnCoordinator';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
-type Prepared = { plan: EffectiveRuntimePlan; prompt: PromptPlan; binding: RdcTurnBinding };
+type Prepared = { plan: EffectiveRuntimePlan; binding: RdcTurnBinding };
 export type RecoveryFacts = {
   cause: { operation: string; argsFingerprint: string; code: string };
   observed: RdcRecoveryObservation;
@@ -74,10 +73,7 @@ export interface ApprovedCaptureHost {
     guard: () => void,
     fault: { classification: RdcRecoveryClassification; processes: RdcProcessIdentity },
   ): Promise<void>;
-  reprepare(
-    previous: { plan: EffectiveRuntimePlan; prompt: PromptPlan; binding: RdcTurnBinding },
-    signal?: AbortSignal,
-  ): Promise<Prepared>;
+  reprepare(previous: Prepared, signal?: AbortSignal): Promise<Prepared>;
   appendEpoch(epoch: TaskRuntimeEpoch): Promise<void>;
   writeReceipt(receipt: RdcLifecycleReceipt): InvestigationContentRef;
   /** A failed transition is a fault of the owning lease it left uncertain (`cause` is the failure's code). */
@@ -509,7 +505,6 @@ export class ApprovedCaptureController {
       };
       await this.input.host.appendEpoch(epoch);
       this.input.turn.runtimePlan = next.plan;
-      this.input.turn.promptPlan = next.prompt;
       if (this.input.turn.taskPreparation)
         this.input.turn.taskPreparation = {
           ...this.input.turn.taskPreparation,
@@ -618,7 +613,6 @@ export class ApprovedCaptureController {
       };
       await this.input.host.appendEpoch(epoch);
       this.input.turn.runtimePlan = next.plan;
-      this.input.turn.promptPlan = next.prompt;
       if (this.input.turn.taskPreparation)
         this.input.turn.taskPreparation = {
           ...this.input.turn.taskPreparation,
@@ -669,11 +663,9 @@ export class ApprovedCaptureController {
   }
   private current(): Prepared {
     const plan = this.input.turn.runtimePlan;
-    const prompt = this.input.turn.promptPlan;
     const binding = plan ? getRdcTurnBinding(plan) : undefined;
-    if (!plan || !prompt || !binding)
-      throw new AppError('RDC_REPREPARE_FROZEN_PLAN_CHANGED', 'prepared turn is missing.');
-    return { plan, prompt, binding };
+    if (!plan || !binding) throw new AppError('RDC_REPREPARE_FROZEN_PLAN_CHANGED', 'prepared turn is missing.');
+    return { plan, binding };
   }
   /** Ready, and the owning lease is not waiting for capture_recover. */
   private assertRecovered(): void {

@@ -164,7 +164,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 - **Skill 工具面**：`allowedTools = ∩(skill_i) ∩ runtimeAllowlist`（空声明不收窄）；skill 只能收窄、永不扩展 profile 工具集；元工具豁免见 runtime 契约。
 - **Deferred tools**：未激活的 deferred 工具调用返回 `TOOL_NOT_ACTIVATED`，`tool_search` 可激活。
   - 冻结有效工具集已允许时，计划门与 Tasks 可在 `prepareTurn` 预激活。
-  - `completion-contract: investigation-report` 的回合预激活调查记录工具；交接按声明的 `requiredToolIds` 预激活，不按 Agent 身份判断。
+  - `completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活调查记录工具；交接按声明的 `requiredToolIds` 预激活，不按 Agent 身份判断。
   - 预激活不扩展天花板、Skill 或 Policy 权限。
 - **Tasks 能力真值**：Prompt 只描述 route 最终实际注入的工具。
   - 只读 route 仅可读 `task_list` / `task_get`；可写 route 仅在其冻结工具集确实包含 mutation 工具时才宣称可写。text-only route 不列出、不模仿，也不反复搜索 Tasks 工具。
@@ -636,7 +636,7 @@ Mission runtime allowlist：
 - Memory 只读：`memory_search` / `memory_read`
 - Skill 发现：`tool_search` / `skills` / `skill_read`
 - Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general` 和 `knowledge-scout`）
-- 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）+ 只读 `rdc_probe`。
+- 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）+ 只读 `rdc_probe`。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
   - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
   - owning General 第一次操作当前回放前签名入口基线。跨 capture 计划在执行前签名。之后由 `captureRestoration` 返回该基线及回执，实时位置另行观察。
 
