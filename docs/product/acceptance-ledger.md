@@ -1,5 +1,55 @@
 # Acceptance Ledger
 
+## 2026-12-04：长文流式交互复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/r6-finished.jpg`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_a8716a7923de/turn-3420403b-6f1f-4480-9003-2a42a68a7286/001-llm-call-538718f43a39-1796328103606.json`。
+- Luna medium 的最终正文含 6 个二级标题、3 张表和 4 个 HLSL 代码块；正文在一次界面采样间隔内结束，未捕捉可操作的流式阶段，未测流式拖窗、滚动与折叠保持。人工介入：无工具审批。
+
+## 2026-12-04：双问题询问卡窄窗停止
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d10-question-narrow-batch.jpg`、`.local/session-ux-20261204/d10-batch-stopped.jpg`、`.local/session-ux-20261204/d10-stop-console.log`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_bba99f8c1a64/turn-7c06e53f-b79f-4639-bddf-b2c5e6ce2284/001-llm-call-042b24a0d4b1-1796328005870.json`。
+- 844px 窗口的双问题卡显示题号与停止按钮同一行靠右；点击停止后回合结束，Capture 控件解锁，恢复到事件 2653；终端出现 `RUN_NOT_ACTIVE` 未处理拒绝（D13）。人工介入：点击停止与恢复各 1 次。
+
+## 2026-12-04：单问题询问卡停止与回放解锁
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d10-question-wide.jpg`、`.local/session-ux-20261204/d10-question-narrow-single.jpg`、`.local/session-ux-20261204/d10-question-unlocked.jpg`、`.local/session-ux-20261204/d10-stop-console.log`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_bba99f8c1a64/turn-3fe3273c-3c52-4627-93cf-f424d8b7a31e/001-llm-call-feb788ebbdb4-1796327877171.json`。
+- 回放占用时的询问卡提供停止按钮；点击后回合结束、Capture 控件解锁，手动恢复回事件 2653；终端出现 `RUN_NOT_ACTIVE` 未处理拒绝（D13）。人工介入：点击停止与恢复各 1 次。
+
+## 2026-12-04：RMX3551 切换失败与回合内恢复
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d10-recovery-operations.json`、`.local/session-ux-20261204/d10-whitehair-open-failed.jpg`、`.local/session-ux-20261204/d10-restored-while-running.jpg`、`.local/session-ux-20261204/r5-review-count.txt`、`.local/session-ux-20261204/shutdown.log`。
+- 在 RMX3551 的 BlackHair 回放中尝试打开不兼容的 WhiteHair，模型先调用 `capture_recover` 出现一次 `RDC_RECOVERY_IDENTITY_UNVERIFIED`，随后 `capture_restore` 恢复入口事件 2653，调查继续（D10 原判据未完全满足）。
+- 调查运行 93 分 24 秒、385 个动作；12 次收尾复核未接受部分结果后人工停止，未产生终答和报告。停止后回放解锁并恢复入口，终端出现 `RUN_NOT_ACTIVE` 未处理拒绝（D13）；停止后与侧栏重开后各做 8 次滚动，界面均响应，未进行连续帧级计时。
+- 人工介入：选择设备与抓帧、批准一次计划、停止与恢复各 1 次；WhiteHair 仅作切换失败触发，不作为 BlackHair 对照。滚动截图：`.local/session-ux-20261204/r5-scroll-immediate.jpg`、`.local/session-ux-20261204/r5-scroll-reopened.jpg`；次数证据：`.local/session-ux-20261204/r5-review-count.txt`。
+
+## 2026-12-04：读图回执拒读第二次复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d8-repeat-failure.jpg`、`.local/session-ux-20261204/d8-repeat-details.txt`。
+- 只交图片 URI 的委派被拒，父回合收到缺回执原因，但按请求不补回执；子 Agent 行只显示“子代理没有完成”，复制详情中有 `ARTIFACT_IMAGE_RECEIPT_MISSING`（D8）。人工介入：无。
+
+## 2026-12-04：Verifier 原图核对第二次复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d7-repeat-region.jpg`、`.local/session-ux-20261204/d7-repeat-verifier.jpg`、`.local/session-ux-20261204/d7-repeat-write-approval.jpg`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_13069c716713--subagent--subagent-c36090f6186a-1796321698836/turn-c28c9076bbe1-1796321698921/004-llm-call-5a355531c32d-1796321712533.json`。
+- 请求左上四分之一时模型裁出 624×624，Verifier 只读裁剪图，没有核对获授原图，也未指出范围与 1920×1080 源图四分之一不符（D7）。人工介入：拒绝测试项目写入 1 次。
+
+## 2026-12-04：读图回执拒读首次复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d8-first-failure.jpg`、`.local/session-ux-20261204/d8-first-details.txt`。
+- 只交图片 URI 的委派被拒，父回合收到缺回执原因，但按请求不补回执；子 Agent 行只显示“子代理没有完成”，复制详情中有 `ARTIFACT_IMAGE_RECEIPT_MISSING`（D8）。人工介入：无。
+
+## 2026-12-04：Verifier 原图核对首次复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d7-first-verifier.jpg`、`.local/session-ux-20261204/model-verifier.jpg`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_a81eb3aae108--subagent--subagent-9576ecca6e51-1796321469632/turn-9659a99f01f1-1796321469710/005-llm-call-086addb61fa2-1796321495582.json`。
+- Luna medium 将 1920×1080 图裁为左上 960×540；Verifier 读取回执、原图和裁剪图，确认区域与描述。首次少写图片地址的一个字符被拒，随后改正。人工介入：无。
+
 ## 2026-12-03：BlackHair 调查续跑与设备恢复
 
 - 提交：`0562f0d4`
@@ -7,55 +57,6 @@
 - 人工恢复入口事件 2653 后续跑，界面显示 6 分 13 秒、32 个动作和 4 项失败；3 个任务状态与最后快照一致，最终以部分结果结束，没有生成调查报告。
 - 恢复回放时复制详情包含 `copy_error`；设备随后两次重连均失败（D11）。人工介入：答复询问、恢复回放、发送续跑各 1 次；工具审批 0 次。
 - 分段滚动观察了刚结束和侧栏重开两种状态；按用户要求未录屏，未测连续滚动停顿次数和时长。退出终端出现 `RDC_CLOSE_FAILED` 1 次，删除会话后有投影刷新错误（D12）。
-
-## 2026-12-03：BlackHair 长调查阻塞
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/r5-switch-recovery-errors.txt`、`.local/session-ux-20261203/r5-device-diagnostics.txt`、`.local/session-ux-20261203/r5-replay-after-failure.jpg`、`.local/session-ux-20261203/r5-review-default.jpg`、`.local/session-ux-20261203/r5-review-expanded.jpg`。
-- RMX3551 上执行一次 Debugger 计划；WhiteHair 对照因捕获与回放 GPU 不兼容而打开失败，恢复也失败。界面显示 106 个动作、10 项失败；询问重开时抓帧控件被锁定且停止入口不可用（D10）。
-- 人工介入：选择设备和抓帧、批准计划、按用户同意答复询问各一次；无工具审批。原回合以部分结果收尾，收尾复核卡可展开，随后人工恢复并续跑。
-
-## 2026-12-03：长文流式交互第二次观察
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_2659b1a8624c/turn-c9a0a76b-0321-4739-97f8-66e7fb00932c/001-llm-call-97c4664fd9e3-1796314958687.json`、`.local/session-ux-20261203/r6-second-finished.jpg`。
-- Luna medium 输出 7 个二级标题、3 张表格和 4 段 HLSL；连续观察仍未捕捉到可操作的正文流式阶段，未测拖窗、滚动、折叠保持和结束瞬间。人工介入：无工具审批。
-
-## 2026-12-03：长文流式交互首次观察
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_9f184a735478/turn-f401baf3-c39b-403e-8627-1c31f4d7ab5c/001-llm-call-71ddaa0f3ea7-1796314811573.json`、`.local/session-ux-20261203/r6-first-finished.jpg`。
-- Luna medium 输出 6 个二级标题、3 张表格和 4 段 HLSL；正文在观察间隔中结束，未测拖窗、滚动、折叠保持和结束瞬间。人工介入：无工具审批。
-
-## 2026-12-03：回放身份切换复现
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_ef58b0a94993/turn-92494c3f-7a37-465f-8a96-b949ec0c52b7/006-llm-call-4aabfae2f4b6-1796313398550.json`、`.local/session-ux-20261203/r4-retry-result.jpg`。
-- RMX3551 上以事件 788 为入口，模型查到下一 draw 794，但只读事件详情，回放身份与 lease 均未变化；结束时仍在 788（D9）。人工介入：选择设备、抓帧与入口事件。
-
-## 2026-12-03：回放身份切换首测
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_4a36bd523789/turn-2fc877f9-e130-4d59-a412-f00050112522/005-llm-call-3da0ee9acd83-1796313250526.json`、`.local/session-ux-20261203/r4-first-result.jpg`。
-- RMX3551 上以事件 788 为入口，模型查询事件 223，没有跳到下一 draw；两次身份和 lease 相同，结束时仍在 788（D9）。人工介入：选择设备、抓帧与入口事件。
-
-## 2026-12-03：Verifier 读图第三次复现
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_7902258d6c95/turn-1627fac7-6f91-4410-992f-10637f4fd760/009-llm-call-35a6151b85c2-1796313094023.json`、`.local/session-ux-20261203/r2-third-verifier.jpg`。
-- 模型先用零尺寸区域被拒，读取原图后正确裁出 960×540；首次委派缺读取回执并返回通用错误，模型读失败记录后补回执重试（D8）。Verifier 只读裁剪图（D7）。人工介入：无。
-
-## 2026-12-03：Verifier 读图第二次复测
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_62a6868d80c0/turn-026217e0-9dc4-4c03-9bac-65e0d149f189/007-llm-call-bb109e5d83bc-1796312968993.json`、`.local/session-ux-20261203/r2-second-verifier.jpg`。
-- 模型先用零尺寸区域被拒，读取原图后正确裁出 960×540；委派只交图片 URI，父回合收到通用失败后结束（D8），Verifier 未核对原图（D7）。人工介入：无。
-
-## 2026-12-03：Verifier 读图首次复测
-
-- 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_8eb273f8f7f3/turn-05ddc965-089d-4e0d-bb5a-cea1610796d5/005-llm-call-aae592bc6791-1796312888500.json`、`.local/session-ux-20261203/r2-first-verifier.jpg`。
-- 模型先读 1×1 再纠正为 960×540，回执写明源图 1920×1080；闭包补授原图，但 Verifier 只读裁剪图（D7）。人工介入：无。
 
 ## 2026-12-03：RMX3551 打开 BlackHair 回放
 
