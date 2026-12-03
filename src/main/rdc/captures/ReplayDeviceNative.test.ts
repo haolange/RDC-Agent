@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { freezeRdcTurnBinding } from '../RdcTurnBindings';
-import { connectSessionReplayDevice, inspectSessionReplayInstallation } from '../RdcRemoteConnection';
+import {
+  connectSessionReplayDevice,
+  inspectSessionReplayInstallation,
+  revalidateSessionReplayDevice,
+} from '../RdcRemoteConnection';
 import { RdcNativeFailure } from '../RdcNativeProtocol';
 import { replayDeviceIssue } from './ReplayDeviceIssue';
 import type { ReplayDeviceEntry } from '@shared/types/device';
@@ -176,6 +180,17 @@ describe('session-owned remote connection', () => {
       return reply({ context_id: 'owned', remote_id: 'remote' });
     });
     await expect(connectSessionReplayDevice(device, 'owned', binding, controller.signal)).rejects.toThrow();
+  });
+  it('names an expired prepared remote when reuse verification refuses it', async () => {
+    execute.mockResolvedValue(
+      reply({ context_id: 'owned', remote: { state: 'expired', remote_id: 'remote' } }, 'rd.session.get_context'),
+    );
+    await expect(
+      revalidateSessionReplayDevice(
+        { deviceId: device.id, serial: device.serial!, contextId: 'owned', remoteId: 'remote' },
+        binding,
+      ),
+    ).rejects.toThrow('observed state: expired');
   });
   it('rejects an old loose options schema before invoking native code', async () => {
     await expect(connectSessionReplayDevice(device, 'owned', freezeRdcTurnBinding(cli, []))).rejects.toThrow(

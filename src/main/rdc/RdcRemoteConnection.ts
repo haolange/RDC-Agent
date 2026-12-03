@@ -261,9 +261,10 @@ export async function revalidateSessionReplayDevice(
       remote.context_locality !== 'strict' ||
       remote.device_serial !== serial
     ) {
+      // An expired remote is a different fact from one bound elsewhere; the observed state tells them apart.
       throw new AppError(
         'RDC_REMOTE_IDENTITY_MISMATCH',
-        'prepared remote is not bound to the owning context and device.',
+        `prepared remote is not bound to the owning context and device (observed state: ${String(remote?.state ?? 'none')}).`,
       );
     }
     return processOf(payload);
