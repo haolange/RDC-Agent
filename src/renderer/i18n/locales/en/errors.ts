@@ -558,6 +558,7 @@ export const enErrors = {
   'errors.PREVIOUS_INSTANCE_KILLED':
     'RDC-Agent did not close normally last time; it may have been ended by the system or lost power. Requests that were running are marked as interrupted.',
   'errors.PROVIDER_ACCOUNT_LOGIN_FAILED': 'Signing in to the model provider failed. Check the details and try again.',
+  'errors.PROVIDER_AUTH_EXPIRED': 'Your sign-in to this model service has expired. Sign in again in Settings.',
   'errors.PROVIDER_CONNECTION_FAILED': "The model provider couldn't be reached or refused the request.",
   'errors.RDC_NATIVE_FAILURE': 'RenderDoc tooling reported a failure.',
   'errors.ADB_SERVER_UNREACHABLE': "The adb server isn't running or can't be reached.",

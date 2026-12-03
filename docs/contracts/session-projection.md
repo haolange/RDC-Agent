@@ -61,7 +61,7 @@
 - 审批区复用 SessionRecord.modelOverride 与 turnControls，模型和参数保存按会话 lane 的客户端 revision 立即提交（见「Session 记录与 revision」）；保存中或失败阻止批准但允许停止，批准前等待该会话所有在途保存落地，最新一次失败则不批准。
 - 迟到的保存应答按 revision 落到所属会话的记录，不回填新面板。
 - 覆盖只影响之后的新请求，不能改动已冻结的当前请求；拒绝后仍恢复原冻结请求。
-- 进入审批不改变 Composer 的配置来源，无覆盖时沿用当前对话的有效模型；审批与胶囊共用同一能力状态，加载、读取失败和明确不可用分别表达。
+- 进入审批不改变 Composer 的配置来源，无覆盖时沿用当前对话的有效模型。目录能力状态只用于胶囊菜单的展示，不门控「执行计划」：只有未选模型时按钮不可用并提示选择模型。
 - 批准前等待排队中的模型与参数保存落地，再以一次 `answerPlanReview` 把计划 hash、声明交接、当前有效模型（含继承的对话模型）、全部回合参数和所读会话记录的 revision 交给主进程；主进程在同一事务内校验并提交它们与 Agent 切换，期间会话记录变化则以 `SESSION_REVISION_STALE` 拒绝旧决定。
 - 计划选项及建议行冻结声明的 label 与可选 labelTranslations；通用组件按当前语言展示对应译文，未声明译文时使用 label，不按目标身份统一改名。
 - 批准和交接仅提交 agent+label，不把译文写入批准身份或 execution offer。
@@ -179,7 +179,12 @@ main-owned artifacts 投影仅含 rows（最多5项）、totalCount、storeDegra
 
 Renderer 的 EffectiveCatalog snapshot 只按 provider/account/protocol 保存，不写用户资源或历史会话。会话与 Agent 选择共用快照，账号或协议切换后旧请求和事件不得进入新 scope；模型选择成功才更新会话，失败不推进本地选择。共享目录不会替代 prepareTurn 冻结的 RequestPlan，也不会改变子 Agent 的模型继承边界。
 
-Composer 与计划审批使用同一目录能力状态解析：尚在加载/刷新的缺失或 unknown 模型保持待确认，明确 unavailable 不因后台刷新而恢复；完成后的缺失必须终结为不可用，读取失败有独立错误。已保存的模型身份不被状态文案替换。显式重试调用既有 Provider 目录刷新，再读取对应 scope；在途去重和迟到结果隔离保持，不能用目录 UI 状态替代主进程执行校验。
+Composer 胶囊菜单解析目录能力状态（`src/renderer/lib/capabilityResolution.ts`），它只决定菜单里的措辞，不门控发送或批准：
+
+- 条目缺失、可用性／工具／预算未知，或只因上次 discovery 失败而标为不可用，记为「未确认」（中性措辞）；读取在途时为加载中。缓存副本未确认时，同一路由在后台静默强制刷新一次，不需要用户重试。
+- 只有目录本身排除该模型才是不可用，原因分为服务不可用、模型已禁用、不支持工具、模型不可用，各有文案。读取失败有独立错误。
+- 已保存的模型身份不被状态文案替换。显式重试调用既有 Provider 目录刷新，再读取对应 scope；在途去重和迟到结果隔离保持。
+- 能否执行只由主进程在动作发生时判定（`resolveExecutableRoute`，见 `docs/architecture/provider-architecture.md`），失败在动作处按细分原因给出文案。
 
 ## 请求取消与计划归属
 

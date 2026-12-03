@@ -101,7 +101,7 @@ export async function runPlanApprovalTransaction(
     tasks: staged.taskRequirements,
   });
 
-  await assertSessionModelAndControls(input.model, input.controls, projectRoot);
+  await assertSessionModelAndControls(declared.agent, input.model, input.controls, projectRoot);
 
   const hookContext = {
     agentId: input.sourceAgentId,

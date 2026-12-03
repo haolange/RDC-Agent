@@ -30,10 +30,9 @@ export const enComposer = {
   'composer.effort.capabilityRefreshing': 'Refreshing capability…',
   'composer.effort.capabilityUnconfigured': 'No model configured',
   'composer.effort.capabilityUnavailable': 'Capability unavailable',
-  'composer.effort.capabilityUnavailableDetail': 'The committed model is not available for this Agent.',
-  'composer.effort.capabilityUnavailableUnconfirmed':
-    'The model list has not confirmed this model yet. Retry to check again.',
-  'composer.effort.capabilityUnavailableRouteChanged': 'The Agent switched models while this one was being checked.',
+  'composer.effort.capabilityUnavailableModel': 'The model list shows this model as unavailable right now.',
+  'composer.effort.capabilityUnavailableDisabled': 'This model is turned off. You can turn it on in Settings.',
+  'composer.effort.capabilityUnavailableTools': "This model doesn't support tool calls, so it can't run an Agent.",
   'composer.effort.capabilityUnavailableProvider': 'The service for this model is not available right now.',
   'composer.effort.capabilityError': 'Capability load failed',
   'composer.effort.capabilityErrorDetail': 'The capability request could not be completed.',

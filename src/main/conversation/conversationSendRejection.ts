@@ -6,7 +6,11 @@ const PREFLIGHT_ERROR_CODES = new Set<ConversationPreflightErrorCode>([
   'AGENT_COMMIT_NOT_FOUND',
   'AGENT_PROFILE_UNAVAILABLE',
   'PROVIDER_UNAVAILABLE',
+  'PROVIDER_AUTH_EXPIRED',
   'MODEL_UNAVAILABLE',
+  'MODEL_DISABLED',
+  'MODEL_TOOLS_UNSUPPORTED',
+  'MODEL_SELECTION_CHANGED',
   'NO_USABLE_CONTEXT_TIER',
   'PLAN_CONFLICT',
   'CONSTRAINT_REJECTED',
@@ -44,6 +48,7 @@ export function toRejectedSendResult(requestId: string, error: unknown): Convers
         code === 'REQUEST_CANCELLED' ||
         code === 'CONVERSATION_BUSY' ||
         code === 'PROVIDER_UNAVAILABLE' ||
+        code === 'MODEL_SELECTION_CHANGED' ||
         code === 'PREFLIGHT_FAILED',
     },
   };

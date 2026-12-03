@@ -11,14 +11,13 @@ const mock = vi.hoisted(() => ({
   language: 'en' as 'en' | 'zh-CN',
   stop: vi.fn(),
   submit: vi.fn(),
-  retry: vi.fn(),
   capabilityState: { status: 'ready' } as CapabilityResolutionState,
   modelSave: (_state: { saving: boolean; error?: string }) => {},
 }));
 vi.mock('../../services/planReviewService', () => ({ cancelPlanReview: mock.stop }));
 vi.mock('./usePlanReviewSubmit', () => ({ usePlanReviewSubmit: () => mock.submit }));
 vi.mock('./ComposerTurnControlsContext', () => ({
-  useComposerTurnControls: () => ({ capabilityState: mock.capabilityState, retryCapability: mock.retry }),
+  useComposerTurnControls: () => ({ capabilityState: mock.capabilityState }),
 }));
 vi.mock('./ComposerModelEffortControl', () => ({
   ComposerModelEffortControl: (props: { onSaveStateChange: typeof mock.modelSave }) => {
@@ -82,7 +81,6 @@ beforeEach(() => {
   mock.submit.mockReset().mockResolvedValue(undefined);
   mock.stop.mockReset().mockResolvedValue(undefined);
   mock.capabilityState = { status: 'ready' } as CapabilityResolutionState;
-  mock.retry.mockReset();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -93,48 +91,35 @@ afterEach(async () => {
   host.remove();
 });
 
-it('waits for the shared catalog without claiming the selected model is unavailable', async () => {
-  mock.capabilityState = { status: 'loading' };
+it.each<CapabilityResolutionState>([
+  { status: 'loading' },
+  { status: 'unconfirmed' },
+  { status: 'unavailable', reason: 'model-unavailable', message: 'Selected model is not executable' },
+  { status: 'error', message: 'Discovery failed' },
+  { status: 'refreshing' } as CapabilityResolutionState,
+])('approves on a $status catalog copy without naming that state', async (state) => {
+  mock.capabilityState = state;
   await render();
-  expect(host.textContent).toContain('composer.effort.capabilityLoading');
-  expect(host.textContent).not.toContain('composer.model.unavailable');
+  expect(host.textContent).not.toContain('composer.effort.capability');
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  await click('.handoff-action-row__button');
+  expect(mock.submit).toHaveBeenCalledOnce();
+});
+
+it('names the reason at the action when main refuses the route, keeping the plan open', async () => {
+  mock.submit.mockRejectedValueOnce(new Error('MODEL_TOOLS_UNSUPPORTED: provider/model toolCalling is unsupported.'));
+  await render();
+  await click('.handoff-action-row__button');
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  expect(host.querySelector('[data-testid="plan-review-request-panel"]')).not.toBeNull();
+  expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(false);
+});
+
+it('holds approval only while no model is chosen, and says so', async () => {
+  mock.capabilityState = { status: 'unconfigured' };
+  await render();
+  expect(host.textContent).toContain('composer.effort.capabilityUnconfigured');
   expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(true);
-  mock.capabilityState = { status: 'ready' } as CapabilityResolutionState;
-  await render();
-  expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(false);
-});
-
-it('uses the conversation capability even when the declared target default is unavailable', async () => {
-  await render();
-  expect(host.textContent).not.toContain('composer.model.unavailable');
-  expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(false);
-});
-
-it.each(['unavailable', 'error'] as const)(
-  'retains the selected model and reports %s with an explicit retry',
-  async (status) => {
-    mock.capabilityState =
-      status === 'error'
-        ? { status, message: 'Discovery failed' }
-        : { status, reason: 'missing-model', message: 'Selected model is not executable' };
-    await render();
-    expect(host.textContent).not.toContain(mock.capabilityState.message);
-    expect(host.querySelector('[role="alert"] button[aria-label="app.copyDetails"]')).not.toBeNull();
-    expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(true);
-    const retry = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === 'composer.effort.capabilityRetry',
-    )!;
-    await act(async () => retry.click());
-    expect(mock.retry).toHaveBeenCalledOnce();
-    expect(mock.submit).not.toHaveBeenCalled();
-  },
-);
-
-it('keeps approval available while a previously executable model refreshes', async () => {
-  mock.capabilityState = { status: 'refreshing' } as CapabilityResolutionState;
-  await render();
-  expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(false);
-  expect(host.textContent).not.toContain('composer.effort.capabilityUnavailable');
 });
 
 it('preserves distinct declared captions for actions with the same General target', async () => {

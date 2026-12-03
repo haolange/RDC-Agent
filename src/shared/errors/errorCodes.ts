@@ -530,6 +530,7 @@ const ERROR_REGISTRY = {
   PROMPT_CACHE_STABLE_PREFIX_UNAVAILABLE: availability(),
   PROMPT_PLAN_UNAVAILABLE: availability(),
   PROVIDER_ACCOUNT_LOGIN_FAILED: availability(),
+  PROVIDER_AUTH_EXPIRED: availability(),
   PROVIDER_CONNECTION_FAILED: availability(),
   PROVIDER_HTTP_ERROR: availability(),
   PROVIDER_STREAM_EMPTY: availability(),

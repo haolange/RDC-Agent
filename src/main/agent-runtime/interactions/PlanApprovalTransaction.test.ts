@@ -191,6 +191,8 @@ it('commits the frozen plan, plan state, offer and the session Agent, model and 
   });
   expect(result.session).toEqual({ record: disk.session, revision: sessionRevisions.revisionOf('sess') });
   expect(result.handoff).toMatchObject({ prompt: 'Execute the frozen plan.', send: true });
+  // The route is judged for the Agent that will run the plan, by the same authority a turn start uses.
+  expect(disk.model).toHaveBeenCalledWith('general', { providerId: 'p', modelId: 'm' }, input().controls, '/project');
   expect(disk.hooks.mock.calls.map(([event]) => event)).toEqual(['agent.before-handoff', 'agent.after-handoff']);
   // The declaration is looked up once, on the planning profile.
   expect(disk.profiles.mock.calls.filter(([agentId]) => agentId === 'debugger')).toHaveLength(1);

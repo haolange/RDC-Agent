@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resolvedCapability, validateCapabilityResolution, resolveCatalogCapability } from './capabilityResolution';
-import type { EffectiveModel } from '@shared/types/providerCapability';
+import { resolvedCapability, resolveCatalogCapability } from './capabilityResolution';
+import type { EffectiveCatalogSnapshot, EffectiveModel } from '@shared/types/providerCapability';
 
 const effectiveModel = (overrides: Partial<EffectiveModel> = {}): EffectiveModel => ({
   providerId: 'provider-b',
@@ -34,51 +34,53 @@ const effectiveModel = (overrides: Partial<EffectiveModel> = {}): EffectiveModel
 });
 
 describe('capability resolution state', () => {
-  it('waits for discovery but never conceals a denial or a completed missing result', () => {
-    const route = { providerId: 'provider-b', modelId: 'model-b' };
-    const snapshot = { models: [effectiveModel({ availability: 'unknown' })], refreshing: true };
-    const projection = {
-      snapshot: snapshot as import('@shared/types/providerCapability').EffectiveCatalogSnapshot,
-      loading: false,
-    };
-    expect(resolveCatalogCapability(route, projection).status).toBe('loading');
-    snapshot.models[0].availability = 'unavailable';
-    expect(resolveCatalogCapability(route, projection).status).toBe('unavailable');
-    snapshot.models = [];
-    snapshot.refreshing = false;
-    expect(resolveCatalogCapability(route, projection).status).toBe('unavailable');
-    expect(resolveCatalogCapability(route, { ...projection, error: 'offline' }).status).toBe('error');
+  const route = { providerId: 'provider-b', modelId: 'model-b' };
+  const projection = (models: EffectiveModel[], extra: Partial<EffectiveCatalogSnapshot> = {}) => ({
+    snapshot: { models, refreshing: false, ...extra } as EffectiveCatalogSnapshot,
+    loading: false,
+  });
+
+  it('reads an unproven model as unconfirmed, loading while a read is in flight', () => {
     expect(resolveCatalogCapability(route, undefined).status).toBe('loading');
-  });
-  it('reports discovery errors for unknown tool evidence and recovers when evidence arrives', () => {
-    const route = { providerId: 'provider-b', modelId: 'model-b' };
-    const snapshot = {
-      models: [effectiveModel({ toolCalling: { state: 'unknown' } })],
-      refreshing: true,
-    } as import('@shared/types/providerCapability').EffectiveCatalogSnapshot;
-    expect(resolveCatalogCapability(route, { snapshot, loading: false }).status).toBe('loading');
-    snapshot.refreshing = false;
-    expect(resolveCatalogCapability(route, { snapshot, loading: false, error: 'HTTP 401' })).toEqual({
+    expect(resolveCatalogCapability(route, projection([])).status).toBe('unconfirmed');
+    for (const model of [
+      effectiveModel({ availability: 'unknown' }),
+      effectiveModel({ toolCalling: { state: 'unknown' } }),
+      effectiveModel({ defaultBudgetTokens: undefined }),
+    ]) {
+      expect(resolveCatalogCapability(route, projection([model])).status).toBe('unconfirmed');
+      expect(resolveCatalogCapability(route, projection([model], { refreshing: true })).status).toBe('loading');
+    }
+    expect(resolveCatalogCapability(route, { ...projection([]), error: 'offline' })).toEqual({
       status: 'error',
-      message: 'HTTP 401',
+      message: 'offline',
     });
-    snapshot.models[0] = effectiveModel();
-    expect(resolveCatalogCapability(route, { snapshot, loading: false }).status).toBe('ready');
   });
-  it('accepts only a revisioned model matching the committed Agent route', () => {
-    const result = validateCapabilityResolution({ providerId: 'provider-b', modelId: 'model-b' }, effectiveModel());
-    expect(result.status).toBe('ready');
-    expect(resolvedCapability(result)?.routeRevision).toBe('route-b');
+
+  it('does not take a failed discovery for a verdict on the model', () => {
+    const rejected = effectiveModel({ availability: 'unavailable', unavailableReason: 'HTTP 401' });
+    expect(resolveCatalogCapability(route, projection([rejected], { lastRefreshError: 'HTTP 401' })).status).toBe(
+      'unconfirmed',
+    );
+    expect(resolveCatalogCapability(route, projection([rejected]))).toMatchObject({
+      status: 'unavailable',
+      reason: 'model-unavailable',
+    });
   });
 
   it.each([
-    [null, 'missing-model'],
-    [effectiveModel({ catalogRevision: undefined }), 'missing-revision'],
-    [effectiveModel({ providerId: 'provider-a', modelId: 'model-a' }), 'route-mismatch'],
-  ] as const)('fails closed instead of returning a permanent loading sentinel', (model, reason) => {
-    expect(validateCapabilityResolution({ providerId: 'provider-b', modelId: 'model-b' }, model)).toMatchObject({
-      status: 'unavailable',
-      reason,
-    });
+    [effectiveModel({ enabled: false }), 'model-disabled'],
+    [effectiveModel({ toolCalling: { state: 'unsupported' } }), 'tools-unsupported'],
+  ] as const)('names why the catalog rules the model out', (model, reason) => {
+    expect(resolveCatalogCapability(route, projection([model]))).toMatchObject({ status: 'unavailable', reason });
+  });
+
+  it('is ready on an executable model and refreshing while a newer read runs', () => {
+    const ready = resolveCatalogCapability(route, projection([effectiveModel()]));
+    expect(ready.status).toBe('ready');
+    expect(resolvedCapability(ready)?.routeRevision).toBe('route-b');
+    expect(resolveCatalogCapability(route, projection([effectiveModel()], { refreshing: true })).status).toBe(
+      'refreshing',
+    );
   });
 });

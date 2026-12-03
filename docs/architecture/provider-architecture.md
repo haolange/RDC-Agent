@@ -232,7 +232,11 @@ Connection Test、Connect 的贡献经 `refreshEffectiveCatalogDiscovery` 写入
 
 首轮目录加载期间所有模型都是可用性未知。
 
-- 回合开始时若该 Provider 尚无 discovery 且首轮加载在进行，`awaitFirstCatalogLoad` 最多等待 8 秒再做 preflight；有缓存（即使过期）时从不等待。
+- 回合开始、计划批准与会话换模型共用一处可执行判定 `resolveExecutableRoute`（`src/main/conversation/ExecutableRoute.ts`）：
+  - 若该 Provider 尚无 discovery 且首轮加载在进行，`awaitFirstCatalogLoad` 最多等待 8 秒再做 preflight；有缓存（即使过期）时从不等待。
+  - preflight 不通过且只是「未证实」时（已登录 Provider 上条目缺失、可用性／工具／预算未知，或只因上次 discovery 失败而标为不可用），静默强制刷新一次目录再判；未配置、登录失效或目录明确排除的模型不刷新。
+  - 仍不可执行时以细分码失败：`PROVIDER_AUTH_EXPIRED`（登录失效，去设置重新登录）、`PROVIDER_UNAVAILABLE`、`MODEL_DISABLED`、`MODEL_TOOLS_UNSUPPORTED`、`MODEL_UNAVAILABLE`。
+  - 发送时 renderer 提交的 `providerCatalogRevision` 与 `routeRevision` 对照请求到达时主进程持有的目录（判定前捕获），主进程自己的再判不会让它们失配；失配以 `MODEL_SELECTION_CHANGED` 拒绝，可重发。
 - 可用性未知与工具不可执行分属两个诊断码：`CONVERSATION_LLM_MODEL_AVAILABILITY_UNVERIFIED` 与 `CONVERSATION_LLM_TOOLS_UNAVAILABLE`。
 - Settings → 智能体、Composer、会话覆盖、preflight 与 RequestPlanner 共用 `isAgentToolExecutableModel`，其中包含正的 `defaultBudgetTokens`（缺失为 `budget-unknown`），不再各自追加条件。
 

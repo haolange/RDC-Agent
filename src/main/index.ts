@@ -27,6 +27,8 @@ import { registerConversationRdcHost } from './conversation/conversationRdcHost'
 import { registerRdcShellBaseline } from './agent-runtime/permissions/AgentPermissionPolicy';
 import { registerAdmissionAdapter } from './agent-runtime/permissions/PermissionAdmission';
 import { bindTraceProjectionSource } from './agent-runtime/orchestration/TraceProjectionRefreshService';
+import { bindExecutableRouteCheck } from './agent-runtime/interactions/sessionModelGate';
+import { requireExecutableRoute } from './conversation/ExecutableRoute';
 import { requestSnapshotStore } from './agent-runtime/prompt/RequestSnapshotStore';
 import { removeSessionTasks } from './agent-runtime/tasks/sessionTaskStore';
 import { traceService } from './agent-trace/TraceService';
@@ -74,6 +76,7 @@ function bindCrossDomainHosts(): void {
     replayDevice: (deviceId) => replayDeviceService.getDeviceById(deviceId),
   });
   bindTraceProjectionSource(traceService);
+  bindExecutableRouteCheck(requireExecutableRoute);
   sessionRecordStore.addSideChannels(requestSnapshotStore);
   sessionRecordStore.addSideChannels({ removeSession: removeSessionTasks });
 }

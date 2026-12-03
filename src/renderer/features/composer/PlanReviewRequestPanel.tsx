@@ -9,7 +9,6 @@ import { HandoffActionRow } from '../../patterns/HandoffActionRow/HandoffActionR
 import { cancelPlanReview } from '../../services/planReviewService';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { ComposerModelEffortControl, type ComposerModelSaveState } from './ComposerModelEffortControl';
-import { capabilityStatusPresentation } from './capabilityPresentation';
 import { useComposerTurnControls } from './ComposerTurnControlsContext';
 import { usePlanReviewSubmit, type PlanReviewContinuation } from './usePlanReviewSubmit';
 import { type PendingPlanReviewRequest } from './planReviewRequestModel';
@@ -25,8 +24,8 @@ export const PlanReviewRequestPanel: React.FC<{
   const { t } = useI18n();
   const api = useElectronApi();
   const submit = usePlanReviewSubmit(continuation);
-  const { capabilityState } = useComposerTurnControls();
-  const modelAvailable = capabilityState.status === 'ready' || capabilityState.status === 'refreshing';
+  // Only a missing route holds the plan back; whether the model can run is main's answer when the plan is approved.
+  const routeConfigured = useComposerTurnControls().capabilityState.status !== 'unconfigured';
   const [feedback, setFeedback] = useState('');
   const feedbackRef = useRef<HTMLTextAreaElement>(null);
   const [multiline, setMultiline] = useState(false);
@@ -57,7 +56,7 @@ export const PlanReviewRequestPanel: React.FC<{
     if (
       submitting.current ||
       modelSave.saving ||
-      (decision.kind === 'approve' && (modelSave.error || !modelAvailable)) ||
+      (decision.kind === 'approve' && (modelSave.error || !routeConfigured)) ||
       (decision.kind === 'reject' && !decision.feedback.trim())
     )
       return;
@@ -115,7 +114,7 @@ export const PlanReviewRequestPanel: React.FC<{
         <HandoffActionRow
           presentation="decisions"
           options={request.planReview.handoffOptions}
-          disabled={isSubmitting || modelSave.saving || !!modelSave.error || !modelAvailable}
+          disabled={isSubmitting || modelSave.saving || !!modelSave.error || !routeConfigured}
           onSelect={({ agent, label }) => void run({ kind: 'approve', handoff: { agent, label } })}
         />
         <div className={`composer-plan-review__revision${multiline ? ' is-multiline' : ''}`}>
@@ -161,7 +160,11 @@ export const PlanReviewRequestPanel: React.FC<{
           {isSubmitting ? t('composer.handoff.confirming') : ''}
         </span>
         {error ? <FailureAlert reason={error.reason} contextKey="app.error.actionFailed" /> : null}
-        <PlanReviewModelStatus />
+        {routeConfigured ? null : (
+          <p className="composer-transition-status" role="status">
+            {t('composer.effort.capabilityUnconfigured')}
+          </p>
+        )}
       </div>
       <div className="composer-plan-review__footer">
         <ComposerModelEffortControl
@@ -172,26 +175,5 @@ export const PlanReviewRequestPanel: React.FC<{
         />
       </div>
     </section>
-  );
-};
-
-/** The selected model's capability, shown only while it delays or blocks approving the plan. */
-const PlanReviewModelStatus: React.FC = () => {
-  const { t } = useI18n();
-  const { capabilityState, retryCapability } = useComposerTurnControls();
-  const { labelKey } = capabilityStatusPresentation(capabilityState);
-  if (!labelKey) return null;
-  return capabilityState.status === 'error' || capabilityState.status === 'unavailable' ? (
-    <InlineError
-      detail={capabilityState.message}
-      onRetry={retryCapability}
-      retryLabel={t('composer.effort.capabilityRetry')}
-    >
-      {t(labelKey)}
-    </InlineError>
-  ) : (
-    <p className="composer-transition-status" role="status">
-      {t(labelKey)}
-    </p>
   );
 };

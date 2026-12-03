@@ -523,6 +523,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.PREVIOUS_INSTANCE_KILLED':
     'RDC-Agent 上次没有正常关闭，可能被系统结束或断电。当时正在进行的请求已标记为中断。',
   'errors.PROVIDER_ACCOUNT_LOGIN_FAILED': '登录模型服务失败，请查看详情后重试。',
+  'errors.PROVIDER_AUTH_EXPIRED': '模型服务的登录已失效，请在设置中重新登录。',
   'errors.PROVIDER_CONNECTION_FAILED': '无法连接模型服务，或请求被拒绝。',
   'errors.RDC_NATIVE_FAILURE': 'RenderDoc 工具报告了失败。',
   'errors.ADB_SERVER_UNREACHABLE': 'adb 服务器未运行或无法连接。',

@@ -1,5 +1,6 @@
 import { dialog, ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
+import { DEFAULT_AGENT_ID } from '@shared/types/agent';
 import { createSessionWithHooks, removeSessionWithHooks } from '../rdc/sessionLifecycle';
 import { conversationService } from '../conversation/ConversationService';
 import { applyDeclaredHandoff } from '../agent-runtime/interactions/applyDeclaredHandoff';
@@ -11,7 +12,7 @@ import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/ses
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
 import { runExecutionService } from '../agent-runtime/orchestration/RunExecutionService';
 import { nativeMessage } from '../window/nativeI18n';
-import { assertSessionModelExecutable } from '../agent-runtime/interactions/sessionModelGate';
+import { requireExecutableRoute } from '../conversation/ExecutableRoute';
 import { rdcSessionService } from '../rdc/RdcSessionService';
 import { interruptionCauseAt } from '../runtime/previousInstanceDiagnosis';
 import {
@@ -316,8 +317,15 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
         maxBytes: 4 * 1024,
       });
       requireActiveSessionOwner(state, id);
-      if (!sessionRecordStore.readSession(id)) throw new AppError('SESSION_NOT_FOUND', id);
-      if (request.modelOverride) await assertSessionModelExecutable(request.modelOverride);
+      const session = sessionRecordStore.readSession(id);
+      if (!session) throw new AppError('SESSION_NOT_FOUND', id);
+      if (request.modelOverride) {
+        await requireExecutableRoute({
+          agentId: session.agentId ?? DEFAULT_AGENT_ID,
+          modelOverride: request.modelOverride,
+          projectRootPath: projectWorkspaceStore.getProjectById(session.projectId)?.rootPath ?? null,
+        });
+      }
       // Checked after the await and written in the same synchronous step: a newer intent's field is never overwritten.
       const fields = sessionModelLanes.newer(id, request);
       const updated =

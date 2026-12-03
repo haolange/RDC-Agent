@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { isProviderExecutable } from '@shared/utils/providerExecutionAvailability';
 import { catalogScopeKey, useEffectiveCatalogStore } from '../../stores/effectiveCatalogStore';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
@@ -26,6 +26,8 @@ export function useEffectiveModelCapability(
     [providerId, accountId, protocol, provider?.protocol, provider?.activeAccountId],
   );
   const entry = useEffectiveCatalogStore((state) => state.entries[catalogScopeKey(scope)]);
+  // Routes this hook already re-read once because the cached catalog had not proven the model.
+  const confirmedRoutes = useRef(new Set<string>());
   useEffect(() => {
     if (settingsHydrated && providerId && modelId && resolvedProtocol) {
       void useEffectiveCatalogStore.getState().load(scope);
@@ -40,8 +42,26 @@ export function useEffectiveModelCapability(
         reason: 'provider-unavailable',
         message: 'Provider is disabled or disconnected.',
       });
-    setCapabilityState(resolveCatalogCapability({ providerId, modelId }, entry));
-  }, [agentId, providerId, modelId, provider, routeFingerprint, settingsHydrated, entry, setCapabilityState]);
+    const next = resolveCatalogCapability({ providerId, modelId }, entry);
+    setCapabilityState(next);
+    // A cached catalog that has not proven the model is re-read once, silently, so the menu words fresh discovery;
+    // sending never waits on this, main confirms the route itself.
+    if ((next.status === 'unconfirmed' || next.status === 'error') && !confirmedRoutes.current.has(routeFingerprint)) {
+      confirmedRoutes.current.add(routeFingerprint);
+      if (resolvedProtocol) void useEffectiveCatalogStore.getState().load(scope, true);
+    }
+  }, [
+    agentId,
+    providerId,
+    modelId,
+    provider,
+    routeFingerprint,
+    settingsHydrated,
+    entry,
+    setCapabilityState,
+    scope,
+    resolvedProtocol,
+  ]);
   return useCallback(() => {
     if (scope.id && resolvedProtocol) void useEffectiveCatalogStore.getState().load(scope, true);
   }, [scope, resolvedProtocol]);

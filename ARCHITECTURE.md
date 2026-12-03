@@ -113,10 +113,11 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
 计划确认区与 Composer 共用会话模型覆盖和回合参数：
 
 - 进入计划审批不切换到执行目标 Agent 的默认模型；无覆盖时继续使用当前对话的有效模型。
-- 批准前，继承的模型与 Effort、Fast、Max 经既有接口一并保存到同一 SessionRecord，使交接后的新请求保持一致。保存中或保存失败时不能批准计划；授权交接等待最新保存，并核对当前选择的模型可执行性。
+- 批准前，继承的模型与 Effort、Fast、Max 经既有接口一并保存到同一 SessionRecord，使交接后的新请求保持一致。保存中或保存失败时不能批准计划；授权交接等待最新保存，再由主进程按执行目标 Agent 判定所选模型可执行（与回合启动同一函数 `resolveExecutableRoute`）。
 - 相同模型的 Agent 切换、目录刷新和控件重挂不重置参数；用户换模型时才按新能力合法化。
 - prepare/commit 后禁用的 Composer 显示主进程确认的 route/controls：准备中保留所选模型与参数并以阶段提示标明待确认，确认后显示冻结请求事实。
-- 停用、断连或模型失效时保留配置引用，选择入口显示不可用并阻止新请求，不自动清除覆盖或切换路由；历史和在途请求按冻结快照显示。
+- 停用、断连或模型失效时保留配置引用，不自动清除覆盖或切换路由；历史和在途请求按冻结快照显示。
+- 发送与「执行计划」只在未选模型时不可用，不按 renderer 的目录副本预先门控，也不预先显示「不可用／加载中」。主进程 `resolveExecutableRoute` 是唯一判定：等待首轮目录加载，结果只是「未证实」时静默强制刷新一次目录再判，仍不可执行才在动作处失败，失败码区分登录失效、模型禁用、不支持工具与模型不可用。
 
 普通工具的声明及流式参数保留在审计记录，实际开始后才进入主执行轨道；审批、用户输入与执行前失败保留独立的可见入口。`executionStartedAt` 由真实执行事件写入，历史缺失不补造耗时；蓝点仅表示真实 running。普通工具按调用身份逐项投影，运行与结算共用同一卡片，用户的展开选择随调用保留。图片和网页的展示组由各自的领域投影组织。每张 Task 更新卡初次出现时默认展开，手动折叠不因后续活动重置，历史快照不被最新状态覆盖。
 
@@ -343,7 +344,7 @@ ESLint 在 `eslint.config.mjs` 里用 `no-restricted-imports` 与 `main-domains/
   - 文件与路径：`toolFiles.ts`、`FileOperationBoundary.ts`、`StorageIo.ts`、`storedDocument.ts`、`externalInput.ts`。
   - capture 文件身份：`captureContentHash.ts`、`replayFileSafety.ts`、`ExternalCaptureReference.ts`。
   - 其他：附件分类与预览、`rendererEventHub.ts`、`rendererTrust.ts`、`RuntimePermissionStateService.ts`、项目 registry schema（`projectRegistrySchema.ts`）。
-- **端口绑定**：低层域需要高层实现时，由低层声明端口，`src/main/index.ts` 在启动时绑定一次。现有端口：shell.rdc 权限（`registerRdcShellBaseline`）、Conversation 的 RDC 宿主（`registerConversationRdcHost`）、trace 投影来源（`bindTraceProjectionSource`）、随 session 删除的 Agent runtime 文件（`SessionRecordStore.addSideChannels`）。
+- **端口绑定**：低层域需要高层实现时，由低层声明端口，`src/main/index.ts` 在启动时绑定一次。现有端口：shell.rdc 权限（`registerRdcShellBaseline`）、Conversation 的 RDC 宿主（`registerConversationRdcHost`）、trace 投影来源（`bindTraceProjectionSource`）、计划批准的可执行路由判定（`bindExecutableRouteCheck`）、随 session 删除的 Agent runtime 文件（`SessionRecordStore.addSideChannels`）。
 
 **组合根**：`src/main/index.ts` 是进程的组合根，负责启动、宿主注册与关停顺序。子系统的单例在各自的组合根里构造一次：
 
@@ -727,7 +728,7 @@ Mission 共用 investigation-planning 的计划结构，按规模填写。正文
 **计划门批准**是一次主进程事务 `PlanApprovalTransaction`：
 
 1. 核对审批、owning turn、计划 hash 与会话 revision；
-2. 校验模型与参数；
+2. 经 `resolveExecutableRoute` 按执行目标 Agent 判定模型可执行，再校验参数可规划；
 3. 运行 `before-handoff`，它可以否决；
 4. 按前像日志依序提交冻结计划、plan-state、execution offer 与会话的 Agent／模型／参数，任一步失败全部撤销；
 5. 提交后运行 `after-handoff`，失败只留诊断。

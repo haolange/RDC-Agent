@@ -18,10 +18,8 @@ vi.mock('../settings/settings-core/SettingsService', () => ({
 vi.mock('../agent-runtime/orchestration/agentRuntimeRoot', () => ({
   agentOrchestrator: { refreshProviderRuntimeCredentials: async () => 'lease' },
 }));
-vi.mock('../provider-catalog/ProviderCatalogRegistry', () => ({ loadProviderSurface: async () => ({}) }));
 vi.mock('../agent-runtime/context/compactionPercent', () => ({ resolveCompactionPercentForProject: () => 80 }));
 vi.mock('../settings/provider-catalog/EffectiveModelResolver', () => ({
-  awaitFirstCatalogLoad: async () => undefined,
   resolveEffectiveModel: () => fixture.model,
   planEffectiveModelRequest: ({ controls }: { controls: Parameters<typeof planModelRequest>[0]['controls'] }) => {
     fixture.preparedControls = controls;
@@ -43,6 +41,12 @@ vi.mock('../settings/agent-manifests/effectiveAgentSnapshot', () => ({
 vi.mock('./ConversationRoutePreflight', () => ({
   resolveConversationAgentId: () => 'general',
   resolveAgentRoutePreflight: () => ({ ok: true, providerId: 'provider', modelId: 'model' }),
+}));
+vi.mock('./ExecutableRoute', () => ({
+  resolveExecutableRoute: async () => ({
+    preflight: { ok: true, providerId: 'provider', modelId: 'model' },
+    arrival: {},
+  }),
 }));
 
 const model = {
