@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../i18n';
+import { FailureAlert } from '../../patterns/FailureAlert';
+import { useProjectStore } from '../../stores/projectStore';
+import { loadSessionTrace } from '../../stores/sessionTraceLoad';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { Icon } from '../../ui/Icon';
+import { Skeleton } from '../../ui/Skeleton';
 import { Tabs, type TabItem } from '../../ui/Tabs';
 import { CapturePanel } from './CapturePanel';
 import { RightRailArtifactList } from './RightRailArtifactList';
@@ -31,12 +35,23 @@ const RailSection: React.FC<{
 
 /**
  * The session inspector: one tab bar over Tasks / Artifacts / Outputs / Context / Capture, showing one
- * section at a time so an empty session is one quiet panel rather than five stacked placeholders.
+ * section at a time so an empty session is one quiet panel rather than five stacked placeholders. Until the session's
+ * first projection arrives each tab holds row placeholders, never an empty state it might contradict a moment later.
  */
 export const SessionRightRail: React.FC = () => {
   const { t } = useI18n();
   const [tab, setTab] = useState<RailTab>('tasks');
+  const sessionId = useProjectStore((state) => state.currentSessionId);
   const presentation = useWorkflowStore((state) => state.tracePresentation);
+  const traceLoad = useWorkflowStore((state) => state.traceLoad);
+  const loadFailure =
+    traceLoad.status === 'failed' && sessionId ? (
+      <FailureAlert
+        reason={traceLoad.reason}
+        contextKey="app.error.loadFailed"
+        onRetry={() => void loadSessionTrace(sessionId)}
+      />
+    ) : null;
   const rightPanel = presentation?.rightPanel;
   const tasks = rightPanel?.tasks ?? [];
   const artifacts = rightPanel?.artifacts ?? { rows: [], totalCount: 0, storeDegraded: false };
@@ -69,6 +84,17 @@ export const SessionRightRail: React.FC = () => {
   ] satisfies Array<TabItem & { id: RailTab }>;
 
   const panel = (() => {
+    if (!presentation) {
+      return (
+        <RailSection id={tab} title={tabs.find((item) => item.id === tab)?.label ?? ''}>
+          {loadFailure ?? (
+            <div className="right-rail-loading" role="status" aria-label={t('control.rightRail.loading')}>
+              <Skeleton shape="row" count={3} />
+            </div>
+          )}
+        </RailSection>
+      );
+    }
     switch (tab) {
       case 'tasks':
         return (
@@ -146,6 +172,7 @@ export const SessionRightRail: React.FC = () => {
         fullWidth
         collapsible
       >
+        {presentation ? loadFailure : null}
         {panel}
       </Tabs>
     </aside>

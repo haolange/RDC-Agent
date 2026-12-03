@@ -42,7 +42,6 @@ export interface AppStatePaths {
   projectsPath: string;
   sessionsPath: string;
   tasksPath: string;
-  tracesPath: string;
   llmCallsPath: string;
   secretsPath: string;
   logsPath: string;
@@ -143,7 +142,6 @@ export class AppPathService {
       projectsPath: path.join(appStateRoot, 'projects'),
       sessionsPath: path.join(appStateRoot, 'sessions'),
       tasksPath: path.join(appStateRoot, 'tasks'),
-      tracesPath: path.join(appStateRoot, 'traces'),
       llmCallsPath: path.join(appStateRoot, 'llm-calls'),
       secretsPath: path.join(userDataRoot, 'secrets'),
       logsPath,
@@ -195,7 +193,6 @@ export class AppPathService {
       paths.projectsPath,
       paths.sessionsPath,
       paths.tasksPath,
-      paths.tracesPath,
       paths.llmCallsPath,
       paths.secretsPath,
       paths.logsPath,

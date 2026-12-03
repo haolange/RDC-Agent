@@ -72,8 +72,6 @@ export const MessageVariantNavigator: React.FC<MessageVariantNavigatorProps> = (
         sessionId: message.sessionId,
         messages: result.messages,
         branchState: result.branchState,
-        tracePresentation: result.tracePresentation,
-        applyTrace: true,
       });
     },
     [fork, message.sessionId, navigator, t],

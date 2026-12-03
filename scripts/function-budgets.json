@@ -78,10 +78,6 @@
       "lines": 267,
       "complexity": 65
     },
-    "src/main/agent-trace/TraceService.ts": {
-      "lines": 204,
-      "complexity": 45
-    },
     "src/main/browserAppBridge/BrowserAppBridgeServer.ts": {
       "lines": 173
     },
@@ -181,7 +177,7 @@
       "complexity": 43
     },
     "src/renderer/features/composer/composerSendFlow.ts": {
-      "lines": 240,
+      "lines": 237,
       "complexity": 47
     },
     "src/renderer/features/composer/EffortMaxField.tsx": {
@@ -240,7 +236,7 @@
       "params": 7
     },
     "src/renderer/stores/conversationStore.ts": {
-      "lines": 175
+      "lines": 173
     },
     "src/shared/utils/agentModelOptions.ts": {
       "lines": 170

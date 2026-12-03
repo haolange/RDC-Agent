@@ -2,7 +2,6 @@ import { dialog, ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
 import { createSessionWithHooks, removeSessionWithHooks } from '../rdc/sessionLifecycle';
 import { conversationService } from '../conversation/ConversationService';
-import { traceService } from '../agent-trace/TraceService';
 import { applyDeclaredHandoff } from '../agent-runtime/interactions/applyDeclaredHandoff';
 import { sessionRevisions } from '../sessions/store/SessionRevisionRegistry';
 import { resolveEnabledAgentDefinition } from '../settings/agent-manifests/effectiveAgentSnapshot';
@@ -303,13 +302,12 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
       const currentRun = await recoverStaleRunOnSelection(sessionRecordStore.getLatestRun(id));
       state.currentRunId = currentRun?.runId || session.lastRunId || null;
       projectWorkspaceStore.setCurrentSessionId(id);
-      const [history, trace] = await Promise.all([conversationService.getHistory(id), traceService.getSession(id)]);
+      // The transcript opens on history alone; the right rail pulls its projection separately (trace:getProjection).
       return {
         session: opened,
         currentRun,
         runs: sessionRecordStore.listRuns(id),
-        history,
-        trace,
+        history: await conversationService.getHistory(id),
       };
     },
     'session:setModelOverride': async (_event, ...rawArgs: unknown[]) => {

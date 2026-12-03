@@ -57,9 +57,6 @@ vi.mock('../agent-runtime/orchestration/agentRuntimeRoot', () => ({
 vi.mock('../conversation/ConversationService', () => ({
   conversationService: conversation,
 }));
-vi.mock('../agent-trace/TraceService', () => ({
-  traceService: { getSession: vi.fn(async (sessionId: string) => ({ success: true, sessionId, presentation: null })) },
-}));
 vi.mock('../settings/agent-manifests/effectiveAgentSnapshot', () => ({
   resolveEnabledAgentDefinition: vi.fn(() => ({ id: 'general' })),
 }));
@@ -186,7 +183,7 @@ describe('session:remove slot sync', () => {
     expect(syncSessionSlots).toHaveBeenCalledWith('sess_1');
   });
 
-  it('opens a session with its persisted agentId, history, trace and runs in one result', async () => {
+  it('opens a session with its persisted agentId, history and runs, without the rail projection', async () => {
     storage.readSession.mockReturnValue({
       sessionId: 'sess_1',
       projectId: 'proj_1',
@@ -216,8 +213,8 @@ describe('session:remove slot sync', () => {
       },
       runs: [],
       history: { messages: [], planReview: null },
-      trace: { success: true, sessionId: 'sess_1' },
     });
+    expect(result).not.toHaveProperty('trace');
     expect(conversation.getHistory).toHaveBeenCalledWith('sess_1');
   });
 

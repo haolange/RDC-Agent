@@ -221,8 +221,6 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
     );
     return true;
   },
-  addTimelineEntry: (entry) => set((state) => commitActive(state, { timeline: [...state.timeline, entry] })),
-  setTimeline: (timeline) => set((state) => commitActive(state, { timeline })),
   setReasoningSummaries: (reasoningSummaries) => set((state) => commitActive(state, { reasoningSummaries })),
   reset: () => set({ ...initialConversationState }),
 }));

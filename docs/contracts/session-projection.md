@@ -10,7 +10,8 @@
 - 跨项目选择项目根而不选会话时，先缓存并清空旧 session 的 transcript、运行态、右栏与 Composer 上下文，再投影目标项目；此时 `currentSession=null` 不代表旧 turn 又成为前台。旧 turn 的流事件及最终返回留在所属 session cache，不能重新选择旧项目或会话。仅从当前所选项目的无会话 Composer 发出的首轮结果可以建立前台新 session。
 - Sidebar 每个项目节点只投影 `session.projectId` 与该节点一致的会话；乐观切换期间旧项目的 session 列表不能暂挂到新项目标题下。
 - Main `session:open` / `session:create` 更新权威 current；不 abort 其它 session 的 active turn（多 session 并行是契约意图，见 `concurrencyContract`）。
-  - `session:open` 一次返回会话、当前 run、run 列表、history 与 trace 投影；renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`，唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉证据链与 workflow 状态、不再重复拉取 history 与 trace，会话记录（Agent、模型、标题）变化不触发重拉；切换会话时通过 `sessionLifecycle` 切换到目标会话 slice。
+  - `session:open` 一次返回会话、当前 run、run 列表与 history，不带右栏投影：正文一到就撤骨架屏，不等右栏。renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`；唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉 workflow 状态、不重复拉取 history，会话记录（Agent、模型、标题）变化不触发重拉；切换会话时通过 `sessionLifecycle` 切换到目标会话 slice。
+  - 右栏投影只有一个读取入口：会话成为当前会话时 `loadSessionTrace`（`src/renderer/stores/sessionTraceLoad.ts`）读一次 `trace:getProjection`，之后靠 `trace:projectionChanged` 推送。同一会话的读取与推送共用一条 revision lane，读取在途时到达的推送更新，读取的应答随之作废。`workflowStore` 会话 slice 的 `traceLoad` 记录 `loading` / `ready` / `failed`：首个投影到达前右栏各标签显示行形占位，读取失败显示失败与重试；已持有投影时，后续读取失败在投影上方提示，投影保留。
   - 同项目新建会话只发 create、open 与会话列表三个请求，跨项目才走项目选择与项目级设置重载。
 - Capture 所有权仍按 `ownerSessionId` fail-closed（见 `permissions.md`）。
 
@@ -35,16 +36,15 @@
 | 事件族 | 门控字段 | Active 路径 | Background 路径 |
 | --- | --- | --- | --- |
 | `conversation:*` stream | `event.sessionId` | upsert active conversation | `bySessionId` bounded LRU (`sessionLru.ts`) |
-| `trace:projectionChanged` | `payload.sessionId` | `setTracePresentation` | cache workflow slice in `workflowStore` |
+| `trace:projectionChanged` | `payload.sessionId` | `acceptPushedSessionTrace` 按会话写入 `workflowStore` slice | 同左（按会话分键，不经 active gate） |
 | workflow 状态 | 无 push | `workflow.getState` / restore → `setWorkflowState` | 无 push |
 | `workflow:runStatusChanged` / `workflow:runUsageChanged` | `runId` 或 `sessionId` | 已有 currentRun/session 比对 | cache session slice in `sessionStore` |
-| `tool:executionComplete` / `evidence:eventAdded` | turn 所属 `sessionId` 或 message 归属 | 仅追加 active timeline，不改写消息 | ignore |
 
 `conversation:*` 的流式更新以 `message_delta` 到达。renderer 先由 `conversationMessageAssembler` 重建整条消息，再经上表门控进入 active 或后台路径；接续不上上次已应用更新的增量被丢弃，消息经 `conversation:getMessageSnapshot` 续流（协议见 [`../architecture/data-flow.md`](../architecture/data-flow.md)「Agent Turn」）。
 
-消息的 `workTrace` 只由主进程产出（`message_delta` / `message_snapshot` / `message_completed`），renderer 不按工具或证据事件改写它。trace 投影的 `updatedAt` 取其来源（trace state、runs、消息、证据链）中最新的变更时间，同样的来源重建得到同样的值；`TraceProjectionRefreshService` 每会话同时只构建一次，构建期间再次请求的刷新在其后补跑一次。
+消息的 `workTrace` 只由主进程产出（`message_delta` / `message_snapshot` / `message_completed`），renderer 不按工具或证据事件改写它。trace 投影的 `updatedAt` 取其来源（trace state、runs、消息）中最新的变更时间，同样的来源重建得到同样的值；`TraceProjectionRefreshService` 每会话同时只构建一次，构建期间再次请求的刷新在其后补跑一次。
 
-**禁止**未门控直接 `upsertConversationMessage` / `setTracePresentation` / `setWorkflowState`。门禁：`pnpm run check:session-projection`。
+**禁止**未门控直接 `upsertConversationMessage` / `setWorkflowState`；右栏投影只经 `sessionTraceLoad` 按会话写入。门禁：`pnpm run check:session-projection`。
 
 门控之前，renderer API（`src/shared/renderer-api/rendererEvents.ts`）已按通道 schema（`src/shared/renderer-api/eventPayloads.ts`）把每个推送的 payload 检查一次，监听器拿到的是 main 发出的原对象；不合契约的 payload 被丢弃并在 renderer console 记一条 `[ipc-event]` 警告。`conversation:event` 是逐增量的热路径，只校验信封：事件 `type`、`sessionId`、`turnId`，消息的 `id` / `turnId` / `role`，增量的 `messageId` / `seq` / `baseSeq` 与 `fields` / `trace` 的形状，`agent_event` 的 `id` / `type` / `timestamp`；消息与增量的正文是 main 的结构化输出，由 assembler 按序号应用，序号对不上时取快照。`trace:projectionChanged`、`session:recordChanged`、`context:changed`、`capture:openedStateChanged`、`capture:replayChanged` 同样只校验路由与身份字段。
 

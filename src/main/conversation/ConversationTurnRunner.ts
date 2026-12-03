@@ -83,11 +83,7 @@ export interface ConversationTurnOutput {
   persistConversationSnapshot(sessionId: string | null | undefined, message: ConversationMessage): Error | null;
   emitConversationEvent(event: ConversationStreamEvent): void;
   publishRunStatus(sessionId: string, runId: string, status: RunSummary['status']): void;
-  publishConversationTrace(
-    traceSessionId: string,
-    messages: ConversationMessage[],
-    persistedSessionId?: string | null,
-  ): void;
+  publishTraceProjection(sessionId: string | null | undefined): void;
   assertTerminalContextOwnership(
     sessionId: string,
     turnId: string,
@@ -95,7 +91,6 @@ export interface ConversationTurnOutput {
     assistantMessageId: string,
     branchId: string,
   ): void;
-  ephemeralTraceSessionId(turnId: string): string;
 }
 
 /** The conversation's registry of running turns (ConversationService). */
@@ -127,7 +122,6 @@ const TRACE_PUBLISH_MIN_INTERVAL_MS = 160;
 class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   readonly host: ConversationTurnOutput;
   readonly sessionId: string | null;
-  readonly traceSessionId: string;
   readonly abortController = new AbortController();
   readonly conversationAgentId: AgentRole;
   readonly capturedBranchId: string;
@@ -171,7 +165,6 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     this.host = output;
     this.assistantMessage = input.assistantDraftMessage;
     this.sessionId = input.context.session?.sessionId ?? null;
-    this.traceSessionId = this.sessionId ?? output.ephemeralTraceSessionId(input.assistantDraftMessage.turnId);
     this.conversationAgentId = input.requestedAgentId;
     this.capturedBranchId = input.assistantDraftMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID;
     this.agentLabel = getAgentLabel(this.conversationAgentId);
@@ -490,7 +483,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         turnId: this.assistantMessage.turnId,
         message: this.assistantMessage,
       } as ConversationStreamEvent);
-      this.host.publishConversationTrace(this.traceSessionId, [input.userMessage, this.assistantMessage], sessionId);
+      this.host.publishTraceProjection(sessionId);
     } catch (error) {
       console.error(`[ConversationService] Terminal transaction failed for ${this.assistantMessage.turnId}:`, error);
       this.assistantMessage = {
@@ -510,7 +503,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         turnId: this.assistantMessage.turnId,
         message: this.assistantMessage,
       });
-      this.host.publishConversationTrace(this.traceSessionId, [input.userMessage, this.assistantMessage], sessionId);
+      this.host.publishTraceProjection(sessionId);
     }
   }
 
@@ -643,11 +636,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
           turnId: this.assistantMessage.turnId,
           message: this.assistantMessage,
         });
-        this.host.publishConversationTrace(
-          this.traceSessionId,
-          [this.input.userMessage, this.assistantMessage],
-          this.sessionId,
-        );
+        this.host.publishTraceProjection(this.sessionId);
         return;
       }
     }
@@ -664,11 +653,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         patch.status === 'error';
       if (isTerminal || now - this.lastTracePublishedAt >= TRACE_PUBLISH_MIN_INTERVAL_MS) {
         this.lastTracePublishedAt = now;
-        this.host.publishConversationTrace(
-          this.traceSessionId,
-          [this.input.userMessage, this.assistantMessage],
-          this.sessionId,
-        );
+        this.host.publishTraceProjection(this.sessionId);
       }
     }
   }

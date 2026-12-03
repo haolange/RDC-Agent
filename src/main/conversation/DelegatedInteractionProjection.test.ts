@@ -25,7 +25,7 @@ describe('delegated request projection after parent completion', () => {
     const host = {
       emitConversationEvent: vi.fn(),
       persistConversationSnapshot: vi.fn(() => null),
-      publishConversationTrace: vi.fn(),
+      publishTraceProjection: vi.fn(),
     };
     const commit = vi.fn();
     const handler = createAgentEventHandler({
@@ -82,7 +82,7 @@ it('projects child plans exclusively and degrades orphaned requests on restart',
   const host = {
     emitConversationEvent: vi.fn(),
     persistConversationSnapshot: vi.fn(() => null),
-    publishConversationTrace: vi.fn(),
+    publishTraceProjection: vi.fn(),
   };
   const handler = createAgentEventHandler({
     host,

@@ -606,7 +606,6 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
 - `src/main/reports/ArtifactStore.ts`（`artifact_store.json`）是 `output_register` / Outputs 索引，不是 Investigation，不进入 Artifacts 卡。
 - `src/main/reports/artifactRecord.ts` 只含 Outputs 的 `ArtifactKind` / `ArtifactRecord`（只有 main 使用，不在 shared）；Investigation `EvidenceRecord` 以 `renderdocInvestigation.ts` 为准。
 - `RdcCliInvokerService` 的 `tool_count` 仅作诊断，Right Rail 与模型工具面不展示 catalog summary。
-- agent-trace `phases`（understand/work/summarize）是 Work Process / Trace UI 相位，不是 Run stage；`PhaseKind`（`src/main/agent-trace/traceNodes.ts`）里的 `plan`/`execute` 是 trace node 词汇。
 - `ErrorRecovery` 等 recoverable fallback 属 Availability 分类；`MCPManager` name-segment 在 `encode(decode(x)) !== x` 时 fail-closed，是 in-flight 协议需要。
 - 产品状态统一为 Provider `retiring`、Knowledge `retired`；外部模型 ID/来源网址及 OpenAI-compatible 协议名保留原始语义。门禁 `pnpm run check:legacy-residue` 与 `pnpm run check:acceptance-ledger`。
 
@@ -698,7 +697,9 @@ Session 五卡：
 
 Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内的完整 record，超限 fail-closed；不接受 URI / 绝对路径 / generic artifact。
 
-main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组装 `RightPanelViewModel`；renderer 只消费投影，不从 action events、全局 capture、工作目录扫描或 tool catalog 重建各卡。`RdcCliInvokerService` 的 catalog summary 不进入右栏。
+main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组装 `RightPanelViewModel`；renderer 只消费投影，不从全局 capture、工作目录扫描或 tool catalog 重建各卡。`RdcCliInvokerService` 的 catalog summary 不进入右栏。
+
+投影单独到达：`session:open` 只带正文，会话成为当前会话时 renderer 读一次 `trace:getProjection`，此后靠 `trace:projectionChanged`；读路径不写盘。首个投影到达前各卡显示行形占位（不显示空态），读取失败显示失败与重试，见 `docs/contracts/session-projection.md`。
 
 密度与布局：
 

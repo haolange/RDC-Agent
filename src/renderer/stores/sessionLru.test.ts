@@ -209,7 +209,6 @@ describe('sessionLru & session-keyed domain stores', () => {
       useConversationStore
         .getState()
         .upsertConversationMessage(message({ id: `m-${index}`, sessionId: id, status: 'complete' }));
-      useWorkflowStore.getState().setTracePresentation(null);
       useSessionStore.getState().setCurrentRun(null);
     }
 

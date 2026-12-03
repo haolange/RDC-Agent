@@ -1,10 +1,9 @@
 import { BrowserWindow } from 'electron';
 import { createConversationMessageDeltaEncoder } from '@shared/conversation/messageDelta';
 import { rendererEventHub } from '../../runtime/rendererEventHub';
-import type { ActionEvent } from '@shared/types/evidence';
 import type { ConversationMessage, ConversationStreamEvent } from '@shared/types/conversation';
 import type { RunContextUsageSummary, RunSummary, SessionScope } from '@shared/types/session';
-import type { AgentRunPresentation } from '@shared/types/agenticTrace';
+import type { SessionTracePresentation } from '@shared/types/trace';
 
 export interface RunStatusProjection {
   sessionId: string;
@@ -34,15 +33,11 @@ export class WorkflowProjectionPublisher {
     });
   }
 
-  publishTraceProjectionChanged(scope: SessionScope, presentation: AgentRunPresentation): void {
+  publishTraceProjectionChanged(scope: SessionScope, presentation: SessionTracePresentation): void {
     this.publish('trace:projectionChanged', {
       ...scope,
       presentation,
     });
-  }
-
-  publishEvidenceEvent(event: ActionEvent): void {
-    this.publish('evidence:eventAdded', event);
   }
 
   private readonly messageDeltas = createConversationMessageDeltaEncoder();

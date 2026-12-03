@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron';
-import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
+import { projectWorkspaceStore } from '../sessions/store/sessionStores';
 import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
 import { detectRdcInstallations, resolveRdcInstallation } from '../rdc/RdcInstallationService';
@@ -44,22 +44,5 @@ export function registerToolEvidenceHandlers(context: WorkbenchIpcContext): void
     const projectId = state.currentProjectId ?? projectWorkspaceStore.getCurrentProjectId();
     const projectRoot = projectId ? (projectWorkspaceStore.getProjectById(projectId)?.rootPath ?? null) : null;
     return agentOrchestrator.getMcpServerStatusSummary(projectRoot);
-  });
-
-  ipcMain.handle('evidence:getChain', async (_event, ...rawArgs: unknown[]) => {
-    parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'evidence:getChain', maxBytes: 1024 });
-    const sessionId = projectWorkspaceStore.getCurrentSessionId();
-    if (!sessionId) {
-      return { sessionId: '', runId: '', events: [], isValid: true };
-    }
-
-    const events = await sessionRecordStore.readActionChain(sessionId);
-
-    return {
-      sessionId,
-      runId: state.currentRunId || sessionRecordStore.getLatestRun(sessionId)?.runId || '',
-      events,
-      isValid: true,
-    };
   });
 }

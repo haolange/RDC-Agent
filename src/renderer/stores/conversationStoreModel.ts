@@ -3,7 +3,6 @@ import {
   resolveVisibleConversationMessages,
 } from '@shared/conversation/conversationBranchResolver';
 import type { SessionCacheState } from './sessionLru';
-import type { AgentTimelineEntry } from '@shared/types/agent';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
 import type { ReasoningSummary } from '@shared/types/workflow';
@@ -64,7 +63,6 @@ export interface ConversationSessionSlice {
   allConversationMessages: ConversationMessage[];
   conversationMessages: ConversationMessage[];
   branchState: ConversationBranchState | null;
-  timeline: AgentTimelineEntry[];
   reasoningSummaries: ReasoningSummary[];
   monotonicStoppedTurnIds: string[];
   monotonicStoppedRequestIds: string[];
@@ -102,8 +100,6 @@ export interface ConversationState extends ConversationSessionSlice, SessionCach
   markRequestMonotonicallyStopped: (requestId: string) => void;
   markRequestRevoked: (requestId: string) => void;
   consumeRevokedRequest: (requestId: string) => boolean;
-  addTimelineEntry: (entry: AgentTimelineEntry) => void;
-  setTimeline: (timeline: AgentTimelineEntry[]) => void;
   setReasoningSummaries: (summaries: ReasoningSummary[]) => void;
   reset: () => void;
 }
@@ -112,7 +108,6 @@ export const createEmptyConversationSlice = (): ConversationSessionSlice => ({
   allConversationMessages: [],
   conversationMessages: [],
   branchState: null,
-  timeline: [],
   reasoningSummaries: [],
   monotonicStoppedTurnIds: [],
   monotonicStoppedRequestIds: [],
@@ -125,7 +120,6 @@ export const extractConversationSlice = (state: ConversationSessionSlice): Conve
   allConversationMessages: state.allConversationMessages,
   conversationMessages: state.conversationMessages,
   branchState: state.branchState,
-  timeline: state.timeline,
   reasoningSummaries: state.reasoningSummaries,
   monotonicStoppedTurnIds: state.monotonicStoppedTurnIds,
   monotonicStoppedRequestIds: state.monotonicStoppedRequestIds,

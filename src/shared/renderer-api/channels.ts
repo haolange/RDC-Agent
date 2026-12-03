@@ -115,7 +115,6 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'tool:resolveInstallation': 'read',
   'tool:verifyInstallation': 'high-impact',
   'mcp:getStatusSummary': 'read',
-  'evidence:getChain': 'read',
 
   'llm:testProviderDraft': 'read',
   'llm:testModelCapability': 'read',
@@ -225,9 +224,6 @@ export const RENDERER_EVENT_CHANNELS = Object.freeze([
   'llm:probeBatchChanged',
 
   'knowledge:progress',
-
-  'tool:executionComplete',
-  'evidence:eventAdded',
 
   'device:statusChanged',
   'capture:statusChanged',

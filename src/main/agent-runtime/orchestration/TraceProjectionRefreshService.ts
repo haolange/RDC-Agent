@@ -1,12 +1,12 @@
 import { isSubagentScopeId } from '@shared/utils/executionScope';
 import { workflowProjectionPublisher } from './WorkflowProjectionPublisher';
-import type { AgentRunPresentation } from '@shared/types/agenticTrace';
+import type { SessionTracePresentation } from '@shared/types/trace';
 import type { SessionScope } from '@shared/types/session';
 import type { TraceSessionResult } from '@shared/types/trace';
 
 export interface TraceProjectionRefreshDeps {
   getProjection(sessionId: string): Promise<TraceSessionResult>;
-  publish(scope: SessionScope, presentation: AgentRunPresentation): void;
+  publish(scope: SessionScope, presentation: SessionTracePresentation): void;
 }
 
 /** Builds a session's current trace projection: agent-trace's TraceService, which sits above the agent runtime. */

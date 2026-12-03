@@ -4,7 +4,6 @@ import type {
   CommandApi,
   ConversationApi,
   DialogApi,
-  EvidenceApi,
   InvestigationApi,
   KnowledgeApi,
   PlanApi,
@@ -154,10 +153,4 @@ export function createToolApi(transport: RendererApiTransport): ToolApi {
 
 export function createMcpApi(transport: RendererApiTransport): McpApi {
   return { getStatusSummary: () => transport.invoke('mcp:getStatusSummary') };
-}
-
-export function createEvidenceApi(transport: RendererApiTransport): EvidenceApi {
-  return {
-    getChain: () => transport.invoke('evidence:getChain'),
-  };
 }

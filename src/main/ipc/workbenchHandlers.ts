@@ -34,7 +34,6 @@ import { registerTraceHandlers } from './traceHandlers';
 import { registerRdcRuntimeHandlers } from './rdcRuntimeHandlers';
 import { assertRendererIpcParity, installIpcInvokeRegistry } from './invokeRegistry';
 import type { SessionRecord } from '@shared/types/session';
-import type { ActionEvent } from '@shared/types/evidence';
 import type {
   ProjectSelectionResult,
   RunLifecyclePatch,
@@ -100,11 +99,6 @@ function broadcastRunStatusChanged(payload: {
 
 function applyCurrentLlmConfig(): void {
   agentOrchestrator.applyLlmConfig();
-}
-
-async function appendActionEvent(event: ActionEvent): Promise<void> {
-  await sessionRecordStore.appendActionEvent(event.session_id, event);
-  broadcastToRenderer('evidence:eventAdded', event);
 }
 
 async function setRunLifecycleState(sessionId: string, runId: string, patch: RunLifecyclePatch): Promise<void> {
@@ -189,26 +183,6 @@ function registerToolTraceBridge(): void {
   }
 
   rdcCliInvokerService.onInvocationTrace((trace) => {
-    broadcastToRenderer('tool:executionComplete', trace);
-    if (state.currentSessionId && state.currentRunId) {
-      void appendActionEvent(
-        sessionRecordStore.createActionEvent({
-          runId: state.currentRunId,
-          sessionId: state.currentSessionId,
-          agentId: trace.runtimeOwner || 'debugger',
-          eventType: 'tool_execution',
-          status: trace.result.ok ? 'ok' : 'error',
-          turnId: trace.turnId,
-          payload: {
-            tool_name: trace.toolName,
-            args: trace.args,
-            result: trace.result.ok ? 'success' : 'failed',
-            error: trace.result.error,
-            trace_id: trace.traceId,
-          },
-        }),
-      );
-    }
     runtimeLogService.log({
       scope: state.currentSessionId ? 'session' : 'app',
       namespace: 'tool',

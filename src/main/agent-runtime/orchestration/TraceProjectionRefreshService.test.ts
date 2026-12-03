@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TraceProjectionRefreshService } from './TraceProjectionRefreshService';
-import type { AgentRunPresentation } from '@shared/types/agenticTrace';
+import type { SessionTracePresentation } from '@shared/types/trace';
 
 afterEach(() => vi.useRealTimers());
 
 describe('TraceProjectionRefreshService', () => {
   it('coalesces one session and never refreshes a subagent session', async () => {
     vi.useFakeTimers();
-    const presentation = { projectId: 'project-a', sessionId: 'session-a' } as AgentRunPresentation;
+    const presentation = { projectId: 'project-a', sessionId: 'session-a' } as SessionTracePresentation;
     const getProjection = vi.fn().mockResolvedValue({ success: true, presentation });
     const publish = vi.fn();
     const service = new TraceProjectionRefreshService({ getProjection, publish });

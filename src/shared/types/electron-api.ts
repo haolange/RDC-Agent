@@ -8,7 +8,6 @@ export type {
   DeviceApi,
   DialogApi,
   EventSubscriptionApi,
-  EvidenceApi,
   LlmApi,
   InvestigationApi,
   PlanApi,

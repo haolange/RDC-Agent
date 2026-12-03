@@ -1,14 +1,12 @@
 import { useEffect } from 'react';
 import { RevisionLanes } from '../../lib/revisionLanes';
-import { mapActionEventToTimelineEntry } from '../../services/conversationTimeline';
 import { activateSessionStores, hydrateLoadedSessionSurface } from '../../stores/sessionLifecycle';
 import { useConversationStore } from '../../stores/conversationStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useTerminalStore } from '../../stores/terminalStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
-import type { ActionEvent } from '@shared/types/evidence';
-import type { AgentTimelineEntry } from '@shared/types/agent';
+import { loadSessionTrace } from '../../stores/sessionTraceLoad';
 import type { WorkflowState } from '@shared/types/workflow';
 
 /**
@@ -17,22 +15,11 @@ import type { WorkflowState } from '@shared/types/workflow';
  */
 const reads = new RevisionLanes();
 
-/** The session's action chain is the timeline; messages and their Working trace come from main as they are. */
-function applyEvidence(events: ActionEvent[]): void {
-  useConversationStore
-    .getState()
-    .setTimeline(
-      events
-        .map((event) => mapActionEventToTimelineEntry(event))
-        .filter((entry): entry is AgentTimelineEntry => entry !== null),
-    );
-}
-
 /**
- * Loads what the current session's surfaces show, once per session id. A session that becomes current through the
- * session opener already carries history and trace, so only its evidence and workflow state load here; one that
- * became current another way loads history and trace too. A change of the session's record (Agent, model, title) is
- * not a reason to load again.
+ * Loads what the current session's surfaces show, once per session id. The right rail's projection is read on its own
+ * so the transcript never waits for it. A session that becomes current through the session opener already carries its
+ * history; one that became current another way (the restored session at launch) reads it here. A change of the
+ * session's record (Agent, model, title) is not a reason to load again.
  */
 export function useSessionSurfaceBootstrap(shellReady: boolean): void {
   const currentProjectId = useProjectStore((state) => state.currentProject?.projectId ?? null);
@@ -66,38 +53,24 @@ export function useSessionSurfaceBootstrap(shellReady: boolean): void {
         useConversationStore.getState().setReasoningSummaries(workflow?.reasoningSummaries ?? []);
       })
       .catch(() => undefined);
-    const evidence = electronAPI.evidence
-      .getChain()
-      .then((result) => result.events as ActionEvent[])
-      .catch(() => [] as ActionEvent[]);
+    void loadSessionTrace(sessionId);
 
     const conversation = useConversationStore.getState();
-    if (conversation.surfaceSessionId === sessionId || conversation.historyLoadingSessionId === sessionId) {
-      void evidence.then((events) => {
-        if (live()) applyEvidence(events);
-      });
-    } else {
+    if (conversation.surfaceSessionId !== sessionId && conversation.historyLoadingSessionId !== sessionId) {
       conversation.setHistoryLoadingSessionId(sessionId);
-      void (async () => {
-        const [historyResult, events, traceResult] = await Promise.all([
-          electronAPI.conversation
-            .getHistory(sessionId)
-            .catch(() => ({ messages: [], branchState: null, planReview: null })),
-          evidence,
-          electronAPI.trace.getProjection(sessionId).catch(() => ({ presentation: null })),
-        ]);
-        if (!reads.isLatest('surface', read)) return;
-        useConversationStore.getState().setHistoryLoadingSessionId(null);
-        applyEvidence(events);
-        hydrateLoadedSessionSurface({
-          sessionId,
-          messages: historyResult.messages,
-          branchState: historyResult.branchState ?? null,
-          planReview: historyResult.planReview ?? null,
-          tracePresentation: traceResult.presentation ?? null,
-          applyTrace: true,
+      void electronAPI.conversation
+        .getHistory(sessionId)
+        .catch(() => ({ messages: [], branchState: null, planReview: null }))
+        .then((historyResult) => {
+          if (!reads.isLatest('surface', read)) return;
+          useConversationStore.getState().setHistoryLoadingSessionId(null);
+          hydrateLoadedSessionSurface({
+            sessionId,
+            messages: historyResult.messages,
+            branchState: historyResult.branchState ?? null,
+            planReview: historyResult.planReview ?? null,
+          });
         });
-      })();
     }
     return () => {
       reads.forget('surface');

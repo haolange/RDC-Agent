@@ -16,7 +16,6 @@ import { resolveCompactionPercentForProject } from '../agent-runtime/context/com
 import { loadProviderSurface } from '../provider-catalog/ProviderCatalogRegistry';
 import { resolveAgentRouteCapability } from '../agent-runtime/capabilities/RouteCapabilityResolver';
 import { conversationHistoryStore, projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
-import { traceService } from '../agent-trace/TraceService';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
 import {
   createDefaultBranchState,
@@ -743,7 +742,6 @@ async function startCommittedTurn(
     branchState: committed.branchState ?? null,
     executionTransition: { action: 'none' },
     runUpdate: committedTurnRun,
-    tracePresentation: projected.tracePresentation,
     errorViewModel: null,
     preparedContext: preparedTurn.summary,
   };
@@ -757,7 +755,6 @@ async function projectCommittedTurn(
 ): Promise<{
   workingSession: SessionRecord | null;
   visibleMessages: ConversationMessage[];
-  tracePresentation: ConversationTurnResult['tracePresentation'];
 }> {
   const { conversationAgentId, output } = turn;
   const { turnId } = turn.turnIds;
@@ -774,11 +771,6 @@ async function projectCommittedTurn(
           branchState,
         )
       : [userMessage, ...(continuationNotice ? [continuationNotice] : []), assistantDraftMessage];
-  const traceSessionId = workingSession?.sessionId ?? output.ephemeralTraceSessionId(turnId);
-  let tracePresentation = await traceService.buildConversationPresentation(traceSessionId, [
-    userMessage,
-    assistantDraftMessage,
-  ]);
   if (cancelAfterCommit) {
     assistantDraftMessage.status = 'stopped';
     assistantDraftMessage.updatedAt = nowMs();
@@ -796,22 +788,10 @@ async function projectCommittedTurn(
             branchState,
           )
         : [userMessage, assistantDraftMessage];
-    tracePresentation = await traceService.buildConversationPresentation(traceSessionId, [
-      userMessage,
-      assistantDraftMessage,
-    ]);
   }
-  // The turn-start projection is published by output.publishConversationTrace below: for a
-  // persisted session it resolves the full traceService.getSession projection (including the
-  // buildRightPanel progress/artifacts/context payload). Publishing the lightweight
-  // conversation-only presentation here first would overwrite the previous turn's full
-  // projection and blank the right-rail sections until the full projection arrives.
-  output.publishConversationTrace(
-    traceSessionId,
-    [userMessage, assistantDraftMessage],
-    workingSession?.sessionId ?? null,
-  );
-  return { workingSession, visibleMessages, tracePresentation };
+  // The right rail follows the session's one projection, pushed once the turn's messages are in place.
+  output.publishTraceProjection(workingSession?.sessionId ?? null);
+  return { workingSession, visibleMessages };
 }
 
 /** The credential lease passes to the running turn, which completes in the background. */

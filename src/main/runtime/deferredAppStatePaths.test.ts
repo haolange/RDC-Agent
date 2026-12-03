@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HookEngine } from '../hooks/HookEngine';
 import { McpTrustService } from '../settings/settings-core/McpTrustService';
 import { RequestSnapshotStore } from '../agent-runtime/prompt/RequestSnapshotStore';
-import { TraceService } from '../agent-trace/TraceService';
 import { appPathService } from './AppPathService';
 
 const roots: string[] = [];
@@ -22,13 +21,11 @@ describe('app state paths after startup', () => {
     const hooks = new HookEngine();
     const mcp = new McpTrustService();
     const snapshots = new RequestSnapshotStore();
-    const trace = new TraceService();
     expect(getPaths).not.toHaveBeenCalled();
     getPaths.mockReturnValue({
       ...appPathService.getAppStatePaths(),
       appStateRoot: root,
       llmCallsPath: path.join(root, 'llm-calls'),
-      tracesPath: path.join(root, 'traces'),
     });
     const userHooks = path.join(root, 'hooks');
     fs.mkdirSync(userHooks);
@@ -51,7 +48,5 @@ describe('app state paths after startup', () => {
       }),
     ).toBe(false);
     expect(snapshots.list('session')).toEqual([]);
-    expect(trace.getRun('missing')).toBeNull();
-    expect(fs.existsSync(path.join(root, 'traces', 'runs'))).toBe(true);
   });
 });

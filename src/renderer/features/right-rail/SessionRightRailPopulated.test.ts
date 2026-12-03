@@ -4,13 +4,14 @@ import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionDeviceStore } from '../../stores/sessionDeviceStore';
 import { SessionRightRail } from './SessionRightRail';
-import type { AgentRunPresentation } from '@shared/types/agenticTrace';
+import type { SessionTracePresentation } from '@shared/types/trace';
 import type { CaptureReplayState } from '@shared/types/captureReplay';
 import type { InvestigationArtifactRow } from '@shared/types/trace';
 import type { InvestigationReadIpcResult, InvestigationReadRequest } from '@shared/types/renderdocInvestigation';
 
 const state = vi.hoisted(() => ({
-  tracePresentation: null as AgentRunPresentation | null,
+  tracePresentation: null as SessionTracePresentation | null,
+  traceLoad: { status: 'ready' } as import('../../stores/workflowStore').TraceLoad,
   replay: null as CaptureReplayState | null,
   previewUrl: null as string | null,
   reload: vi.fn(),
@@ -71,15 +72,11 @@ const artifact: InvestigationArtifactRow = {
   worldStateId: 'baseline',
   degraded: false,
 };
-function presentation(): AgentRunPresentation {
+function presentation(): SessionTracePresentation {
   return {
     projectId: 'project',
     sessionId: 'session',
-    activeBranchId: 'branch',
-    profileId: 'general',
     updatedAt: '2026-09-22T00:00:00Z',
-    runs: [],
-    rawAuditRefs: [],
     rightPanel: {
       tasks: [],
       artifacts: { rows: [artifact], totalCount: 1, storeDegraded: false },

@@ -17,7 +17,6 @@ vi.mock('../runtime/AppPathService', () => {
     projectsPath: path.join(appStateRoot, 'projects'),
     sessionsPath: path.join(appStateRoot, 'sessions'),
     tasksPath: path.join(appStateRoot, 'tasks'),
-    tracesPath: path.join(appStateRoot, 'traces'),
     llmCallsPath: path.join(appStateRoot, 'llm-calls'),
     secretsPath: path.join(tempRoot, 'secrets'),
     logsPath: path.join(tempRoot, 'logs'),

@@ -56,9 +56,8 @@ function runTurn(
         events.push(event);
       },
       publishRunStatus: vi.fn(),
-      publishConversationTrace: vi.fn(),
+      publishTraceProjection: vi.fn(),
       assertTerminalContextOwnership: vi.fn(),
-      ephemeralTraceSessionId: (turnId) => `conversation-${turnId}`,
     },
     turns: { registerActiveTurn: vi.fn(), clearActiveTurn: vi.fn() },
   };

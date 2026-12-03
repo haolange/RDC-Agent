@@ -2,7 +2,7 @@ import { createSessionTaskStore } from '../agent-runtime/tasks/sessionTaskStore'
 import { TaskRegistry } from '../agent-runtime/tasks/TaskRegistry';
 import { rdcSessionService } from '../rdc/RdcSessionService';
 import { listSessionArtifactSources } from '../reports/SessionArtifactSource';
-import { conversationHistoryStore, projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
+import { projectWorkspaceStore } from '../sessions/store/sessionStores';
 import { requestSnapshotStore } from '../agent-runtime/prompt';
 import { mapRightRailInvestigationArtifacts } from './rightRailInvestigationArtifacts';
 import { collectSessionTaskContextResources } from './rightRailTaskContextResources';
@@ -13,72 +13,43 @@ import {
   mapRightRailTasks,
 } from './rightRailProjectionMappers';
 import type { RightPanelViewModel } from '@shared/types/trace';
-import type { RunSummary } from '@shared/types/session';
-import type { ActionEvent } from '@shared/types/evidence';
-
-const emptyRightPanel = (sessionId: string): RightPanelViewModel => ({
-  tasks: [],
-  artifacts: { rows: [], totalCount: 0, storeDegraded: false },
-  outputs: { current: [], previous: [] },
-  context: {
-    task: {
-      projectId: '',
-      projectName: '',
-      sessionId,
-      sessionTitle: '',
-      workingDirectory: '',
-      configurationPhase: 'next_turn',
-      agentProfile: '',
-      resources: [],
-    },
-    rdc: {
-      capture: null,
-      availableCaptures: [],
-      runtime: {},
-      diagnostics: [],
-    },
-  },
-});
+import type { RunSummary, SessionRecord } from '@shared/types/session';
+import type { ConversationMessage } from '@shared/types/conversation';
 
 export class RightRailProjectionService {
+  /** Builds from the sources the caller already read; only rail-specific stores are read here. */
   async build(input: {
-    sessionId: string;
+    session: SessionRecord;
     branchId: string;
     runs: RunSummary[];
-    events: ActionEvent[];
-    profileId?: string;
+    conversations: ConversationMessage[];
   }): Promise<RightPanelViewModel> {
-    const session = sessionRecordStore.readSession(input.sessionId);
-    if (!session) return emptyRightPanel(input.sessionId);
-
-    const taskRegistry = new TaskRegistry(createSessionTaskStore(input.sessionId));
-    const [sources, taskSnapshot, conversations, promptSegments, artifacts] = await Promise.all([
-      listSessionArtifactSources(input.sessionId),
+    const { session } = input;
+    const sessionId = session.sessionId;
+    const taskRegistry = new TaskRegistry(createSessionTaskStore(sessionId));
+    const [sources, taskSnapshot, promptSegments, artifacts] = await Promise.all([
+      listSessionArtifactSources(sessionId),
       taskRegistry.reconcileInterruptedExecutions().then(() => taskRegistry.readConsistentSnapshot()),
-      Promise.resolve(conversationHistoryStore.readConversationHistory(input.sessionId)),
       Promise.resolve()
-        .then(() => requestSnapshotStore.listPromptSegments(input.sessionId))
+        .then(() => requestSnapshotStore.listPromptSegments(sessionId))
         .catch(() => []),
-      Promise.resolve().then(() => mapRightRailInvestigationArtifacts(input.sessionId)),
+      Promise.resolve().then(() => mapRightRailInvestigationArtifacts(sessionId)),
     ]);
     const project = projectWorkspaceStore.getProjectById(session.projectId);
     const openedCapture = rdcSessionService.snapshotOpenedCaptureForSession({
       projectId: session.projectId,
-      sessionId: input.sessionId,
+      sessionId,
     });
-    const contextSnapshot = rdcSessionService.snapshotContextForSession({
-      projectId: session.projectId,
-      sessionId: input.sessionId,
-    });
-    const tasks = mapRightRailTasks(input.sessionId, input.branchId, taskSnapshot.tasks, taskSnapshot.executions);
+    const contextSnapshot = rdcSessionService.snapshotContextForSession({ projectId: session.projectId, sessionId });
+    const tasks = mapRightRailTasks(sessionId, input.branchId, taskSnapshot.tasks, taskSnapshot.executions);
     const outputs = mapRightRailOutputs({
-      sessionId: input.sessionId,
+      sessionId,
       branchId: input.branchId,
       sources,
       runs: input.runs,
     });
     const taskResources = collectSessionTaskContextResources({
-      messages: conversations,
+      messages: input.conversations,
       promptSegments,
       projectRoot: project?.rootPath,
     });
@@ -86,7 +57,6 @@ export class RightRailProjectionService {
       session,
       project,
       runs: input.runs,
-      profileId: input.profileId,
       attachments: sources,
       resources: taskResources,
     });

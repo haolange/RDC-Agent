@@ -11,14 +11,21 @@ export function FailureAlert({
   reason,
   contextKey,
   className,
+  onRetry,
 }: {
   reason?: unknown;
   contextKey: TranslationKey;
   className?: string;
+  /** A recovery that acts on the cause, e.g. reading again. */
+  onRetry?: () => void;
 }) {
   const { t } = useI18n();
   return (
-    <InlineError className={className} detail={reason === undefined ? undefined : errorDetail(reason)}>
+    <InlineError
+      className={className}
+      detail={reason === undefined ? undefined : errorDetail(reason)}
+      onRetry={onRetry}
+    >
       {humanizeError(reason, t, contextKey)}
     </InlineError>
   );

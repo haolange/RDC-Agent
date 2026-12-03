@@ -574,7 +574,6 @@ export interface ConversationTurnResult {
   branchState?: ConversationBranchState | null;
   executionTransition: ConversationExecutionTransition;
   runUpdate?: RunSummary | null;
-  tracePresentation?: import('./agenticTrace').AgentRunPresentation | null;
   uiHints?: ConversationUiHints;
   errorViewModel?: ConversationErrorViewModel | null;
   preparedContext: PreparedTurnContextSummary;

@@ -1,11 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { generateEventId, generateRunId, generateShortId, nowMs, sanitizeToken } from '@shared/utils/id';
+import { generateRunId, generateShortId, nowMs, sanitizeToken } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
-import { ActionEventSchema } from '@shared/types/evidence';
-import { appendJsonl, assertNoJsonlDiagnostics, readJsonl } from '../../runtime/jsonl';
 import { toPersistedRun } from '../run/runRecord/runRecordSchema';
-import { appPathService } from '../../runtime/AppPathService';
 import {
   readPersistedRun as loadPersistedRun,
   toRunSummary,
@@ -15,7 +12,6 @@ import { renameWithRetrySync } from '../../platform/fileRename';
 import { SessionRecordSchema, toSessionAttachmentManifest } from './storageSchema';
 import { reconcileProjectSessionTitles } from './sessionRecordReconcile';
 import { sessionRevisions } from './SessionRevisionRegistry';
-import type { ActionEvent } from '@shared/types/evidence';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
 import type {
@@ -92,8 +88,7 @@ export class SessionRecordStore {
     const location = this.findSessionLocation(sessionId);
     if (!location) return;
 
-    const runIds = this.listRuns(sessionId).map((run) => run.runId);
-    this.removeSessionSideChannels(sessionId, runIds);
+    this.removeSessionSideChannels(sessionId);
 
     if (fs.existsSync(location.sessionPath)) {
       fs.rmSync(location.sessionPath, { recursive: true, force: true });
@@ -119,26 +114,8 @@ export class SessionRecordStore {
     }
   }
 
-  private removeSessionSideChannels(sessionId: string, runIds: string[]): void {
-    const paths = appPathService.getAppStatePaths();
+  private removeSessionSideChannels(sessionId: string): void {
     for (const channel of this.sideChannels) channel.removeSession(sessionId);
-
-    const tracesRunsDir = path.join(paths.tracesPath, 'runs');
-    const tracesEventsDir = path.join(paths.tracesPath, 'events');
-    for (const runId of runIds) {
-      const safeRunId = runId.replace(/[^\w.-]/g, '_');
-      for (const filePath of [
-        path.join(tracesRunsDir, `${safeRunId}.json`),
-        path.join(tracesRunsDir, `${runId}.json`),
-        path.join(tracesEventsDir, `${safeRunId}.jsonl`),
-        path.join(tracesEventsDir, `${runId}.jsonl`),
-        path.join(tracesEventsDir, `${safeRunId}.seq.lock`),
-      ]) {
-        if (fs.existsSync(filePath)) {
-          fs.rmSync(filePath, { force: true });
-        }
-      }
-    }
   }
 
   listSessions(projectId: string): SessionRecord[] {
@@ -602,14 +579,6 @@ export class SessionRecordStore {
     });
   }
 
-  getActionChainPath(sessionId: string): string {
-    const location = this.findSessionLocation(sessionId);
-    if (!location) {
-      throw new Error(`Session not found for action chain: ${sessionId}`);
-    }
-    return path.join(location.sessionPath, 'action_chain.jsonl');
-  }
-
   getSessionAttachmentsDir(sessionId: string): string {
     const location = this.findSessionLocation(sessionId);
     if (!location) {
@@ -626,43 +595,6 @@ export class SessionRecordStore {
       throw new Error(`Session not found for attachment manifest: ${sessionId}`);
     }
     return path.join(location.sessionPath, 'attachments.json');
-  }
-
-  async appendActionEvent(sessionId: string, event: ActionEvent): Promise<void> {
-    appendJsonl(this.getActionChainPath(sessionId), event);
-    this.updateSession(sessionId, {});
-  }
-
-  async readActionChain(sessionId: string): Promise<ActionEvent[]> {
-    const actionChainPath = this.getActionChainPath(sessionId);
-    const result = readJsonl(actionChainPath, ActionEventSchema.parse);
-    assertNoJsonlDiagnostics(actionChainPath, result.diagnostics);
-    return result.records;
-  }
-
-  createActionEvent(input: {
-    runId: string;
-    sessionId: string;
-    agentId: string;
-    eventType: ActionEvent['event_type'];
-    status: ActionEvent['status'];
-    payload: Record<string, unknown>;
-    turnId?: string;
-    refs?: string[];
-  }): ActionEvent {
-    return {
-      event_id: generateEventId('evt'),
-      turn_id: input.turnId,
-      ts_ms: nowMs(),
-      run_id: input.runId,
-      session_id: input.sessionId,
-      agent_id: input.agentId,
-      event_type: input.eventType,
-      status: input.status,
-      duration_ms: 0,
-      refs: input.refs || [],
-      payload: input.payload,
-    };
   }
 
   writeRunFiles(run: PersistedRunRecord): void {

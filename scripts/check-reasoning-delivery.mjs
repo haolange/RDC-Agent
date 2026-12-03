@@ -190,8 +190,6 @@ assert(
 );
 
 const resolverSource = fs.readFileSync('src/main/agent-runtime/capabilities/RouteCapabilityResolver.ts', 'utf8');
-const traceServiceSource = fs.readFileSync('src/main/agent-trace/TraceService.ts', 'utf8');
-const traceEmitterSource = fs.readFileSync('src/main/agent-trace/TraceEventEmitter.ts', 'utf8');
 const conversationServiceSource = fs.readFileSync('src/main/conversation/ConversationService.ts', 'utf8');
 const conversationTurnRunnerSource = fs.readFileSync('src/main/conversation/ConversationTurnRunner.ts', 'utf8');
 const conversationCanonicalSources = `${conversationServiceSource}\n${conversationTurnRunnerSource}`;
@@ -209,22 +207,6 @@ assert(
 assert(
   !resolverSource.includes('api-docs.deepseek.com'),
   'Reasoning evidence URLs belong to strict manifests, not TypeScript.',
-);
-assert(
-  !traceServiceSource.includes('emitThoughtFromText'),
-  'Conversation text must never be synthesized into trace thinking.',
-);
-assert(
-  !traceEmitterSource.includes("event.type === 'assistant.completed'"),
-  'assistant.completed text must not create thought nodes.',
-);
-assert(
-  !traceEmitterSource.includes("event.type === 'message_end'"),
-  'core message_end text must not create thought nodes.',
-);
-assert(
-  !traceEmitterSource.includes('synthesizeFromConversation'),
-  'Conversation-wide thought synthesis must remain removed.',
 );
 assert(
   !/event\.type === 'tool\.started'[\s\S]{0,240}beginAssistantContentLoop\(\)/u.test(conversationCanonicalSources),

@@ -11,7 +11,7 @@ const activateSession = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../stores/conversationStore', () => ({
   useConversationStore: {
-    getState: () => ({ setTimeline: vi.fn(), historyLoadingSessionId: null, setHistoryLoadingSessionId: vi.fn() }),
+    getState: () => ({ historyLoadingSessionId: null, setHistoryLoadingSessionId: vi.fn() }),
   },
 }));
 vi.mock('../../../stores/projectStore', () => ({

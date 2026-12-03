@@ -110,6 +110,7 @@ export const zhControl = {
   'control.rightRail.outputs.more': '更多',
   'control.rightRail.outputs.missing': '缺失',
   'control.rightRail.inspector': '会话检查器',
+  'control.rightRail.loading': '正在读取会话检查器',
   'control.rightRail.locateTask': '在工作过程中定位',
   'control.rightRail.capture.controls': '抓帧控制',
   'control.rightRail.capture.choose': '选择抓帧',

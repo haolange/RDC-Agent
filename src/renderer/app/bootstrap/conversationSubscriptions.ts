@@ -8,38 +8,6 @@ import type { ConversationStreamEvent } from '@shared/types/conversation';
 
 import type { ElectronAPI } from '@shared/types/electron';
 
-export function subscribeToolExecutionComplete(electronAPI: ElectronAPI) {
-  return electronAPI.events.onToolExecutionComplete((trace) => {
-    const conversation = useConversationStore.getState();
-    const message = trace.turnId
-      ? conversation.allConversationMessages.find(
-          (entry) => entry.turnId === trace.turnId && entry.role === 'assistant',
-        )
-      : undefined;
-    const sessionId = message?.sessionId ?? null;
-    if (sessionId && !isActiveSessionEvent(sessionId)) {
-      // Background tool rows stay in the owning session projection via message patches.
-      return;
-    }
-    // Without a resolvable session, only apply when the turn exists on the active transcript.
-    if (!sessionId && trace.turnId) {
-      const onActive = conversation.conversationMessages.some((entry) => entry.turnId === trace.turnId);
-      if (!onActive) return;
-    }
-
-    const lastEntry = conversation.timeline[conversation.timeline.length - 1];
-    if (lastEntry?.id !== trace.traceId) {
-      conversation.addTimelineEntry({
-        id: trace.traceId,
-        type: 'tool_call',
-        content: trace.toolName,
-        toolTrace: trace,
-        timestamp: trace.timestamp,
-      });
-    }
-  });
-}
-
 function resolveMessageSessionId(message: { sessionId?: string | null }): string | null {
   return message.sessionId ?? null;
 }
@@ -88,15 +56,6 @@ export function subscribeConversation(electronAPI: ElectronAPI) {
     }
     if (event.type === 'agent_event') {
       useToolProgressStore.getState().apply(event.event);
-      if (event.event.type === 'diagnostic') {
-        conversation.addTimelineEntry({
-          id: event.event.id,
-          type: 'agent',
-          agentRole: event.event.agentId,
-          content: event.event.payload.message,
-          timestamp: event.event.timestamp,
-        });
-      }
       return;
     }
     conversationEventBatcher.handle(event);

@@ -114,6 +114,7 @@ export const enControl = {
   'control.rightRail.outputs.more': 'More',
   'control.rightRail.outputs.missing': 'Missing',
   'control.rightRail.inspector': 'Session inspector',
+  'control.rightRail.loading': 'Reading the session inspector',
   'control.rightRail.locateTask': 'Locate in Work Process',
   'control.rightRail.capture.controls': 'Capture controls',
   'control.rightRail.capture.choose': 'Choose capture',

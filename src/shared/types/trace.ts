@@ -5,21 +5,13 @@ import type {
   InvestigationRecordType,
 } from './renderdocInvestigation';
 import type { ConversationTaskStatus, TaskDisplayState } from './conversation';
+import type { SessionScope } from './session';
 import type {
   TaskDependencyWait,
   TaskExecutionDispatch,
   TaskExecutionPreparation,
   TaskExecutionStatus,
 } from './taskExecution';
-
-export interface RawAuditRef {
-  id: string;
-  label: string;
-  eventId?: string;
-  runId?: string;
-  sessionId?: string;
-  ref?: string;
-}
 
 /** Facts from a Task's current execution record, shown beside the Task; never inferred from text. */
 export interface TaskExecutionFacts {
@@ -197,15 +189,21 @@ export interface RightPanelViewModel {
   context: ContextPanelViewModel;
 }
 
-export interface BranchNavigatorViewModel {
-  activeBranchId: string;
-  branchIndex: number;
-  branchCount: number;
-  branches: RequestBranch[];
+/** What a session's right rail shows: one projection, pulled when the session opens and pushed when a source changes. */
+export interface SessionTracePresentation {
+  projectId: string;
+  sessionId: string;
+  /** The newest change among the projection's sources, so an unchanged rebuild compares equal. */
+  updatedAt: string;
+  rightPanel: RightPanelViewModel;
 }
 
 export interface TraceSessionResult {
-  presentation: import('./agenticTrace').AgentRunPresentation;
+  presentation: SessionTracePresentation;
+}
+
+export interface TraceProjectionChangedPayload extends SessionScope {
+  presentation: SessionTracePresentation;
 }
 
 /** Read-only pages of the same current Investigation selection used by the rail. */
