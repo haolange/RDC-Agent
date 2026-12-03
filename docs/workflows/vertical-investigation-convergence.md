@@ -401,7 +401,7 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 |---|---|---|
 | 一、结论写法与审查分档 | 待用户确认（审查判据改为范围匹配并给出收窄路径，合格因果实验的定义收为单一出处；调查系统测试、指令成本对照与门禁通过） | 阻塞（B 的 M1 已定位绘制，缺可逆实验和最终独立核验）；C 缺发白会话的完整审查材料 |
 | 二、请求组装与缓存的测量 | 待用户确认（脚本与交接单 A 已交付） | 待执行（交接单 A） |
-| 二、缓存与上下文修复 | 执行中：缓存亲和与 instructions 冻结已完成；上下文缩减等交接单 A 的占比数据 | 阻塞（B 的 M1 仅交付部分，缺逐请求用量数据用于整轮比较） |
+| 二、缓存与上下文修复 | 待用户确认（缓存亲和与 instructions 冻结；回放重建不再改写 PromptPlan；带委派 Capsule 的子 Agent 首个请求起工具表固定；已结束回合的图片落盘为引用、后续请求不再重发 base64；读图回执连同原图随委派闭包授予；历史压缩移出流式路径；流式 Markdown 只重解析尾块；Composer 光环改为合成器旋转。单测、门禁与构建通过） | 待执行（交接单 A 复测追问命中率与 Verifier 首个请求的未命中量；Electron 实机核对发送后拖窗与滚动不再顿挫） |
 | 三、计划、方法文本与 Agent 配置 | 待用户确认 | 阻塞（B 的 M1 计划正文已检查，未完成实验与最终核验；M2、M3 待执行） |
 | 三种 Mission 的调查与交付收敛 | 待用户确认。General 与 Generator 按证据选实验，Verifier 核对当前版本的因果证据。Analyzer 与 Optimizer 已作静态核对。 | 上轮 Auto 以 completed 交付单标记回放因果与报告。上轮 Default 在旧计划上限处以 partial 交付联合效果和未决项。两轮均恢复入口现场。本轮验证见下表。 |
 | 四、Agent 模型设置 | 待用户确认（Browser QA 走通默认模型、逐项回落、内置更新对比与旧覆盖删除） | 待用户确认（按本轮要求保存 GPT-6.1 Terra Medium，实际规划及执行已核对） |
@@ -431,7 +431,7 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | instructions：core 四份文本、文件工具路由、Agent 正文、项目指令、预载 Skill、Skill 目录、工具能力表 | `PromptPlanBuilder.build` 中 `# Runtime Facts` 之前的各段，回合开始时冻结 | 不变 |
 | instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`RdcTurnBindings.ts` 的 `freezeRdcTurnBinding` | 不变 |
 | instructions：`runtime:permission` | `RuntimePermissionContext.ts` 的 `appendRuntimePermissionContext`，每次请求追加在末尾 | 用户切换权限挡位时变 |
-| input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
+| input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`）；回合结束时图片换成指向已存像素的引用文本（`ContextImageReferences.ts` 的 `externalizeContextImages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
 | input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`），不落盘 | 只影响当次请求的末尾 |
 
 一个回合内，instructions 与 tools 在上表列出的少数事件之外逐字节不变。跨回合时 PromptPlan 重建，tool-loop 内的 reasoning 项从 journal 丢弃（`SessionContextJournal.ts` 的 `canonicalizeTerminalContextMessages` 与 `sanitizeContinuationForJournal`），新回合的历史从上一回合第一条带工具调用的助手消息起与前一请求不同。

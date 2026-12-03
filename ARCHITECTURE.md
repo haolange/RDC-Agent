@@ -224,6 +224,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 
 - **图像预览单通道**：工具图只经 session `image-previews` + `conversation:getToolImagePreview`（Zod + active-session gate）交给 renderer；大 base64 不进入 `resultPreview`。
   - 模型侧把 tool-result 图桥成紧随的 user image part，不静默丢图。卸货的原图写入受控 image artifact，JSON 清单只引用其 URI/hash，不把 base64 当文本 artifact 写入。
+  - 回合内图片原生发送；回合结束写入 journal 时换成指向已存像素的引用，之后的回合按需 `artifact_read`，journal 与后续请求不带 base64。工具图按产生它的回执引用与授予，回执连带它列出的图像（含区域读取的原图）。
   - 用户附件缩略图走 `conversation:getAttachmentPreview`：staging 预览无 session；已提交附件必须带 `sessionId` 并通过 active-session gate。
 - **回答正文里的媒体**只走两条受控通道，renderer 都换成 `blob:` 显示：
   - `conversation:resolveMedia`：当前会话的 `session://` 产物、附件与项目根内文件；realpath 不出根，按字节嗅探图片与 mp4/webm。
