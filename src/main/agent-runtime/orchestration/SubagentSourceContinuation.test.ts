@@ -139,6 +139,53 @@ it.each(['wait', 'background'] as const)(
   },
 );
 
+it('returns a tool image cited without its read to the parent with the way to correct it', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-unreceipted-image-'));
+  const originalUserData = process.env.RDC_AGENT_USER_DATA;
+  process.env.RDC_AGENT_USER_DATA = root;
+  try {
+    const projectRoot = path.join(root, 'project');
+    fs.mkdirSync(projectRoot);
+    const project = await projectWorkspaceStore.createProject(projectRoot);
+    const sessionId = sessionRecordStore.createSession(project.projectId).sessionId;
+    const image = `session://tool-outputs/image-${'a'.repeat(64)}.png`;
+    const sendProfileMessage = vi.fn(async () => 'must not start');
+    const runner = wireSubagentRunner({
+      sendProfileMessage,
+      systemPromptForAgent: () => 'Review',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const tool = runner.createSubagentTools('general', sessionId)[0]!;
+    const response = await tool.execute('unreceipted-image', {
+      goal: 'Check the crop',
+      task: 'Review',
+      scope: 'fixture',
+      acceptedFacts: [],
+      hypotheses: [],
+      challengeRefs: [],
+      negativePaths: [],
+      inputArtifactRefs: [image],
+      requiredSkillIds: [],
+      stopConditions: [],
+      outputRequirements: 'Review',
+      budget: {},
+      profile: 'general',
+      mode: 'wait',
+    });
+    expect(response.isError).toBe(true);
+    expect(response.details).toMatchObject({ errorCode: 'ARTIFACT_IMAGE_RECEIPT_MISSING' });
+    expect(JSON.parse((response.content[0] as { text: string }).text)).toMatchObject({
+      error: 'ARTIFACT_IMAGE_RECEIPT_MISSING',
+      summary: expect.stringContaining("Cite the read's Evidence ref"),
+    });
+    expect(sendProfileMessage).not.toHaveBeenCalled();
+  } finally {
+    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
+    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it('does not promote a child exception into a trusted source-grant failure', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-child-source-error-'));
   const originalUserData = process.env.RDC_AGENT_USER_DATA;

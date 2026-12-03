@@ -55,6 +55,7 @@ const DelegationTraceHeaderSchema: ZodType<DelegationTraceHeader> = z
     task: z.string(),
     taskLength: z.number(),
     taskAvailable: z.boolean(),
+    taskUnavailableReason: z.string().optional(),
     invocationAvailable: z.boolean(),
     profile: z.string(),
     preparedRoute: z.object({ providerId: z.string(), modelId: z.string(), reasoningLevel: z.string() }).optional(),
@@ -341,6 +342,7 @@ export const delegationTraceStore = {
       taskLength: text.length,
       sentPromptAvailable: writeBody(target, 'sent_prompt', safeText(sentPrompt)),
       taskAvailable,
+      ...(taskAvailable ? {} : { taskUnavailableReason: 'DELEGATION_CONTENT_LIMIT_EXCEEDED' }),
       revision: record.header.revision + 1,
     };
     saveHeader(target, record.header, sessionId);

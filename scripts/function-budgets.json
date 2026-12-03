@@ -35,11 +35,11 @@
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
       "lines": 401,
-      "complexity": 100
+      "complexity": 99
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 276,
-      "complexity": 85
+      "lines": 267,
+      "complexity": 81
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
       "lines": 156,

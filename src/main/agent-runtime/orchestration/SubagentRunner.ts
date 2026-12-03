@@ -372,7 +372,7 @@ export class SubagentRunner implements SubagentToolHost {
           closureNote = granted.note;
           releaseArtifacts = grantDelegatedArtifactAccess(subagentSessionId, input.parentSessionId, granted.refs);
         } catch (error) {
-          if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_NOT_FOUND') {
+          if (error instanceof SessionArtifactError) {
             sourceFailure = { code: error.code, message: error.message };
           }
           throw error;

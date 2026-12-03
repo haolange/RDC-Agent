@@ -98,7 +98,8 @@ export function SubagentRowBody({
           {t('chat.subagentConfigurationFailed')}
         </InlineError>
       ) : null}
-      {!headerLoading && !header && status === 'failed' && row.resultPreview ? (
+      {/* A delegation refused before the child received its task shows why; one that started shows its process. */}
+      {!headerLoading && !header?.taskAvailable && status === 'failed' && row.resultPreview ? (
         <InlineError detail={row.resultPreview}>{t('chat.subagentFailedSummary')}</InlineError>
       ) : null}
       <div className="work-process-subagent-task" aria-label={t('chat.subagentTask')}>
@@ -115,7 +116,7 @@ export function SubagentRowBody({
           open={expanded}
           available={!!header?.taskAvailable}
         />
-        {!headerLoading && header && !header.taskAvailable ? (
+        {!headerLoading && header?.taskUnavailableReason ? (
           <span className="work-process-subagent-note">{t('chat.subagentContentUnavailable')}</span>
         ) : null}
       </div>
