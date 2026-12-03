@@ -5,9 +5,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { investigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
 import { MarkdownSourceProvider } from '../../patterns/Markdown/markdownSources';
+import { InvestigationReportView } from '../../patterns/investigation/InvestigationReportView';
 import { RightRailArtifactList } from './RightRailArtifactList';
 import { RightRailContext } from './RightRailContext';
 import type { InvestigationArtifactRow, InvestigationListPage, TaskContextPanelViewModel } from '@shared/types/trace';
+import type {
+  ClaimRecord,
+  ExperimentRecord,
+  InvestigationReadIpcResult,
+  InvestigationReport,
+} from '@shared/types/renderdocInvestigation';
 const data = vi.hoisted(() => ({ sessionId: 'session', list: vi.fn(), read: vi.fn(), copy: vi.fn(), open: vi.fn() }));
 vi.mock('../../stores/projectStore', () => ({
   useProjectStore: (select: (state: unknown) => unknown) =>
@@ -55,6 +62,13 @@ const click = async (element: Element | null | undefined) => {
 };
 const named = (scope: ParentNode, text: string) =>
   [...scope.querySelectorAll('button')].find((el) => el.textContent === text);
+/** The preview's one diagnostics entry: the header's ⋯ menu, then its copy item. Returns the menu trigger. */
+const copyPreviewDiagnostics = async (preview: Element) => {
+  const trigger = preview.querySelector('[data-testid="investigation-preview-diagnostics-menu"]');
+  await click(trigger);
+  await click(document.querySelector('[data-testid="investigation-preview-diagnostics"]'));
+  return trigger;
+};
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   data.sessionId = 'session';
@@ -90,6 +104,9 @@ it('opens the exact report linked in a reply through the session reader and refu
   await click(links[0]);
   expect(data.read).toHaveBeenCalledWith({ sessionId: 'owner', artifactId: 'current-report', expectedHash: hash });
   expect(document.querySelector('[data-testid="investigation-preview-integrity"]')).not.toBeNull();
+  await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  expect(document.activeElement).toBe(host.querySelector('a'));
+  await click(host.querySelector('a'));
   await act(async () => root.render(answer('new-session')));
   expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
 });
@@ -138,10 +155,10 @@ it('pages beyond fifty, opens nested preview, copies full ID and closes only the
   const integrity = preview.querySelector('[data-testid="investigation-preview-integrity"]')!;
   expect(integrity.textContent).toContain('control.rightRail.artifacts.preview.integrity.hashMismatch');
   expect(preview.textContent).not.toContain('artifact-0');
-  const copyDiagnostics = preview.querySelector('button[aria-label="app.copyDiagnostics"]');
-  await click(copyDiagnostics);
+  expect(preview.querySelectorAll('[aria-label="app.copyDiagnostics"]')).toHaveLength(0);
+  const trigger = await copyPreviewDiagnostics(preview);
   expect(data.copy).toHaveBeenCalledWith(expect.stringContaining('ID: artifact-0'));
-  expect(copyDiagnostics?.getAttribute('data-copied')).toBe('true');
+  expect(trigger?.getAttribute('data-tooltip')).toBe('app.copied');
   await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
   expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
   expect(document.querySelector('[data-testid="investigation-list"]')).toBe(list);
@@ -217,8 +234,128 @@ it('reports a diagnostics clipboard failure inside preview without reporting suc
   );
   await click(host.querySelector('.right-rail-compact-row'));
   const preview = document.querySelector('[data-testid="investigation-preview"]')!;
-  const copyDiagnostics = preview.querySelector('button[aria-label="app.copyDiagnostics"]');
-  await click(copyDiagnostics);
+  const trigger = await copyPreviewDiagnostics(preview);
   expect(data.copy).toHaveBeenCalledWith(expect.stringContaining('ID: artifact-0'));
-  expect(copyDiagnostics?.getAttribute('data-copied')).toBe('false');
+  expect(trigger?.getAttribute('data-tooltip')).toBe('app.moreActions');
+});
+const cause = (manifestation: string): NonNullable<ClaimRecord['rootCause']> => ({
+  trigger: 'Hair pass binds the shadow atlas',
+  faultLocation: 'Shadow sampler bias',
+  failureMechanism: 'Depth compare without slope bias',
+  propagation: 'Strands self-shadow',
+  manifestation,
+  scope: 'Hair shading',
+  counterfactualEvidence: 'Bias restores the strands',
+});
+const claim = (claimId: string, statement: string, manifestation: string, pass: string): ClaimRecord => ({
+  claimId,
+  claimKind: 'causal_conclusion',
+  statement,
+  epistemic: 'observed',
+  confidence: 'strong',
+  verification: 'replay_counterfactual',
+  worldStateId: 'world',
+  experimentId: null,
+  declaresCounterfactual: false,
+  scope: { capture: 'BlackHair.rdc', pass },
+  rootCause: cause(manifestation),
+});
+const experiment: ExperimentRecord = {
+  experimentId: 'exp-1',
+  hypothesisClaimId: 'claim-a',
+  intervention: { type: 'Raise slope bias', payload: {} },
+  baselineWorldStateId: 'b',
+  variantWorldStateId: 'v',
+  restoredWorldStateId: 'r',
+  controlledVariables: [],
+  changedVariables: ['slopeBias', 'constantBias'],
+  metrics: [],
+  protocol: { kind: 'A-B-A', warmup: 0, noiseThreshold: 0 },
+  result: { summary: 'Strands lit again', accepted: true },
+  rollback: { executed: true, baselineRestored: true, verifyEvidenceIds: [] },
+  status: 'rolled_back',
+};
+const reportRead = (): InvestigationReadIpcResult => ({
+  ok: true,
+  status: 'ready',
+  contentHash: row(0).contentHash,
+  manifest: {
+    artifactId: 'artifact-0',
+    mission: 'debugger',
+    kind: 'report',
+    status: 'ready',
+    title: 'Hair shadow report',
+    summary: 'Shadow bias',
+    contentRef: 'record.json',
+    sourceRefs: [],
+    contentHash: row(0).contentHash,
+    recordType: 'InvestigationReport',
+    createdAt: row(0).createdAt,
+  },
+  record: {
+    title: 'Hair shadow report',
+    mission: 'debugger',
+    summary: 'Missing slope bias darkens the hair.',
+    claimIds: ['claim-a', 'claim-b', 'claim-gone'],
+    evidenceIds: ['ev-hair'],
+    experimentIds: ['exp-1'],
+  },
+  resolvedReport: {
+    claims: [
+      claim('claim-a', 'Front strands go black', 'Black front strands', 'HairForward'),
+      claim('claim-b', 'Back strands band', 'Banded back strands', 'HairDeferred'),
+    ],
+    experiments: [experiment],
+    missing: { claims: 1, experiments: 0 },
+  },
+});
+it('reads a report as one shared mechanism, a comparison and its experiments, with one diagnostics entry', async () => {
+  data.read.mockResolvedValueOnce(reportRead());
+  const render = (rows: InvestigationArtifactRow[]) =>
+    act(async () =>
+      root.render(createElement(RightRailArtifactList, { artifacts: { rows, totalCount: 1, storeDegraded: false } })),
+    );
+  await render([row(0)]);
+  await click(host.querySelector('.right-rail-compact-row'));
+  const preview = document.querySelector('[data-testid="investigation-preview"]')!;
+  const report = preview.querySelector('.investigation-report')!;
+  // The mechanism every claim states alike reads once; the table keeps only what sets each claim apart.
+  expect(report.textContent?.match(/Depth compare without slope bias/g)).toHaveLength(1);
+  const [claims, experiments] = [...report.querySelectorAll('table')];
+  expect([...claims!.querySelectorAll('tbody tr')].map((tr) => tr.textContent)).toEqual([
+    expect.stringContaining('Black front strands'),
+    expect.stringContaining('Banded back strands'),
+  ]);
+  expect(claims!.textContent).not.toContain('Shadow sampler bias');
+  expect(report.textContent).toContain('HairForward · HairDeferred');
+  expect(report.querySelector('[role="note"]')?.textContent).toBe(
+    'control.rightRail.artifacts.preview.report.missingRecords:1',
+  );
+  expect(experiments!.querySelector('tbody tr')?.textContent).toContain('Strands lit again');
+  expect(report.textContent).not.toMatch(/claim-a|exp-1|ev-hair/);
+  // The record and the report it holds leave through the header's one menu.
+  await copyPreviewDiagnostics(preview);
+  expect(data.copy).toHaveBeenCalledWith(expect.stringMatching(/ID: artifact-0[\s\S]*ev-hair[\s\S]*exp-1/));
+  // A projection refresh redraws the row that opened the report; closing still returns focus to its successor.
+  await render([]);
+  await render([row(0)]);
+  await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
+  expect(document.activeElement).toBe(host.querySelector('[data-artifact-id="artifact-0"]'));
+});
+it('reads a single claim as itself, with its root cause in full and no comparison table', async () => {
+  const read = reportRead();
+  const only = read.resolvedReport!.claims[0]!;
+  const report = read.record as InvestigationReport;
+  await act(async () =>
+    root.render(
+      createElement(InvestigationReportView, {
+        report,
+        resolved: { claims: [only], experiments: [], missing: { claims: 0, experiments: 0 } },
+      }),
+    ),
+  );
+  expect(host.querySelector('table')).toBeNull();
+  expect(host.querySelector('.investigation-report-claim')?.textContent).toContain('Shadow sampler bias');
+  expect(host.querySelector('[role="note"]')).toBeNull();
 });

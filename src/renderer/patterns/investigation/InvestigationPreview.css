@@ -36,46 +36,91 @@
   margin-bottom: 0;
 }
 
-.investigation-report-claims {
-  margin: 0;
-  padding-left: var(--space-4);
+.investigation-report h4 {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-semibold);
 }
 
-.investigation-report-claims li {
-  margin-top: var(--space-2);
-  overflow-wrap: anywhere;
+.investigation-report-claim {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.investigation-report-claim h4 {
+  margin: var(--space-1) 0 0;
 }
 
 .investigation-report-claim-tags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin-bottom: var(--space-2);
 }
 
-.investigation-report-tuple {
-  display: grid;
-  gap: var(--space-2);
+.investigation-report-missing {
+  color: var(--token-text-secondary);
 }
 
-.investigation-report-tuple dl {
+.investigation-report-pairs {
   display: grid;
   gap: var(--space-1);
   margin: 0;
 }
 
-.investigation-report-tuple dl div {
+.investigation-report-pairs div {
   display: grid;
-  grid-template-columns: minmax(6rem, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(5rem, 1fr) minmax(0, 3fr);
   gap: var(--space-2);
 }
 
-.investigation-report-tuple dt {
+.investigation-report-pairs dt {
   color: var(--token-text-secondary);
 }
-.investigation-report-tuple dd {
+
+.investigation-report-pairs dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* A comparison reads across; a narrow dialog scrolls the table, never the page. */
+.investigation-report-table-frame {
+  margin-top: var(--space-2);
+  overflow-x: auto;
+  border: 1px solid var(--token-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--token-bg-raised);
+}
+
+.investigation-report-table {
+  width: 100%;
+  min-width: 32rem;
+  border-collapse: collapse;
+  font-size: var(--type-body-size);
+}
+
+.investigation-report-table th,
+.investigation-report-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--token-border-subtle);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.investigation-report-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.investigation-report-table th {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-semibold);
+}
+
+.investigation-report-table .investigation-report-pairs div {
+  grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
 }
 
 .investigation-preview-content .task-dialog-body {

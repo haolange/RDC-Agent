@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { normalizeWebUrl, webHostname } from '@shared/utils/webUrl';
 import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { Icon } from '../../ui/Icon';
 import { ImageViewer } from '../../ui/ImageViewer';
 import { OverflowFade } from '../../ui/OverflowFade';
 import { PlainButton } from '../../ui/PlainButton';
+import { liveFocusTarget } from '../../lib/liveFocusTarget';
 import { FaviconImage } from '../FaviconImage';
 import { useDocumentReader } from '../DocumentReader/documentReaderContext';
 import { InvestigationPreview } from '../investigation/InvestigationPreview';
@@ -97,6 +98,8 @@ const RecordLinkChip: React.FC<{
   label: string;
 }> = ({ href, record, sessionId, label }) => {
   const [opened, setOpened] = useState(false);
+  // The transcript may remount the chip while the record is open; focus returns to whichever chip names it then.
+  const returnFocus = useMemo(() => liveFocusTarget(`a.markdown-local-chip[href="${CSS.escape(href)}"]`), [href]);
   return (
     <>
       <a
@@ -111,7 +114,14 @@ const RecordLinkChip: React.FC<{
         <Icon name="artifact" size={14} />
         <OverflowFade className="markdown-citation-label" text={label} />
       </a>
-      {opened ? <InvestigationPreview sessionId={sessionId} row={record} onClose={() => setOpened(false)} /> : null}
+      {opened ? (
+        <InvestigationPreview
+          sessionId={sessionId}
+          row={record}
+          onClose={() => setOpened(false)}
+          fallbackFocusRef={returnFocus}
+        />
+      ) : null}
     </>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { useProjectStore } from '../../stores/projectStore';
 import { Button } from '../../ui/Button';
@@ -7,6 +7,7 @@ import { TaskDialog } from '../../ui/TaskDialog';
 import { Chevron } from '../../ui/Chevron';
 import { Skeleton } from '../../ui/Skeleton';
 import { RevisionLanes } from '../../lib/revisionLanes';
+import { liveFocusTarget } from '../../lib/liveFocusTarget';
 import { InvestigationPreview } from '../../patterns/investigation/InvestigationPreview';
 import { listInvestigationArtifacts } from '../../services/investigationArtifacts';
 import { useElectronApi } from '../../hooks/useElectronApi';
@@ -35,6 +36,7 @@ function ArtifactRows({
             variant="ghost"
             className="right-rail-compact-row"
             data-tooltip={title}
+            data-artifact-id={row.artifactId}
             onClick={() => select(row)}
           >
             <span className="right-rail-compact-icon" aria-hidden="true">
@@ -62,6 +64,15 @@ function ScopedArtifactList({
   const [all, setAll] = useState(false);
   const api = useElectronApi();
   const [preview, setPreview] = useState<InvestigationArtifactRow | null>(null);
+  // One target per opened preview: a fresh ref each render would re-arm the dialog's focus effect on every refresh.
+  const previewId = preview?.artifactId;
+  const returnFocus = useMemo(
+    () =>
+      previewId === undefined
+        ? undefined
+        : liveFocusTarget(`.right-rail-investigation-list [data-artifact-id="${CSS.escape(previewId)}"]`),
+    [previewId],
+  );
   const [page, setPage] = useState<InvestigationListPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -154,6 +165,7 @@ function ScopedArtifactList({
           sessionId={sessionId}
           row={preview}
           onClose={() => setPreview(null)}
+          fallbackFocusRef={returnFocus}
         />
       )}
     </>

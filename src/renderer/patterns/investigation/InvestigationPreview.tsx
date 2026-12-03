@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type RefObject } from 'react';
 import {
   bareInvestigationHash,
   type InvestigationReadIpcResult,
@@ -9,13 +9,15 @@ import { Badge } from '../../ui/Badge';
 import { Skeleton } from '../../ui/Skeleton';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { InlineError } from '../../ui/InlineError';
-import { CopyDiagnosticsButton } from '../CopyDiagnostics';
+import { CopyDiagnosticsMenu, type DiagnosticFact } from '../CopyDiagnostics';
 import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
 import { readInvestigationArtifact } from '../../services/investigationArtifacts';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { InvestigationReportView } from './InvestigationReportView';
+import { reportDiagnosticFacts } from './investigationReportModel';
 import type { InvestigationArtifactRow } from '@shared/types/trace';
+import type { Translator } from '../../i18n/messages';
 import './InvestigationPreview.css';
 
 type PreviewStatus = 'empty' | 'loading' | 'ready' | 'degraded' | 'error' | 'hash-mismatch';
@@ -28,17 +30,46 @@ const recordText = (record: unknown): string => {
   return typeof text === 'string' ? text.trim() : '';
 };
 
+/** Everything the preview keeps off screen, for its one copy-diagnostics action: the record, then the report it holds. */
+function previewDiagnosticFacts(
+  {
+    row,
+    manifest,
+    status,
+    bareHash,
+    report,
+  }: {
+    row: Pick<InvestigationArtifactRow, 'artifactId'> & Partial<Pick<InvestigationArtifactRow, 'createdAt'>>;
+    manifest: InvestigationReadIpcResult['manifest'];
+    status: PreviewStatus;
+    bareHash: string;
+    report: InvestigationReport | null;
+  },
+  t: Translator,
+): DiagnosticFact[] {
+  return [
+    { label: 'ID', value: row.artifactId },
+    { label: t('control.rightRail.artifacts.preview.hash'), value: bareHash ? `sha256:${bareHash}` : null },
+    { label: t('control.rightRail.artifacts.preview.version'), value: manifest?.createdAt ?? row.createdAt },
+    { label: t('control.rightRail.artifacts.preview.stateLabel'), value: status },
+    { label: t('control.rightRail.artifacts.preview.supersedes'), value: manifest?.supersedes },
+    ...(report ? reportDiagnosticFacts(report, t) : []),
+  ];
+}
+
 /**
  * An investigation record opens on its content: the report, or the record's own statement. A record that failed its
- * integrity check says so first and loudly. The id, hash, version time, load state and superseded record are not
- * shown; the copy-diagnostics button carries them.
+ * integrity check says so first and loudly. The id, hash, version time, load state, superseded record and the
+ * report's own references are not shown; the header's one copy-diagnostics action carries them all.
  */
 export const InvestigationPreview: React.FC<{
   sessionId: string;
   row: Pick<InvestigationArtifactRow, 'artifactId' | 'contentHash'> &
     Partial<Pick<InvestigationArtifactRow, 'createdAt' | 'title' | 'degraded' | 'kind' | 'status'>>;
   onClose: () => void;
-}> = ({ sessionId, row, onClose }) => {
+  /** Where focus goes on close when the control that opened the record has since been replaced. */
+  fallbackFocusRef?: RefObject<HTMLElement>;
+}> = ({ sessionId, row, onClose, fallbackFocusRef }) => {
   const { t } = useI18n();
   const api = useElectronApi();
   const read = useAsyncValue(
@@ -73,12 +104,16 @@ export const InvestigationPreview: React.FC<{
   const integrityFailed = status === 'hash-mismatch' || status === 'degraded' || row.degraded;
   const statement = manifest?.kind === 'report' ? '' : recordText(result?.record);
   const bareHash = bareInvestigationHash(hash);
+  const report = result?.record && manifest?.kind === 'report' ? (result.record as InvestigationReport) : null;
+  const facts = previewDiagnosticFacts({ row, manifest, status, bareHash, report }, t);
 
   return (
     <TaskDialog
       open
       title={heading}
       onClose={onClose}
+      fallbackFocusRef={fallbackFocusRef}
+      headerActions={<CopyDiagnosticsMenu facts={facts} testId="investigation-preview-diagnostics" />}
       closeLabel={t('control.rightRail.artifacts.preview.close')}
       size={(manifest?.kind ?? row.kind) === 'report' ? 'lg' : 'md'}
       dataTestId="investigation-preview"
@@ -103,20 +138,8 @@ export const InvestigationPreview: React.FC<{
       {status === 'empty' ? (
         <p className="investigation-preview-message">{t('control.rightRail.artifacts.preview.empty')}</p>
       ) : null}
-      {result?.record && manifest?.kind === 'report' ? (
-        <InvestigationReportView report={result.record as InvestigationReport} resolvedClaims={result.resolvedClaims} />
-      ) : null}
+      {report ? <InvestigationReportView report={report} resolved={result?.resolvedReport} /> : null}
       {statement ? <p className="investigation-preview-statement">{statement}</p> : null}
-      <CopyDiagnosticsButton
-        className="investigation-preview-copy-diagnostics"
-        facts={[
-          { label: 'ID', value: row.artifactId },
-          { label: t('control.rightRail.artifacts.preview.hash'), value: bareHash ? `sha256:${bareHash}` : null },
-          { label: t('control.rightRail.artifacts.preview.version'), value: manifest?.createdAt ?? row.createdAt },
-          { label: t('control.rightRail.artifacts.preview.stateLabel'), value: status },
-          { label: t('control.rightRail.artifacts.preview.supersedes'), value: manifest?.supersedes },
-        ]}
-      />
     </TaskDialog>
   );
 };

@@ -8,9 +8,9 @@ import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigatio
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { InvestigationReadArgsSchema, InvestigationListArgsSchema } from './validation/investigationSchemas';
 import type {
-  ClaimRecord,
   InvestigationReadIpcResult,
   InvestigationReport,
+  ResolvedInvestigationReport,
 } from '@shared/types/renderdocInvestigation';
 import type { WorkbenchIpcContext, WorkbenchIpcState } from './workbenchContext';
 
@@ -74,6 +74,24 @@ function mapInvestigationReadError(error: unknown): InvestigationReadIpcResult {
   };
 }
 
+/**
+ * The claims and experiments a report names, as the session holds them now. A record that no longer resolves is
+ * counted rather than dropped in silence, so the reader can say the report is shown in part.
+ */
+function resolveReport(sessionId: string, report: InvestigationReport): ResolvedInvestigationReport {
+  const lookup = investigationArtifactService.createLookup(sessionId);
+  const claims = report.claimIds.flatMap((id) => lookup.getClaim(id) ?? []);
+  const experiments = report.experimentIds.flatMap((id) => lookup.getExperiment(id) ?? []);
+  return {
+    claims,
+    experiments,
+    missing: {
+      claims: report.claimIds.length - claims.length,
+      experiments: report.experimentIds.length - experiments.length,
+    },
+  };
+}
+
 export function registerInvestigationHandlers(context: WorkbenchIpcContext): void {
   ipcMain.handle('investigation:list', (_event, ...rawArgs: unknown[]) => {
     const [request] = parseIpcArgs(InvestigationListArgsSchema, rawArgs, {
@@ -98,22 +116,15 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
         request.artifactId,
         request.expectedHash,
       );
-      const resolvedClaims =
-        result.manifest.kind === 'report'
-          ? (() => {
-              const lookup = investigationArtifactService.createLookup(request.sessionId);
-              return (result.record as InvestigationReport).claimIds
-                .map((claimId) => lookup.getClaim(claimId))
-                .filter((claim): claim is ClaimRecord => claim !== null);
-            })()
-          : undefined;
       return {
         ok: true,
         status: 'ready',
         manifest: result.manifest,
         record: result.record,
         contentHash: result.contentHash,
-        ...(resolvedClaims ? { resolvedClaims } : {}),
+        ...(result.manifest.kind === 'report'
+          ? { resolvedReport: resolveReport(request.sessionId, result.record as InvestigationReport) }
+          : {}),
       } satisfies InvestigationReadIpcResult;
     } catch (error) {
       return mapInvestigationReadError(error);

@@ -454,6 +454,13 @@ export interface InvestigationReadIpcResult {
   errorCode?: string;
   manifest?: InvestigationArtifactManifest;
   record?: InvestigationRecord;
-  resolvedClaims?: ClaimRecord[];
+  /** A report's claims and experiments as the session holds them; records that no longer resolve are counted. */
+  resolvedReport?: ResolvedInvestigationReport;
   contentHash?: string;
+}
+
+export interface ResolvedInvestigationReport {
+  claims: ClaimRecord[];
+  experiments: ExperimentRecord[];
+  missing: { claims: number; experiments: number };
 }

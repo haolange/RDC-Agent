@@ -300,10 +300,11 @@ describe('populated session rail', () => {
         .map((section) => section.textContent)
         .join('\n');
       expect(sections).not.toMatch(/\b0\d\b|partial|ev-1248/);
-      // Record ids leave through the copy action; none is printed in the report.
+      // Record ids leave through the dialog's one diagnostics menu; none is printed in the report.
       expect(dialog?.textContent).not.toContain('ev-1248');
       expect(dialog?.textContent).not.toContain('session://plans/example');
-      expect(dialog?.querySelector('.investigation-report-copy-diagnostics')).not.toBeNull();
+      expect(dialog?.querySelectorAll('[data-testid="investigation-preview-diagnostics-menu"]')).toHaveLength(1);
+      expect(dialog?.querySelector('.investigation-report [aria-label="app.copyDiagnostics"]')).toBeNull();
       act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
       expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
     } finally {
