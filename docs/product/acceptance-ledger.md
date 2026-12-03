@@ -1,19 +1,27 @@
 # Acceptance Ledger
 
-## 2026-12-04：BlackHair 长调查阻塞
+## 2026-12-03：BlackHair 调查续跑与设备恢复
 
 - 提交：`0562f0d4`
-- 证据：`.local/session-ux-20261203/r5-switch-recovery-errors.txt`、`.local/session-ux-20261203/r5-device-diagnostics.txt`、`.local/session-ux-20261203/r5-replay-after-failure.jpg`。
-- RMX3551 上执行一次 Debugger 计划；WhiteHair 对照因捕获与回放 GPU 不兼容而打开失败，恢复也失败。界面显示 105 个动作、10 项失败，询问重开时抓帧控件被锁定且停止入口不可用（D10），调查未收尾。
-- 人工介入：选择设备和抓帧、批准计划各一次；无工具审批，未答复询问卡。
+- 证据：`.local/session-ux-20261203/r5-tasks-match.jpg`、`.local/session-ux-20261203/r5-retry-copy-details.txt`、`.local/session-ux-20261203/r5-connect-retry-details.txt`、`.local/session-ux-20261203/r5-shutdown.log`、`.local/session-ux-20261203/r5-deleted-sessions-refresh.log`。
+- 人工恢复入口事件 2653 后续跑，界面显示 6 分 13 秒、32 个动作和 4 项失败；3 个任务状态与最后快照一致，最终以部分结果结束，没有生成调查报告。
+- 恢复回放时复制详情包含 `copy_error`；设备随后两次重连均失败（D11）。人工介入：答复询问、恢复回放、发送续跑各 1 次；工具审批 0 次。
+- 分段滚动观察了刚结束和侧栏重开两种状态；按用户要求未录屏，未测连续滚动停顿次数和时长。退出终端出现 `RDC_CLOSE_FAILED` 1 次，删除会话后有投影刷新错误（D12）。
 
-## 2026-12-04：长文流式交互第二次观察
+## 2026-12-03：BlackHair 长调查阻塞
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/r5-switch-recovery-errors.txt`、`.local/session-ux-20261203/r5-device-diagnostics.txt`、`.local/session-ux-20261203/r5-replay-after-failure.jpg`、`.local/session-ux-20261203/r5-review-default.jpg`、`.local/session-ux-20261203/r5-review-expanded.jpg`。
+- RMX3551 上执行一次 Debugger 计划；WhiteHair 对照因捕获与回放 GPU 不兼容而打开失败，恢复也失败。界面显示 106 个动作、10 项失败；询问重开时抓帧控件被锁定且停止入口不可用（D10）。
+- 人工介入：选择设备和抓帧、批准计划、按用户同意答复询问各一次；无工具审批。原回合以部分结果收尾，收尾复核卡可展开，随后人工恢复并续跑。
+
+## 2026-12-03：长文流式交互第二次观察
 
 - 提交：`0562f0d4`
 - 证据：`.local/session-ux-20261203/llm-calls-retest/sess_2659b1a8624c/turn-c9a0a76b-0321-4739-97f8-66e7fb00932c/001-llm-call-97c4664fd9e3-1796314958687.json`、`.local/session-ux-20261203/r6-second-finished.jpg`。
 - Luna medium 输出 7 个二级标题、3 张表格和 4 段 HLSL；连续观察仍未捕捉到可操作的正文流式阶段，未测拖窗、滚动、折叠保持和结束瞬间。人工介入：无工具审批。
 
-## 2026-12-04：长文流式交互首次观察
+## 2026-12-03：长文流式交互首次观察
 
 - 提交：`0562f0d4`
 - 证据：`.local/session-ux-20261203/llm-calls-retest/sess_9f184a735478/turn-f401baf3-c39b-403e-8627-1c31f4d7ab5c/001-llm-call-71ddaa0f3ea7-1796314811573.json`、`.local/session-ux-20261203/r6-first-finished.jpg`。
@@ -66,7 +74,7 @@
 - 提交：`26109635`
 - 证据：`.local/session-ux-20261203/b1-plan-model-switch.jpg`、`.local/session-ux-20261203/llm-calls/sess_f28a8034179c/turn-e76b909c-f3ac-4157-be4c-20f7f562f4f6/001-llm-call-a5efa0a63d64-1796309524143.json`。
 - BlackHair 回放受 D2 阻塞时独立生成计划，在审阅门由 Luna 切到同账号 GPT-6.1 Terra 后单击执行，界面进入工作过程，执行请求快照显示新模型，未见模型更换失败。
-- 执行随后等待打开 capture；根工作过程没有显示模型（D6）。人工介入：切换模型并执行计划各一次。
+- 执行随后等待打开 capture；根工作过程按设计不显示模型。人工介入：切换模型并执行计划各一次。
 
 ## 2026-12-03：真实 user space 中三图追问缓存复测
 
@@ -74,39 +82,15 @@
 - 证据：`.local/request-profile/cache-images-canonical-20261203.json`、`.local/request-profile/cache-images-canonical-supplement-20261203.json`。
 - 指定项目中的三张现有图片产生 6 次请求：输入 89,431 token、缓存读取 59,136，比例 66.1%；首个请求 3 张，后五次依次 0、1、0、0、1 张。
 - 后五次输入／缓存读取依次为 13,062／0、15,910／12,928、13,649／12,032、13,746／13,568、14,424／13,568；图片仅在主动读取后出现。
-- 原始末问使用 `read_image` 答对，未自行调用 `artifact_read`；追加明确指定工具后读取成功（D4）。人工介入：追加一次工具指定请求，无审批。
+- 原始末问使用 `read_image` 答对；追加明确指定工具后通过 `artifact_read` 读取成功。人工介入：追加一次工具指定请求，无审批。
 
 ## 2026-12-03：B1 计划门与模型禁用复测
 
 - 提交：`26109635`
 - 证据：`.local/session-ux-20261203/b1-disabled-model.jpg`、`.local/session-ux-20261203/b1-disabled-detail.txt`、`.local/session-ux-20261203/b1-esc-repro.jpg`。
 - 本机真实 user space 中取得两份计划；首份单击一次后启动一次执行，禁用 Luna 时第二份在动作处提示恢复方式并保留计划，重新启用后可启动。
-- 两次运行按 Esc 均未停止，首次使用停止按钮结束（D3）；BlackHair 回放仍不可用（D2）。人工介入：回答模型关于缺少 capture 的问题 1 次，按步骤禁用并恢复模型。
+- 两次运行按 Esc 均未停止，首次使用停止按钮结束；BlackHair 回放当时不可用（D2）。人工介入：回答模型关于缺少 capture 的问题 1 次，按步骤禁用并恢复模型。
 - 重试执行因没有已打开的 capture 停在等待输入；自动审查拒绝选择输入，理由是回合没有冻结的 capture 范围和托管回放。
-
-## 2026-12-03：真实 user space 中复测 A 轮长文与 Android 回放
-
-- 提交：`67e30601`
-- 证据：`.local/session-ux-20261203/canonical-a1-finished.jpg`、`.local/session-ux-20261203/canonical-a4-open-failed.jpg`、`.local/session-ux-20261203/adb-server-observation.txt`。
-- 指定项目中用 GPT-6 Luna medium 发起长文请求：界面显示 6 个二级标题、3 张表格与 3 段 HLSL，保存两张运行中光环截图；连续流式滚动和按帧计时未完成。
-- 使用本机真实 user space 再次打开 BlackHair，累计 3/3 返回 `remote_capture_copy_failed`（D2）；重连时观察到两套 ADB 服务交替，未确认首次失败的具体原因。
-- 人工介入：此前用户完成第二次打开；本次无工具审批。
-
-## 2026-12-03：A 轮长文渲染初步观察
-
-- 提交：`67e30601`
-- 证据：`.local/session-ux-20261203/start-continue.log`。
-- 最初在隔离图片项目发起长文请求；输出有 6 个二级标题、2 张表格与 3 段 HLSL，界面可见语法高亮和列表。
-- 保留了两张运行中光环截图；按用户后续指示直接使用 computer-use，未取得录屏帧计时，流式拖窗、滚动与结束瞬间尚未完成验收。
-- 人工介入：无。用户随后指定 `D:\Projects\agentTest\rdc` 为测试项目。
-
-## 2026-12-03：A 轮 BlackHair 回放准备失败
-
-- 提交：`67e30601`
-- 证据：`.local/session-ux-20261203/defects.md`、`.local/session-ux-20261203/a4-device-diagnostics-3.txt`。
-- RMX3551 连接后打开 HairBlack 的远程回放，两次均返回 `remote_capture_copy_failed`（D2）；两次上下文清理先失败，后续均完成。
-- 验收过程曾用系统 ADB 查询并触发版本切换；ADB 版本冲突与首次传输失败的因果关系未确认。
-- 人工介入：用户接入设备并操作第二次打开；未发送 A4 模型请求。
 
 ## 2026-12-03：A 轮三图追问缓存
 
