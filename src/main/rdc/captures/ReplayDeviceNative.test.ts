@@ -68,6 +68,19 @@ it('preserves empty ADB output and exit zero as diagnostics instead of implying 
   expect(issue.diagnostic).toContain('"returncode": 0');
   expect(issue.diagnostic).toContain('"stdout": ""');
 });
+
+it('copies the underlying transfer error RDC-Tool reports, without its credentials', () => {
+  const issue = replayDeviceIssue(
+    new RdcNativeFailure('Capture transfer did not return a verified remote capture path', 'rd.capture.open', false, {
+      code: 'remote_capture_copy_failed',
+      category: 'runtime',
+      exitCode: 1,
+      details: { copy_error: 'adb push: device offline', remote_token: 'hidden' },
+    }),
+  );
+  expect(issue.diagnostic).toContain('"copy_error": "adb push: device offline"');
+  expect(issue.diagnostic).not.toContain('hidden');
+});
 describe('session-owned remote connection', () => {
   it.each(['clear', 'pending', 'unknown'])(
     'verifies installation through the one read-only canonical operation (%s)',

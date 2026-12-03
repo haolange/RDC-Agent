@@ -1,4 +1,4 @@
-import { RdcNativeFailure } from '../RdcNativeProtocol';
+import { RdcNativeFailure, modelVisibleRdcFailureDetails } from '../RdcNativeProtocol';
 import type { DevicePreparationPhase, ReplayDeviceIssue } from '@shared/types/device';
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -47,13 +47,8 @@ export function replayDeviceIssue(error: unknown): ReplayDeviceIssue {
     text(remote?.code) ??
     native?.code ??
     (error instanceof Error ? error.message.split(':', 1)[0] : 'RDC_DEVICE_PREPARATION_FAILED');
-  const output =
-    native?.details &&
-    Object.fromEntries(
-      ['command', 'returncode', 'stdout', 'stderr']
-        .filter((key) => native.details?.[key] !== undefined)
-        .map((key) => [key, native.details![key]]),
-    );
+  // Copied details carry everything RDC-Tool reported (a transfer's underlying error included), less credentials.
+  const output = native?.details && modelVisibleRdcFailureDetails(native.details).value;
   const diagnostic = error instanceof Error ? error.message : String(error);
   return {
     code,

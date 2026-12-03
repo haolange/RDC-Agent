@@ -6,7 +6,7 @@ import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { CLIResult } from '../tools/ShellInvocationService';
 import type { AgentToolResult } from '../agent-runtime/agent/AgentTool';
 
-/** Preserve native diagnostics while keeping credentials and private owner paths out of model results. */
+/** Preserve native diagnostics while keeping credentials and private owner paths out of model results and copied details. */
 export function modelVisibleRdcFailureDetails(details: Record<string, unknown>): {
   value: Record<string, unknown>;
   redacted: boolean;
