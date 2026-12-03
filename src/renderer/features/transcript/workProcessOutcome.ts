@@ -21,6 +21,8 @@ export type ToolOutcome =
   | {
       type: 'completion';
       disposition: 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
+      /** The model's own account of the result, when the declaration carried one. */
+      summary?: string;
       unresolved?: UnresolvedItem[];
       review?: ToolOutcomeReview;
     }
@@ -41,6 +43,15 @@ function closingReviewOf(details: Record<string, unknown> | null | undefined): T
     reused: review.reused === true,
     ...(errorCode ? { errorCode } : {}),
   };
+}
+
+/**
+ * The gap a closing review card leads with: the first one something actually blocks (work outside what the goal
+ * needs is never the headline), with how many other gaps the card holds besides it.
+ */
+export function leadingGap(items: readonly UnresolvedItem[]): { item: UnresolvedItem; others: number } | undefined {
+  const item = items.find((entry) => entry.blocker !== 'not_required');
+  return item ? { item, others: items.length - 1 } : undefined;
 }
 
 /** The verb a closing-reviewed declaration reads with: what the review decided, not that a declaration was recorded. */
@@ -74,7 +85,7 @@ export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: 
       disposition === 'cancelled' ||
       disposition === 'budget_paused'
     ) {
-      // Structured items come from the recorded declaration; older results carry none and show only the disposition.
+      // Structured items come from the recorded declaration; a declaration with nothing left carries none.
       const unresolved = Array.isArray(details?.unresolved)
         ? details.unresolved.flatMap((item) => {
             const entry = toRecord(item);
@@ -92,9 +103,11 @@ export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: 
           })
         : [];
       const review = closingReviewOf(details);
+      const summary = text(details?.summary) || text(toRecord(args?.result)?.summary);
       return {
         type: 'completion',
         disposition,
+        ...(summary ? { summary } : {}),
         ...(unresolved.length ? { unresolved } : {}),
         ...(review ? { review } : {}),
       };

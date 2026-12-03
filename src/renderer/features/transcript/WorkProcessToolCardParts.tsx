@@ -31,7 +31,7 @@ const resolveCollapsedSampleLines = (row: ToolRowModel): string[] => {
 
 export const CardBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   if (row.toolName === 'plan_artifact' && row.status !== 'error') return null;
-  if (row.outcome) return <ToolOutcomeSummary outcome={row.outcome} />;
+  if (row.outcome) return <ToolOutcomeSummary outcome={row.outcome} scopeKey={row.id} />;
   if (isDedicatedFamily(row.family)) return <FamilyLayerBody row={row} />;
 
   const bodyText = resolveBodyText(row);

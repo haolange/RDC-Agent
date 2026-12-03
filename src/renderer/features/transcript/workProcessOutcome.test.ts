@@ -7,7 +7,13 @@ import { ToolOutcomeSummary } from './ToolOutcomeSummary';
 
 const t = localizedTranslator('zh-CN');
 
+const disclosure = vi.hoisted(() => ({ open: false }));
 vi.mock('../../i18n', () => ({ useI18n: () => ({ t }) }));
+vi.mock('./ScopedWorkDisclosure', () => ({ useScopedWorkDisclosure: () => [disclosure.open, () => undefined] }));
+const render = (outcome: NonNullable<ReturnType<typeof project>['outcome']>, open = false) => {
+  disclosure.open = open;
+  return renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome, scopeKey: 'row' }));
+};
 
 const project = (
   toolName: string,
@@ -58,7 +64,13 @@ describe('semantic tool summaries', () => {
       expect(project('turn_complete', { disposition }, undefined).outcome).toEqual({ type: 'completion', disposition });
     },
   );
-  it('lists the structured remaining work recorded with a completion declaration', () => {
+  it('leads with the summary and the first gap something blocks, keeping every gap in full behind one disclosure', () => {
+    const optional = {
+      gap: 'Polish the wording',
+      attempted: 'Nothing yet',
+      blocker: 'not_required',
+      resumeWhen: 'Never',
+    };
     const item = {
       gap: 'Which draw covers the candidate region',
       attempted: 'Pixel history at two points',
@@ -68,16 +80,50 @@ describe('semantic tool summaries', () => {
     const row = project(
       'turn_complete',
       { disposition: 'partial' },
-      { disposition: 'partial', unresolved: [item, { gap: 'malformed', blocker: 'none' }] },
+      {
+        disposition: 'partial',
+        summary: 'The halo comes from the bloom pass.',
+        unresolved: [optional, item, { gap: 'malformed', blocker: 'none' }],
+      },
     );
-    expect(row.outcome).toEqual({ type: 'completion', disposition: 'partial', unresolved: [item] });
-    const html = renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome: row.outcome! }));
-    expect(html).toContain('Which draw covers the candidate region');
-    expect(html).toContain(t('chat.toolOutcomeBlocker.external'));
-    expect(html).toContain(t('chat.toolOutcomeItemDetail', { attempted: item.attempted, resumeWhen: item.resumeWhen }));
-    expect(html).not.toContain('malformed');
+    expect(row.outcome).toEqual({
+      type: 'completion',
+      disposition: 'partial',
+      summary: 'The halo comes from the bloom pass.',
+      unresolved: [optional, item],
+    });
+    const folded = render(row.outcome!);
+    expect(folded).toContain(t('chat.toolOutcomeCompletion.partial'));
+    expect(folded).toContain('The halo comes from the bloom pass.');
+    expect(folded).toContain('Which draw covers the candidate region');
+    expect(folded).toContain(
+      `${t('chat.toolOutcomeBlocker.external')} · ${t('chat.toolOutcomeMoreGaps', { count: 1 })}`,
+    );
+    expect(folded).toContain(t('chat.toolOutcomeAllGaps', { count: 2 }));
+    expect(folded).not.toContain('Polish the wording');
+    expect(folded).not.toContain(item.attempted);
+    expect(folded).not.toContain('malformed');
+
+    const opened = render(row.outcome!, true);
+    expect(opened).toContain('Polish the wording');
+    expect(opened).toContain(t('chat.toolOutcomeAttempted', { attempted: item.attempted }));
+    expect(opened).toContain(t('chat.toolOutcomeResumeWhen', { resumeWhen: item.resumeWhen }));
   });
-  it('reads a closing-review verdict as the row verb and shows its basis and next action without references', () => {
+  it('shows a short declaration in full, with no disclosure', () => {
+    const row = project(
+      'turn_complete',
+      { disposition: 'completed' },
+      {
+        disposition: 'completed',
+        summary: 'Root cause confirmed.',
+        closingReview: { verdict: 'accept', reused: false },
+      },
+    );
+    const html = render(row.outcome!);
+    expect(html).toContain('Root cause confirmed.');
+    expect(html).not.toContain('aria-expanded');
+  });
+  it('reads a closing-review verdict as the row verb, leading with its basis when the model wrote no summary', () => {
     const rejected = project(
       'turn_complete',
       { disposition: 'partial' },
@@ -92,11 +138,14 @@ describe('semantic tool summaries', () => {
       },
     );
     expect(rejected.verb).toBe(t('chat.toolOutcomeClosingReview.reject'));
-    const html = renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome: rejected.outcome! }));
-    expect(html).toContain(t('chat.toolOutcomeCompletion.partial'));
-    expect(html).toContain('归档里还有原图和读取记录');
-    expect(html).toContain(t('chat.toolOutcomeClosingReviewNext', { action: '把原图和读取记录交给 Verifier 核对。' }));
-    expect(html).not.toContain('sha256');
+    const folded = render(rejected.outcome!);
+    expect(folded).toContain(t('chat.toolOutcomeCompletion.partial'));
+    expect(folded).toContain('归档里还有原图和读取记录');
+    expect(folded).toContain(t('chat.toolOutcomeReviewBasis'));
+    expect(folded).not.toContain('把原图和读取记录交给 Verifier 核对。');
+    const next = t('chat.toolOutcomeClosingReviewNext', { action: '把原图和读取记录交给 Verifier 核对。' });
+    expect(render(rejected.outcome!, true)).toContain(next);
+    expect(folded).not.toContain('sha256');
 
     const unavailable = project(
       'turn_complete',
@@ -107,9 +156,7 @@ describe('semantic tool summaries', () => {
       },
     );
     expect(unavailable.verb).toBe(t('chat.toolOutcomeClosingReview.unavailable'));
-    expect(renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome: unavailable.outcome! }))).toContain(
-      t('errors.CLOSING_REVIEW_TIMEOUT'),
-    );
+    expect(render(unavailable.outcome!)).toContain(t('errors.CLOSING_REVIEW_TIMEOUT'));
 
     const reused = project(
       'turn_complete',
@@ -117,9 +164,7 @@ describe('semantic tool summaries', () => {
       { disposition: 'partial', closingReview: { verdict: 'accept', basis: '获准的检查已用尽。', reused: true } },
     );
     expect(reused.verb).toBe(t('chat.toolOutcomeClosingReview.accept'));
-    expect(renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome: reused.outcome! }))).toContain(
-      t('chat.toolOutcomeClosingReviewReused'),
-    );
+    expect(render(reused.outcome!, true)).toContain(t('chat.toolOutcomeClosingReviewReused'));
   });
 
   it('renders the recorded disposition when a long declaration truncates its argument preview', () => {

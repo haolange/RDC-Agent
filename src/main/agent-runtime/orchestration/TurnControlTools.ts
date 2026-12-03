@@ -141,6 +141,8 @@ export function createTurnCompletionTool(
         };
         await validate?.(declaration);
         const unresolved = declaration.result?.unresolved ?? [];
+        // The model's one-paragraph account of the result, which the closing review card leads with.
+        const summary = declaration.result?.summary.trim() ? { summary: declaration.result.summary.trim() } : {};
         const gate = turnHandle.closingReview;
         if (gate?.reviews(declaration.disposition)) {
           const decision = await gate.decide(
@@ -151,14 +153,14 @@ export function createTurnCompletionTool(
           turnHandle.completionDeclaration = decision.accepted ? declaration : null;
           return {
             content: [{ type: 'text', text: decision.text }],
-            details: { disposition, unresolved, closingReview: decision.details },
+            details: { disposition, ...summary, unresolved, closingReview: decision.details },
           };
         }
         gate?.noteUnreviewedDeclaration();
         turnHandle.completionDeclaration = declaration;
         return {
           content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }],
-          details: { disposition, unresolved },
+          details: { disposition, ...summary, unresolved },
         };
       }
       return { content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }] };

@@ -553,7 +553,11 @@ describe('RuntimeToolAssembly', () => {
     const rejected = await tool.execute('partial', args);
     expect(turn.completionDeclaration).toBeNull();
     expect(JSON.stringify(rejected.content)).toContain('Turn completion not accepted: partial.');
-    expect(rejected.details).toMatchObject({ disposition: 'partial', closingReview: { verdict: 'reject' } });
+    expect(rejected.details).toMatchObject({
+      disposition: 'partial',
+      summary: 'Half done',
+      closingReview: { verdict: 'reject' },
+    });
     const accepted = await tool.execute('partial-again', args);
     expect(turn.completionDeclaration?.disposition).toBe('partial');
     expect(accepted.details).toMatchObject({ closingReview: { verdict: 'accept', reused: false } });
@@ -829,7 +833,11 @@ describe('RuntimeToolAssembly', () => {
       const recorded = await tool.execute('qualified', { disposition: 'partial', result: result([offline]) });
       expect(turn.completionDeclaration?.disposition).toBe('partial');
       expect(turn.completionDeclaration?.result?.unresolved).toEqual([offline]);
-      expect(recorded.details).toEqual({ disposition: 'partial', unresolved: [offline] });
+      expect(recorded.details).toEqual({
+        disposition: 'partial',
+        summary: 'Device unavailable',
+        unresolved: [offline],
+      });
     } finally {
       await rm(resolveSessionTasksDir(sessionId), { recursive: true, force: true });
     }
