@@ -80,6 +80,7 @@ export function createConversationApi(transport: RendererApiTransport, events: R
     getAttachmentPreview: (request) => transport.invoke('conversation:getAttachmentPreview', request),
     accessAttachment: (request) => transport.invoke('conversation:accessAttachment', request),
     resolveMedia: (request) => transport.invoke('conversation:resolveMedia', request),
+    readDocument: (request) => transport.invoke('conversation:readDocument', request),
     onEvent: (callback) => events.add('conversation:event', callback),
     offEvent: (callback) => events.remove('conversation:event', callback),
   };

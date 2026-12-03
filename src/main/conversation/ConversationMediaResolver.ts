@@ -3,6 +3,7 @@ import path from 'path';
 import { isSessionArtifactUri } from '@shared/types/sessionArtifact';
 import { AppError } from '@shared/errors/appError';
 import { sniffRasterImageMime, sniffVideoMime, toDataUrl } from '../media/mediaBytes';
+import { containedRealpath } from './containedRealpath';
 
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 const VIDEO_MAX_BYTES = 32 * 1024 * 1024;
@@ -27,12 +28,10 @@ class MediaError extends AppError {
 }
 
 const realpathWithin = (candidate: string, root: string): string => {
-  if (!fs.existsSync(candidate)) throw new MediaError('MEDIA_NOT_FOUND');
-  const realRoot = fs.realpathSync.native(root);
-  const real = fs.realpathSync.native(candidate);
-  const relative = path.relative(realRoot, real);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) throw new MediaError('MEDIA_SCOPE_DENIED');
-  return real;
+  const located = containedRealpath(candidate, root);
+  if ('refused' in located)
+    throw new MediaError(located.refused === 'missing' ? 'MEDIA_NOT_FOUND' : 'MEDIA_SCOPE_DENIED');
+  return located.path;
 };
 
 function findAttachment(src: string, attachments: ConversationMediaScope['attachments']) {

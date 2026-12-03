@@ -267,6 +267,8 @@ export interface ElectronAPI {
       sessionId: string;
       src: string;
     }) => Promise<{ dataUrl: string; kind: 'image' | 'video' } | { dataUrl: null; error: string }>;
+    /** A Markdown or plain-text file of the session's project, for the in-app reader; `path` comes back project-relative. */
+    readDocument: (request: { sessionId: string; path: string }) => Promise<{ path: string; text: string }>;
     onEvent: (callback: (event: ConversationStreamEvent) => void) => void;
     offEvent: (callback: (event: ConversationStreamEvent) => void) => void;
   };

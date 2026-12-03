@@ -53,9 +53,10 @@ const CALLOUT_ICONS: Record<CalloutKind, IconName> = {
   caution: 'error',
 };
 
-/** Local destinations have distinct readers. Only a versioned Investigation record is a navigable session link. */
+/** Local destinations have distinct readers: drive paths survive for media and project links, records for the reader. */
 const urlTransform: NonNullable<Options['urlTransform']> = (url, key) =>
-  (key === 'src' && (isSessionArtifactUri(url) || /^[a-z]:[\\/]/i.test(url))) ||
+  /^[a-z]:[\\/]/i.test(url) ||
+  (key === 'src' && isSessionArtifactUri(url)) ||
   (key === 'href' && parseInvestigationRecordLink(url))
     ? url
     : defaultUrlTransform(url);

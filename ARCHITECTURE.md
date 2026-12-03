@@ -231,6 +231,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - `conversation:resolveMedia`：当前会话的 `session://` 产物、附件与项目根内文件；realpath 不出根，按字节嗅探图片与 mp4/webm。
   - `web:fetchImage`：仅 https 公网地址、≤5MB、按字节嗅探、不带 cookie，经统一出网模块取回。自动加载只放行本会话非模型来源（用户消息、网页与 knowledge 工具结果）出现过的 URL；模型自己写出的 URL 只在用户点击后代取，代取前先写 `network` 审计记录。
   - CSP 因此只需 `media-src 'self' blob:`，`img-src` 不放行远程主机。
+- **回答正文链接的项目文档**只走 `conversation:readDocument`：当前会话所属项目内的 `.md` / `.markdown` / `.txt`，realpath 不出根、严格 UTF-8、2 MiB 上限，失败抛 `DOCUMENT_*` 码；renderer 在工作台的阅读面板里显示，文档内的相对图片与链接按文档所在目录换算成项目相对路径。
 - **用户附件管道**：Composer `+` 只附加图片/文件（path 或 bytes 经 `conversation:stageAttachments`）。
   - `.rdc`、可执行文件与 **SVG** 硬拒（SVG 不进 vision / inline）。
   - Staging 写 `{userData}/state/staging/attachments/`，进程启动时清空；preparing 失败不落 session。

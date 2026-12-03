@@ -52,6 +52,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   // The scoped channel also opens and reveals local attachments after explicit renderer actions.
   'conversation:accessAttachment': 'mutation',
   'conversation:resolveMedia': 'read',
+  'conversation:readDocument': 'read',
 
   'workflow:getState': 'read',
   'workflow:resume': 'mutation',

@@ -15,7 +15,7 @@ const ZH = {
   profileOverrideBlocked: '{scope}定义的智能体设置无效，且没有可以改用的上一级设置。{detail}',
   scopeUser: '用户',
   scopeProject: '项目',
-  investigationReport: '查看调查报告',
+  investigationReport: '调查报告',
   missionIncomplete: '本次调查尚未完成：缺少可核对的调查记录或最终报告。已有记录都保留着，请补齐材料或继续调查。',
   loopObligationIgnored:
     '{agent} 收到未完成的条件后既没有继续处理，也没有说明阻塞原因，已停止。已有结果都保留着，请补齐缺口后继续。',
@@ -70,7 +70,7 @@ const EN: Record<DiagnosticTextKey, string> = {
     'The {scope} agent settings are invalid and there are no other settings to fall back to. {detail}',
   scopeUser: 'user',
   scopeProject: 'project',
-  investigationReport: 'Open investigation report',
+  investigationReport: 'Investigation report',
   missionIncomplete:
     'The investigation is not finished: a verifiable investigation record or final report is missing. Existing records are kept; add the missing material or continue investigating.',
   loopObligationIgnored:

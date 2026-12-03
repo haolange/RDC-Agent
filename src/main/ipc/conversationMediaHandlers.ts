@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { ipcMain, shell } from 'electron';
+import { AppError } from '@shared/errors/appError';
 import { pruneAttachmentDocumentCopies } from '../conversation/AttachmentDocumentOpen';
 import { attachmentStagingService } from '../conversation/AttachmentStagingService';
 import { accessOwnedAttachment, type OwnedAttachment } from '../conversation/ConversationAttachmentAccess';
@@ -8,9 +9,11 @@ import { resolveConversationMedia } from '../conversation/ConversationMediaResol
 import { sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { conversationHistoryStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { appPathService } from '../runtime/AppPathService';
+import { readProjectDocument } from '../conversation/ConversationDocumentReader';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import {
   ConversationAccessAttachmentArgsSchema,
+  ConversationReadDocumentArgsSchema,
   ConversationResolveMediaArgsSchema,
 } from './validation/conversationSchemas';
 import type { WorkbenchIpcContext } from './workbenchContext';
@@ -20,7 +23,10 @@ function isMissingFileError(error: unknown): boolean {
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
-/** Media an answer embeds, resolved only inside the current session's artifacts, attachments and project. */
+/**
+ * Media an answer embeds, resolved only inside the current session's artifacts, attachments and project, and the
+ * project documents it links to, read only inside that project.
+ */
 export function registerConversationMediaHandlers({ state }: WorkbenchIpcContext): void {
   const documentCopyRoot = join(appPathService.getAppStatePaths().appStateRoot, 'attachment-open-copies');
   void pruneAttachmentDocumentCopies(documentCopyRoot);
@@ -73,5 +79,19 @@ export function registerConversationMediaHandlers({ state }: WorkbenchIpcContext
       attachmentsRoot: sessionRecordStore.getSessionAttachmentsDir(request.sessionId),
       attachments: conversationHistoryStore.listSessionAttachments(request.sessionId),
     });
+  });
+
+  ipcMain.handle('conversation:readDocument', async (_event, ...rawArgs: unknown[]) => {
+    const [request] = parseIpcArgs(ConversationReadDocumentArgsSchema, rawArgs, {
+      label: 'conversation:readDocument',
+      maxBytes: 8 * 1024,
+    });
+    if (!state.currentSessionId || request.sessionId !== state.currentSessionId) {
+      throw new AppError('DOCUMENT_SCOPE_DENIED', 'the session is not the open one.');
+    }
+    return readProjectDocument(
+      request.path,
+      sessionRecordStore.findSessionLocation(request.sessionId)?.project.rootPath ?? null,
+    );
   });
 }
