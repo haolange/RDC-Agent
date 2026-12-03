@@ -1,11 +1,65 @@
 # Acceptance Ledger
 
-## 2026-12-03：真实 user space 中长文交互复测
+## 2026-12-04：BlackHair 长调查阻塞
 
-- 提交：`67e30601`
-- 证据：`.local/session-ux-20261203/llm-calls/sess_722f50b7e9ee/turn-cfaa8154-f306-4f2c-9884-d030cb07d81d/001-llm-call-560a9945b900-1796309731662.json`、`.local/session-ux-20261203/a1-retry-code.jpg`。
-- 长文最终显示 6 个二级标题、3 张表格、4 段 HLSL，代码有语法高亮；运行时保存光环截图并拖窗两次。
-- 观察时拖窗发生在正文出现前；未取得流式滚动、折叠保持和按帧计时，不能判定 A1 全部通过。人工介入：无工具审批。
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/r5-switch-recovery-errors.txt`、`.local/session-ux-20261203/r5-device-diagnostics.txt`、`.local/session-ux-20261203/r5-replay-after-failure.jpg`。
+- RMX3551 上执行一次 Debugger 计划；WhiteHair 对照因捕获与回放 GPU 不兼容而打开失败，恢复也失败。界面显示 105 个动作、10 项失败，询问重开时抓帧控件被锁定且停止入口不可用（D10），调查未收尾。
+- 人工介入：选择设备和抓帧、批准计划各一次；无工具审批，未答复询问卡。
+
+## 2026-12-04：长文流式交互第二次观察
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_2659b1a8624c/turn-c9a0a76b-0321-4739-97f8-66e7fb00932c/001-llm-call-97c4664fd9e3-1796314958687.json`、`.local/session-ux-20261203/r6-second-finished.jpg`。
+- Luna medium 输出 7 个二级标题、3 张表格和 4 段 HLSL；连续观察仍未捕捉到可操作的正文流式阶段，未测拖窗、滚动、折叠保持和结束瞬间。人工介入：无工具审批。
+
+## 2026-12-04：长文流式交互首次观察
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_9f184a735478/turn-f401baf3-c39b-403e-8627-1c31f4d7ab5c/001-llm-call-71ddaa0f3ea7-1796314811573.json`、`.local/session-ux-20261203/r6-first-finished.jpg`。
+- Luna medium 输出 6 个二级标题、3 张表格和 4 段 HLSL；正文在观察间隔中结束，未测拖窗、滚动、折叠保持和结束瞬间。人工介入：无工具审批。
+
+## 2026-12-03：回放身份切换复现
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_ef58b0a94993/turn-92494c3f-7a37-465f-8a96-b949ec0c52b7/006-llm-call-4aabfae2f4b6-1796313398550.json`、`.local/session-ux-20261203/r4-retry-result.jpg`。
+- RMX3551 上以事件 788 为入口，模型查到下一 draw 794，但只读事件详情，回放身份与 lease 均未变化；结束时仍在 788（D9）。人工介入：选择设备、抓帧与入口事件。
+
+## 2026-12-03：回放身份切换首测
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_4a36bd523789/turn-2fc877f9-e130-4d59-a412-f00050112522/005-llm-call-3da0ee9acd83-1796313250526.json`、`.local/session-ux-20261203/r4-first-result.jpg`。
+- RMX3551 上以事件 788 为入口，模型查询事件 223，没有跳到下一 draw；两次身份和 lease 相同，结束时仍在 788（D9）。人工介入：选择设备、抓帧与入口事件。
+
+## 2026-12-03：Verifier 读图第三次复现
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_7902258d6c95/turn-1627fac7-6f91-4410-992f-10637f4fd760/009-llm-call-35a6151b85c2-1796313094023.json`、`.local/session-ux-20261203/r2-third-verifier.jpg`。
+- 模型先用零尺寸区域被拒，读取原图后正确裁出 960×540；首次委派缺读取回执并返回通用错误，模型读失败记录后补回执重试（D8）。Verifier 只读裁剪图（D7）。人工介入：无。
+
+## 2026-12-03：Verifier 读图第二次复测
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_62a6868d80c0/turn-026217e0-9dc4-4c03-9bac-65e0d149f189/007-llm-call-bb109e5d83bc-1796312968993.json`、`.local/session-ux-20261203/r2-second-verifier.jpg`。
+- 模型先用零尺寸区域被拒，读取原图后正确裁出 960×540；委派只交图片 URI，父回合收到通用失败后结束（D8），Verifier 未核对原图（D7）。人工介入：无。
+
+## 2026-12-03：Verifier 读图首次复测
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/llm-calls-retest/sess_8eb273f8f7f3/turn-05ddc965-089d-4e0d-bb5a-cea1610796d5/005-llm-call-aae592bc6791-1796312888500.json`、`.local/session-ux-20261203/r2-first-verifier.jpg`。
+- 模型先读 1×1 再纠正为 960×540，回执写明源图 1920×1080；闭包补授原图，但 Verifier 只读裁剪图（D7）。人工介入：无。
+
+## 2026-12-03：RMX3551 打开 BlackHair 回放
+
+- 提交：`0562f0d4`
+- 证据：本地：`corepack pnpm run start:human`；`.local/session-ux-20261203/r3-canonical-replay-ready.jpg`。
+- 使用本机 user data，在应用界面连接 RMX3551 并打开 HairBlack_Mobile.rdc，回放就绪，入口事件 2653；本次成功路径未触发复制错误详情。人工介入：选择设备和抓帧。
+
+## 2026-12-03：请求缓存统计按作用域复测
+
+- 提交：`0562f0d4`
+- 证据：`.local/request-profile/subagent-20261203-fixed.json`、`.local/request-profile/subagent-canonical-20261203-fixed.json`、`.local/request-profile/subagent-retry-20261203-fixed.json`。
+- 重跑上一轮三组快照，root／subagent 请求数分别为 10／5、12／7、6／5；三组 subagent 的 tools 变化均为 0。人工介入：无；未发新模型请求。
 
 ## 2026-12-03：B1 计划审阅期间切换模型补测
 
@@ -13,20 +67,6 @@
 - 证据：`.local/session-ux-20261203/b1-plan-model-switch.jpg`、`.local/session-ux-20261203/llm-calls/sess_f28a8034179c/turn-e76b909c-f3ac-4157-be4c-20f7f562f4f6/001-llm-call-a5efa0a63d64-1796309524143.json`。
 - BlackHair 回放受 D2 阻塞时独立生成计划，在审阅门由 Luna 切到同账号 GPT-6.1 Terra 后单击执行，界面进入工作过程，执行请求快照显示新模型，未见模型更换失败。
 - 执行随后等待打开 capture；根工作过程没有显示模型（D6）。人工介入：切换模型并执行计划各一次。
-
-## 2026-12-03：真实 user space 中 Verifier 读图复现
-
-- 提交：`67e30601`
-- 证据：`.local/request-profile/subagent-retry-20261203.json`、`.local/session-ux-20261203/a3-retry-verifier-expanded.jpg`。
-- 对同一张原图重试后，模型先自行纠正无效矩形，读取正确的 960×540 左上四分之一；Verifier 读取回执、裁剪图与原图，运行时追加 2 个依赖引用。
-- 按快照 scope 核对 5 次子请求、工具表变化 0 次，首个请求含 `investigation_*`；统计脚本仍将 6 次根请求与 5 次子请求都计入 root（D1）。人工介入：无。
-
-## 2026-12-03：真实 user space 中 Verifier 读图首测
-
-- 提交：`67e30601`
-- 证据：`.local/request-profile/subagent-canonical-20261203.json`、`.local/request-profile/subagent-canonical-scope-observation-20261203.json`、`.local/session-ux-20261203/a3-first-verifier-final.jpg`。
-- 模型将 1920×1080 原图的四分之一误裁成 624×624，Verifier 仅核对裁剪图；同题两次中出现 1 次（D5）。运行时追加 2 个依赖引用。
-- 按快照 scope 核对 7 次子请求、工具表变化 0 次，首个请求含 `investigation_*`；统计脚本将 12 次根请求与 7 次子请求都计入 root（D1）。人工介入：无。
 
 ## 2026-12-03：真实 user space 中三图追问缓存复测
 
@@ -67,14 +107,6 @@
 - RMX3551 连接后打开 HairBlack 的远程回放，两次均返回 `remote_capture_copy_failed`（D2）；两次上下文清理先失败，后续均完成。
 - 验收过程曾用系统 ADB 查询并触发版本切换；ADB 版本冲突与首次传输失败的因果关系未确认。
 - 人工介入：用户接入设备并操作第二次打开；未发送 A4 模型请求。
-
-## 2026-12-03：A 轮 Verifier 读图与工具表
-
-- 提交：`67e30601`
-- 证据：`.local/request-profile/subagent-20261203.json`、`.local/request-profile/subagent-scope-observation-20261203.json`。
-- Verifier 读取区域图及原图并确认描述相符；按快照 scope 核对 5 次子请求、工具表变化 0 次，首个请求包含 `investigation_*`。
-- 父 Agent 显式授予回执、区域图及原图，自动闭包追加路径本次未触发；区域参数为零的首次读取失败后模型自行纠正。
-- 统计脚本将 10 次根请求与 5 次子请求都计入 root，未输出 subagent 行（D1）。人工介入：无。
 
 ## 2026-12-03：A 轮三图追问缓存
 
