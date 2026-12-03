@@ -311,6 +311,7 @@ export class ApprovedCaptureController {
   ): Promise<{ changed: boolean; receipt?: InvestigationContentRef }> {
     this.assertRecovered();
     this.input.host.assertPlan();
+    if (this.lastFailure !== null) return this.restoreAfterFailedSwitch(signal);
     const from = await this.input.host.snapshot(this.current().binding, signal);
     this.lastVerified = from;
     if (!this.input.captureScope && (!from || !this.coversInput(from)))
@@ -379,6 +380,59 @@ export class ApprovedCaptureController {
     if (this.original) await this.input.host.verifyDestination(destinationOf(this.original));
     const transition = await this.transition(from, this.original ? destinationOf(this.original) : null, true, signal);
     return { changed: true, receipt: transition.receipt };
+  }
+
+  /**
+   * A failed switch can close the entry replay before the destination fails, leaving no replay to verify or move.
+   * The host's session recovery, the same one Capture runs, restores this turn's signed entry under the turn's lock
+   * and resolves its chain; the turn then signs the restored entry as its new baseline, as `initialize` does.
+   */
+  private async restoreAfterFailedSwitch(
+    signal?: AbortSignal,
+  ): Promise<{ changed: true; receipt: InvestigationContentRef }> {
+    const previous = this.current();
+    await this.input.host.recoverSession();
+    const next = await this.input.host.reprepare(previous, signal);
+    const restored = await this.input.host.snapshot(next.binding, signal);
+    if (!samePosition(restored, this.original!))
+      throw new AppError('RDC_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
+    this.input.host.prepareReceipts();
+    const recordedAt = Date.now();
+    const receipt = this.input.host.writeReceipt({
+      ...this.base(randomUUID()),
+      recordedAt,
+      event: 'baseline',
+      original: restored,
+    });
+    await this.adoptEpoch(previous, next, receipt, recordedAt);
+    this.original = restored;
+    this.baseline = receipt;
+    this.lastVerified = restored;
+    this.lastFailure = null;
+    return { changed: true, receipt };
+  }
+
+  /** A changed replay continues under the re-prepared plan; the receipt is the signed fact that changed it. */
+  private async adoptEpoch(
+    previous: Prepared,
+    next: Prepared,
+    receipt: InvestigationContentRef,
+    recordedAt: number,
+  ): Promise<void> {
+    const epoch: TaskRuntimeEpoch = {
+      previousFingerprint: previous.plan.fingerprint,
+      runtimeFingerprint: next.plan.fingerprint,
+      receipt,
+      recordedAt,
+    };
+    await this.input.host.appendEpoch(epoch);
+    this.input.turn.runtimePlan = next.plan;
+    if (this.input.turn.taskPreparation)
+      this.input.turn.taskPreparation = {
+        ...this.input.turn.taskPreparation,
+        runtimeFingerprint: next.plan.fingerprint,
+      };
+    this.input.turn.runtimeEpochs.push(epoch);
   }
 
   /** The admission decision a recovery would take now; read-only, nothing is signed or changed. */
@@ -497,20 +551,7 @@ export class ApprovedCaptureController {
         restored: false,
         lostWithProcess: lostWithProcess(from, facts.classification, openExperiments),
       });
-      const epoch: TaskRuntimeEpoch = {
-        previousFingerprint: previous.plan.fingerprint,
-        runtimeFingerprint: next.plan.fingerprint,
-        receipt,
-        recordedAt,
-      };
-      await this.input.host.appendEpoch(epoch);
-      this.input.turn.runtimePlan = next.plan;
-      if (this.input.turn.taskPreparation)
-        this.input.turn.taskPreparation = {
-          ...this.input.turn.taskPreparation,
-          runtimeFingerprint: next.plan.fingerprint,
-        };
-      this.input.turn.runtimeEpochs.push(epoch);
+      await this.adoptEpoch(previous, next, receipt, recordedAt);
       this.lastVerified = to;
       this.pendingRecovery = false;
       this.lastRecoveredCause = JSON.stringify(facts.cause);
@@ -605,20 +646,7 @@ export class ApprovedCaptureController {
         ...(stopped ? { daemonStopped: stopped } : {}),
         restored,
       });
-      const epoch: TaskRuntimeEpoch = {
-        previousFingerprint: previous.plan.fingerprint,
-        runtimeFingerprint: next.plan.fingerprint,
-        receipt,
-        recordedAt,
-      };
-      await this.input.host.appendEpoch(epoch);
-      this.input.turn.runtimePlan = next.plan;
-      if (this.input.turn.taskPreparation)
-        this.input.turn.taskPreparation = {
-          ...this.input.turn.taskPreparation,
-          runtimeFingerprint: next.plan.fingerprint,
-        };
-      this.input.turn.runtimeEpochs.push(epoch);
+      await this.adoptEpoch(previous, next, receipt, recordedAt);
       this.lastVerified = to;
       this.lastFailure = null;
       return { receipt, current: to };
