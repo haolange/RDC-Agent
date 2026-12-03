@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-03：A/B 验收前的模型显示核对
+
+- 提交：`26109635`（包含 `67e30601`）
+- 证据：`.local/session-ux-20261203/defects.md`、`.local/session-ux-20261203/start-with-profile-dirs.log`。
+- 隔离桌面实例中设置 ChatGPT Account / GPT-6 Luna、推理档位中；Android 已在线。
+- Analyzer 两次、General 一次均显示跟随默认模型与档位，但没有独立「实际运行」行（D1）。按前置门槛停止，A1–A4 与 B1–B5 未执行。
+- 人工介入：用户接入 Android；无模型请求或工具审批。
+
 ## 2026-12-03：第 2 轮补测，Luna 接受写明恢复核对的部分结果
 
 - 提交：`480aec19`
