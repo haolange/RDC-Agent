@@ -11,7 +11,7 @@
 - Sidebar 每个项目节点只投影 `session.projectId` 与该节点一致的会话；乐观切换期间旧项目的 session 列表不能暂挂到新项目标题下。
 - Main `session:open` / `session:create` 更新权威 current；不 abort 其它 session 的 active turn（多 session 并行是契约意图，见 `concurrencyContract`）。
   - `session:open` 一次返回会话、当前 run、run 列表与 history，不带右栏投影：正文一到就撤骨架屏，不等右栏。renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`；唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉 workflow 状态、不重复拉取 history，会话记录（Agent、模型、标题）变化不触发重拉；切换会话时通过 `sessionLifecycle` 切换到目标会话 slice。
-  - 右栏投影只有一个读取入口：会话成为当前会话时 `loadSessionTrace`（`src/renderer/stores/sessionTraceLoad.ts`）读一次 `trace:getProjection`，之后靠 `trace:projectionChanged` 推送。同一会话的读取与推送共用一条 revision lane，读取在途时到达的推送更新，读取的应答随之作废。`workflowStore` 会话 slice 的 `traceLoad` 记录 `loading` / `ready` / `failed`：首个投影到达前右栏各标签显示行形占位，读取失败显示失败与重试；已持有投影时，后续读取失败在投影上方提示，投影保留。
+  - 右栏投影只有一个读取入口：会话成为当前会话时 `loadSessionTrace`（`src/renderer/stores/sessionTraceLoad.ts`）读一次 `trace:getProjection`，之后靠 `trace:projectionChanged` 推送。无论经哪条路径成为当前会话（会话打开器、启动恢复、首条消息新建会话），`useSessionSurfaceBootstrap` 都先把 `workflowStore` 激活到该会话，投影才有显示它的 slice。同一会话的读取与推送共用一条 revision lane，读取在途时到达的推送更新，读取的应答随之作废。`workflowStore` 会话 slice 的 `traceLoad` 记录 `loading` / `ready` / `failed`：首个投影到达前右栏各标签显示行形占位，读取失败显示失败与重试；已持有投影时，后续读取失败在投影上方提示，投影保留。
   - 同项目新建会话只发 create、open 与会话列表三个请求，跨项目才走项目选择与项目级设置重载。
 - Capture 所有权仍按 `ownerSessionId` fail-closed（见 `permissions.md`）。
 

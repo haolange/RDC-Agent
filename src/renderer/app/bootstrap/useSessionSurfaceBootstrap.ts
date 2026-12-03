@@ -40,6 +40,9 @@ export function useSessionSurfaceBootstrap(shellReady: boolean): void {
       activateSessionStores(null);
       return;
     }
+    // The workflow slice shows the current session however it became current: the first send creates a session
+    // without the opener's store switch, and a projection keyed to a session no slice shows would never appear.
+    useWorkflowStore.getState().activateSession(sessionId);
     if (!shellReady) return;
 
     const read = reads.begin('surface');
