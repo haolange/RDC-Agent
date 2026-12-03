@@ -2,10 +2,15 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
-import { CONVERSATION_COMPACTION_DELTA_THRESHOLD } from './storageCommitTypes';
+import { CONVERSATION_COMPACTION_DELTA_THRESHOLD, CONVERSATION_STREAMING_COMPACTION_BYTES } from './storageCommitTypes';
 import type { ConversationMessage } from '@shared/types/conversation';
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-conversation-io-'));
+
+vi.mock('./storageCommitTypes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./storageCommitTypes')>()),
+  CONVERSATION_STREAMING_COMPACTION_BYTES: 256 * 1024,
+}));
 
 vi.mock('electron', () => ({
   app: { getPath: () => process.cwd() },
@@ -216,75 +221,50 @@ describe('conversationHistoryStore streaming I/O', () => {
     );
   });
 
-  it('keeps a streamed delta durable when a reader blocks journal compaction', async () => {
+  it('leaves streamed deltas appended until their bytes reach the streaming budget, then keeps the cache warm', async () => {
     const { projectWorkspaceStore, sessionRecordStore, conversationHistoryStore, storageIo } =
       await import('./sessionStores');
     await projectWorkspaceStore.initializeWorkspace();
-    const projectRoot = path.join(tempRoot, 'project-root-busy');
+    const projectRoot = path.join(tempRoot, 'project-root-streaming-budget');
     fs.mkdirSync(projectRoot, { recursive: true });
     const project = await projectWorkspaceStore.createProject(projectRoot);
-    const session = sessionRecordStore.createSession(project.projectId, 'busy-stream-io');
+    const session = sessionRecordStore.createSession(project.projectId, 'streaming-budget');
     const conversationPath = conversationHistoryStore.getConversationPath(session.sessionId);
     const base = makeMessage({
-      id: 'assistant-busy',
-      content: 'start',
+      id: 'assistant-budget',
+      content: '',
       sessionId: session.sessionId,
       projectId: project.projectId,
     });
     conversationHistoryStore.appendConversationMessage(session.sessionId, base);
-
-    const write = storageIo.writeJsonlAtomic.bind(storageIo);
-    let blockedOnce = false;
-    const writeSpy = vi.spyOn(storageIo, 'writeJsonlAtomic').mockImplementation((filePath, records) => {
-      if (filePath === conversationPath && !blockedOnce) {
-        blockedOnce = true;
-        throw Object.assign(new Error('reader holds conversation journal'), { code: 'EBUSY' });
-      }
-      return write(filePath, records);
-    });
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const writeSpy = vi.spyOn(storageIo, 'writeJsonlAtomic');
     try {
-      for (let index = 1; index <= CONVERSATION_COMPACTION_DELTA_THRESHOLD; index += 1) {
+      let index = 0;
+      let content = '';
+      const appendDelta = (chunk: string) => {
+        index += 1;
+        content += chunk;
         conversationHistoryStore.appendConversationMessage(session.sessionId, {
           ...base,
-          content: `update-${index}`,
+          content,
           updatedAt: index + 1,
         });
-      }
+      };
+      for (let count = 0; count < 3 * CONVERSATION_COMPACTION_DELTA_THRESHOLD; count += 1) appendDelta('x');
       await new Promise((resolve) => setImmediate(resolve));
-      expect(blockedOnce).toBe(true);
-      expect(warning).toHaveBeenCalledTimes(1);
-      expect(conversationHistoryStore.conversationPendingDeltaCounts.get(session.sessionId)).toBe(
-        CONVERSATION_COMPACTION_DELTA_THRESHOLD,
-      );
-      expect(fs.readFileSync(conversationPath, 'utf8').split('\n').filter(Boolean)).toHaveLength(
-        CONVERSATION_COMPACTION_DELTA_THRESHOLD + 1,
-      );
-      expect(conversationHistoryStore.readConversationHistory(session.sessionId)[0]?.content).toBe(
-        `update-${CONVERSATION_COMPACTION_DELTA_THRESHOLD}`,
-      );
+      expect(writeSpy).not.toHaveBeenCalled();
 
-      for (
-        let index = CONVERSATION_COMPACTION_DELTA_THRESHOLD + 1;
-        index <= 2 * CONVERSATION_COMPACTION_DELTA_THRESHOLD;
-        index += 1
-      ) {
-        conversationHistoryStore.appendConversationMessage(session.sessionId, {
-          ...base,
-          content: `update-${index}`,
-          updatedAt: index + 1,
-        });
-      }
+      const kilobyte = 'y'.repeat(1024);
+      const crossed = CONVERSATION_STREAMING_COMPACTION_BYTES + 4 * 1024;
+      while (fs.statSync(conversationPath).size < crossed) appendDelta(kilobyte);
       await new Promise((resolve) => setImmediate(resolve));
-      expect(warning).toHaveBeenCalledTimes(1);
-      expect(writeSpy).toHaveBeenCalledTimes(2);
+      expect(writeSpy).toHaveBeenCalledTimes(1);
       expect(fs.readFileSync(conversationPath, 'utf8').split('\n').filter(Boolean)).toHaveLength(1);
-      expect(conversationHistoryStore.readConversationHistory(session.sessionId)[0]?.content).toBe(
-        `update-${2 * CONVERSATION_COMPACTION_DELTA_THRESHOLD}`,
-      );
+      const warm = conversationHistoryStore.conversationHistoryCache.get(session.sessionId);
+      expect(conversationHistoryStore.readConversationHistory(session.sessionId)[0]?.content).toBe(content);
+      expect(conversationHistoryStore.conversationHistoryCache.get(session.sessionId)).toBe(warm);
     } finally {
       writeSpy.mockRestore();
-      warning.mockRestore();
     }
   });
 

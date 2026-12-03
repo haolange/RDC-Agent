@@ -556,6 +556,71 @@ describe('conversationHistoryStore terminal transaction', () => {
     expect(sessionContextStore.readSessionContextJournal(session.sessionId)).toHaveLength(6);
   });
 
+  it('compacts only at turn end and retries a blocked compaction at the next turn end', async () => {
+    const { projectWorkspaceStore, sessionRecordStore, conversationHistoryStore, storageIo } =
+      await import('./sessionStores');
+    const projectRoot = path.join(tempRoot, 'terminal-compaction-busy');
+    fs.mkdirSync(projectRoot, { recursive: true });
+    const project = await projectWorkspaceStore.createProject(projectRoot);
+    const session = sessionRecordStore.createSession(project.projectId, 'Busy terminal compaction');
+    const conversationPath = conversationHistoryStore.getConversationPath(session.sessionId);
+    const write = storageIo.writeJsonlAtomic.bind(storageIo);
+    let blocked = 0;
+    const writeSpy = vi.spyOn(storageIo, 'writeJsonlAtomic').mockImplementation((filePath, records) => {
+      if (filePath === conversationPath && blocked === 0) {
+        blocked += 1;
+        throw Object.assign(new Error('reader holds conversation journal'), { code: 'EBUSY' });
+      }
+      return write(filePath, records);
+    });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const lineCount = () => fs.readFileSync(conversationPath, 'utf8').trim().split('\n').length;
+    try {
+      for (let turn = 0; turn < 2; turn += 1) {
+        const base = {
+          sessionId: session.sessionId,
+          projectId: project.projectId,
+          turnId: `turn-${turn}`,
+          requestId: `request-${turn}`,
+          createdAt: turn * 100,
+        };
+        const assistant: ConversationMessage = {
+          ...base,
+          id: `assistant-${turn}`,
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+        };
+        conversationHistoryStore.appendConversationMessage(session.sessionId, assistant);
+        for (let delta = 1; delta <= 30; delta += 1) {
+          conversationHistoryStore.appendConversationMessage(session.sessionId, {
+            ...assistant,
+            content: `part-${delta}`,
+            updatedAt: base.createdAt + delta,
+          });
+        }
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(writeSpy).toHaveBeenCalledTimes(turn);
+        conversationHistoryStore.commitConversationTerminal(
+          session.sessionId,
+          base.requestId,
+          base.turnId,
+          { ...assistant, content: 'final', status: 'complete', updatedAt: base.createdAt + 31 },
+          { ...makeTerminalContextEntry(), turnId: base.turnId, assistantMessageId: assistant.id },
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(writeSpy).toHaveBeenCalledTimes(turn + 1);
+      }
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(lineCount()).toBe(2);
+      const history = conversationHistoryStore.readConversationHistory(session.sessionId);
+      expect(history.map((message) => message.content)).toEqual(['final', 'final']);
+    } finally {
+      writeSpy.mockRestore();
+      warning.mockRestore();
+    }
+  });
+
   it.each(['prepared', 'committing', 'committed'] as const)(
     'recovers bounded %s WAL without replay duplicates',
     async (phase) => {
