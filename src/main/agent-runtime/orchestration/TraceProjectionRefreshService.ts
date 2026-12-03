@@ -1,10 +1,12 @@
 import { isSubagentScopeId } from '@shared/utils/executionScope';
+import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { workflowProjectionPublisher } from './WorkflowProjectionPublisher';
 import type { SessionTracePresentation } from '@shared/types/trace';
 import type { SessionScope } from '@shared/types/session';
 import type { TraceSessionResult } from '@shared/types/trace';
 
 export interface TraceProjectionRefreshDeps {
+  sessionExists(sessionId: string): boolean;
   getProjection(sessionId: string): Promise<TraceSessionResult>;
   publish(scope: SessionScope, presentation: SessionTracePresentation): void;
 }
@@ -65,6 +67,8 @@ export class TraceProjectionRefreshService {
   }
 
   private async flush(sessionId: string): Promise<void> {
+    // Closing a removed session's capture still asks for a refresh; a session that no longer exists has nothing to show.
+    if (!this.deps.sessionExists(sessionId)) return;
     try {
       const { presentation } = await this.deps.getProjection(sessionId);
       this.deps.publish({ projectId: presentation.projectId, sessionId }, presentation);
@@ -75,6 +79,7 @@ export class TraceProjectionRefreshService {
 }
 
 export const traceProjectionRefreshService = new TraceProjectionRefreshService({
+  sessionExists: (sessionId) => sessionRecordStore.readSession(sessionId) !== null,
   getProjection: async (sessionId) => {
     if (!projectionSource)
       throw new Error('The trace projection source is not bound; src/main/index.ts binds it at startup.');

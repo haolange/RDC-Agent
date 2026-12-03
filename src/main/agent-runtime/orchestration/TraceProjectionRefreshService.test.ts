@@ -10,7 +10,7 @@ describe('TraceProjectionRefreshService', () => {
     const presentation = { projectId: 'project-a', sessionId: 'session-a' } as SessionTracePresentation;
     const getProjection = vi.fn().mockResolvedValue({ success: true, presentation });
     const publish = vi.fn();
-    const service = new TraceProjectionRefreshService({ getProjection, publish });
+    const service = new TraceProjectionRefreshService({ sessionExists: () => true, getProjection, publish });
 
     service.schedule('session-a');
     service.schedule('session-a');
@@ -31,7 +31,7 @@ describe('TraceProjectionRefreshService', () => {
         }),
     );
     const publish = vi.fn();
-    const service = new TraceProjectionRefreshService({ getProjection, publish } as never);
+    const service = new TraceProjectionRefreshService({ sessionExists: () => true, getProjection, publish } as never);
     const presentation = (n: number) => ({ projectId: 'p', sessionId: 's', updatedAt: String(n) });
 
     service.schedule('s');
@@ -49,5 +49,18 @@ describe('TraceProjectionRefreshService', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(getProjection).toHaveBeenCalledTimes(2);
     expect(publish.mock.calls.map(([, published]) => published.updatedAt)).toEqual(['1', '2']);
+  });
+
+  it('builds nothing for a session removed before its refresh ran', async () => {
+    vi.useFakeTimers();
+    const getProjection = vi.fn();
+    const publish = vi.fn();
+    const service = new TraceProjectionRefreshService({ sessionExists: () => false, getProjection, publish });
+
+    service.schedule('removed');
+    await vi.advanceTimersByTimeAsync(40);
+
+    expect(getProjection).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
   });
 });
