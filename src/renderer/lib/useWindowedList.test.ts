@@ -3,10 +3,18 @@ import React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
-import { useWindowedList, windowOffsets } from './useWindowedList';
+import { anchorCorrection, useWindowedList, windowOffsets } from './useWindowedList';
 
 it('positions rows using measured heights and the estimate for the rest', () => {
   expect(windowOffsets(['a', 'b', 'c'], new Map([['b', 640]]), 160)).toEqual([0, 160, 800, 960]);
+});
+
+it('leaves a scroll in flight alone: rows changing above the view resize the top spacer, not the scroller', () => {
+  expect(anchorCorrection(120, 500, true)).toEqual({ spacerShift: -120, scrollBy: 0 });
+  expect(anchorCorrection(-60, 40, true)).toEqual({ spacerShift: 60, scrollBy: 0 });
+  // What the spacer cannot take still moves the scroller, and at rest the scroller takes it all.
+  expect(anchorCorrection(120, 80, true)).toEqual({ spacerShift: -80, scrollBy: 40 });
+  expect(anchorCorrection(120, 500, false)).toEqual({ spacerShift: 0, scrollBy: 120 });
 });
 
 function Rows({ keys, scroller }: { keys: string[]; scroller: HTMLElement }) {

@@ -25,7 +25,7 @@ export const MeasuredWorkRows: React.FC<{
   const folded = useWorkProcessFolded();
   const windowed = rows.length > THRESHOLD && !folded;
   const keys = React.useMemo(() => rows.map((row) => row.id), [rows]);
-  const { listRef, range, offsets, rowOffset, updateRange } = useWindowedList<HTMLOListElement>({
+  const { listRef, range, spacers, rowOffset, updateRange } = useWindowedList<HTMLOListElement>({
     keys,
     enabled: windowed,
     estimate: ESTIMATE,
@@ -104,11 +104,9 @@ export const MeasuredWorkRows: React.FC<{
     );
   return (
     <ol ref={listRef} className={className} data-virtualized="true">
-      {range.start > 0 ? <WindowedListSpacer className={SPACER_CLASS} height={offsets[range.start] ?? 0} /> : null}
+      {range.start > 0 ? <WindowedListSpacer className={SPACER_CLASS} height={spacers.top} /> : null}
       {rows.slice(range.start, range.end).map(renderRow)}
-      {range.end < rows.length ? (
-        <WindowedListSpacer className={SPACER_CLASS} height={offsets[rows.length] - (offsets[range.end] ?? 0)} />
-      ) : null}
+      {range.end < rows.length ? <WindowedListSpacer className={SPACER_CLASS} height={spacers.bottom} /> : null}
     </ol>
   );
 };

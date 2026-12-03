@@ -28,7 +28,7 @@ export const VirtualMessageList: React.FC<Props> = ({
 }) => {
   const keys = useMemo(() => messages.map((message) => message.id), [messages]);
   const virtualized = messages.length > VIRTUALIZE_THRESHOLD;
-  const { listRef, range, offsets } = useWindowedList<HTMLOListElement>({
+  const { listRef, range, spacers } = useWindowedList<HTMLOListElement>({
     keys,
     enabled: virtualized,
     estimate: estimateHeight,
@@ -69,9 +69,9 @@ export const VirtualMessageList: React.FC<Props> = ({
       data-message-count={messages.length}
       data-virtualized="true"
     >
-      <WindowedListSpacer className={SPACER_CLASS} height={offsets[range.start] ?? 0} />
+      <WindowedListSpacer className={SPACER_CLASS} height={spacers.top} />
       {messages.slice(range.start, range.end).map((message, index) => item(message, range.start + index))}
-      <WindowedListSpacer className={SPACER_CLASS} height={offsets[messages.length] - (offsets[range.end] ?? 0)} />
+      <WindowedListSpacer className={SPACER_CLASS} height={spacers.bottom} />
     </ol>
   );
 };
