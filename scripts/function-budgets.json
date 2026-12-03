@@ -34,8 +34,8 @@
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 423,
-      "complexity": 110
+      "lines": 401,
+      "complexity": 100
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
       "lines": 276,

@@ -18,6 +18,7 @@ import {
   type SessionArtifactResolver,
 } from '../../sessions/artifacts/SessionArtifactResolver';
 import { grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { StoredToolImageRefSchema } from '../../sessions/artifacts/ToolReceiptImages';
 import { ToolResultSummarizer } from './ToolResultSummarizer';
 import { STORABLE_IMAGE_EXTENSION, storeToolImage, toolArtifactNamespace } from './ToolImageArtifact';
 import type { SessionArtifactizedEnvelope, StoredToolImageRef } from '../../sessions/artifacts/sessionArtifactContract';
@@ -28,19 +29,11 @@ const summarizer = new ToolResultSummarizer();
 
 const SAFE_TOOL_CALL_ID = /[^A-Za-z0-9._-]+/g;
 
-const StoredImageRefSchema = z.object({
-  type: z.literal('image'),
-  ref: z.string(),
-  hash: z.string(),
-  mimeType: z.string(),
-  bytes: z.number(),
-});
-
 /** The stored payload is this module's own serialization; reading it back keeps exactly its JSON values. */
 const StoredPayloadSchema = z.object({
   content: z.unknown().optional(),
   details: z.unknown().optional(),
-  evidenceImages: z.array(StoredImageRefSchema).optional(),
+  evidenceImages: z.array(StoredToolImageRefSchema).optional(),
 });
 
 export interface ArtifactizeToolResultInput {

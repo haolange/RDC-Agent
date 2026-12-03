@@ -401,7 +401,7 @@ it.each([
   },
 );
 
-it('grants an independent review the evidence its granted records depend on', async () => {
+it('grants every delegation the evidence its granted records depend on', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-closure-'));
   const originalUserData = process.env.RDC_AGENT_USER_DATA;
   process.env.RDC_AGENT_USER_DATA = root;
@@ -446,36 +446,6 @@ it('grants an independent review the evidence its granted records depend on', as
         },
       },
     ] as never);
-    const registry = new TaskRegistry(createSessionTaskStore(sessionId));
-    const generator = await registry.createTask('Produce findings');
-    const review = await registry.createTask('Review findings', {
-      blockedBy: [generator.id],
-      completionRequirements: ['review'],
-      executionRequirements: { mode: 'subagent', requiredSkillIds: [], independentOfTaskIds: [generator.id] },
-    });
-    const generation = await registry.startExecution(generator.id, {
-      mode: 'direct',
-      preparation: {
-        sessionId,
-        turnId: 'source-turn',
-        runtimeFingerprint: 'a'.repeat(24),
-        skills: [],
-        inputArtifacts: [],
-        selectedTurnCount: 0,
-        requestsDomainCapability: false,
-      },
-    });
-    await registry.settleExecution(generation.id, {
-      expectedGeneration: generation.generation,
-      status: 'completed',
-      result: {
-        disposition: 'completed',
-        summary: 'Findings available',
-        outputs: {},
-        resultRef: source.uri,
-        resultHash: source.hash,
-      },
-    });
     let granted: Array<{ uri: string; hash: string }> = [];
     const sendProfileMessage = vi.fn(async (_profile: string, _content: string, options?: AgentProfileTurnOptions) => {
       granted = delegatedArtifactReferences(options!.sessionId!)!;
@@ -499,7 +469,6 @@ it('grants an independent review the evidence its granted records depend on', as
       stopConditions: [],
       outputRequirements: 'Review',
       budget: {},
-      taskId: review.id,
       profile: 'general',
       mode: 'wait',
     } as never);

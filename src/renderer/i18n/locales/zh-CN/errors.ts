@@ -157,6 +157,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.ARTIFACT_CATEGORY_UNKNOWN': '无法识别此类会话文件。',
   'errors.ARTIFACT_HASH_MISMATCH': '会话文件与记录的内容不一致。',
   'errors.ARTIFACT_HASH_REQUIRED': '查找此结果需要其原始指纹。',
+  'errors.ARTIFACT_IMAGE_RECEIPT_MISSING': '引用图片时缺少产生它的工具结果。',
   'errors.ARTIFACT_JSON_INSPECTION_LIMIT': '一次最多检查四个 JSON 字段。',
   'errors.ARTIFACT_JSON_INVALID': '此会话文件不是有效的 JSON。',
   'errors.ARTIFACT_JSON_POINTER_INVALID': '该 JSON 字段路径无效。',

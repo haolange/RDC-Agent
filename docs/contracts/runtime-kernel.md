@@ -361,7 +361,8 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 
 子执行 artifact_read 只读取显式授予且 hash 冻结的同一所属 Session 引用，嵌套委派取子集。
 
-- 调查记录 ID 不是读取授权，唯一例外是下述独立审查闭包：执行要求声明 `independentOfTaskIds` 的独立审查派发时，主进程从已授予的调查记录沿引用关系补授其依赖的有效记录与原始制品（证据的 WorldState 与工具输出、实验的签名执行回执与验证证据、Challenge 与报告的目标），每次最多补 64 项（`REVIEW_CLOSURE_MAX_ADDED_REFS`）；嵌套委派只补父级已获授的引用，未补授项及原因写入子执行输入。
+- 调查记录 ID 不是读取授权，唯一例外是下述证据闭包：每次带父会话的委派派发时，主进程从已授予的调查记录沿引用关系补授其依赖的有效记录与原始制品（证据的 WorldState 与工具输出、实验的签名执行回执与验证证据、Challenge 与报告的目标），并把已授予或已补授的工具回执展开为它列出的图像（模型所见图像与区域读取的原图，`toolReceiptImageRefs`），每次最多补 64 项（`REVIEW_CLOSURE_MAX_ADDED_REFS`）；嵌套委派只补父级已获授的引用，未补授项及原因写入子执行输入。
+- 工具图像（`image-<sha>`）按产生它的回执引用：委派 Capsule 与 Evidence 的 `artifactRefs` 引用工具图像时，同一组引用里须有列出它的回执，否则以 `ARTIFACT_IMAGE_RECEIPT_MISSING` 拒绝（`assertImageRefsReceipted`）。不做图像到回执的反向查找。
 - 子执行调查输出保存到原调查，输入引用的读权限不授予覆盖权限；只能更新本子执行新建的输出。
 - 退出撤销临时访问权，已保存产物继续归原 Session 所有。
 

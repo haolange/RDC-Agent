@@ -9,6 +9,8 @@ import { narrowerAccessCeiling } from '../../settings/agent-manifests/accessCeil
 import { withDelegatedInteractionOwner } from '../interactions/DelegatedInteractionOwner';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { reviewEvidenceClosure } from '../../investigation/reviewEvidenceClosure';
+import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
+import { assertImageRefsReceipted, toolReceiptImageRefs } from '../../sessions/artifacts/ToolReceiptImages';
 import {
   delegatedArtifactOwner,
   delegatedArtifactReferences,
@@ -72,6 +74,42 @@ export interface ProfileTurnSender {
 /** The system prompt an Agent runs with when its definition has no instructions (PromptPlanForTurn). */
 export interface SystemPromptSource {
   systemPromptForAgent(agentId: AgentRole, prompt?: string): string;
+}
+
+/**
+ * A delegated reader sees only what it is granted. The grant adds what the granted records depend on and the images a
+ * granted tool receipt lists, within the parent's own grant and the closure limit; the note states what was added or
+ * left out. A tool image cited without the receipt that produced it is refused before anything is granted.
+ */
+function grantedRefsWithClosure(parentSessionId: string, explicitRefs: string[]): { refs: string[]; note: string } {
+  const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
+  assertImageRefsReceipted(sessionArtifactResolver, owner, explicitRefs);
+  const parentGrant = delegatedArtifactReferences(parentSessionId);
+  const parentRefs = parentGrant ? new Set(parentGrant.map((ref) => ref.uri)) : null;
+  try {
+    const closure = reviewEvidenceClosure(
+      investigationArtifactService,
+      owner,
+      explicitRefs,
+      (uri) => !parentRefs || parentRefs.has(uri),
+      (uri) => toolReceiptImageRefs(sessionArtifactResolver, owner, uri).map((image) => image.uri),
+    );
+    const added = closure.refs.length - explicitRefs.length;
+    const note =
+      added || closure.omitted.length
+        ? `Runtime evidence closure: ${added} dependent record or raw artifact reference(s) were added to the grant.` +
+          (closure.omitted.length
+            ? ` Not granted: ${closure.omitted.map((item) => `${item.uri} (${item.reason})`).join(', ')}.`
+            : '') +
+          '\n'
+        : '';
+    return { refs: closure.refs, note };
+  } catch (error) {
+    return {
+      refs: explicitRefs,
+      note: `Runtime evidence closure unavailable: ${error instanceof Error ? error.message : String(error)}. Only the explicitly granted references are readable.\n`,
+    };
+  }
 }
 
 export interface SubagentRunnerDeps {
@@ -329,33 +367,10 @@ export class SubagentRunner implements SubagentToolHost {
           : null;
       let closureNote = '';
       if (input.parentSessionId) {
-        let grantedRefs = delegationCapsuleArtifactRefs(frozenCapsule);
-        if (ownedTask?.executionRequirements?.independentOfTaskIds.length) {
-          // An independent review reads only what it is granted; add what the granted records depend on.
-          const parentGrant = delegatedArtifactReferences(input.parentSessionId);
-          const parentRefs = parentGrant ? new Set(parentGrant.map((ref) => ref.uri)) : null;
-          try {
-            const closure = reviewEvidenceClosure(
-              investigationArtifactService,
-              delegatedArtifactOwner(input.parentSessionId) ?? input.parentSessionId,
-              grantedRefs,
-              (uri) => !parentRefs || parentRefs.has(uri),
-            );
-            closureNote =
-              closure.refs.length > grantedRefs.length || closure.omitted.length
-                ? `Runtime evidence closure: ${closure.refs.length - grantedRefs.length} dependent record or raw artifact reference(s) were added to the grant.` +
-                  (closure.omitted.length
-                    ? ` Not granted: ${closure.omitted.map((item) => `${item.uri} (${item.reason})`).join(', ')}.`
-                    : '') +
-                  '\n'
-                : '';
-            grantedRefs = closure.refs;
-          } catch (error) {
-            closureNote = `Runtime evidence closure unavailable: ${error instanceof Error ? error.message : String(error)}. Only the explicitly granted references are readable.\n`;
-          }
-        }
         try {
-          releaseArtifacts = grantDelegatedArtifactAccess(subagentSessionId, input.parentSessionId, grantedRefs);
+          const granted = grantedRefsWithClosure(input.parentSessionId, delegationCapsuleArtifactRefs(frozenCapsule));
+          closureNote = granted.note;
+          releaseArtifacts = grantDelegatedArtifactAccess(subagentSessionId, input.parentSessionId, granted.refs);
         } catch (error) {
           if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_NOT_FOUND') {
             sourceFailure = { code: error.code, message: error.message };

@@ -13,6 +13,7 @@ import {
   type WorldState,
 } from '@shared/types/renderdocInvestigation';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
+import { assertImageRefsReceipted } from '../sessions/artifacts/ToolReceiptImages';
 import { isCausalOrCounterfactualClaim } from './investigationInvariants';
 import { InvestigationError } from './investigationErrors';
 import { hashesEqual } from './investigationHash';
@@ -188,6 +189,11 @@ export class InvestigationRecordChecks {
     for (const ref of evidence.artifactRefs) {
       this.assertContentRef(sessionId, ref.uri, ref.expectedHash);
     }
+    assertImageRefsReceipted(
+      this.host.resolver,
+      sessionId,
+      evidence.artifactRefs.map((ref) => ref.uri),
+    );
     assertEvidenceLinks(evidence, lookup);
   }
 

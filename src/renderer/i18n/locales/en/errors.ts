@@ -177,6 +177,7 @@ export const enErrors = {
   'errors.ARTIFACT_CATEGORY_UNKNOWN': "This kind of session file isn't recognized.",
   'errors.ARTIFACT_HASH_MISMATCH': "A session file doesn't match its recorded contents.",
   'errors.ARTIFACT_HASH_REQUIRED': 'Looking up this result needs its original fingerprint.',
+  'errors.ARTIFACT_IMAGE_RECEIPT_MISSING': 'An image was cited without the tool result that produced it.',
   'errors.ARTIFACT_JSON_INSPECTION_LIMIT': 'At most four JSON fields can be inspected at once.',
   'errors.ARTIFACT_JSON_INVALID': "This session file isn't valid JSON.",
   'errors.ARTIFACT_JSON_POINTER_INVALID': "That JSON field path isn't valid.",

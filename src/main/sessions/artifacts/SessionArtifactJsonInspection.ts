@@ -65,7 +65,7 @@ function selectText(value: unknown, pointer: string): string {
 }
 
 /** Pure data decoding of already-authorized bytes; never evaluates code or opens another path. */
-function decodeArtifactJson(bytes: Buffer, textPointers: string[]) {
+export function decodeArtifactJson(bytes: Buffer, textPointers: string[]) {
   if (!Array.isArray(textPointers) || textPointers.length > 4) {
     throw new SessionArtifactError('ARTIFACT_JSON_INSPECTION_LIMIT', 'At most four JSON text pointers are allowed.');
   }
