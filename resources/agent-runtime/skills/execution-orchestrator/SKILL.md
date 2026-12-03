@@ -18,7 +18,7 @@ General 做日常工作时用这份方法：回答问题、改文件、写代码
 
 需要跟踪交付时，用 `task_create` 一次建好全部 Task：写目标与 `completionRequirements`，确认覆盖交付要求。依赖用返回 ID 经 `task_update(addBlockedBy)` 建立。开工前仅一条 `in_progress`；完成交结构化 result，部分完成直接设 `task_update(status=partial)` 与 `missingRequirements`。结果引用有开放 Challenge 时不能完成：按 `requiredFollowUp` 关闭，或结算为 `partial`。
 
-复评时对照原计划和实际证据：没证明的结论和没执行的检查不是阻塞；目标里还有合法、有价值的检查，就按原消费和期限续用同一 Task，确实没有才保留 partial 并说明阻塞。
+声明前对照原计划和实际证据：没证明的结论和没执行的检查不是阻塞；目标里还有合法、有价值的检查，就按原消费和期限续用同一 Task，确实没有才声明 partial 并说明阻塞。
 
 ## 委派
 

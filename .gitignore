@@ -62,6 +62,6 @@ desktop.ini
 # Local verification artifacts and isolated QA credentials
 /.local/
 
-# IDE-generated repository wikis are not part of the source tree
+# IDE-generated repository wikis are not part of the source tree (the Qoder wiki in .qoder/ is kept on purpose)
 /.codex/
 /.claude/

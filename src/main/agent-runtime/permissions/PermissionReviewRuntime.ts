@@ -1,13 +1,8 @@
 import { z } from 'zod';
-import { generateEventId } from '@shared/utils/id';
-import { parseJsonValue } from '@shared/utils/jsonValue';
 import { PERMISSION_REVIEW_VERDICTS } from '@shared/constants/admissionChecks';
-import { charsToTokens } from '@shared/utils/tokens';
 import { AppError } from '@shared/errors/appError';
-import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
-import { assistantMessageText, executeAuxiliaryRequest } from '../prompt/AuxiliaryRequest';
+import { parseStrictVerdict, requestStrictVerdict, type VerdictFailureKind } from '../prompt/VerdictRequest';
 import { redactSecretsDeep } from '../../runtime/secretRedaction';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RequestPlan } from '@shared/types/providerCapability';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -66,30 +61,18 @@ const PermissionReviewVerdictSchema = z
     message: 'failed checks are listed once.',
   });
 
-function stableSegment(id: string, sourcePath: string, content: string): PromptPlan['segments'][number] {
-  return {
-    id,
-    kind: 'runtime-fact',
-    scope: 'runtime',
-    sourcePath,
-    sourceHash: hashScopedResource(content),
-    content,
-    stability: 'stable',
-    precedence: 0,
-    tokenEstimate: charsToTokens(content.length),
-  };
-}
+const FAILURE_CODES: Record<VerdictFailureKind, ErrorCode> = {
+  invalid: 'PERMISSION_REVIEW_INVALID',
+  incomplete: 'PERMISSION_REVIEW_INCOMPLETE',
+  timeout: 'PERMISSION_REVIEW_TIMEOUT',
+  cancelled: 'PERMISSION_REVIEW_CANCELLED',
+  'context-limit': 'PERMISSION_REVIEW_CONTEXT_LIMIT',
+};
+const reviewFailure = (kind: VerdictFailureKind, detail: string) =>
+  new PermissionReviewError(FAILURE_CODES[kind], detail);
 
 export function parsePermissionReview(text: string): PermissionReviewVerdict {
-  let value: unknown;
-  try {
-    value = parseJsonValue(text);
-  } catch {
-    throw new PermissionReviewError('PERMISSION_REVIEW_INVALID', 'expected one strict JSON verdict.');
-  }
-  const parsed = PermissionReviewVerdictSchema.safeParse(value);
-  if (!parsed.success) throw new PermissionReviewError('PERMISSION_REVIEW_INVALID', z.prettifyError(parsed.error));
-  return parsed.data;
+  return parseStrictVerdict(text, PermissionReviewVerdictSchema, reviewFailure);
 }
 
 function hostAction(action: PermissionReviewAction) {
@@ -133,79 +116,31 @@ export async function executePermissionReview(input: {
     );
   const authority = `# Authority\n${input.authority}`;
   const facts = input.action.facts;
-  const content = JSON.stringify({
-    pendingAction: safeAction.value,
-    hostContext: redactSecretsDeep({
-      workspaceRoot: typeof facts?.workspaceRoot === 'string' ? facts.workspaceRoot : null,
-    }).value,
+  return requestStrictVerdict({
+    purpose: 'permission-review',
+    sessionId: input.sessionId,
+    plan: input.plan,
+    credentialHandle: input.credentialHandle,
+    reasoning: input.reasoning,
+    stable: [
+      { id: 'runtime:permission-review', sourcePath: 'runtime://permission-review', content: SYSTEM },
+      {
+        id: 'runtime:permission-review-authority',
+        sourcePath: 'runtime://permission-review/authority',
+        content: authority,
+      },
+    ],
+    userContent: JSON.stringify({
+      pendingAction: safeAction.value,
+      hostContext: redactSecretsDeep({
+        workspaceRoot: typeof facts?.workspaceRoot === 'string' ? facts.workspaceRoot : null,
+      }).value,
+    }),
+    schema: PermissionReviewVerdictSchema,
+    maxTokens: 1024,
+    timeoutMs: 30000,
+    inputCapTokens: 32768,
+    fail: reviewFailure,
+    ...(input.signal ? { signal: input.signal } : {}),
   });
-  const systemPrompt = `${SYSTEM}\n\n${authority}`;
-  const requiredTokens = charsToTokens(systemPrompt.length + content.length);
-  const inputBudget = Math.min(32768, input.plan.contextBudgetTokens, input.plan.contextWindowTokens - 1024);
-  if (!Number.isFinite(inputBudget) || inputBudget <= 0 || requiredTokens > inputBudget) {
-    throw new PermissionReviewError(
-      'PERMISSION_REVIEW_CONTEXT_LIMIT',
-      `authority and exact host action require ${requiredTokens} input tokens; limit ${inputBudget}.`,
-    );
-  }
-  const timeout = AbortSignal.timeout(30000);
-  const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
-  const segments = [
-    stableSegment('runtime:permission-review', 'runtime://permission-review', SYSTEM),
-    stableSegment('runtime:permission-review-authority', 'runtime://permission-review/authority', authority),
-  ];
-  const promptPlan: PromptPlan = {
-    id: generateEventId('prompt-plan'),
-    segments,
-    systemPrompt,
-    totalTokenEstimate: charsToTokens(systemPrompt.length + content.length),
-    diagnostics: [],
-    metrics: { systemPrompt: systemPrompt.length, scopedInstructions: 0, skills: 0 },
-    stablePrefix: {
-      fingerprint: hashScopedResource(systemPrompt),
-      segmentIds: segments.map((segment) => segment.id),
-      sourceHashes: segments.map((segment) => segment.sourceHash),
-      tokenEstimate: charsToTokens(systemPrompt.length),
-      volatileSegmentIds: [],
-    },
-  };
-  const request = async () => {
-    const message = await executeAuxiliaryRequest({
-      purpose: 'permission-review',
-      sessionId: input.sessionId,
-      plan: input.plan,
-      modelId: input.plan.effectiveModelId,
-      credentialHandle: input.credentialHandle,
-      promptPlan,
-      userContent: content,
-      tools: [],
-      maxTokens: 1024,
-      reasoning: input.reasoning,
-      writesPromptCache: true,
-      cacheAffinityScopeId: `${input.sessionId}#permission-review`,
-      signal,
-    });
-    signal.throwIfAborted();
-    if (message.stopReason !== 'stop' || message.content.some((block) => block.type === 'toolCall'))
-      throw new PermissionReviewError('PERMISSION_REVIEW_INCOMPLETE', 'no terminal verdict without tool calls.');
-    return parsePermissionReview(assistantMessageText(message));
-  };
-  let abortListener: (() => void) | undefined;
-  try {
-    return await Promise.race([
-      request(),
-      new Promise<never>((_resolve, reject) => {
-        abortListener = () =>
-          reject(
-            input.signal?.aborted
-              ? new PermissionReviewError('PERMISSION_REVIEW_CANCELLED', 'turn cancelled.')
-              : new PermissionReviewError('PERMISSION_REVIEW_TIMEOUT', 'no verdict within 30 seconds.'),
-          );
-        signal.addEventListener('abort', abortListener, { once: true });
-        if (signal.aborted) abortListener();
-      }),
-    ]);
-  } finally {
-    if (abortListener) signal.removeEventListener('abort', abortListener);
-  }
 }

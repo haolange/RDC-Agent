@@ -254,7 +254,7 @@ Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture 单轨，投�
 
 ## 9. 产物、依赖与命名
 
-- 构建与测试输出、日志、缓存、workspace 数据和临时文件不入库；根文件受 `check:repository-hygiene` 允许名单约束。
+- 构建与测试输出、日志、缓存、workspace 数据和临时文件不入库；根文件受 `check:repository-hygiene` 允许名单约束。仓库 wiki `.qoder/` 有意入库，其他 IDE 生成的 wiki（`.codex/`、`.claude/` 等）不入库。
 - 依赖唯一 `pnpm@11.7.0`，保留 `pnpm-lock.yaml`；`pnpm-workspace.yaml` 固定 store。禁止 npm／Yarn fallback、根盘 store、第二 launcher。`node_modules`、`out`、`release`、下载缓存和 prepare state 仅本机；发布包不带包管理器、lockfile、源码 launcher 或开发缓存。
 - `dependencies` 只放 main / preload 在运行时 `require` 的包（electron-vite 把它们外置，electron-builder 随包发出）；只被 renderer 使用的包由 Vite 打进 bundle，放 `devDependencies`，不重复进安装包。
   - 同一个包在锁文件里只留一个版本；传递依赖的分叉与已知漏洞用 `pnpm-workspace.yaml` 的 `overrides` 收敛，并写明原因。

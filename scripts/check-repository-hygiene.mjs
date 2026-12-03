@@ -53,7 +53,17 @@ const forbiddenTracked = tracked.filter(
 );
 if (forbiddenTracked.length > 0) fail(`Generated/runtime files are tracked:\n${forbiddenTracked.join('\n')}`);
 
-const allowedTrackedRootDirectories = new Set(['.github', 'designs', 'docs', 'patches', 'resources', 'scripts', 'src']);
+// `.qoder` is the repository wiki, kept in the tree on purpose; other IDE-generated wikis stay untracked.
+const allowedTrackedRootDirectories = new Set([
+  '.github',
+  '.qoder',
+  'designs',
+  'docs',
+  'patches',
+  'resources',
+  'scripts',
+  'src',
+]);
 const allowedTrackedRootDotFiles = new Set([
   '.cursorignore',
   '.git-blame-ignore-revs',

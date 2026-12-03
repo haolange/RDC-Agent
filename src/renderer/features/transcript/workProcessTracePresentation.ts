@@ -6,7 +6,7 @@ import {
   type ConversationThinkingItem,
   type ConversationWorkTrace,
 } from '@shared/types/conversation';
-import { lastLoopThinking } from '@shared/conversation/loopItems';
+import { lastLoopThinking, supersededAnswerLoopIds } from '@shared/conversation/loopItems';
 import { normalizeWorkProcessText, formatDurationMs } from './workProcessFormat';
 import { groupImageRows } from './groupImageRows';
 import { isMeaningfulText, getMeaningfulBlockSummary, isNoisyText } from './workProcessBlockText';
@@ -126,9 +126,11 @@ export const buildWorkProcessPresentation = (
 ): WorkProcessPresentation => {
   const blocks = Array.isArray(trace.blocks) ? trace.blocks : [];
   const reply = owner?.reply.trim();
+  // The published answer lives in the message body; an answer the runtime sent back stays, folded into its card.
+  const superseded = owner ? supersededAnswerLoopIds(blocks) : new Set<string>();
   const processBlocks = owner
     ? blocks.map((block) =>
-        block.items?.length
+        block.items?.length && !superseded.has(block.id)
           ? {
               ...block,
               items: block.items.filter(

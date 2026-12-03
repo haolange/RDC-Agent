@@ -137,6 +137,25 @@ export function readRetryAfterMs(error: unknown): number | undefined {
 // 错误恢复管理器
 // =====================================================================
 
+/** The recovery category of one provider or runtime failure; a pure function, shared by every request owner. */
+export function classifyRecoveryCategory(error: Error): ErrorCategory {
+  if (isProviderEmptyStreamError(error) || readErrorCode(error) === 'PROVIDER_STREAM_EMPTY') {
+    return 'empty_stream';
+  }
+  if (error instanceof AgentRecoveryAbortError) {
+    return error.recoveryCategory;
+  }
+  if (isProviderStreamProtocolError(error)) {
+    return 'stream_protocol';
+  }
+  if (findProviderTimeoutError(error)) {
+    return 'network_error';
+  }
+  const wire = findProviderWireFailureError(error);
+  const raw = `${error.message} ${error.name} ${wire?.bodyText ?? ''}`.toLowerCase();
+  return classifyProviderText(raw, extractErrorStatus(error));
+}
+
 export class ErrorRecovery {
   private state: RecoveryState;
   private maxRetries: number;
@@ -162,21 +181,7 @@ export class ErrorRecovery {
 
   /** 分类错误。 */
   classifyError(error: Error): ErrorCategory {
-    if (isProviderEmptyStreamError(error) || readErrorCode(error) === 'PROVIDER_STREAM_EMPTY') {
-      return 'empty_stream';
-    }
-    if (error instanceof AgentRecoveryAbortError) {
-      return error.recoveryCategory;
-    }
-    if (isProviderStreamProtocolError(error)) {
-      return 'stream_protocol';
-    }
-    if (findProviderTimeoutError(error)) {
-      return 'network_error';
-    }
-    const wire = findProviderWireFailureError(error);
-    const raw = `${error.message} ${error.name} ${wire?.bodyText ?? ''}`.toLowerCase();
-    return classifyProviderText(raw, extractErrorStatus(error));
+    return classifyRecoveryCategory(error);
   }
 
   /** 判断是否为 prompt too long 错误。 */

@@ -69,7 +69,7 @@ import {
   writeReadyReport,
 } from '../../testing/investigationTestFixtures';
 import { isolateHome } from '../../testing/isolatedHome';
-import { createApprovedGoalContinuation } from './ApprovedGoalContinuation';
+import { createApprovedGoalClosingCheck } from './AgentTurnCompletionGuards';
 import { TurnHandle } from './TurnCoordinator';
 import { ToolExecutorFactory } from './ToolExecutorFactory';
 import { RuntimeToolAssembly } from './RuntimeToolAssembly';
@@ -81,6 +81,8 @@ import type { SkillLoadResult } from '../../settings/agent-manifests/agentRuntim
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { AgentTool } from '../agent/AgentTool';
 import type { ResolvedRuntimeTools } from './orchestratorTypes';
+import type { AgentTurnRun } from './AgentTurnRunner';
+import type { ClosingReviewDecision } from './ClosingReviewGate';
 
 function createAssembly(): RuntimeToolAssembly {
   return new RuntimeToolAssembly({
@@ -504,31 +506,63 @@ describe('RuntimeToolAssembly', () => {
     ).toThrow('未声明字段');
   });
 
-  it('returns the review of a recorded partial declaration in the same tool result', async () => {
-    const review = vi.fn(async () => '# Approved Goal Reassessment\nOne approved check remains.');
-    const turn = { completionDeclaration: undefined, reviewCompletionDeclaration: review } as unknown as TurnHandle;
-    const tool = createTurnCompletionTool(turn);
-    const result = await tool.execute(
-      'partial',
-      toolValidator.validate(toolToDefinition(tool), {
-        disposition: 'partial',
-        result: {
-          summary: 'Half done',
-          outputs: {},
-          counterevidence: [],
-          scope: 'fixture',
-          sideEffects: [],
-          recoveryState: [],
-          unresolved: [
-            { gap: 'Second check', attempted: 'First check only.', blocker: 'external', resumeWhen: 'Input arrives.' },
-          ],
+  it('returns the closing review verdict in the same tool result and records only an accepted declaration', async () => {
+    const verdicts: ClosingReviewDecision[] = [
+      {
+        accepted: false,
+        text: 'Turn completion not accepted: partial. Next action (investigate): run the second check.',
+        details: {
+          verdict: 'reject',
+          basis: 'A second permitted check remains.',
+          action: { kind: 'investigate', instruction: 'Run the second check.' },
+          reused: false,
         },
-      }),
-    );
+      },
+      {
+        accepted: true,
+        text: 'Turn completion accepted: partial.',
+        details: { verdict: 'accept', basis: 'Nothing permitted remains.', reused: false },
+      },
+    ];
+    const decide = vi.fn(async () => verdicts.shift()!);
+    const turn = new TurnHandle({ sessionKey: 'closing-review', turnId: 'turn-closing', generation: 1 });
+    turn.closingReview = {
+      reviews: () => true,
+      decide,
+      noteUnreviewedDeclaration: vi.fn(),
+      noteConditionsChanged: vi.fn(),
+      pendingObligation: () => undefined,
+      acceptedIsCurrent: async () => true,
+      terminalFailure: null,
+    };
+    const tool = createTurnCompletionTool(turn);
+    const args = toolValidator.validate(toolToDefinition(tool), {
+      disposition: 'partial',
+      result: {
+        summary: 'Half done',
+        outputs: {},
+        counterevidence: [],
+        scope: 'fixture',
+        sideEffects: [],
+        recoveryState: [],
+        unresolved: [
+          { gap: 'Second check', attempted: 'First check only.', blocker: 'external', resumeWhen: 'Input arrives.' },
+        ],
+      },
+    });
+    const rejected = await tool.execute('partial', args);
+    expect(turn.completionDeclaration).toBeNull();
+    expect(JSON.stringify(rejected.content)).toContain('Turn completion not accepted: partial.');
+    expect(rejected.details).toMatchObject({ disposition: 'partial', closingReview: { verdict: 'reject' } });
+    const accepted = await tool.execute('partial-again', args);
     expect(turn.completionDeclaration?.disposition).toBe('partial');
-    expect(review).toHaveBeenCalledWith(turn.completionDeclaration);
-    expect(JSON.stringify(result.content)).toContain('Turn completion recorded: partial.');
-    expect(JSON.stringify(result.content)).toContain('One approved check remains.');
+    expect(accepted.details).toMatchObject({ closingReview: { verdict: 'accept', reused: false } });
+    expect(decide).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ disposition: 'partial' }),
+      'partial',
+      expect.any(AbortSignal),
+    );
   });
 
   it('returns domain rejection before recording completion so the model can correct its declaration', async () => {
@@ -712,22 +746,25 @@ describe('RuntimeToolAssembly', () => {
     const sessionId = `completion-recheck-${randomUUID()}`;
     const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });
     const registry = new TaskRegistry(createSessionTaskStore(sessionId));
-    const approvedGoalContinuation = createApprovedGoalContinuation(turn, sessionId);
+    const closingCheck = createApprovedGoalClosingCheck(
+      { turnHandle: turn, executionScopeId: sessionId } as unknown as AgentTurnRun,
+      null,
+    );
     try {
       turn.completionDeclaration = { disposition: 'completed', evidenceRefs: [] };
       const task = await registry.createTask('Late child');
       const execution = await registry.startExecution(task.id, { mode: 'subagent' });
-      expect(await approvedGoalContinuation.closingCheck()).toContain(execution.id);
+      expect(await closingCheck()).toContain(execution.id);
       expect(turn.completionDeclaration).toBeNull();
       turn.completionDeclaration = { disposition: 'partial', evidenceRefs: [] };
-      expect(await approvedGoalContinuation.closingCheck()).toBeUndefined();
+      expect(await closingCheck()).toBeUndefined();
       await registry.settleExecution(execution.id, {
         expectedGeneration: execution.generation,
         status: 'completed',
         result: { disposition: 'completed', summary: 'done', outputs: {} },
       });
       turn.completionDeclaration = null;
-      expect(await approvedGoalContinuation.closingCheck()).toContain('turn_complete');
+      expect(await closingCheck()).toContain('turn_complete');
     } finally {
       await rm(resolveSessionTasksDir(sessionId), { recursive: true, force: true });
     }
@@ -737,10 +774,13 @@ describe('RuntimeToolAssembly', () => {
     const sessionId = `completion-final-${randomUUID()}`;
     const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });
     const tool = createTurnCompletionTool(turn);
-    const approvedGoalContinuation = createApprovedGoalContinuation(turn, sessionId);
+    const closingCheck = createApprovedGoalClosingCheck(
+      { turnHandle: turn, executionScopeId: sessionId } as unknown as AgentTurnRun,
+      null,
+    );
     try {
       await tool.execute('first-declaration', { disposition: 'completed' });
-      const feedback = await approvedGoalContinuation.closingCheck(() => {
+      const feedback = await closingCheck(() => {
         throw new MissionCompletionError('report_not_bound', 'The declared report version is no longer current.');
       });
       expect(feedback).toContain('declared report version is no longer current');

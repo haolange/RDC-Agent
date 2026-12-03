@@ -77,6 +77,51 @@ describe('semantic tool summaries', () => {
     expect(html).toContain(t('chat.toolOutcomeItemDetail', { attempted: item.attempted, resumeWhen: item.resumeWhen }));
     expect(html).not.toContain('malformed');
   });
+  it('reads a closing-review verdict as the row verb and shows its basis and next action without references', () => {
+    const rejected = project(
+      'turn_complete',
+      { disposition: 'partial' },
+      {
+        disposition: 'partial',
+        closingReview: {
+          verdict: 'reject',
+          basis: '归档里还有原图和读取记录，可以离线核对来源。',
+          action: { kind: 'investigate', instruction: '把原图和读取记录交给 Verifier 核对。' },
+          reused: false,
+        },
+      },
+    );
+    expect(rejected.verb).toBe(t('chat.toolOutcomeClosingReview.reject'));
+    const html = renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome: rejected.outcome! }));
+    expect(html).toContain(t('chat.toolOutcomeCompletion.partial'));
+    expect(html).toContain('归档里还有原图和读取记录');
+    expect(html).toContain(t('chat.toolOutcomeClosingReviewNext', { action: '把原图和读取记录交给 Verifier 核对。' }));
+    expect(html).not.toContain('sha256');
+
+    const unavailable = project(
+      'turn_complete',
+      { disposition: 'completed' },
+      {
+        disposition: 'completed',
+        closingReview: { verdict: 'unavailable', reused: false, errorCode: 'CLOSING_REVIEW_TIMEOUT' },
+      },
+    );
+    expect(unavailable.verb).toBe(t('chat.toolOutcomeClosingReview.unavailable'));
+    expect(renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome: unavailable.outcome! }))).toContain(
+      t('errors.CLOSING_REVIEW_TIMEOUT'),
+    );
+
+    const reused = project(
+      'turn_complete',
+      { disposition: 'partial' },
+      { disposition: 'partial', closingReview: { verdict: 'accept', basis: '获准的检查已用尽。', reused: true } },
+    );
+    expect(reused.verb).toBe(t('chat.toolOutcomeClosingReview.accept'));
+    expect(renderToStaticMarkup(createElement(ToolOutcomeSummary, { outcome: reused.outcome! }))).toContain(
+      t('chat.toolOutcomeClosingReviewReused'),
+    );
+  });
+
   it('renders the recorded disposition when a long declaration truncates its argument preview', () => {
     const item = {
       gap: 'Missing restored measurement',

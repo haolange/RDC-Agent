@@ -241,14 +241,14 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
   - 结案核对同一组回执。有活动替换时继续恢复。有可核验的撤销故障时，`partial` 或 `blocked` 记录恢复状态和用户仍需处理的事项。
   - 用户原话中的只读、次数或指定对象，由执行 Agent 在交接与续跑时结合工具回执遵守。计划估算用于安排检查。宿主继续执行工具策略、回放与文件边界及既有资源预算。
 
-**模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求。
+**模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求，经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出。
 
 - 判断实际命令或 Python 的文件、网络与进程影响是否有用户授权、是否受控。影响依赖未见的脚本内容或 shell 未冻结的工作目录时，可判为无法决定。
 - 判决是严格封闭的 `{ verdict: allow | deny | undecidable, failedChecks, reason }`。`allow` 不列检查项，其它结论至少列一项，模型只可使用 `authorized` 和 `effects-bounded`。理由写给用户，说明具体动作和限制。
 
 **无法判断**：判决为 `undecidable` 时弹一张人工批准卡，说明审核无法确认的检查项，绑定本次调用、单次有效。人工拒绝即终局，同一动作在本回合不再送审，也不再弹卡。任何情形都不切换到 Full access，也不改动权限模式。审计分两阶段：自动审查记录 `verdict: undecidable`，人工决定记录 `escalatedFrom: auto-review`。
 
-**审核模型与路由**：模型取 Settings → Agents 的「自动审查模型」（`agentModels.review`），逐字段回落到默认模型，见 [`../product/agent-manifest-models.md`](../product/agent-manifest-models.md)。路由、RequestPlan 与推理合同在 prepareTurn 随回合冻结（`src/main/agent-runtime/permissions/PermissionReviewRoute.ts`）；每次审核按该路由的 provider 单独租用凭据并在请求结束后释放，与回合同一 provider 时复用回合凭据。路由不可用或凭据租用失败以 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE` 拒绝，从不回落到回合模型。
+**审核模型与路由**：模型取 Settings → Agents 的「自动审查模型」（`agentModels.review`），逐字段回落到默认模型，见 [`../product/agent-manifest-models.md`](../product/agent-manifest-models.md)。路由、RequestPlan 与推理合同在 prepareTurn 随回合冻结（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`，与收尾复核共用同一套冻结与凭据租用）；每次审核按该路由的 provider 单独租用凭据并在请求结束后释放，与回合同一 provider 时复用回合凭据。路由不可用或凭据租用失败以 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE` 拒绝，从不回落到回合模型。
 
 **输入与缓存**：规则与当前会话分支中真实用户消息构成稳定前缀，随后是实际命令或 Python 和已知的工作区边界。计划交接、模型和派生文本、原生结果、工具历史、实验回执、文件差异及其他调查材料没有进入审核。子执行不继承父级消息授权。用户文案脱敏；待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
 

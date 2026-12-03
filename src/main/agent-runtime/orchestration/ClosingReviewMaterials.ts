@@ -1,0 +1,357 @@
+import { AppError } from '@shared/errors/appError';
+import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
+import { charsToTokens } from '@shared/utils/tokens';
+import { redactSecretsDeep } from '../../runtime/secretRedaction';
+import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
+import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
+import {
+  collectInvestigationClosingFacts,
+  type InvestigationClosingFacts,
+} from '../../investigation/investigationClosingFacts';
+import { rdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
+import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
+import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
+import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
+import { semanticToolResultDigest, stableDigest } from '../agent/LoopProgressGuard';
+import { TaskRegistry, createSessionTaskStore } from '../tasks';
+import { listActiveDelegations } from './DirectTaskTurnLifecycle';
+import type { CaptureReadiness } from '@shared/types/captureReplay';
+import type { ClosingReviewDetails } from '@shared/types/closingReview';
+import type { AgentMessage, ToolResultMessage } from '../core/types';
+import type { TaskCompletionResult, TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
+import type { TurnCompletionDeclaration } from './TurnCoordinator';
+import type { PreparedAgentRuntime } from './orchestratorTypes';
+
+/**
+ * Tools whose results never change what the investigation knows: turn and Task bookkeeping, tool and skill lookup,
+ * runtime facts, and the investigation's own records (which the work state compares by version instead).
+ */
+export const NON_EVIDENTIAL_TOOLS: ReadonlySet<string> = new Set([
+  'turn_complete',
+  'tool_search',
+  'skill',
+  'skill_read',
+  'skills',
+  'runtime_context',
+  'output_register',
+]);
+const NON_EVIDENTIAL_PREFIXES = ['task_', 'investigation_'];
+const FAILED_RESULTS_SENT = 12;
+const FAILED_RESULT_CHARS = 400;
+
+const isEvidential = (toolName: string) =>
+  !NON_EVIDENTIAL_TOOLS.has(toolName) && !NON_EVIDENTIAL_PREFIXES.some((prefix) => toolName.startsWith(prefix));
+
+/** What a closing review reads of the turn: narrower than the whole run, so tests can build it directly. */
+export interface ClosingReviewSubject {
+  sessionId: string;
+  turnStartedAt: number;
+  approved: NonNullable<PreparedAgentRuntime['approvedExecution']>;
+  userMessages: readonly string[];
+  effectivePlan: Pick<
+    PreparedAgentRuntime['effectivePlan'],
+    'accessCeiling' | 'toolAllowlist' | 'skillIntersection' | 'profileDelegates'
+  >;
+  messages: () => readonly AgentMessage[];
+  capture: () => CaptureReadiness | 'none';
+  restoreFailure: () => string | null;
+  budget: () => {
+    providerRequestsLeft: number | null;
+    providerRequestLimit: number | null;
+    toolCalls: number;
+    maxToolCalls: number | null;
+    wallMsLeft: number | null;
+  };
+}
+
+/** Where a closing review reads the session's durable facts; the defaults are the process-wide stores. */
+export interface ClosingReviewSources {
+  investigation: typeof investigationArtifactService;
+  receipts: Pick<typeof rdcExecutionReceipts, 'listWithRefs'>;
+  tasks: (sessionId: string) => Pick<TaskRegistry, 'readConsistentSnapshot'>;
+  toolOutputCount: (sessionId: string) => number;
+  readPlan: (sessionId: string, uri: string, hash: string) => string;
+  activeDelegations: (sessionId: string) => Promise<string[]>;
+  permission: () => { mode: string; revision: number };
+}
+
+export const closingReviewSources: ClosingReviewSources = {
+  investigation: investigationArtifactService,
+  receipts: rdcExecutionReceipts,
+  tasks: (sessionId) => new TaskRegistry(createSessionTaskStore(sessionId)),
+  toolOutputCount: (sessionId) => sessionArtifactResolver.list(sessionId, 'tool-outputs').length,
+  readPlan: (sessionId, uri, hash) => planArtifactWriter.readMarkdown(sessionId, uri, hash).markdown,
+  activeDelegations: async (sessionId) => (await listActiveDelegations(sessionId)).map((item) => item.id),
+  permission: () => {
+    const { mode, revision } = runtimePermissionStateService.getSnapshot();
+    return { mode, revision };
+  },
+};
+
+/** The approved agreement: stable for the whole execution, so it is cached ahead of the volatile materials. */
+export interface ClosingAgreement {
+  content: string;
+  planMarkdown: string;
+  refs: Set<string>;
+}
+
+const refKey = (uri: string, hash: string) => `${uri}#${bareInvestigationHash(hash)}`;
+
+export function readClosingAgreement(subject: ClosingReviewSubject, sources = closingReviewSources): ClosingAgreement {
+  const { offer, investigation } = subject.approved;
+  const planMarkdown = sources.readPlan(subject.sessionId, offer.plan.uri, offer.plan.hash);
+  const agreement = redactSecretsDeep({
+    userMessages: subject.userMessages,
+    plan: { uri: offer.plan.uri, hash: bareInvestigationHash(offer.plan.hash), markdown: planMarkdown },
+    contract: investigation,
+    approvedAt: offer.approvedAt,
+  }).value;
+  return {
+    content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}`,
+    planMarkdown,
+    refs: new Set([refKey(offer.plan.uri, offer.plan.hash)]),
+  };
+}
+
+/** The work state a verdict was given for, read from durable records and this turn's tool results. */
+export interface ClosingWorkIndex {
+  facts: InvestigationClosingFacts;
+  tasks: TaskRecord[];
+  executions: TaskExecutionRecord[];
+  receipts: string[];
+  evidentialResults: string[];
+  failedThisTurn: Array<{ tool: string; error: string }>;
+  permission: { mode: string; revision: number };
+  capture: CaptureReadiness | 'none';
+  restoreFailure: string | null;
+  activeDelegations: string[];
+  conditionsVersion: number;
+  toolOutputs: number;
+}
+
+const toolResultText = (result: ToolResultMessage) =>
+  result.content
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text)
+    .join('');
+
+export async function readClosingWorkIndex(
+  subject: ClosingReviewSubject,
+  conditionsVersion: number,
+  sources = closingReviewSources,
+): Promise<ClosingWorkIndex> {
+  const results = subject
+    .messages()
+    .filter(
+      (message): message is ToolResultMessage =>
+        message.role === 'toolResult' && message.timestamp >= subject.turnStartedAt,
+    );
+  const { tasks, executions } = await sources.tasks(subject.sessionId).readConsistentSnapshot();
+  return {
+    facts: collectInvestigationClosingFacts(sources.investigation, subject.sessionId),
+    tasks,
+    executions,
+    receipts: sources.receipts
+      .listWithRefs(subject.sessionId)
+      .map(({ ref }) => bareInvestigationHash(ref.expectedHash))
+      .sort(),
+    // Every evidential result counts, a repeated check included: a measurement redone after a rejection is new work
+    // even when it reads the same, and the review is the one to judge whether it settles the action it asked for.
+    evidentialResults: results
+      .filter((result) => isEvidential(result.toolName))
+      .map((result) => stableDigest([result.toolName, result.isError, semanticToolResultDigest(result)]))
+      .sort(),
+    failedThisTurn: results
+      .filter((result) => result.isError && result.toolName !== 'turn_complete')
+      .slice(-FAILED_RESULTS_SENT)
+      .map((result) => ({ tool: result.toolName, error: clipText(toolResultText(result), FAILED_RESULT_CHARS) })),
+    permission: sources.permission(),
+    capture: subject.capture(),
+    restoreFailure: subject.restoreFailure(),
+    activeDelegations: await sources.activeDelegations(subject.sessionId),
+    conditionsVersion,
+    toolOutputs: sources.toolOutputCount(subject.sessionId),
+  };
+}
+
+/**
+ * The key a verdict is reused under. It holds the declared disposition and every fact that can change whether
+ * stopping is right: record versions (except reports, whose rewording changes nothing), signed native receipts, every
+ * evidential result of this turn, Task and execution states, permission, capture and host-verified conditions.
+ * The declaration's wording is not part of it, and neither is the tool-call count: `turn_complete` does not move that
+ * count, any unrelated call would, and background settlement or a permission change would not.
+ */
+export function closingWorkKey(index: ClosingWorkIndex, disposition: TurnCompletionDeclaration['disposition']): string {
+  return stableDigest({
+    disposition,
+    records: index.facts.versions
+      .filter((version) => version.kind !== 'report')
+      .map((version) => [version.artifactId, version.status, version.contentHash])
+      .sort(),
+    receipts: index.receipts,
+    results: index.evidentialResults,
+    tasks: index.tasks.map((task) => [task.id, task.status, task.executionIds.length]).sort(),
+    executions: index.executions.map((item) => [item.id, item.status, item.result?.resultHash ?? null]).sort(),
+    permission: index.permission,
+    capture: index.capture === 'none' ? 'none' : index.capture.state,
+    restoreFailure: index.restoreFailure,
+    delegations: [...index.activeDelegations].sort(),
+    conditions: index.conditionsVersion,
+  });
+}
+
+function clipText(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}…[clipped]` : text;
+}
+
+const asRef = (uri: string | undefined, hash: string | undefined) =>
+  uri && hash ? { uri, hash: bareInvestigationHash(hash) } : undefined;
+
+function projectResult(result: TaskCompletionResult | undefined) {
+  if (!result) return undefined;
+  return {
+    disposition: result.disposition,
+    summary: clipText(result.summary, 1500),
+    outputs: Object.fromEntries(Object.entries(result.outputs).map(([key, value]) => [key, clipText(value, 600)])),
+    unresolved: result.unresolved ?? [],
+    counterevidence: result.counterevidence ?? [],
+    reviewedArtifacts: (result.reviewedArtifacts ?? []).map((ref) => asRef(ref.uri, ref.hash)),
+    evidenceRefs: (result.evidenceRefs ?? []).map((ref) => asRef(ref.uri, ref.hash)),
+    result: asRef(result.resultRef, result.resultHash),
+    ...(result.error ? { error: clipText(result.error, 600) } : {}),
+  };
+}
+
+function projectExecution(execution: TaskExecutionRecord) {
+  return {
+    id: execution.id,
+    taskId: execution.taskId,
+    mode: execution.mode,
+    profileId: execution.preparation?.profileId ?? null,
+    status: execution.status,
+    result: projectResult(execution.result),
+  };
+}
+
+/** One earlier verdict of this turn, with whether the work changed after it, so the review can judge follow-through. */
+export interface PreviousClosingVerdict {
+  disposition: TurnCompletionDeclaration['disposition'];
+  verdict: ClosingReviewDetails['verdict'];
+  basis?: string;
+  action?: ClosingReviewDetails['action'];
+  workChangedSince: boolean;
+}
+
+interface Omission {
+  section: string;
+  sent: number;
+  omitted: number;
+  reason: 'input budget';
+}
+
+/** What one review request carries after the agreement: its JSON, and every exact reference it contains. */
+export interface ClosingReviewMaterials {
+  content: string;
+  refs: Set<string>;
+}
+
+function collectRefs(value: unknown, refs: Set<string>): void {
+  if (Array.isArray(value)) {
+    for (const item of value) collectRefs(item, refs);
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  const record = value as Record<string, unknown>;
+  if (typeof record.uri === 'string' && typeof record.hash === 'string') refs.add(refKey(record.uri, record.hash));
+  if (typeof record.contentUri === 'string' && typeof record.contentHash === 'string')
+    refs.add(refKey(record.contentUri, record.contentHash));
+  for (const child of Object.values(record)) collectRefs(child, refs);
+}
+
+const tokensOf = (value: unknown) => charsToTokens(JSON.stringify(value).length);
+
+/**
+ * The volatile materials of one closing review, packed under the input budget left after the agreement. The
+ * declaration, earlier verdicts, feasibility, the approved Tasks and record counts are mandatory: if they do not fit,
+ * the review cannot judge and fails with `CLOSING_REVIEW_CONTEXT_LIMIT` (never a pass). Records follow in priority
+ * order, newest first, and every section that could not be sent whole is named with how much was left out.
+ */
+export function buildClosingReviewMaterials(input: {
+  subject: ClosingReviewSubject;
+  agreement: ClosingAgreement;
+  index: ClosingWorkIndex;
+  declaration: TurnCompletionDeclaration;
+  previousVerdicts: readonly PreviousClosingVerdict[];
+  budgetTokens: number;
+}): ClosingReviewMaterials {
+  const { subject, index, declaration } = input;
+  const approvedTaskIds = new Set(parsePlanTaskRequirements(input.agreement.planMarkdown).map((task) => task.taskId));
+  const executionsOf = (taskId: string) => index.executions.filter((item) => item.taskId === taskId);
+  const mandatory = {
+    declaration: {
+      disposition: declaration.disposition,
+      evidenceRefs: declaration.evidenceRefs.map((ref) => asRef(ref.uri, ref.hash)),
+      ...(declaration.result ?? {}),
+    },
+    previousVerdicts: input.previousVerdicts,
+    feasibility: {
+      accessCeiling: subject.effectivePlan.accessCeiling,
+      permission: index.permission,
+      capture: index.capture,
+      restoreFailure: index.restoreFailure,
+      tools: [...(subject.effectivePlan.skillIntersection ?? subject.effectivePlan.toolAllowlist)],
+      delegates: [...subject.effectivePlan.profileDelegates],
+      budget: subject.budget(),
+      activeDelegations: index.activeDelegations,
+      failedThisTurn: index.failedThisTurn,
+    },
+    approvedTasks: index.tasks
+      .filter((task) => approvedTaskIds.has(task.id))
+      .map((task) => ({
+        id: task.id,
+        subject: task.subject,
+        status: task.status,
+        statusReason: task.statusReason ?? null,
+        executions: executionsOf(task.id).map(projectExecution),
+      })),
+    counts: { ...index.facts.counts, otherToolOutputs: index.toolOutputs },
+  };
+  let remaining = input.budgetTokens - tokensOf(mandatory);
+  if (remaining < 0) {
+    throw new AppError(
+      'CLOSING_REVIEW_CONTEXT_LIMIT',
+      `the declaration, feasibility and approved Tasks need ${tokensOf(mandatory)} input tokens; ${input.budgetTokens} remain after the agreement.`,
+    );
+  }
+  const otherExecutions = index.executions
+    .filter((item) => !approvedTaskIds.has(item.taskId))
+    .reverse()
+    .map(projectExecution);
+  const sections: Array<[string, unknown[]]> = [
+    ['checkpoint', index.facts.checkpoint ? [index.facts.checkpoint] : []],
+    ['openChallenges', index.facts.openChallenges],
+    ['claims', index.facts.claims],
+    ['experiments', index.facts.experiments],
+    ['otherExecutions', otherExecutions],
+    ['evidence', index.facts.evidence],
+    ['reports', index.facts.reports],
+  ];
+  const packed: Record<string, unknown[]> = {};
+  const omitted: Omission[] = [];
+  for (const [section, items] of sections) {
+    const sent: unknown[] = [];
+    for (const item of items) {
+      const cost = tokensOf(item) + 1;
+      if (cost > remaining) break;
+      sent.push(item);
+      remaining -= cost;
+    }
+    packed[section] = sent;
+    if (sent.length < items.length)
+      omitted.push({ section, sent: sent.length, omitted: items.length - sent.length, reason: 'input budget' });
+  }
+  const materials = redactSecretsDeep({ ...mandatory, records: packed, omitted }).value;
+  const refs = new Set(input.agreement.refs);
+  collectRefs(materials, refs);
+  return { content: JSON.stringify(materials), refs };
+}

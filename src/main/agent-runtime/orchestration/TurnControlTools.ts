@@ -37,7 +37,7 @@ export function createTurnCompletionTool(
     name: 'turn_complete',
     label: 'Complete Turn',
     description:
-      'Declare structured turn completion. For partial or blocked work, identify the remaining checks and the actual reason they cannot proceed now; an unknown or unfinished result alone is not a blocker. Continue useful, authorized checks when possible. Preserve genuine cancellation, limits, failures, and no-progress stops.',
+      'Declare structured turn completion. For partial or blocked work, identify the remaining checks and the actual reason they cannot proceed now; an unknown or unfinished result alone is not a blocker. Continue useful, authorized checks when possible. Preserve genuine cancellation, limits, failures, and no-progress stops. In an approved investigation, completed, partial and blocked take effect only after an independent closing review accepts them; call this tool alone in its response.',
     parameters: {
       type: 'object',
       required: ['disposition'],
@@ -112,7 +112,7 @@ export function createTurnCompletionTool(
       requiresApproval: false,
       exemptFromToolCallBudget: true,
     },
-    async execute(_toolCallId, args) {
+    async execute(toolCallId, args, signal) {
       const disposition = args.disposition;
       if (!['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'].includes(String(disposition))) {
         throw new AppError('TURN_COMPLETION_INVALID', 'disposition is not supported.');
@@ -140,13 +140,25 @@ export function createTurnCompletionTool(
           ...(rawResult ? { result: rawResult } : {}),
         };
         await validate?.(declaration);
+        const unresolved = declaration.result?.unresolved ?? [];
+        const gate = turnHandle.closingReview;
+        if (gate?.reviews(declaration.disposition)) {
+          const decision = await gate.decide(
+            declaration,
+            toolCallId,
+            signal ? AbortSignal.any([signal, turnHandle.signal]) : turnHandle.signal,
+          );
+          turnHandle.completionDeclaration = decision.accepted ? declaration : null;
+          return {
+            content: [{ type: 'text', text: decision.text }],
+            details: { disposition, unresolved, closingReview: decision.details },
+          };
+        }
+        gate?.noteUnreviewedDeclaration();
         turnHandle.completionDeclaration = declaration;
-        const review = await turnHandle.reviewCompletionDeclaration?.(declaration);
         return {
-          content: [
-            { type: 'text', text: `Turn completion recorded: ${String(disposition)}.${review ? `\n\n${review}` : ''}` },
-          ],
-          details: { disposition, unresolved: declaration.result?.unresolved ?? [] },
+          content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }],
+          details: { disposition, unresolved },
         };
       }
       return { content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }] };

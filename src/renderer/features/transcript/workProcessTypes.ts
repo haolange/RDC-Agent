@@ -73,6 +73,8 @@ export type WorkProcessRow =
       duration: string;
       text: string;
       phase?: ConversationLoopOutputPhase;
+      /** An answer the runtime sent back: shown once, folded, as a reply that was not published. */
+      superseded?: true;
     }
   | {
       type: 'summary';

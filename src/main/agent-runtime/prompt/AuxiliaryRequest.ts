@@ -9,7 +9,8 @@ import type { ProviderReasoningContract } from '@shared/types/rdcRuntime';
 import type { AssistantMessage, ToolDefinition } from '../core/types';
 
 /** What asked for the request; it names the request's turn id and its snapshot control flag. */
-export type AuxiliaryRequestPurpose = 'capability-probe' | 'compaction-handoff' | 'permission-review';
+export type AuxiliaryRequestPurpose =
+  'capability-probe' | 'compaction-handoff' | 'permission-review' | 'closing-review';
 
 export interface AuxiliaryRequest {
   purpose: AuxiliaryRequestPurpose;
@@ -22,7 +23,7 @@ export interface AuxiliaryRequest {
   promptPlan: PromptPlan;
   userContent: string;
   /**
-   * Tools offered to the model. Compaction and permission review offer none; a capability probe offers
+   * Tools offered to the model. Compaction and both reviews offer none; a capability probe offers
    * one no-op tool, because every real turn carries tools and the probe checks the route as a turn uses it.
    */
   tools: readonly ToolDefinition[];
@@ -30,8 +31,8 @@ export interface AuxiliaryRequest {
   reasoning: ProviderReasoningContract;
   /**
    * Compaction does not write the prompt cache, so it never evicts the conversation's prefix. A capability probe
-   * compiles the route's real cache behaviour because that is what it checks. A permission review caches its own
-   * stable prefix under its own affinity scope, apart from the conversation's.
+   * compiles the route's real cache behaviour because that is what it checks. A permission or closing review caches
+   * its own stable prefix under its own affinity scope, apart from the conversation's.
    */
   writesPromptCache: boolean;
   /** The cache affinity of a request that writes the cache on a route keyed by session; never the conversation's. */
@@ -43,8 +44,8 @@ export interface AuxiliaryRequest {
 
 /**
  * One request without conversation history or tool execution, through the same snapshot, route, credential
- * and cache rules as a normal turn. Capability probes, compaction hand-offs and permission reviews all go
- * through here; the caller judges the returned message, tool calls included.
+ * and cache rules as a normal turn. Capability probes, compaction hand-offs, permission reviews and closing reviews
+ * all go through here; the caller judges the returned message, tool calls included.
  */
 export async function executeAuxiliaryRequest(request: AuxiliaryRequest): Promise<AssistantMessage> {
   request.signal?.throwIfAborted();
@@ -121,6 +122,7 @@ const PURPOSE_CONTROL: Record<AuxiliaryRequestPurpose, string> = {
   'capability-probe': 'capabilityProbe',
   'compaction-handoff': 'compactionHandoff',
   'permission-review': 'permissionReview',
+  'closing-review': 'closingReview',
 };
 
 /** The text of a message's text blocks, in order. */

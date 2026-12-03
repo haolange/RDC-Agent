@@ -28,9 +28,11 @@ export function sanitizeAgentModelSettings(raw: unknown): AgentModelSettings {
     if (sanitized.model || sanitized.reasoningLevel) byAgent[agentId] = sanitized;
   }
   const review = sanitizeBinding(value.review);
+  const closingReview = sanitizeBinding(value.closingReview);
   return {
     default: sanitizeBinding(value.default),
     byAgent,
     ...(review.model || review.reasoningLevel ? { review } : {}),
+    ...(closingReview.model || closingReview.reasoningLevel ? { closingReview } : {}),
   };
 }

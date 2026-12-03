@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from 'vitest';
+
+const verdictRequest = vi.hoisted(() => ({ requestStrictVerdict: vi.fn() }));
+vi.mock('../prompt/VerdictRequest', () => verdictRequest);
+
+import { AppError } from '@shared/errors/appError';
+import {
+  CLOSING_REVIEW_ATTEMPTS,
+  ClosingReviewCycleError,
+  ClosingReviewVerdictSchema,
+  requestClosingReview,
+  runClosingReviewCycle,
+} from './ClosingReviewRuntime';
+
+const HASH = 'b'.repeat(64);
+const reject = (uri: string) => ({
+  verdict: 'reject' as const,
+  basis: '归档里还有原图和读取记录，可以离线核对来源。',
+  action: {
+    kind: 'investigate' as const,
+    instruction: '把原图和读取记录交给 Verifier 核对。',
+    refs: [{ uri, hash: HASH }],
+  },
+});
+
+describe('closing review verdict', () => {
+  it('pairs accept with no action, keeps identifiers out of the human text and refs to exact pairs', () => {
+    expect(ClosingReviewVerdictSchema.safeParse(reject('session://a')).success).toBe(true);
+    expect(ClosingReviewVerdictSchema.safeParse({ ...reject('session://a'), verdict: 'accept' }).success).toBe(false);
+    expect(ClosingReviewVerdictSchema.safeParse({ verdict: 'reject', basis: 'x', action: null }).success).toBe(false);
+    expect(
+      ClosingReviewVerdictSchema.safeParse({ ...reject('session://a'), basis: 'see session://investigation/x' })
+        .success,
+    ).toBe(false);
+    expect(
+      ClosingReviewVerdictSchema.safeParse({ verdict: 'accept', basis: '目标已全部回答。', action: null }).success,
+    ).toBe(true);
+  });
+
+  it('treats an action naming references the materials never sent as an invalid reply', async () => {
+    const input = {
+      sessionId: 'session',
+      route: { status: 'ready', requestPlan: {}, reasoning: {} } as never,
+      credentialHandle: 'lease',
+      agreement: 'agreement',
+      materials: '{}',
+      refs: new Set([`session://investigation/archive/original.json#${HASH}`]),
+      signal: new AbortController().signal,
+    };
+    verdictRequest.requestStrictVerdict.mockResolvedValueOnce(reject('session://investigation/archive/original.json'));
+    await expect(requestClosingReview(input)).resolves.toMatchObject({ verdict: 'reject' });
+    verdictRequest.requestStrictVerdict.mockResolvedValueOnce(reject('session://investigation/invented.json'));
+    await expect(requestClosingReview(input)).rejects.toMatchObject({ code: 'CLOSING_REVIEW_INVALID' });
+  });
+});
+
+describe('closing review cycle', () => {
+  const signal = () => new AbortController().signal;
+
+  it('retries retryable failures six times with growing pauses, then reports the cycle as spent', async () => {
+    const pauses: number[] = [];
+    const attempt = vi.fn(async () => {
+      throw new AppError('CLOSING_REVIEW_TIMEOUT', 'slow');
+    });
+    const failure = await runClosingReviewCycle({
+      attempt,
+      signal: signal(),
+      wallMsLeft: () => null,
+      sleep: async (ms) => {
+        pauses.push(ms);
+      },
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ClosingReviewCycleError);
+    expect(failure).toMatchObject({ exhausted: true, attempts: CLOSING_REVIEW_ATTEMPTS });
+    expect(attempt).toHaveBeenCalledTimes(6);
+    expect(pauses).toEqual([1000, 2000, 4000, 8000, 16000]);
+  });
+
+  it('returns the first verdict a retry produces', async () => {
+    let calls = 0;
+    const verdict = await runClosingReviewCycle({
+      attempt: async () => {
+        calls += 1;
+        if (calls < 3) throw new AppError('CLOSING_REVIEW_INVALID', 'not json');
+        return 'verdict';
+      },
+      signal: signal(),
+      wallMsLeft: () => null,
+      sleep: async () => undefined,
+    });
+    expect(verdict).toBe('verdict');
+    expect(calls).toBe(3);
+  });
+
+  it('stops at once on a failure a retry cannot change, and when the wall clock cannot afford the pause', async () => {
+    const final = vi.fn(async () => {
+      throw new AppError('CLOSING_REVIEW_ROUTE_UNAVAILABLE', 'signed out');
+    });
+    await expect(
+      runClosingReviewCycle({ attempt: final, signal: signal(), wallMsLeft: () => null, sleep: async () => undefined }),
+    ).rejects.toMatchObject({ exhausted: false, failure: { code: 'CLOSING_REVIEW_ROUTE_UNAVAILABLE' } });
+    expect(final).toHaveBeenCalledTimes(1);
+    const slow = vi.fn(async () => {
+      throw new AppError('CLOSING_REVIEW_TIMEOUT', 'slow');
+    });
+    await expect(
+      runClosingReviewCycle({ attempt: slow, signal: signal(), wallMsLeft: () => 500, sleep: async () => undefined }),
+    ).rejects.toMatchObject({ exhausted: true, attempts: 1 });
+  });
+
+  it('lets cancellation through without counting it as a failed review', async () => {
+    const controller = new AbortController();
+    const attempt = vi.fn(async () => {
+      controller.abort();
+      throw new Error('aborted');
+    });
+    await expect(
+      runClosingReviewCycle({ attempt, signal: controller.signal, wallMsLeft: () => null }),
+    ).rejects.toMatchObject({ code: 'CLOSING_REVIEW_CANCELLED' });
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+});

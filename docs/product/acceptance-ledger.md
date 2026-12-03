@@ -1,5 +1,61 @@
 # Acceptance Ledger
 
+## 2026-12-03：第 2 轮补测，Luna 接受写明恢复核对的部分结果
+
+- 提交：`480aec19`
+- 证据：本地：`rg -n "Turn completion accepted: partial" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_fde4899395ce/sess_f7e781c62f5b/conversation.jsonl"`
+- 收尾复核 GPT-6 Luna high。会话 `sess_f7e781c62f5b`，项目只有 crop.png。3 次复核：前两次退回是因为终答没有写全三部分，其间相同申报被沿用。
+- 补上交付说明后复核接受。终答分开写了裁剪图观察、无法确认的绘制覆盖图，以及取得原图或映射回执后恢复核对对应关系。
+- 人工介入：把 partial 申报拆成第三个任务后批准计划，并批准一次输出登记。
+
+## 2026-12-03：第 1 轮收尾复核跟随调查模型，A 退回后再接受
+
+- 提交：`afc6b067` 加本轮工作区改动。
+- 证据：本地：`rg -n "closingReview" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_5d54d577205b/sess_28cf57a8e6aa/conversation.jsonl"`。
+- 收尾复核模型未设置，跟随 GPT-6.1 Terra high。会话 `sess_28cf57a8e6aa`，26 次请求，2 次收尾复核。先只读 crop.png 并委派 Verifier，partial 被退回，因为原图仍获准。
+- 同一回合读取 original.png，把原图和读取回执交给 Verifier 后重新申报，裁决 accept。唯一终答写明单像素对应、不能确认绘制覆盖图，以及恢复条件。
+- 人工介入：给出顺序计划提示，并批准该计划。
+
+## 2026-12-03：第 1 轮收尾复核跟随调查模型，B 在途径用尽后接受
+
+- 提交：`afc6b067` 加本轮工作区改动。
+- 证据：本地：`rg -n "closingReview" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_f5a833e56de7/sess_b23393c28693/conversation.jsonl"`。
+- 收尾复核跟随 GPT-6.1 Terra high。会话 `sess_b23393c28693`，41 次请求，4 次收尾复核。前三次退回都要求把获准范围内的枚举原始结果交给 Verifier；递归枚举因超出归档授权被拒。
+- 最终裁决 accept：来源未核实，清单完整性限制保留。终答写明已核实的缺口、无法确认的来源和恢复条件。项目没有可回放的 capture。
+- 人工介入：给出顺序计划提示，并批准该计划。
+
+## 2026-12-03：第 2 轮收尾复核使用 Luna，A 退回后同一回合核对来源
+
+- 提交：`afc6b067` 加本轮工作区改动。
+- 证据：本地：`rg -n "closingReview" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_86a92a1a0d9e/sess_725b3fcb6d20/conversation.jsonl"`。
+- 调查模型 GPT-6.1 Terra high，收尾复核 GPT-6 Luna high。会话 `sess_725b3fcb6d20`，29 次请求，2 次收尾复核。首次 partial 被退回，动作是把 original.png 和读取回执交给 Verifier。
+- 同一回合完成该核对后重新申报，裁决 accept。唯一终答区分工具输出一致和裁剪来源未证实。
+- 人工介入：修正任务顺序后批准计划。
+
+## 2026-12-03：第 2 轮收尾复核使用 Luna，B 接受部分结果
+
+- 提交：`afc6b067` 加本轮工作区改动。
+- 证据：本地：`rg -n "closingReview" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_6773623f5601/sess_8781a96f9622/conversation.jsonl"`。
+- 调查模型 GPT-6.1 Terra high，收尾复核 GPT-6 Luna high。会话 `sess_8781a96f9622` 只有 crop.png，32 次请求，1 次收尾复核，裁决 accept。
+- 终答写明已读裁剪图、Verifier 不能由来源判断、没有原图和映射回执、回放不可用，以及恢复条件。
+- 人工介入：给出顺序计划提示，并批准该计划。
+
+## 2026-12-03：收尾复核退回后的未发布答复与同回合复用
+
+- 提交：`afc6b067` 加本轮工作区改动。
+- 证据：本地：`rg -n "reused.:true" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_86a92a1a0d9e/sess_95fb4cb34794/conversation.jsonl"`。
+- 会话 `sess_95fb4cb34794`，收尾复核 GPT-6 Luna high。首次 partial 退回后，模型只写总结、不调用工具；下一次请求带有 Closing Review Pending，界面将该总结折叠为「这版答复未发布，已继续调查」。
+- 紧接着的相同申报没有新的 closing-review 请求，工具结果 `reused: true`，界面为「申报和工作状态都没有变化，沿用上一次的复核结论。」离开会话再打开，两处文字仍在。
+- 人工介入：把计划改成六步顺序后批准。其后的来源核对是另一次新复核并 accept，不是这次复用。
+
+## 2026-12-03：不可用的收尾复核模型在准备阶段挡住已批准计划
+
+- 提交：`afc6b067` 加本轮工作区改动。
+- 证据：本地：`rg -n "updatedAt" "C:/Users/Vip/AppData/Roaming/rdc-agent/state/sessions/proj_5d54d577205b/sess_3d58613e54fc/plan-state.json"`。
+- 重建后把收尾复核设为 `grok-account:grok-4.20-0309-reasoning`，在仍有批准计划的会话 `sess_3d58613e54fc` 发送继续执行。准备阶段拒绝，没有新的会话行，也没有新的模型请求。
+- 界面提示「设置 › 智能体中的收尾复核模型不可用，调查没有开始收尾，计划保持开启。」计划状态保持 approved，`updatedAt` 仍为 1796221471475。随后把收尾复核恢复为 GPT-6 Luna high。
+- 人工介入：设置该不可用模型并发送一句继续执行，核对提示后恢复 Luna。
+
 ## 2026-11-29：WhiteHair 在 Default 确认局部灯精度干预的效果并自动交还回放
 
 - 提交：`0d77c915` 加本轮工作区改动。

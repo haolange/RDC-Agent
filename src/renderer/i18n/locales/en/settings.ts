@@ -416,6 +416,13 @@ export const enSettings = {
   'settings.agentReviewModelTitle': 'Auto-review model',
   'settings.agentReviewModelHint':
     'Decides, in Auto-review, whether a tool call stays within what you approved. Uses the default model until set.',
+  'settings.agentClosingReviewModelTitle': 'Closing-review model',
+  'settings.agentClosingReviewModelHint':
+    'Checks, before an investigation closes, whether its approved goal is done. Uses the investigation’s model until set.',
+  'settings.agentClosingReviewModelCost':
+    'Adds one model call before each investigation closes; usage counts toward it.',
+  'settings.agentModelFollowExecution': 'Follow the investigation’s model',
+  'settings.agentReasoningFollowExecution': 'Follow the investigation’s level',
   'settings.agentModelNotSet': 'not set',
   'settings.agentModelUseDefault': 'Follow default ({model})',
   'settings.agentReasoningFollowDefault': 'Follow default',

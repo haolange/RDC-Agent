@@ -4,14 +4,20 @@ import { humanizeError } from '../../../../i18n/humanizeError';
 import { SettingsFieldCopy } from '../parts';
 import { useI18n } from '../../../../i18n';
 import { AgentModelSelect, AgentReasoningSelect, type AgentModelControlProps } from './AgentModelBindingFields';
-import { DEFAULT_MODEL_TARGET, REVIEW_MODEL_TARGET, type useAgentModelControls } from './useAgentModelControls';
+import {
+  CLOSING_REVIEW_MODEL_TARGET,
+  DEFAULT_MODEL_TARGET,
+  REVIEW_MODEL_TARGET,
+  type useAgentModelControls,
+} from './useAgentModelControls';
 import type { AppSettings } from '@shared/types/settings';
 import type { AgentModelOption } from '@shared/types/agentManifest';
 
 /**
- * The model routes above the Agent list: the default every Agent without its own setting runs with, and the model the
- * auto-review runs with, which follows the default field by field until set. Both rows share one grid, so their
- * pickers line up under a single pair of column labels.
+ * The model routes above the Agent list: the default every Agent without its own setting runs with; the model the
+ * auto-review runs with, which follows the default field by field until set; and the model the closing review of an
+ * approved investigation runs with, which follows the investigation's own model until set. The rows share one grid, so
+ * their pickers line up under a single pair of column labels.
  */
 export function AgentDefaultModelSection({
   settings,
@@ -20,8 +26,12 @@ export function AgentDefaultModelSection({
 }: {
   settings: AppSettings;
   modelOptions: AgentModelOption[];
-  models: Pick<ReturnType<typeof useAgentModelControls>, 'modelError' | 'setDefaultField' | 'setReviewField'>;
+  models: Pick<
+    ReturnType<typeof useAgentModelControls>,
+    'modelError' | 'setDefaultField' | 'setReviewField' | 'setClosingReviewField'
+  >;
 }) {
+  const closingReview = settings.agentModels.closingReview ?? {};
   const { t } = useI18n();
   const errorFor = (target: string) => (models.modelError?.target === target ? models.modelError.message : null);
   return (
@@ -49,6 +59,22 @@ export function AgentDefaultModelSection({
         error={errorFor(REVIEW_MODEL_TARGET)}
         testIdPrefix="settings-agent-review"
       />
+      <AgentModelRouteRow
+        title={t('settings.agentClosingReviewModelTitle')}
+        description={t('settings.agentClosingReviewModelHint')}
+        warning={t('settings.agentClosingReviewModelCost')}
+        binding={closingReview}
+        followLabels={{
+          model: t('settings.agentModelFollowExecution'),
+          reasoning: closingReview.model
+            ? t('settings.agentReasoningDefault')
+            : t('settings.agentReasoningFollowExecution'),
+        }}
+        options={modelOptions}
+        onChange={models.setClosingReviewField}
+        error={errorFor(CLOSING_REVIEW_MODEL_TARGET)}
+        testIdPrefix="settings-agent-closing-review"
+      />
     </div>
   );
 }
@@ -57,15 +83,22 @@ export function AgentDefaultModelSection({
 function AgentModelRouteRow({
   title,
   description,
+  warning,
   error,
   testIdPrefix,
   ...control
-}: AgentModelControlProps & { title: string; description: string; error: string | null; testIdPrefix: string }) {
+}: AgentModelControlProps & {
+  title: string;
+  description: string;
+  warning?: string;
+  error: string | null;
+  testIdPrefix: string;
+}) {
   const { t } = useI18n();
   const titleId = useId();
   return (
     <div className="settings-agent-defaults-row" role="group" aria-labelledby={titleId}>
-      <SettingsFieldCopy labelId={titleId} label={title} description={description} />
+      <SettingsFieldCopy labelId={titleId} label={title} description={description} warning={warning} />
       <AgentModelSelect {...control} />
       <AgentReasoningSelect {...control} testId={`${testIdPrefix}-reasoning-level`} />
       {error ? (

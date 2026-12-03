@@ -24,18 +24,31 @@ export interface AgentModelControlProps {
   options: AgentModelOption[];
   /** Present when an empty field means "use the default". Absent for the default itself. */
   fallback?: AgentModelFallback;
+  /**
+   * What an empty field follows when it is not the default binding, such as the closing review following the
+   * execution's own model. It replaces the fallback labels; the fallback model still decides the reasoning choices.
+   */
+  followLabels?: { model: string; reasoning: string };
   onChange: (change: AgentModelFieldChange) => void;
 }
 
 /** The binding's model; with a fallback, the first choice follows the fallback model and clears the field. */
-export const AgentModelSelect: React.FC<AgentModelControlProps> = ({ binding, options, fallback, onChange }) => {
+export const AgentModelSelect: React.FC<AgentModelControlProps> = ({
+  binding,
+  options,
+  fallback,
+  followLabels,
+  onChange,
+}) => {
   const { t } = useI18n();
   const fallbackModelLabel = modelOptionLabel(fallback?.model, options) ?? t('settings.agentModelNotSet');
+  const followLabel =
+    followLabels?.model ?? (fallback ? t('settings.agentModelUseDefault', { model: fallbackModelLabel }) : undefined);
   return (
     <AgentModelCascadeSelect
       value={binding.model ?? ''}
       options={options}
-      followDefaultLabel={fallback ? t('settings.agentModelUseDefault', { model: fallbackModelLabel }) : undefined}
+      followDefaultLabel={followLabel}
       onChange={(model) => onChange({ field: 'model', value: model || undefined })}
     />
   );
@@ -46,6 +59,7 @@ export const AgentReasoningSelect: React.FC<AgentModelControlProps & { testId: s
   binding,
   options,
   fallback,
+  followLabels,
   onChange,
   testId,
 }) => {
@@ -71,11 +85,13 @@ export const AgentReasoningSelect: React.FC<AgentModelControlProps & { testId: s
       options={[
         {
           value: '',
-          label: !fallback
-            ? t('settings.agentReasoningDefault')
-            : fallback.reasoningLevel
-              ? t('settings.agentReasoningUseDefault', { level: levelLabel(fallback.reasoningLevel) })
-              : t('settings.agentReasoningFollowDefault'),
+          label: followLabels
+            ? followLabels.reasoning
+            : !fallback
+              ? t('settings.agentReasoningDefault')
+              : fallback.reasoningLevel
+                ? t('settings.agentReasoningUseDefault', { level: levelLabel(fallback.reasoningLevel) })
+                : t('settings.agentReasoningFollowDefault'),
         },
         ...reasoningChoices.map((value) => ({ value, label: levelLabel(value) })),
       ]}

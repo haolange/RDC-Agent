@@ -6,17 +6,19 @@
 
 import { AppError } from '@shared/errors/appError';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
-import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
+import { TaskRegistry, createSessionTaskStore } from '../tasks';
+import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import { replayInterventionRestorationFeedback } from './ReplayInterventionRestoration';
-import type { createApprovedGoalContinuation } from './ApprovedGoalContinuation';
+import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { AgentTurnRun } from './AgentTurnRunner';
 import type { TurnCompletionReadinessValidator, TurnCompletionValidator } from '../agent/TurnCompletionValidator';
 import type { AgentLoopConfig } from '../agent/AgentLoop';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 
-type ApprovedGoalContinuation = ReturnType<typeof createApprovedGoalContinuation>;
+/** The approved goal's closing check before a reply ends the turn; `validate` runs the final domain contract. */
+type ApprovedGoalClosingCheck = (validate?: () => unknown) => Promise<string | undefined>;
 type CaptureRestorationFeedback = (declaration: TurnCompletionDeclaration | null) => Promise<string | undefined>;
 
 /** At commit, independently recheck signed interventions and sign the entry position for a managed capture. */
@@ -79,7 +81,7 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
 export function installCompletionReadinessValidator(
   run: AgentTurnRun,
   validateCompletionReadiness: TurnCompletionReadinessValidator,
-  approvedGoalContinuation: ApprovedGoalContinuation,
+  closingReview: ClosingReviewGate | null,
   captureRestorationFeedback: CaptureRestorationFeedback,
 ): void {
   const { input, preparedRuntime, turnHandle, executionScopeId } = run;
@@ -120,11 +122,89 @@ export function installCompletionReadinessValidator(
     }
     if (run.captureRestorationNeededForPartial && turnHandle.captureControl && !run.captureRestoreFailure) {
       run.captureRestorationNeededForPartial = false;
-      // The declaration is recorded; its review states what the restored position makes possible again.
-      approvedGoalContinuation.noteConditionsChanged(
-        'The host now verifies the signed entry position, so work that needed it may be possible again; continue it with the existing Task, preserving its consumption and deadline.',
-      );
+      // The host now verifies the signed entry position, so the same work earns one fresh closing review.
+      closingReview?.noteConditionsChanged();
     }
+  };
+}
+
+/**
+ * What must hold before an approved execution's turn may end: a declaration that is in effect and still describes the
+ * work, no pending closing-review action, no active delegated execution, every approved Task settled, and the final
+ * domain contract. Feedback keeps the same turn working; it never resets consumption or alters the requirement.
+ */
+export function createApprovedGoalClosingCheck(
+  run: AgentTurnRun,
+  closingReview: ClosingReviewGate | null,
+  registry = new TaskRegistry(createSessionTaskStore(run.executionScopeId)),
+): ApprovedGoalClosingCheck {
+  const { turnHandle, executionScopeId } = run;
+  const incompleteApprovedWork = async (): Promise<string | undefined> => {
+    try {
+      await registry.assertApprovedTasksCompleted();
+      return undefined;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.startsWith('TASK_EXECUTION_REQUIREMENTS:')) throw error;
+      const incomplete = /^TASK_EXECUTION_REQUIREMENTS: approved Task is not completed: (.+)$/u.exec(message);
+      const task = incomplete ? await registry.getTask(incomplete[1]!) : null;
+      if (incomplete && !task)
+        throw new Error(`Approved Task disappeared during completion check: ${incomplete[1]}`, { cause: error });
+      return task && (task.status === 'partial' || task.status === 'blocked' || task.status === 'cancelled')
+        ? `${message} Current status: ${task.status}; reason: ${task.statusReason || 'not recorded'}.`
+        : message;
+    }
+  };
+  const reviewObligation = async (): Promise<string | undefined> => {
+    if (!closingReview) return undefined;
+    const declared = turnHandle.completionDeclaration;
+    if (declared && closingReview.reviews(declared.disposition) && !(await closingReview.acceptedIsCurrent())) {
+      turnHandle.completionDeclaration = null;
+      return '# Closing Review Required\nThe work changed after the closing review accepted the declaration, so it no longer describes the result. Call turn_complete again before the final reply; unchanged facts reuse the earlier verdict.';
+    }
+    return declared ? undefined : closingReview.pendingObligation();
+  };
+  return async (validate) => {
+    if (turnHandle.isAborted || turnHandle.pendingHandoff) return undefined;
+    if (!validate) {
+      const obligation = await reviewObligation();
+      if (obligation) return obligation;
+    }
+    const disposition = turnHandle.completionDeclaration?.disposition;
+    if (disposition && disposition !== 'completed') {
+      if ((disposition !== 'partial' && disposition !== 'budget_paused') || !validate) return undefined;
+      try {
+        await validate();
+        return undefined;
+      } catch (error) {
+        if (!(error instanceof Error) || !('code' in error) || error.code !== 'MISSION_COMPLETION_DENIED') throw error;
+        turnHandle.completionDeclaration = null;
+        return `# Incomplete Approved Obligation\n${error.message}\nAddress the gap and call turn_complete again within the current budget.`;
+      }
+    }
+    const active = await listActiveDelegations(executionScopeId);
+    let gap = active.length
+      ? `Active delegated executions must be joined before completion: ${active.map((item) => item.id).join(', ')}.`
+      : await incompleteApprovedWork();
+    if (!gap && !turnHandle.completionDeclaration) {
+      gap =
+        'Declare the approved goal disposition using turn_complete, including the concrete remaining work and reason for a partial or blocked result.';
+    }
+    if (!gap && validate) {
+      try {
+        await validate();
+      } catch (error) {
+        if (!(error instanceof Error) || !('code' in error) || error.code !== 'MISSION_COMPLETION_DENIED') throw error;
+        gap = error.message;
+      }
+    }
+    if (!gap) return undefined;
+    const invalidatedCompletion = turnHandle.completionDeclaration?.disposition === 'completed';
+    if (invalidatedCompletion) turnHandle.completionDeclaration = null;
+    const redeclare = invalidatedCompletion
+      ? '\nThe previous completed declaration is no longer active. After addressing the gap, call turn_complete again before the final response.'
+      : '';
+    return `# Incomplete Approved Obligation\n${gap}${redeclare}\nContinue useful work within the approved scope, or declare an accurate blocked/partial disposition when further work cannot proceed. Do not reset consumption or alter the approved requirement.`;
   };
 }
 
@@ -158,14 +238,14 @@ export function createTerminalResponseGuard(
   run: AgentTurnRun,
   guards: {
     validateCompletion: TurnCompletionValidator;
-    approvedGoalContinuation: ApprovedGoalContinuation;
+    closingCheck: ApprovedGoalClosingCheck;
     captureRestorationFeedback: CaptureRestorationFeedback;
     missionPlanningFeedback: () => string | undefined;
     toolCallsAtEntry: number;
   },
 ): AgentLoopConfig['beforeTerminalResponse'] {
   const { input, preparedRuntime, turnHandle, executionScopeId } = run;
-  const { approvedGoalContinuation, captureRestorationFeedback, missionPlanningFeedback, toolCallsAtEntry } = guards;
+  const { closingCheck, captureRestorationFeedback, missionPlanningFeedback, toolCallsAtEntry } = guards;
   const capsule = preparedRuntime.effectivePlan.delegationCapsule;
   if (!input.sessionId) return undefined;
   const sessionId = input.sessionId;
@@ -196,7 +276,7 @@ export function createTerminalResponseGuard(
         turnHandle.policyBudget.toolCalls === toolCallsAtEntry
       );
     if (goalClosure) {
-      const incomplete = await approvedGoalContinuation.closingCheck();
+      const incomplete = await closingCheck();
       if (incomplete) return incomplete;
     }
     const restorationFeedback = await captureRestorationFeedback(turnHandle.completionDeclaration);
@@ -205,7 +285,7 @@ export function createTerminalResponseGuard(
       return `${restorationFeedback}\nThe previous completion declaration is no longer active; call turn_complete again.`;
     }
     if (!goalClosure) return undefined;
-    return approvedGoalContinuation.closingCheck(() => {
+    return closingCheck(() => {
       if (preparedRuntime.approvedExecution)
         assertApprovedExecutionCurrent(executionScopeId, input.agentId, preparedRuntime.approvedExecution.offer);
       const mission = preparedRuntime.approvedExecution?.investigation?.mission;

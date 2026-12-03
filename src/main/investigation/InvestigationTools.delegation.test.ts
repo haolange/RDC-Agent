@@ -13,7 +13,7 @@ import {
   reopenInvestigationHarness,
 } from '../testing/investigationTestFixtures';
 import { createInvestigationTools } from './InvestigationTools';
-import { describeOpenInvestigationWork } from './openInvestigationWork';
+import { collectInvestigationClosingFacts } from './investigationClosingFacts';
 describe('delegated investigation writes', () => {
   it('recovers only the open experiment’s signed calls for the owner without granting them to its reviewer', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
@@ -40,7 +40,10 @@ describe('delegated investigation writes', () => {
     });
     const store = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
     seedExecutionEvidence(store, sessionId, 'another-trial');
-    expect(describeOpenInvestigationWork(service, sessionId)).toBe('');
+    const openIntervention = () =>
+      collectInvestigationClosingFacts(service, sessionId).experiments.find((item) => item.experimentId === 'trial')
+        ?.signedInterventionOpen;
+    expect(openIntervention()).toBe(false);
     const refs = seedExecutionEvidence(store, sessionId, design.experimentId);
     const read = (id: string) =>
       createInvestigationTools(id, { service })
@@ -51,7 +54,7 @@ describe('delegated investigation writes', () => {
       record: { status: 'designed' },
       signedCalls: Object.values(refs).map((ref) => ({ experimentId: 'trial', ref })),
     });
-    expect(describeOpenInvestigationWork(service, sessionId)).toContain('intervention: trial.');
+    expect(openIntervention()).toBe(true);
     const release = grantDelegatedArtifactAccess('trial-review', sessionId, [artifact.contentUri], resolver);
     try {
       const delegated = await read('trial-review');

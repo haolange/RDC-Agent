@@ -418,3 +418,25 @@ describe('Agent model options from effective catalogs', () => {
     ).toEqual([]);
   });
 });
+
+describe('Agent model options referenced by review bindings', () => {
+  it('keeps the models the auto-review and closing-review bindings name, like an Agent binding', () => {
+    const provider = {
+      id: 'provider',
+      label: 'Provider',
+      catalogOwnership: 'user-managed',
+      enabled: true,
+      isConfigured: true,
+      status: 'unconfigured',
+      models: [{ id: 'model', enabled: true }],
+    } as unknown as LlmProviderEntry;
+    const options = (agentModels: AgentModelSettings) =>
+      buildAgentModelOptions({ providers: [provider], routes: [], agentModels, catalogs: [] }).map(
+        (option) => option.canonicalId,
+      );
+    const byAgent = options({ default: {}, byAgent: { general: { model: 'provider:model' } } });
+    expect(byAgent.length).toBeGreaterThan(options(NO_MODELS).length);
+    expect(options({ default: {}, byAgent: {}, review: { model: 'provider:model' } })).toEqual(byAgent);
+    expect(options({ default: {}, byAgent: {}, closingReview: { model: 'provider:model' } })).toEqual(byAgent);
+  });
+});

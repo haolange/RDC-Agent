@@ -125,7 +125,7 @@ it('passes only genuine user messages from the active branch as permission revie
   await done;
   expect(storage.readConversationHistory).toHaveBeenCalledWith('session');
   expect(orchestrator.sendProfileMessage).toHaveBeenCalledWith(
-    expect.objectContaining({ permissionReviewUserMessages: ['You may run the local report script.'] }),
+    expect.objectContaining({ reviewUserMessages: ['You may run the local report script.'] }),
   );
 });
 

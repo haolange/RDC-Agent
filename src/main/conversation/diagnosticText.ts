@@ -31,6 +31,8 @@ const ZH = {
   checkpointFailed: '上下文检查点没有建立。原始会话和调查证据都保留着；解决这个问题后可以继续调查。',
   taskUnsettled:
     '模型已经给出答复，但本轮还有没收尾的任务。应用已把它们标为受阻并保留证据；请查看任务状态，说明完成或受阻的原因后继续。',
+  closingReviewFailed:
+    '收尾复核没能完成，本轮已停止。调查成果已保留，批准的计划仍然开启；检查设置 › 智能体中的收尾复核模型后可以继续。复制详情里有具体原因。',
   rdcRecoveryBlocked:
     '调查开始前，应用没能恢复这份 capture 的回放，本轮在运行任何工具之前就停止了。复制详情里有具体原因；可以在 Capture 中恢复或重建回放，无法重建时重启应用后再继续。',
   imageUnsupported: '{agent} 当前的模型不接受图片附件。请换一个支持图片输入的模型后重试。',
@@ -89,6 +91,8 @@ const EN: Record<DiagnosticTextKey, string> = {
     'The context checkpoint was not created. The original session and evidence are kept; fix the problem and continue.',
   taskUnsettled:
     'The model answered while tasks in this turn were still open. They are marked blocked with their evidence kept; check the tasks, state why each is done or blocked, and continue.',
+  closingReviewFailed:
+    "The closing review couldn't finish, so this turn stopped. The investigation's work is kept and the approved plan stays open; check the closing-review model in Settings › Agents, then continue. The copied details name the reason.",
   rdcRecoveryBlocked:
     "The capture's replay couldn't be recovered before the investigation started, so this turn stopped before running any tool. The copied details name the reason. Recover or rebuild the replay in Capture, or restart the app if it can't be rebuilt, then continue.",
   imageUnsupported:

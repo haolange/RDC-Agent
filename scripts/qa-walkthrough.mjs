@@ -191,7 +191,7 @@ try {
 
   await step('project', async () => {
     const result = await page.evaluate((root) => window.electronAPI.project.add(root), projectRoot);
-    if (!result?.success) throw new Error(result?.error ?? 'project:add failed');
+    if (!result?.project) throw new Error('project:add returned no project');
     await page.reload();
     await page.waitForURL(/\/app/);
     await page.waitForTimeout(1500);
@@ -228,7 +228,11 @@ try {
   await step('settings-agents', async () => {
     await openSettings(page, 'agents');
     // Delegated Agents run on their own configured route, so the stub model becomes the default model.
-    await page.getByTestId('settings-agent-default-model').getByTestId('settings-model-cascade-trigger').click();
+    await page
+      .getByTestId('settings-agent-default-model')
+      .getByTestId('settings-model-cascade-trigger')
+      .first()
+      .click();
     await page.locator('.settings-model-option[data-model-id="qa-stub:4b"]').first().click();
     await page.waitForTimeout(1500);
     await shot('04-settings-agents');
@@ -391,6 +395,40 @@ try {
     await page.waitForTimeout(500);
     await page.locator('.work-process-header').last().scrollIntoViewIfNeeded();
     await shot('14e-partial-working');
+    // The closing review sent the first partial back with one check, then accepted it: both verdicts are visible
+    // in Working, and the turn published exactly one reply.
+    const working = page.locator('.work-process').last();
+    for (const verdict of ['收尾复核未通过', '收尾复核已通过'])
+      if (!(await working.getByText(verdict, { exact: false }).count())) throw new Error(`missing verdict: ${verdict}`);
+    const published = page.getByTestId('message-bubble-assistant').getByText('导入 capture 后，从事件树开始继续');
+    if ((await published.count()) !== 1) throw new Error('the partial reply is not published exactly once');
+  });
+
+  await step('partial-skip', async () => {
+    // A reply written before declaring again is sent back by the runtime and folds into one unpublished-reply card.
+    await page.getByTestId('debugger-start-button').waitFor({ timeout: 180_000 });
+    await page.getByTestId('composer-mode-pill').click();
+    await page
+      .getByRole('menuitemradio', { name: /Debugger/ })
+      .or(page.getByRole('option', { name: /Debugger/ }))
+      .first()
+      .click();
+    await send('qa:partial-skip 定位这一帧唯一的 draw 调用，并读取它的管线状态。');
+    await page.getByTestId('plan-review-request-panel').waitFor({ timeout: 90_000 });
+    await page
+      .getByTestId('plan-review-request-panel')
+      .getByTestId('handoff-action-row')
+      .getByRole('button')
+      .first()
+      .click();
+    await page.getByTestId('debugger-start-button').waitFor({ timeout: 180_000 });
+    await page.locator('.work-process-header').last().click();
+    await page.waitForTimeout(500);
+    const card = page.getByTestId('superseded-answer-card');
+    await card.first().waitFor({ state: 'attached', timeout: 15_000 });
+    if ((await card.count()) !== 1) throw new Error('the premature reply is not folded into one card');
+    await card.scrollIntoViewIfNeeded();
+    await shot('14f-partial-skip-card');
   });
 
   await step('light', async () => {

@@ -26,13 +26,14 @@ import {
 import { agentSlotKey, type AgentSlot, type AgentSlotRegistry } from './AgentSlotRegistry';
 import { requireExecutionScopeId } from './executionScope';
 import { settleJoinedTurnTaskExecutions, settleUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
-import { createApprovedGoalContinuation, type ApprovedGoalContinuationHooks } from './ApprovedGoalContinuation';
+import { createTurnClosingReview } from './TurnClosingReview';
 import { cancelTurnInteractionRequests } from './cancelTurnInteractionRequests';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import { createOrReuseAgentSlot, type AgentSlotRequest } from './AgentSlotFactory';
 import { ApprovedCaptureController } from './ApprovedCaptureController';
 import { createApprovedCaptureHost } from './ApprovedCaptureHost';
 import {
+  createApprovedGoalClosingCheck,
   createCaptureRestorationFeedback,
   createMissionPlanningFeedback,
   createTerminalResponseGuard,
@@ -76,7 +77,6 @@ export interface TurnToolExecutors {
 export interface AgentTurnRunnerDeps {
   validateCompletion: TurnCompletionValidator;
   validateCompletionReadiness: TurnCompletionReadinessValidator;
-  continuationHooks?: ApprovedGoalContinuationHooks;
   slots: AgentSlotRegistry;
   deferredActivation: DeferredToolActivationTracker;
   tokenizerService: TokenizerService;
@@ -250,7 +250,7 @@ export class AgentTurnRunner {
     const { input, preparedRuntime, requestPlan, turnHandle, executionScopeId } = run;
     const { promptPlan, routeCapability } = preparedRuntime;
     const toolCallsAtEntry = turnHandle.policyBudget.toolCalls;
-    const { approvedGoalContinuation, captureRestorationFeedback } = this.installCompletionGuards(run);
+    const { closingCheck, captureRestorationFeedback } = this.installCompletionGuards(run);
     run.slotKey = agentSlotKey(executionScopeId, input.agentId);
     turnHandle.taskPreparation = this.describeTaskPreparation(run);
     await input.options?.onTaskPreparation?.(turnHandle.taskPreparation);
@@ -315,7 +315,7 @@ export class AgentTurnRunner {
       resolveRuntimeFingerprint: () => turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
       beforeTerminalResponse: createTerminalResponseGuard(run, {
         validateCompletion: this.deps.validateCompletion,
-        approvedGoalContinuation,
+        closingCheck,
         captureRestorationFeedback,
         missionPlanningFeedback,
         toolCallsAtEntry,
@@ -339,26 +339,20 @@ export class AgentTurnRunner {
     };
   }
 
-  /** Approved-goal review, replay restoration and the completion readiness validator. */
+  /** Closing review, replay restoration and the completion readiness validator. */
   private installCompletionGuards(run: AgentTurnRun) {
-    const { preparedRuntime, turnHandle, executionScopeId } = run;
+    const { preparedRuntime, turnHandle } = run;
     turnHandle.requiresApprovedGoalClosure = Boolean(preparedRuntime.approvedExecution);
-    const approvedGoalContinuation = createApprovedGoalContinuation(
-      turnHandle,
-      executionScopeId,
-      undefined,
-      this.deps.continuationHooks,
-    );
-    turnHandle.reviewCompletionDeclaration = (declaration) =>
-      approvedGoalContinuation.reviewDeclaration(declaration, preparedRuntime.approvedExecution);
+    const closingReview = createTurnClosingReview(run);
+    turnHandle.closingReview = closingReview;
     const captureRestorationFeedback = createCaptureRestorationFeedback(run);
     installCompletionReadinessValidator(
       run,
       this.deps.validateCompletionReadiness,
-      approvedGoalContinuation,
+      closingReview,
       captureRestorationFeedback,
     );
-    return { approvedGoalContinuation, captureRestorationFeedback };
+    return { closingCheck: createApprovedGoalClosingCheck(run, closingReview), captureRestorationFeedback };
   }
 
   /**
@@ -552,6 +546,9 @@ export class AgentTurnRunner {
     let completionReceipt: TurnCompletionReceipt | undefined;
     try {
       await activeSlot.agent.prompt(setup.userMessage);
+      // A closing review that could not finish ended the loop; the turn fails with its code and the plan stays open.
+      const closingFailure = turnHandle.closingReview?.terminalFailure;
+      if (closingFailure && !turnHandle.isAborted) throw closingFailure.error;
       if (!turnHandle.isAborted && setup.missionPlanningFeedback())
         throw new AppError('MISSION_PLAN_REQUIRED', 'the planning turn ended without a reviewed plan.');
       if (await settleDirectTasks(false))

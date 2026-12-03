@@ -49,8 +49,20 @@
   font-size: var(--type-meta-size);
   white-space: nowrap;
 }
-.work-process-outcome:has(> .work-process-outcome-items) {
+.work-process-outcome:has(> .work-process-outcome-items),
+.work-process-outcome:has(> .work-process-outcome-review) {
   flex-wrap: wrap;
+}
+.work-process-outcome-review {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--token-text-secondary);
+  overflow-wrap: anywhere;
+}
+.work-process-outcome-review p {
+  margin: 0;
 }
 .work-process-outcome-items {
   flex-basis: 100%;

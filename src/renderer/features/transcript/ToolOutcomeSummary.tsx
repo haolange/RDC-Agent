@@ -1,8 +1,28 @@
 import React from 'react';
+import { AppError } from '@shared/errors/appError';
 import { useI18n } from '../../i18n';
+import { humanizeError } from '../../i18n/humanizeError';
 import { OverflowFade } from '../../ui/OverflowFade';
 import { toolDisplayName } from './workProcessToolCatalog';
-import type { ToolOutcome } from './workProcessOutcome';
+import type { ToolOutcome, ToolOutcomeReview } from './workProcessOutcome';
+
+/** What the closing review decided about the declaration, in the same quiet type as the rest of the outcome. */
+const ClosingReviewLines: React.FC<{ review: ToolOutcomeReview }> = ({ review }) => {
+  const { t } = useI18n();
+  const lines = [
+    review.basis,
+    review.nextAction ? t('chat.toolOutcomeClosingReviewNext', { action: review.nextAction }) : '',
+    review.errorCode ? humanizeError(new AppError(review.errorCode), t, 'chat.toolOutcomeClosingReviewIncomplete') : '',
+    review.reused ? t('chat.toolOutcomeClosingReviewReused') : '',
+  ].filter(Boolean);
+  return lines.length ? (
+    <div className="work-process-outcome-review">
+      {lines.map((line, index) => (
+        <p key={index}>{line}</p>
+      ))}
+    </div>
+  ) : null;
+};
 
 export const ToolOutcomeSummary: React.FC<{ outcome: ToolOutcome }> = ({ outcome }) => {
   const { t } = useI18n();
@@ -23,12 +43,14 @@ export const ToolOutcomeSummary: React.FC<{ outcome: ToolOutcome }> = ({ outcome
     meta = t(outcome.count === 1 ? 'chat.toolOutcomeToolOne' : 'chat.toolOutcomeToolsCount', { count: outcome.count });
   }
   const items = outcome.type === 'completion' ? (outcome.unresolved ?? []) : [];
+  const review = outcome.type === 'completion' ? outcome.review : undefined;
   return (
     <div className="work-process-tool-card-body work-process-outcome">
       <span className="work-process-outcome-title">
         <OverflowFade text={title} />
       </span>
       {meta ? <span className="work-process-outcome-meta">{meta}</span> : null}
+      {review ? <ClosingReviewLines review={review} /> : null}
       {items.length ? (
         <ul className="work-process-outcome-items" aria-label={t('chat.toolOutcomeUnresolved')}>
           {items.map((item, index) => (

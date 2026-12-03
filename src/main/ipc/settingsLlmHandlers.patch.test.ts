@@ -104,6 +104,27 @@ describe('settings:patch response', () => {
       Promise.resolve().then(() => handle({}, [{ op: 'agentModels', value: { default: {}, byAgent: {} } }])),
     ).rejects.toThrow();
     await expect(Promise.resolve().then(() => handle({}, { appearance: { theme: 'light' } }))).rejects.toThrow();
+    await expect(
+      Promise.resolve().then(() =>
+        handle({}, [{ op: 'agentModels.setClosingReview', field: 'model', value: 'not-a-route' }]),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('accepts each closing-review field, including null to clear it', async () => {
+    registerSettingsLlmHandlers({
+      broadcastToRenderer: vi.fn(),
+      applyCurrentLlmConfig: vi.fn(),
+    } as unknown as WorkbenchIpcContext);
+    const handle = fixture.handlers.get('settings:patch')!;
+    await expect(
+      Promise.resolve().then(() =>
+        handle({}, [
+          { op: 'agentModels.setClosingReview', field: 'model', value: 'deepseek:deepseek-flash' },
+          { op: 'agentModels.setClosingReview', field: 'reasoningLevel', value: null },
+        ]),
+      ),
+    ).resolves.toBeDefined();
   });
 });
 

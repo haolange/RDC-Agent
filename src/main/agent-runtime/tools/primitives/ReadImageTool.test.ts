@@ -68,6 +68,10 @@ function context(root: string, vision: 'native' | 'disabled' = 'native'): ToolEx
 }
 
 describe('ReadImageTool', () => {
+  it('pins every successful read so the image leaf can be granted', () => {
+    expect(readImageTool.spec.presentation?.pinEvidence?.({}, { content: [] })).toBe(true);
+  });
+
   it('returns a bounded region with both source and delivered-image identities', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-region-'));
     roots.push(root);

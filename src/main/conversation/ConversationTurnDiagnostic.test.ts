@@ -1,3 +1,4 @@
+import { AppError } from '@shared/errors/appError';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../settings/settings-core/SettingsService', () => ({
@@ -43,6 +44,17 @@ describe('conversation turn failure classification', () => {
     expect(diagnostic.code).toBe('CONVERSATION_RDC_RECOVERY_BLOCKED');
     expect(diagnostic.technicalMessage).toContain('RDC_RECOVERY_PROCESS_UNEXPLAINED');
     expect(diagnostic.userMessage).not.toContain('RDC_');
+  });
+
+  it('ends on a closing review that could not finish, keeping its code in the copied details only', () => {
+    const diagnostic = createTurnFailedDiagnostic(
+      ROUTE,
+      new AppError('CLOSING_REVIEW_TIMEOUT', 'no verdict within 300 seconds.'),
+    );
+    expect(diagnostic.code).toBe('CONVERSATION_CLOSING_REVIEW_FAILED');
+    expect(diagnostic.technicalMessage).toContain('CLOSING_REVIEW_TIMEOUT');
+    expect(diagnostic.userMessage).toContain('计划仍然开启');
+    expect(diagnostic.userMessage).not.toContain('CLOSING_');
   });
 
   it('does not describe an unchanged runtime obligation as repeated tool calls', () => {

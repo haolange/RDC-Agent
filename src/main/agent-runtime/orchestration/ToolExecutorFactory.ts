@@ -121,6 +121,8 @@ export class ToolExecutorFactory {
       shouldEndTurnAfterToolResult: (result) => {
         const turn = this.deps.activeTurns.getActiveTurn(sessionId);
         // The result names the tool exactly as called; only the canonical name resolves.
+        // A closing review that cannot finish ends the turn at the declaration that reported it.
+        if (turn?.closingReview?.terminalFailure?.toolCallId === result.toolCallId) return true;
         return (
           !result.isError &&
           scope.tools.get(result.toolName)?.spec.interaction === 'plan-review' &&

@@ -86,6 +86,18 @@ describe('attachment pipeline hardening', () => {
     expect(classification.rejectCode).toBe('ATTACHMENT_EXECUTABLE_DENIED');
   });
 
+  it('keeps an unavailable closing-review route as its own preflight failure', () => {
+    const rejected = toRejectedSendResult(
+      'req-closing-review',
+      new Error('CLOSING_REVIEW_ROUTE_UNAVAILABLE: grok-account/grok-4.20-0309-reasoning is not an available model.'),
+    );
+    expect(rejected.status).toBe('rejected');
+    if (rejected.status !== 'rejected') return;
+    expect(rejected.error.code).toBe('CLOSING_REVIEW_ROUTE_UNAVAILABLE');
+    expect(rejected.error.retryable).toBe(false);
+    expect(rejected.phase).toBe('preflight');
+  });
+
   it('rejects attachment errors as non-retryable preflight failures', () => {
     const rejected = toRejectedSendResult('req-1', new Error('ATTACHMENT_LIMIT_EXCEEDED: too many attachments'));
     expect(rejected.status).toBe('rejected');
