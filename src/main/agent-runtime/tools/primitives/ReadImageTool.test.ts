@@ -120,8 +120,16 @@ describe('ReadImageTool', () => {
         undefined,
         context(root),
       ),
-    ).rejects.toThrow('IMAGE_REGION_INVALID');
+    ).rejects.toThrow('inside the 1x1 source');
     expect(crop).not.toHaveBeenCalled();
+  });
+
+  it('states the source size on a whole read, so a later region need not guess it from the picture', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-size-'));
+    roots.push(root);
+    await writeFile(path.join(root, 'frame.png'), solidPng(3, 2));
+    const result = await readImageTool.execute('whole', { path: 'frame.png' }, undefined, undefined, context(root));
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('size=3x2') });
   });
 
   it('delivers native 1552×720 PNG bytes through the tool-image bridge into Responses independently of the UI preview', async () => {

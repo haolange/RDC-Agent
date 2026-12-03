@@ -5,6 +5,7 @@ import { nativeImage } from 'electron';
 import { AppError } from '@shared/errors/appError';
 import { assertSafeImageAttachment } from '../../attachments/ConversationAttachmentMaterializer';
 import { recordToolImagePreview } from '../../attachments/ToolImagePreviewStore';
+import { readImageDimensions } from '../../../runtime/attachmentClassify';
 import { assertFileReadBoundary } from '../../../runtime/FileOperationBoundary';
 import { safeResolvePath } from '../../../runtime/toolFiles';
 import type { AgentTool } from '../../agent/AgentTool';
@@ -43,11 +44,19 @@ const MIME_BY_EXT: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
+/** A region receipt places the crop in its source; a whole read states the source size its header gives. */
+function receiptSource(source: ReadImageDetails['source'], size: { width: number; height: number } | null): string {
+  if (source) {
+    return ` · source sha256=${source.sha256} · source size=${source.width}x${source.height} · region=${JSON.stringify(source.region)}`;
+  }
+  return size ? ` · size=${size.width}x${size.height}` : '';
+}
+
 export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
   name: 'read_image',
   label: '查看图片',
   description:
-    'Read an image (png/jpeg/gif/webp) from the workspace or frozen Knowledge read scope for vision-capable routes. Optionally read a rectangular region in source-image pixels, without writing a file. For declared Knowledge images, use knowledge_read readImageArgs exactly; its relative declarations are not workspace paths. Returns the SHA-256 of exact image-block bytes and, for a region, the source hash, dimensions and coordinates. Every successful read keeps those pixels and pins the image bytes as a session artifact, listing that image URI and hash for an explicit delegate grant. Non-vision routes and paths outside the effective read scope fail closed.',
+    'Read an image (png/jpeg/gif/webp) from the workspace or frozen Knowledge read scope for vision-capable routes. Every read reports the source size in pixels; a region is a rectangle in those pixels, read without writing a file. For declared Knowledge images, use knowledge_read readImageArgs exactly; its relative declarations are not workspace paths. Returns the SHA-256 of exact image-block bytes and, for a region, the source hash and coordinates. Every successful read keeps those pixels and pins the image bytes as a session artifact, listing that image URI and hash for an explicit delegate grant. Non-vision routes and paths outside the effective read scope fail closed.',
   parameters: {
     type: 'object',
     properties: {
@@ -58,7 +67,7 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
       },
       region: {
         type: 'object',
-        description: 'Optional source-image pixel rectangle; origin is top left.',
+        description: 'Optional rectangle in the source pixels a read reports; origin is top left.',
         properties: {
           x: { type: 'integer', minimum: 0 },
           y: { type: 'integer', minimum: 0 },
@@ -97,20 +106,31 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
     const checked = await assertSafeImageAttachment(absolute, mimeType, fileName);
     const sourceBytes = await fs.readFile(absolute);
     if (signal?.aborted) throw new Error('Aborted');
+    // The model sees a resized copy, so it cannot measure the source: each read states the size a region is placed in.
+    const sourceSize = readImageDimensions(checked.mimeType, sourceBytes);
     let bytes: Buffer = sourceBytes;
     let outputMimeType = checked.mimeType;
     let outputFileName = fileName;
     let source: ReadImageDetails['source'];
     if (params.region) {
       const { x, y, width, height } = params.region;
-      if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width < 1 || height < 1) {
-        throw new AppError('IMAGE_REGION_INVALID', 'expected a positive in-bounds pixel rectangle.');
-      }
       const image = nativeImage.createFromBuffer(sourceBytes);
       if (image.isEmpty()) throw new AppError('IMAGE_REGION_INVALID', 'source image could not be decoded.');
       const size = image.getSize();
-      if (x + width > size.width || y + height > size.height)
-        throw new AppError('IMAGE_REGION_INVALID', 'rectangle exceeds source dimensions.');
+      const inBounds =
+        [x, y, width, height].every(Number.isSafeInteger) &&
+        x >= 0 &&
+        y >= 0 &&
+        width >= 1 &&
+        height >= 1 &&
+        x + width <= size.width &&
+        y + height <= size.height;
+      if (!inBounds) {
+        throw new AppError(
+          'IMAGE_REGION_INVALID',
+          `expected a positive pixel rectangle inside the ${size.width}x${size.height} source.`,
+        );
+      }
       const cropped = image.crop({ x, y, width, height });
       const croppedSize = cropped.getSize();
       if (cropped.isEmpty() || croppedSize.width !== width || croppedSize.height !== height) {
@@ -143,7 +163,7 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
       content: [
         {
           type: 'text',
-          text: `Viewed image ${outputFileName} (${outputMimeType}, ${bytes.length} bytes) · sha256=${sha256}${source ? ` · source sha256=${source.sha256} · source size=${source.width}x${source.height} · region=${JSON.stringify(source.region)}` : ''}`,
+          text: `Viewed image ${outputFileName} (${outputMimeType}, ${bytes.length} bytes) · sha256=${sha256}${receiptSource(source, sourceSize)}`,
         },
         { type: 'image', data: bytes.toString('base64'), mimeType: outputMimeType },
       ],
