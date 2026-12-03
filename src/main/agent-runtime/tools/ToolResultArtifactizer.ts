@@ -19,7 +19,7 @@ import {
 } from '../../sessions/artifacts/SessionArtifactResolver';
 import { grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { ToolResultSummarizer } from './ToolResultSummarizer';
-import { storeToolImage, toolArtifactNamespace } from './ToolImageArtifact';
+import { STORABLE_IMAGE_EXTENSION, storeToolImage, toolArtifactNamespace } from './ToolImageArtifact';
 import type { SessionArtifactizedEnvelope, StoredToolImageRef } from '../../sessions/artifacts/sessionArtifactContract';
 import type { AgentToolResult } from '../agent/AgentTool';
 import type { ImageContent } from '../core/types';
@@ -142,13 +142,6 @@ function persistenceFailure(
   };
 }
 
-const IMAGE_EXTENSION: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-};
-
 interface StoredResultImages {
   /** The result content with every image block replaced by its stored reference. */
   content: Array<AgentToolResult['content'][number] | StoredToolImageRef>;
@@ -165,7 +158,7 @@ function storeImage(
   block: ImageContent,
   stored: StoredResultImages,
 ): StoredToolImageRef {
-  const extension = IMAGE_EXTENSION[block.mimeType];
+  const extension = STORABLE_IMAGE_EXTENSION[block.mimeType];
   if (!extension) throw new SessionArtifactError('ARTIFACT_MIME_DENIED', `unsupported image MIME: ${block.mimeType}`);
   const bytes = Buffer.from(block.data, 'base64');
   const written = storeToolImage(
@@ -194,7 +187,7 @@ function storeResultImages(
   );
   for (const block of evidenceImages) {
     const bytes = Buffer.byteLength(block.data, 'base64');
-    if (!IMAGE_EXTENSION[block.mimeType]) {
+    if (!STORABLE_IMAGE_EXTENSION[block.mimeType]) {
       stored.gaps.push(`${TOOL_RECEIPT_EVIDENCE_GAP_PREFIX}${block.mimeType} is not a storable image type.`);
     } else if (bytes > SESSION_ARTIFACT_MAX_IMAGE_BYTES) {
       stored.gaps.push(`${TOOL_RECEIPT_EVIDENCE_GAP_PREFIX}${bytes} bytes exceed the image artifact limit.`);

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { z } from 'zod';
 import { generateShortId } from '@shared/utils/id';
@@ -15,6 +14,7 @@ import {
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { getDelegatedTaskScope } from '../tasks/DelegatedTaskScopes';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
+import { referenceContextImage } from './ContextImageReferences';
 import type { AgentMessage, Message } from '../core/types';
 import type { TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
 import type { InvestigationArtifactManifest } from '@shared/types/renderdocInvestigation';
@@ -63,10 +63,14 @@ function parseSourcePart<T>(schema: z.ZodType<T>, value: unknown, part: string):
   return parsed.data;
 }
 
-/** The archived journal is a portable projection; image bytes live in verified sidecars. */
+/**
+ * The archived journal is a portable projection; image bytes live in verified artifacts named by the same reference an
+ * ended turn's journal entry carries. With `onMedia`, each image is stored and reported; without it, only named.
+ */
 export function projectCompactionJournalMessages(
+  sessionId: string,
   messages: AgentMessage[],
-  onMedia?: (entry: ArchivedMedia, bytes: Buffer) => void,
+  onMedia?: (entry: ArchivedMedia) => void,
 ): AgentMessage[] {
   return messages.map((message, messageIndex) => {
     if (message.role !== 'user' && message.role !== 'assistant' && message.role !== 'toolResult') return message;
@@ -80,22 +84,9 @@ export function projectCompactionJournalMessages(
           return call;
         }
         if (block.type !== 'image') return block;
-        const bytes = Buffer.from(block.data, 'base64');
-        const hash = createHash('sha256').update(bytes).digest('hex');
-        const ext = (
-          { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' } as Record<
-            string,
-            string
-          >
-        )[block.mimeType];
-        if (!ext)
-          throw new AppError('COMPACTION_MEDIA_UNSUPPORTED', 'original image format cannot be archived safely.');
-        const uri = `session://tool-outputs/compaction-authority/media-${hash}.${ext}`;
-        onMedia?.({ messageIndex, blockIndex, uri, hash, mimeType: block.mimeType }, bytes);
-        return {
-          type: 'text' as const,
-          text: `Original image: ${uri} sha256:${hash}. Not visually inspected by this text checkpoint; use artifact_read to inspect it.`,
-        };
+        const reference = referenceContextImage(sessionId, block, { store: Boolean(onMedia) });
+        onMedia?.({ messageIndex, blockIndex, uri: reference.uri, hash: reference.hash, mimeType: block.mimeType });
+        return { type: 'text' as const, text: reference.text };
       });
     if (typed.role === 'assistant') {
       const { providerState: _state, ...visible } = typed;
@@ -374,21 +365,16 @@ export async function saveCompactionAuthoritySource(
     const checked = sessionArtifactResolver.read(owner, candidate.uri, { limit: 1 });
     const prior = readCompactionAuthorityJournal(sessionId, candidate.uri, checked.hash);
     if (prior.length > journalMessages.length) continue;
-    const currentPrefix = projectCompactionJournalMessages(journalMessages.slice(0, prior.length));
+    const currentPrefix = projectCompactionJournalMessages(sessionId, journalMessages.slice(0, prior.length));
     if (hashScopedResource(currentPrefix) !== hashScopedResource(prior)) continue;
     journalPrefix = { uri: candidate.uri, hash: checked.hash, count: prior.length };
     break;
   }
   const media: ArchivedMedia[] = [];
   const recoverableMessages = projectCompactionJournalMessages(
+    sessionId,
     journalMessages.slice(journalPrefix?.count ?? 0),
-    (entry, bytes) => {
-      const { uri } = entry;
-      const saved = sessionArtifactResolver.write(owner, uri, bytes, { mimeType: entry.mimeType });
-      sessionArtifactResolver.read(owner, uri, { expectedHash: saved.hash, limit: 1 });
-      grantDelegatedOutput(sessionId, uri, saved.hash);
-      media.push({ ...entry, hash: saved.hash });
-    },
+    (entry) => media.push(entry),
   );
   const stateHash = hashScopedResource(authorityContext);
   const fullContext = JSON.stringify({ ...fullState, media });

@@ -194,10 +194,14 @@ export function createExecutionContextWindow(input: {
           if (
             tailLength < 0 ||
             tailLength > record.window.length ||
-            hashScopedResource(projectCompactionJournalMessages(prefix.slice(0, archived.length))) !==
+            hashScopedResource(projectCompactionJournalMessages(input.sessionId, prefix.slice(0, archived.length))) !==
               hashScopedResource(archived) ||
-            portableContextHash(prefix.slice(archived.length)) !==
-              portableContextHash(tailLength ? record.window.slice(-tailLength) : [])
+            // An ended turn's journal keeps image references where the retained tail kept pixels; both project
+            // to the same reference text.
+            hashScopedResource(projectCompactionJournalMessages(input.sessionId, prefix.slice(archived.length))) !==
+              hashScopedResource(
+                projectCompactionJournalMessages(input.sessionId, tailLength ? record.window.slice(-tailLength) : []),
+              )
           )
             continue;
         } else readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
@@ -275,12 +279,9 @@ export function createExecutionContextWindow(input: {
       });
       const uri = checkpoint.uri.replace('.json', '-window-state.json');
       const media: WindowMedia[] = [];
-      const window = projectCompactionJournalMessages(portableContextMessages(view.window), (entry, bytes) => {
-        const image = sessionArtifactResolver.write(owner, entry.uri, bytes, { mimeType: entry.mimeType });
-        sessionArtifactResolver.read(owner, entry.uri, { expectedHash: image.hash, limit: 1 });
-        grantDelegatedOutput(input.sessionId, image.uri, image.hash);
-        media.push({ ...entry, hash: image.hash });
-      });
+      const window = projectCompactionJournalMessages(input.sessionId, portableContextMessages(view.window), (entry) =>
+        media.push(entry),
+      );
       const written = sessionArtifactResolver.write(
         owner,
         uri,

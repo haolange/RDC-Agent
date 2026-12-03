@@ -12,6 +12,7 @@ import { conversationHistoryStore, sessionRecordStore } from '../sessions/store/
 import { runtimeLogService } from '../runtime/RuntimeLogService';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
 import { canonicalizeSessionContextTurnEntry } from '../agent-runtime/context/SessionContextJournal';
+import { externalizeContextImages } from '../agent-runtime/context/ContextImageReferences';
 import { finalizeTrace, upsertWorkBlock } from '../agent-runtime/workTrace/ConversationWorkTrace';
 import { hydrateFrozenUserContent } from '../agent-runtime/attachments/ConversationAttachmentMaterializer';
 import { diagnosticText } from './diagnosticText';
@@ -475,7 +476,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         this.assistantMessage.id,
         this.capturedBranchId,
       );
-      const contextEntry = this.terminalContextEntry(terminalStatus, capturedContext);
+      const contextEntry = this.terminalContextEntry(sessionId, terminalStatus, capturedContext);
       conversationHistoryStore.commitConversationTerminal(
         sessionId,
         input.requestId,
@@ -549,8 +550,13 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   /**
    * The turn's session-context entry. An approved execution that delivered, completed or partial, records the plan it
    * closed: a partial answer is a delivery whose uncertainty is stated, and whether to start a new round is the user's.
+   * Its images become references to stored pixels: later turns read them again on demand instead of resending them.
    */
-  private terminalContextEntry(terminalStatus: TurnTerminalContext['status'], capturedContext: TurnTerminalContext) {
+  private terminalContextEntry(
+    sessionId: string,
+    terminalStatus: TurnTerminalContext['status'],
+    capturedContext: TurnTerminalContext,
+  ) {
     const { input } = this;
     const approvedExecution = input.preparedTurn.runtime.approvedExecution;
     return canonicalizeSessionContextTurnEntry({
@@ -562,7 +568,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       executionIdentity: capturedContext.executionIdentity,
       controls: this.turnControls,
       status: terminalStatus === 'complete' ? capturedContext.status : terminalStatus,
-      messages: capturedContext.messages,
+      messages: externalizeContextImages(sessionId, capturedContext.messages),
       createdAt: input.userMessage.createdAt,
       completedAt: this.assistantMessage.updatedAt ?? nowMs(),
       ...(terminalStatus === 'complete' &&

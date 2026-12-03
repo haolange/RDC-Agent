@@ -6,7 +6,7 @@
   },
   "exceptions": {
     "src/main/agent-runtime/context/ExecutionContextWindow.ts": {
-      "lines": 169
+      "lines": 168
     },
     "src/main/agent-runtime/context/RecoverableContextWindow.ts": {
       "complexity": 43

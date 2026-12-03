@@ -290,12 +290,14 @@ Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 57 ids，含 `shell` 
 
 - tool-result 图像由 `ContextManager.convertToLlm` 剥出并桥成紧随的 user image part；超阈值结果卸货可替换长文本，但必须保留已校验的 image block 供本次模型请求使用，artifact URI 不能替代像素输入。
 - 卸货时原图字节写入同一 session 的受控 image artifact，JSON 清单仅保存 URI、hash、MIME 和字节数，避免 base64 触发文本 artifact 单文件上限；清单失败须清理本次新建图像。
+- 返回图像的结果一律钉成回执，因此每个 `image-<sha>` 文件都有列出它的回执。`read_image` 的区域读取把原图作为 `evidenceImages` 交给卸货：原图只留作证据、不进模型输入，与裁剪图并列在回执的图像证据标题下；原图无法存储时回执写一行缺口说明，读取本身仍成功。
+- 回合内的图片按原生 image part 发送；回合终态写入 session journal 时，每张图片换成指向已存像素的引用（`ContextImageReferences`）：已有回执的工具图引用其 `image-<sha>` 文件，其余（如用户附件）写入内容寻址的 `media-<sha>`。之后的回合按需用 `artifact_read` 重新读取，journal 与后续请求不再携带 base64。
 - UI 缩略图只走 session `image-previews` + `conversation:getToolImagePreview`，禁止把大 base64 写入 `resultPreview`。
 - `code_interpreter` 执行 Settings 配置的外部解释器，未启用 fail-closed。
 
 重复图像卸货复用同一 owning session 内经 resolver 完整校验且字节 hash、MIME 一致的既有图像；子执行仅复用自己的隔离输出命名空间，不因相同像素取得其他执行或父级的读写权。
 
-- 新图像以内容 hash 命名，历史调用命名图像保持原 URI/hash/字节、不迁移或删除；每次调用仍各写一份带独立 source 的 JSON 清单，并保留本次模型原图输入。
+- 图像以内容 hash 命名；每次调用仍各写一份带独立 source 的 JSON 清单，并保留本次模型原图输入。
 - 内容地址文件 hash 冲突明确失败，不能覆盖；清单失败只移除本次实际新建图像，不能删除复用来源。
 - 硬链接、符号链接、MIME、文件/会话配额及委派检查保持原拒绝边界，配额仍按真实文件逐项计量；复用只避免新增副本，不追溯释放既有占用。
 - 相同像素仅证明 payload 相同，不证明 replay 连续性、实验阶段或相同来源。
@@ -530,7 +532,7 @@ Compact 使用原始 Journal、Task/执行记录及应用层组装的领域记�
 - 不匹配的认证/路由或未知来源执行仍拒绝复用，不能通过重放全历史绕过来源验证。
 - 稳定 hash 使用有界增量序列化，保持原规范化字节与历史 hash；执行身份查询逐行扫描但不额外保留消息正文，不能为降低内存跳过坏行或来源校验。
 
-已安装窗口保留的原生图片也使用同一 compaction-authority 图片制品与 URI/hash 索引，不把 base64 再塞进受 2 MiB 文本上限约束的窗口 JSON。跨执行恢复须核对图片归属、hash、MIME 与消息/块位置，再恢复原始 vision bytes；缺失、篡改或位置冲突 fail-closed，不能静默替换为纯文本摘要。此类本地制品错误属于 Context 失败，不提示用户检查 Provider 账号或额度。
+压缩归档与已安装窗口保留的原生图片使用与 journal 相同的图片引用（同一像素得到同一段引用文本，因此归档投影与已含引用的 journal 前缀可直接比对）和 URI/hash 索引，不把 base64 再塞进受 2 MiB 文本上限约束的窗口 JSON。跨执行恢复须核对图片归属、hash、MIME 与消息/块位置，再恢复原始 vision bytes；缺失、篡改或位置冲突 fail-closed，不能静默替换为纯文本摘要。此类本地制品错误属于 Context 失败，不提示用户检查 Provider 账号或额度。
 
 RDC delegated lease 暂停父控制权，父级 rebind/clear/close 必须先 join；原生结果不确定时隔离匹配版本，迟到失败不得隔离新版本。CLI 进程未观察 close 继续跟踪，相关 context 恢复受阻；观察实际 close 后可进入原有 capture close/open 验证并重新 prepareTurn。重开只恢复绑定，不证明实验 rollback。
 

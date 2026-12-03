@@ -15,6 +15,14 @@ export function toolArtifactNamespace(sessionId: string): { owner: string; prefi
   return { owner, prefix: owner === sessionId ? '' : `${sha256Hex(Buffer.from(sessionId)).slice(0, 24)}-` };
 }
 
+/** The raster types the artifact store keeps, by the extension their content-addressed file carries. */
+export const STORABLE_IMAGE_EXTENSION: Readonly<Record<string, string>> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+};
+
 /**
  * `image` files are the pixels a tool result returned, each listed by the receipt that produced it. `media` files
  * are pixels kept by conversation context outside any tool receipt, such as a user attachment of an ended turn.
