@@ -22,6 +22,7 @@ import { ProviderRouteCredentials } from './ProviderRouteCredentials';
 import { PromptPlanForTurn } from './PromptPlanForTurn';
 import { RuntimeToolAssembly } from './RuntimeToolAssembly';
 import { SubagentRunner } from './SubagentRunner';
+import { routeTaskChanges } from './TaskChangeRouting';
 import { ToolExecutorFactory } from './ToolExecutorFactory';
 import { TurnPreparationService } from './TurnPreparationService';
 import { turnCoordinator } from './TurnCoordinator';
@@ -88,3 +89,5 @@ export function createAgentOrchestrator(): AgentOrchestrator {
 }
 
 export const agentOrchestrator = createAgentOrchestrator();
+// Once per process, beside the one orchestrator: every Task write reaches the live turn and the right rail.
+routeTaskChanges(activeTurns);

@@ -11,7 +11,7 @@ import {
 import { requestSnapshotStore } from '../prompt';
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
-import { traceProjectionRefreshService } from './TraceProjectionRefreshService';
+import { addTaskChangeListener } from '../tasks/taskChangeListeners';
 import { policyBudgetChain } from './DelegationBudget';
 import {
   persistSubagentResult,
@@ -107,18 +107,21 @@ export class BackgroundSubagentService {
       sessionId: string,
     ) => ReturnType<typeof requestSnapshotStore.listMailboxDeliveries> = (sessionId) =>
       requestSnapshotStore.listMailboxDeliveries(sessionId),
-  ) {}
+  ) {
+    // Any write to a session this service runs children in may settle one of them, whichever registry made it.
+    addTaskChangeListener(({ scope }) => {
+      const registry = this.registries.get(scope);
+      if (!registry) return;
+      void this.syncTraceStatuses(scope, registry).catch((error: unknown) =>
+        reportProcessFault('Background subagent trace statuses did not sync', error),
+      );
+    });
+  }
 
   private registry(sessionId: string): TaskRegistry {
     let registry = this.registries.get(sessionId);
     if (!registry) {
       registry = this.createRegistry(sessionId, async (execution) => this.cancelAndJoin(execution.id));
-      registry.onTaskChange = () => {
-        traceProjectionRefreshService.schedule(sessionId);
-        void this.syncTraceStatuses(sessionId, registry!).catch((error: unknown) =>
-          reportProcessFault('Background subagent trace statuses did not sync', error),
-        );
-      };
       this.registries.set(sessionId, registry);
       this.ready.set(
         sessionId,

@@ -3,6 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TaskRegistry } from './TaskRegistry';
+import { FileTaskStore } from './TaskStore';
+import { addTaskChangeListener, type TaskChange } from './taskChangeListeners';
+import type { ProjectedTaskItem } from './taskProjection';
 
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
@@ -12,6 +15,28 @@ async function createRegistry(): Promise<TaskRegistry> {
   roots.push(dir);
   return new TaskRegistry(dir);
 }
+
+/** A registry over a store that announces its writes, with the announcements it made. */
+async function announcingRegistry(options: { changeOrigin?: string } = {}) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  roots.push(dir);
+  const changes: TaskChange[] = [];
+  const snapshots: ProjectedTaskItem[][] = [];
+  stopListening = addTaskChangeListener(async (change) => {
+    changes.push(change);
+    snapshots.push(await change.snapshot());
+  });
+  return {
+    registry: new TaskRegistry(new FileTaskStore(dir, { changeScope: 'session' }), options),
+    changes,
+    snapshots,
+  };
+}
+let stopListening: (() => void) | undefined;
+afterEach(() => {
+  stopListening?.();
+  stopListening = undefined;
+});
 
 it('preserves active ownership on a pending request and carries consumption into a settled retry', async () => {
   const registry = await createRegistry();
@@ -248,26 +273,31 @@ describe('TaskRegistry', () => {
     await expect(registry.createTask('   ')).rejects.toThrow(/subject/);
   });
 
-  it('creates a batch in one persist pass and emits one change event', async () => {
-    const registry = await createRegistry();
-    const events: string[] = [];
-    registry.onTaskChange = ({ type, task, snapshot }) => {
-      events.push(`${type}:${task.subject}:${snapshot.map((item) => item.title).join(',')}`);
-    };
+  it('creates a batch in one persist pass and announces one change', async () => {
+    const { registry, changes, snapshots } = await announcingRegistry();
     const created = await registry.createTasks([{ subject: 'First' }, { subject: 'Second' }, { subject: 'Third' }]);
     expect(created.map((task) => task.subject)).toEqual(['First', 'Second', 'Third']);
-    expect(events).toEqual(['created:Third:First,Second,Third']);
+    expect(changes.map((change) => `${change.type}:${change.task.subject}`)).toEqual(['created:Third']);
+    expect(snapshots[0]!.map((item) => item.title)).toEqual(['First', 'Second', 'Third']);
     expect((await registry.listTasks()).map((task) => task.subject)).toEqual(['First', 'Second', 'Third']);
   });
 
+  it('announces under the store scope and names a delegated writer as the origin', async () => {
+    const owner = await announcingRegistry();
+    await owner.registry.createTask('Owner write');
+    stopListening?.();
+    const child = await announcingRegistry({ changeOrigin: 'session::subagent::child' });
+    await child.registry.createTask('Child write');
+    expect(owner.changes.map(({ scope, origin }) => ({ scope, origin }))).toEqual([
+      { scope: 'session', origin: 'session' },
+    ]);
+    expect(child.changes.map(({ scope, origin }) => ({ scope, origin }))).toEqual([
+      { scope: 'session', origin: 'session::subagent::child' },
+    ]);
+  });
+
   it('captures each committed state before a later concurrent update can replace it', async () => {
-    const registry = await createRegistry();
-    const snapshots: Array<{ type: string; statuses: string[] }> = [];
-    registry.onTaskChange = ({ type, snapshot }) =>
-      snapshots.push({
-        type,
-        statuses: snapshot.map((item) => item.status),
-      });
+    const { registry, changes, snapshots: projected } = await announcingRegistry();
     const [first, second] = await registry.createTasks([
       { subject: 'First', executionRequired: false },
       { subject: 'Second', executionRequired: false },
@@ -276,6 +306,10 @@ describe('TaskRegistry', () => {
       registry.updateTask(first.id, { status: 'completed' }),
       registry.updateTask(second.id, { status: 'blocked', statusReason: 'Waiting for input' }),
     ]);
+    const snapshots = changes.map((change, index) => ({
+      type: change.type,
+      statuses: projected[index]!.map((item) => item.status),
+    }));
     expect(snapshots).toEqual([
       { type: 'created', statuses: ['pending', 'pending'] },
       { type: 'updated', statuses: ['completed', 'pending'] },

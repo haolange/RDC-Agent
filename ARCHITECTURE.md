@@ -285,6 +285,8 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 
 - **Tasks 历史卡**：主回合进行时，每次 `task.created` / `task.updated` 在原事件位置保留一张不被后续更新改写的任务卡；批量创建只记一张。
   - 提交时捕获列表状态，事件 ID 用于重放去重。各历史卡默认展开，手动开合优先。
+  - 变更通知归属 Task 存储：每次写入都按存储的 `changeScope`（会话 id，或无归属子作用域自身）广播一次，与写入经过哪个 `TaskRegistry` 实例无关；子执行结算、direct settle、join 结算与模型的 `task_*` 调用同样留下历史卡。`TaskChangeRouting` 按写入方的 `changeOrigin` 找到其 live 回合发卡，同时刷新右栏。
+  - 回合结束时任务列表与本回合最后一张历史卡不同（例如最后一项在事件流关闭后才结算），追加一张「回合结束时的任务状态」卡；只记录事实，不改写旧卡，也不把未完成的任务改成完成。
   - 父回复结束后的后台 Task 更新只刷新所属子代理卡、mailbox 和右栏，不倒插父工作过程。
   - canonical order 与派生状态由 main 侧 `taskProjection` 单点投影；右栏 Tasks 单独显示最新状态，历史卡显示各自发生时的状态。
 - **子代理可见记录**：一次委派以父 `subagent` tool call 为唯一的 Work Process 卡片锚点；Tasks 快照仍是独立的历史事件。

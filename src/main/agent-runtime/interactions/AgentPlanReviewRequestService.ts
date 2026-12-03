@@ -5,7 +5,6 @@ import { planArtifactWriter, type PlanArtifactWriter } from '../../sessions/run/
 import { planReviewStateStore, type PlanReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
-import { traceProjectionRefreshService } from '../orchestration/TraceProjectionRefreshService';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { resolveRecoverablePlan } from './planReviewRecovery';
 import { resolveApprovedHandoff } from './approvedHandoffRecovery';
@@ -229,14 +228,9 @@ export class AgentPlanReviewRequestService {
     private readonly store: PlanReviewStateStore = planReviewStateStore,
   ) {}
 
-  private installTaskRevisions(
-    sessionId: string,
-    tasks: readonly PlanTaskRequirement[],
-    onChange: NonNullable<TaskRegistry['onTaskChange']>,
-  ): Promise<void> {
-    const registry = new TaskRegistry(createSessionTaskStore(sessionId));
-    registry.onTaskChange = onChange;
-    return registry.installApprovedTaskRevisions(tasks);
+  /** The revisions announce themselves to the planning turn and the right rail (TaskChangeRouting). */
+  private installTaskRevisions(sessionId: string, tasks: readonly PlanTaskRequirement[]): Promise<void> {
+    return new TaskRegistry(createSessionTaskStore(sessionId)).installApprovedTaskRevisions(tasks);
   }
 
   async request(input: AgentPlanReviewRequestInput): Promise<string> {
@@ -381,23 +375,7 @@ export class AgentPlanReviewRequestService {
         {
           writer: this.writer,
           store: this.store,
-          installTaskRevisions: (owner, tasks) =>
-            this.installTaskRevisions(owner, tasks, ({ task, snapshot }) => {
-              traceProjectionRefreshService.schedule(owner);
-              pending.onEvent?.(
-                buildSharedAgentEvent(
-                  'task.updated',
-                  {
-                    taskId: task.id,
-                    title: task.subject,
-                    status: task.status,
-                    statusReason: task.statusReason,
-                    snapshot,
-                  },
-                  pending.context,
-                ),
-              );
-            }),
+          installTaskRevisions: (owner, tasks) => this.installTaskRevisions(owner, tasks),
           isCurrent: () => this.pending.get(input.reviewId) === pending && !pending.signal?.aborted,
           onDiagnostic: (message) =>
             runtimeLogService.log({

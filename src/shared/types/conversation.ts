@@ -62,7 +62,8 @@ export interface ConversationTaskSnapshotItem {
 }
 
 interface ConversationTaskSnapshot {
-  change?: 'created' | 'updated';
+  /** `final`: the state the turn ended on, added when it differs from the turn's last recorded snapshot. */
+  change?: 'created' | 'updated' | 'final';
   completed: number;
   total: number;
   items: ConversationTaskSnapshotItem[];

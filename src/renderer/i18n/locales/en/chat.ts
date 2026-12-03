@@ -252,6 +252,7 @@ export const enChat = {
   'chat.workProcessTaskSnapshotCount': '{completed} of {total} completed',
   'chat.workProcessTaskSnapshotCreated': 'Added tasks',
   'chat.workProcessTaskSnapshotUpdated': 'Updated tasks',
+  'chat.workProcessTaskSnapshotFinal': 'Tasks when the turn ended',
   'chat.workProcessTaskSnapshotList': 'Task list',
   'chat.workProcessTaskStatus.pending': 'Pending',
   'chat.workProcessTaskStatus.in_progress': 'In progress',

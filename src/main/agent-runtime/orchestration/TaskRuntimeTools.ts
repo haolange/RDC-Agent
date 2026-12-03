@@ -1,5 +1,3 @@
-import { isSubagentScopeId } from '@shared/utils/executionScope';
-import { generateEventId, nowMs } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
 import {
   createTaskTools,
@@ -9,7 +7,6 @@ import {
   getDelegatedTaskScope,
 } from '../tasks';
 import { requestSnapshotStore } from '../prompt/RequestSnapshotStore';
-import { traceProjectionRefreshService } from './TraceProjectionRefreshService';
 import { bindTaskRootBudget } from './TaskRootBudget';
 import { readLiveTaskBudget } from './TaskRuntimeBudgetView';
 import type { TurnHandle } from './TurnCoordinator';
@@ -23,23 +20,10 @@ export function createTaskRuntimeTools(input: {
 }): AgentTool[] {
   const resolvedSessionId = input.sessionId ?? input.turnHandle?.eventSink?.sessionId ?? null;
   const delegatedScope = resolvedSessionId ? getDelegatedTaskScope(resolvedSessionId) : null;
-  const isSubagent = resolvedSessionId ? isSubagentScopeId(resolvedSessionId) : false;
   const store = taskStoreForExecutionScope(resolvedSessionId, delegatedScope?.ownerSessionId, createSessionTaskStore);
   const ownerSessionId = delegatedScope?.ownerSessionId ?? resolvedSessionId;
-  const registry = new TaskRegistry(store);
-  registry.onTaskChange = ({ type, task, snapshot }) => {
-    if (resolvedSessionId && !isSubagent) traceProjectionRefreshService.schedule(resolvedSessionId);
-    const sink = input.turnHandle?.eventSink ?? input.activeTurns.getActiveTurn(resolvedSessionId)?.eventSink;
-    if (!sink?.onEvent || (input.turnHandle && !input.turnHandle.isLive(input.turnHandle.generation))) return;
-    sink.onEvent({
-      id: generateEventId('agent-event'),
-      type: type === 'created' ? 'task.created' : 'task.updated',
-      timestamp: nowMs(),
-      sessionId: sink.sessionId ?? null,
-      agentId: sink.agentId,
-      payload: { taskId: task.id, title: task.subject, status: task.status, statusReason: task.statusReason, snapshot },
-    });
-  };
+  // A delegated child writes into its owner's store; its own turn still records the snapshot (TaskChangeRouting).
+  const registry = new TaskRegistry(store, resolvedSessionId ? { changeOrigin: resolvedSessionId } : {});
   const recovery = registry.reconcileInterruptedExecutions();
   const tools = createTaskTools(registry, {
     scopeRootTaskId: delegatedScope?.rootTaskId,

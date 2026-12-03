@@ -69,6 +69,11 @@ export interface TaskStoreCommit {
 }
 
 export interface TaskStore {
+  /**
+   * The scope a write to this store is announced under (`taskChangeListeners`): the owning session for a session's
+   * store, the transient scope for an unowned child's in-memory store. A store without one announces nothing.
+   */
+  readonly changeScope?: string;
   readApprovedRequirements?: () => Promise<PlanTaskRequirement[]>;
   /** The current hash of a reviewable result, resolved by the host; null when nothing reviewable is there. */
   reviewArtifactHash?: (uri: string) => Promise<string | null>;
@@ -94,22 +99,36 @@ export interface TaskStore {
 const processLocks = new Map<string, Promise<void>>();
 const initializations = new Map<string, Promise<void>>();
 
+/** What a session's store announces under and resolves through its host; a bare store has none of them. */
+export type FileTaskStoreHooks = Pick<
+  TaskStore,
+  | 'changeScope'
+  | 'readApprovedRequirements'
+  | 'reviewArtifactHash'
+  | 'verifyRuntimeEpoch'
+  | 'validateResultRef'
+  | 'openChallengesForResult'
+>;
+
 export class FileTaskStore implements TaskStore {
   private readonly root: string;
   private readonly statePath: string;
+  readonly changeScope?: string;
+  readonly readApprovedRequirements?: TaskStore['readApprovedRequirements'];
+  readonly reviewArtifactHash?: TaskStore['reviewArtifactHash'];
+  readonly verifyRuntimeEpoch?: TaskStore['verifyRuntimeEpoch'];
+  readonly validateResultRef?: TaskStore['validateResultRef'];
+  readonly openChallengesForResult?: TaskStore['openChallengesForResult'];
 
-  constructor(
-    tasksDir: string,
-    readonly readApprovedRequirements?: () => Promise<PlanTaskRequirement[]>,
-    readonly reviewArtifactHash?: (uri: string) => Promise<string | null>,
-    readonly verifyRuntimeEpoch?: (epoch: TaskRuntimeEpoch, preparation: TaskExecutionPreparation) => Promise<boolean>,
-    readonly validateResultRef?: (task: TaskRecord, result: TaskCompletionResult) => Promise<boolean>,
-    readonly openChallengesForResult?: (
-      result: TaskCompletionResult,
-    ) => Promise<Array<{ challengeId: string; followUp: string }>>,
-  ) {
+  constructor(tasksDir: string, hooks: FileTaskStoreHooks = {}) {
     this.root = path.resolve(tasksDir);
     this.statePath = path.join(this.root, 'task-state.json');
+    this.changeScope = hooks.changeScope;
+    this.readApprovedRequirements = hooks.readApprovedRequirements;
+    this.reviewArtifactHash = hooks.reviewArtifactHash;
+    this.verifyRuntimeEpoch = hooks.verifyRuntimeEpoch;
+    this.validateResultRef = hooks.validateResultRef;
+    this.openChallengesForResult = hooks.openChallengesForResult;
   }
 
   async withLock<T>(key: string, operation: () => Promise<T>): Promise<T> {
@@ -258,6 +277,8 @@ export class FileTaskStore implements TaskStore {
 export class MemoryTaskStore implements TaskStore {
   private state = emptyState();
   private locks = new Map<string, Promise<void>>();
+
+  constructor(readonly changeScope?: string) {}
 
   async withLock<T>(key: string, operation: () => Promise<T>): Promise<T> {
     const previous = this.locks.get(key) ?? Promise.resolve();

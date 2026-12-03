@@ -14,6 +14,8 @@ import { lifecycleLedger } from '../runtime/LifecycleLedger';
 import { canonicalizeSessionContextTurnEntry } from '../agent-runtime/context/SessionContextJournal';
 import { externalizeContextImages } from '../agent-runtime/context/ContextImageReferences';
 import { finalizeTrace, upsertWorkBlock } from '../agent-runtime/workTrace/ConversationWorkTrace';
+import { withFinalTaskSnapshot } from '../agent-runtime/workTrace/ConversationTaskSnapshot';
+import { TaskRegistry, createSessionTaskStore, projectTaskItems } from '../agent-runtime/tasks';
 import { hydrateFrozenUserContent } from '../agent-runtime/attachments/ConversationAttachmentMaterializer';
 import { diagnosticText } from './diagnosticText';
 import { shouldSnapshotHandoffSuggestions } from './missionHandoffSuggestions';
@@ -343,6 +345,21 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     recordLlmDiagnostic(this.input.context, llmDiagnostic);
     // The failure text is the message body (with the error tag); Working keeps only the steps that ran.
     this.commitVisibleAssistantText();
+  }
+
+  /** The Tasks the turn ended on, read once the turn has settled, as a final snapshot when they moved since the last. */
+  async recordFinalTaskSnapshot(): Promise<void> {
+    const { sessionId } = this;
+    if (!sessionId || this.abortController.signal.aborted || this.runWasCancelled) return;
+    if (!this.assistantMessage.workTrace?.blocks.some((block) => block.kind === 'task_snapshot')) return;
+    const { tasks, executions } = await new TaskRegistry(createSessionTaskStore(sessionId)).readConsistentSnapshot();
+    const workTrace = withFinalTaskSnapshot(
+      this.assistantMessage.workTrace,
+      projectTaskItems(tasks, executions),
+      this.assistantMessage.turnId,
+      nowMs(),
+    );
+    if (workTrace !== this.assistantMessage.workTrace) this.assistantMessage = { ...this.assistantMessage, workTrace };
   }
 
   /** The terminal assistant message: the canonical final answer or the diagnostic, with the settled work trace. */
@@ -805,6 +822,7 @@ export async function completeProfileTurn(
   try {
     turn.logAliasRemap();
     if (!(await turn.runAgentTurn())) return;
+    await turn.recordFinalTaskSnapshot();
     turn.commitOutcome();
   } finally {
     await turn.finish();

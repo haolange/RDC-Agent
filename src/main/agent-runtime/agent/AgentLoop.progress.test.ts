@@ -717,7 +717,7 @@ it('returns a rejected partial in its own tool result so the same turn continues
   const sessionId = `completion-partial-feedback-${randomUUID()}`;
   const taskDir = resolveSessionTasksDir(sessionId);
   let approved: ReturnType<typeof snapshotTaskRequirement>[] = [];
-  const registry = new TaskRegistry(new FileTaskStore(taskDir, async () => approved));
+  const registry = new TaskRegistry(new FileTaskStore(taskDir, { readApprovedRequirements: async () => approved }));
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: randomUUID(), generation: 1 });
   turn.requiresApprovedGoalClosure = true;
   const gate = scriptedGate(['reject', 'accept']);
@@ -809,7 +809,7 @@ it('records a partial only once the closing review accepts it, then takes the re
   const sessionId = `completion-partial-accepted-${randomUUID()}`;
   const taskDir = resolveSessionTasksDir(sessionId);
   let approved: ReturnType<typeof snapshotTaskRequirement>[] = [];
-  const registry = new TaskRegistry(new FileTaskStore(taskDir, async () => approved));
+  const registry = new TaskRegistry(new FileTaskStore(taskDir, { readApprovedRequirements: async () => approved }));
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: randomUUID(), generation: 1 });
   turn.requiresApprovedGoalClosure = true;
   const gate = scriptedGate(['accept']);

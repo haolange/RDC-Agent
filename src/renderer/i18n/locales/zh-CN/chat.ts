@@ -244,6 +244,7 @@ export const zhChat = {
   'chat.workProcessTaskSnapshotCount': '{completed} / {total} 已完成',
   'chat.workProcessTaskSnapshotCreated': '添加任务',
   'chat.workProcessTaskSnapshotUpdated': '已更新任务',
+  'chat.workProcessTaskSnapshotFinal': '回合结束时的任务状态',
   'chat.workProcessTaskSnapshotList': '任务列表',
   'chat.workProcessTaskStatus.pending': '待开始',
   'chat.workProcessTaskStatus.in_progress': '进行中',
