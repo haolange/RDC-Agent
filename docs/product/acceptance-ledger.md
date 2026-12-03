@@ -1,12 +1,96 @@
 # Acceptance Ledger
 
+## 2026-12-03：真实 user space 中长文交互复测
+
+- 提交：`67e30601`
+- 证据：`.local/session-ux-20261203/llm-calls/sess_722f50b7e9ee/turn-cfaa8154-f306-4f2c-9884-d030cb07d81d/001-llm-call-560a9945b900-1796309731662.json`、`.local/session-ux-20261203/a1-retry-code.jpg`。
+- 长文最终显示 6 个二级标题、3 张表格、4 段 HLSL，代码有语法高亮；运行时保存光环截图并拖窗两次。
+- 观察时拖窗发生在正文出现前；未取得流式滚动、折叠保持和按帧计时，不能判定 A1 全部通过。人工介入：无工具审批。
+
+## 2026-12-03：B1 计划审阅期间切换模型补测
+
+- 提交：`26109635`
+- 证据：`.local/session-ux-20261203/b1-plan-model-switch.jpg`、`.local/session-ux-20261203/llm-calls/sess_f28a8034179c/turn-e76b909c-f3ac-4157-be4c-20f7f562f4f6/001-llm-call-a5efa0a63d64-1796309524143.json`。
+- BlackHair 回放受 D2 阻塞时独立生成计划，在审阅门由 Luna 切到同账号 GPT-6.1 Terra 后单击执行，界面进入工作过程，执行请求快照显示新模型，未见模型更换失败。
+- 执行随后等待打开 capture；根工作过程没有显示模型（D6）。人工介入：切换模型并执行计划各一次。
+
+## 2026-12-03：真实 user space 中 Verifier 读图复现
+
+- 提交：`67e30601`
+- 证据：`.local/request-profile/subagent-retry-20261203.json`、`.local/session-ux-20261203/a3-retry-verifier-expanded.jpg`。
+- 对同一张原图重试后，模型先自行纠正无效矩形，读取正确的 960×540 左上四分之一；Verifier 读取回执、裁剪图与原图，运行时追加 2 个依赖引用。
+- 按快照 scope 核对 5 次子请求、工具表变化 0 次，首个请求含 `investigation_*`；统计脚本仍将 6 次根请求与 5 次子请求都计入 root（D1）。人工介入：无。
+
+## 2026-12-03：真实 user space 中 Verifier 读图首测
+
+- 提交：`67e30601`
+- 证据：`.local/request-profile/subagent-canonical-20261203.json`、`.local/request-profile/subagent-canonical-scope-observation-20261203.json`、`.local/session-ux-20261203/a3-first-verifier-final.jpg`。
+- 模型将 1920×1080 原图的四分之一误裁成 624×624，Verifier 仅核对裁剪图；同题两次中出现 1 次（D5）。运行时追加 2 个依赖引用。
+- 按快照 scope 核对 7 次子请求、工具表变化 0 次，首个请求含 `investigation_*`；统计脚本将 12 次根请求与 7 次子请求都计入 root（D1）。人工介入：无。
+
+## 2026-12-03：真实 user space 中三图追问缓存复测
+
+- 提交：`67e30601`
+- 证据：`.local/request-profile/cache-images-canonical-20261203.json`、`.local/request-profile/cache-images-canonical-supplement-20261203.json`。
+- 指定项目中的三张现有图片产生 6 次请求：输入 89,431 token、缓存读取 59,136，比例 66.1%；首个请求 3 张，后五次依次 0、1、0、0、1 张。
+- 后五次输入／缓存读取依次为 13,062／0、15,910／12,928、13,649／12,032、13,746／13,568、14,424／13,568；图片仅在主动读取后出现。
+- 原始末问使用 `read_image` 答对，未自行调用 `artifact_read`；追加明确指定工具后读取成功（D4）。人工介入：追加一次工具指定请求，无审批。
+
+## 2026-12-03：B1 计划门与模型禁用复测
+
+- 提交：`26109635`
+- 证据：`.local/session-ux-20261203/b1-disabled-model.jpg`、`.local/session-ux-20261203/b1-disabled-detail.txt`、`.local/session-ux-20261203/b1-esc-repro.jpg`。
+- 本机真实 user space 中取得两份计划；首份单击一次后启动一次执行，禁用 Luna 时第二份在动作处提示恢复方式并保留计划，重新启用后可启动。
+- 两次运行按 Esc 均未停止，首次使用停止按钮结束（D3）；BlackHair 回放仍不可用（D2）。人工介入：回答模型关于缺少 capture 的问题 1 次，按步骤禁用并恢复模型。
+- 重试执行因没有已打开的 capture 停在等待输入；自动审查拒绝选择输入，理由是回合没有冻结的 capture 范围和托管回放。
+
+## 2026-12-03：真实 user space 中复测 A 轮长文与 Android 回放
+
+- 提交：`67e30601`
+- 证据：`.local/session-ux-20261203/canonical-a1-finished.jpg`、`.local/session-ux-20261203/canonical-a4-open-failed.jpg`、`.local/session-ux-20261203/adb-server-observation.txt`。
+- 指定项目中用 GPT-6 Luna medium 发起长文请求：界面显示 6 个二级标题、3 张表格与 3 段 HLSL，保存两张运行中光环截图；连续流式滚动和按帧计时未完成。
+- 使用本机真实 user space 再次打开 BlackHair，累计 3/3 返回 `remote_capture_copy_failed`（D2）；重连时观察到两套 ADB 服务交替，未确认首次失败的具体原因。
+- 人工介入：此前用户完成第二次打开；本次无工具审批。
+
+## 2026-12-03：A 轮长文渲染初步观察
+
+- 提交：`67e30601`
+- 证据：`.local/session-ux-20261203/start-continue.log`。
+- 最初在隔离图片项目发起长文请求；输出有 6 个二级标题、2 张表格与 3 段 HLSL，界面可见语法高亮和列表。
+- 保留了两张运行中光环截图；按用户后续指示直接使用 computer-use，未取得录屏帧计时，流式拖窗、滚动与结束瞬间尚未完成验收。
+- 人工介入：无。用户随后指定 `D:\Projects\agentTest\rdc` 为测试项目。
+
+## 2026-12-03：A 轮 BlackHair 回放准备失败
+
+- 提交：`67e30601`
+- 证据：`.local/session-ux-20261203/defects.md`、`.local/session-ux-20261203/a4-device-diagnostics-3.txt`。
+- RMX3551 连接后打开 HairBlack 的远程回放，两次均返回 `remote_capture_copy_failed`（D2）；两次上下文清理先失败，后续均完成。
+- 验收过程曾用系统 ADB 查询并触发版本切换；ADB 版本冲突与首次传输失败的因果关系未确认。
+- 人工介入：用户接入设备并操作第二次打开；未发送 A4 模型请求。
+
+## 2026-12-03：A 轮 Verifier 读图与工具表
+
+- 提交：`67e30601`
+- 证据：`.local/request-profile/subagent-20261203.json`、`.local/request-profile/subagent-scope-observation-20261203.json`。
+- Verifier 读取区域图及原图并确认描述相符；按快照 scope 核对 5 次子请求、工具表变化 0 次，首个请求包含 `investigation_*`。
+- 父 Agent 显式授予回执、区域图及原图，自动闭包追加路径本次未触发；区域参数为零的首次读取失败后模型自行纠正。
+- 统计脚本将 10 次根请求与 5 次子请求都计入 root，未输出 subagent 行（D1）。人工介入：无。
+
+## 2026-12-03：A 轮三图追问缓存
+
+- 提交：`67e30601`
+- 证据：`.local/request-profile/cache-images-20261203.json`。
+- root 共 5 次请求，输入 69,418 token、缓存读取 26,112、比例 37.6%；基线为 4.20%。
+- 首次附图后的四次请求输入／缓存读取依次为 12,920／0、14,251／12,800、13,453／0、13,550／13,312；图片数依次为 0、1、0、0。
+- 第一次追问主动读取第二张图；最后一问直接回答此前已描述的内容，未触发新的历史图读取。人工介入：无。
+
 ## 2026-12-03：A/B 验收前的模型显示核对
 
 - 提交：`26109635`（包含 `67e30601`）
-- 证据：`.local/session-ux-20261203/defects.md`、`.local/session-ux-20261203/start-with-profile-dirs.log`。
+- 证据：`.local/session-ux-20261203/start-with-profile-dirs.log`。
 - 隔离桌面实例中设置 ChatGPT Account / GPT-6 Luna、推理档位中；Android 已在线。
-- Analyzer 两次、General 一次均显示跟随默认模型与档位，但没有独立「实际运行」行（D1）。按前置门槛停止，A1–A4 与 B1–B5 未执行。
-- 人工介入：用户接入 Android；无模型请求或工具审批。
+- Analyzer 两次、General 一次均显示跟随默认模型与档位；用户接受现有显示作为前置确认，继续验收。
+- 人工介入：用户接入 Android 并确认接受模型显示；本次核对无模型请求或工具审批。
 
 ## 2026-12-03：第 2 轮补测，Luna 接受写明恢复核对的部分结果
 
