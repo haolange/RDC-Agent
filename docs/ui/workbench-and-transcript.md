@@ -149,7 +149,7 @@ Active Signal：`active-signal-shimmer` clipped-gradient 能量扫光（`1.6s li
 
 ## Human-in-the-loop
 
-`ask_user` 使用批量 `questions[]`，`ConversationToolCall.userInputQuestions` 为唯一跨层 payload，`argsPreview` 仅展示。Composer 逐题作答并统一提交。Working 展开时，Ask 用静态卡头和有序列表显示整批问题及配对回答。进行中显示等待与答题数，终态的缺答标记为未记录回答，缺失问题数据时显示现有错误提示。
+`ask_user` 使用批量 `questions[]`，`ConversationToolCall.userInputQuestions` 为唯一跨层 payload，`argsPreview` 仅展示。Composer 逐题作答并统一提交；问题卡头保留与计划审阅门相同的停止按钮，走回合自身的停止，不作答。Working 展开时，Ask 用静态卡头和有序列表显示整批问题及配对回答。进行中显示等待与答题数，终态的缺答标记为未记录回答，缺失问题数据时显示现有错误提示。
 
 `plan_artifact` 与 `ask_user` 同构停顿。
 

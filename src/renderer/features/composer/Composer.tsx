@@ -134,6 +134,8 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
               agentId={pendingRequest.kind === 'plan-review' ? selectedAgentId : (activeAgentId ?? selectedAgentId)}
               currentSession={currentSession}
               continuation={composer.planReviewContinuation}
+              onStop={composer.handlePrimaryStop}
+              stopPending={composer.stopPending}
             />
           ) : (
             <div

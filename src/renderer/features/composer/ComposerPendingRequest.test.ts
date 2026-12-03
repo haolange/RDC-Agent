@@ -43,6 +43,8 @@ const render = (pending: ComposerPendingRequestState) =>
         agentId: 'general',
         currentSession: null,
         continuation,
+        onStop: vi.fn(async () => {}),
+        stopPending: false,
       }),
     );
   });

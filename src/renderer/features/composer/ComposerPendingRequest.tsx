@@ -12,6 +12,8 @@ export function ComposerPendingRequest({
   agentId,
   currentSession,
   continuation,
+  onStop,
+  stopPending,
   shellRef,
 }: {
   pending: ComposerPendingRequestState;
@@ -19,6 +21,8 @@ export function ComposerPendingRequest({
   agentId: string;
   currentSession: SessionRecord | null;
   continuation: PlanReviewContinuation;
+  onStop: () => Promise<void>;
+  stopPending: boolean;
   shellRef?: Ref<HTMLDivElement>;
 }) {
   if (pending.kind === 'tool-approval') {
@@ -43,7 +47,12 @@ export function ComposerPendingRequest({
   }
   return (
     <div ref={shellRef} className="composer-shell composer-shell-user-input" {...composeAccentStyle}>
-      <UserInputRequestPanel key={composerPendingRequestKey(pending)} request={pending.request} />
+      <UserInputRequestPanel
+        key={composerPendingRequestKey(pending)}
+        request={pending.request}
+        onStop={onStop}
+        stopPending={stopPending}
+      />
     </div>
   );
 }

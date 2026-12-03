@@ -13,7 +13,7 @@
     flex-direction: column;
   }
 
-  .composer-user-input-progress {
+  .composer-user-input-trailing {
     align-self: flex-end;
   }
 

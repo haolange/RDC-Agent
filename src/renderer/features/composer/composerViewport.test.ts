@@ -21,7 +21,7 @@ it('preserves narrow approval and question layouts inside the original viewport 
     return rule?.style.getPropertyValue(name);
   };
   expect(property('.composer-user-input-question-bar', 'flex-direction')).toBe('column');
-  expect(property('.composer-user-input-progress', 'align-self')).toBe('flex-end');
+  expect(property('.composer-user-input-trailing', 'align-self')).toBe('flex-end');
   expect(property('.composer-user-input-option-copy', 'grid-template-columns')).toBe('1fr');
   expect(property('.composer-user-input-option-copy', 'gap')).toBe('var(--space-1)');
   expect(property('.composer-user-input-footer', 'flex-direction')).toBe('column');

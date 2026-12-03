@@ -92,6 +92,8 @@ describe('pending Composer request precedence', () => {
         agentId: 'general',
         currentSession: null,
         continuation,
+        onStop: vi.fn(async () => {}),
+        stopPending: false,
       }),
     );
     expect(html).toBe(
