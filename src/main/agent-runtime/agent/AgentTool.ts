@@ -152,6 +152,11 @@ export interface AgentToolResult<TDetails = unknown> {
   content: (TextContent | ImageContent)[];
   isError?: boolean;
   details?: TDetails;
+  /**
+   * Pixels stored as evidence beside the result receipt but never shown to the model, such as the source image of a
+   * region read. Artifactization consumes them; they never reach a provider request.
+   */
+  evidenceImages?: ImageContent[];
 }
 
 export interface AgentTool<TParams extends object = Record<string, unknown>, TDetails = unknown> {

@@ -98,6 +98,9 @@ describe('ReadImageTool', () => {
       source: { sha256: createHash('sha256').update(sourceBytes).digest('hex'), width: 2, height: 2, region },
     });
     expect(result.content[0]).toMatchObject({ text: expect.stringContaining('source size=2x2') });
+    expect(result.evidenceImages).toEqual([
+      { type: 'image', mimeType: 'image/png', data: sourceBytes.toString('base64') },
+    ]);
     expect(recordToolImagePreview).toHaveBeenLastCalledWith(
       expect.objectContaining({ bytes: PNG_1X1, fileName: 'frame-region.png' }),
     );

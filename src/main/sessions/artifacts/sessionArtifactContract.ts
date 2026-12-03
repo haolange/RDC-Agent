@@ -165,6 +165,17 @@ export interface SessionArtifactizedEnvelope {
   mime: string;
   content: unknown;
   details: unknown;
+  /** Pixels kept beside the result but never shown to the model, such as a region read's source image. */
+  evidenceImages?: StoredToolImageRef[];
+}
+
+/** A stored tool image as the receipt names it: the exact artifact, its hash, MIME type and byte length. */
+export interface StoredToolImageRef {
+  type: 'image';
+  ref: string;
+  hash: string;
+  mimeType: string;
+  bytes: number;
 }
 
 export function isSessionArtifactSourceRef(value: unknown): value is SessionArtifactSourceRef {

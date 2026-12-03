@@ -75,23 +75,43 @@ describe('tool image reuse', () => {
     );
   });
 
-  it('reuses historical exact pixels without rewriting or deleting their URI', () => {
+  it('keeps a region source beside the receipt without showing it to the model, or states why it could not', () => {
     const { resolver } = setup();
-    const old = resolver.write('one', 'session://tool-outputs/old-call-image-1.png', pixels, { mimeType: 'image/png' });
-    const before = fs.statSync(resolver.resolve('one', old.uri).absolutePath).mtimeMs;
-    expect(offload(resolver, 'later').isError).not.toBe(true);
-    expect(manifest(resolver, 'session://tool-outputs/later.json').content[1]).toMatchObject({
-      ref: old.uri,
-      hash: old.hash,
-    });
-    expect(resolver.read('one', old.uri, { expectedHash: old.hash, includeImageData: true }).imageData).toBe(
-      pixels.toString('base64'),
+    const source = Buffer.concat([pixels, Buffer.from('source')]);
+    const read = (call: string, mimeType: string) =>
+      artifactizeToolResult({
+        sessionId: 'one',
+        toolCallId: call,
+        toolName: 'read_image',
+        resolver,
+        pinBelowThreshold: true,
+        result: {
+          content: [
+            { type: 'text', text: 'Viewed crop' },
+            { type: 'image', mimeType: 'image/png', data: pixels.toString('base64') },
+          ],
+          evidenceImages: [{ type: 'image', mimeType, data: source.toString('base64') }],
+        },
+      });
+    const kept = read('region', 'image/png');
+    expect(kept).not.toHaveProperty('evidenceImages');
+    expect(kept.content.filter((block) => block.type === 'image')).toHaveLength(1);
+    const receipt = manifest(resolver, 'session://tool-outputs/region.json');
+    expect(receipt.evidenceImages).toEqual([
+      expect.objectContaining({ type: 'image', mimeType: 'image/png', bytes: source.length }),
+    ]);
+    const text = kept.content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
+    expect(text).toContain(`${receipt.evidenceImages[0].ref}\nsha256:${receipt.evidenceImages[0].hash}`);
+
+    const gap = read('region-bmp', 'image/bmp');
+    expect(gap.isError).not.toBe(true);
+    expect(manifest(resolver, 'session://tool-outputs/region-bmp.json')).not.toHaveProperty('evidenceImages');
+    expect(gap.content.map((block) => (block.type === 'text' ? block.text : '')).join('\n')).toContain(
+      'Source image not kept as evidence: image/bmp',
     );
-    expect(fs.statSync(resolver.resolve('one', old.uri).absolutePath).mtimeMs).toBe(before);
-    expect(resolver.list('one', 'tool-outputs').filter((uri) => uri.endsWith('.png'))).toEqual([old.uri]);
   });
 
-  it('never deletes a reused historical image when a new call manifest exceeds quota', () => {
+  it('never deletes an existing image when a new call manifest exceeds quota', () => {
     const { resolver, sessions } = setup();
     const old = resolver.write('one', 'session://tool-outputs/old-image.png', pixels, { mimeType: 'image/png' });
     const constrained = new SessionArtifactResolver({
@@ -130,16 +150,15 @@ describe('tool image reuse', () => {
 
   it('does not merge different bytes, sessions, or delegated execution ownership', () => {
     const { resolver } = setup();
-    const parent = storeToolImage(resolver, 'one', '', 'png', 'image/png', pixels);
-    const different = storeToolImage(
-      resolver,
-      'one',
-      '',
-      'png',
-      'image/png',
-      Buffer.concat([pixels, Buffer.from('different')]),
-    );
-    const other = storeToolImage(resolver, 'two', '', 'png', 'image/png', pixels);
+    const store = (owner: string, bytes: Buffer) =>
+      storeToolImage(
+        resolver,
+        { owner, namespace: '', kind: 'image' },
+        { extension: 'png', mimeType: 'image/png', bytes },
+      );
+    const parent = store('one', pixels);
+    const different = store('one', Buffer.concat([pixels, Buffer.from('different')]));
+    const other = store('two', pixels);
     expect(different.uri).not.toBe(parent.uri);
     expect(other.created).toBe(true);
     const release = grantDelegatedArtifactAccess('review-one', 'one', [], resolver);

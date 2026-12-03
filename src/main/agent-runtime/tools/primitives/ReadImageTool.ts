@@ -155,6 +155,10 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
         ...(source ? { source } : {}),
         imagePreviews,
       },
+      // A crop is only checkable against its source, so the source pixels stay beside the receipt for a reviewer.
+      ...(source
+        ? { evidenceImages: [{ type: 'image', data: sourceBytes.toString('base64'), mimeType: checked.mimeType }] }
+        : {}),
     };
   },
 };
