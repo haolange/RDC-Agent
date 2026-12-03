@@ -314,7 +314,7 @@ interface ExperimentRollback {
 }
 
 export interface ExperimentRecord {
-  /** Main-signed native execution receipts; absent on historical records. */
+  /** Main-signed native execution receipts; required once the experiment closes (`recorded` / `rolled_back`). */
   executionEvidence?: Record<
     'baseline' | 'intervention' | 'variant' | 'rollback' | 'restored',
     InvestigationContentRef

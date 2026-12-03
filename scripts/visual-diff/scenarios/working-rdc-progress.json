@@ -170,30 +170,33 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "421e128d82b9b107a04c687b"
+    "ref": "2672efa1e39b01e5a885491e"
    }
   ],
   "settings:getProviderCatalog": [
    {
-    "ref": "940d6477c7fd25814c9e78e0"
+    "ref": "d8b29db22a53fa1f45be7cc1"
    }
   ],
   "app:getMeta": [
    {
+    "argsKey": "[]",
     "result": {
-     "version": "0.6.0-rc.8",
+     "version": "0.6.0-rc.12",
      "productName": "rdc-agent",
-     "systemTheme": "light"
+     "systemTheme": "light",
+     "previousInstance": null
     }
    }
   ],
   "runtimeLog:list": [
    {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-e561eebfe9c5-1795709828015",
-       "timestamp": 1795709828015,
+       "id": "rlog-505e50563c27-1796297256035",
+       "timestamp": 1796297256035,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -207,8 +210,8 @@
        }
       },
       {
-       "id": "rlog-470732d83e77-1795709828052",
-       "timestamp": 1795709828052,
+       "id": "rlog-2ca12c12625b-1796297256089",
+       "timestamp": 1796297256089,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -220,8 +223,8 @@
        "raw": null
       },
       {
-       "id": "rlog-385687d7de65-1795709828052",
-       "timestamp": 1795709828052,
+       "id": "rlog-a880701a3661-1796297256089",
+       "timestamp": 1796297256089,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -233,8 +236,8 @@
        "raw": null
       },
       {
-       "id": "rlog-5a89ff655838-1795709828065",
-       "timestamp": 1795709828065,
+       "id": "rlog-1fdacbe2dc8b-1796297256105",
+       "timestamp": 1796297256105,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -252,11 +255,12 @@
     }
    },
    {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-e561eebfe9c5-1795709828015",
-       "timestamp": 1795709828015,
+       "id": "rlog-505e50563c27-1796297256035",
+       "timestamp": 1796297256035,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -270,8 +274,8 @@
        }
       },
       {
-       "id": "rlog-470732d83e77-1795709828052",
-       "timestamp": 1795709828052,
+       "id": "rlog-2ca12c12625b-1796297256089",
+       "timestamp": 1796297256089,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -283,8 +287,8 @@
        "raw": null
       },
       {
-       "id": "rlog-385687d7de65-1795709828052",
-       "timestamp": 1795709828052,
+       "id": "rlog-a880701a3661-1796297256089",
+       "timestamp": 1796297256089,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -296,8 +300,8 @@
        "raw": null
       },
       {
-       "id": "rlog-5a89ff655838-1795709828065",
-       "timestamp": 1795709828065,
+       "id": "rlog-1fdacbe2dc8b-1796297256105",
+       "timestamp": 1796297256105,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -315,22 +319,23 @@
     }
    },
    {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_8a01ecd5e463\"}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-445266ccb884-1795709852542",
-       "timestamp": 1795709852542,
+       "id": "rlog-a54df7cf17ee-1796297280802",
+       "timestamp": 1796297280802,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "General",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_15792c2f4aba",
+       "sessionId": "sess_8a01ecd5e463",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_15792c2f4aba",
+        "sessionId": "sess_8a01ecd5e463",
         "status": "thinking"
        }
       }
@@ -340,12 +345,7 @@
   ],
   "runtime:getPermissionState": [
    {
-    "result": {
-     "mode": "default",
-     "revision": 1
-    }
-   },
-   {
+    "argsKey": "[]",
     "result": {
      "mode": "default",
      "revision": 1
@@ -354,6 +354,7 @@
   ],
   "device:list": [
    {
+    "argsKey": "[]",
     "result": {
      "revision": 0,
      "devices": [
@@ -371,6 +372,7 @@
     }
    },
    {
+    "argsKey": "[]",
     "result": {
      "revision": 0,
      "devices": [
@@ -390,21 +392,22 @@
   ],
   "settings:getEffectiveCatalog": [
    {
-    "ref": "58e2be32575dd1a0c72ea4b1"
+    "ref": "aba0b7580b2bda4edc15d435"
    },
    {
-    "ref": "8feafe505244100b83a77ba4"
+    "ref": "49f7c166f8d45cfd90b52648"
    },
    {
-    "ref": "2ad386b5b34b11ab731fab08"
+    "ref": "852f5c491ef87f5fdb401c41"
    }
   ],
   "project:list": [
    {
+    "argsKey": "[]",
     "result": {
      "projects": [
       {
-       "projectId": "proj_2e1ea3820ae3",
+       "projectId": "proj_cbe11a54ac4b",
        "name": "visual-diff-project",
        "rootPath": "/visual-diff/visual-diff-project",
        "slug": "visual-diff-project",
@@ -412,9 +415,9 @@
        "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
        "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
        "inputs": [],
-       "inputsUpdatedAt": 1795709848571,
-       "createdAt": 1795709829803,
-       "updatedAt": 1795709829803
+       "inputsUpdatedAt": 1796297276828,
+       "createdAt": 1796297258085,
+       "updatedAt": 1796297258085
       }
      ]
     }
@@ -422,9 +425,10 @@
   ],
   "project:select": [
    {
+    "argsKey": "[\"proj_cbe11a54ac4b\"]",
     "result": {
      "project": {
-      "projectId": "proj_2e1ea3820ae3",
+      "projectId": "proj_cbe11a54ac4b",
       "name": "visual-diff-project",
       "rootPath": "/visual-diff/visual-diff-project",
       "slug": "visual-diff-project",
@@ -432,9 +436,9 @@
       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
       "inputs": [],
-      "inputsUpdatedAt": 1795709848571,
-      "createdAt": 1795709829803,
-      "updatedAt": 1795709829803
+      "inputsUpdatedAt": 1796297276828,
+      "createdAt": 1796297258085,
+      "updatedAt": 1796297258085
      },
      "currentSession": null,
      "currentRun": null
@@ -443,23 +447,25 @@
   ],
   "session:list": [
    {
+    "argsKey": "[\"proj_cbe11a54ac4b\"]",
     "result": {
      "sessions": []
     }
    },
    {
+    "argsKey": "[\"proj_cbe11a54ac4b\"]",
     "result": {
      "sessions": [
       {
        "record": {
-        "sessionId": "sess_15792c2f4aba",
-        "projectId": "proj_2e1ea3820ae3",
+        "sessionId": "sess_8a01ecd5e463",
+        "projectId": "proj_cbe11a54ac4b",
         "title": "检查这一帧中心像素的历史。",
         "goal": "检查这一帧中心像素的历史。",
-        "sessionPath": "/visual-diff/state/sessions/proj_2e1ea3820ae3/sess_15792c2f4aba",
-        "createdAt": 1795709852458,
-        "updatedAt": 1795709852531,
-        "lastRunId": "run_cc02e8cf0c0ac66f",
+        "sessionPath": "/visual-diff/state/sessions/proj_cbe11a54ac4b/sess_8a01ecd5e463",
+        "createdAt": 1796297280752,
+        "updatedAt": 1796297280789,
+        "lastRunId": "run_e8ed2f0c52dd3ee5",
         "turnControls": {
          "reasoningLevel": "on",
          "maxContextMode": false,
@@ -468,7 +474,7 @@
         "agentId": "general"
        },
        "revision": {
-        "epoch": "3075e943-4cb4-4c5b-8e25-a6ab6cc4f387",
+        "epoch": "7c2ab244-710a-402a-b519-678394cdde06",
         "n": 4
        }
       }
@@ -478,6 +484,7 @@
   ],
   "project:inputs:list": [
    {
+    "argsKey": "[\"proj_cbe11a54ac4b\"]",
     "result": {
      "inputs": []
     }
@@ -485,15 +492,17 @@
   ],
   "settings:getAgentDefinitionCommit": [
    {
+    "argsKey": "[{\"agentId\":\"general\",\"scope\":\"user\"}]",
     "result": null
    }
   ],
   "settings:getProviderDefinitionCommit": [
    {
+    "argsKey": "[\"ollama\"]",
     "result": {
      "clientRevision": 0,
      "providerId": "ollama",
-     "commitHash": "8d792714fa479950b22d3d2aa93a40f587cc485c17e40d32fb6426a5bd2c4982",
+     "commitHash": "e8521e197749ef93b5ec4318f008197579a24e8cad360e5cfbb7a37bffbf6b78",
      "provider": {
       "id": "ollama",
       "authAccountIds": {},
@@ -560,8 +569,8 @@
       "recommendedModels": [],
       "docsUrl": "https://ollama.com/download",
       "status": "verified",
-      "lastTestedAt": "2026-11-26T16:17:19.074Z",
-      "lastModelRefreshAt": "2026-11-26T16:17:19.074Z",
+      "lastTestedAt": "2026-12-03T11:27:47.330Z",
+      "lastModelRefreshAt": "2026-12-03T11:27:47.330Z",
       "isConfigured": true,
       "capabilities": [
        "chat",
@@ -574,14 +583,15 @@
   ],
   "conversation:sendMessage": [
    {
-    "ref": "1438b7fe0906130ffd20792c"
+    "ref": "4503091d2ce6697c0c9ec0fd"
    }
   ],
   "capture:getReplayState": [
    {
+    "argsKey": "[{\"projectId\":\"proj_cbe11a54ac4b\",\"sessionId\":\"sess_8a01ecd5e463\"}]",
     "result": {
-     "projectId": "proj_2e1ea3820ae3",
-     "sessionId": "sess_15792c2f4aba",
+     "projectId": "proj_cbe11a54ac4b",
+     "sessionId": "sess_8a01ecd5e463",
      "generation": 0,
      "revision": 0,
      "operationId": null,
@@ -619,33 +629,25 @@
   ],
   "workflow:getState": [
    {
+    "argsKey": "[]",
     "result": {
-     "caseId": "sess_15792c2f4aba",
-     "runId": "run_cc02e8cf0c0ac66f",
-     "sessionId": "sess_15792c2f4aba",
+     "caseId": "sess_8a01ecd5e463",
+     "runId": "run_e8ed2f0c52dd3ee5",
+     "sessionId": "sess_8a01ecd5e463",
      "blockers": [],
      "reasoningSummaries": [],
-     "lastUpdated": "2026-11-26T16:17:32.616Z"
-    }
-   }
-  ],
-  "evidence:getChain": [
-   {
-    "result": {
-     "sessionId": "sess_15792c2f4aba",
-     "runId": "run_cc02e8cf0c0ac66f",
-     "events": [],
-     "isValid": true
+     "lastUpdated": "2026-12-03T11:28:00.877Z"
     }
    }
   ],
   "conversation:getHistory": [
    {
-    "ref": "3c07103b83fa4c677b30004d"
+    "ref": "026ee4bae9a221109b2fc1f4"
    }
   ],
   "workflow:getRunUsage": [
    {
+    "argsKey": "[{\"runId\":\"run_e8ed2f0c52dd3ee5\",\"sessionId\":\"sess_8a01ecd5e463\"}]",
     "result": {
      "usage": null,
      "stale": false
@@ -654,63 +656,23 @@
   ],
   "capture:getOpenedState": [
    {
+    "argsKey": "[{\"projectId\":\"proj_cbe11a54ac4b\",\"sessionId\":\"sess_8a01ecd5e463\"}]",
     "result": null
    }
   ],
   "context:get": [
    {
+    "argsKey": "[{\"projectId\":\"proj_cbe11a54ac4b\",\"sessionId\":\"sess_8a01ecd5e463\"}]",
     "result": null
    }
   ],
   "trace:getProjection": [
    {
+    "argsKey": "[\"sess_8a01ecd5e463\"]",
     "result": {
      "presentation": {
-      "projectId": "proj_2e1ea3820ae3",
-      "sessionId": "sess_15792c2f4aba",
-      "activeBranchId": "branch-main",
-      "profileId": "general",
-      "runs": [
-       {
-        "run": {
-         "runId": "run_cc02e8cf0c0ac66f",
-         "agentType": "general",
-         "userRequest": "检查这一帧中心像素的历史。",
-         "status": "running",
-         "createdAt": "2026-11-26T16:17:32.480Z",
-         "updatedAt": "2026-11-26T16:17:32.480Z"
-        },
-        "timeline": {
-         "runId": "run_cc02e8cf0c0ac66f",
-         "title": "检查这一帧中心像素的历史。",
-         "status": "running",
-         "nodes": [
-          {
-           "nodeId": "task-76096819352f-1795709852526",
-           "sourceNodeIds": [
-            "task-76096819352f-1795709852526"
-           ],
-           "renderer": "task_frame",
-           "title": "本次任务",
-           "status": "succeeded",
-           "collapsedByDefault": false,
-           "importance": "high",
-           "payload": {
-            "id": "task-76096819352f-1795709852526",
-            "runId": "run_cc02e8cf0c0ac66f",
-            "kind": "task_frame",
-            "title": "本次任务",
-            "userRequest": "检查这一帧中心像素的历史。",
-            "seq": 0,
-            "createdAt": "2026-11-26T16:17:32.526Z",
-            "visibility": "user",
-            "status": "succeeded"
-           }
-          }
-         ]
-        }
-       }
-      ],
+      "projectId": "proj_cbe11a54ac4b",
+      "sessionId": "sess_8a01ecd5e463",
       "rightPanel": {
        "tasks": [],
        "artifacts": {
@@ -724,17 +686,16 @@
        },
        "context": {
         "task": {
-         "projectId": "proj_2e1ea3820ae3",
+         "projectId": "proj_cbe11a54ac4b",
          "projectName": "visual-diff-project",
-         "sessionId": "sess_15792c2f4aba",
+         "sessionId": "sess_8a01ecd5e463",
          "sessionTitle": "检查这一帧中心像素的历史。",
-         "workingDirectory": "/visual-diff/state/sessions/proj_2e1ea3820ae3/sess_15792c2f4aba",
+         "workingDirectory": "/visual-diff/state/sessions/proj_cbe11a54ac4b/sess_8a01ecd5e463",
          "configurationPhase": "current_turn",
          "agentProfile": "General",
-         "permission": "default",
          "resources": [
           {
-           "id": "prompt-skill:execution-orchestrator:dab7418c0ffbd438a71e2d79e1fd805d77500a844896927952657dc2eb0fa13e",
+           "id": "prompt-skill:execution-orchestrator:e09268a6c612d0c967015c8dd05e7b8edb6bd1763b1dd4b44f4517471a338bb7",
            "kind": "skill",
            "label": "execution-orchestrator",
            "summary": "SKILL.md",
@@ -751,9 +712,7 @@
         }
        }
       },
-      "branchNavigator": null,
-      "rawAuditRefs": [],
-      "updatedAt": "2026-11-26T16:17:32.620Z"
+      "updatedAt": "2026-12-03T11:28:00.879Z"
      }
     }
    }

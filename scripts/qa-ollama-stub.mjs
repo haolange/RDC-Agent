@@ -20,7 +20,7 @@
 //     qa:partial-skip  like qa:partial, but after the rejection the stub first writes a premature reply; the runtime
 //                sends it back (it shows folded as an unpublished reply), then the flow continues as above
 //     qa:markdown an answer exercising the Markdown renderer: headings, callout, table, titled and long code, Mermaid,
-//                footnote and a project image (docs/frame.png, written by the walkthrough)
+//                footnote, a project image (docs/frame.png, written by the walkthrough) and a project document link
 //     qa:subagent thinking → tool_search loads `subagent` → one waited delegation to Verifier → answer; the child
 //                 (recognised by the delegated task text) declares a completed result through turn_complete
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
@@ -68,6 +68,7 @@ const MARKDOWN_ANSWER = [
   `\`\`\`ts\n${Array.from({ length: 36 }, (_, index) => `const pass${index} = measure(${index});`).join('\n')}\n\`\`\`\n\n`,
   '```mermaid\ngraph LR\n  A[Capture] --> B[Replay]\n  B --> C[Compare]\n```\n\n',
   '![修复前的这一帧](docs/frame.png)\n\n',
+  '逐条记录见[调查笔记](docs/notes.md)。\n\n',
   '[^1]: 结论来自同一 capture 的两次回放。\n',
 ];
 const PLAN_STEPS = [
