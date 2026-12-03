@@ -7,6 +7,7 @@ import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigati
 import { useI18n } from '../../i18n';
 import { Icon, type IconName } from '../../ui/Icon';
 import { normalizeAssistantMarkdown } from './normalizeAssistantMarkdown';
+import { splitMarkdownBlocks } from './markdownBlocks';
 import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { MarkdownMermaid } from './MarkdownMermaid';
 import { MarkdownLink } from './MarkdownLink';
@@ -135,6 +136,35 @@ function createMarkdownComponents(
   };
 }
 
+interface MarkdownBlockProps {
+  source: string;
+  remarkPlugins: NonNullable<Options['remarkPlugins']>;
+  rehypePlugins: NonNullable<Options['rehypePlugins']>;
+  components: Components;
+  remarkRehypeOptions: Options['remarkRehypeOptions'];
+}
+
+/** One top-level block; a finished block keeps its text and props, so a streaming answer re-parses only its tail. */
+const MarkdownBlock = React.memo(function MarkdownBlock({
+  source,
+  remarkPlugins,
+  rehypePlugins,
+  components,
+  remarkRehypeOptions,
+}: MarkdownBlockProps) {
+  return (
+    <Markdown
+      remarkPlugins={remarkPlugins}
+      rehypePlugins={rehypePlugins}
+      components={components}
+      urlTransform={urlTransform}
+      remarkRehypeOptions={remarkRehypeOptions}
+    >
+      {source}
+    </Markdown>
+  );
+});
+
 /**
  * Shared Markdown renderer for assistant answers, Work Process commentary, Plan previews, optional user bubbles,
  * Composer preview and knowledge cards.
@@ -152,8 +182,10 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
   interactive = true,
 }) => {
   const { t } = useI18n();
-  const normalized = useMemo(
-    () => (preserveSource ? content : normalizeAssistantMarkdown(content)),
+  // Split whether or not the source is still streaming: a split that changed when streaming ended would remount
+  // every block and drop disclosure, Mermaid and media state.
+  const blocks = useMemo(
+    () => splitMarkdownBlocks(preserveSource ? content : normalizeAssistantMarkdown(content)),
     [content, preserveSource],
   );
   const components = useMemo(
@@ -179,15 +211,17 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
   return (
     <div className="markdown-body">
       <MarkdownGallery>
-        <Markdown
-          remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
-          rehypePlugins={rehypePlugins}
-          components={components}
-          urlTransform={urlTransform}
-          remarkRehypeOptions={remarkRehypeOptions}
-        >
-          {normalized}
-        </Markdown>
+        {blocks.map((source, index) => (
+          <MarkdownBlock
+            // Blocks only grow at the tail, so a position names the same block for the whole stream.
+            key={index}
+            source={source}
+            remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
+            rehypePlugins={rehypePlugins}
+            components={components}
+            remarkRehypeOptions={remarkRehypeOptions}
+          />
+        ))}
       </MarkdownGallery>
     </div>
   );
