@@ -212,7 +212,7 @@ Settings 页标题与正文共用面板内边距。
 - Agent accent 必须可配置（`.agent.md` + Settings → Agents GUI）；`AGENT_SEED_ACCENTS` 仅用于 builtin seed 初值，不是运行时权威。
 - `--token-context-*` 色阶专用于 Context breakdown 弹窗的分段条与图例色点，不得挪作其它装饰或背景。
 - 不得引入非 `design-tokens.css` / `compileThemeChrome` 定义的新颜色；需要新颜色时先在 `--token-*` 或 chrome 编译层添加并说明用途。
-- Composer 运行态用 `--composer-mode-accent` 驱动 `composerEnergyOrbit`：`composer-motion.css` 注册角度，从 −130° 到 230°，2.85s 一圈；固定圆角遮罩内的锥形渐变产生四角光带伸缩，2px 光环与分层 drop-shadow 保留历史辉光。光层不截获指针，不旋转矩形遮罩，不使用径向光斑沿四边平移。停止后光层消失，accent 同时用于边框、send 与 Effort。
+- Composer 运行态用 `--composer-mode-accent` 驱动 `composerEnergyOrbit`：`.composer-energy` 是固定的圆角光环，持有 2px exclude 遮罩与分层 drop-shadow；其中的 `.composer-energy-sweep` 是边长等于光环对角线的锥形渐变层，起始角 −130° 减去渐变 28° 的前导，`transform: rotate` 2.85s 匀速转满 360°。锥形渐变的颜色只取决于绕中心的角度，转动居中的渐变层等同推进起始角，四角光带伸缩不变，而转动在合成线程完成，不逐帧重算样式与重绘。光层不截获指针，不旋转遮罩，不使用径向光斑沿四边平移。停止后光层卸载，accent 同时用于边框、send 与 Effort。
 
 ## 新增组件规则
 
@@ -527,7 +527,7 @@ pnpm run typecheck
 | 语义 token / 禁 primitive、hex、px 与 em 字号、px 间距圆角、`!important`、字面量 blur；行高与字距走刻度；断点表外的 media 宽度；没有定义的 `var()` 引用 | `check:design-tokens` | 0 |
 | 层依赖、feature 横向、组件直调 IPC、退役目录、global feature 选择器、`is-*` 状态类 | `check:renderer-structure` | 0 |
 | Appearance 双体系、Select 实色、`ColorField`、组件消费者索引 | `check:appearance` | — |
-| Composer energy orbit、Active Signal 参数 | `check:work-process`（对照 CSS 的角度范围、2.85s、1.6s / 200% / 36%） | — |
+| Composer energy orbit、Active Signal 参数 | `check:work-process`（对照 CSS 的起始角与整圈旋转、2.85s、固定遮罩；1.6s / 200% / 36%） | — |
 | 右栏五标签单轨 | `check:right-rail` | — |
 | i18n 双语 key 一致、中英同值仅限白名单专有名词（按加载后的语言包判断，单双引号的 key 都算）；renderer `.ts` / `.tsx` 不写中文字符串、JSX 文字、可读属性里的字面文案与英文句子（Error 消息、`throw`、`console`、与外部消息的比较，以及 `message` / `detail` / `error` / `reason` 诊断字段只进「复制详情」，不算文案） | `check:i18n` | 0 |
 | 无效过渡（一条 transition 两条缓动）、图标只来自 `ui/Icon`、组件不内联 SVG 或文字图标、不把 `String(error)` / `error.message` 直接上屏、无 class 的 `role="alert"` 文字元素（role 写在任何位置都算）、组件 CSS 无字面颜色、保留资产回归；`:hover` 配键盘焦点、焦点与悬停可区分、无限动画有减少动效规则、平滑滚动经 `lib/motion`、提示可用键盘到达 | `check:ui-contract` | 0（另有其他改动持有的文件里的待修项，按文件计数，只降不升） |
