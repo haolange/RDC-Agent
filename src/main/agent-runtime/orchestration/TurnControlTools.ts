@@ -12,6 +12,7 @@ import { assertRdcContextLeaseOwnership, getRdcContextLease } from '../../rdc/Rd
 import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { readRdcHostControls } from '../../rdc/RdcHostControls';
+import { CLOSING_PAUSE_INSTRUCTION, type ClosingReviewGate } from './ClosingReviewGate';
 import type { TurnCompletionDeclaration, TurnHandle } from './TurnCoordinator';
 import type { AgentTool, AgentToolSpec } from '../agent/AgentTool';
 import type { UnresolvedBlocker, UnresolvedItem } from '@shared/types/unresolvedWork';
@@ -139,11 +140,11 @@ export function createTurnCompletionTool(
           evidenceRefs,
           ...(rawResult ? { result: rawResult } : {}),
         };
-        await validate?.(declaration);
+        const gate = turnHandle.closingReview;
+        await validateReviewedDeclaration(gate, declaration, validate);
         const unresolved = declaration.result?.unresolved ?? [];
         // The model's one-paragraph account of the result, which the closing review card leads with.
         const summary = declaration.result?.summary.trim() ? { summary: declaration.result.summary.trim() } : {};
-        const gate = turnHandle.closingReview;
         if (gate?.reviews(declaration.disposition)) {
           const decision = await gate.decide(
             declaration,
@@ -166,6 +167,28 @@ export function createTurnCompletionTool(
       return { content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }] };
     },
   };
+}
+
+/**
+ * The completion checks for one declaration. Once reviewed declarations keep failing to take effect, the turn pauses
+ * for the user: the refusal that reaches the limit, and any declaration after it, tells the investigator to report.
+ */
+async function validateReviewedDeclaration(
+  gate: ClosingReviewGate | null,
+  declaration: TurnCompletionDeclaration,
+  validate: ((declaration: TurnCompletionDeclaration) => void | Promise<void>) | undefined,
+): Promise<void> {
+  const reviewed = gate?.reviews(declaration.disposition) === true;
+  if (reviewed && gate.pausedForUser) throw new AppError('TURN_COMPLETION_INVALID', CLOSING_PAUSE_INSTRUCTION);
+  try {
+    await validate?.(declaration);
+  } catch (error) {
+    if (!reviewed || !gate.noteRefusedDeclaration()) throw error;
+    if (!(error instanceof Error))
+      throw new AppError('TURN_COMPLETION_INVALID', `${String(error)}\n${CLOSING_PAUSE_INSTRUCTION}`, { cause: error });
+    error.message = `${error.message}\n${CLOSING_PAUSE_INSTRUCTION}`;
+    throw error;
+  }
 }
 
 function unavailableReplayContext(

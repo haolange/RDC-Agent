@@ -28,7 +28,10 @@ export async function recordTerminalReplayRestoration(run: AgentTurnRun): Promis
   if (interventions) throw new AppError('RDC_RESTORE_UNCONFIRMED', interventions);
   const control = turnHandle.captureControl;
   if (!control) return;
-  const reportedFailure = acknowledgesRestoreFailure(turnHandle.completionDeclaration, run.captureRestoreFailure);
+  // A turn paused for the user ends without a declaration; an unrestored entry stays unresolved for Capture to recover.
+  const reportedFailure =
+    turnHandle.closingReview?.pausedForUser === true ||
+    acknowledgesRestoreFailure(turnHandle.completionDeclaration, run.captureRestoreFailure);
   let restored: boolean;
   try {
     restored = await control.recordTerminalRestoration(turnHandle.signal);
@@ -285,7 +288,9 @@ export function createTerminalResponseGuard(
       const incomplete = await closingCheck();
       if (incomplete) return incomplete;
     }
-    const restorationFeedback = await captureRestorationFeedback(turnHandle.completionDeclaration);
+    const restorationFeedback = turnHandle.closingReview?.pausedForUser
+      ? undefined
+      : await captureRestorationFeedback(turnHandle.completionDeclaration);
     if (restorationFeedback) {
       turnHandle.completionDeclaration = null;
       return `${restorationFeedback}\nThe previous completion declaration is no longer active; call turn_complete again.`;

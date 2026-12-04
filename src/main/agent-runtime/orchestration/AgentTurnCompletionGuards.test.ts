@@ -5,7 +5,7 @@ vi.mock('./DirectTaskTurnLifecycle', () => ({
   listActiveDelegations: vi.fn(async () => []),
 }));
 
-import { createApprovedGoalClosingCheck } from './AgentTurnCompletionGuards';
+import { createApprovedGoalClosingCheck, recordTerminalReplayRestoration } from './AgentTurnCompletionGuards';
 import { TurnHandle } from './TurnCoordinator';
 import type { AgentTurnRun } from './AgentTurnRunner';
 import type { ClosingReviewGate } from './ClosingReviewGate';
@@ -27,6 +27,7 @@ function setup(gate: Partial<ClosingReviewGate>, registry = settledRegistry) {
     acceptedIsCurrent: async () => true,
     terminalFailure: null,
     pausedForUser: false,
+    noteRefusedDeclaration: () => false,
     ...gate,
   };
   const run = { turnHandle: turn, executionScopeId: 'closing-guard' } as unknown as AgentTurnRun;
@@ -64,6 +65,20 @@ describe('approved goal closing check', () => {
     const { check } = setup({ pausedForUser: true, pendingObligation: pending }, openTask);
     expect(await check()).toBeUndefined();
     expect(await check(async () => undefined)).toBeUndefined();
+  });
+
+  it('ends a turn paused for the user without a terminal receipt, leaving the entry for Capture to recover', async () => {
+    const turn = new TurnHandle({ sessionKey: 'closing-guard', turnId: 'turn', generation: 1 });
+    turn.captureControl = { recordTerminalRestoration: async () => false } as unknown as TurnHandle['captureControl'];
+    const run = {
+      turnHandle: turn,
+      executionScopeId: 'closing-guard',
+      preparedRuntime: { effectivePlan: {} },
+      captureRestoreFailure: null,
+    } as unknown as AgentTurnRun;
+    await expect(recordTerminalReplayRestoration(run)).rejects.toThrow('RDC_RESTORE_UNCONFIRMED');
+    turn.closingReview = { pausedForUser: true } as unknown as ClosingReviewGate;
+    await expect(recordTerminalReplayRestoration(run)).resolves.toBeUndefined();
   });
 
   it('leaves a budget pause the review does not judge to the existing obligations', async () => {

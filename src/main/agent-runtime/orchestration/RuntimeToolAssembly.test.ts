@@ -77,12 +77,12 @@ import { createRuntimeContextTool, createTurnCompletionTool } from './TurnContro
 import { createAskUserTool, createSkillReadTool, createSkillsCatalogTool } from './WorkbenchTools';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
 import { resolveAgentToolAllowlistFromDefinition } from './RuntimeToolPolicy';
+import { CLOSING_PAUSE_INSTRUCTION, type ClosingReviewDecision } from './ClosingReviewGate';
 import type { SkillLoadResult } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { AgentTool } from '../agent/AgentTool';
 import type { ResolvedRuntimeTools } from './orchestratorTypes';
 import type { AgentTurnRun } from './AgentTurnRunner';
-import type { ClosingReviewDecision } from './ClosingReviewGate';
 
 function createAssembly(): RuntimeToolAssembly {
   return new RuntimeToolAssembly({
@@ -535,6 +535,7 @@ describe('RuntimeToolAssembly', () => {
       acceptedIsCurrent: async () => true,
       terminalFailure: null,
       pausedForUser: false,
+      noteRefusedDeclaration: () => false,
     };
     const tool = createTurnCompletionTool(turn);
     const args = toolValidator.validate(toolToDefinition(tool), {
@@ -568,6 +569,34 @@ describe('RuntimeToolAssembly', () => {
       'partial',
       expect.any(AbortSignal),
     );
+  });
+
+  it('tells the investigator to report once refused declarations pause the turn for the user', async () => {
+    let refusals = 0;
+    const turn = new TurnHandle({ sessionKey: 'closing-pause', turnId: 'turn-pause', generation: 1 });
+    turn.closingReview = {
+      reviews: () => true,
+      decide: vi.fn(),
+      noteUnreviewedDeclaration: vi.fn(),
+      noteConditionsChanged: vi.fn(),
+      pendingObligation: () => undefined,
+      acceptedIsCurrent: async () => true,
+      terminalFailure: null,
+      get pausedForUser() {
+        return refusals >= 2;
+      },
+      noteRefusedDeclaration: () => (refusals += 1) >= 2,
+    };
+    const tool = createTurnCompletionTool(turn, () => {
+      throw new Error('# Capture Restoration Required');
+    });
+    const first = tool.execute('first', { disposition: 'partial' });
+    await expect(first).rejects.toThrow('# Capture Restoration Required');
+    await expect(first).rejects.not.toThrow(CLOSING_PAUSE_INSTRUCTION);
+    await expect(tool.execute('second', { disposition: 'partial' })).rejects.toThrow(CLOSING_PAUSE_INSTRUCTION);
+    await expect(tool.execute('after', { disposition: 'partial' })).rejects.toThrow('TURN_COMPLETION_INVALID');
+    expect(turn.closingReview.decide).not.toHaveBeenCalled();
+    expect(turn.completionDeclaration).toBeNull();
   });
 
   it('returns domain rejection before recording completion so the model can correct its declaration', async () => {

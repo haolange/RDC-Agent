@@ -10,7 +10,13 @@ vi.mock('./ClosingReviewMaterials', () => ({
 }));
 
 import { AppError } from '@shared/errors/appError';
-import { CLOSING_REVIEW_REJECTION_LIMIT, createClosingReviewGate, type ClosingReviewRunner } from './ClosingReviewGate';
+import {
+  CLOSING_DECLARATION_REFUSAL_LIMIT,
+  CLOSING_PAUSE_INSTRUCTION,
+  CLOSING_REVIEW_REJECTION_LIMIT,
+  createClosingReviewGate,
+  type ClosingReviewRunner,
+} from './ClosingReviewGate';
 import { ClosingReviewCycleError, type ClosingReviewVerdict } from './ClosingReviewRuntime';
 import type { ClosingReviewSubject } from './ClosingReviewMaterials';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
@@ -82,12 +88,17 @@ describe('closing review gate', () => {
     work.key = 'limit-last';
     const last = await gate.decide(partial, 'call-last', signal());
     expect(last).toMatchObject({ accepted: false, details: { verdict: 'reject', reused: false } });
-    expect(last.text).toContain('Do not investigate further. Write the single final reply now');
+    expect(last.text).toContain(CLOSING_PAUSE_INSTRUCTION);
     expect(gate.pausedForUser).toBe(true);
     expect(gate.pendingObligation()).toBeUndefined();
-    work.key = 'limit-after';
-    expect((await gate.decide(partial, 'call-after', signal())).accepted).toBe(false);
-    expect(runReview).toHaveBeenCalledTimes(CLOSING_REVIEW_REJECTION_LIMIT);
+  });
+
+  it('pauses for the user once declarations keep being refused before any review', () => {
+    const gate = gateWith(vi.fn<ClosingReviewRunner>());
+    for (let refusal = 1; refusal < CLOSING_DECLARATION_REFUSAL_LIMIT; refusal += 1)
+      expect(gate.noteRefusedDeclaration()).toBe(false);
+    expect(gate.noteRefusedDeclaration()).toBe(true);
+    expect(gate.pausedForUser).toBe(true);
   });
 
   it('discards a verdict that arrives after the turn stopped or moved on', async () => {
