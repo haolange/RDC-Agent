@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { IpcApprovalTokenService } from '../../runtime/IpcApprovalTokenService';
 import { IpcValidationError, assertIpcPayloadBytes, ipcId, parseIpcArgs } from './IpcPayloadGuard';
-import { MemoryWriteArgsSchema, SettingsGetEffectiveCatalogArgsSchema, WorkflowStopArgsSchema } from './ipcSchemas';
+import { MemoryWriteArgsSchema, SettingsGetEffectiveCatalogArgsSchema } from './ipcSchemas';
 import { EmptyArgsSchema } from './commonIpcSchemas';
 import { ConversationSendMessageArgsSchema } from './conversationSchemas';
 import {
@@ -60,17 +60,6 @@ describe('parseIpcArgs', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(IpcValidationError);
     }
-  });
-
-  it('rejects invalid run id format', () => {
-    expect(() => parseIpcArgs(WorkflowStopArgsSchema, ['../evil'], { label: 'workflow:stop' })).toThrow(
-      IpcValidationError,
-    );
-  });
-
-  it('accepts valid workflow stop id', () => {
-    const [runId] = parseIpcArgs(WorkflowStopArgsSchema, ['run_ab12cd34'], { label: 'workflow:stop' });
-    expect(runId).toBe('run_ab12cd34');
   });
 
   it('accepts getEffectiveCatalog with omitted or null accountId', () => {

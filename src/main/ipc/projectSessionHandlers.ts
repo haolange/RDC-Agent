@@ -10,7 +10,6 @@ import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
 import { attachmentStagingService } from '../conversation/AttachmentStagingService';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
-import { runExecutionService } from '../agent-runtime/orchestration/RunExecutionService';
 import { nativeMessage } from '../window/nativeI18n';
 import { requireExecutableRoute } from '../conversation/ExecutableRoute';
 import { rdcSessionService } from '../rdc/RdcSessionService';
@@ -48,10 +47,7 @@ async function recoverStaleRunOnSelection(run: RunSummary | null): Promise<RunSu
   if (!run || !STALE_RECOVERABLE_RUN_STATUSES.includes(run.status)) {
     return run;
   }
-  const isActive =
-    (run.turnId ? conversationService.isTurnActive(run.sessionId, run.turnId) : false) ||
-    runExecutionService.listActiveRuns().some((activeRun) => activeRun.runId === run.runId);
-  if (isActive) {
+  if (run.turnId && conversationService.isTurnActive(run.sessionId, run.turnId)) {
     return run;
   }
 
@@ -247,7 +243,6 @@ function sessionLifecycleChannels(context: WorkbenchIpcContext): IpcChannelTable
       const runs = sessionRecordStore.listRuns(id);
       const activeRun = runs.find((run) => ['queued', 'running', 'stopping'].includes(run.status));
       if (activeRun) {
-        runExecutionService.stopRun(activeRun.runId);
         rdcCliInvokerService.abortRun(activeRun.runId);
         await context.setRunLifecycleState(id, activeRun.runId, {
           status: 'cancelled',

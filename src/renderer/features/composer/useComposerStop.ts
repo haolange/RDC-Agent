@@ -14,25 +14,20 @@ import { selectActiveAssistantForTurn } from './composerStopSelection';
 import { reconcileConversationStop } from './composerStopReconciliation';
 import type { useI18n } from '../../i18n';
 import type { PendingAttachmentDraft } from '../../types/attachments';
-import type { RunSummary, SessionRecord } from '@shared/types/session';
+import type { SessionRecord } from '@shared/types/session';
 
 export { stopWorkTrace };
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
-/** The Stop notice never waits on the workflow stop, so its failure is only reported. */
-const reportWorkflowStopFailure = (error: unknown) => console.warn('[composer] the workflow did not stop', error);
-
 export function useComposerStop(options: {
   t: Translate;
   currentSession: SessionRecord | null;
-  currentRun: RunSummary | null;
   setPromptValue?: (value: string) => void;
   setPendingAttachments?: Dispatch<SetStateAction<PendingAttachmentDraft[]>>;
   setPendingSkillIds?: Dispatch<SetStateAction<string[]>>;
 }) {
-  const { t, currentSession, currentRun, setPromptValue, setPendingAttachments, setPendingSkillIds } = options;
-  const setCurrentRun = useSessionStore((state) => state.setCurrentRun);
+  const { t, currentSession, setPromptValue, setPendingAttachments, setPendingSkillIds } = options;
   // The session whose Stop main has not answered yet: its button shows the pending icon from the click on.
   const [stoppingSessionId, setStoppingSessionId] = useState<string | null>(null);
   const stopScope = currentSession?.sessionId ?? 'no-session';
@@ -74,12 +69,6 @@ export function useComposerStop(options: {
         turnId: turnId ?? undefined,
       });
 
-      const workflowStopPromise =
-        currentRun &&
-        ['planning', 'awaiting_input', 'awaiting_approval', 'queued', 'running'].includes(currentRun.status)
-          ? (setCurrentRun({ ...currentRun, status: 'stopping' }), electronAPI.workflow.stop(currentRun.runId))
-          : null;
-
       const cancelResult = await cancelPromise;
 
       if (cancelResult.success && cancelResult.phase === 'preparing') {
@@ -104,9 +93,6 @@ export function useComposerStop(options: {
         if (turnOwnership) {
           useComposerSessionContextStore.getState().clearActiveTurnIfOwned(turnOwnership);
         }
-        if (workflowStopPromise) {
-          void workflowStopPromise.catch(reportWorkflowStopFailure);
-        }
         notify.info(t('app.stopRunSent'));
         return;
       }
@@ -120,11 +106,6 @@ export function useComposerStop(options: {
         turnOwnership,
       });
 
-      // Do not block notice on workflow stop latency.
-      if (workflowStopPromise) {
-        void workflowStopPromise.catch(reportWorkflowStopFailure);
-      }
-
       // Nothing left to stop (`no-active-turn`) reads the same as a sent stop; a failed stop rejected above.
       notify.info(t('app.stopRunSent'));
     } catch (error) {
@@ -132,16 +113,7 @@ export function useComposerStop(options: {
     } finally {
       setStoppingSessionId((current) => (current === stopScope ? null : current));
     }
-  }, [
-    stopScope,
-    currentRun,
-    currentSession?.sessionId,
-    setCurrentRun,
-    setPendingAttachments,
-    setPendingSkillIds,
-    setPromptValue,
-    t,
-  ]);
+  }, [stopScope, currentSession?.sessionId, setPendingAttachments, setPendingSkillIds, setPromptValue, t]);
 
   return { handlePrimaryStop, stopPending: stoppingSessionId === stopScope };
 }

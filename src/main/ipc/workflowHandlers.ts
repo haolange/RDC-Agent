@@ -1,17 +1,9 @@
 import { ipcMain } from 'electron';
-import { AppError } from '@shared/errors/appError';
 import { nowIso } from '@shared/utils/id';
-import { traceProjectionRefreshService } from '../agent-runtime/orchestration/TraceProjectionRefreshService';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
-import { rdcSessionService } from '../rdc/RdcSessionService';
-import { runExecutionService } from '../agent-runtime/orchestration/RunExecutionService';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
-import {
-  WorkflowGetRunUsageArgsSchema,
-  WorkflowResumeArgsSchema,
-  WorkflowStopArgsSchema,
-} from './validation/ipcSchemas';
+import { WorkflowGetRunUsageArgsSchema, WorkflowResumeArgsSchema } from './validation/ipcSchemas';
 import { readRunContextUsage } from './runContextUsageBoundary';
 import type { WorkflowState } from '@shared/types/workflow';
 import type { RunContextUsageReadResult } from '@shared/types/session';
@@ -60,31 +52,6 @@ export function registerWorkflowHandlers(context: WorkbenchIpcContext): void {
       projectWorkspaceStore.setCurrentSessionId(sessionId);
       state.currentRunId = sessionRecordStore.getLatestRun(sessionId)?.runId || null;
     }
-  });
-
-  ipcMain.handle('workflow:stop', async (_event, ...rawArgs: unknown[]) => {
-    const [runId] = parseIpcArgs(WorkflowStopArgsSchema, rawArgs, {
-      label: 'workflow:stop',
-      maxBytes: 4 * 1024,
-      padTo: 1,
-    });
-    const targetRunId = runId || state.currentRunId;
-    if (!targetRunId) throw new AppError('RUN_NOT_ACTIVE', 'no run is selected.');
-    const stopped = runExecutionService.stopRun(targetRunId);
-    const session = state.currentSessionId ? sessionRecordStore.readSession(state.currentSessionId) : null;
-    if (session) {
-      const scope = { projectId: session.projectId, sessionId: session.sessionId };
-      context.broadcastToRenderer('capture:openedStateChanged', {
-        ...scope,
-        payload: rdcSessionService.snapshotOpenedCaptureForSession(scope),
-      });
-      context.broadcastToRenderer('context:changed', {
-        ...scope,
-        payload: rdcSessionService.snapshotContextForSession(scope),
-      });
-      traceProjectionRefreshService.schedule(session.sessionId);
-    }
-    if (!stopped) throw new AppError('RUN_NOT_ACTIVE', `${targetRunId} is not running.`);
   });
 
   ipcMain.handle('workflow:getRunUsage', async (_event, ...rawArgs: unknown[]): Promise<RunContextUsageReadResult> => {

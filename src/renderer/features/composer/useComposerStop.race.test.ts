@@ -54,7 +54,7 @@ let host: HTMLDivElement;
 let stop: () => Promise<void>;
 let stopPending: boolean[] = [];
 function Harness() {
-  const controls = useComposerStop({ currentSession: session, currentRun: null, t: (key) => key });
+  const controls = useComposerStop({ currentSession: session, t: (key) => key });
   stop = controls.handlePrimaryStop;
   stopPending.push(controls.stopPending);
   return null;

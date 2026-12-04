@@ -56,7 +56,6 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
 
   'workflow:getState': 'read',
   'workflow:resume': 'mutation',
-  'workflow:stop': 'mutation',
   'workflow:getRunUsage': 'read',
 
   'memory:issueApprovalToken': 'high-impact',

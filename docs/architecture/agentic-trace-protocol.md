@@ -36,7 +36,7 @@ Trace APIs:
 
 `session:open` 不带投影：renderer 在会话成为当前会话时单独读取一次，此后只靠推送（见 `docs/contracts/session-projection.md`「Active Session」）。
 
-工作流生命周期走独立通道 `workflow:getState` / `workflow:resume` / `workflow:stop` / `workflow:getRunUsage`，不经 trace API。
+工作流生命周期走独立通道 `workflow:getState` / `workflow:resume` / `workflow:getRunUsage`，不经 trace API；停止只经回合自身的 `conversation:cancelActiveTurn`。
 
 ## Renderer
 

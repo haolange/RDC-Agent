@@ -5,7 +5,6 @@
 import { BrowserWindow, nativeTheme } from 'electron';
 import { replayDeviceService } from '../rdc/captures/ReplayDeviceService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
-import { runExecutionService } from '../agent-runtime/orchestration/RunExecutionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { sessionRevisions } from '../sessions/store/SessionRevisionRegistry';
 import { runtimeLogService } from '../runtime/RuntimeLogService';
@@ -256,8 +255,4 @@ export function registerIPCHandlers(): void {
 
 export function setMainWindow(window: BrowserWindow): void {
   replayDeviceService.setMainWindow(window);
-}
-
-export async function stopAllActiveRuns(): Promise<void> {
-  await runExecutionService.stopAll();
 }

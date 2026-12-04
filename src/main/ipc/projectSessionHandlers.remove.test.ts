@@ -71,12 +71,6 @@ vi.mock('../conversation/AttachmentStagingService', () => ({
     releaseBySessionId: vi.fn(),
   },
 }));
-vi.mock('../agent-runtime/orchestration/RunExecutionService', () => ({
-  runExecutionService: {
-    stopRun: vi.fn(),
-    listActiveRuns: vi.fn(() => []),
-  },
-}));
 vi.mock('../rdc/RdcCliInvokerService', () => ({
   rdcCliInvokerService: { abortRun: vi.fn() },
 }));

@@ -281,7 +281,6 @@ export interface ElectronAPI {
   workflow: {
     getState: () => Promise<WorkflowState>;
     resume: (sessionId?: string) => Promise<void>;
-    stop: (runId?: string) => Promise<void>;
     /**
      * 读取上下文用量快照。key 优先级：runId > sessionId > handler 内部 currentRunId。
      * sessionId 用于 Ask 模式（无 debug run，用量以 sessionId 为 store key）。

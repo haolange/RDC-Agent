@@ -14,7 +14,7 @@ import { appPathService } from './runtime/AppPathService';
  * Electron Main Process Entry
  */
 
-import { registerIPCHandlers, setMainWindow, initializeIpcState, stopAllActiveRuns } from './ipc/handlers';
+import { registerIPCHandlers, setMainWindow, initializeIpcState } from './ipc/handlers';
 import { projectWorkspaceStore, sessionRecordStore } from './sessions/store/sessionStores';
 import { rdcSessionService } from './rdc/RdcSessionService';
 import { harvestOwnedRdcDaemons } from './rdc/OwnedRdcDaemonRegistry';
@@ -124,13 +124,6 @@ function registerShutdownDisposables(): void {
     dispose: async () => {
       await conversationService.abortAllTurns();
       await turnCoordinator.abortAll('app_shutdown');
-    },
-  });
-  shutdownCoordinator.register({
-    id: 'runs.stop-all',
-    phase: 'join_producers',
-    dispose: async () => {
-      await stopAllActiveRuns();
     },
   });
   shutdownCoordinator.register({
