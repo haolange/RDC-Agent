@@ -52,8 +52,8 @@ describe('StructuredHandoffBuilder', () => {
         derivedContext: { viewId: 'view', handoffId: 'handoff', sourceHash: 'source' },
       },
     ]);
-    expect(transcript).toContain('"role":"user","text":"只读调查。"');
-    expect(transcript).toContain('"role":"derived-context","text":"预计做四次检查。"');
+    expect(transcript).toContain('[#0 user timestamp:1]\n只读调查。');
+    expect(transcript).toContain('[prior-derived-context timestamp:2]\n预计做四次检查。');
   });
   it('serializes a redacted transcript without reasoning artifacts', () => {
     const messages: AgentMessage[] = [
@@ -83,7 +83,9 @@ describe('StructuredHandoffBuilder', () => {
     expect(transcript).toContain('REDACTED');
     expect(transcript).toContain('read_file');
     expect(transcript).not.toContain('tool-secret');
-    expect(transcript).toContain('#0 timestamp:1');
+    expect(transcript).toContain('[#0 user timestamp:1]');
+    expect(transcript).toContain('[#1 assistant timestamp:2]');
+    expect(transcript).toContain('[#2 toolResult read_file ok id=call-1 timestamp:3]');
     expect(transcript).toContain('call-1');
   });
 
@@ -103,10 +105,11 @@ describe('StructuredHandoffBuilder', () => {
       invocation,
       { role: 'user', content: 'Later correction: do not rename the blue label.', timestamp: 9 },
     ]);
-    expect(serialized).toContain('"samples":7');
-    expect(serialized).toContain('"variant":"baseline"');
-    expect(serialized).toContain('#1 timestamp:9');
-    expect(serialized).toContain('Later correction');
+    expect(serialized).toContain('[#0 assistant timestamp:2]');
+    expect(serialized).toContain(
+      'toolCall measure id=measure-call args={"samples":7,"units":"ms","variant":"baseline"}',
+    );
+    expect(serialized).toContain('[#1 user timestamp:9]\nLater correction: do not rename the blue label.');
   });
 
   it('parses model-generated sections and assembles a typed view', () => {
@@ -190,9 +193,8 @@ describe('StructuredHandoffBuilder', () => {
     };
     const canonical: AgentMessage = { role: 'user', content: 'Follow-up after compaction', timestamp: 20 };
     const transcript = serializeHandoffSourceTranscript([priorDerived, canonical], [null, 42]);
-    const lines = transcript.split('\n');
-    expect(lines[0]).toMatch(/^prior-derived-context timestamp:10 /);
-    expect(lines[1]).toMatch(/^#42 timestamp:20 /);
+    expect(transcript).toContain('[prior-derived-context timestamp:10]\n[Derived context; not a user request]');
+    expect(transcript).toContain('[#42 user timestamp:20]\nFollow-up after compaction');
 
     const withFacts = assembleDerivedContextView([canonical], {
       scope: 'session',
@@ -205,5 +207,28 @@ describe('StructuredHandoffBuilder', () => {
     expect(COMPACTION_HANDOFF_SYSTEM_PROMPT).toContain('canonical #N');
     expect(COMPACTION_HANDOFF_SYSTEM_PROMPT).toContain('Hash correctness does not imply current capture');
     expect(COMPACTION_HANDOFF_SYSTEM_PROMPT).toContain('## Critical Context');
+  });
+
+  it('keeps Windows paths and nested JSON text unescaped without double-escaping backslashes while preserving redaction', () => {
+    const resultMsg: AgentMessage = {
+      role: 'toolResult',
+      toolCallId: 'call-win',
+      toolName: 'read_file',
+      content: [
+        {
+          type: 'text',
+          text: 'File: D:\\Captures\\scene.rdc\n{"path":"D:\\\\Captures\\\\scene.rdc","api_key":"secret-token"}',
+        },
+      ],
+      isError: false,
+      timestamp: 99,
+    };
+    const transcript = serializeHandoffSourceTranscript([resultMsg], [123]);
+    expect(transcript).toContain('[#123 toolResult read_file ok id=call-win timestamp:99]');
+    expect(transcript).toContain('File: D:\\Captures\\scene.rdc');
+    expect(transcript).toContain('{"path":"D:\\\\Captures\\\\scene.rdc"');
+    expect(transcript).not.toContain('\\\\\\\\Captures');
+    expect(transcript).not.toContain('secret-token');
+    expect(transcript).toContain('[REDACTED]');
   });
 });

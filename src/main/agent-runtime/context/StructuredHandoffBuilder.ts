@@ -40,15 +40,16 @@ export interface DerivedContextBuildOptions {
   sections: ModelHandoffSections;
 }
 
-const redact = (value: string): string =>
+const redactSecrets = (value: string): string =>
   value
     .replace(BEARER_TOKEN, 'Bearer [REDACTED]')
     .replace(PREFIXED_API_TOKEN, '[REDACTED]')
     .replace(JWT_TOKEN, '[REDACTED]')
     .replace(QUOTED_SECRET_ASSIGNMENT, '$1$2[REDACTED]$2')
     .replace(SECRET_ASSIGNMENT, (_match, key: string) => `${key}: [REDACTED]`)
-    .replace(/\s+/g, ' ')
     .trim();
+
+const redact = (value: string): string => redactSecrets(value).replace(/\s+/g, ' ').trim();
 
 const readableMessageText = (message: AgentMessage): string => {
   if (message.role === 'user') {
@@ -125,19 +126,41 @@ export const computeContextSourceHash = (messages: AgentMessage[], sourceTurnIds
     })),
   });
 
+function formatTranscriptBlock(message: AgentMessage, canonicalIndex: number | null): string {
+  const text = readableMessageText(message);
+  if (canonicalIndex === null || (message.role === 'user' && Boolean((message as UserMessage).derivedContext))) {
+    const header = `[prior-derived-context timestamp:${message.timestamp}]`;
+    return text ? `${header}\n${redactSecrets(text)}` : header;
+  }
+  if (message.role === 'assistant') {
+    const current = message as AssistantMessage;
+    const toolCalls = current.content
+      .filter((block) => block.type === 'toolCall')
+      .map((block) => `toolCall ${block.name} id=${block.id} args=${redactSecrets(JSON.stringify(block.arguments))}`);
+    const body = [text ? redactSecrets(text) : '', ...toolCalls].filter(Boolean);
+    const header = `[#${canonicalIndex} assistant timestamp:${message.timestamp}]`;
+    return body.length ? `${header}\n${body.join('\n')}` : header;
+  }
+  if (message.role === 'toolResult') {
+    const current = message as ToolResultMessage;
+    const status = current.isError ? 'error' : 'ok';
+    const header = `[#${canonicalIndex} toolResult ${current.toolName} ${status} id=${current.toolCallId} timestamp:${message.timestamp}]`;
+    return text ? `${header}\n${redactSecrets(text)}` : header;
+  }
+  const header = `[#${canonicalIndex} ${message.role} timestamp:${message.timestamp}]`;
+  return text ? `${header}\n${redactSecrets(text)}` : header;
+}
+
 export const serializeHandoffSourceTranscript = (
   messages: AgentMessage[],
   sourceIndices?: Array<number | null>,
 ): string =>
   messages
     .map((message, index) => {
-      const canonicalIndex = sourceIndices ? sourceIndices[index] : index;
-      const isDerived =
-        canonicalIndex === null || (message.role === 'user' && Boolean((message as UserMessage).derivedContext));
-      const label = isDerived ? 'prior-derived-context' : `#${canonicalIndex}`;
-      return `${label} timestamp:${message.timestamp} ${redact(JSON.stringify(readableMessageProjection(message)))}`;
+      const canonicalIndex = sourceIndices ? (sourceIndices[index] ?? null) : index;
+      return formatTranscriptBlock(message, canonicalIndex);
     })
-    .join('\n');
+    .join('\n\n');
 
 const SECTION_ALIASES: Record<
   string,
