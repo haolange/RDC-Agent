@@ -37,9 +37,9 @@ export const NON_EVIDENTIAL_TOOLS: ReadonlySet<string> = new Set([
 ]);
 const NON_EVIDENTIAL_PREFIXES = ['task_', 'investigation_'];
 /**
- * Tools that inspect already-recorded state without observing live execution or mutating anything:
- * repeated identical reads do not count as new work in `closingWorkKey`, whereas live/mutating tools
- * keep multiset counting so a re-run probe always triggers a fresh closing review.
+ * Tools that read content their arguments name: reading the same content again is not new work in
+ * `closingWorkKey`. A tool that reports the current state of something that changes (a replay, a running
+ * execution, the working tree, a connection) is a check, so every call counts even when it reads the same.
  */
 export const READ_EXISTING_TOOLS: ReadonlySet<string> = new Set([
   'artifact_read',
@@ -47,8 +47,6 @@ export const READ_EXISTING_TOOLS: ReadonlySet<string> = new Set([
   'read_image',
   'glob',
   'grep',
-  'git_status',
-  'git_diff',
   'git_log',
   'knowledge_browse',
   'knowledge_search',
@@ -56,11 +54,7 @@ export const READ_EXISTING_TOOLS: ReadonlySet<string> = new Set([
   'knowledge_compile',
   'memory_search',
   'memory_read',
-  'mcp',
-  'background_query',
-  'background_wait',
   'background_result',
-  'subagent_report',
 ]);
 const FAILED_RESULTS_SENT = 12;
 const FAILED_RESULT_CHARS = 400;
