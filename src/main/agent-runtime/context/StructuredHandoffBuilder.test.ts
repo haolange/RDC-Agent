@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assembleDerivedContextView,
+  COMPACTION_HANDOFF_SYSTEM_PROMPT,
   computeContextSourceHash,
   createStructuredHandoffMessage,
   parseModelHandoffSections,
@@ -82,7 +83,7 @@ describe('StructuredHandoffBuilder', () => {
     expect(transcript).toContain('REDACTED');
     expect(transcript).toContain('read_file');
     expect(transcript).not.toContain('tool-secret');
-    expect(transcript).toContain('message:0 timestamp:1');
+    expect(transcript).toContain('#0 timestamp:1');
     expect(transcript).toContain('call-1');
   });
 
@@ -104,7 +105,7 @@ describe('StructuredHandoffBuilder', () => {
     ]);
     expect(serialized).toContain('"samples":7');
     expect(serialized).toContain('"variant":"baseline"');
-    expect(serialized).toContain('message:1 timestamp:9');
+    expect(serialized).toContain('#1 timestamp:9');
     expect(serialized).toContain('Later correction');
   });
 
@@ -178,5 +179,31 @@ describe('StructuredHandoffBuilder', () => {
     expect(view.handoff.openWork).toEqual([]);
     expect(view.handoff).not.toHaveProperty('resourceRefs');
     expect(renderStructuredHandoff(view.handoff)).not.toContain('Resources:');
+  });
+
+  it('preserves explicit canonical journal indices while leaving prior derived summaries unindexed and renders host facts directly', () => {
+    const priorDerived: AgentMessage = {
+      role: 'user',
+      content: '[Derived context; not a user request]',
+      timestamp: 10,
+      derivedContext: { viewId: 'v0', handoffId: 'h0', sourceHash: 's0' },
+    };
+    const canonical: AgentMessage = { role: 'user', content: 'Follow-up after compaction', timestamp: 20 };
+    const transcript = serializeHandoffSourceTranscript([priorDerived, canonical], [null, 42]);
+    const lines = transcript.split('\n');
+    expect(lines[0]).toMatch(/^prior-derived-context timestamp:10 /);
+    expect(lines[1]).toMatch(/^#42 timestamp:20 /);
+
+    const withFacts = assembleDerivedContextView([canonical], {
+      scope: 'session',
+      sessionId: 's1',
+      sections: testHandoffSections('Goal'),
+      hostFacts: '[Host facts; authoritative state]\nTasks: t1 | open',
+    });
+    expect(renderStructuredHandoff(withFacts.handoff)).toContain('[Host facts; authoritative state]\nTasks: t1 | open');
+    expect(COMPACTION_HANDOFF_SYSTEM_PROMPT).toContain('lifted by: model | user | host');
+    expect(COMPACTION_HANDOFF_SYSTEM_PROMPT).toContain('canonical #N');
+    expect(COMPACTION_HANDOFF_SYSTEM_PROMPT).toContain('Hash correctness does not imply current capture');
+    expect(COMPACTION_HANDOFF_SYSTEM_PROMPT).toContain('## Critical Context');
   });
 });

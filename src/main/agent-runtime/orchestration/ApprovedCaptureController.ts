@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { AppError } from '@shared/errors/appError';
+import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import {
   sameRdcLifecyclePosition,
   type RdcLifecyclePoint,
@@ -21,6 +22,7 @@ import type { RdcRecoveryClassification } from '../../rdc/RdcRecoveryClassificat
 import type { RdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { ToolExecutionContext } from '../agent/AgentTool';
+import type { CompactionCaptureHostFacts } from '../context/CompactionHostFacts';
 import type { TurnHandle } from './TurnCoordinator';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
@@ -233,6 +235,22 @@ export class ApprovedCaptureController {
     return entries;
   }
 
+  /** Authoritative host capture identity and readiness snapshot for compaction host-facts injection. */
+  captureIdentitySnapshot(): CompactionCaptureHostFacts {
+    const point = this.lastVerified ?? this.original;
+    const failureCodes = this.restorationFailures().map((entry) => entry.code);
+    return {
+      contextId: point?.native.contextId ?? null,
+      replaySessionId: point?.native.replaySessionId ?? null,
+      inputId: point?.inputId ?? null,
+      signedEntryInputId: this.original?.inputId ?? null,
+      signedEntryContextId: this.original?.native.contextId ?? null,
+      matchesSignedEntry: Boolean(this.original && this.lastVerified && samePosition(this.lastVerified, this.original)),
+      readiness: this.readiness(),
+      ...(failureCodes.length ? { failureCodes } : {}),
+    };
+  }
+
   /** Live capture work is admitted only on a healthy lease; a quarantined one first needs capture_recover. */
   assertLiveAccess(recovers = false): void {
     if (recovers) this.assertReady();
@@ -355,8 +373,7 @@ export class ApprovedCaptureController {
   }
 
   private recordRestoreBlock(source: 'restore' | 'status', error: unknown): void {
-    const message = error instanceof Error ? error.message : String(error);
-    const code = /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED';
+    const code = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
     const entry: CaptureRestoreFailureEntry = { source, code, exit: captureRestoreExitFor(code) };
     this.restoreBlock =
       source === 'restore' ? { ...this.restoreBlock, action: entry } : { ...this.restoreBlock, status: entry };
@@ -501,7 +518,7 @@ export class ApprovedCaptureController {
         this.fail(intent, base, from, error, true);
       } else {
         const message = error instanceof Error ? error.message : String(error);
-        const cause = /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED';
+        const cause = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
         this.input.host.quarantineChanged(from, { cause, reason: message }, true);
       }
       throw error;
@@ -761,14 +778,14 @@ export class ApprovedCaptureController {
     force = false,
   ): void {
     const message = error instanceof Error ? error.message : String(error);
-    const code = /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_SWITCH_FAILED';
+    const code = extractErrorCodeFromError(error) ?? 'RDC_SWITCH_FAILED';
     this.input.host.quarantineChanged(from, { cause: code, reason: message }, force);
     this.input.host.writeReceipt({ ...base, recordedAt: Date.now(), event: 'failed', intent, code });
   }
   /** One ledger fact per recovery step: the decision, the attempt it was and how it ended. */
   private recordStep(step: string, facts: RecoveryFacts, error?: unknown): void {
     const { classification } = facts;
-    const code = error instanceof Error ? /^[A-Z][A-Z0-9_]{0,127}/u.exec(error.message)?.[0] : undefined;
+    const code = error !== undefined ? extractErrorCodeFromError(error) : undefined;
     const errorCode = code ?? (classification.decision === 'quarantined' ? classification.code : undefined);
     (this.input.ledger ?? lifecycleLedger).record({
       kind: 'recovery_step',

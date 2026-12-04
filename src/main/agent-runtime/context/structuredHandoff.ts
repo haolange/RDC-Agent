@@ -26,6 +26,7 @@ export interface StructuredHandoff {
   progress?: StructuredHandoffProgress;
   failedAttempts?: StructuredHandoffFact[];
   nextSteps?: StructuredHandoffFact[];
+  hostFacts?: string;
   source: {
     sessionId?: string;
     branchId?: string;

@@ -341,6 +341,7 @@ export async function saveCompactionAuthoritySource(
   hash: string;
   context: string;
   stateHash: string;
+  tasks: AuthorityState['tasks'];
   artifactRefs: AuthorityState['artifactRefs'];
   parts: Array<{ uri: string; hash: string }>;
   journalPrefix?: { uri: string; hash: string; count: number };
@@ -428,6 +429,7 @@ export async function saveCompactionAuthoritySource(
     ...saved,
     context,
     stateHash,
+    tasks: fullState.tasks,
     artifactRefs: fullState.artifactRefs,
     parts: [...parts, ...media.map(({ uri, hash }) => ({ uri, hash }))],
     journalPrefix,

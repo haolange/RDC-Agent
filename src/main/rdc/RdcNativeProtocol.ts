@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
+import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import { redactCredentialLikeText } from '../runtime/secretRedaction';
 import { noteRdcProcessIdentity } from './RdcProcessIdentity';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -326,7 +327,7 @@ export function rdcFaultCode(error: unknown): string {
     error instanceof RdcNativeFailure
       ? error.nativeError.code
       : error instanceof Error
-        ? (/^[A-Z][A-Z0-9_]{0,127}/u.exec(error.message)?.[0] ?? error.name)
+        ? (extractErrorCodeFromError(error) ?? error.name)
         : 'unknown';
   return /^[A-Za-z][A-Za-z0-9_]{0,127}$/u.test(reported) ? reported : 'unknown';
 }

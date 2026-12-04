@@ -5,6 +5,7 @@
  */
 
 import { AppError } from '@shared/errors/appError';
+import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { captureRestoreExitFor, type CaptureRestoreFailureEntry } from './ApprovedCaptureController';
@@ -92,11 +93,7 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
     } catch (error) {
       const entries = control.restorationFailures();
       if (!entries.some((entry) => entry.source === 'status')) {
-        const message = error instanceof Error ? error.message : String(error);
-        const code =
-          error instanceof AppError
-            ? error.code
-            : (/^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED');
+        const code = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
         entries.push({ source: 'status', code, exit: captureRestoreExitFor(code) });
       }
       return restorationEntriesFeedback(entries, declaration);

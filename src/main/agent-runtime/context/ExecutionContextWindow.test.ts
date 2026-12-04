@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   state: vi.fn(),
   generate: vi.fn(),
   assemble: vi.fn(),
+  serialize: vi.fn(),
   message: vi.fn(),
   write: vi.fn(),
   read: vi.fn(),
@@ -36,7 +37,7 @@ vi.mock('./CompactionAuthoritySource', () => ({
 }));
 vi.mock('./CompactionHandoffService', () => ({ generateCompactionSections: mocks.generate }));
 vi.mock('./StructuredHandoffBuilder', () => ({
-  serializeHandoffSourceTranscript: () => 'originals',
+  serializeHandoffSourceTranscript: mocks.serialize,
   assembleDerivedContextView: mocks.assemble,
   createStructuredHandoffMessage: mocks.message,
 }));
@@ -100,6 +101,7 @@ beforeEach(() => {
     hash: 'source-hash',
     context: '{}',
     stateHash: hashScopedResource('authority'),
+    tasks: [],
     artifactRefs: [],
   });
   mocks.generate.mockResolvedValue({
@@ -113,6 +115,7 @@ beforeEach(() => {
     usage: { inputTokens: 500, outputTokens: 30 },
   });
   mocks.assemble.mockReturnValue({});
+  mocks.serialize.mockReturnValue('originals');
   mocks.message.mockReturnValue({ role: 'user', content: 'retained state', timestamp: 1 });
   mocks.write.mockReturnValue({ hash: 'window-hash' });
   mocks.list.mockReturnValue([]);
@@ -279,6 +282,7 @@ it('uses the verified source references when installing a model-generated checkp
     hash: 'source-hash',
     context: '{}',
     stateHash: hashScopedResource('authority'),
+    tasks: [],
     artifactRefs: [{ uri, hash: correct }],
   });
   mocks.generate.mockResolvedValue({
@@ -309,6 +313,7 @@ it('installs and persists the corrected reference in the actual derived handoff'
     hash: 'source-hash',
     context: '{}',
     stateHash: hashScopedResource('authority'),
+    tasks: [],
     artifactRefs: [{ uri, hash: correct }],
   });
   mocks.generate.mockResolvedValue({
@@ -568,4 +573,130 @@ it('rejects an installed view of this route that is not the record this module w
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+it('injects host task, capture, and failure facts across repeated compactions with stable journal coordinates', async () => {
+  const actual = await vi.importActual<typeof import('./StructuredHandoffBuilder')>('./StructuredHandoffBuilder');
+  mocks.serialize.mockImplementation(actual.serializeHandoffSourceTranscript);
+  mocks.assemble.mockImplementation(actual.assembleDerivedContextView);
+  mocks.message.mockImplementation(actual.createStructuredHandoffMessage);
+
+  const task = {
+    id: 'task-r5',
+    subject: 'Verify black hair',
+    description: 'desc',
+    status: 'in_progress',
+    statusReason: 'incompatible capture pending',
+    blockedBy: [],
+    blocks: [],
+    completionRequirements: [],
+    executionRequired: true,
+    executionIds: [],
+    revision: 1,
+    createdAt: 1,
+    updatedAt: 5,
+  };
+  const errA = {
+    role: 'toolResult' as const,
+    toolCallId: 'c1',
+    toolName: 'rdc_probe',
+    content: [{ type: 'text' as const, text: 'failed to switch capture' }],
+    isError: true,
+    details: { runtimeRecovery: { status: 'blocked', code: 'RDC_SWITCH_FAILED', exit: 'ask-user' } },
+    timestamp: 2,
+  };
+  const errB = {
+    role: 'toolResult' as const,
+    toolCallId: 'c2',
+    toolName: 'shell',
+    content: [{ type: 'text' as const, text: 'command hit RDC_REPLAY_STALLED' }],
+    isError: true,
+    timestamp: 3,
+  };
+  const stubSections = {
+    objective: 'Stub summary that ignores failure codes',
+    constraints: [],
+    progress: { done: [], inProgress: [], blocked: [] },
+    decisions: [],
+    failedAttempts: [],
+    nextSteps: [],
+    criticalContext: [],
+    usage: { inputTokens: 200, outputTokens: 20 },
+  };
+  mocks.generate.mockResolvedValue(stubSections);
+  mocks.save.mockImplementation(async () => ({
+    uri: 'session://tool-outputs/source.json',
+    hash: 'source-hash',
+    context: '{}',
+    stateHash: hashScopedResource('authority'),
+    tasks: [task],
+    artifactRefs: [],
+  }));
+
+  const window = createExecutionContextWindow({
+    sessionId: 'child',
+    provider: { id: 'provider' } as never,
+    model: { modelId: 'model' } as never,
+    plan: ROUTE_PLAN,
+    credentialHandle: 'opaque',
+    tokenLimit: 1_500,
+    estimate: (values) => values.reduce((n, value) => n + JSON.stringify(value.content).length, 0),
+    readCaptureFacts: () => ({
+      contextId: 'ctx-live',
+      replaySessionId: 'rep-live',
+      inputId: 'white-hair',
+      signedEntryInputId: 'black-hair',
+      signedEntryContextId: 'ctx-entry',
+      matchesSignedEntry: false,
+      readiness: { state: 'blocked', code: 'RDC_CONTEXT_QUARANTINED', exit: 'agent-recover' },
+    }),
+  });
+
+  const batch1: AgentMessage[] = [
+    { role: 'user', content: 'start', timestamp: 1 },
+    errA,
+    errB,
+    ...Array.from({ length: 12 }, (_, i) => ({
+      role: 'assistant' as const,
+      content: [{ type: 'text' as const, text: `step-${i} ${'detail '.repeat(16)}` }],
+      model: 'model',
+      provider: 'provider',
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      stopReason: 'stop' as const,
+      timestamp: 10 + i,
+    })),
+  ];
+
+  const first = await window.prepare(batch1);
+  const firstSummary = String(first.messages[0].content);
+  expect(firstSummary).toContain('task-r5 | Verify black hair | in_progress');
+  expect(firstSummary).toContain('RDC_SWITCH_FAILED');
+  expect(firstSummary).toContain('RDC_REPLAY_STALLED');
+  expect(firstSummary).toContain('signedEntry=black-hair | signedEntryMatch=no');
+
+  // Second compaction adds more canonical messages without repeating errA/errB in the tail;
+  // full canonical journal in `save` ensures host facts still preserve both codes, while
+  // the prior derived summary has no `#N` coordinate and new canonical entries keep `#N`.
+  const batch2: AgentMessage[] = [
+    ...batch1,
+    ...Array.from({ length: 12 }, (_, i) => ({
+      role: 'assistant' as const,
+      content: [{ type: 'text' as const, text: `second-${i} ${'detail '.repeat(16)}` }],
+      model: 'model',
+      provider: 'provider',
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      stopReason: 'stop' as const,
+      timestamp: 50 + i,
+    })),
+  ];
+  const second = await window.prepare(batch2);
+  const secondSummary = String(second.messages[0].content);
+  expect(secondSummary).toContain('RDC_SWITCH_FAILED');
+  expect(secondSummary).toContain('RDC_REPLAY_STALLED');
+  expect(secondSummary).toContain('task-r5 | Verify black hair | in_progress');
+
+  const secondTranscriptCall = mocks.generate.mock.calls[1][0].transcript as string;
+  expect(secondTranscriptCall).toContain('prior-derived-context');
+  expect(secondTranscriptCall).toContain('#15 ');
+  expect(secondTranscriptCall).not.toContain('#0 timestamp:10');
 });

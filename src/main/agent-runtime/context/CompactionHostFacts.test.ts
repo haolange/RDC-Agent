@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { buildCompactionHostFacts, HOST_FACTS_MAX_TOKENS } from './CompactionHostFacts';
+import type { AgentMessage, ToolResultMessage } from '../core/types';
+import type { TaskRecord } from '../tasks/TaskContracts';
+
+const makeTask = (overrides: Partial<TaskRecord> & { id: string }): TaskRecord => ({
+  subject: `Task ${overrides.id}`,
+  description: 'desc',
+  status: 'in_progress',
+  blockedBy: [],
+  blocks: [],
+  completionRequirements: [],
+  executionRequired: true,
+  executionIds: [],
+  revision: 1,
+  createdAt: 1,
+  updatedAt: 10,
+  ...overrides,
+});
+
+const toolError = (
+  toolName: string,
+  text: string,
+  timestamp: number,
+  details?: Record<string, unknown>,
+): ToolResultMessage => ({
+  role: 'toolResult',
+  toolCallId: `call-${timestamp}`,
+  toolName,
+  content: [{ type: 'text', text }],
+  isError: true,
+  ...(details ? { details } : {}),
+  timestamp,
+});
+
+describe('CompactionHostFacts', () => {
+  it('renders authoritative task status, capture identity, and deduped failure counts from full journal prefix', () => {
+    const journal: AgentMessage[] = [
+      { role: 'user', content: 'diagnose', timestamp: 1 },
+      toolError('rdc_probe', 'Switch blocked on device', 2, {
+        runtimeRecovery: { status: 'blocked', code: 'RDC_CAPTURE_OPEN_FAILED', exit: 'ask-user' },
+      }),
+      toolError('shell', 'stdout failed with RDC_SHADER_TIMEOUT during trace', 3),
+      toolError('shell', 'second failure: RDC_SHADER_TIMEOUT again', 4),
+      toolError('read_file', 'plain text error without code token', 5),
+    ];
+    const facts = buildCompactionHostFacts({
+      tasks: [
+        makeTask({
+          id: 'task-1',
+          subject: 'Inspect dark hair pixel',
+          status: 'blocked',
+          statusReason: 'waiting on incompatible capture',
+        }),
+      ],
+      capture: {
+        contextId: 'ctx-1',
+        replaySessionId: 'rep-1',
+        inputId: 'white-hair',
+        signedEntryInputId: 'black-hair',
+        signedEntryContextId: 'ctx-entry',
+        matchesSignedEntry: false,
+        readiness: { state: 'blocked', code: 'RDC_CONTEXT_QUARANTINED', exit: 'agent-recover' },
+      },
+      journalMessages: journal,
+    });
+
+    expect(facts).toContain('task-1 | Inspect dark hair pixel | blocked | waiting on incompatible capture');
+    expect(facts).toContain(
+      'Capture: context=ctx-1 | replay=rep-1 | input=white-hair | signedEntry=black-hair | signedEntryMatch=no | readiness=blocked | exit=agent-recover (RDC_CONTEXT_QUARANTINED)',
+    );
+    expect(facts).toContain('rdc_probe | RDC_CAPTURE_OPEN_FAILED | exit=ask-user | count=1 | refs=#1..#1');
+    expect(facts).toContain('shell | RDC_SHADER_TIMEOUT | exit=- | count=2 | refs=#2..#3');
+    expect(facts).toContain('read_file | UNCODED | exit=- | count=1 | refs=#4..#4');
+  });
+
+  it('omits failure section when journal contains no tool failures and enforces 20-entry & 2k-token bounds', () => {
+    expect(
+      buildCompactionHostFacts({
+        tasks: [],
+        capture: null,
+        journalMessages: [{ role: 'user', content: 'plain text session', timestamp: 1 }],
+      }),
+    ).toBe('');
+
+    const cleanWithTask = buildCompactionHostFacts({
+      tasks: [makeTask({ id: 't-plain', subject: 'Inspect notes', status: 'in_progress' })],
+      capture: null,
+      journalMessages: [{ role: 'user', content: 'plain text session', timestamp: 1 }],
+    });
+    expect(cleanWithTask).toContain('t-plain | Inspect notes | in_progress');
+    expect(cleanWithTask).not.toContain('Capture:');
+    expect(cleanWithTask).not.toContain('Tool failures');
+
+    const manyFailures: AgentMessage[] = Array.from({ length: 25 }, (_, i) =>
+      toolError('rdc_probe', `Failed with CODE_${i + 10}`, i + 1),
+    );
+    const manyTasks: TaskRecord[] = Array.from({ length: 200 }, (_, i) =>
+      makeTask({
+        id: `t-${i}`,
+        subject: `Subject ${'x'.repeat(70)}`,
+        status: i < 190 ? 'completed' : 'in_progress',
+        updatedAt: i,
+      }),
+    );
+    const bounded = buildCompactionHostFacts({
+      tasks: manyTasks,
+      capture: null,
+      journalMessages: manyFailures,
+    });
+    expect(bounded).not.toContain('| CODE_10 |');
+    expect(bounded).toContain('| CODE_34 |');
+    expect(bounded).toContain('older omitted');
+    expect(Math.ceil(bounded.length / 4)).toBeLessThanOrEqual(HOST_FACTS_MAX_TOKENS);
+  });
+});

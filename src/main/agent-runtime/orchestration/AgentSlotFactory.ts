@@ -25,6 +25,7 @@ import { recordResponseReceipt } from '../../settings/provider-catalog/ObservedM
 import { settingsService } from '../../settings/settings-core/SettingsService';
 import { agentSlotKey, type AgentSlot, type AgentSlotRegistry } from './AgentSlotRegistry';
 import { requireExecutionScopeId } from './executionScope';
+import { turnCoordinator } from './TurnCoordinator';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
 import type { AgentMessage, AssistantMessage, Message, StreamOptions, ToolDefinition, Usage } from '../core/types';
 import type { TokenizerService } from '../core/TokenizerService';
@@ -162,6 +163,34 @@ function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): string {
   return snapshot.id;
 }
 
+function recordSlotResponse(input: {
+  requestId: string | undefined;
+  message: AssistantMessage;
+  providerId: string;
+  modelId: string;
+  streamOptions: StreamOptions;
+  executionScopeId: string;
+  turnSignature: string;
+  promptAnchor: PromptTokenAnchor;
+}): void {
+  if (!input.requestId || !isSuccessfulProviderResponse(input.message)) return;
+  input.promptAnchor.observeResponseUsage(input.requestId, input.message.usage.inputTokens);
+  recordResponseReceipt(
+    input.providerId,
+    input.modelId,
+    settingsService.providerConnections,
+    input.streamOptions.requestPlan,
+    input.message,
+  );
+  requestSnapshotStore.complete(
+    input.requestId,
+    input.executionScopeId,
+    input.turnSignature || undefined,
+    completedRequestUsage(input.message.usage),
+    input.message.execution?.reasoningEvents,
+  );
+}
+
 export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: AgentSlotRequest): AgentSlot {
   const {
     agentId,
@@ -260,6 +289,8 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     credentialHandle: streamOptions.credentialHandle,
     requestCompactionThreshold,
     measureOccupancy: (window) => promptAnchor.predictWindowPromptTokens(window),
+    readCaptureFacts: () =>
+      turnCoordinator.getActive(executionScopeId)?.captureControl?.captureIdentitySnapshot() ?? null,
     config: { modelId, contextTokenLimit: resolvedContextTokenLimit, tokenizer: deps.tokenizerService },
   });
 
@@ -314,24 +345,17 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
       await onProviderRequestCommitted?.(requestId);
       return requestId;
     },
-    onResponse: (requestId, message) => {
-      if (!requestId || !isSuccessfulProviderResponse(message)) return;
-      promptAnchor.observeResponseUsage(requestId, message.usage.inputTokens);
-      recordResponseReceipt(
+    onResponse: (requestId, message) =>
+      recordSlotResponse({
+        requestId,
+        message,
         providerId,
         modelId,
-        settingsService.providerConnections,
-        streamOptions.requestPlan,
-        message,
-      );
-      requestSnapshotStore.complete(
-        requestId,
+        streamOptions,
         executionScopeId,
-        turnSignature || undefined,
-        completedRequestUsage(message.usage),
-        message.execution?.reasoningEvents,
-      );
-    },
+        turnSignature,
+        promptAnchor,
+      }),
     beforeRequestMessages,
   });
   activeTools = () => agent.state.tools ?? tools;

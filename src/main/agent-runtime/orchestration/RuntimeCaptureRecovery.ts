@@ -1,4 +1,5 @@
 import { AppError } from '@shared/errors/appError';
+import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import { captureExitFor, type ApprovedCaptureController } from './ApprovedCaptureController';
 import type { CaptureExit } from '@shared/types/captureReplay';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -49,9 +50,7 @@ export async function recoverQuarantinedCapture(input: {
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const code =
-      (error instanceof AppError ? error.code : /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0]) ??
-      'RDC_RECOVERY_RESULT_UNVERIFIED';
+    const code = extractErrorCodeFromError(error) ?? 'RDC_RECOVERY_RESULT_UNVERIFIED';
     return { status: 'blocked', code, reason: message, exit: captureExitFor(code) };
   }
 }
