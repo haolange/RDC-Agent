@@ -1,5 +1,44 @@
 # Acceptance Ledger
 
+## 2026-12-04：隔离复测准备与工程边界
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 复制用户数据与用户资源后启动 Browser QA；首次因隔离用户目录缺少 AppData 目录失败，补齐后启动成功。人工介入：复制数据、补齐目录并启动。
+- 应用会话更新重写了原测试工程的项目元数据；当前内容为项目名，重写前内容未备份。发现后停止原工程中的回合，将测试图片及项目配置复制到隔离工程继续。
+
+## 2026-12-04：D13 停止复测
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 844px 询问卡和 Verifier 运行中各停止一次，回合停止、子代理取消；浏览器 console 和启动终端未发现 RUN_NOT_ACTIVE 或 unhandled rejection。父回合为 Luna medium，Verifier 为 Terra high。人工介入：调整视口并点击停止。
+- 流式回答停止未执行：两次 Luna medium 和一次 Terra medium 均未捕捉到可操作的正文流；首次浏览器标签失联，恢复后回答已完成，后两次采样从无正文到完成。子代理停止前曾有一次参数被拒，随后成功启动。
+
+## 2026-12-04：D8 图片回执拒绝原因复测
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/retest-2026-12-04/d8-rejection.png`。
+- 仅向 Verifier 交局部图地址时委派被拒；展开子代理行显示“引用图片时缺少产生它的工具结果”。父回合说明缺回执并以部分完成结束，未自行补交。人工介入：展开子代理行。
+
+## 2026-12-04：D12 会话删除复测
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 删除 D13 和 D8 创建的两个会话后，侧栏不再列出它们，启动终端未出现任务投影刷新错误。人工介入：确认删除各一次。
+
+## 2026-12-04：D7 原图核对观察
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/retest-2026-12-04/d7-verifier-dom.txt`、`.local/retest-2026-12-04/d7-result.png`。
+- 隔离工程中以 Terra medium 交付图片地址与读取回执；Verifier 实际读取回执、原图和裁剪图。原图 2408×1080，区域从 (0,0) 起为 1204×540，符合左上四分之一。人工介入：设置模型，展开读取记录。
+- 原工程中的首次尝试因发现项目元数据写入而停止，Verifier 尚未运行；该测试会话留在用户数据副本中，避免删除时再次写原工程。
+
+## 2026-12-04：R5 历史会话查找
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 用户数据副本中的测试工程仅显示两个原有历史会话，未找到 93 分钟的 R5 会话；12 次复核内容及最后任务状态未执行。人工介入：逐个打开现有历史会话核对。
+
 ## 2026-12-04：长文流式交互复测
 
 - 提交：`866a1746`
@@ -26,23 +65,11 @@
 - 调查运行 93 分 24 秒、385 个动作；12 次收尾复核未接受部分结果后人工停止，未产生终答和报告。停止后回放解锁并恢复入口，终端出现 `RUN_NOT_ACTIVE` 未处理拒绝（D13）；停止后与侧栏重开后各做 8 次滚动，界面均响应，未进行连续帧级计时。
 - 人工介入：选择设备与抓帧、批准一次计划、停止与恢复各 1 次；WhiteHair 仅作切换失败触发，不作为 BlackHair 对照。滚动截图：`.local/session-ux-20261204/r5-scroll-immediate.jpg`、`.local/session-ux-20261204/r5-scroll-reopened.jpg`；次数证据：`.local/session-ux-20261204/r5-review-count.txt`。
 
-## 2026-12-04：读图回执拒读第二次复测
-
-- 提交：`866a1746`
-- 证据：`.local/session-ux-20261204/d8-repeat-failure.jpg`、`.local/session-ux-20261204/d8-repeat-details.txt`。
-- 只交图片 URI 的委派被拒，父回合收到缺回执原因，但按请求不补回执；子 Agent 行只显示“子代理没有完成”，复制详情中有 `ARTIFACT_IMAGE_RECEIPT_MISSING`（D8）。人工介入：无。
-
 ## 2026-12-04：Verifier 原图核对第二次复测
 
 - 提交：`866a1746`
 - 证据：`.local/session-ux-20261204/d7-repeat-region.jpg`、`.local/session-ux-20261204/d7-repeat-verifier.jpg`、`.local/session-ux-20261204/d7-repeat-write-approval.jpg`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_13069c716713--subagent--subagent-c36090f6186a-1796321698836/turn-c28c9076bbe1-1796321698921/004-llm-call-5a355531c32d-1796321712533.json`。
 - 请求左上四分之一时模型裁出 624×624，Verifier 只读裁剪图，没有核对获授原图，也未指出范围与 1920×1080 源图四分之一不符（D7）。人工介入：拒绝测试项目写入 1 次。
-
-## 2026-12-04：读图回执拒读首次复测
-
-- 提交：`866a1746`
-- 证据：`.local/session-ux-20261204/d8-first-failure.jpg`、`.local/session-ux-20261204/d8-first-details.txt`。
-- 只交图片 URI 的委派被拒，父回合收到缺回执原因，但按请求不补回执；子 Agent 行只显示“子代理没有完成”，复制详情中有 `ARTIFACT_IMAGE_RECEIPT_MISSING`（D8）。人工介入：无。
 
 ## 2026-12-04：Verifier 原图核对首次复测
 
