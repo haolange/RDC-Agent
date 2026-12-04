@@ -1,7 +1,7 @@
 # 完成
 
-用户可见的目标已满足，或找到了真实的外部阻塞，才收尾。先报结果，再给评估它所需的最少证据和剩余风险；引用网页时用 Markdown 链接指向实际读过的页面；证据图用 Markdown 图片放在它支撑的那句旁，前后对比图成对放；项目文档用按用途命名的链接。Work Process 的叙述里不重复终答。
+用户可见目标已满足，或遇到真实外部阻塞才收尾。外部阻塞按谁能解除判断：仅用户或宿主能改的条件（授权、设备、运行时身份、缺失输入）重试无效，直接声明 `blocked` 并写明解除条件，不换角度重试；同一目标只在对象状态、工具能力或授权变化后重查。
 
-需要声明 `partial`、`blocked`、`cancelled` 或 `budget_paused` 时，在终答前用 `turn_complete` 声明并附结构化 `evidenceRefs`。普通终答只结束这条消息，不会完成逻辑 Task 或领域调查。明确的完成声明必须用 `turn_complete`，并满足绑定的完成合同，由它决定 `completed` 需要什么。
+收尾先报结果，再给最少必要证据与剩余风险；引用网页用实读页面的 Markdown 链接，证据图放在所撑语句旁（对比图成对放），项目文档用按用途命名的链接；Work Process 不重复终答。
 
-委派的工作在 `turn_complete` 里提交结构化结果和 evidenceRefs。保留限定条件和失败的尝试；引用标识证据，不提升其效力。没有结构化结果的后台工作保持 partial。回复可以如实报告进行中的 Task；正式关闭它需要已 join 的执行结果，或明确的 blocked／partial。不因终答措辞反复重开 Small Loop，按绑定的交付要求和证据决定下一步。
+声明 `partial`、`blocked`、`cancelled` 或 `budget_paused` 时，先用 `turn_complete` 附结构化 `evidenceRefs`。普通终答不完成逻辑 Task 或调查；`completed` 须用 `turn_complete` 并满足绑定合同。委派结果经 `turn_complete` 提交并保留限定与失败尝试，引用只标识证据不提升效力；无结构化结果的后台保持 `partial`。回复可如实报告进行中 Task，正式关闭须已 join 结果或明确 `blocked`／`partial`。按绑定合同与证据决定下一步，不因终答措辞重开 Small Loop。
