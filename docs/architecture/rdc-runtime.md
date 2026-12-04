@@ -338,7 +338,7 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
   - 之后再观察入口位置，签本回合的 baseline。
 - 自愈失败时回合在模型开跑之前结束（`RdcRecoveryBlockedError`，诊断为 `CONVERSATION_RDC_RECOVERY_BLOCKED`），不让模型对一个不可用的回放调用注定失败的工具。
 - turn 内 lease 被隔离后，`capture_restore` 先要求 `capture_recover`；恢复成功后 restore 在新 lease 上运行，二者不再互相阻塞。
-- 获批切换失败而 lease 未被隔离时（例如旧 context 已释放、目标打开失败，没有可核验的现场），`capture_restore` 在回合锁下走与 Capture 恢复相同的会话恢复：恢复本回合签名的入口并写 `resolved`，回合随后重新准备并像开场一样签新的 baseline。
+- 获批切换失败而 lease 未被隔离时（例如旧 context 已释放、目标打开失败，没有可核验的现场），`capture_restore` 在回合锁下走与 Capture 恢复相同的会话恢复：恢复本回合签名的入口并写 `resolved`，回合随后重新准备、签发 `intent` 与 `transition`（`restored: true`）以记录 runtime epoch，再签新的 `baseline`；恢复链路中途失败则经 `quarantineChanged` 隔离 lease，不留半提交状态。
 - 失败没有取得可信恢复证明时仍 fail-closed；恢复通过应用生命周期重新建立 owning capture/replay/context 身份。
 
 `rdc_probe` 的 `probe` 是只读语义查询闭集：`context_status`、`resource_list`、`event_list`、`event_search`、`event_show`、`pipeline_show`、`vfs_ls`、`vfs_cat`，规划与执行身份都可使用；像素历史、Shader 调试、替换和导出不在其中。

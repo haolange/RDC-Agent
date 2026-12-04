@@ -1,9 +1,13 @@
-import { rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { bindRdcTurn, freezeRdcTurnBinding, getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { noteRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import { RdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
 import { createInvestigationHarness } from '../../testing/investigationTestFixtures';
+import { TaskRegistry } from '../tasks/TaskRegistry';
+import { FileTaskStore } from '../tasks/TaskStore';
 import { TurnHandle } from './TurnCoordinator';
 import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
 import { createRdcProbeTool } from './RdcProbeTool';
@@ -105,7 +109,19 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
       bindRdcTurn(plan, binding);
       return { plan, prompt: previous.prompt, binding };
     }),
-    appendEpoch: vi.fn(async () => {}),
+    appendEpoch: vi.fn(async (epoch) => {
+      const match = /^session:\/\/tool-outputs\/(\d+)\.json$/.exec(epoch.receipt.uri);
+      const receipt = match ? receipts[Number(match[1]) - 1] : undefined;
+      if (
+        !receipt ||
+        receipt.event !== 'transition' ||
+        receipt.previousFingerprint !== epoch.previousFingerprint ||
+        receipt.runtimeFingerprint !== epoch.runtimeFingerprint ||
+        receipt.recordedAt !== epoch.recordedAt
+      ) {
+        throw new Error('TASK_EXECUTION_REQUIREMENTS: invalid or unsigned runtime identity transition.');
+      }
+    }),
     writeReceipt: vi.fn((receipt) => {
       receipts.push(receipt);
       return { uri: `session://tool-outputs/${receipts.length}.json`, expectedHash: `sha256:${'a'.repeat(64)}` };
@@ -290,10 +306,11 @@ it('restores the signed entry through session recovery after a failed switch clo
   expect(f.host.recoverSession).toHaveBeenCalledOnce();
   expect(f.host.open).toHaveBeenCalledOnce();
   expect(f.turn.runtimeEpochs).toHaveLength(1);
-  expect(f.receipts.at(-1)).toMatchObject({
-    event: 'baseline',
-    original: { native: { contextId: reopened.native.contextId } },
-  });
+  expect(f.receipts.slice(-3)).toMatchObject([
+    { event: 'intent', from: null },
+    { event: 'transition', restored: true, from: null, to: { native: { contextId: reopened.native.contextId } } },
+    { event: 'baseline', original: { native: { contextId: reopened.native.contextId } } },
+  ]);
   expect(await f.controller.restore()).toEqual({ changed: false });
   expect(await f.controller.recordTerminalRestoration()).toBe(true);
 });
@@ -683,4 +700,238 @@ it('records what a rebuild lost with the old process without claiming a rollback
     ['classified', 'rebuild'],
     ['recovered', 'rebuild'],
   ]);
+});
+
+it('restores signed entry after failed switch with real TaskRegistry epoch verification and running direct execution', async () => {
+  const f = fixture();
+  const { resolver, sessionPath } = createInvestigationHarness('rdc-r1-', { sessionId: 's' });
+  const taskDir = mkdtempSync(path.join(tmpdir(), 'rdc-r1-tasks-'));
+  const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+  const taskStore = new FileTaskStore(taskDir, {
+    verifyRuntimeEpoch: async (epoch, preparation) => {
+      try {
+        const receipt = receipts.read('s', epoch.receipt);
+        return (
+          receipt.event === 'transition' &&
+          receipt.sessionId === preparation.sessionId &&
+          receipt.turnId === preparation.turnId &&
+          receipt.previousFingerprint === epoch.previousFingerprint &&
+          receipt.runtimeFingerprint === epoch.runtimeFingerprint &&
+          receipt.recordedAt === epoch.recordedAt
+        );
+      } catch {
+        return false;
+      }
+    },
+  });
+  const registry = new TaskRegistry(taskStore);
+  f.host.writeReceipt = (receipt) => receipts.write(receipt);
+  f.host.pendingRecord = () => receipts.pending('s', 'p');
+  f.host.appendEpoch = async (epoch) => {
+    await registry.appendRuntimeEpochForTurn(f.turn.turnId, f.turn.generation, epoch);
+  };
+  try {
+    const task = await registry.createTask('Inspect primary capture');
+    const directExecution = await registry.startExecution(task.id, {
+      mode: 'direct',
+      frozenPlanRef: `turn:${f.turn.turnId}:generation:${f.turn.generation}`,
+      preparation: {
+        sessionId: 's',
+        turnId: f.turn.turnId,
+        runtimeFingerprint: f.turn.runtimePlan!.fingerprint,
+        skills: [],
+        inputArtifacts: [],
+        selectedTurnCount: null,
+        requestsDomainCapability: true,
+      },
+    });
+    f.turn.taskPreparation = directExecution.preparation!;
+
+    await f.controller.initialize();
+    const initialBinding = getRdcTurnBinding(f.turn.runtimePlan!);
+
+    vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
+      onStopped('context-a');
+      f.setCurrent(null);
+      throw new Error('RDC_OPEN_FAILED: hardware memory type incompatible');
+    });
+    await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+
+    const observe = f.host.snapshot;
+    let recovered = false;
+    f.host.snapshot = vi.fn(async (binding, signal) => {
+      if (!recovered) throw new Error('RDC_SWITCH_BINDING_CHANGED: no replay is open.');
+      return observe(binding, signal);
+    });
+    const reopened = point('a', 42);
+    reopened.native.contextId = 'context-a-recovered';
+    reopened.native.leaseVersion = 2;
+    reopened.native.replaySessionId = 'replay-a-recovered';
+    reopened.native.captureFileId = 'file-a-recovered';
+    vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+      const pending = receipts.pending('s', 'p')!;
+      recovered = true;
+      f.setCurrent(reopened);
+      const { event: _e, original: _o, ...base } = pending.baseline;
+      receipts.write({
+        ...base,
+        event: 'resolved',
+        operationId: 'recover-op',
+        recordedAt: Date.now(),
+        baseline: pending.ref,
+        observed: reopened,
+      });
+    });
+
+    await expect(f.controller.restore()).resolves.toMatchObject({ changed: true });
+    const updatedExecution = await registry.getExecution(directExecution.id);
+    expect(updatedExecution?.runtimeEpochs).toHaveLength(1);
+    expect(getRdcTurnBinding(f.turn.runtimePlan!)).not.toBe(initialBinding);
+    await expect(f.controller.restorationStatus()).resolves.toMatchObject({
+      restored: true,
+      current: { native: { contextId: 'context-a-recovered' } },
+    });
+    expect(
+      f.controller.coversBoundReplay({
+        ownerSessionId: 's',
+        contextId: reopened.native.contextId,
+        version: reopened.native.leaseVersion,
+        runtimeContext: {
+          replaySessionId: reopened.native.replaySessionId,
+          captureFileId: reopened.native.captureFileId,
+        },
+      }),
+    ).toBe(true);
+  } finally {
+    rmSync(sessionPath, { recursive: true, force: true });
+    rmSync(taskDir, { recursive: true, force: true });
+  }
+});
+
+it('quarantines the reopened lease without half-committing when recovery fails mid-flight', async () => {
+  for (const failAt of ['reprepare', 'appendEpoch'] as const) {
+    const f = fixture();
+    await f.controller.initialize();
+    const initialPlan = f.turn.runtimePlan;
+    vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
+      onStopped('context-a');
+      f.setCurrent(null);
+      throw new Error('RDC_OPEN_FAILED: hardware memory type incompatible');
+    });
+    await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+
+    const reopened = point('a', 42);
+    reopened.native.contextId = 'context-a-reopened';
+    reopened.native.leaseVersion = 2;
+    vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+      f.setCurrent(reopened);
+    });
+    vi.mocked(f.host.quarantineChanged).mockImplementationOnce(() => {
+      f.quarantine({ contextId: reopened.native.contextId, leaseVersion: reopened.native.leaseVersion });
+    });
+    if (failAt === 'reprepare') {
+      vi.mocked(f.host.reprepare).mockRejectedValueOnce(new Error('RDC_REPREPARE_OWNER_INVALID'));
+      await expect(f.controller.restore()).rejects.toThrow('RDC_REPREPARE_OWNER_INVALID');
+    } else {
+      vi.mocked(f.host.appendEpoch).mockRejectedValueOnce(new Error('TASK_EXECUTION_REQUIREMENTS: rejected'));
+      await expect(f.controller.restore()).rejects.toThrow('TASK_EXECUTION_REQUIREMENTS');
+      expect(f.receipts.at(-1)).toMatchObject({ event: 'failed', code: 'TASK_EXECUTION_REQUIREMENTS' });
+    }
+    expect(f.host.quarantineChanged).toHaveBeenLastCalledWith(
+      expect.objectContaining({ native: expect.objectContaining({ contextId: 'context-a' }) }),
+      expect.objectContaining({ cause: expect.any(String) }),
+      true,
+    );
+    expect(f.turn.runtimePlan).toBe(initialPlan);
+    expect(f.controller.readiness()).toEqual({
+      state: 'blocked',
+      code: 'RDC_CONTEXT_QUARANTINED',
+      exit: 'agent-recover',
+    });
+  }
+});
+
+it('keeps pending baseline consistent on repeated restore calls and skips epoch when fingerprint is unchanged', async () => {
+  const f = fixture();
+  const { resolver, sessionPath } = createInvestigationHarness('rdc-r1-repeat-', { sessionId: 's' });
+  const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+  f.host.writeReceipt = (receipt) => receipts.write(receipt);
+  f.host.pendingRecord = () => receipts.pending('s', 'p');
+  try {
+    await f.controller.initialize();
+    vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
+      onStopped('context-a');
+      f.setCurrent(null);
+      throw new Error('RDC_OPEN_FAILED: incompatible');
+    });
+    await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+
+    const reopened = point('a', 42);
+    reopened.native.contextId = 'context-a-reopened';
+    reopened.native.leaseVersion = 2;
+    vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+      const pending = receipts.pending('s', 'p')!;
+      f.setCurrent(reopened);
+      const { event: _e, original: _o, ...base } = pending.baseline;
+      receipts.write({
+        ...base,
+        event: 'resolved',
+        operationId: 'recover-op',
+        recordedAt: Date.now(),
+        baseline: pending.ref,
+        observed: reopened,
+      });
+    });
+    vi.mocked(f.host.reprepare).mockImplementationOnce(async (previous) => {
+      const binding = freezeRdcTurnBinding(cli, [], null);
+      const plan = { ...previous.plan } as EffectiveRuntimePlan;
+      bindRdcTurn(plan, binding);
+      return { plan, binding };
+    });
+
+    await expect(f.controller.restore()).resolves.toMatchObject({ changed: true });
+    expect(f.host.appendEpoch).not.toHaveBeenCalled();
+    await expect(f.controller.restore()).resolves.toEqual({ changed: false });
+
+    const pendingAfter = receipts.pending('s', 'p');
+    expect(pendingAfter).not.toBeNull();
+    expect(pendingAfter!.count).toBe(1);
+    expect(pendingAfter!.identities.map((item) => item.contextId)).toEqual(['context-a-reopened']);
+
+    const nextTurn = new TurnHandle({ sessionKey: 's', turnId: 't-next', generation: 2 });
+    nextTurn.runtimePlan = f.turn.runtimePlan;
+    const nextController = new ApprovedCaptureController({
+      sessionId: 's',
+      projectId: 'p',
+      planUri: 'session://plans/p.md',
+      planHash: 'f'.repeat(64),
+      captureScope: {
+        projectId: 'p',
+        deviceId: 'device',
+        comparisonGoal: 'compare',
+        inputs: [
+          { inputId: 'a', fileName: 'a.rdc', contentSha256: 'a'.repeat(64) },
+          { inputId: 'b', fileName: 'b.rdc', contentSha256: 'b'.repeat(64) },
+        ],
+      },
+      turn: nextTurn,
+      host: f.host,
+    });
+    vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+      const pending = receipts.pending('s', 'p')!;
+      const { event: _e, original: _o, ...base } = pending.baseline;
+      receipts.write({
+        ...base,
+        event: 'resolved',
+        operationId: 'next-turn-recover',
+        recordedAt: Date.now(),
+        baseline: pending.ref,
+        observed: reopened,
+      });
+    });
+    await nextController.initialize();
+    expect(receipts.pending('s', 'p')).toMatchObject({ count: 1, baseline: { turnId: 't-next' } });
+  } finally {
+    rmSync(sessionPath, { recursive: true, force: true });
+  }
 });

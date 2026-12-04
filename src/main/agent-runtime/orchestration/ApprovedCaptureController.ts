@@ -93,6 +93,7 @@ export function captureExitFor(code: string): CaptureExit {
 export class ApprovedCaptureController {
   private original: RdcLifecyclePoint | null | undefined;
   private baseline: InvestigationContentRef | null = null;
+  private baselineRecordedAt: number | null = null;
   private lastVerified: RdcLifecyclePoint | null = null;
   private recoveryAdmission: { revision: number; guard: () => void } | null = null;
   /** Set when this turn adopted an earlier turn's unresolved baseline whose lease is quarantined. */
@@ -138,8 +139,11 @@ export class ApprovedCaptureController {
     this.original = await this.input.host.snapshot(this.current().binding, this.input.turn.signal);
     this.lastVerified = this.original;
     this.input.host.prepareReceipts();
+    const recordedAt = Date.now();
+    this.baselineRecordedAt = recordedAt;
     this.baseline = this.input.host.writeReceipt({
       ...this.base(randomUUID()),
+      recordedAt,
       event: 'baseline',
       original: this.original,
     });
@@ -167,6 +171,7 @@ export class ApprovedCaptureController {
   private adoptPendingRecovery(record: NonNullable<ReturnType<ApprovedCaptureHost['pendingRecord']>>): void {
     this.original = record.baseline.original;
     this.baseline = record.ref;
+    this.baselineRecordedAt = record.baseline.recordedAt;
     this.adoptedBaselineTurnId = record.baseline.turnId;
     this.lastVerified = record.latest;
     this.pendingRecovery = true;
@@ -273,6 +278,7 @@ export class ApprovedCaptureController {
     const turnId = this.adoptedBaselineTurnId ?? this.input.turn.turnId;
     this.input.host.writeReceipt({
       ...this.base(randomUUID()),
+      recordedAt: Math.max(Date.now(), this.baselineRecordedAt ?? 0),
       turnId,
       event: 'resolved',
       baseline: this.baseline,
@@ -385,31 +391,71 @@ export class ApprovedCaptureController {
   /**
    * A failed switch can close the entry replay before the destination fails, leaving no replay to verify or move.
    * The host's session recovery, the same one Capture runs, restores this turn's signed entry under the turn's lock
-   * and resolves its chain; the turn then signs the restored entry as its new baseline, as `initialize` does.
+   * and resolves its chain; the turn then signs a transition receipt for its runtime epoch before signing a new
+   * baseline. Any mid-flight failure quarantines the owning lease so readiness never reports ready on half-state.
    */
   private async restoreAfterFailedSwitch(
     signal?: AbortSignal,
   ): Promise<{ changed: true; receipt: InvestigationContentRef }> {
     const previous = this.current();
-    await this.input.host.recoverSession();
-    const next = await this.input.host.reprepare(previous, signal);
-    const restored = await this.input.host.snapshot(next.binding, signal);
-    if (!samePosition(restored, this.original!))
-      throw new AppError('RDC_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
-    this.input.host.prepareReceipts();
-    const recordedAt = Date.now();
-    const receipt = this.input.host.writeReceipt({
-      ...this.base(randomUUID()),
-      recordedAt,
-      event: 'baseline',
-      original: restored,
-    });
-    await this.adoptEpoch(previous, next, receipt, recordedAt);
-    this.original = restored;
-    this.baseline = receipt;
-    this.lastVerified = restored;
-    this.lastFailure = null;
-    return { changed: true, receipt };
+    const from = this.lastVerified;
+    let base: ReturnType<ApprovedCaptureController['base']> | undefined;
+    let intent: InvestigationContentRef | undefined;
+    try {
+      await this.input.host.recoverSession();
+      const next = await this.input.host.reprepare(previous, signal);
+      const restored = await this.input.host.snapshot(next.binding, signal);
+      if (!samePosition(restored, this.original!))
+        throw new AppError('RDC_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
+      this.input.host.prepareReceipts();
+      base = this.base(randomUUID());
+      intent = this.input.host.writeReceipt({
+        ...base,
+        event: 'intent',
+        original: this.original!,
+        from: null,
+        destination: this.original ? destinationOf(this.original) : null,
+      });
+      const transitionAt = Date.now();
+      const receipt = this.input.host.writeReceipt({
+        ...base,
+        recordedAt: transitionAt,
+        event: 'transition',
+        intent,
+        from: null,
+        to: restored,
+        previousFingerprint: previous.plan.fingerprint,
+        runtimeFingerprint: next.plan.fingerprint,
+        restored: true,
+      });
+      if (previous.plan.fingerprint !== next.plan.fingerprint) {
+        await this.adoptEpoch(previous, next, receipt, transitionAt);
+      } else {
+        this.input.turn.runtimePlan = next.plan;
+      }
+      const baselineAt = Math.max(Date.now(), transitionAt + 1);
+      const baselineReceipt = this.input.host.writeReceipt({
+        ...this.base(randomUUID()),
+        recordedAt: baselineAt,
+        event: 'baseline',
+        original: restored,
+      });
+      this.original = restored;
+      this.baseline = baselineReceipt;
+      this.baselineRecordedAt = baselineAt;
+      this.lastVerified = restored;
+      this.lastFailure = null;
+      return { changed: true, receipt };
+    } catch (error) {
+      if (intent && base) {
+        this.fail(intent, base, from, error, true);
+      } else {
+        const message = error instanceof Error ? error.message : String(error);
+        const cause = /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED';
+        this.input.host.quarantineChanged(from, { cause, reason: message }, true);
+      }
+      throw error;
+    }
   }
 
   /** A changed replay continues under the re-prepared plan; the receipt is the signed fact that changed it. */
