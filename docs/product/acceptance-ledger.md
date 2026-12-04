@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-05：长任务恢复与上下文修复（R1–R9）Android 实机复测
+
+- 提交：`b68ab6c8`
+- 证据：本地：`pnpm run start:agent-browser`
+- 在隔离 userData 副本中打开 D:\Projects\agentTest\rdc，连接实机 RMX3551，选用 GPT-6.1 Terra（medium）与自动审查；首轮 General 运行 43m54s（172 次请求，达 `54%` / `272,264` token 无提前压缩，第 173 次遇上游 `fetch failed` 中断），续跑一轮 25m15s 正常收尾。
+- 实机验证：横幅“恢复原位置”将 HairBlack_Mobile.rdc 从事件 2065 恢复至 2653；尝试打开不兼容的 WhiteHair.rdc（Adreno 650 vs 730 内存类型不兼容）失败后，`capture_restore` 恢复主抓取事件 2653（0 个活跃替换）并继续完成 `%732` 单项 `RelaxedPrecision` A-B-A 实测、`4/4` 任务与多轮 Verifier 独立复审；收尾复核准确拒绝 `partial` 并保持计划开放（列出 2 项外部缺口）。
+- 末轮上下文达 `321,976 / 500,000`（`64%`，236 条消息，累计输入 `13.6M` tokens，末轮缓存命中 `100%`、累计 `98%`），未再于 ~54% 提前压缩；另在隔离目录下以 `gpt-6.1-terra`（medium）实测生产压缩链路（`16,918 → 5,857` tokens、8 条消息），`HostFacts`（Capture / 4 Tasks / 2 Tool failures）完整直注、保留 `21.18%` 原子尾部（`#11` + 最近 3 组工具对）、4 类合成测试密钥零泄露。人工介入：批准计划、如实回答 `ask_user`、点击“恢复原位置”并发送续跑提示（未泄露知识库根因）。
+
 ## 2026-12-04：BlackHair 长调查最终验收
 
 - 提交：`6b1c7098`
