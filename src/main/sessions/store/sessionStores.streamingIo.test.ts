@@ -45,7 +45,6 @@ vi.mock('../../runtime/AppPathService', () => {
       getProjectRdcPaths: (projectRoot: string) => ({
         projectRoot,
         projectRdcRoot: path.join(projectRoot, '.rdc-agent'),
-        projectMetadataPath: path.join(projectRoot, '.rdc-agent', 'project.yaml'),
         gitignorePath: path.join(projectRoot, '.rdc-agent', '.gitignore'),
         agentsPath: path.join(projectRoot, '.rdc-agent', 'agents'),
         skillsPath: path.join(projectRoot, '.rdc-agent', 'skills'),
@@ -61,7 +60,6 @@ vi.mock('../../runtime/AppPathService', () => {
         const projectPaths = {
           projectRoot,
           projectRdcRoot: path.join(projectRoot, '.rdc-agent'),
-          projectMetadataPath: path.join(projectRoot, '.rdc-agent', 'project.yaml'),
           gitignorePath: path.join(projectRoot, '.rdc-agent', '.gitignore'),
           agentsPath: path.join(projectRoot, '.rdc-agent', 'agents'),
           skillsPath: path.join(projectRoot, '.rdc-agent', 'skills'),

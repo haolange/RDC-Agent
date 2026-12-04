@@ -76,14 +76,9 @@ describe('project input file watching', () => {
     vi.useRealTimers();
   });
 
-  it('settles after reconciliation writes metadata and Windows reports its parent directory', async () => {
+  it('settles after replay-lock writes and Windows reports its parent directory', async () => {
     mocks.refresh.mockImplementation(async () => {
-      for (const filename of [
-        '.rdc-agent',
-        '.rdc-agent/project.yaml',
-        '.rdc-agent/replay.lock',
-        '.rdc-agent/.replay-lock.pending',
-      ]) {
+      for (const filename of ['.rdc-agent', '.rdc-agent/replay.lock', '.rdc-agent/.replay-lock.pending']) {
         mocks.changed!('change', filename);
       }
       return [];

@@ -19232,7 +19232,6 @@
    "projectPaths": {
     "projectRoot": "/visual-diff/visual-diff-project",
     "projectRdcRoot": "/visual-diff/visual-diff-project/.rdc-agent",
-    "projectMetadataPath": "/visual-diff/visual-diff-project/.rdc-agent/project.yaml",
     "gitignorePath": "/visual-diff/visual-diff-project/.rdc-agent/.gitignore",
     "agentsPath": "/visual-diff/visual-diff-project/.rdc-agent/agents",
     "skillsPath": "/visual-diff/visual-diff-project/.rdc-agent/skills",

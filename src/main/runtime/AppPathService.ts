@@ -22,7 +22,6 @@ export interface UserRdcPaths {
 export interface ProjectRdcPaths {
   projectRoot: string;
   projectRdcRoot: string;
-  projectMetadataPath: string;
   gitignorePath: string;
   agentsPath: string;
   skillsPath: string;
@@ -158,7 +157,6 @@ export class AppPathService {
     return {
       projectRoot: resolvedProjectRoot,
       projectRdcRoot,
-      projectMetadataPath: path.join(projectRdcRoot, 'project.yaml'),
       gitignorePath: path.join(projectRdcRoot, '.gitignore'),
       agentsPath: path.join(projectRdcRoot, 'agents'),
       skillsPath: path.join(projectRdcRoot, 'skills'),
