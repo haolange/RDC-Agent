@@ -301,14 +301,20 @@ it('shows why a delegation was refused before its child received the task, not a
   const failedRow = {
     ...row,
     status: 'error' as const,
-    resultPreview: 'ARTIFACT_IMAGE_RECEIPT_MISSING: cite the read',
+    resultPreview: JSON.stringify({
+      ok: false,
+      data: {
+        content: [{ type: 'text', text: 'cite the read' }],
+        details: { errorCode: 'ARTIFACT_IMAGE_RECEIPT_MISSING' },
+      },
+    }),
   };
   try {
     const opened = new DOMParser().parseFromString(
       renderToStaticMarkup(inWorkProcess({ row: failedRow, sessionId: 's1' })),
       'text/html',
     );
-    expect(opened.querySelector('.ui-inline-error-message')?.textContent).toBe('chat.subagentFailedSummary');
+    expect(opened.querySelector('.ui-inline-error-message')?.textContent).toBe('errors.ARTIFACT_IMAGE_RECEIPT_MISSING');
     expect(opened.body.textContent).not.toContain('chat.subagentContentUnavailable');
   } finally {
     state.taskRefused = false;

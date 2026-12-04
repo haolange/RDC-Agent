@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../i18n';
 import { InlineError } from '../../ui/InlineError';
+import { humanizeError } from '../../i18n/humanizeError';
 import { Skeleton } from '../../ui/Skeleton';
 import { useSettingsNavigationStore } from '../../stores/settingsNavigationStore';
 import { PlainButton } from '../../ui/PlainButton';
@@ -10,9 +11,9 @@ import { SubagentCallDetails } from './SubagentCallDetails';
 import { DelegatedToolReceipt } from './DelegatedToolReceipt';
 import { DelegationBody } from './DelegationBody';
 import { WorkDisclosure } from './WorkDisclosure';
+import { subagentResultErrorCode, type SubagentWorkRow } from './subagentRowModel';
 import type { useSubagentDisclosure } from './useSubagentDisclosure';
 import type { SubagentRowState } from './useSubagentRow';
-import type { SubagentWorkRow } from './subagentRowModel';
 import type { WorkProcessRow } from './workProcessTypes';
 
 /** An opened delegation: its task, then its work process, final reply and call details as separate disclosures. */
@@ -100,7 +101,9 @@ export function SubagentRowBody({
       ) : null}
       {/* A delegation refused before the child received its task shows why; one that started shows its process. */}
       {!headerLoading && !header?.taskAvailable && status === 'failed' && row.resultPreview ? (
-        <InlineError detail={row.resultPreview}>{t('chat.subagentFailedSummary')}</InlineError>
+        <InlineError detail={row.resultPreview}>
+          {humanizeError(subagentResultErrorCode(row), t, 'chat.subagentFailedSummary')}
+        </InlineError>
       ) : null}
       <div className="work-process-subagent-task" aria-label={t('chat.subagentTask')}>
         {headerLoading ? (

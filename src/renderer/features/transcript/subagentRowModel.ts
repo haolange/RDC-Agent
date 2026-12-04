@@ -1,3 +1,4 @@
+import { parsePreview, readNestedString } from './workProcessContentText';
 import type { DelegationTraceHeader } from '@shared/types/delegationTrace';
 import type { ConversationWorkTrace } from '@shared/types/conversation';
 import type { TranslationKey } from '../../i18n/messages';
@@ -50,4 +51,15 @@ const STATUS_LABEL_KEYS: Partial<Record<string, TranslationKey>> = {
 /** The status word on the card header; a running delegation says what a running row says. */
 export function subagentStatusLabelKey(status: string): TranslationKey | null {
   return STATUS_LABEL_KEYS[status] ?? null;
+}
+
+/** The code a delegation result names, such as a source reference the runtime refused before the child started. */
+export function subagentResultErrorCode(row: SubagentWorkRow): string {
+  const preview = parsePreview(row.resultPreview);
+  if (!preview || typeof preview !== 'object') return '';
+  const record = preview as Record<string, unknown>;
+  return (
+    readNestedString(record, ['data', 'details', 'errorCode']) ||
+    readNestedString(record, ['error', 'details', 'errorCode'])
+  );
 }
