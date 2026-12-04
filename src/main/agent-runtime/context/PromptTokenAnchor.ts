@@ -31,6 +31,8 @@ interface LastTransformState {
   convertedCount: number;
 }
 
+const PREFIX_HISTORY_MAX = 64;
+
 /**
  * Anchors prompt token prediction directly to the provider's latest reported `inputTokens`
  * for the active durable window, adding only local estimates for appended tail messages,
@@ -40,6 +42,7 @@ export class PromptTokenAnchor {
   private anchor: AnchoredWindowState | undefined;
   private pendingRequest: PendingAnchoredRequest | undefined;
   private lastTransform: LastTransformState | undefined;
+  private readonly prefixHistory: AnchoredWindowState[] = [];
   private readonly messageHashes = new WeakMap<AgentMessage, string>();
 
   constructor(private readonly deps: PromptTokenAnchorDeps) {}
@@ -52,15 +55,14 @@ export class PromptTokenAnchor {
     return computed;
   }
 
-  private matchesAnchor(window: readonly AgentMessage[]): boolean {
-    const anchor = this.anchor;
-    if (!anchor || window.length < anchor.window.length) return false;
-    for (let i = 0; i < anchor.window.length; i += 1) {
+  private matchesPrefix(window: readonly AgentMessage[], observed: AnchoredWindowState): boolean {
+    if (window.length < observed.window.length) return false;
+    for (let i = 0; i < observed.window.length; i += 1) {
       const current = window[i];
-      const expected = anchor.window[i];
+      const expected = observed.window[i];
       if (!current || !expected) return false;
       if (current === expected) continue;
-      if (this.hashMessage(current) !== anchor.messageHashes[i]) return false;
+      if (this.hashMessage(current) !== observed.messageHashes[i]) return false;
     }
     return true;
   }
@@ -72,7 +74,7 @@ export class PromptTokenAnchor {
 
   /** Whether the anchor currently matches the leading prefix of `window`. */
   isAnchoredTo(window: readonly AgentMessage[]): boolean {
-    return this.matchesAnchor(window);
+    return this.anchor !== undefined && this.matchesPrefix(window, this.anchor);
   }
 
   /**
@@ -81,7 +83,7 @@ export class PromptTokenAnchor {
    */
   predictWindowPromptTokens(window: AgentMessage[]): number {
     const anchor = this.anchor;
-    if (anchor && this.matchesAnchor(window)) {
+    if (anchor && this.matchesPrefix(window, anchor)) {
       const tail = window.slice(anchor.window.length);
       const tailTokens = tail.length > 0 ? this.deps.estimateMessages(tail) : 0;
       const overheadDelta = this.deps.estimateOverhead() - anchor.overheadAtAnchor;
@@ -89,6 +91,37 @@ export class PromptTokenAnchor {
     }
     const messagesTokens = window.length > 0 ? this.deps.estimateMessages(window) : 0;
     return this.deps.estimateOverhead() + messagesTokens;
+  }
+
+  /**
+   * Estimates tokens occupied by `window.slice(startIndex)` using provider-observed request boundaries
+   * when available, falling back to local estimation when no observed prefix covers `startIndex`.
+   */
+  estimateTailTokens(window: AgentMessage[], startIndex: number): number {
+    if (startIndex <= 0) return window.length > 0 ? this.deps.estimateMessages(window) : 0;
+    if (startIndex >= window.length) return 0;
+    const localTail = (): number => {
+      const tail = window.slice(startIndex);
+      return tail.length > 0 ? this.deps.estimateMessages(tail) : 0;
+    };
+    const anchor = this.anchor;
+    if (!anchor || !this.matchesPrefix(window, anchor)) return localTail();
+    let best: AnchoredWindowState | undefined;
+    for (let i = this.prefixHistory.length - 1; i >= 0; i -= 1) {
+      const candidate = this.prefixHistory[i];
+      if (!candidate || candidate.window.length > startIndex) continue;
+      if (this.matchesPrefix(window, candidate)) {
+        best = candidate;
+        break;
+      }
+    }
+    if (!best) return localTail();
+    const total = this.predictWindowPromptTokens(window);
+    const gap = window.slice(best.window.length, startIndex);
+    const gapTokens = gap.length > 0 ? this.deps.estimateMessages(gap) : 0;
+    const overheadDelta = this.deps.estimateOverhead() - best.overheadAtAnchor;
+    const prefixAtStart = Math.max(0, best.durableInputTokens + overheadDelta + gapTokens);
+    return Math.max(0, total - prefixAtStart);
   }
 
   /** Records the durable window produced by `transformContext` and its post-`convertToLlm` message count. */
@@ -140,11 +173,19 @@ export class PromptTokenAnchor {
     this.pendingRequest = undefined;
     if (!Number.isFinite(reportedInputTokens) || reportedInputTokens <= 0) return;
     const durableInputTokens = Math.max(0, reportedInputTokens - pending.ephemeralTokens);
-    this.anchor = {
+    const nextAnchor: AnchoredWindowState = {
       window: pending.window,
       messageHashes: pending.window.map((message) => this.hashMessage(message)),
       durableInputTokens,
       overheadAtAnchor: pending.overhead,
     };
+    this.anchor = nextAnchor;
+    const lastPrefix = this.prefixHistory.at(-1);
+    if (lastPrefix && lastPrefix.window.length === nextAnchor.window.length) {
+      this.prefixHistory[this.prefixHistory.length - 1] = nextAnchor;
+    } else {
+      this.prefixHistory.push(nextAnchor);
+      if (this.prefixHistory.length > PREFIX_HISTORY_MAX) this.prefixHistory.shift();
+    }
   }
 }

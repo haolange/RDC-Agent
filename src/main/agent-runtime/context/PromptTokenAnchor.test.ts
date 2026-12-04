@@ -180,4 +180,28 @@ describe('PromptTokenAnchor', () => {
 
     throw new Error('Expected compaction to trigger once anchored prompt approached threshold');
   });
+
+  it('computes tail size from provider prefix deltas at observed step boundaries and falls back otherwise', () => {
+    const anchor = new PromptTokenAnchor({
+      estimateMessages: (msgs) => msgs.length * 3_000, // 3x inflated locally
+      estimateLlmMessages: (msgs) => msgs.length * 3_000,
+      convertToLlm: convertAgentMessagesToLlm,
+      estimateOverhead: () => 3_000,
+    });
+
+    const step1: AgentMessage[] = [user('u0'), assistant('a1')];
+    anchor.recordTransformResult(step1);
+    anchor.recordCommittedRequest('r1', convertAgentMessagesToLlm(step1));
+    anchor.observeResponseUsage('r1', 3_000); // actual prompt at index 2 = 3,000
+
+    const step2: AgentMessage[] = [...step1, assistant('a2'), assistant('a3')];
+    anchor.recordTransformResult(step2);
+    anchor.recordCommittedRequest('r2', convertAgentMessagesToLlm(step2));
+    anchor.observeResponseUsage('r2', 5_000); // actual prompt at index 4 = 5,000 -> [a2, a3] is 2,000 real tokens
+
+    // Observed split boundary at index 2 uses provider delta: 5,000 - 3,000 = 2,000 (not 6,000 local)!
+    expect(anchor.estimateTailTokens(step2, 2)).toBe(2_000);
+    // Unobserved split index before earliest observed boundary falls back to local estimation: 3 * 3,000 = 9,000.
+    expect(anchor.estimateTailTokens(step2, 1)).toBe(9_000);
+  });
 });

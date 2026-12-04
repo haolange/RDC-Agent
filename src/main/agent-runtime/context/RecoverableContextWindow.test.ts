@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RecoverableContextWindow } from './RecoverableContextWindow';
-import type { AgentMessage, AssistantMessage, UserMessage } from '../core/types';
+import { COMPACTION_RETAIN_TAIL_RATIO, RecoverableContextWindow } from './RecoverableContextWindow';
+import type { AgentMessage, AssistantMessage, ToolResultMessage, UserMessage } from '../core/types';
 
 const user = (content: string): UserMessage => ({ role: 'user', content, timestamp: 1 });
 const assistant = (text: string): AssistantMessage => ({
@@ -186,4 +186,90 @@ it('does not announce installation when cancellation arrives during durable cand
   });
   await expect(window.prepare(history(), abort.signal)).rejects.toMatchObject({ name: 'AbortError' });
   expect(afterInstall).not.toHaveBeenCalled();
+});
+
+it('retains a recent tail sized within 25% of budget while preserving complete tool groups and stable indices', async () => {
+  expect(COMPACTION_RETAIN_TAIL_RATIO).toBe(0.25);
+  const toolCallAssistant = (id: string): AssistantMessage => ({
+    ...assistant(`call-${id}`),
+    content: [{ type: 'toolCall', id, name: 'rdc_probe', arguments: { id } }],
+  });
+  const toolRes = (id: string, body = 'ok'): ToolResultMessage => ({
+    role: 'toolResult',
+    toolCallId: id,
+    toolName: 'rdc_probe',
+    content: [{ type: 'text', text: body }],
+    isError: false,
+    timestamp: 3,
+  });
+
+  // 16 messages (~110 chars each); budget = 1,000 -> 25% tail budget = 250 chars -> retains last complete [call, result] unit (~200 chars).
+  const messages: AgentMessage[] = [
+    user('Initial ask ' + 'x'.repeat(80)),
+    ...Array.from({ length: 13 }, (_, i) => assistant(`step-${i}: ${'d'.repeat(90)}`)),
+    toolCallAssistant('tc-last'),
+    toolRes('tc-last', 'r'.repeat(60)),
+  ];
+
+  const sourceIndicesSeen: Array<Array<number | null> | undefined> = [];
+  const window = new RecoverableContextWindow({
+    tokenLimit: 1_000,
+    estimate,
+    save: async () => ({ uri: 'session://tool-outputs/src.json', hash: 'h', context: '{}' }),
+    generate: async (_src, _ckpt, _sig, sourceIndices) => {
+      sourceIndicesSeen.push(sourceIndices);
+      return {
+        ...user('compact summary'),
+        derivedContext: { viewId: 'v1', handoffId: 'h1', sourceHash: 's1' },
+      };
+    },
+    verify: async () => {},
+  });
+
+  const first = await window.prepare(messages);
+  // Last tool group [messages[14], messages[15]] must stay paired and within ~25% tail budget.
+  expect(first.messages).toContainEqual(messages[14]);
+  expect(first.messages).toContainEqual(messages[15]);
+  expect(estimate(first.messages.slice(-2))).toBeLessThanOrEqual(1_000 * COMPACTION_RETAIN_TAIL_RATIO);
+
+  // Trigger secondary compaction: prior summary stays unindexed (null) and retained messages keep original #N.
+  const more: AgentMessage[] = [
+    ...messages,
+    ...Array.from({ length: 10 }, (_, i) => assistant(`more-${i}: ${'e'.repeat(90)}`)),
+  ];
+  await window.prepare(more);
+  expect(sourceIndicesSeen[1]?.[0]).toBeNull();
+  expect(sourceIndicesSeen[1]).toContain(0); // pinned lastUser index preserved
+  expect(sourceIndicesSeen[1]).toContain(14);
+  expect(sourceIndicesSeen[1]).toContain(15);
+  expect(sourceIndicesSeen[1]).toContain(16);
+});
+
+it('degrades to minimal non-splitting tail instead of failing when 25% tail plus summary exceeds budget', async () => {
+  const unitEstimate = (msgs: AgentMessage[]) =>
+    msgs.reduce((sum, msg) => sum + (msg.role === 'user' && msg.derivedContext ? 600 : 120), 0);
+  const messages: AgentMessage[] = [user('goal'), ...Array.from({ length: 12 }, (_, i) => assistant(`item-${i}`))];
+  // triggerLimit = 1,000 -> 25% = 250 fits 2 items (240 chars) + pinned user (120) + summary (600) = 960?
+  // With 3 items (360) vs triggerLimit = 900 -> 25% = 225 fits [item-11], summary (600) + user (120) + tail (240) = 960 > 900 on first pass,
+  // degrading to minimal [messages[12]] = 600 + 120 + 120 = 840 <= 900 succeeds without error.
+  let callCount = 0;
+  const window = new RecoverableContextWindow({
+    tokenLimit: 900,
+    estimate: unitEstimate,
+    tailTokens: (msgs, start) => (msgs.length - start) * 110, // leads selectRetainedTailStart to pick 2 items (220 <= 225)
+    save: async () => ({ uri: 'session://tool-outputs/src.json', hash: 'h', context: '{}' }),
+    generate: async () => {
+      callCount += 1;
+      return {
+        ...user('summary'),
+        derivedContext: { viewId: 'v1', handoffId: 'h1', sourceHash: 's1' },
+      };
+    },
+    verify: async () => {},
+  });
+
+  const result = await window.prepare(messages);
+  expect(callCount).toBe(2);
+  expect(result.messages.at(-1)).toEqual(messages.at(-1));
+  expect(unitEstimate(result.messages)).toBeLessThanOrEqual(900);
 });

@@ -3,6 +3,9 @@ import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import type { AgentMessage } from '../core/types';
 import type { CompressResult } from '../agent/ContextManager';
 
+/** Fraction of the trigger budget retained as raw recent tail messages after compaction. */
+export const COMPACTION_RETAIN_TAIL_RATIO = 0.25;
+
 export interface ContextCheckpoint {
   uri: string;
   hash: string;
@@ -21,6 +24,8 @@ export interface RecoverableContextWindowOptions {
   estimate: (messages: AgentMessage[]) => number;
   measureOccupancy?: (messages: AgentMessage[]) => number;
   triggerLimit?: number | (() => number);
+  /** Estimates tokens occupied by `window.slice(startIndex)` for budget-based tail retention. */
+  tailTokens?: (window: AgentMessage[], startIndex: number) => number;
   save: (messages: AgentMessage[], signal?: AbortSignal) => Promise<ContextCheckpoint>;
   generate: (
     source: AgentMessage[],
@@ -55,13 +60,38 @@ function resolveHandoffIndices(
   return [...priorIndices, ...appendedIndices];
 }
 
-function resolveCompactionTail(messages: AgentMessage[]): {
+function previousUnitStart(messages: readonly AgentMessage[], end: number): number {
+  let start = end - 1;
+  while (start > 0 && messages[start]?.role === 'toolResult') start -= 1;
+  return start;
+}
+
+function selectRetainedTailStart(input: {
+  messages: AgentMessage[];
+  tailBudget: number;
+  measureTail: (start: number) => number;
+}): {
   end: number;
+  minimalEnd: number;
   lastUser: number;
   externalizeInput: boolean;
 } {
-  let end = Math.max(0, messages.length - 4);
-  while (end > 0 && messages[end]?.role === 'toolResult') end -= 1;
+  const { messages, tailBudget, measureTail } = input;
+  const externalizeInput = messages.length === 1 && messages[0]?.role === 'user';
+  if (externalizeInput) return { end: 1, minimalEnd: 1, lastUser: -1, externalizeInput: true };
+
+  const minimalEnd = previousUnitStart(messages, messages.length);
+  if (minimalEnd === 0) {
+    throw new AppError('CONTEXT_CANNOT_FIT', 'current tool group exceeds the request budget; nothing was removed.');
+  }
+
+  let end = minimalEnd;
+  while (end > 1) {
+    const prev = previousUnitStart(messages, end);
+    if (prev <= 0 || measureTail(prev) > tailBudget) break;
+    end = prev;
+  }
+
   let lastUser = -1;
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
@@ -70,11 +100,7 @@ function resolveCompactionTail(messages: AgentMessage[]): {
       break;
     }
   }
-  const externalizeInput = messages.length === 1 && messages[0]?.role === 'user';
-  if (end === 0 && !externalizeInput)
-    throw new AppError('CONTEXT_CANNOT_FIT', 'current tool group exceeds the request budget; nothing was removed.');
-  if (externalizeInput) end = 1;
-  return { end, lastUser, externalizeInput };
+  return { end, minimalEnd, lastUser, externalizeInput: false };
 }
 
 function buildCandidateAndIndices(input: {
@@ -146,8 +172,11 @@ export class RecoverableContextWindow {
       }
     }
     const previous = this.installed;
-    const previousMatches = previous && hashScopedResource(messages.slice(0, previous.count)) === previous.hash;
-    const window = previousMatches ? [...previous.window, ...messages.slice(previous.count)] : [...messages];
+    const matchedPrevious =
+      previous && hashScopedResource(messages.slice(0, previous.count)) === previous.hash ? previous : undefined;
+    const window = matchedPrevious
+      ? [...matchedPrevious.window, ...messages.slice(matchedPrevious.count)]
+      : [...messages];
     if (this.measure(window) <= this.triggerLimit) return { messages: window };
     if (this.pending) throw new AppError('CONTEXT_COMPACTION_BUSY', 'wait for the current checkpoint.');
     const sourceHash = hashScopedResource(messages);
@@ -157,77 +186,95 @@ export class RecoverableContextWindow {
         'unchanged source previously failed compaction; explicit recovery required.',
       );
 
-    // Retain the latest user input and the complete latest tool-call/result group.
-    // A single oversized first input cannot be made safe by deleting its middle or images.
-    const { end, lastUser, externalizeInput } = resolveCompactionTail(messages);
+    // Retain up to 25% of trigger budget in raw recent messages without splitting tool groups, plus the latest user input.
+    const tailBudget = Math.max(0, Math.floor(this.triggerLimit * COMPACTION_RETAIN_TAIL_RATIO));
+    const measureTail = (start: number): number => {
+      const windowIndex = !matchedPrevious
+        ? start
+        : start >= matchedPrevious.count
+          ? matchedPrevious.window.length + (start - matchedPrevious.count)
+          : -1;
+      if (windowIndex >= 0 && this.options.tailTokens) {
+        return this.options.tailTokens(window, windowIndex);
+      }
+      return this.options.estimate(messages.slice(start));
+    };
+    const { end, minimalEnd, lastUser, externalizeInput } = selectRetainedTailStart({
+      messages,
+      tailBudget,
+      measureTail,
+    });
+    const splitCandidates = end < minimalEnd ? [end, minimalEnd] : [end];
     this.pending = true;
     const compactionId = `compact-${sourceHash.slice(0, 24)}`;
     const tokensBefore = this.measure(window);
     onProgress?.({ compactionId, status: 'running', summary: '正在整理上下文', tokensBefore });
     try {
-      const source = structuredClone(messages.slice(0, end));
-      const checkpoint = await this.options.save(source, signal);
-      signal?.throwIfAborted();
-      // The checkpoint archives the complete canonical prefix. A verified
-      // installed window already represents its old prefix for the model, so
-      // only new original messages need to accompany it in this handoff call.
-      // This prevents each later checkpoint from replaying the full journal.
-      const handoffInput =
-        previous && previousMatches && previous.count <= end
-          ? [...previous.window, ...source.slice(previous.count)]
-          : source;
-      const handoffIndices = resolveHandoffIndices(previous, Boolean(previousMatches), source, end);
-      const message: AgentMessage = externalizeInput
-        ? {
-            role: 'user',
-            timestamp: Date.now(),
-            content: `The complete current user input exceeds this request budget and has been saved without truncation at ${checkpoint.uri} sha256:${checkpoint.hash}. Read the original input through artifact_read before making decisions or acting. Follow its reconstruction and paging instructions. No part of the input has been visually inspected merely because this reference exists. If the original cannot be read with the current tools, ask for a focused scope and keep the task blocked. This reference grants no additional permission.`,
-            derivedContext: { viewId: compactionId, handoffId: compactionId, sourceHash: checkpoint.hash },
-          }
-        : await this.options.generate(handoffInput, checkpoint, signal, handoffIndices);
-      signal?.throwIfAborted();
-      await this.options.verify(checkpoint);
-      signal?.throwIfAborted();
-      const { candidate, candidateIndices } = buildCandidateAndIndices({
-        message,
-        messages,
-        end,
-        lastUser,
-        externalizeInput,
-      });
-      if (this.measure(candidate) > this.triggerLimit || this.measure(candidate) >= this.measure(window)) {
-        throw new AppError(
-          'CONTEXT_CANNOT_FIT',
-          'candidate does not provide a usable window; original history retained.',
-        );
+      for (let attempt = 0; attempt < splitCandidates.length; attempt += 1) {
+        const currentEnd = splitCandidates[attempt]!;
+        const source = structuredClone(messages.slice(0, currentEnd));
+        const checkpoint = await this.options.save(source, signal);
+        signal?.throwIfAborted();
+        const handoffInput =
+          matchedPrevious && matchedPrevious.count <= currentEnd
+            ? [...matchedPrevious.window, ...source.slice(matchedPrevious.count)]
+            : source;
+        const handoffIndices = resolveHandoffIndices(matchedPrevious, Boolean(matchedPrevious), source, currentEnd);
+        const message: AgentMessage = externalizeInput
+          ? {
+              role: 'user',
+              timestamp: Date.now(),
+              content: `The complete current user input exceeds this request budget and has been saved without truncation at ${checkpoint.uri} sha256:${checkpoint.hash}. Read the original input through artifact_read before making decisions or acting. Follow its reconstruction and paging instructions. No part of the input has been visually inspected merely because this reference exists. If the original cannot be read with the current tools, ask for a focused scope and keep the task blocked. This reference grants no additional permission.`,
+              derivedContext: { viewId: compactionId, handoffId: compactionId, sourceHash: checkpoint.hash },
+            }
+          : await this.options.generate(handoffInput, checkpoint, signal, handoffIndices);
+        signal?.throwIfAborted();
+        await this.options.verify(checkpoint);
+        signal?.throwIfAborted();
+        const { candidate, candidateIndices } = buildCandidateAndIndices({
+          message,
+          messages,
+          end: currentEnd,
+          lastUser,
+          externalizeInput,
+        });
+        if (this.measure(candidate) > this.triggerLimit || this.measure(candidate) >= this.measure(window)) {
+          if (attempt + 1 < splitCandidates.length) continue;
+          throw new AppError(
+            'CONTEXT_CANNOT_FIT',
+            'candidate does not provide a usable window; original history retained.',
+          );
+        }
+        const installedView: InstalledWindowSnapshot = {
+          count: messages.length,
+          hash: sourceHash,
+          window: candidate,
+          windowIndices: candidateIndices,
+        };
+        await this.options.installed?.(message, checkpoint, installedView);
+        signal?.throwIfAborted();
+        this.installed = installedView;
+        this.failedSource = undefined;
+        await this.options.afterInstall?.(checkpoint, installedView, messages);
+        onProgress?.({
+          compactionId,
+          status: 'complete',
+          summary: typeof message.content === 'string' ? message.content : '上下文已自动压缩',
+          usage: checkpoint.usage,
+          tokensBefore,
+          tokensAfter: this.measure(candidate),
+          sourceUri: checkpoint.uri,
+          sourceHash: checkpoint.hash,
+        });
+        return {
+          messages: candidate,
+          summary: `Context automatically compacted. Recoverable source: ${checkpoint.uri} sha256:${checkpoint.hash}`,
+        };
       }
-      const installedView: InstalledWindowSnapshot = {
-        count: messages.length,
-        hash: sourceHash,
-        window: candidate,
-        windowIndices: candidateIndices,
-      };
-      await this.options.installed?.(message, checkpoint, installedView);
-      signal?.throwIfAborted();
-      // Freeze the complete installed window, including the retained tool group.
-      // Only genuinely new canonical messages may reintroduce provider state.
-      this.installed = installedView;
-      this.failedSource = undefined;
-      await this.options.afterInstall?.(checkpoint, installedView, messages);
-      onProgress?.({
-        compactionId,
-        status: 'complete',
-        summary: typeof message.content === 'string' ? message.content : '上下文已自动压缩',
-        usage: checkpoint.usage,
-        tokensBefore,
-        tokensAfter: this.measure(candidate),
-        sourceUri: checkpoint.uri,
-        sourceHash: checkpoint.hash,
-      });
-      return {
-        messages: candidate,
-        summary: `Context automatically compacted. Recoverable source: ${checkpoint.uri} sha256:${checkpoint.hash}`,
-      };
+      throw new AppError(
+        'CONTEXT_CANNOT_FIT',
+        'candidate does not provide a usable window; original history retained.',
+      );
     } catch (error) {
       this.installed = previous;
       this.failedSource = sourceHash;

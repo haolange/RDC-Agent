@@ -181,7 +181,7 @@ it('keeps large retained vision bytes in verified sidecars and restores the exac
       model: { modelId: 'model' } as never,
       plan: ROUTE_PLAN,
       credentialHandle: 'opaque',
-      tokenLimit: 650,
+      tokenLimit: 900,
       estimate: (values) =>
         values.reduce(
           (count, message) => count + (Array.isArray(message.content) ? 100 : String(message.content).length),
@@ -563,7 +563,7 @@ it('rejects an installed view of this route that is not the record this module w
       model: { modelId: 'model' } as never,
       plan: ROUTE_PLAN,
       credentialHandle: 'opaque',
-      tokenLimit: 650,
+      tokenLimit: 900,
       estimate: (values) => values.length,
     });
     mocks.journal.mockImplementation((_session, select) => [{ executionIdentity: ROUTE_IDENTITY }].filter(select));

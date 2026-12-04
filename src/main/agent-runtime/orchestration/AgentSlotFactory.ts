@@ -191,6 +191,49 @@ function recordSlotResponse(input: {
   );
 }
 
+function createSlotContextRuntime(input: {
+  executionScopeId: string;
+  providerId: string;
+  modelId: string;
+  requestPlan: StreamOptions['requestPlan'];
+  credentialHandle?: string;
+  requestCompactionThreshold: number;
+  resolvedContextTokenLimit: number;
+  promptPlan: PromptPlan;
+  tokenizerService: TokenizerService;
+  getTools: () => ToolDefinition[];
+}) {
+  const promptOverheadTokens = (): number =>
+    input.promptPlan.totalTokenEstimate +
+    RUNTIME_PERMISSION_TOKEN_RESERVE +
+    charsToTokens(JSON.stringify(input.getTools()).length);
+  const promptAnchor = new PromptTokenAnchor({
+    estimateMessages: (messages) => contextManager.estimateTokens(messages),
+    estimateLlmMessages: (messages) => input.tokenizerService.countMessagesTokens(messages, input.modelId),
+    convertToLlm: convertAgentMessagesToLlm,
+    estimateOverhead: promptOverheadTokens,
+  });
+  const routeProvider = settingsService.providerConnections.get(input.providerId);
+  const contextManager = createExecutionContextManager({
+    sessionId: input.executionScopeId,
+    provider: routeProvider,
+    model: resolveEffectiveModel(input.providerId, input.modelId, settingsService.providerConnections),
+    plan: input.requestPlan,
+    credentialHandle: input.credentialHandle,
+    requestCompactionThreshold: input.requestCompactionThreshold,
+    measureOccupancy: (window) => promptAnchor.predictWindowPromptTokens(window),
+    estimateTailTokens: (window, startIndex) => promptAnchor.estimateTailTokens(window, startIndex),
+    readCaptureFacts: () =>
+      turnCoordinator.getActive(input.executionScopeId)?.captureControl?.captureIdentitySnapshot() ?? null,
+    config: {
+      modelId: input.modelId,
+      contextTokenLimit: input.resolvedContextTokenLimit,
+      tokenizer: input.tokenizerService,
+    },
+  });
+  return { routeProvider, promptOverheadTokens, promptAnchor, contextManager };
+}
+
 export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: AgentSlotRequest): AgentSlot {
   const {
     agentId,
@@ -259,7 +302,19 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     contextWindow: activeContextWindow,
     maxOutputTokens: streamOptions.requestPlan.maxOutputTokens,
   });
-  const routeProvider = settingsService.providerConnections.get(providerId);
+  let activeTools: () => ToolDefinition[] = () => tools;
+  const { routeProvider, promptOverheadTokens, promptAnchor, contextManager } = createSlotContextRuntime({
+    executionScopeId,
+    providerId,
+    modelId,
+    requestPlan: streamOptions.requestPlan,
+    credentialHandle: streamOptions.credentialHandle,
+    requestCompactionThreshold,
+    resolvedContextTokenLimit,
+    promptPlan,
+    tokenizerService: deps.tokenizerService,
+    getTools: () => activeTools(),
+  });
   const reasoningContract = (
     routeCapabilityOverride ??
     resolveAgentRouteCapability(
@@ -268,31 +323,6 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
       resolveEffectiveModel(providerId, modelId, settingsService.providerConnections),
     )
   ).reasoningContract;
-
-  let activeTools: () => ToolDefinition[] = () => tools;
-  const promptOverheadTokens = (): number =>
-    promptPlan.totalTokenEstimate +
-    RUNTIME_PERMISSION_TOKEN_RESERVE +
-    charsToTokens(JSON.stringify(activeTools()).length);
-  const promptAnchor = new PromptTokenAnchor({
-    estimateMessages: (messages) => contextManager.estimateTokens(messages),
-    estimateLlmMessages: (messages) => deps.tokenizerService.countMessagesTokens(messages, modelId),
-    convertToLlm: convertAgentMessagesToLlm,
-    estimateOverhead: promptOverheadTokens,
-  });
-
-  const contextManager = createExecutionContextManager({
-    sessionId: executionScopeId,
-    provider: routeProvider,
-    model: resolveEffectiveModel(providerId, modelId, settingsService.providerConnections),
-    plan: streamOptions.requestPlan,
-    credentialHandle: streamOptions.credentialHandle,
-    requestCompactionThreshold,
-    measureOccupancy: (window) => promptAnchor.predictWindowPromptTokens(window),
-    readCaptureFacts: () =>
-      turnCoordinator.getActive(executionScopeId)?.captureControl?.captureIdentitySnapshot() ?? null,
-    config: { modelId, contextTokenLimit: resolvedContextTokenLimit, tokenizer: deps.tokenizerService },
-  });
 
   const errorRecovery = new ErrorRecovery({ primaryModel: agentModel });
 
