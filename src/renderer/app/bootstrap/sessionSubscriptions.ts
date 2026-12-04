@@ -1,12 +1,10 @@
-import { mapActionEventToTimelineEntry } from '../../services/conversationTimeline';
 import { acceptsContextUsage } from '../../stores/contextUsageProjectionModel';
-import { useConversationStore } from '../../stores/conversationStore';
 import { notify } from '../../stores/notificationStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { acceptSessionSnapshot } from '../../stores/sessionRecordStore';
-import { isActiveSessionEvent, isActiveSessionScope } from '../../stores/sessionEventGate';
+import { isActiveSessionEvent } from '../../stores/sessionEventGate';
 import { useSessionStore } from '../../stores/sessionStore';
-import { useWorkflowStore } from '../../stores/workflowStore';
+import { acceptPushedSessionTrace } from '../../stores/sessionTraceLoad';
 
 import type { ElectronAPI } from '@shared/types/electron';
 import type { EventBridgeOptions } from './eventBridgeOptions';
@@ -32,26 +30,7 @@ export function subscribeRunUsageChanged(electronAPI: ElectronAPI) {
 }
 
 export function subscribeTraceProjectionChanged(electronAPI: ElectronAPI) {
-  return electronAPI.events.onTraceProjectionChanged((payload) => {
-    if (!isActiveSessionScope(payload)) {
-      useWorkflowStore.getState().setSessionTracePresentation(payload.sessionId, payload.presentation);
-      return;
-    }
-    useWorkflowStore.getState().setTracePresentation(payload.presentation);
-  });
-}
-
-export function subscribeEvidenceEventAdded(electronAPI: ElectronAPI) {
-  return electronAPI.events.onEvidenceEventAdded((event) => {
-    const sessionId = event.session_id;
-    if (!isActiveSessionEvent(sessionId)) {
-      return;
-    }
-    const entry = mapActionEventToTimelineEntry(event);
-    if (entry) {
-      useConversationStore.getState().addTimelineEntry(entry);
-    }
-  });
+  return electronAPI.events.onTraceProjectionChanged((payload) => acceptPushedSessionTrace(payload.presentation));
 }
 
 export function subscribeRunStatusChanged(electronAPI: ElectronAPI) {

@@ -3,10 +3,12 @@ import { z } from 'zod';
 import { toolResultDisplay } from '@shared/utils/toolResultDisplay';
 import {
   TOOL_RECEIPT_DECODED_TEXT_HEADING,
+  TOOL_RECEIPT_EVIDENCE_GAP_PREFIX,
   TOOL_RECEIPT_IMAGE_EVIDENCE_HEADING,
 } from '@shared/constants/toolReceiptHeadings';
 import { SessionArtifactError } from '../../sessions/artifacts/sessionArtifactContract';
 import {
+  SESSION_ARTIFACT_MAX_IMAGE_BYTES,
   TOOL_RESULT_ARTIFACTIZE_THRESHOLD_BYTES,
   formatSessionArtifactUri,
 } from '../../sessions/artifacts/sessionArtifactContract';
@@ -15,18 +17,24 @@ import {
   sessionArtifactResolver,
   type SessionArtifactResolver,
 } from '../../sessions/artifacts/SessionArtifactResolver';
-import { delegatedArtifactOwner, grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { StoredToolImageRefSchema } from '../../sessions/artifacts/ToolReceiptImages';
 import { ToolResultSummarizer } from './ToolResultSummarizer';
-import { storeToolImage } from './ToolImageArtifact';
-import type { SessionArtifactizedEnvelope } from '../../sessions/artifacts/sessionArtifactContract';
+import { STORABLE_IMAGE_EXTENSION, storeToolImage, toolArtifactNamespace } from './ToolImageArtifact';
+import type { SessionArtifactizedEnvelope, StoredToolImageRef } from '../../sessions/artifacts/sessionArtifactContract';
 import type { AgentToolResult } from '../agent/AgentTool';
+import type { ImageContent } from '../core/types';
 
 const summarizer = new ToolResultSummarizer();
 
 const SAFE_TOOL_CALL_ID = /[^A-Za-z0-9._-]+/g;
 
 /** The stored payload is this module's own serialization; reading it back keeps exactly its JSON values. */
-const StoredPayloadSchema = z.object({ content: z.unknown().optional(), details: z.unknown().optional() });
+const StoredPayloadSchema = z.object({
+  content: z.unknown().optional(),
+  details: z.unknown().optional(),
+  evidenceImages: z.array(StoredToolImageRefSchema).optional(),
+});
 
 export interface ArtifactizeToolResultInput {
   sessionId: string | null | undefined;
@@ -48,23 +56,28 @@ function serializeResult(result: AgentToolResult): string {
 
 function serializeEnvelope(
   sessionId: string,
-  toolName: string,
-  toolCallId: string,
+  source: { toolName: string; toolCallId: string },
   result: AgentToolResult,
-  storedContent: unknown = result.content,
+  storedContent: unknown,
+  evidenceImages: readonly StoredToolImageRef[],
 ): { envelope: string; record: SessionArtifactizedEnvelope } {
-  const payload = JSON.stringify({ content: storedContent, details: result.details ?? null });
+  const payload = JSON.stringify({
+    content: storedContent,
+    details: result.details ?? null,
+    ...(evidenceImages.length ? { evidenceImages } : {}),
+  });
   const payloadBytes = Buffer.from(payload, 'utf8');
   const parsed = StoredPayloadSchema.parse(JSON.parse(payload));
   const record: SessionArtifactizedEnvelope = {
     owner: sessionId,
     ownerScope: 'product-session',
-    source: { toolName, toolCallId },
+    source,
     hash: sha256Hex(payloadBytes),
     size: payloadBytes.length,
     mime: 'application/json',
     content: parsed.content,
     details: parsed.details,
+    ...(parsed.evidenceImages ? { evidenceImages: parsed.evidenceImages } : {}),
   };
   const serialized = JSON.stringify(record);
   const chunks = Array.from({ length: Math.ceil(serialized.length / 4000) }, (_, index) =>
@@ -122,12 +135,68 @@ function persistenceFailure(
   };
 }
 
-const IMAGE_EXTENSION: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-};
+interface StoredResultImages {
+  /** The result content with every image block replaced by its stored reference. */
+  content: Array<AgentToolResult['content'][number] | StoredToolImageRef>;
+  evidence: StoredToolImageRef[];
+  /** Every image the receipt names, in content then evidence order. */
+  references: Array<{ uri: string; hash: string }>;
+  created: Array<{ uri: string; hash: string }>;
+  /** Evidence pixels that could not be kept, stated in the receipt instead of failing the read. */
+  gaps: string[];
+}
+
+function storeImage(
+  target: { resolver: SessionArtifactResolver; owner: string; namespace: string },
+  block: ImageContent,
+  stored: StoredResultImages,
+): StoredToolImageRef {
+  const extension = STORABLE_IMAGE_EXTENSION[block.mimeType];
+  if (!extension) throw new SessionArtifactError('ARTIFACT_MIME_DENIED', `unsupported image MIME: ${block.mimeType}`);
+  const bytes = Buffer.from(block.data, 'base64');
+  const written = storeToolImage(
+    target.resolver,
+    { owner: target.owner, namespace: target.namespace, kind: 'image' },
+    { extension, mimeType: block.mimeType, bytes },
+  );
+  if (written.created) stored.created.push({ uri: written.uri, hash: written.hash });
+  stored.references.push({ uri: written.uri, hash: written.hash });
+  return { type: 'image', ref: written.uri, hash: written.hash, mimeType: block.mimeType, bytes: bytes.length };
+}
+
+/**
+ * Keep image bytes as native image artifacts. Embedding base64 in the JSON envelope applies the text-file cap to an
+ * otherwise valid raster and makes read_image fail before its pixels can reach the model. Evidence pixels that the
+ * artifact store cannot hold leave a stated gap; the read itself already succeeded on its own pixels.
+ */
+function storeResultImages(
+  target: { resolver: SessionArtifactResolver; owner: string; namespace: string },
+  result: AgentToolResult,
+  evidenceImages: readonly ImageContent[],
+  stored: StoredResultImages,
+): void {
+  stored.content = result.content.map((block) =>
+    block.type === 'image' && block.data ? storeImage(target, block, stored) : block,
+  );
+  for (const block of evidenceImages) {
+    const bytes = Buffer.byteLength(block.data, 'base64');
+    if (!STORABLE_IMAGE_EXTENSION[block.mimeType]) {
+      stored.gaps.push(`${TOOL_RECEIPT_EVIDENCE_GAP_PREFIX}${block.mimeType} is not a storable image type.`);
+    } else if (bytes > SESSION_ARTIFACT_MAX_IMAGE_BYTES) {
+      stored.gaps.push(`${TOOL_RECEIPT_EVIDENCE_GAP_PREFIX}${bytes} bytes exceed the image artifact limit.`);
+    } else {
+      stored.evidence.push(storeImage(target, block, stored));
+    }
+  }
+}
+
+function imageEvidenceText(stored: StoredResultImages): string {
+  const listed = stored.references.length
+    ? `\n${TOOL_RECEIPT_IMAGE_EVIDENCE_HEADING}\n` +
+      stored.references.map((image) => `${image.uri}\nsha256:${image.hash}`).join('\n')
+    : '';
+  return listed + stored.gaps.map((gap) => `\n${gap}`).join('');
+}
 
 function removeIncompleteImageArtifacts(
   resolver: SessionArtifactResolver,
@@ -151,10 +220,10 @@ function removeIncompleteImageArtifacts(
  * 失败 fail-closed，禁止静默截断当成功。
  */
 export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentToolResult {
-  const { result } = input;
   // Artifact reads already enforce paging, hash, scope and vision limits. Rewrapping
   // their pages creates recursive references and makes original recovery impossible.
-  if (input.toolName === 'artifact_read') return result;
+  if (input.toolName === 'artifact_read') return input.result;
+  const { evidenceImages = [], ...result } = input.result;
   let serialized: string;
   try {
     serialized = serializeResult(result);
@@ -173,58 +242,36 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
   }
 
   const toolCallId = (input.toolCallId || 'tool').replace(SAFE_TOOL_CALL_ID, '_').slice(0, 80) || 'tool';
-  const ownerSessionId = delegatedArtifactOwner(sessionId) ?? sessionId;
-  const childPrefix = ownerSessionId === sessionId ? '' : `${sha256Hex(Buffer.from(sessionId)).slice(0, 24)}-`;
-  const relativePath = `${childPrefix}${toolCallId}.json`;
-  const uri = formatSessionArtifactUri('tool-outputs', relativePath);
+  const namespace = toolArtifactNamespace(sessionId);
+  const uri = formatSessionArtifactUri('tool-outputs', `${namespace.prefix}${toolCallId}.json`);
   const resolver = input.resolver ?? sessionArtifactResolver;
-  const mimeType = 'application/json';
-  const createdImages: Array<{ uri: string; hash: string }> = [];
-  const imageReferences: Array<{ uri: string; hash: string }> = [];
+  const ownerSessionId = namespace.owner;
+  const images: StoredResultImages = { content: [], evidence: [], references: [], created: [], gaps: [] };
   let manifestWritten = false;
 
   try {
-    // Keep image bytes as native image artifacts. Embedding base64 in the JSON
-    // envelope applies the text-file cap to an otherwise valid raster and makes
-    // read_image fail before its pixels can reach the model.
-    const storedContent = result.content.map((block) => {
-      if (block.type !== 'image' || !block.data) return block;
-      const extension = IMAGE_EXTENSION[block.mimeType];
-      if (!extension)
-        throw new SessionArtifactError('ARTIFACT_MIME_DENIED', `unsupported image MIME: ${block.mimeType}`);
-      const bytes = Buffer.from(block.data, 'base64');
-      const written = storeToolImage(resolver, ownerSessionId, childPrefix, extension, block.mimeType, bytes);
-      if (written.created) createdImages.push({ uri: written.uri, hash: written.hash });
-      imageReferences.push({ uri: written.uri, hash: written.hash });
-      return {
-        type: 'image' as const,
-        ref: written.uri,
-        hash: written.hash,
-        mimeType: block.mimeType,
-        bytes: bytes.length,
-      };
-    });
+    storeResultImages({ resolver, owner: ownerSessionId, namespace: namespace.prefix }, result, evidenceImages, images);
+    const storedContent = images.content;
     const { envelope, record } = serializeEnvelope(
       ownerSessionId,
-      input.toolName,
-      input.toolCallId || toolCallId,
+      { toolName: input.toolName, toolCallId: input.toolCallId || toolCallId },
       result,
       storedContent,
+      images.evidence,
     );
-    const written = resolver.write(ownerSessionId, uri, Buffer.from(envelope, 'utf8'), { mimeType });
+    const written = resolver.write(ownerSessionId, uri, Buffer.from(envelope, 'utf8'), {
+      mimeType: 'application/json',
+    });
     manifestWritten = true;
-    for (const image of imageReferences) grantDelegatedOutput(sessionId, image.uri, image.hash);
+    for (const image of images.references) grantDelegatedOutput(sessionId, image.uri, image.hash);
     grantDelegatedOutput(sessionId, written.uri, written.hash);
-    const imageEvidenceText = imageReferences.length
-      ? `\n${TOOL_RECEIPT_IMAGE_EVIDENCE_HEADING}\n` +
-        imageReferences.map((image) => `${image.uri}\nsha256:${image.hash}`).join('\n')
-      : '';
+    const evidenceText = imageEvidenceText(images);
     if (belowThreshold) {
       return {
         ...result,
         content: [
           ...result.content,
-          { type: 'text', text: `Evidence ref: ${written.uri}\nhash: ${written.hash}${imageEvidenceText}` },
+          { type: 'text', text: `Evidence ref: ${written.uri}\nhash: ${written.hash}${evidenceText}` },
         ],
         details: {
           ...(typeof result.details === 'object' && result.details !== null ? result.details : {}),
@@ -261,7 +308,7 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
       content: [
         {
           type: 'text',
-          text: `${summary}\nref: ${written.uri}\nhash: ${written.hash}${textReadHint}${imageEvidenceText}`,
+          text: `${summary}\nref: ${written.uri}\nhash: ${written.hash}${textReadHint}${evidenceText}`,
         },
         ...imageBlocks,
       ],
@@ -285,7 +332,7 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
       },
     };
   } catch (error) {
-    if (!manifestWritten) removeIncompleteImageArtifacts(resolver, ownerSessionId, createdImages);
+    if (!manifestWritten) removeIncompleteImageArtifacts(resolver, ownerSessionId, images.created);
     if (error instanceof SessionArtifactError) {
       return persistenceFailure(input, error.code, error.message, serialized);
     }

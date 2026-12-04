@@ -89,14 +89,15 @@ sequenceDiagram
   participant IPC as trace IPC
   participant UI as ConversationThread / SessionRightRail
 
-  Conversation->>Trace: publish conversation/tool/action events
-  UI->>IPC: trace:getProjection
-  IPC->>Trace: build AgentRunPresentation
-  Trace-->>IPC: AgentRunPresentation
+  UI->>IPC: trace:getProjection (session becomes current)
+  IPC->>Trace: build SessionTracePresentation
+  Trace-->>IPC: SessionTracePresentation
   IPC-->>UI: trace projection
+  Conversation->>Trace: source changed (turn, task, branch, capture)
+  Trace-->>UI: trace:projectionChanged
 ```
 
-`TraceService` builds renderer-facing `AgentRunPresentation` from conversation messages, action events, artifacts, and run summaries.
+`TraceService` builds the renderer-facing `SessionTracePresentation` from the session record, trace state, run summaries and conversation history, reading each once and writing nothing. `session:open` returns the transcript without it, so the transcript renders before the rail.
 
 ## Settings Flow
 

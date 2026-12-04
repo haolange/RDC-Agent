@@ -92,7 +92,6 @@ export interface AgentSlotRequest {
   beforeRequestMessages?: AgentLoopConfig['beforeRequestMessages'];
   beforeTerminalResponse?: AgentLoopConfig['beforeTerminalResponse'];
   onLoopBudget?: AgentLoopConfig['onLoopBudget'];
-  resolvePromptPlan?: () => PromptPlan;
   resolveRuntimeFingerprint?: () => string;
   onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
 }
@@ -119,7 +118,6 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     beforeRequestMessages,
     beforeTerminalResponse,
     onLoopBudget,
-    resolvePromptPlan,
     resolveRuntimeFingerprint,
     onProviderRequestCommitted,
   } = request;
@@ -190,7 +188,7 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
   // Local estimates are rescaled by the ratio this scope's provider reported for earlier requests on this model.
   const calibration = deps.tokenizerService.calibration(executionScopeId, modelId);
   const estimatePromptTokens = (messages: Array<{ role: string; content?: unknown }>): number =>
-    (resolvePromptPlan?.() ?? promptPlan).totalTokenEstimate +
+    promptPlan.totalTokenEstimate +
     RUNTIME_PERMISSION_TOKEN_RESERVE +
     toolSchemaTokens() +
     deps.tokenizerService.countMessagesTokens(messages, modelId);
@@ -211,11 +209,10 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     maxTurns: resolveAgentMaxTurns(policyMaxTurns, profileMaxTurns),
     beforeTerminalResponse,
     onLoopBudget,
-    resolvePromptPlan,
     transformContext: (messages, signal, onProgress) => {
       contextManager.setRequestTokenLimit(
         calibration.toEstimateTokens(requestCompactionThreshold) -
-          (resolvePromptPlan?.() ?? promptPlan).totalTokenEstimate -
+          promptPlan.totalTokenEstimate -
           RUNTIME_PERMISSION_TOKEN_RESERVE -
           toolSchemaTokens(),
       );
@@ -230,13 +227,12 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
       }),
     onRequest: async ({ context: requestContext, streamOptions: requestOptions, mailboxDeliveries }) => {
       const callIndex = requestSnapshotStore.nextCallIndex(executionScopeId, turnSignature || undefined);
-      const currentPrompt = resolvePromptPlan?.() ?? promptPlan;
-      const actualSegments = requestContext.systemPromptSegments ?? currentPrompt.segments;
+      const actualSegments = requestContext.systemPromptSegments ?? promptPlan.segments;
       const snapshot = requestEnvelopeBuilder.build({
         promptPlan: {
-          ...currentPrompt,
+          ...promptPlan,
           segments: actualSegments,
-          systemPrompt: requestContext.systemPrompt ?? currentPrompt.systemPrompt,
+          systemPrompt: requestContext.systemPrompt ?? promptPlan.systemPrompt,
           totalTokenEstimate: actualSegments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
         },
         sessionId: executionScopeId,

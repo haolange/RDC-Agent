@@ -1,8 +1,8 @@
 import path from 'path';
-import { DEFAULT_AGENT_ID } from '@shared/types/agent';
+import { AGENT_DISPLAY_NAMES } from '@shared/constants/agents';
+import { DEFAULT_AGENT_ID, isTopLevelAgentId } from '@shared/types/agent';
 import { nowIso } from '@shared/utils/id';
 import { projectTaskItems } from '../agent-runtime/tasks/taskProjection';
-import { agentProfileRegistry } from './manifests/AgentProfileRegistry';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
 import type {
   ContextPanelViewModel,
@@ -111,11 +111,9 @@ export function buildTaskContext(input: {
   runs: RunSummary[];
   attachments: SessionArtifactSource[];
   resources: TaskContextResource[];
-  profileId?: string;
 }): ContextPanelViewModel['task'] {
   const latest = input.runs.slice().sort((left, right) => right.startedAt - left.startedAt)[0];
-  const mode = latest?.profileId ?? input.profileId ?? DEFAULT_AGENT_ID;
-  const profile = agentProfileRegistry.getForMode(mode);
+  const agentId = latest?.profileId.trim() || DEFAULT_AGENT_ID;
   const resources: TaskContextResource[] = input.attachments
     .filter((item) => item.kind === 'attachment')
     .map((item) => ({
@@ -135,7 +133,7 @@ export function buildTaskContext(input: {
     sessionTitle: input.session.title,
     workingDirectory: input.session.sessionPath,
     configurationPhase: latest && running.has(latest.status) ? 'current_turn' : 'next_turn',
-    agentProfile: profile.displayName,
+    agentProfile: isTopLevelAgentId(agentId) ? AGENT_DISPLAY_NAMES[agentId] : agentId,
     resources: distinctResources,
   };
 }

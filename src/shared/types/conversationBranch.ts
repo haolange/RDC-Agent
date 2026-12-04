@@ -32,5 +32,4 @@ export interface ConversationSwitchBranchRequest {
 export interface ConversationSwitchBranchResult {
   messages: import('./conversation').ConversationMessage[];
   branchState: ConversationBranchState;
-  tracePresentation: import('./agenticTrace').AgentRunPresentation;
 }

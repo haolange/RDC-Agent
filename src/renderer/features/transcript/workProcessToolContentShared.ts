@@ -1,5 +1,6 @@
 import {
   TOOL_RECEIPT_DECODED_TEXT_HEADING,
+  TOOL_RECEIPT_EVIDENCE_GAP_PREFIX,
   TOOL_RECEIPT_IMAGE_EVIDENCE_HEADING,
 } from '@shared/constants/toolReceiptHeadings';
 import { normalizeToolName } from './workProcessToolCatalog';
@@ -99,6 +100,7 @@ function withoutEvidenceReceipt(lines: string[], parsed: unknown): string[] {
       image += 2;
     if (image > end + 1) end = image;
   }
+  while (lines[end]?.startsWith(TOOL_RECEIPT_EVIDENCE_GAP_PREFIX)) end++;
   return [...lines.slice(0, start), ...lines.slice(end)];
 }
 

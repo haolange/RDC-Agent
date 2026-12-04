@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildToolResultPreview } from '@shared/utils/toolResultPreview';
+import {
+  TOOL_RECEIPT_EVIDENCE_GAP_PREFIX,
+  TOOL_RECEIPT_IMAGE_EVIDENCE_HEADING,
+} from '@shared/constants/toolReceiptHeadings';
 import { localizedTranslator } from '../../i18n/messages';
 import { buildWorkProcessPresentation } from './workProcessTracePresentation';
 import { createToolRowForPresentation } from './workProcessToolRows';
@@ -1137,7 +1141,7 @@ describe('buildWorkProcessPresentation', () => {
     const ref = 'session://tool-outputs/inline.json';
     const hash = 'ab'.repeat(32);
     const image = `session://tool-outputs/image-${hash}.png`;
-    const receipt = `Evidence ref: ${ref}\nhash: ${hash}\nImage evidence (grant each exact URI explicitly to a reviewer; the result wrapper does not grant pixels):\n${image}\nsha256:${hash}`;
+    const receipt = `Evidence ref: ${ref}\nhash: ${hash}\n${TOOL_RECEIPT_IMAGE_EVIDENCE_HEADING}\n${image}\nsha256:${hash}\n${TOOL_RECEIPT_EVIDENCE_GAP_PREFIX}image/tiff is not a storable image type.`;
     const resultPreview = buildToolResultPreview({
       content: [
         { type: 'text', text: 'Files inspected' },

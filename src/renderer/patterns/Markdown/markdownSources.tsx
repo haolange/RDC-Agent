@@ -13,22 +13,26 @@ interface MarkdownSourceScope {
   sources: ReadonlyMap<string, MarkdownSource>;
   /** The session whose artifacts, attachments and project files media references resolve against. */
   sessionId: string | null;
+  /** The project document being read, whose folder its relative images and links resolve from. */
+  documentPath: string | null;
 }
 
-const EMPTY_SCOPE: MarkdownSourceScope = { sources: new Map(), sessionId: null };
+const EMPTY_SCOPE: MarkdownSourceScope = { sources: new Map(), sessionId: null, documentPath: null };
 const MarkdownSourceContext = createContext<MarkdownSourceScope>(EMPTY_SCOPE);
 
 export const MarkdownSourceProvider: React.FC<{
   sources: readonly MarkdownSource[];
   sessionId?: string | null;
+  documentPath?: string | null;
   children: React.ReactNode;
-}> = ({ sources, sessionId = null, children }) => {
+}> = ({ sources, sessionId = null, documentPath = null, children }) => {
   const value = useMemo<MarkdownSourceScope>(
     () => ({
       sources: new Map(sources.map((source) => [normalizeWebUrl(source.url), source])),
       sessionId,
+      documentPath,
     }),
-    [sources, sessionId],
+    [sources, sessionId, documentPath],
   );
   return <MarkdownSourceContext.Provider value={value}>{children}</MarkdownSourceContext.Provider>;
 };

@@ -44,6 +44,19 @@ export function redactedArgumentsPreview(value: unknown): string {
   return ((JSON.stringify(redactSecretsDeep(value ?? {}).value) as string | undefined) ?? '{}').slice(0, 600);
 }
 
+/**
+ * Image blocks keep their identity across a turn's requests while their payload runs to megabytes, so the hash a
+ * redaction record carries is computed once per block and payload.
+ */
+const imagePayloadHashes = new WeakMap<object, { data: unknown; hash: string }>();
+function imagePayloadHash(block: Record<string, unknown>): string {
+  const cached = imagePayloadHashes.get(block);
+  if (cached && cached.data === block.data) return cached.hash;
+  const hash = hashScopedResource(block.data);
+  imagePayloadHashes.set(block, { data: block.data, hash });
+  return hash;
+}
+
 export function redactSecretsDeep(
   value: unknown,
   currentPath = 'root',
@@ -82,7 +95,7 @@ export function redactSecretsDeep(
     };
   }
   if (record.type === 'image' || (typeof record.mimeType === 'string' && typeof record.data === 'string')) {
-    redactions.push({ path: currentPath, reason: 'binary image payload', hash: hashScopedResource(record.data) });
+    redactions.push({ path: currentPath, reason: 'binary image payload', hash: imagePayloadHash(record) });
     return {
       value: {
         type: record.type ?? 'image',

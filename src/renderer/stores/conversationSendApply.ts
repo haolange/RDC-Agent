@@ -3,11 +3,9 @@ import { useConversationStore } from './conversationStore';
 import { useProjectStore } from './projectStore';
 import { acceptSessionSnapshot, receiveSessionList } from './sessionRecordStore';
 import { getActiveSessionId, isActiveSessionEvent } from './sessionEventGate';
-import { useWorkflowStore } from './workflowStore';
 import type { ConversationMessage, ConversationTurnResult } from '@shared/types/conversation';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
-import type { AgentRunPresentation } from '@shared/types/agenticTrace';
 
 /**
  * Turn 响应里的消息以“可见分支成员集”为准，但流事件（SSE/IPC）可能先于
@@ -37,7 +35,6 @@ export async function applyConversationTurnResult(options: {
   currentProject: ProjectRecord | null;
   setSessions: (sessions: SessionRecord[]) => void;
   setCurrentRun: (run: RunSummary | null) => void;
-  setTracePresentation: (presentation: AgentRunPresentation | null) => void;
   setConversationMessages: (messages: ConversationMessage[]) => void;
   setBranchState: (branchState: ConversationBranchState | null) => void;
   setConversationSnapshot?: (messages: ConversationMessage[], branchState?: ConversationBranchState | null) => void;
@@ -49,7 +46,6 @@ export async function applyConversationTurnResult(options: {
     currentProject,
     setSessions,
     setCurrentRun,
-    setTracePresentation,
     setConversationMessages,
     setBranchState,
     setConversationSnapshot,
@@ -92,9 +88,6 @@ export async function applyConversationTurnResult(options: {
   if (turnSessionId && backgroundTurn) {
     const messages = forceStoppedMessages(result.messages ?? [result.userMessage, result.assistantDraftMessage]);
     useConversationStore.getState().upsertSessionMessages(turnSessionId, messages);
-    if (result.tracePresentation) {
-      useWorkflowStore.getState().setSessionTracePresentation(turnSessionId, result.tracePresentation);
-    }
     return;
   }
 
@@ -148,14 +141,6 @@ export async function applyConversationTurnResult(options: {
 
   if (result.runUpdate && isActiveSessionEvent(result.runUpdate.sessionId)) {
     setCurrentRun(result.runUpdate);
-  }
-
-  if (result.tracePresentation) {
-    if (turnSessionId && !isActiveSessionEvent(turnSessionId)) {
-      useWorkflowStore.getState().setSessionTracePresentation(turnSessionId, result.tracePresentation);
-    } else {
-      setTracePresentation(result.tracePresentation);
-    }
   }
 
   if (refreshTasks.length > 0) {

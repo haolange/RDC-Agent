@@ -7,6 +7,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { PlainButton } from '../../ui/PlainButton';
 import { useMarkdownSourceScope } from './markdownSources';
 import { useMarkdownMedia } from './useMarkdownMedia';
+import { referenceFromDocument } from './localReference';
 
 interface GalleryControl {
   open: (from: HTMLElement) => void;
@@ -68,8 +69,8 @@ export const MarkdownGallery: React.FC<{ children: React.ReactNode }> = ({ child
  */
 export const MarkdownMedia: React.FC<{ src?: string; alt?: string }> = ({ src, alt = '' }) => {
   const { t } = useI18n();
-  const { sessionId } = useMarkdownSourceScope();
-  const { media, loadRequested } = useMarkdownMedia(src, sessionId);
+  const { sessionId, documentPath } = useMarkdownSourceScope();
+  const { media, loadRequested } = useMarkdownMedia(src && referenceFromDocument(src, documentPath), sessionId);
   const gallery = useContext(GalleryContext);
   if (media.status === 'loading') return <Skeleton shape="block" inline className="markdown-media-skeleton" />;
   if (media.status === 'unavailable') return alt ? <span className="markdown-media-missing">{alt}</span> : null;

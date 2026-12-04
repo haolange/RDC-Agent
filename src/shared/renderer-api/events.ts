@@ -13,8 +13,6 @@ export function createEventSubscriptionApi(events: RendererEvents): EventSubscri
     onProbeBatchChanged: (callback) => events.subscribe('llm:probeBatchChanged', callback),
     onKnowledgeProgress: (callback) => events.subscribe('knowledge:progress', callback),
     onEffectiveCatalogChanged: (callback) => events.subscribe('llm:effectiveCatalogChanged', callback),
-    onToolExecutionComplete: (callback) => events.subscribe('tool:executionComplete', callback),
-    onEvidenceEventAdded: (callback) => events.subscribe('evidence:eventAdded', callback),
     onDeviceStatusChanged: (callback) => events.subscribe('device:statusChanged', callback),
     onCaptureStatusChanged: (callback) => events.subscribe('capture:statusChanged', callback),
     onContextChanged: (callback) => events.subscribe('context:changed', callback),

@@ -134,6 +134,8 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
               agentId={pendingRequest.kind === 'plan-review' ? selectedAgentId : (activeAgentId ?? selectedAgentId)}
               currentSession={currentSession}
               continuation={composer.planReviewContinuation}
+              onStop={composer.handlePrimaryStop}
+              stopPending={composer.stopPending}
             />
           ) : (
             <div
@@ -145,6 +147,11 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
               onDrop={attachmentDrop.handleDrop}
               onPaste={attachmentDrop.handlePaste}
             >
+              {isComposerBusy ? (
+                <span className="composer-energy" aria-hidden="true">
+                  <span className="composer-energy-sweep" />
+                </span>
+              ) : null}
               <ApprovedPlanHandoff sessionId={currentSession?.sessionId} disabled={isComposerBusy} />
               <ComposerAttachIngest
                 fileInputRef={fileInputRef}

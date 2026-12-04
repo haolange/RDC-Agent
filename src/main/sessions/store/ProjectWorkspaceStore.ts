@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { generateShortId, nowMs, sanitizeToken } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
-import { writeYaml } from '../../runtime/yaml';
 import { appPathService } from '../../runtime/AppPathService';
 import { hashCaptureFile } from '../../runtime/captureContentHash';
 import { safePath } from '../../runtime/replayFileSafety';
@@ -452,8 +451,7 @@ export class ProjectWorkspaceStore {
     const normalizedProject = this.normalizeProjectRecord(project);
     this.io.ensureDir(this.getProjectDataPath(normalizedProject));
     this.io.writeJsonAtomic(path.join(this.getProjectDataPath(normalizedProject), 'project.json'), normalizedProject);
-    const projectPaths = appPathService.initializeProjectRdc(normalizedProject.rootPath);
-    writeYaml(projectPaths.projectMetadataPath, { name: normalizedProject.name });
+    appPathService.initializeProjectRdc(normalizedProject.rootPath);
   }
 
   touchProject(projectId: string, lastSessionId?: string | null, updatedAt: number = nowMs()): void {

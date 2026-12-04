@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { KNOWLEDGE_OPERATION_PHASES } from '../types/knowledgeOperation';
-import { ActionEventSchema } from '../types/evidence';
 import { ProjectInputRecordSchema, RunContextUsageSummarySchema } from '../types/session';
 import type { RendererEventChannel } from './channels';
 import type { AgentEvent, AgentEventType } from '../types/agentRuntime';
-import type { AgentRunPresentation } from '../types/agenticTrace';
+import type { SessionTracePresentation } from '../types/trace';
 import type { CaptureReplayPhase, CaptureReplayState } from '../types/captureReplay';
 import type { ConversationMessage, ConversationStreamEvent } from '../types/conversation';
 import type { ConversationMessageDelta } from '../conversation/messageDelta';
@@ -28,7 +27,6 @@ import type {
   SettingsChangedPayload,
   SettingsFileSection,
 } from '../types/settings';
-import type { ToolCallResult, ToolTraceEntry } from '../types/tool';
 
 /** A zod enum of exactly the members of the string union `T`: a missing or unknown member fails to compile. */
 const enumOf =
@@ -181,18 +179,6 @@ const ProviderProbeBatchSchema: z.ZodType<ProviderProbeBatch> = z.object({
   discoveryErrors: z.array(z.object({ providerId: z.string(), detail: z.string() })),
 });
 
-const ToolTraceEntrySchema: z.ZodType<ToolTraceEntry> = z.object({
-  traceId: z.string(),
-  turnId: z.string().optional(),
-  toolName: z.string(),
-  args: record<Record<string, unknown>>(),
-  result: record<ToolCallResult>(),
-  timestamp: z.number(),
-  contextId: z.string(),
-  runtimeOwner: z.string(),
-  ownerLeaseId: z.string().optional(),
-});
-
 const ReplayDeviceStatusSchema: z.ZodType<ReplayDeviceStatusChangedPayload> = z.object({
   revision: z.number(),
   devices: z.array(record<ReplayDeviceEntry>()),
@@ -252,7 +238,7 @@ export const RENDERER_EVENT_PAYLOAD = {
   'workflow:runUsageChanged': sessionScoped(RunContextUsageSummarySchema),
   'trace:projectionChanged': z.object({
     ...sessionScope,
-    presentation: envelope<AgentRunPresentation>({ projectId: z.string(), sessionId: z.string() }),
+    presentation: envelope<SessionTracePresentation>({ projectId: z.string(), sessionId: z.string() }),
   }),
   'llm:effectiveCatalogChanged': EffectiveCatalogChangeSchema,
   'llm:probeBatchChanged': ProviderProbeBatchSchema,
@@ -262,8 +248,6 @@ export const RENDERER_EVENT_PAYLOAD = {
     done: z.number(),
     total: z.number(),
   }),
-  'tool:executionComplete': ToolTraceEntrySchema,
-  'evidence:eventAdded': ActionEventSchema,
   'device:statusChanged': ReplayDeviceStatusSchema,
   'capture:statusChanged': sessionScoped(z.unknown()),
   'context:changed': sessionScoped(

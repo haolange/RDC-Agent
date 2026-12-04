@@ -1839,6 +1839,128 @@
     }
    ],
    "settleMs": 600
+  },
+  {
+   "id": "plan-approve-failure",
+   "setup": [
+    {
+     "preset": "plan-gate"
+    }
+   ],
+   "respond": [
+    {
+     "channel": "conversation:answerPlanReview",
+     "call": 1,
+     "error": {
+      "code": "PROVIDER_AUTH_EXPIRED",
+      "params": {},
+      "category": "availability"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"plan-review-request-panel\"] [data-testid=\"handoff-action-row\"] button"
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"plan-review-request-panel\"] [data-testid=\"handoff-action-row\"] button",
+     "waitMs": 1200
+    }
+   ],
+   "settleMs": 1000
+  },
+  {
+   "id": "right-rail-loading",
+   "setup": [
+    {
+     "preset": "ollama"
+    },
+    {
+     "waitFor": ".composer-textarea"
+    },
+    {
+     "type": "qa:loops 列出工作区的文件，并整理结论。",
+     "selector": ".composer-textarea",
+     "waitMs": 300
+    },
+    {
+     "click": true,
+     "testId": "debugger-start-button",
+     "waitMs": 25000
+    },
+    {
+     "reload": true,
+     "waitMs": 2500
+    }
+   ],
+   "respond": [
+    {
+     "channel": "trace:getProjection",
+     "call": 1,
+     "hold": true
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": ".right-rail-loading",
+     "waitMs": 400
+    },
+    {
+     "release": "trace:getProjection",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1000,
+   "variants": [
+    "dark-1440",
+    "light-1440"
+   ]
+  },
+  {
+   "id": "document-reader",
+   "setup": [
+    {
+     "preset": "ollama"
+    },
+    {
+     "waitFor": ".composer-textarea"
+    },
+    {
+     "type": "qa:markdown 展示一份排版样例。",
+     "selector": ".composer-textarea",
+     "waitMs": 300
+    },
+    {
+     "click": true,
+     "testId": "debugger-start-button",
+     "waitMs": 20000
+    },
+    {
+     "reload": true,
+     "waitMs": 2500
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": ".markdown-local-chip",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": ".markdown-local-chip",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"document-reader\"] .markdown-body",
+     "waitMs": 400
+    },
+    {
+     "key": "Escape",
+     "waitMs": 600
+    }
+   ],
+   "settleMs": 1000
   }
  ]
 }

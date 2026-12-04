@@ -10,7 +10,6 @@ const storage = vi.hoisted(() => ({
 }));
 vi.mock('../sessions/store/sessionStores', () => ({ sessionRecordStore: storage, conversationHistoryStore: storage }));
 vi.mock('../agent-runtime/orchestration/WorkflowProjectionPublisher', () => ({ workflowProjectionPublisher: {} }));
-vi.mock('../agent-trace/TraceService', () => ({ traceService: {} }));
 
 function message(id: string, role: 'user' | 'assistant', turnId: string, createdAt: number): ConversationMessage {
   return { id, role, turnId, createdAt, branchId: 'branch-edit', content: '' } as ConversationMessage;

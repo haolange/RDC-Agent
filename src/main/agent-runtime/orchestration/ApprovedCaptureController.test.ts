@@ -7,7 +7,6 @@ import { createInvestigationHarness } from '../../testing/investigationTestFixtu
 import { TurnHandle } from './TurnCoordinator';
 import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
 import { createRdcProbeTool } from './RdcProbeTool';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { LifecycleEvent } from '../../runtime/LifecycleLedger';
@@ -47,7 +46,6 @@ function point(inputId: string, eventId: number): RdcLifecyclePoint {
 function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture') {
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
   turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
-  turn.promptPlan = { systemPrompt: 'prompt' } as PromptPlan;
   const firstBinding = freezeRdcTurnBinding(cli, [], null);
   bindRdcTurn(turn.runtimePlan, firstBinding);
   let current: RdcLifecyclePoint | null = point('a', 42);
@@ -263,6 +261,41 @@ it('refuses active replacements and suppresses a repeated failed transition with
   expect(f.host.open).toHaveBeenCalledTimes(1);
   expect(f.receipts.at(-1)).toMatchObject({ event: 'failed', code: 'RDC_OPEN_FAILED' });
   expect(f.turn.runtimeEpochs).toHaveLength(0);
+});
+
+it('restores the signed entry through session recovery after a failed switch closed it, then signs it again', async () => {
+  const f = fixture();
+  await f.controller.initialize();
+  vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
+    onStopped('context-a');
+    f.setCurrent(null);
+    throw new Error('RDC_OPEN_FAILED: replaying hardware is incompatible with the capture');
+  });
+  await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+  // With the entry closed and nothing opened, the host cannot verify any replay position until it is recovered.
+  const observe = f.host.snapshot;
+  let recovered = false;
+  f.host.snapshot = vi.fn(async (binding, signal) => {
+    if (!recovered) throw new Error('RDC_SWITCH_STATE_UNVERIFIED: no replay is open.');
+    return observe(binding, signal);
+  });
+  const reopened = point('a', 42);
+  reopened.native.contextId = 'context-a-recovered';
+  vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+    recovered = true;
+    f.setCurrent(reopened);
+  });
+
+  expect(await f.controller.restore()).toMatchObject({ changed: true });
+  expect(f.host.recoverSession).toHaveBeenCalledOnce();
+  expect(f.host.open).toHaveBeenCalledOnce();
+  expect(f.turn.runtimeEpochs).toHaveLength(1);
+  expect(f.receipts.at(-1)).toMatchObject({
+    event: 'baseline',
+    original: { native: { contextId: reopened.native.contextId } },
+  });
+  expect(await f.controller.restore()).toEqual({ changed: false });
+  expect(await f.controller.recordTerminalRestoration()).toBe(true);
 });
 
 it('restores position without inventing a new runtime epoch when the capture did not change', async () => {

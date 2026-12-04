@@ -10,7 +10,8 @@
 - 跨项目选择项目根而不选会话时，先缓存并清空旧 session 的 transcript、运行态、右栏与 Composer 上下文，再投影目标项目；此时 `currentSession=null` 不代表旧 turn 又成为前台。旧 turn 的流事件及最终返回留在所属 session cache，不能重新选择旧项目或会话。仅从当前所选项目的无会话 Composer 发出的首轮结果可以建立前台新 session。
 - Sidebar 每个项目节点只投影 `session.projectId` 与该节点一致的会话；乐观切换期间旧项目的 session 列表不能暂挂到新项目标题下。
 - Main `session:open` / `session:create` 更新权威 current；不 abort 其它 session 的 active turn（多 session 并行是契约意图，见 `concurrencyContract`）。
-  - `session:open` 一次返回会话、当前 run、run 列表、history 与 trace 投影；renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`，唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉证据链与 workflow 状态、不再重复拉取 history 与 trace，会话记录（Agent、模型、标题）变化不触发重拉；切换会话时通过 `sessionLifecycle` 切换到目标会话 slice。
+  - `session:open` 一次返回会话、当前 run、run 列表与 history，不带右栏投影：正文一到就撤骨架屏，不等右栏。renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`；唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉 workflow 状态、不重复拉取 history，会话记录（Agent、模型、标题）变化不触发重拉；切换会话时通过 `sessionLifecycle` 切换到目标会话 slice。
+  - 右栏投影只有一个读取入口：会话成为当前会话时 `loadSessionTrace`（`src/renderer/stores/sessionTraceLoad.ts`）读一次 `trace:getProjection`，之后靠 `trace:projectionChanged` 推送。无论经哪条路径成为当前会话（会话打开器、启动恢复、首条消息新建会话），`useSessionSurfaceBootstrap` 都先把 `workflowStore` 激活到该会话，投影才有显示它的 slice。同一会话的读取与推送共用一条 revision lane，读取在途时到达的推送更新，读取的应答随之作废。`workflowStore` 会话 slice 的 `traceLoad` 记录 `loading` / `ready` / `failed`：首个投影到达前右栏各标签显示行形占位，读取失败显示失败与重试；已持有投影时，后续读取失败在投影上方提示，投影保留。
   - 同项目新建会话只发 create、open 与会话列表三个请求，跨项目才走项目选择与项目级设置重载。
 - Capture 所有权仍按 `ownerSessionId` fail-closed（见 `permissions.md`）。
 
@@ -35,16 +36,15 @@
 | 事件族 | 门控字段 | Active 路径 | Background 路径 |
 | --- | --- | --- | --- |
 | `conversation:*` stream | `event.sessionId` | upsert active conversation | `bySessionId` bounded LRU (`sessionLru.ts`) |
-| `trace:projectionChanged` | `payload.sessionId` | `setTracePresentation` | cache workflow slice in `workflowStore` |
+| `trace:projectionChanged` | `payload.sessionId` | `acceptPushedSessionTrace` 按会话写入 `workflowStore` slice | 同左（按会话分键，不经 active gate） |
 | workflow 状态 | 无 push | `workflow.getState` / restore → `setWorkflowState` | 无 push |
 | `workflow:runStatusChanged` / `workflow:runUsageChanged` | `runId` 或 `sessionId` | 已有 currentRun/session 比对 | cache session slice in `sessionStore` |
-| `tool:executionComplete` / `evidence:eventAdded` | turn 所属 `sessionId` 或 message 归属 | 仅追加 active timeline，不改写消息 | ignore |
 
 `conversation:*` 的流式更新以 `message_delta` 到达。renderer 先由 `conversationMessageAssembler` 重建整条消息，再经上表门控进入 active 或后台路径；接续不上上次已应用更新的增量被丢弃，消息经 `conversation:getMessageSnapshot` 续流（协议见 [`../architecture/data-flow.md`](../architecture/data-flow.md)「Agent Turn」）。
 
-消息的 `workTrace` 只由主进程产出（`message_delta` / `message_snapshot` / `message_completed`），renderer 不按工具或证据事件改写它。trace 投影的 `updatedAt` 取其来源（trace state、runs、消息、证据链）中最新的变更时间，同样的来源重建得到同样的值；`TraceProjectionRefreshService` 每会话同时只构建一次，构建期间再次请求的刷新在其后补跑一次。
+消息的 `workTrace` 只由主进程产出（`message_delta` / `message_snapshot` / `message_completed`），renderer 不按工具或证据事件改写它。trace 投影的 `updatedAt` 取其来源（trace state、runs、消息）中最新的变更时间，同样的来源重建得到同样的值；`TraceProjectionRefreshService` 每会话同时只构建一次，构建期间再次请求的刷新在其后补跑一次。
 
-**禁止**未门控直接 `upsertConversationMessage` / `setTracePresentation` / `setWorkflowState`。门禁：`pnpm run check:session-projection`。
+**禁止**未门控直接 `upsertConversationMessage` / `setWorkflowState`；右栏投影只经 `sessionTraceLoad` 按会话写入。门禁：`pnpm run check:session-projection`。
 
 门控之前，renderer API（`src/shared/renderer-api/rendererEvents.ts`）已按通道 schema（`src/shared/renderer-api/eventPayloads.ts`）把每个推送的 payload 检查一次，监听器拿到的是 main 发出的原对象；不合契约的 payload 被丢弃并在 renderer console 记一条 `[ipc-event]` 警告。`conversation:event` 是逐增量的热路径，只校验信封：事件 `type`、`sessionId`、`turnId`，消息的 `id` / `turnId` / `role`，增量的 `messageId` / `seq` / `baseSeq` 与 `fields` / `trace` 的形状，`agent_event` 的 `id` / `type` / `timestamp`；消息与增量的正文是 main 的结构化输出，由 assembler 按序号应用，序号对不上时取快照。`trace:projectionChanged`、`session:recordChanged`、`context:changed`、`capture:openedStateChanged`、`capture:replayChanged` 同样只校验路由与身份字段。
 
@@ -61,7 +61,7 @@
 - 审批区复用 SessionRecord.modelOverride 与 turnControls，模型和参数保存按会话 lane 的客户端 revision 立即提交（见「Session 记录与 revision」）；保存中或失败阻止批准但允许停止，批准前等待该会话所有在途保存落地，最新一次失败则不批准。
 - 迟到的保存应答按 revision 落到所属会话的记录，不回填新面板。
 - 覆盖只影响之后的新请求，不能改动已冻结的当前请求；拒绝后仍恢复原冻结请求。
-- 进入审批不改变 Composer 的配置来源，无覆盖时沿用当前对话的有效模型；审批与胶囊共用同一能力状态，加载、读取失败和明确不可用分别表达。
+- 进入审批不改变 Composer 的配置来源，无覆盖时沿用当前对话的有效模型。目录能力状态只用于胶囊菜单的展示，不门控「执行计划」：只有未选模型时按钮不可用并提示选择模型。
 - 批准前等待排队中的模型与参数保存落地，再以一次 `answerPlanReview` 把计划 hash、声明交接、当前有效模型（含继承的对话模型）、全部回合参数和所读会话记录的 revision 交给主进程；主进程在同一事务内校验并提交它们与 Agent 切换，期间会话记录变化则以 `SESSION_REVISION_STALE` 拒绝旧决定。
 - 计划选项及建议行冻结声明的 label 与可选 labelTranslations；通用组件按当前语言展示对应译文，未声明译文时使用 label，不按目标身份统一改名。
 - 批准和交接仅提交 agent+label，不把译文写入批准身份或 execution offer。
@@ -179,7 +179,12 @@ main-owned artifacts 投影仅含 rows（最多5项）、totalCount、storeDegra
 
 Renderer 的 EffectiveCatalog snapshot 只按 provider/account/protocol 保存，不写用户资源或历史会话。会话与 Agent 选择共用快照，账号或协议切换后旧请求和事件不得进入新 scope；模型选择成功才更新会话，失败不推进本地选择。共享目录不会替代 prepareTurn 冻结的 RequestPlan，也不会改变子 Agent 的模型继承边界。
 
-Composer 与计划审批使用同一目录能力状态解析：尚在加载/刷新的缺失或 unknown 模型保持待确认，明确 unavailable 不因后台刷新而恢复；完成后的缺失必须终结为不可用，读取失败有独立错误。已保存的模型身份不被状态文案替换。显式重试调用既有 Provider 目录刷新，再读取对应 scope；在途去重和迟到结果隔离保持，不能用目录 UI 状态替代主进程执行校验。
+Composer 胶囊菜单解析目录能力状态（`src/renderer/lib/capabilityResolution.ts`），它只决定菜单里的措辞，不门控发送或批准：
+
+- 条目缺失、可用性／工具／预算未知，或只因上次 discovery 失败而标为不可用，记为「未确认」（中性措辞）；读取在途时为加载中。缓存副本未确认时，同一路由在后台静默强制刷新一次，不需要用户重试。
+- 只有目录本身排除该模型才是不可用，原因分为服务不可用、模型已禁用、不支持工具、模型不可用，各有文案。读取失败有独立错误。
+- 已保存的模型身份不被状态文案替换。显式重试调用既有 Provider 目录刷新，再读取对应 scope；在途去重和迟到结果隔离保持。
+- 能否执行只由主进程在动作发生时判定（`resolveExecutableRoute`，见 `docs/architecture/provider-architecture.md`），失败在动作处按细分原因给出文案。
 
 ## 请求取消与计划归属
 

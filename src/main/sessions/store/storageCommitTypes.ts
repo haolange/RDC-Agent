@@ -60,7 +60,14 @@ export interface ConversationHistoryCacheEntry {
   rawRecordCount: number;
 }
 
+/** Redundant delta records that make the next turn end rewrite the history. */
 export const CONVERSATION_COMPACTION_DELTA_THRESHOLD = 24;
+
+/**
+ * Delta bytes appended since the history was last free of redundancy that make a streaming turn compact
+ * before it ends. Every delta carries the whole changed field, so one long turn grows the log quadratically.
+ */
+export const CONVERSATION_STREAMING_COMPACTION_BYTES = 32 * 1024 * 1024;
 
 export interface ExistingConversationTurnCommit {
   session: SessionRecord;

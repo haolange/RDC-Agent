@@ -1,6 +1,9 @@
 import { AppError } from '@shared/errors/appError';
 import { delegatedContentReads } from '../../sessions/artifacts/DelegatedArtifactAccess';
-import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
+import {
+  formatSessionArtifactUri,
+  type SessionArtifactErrorCode,
+} from '../../sessions/artifacts/sessionArtifactContract';
 import {
   sessionArtifactResolver,
   type SessionArtifactResolver,
@@ -12,8 +15,9 @@ export interface PersistedSubagentResult {
   uri: string;
   hash: string;
 }
+/** A delegation reference the runtime refused before the child started; the parent can correct it and delegate again. */
 export interface DelegationSourceFailure {
-  code: 'ARTIFACT_NOT_FOUND';
+  code: SessionArtifactErrorCode;
   message: string;
 }
 export function reviewedDeclaration(

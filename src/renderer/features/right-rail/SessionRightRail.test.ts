@@ -7,9 +7,19 @@ import { enControl } from '../../i18n/locales/en/control';
 import { zhControl } from '../../i18n/locales/zh-CN/control';
 import { SessionRightRail } from './SessionRightRail';
 
-const state = vi.hoisted(() => ({ tracePresentation: null as null | { rightPanel: Record<string, unknown> } }));
+const state = vi.hoisted(() => ({
+  tracePresentation: null as null | { rightPanel: Record<string, unknown> },
+  traceLoad: { status: 'ready' } as { status: 'loading' } | { status: 'ready' } | { status: 'failed'; reason: unknown },
+}));
+const loadSessionTrace = vi.hoisted(() => vi.fn(async () => undefined));
+const emptyProjection = () => ({ rightPanel: { context: {}, tasks: [] } });
 vi.mock('../../stores/workflowStore', () => ({
   useWorkflowStore: (select: (value: typeof state) => unknown) => select(state),
+}));
+vi.mock('../../stores/sessionTraceLoad', () => ({ loadSessionTrace }));
+vi.mock('../../stores/projectStore', () => ({
+  useProjectStore: (select: (value: { currentSessionId: string }) => unknown) =>
+    select({ currentSessionId: 'session' }),
 }));
 vi.mock('../../i18n', () => ({
   useI18n: () => ({
@@ -130,7 +140,7 @@ describe('session rail projection composition', () => {
       expect(title.textContent).toBe('Complete title retained');
       expect(title.closest('button')?.dataset.tooltip).toContain('Complete title retained');
       expect(progress.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
-      state.tracePresentation = null;
+      state.tracePresentation = emptyProjection();
       act(() => root.render(createElement(SessionRightRail)));
       expect(progress.classList.contains('is-populated')).toBe(false);
       expect(progress.querySelector('.right-rail-section-meta')).toBeNull();
@@ -156,7 +166,7 @@ describe('session rail projection composition', () => {
         onTab(id);
       });
     try {
-      state.tracePresentation = null;
+      state.tracePresentation = emptyProjection();
       render();
       expect([...host.querySelectorAll('[role="tab"]')].map((node) => node.textContent)).toEqual(
         tabs.map((id) => `control.rightRail.${id}.title`),
@@ -206,7 +216,7 @@ describe('session rail projection composition', () => {
         }
         if (id === 'context') expect(host.textContent).toContain('A loaded skill');
       });
-      state.tracePresentation = null;
+      state.tracePresentation = emptyProjection();
       render();
       visit(() => {
         expect(host.textContent).not.toContain('A blocked task');
@@ -215,6 +225,40 @@ describe('session rail projection composition', () => {
     } finally {
       act(() => root.unmount());
       state.tracePresentation = null;
+    }
+  });
+
+  it('holds row placeholders until the first projection and offers a retry when the read failed', () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const render = () => act(() => root.render(createElement(SessionRightRail)));
+    try {
+      state.tracePresentation = null;
+      state.traceLoad = { status: 'loading' };
+      render();
+      for (const index of [0, 1, 4]) {
+        act(() => host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index]!.click());
+        expect(host.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('control.rightRail.loading');
+        expect(host.querySelector('.ui-skeleton-stack.is-shape-row')).not.toBeNull();
+        expect(host.querySelector('.right-rail-empty-state')).toBeNull();
+      }
+      state.traceLoad = { status: 'failed', reason: new Error('read failed') };
+      render();
+      expect(host.querySelector('[role="status"]')).toBeNull();
+      const retry = [...host.querySelectorAll('button')].find((button) => button.closest('[role="alert"]'));
+      act(() => retry!.click());
+      expect(loadSessionTrace).toHaveBeenCalledWith('session');
+      // A projection already held stays on screen beside a failed later read.
+      state.tracePresentation = emptyProjection();
+      render();
+      expect(host.querySelector('[role="alert"]')).not.toBeNull();
+      expect(host.querySelector('.right-rail-empty-state')).not.toBeNull();
+    } finally {
+      act(() => root.unmount());
+      state.tracePresentation = null;
+      state.traceLoad = { status: 'ready' };
+      host.remove();
     }
   });
 });

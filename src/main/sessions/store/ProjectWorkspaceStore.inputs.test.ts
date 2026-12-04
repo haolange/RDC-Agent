@@ -43,6 +43,18 @@ describe('Project input complete scans', () => {
     await expect(store.createProject('relative-project')).rejects.toThrow('PROJECT_ROOT_ABSOLUTE_REQUIRED');
     expect(persist).not.toHaveBeenCalled();
   });
+  it('keeps project metadata in app data and writes only the resource layout into the project', async () => {
+    const { project } = await setup();
+    const io = { ensureDir: vi.fn(), writeJsonAtomic: vi.fn() };
+    const store = new ProjectWorkspaceStore(io as unknown as StorageIo);
+    vi.spyOn(store, 'getProjectDataPath').mockReturnValue('/app-data/project');
+    store.writeProjectMetadata(project);
+    expect(io.writeJsonAtomic).toHaveBeenCalledWith(
+      path.join('/app-data/project', 'project.json'),
+      expect.objectContaining({ projectId: project.projectId }),
+    );
+    await expect(fs.access(path.join(project.resourcePath, 'project.yaml'))).rejects.toThrow();
+  });
   it('persists and restores an exact external reference without copying it, then detaches it', async () => {
     const { store, project, persist } = await setup();
     const sourceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-reference-source-'));

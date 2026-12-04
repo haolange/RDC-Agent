@@ -10,7 +10,6 @@ const state = vi.hoisted(() => ({
     upsertConversationMessage: vi.fn(),
     upsertSessionMessages: vi.fn(),
     patchAssistantMessageByTurnId: vi.fn(),
-    addTimelineEntry: vi.fn(),
   },
   session: { markConversationTurnTerminal: vi.fn(), markSessionTurnTerminal: vi.fn() },
 }));

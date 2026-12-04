@@ -6,14 +6,12 @@ import { conversationTurnIds } from '@shared/conversation/conversationTurnIds';
 import { AppError } from '@shared/errors/appError';
 import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
-import { traceService } from '../agent-trace/TraceService';
 import {
   conversationHistoryStore,
   projectWorkspaceStore,
   sessionContextStore,
   sessionRecordStore,
 } from '../sessions/store/sessionStores';
-import { workflowProjectionPublisher } from '../agent-runtime/orchestration/WorkflowProjectionPublisher';
 import { sessionContextJournal } from '../agent-runtime/context/SessionContextJournal';
 import {
   createDefaultBranchState,
@@ -35,7 +33,7 @@ import {
   type PreparingConversationRequests,
   type ProfileTurnStart,
 } from './ConversationTurnStarter';
-import { conversationTurnOutput, publishConversationTrace, publishTraceProjection } from './ConversationTurnTerminal';
+import { conversationTurnOutput, publishTraceProjection } from './ConversationTurnTerminal';
 import type { ActiveConversationTurns } from './ConversationTurnRunner';
 import type { SessionRecord } from '@shared/types/session';
 import type {
@@ -140,7 +138,7 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
     await this.cancelActiveTurn({ sessionId });
     conversationHistoryStore.writeConversationHistory(sessionId, []);
     sessionContextStore.clearSessionContextState(sessionId);
-    publishConversationTrace(sessionId, [], sessionId, publishTraceProjection);
+    publishTraceProjection(sessionId);
     return [];
   }
 
@@ -160,7 +158,7 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
       sessionId,
       sessionContextJournal.readEntries(sessionId).filter((entry) => entry.turnId !== lastUserMessage.turnId),
     );
-    publishConversationTrace(sessionId, nextHistory, sessionId, publishTraceProjection);
+    publishTraceProjection(sessionId);
     return nextHistory;
   }
 
@@ -374,10 +372,6 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
       }
       const branchState = this.readRepairedBranchState(session.sessionId, history);
       const messages = branchState ? resolveVisibleConversationMessages(history, branchState) : history;
-      const tracePresentation = await traceService.buildConversationPresentation(session.sessionId, [
-        userMessage,
-        assistantDraftMessage,
-      ]);
       return {
         requestId,
         session: sessionRecordStore.readSessionSnapshot(session.sessionId),
@@ -391,7 +385,6 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
           ? (sessionRecordStore.listRuns(session.sessionId).find((run) => run.runId === assistantDraftMessage.runId) ??
             null)
           : null,
-        tracePresentation,
         errorViewModel: assistantDraftMessage.diagnostic
           ? {
               code: assistantDraftMessage.diagnostic.code,
@@ -690,15 +683,9 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
     conversationHistoryStore.writeConversationBranchState(input.sessionId, branchState);
     agentPlanReviewRequestService.projection(input.sessionId);
 
-    const visibleMessages = resolveVisibleConversationMessages(allMessages, branchState);
-    const tracePresentation = await traceService.buildConversationPresentation(input.sessionId, visibleMessages);
-    workflowProjectionPublisher.publishTraceProjectionChanged(
-      { projectId: tracePresentation.projectId, sessionId: tracePresentation.sessionId },
-      tracePresentation,
-    );
-    publishConversationTrace(input.sessionId, visibleMessages, input.sessionId, publishTraceProjection);
+    publishTraceProjection(input.sessionId);
 
-    return { messages: allMessages, branchState, tracePresentation };
+    return { messages: allMessages, branchState };
   }
 
   private readRepairedBranchState(

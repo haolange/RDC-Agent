@@ -87,8 +87,6 @@ async function loadSession(sessionId: string): Promise<void> {
     messages: result.history.messages,
     branchState: result.history.branchState ?? null,
     planReview: result.history.planReview,
-    tracePresentation: result.trace.presentation,
-    applyTrace: true,
   });
   const sessionsResult = await electronAPI.session.list(opened.projectId);
   projectStore.setSessions(receiveSessionList(sessionsResult.sessions));

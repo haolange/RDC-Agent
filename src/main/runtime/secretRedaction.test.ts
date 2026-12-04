@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { hashScopedResource } from './ScopedResourceResolver';
 import { redactCredentialLikeText, redactedArgumentsPreview, redactSecretsDeep } from './secretRedaction';
+
+vi.mock('./ScopedResourceResolver', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./ScopedResourceResolver')>();
+  return { ...actual, hashScopedResource: vi.fn(actual.hashScopedResource) };
+});
 
 // Assembled at runtime so the repository never contains a token-shaped literal.
 const repeat = (unit: string, count: number) => unit.repeat(count);
@@ -9,6 +15,17 @@ const awsKeyId = `AKIA${repeat('Q7', 8)}`;
 const slackBot = `xoxb-${repeat('12ab', 6)}`;
 
 describe('secret redaction', () => {
+  it('hashes an image payload once per block and again only when the payload changes', () => {
+    vi.mocked(hashScopedResource).mockClear();
+    const image = { type: 'image', mimeType: 'image/png', data: 'A'.repeat(4096) };
+    const first = redactSecretsDeep([image]).redactions;
+    expect(redactSecretsDeep([image]).redactions).toEqual(first);
+    expect(vi.mocked(hashScopedResource)).toHaveBeenCalledTimes(1);
+    image.data = 'B'.repeat(4096);
+    expect(redactSecretsDeep([image]).redactions[0]?.hash).toBe(hashScopedResource(image.data));
+    expect(redactSecretsDeep([image]).redactions[0]?.hash).not.toBe(first[0]?.hash);
+  });
+
   it.each([
     ['a classic GitHub token', `push with ${githubClassic} please`],
     ['a fine-grained GitHub token', `token is ${githubFineGrained}`],

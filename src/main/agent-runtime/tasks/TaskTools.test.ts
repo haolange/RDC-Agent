@@ -13,7 +13,7 @@ afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recur
 const RESULT_URI = 'session://tool-outputs/result.json';
 /** A store whose host resolves the one saved result and nothing else. */
 const resolvingStore = (dir: string) =>
-  new FileTaskStore(dir, undefined, async (uri) => (uri === RESULT_URI ? 'a'.repeat(64) : null));
+  new FileTaskStore(dir, { reviewArtifactHash: async (uri) => (uri === RESULT_URI ? 'a'.repeat(64) : null) });
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
   const first = result.content[0];

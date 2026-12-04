@@ -40,18 +40,18 @@ export function removeSessionTasks(sessionId: string): void {
 
 /** 创建会话级 FileTaskStore（写入方与投影读取方共用同一路径规则）。 */
 export function createSessionTaskStore(sessionId: string): FileTaskStore {
-  return new FileTaskStore(
-    resolveSessionTasksDir(sessionId),
-    async () => {
+  return new FileTaskStore(resolveSessionTasksDir(sessionId), {
+    changeScope: sessionId,
+    readApprovedRequirements: async () => {
       const { readApprovedPlanTasks } = await import('../../sessions/run/ApprovedPlanTasks');
       return readApprovedPlanTasks(sessionId);
     },
-    async (uri) => {
+    reviewArtifactHash: async (uri) => {
       const { sessionArtifactResolver } = await import('../../sessions/artifacts/SessionArtifactResolver');
       const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');
       return currentTaskReviewArtifactHash(sessionId, uri, sessionArtifactResolver, investigationArtifactService);
     },
-    async (epoch, preparation) => {
+    verifyRuntimeEpoch: async (epoch, preparation) => {
       try {
         const { rdcLifecycleReceipts } = await import('../../rdc/RdcLifecycleReceipts');
         const receipt = rdcLifecycleReceipts.read(sessionId, epoch.receipt);
@@ -67,7 +67,7 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
         return false;
       }
     },
-    async (_task, result) => {
+    validateResultRef: async (_task, result) => {
       if (!result.resultRef) return true;
       if (!result.resultHash) return false;
       try {
@@ -81,7 +81,7 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
         return false;
       }
     },
-    async (result) => {
+    openChallengesForResult: async (result) => {
       const uris = [
         ...(result.resultRef ? [result.resultRef] : []),
         ...(result.evidenceRefs ?? []).map((ref) => ref.uri),
@@ -91,7 +91,7 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
       const { openChallengesForCitedRecords } = await import('../../investigation/challengeEligibility');
       return openChallengesForCitedRecords(investigationArtifactService, sessionId, uris);
     },
-  );
+  });
 }
 
 const memoryStores = new Map<string, MemoryTaskStore>();
@@ -111,7 +111,7 @@ export function taskStoreForExecutionScope(
   if (!scopeId) return new MemoryTaskStore();
   const existing = memoryStores.get(scopeId);
   if (existing) return existing;
-  const created = new MemoryTaskStore();
+  const created = new MemoryTaskStore(scopeId);
   memoryStores.set(scopeId, created);
   return created;
 }

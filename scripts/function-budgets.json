@@ -6,19 +6,19 @@
   },
   "exceptions": {
     "src/main/agent-runtime/context/ExecutionContextWindow.ts": {
-      "lines": 169
+      "lines": 168
     },
     "src/main/agent-runtime/context/RecoverableContextWindow.ts": {
       "complexity": 43
     },
     "src/main/agent-runtime/EffectiveRuntimePlan.ts": {
-      "lines": 153
+      "lines": 152
     },
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
-      "lines": 209
+      "lines": 206
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
-      "lines": 213
+      "lines": 211
     },
     "src/main/agent-runtime/orchestration/BackgroundSubagentService.ts": {
       "lines": 252
@@ -34,22 +34,22 @@
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 423,
-      "complexity": 110
+      "lines": 401,
+      "complexity": 99
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 276,
-      "complexity": 85
+      "lines": 267,
+      "complexity": 81
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
       "lines": 156,
       "complexity": 55
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 358
+      "lines": 352
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
-      "lines": 263
+      "lines": 244
     },
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
       "lines": 239,
@@ -77,10 +77,6 @@
     "src/main/agent-runtime/workTrace/DelegatedWorkProjection.ts": {
       "lines": 267,
       "complexity": 65
-    },
-    "src/main/agent-trace/TraceService.ts": {
-      "lines": 204,
-      "complexity": 45
     },
     "src/main/browserAppBridge/BrowserAppBridgeServer.ts": {
       "lines": 173
@@ -181,7 +177,7 @@
       "complexity": 43
     },
     "src/renderer/features/composer/composerSendFlow.ts": {
-      "lines": 240,
+      "lines": 237,
       "complexity": 47
     },
     "src/renderer/features/composer/EffortMaxField.tsx": {
@@ -240,7 +236,7 @@
       "params": 7
     },
     "src/renderer/stores/conversationStore.ts": {
-      "lines": 175
+      "lines": 173
     },
     "src/shared/utils/agentModelOptions.ts": {
       "lines": 170

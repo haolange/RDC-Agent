@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TaskRegistry } from '../tasks';
+import { FileTaskStore, TaskRegistry } from '../tasks';
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { BackgroundSubagentService } from './BackgroundSubagentService';
 import { flushPolicyBudgetObservers } from './DelegationBudget';
@@ -35,7 +35,9 @@ function harness(
   const service = new BackgroundSubagentService(
     run,
     (sessionId, onCancel) => {
-      const registry = new TaskRegistry(path.join(root, sessionId), { onCancelExecution: onCancel });
+      const registry = new TaskRegistry(new FileTaskStore(path.join(root, sessionId), { changeScope: sessionId }), {
+        onCancelExecution: onCancel,
+      });
       registries.set(sessionId, registry);
       return registry;
     },

@@ -1,5 +1,160 @@
 # Acceptance Ledger
 
+## 2026-12-04：BlackHair 长调查最终验收
+
+- 提交：`6b1c7098`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/final-2026-12-04/stopped.png`。
+- 在工程及用户数据副本中使用 RMX3551、Luna medium 和自动审查；General 运行 81 分 25 秒、379 个动作，未产生终答或收尾复核，按用户要求停止，不通过。
+- 我批准的计划包含此前已知与设备不兼容的 WhiteHair 对照；切换失败后回放绑定失效，部分结果反复尝试结算。人工介入：批准计划和一次只读命令、回答“不知道”、停止回合。
+
+## 2026-12-04：停止后的会话界面观察
+
+- 提交：`6b1c7098`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/final-2026-12-04/stopped.png`。
+- 停止后右栏为 0/3 完成，前两项部分完成，独立核验等待前置任务；因没有正常终答和收尾复核，任务快照一致性、复核卡、正文证据图、文档阅读器和报告弹窗未完成验收。人工介入：查看停止后的界面。
+
+## 2026-12-04：工程副本 project.yaml 验收
+
+- 提交：`6b1c7098`
+- 证据：本地：`Get-Item -LiteralPath '.local\final-2026-12-04\project\.rdc-agent\project.yaml'`；`.local/final-2026-12-04/project-yaml-before.txt`、`.local/final-2026-12-04/project-yaml-after.txt`。
+- 工程副本的文件始终存在，修改时间均为 2026-12-04 03:53:31.3232517 UTC，SHA-256 未变；通过。人工介入：复制工程并记录起止状态。
+
+## 2026-12-04：隔离复测准备与工程边界
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 复制用户数据与用户资源后启动 Browser QA；首次因隔离用户目录缺少 AppData 目录失败，补齐后启动成功。人工介入：复制数据、补齐目录并启动。
+- 应用会话更新重写了原测试工程的项目元数据；当前内容为项目名，重写前内容未备份。发现后停止原工程中的回合，将测试图片及项目配置复制到隔离工程继续。
+
+## 2026-12-04：D13 停止复测
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 844px 询问卡和 Verifier 运行中各停止一次，回合停止、子代理取消；浏览器 console 和启动终端未发现 RUN_NOT_ACTIVE 或 unhandled rejection。父回合为 Luna medium，Verifier 为 Terra high。人工介入：调整视口并点击停止。
+- 流式回答停止未执行：两次 Luna medium 和一次 Terra medium 均未捕捉到可操作的正文流；首次浏览器标签失联，恢复后回答已完成，后两次采样从无正文到完成。子代理停止前曾有一次参数被拒，随后成功启动。
+
+## 2026-12-04：D8 图片回执拒绝原因复测
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/retest-2026-12-04/d8-rejection.png`。
+- 仅向 Verifier 交局部图地址时委派被拒；展开子代理行显示“引用图片时缺少产生它的工具结果”。父回合说明缺回执并以部分完成结束，未自行补交。人工介入：展开子代理行。
+
+## 2026-12-04：D12 会话删除复测
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 删除 D13 和 D8 创建的两个会话后，侧栏不再列出它们，启动终端未出现任务投影刷新错误。人工介入：确认删除各一次。
+
+## 2026-12-04：D7 原图核对观察
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/retest-2026-12-04/d7-verifier-dom.txt`、`.local/retest-2026-12-04/d7-result.png`。
+- 隔离工程中以 Terra medium 交付图片地址与读取回执；Verifier 实际读取回执、原图和裁剪图。原图 2408×1080，区域从 (0,0) 起为 1204×540，符合左上四分之一。人工介入：设置模型，展开读取记录。
+- 原工程中的首次尝试因发现项目元数据写入而停止，Verifier 尚未运行；该测试会话留在用户数据副本中，避免删除时再次写原工程。
+
+## 2026-12-04：R5 历史会话查找
+
+- 提交：`d732c840`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`。
+- 用户数据副本中的测试工程仅显示两个原有历史会话，未找到 93 分钟的 R5 会话；12 次复核内容及最后任务状态未执行。人工介入：逐个打开现有历史会话核对。
+
+## 2026-12-04：长文流式交互复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/r6-finished.jpg`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_a8716a7923de/turn-3420403b-6f1f-4480-9003-2a42a68a7286/001-llm-call-538718f43a39-1796328103606.json`。
+- Luna medium 的最终正文含 6 个二级标题、3 张表和 4 个 HLSL 代码块；正文在一次界面采样间隔内结束，未捕捉可操作的流式阶段，未测流式拖窗、滚动与折叠保持。人工介入：无工具审批。
+
+## 2026-12-04：双问题询问卡窄窗停止
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d10-question-narrow-batch.jpg`、`.local/session-ux-20261204/d10-batch-stopped.jpg`、`.local/session-ux-20261204/d10-stop-console.log`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_bba99f8c1a64/turn-7c06e53f-b79f-4639-bddf-b2c5e6ce2284/001-llm-call-042b24a0d4b1-1796328005870.json`。
+- 844px 窗口的双问题卡显示题号与停止按钮同一行靠右；点击停止后回合结束，Capture 控件解锁，恢复到事件 2653；终端出现 `RUN_NOT_ACTIVE` 未处理拒绝（D13）。人工介入：点击停止与恢复各 1 次。
+
+## 2026-12-04：单问题询问卡停止与回放解锁
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d10-question-wide.jpg`、`.local/session-ux-20261204/d10-question-narrow-single.jpg`、`.local/session-ux-20261204/d10-question-unlocked.jpg`、`.local/session-ux-20261204/d10-stop-console.log`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_bba99f8c1a64/turn-3fe3273c-3c52-4627-93cf-f424d8b7a31e/001-llm-call-feb788ebbdb4-1796327877171.json`。
+- 回放占用时的询问卡提供停止按钮；点击后回合结束、Capture 控件解锁，手动恢复回事件 2653；终端出现 `RUN_NOT_ACTIVE` 未处理拒绝（D13）。人工介入：点击停止与恢复各 1 次。
+
+## 2026-12-04：RMX3551 切换失败与回合内恢复
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d10-recovery-operations.json`、`.local/session-ux-20261204/d10-whitehair-open-failed.jpg`、`.local/session-ux-20261204/d10-restored-while-running.jpg`、`.local/session-ux-20261204/r5-review-count.txt`、`.local/session-ux-20261204/shutdown.log`。
+- 在 RMX3551 的 BlackHair 回放中尝试打开不兼容的 WhiteHair，模型先调用 `capture_recover` 出现一次 `RDC_RECOVERY_IDENTITY_UNVERIFIED`，随后 `capture_restore` 恢复入口事件 2653，调查继续（D10 原判据未完全满足）。
+- 调查运行 93 分 24 秒、385 个动作；12 次收尾复核未接受部分结果后人工停止，未产生终答和报告。停止后回放解锁并恢复入口，终端出现 `RUN_NOT_ACTIVE` 未处理拒绝（D13）；停止后与侧栏重开后各做 8 次滚动，界面均响应，未进行连续帧级计时。
+- 人工介入：选择设备与抓帧、批准一次计划、停止与恢复各 1 次；WhiteHair 仅作切换失败触发，不作为 BlackHair 对照。滚动截图：`.local/session-ux-20261204/r5-scroll-immediate.jpg`、`.local/session-ux-20261204/r5-scroll-reopened.jpg`；次数证据：`.local/session-ux-20261204/r5-review-count.txt`。
+
+## 2026-12-04：Verifier 原图核对第二次复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d7-repeat-region.jpg`、`.local/session-ux-20261204/d7-repeat-verifier.jpg`、`.local/session-ux-20261204/d7-repeat-write-approval.jpg`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_13069c716713--subagent--subagent-c36090f6186a-1796321698836/turn-c28c9076bbe1-1796321698921/004-llm-call-5a355531c32d-1796321712533.json`。
+- 请求左上四分之一时模型裁出 624×624，Verifier 只读裁剪图，没有核对获授原图，也未指出范围与 1920×1080 源图四分之一不符（D7）。人工介入：拒绝测试项目写入 1 次。
+
+## 2026-12-04：Verifier 原图核对首次复测
+
+- 提交：`866a1746`
+- 证据：`.local/session-ux-20261204/d7-first-verifier.jpg`、`.local/session-ux-20261204/model-verifier.jpg`、`.local/session-ux-20261204/session-evidence/llm-calls/sess_a81eb3aae108--subagent--subagent-9576ecca6e51-1796321469632/turn-9659a99f01f1-1796321469710/005-llm-call-086addb61fa2-1796321495582.json`。
+- Luna medium 将 1920×1080 图裁为左上 960×540；Verifier 读取回执、原图和裁剪图，确认区域与描述。首次少写图片地址的一个字符被拒，随后改正。人工介入：无。
+
+## 2026-12-03：BlackHair 调查续跑与设备恢复
+
+- 提交：`0562f0d4`
+- 证据：`.local/session-ux-20261203/r5-tasks-match.jpg`、`.local/session-ux-20261203/r5-retry-copy-details.txt`、`.local/session-ux-20261203/r5-connect-retry-details.txt`、`.local/session-ux-20261203/r5-shutdown.log`、`.local/session-ux-20261203/r5-deleted-sessions-refresh.log`。
+- 人工恢复入口事件 2653 后续跑，界面显示 6 分 13 秒、32 个动作和 4 项失败；3 个任务状态与最后快照一致，最终以部分结果结束，没有生成调查报告。
+- 恢复回放时复制详情包含 `copy_error`；设备随后两次重连均失败（D11）。人工介入：答复询问、恢复回放、发送续跑各 1 次；工具审批 0 次。
+- 分段滚动观察了刚结束和侧栏重开两种状态；按用户要求未录屏，未测连续滚动停顿次数和时长。退出终端出现 `RDC_CLOSE_FAILED` 1 次，删除会话后有投影刷新错误（D12）。
+
+## 2026-12-03：RMX3551 打开 BlackHair 回放
+
+- 提交：`0562f0d4`
+- 证据：本地：`corepack pnpm run start:human`；`.local/session-ux-20261203/r3-canonical-replay-ready.jpg`。
+- 使用本机 user data，在应用界面连接 RMX3551 并打开 HairBlack_Mobile.rdc，回放就绪，入口事件 2653；本次成功路径未触发复制错误详情。人工介入：选择设备和抓帧。
+
+## 2026-12-03：请求缓存统计按作用域复测
+
+- 提交：`0562f0d4`
+- 证据：`.local/request-profile/subagent-20261203-fixed.json`、`.local/request-profile/subagent-canonical-20261203-fixed.json`、`.local/request-profile/subagent-retry-20261203-fixed.json`。
+- 重跑上一轮三组快照，root／subagent 请求数分别为 10／5、12／7、6／5；三组 subagent 的 tools 变化均为 0。人工介入：无；未发新模型请求。
+
+## 2026-12-03：B1 计划审阅期间切换模型补测
+
+- 提交：`26109635`
+- 证据：`.local/session-ux-20261203/b1-plan-model-switch.jpg`、`.local/session-ux-20261203/llm-calls/sess_f28a8034179c/turn-e76b909c-f3ac-4157-be4c-20f7f562f4f6/001-llm-call-a5efa0a63d64-1796309524143.json`。
+- BlackHair 回放受 D2 阻塞时独立生成计划，在审阅门由 Luna 切到同账号 GPT-6.1 Terra 后单击执行，界面进入工作过程，执行请求快照显示新模型，未见模型更换失败。
+- 执行随后等待打开 capture；根工作过程按设计不显示模型。人工介入：切换模型并执行计划各一次。
+
+## 2026-12-03：真实 user space 中三图追问缓存复测
+
+- 提交：`67e30601`
+- 证据：`.local/request-profile/cache-images-canonical-20261203.json`、`.local/request-profile/cache-images-canonical-supplement-20261203.json`。
+- 指定项目中的三张现有图片产生 6 次请求：输入 89,431 token、缓存读取 59,136，比例 66.1%；首个请求 3 张，后五次依次 0、1、0、0、1 张。
+- 后五次输入／缓存读取依次为 13,062／0、15,910／12,928、13,649／12,032、13,746／13,568、14,424／13,568；图片仅在主动读取后出现。
+- 原始末问使用 `read_image` 答对；追加明确指定工具后通过 `artifact_read` 读取成功。人工介入：追加一次工具指定请求，无审批。
+
+## 2026-12-03：B1 计划门与模型禁用复测
+
+- 提交：`26109635`
+- 证据：`.local/session-ux-20261203/b1-disabled-model.jpg`、`.local/session-ux-20261203/b1-disabled-detail.txt`、`.local/session-ux-20261203/b1-esc-repro.jpg`。
+- 本机真实 user space 中取得两份计划；首份单击一次后启动一次执行，禁用 Luna 时第二份在动作处提示恢复方式并保留计划，重新启用后可启动。
+- 两次运行按 Esc 均未停止，首次使用停止按钮结束；BlackHair 回放当时不可用（D2）。人工介入：回答模型关于缺少 capture 的问题 1 次，按步骤禁用并恢复模型。
+- 重试执行因没有已打开的 capture 停在等待输入；自动审查拒绝选择输入，理由是回合没有冻结的 capture 范围和托管回放。
+
+## 2026-12-03：A 轮三图追问缓存
+
+- 提交：`67e30601`
+- 证据：`.local/request-profile/cache-images-20261203.json`。
+- root 共 5 次请求，输入 69,418 token、缓存读取 26,112、比例 37.6%；基线为 4.20%。
+- 首次附图后的四次请求输入／缓存读取依次为 12,920／0、14,251／12,800、13,453／0、13,550／13,312；图片数依次为 0、1、0、0。
+- 第一次追问主动读取第二张图；最后一问直接回答此前已描述的内容，未触发新的历史图读取。人工介入：无。
+
+## 2026-12-03：A/B 验收前的模型显示核对
+
+- 提交：`26109635`（包含 `67e30601`）
+- 证据：`.local/session-ux-20261203/start-with-profile-dirs.log`。
+- 隔离桌面实例中设置 ChatGPT Account / GPT-6 Luna、推理档位中；Android 已在线。
+- Analyzer 两次、General 一次均显示跟随默认模型与档位；用户接受现有显示作为前置确认，继续验收。
+- 人工介入：用户接入 Android 并确认接受模型显示；本次核对无模型请求或工具审批。
+
 ## 2026-12-03：第 2 轮补测，Luna 接受写明恢复核对的部分结果
 
 - 提交：`480aec19`

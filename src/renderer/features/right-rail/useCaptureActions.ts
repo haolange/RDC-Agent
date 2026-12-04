@@ -5,10 +5,9 @@ import { humanizeError } from '../../i18n/humanizeError';
 import { errorDetail } from '../../lib/errorDetail';
 import { useDeviceStore } from '../../stores/deviceStore';
 import { useProjectStore } from '../../stores/projectStore';
-import { useWorkflowStore } from '../../stores/workflowStore';
+import { loadSessionTrace } from '../../stores/sessionTraceLoad';
 import {
   clearOpenedCapture,
-  getTraceProjection,
   openProjectCaptureInput,
   refreshProjectCaptureInputs,
   refreshReplayDevices,
@@ -34,15 +33,7 @@ export function useCaptureActions(
   const [error, setError] = useState<{ reason: unknown; action: CaptureAction } | null>(null);
   const refreshProjection = useCallback(async () => {
     await reload();
-    const { presentation } = await getTraceProjection(scope.sessionId);
-    const workflow = useWorkflowStore.getState();
-    workflow.setSessionTracePresentation(scope.sessionId, presentation);
-    if (
-      useProjectStore.getState().currentSessionId === scope.sessionId &&
-      workflow.activeSessionId !== scope.sessionId
-    ) {
-      workflow.setTracePresentation(presentation);
-    }
+    await loadSessionTrace(scope.sessionId);
   }, [reload, scope]);
   const run = async (
     operation: CaptureAction,

@@ -149,7 +149,7 @@ export type WorkProcessRow =
       type: 'taskSnapshot';
       id: string;
       status: WorkProcessRowStatus;
-      change?: 'created' | 'updated';
+      change?: 'created' | 'updated' | 'final';
       completed: number;
       total: number;
       items: import('@shared/types/conversation').ConversationTaskSnapshotItem[];

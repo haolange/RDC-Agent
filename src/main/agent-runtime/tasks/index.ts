@@ -31,6 +31,7 @@ export { registerTaskExecutionCancellationOwner, cancelOwnedTaskExecution } from
 export { registerDelegatedTaskScope, getDelegatedTaskScope } from './DelegatedTaskScopes';
 
 export { type TaskStore, FileTaskStore, MemoryTaskStore } from './TaskStore';
+export { addTaskChangeListener, type TaskChange, type TaskChangeListener } from './taskChangeListeners';
 
 export {
   createTaskTools,

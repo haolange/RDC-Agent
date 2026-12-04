@@ -20,7 +20,6 @@ vi.mock('../../runtime/AppPathService', () => {
     projectsPath: path.join(appStateRoot, 'projects'),
     sessionsPath: path.join(appStateRoot, 'sessions'),
     tasksPath: path.join(appStateRoot, 'tasks'),
-    tracesPath: path.join(appStateRoot, 'traces'),
     llmCallsPath: path.join(appStateRoot, 'llm-calls'),
     secretsPath: path.join(tempRoot, 'secrets'),
     logsPath: path.join(tempRoot, 'logs'),
@@ -43,7 +42,6 @@ vi.mock('../../runtime/AppPathService', () => {
       getProjectRdcPaths: (projectRoot: string) => ({
         projectRoot,
         projectRdcRoot: path.join(projectRoot, '.rdc-agent'),
-        projectMetadataPath: path.join(projectRoot, '.rdc-agent', 'project.yaml'),
         gitignorePath: path.join(projectRoot, '.rdc-agent', '.gitignore'),
         agentsPath: path.join(projectRoot, '.rdc-agent', 'agents'),
         skillsPath: path.join(projectRoot, '.rdc-agent', 'skills'),
@@ -59,7 +57,6 @@ vi.mock('../../runtime/AppPathService', () => {
         const projectPaths = {
           projectRoot,
           projectRdcRoot: path.join(projectRoot, '.rdc-agent'),
-          projectMetadataPath: path.join(projectRoot, '.rdc-agent', 'project.yaml'),
           gitignorePath: path.join(projectRoot, '.rdc-agent', '.gitignore'),
           agentsPath: path.join(projectRoot, '.rdc-agent', 'agents'),
           skillsPath: path.join(projectRoot, '.rdc-agent', 'skills'),
@@ -154,7 +151,7 @@ describe('session stores: session locations', () => {
 });
 
 describe('sessionRecordStore.removeSession side-channel cleanup', () => {
-  it('removes tasks, llm-calls, and matching trace run files for the session', async () => {
+  it('removes the session tasks and llm-calls scopes', async () => {
     const { projectWorkspaceStore, sessionRecordStore } = await import('./sessionStores');
     // The process composition root binds the agent runtime's per-session files as removal side channels.
     const { requestSnapshotStore } = await import('../../agent-runtime/prompt/RequestSnapshotStore');
@@ -166,14 +163,6 @@ describe('sessionRecordStore.removeSession side-channel cleanup', () => {
 
     const project = await projectWorkspaceStore.createProject(path.join(tempRoot, 'project-root'));
     const session = sessionRecordStore.createSession(project.projectId, 'Cleanup Session');
-    const run = await sessionRecordStore.createRun({
-      caseId: session.sessionId,
-      sessionId: session.sessionId,
-      capturePaths: [],
-      profileId: 'debugger',
-    });
-    const runId = run.runId;
-
     const taskDir = path.join(paths.tasksPath, session.sessionId);
     const childTaskDir = path.join(paths.tasksPath, `${session.sessionId}__subagent__child`);
     const nestedTaskDir = path.join(paths.tasksPath, `${session.sessionId}__subagent__child__subagent__nested`);
@@ -182,9 +171,6 @@ describe('sessionRecordStore.removeSession side-channel cleanup', () => {
     const childLlmDir = path.join(paths.llmCallsPath, `${session.sessionId}--subagent--child`);
     const nestedLlmDir = path.join(paths.llmCallsPath, `${session.sessionId}--subagent--child--subagent--nested`);
     const unrelatedLlmDir = path.join(paths.llmCallsPath, `${session.sessionId}--subagent-other`);
-    const runFile = path.join(paths.tracesPath, 'runs', `${runId}.json`);
-    const eventFile = path.join(paths.tracesPath, 'events', `${runId}.jsonl`);
-    const sequenceFile = path.join(paths.tracesPath, 'events', `${runId}.seq.lock`);
     fs.mkdirSync(taskDir, { recursive: true });
     fs.mkdirSync(childTaskDir, { recursive: true });
     fs.mkdirSync(nestedTaskDir, { recursive: true });
@@ -193,8 +179,6 @@ describe('sessionRecordStore.removeSession side-channel cleanup', () => {
     fs.mkdirSync(childLlmDir, { recursive: true });
     fs.mkdirSync(nestedLlmDir, { recursive: true });
     fs.mkdirSync(unrelatedLlmDir, { recursive: true });
-    fs.mkdirSync(path.dirname(runFile), { recursive: true });
-    fs.mkdirSync(path.dirname(eventFile), { recursive: true });
     fs.writeFileSync(path.join(taskDir, 'task.json'), '{}', 'utf8');
     fs.writeFileSync(path.join(childTaskDir, 'task.json'), '{}', 'utf8');
     fs.writeFileSync(path.join(nestedTaskDir, 'task.json'), '{}', 'utf8');
@@ -203,9 +187,6 @@ describe('sessionRecordStore.removeSession side-channel cleanup', () => {
     fs.writeFileSync(path.join(childLlmDir, 'snap.json'), '{}', 'utf8');
     fs.writeFileSync(path.join(nestedLlmDir, 'snap.json'), '{}', 'utf8');
     fs.writeFileSync(path.join(unrelatedLlmDir, 'snap.json'), '{}', 'utf8');
-    fs.writeFileSync(runFile, '{}', 'utf8');
-    fs.writeFileSync(eventFile, '', 'utf8');
-    fs.writeFileSync(sequenceFile, '1', 'utf8');
 
     sessionRecordStore.removeSession(session.sessionId);
 
@@ -218,9 +199,6 @@ describe('sessionRecordStore.removeSession side-channel cleanup', () => {
     expect(fs.existsSync(childLlmDir)).toBe(false);
     expect(fs.existsSync(nestedLlmDir)).toBe(false);
     expect(fs.existsSync(unrelatedLlmDir)).toBe(true);
-    expect(fs.existsSync(runFile)).toBe(false);
-    expect(fs.existsSync(eventFile)).toBe(false);
-    expect(fs.existsSync(sequenceFile)).toBe(false);
   });
 
   it('rejects a linked child Task scope before deleting the owning Task scope', async () => {
@@ -419,29 +397,6 @@ describe('sessionRecordStore.removeSession side-channel cleanup', () => {
     const persisted = await sessionRecordStore.readRun(session.sessionId, run.runId);
     expect(persisted?.captures).toEqual([]);
   });
-
-  it('appends action events without a format version and refuses a stored event that still carries one', async () => {
-    const { projectWorkspaceStore, sessionRecordStore } = await import('./sessionStores');
-    const projectRoot = path.join(tempRoot, 'action-chain-root');
-    fs.mkdirSync(projectRoot, { recursive: true });
-    const project = await projectWorkspaceStore.createProject(projectRoot);
-    const session = sessionRecordStore.createSession(project.projectId, 'Action chain');
-    const event = sessionRecordStore.createActionEvent({
-      runId: 'run-a',
-      sessionId: session.sessionId,
-      agentId: 'general',
-      eventType: 'user_message',
-      status: 'ok',
-      payload: { content: 'hi' },
-    });
-    await sessionRecordStore.appendActionEvent(session.sessionId, event);
-    expect(await sessionRecordStore.readActionChain(session.sessionId)).toEqual([event]);
-    expect(event).not.toHaveProperty('schema_version');
-
-    const chain = sessionRecordStore.getActionChainPath(session.sessionId);
-    fs.writeFileSync(chain, `${JSON.stringify({ ...event, schema_version: '2' })}\n`, 'utf8');
-    await expect(sessionRecordStore.readActionChain(session.sessionId)).rejects.toThrow();
-  });
 });
 function makeTerminalContextEntry(): SessionContextTurnEntry {
   return {
@@ -554,6 +509,71 @@ describe('conversationHistoryStore terminal transaction', () => {
     ).toBe(true);
     expect(raw.length).toBeLessThan(history.length + 24);
     expect(sessionContextStore.readSessionContextJournal(session.sessionId)).toHaveLength(6);
+  });
+
+  it('compacts only at turn end and retries a blocked compaction at the next turn end', async () => {
+    const { projectWorkspaceStore, sessionRecordStore, conversationHistoryStore, storageIo } =
+      await import('./sessionStores');
+    const projectRoot = path.join(tempRoot, 'terminal-compaction-busy');
+    fs.mkdirSync(projectRoot, { recursive: true });
+    const project = await projectWorkspaceStore.createProject(projectRoot);
+    const session = sessionRecordStore.createSession(project.projectId, 'Busy terminal compaction');
+    const conversationPath = conversationHistoryStore.getConversationPath(session.sessionId);
+    const write = storageIo.writeJsonlAtomic.bind(storageIo);
+    let blocked = 0;
+    const writeSpy = vi.spyOn(storageIo, 'writeJsonlAtomic').mockImplementation((filePath, records) => {
+      if (filePath === conversationPath && blocked === 0) {
+        blocked += 1;
+        throw Object.assign(new Error('reader holds conversation journal'), { code: 'EBUSY' });
+      }
+      return write(filePath, records);
+    });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const lineCount = () => fs.readFileSync(conversationPath, 'utf8').trim().split('\n').length;
+    try {
+      for (let turn = 0; turn < 2; turn += 1) {
+        const base = {
+          sessionId: session.sessionId,
+          projectId: project.projectId,
+          turnId: `turn-${turn}`,
+          requestId: `request-${turn}`,
+          createdAt: turn * 100,
+        };
+        const assistant: ConversationMessage = {
+          ...base,
+          id: `assistant-${turn}`,
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+        };
+        conversationHistoryStore.appendConversationMessage(session.sessionId, assistant);
+        for (let delta = 1; delta <= 30; delta += 1) {
+          conversationHistoryStore.appendConversationMessage(session.sessionId, {
+            ...assistant,
+            content: `part-${delta}`,
+            updatedAt: base.createdAt + delta,
+          });
+        }
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(writeSpy).toHaveBeenCalledTimes(turn);
+        conversationHistoryStore.commitConversationTerminal(
+          session.sessionId,
+          base.requestId,
+          base.turnId,
+          { ...assistant, content: 'final', status: 'complete', updatedAt: base.createdAt + 31 },
+          { ...makeTerminalContextEntry(), turnId: base.turnId, assistantMessageId: assistant.id },
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(writeSpy).toHaveBeenCalledTimes(turn + 1);
+      }
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(lineCount()).toBe(2);
+      const history = conversationHistoryStore.readConversationHistory(session.sessionId);
+      expect(history.map((message) => message.content)).toEqual(['final', 'final']);
+    } finally {
+      writeSpy.mockRestore();
+      warning.mockRestore();
+    }
   });
 
   it.each(['prepared', 'committing', 'committed'] as const)(

@@ -141,8 +141,9 @@ Session history is agent-neutral and append-only.
 - `conversation.jsonl` stores transcript messages, `conversation-branches.json` is the fork and active-leaf authority, and `session-context.jsonl` stores one provider-neutral terminal delta per turn.
 - Streaming transcript deltas are durable before optional journal compaction.
 - A work-trace change is stored as `traceBlocks`: the trace's status and block order plus only the blocks that changed (blocks are copy-on-write, so an unchanged block is the same object); replay rebuilds the trace from the previous one, so a long turn no longer appends its whole trace on every update.
-- Compaction rewrites the history after the event that crossed the threshold rather than inside it, reading and replacing the file in one synchronous step so no append falls between.
-- If a Windows reader temporarily blocks the atomic replacement with `EBUSY`, compaction is deferred and retried at the next delta threshold; the committed delta remains readable and the live turn continues.
+- Compaction never runs per delta threshold while a turn streams: a turn end that leaves 24 or more redundant delta records schedules it after the terminal commit, and a streaming turn compacts early only once its delta bytes since the last redundancy-free history reach 32 MiB.
+- Compaction reads and replaces the file in one synchronous step so no append falls between, then keeps the in-memory history as the warm cache instead of re-parsing the rewritten file.
+- If a Windows reader temporarily blocks the atomic replacement with `EBUSY`, compaction is deferred and retried at the next turn end; the committed delta remains readable and the live turn continues.
 - Other persistence errors and terminal commit failures still surface as errors.
 - At request start, the shared branch resolver selects the active leaf's visible turn ids; the route materializer selects those journal entries, filters route-private artifacts, then combines them with the current `PromptPlan`, effective tools, route, and controls.
 - Agent profiles and runtime slots are execution configuration/caches, not independent session truth.

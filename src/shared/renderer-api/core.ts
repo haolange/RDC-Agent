@@ -4,7 +4,6 @@ import type {
   CommandApi,
   ConversationApi,
   DialogApi,
-  EvidenceApi,
   InvestigationApi,
   KnowledgeApi,
   PlanApi,
@@ -81,6 +80,7 @@ export function createConversationApi(transport: RendererApiTransport, events: R
     getAttachmentPreview: (request) => transport.invoke('conversation:getAttachmentPreview', request),
     accessAttachment: (request) => transport.invoke('conversation:accessAttachment', request),
     resolveMedia: (request) => transport.invoke('conversation:resolveMedia', request),
+    readDocument: (request) => transport.invoke('conversation:readDocument', request),
     onEvent: (callback) => events.add('conversation:event', callback),
     offEvent: (callback) => events.remove('conversation:event', callback),
   };
@@ -90,7 +90,6 @@ export function createWorkflowApi(transport: RendererApiTransport): WorkflowApi 
   return {
     getState: () => transport.invoke('workflow:getState'),
     resume: (sessionId) => transport.invoke('workflow:resume', sessionId),
-    stop: (runId) => transport.invoke('workflow:stop', runId),
     getRunUsage: (request) => transport.invoke('workflow:getRunUsage', request),
   };
 }
@@ -154,10 +153,4 @@ export function createToolApi(transport: RendererApiTransport): ToolApi {
 
 export function createMcpApi(transport: RendererApiTransport): McpApi {
   return { getStatusSummary: () => transport.invoke('mcp:getStatusSummary') };
-}
-
-export function createEvidenceApi(transport: RendererApiTransport): EvidenceApi {
-  return {
-    getChain: () => transport.invoke('evidence:getChain'),
-  };
 }

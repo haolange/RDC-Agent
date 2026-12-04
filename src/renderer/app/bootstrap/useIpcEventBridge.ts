@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { mergeCapturesWithSnapshot } from '../../services/conversationTimeline';
+import { mergeCapturesWithSnapshot } from '../../services/captureSnapshotMerge';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { useCaptureStore } from '../../stores/captureStore';
 import { useProjectStore } from '../../stores/projectStore';
@@ -10,9 +10,8 @@ import {
   subscribeCaptureStatusChanged,
   subscribeDeviceStatusChanged,
 } from './captureSubscriptions';
-import { subscribeConversation, subscribeToolExecutionComplete } from './conversationSubscriptions';
+import { subscribeConversation } from './conversationSubscriptions';
 import {
-  subscribeEvidenceEventAdded,
   subscribeProjectInputsChanged,
   subscribeProjectInputsError,
   subscribeRunStatusChanged,
@@ -74,9 +73,7 @@ export function useIpcEventBridge(options: EventBridgeOptions): void {
     const unsubscribeContextChanged = electronAPI.events.onContextChanged(projectScopedContext);
 
     const conversation = subscribeConversation(electronAPI);
-    const unsubscribeToolExecutionComplete = subscribeToolExecutionComplete(electronAPI);
     const unsubscribeCaptureStatusChanged = subscribeCaptureStatusChanged(electronAPI, projectScopedContext);
-    const unsubscribeEvidenceEventAdded = subscribeEvidenceEventAdded(electronAPI);
     const unsubscribeRunStatusChanged = subscribeRunStatusChanged(electronAPI);
     const unsubscribeDeviceStatusChanged = subscribeDeviceStatusChanged(electronAPI);
     const unsubscribeProjectInputsChanged = subscribeProjectInputsChanged(electronAPI);
@@ -101,9 +98,7 @@ export function useIpcEventBridge(options: EventBridgeOptions): void {
       unsubscribeRunUsageChanged();
       unsubscribeTraceProjectionChanged();
       unsubscribeContextChanged();
-      unsubscribeToolExecutionComplete();
       unsubscribeCaptureStatusChanged();
-      unsubscribeEvidenceEventAdded();
       unsubscribeRunStatusChanged();
       unsubscribeDeviceStatusChanged();
       unsubscribeProjectInputsChanged();

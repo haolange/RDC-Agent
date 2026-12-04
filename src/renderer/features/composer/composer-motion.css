@@ -1,40 +1,25 @@
-/* Historical angular sweep: the fixed rectangle stretches the light near corners. */
-@property --composer-energy-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: -130deg;
-}
-
 /*
  * Orbiting energy stroke: hard ring mask is fine for the 2px core.
  * Soft bloom MUST NOT use a second masked+blurred ring — mask-composite
  * clips blur to a hard annulus and reads as a top/bottom cut edge.
  * Layered drop-shadow follows the stroke alpha and feathers outward instead.
+ *
+ * The fixed rounded ring owns the mask and bloom; only the gradient layer inside it turns. A conic gradient's color
+ * depends only on the angle around its center, so turning a layer centered on the ring equals advancing the
+ * gradient's start angle, and the turn runs on the compositor instead of restyling and repainting every frame.
  */
-.composer-shell.is-running::before {
+.composer-energy {
   position: absolute;
   inset: calc(-1 * var(--composer-energy-stroke));
   padding: var(--composer-energy-stroke);
   border-radius: calc(var(--composer-shell-radius) + var(--composer-energy-stroke));
+  overflow: hidden;
+  container-type: size;
   pointer-events: none;
   z-index: var(--z-local-1);
-  content: '';
-  background: conic-gradient(
-    from calc(var(--composer-energy-angle) - 28deg) at 50% 50%,
-    transparent 0deg,
-    transparent 10deg,
-    color-mix(in srgb, var(--composer-mode-accent) 8%, transparent) 22deg,
-    color-mix(in srgb, var(--composer-mode-accent) 28%, transparent) 34deg,
-    color-mix(in srgb, var(--composer-mode-accent) 46%, transparent) 46deg,
-    color-mix(in srgb, var(--composer-mode-accent) 30%, transparent) 58deg,
-    color-mix(in srgb, var(--composer-mode-accent) 12%, transparent) 70deg,
-    transparent 88deg,
-    transparent 360deg
-  );
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--composer-mode-accent) 40%, transparent))
     drop-shadow(0 0 8px color-mix(in srgb, var(--composer-mode-accent) 24%, transparent))
     drop-shadow(0 0 16px color-mix(in srgb, var(--composer-mode-accent) 12%, transparent));
-  animation: composerEnergyOrbit 2.85s linear infinite;
   -webkit-mask:
     linear-gradient(rgb(255 255 255) 0 0) content-box,
     linear-gradient(rgb(255 255 255) 0 0);
@@ -45,8 +30,39 @@
   mask-composite: exclude;
 }
 
+/* A square as wide as the ring's diagonal covers the ring at every turn. */
+.composer-energy-sweep {
+  --composer-energy-sweep-size: hypot(
+    calc(100cqw + 2 * var(--composer-energy-stroke)),
+    calc(100cqh + 2 * var(--composer-energy-stroke))
+  );
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--composer-energy-sweep-size);
+  height: var(--composer-energy-sweep-size);
+  margin: calc(var(--composer-energy-sweep-size) / -2) 0 0 calc(var(--composer-energy-sweep-size) / -2);
+  background: conic-gradient(
+    from calc(-130deg - 28deg) at 50% 50%,
+    transparent 0deg,
+    transparent 10deg,
+    color-mix(in srgb, var(--composer-mode-accent) 8%, transparent) 22deg,
+    color-mix(in srgb, var(--composer-mode-accent) 28%, transparent) 34deg,
+    color-mix(in srgb, var(--composer-mode-accent) 46%, transparent) 46deg,
+    color-mix(in srgb, var(--composer-mode-accent) 30%, transparent) 58deg,
+    color-mix(in srgb, var(--composer-mode-accent) 12%, transparent) 70deg,
+    transparent 88deg,
+    transparent 360deg
+  );
+  animation: composerEnergyOrbit 2.85s linear infinite;
+  will-change: transform;
+}
+
 @keyframes composerEnergyOrbit {
+  from {
+    transform: rotate(0deg);
+  }
   to {
-    --composer-energy-angle: 230deg;
+    transform: rotate(360deg);
   }
 }

@@ -43,6 +43,8 @@ beforeEach(() => {
   authority.executions = [];
   authority.investigation = [];
   io.list.mockReturnValue([]);
+  // No receipted tool image exists unless a test writes one.
+  io.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'rdc-absent-artifact') });
   io.write.mockReturnValue({ hash: 'a'.repeat(64) });
   io.read.mockReturnValue({ hash: 'a'.repeat(64) });
 });
@@ -340,7 +342,7 @@ it('archives original images as native readable references and excludes private 
   expect(saved.context).toContain('media-');
   const manifest = JSON.parse(io.write.mock.calls.at(-1)![2] as string);
   const recovered = manifest.chunks.join('');
-  expect(recovered).toContain('Original image: session://');
+  expect(recovered).toContain('Image: session://tool-outputs/media-');
   expect(recovered).toContain('Hypothesis only');
   expect(recovered).not.toContain('private reasoning');
   expect(recovered).not.toContain('do-not-expose');
@@ -372,7 +374,7 @@ it('recovers a split source only after checking each current part hash', async (
     const saved = await saveCompactionAuthoritySource('session', messages);
     expect(saved.parts.length).toBeGreaterThan(1);
     expect(readCompactionAuthorityJournal('session', saved.uri, saved.hash)).toEqual(
-      projectCompactionJournalMessages(messages),
+      projectCompactionJournalMessages('session', messages),
     );
     io.list.mockReturnValue([saved.uri]);
     const nextMessages = [
@@ -390,7 +392,7 @@ it('recovers a split source only after checking each current part hash', async (
     expect(nextSource.journalPrefix.count).toBe(messages.length);
     expect(nextSource.journalMessages).toHaveLength(1);
     expect(readCompactionAuthorityJournal('session', next.uri, next.hash)).toEqual(
-      projectCompactionJournalMessages(nextMessages),
+      projectCompactionJournalMessages('session', nextMessages),
     );
     expect(() => verifyCompactionAuthoritySource('session', next)).not.toThrow();
     const tamperedPart = paths.get(saved.parts[0].uri)!;

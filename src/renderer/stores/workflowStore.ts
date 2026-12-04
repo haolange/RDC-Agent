@@ -6,29 +6,46 @@ import {
   updateSessionSlice,
   type SessionCacheState,
 } from './sessionLru';
-import type { AgentRunPresentation } from '@shared/types/agenticTrace';
+import type { SessionTracePresentation } from '@shared/types/trace';
 import type { RightPanelViewModel } from '@shared/types/trace';
 import type { WorkflowState } from '@shared/types/workflow';
 
+/**
+ * Where the session's right-rail projection stands. A slice starts `loading`; the first projection makes it `ready`,
+ * and a failed read leaves `failed` with its reason until the next read begins. Once a projection is held, a later
+ * read keeps showing it while it runs.
+ */
+export type TraceLoad = { status: 'loading' } | { status: 'ready' } | { status: 'failed'; reason: unknown };
+
 interface WorkflowSessionSlice {
   workflowState: WorkflowState | null;
-  tracePresentation: AgentRunPresentation | null;
+  tracePresentation: SessionTracePresentation | null;
+  traceLoad: TraceLoad;
 }
 
 interface WorkflowStoreState extends WorkflowSessionSlice, SessionCacheState<WorkflowSessionSlice> {
   activateSession: (sessionId: string | null) => void;
   setSessionWorkflowState: (sessionId: string, workflowState: WorkflowState | null) => void;
-  setSessionTracePresentation: (sessionId: string, presentation: AgentRunPresentation | null) => void;
+  setSessionTracePresentation: (sessionId: string, presentation: SessionTracePresentation) => void;
+  beginSessionTraceLoad: (sessionId: string) => void;
+  failSessionTraceLoad: (sessionId: string, reason: unknown) => void;
   removeSession: (sessionId: string) => void;
   setWorkflowState: (workflowState: WorkflowState | null) => void;
-  setTracePresentation: (presentation: AgentRunPresentation | null) => void;
   reset: () => void;
 }
 
-const emptyWorkflowSlice = (): WorkflowSessionSlice => ({ workflowState: null, tracePresentation: null });
+const TRACE_LOADING: TraceLoad = { status: 'loading' };
+const TRACE_READY: TraceLoad = { status: 'ready' };
+
+const emptyWorkflowSlice = (): WorkflowSessionSlice => ({
+  workflowState: null,
+  tracePresentation: null,
+  traceLoad: TRACE_LOADING,
+});
 const extractWorkflowSlice = (state: WorkflowSessionSlice): WorkflowSessionSlice => ({
   workflowState: state.workflowState,
   tracePresentation: state.tracePresentation,
+  traceLoad: state.traceLoad,
 });
 const notProtected = (): boolean => false;
 
@@ -42,9 +59,9 @@ function sameRightPanel(current: RightPanelViewModel, next: RightPanelViewModel)
   );
 }
 
-function sameTracePresentation(current: AgentRunPresentation | null, next: AgentRunPresentation | null): boolean {
+function sameTracePresentation(current: SessionTracePresentation | null, next: SessionTracePresentation): boolean {
   if (current === next) return true;
-  if (!current || !next) return false;
+  if (!current) return false;
   return (
     current.sessionId === next.sessionId &&
     current.updatedAt === next.updatedAt &&
@@ -79,20 +96,36 @@ export const useWorkflowStore = create<WorkflowStoreState>((set) => ({
         emptyWorkflowSlice,
         extractWorkflowSlice,
         (slice) =>
-          sameTracePresentation(slice.tracePresentation, presentation)
+          slice.traceLoad.status === 'ready' && sameTracePresentation(slice.tracePresentation, presentation)
             ? slice
-            : { ...slice, tracePresentation: presentation },
+            : { ...slice, tracePresentation: presentation, traceLoad: TRACE_READY },
+        notProtected,
+      ),
+    ),
+  beginSessionTraceLoad: (sessionId) =>
+    set((state) =>
+      updateSessionSlice(
+        state,
+        sessionId,
+        emptyWorkflowSlice,
+        extractWorkflowSlice,
+        (slice) => (slice.traceLoad.status === 'failed' ? { ...slice, traceLoad: TRACE_LOADING } : slice),
+        notProtected,
+      ),
+    ),
+  failSessionTraceLoad: (sessionId, reason) =>
+    set((state) =>
+      updateSessionSlice(
+        state,
+        sessionId,
+        emptyWorkflowSlice,
+        extractWorkflowSlice,
+        (slice) => ({ ...slice, traceLoad: { status: 'failed', reason } }),
         notProtected,
       ),
     ),
   removeSession: (sessionId) => set((state) => removeSessionSlice(state, sessionId, emptyWorkflowSlice)),
   setWorkflowState: (workflowState) =>
     set((state) => applyActiveSlicePatch(state, { workflowState }, extractWorkflowSlice, notProtected)),
-  setTracePresentation: (presentation) =>
-    set((state) =>
-      sameTracePresentation(state.tracePresentation, presentation)
-        ? state
-        : applyActiveSlicePatch(state, { tracePresentation: presentation }, extractWorkflowSlice, notProtected),
-    ),
   reset: () => set({ ...emptyWorkflowSlice(), activeSessionId: null, bySessionId: {}, lruOrder: [] }),
 }));

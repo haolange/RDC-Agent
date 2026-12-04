@@ -59,7 +59,7 @@ export interface TurnStreamState {
 export interface AgentEventTurn {
   readonly host: Pick<
     ConversationTurnOutput,
-    'emitConversationEvent' | 'persistConversationSnapshot' | 'publishConversationTrace'
+    'emitConversationEvent' | 'persistConversationSnapshot' | 'publishTraceProjection'
   >;
   readonly sessionId: string | null;
   readonly input: Pick<CompleteProfileTurnInput, 'userMessage' | 'context' | 'preparedTurn'>;
@@ -467,7 +467,7 @@ function onDelegatedInteraction(
   turn: AgentEventTurn,
   event: AgentEventOf<'approval.requested' | 'approval.answered'>,
 ): boolean {
-  const { host, sessionId, input, turnStreamState } = turn;
+  const { host, sessionId, turnStreamState } = turn;
   const { payload } = event;
   if (payload.delegatedRequest) {
     const originalToolCallId = payload.toolCallId ?? payload.approvalId;
@@ -514,7 +514,7 @@ function onDelegatedInteraction(
       turnId: message.turnId,
       message,
     });
-    host.publishConversationTrace(sessionId ?? '', [input.userMessage, message], sessionId);
+    host.publishTraceProjection(sessionId);
     // A child question does not retract the parent's final reply or mutate its loop continuation.
     return true;
   }

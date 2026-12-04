@@ -277,7 +277,8 @@ function scopeKind(snapshot) {
   if (turn.startsWith('compaction-handoff')) return 'compaction';
   if (turn.startsWith('permission-review')) return 'permission-review';
   if (turn.startsWith('closing-review')) return 'closing-review';
-  return String(snapshot.sessionId ?? '').includes('--subagent--') ? 'subagent' : 'root';
+  // The snapshot keeps the execution scope id (`src/shared/utils/executionScope.ts`); only its folder name is escaped.
+  return String(snapshot.sessionId ?? '').includes('::subagent::') ? 'subagent' : 'root';
 }
 
 function diffClass(diff) {

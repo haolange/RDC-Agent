@@ -211,3 +211,15 @@ test('keeps permission and closing reviews on their own chains, apart from the r
   assert.equal(summary.byKind['closing-review'].cacheReadRatio, 600 / 1850);
   assert.equal(summary.byKind.root.cacheReadRatio, 1000 / 2100);
 });
+
+test('reports a child execution apart from the root, by the scope id the snapshot keeps', () => {
+  const segments = [core];
+  const root = snapshot(1, { segments, messages: [user], usage: { inputTokens: 100, cacheReadTokens: 0 } });
+  const child = {
+    ...snapshot(2, { segments, messages: [user], usage: { inputTokens: 50, cacheReadTokens: 0 } }),
+    sessionId: 'sess_a::subagent::verifier-1',
+  };
+  const { summary } = profileRequests([root, child]);
+  assert.equal(summary.byKind.root.requests, 1);
+  assert.equal(summary.byKind.subagent.requests, 1);
+});

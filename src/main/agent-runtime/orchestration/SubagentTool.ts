@@ -39,6 +39,17 @@ export interface SubagentToolHost {
   startBackground?: (input: BackgroundSubagentStart) => Promise<TaskExecutionRecord>;
 }
 
+/** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
+function delegationErrorCode(
+  result: { status: string; sourceFailure?: { code: string } },
+  envelopeError: string | undefined,
+): string | undefined {
+  if (envelopeError === 'POLICY_LIMIT_EXCEEDED: maxWallTimeMs') return 'POLICY_LIMIT_EXCEEDED';
+  if (result.status === 'cancelled') return 'SUBAGENT_CANCELLED';
+  if (result.status === 'failed') return result.sourceFailure?.code ?? 'SUBAGENT_FAILED';
+  return undefined;
+}
+
 export function createSubagentTools(
   host: SubagentToolHost,
   parentAgentId: AgentRole,
@@ -300,16 +311,7 @@ export function createSubagentTools(
           status: result.status,
           executionId: execution?.id,
           generation: execution?.generation,
-          errorCode:
-            envelope.error === 'POLICY_LIMIT_EXCEEDED: maxWallTimeMs'
-              ? 'POLICY_LIMIT_EXCEEDED'
-              : result.status === 'cancelled'
-                ? 'SUBAGENT_CANCELLED'
-                : result.status === 'failed'
-                  ? envelope.error === 'ARTIFACT_NOT_FOUND'
-                    ? envelope.error
-                    : 'SUBAGENT_FAILED'
-                  : undefined,
+          errorCode: delegationErrorCode(result, envelope.error),
         },
       };
     },

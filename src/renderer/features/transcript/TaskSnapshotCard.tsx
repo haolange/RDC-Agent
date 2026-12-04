@@ -29,7 +29,9 @@ export const TaskSnapshotCard: React.FC<{
       ? t('chat.workProcessTaskSnapshotCreated')
       : row.change === 'updated'
         ? t('chat.workProcessTaskSnapshotUpdated')
-        : t('chat.workProcessTaskSnapshotList');
+        : row.change === 'final'
+          ? t('chat.workProcessTaskSnapshotFinal')
+          : t('chat.workProcessTaskSnapshotList');
   return (
     <li
       className={`work-process-step is-appear status-${row.status} kind-task-snapshot`}

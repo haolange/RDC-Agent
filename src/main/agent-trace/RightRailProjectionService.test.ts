@@ -13,15 +13,6 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../sessions/store/sessionStores', () => ({
-  sessionRecordStore: {
-    readSession: () => ({
-      sessionId: 'session-a',
-      projectId: 'project-a',
-      title: 'Session',
-      sessionPath: 'D:/session',
-    }),
-  },
-  conversationHistoryStore: { readConversationHistory: () => [] },
   projectWorkspaceStore: { getProjectById: () => state.project, listProjectInputs: state.listInputs },
 }));
 vi.mock('../agent-runtime/tasks/sessionTaskStore', () => ({ createSessionTaskStore: () => ({}) }));
@@ -47,16 +38,14 @@ vi.mock('./rightRailInvestigationArtifacts', () => ({
   mapRightRailInvestigationArtifacts: () => ({ rows: [], totalCount: 0, storeDegraded: false }),
 }));
 vi.mock('./rightRailTaskContextResources', () => ({ collectSessionTaskContextResources: () => [] }));
-vi.mock('./manifests/AgentProfileRegistry', () => ({
-  agentProfileRegistry: { getForMode: () => ({ displayName: 'General' }) },
-}));
 
 import { RightRailProjectionService } from './RightRailProjectionService';
 
 describe('RightRailProjectionService', () => {
   it('projects the latest persisted input snapshot without starting a new capture scan', async () => {
     const service = new RightRailProjectionService();
-    const input = { sessionId: 'session-a', branchId: 'branch-a', runs: [], events: [] };
+    const session = { sessionId: 'session-a', projectId: 'project-a', title: 'Session', sessionPath: 'D:/session' };
+    const input = { session: session as never, branchId: 'branch-a', runs: [], conversations: [] };
     const first = await service.build(input);
     expect(first.context.rdc.availableCaptures).toEqual([
       { inputId: 'input-a', fileName: 'capture.rdc', filePath: 'D:/capture.rdc', sizeBytes: 42 },

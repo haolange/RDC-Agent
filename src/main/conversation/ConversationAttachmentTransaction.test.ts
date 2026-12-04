@@ -17,7 +17,6 @@ vi.mock('../runtime/AppPathService', () => {
     projectsPath: path.join(appStateRoot, 'projects'),
     sessionsPath: path.join(appStateRoot, 'sessions'),
     tasksPath: path.join(appStateRoot, 'tasks'),
-    tracesPath: path.join(appStateRoot, 'traces'),
     llmCallsPath: path.join(appStateRoot, 'llm-calls'),
     secretsPath: path.join(tempRoot, 'secrets'),
     logsPath: path.join(tempRoot, 'logs'),
@@ -36,7 +35,6 @@ vi.mock('../runtime/AppPathService', () => {
     return {
       projectRoot,
       projectRdcRoot: rdc,
-      projectMetadataPath: path.join(rdc, 'project.yaml'),
       gitignorePath: path.join(rdc, '.gitignore'),
       ...Object.fromEntries(
         ['agents', 'skills', 'mcp', 'hooks', 'policies', 'knowledge', 'memory', 'inputs', 'artifacts'].map((name) => [
@@ -53,12 +51,7 @@ vi.mock('../runtime/AppPathService', () => {
       getRuntimePaths: () => ({ userDataRoot: tempRoot, ...paths }),
       getProjectRdcPaths: projectRdcPaths,
       initializeProjectRdc: (projectRoot: string) => {
-        const {
-          projectMetadataPath: _metadata,
-          gitignorePath: _gitignore,
-          projectRoot: _root,
-          ...directories
-        } = projectRdcPaths(projectRoot);
+        const { gitignorePath: _gitignore, projectRoot: _root, ...directories } = projectRdcPaths(projectRoot);
         for (const dir of Object.values(directories)) fs.mkdirSync(dir, { recursive: true });
         return projectRdcPaths(projectRoot);
       },

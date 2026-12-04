@@ -32,6 +32,45 @@
   min-width: 0;
 }
 
+/* ── Local chip: a project document, project image or Investigation record an answer links to ── */
+.markdown-body .markdown-local-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: min(18rem, 100%);
+  height: var(--chip-height);
+  margin: 0 var(--space-0-5);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--token-border-muted);
+  border-radius: var(--radius-full);
+  background: var(--token-surface-sunken);
+  color: var(--token-text-secondary);
+  font: inherit;
+  font-size: var(--type-meta-size);
+  line-height: var(--chip-height);
+  text-decoration: none;
+  vertical-align: middle;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.markdown-body .markdown-local-chip:hover,
+.markdown-body .markdown-local-chip:focus-visible {
+  border-color: var(--token-border-strong);
+  color: var(--token-text-primary);
+}
+
+.markdown-body .markdown-local-chip:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.markdown-local-chip .ui-icon {
+  flex: 0 0 auto;
+}
+
 /* ── Sources row under an answer ── */
 .markdown-sources {
   display: flex;

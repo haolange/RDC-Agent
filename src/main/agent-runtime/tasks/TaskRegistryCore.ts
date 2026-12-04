@@ -1,7 +1,8 @@
 import * as crypto from 'crypto';
 import { AppError } from '@shared/errors/appError';
 import { FileTaskStore, type TaskStore } from './TaskStore';
-import { projectTaskItems, type ProjectedTaskItem } from './taskProjection';
+import { projectTaskItems } from './taskProjection';
+import { announceTaskChange } from './taskChangeListeners';
 import { isPartialDelivery, taskDependencyWait } from './taskDependencies';
 import {
   assertApprovedTaskRequirement,
@@ -38,6 +39,8 @@ const isCompletionUnavailable = (error: unknown): error is Error =>
   (error instanceof Error && error.message.startsWith('TASK_EXECUTION_REQUIREMENTS:'));
 
 export interface TaskRegistryOptions {
+  /** The execution scope this registry writes for, when it is not the store's own scope (a delegated child). */
+  changeOrigin?: string;
   onCancelExecution?: (execution: TaskExecutionRecord) => Promise<void>;
   validateResultRef?: (task: TaskRecord, result: TaskCompletionResult) => Promise<boolean>;
   /** Open Challenges against the investigation records this result cites; they keep the Task from completing. */
@@ -49,7 +52,6 @@ export interface TaskRegistryOptions {
  * validation shared by every TaskRegistry mutation. Nothing here writes the store.
  */
 export class TaskRegistryCore {
-  onTaskChange?: (event: { type: 'created' | 'updated'; task: TaskRecord; snapshot: ProjectedTaskItem[] }) => void;
   protected readonly store: TaskStore;
   protected readonly options: TaskRegistryOptions;
   constructor(storeOrDir: TaskStore | string, options: TaskRegistryOptions = {}) {
@@ -133,13 +135,13 @@ export class TaskRegistryCore {
     const checks = await Promise.all(candidates.map((x) => this.canStart(x.id)));
     return candidates.filter((_x, index) => checks[index]);
   }
+  /** Announces a committed write; called inside the store lock, so listeners see it before anything else. */
   protected async emitTaskChange(type: 'created' | 'updated', task: TaskRecord): Promise<void> {
-    if (!this.onTaskChange) return;
-    this.onTaskChange({
-      type,
-      task,
-      snapshot: projectTaskItems(await this.currentTaskProjection(), await this.store.listExecutions()),
-    });
+    const scope = this.store.changeScope;
+    if (!scope) return;
+    await announceTaskChange({ scope, origin: this.options.changeOrigin ?? scope, type, task }, async () =>
+      projectTaskItems(await this.currentTaskProjection(), await this.store.listExecutions()),
+    );
   }
   protected async assertApprovedRequirement(task: TaskRecord): Promise<void> {
     assertApprovedTaskRequirement(task, (await this.store.readApprovedRequirements?.()) ?? []);

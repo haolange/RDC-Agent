@@ -44,7 +44,6 @@ function options(preserveDraft = true): Parameters<typeof sendComposerConversati
     setBranchState: vi.fn(),
     setSessions: vi.fn(),
     setCurrentRun: vi.fn(),
-    setTracePresentation: vi.fn(),
     turnControls: { reasoningLevel: 'high', maxContextMode: false, fastModel: false },
     t: (key: string) => key,
   };

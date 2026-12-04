@@ -7,7 +7,6 @@ import type {
   AgentDefinitionSaveRequest,
   AgentDefinitionSaveResult,
 } from './agentManifest';
-import type { ActionEvent } from './evidence';
 import type {
   ConversationAccessAttachmentRequest,
   ConversationAccessAttachmentResult,
@@ -86,10 +85,10 @@ import type {
   SessionScope,
   SessionScopedPayload,
 } from './session';
-import type { ToolRuntimeSummary, ToolTraceEntry } from './tool';
+import type { ToolRuntimeSummary } from './tool';
 import type { MCPServerStatusSummary } from './mcp';
 import type { CommandExecuteRequest, CommandListResult, CommandResult } from './command';
-import type { TraceProjectionChangedPayload } from './agenticTrace';
+import type { TraceProjectionChangedPayload } from './trace';
 import type { TraceSessionResult } from './trace';
 import type { CrashFilesSummary, PreviousInstanceNotice, RendererFaultReport } from './lifecycle';
 import type {
@@ -132,7 +131,6 @@ export interface SessionOpenResult {
     planReview: PlanReviewProjection | null;
     branchState?: import('./conversationBranch').ConversationBranchState | null;
   };
-  trace: TraceSessionResult;
 }
 
 interface MemorySummary {
@@ -269,6 +267,8 @@ export interface ElectronAPI {
       sessionId: string;
       src: string;
     }) => Promise<{ dataUrl: string; kind: 'image' | 'video' } | { dataUrl: null; error: string }>;
+    /** A Markdown or plain-text file of the session's project, for the in-app reader; `path` comes back project-relative. */
+    readDocument: (request: { sessionId: string; path: string }) => Promise<{ path: string; text: string }>;
     onEvent: (callback: (event: ConversationStreamEvent) => void) => void;
     offEvent: (callback: (event: ConversationStreamEvent) => void) => void;
   };
@@ -281,7 +281,6 @@ export interface ElectronAPI {
   workflow: {
     getState: () => Promise<WorkflowState>;
     resume: (sessionId?: string) => Promise<void>;
-    stop: (runId?: string) => Promise<void>;
     /**
      * 读取上下文用量快照。key 优先级：runId > sessionId > handler 内部 currentRunId。
      * sessionId 用于 Ask 模式（无 debug run，用量以 sessionId 为 store key）。
@@ -426,15 +425,6 @@ export interface ElectronAPI {
 
   mcp: {
     getStatusSummary: () => Promise<MCPServerStatusSummary[]>;
-  };
-
-  evidence: {
-    getChain: () => Promise<{
-      sessionId: string;
-      runId: string;
-      events: ActionEvent[];
-      isValid: boolean;
-    }>;
   };
 
   llm: {
@@ -593,8 +583,6 @@ export interface ElectronAPI {
     onEffectiveCatalogChanged: (callback: (change: EffectiveCatalogChange) => void) => () => void;
     onPlanReviewChanged: (callback: (projection: PlanReviewProjection) => void) => () => void;
     onSessionRecordChanged: (callback: (snapshot: SessionRecordSnapshot) => void) => () => void;
-    onToolExecutionComplete: (callback: (trace: ToolTraceEntry) => void) => () => void;
-    onEvidenceEventAdded: (callback: (event: ActionEvent) => void) => () => void;
     onDeviceStatusChanged: (callback: (status: ReplayDeviceStatusChangedPayload) => void) => () => void;
     onCaptureStatusChanged: (callback: (status: SessionScopedPayload<unknown>) => void) => () => void;
     onContextChanged: (callback: (snapshot: SessionScopedPayload<ContextSnapshot | null>) => void) => () => void;

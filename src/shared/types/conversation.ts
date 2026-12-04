@@ -62,7 +62,8 @@ export interface ConversationTaskSnapshotItem {
 }
 
 interface ConversationTaskSnapshot {
-  change?: 'created' | 'updated';
+  /** `final`: the state the turn ended on, added when it differs from the turn's last recorded snapshot. */
+  change?: 'created' | 'updated' | 'final';
   completed: number;
   total: number;
   items: ConversationTaskSnapshotItem[];
@@ -574,7 +575,6 @@ export interface ConversationTurnResult {
   branchState?: ConversationBranchState | null;
   executionTransition: ConversationExecutionTransition;
   runUpdate?: RunSummary | null;
-  tracePresentation?: import('./agenticTrace').AgentRunPresentation | null;
   uiHints?: ConversationUiHints;
   errorViewModel?: ConversationErrorViewModel | null;
   preparedContext: PreparedTurnContextSummary;
@@ -587,7 +587,11 @@ export type ConversationPreflightErrorCode =
   | 'AGENT_COMMIT_NOT_FOUND'
   | 'AGENT_PROFILE_UNAVAILABLE'
   | 'PROVIDER_UNAVAILABLE'
+  | 'PROVIDER_AUTH_EXPIRED'
   | 'MODEL_UNAVAILABLE'
+  | 'MODEL_DISABLED'
+  | 'MODEL_TOOLS_UNSUPPORTED'
+  | 'MODEL_SELECTION_CHANGED'
   | 'NO_USABLE_CONTEXT_TIER'
   | 'PLAN_CONFLICT'
   | 'CONSTRAINT_REJECTED'

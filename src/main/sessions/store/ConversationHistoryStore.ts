@@ -7,6 +7,7 @@ import { copyFileAtomicSync } from '../../runtime/atomicFile';
 import { readStoredWorkTrace, sanitizeStoredWorkTrace } from './StoredWorkTrace';
 import {
   CONVERSATION_COMPACTION_DELTA_THRESHOLD,
+  CONVERSATION_STREAMING_COMPACTION_BYTES,
   type ConversationHistoryCacheEntry,
   type ConversationDeltaRecord,
   type ConversationTraceBlocksPatch,
@@ -106,6 +107,8 @@ function applyTraceBlocksPatch(
 
 export class ConversationHistoryStore {
   private readonly compactionsPending = new Set<string>();
+  /** File size the last time the history held no redundant delta records. */
+  private readonly compactionBaselineBytes = new Map<string, number>();
   readonly turnCommitSessionIds = new Set<string>();
   readonly terminalCommitSessionIds = new Set<string>();
   readonly conversationHistoryCache = new Map<string, ConversationHistoryCacheEntry>();
@@ -284,8 +287,10 @@ export class ConversationHistoryStore {
       this.host.io.writeUtf8Atomic(journalPath, JSON.stringify({ ...committing, phase: 'committed' }));
       fs.rmSync(journalPath, { force: true });
       this.host.sessions.updateSession(sessionId, {});
-      // Maintenance may rewrite history only after the append WAL is gone.
-      this.scheduleCompaction(sessionId, this.conversationPendingDeltaCounts.get(sessionId) ?? 0);
+      // Maintenance may rewrite history only after the append WAL is gone, and only once the stream has ended.
+      if ((this.conversationPendingDeltaCounts.get(sessionId) ?? 0) >= CONVERSATION_COMPACTION_DELTA_THRESHOLD) {
+        this.scheduleCompaction(sessionId);
+      }
     } finally {
       this.terminalCommitSessionIds.delete(sessionId);
     }
@@ -309,7 +314,6 @@ export class ConversationHistoryStore {
     if (!existing) {
       appendJsonl(filePath, message);
       this.applyConversationMessageToCache(sessionId, filePath, message);
-      this.scheduleCompaction(sessionId, this.conversationPendingDeltaCounts.get(sessionId) ?? 0);
       return;
     }
 
@@ -320,8 +324,7 @@ export class ConversationHistoryStore {
 
     appendJsonl(filePath, deltaRecord(existing, message.id, patch, message.updatedAt ?? message.createdAt));
     this.applyConversationMessageToCache(sessionId, filePath, message);
-    const nextDeltaCount = this.conversationPendingDeltaCounts.get(sessionId) ?? 0;
-    this.scheduleCompaction(sessionId, nextDeltaCount);
+    this.scheduleStreamingCompaction(sessionId);
   }
 
   appendConversationDelta(sessionId: string, messageId: string, patch: Partial<ConversationMessage>): void {
@@ -343,20 +346,28 @@ export class ConversationHistoryStore {
     };
     appendJsonl(filePath, deltaRecord(existing, messageId, normalizedPatch, nextMessage.updatedAt ?? nowMs()));
     this.applyConversationMessageToCache(sessionId, filePath, nextMessage);
-    const nextDeltaCount = this.conversationPendingDeltaCounts.get(sessionId) ?? 0;
-    this.scheduleCompaction(sessionId, nextDeltaCount);
+    this.scheduleStreamingCompaction(sessionId);
+  }
+
+  /**
+   * A streaming turn never pays a whole-history rewrite per delta threshold. It compacts early only when its
+   * redundant bytes since the last redundancy-free history reach the streaming budget.
+   */
+  private scheduleStreamingCompaction(sessionId: string): void {
+    const size = this.conversationHistoryCache.get(sessionId)?.size ?? 0;
+    const baseline = this.compactionBaselineBytes.get(sessionId);
+    if (baseline === undefined) {
+      this.compactionBaselineBytes.set(sessionId, size);
+      return;
+    }
+    if (size - baseline >= CONVERSATION_STREAMING_COMPACTION_BYTES) this.scheduleCompaction(sessionId);
   }
 
   /**
    * Compaction rewrites the whole history, so it runs after the current event instead of inside the turn's
    * update. It reads and replaces the file in one synchronous step, so no append can fall between the two.
    */
-  private scheduleCompaction(sessionId: string, pendingDeltaCount: number): void {
-    if (
-      pendingDeltaCount < CONVERSATION_COMPACTION_DELTA_THRESHOLD ||
-      pendingDeltaCount % CONVERSATION_COMPACTION_DELTA_THRESHOLD !== 0
-    )
-      return;
+  private scheduleCompaction(sessionId: string): void {
     if (this.compactionsPending.has(sessionId)) return;
     this.compactionsPending.add(sessionId);
     setImmediate(() => {
@@ -365,7 +376,7 @@ export class ConversationHistoryStore {
         this.compactConversationHistory(sessionId);
       } catch (error) {
         // Every delta is already durable. A busy journal on Windows, or a session deleted meanwhile, only
-        // postpones maintenance to the next threshold.
+        // postpones maintenance to the next turn end.
         console.warn(
           `[ConversationHistoryStore] Deferred conversation compaction for session ${sessionId}: ${error instanceof Error ? error.message : String(error)}`,
         );
@@ -380,12 +391,13 @@ export class ConversationHistoryStore {
     this.host.sessions.updateSession(sessionId, {});
   }
 
+  /** The rewritten file holds exactly the cached messages, so the cache stays warm instead of re-parsing it. */
   compactConversationHistory(sessionId: string): ConversationMessage[] {
+    const filePath = this.getConversationPath(sessionId);
     const messages = this.readConversationHistory(sessionId);
-    this.host.io.writeJsonlAtomic(this.getConversationPath(sessionId), messages);
-    this.invalidateConversationHistoryCache(sessionId);
-    this.conversationPendingDeltaCounts.set(sessionId, 0);
-    return messages;
+    this.host.io.writeJsonlAtomic(filePath, messages);
+    this.writeConversationHistoryCache(sessionId, filePath, messages, messages.length);
+    return messages.map((message) => ({ ...message }));
   }
 
   listSessionAttachments(sessionId: string): SessionAttachmentRecord[] {
@@ -517,27 +529,17 @@ export class ConversationHistoryStore {
     rawRecordCount: number,
   ): void {
     // Redundancy belongs to the session journal, not one message or turn.
-    this.conversationPendingDeltaCounts.set(sessionId, Math.max(0, rawRecordCount - messages.length));
-    if (!fs.existsSync(filePath)) {
-      this.conversationHistoryCache.set(sessionId, {
-        mtimeMs: 0,
-        size: 0,
-        messages,
-        rawRecordCount,
-      });
-      return;
-    }
-    const stats = fs.statSync(filePath);
-    this.conversationHistoryCache.set(sessionId, {
-      mtimeMs: stats.mtimeMs,
-      size: stats.size,
-      messages,
-      rawRecordCount,
-    });
+    const pendingDeltaCount = Math.max(0, rawRecordCount - messages.length);
+    this.conversationPendingDeltaCounts.set(sessionId, pendingDeltaCount);
+    const stats = fs.existsSync(filePath) ? fs.statSync(filePath) : null;
+    const size = stats?.size ?? 0;
+    this.conversationHistoryCache.set(sessionId, { mtimeMs: stats?.mtimeMs ?? 0, size, messages, rawRecordCount });
+    if (pendingDeltaCount === 0) this.compactionBaselineBytes.set(sessionId, size);
   }
 
   invalidateConversationHistoryCache(sessionId: string): void {
     this.conversationHistoryCache.delete(sessionId);
+    this.compactionBaselineBytes.delete(sessionId);
   }
 
   private applyConversationMessageToCache(sessionId: string, filePath: string, message: ConversationMessage): void {

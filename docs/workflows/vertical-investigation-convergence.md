@@ -401,7 +401,8 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 |---|---|---|
 | 一、结论写法与审查分档 | 待用户确认（审查判据改为范围匹配并给出收窄路径，合格因果实验的定义收为单一出处；调查系统测试、指令成本对照与门禁通过） | 阻塞（B 的 M1 已定位绘制，缺可逆实验和最终独立核验）；C 缺发白会话的完整审查材料 |
 | 二、请求组装与缓存的测量 | 待用户确认（脚本与交接单 A 已交付） | 待执行（交接单 A） |
-| 二、缓存与上下文修复 | 执行中：缓存亲和与 instructions 冻结已完成；上下文缩减等交接单 A 的占比数据 | 阻塞（B 的 M1 仅交付部分，缺逐请求用量数据用于整轮比较） |
+| 二、缓存与上下文修复 | 待用户确认（缓存亲和与 instructions 冻结；回放重建不再改写 PromptPlan；带委派 Capsule 的子 Agent 首个请求起工具表固定；已结束回合的图片落盘为引用、后续请求不再重发 base64；读图回执连同原图随委派闭包授予；历史压缩移出流式路径；流式 Markdown 只重解析尾块；Composer 光环改为合成器旋转。单测、门禁与构建通过；本机缺陷已处理：D1 统计脚本按执行作用域 id 区分子 Agent，D5 `read_image` 每次读取都报告源图尺寸，D2 设备失败的复制详情带出 RDC-Tool 原始错误，D4 改为任一重读路径均算达标；复测缺陷已处理：D7 质疑审查对照获授原图核对区域图所取位置，D8 委派前被拒的引用以原错误码回到父回合并提示改正方式、子代理行显示该错误码的具体原因，D9 是验收判据有误（事件查询不移动回放，回放身份只在切换 capture 或重新准备时变化），D11 应用侧把复用核验失败的诊断改为报出 remote 实际状态，RDC-Tool 无法核验 helper 归属时保留所有权是回放契约，属设备侧） | 通过（用户确认 12-04：缓存命中与历史图片不再重发、子 Agent 工具表固定、D8 行内原因与 D12 实测通过，D7 作观察，D11 属设备侧） |
+| 二、会话体验七项 | 待用户确认（计划审阅与发送不再预判模型可用性，main 一处判定并静默确认一次；会话正文先到、右栏投影单独到达且读路径不写盘；结束后滚动停顿修复；任务变更从存储层通知并在回合结束补最终快照；收尾复核卡三行默认视图；终答内联证据图与项目文档阅读器；报告弹窗按审阅顺序排版、唯一诊断入口。单测、门禁与构建通过；D3 与 D6 是验收判据有误：停止只经停止按钮，根工作过程按设计不显示模型，所用模型以请求快照为准；复测缺陷已处理：D10 询问卡保留回合停止按钮，获批切换失败后 `capture_restore` 在回合锁下经会话恢复回到签名入口并重签基线，D12 已删除的会话不再刷新任务投影，D13 删除从未启动的 `workflow:stop` 运行停止路径，停止只经回合自身的取消；R5 不收敛：同一回合收尾复核第三次退回时转为终答交用户决定，计划保持开启；打开项目不再改写项目里的 `project.yaml`） | 通过（用户确认 12-04：session 0 真实调查以 partial 终答结束；D13 停止、重开先出正文、报告诊断入口与焦点、project.yaml 未改写实测通过，桌面拖窗用户自测；新长调查未收敛与历史报告读不到已按源码修复，未再实测） |
 | 三、计划、方法文本与 Agent 配置 | 待用户确认 | 阻塞（B 的 M1 计划正文已检查，未完成实验与最终核验；M2、M3 待执行） |
 | 三种 Mission 的调查与交付收敛 | 待用户确认。General 与 Generator 按证据选实验，Verifier 核对当前版本的因果证据。Analyzer 与 Optimizer 已作静态核对。 | 上轮 Auto 以 completed 交付单标记回放因果与报告。上轮 Default 在旧计划上限处以 partial 交付联合效果和未决项。两轮均恢复入口现场。本轮验证见下表。 |
 | 四、Agent 模型设置 | 待用户确认（Browser QA 走通默认模型、逐项回落、内置更新对比与旧覆盖删除） | 待用户确认（按本轮要求保存 GPT-6.1 Terra Medium，实际规划及执行已核对） |
@@ -427,14 +428,12 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 
 | 部分 | 来源 | 回合内会变吗 |
 |---|---|---|
-| tools | `RuntimeToolAssembly.ts` 中 `resolveRuntimeTools` 的装配顺序；已激活的 deferred 工具追加在末尾（`deferredTools.ts` 的 `partitionDeferredTools`） | `tool_search` 激活新工具时变（`ToolExecutorFactory.ts` 的 `activateDeferredTools`）；只剩一次请求时发空工具表（`AgentLoop.ts` 生成请求时传入的 `remainingTurns > 1`） |
+| tools | `RuntimeToolAssembly.ts` 中 `resolveRuntimeTools` 的装配顺序；已激活的 deferred 工具追加在末尾（`deferredTools.ts` 的 `partitionDeferredTools`）；Mission 与带委派 Capsule 的子 Agent 在首个请求前预激活 Investigation 工具（`TurnPreparationService.ts` 的 `preactivateWorkflowTools` 调用） | `tool_search` 激活新工具时变（`ToolExecutorFactory.ts` 的 `activateDeferredTools`）；只剩一次请求时发空工具表（`AgentLoop.ts` 生成请求时传入的 `remainingTurns > 1`） |
 | instructions：core 四份文本、文件工具路由、Agent 正文、项目指令、预载 Skill、Skill 目录、工具能力表 | `PromptPlanBuilder.build` 中 `# Runtime Facts` 之前的各段，回合开始时冻结 | 不变 |
 | instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`RdcTurnBindings.ts` 的 `freezeRdcTurnBinding` | 不变 |
-| instructions：`runtime:identity` | `PromptPlanRuntimeIdentity.ts` 的 `refreshPromptPlanRuntimeIdentity` | 获批的 capture 切换或现场恢复后变，之后保持 |
-| instructions：`runtime:continuation` | `RuntimeContinuationGuard.next`（`RuntimeContinuation.ts`）给出指令，`AgentLoop.ts` 的 `runtimeContinuationInstruction` 追加在末尾 | 只出现在"终答被运行时义务退回"后的那一次请求 |
 | instructions：`runtime:permission` | `RuntimePermissionContext.ts` 的 `appendRuntimePermissionContext`，每次请求追加在末尾 | 用户切换权限挡位时变 |
-| input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
-| input：临时尾消息 | 无进展提示、余量提醒（`AgentLoop.ts` 的 `turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`），不落盘 | 只影响当次请求的末尾 |
+| input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`）；回合结束时图片换成指向已存像素的引用文本（`ContextImageReferences.ts` 的 `externalizeContextImages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
+| input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`），不落盘 | 只影响当次请求的末尾 |
 
 一个回合内，instructions 与 tools 在上表列出的少数事件之外逐字节不变。跨回合时 PromptPlan 重建，tool-loop 内的 reasoning 项从 journal 丢弃（`SessionContextJournal.ts` 的 `canonicalizeTerminalContextMessages` 与 `sanitizeContinuationForJournal`），新回合的历史从上一回合第一条带工具调用的助手消息起与前一请求不同。
 

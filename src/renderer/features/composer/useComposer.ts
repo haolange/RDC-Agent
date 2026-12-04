@@ -134,12 +134,13 @@ export function useComposer(options: {
     isComposerBusy: send.isComposerBusy,
     stopPending: send.stopPending,
   });
-  const modelReady = capabilityState.status === 'ready' || capabilityState.status === 'refreshing';
+  // Only a missing route keeps Send off; whether the model can run is main's answer when the turn is sent.
+  const routeConfigured = capabilityState.status !== 'unconfigured';
   const primaryButtonDisabled =
     send.stopPending ||
     (send.isComposerBusy
       ? currentRun?.status === 'stopping' && !hasActiveConversationTurn && !send.isPromptSending
-      : !modelReady || (!hasMessageContent && !hasPendingAttachments));
+      : !routeConfigured || (!hasMessageContent && !hasPendingAttachments));
   const handoff = useQueuedHandoffSuggestion({
     isComposerBusy: send.isPromptSending || hasActiveConversationTurn || hasActiveDebugRun,
     sessionId: currentSession?.sessionId,

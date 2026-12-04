@@ -77,12 +77,12 @@ import { createRuntimeContextTool, createTurnCompletionTool } from './TurnContro
 import { createAskUserTool, createSkillReadTool, createSkillsCatalogTool } from './WorkbenchTools';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
 import { resolveAgentToolAllowlistFromDefinition } from './RuntimeToolPolicy';
+import { CLOSING_PAUSE_INSTRUCTION, type ClosingReviewDecision } from './ClosingReviewGate';
 import type { SkillLoadResult } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { AgentTool } from '../agent/AgentTool';
 import type { ResolvedRuntimeTools } from './orchestratorTypes';
 import type { AgentTurnRun } from './AgentTurnRunner';
-import type { ClosingReviewDecision } from './ClosingReviewGate';
 
 function createAssembly(): RuntimeToolAssembly {
   return new RuntimeToolAssembly({
@@ -534,6 +534,8 @@ describe('RuntimeToolAssembly', () => {
       pendingObligation: () => undefined,
       acceptedIsCurrent: async () => true,
       terminalFailure: null,
+      pausedForUser: false,
+      noteRefusedDeclaration: () => false,
     };
     const tool = createTurnCompletionTool(turn);
     const args = toolValidator.validate(toolToDefinition(tool), {
@@ -553,7 +555,11 @@ describe('RuntimeToolAssembly', () => {
     const rejected = await tool.execute('partial', args);
     expect(turn.completionDeclaration).toBeNull();
     expect(JSON.stringify(rejected.content)).toContain('Turn completion not accepted: partial.');
-    expect(rejected.details).toMatchObject({ disposition: 'partial', closingReview: { verdict: 'reject' } });
+    expect(rejected.details).toMatchObject({
+      disposition: 'partial',
+      summary: 'Half done',
+      closingReview: { verdict: 'reject' },
+    });
     const accepted = await tool.execute('partial-again', args);
     expect(turn.completionDeclaration?.disposition).toBe('partial');
     expect(accepted.details).toMatchObject({ closingReview: { verdict: 'accept', reused: false } });
@@ -563,6 +569,34 @@ describe('RuntimeToolAssembly', () => {
       'partial',
       expect.any(AbortSignal),
     );
+  });
+
+  it('tells the investigator to report once refused declarations pause the turn for the user', async () => {
+    let refusals = 0;
+    const turn = new TurnHandle({ sessionKey: 'closing-pause', turnId: 'turn-pause', generation: 1 });
+    turn.closingReview = {
+      reviews: () => true,
+      decide: vi.fn(),
+      noteUnreviewedDeclaration: vi.fn(),
+      noteConditionsChanged: vi.fn(),
+      pendingObligation: () => undefined,
+      acceptedIsCurrent: async () => true,
+      terminalFailure: null,
+      get pausedForUser() {
+        return refusals >= 2;
+      },
+      noteRefusedDeclaration: () => (refusals += 1) >= 2,
+    };
+    const tool = createTurnCompletionTool(turn, () => {
+      throw new Error('# Capture Restoration Required');
+    });
+    const first = tool.execute('first', { disposition: 'partial' });
+    await expect(first).rejects.toThrow('# Capture Restoration Required');
+    await expect(first).rejects.not.toThrow(CLOSING_PAUSE_INSTRUCTION);
+    await expect(tool.execute('second', { disposition: 'partial' })).rejects.toThrow(CLOSING_PAUSE_INSTRUCTION);
+    await expect(tool.execute('after', { disposition: 'partial' })).rejects.toThrow('TURN_COMPLETION_INVALID');
+    expect(turn.closingReview.decide).not.toHaveBeenCalled();
+    expect(turn.completionDeclaration).toBeNull();
   });
 
   it('returns domain rejection before recording completion so the model can correct its declaration', async () => {
@@ -829,7 +863,11 @@ describe('RuntimeToolAssembly', () => {
       const recorded = await tool.execute('qualified', { disposition: 'partial', result: result([offline]) });
       expect(turn.completionDeclaration?.disposition).toBe('partial');
       expect(turn.completionDeclaration?.result?.unresolved).toEqual([offline]);
-      expect(recorded.details).toEqual({ disposition: 'partial', unresolved: [offline] });
+      expect(recorded.details).toEqual({
+        disposition: 'partial',
+        summary: 'Device unavailable',
+        unresolved: [offline],
+      });
     } finally {
       await rm(resolveSessionTasksDir(sessionId), { recursive: true, force: true });
     }

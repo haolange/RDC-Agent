@@ -3,7 +3,6 @@ import { getElectronApi } from '../../platform/getElectronApi';
 import { useConversationStore } from '../../stores/conversationStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useSessionStore } from '../../stores/sessionStore';
-import { useWorkflowStore } from '../../stores/workflowStore';
 import { applyConversationTurnResult } from '../../stores/conversationSendHelpers';
 import { createConversationRequestId } from '../../services/conversationRequestId';
 import { buildConversationConfigurationCommit } from '../../stores/conversationConfigurationCommit';
@@ -24,7 +23,6 @@ export function useUserMessageRewrite(message: ConversationMessage) {
   const currentProject = useProjectStore((state) => state.currentProject);
   const setSessions = useProjectStore((state) => state.setSessions);
   const setCurrentRun = useSessionStore((state) => state.setCurrentRun);
-  const setTracePresentation = useWorkflowStore((state) => state.setTracePresentation);
   const getTurnControls = useTurnControlsReader();
 
   return useCallback(
@@ -110,7 +108,6 @@ export function useUserMessageRewrite(message: ConversationMessage) {
           currentProject,
           setSessions,
           setCurrentRun,
-          setTracePresentation,
           setConversationMessages,
           setBranchState,
           setConversationSnapshot,
@@ -141,7 +138,6 @@ export function useUserMessageRewrite(message: ConversationMessage) {
       setConversationSnapshot,
       setCurrentRun,
       setSessions,
-      setTracePresentation,
       getTurnControls,
       upsertConversationMessages,
     ],

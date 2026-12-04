@@ -10,7 +10,13 @@ vi.mock('./ClosingReviewMaterials', () => ({
 }));
 
 import { AppError } from '@shared/errors/appError';
-import { createClosingReviewGate, type ClosingReviewRunner } from './ClosingReviewGate';
+import {
+  CLOSING_DECLARATION_REFUSAL_LIMIT,
+  CLOSING_PAUSE_INSTRUCTION,
+  CLOSING_REVIEW_REJECTION_LIMIT,
+  createClosingReviewGate,
+  type ClosingReviewRunner,
+} from './ClosingReviewGate';
 import { ClosingReviewCycleError, type ClosingReviewVerdict } from './ClosingReviewRuntime';
 import type { ClosingReviewSubject } from './ClosingReviewMaterials';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
@@ -69,6 +75,30 @@ describe('closing review gate', () => {
     expect(await gate.acceptedIsCurrent()).toBe(true);
     work.key = 'state-3';
     expect(await gate.acceptedIsCurrent()).toBe(false);
+  });
+
+  it('hands the result to the user once the review has declined the limit of declarations', async () => {
+    const runReview = vi.fn<ClosingReviewRunner>().mockResolvedValue(REJECT);
+    const gate = gateWith(runReview);
+    for (let attempt = 1; attempt < CLOSING_REVIEW_REJECTION_LIMIT; attempt += 1) {
+      work.key = `limit-${attempt}`;
+      expect((await gate.decide(partial, `call-${attempt}`, signal())).text).toContain('call turn_complete again');
+    }
+    expect(gate.pausedForUser).toBe(false);
+    work.key = 'limit-last';
+    const last = await gate.decide(partial, 'call-last', signal());
+    expect(last).toMatchObject({ accepted: false, details: { verdict: 'reject', reused: false } });
+    expect(last.text).toContain(CLOSING_PAUSE_INSTRUCTION);
+    expect(gate.pausedForUser).toBe(true);
+    expect(gate.pendingObligation()).toBeUndefined();
+  });
+
+  it('pauses for the user once declarations keep being refused before any review', () => {
+    const gate = gateWith(vi.fn<ClosingReviewRunner>());
+    for (let refusal = 1; refusal < CLOSING_DECLARATION_REFUSAL_LIMIT; refusal += 1)
+      expect(gate.noteRefusedDeclaration()).toBe(false);
+    expect(gate.noteRefusedDeclaration()).toBe(true);
+    expect(gate.pausedForUser).toBe(true);
   });
 
   it('discards a verdict that arrives after the turn stopped or moved on', async () => {

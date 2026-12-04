@@ -499,12 +499,16 @@ export class ToolExecutorFactory {
   ): AgentToolResult {
     const presentation = call.tool.spec.presentation;
     if (result.isError === true && !presentation?.keepErrorResults) return result;
+    const sessionId = scope.runtimeContext?.sessionId ?? scope.sessionId;
+    // Every stored image is listed by the receipt of the call that returned it, so citing that receipt is enough to
+    // hand a reviewer the pixels.
+    const returnsImage = Boolean(sessionId) && result.content.some((block) => block.type === 'image' && block.data);
     return artifactizeToolResult({
-      sessionId: scope.runtimeContext?.sessionId ?? scope.sessionId,
+      sessionId,
       toolCallId: call.toolCall.id,
       toolName: call.toolCall.name,
       result,
-      pinBelowThreshold: presentation?.pinEvidence?.(call.args, result) === true,
+      pinBelowThreshold: returnsImage || presentation?.pinEvidence?.(call.args, result) === true,
     });
   }
 

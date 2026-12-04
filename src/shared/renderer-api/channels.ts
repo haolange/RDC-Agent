@@ -52,10 +52,10 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   // The scoped channel also opens and reveals local attachments after explicit renderer actions.
   'conversation:accessAttachment': 'mutation',
   'conversation:resolveMedia': 'read',
+  'conversation:readDocument': 'read',
 
   'workflow:getState': 'read',
   'workflow:resume': 'mutation',
-  'workflow:stop': 'mutation',
   'workflow:getRunUsage': 'read',
 
   'memory:issueApprovalToken': 'high-impact',
@@ -115,7 +115,6 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'tool:resolveInstallation': 'read',
   'tool:verifyInstallation': 'high-impact',
   'mcp:getStatusSummary': 'read',
-  'evidence:getChain': 'read',
 
   'llm:testProviderDraft': 'read',
   'llm:testModelCapability': 'read',
@@ -225,9 +224,6 @@ export const RENDERER_EVENT_CHANNELS = Object.freeze([
   'llm:probeBatchChanged',
 
   'knowledge:progress',
-
-  'tool:executionComplete',
-  'evidence:eventAdded',
 
   'device:statusChanged',
   'capture:statusChanged',

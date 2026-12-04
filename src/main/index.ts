@@ -14,7 +14,7 @@ import { appPathService } from './runtime/AppPathService';
  * Electron Main Process Entry
  */
 
-import { registerIPCHandlers, setMainWindow, initializeIpcState, stopAllActiveRuns } from './ipc/handlers';
+import { registerIPCHandlers, setMainWindow, initializeIpcState } from './ipc/handlers';
 import { projectWorkspaceStore, sessionRecordStore } from './sessions/store/sessionStores';
 import { rdcSessionService } from './rdc/RdcSessionService';
 import { harvestOwnedRdcDaemons } from './rdc/OwnedRdcDaemonRegistry';
@@ -27,6 +27,8 @@ import { registerConversationRdcHost } from './conversation/conversationRdcHost'
 import { registerRdcShellBaseline } from './agent-runtime/permissions/AgentPermissionPolicy';
 import { registerAdmissionAdapter } from './agent-runtime/permissions/PermissionAdmission';
 import { bindTraceProjectionSource } from './agent-runtime/orchestration/TraceProjectionRefreshService';
+import { bindExecutableRouteCheck } from './agent-runtime/interactions/sessionModelGate';
+import { requireExecutableRoute } from './conversation/ExecutableRoute';
 import { requestSnapshotStore } from './agent-runtime/prompt/RequestSnapshotStore';
 import { removeSessionTasks } from './agent-runtime/tasks/sessionTaskStore';
 import { traceService } from './agent-trace/TraceService';
@@ -74,6 +76,7 @@ function bindCrossDomainHosts(): void {
     replayDevice: (deviceId) => replayDeviceService.getDeviceById(deviceId),
   });
   bindTraceProjectionSource(traceService);
+  bindExecutableRouteCheck(requireExecutableRoute);
   sessionRecordStore.addSideChannels(requestSnapshotStore);
   sessionRecordStore.addSideChannels({ removeSession: removeSessionTasks });
 }
@@ -121,13 +124,6 @@ function registerShutdownDisposables(): void {
     dispose: async () => {
       await conversationService.abortAllTurns();
       await turnCoordinator.abortAll('app_shutdown');
-    },
-  });
-  shutdownCoordinator.register({
-    id: 'runs.stop-all',
-    phase: 'join_producers',
-    dispose: async () => {
-      await stopAllActiveRuns();
     },
   });
   shutdownCoordinator.register({

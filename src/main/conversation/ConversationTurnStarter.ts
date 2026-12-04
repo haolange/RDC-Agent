@@ -7,16 +7,10 @@ import { resolveAgentWriteTarget } from '@shared/types/agentManifest';
 import { AppError } from '@shared/errors/appError';
 import { settingsService } from '../settings/settings-core/SettingsService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
-import {
-  awaitFirstCatalogLoad,
-  planEffectiveModelRequest,
-  resolveEffectiveModel,
-} from '../settings/provider-catalog/EffectiveModelResolver';
+import { planEffectiveModelRequest, resolveEffectiveModel } from '../settings/provider-catalog/EffectiveModelResolver';
 import { resolveCompactionPercentForProject } from '../agent-runtime/context/compactionPercent';
-import { loadProviderSurface } from '../provider-catalog/ProviderCatalogRegistry';
 import { resolveAgentRouteCapability } from '../agent-runtime/capabilities/RouteCapabilityResolver';
 import { conversationHistoryStore, projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
-import { traceService } from '../agent-trace/TraceService';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
 import {
   createDefaultBranchState,
@@ -37,6 +31,7 @@ import {
   resolveConversationAgentId,
 } from './ConversationRoutePreflight';
 import { assertAgentReasoningHonored, conversationTurnControlInput } from './ConversationTurnControls';
+import { executableRouteFailure, resolveExecutableRoute } from './ExecutableRoute';
 import { createContinuationDropNotice, summarizeContinuationDrop } from './ConversationContinuationNotice';
 import { prepareConversationPrompt } from './ConversationPromptPreparer';
 import {
@@ -59,6 +54,7 @@ import type {
   ConversationTurnResult,
 } from '@shared/types/conversation';
 import type {
+  AgentRoutePreflight,
   AgentRoutePreflightOk,
   ConversationBranchTurnContext,
   PreparedConversationPrompt,
@@ -211,32 +207,17 @@ async function resolveTurnAgent(start: ProfileTurnStart): Promise<TurnStart> {
   };
 }
 
-/** The Agent route preflight, failing with the provider or model diagnostic and the overlay diagnostics. */
-function requireRoutePreflight(
-  turn: TurnStart,
-  modelOverride: { providerId: string; modelId: string } | null,
-): AgentRoutePreflightOk {
-  const routePreflight = resolveAgentRoutePreflight(
-    turn.conversationAgentId,
-    undefined,
-    modelOverride,
-    turn.pendingProjectRootPath,
-  );
-  if (!routePreflight.ok) {
-    recordOverlayProfileDiagnostics(turn.context, turn.conversationAgentId, routePreflight.overlayDiagnostics, false);
-    const overlay = routePreflight.overlayDiagnostics?.map(formatAgentManifestDiagnostic).join(' ') ?? '';
-    const code =
-      routePreflight.diagnostic.code === 'CONVERSATION_LLM_PROVIDER_UNAVAILABLE'
-        ? 'PROVIDER_UNAVAILABLE'
-        : 'MODEL_UNAVAILABLE';
-    throw new Error(`${code}: ${routePreflight.diagnostic.userMessage}${overlay ? ` ${overlay}` : ''}`);
-  }
-  return routePreflight;
+/** The route preflight as the turn takes it: a blocked route records its overlay diagnostics and fails coded. */
+function acceptRoutePreflight(turn: TurnStart, routePreflight: AgentRoutePreflight): AgentRoutePreflightOk {
+  if (routePreflight.ok) return routePreflight;
+  recordOverlayProfileDiagnostics(turn.context, turn.conversationAgentId, routePreflight.overlayDiagnostics, false);
+  throw executableRouteFailure(routePreflight);
 }
 
 /**
- * The frozen route: the Provider surface and catalog are loaded, the committed Provider and model revisions are
- * verified, the runtime credentials are leased, and the request plan honours the Agent's reasoning level.
+ * The frozen route: the executable-route authority has answered (after any silent catalog revalidation), the
+ * renderer's committed Provider and model revisions match the catalog main held when the turn arrived, the runtime
+ * credentials are leased, and the request plan honours the Agent's reasoning level.
  */
 async function resolveTurnRoute(turn: TurnStart): Promise<TurnRoute> {
   const { context, configurationCommit, effectiveSnapshot, preparationController } = turn;
@@ -245,16 +226,24 @@ async function resolveTurnRoute(turn: TurnStart): Promise<TurnRoute> {
     (configurationCommit?.providerId && configurationCommit.modelId
       ? { providerId: configurationCommit.providerId, modelId: configurationCommit.modelId }
       : null);
-  const configuredRoute = effectiveSnapshot.compiledRoute;
-  const surfaceProviderId = modelOverride?.providerId ?? configuredRoute.providerId;
-  if (surfaceProviderId) {
-    const surface = await loadProviderSurface(surfaceProviderId);
-    if (!surface) throw new AppError('PROVIDER_UNAVAILABLE', `${surfaceProviderId} is not in the compiled Catalog.`);
-    await awaitFirstCatalogLoad(surfaceProviderId, settingsService.providerConnections, preparationController.signal);
-  }
+  const executable = await resolveExecutableRoute({
+    agentId: turn.conversationAgentId,
+    modelOverride,
+    projectRootPath: turn.pendingProjectRootPath,
+    signal: preparationController.signal,
+  });
   throwIfPreparationCancelled(turn);
-
-  let routePreflight = requireRoutePreflight(turn, modelOverride);
+  let routePreflight = acceptRoutePreflight(turn, executable.preflight);
+  // Compared with the catalog as it stood on arrival: main's own revalidation may move the revision afterwards.
+  if (
+    configurationCommit?.providerCatalogRevision &&
+    executable.arrival.catalogRevision !== configurationCommit.providerCatalogRevision
+  ) {
+    throw new AppError('MODEL_SELECTION_CHANGED', 'the effective Provider catalog changed before the turn arrived.');
+  }
+  if (configurationCommit?.routeRevision && executable.arrival.routeRevision !== configurationCommit.routeRevision) {
+    throw new AppError('MODEL_SELECTION_CHANGED', 'the selected model route changed before the turn arrived.');
+  }
   if (configurationCommit?.providerId && configurationCommit.providerId !== routePreflight.providerId) {
     throw new AppError('PROVIDER_UNAVAILABLE', 'the committed Provider does not match the selected Agent route.');
   }
@@ -268,21 +257,16 @@ async function resolveTurnRoute(turn: TurnStart): Promise<TurnRoute> {
   const credentialRequestState = turn.requests.getPreparingRequestByRequestId(turn.requestId);
   if (credentialRequestState) credentialRequestState.credentialHandle = credentialHandle;
   throwIfPreparationCancelled(turn);
-  routePreflight = requireRoutePreflight(turn, modelOverride);
+  // Leasing credentials can change the provider's state; the route is answered again against it.
+  routePreflight = acceptRoutePreflight(
+    turn,
+    resolveAgentRoutePreflight(turn.conversationAgentId, undefined, modelOverride, turn.pendingProjectRootPath),
+  );
 
   const providers = settingsService.providerConnections;
   const effectiveModel = resolveEffectiveModel(routePreflight.providerId, routePreflight.modelId, providers);
   if (!effectiveModel) {
     throw new AppError('MODEL_UNAVAILABLE', `${routePreflight.providerId}/${routePreflight.modelId}`);
-  }
-  if (
-    configurationCommit?.providerCatalogRevision &&
-    effectiveModel.catalogRevision !== configurationCommit.providerCatalogRevision
-  ) {
-    throw new AppError('MODEL_UNAVAILABLE', 'the effective Provider catalog changed before preflight.');
-  }
-  if (configurationCommit?.routeRevision && effectiveModel.routeRevision !== configurationCommit.routeRevision) {
-    throw new AppError('MODEL_UNAVAILABLE', 'the selected model route changed before preflight.');
   }
   const requestedControls = conversationTurnControlInput(
     effectiveSnapshot.reasoningLevel,
@@ -308,20 +292,6 @@ async function resolveTurnRoute(turn: TurnStart): Promise<TurnRoute> {
     effectiveModel,
     planning.plan,
   );
-  if (
-    configurationCommit?.providerCatalogRevision &&
-    planning.plan.catalogRevision !== configurationCommit.providerCatalogRevision
-  ) {
-    throw new AppError(
-      'MODEL_UNAVAILABLE',
-      'the frozen RequestPlan catalog revision does not match the committed selection.',
-    );
-  }
-  // configurationCommit.routeRevision identifies the renderer-selected model and
-  // was verified against effectiveModel above. A model-switch binding (for
-  // example Kimi Fast) intentionally gives the frozen RequestPlan a different
-  // effective route revision, so comparing those two revisions would reject a
-  // valid canonical-model -> internal-target plan.
   return { routePreflight, credentialHandle, effectiveModel, planning, plannedRouteCapability };
 }
 
@@ -743,7 +713,6 @@ async function startCommittedTurn(
     branchState: committed.branchState ?? null,
     executionTransition: { action: 'none' },
     runUpdate: committedTurnRun,
-    tracePresentation: projected.tracePresentation,
     errorViewModel: null,
     preparedContext: preparedTurn.summary,
   };
@@ -757,7 +726,6 @@ async function projectCommittedTurn(
 ): Promise<{
   workingSession: SessionRecord | null;
   visibleMessages: ConversationMessage[];
-  tracePresentation: ConversationTurnResult['tracePresentation'];
 }> {
   const { conversationAgentId, output } = turn;
   const { turnId } = turn.turnIds;
@@ -774,11 +742,6 @@ async function projectCommittedTurn(
           branchState,
         )
       : [userMessage, ...(continuationNotice ? [continuationNotice] : []), assistantDraftMessage];
-  const traceSessionId = workingSession?.sessionId ?? output.ephemeralTraceSessionId(turnId);
-  let tracePresentation = await traceService.buildConversationPresentation(traceSessionId, [
-    userMessage,
-    assistantDraftMessage,
-  ]);
   if (cancelAfterCommit) {
     assistantDraftMessage.status = 'stopped';
     assistantDraftMessage.updatedAt = nowMs();
@@ -796,22 +759,10 @@ async function projectCommittedTurn(
             branchState,
           )
         : [userMessage, assistantDraftMessage];
-    tracePresentation = await traceService.buildConversationPresentation(traceSessionId, [
-      userMessage,
-      assistantDraftMessage,
-    ]);
   }
-  // The turn-start projection is published by output.publishConversationTrace below: for a
-  // persisted session it resolves the full traceService.getSession projection (including the
-  // buildRightPanel progress/artifacts/context payload). Publishing the lightweight
-  // conversation-only presentation here first would overwrite the previous turn's full
-  // projection and blank the right-rail sections until the full projection arrives.
-  output.publishConversationTrace(
-    traceSessionId,
-    [userMessage, assistantDraftMessage],
-    workingSession?.sessionId ?? null,
-  );
-  return { workingSession, visibleMessages, tracePresentation };
+  // The right rail follows the session's one projection, pushed once the turn's messages are in place.
+  output.publishTraceProjection(workingSession?.sessionId ?? null);
+  return { workingSession, visibleMessages };
 }
 
 /** The credential lease passes to the running turn, which completes in the background. */

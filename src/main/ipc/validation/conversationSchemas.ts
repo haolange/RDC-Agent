@@ -199,6 +199,15 @@ export const ConversationGetToolImagePreviewArgsSchema = z.tuple([
     .strict(),
 ]);
 
+export const ConversationReadDocumentArgsSchema = z.tuple([
+  z
+    .object({
+      sessionId: ipcId(128, 'sessionId'),
+      path: ipcNonEmptyString(4096, 'path'),
+    })
+    .strict(),
+]);
+
 export const ConversationResolveMediaArgsSchema = z.tuple([
   z
     .object({

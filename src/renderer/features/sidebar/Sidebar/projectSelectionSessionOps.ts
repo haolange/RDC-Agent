@@ -74,8 +74,6 @@ export async function selectSessionOp(
     messages: result.history.messages,
     branchState: result.history.branchState ?? null,
     planReview: result.history.planReview,
-    tracePresentation: result.trace.presentation,
-    applyTrace: true,
   });
   ctx.setRightRailTarget('session');
   ctx.setCurrentRun(result.currentRun);
@@ -193,7 +191,6 @@ export async function handleSessionRemoveOp(
         ctx.setRightRailTarget('project');
         ctx.setCurrentRun(null);
         ctx.setCaptures([]);
-        useConversationStore.getState().setTimeline([]);
       }
     }
   } finally {

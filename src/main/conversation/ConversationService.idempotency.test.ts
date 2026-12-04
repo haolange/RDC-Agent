@@ -30,11 +30,6 @@ vi.mock('../agent-runtime/orchestration/agentRuntimeRoot', () => ({
     backgroundSubagents: { onEvent: undefined, abortAll: vi.fn(), abortSession: vi.fn(), stopAccepting: vi.fn() },
   },
 }));
-vi.mock('../agent-trace/TraceService', () => ({
-  traceService: {
-    buildConversationPresentation: vi.fn(async () => null),
-  },
-}));
 
 registerConversationRdcHost({
   acquirePreparationLock: acquireRdcPreparationLock,

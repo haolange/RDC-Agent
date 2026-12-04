@@ -16,14 +16,12 @@ import {
   useComposerSessionContextStore,
 } from '../../stores/composerSessionContextStore';
 import { useProjectStore } from '../../stores/projectStore';
-import { useWorkflowStore } from '../../stores/workflowStore';
 import { readComposerEffectiveModel } from '../../hooks/useComposerEffectiveModel';
 import { createConversationRequestId } from '../../services/conversationRequestId';
 import { notify } from '../../stores/notificationStore';
 import { persistComposerDraftToSession } from './sessionModelOverride';
 import { inspectHandoffCommit, type ComposerSendOutcome } from './composerHandoffSend';
 import type { PendingAttachmentDraft } from '../../types/attachments';
-import type { AgentRunPresentation } from '@shared/types/agenticTrace';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
@@ -45,7 +43,6 @@ export const conversationWriters = () => {
     upsertConversationMessages: conversation.upsertConversationMessages,
     setSessions: useProjectStore.getState().setSessions,
     setCurrentRun: useSessionStore.getState().setCurrentRun,
-    setTracePresentation: useWorkflowStore.getState().setTracePresentation,
   };
 };
 
@@ -68,7 +65,6 @@ export async function sendComposerConversationTurn(options: {
   upsertConversationMessages: (messages: ConversationMessage[]) => void;
   setSessions: (sessions: SessionRecord[]) => void;
   setCurrentRun: (run: RunSummary | null) => void;
-  setTracePresentation: (presentation: AgentRunPresentation | null) => void;
   turnControls: ConversationTurnControls;
   t: Translator;
   preserveDraft?: boolean;
@@ -93,7 +89,6 @@ export async function sendComposerConversationTurn(options: {
     upsertConversationMessages,
     setSessions,
     setCurrentRun,
-    setTracePresentation,
     t,
   } = options;
 
@@ -275,7 +270,6 @@ export async function sendComposerConversationTurn(options: {
       currentProject,
       setSessions,
       setCurrentRun,
-      setTracePresentation,
       setConversationMessages,
       setBranchState,
       setConversationSnapshot,

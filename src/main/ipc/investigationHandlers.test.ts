@@ -154,8 +154,9 @@ describe('investigation:read', () => {
     expect(readRecord).toHaveBeenCalledWith('session-current', 'invart-1', HASH);
   });
 
-  it('resolves claimIds into resolvedClaims when reading a report artifact', async () => {
+  it("resolves a report's claims and experiments, counting the records that no longer resolve or verify", async () => {
     const claim = { claimId: 'cl-1', statement: 'Shadow pass writes depth' };
+    const experiment = { experimentId: 'ex-1', changedVariables: ['depth bias'] };
     readRecord.mockReturnValue({
       manifest: { artifactId: 'rep-1', kind: 'report', status: 'ready', title: 'Report' },
       record: {
@@ -164,13 +165,17 @@ describe('investigation:read', () => {
         summary: 'Summary',
         claimIds: ['cl-1', 'cl-missing'],
         evidenceIds: [],
-        experimentIds: [],
+        experimentIds: ['ex-1', 'ex-unverifiable'],
       },
       contentHash: HASH,
       contentUri: 'session://investigation/records/rep-1.json',
     });
     createLookup.mockReturnValue({
       getClaim: (id: string) => (id === 'cl-1' ? claim : null),
+      getExperiment: (id: string) => {
+        if (id === 'ex-1') return experiment;
+        throw new InvestigationError('INVESTIGATION_INVARIANT_VIOLATION', 'receipt no longer verifies');
+      },
     });
     const result = await invoke({ currentSessionId: 'session-current', currentProjectId: 'project-current' }, [
       { sessionId: 'session-current', artifactId: 'rep-1', expectedHash: HASH },
@@ -178,7 +183,7 @@ describe('investigation:read', () => {
     expect(result).toMatchObject({
       ok: true,
       status: 'ready',
-      resolvedClaims: [claim],
+      resolvedReport: { claims: [claim], experiments: [experiment], missing: { claims: 1, experiments: 1 } },
     });
   });
 });

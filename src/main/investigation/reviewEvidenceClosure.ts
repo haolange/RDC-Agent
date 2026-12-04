@@ -28,13 +28,15 @@ interface Node {
  * Follow the investigation records a reviewer was granted to the records and raw artifacts they
  * depend on: claims to their supporting evidence and experiments, evidence to its world state and
  * tool outputs, experiments to their signed execution receipts and verification evidence, and
- * Challenges or reports to what they target. Only existing, active records are followed.
+ * Challenges or reports to what they target. Only existing, active records are followed. A raw
+ * artifact that is not a record is expanded to what it lists, such as a tool receipt's images.
  */
 export function reviewEvidenceClosure(
   service: InvestigationArtifactService,
   ownerSessionId: string,
   granted: readonly string[],
   canGrant: (uri: string) => boolean = () => true,
+  expand: (uri: string) => readonly string[] = () => [],
 ): ReviewEvidenceClosure {
   const nodes = new Map<string, Node>();
   const byId = {
@@ -103,8 +105,12 @@ export function reviewEvidenceClosure(
     for (const uri of byId.evidenceForWorldState.get(item.worldStateId) ?? []) visit(uri);
   };
   while (queue.length) {
-    const node = nodes.get(queue.shift()!);
-    if (!node) continue;
+    const uri = queue.shift()!;
+    const node = nodes.get(uri);
+    if (!node) {
+      for (const listed of expand(uri)) visit(listed);
+      continue;
+    }
     switch (node.kind) {
       case 'claim':
         followClaim(node.record as ClaimRecord);

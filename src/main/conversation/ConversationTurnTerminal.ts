@@ -1,7 +1,7 @@
 import { ROOT_BRANCH_ID } from '@shared/types/conversationBranch';
 import { conversationHistoryStore } from '../sessions/store/sessionStores';
 import { workflowProjectionPublisher } from '../agent-runtime/orchestration/WorkflowProjectionPublisher';
-import { traceService } from '../agent-trace/TraceService';
+import { traceProjectionRefreshService } from '../agent-runtime/orchestration/TraceProjectionRefreshService';
 import { normalizeBranchId } from '../sessions/store/ConversationBranchResolver';
 import type { ConversationMessage, ConversationStreamEvent } from '@shared/types/conversation';
 import type { RunSummary } from '@shared/types/session';
@@ -75,50 +75,12 @@ export function emitConversationEvent(event: ConversationStreamEvent) {
   workflowProjectionPublisher.publishConversationEvent(event);
 }
 
+/**
+ * Rebuilds and pushes the session's right-rail projection through the one per-session refresh queue, so pushes leave
+ * in source order; a turn without a persisted session has no rail.
+ */
 export function publishTraceProjection(sessionId: string | null | undefined): void {
-  if (!sessionId) {
-    return;
-  }
-
-  void traceService
-    .getSession(sessionId)
-    .then(({ presentation }) => {
-      workflowProjectionPublisher.publishTraceProjectionChanged(
-        { projectId: presentation.projectId, sessionId: presentation.sessionId },
-        presentation,
-      );
-    })
-    .catch((error) => {
-      console.error('[ConversationService] Failed to publish trace projection:', error);
-    });
-}
-
-export function publishConversationTrace(
-  traceSessionId: string,
-  messages: ConversationMessage[],
-  persistedSessionId?: string | null,
-  publishProjection: typeof publishTraceProjection = publishTraceProjection,
-): void {
-  if (persistedSessionId) {
-    publishProjection(persistedSessionId);
-    return;
-  }
-
-  void traceService
-    .buildConversationPresentation(traceSessionId, messages)
-    .then((presentation) => {
-      workflowProjectionPublisher.publishTraceProjectionChanged(
-        { projectId: presentation.projectId, sessionId: presentation.sessionId },
-        presentation,
-      );
-    })
-    .catch((error) => {
-      console.error('[ConversationService] Failed to publish ephemeral trace projection:', error);
-    });
-}
-
-export function ephemeralTraceSessionId(turnId: string): string {
-  return `conversation-${turnId}`;
+  if (sessionId) traceProjectionRefreshService.schedule(sessionId);
 }
 
 export function publishRunStatus(sessionId: string, runId: string, status: RunSummary['status']): void {
@@ -130,7 +92,6 @@ export const conversationTurnOutput: ConversationTurnOutput = {
   persistConversationSnapshot,
   emitConversationEvent,
   publishRunStatus,
-  publishConversationTrace,
+  publishTraceProjection,
   assertTerminalContextOwnership,
-  ephemeralTraceSessionId,
 };

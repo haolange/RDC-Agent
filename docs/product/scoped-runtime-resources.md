@@ -16,7 +16,6 @@
 <project-root>/
   RDC.md
   .rdc-agent/
-    project.yaml
     agents/ skills/ mcp/ hooks/ policies/ knowledge/ memory/
     inputs/ artifacts/ plans/
 ```

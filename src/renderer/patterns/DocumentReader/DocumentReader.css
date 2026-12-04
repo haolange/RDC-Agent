@@ -1,0 +1,14 @@
+/* The project document reader: Markdown reads as an answer does; plain text keeps its own line breaks. */
+.document-reader-plain {
+  margin: 0;
+  color: var(--token-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.document-reader-loading {
+  display: block;
+}

@@ -12,7 +12,10 @@ import { conversationHistoryStore, sessionRecordStore } from '../sessions/store/
 import { runtimeLogService } from '../runtime/RuntimeLogService';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
 import { canonicalizeSessionContextTurnEntry } from '../agent-runtime/context/SessionContextJournal';
+import { externalizeContextImages } from '../agent-runtime/context/ContextImageReferences';
 import { finalizeTrace, upsertWorkBlock } from '../agent-runtime/workTrace/ConversationWorkTrace';
+import { withFinalTaskSnapshot } from '../agent-runtime/workTrace/ConversationTaskSnapshot';
+import { TaskRegistry, createSessionTaskStore, projectTaskItems } from '../agent-runtime/tasks';
 import { hydrateFrozenUserContent } from '../agent-runtime/attachments/ConversationAttachmentMaterializer';
 import { diagnosticText } from './diagnosticText';
 import { shouldSnapshotHandoffSuggestions } from './missionHandoffSuggestions';
@@ -82,11 +85,7 @@ export interface ConversationTurnOutput {
   persistConversationSnapshot(sessionId: string | null | undefined, message: ConversationMessage): Error | null;
   emitConversationEvent(event: ConversationStreamEvent): void;
   publishRunStatus(sessionId: string, runId: string, status: RunSummary['status']): void;
-  publishConversationTrace(
-    traceSessionId: string,
-    messages: ConversationMessage[],
-    persistedSessionId?: string | null,
-  ): void;
+  publishTraceProjection(sessionId: string | null | undefined): void;
   assertTerminalContextOwnership(
     sessionId: string,
     turnId: string,
@@ -94,7 +93,6 @@ export interface ConversationTurnOutput {
     assistantMessageId: string,
     branchId: string,
   ): void;
-  ephemeralTraceSessionId(turnId: string): string;
 }
 
 /** The conversation's registry of running turns (ConversationService). */
@@ -126,7 +124,6 @@ const TRACE_PUBLISH_MIN_INTERVAL_MS = 160;
 class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   readonly host: ConversationTurnOutput;
   readonly sessionId: string | null;
-  readonly traceSessionId: string;
   readonly abortController = new AbortController();
   readonly conversationAgentId: AgentRole;
   readonly capturedBranchId: string;
@@ -170,7 +167,6 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     this.host = output;
     this.assistantMessage = input.assistantDraftMessage;
     this.sessionId = input.context.session?.sessionId ?? null;
-    this.traceSessionId = this.sessionId ?? output.ephemeralTraceSessionId(input.assistantDraftMessage.turnId);
     this.conversationAgentId = input.requestedAgentId;
     this.capturedBranchId = input.assistantDraftMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID;
     this.agentLabel = getAgentLabel(this.conversationAgentId);
@@ -351,6 +347,21 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     this.commitVisibleAssistantText();
   }
 
+  /** The Tasks the turn ended on, read once the turn has settled, as a final snapshot when they moved since the last. */
+  async recordFinalTaskSnapshot(): Promise<void> {
+    const { sessionId } = this;
+    if (!sessionId || this.abortController.signal.aborted || this.runWasCancelled) return;
+    if (!this.assistantMessage.workTrace?.blocks.some((block) => block.kind === 'task_snapshot')) return;
+    const { tasks, executions } = await new TaskRegistry(createSessionTaskStore(sessionId)).readConsistentSnapshot();
+    const workTrace = withFinalTaskSnapshot(
+      this.assistantMessage.workTrace,
+      projectTaskItems(tasks, executions),
+      this.assistantMessage.turnId,
+      nowMs(),
+    );
+    if (workTrace !== this.assistantMessage.workTrace) this.assistantMessage = { ...this.assistantMessage, workTrace };
+  }
+
   /** The terminal assistant message: the canonical final answer or the diagnostic, with the settled work trace. */
   commitOutcome(): void {
     const { llmDiagnostic } = this;
@@ -475,7 +486,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         this.assistantMessage.id,
         this.capturedBranchId,
       );
-      const contextEntry = this.terminalContextEntry(terminalStatus, capturedContext);
+      const contextEntry = this.terminalContextEntry(sessionId, terminalStatus, capturedContext);
       conversationHistoryStore.commitConversationTerminal(
         sessionId,
         input.requestId,
@@ -489,7 +500,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         turnId: this.assistantMessage.turnId,
         message: this.assistantMessage,
       } as ConversationStreamEvent);
-      this.host.publishConversationTrace(this.traceSessionId, [input.userMessage, this.assistantMessage], sessionId);
+      this.host.publishTraceProjection(sessionId);
     } catch (error) {
       console.error(`[ConversationService] Terminal transaction failed for ${this.assistantMessage.turnId}:`, error);
       this.assistantMessage = {
@@ -509,7 +520,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         turnId: this.assistantMessage.turnId,
         message: this.assistantMessage,
       });
-      this.host.publishConversationTrace(this.traceSessionId, [input.userMessage, this.assistantMessage], sessionId);
+      this.host.publishTraceProjection(sessionId);
     }
   }
 
@@ -549,8 +560,13 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   /**
    * The turn's session-context entry. An approved execution that delivered, completed or partial, records the plan it
    * closed: a partial answer is a delivery whose uncertainty is stated, and whether to start a new round is the user's.
+   * Its images become references to stored pixels: later turns read them again on demand instead of resending them.
    */
-  private terminalContextEntry(terminalStatus: TurnTerminalContext['status'], capturedContext: TurnTerminalContext) {
+  private terminalContextEntry(
+    sessionId: string,
+    terminalStatus: TurnTerminalContext['status'],
+    capturedContext: TurnTerminalContext,
+  ) {
     const { input } = this;
     const approvedExecution = input.preparedTurn.runtime.approvedExecution;
     return canonicalizeSessionContextTurnEntry({
@@ -562,7 +578,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       executionIdentity: capturedContext.executionIdentity,
       controls: this.turnControls,
       status: terminalStatus === 'complete' ? capturedContext.status : terminalStatus,
-      messages: capturedContext.messages,
+      messages: externalizeContextImages(sessionId, capturedContext.messages),
       createdAt: input.userMessage.createdAt,
       completedAt: this.assistantMessage.updatedAt ?? nowMs(),
       ...(terminalStatus === 'complete' &&
@@ -637,11 +653,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
           turnId: this.assistantMessage.turnId,
           message: this.assistantMessage,
         });
-        this.host.publishConversationTrace(
-          this.traceSessionId,
-          [this.input.userMessage, this.assistantMessage],
-          this.sessionId,
-        );
+        this.host.publishTraceProjection(this.sessionId);
         return;
       }
     }
@@ -658,11 +670,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         patch.status === 'error';
       if (isTerminal || now - this.lastTracePublishedAt >= TRACE_PUBLISH_MIN_INTERVAL_MS) {
         this.lastTracePublishedAt = now;
-        this.host.publishConversationTrace(
-          this.traceSessionId,
-          [this.input.userMessage, this.assistantMessage],
-          this.sessionId,
-        );
+        this.host.publishTraceProjection(this.sessionId);
       }
     }
   }
@@ -814,6 +822,7 @@ export async function completeProfileTurn(
   try {
     turn.logAliasRemap();
     if (!(await turn.runAgentTurn())) return;
+    await turn.recordFinalTaskSnapshot();
     turn.commitOutcome();
   } finally {
     await turn.finish();

@@ -70,6 +70,13 @@
   overflow-wrap: anywhere;
 }
 
+.composer-user-input-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+
 .composer-user-input-progress {
   display: inline-flex;
   align-items: center;

@@ -40,3 +40,8 @@ export function switchConversationBranch(request: { sessionId: string; forkId: s
 export function resolveConversationMedia(request: { sessionId: string; src: string }) {
   return getElectronApi()?.conversation.resolveMedia(request);
 }
+
+/** A Markdown or plain-text file of the session's project, read by the main process for the in-app reader. */
+export function readConversationDocument(request: { sessionId: string; path: string }) {
+  return getElectronApi()?.conversation.readDocument(request);
+}

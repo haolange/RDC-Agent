@@ -138,4 +138,26 @@ describe('review evidence closure', () => {
     const closure = reviewEvidenceClosure(service([...records, source]), 'owner', [uri('source')]);
     expect(closure.refs).toContain('session://tool-outputs/restored.png');
   });
+
+  it('expands a granted or followed tool receipt to the images it lists, within the parent grant', () => {
+    const listed: Record<string, string[]> = {
+      'session://tool-outputs/history.json': [
+        'session://tool-outputs/image-crop.png',
+        'session://tool-outputs/image-source.png',
+      ],
+      'session://tool-outputs/direct.json': ['session://tool-outputs/image-direct.png'],
+    };
+    const closure = reviewEvidenceClosure(
+      service(records),
+      'owner',
+      [uri('claim-anchor'), 'session://tool-outputs/direct.json'],
+      (candidate) => candidate !== 'session://tool-outputs/image-source.png',
+      (candidate) => listed[candidate] ?? [],
+    );
+    expect(closure.refs).toContain('session://tool-outputs/image-direct.png');
+    expect(closure.refs).toContain('session://tool-outputs/image-crop.png');
+    expect(closure.omitted).toEqual([
+      { uri: 'session://tool-outputs/image-source.png', reason: 'outside-parent-grant' },
+    ]);
+  });
 });

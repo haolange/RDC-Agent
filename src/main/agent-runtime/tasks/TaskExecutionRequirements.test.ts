@@ -19,7 +19,11 @@ async function fixture(
   const root = await mkdtemp(path.join(os.tmpdir(), 'task-requirements-'));
   roots.push(root);
   let approved: PlanTaskRequirement[] = [];
-  const store = new FileTaskStore(root, async () => approved, artifactHash, verifyEpoch);
+  const store = new FileTaskStore(root, {
+    readApprovedRequirements: async () => approved,
+    reviewArtifactHash: artifactHash,
+    verifyRuntimeEpoch: verifyEpoch,
+  });
   return {
     store,
     registry: new TaskRegistry(store),

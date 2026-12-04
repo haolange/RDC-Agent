@@ -14,7 +14,9 @@ export interface DelegationTraceHeader {
   /** First paragraph only; the structured task and exact sent prompt are separate owned bodies. */
   task: string;
   taskLength: number;
+  /** False until the child receives its task; a task too large to keep says so in `taskUnavailableReason`. */
   taskAvailable: boolean;
+  taskUnavailableReason?: string;
   invocationAvailable: boolean;
   profile: string;
   /** Main-owned prepared request facts; absent until preparation succeeded. */

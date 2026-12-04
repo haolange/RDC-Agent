@@ -1,8 +1,8 @@
 import { dialog, ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
+import { DEFAULT_AGENT_ID } from '@shared/types/agent';
 import { createSessionWithHooks, removeSessionWithHooks } from '../rdc/sessionLifecycle';
 import { conversationService } from '../conversation/ConversationService';
-import { traceService } from '../agent-trace/TraceService';
 import { applyDeclaredHandoff } from '../agent-runtime/interactions/applyDeclaredHandoff';
 import { sessionRevisions } from '../sessions/store/SessionRevisionRegistry';
 import { resolveEnabledAgentDefinition } from '../settings/agent-manifests/effectiveAgentSnapshot';
@@ -10,9 +10,8 @@ import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
 import { attachmentStagingService } from '../conversation/AttachmentStagingService';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
-import { runExecutionService } from '../agent-runtime/orchestration/RunExecutionService';
 import { nativeMessage } from '../window/nativeI18n';
-import { assertSessionModelExecutable } from '../agent-runtime/interactions/sessionModelGate';
+import { requireExecutableRoute } from '../conversation/ExecutableRoute';
 import { rdcSessionService } from '../rdc/RdcSessionService';
 import { interruptionCauseAt } from '../runtime/previousInstanceDiagnosis';
 import {
@@ -48,10 +47,7 @@ async function recoverStaleRunOnSelection(run: RunSummary | null): Promise<RunSu
   if (!run || !STALE_RECOVERABLE_RUN_STATUSES.includes(run.status)) {
     return run;
   }
-  const isActive =
-    (run.turnId ? conversationService.isTurnActive(run.sessionId, run.turnId) : false) ||
-    runExecutionService.listActiveRuns().some((activeRun) => activeRun.runId === run.runId);
-  if (isActive) {
+  if (run.turnId && conversationService.isTurnActive(run.sessionId, run.turnId)) {
     return run;
   }
 
@@ -247,7 +243,6 @@ function sessionLifecycleChannels(context: WorkbenchIpcContext): IpcChannelTable
       const runs = sessionRecordStore.listRuns(id);
       const activeRun = runs.find((run) => ['queued', 'running', 'stopping'].includes(run.status));
       if (activeRun) {
-        runExecutionService.stopRun(activeRun.runId);
         rdcCliInvokerService.abortRun(activeRun.runId);
         await context.setRunLifecycleState(id, activeRun.runId, {
           status: 'cancelled',
@@ -303,13 +298,12 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
       const currentRun = await recoverStaleRunOnSelection(sessionRecordStore.getLatestRun(id));
       state.currentRunId = currentRun?.runId || session.lastRunId || null;
       projectWorkspaceStore.setCurrentSessionId(id);
-      const [history, trace] = await Promise.all([conversationService.getHistory(id), traceService.getSession(id)]);
+      // The transcript opens on history alone; the right rail pulls its projection separately (trace:getProjection).
       return {
         session: opened,
         currentRun,
         runs: sessionRecordStore.listRuns(id),
-        history,
-        trace,
+        history: await conversationService.getHistory(id),
       };
     },
     'session:setModelOverride': async (_event, ...rawArgs: unknown[]) => {
@@ -318,8 +312,15 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
         maxBytes: 4 * 1024,
       });
       requireActiveSessionOwner(state, id);
-      if (!sessionRecordStore.readSession(id)) throw new AppError('SESSION_NOT_FOUND', id);
-      if (request.modelOverride) await assertSessionModelExecutable(request.modelOverride);
+      const session = sessionRecordStore.readSession(id);
+      if (!session) throw new AppError('SESSION_NOT_FOUND', id);
+      if (request.modelOverride) {
+        await requireExecutableRoute({
+          agentId: session.agentId ?? DEFAULT_AGENT_ID,
+          modelOverride: request.modelOverride,
+          projectRootPath: projectWorkspaceStore.getProjectById(session.projectId)?.rootPath ?? null,
+        });
+      }
       // Checked after the await and written in the same synchronous step: a newer intent's field is never overwritten.
       const fields = sessionModelLanes.newer(id, request);
       const updated =

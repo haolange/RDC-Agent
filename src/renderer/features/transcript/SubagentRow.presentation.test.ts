@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   taskError: false,
   headerLoading: false,
   headerMissing: false,
+  taskRefused: false,
   configurationError: false,
   workOpen: false,
   finalOpen: false,
@@ -72,14 +73,14 @@ vi.mock('./useDelegationTrace', () => ({
           : {
               task,
               profile: 'general',
-              status: state.configurationError ? 'failed' : 'complete',
+              status: state.configurationError || state.taskRefused ? 'failed' : 'complete',
               mode: 'wait',
               startedAt: 1,
               ...(state.configurationError
                 ? { configurationError: 'MODEL_UNAVAILABLE', error: 'Model unavailable' }
                 : {}),
               completedAt: 1000,
-              taskAvailable: true,
+              taskAvailable: !state.taskRefused,
               finalAvailable: state.projectedFinal,
             },
       steps: state.projectedFinal
@@ -290,6 +291,33 @@ it('shows the parent receipt and task when admission fails before a child trace 
     );
   } finally {
     state.headerMissing = false;
+    state.expanded = false;
+  }
+});
+
+it('shows why a delegation was refused before its child received the task, not a storage limit', () => {
+  state.expanded = true;
+  state.taskRefused = true;
+  const failedRow = {
+    ...row,
+    status: 'error' as const,
+    resultPreview: JSON.stringify({
+      ok: false,
+      data: {
+        content: [{ type: 'text', text: 'cite the read' }],
+        details: { errorCode: 'ARTIFACT_IMAGE_RECEIPT_MISSING' },
+      },
+    }),
+  };
+  try {
+    const opened = new DOMParser().parseFromString(
+      renderToStaticMarkup(inWorkProcess({ row: failedRow, sessionId: 's1' })),
+      'text/html',
+    );
+    expect(opened.querySelector('.ui-inline-error-message')?.textContent).toBe('errors.ARTIFACT_IMAGE_RECEIPT_MISSING');
+    expect(opened.body.textContent).not.toContain('chat.subagentContentUnavailable');
+  } finally {
+    state.taskRefused = false;
     state.expanded = false;
   }
 });

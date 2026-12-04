@@ -70,7 +70,6 @@ import { ProcessSupervisor } from '../../runtime/ProcessSupervisor';
 import type { ChildProcess } from 'node:child_process';
 import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../../agent-runtime/EffectiveRuntimePlan';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { LifecycleEvent } from '../../runtime/LifecycleLedger';
 import type { AssistantMessage, AssistantMessageEvent } from '../../agent-runtime/core/types';
 
@@ -466,7 +465,6 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
   function approvedCapture(status: RdcContextStatus) {
     const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
     turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
-    turn.promptPlan = { systemPrompt: 'prompt' } as PromptPlan;
     bindRdcTurn(turn.runtimePlan, freezeRdcTurnBinding(cli, [], null));
     let current = point('ctx', 42);
     const receipts: RdcLifecycleReceipt[] = [];
@@ -508,7 +506,7 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
         const plan = { ...previous.plan, fingerprint: '2'.repeat(24) } as EffectiveRuntimePlan;
         const binding = freezeRdcTurnBinding(cli, [], null);
         bindRdcTurn(plan, binding);
-        return { plan, prompt: previous.prompt, binding };
+        return { plan, binding };
       },
       appendEpoch: async () => {},
       writeReceipt: (receipt) => {

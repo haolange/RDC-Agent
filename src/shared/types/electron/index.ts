@@ -6,7 +6,7 @@ export type { MemoryApi } from './memory';
 export type { KnowledgeApi } from './knowledge';
 export type { InvestigationApi } from './investigation';
 export type { PlanApi } from './plan';
-export type { EvidenceApi, McpApi, ToolApi } from './tools';
+export type { McpApi, ToolApi } from './tools';
 export type { LlmApi, SettingsApi } from './settings';
 export type { CaptureApi, ContextApi, DeviceApi, ProjectApi, SessionApi } from './project-session';
 export type { EventSubscriptionApi, RuntimeLogApi } from './runtime';

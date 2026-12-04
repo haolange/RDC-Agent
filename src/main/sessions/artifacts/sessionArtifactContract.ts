@@ -46,6 +46,7 @@ export const SESSION_ARTIFACT_ERROR_CODES = [
   'ARTIFACT_WRITE_FAILED',
   'ARTIFACT_REQUEST_UNAVAILABLE',
   'ARTIFACT_REQUEST_CONFLICT',
+  'ARTIFACT_IMAGE_RECEIPT_MISSING',
 ] as const;
 
 export type SessionArtifactErrorCode = (typeof SESSION_ARTIFACT_ERROR_CODES)[number];
@@ -165,6 +166,17 @@ export interface SessionArtifactizedEnvelope {
   mime: string;
   content: unknown;
   details: unknown;
+  /** Pixels kept beside the result but never shown to the model, such as a region read's source image. */
+  evidenceImages?: StoredToolImageRef[];
+}
+
+/** A stored tool image as the receipt names it: the exact artifact, its hash, MIME type and byte length. */
+export interface StoredToolImageRef {
+  type: 'image';
+  ref: string;
+  hash: string;
+  mimeType: string;
+  bytes: number;
 }
 
 export function isSessionArtifactSourceRef(value: unknown): value is SessionArtifactSourceRef {

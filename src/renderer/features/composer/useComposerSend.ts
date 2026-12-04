@@ -36,14 +36,13 @@ interface ComposerSendOptions {
 }
 
 export function useComposerSend(options: ComposerSendOptions) {
-  const { t, currentSession, currentRun, setPromptValue, setPendingAttachments, setPendingSkillIds } = options;
+  const { t, currentSession, setPromptValue, setPendingAttachments, setPendingSkillIds } = options;
   const isPromptSending = useComposerSessionContextStore((state) => state.isPromptSending);
   const handoffPending = useComposerSessionContextStore((state) => !!state.handoffSuggestionRequest);
   const setIsPromptSending = useComposerSessionContextStore((state) => state.setIsPromptSending);
   const { handlePrimaryStop, stopPending } = useComposerStop({
     t,
     currentSession,
-    currentRun,
     setPromptValue,
     setPendingAttachments,
     setPendingSkillIds,

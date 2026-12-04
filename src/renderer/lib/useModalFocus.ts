@@ -26,7 +26,8 @@ export function shouldCaptureEscapedFocus(trap: boolean): boolean {
 function restoreDialogFocus(previous: HTMLElement | null, fallback?: RefObject<HTMLElement>) {
   // An editor can replace its empty-state action with a toolbar action in the closing render.
   const target = previous?.isConnected ? previous : fallback?.current;
-  target?.focus();
+  // Focus comes back to where the person was; the page under the dialog keeps its scroll position.
+  target?.focus({ preventScroll: true });
 }
 
 export function useModalFocus(options: {

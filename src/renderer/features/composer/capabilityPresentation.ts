@@ -1,5 +1,5 @@
 import type { TranslationKey } from '../../i18n';
-import type { CapabilityResolutionState } from '../../lib/capabilityResolution';
+import type { CapabilityResolutionState, CapabilityUnavailableReason } from '../../lib/capabilityResolution';
 
 export interface CapabilityStatusPresentation {
   labelKey?: TranslationKey;
@@ -7,15 +7,12 @@ export interface CapabilityStatusPresentation {
   refreshing: boolean;
 }
 
-/** Why a committed model cannot run, in words; the diagnostic message only travels through「复制详情」. */
-const UNAVAILABLE_DETAIL_KEYS: Record<
-  Extract<CapabilityResolutionState, { status: 'unavailable' }>['reason'],
-  TranslationKey
-> = {
-  'missing-model': 'composer.effort.capabilityUnavailableDetail',
-  'missing-revision': 'composer.effort.capabilityUnavailableUnconfirmed',
-  'route-mismatch': 'composer.effort.capabilityUnavailableRouteChanged',
+/** Why the catalog rules the committed model out, in words; the diagnostic message only travels through「复制详情」. */
+const UNAVAILABLE_DETAIL_KEYS: Record<CapabilityUnavailableReason, TranslationKey> = {
   'provider-unavailable': 'composer.effort.capabilityUnavailableProvider',
+  'model-disabled': 'composer.effort.capabilityUnavailableDisabled',
+  'tools-unsupported': 'composer.effort.capabilityUnavailableTools',
+  'model-unavailable': 'composer.effort.capabilityUnavailableModel',
 };
 
 export function capabilityStatusPresentation(state: CapabilityResolutionState): CapabilityStatusPresentation {
@@ -24,6 +21,9 @@ export function capabilityStatusPresentation(state: CapabilityResolutionState): 
       return { labelKey: 'composer.effort.capabilityLoading', refreshing: false };
     case 'unconfigured':
       return { labelKey: 'composer.effort.capabilityUnconfigured', refreshing: false };
+    // Not a verdict: the copy has not proven the model, and sending asks main, which confirms it.
+    case 'unconfirmed':
+      return { labelKey: 'composer.effort.unverified', refreshing: false };
     case 'unavailable':
       return {
         labelKey: 'composer.effort.capabilityUnavailable',

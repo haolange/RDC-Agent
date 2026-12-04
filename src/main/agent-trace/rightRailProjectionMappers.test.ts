@@ -167,7 +167,6 @@ describe('right rail projection mappers', () => {
         { id: 'file:duplicate', kind: 'file', label: 'DESIGN.md', path: 'D:/project/DESIGN.md', state: 'used' },
         { id: 'mcp:renderdoc:inspect', kind: 'mcp', label: 'inspect', summary: 'renderdoc', state: 'used' },
       ],
-      profileId: 'debugger',
     });
     expect(result.resources.map((resource) => resource.label)).toEqual(['DESIGN.md', 'inspect']);
     expect(result.resources.every((resource) => resource.kind !== ('tool' as never))).toBe(true);

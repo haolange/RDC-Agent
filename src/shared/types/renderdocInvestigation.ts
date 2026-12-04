@@ -314,7 +314,7 @@ interface ExperimentRollback {
 }
 
 export interface ExperimentRecord {
-  /** Main-signed native execution receipts; absent on historical records. */
+  /** Main-signed native execution receipts; required once the experiment closes (`recorded` / `rolled_back`). */
   executionEvidence?: Record<
     'baseline' | 'intervention' | 'variant' | 'rollback' | 'restored',
     InvestigationContentRef
@@ -454,6 +454,13 @@ export interface InvestigationReadIpcResult {
   errorCode?: string;
   manifest?: InvestigationArtifactManifest;
   record?: InvestigationRecord;
-  resolvedClaims?: ClaimRecord[];
+  /** A report's claims and experiments as the session holds them; records that no longer resolve are counted. */
+  resolvedReport?: ResolvedInvestigationReport;
   contentHash?: string;
+}
+
+export interface ResolvedInvestigationReport {
+  claims: ClaimRecord[];
+  experiments: ExperimentRecord[];
+  missing: { claims: number; experiments: number };
 }

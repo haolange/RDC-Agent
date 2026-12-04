@@ -8,7 +8,6 @@ const api = () => {
   if (!bridge) throw new Error('Application connection is unavailable');
   return bridge;
 };
-export const getTraceProjection = (sessionId: string) => api().trace.getProjection(sessionId);
 export const getReplayState = (scope: CaptureScope) => api().capture.getReplayState(scope);
 export const getCaptureRecovery = (scope: CaptureScope) => api().capture.getRecovery(scope);
 export const recoverCapture = (scope: CaptureReplayBindingRequest) => api().capture.recover(scope);

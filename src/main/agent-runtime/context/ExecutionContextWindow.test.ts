@@ -116,9 +116,11 @@ beforeEach(() => {
   mocks.message.mockReturnValue({ role: 'user', content: 'retained state', timestamp: 1 });
   mocks.write.mockReturnValue({ hash: 'window-hash' });
   mocks.list.mockReturnValue([]);
+  // No receipted tool image exists unless a test writes one.
+  mocks.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'rdc-absent-artifact') });
   mocks.journal.mockReturnValue([]);
   mocks.archive.mockReturnValue([]);
-  mocks.project.mockImplementation((values: AgentMessage[]) => values);
+  mocks.project.mockImplementation((_session: string, values: AgentMessage[]) => values);
 });
 it('collects route identities without retaining journal message payloads', async () => {
   mocks.journal.mockImplementation((_session, select) => {
@@ -468,7 +470,7 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
   const call = (current[2] as AssistantMessage).content[0];
   if (call.type !== 'toolCall') throw new Error('test setup');
   delete call.providerOutputRef;
-  const project = (values: AgentMessage[]) =>
+  const portable = (values: AgentMessage[]) =>
     values.map((value) => {
       if (value.role !== 'assistant') return value;
       const assistant = value as AssistantMessage;
@@ -481,8 +483,8 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
         }),
       };
     });
-  mocks.project.mockImplementation(project);
-  mocks.archive.mockReturnValue(project(old.slice(0, 8)));
+  mocks.project.mockImplementation((_session: string, values: AgentMessage[]) => portable(values));
+  mocks.archive.mockReturnValue(portable(old.slice(0, 8)));
   const record = {
     sessionId: 'child',
     routeFingerprint: 'provider-snapshot-a-route-a',
@@ -522,7 +524,7 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
     expect(mocks.generate).not.toHaveBeenCalled();
     mocks.archive.mockReturnValue([
       { role: 'user', content: 'different original', timestamp: 0 },
-      ...project(old.slice(1, 8)),
+      ...portable(old.slice(1, 8)),
     ]);
     await create().prepare(nextInput);
     expect(mocks.generate).toHaveBeenCalledTimes(1);

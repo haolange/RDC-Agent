@@ -168,8 +168,7 @@ function installProjectInputWatchers(context: WorkbenchIpcContext): void {
       try {
         const watcher = watch(project.rootPath, { recursive: true, persistent: false }, (event, filename) => {
           const name = filename?.toString().replace(/\\/gu, '/').toLowerCase();
-          // Windows also reports a parent-directory change for our own project.yaml and
-          // replay-lock writes. Only creation/removal of the resource root changes inputs.
+          // Windows also reports a parent-directory change for our own replay-lock writes. Only creation/removal of the resource root changes inputs.
           if (
             (event === 'rename' && name === '.rdc-agent') ||
             name === '.rdc-agent/inputs' ||

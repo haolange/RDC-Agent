@@ -4,6 +4,8 @@ import { useI18n } from '../../i18n';
 import { ActiveSignalText } from '../../ui/ActiveSignalText';
 import { Button } from '../../ui/Button';
 import { Chevron } from '../../ui/Chevron';
+import { Icon } from '../../ui/Icon';
+import { IconButton } from '../../ui/IconButton';
 import { errorDetail } from '../../lib/errorDetail';
 import { InlineError } from '../../ui/InlineError';
 import { UserInputCustomAnswer, UserInputOptionList } from './UserInputRequestPanelParts';
@@ -19,9 +21,12 @@ import {
   type UserInputAnswerDrafts,
 } from './userInputRequestModel';
 
+/** A question pauses the turn the same way a plan review does, so the turn's own Stop stays on the card. */
 export const UserInputRequestPanel: React.FC<{
   request: PendingUserInputRequest;
-}> = ({ request }) => {
+  onStop: () => Promise<void>;
+  stopPending: boolean;
+}> = ({ request, onStop, stopPending }) => {
   const { t } = useI18n();
   const submitUserInput = useUserInputRequestSubmit();
   const requestFingerprint = useMemo(() => createRequestFingerprint(request), [request]);
@@ -201,34 +206,47 @@ export const UserInputRequestPanel: React.FC<{
             <span className="composer-user-input-question-description">{currentQuestion.description}</span>
           ) : null}
         </div>
-        {hasValidQuestions && isBatch ? (
-          <div
-            className="composer-user-input-progress"
-            aria-label={t('chat.userInputQuestionProgress', { current: currentIndex + 1, count: questionCount })}
+        <div className="composer-user-input-trailing">
+          {hasValidQuestions && isBatch ? (
+            <div
+              className="composer-user-input-progress"
+              aria-label={t('chat.userInputQuestionProgress', { current: currentIndex + 1, count: questionCount })}
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                className="composer-user-input-nav-button"
+                disabled={currentIndex === 0 || isSubmitting}
+                aria-label={t('chat.userInputPreviousQuestion')}
+                onClick={() => goToQuestion(currentIndex - 1)}
+              >
+                <Chevron direction="left" />
+              </Button>
+              <span>{t('chat.userInputQuestionProgress', { current: currentIndex + 1, count: questionCount })}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="composer-user-input-nav-button"
+                disabled={currentIndex >= questionCount - 1 || !currentAnswered || isSubmitting}
+                aria-label={t('chat.userInputNextQuestion')}
+                onClick={() => goToQuestion(currentIndex + 1)}
+              >
+                <Chevron />
+              </Button>
+            </div>
+          ) : null}
+          <IconButton
+            className="composer-user-input-stop"
+            size="sm"
+            label={t('chat.planReviewStop')}
+            data-tooltip={t('chat.planReviewStop')}
+            disabled={isSubmitting || stopPending}
+            aria-busy={stopPending || undefined}
+            onClick={() => void onStop()}
           >
-            <Button
-              variant="ghost"
-              size="sm"
-              className="composer-user-input-nav-button"
-              disabled={currentIndex === 0 || isSubmitting}
-              aria-label={t('chat.userInputPreviousQuestion')}
-              onClick={() => goToQuestion(currentIndex - 1)}
-            >
-              <Chevron direction="left" />
-            </Button>
-            <span>{t('chat.userInputQuestionProgress', { current: currentIndex + 1, count: questionCount })}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="composer-user-input-nav-button"
-              disabled={currentIndex >= questionCount - 1 || !currentAnswered || isSubmitting}
-              aria-label={t('chat.userInputNextQuestion')}
-              onClick={() => goToQuestion(currentIndex + 1)}
-            >
-              <Chevron />
-            </Button>
-          </div>
-        ) : null}
+            <Icon name="stop" size={16} filled />
+          </IconButton>
+        </div>
       </div>
 
       {currentQuestion && currentQuestion.options.length > 0 ? (
