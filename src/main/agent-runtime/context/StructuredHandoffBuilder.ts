@@ -4,11 +4,9 @@ import type {
   StructuredHandoff,
   StructuredHandoffFact,
   StructuredHandoffProgress,
-  StructuredHandoffResourceRef,
 } from './structuredHandoff';
 import type { AgentMessage, AssistantMessage, ToolResultMessage, UserMessage } from '../core/types';
 
-const SECRET_NAME = /^(?:api[-_ ]?key|authorization|password|secret|access[-_ ]?token|refresh[-_ ]?token)$/i;
 const QUOTED_SECRET_ASSIGNMENT =
   /((?:["']?)(?:api[-_ ]?key|authorization|password|secret|access[-_ ]?token|refresh[-_ ]?token)(?:["']?)\s*[:=]\s*)(["'])[^"']+\2/gi;
 const SECRET_ASSIGNMENT =
@@ -16,9 +14,6 @@ const SECRET_ASSIGNMENT =
 const BEARER_TOKEN = /\bBearer\s+[A-Za-z0-9._~+\x2f-]+=*/gi;
 const PREFIXED_API_TOKEN = /\b(?:sk|rk)-[A-Za-z0-9_-]{12,}\b/g;
 const JWT_TOKEN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
-const URL_PATTERN = /https?:\/\/[^\s<>"')\]]+/gi;
-const WINDOWS_PATH_PATTERN = /\b[A-Za-z]:\\[^\r\n<>:"|?*]+/g;
-const POSIX_PATH_PATTERN = /(?:^|\s)(\/(?:[^\s/]+\/)*[^\s,;:]+)/g;
 
 export interface ModelHandoffSections {
   objective: string;
@@ -40,7 +35,6 @@ export interface DerivedContextBuildOptions {
   branchId?: string;
   sourceTurnIds?: string[];
   retainedTurnIds?: string[];
-  messageSourceRefs?: string[];
   createdAt?: number;
   sections: ModelHandoffSections;
 }
@@ -119,49 +113,6 @@ const toFacts = (items: string[], source: StructuredHandoffFact['source']): Stru
     facts.push({ text, source });
   }
   return facts;
-};
-
-const extractResources = (messages: AgentMessage[], refs: string[]): StructuredHandoffResourceRef[] => {
-  const resources: StructuredHandoffResourceRef[] = [];
-  const seen = new Set<string>();
-  const sanitizeResource = (kind: StructuredHandoffResourceRef['kind'], value: string): string => {
-    const trimmed = value.trim().replace(/[.,;]+$/, '');
-    if (kind !== 'url') return redact(trimmed);
-    try {
-      const url = new URL(trimmed);
-      if (url.username) url.username = '[REDACTED]';
-      if (url.password) url.password = '[REDACTED]';
-      for (const key of [...url.searchParams.keys()]) {
-        if (SECRET_NAME.test(key)) url.searchParams.set(key, '[REDACTED]');
-      }
-      url.hash = '';
-      return url.toString();
-    } catch {
-      return redact(trimmed);
-    }
-  };
-  const push = (kind: StructuredHandoffResourceRef['kind'], value: string, sourceRef: string) => {
-    const normalized = sanitizeResource(kind, value);
-    const key = `${kind}:${normalized}`;
-    if (!normalized || seen.has(key)) return;
-    seen.add(key);
-    resources.push({ kind, value: normalized, sourceRef });
-  };
-  messages.forEach((message, index) => {
-    const sourceRef = refs[index] ?? `message:${index}`;
-    const text = readableMessageText(message);
-    for (const value of text.match(URL_PATTERN) ?? []) push('url', value, sourceRef);
-    for (const value of text.match(WINDOWS_PATH_PATTERN) ?? []) push('path', value, sourceRef);
-    for (const match of text.matchAll(POSIX_PATH_PATTERN)) push('path', match[1], sourceRef);
-    if (message.role === 'assistant') {
-      const current = message as AssistantMessage;
-      current.content
-        .filter((block) => block.type === 'toolCall')
-        .forEach((block) => push('tool-call', block.name, sourceRef));
-    }
-    if (message.role === 'toolResult') push('tool-call', (message as ToolResultMessage).toolName, sourceRef);
-  });
-  return resources;
 };
 
 export const computeContextSourceHash = (messages: AgentMessage[], sourceTurnIds: string[] = []): string =>
@@ -261,7 +212,6 @@ export const assembleDerivedContextView = (
   messages: AgentMessage[],
   options: DerivedContextBuildOptions,
 ): DerivedContextView => {
-  const refs = messages.map((_, index) => options.messageSourceRefs?.[index] ?? `message:${index}`);
   const sourceTurnIds = [...new Set(options.sourceTurnIds ?? [])];
   const messageHashes = messages.map((message) => hashScopedResource(readableMessageProjection(message)));
   const sourceHash = computeContextSourceHash(messages, sourceTurnIds);
@@ -279,7 +229,6 @@ export const assembleDerivedContextView = (
     progress,
     failedAttempts: toFacts(options.sections.failedAttempts, 'assistant'),
     nextSteps: toFacts(options.sections.nextSteps, 'assistant'),
-    resourceRefs: extractResources(messages, refs),
   };
   const contentHash = hashScopedResource(content);
   const handoff: StructuredHandoff = {
@@ -326,9 +275,6 @@ export const renderStructuredHandoff = (handoff: StructuredHandoff): string =>
     ...section('Errors and failed attempts', handoff.failedAttempts ?? []),
     ...section('Next steps', handoff.nextSteps ?? handoff.openWork),
     ...section('Critical context', handoff.facts),
-    ...(handoff.resourceRefs.length
-      ? ['Resources:', ...handoff.resourceRefs.map((ref) => `- ${ref.kind}: ${ref.value}`)]
-      : []),
   ].join('\n');
 
 export const createStructuredHandoffMessage = (view: DerivedContextView): UserMessage => ({

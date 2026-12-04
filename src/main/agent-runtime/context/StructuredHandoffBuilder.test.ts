@@ -4,6 +4,7 @@ import {
   computeContextSourceHash,
   createStructuredHandoffMessage,
   parseModelHandoffSections,
+  renderStructuredHandoff,
   serializeHandoffSourceTranscript,
   type ModelHandoffSections,
 } from './StructuredHandoffBuilder';
@@ -149,13 +150,13 @@ describe('StructuredHandoffBuilder', () => {
     expect(view.sourceHash).toBe(computeContextSourceHash(messages, ['turn-1']));
     expect(JSON.stringify(view.handoff)).not.toContain('tool-secret');
     expect(JSON.stringify(view.handoff)).not.toContain('private chain detail');
-    expect(view.handoff.resourceRefs).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'tool-call', value: 'read_file' }),
-        expect.objectContaining({ kind: 'path', value: expect.stringContaining('scene.rdc') }),
-      ]),
-    );
+    expect(view.handoff).not.toHaveProperty('resourceRefs');
+    const rendered = renderStructuredHandoff(view.handoff);
+    expect(rendered).not.toContain('Resources:');
+    expect(rendered).not.toContain('- tool-call:');
+    expect(rendered).not.toContain('- path:');
     const message = createStructuredHandoffMessage(view);
+    expect(message.content).toBe(rendered);
     expect(message.content).toContain('[Derived context; not a user request]');
     expect(message.derivedContext).toEqual({
       viewId: view.viewId,
@@ -175,6 +176,7 @@ describe('StructuredHandoffBuilder', () => {
     expect(view.handoff.constraints).toEqual([]);
     expect(view.handoff.facts).toEqual([{ text: 'Objective only', source: 'assistant' }]);
     expect(view.handoff.openWork).toEqual([]);
-    expect(view.handoff.resourceRefs).toEqual([]);
+    expect(view.handoff).not.toHaveProperty('resourceRefs');
+    expect(renderStructuredHandoff(view.handoff)).not.toContain('Resources:');
   });
 });

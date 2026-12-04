@@ -6,12 +6,6 @@ export interface StructuredHandoffFact {
   sourceRef?: string;
 }
 
-export interface StructuredHandoffResourceRef {
-  kind: 'tool-call' | 'path' | 'url';
-  value: string;
-  sourceRef?: string;
-}
-
 export type StructuredHandoffDerivation = 'model-generated' | 'deterministic-extractive';
 
 export interface StructuredHandoffProgress {
@@ -32,7 +26,6 @@ export interface StructuredHandoff {
   progress?: StructuredHandoffProgress;
   failedAttempts?: StructuredHandoffFact[];
   nextSteps?: StructuredHandoffFact[];
-  resourceRefs: StructuredHandoffResourceRef[];
   source: {
     sessionId?: string;
     branchId?: string;
