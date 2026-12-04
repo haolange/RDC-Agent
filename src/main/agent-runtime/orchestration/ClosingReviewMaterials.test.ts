@@ -246,10 +246,34 @@ describe('closing review materials', () => {
     });
     const firstRead = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
     expect(firstRead).not.toBe(first);
-    // A check redone after a rejection is new work even when it reads the same.
+    // Reading identical existing content 3x keeps the same closingWorkKey; changing content flips it.
     state.messages.push({ ...(state.messages.at(-1) as ToolResultMessage), toolCallId: 'call-3', timestamp: 3 });
+    state.messages.push({ ...(state.messages.at(-1) as ToolResultMessage), toolCallId: 'call-4', timestamp: 4 });
+    expect(closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial')).toBe(firstRead);
+    state.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call-5',
+      toolName: 'artifact_read',
+      content: [{ type: 'text', text: 'different pixels' }],
+      isError: false,
+      timestamp: 5,
+    });
+    const afterChangedRead = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    expect(afterChangedRead).not.toBe(firstRead);
+    // Live observation / execution tools keep multiset counting even when returning identical output.
+    state.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call-6',
+      toolName: 'rdc_probe',
+      content: [{ type: 'text', text: 'pixel: 0.4' }],
+      isError: false,
+      timestamp: 6,
+    });
+    const afterLiveFirst = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    expect(afterLiveFirst).not.toBe(afterChangedRead);
+    state.messages.push({ ...(state.messages.at(-1) as ToolResultMessage), toolCallId: 'call-7', timestamp: 7 });
     const afterRead = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
-    expect(afterRead).not.toBe(firstRead);
+    expect(afterRead).not.toBe(afterLiveFirst);
     state.executions[0] = { ...state.executions[0]!, status: 'completed' };
     const afterSettle = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
     expect(afterSettle).not.toBe(afterRead);

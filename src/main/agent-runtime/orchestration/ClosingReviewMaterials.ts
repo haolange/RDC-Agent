@@ -30,18 +30,55 @@ import type { PreparedAgentRuntime } from './orchestratorTypes';
 export const NON_EVIDENTIAL_TOOLS: ReadonlySet<string> = new Set([
   'turn_complete',
   'tool_search',
-  'skill',
   'skill_read',
   'skills',
   'runtime_context',
   'output_register',
 ]);
 const NON_EVIDENTIAL_PREFIXES = ['task_', 'investigation_'];
+/**
+ * Tools that inspect already-recorded state without observing live execution or mutating anything:
+ * repeated identical reads do not count as new work in `closingWorkKey`, whereas live/mutating tools
+ * keep multiset counting so a re-run probe always triggers a fresh closing review.
+ */
+export const READ_EXISTING_TOOLS: ReadonlySet<string> = new Set([
+  'artifact_read',
+  'read_file',
+  'read_image',
+  'glob',
+  'grep',
+  'git_status',
+  'git_diff',
+  'git_log',
+  'knowledge_browse',
+  'knowledge_search',
+  'knowledge_read',
+  'knowledge_compile',
+  'memory_search',
+  'memory_read',
+  'mcp',
+  'background_query',
+  'background_wait',
+  'background_result',
+  'subagent_report',
+]);
 const FAILED_RESULTS_SENT = 12;
 const FAILED_RESULT_CHARS = 400;
 
 const isEvidential = (toolName: string) =>
   !NON_EVIDENTIAL_TOOLS.has(toolName) && !NON_EVIDENTIAL_PREFIXES.some((prefix) => toolName.startsWith(prefix));
+
+function summarizeEvidentialResults(results: readonly ToolResultMessage[]): string[] {
+  const readExistingDigests = new Set<string>();
+  const liveDigests: string[] = [];
+  for (const result of results) {
+    if (!isEvidential(result.toolName)) continue;
+    const digest = stableDigest([result.toolName, result.isError, semanticToolResultDigest(result)]);
+    if (READ_EXISTING_TOOLS.has(result.toolName)) readExistingDigests.add(digest);
+    else liveDigests.push(digest);
+  }
+  return [...readExistingDigests, ...liveDigests].sort();
+}
 
 /** What a closing review reads of the turn: narrower than the whole run, so tests can build it directly. */
 export interface ClosingReviewSubject {
@@ -156,12 +193,9 @@ export async function readClosingWorkIndex(
       .listWithRefs(subject.sessionId)
       .map(({ ref }) => bareInvestigationHash(ref.expectedHash))
       .sort(),
-    // Every evidential result counts, a repeated check included: a measurement redone after a rejection is new work
-    // even when it reads the same, and the review is the one to judge whether it settles the action it asked for.
-    evidentialResults: results
-      .filter((result) => isEvidential(result.toolName))
-      .map((result) => stableDigest([result.toolName, result.isError, semanticToolResultDigest(result)]))
-      .sort(),
+    // Read-existing tools deduplicate by semantic digest (re-reading identical state is not new work);
+    // live probes and mutating tools keep every invocation so a redone measurement invalidates cache.
+    evidentialResults: summarizeEvidentialResults(results),
     failedThisTurn: results
       .filter((result) => result.isError && result.toolName !== 'turn_complete')
       .slice(-FAILED_RESULTS_SENT)
