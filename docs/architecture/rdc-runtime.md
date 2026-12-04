@@ -393,7 +393,7 @@ rebuild 的结论签进恢复 intent 回执。quarantined 不触碰现场，也�
 
 Agent 恢复的次数按回合计：`RdcLifecycleReceipts.recoveryAttempts` 从会话里已签名的回执统计本回合对同一 {输入、内容 hash、设备} 签下的恢复 intent（每次实际动手一条，失败的另有 failed 回执指向它），重启后仍然有效；达到 `RDC_RECOVERY_ATTEMPT_LIMIT`（2）后 `classifyRecovery` 先于身份链判 `RDC_RECOVERY_BUDGET_EXHAUSTED`。被拒的判定不签 intent，因此不消耗次数。新回合重新计数。没有内存里的"已恢复过"集合。用户在 Capture 面板发起的恢复每次都是人的明确操作，不计入、也不受此预算限制。
 
-获批调查的 `turn_complete` 在记录声明前检查入口位置是否恢复；现场无法核验时，把主进程观察到的错误返回工具调用，让模型据此如实声明 partial／blocked 及剩余恢复，而不是先接受声明再要求它猜测错误。终答仍重新核验恢复状态；已声明的 partial 不升级为成功，恢复回执仍以实际现场为准。
+获批调查的 `turn_complete` 在记录声明前检查入口位置是否恢复；遇到模型无法解除的恢复阻塞（非 `agent-recover` 出口）时，宿主将观察到的全部阻塞码与出口记入声明和回执，使带非空 `unresolved` 的 `partial`／`blocked` 首次即可收敛并交用户处理（`completed` 与模型可自行解除的阻塞仍拒绝）。终答仍重新核验恢复状态；已声明的 partial 不升级为成功，恢复回执仍以实际现场为准。
 
 Android 的 remote_display 由同一远程连接的原生呈现确认驱动，核对当前事件、目标纹理及新鲜序号；后台窗口、原生失败或缺失能力不得显示 presented。无颜色输出清除手机旧画面并表达无输出，应用 PNG 与手机屏幕状态分别判断。
 

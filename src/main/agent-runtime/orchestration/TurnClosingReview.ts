@@ -20,7 +20,7 @@ function closingReviewSubject(
     effectivePlan: preparedRuntime.effectivePlan,
     messages: () => run.slot?.agent.messages ?? [],
     capture: () => turnHandle.captureControl?.readiness() ?? 'none',
-    restoreFailure: () => run.captureRestoreFailure,
+    restoreFailure: () => turnHandle.captureControl?.restorationBlock ?? null,
     budget: () => {
       const { policyBudget, providerLoopBudget } = turnHandle;
       const wallMsLeft = policyBudget.maxWallTimeMs - (Date.now() - policyBudget.wallStartedAt);

@@ -5,8 +5,18 @@ vi.mock('./DirectTaskTurnLifecycle', () => ({
   listActiveDelegations: vi.fn(async () => []),
 }));
 
-import { createApprovedGoalClosingCheck, recordTerminalReplayRestoration } from './AgentTurnCompletionGuards';
-import { TurnHandle } from './TurnCoordinator';
+import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import {
+  createApprovedGoalClosingCheck,
+  createCaptureRestorationFeedback,
+  recordTerminalReplayRestoration,
+} from './AgentTurnCompletionGuards';
+import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
+import { CLOSING_DECLARATION_REFUSAL_LIMIT, CLOSING_PAUSE_INSTRUCTION } from './ClosingReviewGate';
+import { createTurnCompletionTool } from './TurnControlTools';
+import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
+import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
+import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { AgentTurnRun } from './AgentTurnRunner';
 import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TaskRegistry } from '../tasks';
@@ -74,7 +84,6 @@ describe('approved goal closing check', () => {
       turnHandle: turn,
       executionScopeId: 'closing-guard',
       preparedRuntime: { effectivePlan: {} },
-      captureRestoreFailure: null,
     } as unknown as AgentTurnRun;
     await expect(recordTerminalReplayRestoration(run)).rejects.toThrow('RDC_RESTORE_UNCONFIRMED');
     turn.closingReview = { pausedForUser: true } as unknown as ClosingReviewGate;
@@ -87,5 +96,258 @@ describe('approved goal closing check', () => {
     turn.completionDeclaration = { disposition: 'budget_paused', evidenceRefs: [] };
     expect(await check()).toBeUndefined();
     expect(acceptedIsCurrent).not.toHaveBeenCalled();
+  });
+});
+
+function captureControllerHarness(options?: { quarantined?: { contextId: string; leaseVersion: number } | null }) {
+  const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
+  turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
+  const cli = {
+    enabled: true,
+    command: 'rdc',
+    argsPrefix: [],
+    workingDirectory: '',
+    env: {},
+    noProgressTimeoutMs: 300_000,
+  };
+  bindRdcTurn(turn.runtimePlan, freezeRdcTurnBinding(cli, [], null));
+  const entryPoint = {
+    inputId: 'a',
+    contentSha256: 'a'.repeat(64),
+    deviceId: 'device',
+    target: { textureId: 'target', outputSlot: 0 },
+    isFinalOutput: false,
+    native: {
+      contextId: 'context-a',
+      leaseVersion: 1,
+      replaySessionId: 'replay-a',
+      captureFileId: 'file-a',
+      eventId: 42,
+      replacementCount: 0,
+      replacementFingerprint: '0'.repeat(64),
+      processIdentity: {
+        status: 'available' as const,
+        daemon: { pid: 10, start_generation: 'win:1' },
+        worker: { pid: 11, start_generation: 'win:2' },
+      },
+    },
+  };
+  let current: RdcLifecyclePoint | null = structuredClone(entryPoint);
+  let quarantined = options?.quarantined ?? null;
+  const host: ApprovedCaptureHost = {
+    assertPlan: vi.fn(),
+    pendingRecord: vi.fn(() => null),
+    quarantinedContext: vi.fn(() => quarantined),
+    sessionFaulted: vi.fn(() => false),
+    recoverSession: vi.fn(async () => {}),
+    prepareReceipts: vi.fn(),
+    quiescent: vi.fn(async () => ({ openExperiments: [] })) as ApprovedCaptureHost['quiescent'],
+    snapshot: vi.fn(async () => (current ? structuredClone(current) : null)),
+    verifyDestination: vi.fn(async () => {}),
+    open: vi.fn(async () => {}),
+    close: vi.fn(async () => {}),
+    restorePosition: vi.fn(async () => {}),
+    recoveryGuard: vi.fn(() => () => {}),
+    joinRecoveryChild: vi.fn(async () => {}),
+    inspectRecovery: vi.fn() as ApprovedCaptureHost['inspectRecovery'],
+    reopenAfterFailure: vi.fn(async () => {}),
+    reprepare: vi.fn(async (prev) => prev),
+    appendEpoch: vi.fn(async () => {}),
+    writeReceipt: vi.fn(() => ({ uri: 'session://tool-outputs/1.json', expectedHash: `sha256:${'a'.repeat(64)}` })),
+    quarantineChanged: vi.fn(),
+  };
+  const controller = new ApprovedCaptureController({
+    sessionId: 's',
+    projectId: 'p',
+    planUri: 'session://plans/p.md',
+    planHash: 'f'.repeat(64),
+    turn,
+    host,
+  });
+  turn.captureControl = controller;
+  const run = {
+    turnHandle: turn,
+    executionScopeId: 'closing-guard',
+    preparedRuntime: { effectivePlan: {} },
+    captureRestorationNeededForPartial: false,
+  } as unknown as AgentTurnRun;
+  return {
+    turn,
+    host,
+    controller,
+    feedback: createCaptureRestorationFeedback(run),
+    setCurrent: (value: RdcLifecyclePoint | null) => {
+      current = value;
+    },
+    setQuarantined: (value: typeof quarantined) => {
+      quarantined = value;
+    },
+  };
+}
+
+const sampleBlockedDeclaration = (
+  disposition: TurnCompletionDeclaration['disposition'] = 'blocked',
+): TurnCompletionDeclaration => ({
+  disposition,
+  evidenceRefs: [],
+  result: {
+    summary: 'Cannot restore primary capture position.',
+    outputs: {},
+    counterevidence: [],
+    unresolved: [
+      {
+        gap: 'Entry capture position cannot be restored',
+        attempted: 'Called rdc_probe capture_restore',
+        blocker: 'external',
+        resumeWhen: 'User restores capture in Capture panel',
+      },
+    ],
+    scope: 'Approved capture',
+    sideEffects: [],
+    recoveryState: [],
+  },
+});
+
+describe('capture restoration guard exits (R2)', () => {
+  it('accepts blocked on the first declaration when action code A and status code B are unliftable, stamping both into captureRestoreFailures', async () => {
+    const h = captureControllerHarness();
+    await h.controller.initialize();
+    const drifted = (await h.host.snapshot(null as never))!;
+    drifted.native.eventId = 7;
+    h.setCurrent(drifted);
+    vi.mocked(h.host.restorePosition).mockRejectedValueOnce(
+      new Error('TASK_EXECUTION_REQUIREMENTS: invalid transition'),
+    );
+    await expect(h.controller.restore()).rejects.toThrow('TASK_EXECUTION_REQUIREMENTS');
+
+    vi.mocked(h.host.snapshot).mockRejectedValueOnce(
+      new Error('RDC_SWITCH_BINDING_CHANGED: prepared replay binding changed'),
+    );
+    const decl = sampleBlockedDeclaration('blocked');
+    await expect(h.feedback(decl)).resolves.toBeUndefined();
+    expect(decl.captureRestoreFailures).toEqual([
+      { source: 'restore', code: 'TASK_EXECUTION_REQUIREMENTS', exit: 'ask-user' },
+      { source: 'status', code: 'RDC_SWITCH_BINDING_CHANGED', exit: 'ask-user' },
+    ]);
+  });
+
+  it('rejects completed in the same unliftable failure state and prints predicate, both codes and exits, and valid dispositions', async () => {
+    const h = captureControllerHarness();
+    await h.controller.initialize();
+    const drifted = (await h.host.snapshot(null as never))!;
+    drifted.native.eventId = 7;
+    h.setCurrent(drifted);
+    vi.mocked(h.host.restorePosition).mockRejectedValueOnce(
+      new Error('TASK_EXECUTION_REQUIREMENTS: invalid transition'),
+    );
+    await expect(h.controller.restore()).rejects.toThrow('TASK_EXECUTION_REQUIREMENTS');
+
+    vi.mocked(h.host.snapshot).mockRejectedValueOnce(
+      new Error('RDC_SWITCH_BINDING_CHANGED: prepared replay binding changed'),
+    );
+    const rejection = await h.feedback(sampleBlockedDeclaration('completed'));
+    expect(rejection).toContain('# Capture Restoration Unconfirmed');
+    expect(rejection).toContain('Checked:');
+    expect(rejection).toContain('TASK_EXECUTION_REQUIREMENTS (exit: ask-user)');
+    expect(rejection).toContain('RDC_SWITCH_BINDING_CHANGED (exit: ask-user)');
+    expect(rejection).toContain('Declare blocked or partial with unresolved');
+    expect(rejection).toContain('Do not declare completed');
+  });
+
+  it('still requires agent action for agent-recover exits and agent-liftable restore codes', async () => {
+    // 1. Quarantined context (agent-recover)
+    const q = captureControllerHarness();
+    await q.controller.initialize();
+    q.setQuarantined({ contextId: 'context-a', leaseVersion: 1 });
+    await expect(q.controller.restore()).rejects.toThrow('RDC_CONTEXT_QUARANTINED');
+    const qFeedback = await q.feedback(sampleBlockedDeclaration('blocked'));
+    expect(qFeedback).toContain('RDC_CONTEXT_QUARANTINED (exit: agent-recover)');
+    expect(qFeedback).toContain('can be lifted inside this turn');
+
+    // 2. Agent-liftable restore prerequisites
+    for (const code of [
+      'RDC_SWITCH_CHILD_ACTIVE',
+      'RDC_SWITCH_EXPERIMENT_OPEN',
+      'RDC_SWITCH_REPLACEMENTS_ACTIVE',
+    ] as const) {
+      const h = captureControllerHarness();
+      await h.controller.initialize();
+      const drifted = (await h.host.snapshot(null as never))!;
+      drifted.native.eventId = 7;
+      h.setCurrent(drifted);
+      vi.mocked(h.host.quiescent).mockRejectedValueOnce(new Error(`${code}: resolve first`));
+      await expect(h.controller.restore()).rejects.toThrow(code);
+      const decl = sampleBlockedDeclaration('blocked');
+      const feedback = await h.feedback(decl);
+      expect(feedback).toContain(`${code} (exit: agent-recover)`);
+      expect(decl.captureRestoreFailures).toBeUndefined();
+    }
+  });
+
+  it('preserves CLOSING_DECLARATION_REFUSAL_LIMIT fallback and records host failures on turn_complete tool result', async () => {
+    const h = captureControllerHarness();
+    await h.controller.initialize();
+    const drifted = (await h.host.snapshot(null as never))!;
+    drifted.native.eventId = 7;
+    h.setCurrent(drifted);
+    vi.mocked(h.host.snapshot).mockRejectedValue(new Error('RDC_SWITCH_BINDING_CHANGED: stale binding'));
+
+    // 1. Unliftable blocked declaration carries host-recorded codes into turn_complete output
+    const acceptGate = {
+      reviews: (d: TurnCompletionDeclaration['disposition']) => ['completed', 'partial', 'blocked'].includes(d),
+      decide: vi.fn(async () => ({
+        accepted: true,
+        text: 'Turn completion accepted: blocked.',
+        details: { verdict: 'accept' as const, basis: 'External unliftable block.', reused: false },
+      })),
+      noteUnreviewedDeclaration: vi.fn(),
+      noteConditionsChanged: vi.fn(),
+      pendingObligation: () => undefined,
+      acceptedIsCurrent: async () => true,
+      terminalFailure: null,
+      pausedForUser: false,
+      noteRefusedDeclaration: () => false,
+    } as unknown as ClosingReviewGate;
+    h.turn.closingReview = acceptGate;
+    const tool = createTurnCompletionTool(h.turn, async (decl) => {
+      const msg = await h.feedback(decl);
+      if (msg) throw new Error(msg);
+    });
+    const acceptedResult = await tool.execute('call-ok', sampleBlockedDeclaration('blocked') as never);
+    expect(acceptedResult.details).toMatchObject({
+      disposition: 'blocked',
+      captureRestoreFailures: [{ source: 'status', code: 'RDC_SWITCH_BINDING_CHANGED', exit: 'ask-user' }],
+    });
+    expect((acceptedResult.content[0] as { type: 'text'; text: string }).text).toContain(
+      'Host-recorded capture restoration block: status: RDC_SWITCH_BINDING_CHANGED (exit: ask-user).',
+    );
+    await expect(
+      recordTerminalReplayRestoration({ turnHandle: h.turn } as unknown as AgentTurnRun),
+    ).resolves.toBeUndefined();
+
+    // 2. Repeated invalid declarations (e.g. completed under block) still hit CLOSING_DECLARATION_REFUSAL_LIMIT
+    let refusals = 0;
+    let paused = false;
+    h.turn.closingReview = {
+      ...acceptGate,
+      get pausedForUser() {
+        return paused;
+      },
+      noteRefusedDeclaration: () => {
+        refusals += 1;
+        paused = refusals >= CLOSING_DECLARATION_REFUSAL_LIMIT;
+        return paused;
+      },
+    } as unknown as ClosingReviewGate;
+    for (let i = 1; i < CLOSING_DECLARATION_REFUSAL_LIMIT; i += 1) {
+      await expect(tool.execute(`refuse-${i}`, sampleBlockedDeclaration('completed') as never)).rejects.toThrow(
+        'Do not declare completed',
+      );
+      expect(paused).toBe(false);
+    }
+    await expect(tool.execute('refuse-limit', sampleBlockedDeclaration('completed') as never)).rejects.toThrow(
+      CLOSING_PAUSE_INSTRUCTION,
+    );
+    expect(paused).toBe(true);
   });
 });

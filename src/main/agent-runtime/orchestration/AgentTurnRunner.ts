@@ -49,6 +49,7 @@ import type {
   TurnCompletionReceipt,
   TurnCompletionValidator,
 } from '../agent/TurnCompletionValidator';
+import type { CompletionArtifactRef } from '../../sessions/run/executionOffer';
 import type {
   AgentTurnOptions,
   PreparedAgentRuntime,
@@ -129,7 +130,6 @@ export interface AgentTurnRun {
   abortListener: (() => void) | null;
   turnEnded: boolean;
   setupCleanupComplete: boolean;
-  captureRestoreFailure: string | null;
   captureRestorationNeededForPartial: boolean;
 }
 
@@ -142,6 +142,24 @@ export interface AgentTurnSetup {
   readonly turnGeneration: number;
   readonly missionPlanningFeedback: () => string | undefined;
   readonly userMessage: UserMessage;
+}
+
+function buildTurnCompletionReceipt(
+  turnHandle: TurnHandle,
+  effectivePlan: EffectiveRuntimePlan,
+  finalAnswerText: string,
+  deliveredReport: CompletionArtifactRef | void,
+): TurnCompletionReceipt {
+  const captureRestoreFailures = turnHandle.completionDeclaration?.captureRestoreFailures;
+  return {
+    turnId: turnHandle.turnId,
+    initialRuntimePlanFingerprint: effectivePlan.fingerprint,
+    runtimePlanFingerprint: turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
+    runtimeEpochs: structuredClone(turnHandle.runtimeEpochs),
+    finalAnswerText,
+    ...(deliveredReport ? { deliveredReport } : {}),
+    ...(captureRestoreFailures?.length ? { captureRestoreFailures: structuredClone(captureRestoreFailures) } : {}),
+  };
 }
 
 type TerminalStatus = 'complete' | 'stopped' | 'error';
@@ -240,7 +258,6 @@ export class AgentTurnRunner {
       abortListener: null,
       turnEnded: false,
       setupCleanupComplete: false,
-      captureRestoreFailure: null,
       captureRestorationNeededForPartial: false,
     };
   }
@@ -580,14 +597,12 @@ export class AgentTurnRunner {
       };
       const deliveredReport = await this.deps.validateCompletion(completionInput);
       await recordTerminalReplayRestoration(run);
-      completionReceipt = {
-        turnId: turnHandle.turnId,
-        initialRuntimePlanFingerprint: effectivePlan.fingerprint,
-        runtimePlanFingerprint: turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
-        runtimeEpochs: structuredClone(turnHandle.runtimeEpochs),
-        finalAnswerText: output.canonicalFinalAnswerText,
-        ...(deliveredReport ? { deliveredReport } : {}),
-      };
+      completionReceipt = buildTurnCompletionReceipt(
+        turnHandle,
+        effectivePlan,
+        output.canonicalFinalAnswerText,
+        deliveredReport,
+      );
       return output.responseText;
     } catch (error) {
       terminalStatus = input.options?.signal?.aborted || turnHandle.isAborted ? 'stopped' : 'error';

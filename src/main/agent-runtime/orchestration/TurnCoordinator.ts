@@ -11,6 +11,7 @@ import type { UnresolvedItem } from '@shared/types/unresolvedWork';
  * task registry hook, agent slot key, cancellation scope, generation token, producers.
  */
 
+import type { CaptureRestoreFailureEntry } from './ApprovedCaptureController';
 import type { AgentEvent } from '@shared/types/agentRuntime';
 import type { AgentRole } from '@shared/types/agent';
 import type { ToolDefinition } from '../core/types';
@@ -42,6 +43,8 @@ export interface TurnCompletionDeclaration {
   evidenceRefs: readonly { uri: string; hash: string }[];
   /** Set by the host when an independent child finishes, outside the model's tool arguments. */
   reviewedArtifacts?: Array<{ uri: string; hash: string }>;
+  /** Set by the host when capture restoration could not be confirmed; outside the model's tool arguments. */
+  captureRestoreFailures?: CaptureRestoreFailureEntry[];
   result?: {
     summary: string;
     outputs: Record<string, string>;

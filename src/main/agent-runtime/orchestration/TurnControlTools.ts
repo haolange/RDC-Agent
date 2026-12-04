@@ -19,6 +19,13 @@ import type { UnresolvedBlocker, UnresolvedItem } from '@shared/types/unresolved
 
 const MAX_TEXT = 1_000;
 
+function appendRestoreFailureNotice(text: string, declaration: TurnCompletionDeclaration): string {
+  const failures = declaration.captureRestoreFailures;
+  if (!failures?.length) return text;
+  const summary = failures.map((item) => `${item.source}: ${item.code} (exit: ${item.exit})`).join('; ');
+  return `${text}\nHost-recorded capture restoration block: ${summary}.`;
+}
+
 /** Main-owned context controls: small results still keep a durable URI/hash as evidence. */
 export const RUNTIME_CONTEXT_TOOL_SPEC: AgentToolSpec = {
   isReadOnly: true,
@@ -135,7 +142,7 @@ export function createTurnCompletionTool(
         const rawResult = supplied
           ? { ...supplied, unresolved: parseUnresolvedItems(supplied.unresolved ?? []) }
           : undefined;
-        const declaration = {
+        const declaration: TurnCompletionDeclaration = {
           disposition: disposition as TurnCompletionDeclaration['disposition'],
           evidenceRefs,
           ...(rawResult ? { result: rawResult } : {}),
@@ -145,6 +152,9 @@ export function createTurnCompletionTool(
         const unresolved = declaration.result?.unresolved ?? [];
         // The model's one-paragraph account of the result, which the closing review card leads with.
         const summary = declaration.result?.summary.trim() ? { summary: declaration.result.summary.trim() } : {};
+        const restoreFields = declaration.captureRestoreFailures?.length
+          ? { captureRestoreFailures: declaration.captureRestoreFailures }
+          : {};
         if (gate?.reviews(declaration.disposition)) {
           const decision = await gate.decide(
             declaration,
@@ -153,15 +163,20 @@ export function createTurnCompletionTool(
           );
           turnHandle.completionDeclaration = decision.accepted ? declaration : null;
           return {
-            content: [{ type: 'text', text: decision.text }],
-            details: { disposition, ...summary, unresolved, closingReview: decision.details },
+            content: [{ type: 'text', text: appendRestoreFailureNotice(decision.text, declaration) }],
+            details: { disposition, ...summary, unresolved, ...restoreFields, closingReview: decision.details },
           };
         }
         gate?.noteUnreviewedDeclaration();
         turnHandle.completionDeclaration = declaration;
         return {
-          content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }],
-          details: { disposition, ...summary, unresolved },
+          content: [
+            {
+              type: 'text',
+              text: appendRestoreFailureNotice(`Turn completion recorded: ${String(disposition)}.`, declaration),
+            },
+          ],
+          details: { disposition, ...summary, unresolved, ...restoreFields },
         };
       }
       return { content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }] };

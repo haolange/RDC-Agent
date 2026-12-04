@@ -15,6 +15,7 @@ import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequiremen
 import { semanticToolResultDigest, stableDigest } from '../agent/LoopProgressGuard';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
+import type { CaptureRestoreBlock } from './ApprovedCaptureController';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
 import type { ClosingReviewDetails } from '@shared/types/closingReview';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
@@ -54,7 +55,7 @@ export interface ClosingReviewSubject {
   >;
   messages: () => readonly AgentMessage[];
   capture: () => CaptureReadiness | 'none';
-  restoreFailure: () => string | null;
+  restoreFailure: () => CaptureRestoreBlock | null;
   budget: () => {
     providerRequestsLeft: number | null;
     providerRequestLimit: number | null;
@@ -123,7 +124,7 @@ export interface ClosingWorkIndex {
   failedThisTurn: Array<{ tool: string; error: string }>;
   permission: { mode: string; revision: number };
   capture: CaptureReadiness | 'none';
-  restoreFailure: string | null;
+  restoreFailure: CaptureRestoreBlock | null;
   activeDelegations: string[];
   conditionsVersion: number;
   toolOutputs: number;

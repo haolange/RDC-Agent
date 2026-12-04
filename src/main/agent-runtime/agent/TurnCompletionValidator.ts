@@ -1,3 +1,4 @@
+import type { CaptureRestoreFailureEntry } from '../orchestration/ApprovedCaptureController';
 import type { CompletionArtifactRef } from '../../sessions/run/executionOffer';
 import type { TurnBudgetEvidence } from '../../runtime/completionBudgetEvidence';
 import type { InvestigationVerificationTarget } from '@shared/types/renderdocInvestigation';
@@ -36,4 +37,5 @@ export interface TurnCompletionReceipt {
   runtimeEpochs?: import('../tasks/taskExecutionSchemas').TaskRuntimeEpoch[];
   finalAnswerText: string;
   deliveredReport?: CompletionArtifactRef;
+  captureRestoreFailures?: CaptureRestoreFailureEntry[];
 }

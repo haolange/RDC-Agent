@@ -645,7 +645,8 @@ describe('Agent turn completion boundary', () => {
       async (turn, request) => {
         turn.completionDeclaration = { disposition: 'completed', evidenceRefs: [] };
         turn.captureControl = {
-          lastRestoreError: null,
+          restorationBlock: null,
+          restorationFailures: () => [],
           restorationStatus: async () => ({
             restored: false,
             original: { inputId: 'capture', native: { eventId: 14 }, target: { textureId: 'target', outputSlot: 0 } },
@@ -670,7 +671,7 @@ describe('Agent turn completion boundary', () => {
     expect(feedback).toContain('turn_complete');
   });
 
-  it('reports a lost capture binding at declaration time so a partial can acknowledge the actual recovery failure', async () => {
+  it('records unliftable restore failure codes from the host on the first partial declaration while rejecting completed', async () => {
     const { run, preparedRuntime } = harness(
       'completion-quarantined-capture',
       vi.fn(),
@@ -681,7 +682,8 @@ describe('Agent turn completion boundary', () => {
           throw new Error('RDC_SWITCH_BINDING_CHANGED: the prepared replay binding is no longer owned.');
         });
         turn.captureControl = {
-          lastRestoreError: null,
+          restorationBlock: null,
+          restorationFailures: () => [],
           restorationStatus: status,
           recordTerminalRestoration: async () => false,
         } as never;
@@ -702,36 +704,20 @@ describe('Agent turn completion boundary', () => {
             ],
             scope: 'Approved capture',
             sideEffects: [],
-            recoveryState: ['Recovery was denied; the replay remains quarantined'],
+            recoveryState: [],
           },
         };
-        await expect(turn.validateCompletionReadiness?.(partial)).rejects.toThrow(
-          /RDC_SWITCH_BINDING_CHANGED.*recoveryState/s,
-        );
-        expect(turn.completionDeclaration).toBeNull();
-        await expect(
-          turn.validateCompletionReadiness?.({
-            ...partial,
-            result: {
-              ...partial.result,
-              recoveryState: [
-                ...partial.result.recoveryState,
-                'RDC_SWITCH_BINDING_CHANGED: recovery remains unconfirmed',
-              ],
-            },
-          }),
-        ).resolves.toBeUndefined();
+        await expect(turn.validateCompletionReadiness?.(partial)).resolves.toBeUndefined();
+        expect(partial).toMatchObject({
+          captureRestoreFailures: [{ source: 'status', code: 'RDC_SWITCH_BINDING_CHANGED', exit: 'ask-user' }],
+        });
         expect(status).toHaveBeenCalledTimes(1);
         await expect(
           turn.validateCompletionReadiness?.({
             ...partial,
             disposition: 'completed',
-            result: {
-              ...partial.result,
-              recoveryState: ['RDC_SWITCH_BINDING_CHANGED'],
-            },
           }),
-        ).rejects.toThrow('RDC_SWITCH_BINDING_CHANGED');
+        ).rejects.toThrow(/RDC_SWITCH_BINDING_CHANGED.*Do not declare completed/s);
         turn.captureControl = null;
       },
     );
@@ -757,7 +743,8 @@ describe('Agent turn completion boundary', () => {
           receipt: { uri: 'session://tool-outputs/baseline.json', expectedHash: 'a'.repeat(64) },
         }));
         turn.captureControl = {
-          lastRestoreError: null,
+          restorationBlock: null,
+          restorationFailures: () => [],
           restorationStatus: status,
           recordTerminalRestoration: async () => true,
         } as never;

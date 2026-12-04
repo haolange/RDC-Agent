@@ -84,9 +84,34 @@ export interface ApprovedCaptureHost {
   ): void;
 }
 
+export interface CaptureRestoreFailureEntry {
+  source: 'restore' | 'status';
+  code: string;
+  exit: CaptureExit;
+}
+export interface CaptureRestoreBlock {
+  action?: CaptureRestoreFailureEntry;
+  status?: CaptureRestoreFailureEntry;
+}
+
+const AGENT_LIFTABLE_CAPTURE_CODES: ReadonlySet<string> = new Set([
+  'RDC_CONTEXT_QUARANTINED',
+  'RDC_SWITCH_CHILD_ACTIVE',
+  'RDC_SWITCH_EXPERIMENT_OPEN',
+  'RDC_SWITCH_REPLACEMENTS_ACTIVE',
+  'RDC_RECOVERY_REPLACEMENTS_ACTIVE',
+]);
+
 /** The one exit a recovery failure leaves: only an unexplained process change needs the app restarted. */
 export function captureExitFor(code: string): CaptureExit {
   return code === 'RDC_RECOVERY_PROCESS_UNEXPLAINED' ? 'restart' : 'ask-user';
+}
+
+/** Exit classification for capture restore/status failures: separates agent-liftable prerequisites from user/restart exits. */
+export function captureRestoreExitFor(code: string): CaptureExit {
+  if (code === 'RDC_INITIAL_STATE_UNVERIFIED' || code === 'RDC_TURN_NOT_ACTIVE') return 'restart';
+  if (AGENT_LIFTABLE_CAPTURE_CODES.has(code)) return 'agent-recover';
+  return captureExitFor(code);
 }
 
 /** The owning General preserves its signed entry; a frozen capture scope also permits listed input changes. */
@@ -102,7 +127,7 @@ export class ApprovedCaptureController {
   /** The failure the last recovery rebuilt from; the same failure right after it is not rebuilt again. */
   private lastRecoveredCause: string | null = null;
   private lastFailure: string | null = null;
-  private restoreError: string | null = null;
+  private restoreBlock: CaptureRestoreBlock | null = null;
   constructor(
     private readonly input: {
       sessionId: string;
@@ -197,8 +222,15 @@ export class ApprovedCaptureController {
     return { changed: true, ...transition };
   }
 
-  get lastRestoreError(): string | null {
-    return this.restoreError;
+  get restorationBlock(): CaptureRestoreBlock | null {
+    return this.restoreBlock ? structuredClone(this.restoreBlock) : null;
+  }
+
+  restorationFailures(): CaptureRestoreFailureEntry[] {
+    const entries: CaptureRestoreFailureEntry[] = [];
+    if (this.restoreBlock?.action) entries.push({ ...this.restoreBlock.action });
+    if (this.restoreBlock?.status) entries.push({ ...this.restoreBlock.status });
+    return entries;
   }
 
   /** Live capture work is admitted only on a healthy lease; a quarantined one first needs capture_recover. */
@@ -288,28 +320,46 @@ export class ApprovedCaptureController {
   }
 
   async restorationStatus(signal?: AbortSignal) {
-    this.assertRecovered();
-    this.input.host.assertPlan();
-    const current = await this.input.host.snapshot(this.current().binding, signal);
-    this.lastVerified = current;
-    return {
-      restored: samePosition(current, this.original!),
-      original: structuredClone(this.original!),
-      current: structuredClone(current),
-      receipt: { ...this.baseline! },
-    };
+    try {
+      this.assertRecovered();
+      this.input.host.assertPlan();
+      const current = await this.input.host.snapshot(this.current().binding, signal);
+      this.lastVerified = current;
+      const restored = samePosition(current, this.original!);
+      if (restored) {
+        this.restoreBlock = null;
+      } else if (this.restoreBlock?.status) {
+        this.restoreBlock = this.restoreBlock.action ? { action: this.restoreBlock.action } : null;
+      }
+      return {
+        restored,
+        original: structuredClone(this.original!),
+        current: structuredClone(current),
+        receipt: { ...this.baseline! },
+      };
+    } catch (error) {
+      this.recordRestoreBlock('status', error);
+      throw error;
+    }
   }
 
   async restore(signal?: AbortSignal): Promise<{ changed: boolean; receipt?: InvestigationContentRef }> {
     try {
       const result = await this.restorePosition(signal);
-      this.restoreError = null;
+      this.restoreBlock = null;
       return result;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.restoreError = /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED';
+      this.recordRestoreBlock('restore', error);
       throw error;
     }
+  }
+
+  private recordRestoreBlock(source: 'restore' | 'status', error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    const code = /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED';
+    const entry: CaptureRestoreFailureEntry = { source, code, exit: captureRestoreExitFor(code) };
+    this.restoreBlock =
+      source === 'restore' ? { ...this.restoreBlock, action: entry } : { ...this.restoreBlock, status: entry };
   }
 
   private async restorePosition(

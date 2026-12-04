@@ -7,6 +7,7 @@
 import { AppError } from '@shared/errors/appError';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
+import { captureRestoreExitFor, type CaptureRestoreFailureEntry } from './ApprovedCaptureController';
 import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import { replayInterventionRestorationFeedback } from './ReplayInterventionRestoration';
@@ -31,7 +32,7 @@ export async function recordTerminalReplayRestoration(run: AgentTurnRun): Promis
   // A turn paused for the user ends without a declaration; an unrestored entry stays unresolved for Capture to recover.
   const reportedFailure =
     turnHandle.closingReview?.pausedForUser === true ||
-    acknowledgesRestoreFailure(turnHandle.completionDeclaration, run.captureRestoreFailure);
+    Boolean(turnHandle.completionDeclaration?.captureRestoreFailures?.length);
   let restored: boolean;
   try {
     restored = await control.recordTerminalRestoration(turnHandle.signal);
@@ -43,19 +44,35 @@ export async function recordTerminalReplayRestoration(run: AgentTurnRun): Promis
     throw new AppError('RDC_RESTORE_UNCONFIRMED', 'the original capture position has no verified terminal receipt.');
 }
 
-function acknowledgesRestoreFailure(declaration: TurnCompletionDeclaration | null, failure: string | null): boolean {
-  return (
-    !!failure &&
-    declaration !== null &&
-    declaration.disposition !== 'completed' &&
-    !!declaration.result?.unresolved.length &&
-    declaration.result.recoveryState.some((value) => value.includes(failure))
-  );
+function formatObservedRestoreEntries(entries: readonly CaptureRestoreFailureEntry[]): string {
+  return entries
+    .map((entry) => `${entry.source === 'restore' ? 'restore' : 'status query'} → ${entry.code} (exit: ${entry.exit})`)
+    .join('; ');
+}
+
+function restorationEntriesFeedback(
+  entries: readonly CaptureRestoreFailureEntry[],
+  declaration: TurnCompletionDeclaration | null,
+): string | undefined {
+  const hasUnliftable = entries.some((entry) => entry.exit !== 'agent-recover');
+  const observed = formatObservedRestoreEntries(entries);
+  if (hasUnliftable) {
+    if (
+      declaration !== null &&
+      (declaration.disposition === 'partial' || declaration.disposition === 'blocked') &&
+      Boolean(declaration.result?.unresolved.length)
+    ) {
+      declaration.captureRestoreFailures = entries.map((entry) => ({ ...entry }));
+      return undefined;
+    }
+    return `# Capture Restoration Unconfirmed\nChecked: the signed entry position has no verified terminal receipt.\nHost-observed: ${observed}.\nThese cannot be lifted inside this turn. Declare blocked or partial with unresolved listing the remaining recovery; the host records these codes in the receipt. Do not declare completed.`;
+  }
+  return `# Capture Restoration Required\nChecked: the signed entry position has no verified terminal receipt.\nHost-observed: ${observed}.\nThese can be lifted inside this turn. Resolve the blocking condition (recover quarantined replay, join active children, close open experiments, or revert active replacements) and run rdc_probe capture_restore before declaring turn_complete.`;
 }
 
 /**
- * Feedback while the approved capture is not back at its signed entry position. An acknowledged
- * restore failure in a partial/blocked declaration needs no further feedback.
+ * Feedback while the approved capture is not back at its signed entry position. Unliftable restore blocks
+ * let a partial/blocked declaration with unresolved work settle immediately with host-recorded codes.
  */
 export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRestorationFeedback {
   const { turnHandle } = run;
@@ -64,18 +81,25 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
     if (interventions) return interventions;
     const control = turnHandle.captureControl;
     if (!control) return undefined;
-    run.captureRestoreFailure = control.lastRestoreError ?? run.captureRestoreFailure;
-    if (acknowledgesRestoreFailure(declaration, run.captureRestoreFailure)) return undefined;
     try {
       const status = await control.restorationStatus(turnHandle.signal);
+      const entries = control.restorationFailures();
+      if (entries.length) return restorationEntriesFeedback(entries, declaration);
       if (!status.restored)
-        return `# Capture Restoration Required\nFrozen signed entry baseline: ${JSON.stringify({ receipt: status.receipt, original: status.original })}\nHost-observed current position: ${JSON.stringify(status.current)}\nUse rdc_probe capture_restore under the current permission mode to restore the signed entry position. If restore fails, record the actual failure and remaining recovery in turn_complete.result.recoveryState and unresolved.`;
-      run.captureRestoreFailure = null;
+        return `# Capture Restoration Required\nChecked: the signed entry position has no verified terminal receipt.\nFrozen signed entry baseline: ${JSON.stringify({ receipt: status.receipt, original: status.original })}\nHost-observed current position: ${JSON.stringify(status.current)}\nUse rdc_probe capture_restore under the current permission mode to restore the signed entry position before declaring turn_complete.`;
+      if (declaration) delete declaration.captureRestoreFailures;
       return undefined;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      run.captureRestoreFailure = /^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED';
-      return `# Capture Restoration Unconfirmed\n${message}\nDo not declare completed. Record ${run.captureRestoreFailure} and the actual remaining recovery in turn_complete.result.recoveryState and unresolved, then report a partial or blocked outcome.`;
+      const entries = control.restorationFailures();
+      if (!entries.some((entry) => entry.source === 'status')) {
+        const message = error instanceof Error ? error.message : String(error);
+        const code =
+          error instanceof AppError
+            ? error.code
+            : (/^[A-Z][A-Z0-9_]{0,127}/u.exec(message)?.[0] ?? 'RDC_RESTORE_UNCONFIRMED');
+        entries.push({ source: 'status', code, exit: captureRestoreExitFor(code) });
+      }
+      return restorationEntriesFeedback(entries, declaration);
     }
   };
 }
@@ -123,7 +147,11 @@ export function installCompletionReadinessValidator(
       }
       throw new Error(feedback);
     }
-    if (run.captureRestorationNeededForPartial && turnHandle.captureControl && !run.captureRestoreFailure) {
+    if (
+      run.captureRestorationNeededForPartial &&
+      turnHandle.captureControl &&
+      !turnHandle.captureControl.restorationBlock
+    ) {
       run.captureRestorationNeededForPartial = false;
       // The host now verifies the signed entry position, so the same work earns one fresh closing review.
       closingReview?.noteConditionsChanged();
