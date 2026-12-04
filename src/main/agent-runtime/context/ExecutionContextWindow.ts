@@ -229,6 +229,7 @@ export function createExecutionContextWindow(input: {
   measureOccupancy?: (messages: AgentMessage[]) => number;
   triggerLimit?: number | (() => number);
   estimateTailTokens?: (window: AgentMessage[], startIndex: number) => number;
+  adoptOccupancy?: (window: AgentMessage[], occupancy: number) => void;
   readCaptureFacts?: () => CompactionCaptureHostFacts | null;
 }): RecoverableContextWindow {
   const sources = new Map<
@@ -246,6 +247,7 @@ export function createExecutionContextWindow(input: {
     ...(input.measureOccupancy ? { measureOccupancy: input.measureOccupancy } : {}),
     ...(input.triggerLimit !== undefined ? { triggerLimit: input.triggerLimit } : {}),
     ...(input.estimateTailTokens ? { tailTokens: input.estimateTailTokens } : {}),
+    ...(input.adoptOccupancy ? { adoptOccupancy: input.adoptOccupancy } : {}),
     restore: (messages) => restoreInstalledWindow({ sessionId: input.sessionId, owner, routeIdentity, messages }),
     save: async (messages, signal) => {
       signal?.throwIfAborted();
@@ -353,6 +355,7 @@ export function createExecutionContextManager(input: {
   requestCompactionThreshold?: number;
   measureOccupancy?: (messages: AgentMessage[]) => number;
   estimateTailTokens?: (window: AgentMessage[], startIndex: number) => number;
+  adoptOccupancy?: (window: AgentMessage[], occupancy: number) => void;
   readCaptureFacts?: () => CompactionCaptureHostFacts | null;
   config: Omit<ContextManagerConfig, 'compact'>;
 }): ContextManager {

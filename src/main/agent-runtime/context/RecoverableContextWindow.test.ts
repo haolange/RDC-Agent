@@ -249,9 +249,9 @@ it('degrades to minimal non-splitting tail instead of failing when 25% tail plus
   const unitEstimate = (msgs: AgentMessage[]) =>
     msgs.reduce((sum, msg) => sum + (msg.role === 'user' && msg.derivedContext ? 600 : 120), 0);
   const messages: AgentMessage[] = [user('goal'), ...Array.from({ length: 12 }, (_, i) => assistant(`item-${i}`))];
-  // triggerLimit = 1,000 -> 25% = 250 fits 2 items (240 chars) + pinned user (120) + summary (600) = 960?
-  // With 3 items (360) vs triggerLimit = 900 -> 25% = 225 fits [item-11], summary (600) + user (120) + tail (240) = 960 > 900 on first pass,
-  // degrading to minimal [messages[12]] = 600 + 120 + 120 = 840 <= 900 succeeds without error.
+  // triggerLimit = 900 -> 25% = 225 keeps two items by tailTokens (220). The candidate counts that tail as measured:
+  // summary (600) + pinned user (120) + tail (220) = 940 > 900 on the first pass, so it degrades to the minimal
+  // tail [messages[12]]: 600 + 120 + 110 = 830 <= 900 and succeeds without error.
   let callCount = 0;
   const window = new RecoverableContextWindow({
     tokenLimit: 900,

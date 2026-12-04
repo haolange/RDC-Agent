@@ -26,6 +26,8 @@ export interface RecoverableContextWindowOptions {
   triggerLimit?: number | (() => number);
   /** Estimates tokens occupied by `window.slice(startIndex)` for budget-based tail retention. */
   tailTokens?: (window: AgentMessage[], startIndex: number) => number;
+  /** Receives each installed window with the occupancy it was accepted at, in `measureOccupancy` units. */
+  adoptOccupancy?: (window: AgentMessage[], occupancy: number) => void;
   save: (messages: AgentMessage[], signal?: AbortSignal) => Promise<ContextCheckpoint>;
   generate: (
     source: AgentMessage[],
@@ -58,6 +60,12 @@ function resolveHandoffIndices(
       : previous.window.map((msg, idx) => (idx === 0 && msg.role === 'user' && msg.derivedContext ? null : idx));
   const appendedIndices = source.slice(previous.count).map((_, offset) => previous.count + offset);
   return [...priorIndices, ...appendedIndices];
+}
+
+/** Where canonical index `start` sits in the model window; -1 inside the part an installed view summarized. */
+function windowIndexOf(previous: InstalledWindowSnapshot | undefined, start: number): number {
+  if (!previous) return start;
+  return start >= previous.count ? previous.window.length + (start - previous.count) : -1;
 }
 
 function previousUnitStart(messages: readonly AgentMessage[], end: number): number {
@@ -153,6 +161,15 @@ export class RecoverableContextWindow {
     return this.options.measureOccupancy ? this.options.measureOccupancy(messages) : this.options.estimate(messages);
   }
 
+  /**
+   * The retained tail was chosen by `tailTokens`, so the candidate keeps that count for it; only the summary and
+   * pinned input ahead of it are measured afresh. Without that count the whole candidate is measured.
+   */
+  private occupancyOf(candidate: AgentMessage[], tailLength: number, tailTokens: number | undefined): number {
+    if (tailTokens === undefined) return this.measure(candidate);
+    return this.measure(candidate.slice(0, candidate.length - tailLength)) + tailTokens;
+  }
+
   async prepare(
     messages: AgentMessage[],
     signal?: AbortSignal,
@@ -188,17 +205,11 @@ export class RecoverableContextWindow {
 
     // Retain up to 25% of trigger budget in raw recent messages without splitting tool groups, plus the latest user input.
     const tailBudget = Math.max(0, Math.floor(this.triggerLimit * COMPACTION_RETAIN_TAIL_RATIO));
-    const measureTail = (start: number): number => {
-      const windowIndex = !matchedPrevious
-        ? start
-        : start >= matchedPrevious.count
-          ? matchedPrevious.window.length + (start - matchedPrevious.count)
-          : -1;
-      if (windowIndex >= 0 && this.options.tailTokens) {
-        return this.options.tailTokens(window, windowIndex);
-      }
-      return this.options.estimate(messages.slice(start));
+    const countedTail = (start: number): number | undefined => {
+      const windowIndex = windowIndexOf(matchedPrevious, start);
+      return windowIndex >= 0 ? this.options.tailTokens?.(window, windowIndex) : undefined;
     };
+    const measureTail = (start: number): number => countedTail(start) ?? this.options.estimate(messages.slice(start));
     const { end, minimalEnd, lastUser, externalizeInput } = selectRetainedTailStart({
       messages,
       tailBudget,
@@ -238,7 +249,8 @@ export class RecoverableContextWindow {
           lastUser,
           externalizeInput,
         });
-        if (this.measure(candidate) > this.triggerLimit || this.measure(candidate) >= this.measure(window)) {
+        const occupancy = this.occupancyOf(candidate, messages.length - currentEnd, countedTail(currentEnd));
+        if (occupancy > this.triggerLimit || occupancy >= tokensBefore) {
           if (attempt + 1 < splitCandidates.length) continue;
           throw new AppError(
             'CONTEXT_CANNOT_FIT',
@@ -262,10 +274,11 @@ export class RecoverableContextWindow {
           summary: typeof message.content === 'string' ? message.content : '上下文已自动压缩',
           usage: checkpoint.usage,
           tokensBefore,
-          tokensAfter: this.measure(candidate),
+          tokensAfter: occupancy,
           sourceUri: checkpoint.uri,
           sourceHash: checkpoint.hash,
         });
+        this.options.adoptOccupancy?.(candidate, occupancy);
         return {
           messages: candidate,
           summary: `Context automatically compacted. Recoverable source: ${checkpoint.uri} sha256:${checkpoint.hash}`,

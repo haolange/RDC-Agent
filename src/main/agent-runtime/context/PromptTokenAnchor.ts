@@ -172,12 +172,25 @@ export class PromptTokenAnchor {
     if (!pending || pending.requestId !== requestId) return;
     this.pendingRequest = undefined;
     if (!Number.isFinite(reportedInputTokens) || reportedInputTokens <= 0) return;
-    const durableInputTokens = Math.max(0, reportedInputTokens - pending.ephemeralTokens);
+    this.setAnchor(pending.window, Math.max(0, reportedInputTokens - pending.ephemeralTokens), pending.overhead);
+  }
+
+  /**
+   * Compaction installed `window` in place of the anchored one. Its occupancy was measured from the provider's
+   * count of the retained tail, so predictions continue from it instead of a full local estimate. Without a
+   * provider response there is nothing to carry over.
+   */
+  adoptWindow(window: AgentMessage[], promptTokens: number): void {
+    if (!this.anchor) return;
+    this.setAnchor([...window], promptTokens, this.deps.estimateOverhead());
+  }
+
+  private setAnchor(window: AgentMessage[], durableInputTokens: number, overheadAtAnchor: number): void {
     const nextAnchor: AnchoredWindowState = {
-      window: pending.window,
-      messageHashes: pending.window.map((message) => this.hashMessage(message)),
+      window,
+      messageHashes: window.map((message) => this.hashMessage(message)),
       durableInputTokens,
-      overheadAtAnchor: pending.overhead,
+      overheadAtAnchor,
     };
     this.anchor = nextAnchor;
     const lastPrefix = this.prefixHistory.at(-1);

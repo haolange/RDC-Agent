@@ -279,7 +279,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 压缩触发为 `min(用户 compactionThresholdPercent, policy.contextCompactionPercent)`（policy ≥100 不约束；结果 clamp 50–90，步长 5）。
   - 规划上限走 `resolvePlanningOutputTokens`（声明值 / 拆窗差值 / 窗口本身）。每次 LLM call 的 `max_tokens` = `min(规划上限, window − promptTokens − safety)`；缺省输出上限 = 剩余窗口，不把缺省写成 0。
   - 装不下时先压缩，仍装不下再 `CONTEXT_CANNOT_FIT` fail-closed。
-  - 提示词占用预测（`PromptTokenAnchor`）以上一次 Provider 上报的 `inputTokens`（扣除请求末尾临时 `ephemeralInstruction` 估算后，锚定在持久消息窗口上）加未校准的新增尾部和动态工具增量计算；无有效锚点（首次请求或刚完成压缩后）时回退到本地 `TokenizerService`（gpt-tokenizer）全量估算。
+  - 提示词占用预测（`PromptTokenAnchor`）以上一次 Provider 上报的 `inputTokens`（扣除请求末尾临时 `ephemeralInstruction` 估算后，锚定在持久消息窗口上）加未校准的新增尾部和动态工具增量计算；尚无 Provider 上报（本次运行的首次请求）时回退到本地 `TokenizerService`（gpt-tokenizer）全量估算。压缩安装新窗口时锚点随窗口迁移（`adoptWindow`）：候选窗口的占用 = 摘要与置顶输入的本地估算 + 保留尾部的 Provider 实报增量，是否装得下、压缩卡片上的压缩后占用与之后的预测都用这一个数。
 - **Orchestrator façade**：`AgentOrchestrator.ts` 保持 façade（少于 800 行，ESLint `max-lines`）；turn 准备、tool 装配、executor、turn/subagent runner、prompt-plan、memory UI 等职责外提到协作单元，体量与函数拆分由 `check:architecture` 与 `check:function-budgets` 守护。
 
 ### 工作记录与 Tasks

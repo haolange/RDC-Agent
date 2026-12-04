@@ -181,6 +181,103 @@ describe('PromptTokenAnchor', () => {
     throw new Error('Expected compaction to trigger once anchored prompt approached threshold');
   });
 
+  it('measures the compacted window in provider units and carries the anchor onto it', async () => {
+    const compactThreshold = 100_000;
+    const overhead = 10_000;
+    const actualTokensPerMsg = 2_500;
+    const localTokensPerMsg = actualTokensPerMsg * 3;
+    const estimate = (msgs: AgentMessage[]) => msgs.length * localTokensPerMsg;
+
+    const anchor = new PromptTokenAnchor({
+      estimateMessages: estimate,
+      estimateLlmMessages: (msgs) => msgs.length * localTokensPerMsg,
+      convertToLlm: convertAgentMessagesToLlm,
+      estimateOverhead: () => overhead,
+    });
+    const generate = vi.fn(async () => ({
+      ...user('compacted handoff'),
+      derivedContext: { viewId: 'v1', handoffId: 'h1', sourceHash: 's1' },
+    }));
+    // The slot wires the same three anchor functions into the window.
+    const window = new RecoverableContextWindow({
+      tokenLimit: compactThreshold,
+      estimate,
+      measureOccupancy: (msgs) => anchor.predictWindowPromptTokens(msgs),
+      triggerLimit: compactThreshold,
+      tailTokens: (msgs, start) => anchor.estimateTailTokens(msgs, start),
+      adoptOccupancy: (msgs, tokens) => anchor.adoptWindow(msgs, tokens),
+      save: async () => ({ uri: 'session://tool-outputs/src.json', hash: 'h1', context: '{}' }),
+      generate,
+      verify: async () => {},
+    });
+    const manager = new ContextManager({
+      contextTokenLimit: compactThreshold,
+      measureOccupancy: (msgs) => anchor.predictWindowPromptTokens(msgs),
+      triggerLimit: compactThreshold,
+      compact: (msgs, signal, onProgress) => window.prepare(msgs, signal, onProgress),
+    });
+
+    const history: AgentMessage[] = [user('initial ask')];
+    const reported: Array<number | undefined> = [];
+    let compacted: AgentMessage[] | undefined;
+    for (let step = 1; step <= 40 && !compacted; step += 1) {
+      if (step > 1) history.push(assistant(`step-${step}`));
+      const res = await manager.compress(history, undefined, (progress) => {
+        if (progress.status === 'complete') reported.push(progress.tokensAfter);
+      });
+      anchor.recordTransformResult(res.messages);
+      if (res.summary) {
+        compacted = res.messages;
+        break;
+      }
+      anchor.recordCommittedRequest(`req-${step}`, convertAgentMessagesToLlm(res.messages));
+      anchor.observeResponseUsage(`req-${step}`, overhead + history.length * actualTokensPerMsg);
+    }
+    if (!compacted) throw new Error('Expected compaction to trigger');
+
+    // The retained tail holds 25% of the threshold by provider count: seven observed messages and the unsent one.
+    const tail = compacted.slice(2);
+    expect(tail).toHaveLength(8);
+    const tailTokens = 7 * actualTokensPerMsg + localTokensPerMsg;
+    expect(tailTokens).toBe(compactThreshold * 0.25);
+    // Summary and pinned input are new to the provider, so only they are estimated locally.
+    const occupancy = overhead + 2 * localTokensPerMsg + tailTokens;
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual([occupancy]);
+    expect(anchor.predictWindowPromptTokens(compacted)).toBe(occupancy);
+
+    history.push(assistant('after compaction'));
+    const next = await manager.compress(history);
+    expect(next.summary).toBeUndefined();
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(anchor.predictWindowPromptTokens(next.messages)).toBe(occupancy + localTokensPerMsg);
+  });
+
+  it('adopts an installed window only after a provider response has anchored the slot', () => {
+    const createAnchor = () =>
+      new PromptTokenAnchor({
+        estimateMessages: (msgs) => msgs.length * 100,
+        estimateLlmMessages: (msgs) => msgs.length * 100,
+        convertToLlm: convertAgentMessagesToLlm,
+        estimateOverhead: () => 500,
+      });
+    const installed: AgentMessage[] = [user('summary'), assistant('kept')];
+
+    const unobserved = createAnchor();
+    unobserved.adoptWindow(installed, 1_500);
+    expect(unobserved.hasAnchor()).toBe(false);
+    expect(unobserved.predictWindowPromptTokens(installed)).toBe(500 + 200);
+
+    const observed = createAnchor();
+    const original: AgentMessage[] = [user('start'), assistant('step 1'), assistant('step 2')];
+    observed.recordTransformResult(original);
+    observed.recordCommittedRequest('req-1', convertAgentMessagesToLlm(original));
+    observed.observeResponseUsage('req-1', 4_000);
+    observed.adoptWindow(installed, 1_500);
+    expect(observed.predictWindowPromptTokens(installed)).toBe(1_500);
+    expect(observed.predictWindowPromptTokens([...installed, assistant('next')])).toBe(1_600);
+  });
+
   it('computes tail size from provider prefix deltas at observed step boundaries and falls back otherwise', () => {
     const anchor = new PromptTokenAnchor({
       estimateMessages: (msgs) => msgs.length * 3_000, // 3x inflated locally
