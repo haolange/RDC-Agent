@@ -17,6 +17,8 @@ export interface ContextManagerConfig {
   contextTokenLimit: number;
   tokenizer?: TokenizerService;
   modelId?: string;
+  measureOccupancy?: (messages: AgentMessage[]) => number;
+  triggerLimit?: number;
   compact?: (
     messages: AgentMessage[],
     signal?: AbortSignal,
@@ -49,6 +51,15 @@ export class ContextManager {
   convertToLlm(messages: AgentMessage[]): Message[] {
     return convertAgentMessagesToLlm(messages);
   }
+  private exceedsBudget(messages: AgentMessage[]): boolean {
+    const occupancy = this.config.measureOccupancy?.(messages) ?? this.estimateTokens(messages);
+    const limit =
+      this.config.measureOccupancy && this.config.triggerLimit !== undefined
+        ? this.config.triggerLimit
+        : this.config.contextTokenLimit;
+    return occupancy > limit;
+  }
+
   async compress(
     messages: AgentMessage[],
     signal?: AbortSignal,
@@ -59,7 +70,7 @@ export class ContextManager {
     if (this.config.compact) {
       const result = await this.config.compact([...messages], signal, onProgress);
       signal?.throwIfAborted();
-      if (this.estimateTokens(result.messages) > this.config.contextTokenLimit) {
+      if (this.exceedsBudget(result.messages)) {
         throw new AppError(
           'CONTEXT_CANNOT_FIT',
           'recoverable context exceeds request budget; original history retained.',
@@ -67,7 +78,7 @@ export class ContextManager {
       }
       return result;
     }
-    if (this.estimateTokens(messages) > this.config.contextTokenLimit) {
+    if (this.exceedsBudget(messages)) {
       throw new AppError(
         'CONTEXT_CANNOT_FIT',
         'a recoverable compaction service is required; original history retained.',

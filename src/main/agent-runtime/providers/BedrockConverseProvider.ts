@@ -163,7 +163,10 @@ const BEDROCK_FRAMES: ProviderFrameStream<BedrockStreamEvent> = {
 };
 
 const BEDROCK_USAGE_FIELDS: UsageFieldMap<BedrockUsage> = {
-  inputTokens: (usage) => usage.inputTokens,
+  // Bedrock Converse 的 inputTokens 不含 prompt cache 命中/写入部分；
+  // agent-runtime Usage.inputTokens 归一为完整 prompt 占用（与 Anthropic / OpenAI prompt_tokens 口径一致）。
+  inputTokens: (usage) =>
+    (usage.inputTokens ?? 0) + (usage.cacheReadInputTokens ?? 0) + (usage.cacheWriteInputTokens ?? 0),
   outputTokens: (usage) => usage.outputTokens,
   totalTokens: (usage) => usage.totalTokens,
   cacheReadTokens: (usage) => usage.cacheReadInputTokens,

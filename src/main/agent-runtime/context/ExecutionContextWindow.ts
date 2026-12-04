@@ -120,6 +120,83 @@ const stableRouteHash = (identity: ExecutionIdentity): string => {
   return hashScopedResource(route);
 };
 
+async function restoreInstalledWindow(input: {
+  sessionId: string;
+  owner: string;
+  routeIdentity: ExecutionIdentity;
+  messages: AgentMessage[];
+}): Promise<{ count: number; hash: string; window: AgentMessage[] } | null> {
+  // A delegated execution has an isolated, non-persistent session identity.
+  // Its window can be reused within this execution, but there is no child
+  // session journal from which a later execution could authorize restore.
+  if (isSubagentScopeId(input.sessionId)) return null;
+  const priorRoutes = new Map<string, ExecutionIdentity>();
+  sessionContextStore.readSessionContextJournal(input.sessionId, (entry) => {
+    priorRoutes.set(entry.executionIdentity.fingerprint, entry.executionIdentity);
+    // The JSONL reader still parses/checks every line, but this lookup needs
+    // only identities, never another retained copy of the session messages.
+    return false;
+  });
+  const candidates = sessionArtifactResolver
+    .list(input.owner, 'tool-outputs')
+    .filter((uri) => uri.endsWith('-window-state.json'))
+    .map((uri) => ({
+      uri,
+      modified: fs.statSync(sessionArtifactResolver.resolve(input.owner, uri).absolutePath).mtimeMs,
+    }))
+    .sort((left, right) => right.modified - left.modified);
+  for (const { uri } of candidates) {
+    const checked = sessionArtifactResolver.read(input.owner, uri, { limit: 1 });
+    const bytes = fs.readFileSync(sessionArtifactResolver.resolve(input.owner, uri).absolutePath);
+    if (crypto.createHash('sha256').update(bytes).digest('hex') !== checked.hash)
+      throw new AppError('CONTEXT_WINDOW_CHANGED', 'persisted view changed during read.');
+    const value = parseWindowState(bytes);
+    const installedBy = WindowStateOwnerSchema.safeParse(value);
+    if (!installedBy.success || installedBy.data.sessionId !== input.sessionId) continue;
+    // The persisted fingerprint names the exact execution that installed
+    // this view. Check its committed route against the current route;
+    // model provenance may advance after a successful request without
+    // changing the provider, credential scope or execution contract.
+    const prior = priorRoutes.get(installedBy.data.routeFingerprint);
+    if (!prior || stableRouteHash(prior) !== stableRouteHash(input.routeIdentity)) continue;
+    const stored = WindowStateSchema.safeParse(value);
+    if (!stored.success)
+      throw new AppError('CONTEXT_WINDOW_INVALID', `persisted view is incomplete: ${z.prettifyError(stored.error)}`);
+    const record = {
+      ...stored.data,
+      window: portableContextMessages(restoreWindowMedia(input.owner, stored.data.window, stored.data.media ?? [])),
+    };
+    if (record.count > input.messages.length) continue;
+    const prefix = input.messages.slice(0, record.count);
+    if (portableContextHash(prefix) !== record.portableHash) {
+      // A source written before provider refs were removed from the portable
+      // hash can still be checked against its archived journal and retained
+      // tail. Never accept a hash mismatch without this complete comparison.
+      const archived = readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
+      const tailLength = record.count - archived.length;
+      if (
+        tailLength < 0 ||
+        tailLength > record.window.length ||
+        hashScopedResource(projectCompactionJournalMessages(input.sessionId, prefix.slice(0, archived.length))) !==
+          hashScopedResource(archived) ||
+        // An ended turn's journal keeps image references where the retained tail kept pixels; both project
+        // to the same reference text.
+        hashScopedResource(projectCompactionJournalMessages(input.sessionId, prefix.slice(archived.length))) !==
+          hashScopedResource(
+            projectCompactionJournalMessages(input.sessionId, tailLength ? record.window.slice(-tailLength) : []),
+          )
+      )
+        continue;
+    } else readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
+    return {
+      count: record.count,
+      hash: hashScopedResource(input.messages.slice(0, record.count)),
+      window: record.window,
+    };
+  }
+  return null;
+}
+
 /** One execution-owned lifecycle before the first and subsequent Provider requests. */
 export function createExecutionContextWindow(input: {
   sessionId: string;
@@ -129,6 +206,8 @@ export function createExecutionContextWindow(input: {
   credentialHandle: string;
   tokenLimit: number | (() => number);
   estimate: (messages: AgentMessage[]) => number;
+  measureOccupancy?: (messages: AgentMessage[]) => number;
+  triggerLimit?: number | (() => number);
 }): RecoverableContextWindow {
   const sources = new Map<string, Awaited<ReturnType<typeof saveCompactionAuthoritySource>>>();
   const owner = delegatedArtifactOwner(input.sessionId) ?? input.sessionId;
@@ -139,80 +218,9 @@ export function createExecutionContextWindow(input: {
   return new RecoverableContextWindow({
     tokenLimit: input.tokenLimit,
     estimate: input.estimate,
-    restore: async (messages) => {
-      // A delegated execution has an isolated, non-persistent session identity.
-      // Its window can be reused within this execution, but there is no child
-      // session journal from which a later execution could authorize restore.
-      if (isSubagentScopeId(input.sessionId)) return null;
-      const priorRoutes = new Map<string, ExecutionIdentity>();
-      sessionContextStore.readSessionContextJournal(input.sessionId, (entry) => {
-        priorRoutes.set(entry.executionIdentity.fingerprint, entry.executionIdentity);
-        // The JSONL reader still parses/checks every line, but this lookup needs
-        // only identities, never another retained copy of the session messages.
-        return false;
-      });
-      const candidates = sessionArtifactResolver
-        .list(owner, 'tool-outputs')
-        .filter((uri) => uri.endsWith('-window-state.json'))
-        .map((uri) => ({
-          uri,
-          modified: fs.statSync(sessionArtifactResolver.resolve(owner, uri).absolutePath).mtimeMs,
-        }))
-        .sort((left, right) => right.modified - left.modified);
-      for (const { uri } of candidates) {
-        const checked = sessionArtifactResolver.read(owner, uri, { limit: 1 });
-        const bytes = fs.readFileSync(sessionArtifactResolver.resolve(owner, uri).absolutePath);
-        if (crypto.createHash('sha256').update(bytes).digest('hex') !== checked.hash)
-          throw new AppError('CONTEXT_WINDOW_CHANGED', 'persisted view changed during read.');
-        const value = parseWindowState(bytes);
-        const installedBy = WindowStateOwnerSchema.safeParse(value);
-        if (!installedBy.success || installedBy.data.sessionId !== input.sessionId) continue;
-        // The persisted fingerprint names the exact execution that installed
-        // this view. Check its committed route against the current route;
-        // model provenance may advance after a successful request without
-        // changing the provider, credential scope or execution contract.
-        const prior = priorRoutes.get(installedBy.data.routeFingerprint);
-        if (!prior || stableRouteHash(prior) !== stableRouteHash(routeIdentity)) continue;
-        const stored = WindowStateSchema.safeParse(value);
-        if (!stored.success)
-          throw new AppError(
-            'CONTEXT_WINDOW_INVALID',
-            `persisted view is incomplete: ${z.prettifyError(stored.error)}`,
-          );
-        const record = {
-          ...stored.data,
-          window: portableContextMessages(restoreWindowMedia(owner, stored.data.window, stored.data.media ?? [])),
-        };
-        if (record.count > messages.length) continue;
-        const prefix = messages.slice(0, record.count);
-        if (portableContextHash(prefix) !== record.portableHash) {
-          // A source written before provider refs were removed from the portable
-          // hash can still be checked against its archived journal and retained
-          // tail. Never accept a hash mismatch without this complete comparison.
-          const archived = readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
-          const tailLength = record.count - archived.length;
-          if (
-            tailLength < 0 ||
-            tailLength > record.window.length ||
-            hashScopedResource(projectCompactionJournalMessages(input.sessionId, prefix.slice(0, archived.length))) !==
-              hashScopedResource(archived) ||
-            // An ended turn's journal keeps image references where the retained tail kept pixels; both project
-            // to the same reference text.
-            hashScopedResource(projectCompactionJournalMessages(input.sessionId, prefix.slice(archived.length))) !==
-              hashScopedResource(
-                projectCompactionJournalMessages(input.sessionId, tailLength ? record.window.slice(-tailLength) : []),
-              )
-          )
-            continue;
-        } else readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
-        return {
-          count: record.count,
-          hash: hashScopedResource(messages.slice(0, record.count)),
-          window: record.window,
-        };
-      }
-      return null;
-    },
+    ...(input.measureOccupancy ? { measureOccupancy: input.measureOccupancy } : {}),
+    ...(input.triggerLimit !== undefined ? { triggerLimit: input.triggerLimit } : {}),
+    restore: (messages) => restoreInstalledWindow({ sessionId: input.sessionId, owner, routeIdentity, messages }),
     save: async (messages, signal) => {
       signal?.throwIfAborted();
       const allowed = await dispatchRuntimeHooks('context.before-compact', {
@@ -310,15 +318,22 @@ export function createExecutionContextManager(input: {
   model: EffectiveModel | null;
   plan: RequestPlan;
   credentialHandle?: string;
+  requestCompactionThreshold?: number;
+  measureOccupancy?: (messages: AgentMessage[]) => number;
   config: Omit<ContextManagerConfig, 'compact'>;
 }): ContextManager {
   let window: RecoverableContextWindow | undefined;
+  const measure = input.measureOccupancy;
+  const triggerLimit = input.requestCompactionThreshold;
   const manager = new ContextManager({
     ...input.config,
+    ...(measure && triggerLimit !== undefined ? { measureOccupancy: measure, triggerLimit } : {}),
     compact: (messages, signal, onProgress) => {
       if (!window) {
         if (!input.provider || !input.model || !input.credentialHandle) {
-          if (manager.estimateTokens(messages) <= manager.tokenLimit) return Promise.resolve({ messages });
+          const occupancy = measure ? measure(messages) : manager.estimateTokens(messages);
+          const limit = measure && triggerLimit !== undefined ? triggerLimit : manager.tokenLimit;
+          if (occupancy <= limit) return Promise.resolve({ messages });
           throw new AppError('COMPACTION_ROUTE_UNAVAILABLE', 'no frozen authenticated compaction route.');
         }
         window = createExecutionContextWindow({
@@ -328,6 +343,7 @@ export function createExecutionContextManager(input: {
           credentialHandle: input.credentialHandle,
           tokenLimit: () => manager.tokenLimit,
           estimate: (values) => manager.estimateTokens(values),
+          ...(measure && triggerLimit !== undefined ? { measureOccupancy: measure, triggerLimit } : {}),
         });
       }
       return window.prepare(messages, signal, onProgress);

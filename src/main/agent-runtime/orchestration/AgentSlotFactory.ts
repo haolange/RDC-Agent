@@ -11,7 +11,9 @@ import { resolveTurnOutputTokens } from '@shared/utils/contextBudget';
 import { Agent } from '../agent/Agent';
 import { ErrorRecovery } from '../agent/ErrorRecovery';
 import { resolveAgentMaxTurns } from '../agent/ExecutionLimits';
+import { convertAgentMessagesToLlm } from '../agent/ContextManager';
 import { createExecutionContextManager } from '../context/ExecutionContextWindow';
+import { PromptTokenAnchor } from '../context/PromptTokenAnchor';
 import { resolveAgentRouteCapability } from '../capabilities/RouteCapabilityResolver';
 import { RUNTIME_PERMISSION_TOKEN_RESERVE } from '../permissions/RuntimePermissionContext';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
@@ -96,6 +98,70 @@ export interface AgentSlotRequest {
   onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
 }
 
+interface SlotRequestCaptureInput {
+  requestContext: Parameters<NonNullable<AgentLoopConfig['onRequest']>>[0]['context'];
+  requestOptions: Parameters<NonNullable<AgentLoopConfig['onRequest']>>[0]['streamOptions'];
+  mailboxDeliveries: Parameters<NonNullable<AgentLoopConfig['onRequest']>>[0]['mailboxDeliveries'];
+  promptPlan: PromptPlan;
+  executionScopeId: string;
+  turnSignature: string;
+  providerId: string;
+  streamOptions: StreamOptions;
+  reasoningContract: AgentRouteCapability['reasoningContract'];
+  contextDiagnostic: AgentSlotRequest['contextDiagnostic'];
+  resolveRuntimeFingerprint?: () => string;
+  promptAnchor: PromptTokenAnchor;
+}
+
+function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): string {
+  const callIndex = requestSnapshotStore.nextCallIndex(input.executionScopeId, input.turnSignature || undefined);
+  const actualSegments = input.requestContext.systemPromptSegments ?? input.promptPlan.segments;
+  const snapshot = requestEnvelopeBuilder.build({
+    promptPlan: {
+      ...input.promptPlan,
+      segments: actualSegments,
+      systemPrompt: input.requestContext.systemPrompt ?? input.promptPlan.systemPrompt,
+      totalTokenEstimate: actualSegments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
+    },
+    sessionId: input.executionScopeId,
+    turnId: input.turnSignature || undefined,
+    callIndex,
+    route: {
+      providerId: input.providerId,
+      modelId: input.requestOptions.requestPlan.effectiveModelId,
+      protocol: input.requestOptions.requestPlan.route.protocol,
+    },
+    requestPlan: input.requestOptions.requestPlan,
+    messages: input.requestContext.messages,
+    mailboxDeliveries: input.mailboxDeliveries,
+    tools: input.requestContext.tools ?? [],
+    controls: {
+      temperature: input.requestOptions.temperature,
+      maxTokens: input.requestOptions.maxTokens,
+      topP: input.requestOptions.topP,
+      reasoningSelection: input.requestOptions.reasoning?.selection,
+      contextDiagnostic: input.contextDiagnostic,
+      runtimePermissionContext: input.requestContext.systemPromptSegments?.find(
+        (segment) => segment.id === 'runtime:permission',
+      ),
+      runtimePlanFingerprint: input.resolveRuntimeFingerprint?.(),
+    },
+    reasoning: input.reasoningContract,
+    cache:
+      input.requestOptions.promptCache ??
+      input.streamOptions.promptCache ??
+      promptCacheCompiler.compile({
+        promptPlan: input.promptPlan,
+        requestPlan: input.requestOptions.requestPlan,
+        tools: input.requestContext.tools ?? [],
+        affinityScopeId: input.executionScopeId,
+      }),
+  });
+  requestSnapshotStore.write(snapshot);
+  input.promptAnchor.recordCommittedRequest(snapshot.id, input.requestContext.messages);
+  return snapshot.id;
+}
+
 export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: AgentSlotRequest): AgentSlot {
   const {
     agentId,
@@ -174,25 +240,30 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     )
   ).reasoningContract;
 
+  let activeTools: () => ToolDefinition[] = () => tools;
+  const promptOverheadTokens = (): number =>
+    promptPlan.totalTokenEstimate +
+    RUNTIME_PERMISSION_TOKEN_RESERVE +
+    charsToTokens(JSON.stringify(activeTools()).length);
+  const promptAnchor = new PromptTokenAnchor({
+    estimateMessages: (messages) => contextManager.estimateTokens(messages),
+    estimateLlmMessages: (messages) => deps.tokenizerService.countMessagesTokens(messages, modelId),
+    convertToLlm: convertAgentMessagesToLlm,
+    estimateOverhead: promptOverheadTokens,
+  });
+
   const contextManager = createExecutionContextManager({
     sessionId: executionScopeId,
     provider: routeProvider,
     model: resolveEffectiveModel(providerId, modelId, settingsService.providerConnections),
     plan: streamOptions.requestPlan,
     credentialHandle: streamOptions.credentialHandle,
+    requestCompactionThreshold,
+    measureOccupancy: (window) => promptAnchor.predictWindowPromptTokens(window),
     config: { modelId, contextTokenLimit: resolvedContextTokenLimit, tokenizer: deps.tokenizerService },
   });
 
   const errorRecovery = new ErrorRecovery({ primaryModel: agentModel });
-  const toolSchemaTokens = (): number => charsToTokens(JSON.stringify(agent.state.tools).length);
-  // Local estimates are rescaled by the ratio this scope's provider reported for earlier requests on this model.
-  const calibration = deps.tokenizerService.calibration(executionScopeId, modelId);
-  const estimatePromptTokens = (messages: Array<{ role: string; content?: unknown }>): number =>
-    promptPlan.totalTokenEstimate +
-    RUNTIME_PERMISSION_TOKEN_RESERVE +
-    toolSchemaTokens() +
-    deps.tokenizerService.countMessagesTokens(messages, modelId);
-  let sentEstimate: { requestId: string; tokens: number } | undefined;
 
   const agent: Agent = new Agent({
     initialState: {
@@ -209,74 +280,43 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     maxTurns: resolveAgentMaxTurns(policyMaxTurns, profileMaxTurns),
     beforeTerminalResponse,
     onLoopBudget,
-    transformContext: (messages, signal, onProgress) => {
-      contextManager.setRequestTokenLimit(
-        calibration.toEstimateTokens(requestCompactionThreshold) -
-          promptPlan.totalTokenEstimate -
-          RUNTIME_PERMISSION_TOKEN_RESERVE -
-          toolSchemaTokens(),
-      );
-      return contextManager.compress(messages, signal, onProgress);
+    transformContext: async (messages, signal, onProgress) => {
+      const remaining = requestCompactionThreshold - promptOverheadTokens();
+      if (remaining > 0 || !promptAnchor.hasAnchor()) {
+        contextManager.setRequestTokenLimit(remaining);
+      }
+      const result = await contextManager.compress(messages, signal, onProgress);
+      promptAnchor.recordTransformResult(result.messages);
+      return result;
     },
     errorRecovery,
     resolveMaxTokens: (messages) =>
       resolveTurnOutputTokens({
         contextWindowTokens: streamOptions.requestPlan.contextWindowTokens,
         maxOutputTokens: streamOptions.requestPlan.maxOutputTokens,
-        promptTokens: calibration.toProviderTokens(estimatePromptTokens(messages)),
+        promptTokens: promptAnchor.predictForLlmMessages(messages),
       }),
     onRequest: async ({ context: requestContext, streamOptions: requestOptions, mailboxDeliveries }) => {
-      const callIndex = requestSnapshotStore.nextCallIndex(executionScopeId, turnSignature || undefined);
-      const actualSegments = requestContext.systemPromptSegments ?? promptPlan.segments;
-      const snapshot = requestEnvelopeBuilder.build({
-        promptPlan: {
-          ...promptPlan,
-          segments: actualSegments,
-          systemPrompt: requestContext.systemPrompt ?? promptPlan.systemPrompt,
-          totalTokenEstimate: actualSegments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
-        },
-        sessionId: executionScopeId,
-        turnId: turnSignature || undefined,
-        callIndex,
-        route: {
-          providerId,
-          modelId: requestOptions.requestPlan.effectiveModelId,
-          protocol: requestOptions.requestPlan.route.protocol,
-        },
-        requestPlan: requestOptions.requestPlan,
-        messages: requestContext.messages,
+      const requestId = writeSlotRequestSnapshot({
+        requestContext,
+        requestOptions,
         mailboxDeliveries,
-        tools: requestContext.tools ?? [],
-        controls: {
-          temperature: requestOptions.temperature,
-          maxTokens: requestOptions.maxTokens,
-          topP: requestOptions.topP,
-          reasoningSelection: requestOptions.reasoning?.selection,
-          contextDiagnostic,
-          runtimePermissionContext: requestContext.systemPromptSegments?.find(
-            (segment) => segment.id === 'runtime:permission',
-          ),
-          runtimePlanFingerprint: resolveRuntimeFingerprint?.(),
-        },
-        reasoning: reasoningContract,
-        cache:
-          requestOptions.promptCache ??
-          streamOptions.promptCache ??
-          promptCacheCompiler.compile({
-            promptPlan,
-            requestPlan: requestOptions.requestPlan,
-            tools: requestContext.tools ?? [],
-            affinityScopeId: executionScopeId,
-          }),
+        promptPlan,
+        executionScopeId,
+        turnSignature,
+        providerId,
+        streamOptions,
+        reasoningContract,
+        contextDiagnostic,
+        resolveRuntimeFingerprint,
+        promptAnchor,
       });
-      requestSnapshotStore.write(snapshot);
-      sentEstimate = { requestId: snapshot.id, tokens: estimatePromptTokens(requestContext.messages) };
-      await onProviderRequestCommitted?.(snapshot.id);
-      return snapshot.id;
+      await onProviderRequestCommitted?.(requestId);
+      return requestId;
     },
     onResponse: (requestId, message) => {
       if (!requestId || !isSuccessfulProviderResponse(message)) return;
-      if (sentEstimate?.requestId === requestId) calibration.observe(sentEstimate.tokens, message.usage.inputTokens);
+      promptAnchor.observeResponseUsage(requestId, message.usage.inputTokens);
       recordResponseReceipt(
         providerId,
         modelId,
@@ -294,6 +334,7 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     },
     beforeRequestMessages,
   });
+  activeTools = () => agent.state.tools ?? tools;
 
   const slot: AgentSlot = {
     agent,

@@ -12,6 +12,8 @@ export interface ContextCheckpoint {
 export interface RecoverableContextWindowOptions {
   tokenLimit: number | (() => number);
   estimate: (messages: AgentMessage[]) => number;
+  measureOccupancy?: (messages: AgentMessage[]) => number;
+  triggerLimit?: number | (() => number);
   save: (messages: AgentMessage[], signal?: AbortSignal) => Promise<ContextCheckpoint>;
   generate: (source: AgentMessage[], checkpoint: ContextCheckpoint, signal?: AbortSignal) => Promise<AgentMessage>;
   verify: (checkpoint: ContextCheckpoint) => Promise<void>;
@@ -41,6 +43,15 @@ export class RecoverableContextWindow {
     return typeof this.options.tokenLimit === 'function' ? this.options.tokenLimit() : this.options.tokenLimit;
   }
 
+  private get triggerLimit(): number {
+    if (this.options.triggerLimit === undefined) return this.tokenLimit;
+    return typeof this.options.triggerLimit === 'function' ? this.options.triggerLimit() : this.options.triggerLimit;
+  }
+
+  private measure(messages: AgentMessage[]): number {
+    return this.options.measureOccupancy ? this.options.measureOccupancy(messages) : this.options.estimate(messages);
+  }
+
   async prepare(
     messages: AgentMessage[],
     signal?: AbortSignal,
@@ -62,7 +73,7 @@ export class RecoverableContextWindow {
     const previous = this.installed;
     const previousMatches = previous && hashScopedResource(messages.slice(0, previous.count)) === previous.hash;
     const window = previousMatches ? [...previous.window, ...messages.slice(previous.count)] : [...messages];
-    if (this.options.estimate(window) <= this.tokenLimit) return { messages: window };
+    if (this.measure(window) <= this.triggerLimit) return { messages: window };
     if (this.pending) throw new AppError('CONTEXT_COMPACTION_BUSY', 'wait for the current checkpoint.');
     const sourceHash = hashScopedResource(messages);
     if (this.failedSource === sourceHash)
@@ -89,7 +100,7 @@ export class RecoverableContextWindow {
     if (externalizeInput) end = 1;
     this.pending = true;
     const compactionId = `compact-${sourceHash.slice(0, 24)}`;
-    const tokensBefore = this.options.estimate(window);
+    const tokensBefore = this.measure(window);
     onProgress?.({ compactionId, status: 'running', summary: '正在整理上下文', tokensBefore });
     try {
       const source = structuredClone(messages.slice(0, end));
@@ -123,10 +134,7 @@ export class RecoverableContextWindow {
         const { providerState: _state, ...portable } = value;
         return portable;
       });
-      if (
-        this.options.estimate(candidate) > this.tokenLimit ||
-        this.options.estimate(candidate) >= this.options.estimate(window)
-      ) {
+      if (this.measure(candidate) > this.triggerLimit || this.measure(candidate) >= this.measure(window)) {
         throw new AppError(
           'CONTEXT_CANNOT_FIT',
           'candidate does not provide a usable window; original history retained.',
@@ -146,7 +154,7 @@ export class RecoverableContextWindow {
         summary: typeof message.content === 'string' ? message.content : '上下文已自动压缩',
         usage: checkpoint.usage,
         tokensBefore,
-        tokensAfter: this.options.estimate(candidate),
+        tokensAfter: this.measure(candidate),
         sourceUri: checkpoint.uri,
         sourceHash: checkpoint.hash,
       });

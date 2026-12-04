@@ -5,9 +5,6 @@
     "params": 6
   },
   "exceptions": {
-    "src/main/agent-runtime/context/ExecutionContextWindow.ts": {
-      "lines": 168
-    },
     "src/main/agent-runtime/context/RecoverableContextWindow.ts": {
       "complexity": 43
     },
@@ -15,7 +12,7 @@
       "lines": 152
     },
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
-      "lines": 206
+      "lines": 181
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
       "lines": 211

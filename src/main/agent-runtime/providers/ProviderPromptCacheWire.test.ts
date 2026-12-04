@@ -276,6 +276,46 @@ describe('provider prompt cache wire', () => {
     expect(firstSystemBlock(bodies[2]).cachePoint).toEqual({ type: 'default' });
   });
 
+  it('normalizes Bedrock usage.inputTokens to include cached prompt tokens', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          [
+            `data: ${JSON.stringify({ messageStart: { role: 'assistant' } })}\n\n`,
+            `data: ${JSON.stringify({ contentBlockStart: { contentBlockIndex: 0, start: {} } })}\n\n`,
+            `data: ${JSON.stringify({ contentBlockDelta: { contentBlockIndex: 0, delta: { text: 'OK' } } })}\n\n`,
+            `data: ${JSON.stringify({ contentBlockStop: { contentBlockIndex: 0 } })}\n\n`,
+            `data: ${JSON.stringify({ messageStop: { stopReason: 'end_turn' } })}\n\n`,
+            `data: ${JSON.stringify({
+              metadata: {
+                usage: {
+                  inputTokens: 12,
+                  outputTokens: 8,
+                  totalTokens: 20,
+                  cacheReadInputTokens: 4,
+                  cacheWriteInputTokens: 3,
+                },
+              },
+            })}\n\n`,
+          ].join(''),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    );
+    const provider = new BedrockConverseProvider({
+      region: 'us-east-1',
+      baseUrl: 'https://bedrock.test',
+      requestAuthorizer: async (request) => request.headers,
+    });
+    const stream = provider.stream({ ...model, api: 'bedrock-converse-stream' }, context, {
+      requestPlan: plan('BedrockConverseStream', 'bedrock-converse-stream'),
+    });
+    const message = await stream.result();
+    expect(message.usage.inputTokens).toBe(19);
+    expect(message.usage.cacheReadTokens).toBe(4);
+    expect(message.usage.cacheWriteTokens).toBe(3);
+  });
+
   it('keeps ordinary Responses instructions unchanged when explicit caching is unavailable', () => {
     const requestPlan = plan('OpenAIResponses', 'openai-responses');
     const body = responsesTesting.buildRequestBody(model, context, { requestPlan });
