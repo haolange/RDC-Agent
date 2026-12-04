@@ -166,6 +166,12 @@ export function createApprovedGoalClosingCheck(
   };
   return async (validate) => {
     if (turnHandle.isAborted || turnHandle.pendingHandoff) return undefined;
+    if (closingReview?.pausedForUser && !turnHandle.completionDeclaration) {
+      const active = await listActiveDelegations(executionScopeId);
+      return active.length
+        ? `# Incomplete Approved Obligation\nActive delegated executions must be joined before the final reply: ${active.map((item) => item.id).join(', ')}.`
+        : undefined;
+    }
     if (!validate) {
       const obligation = await reviewObligation();
       if (obligation) return obligation;

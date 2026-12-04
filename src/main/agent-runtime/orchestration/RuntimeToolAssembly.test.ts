@@ -534,6 +534,7 @@ describe('RuntimeToolAssembly', () => {
       pendingObligation: () => undefined,
       acceptedIsCurrent: async () => true,
       terminalFailure: null,
+      pausedForUser: false,
     };
     const tool = createTurnCompletionTool(turn);
     const args = toolValidator.validate(toolToDefinition(tool), {

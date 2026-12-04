@@ -16,7 +16,7 @@ const settledRegistry = {
   getTask: async () => null,
 } as unknown as TaskRegistry;
 
-function setup(gate: Partial<ClosingReviewGate>) {
+function setup(gate: Partial<ClosingReviewGate>, registry = settledRegistry) {
   const turn = new TurnHandle({ sessionKey: 'closing-guard', turnId: 'turn', generation: 1 });
   const fullGate: ClosingReviewGate = {
     reviews: (disposition) => ['completed', 'partial', 'blocked'].includes(disposition),
@@ -26,10 +26,11 @@ function setup(gate: Partial<ClosingReviewGate>) {
     pendingObligation: () => undefined,
     acceptedIsCurrent: async () => true,
     terminalFailure: null,
+    pausedForUser: false,
     ...gate,
   };
   const run = { turnHandle: turn, executionScopeId: 'closing-guard' } as unknown as AgentTurnRun;
-  return { turn, check: createApprovedGoalClosingCheck(run, fullGate, settledRegistry) };
+  return { turn, check: createApprovedGoalClosingCheck(run, fullGate, registry) };
 }
 
 describe('approved goal closing check', () => {
@@ -49,6 +50,20 @@ describe('approved goal closing check', () => {
     current = false;
     expect(await check()).toContain('# Closing Review Required');
     expect(turn.completionDeclaration).toBeNull();
+  });
+
+  it('lets the turn end with a reply once the review has declined the limit of declarations', async () => {
+    const openTask = {
+      assertApprovedTasksCompleted: async () => {
+        throw new Error('TASK_EXECUTION_REQUIREMENTS: approved Task is not completed: task-1');
+      },
+      getTask: async () => null,
+    } as unknown as TaskRegistry;
+    const pending = () => '# Closing Review Pending';
+    expect(await setup({ pendingObligation: pending }, openTask).check()).toContain('# Closing Review Pending');
+    const { check } = setup({ pausedForUser: true, pendingObligation: pending }, openTask);
+    expect(await check()).toBeUndefined();
+    expect(await check(async () => undefined)).toBeUndefined();
   });
 
   it('leaves a budget pause the review does not judge to the existing obligations', async () => {

@@ -27,6 +27,8 @@ import type { TurnCompletionDeclaration } from './TurnCoordinator';
 
 type Disposition = TurnCompletionDeclaration['disposition'];
 const REVIEWED: ReadonlySet<Disposition> = new Set(['completed', 'partial', 'blocked']);
+/** Fresh rejections after which the turn stops investigating and hands the result to the user with the plan open. */
+export const CLOSING_REVIEW_REJECTION_LIMIT = 3;
 
 /** What `turn_complete` returns for one reviewed declaration: whether it took effect, the model's text, the details. */
 export interface ClosingReviewDecision {
@@ -51,6 +53,8 @@ export interface ClosingReviewGate {
   acceptedIsCurrent(): Promise<boolean>;
   /** A host-verified change (a restored capture position) makes the same work worth one fresh review. */
   noteConditionsChanged(): void;
+  /** The review declined the limit of declarations: the turn ends with a reply that says so, the plan stays open. */
+  readonly pausedForUser: boolean;
   /** A failure the turn cannot recover from; the tool result that reported it ends the turn. */
   readonly terminalFailure: { toolCallId: string; error: AppError } | null;
 }
@@ -114,6 +118,11 @@ function verdictText(
   return `Turn completion not accepted: ${disposition}. The declaration is not in effect.\n${verdict.basis}\nNext action (${actionKindLabel[verdict.action.kind]}): ${verdict.action.instruction}${referencesLine(verdict)}${reusedLine}${budgetNote(budget)}\nDo this in the current turn, then call turn_complete again; do not write the final reply yet.`;
 }
 
+/** The verdict that reaches the rejection limit: the investigator stops and reports, the user decides what follows. */
+function pausedText(disposition: Disposition, verdict: ClosingReviewVerdict): string {
+  return `Turn completion not accepted: ${disposition}. The closing review has now declined ${CLOSING_REVIEW_REJECTION_LIMIT} declarations in this turn, so the investigation pauses here for the user instead of continuing.\n${verdict.basis}\nIts last requested action (${actionKindLabel[verdict.action?.kind ?? 'investigate']}): ${verdict.action?.instruction ?? ''}${referencesLine(verdict)}\nDo not investigate further. Write the single final reply now: give the result as it stands, say plainly that the closing review did not accept it, and state the action it asked for so the user can decide whether to continue. The approved plan stays open.`;
+}
+
 function unavailableText(disposition: Disposition, failure: AppError, attempts: number, final: boolean): string {
   return final
     ? `Turn completion not accepted: ${disposition}. The closing review could not finish (${failure.code}, ${attempts} attempt(s)); this is not a rejection. The turn stops now; the approved plan stays open and the work is kept.`
@@ -148,6 +157,8 @@ export function createClosingReviewGate(input: {
   let accepted: { key: string; disposition: Disposition } | null = null;
   let pending: PendingVerdict | null = null;
   let failedCycles = 0;
+  let rejections = 0;
+  let paused: { disposition: Disposition; verdict: ClosingReviewVerdict } | null = null;
   let terminalFailure: ClosingReviewGate['terminalFailure'] = null;
 
   const workKey = async (disposition: Disposition) =>
@@ -170,8 +181,18 @@ export function createClosingReviewGate(input: {
         workChangedSince: false,
       });
       failedCycles = 0;
+      if (verdict.verdict === 'reject') rejections += 1;
     }
     accepted = verdict.verdict === 'accept' ? { key, disposition: declaration.disposition } : null;
+    if (verdict.verdict === 'reject' && rejections >= CLOSING_REVIEW_REJECTION_LIMIT) {
+      paused = { disposition: declaration.disposition, verdict };
+      pending = null;
+      return {
+        accepted: false,
+        details: verdictDetails(verdict, reused),
+        text: pausedText(declaration.disposition, verdict),
+      };
+    }
     pending = verdict.verdict === 'reject' ? { disposition: declaration.disposition, verdict } : null;
     return {
       accepted: verdict.verdict === 'accept',
@@ -218,6 +239,9 @@ export function createClosingReviewGate(input: {
     get terminalFailure() {
       return terminalFailure;
     },
+    get pausedForUser() {
+      return paused !== null;
+    },
     noteUnreviewedDeclaration: () => {
       accepted = null;
       pending = null;
@@ -235,6 +259,12 @@ export function createClosingReviewGate(input: {
       }
     },
     decide: async (declaration, toolCallId, signal) => {
+      if (paused)
+        return {
+          accepted: false,
+          details: verdictDetails(paused.verdict, true),
+          text: pausedText(paused.disposition, paused.verdict),
+        };
       accepted = null;
       // The turn may stop, be superseded or hand off during any await; a verdict for it then no longer applies.
       const stillCurrent = () => !signal.aborted && input.isCurrent();
