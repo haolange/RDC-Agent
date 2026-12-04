@@ -1,5 +1,24 @@
 # Acceptance Ledger
 
+## 2026-12-04：BlackHair 长调查最终验收
+
+- 提交：`6b1c7098`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/final-2026-12-04/stopped.png`。
+- 在工程及用户数据副本中使用 RMX3551、Luna medium 和自动审查；General 运行 81 分 25 秒、379 个动作，未产生终答或收尾复核，按用户要求停止，不通过。
+- 我批准的计划包含此前已知与设备不兼容的 WhiteHair 对照；切换失败后回放绑定失效，部分结果反复尝试结算。人工介入：批准计划和一次只读命令、回答“不知道”、停止回合。
+
+## 2026-12-04：停止后的会话界面观察
+
+- 提交：`6b1c7098`
+- 证据：本地：`node scripts/launch-rdc-agent.mjs --mode browser`；`.local/final-2026-12-04/stopped.png`。
+- 停止后右栏为 0/3 完成，前两项部分完成，独立核验等待前置任务；因没有正常终答和收尾复核，任务快照一致性、复核卡、正文证据图、文档阅读器和报告弹窗未完成验收。人工介入：查看停止后的界面。
+
+## 2026-12-04：工程副本 project.yaml 验收
+
+- 提交：`6b1c7098`
+- 证据：本地：`Get-Item -LiteralPath '.local\final-2026-12-04\project\.rdc-agent\project.yaml'`；`.local/final-2026-12-04/project-yaml-before.txt`、`.local/final-2026-12-04/project-yaml-after.txt`。
+- 工程副本的文件始终存在，修改时间均为 2026-12-04 03:53:31.3232517 UTC，SHA-256 未变；通过。人工介入：复制工程并记录起止状态。
+
 ## 2026-12-04：隔离复测准备与工程边界
 
 - 提交：`d732c840`
