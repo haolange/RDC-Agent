@@ -17,7 +17,7 @@ import { useInvestigationResultCard } from './useInvestigationResultCard';
 import { VisualReportLead } from './VisualReportDocument';
 import type { CardHeadline, ResultCardModel } from './resultCardModel';
 import type { FigureImage } from '@shared/types/investigationFigures';
-import type { PresentationSlot } from '@shared/types/presentationBlocks';
+import type { VisualReportSlot } from '@shared/types/investigationVisualReport';
 import './InvestigationResultCard.css';
 
 export interface ResultCardLink {
@@ -65,7 +65,7 @@ function CardHeadlineLine({ headline }: { headline: CardHeadline }) {
 }
 
 /** The visual report's lead in the card: the blocks it opens with, image pairs as thumbnails, no block actions. */
-function CardLead({ sessionId, lead }: { sessionId: string; lead: readonly PresentationSlot[] }) {
+function CardLead({ sessionId, lead }: { sessionId: string; lead: readonly VisualReportSlot[] }) {
   const surface = useMemo<PresentationSurface>(() => ({ sessionId, actions: false, compact: true }), [sessionId]);
   return (
     <div className="investigation-result-card-lead">

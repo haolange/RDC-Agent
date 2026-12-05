@@ -3,12 +3,11 @@ import { cn } from '../../lib/cn';
 import { Badge } from '../../ui/Badge';
 import { Icon } from '../../ui/Icon';
 import { PresentationBlock } from '../presentation/PresentationBlock';
-import type { VisualReportView } from '@shared/types/investigationVisualReport';
-import type { PresentationSlot } from '@shared/types/presentationBlocks';
+import type { VisualReportSlot, VisualReportView } from '@shared/types/investigationVisualReport';
 import './visual-report.css';
 
 /** The lead: headline numbers side by side, a comparison or chart across the full width. */
-export function VisualReportLead({ slots }: { slots: readonly PresentationSlot[] }) {
+export function VisualReportLead({ slots }: { slots: readonly VisualReportSlot[] }) {
   return (
     <div className="visual-report-lead">
       {slots.map((slot) => (

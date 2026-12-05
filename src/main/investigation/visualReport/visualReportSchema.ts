@@ -138,7 +138,121 @@ const chartBlock = z
   })
   .strict();
 
+const recordCite = z
+  .union([z.object({ claimId: text(128) }).strict(), z.object({ evidenceId: text(128) }).strict()])
+  .describe(
+    'A claim or evidence of the report closure; its epistemic status sets the line: observed solid, else dashed.',
+  );
+
+const textBinding = z
+  .object(evidencePointer)
+  .strict()
+  .describe('A string at a pointer in a cited tool result, such as shader source.');
+
+const columnKey = text(64).describe('A key of source.columns.');
+
+const investigationBlocks = [
+  z
+    .object({ type: z.literal('claim'), claimId: text(128) })
+    .strict()
+    .describe('One report claim as recorded: statement, verification level, root cause.'),
+  z
+    .object({ type: z.literal('experiment'), experimentId: text(128) })
+    .strict()
+    .describe('One report experiment: the five receipts, comparison images, measurement and result.'),
+  z
+    .object({
+      type: z.literal('pixelEvidence'),
+      image: imageBinding,
+      region,
+      readings: rowsBinding.describe('The pixel values recorded for the region, one row per state.'),
+      caption,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('passGraph'),
+      title,
+      nodes: z
+        .array(z.object({ id: text(64), label: text(80), cites: recordCite, group: text(64).optional() }).strict())
+        .min(2)
+        .max(LIMITS.graphNodes),
+      edges: z
+        .array(z.object({ from: text(64), to: text(64), cites: recordCite }).strict())
+        .min(1)
+        .max(LIMITS.graphEdges),
+    })
+    .strict()
+    .describe('Passes and the resources between them; nodes sharing a group fold together when the graph is large.'),
+  z
+    .object({
+      type: z.literal('resourceLifetime'),
+      title,
+      source: rowsBinding,
+      event: columnKey.describe('The column holding each usage’s event id.'),
+      lane: columnKey.describe('The column naming each usage’s row, such as the usage name.'),
+      read: columnKey.optional().describe('A true / false / null column marking reads.'),
+      write: columnKey.optional().describe('A true / false / null column marking writes.'),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('gpuTiming'),
+      title,
+      source: z.discriminatedUnion('from', [
+        z
+          .object({
+            from: z.literal('experiment'),
+            experimentId: text(128),
+            eventIds: z.array(z.number().int().nonnegative()).min(1).max(LIMITS.chartCategories).optional(),
+          })
+          .strict()
+          .describe('A closed experiment’s frame times or per-draw durations across its phases.'),
+        z
+          .object({ from: z.literal('rows'), rows: rowsBinding, category: columnKey, duration: columnKey })
+          .strict()
+          .describe('Event durations in a tool result; the duration column (or the block) needs a time format.'),
+      ]),
+      format: format.optional(),
+    })
+    .strict()
+    .describe('Always labelled: a gain measured in replay is not the project’s gain.'),
+  z.object({ type: z.literal('shaderDiff'), title, before: textBinding, after: textBinding, caption }).strict(),
+  z
+    .object({
+      type: z.literal('captureAlignment'),
+      title,
+      captures: z
+        .array(z.object({ label: text(80), worldStateId: text(128) }).strict())
+        .min(2)
+        .max(LIMITS.alignmentCaptures),
+      rows: z
+        .array(
+          z
+            .object({
+              axis: text(120),
+              cells: z
+                .array(
+                  z
+                    .object({ claimId: text(128) })
+                    .strict()
+                    .nullable(),
+                )
+                .max(LIMITS.alignmentCaptures),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(LIMITS.alignmentRows),
+    })
+    .strict()
+    .describe(
+      'Captures side by side per axis; each cell’s claim must be about that column’s capture, null reads unknown.',
+    ),
+] as const;
+
 const leafBlock = z.discriminatedUnion('type', [
+  ...investigationBlocks,
   z.object({ type: z.literal('text'), markdown: imageFree(LIMITS.markdown) }).strict(),
   metricBlock,
   z

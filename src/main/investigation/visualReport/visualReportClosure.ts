@@ -1,18 +1,30 @@
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
 import { figuresOf, type FigureSources } from '../figures/investigationFigures';
 import { resolveReport } from '../reportResolution';
+import { BindingError } from './evidencePointer';
 import type { ExperimentFigure } from '@shared/types/investigationFigures';
-import type { EvidenceRecord, ExperimentRecord, InvestigationReport } from '@shared/types/renderdocInvestigation';
+import type { ImageBinding } from '@shared/types/investigationVisualReport';
+import type { PresentationImage } from '@shared/types/presentationBlocks';
+import type {
+  ClaimRecord,
+  EvidenceRecord,
+  ExperimentRecord,
+  InvestigationReport,
+  WorldState,
+} from '@shared/types/renderdocInvestigation';
 import type { InvestigationLookup } from '../investigationInvariants';
 
 /** What a visual report may bind: the records a report version names and the figures main derives from them. */
 export interface VisualReportClosure {
   sessionId: string;
   sources: FigureSources;
+  claims: ReadonlyMap<string, ClaimRecord>;
   evidence: ReadonlyMap<string, EvidenceRecord>;
   experiments: ReadonlyMap<string, { record: ExperimentRecord; figure: ExperimentFigure }>;
   /** Receipted images of the closure, by URI, with their bare sha256. */
   images: ReadonlyMap<string, string>;
+  /** The session's world states, for the captures a claim belongs to. */
+  worldState(worldStateId: string): WorldState | null;
 }
 
 /**
@@ -34,6 +46,7 @@ export function visualReportClosure(
   return {
     sessionId,
     sources,
+    claims: new Map(resolved.claims.map((claim) => [claim.claimId, claim])),
     evidence: new Map(resolved.evidence.map((item) => [item.evidenceId, item])),
     experiments: new Map(
       resolved.experiments.flatMap((record) => {
@@ -42,5 +55,15 @@ export function visualReportClosure(
       }),
     ),
     images,
+    worldState: (worldStateId) => lookup.getWorldState(worldStateId),
   };
+}
+
+/** A receipted image of the closure, as the bytes its records cite. */
+export function closureImage(closure: VisualReportClosure, binding: ImageBinding): PresentationImage {
+  const hash = closure.images.get(binding.uri);
+  if (hash === undefined) throw new BindingError(`${binding.uri} is not an image the report's evidence cites`);
+  if (hash !== bareInvestigationHash(binding.expectedHash))
+    throw new BindingError(`${binding.uri} is cited with sha256:${hash}, not ${binding.expectedHash}`);
+  return { uri: binding.uri, expectedHash: `sha256:${hash}` };
 }

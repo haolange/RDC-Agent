@@ -166,6 +166,18 @@ it('lays out the visual report as Markdown: resolved values, chart data as a tab
               path: 'sections/0/blocks/2',
               view: { type: 'unreadable', reason: 'evidence ev-1 is not part of the report' },
             },
+            {
+              path: 'sections/0/blocks/3',
+              view: {
+                type: 'passGraph',
+                title: 'Frame graph',
+                nodes: [
+                  { id: 'shadow', label: 'Shadow "cascades"', basis: 'observed' },
+                  { id: 'main', label: 'Main', basis: 'inferred' },
+                ],
+                edges: [{ from: 'shadow', to: 'main', basis: 'inferred' }],
+              },
+            },
           ],
         },
       ],
@@ -176,6 +188,9 @@ it('lays out the visual report as Markdown: resolved values, chart data as a tab
   expect(figures).toContain('### Draws');
   expect(figures).toContain('|  | Baseline | Variant |\n| --- | --- | --- |\n| Draw 12 | 4 µs | — |');
   expect(figures).toContain('**Passes** (schematic)\n\n```mermaid\ngraph LR; A-->B\n```');
+  expect(figures).toContain(
+    '```mermaid\nflowchart TD\n  n0["Shadow #quot;cascades#quot;"]\n  n1(["Main"])\n  n0 -.-> n1\n```',
+  );
   expect(figures).toContain(
     '*Block `sections/0/blocks/2` no longer resolves: evidence ev-1 is not part of the report*',
   );

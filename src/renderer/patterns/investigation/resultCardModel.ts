@@ -2,7 +2,7 @@ import { VERIFICATION_LEVELS } from '@shared/types/renderdocInvestigation';
 import { measurementHeadline, type MeasurementHeadline } from '@shared/utils/measurementHeadline';
 import { experimentImageSet } from './experimentFigureModel';
 import type { FigureImage, MeasurementMethod, MeasurementUnit } from '@shared/types/investigationFigures';
-import type { PresentationSlot } from '@shared/types/presentationBlocks';
+import type { VisualReportSlot } from '@shared/types/investigationVisualReport';
 import type {
   ClaimRecord,
   InvestigationMission,
@@ -30,7 +30,7 @@ export interface ResultCardModel {
   /** The first experiment, in the report's order, whose measurement reduces to one baseline and one variant figure. */
   headline: CardHeadline | null;
   /** The report's visual report: its lead stands in the card instead of the comparison and headline above. */
-  visual: { lead: PresentationSlot[] } | null;
+  visual: { lead: VisualReportSlot[] } | null;
 }
 
 /** The card of a readable report; anything else (another kind, a failed or degraded read) keeps its chip. */

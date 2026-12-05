@@ -54,6 +54,14 @@ function setup() {
         { eventId: 11, name: 'Shadow pass', duration: 120 },
         { eventId: 12, name: 'Main pass', duration: 80, 'a/b': 1 },
       ],
+      usage: {
+        truncated: true,
+        items: [
+          { resource: 'ShadowMap', eventId: 12, read: true, write: false },
+          { resource: 'ShadowMap', eventId: 11, read: false, write: true },
+        ],
+      },
+      shader: { before: 'float k = 1.0;\nreturn k;', after: 'float k = 0.5;\nreturn k;' },
     },
   };
   const written = resolver.write(SESSION_ID, RESULT_URI, toolResult(payload, images), {
@@ -231,6 +239,130 @@ describe('visual report bindings', () => {
     });
     const superseded = read(visual.manifest.artifactId);
     expect(superseded.ok && superseded.visualReport?.reportCurrent).toBe(false);
+  });
+
+  it('resolves RDC blocks from the cited records: graph basis, lifetime accesses, timing order, capture alignment', () => {
+    const { record, write, read, service } = setup();
+    const pointer = (path: string) => ({ evidenceId: 'ev-1', artifact: RESULT_URI, pointer: path });
+    writeDraft(service, 'world_state', { ...baselineWorld('ws-other'), captureRef: 'captures/other.rdc' });
+    const captures = [
+      { label: 'Sample', worldStateId: 'ws-baseline' },
+      { label: 'Other', worldStateId: 'ws-other' },
+    ];
+    const visual = write(
+      record(
+        [{ type: 'metric', label: 'GPU frame', value: gpuTime }],
+        [
+          { type: 'claim', claimId: 'claim-obs' },
+          {
+            type: 'passGraph',
+            title: 'Frame graph',
+            nodes: [
+              { id: 'shadow', label: 'Shadow', cites: { claimId: 'claim-obs' } },
+              { id: 'main', label: 'Main', cites: { evidenceId: 'ev-1' } },
+            ],
+            edges: [{ from: 'shadow', to: 'main', cites: { evidenceId: 'ev-1' } }],
+          },
+          {
+            type: 'resourceLifetime',
+            title: 'Shadow map',
+            source: {
+              ...pointer('/result/usage/items'),
+              columns: ['resource', 'eventId', 'read', 'write'].map((key) => ({ key, label: key })),
+            },
+            event: 'eventId',
+            lane: 'resource',
+            read: 'read',
+            write: 'write',
+          },
+          {
+            type: 'gpuTiming',
+            title: 'Pass time',
+            source: { from: 'rows', rows: eventRows, category: 'name', duration: 'duration' },
+          },
+          {
+            type: 'shaderDiff',
+            title: 'Shadow PS',
+            before: pointer('/result/shader/before'),
+            after: pointer('/result/shader/after'),
+          },
+          {
+            type: 'captureAlignment',
+            title: 'Across captures',
+            captures,
+            rows: [{ axis: 'Present color', cells: [{ claimId: 'claim-obs' }, null] }],
+          },
+        ],
+      ),
+    );
+    const own = read(visual.manifest.artifactId);
+    expect(own.ok && own.visualReport?.sections[0]?.blocks.map((slot) => slot.view)).toEqual([
+      expect.objectContaining({ type: 'claim', claim: expect.objectContaining({ claimId: 'claim-obs' }) }),
+      expect.objectContaining({
+        nodes: [expect.objectContaining({ basis: 'observed' }), expect.objectContaining({ basis: 'observed' })],
+        edges: [{ from: 'shadow', to: 'main', basis: 'observed' }],
+      }),
+      {
+        type: 'resourceLifetime',
+        title: 'Shadow map',
+        lanes: [
+          {
+            label: 'ShadowMap',
+            marks: [
+              { eventId: 11, access: 'write' },
+              { eventId: 12, access: 'read' },
+            ],
+          },
+        ],
+        incomplete: true,
+      },
+      expect.objectContaining({ chart: expect.objectContaining({ categories: ['Shadow pass', 'Main pass'] }) }),
+      expect.objectContaining({ before: 'float k = 1.0;\nreturn k;', after: 'float k = 0.5;\nreturn k;' }),
+      expect.objectContaining({
+        captures: ['Sample', 'Other'],
+        rows: [
+          {
+            axis: 'Present color',
+            cells: [{ statement: 'The present color is magenta.', verification: 'observed' }, null],
+          },
+        ],
+      }),
+    ]);
+
+    const lead: VisualBlock[] = [{ type: 'metric', label: 'GPU frame', value: gpuTime }];
+    expect(() =>
+      write(
+        record(lead, [
+          {
+            type: 'passGraph',
+            title: 'Graph',
+            nodes: [
+              { id: 'a', label: 'A', cites: { claimId: 'claim-obs' } },
+              { id: 'c', label: 'C', cites: { claimId: 'claim-obs' } },
+            ],
+            edges: [{ from: 'a', to: 'b', cites: { evidenceId: 'ev-1' } }],
+          },
+          {
+            type: 'shaderDiff',
+            title: 'Same',
+            before: pointer('/result/shader/before'),
+            after: pointer('/result/shader/before'),
+          },
+          {
+            type: 'captureAlignment',
+            title: 'Other capture',
+            captures,
+            rows: [{ axis: 'Present color', cells: [null, { claimId: 'claim-obs' }] }],
+          },
+        ]),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /sections\/0\/blocks\/0: edge 0 joins "a" → "b"[\s\S]*sections\/0\/blocks\/1: before and after are the same text[\s\S]*sections\/0\/blocks\/2: rows\/0\/cells\/1: claim claim-obs is about captures\/sample.rdc, not Other/,
+        ),
+      }),
+    );
   });
 
   it('points only through own properties with RFC 6901 escapes and refuses a result truncated when recorded', () => {

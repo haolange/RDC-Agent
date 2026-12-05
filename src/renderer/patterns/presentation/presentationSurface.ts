@@ -12,6 +12,11 @@ export interface PresentationSurface {
    * result cards; a surface that never holds text (a card's lead) has none.
    */
   renderText?: (markdown: string) => ReactNode;
+  /**
+   * Draws a block of the owner's own domain, one the presentation layer does not know (an investigation's claim or pass
+   * graph); the frame around it stays the presentation layer's. A surface that holds only presentation blocks has none.
+   */
+  renderBlock?: (view: { type: string }) => ReactNode;
 }
 
 export const PresentationSurfaceContext = createContext<PresentationSurface | null>(null);

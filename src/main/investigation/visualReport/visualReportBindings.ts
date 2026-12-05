@@ -1,19 +1,22 @@
-import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
 import { BindingError } from './evidencePointer';
+import { closureImage } from './visualReportClosure';
+import { resolveInvestigationBlock } from './visualReportInvestigationBlocks';
 import { resolveChart, resolveTable } from './visualReportRows';
 import { describeSource, describeValue, resolveValue, toFormat } from './visualReportValues';
 import type {
-  ImageBinding,
   VisualBlock,
   VisualReportEchoLine,
   VisualReportRecord,
+  VisualReportSlot,
 } from '@shared/types/investigationVisualReport';
-import type { PresentationBlockView, PresentationImage, PresentationSlot } from '@shared/types/presentationBlocks';
+import type { PresentationBlockView } from '@shared/types/presentationBlocks';
 import type { VisualReportClosure } from './visualReportClosure';
 
+type SlotView = VisualReportSlot['view'];
+
 export interface ResolvedVisualReportBlocks {
-  lead: PresentationSlot[];
-  sections: Array<{ heading: string; blocks: PresentationSlot[] }>;
+  lead: VisualReportSlot[];
+  sections: Array<{ heading: string; blocks: VisualReportSlot[] }>;
   /** `path: reason` for every block that did not resolve. */
   failures: string[];
   echo: VisualReportEchoLine[];
@@ -30,14 +33,6 @@ const closureOf = (pass: BindingPass): VisualReportClosure => {
   if (typeof pass.closure === 'string') throw new BindingError(pass.closure);
   return pass.closure;
 };
-
-function imageOf(closure: VisualReportClosure, binding: ImageBinding): PresentationImage {
-  const hash = closure.images.get(binding.uri);
-  if (hash === undefined) throw new BindingError(`${binding.uri} is not an image the report's evidence cites`);
-  if (hash !== bareInvestigationHash(binding.expectedHash))
-    throw new BindingError(`${binding.uri} is cited with sha256:${hash}, not ${binding.expectedHash}`);
-  return { uri: binding.uri, expectedHash: `sha256:${hash}` };
-}
 
 function resolveMetric(
   pass: BindingPass,
@@ -71,10 +66,10 @@ function resolveImageCompare(
   block: Extract<VisualBlock, { type: 'imageCompare' }>,
 ): PresentationBlockView {
   const closure = closureOf(pass);
-  const before = imageOf(closure, block.before);
-  const after = imageOf(closure, block.after);
+  const before = closureImage(closure, block.before);
+  const after = closureImage(closure, block.after);
   if (before.uri === after.uri) throw new BindingError('before and after are the same image');
-  const diff = block.diff ? imageOf(closure, block.diff) : undefined;
+  const diff = block.diff ? closureImage(closure, block.diff) : undefined;
   pass.echo.push({ path, label: block.title, value: 'before → after', source: `${before.uri} → ${after.uri}` });
   return {
     type: 'imageCompare',
@@ -86,7 +81,7 @@ function resolveImageCompare(
   };
 }
 
-function resolveLeaf(pass: BindingPass, path: string, block: VisualBlock): PresentationBlockView {
+function resolveLeaf(pass: BindingPass, path: string, block: VisualBlock): SlotView {
   switch (block.type) {
     case 'text':
     case 'diagram':
@@ -94,7 +89,7 @@ function resolveLeaf(pass: BindingPass, path: string, block: VisualBlock): Prese
     case 'metric':
       return resolveMetric(pass, path, block);
     case 'image': {
-      const image = imageOf(closureOf(pass), block.image);
+      const image = closureImage(closureOf(pass), block.image);
       pass.echo.push({ path, label: block.caption, value: image.expectedHash, source: image.uri });
       return { ...block, image };
     }
@@ -127,10 +122,12 @@ function resolveLeaf(pass: BindingPass, path: string, block: VisualBlock): Prese
           block.columns[1].map((item, index) => resolveSlot(pass, `${path}/columns/1/${index}`, item)),
         ],
       };
+    default:
+      return resolveInvestigationBlock(closureOf(pass), path, block, pass.echo);
   }
 }
 
-function resolveSlot(pass: BindingPass, path: string, block: VisualBlock): PresentationSlot {
+function resolveSlot(pass: BindingPass, path: string, block: VisualBlock): VisualReportSlot {
   try {
     return { path, view: resolveLeaf(pass, path, block) };
   } catch (error) {

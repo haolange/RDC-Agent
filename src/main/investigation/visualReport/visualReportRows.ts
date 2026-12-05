@@ -8,13 +8,13 @@ import type { ChartSource, RowsBinding } from '@shared/types/investigationVisual
 import type { ChartView, SeriesView, TableCell, TableView, ValueFormat } from '@shared/types/presentationBlocks';
 import type { VisualReportClosure } from './visualReportClosure';
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 type MeasurementChartSource = Extract<ChartSource, { from: 'measurement' }>;
 
 const CELL_TEXT_LIMIT = 400;
 
 /** The object rows at a pointer, each named column present in at least one of them. */
-function pointedRows(closure: VisualReportClosure, binding: RowsBinding, limit: number): Row[] {
+export function pointedRows(closure: VisualReportClosure, binding: RowsBinding, limit: number): Row[] {
   const value = selectPointer(pointedDocument(closure, binding), binding.pointer);
   if (!Array.isArray(value)) throw new BindingError(`${binding.pointer} is not an array`);
   if (value.length > limit)
@@ -31,7 +31,7 @@ function pointedRows(closure: VisualReportClosure, binding: RowsBinding, limit: 
 }
 
 /** A cell as the data has it; nested data reads as its JSON text. */
-function cellOf(row: Row, key: string): TableCell {
+export function cellOf(row: Row, key: string): TableCell {
   const value = row[key];
   if (value === undefined || value === null) return null;
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;

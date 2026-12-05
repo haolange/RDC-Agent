@@ -1,6 +1,13 @@
-import type { MeasuredPhase } from './investigationFigures';
-import type { ImageRegion, PresentationSlot, ValueFormat } from './presentationBlocks';
-import type { InvestigationMission } from './renderdocInvestigation';
+import type { ExperimentFigure, MeasuredPhase } from './investigationFigures';
+import type {
+  ChartView,
+  ImageRegion,
+  PresentationImage,
+  PresentationSlot,
+  TableView,
+  ValueFormat,
+} from './presentationBlocks';
+import type { ClaimRecord, ExperimentRecord, InvestigationMission } from './renderdocInvestigation';
 import type { SampleStat } from '../utils/sampleStats';
 
 /**
@@ -55,7 +62,51 @@ export type ChartSource =
   /** `category` names the column that labels each row; every other column is a series (bar, line) or start then end. */
   | { from: 'rows'; rows: RowsBinding; category: string };
 
+/** The JSON string at a pointer in a tool result an Evidence record cites, such as shader source. */
+export type TextBinding = EvidencePointer;
+
+/** A Claim or an Evidence record of the report's closure that one element of a figure rests on. */
+export type RecordCite = { claimId: string } | { evidenceId: string };
+
+export type GpuTimingSource =
+  /** A closed experiment's timing: frame times as three phase lines, or per-draw durations as grouped bars. */
+  | { from: 'experiment'; experimentId: string; eventIds?: number[] }
+  /** Event durations recorded in a tool result: `category` labels each event, `duration` holds its time. */
+  | { from: 'rows'; rows: RowsBinding; category: string; duration: string };
+
+/** Blocks drawn from the investigation's own records; each shows what the records hold and nothing the model wrote. */
+export type InvestigationBlock =
+  | { type: 'claim'; claimId: string }
+  | { type: 'experiment'; experimentId: string }
+  | { type: 'pixelEvidence'; image: ImageBinding; region: ImageRegion; readings: RowsBinding; caption?: string }
+  | {
+      type: 'passGraph';
+      title: string;
+      nodes: Array<{ id: string; label: string; cites: RecordCite; group?: string }>;
+      edges: Array<{ from: string; to: string; cites: RecordCite }>;
+    }
+  /** `event` holds the event id, `lane` the row label, `read` / `write` the access flags of each usage row. */
+  | {
+      type: 'resourceLifetime';
+      title: string;
+      source: RowsBinding;
+      event: string;
+      lane: string;
+      read?: string;
+      write?: string;
+    }
+  | { type: 'gpuTiming'; title: string; source: GpuTimingSource; format?: ValueFormat }
+  | { type: 'shaderDiff'; title: string; before: TextBinding; after: TextBinding; caption?: string }
+  | {
+      type: 'captureAlignment';
+      title: string;
+      captures: Array<{ label: string; worldStateId: string }>;
+      /** One cell per capture, in their order; an empty cell has no claim for that capture. */
+      rows: Array<{ axis: string; cells: Array<{ claimId: string } | null> }>;
+    };
+
 export type VisualBlock =
+  | InvestigationBlock
   | { type: 'text'; markdown: string }
   | { type: 'metric'; label: string; value: ValueExpr; compareTo?: ValueExpr; format?: ValueFormat; caption?: string }
   | { type: 'image'; image: ImageBinding; caption: string; region?: ImageRegion }
@@ -96,6 +147,13 @@ export const VISUAL_REPORT_LIMITS = {
   title: 200,
   caption: 400,
   pointer: 256,
+  graphNodes: 40,
+  graphEdges: 80,
+  lifetimeRows: 400,
+  lifetimeLanes: 24,
+  shaderText: 20000,
+  alignmentCaptures: 4,
+  alignmentRows: 12,
 } as const;
 
 export interface VisualReportRecord {
@@ -116,9 +174,57 @@ export interface VisualReportView {
   report: { artifactId: string; expectedHash: string };
   /** Whether the bound report version is still the session's current one. */
   reportCurrent: boolean;
-  lead: PresentationSlot[];
-  sections: Array<{ heading: string; blocks: PresentationSlot[] }>;
+  lead: VisualReportSlot[];
+  sections: Array<{ heading: string; blocks: VisualReportSlot[] }>;
 }
+
+/** Whether a figure element rests on an observation, or on a reconstruction or inference. */
+export type FigureBasis = 'observed' | 'inferred';
+
+export type ResourceAccess = 'read' | 'write' | 'readWrite' | 'bound';
+
+/** An investigation block as the reader draws it, every value taken from the records main read. */
+export type InvestigationBlockView =
+  | { type: 'claim'; claim: ClaimRecord }
+  | { type: 'experiment'; experiment: ExperimentRecord; figure: ExperimentFigure }
+  | { type: 'pixelEvidence'; image: PresentationImage; region: ImageRegion; readings: TableView; caption?: string }
+  | {
+      type: 'passGraph';
+      title: string;
+      nodes: Array<{ id: string; label: string; group?: string; basis: FigureBasis }>;
+      edges: Array<{ from: string; to: string; basis: FigureBasis }>;
+    }
+  | {
+      type: 'resourceLifetime';
+      title: string;
+      lanes: Array<{ label: string; marks: Array<{ eventId: number; access: ResourceAccess }> }>;
+      /** The tool result says it holds only part of the usage. */
+      incomplete: boolean;
+    }
+  | { type: 'gpuTiming'; title: string; chart: ChartView }
+  | { type: 'shaderDiff'; title: string; before: string; after: string; caption?: string }
+  | {
+      type: 'captureAlignment';
+      title: string;
+      captures: string[];
+      rows: Array<{ axis: string; cells: Array<Pick<ClaimRecord, 'statement' | 'verification'> | null> }>;
+    };
+
+export type InvestigationBlockType = InvestigationBlockView['type'];
+
+export const INVESTIGATION_BLOCK_TYPES = [
+  'claim',
+  'experiment',
+  'pixelEvidence',
+  'passGraph',
+  'resourceLifetime',
+  'gpuTiming',
+  'shaderDiff',
+  'captureAlignment',
+] as const satisfies readonly InvestigationBlockType[];
+
+/** One block of a visual report: a presentation block or an investigation block, resolved or unreadable. */
+export type VisualReportSlot = PresentationSlot<InvestigationBlockView>;
 
 /** What one binding resolved to, echoed to the model after a write so it can check what it pointed at. */
 export interface VisualReportEchoLine {
