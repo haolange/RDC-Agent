@@ -85,6 +85,7 @@ it('does not settle a review source until its exact result artifact is verifiabl
   expect(await registry.canStart(review.id)).toBe(true);
   const reviewer = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await registry.bindExecutionPreparation(reviewer.id, 1, reviewPreparation());
@@ -172,8 +173,14 @@ it('requires actual preloading and runtime proof before delegated completion', a
     executionRequirements: delegated,
     completionRequirements: [{ key: 'analysis', kind: 'text' }],
   });
-  await expect(registry.startExecution(task.id, { mode: 'subagent' })).rejects.toThrow('Required methods');
-  const execution = await registry.startExecution(task.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] });
+  await expect(registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' })).rejects.toThrow(
+    'Required methods',
+  );
+  const execution = await registry.startExecution(task.id, {
+    mode: 'subagent',
+    dispatch: 'wait',
+    requiredSkillIds: ['analysis-method'],
+  });
   await expect(
     registry.settleExecution(execution.id, { expectedGeneration: execution.generation, status: 'completed', result }),
   ).rejects.toThrow('preparation proof');
@@ -196,6 +203,7 @@ it('binds a Task to the actual prepared Agent and its model provenance', async (
   await expect(
     registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       requiredSkillIds: ['analysis-method'],
       requestedProfileId: 'generator',
     }),
@@ -204,6 +212,7 @@ it('binds a Task to the actual prepared Agent and its model provenance', async (
   );
   const execution = await registry.startExecution(task.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
     requestedProfileId: 'verifier',
   });
@@ -245,6 +254,7 @@ it('checks independent context, source execution and absence of inherited domain
   });
   const execution = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   for (const input of [
@@ -277,6 +287,7 @@ it('does not use unknown historical source preparation as independence proof', a
   });
   const execution = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await expect(registry.bindExecutionPreparation(execution.id, 1, preparation())).rejects.toThrow('actually prepared');
@@ -291,6 +302,7 @@ it('binds independent review to the actual generating revision and generation', 
   });
   const execution = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await expect(registry.bindExecutionPreparation(execution.id, 1, reviewPreparation())).rejects.toThrow('settled');
@@ -327,7 +339,11 @@ it('rechecks the reviewed artifact when settling and when closing an approved go
   const review = await registry.createTask('Review findings', {
     executionRequirements: { ...delegated, independentOfTaskIds: [source.id] },
   });
-  const first = await registry.startExecution(review.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] });
+  const first = await registry.startExecution(review.id, {
+    mode: 'subagent',
+    dispatch: 'wait',
+    requiredSkillIds: ['analysis-method'],
+  });
   await registry.bindExecutionPreparation(first.id, 1, reviewPreparation());
   current = false;
   await expect(
@@ -357,6 +373,7 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
   });
   const reviewed = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
     budget: { toolCalls: 3, maxToolCalls: 8 },
   });
@@ -375,11 +392,12 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
     snapshotTaskRequirement((await registry.getTask(review.id))!),
   ]);
   await expect(
-    registry.startExecution(review.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] }),
+    registry.startExecution(review.id, { mode: 'subagent', dispatch: 'wait', requiredSkillIds: ['analysis-method'] }),
   ).rejects.toThrow('Terminal task');
   await expect(
     registry.startExecution(review.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       requiredSkillIds: ['analysis-method'],
       requestedInputArtifactRefs: [sourceArtifact.uri, 'session://tool-outputs/new-input.json'],
     }),
@@ -413,6 +431,7 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
   await expect(approvedTasksSettled(registry)).rejects.toThrow('changed after review preparation');
   const rereview = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
     budget: { toolCalls: 0, maxToolCalls: 100 },
   });
@@ -447,6 +466,7 @@ it('continues a reviewed source when both its original and revised snapshots rem
   ).rejects.toThrow('Terminal task');
   const reviewed = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await registry.bindExecutionPreparation(reviewed.id, 1, reviewPreparation());
@@ -460,7 +480,7 @@ it('continues a reviewed source when both its original and revised snapshots rem
     snapshotTaskRequirement((await registry.getTask(review.id))!),
   ]);
   await expect(
-    registry.startExecution(review.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] }),
+    registry.startExecution(review.id, { mode: 'subagent', dispatch: 'wait', requiredSkillIds: ['analysis-method'] }),
   ).rejects.toThrow('reexecute the source Task');
   const next = await registry.startExecution(source.id, {
     mode: 'direct',
@@ -480,6 +500,7 @@ it('continues a reviewed source when both its original and revised snapshots rem
   await expect(approvedTasksSettled(registry)).rejects.toThrow('changed after review preparation');
   const rereview = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await registry.bindExecutionPreparation(rereview.id, 2, {
@@ -503,13 +524,25 @@ it('continues a source after an independent partial review returns useful findin
   });
   const reviewed = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await registry.bindExecutionPreparation(reviewed.id, 1, reviewPreparation());
   await registry.settleExecution(reviewed.id, {
     expectedGeneration: 1,
     status: 'partial',
-    result: { ...result, disposition: 'partial', unresolved: ['Check the cited source.'] },
+    result: {
+      ...result,
+      disposition: 'partial',
+      unresolved: [
+        {
+          gap: 'Check the cited source.',
+          attempted: 'Read the summary only.',
+          blocker: 'external',
+          resumeWhen: 'The source is shared.',
+        },
+      ],
+    },
   });
   expect(await registry.getTask(review.id)).toMatchObject({ status: 'partial' });
   expect(
@@ -532,6 +565,7 @@ it('revalidates and repairs stale review work inside a completed parent without 
   });
   const reviewed = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await registry.bindExecutionPreparation(reviewed.id, 1, reviewPreparation());
@@ -572,6 +606,7 @@ it('revalidates and repairs stale review work inside a completed parent without 
   });
   const rereview = await registry.startExecution(review.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
   await registry.bindExecutionPreparation(rereview.id, 2, { ...preparation('reviewer-next'), inputArtifacts: [live] });
@@ -613,10 +648,14 @@ it('rejects changed canonical obligations at start and settlement rather than tr
   approve([snapshotTaskRequirement(task)]);
   await store.saveTask({ ...task, description: 'Tampered' });
   await expect(
-    registry.startExecution(task.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] }),
+    registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait', requiredSkillIds: ['analysis-method'] }),
   ).rejects.toThrow('approved plan obligation');
   await store.saveTask(task);
-  const execution = await registry.startExecution(task.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] });
+  const execution = await registry.startExecution(task.id, {
+    mode: 'subagent',
+    dispatch: 'wait',
+    requiredSkillIds: ['analysis-method'],
+  });
   await registry.bindExecutionPreparation(execution.id, 1, preparation());
   const current = (await registry.getTask(task.id))!;
   await store.saveTask({ ...current, description: 'Tampered again' });
@@ -631,6 +670,7 @@ it('preserves retry generation, limits, consumption and stale-proof rejection', 
   const deadlineAt = Date.now() + 60_000;
   const first = await registry.startExecution(task.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
     budget: { toolCalls: 3, maxToolCalls: 8, deadlineAt },
   });
@@ -642,6 +682,7 @@ it('preserves retry generation, limits, consumption and stale-proof rejection', 
   });
   const second = await registry.startExecution(task.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
     budget: { toolCalls: 0, maxToolCalls: 12, deadlineAt: Date.now() + 120_000 },
   });
@@ -706,11 +747,12 @@ it('installs an explicitly approved revision without rewriting executions or res
   await registry.installApprovedTaskRevisions(proposed); // Retrying the same approval does not advance again.
   expect(await registry.getExecution(first.id)).toEqual(oldExecution);
   await expect(
-    registry.startExecution(task.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] }),
+    registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait', requiredSkillIds: ['analysis-method'] }),
   ).rejects.toThrow('approved plan obligation');
   approve(proposed);
   const next = await registry.startExecution(task.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
     budget: { toolCalls: 0, maxToolCalls: 20, deadlineAt: Date.now() + 120_000 },
   });

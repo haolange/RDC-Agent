@@ -5,8 +5,8 @@ import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtif
 
 /**
  * A newly written experiment's before, after and diff must each be a tool image of this session that a tool-result
- * receipt lists, so the figure a reader shows is the captured pixels and not a description. Only writes call this:
- * records written before the rule keep reading as they are.
+ * receipt lists, so the figure a reader shows is the captured pixels and not a description. Only writes call this;
+ * a read trusts the record the write accepted.
  */
 export function assertVisualValidationReceipted(
   resolver: SessionArtifactResolver,

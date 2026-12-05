@@ -30,8 +30,7 @@ export interface TaskCompletionResult {
   /** Host-observed reads by this independent execution, as distinct from citations in its answer. */
   reviewedArtifacts?: Array<{ uri: string; hash: string }>;
   counterevidence?: string[];
-  /** Structured items; plain strings only appear in results recorded before items were structured. */
-  unresolved?: Array<UnresolvedItem | string>;
+  unresolved?: UnresolvedItem[];
   scope?: string;
   sideEffects?: string[];
   recoveryState?: string[];
@@ -84,7 +83,7 @@ export interface TaskExecutionRecord {
   parentExecutionId?: string;
   rootBudgetId?: string;
   mode: 'direct' | 'subagent' | 'handoff';
-  /** Subagent executions only; absent on records written before dispatch was recorded. */
+  /** Present exactly on subagent executions: whether the parent waited for the child or let it run in the background. */
   dispatch?: TaskExecutionDispatch;
   status: TaskExecutionStatus;
   budget: TaskBudgetState;
@@ -164,15 +163,12 @@ const TaskCompletionResultSchema: ZodType<TaskCompletionResult> = z.object({
   counterevidence: z.array(z.string()).optional(),
   unresolved: z
     .array(
-      z.union([
-        z.string(),
-        z.object({
-          gap: z.string(),
-          attempted: z.string(),
-          blocker: z.enum(UNRESOLVED_BLOCKERS),
-          resumeWhen: z.string(),
-        }),
-      ]),
+      z.object({
+        gap: z.string(),
+        attempted: z.string(),
+        blocker: z.enum(UNRESOLVED_BLOCKERS),
+        resumeWhen: z.string(),
+      }),
     )
     .optional(),
   scope: z.string().optional(),

@@ -619,7 +619,7 @@ Stop 后的 cancelled execution 保持不可变。用户在后续回合明确要
 
 TaskStore 不迁移、不转换：正常运行只有当前格式，其他格式写下的 `task-state.json` 或缺少它的非空任务目录明确拒绝并保留原件。runtimeInstanceId 变化使未结束执行转 interrupted；持久化恢复不自动启动模型、工具或重置预算。显式重试/恢复创建新执行，并继承限制与已消费预算。
 
-subagent（mode=background） 必须绑定 Task，持久化启动状态后返回执行标识。subagent 执行记录写入 `dispatch`（`wait` 或 `background`），供投影显示；缺省表示该执行写入时尚未记录此事实。query/result 读取状态与结果；wait/join 等待既有执行；message 提交有限补充；cancel 和 task_stop 取消执行树并 join。父回复可以结束而 Task 继续托管；父 Task 正式完成检查子任务、阻塞、失败及结果。用户 Stop、会话删除和应用退出清理运行树；未观察进程退出不能声明清理完成。
+subagent（mode=background） 必须绑定 Task，持久化启动状态后返回执行标识。subagent 执行记录必有 `dispatch`（`wait` 或 `background`），供投影显示，其他模式的执行没有它；Task store 校验这一点，缺失的记录判为损坏。query/result 读取状态与结果；wait/join 等待既有执行；message 提交有限补充；cancel 和 task_stop 取消执行树并 join。父回复可以结束而 Task 继续托管；父 Task 正式完成检查子任务、阻塞、失败及结果。用户 Stop、会话删除和应用退出清理运行树；未观察进程退出不能声明清理完成。
 
 每个父 `subagent` tool call 只绑定一份所属 session 的子代理可见记录；child session、Task execution ID 与 generation 约束归属并隔离迟到事件。
 

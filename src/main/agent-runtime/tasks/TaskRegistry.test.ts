@@ -55,12 +55,13 @@ it('preserves active ownership on a pending request and carries consumption into
   await expect(registry.updateTask(task.id, { status: 'pending' })).rejects.toThrow('active execution');
   expect(await registry.getTask(task.id)).toMatchObject({ status: 'in_progress', currentExecutionId: direct.id });
   expect(await registry.getExecution(direct.id)).toMatchObject({ status: 'running', generation: 1 });
-  await expect(registry.startExecution(task.id, { mode: 'subagent' })).rejects.toThrow(
+  await expect(registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' })).rejects.toThrow(
     'create a child Task with parentTaskId',
   );
   const nestedTask = await registry.createTask('Separate independent review', { parentTaskId: task.id });
   const nestedExecution = await registry.startExecution(nestedTask.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     parentExecutionId: direct.id,
   });
   await registry.settleExecution(nestedExecution.id, {
@@ -81,6 +82,7 @@ it('preserves active ownership on a pending request and carries consumption into
   });
   const child = await registry.startExecution(task.id, {
     mode: 'subagent',
+    dispatch: 'wait',
     budget: { maxToolCalls: 30, toolCalls: 0 },
   });
   expect(child).toMatchObject({ mode: 'subagent', generation: 2, budget: { maxToolCalls: 30, toolCalls: 2 } });
@@ -158,15 +160,16 @@ describe('TaskRegistry', () => {
       status: 'partial',
       result: { disposition: 'partial', summary: 'Increment remains.', outputs: {} },
     });
-    await expect(registry.startExecution(task.id, { mode: 'subagent', budget: { maxToolCalls: 4 } })).rejects.toThrow(
-      'consumed=8; cumulativeMax=4',
-    );
-    await expect(registry.startExecution(task.id, { mode: 'subagent', budget: { maxSubagents: 0 } })).rejects.toThrow(
-      'consumed=1; cumulativeMax=0',
-    );
+    await expect(
+      registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait', budget: { maxToolCalls: 4 } }),
+    ).rejects.toThrow('consumed=8; cumulativeMax=4');
+    await expect(
+      registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait', budget: { maxSubagents: 0 } }),
+    ).rejects.toThrow('consumed=1; cumulativeMax=0');
     expect(await registry.listExecutions(task.id)).toHaveLength(1);
     const next = await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: { maxToolCalls: 20, maxSubagents: 1, toolCalls: 0, subagents: 0, deadlineAt: Date.now() + 120_000 },
     });
     expect(next).toMatchObject({
@@ -213,8 +216,8 @@ describe('TaskRegistry', () => {
     const second = await registry.createTask('Second');
     const third = await registry.createTask('Third');
 
-    const firstRun = await registry.startExecution(first.id, { mode: 'subagent' });
-    const secondRun = await registry.startExecution(second.id, { mode: 'subagent' });
+    const firstRun = await registry.startExecution(first.id, { mode: 'subagent', dispatch: 'wait' });
+    const secondRun = await registry.startExecution(second.id, { mode: 'subagent', dispatch: 'wait' });
     expect(firstRun.status).toBe('running');
     expect(secondRun.status).toBe('running');
     await expect(registry.updateTask(third.id, { status: 'blocked' })).rejects.toThrow(/statusReason/);
@@ -363,7 +366,9 @@ describe('TaskRegistry', () => {
     );
     const parent = await registry.createTask('Parent');
     const child = await registry.createTask('Child', { blockedBy: [parent.id] });
-    await expect(registry.startExecution(child.id, { mode: 'subagent' })).rejects.toThrow(/dependencies/);
+    await expect(registry.startExecution(child.id, { mode: 'subagent', dispatch: 'wait' })).rejects.toThrow(
+      /dependencies/,
+    );
   });
 
   it('persists execution generations, result requirements, and rejects stale results', async () => {
@@ -373,6 +378,7 @@ describe('TaskRegistry', () => {
     });
     const first = await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: { maxToolCalls: 5, toolCalls: 2 },
     });
     await expect(
@@ -389,6 +395,7 @@ describe('TaskRegistry', () => {
     });
     const second = await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: { maxToolCalls: 10, toolCalls: 0 },
     });
     expect(second.generation).toBe(2);
@@ -414,6 +421,7 @@ describe('TaskRegistry', () => {
     const parent = await registry.createTask('Parent investigation');
     const parentRun = await registry.startExecution(parent.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: {
         maxToolCalls: 1000,
         toolCalls: 800,
@@ -427,6 +435,7 @@ describe('TaskRegistry', () => {
     const child = await registry.createTask('Independent review', { parentTaskId: parent.id });
     const childRun = await registry.startExecution(child.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       parentExecutionId: parentRun.id,
       budget: {
         maxToolCalls: 16,
@@ -451,7 +460,7 @@ describe('TaskRegistry', () => {
   it('queues generation-bound messages with a durable cursor', async () => {
     const registry = await createRegistry();
     const task = await registry.createTask('Background work');
-    const execution = await registry.startExecution(task.id, { mode: 'subagent' });
+    const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
     await registry.appendExecutionMessage(execution.id, {
       expectedGeneration: execution.generation,
       kind: 'progress',
@@ -497,7 +506,7 @@ describe('TaskRegistry', () => {
   it('binds a frozen request reference once and accepts an exact retry', async () => {
     const registry = await createRegistry();
     const task = await registry.createTask('request binding');
-    const execution = await registry.startExecution(task.id, { mode: 'subagent' });
+    const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
     await registry.bindExecutionPlanRef(execution.id, { expectedGeneration: 1, frozenPlanRef: 'request://sha256/one' });
     await expect(
       registry.bindExecutionPlanRef(execution.id, { expectedGeneration: 1, frozenPlanRef: 'request://sha256/one' }),
@@ -517,7 +526,7 @@ describe('TaskRegistry', () => {
       },
     });
     const task = await registry.createTask('Cancelable');
-    const execution = await registry.startExecution(task.id, { mode: 'subagent' });
+    const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
     await registry.updateTask(task.id, { status: 'cancelled' });
     expect(cancelled).toEqual([execution.id]);
     await expect(registry.getExecution(execution.id)).resolves.toMatchObject({ status: 'cancelled' });
@@ -593,7 +602,7 @@ describe('TaskRegistry', () => {
       },
     });
     const task = await registry.createTask('Cancel safely');
-    const execution = await registry.startExecution(task.id, { mode: 'subagent' });
+    const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
     await registry.cancelTask(task.id);
     expect(settlementRejected).toBe(true);
     await expect(registry.getExecution(execution.id)).resolves.toMatchObject({ status: 'cancelled' });
@@ -674,6 +683,7 @@ describe('TaskRegistry', () => {
     await expect(
       registry.startExecution(task.id, {
         mode: 'subagent',
+        dispatch: 'wait',
         resumeCancelled: true,
         frozenPlanRef: 'turn:next:generation:1',
       }),
@@ -793,6 +803,7 @@ describe('TaskRegistry', () => {
     const deadlineAt = Date.now() + 60_000;
     const execution = await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: { maxToolCalls: 8, deadlineAt },
     });
     const clock = vi.spyOn(Date, 'now').mockReturnValue(deadlineAt + 1);
@@ -812,6 +823,7 @@ describe('TaskRegistry', () => {
       await expect(
         registry.startExecution(task.id, {
           mode: 'subagent',
+          dispatch: 'wait',
           budget: { deadlineAt: deadlineAt + 60_000 },
         }),
       ).rejects.toThrow(/expired|exhausted/);
@@ -870,7 +882,7 @@ describe('TaskRegistry', () => {
   it('fails closed without a managed cancellation owner and recursively joins descendants', async () => {
     const noOwner = await createRegistry();
     const orphan = await noOwner.createTask('Managed');
-    await noOwner.startExecution(orphan.id, { mode: 'subagent' });
+    await noOwner.startExecution(orphan.id, { mode: 'subagent', dispatch: 'wait' });
     await expect(noOwner.cancelTask(orphan.id)).rejects.toThrow(/abort-and-join owner/);
 
     const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
@@ -883,8 +895,8 @@ describe('TaskRegistry', () => {
     });
     const parent = await registry.createTask('Parent');
     const child = await registry.createTask('Child', { parentTaskId: parent.id });
-    await registry.startExecution(parent.id, { mode: 'subagent' });
-    await registry.startExecution(child.id, { mode: 'subagent' });
+    await registry.startExecution(parent.id, { mode: 'subagent', dispatch: 'wait' });
+    await registry.startExecution(child.id, { mode: 'subagent', dispatch: 'wait' });
     await registry.cancelTask(parent.id);
     expect(cancelled).toEqual([child.id, parent.id]);
     await expect(registry.getTask(child.id)).resolves.toMatchObject({ status: 'cancelled' });
@@ -904,7 +916,7 @@ describe('TaskRegistry', () => {
       },
     });
     const task = await registry.createTask('Race');
-    await registry.startExecution(task.id, { mode: 'subagent' });
+    await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
     await expect(registry.cancelTask(task.id)).resolves.toMatchObject({ status: 'cancelled' });
   });
 
@@ -931,6 +943,7 @@ describe('TaskRegistry', () => {
     const task = await registry.createTask('Narrow budget');
     const execution = await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: { maxToolCalls: 10, maxSubagents: 4, maxChildDepth: 3, deadlineAt: Date.now() + 60_000 },
     });
     const narrowed = await registry.updateExecutionBudget(execution.id, {
@@ -964,8 +977,16 @@ describe('TaskRegistry', () => {
     });
     const firstTask = await registry.createTask('First sibling');
     const secondTask = await registry.createTask('Second sibling');
-    const first = await registry.startExecution(firstTask.id, { mode: 'subagent', rootBudgetId: root.id });
-    const second = await registry.startExecution(secondTask.id, { mode: 'subagent', rootBudgetId: root.id });
+    const first = await registry.startExecution(firstTask.id, {
+      mode: 'subagent',
+      dispatch: 'wait',
+      rootBudgetId: root.id,
+    });
+    const second = await registry.startExecution(secondTask.id, {
+      mode: 'subagent',
+      dispatch: 'wait',
+      rootBudgetId: root.id,
+    });
     expect(first.rootBudgetId).toBe(second.rootBudgetId);
 
     const advanced = await registry.updateRootBudget(root.id, {
@@ -1010,7 +1031,11 @@ describe('TaskRegistry', () => {
       deadlineAt,
       startedAt: 200,
     });
-    const retry = await registry.startExecution(firstTask.id, { mode: 'subagent', rootBudgetId: unrelated.id });
+    const retry = await registry.startExecution(firstTask.id, {
+      mode: 'subagent',
+      dispatch: 'wait',
+      rootBudgetId: unrelated.id,
+    });
     expect(retry.rootBudgetId).toBe(root.id);
   });
 });

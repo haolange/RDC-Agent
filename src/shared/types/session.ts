@@ -253,9 +253,9 @@ export interface RunContextUsageSummary {
   promptBudgetTokens: number | null;
   /** Complete provider context window. */
   contextWindowTokens: number | null;
-  /** Model max output from the active context tier; null when a legacy snapshot cannot recover it. */
+  /** Model max output from the active context tier; null when the run's model no longer has a request plan. */
   maxOutputTokens: number | null;
-  /** Compaction trigger in tokens; null when a legacy snapshot cannot recover it. */
+  /** Compaction trigger in tokens; null when the run's model no longer has a request plan. */
   compactionThresholdTokens: number | null;
   usagePercent: number;
   /** 最近一次 LLM 请求的 prompt 占用量（=provider 上报的 inputTokens），用于窗口占用率。 */

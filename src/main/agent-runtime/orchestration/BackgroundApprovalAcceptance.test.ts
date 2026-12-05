@@ -199,7 +199,7 @@ it('restores the previous Task execution root before binding a fresh parent requ
       outputs: {},
       evidenceRefs: [],
       counterevidence: [],
-      unresolved: ['retry'],
+      unresolved: [{ gap: 'retry', attempted: 'one attempt', blocker: 'external', resumeWhen: 'the user retries' }],
       scope: 'fixture',
       sideEffects: [],
       recoveryState: [],

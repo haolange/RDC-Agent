@@ -24,12 +24,13 @@ it('joins the affected child, retains its consumption, and permits the same Task
     const task = await registry.createTask('Analyze current replay');
     const first = await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: { maxToolCalls: 20, toolCalls: 4 },
     });
     const stopping = registry.interruptExecutionForRecovery(first.id, first.generation);
     await started;
     expect(await registry.getExecution(first.id)).toMatchObject({ status: 'cancelling', budget: { toolCalls: 4 } });
-    await expect(registry.startExecution(task.id, { mode: 'subagent' })).rejects.toThrow();
+    await expect(registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' })).rejects.toThrow();
     release();
     await stopping;
     expect(await registry.getExecution(first.id)).toMatchObject({
@@ -39,6 +40,7 @@ it('joins the affected child, retains its consumption, and permits the same Task
     expect(await registry.getTask(task.id)).toMatchObject({ status: 'blocked', disposition: 'blocked' });
     const next = await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       budget: { maxToolCalls: 20, toolCalls: 0 },
     });
     expect(next).toMatchObject({ generation: 2, budget: { maxToolCalls: 20, toolCalls: 4 } });
@@ -52,7 +54,7 @@ it('does not pretend an unowned child was stopped', async () => {
   try {
     const registry = new TaskRegistry(root);
     const task = await registry.createTask('Unowned child');
-    const execution = await registry.startExecution(task.id, { mode: 'subagent' });
+    const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
     await expect(registry.interruptExecutionForRecovery(execution.id, execution.generation)).rejects.toThrow(
       'OWNER_MISSING',
     );

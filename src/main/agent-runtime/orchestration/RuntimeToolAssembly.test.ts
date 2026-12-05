@@ -776,7 +776,7 @@ describe('RuntimeToolAssembly', () => {
     const registry = new TaskRegistry(createSessionTaskStore(sessionId));
     try {
       const task = await registry.createTask('Independent work');
-      const execution = await registry.startExecution(task.id, { mode: 'subagent' });
+      const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
       const tool = createAssembly()
         .resolveRuntimeTools('general', ['*'], sessionId, turn)
         .toolMap.get('turn_complete')!;
@@ -811,7 +811,7 @@ describe('RuntimeToolAssembly', () => {
         { subject: 'Confirm the fix' },
       ]);
       const review = await registry.createTask('Independent review');
-      const delegation = await registry.startExecution(review.id, { mode: 'subagent' });
+      const delegation = await registry.startExecution(review.id, { mode: 'subagent', dispatch: 'wait' });
       await run({ taskId: anchor!.id, status: 'in_progress' });
       await run({ taskId: measure!.id, status: 'in_progress' });
       expect(await settle(anchor!.id)).not.toContain('Closing checklist');
@@ -842,7 +842,7 @@ describe('RuntimeToolAssembly', () => {
     try {
       turn.completionDeclaration = { disposition: 'completed', evidenceRefs: [] };
       const task = await registry.createTask('Late child');
-      const execution = await registry.startExecution(task.id, { mode: 'subagent' });
+      const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait' });
       expect(await closingCheck()).toContain(execution.id);
       expect(turn.completionDeclaration).toBeNull();
       turn.completionDeclaration = { disposition: 'partial', evidenceRefs: [] };
@@ -1340,7 +1340,7 @@ describe('RuntimeToolAssembly', () => {
     const childSessionId = `${ownerSessionId}::subagent::child`;
     const registry = new TaskRegistry(createSessionTaskStore(ownerSessionId));
     const root = await registry.createTask('Owned root');
-    const execution = await registry.startExecution(root.id, { mode: 'subagent' });
+    const execution = await registry.startExecution(root.id, { mode: 'subagent', dispatch: 'wait' });
     const release = registerDelegatedTaskScope(childSessionId, {
       ownerSessionId,
       rootTaskId: root.id,
