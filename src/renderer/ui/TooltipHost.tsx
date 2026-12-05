@@ -34,6 +34,18 @@ const repeatsVisibleText = (target: HTMLElement, text: string): boolean => {
   );
 };
 
+/** Below the anchor when it fits, else above it; centred on the anchor and kept inside the viewport. */
+function placeBubble(target: HTMLElement, bubble: HTMLElement) {
+  const anchor = target.getBoundingClientRect();
+  const width = bubble.offsetWidth;
+  const height = bubble.offsetHeight;
+  const below = anchor.bottom + ANCHOR_GAP;
+  const top = below + height + VIEWPORT_MARGIN <= window.innerHeight ? below : anchor.top - ANCHOR_GAP - height;
+  const centered = anchor.left + anchor.width / 2 - width / 2;
+  const left = Math.max(VIEWPORT_MARGIN, Math.min(centered, window.innerWidth - width - VIEWPORT_MARGIN));
+  return { left, top: Math.max(VIEWPORT_MARGIN, top), ready: true };
+}
+
 /** The accessible name a tooltip would repeat; describing an element with its own name adds nothing. */
 const accessibleName = (element: HTMLElement) => (element.getAttribute('aria-label') ?? element.textContent).trim();
 
@@ -152,15 +164,25 @@ export function TooltipHost() {
       if (!presence.mounted) setPosition((current) => (current.ready ? { ...current, ready: false } : current));
       return;
     }
-    const anchor = active.target.getBoundingClientRect();
-    const width = bubble.offsetWidth;
-    const height = bubble.offsetHeight;
-    const below = anchor.bottom + ANCHOR_GAP;
-    const top = below + height + VIEWPORT_MARGIN <= window.innerHeight ? below : anchor.top - ANCHOR_GAP - height;
-    const centered = anchor.left + anchor.width / 2 - width / 2;
-    const left = Math.max(VIEWPORT_MARGIN, Math.min(centered, window.innerWidth - width - VIEWPORT_MARGIN));
-    setPosition({ left, top: Math.max(VIEWPORT_MARGIN, top), ready: true });
+    setPosition(placeBubble(active.target, bubble));
   }, [active, shown, presence.mounted]);
+
+  // The anchor can move while the bubble shows without anything scrolling (a sheet that grows as its content
+  // arrives); the bubble follows it, and an unchanged place renders nothing.
+  useEffect(() => {
+    if (!active) return undefined;
+    let frame = 0;
+    const follow = () => {
+      const bubble = bubbleRef.current;
+      if (bubble) {
+        const next = placeBubble(active.target, bubble);
+        setPosition((current) => (current.left === next.left && current.top === next.top ? current : next));
+      }
+      frame = window.requestAnimationFrame(follow);
+    };
+    frame = window.requestAnimationFrame(follow);
+    return () => window.cancelAnimationFrame(frame);
+  }, [active]);
 
   if (!presence.mounted || !shown || typeof document === 'undefined') return null;
   return createPortal(
