@@ -9,7 +9,7 @@ export const EXECUTION_OFFER_FILE = 'execution-offer.json';
 
 const ExecutionOfferSchema = z
   .object({
-    offerId: z.string().uuid().optional(),
+    offerId: z.string().uuid(),
     sourceAgentId: z.string().trim().min(1),
     targetAgentId: z.string().trim().min(1),
     plan: z

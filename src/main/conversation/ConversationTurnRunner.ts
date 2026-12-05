@@ -587,7 +587,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       approvedExecution
         ? {
             approvedExecutionCompletion: {
-              ...(approvedExecution.offer.offerId ? { offerId: approvedExecution.offer.offerId } : {}),
+              offerId: approvedExecution.offer.offerId,
               planUri: approvedExecution.offer.plan.uri,
               planHash: approvedExecution.offer.plan.hash,
             },

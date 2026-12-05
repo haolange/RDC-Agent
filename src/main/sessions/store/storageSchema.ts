@@ -219,7 +219,7 @@ export const SessionContextTurnEntrySchema: ZodType<SessionContextTurnEntry> = z
     createdAt: z.number(),
     completedAt: z.number(),
     approvedExecutionCompletion: z
-      .object({ offerId: z.string().optional(), planUri: z.string(), planHash: z.string() })
+      .object({ offerId: z.string(), planUri: z.string(), planHash: z.string() })
       .optional(),
   })
   .strict();

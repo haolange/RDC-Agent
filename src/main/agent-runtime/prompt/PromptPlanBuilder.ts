@@ -356,7 +356,7 @@ export function approvedExecutionOfferFact(offer: ExecutionOffer): string {
   return [
     '# Approved Execution Offer',
     'The main process verified that this execution offer matches the currently approved frozen plan for this agent.',
-    `Offer ID: ${JSON.stringify(offer.offerId ?? null)}`,
+    `Offer ID: ${JSON.stringify(offer.offerId)}`,
     `Source agent ID: ${JSON.stringify(offer.sourceAgentId)}`,
     `Recipient agent ID: ${JSON.stringify(offer.targetAgentId)}`,
     `Required preloaded Skill IDs: ${JSON.stringify(offer.requiredSkillIds)}`,

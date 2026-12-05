@@ -71,6 +71,7 @@ vi.mock('../../investigation/InvestigationArtifactService', () => ({
 vi.mock('./DirectTaskTurnLifecycle', () => ({ listActiveDelegations: mock.active }));
 
 const offer: ExecutionOffer = {
+  offerId: '5f0c1f8e-3a2b-4c6d-9e7f-0a1b2c3d4e5f',
   sourceAgentId: 'analyzer',
   targetAgentId: 'general',
   plan: { uri: 'session://plans/p.md', hash: 'c'.repeat(64) },

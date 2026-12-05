@@ -38,6 +38,7 @@ const approval: PlanReviewStateDocument = {
 };
 beforeEach(() => {
   f.offer = {
+    offerId: '5f0c1f8e-3a2b-4c6d-9e7f-0a1b2c3d4e5f',
     sourceAgentId: 'debugger',
     targetAgentId: 'general',
     label: 'Execute',

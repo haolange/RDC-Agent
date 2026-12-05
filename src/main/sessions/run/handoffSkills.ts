@@ -7,7 +7,7 @@ import type { ExecutionOffer } from './executionOffer';
 
 const completionReceiptSchema = z
   .object({
-    offerId: z.string().uuid().optional(),
+    offerId: z.string().uuid(),
     planUri: z.string().min(1),
     planHash: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/),
   })
@@ -52,8 +52,7 @@ export function approvedExecutionOfferForAgent(
     )
       return null;
   }
-  // The approved decision owns this timestamp. Declaring a handoff must not
-  // replace it, including when reading an offer written before that fix.
+  // The approved decision owns this timestamp. Declaring a handoff must not replace it.
   return { ...offer, approvedAt: approved.updatedAt };
 }
 

@@ -6,6 +6,7 @@ import type { RdcLifecycleReceipt } from '../rdc/RdcLifecycleReceipts';
 it('accepts only a linked, signed transition for the same approved plan and owning turn', () => {
   const ref = (id: string) => ({ uri: `session://tool-outputs/${id}.json`, expectedHash: `sha256:${'a'.repeat(64)}` });
   const offer: ExecutionOffer = {
+    offerId: '5f0c1f8e-3a2b-4c6d-9e7f-0a1b2c3d4e5f',
     sourceAgentId: 'analyzer',
     targetAgentId: 'general',
     plan: { uri: 'session://plans/plan.md', hash: 'b'.repeat(64) },
@@ -98,6 +99,7 @@ it('accepts only a linked, signed transition for the same approved plan and owni
 it('requires a recovery to retain the input and the last verified daemon and worker identity', () => {
   const ref = (id: string) => ({ uri: `session://tool-outputs/${id}.json`, expectedHash: `sha256:${'a'.repeat(64)}` });
   const offer: ExecutionOffer = {
+    offerId: '5f0c1f8e-3a2b-4c6d-9e7f-0a1b2c3d4e5f',
     sourceAgentId: 'analyzer',
     targetAgentId: 'general',
     plan: { uri: 'session://plans/plan.md', hash: 'b'.repeat(64) },

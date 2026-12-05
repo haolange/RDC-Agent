@@ -43,7 +43,6 @@ const SVG_OWNERS = [
   /^src\/renderer\/ui\/TaskStatusMarker\//,
   /EmptyVisuals\.tsx$/,
   /^src\/renderer\/patterns\/ContextUsageIndicator\.tsx$/,
-  /^src\/renderer\/patterns\/MaterialContext(?:Editor|Viewer)\.tsx$/,
 ];
 
 const walk = (directory) =>
