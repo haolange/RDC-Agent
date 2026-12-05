@@ -11,6 +11,7 @@ import {
   timelineChapter,
 } from './developerReportChapters';
 import { experimentsChapter, missionChapter } from './developerReportExperiments';
+import { figuresChapter } from './developerReportFigures';
 import { developerReportText } from './developerReportText';
 import type { DeveloperReportDocument, DeveloperReportInput } from './developerReportTypes';
 
@@ -43,6 +44,7 @@ export function composeDeveloperReport(input: DeveloperReportInput): DeveloperRe
     experimentsChapter(input, t, assets),
     challengesChapter(input, t),
     missionChapter(input, t),
+    ...figuresChapter(input, t, assets),
   ];
   const markdown = [...front, ...chapters, indexChapter(input, t, assets)].join('\n\n') + '\n';
   return { markdown, assets: assets.list() };

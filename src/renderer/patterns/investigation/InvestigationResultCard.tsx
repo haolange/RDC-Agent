@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { formatChange, formatScaled, valueScale } from '../../lib/valueFormat';
 import { Badge } from '../../ui/Badge';
@@ -7,19 +7,17 @@ import { Icon } from '../../ui/Icon';
 import { ImageCompare } from '../../ui/ImageCompare';
 import { Skeleton } from '../../ui/Skeleton';
 import { FailureAlert } from '../FailureAlert';
-import { DeveloperReportExportStatus } from './DeveloperReportExportStatus';
+import { PresentationSurfaceContext, type PresentationSurface } from '../presentation/presentationSurface';
+import { usePresentationImage } from '../presentation/usePresentationImage';
+import { DEVELOPER_REPORT_EXPORT, FileExportStatus } from './FileExportStatus';
 import { useInvestigationReader } from './investigationReaderContext';
-import { useDeveloperReportExport } from './useDeveloperReportExport';
-import { useFigureImage } from './useFigureImage';
+import { useDeveloperReportExport } from './useFileExport';
+import { useGenerateVisualReport } from './useGenerateVisualReport';
 import { useInvestigationResultCard } from './useInvestigationResultCard';
-import {
-  reportLinkMarkdown,
-  useVisualReportRequest,
-  type VisualReportRequest,
-  type VisualReportSendOutcome,
-} from './visualReportRequestContext';
+import { VisualReportLead } from './VisualReportDocument';
 import type { CardHeadline, ResultCardModel } from './resultCardModel';
 import type { FigureImage } from '@shared/types/investigationFigures';
+import type { PresentationSlot } from '@shared/types/presentationBlocks';
 import './InvestigationResultCard.css';
 
 export interface ResultCardLink {
@@ -30,8 +28,8 @@ export interface ResultCardLink {
 
 function CardCompare({ sessionId, before, after }: { sessionId: string; before: FigureImage; after: FigureImage }) {
   const { t } = useI18n();
-  const beforeSide = useFigureImage(sessionId, before, t('investigationReader.phase.baseline'));
-  const afterSide = useFigureImage(sessionId, after, t('investigationReader.phase.variant'));
+  const beforeSide = usePresentationImage(sessionId, before, t('investigationReader.phase.baseline'));
+  const afterSide = usePresentationImage(sessionId, after, t('investigationReader.phase.variant'));
   return (
     <ImageCompare
       variant="thumbnail"
@@ -66,28 +64,16 @@ function CardHeadlineLine({ headline }: { headline: CardHeadline }) {
   );
 }
 
-type GenerateState = { status: 'sending' } | { status: 'failed'; reason: unknown } | null;
-
-const failureOf = (outcome: VisualReportSendOutcome | undefined): GenerateState =>
-  outcome && (outcome.status === 'rejected' || outcome.status === 'unknown')
-    ? { status: 'failed', reason: outcome.error || outcome.status }
-    : null;
-
-/** The card's way to ask the current Agent for a visual report, and why it cannot right now. */
-function useGenerateAction(request: VisualReportRequest | null, sessionId: string, title: string, href: string) {
-  const { t } = useI18n();
-  const [state, setState] = useState<GenerateState>(null);
-  const run = async () => {
-    if (!request || request.unavailable || state?.status === 'sending') return;
-    setState({ status: 'sending' });
-    const prompt = t('investigationReader.card.generatePrompt', { report: reportLinkMarkdown(title, href) });
-    try {
-      setState(failureOf(await request.send(sessionId, prompt)));
-    } catch (reason) {
-      setState({ status: 'failed', reason });
-    }
-  };
-  return { state, run };
+/** The visual report's lead in the card: the blocks it opens with, image pairs as thumbnails, no block actions. */
+function CardLead({ sessionId, lead }: { sessionId: string; lead: readonly PresentationSlot[] }) {
+  const surface = useMemo<PresentationSurface>(() => ({ sessionId, actions: false, compact: true }), [sessionId]);
+  return (
+    <div className="investigation-result-card-lead">
+      <PresentationSurfaceContext.Provider value={surface}>
+        <VisualReportLead slots={lead} />
+      </PresentationSurfaceContext.Provider>
+    </div>
+  );
 }
 
 function CardFrame({ title, children }: { title: string; children: ReactNode }) {
@@ -112,7 +98,7 @@ function ReadyCard({
   link: ResultCardLink;
   sessionId: string;
   model: ResultCardModel;
-  open: () => void;
+  open: (page: 'review' | 'visual') => void;
 }) {
   const { t } = useI18n();
   const exporter = useDeveloperReportExport({
@@ -120,8 +106,7 @@ function ReadyCard({
     artifactId: link.record.artifactId,
     expectedHash: link.record.contentHash,
   });
-  const visualRequest = useVisualReportRequest();
-  const generate = useGenerateAction(visualRequest, sessionId, model.title || link.label, link.href);
+  const generate = useGenerateVisualReport(sessionId, { title: model.title || link.label, href: link.href });
   return (
     <CardFrame title={model.title || link.label}>
       <div className="investigation-result-card-title">{model.title || link.label}</div>
@@ -136,14 +121,26 @@ function ReadyCard({
           </Badge>
         ))}
       </div>
-      {model.compare ? (
+      {model.visual ? <CardLead sessionId={sessionId} lead={model.visual.lead} /> : null}
+      {!model.visual && model.compare ? (
         <CardCompare sessionId={sessionId} before={model.compare.before} after={model.compare.after} />
       ) : null}
-      {model.headline ? <CardHeadlineLine headline={model.headline} /> : null}
+      {!model.visual && model.headline ? <CardHeadlineLine headline={model.headline} /> : null}
       <div className="investigation-result-card-actions">
-        <Button size="sm" aria-haspopup="dialog" data-record-open={link.href} onClick={open}>
+        <Button size="sm" aria-haspopup="dialog" data-record-open={link.href} onClick={() => open('review')}>
           {t('investigationReader.card.openReport')}
         </Button>
+        {model.visual ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-haspopup="dialog"
+            data-record-open-visual={link.href}
+            onClick={() => open('visual')}
+          >
+            {t('investigationReader.card.openVisualReport')}
+          </Button>
+        ) : null}
         {exporter.available ? (
           <Button
             size="sm"
@@ -155,24 +152,24 @@ function ReadyCard({
             {t('investigationReader.exportDeveloperReport')}
           </Button>
         ) : null}
-        {visualRequest ? (
+        {generate.available && !model.visual ? (
           <Button
             size="sm"
             variant="ghost"
-            loading={generate.state?.status === 'sending'}
-            disabled={Boolean(visualRequest.unavailable) || generate.state?.status === 'sending'}
+            loading={generate.sending}
+            disabled={Boolean(generate.unavailable) || generate.sending}
             onClick={() => void generate.run()}
           >
             {t('investigationReader.card.generateVisualReport')}
           </Button>
         ) : null}
       </div>
-      {visualRequest?.unavailable === 'planning' ? (
+      {generate.unavailable === 'planning' && !model.visual ? (
         <div className="investigation-result-card-note">{t('investigationReader.card.generateNeedsGeneral')}</div>
       ) : null}
-      <DeveloperReportExportStatus exporter={exporter} />
-      {generate.state?.status === 'failed' ? (
-        <FailureAlert reason={generate.state.reason} contextKey="investigationReader.card.generateFailed" />
+      <FileExportStatus exporter={exporter} messages={DEVELOPER_REPORT_EXPORT} />
+      {generate.failure !== undefined ? (
+        <FailureAlert reason={generate.failure} contextKey="investigationReader.card.generateFailed" />
       ) : null}
     </CardFrame>
   );
@@ -180,8 +177,9 @@ function ReadyCard({
 
 /**
  * A report link that stands alone in a finished answer, as the report's card: title, the Mission and how far its
- * claims were verified, the first before-and-after pair and measured headline, and the actions to open it, export its
- * technical report and ask for a visual report. A link to any other record, one that cannot be read, or one outside
+ * claims were verified, then its visual report's lead, or without one the first before-and-after pair and measured
+ * headline; and the actions to open it (or its visual report), export its technical report and ask for a visual
+ * report. A link to any other record, one that cannot be read, or one outside
  * the workbench stays the chip `fallback` renders.
  */
 export function InvestigationResultCard({
@@ -207,13 +205,14 @@ export function InvestigationResultCard({
         <Skeleton count={2} />
       </CardFrame>
     );
-  const open = () =>
+  const open = (page: 'review' | 'visual') =>
     openRecord({
       sessionId,
       ...link.record,
       known: { title: state.model.title, kind: 'report' },
+      page,
       // A remounted transcript row replaces the card; focus returns to whichever card opens this version then.
-      refocusSelector: `button[data-record-open="${CSS.escape(link.href)}"]`,
+      refocusSelector: `button[${page === 'visual' ? 'data-record-open-visual' : 'data-record-open'}="${CSS.escape(link.href)}"]`,
     });
   return <ReadyCard link={link} sessionId={sessionId} model={state.model} open={open} />;
 }

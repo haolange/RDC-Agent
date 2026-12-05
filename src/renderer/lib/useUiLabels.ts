@@ -32,6 +32,8 @@ export function useUiLabels() {
       hideData: t('app.chart.hideData'),
       series: t('app.chart.series'),
       sample: (index: number) => t('app.chart.sample', { index }),
+      start: t('app.chart.start'),
+      end: t('app.chart.end'),
     },
   };
 }

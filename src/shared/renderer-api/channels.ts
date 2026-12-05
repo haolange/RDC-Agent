@@ -17,6 +17,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'app:getAvatarDataUrl': 'desktop-only',
   'app:openPath': 'mutation',
   'app:copyText': 'mutation',
+  'app:copyRegionImage': 'desktop-only',
   'app:readClipboardText': 'read',
   'app:getCrashFiles': 'read',
   'app:clearCrashFiles': 'mutation',
@@ -67,6 +68,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'investigation:read': 'read',
   'investigation:list': 'read',
   'investigation:exportDeveloperReport': 'high-impact',
+  'investigation:exportVisualReportPdf': 'desktop-only',
 
   'plan:reopenReview': 'mutation',
   'plan:cancelReview': 'mutation',

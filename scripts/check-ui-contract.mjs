@@ -230,7 +230,14 @@ const subjectOf = (selector) =>
     .match(/[.#]?[-\w]+|\[[^\]]*\]/g) ?? [];
 
 /** Hover-only by nature: scrollbar thumbs and the aria-hidden drag handles of resizable panels. */
-const POINTER_ONLY = [/::-webkit-scrollbar/, /^\.panel-resize-handle\b/, /^\.runtime-terminal-resize-handle\b/];
+/** Hover affordances a keyboard has no use for: scrollbars, resize handles, and a chart's crosshair over its
+ *  aria-hidden hit areas, whose values the chart's data table gives every reader. */
+const POINTER_ONLY = [
+  /::-webkit-scrollbar/,
+  /^\.panel-resize-handle\b/,
+  /^\.runtime-terminal-resize-handle\b/,
+  /^\.ui-chart-column:hover\b/,
+];
 
 /** Every :hover needs a keyboard counterpart on the same element: :focus-visible, :focus-within or :focus. */
 function hoverFocusPairs() {

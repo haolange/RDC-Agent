@@ -105,6 +105,7 @@ describe('investigation system contract', () => {
       'challenge',
       'checkpoint',
       'report',
+      'visual_report',
     ]);
     const { service } = createInvestigationHarness();
     const written = writeDraft(service, 'world_state', baselineWorld());

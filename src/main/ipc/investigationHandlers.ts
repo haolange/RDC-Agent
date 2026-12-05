@@ -18,6 +18,7 @@ import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { InvestigationRecordArgsSchema, InvestigationListArgsSchema } from './validation/investigationSchemas';
 import type { DeveloperReportSources } from '../reports/developerReport/collectDeveloperReportInput';
 import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
+import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
 import type { WorkbenchIpcContext, WorkbenchIpcState } from './workbenchContext';
 
 function sessionDenied(message: string): InvestigationReadIpcResult {
@@ -123,12 +124,39 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
     // Main owns the destination: the renderer asks to export, the person picks where in a native dialog.
     const picked = await dialog.showSaveDialog({
       title: nativeMessage('exportDeveloperReport'),
-      defaultPath: `${exportFileStem(report.title)}.zip`,
+      defaultPath: `${exportFileStem(report.title, 'technical-report')}.zip`,
       filters: [{ name: nativeMessage('zipFilter'), extensions: ['zip'] }],
       properties: ['createDirectory', 'showOverwriteConfirmation'],
     });
     if (picked.canceled || !picked.filePath) return null;
     await writeFileAtomic(picked.filePath, report.zip);
+    return { path: picked.filePath };
+  });
+  ipcMain.handle('investigation:exportVisualReportPdf', async (event, ...rawArgs: unknown[]) => {
+    const [request] = parseIpcArgs(InvestigationRecordArgsSchema, rawArgs, {
+      label: 'investigation:exportVisualReportPdf',
+      maxBytes: 4 * 1024,
+    });
+    if (assertActiveInvestigationOwner(context.state, request.sessionId))
+      throw new AppError('INVESTIGATION_SESSION_DENIED');
+    const { manifest, record } = investigationArtifactService.readRecord(
+      request.sessionId,
+      request.artifactId,
+      request.expectedHash,
+    );
+    if (manifest.kind !== 'visual_report')
+      throw new AppError('INVESTIGATION_EXPORT_KIND_MISMATCH', `${request.artifactId} is a ${manifest.kind}`);
+    // The renderer has laid the report out as its print surface and waits on this call; the page prints first, so
+    // the save dialog opens over the finished layout.
+    const pdf = await event.sender.printToPDF({ printBackground: true, preferCSSPageSize: true });
+    const picked = await dialog.showSaveDialog({
+      title: nativeMessage('exportVisualReport'),
+      defaultPath: `${exportFileStem((record as VisualReportRecord).title, 'visual-report')}.pdf`,
+      filters: [{ name: nativeMessage('pdfFilter'), extensions: ['pdf'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    });
+    if (picked.canceled || !picked.filePath) return null;
+    await writeFileAtomic(picked.filePath, pdf);
     return { path: picked.filePath };
   });
 }
@@ -144,11 +172,11 @@ function developerReportSources(sessionId: string): DeveloperReportSources {
 }
 
 /** A file name from the report title: characters no file system accepts become hyphens, length capped. */
-function exportFileStem(title: string): string {
+function exportFileStem(title: string, fallback: string): string {
   const stem = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
     .trim()
     .slice(0, 80)
     .trim();
-  return stem || 'technical-report';
+  return stem || fallback;
 }

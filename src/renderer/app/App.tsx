@@ -17,6 +17,7 @@ import { useI18n } from '../i18n';
 import { useComposerAgentId } from '../hooks/useComposerAgentId';
 import { useWindowControls } from '../hooks/useWindowControls';
 import { ProductLogo } from '../ui/ProductLogo';
+import { resolveTheme } from '../lib/resolvedTheme';
 import { useSettingsNavigationStore } from '../stores/settingsNavigationStore';
 import { WorkbenchUtilities } from './WorkbenchUtilities';
 import { resolveActiveChrome } from './theme/applyChromeTheme';
@@ -27,7 +28,6 @@ import { WorkbenchShell } from './WorkbenchShell';
 import { AppProviders } from './AppProviders';
 import { NotificationToast } from './NotificationToast';
 import { CommandPaletteController } from './CommandPaletteController';
-import type { ResolvedTheme } from '@shared/types/settings';
 
 const SettingsModal = lazy(() =>
   import('../features/settings/SettingsModal').then((module) => ({ default: module.SettingsModal })),
@@ -74,7 +74,7 @@ const WorkbenchApp: React.FC = () => {
   const settings = useAppSettingsStore((state) => state.settings);
   const systemTheme = useAppSettingsStore((state) => state.systemTheme);
 
-  const resolvedTheme: ResolvedTheme = settings.appearance.theme === 'system' ? systemTheme : settings.appearance.theme;
+  const resolvedTheme = resolveTheme(settings.appearance.theme, systemTheme);
   const nickname = settings.profile.nickname || t('sidebar.userName');
   const avatarPath = settings.profile.avatarPath;
 

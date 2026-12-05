@@ -15,13 +15,18 @@ const RECORD_UNREADABLE: ReadonlySet<string> = new Set([
   'INVESTIGATION_INVARIANT_VIOLATION',
 ]);
 
+/** Whether a failure belongs to one record (gone, changed or no longer valid) rather than to the whole store. */
+export function isRecordUnreadable(error: unknown): error is InvestigationError {
+  return error instanceof InvestigationError && RECORD_UNREADABLE.has(error.code);
+}
+
 /** A related record a reader names, or nothing when it is gone or no longer passes its own checks. */
 export function readableRecord<T>(read: () => T | null): T[] {
   try {
     const record = read();
     return record ? [record] : [];
   } catch (error) {
-    if (error instanceof InvestigationError && RECORD_UNREADABLE.has(error.code)) return [];
+    if (isRecordUnreadable(error)) return [];
     throw error;
   }
 }

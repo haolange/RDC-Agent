@@ -2,10 +2,10 @@ import { useI18n } from '../../i18n';
 import { formatScaled, scaleUnitLabel, valueScale } from '../../lib/valueFormat';
 import { ImageCompare } from '../../ui/ImageCompare';
 import { BarChart } from '../../ui/charts/BarChart';
+import { usePresentationImage } from '../presentation/usePresentationImage';
 import { EvidenceImages } from './EvidenceImages';
 import { ExperimentPhaseStrip } from './ExperimentPhaseStrip';
 import { experimentImageSet, experimentProgress, measurementChart } from './experimentFigureModel';
-import { useFigureImage } from './useFigureImage';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 import type { ExperimentFigure, ExperimentMeasurement, FigureImage } from '@shared/types/investigationFigures';
 
@@ -23,10 +23,10 @@ function ExperimentCompare({
   restored?: FigureImage;
 }) {
   const { t } = useI18n();
-  const beforeSide = useFigureImage(sessionId, before, t('investigationReader.phase.baseline'));
-  const afterSide = useFigureImage(sessionId, after, t('investigationReader.phase.variant'));
-  const diffSide = useFigureImage(sessionId, diff, t('app.imageCompare.diff'));
-  const restoredSide = useFigureImage(sessionId, restored, t('investigationReader.phase.restored'));
+  const beforeSide = usePresentationImage(sessionId, before, t('investigationReader.phase.baseline'));
+  const afterSide = usePresentationImage(sessionId, after, t('investigationReader.phase.variant'));
+  const diffSide = usePresentationImage(sessionId, diff, t('app.imageCompare.diff'));
+  const restoredSide = usePresentationImage(sessionId, restored, t('investigationReader.phase.restored'));
   return (
     <ImageCompare
       title={t('investigationReader.compareTitle')}

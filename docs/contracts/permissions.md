@@ -111,7 +111,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - 同产品 API、异传输：桌面 `preload → IPC` 与 Browser QA `BrowserAppBridge → HTTP/SSE` 共用 `src/shared/renderer-api` 的唯一 `ElectronAPI` 工厂、channel manifest 与 main handler registry；不是第二套 UI 或第二套能力面。
 - Authoritative entry uses the complete http://127.0.0.1:<port>/qa?qaBootstrap=... URL printed by the launcher. It consumes a one-time bootstrap, mints an HttpOnly `rdcBridgeToken-<port>` cookie (`SameSite=Strict`, and `Secure` for HTTPS), and redirects to clean `/app` on the same bridge origin. In `browser-dev`, Vite is reverse-proxied through the bridge (including HMR WebSocket). The bridge accepts no bearer credentials from URL queries.
 - **鉴权**（`requireBridgeAuth`）：programmatic clients may use an explicit Bearer header（允许无 Origin）。Browser navigation 与同源 fetch 使用当前端口对应的 HttpOnly Cookie。事件流固定为 `POST /events`。Cookie 认证的 `/invoke`、`/events`、`/api/*` 要求 `Origin` 精确等于 bridge origin。缺少或无效凭证返回 **401 JSON**（`Content-Type: application/json`）。
-- Channel capability（`src/shared/renderer-api/channels.ts` 的 `RENDERER_INVOKE_CHANNEL_TABLE` + `pnpm run check:browser-capability`）：通道表每行同时声明 invoke channel 名与 capability，`RendererInvokeChannel` 由表派生，每个 invoke channel 恰好一类 — `read`/`mutation` 默认允许；`high-impact` 需 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1`；`desktop-only`（window chrome 等）永拒。
+- Channel capability（`src/shared/renderer-api/channels.ts` 的 `RENDERER_INVOKE_CHANNEL_TABLE` + `pnpm run check:browser-capability`）：通道表每行同时声明 invoke channel 名与 capability，`RendererInvokeChannel` 由表派生，每个 invoke channel 恰好一类 — `read`/`mutation` 默认允许；`high-impact` 需 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1`；`desktop-only`（window chrome、打印 PDF、窗口截图等桌面窗口能力）永拒。
   - 未知 channel 运行时 fail-closed。
   - `dialog:*` / `app:copyText` / `app:openPath` 属 mutation（Browser QA 加项目/选文件需要）。
   - `app:readClipboardText` 属 `read`，只在可编辑右键菜单判定粘贴 disabled 时读取一次。
@@ -172,7 +172,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - Project MCP trust fingerprint 与 hook 同构：descriptor + 声明文件 realpath + PATH 解析后的 executable identity + 参数所指文件的 bytes（相对参数按项目真实路径解析）。任一变化 → `needsRetrust`；`assertConnectAllowed` 在连接时重新计算，不信任设置快照。记录存于 `mcp-trust.json`，形状不符读作无信任。
 - MCP 连接池按 `realpath(projectRoot) + projectId + descriptorHash` 分组；失败缓存指数退避（retryable→permanent）；orphan process quarantine 至 supervised.exit。Transport 仅 `stdio` / `streamable-http`；`sse` → `MCP_TRANSPORT_UNSUPPORTED`。
 - Settings 提供显式 trust 面板；Browser 与 Desktop 均通过相同 `rdc-runtime:trustMcp` handler 和主进程 trust 校验。信任对话框列出定义文件、连接方式、完整命令与参数、连接地址和传入的环境变量名（不显示变量值），用户看到的就是将要运行的东西。
-- **路径归属**：`rdc-runtime:*` 收到的 `projectRoot` 必须是已登记的项目根，否则以 `PROJECT_ROOT_UNKNOWN` 拒绝，主进程不在任意目录下读取、建脚手架或授予信任。需要文件路径的写出与导入由主进程自己弹对话框取得：`knowledge:export` 与 `investigation:exportDeveloperReport` 弹保存对话框，`rdc-runtime:import` 弹打开对话框（按资源类型过滤扩展名），renderer 只提出请求，不提供路径；取消时返回 `null`。
+- **路径归属**：`rdc-runtime:*` 收到的 `projectRoot` 必须是已登记的项目根，否则以 `PROJECT_ROOT_UNKNOWN` 拒绝，主进程不在任意目录下读取、建脚手架或授予信任。需要文件路径的写出与导入由主进程自己弹对话框取得：`knowledge:export`、`investigation:exportDeveloperReport` 与 `investigation:exportVisualReportPdf` 弹保存对话框，`rdc-runtime:import` 弹打开对话框（按资源类型过滤扩展名），renderer 只提出请求，不提供路径；取消时返回 `null`。
 
 ## Shell 分析
 

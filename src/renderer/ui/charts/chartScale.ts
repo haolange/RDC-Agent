@@ -17,15 +17,20 @@ export function niceStep(span: number, count: number): number {
 }
 
 /**
- * A zero-based linear scale for magnitudes: the domain always holds zero (bars grow from one baseline) and widens to
- * round ticks, about `tickCount` of them.
+ * A linear scale widened to round ticks, about `tickCount` of them. A magnitude scale holds zero, so bars and lines
+ * grow from one baseline; a scale of positions (a timeline's start and end offsets) spans only the values.
  */
-export function linearScale(values: readonly number[], range: readonly [number, number], tickCount = 4): LinearScale {
-  const low = Math.min(0, ...values);
-  const high = Math.max(0, ...values);
+export function linearScale(
+  values: readonly number[],
+  range: readonly [number, number],
+  tickCount = 4,
+  zero: 'include' | 'span' = 'include',
+): LinearScale {
+  const low = zero === 'include' ? Math.min(0, ...values) : Math.min(...values);
+  const high = zero === 'include' ? Math.max(0, ...values) : Math.max(...values);
   const step = niceStep(high - low || 1, tickCount);
   const domainLow = Math.floor(low / step) * step;
-  const domainHigh = Math.ceil(high / step) * step || step;
+  const domainHigh = Math.max(Math.ceil(high / step) * step, domainLow + step);
   const ticks: number[] = [];
   for (let tick = domainLow; tick <= domainHigh + step / 2; tick += step) ticks.push(Number(tick.toPrecision(12)));
   const [rangeStart, rangeEnd] = range;

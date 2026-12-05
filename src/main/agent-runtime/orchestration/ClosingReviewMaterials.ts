@@ -231,8 +231,9 @@ export async function readClosingWorkIndex(
 
 /**
  * The key a verdict is reused under. It holds the declared disposition and every fact that can change whether
- * stopping is right: record versions (except reports, whose rewording changes nothing), signed native receipts, every
- * evidential result of this turn, Task and execution states, permission, capture and host-verified conditions.
+ * stopping is right: record versions (except reports and visual reports, whose wording and layout change nothing),
+ * signed native receipts, every evidential result of this turn, Task and execution states, permission, capture and
+ * host-verified conditions.
  * The declaration's wording is not part of it, and neither is the tool-call count: `turn_complete` does not move that
  * count, any unrelated call would, and background settlement or a permission change would not.
  */
@@ -240,7 +241,7 @@ export function closingWorkKey(index: ClosingWorkIndex, disposition: TurnComplet
   return stableDigest({
     disposition,
     records: index.facts.versions
-      .filter((version) => version.kind !== 'report')
+      .filter((version) => version.kind !== 'report' && version.kind !== 'visual_report')
       .map((version) => [version.artifactId, version.status, version.contentHash])
       .sort(),
     receipts: index.receipts,

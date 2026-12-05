@@ -534,7 +534,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 `rdc.investigation` 只存在于垂直 Session Artifact，由 `InvestigationArtifactService` 管理。
 
-- **记录类型**：`WorldState`、`EvidenceRecord`、`ClaimRecord`（Hypothesis 是 `claimKind`，Decision 内嵌）、`ExperimentRecord`、`ChallengeRecord`、`MissionCheckpoint`、`InvestigationArtifactManifest`。
+- **记录类型**：`WorldState`、`EvidenceRecord`、`EvidencePack`、`ClaimRecord`（Hypothesis 是 `claimKind`，Decision 内嵌）、`ClaimSet`、`ExperimentRecord`、`ChallengeRecord`、`MissionCheckpoint`、`InvestigationReport`、`VisualReport`、`InvestigationArtifactManifest`。
 - **身份与校验**：记录有稳定 id（`claimId` / `experimentId` / `challengeId` / `artifactId`）；`kind` 经闭集 Registry 解析到 `recordType + schema`，且正文通过校验。
 - **访问**：模型经四个 deferred 工具访问：`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`。记录只写 session-owned Session Artifact；Artifacts 卡只投影该 namespace。仓库只用脱敏 fixture。
 - **机器判定的系统不变量**：`S-CTX-01` / `S-STATE-01` / `S-CLAIM-01` / `S-EVIDENCE-01` / `S-CAUSAL-01` / `S-RDC-01`。认识论偏序为 `unknown < inferred < derived < observed`；Confidence 与 Verification 分离。
@@ -546,6 +546,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 - **领域边界**：Analyzer `claimKind` 不越 Observed / Reconstructed / Authoring 层；Optimizer 无 rollback 的 mutate 不得关闭。
 - **事务**：record / manifest / index / supersede / stale-propagation 经 journal / temp-set / commit marker / atomic replace 同一事务；启动恢复只见完整旧版或完整新版；损坏/部分事务显式 `degraded`，不伪装 empty。
 - **读取**：renderer 读取正文的唯一通道是 `investigation:read`；投影携带完整 `contentHash`。图像经 `conversation:resolveMedia` 带记录登记的 `expectedHash` 读取，字节已变则返回 `MEDIA_HASH_MISMATCH`，界面显示「证据不可读」。
+- **视觉报告（`visual_report` / `VisualReport`）**：一版 ready 报告的版式，记录里只有绑定，没有数值。数字绑定闭包内已收口实验的测量（五份回执已验签、某相某统计量，可按 Draw 与 counter 收窄，派生只一层：差、比、百分比变化）或证据引用的工具结果（结果 JSON 文本加 RFC 6901 指针）；表格与图表行同样取自证据指针；图像须是闭包内实验或证据登记过的图，按 hash 绑定。`src/main/investigation/visualReport/` 是唯一的解析器：写入模式一次报全所有失败路径（`path: reason`）并把解析出的值逐行回显给模型，读取模式逐块解析，失败的块标「不可读」而其余照常。被引工具结果字节已变时整份视觉报告不可读（`S-CTX-01`）；证据被新版本取代只让引用它的块不可读。读取另算 `reportCurrent`：绑定的报告版本是否仍是会话当前版本。
 - **写入时的图像证据**：新写入的 Experiment 的 `visualValidation.before / after / diff` 必须是本会话被某份工具回执列出的图像 URI（`experimentVisualValidation.ts`，与 `assertExecutionEvidence` 同在写入事务里）；读取不过这道检查，旧记录照常可读。
 - **方法与 Hook**：Agent 在 `.agent.md` 声明的默认 Skill 随准备实际预装，其他方法按需加载。三条 Mission 方法与 `skeptic-review` / `report-composition` / `execution-orchestrator` / `debugger-coordinator` / `investigation-planning` Skill 对接宿主领域校验与 Delegation Capsule 纪律；默认不再附带内置子进程 Hook（用户或项目仍可声明自定义 Hook）。
 - **完成合同**：见裁决 L。
@@ -700,9 +701,11 @@ Session 五卡：
 - **Context** 只含被冻结 Prompt 段或成功 tool result 证明的具体任务资源。
 - **Capture** 在 session 中始终可见：诚实空态或 owner-session 操作面，保留 scoped `.rdc` 选择、Replay Device、open / close / 单一实际 EID 回放轨道 / refresh；技术标识只经「复制诊断信息」离开界面。
 
-Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；不接受 URI / 绝对路径 / generic artifact。界面在工作台唯一的调查记录阅读面板里显示它。
+Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；视觉报告另带逐块解析好的 `visualReport`，报告则带绑定恰为这一版的最新 ready 视觉报告；不接受 URI / 绝对路径 / generic artifact。界面在工作台唯一的调查记录阅读面板里显示它：报告分「审阅」与「视觉报告」两页，聊天结果卡有视觉报告时显示它的开头块。
 
 报告的技术报告导出走 IPC `investigation:exportDeveloperReport({ sessionId, artifactId, expectedHash })`：分类 `high-impact`；同一所有权门；只接受报告（其他种类 `INVESTIGATION_EXPORT_KIND_MISMATCH`）。`src/main/reports/developerReport/` 从该版报告的解引用闭包、`figures`、相关 WorldState、针对闭包的质疑、该 Mission 最新的 checkpoint、冻结计划正文与会话 Task 收集输入，纯函数 `composeDeveloperReport` 生成 `report.md`（章节标题跟随界面语言，`reportContract` 四段原样写入，没有来源的章节写「未记录」，字节已变的图写「图像不可读」），按 hash 核验过的图放 `assets/`，fflate 打包；先生成再由主进程弹保存对话框，`writeFileAtomic` 一次写入，取消返回 `null`。
+
+视觉报告导出 PDF 走 IPC `investigation:exportVisualReportPdf({ sessionId, artifactId, expectedHash })`：分类 `desktop-only`；同一所有权门；只接受视觉报告。renderer 在工作台把它按页宽另排一份打印面、切到浅色主题并等字体、图片与图示就绪后调用，主进程 `printToPDF` 当前页面（打印样式只显示打印面，A4），再弹保存对话框，`writeFileAtomic` 写入，取消返回 `null`；无论成败 renderer 都恢复主题与布局。单块「复制为图片」走 `app:copyRegionImage({ x, y, width, height })`：分类 `desktop-only`，整数矩形，主进程 `capturePage` 后写入剪贴板；块须完整位于窗口内。Browser QA 拒绝这两条通道，界面也不显示这两个动作。
 
 main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组装 `RightPanelViewModel`；renderer 只消费投影，不从全局 capture、工作目录扫描或 tool catalog 重建各卡。`RdcCliInvokerService` 的 catalog summary 不进入右栏。
 

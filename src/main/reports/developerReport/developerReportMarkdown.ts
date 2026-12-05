@@ -1,4 +1,5 @@
 import type { MeasurementUnit } from '@shared/types/investigationFigures';
+import type { ResolvedValue } from '@shared/types/presentationBlocks';
 
 /** One table cell: pipes escaped, line breaks kept as `<br>` so a cell stays on its row. */
 function cell(value: string): string {
@@ -53,6 +54,29 @@ export function measured(value: number | null, unit: MeasurementUnit): string {
   if (unit === 'seconds') return `${decimal(value * 1000, 3)} ms`;
   if (unit === 'microseconds') return `${decimal(value, 2)} µs`;
   return decimal(value, 2);
+}
+
+const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'] as const;
+
+/** A resolved value in the format its block declares; a percent is a fraction, bytes step in powers of 1024. */
+export function formatted({ value, format }: ResolvedValue): string {
+  switch (format) {
+    case 'percent':
+      return `${decimal(value * 100, 1)}%`;
+    case 'milliseconds':
+      return `${decimal(value, 3)} ms`;
+    case 'microseconds':
+      return `${decimal(value, 2)} µs`;
+    case 'seconds':
+      return `${decimal(value, 4)} s`;
+    case 'bytes': {
+      const power = Math.min(BYTE_UNITS.length - 1, Math.max(0, Math.floor(Math.log2(Math.abs(value) || 1) / 10)));
+      return `${decimal(value / 1024 ** power, power ? 1 : 0)} ${BYTE_UNITS[power]}`;
+    }
+    case 'count':
+    case 'number':
+      return decimal(value, 4);
+  }
 }
 
 /** Variant against baseline as a signed percentage; none when either is missing or the baseline is zero. */

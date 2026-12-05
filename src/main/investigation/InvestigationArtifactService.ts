@@ -19,6 +19,7 @@ import { formatInvestigationContentHash } from './investigationHash';
 import { readCompleteInvestigationArtifact } from './investigationArtifactRead';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
 import { assertVisualValidationReceipted } from './experimentVisualValidation';
+import { assertVisualReportWrite } from './visualReport/visualReportWriteCheck';
 import { InvestigationError, isInvestigationStoreDegraded, toInvestigationError } from './investigationErrors';
 import {
   collectStalePropagation,
@@ -80,6 +81,7 @@ import {
   type InvestigationWriteInput,
   type InvestigationWriteResult,
 } from './investigationArtifactWrite';
+import type { VisualReportEchoLine, VisualReportRecord } from '@shared/types/investigationVisualReport';
 
 export type { InvestigationIndexDocument, InvestigationIndexEntry } from './investigationRecordKeys';
 export type {
@@ -157,6 +159,10 @@ export class InvestigationArtifactService {
         if (experiment) this.assertExecutionEvidence(sessionId, experiment);
       }
     }
+    const echo =
+      kindEntry.kind === 'visual_report'
+        ? this.visualReportEcho(sessionId, parsed as VisualReportRecord, input, lookup)
+        : undefined;
     const artifactId = input.artifactId?.trim() || generateEventId('invart');
     const supersedes = input.supersedes?.trim() || undefined;
     this.assertUniqueIds(sessionId, {
@@ -254,7 +260,37 @@ export class InvestigationArtifactService {
       role: 'index',
     });
     this.commitMutations(sessionId, mutations);
-    return { manifest, contentUri, contentHash: manifest.contentHash, record: parsed, supersededArtifactId };
+    return {
+      manifest,
+      contentUri,
+      contentHash: manifest.contentHash,
+      record: parsed,
+      supersededArtifactId,
+      ...(echo ? { echo } : {}),
+    };
+  }
+
+  /** Checks a visual report write inside the session lock and returns what its bindings resolved to. */
+  private visualReportEcho(
+    sessionId: string,
+    record: VisualReportRecord,
+    input: InvestigationWriteInput,
+    lookup: InvestigationLookup,
+  ): VisualReportEchoLine[] {
+    return assertVisualReportWrite(
+      {
+        sessionId,
+        sources: {
+          resolver: this.resolver,
+          receipts: this.receiptStore,
+          currentEvidence: () => this.currentEvidence(sessionId),
+        },
+        lookup,
+        findEntry: (artifactId) => this.findIndexEntry(sessionId, artifactId),
+        readReport: (entry) => this.recordReader(sessionId).readRecordBodyOf(entry, 'InvestigationReport'),
+      },
+      { record, status: input.status ?? 'draft', sourceRefs: input.sourceRefs ?? [] },
+    );
   }
 
   readRecord(sessionId: string | null | undefined, artifactId: string, expectedHash?: string): InvestigationReadResult {

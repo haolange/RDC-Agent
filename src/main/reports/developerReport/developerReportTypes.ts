@@ -1,4 +1,5 @@
 import type { InvestigationFigures } from '@shared/types/investigationFigures';
+import type { VisualReportView } from '@shared/types/investigationVisualReport';
 import type {
   ChallengeRecord,
   InvestigationArtifactManifest,
@@ -47,6 +48,8 @@ export interface DeveloperReportInput {
   report: { manifest: InvestigationArtifactManifest; record: InvestigationReport; contentHash: string };
   resolved: ResolvedInvestigationReport;
   figures: InvestigationFigures;
+  /** The latest ready visual report laid out on this exact report version, resolved as the reader draws it. */
+  visualReport: VisualReportView | null;
   /** The world states the closure's records name, each once, in first-named order. */
   worldStates: WorldState[];
   /** Named world states that no longer resolve or verify. */

@@ -103,6 +103,12 @@ const ENGLISH = {
   claim: 'Claim',
   method: 'Method',
 
+  figures: 'Figures',
+  figuresSource: 'Laid out in the visual report “{title}”; every value below is resolved from the records.',
+  schematic: 'schematic',
+  blockUnreadable: 'Block {path} no longer resolves: {reason}',
+  end: 'End',
+
   index: 'Artifact index',
   artifact: 'Artifact',
   hash: 'Hash',
@@ -224,6 +230,12 @@ const CHINESE: Record<DeveloperReportTextKey, string> = {
   missionOptimizer: '测量与收益',
   claim: '论断',
   method: '方法',
+
+  figures: '图示',
+  figuresSource: '取自视觉报告「{title}」；以下每个数值都由记录解析得出。',
+  schematic: '示意图',
+  blockUnreadable: '块 {path} 已无法解析：{reason}',
+  end: '结束',
 
   index: '记录索引',
   artifact: '制品',

@@ -3,6 +3,7 @@ import { InlineError } from '../../ui/InlineError';
 import { EvidenceImages } from './EvidenceImages';
 import { ExperimentFigureView } from './ExperimentFigure';
 import { ReportReviewPage } from './ReportReviewPage';
+import { VisualReportPage } from './VisualReportPage';
 import type {
   EvidencePack,
   EvidenceRecord,
@@ -40,8 +41,9 @@ function EvidenceFigures({
 }
 
 /**
- * A verified record as the reader shows it: a report as its review page, an experiment with its receipts and figure,
- * evidence with the images it cites, and any other record as its own statement.
+ * A verified record as the reader shows it: a report as its review page, a visual report as its laid-out page, an
+ * experiment with its receipts and figure, evidence with the images it cites, and any other record as its own
+ * statement.
  */
 export function InvestigationRecordBody({
   sessionId,
@@ -61,6 +63,12 @@ export function InvestigationRecordBody({
           resolved={result.resolvedReport}
           figures={figures}
         />
+      ) : (
+        <InlineError>{t('app.error.loadFailed')}</InlineError>
+      );
+    case 'visual_report':
+      return result.visualReport ? (
+        <VisualReportPage sessionId={sessionId} view={result.visualReport} />
       ) : (
         <InlineError>{t('app.error.loadFailed')}</InlineError>
       );

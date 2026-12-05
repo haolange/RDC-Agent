@@ -32,6 +32,8 @@ export const zhApp = {
   'app.chart.hideData': '收起数据',
   'app.chart.series': '序列',
   'app.chart.sample': '第 {index} 次',
+  'app.chart.start': '开始',
+  'app.chart.end': '结束',
   'app.error.actionFailed': '这一步没有完成，可以重试。',
   'app.error.loadFailed': '暂时读不到，稍后重试。',
   'app.error.saveFailed': '没有保存成功，修改仍保留。',

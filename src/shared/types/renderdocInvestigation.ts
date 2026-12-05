@@ -1,4 +1,5 @@
 import type { InvestigationFigures } from './investigationFigures';
+import type { VisualReportRecord, VisualReportView } from './investigationVisualReport';
 
 /**
  * Vertical Session Artifact schema for RenderDoc investigation.
@@ -100,6 +101,7 @@ export const INVESTIGATION_ARTIFACT_KINDS = [
   'challenge',
   'checkpoint',
   'report',
+  'visual_report',
 ] as const;
 export type InvestigationArtifactKind = (typeof INVESTIGATION_ARTIFACT_KINDS)[number];
 
@@ -116,6 +118,7 @@ export const INVESTIGATION_RECORD_TYPES = [
   'ChallengeRecord',
   'MissionCheckpoint',
   'InvestigationReport',
+  'VisualReport',
 ] as const;
 export type InvestigationRecordType = (typeof INVESTIGATION_RECORD_TYPES)[number];
 
@@ -420,7 +423,8 @@ export type InvestigationRecord =
   | ExperimentRecord
   | ChallengeRecord
   | MissionCheckpoint
-  | InvestigationReport;
+  | InvestigationReport
+  | VisualReportRecord;
 
 export function bareInvestigationHash(value: string): string {
   return value
@@ -460,6 +464,11 @@ export interface InvestigationReadIpcResult {
   resolvedReport?: ResolvedInvestigationReport;
   /** Images, receipt phases and measured values main derived for a report, Experiment, Evidence or EvidencePack. */
   figures?: InvestigationFigures;
+  /**
+   * The visual report drawn from this record: a visual report's own blocks, or for a report the latest ready visual
+   * report bound to exactly this version.
+   */
+  visualReport?: VisualReportView;
   contentHash?: string;
 }
 

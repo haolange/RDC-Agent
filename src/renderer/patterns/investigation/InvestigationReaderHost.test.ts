@@ -167,3 +167,46 @@ it('exports a report version as a technical report and names the saved file abov
     'investigationReader.exported:Hair.zip',
   );
 });
+
+it('reads a report on its visual report page, a block whose evidence moved on marked unreadable', async () => {
+  const report = experimentRead().manifest!;
+  data.read.mockResolvedValue({
+    ok: true,
+    status: 'ready',
+    contentHash: hash,
+    manifest: { ...report, kind: 'report', recordType: 'InvestigationReport', title: 'Hair' },
+    record: { title: 'Hair', mission: 'debugger', summary: '', claimIds: [], evidenceIds: [], experimentIds: [] },
+    resolvedReport: { claims: [], experiments: [], evidence: [], missing: { claims: 0, experiments: 0, evidence: 0 } },
+    figures: { experiments: [], evidence: [] },
+    visualReport: {
+      artifactId: 'visual-1',
+      contentHash: `sha256:${'c'.repeat(64)}`,
+      title: 'Hair, laid out',
+      mission: 'debugger',
+      report: { artifactId: 'exp-artifact', expectedHash: hash },
+      reportCurrent: false,
+      lead: [],
+      sections: [
+        {
+          heading: 'Cause',
+          blocks: [{ path: 'sections/0/blocks/0', view: { type: 'unreadable', reason: 'ev-1 was superseded' } }],
+        },
+      ],
+    },
+  } satisfies InvestigationReadIpcResult);
+  await render('session');
+  await act(async () => host.querySelector<HTMLButtonElement>('.opener')!.click());
+  expect(reader()!.querySelector('[data-testid="visual-report"]')).toBeNull();
+
+  const visualTab = [...reader()!.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+    (tab) => tab.textContent === 'investigationReader.page.visual',
+  )!;
+  await act(async () => visualTab.click());
+  const page = reader()!.querySelector('[data-testid="visual-report"]')!;
+  expect(page.textContent).toContain('investigationReader.visual.superseded');
+  expect(page.querySelector('[data-block-path="sections/0/blocks/0"]')!.textContent).toContain(
+    'presentation.unreadable',
+  );
+  // The technical reason never shows on the page; only "copy details" carries it.
+  expect(page.textContent).not.toContain('ev-1 was superseded');
+});

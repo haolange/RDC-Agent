@@ -33,7 +33,7 @@ export function InvestigationReaderHost({ children }: { children: ReactNode }) {
       {children}
       {request ? (
         <InvestigationReaderSheet
-          key={`${request.sessionId}|${request.artifactId}|${request.contentHash}`}
+          key={`${request.sessionId}|${request.artifactId}|${request.contentHash}|${request.page ?? 'review'}`}
           open={readerOpen}
           request={request}
           onClose={close}

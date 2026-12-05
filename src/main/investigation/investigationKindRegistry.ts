@@ -20,6 +20,7 @@ export const INVESTIGATION_KIND_REGISTRY: readonly InvestigationKindRegistryEntr
   { kind: 'challenge', recordType: 'ChallengeRecord', schema: 'rdc.investigation.ChallengeRecord' },
   { kind: 'checkpoint', recordType: 'MissionCheckpoint', schema: 'rdc.investigation.MissionCheckpoint' },
   { kind: 'report', recordType: 'InvestigationReport', schema: 'rdc.investigation.InvestigationReport' },
+  { kind: 'visual_report', recordType: 'VisualReport', schema: 'rdc.investigation.VisualReport' },
 ] as const;
 
 const KIND_BY_ID = new Map<string, InvestigationKindRegistryEntry>(

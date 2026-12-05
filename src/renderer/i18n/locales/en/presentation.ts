@@ -1,0 +1,15 @@
+export const enPresentation = {
+  'presentation.copyImage': 'Copy as image',
+  'presentation.copied': 'Copied as an image',
+  'presentation.copyFailed': "Couldn't copy this block.",
+  'presentation.copyTooTall': 'Taller than the window, so it cannot be copied as one image.',
+  'presentation.unreadable': 'Evidence unreadable',
+  'presentation.schematic': 'Schematic',
+  'presentation.category': 'Category',
+  'presentation.phase.baseline': 'Baseline',
+  'presentation.phase.variant': 'Variant',
+  'presentation.phase.restored': 'Restored',
+  'presentation.compare': '{before} → {after}',
+  'presentation.before': 'Before',
+  'presentation.after': 'After',
+} as const;

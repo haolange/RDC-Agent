@@ -193,6 +193,10 @@ export interface ElectronAPI {
     copyText: (text: string) => Promise<{
       success: boolean;
     }>;
+    /** A rectangle of this window's page, in CSS pixels, to the clipboard as an image. Desktop only. */
+    copyRegionImage: (rect: { x: number; y: number; width: number; height: number }) => Promise<{
+      success: boolean;
+    }>;
     readClipboardText: () => Promise<{
       success: boolean;
       text: string;
@@ -312,6 +316,8 @@ export interface ElectronAPI {
     read: (request: InvestigationReadRequest) => Promise<InvestigationReadIpcResult>;
     /** Writes the report version's technical report zip where the person picks in main's dialog; null when declined. */
     exportDeveloperReport: (request: InvestigationReadRequest) => Promise<{ path: string } | null>;
+    /** Prints this window's visual report surface to PDF, then asks where to save it; null when cancelled. */
+    exportVisualReportPdf: (request: InvestigationReadRequest) => Promise<{ path: string } | null>;
   };
 
   plan: {

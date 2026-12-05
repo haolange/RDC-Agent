@@ -38,6 +38,8 @@ import {
   type WorldState,
 } from '@shared/types/renderdocInvestigation';
 import { isCausalOrCounterfactualClaim } from './investigationInvariants';
+import { VisualReportSchema } from './visualReport/visualReportSchema';
+import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
 
 const nonEmpty = z.string().trim().min(1);
 const hashValue = z.string().trim().min(16);
@@ -466,6 +468,7 @@ export interface InvestigationRecordByType {
   ChallengeRecord: ChallengeRecord;
   MissionCheckpoint: MissionCheckpoint;
   InvestigationReport: InvestigationReport;
+  VisualReport: VisualReportRecord;
 }
 
 const RECORD_SCHEMAS: { [Type in InvestigationRecordType]: ZodType<InvestigationRecordByType[Type]> } = {
@@ -478,6 +481,7 @@ const RECORD_SCHEMAS: { [Type in InvestigationRecordType]: ZodType<Investigation
   ChallengeRecord: ChallengeRecordSchema,
   MissionCheckpoint: MissionCheckpointSchema,
   InvestigationReport: InvestigationReportSchema,
+  VisualReport: VisualReportSchema,
 };
 
 /** The schema exposed to callers for one investigation record type. */

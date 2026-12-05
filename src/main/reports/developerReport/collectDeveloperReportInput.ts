@@ -2,6 +2,7 @@ import { AppError } from '@shared/errors/appError';
 import { splitPlanAppendix } from '@shared/utils/planAppendix';
 import { figuresOf, type FigureSources } from '../../investigation/figures/investigationFigures';
 import { readableRecord, resolveReport } from '../../investigation/reportResolution';
+import { boundVisualReportView } from '../../investigation/visualReport/visualReportRead';
 import type { InvestigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import type { InvestigationIndexEntry } from '../../investigation/investigationRecordKeys';
 import type { InvestigationLookup } from '../../investigation/investigationInvariants';
@@ -174,12 +175,19 @@ export async function collectDeveloperReportRecords(
   const record = read.record as InvestigationReport;
   const lookup = service.createLookup(sessionId);
   const resolved = resolveReport(lookup, record);
-  const figures = figuresOf(
-    { ...sources.figures, currentEvidence: () => service.currentEvidence(sessionId) },
-    sessionId,
-    resolved,
-  );
+  const figureSources = { ...sources.figures, currentEvidence: () => service.currentEvidence(sessionId) };
+  const figures = figuresOf(figureSources, sessionId, resolved);
   const entries = service.listForProjection(sessionId).artifacts;
+  const visualReport = boundVisualReportView(
+    {
+      sessionId,
+      sources: figureSources,
+      lookup,
+      entries,
+      readRecord: (id, hash) => service.readRecord(sessionId, id, hash),
+    },
+    { artifactId, contentHash: read.contentHash },
+  );
   const latest = latestCheckpoint(service, sessionId, entries, record.mission);
   const checkpoint = latest?.checkpoint ?? null;
   const { worldStates, missingWorldStates } = closureWorldStates(lookup, resolved, checkpoint);
@@ -216,6 +224,7 @@ export async function collectDeveloperReportRecords(
     report: { manifest: read.manifest, record, contentHash: read.contentHash },
     resolved,
     figures,
+    visualReport: visualReport ?? null,
     worldStates,
     missingWorldStates,
     challenges,

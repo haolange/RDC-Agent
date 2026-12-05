@@ -12,6 +12,7 @@ import { Composer } from '../features/composer/Composer';
 import { useDynStyle } from '../lib/useDynStyle';
 import { isDockedResizeHandleVisible, ResizeHandle } from '../shell/ResizeHandle';
 import { useI18n } from '../i18n';
+import { VisualReportPrintHost } from './print/VisualReportPrintHost';
 import { WorkbenchPanelDrawer } from './WorkbenchPanelDrawer';
 import { SidebarFooter } from './SidebarFooter';
 import type { ComposerController } from '../features/composer/useComposer';
@@ -144,88 +145,90 @@ export function WorkbenchShell({
         <DocumentReaderHost>
           {/* Outside the document reader, which has no Composer to send from, and around the record reader. */}
           <VisualReportRequestContext.Provider value={composer.visualReportRequest}>
-            <InvestigationReaderHost>
-              <div
-                ref={appBodyRef}
-                className={`app-body ${isResizing ? 'is-resizing' : ''} ${isLeftDrawerMode ? 'has-left-drawer' : ''}${columnsAnimating ? ' is-animating-columns' : ''}`}
-                {...shellDynStyle}
-                onTransitionEnd={(event) => {
-                  if (event.target === event.currentTarget && event.propertyName === 'grid-template-columns')
-                    onColumnsSettled();
-                }}
-              >
-                <aside
-                  className={`app-sidebar-left ${effectiveLeftCollapsed ? 'collapsed' : ''}`}
-                  data-testid="app-sidebar-left"
+            <VisualReportPrintHost>
+              <InvestigationReaderHost>
+                <div
+                  ref={appBodyRef}
+                  className={`app-body ${isResizing ? 'is-resizing' : ''} ${isLeftDrawerMode ? 'has-left-drawer' : ''}${columnsAnimating ? ' is-animating-columns' : ''}`}
+                  {...shellDynStyle}
+                  onTransitionEnd={(event) => {
+                    if (event.target === event.currentTarget && event.propertyName === 'grid-template-columns')
+                      onColumnsSettled();
+                  }}
                 >
-                  {!isLeftDrawerMode ? sidebarContent : null}
-                </aside>
+                  <aside
+                    className={`app-sidebar-left ${effectiveLeftCollapsed ? 'collapsed' : ''}`}
+                    data-testid="app-sidebar-left"
+                  >
+                    {!isLeftDrawerMode ? sidebarContent : null}
+                  </aside>
 
-                {showLeftResizeHandle ? (
-                  <ResizeHandle side="left" onDragStart={onStartDrag('left', resolvedWidths.left)} />
-                ) : (
-                  <div aria-hidden="true" />
-                )}
-
-                <main ref={workArea} className={`app-main ${isTerminalOpen ? 'terminal-open' : ''}`}>
-                  <div className="main-content">
-                    <div className="main-page-shell">{mainPage}</div>
-                  </div>
-                  {showMainPromptBar && (
-                    <div className="main-input-bar">
-                      <Composer composer={composer} shellRef={setComposerShell} />
-                    </div>
+                  {showLeftResizeHandle ? (
+                    <ResizeHandle side="left" onDragStart={onStartDrag('left', resolvedWidths.left)} />
+                  ) : (
+                    <div aria-hidden="true" />
                   )}
-                  <TerminalDrawer />
-                </main>
 
-                {showDockedRightRail && (
-                  <>
-                    {showRightResizeHandle ? (
-                      <ResizeHandle side="right" onDragStart={onStartDrag('right', resolvedWidths.right)} />
-                    ) : (
-                      <div aria-hidden="true" />
-                    )}
-
-                    <aside
-                      className={`app-sidebar-right ${effectiveRightCollapsed ? 'collapsed' : ''}`}
-                      data-testid="app-sidebar-right"
-                    >
-                      <div
-                        className={`right-panel-body ${effectiveRightCollapsed ? 'collapsed' : ''}`}
-                        data-testid="right-rail-scroll"
-                      >
-                        <RightRail />
+                  <main ref={workArea} className={`app-main ${isTerminalOpen ? 'terminal-open' : ''}`}>
+                    <div className="main-content">
+                      <div className="main-page-shell">{mainPage}</div>
+                    </div>
+                    {showMainPromptBar && (
+                      <div className="main-input-bar">
+                        <Composer composer={composer} shellRef={setComposerShell} />
                       </div>
-                    </aside>
-                  </>
-                )}
-                {isLeftDrawerMode ? (
-                  <WorkbenchPanelDrawer
-                    data-testid="left-navigation-drawer"
-                    keepMounted
-                    side="left"
-                    title={t('sidebar.projects')}
-                    closeLabel={t('app.closePanel')}
-                    open={isLeftDrawerOpen}
-                    onClose={onCloseLeftDrawer}
-                  >
-                    {sidebarContent}
-                  </WorkbenchPanelDrawer>
-                ) : null}
-                {isRightRailVisible && isRightRailDrawerMode ? (
-                  <WorkbenchPanelDrawer
-                    data-testid="right-rail-drawer"
-                    title={t('app.inspector')}
-                    closeLabel={t('app.closePanel')}
-                    open={isRightRailDrawerOpen}
-                    onClose={onCloseRightRailDrawer}
-                  >
-                    <RightRail />
-                  </WorkbenchPanelDrawer>
-                ) : null}
-              </div>
-            </InvestigationReaderHost>
+                    )}
+                    <TerminalDrawer />
+                  </main>
+
+                  {showDockedRightRail && (
+                    <>
+                      {showRightResizeHandle ? (
+                        <ResizeHandle side="right" onDragStart={onStartDrag('right', resolvedWidths.right)} />
+                      ) : (
+                        <div aria-hidden="true" />
+                      )}
+
+                      <aside
+                        className={`app-sidebar-right ${effectiveRightCollapsed ? 'collapsed' : ''}`}
+                        data-testid="app-sidebar-right"
+                      >
+                        <div
+                          className={`right-panel-body ${effectiveRightCollapsed ? 'collapsed' : ''}`}
+                          data-testid="right-rail-scroll"
+                        >
+                          <RightRail />
+                        </div>
+                      </aside>
+                    </>
+                  )}
+                  {isLeftDrawerMode ? (
+                    <WorkbenchPanelDrawer
+                      data-testid="left-navigation-drawer"
+                      keepMounted
+                      side="left"
+                      title={t('sidebar.projects')}
+                      closeLabel={t('app.closePanel')}
+                      open={isLeftDrawerOpen}
+                      onClose={onCloseLeftDrawer}
+                    >
+                      {sidebarContent}
+                    </WorkbenchPanelDrawer>
+                  ) : null}
+                  {isRightRailVisible && isRightRailDrawerMode ? (
+                    <WorkbenchPanelDrawer
+                      data-testid="right-rail-drawer"
+                      title={t('app.inspector')}
+                      closeLabel={t('app.closePanel')}
+                      open={isRightRailDrawerOpen}
+                      onClose={onCloseRightRailDrawer}
+                    >
+                      <RightRail />
+                    </WorkbenchPanelDrawer>
+                  ) : null}
+                </div>
+              </InvestigationReaderHost>
+            </VisualReportPrintHost>
           </VisualReportRequestContext.Provider>
         </DocumentReaderHost>
       </PlanReaderHost>

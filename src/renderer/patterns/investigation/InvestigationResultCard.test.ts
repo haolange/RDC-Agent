@@ -4,8 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MarkdownSourceProvider } from '../Markdown/markdownSources';
 import { MessageMarkdown } from '../Markdown/MessageMarkdown';
+import { useWorkflowStore } from '../../stores/workflowStore';
 import { InvestigationReaderContext, type InvestigationReaderRequest } from './investigationReaderContext';
 import { VisualReportRequestContext, type VisualReportRequest } from './visualReportRequestContext';
+import type { SessionTracePresentation } from '@shared/types/trace';
 import type { ClaimRecord, InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
 
 const data = vi.hoisted(() => ({ read: vi.fn() }));
@@ -174,4 +176,55 @@ it('offers the visual report only where a Composer can send it, and not to a Mis
   await render(`[Report](${REPORT})`, { request: { unavailable: 'planning', send: vi.fn() } });
   expect(buttonNamed('investigationReader.card.generateVisualReport')!.disabled).toBe(true);
   expect(document.body.textContent).toContain('investigationReader.card.generateNeedsGeneral');
+});
+
+it('reads the card again once the session lists a new visual report, keeping the old card until it has', async () => {
+  data.read.mockResolvedValue(reportRead);
+  await render(`[Report](${REPORT})`);
+  expect(document.querySelector('.investigation-result-card-headline')).not.toBeNull();
+
+  // An earlier test may have read this version already; the card cache outlives a test's mount.
+  const readsBefore = data.read.mock.calls.length;
+  let resolve: (result: InvestigationReadIpcResult) => void = () => undefined;
+  data.read.mockReturnValue(new Promise((done) => (resolve = done)));
+  const row = { artifactId: 'visual-1', kind: 'visual_report', contentHash: hashOf('c') };
+  await act(async () =>
+    useWorkflowStore.setState({
+      tracePresentation: {
+        sessionId: 'session-a',
+        rightPanel: { artifacts: { rows: [row], totalCount: 1, storeDegraded: false } },
+      } as unknown as SessionTracePresentation,
+    }),
+  );
+  expect(data.read).toHaveBeenCalledTimes(readsBefore + 1);
+  expect(document.querySelector('.investigation-result-card-headline')).not.toBeNull();
+
+  const visualReport = {
+    artifactId: 'visual-1',
+    contentHash: hashOf('c'),
+    title: 'Shadow cascades, laid out',
+    mission: 'optimizer' as const,
+    report: { artifactId: 'report-1', expectedHash: hashOf('a') },
+    reportCurrent: true,
+    lead: [
+      {
+        path: 'lead/0',
+        view: {
+          type: 'metric' as const,
+          label: 'Median frame time',
+          value: { value: 0.016, format: 'seconds' as const },
+          compareTo: { value: 0.021, format: 'seconds' as const },
+        },
+      },
+    ],
+    sections: [],
+  };
+  await act(async () => resolve({ ...reportRead, visualReport }));
+  const card = document.querySelector('[data-testid="investigation-result-card"]')!;
+  expect(card.querySelector('.investigation-result-card-lead')?.textContent).toContain('Median frame time');
+  expect(card.querySelector('.investigation-result-card-headline')).toBeNull();
+
+  await act(async () => buttonNamed('investigationReader.card.openVisualReport')!.click());
+  expect(opened).toEqual([expect.objectContaining({ artifactId: 'report-1', page: 'visual' })]);
+  act(() => useWorkflowStore.setState({ tracePresentation: null }));
 });

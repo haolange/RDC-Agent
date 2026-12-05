@@ -1,4 +1,9 @@
 import { useState, type ReactNode, type RefObject } from 'react';
+import {
+  investigationRecordLink,
+  type InvestigationReadIpcResult,
+  type InvestigationReport,
+} from '@shared/types/renderdocInvestigation';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { errorDetail } from '../../lib/errorDetail';
@@ -10,14 +15,22 @@ import { IconButton } from '../../ui/IconButton';
 import { InlineError } from '../../ui/InlineError';
 import { ReadingSheet } from '../../ui/ReadingSheet';
 import { Skeleton } from '../../ui/Skeleton';
+import { Tabs } from '../../ui/Tabs';
 import { CopyDiagnosticsMenu } from '../CopyDiagnostics';
-import { DeveloperReportExportStatus, exportHasStatus } from './DeveloperReportExportStatus';
+import {
+  DEVELOPER_REPORT_EXPORT,
+  FileExportStatus,
+  VISUAL_REPORT_PDF_EXPORT,
+  exportHasStatus,
+} from './FileExportStatus';
 import { InvestigationRecordBody } from './InvestigationRecordBody';
 import { readerDiagnosticFacts, type ReaderStatus } from './readerDiagnostics';
-import { useDeveloperReportExport } from './useDeveloperReportExport';
+import { useDeveloperReportExport, useFileExport, type FileExport } from './useFileExport';
+import { useVisualReportPrint } from './visualReportPrintContext';
+import { VisualReportEmpty, VisualReportPage } from './VisualReportPage';
 import type { InvestigationReaderRequest } from './investigationReaderContext';
 import type { Translator } from '../../i18n/messages';
-import type { InvestigationReadIpcResult, InvestigationReport } from '@shared/types/renderdocInvestigation';
+import type { VisualReportView } from '@shared/types/investigationVisualReport';
 import './InvestigationReader.css';
 
 type ReadyResult = Required<Pick<InvestigationReadIpcResult, 'manifest' | 'record'>> & InvestigationReadIpcResult;
@@ -41,10 +54,100 @@ function statusLine(t: Translator, status: ReaderStatus, degraded: boolean, erro
   return undefined;
 }
 
+type ReaderPage = 'review' | 'visual';
+
+/** A report's two pages: the review of its claims and evidence, and its visual report or the way to ask for one. */
+function ReportPages({
+  sessionId,
+  result,
+  page,
+  onPage,
+}: {
+  sessionId: string;
+  result: ReadyResult;
+  page: ReaderPage;
+  onPage: (page: ReaderPage) => void;
+}) {
+  const { t } = useI18n();
+  const { manifest, visualReport } = result;
+  const href = investigationRecordLink(manifest.contentRef, result.contentHash || manifest.contentHash);
+  return (
+    <Tabs
+      className="investigation-reader-pages"
+      label={t('investigationReader.pages')}
+      tabs={[
+        { id: 'review', label: t('investigationReader.page.review') },
+        { id: 'visual', label: t('investigationReader.page.visual') },
+      ]}
+      value={page}
+      onChange={(id) => onPage(id === 'visual' ? 'visual' : 'review')}
+    >
+      {page === 'review' ? (
+        <InvestigationRecordBody sessionId={sessionId} result={result} />
+      ) : visualReport ? (
+        <VisualReportPage sessionId={sessionId} view={visualReport} />
+      ) : (
+        <VisualReportEmpty sessionId={sessionId} report={{ title: manifest.title, href }} />
+      )}
+    </Tabs>
+  );
+}
+
+/** The PDF export of the visual report on screen, where the window can print. */
+function useVisualReportPdf(sessionId: string, view: VisualReportView | undefined) {
+  const print = useVisualReportPrint();
+  return useFileExport(
+    view ? [sessionId, view.artifactId, view.contentHash].join('|') : null,
+    print && view ? () => print(sessionId, view) : null,
+  );
+}
+
+/** The record as main read it, and what the opener knew while it loads. */
+function useReaderRecord({ sessionId, artifactId, contentHash, known = {} }: InvestigationReaderRequest) {
+  const api = useElectronApi();
+  const read = useAsyncValue(JSON.stringify([sessionId, artifactId, contentHash]), () =>
+    readInvestigationArtifact(api, { sessionId, artifactId, expectedHash: contentHash }),
+  );
+  const result: InvestigationReadIpcResult | null =
+    read.status === 'ready'
+      ? read.value
+      : read.status === 'error'
+        ? { ok: false, status: 'error', error: errorDetail(read.error) }
+        : null;
+  const status: ReaderStatus = result ? result.status : 'loading';
+  return { result, status, manifest: result?.manifest, kind: result?.manifest?.kind ?? known.kind };
+}
+
+/** One export as a header icon button; nothing while the record offers no such export. */
+function ExportAction({
+  exporter,
+  label,
+  icon,
+}: {
+  exporter: FileExport;
+  label: string;
+  icon: 'printer' | 'download';
+}) {
+  if (!exporter.available) return null;
+  return (
+    <IconButton
+      size="sm"
+      label={label}
+      data-tooltip={label}
+      disabled={exporter.busy}
+      aria-busy={exporter.busy}
+      onClick={() => void exporter.run()}
+    >
+      <Icon name={icon} size={14} />
+    </IconButton>
+  );
+}
+
 /**
  * One investigation record in the reading sheet: its title, version state and content, a failed integrity check stated
- * loudly above the body, and the header's expand toggle, technical report export (reports only) and copy-diagnostics
- * action. Escape leaves the expanded size before it closes the sheet.
+ * loudly above the body, and the header's expand toggle, exports and copy-diagnostics action. A report reads on two
+ * pages, its review and its visual report; the visual report on screen exports as a PDF, a report as a technical
+ * report zip. Escape leaves the expanded size before it closes the sheet.
  */
 export function InvestigationReaderSheet({
   open,
@@ -60,32 +163,23 @@ export function InvestigationReaderSheet({
   fallbackFocusRef?: RefObject<HTMLElement>;
 }) {
   const { t } = useI18n();
-  const api = useElectronApi();
   const [expanded, setExpanded] = useState(false);
   const { sessionId, artifactId, contentHash, known = {} } = request;
-  const read = useAsyncValue(JSON.stringify([sessionId, artifactId, contentHash]), () =>
-    readInvestigationArtifact(api, { sessionId, artifactId, expectedHash: contentHash }),
-  );
-  const result: InvestigationReadIpcResult | null =
-    read.status === 'ready'
-      ? read.value
-      : read.status === 'error'
-        ? { ok: false, status: 'error', error: errorDetail(read.error) }
-        : null;
-  const status: ReaderStatus = result ? result.status : 'loading';
-  const manifest = result?.manifest;
-  const kind = manifest?.kind ?? known.kind;
-  const title =
-    manifest?.title ||
-    known.title ||
-    t(kind ? (`control.rightRail.artifacts.kind.${kind}` as TranslationKey) : 'investigationReader.title');
+  // The host remounts the sheet for each record and page asked for, so the opener's page is only the first one.
+  const [page, setPage] = useState<ReaderPage>(request.page ?? 'review');
+  const { result, status, manifest, kind } = useReaderRecord(request);
+  const kindLabel = kind ? t(`control.rightRail.artifacts.kind.${kind}` as TranslationKey) : undefined;
+  const title = manifest?.title || known.title || kindLabel || t('investigationReader.title');
   const versionStatus = manifest?.status ?? known.status;
   const report =
     isReadable(result) && result.manifest.kind === 'report' ? (result.record as InvestigationReport) : null;
   const exporter = useDeveloperReportExport(
     report ? { sessionId, artifactId, expectedHash: result?.contentHash || contentHash } : null,
   );
+  const shownVisual = kind === 'visual_report' || (report && page === 'visual') ? result?.visualReport : undefined;
+  const pdf = useVisualReportPdf(sessionId, shownVisual);
   const recordStatus = statusLine(t, status, Boolean(known.degraded), result?.error);
+  const exportStatus = exportHasStatus(exporter) || exportHasStatus(pdf);
   const facts = readerDiagnosticFacts(
     {
       artifactId,
@@ -102,7 +196,7 @@ export function InvestigationReaderSheet({
     <ReadingSheet
       open={open}
       title={title}
-      meta={kind ? t(`control.rightRail.artifacts.kind.${kind}` as TranslationKey) : undefined}
+      meta={kindLabel}
       closeLabel={t('investigationReader.close')}
       onClose={onClose}
       onExited={onExited}
@@ -113,18 +207,8 @@ export function InvestigationReaderSheet({
       className="investigation-reader"
       actions={
         <>
-          {exporter.available ? (
-            <IconButton
-              size="sm"
-              label={t('investigationReader.exportDeveloperReport')}
-              data-tooltip={t('investigationReader.exportDeveloperReport')}
-              disabled={exporter.busy}
-              aria-busy={exporter.busy}
-              onClick={() => void exporter.run()}
-            >
-              <Icon name="download" size={14} />
-            </IconButton>
-          ) : null}
+          <ExportAction exporter={pdf} label={t('investigationReader.visual.exportPdf')} icon="printer" />
+          <ExportAction exporter={exporter} label={t('investigationReader.exportDeveloperReport')} icon="download" />
           <IconButton
             size="sm"
             label={t(expanded ? 'investigationReader.collapse' : 'investigationReader.expand')}
@@ -138,10 +222,11 @@ export function InvestigationReaderSheet({
         </>
       }
       status={
-        recordStatus || exportHasStatus(exporter) ? (
+        recordStatus || exportStatus ? (
           <>
             {recordStatus}
-            <DeveloperReportExportStatus exporter={exporter} />
+            <FileExportStatus exporter={exporter} messages={DEVELOPER_REPORT_EXPORT} />
+            <FileExportStatus exporter={pdf} messages={VISUAL_REPORT_PDF_EXPORT} />
           </>
         ) : undefined
       }
@@ -159,7 +244,11 @@ export function InvestigationReaderSheet({
             <Skeleton count={4} />
           </span>
         ) : null}
-        {isReadable(result) ? <InvestigationRecordBody sessionId={sessionId} result={result} /> : null}
+        {isReadable(result) && report ? (
+          <ReportPages sessionId={sessionId} result={result} page={page} onPage={setPage} />
+        ) : isReadable(result) ? (
+          <InvestigationRecordBody sessionId={sessionId} result={result} />
+        ) : null}
       </div>
     </ReadingSheet>
   );

@@ -26,6 +26,7 @@ export function createAppShellApi(transport: RendererApiTransport): AppShellApi 
     getAvatarDataUrl: (avatarPath) => transport.invoke('app:getAvatarDataUrl', avatarPath),
     openPath: (targetPath) => transport.invoke('app:openPath', targetPath),
     copyText: (text) => transport.invoke('app:copyText', text),
+    copyRegionImage: (rect) => transport.invoke('app:copyRegionImage', rect),
     readClipboardText: () => transport.invoke('app:readClipboardText'),
     getCrashFiles: () => transport.invoke('app:getCrashFiles'),
     clearCrashFiles: () => transport.invoke('app:clearCrashFiles'),
@@ -99,6 +100,7 @@ export function createInvestigationApi(transport: RendererApiTransport): Investi
     read: (request) => transport.invoke('investigation:read', request),
     list: (request) => transport.invoke('investigation:list', request),
     exportDeveloperReport: (request) => transport.invoke('investigation:exportDeveloperReport', request),
+    exportVisualReportPdf: (request) => transport.invoke('investigation:exportVisualReportPdf', request),
   };
 }
 

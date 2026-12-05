@@ -3,7 +3,15 @@ import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessio
 import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
 import { figuresForRecord } from './figures/investigationFigures';
 import { resolveReport } from './reportResolution';
-import type { InvestigationReadIpcResult, InvestigationReport } from '@shared/types/renderdocInvestigation';
+import { boundVisualReportView, visualReportView, type VisualReportReadContext } from './visualReport/visualReportRead';
+import type { VisualReportRecord, VisualReportView } from '@shared/types/investigationVisualReport';
+import type {
+  InvestigationReadIpcResult,
+  InvestigationReport,
+  InvestigationRecord,
+  InvestigationArtifactManifest,
+} from '@shared/types/renderdocInvestigation';
+import type { FigureSources } from './figures/investigationFigures';
 
 export interface RendererReadDeps {
   service: InvestigationArtifactService;
@@ -34,17 +42,13 @@ export function readInvestigationForRenderer(
     result.manifest.kind === 'report'
       ? resolveReport(service.createLookup(sessionId), result.record as InvestigationReport)
       : undefined;
-  const figures = figuresForRecord(
-    {
-      resolver: deps.resolver,
-      receipts: deps.receipts,
-      currentEvidence: () => service.currentEvidence(sessionId),
-    },
-    sessionId,
-    result.manifest.kind,
-    result.record,
-    resolvedReport,
-  );
+  const sources: FigureSources = {
+    resolver: deps.resolver,
+    receipts: deps.receipts,
+    currentEvidence: () => service.currentEvidence(sessionId),
+  };
+  const figures = figuresForRecord(sources, sessionId, result.manifest.kind, result.record, resolvedReport);
+  const visualReport = visualReportFor(deps, sources, sessionId, result);
   return {
     ok: true,
     status: 'ready',
@@ -53,5 +57,29 @@ export function readInvestigationForRenderer(
     contentHash: result.contentHash,
     ...(resolvedReport ? { resolvedReport } : {}),
     ...(figures ? { figures } : {}),
+    ...(visualReport ? { visualReport } : {}),
   };
+}
+
+/** A visual report's own view, or the latest ready one laid out on this exact report version. */
+function visualReportFor(
+  deps: RendererReadDeps,
+  sources: FigureSources,
+  sessionId: string,
+  result: { manifest: InvestigationArtifactManifest; record: InvestigationRecord; contentHash: string },
+): VisualReportView | undefined {
+  const { kind, artifactId } = result.manifest;
+  if (kind !== 'report' && kind !== 'visual_report') return undefined;
+  const { service } = deps;
+  const context: VisualReportReadContext = {
+    sessionId,
+    sources,
+    lookup: service.createLookup(sessionId),
+    entries: service.listForProjection(sessionId).artifacts,
+    readRecord: (id, expectedHash) => service.readRecord(sessionId, id, expectedHash),
+  };
+  const artifact = { artifactId, contentHash: result.contentHash };
+  return kind === 'report'
+    ? boundVisualReportView(context, artifact)
+    : visualReportView(context, artifact, result.record as VisualReportRecord);
 }

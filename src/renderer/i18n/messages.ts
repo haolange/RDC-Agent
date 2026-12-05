@@ -16,6 +16,7 @@ import { enKnowledgeCenter } from './locales/en/knowledgeCenter';
 import { enLanguage } from './locales/en/language';
 import { enMemory } from './locales/en/memory';
 import { enMode } from './locales/en/mode';
+import { enPresentation } from './locales/en/presentation';
 import { enProjectCapture } from './locales/en/projectCapture';
 import { enSettings } from './locales/en/settings';
 import { enSidebar } from './locales/en/sidebar';
@@ -38,6 +39,7 @@ import { zhKnowledgeCenter } from './locales/zh-CN/knowledgeCenter';
 import { zhLanguage } from './locales/zh-CN/language';
 import { zhMemory } from './locales/zh-CN/memory';
 import { zhMode } from './locales/zh-CN/mode';
+import { zhPresentation } from './locales/zh-CN/presentation';
 import { zhProjectCapture } from './locales/zh-CN/projectCapture';
 import { zhSettings } from './locales/zh-CN/settings';
 import { zhSidebar } from './locales/zh-CN/sidebar';
@@ -65,6 +67,7 @@ export const englishTranslations = {
   ...enLanguage,
   ...enMemory,
   ...enMode,
+  ...enPresentation,
   ...enProjectCapture,
   ...enSettings,
   ...enSidebar,
@@ -93,6 +96,7 @@ export const chineseTranslations: Record<TranslationKey, string> = {
   ...zhLanguage,
   ...zhMemory,
   ...zhMode,
+  ...zhPresentation,
   ...zhProjectCapture,
   ...zhSettings,
   ...zhSidebar,

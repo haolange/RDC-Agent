@@ -18,45 +18,63 @@
 }
 
 /* Marks wear the series hue; every word stays in the text inks. */
-.ui-chart-bar.is-tone-baseline,
-.ui-chart-swatch.is-tone-baseline {
+.ui-chart .is-tone-baseline {
   --ui-chart-tone: var(--token-dataviz-baseline);
 }
-.ui-chart-bar.is-tone-variant,
-.ui-chart-swatch.is-tone-variant {
+.ui-chart .is-tone-variant {
   --ui-chart-tone: var(--token-dataviz-variant);
 }
-.ui-chart-bar.is-tone-restored,
-.ui-chart-swatch.is-tone-restored {
+.ui-chart .is-tone-restored {
   --ui-chart-tone: var(--token-dataviz-restored);
 }
-.ui-chart-bar.is-tone-series-1,
-.ui-chart-swatch.is-tone-series-1 {
+.ui-chart .is-tone-series-1 {
   --ui-chart-tone: var(--token-dataviz-series-1);
 }
-.ui-chart-bar.is-tone-series-2,
-.ui-chart-swatch.is-tone-series-2 {
+.ui-chart .is-tone-series-2 {
   --ui-chart-tone: var(--token-dataviz-series-2);
 }
-.ui-chart-bar.is-tone-series-3,
-.ui-chart-swatch.is-tone-series-3 {
+.ui-chart .is-tone-series-3 {
   --ui-chart-tone: var(--token-dataviz-series-3);
 }
-.ui-chart-bar.is-tone-series-4,
-.ui-chart-swatch.is-tone-series-4 {
+.ui-chart .is-tone-series-4 {
   --ui-chart-tone: var(--token-dataviz-series-4);
 }
-.ui-chart-bar.is-tone-series-5,
-.ui-chart-swatch.is-tone-series-5 {
+.ui-chart .is-tone-series-5 {
   --ui-chart-tone: var(--token-dataviz-series-5);
 }
-.ui-chart-bar.is-tone-series-6,
-.ui-chart-swatch.is-tone-series-6 {
+.ui-chart .is-tone-series-6 {
   --ui-chart-tone: var(--token-dataviz-series-6);
 }
 
-.ui-chart-bar {
+.ui-chart-bar,
+.ui-chart-span {
   fill: var(--ui-chart-tone);
+}
+
+.ui-chart-line {
+  fill: none;
+  stroke: var(--ui-chart-tone);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* A 2px surface ring keeps a marker legible where lines cross. */
+.ui-chart-marker {
+  fill: var(--ui-chart-tone);
+  stroke: var(--token-bg-panel);
+  stroke-width: 2;
+}
+
+.ui-chart-crosshair {
+  stroke: var(--token-dataviz-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  opacity: 0;
+}
+
+.ui-chart-column:hover .ui-chart-crosshair {
+  opacity: 1;
 }
 
 .ui-chart-grid {

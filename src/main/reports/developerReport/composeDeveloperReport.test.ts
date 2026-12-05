@@ -87,6 +87,7 @@ const input: DeveloperReportInput = {
     ],
     evidence: [],
   },
+  visualReport: null,
   worldStates: [],
   missingWorldStates: 0,
   challenges: [],
@@ -116,4 +117,66 @@ it('writes figures from the records, marks what no longer verifies and states ev
   expect(chapter('任务时间线')).toBe('任务记录读取失败。\n');
   for (const title of ['结论', '证据说明', '验证覆盖', '局限', '输入与环境', '证据', '论断', '质疑'])
     expect(chapter(title).trim()).toBe('未记录');
+});
+
+it('lays out the visual report as Markdown: resolved values, chart data as a table, the diagram as a schematic', () => {
+  const { markdown } = composeDeveloperReport({
+    ...input,
+    language: 'en',
+    visualReport: {
+      artifactId: 'visual-1',
+      contentHash: hashOf('d'),
+      title: 'Cascades',
+      mission: 'optimizer',
+      report: { artifactId: 'report-1', expectedHash: hashOf('c') },
+      reportCurrent: true,
+      lead: [
+        {
+          path: 'lead/0',
+          view: {
+            type: 'metric',
+            label: 'Median frame',
+            value: { value: 16.4, format: 'milliseconds' },
+            compareTo: { value: 21.25, format: 'milliseconds' },
+          },
+        },
+      ],
+      sections: [
+        {
+          heading: 'Draws',
+          blocks: [
+            {
+              path: 'sections/0/blocks/0',
+              view: {
+                type: 'chart',
+                title: 'Draw cost',
+                chart: {
+                  kind: 'bar',
+                  format: 'microseconds',
+                  categories: ['Draw 12'],
+                  series: [
+                    { id: 'baseline', label: '', role: 'baseline', values: [4] },
+                    { id: 'variant', label: '', role: 'variant', values: [null] },
+                  ],
+                },
+              },
+            },
+            { path: 'sections/0/blocks/1', view: { type: 'diagram', title: 'Passes', mermaid: 'graph LR; A-->B' } },
+            {
+              path: 'sections/0/blocks/2',
+              view: { type: 'unreadable', reason: 'evidence ev-1 is not part of the report' },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const figures = markdown.split('## Figures\n\n')[1]!.split('\n## ')[0]!;
+  expect(figures).toContain('- **Median frame**: 21.25 ms → 16.4 ms');
+  expect(figures).toContain('### Draws');
+  expect(figures).toContain('|  | Baseline | Variant |\n| --- | --- | --- |\n| Draw 12 | 4 µs | — |');
+  expect(figures).toContain('**Passes** (schematic)\n\n```mermaid\ngraph LR; A-->B\n```');
+  expect(figures).toContain(
+    '*Block `sections/0/blocks/2` no longer resolves: evidence ev-1 is not part of the report*',
+  );
 });

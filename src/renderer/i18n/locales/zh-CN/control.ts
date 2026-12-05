@@ -40,6 +40,7 @@ export const zhControl = {
   'control.rightRail.artifacts.kind.challenge': '质疑',
   'control.rightRail.artifacts.kind.checkpoint': '检查点',
   'control.rightRail.artifacts.kind.report': '报告',
+  'control.rightRail.artifacts.kind.visual_report': '视觉报告',
   'control.rightRail.artifacts.status.draft': '草稿',
   'control.rightRail.artifacts.status.ready': '就绪',
   'control.rightRail.artifacts.status.stale': '已过期',

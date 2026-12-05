@@ -42,6 +42,7 @@ export const enControl = {
   'control.rightRail.artifacts.kind.challenge': 'Challenge',
   'control.rightRail.artifacts.kind.checkpoint': 'Checkpoint',
   'control.rightRail.artifacts.kind.report': 'Report',
+  'control.rightRail.artifacts.kind.visual_report': 'Visual report',
   'control.rightRail.artifacts.status.draft': 'Draft',
   'control.rightRail.artifacts.status.ready': 'Ready',
   'control.rightRail.artifacts.status.stale': 'Stale',

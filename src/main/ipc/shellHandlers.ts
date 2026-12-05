@@ -12,6 +12,7 @@ import { samePath } from '../platform/paths';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
 import {
+  AppCopyRegionImageArgsSchema,
   AppCopyTextArgsSchema,
   AppGetAvatarDataUrlArgsSchema,
   AppOpenPathArgsSchema,
@@ -218,6 +219,17 @@ function appChannels(): IpcChannelTable {
         maxBytes: 2 * 1024 * 1024,
       });
       clipboard.writeText(text);
+      return { success: true };
+    },
+    // One block as the person sees it: main captures the sender's own page, so no pixels pass through the renderer.
+    'app:copyRegionImage': async (event, ...rawArgs: unknown[]) => {
+      const [rect] = parseIpcArgs(AppCopyRegionImageArgsSchema, rawArgs, {
+        label: 'app:copyRegionImage',
+        maxBytes: 1024,
+      });
+      const image = await event.sender.capturePage(rect);
+      if (image.isEmpty()) return { success: false };
+      clipboard.writeImage(image);
       return { success: true };
     },
     'app:readClipboardText': async (_event, ...rawArgs: unknown[]) => {

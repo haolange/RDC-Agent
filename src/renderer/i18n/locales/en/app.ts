@@ -34,6 +34,8 @@ export const enApp = {
   'app.chart.hideData': 'Hide data',
   'app.chart.series': 'Series',
   'app.chart.sample': 'Sample {index}',
+  'app.chart.start': 'Start',
+  'app.chart.end': 'End',
   'app.error.actionFailed': "That didn't go through. Try again.",
   'app.error.loadFailed': "Couldn't load this. Try again shortly.",
   'app.error.saveFailed': "Couldn't save. Your changes are kept.",

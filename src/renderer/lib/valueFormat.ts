@@ -1,9 +1,7 @@
+import { TIME_FORMATS, type ValueFormat } from '@shared/types/presentationBlocks';
 import type { AppLanguage } from '@shared/types/settings';
 
-/** The units a recorded value can carry; time units rescale to the readable unit of the values shown together. */
-export type ValueUnit = 'seconds' | 'microseconds' | 'count';
-
-type DisplayUnit = 'second' | 'millisecond' | 'microsecond';
+type DisplayUnit = 'second' | 'millisecond' | 'microsecond' | 'percent' | 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte';
 
 /** One display unit shared by every value of a figure, so a chart's ticks, labels and table read alike. */
 export interface ValueScale {
@@ -12,7 +10,13 @@ export interface ValueScale {
   factor: number;
 }
 
-const SECONDS_PER_UNIT: Record<Exclude<ValueUnit, 'count'>, number> = { seconds: 1, microseconds: 1e-6 };
+const SECONDS_PER_UNIT: Readonly<Record<string, number>> = { seconds: 1, milliseconds: 1e-3, microseconds: 1e-6 };
+
+const BYTE_STEPS: ReadonlyArray<readonly [DisplayUnit, number]> = [
+  ['gigabyte', 1e9],
+  ['megabyte', 1e6],
+  ['kilobyte', 1e3],
+];
 
 const formatters = new Map<string, Intl.NumberFormat>();
 function formatter(language: AppLanguage, options: Intl.NumberFormatOptions): Intl.NumberFormat {
@@ -24,14 +28,27 @@ function formatter(language: AppLanguage, options: Intl.NumberFormatOptions): In
   return created;
 }
 
-/** The display unit that reads best for the largest of `values`: seconds, then milliseconds, then microseconds. */
-export function valueScale(unit: ValueUnit, values: readonly number[]): ValueScale {
-  if (unit === 'count') return { display: null, factor: 1 };
-  const toSeconds = SECONDS_PER_UNIT[unit];
-  const largest = values.reduce((max, value) => Math.max(max, Math.abs(value) * toSeconds), 0);
-  if (largest >= 1) return { display: 'second', factor: toSeconds };
-  if (largest >= 1e-3) return { display: 'millisecond', factor: toSeconds * 1e3 };
-  return { display: 'microsecond', factor: toSeconds * 1e6 };
+const largestOf = (values: readonly number[]) => values.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+
+/**
+ * The display unit that reads best for the largest of `values`: a time in seconds, milliseconds or microseconds, a
+ * fraction as a percentage, bytes in decimal steps; a count or bare number keeps no unit.
+ */
+export function valueScale(format: ValueFormat, values: readonly number[]): ValueScale {
+  if (TIME_FORMATS.has(format)) {
+    const toSeconds = SECONDS_PER_UNIT[format]!;
+    const largest = largestOf(values) * toSeconds;
+    if (largest >= 1) return { display: 'second', factor: toSeconds };
+    if (largest >= 1e-3) return { display: 'millisecond', factor: toSeconds * 1e3 };
+    return { display: 'microsecond', factor: toSeconds * 1e6 };
+  }
+  if (format === 'percent') return { display: 'percent', factor: 100 };
+  if (format === 'bytes') {
+    const largest = largestOf(values);
+    const step = BYTE_STEPS.find(([, size]) => largest >= size);
+    return step ? { display: step[0], factor: 1 / step[1] } : { display: 'byte', factor: 1 };
+  }
+  return { display: null, factor: 1 };
 }
 
 const fractionDigits = (scaled: number, display: DisplayUnit | null): number => {
@@ -77,8 +94,8 @@ export function scaleUnitLabel(language: AppLanguage, scale: ValueScale): string
 }
 
 /** One value on its own, in the display unit that reads best for it. */
-export function formatValue(language: AppLanguage, value: number, unit: ValueUnit): string {
-  return formatScaled(language, value, valueScale(unit, [value]));
+export function formatValue(language: AppLanguage, value: number, format: ValueFormat): string {
+  return formatScaled(language, value, valueScale(format, [value]));
 }
 
 /** A relative change from `from` to `to` as a signed percentage, or null when `from` is zero. */

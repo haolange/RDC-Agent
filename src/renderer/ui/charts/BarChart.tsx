@@ -1,8 +1,5 @@
-import { useState } from 'react';
 import { cn } from '../../lib/cn';
-import { useUiLabels } from '../../lib/useUiLabels';
-import { Button } from '../Button';
-import { ChartDataTable } from './ChartDataTable';
+import { ChartDataDisclosure } from './ChartDataDisclosure';
 import { ChartLegend } from './ChartLegend';
 import { barChartLayout, fitLabel, type BarMark } from './barChartLayout';
 import { useChartWidth } from './useChartWidth';
@@ -19,6 +16,8 @@ export interface BarChartProps {
   format: ChartFormatters;
   /** Draws only the first categories; the data table still lists every one. The owner sorts and says so. */
   plotLimit?: number;
+  /** Offers the numbers as a table behind "show data"; a preview whose full figure is one click away leaves it out. */
+  dataTable?: boolean;
   className?: string;
 }
 
@@ -27,9 +26,16 @@ export interface BarChartProps {
  * Thin marks, hairline grid, a legend from two series up, value labels at the tips while few bars are shown, and the
  * same numbers in a data table behind "show data".
  */
-export function BarChart({ title, categoryHeader, categories, series, format, plotLimit, className }: BarChartProps) {
-  const labels = useUiLabels().chart;
-  const [showData, setShowData] = useState(false);
+export function BarChart({
+  title,
+  categoryHeader,
+  categories,
+  series,
+  format,
+  plotLimit,
+  dataTable = true,
+  className,
+}: BarChartProps) {
   const { ref, width } = useChartWidth<HTMLDivElement>();
   const plotted = plotLimit === undefined ? categories : categories.slice(0, plotLimit);
   const layout = barChartLayout(width, plotted, series);
@@ -116,17 +122,8 @@ export function BarChart({ title, categoryHeader, categories, series, format, pl
           />
         </svg>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="ui-chart-data-toggle"
-        aria-expanded={showData}
-        onClick={() => setShowData((open) => !open)}
-      >
-        {showData ? labels.hideData : labels.showData}
-      </Button>
-      {showData && (
-        <ChartDataTable
+      {dataTable && (
+        <ChartDataDisclosure
           caption={title}
           categoryHeader={categoryHeader}
           categories={categories}

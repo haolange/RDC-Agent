@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n';
 import { ImageViewer } from '../../ui/ImageViewer';
 import { PlainButton } from '../../ui/PlainButton';
 import { Skeleton } from '../../ui/Skeleton';
-import { useFigureImage } from './useFigureImage';
+import { usePresentationImage } from '../presentation/usePresentationImage';
 import type { FigureImage } from '@shared/types/investigationFigures';
 
 interface ThumbProps {
@@ -15,7 +15,7 @@ interface ThumbProps {
 }
 
 function EvidenceThumb({ sessionId, image, label, onResolved, onOpen }: ThumbProps) {
-  const side = useFigureImage(sessionId, image, label);
+  const side = usePresentationImage(sessionId, image, label);
   useEffect(() => onResolved(image.uri, side.src), [image.uri, onResolved, side.src]);
   return (
     <li className="investigation-evidence-thumb">
