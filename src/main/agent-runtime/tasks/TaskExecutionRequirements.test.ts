@@ -55,6 +55,12 @@ const KNOWN_ARTIFACTS = new Map([[sourceArtifact.uri, sourceArtifact.hash]]);
 const sourceResult = { ...result, resultRef: sourceArtifact.uri, resultHash: sourceArtifact.hash };
 const reviewPreparation = (sessionId = 'reviewer') => ({ ...preparation(sessionId), inputArtifacts: [sourceArtifact] });
 
+/** The closing checks' first approved-Task gap, thrown as the refusal it becomes. */
+async function approvedTasksSettled(registry: TaskRegistry): Promise<void> {
+  const [first] = await registry.approvedTaskGaps();
+  if (first) throw first.error;
+}
+
 it('does not settle a review source until its exact result artifact is verifiable', async () => {
   const { registry } = await fixture(async (uri) => (uri === sourceArtifact.uri ? sourceArtifact.hash : null));
   const source = await registry.createTask('Generate findings');
@@ -330,9 +336,9 @@ it('rechecks the reviewed artifact when settling and when closing an approved go
   current = true;
   await registry.settleExecution(first.id, { expectedGeneration: 1, status: 'completed', result });
   approve([snapshotTaskRequirement((await registry.getTask(review.id))!)]);
-  await registry.assertApprovedTasksCompleted();
+  await approvedTasksSettled(registry);
   current = false;
-  await expect(registry.assertApprovedTasksCompleted()).rejects.toThrow('no longer current');
+  await expect(approvedTasksSettled(registry)).rejects.toThrow('no longer current');
 });
 
 it('reexecutes only invalidated source and review Tasks, preserving their history and budget', async () => {
@@ -404,7 +410,7 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
     status: 'completed',
     result: { ...result, resultRef: live.uri, resultHash: live.hash },
   });
-  await expect(registry.assertApprovedTasksCompleted()).rejects.toThrow('changed after review preparation');
+  await expect(approvedTasksSettled(registry)).rejects.toThrow('changed after review preparation');
   const rereview = await registry.startExecution(review.id, {
     mode: 'subagent',
     requiredSkillIds: ['analysis-method'],
@@ -413,7 +419,7 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
   expect(rereview).toMatchObject({ generation: 2, budget: { toolCalls: 3, maxToolCalls: 8 } });
   await registry.bindExecutionPreparation(rereview.id, 2, { ...preparation('reviewer-next'), inputArtifacts: [live] });
   await registry.settleExecution(rereview.id, { expectedGeneration: 2, status: 'completed', result });
-  await registry.assertApprovedTasksCompleted();
+  await approvedTasksSettled(registry);
   expect(await registry.canStart(dependent.id)).toBe(true);
   expect((await registry.getExecution(generated.id))?.result).toEqual(sourceResult);
   expect((await registry.getExecution(reviewed.id))?.independentSources?.[0]?.resultHash).toBe(sourceArtifact.hash);
@@ -465,13 +471,13 @@ it('continues a reviewed source when both its original and revised snapshots rem
     generation: 2,
     budget: { toolCalls: 4, maxToolCalls: 10, deadlineAt, startedAt: first.budget.startedAt },
   });
-  await expect(registry.assertApprovedTasksCompleted()).rejects.toThrow();
+  await expect(approvedTasksSettled(registry)).rejects.toThrow();
   await registry.settleExecution(next.id, {
     expectedGeneration: 2,
     status: 'completed',
     result: { ...result, resultRef: revised.uri, resultHash: revised.hash },
   });
-  await expect(registry.assertApprovedTasksCompleted()).rejects.toThrow('changed after review preparation');
+  await expect(approvedTasksSettled(registry)).rejects.toThrow('changed after review preparation');
   const rereview = await registry.startExecution(review.id, {
     mode: 'subagent',
     requiredSkillIds: ['analysis-method'],
@@ -481,7 +487,7 @@ it('continues a reviewed source when both its original and revised snapshots rem
     inputArtifacts: [revised],
   });
   await registry.settleExecution(rereview.id, { expectedGeneration: 2, status: 'completed', result });
-  await registry.assertApprovedTasksCompleted();
+  await approvedTasksSettled(registry);
   expect((await registry.getExecution(first.id))?.result).toEqual(sourceResult);
   expect((await registry.getExecution(reviewed.id))?.independentSources?.[0]?.resultHash).toBe(sourceArtifact.hash);
 });
@@ -533,11 +539,11 @@ it('revalidates and repairs stale review work inside a completed parent without 
   await registry.settleExecution(parentRun.id, { expectedGeneration: 1, status: 'completed', result });
   const dependent = await registry.createTask('Use investigation', { blockedBy: [parent.id] });
   approve([snapshotTaskRequirement((await registry.getTask(parent.id))!)]);
-  await registry.assertApprovedTasksCompleted();
+  await approvedTasksSettled(registry);
   expect(await registry.canStart(dependent.id)).toBe(true);
 
   live = nextArtifact;
-  await expect(registry.assertApprovedTasksCompleted()).rejects.toThrow(/current|changed/i);
+  await expect(approvedTasksSettled(registry)).rejects.toThrow(/current|changed/i);
   expect(await registry.canStart(dependent.id)).toBe(false);
   const stale = await registry.readConsistentSnapshot();
   expect(stale.tasks.find((task) => task.id === parent.id)).toMatchObject({ status: 'blocked' });
@@ -570,7 +576,7 @@ it('revalidates and repairs stale review work inside a completed parent without 
   });
   await registry.bindExecutionPreparation(rereview.id, 2, { ...preparation('reviewer-next'), inputArtifacts: [live] });
   await registry.settleExecution(rereview.id, { expectedGeneration: 2, status: 'completed', result });
-  await registry.assertApprovedTasksCompleted();
+  await approvedTasksSettled(registry);
   expect(await registry.canStart(dependent.id)).toBe(true);
   expect((await registry.readConsistentSnapshot()).tasks.find((task) => task.id === parent.id)).toMatchObject({
     status: 'completed',
@@ -597,7 +603,7 @@ it('freezes approved obligations without preventing metadata or in-scope detail 
   const other = await registry.createTask('Different work');
   const otherExecution = await registry.startExecution(other.id, { mode: 'direct' });
   await registry.settleExecution(otherExecution.id, { expectedGeneration: 1, status: 'completed', result });
-  await expect(registry.assertApprovedTasksCompleted()).rejects.toThrow(task.id);
+  await expect(approvedTasksSettled(registry)).rejects.toThrow(task.id);
   expect((await registry.getTask(task.id))?.executionRequirements).toEqual(delegated);
 });
 

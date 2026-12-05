@@ -25,7 +25,7 @@ import {
   canContinueReviewedSource,
   canContinueReviewWithNewSources,
 } from './TaskExecutionRequirements';
-import { CANCELLING_TASK_TREES, INVALID_RESULT_REFERENCE } from './TaskRegistryCore';
+import { CANCELLING_TASK_TREES, INVALID_RESULT_REFERENCE, isCompletionUnavailable } from './TaskRegistryCore';
 import { TaskExecutionLedger } from './TaskExecutionLedger';
 import {
   collectDescendants,
@@ -432,14 +432,22 @@ export class TaskRegistry extends TaskExecutionLedger {
       return changed.length;
     });
   }
-  async assertApprovedTasksCompleted(): Promise<void> {
+  /** Every approved Task that keeps the goal from completing, each with the requirement it misses. */
+  async approvedTaskGaps(): Promise<Array<{ task: TaskRecord; error: Error }>> {
+    const gaps: Array<{ task: TaskRecord; error: Error }> = [];
     for (const snapshot of (await this.store.readApprovedRequirements?.()) ?? []) {
       const task = await this.requireTask(snapshot.taskId);
-      await this.assertApprovedRequirement(task);
-      if (task.status !== 'completed')
-        throw new AppError('TASK_EXECUTION_REQUIREMENTS', `approved Task is not completed: ${task.id}`);
-      await this.assertCanComplete(task);
+      try {
+        await this.assertApprovedRequirement(task);
+        if (task.status !== 'completed')
+          throw new AppError('TASK_EXECUTION_REQUIREMENTS', `approved Task is not completed: ${task.id}`);
+        await this.assertCanComplete(task);
+      } catch (error) {
+        if (!isCompletionUnavailable(error)) throw error;
+        gaps.push({ task, error });
+      }
     }
+    return gaps;
   }
   /** Install only a user-approved, hash-bound proposal. Does not start or reset an execution. */
   async installApprovedTaskRevisions(snapshots: readonly PlanTaskRequirement[]): Promise<void> {

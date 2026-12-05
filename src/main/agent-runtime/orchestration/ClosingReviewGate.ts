@@ -23,14 +23,20 @@ import {
 } from './ClosingReviewRuntime';
 import type { ClosingReviewDetails } from '@shared/types/closingReview';
 import type { ReadyReviewRoute } from './ReviewRoutes';
+import type { CompletionGap } from './TurnCompletionChecklist';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 
 type Disposition = TurnCompletionDeclaration['disposition'];
 const REVIEWED: ReadonlySet<Disposition> = new Set(['completed', 'partial', 'blocked']);
-/** Fresh rejections after which the turn stops investigating and hands the result to the user with the plan open. */
+/**
+ * Fresh rejections asking for more investigation after which the turn stops investigating and hands the result to the
+ * user with the plan open. A first correct_disposition rejection is not counted, later ones are; ask_user never is.
+ */
 export const CLOSING_REVIEW_REJECTION_LIMIT = 3;
-/** Reviewed declarations that did not take effect, refused by the completion checks or rejected, before the same. */
-export const CLOSING_DECLARATION_REFUSAL_LIMIT = 5;
+/** How often one named completion check may stay unmet across declarations that fixed none of the named items. */
+export const CLOSING_CHECK_STALL_LIMIT = 2;
+/** Reviewed declarations in one turn: a backstop against a runaway loop, whatever each one's outcome. */
+export const CLOSING_DECLARATION_LIMIT = 12;
 
 /** What the investigator reads once the turn has paused for the user. */
 export const CLOSING_PAUSE_INSTRUCTION =
@@ -61,8 +67,15 @@ export interface ClosingReviewGate {
   noteConditionsChanged(): void;
   /** Declarations stopped taking effect too often: the turn ends with a reply that says so, the plan stays open. */
   readonly pausedForUser: boolean;
-  /** A reviewed declaration the completion checks refused; true once the turn has paused for the user. */
-  noteRefusedDeclaration(): boolean;
+  /** Why the turn paused and what the investigator writes now; meaningful once pausedForUser is true. */
+  pauseNotice(): string;
+  /** Counts one reviewed declaration toward the per-turn backstop; true when the turn has already paused. */
+  noteDeclaration(): boolean;
+  /**
+   * The completion checks refused a reviewed declaration with these items. An item named last time and still unmet,
+   * when none of the named items was fixed, counts one stall; true once the turn has paused for the user.
+   */
+  noteRefusedDeclaration(gaps: readonly CompletionGap[]): boolean;
   /** A failure the turn cannot recover from; the tool result that reported it ends the turn. */
   readonly terminalFailure: { toolCallId: string; error: AppError } | null;
 }
@@ -126,10 +139,18 @@ function verdictText(
   return `Turn completion not accepted: ${disposition}. The declaration is not in effect.\n${verdict.basis}\nNext action (${actionKindLabel[verdict.action.kind]}): ${verdict.action.instruction}${referencesLine(verdict)}${reusedLine}${budgetNote(budget)}\nDo this in the current turn, then call turn_complete again; do not write the final reply yet.`;
 }
 
-/** The verdict that pauses the turn: its basis and action, then the instruction to stop and report. */
-function pausedText(disposition: Disposition, verdict: ClosingReviewVerdict): string {
-  return `Turn completion not accepted: ${disposition}.\n${verdict.basis}\nIts last requested action (${actionKindLabel[verdict.action?.kind ?? 'investigate']}): ${verdict.action?.instruction ?? ''}${referencesLine(verdict)}\n${CLOSING_PAUSE_INSTRUCTION}`;
+/** The verdict that pauses the turn: its basis and action, then why the turn pauses and the instruction to report. */
+function pausedText(disposition: Disposition, verdict: ClosingReviewVerdict, notice: string): string {
+  return `Turn completion not accepted: ${disposition}.\n${verdict.basis}\nIts last requested action (${actionKindLabel[verdict.action?.kind ?? 'investigate']}): ${verdict.action?.instruction ?? ''}${referencesLine(verdict)}\n${notice}`;
 }
+
+function stallCause(stalled: readonly CompletionGap[]): string {
+  const items = stalled.map((gap) => `[${gap.id}] (${gap.reason})`).join('; ');
+  return `The completion check ${items} stayed unmet after being named ${CLOSING_CHECK_STALL_LIMIT} times without any named item being fixed.`;
+}
+
+const REJECTION_CAUSE = `The closing review asked for further investigation ${CLOSING_REVIEW_REJECTION_LIMIT} times on new work.`;
+const DECLARATION_CAUSE = `turn_complete was declared ${CLOSING_DECLARATION_LIMIT} times in this turn without taking effect.`;
 
 function unavailableText(disposition: Disposition, failure: AppError, attempts: number, final: boolean): string {
   return final
@@ -145,6 +166,66 @@ function pendingText(pending: PendingVerdict): string {
 }
 
 type PendingVerdict = { disposition: Disposition; verdict: ClosingReviewVerdict } | { unavailable: AppError };
+
+/**
+ * The turn's two closing budgets. The program checklist counts stalls: a refusal that fixed none of the items the last
+ * one named adds one to each still-unmet named item. The review counts fresh requests for more investigation. Either
+ * limit, or the per-turn declaration backstop, pauses the turn for the user with the cause stated first.
+ */
+function createClosingConvergence() {
+  let rejections = 0;
+  let dispositionCorrected = false;
+  let declarations = 0;
+  /** The checklist items the last refusal named; empty once a declaration passed the checks. */
+  let named: ReadonlySet<string> = new Set();
+  const stalls = new Map<string, number>();
+  let pauseCause: string | null = null;
+  const pause = (cause: string) => {
+    pauseCause ??= cause;
+  };
+  const atDeclarationLimit = () => {
+    if (declarations >= CLOSING_DECLARATION_LIMIT) pause(DECLARATION_CAUSE);
+    return pauseCause !== null;
+  };
+  return {
+    paused: () => pauseCause !== null,
+    pauseNotice: () => `${pauseCause ?? ''}\n${CLOSING_PAUSE_INSTRUCTION}`.trim(),
+    noteDeclaration: () => {
+      if (pauseCause !== null) return true;
+      declarations += 1;
+      return false;
+    },
+    /** The declaration passed the checklist, so nothing it named is still outstanding. */
+    notePassed: () => {
+      named = new Set();
+    },
+    /** A rejection that did not take effect; only fresh requests for more investigation spend the review budget. */
+    noteRejection: (verdict: ClosingReviewVerdict, reused: boolean) => {
+      const kind = verdict.action?.kind;
+      const counted = !reused && (kind === 'investigate' || (kind === 'correct_disposition' && dispositionCorrected));
+      if (!reused && kind === 'correct_disposition') dispositionCorrected = true;
+      if (counted) rejections += 1;
+      if (rejections >= CLOSING_REVIEW_REJECTION_LIMIT) pause(REJECTION_CAUSE);
+      return atDeclarationLimit();
+    },
+    noteRefusal: (gaps: readonly CompletionGap[]) => {
+      const unmet = gaps.filter((gap) => !gap.pendingOn);
+      const current = new Set(unmet.map((gap) => gap.id));
+      const fixedOne = named.size === 0 || [...named].some((id) => !current.has(id));
+      const stalled = fixedOne
+        ? []
+        : unmet.filter((gap) => {
+            if (!named.has(gap.id)) return false;
+            const count = (stalls.get(gap.id) ?? 0) + 1;
+            stalls.set(gap.id, count);
+            return count >= CLOSING_CHECK_STALL_LIMIT;
+          });
+      named = current;
+      if (stalled.length) pause(stallCause(stalled));
+      return atDeclarationLimit();
+    },
+  };
+}
 
 export function createClosingReviewGate(input: {
   subject: ClosingReviewSubject;
@@ -165,15 +246,7 @@ export function createClosingReviewGate(input: {
   let accepted: { key: string; disposition: Disposition } | null = null;
   let pending: PendingVerdict | null = null;
   let failedCycles = 0;
-  let rejections = 0;
-  let refusals = 0;
-  let paused = false;
-  const refuse = (rejected: boolean) => {
-    refusals += 1;
-    if (rejected) rejections += 1;
-    paused ||= rejections >= CLOSING_REVIEW_REJECTION_LIMIT || refusals >= CLOSING_DECLARATION_REFUSAL_LIMIT;
-    return paused;
-  };
+  const convergence = createClosingConvergence();
   let terminalFailure: ClosingReviewGate['terminalFailure'] = null;
 
   const workKey = async (disposition: Disposition) =>
@@ -198,12 +271,12 @@ export function createClosingReviewGate(input: {
       failedCycles = 0;
     }
     accepted = verdict.verdict === 'accept' ? { key, disposition: declaration.disposition } : null;
-    if (verdict.verdict === 'reject' && !reused && refuse(true)) {
+    if (verdict.verdict === 'reject' && convergence.noteRejection(verdict, reused)) {
       pending = null;
       return {
         accepted: false,
         details: verdictDetails(verdict, reused),
-        text: pausedText(declaration.disposition, verdict),
+        text: pausedText(declaration.disposition, verdict, convergence.pauseNotice()),
       };
     }
     pending = verdict.verdict === 'reject' ? { disposition: declaration.disposition, verdict } : null;
@@ -253,9 +326,11 @@ export function createClosingReviewGate(input: {
       return terminalFailure;
     },
     get pausedForUser() {
-      return paused;
+      return convergence.paused();
     },
-    noteRefusedDeclaration: () => refuse(false),
+    pauseNotice: convergence.pauseNotice,
+    noteDeclaration: convergence.noteDeclaration,
+    noteRefusedDeclaration: convergence.noteRefusal,
     noteUnreviewedDeclaration: () => {
       accepted = null;
       pending = null;
@@ -274,6 +349,7 @@ export function createClosingReviewGate(input: {
     },
     decide: async (declaration, toolCallId, signal) => {
       accepted = null;
+      convergence.notePassed();
       // The turn may stop, be superseded or hand off during any await; a verdict for it then no longer applies.
       const stillCurrent = () => !signal.aborted && input.isCurrent();
       let index: ClosingWorkIndex;

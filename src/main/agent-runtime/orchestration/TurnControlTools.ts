@@ -12,7 +12,8 @@ import { assertRdcContextLeaseOwnership, getRdcContextLease } from '../../rdc/Rd
 import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { readRdcHostControls } from '../../rdc/RdcHostControls';
-import { CLOSING_PAUSE_INSTRUCTION, type ClosingReviewGate } from './ClosingReviewGate';
+import { CompletionChecklistError } from './TurnCompletionChecklist';
+import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TurnCompletionDeclaration, TurnHandle } from './TurnCoordinator';
 import type { AgentTool, AgentToolSpec } from '../agent/AgentTool';
 import type { UnresolvedBlocker, UnresolvedItem } from '@shared/types/unresolvedWork';
@@ -185,8 +186,9 @@ export function createTurnCompletionTool(
 }
 
 /**
- * The completion checks for one declaration. Once reviewed declarations keep failing to take effect, the turn pauses
- * for the user: the refusal that reaches the limit, and any declaration after it, tells the investigator to report.
+ * The completion checks for one declaration. A refusal listing the same unmet items as the last one, with none of them
+ * fixed, is a stall; once the gate pauses the turn for the user, the refusal that reached the limit and every
+ * declaration after it tell the investigator why and to report. Only reviewed dispositions are counted.
  */
 async function validateReviewedDeclaration(
   gate: ClosingReviewGate | null,
@@ -194,14 +196,13 @@ async function validateReviewedDeclaration(
   validate: ((declaration: TurnCompletionDeclaration) => void | Promise<void>) | undefined,
 ): Promise<void> {
   const reviewed = gate?.reviews(declaration.disposition) === true;
-  if (reviewed && gate.pausedForUser) throw new AppError('TURN_COMPLETION_INVALID', CLOSING_PAUSE_INSTRUCTION);
+  if (reviewed && gate.noteDeclaration()) throw new AppError('TURN_COMPLETION_INVALID', gate.pauseNotice());
   try {
     await validate?.(declaration);
   } catch (error) {
-    if (!reviewed || !gate.noteRefusedDeclaration()) throw error;
-    if (!(error instanceof Error))
-      throw new AppError('TURN_COMPLETION_INVALID', `${String(error)}\n${CLOSING_PAUSE_INSTRUCTION}`, { cause: error });
-    error.message = `${error.message}\n${CLOSING_PAUSE_INSTRUCTION}`;
+    if (!reviewed || !(error instanceof CompletionChecklistError) || !gate.noteRefusedDeclaration(error.gaps))
+      throw error;
+    error.message = `${error.message}\n${gate.pauseNotice()}`;
     throw error;
   }
 }

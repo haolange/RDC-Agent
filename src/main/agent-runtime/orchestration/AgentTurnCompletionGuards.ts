@@ -8,10 +8,16 @@ import { AppError } from '@shared/errors/appError';
 import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
+import { isMissionCompletionError } from '../../investigation/missionCompletionContract';
 import { captureRestoreExitFor, type CaptureRestoreFailureEntry } from './ApprovedCaptureController';
 import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
-import { replayInterventionRestorationFeedback } from './ReplayInterventionRestoration';
+import {
+  renderRestorationNotice,
+  replayInterventionRestorationFeedback,
+  type RestorationNotice,
+} from './ReplayInterventionRestoration';
+import { missionReadinessGaps, type CompletionGap } from './TurnCompletionChecklist';
 import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { AgentTurnRun } from './AgentTurnRunner';
@@ -21,13 +27,15 @@ import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 
 /** The approved goal's closing check before a reply ends the turn; `validate` runs the final domain contract. */
 type ApprovedGoalClosingCheck = (validate?: () => unknown) => Promise<string | undefined>;
-type CaptureRestorationFeedback = (declaration: TurnCompletionDeclaration | null) => Promise<string | undefined>;
+type CaptureRestorationFeedback = (
+  declaration: TurnCompletionDeclaration | null,
+) => Promise<RestorationNotice | undefined>;
 
 /** At commit, independently recheck signed interventions and sign the entry position for a managed capture. */
 export async function recordTerminalReplayRestoration(run: AgentTurnRun): Promise<void> {
   const { turnHandle } = run;
   const interventions = replayInterventionRestorationFeedback(run, turnHandle.completionDeclaration);
-  if (interventions) throw new AppError('RDC_RESTORE_UNCONFIRMED', interventions);
+  if (interventions) throw new AppError('RDC_RESTORE_UNCONFIRMED', renderRestorationNotice(interventions));
   const control = turnHandle.captureControl;
   if (!control) return;
   // A turn paused for the user ends without a declaration; an unrestored entry stays unresolved for Capture to recover.
@@ -51,12 +59,14 @@ function formatObservedRestoreEntries(entries: readonly CaptureRestoreFailureEnt
     .join('; ');
 }
 
-function restorationEntriesFeedback(
+const UNRECEIPTED_ENTRY = 'Checked: the signed entry position has no verified terminal receipt.';
+
+function restorationEntriesNotice(
   entries: readonly CaptureRestoreFailureEntry[],
   declaration: TurnCompletionDeclaration | null,
-): string | undefined {
+): RestorationNotice | undefined {
   const hasUnliftable = entries.some((entry) => entry.exit !== 'agent-recover');
-  const observed = formatObservedRestoreEntries(entries);
+  const observed = `${UNRECEIPTED_ENTRY}\nHost-observed: ${formatObservedRestoreEntries(entries)}.`;
   if (hasUnliftable) {
     if (
       declaration !== null &&
@@ -66,14 +76,23 @@ function restorationEntriesFeedback(
       declaration.captureRestoreFailures = entries.map((entry) => ({ ...entry }));
       return undefined;
     }
-    return `# Capture Restoration Unconfirmed\nChecked: the signed entry position has no verified terminal receipt.\nHost-observed: ${observed}.\nThese cannot be lifted inside this turn. Declare blocked or partial with unresolved listing the remaining recovery; the host records these codes in the receipt. Do not declare completed.`;
+    return {
+      title: 'Capture Restoration Unconfirmed',
+      observed,
+      next: 'These cannot be lifted inside this turn. Declare blocked or partial with unresolved listing the remaining recovery; the host records these codes in the receipt. Do not declare completed.',
+    };
   }
-  return `# Capture Restoration Required\nChecked: the signed entry position has no verified terminal receipt.\nHost-observed: ${observed}.\nThese can be lifted inside this turn. Resolve the blocking condition (recover quarantined replay, join active children, close open experiments, or revert active replacements) and run rdc_probe capture_restore before declaring turn_complete.`;
+  return {
+    title: 'Capture Restoration Required',
+    observed,
+    next: 'These can be lifted inside this turn. Resolve the blocking condition (recover quarantined replay, join active children, close open experiments, or revert active replacements) and run rdc_probe capture_restore before declaring turn_complete.',
+  };
 }
 
 /**
- * Feedback while the approved capture is not back at its signed entry position. Unliftable restore blocks
- * let a partial/blocked declaration with unresolved work settle immediately with host-recorded codes.
+ * Why the approved capture does not count as back at its signed entry position yet, or undefined when it does.
+ * Unliftable restore blocks let a partial/blocked declaration with unresolved work settle at once with host-recorded
+ * codes, which this records on the declaration.
  */
 export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRestorationFeedback {
   const { turnHandle } = run;
@@ -85,9 +104,13 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
     try {
       const status = await control.restorationStatus(turnHandle.signal);
       const entries = control.restorationFailures();
-      if (entries.length) return restorationEntriesFeedback(entries, declaration);
+      if (entries.length) return restorationEntriesNotice(entries, declaration);
       if (!status.restored)
-        return `# Capture Restoration Required\nChecked: the signed entry position has no verified terminal receipt.\nFrozen signed entry baseline: ${JSON.stringify({ receipt: status.receipt, original: status.original })}\nHost-observed current position: ${JSON.stringify(status.current)}\nUse rdc_probe capture_restore under the current permission mode to restore the signed entry position before declaring turn_complete.`;
+        return {
+          title: 'Capture Restoration Required',
+          observed: `${UNRECEIPTED_ENTRY}\nFrozen signed entry baseline: ${JSON.stringify({ receipt: status.receipt, original: status.original })}\nHost-observed current position: ${JSON.stringify(status.current)}`,
+          next: 'Use rdc_probe capture_restore under the current permission mode to restore the signed entry position before declaring turn_complete.',
+        };
       if (declaration) delete declaration.captureRestoreFailures;
       return undefined;
     } catch (error) {
@@ -96,13 +119,48 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
         const code = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
         entries.push({ source: 'status', code, exit: captureRestoreExitFor(code) });
       }
-      return restorationEntriesFeedback(entries, declaration);
+      return restorationEntriesNotice(entries, declaration);
     }
   };
 }
 
-/** turn_complete runs the injected readiness validator, then requires the capture to be restored. */
-export function installCompletionReadinessValidator(
+function restorationGap(notice: RestorationNotice): CompletionGap {
+  return {
+    id: 'capture_restore',
+    code: 'RDC_RESTORE_UNCONFIRMED',
+    reason: `${notice.title}. ${notice.observed}`,
+    fix: notice.next,
+  };
+}
+
+/**
+ * The Mission report readiness for one declaration. With preview and only the report binding missing, the check runs
+ * once more citing the current report, so the checklist still says whether that report qualifies.
+ */
+async function missionGaps(
+  check: (declaration: TurnCompletionDeclaration) => Promise<void>,
+  declaration: TurnCompletionDeclaration,
+  preview: boolean,
+): Promise<CompletionGap[]> {
+  try {
+    await check(declaration);
+    return [];
+  } catch (error) {
+    if (!isMissionCompletionError(error)) throw error;
+    const reportRefs = error.reason === 'report_not_bound' ? error.details?.reportRefs : undefined;
+    if (!preview || !Array.isArray(reportRefs) || !reportRefs.length)
+      return missionReadinessGaps(error, declaration.disposition);
+    const binding = missionReadinessGaps(error, declaration.disposition)[0]!;
+    const cited = { ...declaration, evidenceRefs: reportRefs as TurnCompletionDeclaration['evidenceRefs'] };
+    return [binding, ...(await missionGaps(check, cited, false))];
+  }
+}
+
+/**
+ * turn_complete reads the domain readiness as checklist items: the injected Mission readiness, then capture
+ * restoration. Preview evaluates a copy and records nothing: no restore codes on the declaration, no cached result.
+ */
+export function installCompletionReadinessGaps(
   run: AgentTurnRun,
   validateCompletionReadiness: TurnCompletionReadinessValidator,
   closingReview: ClosingReviewGate | null,
@@ -110,41 +168,42 @@ export function installCompletionReadinessValidator(
 ): void {
   const { input, preparedRuntime, turnHandle, executionScopeId } = run;
   let lastVerifiedKey: string | null = null;
-  turnHandle.validateCompletionReadiness = async (declaration) => {
-    const budgetEvidence = completionBudgetEvidence(turnHandle);
+  const missionReadiness = async (declaration: TurnCompletionDeclaration) =>
+    validateCompletionReadiness({
+      profileId: input.agentId,
+      completionContract: preparedRuntime.approvedExecution?.investigation
+        ? 'investigation-report'
+        : preparedRuntime.effectivePlan.completionContract,
+      investigationMission:
+        preparedRuntime.approvedExecution?.investigation?.mission ??
+        preparedRuntime.effectivePlan.investigationMission ??
+        undefined,
+      verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
+      investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
+      sessionId: executionScopeId,
+      disposition: declaration.disposition,
+      evidenceRefs: declaration.evidenceRefs,
+      budgetEvidence: completionBudgetEvidence(turnHandle),
+    });
+  turnHandle.completionReadinessGaps = async (declared, { preview }) => {
+    const declaration = preview ? structuredClone(declared) : declared;
     const readinessKey = JSON.stringify([
       declaration.disposition,
       declaration.evidenceRefs,
       turnHandle.policyBudget.toolCalls,
-      budgetEvidence,
+      completionBudgetEvidence(turnHandle),
     ]);
-    if (lastVerifiedKey !== readinessKey) {
-      await validateCompletionReadiness({
-        profileId: input.agentId,
-        completionContract: preparedRuntime.approvedExecution?.investigation
-          ? 'investigation-report'
-          : preparedRuntime.effectivePlan.completionContract,
-        investigationMission:
-          preparedRuntime.approvedExecution?.investigation?.mission ??
-          preparedRuntime.effectivePlan.investigationMission ??
-          undefined,
-        verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
-        investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
-        sessionId: executionScopeId,
-        disposition: declaration.disposition,
-        evidenceRefs: declaration.evidenceRefs,
-        budgetEvidence,
-      });
-      lastVerifiedKey = readinessKey;
-    }
-    const feedback = await captureRestorationFeedback(declaration);
-    if (feedback) {
-      if (preparedRuntime.approvedExecution && ['partial', 'blocked'].includes(declaration.disposition)) {
+    const gaps =
+      !preview && lastVerifiedKey === readinessKey ? [] : await missionGaps(missionReadiness, declaration, preview);
+    if (!preview && !gaps.length) lastVerifiedKey = readinessKey;
+    const notice = await captureRestorationFeedback(declaration);
+    if (notice) {
+      if (!preview && preparedRuntime.approvedExecution && ['partial', 'blocked'].includes(declaration.disposition))
         run.captureRestorationNeededForPartial = true;
-      }
-      throw new Error(feedback);
+      return [...gaps, restorationGap(notice)];
     }
     if (
+      !preview &&
       run.captureRestorationNeededForPartial &&
       turnHandle.captureControl &&
       !turnHandle.captureControl.restorationBlock
@@ -153,6 +212,7 @@ export function installCompletionReadinessValidator(
       // The host now verifies the signed entry position, so the same work earns one fresh closing review.
       closingReview?.noteConditionsChanged();
     }
+    return gaps;
   };
 }
 
@@ -168,20 +228,16 @@ export function createApprovedGoalClosingCheck(
 ): ApprovedGoalClosingCheck {
   const { turnHandle, executionScopeId } = run;
   const incompleteApprovedWork = async (): Promise<string | undefined> => {
-    try {
-      await registry.assertApprovedTasksCompleted();
-      return undefined;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (!message.startsWith('TASK_EXECUTION_REQUIREMENTS:')) throw error;
-      const incomplete = /^TASK_EXECUTION_REQUIREMENTS: approved Task is not completed: (.+)$/u.exec(message);
-      const task = incomplete ? await registry.getTask(incomplete[1]!) : null;
-      if (incomplete && !task)
-        throw new Error(`Approved Task disappeared during completion check: ${incomplete[1]}`, { cause: error });
-      return task && (task.status === 'partial' || task.status === 'blocked' || task.status === 'cancelled')
-        ? `${message} Current status: ${task.status}; reason: ${task.statusReason || 'not recorded'}.`
-        : message;
-    }
+    const gaps = await registry.approvedTaskGaps();
+    if (!gaps.length) return undefined;
+    const stopped = new Set(['partial', 'blocked', 'cancelled']);
+    return gaps
+      .map(({ task, error }) =>
+        stopped.has(task.status)
+          ? `${error.message} Current status: ${task.status}; reason: ${task.statusReason || 'not recorded'}.`
+          : error.message,
+      )
+      .join('\n');
   };
   const reviewObligation = async (): Promise<string | undefined> => {
     if (!closingReview) return undefined;
@@ -318,7 +374,7 @@ export function createTerminalResponseGuard(
       : await captureRestorationFeedback(turnHandle.completionDeclaration);
     if (restorationFeedback) {
       turnHandle.completionDeclaration = null;
-      return `${restorationFeedback}\nThe previous completion declaration is no longer active; call turn_complete again.`;
+      return `${renderRestorationNotice(restorationFeedback)}\nThe previous completion declaration is no longer active; call turn_complete again.`;
     }
     if (!goalClosure) return undefined;
     return closingCheck(() => {

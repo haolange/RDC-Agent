@@ -654,6 +654,8 @@ const scriptedGate = (verdicts: Array<'accept' | 'reject'>): ClosingReviewGate &
     decisions: 0,
     terminalFailure: null,
     pausedForUser: false,
+    pauseNotice: () => '',
+    noteDeclaration: () => false,
     noteRefusedDeclaration: () => false,
     reviews: (disposition: string) => ['completed', 'partial', 'blocked'].includes(disposition),
     noteUnreviewedDeclaration: () => undefined,

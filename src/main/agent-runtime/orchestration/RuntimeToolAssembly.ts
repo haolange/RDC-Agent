@@ -1,4 +1,3 @@
-import { AppError } from '@shared/errors/appError';
 /**
  * RuntimeToolAssembly — resolveRuntimeTools: the runtime allowlist, the workbench tool set and
  * the turn's tool map. Tool declarations live in TurnControlTools, WorkbenchTools and the tool modules.
@@ -9,7 +8,6 @@ import { TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA } from '../tasks/taskExecutionS
 import { toolToDefinition } from '../agent/AgentTool';
 import { toolValidator } from '../core/ToolValidator';
 import { createToolSearchTool, getPrimitiveTools } from '../tools';
-import { TaskRegistry, createSessionTaskStore, getDelegatedTaskScope } from '../tasks';
 import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
 import { createKnowledgeTools } from '../../knowledge/KnowledgeTools';
 import { createInvestigationTools } from '../../investigation/InvestigationTools';
@@ -27,8 +25,7 @@ import {
   createSkillReadTool,
   createSkillsCatalogTool,
 } from './WorkbenchTools';
-import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
-import { completionBudgetEvidence } from './CompletionBudgetEvidence';
+import { CompletionChecklistError, collectCompletionGaps } from './TurnCompletionChecklist';
 import type { TurnHandle } from './TurnCoordinator';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { ActiveTurnLookup, ResolvedRuntimeTools, RuntimeToolResolver } from './orchestratorTypes';
@@ -238,60 +235,8 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       availableTools.set(normalizeToolName(tool.name), tool);
     }
     const turnCompletionTool = createTurnCompletionTool(turnHandle, async (declaration) => {
-      if (turnHandle) {
-        const unfinished = await listUnfinishedDirectTasks({
-          sessionId,
-          turnId: turnHandle.turnId,
-          generation: turnHandle.generation,
-        });
-        if (unfinished.length > 0) {
-          throw new AppError(
-            'TASK_COMPLETION_DENIED',
-            `Settle direct Tasks before turn_complete with task_update(status=completed or blocked): ${unfinished.map((item) => item.taskId).join(', ')}. If useful work remains executable, keep its Task in progress and continue; mark it blocked only for a concrete reason that prevents further work, not merely because the result is unknown or unfinished.`,
-          );
-        }
-      }
-      const scope = sessionId ? getDelegatedTaskScope(sessionId) : null;
-      if (sessionId && !scope && turnHandle?.requiresApprovedGoalClosure && declaration.disposition === 'completed') {
-        await new TaskRegistry(createSessionTaskStore(sessionId)).assertApprovedTasksCompleted();
-      }
-      if (
-        turnHandle?.requiresApprovedGoalClosure &&
-        ['partial', 'blocked', 'budget_paused'].includes(declaration.disposition) &&
-        (!declaration.result?.summary.trim() ||
-          !declaration.result.unresolved.some((item) => item.blocker !== 'not_required'))
-      ) {
-        throw new AppError(
-          'TURN_COMPLETION_INVALID',
-          'partial, blocked and budget-paused goals require a summary and at least one unresolved item whose blocker prevents the work now (capability, permission, budget, strategy or external). If nothing blocks a remaining item, continue it instead of stopping.',
-        );
-      }
-      if (
-        turnHandle?.requiresApprovedGoalClosure &&
-        declaration.disposition === 'budget_paused' &&
-        !completionBudgetEvidence(turnHandle)
-      ) {
-        throw new AppError('TURN_COMPLETION_INVALID', 'no current root budget limit has been observed.');
-      }
-      if (sessionId && turnHandle?.requiresApprovedGoalClosure && declaration.disposition === 'completed') {
-        const active = await listActiveDelegations(sessionId);
-        if (active.length)
-          throw new AppError(
-            'TASK_COMPLETION_DENIED',
-            `Join active delegated executions before completing the approved goal: ${active.map((item) => item.id).join(', ')}.`,
-          );
-      }
-      if (scope && declaration.disposition === 'completed') {
-        const task = await new TaskRegistry(createSessionTaskStore(scope.ownerSessionId)).getTask(scope.rootTaskId);
-        if (!task) throw new AppError('TASK_NOT_FOUND', 'cannot declare completion without the owning Task.');
-        const missing = task.completionRequirements.filter((key) => !declaration.result?.outputs[key]);
-        if (missing.length)
-          throw new AppError(
-            'TURN_COMPLETION_INVALID',
-            `result.outputs must contain these exact Task keys: ${JSON.stringify(missing)}. Correct the structured result before completing.`,
-          );
-      }
-      await turnHandle?.validateCompletionReadiness?.(declaration);
+      const gaps = await collectCompletionGaps({ sessionId, turnHandle, declaration });
+      if (gaps.length) throw new CompletionChecklistError(gaps);
     });
     availableTools.set(turnCompletionTool.name, turnCompletionTool);
     const runtimeContextTool = createRuntimeContextTool(

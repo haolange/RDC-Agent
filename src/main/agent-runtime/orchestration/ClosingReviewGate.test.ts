@@ -11,7 +11,6 @@ vi.mock('./ClosingReviewMaterials', () => ({
 
 import { AppError } from '@shared/errors/appError';
 import {
-  CLOSING_DECLARATION_REFUSAL_LIMIT,
   CLOSING_PAUSE_INSTRUCTION,
   CLOSING_REVIEW_REJECTION_LIMIT,
   createClosingReviewGate,
@@ -19,6 +18,7 @@ import {
 } from './ClosingReviewGate';
 import { ClosingReviewCycleError, type ClosingReviewVerdict } from './ClosingReviewRuntime';
 import type { ClosingReviewSubject } from './ClosingReviewMaterials';
+import type { CompletionGap } from './TurnCompletionChecklist';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 
 const REJECT: ClosingReviewVerdict = {
@@ -28,6 +28,18 @@ const REJECT: ClosingReviewVerdict = {
 };
 const ACCEPT: ClosingReviewVerdict = { verdict: 'accept', basis: 'Nothing permitted remains.', action: null };
 const partial: TurnCompletionDeclaration = { disposition: 'partial', evidenceRefs: [] };
+const rejectWith = (kind: 'investigate' | 'ask_user' | 'correct_disposition'): ClosingReviewVerdict => ({
+  verdict: 'reject',
+  basis: 'Something remains.',
+  action: { kind, instruction: `Do the ${kind} step.`, refs: [] },
+});
+const gap = (id: string, extra: Partial<CompletionGap> = {}): CompletionGap => ({
+  id,
+  code: 'TASK_COMPLETION_DENIED',
+  reason: `${id} is not settled.`,
+  fix: 'Settle it.',
+  ...extra,
+});
 
 function gateWith(
   runReview: ClosingReviewRunner,
@@ -77,7 +89,7 @@ describe('closing review gate', () => {
     expect(await gate.acceptedIsCurrent()).toBe(false);
   });
 
-  it('hands the result to the user once the review has declined the limit of declarations', async () => {
+  it('hands the result to the user after three fresh requests for more investigation', async () => {
     const runReview = vi.fn<ClosingReviewRunner>().mockResolvedValue(REJECT);
     const gate = gateWith(runReview);
     for (let attempt = 1; attempt < CLOSING_REVIEW_REJECTION_LIMIT; attempt += 1) {
@@ -88,17 +100,63 @@ describe('closing review gate', () => {
     work.key = 'limit-last';
     const last = await gate.decide(partial, 'call-last', signal());
     expect(last).toMatchObject({ accepted: false, details: { verdict: 'reject', reused: false } });
+    expect(last.text).toContain('asked for further investigation 3 times');
     expect(last.text).toContain(CLOSING_PAUSE_INSTRUCTION);
     expect(gate.pausedForUser).toBe(true);
     expect(gate.pendingObligation()).toBeUndefined();
   });
 
-  it('pauses for the user once declarations keep being refused before any review', () => {
-    const gate = gateWith(vi.fn<ClosingReviewRunner>());
-    for (let refusal = 1; refusal < CLOSING_DECLARATION_REFUSAL_LIMIT; refusal += 1)
-      expect(gate.noteRefusedDeclaration()).toBe(false);
-    expect(gate.noteRefusedDeclaration()).toBe(true);
+  it('keeps the whole review budget after program refusals that each named different items', async () => {
+    const gate = gateWith(vi.fn<ClosingReviewRunner>().mockResolvedValue(REJECT));
+    for (let refusal = 1; refusal <= 4; refusal += 1) {
+      expect(gate.noteDeclaration()).toBe(false);
+      expect(gate.noteRefusedDeclaration([gap(`direct_task:${refusal}`)])).toBe(false);
+    }
+    for (let attempt = 1; attempt < CLOSING_REVIEW_REJECTION_LIMIT; attempt += 1) {
+      work.key = `after-refusals-${attempt}`;
+      gate.noteDeclaration();
+      await gate.decide(partial, `call-${attempt}`, signal());
+      expect(gate.pausedForUser).toBe(false);
+    }
+    work.key = 'after-refusals-last';
+    gate.noteDeclaration();
+    await gate.decide(partial, 'call-last', signal());
     expect(gate.pausedForUser).toBe(true);
+  });
+
+  it('pauses once one named item stays unmet across three declarations, and names it', () => {
+    const gate = gateWith(vi.fn<ClosingReviewRunner>());
+    const stuck = gap('delegation:exec-1', { reason: 'delegated execution exec-1 is still active.' });
+    const waiting = gap('task_outputs', { pendingOn: 'owning_task' });
+    expect(gate.noteRefusedDeclaration([stuck, gap('direct_task:a')])).toBe(false);
+    // direct_task:a was fixed, so this declaration made progress even though the delegation is still named.
+    expect(gate.noteRefusedDeclaration([stuck, waiting])).toBe(false);
+    expect(gate.noteRefusedDeclaration([stuck, waiting])).toBe(false);
+    expect(gate.noteRefusedDeclaration([stuck, waiting])).toBe(true);
+    expect(gate.pauseNotice()).toContain('[delegation:exec-1] (delegated execution exec-1 is still active.)');
+    expect(gate.pauseNotice()).not.toContain('task_outputs');
+    expect(gate.pauseNotice()).toContain(CLOSING_PAUSE_INSTRUCTION);
+  });
+
+  it('does not count questions for the user, a first disposition correction, or a reused verdict', async () => {
+    const runReview = vi
+      .fn<ClosingReviewRunner>()
+      .mockResolvedValueOnce(rejectWith('ask_user'))
+      .mockResolvedValueOnce(rejectWith('ask_user'))
+      .mockResolvedValueOnce(rejectWith('correct_disposition'))
+      .mockResolvedValueOnce(rejectWith('investigate'))
+      .mockResolvedValueOnce(rejectWith('investigate'))
+      .mockResolvedValueOnce(rejectWith('correct_disposition'));
+    const gate = gateWith(runReview);
+    for (const [index, key] of ['ask-1', 'ask-2', 'ask-2', 'correct-1', 'investigate-1', 'investigate-2'].entries()) {
+      work.key = key;
+      await gate.decide(partial, `call-${index}`, signal());
+      expect(gate.pausedForUser).toBe(false);
+    }
+    work.key = 'correct-2';
+    await gate.decide(partial, 'call-last', signal());
+    expect(gate.pausedForUser).toBe(true);
+    expect(runReview).toHaveBeenCalledTimes(6);
   });
 
   it('discards a verdict that arrives after the turn stopped or moved on', async () => {

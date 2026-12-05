@@ -256,7 +256,11 @@ function requireReferencedReport(
   throw new MissionCompletionError(
     'report_not_bound',
     `turn_complete evidenceRefs must include the exact URI and contentHash of a current ${status} report: ${reportRefs.join('; ')}`,
-    { mission, reportArtifactIds: reports.map((entry) => entry.manifest.artifactId) },
+    {
+      mission,
+      reportArtifactIds: reports.map((entry) => entry.manifest.artifactId),
+      reportRefs: reports.map((entry) => ({ uri: entry.contentUri, hash: entry.contentHash })),
+    },
   );
 }
 

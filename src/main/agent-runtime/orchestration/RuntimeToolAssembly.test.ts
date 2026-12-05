@@ -70,7 +70,8 @@ import {
 } from '../../testing/investigationTestFixtures';
 import { isolateHome } from '../../testing/isolatedHome';
 import { createApprovedGoalClosingCheck } from './AgentTurnCompletionGuards';
-import { TurnHandle } from './TurnCoordinator';
+import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
+import { CompletionChecklistError, missionReadinessGaps } from './TurnCompletionChecklist';
 import { ToolExecutorFactory } from './ToolExecutorFactory';
 import { RuntimeToolAssembly } from './RuntimeToolAssembly';
 import { createRuntimeContextTool, createTurnCompletionTool } from './TurnControlTools';
@@ -535,6 +536,8 @@ describe('RuntimeToolAssembly', () => {
       acceptedIsCurrent: async () => true,
       terminalFailure: null,
       pausedForUser: false,
+      pauseNotice: () => CLOSING_PAUSE_INSTRUCTION,
+      noteDeclaration: () => false,
       noteRefusedDeclaration: () => false,
     };
     const tool = createTurnCompletionTool(turn);
@@ -571,52 +574,60 @@ describe('RuntimeToolAssembly', () => {
     );
   });
 
-  it('tells the investigator to report once refused declarations pause the turn for the user', async () => {
-    let refusals = 0;
+  it('tells the investigator why and to report once a stalled checklist item pauses the turn for the user', async () => {
+    const named: string[][] = [];
     const turn = new TurnHandle({ sessionKey: 'closing-pause', turnId: 'turn-pause', generation: 1 });
+    const decide = vi.fn();
     turn.closingReview = {
       reviews: () => true,
-      decide: vi.fn(),
+      decide,
       noteUnreviewedDeclaration: vi.fn(),
       noteConditionsChanged: vi.fn(),
       pendingObligation: () => undefined,
       acceptedIsCurrent: async () => true,
       terminalFailure: null,
       get pausedForUser() {
-        return refusals >= 2;
+        return named.length >= 2;
       },
-      noteRefusedDeclaration: () => (refusals += 1) >= 2,
+      pauseNotice: () => `The completion check [capture_restore] stayed unmet.\n${CLOSING_PAUSE_INSTRUCTION}`,
+      noteDeclaration: () => named.length >= 2,
+      noteRefusedDeclaration: (gaps) => named.push(gaps.map((gap) => gap.id)) >= 2,
     };
+    let failure: Error = new CompletionChecklistError([
+      {
+        id: 'capture_restore',
+        code: 'RDC_RESTORE_UNCONFIRMED',
+        reason: 'Capture Restoration Required.',
+        fix: 'Restore.',
+      },
+    ]);
     const tool = createTurnCompletionTool(turn, () => {
-      throw new Error('# Capture Restoration Required');
+      throw failure;
     });
     const first = tool.execute('first', { disposition: 'partial' });
-    await expect(first).rejects.toThrow('# Capture Restoration Required');
+    await expect(first).rejects.toThrow('[capture_restore] RDC_RESTORE_UNCONFIRMED');
     await expect(first).rejects.not.toThrow(CLOSING_PAUSE_INSTRUCTION);
-    await expect(tool.execute('second', { disposition: 'partial' })).rejects.toThrow(CLOSING_PAUSE_INSTRUCTION);
+    const second = tool.execute('second', { disposition: 'partial' });
+    await expect(second).rejects.toThrow('stayed unmet');
+    await expect(second).rejects.toThrow(CLOSING_PAUSE_INSTRUCTION);
+    failure = new Error('TOOL_FAILED: unrelated');
     await expect(tool.execute('after', { disposition: 'partial' })).rejects.toThrow('TURN_COMPLETION_INVALID');
-    expect(turn.closingReview.decide).not.toHaveBeenCalled();
+    expect(named).toEqual([['capture_restore'], ['capture_restore']]);
+    expect(decide).not.toHaveBeenCalled();
     expect(turn.completionDeclaration).toBeNull();
-  });
-
-  it('returns domain rejection before recording completion so the model can correct its declaration', async () => {
-    const turn = { completionDeclaration: undefined } as unknown as TurnHandle;
-    const tool = createTurnCompletionTool(turn, async (value) => {
-      await Promise.resolve();
-      if (value.disposition === 'completed') throw new Error('REPORT_REQUIRED');
-    });
-    await expect(tool.execute('wrong-completion', { disposition: 'completed' })).rejects.toThrow('REPORT_REQUIRED');
-    expect(turn.completionDeclaration).toBeUndefined();
-    await tool.execute('corrected', { disposition: 'partial' });
-    expect(turn.completionDeclaration?.disposition).toBe('partial');
   });
 
   it('rejects a missing Mission artifact through the assembled completion tool before recording success', async () => {
     const turn = new TurnHandle({ sessionKey: 'mission-readiness', turnId: 'turn-readiness', generation: 1 });
-    const validate = vi.fn((declaration: { disposition: string }) => {
-      if (declaration.disposition === 'completed') throw new Error('MISSION_COMPLETION_DENIED: checkpoint missing');
-    });
-    turn.validateCompletionReadiness = validate;
+    const validate = vi.fn(async (declaration: TurnCompletionDeclaration) =>
+      declaration.disposition === 'completed'
+        ? missionReadinessGaps(
+            new MissionCompletionError('missing_checkpoint', 'checkpoint missing'),
+            declaration.disposition,
+          )
+        : [],
+    );
+    turn.completionReadinessGaps = validate;
     const tool = createAssembly().resolveRuntimeTools('general', ['*'], undefined, turn).toolMap.get('turn_complete')!;
     await expect(tool.execute('premature', { disposition: 'completed' })).rejects.toThrow(
       'MISSION_COMPLETION_DENIED: checkpoint missing',
@@ -657,17 +668,24 @@ describe('RuntimeToolAssembly', () => {
         { mission },
       );
       const turn = new TurnHandle({ sessionKey: SESSION_ID, turnId: 'turn-assembly', generation: 1 });
-      turn.validateCompletionReadiness = (declaration) =>
-        enforceMissionTurnReadiness({
-          profileId: 'general',
-          completionContract: 'investigation-report',
-          investigationMission: mission,
-          sessionId: SESSION_ID,
-          disposition: declaration.disposition,
-          evidenceRefs: declaration.evidenceRefs,
-          independentReviews,
-          service,
-        });
+      turn.completionReadinessGaps = async (declaration) => {
+        try {
+          enforceMissionTurnReadiness({
+            profileId: 'general',
+            completionContract: 'investigation-report',
+            investigationMission: mission,
+            sessionId: SESSION_ID,
+            disposition: declaration.disposition,
+            evidenceRefs: declaration.evidenceRefs,
+            independentReviews,
+            service,
+          });
+          return [];
+        } catch (error) {
+          if (!(error instanceof MissionCompletionError)) throw error;
+          return missionReadinessGaps(error, declaration.disposition);
+        }
+      };
       const tool = createAssembly()
         .resolveRuntimeTools('general', ['*'], undefined, turn)
         .toolMap.get('turn_complete')!;
@@ -736,7 +754,7 @@ describe('RuntimeToolAssembly', () => {
         .resolveRuntimeTools('general', ['*'], sessionId, turn)
         .toolMap.get('turn_complete')!;
       await expect(tool.execute('premature', { disposition: 'partial' })).rejects.toThrow(
-        `TASK_COMPLETION_DENIED: Settle direct Tasks before turn_complete with task_update(status=completed or blocked): ${task.id}. If useful work remains executable, keep its Task in progress and continue`,
+        `[direct_task:${task.id}] TASK_COMPLETION_DENIED: direct Task ${task.id} is not settled.`,
       );
       expect(turn.completionDeclaration).toBeNull();
       await registry.settleExecution(execution.id, {

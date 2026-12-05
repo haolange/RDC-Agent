@@ -17,6 +17,7 @@ import type { AgentRole } from '@shared/types/agent';
 import type { ToolDefinition } from '../core/types';
 import type { CompiledPolicy } from '../permissions/PolicyCompiler';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
+import type { CompletionReadinessGaps } from './TurnCompletionChecklist';
 
 export type AbortReason =
   | 'user_stop'
@@ -258,8 +259,8 @@ export class TurnHandle {
   prepareCaptureControl: (() => Promise<void>) | null = null;
   /** Structured model-declared completion, populated only by turn_complete. */
   completionDeclaration: TurnCompletionDeclaration | null = null;
-  /** Frozen domain preconditions checked before a completion declaration is recorded. */
-  validateCompletionReadiness: ((declaration: TurnCompletionDeclaration) => void | Promise<void>) | null = null;
+  /** Frozen domain preconditions (Mission report, capture restoration) as checklist items for one declaration. */
+  completionReadinessGaps: CompletionReadinessGaps | null = null;
   /**
    * The closing review of an approved execution's own turn: a completed, partial or blocked declaration takes effect
    * only once it accepts. Null for every other turn, delegated children included.

@@ -189,13 +189,18 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 ### 收尾复核
 
-获批执行的 General 回合申报 `completed`、`partial` 或 `blocked` 时，声明先经程序硬条件（直接 Task 结算、获批 Task、结构化未决项、预算证据、报告与 Checkpoint、五份签名回执、现场恢复，即 `turn_complete` 的 validate 与 `validateCompletionReadiness`），再由一次独立的收尾复核判断：按这次批准的约定，现在能以所申报的状态停下吗。复核接受，声明才生效，General 写本回合唯一的终答；复核退回，声明保持无效，同一个工具结果给出依据与一个具体动作，同一回合的 General 继续工作。`cancelled` 与 `budget_paused` 不经复核；普通对话、规划回合和委派子执行的 `turn_complete` 各按原有合同结束（闸门只在 `requiresApprovedGoalClosure` 且不是子执行时安装，`src/main/agent-runtime/orchestration/TurnClosingReview.ts`）。
+获批执行的 General 回合申报 `completed`、`partial` 或 `blocked` 时，声明先经程序硬条件（直接 Task 结算、获批 Task、结构化未决项、预算证据、报告与 Checkpoint、五份签名回执、现场恢复，即 `turn_complete` 的 validate 与 `completionReadinessGaps`），再由一次独立的收尾复核判断：按这次批准的约定，现在能以所申报的状态停下吗。复核接受，声明才生效，General 写本回合唯一的终答；复核退回，声明保持无效，同一个工具结果给出依据与一个具体动作，同一回合的 General 继续工作。`cancelled` 与 `budget_paused` 不经复核；普通对话、规划回合和委派子执行的 `turn_complete` 各按原有合同结束（闸门只在 `requiresApprovedGoalClosure` 且不是子执行时安装，`src/main/agent-runtime/orchestration/TurnClosingReview.ts`）。
 
 - **形态**：一次不带工具的单次请求，规则与严格裁决 schema 是代码常量（`src/main/agent-runtime/orchestration/ClosingReviewRuntime.ts`），不是 `.agent.md`，不开放给用户或项目改写。回复中出现工具调用、非终态结束或不合 schema 都是失败，不是裁决。
 - **裁决**：`{ verdict: accept | reject, basis, action }`。`accept` 不带动作；`reject` 恰好带一个动作：`investigate`（指明要做的检查及所需精确引用）、`ask_user`（要问的问题）或 `correct_disposition`（应改为的状态）。`basis` 与 `instruction` 是用户语言的一两句人话，不含标识、哈希或 URI；精确引用只放在 `refs`，且必须取自本次材料，否则判为无效。
 - **材料**（`src/main/agent-runtime/orchestration/ClosingReviewMaterials.ts`）：稳定前缀是规则与约定——用户原话（与权限审核同源的真实用户消息）、按 URI 与 hash 校验的冻结计划全文（含附录的执行合同与 Task 要求）、调查合同与批准时间。易变部分是本次申报、本回合此前的裁决、可行性（权限、capture、设备、可用工具与可委派对象、预算剩余、活跃委派、本回合失败的工具结果）、获批 Task 及其执行结果、记录计数；其后按优先级装入 Checkpoint、开放 Challenge、Claim、实验、其它执行与 Verifier 读取、证据、报告（`src/main/investigation/investigationClosingFacts.ts`），装不下的部分写明省略多少。必带部分超出输入预算时以 `CLOSING_REVIEW_CONTEXT_LIMIT` 失败，从不当作通过。材料发送前经 `redactSecretsDeep`。
 - **复用**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：裁决按工作状态键缓存。键由申报状态、除报告外的调查记录版本、签名回执、本回合有证据意义的工具结果（读取既有内容的工具按语义摘要集合去重，同一内容重读不翻键；现场观察与外部执行工具即使读数相同也按多重集合每次计入）、Task 与执行状态、权限 revision、capture 状态与恢复故障、活跃委派和主进程确认的条件版本组成；申报措辞与工具调用计数不在其中。原样重提或只改写报告沿用先前裁决，不再请求模型；新测量、新读取到的新内容、新记录、Task 结算、权限或现场变化才重新复核，并把此前的裁决与其后是否有新工作一并交给复核。
-- **收敛**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：出口不能由 agent 解除的阻塞，按交给用户处理。同一回合内，复核对新工作状态的第 `CLOSING_REVIEW_REJECTION_LIMIT`（3）次退回，或经复核的申报第 `CLOSING_DECLARATION_REFUSAL_LIMIT`（5）次没有生效（被程序硬条件拒绝与被复核退回合计，沿用的裁决不计次），本回合转为交用户决定：那次结果附上 `CLOSING_PAUSE_INSTRUCTION`，要求 General 不再调查、立即写唯一终答，如实说明没有被接受的原因和剩余工作；其后的申报以 `TURN_COMPLETION_INVALID` 拒绝并重复该说明。回合末检查只要求活跃委派已汇合，不再要求声明、获批 Task 结算或现场恢复；未恢复的入口不写终态回执，留待 Capture 的恢复。声明不生效，不写 `approvedExecutionCompletion`，计划保持开启。
+- **收敛**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：出口不能由 agent 解除的阻塞，按交给用户处理。程序硬条件由 `src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts` 的 `collectCompletionGaps` 一次收集，`CompletionChecklistError` 列出每个未满足项（`[类别:对象] 错误码: 原因` 加修法），依赖前项才能评估的项标「待前项满足后评估」。程序清单与复核各用各的预算，同一回合内任一条件满足即转为交用户决定：
+  - **程序清单停滞**：一次拒绝若没有修好上次点名的任何一项，仍未满足的已点名项各记一次停滞（待评估项不计）；同一项累计 `CLOSING_CHECK_STALL_LIMIT`（2）次。未满足项减少或换成别的项是进展，不计；程序拒绝不消耗复核预算。
+  - **复核退回**：要求继续调查（`investigate`）的新退回满 `CLOSING_REVIEW_REJECTION_LIMIT`（3）次；`correct_disposition` 首次不计、之后计；`ask_user` 与沿用的裁决不计。
+  - **兜底**：经复核的申报满 `CLOSING_DECLARATION_LIMIT`（12）次，只防失控。
+
+  暂停的那次结果先写原因（停滞时点名该项及原因），再附 `CLOSING_PAUSE_INSTRUCTION`，要求 General 不再调查、立即写唯一终答，如实说明没有被接受的原因和剩余工作；其后的申报以 `TURN_COMPLETION_INVALID` 拒绝并重复该说明。回合末检查只要求活跃委派已汇合，不再要求声明、获批 Task 结算或现场恢复；未恢复的入口不写终态回执，留待 Capture 的恢复。声明不生效，不写 `approvedExecutionCompletion`，计划保持开启。
 - **迟到与换代**：复核期间回合中止、换代或交接，裁决作废并按取消处理；接受前再核对批准的计划未变（`APPROVED_PLAN_CHANGED`）。
 - **预算**：复核计入本次执行的用量与期限，不跳过。退回发生在请求预算窗口内时，工具结果附宿主说明：剩余请求不够执行动作时写 Checkpoint 并以 `budget_paused` 收尾；只剩不带工具的最后一次请求时，如实说明本回合将在限额处停下、计划保持开启。
 - **回合末检查**（`createApprovedGoalClosingCheck`）：已接受的声明在其后工作状态变化时作废（`# Closing Review Required`）；没有生效声明而上一次被退回时，复述依据与动作（`# Closing Review Pending`）；其余照旧检查活跃委派、未结算的获批 Task、缺失声明与最终领域合同。模型跳过工具直接写总结同样被送回，重复送回同一义务按无进展终止。

@@ -34,7 +34,7 @@ class TaskCompletionUnavailable extends AppError {
     super('TASK_EXECUTION_REQUIREMENTS', message.replace(/^TASK_EXECUTION_REQUIREMENTS:\s*/, ''));
   }
 }
-const isCompletionUnavailable = (error: unknown): error is Error =>
+export const isCompletionUnavailable = (error: unknown): error is Error =>
   error instanceof TaskCompletionUnavailable ||
   (error instanceof Error && error.message.startsWith('TASK_EXECUTION_REQUIREMENTS:'));
 

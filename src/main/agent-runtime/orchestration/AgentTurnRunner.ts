@@ -37,7 +37,7 @@ import {
   createCaptureRestorationFeedback,
   createMissionPlanningFeedback,
   createTerminalResponseGuard,
-  installCompletionReadinessValidator,
+  installCompletionReadinessGaps,
   recordTerminalReplayRestoration,
 } from './AgentTurnCompletionGuards';
 import { subscribeAgentTurnEvents, type AgentTurnOutput } from './AgentTurnSubscription';
@@ -362,7 +362,7 @@ export class AgentTurnRunner {
     const closingReview = createTurnClosingReview(run);
     turnHandle.closingReview = closingReview;
     const captureRestorationFeedback = createCaptureRestorationFeedback(run);
-    installCompletionReadinessValidator(
+    installCompletionReadinessGaps(
       run,
       this.deps.validateCompletionReadiness,
       closingReview,

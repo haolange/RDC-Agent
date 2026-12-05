@@ -9,10 +9,13 @@ import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import {
   createApprovedGoalClosingCheck,
   createCaptureRestorationFeedback,
+  installCompletionReadinessGaps,
   recordTerminalReplayRestoration,
 } from './AgentTurnCompletionGuards';
 import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
-import { CLOSING_DECLARATION_REFUSAL_LIMIT, CLOSING_PAUSE_INSTRUCTION } from './ClosingReviewGate';
+import { CLOSING_PAUSE_INSTRUCTION } from './ClosingReviewGate';
+import { renderRestorationNotice } from './ReplayInterventionRestoration';
+import { CompletionChecklistError, collectCompletionGaps, type CompletionGap } from './TurnCompletionChecklist';
 import { createTurnCompletionTool } from './TurnControlTools';
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
 import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
@@ -22,7 +25,7 @@ import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TaskRegistry } from '../tasks';
 
 const settledRegistry = {
-  assertApprovedTasksCompleted: async () => undefined,
+  approvedTaskGaps: async () => [],
   getTask: async () => null,
 } as unknown as TaskRegistry;
 
@@ -37,6 +40,8 @@ function setup(gate: Partial<ClosingReviewGate>, registry = settledRegistry) {
     acceptedIsCurrent: async () => true,
     terminalFailure: null,
     pausedForUser: false,
+    pauseNotice: () => CLOSING_PAUSE_INSTRUCTION,
+    noteDeclaration: () => false,
     noteRefusedDeclaration: () => false,
     ...gate,
   };
@@ -65,9 +70,12 @@ describe('approved goal closing check', () => {
 
   it('lets the turn end with a reply once the review has declined the limit of declarations', async () => {
     const openTask = {
-      assertApprovedTasksCompleted: async () => {
-        throw new Error('TASK_EXECUTION_REQUIREMENTS: approved Task is not completed: task-1');
-      },
+      approvedTaskGaps: async () => [
+        {
+          task: { id: 'task-1', status: 'in_progress' },
+          error: new Error('TASK_EXECUTION_REQUIREMENTS: approved Task is not completed: task-1'),
+        },
+      ],
       getTask: async () => null,
     } as unknown as TaskRegistry;
     const pending = () => '# Closing Review Pending';
@@ -166,16 +174,23 @@ function captureControllerHarness(options?: { quarantined?: { contextId: string;
   });
   turn.captureControl = controller;
   const run = {
+    input: { agentId: 'debugger' },
     turnHandle: turn,
     executionScopeId: 'closing-guard',
     preparedRuntime: { effectivePlan: {} },
     captureRestorationNeededForPartial: false,
   } as unknown as AgentTurnRun;
+  const restorationFeedback = createCaptureRestorationFeedback(run);
+  installCompletionReadinessGaps(run, async () => undefined, null, restorationFeedback);
   return {
     turn,
     host,
     controller,
-    feedback: createCaptureRestorationFeedback(run),
+    /** The restoration notice as the investigator reads it. */
+    feedback: async (declaration: TurnCompletionDeclaration) => {
+      const notice = await restorationFeedback(declaration);
+      return notice && renderRestorationNotice(notice);
+    },
     setCurrent: (value: RdcLifecyclePoint | null) => {
       current = value;
     },
@@ -284,7 +299,7 @@ describe('capture restoration guard exits (R2)', () => {
     }
   });
 
-  it('preserves CLOSING_DECLARATION_REFUSAL_LIMIT fallback and records host failures on turn_complete tool result', async () => {
+  it('records host failures on the turn_complete result and pauses once the restoration item stalls', async () => {
     const h = captureControllerHarness();
     await h.controller.initialize();
     const drifted = (await h.host.snapshot(null as never))!;
@@ -306,12 +321,14 @@ describe('capture restoration guard exits (R2)', () => {
       acceptedIsCurrent: async () => true,
       terminalFailure: null,
       pausedForUser: false,
+      pauseNotice: () => CLOSING_PAUSE_INSTRUCTION,
+      noteDeclaration: () => false,
       noteRefusedDeclaration: () => false,
     } as unknown as ClosingReviewGate;
     h.turn.closingReview = acceptGate;
-    const tool = createTurnCompletionTool(h.turn, async (decl) => {
-      const msg = await h.feedback(decl);
-      if (msg) throw new Error(msg);
+    const tool = createTurnCompletionTool(h.turn, async (declaration) => {
+      const gaps = await collectCompletionGaps({ sessionId: null, turnHandle: h.turn, declaration });
+      if (gaps.length) throw new CompletionChecklistError(gaps);
     });
     const acceptedResult = await tool.execute('call-ok', sampleBlockedDeclaration('blocked') as never);
     expect(acceptedResult.details).toMatchObject({
@@ -325,29 +342,24 @@ describe('capture restoration guard exits (R2)', () => {
       recordTerminalReplayRestoration({ turnHandle: h.turn } as unknown as AgentTurnRun),
     ).resolves.toBeUndefined();
 
-    // 2. Repeated invalid declarations (e.g. completed under block) still hit CLOSING_DECLARATION_REFUSAL_LIMIT
-    let refusals = 0;
-    let paused = false;
+    // 2. Completed under the same block is refused as the capture_restore item; the gate's stall verdict pauses.
+    const named: string[][] = [];
     h.turn.closingReview = {
       ...acceptGate,
-      get pausedForUser() {
-        return paused;
-      },
-      noteRefusedDeclaration: () => {
-        refusals += 1;
-        paused = refusals >= CLOSING_DECLARATION_REFUSAL_LIMIT;
-        return paused;
+      pauseNotice: () => `The completion check [capture_restore] stayed unmet.\n${CLOSING_PAUSE_INSTRUCTION}`,
+      noteRefusedDeclaration: (gaps: readonly CompletionGap[]) => {
+        named.push(gaps.map((gap) => gap.id));
+        return named.length >= 3;
       },
     } as unknown as ClosingReviewGate;
-    for (let i = 1; i < CLOSING_DECLARATION_REFUSAL_LIMIT; i += 1) {
-      await expect(tool.execute(`refuse-${i}`, sampleBlockedDeclaration('completed') as never)).rejects.toThrow(
+    for (const attempt of [1, 2]) {
+      await expect(tool.execute(`refuse-${attempt}`, sampleBlockedDeclaration('completed') as never)).rejects.toThrow(
         'Do not declare completed',
       );
-      expect(paused).toBe(false);
     }
-    await expect(tool.execute('refuse-limit', sampleBlockedDeclaration('completed') as never)).rejects.toThrow(
-      CLOSING_PAUSE_INSTRUCTION,
-    );
-    expect(paused).toBe(true);
+    const paused = tool.execute('refuse-limit', sampleBlockedDeclaration('completed') as never);
+    await expect(paused).rejects.toThrow(CLOSING_PAUSE_INSTRUCTION);
+    await expect(paused).rejects.toThrow('[capture_restore] RDC_RESTORE_UNCONFIRMED');
+    expect(named).toEqual([['capture_restore'], ['capture_restore'], ['capture_restore']]);
   });
 });
