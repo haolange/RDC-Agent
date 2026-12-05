@@ -1,0 +1,76 @@
+/* A report link that stands alone in an answer, as the transcript's shared card shell. */
+.markdown-body .investigation-result-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(36rem, 100%);
+  min-width: 0;
+  margin: var(--space-2) 0;
+  padding: var(--transcript-card-padding);
+  border: var(--transcript-card-border);
+  border-radius: var(--transcript-card-radius);
+  background: var(--token-bg-raised);
+  color: var(--token-text-primary);
+}
+
+.investigation-result-card-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.investigation-result-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.investigation-result-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.investigation-result-card-compare {
+  width: 100%;
+}
+
+.investigation-result-card-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--type-body-size);
+  line-height: var(--leading-normal);
+}
+
+.investigation-result-card-headline-label,
+.investigation-result-card-headline-change {
+  color: var(--token-text-secondary);
+}
+
+.investigation-result-card-headline-values {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-semibold);
+}
+
+.investigation-result-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+
+.investigation-result-card-note {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}

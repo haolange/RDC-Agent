@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { AGENT_MODES, resolveAgentDisplay } from '@shared/constants/agents';
+import { agentCompletionContract } from '@shared/types/agentManifest';
 import { useI18n } from '../../i18n';
 import { useConversationStore } from '../../stores/conversationStore';
 import { useProjectStore } from '../../stores/projectStore';
@@ -22,6 +23,7 @@ import { persistSessionAgentId } from './sessionAgentId';
 import { useQueuedHandoffSuggestion } from './useQueuedHandoffSuggestion';
 import { isActiveRun } from './composerTurnIdle';
 import type { AgentMode, ModeConfig } from '@shared/types/layout';
+import type { VisualReportRequest } from '../../patterns/investigation/visualReportRequestContext';
 
 export function useComposer(options: {
   effectiveLeftCollapsed: boolean;
@@ -149,6 +151,17 @@ export function useComposer(options: {
     inspectRequest: send.inspectHandoff,
   });
 
+  // A report card's request goes out like a handoff: as the next message, on the session's Agent, leaving the draft.
+  const { isComposerBusy, sendHandoffPrompt } = send;
+  const planningAgent = agentCompletionContract(selectedAgent) === 'investigation-report';
+  const visualReportRequest = useMemo<VisualReportRequest>(
+    () => ({
+      unavailable: isComposerBusy ? 'busy' : planningAgent ? 'planning' : null,
+      send: (sessionId, prompt) => sendHandoffPrompt({ sessionId, agentId: selectedAgentId, prompt }),
+    }),
+    [isComposerBusy, planningAgent, selectedAgentId, sendHandoffPrompt],
+  );
+
   useComposerDomEffects({
     selectedAgentId,
     userInvocableAgents,
@@ -190,6 +203,7 @@ export function useComposer(options: {
     isDropActive: attachments.isDropActive,
     setIsDropActive: attachments.setIsDropActive,
     handoff,
+    visualReportRequest,
     handlePromptSend: send.handlePromptSend,
     planReviewContinuation: send.planReviewContinuation,
     handlePromptKeyDown: send.handlePromptKeyDown,

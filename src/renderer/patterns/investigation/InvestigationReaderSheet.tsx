@@ -5,14 +5,13 @@ import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
 import { readInvestigationArtifact } from '../../services/investigationArtifacts';
 import { Badge } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { InlineError } from '../../ui/InlineError';
 import { ReadingSheet } from '../../ui/ReadingSheet';
 import { Skeleton } from '../../ui/Skeleton';
 import { CopyDiagnosticsMenu } from '../CopyDiagnostics';
-import { FailureAlert } from '../FailureAlert';
+import { DeveloperReportExportStatus, exportHasStatus } from './DeveloperReportExportStatus';
 import { InvestigationRecordBody } from './InvestigationRecordBody';
 import { readerDiagnosticFacts, type ReaderStatus } from './readerDiagnostics';
 import { useDeveloperReportExport } from './useDeveloperReportExport';
@@ -40,29 +39,6 @@ function statusLine(t: Translator, status: ReaderStatus, degraded: boolean, erro
     );
   if (status === 'error') return <InlineError detail={error}>{t('app.error.loadFailed')}</InlineError>;
   return undefined;
-}
-
-/** The technical report export's progress and outcome, kept above the body with the record's own status. */
-function ExportStatus({ exporter }: { exporter: ReturnType<typeof useDeveloperReportExport> }) {
-  const { t } = useI18n();
-  if (exporter.failure !== undefined)
-    return <FailureAlert reason={exporter.failure} contextKey="investigationReader.exportFailed" />;
-  if (exporter.busy)
-    return (
-      <p className="investigation-reader-notice" role="status">
-        {t('investigationReader.exportPreparing')}
-      </p>
-    );
-  const path = exporter.exportedPath;
-  if (!path) return null;
-  return (
-    <p className="investigation-reader-notice" role="status">
-      <span>{t('investigationReader.exported', { file: path.split(/[\\/]/).pop() ?? path })}</span>
-      <Button variant="ghost" size="sm" onClick={() => exporter.reveal(path)}>
-        {t('investigationReader.revealExport')}
-      </Button>
-    </p>
-  );
 }
 
 /**
@@ -110,7 +86,6 @@ export function InvestigationReaderSheet({
     report ? { sessionId, artifactId, expectedHash: result?.contentHash || contentHash } : null,
   );
   const recordStatus = statusLine(t, status, Boolean(known.degraded), result?.error);
-  const exportStatus = <ExportStatus exporter={exporter} />;
   const facts = readerDiagnosticFacts(
     {
       artifactId,
@@ -163,10 +138,10 @@ export function InvestigationReaderSheet({
         </>
       }
       status={
-        recordStatus || exporter.busy || exporter.exportedPath || exporter.failure !== undefined ? (
+        recordStatus || exportHasStatus(exporter) ? (
           <>
             {recordStatus}
-            {exportStatus}
+            <DeveloperReportExportStatus exporter={exporter} />
           </>
         ) : undefined
       }

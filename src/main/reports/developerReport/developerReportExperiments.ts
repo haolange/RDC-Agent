@@ -3,6 +3,7 @@ import {
   type ExperimentMeasurement,
   type ExperimentPhase,
 } from '@shared/types/investigationFigures';
+import { measurementHeadline } from '@shared/utils/measurementHeadline';
 import { sampleStat } from '@shared/utils/sampleStats';
 import { change, code, field, heading, measured, table } from './developerReportMarkdown';
 import { imageLabel, type ImageAssets } from './developerReportAssets';
@@ -127,30 +128,6 @@ export function experimentsChapter(input: DeveloperReportInput, t: DeveloperRepo
   return `${heading(2, t('experiments'))}\n\n${parts.length ? parts.join('\n\n') : t('notRecorded')}`;
 }
 
-/** Baseline and variant as one comparable pair: frame-time medians, or event durations summed over draws both sampled. */
-function headlinePair(measurement: ExperimentMeasurement): { baseline: number | null; variant: number | null } | null {
-  if (measurement.method === 'frame_timing')
-    return {
-      baseline: sampleStat(measurement.samples.baseline, 'median'),
-      variant: sampleStat(measurement.samples.variant, 'median'),
-    };
-  if (measurement.method === 'counters') return null;
-  const both = measurement.rows.flatMap(({ values: { baseline, variant } }) =>
-    baseline !== null && variant !== null ? [{ baseline, variant }] : [],
-  );
-  if (!both.length) return null;
-  return {
-    baseline: sampleStat(
-      both.map((pair) => pair.baseline),
-      'sum',
-    ),
-    variant: sampleStat(
-      both.map((pair) => pair.variant),
-      'sum',
-    ),
-  };
-}
-
 function missionTable(t: DeveloperReportText, title: string, headers: string[], rows: string[][]): string {
   return `${heading(2, title)}\n\n${rows.length ? table(headers, rows) : t('notRecorded')}`;
 }
@@ -194,7 +171,7 @@ function optimizerChapter(input: DeveloperReportInput, t: DeveloperReportText): 
   const rows = input.resolved.experiments.flatMap((experiment) => {
     const measurement = figureOf(input, experiment.experimentId)?.measurement;
     if (!measurement) return [];
-    const pair = headlinePair(measurement);
+    const pair = measurementHeadline(measurement);
     const accepted = experiment.result ? t(experiment.result.accepted ? 'yes' : 'no') : '—';
     return [
       [

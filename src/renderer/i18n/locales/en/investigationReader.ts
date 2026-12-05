@@ -99,4 +99,13 @@ export const enInvestigationReader = {
   'investigationReader.measurement.counter': 'Draw {eventId} · counter {counterId}',
   'investigationReader.measurement.category': 'Draw',
   'investigationReader.measurement.topRows': 'The {shown} largest of {total} draws; show data lists all of them.',
+  'investigationReader.card.openReport': 'Open report',
+  'investigationReader.card.generateVisualReport': 'Create visual report',
+  'investigationReader.card.generateNeedsGeneral': 'Switch to General to create a visual report.',
+  'investigationReader.card.generatePrompt': 'Create a visual report for {report}.',
+  'investigationReader.card.generateFailed': 'The request for a visual report was not sent.',
+  'investigationReader.card.verificationCount': '{count} {level}',
+  'investigationReader.card.medianFrameTime': 'Median frame time',
+  'investigationReader.card.drawTotal': 'Total time of {count} draws',
+  'investigationReader.card.baselineToVariant': 'Baseline {baseline} → variant {variant}',
 } as const;

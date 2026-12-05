@@ -11,6 +11,8 @@ import { splitMarkdownBlocks } from './markdownBlocks';
 import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { MarkdownMermaid } from './MarkdownMermaid';
 import { MarkdownLink } from './MarkdownLink';
+import { MarkdownParagraph } from './MarkdownParagraph';
+import { MarkdownCardScope } from './markdownRecordLink';
 import { MarkdownGallery, MarkdownMedia } from './MarkdownMedia';
 import { flattenMarkdownText } from './markdownText';
 import { useMarkdownEnhancers } from './markdownEnhancers';
@@ -83,6 +85,7 @@ function createMarkdownComponents(
   interactive: boolean,
 ): Components {
   return {
+    p: MarkdownParagraph,
     a: (props) =>
       renderLink ? renderLink(props) : interactive ? <MarkdownLink {...props} /> : <span>{props.children}</span>,
     img: ({ src, alt }) => {
@@ -209,21 +212,26 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
     [t],
   );
 
+  // Only a finished answer whose links open in this app's readers turns lone record links into cards.
+  const cards = interactive && !deferHeavyPlugins && !renderLink;
+
   return (
     <div className="markdown-body">
-      <MarkdownGallery>
-        {blocks.map((source, index) => (
-          <MarkdownBlock
-            // Blocks only grow at the tail, so a position names the same block for the whole stream.
-            key={index}
-            source={source}
-            remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
-            rehypePlugins={rehypePlugins}
-            components={components}
-            remarkRehypeOptions={remarkRehypeOptions}
-          />
-        ))}
-      </MarkdownGallery>
+      <MarkdownCardScope.Provider value={cards}>
+        <MarkdownGallery>
+          {blocks.map((source, index) => (
+            <MarkdownBlock
+              // Blocks only grow at the tail, so a position names the same block for the whole stream.
+              key={index}
+              source={source}
+              remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
+              rehypePlugins={rehypePlugins}
+              components={components}
+              remarkRehypeOptions={remarkRehypeOptions}
+            />
+          ))}
+        </MarkdownGallery>
+      </MarkdownCardScope.Provider>
     </div>
   );
 };

@@ -97,4 +97,13 @@ export const zhInvestigationReader = {
   'investigationReader.measurement.counter': 'Draw {eventId} · 计数器 {counterId}',
   'investigationReader.measurement.category': 'Draw',
   'investigationReader.measurement.topRows': '只画出 {total} 个 Draw 中最大的 {shown} 个；查看数据里列出全部。',
+  'investigationReader.card.openReport': '打开报告',
+  'investigationReader.card.generateVisualReport': '生成视觉报告',
+  'investigationReader.card.generateNeedsGeneral': '切换到 General 后可生成视觉报告。',
+  'investigationReader.card.generatePrompt': '为{report}生成视觉报告。',
+  'investigationReader.card.generateFailed': '生成视觉报告的请求没有发出。',
+  'investigationReader.card.verificationCount': '{level} {count} 条',
+  'investigationReader.card.medianFrameTime': '帧耗时中位数',
+  'investigationReader.card.drawTotal': '{count} 个 Draw 耗时合计',
+  'investigationReader.card.baselineToVariant': '基线 {baseline} → 变体 {variant}',
 } as const;
