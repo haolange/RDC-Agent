@@ -5,34 +5,40 @@ description: Execute a frozen RenderDoc investigation plan, deliver in place, an
 
 # RenderDoc Execution
 
-General 读冻结计划和最新 Checkpoint，独占回放。按用户原话和实际回执遵守限制，按现场证据选择下一项实验。CLI 见 $rdc-tool-shell。
+General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵守限制。CLI 见 $rdc-tool-shell。
 
 ## 调查主线
-
-每次观察后按证据选择下一步。
 
 1. **锚定**。把用户目标落到当前 capture 的具体对象：哪张原生纹理、哪个区域、哪个事件或 draw、哪条资源链，以及"它就是用户所指"的依据。依据分三档，写在锚点 Evidence 的 summary 开头：`user-confirmed`、`cross-validated`（两条独立路径互相印证）、`candidate`。做法见 $pixel-forensics。锚点仍是候选时，下一步优先做能确立或否定它的检查。
 2. **解释与预测**。对已锚定的对象保留可以互相区分的解释，每条写明成立时应观察到什么、什么观察会削弱或排除它。来自 Knowledge 的解释另写适用条件里哪些已匹配、未知或不符；条件未知先核对，证伪了才排除。
 3. **选下一项检查**。比较仍有依据的解释对同一次检查的预测。若都预测同样的变化，优先检验它们有分歧的变量。局部贡献只在影响这一决策时追加对照。根据实测更新谁被支持、削弱、排除或暂缓。
 4. **在决策点记录**。锚定、解释取舍、实验和审查后，在 Checkpoint 留下新证据、已排除的方向；`unresolvedFrontier` 留下仍能改变结论的下一项检查及其预测。
 5. **请独立核验**。形成拟接受的定位、归因或因果主张后，交给 Verifier 核验。
-6. **继续或交付**。每次审查后核对原目标。局部主张成立但原问题未解，把缺口续入原 Task 或新增补证 Task，执行下一项有效检查。合法路径走尽才交付 partial，逐项列已试路径、阻碍及恢复条件。
+6. **继续或交付**。每次审查后按「够了」核对原目标。原问题仍有未答部分：有可读的具体输入就续入原 Task 或新建补证 Task，没有就写进报告的未知项并交付 partial，列出已试路径、阻碍和恢复条件。
+
+## 够了
+
+到达下列状态就不再追加检查，除非用户原问题还有未答部分：
+
+- **观察事实**：Evidence 已写入，挂有原始调用回执。
+- **因果结论**：单变量干预的 A-B-A 成立且五份签名回执齐全；独立核验已通过；结论上没有 open Challenge。
+- **整个调查**：计划的每个交付物键已填；没有 open Challenge；现场已恢复。
 
 ## 续跑与循环
 
 - **Big Loop**：需要改变调查目标、输入或战略时，保存 Checkpoint，写清依据，由用户切回 Mission。范围内的替代实验直接推进。
-- 额度耗尽仍未完成时声明 `budget_paused` 并引用最后的 Checkpoint；先做能决定下一步的检查，为恢复和收口留出余量。
+- 额度耗尽时声明 `budget_paused`；先做能决定下一步的检查，为恢复和收口留出余量。
 - 压缩或续跑后回查用户原话、冻结计划、Checkpoint 和回执；计划估算只供排程。
 
 ## 现场与实验
 
-- **切换与恢复**：跨 capture 用计划批准的 inputId 经 `rdc_probe` 的 `capture_select` 切换。当前事件向回放查询。结束前按 `runtime_context.captureRestoration` 的入口基线调用 `capture_restore` 并检查 `restoration.restored`。
-- **故障**：现场被隔离时先读 `runtimeRecovery`。宿主已重建就重取基线，按错误改换检查；没有恢复结果时，使用 `rdc_probe` 的 `capture_recover`。恢复预算已用尽就保存缺口、交付受阻结果并释放 Capture，用户随后才能在面板恢复原位置。
+- **切换与恢复**：跨 capture 用计划批准的 inputId 经 `rdc_probe` 的 `capture_select` 切换。当前事件向回放查询。结束前用 `capture_restore` 回到入口。
+- **故障**：现场被隔离时先读 `runtimeRecovery`。宿主已重建就重取基线，按错误改换检查；没有恢复结果时，使用 `rdc_probe` 的 `capture_recover`。恢复预算已用尽就保存缺口、交付受阻结果并释放 Capture。
 - **能力不支持**：unsupported 或输入附件限制（Pixel History、Shader Debug）不重试，改读事件前后区域值、生产者 pass 输出或别的纹理；都不行记 `blocker: capability`。
-- **取图**：临时图不可读或缺颜色目标时，用观察或导出（如 `rd.session.observe` 的最终输出）写到允许的位置。坐标以原生纹理为准。
-- **留存原文**：审查需要原生文本或补丁时，调用前按工具声明指定项目内新输出路径。对回执的 `saved_path` 用 `read_file(pinEvidence=true)` 分页覆盖所需原文，核对整文件哈希，把各页 URI 连同回执授给 Verifier。
+- **取图**：临时图不可读或缺颜色目标时，用观察或导出（如 `rd.session.observe` 的最终输出）写出。坐标以原生纹理为准。
+- **留存原文**：审查需要原生文本或补丁时，调用前指定新输出路径。对回执的 `saved_path` 用 `read_file(pinEvidence=true)` 分页覆盖所需原文，核对整文件哈希，把各页 URI 连同回执授给 Verifier。
 - **实验**：选有依据、预测可区分且可撤销的改动。按 $rdc-tool-shell 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响本次判断的读数或图像。
-- 在计划边界内用 `task_create`／`task_update` 调整 Tasks；用户没有要求时不写持久 Memory／Knowledge。
+- 在计划边界内用 `task_create`／`task_update` 调整 Tasks；用户没有要求时不写持久 Memory。
 
 ## 委派与独立审查
 
@@ -43,7 +49,7 @@ General 读冻结计划和最新 Checkpoint，独占回放。按用户原话和�
 委派与续审见 $execution-orchestrator。
 
 - 新实验的 Claim 由绑定的 Verifier Task 独立核验。把当前来源 Task 的成果和新增材料通过 Capsule 的 `inputArtifactRefs` 授给该 Task；运行时补授被审记录所依赖的证据与回执。
-- 对 Challenge 补证或收窄 Claim，以 `resolutionClaimId` 记录处理。再对照原目标决定下一步。计划要求 typed Challenge 而仅收到文字时，由 General 核对来源后用 `investigation_write` 保存。
+- 对 Challenge 补证或收窄 Claim 后，再对照原目标决定下一步。计划要求 typed Challenge 而仅收到文字时，由 General 核对来源后用 `investigation_write` 保存。
 
 ## 材料
 
@@ -59,6 +65,6 @@ General 读冻结计划和最新 Checkpoint，独占回放。按用户原话和�
 3. **限制**：只交代会改变用户下一步决定的边界。
 4. **现场与后续**：分别说明实验是否撤销并复测、离场时是否返回入口；离场故障单列当前状态和处理方式。
 
-准入拒绝只限制该动作。按 `remedy` 补齐 `agent` 项；宿主或用户前置缺失时记录出口，继续其他有区分力的合法检查。原条件未变时不重试被拒动作。
+准入拒绝只限制该动作。按 `remedy` 补齐 `agent` 项；宿主或用户前置缺失时记录出口，继续其他有区分力的检查。原条件未变时不重试被拒动作。
 
-交付前按 $report-composition 把影响报告的复审写回。有成果仍受阻交付 draft；核验和恢复闭合后交付 ready 并声明 completed。
+交付前按 $report-composition 把影响报告的复审写回；仍受阻时报告为 draft。

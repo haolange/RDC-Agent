@@ -14,7 +14,7 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 1. 用同一 capture 的目标区、控制区和更早的写入找到症状最早出现的位置，记录当时的外观与覆盖范围。
 2. 按 $pixel-forensics 区分重建的片元历史、测试标志与格式限制，按 $capture-facts 核对现场。
 3. 先写 WorldState，再写 `observed` 的 Evidence，见 $artifact-provenance。图像挂原始调用供核对事件、附件与通道。改走备用检查时，挂原检查失败回执和备用结果。
-4. 配套 Claim 可以在 `scope.eventId` 里重复事件号，保持 `observed_fact`，不设 `declaresCounterfactual`，不带因果的 `experimentId`。
+4. 配套 Claim 可以在 `scope.eventId` 里重复事件号，保持 `observed_fact`。
 
 ## Hypothesis Matrix
 
@@ -22,18 +22,14 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 
 1. 读计划的 Knowledge 检索；未做或条件过窄就拆成对象、症状和机制来查。把线索转成可检验的特征，列出已匹配、不符及未知的适用条件。
 2. 解释用 `claimKind: hypothesis`、`epistemic: inferred`、`experimentId: null`、非空 `scope`，连接 `supports`／`contradicts`。保留有依据且可区分的解释，其他已排除时一个就够。
-3. 把最小区分检查列为 Task，写出支持与削弱各预测的读数。干预或追踪不可用时，查各路径的必要绑定和参数；前提关闭可排除该路径，开启只能保留。读数相同就保留不确定。
-
-因果主张由下面的实验产生。
+3. 把区分检查列为 Task，写出支持与削弱各预测的读数。干预或追踪不可用时，查各路径的必要绑定和参数；前提关闭可排除该路径，开启只能保留。读数相同就保留不确定。
 
 ## Counterfactual
 
 形状：一条合格的 Experiment，加一条 `causal_conclusion`（或 `declaresCounterfactual: true`）的 Claim。
 
-1. 围绕 `hypothesisClaimId` 记录实际改变的变量、目标与对照。整组干预回答整组的作用；正常输出也受影响时，交代副作用，再选能区分解释的改动。
+1. 围绕 `hypothesisClaimId` 在 `changedVariables` 记录实际改变的变量、目标与对照。同时改变多个变量是分组定位：结果记为观察，不写因果 Claim、不委派 Verifier，继续缩到单个变量。正常输出也受影响时，交代副作用。
 2. 在同一回放对齐基线、干预、变体、撤销和恢复五份签名回执。按所问结果比较原始图像或读数。已有证据指向并行改动、重装配或采样差异时，选能分辨它的现场记录或对照。
-3. 测量绑定对应 WorldState。撤销并按原条件复测后，用 `supersedes` 写入回执，将该实验结算为 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
-4. 比较预测与结果。改变该变量时症状随之改变、撤销后复原，且对照支持这一解释，经独立核验就写“这项干预使本回放的目标发生了什么变化”。因果 Claim 引用 `experimentId`，`rootCause` 写到已验证的触发、位置、机制和范围，未知项标明。
-5. 再问哪一项机制证据会改变给用户的修复方向；能直接读到输入或区分解释时继续查。项目源码、设备内部行为等更深层判断各用自身的证据。
-
-不写 Knowledge，不调用 `memory_write`。
+3. 撤销并按原条件复测后，用 `supersedes` 写入回执，将该实验结算为 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
+4. 比较预测与结果。只改变这一个变量时症状随之改变、撤销后复原，且对照支持这一解释，才写因果 Claim 并送独立核验，写法是“这项干预使本回放的目标发生了什么变化”。`rootCause` 写到已验证的触发、位置、机制和范围，未知项标明。
+5. 因果结论达到 $renderdoc-execution 的「够了」后，若某项机制证据会改变给用户的修复方向：有可读的具体输入就列成 Task，没有就写进报告的未知项。项目源码、设备内部行为等更深层判断各用自身的证据。

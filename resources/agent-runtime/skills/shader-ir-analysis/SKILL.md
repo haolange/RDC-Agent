@@ -17,4 +17,4 @@ Numeric IDs belong to the representation that defines them. An assembler may leg
 5. For Analyzer Fingerprint / Block: L0 Exact Binary and L1 Normalized IR are Reconstructed (`derived_structure`). L2 Dataflow / CFG stays Reconstructed. L3 Semantic Block and L4 Engine / Material Hypothesis are Authoring (`semantic_inference` or `hypothesis`). Do not mark reconstructed IR as `observed`.
 6. These records feed `$analyzer-architecture-method`. Cluster frequent shaders by hash / normalized IR, not by guessed material names.
 
-Do not claim `observed` for reconstructed IR. Do not treat a source `fixed` Knowledge card as verified. Do not persist Knowledge from this skill.
+Do not claim `observed` for reconstructed IR. Do not treat a source `fixed` Knowledge card as verified.

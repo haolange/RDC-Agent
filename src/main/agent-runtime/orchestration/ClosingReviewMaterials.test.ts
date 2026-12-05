@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
 import { formatInvestigationContentHash } from '../../investigation/investigationHash';
@@ -15,6 +16,7 @@ import {
   closingWorkKey,
   readClosingAgreement,
   readClosingWorkIndex,
+  stopStandardSection,
   type ClosingReviewSources,
   type ClosingReviewSubject,
 } from './ClosingReviewMaterials';
@@ -22,6 +24,10 @@ import type { TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 
+/** The stop standard as the built-in investigation method defines it. */
+const STOP_STANDARD = stopStandardSection(
+  readFileSync('resources/agent-runtime/skills/renderdoc-execution/SKILL.md', 'utf8'),
+);
 const PLAN_URI = 'session://plans/plan-1-abc.md';
 const PLAN_HASH = 'a'.repeat(64);
 const PLAN = [
@@ -121,6 +127,7 @@ function scenario(withOriginal: boolean) {
       investigation: { mission: 'debugger', verificationTarget: 'observed_evidence' },
     },
     userMessages: ['Which overlay was the marked region cropped from? Only read the attached archive.'],
+    stopStandard: STOP_STANDARD,
     effectivePlan: {
       accessCeiling: 'read-only',
       toolAllowlist: ['artifact_read', 'subagent'],
@@ -193,6 +200,17 @@ async function materialsFor(state: ReturnType<typeof scenario>, budgetTokens = 6
 const key = (ref: { uri: string; hash: string }) => `${ref.uri}#${ref.hash.replace(/^sha256:/, '')}`;
 
 describe('closing review materials', () => {
+  it('carries the built-in method’s stop standard in the agreement, and refuses a method without one', async () => {
+    const state = scenario(true);
+    const { agreement } = await materialsFor(state);
+    expect(STOP_STANDARD.startsWith('## 够了')).toBe(true);
+    expect(STOP_STANDARD).not.toContain('\n## ');
+    expect(agreement.content).toContain(JSON.stringify(STOP_STANDARD).slice(1, -1));
+    expect(() => stopStandardSection('# Method\n## 调查主线\n1. Anchor.')).toThrow(
+      'CLOSING_REVIEW_MATERIALS_UNAVAILABLE',
+    );
+  });
+
   it('carries the full plan, the user words and every exact reference the archive holds (case A)', async () => {
     const state = scenario(true);
     const { agreement, materials } = await materialsFor(state);

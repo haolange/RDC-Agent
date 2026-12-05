@@ -32,7 +32,7 @@ Mission 规划参数与成本；General 在已打开 capture 的 owning context 
 {"rdc":{"operation":"rd.pipeline.get_state","args":{"event_id":42,"detail":"summary","sections":["output_targets","depth_stencil"]}}}
 ```
 
-- 只提交 operation、业务 args，以及实验需要时的 `experimentId`。`capture_file_id`、`session_id`、context 等身份由主进程注入。capture 打开关闭、context 切换、remote、daemon 生命周期和全局设置走应用的专门入口。
+- 提交 operation、业务 args，以及实验需要时的 `experimentId`。`capture_file_id`、`session_id`、context 等身份由主进程注入。capture 打开关闭、context 切换、remote、daemon 生命周期和全局设置走应用的专门入口。
 - 每个操作单独调用。发现和制品读取无依赖可并列；分页、干预、取证、恢复依次等结果。
 - 导出用本轮独有的文件名，按阶段保存证据。遇到重名就换一个新路径。大结果分页或限定区域。
 

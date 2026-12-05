@@ -72,7 +72,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -93,7 +93,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
+      "sourceHash": "4d609f7b016e5fb4e6bbf8a0842dee63a0e3c2f741564ce683c59c208d6ccc34",
     },
     "profileSkills": [
       "investigation-planning",
@@ -285,7 +285,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -306,7 +306,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
+      "sourceHash": "4d609f7b016e5fb4e6bbf8a0842dee63a0e3c2f741564ce683c59c208d6ccc34",
     },
     "profileSkills": [
       "investigation-planning",
@@ -498,7 +498,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -519,7 +519,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
+      "sourceHash": "4d609f7b016e5fb4e6bbf8a0842dee63a0e3c2f741564ce683c59c208d6ccc34",
     },
     "profileSkills": [
       "investigation-planning",
@@ -711,7 +711,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -732,7 +732,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
+      "sourceHash": "4d609f7b016e5fb4e6bbf8a0842dee63a0e3c2f741564ce683c59c208d6ccc34",
     },
     "profileSkills": [
       "investigation-planning",
@@ -928,7 +928,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "analyzer-architecture-method",
@@ -949,7 +949,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "43167366bf4b96361dbfda5088f935efe6d2cc077d09c3e4becc382e9b14969b",
+      "sourceHash": "4d609f7b016e5fb4e6bbf8a0842dee63a0e3c2f741564ce683c59c208d6ccc34",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1140,7 +1140,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1162,7 +1162,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
+      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1354,7 +1354,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1376,7 +1376,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
+      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1568,7 +1568,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1590,7 +1590,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
+      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1782,7 +1782,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1804,7 +1804,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
+      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
     },
     "profileSkills": [
       "investigation-planning",
@@ -2000,7 +2000,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -2022,7 +2022,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e164650a16b803391737b179b5e0d6d610025e1784a4765cdb0d713972c6341c",
+      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
     },
     "profileSkills": [
       "investigation-planning",
@@ -2215,7 +2215,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
+      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2428,7 +2428,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
+      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2640,7 +2640,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
+      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2852,7 +2852,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
+      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3072,7 +3072,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "742fa7146287a99da8ec4349b3ad6e1afb29328c5aefd97b67a98d034d5ae06b",
+      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3285,7 +3285,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3306,7 +3306,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
+      "sourceHash": "67a4c4b4c6916a6e71867ebc940d4a186c57b7303f6dea316edaabe209de1fc2",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3498,7 +3498,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3519,7 +3519,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
+      "sourceHash": "67a4c4b4c6916a6e71867ebc940d4a186c57b7303f6dea316edaabe209de1fc2",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3711,7 +3711,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3732,7 +3732,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
+      "sourceHash": "67a4c4b4c6916a6e71867ebc940d4a186c57b7303f6dea316edaabe209de1fc2",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3924,7 +3924,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -3945,7 +3945,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
+      "sourceHash": "67a4c4b4c6916a6e71867ebc940d4a186c57b7303f6dea316edaabe209de1fc2",
     },
     "profileSkills": [
       "investigation-planning",
@@ -4141,7 +4141,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "optimization-experiment",
@@ -4162,7 +4162,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b5c86988b21857bbbae8e0ba9dc080444b055187f010280e63e84fcfaee85c06",
+      "sourceHash": "67a4c4b4c6916a6e71867ebc940d4a186c57b7303f6dea316edaabe209de1fc2",
     },
     "profileSkills": [
       "investigation-planning",

@@ -25498,7 +25498,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -25586,7 +25586,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -25753,7 +25753,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -31350,7 +31350,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -31438,7 +31438,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -31605,7 +31605,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -50066,7 +50066,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -50154,7 +50154,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -50321,7 +50321,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -76728,7 +76728,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -76816,7 +76816,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -76983,7 +76983,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -92039,7 +92039,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -92127,7 +92127,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -92294,7 +92294,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -101044,7 +101044,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -101132,7 +101132,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -101299,7 +101299,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -150346,7 +150346,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -150434,7 +150434,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -150601,7 +150601,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -159351,7 +159351,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -159439,7 +159439,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -159606,7 +159606,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -200564,7 +200564,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -200652,7 +200652,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -200819,7 +200819,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -231634,7 +231634,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -231722,7 +231722,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -231889,7 +231889,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -244149,7 +244149,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -244237,7 +244237,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -244404,7 +244404,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -272178,7 +272178,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -272266,7 +272266,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -272433,7 +272433,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -278493,7 +278493,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -278581,7 +278581,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -278748,7 +278748,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -284345,7 +284345,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -284433,7 +284433,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -284600,7 +284600,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -312055,7 +312055,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -312143,7 +312143,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -312310,7 +312310,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -327366,7 +327366,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -327454,7 +327454,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -327621,7 +327621,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -333218,7 +333218,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -333306,7 +333306,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -333473,7 +333473,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -339070,7 +339070,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery. If useful paths are exhausted, identify the missing input or capability.",
+        "prompt": "Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -339158,7 +339158,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery. If useful paths are exhausted, give the evidence and what would enable further work.",
+        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },
@@ -339325,7 +339325,7 @@
        {
         "label": "Implement Plan",
         "agent": "general",
-        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue useful checks within scope through independent review and recovery. If further checks cannot proceed, deliver the supported level and the missing condition.",
+        "prompt": "Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.",
         "labelTranslations": {
          "zh-CN": "执行计划"
         },

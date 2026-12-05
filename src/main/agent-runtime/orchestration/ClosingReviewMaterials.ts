@@ -80,6 +80,8 @@ export interface ClosingReviewSubject {
   turnStartedAt: number;
   approved: NonNullable<PreparedAgentRuntime['approvedExecution']>;
   userMessages: readonly string[];
+  /** The investigation's stop standard as the investigator reads it; null when the plan binds no investigation method. */
+  stopStandard: string | null;
   effectivePlan: Pick<
     PreparedAgentRuntime['effectivePlan'],
     'accessCeiling' | 'toolAllowlist' | 'skillIntersection' | 'profileDelegates'
@@ -120,6 +122,29 @@ export const closingReviewSources: ClosingReviewSources = {
   },
 };
 
+/** The method whose 「够了」 section defines when the investigator stops adding checks. */
+export const STOP_STANDARD_SKILL_ID = 'renderdoc-execution';
+const STOP_STANDARD_HEADING = '## 够了';
+
+/**
+ * The 「够了」 section of the effective investigation method, heading included. The investigator and the closing review
+ * read the same text; a method without it cannot be reviewed against it.
+ */
+export function stopStandardSection(instructions: string): string {
+  const start = instructions.split('\n').findIndex((line) => line.trim() === STOP_STANDARD_HEADING);
+  if (start < 0)
+    throw new AppError(
+      'CLOSING_REVIEW_MATERIALS_UNAVAILABLE',
+      `the effective ${STOP_STANDARD_SKILL_ID} method has no "${STOP_STANDARD_HEADING}" section.`,
+    );
+  const lines = instructions.split('\n').slice(start);
+  const end = lines.findIndex((line, index) => index > 0 && /^#{1,2} /.test(line));
+  return lines
+    .slice(0, end < 0 ? undefined : end)
+    .join('\n')
+    .trim();
+}
+
 /** The approved agreement: stable for the whole execution, so it is cached ahead of the volatile materials. */
 export interface ClosingAgreement {
   content: string;
@@ -137,6 +162,7 @@ export function readClosingAgreement(subject: ClosingReviewSubject, sources = cl
     plan: { uri: offer.plan.uri, hash: bareInvestigationHash(offer.plan.hash), markdown: planMarkdown },
     contract: investigation,
     approvedAt: offer.approvedAt,
+    ...(subject.stopStandard ? { stopStandard: subject.stopStandard } : {}),
   }).value;
   return {
     content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}`,
