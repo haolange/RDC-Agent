@@ -794,6 +794,43 @@ describe('RuntimeToolAssembly', () => {
     }
   });
 
+  it('hands the closing checklist to the update that settles the last direct Task of an approved goal', async () => {
+    const sessionId = `closing-preview-${randomUUID()}`;
+    const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });
+    turn.requiresApprovedGoalClosure = true;
+    const registry = new TaskRegistry(createSessionTaskStore(sessionId));
+    const update = createAssembly().resolveRuntimeTools('general', ['*'], sessionId, turn).toolMap.get('task_update')!;
+    const run = async (args: Record<string, unknown>) =>
+      (await update.execute('update', args)).content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
+    const settle = (taskId: string) =>
+      run({ taskId, status: 'completed', result: { disposition: 'completed', summary: 'Done.', outputs: {} } });
+    try {
+      const [anchor, measure, confirm] = await registry.createTasks([
+        { subject: 'Anchor the symptom' },
+        { subject: 'Measure the pass' },
+        { subject: 'Confirm the fix' },
+      ]);
+      const review = await registry.createTask('Independent review');
+      const delegation = await registry.startExecution(review.id, { mode: 'subagent' });
+      await run({ taskId: anchor!.id, status: 'in_progress' });
+      await run({ taskId: measure!.id, status: 'in_progress' });
+      expect(await settle(anchor!.id)).not.toContain('Closing checklist');
+      const remaining = await settle(measure!.id);
+      expect(remaining).toContain('Closing checklist: 1 item(s) remain');
+      expect(remaining).toContain(`[delegation:${delegation.id}] TASK_COMPLETION_DENIED`);
+      await registry.settleExecution(delegation.id, {
+        expectedGeneration: delegation.generation,
+        status: 'completed',
+        result: { disposition: 'completed', summary: 'Reviewed.', outputs: {} },
+      });
+      await run({ taskId: confirm!.id, status: 'in_progress' });
+      expect(await settle(confirm!.id)).toContain('no work remains; turn_complete(completed) can be declared now');
+      expect(turn.completionDeclaration).toBeNull();
+    } finally {
+      await rm(resolveSessionTasksDir(sessionId), { recursive: true, force: true });
+    }
+  });
+
   it('rechecks an earlier completion declaration when a child starts afterward', async () => {
     const sessionId = `completion-recheck-${randomUUID()}`;
     const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });

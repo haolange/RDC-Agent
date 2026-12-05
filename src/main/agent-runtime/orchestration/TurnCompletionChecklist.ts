@@ -65,7 +65,10 @@ export function renderCompletionChecklist(gaps: readonly CompletionGap[]): strin
   ].join('\n');
 }
 
-/** The checklist as read before any declaration: work that remains, then what the declaration itself must carry. */
+/**
+ * The checklist as read before any declaration, in the same item format as a refusal: work that remains, then what
+ * the declaration itself must carry, such as the exact report URI and hash to cite.
+ */
 export function renderCompletionPreview(gaps: readonly CompletionGap[]): string {
   const work = gaps.filter((gap) => !gap.declarationOnly);
   const declaration = gaps.filter((gap) => gap.declarationOnly && !gap.pendingOn);
@@ -75,7 +78,7 @@ export function renderCompletionPreview(gaps: readonly CompletionGap[]): string 
         ...work.map(renderGap),
       ]
     : ['Closing checklist: no work remains; turn_complete(completed) can be declared now.'];
-  if (declaration.length) lines.push('When declaring:', ...declaration.map((gap) => `- [${gap.id}] ${gap.fix}`));
+  if (declaration.length) lines.push('When declaring turn_complete:', ...declaration.map(renderGap));
   return lines.join('\n');
 }
 

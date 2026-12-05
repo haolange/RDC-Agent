@@ -195,7 +195,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 - **裁决**：`{ verdict: accept | reject, basis, action }`。`accept` 不带动作；`reject` 恰好带一个动作：`investigate`（指明要做的检查及所需精确引用）、`ask_user`（要问的问题）或 `correct_disposition`（应改为的状态）。`basis` 与 `instruction` 是用户语言的一两句人话，不含标识、哈希或 URI；精确引用只放在 `refs`，且必须取自本次材料，否则判为无效。
 - **材料**（`src/main/agent-runtime/orchestration/ClosingReviewMaterials.ts`）：稳定前缀是规则与约定——用户原话（与权限审核同源的真实用户消息）、按 URI 与 hash 校验的冻结计划全文（含附录的执行合同与 Task 要求）、调查合同与批准时间，以及计划绑定 `renderdoc-execution` 时本回合生效版本里的「够了」一节（`stopStandard`，回合开始读取一次；缺这一节以 `CLOSING_REVIEW_MATERIALS_UNAVAILABLE` 失败）。调查与复核读同一份停止标准：工作达到「够了」时，复核只因用户原问题还有未答部分、结论不成立或处置写错而退回。易变部分是本次申报、本回合此前的裁决、可行性（权限、capture、设备、可用工具与可委派对象、预算剩余、活跃委派、本回合失败的工具结果）、获批 Task 及其执行结果、记录计数；其后按优先级装入 Checkpoint、开放 Challenge、Claim、实验、其它执行与 Verifier 读取、证据、报告（`src/main/investigation/investigationClosingFacts.ts`），装不下的部分写明省略多少。必带部分超出输入预算时以 `CLOSING_REVIEW_CONTEXT_LIMIT` 失败，从不当作通过。材料发送前经 `redactSecretsDeep`。
 - **复用**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：裁决按工作状态键缓存。键由申报状态、除报告外的调查记录版本、签名回执、本回合有证据意义的工具结果（读取既有内容的工具按语义摘要集合去重，同一内容重读不翻键；现场观察与外部执行工具即使读数相同也按多重集合每次计入）、Task 与执行状态、权限 revision、capture 状态与恢复故障、活跃委派和主进程确认的条件版本组成；申报措辞与工具调用计数不在其中。原样重提或只改写报告沿用先前裁决，不再请求模型；新测量、新读取到的新内容、新记录、Task 结算、权限或现场变化才重新复核，并把此前的裁决与其后是否有新工作一并交给复核。
-- **收敛**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：出口不能由 agent 解除的阻塞，按交给用户处理。程序硬条件由 `src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts` 的 `collectCompletionGaps` 一次收集，`CompletionChecklistError` 列出每个未满足项（`[类别:对象] 错误码: 原因` 加修法），依赖前项才能评估的项标「待前项满足后评估」。程序清单与复核各用各的预算，同一回合内任一条件满足即转为交用户决定：
+- **收敛**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：出口不能由 agent 解除的阻塞，按交给用户处理。程序硬条件由 `src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts` 的 `collectCompletionGaps` 一次收集，`CompletionChecklistError` 列出每个未满足项（`[类别:对象] 错误码: 原因` 加修法），依赖前项才能评估的项标「待前项满足后评估」。同一份清单在声明之前也给：`task_update` 结算本回合最后一个直接 Task 时（`src/main/agent-runtime/orchestration/TaskRuntimeTools.ts`），工具结果按 `completed` 预演一次并附上清单（`renderCompletionPreview`），先列剩余工作，再列声明时要带的项（如要引用的报告 URI 与 hash），无剩余工作时写明现在可以声明；预演不写声明、不写就绪缓存、不计停滞。程序清单与复核各用各的预算，同一回合内任一条件满足即转为交用户决定：
   - **程序清单停滞**：一次拒绝若没有修好上次点名的任何一项，仍未满足的已点名项各记一次停滞（待评估项不计）；同一项累计 `CLOSING_CHECK_STALL_LIMIT`（2）次。未满足项减少或换成别的项是进展，不计；程序拒绝不消耗复核预算。
   - **复核退回**：要求继续调查（`investigate`）的新退回满 `CLOSING_REVIEW_REJECTION_LIMIT`（3）次；`correct_disposition` 首次不计、之后计；`ask_user` 与沿用的裁决不计。
   - **兜底**：经复核的申报满 `CLOSING_DECLARATION_LIMIT`（12）次，只防失控。
@@ -521,7 +521,7 @@ Plan 经 session artifact plans 类别版本化：同意前覆盖 `session://pla
 
 ### Harness、领域与上下文边界
 
-通用完成检查不按身份或 depth 推断 Big Loop。handoff Hook 只由用户批准计划门（`PlanApprovalTransaction`）或点击声明续跑（`applyDeclaredHandoff`）触发。获批计划携带主进程生成的 Mission 合同，General 执行时继承领域完成校验。Checkpoint、实验回执和相关 Challenge 在领域服务校验。有调查成果的 partial 绑定本轮可打开的 draft Report，completed 则绑定满足完成条件的 ready Report。普通 General 与 Mission 交接都须结清各自回放上的干预。终态由声明和可核验记录决定。
+通用完成检查不按身份或 depth 推断 Big Loop。handoff Hook 只由用户批准计划门（`PlanApprovalTransaction`）或点击声明续跑（`applyDeclaredHandoff`）触发。获批计划携带主进程生成的 Mission 合同，General 执行时继承领域完成校验。Checkpoint、实验回执和相关 Challenge 在领域服务校验。`investigation_write` 写入同时改变多个变量（`changedVariables` 多于一项）的 Experiment 时，结果附 `debugger-causal-method` 的同义提示：这是分组定位，记为观察，不写因果 Claim、不委派 Verifier，继续缩到单变量。有调查成果的 partial 绑定本轮可打开的 draft Report，completed 则绑定满足完成条件的 ready Report。普通 General 与 Mission 交接都须结清各自回放上的干预。终态由声明和可核验记录决定。
 
 Compact 使用原始 Journal、Task/执行记录及应用层组装的领域记录，不由通用 compactor 猜测调查步骤。
 
