@@ -132,7 +132,7 @@ describe('authoritative compaction checkpoint', () => {
         parentTaskId: undefined,
         blockedBy: [],
         executionIds: ['execution-1'],
-        completionRequirements: ['signed restore'],
+        completionRequirements: [{ key: 'signed restore', kind: 'text' }],
       },
     ];
     authority.executions = [
@@ -172,7 +172,7 @@ describe('authoritative compaction checkpoint', () => {
       blockedBy: [],
       blocks: [],
       executionIds: [`execution-${index}`],
-      completionRequirements: ['verify source identity'],
+      completionRequirements: [{ key: 'verify source identity', kind: 'text' }],
     }));
     authority.executions = Array.from({ length: 25 }, (_, index) => ({
       id: `execution-${index}`,
@@ -214,7 +214,7 @@ describe('authoritative compaction checkpoint', () => {
       description: 'Inspect the current source',
       blockedBy: [],
       blocks: [],
-      completionRequirements: ['verify replay identity'],
+      completionRequirements: [{ key: 'verify replay identity', kind: 'text' }],
       executionIds: [`execution-${index}`],
     }));
     authority.executions = Array.from({ length: 42 }, (_, index) => ({

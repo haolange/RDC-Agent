@@ -43,7 +43,7 @@ const PLAN = [
       subject: 'Verify the crop provenance',
       description: 'Independent review of the crop and its source.',
       blockedBy: [],
-      completionRequirements: ['provenance'],
+      completionRequirements: [{ key: 'provenance', kind: 'text' }],
       executionRequirements: {
         mode: 'subagent',
         profileId: 'verifier',
@@ -87,7 +87,7 @@ function scenario(withOriginal: boolean) {
       statusReason: 'Only the crop was reviewed.',
       blockedBy: [],
       blocks: [],
-      completionRequirements: ['provenance'],
+      completionRequirements: [{ key: 'provenance', kind: 'text' }],
       executionRequired: true,
       executionIds: ['exec-1'],
       revision: 1,

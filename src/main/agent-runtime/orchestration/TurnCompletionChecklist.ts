@@ -6,6 +6,11 @@
 
 import { AppError, errorCodeOf } from '@shared/errors/appError';
 import { TaskRegistry, createSessionTaskStore, getDelegatedTaskScope } from '../tasks';
+import {
+  describeUnresolvedEvidence,
+  missingRequirementKeys,
+  unresolvedEvidenceOutputs,
+} from '../tasks/taskDeliverables';
 import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -202,7 +207,8 @@ async function delegatedOutputGaps(
 ): Promise<CompletionGap[]> {
   const scope = getDelegatedTaskScope(sessionId);
   if (!scope || declaration.disposition !== 'completed') return [];
-  const task = await new TaskRegistry(createSessionTaskStore(scope.ownerSessionId)).getTask(scope.rootTaskId);
+  const store = createSessionTaskStore(scope.ownerSessionId);
+  const task = await new TaskRegistry(store).getTask(scope.rootTaskId);
   if (!task)
     return [
       {
@@ -220,15 +226,25 @@ async function delegatedOutputGaps(
         declarationOnly: true,
       },
     ];
-  return task.completionRequirements
-    .filter((key) => !declaration.result?.outputs[key])
-    .map((key) => ({
-      id: `task_outputs:${key}`,
+  const outputs = declaration.result?.outputs ?? {};
+  const missing = missingRequirementKeys(task.completionRequirements, outputs).map((key): CompletionGap => ({
+    id: `task_outputs:${key}`,
+    code: 'TURN_COMPLETION_INVALID',
+    reason: `result.outputs lacks the Task key ${JSON.stringify(key)}.`,
+    fix: `Add ${JSON.stringify(key)} to result.outputs.`,
+    declarationOnly: true,
+  }));
+  const check = store.unresolvedEvidenceRecords;
+  const unresolved = check ? await unresolvedEvidenceOutputs(task.completionRequirements, outputs, check) : [];
+  return [
+    ...missing,
+    ...unresolved.map((failure): CompletionGap => ({
+      id: `task_outputs:${failure.key}`,
       code: 'TURN_COMPLETION_INVALID',
-      reason: `result.outputs lacks the Task key ${JSON.stringify(key)}.`,
-      fix: `Add ${JSON.stringify(key)} to result.outputs.`,
-      declarationOnly: true,
-    }));
+      reason: `the evidence deliverable ${describeUnresolvedEvidence(failure)}.`,
+      fix: `Return the IDs of the current Claim, Evidence or Experiment records that support ${JSON.stringify(failure.key)}, writing the record first if it does not exist.`,
+    })),
+  ];
 }
 
 /**

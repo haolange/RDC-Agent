@@ -151,7 +151,7 @@ describe('SubagentRunner', () => {
         const sessionId = sessionRecordStore.createSession(project.projectId).sessionId;
         const registry = new TaskRegistry(createSessionTaskStore(sessionId));
         const task = await registry.createTask('Isolated analysis', {
-          completionRequirements: ['analysis'],
+          completionRequirements: [{ key: 'analysis', kind: 'text' }],
           executionRequirements: { mode: 'subagent', requiredSkillIds: ['analysis-method'], independentOfTaskIds: [] },
         });
         const sendProfileMessage = vi.fn(
@@ -330,9 +330,13 @@ describe('SubagentRunner', () => {
   });
 
   it('passes authoritative Task output keys to the isolated child without parent history', async () => {
-    const getTask = vi
-      .spyOn(TaskRegistry.prototype, 'getTask')
-      .mockResolvedValue({ id: 'owned', completionRequirements: ['analysis', 'limitations'] } as TaskRecord);
+    const getTask = vi.spyOn(TaskRegistry.prototype, 'getTask').mockResolvedValue({
+      id: 'owned',
+      completionRequirements: [
+        { key: 'analysis', kind: 'text' },
+        { key: 'limitations', kind: 'text' },
+      ],
+    } as TaskRecord);
     let request = '';
     const runner = wireSubagentRunner({
       sendProfileMessage: async (_profile, content) => {
@@ -354,7 +358,9 @@ describe('SubagentRunner', () => {
       });
       expect(result.status).toBe('complete');
       expect(getTask).toHaveBeenCalledWith('owned');
-      expect(request).toContain('"completionRequirements":["analysis","limitations"]');
+      expect(request).toContain(
+        '"completionRequirements":[{"key":"analysis","kind":"text"},{"key":"limitations","kind":"text"}]',
+      );
       expect(request).toContain('Delegated task capsule');
     } finally {
       getTask.mockRestore();
@@ -558,7 +564,7 @@ describe('SubagentRunner', () => {
       const sessionId = 'spent-parent-budget';
       const registry = new TaskRegistry(createSessionTaskStore(sessionId));
       const task = await registry.createTask('Independent review', {
-        completionRequirements: ['skeptic_review_result'],
+        completionRequirements: [{ key: 'skeptic_review_result', kind: 'text' }],
       });
       const parentPolicy = createPolicyBudgetState({
         maxToolCalls: 1000,

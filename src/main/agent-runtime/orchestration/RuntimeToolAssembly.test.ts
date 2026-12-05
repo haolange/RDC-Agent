@@ -148,7 +148,7 @@ describe('RuntimeToolAssembly', () => {
       const registry = new TaskRegistry(new FileTaskStore(path.join(root, 'tasks')));
       const task = await registry.createTask('Compare the claims', {
         description: 'Read document-review and its terminology before use.',
-        completionRequirements: ['comparison'],
+        completionRequirements: [{ key: 'comparison', kind: 'text' }],
       });
       const index = await createSkillsCatalogTool('general').execute(
         'discover',

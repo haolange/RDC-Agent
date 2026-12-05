@@ -10,6 +10,7 @@ import {
   assertIndependentReviewResult,
   canReexecuteInvalidatedTask,
 } from './TaskExecutionRequirements';
+import { describeUnresolvedEvidence, missingRequirementKeys, unresolvedEvidenceOutputs } from './taskDeliverables';
 import {
   appendUnique,
   collectDescendants,
@@ -45,6 +46,8 @@ export interface TaskRegistryOptions {
   validateResultRef?: (task: TaskRecord, result: TaskCompletionResult) => Promise<boolean>;
   /** Open Challenges against the investigation records this result cites; they keep the Task from completing. */
   openChallengesForResult?: (result: TaskCompletionResult) => Promise<Array<{ challengeId: string; followUp: string }>>;
+  /** The record IDs an evidence output names that resolve to no current investigation record. */
+  unresolvedEvidenceRecords?: TaskStore['unresolvedEvidenceRecords'];
 }
 
 /**
@@ -204,7 +207,7 @@ export class TaskRegistryCore {
       const effective = execution.result;
       await assertTaskExecutionCompletion(task, execution, this.store);
       await assertIndependentReviewResult(task, effective, this.store);
-      const missing = task.completionRequirements.filter((key) => !effective.outputs[key]);
+      const missing = missingRequirementKeys(task.completionRequirements, effective.outputs);
       if (missing.length)
         throw new TaskCompletionUnavailable(`Task result is missing requirements: ${missing.join(', ')}`);
       await this.assertCompletionClosure(task, visiting);
@@ -224,14 +227,34 @@ export class TaskRegistryCore {
   protected async assertResultUnchallenged(task: TaskRecord, result?: TaskCompletionResult): Promise<void> {
     const check = this.options.openChallengesForResult ?? this.store.openChallengesForResult;
     if (!check || task.status === 'completed' || task.executionRequirements?.independentOfTaskIds.length) return;
-    const effective =
-      result ??
-      (task.currentExecutionId ? (await this.store.loadExecution(task.currentExecutionId))?.result : undefined);
+    const effective = await this.effectiveResult(task, result);
     if (!effective) return;
     const open = await check(effective);
     if (!open.length) return;
     throw new TaskCompletionUnavailable(
       `Open Challenges dispute what this Task's result cites: ${open.map((item) => `${item.challengeId} (${item.followUp})`).join('; ')}. Close each one first: perform its follow-up and resolve it with the Claim that answers it, narrow the claim it targets, or set it to wont_fix with the reason. Otherwise settle the Task partial with the open Challenges as missing requirements.`,
+    );
+  }
+  private async effectiveResult(task: TaskRecord, result?: TaskCompletionResult) {
+    return (
+      result ??
+      (task.currentExecutionId ? (await this.store.loadExecution(task.currentExecutionId))?.result : undefined)
+    );
+  }
+  /**
+   * Each evidence deliverable names current investigation records. Checked when the Task becomes completed, like its
+   * Challenges: a record revised afterwards does not reopen settled work.
+   */
+  protected async assertEvidenceOutputs(task: TaskRecord, result?: TaskCompletionResult): Promise<void> {
+    const check = this.options.unresolvedEvidenceRecords ?? this.store.unresolvedEvidenceRecords;
+    if (!check || task.status === 'completed') return;
+    const effective = await this.effectiveResult(task, result);
+    if (!effective) return;
+    const failures = await unresolvedEvidenceOutputs(task.completionRequirements, effective.outputs, check);
+    if (!failures.length) return;
+    throw new AppError(
+      'TASK_EXECUTION_REQUIREMENTS',
+      `Evidence deliverables must name current investigation records: ${failures.map(describeUnresolvedEvidence).join(' | ')}. Write or cite the Claim, Evidence or Experiment that supports each one and return its ID, or settle the Task partial with the deliverable as a missing requirement.`,
     );
   }
   protected async assertCompletionClosure(task: TaskRecord, visiting = new Set([task.id])): Promise<void> {

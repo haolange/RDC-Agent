@@ -6,6 +6,31 @@ const id = z.string().trim().min(1).max(256);
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 
+export const COMPLETION_REQUIREMENT_KINDS = ['text', 'evidence'] as const;
+
+/**
+ * One deliverable a Task must return under `result.outputs[key]`. A text value is the deliverable itself; an evidence
+ * value names the investigation records that support it and is dereferenced when the Task settles.
+ */
+export const CompletionRequirementSchema = z
+  .object({
+    key: id,
+    kind: z.enum(COMPLETION_REQUIREMENT_KINDS),
+  })
+  .strict();
+
+export type CompletionRequirement = z.infer<typeof CompletionRequirementSchema>;
+
+export const CompletionRequirementsSchema = z
+  .array(CompletionRequirementSchema)
+  .max(64)
+  .superRefine((requirements, context) => {
+    const keys = requirements.map((requirement) => requirement.key);
+    const repeated = keys.filter((key, index) => keys.indexOf(key) !== index);
+    if (repeated.length)
+      context.addIssue({ code: 'custom', message: `Duplicate completion requirement keys: ${repeated.join(', ')}.` });
+  });
+
 /** Caller-declared constraints, never an execution proof or permission grant. */
 export const TaskExecutionRequirementsSchema = z
   .object({
@@ -28,7 +53,7 @@ export const PlanTaskRequirementSchema = z
     subject: z.string().min(1),
     description: z.string(),
     blockedBy: z.array(id),
-    completionRequirements: z.array(z.string().min(1)),
+    completionRequirements: CompletionRequirementsSchema,
     executionRequirements: TaskExecutionRequirementsSchema.optional(),
     replacesRevision: z.number().int().positive().optional(),
     previousRequirementHash: hash.optional(),

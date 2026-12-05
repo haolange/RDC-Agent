@@ -170,7 +170,7 @@ it('requires actual preloading and runtime proof before delegated completion', a
   const { registry } = await fixture();
   const task = await registry.createTask('Analyze material', {
     executionRequirements: delegated,
-    completionRequirements: ['analysis'],
+    completionRequirements: [{ key: 'analysis', kind: 'text' }],
   });
   await expect(registry.startExecution(task.id, { mode: 'subagent' })).rejects.toThrow('Required methods');
   const execution = await registry.startExecution(task.id, { mode: 'subagent', requiredSkillIds: ['analysis-method'] });
@@ -588,7 +588,7 @@ it('freezes approved obligations without preventing metadata or in-scope detail 
   const { registry, approve } = await fixture();
   const task = await registry.createTask('Required analysis', {
     executionRequirements: delegated,
-    completionRequirements: ['analysis'],
+    completionRequirements: [{ key: 'analysis', kind: 'text' }],
   });
   approve([snapshotTaskRequirement(task)]);
   for (const change of [
@@ -680,7 +680,9 @@ it('parses strict tool constraints and does not accept metadata as their substit
 
 it('installs an explicitly approved revision without rewriting executions or resetting their budget', async () => {
   const { registry, approve } = await fixture();
-  const task = await registry.createTask('Analyze material', { completionRequirements: ['analysis'] });
+  const task = await registry.createTask('Analyze material', {
+    completionRequirements: [{ key: 'analysis', kind: 'text' }],
+  });
   const deadlineAt = Date.now() + 60_000;
   const first = await registry.startExecution(task.id, {
     mode: 'direct',

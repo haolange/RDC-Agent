@@ -78,7 +78,7 @@ describe('plan markdown helpers', () => {
     subject: 'Independent review',
     description: 'Review current material only.',
     blockedBy: ['task-generation'],
-    completionRequirements: ['review'],
+    completionRequirements: [{ key: 'review', kind: 'text' }],
     executionRequirements: {
       mode: 'subagent',
       requiredSkillIds: ['review-method'],
@@ -94,7 +94,15 @@ describe('plan markdown helpers', () => {
     expect(
       composePlanMarkdown({
         ...input,
-        taskRequirements: [{ ...task, completionRequirements: ['review', 'limitations'] }],
+        taskRequirements: [
+          {
+            ...task,
+            completionRequirements: [
+              { key: 'review', kind: 'text' },
+              { key: 'limitations', kind: 'text' },
+            ],
+          },
+        ],
       }),
     ).not.toBe(markdown);
     expect(() => composePlanMarkdown({ ...input, content: markdown })).toThrow('generated from requiredTaskIds');

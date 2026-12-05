@@ -3,7 +3,7 @@ import { AppError } from '@shared/errors/appError';
 import { TASK_INTERRUPTED_REASONS } from '@shared/constants/taskStatusReasons';
 import { lifecycleLedger } from '../../runtime/LifecycleLedger';
 import { interruptionCauseOf } from '../../runtime/previousInstanceDiagnosis';
-import { TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import { CompletionRequirementsSchema, TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
 import { TaskRuntimeEpochSchema } from './taskExecutionSchemas';
 import {
   type SettleTaskExecutionOptions,
@@ -27,6 +27,7 @@ import {
 } from './TaskExecutionRequirements';
 import { CANCELLING_TASK_TREES, INVALID_RESULT_REFERENCE, isCompletionUnavailable } from './TaskRegistryCore';
 import { TaskExecutionLedger } from './TaskExecutionLedger';
+import { missingRequirementKeys } from './taskDeliverables';
 import {
   collectDescendants,
   dedupeIds,
@@ -37,7 +38,7 @@ import {
   validateBudget,
   validateResult,
 } from './taskRegistryRules';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement, PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskExecutionRequirements, TaskRuntimeEpoch } from './taskExecutionSchemas';
 
 export const INVALIDATED_REVIEW_GUIDANCE =
@@ -56,7 +57,7 @@ export interface CreateTaskOptions {
   blockedBy?: string[];
   owner?: string;
   parentTaskId?: string;
-  completionRequirements?: string[];
+  completionRequirements?: CompletionRequirement[];
   executionRequired?: boolean;
   metadata?: Record<string, unknown>;
   executionRequirements?: TaskExecutionRequirements;
@@ -70,7 +71,7 @@ export interface UpdateTaskOptions {
   owner?: string;
   addBlockedBy?: string[];
   addBlocks?: string[];
-  completionRequirements?: string[];
+  completionRequirements?: CompletionRequirement[];
   metadata?: Record<string, unknown>;
   result?: TaskCompletionResult;
   executionRequirements?: TaskExecutionRequirements;
@@ -119,7 +120,7 @@ export class TaskRegistry extends TaskExecutionLedger {
           parentTaskId: input.parentTaskId,
           blockedBy,
           blocks: [],
-          completionRequirements: dedupeIds(input.completionRequirements ?? []),
+          completionRequirements: CompletionRequirementsSchema.parse(input.completionRequirements ?? []),
           executionRequirements,
           executionRequired: input.executionRequired !== false,
           executionIds: [],
@@ -187,6 +188,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       }
       if (next === 'completed') {
         await this.assertCanComplete(task, updates.result);
+        await this.assertEvidenceOutputs(task, updates.result);
         await this.assertResultUnchallenged(task, updates.result);
       }
       if (semanticsChanged && task.currentExecutionId) {
@@ -200,7 +202,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       if (updates.description !== undefined) task.description = updates.description;
       if (updates.owner !== undefined) task.owner = updates.owner;
       if (updates.completionRequirements !== undefined)
-        task.completionRequirements = dedupeIds(updates.completionRequirements);
+        task.completionRequirements = CompletionRequirementsSchema.parse(updates.completionRequirements);
       if (updates.executionRequirements !== undefined) {
         if (!task.executionRequired)
           throw new AppError('TASK_EXECUTION_REQUIREMENTS', 'constrained work requires an execution.');
@@ -320,7 +322,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       const validateResultRef = this.options.validateResultRef ?? this.store.validateResultRef;
       if (validateResultRef && !(await validateResultRef(task, options.result)))
         throw new Error(INVALID_RESULT_REFERENCE);
-      const missing = task.completionRequirements.filter((key) => !options.result.outputs[key]);
+      const missing = missingRequirementKeys(task.completionRequirements, options.result.outputs);
       if (options.result.disposition === 'completed' && missing.length)
         throw new Error(`Task result is missing requirements: ${missing.join(', ')}`);
       if (options.result.disposition === 'completed' && options.result.missingRequirements?.length) {
@@ -331,6 +333,7 @@ export class TaskRegistry extends TaskExecutionLedger {
         await assertTaskExecutionCompletion(task, execution, this.store);
         await assertIndependentReviewResult(task, options.result, this.store);
         await this.assertCompletionClosure(task);
+        await this.assertEvidenceOutputs(task, options.result);
         await this.assertResultUnchallenged(task, options.result);
       }
       execution.status = options.status;
@@ -480,7 +483,7 @@ export class TaskRegistry extends TaskExecutionLedger {
           ...task,
           subject: snapshot.subject,
           description: snapshot.description,
-          completionRequirements: [...snapshot.completionRequirements],
+          completionRequirements: snapshot.completionRequirements.map((requirement) => ({ ...requirement })),
           executionRequirements: snapshot.executionRequirements,
           revision: snapshot.revision,
           updatedAt: Date.now(),

@@ -36,17 +36,18 @@ audience:
 ## Execution references  结构化字段放不下、执行方又需要的引用：Knowledge 来源、工具结果、锚点记录、Checkpoint
 ```
 
-按规模取舍，不适用处写明原因，执行引用置末。修订正文须自足，新增硬前置须执行侧可读，缺则当场修正。
+按规模取舍，不适用处写明原因。修订正文须自足，新增硬前置须执行侧可读，缺则当场修正。
 
 结构化字段：
 
-- 本回合建了未完成的 Task：填 `requiredTaskIds`，确无填 `[]`。正文写名不冻结要求。
+- 本回合建了未完成的 Task：填 `requiredTaskIds`，确无填 `[]`。
+- 每个可验证交付物对应一个 `completionRequirements` 键，由调查记录支撑的用 `kind=evidence`。
 - 有竞争解释时，将区分检查建为必需 Task（`mode=subagent`、`profileId=generator`），先结算前置定位再实测。独立审查另建 Verifier Task。
 - 当前回放由 General 按策略操作。需切 capture、重建或恢复入口时，按 `runtime_context.capturePlanning` 填 `captureScope`。
 - Debugger 仅需定位、绑定或只读分析时可在 `plan_artifact.verificationTarget` 设 `observed_evidence`；拟立因果或反事实主张设 `causal_counterfactual`。
 - 实验写明预测、对照与恢复；目标与变体由 General 选定。已批准 Task 经 `plan_artifact.taskRevisions` 修订。放宽用户限制须有用户的新指示。
 
-额度权威在 Harness。请求上限见 `runtime:execution-limits`，Task 与 Capsule 的工具数、子执行数和期限由主进程冻结，消费与余量读 `task_get.budgetSnapshot`／`requestUsage`。停止条件只用这些额度与用户明确规定的限制；工作量可估算，不自编阶段配额。
+额度权威在 Harness。请求上限见 `runtime:execution-limits`，消费与余量读 `task_get.budgetSnapshot`／`requestUsage`。停止条件只用这些额度与用户明确规定的限制；工作量可估算，不自编阶段配额。
 
 ## 提交
 

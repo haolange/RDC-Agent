@@ -83,7 +83,9 @@ describe('BackgroundSubagentService', () => {
     });
     await service.query('s1', 'missing');
     const taskRegistry = registry('s1');
-    const task = await taskRegistry.createTask('background', { completionRequirements: ['report'] });
+    const task = await taskRegistry.createTask('background', {
+      completionRequirements: [{ key: 'report', kind: 'text' }],
+    });
     const execution = await service.start({
       parentToolCallId: 'test-tool',
       sessionId: 's1',

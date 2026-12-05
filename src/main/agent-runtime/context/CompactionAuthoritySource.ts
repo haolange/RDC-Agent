@@ -228,9 +228,7 @@ function boundAuthorityContext(
       subject: typeof task.subject === 'string' ? task.subject.slice(0, 180) : task.subject,
       description: typeof task.description === 'string' ? task.description.slice(0, 300) : task.description,
       completionRequirements: Array.isArray(task.completionRequirements)
-        ? task.completionRequirements
-            .slice(0, 6)
-            .map((value) => (typeof value === 'string' ? value.slice(0, 160) : value))
+        ? task.completionRequirements.slice(0, 6)
         : task.completionRequirements,
       executionIds: Array.isArray(task.executionIds) ? task.executionIds.slice(-8) : task.executionIds,
       blockedBy: Array.isArray(task.blockedBy) ? task.blockedBy.slice(-8) : task.blockedBy,

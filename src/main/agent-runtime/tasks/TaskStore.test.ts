@@ -190,16 +190,21 @@ describe('FileTaskStore', () => {
     );
   });
 
-  it('reports a task record that is not one this store writes as damaged storage', async () => {
+  it('reports a task record that is not one this store writes as damaged storage, naming the file', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     await registry.createTask('Stored');
     const statePath = path.join(dir, 'task-state.json');
     const state = JSON.parse(await readFile(statePath, 'utf8'));
-    (Object.values(state.tasks)[0] as { revision: unknown }).revision = 'first';
-    await writeFile(statePath, JSON.stringify(state));
-    await expect(new FileTaskStore(dir).listTasks()).rejects.toMatchObject({ code: 'STORAGE_CORRUPT' });
+    // An untyped requirement key, as Task files carried before keys had a kind.
+    (Object.values(state.tasks)[0] as { completionRequirements: unknown }).completionRequirements = ['analysis'];
+    const original = JSON.stringify(state);
+    await writeFile(statePath, original);
+    const failure = new FileTaskStore(dir).listTasks();
+    await expect(failure).rejects.toMatchObject({ code: 'STORAGE_CORRUPT' });
+    await expect(failure).rejects.toThrow(statePath);
+    expect(await readFile(statePath, 'utf8')).toBe(original);
   });
 
   it('rejects canonical ownership, graph, execution enum, and message corruption', async () => {

@@ -17,10 +17,11 @@ import { AppError } from '@shared/errors/appError';
  *    便于测试时注入临时目录。
  */
 
-import { TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
-import { TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA } from './taskExecutionSchemas';
+import { CompletionRequirementsSchema, TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import { COMPLETION_REQUIREMENTS_JSON_SCHEMA, TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA } from './taskExecutionSchemas';
 import { INVALIDATED_REVIEW_GUIDANCE, TaskRegistry, type TaskRecord, type TaskStatus } from './TaskRegistry';
 import { readTaskBudgetSnapshot, type TaskLiveBudgetSnapshot } from './TaskBudgetSnapshot';
+import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskExecutionRequirements } from './taskExecutionSchemas';
 import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
 import type { StartTaskExecutionOptions } from './TaskContracts';
@@ -62,7 +63,7 @@ interface TaskCreateItem {
   subject: string;
   description?: string;
   blockedBy?: string[];
-  completionRequirements?: string[];
+  completionRequirements?: CompletionRequirement[];
   parentTaskId?: string;
   executionRequirements?: TaskExecutionRequirements;
 }
@@ -104,12 +105,7 @@ export function createTaskCreateTool(
                 description:
                   'Existing prerequisite Task IDs only. Link prerequisites created in this same batch afterward using task_update and the returned IDs. Waiting for these keeps the new Task pending; dependencies are not a blocked execution outcome.',
               },
-              completionRequirements: {
-                type: 'array',
-                items: { type: 'string' },
-                description:
-                  'Exact keys required in result.outputs before completion, e.g. ["analysis"]. Put acceptance prose in description, not here. Every listed string must be returned verbatim as an output key.',
-              },
+              completionRequirements: COMPLETION_REQUIREMENTS_JSON_SCHEMA,
               parentTaskId: { type: 'string', description: 'Optional parent logical Task id.' },
               executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
             },
@@ -608,7 +604,10 @@ function readTaskItems(params: object): TaskCreateItem[] {
       subject,
       description: readString(record, 'description', false),
       blockedBy: readStringArray(record, 'blockedBy'),
-      completionRequirements: readStringArray(record, 'completionRequirements'),
+      completionRequirements:
+        record.completionRequirements === undefined
+          ? undefined
+          : CompletionRequirementsSchema.parse(record.completionRequirements),
       parentTaskId: readString(record, 'parentTaskId', false),
       executionRequirements:
         record.executionRequirements === undefined

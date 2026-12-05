@@ -718,10 +718,10 @@ Capsule 的 `profile` 选择 Agent 身份，不提供自由 `model` / `reasoning
 压缩先验证原始来源，再持久保存候选，检查取消后原子安装窗口，安装后才发布 after-compact。此前 Provider response ID 不进入新窗口，以免 stateful adapter 绕过可移植续做状态；后续新响应仍可按已验证路由正常续接。签名/加密 reasoning 不进入可读摘要，原始用户历史不删除。原始文本与权威状态无法放入专用调用安全预算时暂停并保留原内容；未声称无限长度或无损压缩。
 
 
-Task 的 completionRequirements 是 result.outputs 的精确键；验收语义写入描述，由模型依据证据判断，runtime 不猜测领域结论。
+Task 的 completionRequirements 是 result.outputs 的精确键，每个键带类型（`{ key, kind }`）：`text` 的值就是交付物；`evidence` 的值列出支撑交付物的调查记录 ID（逗号分隔），Task 变为 completed 时逐个解析到唯一一条当前版本的 Claim、Evidence 或 Experiment，解析不到就拒绝并点名键与 ID。验收语义写入描述，由模型依据证据判断，runtime 不猜测领域结论。计划附录与 Task 记录使用同一 schema，键还是纯字符串的旧 Task 文件或计划附录被严格 schema 拒绝并点名。
 
-- 委派时从所属 Task 存储读取这些键，与 Capsule 一起传入隔离子输入；调用方不能用另一个 Capsule 隐去必需交付。
-- turn_complete 在记录声明前返回可修正的合同错误，最终 Task settlement 仍重复验证当前代次、依赖及结果完整性。
+- 委派时从所属 Task 存储读取这些键，与 Capsule 一起传入隔离子输入；调用方不能用另一个 Capsule 隐去必需交付。界面只投影键名。
+- turn_complete 在记录声明前返回可修正的合同错误（缺键与 evidence 值解析不到都在清单里），最终 Task settlement 仍重复验证当前代次、依赖及结果完整性。
 - 完整返回与结构化输出先持久化并校验，再发送有界父投影和引用；子代理不需要另一个文件写入工具完成 runtime 自管的结果保存。
 
 后台重试先选择已有 Task 的根预算，再绑定新执行；不先绑定新父轮预算后尝试换根。旧执行、消费与期限保留。自动压缩、角色恢复和 Provider 元数据刷新不重置这些状态。Composer 的推理选择按实际 Provider/模型路由恢复，同一路由下恢复 Agent 身份不应套用模型默认档位。

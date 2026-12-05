@@ -14,7 +14,7 @@ it('reads only the owning execution offer plan with its exact URI and hash', () 
     subject: 'Work',
     description: '',
     blockedBy: [],
-    completionRequirements: ['result'],
+    completionRequirements: [{ key: 'result', kind: 'text' }],
   };
   mocks.readOffer.mockReturnValue({ plan: { uri: 'session://plans/frozen.md', hash: 'a'.repeat(64) } });
   mocks.readMarkdown.mockReturnValue({ markdown: renderPlanTaskRequirements([task]) });

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { TaskExecutionPreparationSchema, type TaskExecutionPreparation } from '@shared/types/taskExecution';
 import { AppError } from '@shared/errors/appError';
-import { TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import { CompletionRequirementsSchema, TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
 import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskIndependentSource } from './taskExecutionSchemas';
 import type { StartTaskExecutionOptions, TaskCompletionResult, TaskExecutionRecord, TaskRecord } from './TaskContracts';
@@ -276,7 +276,7 @@ export function snapshotTaskRequirement(task: TaskRecord): PlanTaskRequirement {
     subject: task.subject,
     description: task.description,
     blockedBy: [...task.blockedBy],
-    completionRequirements: [...task.completionRequirements],
+    completionRequirements: task.completionRequirements.map((requirement) => ({ ...requirement })),
     ...(task.executionRequirements ? { executionRequirements: structuredClone(task.executionRequirements) } : {}),
   };
 }
@@ -341,7 +341,7 @@ export const PlanTaskRevisionSchema = z
     expectedRevision: z.number().int().positive(),
     subject: z.string().trim().min(1).optional(),
     description: z.string().optional(),
-    completionRequirements: z.array(z.string().min(1)).max(64).optional(),
+    completionRequirements: CompletionRequirementsSchema.optional(),
     executionRequirements: TaskExecutionRequirementsSchema.optional(),
   })
   .strict();

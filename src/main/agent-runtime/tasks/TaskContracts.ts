@@ -1,10 +1,11 @@
 import { z, type ZodType } from 'zod';
 import { UNRESOLVED_BLOCKERS, type UnresolvedItem } from '@shared/types/unresolvedWork';
 import { TASK_EXECUTION_STATUSES, TaskExecutionPreparationSchema } from '@shared/types/taskExecution';
-import { TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import { CompletionRequirementsSchema, TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
 import { TaskIndependentSourceSchema, TaskRuntimeEpochSchema } from './taskExecutionSchemas';
 import type { ConversationTaskStatus } from '@shared/types/conversation';
 import type { TaskExecutionDispatch, TaskExecutionPreparation, TaskExecutionStatus } from '@shared/types/taskExecution';
+import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskExecutionRequirements, TaskIndependentSource, TaskRuntimeEpoch } from './taskExecutionSchemas';
 
 export type { TaskExecutionStatus } from '@shared/types/taskExecution';
@@ -54,7 +55,7 @@ export interface TaskRecord {
   parentTaskId?: string;
   blockedBy: string[];
   blocks: string[];
-  completionRequirements: string[];
+  completionRequirements: CompletionRequirement[];
   executionRequirements?: TaskExecutionRequirements;
   executionRequired: boolean;
   executionIds: string[];
@@ -185,7 +186,7 @@ export const TaskRecordSchema: ZodType<TaskRecord> = z.object({
   parentTaskId: z.string().optional(),
   blockedBy: z.array(z.string()),
   blocks: z.array(z.string()),
-  completionRequirements: z.array(z.string()),
+  completionRequirements: CompletionRequirementsSchema,
   executionRequirements: TaskExecutionRequirementsSchema.optional(),
   executionRequired: z.boolean(),
   executionIds: z.array(z.string()),

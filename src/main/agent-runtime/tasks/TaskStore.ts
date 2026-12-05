@@ -25,6 +25,7 @@ import {
 } from './TaskContracts';
 import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskRuntimeEpoch } from './taskExecutionSchemas';
+import type { EvidenceRecordCheck } from './taskDeliverables';
 
 interface TaskStateDocument {
   tasks: Record<string, TaskRecord>;
@@ -81,6 +82,8 @@ export interface TaskStore {
   validateResultRef?: (task: TaskRecord, result: TaskCompletionResult) => Promise<boolean>;
   /** Open Challenges against the investigation records a result cites; they keep the Task from completing. */
   openChallengesForResult?: (result: TaskCompletionResult) => Promise<Array<{ challengeId: string; followUp: string }>>;
+  /** The record IDs an evidence output names that resolve to no current investigation record. */
+  unresolvedEvidenceRecords?: EvidenceRecordCheck;
   loadTask(id: string): Promise<TaskRecord | null>;
   saveTask(task: TaskRecord): Promise<void>;
   listTasks(): Promise<TaskRecord[]>;
@@ -108,6 +111,7 @@ export type FileTaskStoreHooks = Pick<
   | 'verifyRuntimeEpoch'
   | 'validateResultRef'
   | 'openChallengesForResult'
+  | 'unresolvedEvidenceRecords'
 >;
 
 export class FileTaskStore implements TaskStore {
@@ -119,6 +123,7 @@ export class FileTaskStore implements TaskStore {
   readonly verifyRuntimeEpoch?: TaskStore['verifyRuntimeEpoch'];
   readonly validateResultRef?: TaskStore['validateResultRef'];
   readonly openChallengesForResult?: TaskStore['openChallengesForResult'];
+  readonly unresolvedEvidenceRecords?: TaskStore['unresolvedEvidenceRecords'];
 
   constructor(tasksDir: string, hooks: FileTaskStoreHooks = {}) {
     this.root = path.resolve(tasksDir);
@@ -129,6 +134,7 @@ export class FileTaskStore implements TaskStore {
     this.verifyRuntimeEpoch = hooks.verifyRuntimeEpoch;
     this.validateResultRef = hooks.validateResultRef;
     this.openChallengesForResult = hooks.openChallengesForResult;
+    this.unresolvedEvidenceRecords = hooks.unresolvedEvidenceRecords;
   }
 
   async withLock<T>(key: string, operation: () => Promise<T>): Promise<T> {

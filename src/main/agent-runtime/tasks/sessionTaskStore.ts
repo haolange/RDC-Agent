@@ -91,6 +91,11 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
       const { openChallengesForCitedRecords } = await import('../../investigation/challengeEligibility');
       return openChallengesForCitedRecords(investigationArtifactService, sessionId, uris);
     },
+    unresolvedEvidenceRecords: async (recordIds) => {
+      const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');
+      const { unresolvedSubjects } = await import('../../investigation/investigationSubjects');
+      return unresolvedSubjects(investigationArtifactService, sessionId, recordIds);
+    },
   });
 }
 

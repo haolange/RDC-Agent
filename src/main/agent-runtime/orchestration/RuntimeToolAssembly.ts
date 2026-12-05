@@ -4,7 +4,10 @@
  */
 
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
-import { TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA } from '../tasks/taskExecutionSchemas';
+import {
+  COMPLETION_REQUIREMENTS_JSON_SCHEMA,
+  TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
+} from '../tasks/taskExecutionSchemas';
 import { toolToDefinition } from '../agent/AgentTool';
 import { toolValidator } from '../core/ToolValidator';
 import { createToolSearchTool, getPrimitiveTools } from '../tools';
@@ -159,7 +162,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
                 expectedRevision: { type: 'integer', minimum: 1 },
                 subject: { type: 'string', minLength: 1 },
                 description: { type: 'string' },
-                completionRequirements: { type: 'array', items: { type: 'string', minLength: 1 }, maxItems: 64 },
+                completionRequirements: COMPLETION_REQUIREMENTS_JSON_SCHEMA,
                 executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
               },
             },
