@@ -34,6 +34,8 @@ export function useModalFocus(options: {
   open: boolean;
   containerRef: RefObject<HTMLElement>;
   onClose: () => void;
+  /** What Escape does when it is not closing, such as leaving an expanded size first. Defaults to `onClose`. */
+  onEscape?: () => void;
   busy?: boolean;
   trap?: boolean;
   /** Focus target after an edit removes the action that opened the dialog. */
@@ -44,13 +46,22 @@ export function useModalFocus(options: {
    */
   layerId?: number | null;
 }): void {
-  const { open, containerRef, onClose, busy = false, trap = true, fallbackFocusRef, layerId = null } = options;
+  const {
+    open,
+    containerRef,
+    onClose,
+    onEscape,
+    busy = false,
+    trap = true,
+    fallbackFocusRef,
+    layerId = null,
+  } = options;
   // Escape reads the latest close handler and busy state; owners pass a fresh onClose on every render, and re-arming
   // the trap with each one made where focus landed depend on how many renders a frame saw.
-  const latest = useRef({ onClose, busy });
+  const latest = useRef({ escape: onEscape ?? onClose, busy });
   /** Focus has been inside the dialog; until then the opening capture owns where it lands. */
   const focusEntered = useRef(false);
-  latest.current = { onClose, busy };
+  latest.current = { escape: onEscape ?? onClose, busy };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -95,7 +106,7 @@ export function useModalFocus(options: {
         if (latest.current.busy) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        latest.current.onClose();
+        latest.current.escape();
         return;
       }
       if (event.key !== 'Tab' || !trap) return;

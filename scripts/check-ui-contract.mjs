@@ -35,11 +35,12 @@ const STYLE_DEFINITION_FILES = new Set([
   'src/renderer/styles/design-reduced-motion.css',
 ]);
 
-/** SVG that is not an icon: the registry itself, Agent identity glyphs, filled status markers, empty-state art,
- *  the context usage ring and material region overlays. */
+/** SVG that is not an icon: the registry itself, Agent identity glyphs, the data charts, filled status markers,
+ *  empty-state art and the context usage ring. */
 const SVG_OWNERS = [
   /^src\/renderer\/ui\/Icon\.tsx$/,
   /^src\/renderer\/ui\/ModeGlyph\.tsx$/,
+  /^src\/renderer\/ui\/charts\//,
   /^src\/renderer\/ui\/TaskStatusMarker\//,
   /EmptyVisuals\.tsx$/,
   /^src\/renderer\/patterns\/ContextUsageIndicator\.tsx$/,

@@ -262,10 +262,14 @@ export interface ElectronAPI {
       request: ConversationGetAttachmentPreviewRequest,
     ) => Promise<ConversationGetAttachmentPreviewResult>;
     accessAttachment: (request: ConversationAccessAttachmentRequest) => Promise<ConversationAccessAttachmentResult>;
-    /** A session artifact, attachment or project file an answer embeds; images and mp4/webm video only. */
+    /**
+     * A session artifact, attachment or project file an answer embeds; images and mp4/webm video only. With
+     * `expectedHash` the bytes must be the ones a record cited, else the error is `MEDIA_HASH_MISMATCH`.
+     */
     resolveMedia: (request: {
       sessionId: string;
       src: string;
+      expectedHash?: string;
     }) => Promise<{ dataUrl: string; kind: 'image' | 'video' } | { dataUrl: null; error: string }>;
     /** A Markdown or plain-text file of the session's project, for the in-app reader; `path` comes back project-relative. */
     readDocument: (request: { sessionId: string; path: string }) => Promise<{ path: string; text: string }>;

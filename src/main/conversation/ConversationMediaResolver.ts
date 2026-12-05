@@ -3,14 +3,18 @@ import path from 'path';
 import { isSessionArtifactUri } from '@shared/types/sessionArtifact';
 import { AppError } from '@shared/errors/appError';
 import { sniffRasterImageMime, sniffVideoMime, toDataUrl } from '../media/mediaBytes';
+import { normalizeSha256, sha256Hex } from '../runtime/contentHash';
+import { SESSION_ARTIFACT_MAX_IMAGE_BYTES } from '../sessions/artifacts/sessionArtifactContract';
 import { containedRealpath } from './containedRealpath';
 
-const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+/** Any image a session can store can be shown, evidence pixels included. */
+const IMAGE_MAX_BYTES = SESSION_ARTIFACT_MAX_IMAGE_BYTES;
 const VIDEO_MAX_BYTES = 32 * 1024 * 1024;
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']);
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm']);
 
-export type ConversationMediaError = 'MEDIA_SCOPE_DENIED' | 'MEDIA_NOT_FOUND' | 'MEDIA_TYPE_DENIED' | 'MEDIA_TOO_LARGE';
+export type ConversationMediaError =
+  'MEDIA_SCOPE_DENIED' | 'MEDIA_NOT_FOUND' | 'MEDIA_TYPE_DENIED' | 'MEDIA_TOO_LARGE' | 'MEDIA_HASH_MISMATCH';
 export type ConversationMediaResult =
   { dataUrl: string; kind: 'image' | 'video' } | { dataUrl: null; error: ConversationMediaError };
 
@@ -64,7 +68,15 @@ function locate(src: string, scope: ConversationMediaScope): string {
   return realpathWithin(path.resolve(scope.projectRoot, decoded), scope.projectRoot);
 }
 
-export function resolveConversationMedia(src: string, scope: ConversationMediaScope): ConversationMediaResult {
+/**
+ * The media a reference names, as a data URL. With `expectedHash` the bytes must be exactly those a record cited;
+ * an answer's own Markdown media carries no hash and is shown as the file now is.
+ */
+export function resolveConversationMedia(
+  src: string,
+  scope: ConversationMediaScope,
+  expectedHash?: string,
+): ConversationMediaResult {
   try {
     const file = locate(src.trim(), scope);
     const extension = path.extname(file).toLowerCase();
@@ -73,7 +85,10 @@ export function resolveConversationMedia(src: string, scope: ConversationMediaSc
     const stat = fs.statSync(file);
     if (!stat.isFile()) throw new MediaError('MEDIA_NOT_FOUND');
     if (stat.size > (kind === 'image' ? IMAGE_MAX_BYTES : VIDEO_MAX_BYTES)) throw new MediaError('MEDIA_TOO_LARGE');
-    const bytes = new Uint8Array(fs.readFileSync(file));
+    const buffer = fs.readFileSync(file);
+    if (expectedHash !== undefined && sha256Hex(buffer) !== normalizeSha256(expectedHash))
+      throw new MediaError('MEDIA_HASH_MISMATCH');
+    const bytes = new Uint8Array(buffer);
     const mime = kind === 'image' ? sniffRasterImageMime(bytes) : sniffVideoMime(bytes);
     if (!mime) throw new MediaError('MEDIA_TYPE_DENIED');
     return { dataUrl: toDataUrl(bytes, mime), kind };

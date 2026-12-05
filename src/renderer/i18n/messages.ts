@@ -11,6 +11,7 @@ import { enDialog } from './locales/en/dialog';
 import { enEmptyWorkbench } from './locales/en/emptyWorkbench';
 import { enErrors } from './locales/en/errors';
 import { enFont } from './locales/en/font';
+import { enInvestigationReader } from './locales/en/investigationReader';
 import { enKnowledgeCenter } from './locales/en/knowledgeCenter';
 import { enLanguage } from './locales/en/language';
 import { enMemory } from './locales/en/memory';
@@ -32,6 +33,7 @@ import { zhDialog } from './locales/zh-CN/dialog';
 import { zhEmptyWorkbench } from './locales/zh-CN/emptyWorkbench';
 import { zhErrors } from './locales/zh-CN/errors';
 import { zhFont } from './locales/zh-CN/font';
+import { zhInvestigationReader } from './locales/zh-CN/investigationReader';
 import { zhKnowledgeCenter } from './locales/zh-CN/knowledgeCenter';
 import { zhLanguage } from './locales/zh-CN/language';
 import { zhMemory } from './locales/zh-CN/memory';
@@ -58,6 +60,7 @@ export const englishTranslations = {
   ...enEmptyWorkbench,
   ...enErrors,
   ...enFont,
+  ...enInvestigationReader,
   ...enKnowledgeCenter,
   ...enLanguage,
   ...enMemory,
@@ -85,6 +88,7 @@ export const chineseTranslations: Record<TranslationKey, string> = {
   ...zhEmptyWorkbench,
   ...zhErrors,
   ...zhFont,
+  ...zhInvestigationReader,
   ...zhKnowledgeCenter,
   ...zhLanguage,
   ...zhMemory,

@@ -1,3 +1,5 @@
+import type { InvestigationFigures } from './investigationFigures';
+
 /**
  * Vertical Session Artifact schema for RenderDoc investigation.
  * Namespace `rdc.investigation` — Session Artifact only.
@@ -454,13 +456,17 @@ export interface InvestigationReadIpcResult {
   errorCode?: string;
   manifest?: InvestigationArtifactManifest;
   record?: InvestigationRecord;
-  /** A report's claims and experiments as the session holds them; records that no longer resolve are counted. */
+  /** A report's claims, experiments and evidence as the session holds them; records that no longer resolve are counted. */
   resolvedReport?: ResolvedInvestigationReport;
+  /** Images, receipt phases and measured values main derived for a report, Experiment, Evidence or EvidencePack. */
+  figures?: InvestigationFigures;
   contentHash?: string;
 }
 
 export interface ResolvedInvestigationReport {
   claims: ClaimRecord[];
   experiments: ExperimentRecord[];
-  missing: { claims: number; experiments: number };
+  /** The report's own evidence and the evidence its resolved claims rest on, each once. */
+  evidence: EvidenceRecord[];
+  missing: { claims: number; experiments: number; evidence: number };
 }

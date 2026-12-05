@@ -292,6 +292,7 @@ export const enErrors = {
   'errors.DOCUMENT_TOO_LARGE': 'That document is too large to read in the app.',
   'errors.MEDIA_NOT_FOUND': "That media file can't be found.",
   'errors.MEDIA_TOO_LARGE': 'That media file is too large to show.',
+  'errors.MEDIA_HASH_MISMATCH': 'This image no longer matches the evidence it was recorded as.',
   'errors.MEMORY_INVALID_SLUG': "That memory name isn't valid.",
   'errors.MISSION_PLAN_REQUIRED': 'Planning ended without a plan to review.',
   'errors.MODEL_AVAILABILITY_UNVERIFIED':

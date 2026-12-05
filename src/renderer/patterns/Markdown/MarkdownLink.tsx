@@ -1,14 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { normalizeWebUrl, webHostname } from '@shared/utils/webUrl';
 import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { Icon } from '../../ui/Icon';
 import { ImageViewer } from '../../ui/ImageViewer';
 import { OverflowFade } from '../../ui/OverflowFade';
 import { PlainButton } from '../../ui/PlainButton';
-import { liveFocusTarget } from '../../lib/liveFocusTarget';
 import { FaviconImage } from '../FaviconImage';
 import { useDocumentReader } from '../DocumentReader/documentReaderContext';
-import { InvestigationPreview } from '../investigation/InvestigationPreview';
+import { useInvestigationReader } from '../investigation/investigationReaderContext';
 import { localReference, referenceFromDocument } from './localReference';
 import { useMarkdownSourceScope, type MarkdownSource } from './markdownSources';
 import { flattenMarkdownText } from './markdownText';
@@ -90,39 +89,29 @@ const ImageLinkChip: React.FC<{ path: string; sessionId: string; label: string }
   );
 };
 
-/** A versioned Investigation record, as a chip that opens the current session's record reader. */
+/** A versioned Investigation record, as a chip that opens it in the workbench's record reader. */
 const RecordLinkChip: React.FC<{
   href: string;
   record: { artifactId: string; contentHash: string };
   sessionId: string;
   label: string;
 }> = ({ href, record, sessionId, label }) => {
-  const [opened, setOpened] = useState(false);
-  // The transcript may remount the chip while the record is open; focus returns to whichever chip names it then.
-  const returnFocus = useMemo(() => liveFocusTarget(`a.markdown-local-chip[href="${CSS.escape(href)}"]`), [href]);
+  const openRecord = useInvestigationReader();
+  if (!openRecord) return <span>{label}</span>;
   return (
-    <>
-      <a
-        className="markdown-local-chip"
-        href={href}
-        aria-haspopup="dialog"
-        onClick={(event) => {
-          event.preventDefault();
-          setOpened(true);
-        }}
-      >
-        <Icon name="artifact" size={14} />
-        <OverflowFade className="markdown-citation-label" text={label} />
-      </a>
-      {opened ? (
-        <InvestigationPreview
-          sessionId={sessionId}
-          row={record}
-          onClose={() => setOpened(false)}
-          fallbackFocusRef={returnFocus}
-        />
-      ) : null}
-    </>
+    <a
+      className="markdown-local-chip"
+      href={href}
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        event.preventDefault();
+        // The transcript may remount the chip while the record is open; focus returns to whichever chip names it then.
+        openRecord({ sessionId, ...record, refocusSelector: `a.markdown-local-chip[href="${CSS.escape(href)}"]` });
+      }}
+    >
+      <Icon name="artifact" size={14} />
+      <OverflowFade className="markdown-citation-label" text={label} />
+    </a>
   );
 };
 
@@ -137,15 +126,7 @@ export const MarkdownLink: React.FC<AnchorProps> = ({ href, children, node: _nod
   const record = parseInvestigationRecordLink(href);
   if (record) {
     if (!sessionId) return <span>{children}</span>;
-    return (
-      <RecordLinkChip
-        key={`${sessionId}|${href}`}
-        href={href}
-        record={record}
-        sessionId={sessionId}
-        label={flattenMarkdownText(children)}
-      />
-    );
+    return <RecordLinkChip href={href} record={record} sessionId={sessionId} label={flattenMarkdownText(children)} />;
   }
   if (href.startsWith('#'))
     return (

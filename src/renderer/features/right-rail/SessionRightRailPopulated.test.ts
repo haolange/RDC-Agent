@@ -3,6 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionDeviceStore } from '../../stores/sessionDeviceStore';
+import { InvestigationReaderHost } from '../../patterns/investigation/InvestigationReaderHost';
 import { SessionRightRail } from './SessionRightRail';
 import type { SessionTracePresentation } from '@shared/types/trace';
 import type { CaptureReplayState } from '@shared/types/captureReplay';
@@ -280,17 +281,23 @@ describe('populated session rail', () => {
           candidateStatus: 'none',
         },
       },
+      resolvedReport: {
+        claims: [],
+        experiments: [],
+        evidence: [],
+        missing: { claims: 0, experiments: 0, evidence: 0 },
+      },
     };
     state.readInvestigation.mockResolvedValueOnce(payload);
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
     try {
-      await act(async () => root.render(createElement(SessionRightRail)));
+      await act(async () => root.render(createElement(InvestigationReaderHost, null, createElement(SessionRightRail))));
       openRailTab(host, 1);
       const preview = host.querySelector<HTMLButtonElement>('.right-rail-investigation-list button');
       await act(async () => preview!.click());
-      const dialog = document.querySelector('[data-testid="investigation-preview"]');
+      const dialog = document.querySelector('[data-testid="investigation-reader"]');
       expect(dialog?.querySelector('.investigation-report section')?.textContent).toContain(
         'Partial; no causal fix verified.',
       );
@@ -303,22 +310,22 @@ describe('populated session rail', () => {
       // Record ids leave through the dialog's one diagnostics menu; none is printed in the report.
       expect(dialog?.textContent).not.toContain('ev-1248');
       expect(dialog?.textContent).not.toContain('session://plans/example');
-      expect(dialog?.querySelectorAll('[data-testid="investigation-preview-diagnostics-menu"]')).toHaveLength(1);
+      expect(dialog?.querySelectorAll('[data-testid="investigation-reader-diagnostics-menu"]')).toHaveLength(1);
       expect(dialog?.querySelector('.investigation-report [aria-label="app.copyDiagnostics"]')).toBeNull();
       act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-      expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
+      expect(document.querySelector('[data-testid="investigation-reader"]')).toBeNull();
     } finally {
       act(() => root.unmount());
       host.remove();
     }
   });
 
-  it('renders a typed artifact title/status and opens the real preview with its owning session and hash', async () => {
+  it('renders a typed artifact title/status and opens the real reader with its owning session and hash', async () => {
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
     try {
-      await act(async () => root.render(createElement(SessionRightRail)));
+      await act(async () => root.render(createElement(InvestigationReaderHost, null, createElement(SessionRightRail))));
       openRailTab(host, 1);
       const row = host.querySelector<HTMLButtonElement>('.right-rail-investigation-list button');
       expect(row?.textContent).toContain(artifact.title);
@@ -330,12 +337,12 @@ describe('populated session rail', () => {
         artifactId: artifact.artifactId,
         expectedHash: artifact.contentHash,
       });
-      const dialog = document.querySelector('[data-testid="investigation-preview"]');
+      const dialog = document.querySelector('[data-testid="investigation-reader"]');
       expect(dialog?.textContent).toContain(artifact.title);
       expect(dialog?.textContent).toContain('app.error.loadFailed');
       expect(dialog?.textContent).not.toContain('Artifact storage unavailable');
       act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-      expect(document.querySelector('[data-testid="investigation-preview"]')).toBeNull();
+      expect(document.querySelector('[data-testid="investigation-reader"]')).toBeNull();
     } finally {
       act(() => root.unmount());
       host.remove();

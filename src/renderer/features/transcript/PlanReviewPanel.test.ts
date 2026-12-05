@@ -23,7 +23,10 @@ const markdown = [
 vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('../../hooks/useElectronApi', () => ({ useElectronApi: () => ({}) }));
 vi.mock('../../lib/useModalFocus', () => ({ useModalFocus: () => undefined }));
-vi.mock('../../lib/overlayStack', () => ({ useOverlayLayer: () => ({ layerId: 'layer' }) }));
+vi.mock('../../lib/overlayStack', () => ({
+  useOverlayLayer: () => ({ layerId: 'layer' }),
+  isStackedOverlayLayer: () => false,
+}));
 vi.mock('../../lib/useReadingPanelGeometry', () => ({
   useReadingPanelGeometry: () => ({ ready: true, anchored: true, style: {} }),
 }));

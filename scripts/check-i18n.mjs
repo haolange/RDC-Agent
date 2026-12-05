@@ -42,6 +42,7 @@ const PROPER_NOUNS = new Set([
   'Swapchain',
   'Present',
   'Texture',
+  'Draw',
   'RT',
   'SKILL.md',
   '.gitignore',

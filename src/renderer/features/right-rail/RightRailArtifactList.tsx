@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { useProjectStore } from '../../stores/projectStore';
 import { Button } from '../../ui/Button';
@@ -7,8 +7,7 @@ import { TaskDialog } from '../../ui/TaskDialog';
 import { Chevron } from '../../ui/Chevron';
 import { Skeleton } from '../../ui/Skeleton';
 import { RevisionLanes } from '../../lib/revisionLanes';
-import { liveFocusTarget } from '../../lib/liveFocusTarget';
-import { InvestigationPreview } from '../../patterns/investigation/InvestigationPreview';
+import { useInvestigationReader } from '../../patterns/investigation/investigationReaderContext';
 import { listInvestigationArtifacts } from '../../services/investigationArtifacts';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { RightRailArtifactGlyph } from './RightRailArtifactGlyphs';
@@ -63,16 +62,16 @@ function ScopedArtifactList({
   const { t } = useI18n();
   const [all, setAll] = useState(false);
   const api = useElectronApi();
-  const [preview, setPreview] = useState<InvestigationArtifactRow | null>(null);
-  // One target per opened preview: a fresh ref each render would re-arm the dialog's focus effect on every refresh.
-  const previewId = preview?.artifactId;
-  const returnFocus = useMemo(
-    () =>
-      previewId === undefined
-        ? undefined
-        : liveFocusTarget(`.right-rail-investigation-list [data-artifact-id="${CSS.escape(previewId)}"]`),
-    [previewId],
-  );
+  const openRecord = useInvestigationReader();
+  // A projection refresh redraws the rows while the record is open; focus returns to whichever row names it then.
+  const select = (row: InvestigationArtifactRow) =>
+    openRecord?.({
+      sessionId,
+      artifactId: row.artifactId,
+      contentHash: row.contentHash,
+      known: { title: row.title, kind: row.kind, status: row.status, degraded: row.degraded, createdAt: row.createdAt },
+      refocusSelector: `.right-rail-investigation-list [data-artifact-id="${CSS.escape(row.artifactId)}"]`,
+    });
   const [page, setPage] = useState<InvestigationListPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -116,7 +115,7 @@ function ScopedArtifactList({
   }, [api, lanes, all, projectId, sessionId, cursor, attempt]);
   return (
     <>
-      <ArtifactRows rows={artifacts.rows} select={setPreview} />
+      <ArtifactRows rows={artifacts.rows} select={select} />
       {artifacts.totalCount > 5 && (
         <Button
           variant="ghost"
@@ -138,7 +137,7 @@ function ScopedArtifactList({
         onClose={() => setAll(false)}
         dataTestId="investigation-list"
       >
-        {page && <ArtifactRows rows={page.rows} select={setPreview} />}
+        {page && <ArtifactRows rows={page.rows} select={select} />}
         {loading && (
           <div role="status" aria-label={t('control.rightRail.browse.loading')}>
             <Skeleton shape="row" count={4} />
@@ -159,15 +158,6 @@ function ScopedArtifactList({
           </Button>
         )}
       </TaskDialog>
-      {preview && (
-        <InvestigationPreview
-          key={preview.artifactId}
-          sessionId={sessionId}
-          row={preview}
-          onClose={() => setPreview(null)}
-          fallbackFocusRef={returnFocus}
-        />
-      )}
     </>
   );
 }

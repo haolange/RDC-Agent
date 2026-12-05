@@ -545,7 +545,8 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 - **`S-RDC-01`**：mutate 必有收口的 Experiment（`recorded` / `rolled_back`，即五份阶段回执已验签，属于同一 owning lease、进程与交互锁）与 rollback / restored 验证，否则 `polluted` / `stale`；WorldState 不记录 Agent 自报的排他标记。写入时判定一次；实验以已核验的执行证据收口（`recorded` / `rolled_back`）时在同一事务内重判，隔离成立则经 `supersedes` 给 WorldState 与随之 stale 的 Evidence 写新版本，历史版本保留。
 - **领域边界**：Analyzer `claimKind` 不越 Observed / Reconstructed / Authoring 层；Optimizer 无 rollback 的 mutate 不得关闭。
 - **事务**：record / manifest / index / supersede / stale-propagation 经 journal / temp-set / commit marker / atomic replace 同一事务；启动恢复只见完整旧版或完整新版；损坏/部分事务显式 `degraded`，不伪装 empty。
-- **读取**：renderer 读取正文的唯一通道是 `investigation:read`；投影携带完整 `contentHash`。
+- **读取**：renderer 读取正文的唯一通道是 `investigation:read`；投影携带完整 `contentHash`。图像经 `conversation:resolveMedia` 带记录登记的 `expectedHash` 读取，字节已变则返回 `MEDIA_HASH_MISMATCH`，界面显示「证据不可读」。
+- **写入时的图像证据**：新写入的 Experiment 的 `visualValidation.before / after / diff` 必须是本会话被某份工具回执列出的图像 URI（`experimentVisualValidation.ts`，与 `assertExecutionEvidence` 同在写入事务里）；读取不过这道检查，旧记录照常可读。
 - **方法与 Hook**：Agent 在 `.agent.md` 声明的默认 Skill 随准备实际预装，其他方法按需加载。三条 Mission 方法与 `skeptic-review` / `report-composition` / `execution-orchestrator` / `debugger-coordinator` / `investigation-planning` Skill 对接宿主领域校验与 Delegation Capsule 纪律；默认不再附带内置子进程 Hook（用户或项目仍可声明自定义 Hook）。
 - **完成合同**：见裁决 L。
 - 门禁 `pnpm run check:investigation-system`。
@@ -699,7 +700,7 @@ Session 五卡：
 - **Context** 只含被冻结 Prompt 段或成功 tool result 证明的具体任务资源。
 - **Capture** 在 session 中始终可见：诚实空态或 owner-session 操作面，保留 scoped `.rdc` 选择、Replay Device、open / close / 单一实际 EID 回放轨道 / refresh；技术标识只经「复制诊断信息」离开界面。
 
-Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments 与缺失计数（`resolvedReport`）；不接受 URI / 绝对路径 / generic artifact。
+Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；不接受 URI / 绝对路径 / generic artifact。界面在工作台唯一的调查记录阅读面板里显示它。
 
 main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组装 `RightPanelViewModel`；renderer 只消费投影，不从全局 capture、工作目录扫描或 tool catalog 重建各卡。`RdcCliInvokerService` 的 catalog summary 不进入右栏。
 

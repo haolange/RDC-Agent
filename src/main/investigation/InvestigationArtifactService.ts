@@ -18,6 +18,7 @@ import { SessionArtifactResolver, sessionArtifactResolver } from '../sessions/ar
 import { formatInvestigationContentHash } from './investigationHash';
 import { readCompleteInvestigationArtifact } from './investigationArtifactRead';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
+import { assertVisualValidationReceipted } from './experimentVisualValidation';
 import { InvestigationError, isInvestigationStoreDegraded, toInvestigationError } from './investigationErrors';
 import {
   collectStalePropagation,
@@ -52,6 +53,7 @@ import {
 } from './investigationReadIntegrity';
 import { InvestigationReadRepair } from './investigationReadRepair';
 import { InvestigationRecordChecks } from './investigationRecordChecks';
+import { readableRecord } from './reportResolution';
 import {
   collectRecordKeys,
   collectSupersedeChain,
@@ -145,7 +147,10 @@ export class InvestigationArtifactService {
     const mission = requireCanonicalWriteMission(kindEntry.kind, input.mission, parsed);
     this.recordChecks.assertRecordInvariants(sessionId, kindEntry.kind, parsed, lookup, mission);
     if (input.status === 'ready') assertReadyObservedEvidence(kindEntry.kind, parsed, lookup);
-    if (kindEntry.kind === 'experiment') this.assertExecutionEvidence(sessionId, parsed as ExperimentRecord);
+    if (kindEntry.kind === 'experiment') {
+      this.assertExecutionEvidence(sessionId, parsed as ExperimentRecord);
+      assertVisualValidationReceipted(this.resolver, sessionId, parsed as ExperimentRecord);
+    }
     if (kindEntry.kind === 'report' && input.status === 'ready') {
       for (const id of (parsed as InvestigationReport).experimentIds) {
         const experiment = lookup.getExperiment(id);
@@ -520,6 +525,27 @@ export class InvestigationArtifactService {
     return this.withSessionLock(sessionId, () => {
       const entry = this.findRecord(sessionId, kind, recordKey)?.entry;
       return entry && (entry.status === 'ready' || entry.status === 'draft') ? entry : null;
+    });
+  }
+
+  /**
+   * The session's current Evidence, each evidenceId once with the version `findRecord` resolves: a standalone record
+   * over a pack item, a later artifact over an earlier one. A body that no longer reads is left out of this search.
+   */
+  currentEvidence(sessionId: string): EvidenceRecord[] {
+    return this.withSessionLock(sessionId, () => {
+      const live = this.readIndex(sessionId).artifacts.filter((entry) => entry.status !== 'superseded');
+      const reader = this.recordReader(sessionId);
+      const byId = new Map<string, EvidenceRecord>();
+      for (const entry of live.filter((item) => item.kind === 'evidence_pack')) {
+        for (const pack of readableRecord(() => reader.readRecordBodyOf(entry, 'EvidencePack')))
+          for (const item of pack.items) byId.set(item.evidenceId, item);
+      }
+      for (const entry of live.filter((item) => item.kind === 'evidence')) {
+        for (const record of readableRecord(() => reader.readRecordBody(entry) as EvidenceRecord))
+          byId.set(record.evidenceId, record);
+      }
+      return [...byId.values()];
     });
   }
 

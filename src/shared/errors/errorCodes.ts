@@ -264,6 +264,7 @@ const ERROR_REGISTRY = {
   DOCUMENT_TOO_LARGE: integrity(),
   MEDIA_NOT_FOUND: integrity(),
   MEDIA_TOO_LARGE: integrity(),
+  MEDIA_HASH_MISMATCH: integrity(),
   MEMORY_APPROVAL_TOKEN_INVALID: integrity(),
   MEMORY_INVALID_SLUG: integrity(),
   MISSION_PLAN_REQUIRED: integrity(),

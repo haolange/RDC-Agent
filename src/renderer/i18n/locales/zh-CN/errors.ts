@@ -270,6 +270,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.DOCUMENT_TOO_LARGE': '这份文档太大，无法在应用里阅读。',
   'errors.MEDIA_NOT_FOUND': '找不到该媒体文件。',
   'errors.MEDIA_TOO_LARGE': '该媒体文件过大，无法显示。',
+  'errors.MEDIA_HASH_MISMATCH': '这张图已与记录时的证据不一致。',
   'errors.MEMORY_INVALID_SLUG': '该记忆名称无效。',
   'errors.MISSION_PLAN_REQUIRED': '规划结束时没有可审阅的计划。',
   'errors.MODEL_AVAILABILITY_UNVERIFIED': '尚未确认该模型是否可用，请刷新模型目录后重试。',

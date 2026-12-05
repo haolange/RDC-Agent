@@ -69,6 +69,9 @@ const RdcExecutionReceiptSchema: ZodType<RdcExecutionReceipt> = z
   .strict();
 const SignedReceiptSchema = z.object({ body: z.string(), signature: sha256Hex });
 
+export type ReceiptListing =
+  { receipt: RdcExecutionReceipt; ref: InvestigationContentRef } | { uri: string; error: unknown };
+
 type ReceiptInvalidCode = 'RDC_RECEIPT_INVALID' | 'RDC_LIFECYCLE_RECEIPT_INVALID';
 
 /** The JSON body of a receipt this process signed with `key`; anything unsigned or forged is rejected with `code`. */
@@ -135,12 +138,26 @@ export class RdcExecutionReceipts {
     return this.listWithRefs(sessionId).map(({ receipt }) => receipt);
   }
   listWithRefs(sessionId: string): Array<{ receipt: RdcExecutionReceipt; ref: InvestigationContentRef }> {
+    return this.listEach(sessionId).map((entry) => {
+      if ('error' in entry) throw entry.error;
+      return entry;
+    });
+  }
+  /**
+   * Every receipt this session holds, each verified on its own: an unreadable or forged receipt is reported in place
+   * instead of failing the listing, so a reader can show the receipts that do verify and count the rest.
+   */
+  listEach(sessionId: string): ReceiptListing[] {
     return this.resolver
       .list(sessionId, 'tool-outputs')
       .filter((uri) => uri.startsWith(RECEIPT_URI_PREFIX))
       .map((uri) => {
-        const read = this.resolver.read(sessionId, uri);
-        return { receipt: this.verify(sessionId, read), ref: { uri, expectedHash: 'sha256:' + read.hash } };
+        try {
+          const read = this.resolver.read(sessionId, uri);
+          return { receipt: this.verify(sessionId, read), ref: { uri, expectedHash: 'sha256:' + read.hash } };
+        } catch (error) {
+          return { uri, error };
+        }
       });
   }
   private verify(sessionId: string, read: SessionArtifactReadResult): RdcExecutionReceipt {

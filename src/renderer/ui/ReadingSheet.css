@@ -4,6 +4,10 @@
   z-index: var(--z-modal-backdrop);
 }
 
+.ui-reading-sheet-overlay.is-stacked {
+  z-index: var(--z-overlay);
+}
+
 .ui-reading-sheet {
   position: absolute;
   left: var(--reading-left);
@@ -55,6 +59,25 @@
   bottom: auto;
   width: min(48rem, 100%);
   max-height: calc(100dvh - var(--space-6) * 2);
+}
+
+/* The expanded size leaves the reading area for nearly the whole window, at the large reading surfaces' 16:10. */
+.ui-reading-sheet.is-expanded,
+.ui-reading-sheet-overlay.is-viewport .ui-reading-sheet.is-expanded {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(88vw, 120rem, calc(min(86vh, 70rem) * 16 / 10));
+  height: min(86vh, 70rem, calc(min(88vw, 120rem) * 10 / 16));
+  max-height: none;
+}
+
+@media (max-width: 720px) {
+  .ui-reading-sheet.is-expanded,
+  .ui-reading-sheet-overlay.is-viewport .ui-reading-sheet.is-expanded {
+    width: calc(100vw - var(--space-4) * 2);
+    height: calc(100dvh - var(--space-4) * 2);
+  }
 }
 
 .ui-reading-sheet:focus-visible {

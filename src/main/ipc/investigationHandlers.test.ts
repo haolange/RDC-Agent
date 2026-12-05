@@ -5,17 +5,16 @@ import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigatio
 import { IpcValidationError } from './validation/IpcPayloadGuard';
 import { registerInvestigationHandlers } from './investigationHandlers';
 
-const { handle, readRecord, readSession, createLookup } = vi.hoisted(() => ({
+const { handle, readRecord, readSession } = vi.hoisted(() => ({
   handle: vi.fn(),
   readRecord: vi.fn(),
   readSession: vi.fn(),
-  createLookup: vi.fn(),
 }));
 vi.mock('electron', () => ({
   ipcMain: { handle },
 }));
 vi.mock('../investigation/InvestigationArtifactService', () => ({
-  investigationArtifactService: { readRecord, createLookup },
+  investigationArtifactService: { readRecord },
 }));
 vi.mock('../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession },
@@ -41,7 +40,6 @@ describe('investigation:read', () => {
     handle.mockReset();
     readRecord.mockReset();
     readSession.mockReset();
-    createLookup.mockReset();
     readSession.mockReturnValue({ sessionId: 'session-current', projectId: 'project-current' });
   });
 
@@ -152,39 +150,6 @@ describe('investigation:read', () => {
     });
     expect(readRecord).toHaveBeenCalledTimes(1);
     expect(readRecord).toHaveBeenCalledWith('session-current', 'invart-1', HASH);
-  });
-
-  it("resolves a report's claims and experiments, counting the records that no longer resolve or verify", async () => {
-    const claim = { claimId: 'cl-1', statement: 'Shadow pass writes depth' };
-    const experiment = { experimentId: 'ex-1', changedVariables: ['depth bias'] };
-    readRecord.mockReturnValue({
-      manifest: { artifactId: 'rep-1', kind: 'report', status: 'ready', title: 'Report' },
-      record: {
-        title: 'Report',
-        mission: 'analyzer',
-        summary: 'Summary',
-        claimIds: ['cl-1', 'cl-missing'],
-        evidenceIds: [],
-        experimentIds: ['ex-1', 'ex-unverifiable'],
-      },
-      contentHash: HASH,
-      contentUri: 'session://investigation/records/rep-1.json',
-    });
-    createLookup.mockReturnValue({
-      getClaim: (id: string) => (id === 'cl-1' ? claim : null),
-      getExperiment: (id: string) => {
-        if (id === 'ex-1') return experiment;
-        throw new InvestigationError('INVESTIGATION_INVARIANT_VIOLATION', 'receipt no longer verifies');
-      },
-    });
-    const result = await invoke({ currentSessionId: 'session-current', currentProjectId: 'project-current' }, [
-      { sessionId: 'session-current', artifactId: 'rep-1', expectedHash: HASH },
-    ]);
-    expect(result).toMatchObject({
-      ok: true,
-      status: 'ready',
-      resolvedReport: { claims: [claim], experiments: [experiment], missing: { claims: 1, experiments: 1 } },
-    });
   });
 });
 
