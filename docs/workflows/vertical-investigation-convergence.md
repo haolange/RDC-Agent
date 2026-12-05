@@ -433,7 +433,7 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`RdcTurnBindings.ts` 的 `freezeRdcTurnBinding` | 不变 |
 | instructions：`runtime:permission` | `RuntimePermissionContext.ts` 的 `appendRuntimePermissionContext`，每次请求追加在末尾 | 用户切换权限挡位时变 |
 | input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`）；回合结束时图片换成指向已存像素的引用文本（`ContextImageReferences.ts` 的 `externalizeContextImages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
-| input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`），不落盘 | 只影响当次请求的末尾 |
+| input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`）、获批执行的现状与 Task 检查点（`src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`，经 `resolveRequestStatus` 接入），由 `src/main/agent-runtime/agent/RequestTail.ts` 拼成一条，不落盘 | 只影响当次请求的末尾 |
 
 一个回合内，instructions 与 tools 在上表列出的少数事件之外逐字节不变。跨回合时 PromptPlan 重建，tool-loop 内的 reasoning 项从 journal 丢弃（`SessionContextJournal.ts` 的 `canonicalizeTerminalContextMessages` 与 `sanitizeContinuationForJournal`），新回合的历史从上一回合第一条带工具调用的助手消息起与前一请求不同。
 

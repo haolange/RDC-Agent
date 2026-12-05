@@ -29,6 +29,7 @@ import { settleJoinedTurnTaskExecutions, settleUnfinishedDirectTasks } from './D
 import { createTurnClosingReview } from './TurnClosingReview';
 import { cancelTurnInteractionRequests } from './cancelTurnInteractionRequests';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
+import { createExecutionStatusTail } from './ExecutionStatusTail';
 import { createOrReuseAgentSlot, type AgentSlotRequest } from './AgentSlotFactory';
 import { ApprovedCaptureController } from './ApprovedCaptureController';
 import { createApprovedCaptureHost } from './ApprovedCaptureHost';
@@ -328,6 +329,9 @@ export class AgentTurnRunner {
       onLoopBudget: (remaining, limit) => {
         turnHandle.providerLoopBudget = { remaining, limit };
       },
+      resolveRequestStatus: preparedRuntime.approvedExecution
+        ? createExecutionStatusTail({ sessionId: executionScopeId, turnHandle })
+        : undefined,
       resolveRuntimeFingerprint: () => turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
       beforeTerminalResponse: createTerminalResponseGuard(run, {
         validateCompletion: this.deps.validateCompletion,

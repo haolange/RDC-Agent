@@ -1,7 +1,11 @@
 import { z, type ZodType } from 'zod';
 import { UNRESOLVED_BLOCKERS, type UnresolvedItem } from '@shared/types/unresolvedWork';
 import { TASK_EXECUTION_STATUSES, TaskExecutionPreparationSchema } from '@shared/types/taskExecution';
-import { CompletionRequirementsSchema, TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import {
+  CompletionRequirementsSchema,
+  EstimatedToolCallsSchema,
+  TaskExecutionRequirementsSchema,
+} from '../../sessions/run/planTaskRequirements';
 import { TaskIndependentSourceSchema, TaskRuntimeEpochSchema } from './taskExecutionSchemas';
 import type { ConversationTaskStatus } from '@shared/types/conversation';
 import type { TaskExecutionDispatch, TaskExecutionPreparation, TaskExecutionStatus } from '@shared/types/taskExecution';
@@ -57,6 +61,8 @@ export interface TaskRecord {
   blocks: string[];
   completionRequirements: CompletionRequirement[];
   executionRequirements?: TaskExecutionRequirements;
+  /** The plan's tool-call estimate; reaching twice it, then four times, offers a checkpoint. */
+  estimatedToolCalls?: number;
   executionRequired: boolean;
   executionIds: string[];
   currentExecutionId?: string;
@@ -188,6 +194,7 @@ export const TaskRecordSchema: ZodType<TaskRecord> = z.object({
   blocks: z.array(z.string()),
   completionRequirements: CompletionRequirementsSchema,
   executionRequirements: TaskExecutionRequirementsSchema.optional(),
+  estimatedToolCalls: EstimatedToolCallsSchema.optional(),
   executionRequired: z.boolean(),
   executionIds: z.array(z.string()),
   currentExecutionId: z.string().optional(),

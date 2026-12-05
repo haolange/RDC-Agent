@@ -67,6 +67,9 @@ Scoped Runtime Resolution
 - 能力探测、压缩交接、权限审核与收尾复核这四类不带会话历史、不执行工具的单次请求统一走 `executeAuxiliaryRequest`（`src/main/agent-runtime/prompt/AuxiliaryRequest.ts`），共用请求快照、路由、凭据与缓存规则，请求被取消则不记录完成。压缩不写 prompt cache；探测按路由的真实缓存行为写入；两种审核都经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出严格 JSON 裁决请求，以各自独立的缓存亲和（`<session>#permission-review`、`<session>#closing-review`）写入自己的稳定前缀。权限审核使用 Settings 中的审核模型路由（不沿用回合路由）；收尾复核使用 Settings 中的收尾复核模型，未设置时沿用本次执行的路由。两条路由都在准备阶段由 `src/main/agent-runtime/orchestration/ReviewRoutes.ts` 冻结。
 - 压缩与两种审核不提供工具；探测提供一个无副作用的 `capability_check`，由调用方判读回执。
 - 稳定前缀指纹锚定 prompt-cache。
+- 只作用于单次请求的宿主事实拼成一条尾消息追加在请求末尾（`src/main/agent-runtime/agent/RequestTail.ts`），不进入 `context.messages`，不破坏前缀缓存。获批执行的回合另经 `resolveRequestStatus` 接入 `src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`：
+  - `<runtime_execution_status>` 只陈述事实——进行中的 Task、获批 Task 尚未填的交付物键、capture 是否在签名入口位置、当前版本未被任何已完成 Verifier 审查读过的因果或反事实 Claim 数、open Challenge 数；列表封顶并写明另有几项。回合首个请求出现，此后只在事实变化时再出现。调查计数只在计入的记录或 Verifier 审查变化时重算；读不到的事实在尾部写明，请求照常发出。
+  - `<runtime_task_checkpoint>`：本回合进行中的直接 Task 自开工以来的工具调用数（`policyBudget.toolCalls` 减去执行开工时的快照）首次达到 `estimatedToolCalls` 的 2 倍、4 倍、8 倍时，下一次请求各给一次二选一：按现有证据结算，或写出一个具体读数及它会怎样改变答案再继续。不阻断、不拒绝工具；没有估算的 Task 不提示。
 - Session 重建路径：`conversation.jsonl` + `conversation-branches.json` + `session-context.jsonl`。
 - `shell-state.json` 写入 `{ state: { cwd } }`，只存 cwd；损坏或其他格式写下的文件报 `STORAGE_CORRUPT` 并旁存副本。
 
@@ -720,7 +723,7 @@ Capsule 的 `profile` 选择 Agent 身份，不提供自由 `model` / `reasoning
 压缩先验证原始来源，再持久保存候选，检查取消后原子安装窗口，安装后才发布 after-compact。此前 Provider response ID 不进入新窗口，以免 stateful adapter 绕过可移植续做状态；后续新响应仍可按已验证路由正常续接。签名/加密 reasoning 不进入可读摘要，原始用户历史不删除。原始文本与权威状态无法放入专用调用安全预算时暂停并保留原内容；未声称无限长度或无损压缩。
 
 
-Task 的 completionRequirements 是 result.outputs 的精确键，每个键带类型（`{ key, kind }`）：`text` 的值就是交付物；`evidence` 的值列出支撑交付物的调查记录 ID（逗号分隔），Task 变为 completed 时逐个解析到唯一一条当前版本的 Claim、Evidence 或 Experiment，解析不到就拒绝并点名键与 ID。验收语义写入描述，由模型依据证据判断，runtime 不猜测领域结论。计划附录与 Task 记录使用同一 schema，键还是纯字符串的旧 Task 文件或计划附录被严格 schema 拒绝并点名。
+Task 的 completionRequirements 是 result.outputs 的精确键，每个键带类型（`{ key, kind }`）：`text` 的值就是交付物；`evidence` 的值列出支撑交付物的调查记录 ID（逗号分隔），Task 变为 completed 时逐个解析到唯一一条当前版本的 Claim、Evidence 或 Experiment，解析不到就拒绝并点名键与 ID。验收语义写入描述，由模型依据证据判断，runtime 不猜测领域结论。计划附录与 Task 记录使用同一 schema，键还是纯字符串的旧 Task 文件或计划附录被严格 schema 拒绝并点名。可选的 `estimatedToolCalls` 是 Task 的工具调用估算，与描述一样进入计划附录并随批准冻结，批准后修改须经计划修订；它只用于上文的 Task 检查点，不是额度。
 
 - 委派时从所属 Task 存储读取这些键，与 Capsule 一起传入隔离子输入；调用方不能用另一个 Capsule 隐去必需交付。界面只投影键名。
 - turn_complete 在记录声明前返回可修正的合同错误（缺键与 evidence 值解析不到都在清单里），最终 Task settlement 仍重复验证当前代次、依赖及结果完整性。

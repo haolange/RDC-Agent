@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { TaskExecutionPreparationSchema, type TaskExecutionPreparation } from '@shared/types/taskExecution';
 import { AppError } from '@shared/errors/appError';
-import { CompletionRequirementsSchema, TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import {
+  CompletionRequirementsSchema,
+  EstimatedToolCallsSchema,
+  TaskExecutionRequirementsSchema,
+} from '../../sessions/run/planTaskRequirements';
 import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskIndependentSource } from './taskExecutionSchemas';
 import type { StartTaskExecutionOptions, TaskCompletionResult, TaskExecutionRecord, TaskRecord } from './TaskContracts';
@@ -20,6 +24,7 @@ export function assertApprovedTaskRequirement(task: TaskRecord, approved: readon
     task.description !== snapshot.description ||
     JSON.stringify(task.completionRequirements) !== JSON.stringify(snapshot.completionRequirements) ||
     JSON.stringify(task.executionRequirements) !== JSON.stringify(snapshot.executionRequirements) ||
+    task.estimatedToolCalls !== snapshot.estimatedToolCalls ||
     snapshot.blockedBy.some((id) => !task.blockedBy.includes(id))
   ) {
     denied('Task differs from its approved plan obligation; revise and approve the plan before changing it.');
@@ -278,6 +283,7 @@ export function snapshotTaskRequirement(task: TaskRecord): PlanTaskRequirement {
     blockedBy: [...task.blockedBy],
     completionRequirements: task.completionRequirements.map((requirement) => ({ ...requirement })),
     ...(task.executionRequirements ? { executionRequirements: structuredClone(task.executionRequirements) } : {}),
+    ...(task.estimatedToolCalls ? { estimatedToolCalls: task.estimatedToolCalls } : {}),
   };
 }
 
@@ -343,5 +349,6 @@ export const PlanTaskRevisionSchema = z
     description: z.string().optional(),
     completionRequirements: CompletionRequirementsSchema.optional(),
     executionRequirements: TaskExecutionRequirementsSchema.optional(),
+    estimatedToolCalls: EstimatedToolCallsSchema.optional(),
   })
   .strict();

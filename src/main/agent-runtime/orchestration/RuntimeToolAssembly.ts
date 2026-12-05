@@ -6,6 +6,7 @@
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
 import {
   COMPLETION_REQUIREMENTS_JSON_SCHEMA,
+  ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
   TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
 } from '../tasks/taskExecutionSchemas';
 import { toolToDefinition } from '../agent/AgentTool';
@@ -164,6 +165,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
                 description: { type: 'string' },
                 completionRequirements: COMPLETION_REQUIREMENTS_JSON_SCHEMA,
                 executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
+                estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
               },
             },
           },

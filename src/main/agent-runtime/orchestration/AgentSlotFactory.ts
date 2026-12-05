@@ -95,6 +95,7 @@ export interface AgentSlotRequest {
   beforeRequestMessages?: AgentLoopConfig['beforeRequestMessages'];
   beforeTerminalResponse?: AgentLoopConfig['beforeTerminalResponse'];
   onLoopBudget?: AgentLoopConfig['onLoopBudget'];
+  resolveRequestStatus?: AgentLoopConfig['resolveRequestStatus'];
   resolveRuntimeFingerprint?: () => string;
   onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
 }
@@ -235,6 +236,24 @@ function createSlotContextRuntime(input: {
   return { routeProvider, promptOverheadTokens, promptAnchor, contextManager };
 }
 
+type SlotIdentity = Pick<
+  AgentSlot,
+  'providerId' | 'modelId' | 'systemPrompt' | 'toolSignature' | 'turnSignature' | 'contextTokenLimit'
+>;
+
+/** A slot is reused only within the same turn, on the same route, prompt, tools and conversation window. */
+function isReusableSlot(existing: AgentSlot | undefined, wanted: SlotIdentity): existing is AgentSlot {
+  return (
+    existing !== undefined &&
+    existing.providerId === wanted.providerId &&
+    existing.modelId === wanted.modelId &&
+    existing.systemPrompt === wanted.systemPrompt &&
+    existing.toolSignature === wanted.toolSignature &&
+    existing.turnSignature === wanted.turnSignature &&
+    existing.contextTokenLimit === wanted.contextTokenLimit
+  );
+}
+
 export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: AgentSlotRequest): AgentSlot {
   const {
     agentId,
@@ -257,6 +276,7 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     beforeRequestMessages,
     beforeTerminalResponse,
     onLoopBudget,
+    resolveRequestStatus,
     resolveRuntimeFingerprint,
     onProviderRequestCommitted,
   } = request;
@@ -283,15 +303,8 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
   if (existing?.agent.isStreaming) {
     throw new AppError('AGENT_SLOT_BUSY', `${slotKey} has not completed its previous provider loop.`);
   }
-  if (
-    existing &&
-    existing.providerId === providerId &&
-    existing.modelId === modelId &&
-    existing.systemPrompt === systemPrompt &&
-    existing.toolSignature === toolSignature &&
-    existing.turnSignature === turnSignature &&
-    existing.contextTokenLimit === resolvedContextTokenLimit
-  ) {
+  const identity = { providerId, modelId, systemPrompt, toolSignature, turnSignature };
+  if (isReusableSlot(existing, { ...identity, contextTokenLimit: resolvedContextTokenLimit })) {
     // Reuse: rehydrate from the canonical history, then swap tools (copy-on-write).
     existing.activatedDeferredTools = deps.deferredActivation.resolveActivatedSet(slotKey, toolSignature);
     deps.slots.rehydrate(existing, initialMessages as AgentMessage[]);
@@ -342,6 +355,7 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     maxTurns: resolveAgentMaxTurns(policyMaxTurns, profileMaxTurns),
     beforeTerminalResponse,
     onLoopBudget,
+    resolveRequestStatus,
     transformContext: async (messages, signal, onProgress) => {
       const remaining = requestCompactionThreshold - promptOverheadTokens();
       if (remaining > 0 || !promptAnchor.hasAnchor()) {

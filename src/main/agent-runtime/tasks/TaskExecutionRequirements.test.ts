@@ -763,3 +763,19 @@ it('refuses to freeze an independent review with a missing or self-referencing s
     'Independent source Task',
   );
 });
+
+it('freezes a Task estimate into its approved plan obligation', async () => {
+  const { registry, approve } = await fixture();
+  const [create, update] = ['task_create', 'task_update'].map((name) =>
+    createTaskTools(registry).find((tool) => tool.name === name)!,
+  );
+  await create!.execute('plan', { tasks: [{ subject: 'Measure the pass', estimatedToolCalls: 8 }] });
+  const [task] = await registry.listTasks();
+  const snapshot = snapshotTaskRequirement(task!);
+  expect(snapshot.estimatedToolCalls).toBe(8);
+  approve([snapshot]);
+  await expect(update!.execute('raise', { taskId: task!.id, estimatedToolCalls: 20 })).rejects.toThrow(
+    'differs from its approved plan obligation',
+  );
+  expect((await registry.getTask(task!.id))?.estimatedToolCalls).toBe(8);
+});

@@ -31,6 +31,12 @@ export const CompletionRequirementsSchema = z
       context.addIssue({ code: 'custom', message: `Duplicate completion requirement keys: ${repeated.join(', ')}.` });
   });
 
+/**
+ * The plan's estimate of the tool calls a Task needs: a scheduling figure the runtime measures the Task against to
+ * offer a checkpoint, never a limit.
+ */
+export const EstimatedToolCallsSchema = z.number().int().positive();
+
 /** Caller-declared constraints, never an execution proof or permission grant. */
 export const TaskExecutionRequirementsSchema = z
   .object({
@@ -55,6 +61,7 @@ export const PlanTaskRequirementSchema = z
     blockedBy: z.array(id),
     completionRequirements: CompletionRequirementsSchema,
     executionRequirements: TaskExecutionRequirementsSchema.optional(),
+    estimatedToolCalls: EstimatedToolCallsSchema.optional(),
     replacesRevision: z.number().int().positive().optional(),
     previousRequirementHash: hash.optional(),
   })

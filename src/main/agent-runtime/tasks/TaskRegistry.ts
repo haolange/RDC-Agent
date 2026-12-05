@@ -3,7 +3,11 @@ import { AppError } from '@shared/errors/appError';
 import { TASK_INTERRUPTED_REASONS } from '@shared/constants/taskStatusReasons';
 import { lifecycleLedger } from '../../runtime/LifecycleLedger';
 import { interruptionCauseOf } from '../../runtime/previousInstanceDiagnosis';
-import { CompletionRequirementsSchema, TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import {
+  CompletionRequirementsSchema,
+  EstimatedToolCallsSchema,
+  TaskExecutionRequirementsSchema,
+} from '../../sessions/run/planTaskRequirements';
 import { TaskRuntimeEpochSchema } from './taskExecutionSchemas';
 import {
   type SettleTaskExecutionOptions,
@@ -61,6 +65,7 @@ export interface CreateTaskOptions {
   executionRequired?: boolean;
   metadata?: Record<string, unknown>;
   executionRequirements?: TaskExecutionRequirements;
+  estimatedToolCalls?: number;
   creationTurnRef?: string;
 }
 export interface UpdateTaskOptions {
@@ -75,6 +80,37 @@ export interface UpdateTaskOptions {
   metadata?: Record<string, unknown>;
   result?: TaskCompletionResult;
   executionRequirements?: TaskExecutionRequirements;
+  estimatedToolCalls?: number;
+}
+
+/** Whether an update revises the Task's definition, which advances its revision. */
+function changesDefinition(updates: UpdateTaskOptions): boolean {
+  return (
+    updates.subject !== undefined ||
+    updates.description !== undefined ||
+    updates.completionRequirements !== undefined ||
+    updates.executionRequirements !== undefined ||
+    updates.estimatedToolCalls !== undefined ||
+    Boolean(updates.addBlockedBy?.length) ||
+    Boolean(updates.addBlocks?.length)
+  );
+}
+
+/** Write the definition fields an update carries onto the Task, validating each at this boundary. */
+function applyDefinitionUpdates(task: TaskRecord, updates: UpdateTaskOptions): void {
+  if (updates.subject !== undefined) task.subject = updates.subject.trim();
+  if (updates.description !== undefined) task.description = updates.description;
+  if (updates.owner !== undefined) task.owner = updates.owner;
+  if (updates.completionRequirements !== undefined)
+    task.completionRequirements = CompletionRequirementsSchema.parse(updates.completionRequirements);
+  if (updates.executionRequirements !== undefined) {
+    if (!task.executionRequired)
+      throw new AppError('TASK_EXECUTION_REQUIREMENTS', 'constrained work requires an execution.');
+    task.executionRequirements = TaskExecutionRequirementsSchema.parse(updates.executionRequirements);
+  }
+  if (updates.estimatedToolCalls !== undefined)
+    task.estimatedToolCalls = EstimatedToolCallsSchema.parse(updates.estimatedToolCalls);
+  if (updates.metadata !== undefined) task.metadata = { ...(task.metadata ?? {}), ...updates.metadata };
 }
 
 /** The Task registry's lifecycle mutations: tasks, executions, approved revisions, cancellation and recovery. */
@@ -122,6 +158,10 @@ export class TaskRegistry extends TaskExecutionLedger {
           blocks: [],
           completionRequirements: CompletionRequirementsSchema.parse(input.completionRequirements ?? []),
           executionRequirements,
+          estimatedToolCalls:
+            input.estimatedToolCalls === undefined
+              ? undefined
+              : EstimatedToolCallsSchema.parse(input.estimatedToolCalls),
           executionRequired: input.executionRequired !== false,
           executionIds: [],
           revision: 1,
@@ -156,13 +196,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       const next = updates.status ?? task.status;
       if (isTerminalTaskStatus(task.status) && next !== task.status)
         throw new Error(`Terminal task cannot transition from ${task.status} to ${next}.`);
-      const semanticsChanged =
-        updates.subject !== undefined ||
-        updates.description !== undefined ||
-        updates.completionRequirements !== undefined ||
-        updates.executionRequirements !== undefined ||
-        Boolean(updates.addBlockedBy?.length) ||
-        Boolean(updates.addBlocks?.length);
+      const semanticsChanged = changesDefinition(updates);
       if (isTerminalTaskStatus(task.status) && semanticsChanged) {
         if (task.status === 'completed') {
           throw new Error(`Completed Task definitions cannot change. ${INVALIDATED_REVIEW_GUIDANCE}`);
@@ -198,17 +232,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       }
       const relatedTasks =
         updates.addBlockedBy?.length || updates.addBlocks?.length ? await this.updateLinks(task, updates) : [];
-      if (updates.subject !== undefined) task.subject = updates.subject.trim();
-      if (updates.description !== undefined) task.description = updates.description;
-      if (updates.owner !== undefined) task.owner = updates.owner;
-      if (updates.completionRequirements !== undefined)
-        task.completionRequirements = CompletionRequirementsSchema.parse(updates.completionRequirements);
-      if (updates.executionRequirements !== undefined) {
-        if (!task.executionRequired)
-          throw new AppError('TASK_EXECUTION_REQUIREMENTS', 'constrained work requires an execution.');
-        task.executionRequirements = TaskExecutionRequirementsSchema.parse(updates.executionRequirements);
-      }
-      if (updates.metadata !== undefined) task.metadata = { ...(task.metadata ?? {}), ...updates.metadata };
+      applyDefinitionUpdates(task, updates);
       task.status = next;
       task.statusReason =
         updates.statusReason ?? (next === 'blocked' || next === 'partial' ? task.statusReason : undefined);
@@ -438,7 +462,7 @@ export class TaskRegistry extends TaskExecutionLedger {
   /** Every approved Task that keeps the goal from completing, each with the requirement it misses. */
   async approvedTaskGaps(): Promise<Array<{ task: TaskRecord; error: Error }>> {
     const gaps: Array<{ task: TaskRecord; error: Error }> = [];
-    for (const snapshot of (await this.store.readApprovedRequirements?.()) ?? []) {
+    for (const snapshot of await this.approvedRequirements()) {
       const task = await this.requireTask(snapshot.taskId);
       try {
         await this.assertApprovedRequirement(task);
@@ -485,6 +509,7 @@ export class TaskRegistry extends TaskExecutionLedger {
           description: snapshot.description,
           completionRequirements: snapshot.completionRequirements.map((requirement) => ({ ...requirement })),
           executionRequirements: snapshot.executionRequirements,
+          estimatedToolCalls: snapshot.estimatedToolCalls,
           revision: snapshot.revision,
           updatedAt: Date.now(),
         });

@@ -18,6 +18,7 @@ import {
   isTerminalExecutionStatus,
   isTerminalTaskStatus,
 } from './taskRegistryRules';
+import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type {
   StartTaskExecutionOptions,
   TaskCompletionResult,
@@ -146,8 +147,12 @@ export class TaskRegistryCore {
       projectTaskItems(await this.currentTaskProjection(), await this.store.listExecutions()),
     );
   }
+  /** The approved plan's Task snapshots; empty when no plan has been approved. */
+  async approvedRequirements(): Promise<PlanTaskRequirement[]> {
+    return (await this.store.readApprovedRequirements?.()) ?? [];
+  }
   protected async assertApprovedRequirement(task: TaskRecord): Promise<void> {
-    assertApprovedTaskRequirement(task, (await this.store.readApprovedRequirements?.()) ?? []);
+    assertApprovedTaskRequirement(task, await this.approvedRequirements());
   }
   protected async assertCancelledContinuation(task: TaskRecord, options: StartTaskExecutionOptions): Promise<void> {
     if (task.status !== 'cancelled' || options.mode !== 'direct' || options.parentExecutionId) {

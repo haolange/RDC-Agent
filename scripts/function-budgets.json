@@ -9,7 +9,7 @@
       "lines": 152
     },
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
-      "lines": 165
+      "lines": 160
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
       "lines": 211
@@ -50,14 +50,10 @@
       "complexity": 81
     },
     "src/main/agent-runtime/tasks/TaskRegistry.ts": {
-      "complexity": 57
+      "complexity": 42
     },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
       "complexity": 95
-    },
-    "src/main/agent-runtime/tasks/TaskTools.ts": {
-      "lines": 173,
-      "complexity": 51
     },
     "src/main/agent-runtime/tools/primitives/GrepTool.ts": {
       "params": 8
