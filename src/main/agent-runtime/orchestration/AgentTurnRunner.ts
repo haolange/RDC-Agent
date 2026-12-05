@@ -591,6 +591,7 @@ export class AgentTurnRunner {
           turnHandle.runtimePlan?.investigationMission ??
           undefined,
         verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
+        deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
         investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
         turnId: turnHandle.turnId,
         sessionId: executionScopeId,

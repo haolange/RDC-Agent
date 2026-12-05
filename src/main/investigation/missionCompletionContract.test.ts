@@ -473,6 +473,43 @@ describe('missionCompletionContract', () => {
     ).toThrow(/non_complete_status|MISSION_COMPLETION_DENIED/);
   });
 
+  it('denies completion while a deliverable the approved plan lists is missing', () => {
+    const { resolver, service } = createInvestigationHarness();
+    seedCheckpoint(service, 'analyzer');
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
+    const observed = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-analyzer-obs'), {
+      mission: 'analyzer',
+    });
+    const report = writeReadyReport(service, {
+      mission: 'analyzer',
+      source: observed,
+      claimIds: ['claim-analyzer-obs'],
+    });
+    const input = {
+      profileId: 'general',
+      completionContract: 'investigation-report' as const,
+      investigationMission: 'analyzer' as const,
+      deliverables: ['visual_report' as const],
+      sessionId: SESSION_ID,
+      disposition: 'completed' as const,
+      evidenceRefs: [reportRef(report)],
+      independentReviews: [[reportRef(observed), reportRef(ev)]],
+      service,
+    };
+    for (const check of [
+      () => enforceMissionTurnReadiness(input),
+      () => assertMissionTurnCompletion({ ...input, finalAnswerText: 'Done.' }),
+    ]) {
+      expect(check).toThrow(MissionCompletionError);
+      expect(check).toThrow(new RegExp(`visual_report.*${report.manifest.artifactId}`));
+      try {
+        check();
+      } catch (error) {
+        expect((error as MissionCompletionError).reason).toBe('missing_deliverable');
+      }
+    }
+  });
+
   it('allows an appropriately scoped Analyzer report without inventing other explanation layers', () => {
     const { resolver, service } = createInvestigationHarness();
     seedCheckpoint(service, 'analyzer');

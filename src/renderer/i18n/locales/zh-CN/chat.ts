@@ -366,6 +366,8 @@ export const zhChat = {
   'chat.planReviewReopen': '重新审批',
   'chat.planReviewReopened': '已恢复计划审批',
   'chat.planReviewObservedEvidenceNote': '验证范围：仅基于实测证据完成（定位或状态检查，不要求因果回放实验）。',
+  'chat.planReviewDeliverables': '交付：{items}。写好后调查才算完成。',
+  'chat.planReviewDeliverable.visual_report': '视觉报告',
   'chat.handoffSuggestionTitle': '继续',
   'chat.approvedPlanReady': '已批准的计划可以继续执行。',
   'chat.subagentComplete': '已完成',

@@ -77,6 +77,28 @@ describe('EffectiveRuntimePlan', () => {
     });
     expect(original.rdcBindingFingerprint).toBe('old-rdc');
   });
+  it('freezes required deliverables only for an investigation contract and keeps them across an RDC rebuild', () => {
+    const build = (completionContract: 'investigation-report' | 'final-answer') =>
+      buildEffectiveRuntimePlan({
+        agentId: 'analyzer',
+        projectRootPath: null,
+        profile: { skills: [], completionContract },
+        investigationMission: 'analyzer',
+        requiredDeliverables: ['visual_report'],
+        toolAllowlist: [],
+        permissionConstraints: basePermission,
+        routeCapability,
+        policy: compileFixturePolicy({}),
+        requestPlan: { executionIdentity: { fingerprint: 'exec' } },
+        promptPlan: { systemPrompt: 'system' },
+      });
+    const mission = build('investigation-report');
+    expect(mission.investigationDeliverables).toEqual(['visual_report']);
+    expect(rebuildEffectiveRuntimePlan(mission, { rdcBindingFingerprint: 'rdc' }).investigationDeliverables).toEqual([
+      'visual_report',
+    ]);
+    expect(build('final-answer').investigationDeliverables).toEqual([]);
+  });
   it('freezes declaration translations independently of later profile edits', () => {
     const translations = { 'zh-CN': '执行计划' };
     const plan = buildEffectiveRuntimePlan({

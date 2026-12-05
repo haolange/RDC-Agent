@@ -677,6 +677,7 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
 - **证据引用**：`turn_complete.evidenceRefs` 精确引用当前 ready report 的 URI 和内容哈希。
   - 声明前检查该报告的完整领域合同（报告状态、所需实验与相关未解 Challenge），缺口作为工具错误返回。
   - Debugger 目标在计划合同由 `verificationTarget` 区分：定位/状态检查等 `observed_evidence` 目标可凭充分的当前观测证据完成；凡声明因果/反事实（`causal_counterfactual`）的根因结论，须投影当前因果 Claim 并引用同一合格实验（五份签名回执）。`debugger` / `analyzer` / `optimizer` 对称支持独立 `verifier` 的已结算读取核验：完成时核对来源 Claim（可在 ClaimSet 中）、实验和原始基线／变体测量；以原图核验时，两张图的字节须分别匹配对应阶段签名测量中的 SHA-256。
+  - **交付物**：计划合同的 `deliverables` 列出调查须在报告之外交出的成品（目前只有 `visual_report`）。Mission 在用户要求时经 `plan_artifact.deliverables` 声明；Settings 策略页「视觉报告」选「每次调查都生成」（`agentRuntime.deliverables.visual_report = required`，缺省 `auto`）时，prepareTurn 把它冻结进 `EffectiveRuntimePlan.investigationDeliverables`，主进程在冻结计划时与 Mission 的声明合并。审阅卡写一行「交付：…」。`completed` 要求每项都已为交付的这一版报告写好（视觉报告：一份 ready `visual_report`，其 `report` 绑定恰为该版本），否则以 `missing_deliverable` 拒绝；`partial` 交付草稿报告，不要求交付物。
   - 终答提交时重新核验相同的引用与合同；用户正文不必重复内部标识。
 - **未完成**：提前终答的缺口返回同一执行；真实停止或阻塞保留对应 disposition。`partial` / `inconclusive` / `blocked` / `cancelled` / `budget_paused` 不伪装 completed，也不能只靠 Hook、模型文本或 `output_register` 完成。
 - **交付**：合同闭合后 General 就地交付报告；需要战略改变时保存缺口，由用户切回 Mission。未继承调查合同的普通 General 不受垂直门禁约束。

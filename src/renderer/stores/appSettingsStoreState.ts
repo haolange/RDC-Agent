@@ -21,6 +21,7 @@ import type {
   AgentDefinitionSaveRequest,
   AgentDefinitionSaveResult,
 } from '@shared/types/agentManifest';
+import type { DeliverablePolicy, InvestigationDeliverable } from '@shared/types/renderdocInvestigation';
 
 export interface AppSettingsState {
   settings: AppSettings;
@@ -72,6 +73,7 @@ export interface AppSettingsState {
   /** Waits for the provider's saves in flight (failing if the newest failed) and reads main's commit. */
   flushProviderSaves: (providerId: string) => Promise<ProviderDefinitionCommitSnapshot | null>;
   setCompactionThresholdPercent: (percent: number) => Promise<void>;
+  setDeliverablePolicy: (deliverable: InvestigationDeliverable, policy: DeliverablePolicy) => Promise<void>;
   setCustomPermissionRules: (rules: {
     readableRoots: string[];
     writableRoots: string[];

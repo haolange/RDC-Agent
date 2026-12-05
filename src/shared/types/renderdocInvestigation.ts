@@ -17,6 +17,17 @@ export function defaultVerificationTarget(mission: InvestigationMission): Invest
   return mission === 'analyzer' ? 'observed_evidence' : 'causal_counterfactual';
 }
 
+/** What an investigation hands over beside its report, once its plan lists it. */
+export const INVESTIGATION_DELIVERABLES = ['visual_report'] as const;
+export type InvestigationDeliverable = (typeof INVESTIGATION_DELIVERABLES)[number];
+
+/**
+ * The user's standing choice per deliverable. `auto`: the plan lists it when the request asks for it; `required`: every
+ * investigation plan lists it.
+ */
+export const DELIVERABLE_POLICIES = ['auto', 'required'] as const;
+export type DeliverablePolicy = (typeof DELIVERABLE_POLICIES)[number];
+
 export const EPISTEMIC_STATUSES = ['unknown', 'inferred', 'derived', 'observed'] as const;
 export type EpistemicStatus = (typeof EPISTEMIC_STATUSES)[number];
 

@@ -2,6 +2,7 @@ import path from 'path';
 import { z } from 'zod';
 import { AppError, type AppErrorOptions } from '@shared/errors/appError';
 import { REASONING_SELECTIONS, type ReasoningSelection } from '@shared/types/modelCapability';
+import { DELIVERABLE_POLICIES, INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 import { isHexColor } from '@shared/theme/color';
 import { THEME_PRESET_IDS } from '@shared/theme/presets';
 import { splitCanonicalAgentModelId } from '@shared/utils/agentModelRoute';
@@ -124,6 +125,7 @@ const AgentRuntimeSchema: z.ZodType<AgentRuntimeSettings> = z
       })
       .strict(),
     context: z.object({ compactionThresholdPercent: finite }).strict(),
+    deliverables: z.partialRecord(z.enum(INVESTIGATION_DELIVERABLES), z.enum(DELIVERABLE_POLICIES)).optional(),
   })
   .strict();
 

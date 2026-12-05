@@ -13,6 +13,7 @@ import {
   writeDraft,
   writeReadyReport,
 } from '../../testing/investigationTestFixtures';
+import { missingDeliverables } from '../missionDeliverables';
 import { readInvestigationForRenderer } from '../rendererRead';
 import { selectPointer, toolResultDocument } from './evidencePointer';
 import type { VisualBlock, VisualReportRecord } from '@shared/types/investigationVisualReport';
@@ -125,6 +126,13 @@ const eventRows = {
 };
 
 describe('visual report bindings', () => {
+  it('counts as the visual report deliverable for the report version it lays out', () => {
+    const { report, record, write, service } = setup();
+    expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toHaveLength(1);
+    write(record([{ type: 'metric', label: 'GPU frame', value: gpuTime, format: 'milliseconds' }]));
+    expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toEqual([]);
+  });
+
   it('resolves every binding from the records at write time and echoes what each pointed at', () => {
     const { images, record, write } = setup();
     const result = write(

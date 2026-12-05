@@ -6,7 +6,9 @@
 
 import { AppError } from '@shared/errors/appError';
 import {
+  INVESTIGATION_DELIVERABLES,
   INVESTIGATION_VERIFICATION_TARGETS,
+  type InvestigationDeliverable,
   type InvestigationVerificationTarget,
 } from '@shared/types/renderdocInvestigation';
 import { isHandoffContinueAction } from '../interactions/handoffSurface';
@@ -182,6 +184,26 @@ async function freezePlanTaskRequirements(
   return registry ? await preparePlanTaskRequirements(registry, requiredTaskIds as string[], args.taskRevisions) : [];
 }
 
+/** What the plan hands over beside its report: what the Mission declares for this request and what settings require. */
+function planDeliverables(
+  declared: unknown,
+  sourcePlan: ToolExecutorRuntimeContext['effectivePlan'],
+): InvestigationDeliverable[] {
+  if (declared === undefined) return [...(sourcePlan?.investigationDeliverables ?? [])];
+  if (!sourcePlan || sourcePlan.completionContract !== 'investigation-report') {
+    throw new AppError('PLAN_INVESTIGATION_INVALID', 'deliverables requires an investigation plan.');
+  }
+  const known: readonly unknown[] = INVESTIGATION_DELIVERABLES;
+  if (!Array.isArray(declared) || declared.some((entry) => !known.includes(entry))) {
+    throw new AppError(
+      'PLAN_INVESTIGATION_INVALID',
+      `deliverables may list only ${INVESTIGATION_DELIVERABLES.join(', ')}.`,
+    );
+  }
+  const listed = new Set<unknown>([...declared, ...sourcePlan.investigationDeliverables]);
+  return INVESTIGATION_DELIVERABLES.filter((deliverable) => listed.has(deliverable));
+}
+
 /** Freeze the investigation mission and the capture identities used for comparison and restoration. */
 async function freezePlanInvestigation(submission: PlanSubmission): Promise<PlanInvestigation> {
   const { args, sessionId, runtimeContext } = submission;
@@ -205,10 +227,12 @@ async function freezePlanInvestigation(submission: PlanSubmission): Promise<Plan
     }
     verificationTarget = args.verificationTarget as InvestigationVerificationTarget;
   }
+  const deliverables = planDeliverables(args.deliverables, sourcePlan);
   return sourcePlan?.completionContract === 'investigation-report' && sourcePlan.investigationMission
     ? await prepareInvestigationPlan({
         mission: sourcePlan.investigationMission,
         verificationTarget,
+        deliverables,
         sessionId,
         projectId: runtimeContext.projectId ?? sourcePlan.projectId,
         captureScope: args.captureScope,
@@ -256,6 +280,7 @@ async function submitPlanForReview(
     handoffOptions,
     ...(investigation?.mission ? { investigationMission: investigation.mission } : {}),
     ...(investigation?.verificationTarget ? { verificationTarget: investigation.verificationTarget } : {}),
+    ...(investigation?.deliverables ? { deliverables: investigation.deliverables } : {}),
   };
   const answer = await agentPlanReviewRequestService.request({
     agentId,

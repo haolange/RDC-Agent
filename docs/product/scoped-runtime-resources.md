@@ -22,7 +22,7 @@
 
 应用拥有的 session / task / trace / UI / log / cache / secret 在 Electron OS data 下，不得写入 `~/.rdc-agent` 或项目仓库。Project `.rdc-agent/.gitignore` 排除 `inputs`、`artifacts`、`memory` 与 runtime state；`plans/` 不排除。
 
-优先级：`builtin < user < project`。整资源替换。Project disabled override 可故意遮蔽继承资源。Policy 只收紧；放宽、无效或不可比较的配置 fail-closed。每项 resolved resource 携带 `scope`、`sourcePath`、`sourceHash`、`overriddenSource` 与 `effectiveStatus`，Renderer 经 `rdcRuntime` preload API 读取，不直接访问文件系统、Secret 或任意 shell。`.policy.yml` `limits.contextCompactionPercent` 默认 100（不设限）；Settings → Policy 在自定义策略资源下方提供独立的全局运行设置，压缩阈值为 50–90、步长 5，作用于全部会话，不随 User / Project 资源切换改变归属；生效值为 `min(用户设置, policy)`。RDC-Tool CLI actions 与 secret 属本机边界，不能被 project 覆盖。
+优先级：`builtin < user < project`。整资源替换。Project disabled override 可故意遮蔽继承资源。Policy 只收紧；放宽、无效或不可比较的配置 fail-closed。每项 resolved resource 携带 `scope`、`sourcePath`、`sourceHash`、`overriddenSource` 与 `effectiveStatus`，Renderer 经 `rdcRuntime` preload API 读取，不直接访问文件系统、Secret 或任意 shell。`.policy.yml` `limits.contextCompactionPercent` 默认 100（不设限）；Settings → Policy 在自定义策略资源下方提供独立的全局运行设置，压缩阈值为 50–90、步长 5，作用于全部会话，不随 User / Project 资源切换改变归属；生效值为 `min(用户设置, policy)`。同区的「视觉报告」二选一：「按需」（缺省，用户请求时 Mission 在计划声明）与「每次调查都生成」（每份调查计划都列为交付物，完成合同要求写好），见 `ARCHITECTURE.md` 裁决 L「交付物」。RDC-Tool CLI actions 与 secret 属本机边界，不能被 project 覆盖。
 
 Settings scoped 编辑器（Skills / MCP / Hooks / Policy）与 Agents 同级导航：User | Project 作用域行 + Import/New + 详情编辑器。禁止装饰性 “RDC Runtime” kicker；禁止 Settings Diagnostics 导航。
 

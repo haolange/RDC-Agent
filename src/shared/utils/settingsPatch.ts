@@ -68,6 +68,9 @@ export const mergeAgentRuntimePatch = (
 ): AgentRuntimeSettings => ({
   permissions: mergeIn(current.permissions, value.permissions),
   context: mergeIn(current.context, value.context),
+  ...(current.deliverables || value.deliverables
+    ? { deliverables: { ...current.deliverables, ...value.deliverables } }
+    : {}),
 });
 
 /** The stored form of the global instructions. */

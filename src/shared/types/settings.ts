@@ -1,6 +1,7 @@
 import type { AgentRole } from './agent';
 import type { AgentManifestSettings } from './agentManifest';
 import type { ReasoningSelection } from './modelCapability';
+import type { DeliverablePolicy, InvestigationDeliverable } from './renderdocInvestigation';
 
 export type AppTheme = 'dark' | 'light' | 'system';
 export type ResolvedTheme = 'dark' | 'light';
@@ -342,6 +343,8 @@ export interface AgentRuntimeContextSettings {
 export interface AgentRuntimeSettings {
   permissions: AgentPermissionSettings;
   context: AgentRuntimeContextSettings;
+  /** Standing deliverable choices; a deliverable left out is `auto`. */
+  deliverables?: Partial<Record<InvestigationDeliverable, DeliverablePolicy>>;
 }
 
 export interface AppRuntimePaths {
@@ -660,6 +663,7 @@ export type SettingsPatchOp =
       value: Partial<{
         permissions: Partial<AgentPermissionSettings>;
         context: Partial<AgentRuntimeContextSettings>;
+        deliverables: NonNullable<AgentRuntimeSettings['deliverables']>;
       }>;
     }
   | { op: 'globalInstructions'; value: string }

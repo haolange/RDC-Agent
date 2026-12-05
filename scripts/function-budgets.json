@@ -5,9 +5,6 @@
     "params": 6
   },
   "exceptions": {
-    "src/main/agent-runtime/EffectiveRuntimePlan.ts": {
-      "lines": 152
-    },
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
       "lines": 160
     },
@@ -40,7 +37,7 @@
       "complexity": 55
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 352
+      "lines": 340
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 244
