@@ -223,6 +223,7 @@ function createSlotContextRuntime(input: {
     requestCompactionThreshold: input.requestCompactionThreshold,
     measureOccupancy: (window) => promptAnchor.predictWindowPromptTokens(window),
     estimateTailTokens: (window, startIndex) => promptAnchor.estimateTailTokens(window, startIndex),
+    adoptOccupancy: (window, occupancy) => promptAnchor.adoptWindow(window, occupancy),
     readCaptureFacts: () =>
       turnCoordinator.getActive(input.executionScopeId)?.captureControl?.captureIdentitySnapshot() ?? null,
     config: {

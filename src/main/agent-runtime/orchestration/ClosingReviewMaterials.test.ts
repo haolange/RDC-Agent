@@ -274,9 +274,22 @@ describe('closing review materials', () => {
     state.messages.push({ ...(state.messages.at(-1) as ToolResultMessage), toolCallId: 'call-7', timestamp: 7 });
     const afterRead = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
     expect(afterRead).not.toBe(afterLiveFirst);
+    // A tool that reports the current state of the working tree is a check, not a read of fixed content.
+    state.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call-8',
+      toolName: 'git_status',
+      content: [{ type: 'text', text: 'clean' }],
+      isError: false,
+      timestamp: 8,
+    });
+    const afterStateFirst = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    state.messages.push({ ...(state.messages.at(-1) as ToolResultMessage), toolCallId: 'call-9', timestamp: 9 });
+    const afterState = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    expect(afterState).not.toBe(afterStateFirst);
     state.executions[0] = { ...state.executions[0]!, status: 'completed' };
     const afterSettle = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
-    expect(afterSettle).not.toBe(afterRead);
+    expect(afterSettle).not.toBe(afterState);
     state.bumpPermission();
     const afterPermission = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
     expect(afterPermission).not.toBe(afterSettle);
