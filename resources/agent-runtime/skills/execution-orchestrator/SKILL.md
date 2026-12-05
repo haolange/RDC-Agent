@@ -18,20 +18,19 @@ General 做日常工作时用这份方法：回答问题、改文件、写代码
 
 需要跟踪交付时，用 `task_create` 一次建好全部 Task：写目标与 `completionRequirements`，确认覆盖交付要求。依赖用返回 ID 经 `task_update(addBlockedBy)` 建立。开工前仅一条 `in_progress`；完成交结构化 result，部分完成直接设 `task_update(status=partial)` 与 `missingRequirements`。结果引用有开放 Challenge 时不能完成：按 `requiredFollowUp` 关闭，或结算为 `partial`。
 
-声明前对照原计划和实际证据：没证明的结论和没执行的检查不是阻塞；目标里还有合法、有价值的检查，就按原消费和期限续用同一 Task，确实没有才声明 partial 并说明阻塞。
+声明前对照原计划和实际证据：没证明的结论和没执行的检查不是阻塞。交付要求未满足（调查以 $renderdoc-execution 的「够了」为准）且有可读的具体输入时，按原消费和期限续用同一 Task；否则声明 partial 并说明阻塞。
 
 ## 委派
 
 按上下文隔离的收益决定是否委派：简单查询自己做；重检索、多来源综合和独立的长分析交给有限范围的子执行。父级保留全局目标、证据整合和决策，不逐次催问子执行。
 
 - **指定执行者**：用户或获批计划要求某个内部 Agent 做的工作，Task 的 `executionRequirements` 写 `mode: subagent` 和该 Agent 的 `profileId`，派发时 `subagent.profile` 填同一个 ID。只在标题或文字里写名字不会切换执行者；没有真实发生的委派，不能把自己的结果归给它。
-- **Capsule 是数据合同**：goal/task/scope、acceptedFacts、hypotheses、challengeRefs、negativePaths、inputArtifactRefs、requiredSkillIds、stopConditions、outputRequirements。引用字段只放 list/read 返回的精确 `session://` contentUri；记录 ID 和描述不授予读取权。
+- **Capsule 是数据合同**：goal/task/scope、acceptedFacts、hypotheses、challengeRefs、negativePaths、subjectIds、inputArtifactRefs、requiredSkillIds、stopConditions、outputRequirements。被审记录或来源 Task 的 ID 放进 `subjectIds`；其余引用字段放精确 `session://` URI，描述不授予读取权。
 - **额度**：把用户明确的限制按原话传入相关 Task 和 Capsule。计划估算只供排程。无需另配资源时省略 budget，继承的额度、消费和期限仍有效。
 - **方法**：必需 Skill 在派发时预载；名字相近不代表适用，核对适用范围和与目标 Profile 的工具交集。
-- **模型**：子执行的模型和推理档位来自目标 Agent 的设置，不继承父会话的选择，Capsule 也不能指定。
 - **结果**：子执行在 `turn_complete.result.outputs` 里提交完整交付，runtime 先保存再通知父级；来源文本和子结果都不授予权限。
 
-独立审查的 Task 声明 `mode: subagent`、审查 Profile 和 `independentOfTaskIds` 里的来源 Task；来源结算后，把精确成果 URI 授给审查（交哪些材料见 artifact-provenance）。审查因缺来源返回 partial 时，把已有的真实 URI 补给同一个审查 Task 继续，不重跑已完成的测量。
+独立审查的 Task 声明 `mode: subagent`、审查 Profile 和 `independentOfTaskIds` 里的来源 Task；来源结算后，用 `subjectIds` 指向来源 Task 或被审记录（见 artifact-provenance）。缺材料的委派被拒并列出缺项；审查仍因缺来源返回 partial 属例外：把真实 URI 补给同一个审查 Task 继续，不重跑已完成的测量。
 
 ## 同一 Task 的续跑与后台执行
 

@@ -17,10 +17,19 @@ import { AppError } from '@shared/errors/appError';
  *    便于测试时注入临时目录。
  */
 
-import { TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
-import { TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA } from './taskExecutionSchemas';
+import {
+  CompletionRequirementsSchema,
+  EstimatedToolCallsSchema,
+  TaskExecutionRequirementsSchema,
+} from '../../sessions/run/planTaskRequirements';
+import {
+  COMPLETION_REQUIREMENTS_JSON_SCHEMA,
+  ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
+  TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
+} from './taskExecutionSchemas';
 import { INVALIDATED_REVIEW_GUIDANCE, TaskRegistry, type TaskRecord, type TaskStatus } from './TaskRegistry';
 import { readTaskBudgetSnapshot, type TaskLiveBudgetSnapshot } from './TaskBudgetSnapshot';
+import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskExecutionRequirements } from './taskExecutionSchemas';
 import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
 import type { StartTaskExecutionOptions } from './TaskContracts';
@@ -62,9 +71,10 @@ interface TaskCreateItem {
   subject: string;
   description?: string;
   blockedBy?: string[];
-  completionRequirements?: string[];
+  completionRequirements?: CompletionRequirement[];
   parentTaskId?: string;
   executionRequirements?: TaskExecutionRequirements;
+  estimatedToolCalls?: number;
 }
 
 interface TaskCreateParams {
@@ -104,14 +114,10 @@ export function createTaskCreateTool(
                 description:
                   'Existing prerequisite Task IDs only. Link prerequisites created in this same batch afterward using task_update and the returned IDs. Waiting for these keeps the new Task pending; dependencies are not a blocked execution outcome.',
               },
-              completionRequirements: {
-                type: 'array',
-                items: { type: 'string' },
-                description:
-                  'Exact keys required in result.outputs before completion, e.g. ["analysis"]. Put acceptance prose in description, not here. Every listed string must be returned verbatim as an output key.',
-              },
+              completionRequirements: COMPLETION_REQUIREMENTS_JSON_SCHEMA,
               parentTaskId: { type: 'string', description: 'Optional parent logical Task id.' },
               executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
+              estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
             },
             required: ['subject'],
           },
@@ -175,6 +181,7 @@ interface TaskUpdateParams {
   addBlocks?: string[];
   metadata?: Record<string, unknown>;
   executionRequirements?: TaskExecutionRequirements;
+  estimatedToolCalls?: number;
   result?: {
     disposition: 'completed' | 'partial' | 'blocked' | 'cancelled';
     summary: string;
@@ -226,6 +233,7 @@ export function createTaskUpdateTool(
         addBlocks: { type: 'array', items: { type: 'string' } },
         metadata: { type: 'object' },
         executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
+        estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
         result: {
           type: 'object',
           properties: {
@@ -260,11 +268,8 @@ export function createTaskUpdateTool(
       await assertTaskInScope(registry, taskId, context.scopeRootTaskId, false);
 
       const status = readEnum(params, 'status', ALLOWED_STATUS);
-      const executionRequirements =
-        params.executionRequirements === undefined
-          ? undefined
-          : TaskExecutionRequirementsSchema.parse(params.executionRequirements);
-      if (executionRequirements && status && status !== 'pending')
+      const definition = readDefinitionUpdates(params);
+      if (definition.executionRequirements && status && status !== 'pending')
         throw new AppError(
           'TASK_EXECUTION_REQUIREMENTS',
           'revise requirements separately before starting or settling work.',
@@ -276,20 +281,11 @@ export function createTaskUpdateTool(
         throw new Error('Cancelled Task continuation requires status=in_progress in the owning non-delegated turn.');
       }
       const statusReason = readString(params, 'statusReason', false);
-      const subject = readString(params, 'subject', false);
-      const description = readString(params, 'description', false);
-      const owner = readString(params, 'owner', false);
-      const addBlockedBy = readStringArray(params, 'addBlockedBy');
-      const addBlocks = readStringArray(params, 'addBlocks');
       // Both relation operations update the reciprocal record. A delegated
       // agent must not use either edge to modify a task outside its subtree.
-      for (const linkedTaskId of [...(addBlockedBy ?? []), ...(addBlocks ?? [])]) {
+      for (const linkedTaskId of [...(definition.addBlockedBy ?? []), ...(definition.addBlocks ?? [])]) {
         await assertTaskInScope(registry, linkedTaskId, context.scopeRootTaskId, false);
       }
-      const metadata =
-        params.metadata && typeof params.metadata === 'object'
-          ? (params.metadata as Record<string, unknown>)
-          : undefined;
 
       const result = await withResultHash(registry, readCompletionResult(params.result));
       if (result && status !== 'completed' && status !== 'partial' && status !== 'blocked') {
@@ -297,15 +293,7 @@ export function createTaskUpdateTool(
           'Task result must accompany status=completed, partial, or blocked when settling a direct execution. A settled execution cannot be rewritten; start a new execution of the same Task to continue.',
         );
       }
-      const hasSemanticUpdates =
-        subject !== undefined ||
-        description !== undefined ||
-        owner !== undefined ||
-        Boolean(addBlockedBy?.length) ||
-        Boolean(addBlocks?.length) ||
-        metadata !== undefined ||
-        executionRequirements !== undefined;
-      if (status && hasSemanticUpdates) {
+      if (status && hasDefinitionUpdates(definition)) {
         const task = await registry.getTask(taskId);
         if (task?.status === 'completed' && task.executionRequirements?.independentOfTaskIds.length) {
           throw new Error(`Completed review Task definitions cannot change. ${INVALIDATED_REVIEW_GUIDANCE}`);
@@ -337,19 +325,7 @@ export function createTaskUpdateTool(
           expectedGeneration: execution.generation,
         });
         updated = (await registry.getTask(taskId))!;
-      } else
-        updated = await registry.updateTask(taskId, {
-          status,
-          statusReason,
-          subject,
-          description,
-          owner,
-          addBlockedBy,
-          addBlocks,
-          metadata,
-          executionRequirements,
-          result,
-        });
+      } else updated = await registry.updateTask(taskId, { status, statusReason, ...definition, result });
 
       let unblocked: TaskRecord[] = [];
       if (status === 'completed' || status === 'partial') {
@@ -608,14 +584,46 @@ function readTaskItems(params: object): TaskCreateItem[] {
       subject,
       description: readString(record, 'description', false),
       blockedBy: readStringArray(record, 'blockedBy'),
-      completionRequirements: readStringArray(record, 'completionRequirements'),
+      completionRequirements:
+        record.completionRequirements === undefined
+          ? undefined
+          : CompletionRequirementsSchema.parse(record.completionRequirements),
       parentTaskId: readString(record, 'parentTaskId', false),
       executionRequirements:
         record.executionRequirements === undefined
           ? undefined
           : TaskExecutionRequirementsSchema.parse(record.executionRequirements),
+      estimatedToolCalls: readEstimatedToolCalls(record),
     };
   });
+}
+
+function readEstimatedToolCalls(record: { estimatedToolCalls?: unknown }): number | undefined {
+  return record.estimatedToolCalls === undefined
+    ? undefined
+    : EstimatedToolCallsSchema.parse(record.estimatedToolCalls);
+}
+
+/** The definition fields a task_update carries, read and validated once at the tool boundary. */
+function readDefinitionUpdates(params: TaskUpdateParams) {
+  return {
+    subject: readString(params, 'subject', false),
+    description: readString(params, 'description', false),
+    owner: readString(params, 'owner', false),
+    addBlockedBy: readStringArray(params, 'addBlockedBy'),
+    addBlocks: readStringArray(params, 'addBlocks'),
+    metadata:
+      params.metadata && typeof params.metadata === 'object' ? (params.metadata as Record<string, unknown>) : undefined,
+    executionRequirements:
+      params.executionRequirements === undefined
+        ? undefined
+        : TaskExecutionRequirementsSchema.parse(params.executionRequirements),
+    estimatedToolCalls: readEstimatedToolCalls(params),
+  };
+}
+
+function hasDefinitionUpdates(definition: ReturnType<typeof readDefinitionUpdates>): boolean {
+  return Object.values(definition).some((value) => (Array.isArray(value) ? value.length > 0 : value !== undefined));
 }
 
 /** The model names its result by URI; the host reads the bytes now behind it and binds their hash. */

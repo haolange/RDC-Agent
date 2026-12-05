@@ -22,6 +22,7 @@ import { AgentLoopTerminationError, LoopProgressGuard, RUNTIME_NO_PROGRESS_INSTR
 import { executeToolCalls } from './ToolCallDispatch';
 import { RuntimeContinuationGuard } from './RuntimeContinuation';
 import { recoveryStartMessage } from './RecoveryDiagnosticText';
+import { composeRequestTail, turnBudgetInstruction } from './RequestTail';
 import type { CompressResult } from './ContextManager';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type {
@@ -98,6 +99,8 @@ export interface AgentLoopConfig {
   /** Runtime-owned incomplete obligation, or undefined when this response may end. */
   beforeTerminalResponse?: (message: AssistantMessage) => Promise<string | undefined>;
   onLoopBudget?: (remaining: number, limit: number) => void;
+  /** Host status for this request, appended to its request-local tail and never stored in the conversation. */
+  resolveRequestStatus?: () => Promise<string | undefined>;
 }
 
 /** Agent 上下文（messages 可在 loop 内增长；tools 经 runtime revision COW）。 */
@@ -319,7 +322,7 @@ async function runTurn(run: AgentLoopRun, previous: LoopState): Promise<TurnOutc
   // 5. 调用 LLM 生成助手消息（带错误恢复，内部是独立 transition 子状态机）
   const remainingTurns = maxTurns - state.turn + 1;
   config.onLoopBudget?.(remainingTurns, maxTurns);
-  const ephemeralInstruction = takeEphemeralInstruction(run, remainingTurns);
+  const ephemeralInstruction = await takeEphemeralInstruction(run, remainingTurns);
   const { message: assistantMessage } = await streamAssistantResponseWithRecovery(
     run.context,
     config,
@@ -383,33 +386,12 @@ function injectPending(run: AgentLoopRun, messages: UserMessage[]): void {
 }
 
 /** The request-local host facts for this request; the one-shot instructions are consumed here. */
-function takeEphemeralInstruction(run: AgentLoopRun, remainingTurns: number): string | undefined {
-  // Request-local host facts ride at the end of the request so the cached prefix stays intact.
-  const ephemeralInstruction =
-    [
-      run.runtimeContinuationInstruction,
-      run.runtimeNoProgressInstruction,
-      turnBudgetInstruction(remainingTurns, run.maxTurns),
-    ]
-      .filter((instruction): instruction is string => Boolean(instruction))
-      .join('\n\n') || undefined;
+async function takeEphemeralInstruction(run: AgentLoopRun, remainingTurns: number): Promise<string | undefined> {
+  const oneShot = [run.runtimeContinuationInstruction, run.runtimeNoProgressInstruction];
   run.runtimeNoProgressInstruction = undefined;
   run.runtimeContinuationInstruction = undefined;
-  return ephemeralInstruction;
-}
-
-function turnBudgetInstruction(remainingTurns: number, maxTurns: number): string | undefined {
-  return remainingTurns <= 5
-    ? [
-        `<runtime_turn_budget remaining="${remainingTurns}" limit="${maxTurns}">`,
-        remainingTurns === 1
-          ? 'This is the final, text-only provider request in this turn. No tools are offered. Give the canonical final answer now, accurately marking unfinished work and unresolved evidence; do not claim structured completion unless it was already recorded.'
-          : remainingTurns === 2
-            ? 'This is the last request with tools. Settle open Tasks and call turn_complete now if a structured declaration is required; the next and final request is text-only. Preserve a truthful checkpoint and all approval, identity, state-restoration, and completion gates. Do not invent missing evidence.'
-            : 'The turn is near its request limit. Prioritize settling open Tasks, preserving a truthful checkpoint when available, and producing an honest final answer before the limit. Keep all approval, identity, state-restoration, and completion gates intact; do not invent missing evidence.',
-        '</runtime_turn_budget>',
-      ].join('\n')
-    : undefined;
+  const status = await run.config.resolveRequestStatus?.();
+  return composeRequestTail([...oneShot, status, turnBudgetInstruction(remainingTurns, run.maxTurns)]);
 }
 
 /** A response without tool use ends the loop, unless a runtime-owned obligation asks for one more request. */

@@ -1,10 +1,24 @@
 import { AppError } from '@shared/errors/appError';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
+import { agentRuntimeConfigService } from '../../settings/agent-manifests/AgentRuntimeConfigService';
 import { createClosingReviewGate, type ClosingReviewGate } from './ClosingReviewGate';
 import { requestClosingReview, runClosingReviewCycle } from './ClosingReviewRuntime';
 import { withFrozenReviewRoute } from './ReviewRoutes';
-import type { ClosingReviewSubject } from './ClosingReviewMaterials';
+import { STOP_STANDARD_SKILL_ID, stopStandardSection, type ClosingReviewSubject } from './ClosingReviewMaterials';
 import type { AgentTurnRun } from './AgentTurnRunner';
+
+/** The stop standard of the investigation method this execution preloaded, read once as the turn starts. */
+function readStopStandard(run: AgentTurnRun, approved: ClosingReviewSubject['approved']): string | null {
+  if (!approved.offer.requiredSkillIds.includes(STOP_STANDARD_SKILL_ID)) return null;
+  const method = agentRuntimeConfigService.loadSkill(
+    STOP_STANDARD_SKILL_ID,
+    run.input.projectRootPath ?? undefined,
+    run.input.agentId,
+  );
+  if (!method)
+    throw new AppError('CLOSING_REVIEW_MATERIALS_UNAVAILABLE', `${STOP_STANDARD_SKILL_ID} is not configured.`);
+  return stopStandardSection(method.instructions);
+}
 
 /** What the closing review reads of this run, read lazily so it sees the turn as it stands at each declaration. */
 function closingReviewSubject(
@@ -17,6 +31,7 @@ function closingReviewSubject(
     turnStartedAt: turnHandle.startedAt,
     approved,
     userMessages: input.options?.reviewUserMessages ?? [],
+    stopStandard: readStopStandard(run, approved),
     effectivePlan: preparedRuntime.effectivePlan,
     messages: () => run.slot?.agent.messages ?? [],
     capture: () => turnHandle.captureControl?.readiness() ?? 'none',

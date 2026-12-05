@@ -259,7 +259,7 @@ it.each([
       const generator = await registry.createTask('Produce findings');
       const review = await registry.createTask('Review findings', {
         blockedBy: [generator.id],
-        completionRequirements: ['review'],
+        completionRequirements: [{ key: 'review', kind: 'text' }],
         executionRequirements: { mode: 'subagent', requiredSkillIds: [], independentOfTaskIds: [generator.id] },
       });
       const generation = await registry.startExecution(generator.id, {

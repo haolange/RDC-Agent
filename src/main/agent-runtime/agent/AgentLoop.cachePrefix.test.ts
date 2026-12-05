@@ -155,6 +155,11 @@ it('keeps every request a byte-identical extension of the previous one up to its
       resolvePermissionState: () => ({ mode: 'auto-review', revision: 3 }) as never,
       // The first terminal answer is sent back once, as a runtime continuation.
       beforeTerminalResponse: async () => (terminalChecks++ === 0 ? 'Approved check is still open.' : undefined),
+      // Host status rides in the request-local tail on the first request and when it changes.
+      resolveRequestStatus: async () =>
+        requests.length === 0 || requests.length === 2
+          ? `<runtime_execution_status>\nTasks in progress: ${requests.length}.\n</runtime_execution_status>`
+          : undefined,
     },
     provider,
     executor,
@@ -166,13 +171,19 @@ it('keeps every request a byte-identical extension of the previous one up to its
   expect(requests.length).toBeGreaterThanOrEqual(5);
   const sequences = requests.map((request) => canonicalItems(request, promptCache));
   const isTail = (item: string) =>
-    item.includes('runtime_turn_budget') || item.includes('Approved check is still open.');
+    item.includes('runtime_turn_budget') ||
+    item.includes('runtime_execution_status') ||
+    item.includes('Approved check is still open.');
   for (let index = 1; index < sequences.length; index += 1) {
     const previous = sequences[index - 1];
     const stable = isTail(previous.at(-1)!) ? previous.slice(0, -1) : previous;
     expect(sequences[index].slice(0, stable.length).join('\u0000')).toBe(stable.join('\u0000'));
   }
   expect(sequences[3].at(-1)).toContain('Approved check is still open.');
+  expect(sequences[0].at(-1)).toContain('<runtime_execution_status>');
+  expect(sequences[2].at(-1)).toContain('Tasks in progress: 2.');
+  for (const sequence of sequences)
+    expect(sequence.slice(0, -1).some((item) => item.includes('runtime_execution_status'))).toBe(false);
   expect(new Set(requests.map((request) => request.systemPrompt)).size).toBe(1);
 
   const body = responses.buildRequestBody(model, requests[0], { requestPlan, promptCache }) as {

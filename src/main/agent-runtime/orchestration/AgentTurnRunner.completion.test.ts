@@ -42,7 +42,8 @@ import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegis
 import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { compileFixturePolicy } from '../../testing/policyFixture';
 import { AgentTurnRunner, type AgentTurnRunnerDeps } from './AgentTurnRunner';
-import { turnCoordinator, type TurnHandle } from './TurnCoordinator';
+import { turnCoordinator, type TurnCompletionDeclaration, type TurnHandle } from './TurnCoordinator';
+import { CompletionChecklistError } from './TurnCompletionChecklist';
 import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import type { AgentSlot } from './AgentSlotRegistry';
 import type { AgentLoopEvent, AssistantMessage } from '../core/types';
@@ -50,6 +51,12 @@ import type { PreparedAgentRuntime } from './orchestratorTypes';
 import type { AgentSlotRequest } from './AgentSlotFactory';
 import type { TurnCompletionReadinessValidator, TurnCompletionValidator } from '../agent/TurnCompletionValidator';
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
+
+/** turn_complete's domain readiness as the tool applies it: every unmet item refused together. */
+async function assertReadiness(turn: TurnHandle, declaration: TurnCompletionDeclaration): Promise<void> {
+  const gaps = (await turn.completionReadinessGaps?.(declaration, { preview: false })) ?? [];
+  if (gaps.length) throw new CompletionChecklistError(gaps);
+}
 
 function harness(
   scope: string,
@@ -497,7 +504,7 @@ describe('Agent turn completion boundary', () => {
       false,
       readiness,
       async (turn) => {
-        await turn.validateCompletionReadiness?.({ disposition: 'completed', evidenceRefs: [] });
+        await assertReadiness(turn, { disposition: 'completed', evidenceRefs: [] });
       },
     );
     preparedRuntime.effectivePlan = {
@@ -578,9 +585,7 @@ describe('Agent turn completion boundary', () => {
           expect(turn.prepareCaptureControl).toBeTypeOf('function');
           for (const disposition of ['completed', 'partial'] as const) {
             const declaration = { disposition, evidenceRefs: [] };
-            await expect(turn.validateCompletionReadiness?.(declaration)).rejects.toThrow(
-              /Revert replacement in experiment/,
-            );
+            await expect(assertReadiness(turn, declaration)).rejects.toThrow(/Revert replacement in experiment/);
             turn.completionDeclaration = declaration;
             expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toContain('rd.fixture.restore');
             expect(turn.completionDeclaration).toBeNull();
@@ -603,10 +608,10 @@ describe('Agent turn completion boundary', () => {
             recoveryState: ['RDC_EXECUTION_DENIED: cannot verify restoration on the lost lease'],
           };
           await expect(
-            turn.validateCompletionReadiness?.({ disposition: 'completed', result: recovery, evidenceRefs: [] }),
+            assertReadiness(turn, { disposition: 'completed', result: recovery, evidenceRefs: [] }),
           ).rejects.toThrow('RDC_EXECUTION_DENIED');
           await expect(
-            turn.validateCompletionReadiness?.({ disposition: 'partial', result: recovery, evidenceRefs: [] }),
+            assertReadiness(turn, { disposition: 'partial', result: recovery, evidenceRefs: [] }),
           ).resolves.toBeUndefined();
         },
       );
@@ -707,13 +712,13 @@ describe('Agent turn completion boundary', () => {
             recoveryState: [],
           },
         };
-        await expect(turn.validateCompletionReadiness?.(partial)).resolves.toBeUndefined();
+        await expect(assertReadiness(turn, partial)).resolves.toBeUndefined();
         expect(partial).toMatchObject({
           captureRestoreFailures: [{ source: 'status', code: 'RDC_SWITCH_BINDING_CHANGED', exit: 'ask-user' }],
         });
         expect(status).toHaveBeenCalledTimes(1);
         await expect(
-          turn.validateCompletionReadiness?.({
+          assertReadiness(turn, {
             ...partial,
             disposition: 'completed',
           }),
@@ -769,13 +774,13 @@ describe('Agent turn completion boundary', () => {
           },
         };
         const budget = turn.policyBudget;
-        await expect(turn.validateCompletionReadiness?.(partial)).rejects.toThrow('Capture Restoration Required');
+        await expect(assertReadiness(turn, partial)).rejects.toThrow('Capture Restoration Required');
         restored = true;
         gate.noteConditionsChanged.mockClear();
-        await expect(turn.validateCompletionReadiness?.(partial)).resolves.toBeUndefined();
+        await expect(assertReadiness(turn, partial)).resolves.toBeUndefined();
         expect(gate.noteConditionsChanged).toHaveBeenCalledTimes(1);
         expect(turn.policyBudget).toBe(budget);
-        await expect(turn.validateCompletionReadiness?.(partial)).resolves.toBeUndefined();
+        await expect(assertReadiness(turn, partial)).resolves.toBeUndefined();
         expect(gate.noteConditionsChanged).toHaveBeenCalledTimes(1);
         expect(status).toHaveBeenCalledTimes(3);
         turn.captureControl = null;

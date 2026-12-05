@@ -2267,7 +2267,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
       status: 'pending',
       creationTurnRef: 'turn:turn:generation:7',
       blockedBy: [],
-      completionRequirements: ['result'],
+      completionRequirements: [{ key: 'result', kind: 'text' }],
       executionRequirements: { mode: 'direct', requiredSkillIds: [], independentOfTaskIds: [] },
     };
     const listTasks = vi
@@ -2469,7 +2469,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
       subject: 'Actual analysis',
       description: 'Read current material',
       blockedBy: [],
-      completionRequirements: ['analysis'],
+      completionRequirements: [{ key: 'analysis', kind: 'text' }],
       executionRequirements: { mode: 'subagent', requiredSkillIds: ['analysis-method'], independentOfTaskIds: [] },
     } as never);
     const write = vi

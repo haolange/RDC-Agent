@@ -2,6 +2,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  SESSION_ID,
+  baselineWorld,
+  createInvestigationHarness,
+  hypothesisClaim,
+  writeDraft,
+} from '../../testing/investigationTestFixtures';
+import { unresolvedSubjects } from '../../investigation/investigationSubjects';
 import { TaskRegistry } from './TaskRegistry';
 import { FileTaskStore } from './TaskStore';
 import { addTaskChangeListener, type TaskChange } from './taskChangeListeners';
@@ -40,7 +48,9 @@ afterEach(() => {
 
 it('preserves active ownership on a pending request and carries consumption into a settled retry', async () => {
   const registry = await createRegistry();
-  const [task] = await registry.createTasks([{ subject: 'Independent review', completionRequirements: ['review'] }]);
+  const [task] = await registry.createTasks([
+    { subject: 'Independent review', completionRequirements: [{ key: 'review', kind: 'text' }] },
+  ]);
   const direct = await registry.startExecution(task.id, { mode: 'direct', budget: { maxToolCalls: 30, toolCalls: 2 } });
   await expect(registry.updateTask(task.id, { status: 'pending' })).rejects.toThrow('active execution');
   expect(await registry.getTask(task.id)).toMatchObject({ status: 'in_progress', currentExecutionId: direct.id });
@@ -94,11 +104,40 @@ it('keeps a Task from completing while an open Challenge disputes what its resul
   expect(await registry.getTask(task.id)).toMatchObject({ status: 'completed' });
 });
 
+it('settles an evidence deliverable only when its value names a current investigation record', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  roots.push(dir);
+  const { service } = createInvestigationHarness();
+  writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
+  writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-shadow'));
+  const registry = new TaskRegistry(dir, {
+    unresolvedEvidenceRecords: async (recordIds) => unresolvedSubjects(service, SESSION_ID, recordIds),
+  });
+  const [task] = await registry.createTasks([
+    { subject: 'Locate the shadow fault', completionRequirements: [{ key: 'root_cause', kind: 'evidence' }] },
+  ]);
+  const execution = await registry.startExecution(task.id, { mode: 'direct' });
+  const settle = (value: string) =>
+    registry.settleExecution(execution.id, {
+      status: 'completed',
+      expectedGeneration: execution.generation,
+      result: { disposition: 'completed', summary: 'Located.', outputs: { root_cause: value } },
+    });
+
+  await expect(settle('the shadow pass samples the wrong cascade')).rejects.toThrow(
+    '"root_cause" (evidence): "the shadow pass samples the wrong cascade" names no current Claim, Evidence or Experiment',
+  );
+  expect(await registry.getTask(task.id)).toMatchObject({ status: 'in_progress' });
+
+  await settle('claim-shadow');
+  expect(await registry.getTask(task.id)).toMatchObject({ status: 'completed' });
+});
+
 describe('TaskRegistry', () => {
   it('rejects direct execution when a Task requires isolated delegation', async () => {
     const registry = await createRegistry();
     const task = await registry.createTask('Independent material analysis', {
-      completionRequirements: ['analysis'],
+      completionRequirements: [{ key: 'analysis', kind: 'text' }],
       executionRequirements: { mode: 'subagent', requiredSkillIds: ['analysis-method'], independentOfTaskIds: [] },
     });
     await expect(registry.startExecution(task.id, { mode: 'direct' })).rejects.toThrow('TASK_EXECUTION_REQUIREMENTS');
@@ -329,7 +368,9 @@ describe('TaskRegistry', () => {
 
   it('persists execution generations, result requirements, and rejects stale results', async () => {
     const registry = await createRegistry();
-    const task = await registry.createTask('Produce evidence', { completionRequirements: ['report'] });
+    const task = await registry.createTask('Produce evidence', {
+      completionRequirements: [{ key: 'report', kind: 'text' }],
+    });
     const first = await registry.startExecution(task.id, {
       mode: 'subagent',
       budget: { maxToolCalls: 5, toolCalls: 2 },
@@ -781,7 +822,9 @@ describe('TaskRegistry', () => {
 
   it('keeps completed task semantics and dependency proof immutable', async () => {
     const registry = await createRegistry();
-    const upstream = await registry.createTask('upstream', { completionRequirements: ['artifact'] });
+    const upstream = await registry.createTask('upstream', {
+      completionRequirements: [{ key: 'artifact', kind: 'text' }],
+    });
     const downstream = await registry.createTask('downstream', { blockedBy: [upstream.id] });
     const run = await registry.startExecution(upstream.id, { mode: 'direct' });
     await registry.settleExecution(run.id, {
@@ -790,9 +833,9 @@ describe('TaskRegistry', () => {
       result: { disposition: 'completed', summary: 'done', outputs: { artifact: 'artifact://one' } },
     });
     expect(await registry.canStart(downstream.id)).toBe(true);
-    await expect(registry.updateTask(upstream.id, { completionRequirements: ['new-artifact'] })).rejects.toThrow(
-      'Completed Task definitions cannot change',
-    );
+    await expect(
+      registry.updateTask(upstream.id, { completionRequirements: [{ key: 'new-artifact', kind: 'text' }] }),
+    ).rejects.toThrow('Completed Task definitions cannot change');
     expect(await registry.canStart(downstream.id)).toBe(true);
   });
 

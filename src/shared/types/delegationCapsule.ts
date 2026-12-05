@@ -35,7 +35,14 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
     inputArtifactRefs: {
       ...refsSchema,
       description:
-        'Exact existing session:// contentUri values the child must read. Copy them from the parent read/list result, including Investigation records. Artifact IDs mentioned in scope are not read grants. Grant only the needed records.',
+        'Exact existing session:// URIs of raw artifacts the child reads that no investigation record references, such as a source file. Name records in subjectIds. Artifact IDs mentioned in scope are not read grants.',
+    },
+    subjectIds: {
+      type: 'array',
+      maxItems: 32,
+      items: { type: 'string', minLength: 1, maxLength: 256 },
+      description:
+        'IDs of the Claim, Experiment or Evidence records the delegation is about, or a Task whose evidence deliverables name them. Main grants each current record with what it depends on. A review (skeptic-review) starts only when every subject has its review materials; otherwise the refusal lists what is missing.',
     },
     outputRequirements: stringSchema,
     stopConditions: arraySchema,

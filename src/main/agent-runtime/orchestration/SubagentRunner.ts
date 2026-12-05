@@ -40,6 +40,7 @@ import {
   getDelegatedTaskScope,
 } from '../tasks';
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
+import { requirementKeys } from '../tasks/taskDeliverables';
 import { freezeDelegationCapsule } from './delegationCapsule';
 import { createEphemeralScopeId } from './executionScope';
 import {
@@ -389,7 +390,7 @@ export class SubagentRunner implements SubagentToolHost {
           JSON.stringify({
             taskId: ownedTask.id,
             completionRequirements: ownedTask.completionRequirements,
-            rule: 'Return every completionRequirements string verbatim as a key in turn_complete.result.outputs. Values are complete strings. Runtime persists the result; do not invent its reference.',
+            rule: 'Return every completionRequirements key verbatim as a key in turn_complete.result.outputs. A text value is the complete deliverable; an evidence value lists the IDs of the current Claim, Evidence or Experiment records that support it, comma-separated. Runtime persists the result; do not invent its reference.',
           })
         : '';
       const artifactReferences = delegatedArtifactReferences(subagentSessionId) ?? [];
@@ -402,7 +403,7 @@ export class SubagentRunner implements SubagentToolHost {
           ownerSessionId,
           input.parentToolCallId,
           traceIdentity,
-          { capsule: frozenCapsule, completionRequirements: ownedTask?.completionRequirements ?? [] },
+          { capsule: frozenCapsule, completionRequirements: requirementKeys(ownedTask?.completionRequirements ?? []) },
           childInput,
         );
       const capsuleSegments = [...compileDelegationCapsule(frozenCapsule), ...rdcDelegation.segments];

@@ -15,4 +15,4 @@ Use this skill to write what the capture actually shows.
 6. For Optimizer, record baseline timing, present, and environment facts before any mutate. Qualify the baseline and the noise floor before Frame Breakdown.
 7. Cite prior artifacts through `investigation_read` / `session://`. Do not paste raw dumps into Claims.
 
-Do not upgrade a guess to `observed`. Do not write these fields into Tasks, Profiles, or Messages. Do not persist Knowledge from this skill. Knowledge retrieval may inform scope; semantic `unavailable` / `stale` must be reported honestly.
+Do not upgrade a guess to `observed`. Do not write these fields into Tasks, Profiles, or Messages. Knowledge retrieval may inform scope; semantic `unavailable` / `stale` must be reported honestly.

@@ -1,0 +1,182 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const harness = vi.hoisted(() => ({ service: undefined as unknown, resolver: undefined as unknown }));
+
+vi.mock('electron', () => ({
+  BrowserWindow: class {
+    static getAllWindows() {
+      return [];
+    }
+  },
+  app: { getPath: () => process.env.TEMP ?? process.cwd(), getAppPath: () => process.cwd() },
+}));
+vi.mock('../../settings/settings-core/SettingsService', () => ({
+  settingsService: {
+    providerConnections: { get: () => undefined, list: () => [] },
+    agentDefinitions: () => [],
+  },
+}));
+vi.mock('../../settings/agent-manifests/AgentManifestService', () => {
+  const profile = (id: string, skills: string[]) => ({
+    id,
+    enabled: true,
+    instructions: id,
+    tools: [],
+    skills,
+    mcpServers: [],
+    handoffs: [],
+    agents: [],
+    reasoningLevel: 'medium',
+    compiledRoute: { providerId: 'chatgpt-account', modelId: 'gpt-6-luna' },
+  });
+  return {
+    agentManifestService: {
+      getEffectiveProfiles: () => [profile('general', []), profile('verifier', ['skeptic-review'])],
+    },
+  };
+});
+vi.mock('../../investigation/InvestigationArtifactService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../investigation/InvestigationArtifactService')>()),
+  get investigationArtifactService() {
+    return harness.service;
+  },
+}));
+vi.mock('../../sessions/artifacts/SessionArtifactResolver', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../sessions/artifacts/SessionArtifactResolver')>()),
+  get sessionArtifactResolver() {
+    return harness.resolver;
+  },
+}));
+
+import {
+  SESSION_ID,
+  baselineWorld,
+  createInvestigationHarness,
+  evidenceOf,
+  exclusiveWorld,
+  hypothesisClaim,
+  recordedExperiment,
+  seedNote,
+  writeDraft,
+} from '../../testing/investigationTestFixtures';
+import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
+import { TaskRegistry } from '../tasks/TaskRegistry';
+import { createSessionTaskStore } from '../tasks/sessionTaskStore';
+import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
+import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
+
+const delegatingTurn = (): TurnHandle =>
+  ({
+    runtimePlan: { profileDelegates: ['verifier'], accessCeiling: 'full' },
+    registerProducer: () => () => undefined,
+    subagentBudget: createSubagentBudgetState(),
+    generation: 1,
+    signal: new AbortController().signal,
+    policyBudget: createPolicyBudgetState(),
+    isLive: () => true,
+    eventSink: { sessionId: SESSION_ID, onEvent: () => undefined },
+  }) as unknown as TurnHandle;
+
+const reviewRequest = (extra: Record<string, unknown> = {}) => ({
+  goal: 'Review the causal conclusion',
+  task: 'Review',
+  scope: 'the named claim',
+  acceptedFacts: [],
+  hypotheses: [],
+  challengeRefs: [],
+  negativePaths: [],
+  inputArtifactRefs: [],
+  subjectIds: ['claim-causal'],
+  requiredSkillIds: [],
+  stopConditions: [],
+  outputRequirements: 'Verdict per claim',
+  budget: {},
+  profile: 'verifier',
+  ...extra,
+});
+
+/** A causal Claim on a recorded experiment, whose five signed receipts the fixture writes. */
+function seedCausalClaim() {
+  const { resolver, service } = createInvestigationHarness();
+  harness.service = service;
+  harness.resolver = resolver;
+  const note = seedNote(resolver);
+  writeDraft(service, 'world_state', baselineWorld('ws-a'));
+  writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
+  writeDraft(service, 'world_state', baselineWorld('ws-c'));
+  const hypothesis = writeDraft(service, 'claim', hypothesisClaim('ws-a'));
+  writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
+  writeDraft(
+    service,
+    'experiment',
+    recordedExperiment({
+      hypothesisClaimId: (hypothesis.record as ClaimRecord).claimId,
+      baselineWorldStateId: 'ws-a',
+      variantWorldStateId: 'ws-b',
+      restoredWorldStateId: 'ws-c',
+      verifyEvidenceIds: ['ev-verify'],
+    }),
+  );
+  writeDraft(service, 'claim', {
+    ...hypothesisClaim('ws-a', 'claim-causal'),
+    claimKind: 'causal_conclusion',
+    experimentId: 'exp-1',
+    epistemic: 'derived',
+    verification: 'replay_counterfactual',
+  });
+  const receipts = service.createLookup(SESSION_ID).getExperiment('exp-1')!.executionEvidence!;
+  return { resolver, receipts };
+}
+
+let userData = '';
+const originalUserData = process.env.RDC_AGENT_USER_DATA;
+beforeEach(() => {
+  userData = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-materials-'));
+  process.env.RDC_AGENT_USER_DATA = userData;
+});
+afterEach(() => {
+  if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
+  else process.env.RDC_AGENT_USER_DATA = originalUserData;
+  fs.rmSync(userData, { recursive: true, force: true });
+});
+
+describe('delegation by subject', () => {
+  it("grants a review named only by its Claim ID with the experiment's five signed receipts", async () => {
+    const { receipts } = seedCausalClaim();
+    let childInput = '';
+    const runner = wireSubagentRunner({
+      sendProfileMessage: async (_agent, content) => {
+        childInput = content;
+        return 'reviewed';
+      },
+      systemPromptForAgent: () => 'Verifier',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const tool = runner.createSubagentTools('general', SESSION_ID)[0]!;
+    await tool.execute('review-by-claim', reviewRequest());
+    const phases = ['baseline', 'intervention', 'variant', 'rollback', 'restored'] as const;
+    for (const phase of phases) expect(childInput).toContain(receipts[phase].uri);
+  });
+
+  it('refuses a review whose receipts are incomplete, naming the gap, before any execution exists', async () => {
+    const { resolver, receipts } = seedCausalClaim();
+    fs.rmSync(resolver.resolve(SESSION_ID, receipts.variant.uri).absolutePath);
+    const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
+    const task = await registry.createTask('Review the causal conclusion');
+    const sendProfileMessage = vi.fn(async () => 'must not start');
+    const runner = wireSubagentRunner({
+      sendProfileMessage,
+      systemPromptForAgent: () => 'Verifier',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const tool = runner.createSubagentTools('general', SESSION_ID)[0]!;
+    const refusal = tool.execute('review-incomplete', reviewRequest({ taskId: task.id }));
+    await expect(refusal).rejects.toMatchObject({ code: 'DELEGATION_MATERIALS_MISSING' });
+    await expect(refusal).rejects.toThrow(/claim-causal \(claim\): 五份签名回执/);
+    expect(await registry.listExecutions(task.id)).toEqual([]);
+    expect(sendProfileMessage).not.toHaveBeenCalled();
+  });
+});

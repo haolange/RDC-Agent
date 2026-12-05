@@ -12,4 +12,4 @@ Only use this skill when the user explicitly asks to propose a Knowledge Candida
 2. Call `knowledge_candidate_create` with `explicitUserIntent: true`.
 3. Treat the result as a session Candidate only. It is not verified, promoted, or written to user/project Knowledge.
 
-Do not persist, promote, or treat `fixed` / source-status as verified. Persistent Knowledge writes remain human-only.
+Do not treat `fixed` / source-status as verified. Persistent Knowledge writes remain human-only.

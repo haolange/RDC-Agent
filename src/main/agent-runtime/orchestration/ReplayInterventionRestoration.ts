@@ -9,6 +9,18 @@ import type { AgentMessage, AssistantMessage, ToolResultMessage } from '../core/
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { AgentTurnRun } from './AgentTurnRunner';
 
+/** Why the replay or capture does not count as restored yet: a heading, what the host observed, and the way out. */
+export interface RestorationNotice {
+  title: string;
+  observed: string;
+  next: string;
+}
+
+/** The notice as one block of text, for a tool result or a continuation instruction. */
+export function renderRestorationNotice(notice: RestorationNotice): string {
+  return `# ${notice.title}\n${notice.observed}\n${notice.next}`;
+}
+
 /** Only a failed call to the rollback of this exact signed change can explain leaving it applied. */
 function failedRollback(
   messages: readonly AgentMessage[],
@@ -59,7 +71,7 @@ function acknowledged(declaration: TurnCompletionDeclaration | null, reason: str
 export function replayInterventionRestorationFeedback(
   run: AgentTurnRun,
   declaration: TurnCompletionDeclaration | null,
-): string | undefined {
+): RestorationNotice | undefined {
   const plan = run.turnHandle.runtimePlan ?? run.preparedRuntime.effectivePlan;
   const binding = getRdcTurnBinding(plan);
   const identity = binding?.identity;
@@ -85,6 +97,7 @@ export function replayInterventionRestorationFeedback(
     });
     const catalog = binding.definitions as readonly RdcOperationDefinition[];
     const directions: string[] = [];
+    const unreverted: string[] = [];
     for (const change of pending) {
       const original = catalog.find((tool) => tool.name === change.operation);
       const rollbacks =
@@ -94,6 +107,7 @@ export function replayInterventionRestorationFeedback(
         throw new AppError('RDC_EXECUTION_DENIED', 'There is no permitted rollback for the outstanding change.');
       const attempted = failedRollback(run.slot?.agent.messages ?? [], change, rollbacks);
       if (attempted && acknowledged(declaration, attempted)) continue;
+      unreverted.push(change.evidence.replacementId);
       directions.push(
         `Revert ${change.evidence.replacementId} in experiment ${change.experimentId} with ${rollbacks.map((tool) => tool.name).join(' or ')}. ` +
           (attempted
@@ -101,10 +115,20 @@ export function replayInterventionRestorationFeedback(
             : 'Use the same owning replay and wait for the signed rollback receipt.'),
       );
     }
-    return directions.length ? '# Replay Restoration Required\n' + directions.join('\n') : undefined;
+    return directions.length
+      ? {
+          title: 'Replay Restoration Required',
+          observed: `Signed replay changes are still applied: ${unreverted.join(', ')}.`,
+          next: directions.join('\n'),
+        }
+      : undefined;
   } catch (error) {
     const code = errorCodeOf(error) ?? 'RDC_RESTORE_UNCONFIRMED';
     if (acknowledged(declaration, code)) return undefined;
-    return `# Replay Restoration Unconfirmed\n${error instanceof Error ? error.message : String(error)}\nRecord ${code} and the actual failure in recoveryState and the remaining recovery in unresolved before reporting partial or blocked.`;
+    return {
+      title: 'Replay Restoration Unconfirmed',
+      observed: error instanceof Error ? error.message : String(error),
+      next: `Record ${code} and the actual failure in recoveryState and the remaining recovery in unresolved before reporting partial or blocked.`,
+    };
   }
 }

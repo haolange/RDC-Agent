@@ -22,7 +22,7 @@ const task = (mode: 'direct' | 'subagent', methods: string[]): PlanTaskRequireme
   subject: 'Compare document revisions',
   description: 'Use the frozen comparison method before interpreting results.',
   blockedBy: [],
-  completionRequirements: ['comparison'],
+  completionRequirements: [{ key: 'comparison', kind: 'text' }],
   executionRequirements: { mode, requiredSkillIds: methods, independentOfTaskIds: [] },
 });
 beforeEach(() => {

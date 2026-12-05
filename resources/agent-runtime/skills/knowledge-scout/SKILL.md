@@ -14,6 +14,4 @@ Use this skill for Knowledge retrieval that is larger than a single deterministi
 4. Compile a sourced Brief or Pack with match reasons and lane hits.
 5. Return the source versions, applicability, counterexamples and concrete checks that distinguish the relevant mechanisms. Do not dump the full retrieval transcript.
 
-Do not create session candidates from this skill. Do not persist or promote cards.
-
 Use `subagent_report` only for meaningful progress, a blocker, or a required decision within the assigned scope. Do not send routine heartbeats or expand authority through messages. Finish with the structured result and evidence references.

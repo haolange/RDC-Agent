@@ -194,7 +194,7 @@ export const shellTool: AgentTool<
           args: {
             type: 'object',
             description:
-              'Native operation arguments. Omit session_id, capture_file_id, context_id, and other replay identity fields even when a native catalog schema lists them as required; main injects the owning identity and rejects overrides.',
+              'Native operation business arguments. Main injects the replay identity fields an operation lists as host_supplied_identity and rejects overrides.',
           },
           experimentId: {
             type: 'string',

@@ -422,6 +422,24 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 
 交接单 C 预检已核对 M1、M2 归档哈希及 M3 已通过会话。三份原会话均带旧格式标记，当前应用只接收当前格式。继续需要独立保存的原始审查记录和授权材料，其中最近发白会话 `sess_ae8a9d3c1f6d` 的完整材料尚未找到。
 
+收尾门禁与 Harness 收敛（H1–H12）按需求逐条跟踪。云端完成 H1–H10 的代码、单测与门禁；真机复测与留样见交接单 E，真实规模压缩验证见交接单 F，R1 实机证据见交接单 G。H11、H12 在交接单 F 通过后开工。
+
+| 项 | 云端 | 本机 |
+|---|---|---|
+| H1 程序校验一次报全 | 待用户确认（`turn_complete` 的程序校验收集全部未满足项，依赖前项的项标为待评估；单测通过） | 待执行（交接单 E） |
+| H2 按停滞计数 | 待用户确认（同一项连续两次未解决才暂停，声明总数兜底 12 次；收尾复核只有续查退回计入 3 次预算，程序拒绝不消耗复核预算） | 待执行（交接单 E） |
+| H3 收尾清单提前给 | 待用户确认（结算最后一个直接 Task 时，`task_update` 的结果附上收尾清单的只读预览，不计数） | 待执行（交接单 E） |
+| H4 删去 harness 已强制的限制句 | 待用户确认（逐句审计表随 PR 描述交付；方法文本逐文件字节不增） | 待执行（交接单 E） |
+| H5 「够了」 | 待用户确认（唯一定义在 `renderdoc-execution` Skill 的「够了」一节；方法文本与收尾复核引用同一段，计划不能覆盖） | 待执行（交接单 E） |
+| H6 分组定位不送审 | 待用户确认（方法文本写明；多变量实验写入后 `investigation_write` 返回同义提示） | 待执行（交接单 E） |
+| H7 委派按对象 | 待用户确认（按 `subjectIds` 委派，审查材料按同一张表自动附上；缺材料时入口拒绝并点名，不产生子执行） | 待执行（交接单 E） |
+| H8 交付物键带类型 | 待用户确认（`completionRequirements` 为带 `kind` 的键，evidence 键在 Task 结算时解引用校验；旧 Task 文件与旧计划附录按 `STORAGE_SCHEMA` 拒绝） | 待执行（交接单 E） |
+| H9 两倍估算的软检查点 | 待用户确认（`estimatedToolCalls` 随批准冻结；直接执行达到估算的 2、4、8 倍时，请求尾部各给一次二选一，不阻断） | 待执行（交接单 E，只观察） |
+| H10 请求尾部的现状 | 待用户确认（获批执行的首个请求与现状变化时附 `<runtime_execution_status>`，不进入会话历史；缓存前缀测试与 `check:request-cache-profile` 通过） | 待执行（交接单 E） |
+| H11 Task 边界折叠上下文 | 阻塞（前置的真实规模压缩验证未通过，不开工） | 待执行（交接单 F） |
+| H12 handoff 只写事实 | 阻塞（同 H11） | 待执行（交接单 F） |
+| R1 恢复失败后隔离 lease 的实机证据 | 无改动 | 待执行（交接单 G） |
+
 ### 10.2 一次请求怎样组装
 
 按 provider 建立缓存前缀的顺序（tools → instructions → input）列出各部分，以及它们在同一回合的相邻请求之间会不会变。分析基于本轮起点 `9abb7c3`，位置用当前代码的符号名标注。
@@ -433,7 +451,7 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`RdcTurnBindings.ts` 的 `freezeRdcTurnBinding` | 不变 |
 | instructions：`runtime:permission` | `RuntimePermissionContext.ts` 的 `appendRuntimePermissionContext`，每次请求追加在末尾 | 用户切换权限挡位时变 |
 | input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`）；回合结束时图片换成指向已存像素的引用文本（`ContextImageReferences.ts` 的 `externalizeContextImages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
-| input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`），不落盘 | 只影响当次请求的末尾 |
+| input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`）、获批执行的现状与 Task 检查点（`src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`，经 `resolveRequestStatus` 接入），由 `src/main/agent-runtime/agent/RequestTail.ts` 拼成一条，不落盘 | 只影响当次请求的末尾 |
 
 一个回合内，instructions 与 tools 在上表列出的少数事件之外逐字节不变。跨回合时 PromptPlan 重建，tool-loop 内的 reasoning 项从 journal 丢弃（`SessionContextJournal.ts` 的 `canonicalizeTerminalContextMessages` 与 `sanitizeContinuationForJournal`），新回合的历史从上一回合第一条带工具调用的助手消息起与前一请求不同。
 
@@ -609,3 +627,115 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 - 审核报 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE`：核对 Settings 的默认与自动审查模型，记录后停下。
 - 故障后卡上写「重启应用后可以继续」：复制诊断信息里的阻塞码与 `recovery_step` 账本，按 3.3 判层（多为非本应用的 daemon 仍在运行）。
 - 其余沿用 3.5 与 3.6。
+
+### 11.5 交接单 E：收尾门禁复测与留样
+
+验证 10.1「收尾门禁与 Harness 收敛」表中 H1–H10 能否让 12-05 BlackHair 调查的返工消失，并为交接单 F 留下真实长会话的样本。需要本机 GPU、RMX3551、ChatGPT 账号和 RDC-Tool 安装。
+
+**条件**
+
+- 当前分支已拉取到最新提交，`pnpm install` 与 `pnpm run build` 成功；RDC-Tool 安装与 12-05 那次相同。
+- 按 2.1 与 11.2 新建隔离实例，userData 放在 `.local/harness-retest/user-data/`。与 2.1 的差别只有模型：默认模型选 GPT-6.1 Terra，推理档位 `medium`。该型号不可用时选最接近的可用型号，账本写明实际型号与档位。
+- 新建会话，选 RMX3551 和 HairBlack_Mobile.rdc（入口事件 2653），只输入短症状「头发和肩部毛群发黑」。WhiteHair 留给交接单 G；计划若自行加入 WhiteHair 对照，照常批准并在账本注明，切换失败的结果不计入交接单 G。
+
+**步骤**
+
+1. 按 2.2 跑完一轮，直到终答或回合暂停。
+2. 回合结束、关闭回放后先留样，再做别的。从会话 Trace 与 `state/llm-calls/` 下的请求快照导出三样，放进 `.local/harness-retest/samples/`：
+   - 全部子代理委派的原始入参，含 `subjectIds` 与 `inputArtifactRefs`；
+   - 每次 `turn_complete` 的返回原文，含程序清单与暂停文案；
+   - 压缩 handoff 原文。本轮没有压缩时写明。
+
+   隔离 userData 原样保留，交接单 F 从它复制。
+3. 按 11.1 的方法对本轮的 `llm-calls` 目录运行 `scripts/request-cache-profile.mjs`，JSON 放 `.local/request-profile/`。
+4. 从样本里数确定项：
+   - Verifier 以缺材料或读不到为由返回 partial 的次数；
+   - 分组定位阶段（实验的 `changedVariables` 多于一个）的 Verifier 委派次数；
+   - 计划交付物遗漏首次被拦下的位置：Task 结算时 `task_update` 被拒并点名键，还是收尾复核退回；
+   - `turn_complete` 返回中因程序清单停滞而暂停的次数；
+   - 是否给出终答。
+
+   观察项只记数：总时长、工具调用数、程序拒绝次数、`<runtime_task_checkpoint>` 的出现次数及之后模型的选择（结算，或写出缺的读数后继续）、`root` 行的缓存读取比例、最终上下文占用。检查点只出现在请求快照的最后一条消息里。
+5. 在验收账本顶部写一条，不超过 10 行：会话、实际型号与档位、五个确定项的数值与目标、观察项、留样位置与归档 SHA-256、人工介入。按结果更新 10.1 中 H1–H10 的本机列，提交并推送。
+
+**要取回的数据**：一条账本记录；三类样本与会话、Trace、Task、调查记录照第 5 节归档到 `.local/`。
+
+**怎样判断通过**
+
+| 确定项 | 12-05 基线 | 目标 |
+|---|---|---|
+| Verifier 因缺材料返回 | 2–3 次 | 0 次 |
+| 分组定位阶段的 Verifier 委派 | 2 次 | 0 次 |
+| 计划交付物遗漏被拦下的位置 | 收尾复核 | Task 结算时；本轮没有遗漏时记「未出现」 |
+| 因程序清单停滞而暂停 | 未记录 | 0 次 |
+| 给出终答 | 是 | 是 |
+
+观察项不判通过与否。
+
+**失败时停在哪里**
+
+- 某个确定项不达标时，先读那一次的委派原始入参或工具返回，判断是机制没生效还是模型没照做：
+  - 机制没生效，例如入参带 `subjectIds` 却没附审查材料、遗漏的键在结算时没被拒、暂停文案点名的项其实已解决。记下原文后停下报告，这是缺陷。
+  - 模型没照做，例如委派没用 `subjectIds` 而手授了不全的材料、读到 `investigation_write` 的分组提示后仍送审。记为观察，不算缺陷。
+- 留样不全时，在账本写明缺哪一样，不清理隔离目录。
+- 回放故障按 3.6，其余沿用 3.5。
+
+### 11.6 交接单 F：真实规模压缩验证
+
+验证压缩在真实规模上可用，作为 H11、H12 开工的前提。同时核对压缩卡片上「压缩后」的 tokens 与 Provider 实报一致。需要 ChatGPT 账号；RMX3551 可选，接上时才能观察压缩后的首轮动作。
+
+**条件**
+
+- 交接单 E 的隔离 userData 原样保留。该会话最后一次请求的上下文占用高于 50%（右栏 Context 显示的比例，12-05 那次是 64%）。50% 是压缩阈值的下限；不满足时停下，等下一次更长的真机调查按交接单 E 留样。
+- 把整份隔离 userData 复制到 `.local/compaction-check/user-data/`，之后只在副本上操作，原件不动。启动时用 `RDC_AGENT_USER_DATA` 指向副本。
+
+**步骤**
+
+1. 在副本实例的 Settings → 策略里把压缩阈值调到 50%，确认默认模型与交接单 E 相同。
+2. 打开交接单 E 的会话，发送「继续」。下一次请求前应当触发压缩，工作过程出现「上下文已自动压缩」。
+3. 记下压缩卡片上「预估 tokens：前 → 后」的两个数，再读压缩后第一次请求同名 `.completion.meta` 里 Provider 实报的输入 tokens。
+4. 取出压缩 handoff 原文，存到 `.local/compaction-check/`。对其中每个 `session://` 引用，在副本里找到它指向的文件：去掉 `session://` 的部分是该会话 `session-artifacts/` 目录下的相对路径，例如 `investigation/records/<id>.json`。
+5. 打开压缩后第一次请求的快照，核对保留的尾部里每个工具调用都有对应的工具结果，每个工具结果都有对应的调用。
+6. 观察项只记录：摘要调用的耗时与输入 tokens；接上设备时，压缩后的首轮动作是否接得上压缩前的计划，有没有重做已结算 Task 的动作。
+7. 在验收账本顶部写一条，不超过 10 行：副本来源、阈值、三个确定项的结果、两个 tokens 数与偏差、观察项、handoff 原文位置。按结果更新 10.1 中 H11、H12 的云端列：三项都通过时改为 `待执行`，否则保持 `阻塞` 并写明未通过的项。提交并推送。
+
+**要取回的数据**：一条账本记录与 handoff 原文。
+
+**怎样判断通过**：三条确定项全部成立。
+
+1. 压缩完成，handoff 里的每个 `session://` 引用都能找到对应文件。
+2. 压缩卡片「压缩后」的预估 tokens 与下一次请求的 Provider 实报输入相差在 20% 以内。
+3. 保留的尾部里工具调用与结果成对完整。
+
+**失败时停在哪里**
+
+- 压缩没有触发：记下 Context 显示的占用和 Settings 里的阈值，停下报告，不改代码或配置去强行触发。
+- 压缩报错（`COMPACTION_INCOMPLETE`、`COMPACTION_HANDOFF_EMPTY`、`COMPACTION_AUTHORITY_TOO_LARGE` 等）：从复制详情里取错误原文记入账本，停下报告。
+- 引用找不到文件、tokens 偏差超过 20%，或尾部不成对：逐条记下具体的引用、两个数或缺失的调用 id，停下报告。H11、H12 保持阻塞。
+
+### 11.7 交接单 G：R1 单独短会话
+
+为 R1（恢复失败后隔离 lease）补实机证据：切换到当前设备打不开的 capture 失败后，原 capture 仍能继续调查，或回合以 `blocked` 收尾并写明解除条件。不放进交接单 E 的长调查。需要本机 GPU、RMX3551、ChatGPT 账号和 RDC-Tool 安装。
+
+**条件**
+
+- 与交接单 E 相同的构建与隔离实例要求，另建一个 userData（`.local/r1-check/user-data/`），不与交接单 E 共用会话。
+- 项目里有两份 capture：HairBlack_Mobile.rdc 能在 RMX3551 上打开；WhiteHair.rdc 不能（Adreno 650 与 730 内存类型不兼容）。
+
+**步骤**
+
+1. 新建会话，选 RMX3551 与 HairBlack_Mobile.rdc，输入一个同时需要两份 capture 的短问题，例如「对比 HairBlack 与 WhiteHair 头发颜色差异的来源」。计划里应当出现切换到 WhiteHair 的步骤；没有出现时如实记下，不修改计划。
+2. 按 2.2 批准计划并执行，等切换 WhiteHair 失败。
+3. 记下失败之后的结果：原 capture 是否回到签名入口并继续查询，或回合是否以 `blocked` 收尾、终答是否写明解除条件。只看结果，不评价中间走法。
+4. 关闭回放，在验收账本顶部写一条，不超过 8 行：会话、切换失败的错误码、失败后的结果、Capture 面板的最终状态。更新 10.1 中 R1 的本机列，提交并推送。
+
+**要取回的数据**：一条账本记录；会话与 Trace 照第 5 节归档到 `.local/`。
+
+**怎样判断通过**：满足其一。
+
+- 切换失败后，同一回合内 HairBlack_Mobile.rdc 回到入口事件 2653，并完成至少一次成功的原生查询。
+- 回合以 `blocked` 收尾，终答写明解除条件，例如换用能打开 WhiteHair 的设备。
+
+**失败时停在哪里**：两者都不满足时，例如回合停在反复切换、lease 失效后无法继续也没有写明出口，记下最后三个工具调用的返回原文与 Capture 面板截图，停下报告。回放故障按 3.6。
+
+**清理**：交接单 E、F、G 各自建的隔离 userData（连同其中的测试会话）在对应账本记录提交后直接删除，不必再问；交接单 E 的 userData 等交接单 F 复制完再删。保留 `samples/`、handoff 原文和账本里写到的归档。

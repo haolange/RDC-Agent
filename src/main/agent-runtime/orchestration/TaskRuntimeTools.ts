@@ -7,11 +7,41 @@ import {
   getDelegatedTaskScope,
 } from '../tasks';
 import { requestSnapshotStore } from '../prompt/RequestSnapshotStore';
+import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { bindTaskRootBudget } from './TaskRootBudget';
 import { readLiveTaskBudget } from './TaskRuntimeBudgetView';
+import { collectCompletionGaps, renderCompletionPreview } from './TurnCompletionChecklist';
 import type { TurnHandle } from './TurnCoordinator';
 import type { ActiveTurnLookup } from './orchestratorTypes';
-import type { AgentTool } from '../agent/AgentTool';
+import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
+
+const SETTLING_STATUSES: ReadonlySet<unknown> = new Set(['completed', 'partial', 'blocked']);
+
+/**
+ * When an update settles the last direct Task of an approved-execution turn, the closing checklist rides on that
+ * result, so the investigator learns what is left without a refused declaration. Read only: it records nothing and
+ * counts nothing. The settlement itself has already committed, so a checklist that cannot be read is said as such.
+ */
+async function closingChecklistAfterSettlement(sessionId: string, turn: TurnHandle): Promise<string | null> {
+  if (!turn.requiresApprovedGoalClosure) return null;
+  const unfinished = await listUnfinishedDirectTasks({ sessionId, turnId: turn.turnId, generation: turn.generation });
+  if (unfinished.length) return null;
+  try {
+    const gaps = await collectCompletionGaps({
+      sessionId,
+      turnHandle: turn,
+      declaration: { disposition: 'completed', evidenceRefs: [] },
+      preview: true,
+    });
+    return renderCompletionPreview(gaps);
+  } catch (error) {
+    return `Closing checklist unavailable: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+function withText(result: AgentToolResult, text: string | null): AgentToolResult {
+  return text ? { ...result, content: [...result.content, { type: 'text', text }] } : result;
+}
 
 export function createTaskRuntimeTools(input: {
   sessionId?: string | null;
@@ -65,11 +95,15 @@ export function createTaskRuntimeTools(input: {
     },
   }).map((tool) => {
     const execute = tool.execute.bind(tool);
+    const announcesClosing = tool.name === 'task_update' && !delegatedScope;
     return {
       ...tool,
       execute: async (...args: Parameters<typeof execute>) => {
         await recovery;
-        return execute(...args);
+        const result = await execute(...args);
+        const turn = input.turnHandle ?? input.activeTurns.getActiveTurn(resolvedSessionId);
+        if (!announcesClosing || !resolvedSessionId || !turn || !SETTLING_STATUSES.has(args[1].status)) return result;
+        return withText(result, await closingChecklistAfterSettlement(resolvedSessionId, turn));
       },
     };
   });

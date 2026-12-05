@@ -3,6 +3,7 @@ import {
   INVESTIGATION_ARTIFACT_STATUSES,
   type ExperimentRecord,
   type InvestigationMission,
+  type InvestigationRecord,
 } from '@shared/types/renderdocInvestigation';
 import {
   delegatedArtifactOwner,
@@ -39,6 +40,17 @@ function asString(value: unknown): string {
 
 function textResult<TDetails>(text: string, details: TDetails, isError = false): AgentToolResult<TDetails> {
   return { content: [{ type: 'text', text }], isError, details };
+}
+
+/**
+ * debugger-causal-method's rule for an intervention that changes several variables, given where it applies: in the
+ * result of writing such an Experiment.
+ */
+const GROUP_LOCALIZATION_NOTE =
+  'This Experiment changes several variables at once, so its result is group localization: record it as an observation, write no causal Claim, delegate no Verifier review, and narrow to a single variable. Only a single-variable Experiment yields a causal Claim for review.';
+
+function groupLocalizationNote(record: InvestigationRecord): string {
+  return 'changedVariables' in record && record.changedVariables.length > 1 ? `\n${GROUP_LOCALIZATION_NOTE}` : '';
 }
 
 function errorResult(error: unknown): AgentToolResult<Record<string, unknown>> {
@@ -314,7 +326,7 @@ function createInvestigationWriteTool(
         if (owner && sessionId) grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         return textResult(
-          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}`,
+          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}${groupLocalizationNote(result.record)}`,
           { ok: true, ...result },
         );
       } catch (error) {

@@ -69,7 +69,9 @@ function fixture(failSave: boolean, qualified = false) {
 it('completes delivered requirements without promoting unresolved scope conditions into missing outputs', async () => {
   const { service, registry } = fixture(false, true);
   await service.query('owner', 'none');
-  const task = await registry().createTask('design tests', { completionRequirements: ['analysis'] });
+  const task = await registry().createTask('design tests', {
+    completionRequirements: [{ key: 'analysis', kind: 'text' }],
+  });
   const execution = await service.start({
     parentToolCallId: 'test-tool',
     sessionId: 'owner',
@@ -124,7 +126,7 @@ it('never publishes completion or leaves an unmanaged running execution when res
 it('does not publish a completed message when required output validation fails', async () => {
   const { service, registry } = fixture(false);
   await service.query('owner', 'none');
-  const task = await registry().createTask('check', { completionRequirements: ['evidence'] });
+  const task = await registry().createTask('check', { completionRequirements: [{ key: 'evidence', kind: 'text' }] });
   const execution = await service.start({
     parentToolCallId: 'test-tool',
     sessionId: 'owner',

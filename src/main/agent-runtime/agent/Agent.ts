@@ -100,6 +100,7 @@ export interface AgentOptions {
   beforeRequestMessages?: AgentLoopConfig['beforeRequestMessages'];
   beforeTerminalResponse?: AgentLoopConfig['beforeTerminalResponse'];
   onLoopBudget?: AgentLoopConfig['onLoopBudget'];
+  resolveRequestStatus?: AgentLoopConfig['resolveRequestStatus'];
   resolvePermissionState?: AgentLoopConfig['resolvePermissionState'];
 }
 
@@ -368,6 +369,7 @@ export class Agent {
       beforeRequestMessages: opts.beforeRequestMessages,
       beforeTerminalResponse: opts.beforeTerminalResponse,
       onLoopBudget: opts.onLoopBudget,
+      resolveRequestStatus: opts.resolveRequestStatus,
       resolvePermissionState: opts.resolvePermissionState,
     };
   }
