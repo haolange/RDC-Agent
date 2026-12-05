@@ -156,6 +156,7 @@ function ReadyCard({
           <Button
             size="sm"
             variant="ghost"
+            data-testid="investigation-result-card-generate"
             loading={generate.sending}
             disabled={Boolean(generate.unavailable) || generate.sending}
             onClick={() => void generate.run()}

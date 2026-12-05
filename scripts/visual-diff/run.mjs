@@ -197,7 +197,8 @@ async function startQaInstance(workDir) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   await stopQaInstance(child);
-  fail(`QA instance printed no bootstrap url:\n${fs.readFileSync(log, 'utf8').slice(-2000)}`);
+  // Thrown, not fail(): the caller still removes the work directory holding this log.
+  throw new Error(`QA instance printed no bootstrap url:\n${fs.readFileSync(log, 'utf8').slice(-2000)}`);
 }
 
 /** A definition with its preset steps expanded in place. */
@@ -222,7 +223,10 @@ async function record(ids) {
   for (const definition of selected) {
     // Each recording starts from a fresh disposable QA instance, so scenarios never see each other's state.
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-visual-diff-'));
-    const { child, url, userData } = await startQaInstance(workDir);
+    const { child, url, userData } = await startQaInstance(workDir).catch((error) => {
+      fs.rmSync(workDir, { recursive: true, force: true });
+      throw error;
+    });
     try {
       const definitionPath = path.join(workDir, 'definition.json');
       const recordedPath = path.join(workDir, 'recorded.json');

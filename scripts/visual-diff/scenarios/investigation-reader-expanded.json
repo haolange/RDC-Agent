@@ -1,0 +1,808 @@
+{
+ "id": "investigation-reader-expanded",
+ "steps": [
+  {
+   "waitFor": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+   "waitMs": 600
+  },
+  {
+   "click": true,
+   "selector": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+   "waitMs": 800
+  },
+  {
+   "waitFor": "[data-testid=\"investigation-reader\"] .investigation-reader-pages",
+   "waitMs": 400
+  },
+  {
+   "click": true,
+   "selector": "[data-testid=\"investigation-reader\"] [aria-pressed]",
+   "waitMs": 800
+  },
+  {
+   "key": "Escape",
+   "waitMs": 800
+  },
+  {
+   "key": "Escape",
+   "waitMs": 800
+  }
+ ],
+ "settleMs": 1000,
+ "responses": {
+  "settings:get": [
+   {
+    "ref": "febc98e5ed024d92b0fbf48e"
+   }
+  ],
+  "app:getMeta": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "version": "0.6.0-rc.12",
+     "productName": "rdc-agent",
+     "systemTheme": "light",
+     "previousInstance": null
+    }
+   }
+  ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "d8b29db22a53fa1f45be7cc1"
+   }
+  ],
+  "runtimeLog:list": [
+   {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-410f1bda3d44-1796492529151",
+       "timestamp": 1796492529151,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "info",
+       "title": "App ready",
+       "summary": "RDC Agent 主进程已启动。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "workspaceRoot": "/visual-diff/state"
+       }
+      },
+      {
+       "id": "rlog-c226f5d6bf05-1796492529190",
+       "timestamp": 1796492529190,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "RDC-Tool CLI invoker ready",
+       "summary": "RDC-Tool CLI invoker 诊断已加载。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-63f8582e7959-1796492529190",
+       "timestamp": 1796492529190,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Services ready",
+       "summary": "主进程服务初始化完成。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-911e3eaeffeb-1796492529203",
+       "timestamp": 1796492529203,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Browser app session ready",
+       "summary": "浏览器真实会话入口已启动：http://127.0.0.1:5127/app",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "bridgeUrl": "http://127.0.0.1:5127",
+        "userDataPath": "/visual-diff"
+       }
+      },
+      {
+       "id": "rlog-d231991078bd-1796492558559",
+       "timestamp": 1796492558559,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_68ace7a14cf2",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-a40bba05be4a-1796492560565",
+       "timestamp": 1796492560565,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-f948d859f0bd-1796492560143.json#sha256:a90aae2b9e83e723ea1078",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-88cea3ec17e0-1796492560565",
+       "timestamp": 1796492560565,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_68ace7a14cf2",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_68ace7a14cf2\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-d231991078bd-1796492558559",
+       "timestamp": 1796492558559,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_68ace7a14cf2",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-a40bba05be4a-1796492560565",
+       "timestamp": 1796492560565,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-f948d859f0bd-1796492560143.json#sha256:a90aae2b9e83e723ea1078",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-88cea3ec17e0-1796492560565",
+       "timestamp": 1796492560565,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_68ace7a14cf2",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_68ace7a14cf2\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-d231991078bd-1796492558559",
+       "timestamp": 1796492558559,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_68ace7a14cf2",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-a40bba05be4a-1796492560565",
+       "timestamp": 1796492560565,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-f948d859f0bd-1796492560143.json#sha256:a90aae2b9e83e723ea1078",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-88cea3ec17e0-1796492560565",
+       "timestamp": 1796492560565,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_68ace7a14cf2",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "runtime:getPermissionState": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "mode": "default",
+     "revision": 1
+    }
+   }
+  ],
+  "device:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   },
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   }
+  ],
+  "settings:getEffectiveCatalog": [
+   {
+    "ref": "03b058dbddfb9c8c6f288ee6"
+   },
+   {
+    "ref": "0724ae0f35d3c7f51c4dee8c"
+   }
+  ],
+  "project:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "projects": [
+      {
+       "projectId": "proj_3e1a2b5133f2",
+       "name": "visual-diff-project",
+       "rootPath": "/visual-diff/visual-diff-project",
+       "slug": "visual-diff-project",
+       "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
+       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
+       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+       "inputs": [],
+       "inputsUpdatedAt": 1796492583279,
+       "createdAt": 1796492530127,
+       "updatedAt": 1796492560595,
+       "lastSessionId": "sess_68ace7a14cf2"
+      }
+     ]
+    }
+   }
+  ],
+  "project:select": [
+   {
+    "argsKey": "[\"proj_3e1a2b5133f2\"]",
+    "result": {
+     "project": {
+      "projectId": "proj_3e1a2b5133f2",
+      "name": "visual-diff-project",
+      "rootPath": "/visual-diff/visual-diff-project",
+      "slug": "visual-diff-project",
+      "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
+      "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
+      "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+      "inputs": [],
+      "inputsUpdatedAt": 1796492583279,
+      "createdAt": 1796492530127,
+      "updatedAt": 1796492560595,
+      "lastSessionId": "sess_68ace7a14cf2"
+     },
+     "currentSession": {
+      "record": {
+       "sessionId": "sess_68ace7a14cf2",
+       "projectId": "proj_3e1a2b5133f2",
+       "title": "qa:report 对比这一帧改动前后的画面。",
+       "goal": "qa:report 对比这一帧改动前后的画面。",
+       "sessionPath": "/visual-diff/state/sessions/proj_3e1a2b5133f2/sess_68ace7a14cf2",
+       "createdAt": 1796492558514,
+       "updatedAt": 1796492560595,
+       "lastRunId": "run_6f63cf2dc8c4ffba",
+       "turnControls": {
+        "reasoningLevel": "off",
+        "maxContextMode": false,
+        "fastModel": false
+       },
+       "agentId": "general"
+      },
+      "revision": {
+       "epoch": "ffccd31b-cfa3-4b59-8d16-a2ec40ecc8f1",
+       "n": 6
+      }
+     },
+     "currentRun": {
+      "runId": "run_6f63cf2dc8c4ffba",
+      "turnId": "turn-fba752b3-a6c1-49ba-8eb9-af144cb02ec6",
+      "projectId": "proj_3e1a2b5133f2",
+      "sessionId": "sess_68ace7a14cf2",
+      "caseId": "sess_68ace7a14cf2",
+      "profileId": "general",
+      "goal": "qa:report 对比这一帧改动前后的画面。",
+      "captures": [],
+      "startedAt": 1796492558525,
+      "finishedAt": 1796492560590,
+      "status": "completed",
+      "backend": "local",
+      "kind": "conversation"
+     }
+    }
+   }
+  ],
+  "session:list": [
+   {
+    "argsKey": "[\"proj_3e1a2b5133f2\"]",
+    "result": {
+     "sessions": [
+      {
+       "record": {
+        "sessionId": "sess_68ace7a14cf2",
+        "projectId": "proj_3e1a2b5133f2",
+        "title": "qa:report 对比这一帧改动前后的画面。",
+        "goal": "qa:report 对比这一帧改动前后的画面。",
+        "sessionPath": "/visual-diff/state/sessions/proj_3e1a2b5133f2/sess_68ace7a14cf2",
+        "createdAt": 1796492558514,
+        "updatedAt": 1796492560595,
+        "lastRunId": "run_6f63cf2dc8c4ffba",
+        "turnControls": {
+         "reasoningLevel": "off",
+         "maxContextMode": false,
+         "fastModel": false
+        },
+        "agentId": "general"
+       },
+       "revision": {
+        "epoch": "ffccd31b-cfa3-4b59-8d16-a2ec40ecc8f1",
+        "n": 6
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "session:open": [
+   {
+    "ref": "3bf15c85d0cc0f9c7a9daba6"
+   }
+  ],
+  "capture:getReplayState": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_3e1a2b5133f2\",\"sessionId\":\"sess_68ace7a14cf2\"}]",
+    "result": {
+     "projectId": "proj_3e1a2b5133f2",
+     "sessionId": "sess_68ace7a14cf2",
+     "generation": 0,
+     "revision": 1,
+     "operationId": null,
+     "phase": "closed",
+     "preparation": {
+      "targetDeviceId": null,
+      "phase": "idle",
+      "issue": null
+     },
+     "replayDeviceId": null,
+     "inputId": null,
+     "captureHash": null,
+     "contextId": null,
+     "requestedEventId": null,
+     "appliedEventId": null,
+     "imageEventId": null,
+     "events": [],
+     "targets": [],
+     "target": null,
+     "isFinalOutput": false,
+     "image": null,
+     "observation": null,
+     "devicePresentation": {
+      "status": "not_applicable",
+      "eventId": null,
+      "textureId": null,
+      "sequence": null,
+      "reason": null
+     },
+     "warning": null,
+     "interactionLock": null,
+     "error": null
+    }
+   }
+  ],
+  "workflow:getState": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "caseId": "sess_68ace7a14cf2",
+     "runId": "run_6f63cf2dc8c4ffba",
+     "sessionId": "sess_68ace7a14cf2",
+     "blockers": [],
+     "reasoningSummaries": [],
+     "lastUpdated": "2026-12-05T17:43:05.936Z"
+    }
+   }
+  ],
+  "workflow:getRunUsage": [
+   {
+    "argsKey": "[{\"sessionId\":\"sess_68ace7a14cf2\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_6f63cf2dc8c4ffba",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 9600,
+      "outputTokens": 640,
+      "totalTokens": 10240,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 155
+       },
+       {
+        "id": "skills",
+        "tokens": 126
+       },
+       {
+        "id": "system_tools",
+        "tokens": 618,
+        "count": 28
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 301,
+        "count": 9
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 7035,
+        "count": 27
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796492560551
+     },
+     "stale": false
+    }
+   },
+   {
+    "argsKey": "[{\"runId\":\"run_6f63cf2dc8c4ffba\",\"sessionId\":\"sess_68ace7a14cf2\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_6f63cf2dc8c4ffba",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 9600,
+      "outputTokens": 640,
+      "totalTokens": 10240,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 155
+       },
+       {
+        "id": "skills",
+        "tokens": 126
+       },
+       {
+        "id": "system_tools",
+        "tokens": 618,
+        "count": 28
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 301,
+        "count": 9
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 7035,
+        "count": 27
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796492560551
+     },
+     "stale": false
+    }
+   }
+  ],
+  "capture:getOpenedState": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_3e1a2b5133f2\",\"sessionId\":\"sess_68ace7a14cf2\"}]",
+    "result": null
+   }
+  ],
+  "context:get": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_3e1a2b5133f2\",\"sessionId\":\"sess_68ace7a14cf2\"}]",
+    "result": null
+   }
+  ],
+  "trace:getProjection": [
+   {
+    "argsKey": "[\"sess_68ace7a14cf2\"]",
+    "result": {
+     "presentation": {
+      "projectId": "proj_3e1a2b5133f2",
+      "sessionId": "sess_68ace7a14cf2",
+      "rightPanel": {
+       "tasks": [],
+       "artifacts": {
+        "rows": [
+         {
+          "artifactId": "invart-f948d859f0bd-1796492560143",
+          "kind": "report",
+          "recordType": "InvestigationReport",
+          "status": "ready",
+          "mission": "analyzer",
+          "title": "这一帧改动前后的画面",
+          "createdAt": "2026-12-05T17:42:40.147Z",
+          "contentHash": "sha256:a90aae2b9e83e723ea1078a9643bb0bcbdfe70c71b7a2231d7579fc81c253e18",
+          "contentHashShort": "sha256:a90aae2b9e83",
+          "sourceRefCount": 2,
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-6bcd096deb90-1796492559965",
+          "kind": "experiment",
+          "recordType": "ExperimentRecord",
+          "status": "draft",
+          "mission": "analyzer",
+          "title": "替换像素着色器前后",
+          "createdAt": "2026-12-05T17:42:39.966Z",
+          "contentHash": "sha256:60831bdadc4c404f80ed01a2cafaa37f7389c2e58558515aa762c16d58781207",
+          "contentHashShort": "sha256:60831bdadc4c",
+          "sourceRefCount": 0,
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-3a18c39b2abf-1796492559777",
+          "kind": "claim",
+          "recordType": "ClaimRecord",
+          "status": "ready",
+          "mission": "analyzer",
+          "title": "改动后画面整体变亮",
+          "createdAt": "2026-12-05T17:42:39.779Z",
+          "contentHash": "sha256:682fd1cacd0e0a88a8a867fdebef7b1a1f9877befd54386f1311b8d7e1121d2d",
+          "contentHashShort": "sha256:682fd1cacd0e",
+          "sourceRefCount": 1,
+          "worldStateId": "ws-qa",
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-8bc2b216b8bc-1796492559589",
+          "kind": "evidence",
+          "recordType": "EvidenceRecord",
+          "status": "ready",
+          "mission": "analyzer",
+          "title": "改动前后两张画面",
+          "createdAt": "2026-12-05T17:42:39.590Z",
+          "contentHash": "sha256:e8e24658e60cea3652e303eef36cc520fe3715fa2efc317aaeb073a7fb34beb0",
+          "contentHashShort": "sha256:e8e24658e60c",
+          "sourceRefCount": 1,
+          "worldStateId": "ws-qa",
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-682d2bed1e2d-1796492559398",
+          "kind": "world_state",
+          "recordType": "WorldState",
+          "status": "draft",
+          "mission": "analyzer",
+          "title": "改动前后的画面",
+          "createdAt": "2026-12-05T17:42:39.399Z",
+          "contentHash": "sha256:b60ea82dc6cb9e1c6e6ce7d04fed22410c91d289e13599b26816f0f899810761",
+          "contentHashShort": "sha256:b60ea82dc6cb",
+          "sourceRefCount": 0,
+          "worldStateId": "ws-qa",
+          "degraded": false
+         }
+        ],
+        "totalCount": 5,
+        "storeDegraded": false
+       },
+       "outputs": {
+        "current": [],
+        "previous": []
+       },
+       "context": {
+        "task": {
+         "projectId": "proj_3e1a2b5133f2",
+         "projectName": "visual-diff-project",
+         "sessionId": "sess_68ace7a14cf2",
+         "sessionTitle": "qa:report 对比这一帧改动前后的画面。",
+         "workingDirectory": "/visual-diff/state/sessions/proj_3e1a2b5133f2/sess_68ace7a14cf2",
+         "configurationPhase": "next_turn",
+         "agentProfile": "General",
+         "resources": [
+          {
+           "id": "prompt-skill:execution-orchestrator:b372d44ec010fa258e21e8a3023fedec36e0ba77dcf9122a7f55bf6948dcefde",
+           "kind": "skill",
+           "label": "execution-orchestrator",
+           "summary": "SKILL.md",
+           "state": "preloaded",
+           "path": "/visual-diff-repo/resources/agent-runtime/skills/execution-orchestrator/SKILL.md"
+          },
+          {
+           "id": "file:session:/tool-outputs/ollama-call-1796492558860-1.json",
+           "kind": "file",
+           "label": "ollama-call-1796492558860-1.json",
+           "summary": "tool-outputs",
+           "state": "used"
+          },
+          {
+           "id": "file:session:/tool-outputs/image-6aec9d1e6000417a8fe0eb5858219fc3726841a833e66409875e481907f28f7a.png",
+           "kind": "file",
+           "label": "image-6aec9d1e6000417a8fe0eb5858219fc3726841a833e66409875e481907f28f7a.png",
+           "summary": "tool-outputs",
+           "state": "used"
+          },
+          {
+           "id": "file:session:/tool-outputs/ollama-call-1796492558860-2.json",
+           "kind": "file",
+           "label": "ollama-call-1796492558860-2.json",
+           "summary": "tool-outputs",
+           "state": "used"
+          },
+          {
+           "id": "file:session:/tool-outputs/image-72236ea5abe40598838583203e2b0585c99de6d877975658b37bb0f205222a99.png",
+           "kind": "file",
+           "label": "image-72236ea5abe40598838583203e2b0585c99de6d877975658b37bb0f205222a99.png",
+           "summary": "tool-outputs",
+           "state": "used"
+          }
+         ]
+        },
+        "rdc": {
+         "capture": null,
+         "availableCaptures": [],
+         "runtime": {},
+         "diagnostics": []
+        }
+       }
+      },
+      "updatedAt": "2026-12-05T17:43:05.939Z"
+     }
+    }
+   }
+  ],
+  "project:inputs:list": [
+   {
+    "argsKey": "[\"proj_3e1a2b5133f2\"]",
+    "result": {
+     "inputs": []
+    }
+   }
+  ],
+  "investigation:read": [
+   {
+    "ref": "9fba54f6246196f250a513f0"
+   },
+   {
+    "ref": "9fba54f6246196f250a513f0"
+   }
+  ],
+  "conversation:resolveMedia": [
+   {
+    "ref": "832d10b29202a59e00d2c8ce"
+   },
+   {
+    "ref": "80bae2c3b1ce329f0e28c841"
+   }
+  ]
+ }
+}

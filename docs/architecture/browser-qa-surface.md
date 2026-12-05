@@ -73,7 +73,8 @@ Browser QA / Browser-dev 在未显式指定 `RDC_AGENT_USER_DATA` 且未设置 `
 - 手动：运行 `start:agent-browser`，从最新日志复制完整的一次性 `/qa?qaBootstrap=...` URL，核对真实 Settings / Project / Session / usage、语言持久化与 parity；高风险 channel 分别在未设置与设置 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 时检查；仅在获授权的真实数据流程中显式使用 canonical userData。
 - 对话走查：`node scripts/qa-ollama-stub.mjs [端口]` 在本机起一个确定性的 Ollama 协议桩（`/api/tags`、`/api/show`、`/api/chat` NDJSON），无需凭据或模型即可在 disposable 实例里连接内置「Ollama」供应商。
   - 默认回合是流式思考、一次 `glob` 调用与最终答复；用户消息含 `qa:loops`（多轮，含任务创建与更新）、`qa:long`（五轮并行工具调用加长答复，触发窗口化与滚动）或 `qa:plan`（Mission Agent 提交计划进入计划门）时走对应剧本。
-  - 批准后的执行回合按真实契约以 `turn_complete` 声明 blocked（工作区没有 capture），运行时的跟进提示（以 `# ` 开头）延续当前剧本而不是重开。
+  - 批准后的执行回合按真实契约以 `turn_complete` 声明 blocked（工作区没有 capture），运行时的跟进提示（以 `# ` 开头）和工具返回图像后补发的图像消息延续当前剧本而不是重开。
+  - `qa:report`（默认模型选 `qa-vision:12b`，项目里要有 `docs/before.png` 与 `docs/after.png`，差分渲染的项目步骤会写出这一对）用 `read_image` 读两张图，经真实 `investigation_write` 依次写 WorldState、Evidence、Claim、Experiment 与 ready Report，终答末段是报告链接，聊天里出结果卡；点卡上的「生成视觉报告」发出的固定消息由桩写一份绑定该报告的 ready 视觉报告。
   - 桩同时回答收尾复核（没有工具、规则以固定标记开头的请求）：每回合第一次 partial 申报退回并要求再查一次，其余申报接受。`qa:partial` 走"partial → 退回 → 再查 → 重新申报 → 接受 → 唯一终答"；`qa:partial-skip` 在退回后先写一版过早的答复，用来查看运行时把它送回、在工作过程里折叠成未发布答复卡的样子。
   - 它只是 QA 工具，不进打包产物，也不代表真实模型的质量。
 - 运行态走查：桩启动后，用 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1 TMPDIR=/dev/shm` 启动 disposable 实例，再运行 `node scripts/qa-walkthrough.mjs <日志> <截图目录> [--capture <file.rdc>]`。

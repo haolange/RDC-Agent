@@ -23,6 +23,13 @@
 //                footnote, a project image (docs/frame.png, written by the walkthrough) and a project document link
 //     qa:subagent thinking → tool_search loads `subagent` → one waited delegation to Verifier → answer; the child
 //                 (recognised by the delegated task text) declares a completed result through turn_complete
+//     qa:report   (a vision model, project images docs/before.png and docs/after.png) read_image both → tool_search
+//                 loads investigation_write → a draft WorldState, ready Evidence citing both reads, a ready observed
+//                 Claim, a draft Experiment comparing the two images, a ready Report → an answer whose closing
+//                 paragraph is the report's link, so the transcript shows the result card
+//     visual report  the result card's fixed "create a visual report" message (any language) → tool_search → one
+//                 ready visual_report bound to the linked report: an image comparison lead, a claim, prose and a
+//                 schematic → a short answer
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
 //   blocked outcome after its `glob`: the workspace has no capture, so the frozen goal cannot finish here.
 //   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Closing Review Pending") continue
@@ -169,6 +176,225 @@ const CHILD_COMPLETION = {
 
 const CHILD_DELAY_MS = 4000;
 
+/** The result card's fixed request for a visual report, in either interface language. */
+const VISUAL_REPORT_REQUEST = /生成视觉报告|Create a visual report/;
+const RECORD_LINK = /session:\/\/investigation\/records\/([^\s)#]+)\.json#(sha256:[0-9a-f]{64})/;
+const QA_MISSION = 'analyzer';
+
+/** The tool-result receipts and image references a read returned, in reading order. */
+function imageReads(results) {
+  return results.flatMap((result) => {
+    const receipt = result.match(/^ref: (\S+)\nhash: ([0-9a-f]{64})$/m);
+    const image = result.match(/(session:\/\/tool-outputs\/\S*?image-[0-9a-f]{64}\.\w+)\nsha256:([0-9a-f]{64})/);
+    return receipt && image
+      ? [
+          {
+            receipt: { uri: receipt[1], expectedHash: `sha256:${receipt[2]}` },
+            image: { uri: image[1], expectedHash: `sha256:${image[2]}` },
+          },
+        ]
+      : [];
+  });
+}
+
+/** Records this turn wrote, by kind: the artifact id and content hash investigation_write answered with. */
+function writtenRecords(results) {
+  const written = {};
+  for (const result of results) {
+    const match = result.match(/^(\S+)\t(\w+)\t(?:draft|ready)\t(sha256:[0-9a-f]{64})/);
+    if (match) written[match[2]] = { artifactId: match[1], expectedHash: match[3] };
+  }
+  return written;
+}
+
+const writeCall = (kind, title, record, extras = {}) => [
+  'investigation_write',
+  { kind, mission: QA_MISSION, title, summary: title, record, ...extras },
+];
+
+function reportRecords(reads, written) {
+  const [before, after] = reads;
+  if (!written.world_state)
+    return writeCall('world_state', '改动前后的画面', {
+      worldStateId: 'ws-qa',
+      kind: 'baseline',
+      captureRef: 'docs/before.png',
+      replay: { adapter: 'none', driver: 'none', device: 'local' },
+      shaderReplacement: null,
+      patchStack: [],
+      focus: { event: 'EID 1' },
+      benchmark: { status: 'not_measured', reason: '协议桩只读取了两张图片，没有回放。' },
+      validity: 'valid',
+    });
+  if (!written.evidence)
+    return writeCall(
+      'evidence',
+      '改动前后两张画面',
+      {
+        evidenceId: 'ev-qa',
+        mission: QA_MISSION,
+        observationKind: 'image_compare',
+        summary: '读取了改动前后的两张画面。',
+        epistemicStatus: 'observed',
+        worldStateId: 'ws-qa',
+        source: { kind: 'tool', name: 'read_image', parameterFingerprint: 'docs/before.png docs/after.png' },
+        artifactRefs: [before.receipt, before.image, after.receipt, after.image],
+        claimIds: [],
+        strength: 'strong',
+        stale: false,
+      },
+      { status: 'ready', sourceRefs: [written.world_state] },
+    );
+  if (!written.claim)
+    return writeCall(
+      'claim',
+      '改动后画面整体变亮',
+      {
+        claimId: 'claim-qa',
+        claimKind: 'observed_fact',
+        statement: '改动后画面整体变亮，左侧暗部的蓝色明显加深。',
+        epistemic: 'observed',
+        confidence: 'exact',
+        verification: 'observed',
+        worldStateId: 'ws-qa',
+        experimentId: null,
+        declaresCounterfactual: false,
+        evidenceIds: ['ev-qa'],
+        scope: { capture: 'docs/before.png' },
+        projectionKind: null,
+        compactProvenance: null,
+      },
+      { status: 'ready', sourceRefs: [written.evidence] },
+    );
+  if (!written.experiment)
+    return writeCall('experiment', '替换像素着色器前后', {
+      experimentId: 'exp-qa',
+      hypothesisClaimId: 'claim-qa',
+      intervention: { type: 'shader_replace', payload: { shader: 'frame.ps' } },
+      baselineWorldStateId: 'ws-qa',
+      variantWorldStateId: 'ws-qa',
+      restoredWorldStateId: 'ws-qa',
+      controlledVariables: ['resolution'],
+      changedVariables: ['pixel-shader'],
+      metrics: [{ name: 'present', kind: 'visual' }],
+      protocol: { kind: 'A-B-A', warmup: 0, noiseThreshold: 0 },
+      visualValidation: { before: before.image.uri, after: after.image.uri },
+      rollback: { executed: false, baselineRestored: false, verifyEvidenceIds: ['ev-qa'] },
+      status: 'designed',
+    });
+  if (!written.report) {
+    const ids = [written.world_state, written.evidence, written.claim, written.experiment].map((ref) => ref.artifactId);
+    return writeCall(
+      'report',
+      '这一帧改动前后的画面',
+      {
+        title: '这一帧改动前后的画面',
+        mission: QA_MISSION,
+        summary: '改动后画面整体变亮。',
+        claimIds: ['claim-qa'],
+        evidenceIds: ['ev-qa'],
+        experimentIds: ['exp-qa'],
+        reportContract: {
+          conclusion: '[Observed] 改动后画面整体变亮，左侧暗部的蓝色明显加深。',
+          evidence: '改动前后各读取一张画面，两张图都有工具回执。',
+          verification: '只核对了两张画面本身，没有回放或实测。',
+          limitations: '协议桩没有 capture，实验只有设计、没有执行。',
+          status: 'Complete',
+          links: `Linked investigation artifacts: ${ids.join(', ')}.`,
+          artifactIds: ids,
+          candidateStatus: 'none',
+        },
+      },
+      { status: 'ready', sourceRefs: [written.claim, written.experiment] },
+    );
+  }
+  return null;
+}
+
+/** qa:report: read both images, load the record tools, write the records one by one, then answer with the link. */
+function reportScenario(state, tools) {
+  const reads = imageReads(state.toolResults);
+  if (state.step === 0 && tools.has('read_image'))
+    return [
+      ...thinking(['先读改动前后的两张画面，', '再把看到的写成调查记录。']),
+      toolCalls([
+        ['read_image', { path: 'docs/before.png' }],
+        ['read_image', { path: 'docs/after.png' }],
+      ]),
+    ];
+  if (!tools.has('investigation_write') && tools.has('tool_search'))
+    return [toolCalls([['tool_search', { query: 'investigation_write' }]])];
+  if (reads.length < 2) return text([`两张画面没有读成：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
+  const written = writtenRecords(state.toolResults);
+  const next = tools.has('investigation_write') ? reportRecords(reads, written) : null;
+  if (next) return [toolCalls([next])];
+  if (!written.report) return text([`调查记录没有写成：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
+  const { artifactId, expectedHash } = written.report;
+  return text([
+    '改动后画面整体变亮，左侧暗部的蓝色明显加深。',
+    '\n\n两张画面都有工具回执，结论只依据画面本身。',
+    `\n\n[这一帧改动前后的画面](session://investigation/records/${artifactId}.json#${expectedHash})\n`,
+  ]);
+}
+
+/** The result card's request: one ready visual report bound to the linked report version. */
+function visualReportScenario(state, tools, prompt, history) {
+  if (!tools.has('investigation_write') && tools.has('tool_search'))
+    return [toolCalls([['tool_search', { query: 'investigation_write' }]])];
+  const link = prompt.match(RECORD_LINK);
+  const reads = imageReads(
+    history.filter((entry) => entry.role === 'tool').map((entry) => String(entry.content ?? '')),
+  );
+  const written = writtenRecords(state.toolResults);
+  if (!written.visual_report && link && reads.length >= 2 && tools.has('investigation_write')) {
+    const report = { artifactId: link[1], expectedHash: link[2] };
+    return [
+      toolCalls([
+        writeCall(
+          'visual_report',
+          '这一帧改动前后的画面',
+          {
+            title: '这一帧改动前后的画面',
+            mission: QA_MISSION,
+            report,
+            lead: [
+              {
+                type: 'imageCompare',
+                title: '改动前后',
+                before: reads[0].image,
+                after: reads[1].image,
+                caption: '左为改动前，右为改动后。',
+              },
+            ],
+            sections: [
+              {
+                heading: '看到了什么',
+                blocks: [
+                  { type: 'claim', claimId: 'claim-qa' },
+                  { type: 'text', markdown: '两张画面都来自工具回执，结论只依据画面本身，没有回放或实测。' },
+                ],
+              },
+              {
+                heading: '画面从哪里来',
+                blocks: [
+                  {
+                    type: 'diagram',
+                    title: '这一帧的绘制顺序',
+                    mermaid: 'flowchart LR\n  A[清屏] --> B[绘制场景] --> C[后处理] --> D[呈现]',
+                  },
+                ],
+              },
+            ],
+          },
+          { status: 'ready', sourceRefs: [report] },
+        ),
+      ]),
+    ];
+  }
+  if (!written.visual_report) return text([`视觉报告没有写成：${state.toolResults.at(-1) ?? '没有找到报告链接。'}`]);
+  return text(['视觉报告已经写好，可以从结果卡打开。']);
+}
+
 const CLOSING_REVIEW_MARKER = 'You are the closing review of an approved investigation.';
 const PREMATURE_ANSWER = ['## 结论\n\n工作区里没有 capture，调查到此为止。\n'];
 
@@ -226,8 +452,13 @@ async function streamChat(response, chunks) {
   );
 }
 
-/** Runtime follow-up prompts are Markdown-headed; they continue the scripted turn rather than start a new one. */
-const isRuntimeFollowUp = (entry) => typeof entry.content === 'string' && entry.content.startsWith('# ');
+/**
+ * Runtime follow-ups continue the scripted turn rather than start a new one: Markdown-headed prompts, and the pixels a
+ * tool returned, which the runtime delivers as their own user message after the tool result.
+ */
+const isRuntimeFollowUp = (entry) =>
+  typeof entry.content === 'string' &&
+  (entry.content.startsWith('# ') || entry.content.startsWith('Images from tool '));
 
 const lastPlanningPrompt = (messages) =>
   messages
@@ -249,11 +480,15 @@ function turnState(body) {
   return {
     scenario: prompt.includes(DELEGATION.task)
       ? 'qa:subagent-child'
-      : (['qa:loops', 'qa:ask', 'qa:long', 'qa:plan', 'qa:partial', 'qa:subagent', 'qa:markdown'].find((keyword) =>
-          prompt.includes(keyword),
-        ) ??
-        sessionScenario(messages.slice(0, lastUser)) ??
-        'default'),
+      : VISUAL_REPORT_REQUEST.test(prompt)
+        ? 'qa:visual-report'
+        : (['qa:loops', 'qa:ask', 'qa:long', 'qa:plan', 'qa:partial', 'qa:subagent', 'qa:markdown', 'qa:report'].find(
+            (keyword) => prompt.includes(keyword),
+          ) ??
+          sessionScenario(messages.slice(0, lastUser)) ??
+          'default'),
+    prompt,
+    history: messages.slice(0, lastUser),
     step: after.filter((entry) => entry.role === 'assistant').length,
     toolResults: after.filter((entry) => entry.role === 'tool').map((entry) => String(entry.content ?? '')),
     after,
@@ -444,6 +679,8 @@ function chatChunks(body) {
   }
   if (state.scenario === 'qa:long') return longScenario(state, tools);
   if (state.scenario === 'qa:markdown') return text(MARKDOWN_ANSWER);
+  if (state.scenario === 'qa:report') return reportScenario(state, tools);
+  if (state.scenario === 'qa:visual-report') return visualReportScenario(state, tools, state.prompt, state.history);
   if (state.scenario === 'qa:subagent') {
     // subagent is a deferred tool: load it through tool_search first, then delegate once and answer.
     const delegated = state.toolResults.length >= 2;
