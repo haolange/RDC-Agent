@@ -48,7 +48,7 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 
 委派与续审见 $execution-orchestrator。
 
-- 新实验的 Claim 由绑定的 Verifier Task 独立核验。把当前来源 Task 的成果和新增材料通过 Capsule 的 `inputArtifactRefs` 授给该 Task；运行时补授被审记录所依赖的证据与回执。
+- 新实验的 Claim 由绑定的 Verifier Task 独立核验：把 Claim 或来源 Task 的 ID 放进 `subjectIds`，运行时附上它依赖的证据与回执。
 - 对 Challenge 补证或收窄 Claim 后，再对照原目标决定下一步。计划要求 typed Challenge 而仅收到文字时，由 General 核对来源后用 `investigation_write` 保存。
 
 ## 材料

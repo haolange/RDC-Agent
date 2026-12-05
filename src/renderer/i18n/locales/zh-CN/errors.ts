@@ -200,6 +200,8 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.DELEGATION_CONTENT_INVALID_UTF8': '该子 Agent 内容不是可读文本。',
   'errors.DELEGATION_PREPARATION_CONFLICT': '子 Agent 的配置存在冲突，无法准备。',
   'errors.DELEGATION_REASONING_UNSUPPORTED': '所选模型不支持此 Agent 的推理强度。',
+  'errors.DELEGATION_MATERIALS_MISSING': '审查所需的证据缺失，审查没有开始。',
+  'errors.DELEGATION_SUBJECT_UNRESOLVED': '委派指定的记录不存在。',
   'errors.DELEGATION_TRACE_ID_CONFLICT': '子 Agent 记录与已有记录冲突。',
   'errors.DELEGATION_TRACE_ID_MISMATCH': '子 Agent 记录与其调用不一致。',
   'errors.EXECUTION_OFFER_CHANGED': '计划的准备内容在批准后发生了变化，请修改并重新审阅计划。',

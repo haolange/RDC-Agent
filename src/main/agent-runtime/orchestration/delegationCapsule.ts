@@ -29,6 +29,7 @@ export const DelegationCapsuleSchema = z
       .array(z.object({ path: text, reason: text, applicableWhen: text, recheckWhen: text }).strict())
       .max(32),
     inputArtifactRefs: refs,
+    subjectIds: z.array(z.string().trim().min(1).max(256)).max(32).optional(),
     outputRequirements: text,
     stopConditions: texts,
     requiredSkillIds: texts,

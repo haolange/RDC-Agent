@@ -221,6 +221,8 @@ export const enErrors = {
   'errors.DELEGATION_CONTENT_INVALID_UTF8': "This sub-agent content isn't readable text.",
   'errors.DELEGATION_PREPARATION_CONFLICT': "The sub-agent couldn't be prepared because its setup conflicts.",
   'errors.DELEGATION_REASONING_UNSUPPORTED': "The selected model can't use this Agent's reasoning level.",
+  'errors.DELEGATION_MATERIALS_MISSING': "The review wasn't started because evidence it needs is missing.",
+  'errors.DELEGATION_SUBJECT_UNRESOLVED': "The delegation names a record that couldn't be found.",
   'errors.DELEGATION_TRACE_ID_CONFLICT': 'A sub-agent record conflicts with an existing one.',
   'errors.DELEGATION_TRACE_ID_MISMATCH': "A sub-agent record doesn't match its call.",
   'errors.EXECUTION_OFFER_CHANGED': "The plan's preparation changed after approval. Revise and review the plan again.",

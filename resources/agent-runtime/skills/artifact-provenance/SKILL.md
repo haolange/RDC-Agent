@@ -5,7 +5,7 @@ description: Enforce ready provenance and cite investigation artifacts only by i
 
 # Artifact Provenance
 
-写入、升级或引用 `rdc.investigation` 记录时用这份方法：先按依赖顺序持久化，再满足 ready 的三个条件；委派审查时，把审查需要的材料按精确引用交出去。
+写入、升级或引用 `rdc.investigation` 记录时用这份方法：先按依赖顺序持久化，再满足 ready 的三个条件；委派审查时，按对象交出审查对象。
 
 ## 按依赖顺序写
 
@@ -24,7 +24,7 @@ description: Enforce ready provenance and cite investigation artifacts only by i
 
 ## 委派审查时交出哪些材料
 
-- 图像按产生它的那次读取引用：把那次读取的 Evidence ref 放进 Capsule，运行时会连同它列出的每张图像一起授予，包括区域读取的原图。只放图像 URI、不放它的 Evidence ref 会被拒绝。每次委派都由运行时补授被授记录所引用的记录和制品，只需手动授予没有被任何记录引用的叶子材料。
+- 被审的 Claim、Experiment、Evidence 或来源 Task 的 ID 放进 `subjectIds`：运行时按审查材料表附上它们依赖的记录、回执和制品，缺材料就拒绝委派并列出缺项。`inputArtifactRefs` 只放没被任何记录引用的叶子材料；图像连同列出它的回执授予，只放图像 URI 会被拒绝。
 - 审查者要看小段原文或差异时，用 `read_file` 的 `pinEvidence: true` 取回持久的 URI 再授予；它只保存实际返回的窗口。`totalLines` 和整文件 hash 是身份，不证明每一行都已交付，按显示范围、截断和续读覆盖所需的全部页。
 - 产出报告或其他文本结果的 Task，审查对象是那份结果本身：钉住并授予它。审查只覆盖被授的那个版本，结果变了就要对新版本再审。
 - 成功的 `rdc_probe` 只读查询也返回持久的证据 URI，授予时保留它记录的身份和 `truncated` 状态；它不是签名回执。

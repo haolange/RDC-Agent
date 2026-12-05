@@ -11,6 +11,7 @@ import {
   getDelegatedTaskScope,
 } from '../tasks';
 import { parseDelegationCapsule } from './delegationCapsule';
+import { admitDelegationSubjects } from './DelegationMaterials';
 import { projectSubagentResult } from './SubagentResultEnvelope';
 import { bindTaskRootBudget } from './TaskRootBudget';
 import {
@@ -50,6 +51,18 @@ function delegationErrorCode(
   return undefined;
 }
 
+/** A nested delegation may own only a descendant of the Task its own execution belongs to. */
+async function assertDescendantTask(ownerSessionId: string, rootTaskId: string, taskId: string): Promise<void> {
+  const tasks = await new TaskRegistry(createSessionTaskStore(ownerSessionId)).listTasks();
+  let current = tasks.find((item) => item.id === taskId);
+  while (current?.parentTaskId) {
+    if (current.parentTaskId === rootTaskId) return;
+    const parentId = current.parentTaskId;
+    current = tasks.find((item) => item.id === parentId);
+  }
+  throw new AppError('TASK_SCOPE_DENIED', 'nested delegation must target a descendant of the owning Task.');
+}
+
 export function createSubagentTools(
   host: SubagentToolHost,
   parentAgentId: AgentRole,
@@ -65,7 +78,7 @@ export function createSubagentTools(
     name: 'subagent',
     label: 'Subagent',
     description:
-      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Task with a required profile must use that exact profile. Grant the exact session:// references the child must read; an ID is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
+      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Task with a required profile must use that exact profile. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
     parameters: {
       ...DELEGATION_CAPSULE_JSON_SCHEMA,
       properties: {
@@ -138,21 +151,14 @@ export function createSubagentTools(
         throw new AppError('TASK_SCOPE_DENIED', 'parentExecutionId must match the delegated execution binding.');
       }
       const effectiveParentExecutionId = inheritedScope?.executionId ?? parentExecutionId;
-      if (taskId && inheritedScope) {
-        const scopedRegistry = new TaskRegistry(createSessionTaskStore(ownerSessionId!));
-        const tasks = await scopedRegistry.listTasks();
-        let current = tasks.find((item) => item.id === taskId);
-        let allowed = false;
-        while (current?.parentTaskId) {
-          if (current.parentTaskId === inheritedScope.rootTaskId) {
-            allowed = true;
-            break;
-          }
-          current = tasks.find((item) => item.id === current!.parentTaskId);
-        }
-        if (!allowed)
-          throw new AppError('TASK_SCOPE_DENIED', 'nested delegation must target a descendant of the owning Task.');
-      }
+      if (taskId && inheritedScope)
+        await assertDescendantTask(inheritedScope.ownerSessionId, inheritedScope.rootTaskId, taskId);
+      capsule = await admitDelegationSubjects({
+        ownerSessionId,
+        capsule,
+        targetProfile,
+        projectRootPath: turn.eventSink?.projectRootPath ?? null,
+      });
       if (mode === 'background') {
         if (!taskId || !ownerSessionId || !startBackground) {
           throw new AppError(

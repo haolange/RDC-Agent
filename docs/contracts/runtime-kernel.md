@@ -355,10 +355,12 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 - 组内部分失败不连坐已发出调用，但不得继续开新组。
 - abort 必须 `Promise.allSettled` join。
 
-`subagent` 只接受有界 Delegation Capsule：goal/task/scope、带 sourceRefs/qualification 的 acceptedFacts、hypotheses、challengeRefs、带理由/适用/重验条件的 negativePaths、inputArtifactRefs、outputRequirements、stopConditions、requiredSkillIds 和 budget；可选 domainExtensions 仅申请能力。
+`subagent` 只接受有界 Delegation Capsule：goal/task/scope、带 sourceRefs/qualification 的 acceptedFacts、hypotheses、challengeRefs、带理由/适用/重验条件的 negativePaths、inputArtifactRefs、outputRequirements、stopConditions、requiredSkillIds 和 budget；可选 subjectIds 按对象指定委派主体，可选 domainExtensions 仅申请能力。
 
 - 缺字段、超限或非法引用 fail-closed。
-- 父级需把子级实际要读的精确 `session://` contentUri 放入冻结引用；调查记录 ID 或 scope 正文不是读取授权，缺引用的子级读取继续拒绝。
+- 父级需把子级实际要读的精确 `session://` contentUri 放入冻结引用；scope 正文里的 ID 不是读取授权，缺引用的子级读取继续拒绝。
+- 按对象委派（`admitDelegationSubjects`）：`subjectIds` 里的 Claim、Experiment、Evidence ID，或其 evidence 类交付物列出记录的 Task ID，在派发前解析到唯一一条当前记录，解析不到以 `DELEGATION_SUBJECT_UNRESOLVED` 拒绝。解析出的记录并入 `inputArtifactRefs` 后冻结，再走下述证据闭包。`inputArtifactRefs` 只需手授没有被任何记录引用的原始产物。
+- 审查材料准入：目标 Agent 预载或 Capsule 要求 `skeptic-review` 时，每个主体按 `REVIEW_MATERIALS`（`src/main/investigation/reviewMaterials.ts`）核对必需材料：因果结论、反事实主张与 Experiment 需要当前 Experiment 和五份可验证的签名回执，其余主张需要所引 Evidence 及其可按记录 hash 读取的原始测量或图像。缺任一项以 `DELEGATION_MATERIALS_MISSING` 拒绝并逐项列出「主体：材料与原因」，不创建子执行；材料齐全时由证据闭包授予，仍受父级授权与上限约束。`skeptic-review` 的检查项与这张表逐项一致，由测试保证。
 - 局部预算须覆盖计划内的读、写与完成调用。
 - compiler 只向 system PromptPlan 加入 runtime 编写的解释规则，完整 Capsule 数据进入隔离子执行的 user 输入，不复制父历史。
 - 必需 Skill 在 prepareTurn 预载并冻结。

@@ -4306,9 +4306,8 @@ negativePaths:
     reason: 该 Pass 只有一次全屏绘制
     applicableWhen: 全屏 Pass
     recheckWhen: Pass 拆分方式改变
-inputArtifactRefs:
-  - session://investigation/evidence-shader-ir-01.json
-  - session://investigation/evidence-compiler-stats-01.json
+subjectIds: [ev-shader-ir-01, ev-compiler-stats-01]
+inputArtifactRefs: []
 outputRequirements: 给出块级成本假设、支撑证据、候选实验与未决机制
 stopConditions:
   - 两个假设都有可比较的读数
