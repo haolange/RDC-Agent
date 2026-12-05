@@ -1,12 +1,22 @@
-import { ipcMain } from 'electron';
+import { dialog, ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
+import { sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { InvestigationError, isInvestigationStoreDegraded } from '../investigation/investigationErrors';
+import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { readInvestigationForRenderer } from '../investigation/rendererRead';
-import { sessionRecordStore } from '../sessions/store/sessionStores';
+import { rdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { executionOfferStore, sessionRecordStore } from '../sessions/store/sessionStores';
+import { planArtifactWriter } from '../sessions/run/sessionPlanArtifact';
+import { buildDeveloperReport } from '../reports/developerReport/buildDeveloperReport';
+import { writeFileAtomic } from '../runtime/atomicFile';
+import { settingsService } from '../settings/settings-core/SettingsService';
+import { TaskRegistry, createSessionTaskStore } from '../agent-runtime/tasks';
 import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigationArtifacts';
+import { nativeMessage } from '../window/nativeI18n';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
-import { InvestigationReadArgsSchema, InvestigationListArgsSchema } from './validation/investigationSchemas';
+import { InvestigationRecordArgsSchema, InvestigationListArgsSchema } from './validation/investigationSchemas';
+import type { DeveloperReportSources } from '../reports/developerReport/collectDeveloperReportInput';
 import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
 import type { WorkbenchIpcContext, WorkbenchIpcState } from './workbenchContext';
 
@@ -82,7 +92,7 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
     return listInvestigationArtifacts(request.sessionId, request.cursor);
   });
   ipcMain.handle('investigation:read', async (_event, ...rawArgs: unknown[]) => {
-    const [request] = parseIpcArgs(InvestigationReadArgsSchema, rawArgs, {
+    const [request] = parseIpcArgs(InvestigationRecordArgsSchema, rawArgs, {
       label: 'investigation:read',
       maxBytes: 4 * 1024,
     });
@@ -94,4 +104,51 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
       return mapInvestigationReadError(error);
     }
   });
+  ipcMain.handle('investigation:exportDeveloperReport', async (_event, ...rawArgs: unknown[]) => {
+    const [request] = parseIpcArgs(InvestigationRecordArgsSchema, rawArgs, {
+      label: 'investigation:exportDeveloperReport',
+      maxBytes: 4 * 1024,
+    });
+    if (assertActiveInvestigationOwner(context.state, request.sessionId))
+      throw new AppError('INVESTIGATION_SESSION_DENIED');
+    // The document is built before the dialog, so a report that no longer verifies fails before a path is asked for.
+    const report = await buildDeveloperReport(
+      {
+        ...request,
+        language: settingsService.snapshot().user.appearance.language,
+        generatedAt: new Date().toISOString(),
+      },
+      developerReportSources(request.sessionId),
+    );
+    // Main owns the destination: the renderer asks to export, the person picks where in a native dialog.
+    const picked = await dialog.showSaveDialog({
+      title: nativeMessage('exportDeveloperReport'),
+      defaultPath: `${exportFileStem(report.title)}.zip`,
+      filters: [{ name: nativeMessage('zipFilter'), extensions: ['zip'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    });
+    if (picked.canceled || !picked.filePath) return null;
+    await writeFileAtomic(picked.filePath, report.zip);
+    return { path: picked.filePath };
+  });
+}
+
+function developerReportSources(sessionId: string): DeveloperReportSources {
+  return {
+    investigation: investigationArtifactService,
+    figures: { resolver: sessionArtifactResolver, receipts: rdcExecutionReceipts },
+    approvedOffer: (id) => executionOfferStore.read(id),
+    readPlan: (id, uri, hash) => planArtifactWriter.readMarkdown(id, uri, hash).markdown,
+    readTasks: () => new TaskRegistry(createSessionTaskStore(sessionId)).readConsistentSnapshot(),
+  };
+}
+
+/** A file name from the report title: characters no file system accepts become hyphens, length capped. */
+function exportFileStem(title: string): string {
+  const stem = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+    .trim()
+    .slice(0, 80)
+    .trim();
+  return stem || 'technical-report';
 }

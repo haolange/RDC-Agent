@@ -98,6 +98,7 @@ export function createInvestigationApi(transport: RendererApiTransport): Investi
   return {
     read: (request) => transport.invoke('investigation:read', request),
     list: (request) => transport.invoke('investigation:list', request),
+    exportDeveloperReport: (request) => transport.invoke('investigation:exportDeveloperReport', request),
   };
 }
 

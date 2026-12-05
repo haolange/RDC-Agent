@@ -310,6 +310,8 @@ export interface ElectronAPI {
   investigation: {
     list: (request: import('./trace').InvestigationListRequest) => Promise<import('./trace').InvestigationListPage>;
     read: (request: InvestigationReadRequest) => Promise<InvestigationReadIpcResult>;
+    /** Writes the report version's technical report zip where the person picks in main's dialog; null when declined. */
+    exportDeveloperReport: (request: InvestigationReadRequest) => Promise<{ path: string } | null>;
   };
 
   plan: {

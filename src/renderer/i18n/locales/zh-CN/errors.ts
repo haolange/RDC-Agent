@@ -224,6 +224,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.INVALID_GRANT': '模型服务登录已过期，请在设置中重新登录。',
   'errors.INVESTIGATION_DEGRADED': '部分调查记录不完整，完整的记录仍会显示。',
   'errors.INVESTIGATION_DUPLICATE_ID': '已存在相同标识的调查记录。',
+  'errors.INVESTIGATION_EXPORT_KIND_MISMATCH': '这条记录不能导出为该格式。',
   'errors.INVESTIGATION_HASH_MISMATCH': '调查记录与记录的内容不一致。',
   'errors.INVESTIGATION_INDEX_CORRUPT': '调查索引已损坏。',
   'errors.INVESTIGATION_INDEX_MISSING': '调查索引缺失。',

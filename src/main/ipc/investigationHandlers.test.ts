@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import { InvestigationError } from '../investigation/investigationErrors';
@@ -5,13 +8,21 @@ import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigatio
 import { IpcValidationError } from './validation/IpcPayloadGuard';
 import { registerInvestigationHandlers } from './investigationHandlers';
 
-const { handle, readRecord, readSession } = vi.hoisted(() => ({
+const { handle, readRecord, readSession, showSaveDialog, buildDeveloperReport } = vi.hoisted(() => ({
   handle: vi.fn(),
   readRecord: vi.fn(),
   readSession: vi.fn(),
+  showSaveDialog: vi.fn(),
+  buildDeveloperReport: vi.fn(),
 }));
 vi.mock('electron', () => ({
   ipcMain: { handle },
+  dialog: { showSaveDialog },
+}));
+vi.mock('../reports/developerReport/buildDeveloperReport', () => ({ buildDeveloperReport }));
+vi.mock('../window/nativeI18n', () => ({ nativeMessage: (key: string) => key }));
+vi.mock('../settings/settings-core/SettingsService', () => ({
+  settingsService: { snapshot: () => ({ user: { appearance: { language: 'en' } } }) },
 }));
 vi.mock('../investigation/InvestigationArtifactService', () => ({
   investigationArtifactService: { readRecord },
@@ -26,11 +37,15 @@ vi.mock('../agent-trace/rightRailInvestigationArtifacts', () => ({
 const HASH = 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const OTHER_HASH = 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
-function invoke(state: { currentSessionId: string | null; currentProjectId: string | null }, args: unknown[]) {
+function invoke(
+  state: { currentSessionId: string | null; currentProjectId: string | null },
+  args: unknown[],
+  channel = 'investigation:read',
+) {
   registerInvestigationHandlers({
     state: { currentSessionId: state.currentSessionId, currentProjectId: state.currentProjectId, currentRunId: null },
   } as never);
-  const registration = handle.mock.calls.find((call) => call[0] === 'investigation:read');
+  const registration = handle.mock.calls.find((call) => call[0] === channel);
   if (!registration) throw new Error('handler not registered');
   return (registration[1] as (...raw: unknown[]) => Promise<unknown>)({}, ...args);
 }
@@ -181,5 +196,45 @@ describe('investigation:list ownership and payload', () => {
     { ...scope, cursor: { createdAt: 'bad', artifactId: '../x' } },
   ])('rejects malformed or adjustable paging', (request) => {
     expect(() => run(request)).toThrow(IpcValidationError);
+  });
+});
+
+describe('investigation:exportDeveloperReport', () => {
+  const current = { currentSessionId: 'session-current', currentProjectId: 'project-current' };
+  const request = { sessionId: 'session-current', artifactId: 'invart-1', expectedHash: HASH };
+  const exportReport = (args: unknown[]) => invoke(current, args, 'investigation:exportDeveloperReport');
+
+  beforeEach(() => {
+    handle.mockReset();
+    showSaveDialog.mockReset();
+    buildDeveloperReport.mockReset();
+    readSession.mockReturnValue({ sessionId: 'session-current', projectId: 'project-current' });
+    buildDeveloperReport.mockResolvedValue({ title: 'Shadow: cost', zip: new Uint8Array([80, 75, 5, 6]) });
+  });
+
+  it('writes the zip where the person picks in the dialog, and nothing when they decline', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'rdc-dev-report-'));
+    try {
+      const target = path.join(directory, 'report.zip');
+      showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: target });
+      await expect(exportReport([request])).resolves.toEqual({ path: target });
+      expect(showSaveDialog.mock.calls[0]![0]).toMatchObject({ defaultPath: 'Shadow- cost.zip' });
+      expect([...readFileSync(target)]).toEqual([80, 75, 5, 6]);
+
+      rmSync(target);
+      showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: '' });
+      await expect(exportReport([request])).resolves.toBeNull();
+      expect(readdirSync(directory)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a session that is not current before building anything or asking for a path', async () => {
+    await expect(exportReport([{ ...request, sessionId: 'session-other' }])).rejects.toMatchObject({
+      code: 'INVESTIGATION_SESSION_DENIED',
+    });
+    expect(buildDeveloperReport).not.toHaveBeenCalled();
+    expect(showSaveDialog).not.toHaveBeenCalled();
   });
 });

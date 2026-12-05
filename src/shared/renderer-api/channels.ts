@@ -66,6 +66,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
 
   'investigation:read': 'read',
   'investigation:list': 'read',
+  'investigation:exportDeveloperReport': 'high-impact',
 
   'plan:reopenReview': 'mutation',
   'plan:cancelReview': 'mutation',

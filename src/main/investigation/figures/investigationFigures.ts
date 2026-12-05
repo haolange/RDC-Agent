@@ -40,7 +40,15 @@ export function figuresForRecord(
   resolvedReport?: ResolvedInvestigationReport,
 ): InvestigationFigures | undefined {
   const scope = figureScope(kind, record, resolvedReport);
-  if (!scope) return undefined;
+  return scope ? figuresOf(sources, sessionId, scope) : undefined;
+}
+
+/** The figures of a set of experiments and evidence, such as a report's resolved closure. */
+export function figuresOf(
+  sources: FigureSources,
+  sessionId: string,
+  scope: { experiments: readonly ExperimentRecord[]; evidence: readonly EvidenceRecord[] },
+): InvestigationFigures {
   let listing: readonly ReceiptListing[] | undefined;
   const listOnce = () => (listing ??= sources.receipts.listEach(sessionId));
   let evidence: readonly EvidenceRecord[] | undefined;

@@ -702,6 +702,8 @@ Session 五卡：
 
 Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；不接受 URI / 绝对路径 / generic artifact。界面在工作台唯一的调查记录阅读面板里显示它。
 
+报告的技术报告导出走 IPC `investigation:exportDeveloperReport({ sessionId, artifactId, expectedHash })`：分类 `high-impact`；同一所有权门；只接受报告（其他种类 `INVESTIGATION_EXPORT_KIND_MISMATCH`）。`src/main/reports/developerReport/` 从该版报告的解引用闭包、`figures`、相关 WorldState、针对闭包的质疑、该 Mission 最新的 checkpoint、冻结计划正文与会话 Task 收集输入，纯函数 `composeDeveloperReport` 生成 `report.md`（章节标题跟随界面语言，`reportContract` 四段原样写入，没有来源的章节写「未记录」，字节已变的图写「图像不可读」），按 hash 核验过的图放 `assets/`，fflate 打包；先生成再由主进程弹保存对话框，`writeFileAtomic` 一次写入，取消返回 `null`。
+
 main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组装 `RightPanelViewModel`；renderer 只消费投影，不从全局 capture、工作目录扫描或 tool catalog 重建各卡。`RdcCliInvokerService` 的 catalog summary 不进入右栏。
 
 投影单独到达：`session:open` 只带正文，会话成为当前会话时 renderer 读一次 `trace:getProjection`，此后靠 `trace:projectionChanged`；读路径不写盘。首个投影到达前各卡显示行形占位（不显示空态），读取失败显示失败与重试，见 `docs/contracts/session-projection.md`。

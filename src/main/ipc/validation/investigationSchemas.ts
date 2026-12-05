@@ -11,7 +11,8 @@ function investigationOpaqueId(maxLength: number, label: string) {
   );
 }
 
-export const InvestigationReadArgsSchema = z.tuple([
+/** One record version: read it, or export it. */
+export const InvestigationRecordArgsSchema = z.tuple([
   z
     .object({
       sessionId: investigationOpaqueId(128, 'sessionId'),

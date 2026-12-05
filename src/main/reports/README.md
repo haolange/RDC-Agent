@@ -3,3 +3,5 @@
 用户输出文件与 run-scoped artifact 投影的领域入口。
 
 当前实现入口包括 `ArtifactStore`、`OutputRegistrationTool` 和 `SessionRecordStore` 的 run 路径。Investigation 垂直记录不走此目录，只存在于 session-owned `rdc.investigation`。
+
+`developerReport/` 生成调查报告的技术报告 zip：`collectDeveloperReportInput` 从调查记录、回执、冻结计划与会话 Task 收集输入（相关记录读不到只计数，不让导出失败），`composeDeveloperReport` 是纯函数，输出 `report.md` 与要打包的图片清单，`developerReportZip` 按 hash 核验图片并打包。调用入口是 IPC `investigation:exportDeveloperReport`。

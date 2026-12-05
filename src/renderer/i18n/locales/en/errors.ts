@@ -245,6 +245,7 @@ export const enErrors = {
   'errors.INVALID_GRANT': 'The provider sign-in expired. Sign in again in Settings.',
   'errors.INVESTIGATION_DEGRADED': 'Some investigation records are incomplete. Complete records are still shown.',
   'errors.INVESTIGATION_DUPLICATE_ID': 'An investigation record with this identity already exists.',
+  'errors.INVESTIGATION_EXPORT_KIND_MISMATCH': "This record can't be exported in this format.",
   'errors.INVESTIGATION_HASH_MISMATCH': "An investigation record doesn't match its recorded contents.",
   'errors.INVESTIGATION_INDEX_CORRUPT': 'The investigation index is damaged.',
   'errors.INVESTIGATION_INDEX_MISSING': 'The investigation index is missing.',

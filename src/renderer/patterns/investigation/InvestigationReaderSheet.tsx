@@ -5,14 +5,17 @@ import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
 import { readInvestigationArtifact } from '../../services/investigationArtifacts';
 import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { InlineError } from '../../ui/InlineError';
 import { ReadingSheet } from '../../ui/ReadingSheet';
 import { Skeleton } from '../../ui/Skeleton';
 import { CopyDiagnosticsMenu } from '../CopyDiagnostics';
+import { FailureAlert } from '../FailureAlert';
 import { InvestigationRecordBody } from './InvestigationRecordBody';
 import { readerDiagnosticFacts, type ReaderStatus } from './readerDiagnostics';
+import { useDeveloperReportExport } from './useDeveloperReportExport';
 import type { InvestigationReaderRequest } from './investigationReaderContext';
 import type { Translator } from '../../i18n/messages';
 import type { InvestigationReadIpcResult, InvestigationReport } from '@shared/types/renderdocInvestigation';
@@ -39,10 +42,33 @@ function statusLine(t: Translator, status: ReaderStatus, degraded: boolean, erro
   return undefined;
 }
 
+/** The technical report export's progress and outcome, kept above the body with the record's own status. */
+function ExportStatus({ exporter }: { exporter: ReturnType<typeof useDeveloperReportExport> }) {
+  const { t } = useI18n();
+  if (exporter.failure !== undefined)
+    return <FailureAlert reason={exporter.failure} contextKey="investigationReader.exportFailed" />;
+  if (exporter.busy)
+    return (
+      <p className="investigation-reader-notice" role="status">
+        {t('investigationReader.exportPreparing')}
+      </p>
+    );
+  const path = exporter.exportedPath;
+  if (!path) return null;
+  return (
+    <p className="investigation-reader-notice" role="status">
+      <span>{t('investigationReader.exported', { file: path.split(/[\\/]/).pop() ?? path })}</span>
+      <Button variant="ghost" size="sm" onClick={() => exporter.reveal(path)}>
+        {t('investigationReader.revealExport')}
+      </Button>
+    </p>
+  );
+}
+
 /**
  * One investigation record in the reading sheet: its title, version state and content, a failed integrity check stated
- * loudly above the body, and the header's expand toggle and copy-diagnostics action. Escape leaves the expanded size
- * before it closes the sheet.
+ * loudly above the body, and the header's expand toggle, technical report export (reports only) and copy-diagnostics
+ * action. Escape leaves the expanded size before it closes the sheet.
  */
 export function InvestigationReaderSheet({
   open,
@@ -77,9 +103,14 @@ export function InvestigationReaderSheet({
     manifest?.title ||
     known.title ||
     t(kind ? (`control.rightRail.artifacts.kind.${kind}` as TranslationKey) : 'investigationReader.title');
-  const recordStatus = manifest?.status ?? known.status;
+  const versionStatus = manifest?.status ?? known.status;
   const report =
     isReadable(result) && result.manifest.kind === 'report' ? (result.record as InvestigationReport) : null;
+  const exporter = useDeveloperReportExport(
+    report ? { sessionId, artifactId, expectedHash: result?.contentHash || contentHash } : null,
+  );
+  const recordStatus = statusLine(t, status, Boolean(known.degraded), result?.error);
+  const exportStatus = <ExportStatus exporter={exporter} />;
   const facts = readerDiagnosticFacts(
     {
       artifactId,
@@ -107,9 +138,22 @@ export function InvestigationReaderSheet({
       className="investigation-reader"
       actions={
         <>
+          {exporter.available ? (
+            <IconButton
+              size="sm"
+              label={t('investigationReader.exportDeveloperReport')}
+              data-tooltip={t('investigationReader.exportDeveloperReport')}
+              disabled={exporter.busy}
+              aria-busy={exporter.busy}
+              onClick={() => void exporter.run()}
+            >
+              <Icon name="download" size={14} />
+            </IconButton>
+          ) : null}
           <IconButton
             size="sm"
             label={t(expanded ? 'investigationReader.collapse' : 'investigationReader.expand')}
+            data-tooltip={t(expanded ? 'investigationReader.collapse' : 'investigationReader.expand')}
             aria-pressed={expanded}
             onClick={() => setExpanded((value) => !value)}
           >
@@ -118,12 +162,21 @@ export function InvestigationReaderSheet({
           <CopyDiagnosticsMenu facts={facts} testId="investigation-reader-diagnostics" />
         </>
       }
-      status={statusLine(t, status, Boolean(known.degraded), result?.error)}
+      status={
+        recordStatus || exporter.busy || exporter.exportedPath || exporter.failure !== undefined ? (
+          <>
+            {recordStatus}
+            {exportStatus}
+          </>
+        ) : undefined
+      }
     >
       <div className="investigation-reader-body">
-        {recordStatus && (
+        {versionStatus && (
           <div className="investigation-reader-status">
-            <Badge variant="outline">{t(`control.rightRail.artifacts.status.${recordStatus}` as TranslationKey)}</Badge>
+            <Badge variant="outline">
+              {t(`control.rightRail.artifacts.status.${versionStatus}` as TranslationKey)}
+            </Badge>
           </div>
         )}
         {status === 'loading' ? (

@@ -6,15 +6,20 @@ import { InvestigationReaderHost } from './InvestigationReaderHost';
 import { useInvestigationReader } from './investigationReaderContext';
 import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
 
-const data = vi.hoisted(() => ({ sessionId: 'session', read: vi.fn() }));
+const data = vi.hoisted(() => ({ sessionId: 'session', read: vi.fn(), exportDeveloperReport: vi.fn() }));
 vi.mock('../../stores/projectStore', () => ({
   useProjectStore: (select: (state: unknown) => unknown) => select({ currentSessionId: data.sessionId }),
 }));
 vi.mock('../../hooks/useElectronApi', () => {
-  const api = { investigation: { read: data.read } };
+  const api = { investigation: { read: data.read, exportDeveloperReport: data.exportDeveloperReport } };
   return { useElectronApi: () => api };
 });
-vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key, language: 'en' }) }));
+vi.mock('../../i18n', () => ({
+  useI18n: () => ({
+    t: (key: string, params?: Record<string, string>) => (params?.file ? `${key}:${params.file}` : key),
+    language: 'en',
+  }),
+}));
 
 const hash = `sha256:${'b'.repeat(64)}`;
 const experimentRead = (): InvestigationReadIpcResult => ({
@@ -134,4 +139,31 @@ it('closes when the workbench moves to another session', async () => {
   data.sessionId = 'other';
   await render('other');
   expect(reader()).toBeNull();
+});
+
+it('exports a report version as a technical report and names the saved file above the body', async () => {
+  data.read.mockResolvedValue({
+    ok: true,
+    status: 'ready',
+    contentHash: hash,
+    manifest: { ...experimentRead().manifest!, kind: 'report', recordType: 'InvestigationReport', title: 'Hair' },
+    record: { title: 'Hair', mission: 'debugger', summary: '', claimIds: [], evidenceIds: [], experimentIds: [] },
+    resolvedReport: { claims: [], experiments: [], evidence: [], missing: { claims: 0, experiments: 0, evidence: 0 } },
+    figures: { experiments: [], evidence: [] },
+  } satisfies InvestigationReadIpcResult);
+  data.exportDeveloperReport.mockResolvedValue({ path: '/exports/Hair.zip' });
+  await render('session');
+  await act(async () => host.querySelector<HTMLButtonElement>('.opener')!.click());
+  const exportButton = reader()!.querySelector<HTMLButtonElement>(
+    '[aria-label="investigationReader.exportDeveloperReport"]',
+  )!;
+  await act(async () => exportButton.click());
+  expect(data.exportDeveloperReport).toHaveBeenCalledWith({
+    sessionId: 'session',
+    artifactId: 'exp-artifact',
+    expectedHash: hash,
+  });
+  expect(reader()!.querySelector('.investigation-reader-notice')!.textContent).toContain(
+    'investigationReader.exported:Hair.zip',
+  );
 });
