@@ -1,12 +1,13 @@
 # Acceptance Ledger
 
-## 2026-12-05：可视化交付 Browser QA 协议桩走查与差分录制
+## 2026-12-06：Canvas、回答界面与用量报告 Browser QA 协议桩走查与差分渲染
 
-- 提交：`8e9e7ae7`
-- 证据：本地：`node scripts/qa-ollama-stub.mjs`；`VISUAL_DIFF_ELECTRON=<no-sandbox 包装> node scripts/visual-diff/run.mjs record investigation-reader investigation-reader-expanded investigation-result-card visual-report investigation-read-late`，随后 `capture` / `compare`。
-- 在 disposable Browser QA 实例（Linux 容器、临时 userData）里用确定性 Ollama 协议桩跑 `qa:report`：`read_image` 读项目前后两张图，经真实 `investigation_write` 写出 WorldState、Evidence、Claim、Experiment 与 ready Report；终答末段的报告链接出结果卡，阅读面板审阅页、展开档与 Esc 顺序正常；点卡上「生成视觉报告」后写出绑定该报告的 ready 视觉报告，写入回执带 `resolved` 回显，视觉报告页按节显示积木。
-- 差分渲染 214 个变体，只有 `settings-policy` 变化且已在提交中声明；不可读积木与迟到 `investigation:read`（hold / release 跨会话切换）场景由录制回答注入，属渲染检查。
-- 桩是受控 fixture，不代表真实模型或真实 RDC；PDF、复制为图片、技术报告 zip 落盘与真实 capture A/B/A 未在本轮执行（容器无桌面会话与 RDC-Tool），交给本机实机验收。人工介入：无。
+- 提交：`708a10ef5`
+- 证据：本地：`node scripts/qa-ollama-stub.mjs`；`VISUAL_DIFF_ELECTRON=<no-sandbox 包装> node scripts/visual-diff/run.mjs record investigation-reader investigation-reader-expanded investigation-result-card visual-report investigation-read-late chat-surface usage-report`，随后对本轮起点 `24272e51c` 的构建 `capture` / `compare`。
+- disposable Browser QA（Linux 容器、临时 userData；`start:agent-browser` 在 root 下被 Electron 拒绝，按 launcher 的 browser 模式环境直接启动同一构建）里用确定性协议桩依次跑 `qa:report`、生成视觉报告与 `qa:ui`：结果卡只画 highlights；视觉报告按组件树排版，标签页本地切换，示意图在 CSP 下正常；回答里的界面经 `present_ui` 写入，上下文指标绑定 `runtime_context` 回执，「查看逐轮用量」打开报告。
+- 用量报告：3 轮 13 次调用，第 1 轮展开 8 次调用；明细面板「逐轮报告」入口可用，Esc 关闭后焦点回到用量指示。深浅主题 × 1440/720 无错位，720 无横向溢出。渲染进程 JS heap 打开报告时 41 MB、25 s 与 55 s 后均 25 MB，Electron 进程树 RSS 486–488 MB；控制台只有既有项（zod 的 eval 探测与 mermaid 内联样式被 CSP 拦下、headless 无窗口的 `window:isMaximized` 403、产品 logo 载入失败）。
+- 差分渲染 222 个变体：49 个既有场景三层一致；`investigation-read-late` 切会话不再闪回（提交中声明）；5 个新格式场景记为新增。走查发现并修正两处：用量报告行按钮缺样式重置，逐组件复制压住行尾。
+- 桩是受控 fixture，不代表真实模型或真实 RDC；PDF、复制为图片与真实 capture 未在本轮执行（容器无桌面会话与 RDC-Tool），交给本机实机验收。人工介入：无。
 
 ## 2026-12-05：长任务恢复与上下文修复（R1–R9）Android 实机复测
 
