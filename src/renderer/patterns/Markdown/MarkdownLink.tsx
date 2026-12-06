@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { normalizeWebUrl, webHostname } from '@shared/utils/webUrl';
 import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
+import { parseSurfaceLink } from '@shared/types/surface';
 import { Icon } from '../../ui/Icon';
 import { ImageViewer } from '../../ui/ImageViewer';
 import { OverflowFade } from '../../ui/OverflowFade';
@@ -117,7 +118,7 @@ const RecordLinkChip: React.FC<{
 
 /**
  * Versioned records and project documents open in the app's readers and project images in the image viewer, all as
- * chips; any other local file stays text, since nothing here opens it. Footnotes stay on this page, visited sources
+ * chips; any other local file and a chat surface named inside a sentence stay text, since nothing here opens them. Footnotes stay on this page, visited sources
  * become citations and web links open outside the app under the main process's URL policy.
  */
 export const MarkdownLink: React.FC<AnchorProps> = ({ href, children, node: _node, ...rest }) => {
@@ -128,6 +129,8 @@ export const MarkdownLink: React.FC<AnchorProps> = ({ href, children, node: _nod
     if (!sessionId) return <span>{children}</span>;
     return <RecordLinkChip href={href} record={record} sessionId={sessionId} label={flattenMarkdownText(children)} />;
   }
+  // A chat surface shows only where its link stands alone in a paragraph; inside a sentence it is the link's text.
+  if (parseSurfaceLink(href)) return <span>{children}</span>;
   if (href.startsWith('#'))
     return (
       <a href={href} {...rest}>

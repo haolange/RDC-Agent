@@ -314,6 +314,10 @@ export interface ElectronAPI {
   investigation: {
     list: (request: import('./trace').InvestigationListRequest) => Promise<import('./trace').InvestigationListPage>;
     read: (request: InvestigationReadRequest) => Promise<InvestigationReadIpcResult>;
+    /** A chat surface an answer links, resolved against the session as it is now. */
+    readSurface: (
+      request: import('./investigationVisualReport').ChatSurfaceReadRequest,
+    ) => Promise<import('./investigationVisualReport').ChatSurfaceReadResult>;
     /** Writes the report version's technical report zip where the person picks in main's dialog; null when declined. */
     exportDeveloperReport: (request: InvestigationReadRequest) => Promise<{ path: string } | null>;
     /** Prints this window's visual report surface to PDF, then asks where to save it; null when cancelled. */

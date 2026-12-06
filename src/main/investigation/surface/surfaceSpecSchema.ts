@@ -29,17 +29,35 @@ const componentId = z
 
 const children = z.array(componentId).min(1).max(LIMITS.children).describe('Component ids laid out in this order.');
 
+const jsonPointer = z
+  .string()
+  .max(LIMITS.pointer)
+  .regex(/^(\/.*)?$/, 'an RFC 6901 pointer starts with "/"')
+  .describe(
+    "RFC 6901 pointer into the tool result's JSON text; an RDC call's text is {result, receipt, ...}, so pointers start /result/.",
+  );
+
 const evidencePointer = {
   evidenceId: text(128).describe('EvidenceRecord.evidenceId inside the closure.'),
   artifact: text(512).describe("One of that Evidence record's artifactRefs URIs; its hash comes from the record."),
-  pointer: z
-    .string()
-    .max(LIMITS.pointer)
-    .regex(/^(\/.*)?$/, 'an RFC 6901 pointer starts with "/"')
-    .describe(
-      "RFC 6901 pointer into the tool result's JSON text; an RDC call's text is {result, receipt, ...}, so pointers start /result/.",
-    ),
+  pointer: jsonPointer,
 };
+
+const toolOutputPointer = {
+  toolOutput: text(512).describe(
+    "A session://tool-outputs/ URI of the session's own tool results; chat surfaces only, a report binds through Evidence.",
+  ),
+  pointer: jsonPointer,
+  expectedHash: z
+    .string()
+    .regex(/^sha256:[a-f0-9]{64}$/, 'a hash is sha256:<64 hex>')
+    .optional()
+    .describe('Pinned by main when the surface is written; leave it out.'),
+};
+
+/** A place in a tool result, through an Evidence record or straight into the session's tool results. */
+const resultPointer = <Extra extends z.ZodRawShape>(extra: Extra) =>
+  z.union([z.object({ ...evidencePointer, ...extra }).strict(), z.object({ ...toolOutputPointer, ...extra }).strict()]);
 
 const measurementSource = z
   .object({
@@ -58,7 +76,12 @@ const evidenceSource = z
   .strict()
   .describe('A finite number at a pointer in a cited tool result.');
 
-const valueSource = z.discriminatedUnion('from', [measurementSource, evidenceSource]);
+const toolOutputSource = z
+  .object({ from: z.literal('toolOutput'), ...toolOutputPointer })
+  .strict()
+  .describe("A finite number at a pointer in one of the session's tool results.");
+
+const valueSource = z.discriminatedUnion('from', [measurementSource, evidenceSource, toolOutputSource]);
 
 const valueExpr = z.union([
   valueSource,
@@ -68,21 +91,17 @@ const valueExpr = z.union([
     .describe('delta = b − a, ratio = b / a, percentChange = (b − a) / |a|; derivations do not nest.'),
 ]);
 
-const rowsBinding = z
-  .object({
-    ...evidencePointer,
-    columns: z
-      .array(z.object({ key: text(64), label: text(80), format: format.optional() }).strict())
-      .min(1)
-      .max(LIMITS.tableColumns)
-      .refine((columns) => new Set(columns.map((column) => column.key)).size === columns.length, {
-        message: 'column keys must be distinct',
-      }),
-  })
-  .strict()
-  .describe(
-    'An array of objects at the pointer; each column key must occur in some row, rows without it show it empty.',
-  );
+const rowsBinding = resultPointer({
+  columns: z
+    .array(z.object({ key: text(64), label: text(80), format: format.optional() }).strict())
+    .min(1)
+    .max(LIMITS.tableColumns)
+    .refine((columns) => new Set(columns.map((column) => column.key)).size === columns.length, {
+      message: 'column keys must be distinct',
+    }),
+}).describe(
+  'An array of objects at the pointer; each column key must occur in some row, rows without it show it empty.',
+);
 
 const imageBinding = z
   .object({ uri: text(512), expectedHash: text(80) })
@@ -103,10 +122,7 @@ const recordCite = z
   .union([z.object({ claimId: text(128) }).strict(), z.object({ evidenceId: text(128) }).strict()])
   .describe('A claim or evidence of the closure.');
 
-const textBinding = z
-  .object(evidencePointer)
-  .strict()
-  .describe('A string at a pointer in a cited tool result, such as shader source.');
+const textBinding = resultPointer({}).describe('A string at a pointer in a tool result, such as shader source.');
 
 const columnKey = text(64).describe('A key of source.columns.');
 const columnLabels = z.array(text(80)).min(1).max(LIMITS.valueColumns);
@@ -348,7 +364,7 @@ const INVESTIGATION = [
           z
             .object({
               label: text(80),
-              cells: z.array(z.object(evidencePointer).strict()).min(1).max(LIMITS.valueColumns),
+              cells: z.array(resultPointer({})).min(1).max(LIMITS.valueColumns),
             })
             .strict(),
         )

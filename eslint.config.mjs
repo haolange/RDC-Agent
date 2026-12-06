@@ -436,7 +436,7 @@ export default [
       'src/renderer/stores/**/*.ts',
       'src/renderer/features/**/*.ts',
     ],
-    // workProcessToolCatalog.ts is a declarative 57-tool display dictionary, analogous to shared catalogs.
+    // workProcessToolCatalog.ts is a declarative 58-tool display dictionary, analogous to shared catalogs.
     ignores: ['src/renderer/**/*.test.{ts,tsx}', 'src/renderer/features/transcript/workProcessToolCatalog.ts'],
     rules: { 'max-lines': ['error', { max: 350, skipBlankLines: true, skipComments: true }] },
   },

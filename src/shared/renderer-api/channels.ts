@@ -66,6 +66,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'memory:delete': 'mutation',
 
   'investigation:read': 'read',
+  'investigation:readSurface': 'read',
   'investigation:list': 'read',
   'investigation:exportDeveloperReport': 'high-impact',
   'investigation:exportVisualReportPdf': 'desktop-only',

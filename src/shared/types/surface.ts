@@ -12,6 +12,21 @@ export type SurfaceKind = (typeof SURFACE_KINDS)[number];
 export const SURFACE_TONES = ['neutral', 'info', 'success', 'warning'] as const;
 export type SurfaceTone = (typeof SURFACE_TONES)[number];
 
+const SURFACE_LINK = /^session:\/\/surfaces\/([a-f0-9]{16})\.json#(sha256:[a-f0-9]{64})$/;
+
+/**
+ * A chat surface link, `session://surfaces/<name>.json#sha256:<hex>`: the stored spec by its content address. An
+ * answer shows the surface where a paragraph holds only this link.
+ */
+export function parseSurfaceLink(link: string): { name: string; contentHash: string } | null {
+  const match = SURFACE_LINK.exec(link);
+  return match ? { name: match[1]!, contentHash: match[2]! } : null;
+}
+
+export function formatSurfaceLink(name: string, contentHash: string): string {
+  return `session://surfaces/${name}.json#${contentHash}`;
+}
+
 /** One stored version of a record, as the reader opens it. */
 export interface ArtifactTarget {
   artifactId: string;

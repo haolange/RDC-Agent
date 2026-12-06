@@ -98,6 +98,7 @@ export function createWorkflowApi(transport: RendererApiTransport): WorkflowApi 
 export function createInvestigationApi(transport: RendererApiTransport): InvestigationApi {
   return {
     read: (request) => transport.invoke('investigation:read', request),
+    readSurface: (request) => transport.invoke('investigation:readSurface', request),
     list: (request) => transport.invoke('investigation:list', request),
     exportDeveloperReport: (request) => transport.invoke('investigation:exportDeveloperReport', request),
     exportVisualReportPdf: (request) => transport.invoke('investigation:exportVisualReportPdf', request),

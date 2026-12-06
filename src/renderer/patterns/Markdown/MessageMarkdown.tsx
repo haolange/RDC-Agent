@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { isSessionArtifactUri } from '@shared/types/sessionArtifact';
 import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
+import { parseSurfaceLink } from '@shared/types/surface';
 import { useI18n } from '../../i18n';
 import { Icon, type IconName } from '../../ui/Icon';
 import { normalizeAssistantMarkdown } from './normalizeAssistantMarkdown';
@@ -12,7 +13,7 @@ import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { MarkdownMermaid } from './MarkdownMermaid';
 import { MarkdownLink } from './MarkdownLink';
 import { MarkdownParagraph } from './MarkdownParagraph';
-import { MarkdownCardScope } from './markdownRecordLink';
+import { MarkdownCardScope, MarkdownNestedRenderer, MarkdownSurfaceScope } from './markdownRecordLink';
 import { MarkdownGallery, MarkdownMedia } from './MarkdownMedia';
 import { flattenMarkdownText } from './markdownText';
 import { useMarkdownEnhancers } from './markdownEnhancers';
@@ -55,11 +56,14 @@ const CALLOUT_ICONS: Record<CalloutKind, IconName> = {
   caution: 'error',
 };
 
-/** Local destinations have distinct readers: drive paths survive for media and project links, records for the reader. */
+/**
+ * Local destinations have distinct readers: drive paths survive for media and project links, records for the reader and
+ * chat surfaces for the answer to show in place.
+ */
 const urlTransform: NonNullable<Options['urlTransform']> = (url, key) =>
   /^[a-z]:[\\/]/i.test(url) ||
   (key === 'src' && isSessionArtifactUri(url)) ||
-  (key === 'href' && parseInvestigationRecordLink(url))
+  (key === 'href' && (parseInvestigationRecordLink(url) || parseSurfaceLink(url)))
     ? url
     : defaultUrlTransform(url);
 
@@ -214,28 +218,41 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
 
   // Only a finished answer whose links open in this app's readers turns lone record links into cards.
   const cards = interactive && !deferHeavyPlugins && !renderLink;
+  // A chat surface shows as soon as its block is complete: once the answer ends, or another block follows it.
+  const surfaces = interactive && !renderLink;
 
   return (
     <div className="markdown-body">
-      <MarkdownCardScope.Provider value={cards}>
-        <MarkdownGallery>
-          {blocks.map((source, index) => (
-            <MarkdownBlock
-              // Blocks only grow at the tail, so a position names the same block for the whole stream.
-              key={index}
-              source={source}
-              remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
-              rehypePlugins={rehypePlugins}
-              components={components}
-              remarkRehypeOptions={remarkRehypeOptions}
-            />
-          ))}
-        </MarkdownGallery>
-      </MarkdownCardScope.Provider>
+      <MarkdownNestedRenderer.Provider value={renderNestedMarkdown}>
+        <MarkdownCardScope.Provider value={cards}>
+          <MarkdownGallery>
+            {blocks.map((source, index) => (
+              <MarkdownSurfaceScope.Provider
+                // Blocks only grow at the tail, so a position names the same block for the whole stream.
+                key={index}
+                value={surfaces && (!deferHeavyPlugins || index < blocks.length - 1)}
+              >
+                <MarkdownBlock
+                  source={source}
+                  remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
+                  rehypePlugins={rehypePlugins}
+                  components={components}
+                  remarkRehypeOptions={remarkRehypeOptions}
+                />
+              </MarkdownSurfaceScope.Provider>
+            ))}
+          </MarkdownGallery>
+        </MarkdownCardScope.Provider>
+      </MarkdownNestedRenderer.Provider>
     </div>
   );
 };
 
 export const MessageMarkdown = React.memo(MessageMarkdownInner);
+
+type LinkProps = Pick<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'children' | 'href'>;
+const renderNestedLink = (props: LinkProps) => <MarkdownLink {...props} />;
+/** Prose nested in an answer, such as a chat surface's text: links stay chips, nothing becomes a card or a surface. */
+const renderNestedMarkdown = (markdown: string) => <MessageMarkdown content={markdown} renderLink={renderNestedLink} />;
 
 export default MessageMarkdown;

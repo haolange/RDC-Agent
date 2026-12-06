@@ -17,9 +17,9 @@ Surface 是一棵组件树：`components` 平铺，每个带 `id`；`root` 指�
 - 分布或趋势用 `chart`（bar、line、timeline），逐行明细用 `table`。
 - 叙述用 `text`，每个数写成 `{name}` 占位并在 `values` 绑定。要强调的一条结论用 `callout`，`claimId` 带出它的验证等级。
 - 调查结构直接用记录：`claim`、`experiment`、`passGraph`、`resourceLifetime`、`gpuTiming`、`shaderDiff`、`captureAlignment`，论证顺序用 `evidenceChain`。
-- 同级的几个视角用 `tabs`，次要细节用 `collapsible`，一组相关组件用 `card`，段落标题用 `heading`。
+- 同级的几个视角用 `tabs`，一组相关组件用 `card`，段落标题用 `heading`。
 - 下一步用 `actions`：`ask` 预置一句追问，`exportDeveloperReport` 导出技术报告。
 
 ## 交付
 
-写入回显列出每个组件解析出的值，与报告核对一致后交付。被拒时回显一次列出全部失败的组件路径，逐个改正后重写。
+视觉报告写成记录，聊天里用 `present_ui`。回显列出每个组件解析出的值，核对一致后交付；被拒时一次列出全部失败路径，逐个改正后重写。

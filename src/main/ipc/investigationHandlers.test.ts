@@ -8,18 +8,20 @@ import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigatio
 import { IpcValidationError } from './validation/IpcPayloadGuard';
 import { registerInvestigationHandlers } from './investigationHandlers';
 
-const { handle, readRecord, readSession, showSaveDialog, buildDeveloperReport } = vi.hoisted(() => ({
+const { handle, readRecord, readSession, showSaveDialog, buildDeveloperReport, readChatSurface } = vi.hoisted(() => ({
   handle: vi.fn(),
   readRecord: vi.fn(),
   readSession: vi.fn(),
   showSaveDialog: vi.fn(),
   buildDeveloperReport: vi.fn(),
+  readChatSurface: vi.fn(),
 }));
 vi.mock('electron', () => ({
   ipcMain: { handle },
   dialog: { showSaveDialog },
 }));
 vi.mock('../reports/developerReport/buildDeveloperReport', () => ({ buildDeveloperReport }));
+vi.mock('../investigation/surface/chatSurface', () => ({ readChatSurface }));
 vi.mock('../window/nativeI18n', () => ({ nativeMessage: (key: string) => key }));
 vi.mock('../settings/settings-core/SettingsService', () => ({
   settingsService: { snapshot: () => ({ user: { appearance: { language: 'en' } } }) },
@@ -165,6 +167,37 @@ describe('investigation:read', () => {
     });
     expect(readRecord).toHaveBeenCalledTimes(1);
     expect(readRecord).toHaveBeenCalledWith('session-current', 'invart-1', HASH);
+  });
+});
+
+describe('investigation:readSurface', () => {
+  const link = `session://surfaces/${'a'.repeat(16)}.json#${HASH}`;
+  beforeEach(() => {
+    handle.mockReset();
+    readChatSurface.mockReset();
+    readSession.mockReturnValue({ sessionId: 'session-current', projectId: 'project-current' });
+  });
+
+  it('denies a session that is not current and does not read', async () => {
+    const result = await invoke(
+      { currentSessionId: 'session-current', currentProjectId: 'project-current' },
+      [{ sessionId: 'session-other', link }],
+      'investigation:readSurface',
+    );
+    expect(result).toMatchObject({ ok: false, status: 'error', errorCode: 'INVESTIGATION_SESSION_DENIED' });
+    expect(readChatSurface).not.toHaveBeenCalled();
+  });
+
+  it('answers a surface that no longer reads as a failure, not a throw', async () => {
+    readChatSurface.mockImplementation(() => {
+      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', 'gone');
+    });
+    const result = await invoke(
+      { currentSessionId: 'session-current', currentProjectId: 'project-current' },
+      [{ sessionId: 'session-current', link }],
+      'investigation:readSurface',
+    );
+    expect(result).toMatchObject({ ok: false, status: 'error', errorCode: 'ARTIFACT_NOT_FOUND' });
   });
 });
 

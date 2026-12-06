@@ -172,7 +172,7 @@ Tasks 的任务定位仅通过 renderer 内部有类型的请求收集工作记�
 
 main-owned artifacts 投影仅含 rows（最多5项）、totalCount、storeDegraded；同一选择路径排除已被取代记录并按 createdAt、artifactId 倒序。只读 investigation:list 请求显式 projectId/sessionId 及可选 createdAt/artifactId 游标，主进程校验当前session/project归属、严格游标和固定50项页面；返回 rows/totalCount/storeDegraded 及可选 nextCursor。renderer不重建版本关系，不访问存储。存档及 supersedes 链保持。
 
-列表、分页和预览状态按完整 project/session 身份隔离，切换时关闭并拒收旧结果。右栏和终答中的调查记录链接共用工作台的一个阅读面板，通过 `investigation:read` 核对所属会话与 expectedHash；终答里独占一段的报告链接展开成结果卡。链接可打开本轮草稿或已就绪记录的对应版本。Artifacts 行包含全部调查记录种类，视觉报告（`visual_report`）与报告一样打开在阅读面板里；会话投影列出新的视觉报告时，该会话的结果卡重新读取。上下文限量展示，冻结的 Prompt 段和成功工具结果仍保有原始资源来源。
+列表、分页和预览状态按完整 project/session 身份隔离，切换时关闭并拒收旧结果。右栏和终答中的调查记录链接共用工作台的一个阅读面板，通过 `investigation:read` 核对所属会话与 expectedHash；终答里独占一段的报告链接展开成结果卡。链接可打开本轮草稿或已就绪记录的对应版本。Artifacts 行包含全部调查记录种类，视觉报告（`visual_report`）与报告一样打开在阅读面板里；会话投影列出新的视觉报告时，该会话的结果卡重新读取。终答里独占一段的 surface 链接经 `investigation:readSurface` 显示为聊天界面；会话投影的最新记录变化时，该会话的聊天界面重新解析，读完前保留原界面。上下文限量展示，冻结的 Prompt 段和成功工具结果仍保有原始资源来源。
 
 
 ### 目录内存投影

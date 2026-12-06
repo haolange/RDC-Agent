@@ -47,8 +47,8 @@ function main() {
   const { parseAgentMarkdownStrict } = require('../src/main/settings/agent-manifests/agentManifestParse.ts');
 
   assert(
-    BUILTIN_AGENT_TOOL_IDS.length === 57,
-    `BUILTIN_AGENT_TOOL_IDS.length must be 57, got ${BUILTIN_AGENT_TOOL_IDS.length}`,
+    BUILTIN_AGENT_TOOL_IDS.length === 58,
+    `BUILTIN_AGENT_TOOL_IDS.length must be 58, got ${BUILTIN_AGENT_TOOL_IDS.length}`,
   );
 
   const builtinSet = new Set(BUILTIN_AGENT_TOOL_IDS);

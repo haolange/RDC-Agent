@@ -73,7 +73,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       },
       uri: {
         type: 'string',
-        description: 'Canonical URI: session://<plans|investigation|tool-outputs>/<relative-path>',
+        description: 'Canonical URI: session://<plans|investigation|tool-outputs|surfaces>/<relative-path>',
       },
       offset: {
         type: 'integer',

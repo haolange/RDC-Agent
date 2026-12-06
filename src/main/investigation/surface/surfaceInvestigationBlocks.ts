@@ -1,10 +1,10 @@
 import { SURFACE_LIMITS as LIMITS } from '@shared/types/surfaceSpec';
 import { TIME_FORMATS } from '@shared/types/presentationBlocks';
 import { BindingError, selectPointer } from './evidencePointer';
-import { closureClaim, closureEvidence, closureImage } from './bindingClosure';
+import { closureClaim, closureEvidence, closureExperiment, closureImage } from './bindingClosure';
 import { evidenceChain, pixelSamples } from './surfaceEvidenceBlocks';
 import { cellOf, pointedRows, resolveChart, resolveTable, type Row } from './surfaceRows';
-import { closedMeasurement, pointedDocument } from './surfaceValues';
+import { closedMeasurement, describePointer, pointedDocument } from './surfaceValues';
 import type { FigureBasis, InvestigationBlockView, ResourceAccess } from '@shared/types/investigationVisualReport';
 import type { InvestigationBlock, RecordCite, TextBinding, SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { ChartView } from '@shared/types/presentationBlocks';
@@ -108,7 +108,7 @@ function resourceLifetime(closure: BindingClosure, block: BlockOf<'resourceLifet
     echo: {
       label: block.title,
       value: `${rows.length} usages in ${lanes.size} lanes${incomplete ? ', incomplete' : ''}`,
-      source: `${block.source.evidenceId} ${block.source.artifact}${block.source.pointer}`,
+      source: describePointer(block.source),
     },
   };
 }
@@ -213,8 +213,7 @@ function resolveCited(closure: BindingClosure, block: InvestigationBlock): Resol
       };
     }
     case 'experiment': {
-      const entry = closure.experiments.get(block.experimentId);
-      if (!entry) throw new BindingError(`experiment ${block.experimentId} is not part of the report`);
+      const entry = closureExperiment(closure, block.experimentId);
       const verified = Object.values(entry.figure.phases).filter((state) => state === 'verified').length;
       return {
         view: { type: 'experiment', experiment: entry.record, figure: entry.figure },
@@ -273,7 +272,7 @@ function resolveCited(closure: BindingClosure, block: InvestigationBlock): Resol
         echo: {
           label: block.title,
           value: `${before.split('\n').length} → ${after.split('\n').length} lines`,
-          source: `${block.before.evidenceId} → ${block.after.evidenceId}`,
+          source: `${describePointer(block.before)} → ${describePointer(block.after)}`,
         },
       };
     }

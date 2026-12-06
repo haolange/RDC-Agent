@@ -2226,7 +2226,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
+      "sourceHash": "64e3cf1f8786ca81a832d6e31dde120c2b510692b6c70efe71c437b507f08975",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2293,6 +2293,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
     "toolCallingMode": "native-structured",
     "visibleToolNames": [
@@ -2315,6 +2316,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "ask_user",
       "skills",
       "skill_read",
+      "present_ui",
       "background_query",
       "background_wait",
       "background_result",
@@ -2440,7 +2442,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
+      "sourceHash": "64e3cf1f8786ca81a832d6e31dde120c2b510692b6c70efe71c437b507f08975",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2507,6 +2509,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
     "toolCallingMode": "native-structured",
     "visibleToolNames": [
@@ -2529,6 +2532,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "ask_user",
       "skills",
       "skill_read",
+      "present_ui",
       "background_query",
       "background_wait",
       "background_result",
@@ -2653,7 +2657,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
+      "sourceHash": "64e3cf1f8786ca81a832d6e31dde120c2b510692b6c70efe71c437b507f08975",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2720,6 +2724,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
     "toolCallingMode": "native-structured",
     "visibleToolNames": [
@@ -2742,6 +2747,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "ask_user",
       "skills",
       "skill_read",
+      "present_ui",
       "background_query",
       "background_wait",
       "background_result",
@@ -2866,7 +2872,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
+      "sourceHash": "64e3cf1f8786ca81a832d6e31dde120c2b510692b6c70efe71c437b507f08975",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2933,6 +2939,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
     "toolCallingMode": "native-structured",
     "visibleToolNames": [
@@ -2955,6 +2962,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "ask_user",
       "skills",
       "skill_read",
+      "present_ui",
       "background_query",
       "background_wait",
       "background_result",
@@ -3087,7 +3095,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "6a19999489a0f487cfe703204f7f7a787ec757d84d938b8fe3f165fd2b8bfbd1",
+      "sourceHash": "64e3cf1f8786ca81a832d6e31dde120c2b510692b6c70efe71c437b507f08975",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3153,6 +3161,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
     "toolCallingMode": "native-structured",
     "visibleToolNames": [
@@ -3175,6 +3184,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "ask_user",
       "skills",
       "skill_read",
+      "present_ui",
       "background_query",
       "background_wait",
       "background_result",

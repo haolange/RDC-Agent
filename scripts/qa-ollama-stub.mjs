@@ -31,6 +31,9 @@
 //                 ready visual_report bound to the linked report: an image comparison (the card's highlight), a
 //                 callout carrying the claim's level, tabs with the claim, prose, badges and a schematic, and an ask
 //                 and an export action → a short answer
+//     qa:ui       (after qa:report, same session) present_ui with a chat surface: the image comparison, a callout
+//                 carrying the claim's level, the evidence chain folded away, and an ask action → an answer whose
+//                 middle paragraph is the surface link, so the surface appears while the answer still streams
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
 //   blocked outcome after its `glob`: the workspace has no capture, so the frozen goal cannot finish here.
 //   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Closing Review Pending") continue
@@ -429,6 +432,71 @@ function visualReportScenario(state, tools, prompt, history) {
   return text(['视觉报告已经写好，可以从结果卡打开。']);
 }
 
+const SURFACE_LINK = /\[[^\]]*\]\((session:\/\/surfaces\/[0-9a-f]{16}\.json#sha256:[0-9a-f]{64})\)/;
+
+/** qa:ui: one chat surface bound to qa:report's records and image reads, then an answer around its link. */
+function chatSurfaceScenario(state, tools, history) {
+  const link = state.toolResults.map((result) => result.match(SURFACE_LINK)).find(Boolean);
+  if (link)
+    return text([
+      '改动后画面整体变亮，',
+      '左侧暗部的蓝色明显加深。',
+      `\n\n[界面](${link[1]})\n\n`,
+      '两张画面都有工具回执，',
+      '结论只依据画面本身。',
+    ]);
+  const reads = imageReads(
+    history.filter((entry) => entry.role === 'tool').map((entry) => String(entry.content ?? '')),
+  );
+  if (state.step > 0 || reads.length < 2 || !tools.has('present_ui'))
+    return text([`界面没有组合成：${state.toolResults.at(-1) ?? '先在这个会话里运行 qa:report。'}`]);
+  return [
+    ...thinking(['把改动前后的对比和结论放进一个小界面。']),
+    toolCalls([
+      [
+        'present_ui',
+        {
+          surface: {
+            root: 'answer',
+            components: [
+              { id: 'answer', type: 'stack', children: ['compare', 'finding', 'basis', 'next'] },
+              { id: 'compare', type: 'imageCompare', title: '改动前后', before: reads[0].image, after: reads[1].image },
+              {
+                id: 'finding',
+                type: 'callout',
+                tone: 'info',
+                title: '改动后画面整体变亮',
+                body: '左侧暗部的蓝色明显加深。',
+                claimId: 'claim-qa',
+              },
+              { id: 'basis', type: 'collapsible', title: '依据', children: ['chain', 'scope'] },
+              {
+                id: 'chain',
+                type: 'evidenceChain',
+                title: '论证',
+                items: [{ evidenceId: 'ev-qa' }, { claimId: 'claim-qa' }],
+              },
+              {
+                id: 'scope',
+                type: 'badges',
+                items: [
+                  { label: '画面对比', tone: 'info' },
+                  { label: '没有回放', tone: 'warning' },
+                ],
+              },
+              {
+                id: 'next',
+                type: 'actions',
+                items: [{ label: '追问暗部为什么变蓝', action: { type: 'ask', prompt: '左侧暗部的蓝色为什么加深？' } }],
+              },
+            ],
+          },
+        },
+      ],
+    ]),
+  ];
+}
+
 const CLOSING_REVIEW_MARKER = 'You are the closing review of an approved investigation.';
 const PREMATURE_ANSWER = ['## 结论\n\n工作区里没有 capture，调查到此为止。\n'];
 
@@ -516,9 +584,17 @@ function turnState(body) {
       ? 'qa:subagent-child'
       : VISUAL_REPORT_REQUEST.test(prompt)
         ? 'qa:visual-report'
-        : (['qa:loops', 'qa:ask', 'qa:long', 'qa:plan', 'qa:partial', 'qa:subagent', 'qa:markdown', 'qa:report'].find(
-            (keyword) => prompt.includes(keyword),
-          ) ??
+        : ([
+            'qa:loops',
+            'qa:ask',
+            'qa:long',
+            'qa:plan',
+            'qa:partial',
+            'qa:subagent',
+            'qa:markdown',
+            'qa:report',
+            'qa:ui',
+          ].find((keyword) => prompt.includes(keyword)) ??
           sessionScenario(messages.slice(0, lastUser)) ??
           'default'),
     prompt,
@@ -714,6 +790,7 @@ function chatChunks(body) {
   if (state.scenario === 'qa:long') return longScenario(state, tools);
   if (state.scenario === 'qa:markdown') return text(MARKDOWN_ANSWER);
   if (state.scenario === 'qa:report') return reportScenario(state, tools);
+  if (state.scenario === 'qa:ui') return chatSurfaceScenario(state, tools, state.history);
   if (state.scenario === 'qa:visual-report') return visualReportScenario(state, tools, state.prompt, state.history);
   if (state.scenario === 'qa:subagent') {
     // subagent is a deferred tool: load it through tool_search first, then delegate once and answer.

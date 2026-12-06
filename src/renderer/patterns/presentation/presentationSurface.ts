@@ -4,9 +4,10 @@ import type { SurfaceActionView } from '@shared/types/surface';
 /**
  * How a surface is shown. `page`: the reading page, with each component's actions (copy as image) and tabs and
  * collapsibles to switch. `print`: the same document laid out whole, every tab and collapsible open, no actions.
- * `card`: a chat card's highlights, image pairs as thumbnails and charts without their data table.
+ * `card`: a chat card's highlights, image pairs as thumbnails and charts without their data table. `chat`: an interface
+ * an answer composed, tabs and collapsibles to switch and actions that run, but no per-component copy.
  */
-export type PresentationMode = 'page' | 'print' | 'card';
+export type PresentationMode = 'page' | 'print' | 'card' | 'chat';
 
 /** One action of an actions component: its label and the action main resolved. */
 export interface SurfaceActionItem {

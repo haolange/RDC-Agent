@@ -3,10 +3,11 @@ import { AppError } from '@shared/errors/appError';
 
 /**
  * session:// Artifact 契约与配额：grammar、category 闭集与配额数字的单一事实源。
- * investigation category 由 InvestigationArtifactService 写入 rdc.investigation 垂直记录。
+ * investigation category 由 InvestigationArtifactService 写入 rdc.investigation 垂直记录；
+ * surfaces category 存放聊天终答引用的 surface spec，按内容寻址，由 present_ui 写入。
  */
 
-export const SESSION_ARTIFACT_CATEGORIES = ['plans', 'investigation', 'tool-outputs'] as const;
+export const SESSION_ARTIFACT_CATEGORIES = ['plans', 'investigation', 'tool-outputs', 'surfaces'] as const;
 
 export type SessionArtifactCategory = (typeof SESSION_ARTIFACT_CATEGORIES)[number];
 

@@ -55,6 +55,7 @@ export const TOOL_ACCESS: Readonly<Record<BuiltinAgentToolId, ToolAccess>> = {
   background_join: 'record',
   plan_artifact: 'record',
   investigation_write: 'record',
+  present_ui: 'record',
   knowledge_candidate_create: 'record',
   write_file: 'mutate',
   edit_file: 'mutate',

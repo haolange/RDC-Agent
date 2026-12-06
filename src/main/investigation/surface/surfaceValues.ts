@@ -1,8 +1,16 @@
 import { TIME_FORMATS, type ResolvedValue, type ValueFormat } from '@shared/types/presentationBlocks';
 import { sampleStat } from '@shared/utils/sampleStats';
+import { parseSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
+import { closureEvidence, closureExperiment } from './bindingClosure';
 import { BindingError, selectPointer, toolResultDocument } from './evidencePointer';
 import type { ExperimentMeasurement, MeasurementUnit } from '@shared/types/investigationFigures';
-import type { EvidencePointer, MeasurementValueSource, ValueExpr, ValueSource } from '@shared/types/surfaceSpec';
+import type {
+  MeasurementValueSource,
+  ResultPointer,
+  ToolOutputPointer,
+  ValueExpr,
+  ValueSource,
+} from '@shared/types/surfaceSpec';
 import type { BindingClosure } from './bindingClosure';
 
 const SECONDS_PER: Readonly<Record<string, number>> = { seconds: 1, milliseconds: 1e-3, microseconds: 1e-6 };
@@ -26,19 +34,52 @@ export function toFormat(resolved: ResolvedValue, target: ValueFormat): Resolved
   throw new BindingError(`a value in ${resolved.format} cannot read as ${target}`);
 }
 
-/** The cited tool result behind an Evidence pointer, verified against the hash the Evidence record cites. */
-export function pointedDocument(closure: BindingClosure, binding: EvidencePointer): unknown {
-  const evidence = closure.evidence.get(binding.evidenceId);
-  if (!evidence) throw new BindingError(`evidence ${binding.evidenceId} is not part of the report`);
+/** Whether a URI names a tool result of the session's tool-outputs, the only artifacts a chat surface points into. */
+function isToolOutputUri(uri: string): boolean {
+  try {
+    return parseSessionArtifactUri(uri).category === 'tool-outputs';
+  } catch {
+    return false;
+  }
+}
+
+/** A tool result a chat surface points into directly, by the bytes main pinned when the surface was written. */
+function toolOutputDocument(closure: BindingClosure, binding: ToolOutputPointer): unknown {
+  if (!closure.toolOutputs)
+    throw new BindingError(
+      `${closure.owner} binds tool results through the Evidence records it cites: name evidenceId and artifact`,
+    );
+  if (!isToolOutputUri(binding.toolOutput)) throw new BindingError(`${binding.toolOutput} is not a tool result`);
+  if (!binding.expectedHash)
+    throw new BindingError(`${binding.toolOutput} is not a tool result of ${closure.owner} that can be read`);
+  return toolResultDocument(closure.sources.resolver, closure.sessionId, {
+    uri: binding.toolOutput,
+    expectedHash: binding.expectedHash,
+  });
+}
+
+/**
+ * The tool result behind a pointer: through an Evidence record, verified against the hash that record cites, or
+ * straight into one of the session's tool results by its pinned hash.
+ */
+export function pointedDocument(closure: BindingClosure, binding: ResultPointer): unknown {
+  if ('toolOutput' in binding) return toolOutputDocument(closure, binding);
+  const evidence = closureEvidence(closure, binding.evidenceId);
   const ref = evidence.artifactRefs.find((item) => item.uri === binding.artifact);
   if (!ref) throw new BindingError(`evidence ${binding.evidenceId} does not cite ${binding.artifact}`);
   return toolResultDocument(closure.sources.resolver, closure.sessionId, ref);
 }
 
+/** What a pointer names, for the write echo. */
+export function describePointer(binding: ResultPointer): string {
+  return 'toolOutput' in binding
+    ? `${binding.toolOutput}${binding.pointer}`
+    : `${binding.evidenceId} ${binding.artifact}${binding.pointer}`;
+}
+
 /** A closed experiment whose five receipts verify and whose three measurements are one numeric method. */
 export function closedMeasurement(closure: BindingClosure, experimentId: string): ExperimentMeasurement {
-  const entry = closure.experiments.get(experimentId);
-  if (!entry) throw new BindingError(`experiment ${experimentId} is not part of the report`);
+  const entry = closureExperiment(closure, experimentId);
   if (entry.record.status !== 'recorded' && entry.record.status !== 'rolled_back')
     throw new BindingError(`experiment ${experimentId} is ${entry.record.status}, not closed`);
   const unverified = Object.entries(entry.figure.phases).filter(([, state]) => state !== 'verified');
@@ -71,7 +112,7 @@ function measurementSamples(measurement: ExperimentMeasurement, source: Measurem
 }
 
 function resolveSource(closure: BindingClosure, source: ValueSource): ResolvedValue {
-  if (source.from === 'evidence') {
+  if (source.from !== 'measurement') {
     const value = selectPointer(pointedDocument(closure, source), source.pointer);
     if (typeof value !== 'number' || !Number.isFinite(value))
       throw new BindingError(`${source.pointer} is ${value === null ? 'null' : typeof value}, not a finite number`);
@@ -100,7 +141,7 @@ export function resolveValue(closure: BindingClosure, expr: ValueExpr): Resolved
 /** What a value source names, for the write echo. */
 export function describeSource(expr: ValueExpr): string {
   if ('op' in expr) return `${expr.op}(${describeSource(expr.a)}, ${describeSource(expr.b)})`;
-  if (expr.from === 'evidence') return `${expr.evidenceId} ${expr.artifact}${expr.pointer}`;
+  if (expr.from !== 'measurement') return describePointer(expr);
   const scope = [
     expr.eventId === undefined ? '' : ` draw ${expr.eventId}`,
     expr.counterId === undefined ? '' : ` counter ${expr.counterId}`,

@@ -34,9 +34,26 @@ export interface MeasurementValueSource {
   counterId?: number;
 }
 
+/**
+ * A place in one of the session's own tool results, by its `session://tool-outputs/` URI. Main pins the bytes' hash
+ * when a chat surface is written, so a later read shows those bytes or nothing. A report binds tool results only
+ * through the Evidence records it cites.
+ */
+export interface ToolOutputPointer {
+  toolOutput: string;
+  pointer: string;
+  /** Pinned by main when the surface is written; a model may leave it out. */
+  expectedHash?: string;
+}
+
+/** A place in a tool result: through an Evidence record that cites it, or straight into a chat surface's session. */
+export type ResultPointer = EvidencePointer | ToolOutputPointer;
+
 export type EvidenceValueSource = { from: 'evidence' } & EvidencePointer;
 
-export type ValueSource = MeasurementValueSource | EvidenceValueSource;
+export type ToolOutputValueSource = { from: 'toolOutput' } & ToolOutputPointer;
+
+export type ValueSource = MeasurementValueSource | EvidenceValueSource | ToolOutputValueSource;
 
 export const VALUE_OPS = ['delta', 'ratio', 'percentChange'] as const;
 export type ValueOp = (typeof VALUE_OPS)[number];
@@ -45,9 +62,9 @@ export type ValueOp = (typeof VALUE_OPS)[number];
 export type ValueExpr = ValueSource | { op: ValueOp; a: ValueSource; b: ValueSource };
 
 /** The rows of an object array in a tool result, and the columns to show from each; a row without a key shows it empty. */
-export interface RowsBinding extends EvidencePointer {
+export type RowsBinding = ResultPointer & {
   columns: Array<{ key: string; label: string; format?: ValueFormat }>;
-}
+};
 
 export type ChartSource =
   /** The measured phases as series; `eventIds` picks the draws when there are more than a chart holds. */
@@ -55,8 +72,8 @@ export type ChartSource =
   /** `category` names the column that labels each row; every other column is a series (bar, line) or start then end. */
   | { from: 'rows'; rows: RowsBinding; category: string };
 
-/** The JSON string at a pointer in a tool result an Evidence record cites, such as shader source. */
-export type TextBinding = EvidencePointer;
+/** The JSON string at a pointer in a tool result, such as shader source. */
+export type TextBinding = ResultPointer;
 
 /** A Claim or an Evidence record of the report's closure that one element of a figure rests on. */
 export type RecordCite = { claimId: string } | { evidenceId: string };
@@ -98,7 +115,7 @@ export type InvestigationBlock =
       rows: Array<{ axis: string; cells: Array<{ claimId: string } | null> }>;
     }
   /** Colour readings side by side: each cell points at an [r, g, b] or [r, g, b, a] array of linear values. */
-  | { type: 'pixelSamples'; title: string; columns: string[]; rows: Array<{ label: string; cells: EvidencePointer[] }> }
+  | { type: 'pixelSamples'; title: string; columns: string[]; rows: Array<{ label: string; cells: ResultPointer[] }> }
   /** The claims and evidence a conclusion rests on, in reading order, each as recorded. */
   | { type: 'evidenceChain'; title: string; items: RecordCite[] };
 

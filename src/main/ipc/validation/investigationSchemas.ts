@@ -37,3 +37,16 @@ export const InvestigationListArgsSchema = z.tuple([
     })
     .strict(),
 ]);
+
+/** One chat surface an answer links: the session that owns it and the content-addressed link the answer wrote. */
+export const ChatSurfaceArgsSchema = z.tuple([
+  z
+    .object({
+      sessionId: investigationOpaqueId(128, 'sessionId'),
+      link: ipcNonEmptyString(160, 'link').regex(
+        /^session:\/\/surfaces\/[a-f0-9]{16}\.json#sha256:[a-f0-9]{64}$/,
+        'link must be a chat surface link',
+      ),
+    })
+    .strict(),
+]);

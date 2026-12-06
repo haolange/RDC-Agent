@@ -33,6 +33,17 @@ export interface VisualReportView {
 }
 
 /** Whether a figure element rests on an observation, or on a reconstruction or inference. */
+/** Which chat surface an answer shows: its owning session and the link the answer wrote. */
+export interface ChatSurfaceReadRequest {
+  sessionId: string;
+  link: string;
+}
+
+/** A chat surface resolved against the session as it is now, or why its stored bytes do not read. */
+export type ChatSurfaceReadResult =
+  | { ok: true; surface: SurfaceView<InvestigationBlockView> }
+  | { ok: false; status: 'hash-mismatch' | 'error'; errorCode: string; error: string };
+
 export type FigureBasis = 'observed' | 'inferred';
 
 export type ResourceAccess = 'read' | 'write' | 'readWrite' | 'bound';

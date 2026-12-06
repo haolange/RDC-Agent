@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
+import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseSurfaceLink } from '@shared/types/surface';
 import { RdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
 import {
   baselineWorld,
@@ -16,6 +19,7 @@ import {
 } from '../../testing/investigationTestFixtures';
 import { missingDeliverables } from '../missionDeliverables';
 import { readInvestigationForRenderer } from '../rendererRead';
+import { ChatSurfaceRejected, readChatSurface, writeChatSurface } from './chatSurface';
 import { selectPointer, toolResultDocument } from './evidencePointer';
 import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
 import type { SurfaceComponent } from '@shared/types/surfaceSpec';
@@ -120,7 +124,8 @@ function setup() {
     });
   const read = (artifactId: string, expectedHash?: string) =>
     readInvestigationForRenderer(SESSION_ID, artifactId, expectedHash ?? '', { service, resolver, receipts });
-  return { resolver, service, images, evidence, report, reportRef, record, write, read };
+  const deps = { service, resolver, receipts };
+  return { resolver, service, images, evidence, report, reportRef, record, write, read, deps, written };
 }
 
 const variantMedian = { from: 'measurement', experimentId: 'exp-1', phase: 'variant', stat: 'median' } as const;
@@ -615,5 +620,116 @@ describe('visual report surfaces', () => {
         expectedHash: truncated.hash,
       }),
     ).toThrow(/truncated when it was recorded/);
+  });
+});
+
+/** A chat surface of these components one under another. */
+const chat = (components: SurfaceComponent[]) => ({
+  root: 'answer',
+  components: [{ id: 'answer', type: 'stack', children: components.map((component) => component.id) }, ...components],
+});
+
+const rejection = (write: () => unknown): readonly string[] => {
+  try {
+    write();
+  } catch (error) {
+    if (error instanceof ChatSurfaceRejected) return error.problems;
+    throw error;
+  }
+  throw new Error('the surface was written');
+};
+
+const gpuResult = { from: 'toolOutput', toolOutput: RESULT_URI, pointer: '/result/frame/gpu_ms' } as const;
+
+describe('chat surfaces', () => {
+  it('rejects every component outside the chat catalog in one pass', () => {
+    const { deps } = setup();
+    const problems = rejection(() =>
+      writeChatSurface(
+        SESSION_ID,
+        chat([
+          { id: 'flow', type: 'diagram', title: 'Flow', mermaid: 'graph TD; a-->b' },
+          { id: 'title', type: 'heading', text: 'Title' },
+        ]),
+        deps,
+      ),
+    );
+    expect(problems).toEqual([
+      expect.stringMatching(/^components\/1\/type: a chat surface holds these component types: .*stat/),
+      expect.stringMatching(/^components\/2\/type: a chat surface holds/),
+    ]);
+  });
+
+  it('reports every binding that does not resolve and stores nothing', () => {
+    const { deps, resolver } = setup();
+    const problems = rejection(() =>
+      writeChatSurface(
+        SESSION_ID,
+        chat([
+          { id: 'gone', type: 'stat', label: 'Gone', value: { ...gpuTime, evidenceId: 'ev-gone' } },
+          { id: 'missing', type: 'stat', label: 'Missing', value: { ...gpuResult, pointer: '/result/nothing' } },
+        ]),
+        deps,
+      ),
+    );
+    expect(problems).toEqual([
+      expect.stringMatching(/components\/gone.*evidence ev-gone is not part of the session/),
+      expect.stringMatching(/components\/missing.*\/result\/nothing/),
+    ]);
+    expect(resolver.list(SESSION_ID, 'surfaces')).toEqual([]);
+  });
+
+  it('stores the checked spec content-addressed, each tool result pinned to its bytes', () => {
+    const { deps, resolver, written } = setup();
+    const { link, echo } = writeChatSurface(
+      SESSION_ID,
+      chat([{ id: 'gpu', type: 'stat', label: 'GPU frame', value: gpuResult, format: 'milliseconds' }]),
+      deps,
+    );
+    const target = parseSurfaceLink(link)!;
+    const bytes = fs.readFileSync(resolver.resolve(SESSION_ID, `session://surfaces/${target.name}.json`).absolutePath);
+    expect(`sha256:${createHash('sha256').update(bytes).digest('hex')}`).toBe(target.contentHash);
+    expect(JSON.parse(bytes.toString('utf8'))).toMatchObject({
+      components: [{ id: 'answer' }, { id: 'gpu', value: { ...gpuResult, expectedHash: `sha256:${written.hash}` } }],
+    });
+    expect(echo).toEqual([expect.objectContaining({ path: 'components/gpu', value: '4.25 milliseconds' })]);
+  });
+
+  it('binds a visual report to tool results only through the Evidence it cites', () => {
+    const { record, write } = setup();
+    expect(() =>
+      write(record([{ id: 'gpu', type: 'stat', label: 'GPU frame', value: gpuResult, format: 'milliseconds' }])),
+    ).toThrow(/the report binds tool results through the Evidence records it cites/);
+  });
+
+  it('reads again against the session: changed bytes do not read, and a superseded Evidence fails only its node', () => {
+    const { deps, resolver, service, evidence } = setup();
+    const { link } = writeChatSurface(
+      SESSION_ID,
+      chat([
+        { id: 'cited', type: 'stat', label: 'Cited', value: gpuTime },
+        { id: 'direct', type: 'stat', label: 'Direct', value: gpuResult },
+      ]),
+      deps,
+    );
+    const other = resolver.write(SESSION_ID, 'session://tool-outputs/rdc-call-2.json', toolResult({ result: 1 }, []), {
+      mimeType: 'application/json',
+    });
+    writeDraft(
+      service,
+      'evidence',
+      evidenceOf('ws-baseline', { uri: 'session://tool-outputs/rdc-call-2.json', hash: `sha256:${other.hash}` }),
+      { supersedes: evidence.manifest.artifactId },
+    );
+    const read = readChatSurface(SESSION_ID, link, deps);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.surface.nodes.cited).toMatchObject({ type: 'unreadable' });
+    expect(read.surface.nodes.direct).toMatchObject({ type: 'stat' });
+
+    const target = parseSurfaceLink(link)!;
+    resolver.write(SESSION_ID, `session://surfaces/${target.name}.json`, Buffer.from('{}'), {
+      mimeType: 'application/json',
+    });
+    expect(readChatSurface(SESSION_ID, link, deps)).toMatchObject({ ok: false, status: 'hash-mismatch' });
   });
 });

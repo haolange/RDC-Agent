@@ -5,6 +5,7 @@ import { sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactRe
 import { InvestigationError, isInvestigationStoreDegraded } from '../investigation/investigationErrors';
 import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { readInvestigationForRenderer } from '../investigation/rendererRead';
+import { readChatSurface } from '../investigation/surface/chatSurface';
 import { rdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
 import { executionOfferStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { planArtifactWriter } from '../sessions/run/sessionPlanArtifact';
@@ -15,10 +16,14 @@ import { TaskRegistry, createSessionTaskStore } from '../agent-runtime/tasks';
 import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigationArtifacts';
 import { nativeMessage } from '../window/nativeI18n';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
-import { InvestigationRecordArgsSchema, InvestigationListArgsSchema } from './validation/investigationSchemas';
+import {
+  ChatSurfaceArgsSchema,
+  InvestigationRecordArgsSchema,
+  InvestigationListArgsSchema,
+} from './validation/investigationSchemas';
 import type { DeveloperReportSources } from '../reports/developerReport/collectDeveloperReportInput';
 import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
-import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { ChatSurfaceReadResult, VisualReportRecord } from '@shared/types/investigationVisualReport';
 import type { WorkbenchIpcContext, WorkbenchIpcState } from './workbenchContext';
 
 function sessionDenied(message: string): InvestigationReadIpcResult {
@@ -30,21 +35,23 @@ function sessionDenied(message: string): InvestigationReadIpcResult {
   };
 }
 
+/** Why a renderer request may not read this session's investigation, or null when it is the active session. */
+function activeOwnerDenial(state: WorkbenchIpcState, sessionId: string): string | null {
+  if (!state.currentSessionId || sessionId !== state.currentSessionId)
+    return 'investigation:read requires the active session';
+  const session = sessionRecordStore.readSession(sessionId);
+  if (!session) return 'investigation:read session was not found';
+  if (!state.currentProjectId || session.projectId !== state.currentProjectId)
+    return 'investigation:read requires the active project owner';
+  return null;
+}
+
 function assertActiveInvestigationOwner(
   state: WorkbenchIpcState,
   sessionId: string,
 ): InvestigationReadIpcResult | null {
-  if (!state.currentSessionId || sessionId !== state.currentSessionId) {
-    return sessionDenied('investigation:read requires the active session');
-  }
-  const session = sessionRecordStore.readSession(sessionId);
-  if (!session) {
-    return sessionDenied('investigation:read session was not found');
-  }
-  if (!state.currentProjectId || session.projectId !== state.currentProjectId) {
-    return sessionDenied('investigation:read requires the active project owner');
-  }
-  return null;
+  const denial = activeOwnerDenial(state, sessionId);
+  return denial ? sessionDenied(denial) : null;
 }
 
 function mapInvestigationReadError(error: unknown): InvestigationReadIpcResult {
@@ -81,6 +88,16 @@ function mapInvestigationReadError(error: unknown): InvestigationReadIpcResult {
   };
 }
 
+/** A chat surface that did not read, with the code of the failure that stopped it. */
+function surfaceFailure(error: unknown): ChatSurfaceReadResult {
+  return {
+    ok: false,
+    status: 'error',
+    errorCode: error instanceof AppError ? error.code : 'INVESTIGATION_STORAGE_FAILED',
+    error: error instanceof Error ? error.message : String(error),
+  };
+}
+
 export function registerInvestigationHandlers(context: WorkbenchIpcContext): void {
   ipcMain.handle('investigation:list', (_event, ...rawArgs: unknown[]) => {
     const [request] = parseIpcArgs(InvestigationListArgsSchema, rawArgs, {
@@ -103,6 +120,19 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
       return readInvestigationForRenderer(request.sessionId, request.artifactId, request.expectedHash);
     } catch (error) {
       return mapInvestigationReadError(error);
+    }
+  });
+  ipcMain.handle('investigation:readSurface', (_event, ...rawArgs: unknown[]): ChatSurfaceReadResult => {
+    const [request] = parseIpcArgs(ChatSurfaceArgsSchema, rawArgs, {
+      label: 'investigation:readSurface',
+      maxBytes: 1024,
+    });
+    const denial = activeOwnerDenial(context.state, request.sessionId);
+    if (denial) return { ok: false, status: 'error', errorCode: 'INVESTIGATION_SESSION_DENIED', error: denial };
+    try {
+      return readChatSurface(request.sessionId, request.link);
+    } catch (error) {
+      return surfaceFailure(error);
     }
   });
   ipcMain.handle('investigation:exportDeveloperReport', async (_event, ...rawArgs: unknown[]) => {

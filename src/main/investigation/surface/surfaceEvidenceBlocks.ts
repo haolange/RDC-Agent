@@ -1,15 +1,15 @@
 import { BindingError, selectPointer } from './evidencePointer';
 import { closureClaim, closureEvidence } from './bindingClosure';
-import { pointedDocument } from './surfaceValues';
+import { describePointer, pointedDocument } from './surfaceValues';
 import type { EvidenceChainItem, PixelSample } from '@shared/types/investigationVisualReport';
-import type { EvidencePointer, InvestigationBlock } from '@shared/types/surfaceSpec';
+import type { InvestigationBlock, ResultPointer } from '@shared/types/surfaceSpec';
 import type { BindingClosure } from './bindingClosure';
 import type { ResolvedBlock } from './surfaceInvestigationBlocks';
 
 type BlockOf<T extends InvestigationBlock['type']> = Extract<InvestigationBlock, { type: T }>;
 
-/** An [r, g, b] or [r, g, b, a] array of finite channel values at a pointer in a cited tool result. */
-function colourAt(closure: BindingClosure, binding: EvidencePointer): PixelSample['rgba'] {
+/** An [r, g, b] or [r, g, b, a] array of finite channel values at a pointer in a tool result. */
+function colourAt(closure: BindingClosure, binding: ResultPointer): PixelSample['rgba'] {
   const value = selectPointer(pointedDocument(closure, binding), binding.pointer);
   const channels = Array.isArray(value) ? (value as unknown[]) : [];
   if (
@@ -43,7 +43,7 @@ export function pixelSamples(closure: BindingClosure, block: BlockOf<'pixelSampl
     echo: {
       label: block.title,
       value: `${rows.length} points × ${block.columns.length} states, ${unchanged} unchanged`,
-      source: [...new Set(block.rows.flatMap((row) => row.cells.map((cell) => cell.evidenceId)))].join(', '),
+      source: block.rows[0]!.cells.map(describePointer).join('; '),
     },
   };
 }

@@ -3,7 +3,7 @@
  * Single source of truth for seed manifests, allowlist expansion, and Settings diagnostics.
  */
 
-/** All builtin AgentTool ids after Task-owned background execution tools (56). */
+/** All builtin AgentTool ids after Task-owned background execution tools (58). */
 export const BUILTIN_AGENT_TOOL_IDS = [
   'shell',
   'read_file',
@@ -62,6 +62,7 @@ export const BUILTIN_AGENT_TOOL_IDS = [
   'investigation_read',
   'investigation_write',
   'investigation_list',
+  'present_ui',
 ] as const;
 
 export type BuiltinAgentToolId = (typeof BUILTIN_AGENT_TOOL_IDS)[number];
@@ -132,6 +133,7 @@ export const BUILTIN_AGENT_TOOL_TIERS: Record<BuiltinAgentToolId, BuiltinAgentTo
   investigation_read: 'extended',
   investigation_write: 'extended',
   investigation_list: 'extended',
+  present_ui: 'core',
 };
 
 export function getBuiltinToolTier(toolName: string): BuiltinAgentToolTier | null {

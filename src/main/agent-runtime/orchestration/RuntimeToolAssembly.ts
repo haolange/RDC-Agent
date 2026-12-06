@@ -5,6 +5,7 @@
 
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
 import { INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
+import { isSubagentScopeId } from '@shared/utils/executionScope';
 import {
   COMPLETION_REQUIREMENTS_JSON_SCHEMA,
   ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
@@ -16,6 +17,7 @@ import { createToolSearchTool, getPrimitiveTools } from '../tools';
 import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
 import { createKnowledgeTools } from '../../knowledge/KnowledgeTools';
 import { createInvestigationTools } from '../../investigation/InvestigationTools';
+import { createPresentUiTool } from '../../investigation/surface/PresentUiTool';
 import { expandCanonicalToolToken, isToolAllowedByFrozenAllowlist, normalizeToolName } from './RuntimeToolPolicy';
 import { createRdcProbeTool } from './RdcProbeTool';
 import { createTaskRuntimeTools as assembleTaskRuntimeTools } from './TaskRuntimeTools';
@@ -223,6 +225,8 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       createMcpCatalogTool(this.deps.mcp),
       ...createKnowledgeTools(sessionId),
       ...createInvestigationTools(sessionId),
+      // A subagent's answer reaches its parent, never the person, so it has no answer to show an interface in.
+      ...(sessionId && isSubagentScopeId(sessionId) ? [] : [createPresentUiTool(sessionId)]),
       ...this.deps.subagentTools.createSubagentTools(agentId, sessionId, turnHandle),
       ...(this.deps.backgroundTools?.createTools(agentId, sessionId, turnHandle) ?? []),
     ];

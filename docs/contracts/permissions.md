@@ -101,6 +101,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - `approvalToken` 单次消费（`IpcApprovalTokenService`）。
 - 契约测试：`IpcPayloadGuard.test.ts`。
 - Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内完整 record，超限 fail-closed；报告另带 `resolvedReport`，报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`；不接受 URI / 绝对路径 / generic artifact。
+- 聊天界面经 IPC `investigation:readSurface({ sessionId, link })` 读取：分类 `read`；同一 owner gate；`link` 只接受 `session://surfaces/<16 hex>.json#sha256:<64 hex>`；主进程核对字节 hash 后重新解析绑定，不接受其他 URI。
 - 见 `ARCHITECTURE.md` 裁决 B / E。
 - 产品级 Browser QA 的现场证据见 [`docs/product/acceptance-ledger.md`](../product/acceptance-ledger.md)。
 

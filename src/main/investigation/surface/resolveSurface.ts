@@ -8,7 +8,7 @@ import { BindingError } from './evidencePointer';
 import { closureClaim, closureImage } from './bindingClosure';
 import { resolveInvestigationBlock } from './surfaceInvestigationBlocks';
 import { resolveChart, resolveTable } from './surfaceRows';
-import { describeSource, describeValue, resolveValue, toFormat } from './surfaceValues';
+import { describePointer, describeSource, describeValue, resolveValue, toFormat } from './surfaceValues';
 import type { InvestigationBlockView } from '@shared/types/investigationVisualReport';
 import type { ResolvedValue } from '@shared/types/presentationBlocks';
 import type {
@@ -185,12 +185,11 @@ function content(pass: Pass, path: string, component: SurfaceComponent): NodeVie
     }
     case 'table': {
       const table = resolveTable(closureOf(pass), component.source);
-      const { evidenceId, artifact, pointer } = component.source;
       pass.echo.push({
         path,
         label: component.title,
         value: `${table.rows.length} rows`,
-        source: `${evidenceId} ${artifact}${pointer}`,
+        source: describePointer(component.source),
       });
       return { type: 'table', title: component.title, table };
     }
