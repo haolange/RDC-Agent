@@ -33,3 +33,13 @@
 .ui-copy-button.is-copied {
   color: var(--token-status-success);
 }
+
+.ui-copy-button.is-disabled,
+.ui-copy-button.is-disabled:hover,
+.ui-copy-button.is-disabled:focus-visible,
+.ui-copy-button.is-disabled:active {
+  background: transparent;
+  color: var(--token-text-secondary);
+  opacity: 0.5;
+  cursor: not-allowed;
+}

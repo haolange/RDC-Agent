@@ -706,7 +706,7 @@ Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({
 
 报告的技术报告导出走 IPC `investigation:exportDeveloperReport({ sessionId, artifactId, expectedHash })`：分类 `high-impact`；同一所有权门；只接受报告（其他种类 `INVESTIGATION_EXPORT_KIND_MISMATCH`）。`src/main/reports/developerReport/` 从该版报告的解引用闭包、`figures`、相关 WorldState、针对闭包的质疑、该 Mission 最新的 checkpoint、冻结计划正文与会话 Task 收集输入，纯函数 `composeDeveloperReport` 生成 `report.md`（章节标题跟随界面语言，`reportContract` 四段原样写入，没有来源的章节写「未记录」，字节已变的图写「图像不可读」），按 hash 核验过的图放 `assets/`，fflate 打包；先生成再由主进程弹保存对话框，`writeFileAtomic` 一次写入，取消返回 `null`。
 
-视觉报告导出 PDF 走 IPC `investigation:exportVisualReportPdf({ sessionId, artifactId, expectedHash })`：分类 `desktop-only`；同一所有权门；只接受视觉报告。renderer 在工作台把它按页宽另排一份打印面、切到浅色主题并等字体、图片与图示就绪后调用，主进程 `printToPDF` 当前页面（打印样式只显示打印面，A4），再弹保存对话框，`writeFileAtomic` 写入，取消返回 `null`；无论成败 renderer 都恢复主题与布局。单块「复制为图片」走 `app:copyRegionImage({ x, y, width, height })`：分类 `desktop-only`，整数矩形，主进程 `capturePage` 后写入剪贴板；块须完整位于窗口内。Browser QA 拒绝这两条通道，界面也不显示这两个动作。
+视觉报告导出 PDF 走 IPC `investigation:exportVisualReportPdf({ sessionId, artifactId, expectedHash })`：分类 `desktop-only`；同一所有权门；只接受视觉报告。renderer 在工作台把它按页宽另排一份打印面、切到浅色主题并等字体、图片与图示就绪后调用，主进程 `printToPDF` 当前页面（打印样式只显示打印面，A4），再弹保存对话框，`writeFileAtomic` 写入，取消返回 `null`；无论成败 renderer 都恢复主题与布局。单块「复制为图片」走 `app:copyRegionImage({ x, y, width, height })`：分类 `desktop-only`，整数矩形，主进程 `capturePage` 后写入剪贴板；块须完整位于所在滚动区的可见范围内，大于该范围时 renderer 事先禁用这个动作。Browser QA 拒绝这两条通道，界面也不显示这两个动作。
 
 main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组装 `RightPanelViewModel`；renderer 只消费投影，不从全局 capture、工作目录扫描或 tool catalog 重建各卡。`RdcCliInvokerService` 的 catalog summary 不进入右栏。
 

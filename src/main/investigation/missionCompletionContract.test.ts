@@ -745,7 +745,13 @@ describe('missionCompletionContract', () => {
       finalAnswerText: 'Localized the failing binding cleanly.',
       service,
     };
-    expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [] })).toThrow(/Independent verifier/);
+    // No counted review: the denial says what binding makes one count, not only what it must read.
+    expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [] })).toThrow(
+      /No independent review counts.*independentOfTaskIds/,
+    );
+    expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [[reportRef(obs)]] })).toThrow(
+      /Independent verifier must read/,
+    );
     expect(() =>
       assertMissionTurnCompletion({ ...base, independentReviews: [[reportRef(obs), reportRef(ev)]] }),
     ).not.toThrow();
@@ -789,7 +795,7 @@ describe('missionCompletionContract', () => {
           independentReviews: [],
           service: h.service,
         }),
-      ).toThrow(/Independent verifier/);
+      ).toThrow(/No independent review counts/);
     }
     expect(service).toBeDefined();
     expect(resolver).toBeDefined();

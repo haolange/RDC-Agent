@@ -8,7 +8,8 @@ import { useBlockImageCopy } from './useBlockImageCopy';
 
 /**
  * One block's frame: the block itself and, on the reading page in the desktop window, its "copy as image" action in
- * the corner. The capture covers the block's content only; the action hides while it is taken.
+ * the corner. The capture covers the block's content only; the action hides while it is taken, and it is unavailable
+ * (with the reason in its tooltip) while the block is larger than the area it is shown in.
  */
 export function BlockFrame({ path, className, children }: { path: string; className?: string; children: ReactNode }) {
   const { t } = useI18n();
@@ -23,7 +24,13 @@ export function BlockFrame({ path, className, children }: { path: string; classN
       </div>
       {actions ? (
         <div className="presentation-block-actions">
-          <CopyButton onCopy={copier.copy} label={t('presentation.copyImage')} copiedLabel={t('presentation.copied')} />
+          <CopyButton
+            onCopy={copier.copy}
+            label={t('presentation.copyImage')}
+            copiedLabel={t('presentation.copied')}
+            disabled={!copier.fits}
+            disabledLabel={t('presentation.copyTooTall')}
+          />
         </div>
       ) : null}
       {copier.failure?.kind === 'too-large' ? (

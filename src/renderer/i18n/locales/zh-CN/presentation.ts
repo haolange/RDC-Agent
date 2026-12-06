@@ -4,7 +4,7 @@ export const zhPresentation: Record<keyof typeof enPresentation, string> = {
   'presentation.copyImage': '复制为图片',
   'presentation.copied': '已复制为图片',
   'presentation.copyFailed': '未能复制这一块。',
-  'presentation.copyTooTall': '这一块高于窗口，无法复制为一张图片。',
+  'presentation.copyTooTall': '这一块大于可见区域，无法复制为一张图片。',
   'presentation.unreadable': '证据不可读',
   'presentation.schematic': '示意图',
   'presentation.category': '类别',

@@ -2,7 +2,7 @@ export const enPresentation = {
   'presentation.copyImage': 'Copy as image',
   'presentation.copied': 'Copied as an image',
   'presentation.copyFailed': "Couldn't copy this block.",
-  'presentation.copyTooTall': 'Taller than the window, so it cannot be copied as one image.',
+  'presentation.copyTooTall': 'Larger than the visible area, so it cannot be copied as one image.',
   'presentation.unreadable': 'Evidence unreadable',
   'presentation.schematic': 'Schematic',
   'presentation.category': 'Category',
