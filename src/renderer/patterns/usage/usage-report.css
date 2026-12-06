@@ -28,8 +28,12 @@
   width: 100%;
   min-height: var(--control-height-lg);
   padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
   color: var(--token-text-primary);
-  text-align: left;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   transition: background var(--transition-fast);
 }
 

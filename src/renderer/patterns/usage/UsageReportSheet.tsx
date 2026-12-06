@@ -30,7 +30,7 @@ function UsageReportBody({ sessionId }: { sessionId: string }) {
   const surface = useMemo<PresentationSurface>(
     () => ({
       sessionId,
-      mode: 'page',
+      mode: 'live',
       renderBlock: renderUsageBlock,
       renderAction: (item: SurfaceActionItem) => <SurfaceActionButton sessionId={sessionId} item={item} />,
     }),

@@ -27,7 +27,7 @@ export function ChatSurface({ sessionId, link }: { sessionId: string; link: stri
   const surface = useMemo<PresentationSurface>(
     () => ({
       sessionId,
-      mode: 'chat',
+      mode: 'live',
       renderText: renderText ?? undefined,
       renderBlock: renderInvestigationBlock,
       renderVerification,

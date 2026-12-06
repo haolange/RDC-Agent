@@ -3769,7 +3769,7 @@ Optimizer investigates efficiency
 
 General 在声明完成前保存当前的 ready Report，按需委派 Report Writer 组织材料。General 的终答就地交付结论、证据、验证覆盖与未决项。用户切回 Mission 时可以基于已有报告和 Checkpoint 重新评估。
 
-视觉报告的记录里只有绑定：数值、行与图像由主进程从调查记录解析，读不到就标「不可读」，所以下面的约束在结构上成立。Visual Design Skill 只能改变：
+视觉报告是模型从原语目录组合的一棵组件树：数值、行、图像和取自数据的文本都是绑定，由主进程从调查记录解析，读不到的节点标「不可读」；模型自写的只有标题、标签与叙事。所以下面的约束在结构上成立。Visual Design Skill（`surface-composition`）只能改变：
 
 - Layout；
 - Typography；
@@ -3859,7 +3859,7 @@ General 在声明完成前保存当前的 ready Report，按需委派 Report Wri
 - Resource Diagram；
 - Shader Block Diagram。
 
-这些对应视觉报告的积木：图像与像素证据、前后对比、Pass 图、GPU 耗时、资源生命周期、Shader 差异，另有论断、实验与跨 capture 对齐。
+这些对应 surface 原语里的调查组件：图像与像素证据、前后对比、Pass 图、GPU 耗时、资源生命周期、Shader 差异，另有论断、实验、像素采样、证据链与跨 capture 对齐，和通用的布局、统计、图表、表格组合在一起。同一个渲染器也画回答里的界面（`present_ui`）和宿主组合的逐轮用量报告。
 
 ---
 

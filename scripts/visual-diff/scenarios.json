@@ -2144,13 +2144,82 @@
      "channel": "investigation:read",
      "call": 3,
      "patch": {
-      "/visualReport/sections/0/blocks/0/view": {
+      "/visualReport/surface/nodes/finding": {
        "type": "unreadable",
        "reason": "INVESTIGATION_REF_UNRESOLVED: claim claim-qa is no longer current"
       }
      }
     }
    ]
+  },
+  {
+   "id": "chat-surface",
+   "setup": [
+    {
+     "preset": "report"
+    },
+    {
+     "waitFor": ".composer-textarea"
+    },
+    {
+     "type": "qa:ui 用一张界面总结这次对比。",
+     "selector": ".composer-textarea",
+     "waitMs": 300
+    },
+    {
+     "click": true,
+     "testId": "debugger-start-button",
+     "waitMs": 20000
+    },
+    {
+     "reload": true,
+     "waitMs": 2500
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"chat-surface\"] .surface-action",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1500
+  },
+  {
+   "id": "usage-report",
+   "setup": [
+    {
+     "preset": "report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"composer-usage-indicator\"]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "testId": "composer-usage-indicator",
+     "waitMs": 600
+    },
+    {
+     "waitFor": "[data-testid=\"context-breakdown-open-report\"]"
+    },
+    {
+     "click": true,
+     "testId": "context-breakdown-open-report",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"usage-report\"] [data-testid=\"usage-turn\"]",
+     "waitMs": 400
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"usage-report\"] [data-testid=\"usage-turn\"] .usage-turn-head",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1200
   },
   {
    "id": "investigation-read-late",
