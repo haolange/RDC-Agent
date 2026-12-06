@@ -19,7 +19,7 @@ import { formatInvestigationContentHash } from './investigationHash';
 import { readCompleteInvestigationArtifact } from './investigationArtifactRead';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
 import { assertVisualValidationReceipted } from './experimentVisualValidation';
-import { assertVisualReportWrite } from './visualReport/visualReportWriteCheck';
+import { assertVisualReportWrite } from './surface/visualReportWriteCheck';
 import { InvestigationError, isInvestigationStoreDegraded, toInvestigationError } from './investigationErrors';
 import {
   collectStalePropagation,
@@ -49,6 +49,7 @@ import {
   assertInvestigationIndexIntegrity,
   assertReadySourcesUnchanged,
   assertTripleContentHash,
+  parseRecordText,
   parseVerifiedRecordBody,
   parseVerifiedRecordBodyOf,
 } from './investigationReadIntegrity';
@@ -61,6 +62,7 @@ import {
   contentUriFor,
   directoryHasJson,
   emptyIndex,
+  graphEntries,
   INDEX_URI,
   manifestUriFor,
   recordKeyOf,
@@ -81,7 +83,8 @@ import {
   type InvestigationWriteInput,
   type InvestigationWriteResult,
 } from './investigationArtifactWrite';
-import type { VisualReportEchoLine, VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { SurfaceEchoLine } from '@shared/types/surfaceSpec';
 
 export type { InvestigationIndexDocument, InvestigationIndexEntry } from './investigationRecordKeys';
 export type {
@@ -276,7 +279,7 @@ export class InvestigationArtifactService {
     record: VisualReportRecord,
     input: InvestigationWriteInput,
     lookup: InvestigationLookup,
-  ): VisualReportEchoLine[] {
+  ): SurfaceEchoLine[] {
     return assertVisualReportWrite(
       {
         sessionId,
@@ -318,12 +321,7 @@ export class InvestigationArtifactService {
     }
     const contentText = content.text ?? '';
     assertTripleContentHash(entry.contentHash, manifest.contentHash, contentText, content.hash);
-    let record: InvestigationRecord;
-    try {
-      record = parseInvestigationRecord(entry.recordType, JSON.parse(contentText || '{}'));
-    } catch (error) {
-      throw toInvestigationError(error);
-    }
+    const record = parseRecordText(entry, contentText || '{}');
     if (manifest.status === 'ready') {
       manifest = this.readRepair.refreshReadyOnRead(sessionId, entry, manifest, contentText);
     }
@@ -349,7 +347,7 @@ export class InvestigationArtifactService {
         (entry) => (!filter?.kind || entry.kind === filter.kind) && (!filter?.status || entry.status === filter.status),
       );
       const lookup = this.createLookup(sessionId);
-      for (const entry of entries) {
+      for (const entry of graphEntries(entries)) {
         if (entry.status !== 'ready' && entry.status !== 'draft') continue;
         this.recordChecks.assertRecordInvariants(
           sessionId,
@@ -361,11 +359,14 @@ export class InvestigationArtifactService {
       return entries;
     });
   }
-  /** Reconcile the graph once per locked archive; each body still receives full integrity checks. */
-  readAllRecords(sessionId: string | null | undefined): InvestigationReadResult[] {
+  /**
+   * Every record of the graph, reconciled once per locked archive; each body still receives full integrity checks.
+   * Presentation records (visual reports) are not graph nodes and are read one at a time.
+   */
+  readGraphRecords(sessionId: string | null | undefined): InvestigationReadResult[] {
     this.assertSession(sessionId);
     return this.withSessionLock(sessionId, () =>
-      this.list(sessionId).map((entry) => this.readReconciledRecord(sessionId, entry.artifactId)),
+      graphEntries(this.list(sessionId)).map((entry) => this.readReconciledRecord(sessionId, entry.artifactId)),
     );
   }
   listForProjection(sessionId: string | null | undefined): {
@@ -710,7 +711,7 @@ export class InvestigationArtifactService {
       incomingSet.add(token);
     }
     const reuseChain = collectSupersedeChain(index.artifacts, input.supersedes);
-    for (const entry of index.artifacts) {
+    for (const entry of graphEntries(index.artifacts)) {
       if (reuseChain.has(entry.artifactId)) continue;
       const existing = collectRecordKeys(entry.kind, this.recordReader(sessionId).readRecordBody(entry));
       const clash = existing.find((key) => incomingSet.has(recordKeyToken(key)));

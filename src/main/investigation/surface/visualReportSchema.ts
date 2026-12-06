@@ -1,6 +1,6 @@
 import { z, type ZodType } from 'zod';
 import { MEASURED_PHASES } from '@shared/types/investigationFigures';
-import { VALUE_OPS, VISUAL_REPORT_LIMITS as LIMITS } from '@shared/types/investigationVisualReport';
+import { VALUE_OPS, SURFACE_LIMITS as LIMITS } from '@shared/types/surfaceSpec';
 import { VALUE_FORMATS } from '@shared/types/presentationBlocks';
 import { INVESTIGATION_MISSIONS } from '@shared/types/renderdocInvestigation';
 import { SAMPLE_STATS } from '@shared/utils/sampleStats';

@@ -3,7 +3,7 @@ import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessio
 import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
 import { figuresForRecord } from './figures/investigationFigures';
 import { resolveReport } from './reportResolution';
-import { boundVisualReportView, visualReportView, type VisualReportReadContext } from './visualReport/visualReportRead';
+import { boundVisualReportView, visualReportView, type VisualReportReadContext } from './surface/visualReportRead';
 import type { VisualReportRecord, VisualReportView } from '@shared/types/investigationVisualReport';
 import type {
   InvestigationReadIpcResult,

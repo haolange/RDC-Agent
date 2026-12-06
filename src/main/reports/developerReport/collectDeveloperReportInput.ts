@@ -2,7 +2,7 @@ import { AppError } from '@shared/errors/appError';
 import { splitPlanAppendix } from '@shared/utils/planAppendix';
 import { figuresOf, type FigureSources } from '../../investigation/figures/investigationFigures';
 import { readableRecord, resolveReport } from '../../investigation/reportResolution';
-import { boundVisualReportView } from '../../investigation/visualReport/visualReportRead';
+import { boundVisualReportView } from '../../investigation/surface/visualReportRead';
 import type { InvestigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import type { InvestigationIndexEntry } from '../../investigation/investigationRecordKeys';
 import type { InvestigationLookup } from '../../investigation/investigationInvariants';

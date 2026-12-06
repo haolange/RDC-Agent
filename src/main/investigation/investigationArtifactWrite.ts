@@ -10,7 +10,8 @@ import type {
   WorldState,
 } from '@shared/types/renderdocInvestigation';
 import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
-import type { VisualReportEchoLine, VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { InvestigationLookup } from './investigationInvariants';
 import type { InvestigationPersistBoundary, InvestigationTxnRole } from './investigationTxn';
 
@@ -35,7 +36,7 @@ export interface InvestigationWriteResult {
   record: InvestigationRecord;
   supersededArtifactId?: string;
   /** What a visual report's bindings resolved to, for the model to check what it pointed at. */
-  echo?: VisualReportEchoLine[];
+  echo?: SurfaceEchoLine[];
 }
 
 export interface InvestigationReadResult {

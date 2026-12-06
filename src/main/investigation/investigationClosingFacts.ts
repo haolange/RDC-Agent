@@ -79,7 +79,7 @@ export function collectInvestigationClosingFacts(
   sessionId: string,
 ): InvestigationClosingFacts {
   const reads = service
-    .readAllRecords(sessionId)
+    .readGraphRecords(sessionId)
     .sort((left, right) => right.manifest.createdAt.localeCompare(left.manifest.createdAt));
   const counts: Record<string, number> = {};
   for (const { manifest } of reads)

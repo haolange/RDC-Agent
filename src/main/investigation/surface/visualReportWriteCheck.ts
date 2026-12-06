@@ -1,8 +1,9 @@
 import { InvestigationError } from '../investigationErrors';
 import { hashesEqual } from '../investigationHash';
 import { resolveVisualReportBlocks } from './visualReportBindings';
-import { visualReportClosure } from './visualReportClosure';
-import type { VisualReportEchoLine, VisualReportRecord } from '@shared/types/investigationVisualReport';
+import { reportClosure } from './bindingClosure';
+import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { ArtifactSourceRef, InvestigationReport } from '@shared/types/renderdocInvestigation';
 import type { FigureSources } from '../figures/investigationFigures';
 import type { InvestigationLookup } from '../investigationInvariants';
@@ -27,7 +28,7 @@ const FAILURES_SHOWN = 12;
 export function assertVisualReportWrite(
   context: VisualReportWriteContext,
   input: { record: VisualReportRecord; status: 'draft' | 'ready'; sourceRefs: readonly ArtifactSourceRef[] },
-): VisualReportEchoLine[] {
+): SurfaceEchoLine[] {
   const { record } = input;
   const { artifactId, expectedHash } = record.report;
   if (input.status !== 'ready')
@@ -56,7 +57,7 @@ export function assertVisualReportWrite(
       'INVESTIGATION_INVARIANT_VIOLATION',
       `report ${artifactId} belongs to ${report.mission}, not ${record.mission}`,
     );
-  const closure = visualReportClosure(context.sessionId, context.sources, context.lookup, report);
+  const closure = reportClosure(context.sessionId, context.sources, context.lookup, report);
   const { failures, echo } = resolveVisualReportBlocks(record, closure);
   if (failures.length) {
     const more = failures.length > FAILURES_SHOWN ? [`… and ${failures.length - FAILURES_SHOWN} more`] : [];

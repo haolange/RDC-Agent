@@ -158,7 +158,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     );
     const read = vi.spyOn(resolver, 'read');
     try {
-      const records = service.readAllRecords(SESSION_ID);
+      const records = service.readGraphRecords(SESSION_ID);
       expect(records.map((item) => item.manifest.artifactId)).toEqual(written.map((item) => item.manifest.artifactId));
       const bodyReads = read.mock.calls.filter(([, uri]) => uri.includes('/investigation/records/'));
       expect(bodyReads.length).toBeLessThanOrEqual(count * 5);
@@ -172,7 +172,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     const first = writeDraft(service, 'world_state', baselineWorld('ws-batch-first'));
     const second = writeDraft(service, 'world_state', baselineWorld('ws-batch-second'));
     const read = vi.spyOn(resolver, 'read');
-    const records = service.readAllRecords(SESSION_ID);
+    const records = service.readGraphRecords(SESSION_ID);
     expect(records.map((item) => item.manifest.artifactId)).toEqual([
       first.manifest.artifactId,
       second.manifest.artifactId,
@@ -216,13 +216,15 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     });
     expect(
       service
-        .readAllRecords(SESSION_ID)
+        .readGraphRecords(SESSION_ID)
         .filter((item) => item.manifest.kind === 'evidence')
         .map((item) => item.manifest.artifactId),
     ).toEqual(['art-unsupported-evidence', correction.manifest.artifactId]);
 
     overwriteInvestigationRecordBody(resolver, 'art-unsupported-evidence', { ...unsupported, summary: 'tampered' });
-    expect(() => service.readAllRecords(SESSION_ID)).toThrow(/INVESTIGATION_HASH_MISMATCH|INVESTIGATION_INDEX_CORRUPT/);
+    expect(() => service.readGraphRecords(SESSION_ID)).toThrow(
+      /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_INDEX_CORRUPT/,
+    );
   });
   it('supersedes the previous manifest on version update', () => {
     const { service } = createInvestigationHarness();
@@ -967,7 +969,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         .filter((entry) => entry.status === 'stale')
         .map((entry) => entry.artifactId),
     ).toEqual([experiment.manifest.artifactId, challenge.manifest.artifactId]);
-    expect(service.readAllRecords(SESSION_ID).map((item) => item.manifest.artifactId)).toContain(
+    expect(service.readGraphRecords(SESSION_ID).map((item) => item.manifest.artifactId)).toContain(
       experiment.manifest.artifactId,
     );
     expect(service.createLookup(SESSION_ID).getClaim('claim-retired')).toBeNull();
@@ -1087,7 +1089,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       const historical = service.readRecord(SESSION_ID, checkpoint.manifest.artifactId, checkpoint.contentHash);
       expect(historical.manifest.status).toBe('ready');
       expect(historical.contentHash).toBe(checkpoint.contentHash);
-      expect(service.readAllRecords(SESSION_ID).map((item) => item.manifest.artifactId)).toContain(
+      expect(service.readGraphRecords(SESSION_ID).map((item) => item.manifest.artifactId)).toContain(
         challenge.manifest.artifactId,
       );
       if (targetType === 'experiment')
@@ -1220,7 +1222,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
         ),
       ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
       expect(
-        service.readAllRecords(SESSION_ID).find((item) => item.manifest.artifactId === old.manifest.artifactId)
+        service.readGraphRecords(SESSION_ID).find((item) => item.manifest.artifactId === old.manifest.artifactId)
           ?.manifest.status,
       ).toBe('superseded');
       expect(service.listForProjection(SESSION_ID).storeDegraded).toBe(false);
@@ -1278,7 +1280,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     expect(service.readRecord(SESSION_ID, checkpoint.manifest.artifactId, checkpoint.contentHash).manifest.status).toBe(
       'ready',
     );
-    expect(service.readAllRecords(SESSION_ID)).toHaveLength(5);
+    expect(service.readGraphRecords(SESSION_ID)).toHaveLength(5);
   });
 
   it('keeps checkpoint active during read repair after a claim set supersedes', () => {
@@ -1308,7 +1310,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       },
     );
     expect(service.listForProjection(SESSION_ID).storeDegraded).toBe(false);
-    const archived = service.readAllRecords(SESSION_ID);
+    const archived = service.readGraphRecords(SESSION_ID);
     expect(archived.find((item) => item.manifest.artifactId === checkpoint.manifest.artifactId)?.manifest.status).toBe(
       'draft',
     );
@@ -1362,7 +1364,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     );
     expect(service.listForProjection(SESSION_ID).storeDegraded).toBe(false);
     expect(service.readRecord(SESSION_ID, experiment.manifest.artifactId).manifest.status).toBe('stale');
-    expect(service.readAllRecords(SESSION_ID).map((item) => item.manifest.artifactId)).toContain(
+    expect(service.readGraphRecords(SESSION_ID).map((item) => item.manifest.artifactId)).toContain(
       experiment.manifest.artifactId,
     );
   });

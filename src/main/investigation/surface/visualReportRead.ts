@@ -1,7 +1,7 @@
 import { hashesEqual } from '../investigationHash';
 import { isRecordUnreadable } from '../reportResolution';
 import { resolveVisualReportBlocks } from './visualReportBindings';
-import { visualReportClosure, type VisualReportClosure } from './visualReportClosure';
+import { reportClosure, type BindingClosure } from './bindingClosure';
 import type { VisualReportRecord, VisualReportView } from '@shared/types/investigationVisualReport';
 import type { InvestigationRecord, InvestigationReport } from '@shared/types/renderdocInvestigation';
 import type { FigureSources } from '../figures/investigationFigures';
@@ -18,11 +18,11 @@ export interface VisualReportReadContext {
 }
 
 /** The bound report's closure, or why it cannot be had; one report that stopped reading never fails the view. */
-function closureFor(context: VisualReportReadContext, record: VisualReportRecord): VisualReportClosure | string {
+function closureFor(context: VisualReportReadContext, record: VisualReportRecord): BindingClosure | string {
   const { artifactId, expectedHash } = record.report;
   try {
     const report = context.readRecord(artifactId, expectedHash).record as InvestigationReport;
-    return visualReportClosure(context.sessionId, context.sources, context.lookup, report);
+    return reportClosure(context.sessionId, context.sources, context.lookup, report);
   } catch (error) {
     if (isRecordUnreadable(error)) return `report ${artifactId} no longer reads: ${error.message}`;
     throw error;

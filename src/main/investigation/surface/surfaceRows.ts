@@ -1,12 +1,12 @@
 import { MEASURED_PHASES } from '@shared/types/investigationFigures';
-import { VISUAL_REPORT_LIMITS as LIMITS } from '@shared/types/investigationVisualReport';
+import { SURFACE_LIMITS as LIMITS } from '@shared/types/surfaceSpec';
 import { sampleStat } from '@shared/utils/sampleStats';
 import { BindingError, selectPointer } from './evidencePointer';
-import { closedMeasurement, pointedDocument, toFormat, UNIT_FORMATS } from './visualReportValues';
+import { closedMeasurement, pointedDocument, toFormat, UNIT_FORMATS } from './surfaceValues';
 import type { MeasuredPhase, MeasurementRow } from '@shared/types/investigationFigures';
-import type { ChartSource, RowsBinding } from '@shared/types/investigationVisualReport';
+import type { ChartSource, RowsBinding } from '@shared/types/surfaceSpec';
 import type { ChartView, SeriesView, TableCell, TableView, ValueFormat } from '@shared/types/presentationBlocks';
-import type { VisualReportClosure } from './visualReportClosure';
+import type { BindingClosure } from './bindingClosure';
 
 export type Row = Record<string, unknown>;
 type MeasurementChartSource = Extract<ChartSource, { from: 'measurement' }>;
@@ -14,7 +14,7 @@ type MeasurementChartSource = Extract<ChartSource, { from: 'measurement' }>;
 const CELL_TEXT_LIMIT = 400;
 
 /** The object rows at a pointer, each named column present in at least one of them. */
-export function pointedRows(closure: VisualReportClosure, binding: RowsBinding, limit: number): Row[] {
+export function pointedRows(closure: BindingClosure, binding: RowsBinding, limit: number): Row[] {
   const value = selectPointer(pointedDocument(closure, binding), binding.pointer);
   if (!Array.isArray(value)) throw new BindingError(`${binding.pointer} is not an array`);
   if (value.length > limit)
@@ -46,7 +46,7 @@ function numericCell(row: Row, key: string, index: number): number | null {
   return value;
 }
 
-export function resolveTable(closure: VisualReportClosure, binding: RowsBinding): TableView {
+export function resolveTable(closure: BindingClosure, binding: RowsBinding): TableView {
   const rows = pointedRows(closure, binding, LIMITS.tableRows);
   return {
     columns: binding.columns.map(({ key, label, format }) => ({ key, label, ...(format ? { format } : {}) })),
@@ -67,7 +67,7 @@ function axisFormat(binding: RowsBinding, seriesKeys: readonly string[], declare
 }
 
 function rowsChart(
-  closure: VisualReportClosure,
+  closure: BindingClosure,
   source: Extract<ChartSource, { from: 'rows' }>,
   kind: ChartView['kind'],
   declared: ValueFormat | undefined,
@@ -134,7 +134,7 @@ function chartedRows(rows: readonly MeasurementRow[], source: MeasurementChartSo
 }
 
 function measurementChart(
-  closure: VisualReportClosure,
+  closure: BindingClosure,
   source: MeasurementChartSource,
   kind: ChartView['kind'],
   title: string,
@@ -173,7 +173,7 @@ function measurementChart(
 
 /** A chart's resolved data, in the declared format where the source's unit converts to it. */
 export function resolveChart(
-  closure: VisualReportClosure,
+  closure: BindingClosure,
   block: { kind: ChartView['kind']; title: string; source: ChartSource; format?: ValueFormat },
 ): ChartView {
   if (block.source.from === 'rows') return rowsChart(closure, block.source, block.kind, block.format);

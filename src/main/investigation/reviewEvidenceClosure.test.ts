@@ -7,7 +7,7 @@ function service(
   records: Array<{ name: string; kind: string; status?: string; record: unknown }>,
 ): InvestigationArtifactService {
   return {
-    readAllRecords: () =>
+    readGraphRecords: () =>
       records.map((item) => ({
         contentUri: uri(item.name),
         contentHash: 'h',

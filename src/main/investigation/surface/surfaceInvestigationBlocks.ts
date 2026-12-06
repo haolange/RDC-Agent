@@ -1,33 +1,26 @@
-import { VISUAL_REPORT_LIMITS as LIMITS } from '@shared/types/investigationVisualReport';
+import { SURFACE_LIMITS as LIMITS } from '@shared/types/surfaceSpec';
 import { TIME_FORMATS } from '@shared/types/presentationBlocks';
 import { BindingError, selectPointer } from './evidencePointer';
-import { closureImage } from './visualReportClosure';
-import { cellOf, pointedRows, resolveChart, resolveTable, type Row } from './visualReportRows';
-import { closedMeasurement, pointedDocument } from './visualReportValues';
-import type {
-  FigureBasis,
-  InvestigationBlock,
-  InvestigationBlockView,
-  RecordCite,
-  ResourceAccess,
-  TextBinding,
-  VisualReportEchoLine,
-} from '@shared/types/investigationVisualReport';
+import { closureImage } from './bindingClosure';
+import { cellOf, pointedRows, resolveChart, resolveTable, type Row } from './surfaceRows';
+import { closedMeasurement, pointedDocument } from './surfaceValues';
+import type { FigureBasis, InvestigationBlockView, ResourceAccess } from '@shared/types/investigationVisualReport';
+import type { InvestigationBlock, RecordCite, TextBinding, SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { ChartView } from '@shared/types/presentationBlocks';
 import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
-import type { VisualReportClosure } from './visualReportClosure';
+import type { BindingClosure } from './bindingClosure';
 
 type BlockOf<T extends InvestigationBlock['type']> = Extract<InvestigationBlock, { type: T }>;
-type Resolved = { view: InvestigationBlockView; echo: Omit<VisualReportEchoLine, 'path'> };
+type Resolved = { view: InvestigationBlockView; echo: Omit<SurfaceEchoLine, 'path'> };
 
-function claimOf(closure: VisualReportClosure, claimId: string): ClaimRecord {
+function claimOf(closure: BindingClosure, claimId: string): ClaimRecord {
   const claim = closure.claims.get(claimId);
   if (!claim) throw new BindingError(`claim ${claimId} is not one of the report's claims`);
   return claim;
 }
 
 /** Observed when the cited record is an observation; a reconstruction or an inference draws dashed. */
-function basisOf(closure: VisualReportClosure, cite: RecordCite): FigureBasis {
+function basisOf(closure: BindingClosure, cite: RecordCite): FigureBasis {
   if ('claimId' in cite) {
     const claim = claimOf(closure, cite.claimId);
     return claim.epistemic === 'observed' && claim.verification !== 'reconstructed' ? 'observed' : 'inferred';
@@ -37,7 +30,7 @@ function basisOf(closure: VisualReportClosure, cite: RecordCite): FigureBasis {
   return evidence.epistemicStatus === 'observed' ? 'observed' : 'inferred';
 }
 
-function passGraph(closure: VisualReportClosure, block: BlockOf<'passGraph'>): Resolved {
+function passGraph(closure: BindingClosure, block: BlockOf<'passGraph'>): Resolved {
   const ids = new Set<string>();
   for (const node of block.nodes) {
     if (ids.has(node.id)) throw new BindingError(`node id "${node.id}" is used twice`);
@@ -85,7 +78,7 @@ function flagOf(row: Row, key: string | undefined, index: number): boolean {
 }
 
 /** The tool result's own word that the array holds only part of what was asked: a truncated or partial parent. */
-function partialParent(closure: VisualReportClosure, binding: TextBinding): boolean {
+function partialParent(closure: BindingClosure, binding: TextBinding): boolean {
   const parentPointer = binding.pointer.slice(0, binding.pointer.lastIndexOf('/'));
   const parent = selectPointer(pointedDocument(closure, binding), parentPointer);
   if (!parent || typeof parent !== 'object' || Array.isArray(parent)) return false;
@@ -93,7 +86,7 @@ function partialParent(closure: VisualReportClosure, binding: TextBinding): bool
   return flags.truncated === true || flags.partial === true;
 }
 
-function resourceLifetime(closure: VisualReportClosure, block: BlockOf<'resourceLifetime'>): Resolved {
+function resourceLifetime(closure: BindingClosure, block: BlockOf<'resourceLifetime'>): Resolved {
   const keys = new Set(block.source.columns.map((column) => column.key));
   for (const key of [block.event, block.lane, block.read, block.write])
     if (key !== undefined && !keys.has(key)) throw new BindingError(`"${key}" is not one of the columns`);
@@ -128,7 +121,7 @@ function resourceLifetime(closure: VisualReportClosure, block: BlockOf<'resource
   };
 }
 
-function gpuTimingChart(closure: VisualReportClosure, block: BlockOf<'gpuTiming'>): ChartView {
+function gpuTimingChart(closure: BindingClosure, block: BlockOf<'gpuTiming'>): ChartView {
   const { source } = block;
   if (source.from === 'experiment') {
     const measurement = closedMeasurement(closure, source.experimentId);
@@ -169,7 +162,7 @@ function gpuTimingChart(closure: VisualReportClosure, block: BlockOf<'gpuTiming'
   };
 }
 
-function shaderText(closure: VisualReportClosure, binding: TextBinding, side: string): string {
+function shaderText(closure: BindingClosure, binding: TextBinding, side: string): string {
   const value = selectPointer(pointedDocument(closure, binding), binding.pointer);
   if (typeof value !== 'string') throw new BindingError(`the ${side} ${binding.pointer} is not text`);
   if (value.length > LIMITS.shaderText)
@@ -179,7 +172,7 @@ function shaderText(closure: VisualReportClosure, binding: TextBinding, side: st
   return value;
 }
 
-function captureAlignment(closure: VisualReportClosure, block: BlockOf<'captureAlignment'>): Resolved {
+function captureAlignment(closure: BindingClosure, block: BlockOf<'captureAlignment'>): Resolved {
   const captureRefs = block.captures.map((capture) => {
     const world = closure.worldState(capture.worldStateId);
     if (!world) throw new BindingError(`world state ${capture.worldStateId} does not resolve`);
@@ -218,7 +211,7 @@ function captureAlignment(closure: VisualReportClosure, block: BlockOf<'captureA
   };
 }
 
-function resolveCited(closure: VisualReportClosure, block: InvestigationBlock): Resolved {
+function resolveCited(closure: BindingClosure, block: InvestigationBlock): Resolved {
   switch (block.type) {
     case 'claim': {
       const claim = claimOf(closure, block.claimId);
@@ -299,10 +292,10 @@ function resolveCited(closure: VisualReportClosure, block: InvestigationBlock): 
 
 /** One investigation block resolved against the report's closure, with the line echoed to the model after a write. */
 export function resolveInvestigationBlock(
-  closure: VisualReportClosure,
+  closure: BindingClosure,
   path: string,
   block: InvestigationBlock,
-  echo: VisualReportEchoLine[],
+  echo: SurfaceEchoLine[],
 ): InvestigationBlockView {
   const resolved = resolveCited(closure, block);
   echo.push({ path, ...resolved.echo });

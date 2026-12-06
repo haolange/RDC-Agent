@@ -3,7 +3,7 @@ import { figuresOf, type FigureSources } from '../figures/investigationFigures';
 import { resolveReport } from '../reportResolution';
 import { BindingError } from './evidencePointer';
 import type { ExperimentFigure } from '@shared/types/investigationFigures';
-import type { ImageBinding } from '@shared/types/investigationVisualReport';
+import type { ImageBinding } from '@shared/types/surfaceSpec';
 import type { PresentationImage } from '@shared/types/presentationBlocks';
 import type {
   ClaimRecord,
@@ -15,7 +15,7 @@ import type {
 import type { InvestigationLookup } from '../investigationInvariants';
 
 /** What a visual report may bind: the records a report version names and the figures main derives from them. */
-export interface VisualReportClosure {
+export interface BindingClosure {
   sessionId: string;
   sources: FigureSources;
   claims: ReadonlyMap<string, ClaimRecord>;
@@ -31,12 +31,12 @@ export interface VisualReportClosure {
  * The binding closure of one report version as the session holds it now: the report's claims, evidence and
  * experiments (a record that no longer resolves is simply not bindable), their figures, and the images those cite.
  */
-export function visualReportClosure(
+export function reportClosure(
   sessionId: string,
   sources: FigureSources,
   lookup: InvestigationLookup,
   report: InvestigationReport,
-): VisualReportClosure {
+): BindingClosure {
   const resolved = resolveReport(lookup, report);
   const figures = figuresOf(sources, sessionId, resolved);
   const figureById = new Map(figures.experiments.map((figure) => [figure.experimentId, figure]));
@@ -60,7 +60,7 @@ export function visualReportClosure(
 }
 
 /** A receipted image of the closure, as the bytes its records cite. */
-export function closureImage(closure: VisualReportClosure, binding: ImageBinding): PresentationImage {
+export function closureImage(closure: BindingClosure, binding: ImageBinding): PresentationImage {
   const hash = closure.images.get(binding.uri);
   if (hash === undefined) throw new BindingError(`${binding.uri} is not an image the report's evidence cites`);
   if (hash !== bareInvestigationHash(binding.expectedHash))

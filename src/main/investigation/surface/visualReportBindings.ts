@@ -1,16 +1,12 @@
 import { BindingError } from './evidencePointer';
-import { closureImage } from './visualReportClosure';
-import { resolveInvestigationBlock } from './visualReportInvestigationBlocks';
-import { resolveChart, resolveTable } from './visualReportRows';
-import { describeSource, describeValue, resolveValue, toFormat } from './visualReportValues';
-import type {
-  VisualBlock,
-  VisualReportEchoLine,
-  VisualReportRecord,
-  VisualReportSlot,
-} from '@shared/types/investigationVisualReport';
+import { closureImage } from './bindingClosure';
+import { resolveInvestigationBlock } from './surfaceInvestigationBlocks';
+import { resolveChart, resolveTable } from './surfaceRows';
+import { describeSource, describeValue, resolveValue, toFormat } from './surfaceValues';
+import type { VisualBlock, VisualReportRecord, VisualReportSlot } from '@shared/types/investigationVisualReport';
+import type { SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { PresentationBlockView } from '@shared/types/presentationBlocks';
-import type { VisualReportClosure } from './visualReportClosure';
+import type { BindingClosure } from './bindingClosure';
 
 type SlotView = VisualReportSlot['view'];
 
@@ -19,17 +15,17 @@ export interface ResolvedVisualReportBlocks {
   sections: Array<{ heading: string; blocks: VisualReportSlot[] }>;
   /** `path: reason` for every block that did not resolve. */
   failures: string[];
-  echo: VisualReportEchoLine[];
+  echo: SurfaceEchoLine[];
 }
 
 interface BindingPass {
   /** The closure, or why it is unavailable (the bound report no longer reads). */
-  closure: VisualReportClosure | string;
+  closure: BindingClosure | string;
   failures: string[];
-  echo: VisualReportEchoLine[];
+  echo: SurfaceEchoLine[];
 }
 
-const closureOf = (pass: BindingPass): VisualReportClosure => {
+const closureOf = (pass: BindingPass): BindingClosure => {
   if (typeof pass.closure === 'string') throw new BindingError(pass.closure);
   return pass.closure;
 };
@@ -144,7 +140,7 @@ function resolveSlot(pass: BindingPass, path: string, block: VisualBlock): Visua
  */
 export function resolveVisualReportBlocks(
   record: VisualReportRecord,
-  closure: VisualReportClosure | string,
+  closure: BindingClosure | string,
 ): ResolvedVisualReportBlocks {
   const pass: BindingPass = { closure, failures: [], echo: [] };
   return {

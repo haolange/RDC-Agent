@@ -2,13 +2,8 @@ import { TIME_FORMATS, type ResolvedValue, type ValueFormat } from '@shared/type
 import { sampleStat } from '@shared/utils/sampleStats';
 import { BindingError, selectPointer, toolResultDocument } from './evidencePointer';
 import type { ExperimentMeasurement, MeasurementUnit } from '@shared/types/investigationFigures';
-import type {
-  EvidencePointer,
-  MeasurementValueSource,
-  ValueExpr,
-  ValueSource,
-} from '@shared/types/investigationVisualReport';
-import type { VisualReportClosure } from './visualReportClosure';
+import type { EvidencePointer, MeasurementValueSource, ValueExpr, ValueSource } from '@shared/types/surfaceSpec';
+import type { BindingClosure } from './bindingClosure';
 
 const SECONDS_PER: Readonly<Record<string, number>> = { seconds: 1, milliseconds: 1e-3, microseconds: 1e-6 };
 
@@ -32,7 +27,7 @@ export function toFormat(resolved: ResolvedValue, target: ValueFormat): Resolved
 }
 
 /** The cited tool result behind an Evidence pointer, verified against the hash the Evidence record cites. */
-export function pointedDocument(closure: VisualReportClosure, binding: EvidencePointer): unknown {
+export function pointedDocument(closure: BindingClosure, binding: EvidencePointer): unknown {
   const evidence = closure.evidence.get(binding.evidenceId);
   if (!evidence) throw new BindingError(`evidence ${binding.evidenceId} is not part of the report`);
   const ref = evidence.artifactRefs.find((item) => item.uri === binding.artifact);
@@ -41,7 +36,7 @@ export function pointedDocument(closure: VisualReportClosure, binding: EvidenceP
 }
 
 /** A closed experiment whose five receipts verify and whose three measurements are one numeric method. */
-export function closedMeasurement(closure: VisualReportClosure, experimentId: string): ExperimentMeasurement {
+export function closedMeasurement(closure: BindingClosure, experimentId: string): ExperimentMeasurement {
   const entry = closure.experiments.get(experimentId);
   if (!entry) throw new BindingError(`experiment ${experimentId} is not part of the report`);
   if (entry.record.status !== 'recorded' && entry.record.status !== 'rolled_back')
@@ -75,7 +70,7 @@ function measurementSamples(measurement: ExperimentMeasurement, source: Measurem
   return rows.flatMap((row) => (row.values[source.phase] === null ? [] : [row.values[source.phase]!]));
 }
 
-function resolveSource(closure: VisualReportClosure, source: ValueSource): ResolvedValue {
+function resolveSource(closure: BindingClosure, source: ValueSource): ResolvedValue {
   if (source.from === 'evidence') {
     const value = selectPointer(pointedDocument(closure, source), source.pointer);
     if (typeof value !== 'number' || !Number.isFinite(value))
@@ -93,7 +88,7 @@ function aligned(a: ResolvedValue, b: ResolvedValue): [ResolvedValue, ResolvedVa
   return a.format === 'number' ? [toFormat(a, b.format), b] : [a, toFormat(b, a.format)];
 }
 
-export function resolveValue(closure: VisualReportClosure, expr: ValueExpr): ResolvedValue {
+export function resolveValue(closure: BindingClosure, expr: ValueExpr): ResolvedValue {
   if (!('op' in expr)) return resolveSource(closure, expr);
   const [a, b] = aligned(resolveSource(closure, expr.a), resolveSource(closure, expr.b));
   if (expr.op === 'delta') return { value: b.value - a.value, format: a.format };

@@ -8,6 +8,7 @@ import {
   hypothesisClaim,
   observedClaim,
   recordedExperiment,
+  replaceInvestigationRecordBody,
   seedNote,
   SESSION_ID,
   writeDraft,
@@ -139,6 +140,22 @@ describe('visual report bindings', () => {
     expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toHaveLength(1);
     write(record([{ type: 'metric', label: 'GPU frame', value: gpuTime, format: 'milliseconds' }]));
     expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toEqual([]);
+  });
+
+  it('fails only its own read when its body no longer matches the record schema', () => {
+    const { resolver, report, reportRef, record, write, service } = setup();
+    const { artifactId } = write(
+      record([{ type: 'metric', label: 'GPU frame', value: gpuTime, format: 'milliseconds' }]),
+    ).manifest;
+    replaceInvestigationRecordBody(resolver, artifactId, { title: 'Earlier layout', report: reportRef, layout: [] });
+    expect(service.list(SESSION_ID).map((entry) => entry.artifactId)).toContain(artifactId);
+    expect(service.readGraphRecords(SESSION_ID).map((read) => read.manifest.artifactId)).toContain(
+      report.manifest.artifactId,
+    );
+    expect(() => service.readRecord(SESSION_ID, artifactId)).toThrow(
+      new RegExp(`INVESTIGATION_SCHEMA_INVALID: ${artifactId} \\(visual_report\\)`),
+    );
+    expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toHaveLength(1);
   });
 
   it('resolves every binding from the records at write time and echoes what each pointed at', () => {

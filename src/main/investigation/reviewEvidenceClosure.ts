@@ -48,7 +48,7 @@ export function reviewEvidenceClosure(
     evidenceForWorldState: new Map<string, string[]>(),
   };
   const push = <K>(map: Map<K, string[]>, key: K, uri: string) => map.set(key, [...(map.get(key) ?? []), uri]);
-  for (const read of service.readAllRecords(ownerSessionId)) {
+  for (const read of service.readGraphRecords(ownerSessionId)) {
     if (read.manifest.status !== 'ready' && read.manifest.status !== 'draft') continue;
     const { contentUri: uri, record } = read;
     nodes.set(uri, { uri, kind: read.manifest.kind, record });

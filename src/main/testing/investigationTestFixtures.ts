@@ -395,6 +395,32 @@ export function overwriteInvestigationRecordBody(
   resolver.write(SESSION_ID, contentUri, serializeInvestigationJson(record), { mimeType: 'application/json' });
 }
 
+/** Replace a stored body and carry its new hash into the manifest and index, as a record an earlier format wrote. */
+export function replaceInvestigationRecordBody(
+  resolver: SessionArtifactResolver,
+  artifactId: string,
+  record: unknown,
+): void {
+  const contentUri = formatSessionArtifactUri('investigation', `records/${artifactId}.json`);
+  const indexUri = formatSessionArtifactUri('investigation', 'index.json');
+  const written = resolver.write(SESSION_ID, contentUri, serializeInvestigationJson(record), {
+    mimeType: 'application/json',
+  });
+  const contentHash = formatInvestigationContentHash(written.hash);
+  overwriteInvestigationManifest(resolver, artifactId, { contentHash });
+  const index = JSON.parse(resolver.read(SESSION_ID, indexUri).text ?? '{}') as {
+    artifacts: Array<Record<string, unknown>>;
+  };
+  resolver.write(
+    SESSION_ID,
+    indexUri,
+    serializeInvestigationJson({
+      artifacts: index.artifacts.map((entry) => (entry.artifactId === artifactId ? { ...entry, contentHash } : entry)),
+    }),
+    { mimeType: 'application/json' },
+  );
+}
+
 export function overwriteInvestigationManifest(
   resolver: SessionArtifactResolver,
   artifactId: string,

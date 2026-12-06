@@ -38,7 +38,7 @@ import {
   type WorldState,
 } from '@shared/types/renderdocInvestigation';
 import { isCausalOrCounterfactualClaim } from './investigationInvariants';
-import { VisualReportSchema } from './visualReport/visualReportSchema';
+import { VisualReportSchema } from './surface/visualReportSchema';
 import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
 
 const nonEmpty = z.string().trim().min(1);

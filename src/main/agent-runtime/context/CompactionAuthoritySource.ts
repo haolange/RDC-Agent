@@ -322,7 +322,7 @@ async function collectCompactionAuthorityState(sessionId: string): Promise<Autho
   ).filter((ref) => !ref.uri.includes('/compaction-authority/'));
   const investigation = scope
     ? []
-    : investigationArtifactService.readAllRecords(owner).map((read) => {
+    : investigationArtifactService.readGraphRecords(owner).map((read) => {
         return { manifest: read.manifest, record: read.record, uri: read.contentUri, hash: read.contentHash };
       });
   return { tasks: taskRecords, executions, artifactRefs, investigation };

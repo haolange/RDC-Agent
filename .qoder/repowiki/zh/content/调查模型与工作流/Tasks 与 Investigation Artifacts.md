@@ -37,7 +37,7 @@
 ## 系统边界与职责
 `InvestigationArtifactService` 承担以下职责：
 - 统一写入口：`writeRecord` 接收任意 Investigation Record，将其包装为 artifact manifest 并写入 index 与内容。
-- 受锁读：`readRecord`、`list`、`readAllRecords`、`createLookup` 等操作都进入会话级锁，避免并发交错。
+- 受锁读：`readRecord`、`list`、`readGraphRecords`、`createLookup` 等操作都进入会话级锁，避免并发交错。
 - 完整性校验：解析 schema、三元内容哈希校验、就绪条件断言、record key 唯一性、world state 引用、experiment 执行证据链。
 - 事务持久化：将 manifest、content、index 等 mutation 放入同一事务写入。
 - 外部能力：RDC 执行回执查找、Session Artifact Resolver 解引用、审计修复、索引缓存。
@@ -198,7 +198,7 @@ sequenceDiagram
 - `list` 返回过滤后的 `InvestigationIndexEntry[]`，支持按 kind 与 status 过滤。
 - `listForProjection` 返回 `{ artifacts, storeDegraded }`，供渲染层快速展示，退化时为 `[ ]`。
 - `listManifests` 列出全部 manifest，失败项映射为 null。
-- `readAllRecords` 在当前锁下逐条 reconciled 读取。
+- `readGraphRecords` 在当前锁下逐条 reconciled 读取。
 
 需要注意：`list` 并非按页游标的分页 API，而是内存中的索引条目列表；大规模归档应由上层限制可见条目数量。
 
