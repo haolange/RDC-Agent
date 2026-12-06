@@ -35,7 +35,9 @@ export interface ArtifactTarget {
 
 /** What a person can do from a surface; main resolved every target. */
 export type SurfaceActionView =
-  { type: 'ask'; prompt: string } | { type: 'exportDeveloperReport'; report: ArtifactTarget };
+  | { type: 'ask'; prompt: string }
+  | { type: 'exportDeveloperReport'; report: ArtifactTarget }
+  | { type: 'openUsageReport' };
 
 /** One cell of a value table: the value, and whether it equals the row's baseline cell. */
 export interface ValueCell {

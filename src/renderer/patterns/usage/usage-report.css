@@ -1,0 +1,119 @@
+/* The usage report: its turns, each a row that opens onto its context and calls. */
+
+.usage-report-body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.usage-turns {
+  container: usage-turns / inline-size;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--token-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.usage-turn + .usage-turn {
+  border-top: 1px solid var(--token-border-subtle);
+}
+
+.usage-turn-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(6rem, 10rem);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-3);
+  color: var(--token-text-primary);
+  text-align: left;
+  transition: background var(--transition-fast);
+}
+
+.usage-turn-head:hover,
+.usage-turn-head:focus-visible {
+  background: var(--token-interactive-hover);
+}
+
+.usage-turn-title {
+  display: grid;
+  min-width: 0;
+}
+
+.usage-turn-label {
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+}
+
+.usage-turn-meta,
+.usage-turn-figures,
+.usage-call-time {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-turn-figures {
+  display: flex;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.usage-turn-bar {
+  min-width: 0;
+}
+
+.usage-turn.is-open .usage-turn-bar {
+  visibility: hidden;
+}
+
+.usage-turn-detail {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+
+.usage-turn-section {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.usage-turn-section-title {
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-semibold);
+}
+
+.usage-call-table tr.is-indirect td:first-child {
+  padding-left: var(--space-4);
+}
+
+.usage-call-kind {
+  display: block;
+}
+
+@container usage-turns (max-width: 34rem) {
+  .usage-turn-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .usage-turn-bar {
+    grid-column: 2 / -1;
+  }
+
+  .usage-turn.is-open .usage-turn-bar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usage-turn-head {
+    transition: none;
+  }
+}

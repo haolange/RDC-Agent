@@ -357,13 +357,14 @@ describe('visual report surfaces', () => {
             columns: ['Now'],
             rows: [{ label: 'GPU', cells: [{ ...pixel(''), pointer: '/result/frame' }] }],
           },
+          { id: 'usage', type: 'actions', items: [{ label: 'Usage', action: { type: 'openUsageReport' } }] },
         ]),
       ),
     ).toThrow(
       expect.objectContaining({
         code: 'INVESTIGATION_REF_UNRESOLVED',
         message: expect.stringMatching(
-          /components\/missing: \/result\/frame\/cpu_ms does not exist[\s\S]*components\/elsewhere: evidence ev-elsewhere is not part of the report[\s\S]*components\/shot: [\s\S]*is cited with sha256:[\s\S]*components\/bytes: a value in microseconds cannot read as bytes[\s\S]*components\/chain: claim claim-elsewhere[\s\S]*components\/colour: \/result\/frame is not an \[r, g, b\]/,
+          /components\/missing: \/result\/frame\/cpu_ms does not exist[\s\S]*components\/elsewhere: evidence ev-elsewhere is not part of the report[\s\S]*components\/shot: [\s\S]*is cited with sha256:[\s\S]*components\/bytes: a value in microseconds cannot read as bytes[\s\S]*components\/chain: claim claim-elsewhere[\s\S]*components\/colour: \/result\/frame is not an \[r, g, b\][\s\S]*components\/usage: only a chat interface opens the usage report/,
         ),
       }),
     );

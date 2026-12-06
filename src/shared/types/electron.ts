@@ -2,6 +2,7 @@ import type { ProviderProbeBatch, ProviderProbeBatchRequest } from './providerPr
 import type { RendererEventChannel } from '../renderer-api/channels';
 import type { CaptureReplayState, CaptureReplayApplyRequest } from './captureReplay';
 import type { WorkflowState } from './workflow';
+import type { UsageReport, UsageReportRequest } from './usageReport';
 import type {
   AgentDefinitionCommitSnapshot,
   AgentDefinitionSaveRequest,
@@ -294,6 +295,8 @@ export interface ElectronAPI {
      * sessionId 用于 Ask 模式（无 debug run，用量以 sessionId 为 store key）。
      */
     getRunUsage: (request: RunContextUsageRequest) => Promise<RunContextUsageReadResult>;
+    /** The session's usage folded from its ledger, turn by turn; null for a session that does not exist. */
+    getUsageReport: (request: UsageReportRequest) => Promise<UsageReport | null>;
   };
 
   memory: {

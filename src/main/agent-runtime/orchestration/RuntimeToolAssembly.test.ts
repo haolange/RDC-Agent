@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({
   app: {
@@ -41,6 +41,7 @@ import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifac
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { toolValidator } from '../core/ToolValidator';
+import { debuggerLlmService } from '../context/DebuggerLlmService';
 import { toolToDefinition } from '../agent/AgentTool';
 import {
   TaskRegistry,
@@ -99,6 +100,11 @@ function createAssembly(): RuntimeToolAssembly {
 }
 
 describe('RuntimeToolAssembly', () => {
+  // The fixtures' sessions have no stored record, so no ledger to fold; runtime_context reads no usage for them.
+  beforeEach(() => {
+    vi.spyOn(debuggerLlmService, 'getSessionContextUsage').mockReturnValue({ usage: null, stale: false });
+  });
+
   it('completes ordinary document work through discovered method reads without preload and cannot turn those reads into hard-constraint proof', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'document-method-'));
     fs.mkdirSync(path.join(root, 'references'));
@@ -974,6 +980,48 @@ describe('RuntimeToolAssembly', () => {
     const result = await tool.execute('tc-1', {});
     expect(result.details).toEqual({ available: false, requiresRecovery: false });
     expect(assertRdcContextLeaseOwnership).toHaveBeenCalled();
+  });
+
+  it('shows the owning session its latest context and run totals as bindable figures, and a child none', async () => {
+    const usage = vi.spyOn(debuggerLlmService, 'getSessionContextUsage').mockReturnValue({
+      stale: false,
+      usage: {
+        runId: 'run-1',
+        providerId: 'p',
+        modelId: 'm',
+        inputTokens: 30_000,
+        outputTokens: 1_000,
+        totalTokens: 31_000,
+        promptBudgetTokens: 100_000,
+        contextWindowTokens: 128_000,
+        maxOutputTokens: 8_000,
+        compactionThresholdTokens: 80_000,
+        usagePercent: 25,
+        occupiedTokens: 25_000,
+        breakdown: [{ id: 'conversation', tokens: 20_000 }],
+        cumulativeCacheHitRate: 40,
+        snapshotAt: 1,
+      },
+    });
+    try {
+      const read = async (scope: string) =>
+        JSON.parse(
+          ((await createRuntimeContextTool(scope, 'proj-1').execute('usage', {})).content[0] as { text: string }).text,
+        );
+      expect((await read('sess-1')).usage).toEqual({
+        occupiedTokens: 25_000,
+        promptBudgetTokens: 100_000,
+        occupancy: 0.25,
+        compactionThresholdTokens: 80_000,
+        runInputTokens: 30_000,
+        runOutputTokens: 1_000,
+        cacheHitRate: 0.4,
+        breakdown: { conversation: 20_000 },
+      });
+      expect((await read('sess-1::subagent::a')).usage).toBeNull();
+    } finally {
+      usage.mockRestore();
+    }
   });
 
   it('createRuntimeContextTool reports controlled recovery for its quarantined capture', async () => {

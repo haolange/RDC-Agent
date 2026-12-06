@@ -7,6 +7,7 @@ import { AppError } from '@shared/errors/appError';
 import { SessionArtifactError } from '../../sessions/artifacts/sessionArtifactContract';
 import { narrowerAccessCeiling } from '../../settings/agent-manifests/accessCeiling';
 import { withDelegatedInteractionOwner } from '../interactions/DelegatedInteractionOwner';
+import { bindUsageTurn } from '../context/usageLineage';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { reviewEvidenceClosure } from '../../investigation/reviewEvidenceClosure';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
@@ -349,6 +350,7 @@ export class SubagentRunner implements SubagentToolHost {
             generation: input.taskExecutionGeneration,
           })
         : undefined;
+    const releaseUsageTurn = bindUsageTurn(subagentSessionId, input);
     const childStartedAt = Date.now();
     startSubagentBudgetChild(parentBudget, childStartedAt);
     childBudget.wallStartedAt = childStartedAt - subagentActiveWallMs(parentBudget, childStartedAt);
@@ -527,9 +529,8 @@ export class SubagentRunner implements SubagentToolHost {
         releaseTaskScope?.();
         if (isTransientScopeId(subagentSessionId)) releaseScopeTaskStore(subagentSessionId);
         unregisterProducer?.();
-        if (parentSignal) {
-          parentSignal.removeEventListener('abort', onParentAbort);
-        }
+        releaseUsageTurn();
+        parentSignal?.removeEventListener('abort', onParentAbort);
       } finally {
         finishSubagentBudgetChild(parentBudget);
         finishLifecycle();

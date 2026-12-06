@@ -10,46 +10,63 @@ import { parseJsonWith, readValidatedSync } from '../../runtime/atomicFile';
 import { stringifyYaml } from '../../runtime/yaml';
 import { ProjectRegistrySchema } from '../../runtime/projectRegistrySchema';
 import { StorageIo } from '../../runtime/StorageIo';
+import { SessionContextStore } from './SessionContextStore';
 import {
   SessionRecordSchema,
   SessionAttachmentManifestSchema,
   toSessionAttachmentManifest,
-  SessionUsageSchema,
   SessionShellStateSchema,
-  toSessionUsageManifest,
   toSessionShellStateManifest,
   ConversationTurnCommitSchema,
   ConversationTerminalAppendSchema,
 } from './storageSchema';
 
-describe('session usage schema', () => {
-  const usage = {
-    runId: 'run_current',
-    providerId: 'deepseek',
-    modelId: 'deepseek-v4-flash',
-    inputTokens: 12,
-    outputTokens: 3,
-    totalTokens: 15,
-    promptBudgetTokens: 616_000,
-    contextWindowTokens: 1_000_000,
-    maxOutputTokens: 384_000,
-    compactionThresholdTokens: 800_000,
-    usagePercent: 1,
-    occupiedTokens: 12,
-    breakdown: null,
-    snapshotAt: 1,
-  };
-
-  it('accepts a current { usage } document', () => {
-    expect(SessionUsageSchema.parse(toSessionUsageManifest(usage))).toEqual({ usage });
+describe('session usage ledger', () => {
+  const roots: string[] = [];
+  afterEach(() => {
+    for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('rejects retired usage fields', () => {
-    expect(
-      SessionUsageSchema.safeParse({
-        usage: { ...usage, outputReserveTokens: 384_000 },
-      }).success,
-    ).toBe(false);
+  function ledgerStore() {
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-usage-ledger-'));
+    roots.push(sessionPath);
+    const store = new SessionContextStore({
+      io: new StorageIo(),
+      sessions: { findSessionLocation: () => ({ sessionPath }) },
+    });
+    return { store, ledgerPath: path.join(sessionPath, 'usage-ledger.jsonl') };
+  }
+
+  const line = {
+    at: 1,
+    scope: 'turn' as const,
+    runId: 'run_1',
+    turnId: 'turn_1',
+    scopeId: 'sess_1',
+    agentId: 'general',
+    providerId: 'provider',
+    modelId: 'model',
+    inputTokens: 10,
+    outputTokens: 2,
+    promptBudgetTokens: 100,
+    breakdown: [{ id: 'conversation' as const, tokens: 10, count: 1 }],
+    tools: ['shell'],
+  };
+
+  it('reads back the calls it appended, oldest first', () => {
+    const { store } = ledgerStore();
+    store.appendUsageLedger('sess_1', line);
+    store.appendUsageLedger('sess_1', { ...line, at: 2, scope: 'compaction', breakdown: null, tools: [] });
+    expect(store.readUsageLedger('sess_1').map((entry) => entry.scope)).toEqual(['turn', 'compaction']);
+  });
+
+  it('fails the read on a line in another format and names the file, leaving its bytes in place', () => {
+    const { store, ledgerPath } = ledgerStore();
+    store.appendUsageLedger('sess_1', line);
+    fs.appendFileSync(ledgerPath, `${JSON.stringify({ schemaVersion: '1', ...line })}\n`);
+    const raw = fs.readFileSync(ledgerPath, 'utf8');
+    expect(() => store.readUsageLedger('sess_1')).toThrow(/STORAGE_CORRUPT.*usage-ledger\.jsonl/);
+    expect(fs.readFileSync(ledgerPath, 'utf8')).toBe(raw);
   });
 });
 
@@ -184,23 +201,6 @@ const legalTerminalCommit = {
   context: appendFile,
 };
 
-const legalUsage = {
-  runId: 'run_1',
-  providerId: 'provider',
-  modelId: 'model',
-  inputTokens: 10,
-  outputTokens: 2,
-  totalTokens: 12,
-  promptBudgetTokens: 100,
-  contextWindowTokens: 128,
-  maxOutputTokens: 28,
-  compactionThresholdTokens: 80,
-  usagePercent: 10,
-  occupiedTokens: 10,
-  breakdown: null,
-  snapshotAt: 1,
-};
-
 const legalRegistry = {
   projects: [
     {
@@ -283,13 +283,6 @@ describe('storage schema store quartet', () => {
       read: (filePath: string) => io.readJson(filePath, SessionAttachmentManifestSchema),
     },
     {
-      name: 'session usage',
-      file: 'usage.json',
-      legal: toSessionUsageManifest(legalUsage),
-      corrupt: { usage: { runId: 1 } },
-      read: (filePath: string) => io.readJson(filePath, SessionUsageSchema),
-    },
-    {
       name: 'turn-commit',
       file: 'conversation-turn-commit.json',
       legal: legalTurnCommit,
@@ -324,7 +317,6 @@ describe('storage schema store quartet', () => {
       'projects registry',
       'session record',
       'attachments',
-      'session usage',
       'turn-commit',
       'terminal-commit',
       'run',
@@ -340,8 +332,6 @@ describe('storage schema store quartet', () => {
         const parsed = store.read(filePath);
         expect(parsed).toBeTruthy();
         if (store.name === 'attachments') expect(Array.isArray(parsed)).toBe(true);
-        if (store.name === 'session usage')
-          expect((parsed as { usage?: { promptBudgetTokens?: number } }).usage?.promptBudgetTokens).toBe(100);
       });
 
       it('fail-closes a structurally damaged document', () => {

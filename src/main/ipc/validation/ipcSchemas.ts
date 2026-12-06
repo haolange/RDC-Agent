@@ -241,6 +241,8 @@ export const RuntimeLogListArgsSchema = z.tuple([
 
 export const WorkflowResumeArgsSchema = z.tuple([ipcId(128, 'sessionId').optional()]);
 
+export const WorkflowGetUsageReportArgsSchema = z.tuple([z.object({ sessionId: ipcId(128, 'sessionId') }).strict()]);
+
 export const WorkflowGetRunUsageArgsSchema = z.tuple([
   z
     .object({

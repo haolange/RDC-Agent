@@ -92,6 +92,7 @@ export function createWorkflowApi(transport: RendererApiTransport): WorkflowApi 
     getState: () => transport.invoke('workflow:getState'),
     resume: (sessionId) => transport.invoke('workflow:resume', sessionId),
     getRunUsage: (request) => transport.invoke('workflow:getRunUsage', request),
+    getUsageReport: (request) => transport.invoke('workflow:getUsageReport', request),
   };
 }
 

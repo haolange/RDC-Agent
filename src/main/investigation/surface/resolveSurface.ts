@@ -39,6 +39,7 @@ export interface SurfaceResolution {
 }
 
 interface Pass {
+  kind: ComposedSurfaceKind;
   bindings: SurfaceBindings;
   echo: SurfaceEchoLine[];
 }
@@ -129,6 +130,10 @@ function imageCompare(pass: Pass, path: string, component: ContentOf<'imageCompa
 function actions(pass: Pass, component: ContentOf<'actions'>): NodeView {
   const items = component.items.map(({ label, action }) => {
     if (action.type === 'ask') return { label, action };
+    if (action.type === 'openUsageReport') {
+      if (pass.kind !== 'chat') throw new BindingError('only a chat interface opens the usage report');
+      return { label, action };
+    }
     if (!pass.bindings.report) throw new BindingError('this surface has no report to export');
     return { label, action: { type: 'exportDeveloperReport' as const, report: pass.bindings.report } };
   });
@@ -224,7 +229,7 @@ export function resolveSurface(
   spec: SurfaceSpec,
   bindings: SurfaceBindings,
 ): SurfaceResolution {
-  const pass: Pass = { bindings, echo: [] };
+  const pass: Pass = { kind, bindings, echo: [] };
   const failures: string[] = [];
   const nodes: Record<string, NodeView> = {};
   for (const component of spec.components) {

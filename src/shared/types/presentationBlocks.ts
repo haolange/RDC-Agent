@@ -12,6 +12,8 @@ export const VALUE_FORMATS = [
   'seconds',
   'count',
   'bytes',
+  'tokens',
+  'usd',
 ] as const;
 export type ValueFormat = (typeof VALUE_FORMATS)[number];
 

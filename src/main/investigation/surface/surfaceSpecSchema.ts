@@ -257,6 +257,7 @@ const CONTENT = [
             action: z.discriminatedUnion('type', [
               z.object({ type: z.literal('ask'), prompt: text(400) }).strict(),
               z.object({ type: z.literal('exportDeveloperReport') }).strict(),
+              z.object({ type: z.literal('openUsageReport') }).strict(),
             ]),
           })
           .strict(),

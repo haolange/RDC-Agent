@@ -129,7 +129,11 @@ export type LayoutComponent =
   | { type: 'collapsible'; title: string; open?: boolean; children: string[] };
 
 /** What a person can do from a surface; the closed set the renderer knows. */
-export type SurfaceAction = { type: 'ask'; prompt: string } | { type: 'exportDeveloperReport' };
+export type SurfaceAction =
+  | { type: 'ask'; prompt: string }
+  | { type: 'exportDeveloperReport' }
+  /** Opens the session's usage report; only a chat interface has one to open. */
+  | { type: 'openUsageReport' };
 
 /** A number a text names by `{name}`; the format must agree with the value's unit. */
 export interface TextValue {

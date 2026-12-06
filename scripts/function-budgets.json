@@ -33,8 +33,7 @@
       "complexity": 79
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
-      "lines": 156,
-      "complexity": 55
+      "complexity": 52
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
       "lines": 340
@@ -214,7 +213,7 @@
       "params": 8
     },
     "src/renderer/patterns/ContextBreakdownSheet.tsx": {
-      "complexity": 66
+      "complexity": 65
     },
     "src/renderer/patterns/DevicePreparationStatus.tsx": {
       "complexity": 68

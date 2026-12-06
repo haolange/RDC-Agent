@@ -69,4 +69,5 @@ export const zhContextBreakdown = {
   'contextBreakdown.costOutput': '输出成本',
   'contextBreakdown.costCacheRead': '缓存读取成本',
   'contextBreakdown.costCacheWrite': '缓存写入成本',
+  'contextBreakdown.openReport': '逐轮报告',
 } as const;

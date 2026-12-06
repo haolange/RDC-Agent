@@ -31,9 +31,10 @@
 //                 ready visual_report bound to the linked report: an image comparison (the card's highlight), a
 //                 callout carrying the claim's level, tabs with the claim, prose, badges and a schematic, and an ask
 //                 and an export action → a short answer
-//     qa:ui       (after qa:report, same session) present_ui with a chat surface: the image comparison, a callout
-//                 carrying the claim's level, the evidence chain folded away, and an ask action → an answer whose
-//                 middle paragraph is the surface link, so the surface appears while the answer still streams
+//     qa:ui       (after qa:report, same session) runtime_context, then present_ui with a chat surface: the image
+//                 comparison, a callout carrying the claim's level, this turn's context bound to the runtime_context
+//                 result, the evidence chain folded away, and ask / usage report actions → an answer whose middle
+//                 paragraph is the surface link, so the surface appears while the answer still streams
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
 //   blocked outcome after its `glob`: the workspace has no capture, so the frozen goal cannot finish here.
 //   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Closing Review Pending") continue
@@ -434,7 +435,9 @@ function visualReportScenario(state, tools, prompt, history) {
 
 const SURFACE_LINK = /\[[^\]]*\]\((session:\/\/surfaces\/[0-9a-f]{16}\.json#sha256:[0-9a-f]{64})\)/;
 
-/** qa:ui: one chat surface bound to qa:report's records and image reads, then an answer around its link. */
+const TOOL_OUTPUT_REF = /Evidence ref: (session:\/\/tool-outputs\/\S+\.json)/;
+
+/** qa:ui: the turn's context, then one chat surface bound to it and qa:report's records, then an answer around its link. */
 function chatSurfaceScenario(state, tools, history) {
   const link = state.toolResults.map((result) => result.match(SURFACE_LINK)).find(Boolean);
   if (link)
@@ -448,8 +451,22 @@ function chatSurfaceScenario(state, tools, history) {
   const reads = imageReads(
     history.filter((entry) => entry.role === 'tool').map((entry) => String(entry.content ?? '')),
   );
-  if (state.step > 0 || reads.length < 2 || !tools.has('present_ui'))
+  const usage = state.toolResults.map((result) => result.match(TOOL_OUTPUT_REF)).find(Boolean);
+  if (state.step === 0 && reads.length >= 2 && tools.has('present_ui') && tools.has('runtime_context'))
+    return [...thinking(['先读本轮的上下文用量。']), toolCalls([['runtime_context', {}]])];
+  if (state.step > (usage ? 1 : 0) || reads.length < 2 || !tools.has('present_ui'))
     return text([`界面没有组合成：${state.toolResults.at(-1) ?? '先在这个会话里运行 qa:report。'}`]);
+  const context = usage
+    ? [
+        {
+          id: 'context',
+          type: 'stat',
+          label: '本轮上下文',
+          value: { from: 'toolOutput', toolOutput: usage[1], pointer: '/usage/occupiedTokens' },
+          format: 'tokens',
+        },
+      ]
+    : [];
   return [
     ...thinking(['把改动前后的对比和结论放进一个小界面。']),
     toolCalls([
@@ -459,7 +476,11 @@ function chatSurfaceScenario(state, tools, history) {
           surface: {
             root: 'answer',
             components: [
-              { id: 'answer', type: 'stack', children: ['compare', 'finding', 'basis', 'next'] },
+              {
+                id: 'answer',
+                type: 'stack',
+                children: ['compare', 'finding', ...context.map((component) => component.id), 'basis', 'next'],
+              },
               { id: 'compare', type: 'imageCompare', title: '改动前后', before: reads[0].image, after: reads[1].image },
               {
                 id: 'finding',
@@ -469,6 +490,7 @@ function chatSurfaceScenario(state, tools, history) {
                 body: '左侧暗部的蓝色明显加深。',
                 claimId: 'claim-qa',
               },
+              ...context,
               { id: 'basis', type: 'collapsible', title: '依据', children: ['chain', 'scope'] },
               {
                 id: 'chain',
@@ -487,7 +509,10 @@ function chatSurfaceScenario(state, tools, history) {
               {
                 id: 'next',
                 type: 'actions',
-                items: [{ label: '追问暗部为什么变蓝', action: { type: 'ask', prompt: '左侧暗部的蓝色为什么加深？' } }],
+                items: [
+                  { label: '追问暗部为什么变蓝', action: { type: 'ask', prompt: '左侧暗部的蓝色为什么加深？' } },
+                  ...(usage ? [{ label: '查看逐轮用量', action: { type: 'openUsageReport' } }] : []),
+                ],
               },
             ],
           },

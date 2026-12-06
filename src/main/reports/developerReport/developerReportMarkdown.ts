@@ -73,6 +73,10 @@ export function formatted({ value, format }: ResolvedValue): string {
       const power = Math.min(BYTE_UNITS.length - 1, Math.max(0, Math.floor(Math.log2(Math.abs(value) || 1) / 10)));
       return `${decimal(value / 1024 ** power, power ? 1 : 0)} ${BYTE_UNITS[power]}`;
     }
+    case 'tokens':
+      return `${decimal(value, 0)} tokens`;
+    case 'usd':
+      return `$${decimal(value, 4)}`;
     case 'count':
     case 'number':
       return decimal(value, 4);

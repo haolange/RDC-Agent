@@ -99,11 +99,15 @@ MCP 由 scoped `.mcp.json` 与 exact effective Agent profile 决定；pool 按 `
 
 ## Context Usage
 
-Composer 的 context usage 环与弹窗由 `RunContextUsageSummary` 驱动：占用率分母是 `promptBudgetTokens`（可执行 prompt 上限，不再扣模型输出上限），完整窗口写入 `contextWindowTokens`，输出上限写入 `maxOutputTokens`，压缩线写入 `compactionThresholdTokens`。窗口占用率与本 run In/Out 来自 provider 上报的真实 usage。切换 agent model 或 1M/Max tier 后、下一次发送前，renderer 用当前 `EffectiveModel` 的 `contextBudgetTokens` 对 `lastKnownUsage.occupiedTokens` 做纯派生预览（百分比带 `~`），不写 store、不发 IPC、不改 `usage.json`；发送后由 prepared 与 `workflow:runUsageChanged` 的真实 usage 接管。
+Composer 的 context usage 环与弹窗由 `RunContextUsageSummary` 驱动：占用率分母是 `promptBudgetTokens`（可执行 prompt 上限，不再扣模型输出上限），完整窗口写入 `contextWindowTokens`，输出上限写入 `maxOutputTokens`，压缩线写入 `compactionThresholdTokens`。窗口占用率与本 run In/Out 来自 provider 上报的真实 usage。切换 agent model 或 1M/Max tier 后、下一次发送前，renderer 用当前 `EffectiveModel` 的 `contextBudgetTokens` 对 `lastKnownUsage.occupiedTokens` 做纯派生预览（百分比带 `~`），不写 store、不发 IPC、不写用量账本；发送后由 prepared 与 `workflow:runUsageChanged` 的真实 usage 接管。
 
 Cache 统计范围是当前 Agent Run：`cacheSavedTokens` 为累计 hit，命中率为 `hit / (hit + miss)`（分母为 0 时缺省）。归一化在 provider usage 出口完成：优先原生 `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens`，否则 `hit = cacheRead`、`miss = max(input − hit, 0)`；无原生且无 cacheRead 时不产出 hit/miss，缺遥测时 UI 不伪造 0。分类 breakdown（system_prompt、memory_files、skills、system_tools、mcp_tools、mcp_tools_deferred、builtin_tools_deferred、subagent_definitions、summarized_conversation、conversation、free）为 chars/4 估算并按 provider `inputTokens` 缩放；`memory_files` 覆盖 RDC.md 指令链，两个 deferred 段只计未激活 schema 的估算量，不缩放、不占 free。
 
-`workflow:getRunUsage` 使用唯一对象参数 `{ sessionId, runId? }` 并校验 run/session ownership；`workflow:runUsageChanged` 是 `SessionScopedPayload<RunContextUsageSummary>`。最新快照落盘至 `<sessionDir>/usage.json`（subagent 隔离 session 不落盘），格式 `{ usage }`，不带格式版本；其他格式写下的文件按严格 schema 失败（`STORAGE_CORRUPT`）并保留原件，不迁移。active 与 background session 经同一 projection reducer，迟到事件按 session + turn/run identity 丢弃；terminal 不清空 `lastKnownUsage`。
+`workflow:getRunUsage` 使用唯一对象参数 `{ sessionId, runId? }` 并校验 run/session ownership；`workflow:runUsageChanged` 是 `SessionScopedPayload<RunContextUsageSummary>`。active 与 background session 经同一 projection reducer，迟到事件按 session + turn/run identity 丢弃；terminal 不清空 `lastKnownUsage`。
+
+每次 provider 调用向根会话的 `<sessionDir>/usage-ledger.jsonl` 追加一行（`src/main/agent-runtime/context/usageLedger.ts`）：类别（本轮、子代理、压缩）、Agent、provider/model、In/Out 与缓存、费用、按 `inputTokens` 缩放好的分类 breakdown 与 prompt 上限、这次调用请求的工具，压缩另记压缩前后的 tokens。子代理与它的嵌套子代理记在派出它的根回合下（`usageLineage` 在子代理运行期间登记归属），后台子代理不属于任何回合；ephemeral 根不写账本。本 run 的 In/Out 与环只累计会话自身回合的调用。每行按严格 schema 读回、不带格式版本，坏行让读取以 `STORAGE_CORRUPT` 点名该文件失败并保留原件，不迁移。重启后的「上次实测」按 run 折叠会话自身回合的行，与在线累计同一算法。
+
+`workflow:getUsageReport({ sessionId })` 把账本折叠成逐轮报告：每轮的调用、峰值占用、最后一次自身请求的分类与 prompt 上限，后台任务另列，按 Agent 汇总与总计；会话不存在时返回 null。`runtime_context` 向会话自身的回合返回 `usage`（最新请求的分类、占用比例与本 run 合计），子代理与 ephemeral 为 null，聊天界面经 tool output 指针绑定它。
 
 ## Reasoning
 

@@ -1,6 +1,7 @@
 import { Button } from '../../ui/Button';
 import { useComposerPrompt } from '../composerRequestContext';
 import { FailureAlert } from '../FailureAlert';
+import { useUsageReport } from '../usage/usageReportContext';
 import { DEVELOPER_REPORT_EXPORT, FileExportStatus } from './FileExportStatus';
 import { useDeveloperReportExport } from './useFileExport';
 import type { SurfaceActionItem } from '../presentation/presentationSurface';
@@ -40,9 +41,23 @@ function ExportAction({ sessionId, label, report }: { sessionId: string; label: 
   );
 }
 
+/** Opens the session's usage report; outside the workbench there is no report to open and the action stands absent. */
+function UsageReportAction({ sessionId, label }: { sessionId: string; label: string }) {
+  const openUsageReport = useUsageReport();
+  if (!openUsageReport) return null;
+  return (
+    <div className="surface-action">
+      <Button size="sm" onClick={() => openUsageReport(sessionId)}>
+        {label}
+      </Button>
+    </div>
+  );
+}
+
 /** One action of an investigation's surface, as a button that runs it with its progress and outcome beside it. */
 export function SurfaceActionButton({ sessionId, item }: { sessionId: string; item: SurfaceActionItem }) {
   const { action } = item;
   if (action.type === 'ask') return <AskAction sessionId={sessionId} label={item.label} prompt={action.prompt} />;
+  if (action.type === 'openUsageReport') return <UsageReportAction sessionId={sessionId} label={item.label} />;
   return <ExportAction sessionId={sessionId} label={item.label} report={action.report} />;
 }

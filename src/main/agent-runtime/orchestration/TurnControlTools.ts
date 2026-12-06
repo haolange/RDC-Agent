@@ -1,17 +1,18 @@
 /**
  * TurnControlTools — tools that read or declare the state of the running turn: turn_complete
  * records the structured completion declaration; runtime_context reports the execution's
- * identity, live permission mode and owning capture context.
+ * identity, live permission mode, context usage and owning capture context.
  */
 
 import { AppError } from '@shared/errors/appError';
 import { UNRESOLVED_BLOCKERS } from '@shared/types/unresolvedWork';
-import { isEphemeralScopeId, isSubagentScopeId } from '@shared/utils/executionScope';
+import { isEphemeralScopeId, isSubagentScopeId, isTransientScopeId } from '@shared/utils/executionScope';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { assertRdcContextLeaseOwnership, getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
 import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { readRdcHostControls } from '../../rdc/RdcHostControls';
+import { debuggerLlmService } from '../context/DebuggerLlmService';
 import { CompletionChecklistError } from './TurnCompletionChecklist';
 import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TurnCompletionDeclaration, TurnHandle } from './TurnCoordinator';
@@ -230,6 +231,44 @@ function unavailableReplayContext(
   };
 }
 
+/** The owning session's latest request context and run totals, as fractions and token counts a surface can bind. */
+function sessionUsageFacts(sessionId: string) {
+  const { usage } = debuggerLlmService.getSessionContextUsage({ sessionId });
+  if (!usage) return null;
+  return {
+    occupiedTokens: usage.occupiedTokens,
+    promptBudgetTokens: usage.promptBudgetTokens,
+    occupancy: usage.promptBudgetTokens ? usage.occupiedTokens / usage.promptBudgetTokens : null,
+    compactionThresholdTokens: usage.compactionThresholdTokens,
+    runInputTokens: usage.inputTokens,
+    runOutputTokens: usage.outputTokens,
+    ...(usage.cumulativeCacheHitRate !== undefined ? { cacheHitRate: usage.cumulativeCacheHitRate / 100 } : {}),
+    ...(usage.cumulativeCost !== undefined ? { runCost: usage.cumulativeCost } : {}),
+    breakdown: Object.fromEntries((usage.breakdown ?? []).map((entry) => [entry.id, entry.tokens])),
+  };
+}
+
+/** Who is executing, where and under which permission; only the owning session sees its context usage. */
+function executionIdentity(scopeId: string | null, projectId: string | null, cwd: string | null) {
+  const permission = runtimePermissionStateService.getSnapshot();
+  return {
+    sessionId: scopeId,
+    scopeId,
+    scopeKind: !scopeId
+      ? 'none'
+      : isSubagentScopeId(scopeId)
+        ? 'subagent'
+        : isEphemeralScopeId(scopeId)
+          ? 'ephemeral'
+          : 'session',
+    projectId,
+    cwd,
+    permissionMode: permission.mode,
+    permissionRevision: permission.revision,
+    usage: scopeId && !isTransientScopeId(scopeId) ? sessionUsageFacts(scopeId) : null,
+  };
+}
+
 export function createRuntimeContextTool(
   sessionId?: string | null,
   projectId?: string | null,
@@ -238,7 +277,7 @@ export function createRuntimeContextTool(
     name: 'runtime_context',
     label: 'Runtime Context',
     description:
-      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, rdc contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. The owning General sees captureRestoration once the host signs the entry before live work. This baseline preserves the original position. Use rdc_probe for current observations. Offline children omit rdc and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
+      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session also sees usage: its latest request's context by category (occupancy is a fraction of promptBudgetTokens) and this run's totals. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, rdc contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. The owning General sees captureRestoration once the host signs the entry before live work. This baseline preserves the original position. Use rdc_probe for current observations. Offline children omit rdc and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
     pollable: true,
     parameters: {
       type: 'object',
@@ -247,23 +286,7 @@ export function createRuntimeContextTool(
     permissionHint: 'readonly',
     spec: RUNTIME_CONTEXT_TOOL_SPEC,
     async execute(_toolCallId, _args, _signal, _onUpdate, executionContext) {
-      const permission = runtimePermissionStateService.getSnapshot();
-      const scopeId = sessionId ?? null;
-      const identity = {
-        sessionId: scopeId,
-        scopeId,
-        scopeKind: !scopeId
-          ? 'none'
-          : isSubagentScopeId(scopeId)
-            ? 'subagent'
-            : isEphemeralScopeId(scopeId)
-              ? 'ephemeral'
-              : 'session',
-        projectId: projectId ?? null,
-        cwd: executionContext?.workspaceRoot ?? null,
-        permissionMode: permission.mode,
-        permissionRevision: permission.revision,
-      };
+      const identity = executionIdentity(sessionId ?? null, projectId ?? null, executionContext?.workspaceRoot ?? null);
       if (executionContext?.excludeRdcLeaseTools) {
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(identity, null, 2) }],

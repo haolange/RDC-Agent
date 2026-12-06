@@ -70,4 +70,5 @@ export const enContextBreakdown = {
   'contextBreakdown.costOutput': 'Output cost',
   'contextBreakdown.costCacheRead': 'Cache read cost',
   'contextBreakdown.costCacheWrite': 'Cache write cost',
+  'contextBreakdown.openReport': 'Turn-by-turn report',
 } as const;

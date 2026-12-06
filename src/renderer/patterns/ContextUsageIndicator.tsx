@@ -1,8 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { useI18n } from '../i18n';
+import { useProjectStore } from '../stores/projectStore';
 import { PlainButton } from '../ui/PlainButton';
 import { awaitsExecutionContextWindow, type ContextUsageSelectedProfile } from './contextUsageDisplay';
 import { ContextBreakdownSheet } from './ContextBreakdownSheet';
+import { useUsageReport } from './usage/usageReportContext';
 import type { PreparedTurnContextSummary, RunContextUsageSummary } from '@shared/types/session';
 
 type PreparationPhase = 'idle' | 'preparing' | 'current' | 'actual';
@@ -59,6 +61,16 @@ export const ContextUsageIndicator: React.FC<{
     }
     setLocalOpen(false);
   }, [menu]);
+  const openUsageReport = useUsageReport();
+  const sessionId = useProjectStore((state) => state.currentSessionId);
+  // The report takes the breakdown's place: one reading sheet over the transcript at a time.
+  const openReport =
+    openUsageReport && sessionId
+      ? () => {
+          closePopover();
+          openUsageReport(sessionId);
+        }
+      : undefined;
   const togglePopover = useCallback(() => {
     if (menu) {
       menu.toggle();
@@ -124,6 +136,7 @@ export const ContextUsageIndicator: React.FC<{
         detailsSaveError={detailsSaveError}
         onDetailsExpandedChange={onDetailsExpandedChange}
         onClose={closePopover}
+        onOpenReport={openReport}
       />
     </div>
   );

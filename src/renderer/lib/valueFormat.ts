@@ -1,7 +1,17 @@
 import { TIME_FORMATS, type ValueFormat } from '@shared/types/presentationBlocks';
 import type { AppLanguage } from '@shared/types/settings';
 
-type DisplayUnit = 'second' | 'millisecond' | 'microsecond' | 'percent' | 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte';
+type DisplayUnit =
+  | 'second'
+  | 'millisecond'
+  | 'microsecond'
+  | 'percent'
+  | 'byte'
+  | 'kilobyte'
+  | 'megabyte'
+  | 'gigabyte'
+  | 'usd'
+  | 'tokens';
 
 /** One display unit shared by every value of a figure, so a chart's ticks, labels and table read alike. */
 export interface ValueScale {
@@ -32,7 +42,8 @@ const largestOf = (values: readonly number[]) => values.reduce((max, value) => M
 
 /**
  * The display unit that reads best for the largest of `values`: a time in seconds, milliseconds or microseconds, a
- * fraction as a percentage, bytes in decimal steps; a count or bare number keeps no unit.
+ * fraction as a percentage, bytes in decimal steps, dollars as currency and tokens compactly; a count or bare number
+ * keeps no unit.
  */
 export function valueScale(format: ValueFormat, values: readonly number[]): ValueScale {
   if (TIME_FORMATS.has(format)) {
@@ -43,6 +54,7 @@ export function valueScale(format: ValueFormat, values: readonly number[]): Valu
     return { display: 'microsecond', factor: toSeconds * 1e6 };
   }
   if (format === 'percent') return { display: 'percent', factor: 100 };
+  if (format === 'usd' || format === 'tokens') return { display: format, factor: 1 };
   if (format === 'bytes') {
     const largest = largestOf(values);
     const step = BYTE_STEPS.find(([, size]) => largest >= size);
@@ -74,18 +86,27 @@ export function formatScaled(
   options: FormatScaledOptions = {},
 ): string {
   const scaled = value * scale.factor;
+  const signDisplay = options.signed ? 'exceptZero' : 'auto';
+  if (scale.display === 'tokens')
+    return formatter(language, { notation: 'compact', maximumFractionDigits: 1, signDisplay }).format(scaled);
+  if (scale.display === 'usd') {
+    const cents = Math.abs(scaled) > 0 && Math.abs(scaled) < 0.01 ? 4 : 2;
+    const currency: Intl.NumberFormatOptions = options.unitless ? {} : { style: 'currency', currency: 'USD' };
+    return formatter(language, { ...currency, maximumFractionDigits: cents, signDisplay }).format(scaled);
+  }
   const unitOptions: Intl.NumberFormatOptions =
     scale.display && !options.unitless ? { style: 'unit', unit: scale.display, unitDisplay: 'short' } : {};
   return formatter(language, {
     ...unitOptions,
     maximumFractionDigits: fractionDigits(scaled, scale.display),
-    signDisplay: options.signed ? 'exceptZero' : 'auto',
+    signDisplay,
   }).format(scaled);
 }
 
 /** The scale's unit on its own (ms, µs, s), for an axis title; empty for plain counts. */
 export function scaleUnitLabel(language: AppLanguage, scale: ValueScale): string {
-  if (!scale.display) return '';
+  if (!scale.display || scale.display === 'tokens') return '';
+  if (scale.display === 'usd') return 'USD';
   const parts = formatter(language, { style: 'unit', unit: scale.display, unitDisplay: 'short' }).formatToParts(1);
   return parts
     .filter((part) => part.type === 'unit')

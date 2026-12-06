@@ -5,11 +5,10 @@ import { appendJsonl, assertNoJsonlDiagnostics, readJsonl } from '../../runtime/
 import {
   SessionContextTurnEntrySchema,
   SessionShellStateSchema,
-  SessionUsageSchema,
   toSessionShellStateManifest,
-  toSessionUsageManifest,
+  UsageLedgerLineSchema,
 } from './storageSchema';
-import type { RunContextUsageSummary } from '@shared/types/session';
+import type { UsageLedgerLine } from '@shared/types/usageReport';
 import type { SessionContextTurnEntry } from '../../agent-runtime/context/SessionContextJournal';
 import type { StorageIo } from '../../runtime/StorageIo';
 
@@ -22,19 +21,22 @@ export interface SessionContextHost {
 export class SessionContextStore {
   constructor(private readonly host: SessionContextHost) {}
 
-  getSessionUsagePath(sessionId: string): string | null {
+  getUsageLedgerPath(sessionId: string): string {
     const location = this.host.sessions.findSessionLocation(sessionId);
-    if (!location) return null;
-    return path.join(location.sessionPath, 'usage.json');
+    if (!location) throw new Error(`Session not found for usage ledger: ${sessionId}`);
+    return path.join(location.sessionPath, 'usage-ledger.jsonl');
   }
 
-  readSessionUsage(sessionId: string): RunContextUsageSummary | null {
-    if (isSubagentScopeId(sessionId)) {
-      return null;
-    }
-    const usagePath = this.getSessionUsagePath(sessionId);
-    if (!usagePath) return null;
-    return this.host.io.readJson(usagePath, SessionUsageSchema)?.usage ?? null;
+  /** The session's usage ledger, oldest call first; a line that does not parse fails the read and names the file. */
+  readUsageLedger(sessionId: string): UsageLedgerLine[] {
+    const ledgerPath = this.getUsageLedgerPath(sessionId);
+    const result = readJsonl(ledgerPath, UsageLedgerLineSchema.parse);
+    assertNoJsonlDiagnostics(ledgerPath, result.diagnostics);
+    return result.records;
+  }
+
+  appendUsageLedger(sessionId: string, line: UsageLedgerLine): void {
+    appendJsonl(this.getUsageLedgerPath(sessionId), line);
   }
 
   getSessionShellStatePath(sessionId: string): string | null {
@@ -61,17 +63,6 @@ export class SessionContextStore {
       throw new Error(`Session not found for shell state: ${sessionId}`);
     }
     this.host.io.writeJsonAtomic(statePath, toSessionShellStateManifest({ cwd }));
-  }
-
-  writeSessionUsage(sessionId: string, usage: RunContextUsageSummary): void {
-    if (isSubagentScopeId(sessionId)) {
-      return;
-    }
-    const usagePath = this.getSessionUsagePath(sessionId);
-    if (!usagePath) {
-      throw new Error(`Session not found for usage snapshot: ${sessionId}`);
-    }
-    this.host.io.writeJsonAtomic(usagePath, toSessionUsageManifest(usage));
   }
 
   writeSessionContextJournal(sessionId: string, entries: SessionContextTurnEntry[]): void {

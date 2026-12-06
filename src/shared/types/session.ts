@@ -222,18 +222,20 @@ export type RunRecord = ConversationRunRecord | MissionRunRecord;
 
 export type RunSummary = RunRecord;
 
-export type ContextUsageBreakdownId =
-  | 'system_prompt'
-  | 'memory_files'
-  | 'skills'
-  | 'system_tools'
-  | 'mcp_tools'
-  | 'mcp_tools_deferred'
-  | 'builtin_tools_deferred'
-  | 'subagent_definitions'
-  | 'summarized_conversation'
-  | 'conversation'
-  | 'free';
+export const CONTEXT_USAGE_BREAKDOWN_IDS = [
+  'system_prompt',
+  'memory_files',
+  'skills',
+  'system_tools',
+  'mcp_tools',
+  'mcp_tools_deferred',
+  'builtin_tools_deferred',
+  'subagent_definitions',
+  'summarized_conversation',
+  'conversation',
+  'free',
+] as const;
+export type ContextUsageBreakdownId = (typeof CONTEXT_USAGE_BREAKDOWN_IDS)[number];
 
 export interface ContextUsageBreakdownEntry {
   id: ContextUsageBreakdownId;
