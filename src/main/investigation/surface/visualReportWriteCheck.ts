@@ -1,6 +1,6 @@
 import { InvestigationError } from '../investigationErrors';
 import { hashesEqual } from '../investigationHash';
-import { resolveVisualReportBlocks } from './visualReportBindings';
+import { resolveSurface } from './resolveSurface';
 import { reportClosure } from './bindingClosure';
 import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
 import type { SurfaceEchoLine } from '@shared/types/surfaceSpec';
@@ -58,7 +58,10 @@ export function assertVisualReportWrite(
       `report ${artifactId} belongs to ${report.mission}, not ${record.mission}`,
     );
   const closure = reportClosure(context.sessionId, context.sources, context.lookup, report);
-  const { failures, echo } = resolveVisualReportBlocks(record, closure);
+  const { failures, echo } = resolveSurface('canvas', record.surface, {
+    closure,
+    report: { artifactId, expectedHash: entry.contentHash },
+  });
   if (failures.length) {
     const more = failures.length > FAILURES_SHOWN ? [`… and ${failures.length - FAILURES_SHOWN} more`] : [];
     throw new InvestigationError(

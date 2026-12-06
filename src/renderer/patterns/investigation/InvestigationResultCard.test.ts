@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MarkdownSourceProvider } from '../Markdown/markdownSources';
 import { MessageMarkdown } from '../Markdown/MessageMarkdown';
 import { useWorkflowStore } from '../../stores/workflowStore';
+import { ComposerRequestContext, type ComposerRequest } from '../composerRequestContext';
 import { InvestigationReaderContext, type InvestigationReaderRequest } from './investigationReaderContext';
-import { VisualReportRequestContext, type VisualReportRequest } from './visualReportRequestContext';
 import type { SessionTracePresentation } from '@shared/types/trace';
 import type { ClaimRecord, InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
 
@@ -104,10 +104,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-async function render(content: string, options: { streaming?: boolean; request?: VisualReportRequest | null } = {}) {
+async function render(content: string, options: { streaming?: boolean; request?: ComposerRequest | null } = {}) {
   const tree = createElement(InvestigationReaderContext.Provider, {
     value: (request: InvestigationReaderRequest) => opened.push(request),
-    children: createElement(VisualReportRequestContext.Provider, {
+    children: createElement(ComposerRequestContext.Provider, {
       value: options.request ?? null,
       children: createElement(MarkdownSourceProvider, {
         sources: [],
@@ -131,7 +131,7 @@ it('turns a lone report link in a finished answer into its card and sends the vi
   data.read.mockResolvedValue(reportRead);
   const send = vi.fn().mockResolvedValue({ status: 'accepted' });
   await render(`Cascades halved the shadow pass.\n\n[Report](${REPORT})\n\nSee also [the trial](${EXPERIMENT}).`, {
-    request: { unavailable: null, send },
+    request: { busy: false, missionProfile: false, send },
   });
 
   const card = document.querySelector('[data-testid="investigation-result-card"]')!;
@@ -173,7 +173,7 @@ it('offers the visual report only where a Composer can send it, and not to a Mis
   expect(buttonNamed('investigationReader.card.openReport')).toBeDefined();
   expect(buttonNamed('investigationReader.card.generateVisualReport')).toBeUndefined();
 
-  await render(`[Report](${REPORT})`, { request: { unavailable: 'planning', send: vi.fn() } });
+  await render(`[Report](${REPORT})`, { request: { busy: false, missionProfile: true, send: vi.fn() } });
   expect(buttonNamed('investigationReader.card.generateVisualReport')!.disabled).toBe(true);
   expect(document.body.textContent).toContain('investigationReader.card.generateNeedsGeneral');
 });
@@ -206,22 +206,27 @@ it('reads the card again once the session lists a new visual report, keeping the
     mission: 'optimizer' as const,
     report: { artifactId: 'report-1', expectedHash: hashOf('a') },
     reportCurrent: true,
-    lead: [
-      {
-        path: 'lead/0',
-        view: {
-          type: 'metric' as const,
+    highlights: ['frame'],
+    surface: {
+      kind: 'canvas' as const,
+      root: 'page',
+      nodes: {
+        page: { type: 'stack' as const, children: ['frame', 'why'] },
+        frame: {
+          type: 'stat' as const,
           label: 'Median frame time',
           value: { value: 0.016, format: 'seconds' as const },
           compareTo: { value: 0.021, format: 'seconds' as const },
         },
+        why: { type: 'heading' as const, text: 'Why the shadow pass shrank' },
       },
-    ],
-    sections: [],
+    },
   };
   await act(async () => resolve({ ...reportRead, visualReport }));
   const card = document.querySelector('[data-testid="investigation-result-card"]')!;
-  expect(card.querySelector('.investigation-result-card-lead')?.textContent).toContain('Median frame time');
+  // Only the highlights stand in the card; the rest of the tree is the visual report's.
+  expect(card.querySelector('.investigation-result-card-highlights')?.textContent).toContain('Median frame time');
+  expect(card.textContent).not.toContain('Why the shadow pass shrank');
   expect(card.querySelector('.investigation-result-card-headline')).toBeNull();
 
   await act(async () => buttonNamed('investigationReader.card.openVisualReport')!.click());

@@ -8,16 +8,15 @@ import { ImageCompare } from '../../ui/ImageCompare';
 import { Skeleton } from '../../ui/Skeleton';
 import { FailureAlert } from '../FailureAlert';
 import { PresentationSurfaceContext, type PresentationSurface } from '../presentation/presentationSurface';
+import { SurfaceRenderer } from '../presentation/SurfaceRenderer';
 import { usePresentationImage } from '../presentation/usePresentationImage';
 import { DEVELOPER_REPORT_EXPORT, FileExportStatus } from './FileExportStatus';
 import { useInvestigationReader } from './investigationReaderContext';
 import { useDeveloperReportExport } from './useFileExport';
 import { useGenerateVisualReport } from './useGenerateVisualReport';
 import { useInvestigationResultCard } from './useInvestigationResultCard';
-import { VisualReportLead } from './VisualReportDocument';
 import type { CardHeadline, ResultCardModel } from './resultCardModel';
 import type { FigureImage } from '@shared/types/investigationFigures';
-import type { VisualReportSlot } from '@shared/types/investigationVisualReport';
 import './InvestigationResultCard.css';
 
 export interface ResultCardLink {
@@ -64,13 +63,13 @@ function CardHeadlineLine({ headline }: { headline: CardHeadline }) {
   );
 }
 
-/** The visual report's lead in the card: the blocks it opens with, image pairs as thumbnails, no block actions. */
-function CardLead({ sessionId, lead }: { sessionId: string; lead: readonly VisualReportSlot[] }) {
-  const surface = useMemo<PresentationSurface>(() => ({ sessionId, actions: false, compact: true }), [sessionId]);
+/** The visual report's highlights in the card: headline numbers, an image pair as thumbnails, a chart; no actions. */
+function CardHighlights({ sessionId, visual }: { sessionId: string; visual: NonNullable<ResultCardModel['visual']> }) {
+  const surface = useMemo<PresentationSurface>(() => ({ sessionId, mode: 'card' }), [sessionId]);
   return (
-    <div className="investigation-result-card-lead">
+    <div className="investigation-result-card-highlights">
       <PresentationSurfaceContext.Provider value={surface}>
-        <VisualReportLead slots={lead} />
+        <SurfaceRenderer view={visual.surface} only={visual.highlights} />
       </PresentationSurfaceContext.Provider>
     </div>
   );
@@ -107,6 +106,7 @@ function ReadyCard({
     expectedHash: link.record.contentHash,
   });
   const generate = useGenerateVisualReport(sessionId, { title: model.title || link.label, href: link.href });
+  const highlighted = model.visual?.highlights.length ? model.visual : null;
   return (
     <CardFrame title={model.title || link.label}>
       <div className="investigation-result-card-title">{model.title || link.label}</div>
@@ -121,11 +121,11 @@ function ReadyCard({
           </Badge>
         ))}
       </div>
-      {model.visual ? <CardLead sessionId={sessionId} lead={model.visual.lead} /> : null}
-      {!model.visual && model.compare ? (
+      {highlighted ? <CardHighlights sessionId={sessionId} visual={highlighted} /> : null}
+      {!highlighted && model.compare ? (
         <CardCompare sessionId={sessionId} before={model.compare.before} after={model.compare.after} />
       ) : null}
-      {!model.visual && model.headline ? <CardHeadlineLine headline={model.headline} /> : null}
+      {!highlighted && model.headline ? <CardHeadlineLine headline={model.headline} /> : null}
       <div className="investigation-result-card-actions">
         <Button size="sm" aria-haspopup="dialog" data-record-open={link.href} onClick={() => open('review')}>
           {t('investigationReader.card.openReport')}
@@ -178,7 +178,7 @@ function ReadyCard({
 
 /**
  * A report link that stands alone in a finished answer, as the report's card: title, the Mission and how far its
- * claims were verified, then its visual report's lead, or without one the first before-and-after pair and measured
+ * claims were verified, then its visual report's highlights, or without one the first before-and-after pair and measured
  * headline; and the actions to open it (or its visual report), export its technical report and ask for a visual
  * report. A link to any other record, one that cannot be read, or one outside
  * the workbench stays the chip `fallback` renders.

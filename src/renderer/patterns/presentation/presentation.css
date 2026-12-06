@@ -1,4 +1,4 @@
-/* Presentation blocks: resolved values, charts, tables and images laid out by a visual report. */
+/* Presentation blocks: resolved values, charts, tables and images laid out by a surface. */
 
 .presentation-block {
   position: relative;
@@ -221,29 +221,4 @@
 .presentation-table td.is-numeric {
   text-align: right;
   white-space: nowrap;
-}
-
-/* Columns: two side by side while each keeps a readable width, one under the other below that. */
-.presentation-columns {
-  container-type: inline-size;
-  min-width: 0;
-}
-
-.presentation-columns-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-
-.presentation-column {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-@container (min-width: 36rem) {
-  .presentation-columns-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

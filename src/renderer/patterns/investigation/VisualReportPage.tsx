@@ -9,9 +9,9 @@ import { VisualReportDocument } from './VisualReportDocument';
 import { useVisualReportSurface } from './visualReportSurface';
 import type { VisualReportView } from '@shared/types/investigationVisualReport';
 
-/** The reader's visual report page: the document with each block's own actions. */
+/** The reader's visual report page: the document with each component's own actions. */
 export function VisualReportPage({ sessionId, view }: { sessionId: string; view: VisualReportView }) {
-  const surface = useVisualReportSurface(sessionId, true);
+  const surface = useVisualReportSurface(sessionId, 'page');
   return (
     <PresentationSurfaceContext.Provider value={surface}>
       <VisualReportDocument view={view} />

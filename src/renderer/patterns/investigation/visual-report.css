@@ -1,4 +1,4 @@
-/* A visual report: title, lead, then sections of presentation blocks. The reading page and the print share it. */
+/* A visual report: title, then the composed surface. The reading page and the print share it. */
 
 .visual-report {
   display: grid;
@@ -35,38 +35,6 @@
   line-height: var(--type-meta-line);
 }
 
-/* Headline numbers share a row; a comparison or chart takes the full width. */
-.visual-report-lead {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.visual-report-lead-item {
-  min-width: 0;
-}
-
-.visual-report-lead-item.is-wide {
-  grid-column: 1 / -1;
-}
-
-.visual-report-section {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--token-border-subtle);
-}
-
-.visual-report-heading {
-  margin: 0;
-  color: var(--token-text-primary);
-  font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
-  line-height: var(--type-body-line);
-}
-
 .visual-report-empty {
   display: grid;
   gap: var(--space-2);
@@ -79,14 +47,14 @@
   line-height: var(--type-meta-line);
 }
 
-/* Print: a block or a lead item never splits across pages, and a heading stays with what follows it. */
+/* Print: a block never splits across pages, and a heading or group title stays with what follows it. */
 @media print {
-  .visual-report .presentation-block,
-  .visual-report-lead-item {
+  .visual-report .presentation-block {
     break-inside: avoid;
   }
 
-  .visual-report-heading {
+  .visual-report .surface-heading,
+  .visual-report .surface-group-title {
     break-after: avoid;
   }
 

@@ -1,27 +1,13 @@
 import { useI18n } from '../../i18n';
-import { cn } from '../../lib/cn';
 import { Badge } from '../../ui/Badge';
 import { Icon } from '../../ui/Icon';
-import { PresentationBlock } from '../presentation/PresentationBlock';
-import type { VisualReportSlot, VisualReportView } from '@shared/types/investigationVisualReport';
+import { SurfaceRenderer } from '../presentation/SurfaceRenderer';
+import type { VisualReportView } from '@shared/types/investigationVisualReport';
 import './visual-report.css';
-
-/** The lead: headline numbers side by side, a comparison or chart across the full width. */
-export function VisualReportLead({ slots }: { slots: readonly VisualReportSlot[] }) {
-  return (
-    <div className="visual-report-lead">
-      {slots.map((slot) => (
-        <div key={slot.path} className={cn('visual-report-lead-item', slot.view.type !== 'metric' && 'is-wide')}>
-          <PresentationBlock slot={slot} />
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /**
  * A visual report as one document: its title and Mission, a note when the report it lays out has a newer version,
- * the lead, then each section. The reading page and the print surface draw the same document.
+ * then the component tree the Agent composed. The reading page and the print surface draw the same document.
  */
 export function VisualReportDocument({ view }: { view: VisualReportView }) {
   const { t } = useI18n();
@@ -37,15 +23,7 @@ export function VisualReportDocument({ view }: { view: VisualReportView }) {
           {t('investigationReader.visual.superseded')}
         </p>
       )}
-      <VisualReportLead slots={view.lead} />
-      {view.sections.map((section, index) => (
-        <section key={`${index}:${section.heading}`} className="visual-report-section">
-          <h3 className="visual-report-heading">{section.heading}</h3>
-          {section.blocks.map((slot) => (
-            <PresentationBlock key={slot.path} slot={slot} />
-          ))}
-        </section>
-      ))}
+      <SurfaceRenderer view={view.surface} />
     </article>
   );
 }

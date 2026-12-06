@@ -1,39 +1,31 @@
-import { useState } from 'react';
 import { useI18n } from '../../i18n';
-import { reportLinkMarkdown, useVisualReportRequest, type VisualReportSendOutcome } from './visualReportRequestContext';
+import { useComposerPrompt } from '../composerRequestContext';
 
-type GenerateState = { status: 'sending' } | { status: 'failed'; reason: unknown } | null;
+/** A Markdown link label with the characters that would end or escape it written literally. */
+const escapeLinkLabel = (label: string) => label.replace(/[\\[\]]/g, (character) => `\\${character}`);
 
-const failureOf = (outcome: VisualReportSendOutcome | undefined): GenerateState =>
-  outcome && (outcome.status === 'rejected' || outcome.status === 'unknown')
-    ? { status: 'failed', reason: outcome.error || outcome.status }
-    : null;
+/** The report as a Markdown link inside the fixed request, so the Agent reads the exact version the card showed. */
+export const reportLinkMarkdown = (title: string, href: string) => `[${escapeLinkLabel(title)}](${href})`;
 
 /**
  * Asks the current Agent for a visual report of one report version, through the workbench's Composer. Absent outside
- * the workbench; `unavailable` says why it cannot go right now.
+ * the workbench; `unavailable` says why it cannot go right now: a turn is running, or a Mission profile is selected.
  */
 export function useGenerateVisualReport(sessionId: string, report: { title: string; href: string }) {
   const { t } = useI18n();
-  const request = useVisualReportRequest();
-  const [state, setState] = useState<GenerateState>(null);
-  const run = async () => {
-    if (!request || request.unavailable || state?.status === 'sending') return;
-    setState({ status: 'sending' });
-    const prompt = t('investigationReader.card.generatePrompt', {
-      report: reportLinkMarkdown(report.title, report.href),
-    });
-    try {
-      setState(failureOf(await request.send(sessionId, prompt)));
-    } catch (reason) {
-      setState({ status: 'failed', reason });
-    }
-  };
+  const prompt = useComposerPrompt(sessionId);
+  const { request } = prompt;
+  const unavailable = !request ? null : request.busy ? 'busy' : request.missionProfile ? 'planning' : null;
   return {
     available: Boolean(request),
-    unavailable: request?.unavailable ?? null,
-    sending: state?.status === 'sending',
-    failure: state?.status === 'failed' ? state.reason : undefined,
-    run,
+    unavailable,
+    sending: prompt.sending,
+    failure: prompt.failure,
+    run: async () => {
+      if (unavailable) return;
+      await prompt.send(
+        t('investigationReader.card.generatePrompt', { report: reportLinkMarkdown(report.title, report.href) }),
+      );
+    },
   };
 }

@@ -1,6 +1,6 @@
 import { hashesEqual } from '../investigationHash';
 import { isRecordUnreadable } from '../reportResolution';
-import { resolveVisualReportBlocks } from './visualReportBindings';
+import { resolveSurface } from './resolveSurface';
 import { reportClosure, type BindingClosure } from './bindingClosure';
 import type { VisualReportRecord, VisualReportView } from '@shared/types/investigationVisualReport';
 import type { InvestigationRecord, InvestigationReport } from '@shared/types/renderdocInvestigation';
@@ -31,7 +31,7 @@ function closureFor(context: VisualReportReadContext, record: VisualReportRecord
 
 /**
  * A visual report as the reader draws it, recomputed on every read: whether its report version is still current, and
- * each block resolved or left unreadable on its own. Only the tool results behind pointers are cached, by hash.
+ * each component resolved or left unreadable on its own. Only the tool results behind pointers are cached, by hash.
  */
 export function visualReportView(
   context: VisualReportReadContext,
@@ -39,7 +39,10 @@ export function visualReportView(
   record: VisualReportRecord,
 ): VisualReportView {
   const reportEntry = context.entries.find((entry) => entry.artifactId === record.report.artifactId);
-  const { lead, sections } = resolveVisualReportBlocks(record, closureFor(context, record));
+  const { view } = resolveSurface('canvas', record.surface, {
+    closure: closureFor(context, record),
+    report: { artifactId: record.report.artifactId, expectedHash: record.report.expectedHash },
+  });
   return {
     artifactId: artifact.artifactId,
     contentHash: artifact.contentHash,
@@ -47,8 +50,8 @@ export function visualReportView(
     mission: record.mission,
     report: record.report,
     reportCurrent: reportEntry?.status === 'ready' && hashesEqual(reportEntry.contentHash, record.report.expectedHash),
-    lead,
-    sections,
+    highlights: record.highlights ?? [],
+    surface: view,
   };
 }
 

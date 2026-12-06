@@ -1,14 +1,14 @@
 import { useI18n } from '../../i18n';
 import { formatChange, formatScaled, valueScale } from '../../lib/valueFormat';
-import type { PresentationBlockView } from '@shared/types/presentationBlocks';
+import type { SurfaceNodeView } from '@shared/types/surface';
 
-type MetricView = Extract<PresentationBlockView, { type: 'metric' }>;
+type StatView = Extract<SurfaceNodeView, { type: 'stat' }>;
 
 /**
  * One headline number. A comparison reads "before → after" in one shared unit with the relative change beside it; a
  * share (percent) leaves the change out, since a change of a percentage reads as points or as a ratio alike.
  */
-export function MetricBlock({ view }: { view: MetricView }) {
+export function MetricBlock({ view }: { view: StatView }) {
   const { t, language } = useI18n();
   const { value, compareTo } = view;
   const scale = valueScale(value.format, compareTo ? [value.value, compareTo.value] : [value.value]);

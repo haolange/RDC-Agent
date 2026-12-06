@@ -23,7 +23,7 @@ import { persistSessionAgentId } from './sessionAgentId';
 import { useQueuedHandoffSuggestion } from './useQueuedHandoffSuggestion';
 import { isActiveRun } from './composerTurnIdle';
 import type { AgentMode, ModeConfig } from '@shared/types/layout';
-import type { VisualReportRequest } from '../../patterns/investigation/visualReportRequestContext';
+import type { ComposerRequest } from '../../patterns/composerRequestContext';
 
 export function useComposer(options: {
   effectiveLeftCollapsed: boolean;
@@ -151,15 +151,16 @@ export function useComposer(options: {
     inspectRequest: send.inspectHandoff,
   });
 
-  // A report card's request goes out like a handoff: as the next message, on the session's Agent, leaving the draft.
+  // A surface's request goes out like a handoff: as the next message, on the session's Agent, leaving the draft.
   const { isComposerBusy, sendHandoffPrompt } = send;
-  const planningAgent = agentCompletionContract(selectedAgent) === 'investigation-report';
-  const visualReportRequest = useMemo<VisualReportRequest>(
+  const missionProfile = agentCompletionContract(selectedAgent) === 'investigation-report';
+  const composerRequest = useMemo<ComposerRequest>(
     () => ({
-      unavailable: isComposerBusy ? 'busy' : planningAgent ? 'planning' : null,
+      busy: isComposerBusy,
+      missionProfile,
       send: (sessionId, prompt) => sendHandoffPrompt({ sessionId, agentId: selectedAgentId, prompt }),
     }),
-    [isComposerBusy, planningAgent, selectedAgentId, sendHandoffPrompt],
+    [isComposerBusy, missionProfile, selectedAgentId, sendHandoffPrompt],
   );
 
   useComposerDomEffects({
@@ -203,7 +204,7 @@ export function useComposer(options: {
     isDropActive: attachments.isDropActive,
     setIsDropActive: attachments.setIsDropActive,
     handoff,
-    visualReportRequest,
+    composerRequest,
     handlePromptSend: send.handlePromptSend,
     planReviewContinuation: send.planReviewContinuation,
     handlePromptKeyDown: send.handlePromptKeyDown,

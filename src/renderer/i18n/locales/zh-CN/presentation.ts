@@ -14,4 +14,6 @@ export const zhPresentation: Record<keyof typeof enPresentation, string> = {
   'presentation.compare': '{before} → {after}',
   'presentation.before': '之前',
   'presentation.after': '之后',
+  'presentation.unchanged': '不变',
+  'presentation.askFailed': '问题没有发出。',
 };

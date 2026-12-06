@@ -44,8 +44,8 @@ function renderBlockInPanel(blockHeight: number) {
     panelRoot.render(
       createElement(
         PresentationSurfaceContext.Provider,
-        { value: { sessionId: 'session-1', actions: true, compact: false } },
-        createElement(BlockFrame, { path: 'sections/0/blocks/0', children: createElement('p', null, 'block') }),
+        { value: { sessionId: 'session-1', mode: 'page' } },
+        createElement(BlockFrame, { path: 'components/block', children: createElement('p', null, 'block') }),
       ),
     ),
   );

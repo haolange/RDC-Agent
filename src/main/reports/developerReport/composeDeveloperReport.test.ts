@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { composeDeveloperReport } from './composeDeveloperReport';
 import type { DeveloperReportInput } from './developerReportTypes';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
+import type { ChartView } from '@shared/types/presentationBlocks';
 
 const hashOf = (letter: string) => `sha256:${letter.repeat(64)}`;
 
@@ -119,7 +120,16 @@ it('writes figures from the records, marks what no longer verifies and states ev
     expect(chapter(title).trim()).toBe('未记录');
 });
 
-it('lays out the visual report as Markdown: resolved values, chart data as a table, the diagram as a schematic', () => {
+it('lays out the visual report as Markdown in tree order: values, chart data as a table, titled groups as headings', () => {
+  const chart: ChartView = {
+    kind: 'bar',
+    format: 'microseconds',
+    categories: ['Draw 12'],
+    series: [
+      { id: 'baseline', label: '', role: 'baseline', values: [4] },
+      { id: 'variant', label: '', role: 'variant', values: [null] },
+    ],
+  };
   const { markdown } = composeDeveloperReport({
     ...input,
     language: 'en',
@@ -130,68 +140,85 @@ it('lays out the visual report as Markdown: resolved values, chart data as a tab
       mission: 'optimizer',
       report: { artifactId: 'report-1', expectedHash: hashOf('c') },
       reportCurrent: true,
-      lead: [
-        {
-          path: 'lead/0',
-          view: {
-            type: 'metric',
+      highlights: ['frame'],
+      surface: {
+        kind: 'canvas',
+        root: 'page',
+        nodes: {
+          page: { type: 'stack', children: ['frame', 'draws', 'views'] },
+          frame: {
+            type: 'stat',
             label: 'Median frame',
             value: { value: 16.4, format: 'milliseconds' },
             compareTo: { value: 21.25, format: 'milliseconds' },
           },
-        },
-      ],
-      sections: [
-        {
-          heading: 'Draws',
-          blocks: [
-            {
-              path: 'sections/0/blocks/0',
-              view: {
-                type: 'chart',
-                title: 'Draw cost',
-                chart: {
-                  kind: 'bar',
-                  format: 'microseconds',
-                  categories: ['Draw 12'],
-                  series: [
-                    { id: 'baseline', label: '', role: 'baseline', values: [4] },
-                    { id: 'variant', label: '', role: 'variant', values: [null] },
-                  ],
-                },
-              },
-            },
-            { path: 'sections/0/blocks/1', view: { type: 'diagram', title: 'Passes', mermaid: 'graph LR; A-->B' } },
-            {
-              path: 'sections/0/blocks/2',
-              view: { type: 'unreadable', reason: 'evidence ev-1 is not part of the report' },
-            },
-            {
-              path: 'sections/0/blocks/3',
-              view: {
-                type: 'passGraph',
-                title: 'Frame graph',
-                nodes: [
-                  { id: 'shadow', label: 'Shadow "cascades"', basis: 'observed' },
-                  { id: 'main', label: 'Main', basis: 'inferred' },
+          draws: { type: 'card', title: 'Draws', children: ['cost', 'passes', 'gone', 'graph'] },
+          cost: { type: 'chart', title: 'Draw cost', chart },
+          passes: { type: 'diagram', title: 'Passes', mermaid: 'graph LR; A-->B' },
+          gone: { type: 'unreadable', reason: 'evidence ev-1 is not part of the report' },
+          graph: {
+            type: 'passGraph',
+            title: 'Frame graph',
+            nodes: [
+              { id: 'shadow', label: 'Shadow "cascades"', basis: 'observed' },
+              { id: 'main', label: 'Main', basis: 'inferred' },
+            ],
+            edges: [{ from: 'shadow', to: 'main', basis: 'inferred' }],
+          },
+          views: {
+            type: 'tabs',
+            style: 'tabs',
+            tabs: [
+              { label: 'Saved', child: 'saved' },
+              { label: 'States', child: 'states' },
+            ],
+          },
+          saved: {
+            type: 'text',
+            markdown: 'Saves {saved} a frame.',
+            values: { saved: { value: 4.85, format: 'milliseconds' } },
+          },
+          states: {
+            type: 'valueTable',
+            title: 'States',
+            columns: ['Baseline', 'Variant'],
+            rows: [
+              {
+                label: 'Frame',
+                cells: [
+                  { value: { value: 21.25, format: 'milliseconds' }, unchanged: false },
+                  { value: { value: 21.25, format: 'milliseconds' }, unchanged: true },
                 ],
-                edges: [{ from: 'shadow', to: 'main', basis: 'inferred' }],
               },
-            },
-          ],
+            ],
+          },
         },
-      ],
+      },
     },
   });
   const figures = markdown.split('## Figures\n\n')[1]!.split('\n## ')[0]!;
+  const order = [
+    '**Median frame**',
+    '### Draws',
+    '**Draw cost**',
+    '**Passes**',
+    'no longer resolves',
+    'flowchart TD',
+    '### Saved',
+    'Saves 4.85 ms a frame.',
+    '### States',
+  ];
+  expect(order.map((text) => figures.indexOf(text))).toEqual(
+    [...order.map((text) => figures.indexOf(text))].sort((a, b) => a - b),
+  );
   expect(figures).toContain('- **Median frame**: 21.25 ms → 16.4 ms');
-  expect(figures).toContain('### Draws');
   expect(figures).toContain('|  | Baseline | Variant |\n| --- | --- | --- |\n| Draw 12 | 4 µs | — |');
   expect(figures).toContain('**Passes** (schematic)\n\n```mermaid\ngraph LR; A-->B\n```');
   expect(figures).toContain(
     '```mermaid\nflowchart TD\n  n0["Shadow #quot;cascades#quot;"]\n  n1(["Main"])\n  n0 -.-> n1\n```',
   );
   expect(figures).toContain(
-    '*Block `sections/0/blocks/2` no longer resolves: evidence ev-1 is not part of the report*',
+    '*Component `components/gone` no longer resolves: evidence ev-1 is not part of the report*',
   );
+  expect(figures).toContain('| Frame | 21.25 ms | unchanged |');
 });

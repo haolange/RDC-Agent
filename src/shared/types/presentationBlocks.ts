@@ -1,6 +1,6 @@
 /**
- * Presentation blocks as a renderer draws them: every value already resolved by main, every image named by the bytes
- * it must have. Nothing here knows where a value came from; the investigation layer resolves its bindings into these.
+ * The resolved values a surface node carries: numbers with their format, images by the bytes they must have, chart
+ * and table data. Nothing here knows where a value came from; the investigation layer resolves its bindings into these.
  */
 
 /** How a resolved number reads; a time format also says which unit the number is in. */
@@ -55,28 +55,3 @@ export interface TableView {
   columns: Array<{ key: string; label: string; format?: ValueFormat }>;
   rows: TableCell[][];
 }
-
-export interface PresentationSlot<Extra = never> {
-  /** The block's place in its record, e.g. `sections/1/blocks/2`; diagnostics name blocks by it. */
-  path: string;
-  view: PresentationBlockView<Extra> | Extra;
-}
-
-export type PresentationBlockView<Extra = never> =
-  | { type: 'text'; markdown: string }
-  | { type: 'metric'; label: string; value: ResolvedValue; compareTo?: ResolvedValue; caption?: string }
-  | { type: 'image'; image: PresentationImage; caption: string; region?: ImageRegion }
-  | {
-      type: 'imageCompare';
-      title: string;
-      before: PresentationImage;
-      after: PresentationImage;
-      diff?: PresentationImage;
-      caption?: string;
-    }
-  | { type: 'chart'; title: string; chart: ChartView }
-  | { type: 'table'; title: string; table: TableView }
-  | { type: 'diagram'; title: string; mermaid: string }
-  | { type: 'columns'; columns: [Array<PresentationSlot<Extra>>, Array<PresentationSlot<Extra>>] }
-  /** A block whose source no longer reads; the reason is technical and only reaches diagnostics. */
-  | { type: 'unreadable'; reason: string };

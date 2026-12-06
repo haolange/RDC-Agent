@@ -1,28 +1,43 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import type { SurfaceActionView } from '@shared/types/surface';
 
-/** Where blocks are drawn. Images resolve through the session that owns them. */
+/**
+ * How a surface is shown. `page`: the reading page, with each component's actions (copy as image) and tabs and
+ * collapsibles to switch. `print`: the same document laid out whole, every tab and collapsible open, no actions.
+ * `card`: a chat card's highlights, image pairs as thumbnails and charts without their data table.
+ */
+export type PresentationMode = 'page' | 'print' | 'card';
+
+/** One action of an actions component: its label and the action main resolved. */
+export interface SurfaceActionItem {
+  label: string;
+  action: SurfaceActionView;
+}
+
+/** Where components are drawn. Images resolve through the session that owns them. */
 export interface PresentationSurface {
   sessionId: string;
-  /** Per-block actions (copy as image); only the reading page offers them, never a card or a print. */
-  actions: boolean;
-  /** A chat card's lead: image pairs as small thumbnails, charts without their data table. */
-  compact: boolean;
+  mode: PresentationMode;
   /**
-   * Draws a text block's Markdown. The owner supplies it, so blocks stay free of the Markdown stack that itself renders
-   * result cards; a surface that never holds text (a card's lead) has none.
+   * Draws a text component's Markdown, its placeholders already filled. The owner supplies it, so components stay free
+   * of the Markdown stack that itself renders result cards; a surface that never holds text (a card) has none.
    */
   renderText?: (markdown: string) => ReactNode;
   /**
-   * Draws a block of the owner's own domain, one the presentation layer does not know (an investigation's claim or pass
-   * graph); the frame around it stays the presentation layer's. A surface that holds only presentation blocks has none.
+   * Draws a component of the owner's own domain, one the presentation layer does not know (an investigation's claim or
+   * pass graph); the frame around it stays the presentation layer's. A surface that holds none has none.
    */
   renderBlock?: (view: { type: string }) => ReactNode;
+  /** Draws a callout's verification level, a level of the owner's domain. */
+  renderVerification?: (level: string) => ReactNode;
+  /** Draws one action as a button that runs it; a surface that cannot act (a print) has none and shows no actions. */
+  renderAction?: (item: SurfaceActionItem) => ReactNode;
 }
 
 export const PresentationSurfaceContext = createContext<PresentationSurface | null>(null);
 
 export function usePresentationSurface(): PresentationSurface {
   const surface = useContext(PresentationSurfaceContext);
-  if (!surface) throw new Error('Presentation blocks render inside a PresentationSurfaceContext');
+  if (!surface) throw new Error('Presentation components render inside a PresentationSurfaceContext');
   return surface;
 }

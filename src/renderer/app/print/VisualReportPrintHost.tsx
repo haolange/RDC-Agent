@@ -77,7 +77,7 @@ export function VisualReportPrintHost({ children }: { children: ReactNode }) {
     [api],
   );
 
-  const surface = useVisualReportSurface(job?.sessionId ?? '', false);
+  const surface = useVisualReportSurface(job?.sessionId ?? '', 'print');
 
   return (
     <VisualReportPrintContext.Provider value={desktop && api ? print : null}>

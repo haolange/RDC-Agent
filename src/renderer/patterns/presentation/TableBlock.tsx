@@ -1,8 +1,9 @@
 import { useI18n } from '../../i18n';
 import { formatScaled, valueScale, type ValueScale } from '../../lib/valueFormat';
-import type { PresentationBlockView, TableCell } from '@shared/types/presentationBlocks';
+import type { TableCell } from '@shared/types/presentationBlocks';
+import type { SurfaceNodeView } from '@shared/types/surface';
 
-type TableBlockView = Extract<PresentationBlockView, { type: 'table' }>;
+type TableBlockView = Extract<SurfaceNodeView, { type: 'table' }>;
 
 /** Each formatted column reads in one unit, chosen for its largest value. */
 function columnScales(view: TableBlockView): Array<ValueScale | null> {

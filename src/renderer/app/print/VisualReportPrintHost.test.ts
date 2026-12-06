@@ -26,8 +26,24 @@ const view: VisualReportView = {
   mission: 'debugger',
   report: { artifactId: 'report-1', expectedHash: `sha256:${'a'.repeat(64)}` },
   reportCurrent: true,
-  lead: [],
-  sections: [],
+  highlights: [],
+  surface: {
+    kind: 'canvas',
+    root: 'page',
+    nodes: {
+      page: {
+        type: 'tabs',
+        style: 'tabs',
+        tabs: [
+          { label: 'Strands', child: 'strands' },
+          { label: 'More', child: 'more' },
+        ],
+      },
+      strands: { type: 'heading', text: 'Strand order' },
+      more: { type: 'collapsible', title: 'Detail', open: false, children: ['detail'] },
+      detail: { type: 'heading', text: 'Folded detail' },
+    },
+  },
 };
 
 let root: Root;
@@ -72,7 +88,15 @@ it('prints in the light theme and gives the window its own theme and layout back
     expectedHash: view.contentHash,
   });
   expect(document.documentElement.dataset.printSurface).toBe('');
-  expect(document.querySelector('.print-surface [data-testid="visual-report"]')).not.toBeNull();
+  // A print cannot be switched: every tab and collapsible lies open under its title.
+  const printed = document.querySelector('.print-surface [data-testid="visual-report"]');
+  expect(printed?.querySelector('[role="tab"]')).toBeNull();
+  expect([...printed!.querySelectorAll('.surface-group-title')].map((title) => title.textContent)).toEqual([
+    'Strands',
+    'More',
+    'Detail',
+  ]);
+  expect(printed?.textContent).toContain('Folded detail');
   expect(data.themes).toEqual(['light']);
 
   await act(async () => fail(new Error('printToPDF failed')));

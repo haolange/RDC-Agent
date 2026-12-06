@@ -2,7 +2,7 @@ import { VERIFICATION_LEVELS } from '@shared/types/renderdocInvestigation';
 import { measurementHeadline, type MeasurementHeadline } from '@shared/utils/measurementHeadline';
 import { experimentImageSet } from './experimentFigureModel';
 import type { FigureImage, MeasurementMethod, MeasurementUnit } from '@shared/types/investigationFigures';
-import type { VisualReportSlot } from '@shared/types/investigationVisualReport';
+import type { VisualReportView } from '@shared/types/investigationVisualReport';
 import type {
   ClaimRecord,
   InvestigationMission,
@@ -29,8 +29,11 @@ export interface ResultCardModel {
   compare: { before: FigureImage; after: FigureImage } | null;
   /** The first experiment, in the report's order, whose measurement reduces to one baseline and one variant figure. */
   headline: CardHeadline | null;
-  /** The report's visual report: its lead stands in the card instead of the comparison and headline above. */
-  visual: { lead: VisualReportSlot[] } | null;
+  /**
+   * The report's visual report. Its highlights, when it names any, stand in the card instead of the comparison and
+   * headline above; without them those stay, and the card offers to open it.
+   */
+  visual: Pick<VisualReportView, 'surface' | 'highlights'> | null;
 }
 
 /** The card of a readable report; anything else (another kind, a failed or degraded read) keeps its chip. */
@@ -68,6 +71,8 @@ export function resultCardModel(result: InvestigationReadIpcResult): ResultCardM
     }),
     compare,
     headline,
-    visual: result.visualReport ? { lead: result.visualReport.lead } : null,
+    visual: result.visualReport
+      ? { surface: result.visualReport.surface, highlights: result.visualReport.highlights }
+      : null,
   };
 }

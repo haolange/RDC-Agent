@@ -28,8 +28,9 @@
 //                 Claim, a draft Experiment comparing the two images, a ready Report → an answer whose closing
 //                 paragraph is the report's link, so the transcript shows the result card
 //     visual report  the result card's fixed "create a visual report" message (any language) → tool_search → one
-//                 ready visual_report bound to the linked report: an image comparison lead, a claim, prose and a
-//                 schematic → a short answer
+//                 ready visual_report bound to the linked report: an image comparison (the card's highlight), a
+//                 callout carrying the claim's level, tabs with the claim, prose, badges and a schematic, and an ask
+//                 and an export action → a short answer
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
 //   blocked outcome after its `glob`: the workspace has no capture, so the frozen goal cannot finish here.
 //   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Closing Review Pending") continue
@@ -357,34 +358,67 @@ function visualReportScenario(state, tools, prompt, history) {
             title: '这一帧改动前后的画面',
             mission: QA_MISSION,
             report,
-            lead: [
-              {
-                type: 'imageCompare',
-                title: '改动前后',
-                before: reads[0].image,
-                after: reads[1].image,
-                caption: '左为改动前，右为改动后。',
-              },
-            ],
-            sections: [
-              {
-                heading: '看到了什么',
-                blocks: [
-                  { type: 'claim', claimId: 'claim-qa' },
-                  { type: 'text', markdown: '两张画面都来自工具回执，结论只依据画面本身，没有回放或实测。' },
-                ],
-              },
-              {
-                heading: '画面从哪里来',
-                blocks: [
-                  {
-                    type: 'diagram',
-                    title: '这一帧的绘制顺序',
-                    mermaid: 'flowchart LR\n  A[清屏] --> B[绘制场景] --> C[后处理] --> D[呈现]',
-                  },
-                ],
-              },
-            ],
+            highlights: ['compare'],
+            surface: {
+              root: 'page',
+              components: [
+                { id: 'page', type: 'stack', children: ['compare', 'finding', 'views', 'next'] },
+                {
+                  id: 'compare',
+                  type: 'imageCompare',
+                  title: '改动前后',
+                  before: reads[0].image,
+                  after: reads[1].image,
+                  caption: '左为改动前，右为改动后。',
+                },
+                {
+                  id: 'finding',
+                  type: 'callout',
+                  tone: 'info',
+                  title: '改动后画面整体变亮',
+                  body: '左侧暗部的蓝色明显加深。',
+                  claimId: 'claim-qa',
+                },
+                {
+                  id: 'views',
+                  type: 'tabs',
+                  tabs: [
+                    { label: '看到了什么', child: 'seen' },
+                    { label: '画面从哪里来', child: 'source' },
+                  ],
+                },
+                { id: 'seen', type: 'stack', children: ['claim', 'basis'] },
+                { id: 'claim', type: 'claim', claimId: 'claim-qa' },
+                {
+                  id: 'basis',
+                  type: 'text',
+                  markdown: '两张画面都来自工具回执，结论只依据画面本身，没有回放或实测。',
+                },
+                { id: 'source', type: 'stack', children: ['scope', 'order'] },
+                {
+                  id: 'scope',
+                  type: 'badges',
+                  items: [
+                    { label: '画面对比', tone: 'info' },
+                    { label: '没有回放', tone: 'warning' },
+                  ],
+                },
+                {
+                  id: 'order',
+                  type: 'diagram',
+                  title: '这一帧的绘制顺序',
+                  mermaid: 'flowchart LR\n  A[清屏] --> B[绘制场景] --> C[后处理] --> D[呈现]',
+                },
+                {
+                  id: 'next',
+                  type: 'actions',
+                  items: [
+                    { label: '追问暗部为什么变蓝', action: { type: 'ask', prompt: '左侧暗部的蓝色为什么加深？' } },
+                    { label: '导出技术报告', action: { type: 'exportDeveloperReport' } },
+                  ],
+                },
+              ],
+            },
           },
           { status: 'ready', sourceRefs: [report] },
         ),

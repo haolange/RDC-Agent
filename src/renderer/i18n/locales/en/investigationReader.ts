@@ -148,4 +148,8 @@ export const enInvestigationReader = {
   'investigationReader.blocks.diffUnchanged': '{count} unchanged lines',
   'investigationReader.blocks.region': '{width}×{height} px at ({x}, {y})',
   'investigationReader.blocks.readings': 'Readings',
+  'investigationReader.blocks.epistemic.unknown': 'Unknown',
+  'investigationReader.blocks.epistemic.inferred': 'Inferred',
+  'investigationReader.blocks.epistemic.derived': 'Derived',
+  'investigationReader.blocks.epistemic.observed': 'Observed',
 } as const;

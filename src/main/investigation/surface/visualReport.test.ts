@@ -17,7 +17,8 @@ import {
 import { missingDeliverables } from '../missionDeliverables';
 import { readInvestigationForRenderer } from '../rendererRead';
 import { selectPointer, toolResultDocument } from './evidencePointer';
-import type { VisualBlock, VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { SurfaceComponent } from '@shared/types/surfaceSpec';
 
 const PNG = [
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -63,6 +64,7 @@ function setup() {
         ],
       },
       shader: { before: 'float k = 1.0;\nreturn k;', after: 'float k = 0.5;\nreturn k;' },
+      pixels: { centre: [0.5, 0.25, 0, 1], centreAfter: [0.5, 0.25, 0, 1], edge: [255, 0, 0], edgeAfter: [0, 0, 0] },
     },
   };
   const written = resolver.write(SESSION_ID, RESULT_URI, toolResult(payload, images), {
@@ -95,12 +97,16 @@ function setup() {
     experimentIds: ['exp-1'],
   });
   const reportRef = { artifactId: report.manifest.artifactId, expectedHash: report.contentHash };
-  const record = (lead: VisualBlock[], blocks: VisualBlock[] = []): VisualReportRecord => ({
+  /** The components one under another on a page; `extra` adds highlights or replaces the surface. */
+  const record = (components: SurfaceComponent[], extra: Partial<VisualReportRecord> = {}): VisualReportRecord => ({
     title: 'Shadow pass cost',
     mission: 'debugger',
     report: reportRef,
-    lead,
-    sections: blocks.length ? [{ heading: 'Detail', blocks }] : [],
+    surface: {
+      root: 'page',
+      components: [{ id: 'page', type: 'stack', children: components.map((component) => component.id) }, ...components],
+    },
+    ...extra,
   });
   const write = (body: VisualReportRecord, status: 'draft' | 'ready' = 'ready') =>
     service.writeRecord(SESSION_ID, {
@@ -134,20 +140,33 @@ const eventRows = {
   ],
 };
 
-describe('visual report bindings', () => {
+const pixel = (name: string) => ({ evidenceId: 'ev-1', artifact: RESULT_URI, pointer: `/result/pixels/${name}` });
+const gpuStat: SurfaceComponent = {
+  id: 'gpu',
+  type: 'stat',
+  label: 'GPU frame',
+  value: gpuTime,
+  format: 'milliseconds',
+};
+
+describe('visual report surfaces', () => {
   it('counts as the visual report deliverable for the report version it lays out', () => {
     const { report, record, write, service } = setup();
     expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toHaveLength(1);
-    write(record([{ type: 'metric', label: 'GPU frame', value: gpuTime, format: 'milliseconds' }]));
+    write(record([gpuStat]));
     expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toEqual([]);
   });
 
-  it('fails only its own read when its body no longer matches the record schema', () => {
+  it('fails only its own read when its body is in an earlier format', () => {
     const { resolver, report, reportRef, record, write, service } = setup();
-    const { artifactId } = write(
-      record([{ type: 'metric', label: 'GPU frame', value: gpuTime, format: 'milliseconds' }]),
-    ).manifest;
-    replaceInvestigationRecordBody(resolver, artifactId, { title: 'Earlier layout', report: reportRef, layout: [] });
+    const { artifactId } = write(record([gpuStat])).manifest;
+    replaceInvestigationRecordBody(resolver, artifactId, {
+      title: 'Earlier layout',
+      mission: 'debugger',
+      report: reportRef,
+      lead: [],
+      sections: [],
+    });
     expect(service.list(SESSION_ID).map((entry) => entry.artifactId)).toContain(artifactId);
     expect(service.readGraphRecords(SESSION_ID).map((read) => read.manifest.artifactId)).toContain(
       report.manifest.artifactId,
@@ -158,90 +177,240 @@ describe('visual report bindings', () => {
     expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toHaveLength(1);
   });
 
-  it('resolves every binding from the records at write time and echoes what each pointed at', () => {
+  const stack = (id: string, children: string[]): SurfaceComponent => ({ id, type: 'stack', children });
+  const note = (id: string): SurfaceComponent => ({ id, type: 'heading', text: id });
+  it.each<[string, (base: SurfaceComponent[]) => Partial<VisualReportRecord>, RegExp]>([
+    [
+      'a duplicate id',
+      (base) => ({ surface: { root: 'page', components: [...base, note('gpu')] } }),
+      /gpu: the id is used twice/,
+    ],
+    [
+      'a missing child',
+      () => ({ surface: { root: 'page', components: [stack('page', ['gone'])] } }),
+      /child gone is not one/,
+    ],
+    [
+      'a component laid out twice',
+      () => ({
+        surface: {
+          root: 'page',
+          components: [stack('page', ['a', 'b']), stack('a', ['c']), stack('b', ['c']), note('c')],
+        },
+      }),
+      /c: laid out by a, b/,
+    ],
+    [
+      'a cycle away from the root',
+      () => ({ surface: { root: 'page', components: [stack('page', []), stack('a', ['b']), stack('b', ['a'])] } }),
+      /a: not reachable from the root page[\s\S]*b: not reachable/,
+    ],
+    [
+      'a branch deeper than a canvas nests',
+      () => ({
+        surface: {
+          root: 'd1',
+          components: [1, 2, 3, 4, 5, 6].map((level) => stack(`d${level}`, [`d${level + 1}`])).concat(note('d7')),
+        },
+      }),
+      /d7: nested 7 deep; this surface nests at most 6/,
+    ],
+    [
+      'a placeholder without a value and a value without a placeholder',
+      () => ({
+        surface: {
+          root: 'page',
+          components: [
+            stack('page', ['words']),
+            { id: 'words', type: 'text', markdown: 'Saved {saved}.', values: { spent: { value: gpuTime } } },
+          ],
+        },
+      }),
+      /\{saved\} has no entry in values[\s\S]*values\.spent is not used in markdown/,
+    ],
+    [
+      'a highlight that is not a headline',
+      (base) => ({ highlights: ['page'], surface: { root: 'page', components: base } }),
+      /page is not a stat, imageCompare or chart/,
+    ],
+    [
+      'a component type outside the catalog',
+      () => ({
+        surface: {
+          root: 'page',
+          components: [stack('page', ['x']), { id: 'x', type: 'video' } as unknown as SurfaceComponent],
+        },
+      }),
+      /stack, row, grid/,
+    ],
+  ])('rejects %s before resolving anything', (_name, change, message) => {
+    const { record, write } = setup();
+    const base = record([gpuStat]).surface.components;
+    expect(() => write({ ...record([gpuStat]), ...change(base) })).toThrow(
+      expect.objectContaining({ code: 'INVESTIGATION_SCHEMA_INVALID', message: expect.stringMatching(message) }),
+    );
+  });
+
+  it('resolves every binding from the records at write time and echoes what each component pointed at', () => {
     const { images, record, write } = setup();
     const result = write(
       record(
         [
-          { type: 'metric', label: 'Shadow draw', value: variantMedian, format: 'milliseconds' },
-          { type: 'metric', label: 'GPU frame', value: gpuTime, format: 'milliseconds' },
-        ],
-        [
+          { id: 'shadow', type: 'stat', label: 'Shadow draw', value: variantMedian, format: 'milliseconds' },
+          gpuStat,
           {
+            id: 'summary',
+            type: 'text',
+            markdown: 'The frame spends {gpu}.',
+            values: { gpu: { value: gpuTime, format: 'milliseconds' } },
+          },
+          {
+            id: 'map',
             type: 'imageCompare',
             title: 'Shadow map',
             before: { uri: images[0]!.uri, expectedHash: images[0]!.hash },
             after: { uri: images[1]!.uri, expectedHash: `sha256:${images[1]!.hash}` },
           },
           {
+            id: 'cost',
             type: 'chart',
             kind: 'bar',
             title: 'Pass cost',
             source: { from: 'rows', rows: eventRows, category: 'name' },
           },
-          { type: 'table', title: 'Passes', source: eventRows },
+          { id: 'passes', type: 'table', title: 'Passes', source: eventRows },
+          {
+            id: 'states',
+            type: 'valueTable',
+            title: 'Before and after',
+            columns: ['Baseline', 'Variant'],
+            format: 'milliseconds',
+            baseline: 0,
+            rows: [
+              { label: 'GPU frame', cells: [gpuTime, gpuTime] },
+              { label: 'Shadow draw', cells: [gpuTime, variantMedian] },
+            ],
+          },
+          {
+            id: 'samples',
+            type: 'pixelSamples',
+            title: 'Present colour',
+            columns: ['Baseline', 'Variant'],
+            rows: [
+              { label: 'Centre', cells: [pixel('centre'), pixel('centreAfter')] },
+              { label: 'Edge', cells: [pixel('edge'), pixel('edgeAfter')] },
+            ],
+          },
+          {
+            id: 'chain',
+            type: 'evidenceChain',
+            title: 'Why',
+            items: [{ evidenceId: 'ev-1' }, { claimId: 'claim-obs' }],
+          },
         ],
+        { highlights: ['gpu', 'map'] },
       ),
     );
     expect(result.manifest.status).toBe('ready');
     expect(result.echo).toEqual([
-      expect.objectContaining({ path: 'lead/0', value: '0.002 milliseconds', source: 'exp-1 variant median' }),
-      expect.objectContaining({ path: 'lead/1', value: '4.25 milliseconds' }),
-      expect.objectContaining({ path: 'sections/0/blocks/0', value: 'before → after' }),
-      expect.objectContaining({ path: 'sections/0/blocks/1', value: '2 categories × 1 series in microseconds' }),
-      expect.objectContaining({ path: 'sections/0/blocks/2', value: '2 rows' }),
+      expect.objectContaining({
+        path: 'components/shadow',
+        value: '0.002 milliseconds',
+        source: 'exp-1 variant median',
+      }),
+      expect.objectContaining({ path: 'components/gpu', value: '4.25 milliseconds' }),
+      expect.objectContaining({ path: 'components/summary/values/gpu', value: '4.25 milliseconds' }),
+      expect.objectContaining({ path: 'components/map', value: 'before → after' }),
+      expect.objectContaining({ path: 'components/cost', value: '2 categories × 1 series in microseconds' }),
+      expect.objectContaining({ path: 'components/passes', value: '2 rows' }),
+      expect.objectContaining({ path: 'components/states', value: '2 × 2 in milliseconds, 1 unchanged' }),
+      expect.objectContaining({ path: 'components/samples', value: '2 points × 2 states, 1 unchanged' }),
+      expect.objectContaining({ path: 'components/chain', source: 'ev-1 → claim-obs' }),
     ]);
   });
 
-  it('rejects a draft, a stale report version, and lists every failing binding by its path at once', () => {
+  it('rejects a draft, a stale report version, and lists every failing binding by its component at once', () => {
     const { images, record, write } = setup();
-    const lead: VisualBlock[] = [{ type: 'metric', label: 'GPU frame', value: gpuTime }];
-    expect(() => write(record(lead), 'draft')).toThrow(/no draft stage/);
+    expect(() => write(record([gpuStat]), 'draft')).toThrow(/no draft stage/);
     expect(() =>
       write(
-        record(
-          [{ type: 'metric', label: 'Missing', value: { ...gpuTime, pointer: '/result/frame/cpu_ms' } }],
-          [
-            { type: 'metric', label: 'Elsewhere', value: { ...gpuTime, evidenceId: 'ev-elsewhere' } },
-            { type: 'image', caption: 'Shot', image: { uri: images[0]!.uri, expectedHash: 'f'.repeat(64) } },
-            { type: 'metric', label: 'Seconds as bytes', value: variantMedian, format: 'bytes' },
-          ],
-        ),
+        record([
+          { id: 'missing', type: 'stat', label: 'Missing', value: { ...gpuTime, pointer: '/result/frame/cpu_ms' } },
+          { id: 'elsewhere', type: 'stat', label: 'Elsewhere', value: { ...gpuTime, evidenceId: 'ev-elsewhere' } },
+          { id: 'shot', type: 'image', caption: 'Shot', image: { uri: images[0]!.uri, expectedHash: 'f'.repeat(64) } },
+          { id: 'bytes', type: 'stat', label: 'Seconds as bytes', value: variantMedian, format: 'bytes' },
+          {
+            id: 'chain',
+            type: 'evidenceChain',
+            title: 'Why',
+            items: [{ claimId: 'claim-obs' }, { claimId: 'claim-elsewhere' }],
+          },
+          {
+            id: 'colour',
+            type: 'pixelSamples',
+            title: 'Colour',
+            columns: ['Now'],
+            rows: [{ label: 'GPU', cells: [{ ...pixel(''), pointer: '/result/frame' }] }],
+          },
+        ]),
       ),
     ).toThrow(
       expect.objectContaining({
         code: 'INVESTIGATION_REF_UNRESOLVED',
         message: expect.stringMatching(
-          /lead\/0: \/result\/frame\/cpu_ms does not exist[\s\S]*sections\/0\/blocks\/0: evidence ev-elsewhere is not part of the report[\s\S]*sections\/0\/blocks\/1: [\s\S]*is cited with sha256:[\s\S]*sections\/0\/blocks\/2: a value in microseconds cannot read as bytes/,
+          /components\/missing: \/result\/frame\/cpu_ms does not exist[\s\S]*components\/elsewhere: evidence ev-elsewhere is not part of the report[\s\S]*components\/shot: [\s\S]*is cited with sha256:[\s\S]*components\/bytes: a value in microseconds cannot read as bytes[\s\S]*components\/chain: claim claim-elsewhere[\s\S]*components\/colour: \/result\/frame is not an \[r, g, b\]/,
         ),
       }),
     );
   });
 
-  it('draws the blocks that still resolve when cited evidence is revised, and marks a superseded report', () => {
+  it('draws the components that still resolve when cited evidence is revised, and marks a superseded report', () => {
     const { resolver, service, evidence, record, write, read, report, reportRef } = setup();
     const visual = write(
       record(
-        [{ type: 'metric', label: 'Shadow draw', value: variantMedian }],
-        [{ type: 'metric', label: 'GPU frame', value: gpuTime }],
+        [
+          { id: 'shadow', type: 'stat', label: 'Shadow draw', value: variantMedian },
+          gpuStat,
+          {
+            id: 'chain',
+            type: 'evidenceChain',
+            title: 'Why',
+            items: [{ claimId: 'claim-obs' }, { evidenceId: 'ev-1' }],
+          },
+        ],
+        { highlights: ['shadow'] },
       ),
     );
     const fromReport = read(report.manifest.artifactId, report.contentHash);
     expect(fromReport.ok && fromReport.visualReport).toMatchObject({
       artifactId: visual.manifest.artifactId,
       reportCurrent: true,
-      lead: [{ path: 'lead/0', view: { type: 'metric', value: { value: 2, format: 'microseconds' } } }],
+      highlights: ['shadow'],
+      surface: {
+        kind: 'canvas',
+        root: 'page',
+        nodes: {
+          page: { type: 'stack', children: ['shadow', 'gpu', 'chain'] },
+          shadow: { type: 'stat', value: { value: 2, format: 'microseconds' } },
+          chain: {
+            type: 'evidenceChain',
+            items: [
+              { kind: 'claim', claimId: 'claim-obs', verification: 'observed' },
+              { kind: 'evidence', evidenceId: 'ev-1' },
+            ],
+          },
+        },
+      },
     });
 
-    // The revised evidence no longer cites the result the GPU metric points into; the report itself still reads.
+    // The revised evidence no longer cites the result the GPU stat points into; the report itself still reads.
     writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
       supersedes: evidence.manifest.artifactId,
     });
     const own = read(visual.manifest.artifactId);
-    expect(own.ok && own.visualReport).toMatchObject({
-      reportCurrent: true,
-      lead: [{ view: { type: 'metric' } }],
-      sections: [{ blocks: [{ path: 'sections/0/blocks/0', view: { type: 'unreadable' } }] }],
+    expect(own.ok && own.visualReport?.surface.nodes).toMatchObject({
+      shadow: { type: 'stat' },
+      gpu: { type: 'unreadable' },
     });
 
     service.writeRecord(SESSION_ID, {
@@ -258,7 +427,47 @@ describe('visual report bindings', () => {
     expect(superseded.ok && superseded.visualReport?.reportCurrent).toBe(false);
   });
 
-  it('resolves RDC blocks from the cited records: graph basis, lifetime accesses, timing order, capture alignment', () => {
+  it('lays out tabs and collapsibles as written and resolves the value table against its baseline', () => {
+    const { record, write, read } = setup();
+    const visual = write(
+      record([], {
+        surface: {
+          root: 'page',
+          components: [
+            {
+              id: 'page',
+              type: 'tabs',
+              style: 'segmented',
+              tabs: [
+                { label: 'Frame', child: 'frame' },
+                { label: 'More', child: 'more' },
+              ],
+            },
+            gpuStat,
+            { id: 'frame', type: 'grid', columns: 2, children: ['gpu', 'states'] },
+            { id: 'more', type: 'collapsible', title: 'Detail', children: ['detail'] },
+            { id: 'detail', type: 'heading', text: 'Nothing else' },
+            {
+              id: 'states',
+              type: 'valueTable',
+              title: 'States',
+              columns: ['Baseline', 'Variant'],
+              baseline: 0,
+              rows: [{ label: 'GPU', cells: [gpuTime, gpuTime] }],
+            },
+          ],
+        },
+      }),
+    );
+    const own = read(visual.manifest.artifactId);
+    expect(own.ok && own.visualReport?.surface.nodes).toMatchObject({
+      page: { type: 'tabs', style: 'segmented' },
+      more: { type: 'collapsible', open: false },
+      states: { rows: [{ label: 'GPU', cells: [{ unchanged: false }, { unchanged: true }] }] },
+    });
+  });
+
+  it('resolves RDC components from the cited records: graph basis, lifetime accesses, timing order, capture alignment', () => {
     const { record, write, read, service } = setup();
     const pointer = (path: string) => ({ evidenceId: 'ev-1', artifact: RESULT_URI, pointer: path });
     writeDraft(service, 'world_state', { ...baselineWorld('ws-other'), captureRef: 'captures/other.rdc' });
@@ -267,53 +476,56 @@ describe('visual report bindings', () => {
       { label: 'Other', worldStateId: 'ws-other' },
     ];
     const visual = write(
-      record(
-        [{ type: 'metric', label: 'GPU frame', value: gpuTime }],
-        [
-          { type: 'claim', claimId: 'claim-obs' },
-          {
-            type: 'passGraph',
-            title: 'Frame graph',
-            nodes: [
-              { id: 'shadow', label: 'Shadow', cites: { claimId: 'claim-obs' } },
-              { id: 'main', label: 'Main', cites: { evidenceId: 'ev-1' } },
-            ],
-            edges: [{ from: 'shadow', to: 'main', cites: { evidenceId: 'ev-1' } }],
+      record([
+        { id: 'claim', type: 'claim', claimId: 'claim-obs' },
+        {
+          id: 'graph',
+          type: 'passGraph',
+          title: 'Frame graph',
+          nodes: [
+            { id: 'shadow', label: 'Shadow', cites: { claimId: 'claim-obs' } },
+            { id: 'main', label: 'Main', cites: { evidenceId: 'ev-1' } },
+          ],
+          edges: [{ from: 'shadow', to: 'main', cites: { evidenceId: 'ev-1' } }],
+        },
+        {
+          id: 'lifetime',
+          type: 'resourceLifetime',
+          title: 'Shadow map',
+          source: {
+            ...pointer('/result/usage/items'),
+            columns: ['resource', 'eventId', 'read', 'write'].map((key) => ({ key, label: key })),
           },
-          {
-            type: 'resourceLifetime',
-            title: 'Shadow map',
-            source: {
-              ...pointer('/result/usage/items'),
-              columns: ['resource', 'eventId', 'read', 'write'].map((key) => ({ key, label: key })),
-            },
-            event: 'eventId',
-            lane: 'resource',
-            read: 'read',
-            write: 'write',
-          },
-          {
-            type: 'gpuTiming',
-            title: 'Pass time',
-            source: { from: 'rows', rows: eventRows, category: 'name', duration: 'duration' },
-          },
-          {
-            type: 'shaderDiff',
-            title: 'Shadow PS',
-            before: pointer('/result/shader/before'),
-            after: pointer('/result/shader/after'),
-          },
-          {
-            type: 'captureAlignment',
-            title: 'Across captures',
-            captures,
-            rows: [{ axis: 'Present color', cells: [{ claimId: 'claim-obs' }, null] }],
-          },
-        ],
-      ),
+          event: 'eventId',
+          lane: 'resource',
+          read: 'read',
+          write: 'write',
+        },
+        {
+          id: 'timing',
+          type: 'gpuTiming',
+          title: 'Pass time',
+          source: { from: 'rows', rows: eventRows, category: 'name', duration: 'duration' },
+        },
+        {
+          id: 'shader',
+          type: 'shaderDiff',
+          title: 'Shadow PS',
+          before: pointer('/result/shader/before'),
+          after: pointer('/result/shader/after'),
+        },
+        {
+          id: 'align',
+          type: 'captureAlignment',
+          title: 'Across captures',
+          captures,
+          rows: [{ axis: 'Present color', cells: [{ claimId: 'claim-obs' }, null] }],
+        },
+      ]),
     );
     const own = read(visual.manifest.artifactId);
-    expect(own.ok && own.visualReport?.sections[0]?.blocks.map((slot) => slot.view)).toEqual([
+    const nodes = own.ok ? own.visualReport!.surface.nodes : {};
+    expect(['claim', 'graph', 'lifetime', 'timing', 'shader', 'align'].map((id) => nodes[id])).toEqual([
       expect.objectContaining({ type: 'claim', claim: expect.objectContaining({ claimId: 'claim-obs' }) }),
       expect.objectContaining({
         nodes: [expect.objectContaining({ basis: 'observed' }), expect.objectContaining({ basis: 'observed' })],
@@ -346,11 +558,11 @@ describe('visual report bindings', () => {
       }),
     ]);
 
-    const lead: VisualBlock[] = [{ type: 'metric', label: 'GPU frame', value: gpuTime }];
     expect(() =>
       write(
-        record(lead, [
+        record([
           {
+            id: 'graph',
             type: 'passGraph',
             title: 'Graph',
             nodes: [
@@ -360,12 +572,14 @@ describe('visual report bindings', () => {
             edges: [{ from: 'a', to: 'b', cites: { evidenceId: 'ev-1' } }],
           },
           {
+            id: 'shader',
             type: 'shaderDiff',
             title: 'Same',
             before: pointer('/result/shader/before'),
             after: pointer('/result/shader/before'),
           },
           {
+            id: 'align',
             type: 'captureAlignment',
             title: 'Other capture',
             captures,
@@ -376,7 +590,7 @@ describe('visual report bindings', () => {
     ).toThrow(
       expect.objectContaining({
         message: expect.stringMatching(
-          /sections\/0\/blocks\/0: edge 0 joins "a" → "b"[\s\S]*sections\/0\/blocks\/1: before and after are the same text[\s\S]*sections\/0\/blocks\/2: rows\/0\/cells\/1: claim claim-obs is about captures\/sample.rdc, not Other/,
+          /components\/graph: edge 0 joins "a" → "b"[\s\S]*components\/shader: before and after are the same text[\s\S]*components\/align: rows\/0\/cells\/1: claim claim-obs is about captures\/sample.rdc, not Other/,
         ),
       }),
     );

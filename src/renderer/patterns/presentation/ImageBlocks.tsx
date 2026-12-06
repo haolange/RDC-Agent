@@ -7,10 +7,11 @@ import { PlainButton } from '../../ui/PlainButton';
 import { Skeleton } from '../../ui/Skeleton';
 import { usePresentationSurface } from './presentationSurface';
 import { usePresentationImage } from './usePresentationImage';
-import type { ImageRegion, PresentationBlockView } from '@shared/types/presentationBlocks';
+import type { ImageRegion } from '@shared/types/presentationBlocks';
+import type { SurfaceNodeView } from '@shared/types/surface';
 
-type ImageView = Extract<PresentationBlockView, { type: 'image' }>;
-type ImageCompareView = Extract<PresentationBlockView, { type: 'imageCompare' }>;
+type ImageView = Extract<SurfaceNodeView, { type: 'image' }>;
+type ImageCompareView = Extract<SurfaceNodeView, { type: 'imageCompare' }>;
 
 /**
  * The image, or only its region: the frame takes the region's proportions at once, and the image is placed under it
@@ -83,7 +84,8 @@ export function ImageBlock({ view }: { view: ImageView }) {
  */
 export function ImageCompareBlock({ view }: { view: ImageCompareView }) {
   const { t } = useI18n();
-  const { sessionId, compact: thumbnail } = usePresentationSurface();
+  const { sessionId, mode } = usePresentationSurface();
+  const thumbnail = mode === 'card';
   const before = usePresentationImage(sessionId, view.before, t('presentation.before'));
   const after = usePresentationImage(sessionId, view.after, t('presentation.after'));
   const diff = usePresentationImage(sessionId, view.diff, t('app.imageCompare.diff'));

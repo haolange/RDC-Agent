@@ -168,7 +168,7 @@ it('exports a report version as a technical report and names the saved file abov
   );
 });
 
-it('reads a report on its visual report page, a block whose evidence moved on marked unreadable', async () => {
+it('reads a report on its visual report page: a component whose evidence moved on unreadable, its actions run', async () => {
   const report = experimentRead().manifest!;
   data.read.mockResolvedValue({
     ok: true,
@@ -185,13 +185,24 @@ it('reads a report on its visual report page, a block whose evidence moved on ma
       mission: 'debugger',
       report: { artifactId: 'exp-artifact', expectedHash: hash },
       reportCurrent: false,
-      lead: [],
-      sections: [
-        {
-          heading: 'Cause',
-          blocks: [{ path: 'sections/0/blocks/0', view: { type: 'unreadable', reason: 'ev-1 was superseded' } }],
+      highlights: [],
+      surface: {
+        kind: 'canvas',
+        root: 'page',
+        nodes: {
+          page: { type: 'stack', children: ['cause', 'next'] },
+          cause: { type: 'unreadable', reason: 'ev-1 was superseded' },
+          next: {
+            type: 'actions',
+            items: [
+              {
+                label: 'Export',
+                action: { type: 'exportDeveloperReport', report: { artifactId: 'exp-artifact', expectedHash: hash } },
+              },
+            ],
+          },
         },
-      ],
+      },
     },
   } satisfies InvestigationReadIpcResult);
   await render('session');
@@ -204,9 +215,21 @@ it('reads a report on its visual report page, a block whose evidence moved on ma
   await act(async () => visualTab.click());
   const page = reader()!.querySelector('[data-testid="visual-report"]')!;
   expect(page.textContent).toContain('investigationReader.visual.superseded');
-  expect(page.querySelector('[data-block-path="sections/0/blocks/0"]')!.textContent).toContain(
-    'presentation.unreadable',
-  );
+  expect(page.querySelector('[data-block-path="components/cause"]')!.textContent).toContain('presentation.unreadable');
   // The technical reason never shows on the page; only "copy details" carries it.
   expect(page.textContent).not.toContain('ev-1 was superseded');
+
+  data.exportDeveloperReport.mockResolvedValue({ path: '/exports/Hair.zip' });
+  const action = [...page.querySelectorAll<HTMLButtonElement>('.surface-actions button')].find(
+    (button) => button.textContent === 'Export',
+  )!;
+  await act(async () => action.click());
+  expect(data.exportDeveloperReport).toHaveBeenCalledWith({
+    sessionId: 'session',
+    artifactId: 'exp-artifact',
+    expectedHash: hash,
+  });
+  expect(page.querySelector('.surface-actions .investigation-reader-notice')!.textContent).toContain(
+    'investigationReader.exported:Hair.zip',
+  );
 });

@@ -5,14 +5,15 @@ import { TimelineChart } from '../../ui/charts/TimelineChart';
 import { chartFormatters, seriesTone } from './presentationFormat';
 import { usePresentationSurface } from './presentationSurface';
 import type { ChartSeries } from '../../ui/charts/chartTypes';
-import type { ChartView, PresentationBlockView } from '@shared/types/presentationBlocks';
+import type { ChartView } from '@shared/types/presentationBlocks';
+import type { SurfaceNodeView } from '@shared/types/surface';
 
-type ChartBlockView = Extract<PresentationBlockView, { type: 'chart' }>;
+type ChartBlockView = Extract<SurfaceNodeView, { type: 'chart' }>;
 
 function ChartFigure({ title, chart }: { title: string; chart: ChartView }) {
   const { t, language } = useI18n();
-  // A card's lead previews the chart; its numbers are in the visual report one click away.
-  const dataTable = !usePresentationSurface().compact;
+  // A card previews the chart; its numbers are in the visual report one click away.
+  const dataTable = usePresentationSurface().mode !== 'card';
   const categoryHeader = t('presentation.category');
   if (chart.kind === 'timeline') {
     const format = chartFormatters(

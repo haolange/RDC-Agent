@@ -1,9 +1,11 @@
 import { diffLines } from '@shared/utils/lineDiff';
+import { fillPlaceholders } from '@shared/utils/surfaceText';
 import { code, demoteHeadings, formatted, heading, table } from './developerReportMarkdown';
 import type { ImageAssets } from './developerReportAssets';
 import type { DeveloperReportText } from './developerReportText';
 import type { DeveloperReportInput } from './developerReportTypes';
-import type { InvestigationBlockView, VisualReportSlot } from '@shared/types/investigationVisualReport';
+import type { InvestigationBlockView, VisualReportView } from '@shared/types/investigationVisualReport';
+import type { SurfaceNodeView } from '@shared/types/surface';
 import type { ChartView, PresentationImage, SeriesView, TableCell, TableView } from '@shared/types/presentationBlocks';
 
 const ROLE_KEYS = { baseline: 'phaseBaseline', variant: 'phaseVariant', restored: 'phaseRestored' } as const;
@@ -69,6 +71,9 @@ function passGraphMermaid(view: Extract<InvestigationBlockView, { type: 'passGra
   ].join('\n');
 }
 
+const rgbaText = ([r, g, b, a]: readonly [number, number, number, number | null]) =>
+  [r, g, b, ...(a === null ? [] : [a])].map((channel) => Number(channel.toPrecision(4))).join(', ');
+
 function investigationMarkdown(context: BlockContext, view: InvestigationBlockView): string[] {
   const { t } = context;
   switch (view.type) {
@@ -115,16 +120,46 @@ function investigationMarkdown(context: BlockContext, view: InvestigationBlockVi
           ]),
         ),
       ];
+    case 'pixelSamples':
+      return [
+        `**${view.title}**`,
+        table(
+          ['', ...view.columns],
+          view.rows.map((row) => [
+            row.label,
+            ...row.cells.map((cell) => (cell.unchanged ? t('unchanged') : rgbaText(cell.rgba))),
+          ]),
+        ),
+      ];
+    case 'evidenceChain':
+      return [
+        `**${view.title}**`,
+        view.items
+          .map((item, index) =>
+            item.kind === 'claim'
+              ? `${index + 1}. ${item.statement} (${code(item.verification)})`
+              : `${index + 1}. ${item.summary} (${code(item.epistemic)})`,
+          )
+          .join('\n'),
+      ];
   }
 }
 
-function blockMarkdown(context: BlockContext, slot: VisualReportSlot): string[] {
+type FigureNode = SurfaceNodeView | InvestigationBlockView;
+
+function leafMarkdown(context: BlockContext, id: string, view: FigureNode): string[] {
   const { t } = context;
-  const view = slot.view;
   switch (view.type) {
     case 'text':
-      return [demoteHeadings(view.markdown, 3)];
-    case 'metric': {
+      return [demoteHeadings(fillPlaceholders(view.markdown, view.values, formatted), 3)];
+    case 'callout': {
+      const badge = view.verification ? ` (${code(view.verification)})` : '';
+      const body = view.body ? ['>', ...view.body.split('\n').map((line) => `> ${line}`)] : [];
+      return [[`> **${view.title}**${badge}`, ...body].join('\n')];
+    }
+    case 'badges':
+      return [view.items.map((item) => item.label).join(' · ')];
+    case 'stat': {
       const value = formatted(view.value);
       const shown = view.compareTo ? `${formatted(view.compareTo)} → ${value}` : value;
       return [`- **${view.label}**: ${shown}`, ...(view.caption ? [`  ${view.caption}`] : [])];
@@ -143,34 +178,67 @@ function blockMarkdown(context: BlockContext, slot: VisualReportSlot): string[] 
       return [`**${view.title}**`, chartTable(t, view.chart)];
     case 'table':
       return [`**${view.title}**`, tableMarkdown(view.table)];
+    case 'valueTable':
+      return [
+        `**${view.title}**`,
+        table(
+          ['', ...view.columns],
+          view.rows.map((row) => [
+            row.label,
+            ...row.cells.map((cell) => (cell.unchanged ? t('unchanged') : formatted(cell.value))),
+          ]),
+        ),
+      ];
     case 'diagram':
       return [`**${view.title}** (${t('schematic')})`, `\`\`\`mermaid\n${view.mermaid}\n\`\`\``];
-    case 'columns':
-      return view.columns.flat().flatMap((item) => blockMarkdown(context, item));
+    case 'actions':
+      return [];
     case 'unreadable':
-      return [`*${t('blockUnreadable', { path: code(slot.path), reason: view.reason })}*`];
+      return [`*${t('blockUnreadable', { path: code(`components/${id}`), reason: view.reason })}*`];
     default:
-      return investigationMarkdown(context, view);
+      return investigationMarkdown(context, view as InvestigationBlockView);
+  }
+}
+
+/** One node and everything under it, depth first; a titled group or tab becomes a heading one level down. */
+function nodeMarkdown(
+  context: BlockContext,
+  surface: VisualReportView['surface'],
+  id: string,
+  level: number,
+): string[] {
+  const view = surface.nodes[id]!;
+  const below = (child: string, depth = level) => nodeMarkdown(context, surface, child, depth);
+  const titled = (title: string | undefined, ids: readonly string[]) => [
+    ...(title ? [heading(Math.min(level, 6), title)] : []),
+    ...ids.flatMap((child) => below(child, title ? level + 1 : level)),
+  ];
+  switch (view.type) {
+    case 'stack':
+    case 'row':
+    case 'grid':
+      return view.children.flatMap((child) => below(child));
+    case 'card':
+      return titled(view.title, view.children);
+    case 'collapsible':
+      return titled(view.title, view.children);
+    case 'tabs':
+      return view.tabs.flatMap((tab) => titled(tab.label, [tab.child]));
+    case 'heading':
+      return [heading(Math.min(level, 6), view.text)];
+    default:
+      return leafMarkdown(context, id, view);
   }
 }
 
 /**
- * The visual report laid out on this exact report version, as plain Markdown: values as resolved, charts as their
- * data tables, diagrams as Mermaid, images from the same verified assets as the other chapters. None when the report
- * has no visual report.
+ * The visual report laid out on this exact report version, as plain Markdown in the order its tree reads: values as
+ * resolved, charts as their data tables, diagrams as Mermaid, images from the same verified assets as the other
+ * chapters. None when the report has no visual report.
  */
 export function figuresChapter(input: DeveloperReportInput, t: DeveloperReportText, assets: ImageAssets): string[] {
   const visual = input.visualReport;
   if (!visual) return [];
-  const context = { t, assets };
-  const blocks = (slots: readonly VisualReportSlot[]) =>
-    slots.flatMap((slot) => blockMarkdown(context, slot)).join('\n\n');
-  return [
-    [
-      heading(2, t('figures')),
-      t('figuresSource', { title: visual.title }),
-      blocks(visual.lead),
-      ...visual.sections.map((section) => `${heading(3, section.heading)}\n\n${blocks(section.blocks)}`),
-    ].join('\n\n'),
-  ];
+  const body = nodeMarkdown({ t, assets }, visual.surface, visual.surface.root, 3);
+  return [[heading(2, t('figures')), t('figuresSource', { title: visual.title }), ...body].join('\n\n')];
 }

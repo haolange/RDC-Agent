@@ -143,4 +143,8 @@ export const zhInvestigationReader = {
   'investigationReader.blocks.diffUnchanged': '{count} 行未变',
   'investigationReader.blocks.region': '{width}×{height} px，位于 ({x}, {y})',
   'investigationReader.blocks.readings': '读数',
+  'investigationReader.blocks.epistemic.unknown': '未确定',
+  'investigationReader.blocks.epistemic.inferred': '推断',
+  'investigationReader.blocks.epistemic.derived': '推导',
+  'investigationReader.blocks.epistemic.observed': '观察所得',
 } as const;

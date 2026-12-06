@@ -16,7 +16,7 @@ export function BlockFrame({ path, className, children }: { path: string; classN
   const surface = usePresentationSurface();
   const contentRef = useRef<HTMLDivElement>(null);
   const copier = useBlockImageCopy(contentRef);
-  const actions = surface.actions && copier.available;
+  const actions = surface.mode === 'page' && copier.available;
   return (
     <div className={cn('presentation-block', copier.capturing && 'is-capturing')} data-block-path={path}>
       <div ref={contentRef} className={cn('presentation-block-content', className)}>

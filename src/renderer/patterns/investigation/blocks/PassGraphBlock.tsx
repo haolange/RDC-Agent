@@ -170,7 +170,7 @@ function GraphLegend() {
  */
 export function PassGraphBlock({ view }: { view: PassGraphView }) {
   const { t } = useI18n();
-  const interactive = usePresentationSurface().actions;
+  const interactive = usePresentationSurface().mode === 'page';
   const graph = useMemo(() => ({ nodes: view.nodes, edges: view.edges }), [view.nodes, view.edges]);
   const groups = useMemo(() => new Set(view.nodes.flatMap((node) => (node.group ? [node.group] : []))), [view.nodes]);
   const [folded, setFolded] = useState(() => initiallyFolded(graph));

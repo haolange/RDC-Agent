@@ -39,8 +39,4 @@ description: Compose an Investigation report as a View that must not raise Claim
 
 ## 视觉报告
 
-用户要视觉报告或计划的 `deliverables` 列出它时，在 ready 报告之后写 `kind=visual_report` 绑定这一版，完成前写好；报告改版后重写。
-
-- `lead` 放直接回答用户问题的指标、对比或图。
-- 每节回答一个问题：前后变化配对比或像素证据，Pass 结构配 Pass 图，资源读写配生命周期，耗时配 GPU 耗时，Shader 改动配差异，跨 capture 配对齐表。
-- 数值、行和图像都写成绑定，按写入回显的解析值与报告核对后交付。
+用户要视觉报告或计划的 `deliverables` 列出它时，在 ready 报告之后按 $surface-composition 写 `kind=visual_report` 绑定这一版，完成前写好；报告改版后重写。`highlights` 选直接回答用户问题的指标、对比或图。

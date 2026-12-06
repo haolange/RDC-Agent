@@ -9,6 +9,7 @@ import { usePresentationSurface } from '../../presentation/presentationSurface';
 import { TableBlock } from '../../presentation/TableBlock';
 import { ExperimentFigureView } from '../ExperimentFigure';
 import { SingleClaim } from '../ReportClaims';
+import { EvidenceChainBlock, PixelSamplesBlock } from './EvidenceBlocks';
 import { PassGraphBlock } from './PassGraphBlock';
 import { ResourceLifetimeBlock } from './ResourceLifetimeBlock';
 import './investigation-blocks.css';
@@ -131,5 +132,9 @@ export function InvestigationBlock({ view }: { view: InvestigationBlockView }) {
       return <ShaderDiffBlock view={view} />;
     case 'captureAlignment':
       return <CaptureAlignmentBlock view={view} />;
+    case 'pixelSamples':
+      return <PixelSamplesBlock view={view} />;
+    case 'evidenceChain':
+      return <EvidenceChainBlock view={view} />;
   }
 }

@@ -1,36 +1,28 @@
 import { SURFACE_LIMITS as LIMITS } from '@shared/types/surfaceSpec';
 import { TIME_FORMATS } from '@shared/types/presentationBlocks';
 import { BindingError, selectPointer } from './evidencePointer';
-import { closureImage } from './bindingClosure';
+import { closureClaim, closureEvidence, closureImage } from './bindingClosure';
+import { evidenceChain, pixelSamples } from './surfaceEvidenceBlocks';
 import { cellOf, pointedRows, resolveChart, resolveTable, type Row } from './surfaceRows';
 import { closedMeasurement, pointedDocument } from './surfaceValues';
 import type { FigureBasis, InvestigationBlockView, ResourceAccess } from '@shared/types/investigationVisualReport';
 import type { InvestigationBlock, RecordCite, TextBinding, SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { ChartView } from '@shared/types/presentationBlocks';
-import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
 import type { BindingClosure } from './bindingClosure';
 
 type BlockOf<T extends InvestigationBlock['type']> = Extract<InvestigationBlock, { type: T }>;
-type Resolved = { view: InvestigationBlockView; echo: Omit<SurfaceEchoLine, 'path'> };
-
-function claimOf(closure: BindingClosure, claimId: string): ClaimRecord {
-  const claim = closure.claims.get(claimId);
-  if (!claim) throw new BindingError(`claim ${claimId} is not one of the report's claims`);
-  return claim;
-}
+export type ResolvedBlock = { view: InvestigationBlockView; echo: Omit<SurfaceEchoLine, 'path'> };
 
 /** Observed when the cited record is an observation; a reconstruction or an inference draws dashed. */
 function basisOf(closure: BindingClosure, cite: RecordCite): FigureBasis {
   if ('claimId' in cite) {
-    const claim = claimOf(closure, cite.claimId);
+    const claim = closureClaim(closure, cite.claimId);
     return claim.epistemic === 'observed' && claim.verification !== 'reconstructed' ? 'observed' : 'inferred';
   }
-  const evidence = closure.evidence.get(cite.evidenceId);
-  if (!evidence) throw new BindingError(`evidence ${cite.evidenceId} is not in the report's closure`);
-  return evidence.epistemicStatus === 'observed' ? 'observed' : 'inferred';
+  return closureEvidence(closure, cite.evidenceId).epistemicStatus === 'observed' ? 'observed' : 'inferred';
 }
 
-function passGraph(closure: BindingClosure, block: BlockOf<'passGraph'>): Resolved {
+function passGraph(closure: BindingClosure, block: BlockOf<'passGraph'>): ResolvedBlock {
   const ids = new Set<string>();
   for (const node of block.nodes) {
     if (ids.has(node.id)) throw new BindingError(`node id "${node.id}" is used twice`);
@@ -86,7 +78,7 @@ function partialParent(closure: BindingClosure, binding: TextBinding): boolean {
   return flags.truncated === true || flags.partial === true;
 }
 
-function resourceLifetime(closure: BindingClosure, block: BlockOf<'resourceLifetime'>): Resolved {
+function resourceLifetime(closure: BindingClosure, block: BlockOf<'resourceLifetime'>): ResolvedBlock {
   const keys = new Set(block.source.columns.map((column) => column.key));
   for (const key of [block.event, block.lane, block.read, block.write])
     if (key !== undefined && !keys.has(key)) throw new BindingError(`"${key}" is not one of the columns`);
@@ -172,7 +164,7 @@ function shaderText(closure: BindingClosure, binding: TextBinding, side: string)
   return value;
 }
 
-function captureAlignment(closure: BindingClosure, block: BlockOf<'captureAlignment'>): Resolved {
+function captureAlignment(closure: BindingClosure, block: BlockOf<'captureAlignment'>): ResolvedBlock {
   const captureRefs = block.captures.map((capture) => {
     const world = closure.worldState(capture.worldStateId);
     if (!world) throw new BindingError(`world state ${capture.worldStateId} does not resolve`);
@@ -185,7 +177,7 @@ function captureAlignment(closure: BindingClosure, block: BlockOf<'captureAlignm
       axis: row.axis,
       cells: row.cells.map((cell, column) => {
         if (!cell) return null;
-        const claim = claimOf(closure, cell.claimId);
+        const claim = closureClaim(closure, cell.claimId);
         const claimCapture = closure.worldState(claim.worldStateId)?.captureRef;
         if (claimCapture !== captureRefs[column])
           throw new BindingError(
@@ -211,10 +203,10 @@ function captureAlignment(closure: BindingClosure, block: BlockOf<'captureAlignm
   };
 }
 
-function resolveCited(closure: BindingClosure, block: InvestigationBlock): Resolved {
+function resolveCited(closure: BindingClosure, block: InvestigationBlock): ResolvedBlock {
   switch (block.type) {
     case 'claim': {
-      const claim = claimOf(closure, block.claimId);
+      const claim = closureClaim(closure, block.claimId);
       return {
         view: { type: 'claim', claim },
         echo: { label: 'claim', value: claim.verification, source: claim.claimId },
@@ -287,6 +279,10 @@ function resolveCited(closure: BindingClosure, block: InvestigationBlock): Resol
     }
     case 'captureAlignment':
       return captureAlignment(closure, block);
+    case 'pixelSamples':
+      return pixelSamples(closure, block);
+    case 'evidenceChain':
+      return evidenceChain(closure, block);
   }
 }
 

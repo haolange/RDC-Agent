@@ -59,6 +59,20 @@ export function reportClosure(
   };
 }
 
+/** A claim of the closure; any other claim id does not bind. */
+export function closureClaim(closure: BindingClosure, claimId: string): ClaimRecord {
+  const claim = closure.claims.get(claimId);
+  if (!claim) throw new BindingError(`claim ${claimId} is not one of the report's claims`);
+  return claim;
+}
+
+/** An Evidence record of the closure; any other evidence id does not bind. */
+export function closureEvidence(closure: BindingClosure, evidenceId: string): EvidenceRecord {
+  const evidence = closure.evidence.get(evidenceId);
+  if (!evidence) throw new BindingError(`evidence ${evidenceId} is not in the report's closure`);
+  return evidence;
+}
+
 /** A receipted image of the closure, as the bytes its records cite. */
 export function closureImage(closure: BindingClosure, binding: ImageBinding): PresentationImage {
   const hash = closure.images.get(binding.uri);

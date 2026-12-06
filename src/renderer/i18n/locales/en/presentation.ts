@@ -12,4 +12,6 @@ export const enPresentation = {
   'presentation.compare': '{before} → {after}',
   'presentation.before': 'Before',
   'presentation.after': 'After',
+  'presentation.unchanged': 'Unchanged',
+  'presentation.askFailed': 'The question was not sent.',
 } as const;

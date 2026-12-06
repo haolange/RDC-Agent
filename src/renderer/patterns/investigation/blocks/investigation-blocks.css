@@ -207,6 +207,72 @@
   margin-bottom: var(--space-1);
 }
 
+/* Pixel samples: a swatch beside each reading; a reading equal to its row's first state reads unchanged. */
+.investigation-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.investigation-swatch {
+  flex: 0 0 auto;
+}
+
+.investigation-swatch rect {
+  stroke: var(--token-border-default);
+  stroke-width: 1;
+}
+
+/* Evidence chain: each link under the one it follows from, joined by a rule on the left. */
+.investigation-chain {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.investigation-chain-item {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-left: var(--space-4);
+  color: var(--token-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.investigation-chain-item::before {
+  position: absolute;
+  top: calc(var(--type-body-line) / 2 - 3px);
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--token-border-strong);
+  content: '';
+}
+
+.investigation-chain-item.is-claim::before {
+  background: var(--token-accent-primary);
+}
+
+.investigation-chain-item + .investigation-chain-item::after {
+  position: absolute;
+  top: calc(var(--space-2) * -1 - var(--type-body-line) / 2 + 3px);
+  bottom: calc(100% - var(--type-body-line) / 2 - 3px);
+  left: 2.5px;
+  width: 1px;
+  background: var(--token-border-subtle);
+  content: '';
+}
+
+.investigation-chain-text {
+  min-width: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pass-graph-edge,
   .pass-graph-node {

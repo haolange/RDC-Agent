@@ -1,56 +1,25 @@
 import type { ExperimentFigure } from './investigationFigures';
-import type {
-  ChartView,
-  ImageRegion,
-  PresentationImage,
-  PresentationSlot,
-  TableView,
-  ValueFormat,
-} from './presentationBlocks';
-import type { ClaimRecord, ExperimentRecord, InvestigationMission } from './renderdocInvestigation';
-import type { ChartSource, ImageBinding, InvestigationBlock, RowsBinding, ValueExpr } from './surfaceSpec';
+import type { ChartView, ImageRegion, PresentationImage, TableView } from './presentationBlocks';
+import type { ClaimRecord, EvidenceRecord, ExperimentRecord, InvestigationMission } from './renderdocInvestigation';
+import type { SurfaceView } from './surface';
+import type { SurfaceSpec } from './surfaceSpec';
 
 /**
- * A visual report: one ready report version laid out as blocks bound into the report's closure (see `surfaceSpec`).
+ * A visual report: one ready report version laid out as a Canvas surface whose components bind into the report's
+ * closure (see `surfaceSpec`); main resolves every value.
  */
-
-export type VisualBlock =
-  | InvestigationBlock
-  | { type: 'text'; markdown: string }
-  | { type: 'metric'; label: string; value: ValueExpr; compareTo?: ValueExpr; format?: ValueFormat; caption?: string }
-  | { type: 'image'; image: ImageBinding; caption: string; region?: ImageRegion }
-  | {
-      type: 'imageCompare';
-      title: string;
-      before: ImageBinding;
-      after: ImageBinding;
-      diff?: ImageBinding;
-      caption?: string;
-    }
-  | { type: 'chart'; kind: 'bar' | 'line' | 'timeline'; title: string; source: ChartSource; format?: ValueFormat }
-  | { type: 'table'; title: string; source: RowsBinding }
-  | { type: 'diagram'; title: string; mermaid: string }
-  | { type: 'columns'; columns: [VisualBlock[], VisualBlock[]] };
-
-export type VisualBlockType = VisualBlock['type'];
-
-/** Blocks that may open the report and stand in the chat card. */
-export const VISUAL_REPORT_LEAD_TYPES = [
-  'metric',
-  'imageCompare',
-  'chart',
-] as const satisfies readonly VisualBlockType[];
 
 export interface VisualReportRecord {
   title: string;
   mission: InvestigationMission;
   /** The ready report version this view lays out; the write's sourceRefs must name it too. */
   report: { artifactId: string; expectedHash: string };
-  lead: VisualBlock[];
-  sections: Array<{ heading: string; blocks: VisualBlock[] }>;
+  /** Up to three stat, imageCompare or chart components that stand in the chat card, in this order. */
+  highlights?: string[];
+  surface: SurfaceSpec;
 }
 
-/** A visual report as the reader draws it: each block resolved, or marked unreadable on its own. */
+/** A visual report as the reader draws it: the surface with each node resolved, or marked unreadable on its own. */
 export interface VisualReportView {
   artifactId: string;
   contentHash: string;
@@ -59,8 +28,8 @@ export interface VisualReportView {
   report: { artifactId: string; expectedHash: string };
   /** Whether the bound report version is still the session's current one. */
   reportCurrent: boolean;
-  lead: VisualReportSlot[];
-  sections: Array<{ heading: string; blocks: VisualReportSlot[] }>;
+  highlights: string[];
+  surface: SurfaceView<InvestigationBlockView>;
 }
 
 /** Whether a figure element rests on an observation, or on a reconstruction or inference. */
@@ -93,7 +62,19 @@ export type InvestigationBlockView =
       title: string;
       captures: string[];
       rows: Array<{ axis: string; cells: Array<Pick<ClaimRecord, 'statement' | 'verification'> | null> }>;
-    };
+    }
+  | { type: 'pixelSamples'; title: string; columns: string[]; rows: Array<{ label: string; cells: PixelSample[] }> }
+  | { type: 'evidenceChain'; title: string; items: EvidenceChainItem[] };
+
+/** One colour reading: linear channel values, and whether it equals the first reading of its row. */
+export interface PixelSample {
+  rgba: [number, number, number, number | null];
+  unchanged: boolean;
+}
+
+export type EvidenceChainItem =
+  | { kind: 'claim'; claimId: string; statement: string; verification: ClaimRecord['verification'] }
+  | { kind: 'evidence'; evidenceId: string; summary: string; epistemic: EvidenceRecord['epistemicStatus'] };
 
 export type InvestigationBlockType = InvestigationBlockView['type'];
 
@@ -106,7 +87,6 @@ export const INVESTIGATION_BLOCK_TYPES = [
   'gpuTiming',
   'shaderDiff',
   'captureAlignment',
+  'pixelSamples',
+  'evidenceChain',
 ] as const satisfies readonly InvestigationBlockType[];
-
-/** One block of a visual report: a presentation block or an investigation block, resolved or unreadable. */
-export type VisualReportSlot = PresentationSlot<InvestigationBlockView>;

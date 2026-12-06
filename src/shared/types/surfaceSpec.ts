@@ -1,5 +1,6 @@
 import type { MeasuredPhase } from './investigationFigures';
 import type { ImageRegion, ValueFormat } from './presentationBlocks';
+import type { SurfaceTone } from './surface';
 import type { SampleStat } from '../utils/sampleStats';
 
 /**
@@ -95,13 +96,83 @@ export type InvestigationBlock =
       captures: Array<{ label: string; worldStateId: string }>;
       /** One cell per capture, in their order; an empty cell has no claim for that capture. */
       rows: Array<{ axis: string; cells: Array<{ claimId: string } | null> }>;
-    };
+    }
+  /** Colour readings side by side: each cell points at an [r, g, b] or [r, g, b, a] array of linear values. */
+  | { type: 'pixelSamples'; title: string; columns: string[]; rows: Array<{ label: string; cells: EvidencePointer[] }> }
+  /** The claims and evidence a conclusion rests on, in reading order, each as recorded. */
+  | { type: 'evidenceChain'; title: string; items: RecordCite[] };
+
+/** Nodes that lay out other nodes by id. */
+export type LayoutComponent =
+  | { type: 'stack'; children: string[] }
+  | { type: 'row'; children: string[] }
+  | { type: 'grid'; columns: 2 | 3 | 4; children: string[] }
+  | { type: 'card'; title?: string; children: string[] }
+  | { type: 'tabs'; style?: 'tabs' | 'segmented'; tabs: Array<{ label: string; child: string }> }
+  | { type: 'collapsible'; title: string; open?: boolean; children: string[] };
+
+/** What a person can do from a surface; the closed set the renderer knows. */
+export type SurfaceAction = { type: 'ask'; prompt: string } | { type: 'exportDeveloperReport' };
+
+/** A number a text names by `{name}`; the format must agree with the value's unit. */
+export interface TextValue {
+  value: ValueExpr;
+  format?: ValueFormat;
+}
+
+export type ContentComponent =
+  | { type: 'heading'; text: string }
+  | { type: 'text'; markdown: string; values?: Record<string, TextValue> }
+  /** `claimId` adds that claim's verification level as the callout's badge. */
+  | { type: 'callout'; tone: SurfaceTone; title: string; body?: string; claimId?: string }
+  | { type: 'badges'; items: Array<{ label: string; tone?: SurfaceTone }> }
+  | { type: 'stat'; label: string; value: ValueExpr; compareTo?: ValueExpr; format?: ValueFormat; caption?: string }
+  | { type: 'image'; image: ImageBinding; caption: string; region?: ImageRegion }
+  | {
+      type: 'imageCompare';
+      title: string;
+      before: ImageBinding;
+      after: ImageBinding;
+      diff?: ImageBinding;
+      caption?: string;
+    }
+  | { type: 'chart'; kind: 'bar' | 'line' | 'timeline'; title: string; source: ChartSource; format?: ValueFormat }
+  | { type: 'table'; title: string; source: RowsBinding }
+  /** Rows × columns of values; with `baseline`, a cell equal to that column's cell in its row reads unchanged. */
+  | {
+      type: 'valueTable';
+      title: string;
+      columns: string[];
+      rows: Array<{ label: string; cells: ValueExpr[] }>;
+      format?: ValueFormat;
+      baseline?: number;
+    }
+  | { type: 'diagram'; title: string; mermaid: string }
+  | { type: 'actions'; items: Array<{ label: string; action: SurfaceAction }> };
+
+/** One component of a surface spec: an id the tree refers to it by, and what it is. */
+export type SurfaceComponent = { id: string } & (LayoutComponent | ContentComponent | InvestigationBlock);
+
+export type SurfaceComponentType = SurfaceComponent['type'];
+
+/** A surface as a model or the host writes it: a flat list of components and the id of the root. */
+export interface SurfaceSpec {
+  root: string;
+  components: SurfaceComponent[];
+}
 
 export const SURFACE_LIMITS = {
-  lead: 3,
-  sections: 12,
-  blocksPerSection: 12,
-  blocks: 40,
+  components: { chat: 24, canvas: 60 },
+  depth: { chat: 4, canvas: 6 },
+  children: 12,
+  tabs: 6,
+  badges: 8,
+  actions: 4,
+  textValues: 12,
+  valueRows: 24,
+  valueColumns: 6,
+  chainItems: 12,
+  highlights: 3,
   tableRows: 200,
   tableColumns: 8,
   chartCategories: 50,

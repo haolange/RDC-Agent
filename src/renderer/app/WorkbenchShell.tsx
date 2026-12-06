@@ -3,7 +3,7 @@ import { APP_RESIZE_HANDLE_WIDTH } from '@shared/constants/layout';
 import { PlanReaderHost } from '../features/transcript/PlanReaderHost';
 import { DocumentReaderHost } from '../patterns/DocumentReader/DocumentReaderHost';
 import { InvestigationReaderHost } from '../patterns/investigation/InvestigationReaderHost';
-import { VisualReportRequestContext } from '../patterns/investigation/visualReportRequestContext';
+import { ComposerRequestContext } from '../patterns/composerRequestContext';
 import { WorkbenchReadingLayoutContext } from '../lib/WorkbenchReadingLayout';
 import { RightRail } from '../features/right-rail/RightRail';
 import { Sidebar } from '../features/sidebar/Sidebar';
@@ -144,7 +144,7 @@ export function WorkbenchShell({
       <PlanReaderHost>
         <DocumentReaderHost>
           {/* Outside the document reader, which has no Composer to send from, and around the record reader. */}
-          <VisualReportRequestContext.Provider value={composer.visualReportRequest}>
+          <ComposerRequestContext.Provider value={composer.composerRequest}>
             <VisualReportPrintHost>
               <InvestigationReaderHost>
                 <div
@@ -229,7 +229,7 @@ export function WorkbenchShell({
                 </div>
               </InvestigationReaderHost>
             </VisualReportPrintHost>
-          </VisualReportRequestContext.Provider>
+          </ComposerRequestContext.Provider>
         </DocumentReaderHost>
       </PlanReaderHost>
     </WorkbenchReadingLayoutContext.Provider>
