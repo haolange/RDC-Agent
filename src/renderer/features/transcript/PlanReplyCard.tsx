@@ -53,28 +53,31 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
         setExpanded(true);
       }}
     >
-      <PlainButton
-        className="plan-reply-card__toggle"
-        aria-expanded={expanded}
-        aria-controls={bodyId}
-        aria-label={`${t('chat.planReplyKind')} · ${plan.title}`}
-        onClick={() => setExpanded((open) => !open)}
-      >
-        <span className="plan-card__head">
-          <span>{t('chat.planReplyKind')}</span>
-          <span className="plan-reply-card__state">
-            {t('chat.planReviewStatusApproved')}
-            <Chevron open={expanded} size={12} />
+      {/* One head row: kind and state fold the card from the left; opened, the document actions take its right end. */}
+      <div className="plan-reply-card__bar">
+        <PlainButton
+          className="plan-reply-card__toggle"
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          aria-label={`${t('chat.planReplyKind')} · ${plan.title}`}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <span className="plan-card__head">
+            <span>{t('chat.planReplyKind')}</span>
+            <span className="plan-reply-card__state">
+              {t('chat.planReviewStatusApproved')}
+              <Chevron open={expanded} size={12} />
+            </span>
           </span>
-        </span>
-        {/* Opened, the plan's own heading leads; repeating the title above it would say it twice. */}
-        {expanded ? null : (
-          <span className="plan-card__title" data-tooltip={plan.title}>
-            {plan.title}
-          </span>
-        )}
-      </PlainButton>
-      {expanded ? <div className="plan-reply-card__actions">{commands.buttons}</div> : null}
+          {/* Opened, the plan's own heading leads; repeating the title above it would say it twice. */}
+          {expanded ? null : (
+            <span className="plan-card__title" data-tooltip={plan.title}>
+              {plan.title}
+            </span>
+          )}
+        </PlainButton>
+        {expanded ? <div className="plan-reply-card__actions">{commands.buttons}</div> : null}
+      </div>
       {expanded && (commands.notice || commands.failure) ? (
         <div className="plan-reply-card__action-status">
           {commands.notice ? (
@@ -92,6 +95,7 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
             <PlanDocumentBody document={document} />
             <Button variant="ghost" size="sm" className="plan-reply-card__fold" onClick={() => setExpanded(false)}>
               {t('chat.planReplyCollapse')}
+              <Chevron direction="up" size={12} />
             </Button>
           </>
         ) : (

@@ -135,11 +135,6 @@
   overflow-wrap: anywhere;
 }
 
-.investigation-reader-status {
-  display: flex;
-  gap: var(--space-2);
-}
-
 .investigation-reader-statement {
   margin: 0;
   color: var(--token-text-primary);

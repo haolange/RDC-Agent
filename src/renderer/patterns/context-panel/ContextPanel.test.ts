@@ -322,6 +322,12 @@ it('lists every turn and call by the names a person reads, and a call opens what
   expect(calls[2]).toContain('usageReport.compacted(50K|9K)');
   expect(turns[0]!.textContent).not.toMatch(/\b(artifact_read|shell|subagent)\b/u);
 
+  // The turn's context opens whole at its last own request, the one its bar shows.
+  await press(turns[0]!.querySelector<HTMLButtonElement>('[data-context-origin="turn:run-1:composition"]')!);
+  expect(data.getContextComposition).toHaveBeenLastCalledWith({ sessionId: 'session', request: secondRequest });
+  await escape();
+  expect(document.activeElement).toBe(turns[0]!.querySelector('[data-context-origin="turn:run-1:composition"]'));
+
   await press(turns[0]!.querySelectorAll<HTMLButtonElement>('.usage-call-open')[0]!);
 
   expect(data.getContextComposition).toHaveBeenLastCalledWith({ sessionId: 'session', request: firstRequest });

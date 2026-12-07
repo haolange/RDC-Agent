@@ -118,6 +118,19 @@ it('shows a closed experiment short of a signed step as incomplete, with the ste
   expect(reader()!.textContent).toContain('investigationReader.experimentIncomplete');
 });
 
+it('names a version status beside the kind under the title, and says nothing of a ready one', async () => {
+  const meta = () => reader()!.querySelector('.ui-reading-sheet-meta')!.textContent;
+  await render('session');
+  await act(async () => host.querySelector<HTMLButtonElement>('.opener')!.click());
+  expect(meta()).toBe('control.rightRail.artifacts.kind.experiment');
+  await press('Escape');
+
+  const ready = experimentRead();
+  data.read.mockResolvedValue({ ...ready, manifest: { ...ready.manifest!, status: 'stale' } });
+  await act(async () => host.querySelector<HTMLButtonElement>('.opener')!.click());
+  expect(meta()).toBe('control.rightRail.artifacts.kind.experiment · control.rightRail.artifacts.status.stale');
+});
+
 it('leaves the expanded size on the first Escape and closes on the second, focus back on the opener', async () => {
   await render('session');
   const opener = host.querySelector<HTMLButtonElement>('.opener')!;

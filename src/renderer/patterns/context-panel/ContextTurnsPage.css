@@ -22,7 +22,7 @@
 
 .usage-turn-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(6rem, 10rem);
+  grid-template-columns: auto minmax(0, 1fr) minmax(6rem, 10rem) auto;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
@@ -61,8 +61,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The figures close the row, so an opened turn, whose bar gives way to the detail, still ends in its numbers. */
 .usage-turn-figures {
   display: flex;
+  grid-column: -2;
   gap: var(--space-3);
   white-space: nowrap;
 }
@@ -85,6 +87,14 @@
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.usage-turn-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
 }
 
 .usage-turn-section-title {
@@ -129,6 +139,10 @@
 @container usage-turns (max-width: 34rem) {
   .usage-turn-head {
     grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .usage-turn-figures {
+    grid-row: 1;
   }
 
   .usage-turn-bar {

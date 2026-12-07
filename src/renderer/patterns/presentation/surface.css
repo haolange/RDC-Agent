@@ -7,6 +7,12 @@
   min-width: 0;
 }
 
+/* A number standing alone in a stack keeps a tile's width: stretched across the row, it would leave the row empty. */
+.surface-stack > .presentation-block:has(> .presentation-block-content > .presentation-metric) {
+  justify-self: start;
+  width: min(16rem, 100%);
+}
+
 /* Rows and grids keep their columns while each stays readable, and stack below that. */
 .surface-columns {
   container-type: inline-size;

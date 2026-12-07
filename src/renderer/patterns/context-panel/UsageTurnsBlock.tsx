@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { formatClockTime } from '../../lib/formatTime';
 import { formatValue } from '../../lib/valueFormat';
+import { Button } from '../../ui/Button';
 import { Chevron } from '../../ui/Chevron';
 import { PlainButton } from '../../ui/PlainButton';
 import { CATEGORY_LABEL_KEYS } from './contextCategories';
@@ -62,7 +63,7 @@ function CallTable({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest:
   };
   return (
     <div className="presentation-table-scroll">
-      <table className="presentation-table usage-call-table">
+      <table className="presentation-table usage-call-table" aria-label={t('usageReport.calls')}>
         <thead>
           <tr>
             <th scope="col">{t('usageReport.column.kind')}</th>
@@ -158,23 +159,35 @@ function GroupRow({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest: 
             })}
           </span>
         </span>
+        {bar ? (
+          <span className="usage-turn-bar">
+            <ContextSegmentBar segments={bar.segments} total={bar.total} />
+          </span>
+        ) : null}
         <span className="usage-turn-figures">
           {group.cost !== undefined ? <span>{formatValue(language, group.cost, 'usd')}</span> : null}
           {group.peakOccupancy !== null ? (
             <span>{t('usageReport.peak', { percent: percent(language, group.peakOccupancy) })}</span>
           ) : null}
         </span>
-        {bar ? (
-          <span className="usage-turn-bar">
-            <ContextSegmentBar segments={bar.segments} total={bar.total} />
-          </span>
-        ) : null}
       </PlainButton>
       {open ? (
         <div id={detailId} className="usage-turn-detail">
           {bar ? (
             <section className="usage-turn-section">
-              <h4 className="usage-turn-section-title">{t('usageReport.context')}</h4>
+              <div className="usage-turn-section-head">
+                <h4 className="usage-turn-section-title">{t('usageReport.context')}</h4>
+                {request ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-context-origin={`turn:${group.key}:composition`}
+                    onClick={() => onOpenRequest(request, null, `turn:${group.key}:composition`)}
+                  >
+                    {t('contextBreakdown.openComposition')}
+                  </Button>
+                ) : null}
+              </div>
               <ContextSegmentBar
                 segments={bar.segments}
                 total={bar.total}
@@ -191,10 +204,8 @@ function GroupRow({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest: 
               />
             </section>
           ) : null}
-          <section className="usage-turn-section">
-            <h4 className="usage-turn-section-title">{t('usageReport.calls')}</h4>
-            <CallTable group={group} onOpenRequest={onOpenRequest} />
-          </section>
+          {/* The table's own header names the calls: a title above it would be a line with one word on it. */}
+          <CallTable group={group} onOpenRequest={onOpenRequest} />
         </div>
       ) : null}
     </li>

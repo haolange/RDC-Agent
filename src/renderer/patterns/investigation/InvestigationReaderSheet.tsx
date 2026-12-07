@@ -9,7 +9,6 @@ import { useElectronApi } from '../../hooks/useElectronApi';
 import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
 import { readInvestigationArtifact } from '../../services/investigationArtifacts';
-import { Badge } from '../../ui/Badge';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { InlineError } from '../../ui/InlineError';
@@ -171,6 +170,11 @@ export function InvestigationReaderSheet({
   const kindLabel = kind ? t(`control.rightRail.artifacts.kind.${kind}` as TranslationKey) : undefined;
   const title = manifest?.title || known.title || kindLabel || t('investigationReader.title');
   const versionStatus = manifest?.status ?? known.status;
+  // A ready record says nothing by its status; any other status stands beside the kind on the title's second line.
+  const statusLabel =
+    versionStatus && versionStatus !== 'ready'
+      ? t(`control.rightRail.artifacts.status.${versionStatus}` as TranslationKey)
+      : undefined;
   const report =
     isReadable(result) && result.manifest.kind === 'report' ? (result.record as InvestigationReport) : null;
   const exporter = useDeveloperReportExport(
@@ -196,7 +200,7 @@ export function InvestigationReaderSheet({
     <ReadingSheet
       open={open}
       title={title}
-      meta={kindLabel}
+      meta={[kindLabel, statusLabel].filter(Boolean).join(' · ') || undefined}
       closeLabel={t('investigationReader.close')}
       onClose={onClose}
       onExited={onExited}
@@ -232,13 +236,6 @@ export function InvestigationReaderSheet({
       }
     >
       <div className="investigation-reader-body">
-        {versionStatus && (
-          <div className="investigation-reader-status">
-            <Badge variant="outline">
-              {t(`control.rightRail.artifacts.status.${versionStatus}` as TranslationKey)}
-            </Badge>
-          </div>
-        )}
         {status === 'loading' ? (
           <span role="status" aria-label={t('investigationReader.loading')}>
             <Skeleton count={4} />
