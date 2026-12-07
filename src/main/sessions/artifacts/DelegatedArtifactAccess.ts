@@ -6,6 +6,8 @@ interface Grant {
   refs: Map<string, string>;
   outputs: Set<string>;
   reads: Map<string, string>;
+  /** Investigation kinds the child may write into the owner's investigation; never wider than its parent's. */
+  writeKinds: ReadonlySet<string>;
 }
 const grants = new Map<string, Grant>();
 /** Freeze explicit read references before child prepareTurn. Never infer ownership from a session-id suffix. */
@@ -13,6 +15,7 @@ export function grantDelegatedArtifactAccess(
   childSessionId: string,
   parentSessionId: string,
   refs: readonly string[],
+  writeKinds: readonly string[],
   resolver: Pick<SessionArtifactResolver, 'read'> = sessionArtifactResolver,
 ): () => void {
   if (!childSessionId || !parentSessionId || childSessionId === parentSessionId || grants.has(childSessionId))
@@ -26,7 +29,8 @@ export function grantDelegatedArtifactAccess(
     const artifact = resolver.read(ownerSessionId, uri, { limit: 1, expectedHash: parent?.refs.get(uri) });
     allowed.set(uri, artifact.hash);
   }
-  const grant: Grant = { ownerSessionId, refs: allowed, outputs: new Set(), reads: new Map() };
+  const kinds = new Set(parent ? writeKinds.filter((kind) => parent.writeKinds.has(kind)) : writeKinds);
+  const grant: Grant = { ownerSessionId, refs: allowed, outputs: new Set(), reads: new Map(), writeKinds: kinds };
   grants.set(childSessionId, grant);
   return () => {
     if (grants.get(childSessionId) !== grant) return;
@@ -84,5 +88,15 @@ export function assertDelegatedArtifactWrite(sessionId: string, uri: string): vo
     throw new SessionArtifactError(
       'ARTIFACT_SESSION_DENIED',
       'read grant does not authorize replacing a parent artifact',
+    );
+}
+
+/** A delegated child records only the kinds its profile declares; an undeclared kind would re-rate the parent's case. */
+export function assertDelegatedRecordKind(sessionId: string, kind: string): void {
+  const grant = grants.get(sessionId);
+  if (grant && !grant.writeKinds.has(kind))
+    throw new SessionArtifactError(
+      'ARTIFACT_SESSION_DENIED',
+      `delegated profile may not write investigation kind "${kind}"`,
     );
 }

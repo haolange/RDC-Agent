@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { AppError } from '@shared/errors/appError';
 import { SessionArtifactError } from '../../../sessions/artifacts/sessionArtifactContract';
 import {
@@ -14,7 +15,9 @@ import {
   type ArtifactTextSearch,
 } from '../../../sessions/artifacts/SessionArtifactTextSearch';
 import { materializeRecordedRdcRequest, type RecordedRequestQualification } from '../../../rdc/RecordedRdcRequest';
+import { cropImageRegion, IMAGE_REGION_PARAMETER, imageRegionReceipt, type ImageRegion } from './imageRegion';
 import type { AgentTool } from '../../agent/AgentTool';
+import type { ImageContent } from '../../core/types';
 import type {
   ArtifactJsonInspection,
   ArtifactJsonTextView,
@@ -31,6 +34,7 @@ interface ArtifactReadParams {
   search?: string;
   includeRecordedRequest?: boolean;
   includeRecordedOperationIndex?: boolean;
+  region?: ImageRegion;
 }
 
 interface ArtifactReadDetails {
@@ -49,6 +53,32 @@ interface ArtifactReadDetails {
   textView?: ArtifactJsonTextView;
   search?: ArtifactTextSearch;
   recordedRequest?: { uri: string; hash: string; qualification: RecordedRequestQualification };
+  /** A region read delivers a PNG crop; the artifact hash above stays the source identity. */
+  region?: { sha256: string; bytes: number; width: number; height: number; region: ImageRegion };
+}
+
+/**
+ * The image block an image artifact read delivers. A region read crops the granted pixels so a reviewer can enlarge
+ * them without a workspace copy; the artifact hash stays the source identity beside the crop's own.
+ */
+function artifactImage(
+  result: { mimeType: string; hash: string; imageData?: string },
+  region: ImageRegion | undefined,
+): { image?: ImageContent; receipt?: string; region?: NonNullable<ArtifactReadDetails['region']> } {
+  if (!result.mimeType.startsWith('image/')) {
+    if (region) throw new AppError('IMAGE_REGION_INVALID', 'region applies only to image artifacts.');
+    return {};
+  }
+  if (!result.imageData)
+    throw new AppError('VISION_INPUT_UNSUPPORTED', 'image evidence requires a native vision route.');
+  if (!region) return { image: { type: 'image', data: result.imageData, mimeType: result.mimeType } };
+  const cropped = cropImageRegion(Buffer.from(result.imageData, 'base64'), region);
+  const sha256 = createHash('sha256').update(cropped.bytes).digest('hex');
+  return {
+    image: { type: 'image', data: cropped.bytes.toString('base64'), mimeType: 'image/png' },
+    receipt: `region crop sha256=${sha256} (image/png, ${cropped.bytes.length} bytes)${imageRegionReceipt(result.hash, cropped.source, cropped.region)}`,
+    region: { sha256, bytes: cropped.bytes.length, ...cropped.source, region: cropped.region },
+  };
 }
 
 export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails> = {
@@ -57,7 +87,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
   description:
     'Read a session-owned artifact by session:// URI. Only the owning session can be read. ' +
     `Returns at most ${ARTIFACT_TOOL_PAGE_BYTES} bytes / ${ARTIFACT_READ_MAX_OUTPUT_LINES} lines. Follow the returned next offset and column with the same expectedHash; concatenate page bodies without adding separators. ` +
-    'For image or plain-text reads, omit JSON selectors entirely. Ordinary search on a tool result with one text block searches that decoded text and returns its separate hash and provenance; multiple text blocks require an explicit textPointer. jsonTextPointers parses JSON-encoded strings at successive RFC 6901 pointers after decoding json-chunks; [] validates the document itself. With textPointer, select a final plain string instead of JSON statistics: page/search its exact decoded text, with separate UTF-8 hash and decoding provenance. search is a case-sensitive single-line literal over the complete selected text, not a regex; returns bounded excerpts, total non-overlapping match count and a next cursor. Keep all selectors/search unchanged when continuing. JSON inspection, text selection and search require a pinned version. For a delegated read the grant pins the version and any supplied expectedHash must match. No code is executed; matches and statistics do not prove domain or control-flow claims.',
+    'For image or plain-text reads, omit JSON selectors entirely. An image read may give region, a rectangle in source pixels, to receive that crop as PNG with the source size. Ordinary search on a tool result with one text block searches that decoded text and returns its separate hash and provenance; multiple text blocks require an explicit textPointer. jsonTextPointers parses JSON-encoded strings at successive RFC 6901 pointers after decoding json-chunks; [] validates the document itself. With textPointer, select a final plain string instead of JSON statistics: page/search its exact decoded text, with separate UTF-8 hash and decoding provenance. search is a case-sensitive single-line literal over the complete selected text, not a regex; returns bounded excerpts, total non-overlapping match count and a next cursor. Keep all selectors/search unchanged when continuing. JSON inspection, text selection and search require a pinned version. For a delegated read the grant pins the version and any supplied expectedHash must match. No code is executed; matches and statistics do not prove domain or control-flow claims.',
   parameters: {
     type: 'object',
     properties: {
@@ -79,6 +109,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         type: 'integer',
         description: 'Start line number (1-based, default: 1). Ignored for images.',
       },
+      region: IMAGE_REGION_PARAMETER,
       column: {
         type: 'integer',
         minimum: 0,
@@ -161,6 +192,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         ...(params.search === undefined ? {} : { search: params.search }),
         ...(context.visionInputMode === 'native' ? { includeImageData: true } : {}),
       });
+      const image = artifactImage(result, params.region);
       const header = [
         result.uri,
         result.mimeType,
@@ -172,15 +204,13 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
           ? `next=${JSON.stringify(result.next)}; continue with same URI/hash and text-view/search parameters; concatenate read pages verbatim`
           : null,
         result.textView ? `textView=${result.textView.pointer} utf8-sha256=${result.textView.sha256}` : null,
+        image.receipt,
         result.search
           ? `literal-search total=${result.search.totalMatches} returned=${result.search.returnedMatches}; excerpts are not complete source coverage`
           : null,
       ]
         .filter(Boolean)
         .join(' · ');
-      if (result.mimeType.startsWith('image/') && !result.imageData) {
-        throw new AppError('VISION_INPUT_UNSUPPORTED', 'image evidence requires a native vision route.');
-      }
       const body = result.text ?? '';
       const recordedRequest =
         params.includeRecordedOperationIndex === true
@@ -217,7 +247,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
                 },
               ]
             : []),
-          ...(result.imageData ? [{ type: 'image' as const, data: result.imageData, mimeType: result.mimeType }] : []),
+          ...(image.image ? [image.image] : []),
         ],
         details: {
           uri: result.uri,
@@ -235,10 +265,11 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
           ...(result.jsonInspection ? { jsonInspection: result.jsonInspection } : {}),
           ...(result.textView ? { textView: result.textView } : {}),
           ...(result.search ? { search: result.search } : {}),
+          ...(image.region ? { region: image.region } : {}),
         },
       };
     } catch (error) {
-      const code = error instanceof SessionArtifactError ? error.code : 'ARTIFACT_SESSION_DENIED';
+      const code = error instanceof AppError ? error.code : 'ARTIFACT_SESSION_DENIED';
       const message = error instanceof Error ? error.message : String(error);
       return {
         content: [{ type: 'text', text: message.startsWith(code) ? message : `${code}: ${message}` }],

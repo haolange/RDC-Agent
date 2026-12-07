@@ -161,7 +161,7 @@ describe('tool image reuse', () => {
     const other = store('two', pixels);
     expect(different.uri).not.toBe(parent.uri);
     expect(other.created).toBe(true);
-    const release = grantDelegatedArtifactAccess('review-one', 'one', [], resolver);
+    const release = grantDelegatedArtifactAccess('review-one', 'one', [], [], resolver);
     try {
       expect(offload(resolver, 'child-first', 'review-one').isError).not.toBe(true);
       expect(offload(resolver, 'child-second', 'review-one').isError).not.toBe(true);

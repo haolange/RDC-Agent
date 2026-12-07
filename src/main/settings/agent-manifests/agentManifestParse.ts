@@ -3,6 +3,7 @@ import YAML from 'yaml';
 import { diagnoseManifestToolTokens } from '@shared/constants/agentToolTokens';
 import { isAgentIconPreset } from '@shared/constants/agents';
 import { AGENT_ACCESS_CEILINGS, AGENT_COMPLETION_CONTRACTS } from '@shared/types/agentManifest';
+import { INVESTIGATION_ARTIFACT_KINDS, type InvestigationArtifactKind } from '@shared/types/renderdocInvestigation';
 import { COMPOSE_ACCENT_FALLBACK, normalizeAgentAccent } from '@shared/theme/composeAccent';
 import { agentTextTranslationsSchema, handoffLabelTranslationsSchema } from '@shared/utils/handoffLabels';
 import type {
@@ -47,6 +48,36 @@ const readStringArray = (value: unknown): string[] | null => {
   }
   if (typeof value === 'string' && value.trim()) return [value.trim()];
   return null;
+};
+
+const isInvestigationKind = (value: string): value is InvestigationArtifactKind =>
+  (INVESTIGATION_ARTIFACT_KINDS as readonly string[]).includes(value);
+
+/** A declared kind outside the closed registry invalidates the file rather than silently granting nothing. */
+const readInvestigationWrites = (value: unknown): InvestigationArtifactKind[] | undefined | string => {
+  if (value === undefined) return undefined;
+  const kinds = readStringArray(value);
+  const unknown = kinds?.filter((kind) => !isInvestigationKind(kind)) ?? [];
+  if (!kinds || unknown.length > 0) {
+    return `investigation-writes must list investigation kinds (${INVESTIGATION_ARTIFACT_KINDS.join(', ')})${unknown.length > 0 ? `; unknown: ${unknown.join(', ')}` : ''}.`;
+  }
+  return [...new Set(kinds.filter(isInvestigationKind))];
+};
+
+type ManifestTranslations = Pick<AgentManifestDefinition, 'descriptionTranslations' | 'argumentHintTranslations'>;
+
+const readTranslations = (record: Record<string, unknown>): ManifestTranslations | string => {
+  const translations: ManifestTranslations = {};
+  for (const [key, field] of [
+    ['description-translations', 'descriptionTranslations'],
+    ['argument-hint-translations', 'argumentHintTranslations'],
+  ] as const) {
+    if (record[key] === undefined) continue;
+    const parsed = agentTextTranslationsSchema.safeParse(record[key]);
+    if (!parsed.success) return `${key}: ${parsed.error.message}`;
+    translations[field] = parsed.data;
+  }
+  return translations;
 };
 
 const readBoolean = (value: unknown, fallback: boolean): boolean | null => {
@@ -177,16 +208,10 @@ export function parseAgentMarkdownStrict(
     if (record.showContinueOn !== undefined) {
       return { ok: false, reason: 'showContinueOn was removed; declare handoff surface instead.' };
     }
-    const translations: Pick<AgentManifestDefinition, 'descriptionTranslations' | 'argumentHintTranslations'> = {};
-    for (const [key, field] of [
-      ['description-translations', 'descriptionTranslations'],
-      ['argument-hint-translations', 'argumentHintTranslations'],
-    ] as const) {
-      if (record[key] === undefined) continue;
-      const parsed = agentTextTranslationsSchema.safeParse(record[key]);
-      if (!parsed.success) return { ok: false, reason: `${key}: ${parsed.error.message}` };
-      translations[field] = parsed.data;
-    }
+    const investigationWrites = readInvestigationWrites(record['investigation-writes']);
+    if (typeof investigationWrites === 'string') return { ok: false, reason: investigationWrites };
+    const translations = readTranslations(record);
+    if (typeof translations === 'string') return { ok: false, reason: translations };
     return {
       ok: true,
       definition: {
@@ -209,6 +234,7 @@ export function parseAgentMarkdownStrict(
         ...(typeof record['completion-contract'] === 'string'
           ? { completionContract: record['completion-contract'] as AgentCompletionContract }
           : {}),
+        ...(investigationWrites ? { investigationWrites } : {}),
         tools,
         skills,
         mcpServers,
@@ -247,6 +273,7 @@ export function serializeAgentMarkdown(definition: AgentManifestDraft): string {
     enabled: definition.enabled,
     ...(definition.accessCeiling ? { 'access-ceiling': definition.accessCeiling } : {}),
     ...(definition.completionContract ? { 'completion-contract': definition.completionContract } : {}),
+    ...(definition.investigationWrites ? { 'investigation-writes': definition.investigationWrites } : {}),
     ...(definition.maxTurns ? { 'max-turns': definition.maxTurns } : {}),
     tools: definition.tools,
     skills: definition.skills,

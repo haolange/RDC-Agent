@@ -32,6 +32,12 @@ const INTERNAL_PROFILE_SKILLS = {
   'resource-analyst': ['resource-versioning', 'cross-capture-alignment'],
   'pixel-analyst': ['pixel-forensics'],
 };
+/** Kinds a delegated internal Agent may record into its parent's investigation; any other kind is denied. */
+const INTERNAL_PROFILE_WRITES = {
+  generator: ['claim', 'experiment'],
+  verifier: ['challenge'],
+  'report-writer': ['report', 'visual_report'],
+};
 export const ROOT_SKILL_IDS = [
   'execution-orchestrator',
   'debugger-coordinator',
@@ -193,6 +199,15 @@ export function assertParsedProfileContracts(id, definition) {
     assertIncludesAll(skills, INTERNAL_PROFILE_SKILLS[id], `${id} skills`);
     assertIncludesNone(tools, ['shell', 'rdc_probe', 'subagent'], `${id} tools`);
     assert(handoffs.length === 0 && agents.length === 0, `${id} must not delegate or hand off`);
+    const writes = INTERNAL_PROFILE_WRITES[id] ?? [];
+    assert(
+      JSON.stringify(definition.investigationWrites ?? []) === JSON.stringify(writes),
+      `${id} investigation-writes must be [${writes.join(', ')}]`,
+    );
+    assert(
+      tools.includes('investigation_write') === writes.length > 0,
+      `${id} holds investigation_write exactly when it declares investigation-writes`,
+    );
     return;
   }
 

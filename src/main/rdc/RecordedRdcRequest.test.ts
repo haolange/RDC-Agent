@@ -243,7 +243,7 @@ describe('recorded RDC requests', () => {
           .matchingUniqueToolCallCount,
       ).toBe(1);
       expect(resolver.read('parent', uri, { expectedHash: saved.hash }).text).toBe(original);
-      const release = grantDelegatedArtifactAccess('index-child', 'parent', [uri], resolver);
+      const release = grantDelegatedArtifactAccess('index-child', 'parent', [uri], [], resolver);
       try {
         expect(() => resolveDelegatedArtifactRead('index-child', index.uri)).toThrow('ARTIFACT_SESSION_DENIED');
         expect(() =>
@@ -292,13 +292,13 @@ describe('recorded RDC requests', () => {
       expect(() =>
         materializeRecordedRdcRequest(context, uri, '0'.repeat(64), { resolver, journal: { readEntries } }),
       ).toThrow('ARTIFACT_HASH_MISMATCH');
-      const releaseOriginal = grantDelegatedArtifactAccess('audit-child', 'parent', [uri], resolver);
+      const releaseOriginal = grantDelegatedArtifactAccess('audit-child', 'parent', [uri], [], resolver);
       try {
         expect(() => resolveDelegatedArtifactRead('audit-child', witness.uri)).toThrow('ARTIFACT_SESSION_DENIED');
       } finally {
         releaseOriginal();
       }
-      const releaseWitness = grantDelegatedArtifactAccess('audit-child', 'parent', [witness.uri], resolver);
+      const releaseWitness = grantDelegatedArtifactAccess('audit-child', 'parent', [witness.uri], [], resolver);
       try {
         const scope = resolveDelegatedArtifactRead('audit-child', witness.uri);
         expect(resolver.read(scope.sessionId, witness.uri, { expectedHash: scope.expectedHash }).hash).toBe(
@@ -421,7 +421,7 @@ describe('recorded RDC requests', () => {
     expect(() => materializeRecordedRdcRequest({ ...context, accessCeiling: 'read-only' }, uri, hash, deps)).toThrow(
       'ARTIFACT_SESSION_DENIED',
     );
-    const release = grantDelegatedArtifactAccess('child', 'parent', [uri], { read });
+    const release = grantDelegatedArtifactAccess('child', 'parent', [uri], [], { read });
     try {
       expect(() => materializeRecordedRdcRequest({ ...context, sessionId: 'child' }, uri, hash, deps)).toThrow(
         'ARTIFACT_SESSION_DENIED',

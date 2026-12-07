@@ -114,6 +114,18 @@ function grantedRefsWithClosure(parentSessionId: string, explicitRefs: string[])
   }
 }
 
+/** Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. */
+function grantChildArtifacts(
+  childSessionId: string,
+  parentSessionId: string,
+  capsule: DelegationCapsule,
+  writeKinds: readonly string[] | undefined,
+): { release: () => void; note: string } {
+  const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
+  const release = grantDelegatedArtifactAccess(childSessionId, parentSessionId, granted.refs, writeKinds ?? []);
+  return { release, note: granted.note };
+}
+
 export interface SubagentRunnerDeps {
   prompts: SystemPromptSource;
   activeTurns: ActiveTurnLookup;
@@ -371,9 +383,9 @@ export class SubagentRunner implements SubagentToolHost {
       let closureNote = '';
       if (input.parentSessionId) {
         try {
-          const granted = grantedRefsWithClosure(input.parentSessionId, delegationCapsuleArtifactRefs(frozenCapsule));
-          closureNote = granted.note;
-          releaseArtifacts = grantDelegatedArtifactAccess(subagentSessionId, input.parentSessionId, granted.refs);
+          const writes = definition.investigationWrites;
+          const grant = grantChildArtifacts(subagentSessionId, input.parentSessionId, frozenCapsule, writes);
+          ({ release: releaseArtifacts, note: closureNote } = grant);
         } catch (error) {
           if (error instanceof SessionArtifactError) {
             sourceFailure = { code: error.code, message: error.message };

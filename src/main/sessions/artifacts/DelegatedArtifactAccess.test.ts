@@ -12,7 +12,7 @@ const hash = 'a'.repeat(64);
 describe('delegated artifact grants', () => {
   it('freezes root ownership/hash and refuses sibling or nested scope expansion', () => {
     const read = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['read'];
-    const release = grantDelegatedArtifactAccess('child', 'root', [uri], { read });
+    const release = grantDelegatedArtifactAccess('child', 'root', [uri], [], { read });
     try {
       expect(() => assertDelegatedArtifactWrite('child', uri)).toThrow(/does not authorize/);
       grantDelegatedOutput('child', 'session://investigation/new.json', hash);
@@ -27,7 +27,7 @@ describe('delegated artifact grants', () => {
         expectedHash: hash,
       });
       expect(() =>
-        grantDelegatedArtifactAccess('grandchild', 'child', ['session://tool-outputs/sibling.md'], { read }),
+        grantDelegatedArtifactAccess('grandchild', 'child', ['session://tool-outputs/sibling.md'], [], { read }),
       ).toThrow(/exceeds/);
     } finally {
       release();
@@ -36,8 +36,8 @@ describe('delegated artifact grants', () => {
   });
   it('propagates only verified child-created outputs to its immediate parent after release', () => {
     const read = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['read'];
-    const releaseParent = grantDelegatedArtifactAccess('parent-child', 'root', [uri], { read });
-    const releaseNested = grantDelegatedArtifactAccess('nested', 'parent-child', [uri], { read });
+    const releaseParent = grantDelegatedArtifactAccess('parent-child', 'root', [uri], [], { read });
+    const releaseNested = grantDelegatedArtifactAccess('nested', 'parent-child', [uri], [], { read });
     try {
       const output = 'session://investigation/nested-output.json';
       grantDelegatedOutput('nested', output, hash);
@@ -55,7 +55,7 @@ describe('delegated artifact grants', () => {
     const read = vi.fn(() => {
       throw new Error('hash mismatch');
     }) as unknown as SessionArtifactResolver['read'];
-    expect(() => grantDelegatedArtifactAccess('child', 'root', [uri], { read })).toThrow(/hash/);
+    expect(() => grantDelegatedArtifactAccess('child', 'root', [uri], [], { read })).toThrow(/hash/);
     expect(resolveDelegatedArtifactRead('child', uri).sessionId).toBe('child');
   });
   it('pins the same granted version with or without an explicit matching hash and rejects changed content', () => {
@@ -63,7 +63,7 @@ describe('delegated artifact grants', () => {
     const granted = resolver.write(SESSION_ID, 'session://tool-outputs/review-input.json', '{"reading":1}', {
       mimeType: 'application/json',
     });
-    const release = grantDelegatedArtifactAccess('reviewer', SESSION_ID, [granted.uri], resolver);
+    const release = grantDelegatedArtifactAccess('reviewer', SESSION_ID, [granted.uri], [], resolver);
     try {
       const scope = resolveDelegatedArtifactRead('reviewer', granted.uri);
       expect(resolveDelegatedArtifactRead('reviewer', granted.uri, granted.hash)).toEqual(scope);

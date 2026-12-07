@@ -107,6 +107,8 @@ it(
           name: id,
           description: id,
           compiledRoute: { providerId: TEST_MODEL.provider, modelId: TEST_MODEL.id },
+          // The delegated reviewer stands in for verifier, which records only Challenges into the parent.
+          ...(id === 'general' ? { investigationWrites: ['challenge'] } : {}),
         }) as unknown as AgentManifestDefinition,
     );
     vi.spyOn(settingsService.providerConnections, 'get').mockReturnValue(undefined);

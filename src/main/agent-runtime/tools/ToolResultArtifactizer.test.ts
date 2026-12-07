@@ -184,7 +184,7 @@ describe('ToolResultArtifactizer', () => {
         .map((block) => block.text)
         .join('\n'),
     ).toContain(`${uri}\nsha256:${hash}`);
-    const release = grantDelegatedArtifactAccess('reviewer', 'sess-1', [uri], resolver);
+    const release = grantDelegatedArtifactAccess('reviewer', 'sess-1', [uri], [], resolver);
     try {
       expect(resolveDelegatedArtifactRead('reviewer', uri, hash).expectedHash).toBe(hash);
     } finally {
@@ -273,7 +273,7 @@ describe('ToolResultArtifactizer', () => {
     });
     expect(pinned.isError).toBe(exitCode !== 0);
     const ref = (pinned.details as { evidenceArtifact: { ref: string; hash: string } }).evidenceArtifact;
-    const release = grantDelegatedArtifactAccess('cpu-review', 'sess-1', [ref.ref], resolver);
+    const release = grantDelegatedArtifactAccess('cpu-review', 'sess-1', [ref.ref], [], resolver);
     try {
       const grant = resolveDelegatedArtifactRead('cpu-review', ref.ref, ref.hash);
       const read = resolver.read(grant.sessionId, ref.ref, { expectedHash: grant.expectedHash });
@@ -461,7 +461,7 @@ describe('ToolResultArtifactizer', () => {
     roots.push(root);
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = resolverFor(root);
-    const release = grantDelegatedArtifactAccess('child-one', 'sess-1', [], resolver);
+    const release = grantDelegatedArtifactAccess('child-one', 'sess-1', [], [], resolver);
     try {
       const original = {
         isError: true,
@@ -548,6 +548,7 @@ describe('ToolResultArtifactizer', () => {
         'wrapper-reviewer',
         'sess-1',
         [`session://tool-outputs/vision-${toolName}.json`],
+        [],
         resolver,
       );
       try {
@@ -557,7 +558,7 @@ describe('ToolResultArtifactizer', () => {
       } finally {
         releaseWrapper();
       }
-      const releaseImage = grantDelegatedArtifactAccess('image-reviewer', 'sess-1', [imageRef], resolver);
+      const releaseImage = grantDelegatedArtifactAccess('image-reviewer', 'sess-1', [imageRef], [], resolver);
       try {
         const access = resolveDelegatedArtifactRead('image-reviewer', imageRef, imageHash);
         expect(

@@ -1,18 +1,18 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { createHash } from 'node:crypto';
-import { nativeImage } from 'electron';
 import { AppError } from '@shared/errors/appError';
 import { assertSafeImageAttachment } from '../../attachments/ConversationAttachmentMaterializer';
 import { recordToolImagePreview } from '../../attachments/ToolImagePreviewStore';
 import { readImageDimensions } from '../../../runtime/attachmentClassify';
 import { assertFileReadBoundary } from '../../../runtime/FileOperationBoundary';
 import { safeResolvePath } from '../../../runtime/toolFiles';
+import { cropImageRegion, IMAGE_REGION_PARAMETER, imageRegionReceipt, type ImageRegion } from './imageRegion';
 import type { AgentTool } from '../../agent/AgentTool';
 
 interface ReadImageParams {
   path: string;
-  region?: { x: number; y: number; width: number; height: number };
+  region?: ImageRegion;
 }
 
 interface ReadImageDetails {
@@ -25,7 +25,7 @@ interface ReadImageDetails {
     mimeType: string;
     width: number;
     height: number;
-    region: NonNullable<ReadImageParams['region']>;
+    region: ImageRegion;
   };
   imagePreviews?: Array<{
     previewId: string;
@@ -46,9 +46,7 @@ const MIME_BY_EXT: Record<string, string> = {
 
 /** A region receipt places the crop in its source; a whole read states the source size its header gives. */
 function receiptSource(source: ReadImageDetails['source'], size: { width: number; height: number } | null): string {
-  if (source) {
-    return ` · source sha256=${source.sha256} · source size=${source.width}x${source.height} · region=${JSON.stringify(source.region)}`;
-  }
+  if (source) return imageRegionReceipt(source.sha256, source, source.region);
   return size ? ` · size=${size.width}x${size.height}` : '';
 }
 
@@ -65,18 +63,7 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
         description:
           'Workspace-relative path, or absolute path inside the workspace or frozen Knowledge read scope. Use returned readImageArgs for Knowledge images; do not guess a knowledge root.',
       },
-      region: {
-        type: 'object',
-        description: 'Optional rectangle in the source pixels a read reports; origin is top left.',
-        properties: {
-          x: { type: 'integer', minimum: 0 },
-          y: { type: 'integer', minimum: 0 },
-          width: { type: 'integer', minimum: 1 },
-          height: { type: 'integer', minimum: 1 },
-        },
-        required: ['x', 'y', 'width', 'height'],
-        additionalProperties: false,
-      },
+      region: IMAGE_REGION_PARAMETER,
     },
     required: ['path'],
   },
@@ -113,38 +100,15 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
     let outputFileName = fileName;
     let source: ReadImageDetails['source'];
     if (params.region) {
-      const { x, y, width, height } = params.region;
-      const image = nativeImage.createFromBuffer(sourceBytes);
-      if (image.isEmpty()) throw new AppError('IMAGE_REGION_INVALID', 'source image could not be decoded.');
-      const size = image.getSize();
-      const inBounds =
-        [x, y, width, height].every(Number.isSafeInteger) &&
-        x >= 0 &&
-        y >= 0 &&
-        width >= 1 &&
-        height >= 1 &&
-        x + width <= size.width &&
-        y + height <= size.height;
-      if (!inBounds) {
-        throw new AppError(
-          'IMAGE_REGION_INVALID',
-          `expected a positive pixel rectangle inside the ${size.width}x${size.height} source.`,
-        );
-      }
-      const cropped = image.crop({ x, y, width, height });
-      const croppedSize = cropped.getSize();
-      if (cropped.isEmpty() || croppedSize.width !== width || croppedSize.height !== height) {
-        throw new AppError('IMAGE_REGION_INVALID', 'region could not be decoded at the requested dimensions.');
-      }
-      bytes = cropped.toPNG();
+      const cropped = cropImageRegion(sourceBytes, params.region);
+      bytes = cropped.bytes;
       outputMimeType = 'image/png';
       outputFileName = `${path.parse(fileName).name}-region.png`;
       source = {
         sha256: createHash('sha256').update(sourceBytes).digest('hex'),
         mimeType: checked.mimeType,
-        width: size.width,
-        height: size.height,
-        region: { x, y, width, height },
+        ...cropped.source,
+        region: cropped.region,
       };
     }
     const sha256 = createHash('sha256').update(bytes).digest('hex');
