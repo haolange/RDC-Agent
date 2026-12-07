@@ -158,7 +158,7 @@ Capture 的人工与 Agent 控制共用同一当前回放状态、图片、原�
 - 持久化按流式节拍进行：同一 provider 块相邻、只追加的 delta 折叠到下一次持久化，两次之间不超过 600 ms；其余事件在当前事件突发处理完后持久化一次。每次持久化在一次写入中依次追加文本单元（新文本延续已存文本时只写新增字符）、变化的块骨架和一行头部。头部文件只在生命周期变化时写（开始、任务、路由、执行状态、终态、父回执），是日志末尾头部行的快捷方式。两次持久化之间崩溃最多丢失一个间隔的输出，读回已写入的前缀并按中断收束。
 - 运行中的记录从内存返回已持久化的状态，不读文件；其余记录按块异步读取日志（每 1 MB 让出一次事件循环），解析结果按记录缓存。
 - `conversation:getDelegationTrace` 的零页只返回头部，含子执行状态及后台 Task Execution 状态；两者含义不同。
-- 步骤页带稳定 ID、revision 和可见 `ConversationWorkBlock`；工作过程首次展开取最近 40 步，向前每页 40 步，运行中按 revision 合并。
+- 步骤页带稳定 ID、revision 和可见 `ConversationWorkBlock`；工作过程首次展开取最近 40 步，向前每页 40 步。展开后每次变更只读一次 `sinceRevision` 为上次读取 revision 的变化步骤，已加载的步骤原位替换、新步骤追加，以 transition 应用且不显示加载态；读取进行中到达的变更合并为其后的一次读取，收起期间的变更在再次展开时一次补读。历史收起时不读，头部取自变更事件。
 - `conversation:getDelegationContent` 校验当前 session、父调用、child session、execution ID 与 generation，再以 UTF-8 字节偏移分块读取结构化任务、实际发送载荷、final、父调用/回执或指定子工具回执；分页不得拆断字符。
 - `conversation:delegationChanged` 携带 session、父调用、revision 与当前头部，收起的卡片据头部更新而不必再读；运行中每秒最多两次，生命周期变化立即发出。仅刷新对应卡片；切换 session、取消及身份变化后的迟到结果不得进入当前视图。
 - 后台 Task 在父消息结束后仍可更新其记录，终态后迟到通知不得重新激活。
