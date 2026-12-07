@@ -269,12 +269,13 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 - **存储 fail-closed**：持久化文件只经 `atomicFile` 原语读写（见 `docs/contracts/failure-model.md`「存储原语」）。
   - 写入走原子持久写（temp + fsync + rename）；deepMerge 拒绝危险原型键。
   - 读取区分不存在与损坏：损坏每次读都报 `STORAGE_CORRUPT` 且不读成空。持久化格式不带版本号，其他格式写下的文件同样按严格 schema 失败、点名文件并保留原件，不迁移、不转换。
-  - Run 只读 run.json，run.yaml 是写入投影；attachments.json 是不带格式版本的严格对象，用量账本 usage-ledger.jsonl 只追加，每行一次 provider 调用的严格记录，坏行让整本读取点名该文件失败。仅有 YAML 的 Run 报 `STORAGE_SCHEMA`，不自动迁移、改写或隔离原件。
+  - Run 只读 run.json，run.yaml 是写入投影；attachments.json 是不带格式版本的严格对象，用量账本 usage-ledger.jsonl 只追加，每行一次 provider 调用的严格记录（按上下文分类计量，并以 `request` 指向那次调用的请求快照），坏行让整本读取点名该文件失败。仅有 YAML 的 Run 报 `STORAGE_SCHEMA`，不自动迁移、改写或隔离原件。
   - Settings 只接受当前格式的严格文档（见「Settings 持久化」）：不符合的文件（包括其他格式写下的）报 `STORAGE_CORRUPT` 并保留原文件，启动时提示删除整个数据目录与设置文件后重启。
   - 目录锁对活 pid 永不回收。owner 无法读取时可能仍在初始化，等待并在超时后报错；只自动回收可识别的死 pid 锁。跨进程回收以独占标记串行化，取得标记后重新读取 owner；标记本身不能安全确认失主时等待并超时，不抢占。
 - **结构化压缩**：仅自动压缩；产品不提供按钮、菜单、`/compact` 或 `/summary`。
   - 会话准备和执行途中复用 `PromptPlan → RequestEnvelope → adapter` 的单轮、无工具 model-generated `StructuredHandoff`（`derivation: 'model-generated'`）。
   - LLM 失败显式报错（Availability recoverable），不静默回退到确定性抽取。低于阈值或可见回合过短时返回 `status: 'noop'`，不写 `complete` 压缩工作块。
+- **上下文构成**：每次模型调用的请求快照记下实际发出的 segments、生效工具、消息与 `composition`（未激活的延迟工具、可委派的 Agent）。`composeContext` 是唯一的计量函数：发送前估算、账本分类和上下文报告都由它算出，有 provider 实报输入时按实报校准。报告经 `workflow:getContextComposition` 从快照即时组装，全文经 `workflow:getContextNodeText` 分页读取，均按根会话所有权门控，不另落盘。分类与界面见 [`docs/product/scoped-runtime-resources.md`](docs/product/scoped-runtime-resources.md) 与 [`docs/ui/workbench-and-transcript.md`](docs/ui/workbench-and-transcript.md)。
 - **上下文预算**：`contextTierPromptCap` = `maxPromptTokens ?? maxTotalTokens`，不扣模型输出上限。
   - 压缩触发为 `min(用户 compactionThresholdPercent, policy.contextCompactionPercent)`（policy ≥100 不约束；结果 clamp 50–90，步长 5）。
   - 规划上限走 `resolvePlanningOutputTokens`（声明值 / 拆窗差值 / 窗口本身）。每次 LLM call 的 `max_tokens` = `min(规划上限, window − promptTokens − safety)`；缺省输出上限 = 剩余窗口，不把缺省写成 0。

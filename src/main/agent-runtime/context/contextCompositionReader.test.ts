@@ -101,7 +101,8 @@ describe('context composition reader', () => {
   });
 
   it("returns a node's full text page by page", () => {
-    const content = 'a'.repeat(CONTEXT_NODE_TEXT_PAGE_CHARS) + 'tail';
+    const content =
+      'one page of prose '.repeat(CONTEXT_NODE_TEXT_PAGE_CHARS).slice(0, CONTEXT_NODE_TEXT_PAGE_CHARS) + 'tail';
     state.snapshots.set('sess_1/turn_1/llm-call-3', snapshot('llm-call-3', content));
     const ref = { scopeId: 'sess_1', turnKey: 'turn_1', requestId: 'llm-call-3' };
     const first = readContextNodeText('sess_1', ref, 'system_prompt/core', 0)!;

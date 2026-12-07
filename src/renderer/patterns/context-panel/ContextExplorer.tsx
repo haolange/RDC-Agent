@@ -73,7 +73,13 @@ function FullText({ node, context }: { node: ContextNode; context: ExplorerConte
     <div className="context-explorer-text">
       <pre className="context-explorer-preview">{text?.value ?? node.preview}</pre>
       {more ? (
-        <Button size="sm" variant="ghost" loading={reading} onClick={() => void read()}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="context-explorer-more"
+          loading={reading}
+          onClick={() => void read()}
+        >
           {t(text ? 'contextComposition.readMore' : 'contextComposition.showFull')}
         </Button>
       ) : null}

@@ -560,7 +560,23 @@ const toolCalls = (calls) =>
 const thinking = (lines) => lines.map((text) => message({ thinking: text }));
 const text = (lines) => lines.map((content) => message({ content }));
 
-async function streamChat(response, chunks) {
+/** What one image costs a vision model's prompt, the order llava-style encoders spend. */
+const IMAGE_PROMPT_TOKENS = 768;
+
+/**
+ * The prompt size the stub reports, so the context panel calibrates against a number that grows with the request:
+ * four characters a token over the messages and tool schemas, and a fixed cost for each image instead of its base64.
+ */
+function promptTokens(body) {
+  const messages = body.messages ?? [];
+  const images = messages.reduce((count, entry) => count + (entry.images?.length ?? 0), 0);
+  const textual = messages.map(({ images: _images, ...rest }) => rest);
+  return (
+    Math.ceil(JSON.stringify({ messages: textual, tools: body.tools ?? [] }).length / 4) + images * IMAGE_PROMPT_TOKENS
+  );
+}
+
+async function streamChat(response, chunks, prompt) {
   response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
   for (const chunk of chunks) {
     response.write(`${JSON.stringify(chunk)}\n`);
@@ -573,7 +589,7 @@ async function streamChat(response, chunks) {
       message: { role: 'assistant', content: '' },
       done: true,
       done_reason: 'stop',
-      prompt_eval_count: 1200,
+      prompt_eval_count: prompt,
       eval_count: 80,
     })}\n`,
   );
@@ -888,7 +904,7 @@ const server = http.createServer(async (request, response) => {
       );
       // The delegated child answers after a pause so the running subagent card stays on screen long enough to inspect.
       if (state.scenario === 'qa:subagent-child' && state.step === 0) await sleep(CHILD_DELAY_MS);
-      return await streamChat(response, chatChunks(body));
+      return await streamChat(response, chatChunks(body), promptTokens(body));
     }
     return json(response, 404, { error: 'not found' });
   } catch (error) {

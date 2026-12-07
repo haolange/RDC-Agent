@@ -101,12 +101,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "cd7a2f2e106d5c9051f64804"
-   }
-  ],
-  "settings:getProviderCatalog": [
-   {
-    "ref": "d8b29db22a53fa1f45be7cc1"
+    "ref": "0db9476ab1e355163aa9ce4b"
    }
   ],
   "app:getMeta": [
@@ -126,8 +121,8 @@
     "result": {
      "entries": [
       {
-       "id": "rlog-a0ee59d4af61-1796297560426",
-       "timestamp": 1796297560426,
+       "id": "rlog-711f138c851d-1796632757739",
+       "timestamp": 1796632757739,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -141,8 +136,8 @@
        }
       },
       {
-       "id": "rlog-412ab765f54c-1796297560485",
-       "timestamp": 1796297560485,
+       "id": "rlog-183c20e136de-1796632757823",
+       "timestamp": 1796632757823,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -154,8 +149,8 @@
        "raw": null
       },
       {
-       "id": "rlog-559803a1d9fa-1796297560485",
-       "timestamp": 1796297560485,
+       "id": "rlog-76aadb9b2809-1796632757824",
+       "timestamp": 1796632757824,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -167,8 +162,8 @@
        "raw": null
       },
       {
-       "id": "rlog-f6a14f1e1bde-1796297560505",
-       "timestamp": 1796297560505,
+       "id": "rlog-341e322d498e-1796632757838",
+       "timestamp": 1796632757838,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -183,19 +178,19 @@
        }
       },
       {
-       "id": "rlog-a85801a357c4-1796297586480",
-       "timestamp": 1796297586480,
+       "id": "rlog-5bb5a766384d-1796632784172",
+       "timestamp": 1796632784172,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "Debugger",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_075bc7c1e4d9",
+       "sessionId": "sess_e654962df729",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "debugger",
-        "sessionId": "sess_075bc7c1e4d9",
+        "sessionId": "sess_e654962df729",
         "status": "thinking"
        }
       }
@@ -203,23 +198,23 @@
     }
    },
    {
-    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_e654962df729\"}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-a85801a357c4-1796297586480",
-       "timestamp": 1796297586480,
+       "id": "rlog-5bb5a766384d-1796632784172",
+       "timestamp": 1796632784172,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "Debugger",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_075bc7c1e4d9",
+       "sessionId": "sess_e654962df729",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "debugger",
-        "sessionId": "sess_075bc7c1e4d9",
+        "sessionId": "sess_e654962df729",
         "status": "thinking"
        }
       }
@@ -227,23 +222,23 @@
     }
    },
    {
-    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_e654962df729\"}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-a85801a357c4-1796297586480",
-       "timestamp": 1796297586480,
+       "id": "rlog-5bb5a766384d-1796632784172",
+       "timestamp": 1796632784172,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "Debugger",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_075bc7c1e4d9",
+       "sessionId": "sess_e654962df729",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "debugger",
-        "sessionId": "sess_075bc7c1e4d9",
+        "sessionId": "sess_e654962df729",
         "status": "thinking"
        }
       }
@@ -258,6 +253,11 @@
      "mode": "default",
      "revision": 1
     }
+   }
+  ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "d8b29db22a53fa1f45be7cc1"
    }
   ],
   "device:list": [
@@ -300,10 +300,10 @@
   ],
   "settings:getEffectiveCatalog": [
    {
-    "ref": "eb40dda06cdcdbfadd3ea5b3"
+    "ref": "4c18d542e7919df937266a25"
    },
    {
-    "ref": "e04366c005754fb655797eae"
+    "ref": "313dfc83ab10380a9ff9ffaf"
    }
   ],
   "project:list": [
@@ -312,7 +312,7 @@
     "result": {
      "projects": [
       {
-       "projectId": "proj_957af634312e",
+       "projectId": "proj_9d7fafd78a68",
        "name": "visual-diff-project",
        "rootPath": "/visual-diff/visual-diff-project",
        "slug": "visual-diff-project",
@@ -320,10 +320,10 @@
        "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
        "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
        "inputs": [],
-       "inputsUpdatedAt": 1796297611066,
-       "createdAt": 1796297561991,
-       "updatedAt": 1796297586465,
-       "lastSessionId": "sess_075bc7c1e4d9"
+       "inputsUpdatedAt": 1796632808664,
+       "createdAt": 1796632759461,
+       "updatedAt": 1796632784151,
+       "lastSessionId": "sess_e654962df729"
       }
      ]
     }
@@ -331,10 +331,10 @@
   ],
   "project:select": [
    {
-    "argsKey": "[\"proj_957af634312e\"]",
+    "argsKey": "[\"proj_9d7fafd78a68\"]",
     "result": {
      "project": {
-      "projectId": "proj_957af634312e",
+      "projectId": "proj_9d7fafd78a68",
       "name": "visual-diff-project",
       "rootPath": "/visual-diff/visual-diff-project",
       "slug": "visual-diff-project",
@@ -342,21 +342,21 @@
       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
       "inputs": [],
-      "inputsUpdatedAt": 1796297611066,
-      "createdAt": 1796297561991,
-      "updatedAt": 1796297586465,
-      "lastSessionId": "sess_075bc7c1e4d9"
+      "inputsUpdatedAt": 1796632808664,
+      "createdAt": 1796632759461,
+      "updatedAt": 1796632784151,
+      "lastSessionId": "sess_e654962df729"
      },
      "currentSession": {
       "record": {
-       "sessionId": "sess_075bc7c1e4d9",
-       "projectId": "proj_957af634312e",
+       "sessionId": "sess_e654962df729",
+       "projectId": "proj_9d7fafd78a68",
        "title": "qa:plan 定位这一帧唯一的 draw 调用。",
        "goal": "qa:plan 定位这一帧唯一的 draw 调用。",
-       "sessionPath": "/visual-diff/state/sessions/proj_957af634312e/sess_075bc7c1e4d9",
-       "createdAt": 1796297586414,
-       "updatedAt": 1796297586465,
-       "lastRunId": "run_c04f6ed829f6b5bb",
+       "sessionPath": "/visual-diff/state/sessions/proj_9d7fafd78a68/sess_e654962df729",
+       "createdAt": 1796632784076,
+       "updatedAt": 1796632784151,
+       "lastRunId": "run_56cd20edeee6ea37",
        "turnControls": {
         "reasoningLevel": "on",
         "maxContextMode": false,
@@ -365,20 +365,20 @@
        "agentId": "debugger"
       },
       "revision": {
-       "epoch": "8c86e392-faf8-4b91-af71-434e9b7a053e",
+       "epoch": "b2a1145d-8f87-4aae-9daa-019c482d45ab",
        "n": 4
       }
      },
      "currentRun": {
-      "runId": "run_c04f6ed829f6b5bb",
-      "turnId": "turn-b5cb8442-465a-4b79-a716-49347437bbd9",
-      "projectId": "proj_957af634312e",
-      "sessionId": "sess_075bc7c1e4d9",
-      "caseId": "sess_075bc7c1e4d9",
+      "runId": "run_56cd20edeee6ea37",
+      "turnId": "turn-65f37840-826a-4376-b5f1-32c11fd884a3",
+      "projectId": "proj_9d7fafd78a68",
+      "sessionId": "sess_e654962df729",
+      "caseId": "sess_e654962df729",
       "profileId": "debugger",
       "goal": "qa:plan 定位这一帧唯一的 draw 调用。",
       "captures": [],
-      "startedAt": 1796297586433,
+      "startedAt": 1796632784107,
       "status": "running",
       "backend": "local",
       "kind": "mission",
@@ -389,19 +389,19 @@
   ],
   "session:list": [
    {
-    "argsKey": "[\"proj_957af634312e\"]",
+    "argsKey": "[\"proj_9d7fafd78a68\"]",
     "result": {
      "sessions": [
       {
        "record": {
-        "sessionId": "sess_075bc7c1e4d9",
-        "projectId": "proj_957af634312e",
+        "sessionId": "sess_e654962df729",
+        "projectId": "proj_9d7fafd78a68",
         "title": "qa:plan 定位这一帧唯一的 draw 调用。",
         "goal": "qa:plan 定位这一帧唯一的 draw 调用。",
-        "sessionPath": "/visual-diff/state/sessions/proj_957af634312e/sess_075bc7c1e4d9",
-        "createdAt": 1796297586414,
-        "updatedAt": 1796297586465,
-        "lastRunId": "run_c04f6ed829f6b5bb",
+        "sessionPath": "/visual-diff/state/sessions/proj_9d7fafd78a68/sess_e654962df729",
+        "createdAt": 1796632784076,
+        "updatedAt": 1796632784151,
+        "lastRunId": "run_56cd20edeee6ea37",
         "turnControls": {
          "reasoningLevel": "on",
          "maxContextMode": false,
@@ -410,7 +410,7 @@
         "agentId": "debugger"
        },
        "revision": {
-        "epoch": "8c86e392-faf8-4b91-af71-434e9b7a053e",
+        "epoch": "b2a1145d-8f87-4aae-9daa-019c482d45ab",
         "n": 4
        }
       }
@@ -420,15 +420,15 @@
   ],
   "session:open": [
    {
-    "ref": "cd9743d9aa8eab8686be42f8"
+    "ref": "c7eff2f0f856d7f1b5bfb2a9"
    }
   ],
   "capture:getReplayState": [
    {
-    "argsKey": "[{\"projectId\":\"proj_957af634312e\",\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"projectId\":\"proj_9d7fafd78a68\",\"sessionId\":\"sess_e654962df729\"}]",
     "result": {
-     "projectId": "proj_957af634312e",
-     "sessionId": "sess_075bc7c1e4d9",
+     "projectId": "proj_9d7fafd78a68",
+     "sessionId": "sess_e654962df729",
      "generation": 0,
      "revision": 0,
      "operationId": null,
@@ -468,120 +468,126 @@
    {
     "argsKey": "[]",
     "result": {
-     "caseId": "sess_075bc7c1e4d9",
-     "runId": "run_c04f6ed829f6b5bb",
-     "sessionId": "sess_075bc7c1e4d9",
+     "caseId": "sess_e654962df729",
+     "runId": "run_56cd20edeee6ea37",
+     "sessionId": "sess_e654962df729",
      "blockers": [],
      "reasoningSummaries": [],
-     "lastUpdated": "2026-12-03T11:33:33.738Z"
+     "lastUpdated": "2026-12-07T08:40:11.405Z"
     }
    }
   ],
   "workflow:getRunUsage": [
    {
-    "argsKey": "[{\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"sessionId\":\"sess_e654962df729\"}]",
     "result": {
      "usage": {
-      "runId": "run_c04f6ed829f6b5bb",
+      "runId": "run_56cd20edeee6ea37",
       "providerId": "ollama",
       "modelId": "qa-stub:4b",
-      "inputTokens": 1200,
+      "inputTokens": 15844,
       "outputTokens": 80,
-      "totalTokens": 1280,
+      "totalTokens": 15924,
       "promptBudgetTokens": 32768,
       "contextWindowTokens": 32768,
       "maxOutputTokens": 32768,
       "compactionThresholdTokens": 26214,
-      "usagePercent": 4,
-      "occupiedTokens": 1200,
+      "usagePercent": 48,
+      "occupiedTokens": 15844,
       "breakdown": [
        {
-        "id": "system_prompt",
-        "tokens": 174
-       },
-       {
-        "id": "skills",
-        "tokens": 105
-       },
-       {
-        "id": "system_tools",
-        "tokens": 873,
+        "id": "tools",
+        "tokens": 10029,
         "count": 30
        },
        {
-        "id": "summarized_conversation",
-        "tokens": 0
+        "id": "skills",
+        "tokens": 2487,
+        "count": 20
+       },
+       {
+        "id": "system_prompt",
+        "tokens": 1710,
+        "count": 6
+       },
+       {
+        "id": "runtime_context",
+        "tokens": 1602,
+        "count": 6
        },
        {
         "id": "conversation",
-        "tokens": 47,
-        "count": 2
+        "tokens": 17,
+        "count": 1
        },
        {
-        "id": "builtin_tools_deferred",
-        "tokens": 6967,
-        "count": 18
+        "id": "deferred_tools",
+        "tokens": 3111,
+        "count": 8
        },
        {
         "id": "free",
-        "tokens": 31568
+        "tokens": 16924
        }
       ],
-      "snapshotAt": 1796297586958
+      "snapshotAt": 1796632784710
      },
      "stale": false
     }
    },
    {
-    "argsKey": "[{\"runId\":\"run_c04f6ed829f6b5bb\",\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"runId\":\"run_56cd20edeee6ea37\",\"sessionId\":\"sess_e654962df729\"}]",
     "result": {
      "usage": {
-      "runId": "run_c04f6ed829f6b5bb",
+      "runId": "run_56cd20edeee6ea37",
       "providerId": "ollama",
       "modelId": "qa-stub:4b",
-      "inputTokens": 1200,
+      "inputTokens": 15844,
       "outputTokens": 80,
-      "totalTokens": 1280,
+      "totalTokens": 15924,
       "promptBudgetTokens": 32768,
       "contextWindowTokens": 32768,
       "maxOutputTokens": 32768,
       "compactionThresholdTokens": 26214,
-      "usagePercent": 4,
-      "occupiedTokens": 1200,
+      "usagePercent": 48,
+      "occupiedTokens": 15844,
       "breakdown": [
        {
-        "id": "system_prompt",
-        "tokens": 174
-       },
-       {
-        "id": "skills",
-        "tokens": 105
-       },
-       {
-        "id": "system_tools",
-        "tokens": 873,
+        "id": "tools",
+        "tokens": 10029,
         "count": 30
        },
        {
-        "id": "summarized_conversation",
-        "tokens": 0
+        "id": "skills",
+        "tokens": 2487,
+        "count": 20
+       },
+       {
+        "id": "system_prompt",
+        "tokens": 1710,
+        "count": 6
+       },
+       {
+        "id": "runtime_context",
+        "tokens": 1602,
+        "count": 6
        },
        {
         "id": "conversation",
-        "tokens": 47,
-        "count": 2
+        "tokens": 17,
+        "count": 1
        },
        {
-        "id": "builtin_tools_deferred",
-        "tokens": 6967,
-        "count": 18
+        "id": "deferred_tools",
+        "tokens": 3111,
+        "count": 8
        },
        {
         "id": "free",
-        "tokens": 31568
+        "tokens": 16924
        }
       ],
-      "snapshotAt": 1796297586958
+      "snapshotAt": 1796632784710
      },
      "stale": false
     }
@@ -589,23 +595,23 @@
   ],
   "capture:getOpenedState": [
    {
-    "argsKey": "[{\"projectId\":\"proj_957af634312e\",\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"projectId\":\"proj_9d7fafd78a68\",\"sessionId\":\"sess_e654962df729\"}]",
     "result": null
    }
   ],
   "context:get": [
    {
-    "argsKey": "[{\"projectId\":\"proj_957af634312e\",\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"projectId\":\"proj_9d7fafd78a68\",\"sessionId\":\"sess_e654962df729\"}]",
     "result": null
    }
   ],
   "trace:getProjection": [
    {
-    "argsKey": "[\"sess_075bc7c1e4d9\"]",
+    "argsKey": "[\"sess_e654962df729\"]",
     "result": {
      "presentation": {
-      "projectId": "proj_957af634312e",
-      "sessionId": "sess_075bc7c1e4d9",
+      "projectId": "proj_9d7fafd78a68",
+      "sessionId": "sess_e654962df729",
       "rightPanel": {
        "tasks": [],
        "artifacts": {
@@ -619,16 +625,16 @@
        },
        "context": {
         "task": {
-         "projectId": "proj_957af634312e",
+         "projectId": "proj_9d7fafd78a68",
          "projectName": "visual-diff-project",
-         "sessionId": "sess_075bc7c1e4d9",
+         "sessionId": "sess_e654962df729",
          "sessionTitle": "qa:plan 定位这一帧唯一的 draw 调用。",
-         "workingDirectory": "/visual-diff/state/sessions/proj_957af634312e/sess_075bc7c1e4d9",
+         "workingDirectory": "/visual-diff/state/sessions/proj_9d7fafd78a68/sess_e654962df729",
          "configurationPhase": "current_turn",
          "agentProfile": "Debugger",
          "resources": [
           {
-           "id": "prompt-skill:investigation-planning:d7f0ac78515e61bbaf3570b2d553d1839cca291512f1931b4b98fdb886124b9a",
+           "id": "prompt-skill:investigation-planning:d28b673cc5251a2cd696d95ae22989b19557ac6aee0414676fec1d72c015155b",
            "kind": "skill",
            "label": "investigation-planning",
            "summary": "SKILL.md",
@@ -653,14 +659,14 @@
         }
        }
       },
-      "updatedAt": "2026-12-03T11:33:33.739Z"
+      "updatedAt": "2026-12-07T08:40:11.406Z"
      }
     }
    }
   ],
   "project:inputs:list": [
    {
-    "argsKey": "[\"proj_957af634312e\"]",
+    "argsKey": "[\"proj_9d7fafd78a68\"]",
     "result": {
      "inputs": []
     }
@@ -668,19 +674,19 @@
   ],
   "conversation:answerPlanReview": [
    {
-    "argsKey": "[{\"baseRevision\":{\"epoch\":\"8c86e392-faf8-4b91-af71-434e9b7a053e\",\"n\":4},\"controls\":{\"fastModel\":false,\"maxContextMode\":false,\"reasoningLevel\":\"on\"},\"decision\":{\"handoff\":{\"agent\":\"general\",\"label\":\"Implement Plan\"},\"kind\":\"approve\"},\"expectedPlanHash\":\"0ff891fe1b0a09d8234ebae672218045b8b4049938a64cf15ca225b3e1fbba3e\",\"model\":{\"modelId\":\"qa-stub:4b\",\"providerId\":\"ollama\"},\"reviewId\":\"ba743d7c-cba4-4f1f-ad1d-92f80efc0cb3\",\"sessionId\":\"sess_075bc7c1e4d9\"}]",
+    "argsKey": "[{\"baseRevision\":{\"epoch\":\"b2a1145d-8f87-4aae-9daa-019c482d45ab\",\"n\":4},\"controls\":{\"fastModel\":false,\"maxContextMode\":false,\"reasoningLevel\":\"on\"},\"decision\":{\"handoff\":{\"agent\":\"general\",\"label\":\"Implement Plan\"},\"kind\":\"approve\"},\"expectedPlanHash\":\"0ff891fe1b0a09d8234ebae672218045b8b4049938a64cf15ca225b3e1fbba3e\",\"model\":{\"modelId\":\"qa-stub:4b\",\"providerId\":\"ollama\"},\"reviewId\":\"19c3c86f-d9c0-48bb-a1a6-2992c2727424\",\"sessionId\":\"sess_e654962df729\"}]",
     "result": {
      "decision": "approve",
      "session": {
       "record": {
-       "sessionId": "sess_075bc7c1e4d9",
-       "projectId": "proj_957af634312e",
+       "sessionId": "sess_e654962df729",
+       "projectId": "proj_9d7fafd78a68",
        "title": "qa:plan 定位这一帧唯一的 draw 调用。",
        "goal": "qa:plan 定位这一帧唯一的 draw 调用。",
-       "sessionPath": "/visual-diff/state/sessions/proj_957af634312e/sess_075bc7c1e4d9",
-       "createdAt": 1796297586414,
-       "updatedAt": 1796297614098,
-       "lastRunId": "run_c04f6ed829f6b5bb",
+       "sessionPath": "/visual-diff/state/sessions/proj_9d7fafd78a68/sess_e654962df729",
+       "createdAt": 1796632784076,
+       "updatedAt": 1796632811842,
+       "lastRunId": "run_56cd20edeee6ea37",
        "turnControls": {
         "reasoningLevel": "on",
         "maxContextMode": false,
@@ -693,16 +699,16 @@
        }
       },
       "revision": {
-       "epoch": "8c86e392-faf8-4b91-af71-434e9b7a053e",
+       "epoch": "b2a1145d-8f87-4aae-9daa-019c482d45ab",
        "n": 5
       }
      },
      "planReview": {
-      "sessionId": "sess_075bc7c1e4d9",
+      "sessionId": "sess_e654962df729",
       "review": null,
       "recoverable": null,
       "decision": {
-       "reviewId": "ba743d7c-cba4-4f1f-ad1d-92f80efc0cb3",
+       "reviewId": "19c3c86f-d9c0-48bb-a1a6-2992c2727424",
        "kind": "approve"
       },
       "projectionVersion": 3
@@ -716,7 +722,7 @@
   ],
   "plan:read": [
    {
-    "argsKey": "[{\"expectedHash\":\"0ff891fe1b0a09d8234ebae672218045b8b4049938a64cf15ca225b3e1fbba3e\",\"planId\":\"plan-33ae6f5b7060\",\"revision\":1,\"sessionId\":\"sess_075bc7c1e4d9\",\"uri\":\"session://plans/plan.md\"}]",
+    "argsKey": "[{\"expectedHash\":\"0ff891fe1b0a09d8234ebae672218045b8b4049938a64cf15ca225b3e1fbba3e\",\"planId\":\"plan-d34392d9aa29\",\"revision\":1,\"sessionId\":\"sess_e654962df729\",\"uri\":\"session://plans/plan.md\"}]",
     "result": {
      "__rdcIpcError": {
       "code": "PLAN_REFERENCE_DENIED",

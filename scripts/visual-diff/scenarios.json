@@ -2185,6 +2185,66 @@
    "settleMs": 1500
   },
   {
+   "id": "context-overview",
+   "setup": [
+    {
+     "preset": "report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"composer-usage-indicator\"]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "testId": "composer-usage-indicator",
+     "waitMs": 600
+    },
+    {
+     "waitFor": "[data-testid=\"context-breakdown\"] .context-breakdown-legend",
+     "waitMs": 400
+    }
+   ],
+   "settleMs": 1200
+  },
+  {
+   "id": "context-composition",
+   "setup": [
+    {
+     "preset": "report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"composer-usage-indicator\"]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "testId": "composer-usage-indicator",
+     "waitMs": 600
+    },
+    {
+     "waitFor": "[data-testid=\"context-breakdown\"] .context-breakdown-legend",
+     "waitMs": 400
+    },
+    {
+     "waitFor": "[data-context-origin=\"legend:conversation\"]"
+    },
+    {
+     "click": true,
+     "selector": "[data-context-origin=\"legend:conversation\"]",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"context-breakdown\"] .context-explorer .context-explorer-children",
+     "waitMs": 400
+    }
+   ],
+   "settleMs": 1200
+  },
+  {
    "id": "context-turns",
    "setup": [
     {

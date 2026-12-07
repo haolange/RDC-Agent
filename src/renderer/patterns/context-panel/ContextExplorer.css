@@ -166,6 +166,11 @@ button.context-explorer-row:focus-visible {
   padding-inline: var(--space-2);
 }
 
+/* Reading on is the last thing under a long text: centred, the row's only subject. */
+.context-explorer-more {
+  align-self: center;
+}
+
 .context-explorer-preview {
   box-sizing: border-box;
   width: 100%;
