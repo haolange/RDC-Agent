@@ -496,8 +496,9 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 
 **条件**
 
-- 当前分支已拉取到包含 `scripts/request-cache-profile.mjs` 的提交；Node 与仓库依赖已就绪（`pnpm install` 成功过即可）。
+- 当前分支已拉取；Node 与仓库依赖已就绪（`pnpm install` 成功过即可）。
 - 归档与隔离 userData 都在本机 `.local/` 下，不进仓库。
+- 这两轮的快照是改为按内容寻址之前写下的整份快照，当前的 `scripts/request-cache-profile.mjs` 只读 manifest 与 `.blobs`，会把它们报为 `Malformed request snapshot`。本交接单改用改格式前的脚本：`git show e9e3cee:scripts/request-cache-profile.mjs > .local/request-profile/request-cache-profile.mjs`，下文第 3 步运行这一份（它从仓库根的 `node_modules` 解析依赖）。之后新跑的调查用当前脚本。
 
 **步骤**
 
@@ -506,11 +507,11 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 3. 对每一轮运行一次，把第一步或第二步找到的目录全部作为参数：
 
    ```bash
-   node scripts/request-cache-profile.mjs <目录1> <目录2> ... --json .local/request-profile/round-12.json
-   node scripts/request-cache-profile.mjs <目录1> <目录2> ... --json .local/request-profile/round-14.json
+   node .local/request-profile/request-cache-profile.mjs <目录1> <目录2> ... --json .local/request-profile/round-12.json
+   node .local/request-profile/request-cache-profile.mjs <目录1> <目录2> ... --json .local/request-profile/round-14.json
    ```
 
-   标准输出是一张汇总表和四行说明。脚本读请求文件及同名 `.completion.meta` 中的实际用量。缓存比例只使用同时报告输入和缓存读取的请求；没有实测值的格显示 `n/a`。JSON 留在 `.local/`，不提交。
+   标准输出是一张汇总表和四行说明。脚本读请求文件及同名 `.completion.meta` 中的实际用量（当前脚本另按 manifest 里的引用读取同一 scope 下 `.blobs` 中的 part，并校验其 sha256）。缓存比例只使用同时报告输入和缓存读取的请求；没有实测值的格显示 `n/a`。JSON 留在 `.local/`，不提交。
 4. 在验收账本顶部为每一轮追加一条（不超过 10 行）：轮次与会话、`root` 行的请求数／输入 token／缓存读取／比例／平均输入、tools 变化次数、相邻请求覆盖前一请求的中位比例、"前缀稳定但未命中"的请求数、首个差异位置的分布、字节占比、工具返回字节占比前三、单次请求最多图片数。直接抄脚本输出的数字，不改写。
 5. 把 10.1 中"二、请求组装与缓存的测量"的本机列改为 `待用户确认`，提交并推送。
 

@@ -1,6 +1,7 @@
 import { renameAndSyncCounts } from '../platform/fileRename';
 import type {
   DelegationWriteSample,
+  RequestSnapshotWriteSample,
   StorageDiagnostics,
   StorageWriteCounter,
 } from '@shared/types/performanceDiagnostics';
@@ -11,7 +12,7 @@ import type {
  * `atomicFile.ts`, JSONL appends in `jsonl.ts`, rename retries and directory fsyncs in the platform layer.
  */
 const emptyCounter = (): StorageWriteCounter => ({ writes: 0, bytes: 0, fsyncs: 0 });
-const DELEGATIONS_KEPT = 32;
+const SAMPLES_KEPT = 32;
 
 export const byteLengthOf = (content: string | Uint8Array): number =>
   typeof content === 'string' ? Buffer.byteLength(content) : content.byteLength;
@@ -22,6 +23,7 @@ class StorageCounters {
   private readonly appends = emptyCounter();
   private readonly latest = { requested: 0, superseded: 0, failed: 0 };
   private readonly delegations: DelegationWriteSample[] = [];
+  private readonly requestSnapshots: RequestSnapshotWriteSample[] = [];
 
   /** One atomic replacement: the temp file's bytes and its fsync (the directory fsync is counted by the platform). */
   atomicWrite(mode: 'sync' | 'async', bytes: number): void {
@@ -52,7 +54,12 @@ class StorageCounters {
 
   delegationFinished(sample: DelegationWriteSample): void {
     this.delegations.push(sample);
-    if (this.delegations.length > DELEGATIONS_KEPT) this.delegations.shift();
+    if (this.delegations.length > SAMPLES_KEPT) this.delegations.shift();
+  }
+
+  requestSnapshotWritten(sample: RequestSnapshotWriteSample): void {
+    this.requestSnapshots.push(sample);
+    if (this.requestSnapshots.length > SAMPLES_KEPT) this.requestSnapshots.shift();
   }
 
   snapshot(): StorageDiagnostics {
@@ -65,6 +72,7 @@ class StorageCounters {
       directorySyncs: platform.directorySyncs,
       renameRetries: platform.renameRetries,
       delegations: this.delegations.map((sample) => ({ ...sample })),
+      requestSnapshots: this.requestSnapshots.map((sample) => ({ ...sample })),
     };
   }
 }

@@ -120,6 +120,12 @@ export const enSettings = {
   'settings.crashFilesSummary': '{count} files ({size}), kept only on this computer and never uploaded.',
   'settings.crashFilesClear': 'Clear',
   'settings.crashFilesClearFailed': "Couldn't clear the crash files.",
+  'settings.requestSnapshots': 'Request snapshots',
+  'settings.requestSnapshotsNone': 'None.',
+  'settings.requestSnapshotsSummary':
+    '{size}. What each model request sent, so Context can show what took up the window. Kept only on this computer and never deleted on its own.',
+  'settings.requestSnapshotsClear': 'Clear',
+  'settings.requestSnapshotsClearFailed': "Couldn't clear the request snapshots.",
   'settings.performanceDiagnostics': 'Performance diagnostics',
   'settings.performanceDiagnosticsHint':
     'Main-thread stalls, disk writes and memory since launch. Measured only when you copy it; never uploaded.',

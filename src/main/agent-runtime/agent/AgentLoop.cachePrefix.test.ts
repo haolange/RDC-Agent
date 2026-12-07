@@ -1,10 +1,16 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { expect, it } from 'vitest';
 import { EventStream } from '../core/EventStream';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
+import { composeRequest, snapshotCompositionRequest } from '../context/contextCompositionPieces';
 import { promptCacheCompiler } from '../prompt/PromptCacheCompiler';
+import { RequestEnvelopeBuilder } from '../prompt/RequestEnvelopeBuilder';
+import { RequestSnapshotStore } from '../prompt/RequestSnapshotStore';
 import * as responses from '../providers/OpenAIResponsesProvider';
 import { promptCacheHeaders } from '../providers/promptCacheWire';
-import { agentLoop, type AgentContext } from './AgentLoop';
+import { agentLoop, type AgentContext, type AgentLoopConfig } from './AgentLoop';
 import type { AssistantMessage, AssistantMessageEvent, Context, Model, ToolResultMessage } from '../core/types';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type { PromptPlan } from '@shared/types/rdcRuntime';
@@ -49,6 +55,17 @@ const requestPlan = createTestRequestPlan({
     ttl: 'provider-managed',
   },
 });
+
+const OPAQUE_REASONING = {
+  semantic: 'opaque',
+  source: 'provider',
+  displayLabel: 'Reasoning metadata',
+  carrier: 'opaque-provider-state',
+  artifactFormat: 'provider.opaque',
+  artifactVersion: 'v1',
+  compatibilityGroup: 'test',
+  continuation: 'exact-execution',
+} as const;
 
 const segment = (id: string, content: string, stability: 'stable' | 'volatile') => ({
   id,
@@ -103,13 +120,15 @@ function canonicalItems(context: Context, promptCache: ReturnType<typeof promptC
   return [JSON.stringify(body.tools ?? []), body.instructions ?? '', ...body.input.map((item) => JSON.stringify(item))];
 }
 
-it('keeps every request a byte-identical extension of the previous one up to its request-local tail', async () => {
-  const promptCache = promptCacheCompiler.compile({
-    promptPlan,
-    requestPlan,
-    tools: [],
-    affinityScopeId: 'sess_cache_prefix',
-  });
+const promptCache = promptCacheCompiler.compile({
+  promptPlan,
+  requestPlan,
+  tools: [],
+  affinityScopeId: 'sess_cache_prefix',
+});
+
+/** An investigation of five or more requests: tool calls, a runtime continuation and a changing request tail. */
+async function runInvestigation(onRequest?: AgentLoopConfig['onRequest']): Promise<Context[]> {
   const requests: Context[] = [];
   let terminalChecks = 0;
   const provider: ProviderStrategy = {
@@ -155,6 +174,7 @@ it('keeps every request a byte-identical extension of the previous one up to its
       // The first terminal answer is sent back once, as a runtime continuation.
       beforeTerminalResponse: async () => (terminalChecks++ === 0 ? 'Approved check is still open.' : undefined),
       // Host status rides in the request-local tail on the first request and when it changes.
+      onRequest,
       resolveRequestStatus: async () =>
         requests.length === 0 || requests.length === 2
           ? `<runtime_execution_status>\nTasks in progress: ${requests.length}.\n</runtime_execution_status>`
@@ -167,6 +187,11 @@ it('keeps every request a byte-identical extension of the previous one up to its
     /* drain */
   }
 
+  return requests;
+}
+
+it('keeps every request a byte-identical extension of the previous one up to its request-local tail', async () => {
+  const requests = await runInvestigation();
   expect(requests.length).toBeGreaterThanOrEqual(5);
   const sequences = requests.map((request) => canonicalItems(request, promptCache));
   const isTail = (item: string) =>
@@ -201,4 +226,37 @@ it('keeps every request a byte-identical extension of the previous one up to its
     promptCacheCompiler.compile({ promptPlan, requestPlan, tools: [], affinityScopeId: 'sess_other' }).requestKey,
   ).not.toBe(promptCache.requestKey);
   expect(promptCacheCompiler.compile({ promptPlan, requestPlan, tools: [] }).enabled).toBe(false);
+});
+
+it('sends the same bytes when every request is stored and composed for its context report', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-cache-prefix-'));
+  const store = new RequestSnapshotStore(root);
+  try {
+    const stored = await runInvestigation(async ({ context }) => {
+      const snapshot = new RequestEnvelopeBuilder().build({
+        promptPlan,
+        sessionId: 'sess_cache_prefix',
+        turnId: 'turn',
+        callIndex: store.nextCallIndex('sess_cache_prefix', 'turn'),
+        route: { providerId: model.provider, modelId: model.id, protocol: 'OpenAIResponses' },
+        requestPlan,
+        messages: context.messages,
+        tools: context.tools ?? [],
+        controls: {},
+        reasoning: OPAQUE_REASONING,
+        cache: promptCache,
+        composition: { deferredTools: [], delegates: [] },
+      });
+      store.write(snapshot);
+      composeRequest(snapshotCompositionRequest(snapshot));
+      return snapshot.id;
+    });
+    const plain = await runInvestigation();
+    expect(store.nextCallIndex('sess_cache_prefix', 'turn')).toBe(stored.length + 1);
+    expect(stored.map((request) => canonicalItems(request, promptCache))).toEqual(
+      plain.map((request) => canonicalItems(request, promptCache)),
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

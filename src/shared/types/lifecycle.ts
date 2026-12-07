@@ -18,6 +18,11 @@ export interface CrashFilesSummary {
   bytes: number;
 }
 
+/** What the stored request snapshots of every session occupy on this computer. */
+export interface RequestSnapshotUsage {
+  bytes: number;
+}
+
 /**
  * How the previous launch most likely ended when it left its instance lock behind, judged at the next launch from the
  * lock, its lifecycle ledger records and new minidumps. `killed-or-power-loss-suspected` is the honest "nothing was

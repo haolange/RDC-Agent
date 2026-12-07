@@ -2,7 +2,9 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
+import { RequestEnvelopeBuilder } from './RequestEnvelopeBuilder';
 import { RequestSnapshotStore } from './RequestSnapshotStore';
 import type { RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
 
@@ -145,7 +147,7 @@ describe('RequestSnapshotStore', () => {
     fs.writeFileSync(path.join(target, 'keep.txt'), 'untouched');
     fs.symlinkSync(target, path.join(rootPath, 'session-a--subagent--child'), 'junction');
     expect(() => store.removeSession('session-a')).toThrow('REQUEST_SNAPSHOT_SCOPE_NOT_DIRECTORY');
-    expect(store.list('session-a')).toHaveLength(1);
+    expect(store.read('session-a', 'turn-1', 'snap-1')).not.toBeNull();
     expect(fs.readFileSync(path.join(target, 'keep.txt'), 'utf8')).toBe('untouched');
   });
 
@@ -168,26 +170,76 @@ describe('RequestSnapshotStore', () => {
     expect(fs.existsSync(missing)).toBe(false);
   });
 
-  it('writes, lists, and gets desensitized snapshots with redaction metadata', () => {
-    const snapshot = sampleSnapshot();
+  it('stores a request as a manifest naming its redacted parts, each redaction at its path from the request', () => {
+    const snapshot = new RequestEnvelopeBuilder().build({
+      ...sampleSnapshot(),
+      messages: [
+        { role: 'user', content: 'hello' },
+        { role: 'user', content: [{ type: 'text', text: 'key sk-abcdefghijklmnopqrstuvwx' }] },
+      ],
+    });
     store.write(snapshot);
+    store.complete(snapshot.id, 'session-a', 'turn-1', { inputTokens: 12, outputTokens: 3 });
 
-    const listed = store.list('session-a', 'turn-1');
-    expect(listed).toHaveLength(1);
-    expect(listed[0]?.id).toBe('snap-1');
-    expect(listed[0]?.redactions.some((entry) => entry.reason === 'credential')).toBe(true);
-    expect(listed[0]?.promptPlan.systemPrompt).toContain('[REDACTED]');
-
-    const loaded = store.get('session-a', 'turn-1', 'snap-1');
-    expect(loaded?.id).toBe('snap-1');
-    expect(loaded?.route).toEqual(snapshot.route);
-    expect(loaded?.redactions).toEqual(snapshot.redactions);
-
-    store.complete('snap-1', 'session-a', 'turn-1', { inputTokens: 12, outputTokens: 3 });
-    expect(store.get('session-a', 'turn-1', 'snap-1')?.usage).toEqual({ inputTokens: 12, outputTokens: 3 });
+    const stored = store.read('session-a', 'turn-1', snapshot.id)!;
+    const { manifest } = stored;
+    expect(manifest).toMatchObject({ id: snapshot.id, route: snapshot.route, usage: { inputTokens: 12 } });
+    expect(manifest.redactions).toContainEqual(
+      expect.objectContaining({ path: 'messages[1].content[0].text', reason: 'credential-like text' }),
+    );
+    expect(manifest.messages.map((hash) => stored.part(hash, z.unknown()))).toEqual(snapshot.messages);
+    expect(stored.part(manifest.promptPlan.systemPrompt, z.string())).toBe(snapshot.promptPlan.systemPrompt);
+    expect(stored.part(manifest.tools, z.unknown())).toEqual(snapshot.tools);
+    expect(stored.part(manifest.requestPlan, z.unknown())).toEqual(snapshot.requestPlan);
+    expect(JSON.stringify(snapshot.messages)).not.toContain('sk-abcdefghijklmnopqrstuvwx');
   });
 
-  it('writes the request once, compactly, and records its completion beside it', () => {
+  it('writes, per request, the manifest and only the parts no earlier request of the scope stored', () => {
+    const history = [{ role: 'user', content: 'first question' }];
+    const writes = vi.spyOn(fs, 'writeFileSync');
+    const blobWrites = () =>
+      writes.mock.calls.filter(([file]) => String(file).includes(`${path.sep}.blobs${path.sep}`)).length;
+    try {
+      store.write(sampleSnapshot({ messages: history }));
+      const first = blobWrites();
+      store.write(
+        sampleSnapshot({
+          id: 'snap-2',
+          callIndex: 2,
+          messages: [...history, { role: 'assistant', content: [{ type: 'text', text: 'an answer' }] }],
+        }),
+      );
+      // The second request adds one message; its prompt, tools, plan and controls are those of the first.
+      expect(blobWrites() - first).toBe(1);
+      const segmentWrites = writes.mock.calls.filter(([file]) => String(file).endsWith('prompt-segments.meta'));
+      expect(segmentWrites).toHaveLength(1);
+    } finally {
+      writes.mockRestore();
+    }
+    expect(store.read('session-a', 'turn-1', 'snap-2')!.manifest.messages).toHaveLength(2);
+  });
+
+  it('writes again a part a crash left short, and reports a part whose content does not match its name', () => {
+    store.write(sampleSnapshot());
+    const blobs = path.join(rootPath, 'session-a', '.blobs');
+    const { manifest } = store.read('session-a', 'turn-1', 'snap-1')!;
+    const messageBlob = path.join(blobs, `${manifest.messages[0]}.json`);
+    const whole = fs.readFileSync(messageBlob, 'utf8');
+    fs.writeFileSync(messageBlob, whole.slice(0, 5));
+
+    // Another process writes a request carrying the same message.
+    const restarted = new RequestSnapshotStore(rootPath);
+    restarted.write(sampleSnapshot({ id: 'snap-2', callIndex: 2 }));
+    expect(fs.readFileSync(messageBlob, 'utf8')).toBe(whole);
+
+    fs.writeFileSync(messageBlob, whole.replace('hello', 'jello'));
+    const stored = restarted.read('session-a', 'turn-1', 'snap-2')!;
+    expect(() => stored.part(manifest.messages[0]!, z.unknown())).toThrow(
+      expect.objectContaining({ code: 'STORAGE_CORRUPT' }),
+    );
+  });
+
+  it('writes the manifest once, compactly, and records the completion beside it', () => {
     store.write(sampleSnapshot());
     const turnDir = path.join(rootPath, 'session-a', 'turn-1');
     const file = path.join(
@@ -199,24 +251,46 @@ describe('RequestSnapshotStore', () => {
 
     store.complete('snap-1', 'session-a', 'turn-1', { inputTokens: 7, outputTokens: 2 });
     expect(fs.readFileSync(file, 'utf8')).toBe(written);
-    expect(store.get('session-a', 'turn-1', 'snap-1')).toMatchObject({
+    expect(store.read('session-a', 'turn-1', 'snap-1')!.manifest).toMatchObject({
       usage: { inputTokens: 7, outputTokens: 2 },
       completedAt: expect.any(String),
     });
     expect(store.nextCallIndex('session-a', 'turn-1')).toBe(2);
   });
 
-  it('reports a stored snapshot that is not a request snapshot as damaged', () => {
+  it('names a request stored whole, in the earlier format, without touching it, and reports damaged JSON', () => {
     store.write(sampleSnapshot());
     const turnDir = path.join(rootPath, 'session-a', 'turn-1');
     const file = path.join(
       turnDir,
       fs.readdirSync(turnDir).find((name) => name.endsWith('.json'))!,
     );
-    fs.writeFileSync(file, JSON.stringify({ ...sampleSnapshot(), callIndex: 'first' }));
-    expect(() => store.get('session-a', 'turn-1', 'snap-1')).toThrow(
+    const whole = JSON.stringify(sampleSnapshot());
+    fs.writeFileSync(file, whole);
+    expect(() => store.read('session-a', 'turn-1', 'snap-1')).toThrow(
+      expect.objectContaining({ code: 'STORAGE_SCHEMA' }),
+    );
+    expect(fs.readFileSync(file, 'utf8')).toBe(whole);
+    expect(fs.readdirSync(turnDir).some((name) => name.includes('.corrupt-'))).toBe(false);
+
+    fs.writeFileSync(file, '{"id":');
+    expect(() => store.read('session-a', 'turn-1', 'snap-1')).toThrow(
       expect.objectContaining({ code: 'STORAGE_CORRUPT' }),
     );
+  });
+
+  it('clears every stored request, and stores the next request afresh', async () => {
+    store.write(sampleSnapshot());
+    store.write(sampleSnapshot({ id: 'child', sessionId: 'session-a::subagent::one' }));
+    expect(await store.occupiedBytes()).toBeGreaterThan(0);
+
+    await store.clear();
+    expect(await store.occupiedBytes()).toBe(0);
+    expect(store.read('session-a', 'turn-1', 'snap-1')).toBeNull();
+
+    store.write(sampleSnapshot({ id: 'snap-2' }));
+    const stored = store.read('session-a', 'turn-1', 'snap-2')!;
+    expect(stored.part(stored.manifest.messages[0]!, z.unknown())).toEqual({ role: 'user', content: 'hello' });
   });
 
   it('projects prompt resources and mailbox commits without parsing full current requests', () => {
@@ -250,5 +324,18 @@ describe('RequestSnapshotStore', () => {
     fs.writeFileSync(path.join(rootPath, 'session-a', 'turn-1', requestFile), 'invalid full request', 'utf8');
     expect(store.listPromptSegments('session-a')).toEqual([segment]);
     expect(store.listMailboxDeliveries('session-a')).toEqual([delivery]);
+
+    // Once read, the scope's deliveries are kept by this store's own writes rather than read back.
+    const later = { ...delivery, throughSequence: 3, messageIds: ['message-2'] };
+    const reads = vi.spyOn(fs, 'readdirSync');
+    try {
+      store.write(sampleSnapshot({ id: 'snap-2', callIndex: 2, mailboxDeliveries: [later] }));
+      reads.mockClear();
+      expect(store.listMailboxDeliveries('session-a')).toEqual([delivery, later]);
+      expect(reads).not.toHaveBeenCalled();
+    } finally {
+      reads.mockRestore();
+    }
+    expect(new RequestSnapshotStore(rootPath).listMailboxDeliveries('session-a')).toEqual([delivery, later]);
   });
 });

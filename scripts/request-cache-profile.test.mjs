@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,6 +55,25 @@ function snapshot(callIndex, { segments, messages, tools = [{ name: 'shell' }], 
   };
 }
 
+/** A request as the store writes it: a manifest naming each part, the parts in the scope's `.blobs`. */
+function storedManifest(scopeDir, request) {
+  fs.mkdirSync(path.join(scopeDir, '.blobs'), { recursive: true });
+  const ref = (value) => {
+    const json = JSON.stringify(value);
+    const hash = crypto.createHash('sha256').update(json).digest('hex');
+    fs.writeFileSync(path.join(scopeDir, '.blobs', `${hash}.json`), json);
+    return hash;
+  };
+  return {
+    ...request,
+    requestPlan: ref({ contextBudgetTokens: 100_000 }),
+    promptPlan: { segments: ref(request.promptPlan.segments), systemPrompt: ref(request.promptPlan.systemPrompt) },
+    messages: request.messages.map(ref),
+    tools: ref(request.tools),
+    controls: ref({}),
+  };
+}
+
 function writeFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-request-profile-'));
   const dir = path.join(root, 'sess_a', 'turn_1');
@@ -100,7 +120,10 @@ function writeFixture() {
   ];
   for (const { completedAt, usage, ...request } of requests) {
     const name = `${String(request.callIndex).padStart(3, '0')}-${request.id}`;
-    fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(request));
+    fs.writeFileSync(
+      path.join(dir, `${name}.json`),
+      JSON.stringify(storedManifest(path.join(root, 'sess_a'), request)),
+    );
     fs.writeFileSync(
       path.join(dir, `${name}.completion.meta`),
       JSON.stringify({ completedAt, usage: { ...usage, outputTokens: 0, estimated: false } }),
@@ -146,10 +169,15 @@ test('does not count an unfinished request as measured usage', () => {
   assert.equal(summary.all.averageInputTokens, null);
 });
 
-test('rejects a malformed snapshot instead of skipping it', () => {
+test('rejects a malformed snapshot, or one stored whole in the earlier format, instead of skipping it', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-request-profile-'));
   try {
     fs.writeFileSync(path.join(root, 'broken.json'), JSON.stringify({ promptPlan: {}, messages: [] }));
+    assert.throws(() => loadSnapshots([root]), /Malformed request snapshot/);
+    fs.writeFileSync(
+      path.join(root, 'broken.json'),
+      JSON.stringify(snapshot(0, { segments: [core], messages: [user] })),
+    );
     assert.throws(() => loadSnapshots([root]), /Malformed request snapshot/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

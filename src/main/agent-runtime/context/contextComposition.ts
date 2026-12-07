@@ -3,7 +3,7 @@ import { charsToTokens } from '@shared/utils/tokens';
 import { CONTEXT_NODE_PREVIEW_CHARS } from '@shared/types/contextComposition';
 import { CONTEXT_CATEGORY_IDS } from '@shared/types/session';
 import { parseMcpPrefixedName } from '../agent/mcpToolNames';
-import { composeConversation, type CompositionMessage } from './contextCompositionConversation';
+import { composeConversation, type MessagePiece } from './contextCompositionConversation';
 import { finalizeComposition, type CompositionDraft } from './contextCompositionDraft';
 import type { ContextNode } from '@shared/types/contextComposition';
 import type { ContextCategoryId, ContextUsageBreakdownEntry } from '@shared/types/session';
@@ -19,7 +19,8 @@ export interface CompositionTool {
 export interface ContextCompositionInput {
   segments: readonly PromptSegment[];
   tools: readonly CompositionTool[];
-  messages: readonly CompositionMessage[];
+  /** The request's messages, each as its composition piece (`messagePiece`). */
+  conversation: readonly MessagePiece[];
   facts: RequestCompositionFacts;
   countText: (text: string) => number;
   /** The provider's input token count for this request; when present the items are scaled to it. */
@@ -218,7 +219,7 @@ function categoryDrafts(input: ContextCompositionInput): CategoryDraft[] {
       'mcp_tools',
     ),
   );
-  const conversation = composeConversation(input.messages, countText);
+  const conversation = composeConversation(input.conversation);
   items.get('runtime_context')!.push(...conversation.requestTail);
   items.get('conversation')!.push(...conversation.items);
   items.get('deferred_tools')!.push(...deferredDrafts(input.facts));

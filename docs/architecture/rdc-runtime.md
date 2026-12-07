@@ -105,8 +105,21 @@ Scoped Runtime Resolution
 
 - Credential、capture binary 和 provider protected payload 不落盘；protected payload 只保留 hash 与脱敏原因。
 - 快照经 `RequestSnapshotStore` 落盘，另带 `composition`：本次未发送的延迟加载工具（名称、来源、定义字符数）与 `subagent` 可委派的 Agent。
-- 渲染层不读取整份快照。上下文面板经 `workflow:getContextComposition` 取得逐项构成（主进程按会话所有权读取快照并即时组装，预览截断、图片只给尺寸），经 `workflow:getContextNodeText` 按页取单项全文；构成规则见 `docs/product/scoped-runtime-resources.md` 的 Context Usage 节。
+- 快照按内容寻址存放，见下文「请求快照存储」。
+- 渲染层不读取快照。上下文面板经 `workflow:getContextComposition` 取得逐项构成（主进程按会话所有权读取快照并即时组装，预览截断、图片只给尺寸），经 `workflow:getContextNodeText` 按页取单项全文；构成规则见 `docs/product/scoped-runtime-resources.md` 的 Context Usage 节。
 - 快照是 provider-neutral 脱敏信封，不是 Work Process loop meta，也不是 Terminal runtime log。
+
+### 请求快照存储
+
+一次请求的历史消息在之后的每次请求里原样重发，整份落盘会让一个会话的快照总量随请求数平方增长。`RequestSnapshotStore` 因此把大块内容拆成按 sha256 命名的 part，每次请求只写新出现的 part 和一份 manifest：
+
+- 每个 scope 目录 `<state>/llm-calls/<scope>/` 下有 `.blobs/<sha256>.json`：每条消息、segments、systemPrompt、tools、requestPlan 与 controls 各是一个 part，文件名是 part JSON 的 sha256。
+- 每次请求写一份 `<turn>/NNN-<requestId>.json` manifest，内含上述 part 的引用和小字段（route、reasoning、cache、mailbox 投递、redactions、composition、序号与时间）；完成后另写 `NNN-<requestId>.completion.meta`。turn 目录的 `prompt-segments.meta` 只在 segments 变化时重写，`NNN-<requestId>.mailbox.meta` 每次照写，供下一次请求的 mailbox 投递读取。
+- 脱敏逐条消息进行，结果按源消息对象记忆，redaction 路径相对于该消息、读回时补成 `messages[i]…`；同一轮各次请求重复传入的历史消息只脱敏、编码、求 hash 一次。
+- part 直接写入，不经临时文件改名：本进程已写过的 part 跳过；文件已存在且大小相同的跳过，否则重写，撕裂的写入因此在下次出现同一内容时被修复。读回时校验 sha256，不符或缺失报 `STORAGE_CORRUPT`。
+- 旧格式的整份快照不符合 manifest schema，读取报 `STORAGE_SCHEMA` 点名该文件，原件保留，不迁移。
+- 上下文构成按 `(模型, part hash)` 缓存每条消息的计量结果（`src/main/agent-runtime/context/contextCompositionPieces.ts`），发送时的账本分类与上下文面板回读共用这份缓存，回读一次请求只需读取未命中的 part。
+- 快照不会自动删除。删除会话时删除它的 scope；「设置 › 常规 › 诊断与存储 › 请求快照」显示总占用（`app:getRequestSnapshotUsage`），「清理」（`app:clearRequestSnapshots`）在有回合或后台执行运行时以 `REQUEST_SNAPSHOTS_BUSY` 拒绝，否则先把所有 scope 同步移入 `.cleared/` 再异步删除，同时清空各项内存缓存。
 
 ## 受控 API
 
@@ -114,7 +127,7 @@ Scoped Runtime Resolution
 
 - scoped resource overview / validate / upsert / delete / reveal
 - Hook trust / revoke / test
-- Request snapshot list / detail
+- MCP trust / revoke
 
 Memory 与 Knowledge 使用独立 scoped preload domain（`memory` / `knowledge`）。Renderer 不获得任意 tool execute、任意 shell、Secret 或 provider protected payload 接口。
 

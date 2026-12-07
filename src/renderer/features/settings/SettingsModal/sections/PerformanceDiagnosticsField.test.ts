@@ -24,6 +24,7 @@ const diagnostics: PerformanceDiagnostics = {
     directorySyncs: 3,
     renameRetries: 0,
     delegations: [],
+    requestSnapshots: [],
   },
 };
 vi.mock('../../../../platform/performanceDiagnostics', () => ({ readPerformanceDiagnostics: async () => diagnostics }));

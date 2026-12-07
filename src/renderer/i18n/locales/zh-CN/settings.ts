@@ -418,6 +418,12 @@ export const zhSettings = {
   'settings.crashFilesSummary': '{count} 个文件（{size}），只保存在这台电脑上，不会上传。',
   'settings.crashFilesClear': '清除',
   'settings.crashFilesClearFailed': '未能清除崩溃文件。',
+  'settings.requestSnapshots': '请求快照',
+  'settings.requestSnapshotsNone': '没有请求快照。',
+  'settings.requestSnapshotsSummary':
+    '{size}。每次模型请求发送的内容，供「上下文」查看各部分占用；只保存在这台电脑上，不会自动删除。',
+  'settings.requestSnapshotsClear': '清理',
+  'settings.requestSnapshotsClearFailed': '未能清理请求快照。',
   'settings.performanceDiagnostics': '性能诊断',
   'settings.performanceDiagnosticsHint': '启动以来的主线程卡顿、磁盘写入和内存统计。只在复制时生成，不会上传。',
   'settings.performanceDiagnosticsFailed': '未能读取性能诊断。',

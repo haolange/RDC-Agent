@@ -6,7 +6,7 @@
   },
   "exceptions": {
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
-      "lines": 160
+      "lines": 159
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
       "lines": 211

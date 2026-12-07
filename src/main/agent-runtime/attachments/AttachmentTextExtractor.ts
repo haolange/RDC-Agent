@@ -1,10 +1,9 @@
 import * as fs from 'fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { TokenizerService } from '../core/TokenizerService';
+import { tokenizerService } from '../core/TokenizerService';
 import { ATTACHMENT_INLINE_BUDGET_RATIO, ATTACHMENT_INLINE_TOKEN_BUDGET } from '../../runtime/attachmentClassify';
 
-const tokenizer = new TokenizerService();
 const TOKEN_MODEL = 'gpt-4';
 const BYTE_WINDOW_SLACK = 1.5;
 const BYTES_PER_TOKEN = 4;
@@ -20,7 +19,7 @@ export interface ExtractedAttachmentText {
 }
 
 export function countAttachmentTokens(text: string): number {
-  return tokenizer.countTokens(text, TOKEN_MODEL);
+  return tokenizerService.countTokens(text, TOKEN_MODEL);
 }
 
 export function resolveInlineTokenBudget(extractableCount: number, contextBudgetTokens?: number): number {

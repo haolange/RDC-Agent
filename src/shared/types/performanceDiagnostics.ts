@@ -51,6 +51,16 @@ export interface DelegationWriteSample {
   publishes: number;
 }
 
+/** What one request snapshot wrote: its manifest, and the parts of it no earlier request of its scope stored. */
+export interface RequestSnapshotWriteSample {
+  at: number;
+  manifestBytes: number;
+  /** Parts the request names: one per message, plus its prompt, tools, plan and controls. */
+  parts: number;
+  newParts: number;
+  newPartBytes: number;
+}
+
 /** Writes through the storage primitives since launch. */
 export interface StorageDiagnostics {
   /** Atomic replacements that block the main thread until durable. */
@@ -70,6 +80,8 @@ export interface StorageDiagnostics {
   renameRetries: number;
   /** The most recently finished delegations, oldest first, at most 32. */
   delegations: DelegationWriteSample[];
+  /** The most recent request snapshots, oldest first, at most 32. */
+  requestSnapshots: RequestSnapshotWriteSample[];
 }
 
 export interface ProcessMemorySample {

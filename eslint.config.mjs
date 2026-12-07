@@ -105,6 +105,8 @@ export const SYNC_STORAGE_CALLERS = {
   'src/main/sessions/store/ProjectWorkspaceStore.ts':
     'the project registry and selection, read back under the registry lock',
   'src/main/sessions/store/SessionContextStore.ts': 'the context journal the next request is built from',
+  'src/main/agent-runtime/prompt/RequestSnapshotStore.ts':
+    'clearing moves every request scope aside in one step, so no request is stored while part of its scope is gone',
   'src/main/sessions/store/RunScopedStore.ts': 'the Outputs registry a registration is read back from at once',
   'src/main/sessions/run/sessionRunPersistence.ts': 'run.json, the run record every reader follows',
   'src/main/sessions/run/ExecutionOfferStore.ts': 'an execution offer is durable before the approval that consumes it',

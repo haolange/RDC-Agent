@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMcpPrefixedName } from '../agent/mcpToolNames';
 import { composeContext, summarizeComposition, type ContextCompositionInput } from './contextComposition';
+import { messagePiece, type CompositionMessage } from './contextCompositionConversation';
 import type { ContextNode } from '@shared/types/contextComposition';
 import type { PromptSegment } from '@shared/types/rdcRuntime';
 
@@ -19,10 +20,13 @@ function segment(fields: Pick<PromptSegment, 'id' | 'kind' | 'content'> & Partia
   };
 }
 
-const input = (fields: Partial<ContextCompositionInput>): ContextCompositionInput => ({
+const input = ({
+  messages = [],
+  ...fields
+}: Partial<ContextCompositionInput> & { messages?: CompositionMessage[] }): ContextCompositionInput => ({
   segments: [],
   tools: [],
-  messages: [],
+  conversation: messages.map((message) => messagePiece(message, countText)),
   facts: { deferredTools: [], delegates: [] },
   countText,
   ...fields,

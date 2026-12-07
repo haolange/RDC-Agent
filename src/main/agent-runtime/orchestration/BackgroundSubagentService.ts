@@ -118,6 +118,11 @@ export class BackgroundSubagentService {
     });
   }
 
+  /** Whether a background child is running, whichever session it belongs to. */
+  hasLiveExecutions(): boolean {
+    return this.live.size > 0;
+  }
+
   private registry(sessionId: string): TaskRegistry {
     let registry = this.registries.get(sessionId);
     if (!registry) {

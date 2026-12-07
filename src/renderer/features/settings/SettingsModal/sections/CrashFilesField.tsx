@@ -4,7 +4,8 @@ import { formatBytes } from '../../../../lib/formatBytes';
 import { notify } from '../../../../stores/notificationStore';
 import { SettingsField } from '../parts';
 import { useI18n } from '../../../../i18n';
-import { useCrashFiles } from './useCrashFiles';
+import { clearCrashFiles, readCrashFiles } from '../../../../platform/crashFiles';
+import { useStoredFilesSummary } from './useStoredFilesSummary';
 
 /** The minidumps kept on this computer, with one action to remove them. */
 export const CrashFilesField: React.FC = () => {
@@ -13,7 +14,7 @@ export const CrashFilesField: React.FC = () => {
     (error: unknown) => notify.failure(error, t, 'settings.crashFilesClearFailed'),
     [t],
   );
-  const { summary, clearing, clear } = useCrashFiles(onClearFailed);
+  const { summary, clearing, clear } = useStoredFilesSummary(readCrashFiles, clearCrashFiles, onClearFailed);
   const description = !summary
     ? '—'
     : summary.count === 0

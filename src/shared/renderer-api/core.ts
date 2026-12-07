@@ -30,6 +30,8 @@ export function createAppShellApi(transport: RendererApiTransport): AppShellApi 
     readClipboardText: () => transport.invoke('app:readClipboardText'),
     getCrashFiles: () => transport.invoke('app:getCrashFiles'),
     clearCrashFiles: () => transport.invoke('app:clearCrashFiles'),
+    getRequestSnapshotUsage: () => transport.invoke('app:getRequestSnapshotUsage'),
+    clearRequestSnapshots: () => transport.invoke('app:clearRequestSnapshots'),
     getPerformanceDiagnostics: () => transport.invoke('app:getPerformanceDiagnostics'),
     reportRendererFault: (report) => transport.invoke('app:reportRendererFault', report),
   };

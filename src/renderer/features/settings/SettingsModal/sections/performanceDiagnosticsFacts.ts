@@ -11,6 +11,14 @@ function describeDelegations(diagnostics: PerformanceDiagnostics): string {
   return `${samples.length} finished, ${mib(appended)} appended for ${mib(kept)} kept`;
 }
 
+function describeRequestSnapshots(diagnostics: PerformanceDiagnostics): string {
+  const samples = diagnostics.storage.requestSnapshots;
+  const written = samples.reduce((sum, sample) => sum + sample.manifestBytes + sample.newPartBytes, 0);
+  const parts = samples.reduce((sum, sample) => sum + sample.parts, 0);
+  const newParts = samples.reduce((sum, sample) => sum + sample.newParts, 0);
+  return `${samples.length} recent, ${mib(written)} written, ${newParts} of ${parts} parts new`;
+}
+
 function describeStall(stall: MainThreadStall | undefined): string | null {
   if (!stall) return null;
   return `${new Date(stall.at).toISOString()} ${stall.stallMs} ms (${stall.label ?? 'unlabelled'})`;
@@ -52,6 +60,7 @@ export function performanceDiagnosticsFacts(diagnostics: PerformanceDiagnostics)
     { label: 'Directory fsyncs', value: storage.directorySyncs },
     { label: 'Rename retries', value: storage.renameRetries },
     { label: 'Delegation journals', value: describeDelegations(diagnostics) },
+    { label: 'Request snapshots', value: describeRequestSnapshots(diagnostics) },
     { label: 'Main heap', value: `${mib(mainMemory.heapUsedBytes)} of ${mib(mainMemory.heapTotalBytes)}` },
     { label: 'Main RSS', value: mib(mainMemory.rssBytes) },
     ...diagnostics.processes.map((process, index) => ({

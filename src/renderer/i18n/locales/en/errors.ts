@@ -20,6 +20,8 @@ export const enErrors = {
   'errors.ATTACHMENT_MEDIA_UNSUPPORTED': "This kind of file can't be attached.",
   'errors.ATTACHMENT_NOT_FOUND': 'The attached file no longer exists.',
   'errors.ATTACHMENT_SOURCE_CHANGED': 'The file changed while it was being attached. Attach it again.',
+  'errors.REQUEST_SNAPSHOTS_BUSY':
+    'A conversation or background task is still running. Clear request snapshots once it finishes.',
   'errors.PLAN_REVIEW_BUSY': 'Another plan review is being processed. Try again in a moment.',
   'errors.PLAN_REVIEW_SCOPE_CHANGED': 'The plan changed after it was shown. Review the latest version.',
   'errors.PLAN_HASH_MISMATCH': 'The plan no longer matches the version you reviewed. Review it again.',

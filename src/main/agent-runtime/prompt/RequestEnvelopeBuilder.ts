@@ -1,5 +1,6 @@
 import { generateEventId } from '@shared/utils/id';
 import { redactSecretsDeep } from '../../runtime/secretRedaction';
+import { redactRequestMessages } from './requestSnapshotParts';
 import type { PromptPlan, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
 import type { RequestPlan } from '@shared/types/providerCapability';
 
@@ -23,7 +24,8 @@ export class RequestEnvelopeBuilder {
   build(input: RequestEnvelopeInput): RequestEnvelopeSnapshot {
     const requestPlan = redactSecretsDeep(input.requestPlan, 'requestPlan');
     const promptPlan = redactSecretsDeep(input.promptPlan, 'promptPlan');
-    const messages = redactSecretsDeep(input.messages, 'messages');
+    // History is redacted once per message object; every request of a turn resends it.
+    const messages = redactRequestMessages(input.messages);
     const tools = redactSecretsDeep(input.tools, 'tools');
     const controls = redactSecretsDeep(input.controls, 'controls');
     const redactions = [
@@ -43,7 +45,7 @@ export class RequestEnvelopeBuilder {
       route: input.route,
       requestPlan: requestPlan.value as unknown as RequestPlan,
       promptPlan: promptPlan.value as PromptPlan,
-      messages: messages.value as unknown[],
+      messages: messages.value,
       mailboxDeliveries: input.mailboxDeliveries,
       tools: tools.value as unknown[],
       controls: controls.value as Record<string, unknown>,

@@ -12,44 +12,52 @@ vi.mock('../../sessions/store/sessionStores', () => ({
 
 vi.mock('../prompt/RequestSnapshotStore', () => ({
   requestSnapshotStore: {
-    get: (scopeId: string, turnKey: string, requestId: string) =>
+    read: (scopeId: string, turnKey: string, requestId: string) =>
       state.snapshots.get(`${scopeId}/${turnKey}/${requestId}`) ?? null,
   },
 }));
 
+import { encodePart } from '../prompt/requestSnapshotParts';
 import { readContextComposition, readContextNodeText } from './contextCompositionReader';
-import type { RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import type { StoredRequest } from '../prompt/RequestSnapshotStore';
+import type { ZodType } from 'zod';
 import type { UsageLedgerLine } from '@shared/types/usageReport';
 
 const CHILD_SCOPE = 'sess_1::subagent::task_1';
 
-function snapshot(id: string, content: string, inputTokens?: number): RequestEnvelopeSnapshot {
-  return {
+/** A stored request as the store returns it: the manifest names each part by its hash. */
+function snapshot(id: string, content: string, inputTokens?: number): StoredRequest {
+  const parts = new Map<string, unknown>();
+  const ref = (value: unknown) => {
+    const { hash } = encodePart(value);
+    parts.set(hash, value);
+    return hash;
+  };
+  const segments = [
+    {
+      id: 'core',
+      kind: 'core-contract',
+      scope: 'builtin',
+      sourcePath: 'builtin://core',
+      sourceHash: 'hash',
+      precedence: 0,
+      content,
+      stability: 'stable',
+      tokenEstimate: 0,
+    },
+  ];
+  const manifest = {
     id,
     createdAt: '2026-12-07T00:00:00.000Z',
-    callIndex: 1,
     route: { providerId: 'p', modelId: 'm', protocol: 'OpenAIResponses' },
-    requestPlan: { contextBudgetTokens: 10_000, contextWindowTokens: 12_000 },
-    promptPlan: {
-      segments: [
-        {
-          id: 'core',
-          kind: 'core-contract',
-          scope: 'builtin',
-          sourcePath: 'builtin://core',
-          sourceHash: 'hash',
-          precedence: 0,
-          content,
-          stability: 'stable',
-          tokenEstimate: 0,
-        },
-      ],
-    },
+    requestPlan: ref({ contextBudgetTokens: 10_000, contextWindowTokens: 12_000 }),
+    promptPlan: { segments: ref(segments) },
     messages: [],
-    tools: [],
+    tools: ref([]),
     composition: { deferredTools: [], delegates: ['analyzer'] },
     ...(inputTokens !== undefined ? { usage: { inputTokens, outputTokens: 1 } } : {}),
-  } as unknown as RequestEnvelopeSnapshot;
+  } as unknown as StoredRequest['manifest'];
+  return { manifest, part: <T>(hash: string, schema: ZodType<T>) => schema.parse(parts.get(hash)) };
 }
 
 function ledgerLine(scopeId: string, requestId: string): UsageLedgerLine {

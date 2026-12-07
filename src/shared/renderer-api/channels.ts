@@ -21,6 +21,8 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'app:readClipboardText': 'read',
   'app:getCrashFiles': 'read',
   'app:clearCrashFiles': 'mutation',
+  'app:getRequestSnapshotUsage': 'read',
+  'app:clearRequestSnapshots': 'mutation',
   'app:getPerformanceDiagnostics': 'read',
   'app:reportRendererFault': 'mutation',
   'web:resolveFavicon': 'desktop-only',

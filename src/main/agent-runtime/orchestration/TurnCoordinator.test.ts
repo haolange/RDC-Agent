@@ -168,6 +168,24 @@ describe('TurnCoordinator', () => {
     await second.abortAndJoin({ reason: 'user_stop' });
   });
 
+  it('counts a turn live while it is active or orphaned with producers still running', async () => {
+    expect(coordinator.hasLiveTurns()).toBe(false);
+    const handle = await coordinator.beginTurn({ sessionKey: 'live', turnId: 't' });
+    expect(coordinator.hasLiveTurns()).toBe(true);
+    let resolveJoin!: () => void;
+    const joinPromise = new Promise<void>((resolve) => {
+      resolveJoin = resolve;
+    });
+    handle.registerProducer({ id: 'slow', abort: () => undefined, join: () => joinPromise });
+    await handle.abortAndJoin({ reason: 'user_stop', graceMs: 5, forceAfterMs: 5 });
+    coordinator.endTurn(handle);
+    expect(coordinator.getActive('live')).toBeNull();
+    expect(coordinator.hasLiveTurns()).toBe(true);
+    resolveJoin();
+    await handle.whenSettled();
+    expect(coordinator.hasLiveTurns()).toBe(false);
+  });
+
   it('replacing session turn aborts previous', async () => {
     const first = await coordinator.beginTurn({ sessionKey: 's', turnId: 't1' });
     const second = await coordinator.beginTurn({ sessionKey: 's', turnId: 't2' });

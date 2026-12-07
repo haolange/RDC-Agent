@@ -1,9 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
+import { AppError } from '@shared/errors/appError';
 import { nativeMessage } from '../window/nativeI18n';
 
 import { appPathService } from '../runtime/AppPathService';
+import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
+import { forgetContextCompositions } from '../agent-runtime/context/contextCompositionReader';
+import { requestSnapshotStore } from '../agent-runtime/prompt/RequestSnapshotStore';
 import { clearCrashDumps, summarizeCrashFiles } from '../runtime/crashFiles';
 import { previousInstanceNotice } from '../runtime/previousInstanceDiagnosis';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
@@ -271,6 +275,18 @@ function appChannels(): IpcChannelTable {
     'app:clearCrashFiles': async (_event, ...rawArgs: unknown[]) => {
       parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'app:clearCrashFiles', maxBytes: 1024 });
       return clearCrashDumps();
+    },
+    'app:getRequestSnapshotUsage': async (_event, ...rawArgs: unknown[]) => {
+      parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'app:getRequestSnapshotUsage', maxBytes: 1024 });
+      return { bytes: await requestSnapshotStore.occupiedBytes() };
+    },
+    // Only when no request can be in flight: a request stored while its scope is cleared would name missing parts.
+    'app:clearRequestSnapshots': async (_event, ...rawArgs: unknown[]) => {
+      parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'app:clearRequestSnapshots', maxBytes: 1024 });
+      if (agentOrchestrator.hasRunningWork()) throw new AppError('REQUEST_SNAPSHOTS_BUSY');
+      await requestSnapshotStore.clear();
+      forgetContextCompositions();
+      return { bytes: await requestSnapshotStore.occupiedBytes() };
     },
     'app:getPerformanceDiagnostics': async (_event, ...rawArgs: unknown[]) => {
       parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'app:getPerformanceDiagnostics', maxBytes: 1024 });
