@@ -50,7 +50,7 @@ General agent tools are mediated by `AgentPermissionPolicy` before execution. Th
 - 只有 `tool_search` 命中可激活 deferred 工具；直接调用未激活 deferred 工具 fail-closed 返回 `TOOL_NOT_ACTIVATED`。
 - Tasks 是显式例外：冻结计划预激活其已获准的 Tasks 工具；是否可写只看 effective manifest ∩ skill ∩ policy，不再按 Ask/Plan/Edit 角色硬编码。
 - 激活集按 `session::agent` + 全量工具签名保存在 orchestrator（`partitionDeferredTools`，`src/main/agent-runtime/orchestration/deferredTools.ts`），激活后经 `activateDeferredTools` 以 copy-on-write 更新运行时工具集，激活 schema 按激活顺序追加在 core 前缀之后，同 turn 内下一次 LLM 调用即携带；全量工具集合变化时激活集重置。
-- `RequestEnvelopeSnapshot.tools` 始终反映实际发送集；context breakdown 以 `mcp_tools_deferred` / `builtin_tools_deferred` 报告未激活估算量。
+- `RequestEnvelopeSnapshot.tools` 始终反映实际发送集；未激活的工具记在快照的 `composition.deferredTools`，context breakdown 以 `deferred_tools` 报告它们的估算量。
 - 契约由 `pnpm run check:tool-system` 静态校验。
 
 `tool_search` 对最终 effective tool set 做权威搜索。空结果返回结构化 `NO_MATCH_IN_EFFECTIVE_TOOL_SET`、`authoritative: true` 和 tool-set fingerprint；同一 fingerprint 下重复相同搜索不能得到新工具。text-only route 在 `PromptPlanBuilder` 中得到空工具集，Prompt 明确禁止把 tool-call-shaped 文本当作调用，也禁止反复搜索本回合不存在的工具。

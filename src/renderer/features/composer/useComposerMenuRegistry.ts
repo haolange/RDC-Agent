@@ -137,6 +137,8 @@ export function ComposerMenuRegistryProvider({
 
 export function useComposerMenu(id: ComposerMenuId): {
   open: boolean;
+  /** Opens this menu, closing any other, and leaves it open if it already is. */
+  show: () => void;
   toggle: () => void;
   close: () => void;
   setRoot: (node: HTMLElement | null) => void;
@@ -147,6 +149,7 @@ export function useComposerMenu(id: ComposerMenuId): {
   return useMemo(() => {
     return {
       open: registry.isOpen(id),
+      show: () => registry.open(id),
       toggle: () => registry.toggle(id),
       close: () => registry.close(id),
       setRoot: (node: HTMLElement | null) => registry.setRoot(id, node),

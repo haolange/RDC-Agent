@@ -5,14 +5,18 @@ import { ContextUsageIndicator } from './ContextUsageIndicator';
 import type { PreparedTurnContextSummary } from '@shared/types/session';
 import type { ContextUsageSelectedProfile } from './contextUsageDisplay';
 
-vi.mock('../i18n', () => ({
+vi.mock('../../i18n', () => ({
   useI18n: () => ({
     t: (key: string) => key,
   }),
 }));
 
-vi.mock('./ContextBreakdownSheet', () => ({
-  ContextBreakdownSheet: () => null,
+vi.mock('./ContextPanel', () => ({
+  ContextPanel: () => null,
+}));
+
+vi.mock('./contextPanelHost', () => ({
+  useRegisterContextPanel: () => undefined,
 }));
 
 const profile = (overrides: Partial<ContextUsageSelectedProfile> = {}): ContextUsageSelectedProfile => ({

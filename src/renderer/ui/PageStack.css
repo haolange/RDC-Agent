@@ -1,0 +1,64 @@
+/* Pages over one another: the top page is in flow and sets the height; a leaving page rides on top of it. */
+
+.ui-page-stack {
+  position: relative;
+  min-width: 0;
+}
+
+.ui-page-stack.is-transitioning {
+  overflow: hidden;
+}
+
+.ui-page-stack-page {
+  min-width: 0;
+}
+
+.ui-page-stack-page.is-leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.ui-page-stack[data-direction='push'] > .is-entering {
+  animation: page-stack-in-from-end var(--duration-slow) var(--ease-emphasized) both;
+}
+
+.ui-page-stack[data-direction='push'] > .is-leaving {
+  animation: page-stack-out-to-start var(--duration-slow) var(--ease-emphasized) both;
+}
+
+.ui-page-stack[data-direction='pop'] > .is-entering {
+  animation: page-stack-in-from-start var(--duration-slow) var(--ease-emphasized) both;
+}
+
+.ui-page-stack[data-direction='pop'] > .is-leaving {
+  animation: page-stack-out-to-end var(--duration-slow) var(--ease-emphasized) both;
+}
+
+@keyframes page-stack-in-from-end {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@keyframes page-stack-out-to-start {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--space-6) * -1));
+  }
+}
+
+@keyframes page-stack-in-from-start {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--space-6) * -1));
+  }
+}
+
+@keyframes page-stack-out-to-end {
+  to {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}

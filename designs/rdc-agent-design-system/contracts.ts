@@ -95,14 +95,13 @@ export const contracts = {
   },
   'ReadingSheet / Disclosure': {
     avoid:
-      'ReadingSheet 只用于读一份长内容（计划、上下文用量、附件与项目文档），不承载表单编辑；Disclosure 不隐藏错误与权限约束。',
+      'ReadingSheet 只用于读一份长内容（计划、上下文面板、附件与项目文档），不承载表单编辑；Disclosure 不隐藏错误与权限约束。',
     states:
       'Sheet：内容短时按内容高度、长时到可用高度后正文滚动；状态条保持可见；Escape 只关闭顶层。Disclosure：受控开合、trailing 操作、关闭时不渲染正文。',
     layout:
       'Sheet 占据 Composer 上方的阅读区，头部、状态、底部固定，正文是唯一滚动区；工作台外居中。Disclosure 头部一行，箭头由组件绘制。',
     motion: 'Sheet 进入用 --motion-overlay；Disclosure 箭头旋转与正文进入用 --motion-disclosure。',
-    consumers:
-      'PlanReviewPanel、ContextBreakdownSheet、AttachmentPreviewDialog、DocumentReaderHost；精确路径见消费者索引。',
+    consumers: 'PlanReviewPanel、ContextPanel、AttachmentPreviewDialog、DocumentReaderHost；精确路径见消费者索引。',
   },
   'Popover / TaskDialog': {
     avoid: 'Popover 不承载整页编辑；TaskDialog 不增加重复正文滚动；不能在基础层读取配置或 IPC。',

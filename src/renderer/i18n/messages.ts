@@ -4,6 +4,7 @@ import { enApp } from './locales/en/app';
 import { enChat } from './locales/en/chat';
 import { enComposer } from './locales/en/composer';
 import { enContextBreakdown } from './locales/en/contextBreakdown';
+import { enContextComposition } from './locales/en/contextComposition';
 import { enContextMenu } from './locales/en/contextMenu';
 import { enControl } from './locales/en/control';
 import { enDevice } from './locales/en/device';
@@ -28,6 +29,7 @@ import { zhApp } from './locales/zh-CN/app';
 import { zhChat } from './locales/zh-CN/chat';
 import { zhComposer } from './locales/zh-CN/composer';
 import { zhContextBreakdown } from './locales/zh-CN/contextBreakdown';
+import { zhContextComposition } from './locales/zh-CN/contextComposition';
 import { zhContextMenu } from './locales/zh-CN/contextMenu';
 import { zhControl } from './locales/zh-CN/control';
 import { zhDevice } from './locales/zh-CN/device';
@@ -57,6 +59,7 @@ export const englishTranslations = {
   ...enChat,
   ...enComposer,
   ...enContextBreakdown,
+  ...enContextComposition,
   ...enContextMenu,
   ...enControl,
   ...enDevice,
@@ -87,6 +90,7 @@ export const chineseTranslations: Record<TranslationKey, string> = {
   ...zhChat,
   ...zhComposer,
   ...zhContextBreakdown,
+  ...zhContextComposition,
   ...zhContextMenu,
   ...zhControl,
   ...zhDevice,

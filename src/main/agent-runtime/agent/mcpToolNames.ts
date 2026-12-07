@@ -35,3 +35,9 @@ export function parseMcpPrefixedName(prefixedName: string): { serverId: string; 
   const toolName = decodeMcpNameSegment(rest.slice(sepIdx + 2));
   return serverId !== null && toolName !== null ? { serverId, toolName } : null;
 }
+
+/** A tool name as a person reads it: an MCP tool as `server/tool`, any other name as it is. */
+export function readableToolName(name: string): string {
+  const parsed = parseMcpPrefixedName(name);
+  return parsed ? `${parsed.serverId}/${parsed.toolName}` : name;
+}

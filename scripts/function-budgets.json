@@ -212,9 +212,6 @@
     "src/renderer/lib/textareaSizing.ts": {
       "params": 8
     },
-    "src/renderer/patterns/ContextBreakdownSheet.tsx": {
-      "complexity": 65
-    },
     "src/renderer/patterns/DevicePreparationStatus.tsx": {
       "complexity": 68
     },

@@ -1,0 +1,147 @@
+/* One request's composition: the ring and its facts side by side, then the items under a toolbar row. */
+
+.context-composition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Another request is on its way: the one shown steps back until it arrives. */
+.context-composition.is-pending {
+  opacity: 0.6;
+  transition: opacity var(--transition-fast);
+}
+
+.context-composition-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4) var(--space-5);
+  min-width: 0;
+}
+
+.context-composition-donut .ui-donut-segment {
+  --ui-donut-tone: var(--context-tone);
+}
+
+.context-composition-used {
+  color: var(--token-text-primary);
+  font-size: var(--type-title-size);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-title-line);
+}
+
+.context-composition-used-label {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.context-composition-summary {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The request's name on the left, the steps to its neighbours on the right: both ends of the row hold something. */
+.context-composition-request {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.context-composition-request-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--token-text-primary);
+  font-size: var(--type-reading-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-reading-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-composition-stepper {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: var(--space-1);
+}
+
+.context-composition-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.context-composition-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.context-composition-facts dt {
+  flex: 0 0 auto;
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.context-composition-facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-body-line);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-composition-facts dd[data-tooltip] {
+  border-radius: var(--radius-sm);
+  text-decoration: underline dotted var(--token-text-disabled);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.context-composition-facts dd[data-tooltip]:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The items' heading and the actions on them share one row. */
+.context-composition-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--token-border-subtle);
+}
+
+.context-composition-heading {
+  margin: 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-body-line);
+}
+
+.context-composition-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}

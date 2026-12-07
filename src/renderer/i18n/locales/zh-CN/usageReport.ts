@@ -1,6 +1,5 @@
 export const zhUsageReport = {
-  'usageReport.title': '用量报告',
-  'usageReport.close': '关闭用量报告',
+  'usageReport.title': '逐轮用量',
   'usageReport.loading': '正在读取用量…',
   'usageReport.empty': '这个会话还没有记录到模型调用。',
   'usageReport.stat.tokens': '总 tokens',
@@ -30,4 +29,5 @@ export const zhUsageReport = {
   'usageReport.agents': '按 Agent',
   'usageReport.ask': '让 Agent 分析',
   'usageReport.askPrompt': '逐轮分析这个会话的上下文和 tokens 花在了哪里，并指出怎样能减少。用量报告如下：\n{data}',
+  'usageReport.openCall': '打开第 {index} 次调用的上下文',
 } as const;

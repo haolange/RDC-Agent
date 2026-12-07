@@ -1,18 +1,18 @@
 import React, { useCallback, useState } from 'react';
-import { useI18n } from '../i18n';
-import { useProjectStore } from '../stores/projectStore';
-import { PlainButton } from '../ui/PlainButton';
+import { useI18n } from '../../i18n';
+import { useProjectStore } from '../../stores/projectStore';
+import { PlainButton } from '../../ui/PlainButton';
+import { useRegisterContextPanel } from './contextPanelHost';
+import { ContextPanel } from './ContextPanel';
 import { awaitsExecutionContextWindow, type ContextUsageSelectedProfile } from './contextUsageDisplay';
-import { ContextBreakdownSheet } from './ContextBreakdownSheet';
-import { useUsageReport } from './usage/usageReportContext';
+import type { PreparationPhase } from './ContextOverviewPage';
 import type { PreparedTurnContextSummary, RunContextUsageSummary } from '@shared/types/session';
-
-type PreparationPhase = 'idle' | 'preparing' | 'current' | 'actual';
 
 const METER_UNAVAILABLE = '—';
 
 export interface ContextUsageMenuController {
   open: boolean;
+  show: () => void;
   toggle: () => void;
   close: () => void;
 }
@@ -61,16 +61,15 @@ export const ContextUsageIndicator: React.FC<{
     }
     setLocalOpen(false);
   }, [menu]);
-  const openUsageReport = useUsageReport();
   const sessionId = useProjectStore((state) => state.currentSessionId);
-  // The report takes the breakdown's place: one reading sheet over the transcript at a time.
-  const openReport =
-    openUsageReport && sessionId
-      ? () => {
-          closePopover();
-          openUsageReport(sessionId);
-        }
-      : undefined;
+  // An answer's "turn by turn" action opens this panel straight on that page.
+  const [turnsRequest, setTurnsRequest] = useState(0);
+  const openTurns = useCallback(() => {
+    setTurnsRequest((current) => current + 1);
+    if (menu) menu.show();
+    else setLocalOpen(true);
+  }, [menu]);
+  useRegisterContextPanel(sessionId, openTurns);
   const togglePopover = useCallback(() => {
     if (menu) {
       menu.toggle();
@@ -124,8 +123,10 @@ export const ContextUsageIndicator: React.FC<{
           <span className="composer-usage-value-number">{valueText}</span>
         </span>
       </PlainButton>
-      <ContextBreakdownSheet
+      <ContextPanel
         open={open}
+        sessionId={sessionId}
+        turnsRequest={turnsRequest}
         prepared={showPrepared ? prepared : null}
         phase={phase}
         usage={usage}
@@ -136,7 +137,6 @@ export const ContextUsageIndicator: React.FC<{
         detailsSaveError={detailsSaveError}
         onDetailsExpandedChange={onDetailsExpandedChange}
         onClose={closePopover}
-        onOpenReport={openReport}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ContextUsageIndicator } from '../../patterns/ContextUsageIndicator';
+import { ContextUsageIndicator } from '../../patterns/context-panel/ContextUsageIndicator';
 import { useComposerSessionContextStore } from '../../stores/composerSessionContextStore';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { Button } from '../../ui/Button';

@@ -1,11 +1,11 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ContextBreakdownContent } from './ContextBreakdownSheet';
+import { ContextOverviewPage } from './ContextOverviewPage';
 import type { PreparedTurnContextSummary, RunContextUsageSummary } from '@shared/types/session';
 import type { ContextUsageSelectedProfile } from './contextUsageDisplay';
 
-vi.mock('../i18n', () => ({
+vi.mock('../../i18n', () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, string | number>) => {
       if (!params) return key;
@@ -92,14 +92,14 @@ const profile = (overrides: Partial<ContextUsageSelectedProfile> = {}): ContextU
   ...overrides,
 });
 
-describe('ContextBreakdownContent phase authority', () => {
+describe('ContextOverviewPage phase authority', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('labels the full-history estimate while the execution window is unresolved', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: {
@@ -126,7 +126,7 @@ describe('ContextBreakdownContent phase authority', () => {
 
   it('Preparing keeps the last actual structure instead of replacing it with a status card', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -147,7 +147,7 @@ describe('ContextBreakdownContent phase authority', () => {
 
   it('uses the same meter and details structure when telemetry has not arrived', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -170,7 +170,7 @@ describe('ContextBreakdownContent phase authority', () => {
 
   it('keeps authoritative zero values distinct from unavailable telemetry', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -189,13 +189,13 @@ describe('ContextBreakdownContent phase authority', () => {
       }),
     );
     expect(html).toContain('contextBreakdown.used:{&quot;percent&quot;:&quot;0%&quot;}');
-    expect(html).toContain('>0contextBreakdown.countSuffix.system_tools</span>');
+    expect(html).toContain('contextBreakdown.count.items:{&quot;count&quot;:0}');
     expect(html).not.toContain('data-phase="unavailable"');
   });
 
   it('Current request shows prepared hero without stacking historical Last actual meter', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared,
@@ -216,9 +216,9 @@ describe('ContextBreakdownContent phase authority', () => {
     expect(html).not.toContain('contextBreakdown.lastActual');
   });
 
-  it('shows the latest context breakdown and cumulative run totals as separate sections', () => {
+  it('lists every category before the run totals behind the disclosure', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -239,19 +239,18 @@ describe('ContextBreakdownContent phase authority', () => {
     expect(html).toContain('data-testid="context-breakdown-run-meter"');
     expect(html.match(/data-testid="context-breakdown-run-meter"/g)?.length).toBe(1);
     expect(html).not.toContain('context-breakdown-meter-eyebrow');
-    expect(html).toContain('contextBreakdown.latestBreakdown');
     expect(html).toContain('contextBreakdown.runTotals');
     expect(html).toContain('contextBreakdown.totalLabel');
-    expect(html).toContain('contextBreakdown.groupDeferred');
+    expect(html).toContain('contextBreakdown.category.deferred_tools');
     expect(html).toContain('contextBreakdown.reasoningLabel');
     expect(html).toContain('context-breakdown-meter-row');
     const sections = [
+      'contextBreakdown.category.system_prompt',
+      'contextBreakdown.category.deferred_tools',
       'data-col="tokens"',
       'data-col="cache"',
       'data-col="reasoning"',
       'data-testid="context-breakdown-cost"',
-      'contextBreakdown.latestBreakdown',
-      'contextBreakdown.groupDeferred',
     ];
     const positions = sections.map((section) => html.indexOf(section));
     expect(positions.every((index) => index >= 0)).toBe(true);
@@ -269,7 +268,7 @@ describe('ContextBreakdownContent phase authority', () => {
 
   it('keeps a reported cumulative zero cost without inventing a request cost', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -285,7 +284,7 @@ describe('ContextBreakdownContent phase authority', () => {
   });
   it('shows projected occupancy against the selected model window', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -317,7 +316,6 @@ describe('ContextBreakdownContent phase authority', () => {
     expect(html).toContain('data-tooltip="contextBreakdown.projectedNote"');
     expect(html).toContain('contextBreakdown.lastRunTotals');
     expect(html).toContain('>21k</strong>');
-    expect(html).toContain('contextBreakdown.estimatedBreakdown');
     expect(html).toContain('>~884.8k</span>');
     expect(html).not.toContain('contextBreakdown.lastActual');
     expect(html).not.toContain('contextBreakdown.staleNote');
@@ -325,7 +323,7 @@ describe('ContextBreakdownContent phase authority', () => {
 
   it('keeps the projected popover during preparing instead of reverting to Last actual', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -360,7 +358,7 @@ describe('ContextBreakdownContent phase authority', () => {
 
   it('explains the compaction line and remaining generation budget', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: false,
         onDetailsExpandedChange: () => undefined,
         prepared: null,
@@ -392,7 +390,7 @@ describe('ContextBreakdownContent phase authority', () => {
 
   it('adds the full window only when it is larger than the prompt budget', () => {
     const html = renderToStaticMarkup(
-      React.createElement(ContextBreakdownContent, {
+      React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
         onDetailsExpandedChange: () => undefined,
         prepared: null,

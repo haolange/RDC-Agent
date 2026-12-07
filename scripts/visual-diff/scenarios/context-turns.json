@@ -1,5 +1,5 @@
 {
- "id": "usage-report",
+ "id": "context-turns",
  "steps": [
   {
    "waitFor": "[data-testid=\"composer-usage-indicator\"]",
@@ -11,20 +11,28 @@
    "waitMs": 600
   },
   {
-   "waitFor": "[data-testid=\"context-breakdown-open-report\"]"
+   "waitFor": "[data-testid=\"context-panel-open-composition\"]"
   },
   {
    "click": true,
-   "testId": "context-breakdown-open-report",
+   "testId": "context-panel-open-composition",
    "waitMs": 800
   },
   {
-   "waitFor": "[data-testid=\"usage-report\"] [data-testid=\"usage-turn\"]",
+   "waitFor": "[data-testid=\"context-panel-open-turns\"]"
+  },
+  {
+   "click": true,
+   "testId": "context-panel-open-turns",
+   "waitMs": 800
+  },
+  {
+   "waitFor": "[data-testid=\"context-breakdown\"] [data-testid=\"usage-turn\"]",
    "waitMs": 400
   },
   {
    "click": true,
-   "selector": "[data-testid=\"usage-report\"] [data-testid=\"usage-turn\"] .usage-turn-head",
+   "selector": "[data-testid=\"context-breakdown\"] [data-testid=\"usage-turn\"] .usage-turn-head",
    "waitMs": 800
   }
  ],

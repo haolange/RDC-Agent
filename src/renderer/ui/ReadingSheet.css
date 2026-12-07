@@ -94,6 +94,25 @@
   padding: var(--space-4) var(--space-4) var(--space-3) var(--space-5);
 }
 
+.ui-reading-sheet-header.has-back {
+  padding-left: var(--space-3);
+}
+
+/* The back button sits on the title's line: the same height as the close button at the other end. */
+.ui-reading-sheet-back {
+  flex: 0 0 auto;
+}
+
+.ui-reading-sheet-title:focus {
+  outline: none;
+}
+
+.ui-reading-sheet-title:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
 .ui-reading-sheet-heading {
   display: flex;
   flex: 1 1 0;

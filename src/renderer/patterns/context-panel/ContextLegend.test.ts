@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import type { RunContextUsageSummary } from '@shared/types/session';
 
-vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
 const usage = {
   runId: 'run-1',
@@ -42,14 +42,14 @@ const enter = (target: Element) => {
 
 it('lights the matching context row and bar segment, and leaves the bar alone for a row that is not on it', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  const { ContextBreakdownContent } = await import('./ContextBreakdownSheet');
+  const { ContextOverviewPage } = await import('./ContextOverviewPage');
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   try {
     await act(async () =>
       root.render(
-        createElement(ContextBreakdownContent, {
+        createElement(ContextOverviewPage, {
           detailsExpanded: true,
           onDetailsExpandedChange: () => undefined,
           prepared: null,

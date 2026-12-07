@@ -140,6 +140,24 @@ describe('composeContext', () => {
     expect(category(categories, 'runtime_context')?.children?.map((node) => node.kind)).toEqual(['request-tail']);
   });
 
+  it('names an MCP tool call and its result by server and tool, not by the encoded wire name', () => {
+    const wireName = buildMcpPrefixedName('docs', 'search');
+    const { categories } = composeContext(
+      input({
+        messages: [
+          { role: 'user', content: 'Find the shader docs.' },
+          { role: 'assistant', content: [{ type: 'toolCall', id: 'c1', name: wireName, arguments: { q: 'hair' } }] },
+          { role: 'toolResult', toolCallId: 'c1', toolName: wireName, content: [{ type: 'text', text: 'Two pages.' }] },
+        ],
+      }),
+    );
+    const turn = category(categories, 'conversation')!.children![0]!;
+    expect(turn.children?.filter((node) => node.kind !== 'user-message').map((node) => node.name)).toEqual([
+      'docs/search',
+      'docs/search',
+    ]);
+  });
+
   it('scales the items that occupy the window to the reported input exactly, leaving deferred schemas unscaled', () => {
     const composed = composeContext(
       input({

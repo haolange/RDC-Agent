@@ -24,6 +24,7 @@ export { Pill, type PillProps } from './Pill';
 export { PlainButton, type PlainButtonProps } from './PlainButton';
 export { Popover, type PopoverProps } from './Popover';
 export { ProgressBar, type ProgressBarProps, type ProgressBarTone } from './ProgressBar';
+export { PageStack, type PageStackProps } from './PageStack';
 export { ReadingSheet, type ReadingSheetProps } from './ReadingSheet';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SearchMultiSelect, type SearchMultiSelectProps, type SearchMultiSelectOption } from './SearchMultiSelect';

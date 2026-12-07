@@ -1,0 +1,110 @@
+/* The legend: one flat list of categories, each row a swatch, a name, a count and tokens on one baseline. */
+
+.context-breakdown-legend {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.context-breakdown-item {
+  list-style: none;
+}
+
+/* Deferred tools never occupied the window: a rule sets them apart from what did. */
+.context-breakdown-item.is-separated {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--token-border-subtle);
+}
+
+.context-breakdown-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height-sm);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+button.context-breakdown-row {
+  cursor: pointer;
+}
+
+.context-breakdown-row.is-active,
+button.context-breakdown-row:hover {
+  background: var(--token-interactive-hover);
+}
+
+button.context-breakdown-row:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.context-breakdown-swatch {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-sm);
+}
+
+.context-breakdown-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--transition-fast);
+}
+
+.context-breakdown-row.is-active .context-breakdown-label,
+button.context-breakdown-row:hover .context-breakdown-label,
+button.context-breakdown-row:focus-visible .context-breakdown-label {
+  color: var(--token-text-primary);
+}
+
+.context-breakdown-count {
+  flex: 0 0 auto;
+  color: var(--token-text-disabled);
+  font-size: var(--type-body-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.context-breakdown-tokens {
+  flex: 0 0 auto;
+  min-width: 6ch;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.context-breakdown-row.is-deferred .context-breakdown-label,
+.context-breakdown-row.is-deferred .context-breakdown-tokens,
+.context-breakdown-row.is-zero .context-breakdown-tokens {
+  color: var(--token-text-disabled);
+}
+
+/* The chevron column is kept on every row, so tokens line up whether a row opens or not. */
+.context-breakdown-open {
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  width: 12px;
+  color: var(--token-text-disabled);
+}

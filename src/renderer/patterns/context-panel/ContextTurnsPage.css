@@ -102,6 +102,30 @@
   display: block;
 }
 
+/* A call that stored its request opens what it carried: its first cell is the control, the whole row lights. */
+.usage-call-table tr.is-openable:hover td,
+.usage-call-table tr.is-openable:has(.usage-call-open:focus-visible) td {
+  background: var(--token-interactive-hover);
+}
+
+.usage-call-open {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--token-text-link);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.usage-call-open:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
 @container usage-turns (max-width: 34rem) {
   .usage-turn-head {
     grid-template-columns: auto minmax(0, 1fr) auto;

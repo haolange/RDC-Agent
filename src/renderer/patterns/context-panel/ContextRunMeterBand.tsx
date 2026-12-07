@@ -1,6 +1,6 @@
 import { formatTokenCount } from '@shared/utils/tokens';
 import { formatUsdCost } from '@shared/utils/cost';
-import { useI18n } from '../i18n';
+import { useI18n } from '../../i18n';
 import type { RunContextUsageSummary } from '@shared/types/session';
 
 const tokens = (value?: number) => (value === undefined ? '—' : formatTokenCount(value));

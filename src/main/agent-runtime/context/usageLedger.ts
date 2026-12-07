@@ -1,3 +1,4 @@
+import { readableToolName } from '../agent/mcpToolNames';
 import type { ContextUsageBreakdownEntry, ContextUsageBreakdownId } from '@shared/types/session';
 import type {
   UsageAgentRow,
@@ -56,7 +57,7 @@ function callView(line: UsageLedgerLine): UsageCallView {
     ...(line.cacheHitTokens !== undefined ? { cacheHitTokens: line.cacheHitTokens } : {}),
     ...(line.cacheMissTokens !== undefined ? { cacheMissTokens: line.cacheMissTokens } : {}),
     ...(line.cost ? { cost: line.cost.total } : {}),
-    tools: line.tools,
+    tools: line.tools.map(readableToolName),
     occupancy: line.promptBudgetTokens ? Math.min(1, line.inputTokens / line.promptBudgetTokens) : null,
     request: line.request ? { scopeId: line.scopeId, ...line.request } : null,
     ...(line.tokensBefore !== undefined ? { tokensBefore: line.tokensBefore } : {}),

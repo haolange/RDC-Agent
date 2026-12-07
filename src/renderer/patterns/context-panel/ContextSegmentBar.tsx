@@ -1,9 +1,9 @@
-import { cn } from '../lib/cn';
-import { useDynStyle } from '../lib/useDynStyle';
-import { CONTEXT_BREAKDOWN_ORDER } from './contextBreakdownMeta';
+import { cn } from '../../lib/cn';
+import { useDynStyle } from '../../lib/useDynStyle';
+import { OCCUPYING_CATEGORIES } from './contextCategories';
 import type { ReactNode } from 'react';
 import type { ContextUsageBreakdownEntry, ContextUsageBreakdownId } from '@shared/types/session';
-import './contextSegments.css';
+import './contextCategories.css';
 
 /** One category of a request's context; a bar with no categories shows its occupied tokens as one unnamed segment. */
 export interface ContextSegment {
@@ -12,17 +12,14 @@ export interface ContextSegment {
   title?: string;
 }
 
-/** Tools listed by name only, loaded when the model asks for them: in the legend, but no part of what the request held. */
-const OFF_BAR: ReadonlySet<ContextUsageBreakdownId> = new Set(['free', 'mcp_tools_deferred', 'builtin_tools_deferred']);
-
-/** The categories a request's context bar shows, in the legend's order: what it held, without free space. */
+/** The categories a request's context bar shows, in the legend's order: what it held, without deferred tools or free. */
 export function breakdownSegments(
   entries: readonly ContextUsageBreakdownEntry[],
   title: (entry: ContextUsageBreakdownEntry) => string,
 ): Array<ContextSegment & { id: ContextUsageBreakdownId }> {
-  return CONTEXT_BREAKDOWN_ORDER.flatMap((id) => {
+  return OCCUPYING_CATEGORIES.flatMap((id) => {
     const entry = entries.find((candidate) => candidate.id === id);
-    return entry && entry.tokens > 0 && !OFF_BAR.has(id) ? [{ id, tokens: entry.tokens, title: title(entry) }] : [];
+    return entry && entry.tokens > 0 ? [{ id, tokens: entry.tokens, title: title(entry) }] : [];
   });
 }
 
@@ -43,7 +40,7 @@ function Segment({
     <span
       className={cn('context-breakdown-bar-segment', active && 'is-active')}
       aria-hidden="true"
-      data-segment={id}
+      data-segment={id ?? 'occupied'}
       data-tooltip={segment.title}
       onPointerEnter={id && onActivate ? () => onActivate(id) : undefined}
       {...dynStyle}

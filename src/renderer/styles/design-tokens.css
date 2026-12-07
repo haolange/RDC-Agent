@@ -70,6 +70,9 @@
   --color-dataviz-4: 210 142 5;
   --color-dataviz-5: 226 77 139;
   --color-dataviz-6: 10 172 35;
+  /* Two more hues for the context categories alone: violet and slate, validated in the context order. */
+  --color-dataviz-7: 152 135 239;
+  --color-dataviz-8: 111 147 224;
 
   /* Border Colors */
   --color-border-subtle: 255 255 255 / 0.06;
@@ -297,6 +300,8 @@
   --color-dataviz-4: 242 166 0;
   --color-dataviz-5: 238 127 172;
   --color-dataviz-6: 0 138 23;
+  --color-dataviz-7: 106 76 226;
+  --color-dataviz-8: 79 116 200;
 
   --color-border-subtle: 20 30 44 / 0.1;
   --color-border-default: 20 30 44 / 0.15;
@@ -358,18 +363,6 @@
   --token-effort-max-to: color-mix(in srgb, var(--token-effort-fill-4) 24%, #d2cadc);
   --token-effort-max-sparkle: rgb(255 255 255 / 0.92);
   --token-effort-max-thumb: color-mix(in srgb, var(--token-effort-max-sparkle) 70%, var(--token-effort-max-to));
-
-  /* Context breakdown 分段专用（light），不得挪作它用 — 略加深以保证浅色底对比 */
-  --token-context-system-prompt: rgb(var(--color-purple));
-  --token-context-memory-files: rgb(var(--color-warning));
-  --token-context-skills: rgb(var(--color-info));
-  --token-context-system-tools: rgb(var(--color-success));
-  --token-context-mcp-tools: rgb(var(--color-orange));
-  --token-context-subagents: rgb(var(--color-pink));
-  --token-context-summarized: rgb(var(--color-primary-400));
-  --token-context-conversation: rgb(var(--color-primary-500));
-  --token-context-deferred: rgb(var(--color-text-muted));
-  --token-context-free: rgb(var(--color-bg-4));
 }
 
 :root[data-font-scale='small'] {
@@ -491,17 +484,17 @@
   --token-effort-max-sparkle: rgb(236 230 245 / 0.84);
   --token-effort-max-thumb: color-mix(in srgb, var(--token-effort-max-sparkle) 88%, var(--token-effort-max-to));
 
-  /* Context breakdown 分段专用，不得挪作它用。
-   * 多彩但克制的彩虹序：紫/金/青/绿/橙/粉 + 主蓝对话段；deferred/free 用中性灰。
-   * 不占用 --token-accent-* / --token-status-* 语义位。 */
-  --token-context-system-prompt: rgb(var(--color-purple));
-  --token-context-memory-files: rgb(var(--color-warning));
-  --token-context-skills: rgb(var(--color-info));
-  --token-context-system-tools: rgb(var(--color-success));
-  --token-context-mcp-tools: rgb(var(--color-orange));
-  --token-context-subagents: rgb(var(--color-pink));
-  --token-context-summarized: rgb(var(--color-primary-300));
-  --token-context-conversation: rgb(var(--color-primary-400));
+  /* Context categories only, never reused: the eight that occupy the window wear dataviz hues in the order the bar,
+   * the ring and the legend draw them (adjacent pairs, the ring's wrap included, validated for CVD in both themes);
+   * deferred tools and the free share stay neutral. Never the accent or status slots. */
+  --token-context-system-prompt: rgb(var(--color-dataviz-4));
+  --token-context-instructions: rgb(var(--color-dataviz-3));
+  --token-context-skills: rgb(var(--color-dataviz-2));
+  --token-context-runtime-context: rgb(var(--color-dataviz-7));
+  --token-context-tools: rgb(var(--color-dataviz-6));
+  --token-context-mcp-tools: rgb(var(--color-dataviz-8));
+  --token-context-subagents: rgb(var(--color-dataviz-5));
+  --token-context-conversation: rgb(var(--color-dataviz-1));
   --token-context-deferred: rgb(var(--color-text-muted));
   --token-context-free: rgb(var(--color-bg-5));
 

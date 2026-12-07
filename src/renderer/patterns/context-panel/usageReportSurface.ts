@@ -9,12 +9,17 @@ export type UsageReportView = SurfaceView<UsageTurnsView>;
 /** The most turns the analysis prompt carries; older turns rarely change what is worth doing next. */
 const PROMPT_TURNS = 30;
 
-/** Each tool a call list used, with how often: `shell ×3, artifact_read`. */
-export function toolTally(calls: readonly Pick<UsageCallView, 'tools'>[]): string {
+/** Each tool a call list used, under the name `label` gives it, with how often: `Shell ×3, Read artifact`. */
+export function toolTally(calls: readonly Pick<UsageCallView, 'tools'>[], label: (toolName: string) => string): string {
   const counts = new Map<string, number>();
   for (const name of calls.flatMap((call) => call.tools)) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return [...counts.entries()].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(', ');
+  return [...counts.entries()]
+    .map(([name, count]) => (count > 1 ? `${label(name)} ×${count}` : label(name)))
+    .join(', ');
 }
+
+/** The model reads tool ids as they are, the names its own tool list gives them. */
+const wireName = (toolName: string) => toolName;
 
 const tokensOf = (calls: readonly UsageCallView[]) =>
   calls.reduce((total, call) => total + call.inputTokens + call.outputTokens, 0);
@@ -31,7 +36,7 @@ function promptLine(label: string, calls: readonly UsageCallView[], peak: number
     `output ${calls.reduce((total, call) => total + call.outputTokens, 0)}`,
     ...(peak !== null ? [`peak context ${Math.round(peak * 100)}%`] : []),
     ...(cost > 0 ? [`cost $${cost.toFixed(4)}`] : []),
-    ...(toolTally(own) ? [`tools ${toolTally(own)}`] : []),
+    ...(toolTally(own, wireName) ? [`tools ${toolTally(own, wireName)}`] : []),
     ...(delegated.length ? [`delegated ${delegated.length} calls, ${tokensOf(delegated)} tokens`] : []),
     ...(compactions.length ? [`compacted ${compactions.length}×`] : []),
   ].join(', ');

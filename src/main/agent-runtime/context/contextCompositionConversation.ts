@@ -1,5 +1,6 @@
 import { CONTEXT_NODE_PREVIEW_CHARS } from '@shared/types/contextComposition';
 import { estimateImageTokensFromBase64Length } from '../agent/ContextManager';
+import { readableToolName } from '../agent/mcpToolNames';
 import type { CompositionDraft } from './contextCompositionDraft';
 
 /** A content block as a stored request carries it: images keep either their data or, redacted, its length. */
@@ -85,7 +86,7 @@ function assistantDrafts(id: string, content: CompositionBlock[], countText: Cou
       const args = JSON.stringify(block.arguments, null, 2);
       return [
         {
-          ...textDraft(blockId, 'tool-call', args, countText, { name: block.name }),
+          ...textDraft(blockId, 'tool-call', args, countText, { name: readableToolName(block.name) }),
           own: countText(block.name + JSON.stringify(block.arguments)),
         },
       ];
@@ -153,7 +154,7 @@ export function composeConversation(messages: readonly CompositionMessage[], cou
       const offloaded = message.details?.artifactized === true ? message.details.bytes : undefined;
       const images = imagesOf(message.content).map((block, at) => imageDraft(`${id}/i${at}`, block));
       lastToolResult = textDraft(id, 'tool-result', textOf(message.content), countText, {
-        name: message.toolName,
+        name: readableToolName(message.toolName),
         ...(offloaded !== undefined ? { offloadedBytes: offloaded } : {}),
         ...(images.length ? { children: images } : {}),
       });
