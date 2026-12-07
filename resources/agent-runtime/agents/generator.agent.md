@@ -13,6 +13,9 @@ disable-model-invocation: false
 user-invocable: false
 access-ceiling: read-only
 enabled: true
+investigation-writes:
+  - claim
+  - experiment
 tools: [artifact_read, skill, tool_search, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list, investigation_write]
 skills:
   - renderdoc-investigation

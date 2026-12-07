@@ -159,4 +159,21 @@ handoffs:
     const parsed = parseAgentMarkdownStrict(wrap('name: Bad\ntools:\n  - bash\n'), 'x.agent.md', 'bad', 't', false);
     expect(parsed.ok).toBe(false);
   });
+
+  it('round trips declared investigation write kinds and invalidates a kind outside the registry', () => {
+    const parse = (field: string) =>
+      parseAgentMarkdownStrict(wrap(`name: Review\n${field}`), 'review.agent.md', 'review', 't', false);
+    const parsed = parse('investigation-writes:\n  - challenge');
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const again = parseAgentMarkdownStrict(
+      serializeAgentMarkdown(parsed.definition),
+      'review.agent.md',
+      'review',
+      't',
+      false,
+    );
+    expect(again.ok && again.definition.investigationWrites).toEqual(['challenge']);
+    const invalid = parse('investigation-writes:\n  - verdict');
+    expect(invalid.ok || invalid.reason).toMatch(/investigation-writes .*unknown: verdict/u);
+  });
 });

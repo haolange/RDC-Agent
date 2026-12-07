@@ -140,7 +140,7 @@ it('keeps the immediate parent artifact allowlist when a nested background task 
   const childTask = await registry.createTask('nested work', { parentTaskId: root.id });
   const origin = 'owner::subagent::first';
   const releaseTask = registerDelegatedTaskScope(origin, { ownerSessionId: 'owner', rootTaskId: root.id });
-  const releaseArtifacts = grantDelegatedArtifactAccess(origin, 'owner', ['session://tool-outputs/allowed.txt']);
+  const releaseArtifacts = grantDelegatedArtifactAccess(origin, 'owner', ['session://tool-outputs/allowed.txt'], []);
   const parent = new TurnHandle({ sessionKey: origin, turnId: 'nested-parent', generation: 1 });
   parent.runtimePlan = { profileDelegates: ['general'], accessCeiling: 'full' } as never;
   try {

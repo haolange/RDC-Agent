@@ -3,6 +3,7 @@ import type { AppLanguage, LlmProviderId } from './settings';
 import type { ModeIconKey } from './layout';
 import type { ModelCost } from '../provider-catalog/modelManifestSchema';
 import type { ReasoningSelection } from './modelCapability';
+import type { InvestigationArtifactKind } from './renderdocInvestigation';
 
 /** Upper bound on what any tool may do for a profile; no permission mode can exceed it. */
 export type AgentAccessCeiling = 'read-only' | 'workspace-write' | 'full';
@@ -90,6 +91,11 @@ export interface AgentManifestDefinition {
   accessCeiling?: AgentAccessCeiling;
   /** Omitted means `final-answer`. */
   completionContract?: AgentCompletionContract;
+  /**
+   * Investigation record kinds this profile may write when it runs delegated, writing into its parent's investigation.
+   * Omitted means none: a delegated `investigation_write` of any kind is denied. A root session is not limited by it.
+   */
+  investigationWrites?: InvestigationArtifactKind[];
   tools: string[];
   skills: string[];
   mcpServers: string[];

@@ -13,6 +13,8 @@ disable-model-invocation: false
 user-invocable: false
 access-ceiling: read-only
 enabled: true
+investigation-writes:
+  - challenge
 tools:
   - artifact_read
   - skill

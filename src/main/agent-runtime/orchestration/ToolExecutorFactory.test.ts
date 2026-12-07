@@ -540,7 +540,7 @@ describe('ToolExecutorFactory', () => {
       expect(result.isError).not.toBe(true);
       expect(result.content[0]).toEqual(original.content[0]);
       expect(evidence?.ref).toBe('session://tool-outputs/audit-small.json');
-      const release = grantDelegatedArtifactAccess('audit-reviewer', 'audit-owner', [evidence!.ref], resolver);
+      const release = grantDelegatedArtifactAccess('audit-reviewer', 'audit-owner', [evidence!.ref], [], resolver);
       try {
         const grant = resolveDelegatedArtifactRead('audit-reviewer', evidence!.ref, evidence!.hash);
         const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
@@ -622,7 +622,7 @@ describe('ToolExecutorFactory', () => {
         expect(execute).toHaveBeenCalledOnce();
         expect(result.content[0]).toEqual(original.content[0]);
         expect(evidence?.ref).toBe('session://tool-outputs/context-query.json');
-        const release = grantDelegatedArtifactAccess('probe-reviewer', 'probe-owner', [evidence!.ref], resolver);
+        const release = grantDelegatedArtifactAccess('probe-reviewer', 'probe-owner', [evidence!.ref], [], resolver);
         try {
           const grant = resolveDelegatedArtifactRead('probe-reviewer', evidence!.ref, evidence!.hash);
           const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
@@ -780,7 +780,13 @@ describe('ToolExecutorFactory', () => {
         expect(result.isError).not.toBe(true);
         expect(result.content[0]).toEqual(original.content[0]);
         expect(evidence?.ref).toBe(`session://tool-outputs/catalog-${kind}.json`);
-        const release = grantDelegatedArtifactAccess('catalog-reviewer', 'catalog-owner', [evidence!.ref], resolver);
+        const release = grantDelegatedArtifactAccess(
+          'catalog-reviewer',
+          'catalog-owner',
+          [evidence!.ref],
+          [],
+          resolver,
+        );
         try {
           const grant = resolveDelegatedArtifactRead('catalog-reviewer', evidence!.ref, evidence!.hash);
           const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });

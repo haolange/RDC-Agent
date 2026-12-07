@@ -601,18 +601,18 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 
 八个内部 Agent 及其方法：
 
-| 内部 Agent | 职责 | 主要 Skill |
-|---|---|---|
-| generator | 综合证据、形成竞争解释、设计检查和候选实验 | renderdoc-investigation |
-| verifier | 独立核验来源、方法、覆盖、反例与结论资格 | skeptic-review |
-| knowledge-scout | 多来源检索、适用条件比较、机制与检查建议 | knowledge-scout |
-| report-writer | 根据有效成果组织报告 | report-composition |
-| shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis |
-| pass-analyst | Pass、执行关系与管线结构重建 | pass-graph-analysis |
-| resource-analyst | 资源版本、依赖和跨 Capture 对应 | resource-versioning、cross-capture-alignment |
-| pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics |
+| 内部 Agent | 职责 | 主要 Skill | 可写记录 |
+|---|---|---|---|
+| generator | 综合证据、形成竞争解释、设计检查和候选实验 | renderdoc-investigation | Claim、Experiment |
+| verifier | 独立核验来源、方法、覆盖、反例与结论资格 | skeptic-review | Challenge |
+| knowledge-scout | 多来源检索、适用条件比较、机制与检查建议 | knowledge-scout | — |
+| report-writer | 根据有效成果组织报告 | report-composition | Report、视觉报告 |
+| shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis | — |
+| pass-analyst | Pass、执行关系与管线结构重建 | pass-graph-analysis | — |
+| resource-analyst | 资源版本、依赖和跨 Capture 对应 | resource-versioning、cross-capture-alignment | — |
+| pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | — |
 
-内部 Agent 只读取获授权的材料、写自己的成果，不持有 Live RDC。verifier 不修改父级记录，report-writer 不重新评级证据。
+内部 Agent 只读取获授权的材料、写自己的成果，不持有 Live RDC。可写记录由各自 `investigation-writes` 声明并在主进程按种类执行：委派会话写其他种类、或替换父级记录，都被拒绝。所以 verifier 只能以 Challenge 质疑，report-writer 不重新评级证据；pixel-analyst 可对授权图片按源像素区域放大读取。
 
 ---
 

@@ -108,7 +108,7 @@ describe('authoritative compaction checkpoint', () => {
   it("returns only the delegated execution's granted references for compaction", async () => {
     const child = 'owner::subagent::scope';
     const allowed = 'session://tool-outputs/granted.json';
-    const releaseGrant = grantDelegatedArtifactAccess(child, 'session', [allowed], io);
+    const releaseGrant = grantDelegatedArtifactAccess(child, 'session', [allowed], [], io);
     const releaseScope = registerDelegatedTaskScope(child, { ownerSessionId: 'session', rootTaskId: 'task-root' });
     io.list.mockReturnValue(['session://tool-outputs/private.json']);
     try {

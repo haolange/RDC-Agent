@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { read, recordedRequest } = vi.hoisted(() => ({
+const { read, recordedRequest, decodeImage } = vi.hoisted(() => ({
   read: vi.fn(),
   recordedRequest: vi.fn(),
+  decodeImage: vi.fn(),
 }));
+vi.mock('electron', () => ({ nativeImage: { createFromBuffer: decodeImage } }));
 vi.mock('../../../rdc/RecordedRdcRequest', () => ({ materializeRecordedRdcRequest: recordedRequest }));
 
 vi.mock('../../../sessions/artifacts/SessionArtifactResolver', () => ({
@@ -36,7 +38,7 @@ describe('ArtifactReadTool', () => {
       textView,
       search: { query: 'needle', totalMatches: 0, returnedMatches: 0 },
     });
-    const release = grantDelegatedArtifactAccess('child-text', 'parent-text', [uri], { read });
+    const release = grantDelegatedArtifactAccess('child-text', 'parent-text', [uri], [], { read });
     read.mockClear();
     const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-text' };
     try {
@@ -210,7 +212,7 @@ describe('ArtifactReadTool', () => {
       offset: 1,
       limit: 1,
     });
-    const release = grantDelegatedArtifactAccess('child-inspect', 'parent-inspect', [uri], { read });
+    const release = grantDelegatedArtifactAccess('child-inspect', 'parent-inspect', [uri], [], { read });
     read.mockClear();
     const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-inspect' };
     try {
@@ -403,5 +405,63 @@ describe('ArtifactReadTool', () => {
       type: 'text',
       text: expect.stringContaining('VISION_INPUT_UNSUPPORTED'),
     });
+  });
+
+  it('crops a granted image to a source-pixel region and keeps the artifact hash as the source identity', async () => {
+    const uri = 'session://tool-outputs/frame.png';
+    const cropPng = Buffer.from('crop');
+    const crop = vi.fn(() => ({
+      isEmpty: () => false,
+      getSize: () => ({ width: 1, height: 1 }),
+      toPNG: () => cropPng,
+    }));
+    decodeImage.mockReturnValue({ isEmpty: () => false, getSize: () => ({ width: 2, height: 2 }), crop });
+    read.mockImplementation((_session, readUri: string, options: { includeImageData?: boolean }) => ({
+      uri: readUri,
+      mimeType: readUri.endsWith('.png') ? 'image/png' : 'text/plain',
+      hash: 'f'.repeat(64),
+      bytes: 3,
+      offset: 1,
+      limit: 2000,
+      truncated: false,
+      ...(options.includeImageData && readUri.endsWith('.png') ? { imageData: 'YWJj' } : { text: 'notes' }),
+    }));
+    const release = grantDelegatedArtifactAccess(
+      'pixel-child',
+      'pixel-parent',
+      [uri, 'session://tool-outputs/notes.txt'],
+      [],
+      {
+        read: () => ({ hash: 'f'.repeat(64) }) as never,
+      },
+    );
+    try {
+      const region = { x: 1, y: 0, width: 1, height: 1 };
+      const context = {
+        workspaceRoot: 'D:/ws',
+        projectRootPath: 'D:/ws',
+        projectId: null,
+        sessionId: 'pixel-child',
+        visionInputMode: 'native' as const,
+      };
+      const result = await artifactReadTool.execute('region', { uri, region }, undefined, undefined, context);
+      expect(crop).toHaveBeenCalledWith(region);
+      expect(result.content).toEqual([
+        { type: 'text', text: expect.stringMatching(/sha256=f{64}.*source size=2x2 · region=\{"x":1/u) },
+        { type: 'image', data: cropPng.toString('base64'), mimeType: 'image/png' },
+      ]);
+      expect(result.details).toMatchObject({ hash: 'f'.repeat(64), region: { width: 2, height: 2, region } });
+      expect(delegatedContentReads('pixel-child')).toEqual([{ uri, hash: 'f'.repeat(64) }]);
+      const text = await artifactReadTool.execute(
+        'text-region',
+        { uri: 'session://tool-outputs/notes.txt', region },
+        undefined,
+        undefined,
+        context,
+      );
+      expect(text.content[0]).toMatchObject({ text: expect.stringMatching(/^IMAGE_REGION_INVALID: /u) });
+    } finally {
+      release();
+    }
   });
 });

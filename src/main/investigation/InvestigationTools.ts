@@ -11,6 +11,7 @@ import {
   recordDelegatedContentRead,
   grantDelegatedOutput,
   assertDelegatedArtifactWrite,
+  assertDelegatedRecordKind,
 } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
@@ -295,6 +296,7 @@ function createInvestigationWriteTool(
         };
         const owner = delegatedArtifactOwner(sessionId);
         if (owner && sessionId) {
+          assertDelegatedRecordKind(sessionId, input.kind);
           for (const ref of input.sourceRefs ?? []) {
             const source = deps.service.readRecord(owner, ref.artifactId, ref.expectedHash);
             resolveDelegatedArtifactRead(sessionId, source.contentUri, source.contentHash);
