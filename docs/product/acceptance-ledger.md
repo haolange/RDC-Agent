@@ -1,5 +1,16 @@
 # Acceptance Ledger
 
+## 2026-12-07：长时间运行卡顿与存储放大（R-1…R-6）云端真实模型复测
+
+- 提交：`17e784e42`
+- 证据：本地：`xvfb-run -a dbus-run-session bash run.sh`（browser 模式环境、临时 userData，解锁 GNOME Keyring 后加 `--password-store=gnome-libsecret`），随后 `node drive.mjs`（Playwright 只用一次 `/qa?qaBootstrap=`，进入 `/app`）与 `node checks.mjs`；隔离基准用 vitest，同一测试文件分别放进 `git archive e9e3cee` 与 `git archive HEAD` 运行。
+- 隔离基准（20 轮 × 300 个思考 delta，150 次请求）：trace 写入 64.3 MB（内容的 381×）降到 330 KB（1.95×），fsync 12164 → 4 次，publish 6082 → 121 次；单个思考事件 p99 3191 → 11.2 µs；快照写入 83.6 → 2.69 MB；50 个会话时 readSession p99 973 → 80 µs。
+- GPT-6 Luna 与 Gemini 4 Hydrogen（medium）各一个会话，每个两轮，General 每轮委派一个子代理做简短审查。子代理卡片流式显示，展开历史 0 次骨架闪烁。Gemini 子代理 trace 写入 31.1 KB，内容 9.3 KB（3.34×）。GPT 子代理只有 581 B 内容，start 与 header 的固定开销使比值为 6.7×。快照每次请求新写 3–9 KB，每轮首次请求 50–120 KB（系统提示与工具定义）。
+- 主进程：Gemini 第二轮所在的整分钟 event-loop p99 2.2 ms、max 19 ms，没有超过 50 ms 的卡顿。首轮仍有 1 次 186–273 ms 的未标注卡顿，CPU profile 显示来自首次 ajv strict 编译和 tokenizer 加载，属一次性开销。RSS 328–408 MB，两轮之间不增长。
+- profile 与走查发现并修复：回合内重复重建目录快照（每回合 361/257 → 33/26 ms）、每回合重新解析技能、Gemini 发现把 key 放在查询参数里导致网关注入时返回 400、Gemini 工具参数被拼成 `{}{…}`、event-loop 指标未扣除采样分辨率、旧快照提示「稍后重试」。
+- Browser QA 8 项检查全部通过：运行中清理被拒（`REQUEST_SNAPSHOTS_BUSY`）；空闲时设置行显示占用，清理后为 0 B；构成页与回合页能打开；旧格式整份快照点名报 `STORAGE_SCHEMA`，原件保留。差分渲染 230 个变体：设置各场景都经过「常规」页，新增的两行与「诊断与存储」分组按提交声明；context-composition、plan-gate、settings-policy 的悬停态在同一构建的两次采集之间来回变化（停留指针的时序抖动），未声明。
+- Windows 拖窗、Data Units Written 与 Write Bytes 交给本机验收。人工介入：用户在环境里配置了 OpenAI 与 Gemini key（由网关注入）。
+
 ## 2026-12-07：上下文报告图片计量真实模型校验
 
 - 提交：`5398564b0`
