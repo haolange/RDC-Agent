@@ -65,8 +65,11 @@ export function contextNodeNote(node: ContextNode, t: LocalizedTranslator): stri
     return t('contextComposition.offloaded', { size: formatBytes(node.offloadedBytes, t.language) });
   }
   if (node.image) {
-    const format = node.image.mimeType.replace(/^image\//u, '').toUpperCase();
-    return `${format} · ${formatBytes(node.image.bytes, t.language)}`;
+    const { mimeType, bytes, width, height } = node.image;
+    const format = mimeType.replace(/^image\//u, '').toUpperCase();
+    // Dimensions first: they, not the file size, decide what the image costs.
+    const size = width !== undefined && height !== undefined ? ` · ${width}×${height}` : '';
+    return `${format}${size} · ${formatBytes(bytes, t.language)}`;
   }
   return null;
 }

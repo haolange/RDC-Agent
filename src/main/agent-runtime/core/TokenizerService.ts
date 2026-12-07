@@ -9,15 +9,10 @@
  */
 
 import { encode } from 'gpt-tokenizer';
+import { estimateBase64ImageTokens } from '../../runtime/imageTokens';
 
 /** 字符估算：4 characters ≈ 1 token（回退方案）。 */
 const CHAR_PER_TOKEN = 4;
-
-/** 图像 token 估算：与 ContextManager.estimateImageTokensFromBase64Length 同一契约。 */
-const estimateImageTokens = (base64Length: number): number => {
-  const byteLength = Math.max(0, Math.floor(base64Length * 0.75));
-  return Math.max(256, Math.ceil(byteLength / 1024));
-};
 
 /** Texts shorter than this encode faster than a cache lookup pays back. */
 const CACHE_MIN_CHARS = 256;
@@ -96,8 +91,8 @@ export class TokenizerService {
     if (block.type === 'text' && typeof block.text === 'string') {
       return this.countTokens(block.text, modelId);
     }
-    if (block.type === 'image' && typeof block.data === 'string') {
-      return estimateImageTokens(block.data.length);
+    if (block.type === 'image' && typeof block.data === 'string' && typeof block.mimeType === 'string') {
+      return estimateBase64ImageTokens(block.mimeType, block.data);
     }
     if (block.type === 'toolCall') {
       const name = typeof block.name === 'string' ? block.name : '';

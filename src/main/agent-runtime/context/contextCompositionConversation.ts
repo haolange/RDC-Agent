@@ -1,14 +1,14 @@
 import { CONTEXT_NODE_PREVIEW_CHARS } from '@shared/types/contextComposition';
-import { estimateImageTokensFromBase64Length } from '../agent/ContextManager';
+import { estimateImageTokens, imageDimensionsFromBase64 } from '../../runtime/imageTokens';
 import { readableToolName } from '../agent/mcpToolNames';
 import type { CompositionDraft } from './contextCompositionDraft';
 
-/** A content block as a stored request carries it: images keep either their data or, redacted, its length. */
+/** A content block as a stored request carries it: images keep either their data or, redacted, its length and dimensions. */
 export type CompositionBlock =
   | { type: 'text'; text: string }
   | { type: 'thinking'; text?: string }
   | { type: 'toolCall'; id: string; name: string; arguments: unknown }
-  | { type: 'image'; mimeType: string; data?: string; byteLength?: number };
+  | { type: 'image'; mimeType: string; data?: string; byteLength?: number; width?: number; height?: number };
 
 export type CompositionMessage =
   | {
@@ -68,12 +68,18 @@ function textDraft(
 
 function imageDraft(id: string, block: ImageBlock): CompositionDraft {
   const base64Length = block.data?.length ?? block.byteLength ?? 0;
+  const dimensions =
+    block.data !== undefined
+      ? imageDimensionsFromBase64(block.mimeType, block.data)
+      : block.width !== undefined && block.height !== undefined
+        ? { width: block.width, height: block.height }
+        : null;
   return {
     id,
     kind: 'image',
     category: 'conversation',
-    own: estimateImageTokensFromBase64Length(base64Length),
-    image: { mimeType: block.mimeType, bytes: Math.floor(base64Length * 0.75) },
+    own: estimateImageTokens(dimensions),
+    image: { mimeType: block.mimeType, bytes: Math.floor(base64Length * 0.75), ...dimensions },
   };
 }
 

@@ -16,6 +16,8 @@ const BlockSchema: ZodType<CompositionBlock> = z.union([
     mimeType: z.string(),
     data: z.string().optional(),
     byteLength: z.number().optional(),
+    width: z.number().optional(),
+    height: z.number().optional(),
   }),
 ]);
 

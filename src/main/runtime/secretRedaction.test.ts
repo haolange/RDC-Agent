@@ -15,6 +15,18 @@ const awsKeyId = `AKIA${repeat('Q7', 8)}`;
 const slackBot = `xoxb-${repeat('12ab', 6)}`;
 
 describe('secret redaction', () => {
+  it("keeps an image payload's dimensions while dropping its pixels", () => {
+    const header = Buffer.alloc(24);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header, 0);
+    header.write('IHDR', 12, 'ascii');
+    header.writeUInt32BE(800, 16);
+    header.writeUInt32BE(600, 20);
+    const data = header.toString('base64');
+    expect(redactSecretsDeep([{ type: 'image', mimeType: 'image/png', data }]).value).toEqual([
+      { type: 'image', mimeType: 'image/png', byteLength: data.length, width: 800, height: 600, redacted: true },
+    ]);
+  });
+
   it('hashes an image payload once per block and again only when the payload changes', () => {
     vi.mocked(hashScopedResource).mockClear();
     const image = { type: 'image', mimeType: 'image/png', data: 'A'.repeat(4096) };

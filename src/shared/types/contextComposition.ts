@@ -52,7 +52,8 @@ export interface ContextNode {
   hasMore?: boolean;
   /** A tool result whose full output was stored as an artifact; the window carries a summary of `originalBytes`. */
   offloadedBytes?: number;
-  image?: { mimeType: string; bytes: number };
+  /** Width and height are absent when the image header could not be read. */
+  image?: { mimeType: string; bytes: number; width?: number; height?: number };
   /** The 1-based turn a turn row stands for. */
   turn?: number;
   children?: ContextNode[];

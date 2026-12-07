@@ -117,7 +117,7 @@ describe('composeContext', () => {
           {
             role: 'user',
             hostOrigin: 'tool-images',
-            content: [{ type: 'image', mimeType: 'image/png', byteLength: 4000 }],
+            content: [{ type: 'image', mimeType: 'image/png', byteLength: 4000, width: 1536, height: 1024 }],
           },
           { role: 'user', hostOrigin: 'request-tail', content: 'Continue within the turn budget.' },
         ],
@@ -136,7 +136,8 @@ describe('composeContext', () => {
     ]);
     const result = turn.children![3]!;
     expect(result).toMatchObject({ name: 'rdc_probe', offloadedBytes: 90_000 });
-    expect(result.children?.map((node) => node.kind)).toEqual(['image']);
+    // A redacted image is counted from the dimensions its snapshot kept, not from its length.
+    expect(result.children).toMatchObject([{ kind: 'image', tokens: 1536, image: { width: 1536, height: 1024 } }]);
     expect(category(categories, 'runtime_context')?.children?.map((node) => node.kind)).toEqual(['request-tail']);
   });
 
