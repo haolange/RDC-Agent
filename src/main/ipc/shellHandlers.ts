@@ -8,6 +8,8 @@ import { clearCrashDumps, summarizeCrashFiles } from '../runtime/crashFiles';
 import { previousInstanceNotice } from '../runtime/previousInstanceDiagnosis';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
 import { reportProcessFault } from '../runtime/processFaultHandlers';
+import { mainThreadHealth } from '../runtime/mainThreadHealth';
+import { storageCounters } from '../runtime/storageCounters';
 import { samePath } from '../platform/paths';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
@@ -19,6 +21,7 @@ import {
   AppReportRendererFaultArgsSchema,
 } from './validation/shellSchemas';
 import type { IpcChannelTable } from './invokeRegistry';
+import type { PerformanceDiagnostics } from '@shared/types/performanceDiagnostics';
 
 const AVATAR_MIME_BY_EXTENSION: Record<string, string> = {
   '.png': 'image/png',
@@ -28,6 +31,29 @@ const AVATAR_MIME_BY_EXTENSION: Record<string, string> = {
   '.gif': 'image/gif',
   '.bmp': 'image/bmp',
 };
+
+/** The main thread's own measurements plus the memory of every app process, for 复制诊断信息. */
+function collectPerformanceDiagnostics(): PerformanceDiagnostics {
+  const memory = process.memoryUsage();
+  return {
+    capturedAt: Date.now(),
+    uptimeMs: Math.round(process.uptime() * 1000),
+    mainMemory: {
+      rssBytes: memory.rss,
+      heapUsedBytes: memory.heapUsed,
+      heapTotalBytes: memory.heapTotal,
+      externalBytes: memory.external,
+      arrayBuffersBytes: memory.arrayBuffers,
+    },
+    processes: app.getAppMetrics().map((metric) => ({
+      type: metric.type,
+      workingSetKb: metric.memory.workingSetSize,
+      peakWorkingSetKb: metric.memory.peakWorkingSetSize,
+    })),
+    eventLoop: mainThreadHealth.snapshot(),
+    storage: storageCounters.snapshot(),
+  };
+}
 
 function getAvatarMimeType(filePath: string): string | null {
   return AVATAR_MIME_BY_EXTENSION[path.extname(filePath).toLowerCase()] ?? null;
@@ -245,6 +271,10 @@ function appChannels(): IpcChannelTable {
     'app:clearCrashFiles': async (_event, ...rawArgs: unknown[]) => {
       parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'app:clearCrashFiles', maxBytes: 1024 });
       return clearCrashDumps();
+    },
+    'app:getPerformanceDiagnostics': async (_event, ...rawArgs: unknown[]) => {
+      parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'app:getPerformanceDiagnostics', maxBytes: 1024 });
+      return collectPerformanceDiagnostics();
     },
     // A render-time exception the renderer's root error boundary caught; the page it shows offers the reload.
     'app:reportRendererFault': async (_event, ...rawArgs: unknown[]) => {

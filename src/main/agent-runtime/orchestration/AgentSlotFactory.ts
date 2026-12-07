@@ -17,6 +17,7 @@ import { PromptTokenAnchor } from '../context/PromptTokenAnchor';
 import { resolveAgentRouteCapability } from '../capabilities/RouteCapabilityResolver';
 import { RUNTIME_PERMISSION_TOKEN_RESERVE } from '../permissions/RuntimePermissionContext';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
+import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { requestEnvelopeBuilder, requestSnapshotStore } from '../prompt';
 import { summarizeComposition } from '../context/contextComposition';
 import { composeSnapshot } from '../context/contextCompositionSnapshot';
@@ -138,6 +139,15 @@ function requestCompositionFacts(
 }
 
 function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): CommittedSlotRequest {
+  const snapshot = mainThreadHealth.track('requestSnapshot.write', () => buildAndWriteSlotRequestSnapshot(input));
+  // The usage record measures the request as sent, from the same snapshot its context report reads.
+  const breakdown = mainThreadHealth.track('requestSnapshot.compose', () =>
+    summarizeComposition(composeSnapshot(snapshot, input.countText), null),
+  );
+  return { id: snapshot.id, turnKey: input.turnSignature || 'no-turn', breakdown };
+}
+
+function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
   const callIndex = requestSnapshotStore.nextCallIndex(input.executionScopeId, input.turnSignature || undefined);
   const actualSegments = input.requestContext.systemPromptSegments ?? input.promptPlan.segments;
   const snapshot = requestEnvelopeBuilder.build({
@@ -184,12 +194,7 @@ function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): CommittedSlot
   });
   requestSnapshotStore.write(snapshot);
   input.promptAnchor.recordCommittedRequest(snapshot.id, input.requestContext.messages);
-  // The usage record measures the request as sent, from the same snapshot its context report reads.
-  return {
-    id: snapshot.id,
-    turnKey: input.turnSignature || 'no-turn',
-    breakdown: summarizeComposition(composeSnapshot(snapshot, input.countText), null),
-  };
+  return snapshot;
 }
 
 type SlotRequestHandlerInput = Omit<

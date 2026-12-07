@@ -46,6 +46,13 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     target: 'crash-files',
   },
   {
+    id: 'performance-diagnostics',
+    section: 'general',
+    titleKey: 'settings.performanceDiagnostics',
+    keywords: ['performance', 'diagnostics', 'stall', 'lag', 'memory', 'disk', '性能', '诊断', '卡顿', '内存', '磁盘'],
+    target: 'performance-diagnostics',
+  },
+  {
     id: 'appearance',
     section: 'appearance',
     titleKey: 'settings.appearance',

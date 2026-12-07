@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { renameWithRetrySync } from './fileRename';
+import { renameAndSyncCounts, renameWithRetrySync } from './fileRename';
 import { describeHost } from './host';
 
 const failing = (code: string, failures: number) => {
@@ -11,10 +11,12 @@ const failing = (code: string, failures: number) => {
 };
 
 describe('renameWithRetrySync', () => {
-  it('retries a rename Windows briefly refuses while another process holds the target', () => {
+  it('retries a rename Windows briefly refuses while another process holds the target, and counts the retries', () => {
+    const before = renameAndSyncCounts().renameRetries;
     const rename = failing('EBUSY', 2);
     renameWithRetrySync('a', 'b', describeHost('win32', 'x64'), rename);
     expect(rename).toHaveBeenCalledTimes(3);
+    expect(renameAndSyncCounts().renameRetries - before).toBe(2);
   });
 
   it('gives up after a bounded number of attempts', () => {

@@ -4,6 +4,7 @@ import path from 'path';
 import { AppError } from '@shared/errors/appError';
 import { generateShortId } from '@shared/utils/id';
 import { renameWithRetry, renameWithRetrySync, syncDirectory, syncDirectorySync } from '../platform/fileRename';
+import { byteLengthOf, storageCounters } from './storageCounters';
 
 /**
  * The two storage primitives every persisted file goes through (docs/contracts/failure-model.md).
@@ -63,6 +64,7 @@ export function writeFileAtomicSync(
     throw error;
   }
   syncDirectorySync(directory);
+  storageCounters.atomicWrite('sync', byteLengthOf(content));
 }
 
 export async function writeFileAtomic(
@@ -88,6 +90,7 @@ export async function writeFileAtomic(
     throw error;
   }
   await syncDirectory(directory);
+  storageCounters.atomicWrite('async', byteLengthOf(content));
 }
 
 /** Copies `source` to `target` with the same guarantees as a write: the target is the old file or the full copy. */
@@ -95,11 +98,13 @@ export function copyFileAtomicSync(source: string, target: string): void {
   const directory = path.dirname(target);
   fs.mkdirSync(directory, { recursive: true });
   const temporaryPath = temporaryPathFor(target);
+  let bytes = 0;
   try {
     fs.copyFileSync(source, temporaryPath);
     const fd = fs.openSync(temporaryPath, 'r+');
     try {
       fs.fsyncSync(fd);
+      bytes = fs.fstatSync(fd).size;
     } finally {
       fs.closeSync(fd);
     }
@@ -109,6 +114,7 @@ export function copyFileAtomicSync(source: string, target: string): void {
     throw error;
   }
   syncDirectorySync(directory);
+  storageCounters.atomicWrite('sync', bytes);
 }
 
 /** Reads `filePath` and hands its text to `parse`, which throws when the content is not a valid document. */

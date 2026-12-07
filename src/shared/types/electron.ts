@@ -98,6 +98,7 @@ import type { CommandExecuteRequest, CommandListResult, CommandResult } from './
 import type { TraceProjectionChangedPayload } from './trace';
 import type { TraceSessionResult } from './trace';
 import type { CrashFilesSummary, PreviousInstanceNotice, RendererFaultReport } from './lifecycle';
+import type { PerformanceDiagnostics } from './performanceDiagnostics';
 import type {
   HookEvent,
   RdcRuntimeOverview,
@@ -211,6 +212,8 @@ export interface ElectronAPI {
     getCrashFiles: () => Promise<CrashFilesSummary>;
     /** Removes every kept minidump and returns what is left. */
     clearCrashFiles: () => Promise<CrashFilesSummary>;
+    /** Event-loop delay, recent main-thread stalls, storage write counts and process memory, for 复制诊断信息. */
+    getPerformanceDiagnostics: () => Promise<PerformanceDiagnostics>;
     /** A render-time exception the root error boundary caught, for the lifecycle ledger. */
     reportRendererFault: (report: RendererFaultReport) => Promise<void>;
   };

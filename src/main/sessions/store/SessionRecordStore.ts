@@ -9,6 +9,7 @@ import {
   writeRunFiles as persistRunFiles,
 } from '../run/sessionRunPersistence';
 import { renameWithRetrySync } from '../../platform/fileRename';
+import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { SessionRecordSchema, toSessionAttachmentManifest } from './storageSchema';
 import { reconcileProjectSessionTitles } from './sessionRecordReconcile';
 import { sessionRevisions } from './SessionRevisionRegistry';
@@ -258,6 +259,16 @@ export class SessionRecordStore {
     history: ConversationMessage[],
     branchState: ConversationBranchState | null,
   ): SessionRecord {
+    return mainThreadHealth.track('sessions.commitStaged', () =>
+      this.commitStagedSessionFiles(commit, history, branchState),
+    );
+  }
+
+  private commitStagedSessionFiles(
+    commit: StagedConversationSessionCommit,
+    history: ConversationMessage[],
+    branchState: ConversationBranchState | null,
+  ): SessionRecord {
     if (!fs.existsSync(commit.stagingPath) || fs.existsSync(commit.finalPath)) {
       throw new Error('Staged conversation session is no longer commit-ready.');
     }
@@ -296,11 +307,13 @@ export class SessionRecordStore {
   readSessionRecord(sessionId: string): SessionRecord | null {
     const location = this.findSessionLocation(sessionId);
     if (!location) return null;
-    const sessions = reconcileProjectSessionTitles(
-      this.host,
-      location.project,
-      (session, sessionPath) => this.normalizeSessionRecord(session, sessionPath),
-      (rewritten) => sessionRevisions.written(rewritten),
+    const sessions = mainThreadHealth.track('sessions.reconcileTitles', () =>
+      reconcileProjectSessionTitles(
+        this.host,
+        location.project,
+        (session, sessionPath) => this.normalizeSessionRecord(session, sessionPath),
+        (rewritten) => sessionRevisions.written(rewritten),
+      ),
     );
     return sessions.find((session) => session.sessionId === sessionId) ?? null;
   }

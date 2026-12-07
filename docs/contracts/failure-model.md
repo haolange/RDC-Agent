@@ -205,7 +205,9 @@ Open 失败、图片获取失败、设备显示不支持、Close 未确认分别
 
 **账本**：`src/main/runtime/LifecycleLedger.ts`，文件 `<appStateRoot>/lifecycle/ledger.jsonl`，每条经 `appendJsonlDurable`（open → write → fsync → close）写入，4 MiB 封顶并保留一代 `ledger.previous.jsonl`。每次启动一个 `instanceId`（Task execution 的 `runtimeInstanceId` 用同一个）。事件为严格 zod 联合：实例启动与退出、关停（起因、阶段超时、结束）、进程死亡、worker 线程、受监管子进程、`fault`、回合开始与结束（含停止原因）、续接丢弃决策、上次启动诊断、renderer 恢复动作，以及 RDC 执行层的 `rdc_operation`（started / terminal）与 `recovery_step`（Agent 恢复的判定、成功与失败，以及用户在 Capture 恢复时的判定，带结论、尝试次数与阻塞码）。账本只记事实，不记 prompt、工具参数、文件内容与凭据；自由文本经 `redactSecretsDeep` 与家目录、数据目录替换。写入失败只写 stderr，不让生产者抛错；读取（`tail()`）跳过追加中断的末行，其他坏行计数为 damaged。
 
-**本地崩溃文件**：拿到 `instance.lock` 后，主进程把 `crashDumps` 指到 `<appStateRoot>/crash` 并以 `uploadToServer: false` 启动 Electron crash reporter（Crashpad 在进程外写 minidump，主进程自身崩溃也会留下）。disposable Browser QA 不启用。启动时最多保留最新 5 个、不超过 14 天的 minidump；「设置 › 常规 › 崩溃报告」显示数量与大小并可清除（只删 `.dmp`，保留 Crashpad 自身记录）。没有任何导出读取 `state/`：知识导出只读知识空间内的卡片与图片，计划导出只写计划文档，崩溃文件不会经应用离开本机。
+**本地崩溃文件**：拿到 `instance.lock` 后，主进程把 `crashDumps` 指到 `<appStateRoot>/crash` 并以 `uploadToServer: false` 启动 Electron crash reporter（Crashpad 在进程外写 minidump，主进程自身崩溃也会留下）。disposable Browser QA 不启用。启动时最多保留最新 5 个、不超过 14 天的 minidump；「设置 › 常规 › 诊断与存储 › 崩溃文件」显示数量与大小并可清除（只删 `.dmp`，保留 Crashpad 自身记录）。没有任何导出读取 `state/`：知识导出只读知识空间内的卡片与图片，计划导出只写计划文档，崩溃文件不会经应用离开本机。
+
+**性能诊断**：主进程启动即由 `src/main/runtime/mainThreadHealth.ts` 监视事件循环：`monitorEventLoopDelay` 每分钟汇总一次 p50 / p99 / max（保留 60 分钟）；探针定时器晚到超过 50 ms 即记一次卡顿，并点名卡顿窗口内耗时最长的、经 `mainThreadHealth.track` 标注的同步操作（会话提交、标题对齐、请求快照写入与构成、trace 持久化等），每 30 s 至多向运行日志报一条 warning，其间的卡顿计入下一条。`src/main/runtime/storageCounters.ts` 按原语计数写入：同步与异步的原子替换、JSONL 追加、fsync，以及平台层的目录 fsync 与 Windows rename 重试。这些只在内存里，不落盘；「设置 › 常规 › 诊断与存储 › 性能诊断」只提供「复制诊断信息」（`app:getPerformanceDiagnostics`，另含各进程内存），界面上不显示数字。
 
 **上次启动诊断**：`acquireUserDataInstanceLock` 回收 owner 已退出的锁时返回 `staleOwner`（锁记录 pid、birth、mode、startTs 与 `instanceId`；无法读取的锁视为什么都没记录），本次启动在读取任何会话之前由 `diagnosePreviousInstance` 归类：
 

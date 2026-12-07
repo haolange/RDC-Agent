@@ -37,8 +37,11 @@ describe('settingsSearchIndex', () => {
     const titleOf = (key: string) => titles[key] ?? key;
     expect(SETTINGS_SEARCH_INDEX.some((entry) => entry.section === ('workspace' as SettingsSection))).toBe(false);
     expect(SETTINGS_SEARCH_INDEX.some((entry) => entry.id === 'resource-diagnostics')).toBe(false);
-    expect(matchSettingsSearchEntries('diagnostics', titleOf)).toEqual([]);
+    expect(matchSettingsSearchEntries('workspace', titleOf)).toEqual([]);
     expect(matchSettingsSearchEntries('paths', titleOf)).toEqual([]);
+    expect(matchSettingsSearchEntries('diagnostics', titleOf).map((entry) => entry.id)).toEqual([
+      'performance-diagnostics',
+    ]);
   });
 
   it('matches English and Chinese keywords', () => {

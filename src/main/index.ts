@@ -35,6 +35,7 @@ import { traceService } from './agent-trace/TraceService';
 import { rdcCliInvokerService } from './rdc/RdcCliInvokerService';
 import { replayDeviceService } from './rdc/captures/ReplayDeviceService';
 import { runtimeLogService } from './runtime/RuntimeLogService';
+import { mainThreadHealth } from './runtime/mainThreadHealth';
 import { installProcessFaultHandlers, reportProcessFault } from './runtime/processFaultHandlers';
 import { isDevelopmentRun } from './runtime/developmentRun';
 import { StoredFileError } from './runtime/atomicFile';
@@ -244,6 +245,18 @@ app.commandLine.appendSwitch('user-data-dir', userDataPath);
 app.setPath('userData', userDataPath);
 // Installed once userData is fixed, so the runtime log lands in this instance's log file.
 installProcessFaultHandlers();
+mainThreadHealth.start(({ stall, folded }) =>
+  runtimeLogService.log({
+    scope: 'app',
+    namespace: 'system',
+    severity: 'warning',
+    title: 'Main thread blocked',
+    summary: `${stall.label ?? 'An unlabelled operation'} blocked the main thread for ${stall.stallMs} ms${
+      folded > 0 ? ` (${folded} more since the last report)` : ''
+    }.`,
+    raw: stall,
+  }),
+);
 console.log(
   '[RDC-Agent] Startup identity:',
   JSON.stringify({

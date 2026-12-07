@@ -1,7 +1,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CrashFilesSettings } from './CrashFilesSettings';
+import { CrashFilesField } from './CrashFilesField';
 
 const crashFiles = vi.hoisted(() => ({
   readCrashFiles: vi.fn(async () => ({ count: 3, bytes: 3 * 1024 * 1024 })),
@@ -26,7 +26,7 @@ it('shows how many crash files are kept and their size, and clears them', async 
   document.body.append(host);
   const root = createRoot(host);
   try {
-    await act(async () => root.render(createElement(CrashFilesSettings)));
+    await act(async () => root.render(createElement(CrashFilesField)));
     const row = host.querySelector('[data-testid="settings-crash-files"]')!;
     expect(row.textContent).toContain('settings.crashFilesSummary {"count":3,"size":"3 MB"}');
     const clear = row.querySelector<HTMLButtonElement>('button')!;

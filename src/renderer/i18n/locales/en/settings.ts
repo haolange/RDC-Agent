@@ -113,13 +113,17 @@ export const enSettings = {
   'settings.composerMarkdownHelp':
     'Syntax highlight while typing, preview before send, and render sent prompts as Markdown.',
   'settings.workProcessExpansion': 'Work process',
-  'settings.crashReports': 'Crash reports',
+  'settings.diagnosticsAndStorage': 'Diagnostics and storage',
   'settings.crashFiles': 'Crash files',
   'settings.crashFilesNone': 'None. Crash files stay on this computer and are never uploaded.',
   'settings.crashFilesSummaryOne': 'One file ({size}), kept only on this computer and never uploaded.',
   'settings.crashFilesSummary': '{count} files ({size}), kept only on this computer and never uploaded.',
   'settings.crashFilesClear': 'Clear',
   'settings.crashFilesClearFailed': "Couldn't clear the crash files.",
+  'settings.performanceDiagnostics': 'Performance diagnostics',
+  'settings.performanceDiagnosticsHint':
+    'Main-thread stalls, disk writes and memory since launch. Measured only when you copy it; never uploaded.',
+  'settings.performanceDiagnosticsFailed': "Couldn't read the performance diagnostics.",
   'settings.workProcessExpansionLatest': 'Follow latest',
   'settings.workProcessExpansionAll': 'Show all',
   'settings.workProcessExpansionLatestHint':
