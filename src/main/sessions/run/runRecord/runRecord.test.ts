@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { flushLatestWrites } from '../../../runtime/atomicFile';
 import { StorageIo } from '../../../runtime/StorageIo';
 import { readPersistedRun, writeRunFiles } from '../sessionRunPersistence';
 import { SessionRecordStore } from '../../store/SessionRecordStore';
@@ -10,7 +11,10 @@ import { PersistedRunRecordSchema, toPersistedRun } from './runRecordSchema';
 import type { SessionRecordHost } from '../../store/SessionRecordStore';
 
 const roots: string[] = [];
-afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
+afterEach(async () => {
+  await flushLatestWrites();
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
 
 const runtime = {
   backend: 'local' as const,
@@ -118,6 +122,7 @@ describe('current Run persistence', () => {
     const runPath = await tempRun();
     const run = toPersistedRun(runBase());
     writeRunFiles(storageIo(), runPath, run);
+    await flushLatestWrites();
     expect(fs.existsSync(path.join(runPath, 'run.yaml'))).toBe(true);
     expect(JSON.parse(await readFile(path.join(runPath, 'run.json'), 'utf8'))).toMatchObject({ runId: 'run_c' });
     expect(readPersistedRun(storageIo(), runPath, 'sess', 'run_c')).toEqual(run);

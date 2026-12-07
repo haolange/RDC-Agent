@@ -29,6 +29,6 @@ describe('ProviderCatalogRegistry lazy loading', () => {
     const models = registry.getProviderModelSummaries('github-copilot');
     // Catalog-marked unavailable stays unavailable; available + account-entitled surfaces as unknown until live discovery.
     expect(models.find((model) => model.id === 'claude-opus-4.6')).toBeUndefined();
-    expect(models.find((model) => model.id === 'claude-opus-4.8')?.availability).toBe('unknown');
+    expect(models.find((model) => model.id === 'claude-sonnet-5.5')?.availability).toBe('unknown');
   });
 });

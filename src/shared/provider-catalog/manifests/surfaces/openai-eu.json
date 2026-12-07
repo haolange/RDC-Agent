@@ -21,6 +21,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:openai-eu:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://developers.openai.com/api/docs/models ; https://developers.openai.com/api/docs/deprecations",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "openai-eu"
+    },
+    {
       "id": "rdc-agent:openai-eu:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "provider-registry-v4",
@@ -1348,205 +1356,6 @@
         }
       },
       "factSourceId": "rdc-agent:openai-eu:0"
-    },
-    {
-      "modelId": "gpt-5.4-nano",
-      "label": "gpt-5.4-nano",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 400000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "OpenAIResponses",
-        "baseUrl": "https://eu.api.openai.com/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": true,
-          "levels": [
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "openai-responses",
-            "on": "medium",
-            "levels": {
-              "minimal": "minimal",
-              "low": "low",
-              "medium": "medium",
-              "high": "high",
-              "xhigh": "xhigh",
-              "max": "max"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:openai-eu:0"
-    },
-    {
-      "modelId": "gpt-5.3-codex",
-      "label": "gpt-5.3-codex",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 400000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "OpenAIResponses",
-        "baseUrl": "https://eu.api.openai.com/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": true,
-          "levels": [
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ],
-          "defaultSelection": "medium",
-          "wireProfile": {
-            "kind": "openai-compatible",
-            "on": "medium",
-            "levels": {
-              "minimal": "minimal",
-              "low": "low",
-              "medium": "medium",
-              "high": "high",
-              "xhigh": "xhigh",
-              "max": "max"
-            },
-            "offMode": "reasoning-none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:openai-eu:0"
-    },
-    {
-      "modelId": "gpt-4.1",
-      "label": "gpt-4.1",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 1047576,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "OpenAIResponses",
-        "baseUrl": "https://eu.api.openai.com/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "selectable",
-          "defaultValue": false,
-          "tierId": "default",
-          "entitlement": "granted"
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:openai-eu:0"
     }
   ],
   "protocolOverrides": [],
@@ -1563,9 +1372,12 @@
     "gpt-5.6-luna",
     "gpt-5.5",
     "gpt-5.4",
-    "gpt-5.4-mini",
-    "gpt-5.3-codex",
-    "gpt-4.1"
+    "gpt-5.4-mini"
   ],
-  "docsUrl": "https://platform.openai.com/api-keys"
+  "docsUrl": "https://platform.openai.com/api-keys",
+  "retiredModelIds": [
+    "gpt-4.1",
+    "gpt-5.3-codex",
+    "gpt-5.4-nano"
+  ]
 }

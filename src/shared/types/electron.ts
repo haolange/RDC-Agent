@@ -97,7 +97,8 @@ import type { MCPServerStatusSummary } from './mcp';
 import type { CommandExecuteRequest, CommandListResult, CommandResult } from './command';
 import type { TraceProjectionChangedPayload } from './trace';
 import type { TraceSessionResult } from './trace';
-import type { CrashFilesSummary, PreviousInstanceNotice, RendererFaultReport } from './lifecycle';
+import type { CrashFilesSummary, PreviousInstanceNotice, RendererFaultReport, RequestSnapshotUsage } from './lifecycle';
+import type { PerformanceDiagnostics } from './performanceDiagnostics';
 import type {
   HookEvent,
   RdcRuntimeOverview,
@@ -211,6 +212,12 @@ export interface ElectronAPI {
     getCrashFiles: () => Promise<CrashFilesSummary>;
     /** Removes every kept minidump and returns what is left. */
     clearCrashFiles: () => Promise<CrashFilesSummary>;
+    /** What the stored request snapshots of every session occupy. */
+    getRequestSnapshotUsage: () => Promise<RequestSnapshotUsage>;
+    /** Deletes every stored request snapshot and returns what is left; refused while a request may be made. */
+    clearRequestSnapshots: () => Promise<RequestSnapshotUsage>;
+    /** Event-loop delay, recent main-thread stalls, storage write counts and process memory, for 复制诊断信息. */
+    getPerformanceDiagnostics: () => Promise<PerformanceDiagnostics>;
     /** A render-time exception the root error boundary caught, for the lifecycle ledger. */
     reportRendererFault: (report: RendererFaultReport) => Promise<void>;
   };
@@ -596,7 +603,7 @@ export interface ElectronAPI {
     onRunUsageChanged: (callback: (summary: SessionScopedPayload<RunContextUsageSummary>) => void) => () => void;
     onTraceProjectionChanged: (callback: (payload: TraceProjectionChangedPayload) => void) => () => void;
     onDelegationTraceChanged: (
-      callback: (payload: { sessionId: string; parentToolCallId: string; revision: number }) => void,
+      callback: (payload: import('./delegationTrace').DelegationTraceChange) => void,
     ) => () => void;
     onProbeBatchChanged: (callback: (batch: ProviderProbeBatch) => void) => () => void;
     onKnowledgeProgress: (callback: (progress: KnowledgeOperationProgress) => void) => () => void;

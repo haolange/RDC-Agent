@@ -5,7 +5,9 @@ import { z } from 'zod';
 import { MCP_TRANSPORTS } from '@shared/types/mcp';
 import { TOP_LEVEL_AGENT_IDS } from '@shared/types/agent';
 import { isSkillVisibleToProfile } from '@shared/constants/canonicalSkills';
+import { deepFreeze } from '@shared/utils/deepFreeze';
 import { appPathService } from '../../runtime/AppPathService';
+import { fileStamp, StampedValue } from '../../runtime/externalInput';
 import { scopedResourceResolver } from '../../runtime/ScopedResourceResolver';
 import {
   mcpDescriptorHash,
@@ -54,7 +56,9 @@ const readMcpDescriptorFile = (filePath: string): z.infer<typeof McpDescriptorFi
   return descriptor.success ? descriptor.data : null;
 };
 
-const parseSkill = (skillDir: string, scope: 'builtin' | 'user' | 'project'): SkillLoadResult | null => {
+type SkillScope = 'builtin' | 'user' | 'project';
+
+const parseSkill = (skillDir: string, scope: SkillScope): SkillLoadResult | null => {
   const sourcePath = path.join(skillDir, 'SKILL.md');
   if (!fs.existsSync(sourcePath)) return null;
   const raw = fs.readFileSync(sourcePath, 'utf8').replace(/^\uFEFF/u, '');
@@ -97,7 +101,38 @@ const parseSkill = (skillDir: string, scope: 'builtin' | 'user' | 'project'): Sk
   };
 };
 
+/**
+ * Each skill directory with the stamp of its `SKILL.md` and of the directory itself (whose stamp moves when
+ * `references/`, `scripts/` or `assets/` appear or go), or `-` when the root does not exist.
+ */
+function skillRootStamp(root: string): string {
+  let names: string[];
+  try {
+    names = fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '-';
+    throw error;
+  }
+  return names
+    .map((name) => {
+      const skillDir = path.join(root, name);
+      return `${name}=${fileStamp(path.join(skillDir, 'SKILL.md'))}/${fileStamp(skillDir)}`;
+    })
+    .join('|');
+}
+
 export class AgentRuntimeConfigService {
+  /**
+   * The resolved skills of each user and project root. A turn resolves skills several times (catalog, each loaded
+   * method, closing review, every subagent); the files are parsed and hashed again only when their stamp moved, which
+   * every read checks, so an edit is picked up as soon as before.
+   */
+  private readonly skills = new Map<string, StampedValue<readonly SkillLoadResult[]>>();
+
   private templateRoot(): string {
     return appPathService.getBuiltinAgentRuntimeRoot();
   }
@@ -165,12 +200,34 @@ export class AgentRuntimeConfigService {
     );
   }
 
-  private resolveSkills(projectRoot?: string, viewerAgentId?: string): SkillLoadResult[] {
+  private resolveSkills(projectRoot?: string, viewerAgentId?: string): readonly SkillLoadResult[] {
     this.ensureScaffold();
-    const user = appPathService.getUserRdcPaths();
+    const roots: Array<{ root: string; scope: SkillScope }> = [
+      { root: path.join(this.templateRoot(), 'skills'), scope: 'builtin' },
+      { root: appPathService.getUserRdcPaths().skillsPath, scope: 'user' },
+      ...(projectRoot
+        ? [{ root: appPathService.getProjectRdcPaths(projectRoot).skillsPath, scope: 'project' as const }]
+        : []),
+    ];
+    const key = JSON.stringify(roots.map(({ root }) => root));
+    let value = this.skills.get(key);
+    if (!value) {
+      value = new StampedValue(
+        () => roots.map(({ root }) => skillRootStamp(root)).join('#'),
+        () => deepFreeze(this.readSkills(roots)),
+      );
+      this.skills.set(key, value);
+    }
+    value.revalidate();
+    const resolved = value.get();
+    if (!viewerAgentId) return resolved;
+    return resolved.filter((skill) => isSkillVisibleToProfile(viewerAgentId, skill.id, skill.audience));
+  }
+
+  private readSkills(roots: ReadonlyArray<{ root: string; scope: SkillScope }>): SkillLoadResult[] {
     const candidates: Array<ScopedResourceCandidate<SkillLoadResult>> = [];
-    const addDirectory = (root: string, scope: 'builtin' | 'user' | 'project') => {
-      if (!fs.existsSync(root)) return;
+    for (const { root, scope } of roots) {
+      if (!fs.existsSync(root)) continue;
       fs.readdirSync(root, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .forEach((entry) => {
@@ -178,11 +235,8 @@ export class AgentRuntimeConfigService {
           if (loaded)
             candidates.push({ id: loaded.id, kind: 'skill', scope, sourcePath: loaded.sourcePath, value: loaded });
         });
-    };
-    addDirectory(path.join(this.templateRoot(), 'skills'), 'builtin');
-    addDirectory(user.skillsPath, 'user');
-    if (projectRoot) addDirectory(appPathService.getProjectRdcPaths(projectRoot).skillsPath, 'project');
-    const resolved = scopedResourceResolver
+    }
+    return scopedResourceResolver
       .resolve(candidates)
       .resources.filter((resource) => resource.enabled)
       .map((resource) => ({
@@ -192,8 +246,6 @@ export class AgentRuntimeConfigService {
         sourceHash: resource.provenance.sourceHash,
         effectiveStatus: resource.effectiveStatus,
       }));
-    if (!viewerAgentId) return resolved;
-    return resolved.filter((skill) => isSkillVisibleToProfile(viewerAgentId, skill.id, skill.audience));
   }
 
   listMcpServers(projectRoot?: string): AgentRuntimeMcpDescriptor[] {

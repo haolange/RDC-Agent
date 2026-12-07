@@ -1,3 +1,4 @@
+import { errorCategory, isErrorCode } from '@shared/errors/errorCodes';
 import { parsePreview, readNestedString } from './workProcessContentText';
 import type { DelegationTraceHeader } from '@shared/types/delegationTrace';
 import type { ConversationWorkTrace } from '@shared/types/conversation';
@@ -62,4 +63,12 @@ export function subagentResultErrorCode(row: SubagentWorkRow): string {
     readNestedString(record, ['data', 'details', 'errorCode']) ||
     readNestedString(record, ['error', 'details', 'errorCode'])
   );
+}
+
+/**
+ * Whether reading a delegation record again can help. A record that is damaged, in another format or not this call's
+ * (an integrity failure) reads the same every time, so it offers no retry.
+ */
+export function subagentTraceRetriable(error: string): boolean {
+  return !isErrorCode(error) || errorCategory(error) !== 'integrity';
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { deepFreeze } from '@shared/utils/deepFreeze';
 import { isAgentToolExecutableModel } from '@shared/utils/agentToolCapability';
 import { modelsOverrideService } from '../settings-core/ModelsOverrideService';
 import { parseCopilotBillingContribution } from '../provider-auth/CopilotBilling';
@@ -21,7 +22,8 @@ import type {
   CatalogModelContribution,
   EffectiveCatalogRequest,
 } from './effectiveCatalogTypes';
-import type { ModelOverride, CustomModel } from '@shared/provider-catalog/modelsOverrideSchema';
+import type { ModelOverride, CustomModel, ModelsOverride } from '@shared/provider-catalog/modelsOverrideSchema';
+import type { ProviderSurfaceManifest } from '@shared/provider-catalog/catalogManifestSchema';
 import type { EffectiveCatalogSnapshot, EffectiveModel, CatalogModelRoute } from '@shared/types/providerCapability';
 import type { ModelRouteRecommendation, RequestPlanningResult } from './providerCatalogTypes';
 import type { ConversationTurnControls, ReasoningControl } from '@shared/types/modelCapability';
@@ -326,13 +328,20 @@ export function applyDiscoveryAuthority(
   return completed;
 }
 
-function userOverrideContribution(provider: LlmProviderEntry): CatalogLayerContribution | undefined {
-  let overrides;
+/** The user's model overrides; null while the file cannot be read, which contributes nothing. */
+function readModelOverrides(): ModelsOverride | null {
   try {
-    overrides = modelsOverrideService.getOverrides();
+    return modelsOverrideService.getOverrides();
   } catch {
-    return undefined;
+    return null;
   }
+}
+
+function userOverrideContribution(
+  provider: LlmProviderEntry,
+  overrides: ModelsOverride | null,
+): CatalogLayerContribution | undefined {
+  if (!overrides) return undefined;
   const providerOverride = overrides.providers[provider.id];
   if (!providerOverride) return undefined;
   const observedAt = new Date().toISOString();
@@ -485,11 +494,43 @@ export async function awaitFirstCatalogLoad(
   }
 }
 
+interface CatalogRequestMemo {
+  surface: ProviderSurfaceManifest | null;
+  overrides: ModelsOverride | null;
+  request: EffectiveCatalogRequest;
+}
+
+/**
+ * Requests by provider object and requested model. Composed providers are frozen and replaced on every settings or
+ * secret change, so an unchanged provider, surface and override set is the same request; the catalog service keys
+ * its snapshots on that object.
+ */
+const catalogRequests = new WeakMap<LlmProviderEntry, Map<string, CatalogRequestMemo>>();
+
 export function buildEffectiveCatalogRequest(
   provider: LlmProviderEntry,
   requestedModelId?: string,
 ): EffectiveCatalogRequest {
   const surface = getLoadedProviderSurface(provider.id);
+  const overrides = readModelOverrides();
+  let byModel = catalogRequests.get(provider);
+  if (!byModel) {
+    byModel = new Map();
+    catalogRequests.set(provider, byModel);
+  }
+  const memo = byModel.get(requestedModelId ?? '');
+  if (memo?.surface === surface && memo.overrides === overrides) return memo.request;
+  const request = deepFreeze(composeCatalogRequest(provider, surface, overrides, requestedModelId));
+  byModel.set(requestedModelId ?? '', { surface, overrides, request });
+  return request;
+}
+
+function composeCatalogRequest(
+  provider: LlmProviderEntry,
+  surface: ProviderSurfaceManifest | null,
+  overrides: ModelsOverride | null,
+  requestedModelId: string | undefined,
+): EffectiveCatalogRequest {
   const catalog = catalogContribution(provider, requestedModelId);
   const observedAt = '2026-07-13T00:00:00.000Z';
   const preferredProtocols = new Map(
@@ -521,7 +562,7 @@ export function buildEffectiveCatalogRequest(
     overlay,
     entitlement: accountBillingEntitlement(provider),
     user: userContribution(provider),
-    userOverride: userOverrideContribution(provider),
+    userOverride: userOverrideContribution(provider, overrides),
     providerAvailability:
       provider.status === 'unavailable'
         ? {

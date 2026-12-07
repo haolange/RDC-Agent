@@ -17,9 +17,10 @@ import { PromptTokenAnchor } from '../context/PromptTokenAnchor';
 import { resolveAgentRouteCapability } from '../capabilities/RouteCapabilityResolver';
 import { RUNTIME_PERMISSION_TOKEN_RESERVE } from '../permissions/RuntimePermissionContext';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
+import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { requestEnvelopeBuilder, requestSnapshotStore } from '../prompt';
 import { summarizeComposition } from '../context/contextComposition';
-import { composeSnapshot } from '../context/contextCompositionSnapshot';
+import { composeRequest, snapshotCompositionRequest } from '../context/contextCompositionPieces';
 import { promptCacheCompiler } from '../prompt/PromptCacheCompiler';
 import { configuredRuntimeProvider, encodeAgentModel } from '../providers/ConfiguredRuntimeProvider';
 import { resolveEffectiveModel } from '../../settings/provider-catalog/EffectiveModelResolver';
@@ -119,7 +120,6 @@ interface SlotRequestCaptureInput {
   resolveRuntimeFingerprint?: () => string;
   promptAnchor: PromptTokenAnchor;
   compositionFacts: RequestCompositionFacts;
-  countText: (text: string) => number;
 }
 
 /** Tool schemas the model could discover but this request did not send, and who its `subagent` tool may call. */
@@ -138,6 +138,15 @@ function requestCompositionFacts(
 }
 
 function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): CommittedSlotRequest {
+  const snapshot = mainThreadHealth.track('requestSnapshot.write', () => buildAndWriteSlotRequestSnapshot(input));
+  // The usage record measures the request as sent, with the pieces its context report reads later.
+  const breakdown = mainThreadHealth.track('requestSnapshot.compose', () =>
+    summarizeComposition(composeRequest(snapshotCompositionRequest(snapshot)), null),
+  );
+  return { id: snapshot.id, turnKey: input.turnSignature || 'no-turn', breakdown };
+}
+
+function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
   const callIndex = requestSnapshotStore.nextCallIndex(input.executionScopeId, input.turnSignature || undefined);
   const actualSegments = input.requestContext.systemPromptSegments ?? input.promptPlan.segments;
   const snapshot = requestEnvelopeBuilder.build({
@@ -184,12 +193,7 @@ function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): CommittedSlot
   });
   requestSnapshotStore.write(snapshot);
   input.promptAnchor.recordCommittedRequest(snapshot.id, input.requestContext.messages);
-  // The usage record measures the request as sent, from the same snapshot its context report reads.
-  return {
-    id: snapshot.id,
-    turnKey: input.turnSignature || 'no-turn',
-    breakdown: summarizeComposition(composeSnapshot(snapshot, input.countText), null),
-  };
+  return snapshot;
 }
 
 type SlotRequestHandlerInput = Omit<
@@ -438,7 +442,6 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
       contextDiagnostic,
       resolveRuntimeFingerprint,
       promptAnchor,
-      countText: (text) => deps.tokenizerService.countTokens(text, modelId),
       availableTools: signatureTools ?? tools,
       delegates: request.delegates,
       requests,

@@ -23,6 +23,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:google-ai-studio:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://ai.google.dev/gemini-api/docs/models.md ; https://ai.google.dev/gemini-api/docs/deprecations.md",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "google-ai-studio"
+    },
+    {
       "id": "rdc-agent:google-ai-studio:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "provider-registry-v4",
@@ -353,76 +361,6 @@
       }
     },
     {
-      "modelId": "gemini-4-argon",
-      "label": "Gemini 4 Argon",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 1048576,
-          "maxOutputTokens": 65536,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted",
-          "maxTotalTokens": 1048576
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "GoogleInteractions",
-        "baseUrl": "https://generativelanguage.googleapis.com/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "fixed",
-          "fixedValue": true,
-          "tierId": "default",
-          "entitlement": "granted"
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": false,
-          "levels": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "defaultSelection": "medium",
-          "wireProfile": {
-            "kind": "gemini-thinking-level",
-            "on": "medium",
-            "levels": {
-              "low": "low",
-              "medium": "medium",
-              "high": "high"
-            }
-          }
-        }
-      },
-      "factSourceId": "provider-docs:gemini-4-argon:2026-10-25"
-    },
-    {
       "modelId": "gemini-3.8-flash",
       "label": "gemini-3.8-flash",
       "aliases": [],
@@ -636,20 +574,20 @@
       }
     },
     {
-      "modelId": "gemini-2.5-pro",
-      "label": "gemini-2.5-pro",
+      "modelId": "gemini-3.5-flash-lite",
+      "label": "Gemini 3.5 Flash-Lite",
       "aliases": [],
-      "availability": "unknown",
+      "availability": "available",
       "contextTiers": [
         {
           "id": "default",
           "label": "Default",
           "maxPromptTokens": 1048576,
+          "maxOutputTokens": 65536,
           "activation": {
             "kind": "implicit"
           },
-          "entitlement": "granted",
-          "maxOutputTokens": 65536
+          "entitlement": "granted"
         }
       ],
       "defaultBudgetTokens": 256000,
@@ -665,7 +603,7 @@
       "selection": {
         "pickerVisibility": "primary"
       },
-      "presencePolicy": "discovered",
+      "presencePolicy": "maintained",
       "route": {
         "protocol": "GoogleInteractions",
         "baseUrl": "https://generativelanguage.googleapis.com/v1",
@@ -677,24 +615,24 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "fixed",
-          "fixedValue": true,
-          "tierId": "default",
-          "entitlement": "granted"
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
           "kind": "levels",
           "supportsOff": false,
           "levels": [
+            "minimal",
             "low",
             "medium",
             "high"
           ],
-          "defaultState": "provider-managed",
+          "defaultSelection": "medium",
           "wireProfile": {
             "kind": "gemini-thinking-level",
-            "on": "high",
+            "on": "medium",
             "levels": {
+              "minimal": "minimal",
               "low": "low",
               "medium": "medium",
               "high": "high"
@@ -702,81 +640,10 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:google-ai-studio:0",
+      "factSourceId": "provider-docs:google-ai-studio:2026-12-07",
       "fieldFactSourceIds": {
-        "contextTiers": "provider-docs:google-ai-studio:models-2026-09-22"
-      }
-    },
-    {
-      "modelId": "gemini-2.5-flash",
-      "label": "gemini-2.5-flash",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 1048576,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted",
-          "maxOutputTokens": 65536
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "discovered",
-      "route": {
-        "protocol": "GoogleInteractions",
-        "baseUrl": "https://generativelanguage.googleapis.com/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "fixed",
-          "fixedValue": true,
-          "tierId": "default",
-          "entitlement": "granted"
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": false,
-          "levels": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "defaultState": "provider-managed",
-          "wireProfile": {
-            "kind": "gemini-thinking-level",
-            "on": "high",
-            "levels": {
-              "low": "low",
-              "medium": "medium",
-              "high": "high"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:google-ai-studio:0",
-      "fieldFactSourceIds": {
-        "contextTiers": "provider-docs:google-ai-studio:models-2026-09-22"
+        "toolCalling": "provider-docs:google-ai-studio:2026-12-07",
+        "visionInput": "provider-docs:google-ai-studio:2026-12-07"
       }
     }
   ],
@@ -785,13 +652,15 @@
     "gemini-4-carbon",
     "gemini-4-neon",
     "gemini-4-hydrogen",
-    "gemini-4-argon",
     "gemini-3.8-flash",
     "gemini-3.6-flash"
   ],
   "docsUrl": "https://aistudio.google.com/app/apikey",
   "retiredModelIds": [
     "gemini-3.7-flash",
-    "gemini-3.5-flash"
+    "gemini-3.5-flash",
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-4-argon"
   ]
 }

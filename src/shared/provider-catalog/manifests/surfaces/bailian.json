@@ -21,6 +21,14 @@
   "catalogOwnership": "provider-managed",
   "factSources": [
     {
+      "id": "provider-docs:bailian:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://help.aliyun.com/zh/model-studio/models.md ; https://www.alibabacloud.com/help/en/model-studio/model-depreciation",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "bailian"
+    },
+    {
       "id": "rdc-agent:bailian:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "provider-registry-v4",
@@ -68,27 +76,28 @@
   },
   "models": [
     {
-      "modelId": "qwen-turbo",
-      "label": "qwen-turbo",
+      "modelId": "qwen4-max",
+      "label": "Qwen4-Max",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
           "label": "Default",
-          "maxPromptTokens": 131072,
+          "maxPromptTokens": 1000000,
+          "maxOutputTokens": 131072,
           "activation": {
             "kind": "implicit"
           },
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 131072,
+      "defaultBudgetTokens": 256000,
       "toolCalling": {
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "supported"
@@ -108,8 +117,8 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
           "kind": "levels",
@@ -135,30 +144,34 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:bailian:0"
+      "factSourceId": "provider-docs:bailian:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:bailian:2026-12-07",
+        "visionInput": "provider-docs:bailian:2026-12-07"
+      }
     },
     {
-      "modelId": "qwen-plus",
-      "label": "qwen-plus",
+      "modelId": "qwen3.7-plus",
+      "label": "Qwen3.7-Plus",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
           "label": "Default",
-          "maxPromptTokens": 131072,
+          "maxPromptTokens": 128000,
           "activation": {
             "kind": "implicit"
           },
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 131072,
+      "defaultBudgetTokens": 128000,
       "toolCalling": {
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "supported"
@@ -178,8 +191,8 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
           "kind": "levels",
@@ -205,30 +218,35 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:bailian:0"
+      "factSourceId": "provider-docs:bailian:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:bailian:2026-12-07",
+        "visionInput": "provider-docs:bailian:2026-12-07"
+      }
     },
     {
-      "modelId": "qwen-max",
-      "label": "qwen-max",
+      "modelId": "qwen3.8-flash",
+      "label": "Qwen3.8-Flash",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
           "label": "Default",
-          "maxPromptTokens": 131072,
+          "maxPromptTokens": 1000000,
+          "maxOutputTokens": 131072,
           "activation": {
             "kind": "implicit"
           },
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 131072,
+      "defaultBudgetTokens": 256000,
       "toolCalling": {
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "supported"
@@ -248,8 +266,8 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
           "kind": "levels",
@@ -275,85 +293,24 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:bailian:0"
-    },
-    {
-      "modelId": "qwen-vl-max",
-      "label": "qwen-vl-max",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 131072,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 131072,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": true,
-          "levels": [
-            "minimal",
-            "low",
-            "medium",
-            "high"
-          ],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "openai-compatible",
-            "on": "medium",
-            "levels": {
-              "minimal": "minimal",
-              "low": "low",
-              "medium": "medium",
-              "high": "high"
-            },
-            "onMode": "enable-thinking-true",
-            "offMode": "enable-thinking-false"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:bailian:0"
+      "factSourceId": "provider-docs:bailian:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:bailian:2026-12-07",
+        "visionInput": "provider-docs:bailian:2026-12-07"
+      }
     }
   ],
   "protocolOverrides": [],
   "recommendedModels": [
-    "qwen-turbo",
-    "qwen-plus",
-    "qwen-max",
-    "qwen-vl-max"
+    "qwen4-max",
+    "qwen3.7-plus",
+    "qwen3.8-flash"
   ],
-  "docsUrl": "https://bailian.console.aliyun.com/"
+  "docsUrl": "https://bailian.console.aliyun.com/",
+  "retiredModelIds": [
+    "qwen-max",
+    "qwen-plus",
+    "qwen-turbo",
+    "qwen-vl-max"
+  ]
 }

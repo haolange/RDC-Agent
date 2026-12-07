@@ -1,8 +1,11 @@
+import fs from 'fs';
 import path from 'path';
+import { isDeepStrictEqual } from 'node:util';
+import { deepFreeze } from '@shared/utils/deepFreeze';
 import { errorCodeOf } from '@shared/errors/appError';
 import { appPathService } from '../../runtime/AppPathService';
 import { ProviderConnectionError } from '../provider-auth/providerConnectionErrors';
-import { parseJsonWith, readValidatedSync, writeFileAtomicSync } from '../../runtime/atomicFile';
+import { parseJsonWith, readValidatedSync, writeFileAtomicLatest } from '../../runtime/atomicFile';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { CatalogProjectionClock } from './CatalogProjectionClock';
 import { cloneJson, enforceDiscoveryAdmission, mergeEffectiveCatalog, revisionFor } from './effectiveCatalogMerge';
@@ -88,6 +91,48 @@ interface RefreshBackoffState {
   lastFailedAtMs: number;
 }
 
+/** What a snapshot was built from besides its request; a snapshot is reused only while all of it is unchanged. */
+interface SnapshotInputs {
+  discovery: CatalogLayerContribution | undefined;
+  entitlement: CatalogLayerContribution | undefined;
+  observed: CatalogLayerContribution[] | undefined;
+  lastError: { message: string; authenticationRejected: boolean } | undefined;
+  refreshing: boolean;
+  quotaVersion: number;
+  generation: string | undefined;
+  normalizer: DiscoveryLayerNormalizer | undefined;
+}
+
+interface CachedSnapshot {
+  inputs: SnapshotInputs;
+  /** The first expiry the snapshot read (discovery, observed evidence, transient quota); it is rebuilt from then on. */
+  validUntilMs: number;
+  snapshot: EffectiveCatalogSnapshot;
+}
+
+function sameInputs(left: SnapshotInputs, right: SnapshotInputs): boolean {
+  return (
+    left.discovery === right.discovery &&
+    left.entitlement === right.entitlement &&
+    left.observed === right.observed &&
+    left.lastError === right.lastError &&
+    left.refreshing === right.refreshing &&
+    left.quotaVersion === right.quotaVersion &&
+    left.generation === right.generation &&
+    left.normalizer === right.normalizer
+  );
+}
+
+/** The earliest of the given expiry times still ahead of now; infinity when none is. */
+function firstExpiryAfter(nowMs: number, expiries: readonly (string | undefined)[]): number {
+  let first = Number.POSITIVE_INFINITY;
+  for (const expiry of expiries) {
+    const ms = expiry ? Date.parse(expiry) : Number.NaN;
+    if (ms > nowMs && ms < first) first = ms;
+  }
+  return first;
+}
+
 const REFRESH_BACKOFF_BASE_MS = 30_000;
 const REFRESH_BACKOFF_MAX_MS = 10 * 60_000;
 
@@ -103,11 +148,18 @@ export class EffectiveCatalogService {
   private readonly lastEmitFingerprints = new Map<string, string>();
   private readonly transientQuota = new Map<string, TransientQuotaEntry>();
   private readonly latestRequests = new Map<string, EffectiveCatalogRequest>();
+  /**
+   * Snapshots by request object: the resolver hands out one frozen request per provider configuration, so a turn's
+   * repeated resolutions reuse one snapshot instead of merging the catalog again.
+   */
+  private readonly snapshots = new WeakMap<EffectiveCatalogRequest, CachedSnapshot>();
+  private quotaVersion = 0;
   private readonly projectionClock = new CatalogProjectionClock();
   private discoveryLoaderResolver?: DiscoveryLoaderResolver;
   private discoveryLayerNormalizer?: DiscoveryLayerNormalizer;
   private configurationIsCurrent: (request: EffectiveCatalogRequest) => boolean = () => true;
   private stateNeedsRewrite = false;
+  private stateDirectoryReady = false;
 
   constructor(options: EffectiveCatalogServiceOptions = {}) {
     this.statePath =
@@ -191,18 +243,55 @@ export class EffectiveCatalogService {
     return this.refreshes.get(key) ?? null;
   }
 
+  /** Requests are not changed once passed in: the same object, still bound, is the same configuration. */
   private bindRequest(key: string, request: EffectiveCatalogRequest): string {
+    const bound = this.projectionClock.generation(key);
+    if (bound !== undefined && this.latestRequests.get(key) === request) return bound;
     const { generation, changed } = this.projectionClock.bind(key, request);
     if (changed) {
       this.refreshes.delete(key);
       this.clearKeyRefreshState(key);
     }
-    this.latestRequests.set(key, cloneJson(request));
+    this.latestRequests.set(key, request);
     return generation;
   }
 
+  private snapshotInputs(key: string, request: EffectiveCatalogRequest): SnapshotInputs {
+    return {
+      discovery: this.state.discoveries[key],
+      entitlement: this.state.entitlements[key],
+      observed: this.state.observed[evidenceKey(request.providerId, request.accountId)],
+      lastError: this.lastErrors.get(key),
+      refreshing: this.refreshes.has(key),
+      quotaVersion: this.quotaVersion,
+      generation: this.projectionClock.generation(key),
+      normalizer: this.discoveryLayerNormalizer,
+    };
+  }
+
+  /** The snapshot for a request; reused while nothing it was built from changed and none of its expiries passed. */
   private createSnapshot(request: EffectiveCatalogRequest): EffectiveCatalogSnapshot {
     const key = cacheKey(request.providerId, request.accountId, request.protocol);
+    const inputs = this.snapshotInputs(key, request);
+    const cached = this.snapshots.get(request);
+    if (
+      cached &&
+      sameInputs(cached.inputs, inputs) &&
+      this.now().getTime() < cached.validUntilMs &&
+      cached.snapshot.projectionVersion === this.projectionClock.version(key)
+    ) {
+      return cached.snapshot;
+    }
+    const built = this.buildSnapshot(key, request);
+    // Building may drop lapsed transient quota; the inputs are read again so the entry matches what it read.
+    this.snapshots.set(request, { ...built, inputs: this.snapshotInputs(key, request) });
+    return built.snapshot;
+  }
+
+  private buildSnapshot(
+    key: string,
+    request: EffectiveCatalogRequest,
+  ): { snapshot: EffectiveCatalogSnapshot; validUntilMs: number } {
     const rawDiscovery = request.discovery ?? this.state.discoveries[key];
     const cachedDiscovery = rawDiscovery
       ? (this.discoveryLayerNormalizer?.(request, rawDiscovery) ?? rawDiscovery)
@@ -232,6 +321,7 @@ export class EffectiveCatalogService {
     };
     const mergedModels = mergeEffectiveCatalog(mergedRequest);
     const now = this.now();
+    const quotaExpiries: (string | undefined)[] = [];
     const models = mergedModels.map((model) => {
       if (this.lastErrors.get(key)?.authenticationRejected)
         return {
@@ -245,8 +335,10 @@ export class EffectiveCatalogService {
       const expiry = entry.quota.exhaustedUntil ? Date.parse(entry.quota.exhaustedUntil) : Number.POSITIVE_INFINITY;
       if (expiry <= now.getTime()) {
         this.transientQuota.delete(quotaKey);
+        this.quotaVersion += 1;
         return model;
       }
+      quotaExpiries.push(entry.quota.exhaustedUntil);
       return {
         ...model,
         quota: cloneJson(entry.quota),
@@ -292,7 +384,12 @@ export class EffectiveCatalogService {
       refreshing: this.refreshes.has(key),
       lastRefreshError: this.lastErrors.get(key)?.message,
     };
-    return snapshot;
+    const validUntilMs = firstExpiryAfter(nowMs, [
+      cachedDiscovery?.expiresAt,
+      ...persistedObserved.map((layer) => layer.expiresAt),
+      ...quotaExpiries,
+    ]);
+    return { snapshot: deepFreeze(snapshot), validUntilMs };
   }
 
   refreshDiscovery(request: EffectiveCatalogRequest, loader: DiscoveryLoader): Promise<EffectiveCatalogSnapshot> {
@@ -381,6 +478,20 @@ export class EffectiveCatalogService {
     ttlMs?: number,
   ): void {
     const key = evidenceKey(request.providerId, request.accountId);
+    const nowMs = this.now().getTime();
+    // Evidence that never lapses and says what is already recorded changes nothing; a turn repeating it writes nothing.
+    const recorded = this.state.observed[key]?.find(
+      (layer) => layer.protocol === request.protocol && layer.evidenceKey === evidenceId,
+    );
+    if (
+      !ttlMs &&
+      recorded &&
+      !recorded.expiresAt &&
+      recorded.detail === detail &&
+      isDeepStrictEqual(recorded.models, models)
+    ) {
+      return;
+    }
     const next: CatalogLayerContribution = {
       source: 'observed',
       observedAt: this.now().toISOString(),
@@ -390,7 +501,6 @@ export class EffectiveCatalogService {
       detail,
       models,
     };
-    const nowMs = this.now().getTime();
     this.state.observed[key] = [
       ...(this.state.observed[key] ?? []).filter(
         (layer) =>
@@ -413,6 +523,7 @@ export class EffectiveCatalogService {
       observedAt: this.now().toISOString(),
       protocol: request.protocol,
     });
+    this.quotaVersion += 1;
     this.emitLatestSnapshots(request);
   }
 
@@ -517,8 +628,13 @@ export class EffectiveCatalogService {
     }
   }
 
+  /** A cache, so a crash that loses the queued state costs one refresh; the directory is made by the first write. */
   private persistState(): void {
-    writeFileAtomicSync(this.statePath, JSON.stringify(this.state, null, 2));
+    if (!this.stateDirectoryReady) {
+      fs.mkdirSync(path.dirname(this.statePath), { recursive: true });
+      this.stateDirectoryReady = true;
+    }
+    writeFileAtomicLatest(this.statePath, JSON.stringify(this.state, null, 2));
   }
 }
 

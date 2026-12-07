@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppError } from '@shared/errors/appError';
+import { writeFileAtomicLatest } from '../../runtime/atomicFile';
 import { stringifyYaml } from '../../runtime/yaml';
 import { StorageSchemaError } from '../../runtime/storedDocument';
 import { PersistedRunRecordSchema } from './runRecord/runRecordSchema';
@@ -23,7 +24,8 @@ export function writeRunFiles(io: StorageIo, runPath: string, run: PersistedRunR
   }
   io.ensureDir(runPath);
   io.writeUtf8Atomic(path.join(runPath, 'run.json'), `${JSON.stringify(parsed.data, null, 2)}\n`);
-  io.writeUtf8Atomic(path.join(runPath, 'run.yaml'), stringifyYaml(parsed.data));
+  // The readable copy; run.json is the record, so a crash that loses the queued copy loses nothing.
+  writeFileAtomicLatest(path.join(runPath, 'run.yaml'), stringifyYaml(parsed.data));
 }
 
 export function readPersistedRun(

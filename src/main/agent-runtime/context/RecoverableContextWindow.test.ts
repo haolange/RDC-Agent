@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import { COMPACTION_RETAIN_TAIL_RATIO, RecoverableContextWindow } from './RecoverableContextWindow';
 import type { AgentMessage, AssistantMessage, ToolResultMessage, UserMessage } from '../core/types';
+
+vi.mock('../../runtime/ScopedResourceResolver', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../runtime/ScopedResourceResolver')>();
+  return { ...actual, hashScopedResource: vi.fn(actual.hashScopedResource) };
+});
 
 const user = (content: string): UserMessage => ({ role: 'user', content, timestamp: 1 });
 const assistant = (text: string): AssistantMessage => ({
@@ -62,6 +68,21 @@ describe('recoverable model window', () => {
     expect(s.generate).toHaveBeenCalledTimes(1);
     expect(next.messages).toEqual([...first.messages, assistant('new progress')]);
     expect(next.summary).toBeUndefined();
+  });
+  it('matches the installed window by its message objects, hashing the history only when they changed', async () => {
+    const s = setup();
+    const messages = history();
+    await s.window.prepare(messages);
+    const hash = vi.mocked(hashScopedResource);
+    hash.mockClear();
+    const next = await s.window.prepare([...messages, assistant('new progress')]);
+    expect(hash).not.toHaveBeenCalled();
+
+    // The same history read back from disk holds other objects: it is hashed once and still matches.
+    const reread = await s.window.prepare([...structuredClone(messages), assistant('new progress')]);
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(reread.messages).toEqual(next.messages);
+    expect(s.generate).toHaveBeenCalledTimes(1);
   });
   it('pins the initial user requirement throughout an uninterrupted long tool run', async () => {
     const s = setup();

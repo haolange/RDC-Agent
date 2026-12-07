@@ -25,21 +25,17 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "c4dcce12b4067ce90568ef1a"
+    "ref": "f5bdd33040593b138cfb8477"
    },
    {
-    "ref": "c4dcce12b4067ce90568ef1a"
-   }
-  ],
-  "settings:getProviderCatalog": [
-   {
-    "ref": "940d6477c7fd25814c9e78e0"
+    "ref": "f5bdd33040593b138cfb8477"
    }
   ],
   "app:getMeta": [
    {
+    "argsKey": "[]",
     "result": {
-     "version": "0.6.0-rc.8",
+     "version": "0.6.0-rc.12",
      "productName": "rdc-agent",
      "systemTheme": "light",
      "previousInstance": null
@@ -48,11 +44,12 @@
   ],
   "runtimeLog:list": [
    {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-16791947102f-1795711185916",
-       "timestamp": 1795711185916,
+       "id": "rlog-ac6e29ae5a0a-1796658687281",
+       "timestamp": 1796658687281,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -66,8 +63,8 @@
        }
       },
       {
-       "id": "rlog-fffec7e3127d-1795711185976",
-       "timestamp": 1795711185976,
+       "id": "rlog-8fcb786d3846-1796658687318",
+       "timestamp": 1796658687318,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -79,8 +76,8 @@
        "raw": null
       },
       {
-       "id": "rlog-e305383e4ee4-1795711185976",
-       "timestamp": 1795711185976,
+       "id": "rlog-a84a5cb7d7d8-1796658687319",
+       "timestamp": 1796658687319,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -92,8 +89,8 @@
        "raw": null
       },
       {
-       "id": "rlog-11be8d99a9bd-1795711185994",
-       "timestamp": 1795711185994,
+       "id": "rlog-be3e2bd2fda3-1796658687334",
+       "timestamp": 1796658687334,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -113,6 +110,7 @@
   ],
   "runtime:getPermissionState": [
    {
+    "argsKey": "[]",
     "result": {
      "mode": "default",
      "revision": 1
@@ -121,6 +119,7 @@
   ],
   "device:list": [
    {
+    "argsKey": "[]",
     "result": {
      "revision": 0,
      "devices": [
@@ -138,8 +137,14 @@
     }
    }
   ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "d8b29db22a53fa1f45be7cc1"
+   }
+  ],
   "project:list": [
    {
+    "argsKey": "[]",
     "result": {
      "projects": []
     }
@@ -147,6 +152,7 @@
   ],
   "app:getCrashFiles": [
    {
+    "argsKey": "[]",
     "result": {
      "count": 0,
      "bytes": 0
@@ -155,7 +161,15 @@
   ],
   "rdc-runtime:overview": [
    {
-    "ref": "fa3f30e8ba6a47bf34aa4e64"
+    "ref": "a5e2fe95430f626e0c85a6f0"
+   }
+  ],
+  "app:getRequestSnapshotUsage": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "bytes": 0
+    }
    }
   ]
  }

@@ -23,6 +23,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:groq:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://console.groq.com/docs/models ; https://console.groq.com/docs/deprecations ; https://console.groq.com/docs/model/qwen/qwen3.8-27b ; https://console.groq.com/docs/vision",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "groq"
+    },
+    {
       "id": "rdc-agent:groq:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "provider-registry-v4",
@@ -103,8 +111,8 @@
   },
   "models": [
     {
-      "modelId": "llama-3.3-70b-versatile",
-      "label": "llama-3.3-70b-versatile",
+      "modelId": "qwen/qwen3.8-27b",
+      "label": "Qwen3.8 27B",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -112,6 +120,7 @@
           "id": "default",
           "label": "Default",
           "maxPromptTokens": 131072,
+          "maxOutputTokens": 16384,
           "activation": {
             "kind": "implicit"
           },
@@ -123,7 +132,7 @@
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "supported"
@@ -143,65 +152,8 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:groq:0"
-    },
-    {
-      "modelId": "openai/gpt-oss-120b",
-      "label": "openai/gpt-oss-120b",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 131072,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted",
-          "maxOutputTokens": 65536
-        }
-      ],
-      "defaultBudgetTokens": 131072,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "unsupported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.groq.com/openai/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
           "kind": "levels",
@@ -223,210 +175,21 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:groq:0",
+      "factSourceId": "provider-docs:groq:2026-12-07",
       "fieldFactSourceIds": {
-        "controls.reasoning": "provider-docs:groq-reasoning:2026-10-25"
-      }
-    },
-    {
-      "modelId": "meta-llama/llama-4-scout-17b-16e-instruct",
-      "label": "meta-llama/llama-4-scout-17b-16e-instruct",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 131072,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 131072,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.groq.com/openai/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:groq:0",
-      "fieldFactSourceIds": {
-        "availability": "provider-docs:groq:enterprise-retention-2026-09-22",
-        "presencePolicy": "provider-docs:groq:enterprise-retention-2026-09-22"
-      }
-    },
-    {
-      "modelId": "qwen/qwen3-32b",
-      "label": "qwen/qwen3-32b",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 131072,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 131072,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "unsupported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.groq.com/openai/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:groq:0",
-      "fieldFactSourceIds": {
-        "availability": "provider-docs:groq:enterprise-retention-2026-09-22",
-        "presencePolicy": "provider-docs:groq:enterprise-retention-2026-09-22"
-      }
-    },
-    {
-      "modelId": "openai/gpt-oss-20b",
-      "label": "GPT OSS 20B",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 131072,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted",
-          "maxOutputTokens": 65536
-        }
-      ],
-      "defaultBudgetTokens": 131072,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "unsupported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.groq.com/openai/v1",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": false,
-          "levels": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "defaultSelection": "medium",
-          "wireProfile": {
-            "kind": "openai-compatible",
-            "on": "medium",
-            "levels": {
-              "low": "low",
-              "medium": "medium",
-              "high": "high"
-            }
-          }
-        }
-      },
-      "factSourceId": "provider-docs:groq-current:2026-10-25",
-      "cost": {
-        "input": 0.075,
-        "output": 0.3
-      },
-      "fieldFactSourceIds": {
-        "controls.reasoning": "provider-docs:groq-reasoning:2026-10-25"
+        "toolCalling": "provider-docs:groq:2026-12-07",
+        "visionInput": "provider-docs:groq:2026-12-07"
       }
     }
   ],
   "protocolOverrides": [],
   "recommendedModels": [
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b"
+    "qwen/qwen3.8-27b"
   ],
-  "docsUrl": "https://console.groq.com/keys"
+  "docsUrl": "https://console.groq.com/keys",
+  "retiredModelIds": [
+    "llama-3.3-70b-versatile",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "qwen/qwen3-32b"
+  ]
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { KNOWLEDGE_OPERATION_PHASES } from '../types/knowledgeOperation';
 import { ProjectInputRecordSchema, RunContextUsageSummarySchema } from '../types/session';
+import { DelegationTraceHeaderSchema } from '../types/delegationTrace';
 import type { RendererEventChannel } from './channels';
 import type { AgentEvent, AgentEventType } from '../types/agentRuntime';
 import type { SessionTracePresentation } from '../types/trace';
@@ -232,6 +233,7 @@ export const RENDERER_EVENT_PAYLOAD = {
     sessionId: z.string(),
     parentToolCallId: z.string(),
     revision: z.number(),
+    header: DelegationTraceHeaderSchema,
   }),
   'session:recordChanged': SessionRecordSnapshotSchema,
   'workflow:runStatusChanged': RunStatusChangedSchema,

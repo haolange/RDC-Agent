@@ -121,3 +121,9 @@ export class TokenizerService {
     return 0;
   }
 }
+
+/**
+ * The thread's one counter. Every caller on a thread shares its cache, so a history counted for the turn is not counted
+ * again for the context report; the turn-preparation worker has its own, being another thread.
+ */
+export const tokenizerService = new TokenizerService();

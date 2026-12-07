@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { isSubagentScopeId } from '@shared/utils/executionScope';
+import { writeFileAtomicLatest } from '../../runtime/atomicFile';
 import { appendJsonl, assertNoJsonlDiagnostics, readJsonl } from '../../runtime/jsonl';
 import {
   SessionContextTurnEntrySchema,
@@ -62,7 +63,9 @@ export class SessionContextStore {
     if (!statePath) {
       throw new Error(`Session not found for shell state: ${sessionId}`);
     }
-    this.host.io.writeJsonAtomic(statePath, toSessionShellStateManifest({ cwd }));
+    // Every shell call records its working directory: a crash loses at most the last one, and the next call starts
+    // from the project root or the directory recorded before it.
+    writeFileAtomicLatest(statePath, JSON.stringify(toSessionShellStateManifest({ cwd }), null, 2));
   }
 
   writeSessionContextJournal(sessionId: string, entries: SessionContextTurnEntry[]): void {

@@ -24,6 +24,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:glm-cn-coding-plan:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.bigmodel.cn/cn/coding-plan/overview.md",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "glm-cn-coding-plan"
+    },
+    {
       "id": "rdc-agent:glm-cn-coding-plan:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "provider-registry-v4",
@@ -141,107 +149,6 @@
   },
   "models": [
     {
-      "modelId": "glm-5.3",
-      "label": "glm-5.3",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 0,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "unknown"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "AnthropicMessages",
-        "baseUrl": "https://open.bigmodel.cn/api/anthropic/v1",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "AnthropicMessages",
-          "route": {
-            "protocol": "AnthropicMessages",
-            "baseUrl": "https://open.bigmodel.cn/api/anthropic/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "zhipu-ai",
-          "protocolOwner": "anthropic"
-        },
-        {
-          "id": "OpenAICompatibleChatCompletions",
-          "route": {
-            "protocol": "OpenAICompatibleChatCompletions",
-            "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "zhipu-ai",
-          "protocolOwner": "openai"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unknown",
-          "defaultValue": false
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": false,
-          "levels": [
-            "low",
-            "high",
-            "max"
-          ],
-          "defaultSelection": "max",
-          "defaultState": "known",
-          "wireProfile": {
-            "kind": "anthropic",
-            "on": "max",
-            "levels": {
-              "low": "low",
-              "high": "high",
-              "max": "max"
-            },
-            "onMode": "enabled"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:glm-cn-coding-plan:0",
-      "fieldFactSourceIds": {
-        "modelId": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "controls.reasoning": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "contextTiers": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "defaultBudgetTokens": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "visionInput": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "structuredOutput": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "controls.maxContext": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "toolCalling": "provider-docs:glm-cn-coding-plan:models-2026-09-22"
-      }
-    },
-    {
       "modelId": "glm-5.3-flash",
       "label": "glm-5.3-flash",
       "aliases": [],
@@ -261,7 +168,7 @@
         "state": "supported"
       },
       "visionInput": {
-        "state": "unknown"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "unknown"
@@ -336,10 +243,107 @@
         "controls.reasoning": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
         "contextTiers": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
         "defaultBudgetTokens": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "visionInput": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
+        "visionInput": "provider-docs:glm-cn-coding-plan:2026-12-07",
         "structuredOutput": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
         "controls.maxContext": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
-        "toolCalling": "provider-docs:glm-cn-coding-plan:models-2026-09-22"
+        "toolCalling": "provider-docs:glm-cn-coding-plan:2026-12-07"
+      }
+    },
+    {
+      "modelId": "glm-5.4",
+      "label": "GLM-5.4",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1000000,
+          "maxOutputTokens": 128000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "AnthropicMessages",
+        "baseUrl": "https://open.bigmodel.cn/api/anthropic/v1",
+        "source": "catalog"
+      },
+      "routeOptions": [
+        {
+          "id": "AnthropicMessages",
+          "route": {
+            "protocol": "AnthropicMessages",
+            "baseUrl": "https://open.bigmodel.cn/api/anthropic/v1",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "zhipu-ai",
+          "protocolOwner": "anthropic"
+        },
+        {
+          "id": "OpenAICompatibleChatCompletions",
+          "route": {
+            "protocol": "OpenAICompatibleChatCompletions",
+            "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "zhipu-ai",
+          "protocolOwner": "openai"
+        }
+      ],
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "defaultSelection": "max",
+          "defaultState": "known",
+          "wireProfile": {
+            "kind": "anthropic",
+            "on": "max",
+            "levels": {
+              "low": "low",
+              "high": "high",
+              "max": "max"
+            },
+            "onMode": "enabled"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:glm-cn-coding-plan:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:glm-cn-coding-plan:2026-12-07",
+        "visionInput": "provider-docs:glm-cn-coding-plan:2026-12-07"
       }
     }
   ],
@@ -406,7 +410,7 @@
     }
   ],
   "recommendedModels": [
-    "glm-5.3",
+    "glm-5.4",
     "glm-5.3-flash"
   ],
   "docsUrl": "https://open.bigmodel.cn/"

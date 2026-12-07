@@ -13,6 +13,11 @@ interface ActiveStep {
   raw: Record<string, unknown>;
   summary: Record<string, unknown>[];
   signature?: string;
+  /**
+   * Arguments a function call started with as a value (gemini-4-hydrogen sends `{}`). They are its arguments only
+   * when no `arguments_delta` follows: streamed argument text replaces them rather than continuing them.
+   */
+  startArguments?: string;
 }
 
 export class GoogleInteractionsStepState {
@@ -63,12 +68,8 @@ export class GoogleInteractionsStepState {
       this.sawToolCall = true;
       this.builder.startToolCall(ref, stringValue(step.id), stringValue(step.name));
       const initialArguments = step.arguments;
-      if (initialArguments !== undefined) {
-        this.builder.appendToolCallArgs(
-          ref,
-          typeof initialArguments === 'string' ? initialArguments : JSON.stringify(initialArguments),
-        );
-      }
+      if (typeof initialArguments === 'string') this.builder.appendToolCallArgs(ref, initialArguments);
+      else if (initialArguments !== undefined) active.startArguments = JSON.stringify(initialArguments);
     } else {
       const continuation = this.thoughtArtifact(active);
       const summaryText = active.summary.map((item) => stringValue(item.text)).join('');
@@ -101,6 +102,7 @@ export class GoogleInteractionsStepState {
     if (type === 'text' && active.type === 'model_output') {
       this.builder.appendText(active.ref, stringValue(delta.text));
     } else if (type === 'arguments_delta' && active.type === 'function_call') {
+      active.startArguments = undefined;
       this.builder.appendToolCallArgs(active.ref, stringValue(delta.arguments));
     } else if (type === 'thought_summary' && active.type === 'thought') {
       const content = recordValue(delta.content);
@@ -132,8 +134,10 @@ export class GoogleInteractionsStepState {
       throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions emitted step.stop before step.start.');
     }
     if (active.type === 'model_output') this.builder.endText(active.ref);
-    else if (active.type === 'function_call') this.builder.endToolCall(active.ref);
-    else {
+    else if (active.type === 'function_call') {
+      if (active.startArguments !== undefined) this.builder.appendToolCallArgs(active.ref, active.startArguments);
+      this.builder.endToolCall(active.ref);
+    } else {
       if (!active.signature) {
         throw new ProviderHttpError(
           PROVIDER_API,

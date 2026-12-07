@@ -153,19 +153,21 @@ Agent preparing 与 active turn 使用独立锁 owner，准备转入运行时不
 
 Capture 的人工与 Agent 控制共用同一当前回放状态、图片、原生事件列表与控件，不按控制者选择图片来源，不提供独立历史滑条。interactionLock 仅决定人工操作可用性，不卸载控件；Agent 观察成功时 requestedEventId 同步该次 appliedEventId，失败时不保留旧 requested/image 归属。图片刷新包含 image.updatedAt，避免同 EID replacement 留旧图；迟到图片与状态仍按 scope/generation/revision 隔离。既有操作证据保留在主进程存档，不向 renderer 暴露第二套图片镜像。
 
-子代理卡片由父消息中的 tool call 定位；会话拥有的委派日志独立增量持久化。
+子代理卡片由父消息中的 tool call 定位；会话拥有的委派日志独立增量持久化（`src/main/agent-runtime/workTrace/delegationTraceJournal.ts`）。
 
+- 持久化按流式节拍进行：同一 provider 块相邻、只追加的 delta 折叠到下一次持久化，两次之间不超过 600 ms；其余事件在当前事件突发处理完后持久化一次。每次持久化在一次写入中依次追加文本单元（新文本延续已存文本时只写新增字符）、变化的块骨架和一行头部。头部文件只在生命周期变化时写（开始、任务、路由、执行状态、终态、父回执），是日志末尾头部行的快捷方式。两次持久化之间崩溃最多丢失一个间隔的输出，读回已写入的前缀并按中断收束。
+- 运行中的记录从内存返回已持久化的状态，不读文件；其余记录按块异步读取日志（每 1 MB 让出一次事件循环），解析结果按记录缓存。
 - `conversation:getDelegationTrace` 的零页只返回头部，含子执行状态及后台 Task Execution 状态；两者含义不同。
-- 步骤页带稳定 ID、revision 和可见 `ConversationWorkBlock`；工作过程首次展开取最近 40 步，向前每页 40 步，运行中按 revision 合并。
+- 步骤页带稳定 ID、revision 和可见 `ConversationWorkBlock`；工作过程首次展开取最近 40 步，向前每页 40 步。展开后每次变更只读一次 `sinceRevision` 为上次读取 revision 的变化步骤，已加载的步骤原位替换、新步骤追加，以 transition 应用且不显示加载态；读取进行中到达的变更合并为其后的一次读取，收起期间的变更在再次展开时一次补读。历史收起时不读，头部取自变更事件。
 - `conversation:getDelegationContent` 校验当前 session、父调用、child session、execution ID 与 generation，再以 UTF-8 字节偏移分块读取结构化任务、实际发送载荷、final、父调用/回执或指定子工具回执；分页不得拆断字符。
-- `conversation:delegationChanged` 携带 session、父调用与 revision，仅刷新对应卡片；切换 session、取消及身份变化后的迟到结果不得进入当前视图。
+- `conversation:delegationChanged` 携带 session、父调用、revision 与当前头部，收起的卡片据头部更新而不必再读；运行中每秒最多两次，生命周期变化立即发出。仅刷新对应卡片；切换 session、取消及身份变化后的迟到结果不得进入当前视图。
 - 后台 Task 在父消息结束后仍可更新其记录，终态后迟到通知不得重新激活。
 
 Tasks 的任务定位仅通过 renderer 内部有类型的请求收集工作记录中的候选卡，由窗口化列表负责展开、滚动与聚焦；请求不提供任务状态，也不增加公共 IPC。历史 Task 卡保留事件发生时的列表，右栏仍读取最新 `taskProjection`。
 
 计划门与普通工具审批互斥投影，包括 delegated 请求。子计划的内容与决定绑定 child owner，parent 仅承载显示与回答入口。建议行 Agent 切换成功后，send:true直接发送显式载荷、send:false才预填；当前会话变化、Stop、请求失效或切换失败必须丢弃迟到结果，不覆盖其他会话草稿。
 
-委派记录使用显式结构契约；不符合当前契约的详细记录返回不可用。结构化任务与实际发送文本是不同正文种类，读取同受 session、父调用及子执行身份校验。终态先增量持久化收束后的内部步骤，再发布头部 revision；重启中断读出的步骤使用持久时间收束，迟到事件不得恢复运行。
+委派记录使用显式结构契约；不符合当前契约的详细记录返回不可用，此前整块格式的日志读时点名文件与行（`STORAGE_SCHEMA`），原件保留。卡片以错误行显示原因并可复制详情；损坏、格式不符或不属本调用这类 Integrity 失败重读无益，不提供重试。结构化任务与实际发送文本是不同正文种类，读取同受 session、父调用及子执行身份校验。终态先增量持久化收束后的内部步骤，再发布头部 revision；重启中断读出的步骤使用持久时间收束，迟到事件不得恢复运行。
 
 
 ## 调查制品摘要与完整列表

@@ -603,6 +603,11 @@ export class TurnCoordinator {
     return this.orphanedBySession.get(sessionKey) ?? null;
   }
 
+  /** Whether any turn may still make a request: an active one, or an orphan whose producers have not settled. */
+  hasLiveTurns(): boolean {
+    return this.activeBySession.size > 0 || [...this.orphanedBySession.values()].some((handle) => !handle.isSettled);
+  }
+
   /** Begin a turn for a session; aborts any previous active turn for that session. */
   beginTurn(input: BeginTurnInput): Promise<TurnHandle> {
     const begin = () => this.beginTurnNow(input);

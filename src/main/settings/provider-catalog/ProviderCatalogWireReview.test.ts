@@ -46,7 +46,7 @@ function wire(plan: RequestPlan): Record<string, unknown> {
 }
 
 describe('reviewed provider catalog request paths', () => {
-  for (const modelId of ['deepseek-flash', 'deepseek-v4-pro']) {
+  for (const modelId of ['deepseek-flash']) {
     for (const protocol of ['OpenAIResponses', 'OpenAICompatibleChatCompletions', 'AnthropicMessages'] as const) {
       it(`${modelId} preserves sampling and maps on/off through ${protocol}`, () => {
         const model = effective('deepseek', modelId, protocol);
@@ -68,7 +68,7 @@ describe('reviewed provider catalog request paths', () => {
             }
           }
         }
-        expect(model.visionInput.state).toBe(modelId === 'deepseek-flash' ? 'supported' : 'unsupported');
+        expect(model.visionInput.state).toBe('supported');
       });
     }
   }
@@ -201,9 +201,9 @@ describe('reviewed provider catalog request paths', () => {
   for (const surfaceId of ['glm-global-coding-plan']) {
     it(`${surfaceId} sends each exposed GLM effort and recommends executable identities`, () => {
       const surface = catalog.surfaces.get(surfaceId)!.surface;
-      expect(surface.recommendedModels).toEqual(['glm-5.3', 'glm-5.3-flash']);
+      expect(surface.recommendedModels).toEqual(['glm-5.4', 'glm-5.3-flash']);
       for (const level of ['low', 'high', 'max'] as const) {
-        const model = effective(surfaceId, 'glm-5.3');
+        const model = effective(surfaceId, 'glm-5.4');
         const result = planModelRequest({ model, controls: { reasoningLevel: level } });
         expect(result.ok).toBe(true);
         if (!result.ok) throw new Error(result.message);
@@ -213,16 +213,21 @@ describe('reviewed provider catalog request paths', () => {
   }
 
   it('fails closed for GLM CN while its context limit remains unverified', () => {
-    const model = effective('glm-cn-coding-plan', 'glm-5.3');
+    const model = effective('glm-cn-coding-plan', 'glm-5.3-flash');
     expect(model.defaultBudgetTokens).toBe(0);
-    expect(model.visionInput.state).toBe('unknown');
+    expect(model.visionInput.state).toBe('supported');
     expect(planModelRequest({ model }).ok).toBe(false);
   });
 
-  for (const surfaceId of ['minimax-cn', 'minimax-global', 'minimax-cn-coding-plan', 'minimax-global-coding-plan']) {
-    it(`${surfaceId} leaves unresolved M3 reasoning to the provider on both routes`, () => {
+  for (const [surfaceId, modelId] of [
+    ['minimax-cn', 'MiniMax-M3'],
+    ['minimax-global', 'MiniMax-M3'],
+    ['minimax-cn-coding-plan', 'MiniMax-M4'],
+    ['minimax-global-coding-plan', 'MiniMax-M4'],
+  ] as const) {
+    it(`${surfaceId} leaves unresolved ${modelId} reasoning to the provider on both routes`, () => {
       for (const protocol of ['AnthropicMessages', 'OpenAICompatibleChatCompletions'] as const) {
-        const result = planModelRequest({ model: effective(surfaceId, 'MiniMax-M3', protocol) });
+        const result = planModelRequest({ model: effective(surfaceId, modelId, protocol) });
         expect(result.ok).toBe(true);
         if (!result.ok) throw new Error(result.message);
         expect(result.plan.reasoningWire.selection).toBe('unknown');

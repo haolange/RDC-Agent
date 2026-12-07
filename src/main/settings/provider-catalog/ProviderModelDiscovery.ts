@@ -57,7 +57,7 @@ import {
 } from './DeclarativeCatalogDiscovery';
 import type { CatalogModelContribution } from './effectiveCatalogTypes';
 import type { ProviderSurfaceDefinition } from './providerCatalogTypes';
-import type { LlmProviderEntry, LlmProviderModel } from '@shared/types/settings';
+import type { LlmProviderCatalogOwnership, LlmProviderEntry, LlmProviderModel } from '@shared/types/settings';
 
 type ManifestProjectedCatalogParser = (payload: unknown, surface: ProviderSurfaceDefinition) => ParsedLiveCatalog;
 
@@ -264,6 +264,26 @@ async function validateAzureCandidateModels(
   }
   const validatedModels = toStaticModels(validModels);
   return managedModels.length > 0 ? mergeManagedModelAvailability(managedModels, validatedModels) : validatedModels;
+}
+
+/** The key goes in the header the Interactions adapter sends: one in the URL would outrank a key a gateway injects. */
+async function discoverGoogleAiStudioModels(
+  providerId: string,
+  apiKey: string,
+  baseUrl: string,
+  catalogOwnership: LlmProviderCatalogOwnership,
+  managedModels: LlmProviderModel[],
+): Promise<LlmProviderModel[]> {
+  const payload = await getJson(appendPath(baseUrl, '/models'), {
+    method: 'GET',
+    headers: { 'x-goog-api-key': apiKey },
+  });
+  const discoveredModels = requireModels(parseModelsPayload('google-ai-studio', payload));
+  return catalogOwnership !== 'user-managed'
+    ? mergeManagedModelAvailability(managedModels, discoveredModels, {
+        aliasesByModelId: buildManagedAliasIndex(providerId),
+      })
+    : discoveredModels;
 }
 
 export async function discoverProviderModels(
@@ -495,17 +515,8 @@ export async function discoverProviderModels(
     return { models: await validateAzureCandidateModels(apiKey, baseUrl, candidateModelIds, managedModels) };
   }
   if (strategy === 'google-ai-studio') {
-    const payload = await getJson(appendQueryParam(appendPath(baseUrl, '/models'), 'key', apiKey), {
-      method: 'GET',
-    });
-    const discoveredModels = requireModels(parseModelsPayload(strategy, payload));
     return {
-      models:
-        catalogOwnership !== 'user-managed'
-          ? mergeManagedModelAvailability(managedModels, discoveredModels, {
-              aliasesByModelId: buildManagedAliasIndex(provider.id),
-            })
-          : discoveredModels,
+      models: await discoverGoogleAiStudioModels(provider.id, apiKey, baseUrl, catalogOwnership, managedModels),
     };
   }
   const headers = createDiscoveryHeaders(provider, apiKey, connectionValues);

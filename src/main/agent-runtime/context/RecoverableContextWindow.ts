@@ -145,8 +145,29 @@ export class RecoverableContextWindow {
   private failedSource: string | undefined;
   private pending = false;
   private restoreChecked = false;
+  /**
+   * The history prefix last found to match the installed view's hash, message by message. History is not changed
+   * once appended, so a request whose prefix holds the same message objects matches without hashing it again.
+   */
+  private verifiedPrefix: { view: InstalledWindowSnapshot; messages: readonly AgentMessage[] } | undefined;
 
   constructor(private readonly options: RecoverableContextWindowOptions) {}
+
+  /** Whether the history begins with the messages the view was made from. */
+  private matchesView(view: InstalledWindowSnapshot, messages: readonly AgentMessage[]): boolean {
+    const verified = this.verifiedPrefix;
+    if (
+      verified?.view === view &&
+      messages.length >= view.count &&
+      verified.messages.every((message, index) => messages[index] === message)
+    ) {
+      return true;
+    }
+    const prefix = messages.slice(0, view.count);
+    if (hashScopedResource(prefix) !== view.hash) return false;
+    this.verifiedPrefix = { view, messages: prefix };
+    return true;
+  }
 
   private get tokenLimit(): number {
     return typeof this.options.tokenLimit === 'function' ? this.options.tokenLimit() : this.options.tokenLimit;
@@ -180,17 +201,12 @@ export class RecoverableContextWindow {
       this.restoreChecked = true;
       const restored = await this.options.restore?.(messages);
       signal?.throwIfAborted();
-      if (
-        restored &&
-        restored.count <= messages.length &&
-        hashScopedResource(messages.slice(0, restored.count)) === restored.hash
-      ) {
+      if (restored && restored.count <= messages.length && this.matchesView(restored, messages)) {
         this.installed = restored;
       }
     }
     const previous = this.installed;
-    const matchedPrevious =
-      previous && hashScopedResource(messages.slice(0, previous.count)) === previous.hash ? previous : undefined;
+    const matchedPrevious = previous && this.matchesView(previous, messages) ? previous : undefined;
     const window = matchedPrevious
       ? [...matchedPrevious.window, ...messages.slice(matchedPrevious.count)]
       : [...messages];
@@ -266,6 +282,7 @@ export class RecoverableContextWindow {
         await this.options.installed?.(message, checkpoint, installedView);
         signal?.throwIfAborted();
         this.installed = installedView;
+        this.verifiedPrefix = { view: installedView, messages: [...messages] };
         this.failedSource = undefined;
         await this.options.afterInstall?.(checkpoint, installedView, messages);
         onProgress?.({

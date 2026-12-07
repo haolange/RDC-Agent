@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushLatestWrites } from '../../runtime/atomicFile';
 import { ProviderConnectionError } from '../provider-auth/providerConnectionErrors';
 import type { DiscoveryLoader, EffectiveCatalogRequest } from './effectiveCatalogTypes';
 
@@ -593,6 +594,7 @@ describe('EffectiveCatalogService', () => {
       'utf8',
     );
     new EffectiveCatalogService({ statePath });
+    await flushLatestWrites();
     const persisted = JSON.parse(fs.readFileSync(statePath, 'utf8')) as {
       discoveries: Record<string, { models: Array<{ modelId: string }> }>;
     };
@@ -612,6 +614,7 @@ describe('EffectiveCatalogService', () => {
     });
     fs.writeFileSync(damagedPath, damaged, 'utf8');
     new EffectiveCatalogService({ statePath: damagedPath });
+    await flushLatestWrites();
     expect(JSON.parse(fs.readFileSync(damagedPath, 'utf8'))).toEqual({
       discoveries: {},
       entitlements: {},
@@ -919,6 +922,7 @@ describe('EffectiveCatalogService', () => {
         },
       ],
     }));
+    await flushLatestWrites();
     const persisted = JSON.parse(fs.readFileSync(statePath, 'utf8')) as {
       discoveries: Record<string, { catalogProjectionRevision?: string }>;
     };
@@ -1353,6 +1357,64 @@ describe('EffectiveCatalogService', () => {
     nowMs += 1000;
     await service.refreshDiscovery(request(), failingLoader);
     expect(failingLoader).toHaveBeenCalledTimes(2);
+  });
+
+  it('reuses the snapshot of one request object until evidence it was built from changes', async () => {
+    const { EffectiveCatalogService } = await import('./EffectiveCatalogService');
+    const service = new EffectiveCatalogService({ statePath, now: () => new Date('2026-08-23T00:00:00.000Z') });
+    const shared = request();
+    const first = service.getSnapshot(shared);
+    expect(service.getSnapshot(shared)).toBe(first);
+
+    service.recordObserved(
+      { providerId: 'provider-a', accountId: 'account-a', protocol: route.protocol },
+      'tool-calling:model-a:OpenAICompatibleChatCompletions',
+      [{ modelId: 'model-a', toolCalling: { state: 'unsupported', reason: 'rejected' } }],
+      'rejected',
+    );
+    const changed = service.getSnapshot(shared);
+    expect(changed).not.toBe(first);
+    expect(changed.models[0].toolCalling).toMatchObject({ state: 'unsupported', reason: 'rejected' });
+    expect(service.getSnapshot(shared)).toBe(changed);
+  });
+
+  it('rebuilds a reused snapshot once evidence it read lapses', async () => {
+    const { EffectiveCatalogService } = await import('./EffectiveCatalogService');
+    let nowMs = Date.parse('2026-07-13T00:00:00.000Z');
+    const service = new EffectiveCatalogService({ statePath, now: () => new Date(nowMs) });
+    const shared = request();
+    service.recordTransientQuota(
+      { providerId: 'provider-a', accountId: 'account-a', protocol: route.protocol },
+      'model-a',
+      { exhaustedUntil: '2026-07-13T00:01:00.000Z', note: 'HTTP 429' },
+    );
+    expect(service.getSnapshot(shared).models[0].quota).toMatchObject({ note: 'HTTP 429' });
+
+    nowMs += 61_000;
+    expect(service.getSnapshot(shared).models[0].quota).toBeUndefined();
+  });
+
+  it('writes nothing when a turn repeats evidence that never lapses', async () => {
+    const { EffectiveCatalogService } = await import('./EffectiveCatalogService');
+    let nowMs = Date.parse('2026-08-23T00:00:00.000Z');
+    const service = new EffectiveCatalogService({ statePath, now: () => new Date(nowMs) });
+    const recordToolCalling = () =>
+      service.recordObserved(
+        { providerId: 'provider-a', accountId: 'account-a', protocol: route.protocol },
+        'tool-calling:model-a:OpenAICompatibleChatCompletions',
+        [{ modelId: 'model-a', toolCalling: { state: 'supported' } }],
+        'Structured tool call completed through the active provider adapter.',
+      );
+    const recordedAt = () => fs.readFileSync(statePath, 'utf8').match(/"observedAt":\s*"([^"]+)"/)?.[1];
+
+    recordToolCalling();
+    await flushLatestWrites();
+    expect(recordedAt()).toBe('2026-08-23T00:00:00.000Z');
+
+    nowMs += 60_000;
+    recordToolCalling();
+    await flushLatestWrites();
+    expect(recordedAt()).toBe('2026-08-23T00:00:00.000Z');
   });
 
   it('deduplicates emit when snapshot fingerprint is unchanged', async () => {

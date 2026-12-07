@@ -21,6 +21,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:grok-account:tools-2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.grok.com/developers/models.md",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "grok-account"
+    },
+    {
       "id": "user-observation:grok-account:2026-07-14",
       "sourceKind": "rdc-agent",
       "sourceRevision": "RDC-Agent-Provider-Model-Catalog.md@2026-07-14",
@@ -200,7 +208,7 @@
         "state": "supported"
       },
       "visionInput": {
-        "state": "unknown"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "unknown"
@@ -237,7 +245,8 @@
       },
       "factSourceId": "user-observation:grok-account:2026-07-14",
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:grok-account:tools-2026-08-23"
+        "toolCalling": "provider-docs:grok-account:tools-2026-12-07",
+        "visionInput": "provider-docs:grok-account:tools-2026-12-07"
       }
     },
     {
@@ -262,7 +271,7 @@
         "state": "supported"
       },
       "visionInput": {
-        "state": "unknown"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "unknown"
@@ -300,7 +309,8 @@
       },
       "factSourceId": "runtime-observation:grok-account-fixed-reasoning:2026-08-01",
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:grok-account:tools-2026-08-23"
+        "toolCalling": "provider-docs:grok-account:tools-2026-12-07",
+        "visionInput": "provider-docs:grok-account:tools-2026-12-07"
       }
     },
     {
@@ -325,7 +335,7 @@
         "state": "supported"
       },
       "visionInput": {
-        "state": "unknown"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "unknown"
@@ -374,7 +384,8 @@
       },
       "factSourceId": "user-observation:grok-account:2026-07-14",
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:grok-account:tools-2026-08-23"
+        "toolCalling": "provider-docs:grok-account:tools-2026-12-07",
+        "visionInput": "provider-docs:grok-account:tools-2026-12-07"
       }
     },
     {
@@ -409,7 +420,7 @@
         "state": "supported"
       },
       "visionInput": {
-        "state": "unknown"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "unknown"
@@ -472,7 +483,8 @@
       ],
       "factSourceId": "user-observation:grok-account:2026-07-14",
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:grok-account:tools-2026-08-23"
+        "toolCalling": "provider-docs:grok-account:tools-2026-12-07",
+        "visionInput": "provider-docs:grok-account:tools-2026-12-07"
       }
     },
     {
@@ -603,9 +615,10 @@
       ],
       "factSourceId": "provider-docs:grok-4.7:2026-09-22",
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:grok-account:tools-2026-08-23",
+        "toolCalling": "provider-docs:grok-account:tools-2026-12-07",
         "contextTiers": "provider-docs:grok-build-subscription:2026-10-25",
-        "controls.maxContext": "provider-docs:grok-build-subscription:2026-10-25"
+        "controls.maxContext": "provider-docs:grok-build-subscription:2026-10-25",
+        "visionInput": "provider-docs:grok-account:tools-2026-12-07"
       },
       "liveProjection": {
         "context": {
@@ -695,8 +708,8 @@
       },
       "factSourceId": "user-observation:grok-account:2026-07-14",
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:grok-account:tools-2026-08-23",
-        "visionInput": "provider-docs:grok-4.6:2026-09-22",
+        "toolCalling": "provider-docs:grok-account:tools-2026-12-07",
+        "visionInput": "provider-docs:grok-account:tools-2026-12-07",
         "structuredOutput": "provider-docs:grok-4.6:2026-09-22",
         "contextTiers": "provider-docs:grok-build-subscription:2026-10-25",
         "controls.maxContext": "provider-docs:grok-build-subscription:2026-10-25"
@@ -802,8 +815,8 @@
       },
       "factSourceId": "user-observation:grok-account:2026-07-14",
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:grok-account:tools-2026-08-23",
-        "visionInput": "provider-docs:grok-account:grok45-capabilities-2026-09-23",
+        "toolCalling": "provider-docs:grok-account:tools-2026-12-07",
+        "visionInput": "provider-docs:grok-account:tools-2026-12-07",
         "structuredOutput": "provider-docs:grok-account:grok45-capabilities-2026-09-23",
         "contextTiers": "provider-docs:grok-build-subscription:2026-10-25",
         "controls.maxContext": "provider-docs:grok-build-subscription:2026-10-25"

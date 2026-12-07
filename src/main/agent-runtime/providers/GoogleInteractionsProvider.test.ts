@@ -238,6 +238,47 @@ describe('GoogleInteractionsProvider', () => {
     ]);
   });
 
+  /** The arguments of the one function call a stream of the given step frames ends with. */
+  async function toolCallArguments(callFrames: string[]): Promise<unknown> {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          [
+            'data: {"event_type":"interaction.created","interaction":{"id":"int_1"}}',
+            '',
+            ...callFrames.flatMap((frame) => [`data: ${frame}`, '']),
+            'data: {"event_type":"interaction.completed","interaction":{"status":"requires_action"}}',
+            '',
+          ].join('\n'),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    );
+    const message = await new GoogleInteractionsProvider({ apiKey: 'secret' })
+      .stream(model, { messages: [{ role: 'user', content: 'Weather?', timestamp: 1 }] }, { requestPlan: plan() })
+      .result();
+    const call = message.content.find((block) => block.type === 'toolCall');
+    return call?.type === 'toolCall' ? call.arguments : undefined;
+  }
+
+  it('takes streamed argument text over the placeholder value a function call starts with', async () => {
+    // gemini-4-hydrogen's wire: `arguments: {}` on step.start, then the whole JSON text as one delta.
+    const args = await toolCallArguments([
+      '{"event_type":"step.start","index":0,"step":{"id":"call_1","type":"function_call","name":"weather","arguments":{}}}',
+      '{"event_type":"step.delta","index":0,"delta":{"type":"arguments_delta","arguments":"{\\"city\\":\\"Paris\\"}"}}',
+      '{"event_type":"step.stop","index":0}',
+    ]);
+    expect(args).toEqual({ city: 'Paris' });
+  });
+
+  it('keeps the arguments a function call starts with when no argument text streams', async () => {
+    const args = await toolCallArguments([
+      '{"event_type":"step.start","index":0,"step":{"id":"call_1","type":"function_call","name":"weather","arguments":{"city":"Paris"}}}',
+      '{"event_type":"step.stop","index":0}',
+    ]);
+    expect(args).toEqual({ city: 'Paris' });
+  });
+
   it('fails closed when a thought step stops before its required signature', async () => {
     vi.stubGlobal(
       'fetch',

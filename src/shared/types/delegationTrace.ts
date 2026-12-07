@@ -1,3 +1,4 @@
+import { z, type ZodType } from 'zod';
 import type { ConversationWorkBlock } from './conversation';
 
 export interface DelegationTraceStep {
@@ -61,6 +62,69 @@ export interface DelegationTraceHeader {
   revision: number;
 }
 
+/**
+ * The stored head of a delegation record, also pushed with every change. A record in any other format fails this
+ * strict schema and is left as it is.
+ */
+export const DelegationTraceHeaderSchema: ZodType<DelegationTraceHeader> = z
+  .object({
+    sentPromptAvailable: z.boolean().optional(),
+    parentToolCallId: z.string(),
+    task: z.string(),
+    taskLength: z.number(),
+    taskAvailable: z.boolean(),
+    taskUnavailableReason: z.string().optional(),
+    invocationAvailable: z.boolean(),
+    profile: z.string(),
+    preparedRoute: z.object({ providerId: z.string(), modelId: z.string(), reasoningLevel: z.string() }).optional(),
+    mode: z.enum(['wait', 'background']),
+    executionId: z.string().optional(),
+    generation: z.number().optional(),
+    taskId: z.string().optional(),
+    childSessionId: z.string(),
+    status: z.enum(['running', 'complete', 'failed', 'cancelled', 'interrupted']),
+    executionStatus: z
+      .enum([
+        'queued',
+        'running',
+        'waiting',
+        'cancelling',
+        'completed',
+        'partial',
+        'blocked',
+        'failed',
+        'cancelled',
+        'interrupted',
+      ])
+      .optional(),
+    startedAt: z.number(),
+    updatedAt: z.number(),
+    completedAt: z.number().optional(),
+    finalPreview: z.string().optional(),
+    finalLength: z.number().optional(),
+    finalAvailable: z.boolean().optional(),
+    finalUnavailableReason: z.string().optional(),
+    error: z.string().optional(),
+    configurationError: z
+      .enum([
+        'MODEL_UNAVAILABLE',
+        'NO_USABLE_CONTEXT_TIER',
+        'PLAN_CONFLICT',
+        'CONSTRAINT_REJECTED',
+        'AGENT_PROFILE_UNAVAILABLE',
+        'MODEL_ROUTE_REQUIRED',
+        'DELEGATION_REASONING_UNSUPPORTED',
+      ])
+      .optional(),
+    parentReceiptPreview: z.string().optional(),
+    parentReceiptAvailable: z.boolean().optional(),
+    latestAction: z.string().optional(),
+    latestActionStatus: z.enum(['pending', 'running', 'complete', 'error', 'skipped', 'cancelled']).optional(),
+    total: z.number(),
+    revision: z.number(),
+  })
+  .strict();
+
 export interface DelegationTracePage {
   header: DelegationTraceHeader | null;
   steps: DelegationTraceStep[];
@@ -68,6 +132,16 @@ export interface DelegationTracePage {
   total: number;
   revision: number;
   error?: string;
+  /** For a record that cannot be read: the file and line, for 复制详情 only. */
+  errorDetail?: string;
+}
+
+/** Pushed after a delegation record changed: its new revision and head, so a collapsed card needs no read. */
+export interface DelegationTraceChange {
+  sessionId: string;
+  parentToolCallId: string;
+  revision: number;
+  header: DelegationTraceHeader;
 }
 
 export interface DelegationContentPage {

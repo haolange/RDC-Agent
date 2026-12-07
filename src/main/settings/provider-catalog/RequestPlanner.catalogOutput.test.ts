@@ -168,7 +168,7 @@ describe('catalog output planning', () => {
       {
         models: [
           {
-            slug: 'gpt-5.6-sol',
+            slug: 'gpt-5.6-luna',
             visibility: 'list',
             supported_in_api: true,
             context_window: 272_000,
@@ -199,9 +199,9 @@ describe('catalog output planning', () => {
     (input_modalities) => {
       const definition = compiledCatalog.surfaces
         .get('chatgpt-account')!
-        .surface.models.find((model) => model.modelId === 'gpt-5.6-sol')!;
+        .surface.models.find((model) => model.modelId === 'gpt-5.6-luna')!;
       const live = parseChatGptAccountCatalog(
-        { models: [{ slug: 'gpt-5.6-sol', visibility: 'list', supported_in_api: true, input_modalities }] },
+        { models: [{ slug: 'gpt-5.6-luna', visibility: 'list', supported_in_api: true, input_modalities }] },
         { models: [] },
       );
       const [model] = mergeModels({
@@ -222,7 +222,7 @@ describe('catalog output planning', () => {
       {
         models: [
           {
-            slug: 'gpt-5.6-sol',
+            slug: 'gpt-5.6-luna',
             visibility: 'list',
             supported_in_api: true,
             context_window: 272_000,
@@ -237,7 +237,7 @@ describe('catalog output planning', () => {
       baseUrl: 'https://chatgpt.com/backend-api/codex',
       catalog: [
         {
-          modelId: 'gpt-5.6-sol',
+          modelId: 'gpt-5.6-luna',
           availability: 'available',
           contextTiers: [
             {

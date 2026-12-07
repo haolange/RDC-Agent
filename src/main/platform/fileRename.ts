@@ -13,6 +13,13 @@ const TRANSIENT_WINDOWS_RENAME = new Set(['EBUSY', 'EPERM', 'EACCES']);
 const RENAME_ATTEMPTS = 5;
 const retryDelayMs = (attempt: number): number => 15 * (attempt + 1);
 
+/** What these primitives did since launch; read by the storage counters in the runtime domain. */
+const counts = { renameRetries: 0, directorySyncs: 0 };
+
+export function renameAndSyncCounts(): Readonly<typeof counts> {
+  return { ...counts };
+}
+
 function retryable(error: unknown, attempt: number, host: HostDescriptor): boolean {
   const code = (error as NodeJS.ErrnoException).code;
   return host.isWindows && code !== undefined && TRANSIENT_WINDOWS_RENAME.has(code) && attempt < RENAME_ATTEMPTS - 1;
@@ -30,19 +37,26 @@ export function renameWithRetrySync(
       return;
     } catch (error) {
       if (!retryable(error, attempt, host)) throw error;
+      counts.renameRetries += 1;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, retryDelayMs(attempt));
     }
   }
 }
 
-export async function renameWithRetry(source: string, target: string): Promise<void> {
-  const host = currentHost();
+/** The same retries without blocking: the main thread keeps running while it waits for the handle to close. */
+export async function renameWithRetry(
+  source: string,
+  target: string,
+  host: HostDescriptor = currentHost(),
+  rename: (source: string, target: string) => Promise<void> = fs.promises.rename,
+): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      await fs.promises.rename(source, target);
+      await rename(source, target);
       return;
     } catch (error) {
       if (!retryable(error, attempt, host)) throw error;
+      counts.renameRetries += 1;
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
     }
   }
@@ -53,6 +67,7 @@ export function syncDirectorySync(directory: string): void {
   const fd = fs.openSync(directory, 'r');
   try {
     fs.fsyncSync(fd);
+    counts.directorySyncs += 1;
   } finally {
     fs.closeSync(fd);
   }
@@ -63,6 +78,7 @@ export async function syncDirectory(directory: string): Promise<void> {
   const handle = await fs.promises.open(directory, 'r');
   try {
     await handle.sync();
+    counts.directorySyncs += 1;
   } finally {
     await handle.close();
   }

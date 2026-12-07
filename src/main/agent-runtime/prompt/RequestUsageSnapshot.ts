@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { childScopePrefix } from '@shared/utils/executionScope';
 import { AppError } from '@shared/errors/appError';
+import { BLOBS_DIRECTORY } from './requestSnapshotBlobs';
 
 export interface RequestUsageSnapshot {
   observedAt: number;
@@ -26,6 +27,7 @@ export function readRequestUsage(rootPath: string, scopeId: string): RequestUsag
     if (!scope.isDirectory()) throw new AppError('REQUEST_USAGE_SCOPE_NOT_DIRECTORY');
     const turns: RequestUsageSnapshot['scopes'][number]['turns'] = [];
     for (const turn of fs.readdirSync(path.join(rootPath, scope.name), { withFileTypes: true })) {
+      if (turn.name === BLOBS_DIRECTORY) continue;
       if (!turn.isDirectory()) {
         if (turn.isSymbolicLink()) throw new AppError('REQUEST_USAGE_TURN_LINK_DENIED');
         continue;

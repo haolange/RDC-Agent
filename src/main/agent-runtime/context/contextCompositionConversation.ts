@@ -101,69 +101,120 @@ function assistantDrafts(id: string, content: CompositionBlock[], countText: Cou
   });
 }
 
-/** A turn row: its messages in order, named by the start of the user message that opened it. */
-function newTurn(index: number, opening: string | undefined): CompositionDraft {
-  const firstLine = opening
-    ?.split('\n')
+/**
+ * One message as composition rows, counted once: a turn's requests resend its history, so a message's piece is kept
+ * by its content and placed again at each request. Row ids are relative to the message (`''`, `/b0`, `/i1`) until
+ * `composeConversation` places them.
+ */
+export type MessagePiece =
+  | { kind: 'summary' | 'request-tail'; draft: CompositionDraft }
+  | { kind: 'tool-images'; images: CompositionDraft[] }
+  | { kind: 'user'; turnName?: string; drafts: CompositionDraft[] }
+  | { kind: 'assistant'; drafts: CompositionDraft[] }
+  | { kind: 'tool-result'; draft: CompositionDraft };
+
+/** The first line of the user message that opens a turn, which names the turn. */
+function turnNameOf(text: string): string | undefined {
+  const firstLine = text
+    .split('\n')
     .find((line) => line.trim())
     ?.trim();
+  return firstLine ? firstLine.slice(0, TURN_NAME_CHARS) : undefined;
+}
+
+/**
+ * The compaction summary is marked by `derivedContext`, the request tail and the tool-image bridge by `hostOrigin`, so
+ * no message is classified by its text.
+ */
+export function messagePiece(message: CompositionMessage, countText: CountText): MessagePiece {
+  if (message.role === 'user' && message.derivedContext !== undefined) {
+    return { kind: 'summary', draft: textDraft('', 'summary', textOf(message.content), countText) };
+  }
+  if (message.role === 'user' && message.hostOrigin === 'request-tail') {
+    const draft = textDraft('', 'request-tail', textOf(message.content), countText);
+    return { kind: 'request-tail', draft: { ...draft, category: 'runtime_context' } };
+  }
+  if (message.role === 'user' && message.hostOrigin === 'tool-images') {
+    return { kind: 'tool-images', images: imagesOf(message.content).map((block, at) => imageDraft(`/i${at}`, block)) };
+  }
+  if (message.role === 'user') {
+    const text = textOf(message.content);
+    const images = imagesOf(message.content).map((block, at) => imageDraft(`/i${at}`, block));
+    const turnName = turnNameOf(text);
+    return {
+      kind: 'user',
+      ...(turnName ? { turnName } : {}),
+      drafts: [...(text ? [textDraft('', 'user-message', text, countText)] : []), ...images],
+    };
+  }
+  if (message.role === 'assistant')
+    return { kind: 'assistant', drafts: assistantDrafts('', message.content, countText) };
+  const offloaded = message.details?.artifactized === true ? message.details.bytes : undefined;
+  const images = imagesOf(message.content).map((block, at) => imageDraft(`/i${at}`, block));
+  return {
+    kind: 'tool-result',
+    draft: textDraft('', 'tool-result', textOf(message.content), countText, {
+      name: readableToolName(message.toolName),
+      ...(offloaded !== undefined ? { offloadedBytes: offloaded } : {}),
+      ...(images.length ? { children: images } : {}),
+    }),
+  };
+}
+
+/** A piece's row at its place in this request: a fresh row, so placing it never changes the kept piece. */
+function placed(draft: CompositionDraft, messageId: string): CompositionDraft {
+  return {
+    ...draft,
+    id: `${messageId}${draft.id}`,
+    ...(draft.children ? { children: draft.children.map((child) => placed(child, messageId)) } : {}),
+  };
+}
+
+/** A turn row: its messages in order, named by the start of the user message that opened it. */
+function newTurn(index: number, name: string | undefined): CompositionDraft {
   return {
     id: `conversation/turn${index}`,
     kind: 'turn',
     category: 'conversation',
     turn: index,
     own: 0,
-    ...(firstLine ? { name: firstLine.slice(0, TURN_NAME_CHARS) } : {}),
+    ...(name ? { name } : {}),
     children: [],
   };
 }
 
-/**
- * The request's messages as composition rows. A turn starts at each user message; the compaction summary is marked by
- * `derivedContext`, the request tail and the tool-image bridge by `hostOrigin`, so no message is classified by its
- * text. Bridged images join the tool result just before them.
- */
-export function composeConversation(messages: readonly CompositionMessage[], countText: CountText): ConversationDrafts {
+/** The request's messages as composition rows. A turn starts at each user message; bridged images join the tool result just before them. */
+export function composeConversation(pieces: readonly MessagePiece[]): ConversationDrafts {
   const items: CompositionDraft[] = [];
   const requestTail: CompositionDraft[] = [];
   let turn: CompositionDraft | null = null;
   let lastToolResult: CompositionDraft | null = null;
+  const turnCount = () => items.filter((item) => item.kind === 'turn').length;
   const currentTurn = (): CompositionDraft => {
     if (turn) return turn;
-    turn = newTurn(items.filter((item) => item.kind === 'turn').length + 1, undefined);
+    turn = newTurn(turnCount() + 1, undefined);
     items.push(turn);
     return turn;
   };
-  messages.forEach((message, index) => {
+  pieces.forEach((piece, index) => {
     const id = `conversation/m${index}`;
-    if (message.role === 'user' && message.derivedContext !== undefined) {
-      items.push(textDraft(id, 'summary', textOf(message.content), countText));
-    } else if (message.role === 'user' && message.hostOrigin === 'request-tail') {
-      requestTail.push({
-        ...textDraft(id, 'request-tail', textOf(message.content), countText),
-        category: 'runtime_context',
-      });
-    } else if (message.role === 'user' && message.hostOrigin === 'tool-images') {
-      const images = imagesOf(message.content).map((block, at) => imageDraft(`${id}/i${at}`, block));
+    if (piece.kind === 'summary') {
+      items.push(placed(piece.draft, id));
+    } else if (piece.kind === 'request-tail') {
+      requestTail.push(placed(piece.draft, id));
+    } else if (piece.kind === 'tool-images') {
+      const images = piece.images.map((image) => placed(image, id));
       if (lastToolResult) lastToolResult.children = [...(lastToolResult.children ?? []), ...images];
       else currentTurn().children!.push(...images);
-    } else if (message.role === 'user') {
-      const text = textOf(message.content);
-      turn = newTurn(items.filter((item) => item.kind === 'turn').length + 1, text);
+    } else if (piece.kind === 'user') {
+      turn = newTurn(turnCount() + 1, piece.turnName);
       lastToolResult = null;
       items.push(turn);
-      if (text) turn.children!.push(textDraft(id, 'user-message', text, countText));
-      turn.children!.push(...imagesOf(message.content).map((block, at) => imageDraft(`${id}/i${at}`, block)));
-    } else if (message.role === 'assistant') {
-      currentTurn().children!.push(...assistantDrafts(id, message.content, countText));
+      turn.children!.push(...piece.drafts.map((draft) => placed(draft, id)));
+    } else if (piece.kind === 'assistant') {
+      currentTurn().children!.push(...piece.drafts.map((draft) => placed(draft, id)));
     } else {
-      const offloaded = message.details?.artifactized === true ? message.details.bytes : undefined;
-      const images = imagesOf(message.content).map((block, at) => imageDraft(`${id}/i${at}`, block));
-      lastToolResult = textDraft(id, 'tool-result', textOf(message.content), countText, {
-        name: readableToolName(message.toolName),
-        ...(offloaded !== undefined ? { offloadedBytes: offloaded } : {}),
-        ...(images.length ? { children: images } : {}),
-      });
+      lastToolResult = placed(piece.draft, id);
       currentTurn().children!.push(lastToolResult);
     }
   });

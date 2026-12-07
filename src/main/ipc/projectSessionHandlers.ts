@@ -119,7 +119,7 @@ function projectChannels(context: WorkbenchIpcContext): IpcChannelTable {
           await rdcSessionService.clearOpenedCaptureForSession({ projectId, sessionId: session.sessionId });
         }),
       );
-      projectWorkspaceStore.removeProject(projectId);
+      await projectWorkspaceStore.removeProject(projectId);
       if (state.currentProjectId === projectId) {
         state.currentProjectId = null;
         state.currentSessionId = null;

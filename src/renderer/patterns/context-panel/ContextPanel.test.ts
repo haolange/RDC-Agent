@@ -276,6 +276,16 @@ it('opens a category from the overview onto its items, and going back returns fo
   expect(document.activeElement).toBe(legendRow('tools'));
 });
 
+it('says a request stored whole by an earlier version cannot be shown and where to clear it, not to retry', async () => {
+  data.getContextComposition.mockReset().mockRejectedValue(new Error('STORAGE_SCHEMA: 001-request-2.json'));
+  await render();
+  await press(indicator());
+  await press(legendRow('tools'));
+
+  expect(page().textContent).toContain('contextComposition.earlierFormat');
+  expect(page().textContent).not.toContain('app.error.loadFailed');
+});
+
 it('steps back with Escape: the expanded size first, then each page, then closes onto the usage indicator', async () => {
   await render();
   await press(indicator());

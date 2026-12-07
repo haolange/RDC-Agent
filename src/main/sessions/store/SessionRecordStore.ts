@@ -9,6 +9,8 @@ import {
   writeRunFiles as persistRunFiles,
 } from '../run/sessionRunPersistence';
 import { renameWithRetrySync } from '../../platform/fileRename';
+import { removeDirectoryAfterLatestWrites } from '../../runtime/atomicFile';
+import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { SessionRecordSchema, toSessionAttachmentManifest } from './storageSchema';
 import { reconcileProjectSessionTitles } from './sessionRecordReconcile';
 import { sessionRevisions } from './SessionRevisionRegistry';
@@ -68,6 +70,12 @@ function isSafeRunId(runId: string): boolean {
 export class SessionRecordStore {
   /** The project each session was last found under; see `findSessionLocation`. */
   private readonly sessionProjects = new Map<string, ProjectRecord>();
+  /**
+   * The sessions root of each project whose auto-generated titles were last found in order. Every write that can
+   * put them out of order (a session created, committed, removed or retitled) forgets the project, so a read of one
+   * session reads one file instead of every session of its project.
+   */
+  private readonly alignedTitles = new Map<string, string>();
 
   private links!: SessionRecordLinks;
   private readonly sideChannels: SessionSideChannel[] = [];
@@ -84,15 +92,15 @@ export class SessionRecordStore {
     this.sideChannels.push(channel);
   }
 
-  removeSession(sessionId: string): void {
+  /** The side channels stop their writers first, so nothing new is queued while the directory goes. */
+  async removeSession(sessionId: string): Promise<void> {
     const location = this.findSessionLocation(sessionId);
     if (!location) return;
 
     this.removeSessionSideChannels(sessionId);
+    this.alignedTitles.delete(location.project.projectId);
 
-    if (fs.existsSync(location.sessionPath)) {
-      fs.rmSync(location.sessionPath, { recursive: true, force: true });
-    }
+    await removeDirectoryAfterLatestWrites(location.sessionPath);
     this.sessionProjects.delete(sessionId);
     sessionRevisions.forget(sessionId);
 
@@ -121,12 +129,21 @@ export class SessionRecordStore {
   listSessions(projectId: string): SessionRecord[] {
     const project = this.host.projects.getProjectById(projectId);
     if (!project) return [];
-    return reconcileProjectSessionTitles(
-      this.host,
-      project,
-      (session, sessionPath) => this.normalizeSessionRecord(session, sessionPath),
-      (rewritten) => sessionRevisions.written(rewritten),
-    ).sort((a, b) => b.updatedAt - a.updatedAt);
+    return this.reconcileTitles(project).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  /** Every session of a project, with auto-generated titles renumbered in creation order. */
+  private reconcileTitles(project: ProjectRecord): SessionRecord[] {
+    const sessions = mainThreadHealth.track('sessions.reconcileTitles', () =>
+      reconcileProjectSessionTitles(
+        this.host,
+        project,
+        (session, sessionPath) => this.normalizeSessionRecord(session, sessionPath),
+        (rewritten) => sessionRevisions.written(rewritten),
+      ),
+    );
+    this.alignedTitles.set(project.projectId, this.host.projects.ensureProjectSessionsRoot(project));
+    return sessions;
   }
 
   createSession(projectId: string, title?: string, goal: string = ''): SessionRecord {
@@ -148,6 +165,7 @@ export class SessionRecordStore {
 
     const sessionPath = path.join(this.host.projects.ensureProjectSessionsRoot(project), session.sessionId);
     session.sessionPath = sessionPath;
+    this.alignedTitles.delete(projectId);
     this.host.io.ensureDir(sessionPath);
     this.host.io.ensureDir(path.join(sessionPath, 'attachments'));
     this.host.io.ensureDir(path.join(sessionPath, 'timeline'));
@@ -258,6 +276,16 @@ export class SessionRecordStore {
     history: ConversationMessage[],
     branchState: ConversationBranchState | null,
   ): SessionRecord {
+    return mainThreadHealth.track('sessions.commitStaged', () =>
+      this.commitStagedSessionFiles(commit, history, branchState),
+    );
+  }
+
+  private commitStagedSessionFiles(
+    commit: StagedConversationSessionCommit,
+    history: ConversationMessage[],
+    branchState: ConversationBranchState | null,
+  ): SessionRecord {
     if (!fs.existsSync(commit.stagingPath) || fs.existsSync(commit.finalPath)) {
       throw new Error('Staged conversation session is no longer commit-ready.');
     }
@@ -271,6 +299,7 @@ export class SessionRecordStore {
     if (branchState) {
       this.host.io.writeJsonAtomic(path.join(commit.stagingPath, 'conversation-branches.json'), branchState);
     }
+    this.alignedTitles.delete(commit.session.projectId);
     renameWithRetrySync(commit.stagingPath, commit.finalPath);
     this.host.projects.touchProject(commit.session.projectId, commit.session.sessionId, commit.session.updatedAt);
     this.host.projects.setCurrentProjectId(commit.session.projectId);
@@ -296,13 +325,11 @@ export class SessionRecordStore {
   readSessionRecord(sessionId: string): SessionRecord | null {
     const location = this.findSessionLocation(sessionId);
     if (!location) return null;
-    const sessions = reconcileProjectSessionTitles(
-      this.host,
-      location.project,
-      (session, sessionPath) => this.normalizeSessionRecord(session, sessionPath),
-      (rewritten) => sessionRevisions.written(rewritten),
-    );
-    return sessions.find((session) => session.sessionId === sessionId) ?? null;
+    if (this.alignedTitles.get(location.project.projectId) === path.dirname(location.sessionPath)) {
+      const session = this.host.io.readJson(path.join(location.sessionPath, 'session.json'), SessionRecordSchema);
+      return session ? this.normalizeSessionRecord(session, location.sessionPath) : null;
+    }
+    return this.reconcileTitles(location.project).find((session) => session.sessionId === sessionId) ?? null;
   }
 
   updateSession(sessionId: string, patch: Partial<SessionRecord>): SessionRecord | null {
@@ -321,6 +348,7 @@ export class SessionRecordStore {
       updatedAt: nowMs(),
     };
 
+    if (patch.title !== undefined) this.alignedTitles.delete(existing.projectId);
     this.host.io.writeJsonAtomic(path.join(location.sessionPath, 'session.json'), nextSession);
     this.host.projects.touchProject(existing.projectId, nextSession.sessionId, nextSession.updatedAt);
     sessionRevisions.written(nextSession);

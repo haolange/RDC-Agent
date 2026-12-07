@@ -575,6 +575,7 @@ const ERROR_REGISTRY = {
   RDC_WORKER_UNAVAILABLE: availability(RDC_OPERATION),
   REPLAY_STORE_BUSY: availability(),
   REQUEST_CANCELLED: availability(),
+  REQUEST_SNAPSHOTS_BUSY: availability(),
   SECRET_STORAGE_UNAVAILABLE: availability(),
   SHELL_UNAVAILABLE: availability(),
   SHUTTING_DOWN: availability(),

@@ -74,6 +74,22 @@ describe('work trace loop settlement and interaction ownership', () => {
     expect(finalizeTrace(trace, 'stopped').status).toBe('stopped');
   });
 
+  it('returns a block that is already settled as the same object', () => {
+    let trace = upsertRuntimeToolCall(undefined, { id: 'read', toolName: 'artifact_read', status: 'complete' });
+    trace = finish(trace, 'loop');
+    trace = upsertRuntimeToolCall(
+      trace,
+      { id: 'open', toolName: 'artifact_read', status: 'running' },
+      { loopId: 'next' },
+    );
+    const settled = finalizeTrace(trace, 'complete');
+    expect(settled.blocks[0]).toBe(trace.blocks[0]);
+    expect(settled.blocks.at(-1)).not.toBe(trace.blocks.at(-1));
+    expect(finalizeTrace(settled, 'complete').blocks.every((block, index) => block === settled.blocks[index])).toBe(
+      true,
+    );
+  });
+
   it('keeps the first settlement time and clears it on explicit streaming recovery', () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(100);
     try {

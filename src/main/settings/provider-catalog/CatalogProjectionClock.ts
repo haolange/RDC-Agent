@@ -40,6 +40,10 @@ export class CatalogProjectionClock {
   generation(key: string): string | undefined {
     return this.scopes.get(key)?.generation;
   }
+
+  version(key: string): number | undefined {
+    return this.scopes.get(key)?.version;
+  }
   invalidate(key: string): void {
     this.scopes.delete(key);
   }

@@ -1,170 +1,86 @@
 import fs from 'fs';
 import path from 'path';
-import { z, type ZodType } from 'zod';
 import { childScopePrefix } from '@shared/utils/executionScope';
 import { AppError } from '@shared/errors/appError';
-import {
-  ProviderCacheContractSchema,
-  ProviderReasoningContractSchema,
-} from '@shared/provider-catalog/modelManifestSchema';
+import { generateShortId } from '@shared/utils/id';
+import { renameWithRetrySync } from '../../platform/fileRename';
 import { parseJsonWith, readValidatedSync } from '../../runtime/atomicFile';
 import { appPathService } from '../../runtime/AppPathService';
+import { schemaValidationError } from '../../runtime/storedDocument';
+import { storageCounters } from '../../runtime/storageCounters';
 import { readRequestUsage } from './RequestUsageSnapshot';
-import type { RequestPlan } from '@shared/types/providerCapability';
-import type { PromptPlan, PromptSegment, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import { BLOBS_DIRECTORY, RequestSnapshotBlobs } from './requestSnapshotBlobs';
+import { encodePart } from './requestSnapshotParts';
+import {
+  CompletionSchema,
+  MailboxDeliveriesSchema,
+  PromptSegmentsSchema,
+  RequestManifestSchema,
+  type MailboxDeliveries,
+  type RequestManifest,
+  type StoredRequestManifest,
+} from './requestSnapshotSchema';
+import type { ZodType } from 'zod';
+import type { PromptPlan, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
 
 const safeSegment = (value: string): string => value.replace(/[^a-zA-Z0-9._-]/g, '-');
 
-type MailboxDeliveries = NonNullable<RequestEnvelopeSnapshot['mailboxDeliveries']>;
+/** Where `clear` moves the scopes it deletes; a clear that did not finish is finished by the next one. */
+const CLEARED_DIRECTORY = '.cleared';
 
-const PromptSegmentsSchema: ZodType<PromptSegment[]> = z.array(
-  z.object({
-    id: z.string(),
-    kind: z.enum([
-      'core-contract',
-      'agent-profile',
-      'scoped-instruction',
-      'preloaded-skill',
-      'skill-catalog',
-      'tool-capability',
-      'runtime-fact',
-      'plan-revision',
-      'delegation-capsule',
-    ]),
-    scope: z.enum(['builtin', 'user', 'project', 'runtime']),
-    sourcePath: z.string(),
-    sourceHash: z.string(),
-    precedence: z.number(),
-    content: z.string(),
-    stability: z.enum(['stable', 'volatile']),
-    tokenEstimate: z.number(),
-  }),
-);
+const completionPath = (manifestPath: string): string => manifestPath.replace(/\.json$/u, '.completion.meta');
 
-const MailboxDeliveriesSchema: ZodType<MailboxDeliveries> = z.array(
-  z.object({
-    executionId: z.string(),
-    generation: z.number(),
-    direction: z.enum(['to_parent', 'to_child']),
-    throughSequence: z.number(),
-    messageIds: z.array(z.string()),
-  }),
-);
-
-const UsageSchema = z.object({
-  inputTokens: z.number().optional(),
-  outputTokens: z.number().optional(),
-  reasoningTokens: z.number().optional(),
-  cacheReadTokens: z.number().optional(),
-  cacheWriteTokens: z.number().optional(),
-  cacheHitTokens: z.number().optional(),
-  cacheMissTokens: z.number().optional(),
-  estimated: z.boolean().optional(),
-});
-
-const ReasoningEventsSchema = z.object({
-  events: z.record(z.string(), z.number()),
-  summaryParts: z.array(
-    z.object({
-      itemKey: z.string(),
-      index: z.number(),
-      streamedChars: z.number(),
-      completedChars: z.number().optional(),
-      recovered: z.boolean(),
-    }),
-  ),
-});
-
-/** What a request's completion adds to its snapshot, stored beside it so the large snapshot is written once. */
-const CompletionSchema = z
-  .object({
-    completedAt: z.string(),
-    usage: UsageSchema.optional(),
-    reasoningEvents: ReasoningEventsSchema.optional(),
-  })
-  .strict();
+/** A stored request: its manifest, and its parts read on demand. */
+export interface StoredRequest {
+  manifest: StoredRequestManifest;
+  /** One of the request's parts, checked against its hash and validated with `schema`. */
+  part<T>(hash: string, schema: ZodType<T>): T;
+}
 
 /**
- * A stored request snapshot. The frozen RequestPlan was validated when the request was planned; on read it is checked
- * to be the object this store wrote, and every field the store and the inspector read is validated here.
+ * A manifest whose JSON is damaged is `STORAGE_CORRUPT`; one written in another format, such as a request stored
+ * whole, is `STORAGE_SCHEMA`, naming the file and leaving it as it is.
  */
-const RequestEnvelopeSnapshotSchema: ZodType<RequestEnvelopeSnapshot> = z
-  .object({
-    id: z.string(),
-    createdAt: z.string(),
-    reasoningEvents: ReasoningEventsSchema.optional(),
-    completedAt: z.string().optional(),
-    sessionId: z.string().optional(),
-    turnId: z.string().optional(),
-    callIndex: z.number(),
-    route: z.object({ providerId: z.string(), modelId: z.string(), protocol: z.string() }),
-    requestPlan: z.custom<RequestPlan>((value) => typeof value === 'object' && value !== null && !Array.isArray(value)),
-    promptPlan: z.object({
-      id: z.string(),
-      segments: PromptSegmentsSchema,
-      systemPrompt: z.string(),
-      totalTokenEstimate: z.number(),
-      stablePrefix: z.object({
-        fingerprint: z.string(),
-        segmentIds: z.array(z.string()),
-        sourceHashes: z.array(z.string()),
-        tokenEstimate: z.number(),
-        volatileSegmentIds: z.array(z.string()),
-      }),
-      diagnostics: z.array(
-        z.object({
-          code: z.string(),
-          severity: z.enum(['warning', 'error']),
-          message: z.string(),
-          sourcePath: z.string().optional(),
-        }),
-      ),
-    }),
-    messages: z.array(z.unknown()),
-    mailboxDeliveries: MailboxDeliveriesSchema.optional(),
-    tools: z.array(z.unknown()),
-    controls: z.record(z.string(), z.unknown()),
-    reasoning: ProviderReasoningContractSchema,
-    cache: z.object({
-      enabled: z.boolean(),
-      mode: ProviderCacheContractSchema.shape.mode,
-      keyCarrier: ProviderCacheContractSchema.shape.keyCarrier,
-      breakpointCarrier: ProviderCacheContractSchema.shape.breakpointCarrier,
-      ttl: ProviderCacheContractSchema.shape.ttl,
-      prefixFingerprint: z.string().optional(),
-      requestKey: z.string().optional(),
-      breakpoint: z.enum(['none', 'implicit', 'automatic', 'explicit', 'automatic-and-explicit']),
-      stableSegmentIds: z.array(z.string()),
-      stableTokenEstimate: z.number(),
-      providerReported: z.boolean(),
-      reason: z.string(),
-    }),
-    usage: UsageSchema.optional(),
-    redactions: z.array(z.object({ path: z.string(), reason: z.string(), hash: z.string().optional() })),
-    composition: z
-      .object({
-        deferredTools: z.array(
-          z.object({ name: z.string(), source: z.enum(['builtin', 'mcp']), chars: z.number() }).strict(),
-        ),
-        delegates: z.array(z.string()),
-      })
-      .strict(),
-  })
-  .strict();
-
-/** A snapshot file listed in this store; a damaged file throws `STORAGE_CORRUPT`. */
-const completionPath = (snapshotPath: string): string => snapshotPath.replace(/\.json$/u, '.completion.meta');
-
-function readSnapshot(file: string): RequestEnvelopeSnapshot | null {
-  const snapshot = readValidatedSync(file, parseJsonWith(RequestEnvelopeSnapshotSchema.parse));
-  if (!snapshot) return null;
+function readManifest(file: string): StoredRequestManifest | null {
+  const document = readValidatedSync(
+    file,
+    parseJsonWith((value) => value),
+  );
+  if (document === null) return null;
+  const manifest = RequestManifestSchema.safeParse(document);
+  if (!manifest.success) throw schemaValidationError(file, manifest.error.issues);
   const completion = readValidatedSync(completionPath(file), parseJsonWith(CompletionSchema.parse));
-  return completion ? { ...snapshot, ...completion } : snapshot;
+  return completion ? { ...manifest.data, ...completion } : manifest.data;
+}
+
+async function directoryBytes(directory: string): Promise<number> {
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+    throw error;
+  }
+  const sizes = await Promise.all(
+    entries.map(async (entry) => {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) return directoryBytes(target);
+      return entry.isFile() ? (await fs.promises.stat(target)).size : 0;
+    }),
+  );
+  return sizes.reduce((total, size) => total + size, 0);
 }
 
 export class RequestSnapshotStore {
+  private readonly blobs = new RequestSnapshotBlobs();
   private readonly promptSegmentsCache = new Map<string, { stamp: string; segments: PromptPlan['segments'] }>();
-  private readonly mailboxDeliveriesCache = new Map<string, { stamp: string; deliveries: MailboxDeliveries }>();
+  /** The segments part each turn directory's `prompt-segments.meta` holds, as this process last wrote it. */
+  private readonly writtenSegments = new Map<string, string>();
+  /**
+   * Each scope's committed mailbox deliveries, read from disk once and then kept by `write`, the only writer. Every
+   * provider request asks for them, and reading them back meant one stat per request the scope ever made.
+   */
+  private readonly mailboxDeliveries = new Map<string, MailboxDeliveries>();
 
   constructor(private readonly explicitRootPath?: string) {}
 
@@ -192,44 +108,120 @@ export class RequestSnapshotStore {
       .readdirSync(base, { withFileTypes: true })
       .filter((entry) => entry.name === own || entry.name.startsWith(childPrefix));
     if (entries.some((entry) => !entry.isDirectory())) throw new AppError('REQUEST_SNAPSHOT_SCOPE_NOT_DIRECTORY');
-    for (const entry of entries) {
-      const scopePath = path.join(base, entry.name);
-      fs.rmSync(scopePath, { recursive: true, force: true });
-      for (const cache of [this.promptSegmentsCache, this.mailboxDeliveriesCache]) {
-        for (const key of cache.keys()) if (key.startsWith(`${scopePath}${path.sep}`)) cache.delete(key);
-      }
+    const scopePaths = entries.map((entry) => path.join(base, entry.name));
+    for (const scopePath of scopePaths) fs.rmSync(scopePath, { recursive: true, force: true });
+    this.forgetScopes(scopePaths);
+  }
+
+  /** The bytes every stored request of every session occupies. */
+  occupiedBytes(): Promise<number> {
+    return directoryBytes(this.rootPath);
+  }
+
+  /**
+   * Deletes every stored request of every session. Context reports of earlier requests go with them; a turn that
+   * sends another request stores it afresh. The caller makes sure no request is being made.
+   *
+   * The scopes are moved into `.cleared` in one synchronous step, so no request is written while some of its scope
+   * is gone, and what this store remembers of them is forgotten in the same step; the moved files are then deleted
+   * off the main thread. A move Windows still refuses after its retries fails the clear, leaving what was not yet
+   * moved as it was.
+   */
+  async clear(): Promise<void> {
+    const base = this.rootPath;
+    const cleared = path.join(base, CLEARED_DIRECTORY);
+    const scopes = fs.existsSync(base) ? fs.readdirSync(base).filter((name) => name !== CLEARED_DIRECTORY) : [];
+    try {
+      const destination = path.join(cleared, generateShortId());
+      if (scopes.length > 0) fs.mkdirSync(destination, { recursive: true });
+      for (const name of scopes) renameWithRetrySync(path.join(base, name), path.join(destination, name));
+    } finally {
+      this.blobs.forgetAll();
+      this.promptSegmentsCache.clear();
+      this.writtenSegments.clear();
+      this.mailboxDeliveries.clear();
     }
+    await fs.promises.rm(cleared, { recursive: true, force: true });
   }
 
   write(snapshot: RequestEnvelopeSnapshot): void {
-    const dir = this.turnPath(snapshot.sessionId, snapshot.turnId);
+    const scopePath = this.scopePath(snapshot.sessionId);
+    const dir = path.join(scopePath, safeSegment(snapshot.turnId || 'no-turn'));
     fs.mkdirSync(dir, { recursive: true });
     const name = `${String(snapshot.callIndex).padStart(3, '0')}-${safeSegment(snapshot.id)}`;
-    // Compact: the snapshot carries the whole request (history included) and is written once per model call.
-    fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(snapshot), 'utf8');
-    // The right rail needs only the frozen PromptPlan segments. Keep a bounded
-    // projection beside the full request so refreshing the rail never parses
-    // every large message transcript in a long session.
-    fs.writeFileSync(path.join(dir, 'prompt-segments.meta'), JSON.stringify(snapshot.promptPlan.segments), 'utf8');
-    fs.writeFileSync(path.join(dir, `${name}.mailbox.meta`), JSON.stringify(snapshot.mailboxDeliveries ?? []), 'utf8');
+    let parts = 0;
+    let newParts = 0;
+    let newPartBytes = 0;
+    const ref = (value: unknown): string => {
+      const part = encodePart(value);
+      const written = this.blobs.store(scopePath, part);
+      parts += 1;
+      if (written > 0) newParts += 1;
+      newPartBytes += written;
+      return part.hash;
+    };
+    const { segments, systemPrompt, ...promptPlan } = snapshot.promptPlan;
+    const segmentsRef = ref(segments);
+    const manifest: RequestManifest = {
+      id: snapshot.id,
+      createdAt: snapshot.createdAt,
+      ...(snapshot.sessionId !== undefined ? { sessionId: snapshot.sessionId } : {}),
+      ...(snapshot.turnId !== undefined ? { turnId: snapshot.turnId } : {}),
+      callIndex: snapshot.callIndex,
+      route: snapshot.route,
+      requestPlan: ref(snapshot.requestPlan),
+      promptPlan: {
+        id: promptPlan.id,
+        segments: segmentsRef,
+        systemPrompt: ref(systemPrompt),
+        totalTokenEstimate: promptPlan.totalTokenEstimate,
+        stablePrefix: promptPlan.stablePrefix,
+        diagnostics: promptPlan.diagnostics,
+      },
+      messages: snapshot.messages.map(ref),
+      ...(snapshot.mailboxDeliveries ? { mailboxDeliveries: snapshot.mailboxDeliveries } : {}),
+      tools: ref(snapshot.tools),
+      controls: ref(snapshot.controls),
+      reasoning: snapshot.reasoning,
+      cache: snapshot.cache,
+      redactions: snapshot.redactions,
+      composition: snapshot.composition,
+    };
+    const manifestJson = JSON.stringify(manifest);
+    fs.writeFileSync(path.join(dir, `${name}.json`), manifestJson, 'utf8');
+    // The right rail needs only the frozen PromptPlan segments; a turn's requests mostly share them, so the turn's
+    // projection is written again only when they change.
+    if (this.writtenSegments.get(dir) !== segmentsRef) {
+      fs.writeFileSync(path.join(dir, 'prompt-segments.meta'), encodePart(segments).json, 'utf8');
+      this.writtenSegments.set(dir, segmentsRef);
+    }
+    const deliveries = snapshot.mailboxDeliveries ?? [];
+    fs.writeFileSync(path.join(dir, `${name}.mailbox.meta`), JSON.stringify(deliveries), 'utf8');
+    this.mailboxDeliveries.get(scopePath)?.push(...deliveries);
+    storageCounters.requestSnapshotWritten({
+      at: Date.now(),
+      manifestBytes: Buffer.byteLength(manifestJson),
+      parts,
+      newParts,
+      newPartBytes,
+    });
   }
 
   listPromptSegments(sessionId: string): PromptPlan['segments'] {
-    const base = path.join(this.rootPath, safeSegment(sessionId));
+    const base = this.scopePath(sessionId);
     if (!fs.existsSync(base)) return [];
     const segments: PromptPlan['segments'] = [];
     for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const dir = path.join(base, entry.name);
-      const file = path.join(dir, 'prompt-segments.meta');
-      if (!fs.existsSync(file)) continue;
-      const stat = fs.statSync(file);
+      if (!entry.isDirectory() || entry.name === BLOBS_DIRECTORY) continue;
+      const file = path.join(base, entry.name, 'prompt-segments.meta');
+      const stat = fs.statSync(file, { throwIfNoEntry: false });
+      if (!stat) continue;
       const stamp = `${stat.size}:${stat.mtimeMs}`;
       let cached = this.promptSegmentsCache.get(file);
       if (!cached || cached.stamp !== stamp) {
-        const segments = readValidatedSync(file, parseJsonWith(PromptSegmentsSchema.parse));
-        if (!segments) continue;
-        cached = { stamp, segments };
+        const read = readValidatedSync(file, parseJsonWith(PromptSegmentsSchema.parse));
+        if (!read) continue;
+        cached = { stamp, segments: read };
         this.promptSegmentsCache.set(file, cached);
       }
       segments.push(...cached.segments);
@@ -237,29 +229,12 @@ export class RequestSnapshotStore {
     return segments;
   }
 
-  listMailboxDeliveries(sessionId: string): MailboxDeliveries {
-    const base = path.join(this.rootPath, safeSegment(sessionId));
-    if (!fs.existsSync(base)) return [];
-    const deliveries: MailboxDeliveries = [];
-    for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const dir = path.join(base, entry.name);
-      for (const name of fs
-        .readdirSync(dir)
-        .filter((value) => value.endsWith('.mailbox.meta'))
-        .sort()) {
-        const file = path.join(dir, name);
-        const stat = fs.statSync(file);
-        const stamp = `${stat.size}:${stat.mtimeMs}`;
-        let cached = this.mailboxDeliveriesCache.get(file);
-        if (!cached || cached.stamp !== stamp) {
-          const values = readValidatedSync(file, parseJsonWith(MailboxDeliveriesSchema.parse));
-          if (!values) continue;
-          cached = { stamp, deliveries: values };
-          this.mailboxDeliveriesCache.set(file, cached);
-        }
-        deliveries.push(...cached.deliveries);
-      }
+  listMailboxDeliveries(sessionId: string): readonly MailboxDeliveries[number][] {
+    const scopePath = this.scopePath(sessionId);
+    let deliveries = this.mailboxDeliveries.get(scopePath);
+    if (!deliveries) {
+      deliveries = readMailboxDeliveries(scopePath);
+      this.mailboxDeliveries.set(scopePath, deliveries);
     }
     return deliveries;
   }
@@ -271,50 +246,65 @@ export class RequestSnapshotStore {
     usage: RequestEnvelopeSnapshot['usage'],
     reasoningEvents?: RequestEnvelopeSnapshot['reasoningEvents'],
   ): void {
-    const snapshotPath = this.findSnapshotPath(snapshotId, sessionId, turnId);
-    if (!snapshotPath) return;
-    // The completion goes beside the snapshot; reading the large request back to rewrite it cost as much as the
-    // request itself on every model call.
+    const manifestPath = this.findManifestPath(snapshotId, sessionId, turnId);
+    if (!manifestPath) return;
     const completion = CompletionSchema.parse({
       completedAt: new Date().toISOString(),
       usage,
       ...(reasoningEvents ? { reasoningEvents } : {}),
     });
-    fs.writeFileSync(completionPath(snapshotPath), JSON.stringify(completion), 'utf8');
+    fs.writeFileSync(completionPath(manifestPath), JSON.stringify(completion), 'utf8');
   }
 
-  list(sessionId: string, turnId?: string): RequestEnvelopeSnapshot[] {
-    const base = turnId ? this.turnPath(sessionId, turnId) : path.join(this.rootPath, safeSegment(sessionId));
-    if (!fs.existsSync(base)) return [];
-    const files: string[] = [];
-    const walk = (dir: string) =>
-      fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
-        const target = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(target);
-        else if (entry.isFile() && entry.name.endsWith('.json')) files.push(target);
-      });
-    walk(base);
-    return files
-      .flatMap((file) => readSnapshot(file) ?? [])
-      .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.callIndex - right.callIndex);
+  read(sessionId: string, turnId: string, snapshotId: string): StoredRequest | null {
+    const manifestPath = this.findManifestPath(snapshotId, sessionId, turnId);
+    const manifest = manifestPath ? readManifest(manifestPath) : null;
+    if (!manifest) return null;
+    const scopePath = this.scopePath(sessionId);
+    return { manifest, part: (hash, schema) => this.blobs.read(scopePath, hash, schema) };
   }
 
-  get(sessionId: string, turnId: string, snapshotId: string): RequestEnvelopeSnapshot | null {
-    const snapshotPath = this.findSnapshotPath(snapshotId, sessionId, turnId);
-    return snapshotPath ? readSnapshot(snapshotPath) : null;
+  private scopePath(sessionId: string | undefined): string {
+    return path.join(this.rootPath, safeSegment(sessionId || 'no-session'));
   }
 
   private turnPath(sessionId?: string, turnId?: string): string {
-    return path.join(this.rootPath, safeSegment(sessionId || 'no-session'), safeSegment(turnId || 'no-turn'));
+    return path.join(this.scopePath(sessionId), safeSegment(turnId || 'no-turn'));
   }
 
-  private findSnapshotPath(snapshotId: string, sessionId?: string, turnId?: string): string | null {
+  private findManifestPath(snapshotId: string, sessionId?: string, turnId?: string): string | null {
     const dir = this.turnPath(sessionId, turnId);
     if (!fs.existsSync(dir)) return null;
     const suffix = `-${safeSegment(snapshotId)}.json`;
     const fileName = fs.readdirSync(dir).find((entry) => entry.endsWith(suffix));
     return fileName ? path.join(dir, fileName) : null;
   }
+
+  private forgetScopes(scopePaths: readonly string[]): void {
+    this.blobs.forget(scopePaths);
+    const under = (key: string) => scopePaths.some((scopePath) => key.startsWith(`${scopePath}${path.sep}`));
+    for (const key of this.promptSegmentsCache.keys()) if (under(key)) this.promptSegmentsCache.delete(key);
+    for (const key of this.writtenSegments.keys()) if (under(key)) this.writtenSegments.delete(key);
+    for (const scopePath of scopePaths) this.mailboxDeliveries.delete(scopePath);
+  }
+}
+
+/** A scope's committed mailbox deliveries as its requests recorded them, turn by turn, in request order. */
+function readMailboxDeliveries(scopePath: string): MailboxDeliveries {
+  if (!fs.existsSync(scopePath)) return [];
+  const deliveries: MailboxDeliveries = [];
+  for (const entry of fs.readdirSync(scopePath, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === BLOBS_DIRECTORY) continue;
+    const dir = path.join(scopePath, entry.name);
+    for (const name of fs
+      .readdirSync(dir)
+      .filter((value) => value.endsWith('.mailbox.meta'))
+      .sort()) {
+      const values = readValidatedSync(path.join(dir, name), parseJsonWith(MailboxDeliveriesSchema.parse));
+      if (values) deliveries.push(...values);
+    }
+  }
+  return deliveries;
 }
 
 export const requestSnapshotStore = new RequestSnapshotStore();

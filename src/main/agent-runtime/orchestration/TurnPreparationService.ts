@@ -146,7 +146,7 @@ function preparedBreakdown(input: {
   const composed = composeContext({
     segments: input.promptPlan.segments,
     tools: input.activeTools,
-    messages: [],
+    conversation: [],
     facts: { deferredTools: deferredToolFacts(input.deferredTools), delegates: [] },
     countText: (text) => charsToTokens(text.length),
   });

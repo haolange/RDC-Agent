@@ -46,6 +46,10 @@
 
 - **写**：`writeFileAtomic(Sync)` 在目标旁写临时文件 → fsync → 改名覆盖目标 → fsync 目录（POSIX；Windows 由 NTFS 日志保证改名持久）。读者只会看到旧内容或新内容。Windows 上读者、索引或杀毒短暂占用目标时改名报 `EBUSY`/`EPERM`/`EACCES`，有界重试后仍失败才报错；不存在先删目标再改名、也不存在 `.bak` 交换。ESLint 禁止平台层之外调用 `rename`。
 - **读**：`readValidatedSync` 区分三态。文件不存在为 `null`；存在但无法解析或校验为损坏：报 `STORAGE_CORRUPT`（Integrity），**每次读都报**，直到属主重新写入，绝不读成空值；损坏字节按内容哈希在旁边保留一份 `<file>.corrupt-<hash>`，后续写入不会毁掉证据。持久化格式不带版本号，其他格式写下的文件同样不符合严格 schema，按损坏报告并点名文件；I/O 失败报 `STORAGE_UNREADABLE`（Availability），文件原样保留。
+- **只留最新的缓存写**：`writeFileAtomicLatest` 用于属主在别处另有真相、或丢了只需重建的缓存文件：委派记录的 head（真相是日志末尾的头部行）、`run.yaml`（`run.json` 的可读副本）、项目数据目录的 `project.json`（注册表条目的可读副本）、会话的 `shell-state.json`（shell 工作目录）、Provider 目录缓存 `catalog.json`。替换走异步文件 API，Windows 改名重试不阻塞主线程；同一路径已有排队时新内容顶替旧内容，一段突发只落一次，同一路径的写不重叠、不乱序；本进程的 `readValidatedSync` 立即读到排队内容。它不建目录：目录已不在则丢弃。会话与项目目录经 `removeDirectoryAfterLatestWrites` 删除：其下排队的写作废、新写拒收，等正在进行的替换结束后才同步删除目录（Windows 不允许删除仍有打开的临时文件的目录）。崩溃最多丢失排队内容，由属主据真相重建；其他失败经 `onLatestWriteFailure` 记入运行日志，文件保留旧内容。关停在 `flush_storage` 阶段等它们落盘（`flushLatestWrites`）。
+- **同步写名单**：同步原子写在主线程上 fsync，Windows 的改名重试也在主线程上等待，所以只留给下一步之前必须落盘的写（提交、审批、凭据、立即读回的记录）。`eslint.config.mjs` 的 `SYNC_STORAGE_CALLERS` 列出仍同步写的生产文件，每项写原因；名单外的文件引入 `writeFileAtomicSync`、`copyFileAtomicSync`、`renameWithRetrySync`、`syncDirectorySync` 或调用 `StorageIo` 的 `write*Atomic` 时 lint 报错。缓存改用 `writeFileAtomicLatest`，其余写用异步的 `writeFileAtomic`。
+- **请求快照**：快照是诊断记录，不经原子替换。按内容命名的 part 直接写入，读回时校验 sha256，不符或缺失报 `STORAGE_CORRUPT`；同一内容再次出现时，大小不符的 part 被重写。manifest 与 completion 直接写入、按严格 schema 读回，旧格式的整份快照报 `STORAGE_SCHEMA`，不留 `.corrupt` 副本。只有清理入口用同步改名把各 scope 移开（在 `SYNC_STORAGE_CALLERS` 中），见 `docs/architecture/rdc-runtime.md` 的「请求快照存储」。
+- **产物配额**：会话产物的配额账本只在内存里：预留加磁盘上已有的字节（各类别目录下的文件，不含临时文件）。重启后以磁盘遍历为准，崩溃中断的预留不会泄漏，账本不落盘。
 - **信任记录**：hook、项目 MCP 与项目 Agent 的信任决定共用 `src/main/runtime/TrustStore.ts`（`{ records }`，原子写）。损坏的信任文件（包括其他格式写下的文件）读时报 `STORAGE_CORRUPT`，用户重新 trust 即覆盖它；hook 加载时把它作为无效文件上报，其中的 hook 全部按未信任处理。
 
 ## 关键点分类标注
@@ -205,7 +209,9 @@ Open 失败、图片获取失败、设备显示不支持、Close 未确认分别
 
 **账本**：`src/main/runtime/LifecycleLedger.ts`，文件 `<appStateRoot>/lifecycle/ledger.jsonl`，每条经 `appendJsonlDurable`（open → write → fsync → close）写入，4 MiB 封顶并保留一代 `ledger.previous.jsonl`。每次启动一个 `instanceId`（Task execution 的 `runtimeInstanceId` 用同一个）。事件为严格 zod 联合：实例启动与退出、关停（起因、阶段超时、结束）、进程死亡、worker 线程、受监管子进程、`fault`、回合开始与结束（含停止原因）、续接丢弃决策、上次启动诊断、renderer 恢复动作，以及 RDC 执行层的 `rdc_operation`（started / terminal）与 `recovery_step`（Agent 恢复的判定、成功与失败，以及用户在 Capture 恢复时的判定，带结论、尝试次数与阻塞码）。账本只记事实，不记 prompt、工具参数、文件内容与凭据；自由文本经 `redactSecretsDeep` 与家目录、数据目录替换。写入失败只写 stderr，不让生产者抛错；读取（`tail()`）跳过追加中断的末行，其他坏行计数为 damaged。
 
-**本地崩溃文件**：拿到 `instance.lock` 后，主进程把 `crashDumps` 指到 `<appStateRoot>/crash` 并以 `uploadToServer: false` 启动 Electron crash reporter（Crashpad 在进程外写 minidump，主进程自身崩溃也会留下）。disposable Browser QA 不启用。启动时最多保留最新 5 个、不超过 14 天的 minidump；「设置 › 常规 › 崩溃报告」显示数量与大小并可清除（只删 `.dmp`，保留 Crashpad 自身记录）。没有任何导出读取 `state/`：知识导出只读知识空间内的卡片与图片，计划导出只写计划文档，崩溃文件不会经应用离开本机。
+**本地崩溃文件**：拿到 `instance.lock` 后，主进程把 `crashDumps` 指到 `<appStateRoot>/crash` 并以 `uploadToServer: false` 启动 Electron crash reporter（Crashpad 在进程外写 minidump，主进程自身崩溃也会留下）。disposable Browser QA 不启用。启动时最多保留最新 5 个、不超过 14 天的 minidump；「设置 › 常规 › 诊断与存储 › 崩溃文件」显示数量与大小并可清除（只删 `.dmp`，保留 Crashpad 自身记录）。没有任何导出读取 `state/`：知识导出只读知识空间内的卡片与图片，计划导出只写计划文档，崩溃文件不会经应用离开本机。
+
+**性能诊断**：主进程启动即由 `src/main/runtime/mainThreadHealth.ts` 监视事件循环：`monitorEventLoopDelay` 每分钟汇总一次 p50 / p99 / max（保留 60 分钟）；探针定时器晚到超过 50 ms 即记一次卡顿，并点名卡顿窗口内耗时最长的、经 `mainThreadHealth.track` 标注的同步操作（会话提交、标题对齐、请求快照写入与构成、trace 持久化等），每 30 s 至多向运行日志报一条 warning，其间的卡顿计入下一条。`src/main/runtime/storageCounters.ts` 按原语计数写入：同步与异步的原子替换、JSONL 追加、fsync，以及平台层的目录 fsync 与 Windows rename 重试；最近 32 次请求快照各记 manifest 字节、part 数、新写 part 数与新写字节。这些只在内存里，不落盘；「设置 › 常规 › 诊断与存储 › 性能诊断」只提供「复制诊断信息」（`app:getPerformanceDiagnostics`，另含各进程内存），界面上不显示数字。
 
 **上次启动诊断**：`acquireUserDataInstanceLock` 回收 owner 已退出的锁时返回 `staleOwner`（锁记录 pid、birth、mode、startTs 与 `instanceId`；无法读取的锁视为什么都没记录），本次启动在读取任何会话之前由 `diagnosePreviousInstance` 归类：
 

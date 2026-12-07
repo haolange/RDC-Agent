@@ -47,6 +47,6 @@ describe('app state paths after startup', () => {
         command: 'echo',
       }),
     ).toBe(false);
-    expect(snapshots.list('session')).toEqual([]);
+    expect(snapshots.listPromptSegments('session')).toEqual([]);
   });
 });

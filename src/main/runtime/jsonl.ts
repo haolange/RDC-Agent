@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { StringDecoder } from 'node:string_decoder';
 import { AppError } from '@shared/errors/appError';
+import { storageCounters } from './storageCounters';
 
 export interface JsonlDiagnostic {
   line: number;
@@ -204,6 +205,7 @@ export function appendJsonl(filePath: string, data: unknown): void {
 
   const serialized = `${JSON.stringify(data, null, 0)}\n`;
   fs.appendFileSync(filePath, serialized, 'utf-8');
+  storageCounters.append(Buffer.byteLength(serialized), false);
 }
 
 /**
@@ -215,13 +217,15 @@ export function appendJsonl(filePath: string, data: unknown): void {
 export function appendJsonlDurable(filePath: string, data: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   ensureJsonlRecordBoundary(filePath);
+  const serialized = `${JSON.stringify(data, null, 0)}\n`;
   const fd = fs.openSync(filePath, 'a');
   try {
-    fs.writeSync(fd, `${JSON.stringify(data, null, 0)}\n`);
+    fs.writeSync(fd, serialized);
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);
   }
+  storageCounters.append(Buffer.byteLength(serialized), true);
 }
 
 /**

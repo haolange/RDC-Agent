@@ -8,7 +8,7 @@ import {
   enforceMissionTurnCompletion,
   enforceMissionTurnReadiness,
 } from '../../investigation/missionCompletionContract';
-import { TokenizerService } from '../core/TokenizerService';
+import { tokenizerService } from '../core/TokenizerService';
 import { scopedMemoryStores } from '../memory/MemoryStore';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { AgentOrchestrator } from './AgentOrchestrator';
@@ -45,7 +45,6 @@ export function createAgentOrchestrator(): AgentOrchestrator {
   const slots = new AgentSlotRegistry();
   const mcp = new McpConnectionCoordinator();
   const deferredActivation = new DeferredToolActivationTracker();
-  const tokenizerService = new TokenizerService();
   const promptPlan = new PromptPlanForTurn();
   slots.initializeDefaults();
 

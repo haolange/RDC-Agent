@@ -2,6 +2,10 @@
 /**
  * Profile recorded provider request snapshots (`<userData>/state/llm-calls/...`).
  *
+ * A request is stored as a manifest, `<scope>/<turn>/NNN-<id>.json`, that names its large parts (each message, the
+ * prompt segments and system prompt, tools, plan and controls) by the sha256 of their JSON; the parts are files of
+ * `<scope>/.blobs/`. Each part is checked against its name as it is read.
+ *
  * For each request it reports how the input is composed (instructions by segment kind,
  * tool schemas, history by message category) and, against the previous request of the
  * same scope, where the canonical request first differs. The canonical order is the
@@ -23,17 +27,28 @@ const utf8Bytes = (text) => Buffer.byteLength(text, 'utf8');
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
 const estimateTokens = (text) => Math.ceil(text.length / 4);
 
+const PART_REF = /^[0-9a-f]{64}$/u;
+/** Directories of a request store that hold no manifests: the parts, and a clear that has not finished. */
+const SKIPPED_DIRECTORIES = new Set(['.blobs', '.cleared']);
+
 function isSnapshot(value) {
   return Boolean(value) && typeof value === 'object' && 'promptPlan' in value && 'messages' in value;
 }
 
+const isRef = (value) => typeof value === 'string' && PART_REF.test(value);
+
+/** A manifest names every part by hash; a request stored whole, in the earlier format, is malformed. */
 function assertSnapshot(value, file) {
   const plan = value.promptPlan;
   if (
     !plan ||
-    !Array.isArray(plan.segments) ||
+    !isRef(plan.segments) ||
+    !isRef(plan.systemPrompt) ||
     !Array.isArray(value.messages) ||
-    !Array.isArray(value.tools) ||
+    !value.messages.every(isRef) ||
+    !isRef(value.tools) ||
+    !isRef(value.requestPlan) ||
+    !isRef(value.controls) ||
     typeof value.callIndex !== 'number' ||
     typeof value.createdAt !== 'string'
   ) {
@@ -46,12 +61,47 @@ function listJsonFiles(root) {
   const visit = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) visit(full);
-      else if (entry.isFile() && entry.name.endsWith('.json')) files.push(full);
+      if (entry.isDirectory()) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name)) visit(full);
+      } else if (entry.isFile() && entry.name.endsWith('.json')) files.push(full);
     }
   };
   visit(root);
   return files;
+}
+
+/** Reads parts by file, once each: a scope's requests share most of them. */
+function partReader() {
+  const parts = new Map();
+  return (scopeDir, hash) => {
+    const file = path.join(scopeDir, '.blobs', `${hash}.json`);
+    if (parts.has(file)) return parts.get(file);
+    const source = fs.readFileSync(file, 'utf8');
+    if (crypto.createHash('sha256').update(source).digest('hex') !== hash) {
+      throw new Error(`Request part does not hold the content its name records: ${file}`);
+    }
+    const value = JSON.parse(source);
+    parts.set(file, value);
+    return value;
+  };
+}
+
+/** The request a manifest describes, its parts read from its scope's `.blobs`. */
+function resolveSnapshot(manifest, file, readPart) {
+  const scopeDir = path.dirname(path.dirname(file));
+  const part = (hash) => readPart(scopeDir, hash);
+  return {
+    ...manifest,
+    requestPlan: part(manifest.requestPlan),
+    promptPlan: {
+      ...manifest.promptPlan,
+      segments: part(manifest.promptPlan.segments),
+      systemPrompt: part(manifest.promptPlan.systemPrompt),
+    },
+    messages: manifest.messages.map(part),
+    tools: part(manifest.tools),
+    controls: part(manifest.controls),
+  };
 }
 
 const completionFields = z.object({
@@ -81,10 +131,11 @@ function readCompletion(snapshotFile) {
   }
 }
 
-/** Read every request snapshot under the given roots; other JSON files are counted, not parsed further. */
+/** Read every request under the given roots, with its parts; other JSON files are counted, not parsed further. */
 export function loadSnapshots(roots) {
   const snapshots = [];
   let ignoredFiles = 0;
+  const readPart = partReader();
   for (const root of roots) {
     if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error(`Not a directory: ${root}`);
     for (const file of listJsonFiles(root)) {
@@ -94,8 +145,9 @@ export function loadSnapshots(roots) {
         continue;
       }
       assertSnapshot(value, file);
+      const snapshot = resolveSnapshot(value, file, readPart);
       const completion = readCompletion(file);
-      snapshots.push(completion ? { ...value, ...completion } : value);
+      snapshots.push(completion ? { ...snapshot, ...completion } : snapshot);
     }
   }
   return { snapshots, ignoredFiles };

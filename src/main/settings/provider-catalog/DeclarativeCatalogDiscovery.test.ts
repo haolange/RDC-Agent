@@ -7,7 +7,7 @@ import {
   isRetiredProviderModel,
   loadProviderSurface,
 } from '../../provider-catalog/ProviderCatalogRegistry';
-import { applyDiscoveryAuthority, buildEffectiveCatalogRequest } from './EffectiveModelResolver';
+import { buildEffectiveCatalogRequest } from './EffectiveModelResolver';
 import { mergeEffectiveCatalog } from './effectiveCatalogMerge';
 import {
   parseDeclarativeCatalog,
@@ -157,33 +157,6 @@ describe('data-only provider discovery fixtures', () => {
     });
     expect(models.find((model) => model.modelId === 'deepseek-flash')?.route.protocol).toBe('OpenAIResponses');
     expect(models.some((model) => model.modelId === 'deepseek-v4-flash')).toBe(false);
-  });
-
-  it('only enables grandfathered Moonshot API models for eligible accounts', () => {
-    const provider = createProviderEntryFromCatalog('moonshot');
-    const request = buildEffectiveCatalogRequest(provider);
-    const availability = (allowedIds: string[]) =>
-      mergeEffectiveCatalog({
-        ...request,
-        discovery: {
-          source: 'discovery',
-          observedAt: '2026-11-24T00:00:00.000Z',
-          models: applyDiscoveryAuthority(
-            provider,
-            allowedIds.map((modelId) => ({
-              modelId,
-              availability: 'available',
-            })),
-          ),
-        },
-      });
-
-    expect(availability(['kimi-k3']).find((model) => model.modelId === 'kimi-k2.7-code')?.availability).toBe(
-      'unavailable',
-    );
-    const grandfathered = availability(['kimi-k3', 'kimi-k2.7-code', 'kimi-k2.5']);
-    expect(grandfathered.find((model) => model.modelId === 'kimi-k2.7-code')?.availability).toBe('available');
-    expect(grandfathered.some((model) => model.modelId === 'kimi-k2.5')).toBe(false);
   });
 
   it('keeps Grok API aliases, reasoning levels, and list prices on the direct surface', () => {

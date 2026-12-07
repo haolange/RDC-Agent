@@ -11,7 +11,7 @@ import { SubagentCallDetails } from './SubagentCallDetails';
 import { DelegatedToolReceipt } from './DelegatedToolReceipt';
 import { DelegationBody } from './DelegationBody';
 import { WorkDisclosure } from './WorkDisclosure';
-import { subagentResultErrorCode, type SubagentWorkRow } from './subagentRowModel';
+import { subagentResultErrorCode, subagentTraceRetriable, type SubagentWorkRow } from './subagentRowModel';
 import type { useSubagentDisclosure } from './useSubagentDisclosure';
 import type { SubagentRowState } from './useSubagentRow';
 import type { WorkProcessRow } from './workProcessTypes';
@@ -86,9 +86,13 @@ export function SubagentRowBody({
   return (
     <div ref={bodyRef} id={id} className="work-process-subagent-body">
       {page.error ? (
-        <p className="work-process-subagent-receipt-error" role="status">
-          {t('chat.subagentTraceUnavailable')}
-        </p>
+        <InlineError
+          detail={page.errorDetail ?? page.error}
+          onRetry={subagentTraceRetriable(page.error) ? retry : undefined}
+          retryLabel={t('chat.subagentRetry')}
+        >
+          {humanizeError(page.error, t, 'chat.subagentTraceUnavailable')}
+        </InlineError>
       ) : null}
       {header?.status === 'failed' && header.configurationError ? (
         <InlineError
@@ -131,11 +135,6 @@ export function SubagentRowBody({
         bodyClassName="work-process-subagent-process-body"
       >
         {loading || headerLoading ? loadingLines : null}
-        {page.error ? (
-          <PlainButton className="work-process-subagent-more" onClick={retry}>
-            {t('chat.subagentRetry')}
-          </PlainButton>
-        ) : null}
         {!loading && !headerLoading && !page.error && page.steps.length === 0 ? (
           <span className="work-process-subagent-note">{t('chat.subagentNoActions')}</span>
         ) : null}

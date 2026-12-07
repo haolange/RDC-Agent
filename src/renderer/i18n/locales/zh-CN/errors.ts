@@ -15,6 +15,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.ATTACHMENT_MEDIA_UNSUPPORTED': '不支持附加此类文件。',
   'errors.ATTACHMENT_NOT_FOUND': '附件文件已不存在。',
   'errors.ATTACHMENT_SOURCE_CHANGED': '文件在附加过程中发生了变化，请重新附加。',
+  'errors.REQUEST_SNAPSHOTS_BUSY': '还有对话或后台任务在运行，结束后再清理请求快照。',
   'errors.PLAN_REVIEW_BUSY': '另一份计划审阅正在处理，请稍后重试。',
   'errors.PLAN_REVIEW_SCOPE_CHANGED': '计划在展示后已变更，请审阅最新版本。',
   'errors.PLAN_HASH_MISMATCH': '计划与你审阅的版本不一致，请重新审阅。',

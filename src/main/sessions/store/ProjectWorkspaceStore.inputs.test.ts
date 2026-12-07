@@ -2,9 +2,10 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushLatestWrites } from '../../runtime/atomicFile';
+import { StorageIo } from '../../runtime/StorageIo';
 import { ProjectWorkspaceStore } from './ProjectWorkspaceStore';
 import type { ProjectRecord } from '@shared/types/session';
-import type { StorageIo } from '../../runtime/StorageIo';
 
 vi.mock('electron', () => ({ app: {} }));
 const roots: string[] = [];
@@ -45,14 +46,14 @@ describe('Project input complete scans', () => {
   });
   it('keeps project metadata in app data and writes only the resource layout into the project', async () => {
     const { project } = await setup();
-    const io = { ensureDir: vi.fn(), writeJsonAtomic: vi.fn() };
-    const store = new ProjectWorkspaceStore(io as unknown as StorageIo);
-    vi.spyOn(store, 'getProjectDataPath').mockReturnValue('/app-data/project');
+    const appData = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-app-data-'));
+    roots.push(appData);
+    const store = new ProjectWorkspaceStore(new StorageIo());
+    vi.spyOn(store, 'getProjectDataPath').mockReturnValue(appData);
     store.writeProjectMetadata(project);
-    expect(io.writeJsonAtomic).toHaveBeenCalledWith(
-      path.join('/app-data/project', 'project.json'),
-      expect.objectContaining({ projectId: project.projectId }),
-    );
+    await flushLatestWrites();
+    const metadata: unknown = JSON.parse(await fs.readFile(path.join(appData, 'project.json'), 'utf8'));
+    expect(metadata).toMatchObject({ projectId: project.projectId });
     await expect(fs.access(path.join(project.resourcePath, 'project.yaml'))).rejects.toThrow();
   });
   it('persists and restores an exact external reference without copying it, then detaches it', async () => {

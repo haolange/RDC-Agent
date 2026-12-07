@@ -104,6 +104,11 @@ export class AgentOrchestrator {
     turnCoordinator.endTurn(handle);
   }
 
+  /** Whether a turn or a background child may still make a provider request. */
+  hasRunningWork(): boolean {
+    return turnCoordinator.hasLiveTurns() || this.backgroundSubagents.hasLiveExecutions();
+  }
+
   getMcpServerStatusSummary(projectRootPath?: string | null): MCPServerStatusSummary[] {
     return this.mcp.getMcpServerStatusSummary(projectRootPath);
   }

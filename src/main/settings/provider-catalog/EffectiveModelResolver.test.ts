@@ -64,9 +64,17 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     ]);
   });
 
-  it('keeps Grok Max usable when the unselected Fast target is absent', () => {
+  it('hands out one frozen catalog request per provider object', () => {
     const grok = provider('grok-account', 'OpenAIResponses');
     const request = buildEffectiveCatalogRequest(grok);
+    expect(buildEffectiveCatalogRequest(grok)).toBe(request);
+    expect(Object.isFrozen(request.catalog)).toBe(true);
+    expect(buildEffectiveCatalogRequest({ ...grok })).not.toBe(request);
+  });
+
+  it('keeps Grok Max usable when the unselected Fast target is absent', () => {
+    const grok = provider('grok-account', 'OpenAIResponses');
+    const request = { ...buildEffectiveCatalogRequest(grok) };
     request.discovery = {
       source: 'discovery',
       observedAt: '2026-11-02T00:00:00.000Z',
@@ -109,7 +117,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     'plans Grok Fast=%s Max=%s from the compiled and discovered catalog',
     (fastModel, maxContextMode, effectiveModelId, contextWindowTokens, appliedBindingIds) => {
       const grok = provider('grok-account', 'OpenAIResponses');
-      const request = buildEffectiveCatalogRequest(grok);
+      const request = { ...buildEffectiveCatalogRequest(grok) };
       request.discovery = {
         source: 'discovery',
         observedAt: '2026-11-02T00:00:00.000Z',
@@ -140,13 +148,13 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     },
   );
 
-  it('projects the dedicated tools fact source onto Cline Pass kimi-k2.7-code', () => {
+  it('projects the dedicated tools fact source onto Cline Pass qwen3.7-max', () => {
     const contribution = buildCatalogModelContribution(
       provider('cline-pass', 'OpenAICompatibleChatCompletions'),
-      'cline-pass/kimi-k2.7-code',
+      'cline-pass/qwen3.7-max',
     );
     expect(contribution).toMatchObject({
-      modelId: 'cline-pass/kimi-k2.7-code',
+      modelId: 'cline-pass/qwen3.7-max',
       toolCalling: { state: 'supported' },
       fieldFactSources: {
         toolCalling: {
@@ -193,10 +201,10 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
   it('projects account-scoped structure before entitlement refresh while planning stays fail-closed', () => {
     const chatgpt = provider('chatgpt-account', 'OpenAIResponses');
     const settings = providersOf(chatgpt);
-    const selection = resolveEffectiveModelSelection('chatgpt-account', 'gpt-5.6-sol', settings);
+    const selection = resolveEffectiveModelSelection('chatgpt-account', 'gpt-5.6-luna', settings);
 
     expect(selection.model).toMatchObject({
-      modelId: 'gpt-5.6-sol',
+      modelId: 'gpt-5.6-luna',
       availability: 'unknown',
       controls: {
         fast: { state: 'selectable', defaultValue: false },
@@ -210,7 +218,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     expect(
       planEffectiveModelRequest({
         providerId: 'chatgpt-account',
-        modelId: 'gpt-5.6-sol',
+        modelId: 'gpt-5.6-luna',
         providers: settings,
         controls: { fastModel: true },
       }),
@@ -260,7 +268,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
         },
       ],
     });
-    const request = buildEffectiveCatalogRequest(kimi);
+    const request = { ...buildEffectiveCatalogRequest(kimi) };
     request.discovery = {
       source: 'discovery',
       observedAt: '2026-07-17T00:00:00.000Z',
@@ -371,7 +379,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
       expect.objectContaining({ modelId: 'k3-256k', availability: 'unavailable' }),
       expect.objectContaining({ modelId: 'kimi-for-coding-highspeed', availability: 'unavailable' }),
     ]);
-    const request = buildEffectiveCatalogRequest(kimi);
+    const request = { ...buildEffectiveCatalogRequest(kimi) };
     request.discovery = { source: 'discovery', observedAt: '2026-07-17T00:00:00.000Z', models: discovery };
     const models = mergeEffectiveCatalog(request);
     expect(
@@ -389,39 +397,6 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
       entitlement: 'denied',
     });
   });
-  it('keeps the maintained MiniMax highspeed target when discovery validates only the base', () => {
-    const minimax = provider('minimax-global', 'AnthropicMessages');
-    const discovery = applyDiscoveryAuthority(minimax, [
-      {
-        modelId: 'MiniMax-M2.7',
-        availability: 'available',
-      },
-    ]);
-    const request = buildEffectiveCatalogRequest(minimax);
-    request.discovery = { source: 'discovery', observedAt: '2026-07-15T00:00:00.000Z', models: discovery };
-    const models = mergeEffectiveCatalog(request);
-    const base = models.find((model) => model.modelId === 'MiniMax-M2.7');
-    expect(base).toBeDefined();
-    expect(models.find((model) => model.modelId === 'MiniMax-M2.7-highspeed')).toMatchObject({
-      availability: 'available',
-      selection: { pickerVisibility: 'internal' },
-    });
-    expect(
-      planModelRequest({
-        model: base!,
-        catalogModels: models,
-        controls: { fastModel: true, reasoningLevel: 'on', maxContextMode: false },
-      }),
-    ).toMatchObject({
-      ok: true,
-      plan: {
-        selectedModelId: 'MiniMax-M2.7',
-        effectiveModelId: 'MiniMax-M2.7-highspeed',
-        appliedBindingIds: ['fast:MiniMax-M2.7-highspeed'],
-      },
-    });
-  });
-
   it('tombstones only account-entitled models absent from an authoritative list', () => {
     const chatgpt = provider('chatgpt-account', 'OpenAIResponses');
     const completed = applyDiscoveryAuthority(chatgpt, [
@@ -433,7 +408,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     ]);
     expect(completed).toContainEqual(expect.objectContaining({ modelId: 'gpt-5.4', availability: 'available' }));
     expect(completed).toContainEqual({
-      modelId: 'gpt-5.6-sol',
+      modelId: 'gpt-5.6-luna',
       availability: 'unavailable',
       unavailableReason: 'The last successful ChatGPT Account catalog did not list this model.',
     });
@@ -506,7 +481,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
       baseUrl: 'http://127.0.0.1:56606/v1',
       models: [{ id: 'local-model', label: 'Local model', enabled: true, defaultBudgetTokens: 65_536 }],
     };
-    const request = buildEffectiveCatalogRequest(configured);
+    const request = { ...buildEffectiveCatalogRequest(configured) };
     request.discovery = {
       source: 'discovery',
       observedAt: '2026-11-06T00:00:00.000Z',
