@@ -1,5 +1,14 @@
 # Acceptance Ledger
 
+## 2026-12-07：上下文报告图片计量真实模型校验
+
+- 提交：`5398564b0`
+- 证据：本地：disposable Browser QA（Linux 容器、临时 userData、GNOME Keyring 解锁后 safeStorage 走 `gnome_libsecret`）按 launcher 的 browser 模式环境直接启动，经真实 Composer 发出；provider 的 token 计数接口逐张核对。
+- GPT-6 Luna 与 Gemini 4 Hydrogen（medium）各一个会话：纯文本一轮，再各附一张图两轮（1536×1024 平坦截图 8.5 KB；1024×768 噪点图 2.3 MB），每次调用用当前 `composeSnapshot` 重算校准前估算，与实报输入对比。
+- 修复前图片按字节估：两张图记 256 / 2309，实际 OpenAI 1844 / 922、Gemini 1120 / 1120；OpenAI 三次调用的实报/估算为 0.956 / 1.074 / 0.877。改按像素估（每 32×32 像素块 1 token，封顶 1536）后为 0.956 / 0.982 / 0.971，Gemini 前两次 1.037 / 1.009。
+- Gemini 第三次 1.136：Interactions 接续服务端状态（`previous_interaction_id`），服务端保留上一轮原图（1120 token），本地历史已换成占位文本，构成看不到这部分，总量仍由校准吸收。
+- 两家合计花费不到 0.2 美元。人工介入：用户提供临时 API key，测试后删除。
+
 ## 2026-12-07：上下文面板大数据实测、内存观察与差分重录
 
 - 提交：`d703f7461`
