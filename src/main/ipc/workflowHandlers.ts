@@ -3,10 +3,15 @@ import { nowIso } from '@shared/utils/id';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
-import { WorkflowGetRunUsageArgsSchema, WorkflowResumeArgsSchema } from './validation/ipcSchemas';
-import { readRunContextUsage } from './runContextUsageBoundary';
+import {
+  WorkflowGetRunUsageArgsSchema,
+  WorkflowGetUsageReportArgsSchema,
+  WorkflowResumeArgsSchema,
+} from './validation/ipcSchemas';
+import { readRunContextUsage, readUsageReport } from './runContextUsageBoundary';
 import type { WorkflowState } from '@shared/types/workflow';
 import type { RunContextUsageReadResult } from '@shared/types/session';
+import type { UsageReport } from '@shared/types/usageReport';
 import type { WorkbenchIpcContext } from './workbenchContext';
 
 function readWorkflowState(sessionId: string, runId: string | null): WorkflowState | null {
@@ -61,5 +66,13 @@ export function registerWorkflowHandlers(context: WorkbenchIpcContext): void {
       padTo: 1,
     });
     return readRunContextUsage(request);
+  });
+
+  ipcMain.handle('workflow:getUsageReport', (_event, ...rawArgs: unknown[]): UsageReport | null => {
+    const [request] = parseIpcArgs(WorkflowGetUsageReportArgsSchema, rawArgs, {
+      label: 'workflow:getUsageReport',
+      maxBytes: 1024,
+    });
+    return readUsageReport(request);
   });
 }

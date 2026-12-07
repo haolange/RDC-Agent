@@ -43,7 +43,7 @@ export interface TaskRailItem {
 }
 
 type TraceArtifactType =
-  'report' | 'generative_ui' | 'visual_report' | 'evidence_bundle' | 'failure_summary' | 'cancelled_summary' | 'other';
+  'report' | 'visual_report' | 'evidence_bundle' | 'failure_summary' | 'cancelled_summary' | 'other';
 
 export type TraceArtifactSource = 'report' | 'evidence' | 'image' | 'document' | 'data' | 'other';
 

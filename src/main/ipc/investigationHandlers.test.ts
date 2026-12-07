@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import { InvestigationError } from '../investigation/investigationErrors';
@@ -5,17 +8,26 @@ import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigatio
 import { IpcValidationError } from './validation/IpcPayloadGuard';
 import { registerInvestigationHandlers } from './investigationHandlers';
 
-const { handle, readRecord, readSession, createLookup } = vi.hoisted(() => ({
+const { handle, readRecord, readSession, showSaveDialog, buildDeveloperReport, readChatSurface } = vi.hoisted(() => ({
   handle: vi.fn(),
   readRecord: vi.fn(),
   readSession: vi.fn(),
-  createLookup: vi.fn(),
+  showSaveDialog: vi.fn(),
+  buildDeveloperReport: vi.fn(),
+  readChatSurface: vi.fn(),
 }));
 vi.mock('electron', () => ({
   ipcMain: { handle },
+  dialog: { showSaveDialog },
+}));
+vi.mock('../reports/developerReport/buildDeveloperReport', () => ({ buildDeveloperReport }));
+vi.mock('../investigation/surface/chatSurface', () => ({ readChatSurface }));
+vi.mock('../window/nativeI18n', () => ({ nativeMessage: (key: string) => key }));
+vi.mock('../settings/settings-core/SettingsService', () => ({
+  settingsService: { snapshot: () => ({ user: { appearance: { language: 'en' } } }) },
 }));
 vi.mock('../investigation/InvestigationArtifactService', () => ({
-  investigationArtifactService: { readRecord, createLookup },
+  investigationArtifactService: { readRecord },
 }));
 vi.mock('../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession },
@@ -27,11 +39,15 @@ vi.mock('../agent-trace/rightRailInvestigationArtifacts', () => ({
 const HASH = 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const OTHER_HASH = 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
-function invoke(state: { currentSessionId: string | null; currentProjectId: string | null }, args: unknown[]) {
+function invoke(
+  state: { currentSessionId: string | null; currentProjectId: string | null },
+  args: unknown[],
+  channel = 'investigation:read',
+) {
   registerInvestigationHandlers({
     state: { currentSessionId: state.currentSessionId, currentProjectId: state.currentProjectId, currentRunId: null },
   } as never);
-  const registration = handle.mock.calls.find((call) => call[0] === 'investigation:read');
+  const registration = handle.mock.calls.find((call) => call[0] === channel);
   if (!registration) throw new Error('handler not registered');
   return (registration[1] as (...raw: unknown[]) => Promise<unknown>)({}, ...args);
 }
@@ -41,7 +57,6 @@ describe('investigation:read', () => {
     handle.mockReset();
     readRecord.mockReset();
     readSession.mockReset();
-    createLookup.mockReset();
     readSession.mockReturnValue({ sessionId: 'session-current', projectId: 'project-current' });
   });
 
@@ -153,38 +168,36 @@ describe('investigation:read', () => {
     expect(readRecord).toHaveBeenCalledTimes(1);
     expect(readRecord).toHaveBeenCalledWith('session-current', 'invart-1', HASH);
   });
+});
 
-  it("resolves a report's claims and experiments, counting the records that no longer resolve or verify", async () => {
-    const claim = { claimId: 'cl-1', statement: 'Shadow pass writes depth' };
-    const experiment = { experimentId: 'ex-1', changedVariables: ['depth bias'] };
-    readRecord.mockReturnValue({
-      manifest: { artifactId: 'rep-1', kind: 'report', status: 'ready', title: 'Report' },
-      record: {
-        title: 'Report',
-        mission: 'analyzer',
-        summary: 'Summary',
-        claimIds: ['cl-1', 'cl-missing'],
-        evidenceIds: [],
-        experimentIds: ['ex-1', 'ex-unverifiable'],
-      },
-      contentHash: HASH,
-      contentUri: 'session://investigation/records/rep-1.json',
+describe('investigation:readSurface', () => {
+  const link = `session://surfaces/${'a'.repeat(16)}.json#${HASH}`;
+  beforeEach(() => {
+    handle.mockReset();
+    readChatSurface.mockReset();
+    readSession.mockReturnValue({ sessionId: 'session-current', projectId: 'project-current' });
+  });
+
+  it('denies a session that is not current and does not read', async () => {
+    const result = await invoke(
+      { currentSessionId: 'session-current', currentProjectId: 'project-current' },
+      [{ sessionId: 'session-other', link }],
+      'investigation:readSurface',
+    );
+    expect(result).toMatchObject({ ok: false, status: 'error', errorCode: 'INVESTIGATION_SESSION_DENIED' });
+    expect(readChatSurface).not.toHaveBeenCalled();
+  });
+
+  it('answers a surface that no longer reads as a failure, not a throw', async () => {
+    readChatSurface.mockImplementation(() => {
+      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', 'gone');
     });
-    createLookup.mockReturnValue({
-      getClaim: (id: string) => (id === 'cl-1' ? claim : null),
-      getExperiment: (id: string) => {
-        if (id === 'ex-1') return experiment;
-        throw new InvestigationError('INVESTIGATION_INVARIANT_VIOLATION', 'receipt no longer verifies');
-      },
-    });
-    const result = await invoke({ currentSessionId: 'session-current', currentProjectId: 'project-current' }, [
-      { sessionId: 'session-current', artifactId: 'rep-1', expectedHash: HASH },
-    ]);
-    expect(result).toMatchObject({
-      ok: true,
-      status: 'ready',
-      resolvedReport: { claims: [claim], experiments: [experiment], missing: { claims: 1, experiments: 1 } },
-    });
+    const result = await invoke(
+      { currentSessionId: 'session-current', currentProjectId: 'project-current' },
+      [{ sessionId: 'session-current', link }],
+      'investigation:readSurface',
+    );
+    expect(result).toMatchObject({ ok: false, status: 'error', errorCode: 'ARTIFACT_NOT_FOUND' });
   });
 });
 
@@ -216,5 +229,45 @@ describe('investigation:list ownership and payload', () => {
     { ...scope, cursor: { createdAt: 'bad', artifactId: '../x' } },
   ])('rejects malformed or adjustable paging', (request) => {
     expect(() => run(request)).toThrow(IpcValidationError);
+  });
+});
+
+describe('investigation:exportDeveloperReport', () => {
+  const current = { currentSessionId: 'session-current', currentProjectId: 'project-current' };
+  const request = { sessionId: 'session-current', artifactId: 'invart-1', expectedHash: HASH };
+  const exportReport = (args: unknown[]) => invoke(current, args, 'investigation:exportDeveloperReport');
+
+  beforeEach(() => {
+    handle.mockReset();
+    showSaveDialog.mockReset();
+    buildDeveloperReport.mockReset();
+    readSession.mockReturnValue({ sessionId: 'session-current', projectId: 'project-current' });
+    buildDeveloperReport.mockResolvedValue({ title: 'Shadow: cost', zip: new Uint8Array([80, 75, 5, 6]) });
+  });
+
+  it('writes the zip where the person picks in the dialog, and nothing when they decline', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'rdc-dev-report-'));
+    try {
+      const target = path.join(directory, 'report.zip');
+      showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: target });
+      await expect(exportReport([request])).resolves.toEqual({ path: target });
+      expect(showSaveDialog.mock.calls[0]![0]).toMatchObject({ defaultPath: 'Shadow- cost.zip' });
+      expect([...readFileSync(target)]).toEqual([80, 75, 5, 6]);
+
+      rmSync(target);
+      showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: '' });
+      await expect(exportReport([request])).resolves.toBeNull();
+      expect(readdirSync(directory)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a session that is not current before building anything or asking for a path', async () => {
+    await expect(exportReport([{ ...request, sessionId: 'session-other' }])).rejects.toMatchObject({
+      code: 'INVESTIGATION_SESSION_DENIED',
+    });
+    expect(buildDeveloperReport).not.toHaveBeenCalled();
+    expect(showSaveDialog).not.toHaveBeenCalled();
   });
 });

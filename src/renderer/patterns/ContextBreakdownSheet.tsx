@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { formatTokenCount } from '@shared/utils/tokens';
-import { cn } from '../lib/cn';
 import { useDynStyle } from '../lib/useDynStyle';
 import { useI18n } from '../i18n';
+import { Button } from '../ui/Button';
 import { Disclosure } from '../ui/Disclosure';
 import { InlineError } from '../ui/InlineError';
 import { ReadingSheet } from '../ui/ReadingSheet';
 import { ContextBreakdownLegend } from './ContextBreakdownLegend';
 import { ContextRunMeterBand, ContextUsageCost } from './ContextRunMeterBand';
+import { breakdownSegments, ContextSegmentBar } from './ContextSegmentBar';
 import {
   awaitsExecutionContextWindow,
   resolveDisplayedCompactionThreshold,
@@ -16,7 +17,7 @@ import {
   resolveDisplayedPromptBudget,
   type ContextUsageSelectedProfile,
 } from './contextUsageDisplay';
-import { CONTEXT_BREAKDOWN_ORDER, SEGMENT_LABEL_KEYS } from './contextBreakdownMeta';
+import { SEGMENT_LABEL_KEYS } from './contextBreakdownMeta';
 import type {
   ContextUsageBreakdownId,
   PreparedTurnContextSummary,
@@ -24,33 +25,9 @@ import type {
 } from '@shared/types/session';
 import './ContextBreakdownSheet.css';
 import './ContextBreakdownMeter.css';
-import './ContextBreakdownLegend.css';
 
 type PreparationPhase = 'idle' | 'preparing' | 'current' | 'actual';
 const METER_UNAVAILABLE = '—';
-
-const ContextBarSegment: React.FC<{
-  id?: ContextUsageBreakdownId;
-  widthPercent: number;
-  title?: string;
-  active?: boolean;
-  onActivate?: (id: ContextUsageBreakdownId) => void;
-}> = ({ id, widthPercent, title, active = false, onActivate }) => {
-  const dynStyle = useDynStyle({
-    '--context-segment-width': `${widthPercent}%`,
-  });
-
-  return (
-    <span
-      className={cn('context-breakdown-bar-segment', active && 'is-active')}
-      aria-hidden="true"
-      data-segment={id}
-      data-tooltip={title}
-      onPointerEnter={id && onActivate ? () => onActivate(id) : undefined}
-      {...dynStyle}
-    />
-  );
-};
 
 interface ContextBreakdownContentProps {
   prepared: PreparedTurnContextSummary | null;
@@ -69,8 +46,10 @@ export const ContextBreakdownSheet: React.FC<
     open: boolean;
     onClose: () => void;
     detailsSaveError?: string;
+    /** Opens the session's turn-by-turn usage report; absent where there is no session or no report to open. */
+    onOpenReport?: () => void;
   }
-> = ({ open, onClose, detailsSaveError, ...content }) => {
+> = ({ open, onClose, detailsSaveError, onOpenReport, ...content }) => {
   const { t } = useI18n();
   return (
     <ReadingSheet
@@ -81,6 +60,13 @@ export const ContextBreakdownSheet: React.FC<
       className="context-breakdown"
       dataTestId="context-breakdown"
       animateHeight
+      actions={
+        onOpenReport ? (
+          <Button size="sm" variant="ghost" onClick={onOpenReport} data-testid="context-breakdown-open-report">
+            {t('contextBreakdown.openReport')}
+          </Button>
+        ) : undefined
+      }
       status={
         detailsSaveError === undefined ? undefined : (
           <InlineError detail={detailsSaveError}>{t('contextBreakdown.detailsSaveFailed')}</InlineError>
@@ -125,16 +111,9 @@ export const ContextBreakdownContent: React.FC<ContextBreakdownContentProps> = (
   const hasAuthoritativeBreakdown =
     (showPrepared && !awaitingWindow) || Boolean(!showPrepared && usage && usage.breakdown !== null);
   const denom = windowTokens ?? 0;
-  const pct = (tokens: number): number => (denom > 0 ? (tokens / denom) * 100 : 0);
-  const orderedEntries = CONTEXT_BREAKDOWN_ORDER.map(
-    (id) => breakdown.find((entry) => entry.id === id) ?? { id, tokens: 0 },
-  );
-  const barEntries = orderedEntries.filter(
-    (entry) =>
-      entry.tokens > 0 &&
-      entry.id !== 'free' &&
-      entry.id !== 'mcp_tools_deferred' &&
-      entry.id !== 'builtin_tools_deferred',
+  const barEntries = breakdownSegments(
+    breakdown,
+    (entry) => `${t(SEGMENT_LABEL_KEYS[entry.id])} · ${formatTokenCount(entry.tokens)}`,
   );
   const summaryCaption = awaitingWindow
     ? t('contextBreakdown.windowPending')
@@ -186,28 +165,22 @@ export const ContextBreakdownContent: React.FC<ContextBreakdownContentProps> = (
           </span>
         </div>
         <div className="context-breakdown-scale" {...thresholdStyle}>
-          <div className="context-breakdown-bar" aria-hidden="true" onPointerLeave={() => setLinkedSegment(null)}>
-            {barEntries.map((entry) => (
-              <ContextBarSegment
-                key={entry.id}
-                id={entry.id}
-                widthPercent={pct(entry.tokens)}
-                title={`${t(SEGMENT_LABEL_KEYS[entry.id])} · ${formatTokenCount(entry.tokens)}`}
-                active={linkedSegment === entry.id}
-                onActivate={setLinkedSegment}
-              />
-            ))}
-            {barEntries.length === 0 &&
-            !awaitingWindow &&
-            typeof occupiedTokens === 'number' &&
-            occupiedTokens > 0 &&
-            denom > 0 ? (
-              <ContextBarSegment widthPercent={Math.min(100, pct(occupiedTokens))} />
-            ) : null}
+          <ContextSegmentBar
+            segments={
+              barEntries.length > 0
+                ? barEntries
+                : !awaitingWindow && typeof occupiedTokens === 'number' && occupiedTokens > 0
+                  ? [{ tokens: occupiedTokens }]
+                  : []
+            }
+            total={denom}
+            linkedId={linkedSegment}
+            onLinkedId={setLinkedSegment}
+          >
             {thresholdRatio != null ? (
               <span className="context-breakdown-bar-threshold" data-testid="context-breakdown-bar-threshold" />
             ) : null}
-          </div>
+          </ContextSegmentBar>
           {thresholdRatio !== null && compactionThresholdTokens !== null ? (
             <span className="context-breakdown-scale-label">
               {t('contextBreakdown.budgetNote.threshold', { threshold: formatTokenCount(compactionThresholdTokens) })}

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import {
   INVESTIGATION_VERIFICATION_TARGETS,
+  type InvestigationDeliverable,
   type InvestigationVerificationTarget,
 } from '@shared/types/renderdocInvestigation';
 import { hashCaptureFile } from '../runtime/captureContentHash';
@@ -31,6 +32,7 @@ export interface InvestigationPlanHost {
 export async function prepareInvestigationPlan(input: {
   mission: InvestigationPlanContract['mission'];
   verificationTarget?: InvestigationVerificationTarget;
+  deliverables?: readonly InvestigationDeliverable[];
   sessionId: string;
   projectId: string | null;
   captureScope?: unknown;
@@ -48,6 +50,7 @@ export async function prepareInvestigationPlan(input: {
   const baseContract: InvestigationPlanContract = {
     mission: input.mission,
     ...(input.verificationTarget ? { verificationTarget: input.verificationTarget } : {}),
+    ...(input.deliverables?.length ? { deliverables: [...input.deliverables] } : {}),
   };
   if (input.captureScope === undefined) return baseContract;
   const proposal = proposalSchema.parse(input.captureScope);

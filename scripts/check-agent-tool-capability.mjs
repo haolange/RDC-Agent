@@ -21,16 +21,24 @@ if (!preflight.includes('CONVERSATION_LLM_TOOLS_UNAVAILABLE') || !preflight.incl
   fail('Route preflight must fail closed through the shared Agent tool-eligibility gate');
 }
 
+// The session model gate asks conversation's executable-route authority, which main's composition root injects, and
+// that authority answers through the route preflight above.
 const sessionModelGate = fs.readFileSync(
   path.join(repoRoot, 'src/main/agent-runtime/interactions/sessionModelGate.ts'),
   'utf8',
 );
-if (!sessionModelGate.includes('isAgentToolExecutableModel')) {
-  fail('The session model gate must use the shared Agent tool-eligibility gate');
+const executableRoute = fs.readFileSync(path.join(repoRoot, 'src/main/conversation/ExecutableRoute.ts'), 'utf8');
+const mainEntry = fs.readFileSync(path.join(repoRoot, 'src/main/index.ts'), 'utf8');
+if (
+  !sessionModelGate.includes('await executableRouteCheck(') ||
+  !mainEntry.includes('bindExecutableRouteCheck(requireExecutableRoute)') ||
+  !executableRoute.includes('resolveAgentRoutePreflight')
+) {
+  fail('The session model gate must use the shared Agent tool-eligibility gate through the executable route');
 }
 const sessionHandler = fs.readFileSync(path.join(repoRoot, 'src/main/ipc/projectSessionHandlers.ts'), 'utf8');
-if (!sessionHandler.includes('assertSessionModelExecutable')) {
-  fail('session:setModelOverride must use the session model gate');
+if (!sessionHandler.includes('await requireExecutableRoute(')) {
+  fail('session:setModelOverride must use the executable route');
 }
 const planApproval = fs.readFileSync(
   path.join(repoRoot, 'src/main/agent-runtime/interactions/PlanApprovalTransaction.ts'),

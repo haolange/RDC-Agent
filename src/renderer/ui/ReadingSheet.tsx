@@ -1,7 +1,7 @@
-import { useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../lib/cn';
-import { useOverlayLayer } from '../lib/overlayStack';
+import { isStackedOverlayLayer, useOverlayLayer } from '../lib/overlayStack';
 import { useModalFocus } from '../lib/useModalFocus';
 import { useReadingPanelGeometry } from '../lib/useReadingPanelGeometry';
 import { useReadingSheetHeight } from '../lib/useReadingSheetHeight';
@@ -27,6 +27,15 @@ export interface ReadingSheetProps {
   dataTestId?: string;
   /** Follow intrinsic content size with a bottom-anchored transition in the workbench. */
   animateHeight?: boolean;
+  /**
+   * `expanded` lifts the sheet off the reading area to nearly the whole window, at the same proportions as the other
+   * large reading surfaces; the body stays the same scroller, so the reading position survives the change.
+   */
+  size?: 'reading' | 'expanded';
+  /** What Escape does instead of closing, such as leaving the expanded size first. */
+  onEscape?: () => void;
+  /** Focus target on close when the control that opened the sheet has since been replaced. */
+  fallbackFocusRef?: RefObject<HTMLElement>;
 }
 
 /**
@@ -46,23 +55,30 @@ export function ReadingSheet({
   className,
   dataTestId,
   animateHeight = false,
+  size = 'reading',
+  onEscape,
+  fallbackFocusRef,
 }: ReadingSheetProps) {
   const titleId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
   const geometry = useReadingPanelGeometry();
   const shown = open && (geometry.ready || !geometry.anchored);
   const { layerId } = useOverlayLayer(shown, 'layout');
+  // Opened over another overlay (a dialog's list), the sheet rises to that overlay's level so what Escape and focus
+  // treat as the top layer is also the one on top.
+  const stacked = isStackedOverlayLayer(layerId);
   const presence = usePresence(shown, sheetRef, onExited);
-  useModalFocus({ open: shown, containerRef: sheetRef, onClose, layerId });
+  useModalFocus({ open: shown, containerRef: sheetRef, onClose, onEscape, fallbackFocusRef, layerId });
   const contentRef = useRef<HTMLDivElement>(null);
-  const animated = presence.mounted && geometry.ready && animateHeight;
+  const expanded = size === 'expanded';
+  const animated = presence.mounted && geometry.ready && animateHeight && !expanded;
   useReadingSheetHeight(animated, sheetRef, contentRef, Boolean(status));
 
   if (typeof document === 'undefined' || !presence.mounted) return null;
 
   return createPortal(
     <div
-      className={cn('ui-reading-sheet-overlay', !geometry.anchored && 'is-viewport')}
+      className={cn('ui-reading-sheet-overlay', !geometry.anchored && 'is-viewport', stacked && 'is-stacked')}
       {...geometry.style}
       data-state={presence.state}
       onMouseDown={(event) => {
@@ -71,7 +87,7 @@ export function ReadingSheet({
     >
       <div
         ref={sheetRef}
-        className={cn('ui-reading-sheet', animated && 'is-height-animated', className)}
+        className={cn('ui-reading-sheet', animated && 'is-height-animated', expanded && 'is-expanded', className)}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

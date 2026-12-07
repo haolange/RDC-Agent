@@ -17,6 +17,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'app:getAvatarDataUrl': 'desktop-only',
   'app:openPath': 'mutation',
   'app:copyText': 'mutation',
+  'app:copyRegionImage': 'desktop-only',
   'app:readClipboardText': 'read',
   'app:getCrashFiles': 'read',
   'app:clearCrashFiles': 'mutation',
@@ -57,6 +58,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'workflow:getState': 'read',
   'workflow:resume': 'mutation',
   'workflow:getRunUsage': 'read',
+  'workflow:getUsageReport': 'read',
 
   'memory:issueApprovalToken': 'high-impact',
   'memory:list': 'read',
@@ -65,7 +67,10 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'memory:delete': 'mutation',
 
   'investigation:read': 'read',
+  'investigation:readSurface': 'read',
   'investigation:list': 'read',
+  'investigation:exportDeveloperReport': 'high-impact',
+  'investigation:exportVisualReportPdf': 'desktop-only',
 
   'plan:reopenReview': 'mutation',
   'plan:cancelReview': 'mutation',

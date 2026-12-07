@@ -1,0 +1,53 @@
+/* The print surface: a visual report laid out at the page's width while it prints, and the overlay over the window. */
+
+.print-surface {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 180mm;
+  background: var(--token-bg-app);
+  color: var(--token-text-primary);
+}
+
+.print-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  background: var(--token-bg-app);
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+}
+
+/* The light theme applies at once for the print: no colour may still be on its way when the page is printed. */
+html[data-print-surface] body,
+html[data-print-surface] .print-surface * {
+  transition: none;
+  animation: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  /* The window clips html, body and #root to its height; a printed report runs over as many pages as it needs. */
+  html[data-print-surface],
+  html[data-print-surface] body {
+    height: auto;
+    overflow: visible;
+  }
+
+  html[data-print-surface] body > :not(.print-surface) {
+    display: none;
+  }
+
+  html[data-print-surface] .print-surface {
+    position: static;
+    width: auto;
+  }
+}

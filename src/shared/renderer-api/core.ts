@@ -26,6 +26,7 @@ export function createAppShellApi(transport: RendererApiTransport): AppShellApi 
     getAvatarDataUrl: (avatarPath) => transport.invoke('app:getAvatarDataUrl', avatarPath),
     openPath: (targetPath) => transport.invoke('app:openPath', targetPath),
     copyText: (text) => transport.invoke('app:copyText', text),
+    copyRegionImage: (rect) => transport.invoke('app:copyRegionImage', rect),
     readClipboardText: () => transport.invoke('app:readClipboardText'),
     getCrashFiles: () => transport.invoke('app:getCrashFiles'),
     clearCrashFiles: () => transport.invoke('app:clearCrashFiles'),
@@ -91,13 +92,17 @@ export function createWorkflowApi(transport: RendererApiTransport): WorkflowApi 
     getState: () => transport.invoke('workflow:getState'),
     resume: (sessionId) => transport.invoke('workflow:resume', sessionId),
     getRunUsage: (request) => transport.invoke('workflow:getRunUsage', request),
+    getUsageReport: (request) => transport.invoke('workflow:getUsageReport', request),
   };
 }
 
 export function createInvestigationApi(transport: RendererApiTransport): InvestigationApi {
   return {
     read: (request) => transport.invoke('investigation:read', request),
+    readSurface: (request) => transport.invoke('investigation:readSurface', request),
     list: (request) => transport.invoke('investigation:list', request),
+    exportDeveloperReport: (request) => transport.invoke('investigation:exportDeveloperReport', request),
+    exportVisualReportPdf: (request) => transport.invoke('investigation:exportVisualReportPdf', request),
   };
 }
 

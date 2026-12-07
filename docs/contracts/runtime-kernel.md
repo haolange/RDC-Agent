@@ -291,7 +291,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 索引保留同操作的非法参数请求和错误返回，`request` 为原记录的结构化 RDC 请求，`argumentsShape` 仅说明 object/array/null/missing 等形状，不宣称参数或权限有效；无 args 不补 null/零值。请求指纹覆盖原记录请求（含 experimentId 与额外字段），相同 callId 的请求变化不会被去重掩盖。非法请求数量不等于执行数量。
 
-Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 57 ids，含 `shell` / `read_image` / `code_interpreter` / `artifact_read` / `runtime_context` / `rdc_probe`、五个 deferred `knowledge_*` 与四个 `investigation_*`）。
+Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` / `read_image` / `code_interpreter` / `artifact_read` / `runtime_context` / `rdc_probe`、五个 deferred `knowledge_*`、四个 `investigation_*` 与 core 的 `present_ui`）。`present_ui` 只对会话自身的回合提供：子代理的答复回到父代理，不提供它。
 
 - Manifest token 经 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 展开（`read` 含 `read_file`+`read_image`+`artifact_read`，`runtimeContext` 展开为 `runtime_context`，`knowledge` 含五个 Knowledge 工具，`investigation` 含四个 Investigation 工具，`interpreter`/`image`/`shell` 为专用 token）；`REJECTED_TOOL_TOKENS` 拒绝无静默 fallback（含旧 token `bash`、`rdcContext`、`rdc`、`rdc_context`）。
 
@@ -619,7 +619,7 @@ Stop 后的 cancelled execution 保持不可变。用户在后续回合明确要
 
 TaskStore 不迁移、不转换：正常运行只有当前格式，其他格式写下的 `task-state.json` 或缺少它的非空任务目录明确拒绝并保留原件。runtimeInstanceId 变化使未结束执行转 interrupted；持久化恢复不自动启动模型、工具或重置预算。显式重试/恢复创建新执行，并继承限制与已消费预算。
 
-subagent（mode=background） 必须绑定 Task，持久化启动状态后返回执行标识。subagent 执行记录写入 `dispatch`（`wait` 或 `background`），供投影显示；缺省表示该执行写入时尚未记录此事实。query/result 读取状态与结果；wait/join 等待既有执行；message 提交有限补充；cancel 和 task_stop 取消执行树并 join。父回复可以结束而 Task 继续托管；父 Task 正式完成检查子任务、阻塞、失败及结果。用户 Stop、会话删除和应用退出清理运行树；未观察进程退出不能声明清理完成。
+subagent（mode=background） 必须绑定 Task，持久化启动状态后返回执行标识。subagent 执行记录必有 `dispatch`（`wait` 或 `background`），供投影显示，其他模式的执行没有它；Task store 校验这一点，缺失的记录判为损坏。query/result 读取状态与结果；wait/join 等待既有执行；message 提交有限补充；cancel 和 task_stop 取消执行树并 join。父回复可以结束而 Task 继续托管；父 Task 正式完成检查子任务、阻塞、失败及结果。用户 Stop、会话删除和应用退出清理运行树；未观察进程退出不能声明清理完成。
 
 每个父 `subagent` tool call 只绑定一份所属 session 的子代理可见记录；child session、Task execution ID 与 generation 约束归属并隔离迟到事件。
 

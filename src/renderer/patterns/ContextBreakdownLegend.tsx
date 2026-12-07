@@ -4,6 +4,8 @@ import { cn } from '../lib/cn';
 import { useI18n } from '../i18n';
 import { CONTEXT_BREAKDOWN_GROUPS, COUNT_SUFFIX_KEYS, SEGMENT_LABEL_KEYS } from './contextBreakdownMeta';
 import type { ContextUsageBreakdownEntry, ContextUsageBreakdownId } from '@shared/types/session';
+import './contextSegments.css';
+import './ContextBreakdownLegend.css';
 
 export const ContextBreakdownLegend: React.FC<{
   entries: ContextUsageBreakdownEntry[];

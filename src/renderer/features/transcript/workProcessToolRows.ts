@@ -363,7 +363,7 @@ const resultIndicatesFailure = (parsedResult: unknown, raw?: string): boolean =>
   return /approval required|no changes were made/i.test(raw ?? '');
 };
 
-const ARTIFACT_KINDS = ['tool-outputs', 'plans', 'investigation', 'outputs'] as const;
+const ARTIFACT_KINDS = ['tool-outputs', 'plans', 'investigation', 'surfaces', 'outputs'] as const;
 
 /** A stored artifact is named by the kind of record it is; its address and hash stay in the raw receipt. */
 const artifactObject = (argsPreview: string | undefined, t: Translator): string => {

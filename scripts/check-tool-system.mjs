@@ -47,8 +47,8 @@ function main() {
   const { parseAgentMarkdownStrict } = require('../src/main/settings/agent-manifests/agentManifestParse.ts');
 
   assert(
-    BUILTIN_AGENT_TOOL_IDS.length === 57,
-    `BUILTIN_AGENT_TOOL_IDS.length must be 57, got ${BUILTIN_AGENT_TOOL_IDS.length}`,
+    BUILTIN_AGENT_TOOL_IDS.length === 58,
+    `BUILTIN_AGENT_TOOL_IDS.length must be 58, got ${BUILTIN_AGENT_TOOL_IDS.length}`,
   );
 
   const builtinSet = new Set(BUILTIN_AGENT_TOOL_IDS);
@@ -188,12 +188,10 @@ function main() {
 
   // Context Window Phase 2：MCP deferred loading 计量 id 与前缀规则。
   const sessionTypes = fs.readFileSync(path.join(repoRoot, 'src/shared/types/session.ts'), 'utf8');
+  const breakdownIds = /CONTEXT_USAGE_BREAKDOWN_IDS\s*=\s*\[([\s\S]*?)\]\s*as const/.exec(sessionTypes)?.[1] ?? '';
+  assert(breakdownIds.includes("'mcp_tools_deferred'"), 'ContextUsageBreakdownId must include mcp_tools_deferred');
   assert(
-    /ContextUsageBreakdownId\s*=[\s\S]*?'mcp_tools_deferred'/.test(sessionTypes),
-    'ContextUsageBreakdownId must include mcp_tools_deferred',
-  );
-  assert(
-    /ContextUsageBreakdownId\s*=[\s\S]*?'builtin_tools_deferred'/.test(sessionTypes),
+    breakdownIds.includes("'builtin_tools_deferred'"),
     'ContextUsageBreakdownId must include builtin_tools_deferred',
   );
 

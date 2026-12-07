@@ -143,6 +143,13 @@ function causalMethodGap(
   return { gap: undefined, checked };
 }
 
+/**
+ * No review counts yet. Says what makes one count, because a verifier run without the binding (or bound to a source
+ * Task that has run again since) leaves nothing here, and repeating it changes nothing.
+ */
+const NO_COUNTED_REVIEW =
+  'No independent review counts for this result yet. A review counts only when it is a completed verifier Task whose executionRequirements.independentOfTaskIds names the Tasks that produced the cited records, run after their current executions. A verifier called without that binding, or bound to a source Task that has run again since, does not count. Create or update such a review Task, grant it the current Claims, Evidence, and Experiments cited by the report, and run it.';
+
 /** Check that at least one independent verifier read the report's cited Claims, Evidence, and Experiments. */
 export function verifyIndependentReportReads(
   report: InvestigationReport,
@@ -194,6 +201,7 @@ export function verifyIndependentReportReads(
   });
 
   if (!covered) {
+    if (reads.length === 0) return NO_COUNTED_REVIEW;
     const firstCausal = checked[0];
     if (firstCausal) {
       return `Independent verifier must read the current source Claim or ClaimSet, experiment ${firstCausal.exp.experimentId}, and its original baseline and variant measurements or images. Grant those references and review the current result.`;

@@ -1,6 +1,6 @@
 /**
  * Canonical builtin Skill inventory for T12.
- * 23 Mission / Knowledge / Coordinator + 9 general. No orphan, duplicate, or legacy names.
+ * 23 Mission / Knowledge / Coordinator + 10 general. No orphan, duplicate, or legacy names.
  */
 
 export const GENERAL_SKILL_IDS = [
@@ -8,6 +8,7 @@ export const GENERAL_SKILL_IDS = [
   'verify',
   'simplify',
   'remember',
+  'surface-composition',
   'rdc-context',
   'rdc-tool-shell',
   'debugger-rdc-tools',

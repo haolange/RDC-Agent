@@ -12,6 +12,12 @@ export interface CopyButtonProps {
   label: string;
   copiedLabel: string;
   className?: string;
+  /**
+   * The copy cannot be made right now. The button stays focusable so its tooltip can say why (`disabledLabel`);
+   * a natively disabled button gets no pointer events and could not show it.
+   */
+  disabled?: boolean;
+  disabledLabel?: string;
   'data-testid'?: string;
 }
 
@@ -29,20 +35,29 @@ export function useCopyFeedback(onCopy: () => Promise<boolean>) {
 }
 
 /** Confirmation appears once the clipboard accepts the text. */
-export function CopyButton({ onCopy, label, copiedLabel, className, 'data-testid': testId }: CopyButtonProps) {
+export function CopyButton({
+  onCopy,
+  label,
+  copiedLabel,
+  className,
+  disabled = false,
+  disabledLabel,
+  'data-testid': testId,
+}: CopyButtonProps) {
   const { copied, copy } = useCopyFeedback(onCopy);
   const current = copied ? copiedLabel : label;
   return (
     <button
       type="button"
-      className={cn('ui-copy-button', copied && 'is-copied', className)}
+      className={cn('ui-copy-button', copied && 'is-copied', disabled && 'is-disabled', className)}
       aria-label={current}
-      data-tooltip={current}
+      aria-disabled={disabled ? 'true' : undefined}
+      data-tooltip={disabled ? (disabledLabel ?? current) : current}
       data-copied={copied ? 'true' : 'false'}
       data-testid={testId}
       onClick={(event) => {
         event.stopPropagation();
-        void copy();
+        if (!disabled) void copy();
       }}
     >
       <Icon name={copied ? 'check' : 'copy'} size={14} />

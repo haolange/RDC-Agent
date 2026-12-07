@@ -162,6 +162,84 @@
     "reload": true,
     "waitMs": 2500
    }
+  ],
+  "report": [
+   {
+    "preset": "ollama"
+   },
+   {
+    "waitFor": "[data-testid=\"sidebar-user-settings-trigger\"]"
+   },
+   {
+    "click": true,
+    "testId": "sidebar-user-settings-trigger"
+   },
+   {
+    "click": true,
+    "testId": "open-settings-entry"
+   },
+   {
+    "waitFor": "[data-testid=\"settings-nav-agents\"]"
+   },
+   {
+    "click": true,
+    "testId": "settings-nav-agents",
+    "waitMs": 800
+   },
+   {
+    "waitFor": "[data-testid=\"settings-agent-default-model\"] [data-testid=\"settings-model-cascade-trigger\"]"
+   },
+   {
+    "click": true,
+    "selector": "[data-testid=\"settings-agent-default-model\"] [data-testid=\"settings-model-cascade-trigger\"]",
+    "waitMs": 500
+   },
+   {
+    "waitFor": ".settings-model-option[data-model-id=\"qa-vision:12b\"]"
+   },
+   {
+    "click": true,
+    "selector": ".settings-model-option[data-model-id=\"qa-vision:12b\"]",
+    "waitMs": 1500
+   },
+   {
+    "reload": true,
+    "waitMs": 2500
+   },
+   {
+    "waitFor": ".composer-textarea"
+   },
+   {
+    "type": "qa:report 对比这一帧改动前后的画面。",
+    "selector": ".composer-textarea",
+    "waitMs": 300
+   },
+   {
+    "click": true,
+    "testId": "debugger-start-button",
+    "waitMs": 25000
+   },
+   {
+    "reload": true,
+    "waitMs": 2500
+   }
+  ],
+  "visual-report": [
+   {
+    "preset": "report"
+   },
+   {
+    "waitFor": "[data-testid=\"investigation-result-card-generate\"]"
+   },
+   {
+    "click": true,
+    "testId": "investigation-result-card-generate",
+    "waitMs": 15000
+   },
+   {
+    "reload": true,
+    "waitMs": 2500
+   }
   ]
  },
  "scenarios": [
@@ -1961,6 +2039,266 @@
     }
    ],
    "settleMs": 1000
+  },
+  {
+   "id": "investigation-reader",
+   "setup": [
+    {
+     "preset": "report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"investigation-reader\"] .investigation-reader-pages",
+     "waitMs": 600
+    }
+   ],
+   "settleMs": 1200
+  },
+  {
+   "id": "investigation-reader-expanded",
+   "setup": [
+    {
+     "preset": "report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"investigation-reader\"] .investigation-reader-pages",
+     "waitMs": 400
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"investigation-reader\"] [aria-pressed]",
+     "waitMs": 800
+    },
+    {
+     "key": "Escape",
+     "waitMs": 800
+    },
+    {
+     "key": "Escape",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1000
+  },
+  {
+   "id": "investigation-result-card",
+   "setup": [
+    {
+     "preset": "visual-report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"investigation-result-card\"] [data-record-open-visual]",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1200
+  },
+  {
+   "id": "visual-report",
+   "setup": [
+    {
+     "preset": "visual-report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-record-open-visual]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": "[data-record-open-visual]",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"visual-report\"]",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1500,
+   "respond": [
+    {
+     "channel": "investigation:read",
+     "call": 3,
+     "patch": {
+      "/visualReport/surface/nodes/finding": {
+       "type": "unreadable",
+       "reason": "INVESTIGATION_REF_UNRESOLVED: claim claim-qa is no longer current"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "chat-surface",
+   "setup": [
+    {
+     "preset": "report"
+    },
+    {
+     "waitFor": ".composer-textarea"
+    },
+    {
+     "type": "qa:ui 用一张界面总结这次对比。",
+     "selector": ".composer-textarea",
+     "waitMs": 300
+    },
+    {
+     "click": true,
+     "testId": "debugger-start-button",
+     "waitMs": 20000
+    },
+    {
+     "reload": true,
+     "waitMs": 2500
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"chat-surface\"] .surface-action",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1500
+  },
+  {
+   "id": "usage-report",
+   "setup": [
+    {
+     "preset": "report"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"composer-usage-indicator\"]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "testId": "composer-usage-indicator",
+     "waitMs": 600
+    },
+    {
+     "waitFor": "[data-testid=\"context-breakdown-open-report\"]"
+    },
+    {
+     "click": true,
+     "testId": "context-breakdown-open-report",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"usage-report\"] [data-testid=\"usage-turn\"]",
+     "waitMs": 400
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"usage-report\"] [data-testid=\"usage-turn\"] .usage-turn-head",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1200
+  },
+  {
+   "id": "investigation-read-late",
+   "setup": [
+    {
+     "preset": "report"
+    },
+    {
+     "waitFor": ".project-item .session-item-icon-button"
+    },
+    {
+     "click": true,
+     "selector": ".project-item .session-item-icon-button",
+     "waitMs": 500
+    },
+    {
+     "click": true,
+     "selector": ".sidebar-context-menu .sidebar-context-menu-item:nth-of-type(3)",
+     "waitMs": 2000
+    },
+    {
+     "waitFor": ".composer-textarea"
+    },
+    {
+     "type": "列出工作区的文件。",
+     "selector": ".composer-textarea",
+     "waitMs": 300
+    },
+    {
+     "click": true,
+     "testId": "debugger-start-button",
+     "waitMs": 15000
+    },
+    {
+     "reload": true,
+     "waitMs": 2500
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": ".session-subitem:not(.is-selected) .session-item-select"
+    },
+    {
+     "click": true,
+     "selector": ".session-subitem:not(.is-selected) .session-item-select",
+     "waitMs": 1500
+    },
+    {
+     "waitFor": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": ".session-subitem:not(.is-selected) .session-item-select",
+     "waitMs": 1500
+    },
+    {
+     "release": "investigation:read",
+     "call": 2,
+     "waitMs": 1000
+    }
+   ],
+   "settleMs": 1200,
+   "variants": [
+    "dark-1440",
+    "light-1440"
+   ],
+   "respond": [
+    {
+     "channel": "investigation:read",
+     "call": 2,
+     "hold": true
+    }
+   ]
   }
  ]
 }

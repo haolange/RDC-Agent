@@ -25,7 +25,7 @@ export interface SessionContextTurnEntry {
   createdAt: number;
   completedAt: number;
   /** Main-validated completed execution, committed atomically with this turn. */
-  approvedExecutionCompletion?: { offerId?: string; planUri: string; planHash: string };
+  approvedExecutionCompletion?: { offerId: string; planUri: string; planHash: string };
 }
 
 export interface SessionContextArtifactDecision {

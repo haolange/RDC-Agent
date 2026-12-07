@@ -58,6 +58,7 @@
 - 领域字段不写入通用的 Task、Agent Profile 或会话消息；调查记录只引用 Task ID。
 - RenderDoc 能力经外部的 RDC-Tool CLI 提供。模型按需发现操作，不把整份目录展开成工具定义。
 - 回放、租约、身份与回执的合同见 `docs/architecture/rdc-runtime.md`。
+- 第 14 章的三种交付：终答就地交付，其中独占一段的报告链接在聊天里展开成结果卡；Developer Report 是从调查记录生成的技术报告 zip（`src/main/reports/developerReport/`）；Executive Visual Report 是第十种调查记录 `visual_report`，只存绑定，由主进程解析，在调查记录阅读面板的第二页显示并导出 PDF。合同见 `ARCHITECTURE.md` 裁决 E 与「交付物」。
 
 ## 0.3 不做
 
@@ -3768,7 +3769,7 @@ Optimizer investigates efficiency
 
 General 在声明完成前保存当前的 ready Report，按需委派 Report Writer 组织材料。General 的终答就地交付结论、证据、验证覆盖与未决项。用户切回 Mission 时可以基于已有报告和 Checkpoint 重新评估。
 
-Visual Design Skill 只能改变：
+视觉报告是模型从原语目录组合的一棵组件树：数值、行、图像和取自数据的文本都是绑定，由主进程从调查记录解析，读不到的节点标「不可读」；模型自写的只有标题、标签与叙事。所以下面的约束在结构上成立。Visual Design Skill（`surface-composition`）只能改变：
 
 - Layout；
 - Typography；
@@ -3785,6 +3786,8 @@ Visual Design Skill 只能改变：
 ---
 
 ## 14.2 Developer Report
+
+技术报告不需要模型：用户在结果卡或阅读面板导出，纯函数按下列章节从记录生成 `report.md` 与图片，章节标题跟随界面语言，某章没有来源记录时写「未记录」；有绑定该版报告的视觉报告时另加「图示」一章。
 
 ### 通用部分
 
@@ -3833,7 +3836,7 @@ Visual Design Skill 只能改变：
 
 ## 14.3 Executive Visual Report
 
-按需生成，不是每个小任务强制生成。
+按需生成，不是每个小任务强制生成：用户在提问里要求时，Mission 把它写进计划合同的 `deliverables`；Settings 的视觉报告策略设为「每次调查都生成」时，每个获批调查都带上它。列入合同后，调查须交出绑定交付版报告的视觉报告才算 completed。报告之后也可以从结果卡或阅读面板请当前 Agent 生成。
 
 内容：
 
@@ -3855,6 +3858,8 @@ Visual Design Skill 只能改变：
 - Timing Chart；
 - Resource Diagram；
 - Shader Block Diagram。
+
+这些对应 surface 原语里的调查组件：图像与像素证据、前后对比、Pass 图、GPU 耗时、资源生命周期、Shader 差异，另有论断、实验、像素采样、证据链与跨 capture 对齐，和通用的布局、统计、图表、表格组合在一起。同一个渲染器也画回答里的界面（`present_ui`）和宿主组合的逐轮用量报告。
 
 ---
 
@@ -3878,6 +3883,8 @@ Optimizer 必须明确：
 ```text
 Replay Gain ≠ Project Runtime Gain
 ```
+
+视觉报告的 GPU 耗时块固定标注这一句；Pass 图固定标注「重建的模型不等于原作者的设计」，重建或推断的节点与边画虚线。
 
 Analyzer 必须明确：
 

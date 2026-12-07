@@ -213,6 +213,10 @@ export const ConversationResolveMediaArgsSchema = z.tuple([
     .object({
       sessionId: ipcId(128, 'sessionId'),
       src: ipcNonEmptyString(4096, 'src'),
+      expectedHash: z
+        .string()
+        .regex(/^(?:sha256:)?[a-fA-F0-9]{64}$/, 'expectedHash must be a SHA-256 digest')
+        .optional(),
     })
     .strict(),
 ]);

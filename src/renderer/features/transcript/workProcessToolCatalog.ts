@@ -626,6 +626,17 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     completeVerb: 'chat.workProcessVerb.investigationListComplete',
     runningVerb: 'chat.workProcessVerb.investigationListRunning',
   },
+  present_ui: {
+    family: 'runtime',
+    icon: 'artifact-visual-report',
+    groupKind: 'runtime',
+    category: 'chat.toolDisplay.present_ui.category',
+    groupTitle: 'chat.toolDisplay.present_ui.category',
+    groupUnit: 'chat.toolDisplay.present_ui.groupUnit',
+    completeVerb: 'chat.workProcessVerb.presentUiComplete',
+    runningVerb: 'chat.workProcessVerb.presentUiRunning',
+    mutation: true,
+  },
 };
 
 const GENERIC_TOOL_DISPLAY: WorkProcessToolDisplay = {

@@ -6,8 +6,14 @@ vi.mock('../orchestration/WorkflowProjectionPublisher', () => ({
   },
 }));
 
+const ledgers = vi.hoisted(() => new Map<string, unknown[]>());
 vi.mock('../../sessions/store/sessionStores', () => ({
-  sessionContextStore: { writeSessionUsage: vi.fn(), readSessionUsage: vi.fn(() => null) },
+  sessionContextStore: {
+    appendUsageLedger: vi.fn((sessionId: string, line: unknown) =>
+      ledgers.set(sessionId, [...(ledgers.get(sessionId) ?? []), line]),
+    ),
+    readUsageLedger: vi.fn((sessionId: string) => ledgers.get(sessionId) ?? []),
+  },
   sessionRecordStore: { readSession: vi.fn(() => null) },
 }));
 
@@ -36,41 +42,57 @@ vi.mock('../../settings/settings-core/SettingsService', () => ({
 }));
 
 import { sessionContextStore } from '../../sessions/store/sessionStores';
-import { DebuggerLlmService } from './DebuggerLlmService';
+import { DebuggerLlmService, type ProviderCallUsage } from './DebuggerLlmService';
+import { bindUsageTurn } from './usageLineage';
+
+/** A provider call of the session's General; every test names what differs. */
+const call = (fields: Partial<ProviderCallUsage> & Pick<ProviderCallUsage, 'turnId' | 'sessionId'>) => ({
+  agentId: 'general',
+  providerId: 'openai',
+  modelId: 'gpt',
+  inputTokens: 10,
+  outputTokens: 1,
+  precomputedBreakdown: [],
+  tools: [],
+  ...fields,
+});
 
 describe('DebuggerLlmService cache aggregation', () => {
   let service: DebuggerLlmService;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    ledgers.clear();
     service = new DebuggerLlmService();
   });
 
   it('accumulates hit/miss and exposes last-turn vs cumulative rates', () => {
-    service.recordAgentTurnUsage({
-      runId: 'run_1',
-      turnId: 'turn_1',
-      sessionId: 'sess_1',
-      providerId: 'openai',
-      modelId: 'gpt',
-      inputTokens: 100,
-      outputTokens: 10,
-      cacheHitTokens: 20,
-      cacheMissTokens: 80,
-      precomputedBreakdown: [],
-    });
-    service.recordAgentTurnUsage({
-      runId: 'run_1',
-      turnId: 'turn_1',
-      sessionId: 'sess_1',
-      providerId: 'openai',
-      modelId: 'gpt',
-      inputTokens: 100,
-      outputTokens: 5,
-      cacheHitTokens: 90,
-      cacheMissTokens: 10,
-      precomputedBreakdown: [],
-    });
+    service.recordAgentTurnUsage(
+      call({
+        runId: 'run_1',
+        turnId: 'turn_1',
+        sessionId: 'sess_1',
+        providerId: 'openai',
+        modelId: 'gpt',
+        inputTokens: 100,
+        outputTokens: 10,
+        cacheHitTokens: 20,
+        cacheMissTokens: 80,
+      }),
+    );
+    service.recordAgentTurnUsage(
+      call({
+        runId: 'run_1',
+        turnId: 'turn_1',
+        sessionId: 'sess_1',
+        providerId: 'openai',
+        modelId: 'gpt',
+        inputTokens: 100,
+        outputTokens: 5,
+        cacheHitTokens: 90,
+        cacheMissTokens: 10,
+      }),
+    );
 
     const usage = service.getSessionContextUsage({ sessionId: 'sess_1', runId: 'run_1' }).usage;
     expect(usage).toMatchObject({
@@ -87,28 +109,30 @@ describe('DebuggerLlmService cache aggregation', () => {
   });
 
   it('clears last-turn cache when the latest call has no cache telemetry', () => {
-    service.recordAgentTurnUsage({
-      runId: 'run_2',
-      turnId: 'turn_2',
-      sessionId: 'sess_2',
-      providerId: 'openai',
-      modelId: 'gpt',
-      inputTokens: 50,
-      outputTokens: 2,
-      cacheHitTokens: 40,
-      cacheMissTokens: 10,
-      precomputedBreakdown: [],
-    });
-    service.recordAgentTurnUsage({
-      runId: 'run_2',
-      turnId: 'turn_2',
-      sessionId: 'sess_2',
-      providerId: 'openai',
-      modelId: 'gpt',
-      inputTokens: 40,
-      outputTokens: 2,
-      precomputedBreakdown: [],
-    });
+    service.recordAgentTurnUsage(
+      call({
+        runId: 'run_2',
+        turnId: 'turn_2',
+        sessionId: 'sess_2',
+        providerId: 'openai',
+        modelId: 'gpt',
+        inputTokens: 50,
+        outputTokens: 2,
+        cacheHitTokens: 40,
+        cacheMissTokens: 10,
+      }),
+    );
+    service.recordAgentTurnUsage(
+      call({
+        runId: 'run_2',
+        turnId: 'turn_2',
+        sessionId: 'sess_2',
+        providerId: 'openai',
+        modelId: 'gpt',
+        inputTokens: 40,
+        outputTokens: 2,
+      }),
+    );
 
     const usage = service.getSessionContextUsage({ sessionId: 'sess_2', runId: 'run_2' }).usage;
     expect(usage?.cacheHitTokens).toBe(40);
@@ -128,15 +152,11 @@ describe('DebuggerLlmService cache aggregation', () => {
       modelId: 'model',
       inputTokens: 12,
       outputTokens: 1,
-      precomputedBreakdown: [],
     };
-    service.recordAgentTurnUsage({
-      ...turn,
-      reasoningTokens: 0,
-      cacheReadTokens: 0,
-      cost: { input: 0, output: 0, total: 0 },
-    });
-    service.recordAgentTurnUsage(turn);
+    service.recordAgentTurnUsage(
+      call({ ...turn, reasoningTokens: 0, cacheReadTokens: 0, cost: { input: 0, output: 0, total: 0 } }),
+    );
+    service.recordAgentTurnUsage(call(turn));
     const { usage } = service.getSessionContextUsage({ sessionId: turn.sessionId });
     expect(usage).toMatchObject({ cumulativeCost: 0, reasoningTokens: 0, cacheReadTokens: 0 });
     expect(usage).not.toHaveProperty('cost');
@@ -144,16 +164,17 @@ describe('DebuggerLlmService cache aggregation', () => {
   });
 
   it('omits cache block fields when no call reported cache stats', () => {
-    service.recordAgentTurnUsage({
-      runId: 'run_3',
-      turnId: 'turn_3',
-      sessionId: 'sess_3',
-      providerId: 'openai',
-      modelId: 'gpt',
-      inputTokens: 10,
-      outputTokens: 1,
-      precomputedBreakdown: [],
-    });
+    service.recordAgentTurnUsage(
+      call({
+        runId: 'run_3',
+        turnId: 'turn_3',
+        sessionId: 'sess_3',
+        providerId: 'openai',
+        modelId: 'gpt',
+        inputTokens: 10,
+        outputTokens: 1,
+      }),
+    );
     const usage = service.getSessionContextUsage({ sessionId: 'sess_3', runId: 'run_3' }).usage;
     expect(usage?.cacheHitTokens).toBeUndefined();
     expect(usage?.cacheMissTokens).toBeUndefined();
@@ -161,24 +182,26 @@ describe('DebuggerLlmService cache aggregation', () => {
     expect(usage?.cumulativeCacheHitRate).toBeUndefined();
   });
   it('uses the top-level turn as the ordinary conversation key and retains the latest route', () => {
-    service.recordAgentTurnUsage({
-      turnId: 'turn_ordinary',
-      sessionId: 'sess_ordinary',
-      providerId: 'provider-a',
-      modelId: 'model-a',
-      inputTokens: 12,
-      outputTokens: 1,
-      precomputedBreakdown: [],
-    });
-    service.recordAgentTurnUsage({
-      turnId: 'turn_ordinary',
-      sessionId: 'sess_ordinary',
-      providerId: 'provider-b',
-      modelId: 'model-b',
-      inputTokens: 8,
-      outputTokens: 2,
-      precomputedBreakdown: [],
-    });
+    service.recordAgentTurnUsage(
+      call({
+        turnId: 'turn_ordinary',
+        sessionId: 'sess_ordinary',
+        providerId: 'provider-a',
+        modelId: 'model-a',
+        inputTokens: 12,
+        outputTokens: 1,
+      }),
+    );
+    service.recordAgentTurnUsage(
+      call({
+        turnId: 'turn_ordinary',
+        sessionId: 'sess_ordinary',
+        providerId: 'provider-b',
+        modelId: 'model-b',
+        inputTokens: 8,
+        outputTokens: 2,
+      }),
+    );
 
     const result = service.getSessionContextUsage({ sessionId: 'sess_ordinary' });
     expect(result.stale).toBe(false);
@@ -195,83 +218,114 @@ describe('DebuggerLlmService cache aggregation', () => {
     });
   });
 
-  it('marks only persisted usage as stale', () => {
-    vi.mocked(sessionContextStore.readSessionUsage).mockReturnValue({
-      runId: 'run_persisted',
+  it('folds a run back from the ledger after a restart, the same as it was counted live, and marks it stale', () => {
+    service.recordAgentTurnUsage(call({ runId: 'run_p', turnId: 't', sessionId: 'sess_p', cacheHitTokens: 4 }));
+    service.recordAgentTurnUsage(call({ runId: 'run_p', turnId: 't', sessionId: 'sess_p', cacheMissTokens: 6 }));
+    const live = service.getSessionContextUsage({ sessionId: 'sess_p' });
+    const restarted = new DebuggerLlmService().getSessionContextUsage({ sessionId: 'sess_p' });
+    expect(live.stale).toBe(false);
+    expect(restarted).toEqual({ usage: { ...live.usage, snapshotAt: expect.any(Number) }, stale: true });
+    expect(new DebuggerLlmService().getSessionContextUsage({ sessionId: 'sess_p', runId: 'run_other' })).toEqual({
+      usage: null,
+      stale: false,
+    });
+  });
+
+  it('appends no line for telemetry-free zero usage', () => {
+    service.recordAgentTurnUsage(
+      call({ turnId: 'turn_zero', sessionId: 'sess_zero', inputTokens: 0, outputTokens: 0 }),
+    );
+
+    expect(service.getSessionContextUsage({ sessionId: 'sess_zero' })).toEqual({ usage: null, stale: false });
+    expect(sessionContextStore.appendUsageLedger).not.toHaveBeenCalled();
+  });
+
+  it("puts a child's calls in the root session's ledger under the turn it works for, and leaves the run's totals alone", () => {
+    const child = 'sess_c::subagent::a';
+    const nested = `${child}::subagent::b`;
+    const unbindChild = bindUsageTurn(child, {
+      parentSessionId: 'sess_c',
+      parentTurn: { runId: 'run_c', turnId: 'turn_c' },
+    });
+    const unbindNested = bindUsageTurn(nested, { parentSessionId: child });
+    const background = `${child}::subagent::bg`;
+    const unbindBackground = bindUsageTurn(background, { parentSessionId: child, detached: true });
+    service.recordAgentTurnUsage(call({ runId: 'run_c', turnId: 'turn_c', sessionId: 'sess_c', tools: ['subagent'] }));
+    service.recordAgentTurnUsage(call({ turnId: 'child_turn', sessionId: child, agentId: 'analyzer' }));
+    service.recordAgentTurnUsage(call({ turnId: 'nested_turn', sessionId: nested, agentId: 'reviewer' }));
+    service.recordAgentTurnUsage(call({ turnId: 'bg_turn', sessionId: background }));
+    [unbindBackground, unbindNested, unbindChild].forEach((unbind) => unbind());
+
+    expect(ledgers.get('sess_c')).toMatchObject([
+      { scope: 'turn', runId: 'run_c', turnId: 'turn_c', scopeId: 'sess_c', promptBudgetTokens: 100_000 },
+      { scope: 'subagent', runId: 'run_c', turnId: 'turn_c', scopeId: child, agentId: 'analyzer' },
+      { scope: 'subagent', runId: 'run_c', turnId: 'turn_c', scopeId: nested, agentId: 'reviewer' },
+      { scope: 'subagent', runId: null, turnId: null, scopeId: background },
+    ]);
+    expect(service.getSessionContextUsage({ sessionId: 'sess_c' }).usage).toMatchObject({ inputTokens: 10 });
+  });
+
+  it('appends a compaction call to the ledger without counting it toward the run or its latest context', () => {
+    service.recordAgentTurnUsage(call({ runId: 'run_k', turnId: 'turn_k', sessionId: 'sess_k', inputTokens: 900 }));
+    service.recordCompactionUsage({
+      runId: 'run_k',
+      turnId: 'turn_k',
+      sessionId: 'sess_k',
+      agentId: 'general',
       providerId: 'openai',
       modelId: 'gpt',
-      inputTokens: 8,
-      outputTokens: 2,
-      totalTokens: 10,
-      promptBudgetTokens: 100,
-      contextWindowTokens: 128,
-      maxOutputTokens: 28,
-      compactionThresholdTokens: 80,
-      usagePercent: 8,
-      occupiedTokens: 8,
-      breakdown: null,
-      snapshotAt: 1,
+      inputTokens: 700,
+      outputTokens: 40,
+      tokensBefore: 900,
+      tokensAfter: 200,
     });
 
-    expect(service.getSessionContextUsage({ sessionId: 'sess_persisted' })).toMatchObject({
-      stale: true,
-      usage: { runId: 'run_persisted' },
+    expect(ledgers.get('sess_k')?.at(-1)).toMatchObject({ scope: 'compaction', tokensBefore: 900, tokensAfter: 200 });
+    expect(service.getSessionContextUsage({ sessionId: 'sess_k' }).usage).toMatchObject({
+      inputTokens: 900,
+      occupiedTokens: 900,
     });
   });
-  it('does not persist telemetry-free zero usage as an actual snapshot', () => {
-    vi.mocked(sessionContextStore.readSessionUsage).mockReturnValue(null);
-    service.recordAgentTurnUsage({
-      turnId: 'turn_zero',
-      sessionId: 'sess_zero',
-      providerId: 'kimi-coding-plan',
-      modelId: 'kimi-for-coding',
-      inputTokens: 0,
-      outputTokens: 0,
-      precomputedBreakdown: [],
-    });
 
-    expect(service.getSessionContextUsage({ sessionId: 'sess_zero' })).toEqual({
-      usage: null,
-      stale: false,
+  it('reports every call of a turn under it, turns in the order they started and background calls apart', () => {
+    service.recordAgentTurnUsage(call({ runId: 'run_1', turnId: 'a', sessionId: 'sess_r', inputTokens: 50_000 }));
+    const unbind = bindUsageTurn('sess_r::subagent::x', {
+      parentSessionId: 'sess_r',
+      parentTurn: { runId: 'run_1', turnId: 'a' },
     });
-    expect(sessionContextStore.writeSessionUsage).not.toHaveBeenCalled();
-  });
+    service.recordAgentTurnUsage(call({ turnId: 'x', sessionId: 'sess_r::subagent::x', agentId: 'analyzer' }));
+    unbind();
+    service.recordAgentTurnUsage(
+      call({ runId: 'run_2', turnId: 'b', sessionId: 'sess_r', cost: { input: 1, output: 1, total: 2 } }),
+    );
+    service.recordAgentTurnUsage(call({ turnId: 'y', sessionId: 'sess_r::subagent::y', agentId: 'analyzer' }));
 
-  it('treats a persisted telemetry-free zero snapshot as absent', () => {
-    vi.mocked(sessionContextStore.readSessionUsage).mockReturnValue({
-      runId: 'turn_zero_persisted',
-      providerId: 'kimi-coding-plan',
-      modelId: 'kimi-for-coding',
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: 0,
-      promptBudgetTokens: 256_000,
-      contextWindowTokens: 256_000,
-      maxOutputTokens: 0,
-      compactionThresholdTokens: 204_800,
-      usagePercent: 0,
-      occupiedTokens: 0,
-      breakdown: null,
-      snapshotAt: 1,
-    });
-
-    expect(service.getSessionContextUsage({ sessionId: 'sess_zero_persisted' })).toEqual({
-      usage: null,
-      stale: false,
-    });
+    const report = service.getUsageReport('sess_r');
+    expect(report.turns.map((turn) => [turn.runKey, turn.calls.map((entry) => entry.scope)])).toEqual([
+      ['run_1', ['turn', 'subagent']],
+      ['run_2', ['turn']],
+    ]);
+    expect(report.turns[0]).toMatchObject({ peakOccupancy: 0.5, inputTokens: 50_010 });
+    expect(report.background).toHaveLength(1);
+    expect(report.agents.map((row) => [row.agentId, row.calls])).toEqual([
+      ['general', 2],
+      ['analyzer', 2],
+    ]);
+    expect(report.totals).toMatchObject({ calls: 4, compactions: 0, cost: 2 });
   });
 
   it('writes prompt budget, window, max output, and compaction threshold from the request plan', () => {
-    service.recordAgentTurnUsage({
-      runId: 'run_budget',
-      turnId: 'turn_budget',
-      sessionId: 'sess_budget',
-      providerId: 'deepseek',
-      modelId: 'deepseek-flash',
-      inputTokens: 12,
-      outputTokens: 3,
-      precomputedBreakdown: [],
-    });
+    service.recordAgentTurnUsage(
+      call({
+        runId: 'run_budget',
+        turnId: 'turn_budget',
+        sessionId: 'sess_budget',
+        providerId: 'deepseek',
+        modelId: 'deepseek-flash',
+        inputTokens: 12,
+        outputTokens: 3,
+      }),
+    );
 
     expect(service.getSessionContextUsage({ sessionId: 'sess_budget', runId: 'run_budget' }).usage).toMatchObject({
       promptBudgetTokens: 100_000,

@@ -175,8 +175,14 @@ export const enSettings = {
   'settings.policy': 'Policy',
   'settings.compactionThreshold': 'Compaction threshold',
   'settings.compactionThresholdHint':
-    'Compact when prompt occupancy reaches this share of the prompt budget; this is not a CPU / memory metric.',
-  'settings.compactionThresholdScope': 'Applies to every session; a project policy can only make it stricter.',
+    'Compact when prompt occupancy reaches this share of the prompt budget (not a CPU or memory metric). Applies to every session; a project policy can only make it stricter.',
+  'settings.visualReportDeliverable': 'Visual report',
+  'settings.deliverablePolicy.auto': 'When asked',
+  'settings.deliverablePolicy.required': 'Every investigation',
+  'settings.visualReportDeliverableAutoHint':
+    'An investigation plan includes a visual report when your request asks for one; you can also generate one from a finished report.',
+  'settings.visualReportDeliverableRequiredHint':
+    'Every investigation plan includes a visual report, and the investigation completes only once it is written.',
   'settings.policyEmptyBaseline':
     'Baseline safety rules (hard deny, approval gates) always apply and do not depend on custom policies.',
   'settings.compactionThresholdPercent': '{percent}%',

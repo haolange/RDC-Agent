@@ -1,0 +1,64 @@
+/* A visual report: title, then the composed surface. The reading page and the print share it. */
+
+.visual-report {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.visual-report-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.visual-report-title {
+  margin: 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-title-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-title-line);
+  overflow-wrap: anywhere;
+}
+
+.visual-report-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--token-surface-sunken);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.visual-report-empty {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.visual-report-empty-note {
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+/* Print: a block never splits across pages, and a heading or group title stays with what follows it. */
+@media print {
+  .visual-report .presentation-block {
+    break-inside: avoid;
+  }
+
+  .visual-report .surface-heading,
+  .visual-report .surface-group-title {
+    break-after: avoid;
+  }
+
+  .visual-report .ui-chart-data-toggle {
+    display: none;
+  }
+}

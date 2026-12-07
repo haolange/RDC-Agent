@@ -1,6 +1,7 @@
+import { ZodError } from 'zod';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { hashesEqual, sha256Prefixed } from './investigationHash';
-import { requireInvestigationKind } from './investigationKindRegistry';
+import { isGraphKind, requireInvestigationKind } from './investigationKindRegistry';
 import {
   contentUriFor,
   inferWorldStateId,
@@ -32,7 +33,8 @@ export interface InvestigationContentRead {
 export interface VerifiedIndexArtifact {
   entry: InvestigationIndexEntry;
   manifest: InvestigationArtifactManifest;
-  record: InvestigationRecord;
+  /** The parsed body of a graph record; a presentation record's body is parsed only when that record is read. */
+  record: InvestigationRecord | null;
   bodyHash: string;
   contentText: string;
 }
@@ -54,12 +56,15 @@ export function parseVerifiedRecordBodyOf<Type extends InvestigationRecordType>(
   return parseRecordTextOf(entry, verifiedRecordBody(entry, read), recordType);
 }
 
-/** A record body already bound to `entry` by hash, validated against the schema of the entry's record type. */
+/**
+ * A record body already bound to `entry` by hash, validated against the schema of the entry's record type. Every read
+ * of a stored body parses here, so a body that no longer matches its schema names the one artifact that failed.
+ */
 export function parseRecordText(entry: InvestigationIndexEntry, text: string): InvestigationRecord {
   try {
     return parseInvestigationRecord(entry.recordType, JSON.parse(text));
   } catch (error) {
-    throw toInvestigationError(error);
+    throw namedRecordFailure(entry, error);
   }
 }
 
@@ -77,8 +82,16 @@ export function parseRecordTextOf<Type extends InvestigationRecordType>(
   try {
     return parseInvestigationRecordOf(recordType, JSON.parse(text));
   } catch (error) {
-    throw toInvestigationError(error);
+    throw namedRecordFailure(entry, error);
   }
+}
+
+function namedRecordFailure(entry: InvestigationIndexEntry, error: unknown): InvestigationError {
+  if (!(error instanceof ZodError)) return toInvestigationError(error);
+  return new InvestigationError(
+    'INVESTIGATION_SCHEMA_INVALID',
+    `${entry.artifactId} (${entry.kind}) does not match its record schema: ${error.message}`,
+  );
 }
 
 function verifiedRecordBody(entry: InvestigationIndexEntry, read: InvestigationContentRead): string {
@@ -166,7 +179,7 @@ export function assertInvestigationIndexIntegrity(
 
 export function assertReadyAgainstVerifiedIndex(
   manifest: InvestigationArtifactManifest,
-  record: InvestigationRecord,
+  record: InvestigationRecord | null,
   contentText: string,
   verified: ReadonlyMap<string, VerifiedIndexArtifact>,
 ): void {
@@ -193,11 +206,7 @@ export function assertReadyAgainstVerifiedIndex(
   if (!hashesEqual(manifest.contentHash, sha256Prefixed(contentText))) {
     throw new InvestigationError('INVESTIGATION_READY_DENIED', 'contentHash must equal sha256 of contentRef bytes');
   }
-  try {
-    parseInvestigationRecord(kindEntry.recordType, JSON.parse(contentText));
-  } catch (error) {
-    throw new InvestigationError('INVESTIGATION_READY_DENIED', error instanceof Error ? error.message : String(error));
-  }
+  if (!record) return;
   assertReadyWorldStateBinding(manifest, record, verified);
 }
 
@@ -243,8 +252,8 @@ function verifyIndexEntry(
     throw new InvestigationError('INVESTIGATION_INDEX_CORRUPT', `contentRef for ${entry.artifactId} was truncated`);
   }
   const bodyHash = assertTripleContentHash(entry.contentHash, manifest.contentHash, content.text, content.hash);
-  const record = parseInvestigationRecord(entry.recordType, JSON.parse(content.text || '{}'));
-  if (recordKeyOf(entry.kind, record) !== entry.recordKey) {
+  const record = isGraphKind(entry.kind) ? parseRecordText(entry, content.text || '{}') : null;
+  if ((record ? recordKeyOf(entry.kind, record) : '') !== entry.recordKey) {
     throw new InvestigationError(
       'INVESTIGATION_INDEX_CORRUPT',
       `index recordKey for ${entry.artifactId} does not match the body`,

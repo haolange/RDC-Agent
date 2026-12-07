@@ -444,26 +444,7 @@ function validateState(state: TaskStateDocument): void {
       execution.independentSources.forEach((source) => TaskIndependentSourceSchema.parse(source));
     }
     const owner = state.tasks[execution.taskId];
-    if (
-      execution.id !== id ||
-      !owner ||
-      !owner.executionIds.includes(id) ||
-      !Number.isInteger(execution.generation) ||
-      execution.generation < 1 ||
-      !Number.isInteger(execution.taskRevision) ||
-      execution.taskRevision < 1 ||
-      !isRecord(execution.budget) ||
-      typeof execution.runtimeInstanceId !== 'string' ||
-      !execution.runtimeInstanceId.trim() ||
-      !Number.isInteger(execution.childMessageAckSequence) ||
-      execution.childMessageAckSequence < 0 ||
-      !Number.isInteger(execution.parentMessageAckSequence) ||
-      execution.parentMessageAckSequence < 0 ||
-      !['direct', 'subagent', 'handoff'].includes(execution.mode) ||
-      (execution.dispatch !== undefined && !['wait', 'background'].includes(execution.dispatch)) ||
-      !(TASK_EXECUTION_STATUSES as readonly string[]).includes(execution.status) ||
-      !validBudget(execution.budget)
-    ) {
+    if (execution.id !== id || !owner || !owner.executionIds.includes(id) || !wellFormedExecution(execution)) {
       throw new Error(`Malformed canonical task execution: ${id}.`);
     }
     if (execution.rootBudgetId && !state.rootBudgets[execution.rootBudgetId]) {
@@ -511,6 +492,28 @@ function validateState(state: TaskStateDocument): void {
       sequences.add(message.sequence);
     }
   }
+}
+
+/** The execution's own fields: counters, mode and its dispatch (present exactly on subagent executions), status and budget. */
+function wellFormedExecution(execution: TaskExecutionRecord): boolean {
+  return (
+    Number.isInteger(execution.generation) &&
+    execution.generation >= 1 &&
+    Number.isInteger(execution.taskRevision) &&
+    execution.taskRevision >= 1 &&
+    isRecord(execution.budget) &&
+    typeof execution.runtimeInstanceId === 'string' &&
+    execution.runtimeInstanceId.trim() !== '' &&
+    Number.isInteger(execution.childMessageAckSequence) &&
+    execution.childMessageAckSequence >= 0 &&
+    Number.isInteger(execution.parentMessageAckSequence) &&
+    execution.parentMessageAckSequence >= 0 &&
+    ['direct', 'subagent', 'handoff'].includes(execution.mode) &&
+    (execution.mode === 'subagent') === (execution.dispatch !== undefined) &&
+    (execution.dispatch === undefined || ['wait', 'background'].includes(execution.dispatch)) &&
+    (TASK_EXECUTION_STATUSES as readonly string[]).includes(execution.status) &&
+    validBudget(execution.budget)
+  );
 }
 
 function validBudget(value: TaskExecutionRecord['budget']): boolean {

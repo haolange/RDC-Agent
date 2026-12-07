@@ -8,6 +8,7 @@ import { agentCompletionContract } from '@shared/types/agentManifest';
 import { charsToTokens } from '@shared/utils/tokens';
 import { resolveCompactionThresholdTokens, resolveEffectiveCompactionPercent } from '@shared/utils/contextBudget';
 import { nowMs } from '@shared/utils/id';
+import { requiredDeliverables } from '@shared/utils/deliverablePolicy';
 import { bindRdcTurn, freezeRdcTurnBinding, rdcBindingFingerprint } from '../../rdc/RdcTurnBindings';
 import { approvedExecutionOfferFact } from '../prompt/PromptPlanBuilder';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
@@ -103,6 +104,29 @@ export interface TurnPreparationServiceDeps {
   tools: RuntimeToolResolver;
 }
 
+/** The session's visible history replayed for this request; a request outside a session has none. */
+function materializeVisibleHistory(input: {
+  sessionId: string | null;
+  visibleTurnIds: string[];
+  requestPlan: RequestPlan;
+  activeBranchId?: string | null;
+}): ReturnType<typeof sessionContextJournal.materialize> {
+  if (!input.sessionId)
+    return {
+      messages: [],
+      selectedTurnCount: 0,
+      replayedArtifactCount: 0,
+      filteredArtifactCount: 0,
+      artifactDecisions: [],
+    };
+  return sessionContextJournal.materialize(
+    input.sessionId,
+    input.visibleTurnIds,
+    input.requestPlan,
+    input.activeBranchId ?? undefined,
+  );
+}
+
 export class TurnPreparationService {
   constructor(private readonly deps: TurnPreparationServiceDeps) {}
 
@@ -149,20 +173,7 @@ export class TurnPreparationService {
       modelId: input.requestPlan.effectiveModelId,
       protocol: input.requestPlan.route.protocol,
     };
-    const materialized = input.sessionId
-      ? sessionContextJournal.materialize(
-          input.sessionId,
-          input.visibleTurnIds,
-          input.requestPlan,
-          input.activeBranchId ?? undefined,
-        )
-      : {
-          messages: [],
-          selectedTurnCount: 0,
-          replayedArtifactCount: 0,
-          filteredArtifactCount: 0,
-          artifactDecisions: [],
-        };
+    const materialized = materializeVisibleHistory(input);
     throwIfCancelled();
     // Compile the immutable policy before acquiring any external MCP lease.
     // Invalid policy must not spawn processes or establish network connections.
@@ -371,6 +382,7 @@ export class TurnPreparationService {
         activatedDeferredTools,
         mcpDescriptorHash: aggregateMcpDescriptorHash(profile, input.projectRootPath),
         compactionThresholdPercent: turnSettings.agentRuntime.context.compactionThresholdPercent,
+        requiredDeliverables: requiredDeliverables(turnSettings.agentRuntime),
         excludeRdcLeaseTools,
         excludeSubagent,
         delegationCapsule: input.frozenDelegationCapsule ?? null,

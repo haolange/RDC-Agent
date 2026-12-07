@@ -42,6 +42,12 @@ const FORBIDDEN = {
   coldDataPascal: token('Cold', 'Data'),
   coldDataCamel: token('cold', 'Data'),
   coldDataKebab: token('cold', '-data'),
+  // The session usage snapshot became the append-only usage ledger; the visual report's lead and slot template became
+  // a component tree; the trace artifact type for generated UI never had a writer.
+  usageSnapshotFile: token('usage', '.json'),
+  visualReportLead: token('VisualReport', 'Lead'),
+  presentationBlockView: token('Presentation', 'BlockView'),
+  generativeUiArtifact: token('generative', '_ui'),
 };
 
 const HARNESS_REL = 'src/main/reports/artifactRecord.ts';
@@ -261,6 +267,10 @@ const rules = [
   { id: 'ColdData', hits: collectPatternHits(FORBIDDEN.coldDataPascal) },
   { id: 'coldData', hits: collectPatternHits(FORBIDDEN.coldDataCamel) },
   { id: 'cold-data', hits: collectPatternHits(FORBIDDEN.coldDataKebab) },
+  { id: 'usage-snapshot-file', hits: collectPatternHits(FORBIDDEN.usageSnapshotFile, { wordBoundary: true }) },
+  { id: 'VisualReportLead', hits: collectPatternHits(FORBIDDEN.visualReportLead) },
+  { id: 'PresentationBlockView', hits: collectPatternHits(FORBIDDEN.presentationBlockView) },
+  { id: 'generative_ui', hits: collectPatternHits(FORBIDDEN.generativeUiArtifact) },
 ];
 
 // Version numbers (AGENTS.md §2.3): persisted formats carry no version marker and our own names, ids and files carry

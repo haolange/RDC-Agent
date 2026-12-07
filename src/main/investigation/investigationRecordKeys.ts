@@ -14,6 +14,7 @@ import {
 } from '@shared/types/renderdocInvestigation';
 import { formatSessionArtifactUri } from '../sessions/artifacts/sessionArtifactContract';
 import { InvestigationError } from './investigationErrors';
+import { isGraphKind } from './investigationKindRegistry';
 
 export const INDEX_URI = formatSessionArtifactUri('investigation', 'index.json');
 
@@ -35,6 +36,11 @@ export interface InvestigationIndexDocument {
 }
 
 type RecordKeySpace = 'world_state' | 'evidence' | 'claim' | 'experiment' | 'challenge' | 'checkpoint';
+
+/** The entries whose bodies form the record graph; a loop that reads every body walks these, never presentation kinds. */
+export function graphEntries(entries: readonly InvestigationIndexEntry[]): InvestigationIndexEntry[] {
+  return entries.filter((entry) => isGraphKind(entry.kind));
+}
 
 export function emptyIndex(): InvestigationIndexDocument {
   return { artifacts: [] };

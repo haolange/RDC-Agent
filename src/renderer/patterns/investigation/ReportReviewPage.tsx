@@ -1,20 +1,18 @@
 import React from 'react';
 import { useI18n } from '../../i18n';
-import { Badge } from '../../ui/Badge';
-import { compareRootCauses, reportScope, type RootCauseLine } from './investigationReportModel';
+import { EvidenceImages } from './EvidenceImages';
+import { ExperimentFigureView } from './ExperimentFigure';
+import { figureHasContent } from './experimentFigureModel';
+import { reportScope } from './investigationReportModel';
+import { ClaimComparison, SingleClaim } from './ReportClaims';
 import type {
-  ClaimRecord,
   ExperimentRecord,
   InvestigationReport,
   ResolvedInvestigationReport,
 } from '@shared/types/renderdocInvestigation';
+import type { FigureImage, InvestigationFigures } from '@shared/types/investigationFigures';
 
-const prefix = 'control.rightRail.artifacts.preview.report' as const;
-const NOTHING_RESOLVED: ResolvedInvestigationReport = {
-  claims: [],
-  experiments: [],
-  missing: { claims: 0, experiments: 0 },
-};
+const prefix = 'investigationReader.report' as const;
 
 const ReportSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section>
@@ -31,89 +29,6 @@ const MissingRecords: React.FC<{ count: number }> = ({ count }) => {
       {t(`${prefix}.missingRecords`, { count })}
     </p>
   ) : null;
-};
-
-const RootCauseList: React.FC<{ lines: readonly RootCauseLine[] }> = ({ lines }) => {
-  const { t } = useI18n();
-  return (
-    <dl className="investigation-report-pairs">
-      {lines.map(([field, value]) => (
-        <div key={field}>
-          <dt>{t(`${prefix}.rootCause.${field}`)}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-};
-
-const ClaimBadges: React.FC<{ claim: ClaimRecord }> = ({ claim }) => {
-  const { t } = useI18n();
-  return (
-    <span className="investigation-report-claim-tags">
-      <Badge variant="outline">{t(`${prefix}.verification.${claim.verification}`)}</Badge>
-      {claim.decision ? <Badge variant="outline">{t(`${prefix}.decision.${claim.decision.verdict}`)}</Badge> : null}
-    </span>
-  );
-};
-
-/** One claim reads as itself: the statement, how far it is verified, and its root cause in full. */
-const SingleClaim: React.FC<{ claim: ClaimRecord }> = ({ claim }) => {
-  const { t } = useI18n();
-  const cause = compareRootCauses([claim]).distinct.get(claim.claimId) ?? [];
-  return (
-    <div className="investigation-report-claim">
-      <p>{claim.statement}</p>
-      <ClaimBadges claim={claim} />
-      {cause.length ? (
-        <>
-          <h4>{t(`${prefix}.rootCause`)}</h4>
-          <RootCauseList lines={cause} />
-        </>
-      ) : null}
-    </div>
-  );
-};
-
-/** Several claims share one mechanism, written once; the table compares only what differs between them. */
-const ClaimComparison: React.FC<{ claims: readonly ClaimRecord[] }> = ({ claims }) => {
-  const { t } = useI18n();
-  const { shared, distinct } = compareRootCauses(claims);
-  return (
-    <>
-      {shared.length ? (
-        <>
-          <h4>{t(`${prefix}.sharedMechanism`)}</h4>
-          <RootCauseList lines={shared} />
-        </>
-      ) : null}
-      <div className="investigation-report-table-frame">
-        <table className="investigation-report-table">
-          <thead>
-            <tr>
-              <th scope="col">{t(`${prefix}.claim`)}</th>
-              <th scope="col">{t(`${prefix}.claimVerification`)}</th>
-              <th scope="col">{t(`${prefix}.claimDifferences`)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {claims.map((claim) => {
-              const differences = distinct.get(claim.claimId) ?? [];
-              return (
-                <tr key={claim.claimId}>
-                  <td>{claim.statement}</td>
-                  <td>
-                    <ClaimBadges claim={claim} />
-                  </td>
-                  <td>{differences.length ? <RootCauseList lines={differences} /> : null}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
 };
 
 /** Each experiment as the intervention it made, the variables it changed, what it showed and whether that held. */
@@ -149,14 +64,48 @@ const ExperimentTable: React.FC<{ experiments: readonly ExperimentRecord[] }> = 
   );
 };
 
+/** The images the report's evidence cites, each once, and how many cited results could not be read for them. */
+function closureImages(figures: InvestigationFigures | undefined): { images: FigureImage[]; unreadable: number } {
+  const byUri = new Map<string, FigureImage>();
+  let unreadable = 0;
+  for (const evidence of figures?.evidence ?? []) {
+    unreadable += evidence.unreadableRefs;
+    for (const image of evidence.images) if (!byUri.has(image.uri)) byUri.set(image.uri, image);
+  }
+  return { images: [...byUri.values()], unreadable };
+}
+
+/** Each experiment with something to show beyond its table row: its intervention as the heading, then its figure. */
+const ExperimentFigures: React.FC<{
+  sessionId: string;
+  experiments: readonly ExperimentRecord[];
+  figures: InvestigationFigures | undefined;
+}> = ({ sessionId, experiments, figures }) => (
+  <>
+    {experiments.map((experiment) => {
+      const figure = figures?.experiments.find((entry) => entry.experimentId === experiment.experimentId);
+      if (!figure || !figureHasContent(figure)) return null;
+      return (
+        <div key={experiment.experimentId} className="investigation-report-experiment">
+          <h4>{experiment.intervention.type}</h4>
+          <ExperimentFigureView sessionId={sessionId} experiment={experiment} figure={figure} />
+        </div>
+      );
+    })}
+  </>
+);
+
 /**
- * A report reads in the order a reviewer checks it: the conclusion and where it holds, the evidence, the claims, how
- * they were verified, then what is still open. Record references stay with the dialog's copy-diagnostics action.
+ * A report reads in the order a reviewer checks it: the conclusion and where it holds, the evidence with its images,
+ * the claims, how they were verified with each experiment's receipts and figures, then what is still open. Record
+ * references stay with the reader's copy-diagnostics action.
  */
-export const InvestigationReportView: React.FC<{
+export const ReportReviewPage: React.FC<{
+  sessionId: string;
   report: InvestigationReport;
-  resolved?: ResolvedInvestigationReport;
-}> = ({ report, resolved = NOTHING_RESOLVED }) => {
+  resolved: ResolvedInvestigationReport;
+  figures?: InvestigationFigures;
+}> = ({ sessionId, report, resolved, figures }) => {
   const { t } = useI18n();
   const contract = report.reportContract;
   const missing = t(`${prefix}.notRecorded`);
@@ -165,6 +114,7 @@ export const InvestigationReportView: React.FC<{
   const conclusion = contract?.conclusion.trim() || report.summary.trim();
   const scope = reportScope(resolved.claims);
   const { claims, experiments } = resolved;
+  const evidenceImages = closureImages(figures);
   return (
     <article className="investigation-report" aria-label={t(`${prefix}.title`)}>
       <ReportSection title={t(`${prefix}.conclusion`)}>
@@ -186,6 +136,8 @@ export const InvestigationReportView: React.FC<{
       </ReportSection>
       <ReportSection title={t(debuggerMission ? `${prefix}.evidence` : `${prefix}.evidenceGeneral`)}>
         <p>{text(contract?.evidence)}</p>
+        <MissingRecords count={resolved.missing.evidence} />
+        <EvidenceImages sessionId={sessionId} images={evidenceImages.images} unreadable={evidenceImages.unreadable} />
       </ReportSection>
       <ReportSection title={t(debuggerMission ? `${prefix}.claims` : `${prefix}.claimsGeneral`)}>
         <MissingRecords count={resolved.missing.claims} />
@@ -197,6 +149,7 @@ export const InvestigationReportView: React.FC<{
         <p>{text(contract?.verification)}</p>
         <MissingRecords count={resolved.missing.experiments} />
         {experiments.length ? <ExperimentTable experiments={experiments} /> : null}
+        <ExperimentFigures sessionId={sessionId} experiments={experiments} figures={figures} />
       </ReportSection>
       <ReportSection title={t(`${prefix}.limits`)}>
         <p>{text(contract?.limitations)}</p>

@@ -1,0 +1,184 @@
+.ui-chart {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.ui-chart-frame {
+  width: 100%;
+  min-width: 0;
+}
+
+.ui-chart-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Marks wear the series hue; every word stays in the text inks. */
+.ui-chart .is-tone-baseline {
+  --ui-chart-tone: var(--token-dataviz-baseline);
+}
+.ui-chart .is-tone-variant {
+  --ui-chart-tone: var(--token-dataviz-variant);
+}
+.ui-chart .is-tone-restored {
+  --ui-chart-tone: var(--token-dataviz-restored);
+}
+.ui-chart .is-tone-series-1 {
+  --ui-chart-tone: var(--token-dataviz-series-1);
+}
+.ui-chart .is-tone-series-2 {
+  --ui-chart-tone: var(--token-dataviz-series-2);
+}
+.ui-chart .is-tone-series-3 {
+  --ui-chart-tone: var(--token-dataviz-series-3);
+}
+.ui-chart .is-tone-series-4 {
+  --ui-chart-tone: var(--token-dataviz-series-4);
+}
+.ui-chart .is-tone-series-5 {
+  --ui-chart-tone: var(--token-dataviz-series-5);
+}
+.ui-chart .is-tone-series-6 {
+  --ui-chart-tone: var(--token-dataviz-series-6);
+}
+
+.ui-chart-bar,
+.ui-chart-span {
+  fill: var(--ui-chart-tone);
+}
+
+.ui-chart-line {
+  fill: none;
+  stroke: var(--ui-chart-tone);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* A 2px surface ring keeps a marker legible where lines cross. */
+.ui-chart-marker {
+  fill: var(--ui-chart-tone);
+  stroke: var(--token-bg-panel);
+  stroke-width: 2;
+}
+
+.ui-chart-crosshair {
+  stroke: var(--token-dataviz-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  opacity: 0;
+}
+
+.ui-chart-column:hover .ui-chart-crosshair {
+  opacity: 1;
+}
+
+.ui-chart-grid {
+  stroke: var(--token-dataviz-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.ui-chart-axis {
+  stroke: var(--token-dataviz-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.ui-chart-whisker {
+  stroke: var(--token-text-secondary);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.ui-chart-tick,
+.ui-chart-category,
+.ui-chart-value {
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-chart-tick {
+  fill: var(--token-text-secondary);
+}
+
+.ui-chart-category {
+  fill: var(--token-text-primary);
+}
+
+.ui-chart-value {
+  fill: var(--token-text-secondary);
+}
+
+.ui-chart-hit {
+  fill: transparent;
+}
+
+.ui-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.ui-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ui-chart-swatch {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: calc(var(--radius-sm) / 2);
+  background: var(--ui-chart-tone);
+}
+
+.ui-chart-data-toggle {
+  align-self: flex-start;
+}
+
+.ui-chart-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ui-chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-chart-table-caption {
+  padding-bottom: var(--space-1);
+  color: var(--token-text-secondary);
+  text-align: left;
+}
+
+.ui-chart-table th,
+.ui-chart-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--token-border-subtle);
+  text-align: left;
+}
+
+.ui-chart-table thead th {
+  color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
+}
+
+.ui-chart-table td {
+  color: var(--token-text-primary);
+  text-align: right;
+}

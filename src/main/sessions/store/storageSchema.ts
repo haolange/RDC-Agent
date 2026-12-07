@@ -1,10 +1,11 @@
 import { z, type ZodType } from 'zod';
 import { MaterialContextSchema } from '@shared/types/materialContext';
-import { RunContextUsageSummarySchema } from '@shared/types/session';
+import { CONTEXT_USAGE_BREAKDOWN_IDS } from '@shared/types/session';
+import { USAGE_LEDGER_SCOPES, type UsageLedgerLine } from '@shared/types/usageReport';
 import { REASONING_SELECTIONS } from '@shared/types/modelCapability';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { ExecutionIdentity } from '@shared/types/providerCapability';
-import type { RunContextUsageSummary, SessionAttachmentRecord, SessionRecord } from '@shared/types/session';
+import type { SessionAttachmentRecord, SessionRecord } from '@shared/types/session';
 import type { Message } from '../../agent-runtime/core/types';
 import type { SessionContextTurnEntry } from '../../agent-runtime/context/SessionContextJournal';
 import type {
@@ -114,19 +115,49 @@ export const SessionAttachmentManifestSchema = z
   .strict()
   .transform((document) => document.attachments) as ZodType<SessionAttachmentRecord[]>;
 
-export interface SessionUsageDocument {
-  usage: RunContextUsageSummary;
-}
+const tokenCount = z.number().int().nonnegative();
 
-export const SessionUsageSchema = z
+/** One line of `usage-ledger.jsonl`, as the session's usage ledger appends it. */
+export const UsageLedgerLineSchema: ZodType<UsageLedgerLine> = z
   .object({
-    usage: RunContextUsageSummarySchema,
+    at: z.number(),
+    scope: z.enum(USAGE_LEDGER_SCOPES),
+    runId: z.string().min(1).nullable(),
+    turnId: z.string().min(1).nullable(),
+    scopeId: z.string().min(1),
+    agentId: z.string().min(1),
+    providerId: z.string().min(1),
+    modelId: z.string().min(1),
+    inputTokens: tokenCount,
+    outputTokens: tokenCount,
+    reasoningTokens: tokenCount.optional(),
+    cacheReadTokens: tokenCount.optional(),
+    cacheWriteTokens: tokenCount.optional(),
+    cacheHitTokens: tokenCount.optional(),
+    cacheMissTokens: tokenCount.optional(),
+    cost: z
+      .object({
+        input: z.number(),
+        output: z.number(),
+        cacheRead: z.number().optional(),
+        cacheWrite: z.number().optional(),
+        total: z.number(),
+      })
+      .strict()
+      .optional(),
+    promptBudgetTokens: tokenCount.nullable(),
+    breakdown: z
+      .array(
+        z
+          .object({ id: z.enum(CONTEXT_USAGE_BREAKDOWN_IDS), tokens: tokenCount, count: tokenCount.optional() })
+          .strict(),
+      )
+      .nullable(),
+    tools: z.array(z.string().min(1)),
+    tokensBefore: tokenCount.optional(),
+    tokensAfter: tokenCount.optional(),
   })
   .strict();
-
-export function toSessionUsageManifest(usage: RunContextUsageSummary): SessionUsageDocument {
-  return { usage };
-}
 
 export interface SessionShellState {
   cwd: string;
@@ -219,7 +250,7 @@ export const SessionContextTurnEntrySchema: ZodType<SessionContextTurnEntry> = z
     createdAt: z.number(),
     completedAt: z.number(),
     approvedExecutionCompletion: z
-      .object({ offerId: z.string().optional(), planUri: z.string(), planHash: z.string() })
+      .object({ offerId: z.string(), planUri: z.string(), planHash: z.string() })
       .optional(),
   })
   .strict();

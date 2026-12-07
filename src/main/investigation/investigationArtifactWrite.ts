@@ -10,6 +10,8 @@ import type {
   WorldState,
 } from '@shared/types/renderdocInvestigation';
 import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
+import type { SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { InvestigationLookup } from './investigationInvariants';
 import type { InvestigationPersistBoundary, InvestigationTxnRole } from './investigationTxn';
 
@@ -33,6 +35,8 @@ export interface InvestigationWriteResult {
   contentHash: string;
   record: InvestigationRecord;
   supersededArtifactId?: string;
+  /** What a visual report's bindings resolved to, for the model to check what it pointed at. */
+  echo?: SurfaceEchoLine[];
 }
 
 export interface InvestigationReadResult {
@@ -62,12 +66,12 @@ export function requireCanonicalWriteMission(
   inputMission: InvestigationMission,
   record: InvestigationRecord,
 ): InvestigationMission {
-  if (kind !== 'report') return inputMission;
-  const reportMission = (record as InvestigationReport).mission;
+  if (kind !== 'report' && kind !== 'visual_report') return inputMission;
+  const reportMission = (record as InvestigationReport | VisualReportRecord).mission;
   if (reportMission !== inputMission) {
     throw new InvestigationError(
       'INVESTIGATION_INVARIANT_VIOLATION',
-      `input.mission ${inputMission} does not match report.mission ${reportMission}`,
+      `input.mission ${inputMission} does not match ${kind}.mission ${reportMission}`,
       { details: { inputMission, reportMission } },
     );
   }

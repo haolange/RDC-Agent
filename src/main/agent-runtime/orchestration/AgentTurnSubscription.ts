@@ -97,6 +97,7 @@ function handleAgentEvent(
   if (event.type === 'message_end' && event.message.role === 'assistant') {
     recordAssistantMessage(run, setup, output, event.message);
   }
+  if (event.type === 'compaction' && event.status === 'complete') recordCompactionCall(run, event);
   const sharedEvent = translateCoreToSharedAgentEvent(event, setup.sharedEventContext);
   if (sharedEvent) {
     if (turnHandle.isLive(setup.turnGeneration)) {
@@ -160,6 +161,7 @@ function recordAssistantMessage(
       runId: input.runId,
       turnId: turnHandle.turnId,
       sessionId: executionScopeId,
+      agentId: input.agentId,
       providerId: input.providerId,
       modelId: input.modelId,
       inputTokens: message.usage.inputTokens,
@@ -167,6 +169,7 @@ function recordAssistantMessage(
       ...reportedUsageFields(message.usage),
       ...(message.usage.cost ? { cost: message.usage.cost } : {}),
       precomputedBreakdown,
+      tools: message.content.flatMap((block) => (block.type === 'toolCall' ? [block.name] : [])),
     });
   }
   const diagnosticIsLive = turnHandle.isLive(turnGeneration);
@@ -199,6 +202,27 @@ function recordAssistantMessage(
       }),
     );
   }
+}
+
+/**
+ * The summarizing call of a compaction that installed its window. One that saved an oversized input without
+ * summarizing it made no provider call and reports no usage.
+ */
+function recordCompactionCall(run: AgentTurnRun, event: Extract<AgentLoopEvent, { type: 'compaction' }>): void {
+  const { input, turnHandle, executionScopeId } = run;
+  if (!event.usage || event.tokensBefore === undefined || event.tokensAfter === undefined) return;
+  debuggerLlmService.recordCompactionUsage({
+    runId: input.runId,
+    turnId: turnHandle.turnId,
+    sessionId: executionScopeId,
+    agentId: input.agentId,
+    providerId: input.providerId,
+    modelId: input.modelId,
+    inputTokens: event.usage.inputTokens,
+    outputTokens: event.usage.outputTokens,
+    tokensBefore: event.tokensBefore,
+    tokensAfter: event.tokensAfter,
+  });
 }
 
 /**

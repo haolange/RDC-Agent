@@ -2422,6 +2422,58 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
     }
   });
 
+  it('freezes the deliverables a Mission declares or the settings require into the reviewed plan', async () => {
+    const write = vi
+      .spyOn(planArtifactWriter, 'writeLivePlan')
+      .mockReturnValue({ uri: 'session://plans/plan.md', hash: 'a'.repeat(64) } as never);
+    const begin = vi
+      .spyOn(planReviewStateStore, 'beginRevision')
+      .mockReturnValue({ planId: 'plan', revision: 1 } as never);
+    const submit = (investigationDeliverables: string[], extra: Record<string, unknown>) =>
+      createFactory().executePlanArtifactTool({
+        toolCall: {
+          id: 'plan-call',
+          type: 'toolCall',
+          name: 'plan_artifact',
+          arguments: { title: 'Plan', summary: ['Investigate'], content: 'Explain the frame.', ...extra },
+        },
+        agentId: 'analyzer',
+        runtimeContext: {
+          sessionId: 'sess',
+          turnId: 'turn',
+          eventContext: { sessionId: 'sess', turnId: 'turn' },
+          effectivePlan: {
+            routeCapability: TEST_ROUTE_CAPABILITY,
+            completionContract: 'investigation-report',
+            investigationMission: 'analyzer',
+            investigationDeliverables,
+            profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
+          },
+        } as never,
+      });
+    try {
+      for (const [required, extra] of [
+        [[], { deliverables: ['visual_report'] }],
+        [['visual_report'], {}],
+      ] as const) {
+        const result = await submit([...required], extra);
+        expect(result.isError, JSON.stringify(result.content)).toBe(false);
+        expect(parseInvestigationPlanContract(write.mock.calls.at(-1)![1])).toEqual({
+          mission: 'analyzer',
+          deliverables: ['visual_report'],
+        });
+        expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview).toMatchObject({
+          deliverables: ['visual_report'],
+        });
+      }
+      expect((await submit([], { deliverables: ['slides'] })).isError).toBe(true);
+    } finally {
+      write.mockRestore();
+      begin.mockRestore();
+      vi.mocked(agentPlanReviewRequestService.request).mockClear();
+    }
+  });
+
   it('retains the typed cancellation cause in the terminal receipt without treating normal failures as aborts', async () => {
     const write = vi
       .spyOn(planArtifactWriter, 'writeLivePlan')

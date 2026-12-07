@@ -473,6 +473,43 @@ describe('missionCompletionContract', () => {
     ).toThrow(/non_complete_status|MISSION_COMPLETION_DENIED/);
   });
 
+  it('denies completion while a deliverable the approved plan lists is missing', () => {
+    const { resolver, service } = createInvestigationHarness();
+    seedCheckpoint(service, 'analyzer');
+    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
+    const observed = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-analyzer-obs'), {
+      mission: 'analyzer',
+    });
+    const report = writeReadyReport(service, {
+      mission: 'analyzer',
+      source: observed,
+      claimIds: ['claim-analyzer-obs'],
+    });
+    const input = {
+      profileId: 'general',
+      completionContract: 'investigation-report' as const,
+      investigationMission: 'analyzer' as const,
+      deliverables: ['visual_report' as const],
+      sessionId: SESSION_ID,
+      disposition: 'completed' as const,
+      evidenceRefs: [reportRef(report)],
+      independentReviews: [[reportRef(observed), reportRef(ev)]],
+      service,
+    };
+    for (const check of [
+      () => enforceMissionTurnReadiness(input),
+      () => assertMissionTurnCompletion({ ...input, finalAnswerText: 'Done.' }),
+    ]) {
+      expect(check).toThrow(MissionCompletionError);
+      expect(check).toThrow(new RegExp(`visual_report.*${report.manifest.artifactId}`));
+      try {
+        check();
+      } catch (error) {
+        expect((error as MissionCompletionError).reason).toBe('missing_deliverable');
+      }
+    }
+  });
+
   it('allows an appropriately scoped Analyzer report without inventing other explanation layers', () => {
     const { resolver, service } = createInvestigationHarness();
     seedCheckpoint(service, 'analyzer');
@@ -708,7 +745,13 @@ describe('missionCompletionContract', () => {
       finalAnswerText: 'Localized the failing binding cleanly.',
       service,
     };
-    expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [] })).toThrow(/Independent verifier/);
+    // No counted review: the denial says what binding makes one count, not only what it must read.
+    expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [] })).toThrow(
+      /No independent review counts.*independentOfTaskIds/,
+    );
+    expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [[reportRef(obs)]] })).toThrow(
+      /Independent verifier must read/,
+    );
     expect(() =>
       assertMissionTurnCompletion({ ...base, independentReviews: [[reportRef(obs), reportRef(ev)]] }),
     ).not.toThrow();
@@ -752,7 +795,7 @@ describe('missionCompletionContract', () => {
           independentReviews: [],
           service: h.service,
         }),
-      ).toThrow(/Independent verifier/);
+      ).toThrow(/No independent review counts/);
     }
     expect(service).toBeDefined();
     expect(resolver).toBeDefined();

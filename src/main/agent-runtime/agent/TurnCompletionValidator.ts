@@ -1,7 +1,7 @@
 import type { CaptureRestoreFailureEntry } from '../orchestration/ApprovedCaptureController';
 import type { CompletionArtifactRef } from '../../sessions/run/executionOffer';
 import type { TurnBudgetEvidence } from '../../runtime/completionBudgetEvidence';
-import type { InvestigationVerificationTarget } from '@shared/types/renderdocInvestigation';
+import type { InvestigationDeliverable, InvestigationVerificationTarget } from '@shared/types/renderdocInvestigation';
 
 export type CompletionDisposition = 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
 
@@ -13,6 +13,8 @@ export interface TurnCompletionInput {
   investigationMission?: 'debugger' | 'analyzer' | 'optimizer';
   /** Verification scope frozen in an approved plan, when an investigation overrides its mission default. */
   verificationTarget?: InvestigationVerificationTarget;
+  /** Deliverables frozen in an approved plan; a completed investigation hands over each for the report it delivers. */
+  deliverables?: readonly InvestigationDeliverable[];
   /** The approved investigation's start, or this turn's start for a direct Mission evaluation. */
   investigationStartedAt?: number;
   sessionId?: string | null;

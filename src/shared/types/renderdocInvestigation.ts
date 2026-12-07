@@ -1,3 +1,6 @@
+import type { InvestigationFigures } from './investigationFigures';
+import type { VisualReportRecord, VisualReportView } from './investigationVisualReport';
+
 /**
  * Vertical Session Artifact schema for RenderDoc investigation.
  * Namespace `rdc.investigation` — Session Artifact only.
@@ -13,6 +16,17 @@ export type InvestigationVerificationTarget = (typeof INVESTIGATION_VERIFICATION
 export function defaultVerificationTarget(mission: InvestigationMission): InvestigationVerificationTarget {
   return mission === 'analyzer' ? 'observed_evidence' : 'causal_counterfactual';
 }
+
+/** What an investigation hands over beside its report, once its plan lists it. */
+export const INVESTIGATION_DELIVERABLES = ['visual_report'] as const;
+export type InvestigationDeliverable = (typeof INVESTIGATION_DELIVERABLES)[number];
+
+/**
+ * The user's standing choice per deliverable. `auto`: the plan lists it when the request asks for it; `required`: every
+ * investigation plan lists it.
+ */
+export const DELIVERABLE_POLICIES = ['auto', 'required'] as const;
+export type DeliverablePolicy = (typeof DELIVERABLE_POLICIES)[number];
 
 export const EPISTEMIC_STATUSES = ['unknown', 'inferred', 'derived', 'observed'] as const;
 export type EpistemicStatus = (typeof EPISTEMIC_STATUSES)[number];
@@ -98,6 +112,7 @@ export const INVESTIGATION_ARTIFACT_KINDS = [
   'challenge',
   'checkpoint',
   'report',
+  'visual_report',
 ] as const;
 export type InvestigationArtifactKind = (typeof INVESTIGATION_ARTIFACT_KINDS)[number];
 
@@ -114,6 +129,7 @@ export const INVESTIGATION_RECORD_TYPES = [
   'ChallengeRecord',
   'MissionCheckpoint',
   'InvestigationReport',
+  'VisualReport',
 ] as const;
 export type InvestigationRecordType = (typeof INVESTIGATION_RECORD_TYPES)[number];
 
@@ -418,7 +434,8 @@ export type InvestigationRecord =
   | ExperimentRecord
   | ChallengeRecord
   | MissionCheckpoint
-  | InvestigationReport;
+  | InvestigationReport
+  | VisualReportRecord;
 
 export function bareInvestigationHash(value: string): string {
   return value
@@ -454,13 +471,22 @@ export interface InvestigationReadIpcResult {
   errorCode?: string;
   manifest?: InvestigationArtifactManifest;
   record?: InvestigationRecord;
-  /** A report's claims and experiments as the session holds them; records that no longer resolve are counted. */
+  /** A report's claims, experiments and evidence as the session holds them; records that no longer resolve are counted. */
   resolvedReport?: ResolvedInvestigationReport;
+  /** Images, receipt phases and measured values main derived for a report, Experiment, Evidence or EvidencePack. */
+  figures?: InvestigationFigures;
+  /**
+   * The visual report drawn from this record: a visual report's own blocks, or for a report the latest ready visual
+   * report bound to exactly this version.
+   */
+  visualReport?: VisualReportView;
   contentHash?: string;
 }
 
 export interface ResolvedInvestigationReport {
   claims: ClaimRecord[];
   experiments: ExperimentRecord[];
-  missing: { claims: number; experiments: number };
+  /** The report's own evidence and the evidence its resolved claims rest on, each once. */
+  evidence: EvidenceRecord[];
+  missing: { claims: number; experiments: number; evidence: number };
 }

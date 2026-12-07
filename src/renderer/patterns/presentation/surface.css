@@ -1,0 +1,181 @@
+/* A composed surface: the layout nodes and the narrative leaves around presentation blocks. */
+
+.surface-stack {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Rows and grids keep their columns while each stays readable, and stack below that. */
+.surface-columns {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.surface-columns-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@container (min-width: 24rem) {
+  .surface-columns-grid.is-cols-2,
+  .surface-columns-grid.is-cols-4,
+  .surface-columns-grid.is-row.is-count-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 36rem) {
+  .surface-columns-grid.is-cols-3,
+  .surface-columns-grid.is-row.is-count-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 48rem) {
+  .surface-columns-grid.is-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.surface-card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--token-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.surface-unfolded {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.surface-heading {
+  margin: var(--space-2) 0 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-body-line);
+}
+
+.surface-group-title,
+.surface-collapsible-title {
+  margin: 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-body-line);
+  overflow-wrap: anywhere;
+}
+
+.surface-collapsible .ui-disclosure-body {
+  padding-top: var(--space-3);
+}
+
+/* Labels the Agent wrote can run long: a tab shrinks and ends in an ellipsis rather than leaving the row. */
+.surface-tabs .ui-tabs-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.surface-tabs .ui-tabs-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.surface-callout {
+  --surface-callout-tone: var(--token-text-secondary);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--surface-callout-tone) 35%, var(--token-border-muted));
+  border-left-width: 3px;
+  border-left-color: var(--surface-callout-tone);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-callout-tone) 6%, transparent);
+}
+
+.surface-callout.is-info {
+  --surface-callout-tone: var(--token-status-info);
+}
+
+.surface-callout.is-success {
+  --surface-callout-tone: var(--token-status-success);
+}
+
+.surface-callout.is-warning {
+  --surface-callout-tone: var(--token-status-warning);
+}
+
+.surface-callout-icon {
+  margin-top: var(--space-0-5);
+  color: var(--surface-callout-tone);
+}
+
+.surface-callout-content {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-right: var(--space-8);
+}
+
+.surface-callout-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--token-text-primary);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.surface-callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+.surface-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.surface-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.surface-action {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.presentation-table td.is-unchanged {
+  color: var(--token-text-secondary);
+}
+
+/* A card's highlights: headline numbers share a row, an image pair or a chart takes the full width. */
+.surface-highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.surface-highlight {
+  min-width: 0;
+}
+
+.surface-highlight.is-wide {
+  grid-column: 1 / -1;
+}

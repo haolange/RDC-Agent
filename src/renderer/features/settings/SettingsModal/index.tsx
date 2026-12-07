@@ -6,6 +6,7 @@ import { IconButton } from '../../../ui/IconButton';
 import { UnsavedChangesDialog } from '../../../ui/UnsavedChangesDialog';
 import { ModalLayer } from '../../../ui/ModalLayer';
 import { useSettingsNavigationStore } from '../../../stores/settingsNavigationStore';
+import { resolveTheme } from '../../../lib/resolvedTheme';
 import { useSettingsModal } from './useSettingsModal';
 import { ProviderConnectDialog } from './sections/ProviderConnectDialog';
 import { SettingsCenterNav } from './SettingsCenterNav';
@@ -25,7 +26,7 @@ interface SettingsModalProps {
 export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, onClose }) => {
   const modal = useSettingsModal(open, settings);
   const systemTheme = useAppSettingsStore((state) => state.systemTheme);
-  const theme = settings.appearance.theme === 'system' ? systemTheme : settings.appearance.theme;
+  const theme = resolveTheme(settings.appearance.theme, systemTheme);
   const panelRef = useRef<HTMLDivElement>(null);
   const runtime = useRdcRuntimeOverview(open);
   const [resourceScope, setResourceScope] = useState<'user' | 'project'>('user');

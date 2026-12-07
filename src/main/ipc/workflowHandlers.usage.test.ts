@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunContextUsageSummary } from '@shared/types/session';
 
-const { readSession, getSessionContextUsage } = vi.hoisted(() => ({
+const { readSession, getSessionContextUsage, getUsageReport } = vi.hoisted(() => ({
   readSession: vi.fn(),
   getSessionContextUsage: vi.fn(),
+  getUsageReport: vi.fn(),
 }));
 
 vi.mock('../sessions/store/sessionStores', () => ({
@@ -11,7 +12,7 @@ vi.mock('../sessions/store/sessionStores', () => ({
 }));
 
 vi.mock('../agent-runtime/context/DebuggerLlmService', () => ({
-  debuggerLlmService: { getSessionContextUsage },
+  debuggerLlmService: { getSessionContextUsage, getUsageReport },
 }));
 
 describe('workflow:getRunUsage boundary', () => {
@@ -53,5 +54,13 @@ describe('workflow:getRunUsage boundary', () => {
 
     expect(readRunContextUsage({ sessionId: 'missing' })).toEqual({ usage: null, stale: false });
     expect(getSessionContextUsage).not.toHaveBeenCalled();
+  });
+
+  it('reads no usage report for a session the store does not hold', async () => {
+    readSession.mockReturnValue(null);
+    const { readUsageReport } = await import('./runContextUsageBoundary');
+
+    expect(readUsageReport({ sessionId: 'missing' })).toBeNull();
+    expect(getUsageReport).not.toHaveBeenCalled();
   });
 });

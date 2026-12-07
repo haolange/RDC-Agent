@@ -33,6 +33,11 @@ export function isTopOverlayLayer(id: number | null): boolean {
   return stack.length > 0 && stack[stack.length - 1] === id;
 }
 
+/** Whether a layer opened above another one that is still open, such as a reader opened from a dialog's list. */
+export function isStackedOverlayLayer(id: number | null): boolean {
+  return id !== null && stack.indexOf(id) > 0;
+}
+
 /**
  * Registers an overlay layer while `open` is true and reports whether it is
  * currently the topmost one.

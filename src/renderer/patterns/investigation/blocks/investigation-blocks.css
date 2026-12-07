@@ -1,0 +1,288 @@
+/* Investigation blocks in a visual report: pass graph, resource lifetime, pixel evidence and claim alignment. */
+
+.investigation-block-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.investigation-block-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.investigation-block-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.investigation-block-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.investigation-block-legend-item svg {
+  display: block;
+  overflow: visible;
+}
+
+.investigation-block-data-toggle {
+  justify-self: start;
+}
+
+/* Pass graph: observed links solid, reconstructed or inferred ones dashed; a selection dims what it does not reach. */
+.investigation-pass-graph-frame {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--token-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--token-surface-sunken);
+}
+
+.investigation-pass-graph-frame:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--token-border-focus);
+}
+
+.investigation-pass-graph-svg {
+  display: block;
+  user-select: none;
+}
+
+.investigation-pass-graph-svg.is-interactive {
+  cursor: grab;
+  touch-action: none;
+}
+
+.investigation-pass-graph-svg.is-interactive:active {
+  cursor: grabbing;
+}
+
+.pass-graph-edge {
+  fill: none;
+  stroke: var(--token-dataviz-axis);
+  stroke-width: 1.5;
+  transition: opacity var(--transition-fast);
+}
+
+.pass-graph-edge.is-inferred {
+  stroke-dasharray: 5 4;
+}
+
+.pass-graph-edge.is-dimmed {
+  opacity: 0.2;
+}
+
+.pass-graph-arrow {
+  fill: var(--token-dataviz-axis);
+}
+
+.pass-graph-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--transition-fast);
+}
+
+.pass-graph-node-box {
+  fill: var(--token-bg-panel);
+  stroke: var(--token-border-strong);
+  stroke-width: 1.5;
+}
+
+.pass-graph-node.is-inferred .pass-graph-node-box {
+  stroke-dasharray: 5 4;
+}
+
+.pass-graph-node.is-group .pass-graph-node-box {
+  fill: var(--token-surface-raised);
+}
+
+.pass-graph-node-label {
+  fill: var(--token-text-primary);
+  font-size: var(--type-meta-size);
+  pointer-events: none;
+}
+
+.pass-graph-node:hover .pass-graph-node-box {
+  stroke: var(--token-dataviz-series-1);
+}
+
+.pass-graph-node:focus-visible .pass-graph-node-box {
+  stroke: var(--token-border-focus);
+  stroke-width: 2.5;
+}
+
+.pass-graph-node.is-selected .pass-graph-node-box {
+  stroke: var(--token-dataviz-series-1);
+  stroke-width: 2.5;
+}
+
+.pass-graph-node.is-related .pass-graph-node-box {
+  stroke: var(--token-dataviz-series-1);
+}
+
+.pass-graph-node.is-dimmed {
+  opacity: 0.35;
+}
+
+/* Resource lifetime: a lane's span from first to last use, one shape per access. */
+.resource-lifetime-span {
+  stroke: var(--token-dataviz-grid);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.resource-lifetime-mark {
+  stroke: var(--token-bg-panel);
+  stroke-width: 1.5;
+}
+
+.resource-lifetime-mark.is-read {
+  fill: var(--token-dataviz-series-1);
+}
+
+.resource-lifetime-mark.is-write {
+  fill: var(--token-dataviz-series-2);
+}
+
+.resource-lifetime-mark.is-readWrite {
+  fill: var(--token-dataviz-series-3);
+}
+
+.resource-lifetime-mark.is-bound {
+  fill: var(--token-bg-panel);
+  stroke: var(--token-dataviz-axis);
+}
+
+/* Pixel evidence: the region beside its readings, one under the other where the page is narrow. */
+.investigation-pixel-evidence {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.investigation-pixel-readings {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+@container (min-width: 36rem) {
+  .investigation-pixel-evidence {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+/* Claim alignment across captures: a gap where no claim holds reads as such, not as an empty cell. */
+.investigation-alignment th[scope='row'] {
+  color: var(--token-text-primary);
+  font-weight: var(--font-semibold);
+}
+
+.investigation-alignment td {
+  min-width: 10rem;
+}
+
+.investigation-alignment td.is-unknown {
+  color: var(--token-text-secondary);
+  font-style: italic;
+}
+
+.investigation-alignment-statement {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+/* Pixel samples: a swatch beside each reading; a reading equal to its row's first state reads unchanged. */
+.investigation-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.investigation-swatch {
+  flex: 0 0 auto;
+}
+
+.investigation-swatch rect {
+  stroke: var(--token-border-default);
+  stroke-width: 1;
+}
+
+/* Evidence chain: each link under the one it follows from, joined by a rule on the left. */
+.investigation-chain {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.investigation-chain-item {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-left: var(--space-4);
+  color: var(--token-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.investigation-chain-item::before {
+  position: absolute;
+  top: calc(var(--type-body-line) / 2 - 3px);
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--token-border-strong);
+  content: '';
+}
+
+.investigation-chain-item.is-claim::before {
+  background: var(--token-accent-primary);
+}
+
+.investigation-chain-item + .investigation-chain-item::after {
+  position: absolute;
+  top: calc(var(--space-2) * -1 - var(--type-body-line) / 2 + 3px);
+  bottom: calc(100% - var(--type-body-line) / 2 - 3px);
+  left: 2.5px;
+  width: 1px;
+  background: var(--token-border-subtle);
+  content: '';
+}
+
+.investigation-chain-text {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pass-graph-edge,
+  .pass-graph-node {
+    transition: none;
+  }
+}
+
+@media print {
+  .investigation-block-toolbar,
+  .investigation-block-data-toggle {
+    display: none;
+  }
+}

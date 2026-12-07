@@ -52,11 +52,15 @@ describe('stopped turn Task cleanup', () => {
 it('identifies active children without treating a sibling or the current child as its own descendant', async () => {
   const registry = new TaskRegistry(new MemoryTaskStore());
   const root = await registry.createTask('Root');
-  const first = await registry.startExecution(root.id, { mode: 'subagent' });
+  const first = await registry.startExecution(root.id, { mode: 'subagent', dispatch: 'wait' });
   const nested = await registry.createTask('Nested', { parentTaskId: root.id });
-  const nestedExecution = await registry.startExecution(nested.id, { mode: 'subagent', parentExecutionId: first.id });
+  const nestedExecution = await registry.startExecution(nested.id, {
+    mode: 'subagent',
+    dispatch: 'wait',
+    parentExecutionId: first.id,
+  });
   const sibling = await registry.createTask('Sibling');
-  const siblingExecution = await registry.startExecution(sibling.id, { mode: 'subagent' });
+  const siblingExecution = await registry.startExecution(sibling.id, { mode: 'subagent', dispatch: 'wait' });
   const executions = await registry.listExecutions();
   expect(activeDelegations(executions).map((item) => item.id)).toEqual(
     expect.arrayContaining([first.id, nestedExecution.id, siblingExecution.id]),

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -52,6 +53,15 @@ describe('resolveConversationMedia', () => {
     }
   });
 
+  it('serves cited bytes only while they still hash to the recorded digest', () => {
+    const { scope } = fixture();
+    const digest = createHash('sha256').update(PNG).digest('hex');
+    expect(resolveConversationMedia('docs/frame.png', scope, `sha256:${digest}`)).toMatchObject({ kind: 'image' });
+    expect(resolveConversationMedia('docs/frame.png', scope, '0'.repeat(64))).toEqual({
+      dataUrl: null,
+      error: 'MEDIA_HASH_MISMATCH',
+    });
+  });
   it('resolves same-named attachments independently by their registered storage names and paths', () => {
     const { scope } = fixture();
     const second = path.join(scope.attachmentsRoot, 'shot-2.png');

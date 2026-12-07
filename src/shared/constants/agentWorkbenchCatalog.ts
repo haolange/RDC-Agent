@@ -661,6 +661,19 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
     icon: 'list',
     approvalRequired: false,
   },
+  {
+    id: 'present_ui',
+    permission: 'mutation',
+    inputSchema: {
+      type: 'object',
+      required: ['surface'],
+      properties: {
+        surface: { type: 'object' },
+      },
+    },
+    icon: 'layout-dashboard',
+    approvalRequired: false,
+  },
 ];
 
 export const AGENT_WORKBENCH_COMMAND_CATALOG: AgentWorkbenchCommandDeclaration[] = [

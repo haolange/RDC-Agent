@@ -398,6 +398,15 @@ const FIXTURES = {
       { count: 1 },
     ),
   },
+  present_ui: {
+    argsPreview: JSON.stringify({
+      surface: { root: 'frame', components: [{ id: 'frame', type: 'text', markdown: 'Frame time' }] },
+    }),
+    resultPreview: toolEnvelope(
+      `session://surfaces/0123456789abcdef.json#sha256:${'a'.repeat(64)}\nPut this link alone in a paragraph of the final answer.`,
+      { ok: true },
+    ),
+  },
 };
 
 const workbenchToolIds = AGENT_WORKBENCH_TOOL_CATALOG.map((tool) => tool.id);

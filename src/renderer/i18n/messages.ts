@@ -11,15 +11,18 @@ import { enDialog } from './locales/en/dialog';
 import { enEmptyWorkbench } from './locales/en/emptyWorkbench';
 import { enErrors } from './locales/en/errors';
 import { enFont } from './locales/en/font';
+import { enInvestigationReader } from './locales/en/investigationReader';
 import { enKnowledgeCenter } from './locales/en/knowledgeCenter';
 import { enLanguage } from './locales/en/language';
 import { enMemory } from './locales/en/memory';
 import { enMode } from './locales/en/mode';
+import { enPresentation } from './locales/en/presentation';
 import { enProjectCapture } from './locales/en/projectCapture';
 import { enSettings } from './locales/en/settings';
 import { enSidebar } from './locales/en/sidebar';
 import { enTerminal } from './locales/en/terminal';
 import { enTheme } from './locales/en/theme';
+import { enUsageReport } from './locales/en/usageReport';
 import { enUserMenu } from './locales/en/userMenu';
 import { zhApp } from './locales/zh-CN/app';
 import { zhChat } from './locales/zh-CN/chat';
@@ -32,15 +35,18 @@ import { zhDialog } from './locales/zh-CN/dialog';
 import { zhEmptyWorkbench } from './locales/zh-CN/emptyWorkbench';
 import { zhErrors } from './locales/zh-CN/errors';
 import { zhFont } from './locales/zh-CN/font';
+import { zhInvestigationReader } from './locales/zh-CN/investigationReader';
 import { zhKnowledgeCenter } from './locales/zh-CN/knowledgeCenter';
 import { zhLanguage } from './locales/zh-CN/language';
 import { zhMemory } from './locales/zh-CN/memory';
 import { zhMode } from './locales/zh-CN/mode';
+import { zhPresentation } from './locales/zh-CN/presentation';
 import { zhProjectCapture } from './locales/zh-CN/projectCapture';
 import { zhSettings } from './locales/zh-CN/settings';
 import { zhSidebar } from './locales/zh-CN/sidebar';
 import { zhTerminal } from './locales/zh-CN/terminal';
 import { zhTheme } from './locales/zh-CN/theme';
+import { zhUsageReport } from './locales/zh-CN/usageReport';
 import { zhUserMenu } from './locales/zh-CN/userMenu';
 import { pseudoLocaleEnabled, pseudoLocalize } from './pseudoLocale';
 import type { AppLanguage } from '@shared/types/settings';
@@ -58,15 +64,18 @@ export const englishTranslations = {
   ...enEmptyWorkbench,
   ...enErrors,
   ...enFont,
+  ...enInvestigationReader,
   ...enKnowledgeCenter,
   ...enLanguage,
   ...enMemory,
   ...enMode,
+  ...enPresentation,
   ...enProjectCapture,
   ...enSettings,
   ...enSidebar,
   ...enTerminal,
   ...enTheme,
+  ...enUsageReport,
   ...enUserMenu,
 } satisfies Record<string, string>;
 
@@ -85,15 +94,18 @@ export const chineseTranslations: Record<TranslationKey, string> = {
   ...zhEmptyWorkbench,
   ...zhErrors,
   ...zhFont,
+  ...zhInvestigationReader,
   ...zhKnowledgeCenter,
   ...zhLanguage,
   ...zhMemory,
   ...zhMode,
+  ...zhPresentation,
   ...zhProjectCapture,
   ...zhSettings,
   ...zhSidebar,
   ...zhTerminal,
   ...zhTheme,
+  ...zhUsageReport,
   ...zhUserMenu,
 };
 

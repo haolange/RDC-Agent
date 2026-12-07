@@ -4,9 +4,12 @@ import {
   CONTEXT_COMPACTION_PERCENT_MIN,
   CONTEXT_COMPACTION_PERCENT_STEP,
 } from '@shared/types/modelCapability';
+import { DELIVERABLE_POLICIES } from '@shared/types/renderdocInvestigation';
+import { deliverablePolicy } from '@shared/utils/deliverablePolicy';
 import { useI18n } from '../../../../i18n';
 import { useAppSettingsStore } from '../../../../stores/appSettingsStore';
 import { Select } from '../../../../ui/Select';
+import { Tabs } from '../../../../ui/Tabs';
 import { SettingsField, SettingsSection } from '../parts';
 import { CustomPermissionFields } from './CustomPermissionFields';
 import { RuntimeScopePanel } from './RuntimeScopePanel';
@@ -33,6 +36,10 @@ export const PolicySettings: React.FC<{
   const { t } = useI18n();
   const percent = useAppSettingsStore((state) => state.settings.agentRuntime.context.compactionThresholdPercent);
   const setCompactionThresholdPercent = useAppSettingsStore((state) => state.setCompactionThresholdPercent);
+  const visualReportPolicy = useAppSettingsStore((state) =>
+    deliverablePolicy(state.settings.agentRuntime, 'visual_report'),
+  );
+  const setDeliverablePolicy = useAppSettingsStore((state) => state.setDeliverablePolicy);
 
   return (
     <section className="settings-page settings-page-policy" data-settings-search="policy">
@@ -48,12 +55,11 @@ export const PolicySettings: React.FC<{
       <SettingsSection
         variant="rows"
         title={t('settings.globalRuntimeSettings')}
-        description={t('settings.compactionThresholdHint')}
         data-testid="settings-agent-runtime-block"
       >
         <SettingsField
           label={t('settings.compactionThreshold')}
-          description={t('settings.compactionThresholdScope')}
+          description={t('settings.compactionThresholdHint')}
           layout="row"
           className="settings-policy-threshold"
           search="compaction"
@@ -70,6 +76,30 @@ export const PolicySettings: React.FC<{
               value: String(option),
               label: t('settings.compactionThresholdPercent', { percent: option }),
             }))}
+          />
+        </SettingsField>
+        <SettingsField
+          label={t('settings.visualReportDeliverable')}
+          description={t(
+            visualReportPolicy === 'required'
+              ? 'settings.visualReportDeliverableRequiredHint'
+              : 'settings.visualReportDeliverableAutoHint',
+          )}
+          layout="row"
+          search="visual-report"
+          testId="settings-visual-report-deliverable"
+        >
+          <Tabs
+            variant="segmented"
+            label={t('settings.visualReportDeliverable')}
+            value={visualReportPolicy}
+            tabs={DELIVERABLE_POLICIES.map((policy) => ({
+              id: policy,
+              label: t(`settings.deliverablePolicy.${policy}`),
+            }))}
+            onChange={(policy) => {
+              if (policy === 'auto' || policy === 'required') void setDeliverablePolicy('visual_report', policy);
+            }}
           />
         </SettingsField>
       </SettingsSection>

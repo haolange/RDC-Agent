@@ -73,12 +73,16 @@ export function registerConversationMediaHandlers({ state }: WorkbenchIpcContext
       return { dataUrl: null, error: 'MEDIA_SCOPE_DENIED' };
     }
     const location = sessionRecordStore.findSessionLocation(request.sessionId);
-    return resolveConversationMedia(request.src, {
-      resolveArtifact: (uri) => sessionArtifactResolver.resolve(request.sessionId, uri).absolutePath,
-      projectRoot: location?.project.rootPath ?? null,
-      attachmentsRoot: sessionRecordStore.getSessionAttachmentsDir(request.sessionId),
-      attachments: conversationHistoryStore.listSessionAttachments(request.sessionId),
-    });
+    return resolveConversationMedia(
+      request.src,
+      {
+        resolveArtifact: (uri) => sessionArtifactResolver.resolve(request.sessionId, uri).absolutePath,
+        projectRoot: location?.project.rootPath ?? null,
+        attachmentsRoot: sessionRecordStore.getSessionAttachmentsDir(request.sessionId),
+        attachments: conversationHistoryStore.listSessionAttachments(request.sessionId),
+      },
+      request.expectedHash,
+    );
   });
 
   ipcMain.handle('conversation:readDocument', async (_event, ...rawArgs: unknown[]) => {

@@ -12,6 +12,7 @@ import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { CompiledPolicy } from './permissions/PolicyCompiler';
 import type { ResourceProvenance } from '../runtime/scopedResourceTypes';
 import type { AgentPermissionSettings } from '@shared/types/settings';
+import type { InvestigationDeliverable } from '@shared/types/renderdocInvestigation';
 import type { RequestPlan } from '@shared/types/providerCapability';
 import type { ToolDefinition } from './core/types';
 import type { DelegationCapsule } from './orchestration/delegationCapsule';
@@ -41,6 +42,11 @@ export interface EffectiveRuntimePlan {
   completionContract: AgentCompletionContract;
   /** Mission declared by a preloaded skill. Null unless the contract is `investigation-report`. */
   investigationMission: 'debugger' | 'analyzer' | 'optimizer' | null;
+  /**
+   * Deliverables the user's standing choices put on every investigation plan, frozen at preparation. Empty unless the
+   * contract is `investigation-report`.
+   */
+  investigationDeliverables: readonly InvestigationDeliverable[];
   profileSkills: readonly string[];
   profileMaxTurns: number | null;
   /** Exact handoff declarations from the resolved profile. */
@@ -115,6 +121,8 @@ export interface BuildEffectiveRuntimePlanInput {
   promptPlan: Pick<PromptPlan, 'systemPrompt'> | { systemPrompt: string };
   /** Resolved from a preloaded skill when the profile contract is investigation-report. */
   investigationMission?: 'debugger' | 'analyzer' | 'optimizer' | null;
+  /** Deliverables the user's settings require of every investigation; kept only under investigation-report. */
+  requiredDeliverables?: readonly InvestigationDeliverable[];
   /** Optional precompiled policy (tests); otherwise load .policy.yml fail-closed. */
   policy?: CompiledPolicy;
   /** Frozen skill ∩ allowlist; omit to leave null (no narrowing). */
@@ -178,6 +186,25 @@ type ComposeEffectiveRuntimePlanInput = Omit<BuildEffectiveRuntimePlanInput, 'pr
   promptPlanFingerprint: string;
 };
 
+/** The profile's completion obligation, frozen with the mission a skill declares and the deliverables it carries. */
+function freezeCompletionObligation(
+  input: Pick<ComposeEffectiveRuntimePlanInput, 'profile' | 'investigationMission' | 'requiredDeliverables'>,
+): Pick<EffectiveRuntimePlan, 'completionContract' | 'investigationMission' | 'investigationDeliverables'> {
+  const completionContract = agentCompletionContract(input.profile);
+  if (completionContract !== 'investigation-report')
+    return { completionContract, investigationMission: null, investigationDeliverables: Object.freeze([]) };
+  if (!input.investigationMission) {
+    throw new Error(
+      'mission_method: investigation-report requires a preloaded skill that declares investigation-mission',
+    );
+  }
+  return {
+    completionContract,
+    investigationMission: input.investigationMission,
+    investigationDeliverables: Object.freeze([...(input.requiredDeliverables ?? [])]),
+  };
+}
+
 function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): EffectiveRuntimePlan {
   const policy = input.policy ?? compileEffectivePolicy(input.projectRootPath);
   const permissionConstraints: Omit<AgentPermissionSettings, 'mode'> = {
@@ -219,14 +246,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
   const withoutSubagent = (values: readonly string[]): string[] =>
     excludeSubagent ? values.filter((name) => name.trim().toLowerCase() !== 'subagent') : [...values];
   const ceiling = agentAccessCeiling(input.profile);
-  const completionContract = agentCompletionContract(input.profile);
-  const investigationMission =
-    completionContract === 'investigation-report' ? (input.investigationMission ?? null) : null;
-  if (completionContract === 'investigation-report' && !investigationMission) {
-    throw new Error(
-      'mission_method: investigation-report requires a preloaded skill that declares investigation-mission',
-    );
-  }
+  const { completionContract, investigationMission, investigationDeliverables } = freezeCompletionObligation(input);
   const applyCeiling = (values: readonly string[]): readonly string[] => filterToolsWithinCeiling(values, ceiling);
   const rawAllowlist = excludeRdcLeaseTools
     ? stripRdcLeaseToolsFromAllowlist(input.toolAllowlist)
@@ -268,6 +288,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     ceiling,
     completionContract,
     investigationMission,
+    investigationDeliverables,
     input.projectRootPath,
     input.projectId ?? null,
     input.profileProvenance ?? null,
@@ -304,6 +325,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     accessCeiling: ceiling,
     completionContract,
     investigationMission,
+    investigationDeliverables,
     profileSkills,
     profileMaxTurns,
     profileHandoffs,
@@ -369,6 +391,7 @@ export function rebuildEffectiveRuntimePlan(
     requestPlan: { executionIdentity: { fingerprint: previous.requestPlanFingerprint } },
     promptPlanFingerprint: previous.promptPlanFingerprint,
     investigationMission: previous.investigationMission,
+    requiredDeliverables: previous.investigationDeliverables,
     skillIntersection: previous.skillIntersection,
     visibleToolNames: previous.visibleToolNames,
     activatedDeferredTools: previous.activatedDeferredTools,

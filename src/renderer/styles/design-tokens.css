@@ -62,6 +62,15 @@
   --color-pink: 236 72 153;
   --color-orange: 251 146 60;
 
+  /* Data-visualisation hues, in their validated order (adjacent CVD ΔE >= 10 on the dark overlay; the first three
+   * also pass all-pairs). The dark steps are the same hues stepped for a dark surface, not a second palette. */
+  --color-dataviz-1: 51 140 237;
+  --color-dataviz-2: 231 102 36;
+  --color-dataviz-3: 0 168 136;
+  --color-dataviz-4: 210 142 5;
+  --color-dataviz-5: 226 77 139;
+  --color-dataviz-6: 10 172 35;
+
   /* Border Colors */
   --color-border-subtle: 255 255 255 / 0.06;
   --color-border-default: 255 255 255 / 0.1;
@@ -280,6 +289,15 @@
   /* Compiled for the default light chrome: the dark sky blue reads at 1.7:1 on light surfaces. */
   --color-info: 5 110 156;
 
+  /* Data-visualisation hues stepped for the light overlay: orange, aqua, yellow and magenta sit under 3:1 there, so
+   * every chart ships direct labels and a data table. */
+  --color-dataviz-1: 37 125 224;
+  --color-dataviz-2: 244 114 48;
+  --color-dataviz-3: 0 184 148;
+  --color-dataviz-4: 242 166 0;
+  --color-dataviz-5: 238 127 172;
+  --color-dataviz-6: 0 138 23;
+
   --color-border-subtle: 20 30 44 / 0.1;
   --color-border-default: 20 30 44 / 0.15;
   --color-border-strong: 20 30 44 / 0.24;
@@ -486,6 +504,21 @@
   --token-context-conversation: rgb(var(--color-primary-400));
   --token-context-deferred: rgb(var(--color-text-muted));
   --token-context-free: rgb(var(--color-bg-5));
+
+  /* Charts: series hues in fixed order (never cycled); the three experiment phases keep one hue each everywhere a
+   * figure shows them, restored on a dashed line wherever it overlays baseline. Text never wears these. */
+  --token-dataviz-series-1: rgb(var(--color-dataviz-1));
+  --token-dataviz-series-2: rgb(var(--color-dataviz-2));
+  --token-dataviz-series-3: rgb(var(--color-dataviz-3));
+  --token-dataviz-series-4: rgb(var(--color-dataviz-4));
+  --token-dataviz-series-5: rgb(var(--color-dataviz-5));
+  --token-dataviz-series-6: rgb(var(--color-dataviz-6));
+  --token-dataviz-baseline: var(--token-dataviz-series-1);
+  --token-dataviz-variant: var(--token-dataviz-series-2);
+  --token-dataviz-restored: var(--token-dataviz-series-3);
+  --token-dataviz-noise: rgb(var(--color-text-muted) / 0.16);
+  --token-dataviz-grid: rgb(var(--color-border-subtle));
+  --token-dataviz-axis: rgb(var(--color-border-strong));
 
   /* ── Elevation (macOS-style depth) ──
    *  Components express depth through these tokens instead of hard 1px borders.

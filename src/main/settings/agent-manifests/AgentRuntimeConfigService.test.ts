@@ -332,7 +332,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
     const metadata = service.listSkillMetadata();
     const ids = metadata.map((skill) => skill.id).sort();
     expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(23);
-    expect(GENERAL_SKILL_IDS).toHaveLength(9);
+    expect(GENERAL_SKILL_IDS).toHaveLength(10);
     expect([...CANONICAL_SKILL_IDS].sort()).toEqual(ids);
     expect(new Set(ids).size).toBe(ids.length);
     for (const forbidden of FORBIDDEN_SKILL_NAMES) {

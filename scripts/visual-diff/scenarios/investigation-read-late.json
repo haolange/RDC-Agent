@@ -1,0 +1,1625 @@
+{
+ "id": "investigation-read-late",
+ "steps": [
+  {
+   "waitFor": ".session-subitem:not(.is-selected) .session-item-select"
+  },
+  {
+   "click": true,
+   "selector": ".session-subitem:not(.is-selected) .session-item-select",
+   "waitMs": 1500
+  },
+  {
+   "waitFor": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+   "waitMs": 600
+  },
+  {
+   "click": true,
+   "selector": "[data-testid=\"investigation-result-card\"] [data-record-open]",
+   "waitMs": 600
+  },
+  {
+   "click": true,
+   "selector": ".session-subitem:not(.is-selected) .session-item-select",
+   "waitMs": 1500
+  },
+  {
+   "release": "investigation:read",
+   "call": 2,
+   "waitMs": 1000
+  }
+ ],
+ "settleMs": 1200,
+ "variants": [
+  "dark-1440",
+  "light-1440"
+ ],
+ "respond": [
+  {
+   "channel": "investigation:read",
+   "call": 2,
+   "hold": true
+  }
+ ],
+ "responses": {
+  "settings:get": [
+   {
+    "ref": "a8ee4321bdbe78019f938101"
+   }
+  ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "d8b29db22a53fa1f45be7cc1"
+   }
+  ],
+  "app:getMeta": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "version": "0.6.0-rc.12",
+     "productName": "rdc-agent",
+     "systemTheme": "light",
+     "previousInstance": null
+    }
+   }
+  ],
+  "runtimeLog:list": [
+   {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-49d899b03199-1796591924136",
+       "timestamp": 1796591924136,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "info",
+       "title": "App ready",
+       "summary": "RDC Agent 主进程已启动。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "workspaceRoot": "/visual-diff/state"
+       }
+      },
+      {
+       "id": "rlog-8c265ac99e18-1796591924181",
+       "timestamp": 1796591924181,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "RDC-Tool CLI invoker ready",
+       "summary": "RDC-Tool CLI invoker 诊断已加载。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-8634d4a0e3e1-1796591924181",
+       "timestamp": 1796591924181,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Services ready",
+       "summary": "主进程服务初始化完成。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-36c81105fc56-1796591924197",
+       "timestamp": 1796591924197,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Browser app session ready",
+       "summary": "浏览器真实会话入口已启动：http://127.0.0.1:5127/app",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "bridgeUrl": "http://127.0.0.1:5127",
+        "userDataPath": "/visual-diff"
+       }
+      },
+      {
+       "id": "rlog-7cba6417f6e5-1796591953303",
+       "timestamp": 1796591953303,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_02aae761b66a",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-09f24041707c-1796591955308",
+       "timestamp": 1796591955308,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-e5cea5bd7af1-1796591954884.json#sha256:03e9716038ffe14d617c7a",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-7677420f4245-1796591955308",
+       "timestamp": 1796591955308,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_02aae761b66a",
+        "status": "complete"
+       }
+      },
+      {
+       "id": "rlog-98117f82a3a4-1796591983551",
+       "timestamp": 1796591983551,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-86cf55456d26-1796591984521",
+       "timestamp": 1796591984521,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "我列出了工作区的文件。\n\n这是 QA 协议桩的固定回复：它验证流式推理、一次工具调用与最终答复在界面上的顺序与折叠。",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-4a3ee080a23c-1796591984522",
+       "timestamp": 1796591984522,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-98117f82a3a4-1796591983551",
+       "timestamp": 1796591983551,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-86cf55456d26-1796591984521",
+       "timestamp": 1796591984521,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "我列出了工作区的文件。\n\n这是 QA 协议桩的固定回复：它验证流式推理、一次工具调用与最终答复在界面上的顺序与折叠。",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-4a3ee080a23c-1796591984522",
+       "timestamp": 1796591984522,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-98117f82a3a4-1796591983551",
+       "timestamp": 1796591983551,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-86cf55456d26-1796591984521",
+       "timestamp": 1796591984521,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "我列出了工作区的文件。\n\n这是 QA 协议桩的固定回复：它验证流式推理、一次工具调用与最终答复在界面上的顺序与折叠。",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-4a3ee080a23c-1796591984522",
+       "timestamp": 1796591984522,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_02aae761b66a\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-7cba6417f6e5-1796591953303",
+       "timestamp": 1796591953303,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_02aae761b66a",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-09f24041707c-1796591955308",
+       "timestamp": 1796591955308,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-e5cea5bd7af1-1796591954884.json#sha256:03e9716038ffe14d617c7a",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-7677420f4245-1796591955308",
+       "timestamp": 1796591955308,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_02aae761b66a",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_02aae761b66a\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-7cba6417f6e5-1796591953303",
+       "timestamp": 1796591953303,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_02aae761b66a",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-09f24041707c-1796591955308",
+       "timestamp": 1796591955308,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-e5cea5bd7af1-1796591954884.json#sha256:03e9716038ffe14d617c7a",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-7677420f4245-1796591955308",
+       "timestamp": 1796591955308,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_02aae761b66a",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_02aae761b66a",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-98117f82a3a4-1796591983551",
+       "timestamp": 1796591983551,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-86cf55456d26-1796591984521",
+       "timestamp": 1796591984521,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "我列出了工作区的文件。\n\n这是 QA 协议桩的固定回复：它验证流式推理、一次工具调用与最终答复在界面上的顺序与折叠。",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-4a3ee080a23c-1796591984522",
+       "timestamp": 1796591984522,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-98117f82a3a4-1796591983551",
+       "timestamp": 1796591983551,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-86cf55456d26-1796591984521",
+       "timestamp": 1796591984521,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "我列出了工作区的文件。\n\n这是 QA 协议桩的固定回复：它验证流式推理、一次工具调用与最终答复在界面上的顺序与折叠。",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-4a3ee080a23c-1796591984522",
+       "timestamp": 1796591984522,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_48f5d0f677c0",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "runtime:getPermissionState": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "mode": "default",
+     "revision": 1
+    }
+   }
+  ],
+  "device:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   },
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   },
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   },
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   }
+  ],
+  "settings:getEffectiveCatalog": [
+   {
+    "ref": "703d73ed9322a45458b2aaf9"
+   },
+   {
+    "ref": "9011c57b47345df56ff9d337"
+   },
+   {
+    "ref": "9c7ff343907977f5e04d0a60"
+   },
+   {
+    "ref": "7609900f990451bccc2b59c7"
+   }
+  ],
+  "project:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "projects": [
+      {
+       "projectId": "proj_4fdb8d511d30",
+       "name": "visual-diff-project",
+       "rootPath": "/visual-diff/visual-diff-project",
+       "slug": "visual-diff-project",
+       "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
+       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
+       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+       "inputs": [],
+       "inputsUpdatedAt": 1796591998707,
+       "createdAt": 1796591924977,
+       "updatedAt": 1796591984534,
+       "lastSessionId": "sess_48f5d0f677c0"
+      }
+     ]
+    }
+   }
+  ],
+  "project:select": [
+   {
+    "argsKey": "[\"proj_4fdb8d511d30\"]",
+    "result": {
+     "project": {
+      "projectId": "proj_4fdb8d511d30",
+      "name": "visual-diff-project",
+      "rootPath": "/visual-diff/visual-diff-project",
+      "slug": "visual-diff-project",
+      "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
+      "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
+      "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+      "inputs": [],
+      "inputsUpdatedAt": 1796591998707,
+      "createdAt": 1796591924977,
+      "updatedAt": 1796591984534,
+      "lastSessionId": "sess_48f5d0f677c0"
+     },
+     "currentSession": {
+      "record": {
+       "sessionId": "sess_48f5d0f677c0",
+       "projectId": "proj_4fdb8d511d30",
+       "title": "new session 0",
+       "goal": "列出工作区的文件。",
+       "sessionPath": "/visual-diff/state/sessions/proj_4fdb8d511d30/sess_48f5d0f677c0",
+       "createdAt": 1796591980938,
+       "updatedAt": 1796591984534,
+       "lastRunId": "run_58304a4b486e0f5a",
+       "turnControls": {
+        "reasoningLevel": "off",
+        "maxContextMode": false,
+        "fastModel": false
+       },
+       "agentId": "general"
+      },
+      "revision": {
+       "epoch": "120f71fb-0af9-44dd-98be-8a17e9f82b37",
+       "n": 13
+      }
+     },
+     "currentRun": {
+      "runId": "run_58304a4b486e0f5a",
+      "turnId": "turn-e6f644d5-fa65-4968-94e1-845efd9d1153",
+      "projectId": "proj_4fdb8d511d30",
+      "sessionId": "sess_48f5d0f677c0",
+      "caseId": "sess_48f5d0f677c0",
+      "profileId": "general",
+      "goal": "列出工作区的文件。",
+      "captures": [],
+      "startedAt": 1796591983531,
+      "finishedAt": 1796591984531,
+      "status": "completed",
+      "backend": "local",
+      "kind": "conversation"
+     }
+    }
+   }
+  ],
+  "session:list": [
+   {
+    "argsKey": "[\"proj_4fdb8d511d30\"]",
+    "result": {
+     "sessions": [
+      {
+       "record": {
+        "sessionId": "sess_48f5d0f677c0",
+        "projectId": "proj_4fdb8d511d30",
+        "title": "new session 0",
+        "goal": "列出工作区的文件。",
+        "sessionPath": "/visual-diff/state/sessions/proj_4fdb8d511d30/sess_48f5d0f677c0",
+        "createdAt": 1796591980938,
+        "updatedAt": 1796591984534,
+        "lastRunId": "run_58304a4b486e0f5a",
+        "turnControls": {
+         "reasoningLevel": "off",
+         "maxContextMode": false,
+         "fastModel": false
+        },
+        "agentId": "general"
+       },
+       "revision": {
+        "epoch": "120f71fb-0af9-44dd-98be-8a17e9f82b37",
+        "n": 13
+       }
+      },
+      {
+       "record": {
+        "sessionId": "sess_02aae761b66a",
+        "projectId": "proj_4fdb8d511d30",
+        "title": "qa:report 对比这一帧改动前后的画面。",
+        "goal": "qa:report 对比这一帧改动前后的画面。",
+        "sessionPath": "/visual-diff/state/sessions/proj_4fdb8d511d30/sess_02aae761b66a",
+        "createdAt": 1796591953250,
+        "updatedAt": 1796591955332,
+        "lastRunId": "run_43d6343f119ab8bd",
+        "turnControls": {
+         "reasoningLevel": "off",
+         "maxContextMode": false,
+         "fastModel": false
+        },
+        "agentId": "general"
+       },
+       "revision": {
+        "epoch": "120f71fb-0af9-44dd-98be-8a17e9f82b37",
+        "n": 6
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "session:open": [
+   {
+    "ref": "4f7b05b505adcb7b4ae33020"
+   },
+   {
+    "ref": "951c3798989cf8b8c6a9e316"
+   },
+   {
+    "ref": "4f7b05b505adcb7b4ae33020"
+   }
+  ],
+  "capture:getReplayState": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "projectId": "proj_4fdb8d511d30",
+     "sessionId": "sess_48f5d0f677c0",
+     "generation": 0,
+     "revision": 4,
+     "operationId": null,
+     "phase": "closed",
+     "preparation": {
+      "targetDeviceId": null,
+      "phase": "idle",
+      "issue": null
+     },
+     "replayDeviceId": null,
+     "inputId": null,
+     "captureHash": null,
+     "contextId": null,
+     "requestedEventId": null,
+     "appliedEventId": null,
+     "imageEventId": null,
+     "events": [],
+     "targets": [],
+     "target": null,
+     "isFinalOutput": false,
+     "image": null,
+     "observation": null,
+     "devicePresentation": {
+      "status": "not_applicable",
+      "eventId": null,
+      "textureId": null,
+      "sequence": null,
+      "reason": null
+     },
+     "warning": null,
+     "interactionLock": null,
+     "error": null
+    }
+   },
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_02aae761b66a\"}]",
+    "result": {
+     "projectId": "proj_4fdb8d511d30",
+     "sessionId": "sess_02aae761b66a",
+     "generation": 0,
+     "revision": 1,
+     "operationId": null,
+     "phase": "closed",
+     "preparation": {
+      "targetDeviceId": null,
+      "phase": "idle",
+      "issue": null
+     },
+     "replayDeviceId": null,
+     "inputId": null,
+     "captureHash": null,
+     "contextId": null,
+     "requestedEventId": null,
+     "appliedEventId": null,
+     "imageEventId": null,
+     "events": [],
+     "targets": [],
+     "target": null,
+     "isFinalOutput": false,
+     "image": null,
+     "observation": null,
+     "devicePresentation": {
+      "status": "not_applicable",
+      "eventId": null,
+      "textureId": null,
+      "sequence": null,
+      "reason": null
+     },
+     "warning": null,
+     "interactionLock": null,
+     "error": null
+    }
+   },
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "projectId": "proj_4fdb8d511d30",
+     "sessionId": "sess_48f5d0f677c0",
+     "generation": 0,
+     "revision": 4,
+     "operationId": null,
+     "phase": "closed",
+     "preparation": {
+      "targetDeviceId": null,
+      "phase": "idle",
+      "issue": null
+     },
+     "replayDeviceId": null,
+     "inputId": null,
+     "captureHash": null,
+     "contextId": null,
+     "requestedEventId": null,
+     "appliedEventId": null,
+     "imageEventId": null,
+     "events": [],
+     "targets": [],
+     "target": null,
+     "isFinalOutput": false,
+     "image": null,
+     "observation": null,
+     "devicePresentation": {
+      "status": "not_applicable",
+      "eventId": null,
+      "textureId": null,
+      "sequence": null,
+      "reason": null
+     },
+     "warning": null,
+     "interactionLock": null,
+     "error": null
+    }
+   }
+  ],
+  "workflow:getState": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "caseId": "sess_48f5d0f677c0",
+     "runId": "run_58304a4b486e0f5a",
+     "sessionId": "sess_48f5d0f677c0",
+     "blockers": [],
+     "reasoningSummaries": [],
+     "lastUpdated": "2026-12-06T21:20:01.221Z"
+    }
+   },
+   {
+    "argsKey": "[]",
+    "result": {
+     "caseId": "sess_02aae761b66a",
+     "runId": "run_43d6343f119ab8bd",
+     "sessionId": "sess_02aae761b66a",
+     "blockers": [],
+     "reasoningSummaries": [],
+     "lastUpdated": "2026-12-06T21:20:01.442Z"
+    }
+   },
+   {
+    "argsKey": "[]",
+    "result": {
+     "caseId": "sess_48f5d0f677c0",
+     "runId": "run_58304a4b486e0f5a",
+     "sessionId": "sess_48f5d0f677c0",
+     "blockers": [],
+     "reasoningSummaries": [],
+     "lastUpdated": "2026-12-06T21:20:04.192Z"
+    }
+   }
+  ],
+  "workflow:getRunUsage": [
+   {
+    "argsKey": "[{\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_58304a4b486e0f5a",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 3600,
+      "outputTokens": 240,
+      "totalTokens": 3840,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 170
+       },
+       {
+        "id": "skills",
+        "tokens": 140
+       },
+       {
+        "id": "system_tools",
+        "tokens": 842,
+        "count": 33
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 48,
+        "count": 4
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 5180,
+        "count": 23
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796591984516
+     },
+     "stale": false
+    }
+   },
+   {
+    "argsKey": "[{\"runId\":\"run_58304a4b486e0f5a\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_58304a4b486e0f5a",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 3600,
+      "outputTokens": 240,
+      "totalTokens": 3840,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 170
+       },
+       {
+        "id": "skills",
+        "tokens": 140
+       },
+       {
+        "id": "system_tools",
+        "tokens": 842,
+        "count": 33
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 48,
+        "count": 4
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 5180,
+        "count": 23
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796591984516
+     },
+     "stale": false
+    }
+   },
+   {
+    "argsKey": "[{\"sessionId\":\"sess_02aae761b66a\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_43d6343f119ab8bd",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 9600,
+      "outputTokens": 640,
+      "totalTokens": 10240,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 152
+       },
+       {
+        "id": "skills",
+        "tokens": 125
+       },
+       {
+        "id": "system_tools",
+        "tokens": 626,
+        "count": 29
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 297,
+        "count": 9
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 7035,
+        "count": 27
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796591955301
+     },
+     "stale": false
+    }
+   },
+   {
+    "argsKey": "[{\"runId\":\"run_43d6343f119ab8bd\",\"sessionId\":\"sess_02aae761b66a\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_43d6343f119ab8bd",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 9600,
+      "outputTokens": 640,
+      "totalTokens": 10240,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 152
+       },
+       {
+        "id": "skills",
+        "tokens": 125
+       },
+       {
+        "id": "system_tools",
+        "tokens": 626,
+        "count": 29
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 297,
+        "count": 9
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 7035,
+        "count": 27
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796591955301
+     },
+     "stale": false
+    }
+   },
+   {
+    "argsKey": "[{\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_58304a4b486e0f5a",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 3600,
+      "outputTokens": 240,
+      "totalTokens": 3840,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 170
+       },
+       {
+        "id": "skills",
+        "tokens": 140
+       },
+       {
+        "id": "system_tools",
+        "tokens": 842,
+        "count": 33
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 48,
+        "count": 4
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 5180,
+        "count": 23
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796591984516
+     },
+     "stale": false
+    }
+   },
+   {
+    "argsKey": "[{\"runId\":\"run_58304a4b486e0f5a\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_58304a4b486e0f5a",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 3600,
+      "outputTokens": 240,
+      "totalTokens": 3840,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 1,
+      "occupiedTokens": 1200,
+      "breakdown": [
+       {
+        "id": "system_prompt",
+        "tokens": 170
+       },
+       {
+        "id": "skills",
+        "tokens": 140
+       },
+       {
+        "id": "system_tools",
+        "tokens": 842,
+        "count": 33
+       },
+       {
+        "id": "summarized_conversation",
+        "tokens": 0
+       },
+       {
+        "id": "conversation",
+        "tokens": 48,
+        "count": 4
+       },
+       {
+        "id": "builtin_tools_deferred",
+        "tokens": 5180,
+        "count": 23
+       },
+       {
+        "id": "free",
+        "tokens": 129872
+       }
+      ],
+      "snapshotAt": 1796591984516
+     },
+     "stale": false
+    }
+   }
+  ],
+  "capture:getOpenedState": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": null
+   },
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_02aae761b66a\"}]",
+    "result": null
+   },
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": null
+   }
+  ],
+  "context:get": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": null
+   },
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_02aae761b66a\"}]",
+    "result": null
+   },
+   {
+    "argsKey": "[{\"projectId\":\"proj_4fdb8d511d30\",\"sessionId\":\"sess_48f5d0f677c0\"}]",
+    "result": null
+   }
+  ],
+  "trace:getProjection": [
+   {
+    "argsKey": "[\"sess_48f5d0f677c0\"]",
+    "result": {
+     "presentation": {
+      "projectId": "proj_4fdb8d511d30",
+      "sessionId": "sess_48f5d0f677c0",
+      "rightPanel": {
+       "tasks": [],
+       "artifacts": {
+        "rows": [],
+        "totalCount": 0,
+        "storeDegraded": false
+       },
+       "outputs": {
+        "current": [],
+        "previous": []
+       },
+       "context": {
+        "task": {
+         "projectId": "proj_4fdb8d511d30",
+         "projectName": "visual-diff-project",
+         "sessionId": "sess_48f5d0f677c0",
+         "sessionTitle": "new session 0",
+         "workingDirectory": "/visual-diff/state/sessions/proj_4fdb8d511d30/sess_48f5d0f677c0",
+         "configurationPhase": "next_turn",
+         "agentProfile": "General",
+         "resources": [
+          {
+           "id": "prompt-skill:execution-orchestrator:b372d44ec010fa258e21e8a3023fedec36e0ba77dcf9122a7f55bf6948dcefde",
+           "kind": "skill",
+           "label": "execution-orchestrator",
+           "summary": "SKILL.md",
+           "state": "preloaded",
+           "path": "/visual-diff-repo/resources/agent-runtime/skills/execution-orchestrator/SKILL.md"
+          },
+          {
+           "id": "directory:/visual-diff/visual-diff-project",
+           "kind": "directory",
+           "label": "visual-diff-project",
+           "summary": "qa-1796591923992-36c8fbe085bf4270",
+           "state": "used",
+           "path": "/visual-diff/visual-diff-project"
+          }
+         ]
+        },
+        "rdc": {
+         "capture": null,
+         "availableCaptures": [],
+         "runtime": {},
+         "diagnostics": []
+        }
+       }
+      },
+      "updatedAt": "2026-12-06T21:20:01.222Z"
+     }
+    }
+   },
+   {
+    "argsKey": "[\"sess_02aae761b66a\"]",
+    "result": {
+     "presentation": {
+      "projectId": "proj_4fdb8d511d30",
+      "sessionId": "sess_02aae761b66a",
+      "rightPanel": {
+       "tasks": [],
+       "artifacts": {
+        "rows": [
+         {
+          "artifactId": "invart-e5cea5bd7af1-1796591954884",
+          "kind": "report",
+          "recordType": "InvestigationReport",
+          "status": "ready",
+          "mission": "analyzer",
+          "title": "这一帧改动前后的画面",
+          "createdAt": "2026-12-06T21:19:14.891Z",
+          "contentHash": "sha256:03e9716038ffe14d617c7a5f8379cf8f8e4406e0cc06e42c82f8d4f8d03e98db",
+          "contentHashShort": "sha256:03e9716038ff",
+          "sourceRefCount": 2,
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-9d3a0a3a9ca9-1796591954706",
+          "kind": "experiment",
+          "recordType": "ExperimentRecord",
+          "status": "draft",
+          "mission": "analyzer",
+          "title": "替换像素着色器前后",
+          "createdAt": "2026-12-06T21:19:14.707Z",
+          "contentHash": "sha256:60831bdadc4c404f80ed01a2cafaa37f7389c2e58558515aa762c16d58781207",
+          "contentHashShort": "sha256:60831bdadc4c",
+          "sourceRefCount": 0,
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-b48f31a1744c-1796591954525",
+          "kind": "claim",
+          "recordType": "ClaimRecord",
+          "status": "ready",
+          "mission": "analyzer",
+          "title": "改动后画面整体变亮",
+          "createdAt": "2026-12-06T21:19:14.526Z",
+          "contentHash": "sha256:682fd1cacd0e0a88a8a867fdebef7b1a1f9877befd54386f1311b8d7e1121d2d",
+          "contentHashShort": "sha256:682fd1cacd0e",
+          "sourceRefCount": 1,
+          "worldStateId": "ws-qa",
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-378fc36b7f34-1796591954354",
+          "kind": "evidence",
+          "recordType": "EvidenceRecord",
+          "status": "ready",
+          "mission": "analyzer",
+          "title": "改动前后两张画面",
+          "createdAt": "2026-12-06T21:19:14.356Z",
+          "contentHash": "sha256:6571b6ff8265f41203bc531fb9e011bb112a4d63056e50a00ac02ad566f3a59e",
+          "contentHashShort": "sha256:6571b6ff8265",
+          "sourceRefCount": 1,
+          "worldStateId": "ws-qa",
+          "degraded": false
+         },
+         {
+          "artifactId": "invart-79c16741ba96-1796591954173",
+          "kind": "world_state",
+          "recordType": "WorldState",
+          "status": "draft",
+          "mission": "analyzer",
+          "title": "改动前后的画面",
+          "createdAt": "2026-12-06T21:19:14.174Z",
+          "contentHash": "sha256:b60ea82dc6cb9e1c6e6ce7d04fed22410c91d289e13599b26816f0f899810761",
+          "contentHashShort": "sha256:b60ea82dc6cb",
+          "sourceRefCount": 0,
+          "worldStateId": "ws-qa",
+          "degraded": false
+         }
+        ],
+        "totalCount": 5,
+        "storeDegraded": false
+       },
+       "outputs": {
+        "current": [],
+        "previous": []
+       },
+       "context": {
+        "task": {
+         "projectId": "proj_4fdb8d511d30",
+         "projectName": "visual-diff-project",
+         "sessionId": "sess_02aae761b66a",
+         "sessionTitle": "qa:report 对比这一帧改动前后的画面。",
+         "workingDirectory": "/visual-diff/state/sessions/proj_4fdb8d511d30/sess_02aae761b66a",
+         "configurationPhase": "next_turn",
+         "agentProfile": "General",
+         "resources": [
+          {
+           "id": "prompt-skill:execution-orchestrator:b372d44ec010fa258e21e8a3023fedec36e0ba77dcf9122a7f55bf6948dcefde",
+           "kind": "skill",
+           "label": "execution-orchestrator",
+           "summary": "SKILL.md",
+           "state": "preloaded",
+           "path": "/visual-diff-repo/resources/agent-runtime/skills/execution-orchestrator/SKILL.md"
+          },
+          {
+           "id": "file:session:/tool-outputs/ollama-call-1796591953603-1.json",
+           "kind": "file",
+           "label": "ollama-call-1796591953603-1.json",
+           "summary": "tool-outputs",
+           "state": "used"
+          },
+          {
+           "id": "file:session:/tool-outputs/image-6aec9d1e6000417a8fe0eb5858219fc3726841a833e66409875e481907f28f7a.png",
+           "kind": "file",
+           "label": "image-6aec9d1e6000417a8fe0eb5858219fc3726841a833e66409875e481907f28f7a.png",
+           "summary": "tool-outputs",
+           "state": "used"
+          },
+          {
+           "id": "file:session:/tool-outputs/ollama-call-1796591953603-2.json",
+           "kind": "file",
+           "label": "ollama-call-1796591953603-2.json",
+           "summary": "tool-outputs",
+           "state": "used"
+          },
+          {
+           "id": "file:session:/tool-outputs/image-72236ea5abe40598838583203e2b0585c99de6d877975658b37bb0f205222a99.png",
+           "kind": "file",
+           "label": "image-72236ea5abe40598838583203e2b0585c99de6d877975658b37bb0f205222a99.png",
+           "summary": "tool-outputs",
+           "state": "used"
+          }
+         ]
+        },
+        "rdc": {
+         "capture": null,
+         "availableCaptures": [],
+         "runtime": {},
+         "diagnostics": []
+        }
+       }
+      },
+      "updatedAt": "2026-12-06T21:20:01.443Z"
+     }
+    }
+   },
+   {
+    "argsKey": "[\"sess_48f5d0f677c0\"]",
+    "result": {
+     "presentation": {
+      "projectId": "proj_4fdb8d511d30",
+      "sessionId": "sess_48f5d0f677c0",
+      "rightPanel": {
+       "tasks": [],
+       "artifacts": {
+        "rows": [],
+        "totalCount": 0,
+        "storeDegraded": false
+       },
+       "outputs": {
+        "current": [],
+        "previous": []
+       },
+       "context": {
+        "task": {
+         "projectId": "proj_4fdb8d511d30",
+         "projectName": "visual-diff-project",
+         "sessionId": "sess_48f5d0f677c0",
+         "sessionTitle": "new session 0",
+         "workingDirectory": "/visual-diff/state/sessions/proj_4fdb8d511d30/sess_48f5d0f677c0",
+         "configurationPhase": "next_turn",
+         "agentProfile": "General",
+         "resources": [
+          {
+           "id": "prompt-skill:execution-orchestrator:b372d44ec010fa258e21e8a3023fedec36e0ba77dcf9122a7f55bf6948dcefde",
+           "kind": "skill",
+           "label": "execution-orchestrator",
+           "summary": "SKILL.md",
+           "state": "preloaded",
+           "path": "/visual-diff-repo/resources/agent-runtime/skills/execution-orchestrator/SKILL.md"
+          },
+          {
+           "id": "directory:/visual-diff/visual-diff-project",
+           "kind": "directory",
+           "label": "visual-diff-project",
+           "summary": "qa-1796591923992-36c8fbe085bf4270",
+           "state": "used",
+           "path": "/visual-diff/visual-diff-project"
+          }
+         ]
+        },
+        "rdc": {
+         "capture": null,
+         "availableCaptures": [],
+         "runtime": {},
+         "diagnostics": []
+        }
+       }
+      },
+      "updatedAt": "2026-12-06T21:20:04.192Z"
+     }
+    }
+   }
+  ],
+  "project:inputs:list": [
+   {
+    "argsKey": "[\"proj_4fdb8d511d30\"]",
+    "result": {
+     "inputs": []
+    }
+   },
+   {
+    "argsKey": "[\"proj_4fdb8d511d30\"]",
+    "result": {
+     "inputs": []
+    }
+   }
+  ],
+  "investigation:read": [
+   {
+    "ref": "2a45a449b1c5215d42d68872"
+   },
+   {
+    "ref": "2a45a449b1c5215d42d68872"
+   }
+  ],
+  "conversation:resolveMedia": [
+   {
+    "ref": "03f619b32a5691c93e99b351"
+   },
+   {
+    "ref": "1d972ae8f013bb38d3712788"
+   }
+  ]
+ }
+}

@@ -436,7 +436,7 @@ export default [
       'src/renderer/stores/**/*.ts',
       'src/renderer/features/**/*.ts',
     ],
-    // workProcessToolCatalog.ts is a declarative 57-tool display dictionary, analogous to shared catalogs.
+    // workProcessToolCatalog.ts is a declarative 58-tool display dictionary, analogous to shared catalogs.
     ignores: ['src/renderer/**/*.test.{ts,tsx}', 'src/renderer/features/transcript/workProcessToolCatalog.ts'],
     rules: { 'max-lines': ['error', { max: 350, skipBlankLines: true, skipComments: true }] },
   },
@@ -447,14 +447,22 @@ export default [
         'error',
         {
           patterns: [
-            '**/features/**',
-            '**/patterns/**',
-            '**/stores/**',
-            '**/services/**',
-            '**/platform/**',
-            '**/hooks/**',
-            '**/app/**',
-            '**/shell/**',
+            {
+              group: [
+                '**/features/**',
+                '**/patterns/**',
+                '**/stores/**',
+                '**/services/**',
+                '**/platform/**',
+                '**/hooks/**',
+                '**/app/**',
+                '**/shell/**',
+              ],
+            },
+            {
+              regex: '^@shared/types/(?:renderdocInvestigation|investigation\\w*|rdc\\w*)$',
+              message: 'UI components take plain values; investigation types stay in patterns/investigation.',
+            },
           ],
         },
       ],
@@ -475,6 +483,29 @@ export default [
         ...errorContractRestrictions,
         ...boundaryParseRestrictions,
         ...inlineHexStyleRestrictions,
+      ],
+    },
+  },
+  {
+    // Blocks draw resolved values and know nothing of investigations: neither their record types nor their patterns.
+    // Restates the patterns layer's limits, since the last matching block's list replaces the earlier one.
+    files: ['src/renderer/patterns/presentation/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/features/**', '**/platform/**', '**/app/**', '**/shell/**'] },
+            {
+              regex: '^@shared/types/(?:renderdocInvestigation|investigation\\w*|rdc\\w*)$',
+              message: 'Presentation blocks take resolved values; investigation types stay in patterns/investigation.',
+            },
+            {
+              regex: '(?:^|/)investigation(?:/|$)',
+              message: 'Presentation blocks are drawn by investigation pages, never the other way round.',
+            },
+          ],
+        },
       ],
     },
   },

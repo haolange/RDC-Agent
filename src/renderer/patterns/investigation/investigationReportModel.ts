@@ -66,7 +66,7 @@ export function reportScope(claims: readonly ClaimRecord[]): Array<readonly [fie
 
 /** What a report adds to its dialog's diagnostics: the records it rests on and how it settled. */
 export function reportDiagnosticFacts(report: InvestigationReport, t: Translator): DiagnosticFact[] {
-  const prefix = 'control.rightRail.artifacts.preview.report' as const;
+  const prefix = 'investigationReader.report' as const;
   const contract = report.reportContract;
   return [
     { label: t(`${prefix}.evidenceIds`), value: report.evidenceIds.join(' · ') },

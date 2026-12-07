@@ -37,7 +37,7 @@ export function switchConversationBranch(request: { sessionId: string; forkId: s
 }
 
 /** A media reference in an answer (session artifact, attachment name or project path), resolved by the main process. */
-export function resolveConversationMedia(request: { sessionId: string; src: string }) {
+export function resolveConversationMedia(request: { sessionId: string; src: string; expectedHash?: string }) {
   return getElectronApi()?.conversation.resolveMedia(request);
 }
 

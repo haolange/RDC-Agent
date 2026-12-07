@@ -58,9 +58,14 @@ const revokeShown = (state: MarkdownMediaState) => {
   if (state.status === 'ready') URL.revokeObjectURL(state.url);
 };
 
+/**
+ * A Markdown or record image as an object URL. `expectedHash` pins the bytes a record cited: a file that changed since
+ * then reads as unavailable instead of showing different pixels.
+ */
 export function useMarkdownMedia(
   src: string | undefined,
   sessionId: string | null,
+  expectedHash?: string,
 ): {
   media: MarkdownMediaState;
   /** Loads an unverified remote image because the person asked for it. */
@@ -70,7 +75,7 @@ export function useMarkdownMedia(
   const route = src ? markdownMediaRoute(src) : null;
   // The object URL lives while it shows: replaced, unmounted or late, it is revoked (a superseded read makes none).
   const read = useAsyncValue(
-    src && route && sessionId ? JSON.stringify([sessionId, src, requested]) : null,
+    src && route && sessionId ? JSON.stringify([sessionId, src, expectedHash ?? null, requested]) : null,
     async (signal) => {
       const resolved = await (route === 'remote'
         ? remember(`remote|${sessionId}|${src}`, async () => {
@@ -83,8 +88,12 @@ export function useMarkdownMedia(
             if (!result) return null;
             return 'unverified' in result ? result : { dataUrl: result.dataUrl, kind: 'image' };
           })
-        : remember(`${sessionId}|${src}`, async () => {
-            const result = await resolveConversationMedia({ sessionId: sessionId!, src: src! });
+        : remember(`${sessionId}|${src}|${expectedHash ?? ''}`, async () => {
+            const result = await resolveConversationMedia({
+              sessionId: sessionId!,
+              src: src!,
+              ...(expectedHash ? { expectedHash } : {}),
+            });
             return result?.dataUrl ? { dataUrl: result.dataUrl, kind: result.kind } : null;
           }));
       signal.throwIfAborted();

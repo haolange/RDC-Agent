@@ -8,7 +8,7 @@ import {
   LlmProviderDraftArgsSchema,
   LlmProviderIdArgsSchema,
 } from './settingsLlmSchemas';
-import { InvestigationReadArgsSchema } from './investigationSchemas';
+import { InvestigationRecordArgsSchema } from './investigationSchemas';
 import { ConversationAnswerPlanReviewArgsSchema } from './conversationSchemas';
 
 const HANDLERS_DIR = path.join(__dirname, '..');
@@ -105,7 +105,7 @@ describe('IPC schema coverage', () => {
   it('accepts investigation:read ids and rejects URI or path payloads', () => {
     const hash = `sha256:${'a'.repeat(64)}`;
     expect(
-      parseIpcArgs(InvestigationReadArgsSchema, [
+      parseIpcArgs(InvestigationRecordArgsSchema, [
         {
           sessionId: 'session-1',
           artifactId: 'invart-1',
@@ -114,7 +114,7 @@ describe('IPC schema coverage', () => {
       ]),
     ).toEqual([{ sessionId: 'session-1', artifactId: 'invart-1', expectedHash: hash }]);
     expect(() =>
-      parseIpcArgs(InvestigationReadArgsSchema, [
+      parseIpcArgs(InvestigationRecordArgsSchema, [
         {
           sessionId: 'session-1',
           artifactId: 'session://investigation/a.json',
@@ -123,7 +123,7 @@ describe('IPC schema coverage', () => {
       ]),
     ).toThrow();
     expect(() =>
-      parseIpcArgs(InvestigationReadArgsSchema, [
+      parseIpcArgs(InvestigationRecordArgsSchema, [
         {
           sessionId: 'session-1',
           artifactId: 'invart-1',
@@ -134,7 +134,7 @@ describe('IPC schema coverage', () => {
     ).toThrow();
     for (const schemeId of ['file:record', 'http:record', 'D:record']) {
       expect(() =>
-        parseIpcArgs(InvestigationReadArgsSchema, [
+        parseIpcArgs(InvestigationRecordArgsSchema, [
           {
             sessionId: 'session-1',
             artifactId: schemeId,
@@ -143,7 +143,7 @@ describe('IPC schema coverage', () => {
         ]),
       ).toThrow();
       expect(() =>
-        parseIpcArgs(InvestigationReadArgsSchema, [
+        parseIpcArgs(InvestigationRecordArgsSchema, [
           {
             sessionId: schemeId,
             artifactId: 'invart-1',

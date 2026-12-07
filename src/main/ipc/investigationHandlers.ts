@@ -1,17 +1,29 @@
-import { ipcMain } from 'electron';
+import { dialog, ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
+import { sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { InvestigationError, isInvestigationStoreDegraded } from '../investigation/investigationErrors';
 import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
-import { sessionRecordStore } from '../sessions/store/sessionStores';
+import { readInvestigationForRenderer } from '../investigation/rendererRead';
+import { readChatSurface } from '../investigation/surface/chatSurface';
+import { rdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { executionOfferStore, sessionRecordStore } from '../sessions/store/sessionStores';
+import { planArtifactWriter } from '../sessions/run/sessionPlanArtifact';
+import { buildDeveloperReport } from '../reports/developerReport/buildDeveloperReport';
+import { writeFileAtomic } from '../runtime/atomicFile';
+import { settingsService } from '../settings/settings-core/SettingsService';
+import { TaskRegistry, createSessionTaskStore } from '../agent-runtime/tasks';
 import { listInvestigationArtifacts } from '../agent-trace/rightRailInvestigationArtifacts';
+import { nativeMessage } from '../window/nativeI18n';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
-import { InvestigationReadArgsSchema, InvestigationListArgsSchema } from './validation/investigationSchemas';
-import type {
-  InvestigationReadIpcResult,
-  InvestigationReport,
-  ResolvedInvestigationReport,
-} from '@shared/types/renderdocInvestigation';
+import {
+  ChatSurfaceArgsSchema,
+  InvestigationRecordArgsSchema,
+  InvestigationListArgsSchema,
+} from './validation/investigationSchemas';
+import type { DeveloperReportSources } from '../reports/developerReport/collectDeveloperReportInput';
+import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
+import type { ChatSurfaceReadResult, VisualReportRecord } from '@shared/types/investigationVisualReport';
 import type { WorkbenchIpcContext, WorkbenchIpcState } from './workbenchContext';
 
 function sessionDenied(message: string): InvestigationReadIpcResult {
@@ -23,21 +35,23 @@ function sessionDenied(message: string): InvestigationReadIpcResult {
   };
 }
 
+/** Why a renderer request may not read this session's investigation, or null when it is the active session. */
+function activeOwnerDenial(state: WorkbenchIpcState, sessionId: string): string | null {
+  if (!state.currentSessionId || sessionId !== state.currentSessionId)
+    return 'investigation:read requires the active session';
+  const session = sessionRecordStore.readSession(sessionId);
+  if (!session) return 'investigation:read session was not found';
+  if (!state.currentProjectId || session.projectId !== state.currentProjectId)
+    return 'investigation:read requires the active project owner';
+  return null;
+}
+
 function assertActiveInvestigationOwner(
   state: WorkbenchIpcState,
   sessionId: string,
 ): InvestigationReadIpcResult | null {
-  if (!state.currentSessionId || sessionId !== state.currentSessionId) {
-    return sessionDenied('investigation:read requires the active session');
-  }
-  const session = sessionRecordStore.readSession(sessionId);
-  if (!session) {
-    return sessionDenied('investigation:read session was not found');
-  }
-  if (!state.currentProjectId || session.projectId !== state.currentProjectId) {
-    return sessionDenied('investigation:read requires the active project owner');
-  }
-  return null;
+  const denial = activeOwnerDenial(state, sessionId);
+  return denial ? sessionDenied(denial) : null;
 }
 
 function mapInvestigationReadError(error: unknown): InvestigationReadIpcResult {
@@ -74,42 +88,13 @@ function mapInvestigationReadError(error: unknown): InvestigationReadIpcResult {
   };
 }
 
-/** Failures of one related record; a store-wide failure (index, storage, degraded) still fails the read. */
-const RECORD_UNREADABLE: ReadonlySet<string> = new Set([
-  'INVESTIGATION_NOT_FOUND',
-  'INVESTIGATION_SCHEMA_INVALID',
-  'INVESTIGATION_REF_UNRESOLVED',
-  'INVESTIGATION_HASH_MISMATCH',
-  'INVESTIGATION_INVARIANT_VIOLATION',
-]);
-
-/** A related record the report names, or nothing when it is gone or no longer passes its own checks. */
-function readableRecord<T>(read: () => T | null): T[] {
-  try {
-    const record = read();
-    return record ? [record] : [];
-  } catch (error) {
-    if (error instanceof InvestigationError && RECORD_UNREADABLE.has(error.code)) return [];
-    throw error;
-  }
-}
-
-/**
- * The claims and experiments a report names, as the session holds them now. A record that no longer resolves, or no
- * longer passes its checks, is counted rather than dropped in silence and never makes the report itself unreadable;
- * the reader says the report is shown in part.
- */
-function resolveReport(sessionId: string, report: InvestigationReport): ResolvedInvestigationReport {
-  const lookup = investigationArtifactService.createLookup(sessionId);
-  const claims = report.claimIds.flatMap((id) => readableRecord(() => lookup.getClaim(id)));
-  const experiments = report.experimentIds.flatMap((id) => readableRecord(() => lookup.getExperiment(id)));
+/** A chat surface that did not read, with the code of the failure that stopped it. */
+function surfaceFailure(error: unknown): ChatSurfaceReadResult {
   return {
-    claims,
-    experiments,
-    missing: {
-      claims: report.claimIds.length - claims.length,
-      experiments: report.experimentIds.length - experiments.length,
-    },
+    ok: false,
+    status: 'error',
+    errorCode: error instanceof AppError ? error.code : 'INVESTIGATION_STORAGE_FAILED',
+    error: error instanceof Error ? error.message : String(error),
   };
 }
 
@@ -125,30 +110,103 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
     return listInvestigationArtifacts(request.sessionId, request.cursor);
   });
   ipcMain.handle('investigation:read', async (_event, ...rawArgs: unknown[]) => {
-    const [request] = parseIpcArgs(InvestigationReadArgsSchema, rawArgs, {
+    const [request] = parseIpcArgs(InvestigationRecordArgsSchema, rawArgs, {
       label: 'investigation:read',
       maxBytes: 4 * 1024,
     });
     const denied = assertActiveInvestigationOwner(context.state, request.sessionId);
     if (denied) return denied;
     try {
-      const result = investigationArtifactService.readRecord(
-        request.sessionId,
-        request.artifactId,
-        request.expectedHash,
-      );
-      return {
-        ok: true,
-        status: 'ready',
-        manifest: result.manifest,
-        record: result.record,
-        contentHash: result.contentHash,
-        ...(result.manifest.kind === 'report'
-          ? { resolvedReport: resolveReport(request.sessionId, result.record as InvestigationReport) }
-          : {}),
-      } satisfies InvestigationReadIpcResult;
+      return readInvestigationForRenderer(request.sessionId, request.artifactId, request.expectedHash);
     } catch (error) {
       return mapInvestigationReadError(error);
     }
   });
+  ipcMain.handle('investigation:readSurface', (_event, ...rawArgs: unknown[]): ChatSurfaceReadResult => {
+    const [request] = parseIpcArgs(ChatSurfaceArgsSchema, rawArgs, {
+      label: 'investigation:readSurface',
+      maxBytes: 1024,
+    });
+    const denial = activeOwnerDenial(context.state, request.sessionId);
+    if (denial) return { ok: false, status: 'error', errorCode: 'INVESTIGATION_SESSION_DENIED', error: denial };
+    try {
+      return readChatSurface(request.sessionId, request.link);
+    } catch (error) {
+      return surfaceFailure(error);
+    }
+  });
+  ipcMain.handle('investigation:exportDeveloperReport', async (_event, ...rawArgs: unknown[]) => {
+    const [request] = parseIpcArgs(InvestigationRecordArgsSchema, rawArgs, {
+      label: 'investigation:exportDeveloperReport',
+      maxBytes: 4 * 1024,
+    });
+    if (assertActiveInvestigationOwner(context.state, request.sessionId))
+      throw new AppError('INVESTIGATION_SESSION_DENIED');
+    // The document is built before the dialog, so a report that no longer verifies fails before a path is asked for.
+    const report = await buildDeveloperReport(
+      {
+        ...request,
+        language: settingsService.snapshot().user.appearance.language,
+        generatedAt: new Date().toISOString(),
+      },
+      developerReportSources(request.sessionId),
+    );
+    // Main owns the destination: the renderer asks to export, the person picks where in a native dialog.
+    const picked = await dialog.showSaveDialog({
+      title: nativeMessage('exportDeveloperReport'),
+      defaultPath: `${exportFileStem(report.title, 'technical-report')}.zip`,
+      filters: [{ name: nativeMessage('zipFilter'), extensions: ['zip'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    });
+    if (picked.canceled || !picked.filePath) return null;
+    await writeFileAtomic(picked.filePath, report.zip);
+    return { path: picked.filePath };
+  });
+  ipcMain.handle('investigation:exportVisualReportPdf', async (event, ...rawArgs: unknown[]) => {
+    const [request] = parseIpcArgs(InvestigationRecordArgsSchema, rawArgs, {
+      label: 'investigation:exportVisualReportPdf',
+      maxBytes: 4 * 1024,
+    });
+    if (assertActiveInvestigationOwner(context.state, request.sessionId))
+      throw new AppError('INVESTIGATION_SESSION_DENIED');
+    const { manifest, record } = investigationArtifactService.readRecord(
+      request.sessionId,
+      request.artifactId,
+      request.expectedHash,
+    );
+    if (manifest.kind !== 'visual_report')
+      throw new AppError('INVESTIGATION_EXPORT_KIND_MISMATCH', `${request.artifactId} is a ${manifest.kind}`);
+    // The renderer has laid the report out as its print surface and waits on this call; the page prints first, so
+    // the save dialog opens over the finished layout.
+    const pdf = await event.sender.printToPDF({ printBackground: true, preferCSSPageSize: true });
+    const picked = await dialog.showSaveDialog({
+      title: nativeMessage('exportVisualReport'),
+      defaultPath: `${exportFileStem((record as VisualReportRecord).title, 'visual-report')}.pdf`,
+      filters: [{ name: nativeMessage('pdfFilter'), extensions: ['pdf'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    });
+    if (picked.canceled || !picked.filePath) return null;
+    await writeFileAtomic(picked.filePath, pdf);
+    return { path: picked.filePath };
+  });
+}
+
+function developerReportSources(sessionId: string): DeveloperReportSources {
+  return {
+    investigation: investigationArtifactService,
+    figures: { resolver: sessionArtifactResolver, receipts: rdcExecutionReceipts },
+    approvedOffer: (id) => executionOfferStore.read(id),
+    readPlan: (id, uri, hash) => planArtifactWriter.readMarkdown(id, uri, hash).markdown,
+    readTasks: () => new TaskRegistry(createSessionTaskStore(sessionId)).readConsistentSnapshot(),
+  };
+}
+
+/** A file name from the report title: characters no file system accepts become hyphens, length capped. */
+function exportFileStem(title: string, fallback: string): string {
+  const stem = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+    .trim()
+    .slice(0, 80)
+    .trim();
+  return stem || fallback;
 }

@@ -35,15 +35,16 @@ const STYLE_DEFINITION_FILES = new Set([
   'src/renderer/styles/design-reduced-motion.css',
 ]);
 
-/** SVG that is not an icon: the registry itself, Agent identity glyphs, filled status markers, empty-state art,
- *  the context usage ring and material region overlays. */
+/** SVG that is not an icon: the registry itself, Agent identity glyphs, the data charts, filled status markers,
+ *  empty-state art and the context usage ring. */
 const SVG_OWNERS = [
   /^src\/renderer\/ui\/Icon\.tsx$/,
   /^src\/renderer\/ui\/ModeGlyph\.tsx$/,
+  /^src\/renderer\/ui\/charts\//,
   /^src\/renderer\/ui\/TaskStatusMarker\//,
   /EmptyVisuals\.tsx$/,
   /^src\/renderer\/patterns\/ContextUsageIndicator\.tsx$/,
-  /^src\/renderer\/patterns\/MaterialContext(?:Editor|Viewer)\.tsx$/,
+  /^src\/renderer\/patterns\/investigation\/blocks\//,
 ];
 
 const walk = (directory) =>
@@ -230,7 +231,14 @@ const subjectOf = (selector) =>
     .match(/[.#]?[-\w]+|\[[^\]]*\]/g) ?? [];
 
 /** Hover-only by nature: scrollbar thumbs and the aria-hidden drag handles of resizable panels. */
-const POINTER_ONLY = [/::-webkit-scrollbar/, /^\.panel-resize-handle\b/, /^\.runtime-terminal-resize-handle\b/];
+/** Hover affordances a keyboard has no use for: scrollbars, resize handles, and a chart's crosshair over its
+ *  aria-hidden hit areas, whose values the chart's data table gives every reader. */
+const POINTER_ONLY = [
+  /::-webkit-scrollbar/,
+  /^\.panel-resize-handle\b/,
+  /^\.runtime-terminal-resize-handle\b/,
+  /^\.ui-chart-column:hover\b/,
+];
 
 /** Every :hover needs a keyboard counterpart on the same element: :focus-visible, :focus-within or :focus. */
 function hoverFocusPairs() {

@@ -4,6 +4,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE, DEFAULT_LAYOUT } from '@shared/constants/appSettingsDefaults';
 import { providerConnectionIdentity } from '@shared/utils/providerConnectionIdentity';
+import { requiredDeliverables } from '@shared/utils/deliverablePolicy';
 import { isolateHome } from '../../testing/isolatedHome';
 import type {
   SettingsView,
@@ -246,6 +247,17 @@ describe('SettingsService provider persistence', () => {
       model: 'deepseek:deepseek-flash',
       reasoningLevel: 'high',
     });
+  });
+
+  it('keeps the visual report deliverable choice across unrelated patches and a restart', async () => {
+    const { SettingsService } = await import('./SettingsService');
+    const first = new SettingsService();
+    first.initialize();
+    expect(requiredDeliverables(first.settingsView().agentRuntime)).toEqual([]);
+    first.update([{ op: 'agentRuntime', value: { deliverables: { visual_report: 'required' } } }]);
+    first.update([{ op: 'agentRuntime', value: { context: { compactionThresholdPercent: 70 } } }]);
+    const restarted = new SettingsService();
+    expect(requiredDeliverables(restarted.initialize().user.agentRuntime)).toEqual(['visual_report']);
   });
 
   it('picks up a secret written outside the app only when external inputs are re-checked', async () => {

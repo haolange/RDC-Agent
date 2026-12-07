@@ -76,6 +76,7 @@ const awaiting: PlanReviewStateDocument = {
   updatedAt: 100,
 };
 const priorOffer: ExecutionOffer = {
+  offerId: '5f0c1f8e-3a2b-4c6d-9e7f-0a1b2c3d4e5f',
   sourceAgentId: 'debugger',
   targetAgentId: 'general',
   plan: { uri: 'session://plans/plan-old.md', hash: 'b'.repeat(64) },

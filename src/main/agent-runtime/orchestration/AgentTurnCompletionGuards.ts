@@ -179,6 +179,7 @@ export function installCompletionReadinessGaps(
         preparedRuntime.effectivePlan.investigationMission ??
         undefined,
       verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
+      deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
       investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
       sessionId: executionScopeId,
       disposition: declaration.disposition,
@@ -391,6 +392,7 @@ export function createTerminalResponseGuard(
         completionContract: 'investigation-report',
         investigationMission: mission,
         verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
+        deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
         investigationStartedAt: preparedRuntime.approvedExecution!.offer.approvedAt,
         sessionId: executionScopeId,
         disposition: turnHandle.completionDeclaration!.disposition,

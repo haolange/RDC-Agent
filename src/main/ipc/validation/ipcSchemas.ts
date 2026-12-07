@@ -3,6 +3,7 @@
  */
 import { z } from 'zod';
 import { REASONING_SELECTIONS, type ReasoningSelection } from '@shared/types/modelCapability';
+import { DELIVERABLE_POLICIES, INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 import { RDC_NO_PROGRESS_TIMEOUT_RANGE_MS } from '@shared/constants/appSettingsDefaults';
 import { ipcId, ipcNonEmptyString, ipcString } from './IpcPayloadGuard';
 
@@ -173,6 +174,7 @@ const agentRuntimePatch = z
       })
       .strict()
       .optional(),
+    deliverables: z.partialRecord(z.enum(INVESTIGATION_DELIVERABLES), z.enum(DELIVERABLE_POLICIES)).optional(),
   })
   .strict();
 
@@ -238,6 +240,8 @@ export const RuntimeLogListArgsSchema = z.tuple([
 ]);
 
 export const WorkflowResumeArgsSchema = z.tuple([ipcId(128, 'sessionId').optional()]);
+
+export const WorkflowGetUsageReportArgsSchema = z.tuple([z.object({ sessionId: ipcId(128, 'sessionId') }).strict()]);
 
 export const WorkflowGetRunUsageArgsSchema = z.tuple([
   z

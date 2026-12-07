@@ -21,7 +21,7 @@ export const PlanReviewRequestPanel: React.FC<{
   currentSession: SessionRecord | null;
   continuation: PlanReviewContinuation;
 }> = ({ request, agentId, currentSession, continuation }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const api = useElectronApi();
   const submit = usePlanReviewSubmit(continuation);
   // Only a missing route holds the plan back; whether the model can run is main's answer when the plan is approved.
@@ -109,6 +109,15 @@ export const PlanReviewRequestPanel: React.FC<{
           request.planReview.investigationMission === 'optimizer') ? (
           <p className="composer-plan-review__scope-note" role="note" data-testid="plan-review-scope-note">
             {t('chat.planReviewObservedEvidenceNote')}
+          </p>
+        ) : null}
+        {request.planReview.deliverables?.length ? (
+          <p className="composer-plan-review__scope-note" role="note" data-testid="plan-review-deliverables">
+            {t('chat.planReviewDeliverables', {
+              items: new Intl.ListFormat(language).format(
+                request.planReview.deliverables.map((deliverable) => t(`chat.planReviewDeliverable.${deliverable}`)),
+              ),
+            })}
           </p>
         ) : null}
         <HandoffActionRow

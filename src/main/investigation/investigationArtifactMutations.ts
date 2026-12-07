@@ -4,6 +4,7 @@ import { hashesEqual, serializeInvestigationJson, sha256Prefixed } from './inves
 import { parseRecordText, parseRecordTextOf } from './investigationReadIntegrity';
 import {
   collectRecordKeys,
+  graphEntries,
   recordKeyToken,
   type InvestigationIndexDocument,
   type InvestigationIndexEntry,
@@ -187,7 +188,7 @@ export function collectRetiredRecordDependents(
   // checkpoint left live by an earlier, incomplete supersede transaction.
   const unavailable = new Set([
     ...retiredRecordKeys,
-    ...index.artifacts
+    ...graphEntries(index.artifacts)
       .filter((entry) => entry.status === 'stale')
       .flatMap((entry) => collectRecordKeys(entry.kind, reader.readRecordBody(entry)).map(recordKeyToken)),
   ]);
@@ -201,7 +202,7 @@ export function collectRetiredRecordDependents(
     Boolean(ids?.some((id) => citesRecord('claim', id)));
   while (changed) {
     changed = false;
-    for (const entry of working.artifacts) {
+    for (const entry of graphEntries(working.artifacts)) {
       if (entry.status !== 'ready' && entry.status !== 'draft') continue;
       const record = reader.readRecordBody(entry);
       const citesExperiment = (id: string | null | undefined): boolean => citesRecord('experiment', id);

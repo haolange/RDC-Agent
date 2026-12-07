@@ -21,18 +21,22 @@ description: Compose an Investigation report as a View that must not raise Claim
 
 1. 读 report schema 和本轮相关记录，核对最新审查实际看过的材料、结论和保留意见。
 2. 在 `report.claimIds` 引用相关已保存的 `ClaimRecord` ID（读取时服务端解析），不内联改写 Claim。
-3. 仅声明 `projectionKind` 的 Claim 须带非空 `compactProvenance`（`claimId`、`epistemic`、`verification` 一致且等级不超过来源最低者，`S-CLAIM-01`）。版式只改布局和叙述。
-4. 用 `investigation_write` 写 `kind=report`。发布 ready 报告时 `reportContract` 带齐 `conclusion`、`evidence`、`verification`、`limitations`、`status`（只能是 `verified`／`conclusive`／`complete`）、`links`、`artifactIds`（非空）和 `candidateStatus`（`none`／`session-created`／`not-requested`）。
+3. 版式只改布局和叙述；投影的 Claim 把来源写进 `compactProvenance`。
+4. 用 `investigation_write` 写 `kind=report`。发布 ready 报告时按 schema 带齐 `reportContract`，含 `candidateStatus`。
 5. 把终答采用的证据和复审结果逐项与报告对照。结论、核验覆盖或限制有变化，就用 `supersedes` 更新报告，在 `links` 引用所据复审的 `resultRef`，保留仍成立的缺口。无变化沿用原版。在 `turn_complete.evidenceRefs` 引用交付版的 `contentUri` 和 `contentHash`，终答与该版一致。
 
-有成果而未完成时写 `draft` 报告，给出证据和缺口，按实情声明 `partial` 或 `blocked`。尚无成果可直接说明阻碍。
+有成果而未完成时写 `draft` 报告，给出证据和缺口，按实情声明 `partial` 或 `blocked`。
 
-通用章节：Goal、Input、Environment、Capability、Plan、Task Timeline、Evidence、Claims、Experiments、Challenges、Limitations、Artifact Index。只提本轮创建的 Session Candidate，按用户要求创建 Knowledge Candidate。
+只提本轮创建的 Session Candidate，按用户要求创建 Knowledge Candidate。固定章节由技术报告导出生成。
 
 ## 各 Mission 的章节
 
-通过已有的 Claim、Evidence、Experiment 编号投影，不加报告专用字段或新 kind。
+按编号投影已有记录：
 
-- **Debugger**：症状、首次异常与读数、根因七元组、回放内修复方向。投影被审因果 Claim 并在 `experimentIds` 引用同一实验，展示目标区与对照区干预前后及撤销结果。
-- **Analyzer**：沿用户所问输出展示 Pass、资源版本及生产者与消费者，可回查证据。按需列 shader 指纹、跨 capture 对齐、模型版本和 Unknown Frontier，保留 Observed／Reconstructed／Authoring 层次。
+- **Debugger**：症状、首次异常与读数、根因七元组、回放内修复方向。投影被审因果 Claim 及其实验（`experimentIds`），展示目标区与对照区干预前后及撤销结果。
+- **Analyzer**：沿用户所问展示 Pass、资源版本及生产者与消费者。按需列 shader 指纹、跨 capture 对齐、模型版本和 Unknown Frontier，保留 Observed／Reconstructed／Authoring 层次。
 - **Optimizer**：Frame Breakdown 与 Cost／Limiter／Mechanism，Ablation／Equivalent／Trade-off 实验，基线、噪声、变体、恢复值与视觉代价。量化高于噪声的回放收益和适用范围。
+
+## 视觉报告
+
+用户要视觉报告或计划的 `deliverables` 列出它时，在 ready 报告之后按 $surface-composition 写 `kind=visual_report` 绑定这一版，完成前写好；报告改版后重写。`highlights` 选直接回答用户问题的指标、对比或图。

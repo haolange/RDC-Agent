@@ -2,6 +2,7 @@ import type { ProviderProbeBatch, ProviderProbeBatchRequest } from './providerPr
 import type { RendererEventChannel } from '../renderer-api/channels';
 import type { CaptureReplayState, CaptureReplayApplyRequest } from './captureReplay';
 import type { WorkflowState } from './workflow';
+import type { UsageReport, UsageReportRequest } from './usageReport';
 import type {
   AgentDefinitionCommitSnapshot,
   AgentDefinitionSaveRequest,
@@ -193,6 +194,10 @@ export interface ElectronAPI {
     copyText: (text: string) => Promise<{
       success: boolean;
     }>;
+    /** A rectangle of this window's page, in CSS pixels, to the clipboard as an image. Desktop only. */
+    copyRegionImage: (rect: { x: number; y: number; width: number; height: number }) => Promise<{
+      success: boolean;
+    }>;
     readClipboardText: () => Promise<{
       success: boolean;
       text: string;
@@ -262,10 +267,14 @@ export interface ElectronAPI {
       request: ConversationGetAttachmentPreviewRequest,
     ) => Promise<ConversationGetAttachmentPreviewResult>;
     accessAttachment: (request: ConversationAccessAttachmentRequest) => Promise<ConversationAccessAttachmentResult>;
-    /** A session artifact, attachment or project file an answer embeds; images and mp4/webm video only. */
+    /**
+     * A session artifact, attachment or project file an answer embeds; images and mp4/webm video only. With
+     * `expectedHash` the bytes must be the ones a record cited, else the error is `MEDIA_HASH_MISMATCH`.
+     */
     resolveMedia: (request: {
       sessionId: string;
       src: string;
+      expectedHash?: string;
     }) => Promise<{ dataUrl: string; kind: 'image' | 'video' } | { dataUrl: null; error: string }>;
     /** A Markdown or plain-text file of the session's project, for the in-app reader; `path` comes back project-relative. */
     readDocument: (request: { sessionId: string; path: string }) => Promise<{ path: string; text: string }>;
@@ -286,6 +295,8 @@ export interface ElectronAPI {
      * sessionId 用于 Ask 模式（无 debug run，用量以 sessionId 为 store key）。
      */
     getRunUsage: (request: RunContextUsageRequest) => Promise<RunContextUsageReadResult>;
+    /** The session's usage folded from its ledger, turn by turn; null for a session that does not exist. */
+    getUsageReport: (request: UsageReportRequest) => Promise<UsageReport | null>;
   };
 
   memory: {
@@ -306,6 +317,14 @@ export interface ElectronAPI {
   investigation: {
     list: (request: import('./trace').InvestigationListRequest) => Promise<import('./trace').InvestigationListPage>;
     read: (request: InvestigationReadRequest) => Promise<InvestigationReadIpcResult>;
+    /** A chat surface an answer links, resolved against the session as it is now. */
+    readSurface: (
+      request: import('./investigationVisualReport').ChatSurfaceReadRequest,
+    ) => Promise<import('./investigationVisualReport').ChatSurfaceReadResult>;
+    /** Writes the report version's technical report zip where the person picks in main's dialog; null when declined. */
+    exportDeveloperReport: (request: InvestigationReadRequest) => Promise<{ path: string } | null>;
+    /** Prints this window's visual report surface to PDF, then asks where to save it; null when cancelled. */
+    exportVisualReportPdf: (request: InvestigationReadRequest) => Promise<{ path: string } | null>;
   };
 
   plan: {

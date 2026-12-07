@@ -8,6 +8,7 @@ import { InvestigationError } from './investigationErrors';
 import { serializeInvestigationJson, sha256Prefixed } from './investigationHash';
 import {
   collectRecordKeys,
+  graphEntries,
   recordKeyToken,
   type InvestigationIndexDocument,
   type InvestigationIndexEntry,
@@ -111,13 +112,14 @@ export class InvestigationReadRepair {
       mutations.push(...stale.mutations);
       index = stale.index;
     }
+    const graph = graphEntries(index.artifacts);
     const currentRecordKeys = new Set(
-      index.artifacts
+      graph
         .filter((entry) => entry.status !== 'superseded')
         .flatMap((entry) => collectRecordKeys(entry.kind, reader.readRecordBody(entry)).map(recordKeyToken)),
     );
     const retiredRecordKeys = new Set(
-      index.artifacts
+      graph
         .filter((entry) => entry.status === 'superseded')
         .flatMap((entry) =>
           collectRecordKeys(entry.kind, reader.readRecordBody(entry))

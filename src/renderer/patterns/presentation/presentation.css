@@ -1,0 +1,224 @@
+/* Presentation blocks: resolved values, charts, tables and images laid out by a surface. */
+
+.presentation-block {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.presentation-block-content {
+  min-width: 0;
+}
+
+.presentation-block-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.presentation-block:hover .presentation-block-actions,
+.presentation-block:focus-within .presentation-block-actions {
+  opacity: 1;
+}
+
+.presentation-block.is-capturing .presentation-block-actions {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presentation-block-actions {
+    transition: none;
+  }
+}
+
+.presentation-block-note {
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.presentation-figure {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.presentation-block-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding-right: var(--space-8);
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-body-line);
+}
+
+.presentation-block-tag {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-normal);
+}
+
+.presentation-block-caption {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  overflow-wrap: anywhere;
+}
+
+.presentation-text {
+  padding-right: var(--space-8);
+}
+
+/* Metric: label, the number, then the comparison it was drawn from. */
+.presentation-metric {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--token-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--token-surface-sunken);
+  font-variant-numeric: tabular-nums;
+}
+
+.presentation-metric-label {
+  padding-right: var(--space-8);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.presentation-metric-value {
+  color: var(--token-text-primary);
+  font-size: var(--type-title-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-title-line);
+}
+
+.presentation-metric-compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.presentation-metric-change {
+  margin-left: var(--space-1);
+  color: var(--token-text-primary);
+  font-weight: var(--font-semibold);
+}
+
+.presentation-metric-caption {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+/* Images: the whole image or one region of it, opening in the viewer. */
+.presentation-image-figure {
+  justify-items: start;
+}
+
+.presentation-image-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--token-border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--token-surface-sunken);
+  cursor: zoom-in;
+  transition: box-shadow var(--transition-fast);
+}
+
+.presentation-image-open:hover {
+  box-shadow: inset 0 0 0 1px var(--token-border-default);
+}
+
+.presentation-image-open:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--token-border-focus);
+}
+
+.presentation-image-open:disabled {
+  cursor: default;
+}
+
+.presentation-image {
+  display: block;
+  max-width: 100%;
+  max-height: 32rem;
+}
+
+.presentation-image-region {
+  position: relative;
+  display: block;
+  width: min(100%, 40rem);
+  overflow: hidden;
+}
+
+.presentation-image-placed {
+  position: absolute;
+  max-width: none;
+}
+
+.presentation-image-loading {
+  width: 16rem;
+  height: 9rem;
+}
+
+.presentation-image-failure {
+  display: block;
+  padding: var(--space-3);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+}
+
+/* Tables: horizontal scroll, numbers right-aligned in tabular figures. */
+.presentation-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.presentation-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.presentation-table th,
+.presentation-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--token-border-subtle);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.presentation-table th {
+  color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
+}
+
+.presentation-table td {
+  color: var(--token-text-primary);
+}
+
+.presentation-table td.is-numeric {
+  text-align: right;
+  white-space: nowrap;
+}

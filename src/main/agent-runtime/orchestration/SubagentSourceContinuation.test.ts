@@ -452,7 +452,7 @@ it('grants every delegation the evidence its granted records depend on', async (
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-closure-'));
   const originalUserData = process.env.RDC_AGENT_USER_DATA;
   process.env.RDC_AGENT_USER_DATA = root;
-  const readAll = vi.spyOn(investigationArtifactService, 'readAllRecords');
+  const readAll = vi.spyOn(investigationArtifactService, 'readGraphRecords');
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);

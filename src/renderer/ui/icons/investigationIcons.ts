@@ -19,4 +19,5 @@ export const INVESTIGATION_ICONS = {
   'artifact-challenge': [{ c: [12, 12, 7.5] }, { d: 'M12 8.2v4.1M12 16.2h.01' }],
   'artifact-checkpoint': [{ d: 'M12 4.5 18.5 8v8L12 19.5 5.5 16V8Z' }, { d: 'm9.2 12 1.9 1.9 3.7-3.8' }],
   'artifact-report': [{ d: 'M7 4.5h7l4 4V19.5H7z' }, { d: 'M14 4.5v4h4M9.5 12h5M9.5 15h3.5' }],
+  'artifact-visual-report': [{ r: [4.5, 4.5, 15, 15, 2] }, { d: 'M8.5 16v-3M12 16V8.5M15.5 16v-5' }],
 } satisfies Record<string, readonly IconPart[]>;

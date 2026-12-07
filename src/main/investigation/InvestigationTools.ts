@@ -15,6 +15,7 @@ import {
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
+import { RECORD_ID_POLICIES, VISUAL_REPORT_EXAMPLE } from './investigationWriteGuides';
 import { contentUriFor, recordKeyOf } from './investigationRecordKeys';
 import {
   investigationArtifactService,
@@ -134,24 +135,10 @@ function createInvestigationSchemaTool(): AgentTool {
       const recordSchema = getInvestigationRecordJsonSchema(entry.recordType);
       const nextStep =
         'Schema only. To retrieve an existing record, use tool_search query=investigation_read; to enumerate records, use tool_search query=investigation_list; to save a record, use tool_search query=investigation_write. Repeating this call does not retrieve record content.';
-      const recordIdPolicy =
-        entry.kind === 'claim_set'
-          ? 'ClaimSet.items define ClaimRecords, not references to previously written claims. New claimIds must be unique; when versioning through supersedes, retain the IDs of continuing claims.'
-          : entry.kind === 'report'
-            ? 'A report cites existing ClaimRecord IDs in claimIds (including members of a current ClaimSet). Read the source Claim or ClaimSet first and reference each claimId directly.'
-            : entry.kind === 'evidence' || entry.kind === 'evidence_pack'
-              ? 'Write each artifactRefs URI and its verified expectedHash once from the source artifact read.'
-              : undefined;
-      return textResult(
-        JSON.stringify({
-          kind: entry.kind,
-          recordType: entry.recordType,
-          nextStep,
-          recordIdPolicy,
-          schema: recordSchema,
-        }),
-        { ok: true, kind: entry.kind, recordType: entry.recordType, nextStep, recordIdPolicy, schema: recordSchema },
-      );
+      const recordIdPolicy = RECORD_ID_POLICIES[entry.kind];
+      const example = entry.kind === 'visual_report' ? VISUAL_REPORT_EXAMPLE : undefined;
+      const body = { kind: entry.kind, recordType: entry.recordType, nextStep, recordIdPolicy, example };
+      return textResult(JSON.stringify({ ...body, schema: recordSchema }), { ok: true, ...body, schema: recordSchema });
     },
   };
 }
@@ -325,8 +312,11 @@ function createInvestigationWriteTool(
         const result = deps.service.writeRecord(owner ?? sessionId, input);
         if (owner && sessionId) grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
+        const resolved = (result.echo ?? []).map(
+          (line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`,
+        );
         return textResult(
-          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}${groupLocalizationNote(result.record)}`,
+          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}${groupLocalizationNote(result.record)}${resolved.join('')}`,
           { ok: true, ...result },
         );
       } catch (error) {

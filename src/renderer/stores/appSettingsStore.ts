@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createDefaultAppSettings } from '@shared/constants/appSettingsDefaults';
+import { deliverablePolicy } from '@shared/utils/deliverablePolicy';
 import { createAppSettingsAppearanceActions } from './appSettingsAppearanceActions';
 import { createSettingsDefinitionActions } from './appSettingsDefinitionActions';
 import { SettingsIntents, patchCommit, patchOverlay } from './settingsIntents';
@@ -83,6 +84,10 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => {
       const previous = get().settings.agentRuntime.context.compactionThresholdPercent;
       if (previous === percent) return;
       await get().patchSettings([{ op: 'agentRuntime', value: { context: { compactionThresholdPercent: percent } } }]);
+    },
+    setDeliverablePolicy: async (deliverable, policy) => {
+      if (deliverablePolicy(get().settings.agentRuntime, deliverable) === policy) return;
+      await get().patchSettings([{ op: 'agentRuntime', value: { deliverables: { [deliverable]: policy } } }]);
     },
   };
 });

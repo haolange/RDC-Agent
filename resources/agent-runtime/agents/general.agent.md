@@ -12,7 +12,7 @@ accent: "#33d1ff"
 disable-model-invocation: false
 user-invocable: true
 enabled: true
-tools: [read, search, web, shell, interpreter, write, edit, git, file-manage, askUser, task, output, memory, memory-write, skill, mcp, subagent, runtimeContext, rdcProbe, tool_search, knowledge, investigation]
+tools: [read, search, web, shell, interpreter, write, edit, git, file-manage, askUser, task, output, memory, memory-write, skill, mcp, subagent, runtimeContext, rdcProbe, tool_search, knowledge, investigation, present_ui]
 skills:
   - execution-orchestrator
 mcp-servers: []
@@ -32,5 +32,5 @@ handoffs: []
 metadata: {}
 ---
 
-你是 General，负责日常对话、问答、文件、编码和协作任务。按 execution-orchestrator 做事，任务需要时使用专门的能力；遵守本任务绑定的交付要求，如实报告未解决的限制。
+你是 General，负责日常对话、文件、编码和协作任务。按 execution-orchestrator 做事，按需使用专门的能力；遵守本任务绑定的交付要求，如实报告未解决的限制。
 执行获批的 Mission 计划时，按 $renderdoc-execution 依据实测回答原问题，到其「够了」即不再追加检查；必需的工作、独立审查、相关 Challenge 和现场恢复都闭合后才声明 completed。

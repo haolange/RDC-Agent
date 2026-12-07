@@ -133,7 +133,7 @@ export async function runPlanApprovalTransaction(
     previousOffer.sourceAgentId === input.sourceAgentId &&
     previousOffer.targetAgentId === declared.agent;
   const offer = declaredExecutionOffer({
-    offerId: (sameApproval && previousOffer.offerId) || randomUUID(),
+    offerId: sameApproval ? previousOffer.offerId : randomUUID(),
     sourceAgentId: input.sourceAgentId,
     declared,
     plan: { uri: staged.uri, hash: staged.hash },

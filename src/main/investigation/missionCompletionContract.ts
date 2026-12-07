@@ -13,6 +13,7 @@ import { assertOptimizerExperimentClose, assertReportContractPresent } from './i
 import { openReportChallenges } from './challengeEligibility';
 import { debuggerCompletionGap, verifyIndependentReportReads } from './debuggerCompletion';
 import { findPartialInvestigationResults } from './partialInvestigationResults';
+import { missingDeliverables } from './missionDeliverables';
 import type { InvestigationReadResult } from './investigationArtifactWrite';
 import type { CompletionArtifactRef } from '../sessions/run/executionOffer';
 
@@ -27,6 +28,7 @@ export type MissionCompletionDenialReason =
   | 'missing_final_answer'
   | 'non_complete_status'
   | 'open_challenge'
+  | 'missing_deliverable'
   | 'budget_evidence'
   | 'mission_method'
   | 'record_invalid';
@@ -139,7 +141,24 @@ export function enforceMissionTurnReadiness(input: MissionReadinessInput): void 
     const { mission, sessionId, service, readyReports } = requireMissionCompletionArtifacts(input);
     const report = requireReferencedReport(input, mission, readyReports);
     assertReportEligible(report, mission, service, sessionId, input.independentReviews, input.verificationTarget);
+    assertDeliverablesWritten(input, report, service, sessionId);
   });
+}
+
+/** A completed investigation hands over every deliverable its approved plan lists, for the report it delivers. */
+function assertDeliverablesWritten(
+  input: MissionReadinessInput,
+  report: InvestigationReadResult,
+  service: InvestigationArtifactService,
+  sessionId: string,
+): void {
+  const gaps = missingDeliverables(input.deliverables ?? [], service, sessionId, report);
+  if (!gaps.length) return;
+  throw new MissionCompletionError(
+    'missing_deliverable',
+    `the approved plan lists deliverables this investigation has not written yet: ${gaps.join('; ')}`,
+    { deliverables: input.deliverables, reportArtifactId: report.manifest.artifactId },
+  );
 }
 
 function requireMissionCompletionArtifacts(input: MissionReadinessInput): {
@@ -211,6 +230,7 @@ export function assertMissionTurnCompletion(input: MissionCompletionInput): Miss
   }
   const report = requireReferencedReport(input, mission, readyReports);
   assertReportEligible(report, mission, service, sessionId, input.independentReviews, input.verificationTarget);
+  assertDeliverablesWritten(input, report, service, sessionId);
 
   return {
     checkpointId: (checkpoint.record as MissionCheckpoint).checkpointId,

@@ -132,6 +132,7 @@ describe('direct Task runtime root selection', () => {
     const task = await registry.createTask('Continue an originally delegated goal');
     await registry.startExecution(task.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       rootBudgetId: 'delegated-root',
       frozenPlanRef: 'turn:old-child:generation:1',
       budget: { toolCalls: 5, maxToolCalls: 12, deadlineAt: inherited.wallStartedAt + inherited.maxWallTimeMs },
@@ -195,6 +196,7 @@ describe('direct Task runtime root selection', () => {
     const [review] = await registry.createTasks([{ subject: 'New artifact review', parentTaskId: old.id }]);
     const execution = await registry.startExecution(review!.id, {
       mode: 'subagent',
+      dispatch: 'wait',
       rootBudgetId: 'current-root',
       budget: { toolCalls: 0, maxToolCalls: 80, deadlineAt: live.wallStartedAt + live.maxWallTimeMs },
     });

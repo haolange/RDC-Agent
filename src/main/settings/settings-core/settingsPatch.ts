@@ -81,6 +81,7 @@ export function planSettingsPatch(current: SettingsFile, ops: readonly SettingsP
         next = {
           ...next,
           agentRuntime: {
+            ...merged,
             permissions: sanitizeAgentPermissionSettings(merged.permissions, next.agentRuntime.permissions),
             context: sanitizeAgentRuntimeContextSettings(merged.context, next.agentRuntime.context),
           },

@@ -245,6 +245,7 @@ export const enErrors = {
   'errors.INVALID_GRANT': 'The provider sign-in expired. Sign in again in Settings.',
   'errors.INVESTIGATION_DEGRADED': 'Some investigation records are incomplete. Complete records are still shown.',
   'errors.INVESTIGATION_DUPLICATE_ID': 'An investigation record with this identity already exists.',
+  'errors.INVESTIGATION_EXPORT_KIND_MISMATCH': "This record can't be exported in this format.",
   'errors.INVESTIGATION_HASH_MISMATCH': "An investigation record doesn't match its recorded contents.",
   'errors.INVESTIGATION_INDEX_CORRUPT': 'The investigation index is damaged.',
   'errors.INVESTIGATION_INDEX_MISSING': 'The investigation index is missing.',
@@ -292,6 +293,7 @@ export const enErrors = {
   'errors.DOCUMENT_TOO_LARGE': 'That document is too large to read in the app.',
   'errors.MEDIA_NOT_FOUND': "That media file can't be found.",
   'errors.MEDIA_TOO_LARGE': 'That media file is too large to show.',
+  'errors.MEDIA_HASH_MISMATCH': 'This image no longer matches the evidence it was recorded as.',
   'errors.MEMORY_INVALID_SLUG': "That memory name isn't valid.",
   'errors.MISSION_PLAN_REQUIRED': 'Planning ended without a plan to review.',
   'errors.MODEL_AVAILABILITY_UNVERIFIED':

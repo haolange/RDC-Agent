@@ -5,9 +5,6 @@
     "params": 6
   },
   "exceptions": {
-    "src/main/agent-runtime/EffectiveRuntimePlan.ts": {
-      "lines": 152
-    },
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
       "lines": 160
     },
@@ -36,11 +33,10 @@
       "complexity": 79
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
-      "lines": 156,
-      "complexity": 55
+      "complexity": 52
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 352
+      "lines": 340
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 244
@@ -53,7 +49,7 @@
       "complexity": 42
     },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
-      "complexity": 95
+      "complexity": 80
     },
     "src/main/agent-runtime/tools/primitives/GrepTool.ts": {
       "params": 8
@@ -217,7 +213,7 @@
       "params": 8
     },
     "src/renderer/patterns/ContextBreakdownSheet.tsx": {
-      "complexity": 66
+      "complexity": 65
     },
     "src/renderer/patterns/DevicePreparationStatus.tsx": {
       "complexity": 68

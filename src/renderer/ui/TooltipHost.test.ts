@@ -100,3 +100,39 @@ it('follows a tooltip that changes while it shows, so a settled state replaces t
   expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Custom · Your own rules');
   await act(async () => root.unmount());
 });
+
+/** The top the bubble's dynamic style rule sets: positions live in a constructable sheet, not inline style. */
+const bubbleTop = (tooltip: HTMLElement) => {
+  const selector = `[data-dyn-style="${tooltip.getAttribute('data-dyn-style')}"]`;
+  const rule = document.adoptedStyleSheets
+    .flatMap((sheet) => [...sheet.cssRules])
+    .find(
+      (candidate): candidate is CSSStyleRule =>
+        candidate instanceof CSSStyleRule && candidate.selectorText === selector,
+    );
+  return parseFloat(rule?.style.top ?? 'NaN');
+};
+
+it('follows its anchor when the layout moves it while the tooltip shows', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const button = document.createElement('button');
+  button.setAttribute('aria-label', 'Expand');
+  button.dataset.tooltip = 'Expand to a wider sheet';
+  document.body.append(button);
+  let anchorTop = 500;
+  button.getBoundingClientRect = () => new DOMRect(100, anchorTop, 24, 24);
+  const root = createRoot(container);
+  await act(async () => root.render(createElement(TooltipHost)));
+  await act(async () => {
+    button.focus();
+  });
+  const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+  expect(bubbleTop(tooltip)).toBe(530);
+  anchorTop = 80;
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(bubbleTop(tooltip)).toBe(110);
+  await act(async () => root.unmount());
+});

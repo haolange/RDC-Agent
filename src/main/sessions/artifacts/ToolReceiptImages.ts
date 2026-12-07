@@ -15,7 +15,17 @@ export const StoredToolImageRefSchema = z.object({
 }) satisfies z.ZodType<StoredToolImageRef>;
 
 const TOOL_RECEIPT_URI = /^session:\/\/tool-outputs\/[^/]+\.json$/u;
-const TOOL_IMAGE_URI = /^session:\/\/tool-outputs\/(?:[a-f0-9]{24}-)?image-[a-f0-9]{64}\.[a-z]+$/u;
+const TOOL_IMAGE_URI = /^session:\/\/tool-outputs\/(?:[a-f0-9]{24}-)?image-([a-f0-9]{64})\.[a-z]+$/u;
+const RDC_RECEIPT_URI = /^session:\/\/tool-outputs\/rdc-receipt-/u;
+
+export function isToolImageUri(uri: string): boolean {
+  return TOOL_IMAGE_URI.test(uri);
+}
+
+/** The SHA-256 a content-addressed tool image's file name carries; null for anything that is not a tool image. */
+export function toolImageUriHash(uri: string): string | null {
+  return TOOL_IMAGE_URI.exec(uri)?.[1] ?? null;
+}
 
 /**
  * The images a tool-result receipt lists: those the model saw and any evidence pixels kept beside them, such as a
@@ -56,4 +66,29 @@ export function assertImageRefsReceipted(
       'ARTIFACT_IMAGE_RECEIPT_MISSING',
       `${unlisted.join(', ')} ${unlisted.length === 1 ? 'is' : 'are'} cited without the tool result that produced ${unlisted.length === 1 ? 'it' : 'them'}. Cite the read's Evidence ref (the session://tool-outputs/<call>.json named above its image list) together with the image.`,
     );
+}
+
+const listedImagesByOwner = new Map<string, { receipts: string; images: ReadonlyMap<string, string> }>();
+
+/**
+ * Every tool image some tool-result receipt of this owner lists, with its hash. Receipts are immutable once written, so
+ * the scan is kept until the owner's set of receipts changes; one unreadable receipt contributes nothing.
+ */
+export function sessionReceiptImages(resolver: SessionArtifactResolver, owner: string): ReadonlyMap<string, string> {
+  const receipts = resolver
+    .list(owner, 'tool-outputs')
+    .filter((uri) => TOOL_RECEIPT_URI.test(uri) && !RDC_RECEIPT_URI.test(uri));
+  const key = receipts.join('\n');
+  const cached = listedImagesByOwner.get(owner);
+  if (cached?.receipts === key) return cached.images;
+  const images = new Map<string, string>();
+  for (const uri of receipts) {
+    try {
+      for (const image of toolReceiptImageRefs(resolver, owner, uri)) images.set(image.uri, image.hash);
+    } catch {
+      // A receipt that cannot be read lists nothing; the image it may have listed stays unreceipted.
+    }
+  }
+  listedImagesByOwner.set(owner, { receipts: key, images });
+  return images;
 }

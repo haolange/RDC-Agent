@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeImage } from 'electron';
+import { gradientPng } from '../../lib/gradientPng.mjs';
 
 const argv = Object.fromEntries(
   process.argv
@@ -147,9 +148,31 @@ function withTheme(value, theme, depth = 0) {
 }
 
 /**
+ * The recorded answer with the values at the given JSON pointers replaced (`patch`: {"/a/0/b": value}), so a scenario
+ * can turn one part of a real answer into a state the backend is hard to reach (an unreadable block) and still
+ * follow re-recordings.
+ */
+function patched(result, patch) {
+  const copy = structuredClone(result);
+  for (const [pointer, value] of Object.entries(patch)) {
+    const keys = pointer
+      .split('/')
+      .slice(1)
+      .map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~'));
+    const last = keys.pop();
+    const parent = keys.reduce((node, key) => node?.[key], copy);
+    if (!parent || typeof parent !== 'object' || !(last in parent))
+      throw new Error(`patch ${pointer}: the recorded answer has no such value`);
+    parent[last] = value;
+  }
+  return copy;
+}
+
+/**
  * Replay: matches recorded entries by stable argument key (when recorded) and call order; calls past the end fail
  * explicitly unless the scenario or entry opts into `repeatLast: true`. A scenario's `respond` entries override one
- * answer ({channel, call}: n-th call, default 1).
+ * answer ({channel, call}: n-th call, default 1): hold or delay it, fail it, replace it (`result`) or change part of
+ * it (`patch`).
  */
 function createReplayer(responses, respond, theme, options = {}) {
   const calls = {};
@@ -212,8 +235,9 @@ function createReplayer(responses, respond, theme, options = {}) {
       if (change?.error) return { __rdcIpcError: change.error };
       if (change && 'result' in change) return withTheme(change.result, theme);
       if (entry.error) throw new Error(entry.error);
-      latest.answers.set(channel, entry.result);
-      return withTheme(entry.result, theme);
+      const result = change?.patch ? patched(entry.result, change.patch) : entry.result;
+      latest.answers.set(channel, result);
+      return withTheme(result, theme);
     },
   };
 }
@@ -371,6 +395,9 @@ async function runStep(window, step, context) {
     const projectRoot = path.join(argv.userdata, 'visual-diff-project');
     fs.mkdirSync(path.join(projectRoot, 'docs'), { recursive: true });
     fs.writeFileSync(path.join(projectRoot, 'docs', 'notes.md'), '# Notes\n\n- One draw call in this frame.\n');
+    // A deterministic before/after frame pair: the stub's report flow reads both and compares them.
+    fs.writeFileSync(path.join(projectRoot, 'docs', 'before.png'), gradientPng(320, 180, 'cool'));
+    fs.writeFileSync(path.join(projectRoot, 'docs', 'after.png'), gradientPng(320, 180, 'warm'));
     await contents.executeJavaScript(`window.electronAPI.project.add(${JSON.stringify(projectRoot)})`);
   }
   // The host forwards no main-process events, so setup reloads to read what a step changed (a saved provider, a turn).

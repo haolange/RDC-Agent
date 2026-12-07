@@ -4,8 +4,8 @@ export interface ExecutionOfferPlanRef {
 }
 
 export interface ExecutionOffer {
-  /** Identity of this explicit offer; absent on older saved offers. */
-  offerId?: string;
+  /** Identity of this explicit offer. */
+  offerId: string;
   sourceAgentId: string;
   targetAgentId: string;
   plan: ExecutionOfferPlanRef;
