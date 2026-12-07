@@ -8,6 +8,7 @@ import {
 } from '@shared/constants/admissionChecks';
 import { normalizeToolName } from '../orchestration/RuntimeToolPolicy';
 import { normalizeWorkBlockKind, providerOutputRefKey } from '../../sessions/store/StoredWorkTrace';
+import { sameStoredValue } from './workTraceEquality';
 import type { ProviderOutputRef, ThinkingArtifact } from '@shared/types/reasoning';
 import type {
   ConversationLoopItem,
@@ -368,7 +369,7 @@ export function finalizeTrace(
               ]),
             }
           : block.result;
-      return {
+      const finalized: ConversationWorkBlock = {
         ...block,
         status: blockStatus,
         completedAt: blockCompletedAt,
@@ -378,6 +379,8 @@ export function finalizeTrace(
           : {}),
         toolCalls,
       };
+      // A block that had already settled stays the same object, so stores and delta encoders see it unchanged.
+      return sameStoredValue(finalized, block) ? block : finalized;
     });
   }
 

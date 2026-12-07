@@ -38,7 +38,8 @@ import { runtimeLogService } from './runtime/RuntimeLogService';
 import { mainThreadHealth } from './runtime/mainThreadHealth';
 import { installProcessFaultHandlers, reportProcessFault } from './runtime/processFaultHandlers';
 import { isDevelopmentRun } from './runtime/developmentRun';
-import { StoredFileError } from './runtime/atomicFile';
+import { StoredFileError, flushLatestWrites, onLatestWriteFailure } from './runtime/atomicFile';
+import { delegationTraceStore } from './agent-runtime/workTrace/DelegationTraceStore';
 import { onJsonlTailRepair } from './runtime/jsonl';
 import { rendererEventHub } from './runtime/rendererEventHub';
 import { startBrowserAppBridge, stopBrowserAppBridge } from './browserAppBridge/BrowserAppBridgeServer';
@@ -80,6 +81,7 @@ function bindCrossDomainHosts(): void {
   bindExecutableRouteCheck(requireExecutableRoute);
   sessionRecordStore.addSideChannels(requestSnapshotStore);
   sessionRecordStore.addSideChannels({ removeSession: removeSessionTasks });
+  sessionRecordStore.addSideChannels(delegationTraceStore);
 }
 bindCrossDomainHosts();
 
@@ -172,6 +174,15 @@ function registerShutdownDisposables(): void {
       replayDeviceService.dispose();
     },
   });
+  // Running delegations persist what they have queued, then every latest-only cache write lands.
+  shutdownCoordinator.register({
+    id: 'storage.flush-latest',
+    phase: 'flush_storage',
+    dispose: async () => {
+      delegationTraceStore.flushActive();
+      await flushLatestWrites();
+    },
+  });
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -255,6 +266,16 @@ mainThreadHealth.start(({ stall, folded }) =>
       folded > 0 ? ` (${folded} more since the last report)` : ''
     }.`,
     raw: stall,
+  }),
+);
+onLatestWriteFailure(({ filePath, error }) =>
+  runtimeLogService.log({
+    scope: 'app',
+    namespace: 'system',
+    severity: 'warning',
+    title: 'Cache file not written',
+    summary: `${path.basename(filePath)} keeps its previous content: ${error instanceof Error ? error.message : String(error)}`,
+    raw: { filePath },
   }),
 );
 console.log(

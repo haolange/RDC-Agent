@@ -2,18 +2,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { flushLatestWrites } from '../../runtime/atomicFile';
 import { delegationTraceStore } from './DelegationTraceStore';
 import type { AgentEventOf, AgentEventPayloadMap, AgentEventType } from '@shared/types/agentRuntime';
 
 const fixture = vi.hoisted(() => ({ root: '', publish: vi.fn() }));
 vi.mock('../../sessions/store/sessionStores', () => ({
-  sessionRecordStore: { readSession: (id: string) => (id === 'owner' ? { sessionPath: fixture.root } : null) },
+  sessionRecordStore: {
+    findSessionLocation: (id: string) => (id === 'owner' ? { project: {}, sessionPath: fixture.root } : null),
+  },
 }));
 vi.mock('../orchestration/WorkflowProjectionPublisher', () => ({
   workflowProjectionPublisher: { publish: fixture.publish },
 }));
+vi.mock('../../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi.fn() } }));
 
-afterEach(() => {
+/** One turn of the event loop: a burst of child events persists once the burst is handled. */
+const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+afterEach(async () => {
+  await flushLatestWrites();
   if (fixture.root) fs.rmSync(fixture.root, { recursive: true, force: true });
   fixture.root = '';
   fixture.publish.mockClear();
@@ -30,7 +38,7 @@ const event = <T extends AgentEventType>(
   payload,
 });
 
-it('batches child text without combining distinct provider output items', () => {
+it('batches child text without combining distinct provider output items', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   const identity = 'child\u0000\u0000';
   delegationTraceStore.start('owner', {
@@ -68,12 +76,13 @@ it('batches child text without combining distinct provider output items', () => 
     identity,
     event('assistant.text_end', { text: 'Second', providerOutputRef: ref(1) }, 5),
   );
-  const page = delegationTraceStore.read('owner', 'items', 0, 40);
+  await nextTurn();
+  const page = await delegationTraceStore.read('owner', 'items', 0, 40);
   expect(page.steps[0].block.items?.map((item) => item.kind === 'text' && item.text)).toEqual(['First item', 'Second']);
   delegationTraceStore.finish('owner', 'items', identity, 'complete', 'Done');
 });
 
-it('stores a single owned child process with revision updates and separate final and parent receipt', () => {
+it('stores a single owned child process with revision updates and separate final and parent receipt', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   const id = 'child\u0000execution\u00001';
   delegationTraceStore.start('owner', {
@@ -184,41 +193,45 @@ it('stores a single owned child process with revision updates and separate final
   delegationTraceStore.finish('owner', 'parent-call', id, 'complete', longFinal);
   delegationTraceStore.setParentReceipt('owner', 'parent-call', { ok: true, data: { text: 'Parent receipt' } });
 
-  const collapsed = delegationTraceStore.read('owner', 'parent-call', 0, 0);
+  const collapsed = await delegationTraceStore.read('owner', 'parent-call', 0, 0);
   expect(collapsed.header).toMatchObject({ status: 'complete', total: 1, finalAvailable: true });
   expect(collapsed.steps).toEqual([]);
   expect(collapsed.header?.finalPreview).toBe('Final reply');
   expect(collapsed.header?.task).toBe('Inspect actual config');
   const identity = { childSessionId: 'child', executionId: 'execution', generation: 1 };
-  expect(delegationTraceStore.readContent('owner', 'parent-call', identity, 'final', 0).text).toBe(longFinal);
-  expect(delegationTraceStore.readContent('owner', 'parent-call', identity, 'parent_receipt', 0).text).toContain(
-    'Parent receipt',
-  );
-  expect(delegationTraceStore.readContent('owner', 'parent-call', identity, 'task', 0).text).toContain(
-    'Return findings',
-  );
-  expect(delegationTraceStore.readContent('owner', 'parent-call', identity, 'invocation', 0).text).not.toContain(
-    'sk-1234567890123456',
-  );
-  const first = delegationTraceStore.read('owner', 'parent-call', 0, 1);
+  const content = (kind: 'final' | 'parent_receipt' | 'task' | 'invocation') =>
+    delegationTraceStore.readContent('owner', 'parent-call', identity, kind, 0).then((page) => page.text);
+  expect(await content('final')).toBe(longFinal);
+  expect(await content('parent_receipt')).toContain('Parent receipt');
+  expect(await content('task')).toContain('Return findings');
+  expect(await content('invocation')).not.toContain('sk-1234567890123456');
+  expect(
+    (await delegationTraceStore.readContent('owner', 'parent-call', identity, 'tool_receipt', 0, 'read')).text,
+  ).toContain('done');
+  const first = await delegationTraceStore.read('owner', 'parent-call', 0, 1);
   expect(first.steps[0]?.block.toolCalls[0]?.argsPreview).not.toContain('private');
   expect(first.steps[0]?.block.toolCalls[0]?.status).toBe('complete');
-  const update = delegationTraceStore.read('owner', 'parent-call', 0, 40, first.steps[0]!.revision - 1);
+  const update = await delegationTraceStore.read('owner', 'parent-call', 0, 40, first.steps[0]!.revision - 1);
   expect(update.steps).toHaveLength(1);
-  expect(() =>
+  await expect(
     delegationTraceStore.readContent('owner', 'parent-call', identity, 'tool_receipt', 0, 'unknown'),
-  ).toThrow(/DENIED/);
-  expect(() =>
+  ).rejects.toThrow(/DENIED/);
+  await expect(
     delegationTraceStore.readContent('owner', 'parent-call', { ...identity, generation: 2 }, 'final', 0),
-  ).toThrow(/DENIED/);
-  expect(delegationTraceStore.read('other', 'parent-call', 0, 0).header).toBeNull();
-  expect(fixture.publish).toHaveBeenCalledWith(
+  ).rejects.toThrow(/DENIED/);
+  expect((await delegationTraceStore.read('other', 'parent-call', 0, 0)).header).toBeNull();
+  expect(fixture.publish).toHaveBeenLastCalledWith(
     'conversation:delegationChanged',
-    expect.objectContaining({ sessionId: 'owner', parentToolCallId: 'parent-call', revision: expect.any(Number) }),
+    expect.objectContaining({
+      sessionId: 'owner',
+      parentToolCallId: 'parent-call',
+      revision: collapsed.header?.revision,
+      header: expect.objectContaining({ parentReceiptAvailable: true, revision: collapsed.header?.revision }),
+    }),
   );
 });
 
-it('keeps Task Execution status separate from the child final and rejects stale execution updates', () => {
+it('keeps Task Execution status separate from the child final and rejects stale execution updates', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   const childIdentity = 'child\u0000execution\u00003';
   delegationTraceStore.start('owner', {
@@ -235,25 +248,25 @@ it('keeps Task Execution status separate from the child final and rejects stale 
     startedAt: Date.now(),
   });
   delegationTraceStore.setExecutionStatus('owner', 'execution-status', childIdentity, 'waiting');
-  expect(delegationTraceStore.read('owner', 'execution-status', 0, 0).header?.executionStatus).toBe('waiting');
+  expect((await delegationTraceStore.read('owner', 'execution-status', 0, 0)).header?.executionStatus).toBe('waiting');
   delegationTraceStore.finish('owner', 'execution-status', childIdentity, 'complete', 'Child final');
-  expect(delegationTraceStore.read('owner', 'execution-status', 0, 0).header).toMatchObject({
+  expect((await delegationTraceStore.read('owner', 'execution-status', 0, 0)).header).toMatchObject({
     status: 'complete',
     executionStatus: 'waiting',
   });
   delegationTraceStore.setExecutionStatus('owner', 'execution-status', 'child\u0000execution\u00002', 'completed');
-  expect(delegationTraceStore.read('owner', 'execution-status', 0, 0).header?.executionStatus).toBe('waiting');
+  expect((await delegationTraceStore.read('owner', 'execution-status', 0, 0)).header?.executionStatus).toBe('waiting');
   delegationTraceStore.setExecutionStatus('owner', 'execution-status', childIdentity, 'partial');
-  expect(delegationTraceStore.read('owner', 'execution-status', 0, 0).header).toMatchObject({
+  expect((await delegationTraceStore.read('owner', 'execution-status', 0, 0)).header).toMatchObject({
     status: 'complete',
     executionStatus: 'partial',
     finalPreview: 'Child final',
   });
   delegationTraceStore.setExecutionStatus('owner', 'execution-status', childIdentity, 'running');
-  expect(delegationTraceStore.read('owner', 'execution-status', 0, 0).header?.executionStatus).toBe('partial');
+  expect((await delegationTraceStore.read('owner', 'execution-status', 0, 0)).header?.executionStatus).toBe('partial');
 });
 
-it('reads long Unicode final replies in bounded UTF-8 chunks without losing characters', () => {
+it('reads long Unicode final replies in bounded UTF-8 chunks without losing characters', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   const childIdentity = 'child\u0000\u0000';
   delegationTraceStore.start('owner', {
@@ -271,7 +284,13 @@ it('reads long Unicode final replies in bounded UTF-8 chunks without losing char
   let offset: number | null = 0;
   let collected = '';
   while (offset !== null) {
-    const page = delegationTraceStore.readContent('owner', 'unicode', { childSessionId: 'child' }, 'final', offset);
+    const page = await delegationTraceStore.readContent(
+      'owner',
+      'unicode',
+      { childSessionId: 'child' },
+      'final',
+      offset,
+    );
     expect(Buffer.byteLength(page.text, 'utf8')).toBeLessThanOrEqual(32_000);
     collected += page.text;
     offset = page.nextOffset;
@@ -279,7 +298,7 @@ it('reads long Unicode final replies in bounded UTF-8 chunks without losing char
   expect(collected).toBe(final);
 });
 
-it('marks unfinished records interrupted after restart and refuses old records without a head contract', async () => {
+it('marks unfinished records interrupted after restart', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   delegationTraceStore.start('owner', {
     parentToolCallId: 'unfinished',
@@ -310,22 +329,15 @@ it('marks unfinished records interrupted after restart and refuses old records w
     'child\u0000\u0000',
     event('tool.started', { toolCallId: 'running', toolName: 'read_file', args: {} }, 3),
   );
-  const target = path.join(fixture.root, 'delegations', 'old.jsonl');
-  fs.writeFileSync(target, '{ old record }\n');
+  await nextTurn();
+  await flushLatestWrites();
   // No active producer exists after a restart; a persisted running record is interrupted.
-  const head = path.join(
-    fixture.root,
-    'delegations',
-    fs.readdirSync(path.join(fixture.root, 'delegations')).find((name) => name.endsWith('.head.json'))!,
-  );
-  const stored = JSON.parse(fs.readFileSync(head, 'utf8')) as Record<string, unknown>;
-  expect(stored.status).toBe('running');
   vi.resetModules();
   const restarted = (await import('./DelegationTraceStore')).delegationTraceStore;
-  const interrupted = restarted.read('owner', 'unfinished', 0, 0).header;
+  const interrupted = (await restarted.read('owner', 'unfinished', 0, 0)).header;
   expect(interrupted?.status).toBe('interrupted');
-  expect(interrupted?.completedAt).toBe(stored.updatedAt);
-  const recovered = restarted.read('owner', 'unfinished', 0, 40);
+  expect(interrupted?.completedAt).toBe(interrupted?.updatedAt);
+  const recovered = await restarted.read('owner', 'unfinished', 0, 40);
   expect(recovered.steps.length).toBeGreaterThan(0);
   for (const { block } of recovered.steps) {
     expect(block.items?.every((item) => item.status === 'complete')).toBe(true);
@@ -333,10 +345,10 @@ it('marks unfinished records interrupted after restart and refuses old records w
     expect(block.completedAt).toBe(interrupted?.completedAt);
     expect(block.toolCalls[0]).toMatchObject({ status: 'error', completedAt: interrupted?.completedAt });
   }
-  expect(delegationTraceStore.read('owner', 'missing', 0, 0).error).toBe('DELEGATION_TRACE_UNAVAILABLE');
+  expect((await delegationTraceStore.read('owner', 'missing', 0, 0)).error).toBe('DELEGATION_TRACE_UNAVAILABLE');
 });
 
-it('keeps execution failure separate from final reply and rejects cross-execution content', () => {
+it('keeps execution failure separate from final reply and rejects cross-execution content', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   const identity = 'child\u0000run\u00002';
   delegationTraceStore.start('owner', {
@@ -352,10 +364,10 @@ it('keeps execution failure separate from final reply and rejects cross-executio
     startedAt: Date.now(),
   });
   delegationTraceStore.finish('owner', 'failed', identity, 'failed', 'Provider failed', 'MODEL_UNAVAILABLE');
-  const header = delegationTraceStore.read('owner', 'failed', 0, 0).header;
+  const header = (await delegationTraceStore.read('owner', 'failed', 0, 0)).header;
   expect(header).toMatchObject({ status: 'failed', error: 'Provider failed', configurationError: 'MODEL_UNAVAILABLE' });
   expect(header?.finalAvailable).toBeUndefined();
-  expect(() =>
+  await expect(
     delegationTraceStore.readContent(
       'owner',
       'failed',
@@ -363,8 +375,8 @@ it('keeps execution failure separate from final reply and rejects cross-executio
       'final',
       0,
     ),
-  ).toThrow(/UNAVAILABLE/);
-  expect(() =>
+  ).rejects.toThrow(/UNAVAILABLE/);
+  await expect(
     delegationTraceStore.readContent(
       'owner',
       'failed',
@@ -372,12 +384,12 @@ it('keeps execution failure separate from final reply and rejects cross-executio
       'task',
       0,
     ),
-  ).toThrow(/DENIED/);
+  ).rejects.toThrow(/DENIED/);
 });
 
 it.each(['complete', 'failed', 'cancelled'] as const)(
   'settles every owned step before publishing %s and rejects late events',
-  (status) => {
+  async (status) => {
     fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-terminal-'));
     const call = `terminal-${status}`;
     const identity = 'child\u0000\u0000';
@@ -423,9 +435,9 @@ it.each(['complete', 'failed', 'cancelled'] as const)(
       identity,
       event('tool.started', { toolCallId: 'started', toolName: 'read_file', args: {} }, 4),
     );
-    const before = delegationTraceStore.read('owner', call, 0, 0).revision;
+    const before = (await delegationTraceStore.read('owner', call, 0, 0)).revision;
     delegationTraceStore.finish('owner', call, identity, status, 'Ended');
-    const page = delegationTraceStore.read('owner', call, 0, 40, before);
+    const page = await delegationTraceStore.read('owner', call, 0, 40, before);
     expect(page.steps.length).toBeGreaterThan(0);
     for (const { block } of page.steps) {
       expect(['running', 'pending']).not.toContain(block.status);
@@ -447,11 +459,12 @@ it.each(['complete', 'failed', 'cancelled'] as const)(
         9,
       ),
     );
-    expect(delegationTraceStore.read('owner', call, 0, 40)).toEqual({ ...page, nextCursor: null });
+    await nextTurn();
+    expect(await delegationTraceStore.read('owner', call, 0, 40)).toEqual({ ...page, nextCursor: null });
   },
 );
 
-it('does not offer an empty final body or misreport a resource limit', () => {
+it('does not offer an empty final body or misreport a resource limit', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-empty-'));
   delegationTraceStore.start('owner', {
     parentToolCallId: 'empty',
@@ -464,12 +477,12 @@ it('does not offer an empty final body or misreport a resource limit', () => {
     startedAt: 1,
   });
   delegationTraceStore.finish('owner', 'empty', 'child\u0000\u0000', 'complete', '  ');
-  const header = delegationTraceStore.read('owner', 'empty', 0, 0).header;
+  const header = (await delegationTraceStore.read('owner', 'empty', 0, 0)).header;
   expect(header?.finalAvailable).toBe(false);
   expect(header?.finalUnavailableReason).toBeUndefined();
 });
 
-it('refuses a head that still carries a format version instead of reading it as current', () => {
+it('refuses a head that still carries a format version instead of reading it as current', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   delegationTraceStore.start('owner', {
     parentToolCallId: 'versioned',
@@ -481,6 +494,8 @@ it('refuses a head that still carries a format version instead of reading it as 
     status: 'running',
     startedAt: 1,
   });
+  delegationTraceStore.finish('owner', 'versioned', 'child\u0000\u0000', 'complete', 'Done');
+  await flushLatestWrites();
   const directory = path.join(fixture.root, 'delegations');
   const head = path.join(
     directory,

@@ -343,10 +343,6 @@
 .work-process-subagent-record-body {
   min-width: 0;
 }
-.work-process-subagent-receipt-error {
-  color: var(--token-status-error);
-  font-size: var(--type-meta-size);
-}
 .work-process-row-spacer {
   list-style: none;
   padding: 0;

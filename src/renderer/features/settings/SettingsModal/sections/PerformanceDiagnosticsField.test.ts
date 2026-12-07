@@ -20,8 +20,10 @@ const diagnostics: PerformanceDiagnostics = {
     sync: { writes: 3, bytes: 3 * 1024 * 1024, fsyncs: 3 },
     async: { writes: 0, bytes: 0, fsyncs: 0 },
     appends: { writes: 0, bytes: 0, fsyncs: 0 },
+    latest: { requested: 0, superseded: 0, failed: 0 },
     directorySyncs: 3,
     renameRetries: 0,
+    delegations: [],
   },
 };
 vi.mock('../../../../platform/performanceDiagnostics', () => ({ readPerformanceDiagnostics: async () => diagnostics }));

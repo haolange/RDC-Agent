@@ -37,18 +37,39 @@ export interface StorageWriteCounter {
   fsyncs: number;
 }
 
+/** What one finished delegation wrote to its journal, to tell the journal's write amplification. */
+export interface DelegationWriteSample {
+  finishedAt: number;
+  durationMs: number;
+  /** Bytes appended to the journal. */
+  appendBytes: number;
+  /** Bytes its blocks held when it finished: their shapes and text cells. */
+  contentBytes: number;
+  persists: number;
+  headWrites: number;
+  /** Change notices sent to the renderer. */
+  publishes: number;
+}
+
 /** Writes through the storage primitives since launch. */
 export interface StorageDiagnostics {
   /** Atomic replacements that block the main thread until durable. */
   sync: StorageWriteCounter;
   /** Atomic replacements on the async file API. */
   async: StorageWriteCounter;
-  /** Lines appended to JSONL logs. */
+  /** Lines appended to JSONL logs and delegation journals. */
   appends: StorageWriteCounter;
+  /**
+   * Latest-only writes of cache files: how many were asked for, how many a newer one replaced before they reached
+   * the disk, and how many failed. The ones that ran are counted in `async`.
+   */
+  latest: { requested: number; superseded: number; failed: number };
   /** Directory entries made durable after a rename (POSIX only). */
   directorySyncs: number;
   /** Renames retried because Windows held the target open. */
   renameRetries: number;
+  /** The most recently finished delegations, oldest first, at most 32. */
+  delegations: DelegationWriteSample[];
 }
 
 export interface ProcessMemorySample {

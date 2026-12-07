@@ -1,3 +1,4 @@
+import { STREAM_PERSIST_INTERVAL_MS } from '../runtime/streamPersistInterval';
 import type { MessageUpdateType } from '@shared/conversation/messageUpdateEvent';
 import type { ConversationMessage } from '@shared/types/conversation';
 
@@ -35,7 +36,6 @@ interface FlushPendingOptions {
 const DEFAULT_TEXT_FLUSH_MS = 48;
 /** Trace projection rebuild is expensive; keep UI responsive during streams. */
 const DEFAULT_TRACE_FLUSH_MS = 160;
-const DEFAULT_PERSIST_FLUSH_MS = 600;
 
 export class ConversationStreamPatchScheduler {
   private readonly commit: (commit: ConversationStreamPatchCommit) => void;
@@ -57,7 +57,7 @@ export class ConversationStreamPatchScheduler {
     this.commit = options.commit;
     this.textFlushMs = options.textFlushMs ?? DEFAULT_TEXT_FLUSH_MS;
     this.traceFlushMs = options.traceFlushMs ?? DEFAULT_TRACE_FLUSH_MS;
-    this.persistFlushMs = options.persistFlushMs ?? DEFAULT_PERSIST_FLUSH_MS;
+    this.persistFlushMs = options.persistFlushMs ?? STREAM_PERSIST_INTERVAL_MS;
     this.now = options.now ?? Date.now;
     this.setTimer = options.setTimer ?? ((callback, delayMs) => setTimeout(callback, delayMs));
     this.clearTimer = options.clearTimer ?? ((timer) => clearTimeout(timer));

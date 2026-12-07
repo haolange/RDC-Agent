@@ -46,6 +46,7 @@
 
 - **写**：`writeFileAtomic(Sync)` 在目标旁写临时文件 → fsync → 改名覆盖目标 → fsync 目录（POSIX；Windows 由 NTFS 日志保证改名持久）。读者只会看到旧内容或新内容。Windows 上读者、索引或杀毒短暂占用目标时改名报 `EBUSY`/`EPERM`/`EACCES`，有界重试后仍失败才报错；不存在先删目标再改名、也不存在 `.bak` 交换。ESLint 禁止平台层之外调用 `rename`。
 - **读**：`readValidatedSync` 区分三态。文件不存在为 `null`；存在但无法解析或校验为损坏：报 `STORAGE_CORRUPT`（Integrity），**每次读都报**，直到属主重新写入，绝不读成空值；损坏字节按内容哈希在旁边保留一份 `<file>.corrupt-<hash>`，后续写入不会毁掉证据。持久化格式不带版本号，其他格式写下的文件同样不符合严格 schema，按损坏报告并点名文件；I/O 失败报 `STORAGE_UNREADABLE`（Availability），文件原样保留。
+- **只留最新的缓存写**：`writeFileAtomicLatest` 用于属主在别处另有真相的缓存文件（如委派记录的 head，真相是日志末尾的头部行）。替换走异步文件 API，Windows 改名重试不阻塞主线程；同一路径已有排队时新内容顶替旧内容，一段突发只落一次，同一路径的写不重叠、不乱序；本进程的 `readValidatedSync` 立即读到排队内容。它不建目录：目录已不在（会话已删）则丢弃；属主删除目录前调用 `discardLatestWrites` 停掉其下的排队写。崩溃最多丢失排队内容，由属主据真相重建；其他失败经 `onLatestWriteFailure` 记入运行日志，文件保留旧内容。关停在 `flush_storage` 阶段等它们落盘（`flushLatestWrites`）。
 - **信任记录**：hook、项目 MCP 与项目 Agent 的信任决定共用 `src/main/runtime/TrustStore.ts`（`{ records }`，原子写）。损坏的信任文件（包括其他格式写下的文件）读时报 `STORAGE_CORRUPT`，用户重新 trust 即覆盖它；hook 加载时把它作为无效文件上报，其中的 hook 全部按未信任处理。
 
 ## 关键点分类标注

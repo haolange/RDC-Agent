@@ -4,6 +4,13 @@ import type { MainThreadStall, PerformanceDiagnostics } from '@shared/types/perf
 const MiB = 1024 * 1024;
 const mib = (bytes: number): string => `${(bytes / MiB).toFixed(1)} MiB`;
 
+function describeDelegations(diagnostics: PerformanceDiagnostics): string {
+  const samples = diagnostics.storage.delegations;
+  const appended = samples.reduce((sum, sample) => sum + sample.appendBytes, 0);
+  const kept = samples.reduce((sum, sample) => sum + sample.contentBytes, 0);
+  return `${samples.length} finished, ${mib(appended)} appended for ${mib(kept)} kept`;
+}
+
 function describeStall(stall: MainThreadStall | undefined): string | null {
   if (!stall) return null;
   return `${new Date(stall.at).toISOString()} ${stall.stallMs} ms (${stall.label ?? 'unlabelled'})`;
@@ -38,8 +45,13 @@ export function performanceDiagnosticsFacts(diagnostics: PerformanceDiagnostics)
       value: `${storage.async.writes} (${mib(storage.async.bytes)}, ${storage.async.fsyncs} fsync)`,
     },
     { label: 'Appends', value: `${storage.appends.writes} (${mib(storage.appends.bytes)})` },
+    {
+      label: 'Latest-only writes',
+      value: `${storage.latest.requested} asked, ${storage.latest.superseded} superseded, ${storage.latest.failed} failed`,
+    },
     { label: 'Directory fsyncs', value: storage.directorySyncs },
     { label: 'Rename retries', value: storage.renameRetries },
+    { label: 'Delegation journals', value: describeDelegations(diagnostics) },
     { label: 'Main heap', value: `${mib(mainMemory.heapUsedBytes)} of ${mib(mainMemory.heapTotalBytes)}` },
     { label: 'Main RSS', value: mib(mainMemory.rssBytes) },
     ...diagnostics.processes.map((process, index) => ({

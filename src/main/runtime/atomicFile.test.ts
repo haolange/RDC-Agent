@@ -2,7 +2,17 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseJsonWith, readValidatedSync, writeFileAtomic, writeFileAtomicSync } from './atomicFile';
+import {
+  discardLatestWrites,
+  flushLatestWrites,
+  onLatestWriteFailure,
+  parseJsonWith,
+  readValidatedSync,
+  writeFileAtomic,
+  writeFileAtomicLatest,
+  writeFileAtomicSync,
+} from './atomicFile';
+import { storageCounters } from './storageCounters';
 
 let root: string;
 beforeEach(() => {
@@ -54,5 +64,47 @@ describe('validated reads', () => {
     expect(copies).toHaveLength(1);
     expect(fs.readFileSync(path.join(root, copies[0]!), 'utf8')).toBe('{"count":');
     expect(fs.readFileSync(target, 'utf8')).toBe('{"count":');
+  });
+});
+
+describe('latest-only writes', () => {
+  it('lands only the newest of a burst, in order, and this process reads it at once', async () => {
+    const target = path.join(root, 'cache.json');
+    writeFileAtomicSync(target, '{"count":0}');
+    const before = storageCounters.snapshot();
+    for (let count = 1; count <= 5; count += 1) writeFileAtomicLatest(target, `{"count":${count}}`);
+    expect(readValidatedSync(target, parseCount)).toEqual({ count: 5 });
+    await flushLatestWrites();
+    const after = storageCounters.snapshot();
+    expect(fs.readFileSync(target, 'utf8')).toBe('{"count":5}');
+    expect(fs.readdirSync(root)).toEqual(['cache.json']);
+    expect(after.async.writes - before.async.writes).toBe(2);
+    expect(after.latest.superseded - before.latest.superseded).toBe(3);
+  });
+
+  it('drops writes under a discarded directory and writes whose directory is gone', async () => {
+    const directory = path.join(root, 'session');
+    fs.mkdirSync(directory);
+    const head = path.join(directory, 'head.json');
+    writeFileAtomicLatest(head, '{"count":1}');
+    writeFileAtomicLatest(head, '{"count":2}');
+    discardLatestWrites(directory);
+    expect(readValidatedSync(head, parseCount)).toBeNull();
+    fs.rmSync(directory, { recursive: true, force: true });
+    writeFileAtomicLatest(path.join(root, 'never-created', 'head.json'), '{"count":3}');
+    await flushLatestWrites();
+    expect(fs.readdirSync(root)).toEqual([]);
+  });
+
+  it('reports a write that fails for any other reason and leaves the target as it was', async () => {
+    const target = path.join(root, 'occupied');
+    fs.mkdirSync(path.join(target, 'child'), { recursive: true });
+    const failures: string[] = [];
+    const stop = onLatestWriteFailure(({ filePath }) => failures.push(filePath));
+    writeFileAtomicLatest(target, 'x');
+    await flushLatestWrites();
+    stop();
+    expect(failures).toEqual([path.resolve(target)]);
+    expect(fs.readdirSync(root)).toEqual(['occupied']);
   });
 });

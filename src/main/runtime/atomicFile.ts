@@ -72,8 +72,13 @@ export async function writeFileAtomic(
   content: string | Uint8Array,
   options: AtomicWriteOptions = {},
 ): Promise<void> {
+  await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+  await replaceFile(filePath, content, options);
+}
+
+/** The async replacement itself, into a directory that must already exist. */
+async function replaceFile(filePath: string, content: string | Uint8Array, options: AtomicWriteOptions): Promise<void> {
   const directory = path.dirname(filePath);
-  await fs.promises.mkdir(directory, { recursive: true });
   const temporaryPath = temporaryPathFor(filePath);
   try {
     const handle = await fs.promises.open(temporaryPath, 'w', options.mode);
@@ -119,6 +124,10 @@ export function copyFileAtomicSync(source: string, target: string): void {
 
 /** Reads `filePath` and hands its text to `parse`, which throws when the content is not a valid document. */
 export function readValidatedSync<T>(filePath: string, parse: (raw: string) => T): T | null {
+  // A latest-only write still queued is what this process last wrote: it is read before the file. It is this
+  // process's own serialization, so a parse failure here is a bug and throws as it is, keeping no damaged copy.
+  const queued = latestWrites.size > 0 ? latestWrites.get(path.resolve(filePath)) : undefined;
+  if (queued && !queued.discarded) return parse(queued.content);
   let raw: string;
   try {
     raw = fs.readFileSync(filePath, 'utf8');
@@ -148,4 +157,82 @@ function keepDamagedCopy(filePath: string, raw: string): string {
   const copyPath = `${filePath}.corrupt-${createHash('sha256').update(raw).digest('hex').slice(0, 12)}`;
   if (!fs.existsSync(copyPath)) writeFileAtomicSync(copyPath, raw);
   return copyPath;
+}
+
+/**
+ * Latest-only writes, for a file that caches state its owner keeps elsewhere (a head beside its journal, a summary
+ * beside the files it sums). The replacement runs on the async file API, so a Windows rename retry never blocks the
+ * main thread. While one is queued, a newer write for the same path takes its place, so a burst costs one write, and
+ * writes to one path never overlap or land out of order. `readValidatedSync` in this process sees the queued content
+ * at once. The directory is never created: a write whose directory is gone (its session was deleted) is dropped. A
+ * crash loses at most the queued content, which the owner rebuilds from what it keeps. Any other failure is reported
+ * to `onLatestWriteFailure` and the file keeps its previous content.
+ */
+interface LatestWrite {
+  content: string;
+  version: number;
+  written: number;
+  /** The directory is being deleted: nothing more is written and readers no longer see the content. */
+  discarded: boolean;
+  done: Promise<void>;
+}
+
+export interface LatestWriteFailure {
+  filePath: string;
+  error: unknown;
+}
+
+const latestWrites = new Map<string, LatestWrite>();
+const latestWriteFailureListeners = new Set<(failure: LatestWriteFailure) => void>();
+
+/** Subscribes to latest-only writes that failed; returns the unsubscribe function. */
+export function onLatestWriteFailure(listener: (failure: LatestWriteFailure) => void): () => void {
+  latestWriteFailureListeners.add(listener);
+  return () => latestWriteFailureListeners.delete(listener);
+}
+
+export function writeFileAtomicLatest(filePath: string, content: string): void {
+  const key = path.resolve(filePath);
+  storageCounters.latestRequested();
+  const queued = latestWrites.get(key);
+  if (queued) {
+    if (queued.discarded) return;
+    queued.content = content;
+    queued.version += 1;
+    return;
+  }
+  const write: LatestWrite = { content, version: 1, written: 0, discarded: false, done: Promise.resolve() };
+  latestWrites.set(key, write);
+  write.done = drainLatestWrite(key, write);
+}
+
+async function drainLatestWrite(filePath: string, write: LatestWrite): Promise<void> {
+  try {
+    while (!write.discarded && write.written < write.version) {
+      const { version, content } = write;
+      storageCounters.latestSuperseded(version - write.written - 1);
+      await replaceFile(filePath, content, {});
+      write.written = version;
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      storageCounters.latestFailed();
+      for (const listener of latestWriteFailureListeners) listener({ filePath, error });
+    }
+  } finally {
+    if (latestWrites.get(filePath) === write) latestWrites.delete(filePath);
+  }
+}
+
+/** Stops the queued writes under `directory`, which its owner is about to delete. */
+export function discardLatestWrites(directory: string): void {
+  const prefix = `${path.resolve(directory)}${path.sep}`;
+  for (const [filePath, write] of latestWrites) {
+    if (filePath.startsWith(prefix)) write.discarded = true;
+  }
+}
+
+/** Resolves once every queued latest-only write, including ones queued meanwhile, has landed or failed. */
+export async function flushLatestWrites(): Promise<void> {
+  while (latestWrites.size > 0) await Promise.all([...latestWrites.values()].map((write) => write.done));
 }

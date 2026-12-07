@@ -599,7 +599,7 @@ export interface ElectronAPI {
     onRunUsageChanged: (callback: (summary: SessionScopedPayload<RunContextUsageSummary>) => void) => () => void;
     onTraceProjectionChanged: (callback: (payload: TraceProjectionChangedPayload) => void) => () => void;
     onDelegationTraceChanged: (
-      callback: (payload: { sessionId: string; parentToolCallId: string; revision: number }) => void,
+      callback: (payload: import('./delegationTrace').DelegationTraceChange) => void,
     ) => () => void;
     onProbeBatchChanged: (callback: (batch: ProviderProbeBatch) => void) => () => void;
     onKnowledgeProgress: (callback: (progress: KnowledgeOperationProgress) => void) => () => void;
