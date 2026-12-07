@@ -11,7 +11,7 @@ vi.mock('./ComposerAgentMenu', () => ({ ComposerAgentMenu: () => null }));
 vi.mock('./PermissionModeSelector', () => ({ PermissionModeSelector: () => null, PermissionSwitchNotice: () => null }));
 vi.mock('./ComposerModelEffortControl', () => ({ ComposerModelEffortControl: () => null }));
 vi.mock('./useComposerMenuRegistry', () => ({ useComposerMenu: () => ({}) }));
-vi.mock('../../patterns/ContextUsageIndicator', () => ({ ContextUsageIndicator: () => null }));
+vi.mock('../../patterns/context-panel/ContextUsageIndicator', () => ({ ContextUsageIndicator: () => null }));
 vi.mock('./SlashCommandPopover', () => ({ SlashCommandPopover: () => null }));
 let root: Root;
 let host: HTMLDivElement;

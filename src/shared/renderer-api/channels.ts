@@ -59,6 +59,8 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'workflow:resume': 'mutation',
   'workflow:getRunUsage': 'read',
   'workflow:getUsageReport': 'read',
+  'workflow:getContextComposition': 'read',
+  'workflow:getContextNodeText': 'read',
 
   'memory:issueApprovalToken': 'high-impact',
   'memory:list': 'read',
@@ -110,8 +112,6 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'rdc-runtime:trustMcp': 'high-impact',
   'rdc-runtime:revokeMcp': 'high-impact',
   'rdc-runtime:testHook': 'high-impact',
-  'rdc-runtime:listSnapshots': 'read',
-  'rdc-runtime:getSnapshot': 'read',
 
   'command:list': 'read',
   'command:execute': 'high-impact',

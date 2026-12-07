@@ -93,6 +93,8 @@ export function createWorkflowApi(transport: RendererApiTransport): WorkflowApi 
     resume: (sessionId) => transport.invoke('workflow:resume', sessionId),
     getRunUsage: (request) => transport.invoke('workflow:getRunUsage', request),
     getUsageReport: (request) => transport.invoke('workflow:getUsageReport', request),
+    getContextComposition: (request) => transport.invoke('workflow:getContextComposition', request),
+    getContextNodeText: (request) => transport.invoke('workflow:getContextNodeText', request),
   };
 }
 

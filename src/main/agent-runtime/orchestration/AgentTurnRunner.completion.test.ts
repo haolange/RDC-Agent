@@ -76,7 +76,6 @@ function harness(
     promptPlan: {
       systemPrompt: 'Frozen instructions',
       segments: [],
-      metrics: { systemPrompt: 19, scopedInstructions: 0, skills: 0 },
     },
     runtimeTools: { definitions: [], toolMap: new Map() },
     activeToolDefinitions: [],
@@ -146,7 +145,7 @@ function harness(
       },
       abortAndJoin: vi.fn(async () => undefined),
     },
-    contextManager: { classifyMessages: () => ({ summaryTokens: 0, conversationTokens: 1, conversationCount: 1 }) },
+    requests: { last: { id: 'llm-call-1', turnKey: 'turn', breakdown: [] } },
     activatedDeferredTools: new Set<string>(),
   } as unknown as AgentSlot;
   const runner = new AgentTurnRunner({

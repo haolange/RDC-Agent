@@ -43,7 +43,6 @@ const sampleSnapshot = (overrides: Partial<RequestEnvelopeSnapshot> = {}): Reque
     systemPrompt: 'Authorization: [REDACTED]',
     totalTokenEstimate: 1,
     stablePrefix: { fingerprint: 'prefix', segmentIds: [], sourceHashes: [], tokenEstimate: 1, volatileSegmentIds: [] },
-    metrics: { systemPrompt: 1, scopedInstructions: 0, skills: 0 },
     diagnostics: [],
   },
   messages: [{ role: 'user', content: 'hello' }],
@@ -72,6 +71,7 @@ const sampleSnapshot = (overrides: Partial<RequestEnvelopeSnapshot> = {}): Reque
     reason: 'test',
   },
   redactions: [{ path: 'promptPlan.systemPrompt', reason: 'credential' }],
+  composition: { deferredTools: [{ name: 'mcp__docs__search', source: 'mcp', chars: 120 }], delegates: ['analyzer'] },
   ...overrides,
 });
 

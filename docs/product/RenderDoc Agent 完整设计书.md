@@ -3859,7 +3859,7 @@ General 在声明完成前保存当前的 ready Report，按需委派 Report Wri
 - Resource Diagram；
 - Shader Block Diagram。
 
-这些对应 surface 原语里的调查组件：图像与像素证据、前后对比、Pass 图、GPU 耗时、资源生命周期、Shader 差异，另有论断、实验、像素采样、证据链与跨 capture 对齐，和通用的布局、统计、图表、表格组合在一起。同一个渲染器也画回答里的界面（`present_ui`）和宿主组合的逐轮用量报告。
+这些对应 surface 原语里的调查组件：图像与像素证据、前后对比、Pass 图、GPU 耗时、资源生命周期、Shader 差异，另有论断、实验、像素采样、证据链与跨 capture 对齐，和通用的布局、统计、图表、表格组合在一起。同一个渲染器也画回答里的界面（`present_ui`）和 Composer 上下文面板里宿主组合的逐轮用量页；面板的概览与上下文报告是宿主的固定页面。
 
 ---
 

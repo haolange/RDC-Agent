@@ -104,7 +104,8 @@ Scoped Runtime Resolution
 每次 `llm_turn` 保存脱敏 `RequestEnvelopeSnapshot`，包含 effective instructions、messages、tools、resource provenance、provider/model/protocol、usage 与 redaction metadata。
 
 - Credential、capture binary 和 provider protected payload 不落盘；protected payload 只保留 hash 与脱敏原因。
-- 快照经 `RequestSnapshotStore` 落盘，并由 `rdc-runtime:listSnapshots` / `getSnapshot` 提供给日后专用 Debug View（Copilot Chat Debug View 级）消费；当前无 Settings Diagnostics 产品入口，也不得挂到默认 Session/Trace 右侧面板或嵌入 Work Process 消息流。
+- 快照经 `RequestSnapshotStore` 落盘，另带 `composition`：本次未发送的延迟加载工具（名称、来源、定义字符数）与 `subagent` 可委派的 Agent。
+- 渲染层不读取整份快照。上下文面板经 `workflow:getContextComposition` 取得逐项构成（主进程按会话所有权读取快照并即时组装，预览截断、图片只给尺寸），经 `workflow:getContextNodeText` 按页取单项全文；构成规则见 `docs/product/scoped-runtime-resources.md` 的 Context Usage 节。
 - 快照是 provider-neutral 脱敏信封，不是 Work Process loop meta，也不是 Terminal runtime log。
 
 ## 受控 API

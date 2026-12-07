@@ -9,6 +9,8 @@ export interface WorkProcessToolDisplay {
   icon: IconName;
   groupKind: WorkProcessToolGroupKind;
   category: TranslationKey;
+  /** The tool's own name where it shares its category with others, so a list of tools tells them apart. */
+  name?: TranslationKey;
   groupTitle: TranslationKey;
   groupUnit: TranslationKey;
   completeVerb: TranslationKey;
@@ -372,6 +374,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'monitor',
     groupKind: 'runtime',
     category: 'chat.toolDisplay.runtime_context.category',
+    name: 'chat.toolDisplay.runtime_context.name',
     groupTitle: 'chat.workProcessGroupRdc',
     groupUnit: 'chat.toolDisplay.memory_read.groupUnit',
     completeVerb: 'chat.workProcessVerb.runtimeContextComplete',
@@ -382,6 +385,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'rdc-probe',
     groupKind: 'runtime',
     category: 'chat.toolDisplay.runtime_context.category',
+    name: 'chat.toolDisplay.rdc_probe.name',
     groupTitle: 'chat.toolDisplay.rdc_probe.groupTitle',
     groupUnit: 'chat.toolDisplay.rdc_probe.groupUnit',
     completeVerb: 'chat.toolDisplay.rdc_probe.completeVerb',
@@ -476,6 +480,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'background-query',
     groupKind: 'task',
     category: 'chat.toolDisplay.background_query.category',
+    name: 'chat.toolDisplay.background_query.name',
     groupTitle: 'chat.toolDisplay.background_query.category',
     groupUnit: 'chat.toolDisplay.git_status.groupUnit',
     completeVerb: 'chat.toolDisplay.background_query.completeVerb',
@@ -486,6 +491,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'background-wait',
     groupKind: 'task',
     category: 'chat.toolDisplay.background_query.category',
+    name: 'chat.toolDisplay.background_wait.name',
     groupTitle: 'chat.toolDisplay.background_query.category',
     groupUnit: 'chat.toolDisplay.background_wait.groupUnit',
     completeVerb: 'chat.toolDisplay.background_wait.completeVerb',
@@ -496,6 +502,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'background-result',
     groupKind: 'task',
     category: 'chat.toolDisplay.background_query.category',
+    name: 'chat.toolDisplay.background_result.name',
     groupTitle: 'chat.toolDisplay.background_query.category',
     groupUnit: 'chat.toolDisplay.background_result.groupUnit',
     completeVerb: 'chat.toolDisplay.background_result.completeVerb',
@@ -506,6 +513,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'background-message',
     groupKind: 'task',
     category: 'chat.toolDisplay.background_query.category',
+    name: 'chat.toolDisplay.background_message.name',
     groupTitle: 'chat.toolDisplay.background_query.category',
     groupUnit: 'chat.toolDisplay.background_message.groupUnit',
     completeVerb: 'chat.toolDisplay.background_message.completeVerb',
@@ -517,6 +525,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'background-cancel',
     groupKind: 'task',
     category: 'chat.toolDisplay.background_query.category',
+    name: 'chat.toolDisplay.background_cancel.name',
     groupTitle: 'chat.toolDisplay.background_query.category',
     groupUnit: 'chat.toolDisplay.background_cancel.groupUnit',
     completeVerb: 'chat.toolDisplay.background_cancel.completeVerb',
@@ -529,6 +538,7 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     icon: 'background-join',
     groupKind: 'task',
     category: 'chat.toolDisplay.background_query.category',
+    name: 'chat.toolDisplay.background_join.name',
     groupTitle: 'chat.toolDisplay.background_query.category',
     groupUnit: 'chat.toolDisplay.background_join.groupUnit',
     completeVerb: 'chat.toolDisplay.background_join.completeVerb',
@@ -680,7 +690,7 @@ export const toolDisplayName = (toolName: string, t: (key: TranslationKey) => st
   const display = (WORK_PROCESS_TOOL_DISPLAY_CATALOG as Record<string, WorkProcessToolDisplay | undefined>)[
     normalizeToolName(toolName)
   ];
-  return display ? t(display.category) : formatMcpTarget(toolName) || toolName;
+  return display ? t(display.name ?? display.category) : formatMcpTarget(toolName) || toolName;
 };
 
 export const getToolFamily = (toolName: string): WorkProcessToolFamily => getToolDisplay(toolName).family;

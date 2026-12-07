@@ -86,9 +86,12 @@ export interface ProviderCallUsage {
   cacheMissTokens?: number;
   reasoningTokens?: number;
   cost?: UsageCost;
+  /** The request's context by category, composed from the request as it was sent. */
   precomputedBreakdown: ContextUsageBreakdownEntry[];
   /** The tools the response called, in order. */
   tools: string[];
+  /** The stored request this call answered. */
+  request: { turnKey: string; requestId: string };
 }
 
 /** The call that summarized an execution's history, with the occupancy it started from and ended at. */
@@ -130,6 +133,7 @@ function callLine(call: ProviderCallUsage, promptBudgetTokens: number | null): C
     ...(call.cost ? { cost: call.cost } : {}),
     breakdown: buildScaledBreakdown(call.precomputedBreakdown, call.inputTokens, promptBudgetTokens),
     tools: call.tools,
+    request: call.request,
   };
 }
 
@@ -260,6 +264,7 @@ export class DebuggerLlmService {
       outputTokens: call.outputTokens,
       breakdown: null,
       tools: [],
+      request: null,
       tokensBefore: call.tokensBefore,
       tokensAfter: call.tokensAfter,
     };

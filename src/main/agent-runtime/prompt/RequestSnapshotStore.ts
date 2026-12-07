@@ -111,7 +111,6 @@ const RequestEnvelopeSnapshotSchema: ZodType<RequestEnvelopeSnapshot> = z
         tokenEstimate: z.number(),
         volatileSegmentIds: z.array(z.string()),
       }),
-      metrics: z.object({ systemPrompt: z.number(), scopedInstructions: z.number(), skills: z.number() }),
       diagnostics: z.array(
         z.object({
           code: z.string(),
@@ -142,6 +141,14 @@ const RequestEnvelopeSnapshotSchema: ZodType<RequestEnvelopeSnapshot> = z
     }),
     usage: UsageSchema.optional(),
     redactions: z.array(z.object({ path: z.string(), reason: z.string(), hash: z.string().optional() })),
+    composition: z
+      .object({
+        deferredTools: z.array(
+          z.object({ name: z.string(), source: z.enum(['builtin', 'mcp']), chars: z.number() }).strict(),
+        ),
+        delegates: z.array(z.string()),
+      })
+      .strict(),
   })
   .strict();
 

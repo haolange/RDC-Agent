@@ -1,6 +1,7 @@
 import { AppError } from '@shared/errors/appError';
 /** Request budgeting and model-window conversion; canonical history is never truncated. */
 import { charsToTokens } from '@shared/utils/tokens';
+import { estimateBase64ImageTokens } from '../../runtime/imageTokens';
 import { TokenizerService } from '../core/TokenizerService';
 import type {
   AgentMessage,
@@ -29,11 +30,6 @@ export interface CompressResult {
   messages: AgentMessage[];
   summary?: string;
 }
-export const estimateImageTokensFromBase64Length = (base64Length: number): number => {
-  const byteLength = Math.max(0, Math.floor(base64Length * 0.75));
-  return Math.max(256, Math.ceil(byteLength / 1024));
-};
-
 export class ContextManager {
   constructor(private config: ContextManagerConfig) {
     if (!Number.isFinite(config.contextTokenLimit) || config.contextTokenLimit <= 0) {
@@ -154,7 +150,7 @@ export class ContextManager {
       if (block.type === 'text') {
         total += block.text.length;
       } else {
-        total += estimateImageTokensFromBase64Length(block.data.length) * 4;
+        total += estimateBase64ImageTokens(block.mimeType, block.data) * 4;
       }
     }
     return total;
@@ -185,7 +181,7 @@ export class ContextManager {
       if (block.type === 'text') {
         total += block.text.length;
       } else {
-        total += estimateImageTokensFromBase64Length(block.data.length) * 4;
+        total += estimateBase64ImageTokens(block.mimeType, block.data) * 4;
       }
     }
     return total;
@@ -219,6 +215,7 @@ export function convertAgentMessagesToLlm(messages: AgentMessage[]): Message[] {
     next.push({
       role: 'user',
       content: [{ type: 'text', text: `Images from tool ${message.toolName}:` }, ...images],
+      hostOrigin: 'tool-images',
       timestamp: message.timestamp,
     });
   }

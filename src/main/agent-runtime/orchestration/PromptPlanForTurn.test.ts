@@ -148,7 +148,6 @@ vi.mock('../prompt', () => ({
         tokenEstimate: 0,
         volatileSegmentIds: [],
       },
-      metrics: { systemPrompt: 10, scopedInstructions: 0, skills: 0 },
       diagnostics: [],
     }),
   },

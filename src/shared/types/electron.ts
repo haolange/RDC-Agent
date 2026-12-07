@@ -4,6 +4,12 @@ import type { CaptureReplayState, CaptureReplayApplyRequest } from './captureRep
 import type { WorkflowState } from './workflow';
 import type { UsageReport, UsageReportRequest } from './usageReport';
 import type {
+  ContextComposition,
+  ContextCompositionRequest,
+  ContextNodeTextPage,
+  ContextNodeTextRequest,
+} from './contextComposition';
+import type {
   AgentDefinitionCommitSnapshot,
   AgentDefinitionSaveRequest,
   AgentDefinitionSaveResult,
@@ -95,7 +101,6 @@ import type { CrashFilesSummary, PreviousInstanceNotice, RendererFaultReport } f
 import type {
   HookEvent,
   RdcRuntimeOverview,
-  RequestEnvelopeSnapshot,
   ScopedResourceImportRequest,
   ScopedResourceKind,
   ScopedResourceWriteRequest,
@@ -297,6 +302,8 @@ export interface ElectronAPI {
     getRunUsage: (request: RunContextUsageRequest) => Promise<RunContextUsageReadResult>;
     /** The session's usage folded from its ledger, turn by turn; null for a session that does not exist. */
     getUsageReport: (request: UsageReportRequest) => Promise<UsageReport | null>;
+    getContextComposition: (request: ContextCompositionRequest) => Promise<ContextComposition | null>;
+    getContextNodeText: (request: ContextNodeTextRequest) => Promise<ContextNodeTextPage | null>;
   };
 
   memory: {
@@ -416,12 +423,6 @@ export interface ElectronAPI {
     trustMcp: (projectRoot: string, descriptorId: string) => Promise<RdcRuntimeOverview>;
     revokeMcp: (projectRoot: string, descriptorId: string) => Promise<RdcRuntimeOverview>;
     testHook: (event: HookEvent, projectRoot?: string, hookId?: string) => Promise<unknown>;
-    listRequestSnapshots: (sessionId: string, turnId?: string) => Promise<RequestEnvelopeSnapshot[]>;
-    getRequestSnapshot: (
-      sessionId: string,
-      turnId: string,
-      snapshotId: string,
-    ) => Promise<RequestEnvelopeSnapshot | null>;
   };
 
   command: {

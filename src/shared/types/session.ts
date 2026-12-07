@@ -222,19 +222,25 @@ export type RunRecord = ConversationRunRecord | MissionRunRecord;
 
 export type RunSummary = RunRecord;
 
-export const CONTEXT_USAGE_BREAKDOWN_IDS = [
+/**
+ * What occupies a request's context, in one taxonomy shared by the Composer breakdown, the usage ledger and the
+ * context report. `deferred_tools` are schemas the model can discover but that are not sent; `free` is the rest of the
+ * prompt budget.
+ */
+export const CONTEXT_CATEGORY_IDS = [
   'system_prompt',
-  'memory_files',
+  'instructions',
   'skills',
-  'system_tools',
+  'runtime_context',
+  'tools',
   'mcp_tools',
-  'mcp_tools_deferred',
-  'builtin_tools_deferred',
-  'subagent_definitions',
-  'summarized_conversation',
+  'subagents',
   'conversation',
-  'free',
+  'deferred_tools',
 ] as const;
+export type ContextCategoryId = (typeof CONTEXT_CATEGORY_IDS)[number];
+
+export const CONTEXT_USAGE_BREAKDOWN_IDS = [...CONTEXT_CATEGORY_IDS, 'free'] as const;
 export type ContextUsageBreakdownId = (typeof CONTEXT_USAGE_BREAKDOWN_IDS)[number];
 
 export interface ContextUsageBreakdownEntry {

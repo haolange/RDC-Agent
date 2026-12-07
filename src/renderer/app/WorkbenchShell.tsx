@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { APP_RESIZE_HANDLE_WIDTH } from '@shared/constants/layout';
 import { PlanReaderHost } from '../features/transcript/PlanReaderHost';
+import { toolDisplayName } from '../features/transcript/workProcessToolCatalog';
 import { DocumentReaderHost } from '../patterns/DocumentReader/DocumentReaderHost';
 import { InvestigationReaderHost } from '../patterns/investigation/InvestigationReaderHost';
 import { ComposerRequestContext } from '../patterns/composerRequestContext';
-import { UsageReportHost } from '../patterns/usage/UsageReportHost';
+import { ContextPanelProvider } from '../patterns/context-panel/ContextPanelProvider';
 import { WorkbenchReadingLayoutContext } from '../lib/WorkbenchReadingLayout';
 import { RightRail } from '../features/right-rail/RightRail';
 import { Sidebar } from '../features/sidebar/Sidebar';
@@ -79,6 +80,8 @@ export function WorkbenchShell({
   onStartDrag,
 }: WorkbenchShellProps) {
   const { t } = useI18n();
+  // The context panel names tools as the transcript does; the transcript feature owns those names.
+  const toolLabel = useCallback((toolName: string) => toolDisplayName(toolName, t), [t]);
   const workArea = useRef<HTMLElement>(null);
   const [composerShell, setComposerShell] = useState<HTMLDivElement | null>(null);
   const readingLayout = useMemo(
@@ -142,13 +145,13 @@ export function WorkbenchShell({
 
   return (
     <WorkbenchReadingLayoutContext.Provider value={readingLayout}>
-      <PlanReaderHost>
-        <DocumentReaderHost>
-          {/* Outside the document reader, which has no Composer to send from, and around the record reader. */}
-          <ComposerRequestContext.Provider value={composer.composerRequest}>
-            <VisualReportPrintHost>
-              <InvestigationReaderHost>
-                <UsageReportHost>
+      <ContextPanelProvider toolLabel={toolLabel}>
+        <PlanReaderHost>
+          <DocumentReaderHost>
+            {/* Outside the document reader, which has no Composer to send from, and around the record reader. */}
+            <ComposerRequestContext.Provider value={composer.composerRequest}>
+              <VisualReportPrintHost>
+                <InvestigationReaderHost>
                   <div
                     ref={appBodyRef}
                     className={`app-body ${isResizing ? 'is-resizing' : ''} ${isLeftDrawerMode ? 'has-left-drawer' : ''}${columnsAnimating ? ' is-animating-columns' : ''}`}
@@ -229,12 +232,12 @@ export function WorkbenchShell({
                       </WorkbenchPanelDrawer>
                     ) : null}
                   </div>
-                </UsageReportHost>
-              </InvestigationReaderHost>
-            </VisualReportPrintHost>
-          </ComposerRequestContext.Provider>
-        </DocumentReaderHost>
-      </PlanReaderHost>
+                </InvestigationReaderHost>
+              </VisualReportPrintHost>
+            </ComposerRequestContext.Provider>
+          </DocumentReaderHost>
+        </PlanReaderHost>
+      </ContextPanelProvider>
     </WorkbenchReadingLayoutContext.Provider>
   );
 }

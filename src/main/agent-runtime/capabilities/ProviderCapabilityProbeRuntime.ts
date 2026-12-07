@@ -45,7 +45,6 @@ function buildProbePromptPlan(): PromptPlan {
       tokenEstimate: charsToTokens(content.length),
       volatileSegmentIds: [],
     },
-    metrics: { systemPrompt: content.length, scopedInstructions: 0, skills: 0 },
     diagnostics: [],
   };
 }

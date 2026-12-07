@@ -2,7 +2,8 @@
 import { act, createElement, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { ContextUsageIndicator } from '../../patterns/ContextUsageIndicator';
+import { ContextPanelProvider } from '../../patterns/context-panel/ContextPanelProvider';
+import { ContextUsageIndicator } from '../../patterns/context-panel/ContextUsageIndicator';
 import { ComposerMenuRegistryProvider, useComposerMenu } from './useComposerMenuRegistry';
 
 vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
@@ -45,7 +46,13 @@ it('lets the portal own dismissal and preserves disclosure across reopenings', (
         createElement(
           StrictMode,
           null,
-          createElement(ComposerMenuRegistryProvider, { scope: 'composer', children: createElement(Owner) }),
+          createElement(ContextPanelProvider, {
+            toolLabel: (toolName: string) => toolName,
+            children: createElement(ComposerMenuRegistryProvider, {
+              scope: 'composer',
+              children: createElement(Owner),
+            }),
+          }),
         ),
       ),
     );

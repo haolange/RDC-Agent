@@ -79,6 +79,8 @@ export async function executeAuxiliaryRequest(request: AuxiliaryRequest): Promis
     },
     reasoning: request.reasoning,
     cache: promptCache,
+    // An auxiliary request sends its own fixed tools and delegates to no one.
+    composition: { deferredTools: [], delegates: [] },
   });
   requestSnapshotStore.write(snapshot);
 

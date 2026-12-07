@@ -4,6 +4,7 @@
  */
 
 import { hashScopedResource } from './ScopedResourceResolver';
+import { imageDimensionsFromBase64 } from './imageTokens';
 
 const SECRET_KEY =
   /(?:api[-_]?key|authorization|password|passwd|secret|private[-_]?key|cookie|(?:access|refresh|id|session|auth|bearer|oauth|github)[-_]?token|^token$)/i;
@@ -96,11 +97,17 @@ export function redactSecretsDeep(
   }
   if (record.type === 'image' || (typeof record.mimeType === 'string' && typeof record.data === 'string')) {
     redactions.push({ path: currentPath, reason: 'binary image payload', hash: imagePayloadHash(record) });
+    // The pixels stay out; their dimensions stay in, because they decide how many tokens the image occupied.
+    const dimensions =
+      typeof record.mimeType === 'string' && typeof record.data === 'string'
+        ? imageDimensionsFromBase64(record.mimeType, record.data)
+        : null;
     return {
       value: {
         type: record.type ?? 'image',
         mimeType: record.mimeType,
         byteLength: typeof record.data === 'string' ? record.data.length : undefined,
+        ...dimensions,
         redacted: true,
       },
       redactions,

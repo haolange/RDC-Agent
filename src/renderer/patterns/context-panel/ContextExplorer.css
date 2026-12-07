@@ -1,0 +1,189 @@
+/* The composition tree: tinted category rows, nested items, every row's tokens on one right edge. */
+
+.context-explorer,
+.context-explorer-children {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.context-explorer {
+  gap: var(--space-1);
+}
+
+.context-explorer-children {
+  padding-inline-start: var(--space-5);
+}
+
+.context-explorer-item {
+  min-width: 0;
+  list-style: none;
+}
+
+/* Deferred tools never occupied the window: a rule sets them apart from what did. */
+.context-explorer-item.is-separated {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--token-border-subtle);
+}
+
+.context-explorer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height-sm);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--token-text-primary);
+  font: inherit;
+  font-size: var(--type-body-size);
+  text-align: start;
+  transition: background var(--transition-fast);
+}
+
+button.context-explorer-row {
+  cursor: pointer;
+}
+
+button.context-explorer-row:hover {
+  background: var(--token-interactive-hover);
+}
+
+button.context-explorer-row:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+/* A category wears its hue as a quiet wash under the row and on its icon; the text stays in the text inks. */
+.context-explorer-row.is-category {
+  min-height: var(--control-height-md);
+  background: color-mix(in srgb, var(--context-tone) 10%, transparent);
+  font-weight: var(--font-semibold);
+}
+
+.context-explorer-row.is-category:hover,
+.context-explorer-row.is-category:focus-visible,
+.context-explorer-row.is-category.is-active {
+  background: color-mix(in srgb, var(--context-tone) 18%, transparent);
+}
+
+.context-explorer-chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  width: 12px;
+  color: var(--token-text-secondary);
+}
+
+.context-explorer-icon {
+  flex: 0 0 auto;
+  color: var(--token-text-secondary);
+}
+
+.context-explorer-row.is-category .context-explorer-icon {
+  color: var(--context-tone);
+}
+
+.context-explorer-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.context-explorer-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.context-explorer-note {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
+  text-overflow: ellipsis;
+}
+
+.context-explorer-count,
+.context-explorer-badge {
+  flex: 0 0 auto;
+  color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.context-explorer-badge {
+  min-width: 1.5em;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--token-interactive-hover);
+  text-align: center;
+}
+
+.context-explorer-tokens {
+  flex: 0 0 auto;
+  min-width: 6ch;
+  color: var(--token-text-primary);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.context-explorer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) 0 var(--space-1) var(--space-5);
+}
+
+.context-explorer-about {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.context-explorer-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+}
+
+/* Reading on is the last thing under a long text: centred, the row's only subject. */
+.context-explorer-more {
+  align-self: center;
+}
+
+.context-explorer-preview {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 24rem;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--token-surface-sunken);
+  color: var(--token-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

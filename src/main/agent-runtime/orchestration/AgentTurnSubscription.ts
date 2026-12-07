@@ -12,16 +12,11 @@ import {
   translateCoreToSharedAgentEvent,
 } from '../AgentEventBridge';
 import { debuggerLlmService } from '../context/DebuggerLlmService';
-import { partitionDeferredTools } from './deferredTools';
 import { isSuccessfulProviderResponse, reportedUsageFields } from './AgentSlotFactory';
 import { persistToolCallingSupport } from './AgentTurnCapabilityObservations';
-import { buildContextUsageBreakdown } from './contextUsageBreakdown';
 import type { AgentTurnRun, AgentTurnSetup } from './AgentTurnRunner';
-import type { AgentSlot } from './AgentSlotRegistry';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
-import type { AgentLoopEvent, AgentMessage, AssistantMessage, ToolDefinition } from '../core/types';
-import type { ContextUsageBreakdownEntry } from '@shared/types/session';
+import type { AgentLoopEvent, AssistantMessage } from '../core/types';
 
 /** What the subscription observes for the prompt phase and the completion receipt. */
 export interface AgentTurnOutput {
@@ -152,11 +147,8 @@ function recordAssistantMessage(
     output.partialFinalSnapshot = undefined;
   }
   if (isSuccessfulProviderResponse(message)) {
-    const precomputedBreakdown = buildSlotContextUsageBreakdown(
-      setup.activeSlot,
-      setup.runtimeTools.definitions,
-      run.preparedRuntime.promptPlan,
-    );
+    // Every model call passes the slot's request handler before it streams, so the response answers this request.
+    const committed = setup.activeSlot.requests.last!;
     debuggerLlmService.recordAgentTurnUsage({
       runId: input.runId,
       turnId: turnHandle.turnId,
@@ -168,8 +160,9 @@ function recordAssistantMessage(
       outputTokens: message.usage.outputTokens,
       ...reportedUsageFields(message.usage),
       ...(message.usage.cost ? { cost: message.usage.cost } : {}),
-      precomputedBreakdown,
+      precomputedBreakdown: committed.breakdown,
       tools: message.content.flatMap((block) => (block.type === 'toolCall' ? [block.name] : [])),
+      request: { turnKey: committed.turnKey, requestId: committed.id },
     });
   }
   const diagnosticIsLive = turnHandle.isLive(turnGeneration);
@@ -222,26 +215,5 @@ function recordCompactionCall(run: AgentTurnRun, event: Extract<AgentLoopEvent, 
     outputTokens: event.usage.outputTokens,
     tokensBefore: event.tokensBefore,
     tokensAfter: event.tokensAfter,
-  });
-}
-
-/**
- * 按当前实际注入的工具定义计量（含本 turn 内新激活的 deferred 工具）；
- * deferred 段仅计未激活 schema 估算，且仅在 >0 时加入。
- */
-function buildSlotContextUsageBreakdown(
-  activeSlot: AgentSlot,
-  allDefinitions: readonly ToolDefinition[],
-  promptPlan: PromptPlan,
-): ContextUsageBreakdownEntry[] {
-  const injectedDefs = activeSlot.agent.state.tools ?? [];
-  const { deferredMcp, deferredBuiltin } = partitionDeferredTools(allDefinitions, activeSlot.activatedDeferredTools);
-  const classified = activeSlot.contextManager.classifyMessages(activeSlot.agent.messages as AgentMessage[]);
-  return buildContextUsageBreakdown({
-    promptMetrics: promptPlan.metrics,
-    activeTools: injectedDefs,
-    deferredMcp,
-    deferredBuiltin,
-    classified,
   });
 }

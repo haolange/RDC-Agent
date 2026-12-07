@@ -14,6 +14,7 @@ import type { LlmAgentRoute } from '@shared/types/settings';
 import type { Agent } from '../agent/Agent';
 import type { ContextManager } from '../agent/ContextManager';
 import type { AgentMessage } from '../core/types';
+import type { ContextUsageBreakdownEntry } from '@shared/types/session';
 import type { LlmProviderId } from '@shared/types/settings';
 
 /** 单个 AgentRole 在内部维护的运行态。 */
@@ -29,6 +30,15 @@ export interface AgentSlot {
   contextTokenLimit: number;
   /** 本 slot 已激活、可注入 prompt 的 deferred 工具名（mcp__* 与 extended builtin）。 */
   activatedDeferredTools: Set<string>;
+  /** The request this slot last committed; the usage record of its response names it and reuses its composition. */
+  requests: { last: CommittedSlotRequest | null };
+}
+
+/** A committed provider request: where its snapshot is stored and its context by category as sent. */
+export interface CommittedSlotRequest {
+  id: string;
+  turnKey: string;
+  breakdown: ContextUsageBreakdownEntry[];
 }
 
 export function agentSlotKey(sessionOrScopeId: string, agentId: AgentRole): string {

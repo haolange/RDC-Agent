@@ -13,6 +13,15 @@
   color: var(--token-text-primary);
 }
 
+.investigation-result-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
 .investigation-result-card-kind {
   display: inline-flex;
   align-items: center;
@@ -36,6 +45,7 @@
 .investigation-result-card-tags {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-1);
 }
 

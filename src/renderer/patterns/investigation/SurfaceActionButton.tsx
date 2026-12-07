@@ -1,7 +1,7 @@
 import { Button } from '../../ui/Button';
 import { useComposerPrompt } from '../composerRequestContext';
 import { FailureAlert } from '../FailureAlert';
-import { useUsageReport } from '../usage/usageReportContext';
+import { useContextPanelOpener } from '../context-panel/contextPanelHost';
 import { DEVELOPER_REPORT_EXPORT, FileExportStatus } from './FileExportStatus';
 import { useDeveloperReportExport } from './useFileExport';
 import type { SurfaceActionItem } from '../presentation/presentationSurface';
@@ -41,13 +41,16 @@ function ExportAction({ sessionId, label, report }: { sessionId: string; label: 
   );
 }
 
-/** Opens the session's usage report; outside the workbench there is no report to open and the action stands absent. */
+/**
+ * Opens the context panel on the session's turn-by-turn usage. Where no Composer shows that session's panel, outside
+ * the workbench or for another session, there is nothing to open and the action stands absent.
+ */
 function UsageReportAction({ sessionId, label }: { sessionId: string; label: string }) {
-  const openUsageReport = useUsageReport();
-  if (!openUsageReport) return null;
+  const openTurns = useContextPanelOpener(sessionId);
+  if (!openTurns) return null;
   return (
     <div className="surface-action">
-      <Button size="sm" onClick={() => openUsageReport(sessionId)}>
+      <Button size="sm" onClick={openTurns}>
         {label}
       </Button>
     </div>

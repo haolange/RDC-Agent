@@ -342,6 +342,7 @@ export class AgentTurnRunner {
       }),
       beforeRequestMessages: input.options?.beforeProviderRequestMessages,
       onProviderRequestCommitted: input.options?.onProviderRequestCommitted,
+      delegates: effectivePlan.profileDelegates,
     });
     const userMessage: UserMessage = {
       role: 'user',

@@ -9,7 +9,6 @@ const base: PromptPlan = {
   systemPrompt: '',
   totalTokenEstimate: 0,
   stablePrefix: { fingerprint: 'stable', segmentIds: [], sourceHashes: [], tokenEstimate: 0, volatileSegmentIds: [] },
-  metrics: { systemPrompt: 0, scopedInstructions: 0, skills: 0 },
   diagnostics: [],
 };
 
@@ -54,7 +53,6 @@ describe('frozen execution limit facts', () => {
     expect(second.stablePrefix.fingerprint).toBe(base.stablePrefix.fingerprint);
     expect(second.stablePrefix.volatileSegmentIds).toEqual(['runtime:execution-limits']);
     expect(second.totalTokenEstimate).toBe(second.segments[0].tokenEstimate);
-    expect(second.metrics.systemPrompt).toBe(second.systemPrompt.length);
     expect(base.segments).toEqual([]);
   });
 });

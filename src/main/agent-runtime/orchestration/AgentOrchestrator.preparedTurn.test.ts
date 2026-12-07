@@ -156,7 +156,6 @@ const baseInput = {
     systemPrompt: 'system',
     totalTokenEstimate: 20,
     stablePrefix: { fingerprint: 'prefix', segmentIds: [], sourceHashes: [], tokenEstimate: 0, volatileSegmentIds: [] },
-    metrics: { systemPrompt: 24, scopedInstructions: 0, skills: 0 },
     diagnostics: [],
   },
   toolAllowlist: [],
@@ -231,7 +230,6 @@ describe('AgentOrchestrator prepared turn context', () => {
         promptPlan: {
           ...baseInput.promptPlan,
           totalTokenEstimate: 100,
-          metrics: { systemPrompt: 400, scopedInstructions: 0, skills: 0 },
         },
       }),
     ).rejects.toThrow(/^PROMPT_OVERHEAD_EXCEEDS_BUDGET:/u);

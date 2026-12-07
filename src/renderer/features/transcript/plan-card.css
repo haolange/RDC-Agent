@@ -74,11 +74,18 @@
 }
 
 /* The approved plan a reply delivers: the shared card shell while folded, the full plan in place when open. */
+.plan-reply-card__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .plan-reply-card__toggle {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-2);
-  width: 100%;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -104,6 +111,11 @@
   cursor: auto;
 }
 
+/* Opened, the state follows the kind so the row's right end belongs to the document actions. */
+.plan-reply-card.is-expanded .plan-card__head {
+  justify-content: flex-start;
+}
+
 .plan-reply-card__body {
   display: flex;
   flex-direction: column;
@@ -113,8 +125,7 @@
 
 .plan-reply-card__actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex: 0 0 auto;
   gap: var(--space-1);
 }
 
@@ -125,6 +136,7 @@
   min-width: 0;
 }
 
+/* The end of a long plan folds it where the reader is: centred, the one thing on its line. */
 .plan-reply-card__fold {
-  align-self: flex-start;
+  align-self: center;
 }

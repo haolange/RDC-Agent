@@ -29,7 +29,6 @@ describe('RequestEnvelopeBuilder', () => {
         tokenEstimate: 1,
         volatileSegmentIds: [],
       },
-      metrics: { systemPrompt: 6, scopedInstructions: 0, skills: 0 },
       diagnostics: [],
     };
     const snapshot = new RequestEnvelopeBuilder().build({
@@ -74,6 +73,7 @@ describe('RequestEnvelopeBuilder', () => {
       ],
       tools: [{ name: 'read_file' }],
       controls: {},
+      composition: { deferredTools: [], delegates: [] },
       cache: {
         enabled: false,
         mode: 'none',

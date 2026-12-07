@@ -18,19 +18,22 @@ import { resolveAgentRouteCapability } from '../capabilities/RouteCapabilityReso
 import { RUNTIME_PERMISSION_TOKEN_RESERVE } from '../permissions/RuntimePermissionContext';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { requestEnvelopeBuilder, requestSnapshotStore } from '../prompt';
+import { summarizeComposition } from '../context/contextComposition';
+import { composeSnapshot } from '../context/contextCompositionSnapshot';
 import { promptCacheCompiler } from '../prompt/PromptCacheCompiler';
 import { configuredRuntimeProvider, encodeAgentModel } from '../providers/ConfiguredRuntimeProvider';
 import { resolveEffectiveModel } from '../../settings/provider-catalog/EffectiveModelResolver';
 import { recordResponseReceipt } from '../../settings/provider-catalog/ObservedModelEvidence';
 import { settingsService } from '../../settings/settings-core/SettingsService';
-import { agentSlotKey, type AgentSlot, type AgentSlotRegistry } from './AgentSlotRegistry';
+import { deferredToolFacts, isDeferredToolName } from './deferredTools';
+import { agentSlotKey, type AgentSlot, type AgentSlotRegistry, type CommittedSlotRequest } from './AgentSlotRegistry';
 import { requireExecutionScopeId } from './executionScope';
 import { turnCoordinator } from './TurnCoordinator';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
 import type { AgentMessage, AssistantMessage, Message, StreamOptions, ToolDefinition, Usage } from '../core/types';
 import type { TokenizerService } from '../core/TokenizerService';
 import type { AgentLoopConfig, ToolExecutor } from '../agent/AgentLoop';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan, RequestCompositionFacts } from '@shared/types/rdcRuntime';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
 import type { AgentRole } from '@shared/types/agent';
 import type { AgentProfileTurnOptions, RuntimeToolResolver } from './orchestratorTypes';
@@ -98,6 +101,8 @@ export interface AgentSlotRequest {
   resolveRequestStatus?: AgentLoopConfig['resolveRequestStatus'];
   resolveRuntimeFingerprint?: () => string;
   onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
+  /** The Agents this turn may delegate to, recorded with each request for its context report. */
+  delegates: readonly string[];
 }
 
 interface SlotRequestCaptureInput {
@@ -113,9 +118,26 @@ interface SlotRequestCaptureInput {
   contextDiagnostic: AgentSlotRequest['contextDiagnostic'];
   resolveRuntimeFingerprint?: () => string;
   promptAnchor: PromptTokenAnchor;
+  compositionFacts: RequestCompositionFacts;
+  countText: (text: string) => number;
 }
 
-function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): string {
+/** Tool schemas the model could discover but this request did not send, and who its `subagent` tool may call. */
+function requestCompositionFacts(
+  available: readonly ToolDefinition[],
+  sent: readonly ToolDefinition[],
+  delegates: readonly string[],
+): RequestCompositionFacts {
+  const sentNames = new Set(sent.map((tool) => tool.name));
+  return {
+    deferredTools: deferredToolFacts(
+      available.filter((tool) => isDeferredToolName(tool.name) && !sentNames.has(tool.name)),
+    ),
+    delegates: [...delegates],
+  };
+}
+
+function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): CommittedSlotRequest {
   const callIndex = requestSnapshotStore.nextCallIndex(input.executionScopeId, input.turnSignature || undefined);
   const actualSegments = input.requestContext.systemPromptSegments ?? input.promptPlan.segments;
   const snapshot = requestEnvelopeBuilder.build({
@@ -158,10 +180,43 @@ function writeSlotRequestSnapshot(input: SlotRequestCaptureInput): string {
         tools: input.requestContext.tools ?? [],
         affinityScopeId: input.executionScopeId,
       }),
+    composition: input.compositionFacts,
   });
   requestSnapshotStore.write(snapshot);
   input.promptAnchor.recordCommittedRequest(snapshot.id, input.requestContext.messages);
-  return snapshot.id;
+  // The usage record measures the request as sent, from the same snapshot its context report reads.
+  return {
+    id: snapshot.id,
+    turnKey: input.turnSignature || 'no-turn',
+    breakdown: summarizeComposition(composeSnapshot(snapshot, input.countText), null),
+  };
+}
+
+type SlotRequestHandlerInput = Omit<
+  SlotRequestCaptureInput,
+  'requestContext' | 'requestOptions' | 'mailboxDeliveries' | 'compositionFacts'
+> & {
+  availableTools: readonly ToolDefinition[];
+  delegates: readonly string[];
+  requests: AgentSlot['requests'];
+  onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
+};
+
+/** Commits each provider request: its snapshot, its composition and the slot's record of it. */
+function slotRequestHandler(input: SlotRequestHandlerInput): NonNullable<AgentLoopConfig['onRequest']> {
+  const { availableTools, delegates, requests, onProviderRequestCommitted, ...capture } = input;
+  return async ({ context: requestContext, streamOptions: requestOptions, mailboxDeliveries }) => {
+    const committed = writeSlotRequestSnapshot({
+      ...capture,
+      requestContext,
+      requestOptions,
+      mailboxDeliveries,
+      compositionFacts: requestCompositionFacts(availableTools, requestContext.tools ?? [], delegates),
+    });
+    requests.last = committed;
+    await onProviderRequestCommitted?.(committed.id);
+    return committed.id;
+  };
 }
 
 function recordSlotResponse(input: {
@@ -339,6 +394,7 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
   ).reasoningContract;
 
   const errorRecovery = new ErrorRecovery({ primaryModel: agentModel });
+  const requests: AgentSlot['requests'] = { last: null };
 
   const agent: Agent = new Agent({
     initialState: {
@@ -372,24 +428,22 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
         maxOutputTokens: streamOptions.requestPlan.maxOutputTokens,
         promptTokens: promptAnchor.predictForLlmMessages(messages),
       }),
-    onRequest: async ({ context: requestContext, streamOptions: requestOptions, mailboxDeliveries }) => {
-      const requestId = writeSlotRequestSnapshot({
-        requestContext,
-        requestOptions,
-        mailboxDeliveries,
-        promptPlan,
-        executionScopeId,
-        turnSignature,
-        providerId,
-        streamOptions,
-        reasoningContract,
-        contextDiagnostic,
-        resolveRuntimeFingerprint,
-        promptAnchor,
-      });
-      await onProviderRequestCommitted?.(requestId);
-      return requestId;
-    },
+    onRequest: slotRequestHandler({
+      promptPlan,
+      executionScopeId,
+      turnSignature,
+      providerId,
+      streamOptions,
+      reasoningContract,
+      contextDiagnostic,
+      resolveRuntimeFingerprint,
+      promptAnchor,
+      countText: (text) => deps.tokenizerService.countTokens(text, modelId),
+      availableTools: signatureTools ?? tools,
+      delegates: request.delegates,
+      requests,
+      onProviderRequestCommitted,
+    }),
     onResponse: (requestId, message) =>
       recordSlotResponse({
         requestId,
@@ -415,6 +469,7 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     turnSignature,
     contextTokenLimit: resolvedContextTokenLimit,
     activatedDeferredTools: deps.deferredActivation.resolveActivatedSet(slotKey, toolSignature),
+    requests,
   };
   deps.slots.setSlot(slotKey, slot);
   return slot;

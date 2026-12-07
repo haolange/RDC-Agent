@@ -1,12 +1,30 @@
 # Acceptance Ledger
 
-## 2026-12-06：Canvas、回答界面与用量报告 Browser QA 协议桩走查与差分渲染
+## 2026-12-07：上下文报告图片计量真实模型校验
+
+- 提交：`5398564b0`
+- 证据：本地：`dbus-run-session -- xvfb-run -a node_modules/electron/dist/electron --no-sandbox --password-store=gnome-libsecret .`（browser 模式环境、临时 userData，GNOME Keyring 解锁后 safeStorage 走 `gnome_libsecret`），经真实 Composer 发出；provider 的 token 计数接口逐张核对。
+- GPT-6 Luna 与 Gemini 4 Hydrogen（medium）各一个会话：纯文本一轮，再各附一张图两轮（1536×1024 平坦截图 8.5 KB；1024×768 噪点图 2.3 MB），每次调用用当前 `composeSnapshot` 重算校准前估算，与实报输入对比。
+- 修复前图片按字节估：两张图记 256 / 2309，实际 OpenAI 1844 / 922、Gemini 1120 / 1120；OpenAI 三次调用的实报/估算为 0.956 / 1.074 / 0.877。改按像素估（每 32×32 像素块 1 token，封顶 1536）后为 0.956 / 0.982 / 0.971，Gemini 前两次 1.037 / 1.009。
+- Gemini 第三次 1.136：Interactions 接续服务端状态（`previous_interaction_id`），服务端保留上一轮原图（1120 token），本地历史已换成占位文本，构成看不到这部分，总量仍由校准吸收。
+- 两家合计花费不到 0.2 美元。人工介入：用户提供临时 API key，测试后删除。
+
+## 2026-12-07：上下文面板大数据实测、内存观察与差分重录
+
+- 提交：`d703f7461`
+- 证据：本地：`node scripts/qa-ollama-stub.mjs`；`VISUAL_DIFF_ELECTRON=<no-sandbox 包装> node scripts/visual-diff/run.mjs record`（`context-overview`、`context-composition`、`context-turns` 与录制里仍带旧分类 id 的 25 个场景），随后对 `d703f7461` 的构建 `capture` / `compare`。
+- 大数据：HairBlack 素材包的 60 份工具输出与 10 张图（按字节数）、内置提示词与技能全文拼成 148 条消息的请求，`composeContext` 冷算 27–32 ms、tokenizer 缓存命中后 6 ms，362 个节点，IPC JSON 140 KB，按实报 180k 校准后各项之和严格相等。
+- disposable Browser QA（Linux 容器、临时 userData；Playwright 把 `workflow:getContextComposition` / `workflow:getContextNodeText` 的回答换成这份构成）：深浅主题 × 1440/720 下概览 → 点「对话」滑入构成并定位展开 → 展开第 1 轮与工具结果 → 展开全文 → Esc 逐级退出，无错位与横向溢出，控制台无错误。走查发现「展开全文」独占一行靠左，改为居中并写进版面节奏规则。
+- 内存：开合面板加 push / pop 30 个循环，强制 GC 后渲染进程 JS heap 14.2 / 14.8 / 14.8 MB（0 / 30 / 60 s），DOM 节点恒为 365，QA 进程树 RSS 500 / 500 / 496 MB；循环前后的堆快照差只有 JIT 代码与性能条目，没有游离 DOM。首轮测得的线性增长来自测量脚本没释放的 ElementHandle，已排除。
+- 差分渲染 230 个变体：32 个未重录场景三层一致；重录的 25 个场景只差录制数据（时间戳、记录 id、占用百分比、耗时），在提交中声明；两个新场景记为新增。
+- 桩与注入数据是受控 fixture，不代表真实模型或真实 RDC；Windows 焦点与动效交给 CI `windows-unit` 与本机验收。人工介入：无。
+
+## 2026-12-06：Canvas 与回答界面 Browser QA 协议桩走查与差分渲染
 
 - 提交：`708a10ef5`
-- 证据：本地：`node scripts/qa-ollama-stub.mjs`；`VISUAL_DIFF_ELECTRON=<no-sandbox 包装> node scripts/visual-diff/run.mjs record investigation-reader investigation-reader-expanded investigation-result-card visual-report investigation-read-late chat-surface usage-report`，随后对本轮起点 `24272e51c` 的构建 `capture` / `compare`。
-- disposable Browser QA（Linux 容器、临时 userData；`start:agent-browser` 在 root 下被 Electron 拒绝，按 launcher 的 browser 模式环境直接启动同一构建）里用确定性协议桩依次跑 `qa:report`、生成视觉报告与 `qa:ui`：结果卡只画 highlights；视觉报告按组件树排版，标签页本地切换，示意图在 CSP 下正常；回答里的界面经 `present_ui` 写入，上下文指标绑定 `runtime_context` 回执，「查看逐轮用量」打开报告。
-- 用量报告：3 轮 13 次调用，第 1 轮展开 8 次调用；明细面板「逐轮报告」入口可用，Esc 关闭后焦点回到用量指示。深浅主题 × 1440/720 无错位，720 无横向溢出。渲染进程 JS heap 打开报告时 41 MB、25 s 与 55 s 后均 25 MB，Electron 进程树 RSS 486–488 MB；控制台只有既有项（zod 的 eval 探测与 mermaid 内联样式被 CSP 拦下、headless 无窗口的 `window:isMaximized` 403、产品 logo 载入失败）。
-- 差分渲染 222 个变体：49 个既有场景三层一致；`investigation-read-late` 切会话不再闪回（提交中声明）；5 个新格式场景记为新增。走查发现并修正两处：用量报告行按钮缺样式重置，逐组件复制压住行尾。
+- 证据：本地：`node scripts/qa-ollama-stub.mjs`；`VISUAL_DIFF_ELECTRON=<no-sandbox 包装> node scripts/visual-diff/run.mjs record investigation-reader investigation-reader-expanded investigation-result-card visual-report investigation-read-late chat-surface`，随后对本轮起点 `24272e51c` 的构建 `capture` / `compare`。
+- disposable Browser QA（Linux 容器、临时 userData；`start:agent-browser` 在 root 下被 Electron 拒绝，按 launcher 的 browser 模式环境直接启动同一构建）里用确定性协议桩依次跑 `qa:report`、生成视觉报告与 `qa:ui`：结果卡只画 highlights；视觉报告按组件树排版，标签页本地切换，示意图在 CSP 下正常；回答里的界面经 `present_ui` 写入，上下文指标绑定 `runtime_context` 回执。
+- 差分渲染 222 个变体：49 个既有场景三层一致；`investigation-read-late` 切会话不再闪回（提交中声明）；新格式场景记为新增。走查发现并修正逐组件复制压住行尾。
 - 桩是受控 fixture，不代表真实模型或真实 RDC；PDF、复制为图片与真实 capture 未在本轮执行（容器无桌面会话与 RDC-Tool），交给本机实机验收。人工介入：无。
 
 ## 2026-12-05：长任务恢复与上下文修复（R1–R9）Android 实机复测

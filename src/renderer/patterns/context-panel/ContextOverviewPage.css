@@ -1,0 +1,133 @@
+/* Context usage content inside the shared ReadingSheet; the sheet owns position, size and the one scroller. */
+.context-breakdown-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.context-breakdown-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.context-breakdown-hero-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.context-breakdown-pct-large {
+  color: var(--token-text-primary);
+  font-size: var(--type-title-size);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-title-line);
+  letter-spacing: var(--tracking-tight);
+}
+
+.context-breakdown-summary-caption {
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+}
+
+.context-breakdown-hero-tokens {
+  margin: 0;
+  margin-inline-start: auto;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.context-breakdown-details {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.context-breakdown.is-height-animated .context-breakdown-details {
+  animation: none;
+}
+
+.context-breakdown-window-note {
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.context-breakdown-scale {
+  display: flex;
+  flex-direction: column;
+}
+
+.context-breakdown-scale-label {
+  position: relative;
+  align-self: flex-start;
+  inset-inline-start: var(--context-threshold-left);
+  transform: translateX(calc(-1 * var(--context-threshold-left)));
+  max-width: 100%;
+  padding-top: var(--space-2);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-meta-line);
+}
+
+.context-breakdown-scale-label::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: var(--context-threshold-left);
+  height: var(--space-1);
+  border-inline-start: 1px solid var(--token-text-secondary);
+}
+
+.context-breakdown-budget {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.context-breakdown-budget > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--type-body-size);
+}
+
+.context-breakdown-budget dt {
+  color: var(--token-text-secondary);
+}
+
+.context-breakdown-budget dd {
+  margin: 0;
+  color: var(--token-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.context-breakdown-bar-threshold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--context-threshold-left, 80%);
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--token-text-secondary);
+  pointer-events: none;
+  z-index: var(--z-local-1);
+}
+
+/* Run figures wait behind the shared Disclosure, which draws trigger and chevron; a rule sets it off the list. */
+.context-breakdown-disclosure {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--token-border-subtle);
+}
+
+.context-breakdown-details-toggle {
+  font-weight: var(--font-normal);
+}

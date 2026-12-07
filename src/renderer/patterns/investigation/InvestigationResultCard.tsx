@@ -75,14 +75,18 @@ function CardHighlights({ sessionId, visual }: { sessionId: string; visual: NonN
   );
 }
 
-function CardFrame({ title, children }: { title: string; children: ReactNode }) {
+/** The card shell: its head row carries the kind on the left and, once read, the Mission and verification on the right. */
+function CardFrame({ title, tags, children }: { title: string; tags?: ReactNode; children: ReactNode }) {
   const { t } = useI18n();
   return (
     <section className="investigation-result-card" aria-label={title} data-testid="investigation-result-card">
-      <span className="investigation-result-card-kind">
-        <Icon name="artifact" size={14} />
-        {t('control.rightRail.artifacts.kind.report')}
-      </span>
+      <div className="investigation-result-card-head">
+        <span className="investigation-result-card-kind">
+          <Icon name="artifact" size={14} />
+          {t('control.rightRail.artifacts.kind.report')}
+        </span>
+        {tags ? <span className="investigation-result-card-tags">{tags}</span> : null}
+      </div>
       {children}
     </section>
   );
@@ -108,19 +112,23 @@ function ReadyCard({
   const generate = useGenerateVisualReport(sessionId, { title: model.title || link.label, href: link.href });
   const highlighted = model.visual?.highlights.length ? model.visual : null;
   return (
-    <CardFrame title={model.title || link.label}>
+    <CardFrame
+      title={model.title || link.label}
+      tags={
+        <>
+          <Badge variant="outline">{t(`control.rightRail.artifacts.mission.${model.mission}`)}</Badge>
+          {model.verification.map(({ level, count }) => (
+            <Badge key={level} variant="outline">
+              {t('investigationReader.card.verificationCount', {
+                level: t(`investigationReader.report.verification.${level}`),
+                count,
+              })}
+            </Badge>
+          ))}
+        </>
+      }
+    >
       <div className="investigation-result-card-title">{model.title || link.label}</div>
-      <div className="investigation-result-card-tags">
-        <Badge variant="outline">{t(`control.rightRail.artifacts.mission.${model.mission}`)}</Badge>
-        {model.verification.map(({ level, count }) => (
-          <Badge key={level} variant="outline">
-            {t('investigationReader.card.verificationCount', {
-              level: t(`investigationReader.report.verification.${level}`),
-              count,
-            })}
-          </Badge>
-        ))}
-      </div>
       {highlighted ? <CardHighlights sessionId={sessionId} visual={highlighted} /> : null}
       {!highlighted && model.compare ? (
         <CardCompare sessionId={sessionId} before={model.compare.before} after={model.compare.after} />

@@ -19,7 +19,7 @@ import { AppError } from '@shared/errors/appError';
 import { processSupervisor, type SupervisedProcess } from '../../runtime/ProcessSupervisor';
 import { type AgentTool, type AgentToolResult, type AgentToolSpec } from './AgentTool';
 import { postJsonRpc, postStreamableJsonRpc, StdioRpcClient } from './mcpRpcTransport';
-import { buildMcpPrefixedName, decodeMcpNameSegment } from './mcpToolNames';
+import { buildMcpPrefixedName, parseMcpPrefixedName } from './mcpToolNames';
 import { compileMcpInputSchema } from './mcpInputSchema';
 import type { ChildProcess } from 'child_process';
 
@@ -561,21 +561,8 @@ export class MCPManager {
 
   /** 从前缀名称解析服务器和工具名；两段都必须是可逆编码，否则 null。 */
   parsePrefixedName(prefixedName: string): { serverId: string; serverName: string; toolName: string } | null {
-    if (!prefixedName.startsWith('mcp__')) return null;
-    const rest = prefixedName.slice('mcp__'.length);
-    const sepIdx = rest.indexOf('__');
-    if (sepIdx <= 0 || sepIdx === rest.length - 2) return null;
-    const serverPart = rest.slice(0, sepIdx);
-    const toolPart = rest.slice(sepIdx + 2);
-    if (!serverPart || !toolPart) return null;
-    const decodedServer = decodeMcpNameSegment(serverPart);
-    const decodedTool = decodeMcpNameSegment(toolPart);
-    if (decodedServer === null || decodedTool === null) return null;
-    return {
-      serverId: decodedServer,
-      serverName: decodedServer,
-      toolName: decodedTool,
-    };
+    const parsed = parseMcpPrefixedName(prefixedName);
+    return parsed ? { serverId: parsed.serverId, serverName: parsed.serverId, toolName: parsed.toolName } : null;
   }
 
   // -------------------------------------------------------------------

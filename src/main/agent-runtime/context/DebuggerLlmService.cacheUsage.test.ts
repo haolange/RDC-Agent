@@ -54,6 +54,7 @@ const call = (fields: Partial<ProviderCallUsage> & Pick<ProviderCallUsage, 'turn
   outputTokens: 1,
   precomputedBreakdown: [],
   tools: [],
+  request: { turnKey: 'turn', requestId: 'llm-call-1' },
   ...fields,
 });
 
@@ -306,6 +307,12 @@ describe('DebuggerLlmService cache aggregation', () => {
       ['run_2', ['turn']],
     ]);
     expect(report.turns[0]).toMatchObject({ peakOccupancy: 0.5, inputTokens: 50_010 });
+    // A call leads back to the request it sent, in the scope that sent it.
+    expect(report.turns[0]!.calls[1]!.request).toEqual({
+      scopeId: 'sess_r::subagent::x',
+      turnKey: 'turn',
+      requestId: 'llm-call-1',
+    });
     expect(report.background).toHaveLength(1);
     expect(report.agents.map((row) => [row.agentId, row.calls])).toEqual([
       ['general', 2],

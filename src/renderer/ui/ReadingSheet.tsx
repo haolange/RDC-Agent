@@ -1,10 +1,11 @@
-import { useId, useRef, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../lib/cn';
 import { isStackedOverlayLayer, useOverlayLayer } from '../lib/overlayStack';
 import { useModalFocus } from '../lib/useModalFocus';
 import { useReadingPanelGeometry } from '../lib/useReadingPanelGeometry';
 import { useReadingSheetHeight } from '../lib/useReadingSheetHeight';
+import { Chevron } from './Chevron';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 import { usePresence } from './usePresence';
@@ -36,6 +37,12 @@ export interface ReadingSheetProps {
   onEscape?: () => void;
   /** Focus target on close when the control that opened the sheet has since been replaced. */
   fallbackFocusRef?: RefObject<HTMLElement>;
+  /** Goes back one page in a sheet that holds a stack of pages; the back button stands before the title only then. */
+  back?: { label: string; onClick: () => void };
+  /** The title, focusable from script, so a sheet that changes page can move focus to the new page's name. */
+  titleRef?: Ref<HTMLHeadingElement>;
+  /** The body, the sheet's one scroller, for content that keeps a scroll position of its own per page. */
+  bodyRef?: RefObject<HTMLDivElement>;
 }
 
 /**
@@ -58,6 +65,9 @@ export function ReadingSheet({
   size = 'reading',
   onEscape,
   fallbackFocusRef,
+  back,
+  titleRef,
+  bodyRef,
 }: ReadingSheetProps) {
   const titleId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -95,9 +105,14 @@ export function ReadingSheet({
         tabIndex={-1}
         data-testid={dataTestId}
       >
-        <header className="ui-reading-sheet-header">
+        <header className={cn('ui-reading-sheet-header', back && 'has-back')}>
+          {back ? (
+            <IconButton className="ui-reading-sheet-back" label={back.label} size="sm" onClick={back.onClick}>
+              <Chevron direction="left" size={16} />
+            </IconButton>
+          ) : null}
           <div className="ui-reading-sheet-heading">
-            <h2 id={titleId} className="ui-reading-sheet-title">
+            <h2 id={titleId} ref={titleRef} className="ui-reading-sheet-title" tabIndex={-1}>
               {title}
             </h2>
             {meta ? <div className="ui-reading-sheet-meta">{meta}</div> : null}
@@ -110,7 +125,7 @@ export function ReadingSheet({
           </div>
         </header>
         {status ? <div className="ui-reading-sheet-status">{status}</div> : null}
-        <div className="ui-reading-sheet-body">
+        <div className="ui-reading-sheet-body" ref={bodyRef}>
           {animated ? (
             <div className="ui-reading-sheet-content" ref={contentRef}>
               {children}

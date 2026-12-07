@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { TokenizerService } from '../core/TokenizerService';
-import { ContextManager, estimateImageTokensFromBase64Length } from './ContextManager';
+import { ContextManager } from './ContextManager';
 import type {
   AgentMessage,
   AssistantMessage,
@@ -44,6 +44,16 @@ function createContextManager(config: Partial<ConstructorParameters<typeof Conte
     contextTokenLimit: 64_000,
     ...config,
   });
+}
+
+/** A PNG header declaring the given size, padded so its encoded length says nothing about its pixels. */
+function pngBase64(width: number, height: number, padding: number): string {
+  const header = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header, 0);
+  header.write('IHDR', 12, 'ascii');
+  header.writeUInt32BE(width, 16);
+  header.writeUInt32BE(height, 20);
+  return Buffer.concat([header, Buffer.alloc(padding, 0x5a)]).toString('base64');
 }
 
 describe('ContextManager', () => {
@@ -109,19 +119,17 @@ describe('ContextManager', () => {
       expect(tokens).toBe(Math.ceil(12 / 4)); // 3
     });
 
-    it('estimates image blocks by decoded bytes instead of base64 character count', () => {
-      const base64Length = 4 * 1024 * 1024;
-      expect(estimateImageTokensFromBase64Length(base64Length)).toBe(3072);
+    it('estimates an image block by its pixels, not its encoded length', () => {
       const cm = createContextManager();
       expect(
         cm.estimateTokens([
           {
             role: 'user',
-            content: [{ type: 'image', data: 'a'.repeat(base64Length), mimeType: 'image/png' }],
+            content: [{ type: 'image', data: pngBase64(1024, 768, 2_000_000), mimeType: 'image/png' }],
             timestamp: Date.now(),
           },
         ]),
-      ).toBe(3072);
+      ).toBe(768);
     });
 
     it('应累加多条消息的 token', () => {
@@ -193,19 +201,18 @@ describe('ContextManager', () => {
       expect(cm.estimateTokens([withContinuation])).toBeGreaterThan(cm.estimateTokens([base]) + 900);
     });
 
-    it('图像块经 tokenizer 路径仍按解码字节估算', () => {
+    it('图像块经 tokenizer 路径同样按像素估算', () => {
       const cm = tokenizedManager();
-      const base64Length = 4 * 1024 * 1024;
       const tokens = cm.estimateTokens([
         {
           role: 'user',
-          content: [{ type: 'image', data: 'a'.repeat(base64Length), mimeType: 'image/png' }],
+          content: [{ type: 'image', data: pngBase64(1024, 768, 2_000_000), mimeType: 'image/png' }],
           timestamp: Date.now(),
         },
       ]);
-      // 3072 图像 token + 少量消息格式开销
-      expect(tokens).toBeGreaterThanOrEqual(3072);
-      expect(tokens).toBeLessThan(3072 + 16);
+      // 768 图像 token + 少量消息格式开销
+      expect(tokens).toBeGreaterThanOrEqual(768);
+      expect(tokens).toBeLessThan(768 + 16);
     });
   });
 

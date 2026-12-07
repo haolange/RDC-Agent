@@ -31,7 +31,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "4fbe3c1646626ad7bf2b8eec"
+    "ref": "48055172fbc69256da381711"
    }
   ],
   "settings:getProviderCatalog": [
@@ -56,8 +56,8 @@
     "result": {
      "entries": [
       {
-       "id": "rlog-067fa5224295-1796591692084",
-       "timestamp": 1796591692084,
+       "id": "rlog-45ed262d6de6-1796633395069",
+       "timestamp": 1796633395069,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -71,8 +71,8 @@
        }
       },
       {
-       "id": "rlog-f0dcd3fb8206-1796591692135",
-       "timestamp": 1796591692135,
+       "id": "rlog-e590db767754-1796633395123",
+       "timestamp": 1796633395123,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -84,8 +84,8 @@
        "raw": null
       },
       {
-       "id": "rlog-e9bc5a5f0eb4-1796591692135",
-       "timestamp": 1796591692135,
+       "id": "rlog-f3406fae2c35-1796633395124",
+       "timestamp": 1796633395124,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -97,8 +97,8 @@
        "raw": null
       },
       {
-       "id": "rlog-53add527d8de-1796591692152",
-       "timestamp": 1796591692152,
+       "id": "rlog-bf2e12627e2a-1796633395139",
+       "timestamp": 1796633395139,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -113,31 +113,31 @@
        }
       },
       {
-       "id": "rlog-f44afdfc6ba4-1796591721279",
-       "timestamp": 1796591721279,
+       "id": "rlog-bb01bb838ed9-1796633425779",
+       "timestamp": 1796633425779,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "General",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "thinking"
        }
       },
       {
-       "id": "rlog-4a95de56a87a-1796591723236",
-       "timestamp": 1796591723236,
+       "id": "rlog-49bf9173d9f8-1796633428227",
+       "timestamp": 1796633428227,
        "scope": "session",
        "namespace": "agent",
        "severity": "info",
        "title": "General profile turn",
-       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-79673e331a28-1796591722806.json#sha256:cb02a50568a21aac476c12",
-       "sessionId": "sess_a64dd6854200",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-a6179dd09171-1796633427718.json#sha256:542c0e787a84c1e4b0890e",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
@@ -147,48 +147,48 @@
        }
       },
       {
-       "id": "rlog-22445413b557-1796591723236",
-       "timestamp": 1796591723236,
+       "id": "rlog-4d35b8359f89-1796633428227",
+       "timestamp": 1796633428227,
        "scope": "app",
        "namespace": "agent",
        "severity": "success",
        "title": "General",
        "summary": "Status changed to complete.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "complete"
        }
       },
       {
-       "id": "rlog-f9d056647530-1796591748551",
-       "timestamp": 1796591748551,
+       "id": "rlog-4da9ae33f1c8-1796633452907",
+       "timestamp": 1796633452907,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "General",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "thinking"
        }
       },
       {
-       "id": "rlog-453ae48ebfa0-1796591748953",
-       "timestamp": 1796591748953,
+       "id": "rlog-2b914cdf95be-1796633453410",
+       "timestamp": 1796633453410,
        "scope": "session",
        "namespace": "agent",
        "severity": "info",
        "title": "General profile turn",
        "summary": "视觉报告已经写好，可以从结果卡打开。",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
@@ -198,19 +198,19 @@
        }
       },
       {
-       "id": "rlog-f09a324913fc-1796591748953",
-       "timestamp": 1796591748953,
+       "id": "rlog-d33a7613cadc-1796633453410",
+       "timestamp": 1796633453410,
        "scope": "app",
        "namespace": "agent",
        "severity": "success",
        "title": "General",
        "summary": "Status changed to complete.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "complete"
        }
       }
@@ -218,35 +218,35 @@
     }
    },
    {
-    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_a64dd6854200\"}]",
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_49eb450ee74b\"}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-f44afdfc6ba4-1796591721279",
-       "timestamp": 1796591721279,
+       "id": "rlog-bb01bb838ed9-1796633425779",
+       "timestamp": 1796633425779,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "General",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "thinking"
        }
       },
       {
-       "id": "rlog-4a95de56a87a-1796591723236",
-       "timestamp": 1796591723236,
+       "id": "rlog-49bf9173d9f8-1796633428227",
+       "timestamp": 1796633428227,
        "scope": "session",
        "namespace": "agent",
        "severity": "info",
        "title": "General profile turn",
-       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-79673e331a28-1796591722806.json#sha256:cb02a50568a21aac476c12",
-       "sessionId": "sess_a64dd6854200",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-a6179dd09171-1796633427718.json#sha256:542c0e787a84c1e4b0890e",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
@@ -256,48 +256,48 @@
        }
       },
       {
-       "id": "rlog-22445413b557-1796591723236",
-       "timestamp": 1796591723236,
+       "id": "rlog-4d35b8359f89-1796633428227",
+       "timestamp": 1796633428227,
        "scope": "app",
        "namespace": "agent",
        "severity": "success",
        "title": "General",
        "summary": "Status changed to complete.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "complete"
        }
       },
       {
-       "id": "rlog-f9d056647530-1796591748551",
-       "timestamp": 1796591748551,
+       "id": "rlog-4da9ae33f1c8-1796633452907",
+       "timestamp": 1796633452907,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "General",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "thinking"
        }
       },
       {
-       "id": "rlog-453ae48ebfa0-1796591748953",
-       "timestamp": 1796591748953,
+       "id": "rlog-2b914cdf95be-1796633453410",
+       "timestamp": 1796633453410,
        "scope": "session",
        "namespace": "agent",
        "severity": "info",
        "title": "General profile turn",
        "summary": "视觉报告已经写好，可以从结果卡打开。",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
@@ -307,19 +307,19 @@
        }
       },
       {
-       "id": "rlog-f09a324913fc-1796591748953",
-       "timestamp": 1796591748953,
+       "id": "rlog-d33a7613cadc-1796633453410",
+       "timestamp": 1796633453410,
        "scope": "app",
        "namespace": "agent",
        "severity": "success",
        "title": "General",
        "summary": "Status changed to complete.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "complete"
        }
       }
@@ -327,35 +327,35 @@
     }
    },
    {
-    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_a64dd6854200\"}]",
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_49eb450ee74b\"}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-f44afdfc6ba4-1796591721279",
-       "timestamp": 1796591721279,
+       "id": "rlog-bb01bb838ed9-1796633425779",
+       "timestamp": 1796633425779,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "General",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "thinking"
        }
       },
       {
-       "id": "rlog-4a95de56a87a-1796591723236",
-       "timestamp": 1796591723236,
+       "id": "rlog-49bf9173d9f8-1796633428227",
+       "timestamp": 1796633428227,
        "scope": "session",
        "namespace": "agent",
        "severity": "info",
        "title": "General profile turn",
-       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-79673e331a28-1796591722806.json#sha256:cb02a50568a21aac476c12",
-       "sessionId": "sess_a64dd6854200",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-a6179dd09171-1796633427718.json#sha256:542c0e787a84c1e4b0890e",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
@@ -365,48 +365,48 @@
        }
       },
       {
-       "id": "rlog-22445413b557-1796591723236",
-       "timestamp": 1796591723236,
+       "id": "rlog-4d35b8359f89-1796633428227",
+       "timestamp": 1796633428227,
        "scope": "app",
        "namespace": "agent",
        "severity": "success",
        "title": "General",
        "summary": "Status changed to complete.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "complete"
        }
       },
       {
-       "id": "rlog-f9d056647530-1796591748551",
-       "timestamp": 1796591748551,
+       "id": "rlog-4da9ae33f1c8-1796633452907",
+       "timestamp": 1796633452907,
        "scope": "app",
        "namespace": "agent",
        "severity": "info",
        "title": "General",
        "summary": "Status changed to thinking.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "thinking"
        }
       },
       {
-       "id": "rlog-453ae48ebfa0-1796591748953",
-       "timestamp": 1796591748953,
+       "id": "rlog-2b914cdf95be-1796633453410",
+       "timestamp": 1796633453410,
        "scope": "session",
        "namespace": "agent",
        "severity": "info",
        "title": "General profile turn",
        "summary": "视觉报告已经写好，可以从结果卡打开。",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
@@ -416,19 +416,19 @@
        }
       },
       {
-       "id": "rlog-f09a324913fc-1796591748953",
-       "timestamp": 1796591748953,
+       "id": "rlog-d33a7613cadc-1796633453410",
+       "timestamp": 1796633453410,
        "scope": "app",
        "namespace": "agent",
        "severity": "success",
        "title": "General",
        "summary": "Status changed to complete.",
-       "sessionId": "sess_a64dd6854200",
+       "sessionId": "sess_49eb450ee74b",
        "projectId": null,
        "runId": null,
        "raw": {
         "agentId": "general",
-        "sessionId": "sess_a64dd6854200",
+        "sessionId": "sess_49eb450ee74b",
         "status": "complete"
        }
       }
@@ -485,10 +485,10 @@
   ],
   "settings:getEffectiveCatalog": [
    {
-    "ref": "352991401d466bec82f5caa6"
+    "ref": "d5bc38af7722daff20950cf9"
    },
    {
-    "ref": "e4d1776ab329f40dbf90dcd6"
+    "ref": "8cad71537e814d26feee8e4b"
    }
   ],
   "project:list": [
@@ -497,7 +497,7 @@
     "result": {
      "projects": [
       {
-       "projectId": "proj_d9f17daf2139",
+       "projectId": "proj_477084dcb944",
        "name": "visual-diff-project",
        "rootPath": "/visual-diff/visual-diff-project",
        "slug": "visual-diff-project",
@@ -505,10 +505,10 @@
        "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
        "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
        "inputs": [],
-       "inputsUpdatedAt": 1796591763695,
-       "createdAt": 1796591692944,
-       "updatedAt": 1796591749005,
-       "lastSessionId": "sess_a64dd6854200"
+       "inputsUpdatedAt": 1796633467964,
+       "createdAt": 1796633397000,
+       "updatedAt": 1796633453441,
+       "lastSessionId": "sess_49eb450ee74b"
       }
      ]
     }
@@ -516,10 +516,10 @@
   ],
   "project:select": [
    {
-    "argsKey": "[\"proj_d9f17daf2139\"]",
+    "argsKey": "[\"proj_477084dcb944\"]",
     "result": {
      "project": {
-      "projectId": "proj_d9f17daf2139",
+      "projectId": "proj_477084dcb944",
       "name": "visual-diff-project",
       "rootPath": "/visual-diff/visual-diff-project",
       "slug": "visual-diff-project",
@@ -527,21 +527,21 @@
       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
       "inputs": [],
-      "inputsUpdatedAt": 1796591763695,
-      "createdAt": 1796591692944,
-      "updatedAt": 1796591749005,
-      "lastSessionId": "sess_a64dd6854200"
+      "inputsUpdatedAt": 1796633467964,
+      "createdAt": 1796633397000,
+      "updatedAt": 1796633453441,
+      "lastSessionId": "sess_49eb450ee74b"
      },
      "currentSession": {
       "record": {
-       "sessionId": "sess_a64dd6854200",
-       "projectId": "proj_d9f17daf2139",
+       "sessionId": "sess_49eb450ee74b",
+       "projectId": "proj_477084dcb944",
        "title": "qa:report 对比这一帧改动前后的画面。",
-       "goal": "为[这一帧改动前后的画面](session://investigation/records/invart-79673e331a28-1796591722806.json#sha256:cb02a50568a21aac476c12452d6abf7bd46e90cd8b079b682493fae9bb351b10)生成视觉报告。",
-       "sessionPath": "/visual-diff/state/sessions/proj_d9f17daf2139/sess_a64dd6854200",
-       "createdAt": 1796591721234,
-       "updatedAt": 1796591749005,
-       "lastRunId": "run_77a5cde0eccf862e",
+       "goal": "为[这一帧改动前后的画面](session://investigation/records/invart-a6179dd09171-1796633427718.json#sha256:542c0e787a84c1e4b0890eb44ae97a035abc3a7fe0e3efe45bb6592080429aa2)生成视觉报告。",
+       "sessionPath": "/visual-diff/state/sessions/proj_477084dcb944/sess_49eb450ee74b",
+       "createdAt": 1796633425653,
+       "updatedAt": 1796633453441,
+       "lastRunId": "run_17a64b558ae5f3f6",
        "turnControls": {
         "reasoningLevel": "off",
         "maxContextMode": false,
@@ -550,21 +550,21 @@
        "agentId": "general"
       },
       "revision": {
-       "epoch": "6b300a33-55c3-4984-b5cc-62b3b6945311",
+       "epoch": "9e2e7bda-21b8-4bcf-a3ce-b8acad96a772",
        "n": 12
       }
      },
      "currentRun": {
-      "runId": "run_77a5cde0eccf862e",
-      "turnId": "turn-0fdbbc6b-9fee-466b-9fea-d32d534f16ac",
-      "projectId": "proj_d9f17daf2139",
-      "sessionId": "sess_a64dd6854200",
-      "caseId": "sess_a64dd6854200",
+      "runId": "run_17a64b558ae5f3f6",
+      "turnId": "turn-cbbec094-1740-4839-b333-a5540422c224",
+      "projectId": "proj_477084dcb944",
+      "sessionId": "sess_49eb450ee74b",
+      "caseId": "sess_49eb450ee74b",
       "profileId": "general",
-      "goal": "为[这一帧改动前后的画面](session://investigation/records/invart-79673e331a28-1796591722806.json#sha256:cb02a50568a21aac476c12452d6abf7bd46e90cd8b079b682493fae9bb351b10)生成视觉报告。",
+      "goal": "为[这一帧改动前后的画面](session://investigation/records/invart-a6179dd09171-1796633427718.json#sha256:542c0e787a84c1e4b0890eb44ae97a035abc3a7fe0e3efe45bb6592080429aa2)生成视觉报告。",
       "captures": [],
-      "startedAt": 1796591748522,
-      "finishedAt": 1796591748995,
+      "startedAt": 1796633452824,
+      "finishedAt": 1796633453436,
       "status": "completed",
       "backend": "local",
       "kind": "conversation"
@@ -574,19 +574,19 @@
   ],
   "session:list": [
    {
-    "argsKey": "[\"proj_d9f17daf2139\"]",
+    "argsKey": "[\"proj_477084dcb944\"]",
     "result": {
      "sessions": [
       {
        "record": {
-        "sessionId": "sess_a64dd6854200",
-        "projectId": "proj_d9f17daf2139",
+        "sessionId": "sess_49eb450ee74b",
+        "projectId": "proj_477084dcb944",
         "title": "qa:report 对比这一帧改动前后的画面。",
-        "goal": "为[这一帧改动前后的画面](session://investigation/records/invart-79673e331a28-1796591722806.json#sha256:cb02a50568a21aac476c12452d6abf7bd46e90cd8b079b682493fae9bb351b10)生成视觉报告。",
-        "sessionPath": "/visual-diff/state/sessions/proj_d9f17daf2139/sess_a64dd6854200",
-        "createdAt": 1796591721234,
-        "updatedAt": 1796591749005,
-        "lastRunId": "run_77a5cde0eccf862e",
+        "goal": "为[这一帧改动前后的画面](session://investigation/records/invart-a6179dd09171-1796633427718.json#sha256:542c0e787a84c1e4b0890eb44ae97a035abc3a7fe0e3efe45bb6592080429aa2)生成视觉报告。",
+        "sessionPath": "/visual-diff/state/sessions/proj_477084dcb944/sess_49eb450ee74b",
+        "createdAt": 1796633425653,
+        "updatedAt": 1796633453441,
+        "lastRunId": "run_17a64b558ae5f3f6",
         "turnControls": {
          "reasoningLevel": "off",
          "maxContextMode": false,
@@ -595,7 +595,7 @@
         "agentId": "general"
        },
        "revision": {
-        "epoch": "6b300a33-55c3-4984-b5cc-62b3b6945311",
+        "epoch": "9e2e7bda-21b8-4bcf-a3ce-b8acad96a772",
         "n": 12
        }
       }
@@ -605,15 +605,15 @@
   ],
   "session:open": [
    {
-    "ref": "6ebea0aa9dc9fd0f2dfa976b"
+    "ref": "f7ce71971d877f0d5d72d6d2"
    }
   ],
   "capture:getReplayState": [
    {
-    "argsKey": "[{\"projectId\":\"proj_d9f17daf2139\",\"sessionId\":\"sess_a64dd6854200\"}]",
+    "argsKey": "[{\"projectId\":\"proj_477084dcb944\",\"sessionId\":\"sess_49eb450ee74b\"}]",
     "result": {
-     "projectId": "proj_d9f17daf2139",
-     "sessionId": "sess_a64dd6854200",
+     "projectId": "proj_477084dcb944",
+     "sessionId": "sess_49eb450ee74b",
      "generation": 0,
      "revision": 5,
      "operationId": null,
@@ -653,120 +653,126 @@
    {
     "argsKey": "[]",
     "result": {
-     "caseId": "sess_a64dd6854200",
-     "runId": "run_77a5cde0eccf862e",
-     "sessionId": "sess_a64dd6854200",
+     "caseId": "sess_49eb450ee74b",
+     "runId": "run_17a64b558ae5f3f6",
+     "sessionId": "sess_49eb450ee74b",
      "blockers": [],
      "reasoningSummaries": [],
-     "lastUpdated": "2026-12-06T21:16:06.341Z"
+     "lastUpdated": "2026-12-07T08:51:10.624Z"
     }
    }
   ],
   "workflow:getRunUsage": [
    {
-    "argsKey": "[{\"sessionId\":\"sess_a64dd6854200\"}]",
+    "argsKey": "[{\"sessionId\":\"sess_49eb450ee74b\"}]",
     "result": {
      "usage": {
-      "runId": "run_77a5cde0eccf862e",
+      "runId": "run_17a64b558ae5f3f6",
       "providerId": "ollama",
       "modelId": "qa-vision:12b",
-      "inputTokens": 2400,
+      "inputTokens": 38984,
       "outputTokens": 160,
-      "totalTokens": 2560,
+      "totalTokens": 39144,
       "promptBudgetTokens": 131072,
       "contextWindowTokens": 131072,
       "maxOutputTokens": 131072,
       "compactionThresholdTokens": 104857,
-      "usagePercent": 1,
-      "occupiedTokens": 1200,
+      "usagePercent": 15,
+      "occupiedTokens": 19819,
       "breakdown": [
        {
-        "id": "system_prompt",
-        "tokens": 129
-       },
-       {
-        "id": "skills",
-        "tokens": 107
-       },
-       {
-        "id": "system_tools",
-        "tokens": 671,
+        "id": "tools",
+        "tokens": 9395,
         "count": 35
        },
        {
-        "id": "summarized_conversation",
-        "tokens": 0
-       },
-       {
         "id": "conversation",
-        "tokens": 292,
-        "count": 12
+        "tokens": 4901,
+        "count": 2
        },
        {
-        "id": "builtin_tools_deferred",
-        "tokens": 4646,
+        "id": "skills",
+        "tokens": 2469,
+        "count": 33
+       },
+       {
+        "id": "runtime_context",
+        "tokens": 1554,
+        "count": 6
+       },
+       {
+        "id": "system_prompt",
+        "tokens": 1500,
+        "count": 6
+       },
+       {
+        "id": "deferred_tools",
+        "tokens": 4647,
         "count": 21
        },
        {
         "id": "free",
-        "tokens": 129872
+        "tokens": 111253
        }
       ],
-      "snapshotAt": 1796591748946
+      "snapshotAt": 1796633453402
      },
      "stale": false
     }
    },
    {
-    "argsKey": "[{\"runId\":\"run_77a5cde0eccf862e\",\"sessionId\":\"sess_a64dd6854200\"}]",
+    "argsKey": "[{\"runId\":\"run_17a64b558ae5f3f6\",\"sessionId\":\"sess_49eb450ee74b\"}]",
     "result": {
      "usage": {
-      "runId": "run_77a5cde0eccf862e",
+      "runId": "run_17a64b558ae5f3f6",
       "providerId": "ollama",
       "modelId": "qa-vision:12b",
-      "inputTokens": 2400,
+      "inputTokens": 38984,
       "outputTokens": 160,
-      "totalTokens": 2560,
+      "totalTokens": 39144,
       "promptBudgetTokens": 131072,
       "contextWindowTokens": 131072,
       "maxOutputTokens": 131072,
       "compactionThresholdTokens": 104857,
-      "usagePercent": 1,
-      "occupiedTokens": 1200,
+      "usagePercent": 15,
+      "occupiedTokens": 19819,
       "breakdown": [
        {
-        "id": "system_prompt",
-        "tokens": 129
-       },
-       {
-        "id": "skills",
-        "tokens": 107
-       },
-       {
-        "id": "system_tools",
-        "tokens": 671,
+        "id": "tools",
+        "tokens": 9395,
         "count": 35
        },
        {
-        "id": "summarized_conversation",
-        "tokens": 0
-       },
-       {
         "id": "conversation",
-        "tokens": 292,
-        "count": 12
+        "tokens": 4901,
+        "count": 2
        },
        {
-        "id": "builtin_tools_deferred",
-        "tokens": 4646,
+        "id": "skills",
+        "tokens": 2469,
+        "count": 33
+       },
+       {
+        "id": "runtime_context",
+        "tokens": 1554,
+        "count": 6
+       },
+       {
+        "id": "system_prompt",
+        "tokens": 1500,
+        "count": 6
+       },
+       {
+        "id": "deferred_tools",
+        "tokens": 4647,
         "count": 21
        },
        {
         "id": "free",
-        "tokens": 129872
+        "tokens": 111253
        }
       ],
-      "snapshotAt": 1796591748946
+      "snapshotAt": 1796633453402
      },
      "stale": false
     }
@@ -774,74 +780,74 @@
   ],
   "capture:getOpenedState": [
    {
-    "argsKey": "[{\"projectId\":\"proj_d9f17daf2139\",\"sessionId\":\"sess_a64dd6854200\"}]",
+    "argsKey": "[{\"projectId\":\"proj_477084dcb944\",\"sessionId\":\"sess_49eb450ee74b\"}]",
     "result": null
    }
   ],
   "context:get": [
    {
-    "argsKey": "[{\"projectId\":\"proj_d9f17daf2139\",\"sessionId\":\"sess_a64dd6854200\"}]",
+    "argsKey": "[{\"projectId\":\"proj_477084dcb944\",\"sessionId\":\"sess_49eb450ee74b\"}]",
     "result": null
    }
   ],
   "trace:getProjection": [
    {
-    "argsKey": "[\"sess_a64dd6854200\"]",
+    "argsKey": "[\"sess_49eb450ee74b\"]",
     "result": {
      "presentation": {
-      "projectId": "proj_d9f17daf2139",
-      "sessionId": "sess_a64dd6854200",
+      "projectId": "proj_477084dcb944",
+      "sessionId": "sess_49eb450ee74b",
       "rightPanel": {
        "tasks": [],
        "artifacts": {
         "rows": [
          {
-          "artifactId": "invart-16c45759f869-1796591748754",
+          "artifactId": "invart-05478b76a32b-1796633453183",
           "kind": "visual_report",
           "recordType": "VisualReport",
           "status": "ready",
           "mission": "analyzer",
           "title": "这一帧改动前后的画面",
-          "createdAt": "2026-12-06T21:15:48.756Z",
-          "contentHash": "sha256:53ac15c143e5fae4620c03232181de914cb1416a826867b2c5551a8474ac68c0",
-          "contentHashShort": "sha256:53ac15c143e5",
+          "createdAt": "2026-12-07T08:50:53.186Z",
+          "contentHash": "sha256:61da69e8fb99f745481e97e16064458fe4cfaac9ad8a98e459121454db148d18",
+          "contentHashShort": "sha256:61da69e8fb99",
           "sourceRefCount": 1,
           "degraded": false
          },
          {
-          "artifactId": "invart-79673e331a28-1796591722806",
+          "artifactId": "invart-a6179dd09171-1796633427718",
           "kind": "report",
           "recordType": "InvestigationReport",
           "status": "ready",
           "mission": "analyzer",
           "title": "这一帧改动前后的画面",
-          "createdAt": "2026-12-06T21:15:22.811Z",
-          "contentHash": "sha256:cb02a50568a21aac476c12452d6abf7bd46e90cd8b079b682493fae9bb351b10",
-          "contentHashShort": "sha256:cb02a50568a2",
+          "createdAt": "2026-12-07T08:50:27.732Z",
+          "contentHash": "sha256:542c0e787a84c1e4b0890eb44ae97a035abc3a7fe0e3efe45bb6592080429aa2",
+          "contentHashShort": "sha256:542c0e787a84",
           "sourceRefCount": 2,
           "degraded": false
          },
          {
-          "artifactId": "invart-2ef1aa98c7bb-1796591722626",
+          "artifactId": "invart-5508765a63d8-1796633427497",
           "kind": "experiment",
           "recordType": "ExperimentRecord",
           "status": "draft",
           "mission": "analyzer",
           "title": "替换像素着色器前后",
-          "createdAt": "2026-12-06T21:15:22.627Z",
+          "createdAt": "2026-12-07T08:50:27.499Z",
           "contentHash": "sha256:60831bdadc4c404f80ed01a2cafaa37f7389c2e58558515aa762c16d58781207",
           "contentHashShort": "sha256:60831bdadc4c",
           "sourceRefCount": 0,
           "degraded": false
          },
          {
-          "artifactId": "invart-91181a6a0a29-1796591722450",
+          "artifactId": "invart-f86b4dd60c10-1796633427241",
           "kind": "claim",
           "recordType": "ClaimRecord",
           "status": "ready",
           "mission": "analyzer",
           "title": "改动后画面整体变亮",
-          "createdAt": "2026-12-06T21:15:22.451Z",
+          "createdAt": "2026-12-07T08:50:27.243Z",
           "contentHash": "sha256:682fd1cacd0e0a88a8a867fdebef7b1a1f9877befd54386f1311b8d7e1121d2d",
           "contentHashShort": "sha256:682fd1cacd0e",
           "sourceRefCount": 1,
@@ -849,15 +855,15 @@
           "degraded": false
          },
          {
-          "artifactId": "invart-07ed38ae6b8d-1796591722284",
+          "artifactId": "invart-4cff792dbb8a-1796633426998",
           "kind": "evidence",
           "recordType": "EvidenceRecord",
           "status": "ready",
           "mission": "analyzer",
           "title": "改动前后两张画面",
-          "createdAt": "2026-12-06T21:15:22.285Z",
-          "contentHash": "sha256:9176940df6c500f738ac9b64f9f064bb0d6b88924e2edd7448b002d1819920a2",
-          "contentHashShort": "sha256:9176940df6c5",
+          "createdAt": "2026-12-07T08:50:27.000Z",
+          "contentHash": "sha256:85c1e010c382a3ff73a454cd5dd33bf7daa416f0cb24a4059d9d840a1407657e",
+          "contentHashShort": "sha256:85c1e010c382",
           "sourceRefCount": 1,
           "worldStateId": "ws-qa",
           "degraded": false
@@ -872,11 +878,11 @@
        },
        "context": {
         "task": {
-         "projectId": "proj_d9f17daf2139",
+         "projectId": "proj_477084dcb944",
          "projectName": "visual-diff-project",
-         "sessionId": "sess_a64dd6854200",
+         "sessionId": "sess_49eb450ee74b",
          "sessionTitle": "qa:report 对比这一帧改动前后的画面。",
-         "workingDirectory": "/visual-diff/state/sessions/proj_d9f17daf2139/sess_a64dd6854200",
+         "workingDirectory": "/visual-diff/state/sessions/proj_477084dcb944/sess_49eb450ee74b",
          "configurationPhase": "next_turn",
          "agentProfile": "General",
          "resources": [
@@ -889,9 +895,9 @@
            "path": "/visual-diff-repo/resources/agent-runtime/skills/execution-orchestrator/SKILL.md"
           },
           {
-           "id": "file:session:/tool-outputs/ollama-call-1796591721569-1.json",
+           "id": "file:session:/tool-outputs/ollama-call-1796633426161-1.json",
            "kind": "file",
-           "label": "ollama-call-1796591721569-1.json",
+           "label": "ollama-call-1796633426161-1.json",
            "summary": "tool-outputs",
            "state": "used"
           },
@@ -903,9 +909,9 @@
            "state": "used"
           },
           {
-           "id": "file:session:/tool-outputs/ollama-call-1796591721569-2.json",
+           "id": "file:session:/tool-outputs/ollama-call-1796633426162-2.json",
            "kind": "file",
-           "label": "ollama-call-1796591721569-2.json",
+           "label": "ollama-call-1796633426162-2.json",
            "summary": "tool-outputs",
            "state": "used"
           },
@@ -926,14 +932,14 @@
         }
        }
       },
-      "updatedAt": "2026-12-06T21:16:06.341Z"
+      "updatedAt": "2026-12-07T08:51:10.625Z"
      }
     }
    }
   ],
   "project:inputs:list": [
    {
-    "argsKey": "[\"proj_d9f17daf2139\"]",
+    "argsKey": "[\"proj_477084dcb944\"]",
     "result": {
      "inputs": []
     }
@@ -941,21 +947,21 @@
   ],
   "investigation:read": [
    {
-    "ref": "cf257c4b595f04db88cf589a"
+    "ref": "ad2919bc604b3a5cab427794"
    },
    {
-    "ref": "cf257c4b595f04db88cf589a"
+    "ref": "ad2919bc604b3a5cab427794"
    },
    {
-    "ref": "cf257c4b595f04db88cf589a"
+    "ref": "ad2919bc604b3a5cab427794"
    }
   ],
   "conversation:resolveMedia": [
    {
-    "ref": "c057cc6a8c89f86fbf313f29"
+    "ref": "da4984fc4f5008d75efde867"
    },
    {
-    "ref": "a7ee6b9af40e843cee8c3cec"
+    "ref": "4decb837c53dd97af340495e"
    }
   ]
  }

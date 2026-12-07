@@ -48,7 +48,6 @@ export function buildCompactionPromptPlan(transcript: string): PromptPlan {
       tokenEstimate: charsToTokens(system.length),
       volatileSegmentIds: [],
     },
-    metrics: { systemPrompt: system.length, scopedInstructions: 0, skills: 0 },
     diagnostics: [],
   };
 }

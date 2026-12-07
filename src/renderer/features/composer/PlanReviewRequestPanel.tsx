@@ -90,18 +90,27 @@ export const PlanReviewRequestPanel: React.FC<{
 
   return (
     <section className="composer-plan-review" data-testid="plan-review-request-panel" aria-busy={isSubmitting}>
+      {/* The question on the left; the model the plan will run on and the stop on the right, one line between them. */}
       <div className="composer-plan-review__header">
         <h2 className="composer-plan-review__title">{t('chat.planReviewImplement')}</h2>
-        <IconButton
-          className="composer-plan-review__stop"
-          size="sm"
-          label={t('chat.planReviewStop')}
-          data-tooltip={t('chat.planReviewStop')}
-          disabled={isSubmitting}
-          onClick={() => void stop()}
-        >
-          <Icon name="stop" size={16} />
-        </IconButton>
+        <div className="composer-plan-review__header-actions">
+          <ComposerModelEffortControl
+            agentId={agentId}
+            currentSession={currentSession}
+            disabled={isSubmitting}
+            onSaveStateChange={setModelSave}
+          />
+          <IconButton
+            className="composer-plan-review__stop"
+            size="sm"
+            label={t('chat.planReviewStop')}
+            data-tooltip={t('chat.planReviewStop')}
+            disabled={isSubmitting}
+            onClick={() => void stop()}
+          >
+            <Icon name="stop" size={16} />
+          </IconButton>
+        </div>
       </div>
       <div className="composer-plan-review__body">
         {request.planReview.verificationTarget === 'observed_evidence' &&
@@ -174,14 +183,6 @@ export const PlanReviewRequestPanel: React.FC<{
             {t('composer.effort.capabilityUnconfigured')}
           </p>
         )}
-      </div>
-      <div className="composer-plan-review__footer">
-        <ComposerModelEffortControl
-          agentId={agentId}
-          currentSession={currentSession}
-          disabled={isSubmitting}
-          onSaveStateChange={setModelSave}
-        />
       </div>
     </section>
   );

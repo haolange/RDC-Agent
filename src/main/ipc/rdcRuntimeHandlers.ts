@@ -4,7 +4,6 @@ import { AppError } from '@shared/errors/appError';
 import { confirmMcpTrust, confirmResourceTrust } from '../window/trustConfirmation';
 import { nativeMessage } from '../window/nativeI18n';
 import { hookEngine } from '../hooks/HookEngine';
-import { requestSnapshotStore } from '../agent-runtime/prompt';
 import { samePath } from '../platform/paths';
 import { appPathService } from '../runtime/AppPathService';
 import { SCOPED_IMPORT_EXTENSIONS, scopedRuntimeService } from '../settings/agent-manifests/ScopedRuntimeService';
@@ -13,8 +12,6 @@ import { projectWorkspaceStore } from '../sessions/store/sessionStores';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import {
   RdcRuntimeDeleteArgsSchema,
-  RdcRuntimeGetSnapshotArgsSchema,
-  RdcRuntimeListSnapshotsArgsSchema,
   RdcRuntimeOverviewArgsSchema,
   RdcRuntimeRevealArgsSchema,
   RdcRuntimeRevokeHookArgsSchema,
@@ -65,7 +62,6 @@ export function registerRdcRuntimeHandlers(): void {
   const channels: IpcChannelTable = {
     ...scopedResourceChannels(),
     ...resourceTrustChannels(),
-    ...resourceSnapshotChannels(),
   };
   for (const [channel, handler] of Object.entries(channels)) ipcMain.handle(channel, handler);
 }
@@ -208,27 +204,6 @@ function resourceTrustChannels(): IpcChannelTable {
         payload: { test: true, hookId, overviewHash: overview.resources.length },
       };
       return hookId ? hookEngine.test(hookId, context) : hookEngine.trigger(hookEvent as HookEvent, context);
-    },
-  };
-}
-
-/** Saved resource snapshots. */
-function resourceSnapshotChannels(): IpcChannelTable {
-  return {
-    'rdc-runtime:listSnapshots': (_event, ...rawArgs: unknown[]) => {
-      const [sessionId, turnId] = parseIpcArgs(RdcRuntimeListSnapshotsArgsSchema, rawArgs, {
-        label: 'rdc-runtime:listSnapshots',
-        maxBytes: 4 * 1024,
-        padTo: 2,
-      });
-      return requestSnapshotStore.list(sessionId, turnId);
-    },
-    'rdc-runtime:getSnapshot': (_event, ...rawArgs: unknown[]) => {
-      const [sessionId, turnId, snapshotId] = parseIpcArgs(RdcRuntimeGetSnapshotArgsSchema, rawArgs, {
-        label: 'rdc-runtime:getSnapshot',
-        maxBytes: 4 * 1024,
-      });
-      return requestSnapshotStore.get(sessionId, turnId, snapshotId);
     },
   };
 }

@@ -1,3 +1,4 @@
+import { readableToolName } from '../agent/mcpToolNames';
 import type { ContextUsageBreakdownEntry, ContextUsageBreakdownId } from '@shared/types/session';
 import type {
   UsageAgentRow,
@@ -7,7 +8,7 @@ import type {
   UsageTurnView,
 } from '@shared/types/usageReport';
 
-const NON_OCCUPYING_BREAKDOWN_IDS = new Set<ContextUsageBreakdownId>(['mcp_tools_deferred', 'builtin_tools_deferred']);
+const NON_OCCUPYING_BREAKDOWN_IDS = new Set<ContextUsageBreakdownId>(['deferred_tools']);
 
 /**
  * A request's estimated context by category, scaled so the occupying categories sum to the tokens the provider
@@ -56,8 +57,9 @@ function callView(line: UsageLedgerLine): UsageCallView {
     ...(line.cacheHitTokens !== undefined ? { cacheHitTokens: line.cacheHitTokens } : {}),
     ...(line.cacheMissTokens !== undefined ? { cacheMissTokens: line.cacheMissTokens } : {}),
     ...(line.cost ? { cost: line.cost.total } : {}),
-    tools: line.tools,
+    tools: line.tools.map(readableToolName),
     occupancy: line.promptBudgetTokens ? Math.min(1, line.inputTokens / line.promptBudgetTokens) : null,
+    request: line.request ? { scopeId: line.scopeId, ...line.request } : null,
     ...(line.tokensBefore !== undefined ? { tokensBefore: line.tokensBefore } : {}),
     ...(line.tokensAfter !== undefined ? { tokensAfter: line.tokensAfter } : {}),
   };

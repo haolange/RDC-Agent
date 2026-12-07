@@ -114,7 +114,6 @@ describe('DelegationCapsule', () => {
         tokenEstimate: 0,
         volatileSegmentIds: ['runtime:facts'],
       },
-      metrics: { systemPrompt: 5, scopedInstructions: 0, skills: 0 },
       diagnostics: [],
     };
     const next = applyDelegationCapsuleToPromptPlan(base, compileDelegationCapsule(validCapsule()));

@@ -103,13 +103,28 @@ MCP 由 scoped `.mcp.json` 与 exact effective Agent profile 决定；pool 按 `
 
 Composer 的 context usage 环与弹窗由 `RunContextUsageSummary` 驱动：占用率分母是 `promptBudgetTokens`（可执行 prompt 上限，不再扣模型输出上限），完整窗口写入 `contextWindowTokens`，输出上限写入 `maxOutputTokens`，压缩线写入 `compactionThresholdTokens`。窗口占用率与本 run In/Out 来自 provider 上报的真实 usage。切换 agent model 或 1M/Max tier 后、下一次发送前，renderer 用当前 `EffectiveModel` 的 `contextBudgetTokens` 对 `lastKnownUsage.occupiedTokens` 做纯派生预览（百分比带 `~`），不写 store、不发 IPC、不写用量账本；发送后由 prepared 与 `workflow:runUsageChanged` 的真实 usage 接管。
 
-Cache 统计范围是当前 Agent Run：`cacheSavedTokens` 为累计 hit，命中率为 `hit / (hit + miss)`（分母为 0 时缺省）。归一化在 provider usage 出口完成：优先原生 `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens`，否则 `hit = cacheRead`、`miss = max(input − hit, 0)`；无原生且无 cacheRead 时不产出 hit/miss，缺遥测时 UI 不伪造 0。分类 breakdown（system_prompt、memory_files、skills、system_tools、mcp_tools、mcp_tools_deferred、builtin_tools_deferred、subagent_definitions、summarized_conversation、conversation、free）为 chars/4 估算并按 provider `inputTokens` 缩放；`memory_files` 覆盖 RDC.md 指令链，两个 deferred 段只计未激活 schema 的估算量，不缩放、不占 free。
+Cache 统计范围是当前 Agent Run：`cacheSavedTokens` 为累计 hit，命中率为 `hit / (hit + miss)`（分母为 0 时缺省）。归一化在 provider usage 出口完成：优先原生 `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens`，否则 `hit = cacheRead`、`miss = max(input − hit, 0)`；无原生且无 cacheRead 时不产出 hit/miss，缺遥测时 UI 不伪造 0。分类 breakdown、用量账本与上下文报告共用一套分类：
+
+| id | 内容 |
+|---|---|
+| `system_prompt` | 核心约定与 Agent Profile 段，逐段 |
+| `instructions` | scoped 指令文件，逐来源文件 |
+| `skills` | 预载技能全文；技能目录按条目逐行拆 |
+| `runtime_context` | 运行时事实、工具能力、权限、执行限额与请求尾部说明 |
+| `tools` | 本次请求生效的内置工具定义 |
+| `mcp_tools` | 生效的 MCP 工具定义，按服务器分组 |
+| `subagents` | `subagent` 工具定义；可委派的 Agent 名只作说明，不虚构逐目标的 token |
+| `conversation` | 压缩摘要，之后逐轮的用户消息、回答、思考、工具调用与结果、图片 |
+| `deferred_tools` | 未激活的内置与 MCP 工具，只计 schema 估算量，不缩放、不占 free |
+| `free` | prompt 上限减去已用 |
+
+各项按实际请求窗口（请求快照里的 segments、tools 与 messages）由 `composeContext`（`src/main/agent-runtime/context/contextComposition.ts`）计量：有 tokenizer 时用它，否则 chars/4。图片按像素估算（`src/main/runtime/imageTokens.ts`）：每 32×32 像素块计 1 token，单张封顶 1536，读不出尺寸的按封顶计；provider 按分辨率或固定档位计费，与压缩后的字节数无关。请求快照脱敏图片时保留宽高，供回读时计量。Provider 报告了输入 tokens 时，占窗口的叶子按 `实报 / 估算和` 等比缩放，舍入余数给最大叶子，总和与实报严格相等。发送前估算、账本与上下文报告走同一函数，三者同源。
 
 `workflow:getRunUsage` 使用唯一对象参数 `{ sessionId, runId? }` 并校验 run/session ownership；`workflow:runUsageChanged` 是 `SessionScopedPayload<RunContextUsageSummary>`。active 与 background session 经同一 projection reducer，迟到事件按 session + turn/run identity 丢弃；terminal 不清空 `lastKnownUsage`。
 
-每次 provider 调用向根会话的 `<sessionDir>/usage-ledger.jsonl` 追加一行（`src/main/agent-runtime/context/usageLedger.ts`）：类别（本轮、子代理、压缩）、Agent、provider/model、In/Out 与缓存、费用、按 `inputTokens` 缩放好的分类 breakdown 与 prompt 上限、这次调用请求的工具，压缩另记压缩前后的 tokens。子代理与它的嵌套子代理记在派出它的根回合下（`usageLineage` 在子代理运行期间登记归属），后台子代理不属于任何回合；ephemeral 根不写账本。本 run 的 In/Out 与环只累计会话自身回合的调用。每行按严格 schema 读回、不带格式版本，坏行让读取以 `STORAGE_CORRUPT` 点名该文件失败并保留原件，不迁移。重启后的「上次实测」按 run 折叠会话自身回合的行，与在线累计同一算法。
+每次 provider 调用向根会话的 `<sessionDir>/usage-ledger.jsonl` 追加一行（`src/main/agent-runtime/context/usageLedger.ts`）：类别（本轮、子代理、压缩）、Agent、provider/model、In/Out 与缓存、费用、按 `inputTokens` 缩放好的分类 breakdown 与 prompt 上限、这次调用请求的工具、指向这次请求快照的 `request`（turn 与 requestId，压缩为 null），压缩另记压缩前后的 tokens。子代理与它的嵌套子代理记在派出它的根回合下（`usageLineage` 在子代理运行期间登记归属），后台子代理不属于任何回合；ephemeral 根不写账本。本 run 的 In/Out 与环只累计会话自身回合的调用。每行按严格 schema 读回、不带格式版本，坏行让读取以 `STORAGE_CORRUPT` 点名该文件失败并保留原件，不迁移。重启后的「上次实测」按 run 折叠会话自身回合的行，与在线累计同一算法。
 
-`workflow:getUsageReport({ sessionId })` 把账本折叠成逐轮报告：每轮的调用、峰值占用、最后一次自身请求的分类与 prompt 上限，后台任务另列，按 Agent 汇总与总计；会话不存在时返回 null。`runtime_context` 向会话自身的回合返回 `usage`（最新请求的分类、占用比例与本 run 合计），子代理与 ephemeral 为 null，聊天界面经 tool output 指针绑定它。
+`workflow:getUsageReport({ sessionId })` 把账本折叠成逐轮报告：每轮的调用（各带 `request`）、峰值占用、最后一次自身请求的分类与 prompt 上限，后台任务另列，按 Agent 汇总与总计；会话不存在时返回 null。`workflow:getContextComposition({ sessionId, request? })` 读一份请求快照与它的 completion，即时组装成逐项构成，不另外落盘；不给 `request` 时取根会话最近一次自身请求，子 scope 必须属于该根会话。叶子只带不超过 600 字符的预览，图片只带格式、宽高与字节数；`workflow:getContextNodeText` 按 64K 字符一页读某一项的全文。`runtime_context` 向会话自身的回合返回 `usage`（最新请求的分类、占用比例与本 run 合计），子代理与 ephemeral 为 null，聊天界面经 tool output 指针绑定它。
 
 ## Reasoning
 

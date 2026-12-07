@@ -24,3 +24,20 @@ export function decodeMcpNameSegment(encoded: string): string | null {
 export function buildMcpPrefixedName(serverId: string, toolName: string): string {
   return `mcp__${encodeMcpNameSegment(serverId)}__${encodeMcpNameSegment(toolName)}`;
 }
+
+/** Server and tool of an `mcp__<server>__<tool>` name; null unless both segments decode reversibly. */
+export function parseMcpPrefixedName(prefixedName: string): { serverId: string; toolName: string } | null {
+  if (!prefixedName.startsWith('mcp__')) return null;
+  const rest = prefixedName.slice('mcp__'.length);
+  const sepIdx = rest.indexOf('__');
+  if (sepIdx <= 0 || sepIdx === rest.length - 2) return null;
+  const serverId = decodeMcpNameSegment(rest.slice(0, sepIdx));
+  const toolName = decodeMcpNameSegment(rest.slice(sepIdx + 2));
+  return serverId !== null && toolName !== null ? { serverId, toolName } : null;
+}
+
+/** A tool name as a person reads it: an MCP tool as `server/tool`, any other name as it is. */
+export function readableToolName(name: string): string {
+  const parsed = parseMcpPrefixedName(name);
+  return parsed ? `${parsed.serverId}/${parsed.toolName}` : name;
+}

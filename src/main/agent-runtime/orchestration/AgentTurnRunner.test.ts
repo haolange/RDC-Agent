@@ -129,6 +129,7 @@ describe('AgentTurnRunner', () => {
         systemPrompt: 'system',
         streamOptions: { requestPlan: {} as RequestPlan },
         tools: [],
+        delegates: [],
         toolExecutor: {
           execute: async () => {
             throw new Error('unused');

@@ -745,6 +745,7 @@ async function buildProviderRequest(
       {
         role: 'user',
         content: [{ type: 'text', text: ephemeralInstruction }],
+        hostOrigin: 'request-tail',
         timestamp: Date.now(),
       },
     ];

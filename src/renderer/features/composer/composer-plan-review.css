@@ -100,10 +100,12 @@
   outline: 2px solid var(--token-border-focus);
   outline-offset: var(--focus-ring-offset);
 }
-.composer-plan-review__footer {
+.composer-plan-review__header-actions {
   display: flex;
   flex-shrink: 0;
-  min-height: var(--control-height-sm);
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 .composer-plan-review__stop .ui-icon {
   fill: currentColor;

@@ -1,6 +1,5 @@
 export const enUsageReport = {
-  'usageReport.title': 'Usage report',
-  'usageReport.close': 'Close usage report',
+  'usageReport.title': 'Turn by turn',
   'usageReport.loading': 'Reading usage…',
   'usageReport.empty': 'No model calls have been recorded in this session yet.',
   'usageReport.stat.tokens': 'Total tokens',
@@ -31,4 +30,5 @@ export const enUsageReport = {
   'usageReport.ask': 'Ask the agent to analyze',
   'usageReport.askPrompt':
     'Analyze where this session’s context and tokens went, turn by turn, and say what would reduce them. The usage report reads:\n{data}',
+  'usageReport.openCall': 'Open the context of call {index}',
 } as const;

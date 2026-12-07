@@ -16,6 +16,7 @@ export interface RequestEnvelopeInput {
   controls: Record<string, unknown>;
   reasoning: RequestEnvelopeSnapshot['reasoning'];
   cache: RequestEnvelopeSnapshot['cache'];
+  composition: RequestEnvelopeSnapshot['composition'];
 }
 
 export class RequestEnvelopeBuilder {
@@ -49,6 +50,7 @@ export class RequestEnvelopeBuilder {
       reasoning: input.reasoning,
       cache: input.cache,
       redactions,
+      composition: input.composition,
     };
   }
 }

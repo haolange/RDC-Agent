@@ -4,14 +4,22 @@ import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/ses
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
 import {
+  WorkflowGetContextCompositionArgsSchema,
+  WorkflowGetContextNodeTextArgsSchema,
   WorkflowGetRunUsageArgsSchema,
   WorkflowGetUsageReportArgsSchema,
   WorkflowResumeArgsSchema,
 } from './validation/ipcSchemas';
-import { readRunContextUsage, readUsageReport } from './runContextUsageBoundary';
+import {
+  readRunContextUsage,
+  readSessionContextComposition,
+  readSessionContextNodeText,
+  readUsageReport,
+} from './runContextUsageBoundary';
 import type { WorkflowState } from '@shared/types/workflow';
 import type { RunContextUsageReadResult } from '@shared/types/session';
 import type { UsageReport } from '@shared/types/usageReport';
+import type { ContextComposition, ContextNodeTextPage } from '@shared/types/contextComposition';
 import type { WorkbenchIpcContext } from './workbenchContext';
 
 function readWorkflowState(sessionId: string, runId: string | null): WorkflowState | null {
@@ -74,5 +82,21 @@ export function registerWorkflowHandlers(context: WorkbenchIpcContext): void {
       maxBytes: 1024,
     });
     return readUsageReport(request);
+  });
+
+  ipcMain.handle('workflow:getContextComposition', (_event, ...rawArgs: unknown[]): ContextComposition | null => {
+    const [request] = parseIpcArgs(WorkflowGetContextCompositionArgsSchema, rawArgs, {
+      label: 'workflow:getContextComposition',
+      maxBytes: 4 * 1024,
+    });
+    return readSessionContextComposition(request);
+  });
+
+  ipcMain.handle('workflow:getContextNodeText', (_event, ...rawArgs: unknown[]): ContextNodeTextPage | null => {
+    const [request] = parseIpcArgs(WorkflowGetContextNodeTextArgsSchema, rawArgs, {
+      label: 'workflow:getContextNodeText',
+      maxBytes: 8 * 1024,
+    });
+    return readSessionContextNodeText(request);
   });
 }
