@@ -24,6 +24,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:minimax-global:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://platform.minimax.io/docs/guides/text-generation.md ; https://platform.minimax.io/docs/faq/models.md",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "minimax-global"
+    },
+    {
       "id": "rdc-agent:minimax-global:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "RDC-Agent-Provider-Model-Catalog.md@2026-07-14",
@@ -221,35 +229,36 @@
         "modelId": "provider-docs:minimax-global:models-2026-09-22",
         "contextTiers": "provider-docs:minimax-global:models-2026-09-22",
         "defaultBudgetTokens": "provider-docs:minimax-global:models-2026-09-22",
-        "visionInput": "provider-docs:minimax-global:models-2026-09-22",
-        "structuredOutput": "provider-docs:minimax-global:models-2026-09-22"
+        "visionInput": "provider-docs:minimax-global:2026-12-07",
+        "structuredOutput": "provider-docs:minimax-global:models-2026-09-22",
+        "toolCalling": "provider-docs:minimax-global:2026-12-07"
       }
     },
     {
-      "modelId": "MiniMax-M2.7",
-      "label": "MiniMax-M2.7",
+      "modelId": "MiniMax-M4",
+      "label": "MiniMax-M4",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
           "label": "Default",
-          "maxPromptTokens": 204800,
+          "maxPromptTokens": 1000000,
           "activation": {
             "kind": "implicit"
           },
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 204800,
+      "defaultBudgetTokens": 256000,
       "toolCalling": {
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
+        "state": "supported"
       },
       "structuredOutput": {
-        "state": "supported"
+        "state": "unknown"
       },
       "selection": {
         "pickerVisibility": "primary"
@@ -286,82 +295,58 @@
       ],
       "controls": {
         "fast": {
-          "state": "selectable",
-          "defaultValue": false,
-          "entitlement": "granted",
-          "label": "Highspeed"
-        },
-        "maxContext": {
           "state": "unsupported",
           "fixedValue": false
         },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
         "reasoning": {
-          "kind": "always-on",
+          "kind": "unknown",
           "supportsOff": false,
           "levels": [],
-          "defaultSelection": "on",
-          "lockedSelection": "on",
+          "defaultSelection": "off",
+          "defaultState": "unknown",
           "wireProfile": {
-            "kind": "anthropic",
-            "on": "high",
-            "onMode": "enabled"
+            "kind": "none"
           }
         }
       },
-      "factSourceId": "opencode:minimax-global:571e7b8",
-      "executionBindings": [
-        {
-          "id": "fast:MiniMax-M2.7-highspeed",
-          "when": {
-            "fast": true
-          },
-          "actions": [
-            {
-              "kind": "model-switch",
-              "targetModelId": "MiniMax-M2.7-highspeed"
-            }
-          ],
-          "entitlement": "granted"
-        }
-      ],
+      "factSourceId": "provider-docs:minimax-global:2026-12-07",
       "fieldFactSourceIds": {
-        "route": "rdc-agent:minimax-global:0",
-        "routeOptions": "rdc-agent:minimax-global:0",
-        "controls": "rdc-agent:minimax-global:0",
-        "executionBindings": "rdc-agent:minimax-global:0"
+        "toolCalling": "provider-docs:minimax-global:2026-12-07",
+        "visionInput": "provider-docs:minimax-global:2026-12-07"
       }
     },
     {
-      "modelId": "MiniMax-M2.7-highspeed",
-      "label": "MiniMax-M2.7 Highspeed",
+      "modelId": "MiniMax-M3.1-Flash",
+      "label": "MiniMax-M3.1-Flash",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
           "label": "Default",
-          "maxPromptTokens": 204800,
+          "maxPromptTokens": 1000000,
           "activation": {
             "kind": "implicit"
           },
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 204800,
+      "defaultBudgetTokens": 256000,
       "toolCalling": {
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
-      },
-      "structuredOutput": {
         "state": "supported"
       },
+      "structuredOutput": {
+        "state": "unknown"
+      },
       "selection": {
-        "pickerVisibility": "internal",
-        "relatedPrimaryModelIds": [
-          "MiniMax-M2.7"
-        ]
+        "pickerVisibility": "primary"
       },
       "presencePolicy": "maintained",
       "route": {
@@ -399,28 +384,24 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
-          "kind": "always-on",
+          "kind": "unknown",
           "supportsOff": false,
           "levels": [],
-          "defaultSelection": "on",
-          "lockedSelection": "on",
+          "defaultSelection": "off",
+          "defaultState": "unknown",
           "wireProfile": {
-            "kind": "anthropic",
-            "on": "high",
-            "onMode": "enabled"
+            "kind": "none"
           }
         }
       },
-      "factSourceId": "opencode:minimax-global:571e7b8",
+      "factSourceId": "provider-docs:minimax-global:2026-12-07",
       "fieldFactSourceIds": {
-        "route": "rdc-agent:minimax-global:0",
-        "routeOptions": "rdc-agent:minimax-global:0",
-        "selection": "rdc-agent:minimax-global:0",
-        "controls": "rdc-agent:minimax-global:0"
+        "toolCalling": "provider-docs:minimax-global:2026-12-07",
+        "visionInput": "provider-docs:minimax-global:2026-12-07"
       }
     }
   ],
@@ -511,8 +492,13 @@
     }
   ],
   "recommendedModels": [
-    "MiniMax-M3",
-    "MiniMax-M2.7"
+    "MiniMax-M4",
+    "MiniMax-M3.1-Flash",
+    "MiniMax-M3"
   ],
-  "docsUrl": "https://platform.minimax.io/"
+  "docsUrl": "https://platform.minimax.io/",
+  "retiredModelIds": [
+    "minimax-m2.7",
+    "minimax-m2.7-highspeed"
+  ]
 }

@@ -23,6 +23,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:xai:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.grok.com/developers/models.md ; https://docs.grok.com/developers/models/grok-4.20-0309-reasoning.md",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "xai"
+    },
+    {
       "id": "provider-docs:xai:2026-11-24",
       "sourceKind": "provider-docs",
       "sourceRevision": "https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-4.6 ; https://docs.x.ai/developers/models/grok-4.5 ; https://docs.x.ai/developers/models/grok-4.3 ; https://docs.x.ai/developers/migration/may-15-retirement",
@@ -235,7 +243,9 @@
       "fieldFactSourceIds": {
         "controls": "provider-docs:xai:review-2026-09-22",
         "executionBindings": "provider-docs:xai:review-2026-09-22",
-        "cost": "provider-docs:xai:2026-11-24"
+        "cost": "provider-docs:xai:2026-11-24",
+        "toolCalling": "provider-docs:xai:2026-12-07",
+        "visionInput": "provider-docs:xai:2026-12-07"
       }
     },
     {
@@ -309,7 +319,9 @@
       "factSourceId": "rdc-agent:xai:0",
       "fieldFactSourceIds": {
         "defaultBudgetTokens": "provider-docs:xai:review-2026-09-22",
-        "cost": "provider-docs:xai:2026-11-24"
+        "cost": "provider-docs:xai:2026-11-24",
+        "toolCalling": "provider-docs:xai:2026-12-07",
+        "visionInput": "provider-docs:xai:2026-12-07"
       },
       "cost": {
         "input": 2,
@@ -393,7 +405,9 @@
         "defaultBudgetTokens": "provider-docs:xai:review-2026-09-22",
         "cost": "provider-docs:xai:2026-11-24",
         "aliases": "provider-docs:xai:2026-11-24",
-        "controls.reasoning": "provider-docs:xai:2026-11-24"
+        "controls.reasoning": "provider-docs:xai:2026-11-24",
+        "toolCalling": "provider-docs:xai:2026-12-07",
+        "visionInput": "provider-docs:xai:2026-12-07"
       },
       "cost": {
         "input": 2,
@@ -478,7 +492,9 @@
         "defaultBudgetTokens": "provider-docs:xai:review-2026-09-22",
         "cost": "provider-docs:xai:2026-11-24",
         "aliases": "provider-docs:xai:2026-11-24",
-        "controls.reasoning": "provider-docs:xai:2026-11-24"
+        "controls.reasoning": "provider-docs:xai:2026-11-24",
+        "toolCalling": "provider-docs:xai:2026-12-07",
+        "visionInput": "provider-docs:xai:2026-12-07"
       },
       "cost": {
         "input": 1.25,
@@ -487,27 +503,27 @@
       }
     },
     {
-      "modelId": "grok-build-0.1",
-      "label": "grok-build-0.1",
+      "modelId": "grok-4.20-0309-reasoning",
+      "label": "Grok 4.20 Reasoning",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
           "label": "Default",
-          "maxPromptTokens": 256000,
+          "maxPromptTokens": 1000000,
           "activation": {
             "kind": "implicit"
           },
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 256000,
+      "defaultBudgetTokens": 1000000,
       "toolCalling": {
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "supported"
@@ -527,17 +543,22 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
-          "kind": "toggle",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "on",
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "defaultSelection": "high",
           "wireProfile": {
             "kind": "openai-responses",
-            "on": "medium",
+            "on": "high",
             "levels": {
               "minimal": "minimal",
               "low": "low",
@@ -549,7 +570,159 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:xai:0"
+      "factSourceId": "provider-docs:xai:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:xai:2026-12-07",
+        "visionInput": "provider-docs:xai:2026-12-07"
+      }
+    },
+    {
+      "modelId": "grok-4.20-0309-non-reasoning",
+      "label": "Grok 4.20 Non-Reasoning",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1000000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted"
+        }
+      ],
+      "defaultBudgetTokens": 1000000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAIResponses",
+        "baseUrl": "https://api.x.ai/v1",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "defaultSelection": "high",
+          "wireProfile": {
+            "kind": "openai-responses",
+            "on": "high",
+            "levels": {
+              "minimal": "minimal",
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:xai:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:xai:2026-12-07",
+        "visionInput": "provider-docs:xai:2026-12-07"
+      }
+    },
+    {
+      "modelId": "grok-4.20-multi-agent-0309",
+      "label": "Grok 4.20 Multi-Agent",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1000000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted"
+        }
+      ],
+      "defaultBudgetTokens": 1000000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAIResponses",
+        "baseUrl": "https://api.x.ai/v1",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "defaultSelection": "high",
+          "wireProfile": {
+            "kind": "openai-responses",
+            "on": "high",
+            "levels": {
+              "minimal": "minimal",
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:xai:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:xai:2026-12-07",
+        "visionInput": "provider-docs:xai:2026-12-07"
+      }
     }
   ],
   "protocolOverrides": [],
@@ -557,8 +730,7 @@
     "grok-4.7",
     "grok-4.6",
     "grok-4.5",
-    "grok-4.3",
-    "grok-build-0.1"
+    "grok-4.3"
   ],
   "docsUrl": "https://docs.x.ai/",
   "retiredModelIds": [

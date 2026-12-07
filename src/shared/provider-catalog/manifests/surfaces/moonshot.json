@@ -24,6 +24,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:moonshot:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://platform.kimi.ai/docs/models",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "moonshot"
+    },
+    {
       "id": "provider-docs:moonshot:2026-11-24",
       "sourceKind": "provider-docs",
       "sourceRevision": "https://platform.kimi.com/docs/models ; https://platform.kimi.com/docs/pricing/chat ; https://platform.kimi.com/docs/guide/kimi-k3-quickstart ; https://platform.kimi.com/docs/guide/kimi-k3-1-pro-quickstart",
@@ -488,280 +496,6 @@
         "visionInput": "provider-docs:moonshot:2026-11-24",
         "controls.reasoning": "provider-docs:moonshot:2026-11-24"
       }
-    },
-    {
-      "modelId": "kimi-k2.7-code",
-      "label": "kimi-k2.7-code",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 262144,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "AnthropicMessages",
-        "baseUrl": "https://api.moonshot.cn/anthropic/v1",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "AnthropicMessages",
-          "route": {
-            "protocol": "AnthropicMessages",
-            "baseUrl": "https://api.moonshot.cn/anthropic/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "moonshot-ai",
-          "protocolOwner": "anthropic"
-        },
-        {
-          "id": "OpenAICompatibleChatCompletions",
-          "route": {
-            "protocol": "OpenAICompatibleChatCompletions",
-            "baseUrl": "https://api.moonshot.cn/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "moonshot-ai",
-          "protocolOwner": "openai"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "selectable",
-          "defaultValue": false,
-          "entitlement": "granted"
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "always-on",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "on",
-          "lockedSelection": "on",
-          "wireProfile": {
-            "kind": "moonshot-thinking",
-            "onMode": "enabled"
-          }
-        }
-      },
-      "executionBindings": [
-        {
-          "id": "fast:kimi-k2.7-code-highspeed",
-          "when": {
-            "fast": true
-          },
-          "actions": [
-            {
-              "kind": "model-switch",
-              "targetModelId": "kimi-k2.7-code-highspeed"
-            }
-          ],
-          "entitlement": "granted"
-        }
-      ],
-      "factSourceId": "rdc-agent:moonshot:0",
-      "fieldFactSourceIds": {
-        "presencePolicy": "provider-docs:moonshot:2026-11-24"
-      }
-    },
-    {
-      "modelId": "kimi-k2.7-code-highspeed",
-      "label": "kimi-k2.7-code-highspeed",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 262144,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "internal",
-        "relatedPrimaryModelIds": [
-          "kimi-k2.7-code"
-        ]
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "AnthropicMessages",
-        "baseUrl": "https://api.moonshot.cn/anthropic/v1",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "AnthropicMessages",
-          "route": {
-            "protocol": "AnthropicMessages",
-            "baseUrl": "https://api.moonshot.cn/anthropic/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "moonshot-ai",
-          "protocolOwner": "anthropic"
-        },
-        {
-          "id": "OpenAICompatibleChatCompletions",
-          "route": {
-            "protocol": "OpenAICompatibleChatCompletions",
-            "baseUrl": "https://api.moonshot.cn/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "moonshot-ai",
-          "protocolOwner": "openai"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "always-on",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "on",
-          "lockedSelection": "on",
-          "wireProfile": {
-            "kind": "moonshot-thinking",
-            "onMode": "enabled"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:moonshot:0",
-      "fieldFactSourceIds": {
-        "presencePolicy": "provider-docs:moonshot:2026-11-24"
-      }
-    },
-    {
-      "modelId": "kimi-k2.6",
-      "label": "kimi-k2.6",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 262144,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "AnthropicMessages",
-        "baseUrl": "https://api.moonshot.cn/anthropic/v1",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "AnthropicMessages",
-          "route": {
-            "protocol": "AnthropicMessages",
-            "baseUrl": "https://api.moonshot.cn/anthropic/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "moonshot-ai",
-          "protocolOwner": "anthropic"
-        },
-        {
-          "id": "OpenAICompatibleChatCompletions",
-          "route": {
-            "protocol": "OpenAICompatibleChatCompletions",
-            "baseUrl": "https://api.moonshot.cn/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "moonshot-ai",
-          "protocolOwner": "openai"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "toggle",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "on",
-          "wireProfile": {
-            "kind": "moonshot-thinking",
-            "onMode": "enabled",
-            "offMode": "disabled"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:moonshot:0",
-      "fieldFactSourceIds": {
-        "presencePolicy": "provider-docs:moonshot:2026-11-24"
-      }
     }
   ],
   "protocolOverrides": [
@@ -850,6 +584,9 @@
     "kimi-k2-thinking",
     "kimi-k2-thinking-turbo",
     "kimi-latest",
-    "kimi-thinking-preview"
+    "kimi-thinking-preview",
+    "kimi-k2.6",
+    "kimi-k2.7-code",
+    "kimi-k2.7-code-highspeed"
   ]
 }

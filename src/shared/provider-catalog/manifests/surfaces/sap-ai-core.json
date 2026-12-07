@@ -24,6 +24,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:sap-ai-core:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "sap-ai-core"
+    },
+    {
       "id": "rdc-agent:sap-ai-core:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "provider-registry-v4",
@@ -362,173 +370,6 @@
           "state": "fixed",
           "fixedValue": true,
           "tierId": "default"
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
-      "modelId": "anthropic--claude-3-sonnet",
-      "label": "Claude 3 Sonnet",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 4096,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 195904,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "lockedSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
-      "modelId": "anthropic--claude-4-sonnet",
-      "label": "Claude 4 Sonnet",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 64000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 136000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
         },
         "reasoning": {
           "kind": "unknown",
@@ -961,340 +802,6 @@
       "factSourceId": "rdc-agent:sap-ai-core:0"
     },
     {
-      "modelId": "anthropic--claude-3-haiku",
-      "label": "Claude 3 Haiku",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 4096,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 195904,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "lockedSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
-      "modelId": "anthropic--claude-4-opus",
-      "label": "Claude 4 Opus",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 32000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 168000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
-      "modelId": "anthropic--claude-4.5-sonnet",
-      "label": "Claude Sonnet 4.5",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 64000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 136000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
-      "modelId": "anthropic--claude-3.5-sonnet",
-      "label": "Claude 3.5 Sonnet",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 8192,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 191808,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "lockedSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
       "modelId": "anthropic--claude-4.6-opus",
       "label": "Claude Opus 4.6",
       "aliases": [],
@@ -1449,89 +956,6 @@
           "state": "fixed",
           "fixedValue": true,
           "tierId": "default"
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
-      "modelId": "anthropic--claude-3.7-sonnet",
-      "label": "Claude 3.7 Sonnet",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 64000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 136000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
         },
         "reasoning": {
           "kind": "unknown",
@@ -1883,90 +1307,6 @@
       "factSourceId": "rdc-agent:sap-ai-core:0"
     },
     {
-      "modelId": "anthropic--claude-3-opus",
-      "label": "Claude 3 Opus",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 4096,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 195904,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "none",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "off",
-          "lockedSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
       "modelId": "gpt-5-mini",
       "label": "GPT-5 Mini",
       "aliases": [],
@@ -2301,89 +1641,6 @@
       "factSourceId": "rdc-agent:sap-ai-core:0"
     },
     {
-      "modelId": "anthropic--claude-4.5-opus",
-      "label": "Claude Opus 4.5",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxTotalTokens": 200000,
-          "maxOutputTokens": 64000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 136000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "maintained",
-      "route": {
-        "protocol": "SapAiCoreOrchestration",
-        "baseUrl": "${AICORE_AI_API_URL}",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "SapAiCoreOrchestration",
-          "label": "SAP AI Core Orchestration",
-          "route": {
-            "protocol": "SapAiCoreOrchestration",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        },
-        {
-          "id": "SapAiCoreFoundationModels",
-          "label": "SAP AI Core Foundation Models",
-          "route": {
-            "protocol": "SapAiCoreFoundationModels",
-            "baseUrl": "${AICORE_AI_API_URL}",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "sap-ai-core",
-          "protocolOwner": "sap"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
-    },
-    {
       "modelId": "anthropic--claude-4.7-opus",
       "label": "Claude Opus 4.7",
       "aliases": [],
@@ -2557,32 +1814,34 @@
     "anthropic--claude-4.8-opus",
     "gemini-3.1-flash-lite",
     "anthropic--claude-4.6-sonnet",
-    "anthropic--claude-3-sonnet",
-    "anthropic--claude-4-sonnet",
     "gemini-2.5-pro",
     "gpt-5",
     "gemini-2.5-flash",
     "gemini-3.5-flash",
     "anthropic--claude-4.5-haiku",
-    "anthropic--claude-3-haiku",
-    "anthropic--claude-4-opus",
-    "anthropic--claude-4.5-sonnet",
-    "anthropic--claude-3.5-sonnet",
     "anthropic--claude-4.6-opus",
     "gemini-2.5-flash-lite",
-    "anthropic--claude-3.7-sonnet",
     "sonar",
     "sonar-pro",
     "gpt-5.4",
     "gpt-4.1",
-    "anthropic--claude-3-opus",
     "gpt-5-mini",
     "gpt-4.1-mini",
     "sonar-deep-research",
     "gpt-5-nano",
-    "anthropic--claude-4.5-opus",
     "anthropic--claude-4.7-opus",
     "gpt-5.5"
   ],
-  "docsUrl": "https://help.sap.com/docs/sap-ai-core"
+  "docsUrl": "https://help.sap.com/docs/sap-ai-core",
+  "retiredModelIds": [
+    "anthropic--claude-3-haiku",
+    "anthropic--claude-3-opus",
+    "anthropic--claude-3-sonnet",
+    "anthropic--claude-3.5-sonnet",
+    "anthropic--claude-3.7-sonnet",
+    "anthropic--claude-4-opus",
+    "anthropic--claude-4-sonnet",
+    "anthropic--claude-4.5-opus",
+    "anthropic--claude-4.5-sonnet"
+  ]
 }

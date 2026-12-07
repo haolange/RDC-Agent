@@ -579,7 +579,7 @@ describe('ProviderAccountAuthService Grok sign-in', () => {
     );
   });
 
-  it('keeps Copilot execution variants available to planning without exposing them in the picker', async () => {
+  it('passes the live Copilot list through while retired models leave the compiled catalog', async () => {
     const service = new ProviderAccountAuthService();
     mocks.provider = {
       id: 'github-copilot',
@@ -602,20 +602,9 @@ describe('ProviderAccountAuthService Grok sign-in', () => {
     const discovery = await service.loadEffectiveCatalog('github-copilot');
 
     expect(discovery.models.map((model) => model.id)).toContain('claude-opus-4.8');
-    expect(discovery.contributions?.find((entry) => entry.modelId === 'claude-opus-4.8')).not.toHaveProperty(
-      'executionBindings',
-    );
-    expect(discovery.contributions?.find((entry) => entry.modelId === 'claude-opus-4.8-fast')).not.toHaveProperty(
-      'selection',
-    );
-    const catalogModels = getProviderModelDefinitions('github-copilot');
-    expect(catalogModels.find((entry) => entry.modelId === 'claude-opus-4.8')).toMatchObject({
-      controls: { fast: { state: 'unsupported' } },
-    });
-    expect(catalogModels.find((entry) => entry.modelId === 'claude-opus-4.8')?.executionBindings ?? []).toEqual([]);
-    expect(catalogModels.find((entry) => entry.modelId === 'claude-opus-4.8-fast')).toMatchObject({
-      selection: { pickerVisibility: 'primary' },
-    });
+    const catalogIds = getProviderModelDefinitions('github-copilot').map((entry) => entry.modelId);
+    expect(catalogIds).not.toContain('claude-opus-4.8');
+    expect(catalogIds).not.toContain('claude-opus-4.8-fast');
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.githubcopilot.com/models',
       expect.objectContaining({

@@ -197,12 +197,12 @@ describe('live Provider Catalog parsers', () => {
 
   it('projects compiled OpenCode Go budgets for live ids even when upstream omits context_window', () => {
     const parsed = parseOpenCodeGoCatalog({
-      data: [{ id: 'minimax-m3' }, { id: 'glm-5.2' }, { id: 'kimi-k3', context_length: 1_000_000 }],
+      data: [{ id: 'minimax-m3' }, { id: 'glm-5.4' }, { id: 'kimi-k3', context_length: 1_000_000 }],
     });
     expect(parsed.contributions).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ modelId: 'minimax-m3', defaultBudgetTokens: 256_000, availability: 'available' }),
-        expect.objectContaining({ modelId: 'glm-5.2', defaultBudgetTokens: 200_000, availability: 'available' }),
+        expect.objectContaining({ modelId: 'glm-5.4', defaultBudgetTokens: 256_000, availability: 'available' }),
         expect.objectContaining({ modelId: 'kimi-k3', defaultBudgetTokens: 256_000, availability: 'available' }),
       ]),
     );
@@ -283,12 +283,12 @@ describe('live Provider Catalog parsers', () => {
         recommended: [
           { id: 'moonshotai/kimi-k3', name: 'moonshotai/kimi-k3' },
           { id: 'anthropic/claude-opus-5', name: 'anthropic/claude-opus-5' },
-          { id: 'z-ai/glm-5.3', name: 'GLM-5.3 live' },
+          { id: 'z-ai/glm-5.3-flash', name: 'GLM-5.3 Flash live' },
         ],
       },
       surface('cline-pass'),
     );
-    expect(parsed.models.map((model) => model.id).sort()).toEqual(['cline-pass/glm-5.3', 'cline-pass/kimi-k3']);
+    expect(parsed.models.map((model) => model.id).sort()).toEqual(['cline-pass/glm-5.3-flash', 'cline-pass/kimi-k3']);
     expect(parsed.contributions).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -301,7 +301,7 @@ describe('live Provider Catalog parsers', () => {
 
   it('projects only ClinePass models onto the ClinePass plan surface', () => {
     const parsed = parseClinePassCatalog(fixture('cline-pass.json'), surface('cline-pass'));
-    expect(parsed.models.map((model) => model.id).sort()).toEqual(['cline-pass/glm-5.2', 'cline-pass/qwen3.7-max']);
+    expect(parsed.models.map((model) => model.id).sort()).toEqual(['cline-pass/qwen3.7-max']);
     expect(parsed.models.every((model) => model.id.startsWith('cline-pass/'))).toBe(true);
     expect(parsed.contributions).toEqual(
       expect.arrayContaining([
@@ -353,10 +353,10 @@ describe('live Provider Catalog parsers', () => {
 
   it('parses account-visible ChatGPT ids without duplicating manifest controls', () => {
     const parsed = parseChatGptAccountCatalog(fixture('chatgpt-account.json'), CHATGPT_RETIREMENTS);
-    expect(parsed.models.map((model) => model.id)).toEqual(['gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra']);
-    const sol = parsed.contributions.find((model) => model.modelId === 'gpt-5.6-sol');
-    expect(sol?.visionInput).toBeUndefined();
-    expect(sol).toMatchObject({
+    expect(parsed.models.map((model) => model.id)).toEqual(['gpt-5.6-luna']);
+    const luna = parsed.contributions.find((model) => model.modelId === 'gpt-5.6-luna');
+    expect(luna?.visionInput).toBeUndefined();
+    expect(luna).toMatchObject({
       availability: 'available',
       defaultBudgetTokens: 272_000,
       contextTiers: [
@@ -364,15 +364,15 @@ describe('live Provider Catalog parsers', () => {
         { id: 'max', maxPromptTokens: 872_000, entitlement: 'granted' },
       ],
     });
-    expect(sol?.controls).toBeUndefined();
-    expect(sol?.executionBindings).toBeUndefined();
+    expect(luna?.controls).toBeUndefined();
+    expect(luna?.executionBindings).toBeUndefined();
   });
 
   it.each([undefined, ['text'], ['text', 'image']])(
     'keeps ChatGPT structure manifest-owned for modalities %j',
     (input_modalities) => {
       const parsed = parseChatGptAccountCatalog(
-        { models: [{ slug: 'gpt-5.6-sol', visibility: 'list', supported_in_api: true, input_modalities }] },
+        { models: [{ slug: 'gpt-5.6-luna', visibility: 'list', supported_in_api: true, input_modalities }] },
         CHATGPT_RETIREMENTS,
       );
       expect(parsed.contributions[0].visionInput).toBeUndefined();
@@ -400,7 +400,7 @@ describe('live Provider Catalog parsers', () => {
       {
         models: [
           {
-            slug: 'gpt-5.6-sol',
+            slug: 'gpt-5.6-luna',
             visibility: 'list',
             supported_in_api: true,
             context_window: 272_000,
@@ -569,7 +569,7 @@ describe('live Provider Catalog parsers', () => {
       {
         models: [
           {
-            slug: 'gpt-5.6-sol',
+            slug: 'gpt-5.6-luna',
             visibility: 'list',
             supported_in_api: true,
             context_window: 272_000,
@@ -589,7 +589,7 @@ describe('live Provider Catalog parsers', () => {
       {
         models: [
           {
-            slug: 'gpt-5.6-sol',
+            slug: 'gpt-5.6-luna',
             visibility: 'list',
             supported_in_api: true,
             context_window: 272_000,

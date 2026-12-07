@@ -23,6 +23,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:cerebras:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b ; https://inference-docs.cerebras.ai/capabilities/tool-use ; https://inference-docs.cerebras.ai/capabilities/image-inputs",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "cerebras"
+    },
+    {
       "id": "rdc-agent:cerebras:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "provider-registry-v4",
@@ -85,8 +93,8 @@
   },
   "models": [
     {
-      "modelId": "gpt-oss-120b",
-      "label": "gpt-oss-120b",
+      "modelId": "qwen-3.8-27b",
+      "label": "Qwen 3.8 27B",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -94,6 +102,7 @@
           "id": "default",
           "label": "Default",
           "maxPromptTokens": 131072,
+          "maxOutputTokens": 40960,
           "activation": {
             "kind": "implicit"
           },
@@ -105,7 +114,7 @@
         "state": "supported"
       },
       "visionInput": {
-        "state": "unsupported"
+        "state": "supported"
       },
       "structuredOutput": {
         "state": "supported"
@@ -125,8 +134,8 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "unsupported",
-          "fixedValue": false
+          "state": "unknown",
+          "defaultValue": false
         },
         "reasoning": {
           "kind": "none",
@@ -138,10 +147,16 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cerebras:0"
+      "factSourceId": "provider-docs:cerebras:2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:cerebras:2026-12-07",
+        "visionInput": "provider-docs:cerebras:2026-12-07"
+      }
     }
   ],
   "protocolOverrides": [],
-  "recommendedModels": [],
+  "recommendedModels": [
+    "qwen-3.8-27b"
+  ],
   "docsUrl": "https://cloud.cerebras.ai/"
 }

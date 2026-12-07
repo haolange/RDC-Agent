@@ -24,6 +24,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:longcat:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://longcat.chat/platform/docs/api/models",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "longcat"
+    },
+    {
       "id": "provider-docs:longcat:2026-11-24",
       "sourceKind": "provider-docs",
       "sourceRevision": "https://longcat.chat/platform/docs/zh/ChangeLog.html ; https://longcat.chat/platform/docs/api/model-params ; https://longcat.chat/platform/docs/api/chat ; https://longcat.chat/platform/docs/api/messages ; https://longcat.chat/platform/docs/api/models ; https://longcat.chat/platform/docs/pricing/longcat-2.5",
@@ -297,94 +305,6 @@
         }
       },
       "factSourceId": "provider-docs:longcat-current:2026-10-25"
-    },
-    {
-      "modelId": "LongCat-2.0",
-      "label": "LongCat 2.0",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 1048576,
-          "maxOutputTokens": 131072,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        }
-      ],
-      "defaultBudgetTokens": 256000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "unsupported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "discovered",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.longcat.chat/openai/v1",
-        "source": "catalog"
-      },
-      "routeOptions": [
-        {
-          "id": "OpenAICompatibleChatCompletions",
-          "label": "OpenAI Chat Completions",
-          "route": {
-            "protocol": "OpenAICompatibleChatCompletions",
-            "baseUrl": "https://api.longcat.chat/openai/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "meituan",
-          "protocolOwner": "openai"
-        },
-        {
-          "id": "AnthropicMessages",
-          "label": "Anthropic Messages",
-          "route": {
-            "protocol": "AnthropicMessages",
-            "baseUrl": "https://api.longcat.chat/anthropic/v1",
-            "source": "catalog"
-          },
-          "availability": "available",
-          "endpointOwner": "meituan",
-          "protocolOwner": "anthropic"
-        }
-      ],
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "selectable",
-          "defaultValue": false,
-          "tierId": "default",
-          "entitlement": "granted"
-        },
-        "reasoning": {
-          "kind": "toggle",
-          "supportsOff": true,
-          "levels": [],
-          "defaultSelection": "on",
-          "wireProfile": {
-            "kind": "openai-compatible",
-            "on": "high",
-            "onMode": "thinking-enabled",
-            "offMode": "thinking-disabled"
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:longcat:0"
     }
   ],
   "protocolOverrides": [

@@ -581,9 +581,9 @@ describe('SettingsService provider persistence', () => {
     service.initialize();
 
     service.saveProviderConnection('volcengine-coding-plan', 'test-key', [
-      { id: 'doubao-seed-2.1-turbo', label: 'Doubao Seed 2.1 Turbo', enabled: true, availability: 'available' },
+      { id: 'doubao-seed-2.1-pro', label: 'Doubao Seed 2.1 Pro', enabled: true, availability: 'available' },
       { id: 'glm-4.7', label: 'GLM 4.7', enabled: true, availability: 'available' },
-      { id: 'kimi-k2.7-code', label: 'Kimi K2.7 Code', enabled: true, availability: 'available' },
+      { id: 'kimi-k3.1-pro', label: 'Kimi K3.1 Pro', enabled: true, availability: 'available' },
     ]);
 
     const reloaded = service.settingsView();
@@ -591,9 +591,9 @@ describe('SettingsService provider persistence', () => {
     expect(models.map((model) => model.id)).toEqual(
       getProviderModelSummaries('volcengine-coding-plan').map((model) => model.id),
     );
-    expect(models.find((model) => model.id === 'doubao-seed-2.1-turbo')?.availability).toBe('available');
+    expect(models.find((model) => model.id === 'doubao-seed-2.1-pro')?.availability).toBe('available');
     expect(models.find((model) => model.id === 'glm-4.7')).toBeUndefined();
-    expect(models.find((model) => model.id === 'kimi-k2.7-code')).toMatchObject({
+    expect(models.find((model) => model.id === 'kimi-k3.1-pro')).toMatchObject({
       availability: 'available',
     });
   });
@@ -680,7 +680,7 @@ describe('SettingsService provider persistence', () => {
       modelChoices(
         provider!,
         provider!.models.map((model) =>
-          model.id === 'LongCat-2.0' ? { ...model, preferredRouteOptionId: 'AnthropicMessages' } : model,
+          model.id === 'LongCat-2.5-Preview' ? { ...model, preferredRouteOptionId: 'AnthropicMessages' } : model,
         ),
         1,
       ),
@@ -688,7 +688,7 @@ describe('SettingsService provider persistence', () => {
 
     expect(result.status).toBe('committed');
     expect(
-      service.providerConnections.get('longcat')?.models.find((model) => model.id === 'LongCat-2.0')
+      service.providerConnections.get('longcat')?.models.find((model) => model.id === 'LongCat-2.5-Preview')
         ?.preferredRouteOptionId,
     ).toBe('AnthropicMessages');
   });

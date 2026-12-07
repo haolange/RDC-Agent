@@ -21,6 +21,14 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
+      "id": "provider-docs:chatgpt-account:2026-12-07",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://developers.openai.com/codex/models",
+      "observedAt": "2026-12-07",
+      "refreshedAt": "2026-12-07",
+      "surface": "chatgpt-account"
+    },
+    {
       "id": "rdc-agent:chatgpt-account:0",
       "sourceKind": "rdc-agent",
       "sourceRevision": "RDC-Agent-Provider-Model-Catalog.md@2026-07-14",
@@ -1074,262 +1082,6 @@
       }
     },
     {
-      "modelId": "gpt-5.6-sol",
-      "label": "GPT-5.6 Sol",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Codex service limit",
-          "maxPromptTokens": 272000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted",
-          "maxTotalTokens": 272000,
-          "maxOutputTokens": 128000
-        },
-        {
-          "id": "max",
-          "label": "Max mode",
-          "maxPromptTokens": 872000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown",
-          "maxTotalTokens": 872000,
-          "maxOutputTokens": 128000
-        }
-      ],
-      "defaultBudgetTokens": 272000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "OpenAIResponses",
-        "baseUrl": "https://chatgpt.com/backend-api/codex",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "selectable",
-          "defaultValue": false,
-          "entitlement": "granted",
-          "label": "Fast"
-        },
-        "maxContext": {
-          "state": "selectable",
-          "defaultValue": false,
-          "tierId": "max",
-          "entitlement": "unknown"
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": false,
-          "levels": [
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ],
-          "defaultSelection": "medium",
-          "wireProfile": {
-            "kind": "openai-responses",
-            "on": "medium",
-            "levels": {
-              "minimal": "minimal",
-              "low": "low",
-              "medium": "medium",
-              "high": "high",
-              "xhigh": "xhigh",
-              "max": "max"
-            }
-          }
-        }
-      },
-      "executionBindings": [
-        {
-          "id": "route:chatgpt-codex-parameter-policy",
-          "when": {},
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "max_output_tokens": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        },
-        {
-          "id": "fast:activation",
-          "when": {
-            "fast": true
-          },
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "max_output_tokens": null,
-                "service_tier": "priority"
-              }
-            }
-          ],
-          "entitlement": "granted"
-        }
-      ],
-      "factSourceId": "rdc-agent:chatgpt-account:0",
-      "fieldFactSourceIds": {
-        "contextTiers": "rdc-agent:chatgpt-account:gpt56-long-context",
-        "controls": "rdc-agent:chatgpt-account:gpt56-long-context",
-        "visionInput": "rdc-agent:chatgpt-account:review-20260922"
-      }
-    },
-    {
-      "modelId": "gpt-5.6-terra",
-      "label": "GPT-5.6 Terra",
-      "aliases": [],
-      "availability": "available",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Codex service limit",
-          "maxPromptTokens": 272000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted",
-          "maxTotalTokens": 272000,
-          "maxOutputTokens": 128000
-        },
-        {
-          "id": "max",
-          "label": "Max mode",
-          "maxPromptTokens": 872000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown",
-          "maxTotalTokens": 872000,
-          "maxOutputTokens": 128000
-        }
-      ],
-      "defaultBudgetTokens": 272000,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "supported"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "OpenAIResponses",
-        "baseUrl": "https://chatgpt.com/backend-api/codex",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "selectable",
-          "defaultValue": false,
-          "entitlement": "granted",
-          "label": "Fast"
-        },
-        "maxContext": {
-          "state": "selectable",
-          "defaultValue": false,
-          "tierId": "max",
-          "entitlement": "unknown"
-        },
-        "reasoning": {
-          "kind": "levels",
-          "supportsOff": false,
-          "levels": [
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ],
-          "defaultSelection": "medium",
-          "wireProfile": {
-            "kind": "openai-responses",
-            "on": "medium",
-            "levels": {
-              "minimal": "minimal",
-              "low": "low",
-              "medium": "medium",
-              "high": "high",
-              "xhigh": "xhigh",
-              "max": "max"
-            }
-          }
-        }
-      },
-      "executionBindings": [
-        {
-          "id": "route:chatgpt-codex-parameter-policy",
-          "when": {},
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "max_output_tokens": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        },
-        {
-          "id": "fast:activation",
-          "when": {
-            "fast": true
-          },
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "max_output_tokens": null,
-                "service_tier": "priority"
-              }
-            }
-          ],
-          "entitlement": "granted"
-        }
-      ],
-      "factSourceId": "rdc-agent:chatgpt-account:0",
-      "fieldFactSourceIds": {
-        "contextTiers": "rdc-agent:chatgpt-account:gpt56-long-context",
-        "controls": "rdc-agent:chatgpt-account:gpt56-long-context",
-        "visionInput": "rdc-agent:chatgpt-account:review-20260922"
-      }
-    },
-    {
       "modelId": "gpt-5.6-luna",
       "label": "GPT-5.6 Luna",
       "aliases": [],
@@ -1459,7 +1211,9 @@
     }
   ],
   "retiredModelIds": [
-    "gpt-5.5"
+    "gpt-5.5",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra"
   ],
   "protocolOverrides": [],
   "recommendedModels": [
@@ -1470,8 +1224,6 @@
     "gpt-6-astra",
     "gpt-6-sol",
     "gpt-6-luna",
-    "gpt-5.6-sol",
-    "gpt-5.6-terra",
     "gpt-5.6-luna"
   ],
   "docsUrl": "https://chatgpt.com/"

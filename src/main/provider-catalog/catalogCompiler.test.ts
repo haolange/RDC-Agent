@@ -399,9 +399,9 @@ describe('Provider Catalog compiler', () => {
     });
     expect(openCodeGo?.routes.every((route) => route.headers?.['x-opencode-session'] === 'rdc-agent')).toBe(true);
     expect(openCodeGo?.models.map((model) => model.modelId)).toEqual(
-      expect.arrayContaining(['kimi-k3', 'deepseek-v4.1-flash', 'glm-5.2', 'minimax-m3', 'qwen3.7-max', 'grok-4.5']),
+      expect.arrayContaining(['kimi-k3', 'deepseek-v4.1-flash', 'glm-5.4', 'minimax-m4', 'qwen4-max', 'grok-4.7']),
     );
-    expect(openCodeGo?.models.length).toBeGreaterThanOrEqual(20);
+    expect(openCodeGo?.models.length).toBeGreaterThanOrEqual(14);
     expect(openCodeGo?.models.find((model) => model.modelId === 'hy3-preview')).toBeUndefined();
     expect(openCodeGo?.models.find((model) => model.modelId === 'kimi-k3')).toMatchObject({
       presencePolicy: 'account-entitled',
@@ -439,31 +439,6 @@ describe('Provider Catalog compiler', () => {
         ?.surface.models.some((model) => model.modelId === 'kimi-k3' || model.modelId === 'kimi-k2.7-code'),
     ).toBe(false);
   });
-  it('keeps every MiniMax highspeed relation as one hidden execution target', () => {
-    const catalog = compileProviderCatalog(input());
-    for (const surfaceId of ['minimax-cn', 'minimax-global', 'minimax-cn-coding-plan', 'minimax-global-coding-plan']) {
-      const surface = catalog.surfaces.get(surfaceId)?.surface;
-      const base = surface?.models.find((model) => model.modelId === 'MiniMax-M2.7');
-      const target = surface?.models.find((model) => model.modelId === 'MiniMax-M2.7-highspeed');
-      expect(base, surfaceId).toMatchObject({
-        controls: { fast: { state: 'selectable' } },
-        executionBindings: [
-          {
-            when: { fast: true },
-            actions: [{ kind: 'model-switch', targetModelId: 'MiniMax-M2.7-highspeed' }],
-          },
-        ],
-      });
-      expect(target, surfaceId).toMatchObject({
-        selection: { pickerVisibility: 'internal', relatedPrimaryModelIds: ['MiniMax-M2.7'] },
-        controls: { fast: { state: 'unsupported' } },
-      });
-      expect(target?.routeOptions?.map((option) => option.route.protocol)).toEqual(
-        base?.routeOptions?.map((option) => option.route.protocol),
-      );
-    }
-  });
-
   it('compiles dynamic surface controls as an explicit discovery projection', () => {
     const cortecs = compileProviderCatalog(input()).surfaces.get('cortecs')?.surface;
     expect(cortecs).toMatchObject({
@@ -506,9 +481,8 @@ describe('Provider Catalog compiler', () => {
     const catalog = compileProviderCatalog(input());
     for (const providerId of ['xiaomi-mimo', 'xiaomi-mimo-token-plan']) {
       const models = catalog.surfaces.get(providerId)!.surface.models;
-      const retired = models.find((model) => model.modelId === 'mimo-v2.5-pro')!;
-      expect(retired.availability).toBe('unavailable');
-      expect(retired.unavailableReason).toContain('2026-10-21');
+      expect(models.some((model) => model.modelId === 'mimo-v2.5-pro')).toBe(false);
+      expect(catalog.surfaces.get(providerId)!.surface.retiredModelIds).toContain('mimo-v2.5-pro');
       for (const modelId of ['mimo-v2.6-pro', 'mimo-v2.6-flash']) {
         const model = models.find((row) => row.modelId === modelId)!;
         expect(model.contextTiers[0].maxOutputTokens).toBe(131_072);
@@ -629,26 +603,6 @@ describe('Provider Catalog compiler', () => {
         'medium',
       ],
       [
-        'gpt-5.6-sol',
-        272_000,
-        'selectable',
-        'selectable',
-        'levels',
-        false,
-        ['low', 'medium', 'high', 'xhigh', 'max'],
-        'medium',
-      ],
-      [
-        'gpt-5.6-terra',
-        272_000,
-        'selectable',
-        'selectable',
-        'levels',
-        false,
-        ['low', 'medium', 'high', 'xhigh', 'max'],
-        'medium',
-      ],
-      [
         'gpt-5.6-luna',
         272_000,
         'selectable',
@@ -692,46 +646,6 @@ describe('Provider Catalog compiler', () => {
     }
 
     verify('github-copilot', [
-      [
-        'claude-sonnet-4.6',
-        1_000_000,
-        'fixed',
-        'unsupported',
-        'levels',
-        false,
-        ['low', 'medium', 'high', 'max'],
-        'medium',
-      ],
-      [
-        'claude-opus-4.8',
-        1_000_000,
-        'fixed',
-        'unsupported',
-        'levels',
-        false,
-        ['low', 'medium', 'high', 'xhigh', 'max'],
-        'medium',
-      ],
-      [
-        'claude-opus-4.8-fast',
-        undefined,
-        'unsupported',
-        'unsupported',
-        'levels',
-        false,
-        ['low', 'medium', 'high', 'xhigh', 'max'],
-        'medium',
-      ],
-      [
-        'claude-sonnet-5',
-        1_000_000,
-        'fixed',
-        'unsupported',
-        'levels',
-        false,
-        ['low', 'medium', 'high', 'xhigh', 'max'],
-        'medium',
-      ],
       [
         'claude-fable-5',
         1_000_000,
@@ -784,14 +698,10 @@ describe('Provider Catalog compiler', () => {
       });
     }
     expect(copilot?.models.find((model) => model.modelId === 'claude-opus-4.6')).toBeUndefined();
-    expect(copilot?.models.find((model) => model.modelId === 'claude-opus-4.8')).toMatchObject({
-      controls: { fast: { state: 'unsupported' } },
-    });
-    expect(copilot?.models.find((model) => model.modelId === 'claude-opus-4.8')?.executionBindings ?? []).toEqual([]);
-    expect(copilot?.models.find((model) => model.modelId === 'claude-opus-4.8-fast')).toMatchObject({
-      selection: { pickerVisibility: 'primary' },
-      presencePolicy: 'account-entitled',
-    });
+    for (const modelId of ['claude-opus-4.8', 'claude-opus-4.8-fast', 'claude-sonnet-4.6', 'claude-sonnet-5']) {
+      expect(copilot?.models.some((model) => model.modelId === modelId)).toBe(false);
+      expect(copilot?.retiredModelIds).toContain(modelId);
+    }
 
     verify('grok-account', [
       ['grok-4.20-0309-non-reasoning', 1_000_000, 'fixed', 'unsupported', 'unknown', false, [], 'off'],
@@ -860,14 +770,13 @@ describe('Provider Catalog compiler', () => {
 
     verify('deepseek', [
       ['deepseek-flash', 1_000_000, 'fixed', 'unsupported', 'levels', true, ['low', 'high', 'max'], 'high'],
-      ['deepseek-v4-pro', 1_000_000, 'fixed', 'unsupported', 'levels', true, ['low', 'high', 'max'], 'high'],
     ]);
     const deepseek = catalog.surfaces.get('deepseek')?.surface;
     expect(deepseek?.discovery).toMatchObject({
       authority: 'candidate-validation',
       strategy: { kind: 'json-catalog' },
     });
-    expect(deepseek?.models.map((model) => model.modelId)).toEqual(['deepseek-flash', 'deepseek-v4-pro']);
+    expect(deepseek?.models.map((model) => model.modelId)).toEqual(['deepseek-flash']);
     expect(deepseek?.models.every((model) => model.aliases.length === 0)).toBe(true);
 
     verify('kimi-coding-plan', [
@@ -877,31 +786,9 @@ describe('Provider Catalog compiler', () => {
       ['kimi-for-coding-highspeed', 256_000, 'unsupported', 'unsupported', 'always-on', false, [], 'on', 'internal'],
     ]);
 
-    verify('volcengine-coding-plan', [
-      [
-        'doubao-seed-2.1-turbo',
-        131_072,
-        'unsupported',
-        'unsupported',
-        'levels',
-        true,
-        ['minimal', 'low', 'medium', 'high'],
-        'medium',
-      ],
-      ['glm-5.3', 1_000_000, 'fixed', 'unsupported', 'levels', true, ['high', 'max'], 'high'],
-      ['glm-5.2', 1_000_000, 'fixed', 'unsupported', 'levels', true, ['high', 'max'], 'high'],
-      ['kimi-k2.7-code', 256_000, 'unsupported', 'selectable', 'always-on', false, [], 'on'],
-      ['kimi-k2.7-code-highspeed', 256_000, 'unsupported', 'unsupported', 'always-on', false, [], 'on', 'internal'],
-      ['minimax-m3', 204_800, 'unsupported', 'unsupported', 'unknown', false, [], 'on'],
-    ]);
-
     verify('cline-pass', [
-      ['cline-pass/glm-5.3', 200_000, 'unsupported', 'unsupported', 'levels', true, ['high', 'max'], 'high'],
       ['cline-pass/glm-5.3-flash', 200_000, 'unsupported', 'unsupported', 'levels', true, ['high', 'max'], 'high'],
-      ['cline-pass/glm-5.2', 200_000, 'unsupported', 'unsupported', 'levels', true, ['high', 'max'], 'high'],
       ['cline-pass/kimi-k3', 256_000, 'unsupported', 'unsupported', 'levels', false, ['low', 'high', 'max'], 'high'],
-      ['cline-pass/kimi-k2.7-code', 256_000, 'unsupported', 'unsupported', 'always-on', false, [], 'on'],
-      ['cline-pass/kimi-k2.6', 256_000, 'unsupported', 'unsupported', 'toggle', true, [], 'on'],
       ['cline-pass/deepseek-v4.1-flash', 1_000_000, 'fixed', 'unsupported', 'levels', false, ['high', 'max'], 'high'],
       ['cline-pass/qwen3.8-max', 1_000_000, 'fixed', 'unsupported', 'unknown', false, [], 'on'],
       ['cline-pass/qwen3.7-plus', 128_000, 'unsupported', 'unsupported', 'unknown', false, [], 'on'],
@@ -922,18 +809,10 @@ describe('Provider Catalog compiler', () => {
         modelId,
       ).toBeUndefined();
     }
-    expect(volcengine?.models.find((model) => model.modelId === 'kimi-k2.7-code')).toMatchObject({
-      availability: 'available',
-      executionBindings: [
-        {
-          actions: [{ kind: 'model-switch', targetModelId: 'kimi-k2.7-code-highspeed' }],
-        },
-      ],
-    });
-    expect(volcengine?.models.find((model) => model.modelId === 'kimi-k2.7-code-highspeed')).toMatchObject({
-      availability: 'available',
-      selection: { pickerVisibility: 'internal' },
-    });
+    for (const modelId of ['kimi-k2.7-code', 'kimi-k2.7-code-highspeed', 'doubao-seed-2.1-turbo', 'minimax-m3']) {
+      expect(volcengine?.models.some((model) => model.modelId === modelId)).toBe(false);
+      expect(volcengine?.retiredModelIds).toContain(modelId);
+    }
   });
 
   it('compiles Opus 5 direct Fast and DeepSeek V4.1 Flash protocol-specific controls without aliases', () => {
@@ -964,18 +843,14 @@ describe('Provider Catalog compiler', () => {
     const flash = deepseek?.models.find((model) => model.modelId === 'deepseek-flash');
     expect(flash?.route.protocol).toBe('OpenAIResponses');
     expect(flash?.visionInput.state).toBe('supported');
-    const pro = deepseek?.models.find((model) => model.modelId === 'deepseek-v4-pro');
-    expect(pro?.route.protocol).toBe('OpenAIResponses');
-    expect(pro?.visionInput).toEqual({
-      state: 'unsupported',
-      reason: 'DeepSeek Models & Pricing lists vision as not supported for deepseek-v4-pro.',
-    });
+    expect(deepseek?.models.some((model) => model.modelId === 'deepseek-v4-pro')).toBe(false);
+    expect(deepseek?.retiredModelIds).toContain('deepseek-v4-pro');
     expect(flash?.routeOptions?.map((option) => option.route.protocol)).toEqual([
       'OpenAIResponses',
       'OpenAICompatibleChatCompletions',
       'AnthropicMessages',
     ]);
-    expect(deepseek?.models).toHaveLength(2);
+    expect(deepseek?.models).toHaveLength(1);
     expect(deepseek?.models.every((model) => model.aliases.length === 0)).toBe(true);
     expect(
       deepseek?.routes.map((route) => ({
