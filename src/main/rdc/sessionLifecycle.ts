@@ -24,7 +24,7 @@ export async function removeSessionWithHooks(sessionId: string): Promise<void> {
   const project = session ? projectWorkspaceStore.getProjectById(session.projectId) : null;
   if (session) await rdcSessionService.clearOpenedCaptureForSession({ projectId: session.projectId, sessionId });
   if (project) await replayHistoryStore.clearSession(project.rootPath, sessionId);
-  sessionRecordStore.removeSession(sessionId);
+  await sessionRecordStore.removeSession(sessionId);
   if (!session) return;
   await dispatchRuntimeHooks('session.after-end', {
     sessionId,

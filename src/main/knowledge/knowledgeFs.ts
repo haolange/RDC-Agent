@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { AppError } from '@shared/errors/appError';
 import { samePath } from '../platform/paths';
-import { StorageIo } from '../runtime/StorageIo';
+import { writeFileAtomic } from '../runtime/atomicFile';
 import type { KnowledgeCardDetail, KnowledgeCardSummary, KnowledgeSpace } from '@shared/types/knowledge';
 import type { ParsedKnowledgeSource } from './knowledgeCardSchema';
 
@@ -201,7 +201,7 @@ export async function assertSafeKnowledgeWriteTarget(rootPath: string, relativeP
 }
 
 export async function writeKnowledgeCardAtomic(absolutePath: string, contents: string): Promise<void> {
-  new StorageIo().writeUtf8Atomic(absolutePath, contents);
+  await writeFileAtomic(absolutePath, contents);
   const written = await fs.readFile(absolutePath, 'utf8');
   const expected = createHash('sha256').update(contents, 'utf8').digest('hex');
   const actual = createHash('sha256').update(written, 'utf8').digest('hex');

@@ -6,7 +6,7 @@ import { directoryLinkType } from '../../platform/paths';
 import { StorageIo } from '../../runtime/StorageIo';
 import { SessionArtifactError } from './sessionArtifactContract';
 import { SessionArtifactResolver } from './SessionArtifactResolver';
-import { SESSION_ARTIFACT_QUOTA_FILENAME, resetSessionArtifactQuotaLedger } from './SessionArtifactQuota';
+import { resetSessionArtifactQuotaLedger } from './SessionArtifactQuota';
 
 const roots: string[] = [];
 
@@ -431,23 +431,6 @@ describe('SessionArtifactResolver', () => {
     const artifactsRoot = path.join(a.sessionPath, 'session-artifacts');
     const toolOutputs = path.join(artifactsRoot, 'tool-outputs');
     fs.writeFileSync(path.join(toolOutputs, 'kept.json.1234.deadbeefabcd.tmp'), '{"partial":true}', 'utf8');
-    fs.writeFileSync(
-      path.join(artifactsRoot, SESSION_ARTIFACT_QUOTA_FILENAME),
-      `${JSON.stringify({
-        committedBytes: 0,
-        committedToolOutputFiles: 0,
-        reservations: [
-          {
-            id: 'leak-1',
-            incomingBytes: 999_999,
-            existingBytes: 0,
-            deltaBytes: 999_999,
-            extraFiles: 1,
-          },
-        ],
-      })}\n`,
-      'utf8',
-    );
     resetSessionArtifactQuotaLedger();
     const recovered = resolver.reconcileUsage(a.sessionId);
     expect(recovered.reservedBytes).toBe(0);
@@ -461,7 +444,7 @@ describe('SessionArtifactResolver', () => {
     expect(resolver.getQuotaUsage(a.sessionId).liveBytes).toBeLessThanOrEqual(120);
   });
 
-  it('new resolver first touch sweeps leftover tmp and stale quota json', () => {
+  it('new resolver first touch sweeps leftover tmp', () => {
     const a = makeSession('restart');
     const writer = createResolver(
       { [a.sessionId]: a.sessionPath },
@@ -476,23 +459,6 @@ describe('SessionArtifactResolver', () => {
     const artifactsRoot = path.join(a.sessionPath, 'session-artifacts');
     const toolOutputs = path.join(artifactsRoot, 'tool-outputs');
     fs.writeFileSync(path.join(toolOutputs, 'kept.json.9999.leftovertmp.tmp'), '{"partial":true}', 'utf8');
-    fs.writeFileSync(
-      path.join(artifactsRoot, SESSION_ARTIFACT_QUOTA_FILENAME),
-      `${JSON.stringify({
-        committedBytes: 0,
-        committedToolOutputFiles: 0,
-        reservations: [
-          {
-            id: 'stale-res',
-            incomingBytes: 888_888,
-            existingBytes: 0,
-            deltaBytes: 888_888,
-            extraFiles: 1,
-          },
-        ],
-      })}\n`,
-      'utf8',
-    );
     resetSessionArtifactQuotaLedger();
     expect(listTemps(a.sessionPath).length).toBeGreaterThan(0);
 
@@ -511,12 +477,6 @@ describe('SessionArtifactResolver', () => {
     expect(usage.reservedBytes).toBe(0);
     expect(usage.diskBytes).toBe(Buffer.byteLength(committed, 'utf8'));
     expect(usage.liveBytes).toBe(usage.diskBytes);
-    const quota = JSON.parse(fs.readFileSync(path.join(artifactsRoot, SESSION_ARTIFACT_QUOTA_FILENAME), 'utf8')) as {
-      reservations: unknown[];
-      committedBytes: number;
-    };
-    expect(quota.reservations).toEqual([]);
-    expect(quota.committedBytes).toBe(usage.diskBytes);
   });
 
   it('rejects a directory junction planted under tool-outputs', () => {

@@ -32,7 +32,7 @@ function createStore(): { store: SessionRecordStore; io: StorageIo } {
   return { store: new SessionRecordStore({ io, projects }), io };
 }
 
-it('reads one session file while its project titles are in order and renumbers them after a change', () => {
+it('reads one session file while its project titles are in order and renumbers them after a change', async () => {
   const { store, io } = createStore();
   const first = store.createSession('project');
   const second = store.createSession('project');
@@ -49,7 +49,7 @@ it('reads one session file while its project titles are in order and renumbers t
   // A retitle back to an automatic title takes its place in creation order again.
   store.updateSession(first.sessionId, { title: 'Session 2026-01-01 10:00' });
   expect(store.readSessionRecord(first.sessionId)?.title).toBe('new session 0');
-  store.removeSession(first.sessionId);
+  await store.removeSession(first.sessionId);
   reads.mockClear();
   expect(store.readSessionRecord(third.sessionId)?.title).toBe('new session 1');
   expect(reads).toHaveBeenCalledTimes(2);

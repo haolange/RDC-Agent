@@ -1,8 +1,9 @@
+import fs from 'fs';
 import path from 'path';
 import { errorCodeOf } from '@shared/errors/appError';
 import { appPathService } from '../../runtime/AppPathService';
 import { ProviderConnectionError } from '../provider-auth/providerConnectionErrors';
-import { parseJsonWith, readValidatedSync, writeFileAtomicSync } from '../../runtime/atomicFile';
+import { parseJsonWith, readValidatedSync, writeFileAtomicLatest } from '../../runtime/atomicFile';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { CatalogProjectionClock } from './CatalogProjectionClock';
 import { cloneJson, enforceDiscoveryAdmission, mergeEffectiveCatalog, revisionFor } from './effectiveCatalogMerge';
@@ -108,6 +109,7 @@ export class EffectiveCatalogService {
   private discoveryLayerNormalizer?: DiscoveryLayerNormalizer;
   private configurationIsCurrent: (request: EffectiveCatalogRequest) => boolean = () => true;
   private stateNeedsRewrite = false;
+  private stateDirectoryReady = false;
 
   constructor(options: EffectiveCatalogServiceOptions = {}) {
     this.statePath =
@@ -517,8 +519,13 @@ export class EffectiveCatalogService {
     }
   }
 
+  /** A cache, so a crash that loses the queued state costs one refresh; the directory is made by the first write. */
   private persistState(): void {
-    writeFileAtomicSync(this.statePath, JSON.stringify(this.state, null, 2));
+    if (!this.stateDirectoryReady) {
+      fs.mkdirSync(path.dirname(this.statePath), { recursive: true });
+      this.stateDirectoryReady = true;
+    }
+    writeFileAtomicLatest(this.statePath, JSON.stringify(this.state, null, 2));
   }
 }
 

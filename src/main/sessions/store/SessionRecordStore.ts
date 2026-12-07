@@ -9,6 +9,7 @@ import {
   writeRunFiles as persistRunFiles,
 } from '../run/sessionRunPersistence';
 import { renameWithRetrySync } from '../../platform/fileRename';
+import { removeDirectoryAfterLatestWrites } from '../../runtime/atomicFile';
 import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { SessionRecordSchema, toSessionAttachmentManifest } from './storageSchema';
 import { reconcileProjectSessionTitles } from './sessionRecordReconcile';
@@ -91,16 +92,15 @@ export class SessionRecordStore {
     this.sideChannels.push(channel);
   }
 
-  removeSession(sessionId: string): void {
+  /** The side channels stop their writers first, so nothing new is queued while the directory goes. */
+  async removeSession(sessionId: string): Promise<void> {
     const location = this.findSessionLocation(sessionId);
     if (!location) return;
 
     this.removeSessionSideChannels(sessionId);
     this.alignedTitles.delete(location.project.projectId);
 
-    if (fs.existsSync(location.sessionPath)) {
-      fs.rmSync(location.sessionPath, { recursive: true, force: true });
-    }
+    await removeDirectoryAfterLatestWrites(location.sessionPath);
     this.sessionProjects.delete(sessionId);
     sessionRevisions.forget(sessionId);
 

@@ -33,12 +33,11 @@ import {
 } from './SessionArtifactJsonInspection';
 import { searchArtifactText, type ArtifactTextSearch } from './SessionArtifactTextSearch';
 import {
-  commitSessionArtifactReservation,
   getSessionArtifactQuotaSnapshot,
-  isSessionArtifactQuotaBookkeeping,
+  isSessionArtifactTempFile,
   replaceSessionArtifactQuotaFromDisk,
   reserveSessionArtifactQuota,
-  rollbackSessionArtifactReservation,
+  releaseSessionArtifactReservation,
   type SessionArtifactQuotaSnapshot,
   type SessionArtifactReservation,
 } from './SessionArtifactQuota';
@@ -629,10 +628,7 @@ export class SessionArtifactResolver {
       assertNoSymlinkPath(resolved.absolutePath);
       assertNoHardlinkFile(resolved.absolutePath);
       const written = fs.readFileSync(resolved.absolutePath);
-      commitSessionArtifactReservation(
-        reservation,
-        this.measureDiskUsage(resolved.artifactsRoot, resolved.categoryRoot),
-      );
+      releaseSessionArtifactReservation(reservation);
       reservation = null;
       return {
         uri: resolved.uri,
@@ -650,16 +646,7 @@ export class SessionArtifactResolver {
           /* best-effort temp cleanup */
         }
       }
-      if (reservation && resolved) {
-        try {
-          rollbackSessionArtifactReservation(
-            reservation,
-            this.measureDiskUsage(resolved.artifactsRoot, resolved.categoryRoot),
-          );
-        } catch {
-          /* rollback must not hide the original failure */
-        }
-      }
+      if (reservation) releaseSessionArtifactReservation(reservation);
       if (error instanceof SessionArtifactError) throw error;
       throw new SessionArtifactError('ARTIFACT_WRITE_FAILED', error instanceof Error ? error.message : String(error));
     }
@@ -712,7 +699,7 @@ export class SessionArtifactResolver {
     for (const current of categories) {
       const categoryRoot = path.join(artifactsRoot, current);
       walkFiles(categoryRoot, (filePath) => {
-        if (isSessionArtifactQuotaBookkeeping(filePath)) return;
+        if (isSessionArtifactTempFile(filePath)) return;
         const relativePath = path.relative(categoryRoot, filePath).replace(/\\/g, '/');
         uris.push(formatSessionArtifactUri(current, relativePath));
       });
@@ -781,13 +768,15 @@ export class SessionArtifactResolver {
   private measureDiskUsage(artifactsRoot: string, toolOutputsRoot: string): { bytes: number; toolOutputFiles: number } {
     let bytes = 0;
     let toolOutputFiles = 0;
-    walkFiles(artifactsRoot, (filePath, stat) => {
-      if (isSessionArtifactQuotaBookkeeping(filePath)) return;
-      bytes += stat.size;
-      if (isWithinRoot(filePath, toolOutputsRoot)) {
-        toolOutputFiles += 1;
-      }
-    });
+    for (const category of SESSION_ARTIFACT_CATEGORIES) {
+      walkFiles(path.join(artifactsRoot, category), (filePath, stat) => {
+        if (isSessionArtifactTempFile(filePath)) return;
+        bytes += stat.size;
+        if (isWithinRoot(filePath, toolOutputsRoot)) {
+          toolOutputFiles += 1;
+        }
+      });
+    }
     return { bytes, toolOutputFiles };
   }
 
@@ -801,8 +790,8 @@ export class SessionArtifactResolver {
 
   private writeTempSibling(absolutePath: string, bytes: Buffer): string {
     const tempPath = `${absolutePath}.${process.pid}.${generateShortId()}.tmp`;
-    if (isSessionArtifactQuotaBookkeeping(absolutePath)) {
-      throw new SessionArtifactError('ARTIFACT_WRITE_FAILED', 'bookkeeping paths cannot be written as artifacts.');
+    if (isSessionArtifactTempFile(absolutePath)) {
+      throw new SessionArtifactError('ARTIFACT_WRITE_FAILED', 'a temp file name cannot be written as an artifact.');
     }
     fs.writeFileSync(tempPath, bytes);
     return tempPath;

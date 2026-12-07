@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { flushLatestWrites } from '../../runtime/atomicFile';
+import { flushLatestWrites, removeDirectoryAfterLatestWrites } from '../../runtime/atomicFile';
 import { storageCounters } from '../../runtime/storageCounters';
 import { delegationTraceStore } from './DelegationTraceStore';
 import type { AgentEventOf, AgentEventPayloadMap, AgentEventType } from '@shared/types/agentRuntime';
@@ -341,7 +341,7 @@ it('stops writing a deleted session and never brings its directory back', async 
   start('removed');
   think('removed', 'Queued.');
   delegationTraceStore.removeSession('owner');
-  fs.rmSync(fixture.root, { recursive: true, force: true });
+  await removeDirectoryAfterLatestWrites(fixture.root);
   vi.advanceTimersByTime(1_000);
   startTool('removed', 'read');
   delegationTraceStore.finish('owner', 'removed', WAIT_IDENTITY, 'complete', 'Done');

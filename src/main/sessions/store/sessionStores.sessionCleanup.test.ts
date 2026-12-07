@@ -130,7 +130,7 @@ describe('session stores: session locations', () => {
       projectWorkspaceStore.renameProject(second.projectId, 'Renamed second');
       expect(locate(session.sessionId)?.project.name).toBe('Renamed second');
 
-      sessionRecordStore.removeSession(session.sessionId);
+      await sessionRecordStore.removeSession(session.sessionId);
       expect(locate(session.sessionId)).toBeNull();
 
       const removedOnDisk = sessionRecordStore.createSession(first.projectId, 'Removed on disk');
@@ -141,7 +141,7 @@ describe('session stores: session locations', () => {
       // Removing a project keeps its session directories, but its sessions are no longer found.
       const orphaned = sessionRecordStore.createSession(first.projectId, 'Orphaned');
       expect(locate(orphaned.sessionId)).not.toBeNull();
-      projectWorkspaceStore.removeProject(first.projectId);
+      await projectWorkspaceStore.removeProject(first.projectId);
       expect(fs.existsSync(path.join(orphaned.sessionPath, 'session.json'))).toBe(true);
       expect(locate(orphaned.sessionId)).toBeNull();
     } finally {
@@ -188,7 +188,7 @@ describe('sessionRecordStore.removeSession side-channel cleanup', () => {
     fs.writeFileSync(path.join(nestedLlmDir, 'snap.json'), '{}', 'utf8');
     fs.writeFileSync(path.join(unrelatedLlmDir, 'snap.json'), '{}', 'utf8');
 
-    sessionRecordStore.removeSession(session.sessionId);
+    await sessionRecordStore.removeSession(session.sessionId);
 
     expect(fs.existsSync(session.sessionPath)).toBe(false);
     expect(fs.existsSync(taskDir)).toBe(false);

@@ -6,7 +6,7 @@ import { AppError } from '@shared/errors/appError';
 import { DelegationTraceHeaderSchema } from '@shared/types/delegationTrace';
 import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { workflowProjectionPublisher } from '../orchestration/WorkflowProjectionPublisher';
-import { discardLatestWrites, parseJsonWith, readValidatedSync, writeFileAtomicLatest } from '../../runtime/atomicFile';
+import { parseJsonWith, readValidatedSync, writeFileAtomicLatest } from '../../runtime/atomicFile';
 import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import { storageCounters } from '../../runtime/storageCounters';
@@ -775,7 +775,7 @@ export const delegationTraceStore = {
     }
     return readBodyPage(bodyLocation(target, kind, stepId), offset);
   },
-  /** A session is being deleted: its running records stop writing, and queued writes under it are dropped. */
+  /** A session is being deleted: its running records stop writing and its parsed journals are forgotten. */
   removeSession(sessionId: string): void {
     const prefix = `${sessionId}\u0000`;
     for (const [ownerKey, record] of active) {
@@ -787,7 +787,6 @@ export const delegationTraceStore = {
     for (const ownerKey of activeExecutions) if (ownerKey.startsWith(prefix)) activeExecutions.delete(ownerKey);
     const location = sessionRecordStore.findSessionLocation(sessionId);
     if (!location) return;
-    discardLatestWrites(location.sessionPath);
     forgetJournals(path.join(location.sessionPath, 'delegations'));
   },
   /** Persists what every running record has queued; shutdown calls it before the latest-only writes drain. */

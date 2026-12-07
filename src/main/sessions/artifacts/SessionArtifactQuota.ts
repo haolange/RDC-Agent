@@ -1,15 +1,11 @@
 /**
- * Session-level artifact quota ledger: in-memory reservations + persisted snapshot.
- * Disk walk is authoritative on reconcile so crashed reservations cannot leak.
+ * Session-level artifact quota ledger: in-memory reservations over the bytes on disk. Nothing of it is persisted:
+ * after a restart the disk walk is the whole truth, so a reservation a crash interrupted cannot leak.
  */
 
-import * as fs from 'fs';
 import * as path from 'path';
 import { generateShortId } from '@shared/utils/id';
-import { writeFileAtomicSync } from '../../runtime/atomicFile';
 import { SessionArtifactError } from './sessionArtifactContract';
-
-export const SESSION_ARTIFACT_QUOTA_FILENAME = '.quota.json';
 
 export interface SessionArtifactQuotaSnapshot {
   diskBytes: number;
@@ -35,18 +31,6 @@ interface LedgerState {
   reservations: Map<string, SessionArtifactReservation>;
 }
 
-interface PersistedQuotaDocument {
-  committedBytes: number;
-  committedToolOutputFiles: number;
-  reservations: Array<{
-    id: string;
-    incomingBytes: number;
-    existingBytes: number;
-    deltaBytes: number;
-    extraFiles: number;
-  }>;
-}
-
 const ledgers = new Map<string, LedgerState>();
 
 function ledgerKey(artifactsRoot: string): string {
@@ -63,34 +47,9 @@ function getState(artifactsRoot: string): LedgerState {
   return state;
 }
 
-function quotaPath(artifactsRoot: string): string {
-  return path.join(path.resolve(artifactsRoot), SESSION_ARTIFACT_QUOTA_FILENAME);
-}
-
-function persistLedger(artifactsRoot: string, disk: { bytes: number; toolOutputFiles: number }): void {
-  const state = getState(artifactsRoot);
-  const root = path.resolve(artifactsRoot);
-  if (!fs.existsSync(root)) {
-    fs.mkdirSync(root, { recursive: true });
-  }
-  const document: PersistedQuotaDocument = {
-    committedBytes: disk.bytes,
-    committedToolOutputFiles: disk.toolOutputFiles,
-    reservations: [...state.reservations.values()].map((reservation) => ({
-      id: reservation.id,
-      incomingBytes: reservation.incomingBytes,
-      existingBytes: reservation.existingBytes,
-      deltaBytes: reservation.deltaBytes,
-      extraFiles: reservation.extraFiles,
-    })),
-  };
-  writeFileAtomicSync(quotaPath(artifactsRoot), `${JSON.stringify(document)}\n`);
-}
-
-export function isSessionArtifactQuotaBookkeeping(filePath: string): boolean {
-  const name = path.basename(filePath);
-  if (name === SESSION_ARTIFACT_QUOTA_FILENAME) return true;
-  return name.toLowerCase().endsWith('.tmp');
+/** A write's temp sibling: never an artifact, never counted, swept on the first touch after a restart. */
+export function isSessionArtifactTempFile(filePath: string): boolean {
+  return filePath.toLowerCase().endsWith('.tmp');
 }
 
 export function resetSessionArtifactQuotaLedger(): void {
@@ -118,7 +77,6 @@ export function replaceSessionArtifactQuotaFromDisk(
 ): SessionArtifactQuotaSnapshot {
   const key = ledgerKey(artifactsRoot);
   ledgers.set(key, { reservedBytes: 0, reservedToolOutputFiles: 0, reservations: new Map() });
-  persistLedger(artifactsRoot, disk);
   return getSessionArtifactQuotaSnapshot(artifactsRoot, disk);
 }
 
@@ -160,30 +118,11 @@ export function reserveSessionArtifactQuota(input: {
   state.reservations.set(reservation.id, reservation);
   state.reservedBytes += deltaBytes;
   state.reservedToolOutputFiles += extraFiles;
-  persistLedger(input.artifactsRoot, {
-    bytes: input.diskBytes,
-    toolOutputFiles: input.diskToolOutputFiles,
-  });
   return reservation;
 }
 
-export function commitSessionArtifactReservation(
-  reservation: SessionArtifactReservation,
-  disk: { bytes: number; toolOutputFiles: number },
-): void {
-  releaseReservation(reservation);
-  persistLedger(reservation.artifactsRoot, disk);
-}
-
-export function rollbackSessionArtifactReservation(
-  reservation: SessionArtifactReservation,
-  disk: { bytes: number; toolOutputFiles: number },
-): void {
-  releaseReservation(reservation);
-  persistLedger(reservation.artifactsRoot, disk);
-}
-
-function releaseReservation(reservation: SessionArtifactReservation): void {
+/** The write landed (its bytes are now on disk) or failed: either way the reservation no longer counts. */
+export function releaseSessionArtifactReservation(reservation: SessionArtifactReservation): void {
   const state = getState(reservation.artifactsRoot);
   if (!state.reservations.delete(reservation.id)) return;
   state.reservedBytes = Math.max(0, state.reservedBytes - reservation.deltaBytes);

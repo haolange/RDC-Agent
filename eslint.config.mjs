@@ -68,6 +68,53 @@ export const storageRestrictions = [
       'Write files with writeFileAtomic (src/main/runtime/atomicFile.ts); move paths with renameWithRetry (src/main/platform/fileRename.ts).',
   },
 ];
+// Synchronous storage writes (docs/contracts/failure-model.md "只留最新的缓存写"): a sync atomic write fsyncs on the
+// main thread, and on Windows its rename retry waits there too. It stays where the caller needs the bytes durable
+// before its next step (a commit, an approval, a secret, a record read back at once). A cache its owner can rebuild is
+// written with writeFileAtomicLatest, and other writes go through writeFileAtomic. SYNC_STORAGE_CALLERS names each
+// production file that still writes synchronously and why; scripts/check-sync-storage.mjs fails while a listed file
+// no longer does, is gone, or falls outside the rule.
+const syncStorageMessage =
+  'Synchronous storage write outside SYNC_STORAGE_CALLERS: use writeFileAtomicLatest for a cache its owner rebuilds, ' +
+  'writeFileAtomic otherwise, or list the file with the reason it must be durable before its next step.';
+export const syncStorageRestrictions = [
+  'ImportDeclaration[source.value=/(^|\\/)atomicFile$/] > ImportSpecifier[imported.name=/^(writeFileAtomicSync|copyFileAtomicSync)$/]',
+  'ImportDeclaration[source.value=/(^|\\/)fileRename$/] > ImportSpecifier[imported.name=/^(renameWithRetrySync|syncDirectorySync)$/]',
+  'CallExpression[callee.property.name=/^write(Utf8|Bytes|Json|Jsonl)Atomic$/]',
+].map((selector) => ({ selector, message: syncStorageMessage }));
+export const SYNC_STORAGE_CALLERS = {
+  'src/main/runtime/atomicFile.ts': 'the storage primitives themselves',
+  'src/main/runtime/StorageIo.ts':
+    "the session stores' synchronous writer; each file calling its write*Atomic is listed",
+  'src/main/runtime/LifecycleLedger.ts': 'rotates the ledger between two synchronous appends of the same event',
+  'src/main/runtime/TrustStore.ts': 'a trust decision is on disk before the trusted resource is used',
+  'src/main/settings/settings-core/settingsServiceHelpers.ts': 'the settings file, read back by the next settings call',
+  'src/main/settings/settings-core/SecretStorageService.ts':
+    'a credential is stored before the call that saved it returns',
+  'src/main/settings/settings-core/ModelsOverrideService.ts':
+    'model overrides, read back by the next catalog projection',
+  'src/main/rdc/OwnedRdcDaemonRegistry.ts': 'daemon ownership is on disk before a daemon starts or is reported stopped',
+  'src/main/rdc/rdcOutputFiles.ts': 'publishes native RDC outputs in one synchronous pass the tool result reports',
+  'src/main/sessions/artifacts/SessionArtifactResolver.ts':
+    'an artifact write returns the hash of the bytes now on disk',
+  'src/main/sessions/store/SessionRecordStore.ts':
+    'session and run records, and the staged session moved into place, read back by the next store call',
+  'src/main/sessions/store/sessionRecordReconcile.ts': 'renumbered titles, read back by the listing that rewrote them',
+  'src/main/sessions/store/ConversationHistoryStore.ts':
+    'a committed turn and its attachments are durable before the send that committed them returns',
+  'src/main/sessions/store/ProjectWorkspaceStore.ts':
+    'the project registry and selection, read back under the registry lock',
+  'src/main/sessions/store/SessionContextStore.ts': 'the context journal the next request is built from',
+  'src/main/sessions/store/RunScopedStore.ts': 'the Outputs registry a registration is read back from at once',
+  'src/main/sessions/run/sessionRunPersistence.ts': 'run.json, the run record every reader follows',
+  'src/main/sessions/run/ExecutionOfferStore.ts': 'an execution offer is durable before the approval that consumes it',
+  'src/main/sessions/run/PlanReviewStateStore.ts': 'plan review state, which gates the next approval',
+  'src/main/sessions/run/planFilePersistence.ts': 'a plan file written, or restored on rollback, inside its approval',
+  'src/main/investigation/investigationTxn.ts': 'the staged files and commit marker of an investigation transaction',
+  'src/main/knowledge/KnowledgeDurableStore.ts': 'knowledge state, read back by the next knowledge operation',
+  'src/main/knowledge/KnowledgeIndexService.ts':
+    'the knowledge index snapshot a rebuild returns, read by the next search',
+};
 // Renderer colors come from design tokens; a hex literal inside a style prop bypasses theming and contrast checks.
 const inlineHexStyleMessage = 'Inline hex color in a style prop; use a design token such as rgb(var(--color-…)).';
 export const inlineHexStyleRestrictions = [
@@ -88,6 +135,13 @@ export const sourceTextRestrictions = [
   `${readFileCall} TemplateElement[value.raw=${sourceOrDocumentPath}]`,
 ].map((selector) => ({ selector, message: sourceTextMessage }));
 const testSources = ['src/**/*.test.{ts,tsx}', 'src/main/testing/**/*.ts'];
+// What every main, shared and preload production file outside src/main/platform is held to.
+const processCodeRestrictions = [
+  ...hostPlatformRestrictions,
+  ...errorContractRestrictions,
+  ...boundaryParseRestrictions,
+  ...storageRestrictions,
+];
 // Production code, as check-module-graph counts it: everything under src except tests, test support directories
 // (testing/, fixtures/, __fixtures__/) and declaration files.
 export const productionCode = {
@@ -369,16 +423,17 @@ export default [
   },
   {
     files: ['src/main/**/*.ts', 'src/shared/**/*.ts', 'src/preload/**/*.ts'],
-    ignores: [...productionCode.ignores, 'src/main/platform/**', 'src/preload/index.ts'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...hostPlatformRestrictions,
-        ...errorContractRestrictions,
-        ...boundaryParseRestrictions,
-        ...storageRestrictions,
-      ],
-    },
+    ignores: [
+      ...productionCode.ignores,
+      'src/main/platform/**',
+      'src/preload/index.ts',
+      ...Object.keys(SYNC_STORAGE_CALLERS),
+    ],
+    rules: { 'no-restricted-syntax': ['error', ...processCodeRestrictions, ...syncStorageRestrictions] },
+  },
+  {
+    files: Object.keys(SYNC_STORAGE_CALLERS),
+    rules: { 'no-restricted-syntax': ['error', ...processCodeRestrictions] },
   },
   {
     files: ['src/shared/**/*.ts'],

@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushLatestWrites } from '../../runtime/atomicFile';
 import { ProviderConnectionError } from '../provider-auth/providerConnectionErrors';
 import type { DiscoveryLoader, EffectiveCatalogRequest } from './effectiveCatalogTypes';
 
@@ -593,6 +594,7 @@ describe('EffectiveCatalogService', () => {
       'utf8',
     );
     new EffectiveCatalogService({ statePath });
+    await flushLatestWrites();
     const persisted = JSON.parse(fs.readFileSync(statePath, 'utf8')) as {
       discoveries: Record<string, { models: Array<{ modelId: string }> }>;
     };
@@ -612,6 +614,7 @@ describe('EffectiveCatalogService', () => {
     });
     fs.writeFileSync(damagedPath, damaged, 'utf8');
     new EffectiveCatalogService({ statePath: damagedPath });
+    await flushLatestWrites();
     expect(JSON.parse(fs.readFileSync(damagedPath, 'utf8'))).toEqual({
       discoveries: {},
       entitlements: {},
@@ -919,6 +922,7 @@ describe('EffectiveCatalogService', () => {
         },
       ],
     }));
+    await flushLatestWrites();
     const persisted = JSON.parse(fs.readFileSync(statePath, 'utf8')) as {
       discoveries: Record<string, { catalogProjectionRevision?: string }>;
     };

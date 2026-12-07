@@ -3,6 +3,7 @@ import * as path from 'path';
 import { generateShortId, nowMs, sanitizeToken } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
 import { appPathService } from '../../runtime/AppPathService';
+import { removeDirectoryAfterLatestWrites, writeFileAtomicLatest } from '../../runtime/atomicFile';
 import { hashCaptureFile } from '../../runtime/captureContentHash';
 import { safePath } from '../../runtime/replayFileSafety';
 import { createExternalCaptureReference, verifyExternalCaptureReference } from '../../runtime/ExternalCaptureReference';
@@ -145,7 +146,7 @@ export class ProjectWorkspaceStore {
     return target;
   }
 
-  removeProject(projectId: string): void {
+  async removeProject(projectId: string): Promise<void> {
     let target: ProjectRecord | undefined;
     this.mutateRegistry((registry) => {
       target = registry.projects.find((project) => project.projectId === projectId);
@@ -154,10 +155,7 @@ export class ProjectWorkspaceStore {
     });
     if (!target) return;
 
-    const projectPath = this.getProjectDataPath(target);
-    if (fs.existsSync(projectPath)) {
-      fs.rmSync(projectPath, { recursive: true, force: true });
-    }
+    await removeDirectoryAfterLatestWrites(this.getProjectDataPath(target));
 
     const selection = this.readSelection();
     if (selection.projectId === projectId) {
@@ -449,8 +447,10 @@ export class ProjectWorkspaceStore {
 
   writeProjectMetadata(project: ProjectRecord): void {
     const normalizedProject = this.normalizeProjectRecord(project);
-    this.io.ensureDir(this.getProjectDataPath(normalizedProject));
-    this.io.writeJsonAtomic(path.join(this.getProjectDataPath(normalizedProject), 'project.json'), normalizedProject);
+    const projectPath = this.getProjectDataPath(normalizedProject);
+    this.io.ensureDir(projectPath);
+    // A readable copy of the registry entry beside the project's data; the registry stays the record.
+    writeFileAtomicLatest(path.join(projectPath, 'project.json'), JSON.stringify(normalizedProject, null, 2));
     appPathService.initializeProjectRdc(normalizedProject.rootPath);
   }
 

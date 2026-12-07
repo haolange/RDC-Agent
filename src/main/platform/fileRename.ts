@@ -43,11 +43,16 @@ export function renameWithRetrySync(
   }
 }
 
-export async function renameWithRetry(source: string, target: string): Promise<void> {
-  const host = currentHost();
+/** The same retries without blocking: the main thread keeps running while it waits for the handle to close. */
+export async function renameWithRetry(
+  source: string,
+  target: string,
+  host: HostDescriptor = currentHost(),
+  rename: (source: string, target: string) => Promise<void> = fs.promises.rename,
+): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      await fs.promises.rename(source, target);
+      await rename(source, target);
       return;
     } catch (error) {
       if (!retryable(error, attempt, host)) throw error;

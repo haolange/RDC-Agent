@@ -164,9 +164,10 @@ function keepDamagedCopy(filePath: string, raw: string): string {
  * beside the files it sums). The replacement runs on the async file API, so a Windows rename retry never blocks the
  * main thread. While one is queued, a newer write for the same path takes its place, so a burst costs one write, and
  * writes to one path never overlap or land out of order. `readValidatedSync` in this process sees the queued content
- * at once. The directory is never created: a write whose directory is gone (its session was deleted) is dropped. A
- * crash loses at most the queued content, which the owner rebuilds from what it keeps. Any other failure is reported
- * to `onLatestWriteFailure` and the file keeps its previous content.
+ * at once. The directory is never created: a write whose directory is gone (its session was deleted) is dropped, and
+ * a directory these writes may target is deleted with `removeDirectoryAfterLatestWrites`. A crash loses at most the
+ * queued content, which the owner rebuilds from what it keeps. Any other failure is reported to
+ * `onLatestWriteFailure` and the file keeps its previous content.
  */
 interface LatestWrite {
   content: string;
@@ -183,6 +184,8 @@ export interface LatestWriteFailure {
 }
 
 const latestWrites = new Map<string, LatestWrite>();
+/** Directories being deleted (each with a trailing separator): writes under them are refused until they are gone. */
+const closingDirectories = new Set<string>();
 const latestWriteFailureListeners = new Set<(failure: LatestWriteFailure) => void>();
 
 /** Subscribes to latest-only writes that failed; returns the unsubscribe function. */
@@ -193,10 +196,10 @@ export function onLatestWriteFailure(listener: (failure: LatestWriteFailure) => 
 
 export function writeFileAtomicLatest(filePath: string, content: string): void {
   const key = path.resolve(filePath);
+  for (const prefix of closingDirectories) if (key.startsWith(prefix)) return;
   storageCounters.latestRequested();
   const queued = latestWrites.get(key);
   if (queued) {
-    if (queued.discarded) return;
     queued.content = content;
     queued.version += 1;
     return;
@@ -224,11 +227,26 @@ async function drainLatestWrite(filePath: string, write: LatestWrite): Promise<v
   }
 }
 
-/** Stops the queued writes under `directory`, which its owner is about to delete. */
-export function discardLatestWrites(directory: string): void {
+/**
+ * Deletes a directory that latest-only writes may target. Writes queued under it are dropped and new ones refused
+ * until it is gone; a replacement already running is awaited first, because Windows will not delete a directory
+ * that holds an open temp file. The deletion itself is synchronous, so nothing runs between it and the caller's
+ * next step.
+ */
+export async function removeDirectoryAfterLatestWrites(directory: string): Promise<void> {
   const prefix = `${path.resolve(directory)}${path.sep}`;
-  for (const [filePath, write] of latestWrites) {
-    if (filePath.startsWith(prefix)) write.discarded = true;
+  closingDirectories.add(prefix);
+  try {
+    const running: Promise<void>[] = [];
+    for (const [filePath, write] of latestWrites) {
+      if (!filePath.startsWith(prefix)) continue;
+      write.discarded = true;
+      running.push(write.done);
+    }
+    await Promise.all(running);
+    fs.rmSync(directory, { recursive: true, force: true });
+  } finally {
+    closingDirectories.delete(prefix);
   }
 }
 

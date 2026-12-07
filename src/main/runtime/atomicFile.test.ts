@@ -3,11 +3,11 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  discardLatestWrites,
   flushLatestWrites,
   onLatestWriteFailure,
   parseJsonWith,
   readValidatedSync,
+  removeDirectoryAfterLatestWrites,
   writeFileAtomic,
   writeFileAtomicLatest,
   writeFileAtomicSync,
@@ -82,16 +82,18 @@ describe('latest-only writes', () => {
     expect(after.latest.superseded - before.latest.superseded).toBe(3);
   });
 
-  it('drops writes under a discarded directory and writes whose directory is gone', async () => {
+  it('removes a directory only after its running write, dropping queued and later writes under it', async () => {
     const directory = path.join(root, 'session');
     fs.mkdirSync(directory);
     const head = path.join(directory, 'head.json');
     writeFileAtomicLatest(head, '{"count":1}');
     writeFileAtomicLatest(head, '{"count":2}');
-    discardLatestWrites(directory);
+    const removed = removeDirectoryAfterLatestWrites(directory);
     expect(readValidatedSync(head, parseCount)).toBeNull();
-    fs.rmSync(directory, { recursive: true, force: true });
-    writeFileAtomicLatest(path.join(root, 'never-created', 'head.json'), '{"count":3}');
+    writeFileAtomicLatest(head, '{"count":3}');
+    await removed;
+    expect(fs.existsSync(directory)).toBe(false);
+    writeFileAtomicLatest(path.join(root, 'never-created', 'head.json'), '{"count":4}');
     await flushLatestWrites();
     expect(fs.readdirSync(root)).toEqual([]);
   });
