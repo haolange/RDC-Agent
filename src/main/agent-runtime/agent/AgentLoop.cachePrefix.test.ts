@@ -70,7 +70,6 @@ const promptPlan = {
   systemPrompt: 'Investigate carefully.\n\nDate: 2026-11-19',
   totalTokenEstimate: 2,
   stablePrefix: { segmentIds: ['core'], volatileSegmentIds: ['runtime:facts'], fingerprint: 'core', tokenEstimate: 1 },
-  metrics: { systemPrompt: 1, scopedInstructions: 0, skills: 0 },
   diagnostics: [],
 } as unknown as PromptPlan;
 

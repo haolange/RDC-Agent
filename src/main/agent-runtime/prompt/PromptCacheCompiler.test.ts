@@ -43,7 +43,6 @@ const promptPlan = (stableContent = 'Stable instructions'): PromptPlan => {
       tokenEstimate: 4,
       volatileSegmentIds: ['volatile'],
     },
-    metrics: { systemPrompt: stableContent.length + volatileContent.length + 2, scopedInstructions: 0, skills: 0 },
     diagnostics: [],
   };
 };

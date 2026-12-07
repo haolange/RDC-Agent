@@ -71,19 +71,12 @@ export interface PromptSegment {
   tokenEstimate: number;
 }
 
-interface PromptPlanMetrics {
-  systemPrompt: number;
-  scopedInstructions: number;
-  skills: number;
-}
-
 export interface PromptPlan {
   id: string;
   segments: PromptSegment[];
   systemPrompt: string;
   totalTokenEstimate: number;
   stablePrefix: PromptStablePrefix;
-  metrics: PromptPlanMetrics;
   diagnostics: Array<{ code: string; severity: 'warning' | 'error'; message: string; sourcePath?: string }>;
 }
 
@@ -122,6 +115,17 @@ export interface RequestEnvelopeSnapshot {
     estimated?: boolean;
   };
   redactions: Array<{ path: string; reason: string; hash?: string }>;
+  /** What the request's context report needs that the request itself does not carry. */
+  composition: RequestCompositionFacts;
+}
+
+/**
+ * Facts a request snapshot keeps for its context report: the tool schemas the model could discover but that were not
+ * sent, and the Agents its `subagent` tool may delegate to.
+ */
+export interface RequestCompositionFacts {
+  deferredTools: Array<{ name: string; source: 'builtin' | 'mcp'; chars: number }>;
+  delegates: string[];
 }
 
 export type ProviderReasoningContract = import('../provider-catalog/modelManifestSchema').ProviderReasoningContract;

@@ -219,6 +219,7 @@ export function convertAgentMessagesToLlm(messages: AgentMessage[]): Message[] {
     next.push({
       role: 'user',
       content: [{ type: 'text', text: `Images from tool ${message.toolName}:` }, ...images],
+      hostOrigin: 'tool-images',
       timestamp: message.timestamp,
     });
   }

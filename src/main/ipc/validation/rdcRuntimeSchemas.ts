@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CANONICAL_HOOK_EVENTS } from '@shared/types/rdcRuntime';
-import { ipcId, ipcNonEmptyString, ipcString } from './IpcPayloadGuard';
+import { ipcNonEmptyString, ipcString } from './IpcPayloadGuard';
 
 const ResourceScopeMutableSchema = z.enum(['user', 'project']);
 
@@ -60,12 +60,4 @@ export const RdcRuntimeTestHookArgsSchema = z.tuple([
   HookEventSchema,
   ipcString(4096, 'projectRoot').optional(),
   ipcString(200, 'hookId').optional(),
-]);
-
-export const RdcRuntimeListSnapshotsArgsSchema = z.tuple([ipcId(128, 'sessionId'), ipcId(128, 'turnId').optional()]);
-
-export const RdcRuntimeGetSnapshotArgsSchema = z.tuple([
-  ipcId(128, 'sessionId'),
-  ipcId(128, 'turnId'),
-  ipcId(128, 'snapshotId'),
 ]);

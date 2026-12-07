@@ -243,6 +243,29 @@ export const WorkflowResumeArgsSchema = z.tuple([ipcId(128, 'sessionId').optiona
 
 export const WorkflowGetUsageReportArgsSchema = z.tuple([z.object({ sessionId: ipcId(128, 'sessionId') }).strict()]);
 
+const ContextRequestRefSchema = z
+  .object({
+    scopeId: ipcId(1024, 'scopeId'),
+    turnKey: ipcId(256, 'turnKey'),
+    requestId: ipcId(128, 'requestId'),
+  })
+  .strict();
+
+export const WorkflowGetContextCompositionArgsSchema = z.tuple([
+  z.object({ sessionId: ipcId(128, 'sessionId'), request: ContextRequestRefSchema.optional() }).strict(),
+]);
+
+export const WorkflowGetContextNodeTextArgsSchema = z.tuple([
+  z
+    .object({
+      sessionId: ipcId(128, 'sessionId'),
+      request: ContextRequestRefSchema,
+      nodeId: ipcNonEmptyString(2048, 'nodeId'),
+      offset: z.number().int().min(0),
+    })
+    .strict(),
+]);
+
 export const WorkflowGetRunUsageArgsSchema = z.tuple([
   z
     .object({

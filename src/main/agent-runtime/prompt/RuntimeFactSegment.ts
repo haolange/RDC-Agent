@@ -21,12 +21,6 @@ export function applyRuntimeFact(
     precedence,
   }));
   const systemPrompt = segments.map((item) => item.content).join('\n\n');
-  const scopedInstructions = segments
-    .filter((item) => item.kind === 'scoped-instruction')
-    .reduce((sum, item) => sum + item.content.length, 0);
-  const skills = segments
-    .filter((item) => item.kind === 'preloaded-skill' || item.kind === 'skill-catalog')
-    .reduce((sum, item) => sum + item.content.length, 0);
   return {
     ...plan,
     segments,
@@ -35,11 +29,6 @@ export function applyRuntimeFact(
     stablePrefix: {
       ...plan.stablePrefix,
       volatileSegmentIds: segments.filter((item) => item.stability === 'volatile').map((item) => item.id),
-    },
-    metrics: {
-      systemPrompt: Math.max(0, systemPrompt.length - scopedInstructions - skills),
-      scopedInstructions,
-      skills,
     },
   };
 }

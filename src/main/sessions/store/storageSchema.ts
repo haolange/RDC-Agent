@@ -154,6 +154,10 @@ export const UsageLedgerLineSchema: ZodType<UsageLedgerLine> = z
       )
       .nullable(),
     tools: z.array(z.string().min(1)),
+    request: z
+      .object({ turnKey: z.string().min(1), requestId: z.string().min(1) })
+      .strict()
+      .nullable(),
     tokensBefore: tokenCount.optional(),
     tokensAfter: tokenCount.optional(),
   })

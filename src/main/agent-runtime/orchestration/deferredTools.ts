@@ -8,6 +8,7 @@
  */
 
 import { getBuiltinToolTier } from '@shared/constants/agentToolTokens';
+import type { RequestCompositionFacts } from '@shared/types/rdcRuntime';
 
 /** MCP 工具名前缀，与 MCPManager.buildPrefixedName / isMCPTool 一致。 */
 export const MCP_TOOL_NAME_PREFIX = 'mcp__';
@@ -57,6 +58,15 @@ export function preactivateWorkflowTools(
   for (const name of [...WORKFLOW_TOOL_NAMES, ...requiredToolIds]) {
     if (available.has(name)) activatedNames.add(name);
   }
+}
+
+/** The schemas a request leaves for discovery, as its context report records them: name, origin and size. */
+export function deferredToolFacts(definitions: readonly { name: string }[]): RequestCompositionFacts['deferredTools'] {
+  return definitions.map((definition) => ({
+    name: definition.name,
+    source: isMcpPrefixedToolName(definition.name) ? 'mcp' : 'builtin',
+    chars: JSON.stringify(definition).length,
+  }));
 }
 
 export interface DeferredToolPartition<T> {

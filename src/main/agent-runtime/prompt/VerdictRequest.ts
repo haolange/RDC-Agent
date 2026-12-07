@@ -77,7 +77,6 @@ function verdictPromptPlan(stable: readonly VerdictSegment[], userContent: strin
     systemPrompt,
     totalTokenEstimate: charsToTokens(systemPrompt.length + userContent.length),
     diagnostics: [],
-    metrics: { systemPrompt: systemPrompt.length, scopedInstructions: 0, skills: 0 },
     stablePrefix: {
       fingerprint: hashScopedResource(systemPrompt),
       segmentIds: segments.map((segment) => segment.id),

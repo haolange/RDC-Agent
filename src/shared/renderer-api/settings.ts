@@ -28,9 +28,6 @@ export function createRdcRuntimeApi(transport: RendererApiTransport): ElectronAP
     trustMcp: (projectRoot, descriptorId) => transport.invoke('rdc-runtime:trustMcp', projectRoot, descriptorId),
     revokeMcp: (projectRoot, descriptorId) => transport.invoke('rdc-runtime:revokeMcp', projectRoot, descriptorId),
     testHook: (event, projectRoot, hookId) => transport.invoke('rdc-runtime:testHook', event, projectRoot, hookId),
-    listRequestSnapshots: (sessionId, turnId) => transport.invoke('rdc-runtime:listSnapshots', sessionId, turnId),
-    getRequestSnapshot: (sessionId, turnId, snapshotId) =>
-      transport.invoke('rdc-runtime:getSnapshot', sessionId, turnId, snapshotId),
   };
 }
 

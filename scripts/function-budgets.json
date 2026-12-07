@@ -36,10 +36,10 @@
       "complexity": 52
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 340
+      "lines": 324
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
-      "lines": 244
+      "lines": 233
     },
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
       "lines": 239,

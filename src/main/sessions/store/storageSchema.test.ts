@@ -51,12 +51,20 @@ describe('session usage ledger', () => {
     promptBudgetTokens: 100,
     breakdown: [{ id: 'conversation' as const, tokens: 10, count: 1 }],
     tools: ['shell'],
+    request: { turnKey: 'turn-1', requestId: 'llm-call-1' },
   };
 
   it('reads back the calls it appended, oldest first', () => {
     const { store } = ledgerStore();
     store.appendUsageLedger('sess_1', line);
-    store.appendUsageLedger('sess_1', { ...line, at: 2, scope: 'compaction', breakdown: null, tools: [] });
+    store.appendUsageLedger('sess_1', {
+      ...line,
+      at: 2,
+      scope: 'compaction',
+      breakdown: null,
+      tools: [],
+      request: null,
+    });
     expect(store.readUsageLedger('sess_1').map((entry) => entry.scope)).toEqual(['turn', 'compaction']);
   });
 

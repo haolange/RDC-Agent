@@ -20,7 +20,6 @@ import { assertRdcContextLeaseOwnership, quarantinedRdcContextLease } from '../.
 import { withRdcHostRuntimeEnv } from '../../rdc/withRdcHostRuntimeEnv';
 import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
 import { turnPreparationWorkerPool } from '../context/TurnPreparationWorkerPool';
-import { requestEnvelopeBuilder } from '../prompt';
 import { promptCacheCompiler } from '../prompt/PromptCacheCompiler';
 import { requestPlanHeaders } from '../providers/requestPlanWire';
 import { applyExecutionLimitFacts } from '../prompt/ExecutionLimitFacts';
@@ -32,11 +31,16 @@ import { sessionContextJournal } from '../context/SessionContextJournal';
 import { agentRuntimeConfigService } from '../../settings/agent-manifests/AgentRuntimeConfigService';
 import { mcpDescriptorHash } from '../../settings/settings-core/McpTrustService';
 import { settingsService } from '../../settings/settings-core/SettingsService';
+import { composeContext, summarizeComposition } from '../context/contextComposition';
 import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
-import { MISSION_EXECUTION_TOOL_NAMES, partitionDeferredTools, preactivateWorkflowTools } from './deferredTools';
-import { buildContextUsageBreakdown } from './contextUsageBreakdown';
+import {
+  deferredToolFacts,
+  MISSION_EXECUTION_TOOL_NAMES,
+  partitionDeferredTools,
+  preactivateWorkflowTools,
+} from './deferredTools';
 import { freezeReviewRoutes } from './ReviewRoutes';
 import {
   countContinuationDecisions,
@@ -48,12 +52,12 @@ import {
 import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { EffectiveAgentProfile } from '../../settings/agent-manifests/agentRuntimeTypes';
-import type { PreparedTurnContextSummary } from '@shared/types/session';
+import type { ContextUsageBreakdownEntry, PreparedTurnContextSummary } from '@shared/types/session';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
 import type { AgentRole } from '@shared/types/agent';
-import type { UserMessage } from '../core/types';
+import type { AgentMessage, ToolDefinition, UserMessage } from '../core/types';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
 
@@ -127,6 +131,33 @@ function materializeVisibleHistory(input: {
   );
 }
 
+/**
+ * The context a prepared turn will send, by category. Prompt sections and tool schemas are composed as the request
+ * will carry them; the conversation is measured by the preparation worker, which keeps tokenizing off this thread.
+ */
+function preparedBreakdown(input: {
+  promptPlan: PromptPlan;
+  activeTools: readonly ToolDefinition[];
+  deferredTools: readonly ToolDefinition[];
+  messages: readonly AgentMessage[];
+  conversationTokens: number;
+  freeTokens: number;
+}): ContextUsageBreakdownEntry[] {
+  const composed = composeContext({
+    segments: input.promptPlan.segments,
+    tools: input.activeTools,
+    messages: [],
+    facts: { deferredTools: deferredToolFacts(input.deferredTools), delegates: [] },
+    countText: (text) => charsToTokens(text.length),
+  });
+  const turns = input.messages.filter((message) => message.role === 'user' && !message.derivedContext).length;
+  return [
+    ...summarizeComposition(composed, null),
+    { id: 'conversation', tokens: input.conversationTokens, count: turns },
+    { id: 'free', tokens: input.freeTokens },
+  ];
+}
+
 export class TurnPreparationService {
   constructor(private readonly deps: TurnPreparationServiceDeps) {}
 
@@ -168,11 +199,6 @@ export class TurnPreparationService {
       if (input.signal?.aborted) throw new AppError('REQUEST_CANCELLED', 'request preparation was cancelled.');
     };
     throwIfCancelled();
-    const contextRoute = {
-      providerId: input.providerId,
-      modelId: input.requestPlan.effectiveModelId,
-      protocol: input.requestPlan.route.protocol,
-    };
     const materialized = materializeVisibleHistory(input);
     throwIfCancelled();
     // Compile the immutable policy before acquiring any external MCP lease.
@@ -322,27 +348,16 @@ export class TurnPreparationService {
       });
       // Preparation measures the complete input. The execution-owned coordinator
       // validates and compacts at the first provider boundary with a transcript sink.
-      const breakdown = buildContextUsageBreakdown({
-        promptMetrics: promptPlan.metrics,
-        activeTools: activeToolDefinitions,
-        deferredMcp,
-        deferredBuiltin,
-        classified: computation.classification,
-        imageTokenAdjustment: input.imageTokenAdjustment,
-        freeTokens: Math.max(0, input.requestPlan.contextBudgetTokens - preparedInputTokens),
-      });
-      requestEnvelopeBuilder.build({
+      const breakdown = preparedBreakdown({
         promptPlan,
-        sessionId: input.sessionId ?? undefined,
-        turnId: input.turnId,
-        callIndex: 0,
-        route: contextRoute,
-        requestPlan: input.requestPlan,
+        activeTools: activeToolDefinitions,
+        deferredTools: [...deferredMcp, ...deferredBuiltin],
         messages: compactedMessages,
-        tools: activeToolDefinitions,
-        controls: { ...input.turnControls },
-        reasoning: input.routeCapability.reasoningContract,
-        cache: promptCache,
+        conversationTokens:
+          computation.classification.summaryTokens +
+          computation.classification.conversationTokens +
+          input.imageTokenAdjustment,
+        freeTokens: Math.max(0, input.requestPlan.contextBudgetTokens - preparedInputTokens),
       });
       const lastPreparedMessage = compactedMessages.at(-1);
       if (

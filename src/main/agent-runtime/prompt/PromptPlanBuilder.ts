@@ -306,23 +306,12 @@ export class PromptPlanBuilder {
       tokenEstimate: stableSegments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
       volatileSegmentIds: segments.filter((segment) => segment.stability === 'volatile').map((segment) => segment.id),
     };
-    const scopedInstructions = segments
-      .filter((segment) => segment.kind === 'scoped-instruction')
-      .reduce((sum, segment) => sum + segment.content.length, 0);
-    const skills = segments
-      .filter((segment) => segment.kind === 'preloaded-skill' || segment.kind === 'skill-catalog')
-      .reduce((sum, segment) => sum + segment.content.length, 0);
     const plan: PromptPlan = {
       id: generateEventId('prompt-plan'),
       segments,
       systemPrompt,
       totalTokenEstimate: segments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
       stablePrefix,
-      metrics: {
-        systemPrompt: Math.max(0, systemPrompt.length - scopedInstructions - skills),
-        scopedInstructions,
-        skills,
-      },
       diagnostics,
     };
     return input.requestPlan ? applyRequestPlanFacts(plan, input.requestPlan) : plan;

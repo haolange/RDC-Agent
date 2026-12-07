@@ -66,6 +66,11 @@ export interface UserMessage {
   /** Unix 毫秒时间戳。 */
   /** Typed derived context ownership; canonical transcript messages never set this field. */
   derivedContext?: DerivedContextMessageRef;
+  /**
+   * A user-role message the host adds to one request: `request-tail` carries that request's runtime facts (budget,
+   * status, one-shot notes); `tool-images` carries the images of the tool result just before it. Neither is user input.
+   */
+  hostOrigin?: 'request-tail' | 'tool-images';
   timestamp: number;
 }
 

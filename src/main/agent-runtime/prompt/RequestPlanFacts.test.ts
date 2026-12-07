@@ -28,7 +28,6 @@ const base: PromptPlan = {
     tokenEstimate: 4,
     volatileSegmentIds: [],
   },
-  metrics: { systemPrompt: 13, scopedInstructions: 0, skills: 0 },
   diagnostics: [],
 };
 function request(selection: ResolvedReasoningSelection['selection']) {

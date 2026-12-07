@@ -1,3 +1,4 @@
+import type { ContextRequestRef } from './contextComposition';
 import type { ContextUsageBreakdownEntry } from './session';
 
 /** What a call cost in dollars, as the model's pricing splits it. */
@@ -46,6 +47,8 @@ export interface UsageLedgerLine {
   breakdown: ContextUsageBreakdownEntry[] | null;
   /** The tools the response called, in order. */
   tools: string[];
+  /** The stored request the call answered, under its scope's turn directory; a compaction call has none. */
+  request: { turnKey: string; requestId: string } | null;
   /** The context occupancy a compaction started from and ended at. */
   tokensBefore?: number;
   tokensAfter?: number;
@@ -65,6 +68,8 @@ export interface UsageCallView {
   tools: string[];
   /** The share of its prompt budget the request filled, 0–1; null without a budget. */
   occupancy: number | null;
+  /** The stored request, whose composition the report can open; null for a compaction call. */
+  request: ContextRequestRef | null;
   tokensBefore?: number;
   tokensAfter?: number;
 }

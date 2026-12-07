@@ -186,14 +186,10 @@ function main() {
     'persistent Knowledge write tools must not be registered as agent tools',
   );
 
-  // Context Window Phase 2：MCP deferred loading 计量 id 与前缀规则。
+  // 延迟加载工具的计量类别与 MCP 前缀规则。
   const sessionTypes = fs.readFileSync(path.join(repoRoot, 'src/shared/types/session.ts'), 'utf8');
-  const breakdownIds = /CONTEXT_USAGE_BREAKDOWN_IDS\s*=\s*\[([\s\S]*?)\]\s*as const/.exec(sessionTypes)?.[1] ?? '';
-  assert(breakdownIds.includes("'mcp_tools_deferred'"), 'ContextUsageBreakdownId must include mcp_tools_deferred');
-  assert(
-    breakdownIds.includes("'builtin_tools_deferred'"),
-    'ContextUsageBreakdownId must include builtin_tools_deferred',
-  );
+  const categoryIds = /CONTEXT_CATEGORY_IDS\s*=\s*\[([\s\S]*?)\]\s*as const/.exec(sessionTypes)?.[1] ?? '';
+  assert(categoryIds.includes("'deferred_tools'"), 'ContextCategoryId must include deferred_tools');
 
   const deferredTools = fs.readFileSync(
     path.join(repoRoot, 'src/main/agent-runtime/orchestration/deferredTools.ts'),
