@@ -4,6 +4,7 @@ export const zhContextComposition = {
   'contextComposition.openTurns': '逐轮用量',
   'contextComposition.loading': '正在读取这次请求的构成…',
   'contextComposition.empty': '这个会话还没有发出过模型请求。',
+  'contextComposition.earlierFormat': '这次请求由旧版本整份保存，无法显示构成。可在「设置 › 常规 › 请求快照」中清理。',
   'contextComposition.request': '第 {turn} 轮 · 第 {call} 次调用',
   'contextComposition.backgroundRequest': '后台任务 · 第 {call} 次调用',
   'contextComposition.latestRequest': '最近一次请求',

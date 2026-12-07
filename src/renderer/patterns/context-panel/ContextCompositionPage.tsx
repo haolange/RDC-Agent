@@ -239,7 +239,13 @@ export function ContextCompositionPage({
         <Skeleton count={5} />
       </span>
     );
-  if (state.status === 'failed') return <InlineError detail={state.detail}>{t('app.error.loadFailed')}</InlineError>;
+  if (state.status === 'failed') {
+    return (
+      <InlineError detail={state.detail}>
+        {t(state.earlierFormat ? 'contextComposition.earlierFormat' : 'app.error.loadFailed')}
+      </InlineError>
+    );
+  }
   if (!state.composition)
     return (
       <EmptyState variant="panel" visual={<Icon name="layers" size={20} />} title={t('contextComposition.empty')} />

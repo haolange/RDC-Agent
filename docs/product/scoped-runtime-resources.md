@@ -48,7 +48,7 @@ Settings 的 Agents「新建智能体」沿当前 User/Project 作用域创建�
 
 ## Skills
 
-目录：`skills/<skill-id>/SKILL.md`（可选 `scripts` / `references` / `assets`）。
+目录：`skills/<skill-id>/SKILL.md`（可选 `scripts` / `references` / `assets`）。解析结果按 builtin/user/project 根目录缓存；每次读取都先核对各 `SKILL.md` 与其目录的修改时间和大小，变了才重新解析和计算 hash，所以文件编辑的生效时机不变。
 
 Settings 的交接预载与 Agent 技能能力选择共享 runtime overview 的只读 `skillSelection` 投影，候选复用主进程实际解析结果及目标可见性，包含 builtin/user/project 的生效覆盖关系。它不是执行权限或冻结目录；读取失败与空目录分别呈现。UI 保留已选但缺失或目标不可用的 ID 并提示，不静默丢弃；新增选择去重且保留顺序，持久化仍为原有 ID 数组。技能资源编辑列表只显示名称/ID及必要状态，完整 description 保留在原文件正文中。
 

@@ -6,8 +6,9 @@ const NS = 1e6;
 let now = 0;
 let health: MainThreadHealth;
 const histogram = {
-  percentile: vi.fn((percent: number) => (percent === 50 ? 2 * NS : 12 * NS)),
-  max: 40 * NS,
+  // The histogram reads whole sampling intervals: 10 ms of resolution plus the delay.
+  percentile: vi.fn((percent: number) => (percent === 50 ? 12 * NS : 22 * NS)),
+  max: 50 * NS,
   reset: vi.fn(),
   enable: vi.fn(),
   disable: vi.fn(),
@@ -29,7 +30,7 @@ function tick(lateMs = 0): void {
   vi.advanceTimersByTime(100);
 }
 
-it('rolls the delay distribution up once a minute and keeps the last 60 minutes', () => {
+it('rolls the delay beyond the sampling interval up once a minute and keeps the last 60 minutes', () => {
   health.start(() => undefined);
   vi.advanceTimersByTime(61 * 60_000);
   const snapshot = health.snapshot();

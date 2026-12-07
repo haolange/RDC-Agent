@@ -4,6 +4,8 @@ export const enContextComposition = {
   'contextComposition.openTurns': 'Turn by turn',
   'contextComposition.loading': 'Reading what this request carried…',
   'contextComposition.empty': 'This session has not sent a model request yet.',
+  'contextComposition.earlierFormat':
+    'An earlier version stored this request whole, so its composition cannot be shown. Clear stored requests in Settings › General › Request snapshots.',
   'contextComposition.request': 'Turn {turn} · call {call}',
   'contextComposition.backgroundRequest': 'Background task · call {call}',
   'contextComposition.latestRequest': 'Latest request',

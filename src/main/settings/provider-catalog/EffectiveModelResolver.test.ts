@@ -64,9 +64,17 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     ]);
   });
 
-  it('keeps Grok Max usable when the unselected Fast target is absent', () => {
+  it('hands out one frozen catalog request per provider object', () => {
     const grok = provider('grok-account', 'OpenAIResponses');
     const request = buildEffectiveCatalogRequest(grok);
+    expect(buildEffectiveCatalogRequest(grok)).toBe(request);
+    expect(Object.isFrozen(request.catalog)).toBe(true);
+    expect(buildEffectiveCatalogRequest({ ...grok })).not.toBe(request);
+  });
+
+  it('keeps Grok Max usable when the unselected Fast target is absent', () => {
+    const grok = provider('grok-account', 'OpenAIResponses');
+    const request = { ...buildEffectiveCatalogRequest(grok) };
     request.discovery = {
       source: 'discovery',
       observedAt: '2026-11-02T00:00:00.000Z',
@@ -109,7 +117,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     'plans Grok Fast=%s Max=%s from the compiled and discovered catalog',
     (fastModel, maxContextMode, effectiveModelId, contextWindowTokens, appliedBindingIds) => {
       const grok = provider('grok-account', 'OpenAIResponses');
-      const request = buildEffectiveCatalogRequest(grok);
+      const request = { ...buildEffectiveCatalogRequest(grok) };
       request.discovery = {
         source: 'discovery',
         observedAt: '2026-11-02T00:00:00.000Z',
@@ -260,7 +268,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
         },
       ],
     });
-    const request = buildEffectiveCatalogRequest(kimi);
+    const request = { ...buildEffectiveCatalogRequest(kimi) };
     request.discovery = {
       source: 'discovery',
       observedAt: '2026-07-17T00:00:00.000Z',
@@ -371,7 +379,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
       expect.objectContaining({ modelId: 'k3-256k', availability: 'unavailable' }),
       expect.objectContaining({ modelId: 'kimi-for-coding-highspeed', availability: 'unavailable' }),
     ]);
-    const request = buildEffectiveCatalogRequest(kimi);
+    const request = { ...buildEffectiveCatalogRequest(kimi) };
     request.discovery = { source: 'discovery', observedAt: '2026-07-17T00:00:00.000Z', models: discovery };
     const models = mergeEffectiveCatalog(request);
     expect(
@@ -397,7 +405,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
         availability: 'available',
       },
     ]);
-    const request = buildEffectiveCatalogRequest(minimax);
+    const request = { ...buildEffectiveCatalogRequest(minimax) };
     request.discovery = { source: 'discovery', observedAt: '2026-07-15T00:00:00.000Z', models: discovery };
     const models = mergeEffectiveCatalog(request);
     const base = models.find((model) => model.modelId === 'MiniMax-M2.7');
@@ -506,7 +514,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
       baseUrl: 'http://127.0.0.1:56606/v1',
       models: [{ id: 'local-model', label: 'Local model', enabled: true, defaultBudgetTokens: 65_536 }],
     };
-    const request = buildEffectiveCatalogRequest(configured);
+    const request = { ...buildEffectiveCatalogRequest(configured) };
     request.discovery = {
       source: 'discovery',
       observedAt: '2026-11-06T00:00:00.000Z',

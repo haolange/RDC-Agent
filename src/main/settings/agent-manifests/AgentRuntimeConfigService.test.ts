@@ -75,6 +75,23 @@ describe('AgentRuntimeConfigService scoped resources', () => {
     expect(projection.options.find((skill) => skill.id === 'rdc-tool-shell')?.unavailableToAgentIds).toEqual([]);
   });
 
+  it('parses skill files again only when they change, and picks up an edit on the next read', async () => {
+    const directory = path.join(userRoot, 'skills', 'debug');
+    fs.mkdirSync(directory, { recursive: true });
+    const skillPath = path.join(directory, 'SKILL.md');
+    fs.writeFileSync(skillPath, '---\nname: Debug\n---\nFirst method');
+    const { AgentRuntimeConfigService } = await import('./AgentRuntimeConfigService');
+    const service = new AgentRuntimeConfigService();
+    const first = service.loadSkill('debug');
+    expect(first?.instructions).toBe('First method');
+    expect(service.loadSkill('debug')).toBe(first);
+
+    fs.writeFileSync(skillPath, '---\nname: Debug\n---\nSecond, longer method');
+    expect(service.loadSkill('debug')?.instructions).toBe('Second, longer method');
+    fs.mkdirSync(path.join(directory, 'references'));
+    expect(service.loadSkill('debug')?.referencesPath).toBe(path.join(directory, 'references'));
+  });
+
   it('reports malformed overriding skills as catalog errors without exposing a lower-scope fallback', async () => {
     const project = path.join(root, 'project');
     const directory = path.join(project, '.rdc-agent', 'skills', 'debug');

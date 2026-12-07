@@ -226,6 +226,8 @@ Google Interactions 的事件由 `GoogleInteractionsStreamState` 逐字段校验
 
 Connection Test、Connect 的贡献经 `refreshEffectiveCatalogDiscovery` 写入 Effective Catalog；已配置 Refresh 与自动 SWR 共用 `EffectiveCatalogService.refreshDiscovery` 和同一 discovery loader，不再先写回 Provider 设置；读取快照时只在需要刷新（无发现结果或已过期、且不在退避窗口）时才解析 loader。
 
+一个回合会多次解析同一 Provider 的目录（路由、复核路由、子代理规划、能力证据）。`buildEffectiveCatalogRequest` 按 Provider 对象、surface 与模型覆盖文件给出同一个冻结的请求对象；`EffectiveCatalogService` 以该对象为键复用快照，直到它读过的发现、权益、观察证据、失败记录、刷新状态或临时配额有变，或其中最早的过期时间到达。请求对象传入后不得修改，需要不同字段时浅拷贝一份。一个不会过期、内容与已记录完全相同的观察证据不重写状态文件，也不广播。
+
 - Test 成功必须就地写入已发现的 contributions 并广播，禁止为徽章另开 renderer 假状态；未提交的替换密钥写入 `anonymous:{providerId}`，不得覆盖 live `activeAccountId`。
 - Settings 模型行徽章只反映 catalog `availability`：有新鲜缓存显示 OK；无缓存或 `refreshing` 显示加载中，禁止先闪「待确认」；刷新失败且可用性未知时显示「刷新失败」并以失败原因为提示，只有刷新完成而账号目录仍未确认时才显示「待确认」。
 - 被新配置取代的刷新不落盘、不发布旧结果，但会广播当前配置的快照，以清除旧一代的加载状态。

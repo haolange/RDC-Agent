@@ -43,6 +43,12 @@ export interface MainThreadHealthClock {
 
 const NANOSECONDS_PER_MS = 1e6;
 const roundMs = (value: number): number => Math.round(value * 10) / 10;
+/**
+ * The histogram records the whole interval between its samples, so an idle loop reads as the sampling resolution;
+ * the delay is what comes on top of it.
+ */
+const delayMs = (intervalNs: number): number =>
+  roundMs(Math.max(0, intervalNs / NANOSECONDS_PER_MS - HISTOGRAM_RESOLUTION_MS));
 
 function pushBounded<T>(ring: T[], item: T, limit: number): void {
   ring.push(item);
@@ -111,9 +117,9 @@ export class MainThreadHealth {
     const histogram = this.histogram;
     return {
       endedAt: this.clock.wallClock(),
-      p50Ms: histogram ? roundMs(histogram.percentile(50) / NANOSECONDS_PER_MS) : 0,
-      p99Ms: histogram ? roundMs(histogram.percentile(99) / NANOSECONDS_PER_MS) : 0,
-      maxMs: histogram ? roundMs(histogram.max / NANOSECONDS_PER_MS) : 0,
+      p50Ms: histogram ? delayMs(histogram.percentile(50)) : 0,
+      p99Ms: histogram ? delayMs(histogram.percentile(99)) : 0,
+      maxMs: histogram ? delayMs(histogram.max) : 0,
       stalls: this.stallsThisMinute,
     };
   }

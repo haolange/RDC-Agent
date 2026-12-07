@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { errorCodeOf } from '@shared/errors/appError';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
@@ -10,7 +11,8 @@ export type ContextCompositionState =
   | { status: 'loading' }
   /** `pending`: another request was chosen and is still being read; the composition shown is the one before it. */
   | { status: 'ready'; composition: ContextComposition | null; pending: boolean }
-  | { status: 'failed'; detail: string };
+  /** `earlierFormat`: the request was stored whole by an earlier version; reading again cannot show it. */
+  | { status: 'failed'; detail: string; earlierFormat: boolean };
 
 const requestKey = (request: ContextRequestRef | null) =>
   request ? `${request.scopeId}|${request.turnKey}|${request.requestId}` : 'latest';
@@ -36,7 +38,13 @@ export function useContextComposition(sessionId: string, request: ContextRequest
   if (value.status === 'ready' && (shown?.identity !== identity || shown.composition !== value.value)) {
     setShown({ sessionId, identity, composition: value.value });
   }
-  if (value.status === 'error') return { status: 'failed', detail: errorDetail(value.error) };
+  if (value.status === 'error') {
+    return {
+      status: 'failed',
+      detail: errorDetail(value.error),
+      earlierFormat: errorCodeOf(value.error) === 'STORAGE_SCHEMA',
+    };
+  }
   if (shown?.sessionId !== sessionId) return { status: 'loading' };
   return { status: 'ready', composition: shown.composition, pending: shown.identity !== identity };
 }

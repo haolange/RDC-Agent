@@ -145,8 +145,8 @@
       "complexity": 48
     },
     "src/main/settings/provider-catalog/ProviderModelDiscovery.ts": {
-      "lines": 256,
-      "complexity": 52
+      "lines": 247,
+      "complexity": 51
     },
     "src/main/settings/settings-core/providerUserState.ts": {
       "complexity": 43
