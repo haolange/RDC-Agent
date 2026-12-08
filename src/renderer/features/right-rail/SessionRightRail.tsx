@@ -49,7 +49,7 @@ export const SessionRightRail: React.FC = () => {
       <FailureAlert
         reason={traceLoad.reason}
         contextKey="app.error.loadFailed"
-        onRetry={() => void loadSessionTrace(sessionId)}
+        onRetry={() => void loadSessionTrace(sessionId, { force: true })}
       />
     ) : null;
   const rightPanel = presentation?.rightPanel;

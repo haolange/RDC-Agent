@@ -193,8 +193,11 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
   // Split whether or not the source is still streaming: a split that changed when streaming ended would remount
   // every block and drop disclosure, Mermaid and media state.
   const blocks = useMemo(
-    () => splitMarkdownBlocks(preserveSource ? content : normalizeAssistantMarkdown(content)),
-    [content, preserveSource],
+    () =>
+      splitMarkdownBlocks(preserveSource ? content : normalizeAssistantMarkdown(content), {
+        streaming: Boolean(deferHeavyPlugins),
+      }),
+    [content, preserveSource, deferHeavyPlugins],
   );
   const components = useMemo(
     () => createMarkdownComponents(renderImage, renderLink, interactive),

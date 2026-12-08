@@ -66,8 +66,9 @@ it('offers copy as image only while the block fits the panel it is shown in', as
   expect(fitting.button?.hasAttribute('aria-disabled')).toBe(false);
   await act(async () => {
     fitting.button?.click();
-    await new Promise((resolve) => setTimeout(resolve, 10));
   });
-  expect(copyRegionImage).toHaveBeenCalledWith({ x: 10, y: 120, width: 500, height: 200 });
+  await vi.waitFor(() => {
+    expect(copyRegionImage).toHaveBeenCalledWith({ x: 10, y: 120, width: 500, height: 200 });
+  });
   fitting.unmount();
 });

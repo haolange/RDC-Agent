@@ -28,6 +28,7 @@ import {
   type ClaimRecord,
   type ClaimSet,
   type EvidencePack,
+  type WaivedCheckRecord,
   type EvidenceRecord,
   type ExperimentRecord,
   type InvestigationArtifactManifest,
@@ -357,6 +358,14 @@ export const ChallengeRecordSchema: ZodType<ChallengeRecord> = z
     }
   });
 
+export const WaivedCheckRecordSchema: ZodType<WaivedCheckRecord> = z
+  .object({
+    check: nonEmpty,
+    reason: nonEmpty,
+    userMessageId: nonEmpty,
+  })
+  .strict();
+
 export const MissionCheckpointSchema: ZodType<MissionCheckpoint> = z
   .object({
     checkpointId: nonEmpty,
@@ -367,6 +376,10 @@ export const MissionCheckpointSchema: ZodType<MissionCheckpoint> = z
     established: z.array(nonEmpty).describe('Resolvable investigation ClaimRecord.claimId values; not artifact URIs.'),
     rejected: z.array(nonEmpty).describe('Resolvable investigation ClaimRecord.claimId values; not artifact URIs.'),
     completedExperiments: z.array(nonEmpty).describe('Resolvable investigation ExperimentRecord.experimentId values.'),
+    waivedChecks: z
+      .array(WaivedCheckRecordSchema)
+      .optional()
+      .describe('Checks explicitly waived by the user under userOverride; kept separate from verified checks.'),
     reasonForReplan: optionalNonEmpty,
     currentWorldStateId: nonEmpty.describe('Resolvable investigation WorldState.worldStateId.'),
     criticalArtifactRefs: z
@@ -394,6 +407,12 @@ export const InvestigationReportSchema: ZodType<InvestigationReport> = z
         'Logical EvidenceRecord.evidenceId values, including EvidencePack item IDs; not Investigation artifactId values.',
       ),
     experimentIds: z.array(nonEmpty),
+    waivedChecks: z
+      .array(WaivedCheckRecordSchema)
+      .optional()
+      .describe(
+        'Checks explicitly waived by the user under userOverride; kept separate from verified verification coverage.',
+      ),
     reportContract: z
       .object({
         conclusion: nonEmpty,

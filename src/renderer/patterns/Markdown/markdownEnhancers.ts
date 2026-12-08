@@ -30,7 +30,7 @@ export function loadMarkdownEnhancers(): Promise<void> {
         const highlightOptions = { languages: MARKDOWN_LANGUAGES, aliases: MARKDOWN_LANGUAGE_ALIASES };
         enhancers = {
           streamingRehypePlugins: [[rehypeHighlight, { ...highlightOptions, detect: false }]],
-          fullRehypePlugins: [rehypeKatex, [rehypeHighlight, { ...highlightOptions, detect: true }]],
+          fullRehypePlugins: [rehypeKatex, [rehypeHighlight, { ...highlightOptions, detect: false }]],
           hljs,
         };
         for (const listener of listeners) listener();

@@ -28,6 +28,7 @@ describe('turn_complete dryRun and userOverride', () => {
       ];
     });
 
+    handle.eligibleUserOverrideMessages = () => [{ userMessageId: 'msg-dry', excerpt: '按现状收口', createdAt: 2_500 }];
     const tool = createTurnCompletionTool(handle);
     const result = await tool.execute('call-dry', { disposition: 'completed', dryRun: true });
     expect(decide).not.toHaveBeenCalled();
@@ -37,6 +38,7 @@ describe('turn_complete dryRun and userOverride', () => {
       dryRun: true,
       ready: false,
       gaps: [expect.objectContaining({ id: 'g-1' })],
+      eligibleUserOverrideMessages: [{ userMessageId: 'msg-dry', excerpt: '按现状收口', createdAt: 2_500 }],
     });
     coordinator.endTurn(handle);
   });
@@ -61,14 +63,37 @@ describe('turn_complete dryRun and userOverride', () => {
       }),
     ).rejects.toMatchObject({ code: 'TURN_COMPLETION_INVALID' });
 
+    await expect(
+      tool.execute('call-non-waivable', {
+        disposition: 'partial',
+        userOverride: {
+          userMessageId: 'msg-real',
+          reason: 'skip everything',
+          waivedChecks: ['sandbox:bypass'],
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'TURN_COMPLETION_INVALID' });
+
     const valid = await tool.execute('call-ok', {
       disposition: 'blocked',
-      userOverride: { userMessageId: 'msg-real', reason: 'User asked to accept current partial state' },
+      userOverride: {
+        userMessageId: 'msg-real',
+        reason: 'User asked to accept current partial state',
+        waivedChecks: ['independent_verifier'],
+      },
     });
-    expect(valid.details).toMatchObject({ disposition: 'blocked' });
+    expect(valid.details).toMatchObject({
+      disposition: 'blocked',
+      userOverride: {
+        userMessageId: 'msg-real',
+        reason: 'User asked to accept current partial state',
+        waivedChecks: ['independent_verifier'],
+      },
+    });
     expect(handle.completionDeclaration?.userOverride).toEqual({
       userMessageId: 'msg-real',
       reason: 'User asked to accept current partial state',
+      waivedChecks: ['independent_verifier'],
       verifiedUserMessage: '停下来按现状结束吧',
     });
     coordinator.endTurn(handle);

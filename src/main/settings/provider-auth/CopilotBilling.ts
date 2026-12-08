@@ -211,6 +211,20 @@ export function parseCopilotBillingContribution(
   };
 }
 
+function copilotModelReasoning(
+  entry: Record<string, unknown>,
+  supports: Record<string, unknown>,
+  preferredProtocol: ModelRouteOption['route']['protocol'] | undefined,
+): ReasoningControl | undefined {
+  const efforts =
+    entry.supported_reasoning_efforts ??
+    supports.reasoning_effort ??
+    (preferredProtocol === 'AnthropicMessages' && supports.adaptive_thinking === true
+      ? ['low', 'medium', 'high', 'max']
+      : undefined);
+  return parseCopilotReasoningControl(efforts, entry.default_reasoning_effort ?? 'medium', preferredProtocol);
+}
+
 export function parseCopilotModelCatalog(
   payload: unknown,
   apiBaseUrl = 'https://api.githubcopilot.com',
@@ -247,12 +261,8 @@ export function parseCopilotModelCatalog(
     const label = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : id;
     const routeOptions = copilotRouteOptions(supportedEndpoints, apiBaseUrl);
     const preferredProtocol = routeOptions[0]?.route.protocol;
-    const reasoning = parseCopilotReasoningControl(
-      entry.supported_reasoning_efforts,
-      entry.default_reasoning_effort,
-      preferredProtocol,
-    );
     const supports = record(capabilities.supports);
+    const reasoning = copilotModelReasoning(entry, supports, preferredProtocol);
     const toolCalling = explicitCapability(supports.tool_calls);
     const visionInput = explicitCapability(supports.vision);
     const structuredOutput = explicitCapability(supports.structured_outputs);

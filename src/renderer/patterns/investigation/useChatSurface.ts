@@ -4,7 +4,8 @@ import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
 import { readChatSurface } from '../../services/investigationArtifacts';
 import { useWorkflowStore } from '../../stores/workflowStore';
-import type { InvestigationBlockView } from '@shared/types/investigationVisualReport';
+import type { ChatSurfaceReadResult, InvestigationBlockView } from '@shared/types/investigationVisualReport';
+import type { ElectronAPI } from '@shared/types/electron';
 import type { SurfaceView } from '@shared/types/surface';
 
 type ChatSurfaceView = SurfaceView<InvestigationBlockView>;
@@ -27,6 +28,7 @@ interface CachedSurface {
  * resolved surface is kept; a link that failed is asked again on its next mount.
  */
 const surfaces = new Map<string, CachedSurface>();
+const inflightByApi = new WeakMap<ElectronAPI, Map<string, Promise<ChatSurfaceReadResult>>>();
 
 const remember = (key: string, entry: CachedSurface) => {
   surfaces.delete(key);
@@ -34,15 +36,25 @@ const remember = (key: string, entry: CachedSurface) => {
   if (surfaces.size > CACHE_LIMIT) surfaces.delete(surfaces.keys().next().value!);
 };
 
-/** The session's newest investigation record, as the right rail's projection lists them newest first. */
-function useRecordRevision(sessionId: string): string {
-  return useWorkflowStore((state) => {
-    const presentation = state.tracePresentation;
-    if (presentation?.sessionId !== sessionId) return '';
-    const { rows, totalCount } = presentation.rightPanel.artifacts;
-    const [newest] = rows;
-    return newest ? `${totalCount}|${newest.artifactId}|${newest.contentHash}` : '';
+function readChatSurfaceDeduped(
+  api: ElectronAPI | undefined,
+  sessionId: string,
+  link: string,
+  requestKey: string,
+): Promise<ChatSurfaceReadResult> {
+  if (!api) return readChatSurface(api, { sessionId, link });
+  let map = inflightByApi.get(api);
+  if (!map) {
+    map = new Map();
+    inflightByApi.set(api, map);
+  }
+  const existing = map.get(requestKey);
+  if (existing) return existing;
+  const promise = readChatSurface(api, { sessionId, link }).finally(() => {
+    map.delete(requestKey);
   });
+  map.set(requestKey, promise);
+  return promise;
 }
 
 const LOADING: ChatSurfaceState = { status: 'loading' };
@@ -53,17 +65,30 @@ const LOADING: ChatSurfaceState = { status: 'loading' };
  */
 export function useChatSurface(sessionId: string, link: string): ChatSurfaceState {
   const api = useElectronApi();
-  const revision = useRecordRevision(sessionId);
+  const revision = useWorkflowStore((state) => {
+    const slice = state.activeSessionId === sessionId ? state : (state.bySessionId[sessionId] ?? null);
+    const presentation = slice?.tracePresentation;
+    if (!presentation) return '';
+    const { rows, totalCount } = presentation.rightPanel.artifacts;
+    const [newest] = rows;
+    return newest ? `${totalCount}|${newest.artifactId}|${newest.contentHash}` : '';
+  });
+  const waitingForTrace = useWorkflowStore((state) => {
+    const slice = state.activeSessionId === sessionId ? state : (state.bySessionId[sessionId] ?? null);
+    return Boolean(slice && !slice.tracePresentation && slice.traceLoad.status === 'loading');
+  });
   const key = `${sessionId}|${link}`;
   const [entering] = useState(() => !surfaces.has(key));
   const cached = surfaces.get(key);
   const fresh = cached?.revision === revision ? cached.surface : null;
-  const read = useAsyncValue(fresh ? null : `${key}|${revision}`, async () => {
-    const result = await readChatSurface(api, { sessionId, link });
+  const requestKey = `${key}|${revision}`;
+  const read = useAsyncValue(fresh || waitingForTrace ? null : requestKey, async () => {
+    const result = await readChatSurfaceDeduped(api, sessionId, link, requestKey);
     if (result.ok) remember(key, { revision, surface: result.surface });
     return result;
   });
   if (fresh) return { status: 'ready', surface: fresh, entering };
+  if (waitingForTrace) return LOADING;
   if (read.status === 'error') return { status: 'failed', changed: false, detail: errorDetail(read.error) };
   if (read.status !== 'ready') return cached ? { status: 'ready', surface: cached.surface, entering } : LOADING;
   const result = read.value;

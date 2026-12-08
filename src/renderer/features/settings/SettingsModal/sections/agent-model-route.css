@@ -79,66 +79,84 @@
 }
 
 /*
- * Model routes above the scope switch: ordinary settings rows, not a banner. One grid owns the columns and each row
- * is a subgrid, so the default and auto-review pickers line up under one pair of column labels.
+ * Three compact horizontal route cards above the scope switch so the Agent list below keeps its height.
  */
 .settings-agent-defaults {
-  --settings-agent-defaults-model: min(18rem, 30%);
-  --settings-agent-defaults-level: min(11rem, 24%);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--settings-agent-defaults-model) var(--settings-agent-defaults-level);
-  column-gap: var(--space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-3);
   flex: 0 0 auto;
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--token-border-muted);
 }
 
-.settings-agent-defaults-head,
 .settings-agent-defaults-row {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--token-border-card);
+  border-radius: var(--radius-md);
+  background: var(--token-bg-panel);
+}
+
+.settings-agent-defaults-card-head {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.settings-agent-defaults-head {
-  color: var(--token-text-secondary);
+.settings-agent-defaults-card-head .settings-field-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-agent-defaults-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.settings-agent-defaults-controls > * {
+  min-width: 0;
+  width: 100%;
+}
+
+.settings-agent-defaults-controls .settings-model-cascade-trigger,
+.settings-agent-defaults-controls .select {
+  height: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
   font-size: var(--type-meta-size);
-  line-height: var(--leading-tight);
 }
 
-.settings-agent-defaults-head > :first-child {
-  grid-column: 2;
-}
-
-.settings-agent-defaults-row {
-  row-gap: var(--space-2);
-  padding-block: var(--space-3);
-}
-
-.settings-agent-defaults-head + .settings-agent-defaults-row {
-  padding-block-start: var(--space-2);
-}
-
-.settings-agent-defaults-row + .settings-agent-defaults-row {
-  border-top: 1px solid var(--token-border-subtle);
+.settings-agent-defaults-row .settings-field-warning {
+  margin: 0;
+  color: var(--token-status-warning);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
 }
 
 .settings-agent-defaults-error {
-  grid-column: 1 / -1;
+  margin-top: var(--space-1);
 }
 
-/* Narrow panels: the label spans the row and the two pickers share its width below, still under the column labels. */
-@container settings-panel (max-width: 36rem) {
+@container settings-panel (max-width: 56rem) {
+  .settings-agent-defaults-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container settings-panel (max-width: 44rem) {
   .settings-agent-defaults {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  }
-
-  .settings-agent-defaults-head > :first-child {
-    grid-column: 1;
-  }
-
-  .settings-agent-defaults-row > .settings-field-copy {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

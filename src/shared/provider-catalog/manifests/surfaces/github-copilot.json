@@ -221,6 +221,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -275,6 +276,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -329,6 +331,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -628,6 +631,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -686,6 +690,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -744,6 +749,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -802,6 +808,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -860,6 +867,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -918,6 +926,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -976,6 +985,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }
@@ -1034,6 +1044,7 @@
           "kind": "unknown",
           "supportsOff": false,
           "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
             "kind": "none"
           }

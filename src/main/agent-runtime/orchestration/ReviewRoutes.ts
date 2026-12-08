@@ -4,10 +4,14 @@ import {
   type CanonicalAgentModelId,
 } from '@shared/utils/agentModelRoute';
 import { AppError } from '@shared/errors/appError';
+import { loadProviderSurface } from '../../provider-catalog/ProviderCatalogRegistry';
 import {
+  awaitFirstCatalogLoad,
   planEffectiveModelRequest,
+  resolveEffectiveCatalog,
   resolveEffectiveModel,
 } from '../../settings/provider-catalog/EffectiveModelResolver';
+import { providerConnectionService } from '../../settings/provider-auth/ProviderConnectionService';
 import {
   freezeProviderRuntimeCredentials,
   releaseProviderRuntimeCredentials,
@@ -109,6 +113,52 @@ function freezeClosingReviewRoute(
 }
 
 export type ReadyReviewRoute = Extract<FrozenReviewRoute, { status: 'ready' }>;
+
+export interface ReviewRouteWarmDeps {
+  loadSurface?: (providerId: string) => Promise<unknown>;
+  awaitFirstLoad?: (providerId: string, providers: ProviderLookup, signal?: AbortSignal) => Promise<void>;
+  refreshModels?: (providerId: string) => Promise<unknown>;
+  signal?: AbortSignal;
+}
+
+/**
+ * Ensures any Settings-bound review provider has loaded its manifest surface and initial catalog before
+ * `freezeReviewRoutes` resolves its model, mirroring `resolveExecutableRoute` for cross-provider reviews.
+ */
+export async function prepareReviewRoutes(
+  agentModels: AgentModelSettings,
+  turn: ReviewTurnRoute,
+  approved: boolean,
+  providers: ProviderLookup = settingsService.providerConnections,
+  deps: ReviewRouteWarmDeps = {},
+): Promise<{ permissionReview: FrozenReviewRoute; closingReview: ReadyReviewRoute | null }> {
+  const routes: CanonicalAgentModelId[] = [];
+  const closing = approved ? resolveClosingReviewModel(agentModels) : null;
+  if (closing?.kind === 'model' && closing.route) routes.push(closing.route);
+  const permission = resolvePermissionReviewModel(agentModels);
+  if (permission.route) routes.push(permission.route);
+
+  const loadSurface = deps.loadSurface ?? loadProviderSurface;
+  const awaitFirstLoad = deps.awaitFirstLoad ?? awaitFirstCatalogLoad;
+  const refreshModels =
+    deps.refreshModels ?? ((providerId: string) => providerConnectionService.refreshProviderModels(providerId));
+  const seen = new Set<string>();
+  for (const route of routes) {
+    const key = `${route.providerId}\0${route.modelId}`;
+    if (seen.has(key) || deps.signal?.aborted) continue;
+    seen.add(key);
+    await loadSurface(route.providerId);
+    await awaitFirstLoad(route.providerId, providers, deps.signal);
+    if (deps.signal?.aborted || providers.get(route.providerId)?.status !== 'verified') continue;
+    const catalog = resolveEffectiveCatalog(route.providerId, providers);
+    const model = resolveEffectiveModel(route.providerId, route.modelId, providers);
+    const unproven = !model ? Boolean(catalog) : model.availability === 'unknown' || Boolean(catalog?.lastRefreshError);
+    if (unproven) {
+      await refreshModels(route.providerId).catch(() => undefined);
+    }
+  }
+  return freezeReviewRoutes(agentModels, turn, approved, providers);
+}
 
 /**
  * Both review routes of one turn; only an approved execution has a closing review. An approved execution whose

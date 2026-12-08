@@ -356,7 +356,7 @@ describe('ContextOverviewPage phase authority', () => {
     expect(html).not.toContain('contextBreakdown.lastActual');
   });
 
-  it('explains the compaction line and remaining generation budget', () => {
+  it('keeps run totals and cost behind the disclosure when collapsed alongside category breakdown', () => {
     const html = renderToStaticMarkup(
       React.createElement(ContextOverviewPage, {
         detailsExpanded: false,
@@ -385,7 +385,8 @@ describe('ContextOverviewPage phase authority', () => {
     expect(html).toContain('<dt>contextBreakdown.turnOutput</dt><dd>~384k</dd>');
     expect(html).not.toContain('contextBreakdown.fullWindow');
     expect(html).toContain('20k / 1M');
-    expect(html).toContain('context-breakdown-run-meter');
+    expect(html).not.toContain('context-breakdown-run-meter');
+    expect(html).not.toContain('data-testid="context-breakdown-cost"');
     expect(html).not.toContain('context-breakdown-legend');
   });
 

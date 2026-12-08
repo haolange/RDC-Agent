@@ -256,4 +256,58 @@ describe('Copilot account catalog parser', () => {
       }),
     ]);
   });
+
+  it('parses capabilities.supports.reasoning_effort from live Copilot models and defaults to medium when omitted', () => {
+    const catalog = parseCopilotModelCatalog({
+      data: [
+        {
+          id: 'gpt-6-luna',
+          name: 'GPT-6 Luna',
+          model_picker_enabled: true,
+          supported_endpoints: ['/responses', 'ws:/responses'],
+          capabilities: {
+            type: 'chat',
+            supports: {
+              reasoning_effort: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+              tool_calls: true,
+              vision: true,
+              structured_outputs: true,
+            },
+            limits: { max_context_window_tokens: 400_000, max_prompt_tokens: 272_000, max_output_tokens: 128_000 },
+          },
+        },
+        {
+          id: 'gemini-4-hydrogen',
+          name: 'Gemini 4 Hydrogen',
+          model_picker_enabled: true,
+          supported_endpoints: ['/chat/completions'],
+          capabilities: {
+            type: 'chat',
+            supports: { reasoning_effort: ['low', 'medium', 'high', 'xhigh'], tool_calls: true },
+            limits: { max_context_window_tokens: 1_048_576, max_prompt_tokens: 983_040, max_output_tokens: 65_536 },
+          },
+        },
+      ],
+    });
+
+    const luna = catalog.contributions.find((m) => m.modelId === 'gpt-6-luna');
+    expect(luna?.controls?.reasoning).toMatchObject({
+      kind: 'levels',
+      supportsOff: true,
+      levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+      defaultSelection: 'medium',
+    });
+    const hydrogen = catalog.contributions.find((m) => m.modelId === 'gemini-4-hydrogen');
+    expect(hydrogen?.controls?.reasoning).toMatchObject({
+      kind: 'levels',
+      supportsOff: false,
+      levels: ['low', 'medium', 'high', 'xhigh'],
+      defaultSelection: 'medium',
+    });
+    expect(
+      parseCopilotBillingContribution('gemini-4-hydrogen', catalog.billingByModel['gemini-4-hydrogen']),
+    ).toMatchObject({
+      controls: { maxContext: { state: 'fixed', fixedValue: true, entitlement: 'granted' } },
+    });
+  });
 });

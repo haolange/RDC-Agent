@@ -10,9 +10,11 @@ const lanes = new RevisionLanes();
 const inFlightLoads = new Map<string, Promise<void>>();
 
 /** Reads the session's right-rail projection; a read that a later read or push superseded changes nothing. */
-export function loadSessionTrace(sessionId: string): Promise<void> {
-  const existing = inFlightLoads.get(sessionId);
-  if (existing) return existing;
+export function loadSessionTrace(sessionId: string, options?: { force?: boolean }): Promise<void> {
+  if (!options?.force) {
+    const existing = inFlightLoads.get(sessionId);
+    if (existing) return existing;
+  }
   const revision = lanes.begin(sessionId);
   useWorkflowStore.getState().beginSessionTraceLoad(sessionId);
   const load = window.electronAPI.trace

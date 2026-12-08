@@ -33,7 +33,7 @@ export function useCaptureActions(
   const [error, setError] = useState<{ reason: unknown; action: CaptureAction } | null>(null);
   const refreshProjection = useCallback(async () => {
     await reload();
-    await loadSessionTrace(scope.sessionId);
+    await loadSessionTrace(scope.sessionId, { force: true });
   }, [reload, scope]);
   const run = async (
     operation: CaptureAction,

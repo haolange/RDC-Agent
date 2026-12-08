@@ -1435,33 +1435,34 @@ describe('EffectiveCatalogService', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  it('normalizes omitted defaultSelection to canonical off when a catalog layer replaces reasoning with kind unknown', async () => {
+  it('fails closed when a catalog layer replaces reasoning with kind unknown and omits defaultSelection', async () => {
     const { mergeEffectiveCatalog } = await import('./effectiveCatalogMerge');
-    const [projected] = mergeEffectiveCatalog({
-      ...request(),
-      catalog: {
-        source: 'catalog',
-        observedAt: '2026-07-13T00:00:00.000Z',
-        models: [
-          {
-            modelId: 'claude-haiku-5.5',
-            label: 'Claude Haiku 5.5',
-            availability: 'available',
-            route,
-            defaultBudgetTokens: 200_000,
-            controls: {
-              reasoning: {
-                kind: 'unknown',
-                supportsOff: false,
-                levels: [],
-                wireProfile: { kind: 'none' },
-              } as unknown as EffectiveModel['controls']['reasoning'],
+    expect(() =>
+      mergeEffectiveCatalog({
+        ...request(),
+        catalog: {
+          source: 'catalog',
+          observedAt: '2026-07-13T00:00:00.000Z',
+          models: [
+            {
+              modelId: 'claude-haiku-5.5',
+              label: 'Claude Haiku 5.5',
+              availability: 'available',
+              route,
+              defaultBudgetTokens: 200_000,
+              controls: {
+                reasoning: {
+                  kind: 'unknown',
+                  supportsOff: false,
+                  levels: [],
+                  wireProfile: { kind: 'none' },
+                } as unknown as EffectiveModel['controls']['reasoning'],
+              },
             },
-          },
-        ],
-      },
-    });
-    expect(projected.controls.reasoning.defaultSelection).toBe('off');
+          ],
+        },
+      }),
+    ).toThrow('provider-a/claude-haiku-5.5 has invalid or missing controls.reasoning.defaultSelection.');
   });
 
   it('inherits github-copilot surface route headers onto discovered routeOptions lacking headers', async () => {

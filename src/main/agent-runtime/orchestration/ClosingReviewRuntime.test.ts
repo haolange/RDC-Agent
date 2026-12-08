@@ -6,6 +6,7 @@ vi.mock('../prompt/VerdictRequest', () => verdictRequest);
 import { AppError } from '@shared/errors/appError';
 import {
   CLOSING_REVIEW_ATTEMPTS,
+  CLOSING_REVIEW_MAX_TOKENS,
   ClosingReviewCycleError,
   ClosingReviewVerdictSchema,
   requestClosingReview,
@@ -35,6 +36,19 @@ describe('closing review verdict', () => {
     expect(
       ClosingReviewVerdictSchema.safeParse({ verdict: 'accept', basis: '目标已全部回答。', action: null }).success,
     ).toBe(true);
+  });
+
+  it('normalizes sha256:-prefixed action ref hashes and uses a 16384 output token ceiling', () => {
+    expect(CLOSING_REVIEW_MAX_TOKENS).toBe(16_384);
+    const parsed = ClosingReviewVerdictSchema.parse({
+      ...reject('session://a'),
+      action: {
+        kind: 'investigate',
+        instruction: '核对证据引用。',
+        refs: [{ uri: 'session://a', hash: `sha256:${HASH}` }],
+      },
+    });
+    expect(parsed.action?.refs[0]?.hash).toBe(HASH);
   });
 
   it('treats an action naming references the materials never sent as an invalid reply', async () => {

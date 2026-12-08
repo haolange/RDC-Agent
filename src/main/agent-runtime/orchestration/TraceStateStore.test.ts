@@ -21,3 +21,23 @@ it('reports a damaged request tree instead of replacing it with an empty one', (
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), userRequests: 'none' }));
   expect(() => traceStateStore.read('session')).toThrow(expect.objectContaining({ code: 'STORAGE_CORRUPT' }));
 });
+
+it('preserves persisted updatedAt across cold and cached reads and keeps empty reads deterministic', () => {
+  fixture.sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-trace-state-'));
+  const emptyFirst = traceStateStore.read('empty-session');
+  const emptySecond = traceStateStore.read('empty-session');
+  expect(emptyFirst.updatedAt).toBe(emptySecond.updatedAt);
+
+  const written = traceStateStore.ensureRunRequest({
+    sessionId: 'session',
+    runId: 'run-1',
+    prompt: 'Inspect',
+    traceLaneId: 'lane-1',
+  });
+  const cachedRead = traceStateStore.read('session');
+  traceStateStore.clear('session');
+  const diskRead = traceStateStore.read('session');
+
+  expect(cachedRead.updatedAt).toBe(written.updatedAt);
+  expect(diskRead.updatedAt).toBe(written.updatedAt);
+});

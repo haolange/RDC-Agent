@@ -10,6 +10,11 @@ overrides:
   # its own zod 3 range carries the unpatched collection-validation memory exhaustion.
   gitlab-ai-provider>zod: ^4.6.7
   katex: ^0.19.1
+  # Fix high-severity transitive vulnerabilities reported by pnpm audit in CI build.
+  cross-spawn: ^7.1.2
+  ws: ^8.23.1
+  # node-gyp only calls tar.extract, which tar@8 preserves.
+  tar: ^8.1.5
 
 allowBuilds:
   '@swc/core': true
@@ -20,6 +25,7 @@ minimumReleaseAgeExclude:
   - '@ai-sdk/gateway@3.0.150'
   - '@ai-sdk/provider-utils@4.0.39'
   - ai@6.0.226
+  - tar@8.1.5
 
 patchedDependencies:
   # CodeMirror must use constructed sheets in Document under the desktop CSP.

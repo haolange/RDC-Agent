@@ -1,5 +1,6 @@
 import { generateEventId } from '@shared/utils/id';
 import { configuredRuntimeProvider, encodeAgentModel } from '../providers/ConfiguredRuntimeProvider';
+import { providerFirstByteTimeoutMs } from '../providers/internal/streamWatchdog';
 import { promptCacheCompiler } from './PromptCacheCompiler';
 import { requestEnvelopeBuilder } from './RequestEnvelopeBuilder';
 import { requestSnapshotStore } from './RequestSnapshotStore';
@@ -49,7 +50,13 @@ export interface AuxiliaryRequest {
  */
 export async function executeAuxiliaryRequest(request: AuxiliaryRequest): Promise<AssistantMessage> {
   request.signal?.throwIfAborted();
-  const { plan, promptPlan } = request;
+  const { promptPlan } = request;
+  const plan = request.plan.statePlan.store
+    ? {
+        ...request.plan,
+        statePlan: { ...request.plan.statePlan, store: false, reuseProviderState: false },
+      }
+    : request.plan;
   const turnId = generateEventId(request.purpose);
   const messages = [{ role: 'user' as const, content: request.userContent, timestamp: Date.now() }];
   const tools = [...request.tools];
@@ -97,6 +104,7 @@ export async function executeAuxiliaryRequest(request: AuxiliaryRequest): Promis
       reasoning: plan.reasoningWire,
       temperature: plan.temperature,
       maxTokens: request.maxTokens,
+      firstChunkTimeoutMs: providerFirstByteTimeoutMs(plan),
       ...(request.purpose === 'capability-probe' ? { capabilityProbe: true } : {}),
       signal: request.signal,
     },

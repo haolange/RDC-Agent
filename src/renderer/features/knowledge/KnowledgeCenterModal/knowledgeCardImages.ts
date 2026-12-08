@@ -11,8 +11,13 @@ export function isSafeKnowledgePreviewPath(relativePath: string): boolean {
   return Boolean(image && !image.includes('\0') && !image.split('/').includes('..') && IMAGE_EXT.test(image));
 }
 
+export interface KnowledgeImagePair {
+  observed: KnowledgeImageRef;
+  reference: KnowledgeImageRef;
+}
+
 export function groupKnowledgeImages(images: readonly KnowledgeImageRef[]): {
-  pairs: Array<{ observed: KnowledgeImageRef; reference: KnowledgeImageRef }>;
+  pairs: KnowledgeImagePair[];
   singles: KnowledgeImageRef[];
 } {
   const observed = images.filter((image) => image.role === 'observed');

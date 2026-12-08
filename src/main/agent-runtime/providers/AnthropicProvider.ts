@@ -645,6 +645,10 @@ function anthropicCacheControl(ttl: NonNullable<StreamOptions['promptCache']>['t
   return { type: 'ephemeral', ttl: ttl === 'one-hour' ? '1h' : '5m' };
 }
 
+/**
+ * Anthropic Messages rejects top-level JSON Schema combinators (`oneOf`/`allOf`/`anyOf`) on tool
+ * `input_schema`; strip only those top-level keywords when the object schema already supplies properties.
+ */
 function toAnthropicInputSchema(parameters: ToolDefinition['parameters']): Record<string, unknown> {
   const schema = parameters as Record<string, unknown>;
   if (schema.type !== 'object' || !('oneOf' in schema || 'allOf' in schema || 'anyOf' in schema)) {

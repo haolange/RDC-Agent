@@ -221,12 +221,6 @@ export function ContextOverviewPage({
         onLinkedSegment={setLinkedSegment}
       />
       <OverviewBudget model={model} />
-      <ContextRunMeterBand
-        usage={model.showUsage ? usage : null}
-        preparedInput={model.showPrepared && !model.awaitingWindow ? prepared?.preparedInputTokens : undefined}
-        historical={stale || model.showEstimated}
-      />
-      <ContextUsageCost usage={model.showUsage ? usage : null} />
       <Disclosure
         className="context-breakdown-disclosure"
         triggerClassName="context-breakdown-details-toggle"
@@ -238,6 +232,12 @@ export function ContextOverviewPage({
         }
         summary={t('contextBreakdown.breakdownLabel')}
       >
+        <ContextRunMeterBand
+          usage={model.showUsage ? usage : null}
+          preparedInput={model.showPrepared && !model.awaitingWindow ? prepared?.preparedInputTokens : undefined}
+          historical={stale || model.showEstimated}
+        />
+        <ContextUsageCost usage={model.showUsage ? usage : null} />
         <ContextLegend
           entries={model.breakdown}
           unavailable={!model.hasAuthoritativeBreakdown}

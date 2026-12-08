@@ -14,8 +14,14 @@ import type { FigureImage, InvestigationFigures } from '@shared/types/investigat
 
 const prefix = 'investigationReader.report' as const;
 
-const ReportSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <section>
+const REPORT_SECTION_CLASS_WAIVED = 'investigation-report-waived';
+
+const ReportSection: React.FC<{ title: string; className?: string; children: React.ReactNode }> = ({
+  title,
+  className,
+  children,
+}) => (
+  <section className={className}>
     <h3>{title}</h3>
     {children}
   </section>
@@ -151,6 +157,17 @@ export const ReportReviewPage: React.FC<{
         {experiments.length ? <ExperimentTable experiments={experiments} /> : null}
         <ExperimentFigures sessionId={sessionId} experiments={experiments} figures={figures} />
       </ReportSection>
+      {report.waivedChecks?.length ? (
+        <ReportSection title={t(`${prefix}.waivedChecks`)} className={REPORT_SECTION_CLASS_WAIVED}>
+          <ul className="investigation-reader-items" data-testid="investigation-report-waived-list">
+            {report.waivedChecks.map((item) => (
+              <li key={`${item.check}:${item.userMessageId}`}>
+                <strong>{item.check}</strong> — {item.reason}
+              </li>
+            ))}
+          </ul>
+        </ReportSection>
+      ) : null}
       <ReportSection title={t(`${prefix}.limits`)}>
         <p>{text(contract?.limitations)}</p>
       </ReportSection>

@@ -5,6 +5,7 @@ import { createClosingReviewGate, type ClosingReviewGate } from './ClosingReview
 import { requestClosingReview, runClosingReviewCycle } from './ClosingReviewRuntime';
 import { withFrozenReviewRoute } from './ReviewRoutes';
 import { STOP_STANDARD_SKILL_ID, stopStandardSection, type ClosingReviewSubject } from './ClosingReviewMaterials';
+import { collectCompletionGaps } from './TurnCompletionChecklist';
 import type { AgentTurnRun } from './AgentTurnRunner';
 
 /** The stop standard of the investigation method this execution preloaded, read once as the turn starts. */
@@ -31,6 +32,13 @@ function closingReviewSubject(
     turnStartedAt: turnHandle.startedAt,
     approved,
     userMessages: input.options?.reviewUserMessages ?? [],
+    previewCompletedGaps: (declaration) =>
+      collectCompletionGaps({
+        sessionId: executionScopeId,
+        turnHandle,
+        declaration: { ...declaration, disposition: 'completed' },
+        preview: true,
+      }),
     stopStandard: readStopStandard(run, approved),
     effectivePlan: preparedRuntime.effectivePlan,
     messages: () => run.slot?.agent.messages ?? [],

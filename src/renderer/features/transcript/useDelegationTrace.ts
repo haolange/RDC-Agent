@@ -1,6 +1,11 @@
 import React from 'react';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { RevisionLanes } from '../../lib/revisionLanes';
+import {
+  cacheDelegationHeaderPage,
+  getDelegationHeaderCache,
+  readDelegationHeaderWithLimit,
+} from './delegationHeaderCache';
 import type {
   DelegationTraceChange,
   DelegationTraceHeader,
@@ -118,11 +123,23 @@ export function useDelegationTrace(
   const request = React.useCallback(
     (read: number, pageRequest: PageRequest): Promise<DelegationTracePage | null> => {
       if (!api || !sessionId) return Promise.resolve(null);
-      return api.conversation
-        .getDelegationTrace({ sessionId, parentToolCallId, ...pageRequest })
-        .then((result) => (reads.isLatest('trace', read) ? result : null));
+      if (pageRequest.cursor === 0 && pageRequest.pageSize === 0 && pageRequest.sinceRevision === undefined) {
+        return readDelegationHeaderWithLimit(api, sessionId, parentToolCallId, reloads > 0).then((result) =>
+          reads.isLatest('trace', read) ? result : null,
+        );
+      }
+      return api.conversation.getDelegationTrace({ sessionId, parentToolCallId, ...pageRequest }).then((result) => {
+        if (result.header) {
+          cacheDelegationHeaderPage(getDelegationHeaderCache(api), `${sessionId}:${parentToolCallId}`, {
+            ...result,
+            steps: [],
+            nextCursor: null,
+          });
+        }
+        return reads.isLatest('trace', read) ? result : null;
+      });
     },
-    [api, sessionId, parentToolCallId, reads],
+    [api, sessionId, parentToolCallId, reads, reloads],
   );
 
   const fail = React.useCallback(
@@ -264,6 +281,15 @@ export function useDelegationTrace(
     (event: DelegationTraceChange) => {
       const state = live.current;
       if (state.header && event.revision <= state.header.revision) return;
+      if (api && sessionId) {
+        cacheDelegationHeaderPage(getDelegationHeaderCache(api), `${sessionId}:${parentToolCallId}`, {
+          header: event.header,
+          steps: [],
+          nextCursor: null,
+          total: event.header.total,
+          revision: event.revision,
+        });
+      }
       setHeaderLoading(false);
       if (state.header && !sameIdentity(state.header, event.header)) {
         // Another execution of the same call: its steps are a different record.
@@ -283,7 +309,7 @@ export function useDelegationTrace(
       );
       if (state.historyOpen && (state.earliest !== null || state.busy)) void sync();
     },
-    [startEpoch, loadTail, sync],
+    [api, sessionId, parentToolCallId, startEpoch, loadTail, sync],
   );
 
   React.useEffect(() => {

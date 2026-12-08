@@ -122,11 +122,7 @@
   z-index: var(--z-local-1);
 }
 
-.context-panel.ui-reading-sheet:not(.is-expanded) {
-  height: var(--reading-height);
-}
-
-/* Breakdown categories wait behind the shared Disclosure; a rule separates them cleanly from the run stat cards. */
+/* Breakdown categories, run totals, and cost wait behind the shared Disclosure so collapsed state stays compact. */
 .context-breakdown-disclosure {
   padding-top: var(--space-3);
   border-top: 1px solid var(--token-border-subtle);

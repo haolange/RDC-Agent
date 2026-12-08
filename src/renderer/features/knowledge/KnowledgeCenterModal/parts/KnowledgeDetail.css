@@ -68,13 +68,71 @@
   border-radius: var(--radius-sm);
 }
 
-.knowledge-case-tabs .ui-tabs-list {
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
+.knowledge-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
-
-.knowledge-case-tabs .ui-tabs-tab {
-  flex: 0 0 auto;
+.knowledge-inspector-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+.knowledge-inspector-stack {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--token-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--token-bg-raised);
+  overflow: hidden;
+}
+.knowledge-inspector-section + .knowledge-inspector-section {
+  border-top: 1px solid var(--token-border-subtle);
+}
+.knowledge-inspector-disclosure {
+  display: flex;
+  flex-direction: column;
+}
+.knowledge-inspector-disclosure > .ui-disclosure-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  transition: background var(--transition-fast);
+}
+.knowledge-inspector-disclosure > .ui-disclosure-header:hover,
+.knowledge-inspector-disclosure > .ui-disclosure-header:focus-within {
+  background: var(--token-interactive-hover);
+}
+.knowledge-inspector-trigger:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset-inset);
+  border-radius: var(--radius-sm);
+}
+.knowledge-inspector-trigger {
+  flex: 1 1 auto;
+  min-height: var(--control-height-sm);
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+}
+.knowledge-inspector-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-5);
+  height: var(--space-5);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--token-bg-muted);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+}
+.knowledge-inspector-body {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--token-border-subtle);
+  background: var(--token-surface-sunken);
 }
 .knowledge-case-section {
   scroll-margin-top: var(--space-5);
@@ -242,6 +300,10 @@
   display: grid;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
+}
+.knowledge-card-images-compare {
+  width: 100%;
+  --ui-image-compare-max-height: min(28vh, 240px);
 }
 .knowledge-card-images-pair {
   display: grid;

@@ -1,9 +1,15 @@
 import { useRef, useState } from 'react';
-import { Tabs } from '../../../../ui/Tabs';
+import { Disclosure } from '../../../../ui/Disclosure';
+import { Button } from '../../../../ui/Button';
 import { motionScrollBehavior } from '../../../../lib/motion';
 import { useI18n } from '../../../../i18n';
 import { CHAPTER_LABEL_KEYS } from '../knowledgeCenterLabels';
-import { hasReadableCaseChapter } from '../knowledgeCaseValues';
+import {
+  hasReadableCaseChapter,
+  isCaseRecord,
+  parseChapterValue,
+  withoutInternalReferences,
+} from '../knowledgeCaseValues';
 import { bodyWithoutTitle, markdownOutline } from '../knowledgeOutline';
 import { PlainButton } from '../../../../ui/PlainButton';
 import { CaseChapterContent } from './CaseChapterContent';
@@ -32,31 +38,78 @@ const CASE_READING_ORDER: readonly KnowledgeCaseChapter[] = [
 
 const sameText = (left: string, right: string) => left.replace(/\s+/gu, '') === right.replace(/\s+/gu, '');
 
+const DEFAULT_OPEN_CHAPTERS = new Set<KnowledgeCaseChapter>(['symptoms', 'rootCause', 'fix']);
+
+function chapterEntryCount(content: string | undefined): number | null {
+  if (!content) return null;
+  const parsed = parseChapterValue(content);
+  if (parsed === undefined) return null;
+  const cleaned = withoutInternalReferences(parsed);
+  if (Array.isArray(cleaned)) return cleaned.length;
+  if (isCaseRecord(cleaned)) return Object.keys(cleaned).length;
+  return null;
+}
+
 function CaseChapters({ card, chapters }: { card: KnowledgeCardDetail; chapters: KnowledgeCaseChapter[] }) {
   const { t } = useI18n();
-  const [selected, setSelected] = useState<string>(chapters[0] ?? '');
-  const chapter = chapters.find((entry) => entry === selected) ?? chapters[0];
-  if (!chapter) return null;
+  const [openChapters, setOpenChapters] = useState<ReadonlySet<KnowledgeCaseChapter>>(() => {
+    const initial = chapters.filter((entry) => DEFAULT_OPEN_CHAPTERS.has(entry));
+    return new Set(initial.length > 0 ? initial : chapters.slice(0, 1));
+  });
 
-  const section = (
-    <section className="knowledge-case-section" key={chapter} data-chapter={chapter}>
-      {chapters.length === 1 ? <h2>{t(CHAPTER_LABEL_KEYS[chapter])}</h2> : null}
-      <CaseChapterContent spaceId={card.spaceId} chapter={chapter} content={card.chapters![chapter]!} />
-    </section>
-  );
+  if (chapters.length === 1) {
+    const chapter = chapters[0]!;
+    return (
+      <section className="knowledge-case-section" key={chapter} data-chapter={chapter}>
+        <h2>{t(CHAPTER_LABEL_KEYS[chapter])}</h2>
+        <CaseChapterContent spaceId={card.spaceId} chapter={chapter} content={card.chapters![chapter]!} />
+      </section>
+    );
+  }
 
-  return chapters.length === 1 ? (
-    section
-  ) : (
-    <Tabs
-      className="knowledge-case-tabs"
-      label={t('knowledgeCenter.outline')}
-      tabs={chapters.map((entry) => ({ id: entry, label: t(CHAPTER_LABEL_KEYS[entry]) }))}
-      value={chapter}
-      onChange={setSelected}
-    >
-      {section}
-    </Tabs>
+  const allExpanded = chapters.every((entry) => openChapters.has(entry));
+  const toggleAll = () => {
+    setOpenChapters(allExpanded ? new Set() : new Set(chapters));
+  };
+  const setChapterOpen = (chapter: KnowledgeCaseChapter, open: boolean) => {
+    setOpenChapters((current) => {
+      const next = new Set(current);
+      if (open) next.add(chapter);
+      else next.delete(chapter);
+      return next;
+    });
+  };
+
+  return (
+    <div className="knowledge-inspector" data-testid="knowledge-case-inspector">
+      <div className="knowledge-inspector-toolbar">
+        <Button variant="ghost" size="sm" data-testid="knowledge-case-toggle-all" onClick={toggleAll}>
+          {allExpanded ? t('knowledgeCenter.collapseAll') : t('knowledgeCenter.expandAll')}
+        </Button>
+      </div>
+      <div className="knowledge-inspector-stack">
+        {chapters.map((chapter) => {
+          const content = card.chapters![chapter]!;
+          const count = chapterEntryCount(content);
+          const open = openChapters.has(chapter);
+          return (
+            <section className="knowledge-inspector-section" key={chapter} data-chapter={chapter}>
+              <Disclosure
+                className="knowledge-inspector-disclosure"
+                triggerClassName="knowledge-inspector-trigger"
+                bodyClassName="knowledge-inspector-body knowledge-case-section"
+                open={open}
+                onOpenChange={(nextOpen) => setChapterOpen(chapter, nextOpen)}
+                summary={t(CHAPTER_LABEL_KEYS[chapter])}
+                trailing={count !== null ? <span className="knowledge-inspector-count">{count}</span> : undefined}
+              >
+                <CaseChapterContent spaceId={card.spaceId} chapter={chapter} content={content} />
+              </Disclosure>
+            </section>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -88,6 +141,7 @@ export function KnowledgeCardDocument({ card }: { card: KnowledgeCardDetail }) {
           key={JSON.stringify(['images', card.spaceId, card.cardId])}
           spaceId={card.spaceId}
           images={card.images}
+          title={card.title}
         />
       ) : null}
       {outline.length >= OUTLINE_MIN_ENTRIES ? (

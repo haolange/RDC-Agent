@@ -344,4 +344,49 @@ describe('closing review materials', () => {
       }),
     ).toThrow(expect.objectContaining({ code: 'CLOSING_REVIEW_CONTEXT_LIMIT' }));
   });
+
+  it('carries structured programChecklist status and invalidates closingWorkKey when userOverride/waivedChecks change', async () => {
+    const state = scenario(true);
+    const agreement = readClosingAgreement(state.subject, state.sources);
+    const index = await readClosingWorkIndex(state.subject, 0, state.sources);
+    const baseDecl = partial('User requested early stop');
+    const overrideDecl: TurnCompletionDeclaration = {
+      ...baseDecl,
+      userOverride: {
+        userMessageId: 'msg-user-stop',
+        reason: 'Stop after localization',
+        waivedChecks: ['independent_verifier'],
+        verifiedUserMessage: 'Stop here',
+      },
+    };
+    const materials = buildClosingReviewMaterials({
+      subject: state.subject,
+      agreement,
+      index,
+      declaration: overrideDecl,
+      completedGaps: [
+        {
+          id: 'mission_report:checkpoint',
+          code: 'MISSION_COMPLETION_DENIED',
+          reason: 'missing checkpoint',
+          fix: 'write checkpoint',
+        },
+      ],
+      previousVerdicts: [],
+      budgetTokens: 64_000,
+    });
+    const parsed = JSON.parse(materials.content) as {
+      programChecklist: {
+        declaredDisposition: string;
+        completedEligible: boolean;
+        completedUnmetChecks: Array<{ id: string }>;
+        waivedChecks: string[];
+      };
+    };
+    expect(parsed.programChecklist.declaredDisposition).toBe('partial');
+    expect(parsed.programChecklist.completedEligible).toBe(false);
+    expect(parsed.programChecklist.completedUnmetChecks[0]?.id).toBe('mission_report:checkpoint');
+    expect(parsed.programChecklist.waivedChecks).toEqual(['independent_verifier']);
+    expect(closingWorkKey(index, baseDecl)).not.toBe(closingWorkKey(index, overrideDecl));
+  });
 });

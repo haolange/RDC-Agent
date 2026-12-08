@@ -299,6 +299,77 @@ function validateBindingTargets(
   }
 }
 
+function validateReasoningDefaultSelection(
+  location: string,
+  reasoning: ModelManifest['controls']['reasoning'],
+  errors: string[],
+): void {
+  const { kind, supportsOff, levels, defaultSelection, defaultState, lockedSelection } = reasoning;
+  const valid =
+    kind === 'none'
+      ? defaultSelection === 'off'
+      : kind === 'unknown'
+        ? defaultSelection === 'off' || (defaultState === 'provider-managed' && defaultSelection === 'on')
+        : kind === 'toggle'
+          ? defaultSelection === 'on' || (supportsOff && defaultSelection === 'off')
+          : kind === 'levels'
+            ? (supportsOff && defaultSelection === 'off') ||
+              levels.includes(defaultSelection as (typeof levels)[number])
+            : defaultSelection !== 'off' &&
+              (defaultSelection === 'on' ||
+                defaultSelection === lockedSelection ||
+                levels.includes(defaultSelection as (typeof levels)[number]));
+  if (!valid) {
+    errors.push(`${location} reasoning defaultSelection ${defaultSelection} is invalid for kind ${kind}`);
+  }
+}
+
+function validateModelRouteOptions(surface: ProviderSurfaceManifest, model: ModelManifest, errors: string[]): void {
+  const surfaceRouteProtocols = new Set(surface.routes.map((route) => route.protocol));
+  const routeOptions = model.routeOptions ?? [];
+  const routeMatrixIsLive =
+    model.presencePolicy === 'account-entitled' &&
+    (surface.discovery.authority === 'authoritative-list' || surface.discovery.authority === 'entitlement-overlay');
+  if (
+    surface.routes.length > 1 &&
+    routeOptions.length === 0 &&
+    model.route.source !== 'model' &&
+    !routeMatrixIsLive &&
+    surface.discovery.authority !== 'additive'
+  ) {
+    errors.push(`${surface.id}/${model.modelId} must declare its model-level route matrix`);
+  }
+  const routeOptionIds = new Set<string>();
+  for (const option of routeOptions) {
+    if (routeOptionIds.has(option.id))
+      errors.push(`${surface.id}/${model.modelId} has duplicate route option ${option.id}`);
+    routeOptionIds.add(option.id);
+    validatePublicPatch(option.route.headers, `${surface.id}/${model.modelId}/${option.id}.route.headers`, errors);
+    if (!surfaceRouteProtocols.has(option.route.protocol)) {
+      errors.push(
+        `${surface.id}/${model.modelId}/${option.id} references a protocol outside the surface route registry`,
+      );
+    }
+    const surfaceRoute = surface.routes.find((route) => route.protocol === option.route.protocol);
+    if (!option.protocolOwner || option.protocolOwner !== surfaceRoute?.protocolOwner) {
+      errors.push(`${surface.id}/${model.modelId}/${option.id} does not declare the exact surface protocol owner`);
+    }
+    for (const fieldId of option.requiredConnectionFieldIds ?? []) {
+      if (!surface.connectionSchema?.fields.some((field) => field.id === fieldId)) {
+        errors.push(`${surface.id}/${model.modelId}/${option.id} requires missing connection field ${fieldId}`);
+      }
+    }
+  }
+  if (
+    routeOptions.length > 0 &&
+    !routeOptions.some(
+      (option) => option.route.protocol === model.route.protocol && option.route.baseUrl === model.route.baseUrl,
+    )
+  ) {
+    errors.push(`${surface.id}/${model.modelId} default route is absent from its model-level route matrix`);
+  }
+}
+
 function validateModel(
   surface: ProviderSurfaceManifest,
   model: ModelManifest,
@@ -437,50 +508,36 @@ function validateModel(
       errors.push(`${surface.id}/${model.modelId} references missing primary model ${relatedId}`);
     }
   }
-  const surfaceRouteProtocols = new Set(surface.routes.map((route) => route.protocol));
-  const routeOptions = model.routeOptions ?? [];
-  const routeMatrixIsLive =
-    model.presencePolicy === 'account-entitled' &&
-    (surface.discovery.authority === 'authoritative-list' || surface.discovery.authority === 'entitlement-overlay');
-  if (
-    surface.routes.length > 1 &&
-    routeOptions.length === 0 &&
-    model.route.source !== 'model' &&
-    !routeMatrixIsLive &&
-    surface.discovery.authority !== 'additive'
-  ) {
-    errors.push(`${surface.id}/${model.modelId} must declare its model-level route matrix`);
-  }
-  const routeOptionIds = new Set<string>();
-  for (const option of routeOptions) {
-    if (routeOptionIds.has(option.id))
-      errors.push(`${surface.id}/${model.modelId} has duplicate route option ${option.id}`);
-    routeOptionIds.add(option.id);
-    validatePublicPatch(option.route.headers, `${surface.id}/${model.modelId}/${option.id}.route.headers`, errors);
-    if (!surfaceRouteProtocols.has(option.route.protocol)) {
+  validateModelRouteOptions(surface, model, errors);
+  validateReasoningDefaultSelection(`${surface.id}/${model.modelId}`, model.controls.reasoning, errors);
+  validateBindingTargets(surface, model, models, errors);
+}
+
+function validateSurfaceOverrides(
+  surface: ProviderSurfaceManifest,
+  modelKeys: Set<string>,
+  factSourceIds: Set<string>,
+  errors: string[],
+): void {
+  for (const override of surface.protocolOverrides) {
+    if (!modelKeys.has(override.modelId) && surface.discovery.strategy === null) {
+      errors.push(`${surface.id} override targets missing model ${override.modelId}`);
+    }
+    if (override.protocol && !surface.routes.some((route) => route.protocol === override.protocol)) {
       errors.push(
-        `${surface.id}/${model.modelId}/${option.id} references a protocol outside the surface route registry`,
+        `${surface.id} override for ${override.modelId} references a protocol outside the surface route registry`,
       );
     }
-    const surfaceRoute = surface.routes.find((route) => route.protocol === option.route.protocol);
-    if (!option.protocolOwner || option.protocolOwner !== surfaceRoute?.protocolOwner) {
-      errors.push(`${surface.id}/${model.modelId}/${option.id} does not declare the exact surface protocol owner`);
-    }
-    for (const fieldId of option.requiredConnectionFieldIds ?? []) {
-      if (!surface.connectionSchema?.fields.some((field) => field.id === fieldId)) {
-        errors.push(`${surface.id}/${model.modelId}/${option.id} requires missing connection field ${fieldId}`);
-      }
+    if (!factSourceIds.has(override.factSourceId))
+      errors.push(`${surface.id} override has unknown fact source ${override.factSourceId}`);
+    if (override.patch.controls?.reasoning) {
+      validateReasoningDefaultSelection(
+        `${surface.id} override for ${override.modelId}`,
+        override.patch.controls.reasoning,
+        errors,
+      );
     }
   }
-  if (
-    routeOptions.length > 0 &&
-    !routeOptions.some(
-      (option) => option.route.protocol === model.route.protocol && option.route.baseUrl === model.route.baseUrl,
-    )
-  ) {
-    errors.push(`${surface.id}/${model.modelId} default route is absent from its model-level route matrix`);
-  }
-  validateBindingTargets(surface, model, models, errors);
 }
 
 function validateSurface(
@@ -646,18 +703,7 @@ function validateSurface(
   }
   const modelKeys = new Set(surface.models.flatMap((model) => [model.modelId, ...model.aliases]));
   for (const model of surface.models) validateModel(surface, model, models, factSourceIds, errors);
-  for (const override of surface.protocolOverrides) {
-    if (!modelKeys.has(override.modelId) && surface.discovery.strategy === null) {
-      errors.push(`${surface.id} override targets missing model ${override.modelId}`);
-    }
-    if (override.protocol && !surface.routes.some((route) => route.protocol === override.protocol)) {
-      errors.push(
-        `${surface.id} override for ${override.modelId} references a protocol outside the surface route registry`,
-      );
-    }
-    if (!factSourceIds.has(override.factSourceId))
-      errors.push(`${surface.id} override has unknown fact source ${override.factSourceId}`);
-  }
+  validateSurfaceOverrides(surface, modelKeys, factSourceIds, errors);
   for (const modelId of surface.recommendedModels) {
     if (surface.models.length > 0 && !modelKeys.has(modelId) && surface.discovery.strategy === null) {
       errors.push(`${surface.id} recommends missing model ${modelId}`);

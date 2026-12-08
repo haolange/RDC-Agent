@@ -667,4 +667,90 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
       plan: { selectedModelId: 'model-current', effectiveModelId: 'model-current' },
     });
   });
+
+  it('inherits surface contracts onto discovered Copilot routes and applies route-matched overlays', async () => {
+    await loadProviderSurface('github-copilot');
+    const copilot = provider('github-copilot', 'OpenAICompatibleChatCompletions');
+    copilot.models = [
+      { id: 'claude-fable-5', label: 'Claude Fable 5', enabled: true, preferredRouteOptionId: 'AnthropicMessages' },
+    ];
+    const request = buildEffectiveCatalogRequest(copilot);
+    const merged = mergeEffectiveCatalog({
+      ...request,
+      discovery: {
+        source: 'discovery',
+        observedAt: '2026-12-08T00:00:00.000Z',
+        models: [
+          {
+            modelId: 'claude-fable-5',
+            availability: 'available',
+            preferredRouteOptionId: 'AnthropicMessages',
+            routeOptions: [
+              {
+                id: 'AnthropicMessages',
+                route: { protocol: 'AnthropicMessages', baseUrl: 'https://api.githubcopilot.com/v1', source: 'model' },
+                availability: 'available',
+                protocolOwner: 'anthropic',
+                endpointOwner: 'github',
+                authMode: 'account',
+              },
+            ],
+            toolCalling: { state: 'supported' },
+          },
+        ],
+      },
+    });
+    const fable = merged.find((model) => model.modelId === 'claude-fable-5');
+    expect(fable?.route.protocol).toBe('AnthropicMessages');
+    expect(fable?.route.contracts?.reasoning.carrier).not.toBe('unknown');
+    expect(fable?.route.contracts?.protocolDialect).toBe('AnthropicMessages');
+    expect(fable?.controls.reasoning.wireProfile.kind).toBe('anthropic');
+  });
+
+  it('applies entitlement context limits onto empty catalog shells for 1M fixed Copilot models', async () => {
+    await loadProviderSurface('github-copilot');
+    const copilot = provider('github-copilot', 'OpenAICompatibleChatCompletions');
+    const request = buildEffectiveCatalogRequest(copilot);
+    const merged = mergeEffectiveCatalog({
+      ...request,
+      discovery: {
+        source: 'discovery',
+        observedAt: '2026-12-08T00:00:00.000Z',
+        models: [{ modelId: 'gemini-4-hydrogen', availability: 'available' }],
+      },
+      entitlement: {
+        source: 'entitlement',
+        observedAt: '2026-12-08T00:00:00.000Z',
+        models: [
+          {
+            modelId: 'gemini-4-hydrogen',
+            contextTiers: [
+              {
+                id: 'default',
+                label: 'Default',
+                maxPromptTokens: 983_040,
+                maxOutputTokens: 65_536,
+                maxTotalTokens: 1_048_576,
+                activation: { kind: 'implicit' },
+                entitlement: 'granted',
+              },
+            ],
+            controls: {
+              maxContext: {
+                state: 'fixed',
+                fixedValue: true,
+                entitlement: 'granted',
+                tierId: 'default',
+                label: 'Max mode',
+              },
+            },
+          },
+        ],
+      },
+    });
+    const hydrogen = merged.find((model) => model.modelId === 'gemini-4-hydrogen');
+    expect(hydrogen?.availability).toBe('available');
+    expect(hydrogen?.defaultBudgetTokens).toBe(983_040);
+    expect(hydrogen?.contextTiers[0]).toMatchObject({ maxTotalTokens: 1_048_576, maxOutputTokens: 65_536 });
+  });
 });

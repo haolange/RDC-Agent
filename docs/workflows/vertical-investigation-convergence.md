@@ -199,6 +199,14 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 
 | 工作项 | 实现状态 | 验证与证据 |
 |---|---|---|
+| 偏差纠偏与 Copilot / Closing Review 门禁 | 待用户确认 | 修复 `defaultSelection` 失败抛错、`loadSessionTrace` 强制重读、完整 SHA-256 校验、项目缓存不可变更新、`prepareReviewRoutes` 跨 Provider 审查路由预热（修复 `gemini-4-hydrogen` 收尾报错 `not yet verified`）与 Copilot 订阅 `reasoning/endpoints` 对齐；真机/真模型单测与实测通过 |
+| 长会话、流式与子代理卡顿治理（P1） | 待用户确认 | 修复 `TraceStateStore` 确定性 `updatedAt`、流式右栏节流与结构去重、增量工作轨迹克隆、`VirtualMessageList`、Markdown `detect: false` 尾块流式拆分与子代理并发上限（4）；四场景前/后实测耗时与主进程 p99/max 显著下降 |
+| 收尾复核与 `userOverride` 收口（P2） | 待用户确认 | 消除 Catch-22（`previewCompletedGaps` 与 `programChecklist`）、收紧批准后人类消息作用域、`dryRun` 全量预检、安全底线禁豁免、报告持久化 `waivedChecks` 并与 Verified 分栏；`RMX3551` 打开 `BlackHair.rdc`（事件 2653）配合 `gpt-6.1-terra` 实测 Counterexample / Exit A（`investigation:read` 回读 `waivedChecks`） / Exit B 通过 |
+| UI 体系化精修与 Unslop（P3 + 图 1–5） | 待用户确认 | 修复工具卡 subgrid 右缘贴边、上下文面板折叠收口并将三卡移入 Disclosure、知识库采用 `ImageCompare` 与 Unity Inspector 单页折叠章节、Settings 去除导航大标题并改用横向三卡路由、Sidebar/EmptyWorkbench/Tools/InvestigationReader 去 AI 装饰；深浅双主题 × 1440/720 走查及 59 场景 230 变体差分零新增闪烁 |
+| 仓库安全与全门禁（P4） | 待用户确认 | `tar@8.1.5` 豁免与 overrides 保留、`pnpm audit --audit-level=high` 清零、全量单测、覆盖率底线、`check:gates` 与 `build` 通过 |
+
+| 工作项 | 实现状态 | 验证与证据 |
+|---|---|---|
 | T0 现场与基线核对 | 已核对 | 复查两库与 11 月 23 日逐请求记录 |
 | T1 会话终答与 Working 顺序 | 已实现 | 单元与契约回归。真实 General 使用工具后只交付一次，Working 位于终答上方；Android 只读调查获得独立核验，宿主接受 completed 并发布一次终答 |
 | T2 远端断开后受控恢复 | 已修正 RDC-Tool 转发证明和 Agent 普通探测的故障登记 | Windows Electron 实机复验确认 General 在同回合调用恢复，旧 daemon 退出，同一 Android capture 在新 context 继续查询并取图，用户未补发提示词 |

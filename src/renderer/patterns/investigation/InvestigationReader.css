@@ -5,10 +5,19 @@
 
 .investigation-report section {
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--token-border-subtle);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--token-border-card);
   border-radius: var(--radius-md);
   background: var(--token-surface-sunken);
+}
+
+.investigation-report section.investigation-report-waived {
+  border-color: color-mix(in srgb, var(--token-status-warning) 34%, var(--token-border-card));
+  background: color-mix(in srgb, var(--token-status-warning) 6%, var(--token-surface-sunken));
+}
+
+.investigation-report section.investigation-report-waived h3 {
+  color: var(--token-status-warning);
 }
 
 .investigation-report h3 {

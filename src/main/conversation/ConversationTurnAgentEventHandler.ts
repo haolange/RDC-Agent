@@ -22,6 +22,7 @@ import {
   discardLoopAttempt,
   settleLoopItems,
   upsertLoopTextItem,
+  upsertLoopTextItemWithResult,
   upsertLoopThinkingItem,
   upsertWorkBlock,
 } from '../agent-runtime/workTrace/ConversationWorkTrace';
@@ -226,20 +227,20 @@ function onAssistantDelta(turn: AgentEventTurn, event: AgentEventOf<'assistant.d
     recordProviderOutputRefs([payload.providerOutputRef]);
     turnStreamState.currentLoopText += chunk;
     const previous = currentLoopItem(turn, 'text', payload.providerOutputRef);
-    const trace = upsertLoopResult(turnStreamState.assistantMessage.workTrace, currentLoopId(), {
-      status: 'streaming',
-      outputPhase: resolveStreamingOutputPhase(),
-      providerOutputRefs: turnStreamState.currentLoopProviderOutputRefs,
-    });
     commitThinkingTrace(
-      upsertLoopTextItem(
-        trace,
-        currentLoopId(),
-        payload.providerOutputRef,
-        (previous?.kind === 'text' ? previous.text : '') + chunk,
-        payload.phase,
-        'streaming',
-      ),
+      upsertLoopTextItemWithResult({
+        trace: turnStreamState.assistantMessage.workTrace,
+        loopId: currentLoopId(),
+        ref: payload.providerOutputRef,
+        text: (previous?.kind === 'text' ? previous.text : '') + chunk,
+        phase: payload.phase,
+        status: 'streaming',
+        loopPatch: {
+          status: 'streaming',
+          outputPhase: resolveStreamingOutputPhase(),
+          providerOutputRefs: turnStreamState.currentLoopProviderOutputRefs,
+        },
+      }),
     );
   }
 }

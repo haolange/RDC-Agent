@@ -248,7 +248,7 @@ describe('session rail projection composition', () => {
       expect(host.querySelector('[role="status"]')).toBeNull();
       const retry = [...host.querySelectorAll('button')].find((button) => button.closest('[role="alert"]'));
       act(() => retry!.click());
-      expect(loadSessionTrace).toHaveBeenCalledWith('session');
+      expect(loadSessionTrace).toHaveBeenCalledWith('session', { force: true });
       // A projection already held stays on screen beside a failed later read.
       state.tracePresentation = emptyProjection();
       render();

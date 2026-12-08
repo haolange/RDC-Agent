@@ -5,7 +5,8 @@ vi.mock('./ClosingReviewMaterials', () => ({
   closingReviewSources: {},
   readClosingAgreement: () => ({ content: 'agreement', planMarkdown: '', refs: new Set<string>() }),
   readClosingWorkIndex: async () => ({}),
-  closingWorkKey: (_index: unknown, disposition: string) => `${disposition}:${work.key}`,
+  closingWorkKey: (_index: unknown, target: string | { disposition: string }) =>
+    `${typeof target === 'string' ? target : target.disposition}:${work.key}`,
   buildClosingReviewMaterials: () => ({ content: '{}', refs: new Set<string>() }),
 }));
 
@@ -205,5 +206,34 @@ describe('closing review gate', () => {
     work.key = 'budget-b';
     const spent = await gateWith(async () => REJECT, { requestsLeft: 2 }).decide(partial, 'call', signal());
     expect(spent.text).toContain('No request with tools remains');
+  });
+
+  it('evaluates previewCompletedGaps for non-completed declarations to eliminate Catch-22', async () => {
+    work.key = 'catch22';
+    const previewCompletedGaps = vi.fn(async () => [gap('mission_report:checkpoint')]);
+    const runReview = vi.fn<ClosingReviewRunner>().mockResolvedValue(ACCEPT);
+    const gate = createClosingReviewGate({
+      subject: {
+        previewCompletedGaps,
+        budget: () => ({
+          providerRequestsLeft: null,
+          providerRequestLimit: null,
+          toolCalls: 0,
+          maxToolCalls: null,
+          wallMsLeft: null,
+        }),
+      } as unknown as ClosingReviewSubject,
+      route: {
+        status: 'ready',
+        requestPlan: { contextBudgetTokens: 200_000, contextWindowTokens: 200_000 },
+        reasoning: {},
+      } as never,
+      runReview,
+      isCurrent: () => true,
+      assertExecutionCurrent: () => undefined,
+    });
+    const res = await gate.decide(partial, 'call-c22', signal());
+    expect(res.accepted).toBe(true);
+    expect(previewCompletedGaps).toHaveBeenCalledTimes(1);
   });
 });

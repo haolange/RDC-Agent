@@ -117,15 +117,6 @@ function validateFile(filePath: string, expected: TerminalAppendFile): void {
   }
 }
 
-function validateFileFast(filePath: string, expected: TerminalAppendFile): void {
-  if (!fs.existsSync(filePath)) {
-    if (expected.existed || expected.bytes !== 0) throw new Error('Terminal append prefix is missing.');
-    return;
-  }
-  const size = fs.statSync(filePath).size;
-  if (size !== expected.bytes) throw new Error('Terminal append has an unexpected file length.');
-}
-
 function applyFile(filePath: string, expected: TerminalAppendFile, forward: boolean): void {
   if (!forward && !expected.existed) {
     if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
@@ -153,7 +144,6 @@ export function applyTerminalAppend(
   sessionPath: string,
   journal: ConversationTerminalAppendJournal,
   forward: boolean,
-  options?: { skipPrefixHash?: boolean },
 ): ConversationMessage {
   const record = parseJournaledRecord(ConversationHistoryRecordSchema, journal.history.append, 'history');
   const assistant = 'op' in record ? record.patch : record;
@@ -174,9 +164,8 @@ export function applyTerminalAppend(
   // Paths are fixed by the owning session, never accepted from the WAL.
   const historyPath = path.join(sessionPath, 'conversation.jsonl');
   const contextPath = path.join(sessionPath, 'session-context.jsonl');
-  const check = options?.skipPrefixHash ? validateFileFast : validateFile;
-  check(historyPath, journal.history);
-  check(contextPath, journal.context);
+  validateFile(historyPath, journal.history);
+  validateFile(contextPath, journal.context);
   applyFile(historyPath, journal.history, forward);
   applyFile(contextPath, journal.context, forward);
   // A delta carries the whole message prepareTerminalAppend serialized as its patch; its ownership was checked above.

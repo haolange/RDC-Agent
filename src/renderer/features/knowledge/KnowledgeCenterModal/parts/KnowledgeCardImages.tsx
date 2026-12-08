@@ -1,16 +1,51 @@
 import { useCallback, useState } from 'react';
 import { useI18n } from '../../../../i18n';
+import { ImageCompare, type ImageCompareSide } from '../../../../ui/ImageCompare';
 import { ImageViewer } from '../../../../ui/ImageViewer';
-import { groupKnowledgeImages, knowledgeImageRoleLabelKey } from '../knowledgeCardImages';
+import { groupKnowledgeImages, knowledgeImageRoleLabelKey, type KnowledgeImagePair } from '../knowledgeCardImages';
+import { useKnowledgeCardImage } from '../useKnowledgeCardImage';
 import { KnowledgeCardImage } from './KnowledgeCardImage';
 import type { KnowledgeImageRef } from '@shared/types/knowledge';
 
 interface KnowledgeCardImagesProps {
   spaceId: string;
   images: readonly KnowledgeImageRef[];
+  title?: string;
 }
 
-export function KnowledgeCardImages({ spaceId, images }: KnowledgeCardImagesProps) {
+function KnowledgeImagePairCompare({
+  spaceId,
+  pair,
+  title,
+}: {
+  spaceId: string;
+  pair: KnowledgeImagePair;
+  title?: string;
+}) {
+  const { t } = useI18n();
+  const observed = useKnowledgeCardImage(spaceId, pair.observed.relativePath);
+  const reference = useKnowledgeCardImage(spaceId, pair.reference.relativePath);
+  const before: ImageCompareSide = {
+    label: pair.observed.alt || t('knowledgeCenter.imageBefore'),
+    src: observed.status === 'ready' ? observed.dataUrl : undefined,
+    failure: observed.status === 'missing' ? t('knowledgeCenter.imageMissing') : undefined,
+  };
+  const after: ImageCompareSide = {
+    label: pair.reference.alt || t('knowledgeCenter.imageAfter'),
+    src: reference.status === 'ready' ? reference.dataUrl : undefined,
+    failure: reference.status === 'missing' ? t('knowledgeCenter.imageMissing') : undefined,
+  };
+  return (
+    <ImageCompare
+      className="knowledge-card-images-compare"
+      title={title || t('knowledgeCenter.imageBefore')}
+      before={before}
+      after={after}
+    />
+  );
+}
+
+export function KnowledgeCardImages({ spaceId, images, title }: KnowledgeCardImagesProps) {
   const { t } = useI18n();
   const [loaded, setLoaded] = useState<Readonly<Record<string, string>>>({});
   const [opened, setOpened] = useState<string | null>(null);
@@ -18,13 +53,12 @@ export function KnowledgeCardImages({ spaceId, images }: KnowledgeCardImagesProp
   const markReady = useCallback((relativePath: string, url: string) => {
     setLoaded((current) => (current[relativePath] === url ? current : { ...current, [relativePath]: url }));
   }, []);
-  // The viewer walks the loaded images in reading order: each before / after pair, then the singles.
-  const items = [...pairs.flatMap((pair) => [pair.observed, pair.reference]), ...singles].flatMap((image) => {
+  const items = singles.flatMap((image) => {
     const src = loaded[image.relativePath];
     if (!src) return [];
     const role = t(knowledgeImageRoleLabelKey(image.role));
-    const title = image.alt && image.alt !== role ? `${role} · ${image.alt}` : role;
-    return [{ path: image.relativePath, title, src }];
+    const caption = image.alt && image.alt !== role ? `${role} · ${image.alt}` : role;
+    return [{ path: image.relativePath, title: caption, src }];
   });
   const index = items.findIndex((item) => item.path === opened);
   if (images.length === 0) return null;
@@ -32,29 +66,12 @@ export function KnowledgeCardImages({ spaceId, images }: KnowledgeCardImagesProp
   return (
     <div className="knowledge-card-images" data-testid="knowledge-card-images">
       {pairs.map((pair) => (
-        <div
-          className="knowledge-card-images-pair"
+        <KnowledgeImagePairCompare
           key={`${pair.observed.relativePath}:${pair.reference.relativePath}`}
-        >
-          <KnowledgeCardImage
-            spaceId={spaceId}
-            relativePath={pair.observed.relativePath}
-            role="observed"
-            alt={pair.observed.alt}
-            caption={t('knowledgeCenter.imageBefore')}
-            onReady={markReady}
-            onOpen={setOpened}
-          />
-          <KnowledgeCardImage
-            spaceId={spaceId}
-            relativePath={pair.reference.relativePath}
-            role="reference"
-            alt={pair.reference.alt}
-            caption={t('knowledgeCenter.imageAfter')}
-            onReady={markReady}
-            onOpen={setOpened}
-          />
-        </div>
+          spaceId={spaceId}
+          pair={pair}
+          title={title}
+        />
       ))}
       {singles.map((image) => (
         <KnowledgeCardImage

@@ -27,7 +27,12 @@ import type { ProviderSurfaceManifest } from '@shared/provider-catalog/catalogMa
 import type { EffectiveCatalogSnapshot, EffectiveModel, CatalogModelRoute } from '@shared/types/providerCapability';
 import type { ModelRouteRecommendation, RequestPlanningResult } from './providerCatalogTypes';
 import type { ConversationTurnControls, ReasoningControl } from '@shared/types/modelCapability';
-import type { LlmModelCapabilityProbeMode, LlmProviderEntry, LlmProviderModel } from '@shared/types/settings';
+import type {
+  LlmModelCapabilityProbeMode,
+  LlmProviderEntry,
+  LlmProviderModel,
+  LlmProviderProtocol,
+} from '@shared/types/settings';
 
 const CONSERVATIVE_REASONING: ReasoningControl = {
   kind: 'unknown',
@@ -533,17 +538,24 @@ function composeCatalogRequest(
 ): EffectiveCatalogRequest {
   const catalog = catalogContribution(provider, requestedModelId);
   const observedAt = '2026-07-13T00:00:00.000Z';
-  const preferredProtocols = new Map(
-    (surface?.models ?? []).map((model) => {
-      const preferredRouteOptionId = provider.models.find(
-        (entry) => entry.id === model.modelId,
-      )?.preferredRouteOptionId;
-      const preferredRoute = preferredRouteOptionId
-        ? model.routeOptions?.find((option) => option.id === preferredRouteOptionId)
+  const preferredProtocols = new Map<string, LlmProviderProtocol>();
+  for (const entry of provider.models) {
+    const surfaceModel = surface?.models.find((model) => model.modelId === entry.id);
+    const preferredOption = entry.preferredRouteOptionId
+      ? surfaceModel?.routeOptions?.find((option) => option.id === entry.preferredRouteOptionId)
+      : undefined;
+    const preferredSurfaceRoute =
+      !preferredOption && entry.preferredRouteOptionId
+        ? surface?.routes.find((route) => route.id === entry.preferredRouteOptionId)
         : undefined;
-      return [model.modelId, preferredRoute?.route.protocol ?? provider.protocol] as const;
-    }),
-  );
+    preferredProtocols.set(
+      entry.id,
+      preferredOption?.route.protocol ?? preferredSurfaceRoute?.protocol ?? provider.protocol,
+    );
+  }
+  for (const model of surface?.models ?? []) {
+    if (!preferredProtocols.has(model.modelId)) preferredProtocols.set(model.modelId, provider.protocol);
+  }
   const overlay = projectModelProtocolOverlays(
     surface?.protocolOverrides ?? [],
     provider.protocol,

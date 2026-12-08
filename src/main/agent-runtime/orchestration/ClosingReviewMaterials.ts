@@ -20,6 +20,7 @@ import type { CaptureReadiness } from '@shared/types/captureReplay';
 import type { ClosingReviewDetails } from '@shared/types/closingReview';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskCompletionResult, TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
+import type { CompletionGap } from './TurnCompletionChecklist';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { PreparedAgentRuntime } from './orchestratorTypes';
 
@@ -80,6 +81,8 @@ export interface ClosingReviewSubject {
   turnStartedAt: number;
   approved: NonNullable<PreparedAgentRuntime['approvedExecution']>;
   userMessages: readonly string[];
+  /** Host program checklist evaluated for `completed`, so closing review sees real unmet checks and avoids Catch-22. */
+  previewCompletedGaps?: (declaration: TurnCompletionDeclaration) => Promise<readonly CompletionGap[]>;
   /** The investigation's stop standard as the investigator reads it; null when the plan binds no investigation method. */
   stopStandard: string | null;
   effectivePlan: Pick<
@@ -237,7 +240,13 @@ export async function readClosingWorkIndex(
  * The declaration's wording is not part of it, and neither is the tool-call count: `turn_complete` does not move that
  * count, any unrelated call would, and background settlement or a permission change would not.
  */
-export function closingWorkKey(index: ClosingWorkIndex, disposition: TurnCompletionDeclaration['disposition']): string {
+export type ClosingWorkTarget =
+  | TurnCompletionDeclaration['disposition']
+  | Pick<TurnCompletionDeclaration, 'disposition' | 'userOverride' | 'result' | 'evidenceRefs'>;
+
+export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarget): string {
+  const declaration = typeof target === 'string' ? null : target;
+  const disposition = typeof target === 'string' ? target : target.disposition;
   return stableDigest({
     disposition,
     records: index.facts.versions
@@ -253,6 +262,14 @@ export function closingWorkKey(index: ClosingWorkIndex, disposition: TurnComplet
     restoreFailure: index.restoreFailure,
     delegations: [...index.activeDelegations].sort(),
     conditions: index.conditionsVersion,
+    userOverride: declaration?.userOverride
+      ? {
+          userMessageId: declaration.userOverride.userMessageId,
+          waivedChecks: [...(declaration.userOverride.waivedChecks ?? [])].sort(),
+        }
+      : null,
+    unresolvedBlockers: (declaration?.result?.unresolved ?? []).map((item) => item.blocker).sort(),
+    reportRefs: (declaration?.evidenceRefs ?? []).map((ref) => `${ref.uri}#${bareInvestigationHash(ref.hash)}`).sort(),
   });
 }
 
@@ -337,10 +354,12 @@ export function buildClosingReviewMaterials(input: {
   agreement: ClosingAgreement;
   index: ClosingWorkIndex;
   declaration: TurnCompletionDeclaration;
+  completedGaps?: readonly CompletionGap[];
   previousVerdicts: readonly PreviousClosingVerdict[];
   budgetTokens: number;
 }): ClosingReviewMaterials {
   const { subject, index, declaration } = input;
+  const completedGaps = declaration.disposition === 'completed' ? [] : (input.completedGaps ?? []);
   const approvedTaskIds = new Set(parsePlanTaskRequirements(input.agreement.planMarkdown).map((task) => task.taskId));
   const executionsOf = (taskId: string) => index.executions.filter((item) => item.taskId === taskId);
   const mandatory = {
@@ -349,6 +368,19 @@ export function buildClosingReviewMaterials(input: {
       evidenceRefs: declaration.evidenceRefs.map((ref) => asRef(ref.uri, ref.hash)),
       ...(declaration.userOverride ? { userOverride: declaration.userOverride } : {}),
       ...(declaration.result ?? {}),
+    },
+    programChecklist: {
+      declaredDisposition: declaration.disposition,
+      declaredChecksPassed: true,
+      completedEligible: declaration.disposition === 'completed' ? true : completedGaps.length === 0,
+      completedUnmetChecks: completedGaps.map((gap) => ({
+        id: gap.id,
+        code: gap.code,
+        reason: gap.reason,
+        pendingOn: gap.pendingOn ?? null,
+        declarationOnly: Boolean(gap.declarationOnly),
+      })),
+      waivedChecks: [...(declaration.userOverride?.waivedChecks ?? [])],
     },
     previousVerdicts: input.previousVerdicts,
     feasibility: {

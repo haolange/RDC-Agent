@@ -12,6 +12,8 @@ import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
 import { attachmentStagingService } from '../conversation/AttachmentStagingService';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
+import { traceProjectionRefreshService } from '../agent-runtime/orchestration/TraceProjectionRefreshService';
+import { traceStateStore } from '../agent-runtime/orchestration/TraceStateStore';
 import { nativeMessage } from '../window/nativeI18n';
 import { requireExecutableRoute } from '../conversation/ExecutableRoute';
 import { rdcSessionService } from '../rdc/RdcSessionService';
@@ -256,6 +258,8 @@ function sessionLifecycleChannels(context: WorkbenchIpcContext): IpcChannelTable
       }
 
       await removeSessionWithHooks(id);
+      traceProjectionRefreshService.clear(id);
+      traceStateStore.clear(id);
       attachmentStagingService.releaseBySessionId(id);
       agentOrchestrator.syncSessionSlots(id);
       agentOrchestrator.releaseSessionToolState(id);

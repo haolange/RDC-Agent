@@ -1,5 +1,17 @@
 # Acceptance Ledger
 
+## 2026-12-08：UI 体系化精修、性能四场景调优、Copilot/Closing Review 修复与豁免门禁复测
+
+- 提交：`df0dc98da` 加本轮工作区改动
+- 证据：本地：`pnpm run check:gates`、`node scripts/visual-diff/run.mjs capture` 与 Browser QA（本机工程 `J:\DebugTest\rdx`，只读观察 `session 0`，临时测试会话已清理）
+- 性能四场景前后对比（`session 0` 及新建长流式/并行子代理隔离测试会话，同操作实测）：
+  - 场景 D（打开 `session 0`）：wall `2123 → 2129 ms`，主进程 `p99 22.2 → 32.6 ms`、`max 122.1 → 81.8 ms`，启动卡顿 `3522.8 → 970.2 ms`，渲染长任务 `115 ms` 1 次、掉帧 `133.3 ms` 1 次；
+  - 场景 A（长会话流式）：wall `24284 → 22772 ms`，主进程 `p99 25.8 → 15.0 ms`、`max 30.5 → 27.4 ms`，渲染长任务 `0`，掉帧 `1` 次（`33.4 ms`），新增卡顿 `52.9 ms → 0`；
+  - 场景 C（回合结束滚动）：wall `2362 → 2327 ms`，冗余 IPC（`getToolImagePreview` + `getDelegationTrace`）`25 → 0`，主进程 `p99 25.5 → 12.9 ms`、`max 30.5 → 27.4 ms`，渲染长任务 `0`、掉帧 `0`；
+  - 场景 B（2 个并行子代理）：wall `39054 → 29336 ms`，主进程 `p99 20.9 → 14.2 ms`，渲染长任务 `0`、掉帧 `0`。
+- 收尾与模型真实验证：`gpt-6-luna` / `gemini-4-hydrogen` / Copilot 路由实测与单测通过；新增 `prepareReviewRoutes` 在冻结跨 Provider 收尾/自动审查路线前等待目标 surface 与首轮目录加载（解决单独开会话可用 `gemini-4-hydrogen`、作收尾模型报 `not yet verified` 问题）。在实机 `RMX3551`（`android-b54ed446`）打开 `BlackHair.rdc`（事件 2653）实测 `gpt-6.1-terra` medium：批准交接后执行 `rdc_probe`；Counterexample（无 `userOverride`）未关闭计划；Exit A（`userOverride` 引用用户指令）单回合保存草稿报告并写入 `waivedChecks` 经 `investigation:read` 回读核验与已验证观察分栏；Exit B（`closeApprovedPlan`）立即关闭计划且后续问答不受阻。人工介入：用户提供了本机 Provider 登录凭据与 RMX3551 设备。
+- UI 走查与差分渲染：Browser QA 深浅主题 × 1440/720 走查 16 张截图并核对；`visual-diff` 对 `df0dc98da` 与工作区构建各采 59 场景 230 渲染变体，58 场景命中本次 UI 改动（零新增 L3 闪烁，L1/L2 对应 Sidebar/ContextPanel/Knowledge/Settings/ToolCard）。
+
 ## 2026-12-07：长时间运行卡顿与存储放大（R-1…R-6）云端真实模型复测
 
 - 提交：`17e784e42`

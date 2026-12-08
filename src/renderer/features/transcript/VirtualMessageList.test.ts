@@ -120,3 +120,31 @@ it('renders short state samples and windows a long conversation while releasing 
     vi.unstubAllGlobals();
   }
 });
+
+it('virtualizes heavy transcripts below the message count threshold using content and tool weight', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const heavyMessages = Array.from({ length: 6 }, (_, index) => ({
+    id: `heavy-${index}`,
+    role: 'assistant',
+    status: 'complete',
+    content: 'x'.repeat(4_500),
+  })) as ConversationMessage[];
+  try {
+    act(() => {
+      root.render(
+        createElement(VirtualMessageList, {
+          messages: heavyMessages,
+          renderMessage: (entry) => createElement('span', { 'data-message-id': entry.id }, entry.id),
+        }),
+      );
+    });
+    expect(host.querySelector('ol')?.dataset.virtualized).toBe('true');
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

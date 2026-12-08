@@ -3,7 +3,7 @@ import {
   type ProviderAdapterId,
 } from '@shared/provider-catalog/implementationRegistry';
 import { EventStream } from '../core/EventStream';
-import { getProviderAuthSchemaId } from '../../provider-catalog/ProviderCatalogRegistry';
+import { getLoadedProviderSurface, getProviderAuthSchemaId } from '../../provider-catalog/ProviderCatalogRegistry';
 import { providerAccountAuthService } from '../../settings/provider-auth/ProviderAccountAuthService';
 import {
   createAwsBedrockRequestAuthorizerFromCredentials,
@@ -25,6 +25,28 @@ import type { AssistantMessage, AssistantMessageEvent, Context, Model, StreamOpt
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type { LlmProviderProtocol } from '@shared/types/settings';
 import type { LLMProviderConfig } from '../../settings/provider-auth/ProviderRuntimeCredentialService';
+
+function resolveRuntimeBaseUrl(
+  providerId: string,
+  protocol: LlmProviderProtocol,
+  requestBaseUrl: string | undefined,
+  leaseBaseUrl: string | undefined,
+): string | undefined {
+  if (protocol === 'OllamaOpenAICompatibleChatCompletions') {
+    return normalizeLocalBaseUrl(requestBaseUrl ?? leaseBaseUrl);
+  }
+  const surface = getLoadedProviderSurface(providerId);
+  const dynamicLeaseBase = surface?.accountAuth?.credential.baseUrlField ? leaseBaseUrl?.trim() : undefined;
+  const staticRouteUrls = new Set(surface?.routes.map((route) => route.baseUrl.replace(/\/+$/u, '')) ?? []);
+  const normalizedRequestBase = requestBaseUrl?.trim().replace(/\/+$/u, '');
+  if (dynamicLeaseBase && (!normalizedRequestBase || staticRouteUrls.has(normalizedRequestBase))) {
+    const normalizedLease = dynamicLeaseBase.replace(/\/+$/u, '');
+    return protocol === 'AnthropicMessages' && !normalizedLease.endsWith('/v1')
+      ? `${normalizedLease}/v1`
+      : normalizedLease;
+  }
+  return requestBaseUrl ?? leaseBaseUrl;
+}
 
 const CONFIGURED_PROVIDER_API = 'rdc-agent-configured-provider';
 
@@ -289,10 +311,12 @@ export class ConfiguredRuntimeProvider implements ProviderStrategy {
       if (!activeLease)
         return missingProviderStream(new Error(`Provider ${decoded.providerId} credential lease was released.`));
       const latest = activeLease.provider;
-      const latestBaseUrl =
-        protocol === 'OllamaOpenAICompatibleChatCompletions'
-          ? normalizeLocalBaseUrl(requestPlan.route.baseUrl ?? latest.baseUrl)
-          : (requestPlan.route.baseUrl ?? latest.baseUrl);
+      const latestBaseUrl = resolveRuntimeBaseUrl(
+        decoded.providerId,
+        protocol,
+        requestPlan.route.baseUrl,
+        latest.baseUrl,
+      );
       const connectionValues = activeLease.connectionValues;
       const createWithApiKey = (
         apiKey: string,

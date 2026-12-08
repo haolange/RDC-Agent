@@ -92,12 +92,24 @@ export function timelineChapter(input: DeveloperReportInput, t: DeveloperReportT
 /** The report contract's four reader sections, written as recorded. */
 export function contractChapters(input: DeveloperReportInput, t: DeveloperReportText): string[] {
   const contract = input.report.record.reportContract;
+  const waivedChapter = waivedChecksChapter(input, t);
   return [
     section(t, t('conclusion'), contract?.conclusion ?? null),
     section(t, t('evidenceNotes'), contract?.evidence ?? null),
     section(t, t('verificationCoverage'), contract?.verification ?? null),
+    ...(waivedChapter ? [waivedChapter] : []),
     section(t, t('limitations'), contract?.limitations ?? null),
   ];
+}
+
+function waivedChecksChapter(input: DeveloperReportInput, t: DeveloperReportText): string | null {
+  const entries = new Map<string, { check: string; reason: string; userMessageId: string }>();
+  for (const item of [...(input.checkpoint?.waivedChecks ?? []), ...(input.report.record.waivedChecks ?? [])]) {
+    entries.set(`${item.check}:${item.userMessageId}`, item);
+  }
+  if (!entries.size) return null;
+  const rows = [...entries.values()].map((item) => [code(item.check), item.reason, code(item.userMessageId)]);
+  return section(t, t('waivedByUser'), table([t('waivedCheck'), t('waivedReason'), t('waivedByMessage')], rows));
 }
 
 function evidenceItem(input: DeveloperReportInput, t: DeveloperReportText, assets: ImageAssets, item: EvidenceRecord) {

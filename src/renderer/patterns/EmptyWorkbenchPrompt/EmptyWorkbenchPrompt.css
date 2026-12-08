@@ -67,37 +67,20 @@
   align-items: flex-start;
   gap: var(--space-3);
   overflow: hidden;
-  padding: var(--space-4) var(--space-4) var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--token-border-muted);
   border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--empty-card-accent) 5%, transparent), transparent 48%),
-    var(--token-bg-raised);
+  background: var(--token-bg-raised);
   text-align: left;
   transition:
     border-color var(--transition-fast),
     background var(--transition-fast);
 }
 
-.empty-workbench-tool-card::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--empty-card-accent), transparent 72%);
-  opacity: 0.42;
-}
-
 .empty-workbench-tool-card:hover,
 .empty-workbench-tool-card:focus-visible {
-  border-color: color-mix(in srgb, var(--empty-card-accent) 40%, var(--token-border-muted));
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--empty-card-accent) 8%, transparent), transparent 48%),
-    var(--token-bg-raised);
-}
-
-.empty-workbench-tool-card:hover::after {
-  opacity: 0.72;
+  border-color: var(--token-border-strong);
+  background: var(--token-interactive-hover);
 }
 
 .empty-workbench-tool-card:focus-visible {
@@ -113,10 +96,10 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+  border: 1px solid var(--token-border-subtle);
   border-radius: var(--radius-md);
   color: var(--empty-card-accent);
-  background: color-mix(in srgb, var(--empty-card-accent) 12%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--empty-card-accent) 22%, transparent);
+  background: var(--token-surface-sunken);
 }
 
 .empty-workbench-tool-icon {

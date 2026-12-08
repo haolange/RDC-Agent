@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { COPILOT_EDITOR_HEADERS } from '../CopilotWire';
-import { parseCopilotModelCatalog } from '../CopilotBilling';
+import { parseCopilotBillingContribution, parseCopilotModelCatalog } from '../CopilotBilling';
 import { isAdmittedDiscoveredModel } from '../../provider-catalog/DiscoveryAdmission';
 import { getProviderModelDefinitions } from '../../../provider-catalog/ProviderCatalogRegistry';
 import { accountDefaultRoute } from './accountRoute';
@@ -110,9 +110,11 @@ export async function refreshCopilotBundle(bundle: OAuthSecretBundle): Promise<O
   };
 }
 
-export async function discoverCopilotCatalog(
-  bundle: OAuthSecretBundle,
-): Promise<{ models: LlmProviderModel[]; contributions?: CatalogModelContribution[] }> {
+export async function discoverCopilotCatalog(bundle: OAuthSecretBundle): Promise<{
+  models: LlmProviderModel[];
+  contributions?: CatalogModelContribution[];
+  entitlementContributions?: CatalogModelContribution[];
+}> {
   if (!bundle.copilotToken) throw new Error('GitHub Copilot API token is missing.');
   const route = accountDefaultRoute(bundle.providerId);
   const baseUrl = (bundle.copilotApiBaseUrl ?? route.baseUrl).replace(/\/+$/, '');
@@ -136,5 +138,12 @@ export async function discoverCopilotCatalog(
   bundle.copilotModelBilling = Object.fromEntries(
     Object.entries(parsed.billingByModel).filter(([modelId]) => retainedModelIds.has(modelId)),
   );
-  return { models, contributions: parsed.contributions.filter((model) => retainedModelIds.has(model.modelId)) };
+  const entitlementContributions = Object.entries(bundle.copilotModelBilling).flatMap(
+    ([modelId, billing]) => parseCopilotBillingContribution(modelId, billing) ?? [],
+  );
+  return {
+    models,
+    contributions: parsed.contributions.filter((model) => retainedModelIds.has(model.modelId)),
+    ...(entitlementContributions.length > 0 ? { entitlementContributions } : {}),
+  };
 }

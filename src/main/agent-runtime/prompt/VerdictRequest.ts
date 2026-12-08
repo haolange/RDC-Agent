@@ -42,10 +42,16 @@ export function verdictInputBudget(plan: RequestPlan, capTokens: number, maxToke
 }
 
 /** One strict JSON verdict, or the request's own failure. */
+function unwrapSingleJsonFence(text: string): string {
+  const trimmed = text.trim();
+  const match = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(trimmed);
+  return match ? match[1] : trimmed;
+}
+
 export function parseStrictVerdict<T>(text: string, schema: z.ZodType<T>, fail: StrictVerdictRequest<T>['fail']): T {
   let value: unknown;
   try {
-    value = parseJsonValue(text);
+    value = parseJsonValue(unwrapSingleJsonFence(text));
   } catch {
     throw fail('invalid', 'expected one strict JSON verdict.');
   }

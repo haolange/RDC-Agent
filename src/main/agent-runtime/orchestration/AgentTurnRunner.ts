@@ -285,6 +285,7 @@ export class AgentTurnRunner {
     run.slotKey = agentSlotKey(executionScopeId, input.agentId);
     turnHandle.taskPreparation = this.describeTaskPreparation(run);
     turnHandle.verifyUserOverrideMessage = input.options?.verifyUserOverrideMessage ?? null;
+    turnHandle.eligibleUserOverrideMessages = input.options?.eligibleUserOverrideMessages ?? null;
     await input.options?.onTaskPreparation?.(turnHandle.taskPreparation);
     const turnGeneration = turnHandle.generation;
     turnHandle.eventSink = {

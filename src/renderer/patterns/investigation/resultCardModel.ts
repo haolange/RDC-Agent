@@ -7,6 +7,7 @@ import type {
   ClaimRecord,
   InvestigationMission,
   InvestigationReadIpcResult,
+  InvestigationReport,
 } from '@shared/types/renderdocInvestigation';
 
 export interface VerificationTally {
@@ -25,6 +26,8 @@ export interface ResultCardModel {
   mission: InvestigationMission;
   /** How many of the report's claims reached each verification level, strongest last as the levels are ordered. */
   verification: VerificationTally[];
+  /** Number of checks explicitly waived by the user (strictly separate from verified counts). */
+  waivedCount: number;
   /** The first experiment, in the report's order, whose figure pairs a before and an after image. */
   compare: { before: FigureImage; after: FigureImage } | null;
   /** The first experiment, in the report's order, whose measurement reduces to one baseline and one variant figure. */
@@ -62,6 +65,7 @@ export function resultCardModel(result: InvestigationReadIpcResult): ResultCardM
 
   const counts = new Map<ClaimRecord['verification'], number>();
   for (const claim of resolvedReport.claims) counts.set(claim.verification, (counts.get(claim.verification) ?? 0) + 1);
+  const waivedCount = (result.record as InvestigationReport | undefined)?.waivedChecks?.length ?? 0;
   return {
     title: manifest.title,
     mission: manifest.mission,
@@ -69,6 +73,7 @@ export function resultCardModel(result: InvestigationReadIpcResult): ResultCardM
       const count = counts.get(level);
       return count ? [{ level, count }] : [];
     }),
+    waivedCount,
     compare,
     headline,
     visual: result.visualReport

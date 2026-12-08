@@ -42,6 +42,10 @@ const ENGLISH = {
   conclusion: 'Conclusion',
   evidenceNotes: 'Evidence notes',
   verificationCoverage: 'Verification coverage',
+  waivedByUser: 'Waived by user (unverified)',
+  waivedCheck: 'Waived check',
+  waivedReason: 'Reason',
+  waivedByMessage: 'User message',
   limitations: 'Limitations',
 
   evidence: 'Evidence',
@@ -179,6 +183,10 @@ const CHINESE: Record<DeveloperReportTextKey, string> = {
   conclusion: '结论',
   evidenceNotes: '证据说明',
   verificationCoverage: '验证覆盖',
+  waivedByUser: '用户豁免项（未经核验）',
+  waivedCheck: '豁免检查',
+  waivedReason: '豁免说明',
+  waivedByMessage: '授权消息',
   limitations: '局限',
 
   evidence: '证据',

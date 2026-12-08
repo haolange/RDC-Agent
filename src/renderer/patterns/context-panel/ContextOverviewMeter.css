@@ -10,21 +10,22 @@
 }
 
 .context-breakdown-meter-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
   padding-block: var(--space-1);
   font-size: var(--type-meta-size);
 }
 
 .context-breakdown-meter-row dt {
   color: var(--token-text-secondary);
-  overflow-wrap: anywhere;
 }
 
 .context-breakdown-meter-row dd {
   margin: 0;
+  margin-inline-start: auto;
   color: var(--token-text-primary);
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -40,25 +41,24 @@
 }
 .context-breakdown-meter-card {
   min-width: 0;
-  padding: var(--space-3);
+  padding: var(--space-2);
   background: var(--token-bg-panel);
   border: 1px solid var(--token-border-card);
   border-radius: var(--radius-card);
   box-shadow: var(--token-shadow-card);
-  overflow-wrap: anywhere;
 }
 .context-breakdown-meter-card h4 {
   margin: 0;
   color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-meta-size);
   font-weight: var(--font-semibold);
 }
 .context-breakdown-meter-value {
   display: block;
   margin-block: var(--space-1) var(--space-2);
   color: var(--token-text-primary);
-  font-size: var(--type-title-size);
-  line-height: var(--type-title-line);
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;
 }
@@ -66,7 +66,7 @@
   padding-top: var(--space-1);
   border-top: 1px solid var(--token-border-subtle);
 }
-@container context-sheet (max-width: 38rem) {
+@container context-sheet (max-width: 24rem) {
   .context-breakdown-meter-cards {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -47,8 +47,10 @@ export interface AgentTurnOptions {
    * and the closing review read intent and the user's original goal from it.
    */
   reviewUserMessages?: readonly string[];
-  /** Verifies a referenced user message id belongs to a human-authored message on this session, returning its text. */
+  /** Verifies a referenced user message id belongs to a human-authored post-approval message on this session. */
   verifyUserOverrideMessage?: (userMessageId: string) => string | null;
+  /** Lists eligible post-approval human-authored user messages for turn_complete(dryRun: true). */
+  eligibleUserOverrideMessages?: () => Array<{ userMessageId: string; excerpt: string; createdAt: number }>;
   /** Internal callback before model/tool effects; facts come from the prepared runtime. */
   onTaskPreparation?: (preparation: import('@shared/types/taskExecution').TaskExecutionPreparation) => Promise<void>;
   signal?: AbortSignal;

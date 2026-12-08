@@ -2,11 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 
 const release = vi.hoisted(() => vi.fn());
 const planning = vi.hoisted(() => ({
+  awaitFirstCatalogLoad: vi.fn(async () => undefined),
+  resolveEffectiveCatalog: vi.fn(() => null as { lastRefreshError?: string } | null),
   resolveEffectiveModel: vi.fn((_providerId: string, modelId: string) => (modelId === 'gone' ? null : { modelId })),
   planEffectiveModelRequest: vi.fn((input: { providerId: string; modelId: string; controls?: object }) => ({
     ok: true,
     plan: { providerId: input.providerId, effectiveModelId: input.modelId, controls: input.controls },
   })),
+}));
+vi.mock('../../provider-catalog/ProviderCatalogRegistry', () => ({
+  loadProviderSurface: vi.fn(async () => ({})),
+}));
+vi.mock('../../settings/provider-auth/ProviderConnectionService', () => ({
+  providerConnectionService: { refreshProviderModels: vi.fn(async () => ({ success: true, models: [] })) },
 }));
 vi.mock('../../settings/provider-auth/ProviderRuntimeCredentialLease', () => ({
   freezeProviderRuntimeCredentials: vi.fn(),
@@ -22,6 +30,7 @@ vi.mock('../context/compactionPercent', () => ({ resolveCompactionPercentForProj
 import { AppError } from '@shared/errors/appError';
 import {
   freezeReviewRoutes,
+  prepareReviewRoutes,
   withFrozenReviewRoute,
   type FrozenReviewRoute,
   type ReviewTurnRoute,
@@ -108,5 +117,69 @@ describe('review routes', () => {
       expect.objectContaining({ code: 'CLOSING_REVIEW_ROUTE_UNAVAILABLE' }),
     );
     expect(freezeReviewRoutes(models({ model: 'top:gone' }), turnRoute, false, providers).closingReview).toBeNull();
+  });
+
+  it('warms bound closing-review and permission-review catalogs before freezing cross-provider routes', async () => {
+    let availability: 'unknown' | 'available' = 'unknown';
+    planning.resolveEffectiveCatalog.mockReturnValue({ lastRefreshError: undefined });
+    planning.resolveEffectiveModel.mockImplementation((providerId: string, modelId: string) =>
+      providerId === 'google-ai-studio' && modelId === 'gemini-4-hydrogen'
+        ? ({ modelId, availability } as never)
+        : ({ modelId, availability: 'available' } as never),
+    );
+    const loadSurface = vi.fn(async () => ({}));
+    const awaitFirstLoad = vi.fn(async () => {
+      availability = 'available';
+    });
+    const refreshModels = vi.fn(async () => ({}));
+    const lookup = { get: (id: string) => ({ id, status: 'verified' }) } as never;
+
+    const prepared = await prepareReviewRoutes(
+      {
+        default: { model: 'chatgpt-account:gpt-6.1-terra' },
+        byAgent: {},
+        closingReview: { model: 'google-ai-studio:gemini-4-hydrogen' },
+      },
+      turnRoute,
+      true,
+      lookup,
+      { loadSurface, awaitFirstLoad, refreshModels },
+    );
+
+    expect(loadSurface).toHaveBeenCalledWith('google-ai-studio');
+    expect(loadSurface).toHaveBeenCalledWith('chatgpt-account');
+    expect(awaitFirstLoad).toHaveBeenCalledWith('google-ai-studio', lookup, undefined);
+    expect(refreshModels).not.toHaveBeenCalled();
+    expect(prepared.closingReview).toMatchObject({
+      status: 'ready',
+      requestPlan: { providerId: 'google-ai-studio', effectiveModelId: 'gemini-4-hydrogen' },
+    });
+  });
+
+  it('refreshes once when a verified bound review provider still has unknown model availability after first load', async () => {
+    let availability: 'unknown' | 'available' = 'unknown';
+    planning.resolveEffectiveCatalog.mockReturnValue({ lastRefreshError: undefined });
+    planning.resolveEffectiveModel.mockImplementation(
+      (_providerId: string, modelId: string) => ({ modelId, availability }) as never,
+    );
+    const refreshModels = vi.fn(async () => {
+      availability = 'available';
+    });
+    const lookup = { get: (id: string) => ({ id, status: 'verified' }) } as never;
+
+    const prepared = await prepareReviewRoutes(
+      {
+        default: { model: 'chatgpt-account:gpt-6.1-terra' },
+        byAgent: {},
+        closingReview: { model: 'google-ai-studio:gemini-4-hydrogen' },
+      },
+      turnRoute,
+      true,
+      lookup,
+      { loadSurface: vi.fn(async () => ({})), awaitFirstLoad: vi.fn(async () => undefined), refreshModels },
+    );
+
+    expect(refreshModels).toHaveBeenCalledWith('google-ai-studio');
+    expect(prepared.closingReview).toMatchObject({ status: 'ready' });
   });
 });

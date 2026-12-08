@@ -233,3 +233,18 @@ it('reads the card again once the session lists a new visual report, keeping the
   expect(opened).toEqual([expect.objectContaining({ artifactId: 'report-1', page: 'visual' })]);
   act(() => useWorkflowStore.setState({ tracePresentation: null }));
 });
+
+it('renders a distinct waived badge separate from verified claim counts when waivedChecks are present', async () => {
+  data.read.mockResolvedValue({
+    ...reportRead,
+    manifest: manifestOf('report-waived', 'report', hashOf('e')),
+    record: {
+      ...(reportRead.record as object),
+      waivedChecks: [{ check: 'independent_verifier', reason: 'User stopped early', userMessageId: 'msg-1' }],
+    },
+  } as unknown as InvestigationReadIpcResult);
+  const WAIVED_REPORT = `session://investigation/records/report-waived.json#${hashOf('e')}`;
+  await render(`[Draft report](${WAIVED_REPORT})`);
+  const waivedBadge = document.querySelector('[data-testid="investigation-result-card-waived"]');
+  expect(waivedBadge?.textContent).toContain('"count":1');
+});

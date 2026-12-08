@@ -283,7 +283,7 @@ export class ConversationHistoryStore {
     const committing: ConversationTerminalAppendJournal = { ...journal, phase: 'committing' };
     try {
       this.host.io.writeUtf8Atomic(journalPath, JSON.stringify(committing));
-      this.applyConversationTerminalJournal(session, committing, true, { skipPrefixHash: true });
+      this.applyConversationTerminalJournal(session, committing, true);
       this.host.io.writeUtf8Atomic(journalPath, JSON.stringify({ ...committing, phase: 'committed' }));
       fs.rmSync(journalPath, { force: true });
       this.host.sessions.updateSession(sessionId, {});
@@ -658,9 +658,8 @@ export class ConversationHistoryStore {
     session: SessionRecord,
     journal: ConversationTerminalAppendJournal,
     useAfter: boolean,
-    options?: { skipPrefixHash?: boolean },
   ): void {
-    const assistant = applyTerminalAppend(session.sessionPath, journal, useAfter, options);
+    const assistant = applyTerminalAppend(session.sessionPath, journal, useAfter);
     if (useAfter)
       this.applyConversationMessageToCache(session.sessionId, this.getConversationPath(session.sessionId), assistant);
     else {

@@ -6,7 +6,9 @@ import { expect, it, vi } from 'vitest';
 import { ClipboardContext } from '../../../../lib/clipboard';
 import { DetailColumn } from '../columns/DetailColumn';
 import { ConflictRow } from './ConflictRow';
+import { KnowledgeCardDocument } from './KnowledgeCardDocument';
 import { KnowledgeCardImage } from './KnowledgeCardImage';
+import type { KnowledgeCardDetail } from '@shared/types/knowledge';
 
 vi.mock('../../../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
@@ -90,6 +92,56 @@ it('reports a missing comparison image only after the image request settles', as
     });
     expect(host.querySelector('[role="status"]')).toBeNull();
     expect(host.textContent).toContain('knowledgeCenter.imageMissing');
+  } finally {
+    await act(async () => mounted.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it('renders case chapters as an inspector stack with default-open core sections and toggle-all control', async () => {
+  const host = document.createElement('div');
+  const mounted = createRoot(host);
+  const card: KnowledgeCardDetail = {
+    spaceId: 'user',
+    cardId: 'case-inspector',
+    title: 'White hair repro',
+    type: 'case',
+    lifecycle: 'draft',
+    body: '',
+    content: '',
+    relativePath: 'cases/case-inspector.md',
+    scope: {},
+    relations: [],
+    images: [
+      { relativePath: 'before.png', role: 'observed' },
+      { relativePath: 'after.png', role: 'reference' },
+    ],
+    chapters: {
+      symptoms: JSON.stringify({ expected: 'Dark hair', observed: 'Washed out' }),
+      evidence: JSON.stringify([{ summary: 'SPIR-V diff' }, { summary: 'Render target' }]),
+      rootCause: JSON.stringify({ mechanism: 'Precision clamp' }),
+      fix: 'Cast after unpack.',
+    },
+  };
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('electronAPI', {
+    knowledge: {
+      image: () => Promise.resolve({}),
+    },
+  });
+  try {
+    await act(async () => mounted.render(createElement(KnowledgeCardDocument, { card })));
+    expect(host.querySelector('.ui-image-compare')).toBeTruthy();
+    const symptoms = host.querySelector('[data-chapter="symptoms"] button[aria-expanded]');
+    const evidence = host.querySelector('[data-chapter="evidence"] button[aria-expanded]');
+    expect(symptoms?.getAttribute('aria-expanded')).toBe('true');
+    expect(evidence?.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-chapter="evidence"] .knowledge-inspector-count')?.textContent).toBe('2');
+    const toggleAll = host.querySelector<HTMLButtonElement>('[data-testid="knowledge-case-toggle-all"]')!;
+    await act(async () => toggleAll.click());
+    expect(evidence?.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => toggleAll.click());
+    expect(symptoms?.getAttribute('aria-expanded')).toBe('false');
   } finally {
     await act(async () => mounted.unmount());
     vi.unstubAllGlobals();

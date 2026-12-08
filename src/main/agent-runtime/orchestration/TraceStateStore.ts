@@ -68,12 +68,14 @@ const TracePersistedStateSchema: ZodType<TracePersistedState> = z
   })
   .strict();
 
+const EMPTY_TRACE_STATE_UPDATED_AT = '1970-01-01T00:00:00.000Z';
+
 const defaultState = (sessionId: string): TracePersistedState => ({
   sessionId,
   activeBranchId: 'branch-main',
   userRequests: [],
   branches: [],
-  updatedAt: nowIso(),
+  updatedAt: EMPTY_TRACE_STATE_UPDATED_AT,
 });
 
 interface CachedTraceState {
@@ -95,6 +97,10 @@ function statIfExists(filePath: string): fs.Stats | null {
 export class TraceStateStore {
   private readonly cache = new Map<string, CachedTraceState>();
 
+  clear(sessionId: string): void {
+    this.cache.delete(sessionId);
+  }
+
   /** The stored request tree, or the initial state when none was written; a damaged file throws `STORAGE_CORRUPT`. */
   read(sessionId: string): TracePersistedState {
     const filePath = this.resolvePath(sessionId);
@@ -108,10 +114,11 @@ export class TraceStateStore {
       cached.size === stat.size
     ) {
       return {
-        ...defaultState(sessionId),
+        sessionId,
         activeBranchId: cached.state.activeBranchId,
         userRequests: cached.state.userRequests,
         branches: cached.state.branches,
+        updatedAt: cached.state.updatedAt,
       };
     }
     const stored = readValidatedSync(filePath, parseJsonWith(TracePersistedStateSchema.parse));
@@ -120,10 +127,11 @@ export class TraceStateStore {
       return defaultState(sessionId);
     }
     const resolved: TracePersistedState = {
-      ...defaultState(sessionId),
+      sessionId,
       activeBranchId: stored.activeBranchId,
       userRequests: stored.userRequests,
       branches: stored.branches,
+      updatedAt: stored.updatedAt,
     };
     if (stat) this.cache.set(sessionId, { filePath, mtimeMs: stat.mtimeMs, size: stat.size, state: resolved });
     return resolved;

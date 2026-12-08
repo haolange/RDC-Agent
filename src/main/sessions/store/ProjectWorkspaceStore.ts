@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { generateShortId, nowMs, sanitizeToken } from '@shared/utils/id';
+import { deepFreeze } from '@shared/utils/deepFreeze';
 import { AppError } from '@shared/errors/appError';
 import { appPathService } from '../../runtime/AppPathService';
 import { removeDirectoryAfterLatestWrites, writeFileAtomicLatest } from '../../runtime/atomicFile';
@@ -245,14 +246,17 @@ export class ProjectWorkspaceStore {
     if (this.inputReconciler) {
       try {
         await this.inputReconciler(project, inputs);
-        delete nextProject.replayCleanupPending;
-        this.persistProject(nextProject);
+        const { replayCleanupPending: _cleared, ...cleanedProject } = nextProject;
+        this.persistProject(cleanedProject);
       } catch (error) {
-        nextProject.replayCleanupPending = {
-          ...nextProject.replayCleanupPending!,
-          error: error instanceof Error ? error.message : String(error),
+        const erroredProject: ProjectRecord = {
+          ...nextProject,
+          replayCleanupPending: {
+            ...nextProject.replayCleanupPending!,
+            error: error instanceof Error ? error.message : String(error),
+          },
         };
-        this.persistProject(nextProject);
+        this.persistProject(erroredProject);
         throw error;
       }
     }
@@ -392,7 +396,7 @@ export class ProjectWorkspaceStore {
       this.registryCache.mtimeMs === stat.mtimeMs &&
       this.registryCache.size === stat.size
     ) {
-      return { projects: this.registryCache.registry.projects };
+      return structuredClone(this.registryCache.registry);
     }
     return this.withRegistryLock(() => {
       const lockedStat = statFileIfExists(this.registryPath);
@@ -403,7 +407,7 @@ export class ProjectWorkspaceStore {
         this.registryCache.mtimeMs === lockedStat.mtimeMs &&
         this.registryCache.size === lockedStat.size
       ) {
-        return { projects: this.registryCache.registry.projects };
+        return structuredClone(this.registryCache.registry);
       }
       const loaded = this.io.readJson(this.registryPath, ProjectRegistrySchema);
       if (!loaded) {
@@ -423,7 +427,7 @@ export class ProjectWorkspaceStore {
           filePath: this.registryPath,
           mtimeMs: lockedStat.mtimeMs,
           size: lockedStat.size,
-          registry,
+          registry: deepFreeze(structuredClone(registry)),
         };
       }
       return registry;
@@ -459,7 +463,12 @@ export class ProjectWorkspaceStore {
     this.io.writeJsonAtomic(this.registryPath, registry);
     const stat = statFileIfExists(this.registryPath);
     this.registryCache = stat
-      ? { filePath: this.registryPath, mtimeMs: stat.mtimeMs, size: stat.size, registry }
+      ? {
+          filePath: this.registryPath,
+          mtimeMs: stat.mtimeMs,
+          size: stat.size,
+          registry: deepFreeze(structuredClone(registry)),
+        }
       : null;
   }
 

@@ -1072,4 +1072,16 @@ describe('Provider Catalog compiler', () => {
       expect(surface.discovery.strategy !== null || surface.models.length > 0, surface.id).toBe(true);
     }
   });
+
+  it('fails closed when a model declares an invalid reasoning defaultSelection', () => {
+    const broken = clone(input());
+    mutableSurface(broken, 'github-copilot').models[0].controls.reasoning = {
+      kind: 'levels',
+      supportsOff: false,
+      levels: ['low', 'high'],
+      defaultSelection: 'medium',
+      wireProfile: { kind: 'openai-compatible', on: 'low', levels: { low: 'low', high: 'high' } },
+    };
+    expect(() => compileProviderCatalog(broken)).toThrow(/defaultSelection/u);
+  });
 });

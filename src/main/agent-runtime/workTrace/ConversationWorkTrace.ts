@@ -9,9 +9,17 @@ import {
 import { normalizeToolName } from '../orchestration/RuntimeToolPolicy';
 import { normalizeWorkBlockKind, providerOutputRefKey } from '../../sessions/store/StoredWorkTrace';
 import { sameStoredValue } from './workTraceEquality';
+import {
+  cloneLoopItem,
+  cloneThinkingArtifact,
+  cloneToolCall,
+  cloneWorkBlock,
+  normalizeLoopResult,
+  uniqueProviderOutputRefs,
+  uniqueStrings,
+} from './workTraceClone';
 import type { ProviderOutputRef, ThinkingArtifact } from '@shared/types/reasoning';
 import type {
-  ConversationLoopItem,
   ConversationLoopOutputPhase,
   ConversationLoopResult,
   ConversationLoopResultStatus,
@@ -66,116 +74,84 @@ export function createDraftWorkTrace(): ConversationWorkTrace {
   return { status: 'running', blocks: [], updatedAt: nowMs() };
 }
 
-function cloneToolCall(toolCall: ConversationToolCall): ConversationToolCall {
-  return {
-    ...toolCall,
-    hookDiagnostics: toolCall.hookDiagnostics?.map((diagnostic) => ({ ...diagnostic })),
-    providerOutputRef: toolCall.providerOutputRef ? { ...toolCall.providerOutputRef } : undefined,
-    userInputQuestions: toolCall.userInputQuestions?.map((question) => ({
-      ...question,
-      options: question.options.map((option) => ({ ...option })),
-    })),
-    planReview: toolCall.planReview
-      ? {
-          ...toolCall.planReview,
-          summary: [...toolCall.planReview.summary],
-          sections: toolCall.planReview.sections.map((section) => ({ ...section })),
-          handoffOptions: toolCall.planReview.handoffOptions.map((option) => ({
-            ...option,
-            ...(option.labelTranslations ? { labelTranslations: { ...option.labelTranslations } } : {}),
-          })),
-          decision: toolCall.planReview.decision ? { ...toolCall.planReview.decision } : undefined,
-        }
-      : undefined,
-    resourceRefs: toolCall.resourceRefs?.map((resource) => ({ ...resource })),
-    imagePreviews: toolCall.imagePreviews?.map((preview) => ({ ...preview })),
-    runtimeRecovery: toolCall.runtimeRecovery ? { ...toolCall.runtimeRecovery } : undefined,
-    approval: toolCall.approval
-      ? {
-          ...toolCall.approval,
-          ...(toolCall.approval.failedChecks ? { failedChecks: [...toolCall.approval.failedChecks] } : {}),
-          ...(toolCall.approval.escalatedFrom
-            ? {
-                escalatedFrom: {
-                  ...toolCall.approval.escalatedFrom,
-                  failedChecks: [...toolCall.approval.escalatedFrom.failedChecks],
-                },
-              }
-            : {}),
-        }
-      : undefined,
-  };
-}
-
-function cloneThinkingArtifact(thinking: ThinkingArtifact | undefined): ThinkingArtifact | undefined {
-  return thinking
-    ? {
-        ...thinking,
-        continuation: thinking.continuation ? { ...thinking.continuation } : undefined,
-      }
-    : undefined;
-}
-
-function cloneLoopResult(result: ConversationLoopResult | undefined): ConversationLoopResult | undefined {
-  return result
-    ? {
-        ...result,
-        providerOutputRefs: result.providerOutputRefs?.map((ref) => ({ ...ref })),
-        toolCallIds: result.toolCallIds.slice(),
-      }
-    : undefined;
-}
-
-function cloneLoopItem(item: ConversationLoopItem): ConversationLoopItem {
-  return item.kind === 'text'
-    ? { ...item, providerOutputRef: { ...item.providerOutputRef } }
-    : { ...item, providerOutputRef: { ...item.providerOutputRef }, thinking: cloneThinkingArtifact(item.thinking)! };
-}
-
-function cloneWorkBlock(block: ConversationWorkBlock): ConversationWorkBlock {
-  const toolCalls = block.toolCalls.map(cloneToolCall);
-  const result =
-    block.kind === 'llm_turn'
-      ? normalizeLoopResult(block.result, block.status, toolCalls)
-      : cloneLoopResult(block.result);
-  return {
-    ...block,
-    ...(result ? { result } : {}),
-    ...(block.items ? { items: block.items.map(cloneLoopItem) } : {}),
-    toolCalls,
-  };
-}
-
-function ensureLoopBlock(trace: ConversationWorkTrace, loopId: string): ConversationWorkBlock {
-  let block = writableBlock(trace, (entry) => entry.id === loopId);
-  if (!block) {
-    block = createWorkBlock(loopId, 'LLM turn', 'model', 'llm_turn');
-    block.status = 'running';
-    trace.blocks.push(block);
+function writableLoopBlock(trace: ConversationWorkTrace, loopId: string): ConversationWorkBlock {
+  const index = trace.blocks.findIndex((entry) => entry.id === loopId);
+  if (index >= 0) {
+    const existing = trace.blocks[index]!;
+    const copy: ConversationWorkBlock = {
+      ...existing,
+      ...(existing.items ? { items: existing.items.slice() } : {}),
+    };
+    trace.blocks[index] = copy;
+    return copy;
   }
+  const block = createWorkBlock(loopId, 'LLM turn', 'model', 'llm_turn');
+  block.status = 'running';
+  trace.blocks.push(block);
   return block;
 }
 
-/** Text of one provider block. It keeps the position it first appeared at, whatever arrives later. */
-export function upsertLoopTextItem(
-  trace: ConversationWorkTrace | null | undefined,
+function applyLoopResultState(
+  trace: ConversationWorkTrace,
+  block: ConversationWorkBlock,
   loopId: string,
-  ref: ProviderOutputRef,
-  text: string,
-  phase: ConversationLoopOutputPhase | undefined,
-  status: 'streaming' | 'complete',
-): ConversationWorkTrace {
+  patch: LoopResultPatch,
+): void {
+  const resultStatus = patch.status ?? 'streaming';
+  applyLoopFields(block, {
+    loopId,
+    loopResultStatus: resultStatus,
+    loopStopReason: patch.stopReason,
+    loopOutputPhase: patch.outputPhase,
+    loopProviderOutputRefs: patch.providerOutputRefs,
+    loopReasoningState: patch.reasoningState,
+  });
+  const hasActiveTools = block.toolCalls.some((call) => call.status === 'pending' || call.status === 'running');
+  if (resultStatus === 'streaming' || hasActiveTools) {
+    block.status = 'running';
+    delete block.completedAt;
+  } else {
+    block.status = block.toolCalls.some((call) => call.status === 'error')
+      ? 'error'
+      : block.toolCalls.some((call) => call.status === 'cancelled')
+        ? 'cancelled'
+        : 'complete';
+    block.completedAt ??= nowMs();
+  }
+  trace.status = 'running';
+}
+
+export interface LoopTextWithResultInput {
+  trace: ConversationWorkTrace | null | undefined;
+  loopId: string;
+  ref: ProviderOutputRef;
+  text: string;
+  phase: ConversationLoopOutputPhase | undefined;
+  status: 'streaming' | 'complete';
+  loopPatch?: LoopResultPatch;
+}
+
+/** Updates both a loop text item and optional loop result in one shallow-copied trace step. */
+export function upsertLoopTextItemWithResult(input: LoopTextWithResultInput): ConversationWorkTrace {
+  const { trace, loopId, ref, text, phase, status, loopPatch } = input;
   const nextTrace = cloneTrace(trace);
   if (nextTrace.status === 'stopped') return nextTrace;
-  const block = ensureLoopBlock(nextTrace, loopId);
+  const block = writableLoopBlock(nextTrace, loopId);
   const items = block.items ?? [];
-  const existing = items.find(
-    (item) => item.kind === 'text' && providerOutputRefKey(item.providerOutputRef) === providerOutputRefKey(ref),
+  const key = providerOutputRefKey(ref);
+  const existingIndex = items.findIndex(
+    (item) => item.kind === 'text' && providerOutputRefKey(item.providerOutputRef) === key,
   );
-  if (existing?.kind === 'text') {
-    existing.text = text;
-    existing.phase = phase ?? existing.phase;
-    existing.status = status;
+  if (existingIndex >= 0) {
+    const existing = items[existingIndex]!;
+    if (existing.kind === 'text') {
+      items[existingIndex] = {
+        ...existing,
+        text,
+        phase: phase ?? existing.phase,
+        status,
+      };
+    }
   } else {
     items.push({
       kind: 'text',
@@ -187,8 +163,23 @@ export function upsertLoopTextItem(
     });
   }
   block.items = items;
+  if (loopPatch) {
+    applyLoopResultState(nextTrace, block, loopId, loopPatch);
+  }
   nextTrace.updatedAt = nowMs();
   return nextTrace;
+}
+
+/** Text of one provider block. It keeps the position it first appeared at, whatever arrives later. */
+export function upsertLoopTextItem(
+  trace: ConversationWorkTrace | null | undefined,
+  loopId: string,
+  ref: ProviderOutputRef,
+  text: string,
+  phase: ConversationLoopOutputPhase | undefined,
+  status: 'streaming' | 'complete',
+): ConversationWorkTrace {
+  return upsertLoopTextItemWithResult({ trace, loopId, ref, text, phase, status });
 }
 
 /**
@@ -204,22 +195,33 @@ export function upsertLoopThinkingItem(
 ): ConversationWorkTrace {
   const nextTrace = cloneTrace(trace);
   if (nextTrace.status === 'stopped') return nextTrace;
-  const block = ensureLoopBlock(nextTrace, loopId);
+  const block = writableLoopBlock(nextTrace, loopId);
   const items = block.items ?? [];
-  const existing = items.find(
-    (item) => item.kind === 'thinking' && providerOutputRefKey(item.providerOutputRef) === providerOutputRefKey(ref),
+  const key = providerOutputRefKey(ref);
+  const existingIndex = items.findIndex(
+    (item) => item.kind === 'thinking' && providerOutputRefKey(item.providerOutputRef) === key,
   );
   const now = nowMs();
   const visible = Boolean(thinking.text?.trim());
   // Text that first shows up already complete (a whole summary) was thought out while the loop waited for it,
   // so it is timed from the loop's start rather than reading as an instant.
   const visibleSince = status === 'complete' ? block.startedAt : now;
-  if (existing?.kind === 'thinking') {
-    if (shouldReplaceThinking(existing.thinking, thinking)) existing.thinking = cloneThinkingArtifact(thinking)!;
-    if (existing.startedAt === undefined && visible) existing.startedAt = visibleSince;
-    if (status === 'complete' && existing.status !== 'complete' && existing.startedAt !== undefined)
-      existing.completedAt = now;
-    existing.status = status;
+  if (existingIndex >= 0) {
+    const existing = items[existingIndex]!;
+    if (existing.kind === 'thinking') {
+      const startedAt = existing.startedAt === undefined && visible ? visibleSince : existing.startedAt;
+      items[existingIndex] = {
+        ...existing,
+        thinking: shouldReplaceThinking(existing.thinking, thinking)
+          ? cloneThinkingArtifact(thinking)!
+          : existing.thinking,
+        ...(startedAt !== undefined ? { startedAt } : {}),
+        ...(status === 'complete' && existing.status !== 'complete' && startedAt !== undefined
+          ? { completedAt: now }
+          : {}),
+        status,
+      };
+    }
   } else {
     items.push({
       kind: 'thinking',
@@ -750,29 +752,8 @@ export function upsertLoopResult(
 ): ConversationWorkTrace {
   const nextTrace = cloneTrace(trace);
   if (nextTrace.status === 'stopped') return nextTrace;
-  const block = ensureLoopBlock(nextTrace, loopId);
-  const resultStatus = patch.status ?? 'streaming';
-  applyLoopFields(block, {
-    loopId,
-    loopResultStatus: resultStatus,
-    loopStopReason: patch.stopReason,
-    loopOutputPhase: patch.outputPhase,
-    loopProviderOutputRefs: patch.providerOutputRefs,
-    loopReasoningState: patch.reasoningState,
-  });
-  const hasActiveTools = block.toolCalls.some((call) => call.status === 'pending' || call.status === 'running');
-  if (resultStatus === 'streaming' || hasActiveTools) {
-    block.status = 'running';
-    delete block.completedAt;
-  } else {
-    block.status = block.toolCalls.some((call) => call.status === 'error')
-      ? 'error'
-      : block.toolCalls.some((call) => call.status === 'cancelled')
-        ? 'cancelled'
-        : 'complete';
-    block.completedAt ??= nowMs();
-  }
-  nextTrace.status = 'running';
+  const block = writableLoopBlock(nextTrace, loopId);
+  applyLoopResultState(nextTrace, block, loopId, patch);
   nextTrace.updatedAt = nowMs();
   return nextTrace;
 }
@@ -785,53 +766,11 @@ function ensureLoopResult(block: ConversationWorkBlock): ConversationLoopResult 
   return result;
 }
 
-function normalizeLoopResult(
-  result: ConversationLoopResult | undefined,
-  blockStatus: ConversationWorkBlock['status'] | ConversationLoopResultStatus,
-  toolCalls: ConversationToolCall[],
-): ConversationLoopResult {
-  const status: ConversationLoopResultStatus =
-    result?.status ??
-    (blockStatus === 'running' || blockStatus === 'pending' || blockStatus === 'streaming' ? 'streaming' : 'complete');
-  return {
-    ...(result?.stopReason ? { stopReason: result.stopReason } : {}),
-    ...(result?.outputPhase ? { outputPhase: result.outputPhase } : {}),
-    ...(result?.providerOutputRefs?.length
-      ? { providerOutputRefs: uniqueProviderOutputRefs(result.providerOutputRefs) }
-      : {}),
-    status,
-    toolCallIds: uniqueStrings([...(result?.toolCallIds ?? []), ...toolCalls.map((toolCall) => toolCall.id)]),
-  };
-}
-
 function syncLoopResultToolIds(block: ConversationWorkBlock): void {
   if (block.kind !== 'llm_turn') return;
   const result = ensureLoopResult(block);
   result.toolCallIds = uniqueStrings([...result.toolCallIds, ...block.toolCalls.map((toolCall) => toolCall.id)]);
   block.result = result;
-}
-
-function uniqueStrings(values: string[]): string[] {
-  return Array.from(new Set(values.filter(Boolean)));
-}
-
-function uniqueProviderOutputRefs(refs: ProviderOutputRef[]): ProviderOutputRef[] {
-  const seen = new Set<string>();
-  const unique: ProviderOutputRef[] = [];
-  for (const ref of refs) {
-    const key = [
-      ref.protocol,
-      ref.responseId ?? '',
-      ref.providerBlockKey,
-      ref.sourceIndex ?? '',
-      ref.itemId ?? '',
-      ref.contentIndex,
-    ].join('\u0000');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push({ ...ref });
-  }
-  return unique;
 }
 
 function shouldReplaceThinking(current: ThinkingArtifact | undefined, next: ThinkingArtifact): boolean {

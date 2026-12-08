@@ -222,3 +222,29 @@ it('lays out the visual report as Markdown in tree order: values, chart data as 
   );
   expect(figures).toContain('| Frame | 21.25 ms | unchanged |');
 });
+
+it('renders waivedChecks in a dedicated chapter separate from Verification coverage', () => {
+  const withWaived = {
+    ...input,
+    report: {
+      ...input.report,
+      record: {
+        ...input.report.record,
+        waivedChecks: [
+          {
+            check: 'independent_verifier',
+            reason: 'User directed stopping with localization only',
+            userMessageId: 'msg-stop-1',
+          },
+        ],
+      },
+    },
+  };
+  const { markdown } = composeDeveloperReport(withWaived);
+  expect(markdown).toContain('## 用户豁免项（未经核验）');
+  expect(markdown).toContain(
+    '| `independent_verifier` | User directed stopping with localization only | `msg-stop-1` |',
+  );
+  const verificationSection = markdown.split('## 验证覆盖\n\n')[1]!.split('\n## ')[0]!;
+  expect(verificationSection).not.toContain('independent_verifier');
+});

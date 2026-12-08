@@ -367,6 +367,12 @@ export interface ChallengeRecord {
   resolutionClaimId?: string;
 }
 
+export interface WaivedCheckRecord {
+  check: string;
+  reason: string;
+  userMessageId: string;
+}
+
 export interface MissionCheckpoint {
   checkpointId: string;
   goal: string;
@@ -374,6 +380,7 @@ export interface MissionCheckpoint {
   established: string[];
   rejected: string[];
   completedExperiments: string[];
+  waivedChecks?: WaivedCheckRecord[];
   reasonForReplan?: string;
   currentWorldStateId: string;
   criticalArtifactRefs: string[];
@@ -401,6 +408,7 @@ export interface InvestigationReport {
   claimIds: string[];
   evidenceIds: string[];
   experimentIds: string[];
+  waivedChecks?: WaivedCheckRecord[];
   reportContract?: InvestigationReportContract;
 }
 

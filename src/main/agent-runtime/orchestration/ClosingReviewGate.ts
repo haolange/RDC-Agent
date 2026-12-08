@@ -12,6 +12,7 @@ import {
   type ClosingReviewSources,
   type ClosingReviewSubject,
   type ClosingWorkIndex,
+  type ClosingWorkTarget,
   type PreviousClosingVerdict,
 } from './ClosingReviewMaterials';
 import {
@@ -227,6 +228,15 @@ function createClosingConvergence() {
   };
 }
 
+function workTargetOf(declaration: TurnCompletionDeclaration): ClosingWorkTarget {
+  return {
+    disposition: declaration.disposition,
+    userOverride: declaration.userOverride,
+    evidenceRefs: declaration.evidenceRefs,
+    result: declaration.result,
+  };
+}
+
 export function createClosingReviewGate(input: {
   subject: ClosingReviewSubject;
   route: ReadyReviewRoute;
@@ -243,14 +253,14 @@ export function createClosingReviewGate(input: {
   const previous: Array<PreviousClosingVerdict & { key: string }> = [];
   let conditionsVersion = 0;
   let agreement: ClosingAgreement | null = null;
-  let accepted: { key: string; disposition: Disposition } | null = null;
+  let accepted: { key: string; target: ClosingWorkTarget } | null = null;
   let pending: PendingVerdict | null = null;
   let failedCycles = 0;
   const convergence = createClosingConvergence();
   let terminalFailure: ClosingReviewGate['terminalFailure'] = null;
 
-  const workKey = async (disposition: Disposition) =>
-    closingWorkKey(await readClosingWorkIndex(subject, conditionsVersion, sources), disposition);
+  const workKey = async (target: ClosingWorkTarget) =>
+    closingWorkKey(await readClosingWorkIndex(subject, conditionsVersion, sources), target);
 
   /** The verdict takes effect: it is remembered for this work state and shapes what the turn still owes. */
   const apply = (
@@ -270,7 +280,7 @@ export function createClosingReviewGate(input: {
       });
       failedCycles = 0;
     }
-    accepted = verdict.verdict === 'accept' ? { key, disposition: declaration.disposition } : null;
+    accepted = verdict.verdict === 'accept' ? { key, target: workTargetOf(declaration) } : null;
     if (verdict.verdict === 'reject' && convergence.noteRejection(verdict, reused)) {
       pending = null;
       return {
@@ -306,6 +316,8 @@ export function createClosingReviewGate(input: {
   /** One review of materials for this work state; cancellation propagates, a spent or final cycle is reported. */
   const review = async (declaration: TurnCompletionDeclaration, index: ClosingWorkIndex, signal: AbortSignal) => {
     agreement ??= readClosingAgreement(subject, sources);
+    const completedGaps =
+      declaration.disposition === 'completed' ? [] : ((await subject.previewCompletedGaps?.(declaration)) ?? []);
     const budgetTokens =
       verdictInputBudget(input.route.requestPlan, CLOSING_REVIEW_INPUT_CAP_TOKENS, CLOSING_REVIEW_MAX_TOKENS) -
       charsToTokens(CLOSING_REVIEW_RULES.length + agreement.content.length);
@@ -314,6 +326,7 @@ export function createClosingReviewGate(input: {
       agreement,
       index,
       declaration,
+      completedGaps,
       previousVerdicts: previous.map(({ key: _key, ...rest }) => rest),
       budgetTokens,
     });
@@ -342,7 +355,7 @@ export function createClosingReviewGate(input: {
     acceptedIsCurrent: async () => {
       if (!accepted) return false;
       try {
-        return (await workKey(accepted.disposition)) === accepted.key;
+        return (await workKey(accepted.target)) === accepted.key;
       } catch {
         return false;
       }
@@ -356,7 +369,7 @@ export function createClosingReviewGate(input: {
       let key: string;
       try {
         index = await readClosingWorkIndex(subject, conditionsVersion, sources);
-        key = closingWorkKey(index, declaration.disposition);
+        key = closingWorkKey(index, declaration);
       } catch (error) {
         return unavailable(declaration, materialsFailure(error), 0, toolCallId, true);
       }

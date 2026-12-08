@@ -96,4 +96,36 @@ describe('markdown blocks', () => {
     expect(splitMarkdownBlocks('See [^1].\n\nMore.\n\n[^1]: Source')).toHaveLength(1);
     expect(splitMarkdownBlocks('See [the spec][spec].\n\nMore.\n\n[spec]: https://example.com')).toHaveLength(1);
   });
+
+  it('splits footnote documents and long loose lists while streaming without losing finished-block stability', () => {
+    expect(splitMarkdownBlocks('See [^1].\n\nMore.\n\n[^1]: Source', { streaming: true }).length).toBeGreaterThan(1);
+
+    const looseItems = Array.from({ length: 30 }, (_, index) => `- item ${index}`).join('\n\n');
+    const finalChunks = splitMarkdownBlocks(looseItems, { streaming: true });
+    expect(finalChunks.length).toBeGreaterThan(1);
+    expect(finalChunks.join('\n')).toBe(looseItems);
+
+    for (let cut = 10; cut < looseItems.length; cut += 7) {
+      const finished = splitMarkdownBlocks(looseItems.slice(0, cut), { streaming: true }).slice(0, -1);
+      expect(finished).toEqual(finalChunks.slice(0, finished.length));
+    }
+  });
+
+  it('disables multi-language highlight auto-detection in both streaming and full enhancers', async () => {
+    const { loadMarkdownEnhancers, useMarkdownEnhancers } = await import('./markdownEnhancers');
+    await loadMarkdownEnhancers();
+    let captured: ReturnType<typeof useMarkdownEnhancers> = null;
+    function Capture() {
+      captured = useMarkdownEnhancers();
+      return null;
+    }
+    renderToStaticMarkup(createElement(Capture));
+    expect(captured).not.toBeNull();
+    const streamingHighlight = captured!.streamingRehypePlugins.find((entry) => Array.isArray(entry)) as
+      [unknown, { detect?: boolean }] | undefined;
+    const fullHighlight = captured!.fullRehypePlugins.find((entry) => Array.isArray(entry)) as
+      [unknown, { detect?: boolean }] | undefined;
+    expect(streamingHighlight?.[1].detect).toBe(false);
+    expect(fullHighlight?.[1].detect).toBe(false);
+  });
 });

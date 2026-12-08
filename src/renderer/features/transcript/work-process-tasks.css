@@ -82,7 +82,9 @@
   transform: rotate(90deg);
 }
 .work-process-task-snapshot-copy summary:focus-visible {
+  border-radius: var(--radius-sm);
   outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 .work-process-task-snapshot-reason {
   margin: var(--space-1) 0 0;

@@ -1,10 +1,11 @@
-import type {
-  ChallengeRecord,
-  ClaimRecord,
-  EvidenceRecord,
-  ExperimentRecord,
-  InvestigationReport,
-  MissionCheckpoint,
+import {
+  bareInvestigationHash,
+  type ChallengeRecord,
+  type ClaimRecord,
+  type EvidenceRecord,
+  type ExperimentRecord,
+  type InvestigationReport,
+  type MissionCheckpoint,
 } from '@shared/types/renderdocInvestigation';
 import type { InvestigationArtifactService } from './InvestigationArtifactService';
 
@@ -148,7 +149,10 @@ export function collectInvestigationClosingFacts(
       summary: clip(record.summary, 300)!,
       epistemicStatus: record.epistemicStatus,
       stale: record.stale,
-      artifactRefs: record.artifactRefs.map((ref) => ({ uri: ref.uri, hash: ref.expectedHash })),
+      artifactRefs: record.artifactRefs.map((ref) => ({
+        uri: ref.uri,
+        hash: bareInvestigationHash(ref.expectedHash),
+      })),
     })),
     reports: ofKind<InvestigationReport>('report').map(({ manifest, record, contentUri, contentHash }) => ({
       artifactId: manifest.artifactId,
@@ -157,7 +161,7 @@ export function collectInvestigationClosingFacts(
       summary: clip(record.summary, 1000)!,
       ...(record.reportContract ? { limitations: clip(record.reportContract.limitations, 1000) } : {}),
       contentUri,
-      contentHash,
+      contentHash: bareInvestigationHash(contentHash),
     })),
   };
 }

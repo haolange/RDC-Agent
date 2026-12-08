@@ -27,11 +27,21 @@ const input = {
     effectiveModelId: 'model',
     contextWindowTokens: 32768,
     route: { protocol: 'OpenAIResponses' },
-    reasoningWire: { selection: 'low' },
+    statePlan: { mode: 'local-stateless', carrier: 'none', store: false, reuseProviderState: false },
+    reasoningWire: {
+      selection: 'low',
+      control: {
+        kind: 'effort',
+        supportsOff: false,
+        levels: ['low'],
+        defaultSelection: 'low',
+        wireProfile: { kind: 'none' },
+      },
+    },
   },
   credentialHandle: 'opaque',
   transcript: 'Original user correction: preserve highlights; hypothesis unverified.',
-} as CompactionHandoffExecution;
+} as unknown as CompactionHandoffExecution;
 const message = (stopReason: AssistantMessage['stopReason']): AssistantMessage => ({
   role: 'assistant',
   content: [{ type: 'text', text: 'Partial generated state' }],

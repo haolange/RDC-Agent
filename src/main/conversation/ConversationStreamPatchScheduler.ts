@@ -48,6 +48,7 @@ export class ConversationStreamPatchScheduler {
 
   private pendingTextPatch: Partial<ConversationMessage> | null = null;
   private pendingTracePatch: Partial<ConversationMessage> | null = null;
+  private pendingTracePublish = false;
   private textTimer: TimerHandle | null = null;
   private traceTimer: TimerHandle | null = null;
   private lastPersistedAt = 0;
@@ -74,14 +75,15 @@ export class ConversationStreamPatchScheduler {
     }
   }
 
-  queueTrace(patch: Partial<ConversationMessage>): void {
+  queueTrace(patch: Partial<ConversationMessage>, options?: { publishTrace?: boolean }): void {
     if (this.closed) return;
     this.pendingTracePatch = {
       ...this.pendingTracePatch,
       ...patch,
     };
+    this.pendingTracePublish = this.pendingTracePublish || Boolean(options?.publishTrace);
     if (!this.traceTimer) {
-      this.traceTimer = this.setTimer(() => this.flushTrace(false, true), this.traceFlushMs);
+      this.traceTimer = this.setTimer(() => this.flushTrace(false, this.pendingTracePublish), this.traceFlushMs);
     }
   }
 
@@ -131,7 +133,7 @@ export class ConversationStreamPatchScheduler {
     if (this.closed) return;
     const emit = options.emit ?? true;
     this.flushText(Boolean(options.forcePersist), emit);
-    this.flushTrace(Boolean(options.forcePersist), options.publishTrace ?? true, emit);
+    this.flushTrace(Boolean(options.forcePersist), options.publishTrace ?? this.pendingTracePublish, emit);
   }
 
   close(): void {
@@ -145,6 +147,7 @@ export class ConversationStreamPatchScheduler {
     }
     this.pendingTextPatch = null;
     this.pendingTracePatch = null;
+    this.pendingTracePublish = false;
     this.closed = true;
   }
 
@@ -183,6 +186,7 @@ export class ConversationStreamPatchScheduler {
     }
     const patch = this.pendingTracePatch;
     this.pendingTracePatch = null;
+    this.pendingTracePublish = false;
     const persist = forcePersist || this.shouldPersist();
     this.commit({
       type: 'message_patched',

@@ -13,7 +13,8 @@ import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { readRdcHostControls } from '../../rdc/RdcHostControls';
 import { debuggerLlmService } from '../context/DebuggerLlmService';
-import { CompletionChecklistError } from './TurnCompletionChecklist';
+import { CompletionChecklistError, collectCompletionGaps } from './TurnCompletionChecklist';
+import { assertWaivableChecks } from './userOverridePolicy';
 import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TurnCompletionDeclaration, TurnHandle } from './TurnCoordinator';
 import type { AgentTool, AgentToolSpec } from '../agent/AgentTool';
@@ -55,6 +56,7 @@ function parseUserOverride(
   const record = raw as Record<string, unknown>;
   const userMessageId = typeof record.userMessageId === 'string' ? record.userMessageId.trim() : '';
   const reason = typeof record.reason === 'string' ? record.reason.trim() : '';
+  const waivedChecks = assertWaivableChecks(record.waivedChecks);
   if (!userMessageId || !reason) {
     throw new AppError('TURN_COMPLETION_INVALID', 'userOverride requires non-empty userMessageId and reason.');
   }
@@ -62,10 +64,10 @@ function parseUserOverride(
   if (!verifiedUserMessage) {
     throw new AppError(
       'TURN_COMPLETION_INVALID',
-      'userOverride.userMessageId must reference an existing user message in this session.',
+      'userOverride.userMessageId must reference an existing post-approval user message in this session.',
     );
   }
-  return { userMessageId, reason, verifiedUserMessage };
+  return { userMessageId, reason, ...(waivedChecks ? { waivedChecks } : {}), verifiedUserMessage };
 }
 
 function buildDeclaration(
@@ -113,10 +115,17 @@ const TURN_COMPLETE_PARAMETERS: AgentTool['parameters'] = {
       required: ['userMessageId', 'reason'],
       additionalProperties: false,
       description:
-        'Auditable reference to an existing user message in this session that explicitly directs stopping or waiving remaining checks (only valid for partial or blocked dispositions).',
+        'Auditable reference to a human-authored post-approval user message in this session that explicitly directs stopping or waiving remaining checks (only valid for partial or blocked dispositions). Never waive security, sandbox, or integrity checks.',
       properties: {
         userMessageId: { type: 'string', minLength: 1, maxLength: 128 },
         reason: { type: 'string', minLength: 1, maxLength: 1000 },
+        waivedChecks: {
+          type: 'array',
+          maxItems: 32,
+          description:
+            'Optional list of remaining checks explicitly waived by the cited user message (never security/sandbox/integrity checks).',
+          items: { type: 'string', minLength: 1, maxLength: 200 },
+        },
       },
     },
     result: {
@@ -210,19 +219,45 @@ export function createTurnCompletionTool(
           turnHandle,
         );
         if (args.dryRun === true) {
-          const gaps = (await turnHandle.completionReadinessGaps?.(declaration, { preview: true })) ?? [];
+          const gaps = await collectCompletionGaps({
+            sessionId: turnHandle.eventSink?.sessionId ?? null,
+            turnHandle,
+            declaration,
+            preview: true,
+          });
+          const eligibleOverrideMessages = turnHandle.eligibleUserOverrideMessages?.() ?? [];
+          const overrideSummary = eligibleOverrideMessages.length
+            ? `\nEligible userOverride userMessageIds (post-approval):\n${eligibleOverrideMessages.map((m) => `- ${m.userMessageId}: "${m.excerpt}"`).join('\n')}`
+            : '';
           const summaryText =
-            gaps.length === 0
+            (gaps.length === 0
               ? `Dry-run readiness passed for ${String(disposition)}. Call turn_complete without dryRun to submit.`
-              : `Dry-run readiness found ${gaps.length} gap(s) for ${String(disposition)}:\n${gaps.map((gap) => `- [${gap.id}] ${gap.reason} (${gap.fix})`).join('\n')}`;
+              : `Dry-run readiness found ${gaps.length} gap(s) for ${String(disposition)}:\n${gaps.map((gap) => `- [${gap.id}] ${gap.reason} (${gap.fix})`).join('\n')}`) +
+            overrideSummary;
           return {
             content: [{ type: 'text', text: summaryText }],
-            details: { dryRun: true, disposition, ready: gaps.length === 0, gaps },
+            details: {
+              dryRun: true,
+              disposition,
+              ready: gaps.length === 0,
+              gaps,
+              eligibleUserOverrideMessages: eligibleOverrideMessages,
+            },
           };
         }
         const gate = turnHandle.closingReview;
         await validateReviewedDeclaration(gate, declaration, validate);
         const unresolved = declaration.result?.unresolved ?? [];
+        const waivedChecks = declaration.userOverride?.waivedChecks;
+        const overrideDetails = declaration.userOverride
+          ? {
+              userOverride: {
+                userMessageId: declaration.userOverride.userMessageId,
+                reason: declaration.userOverride.reason,
+                ...(waivedChecks?.length ? { waivedChecks } : {}),
+              },
+            }
+          : {};
         const summary = declaration.result?.summary.trim() ? { summary: declaration.result.summary.trim() } : {};
         const restoreFields = declaration.captureRestoreFailures?.length
           ? { captureRestoreFailures: declaration.captureRestoreFailures }
@@ -236,7 +271,14 @@ export function createTurnCompletionTool(
           turnHandle.completionDeclaration = decision.accepted ? declaration : null;
           return {
             content: [{ type: 'text', text: appendRestoreFailureNotice(decision.text, declaration) }],
-            details: { disposition, ...summary, unresolved, ...restoreFields, closingReview: decision.details },
+            details: {
+              disposition,
+              ...summary,
+              unresolved,
+              ...overrideDetails,
+              ...restoreFields,
+              closingReview: decision.details,
+            },
           };
         }
         gate?.noteUnreviewedDeclaration();
@@ -248,7 +290,7 @@ export function createTurnCompletionTool(
               text: appendRestoreFailureNotice(`Turn completion recorded: ${String(disposition)}.`, declaration),
             },
           ],
-          details: { disposition, ...summary, unresolved, ...restoreFields },
+          details: { disposition, ...summary, unresolved, ...overrideDetails, ...restoreFields },
         };
       }
       return { content: [{ type: 'text', text: `Turn completion recorded: ${String(disposition)}.` }] };

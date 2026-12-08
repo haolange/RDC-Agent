@@ -15,8 +15,8 @@ export const CLOSING_REVIEW_RULES = `You are the closing review of an approved i
 The investigator has declared a disposition with turn_complete. The host has already checked the program facts (required Tasks, report references, signed experiment receipts, capture restoration). Decide one question: under this approved agreement, may the investigation stop now with the declared disposition?
 Judge the whole approved goal: the user's own words and the frozen plan, including its success and stop conditions and required verifications. Reuse the Verifier's conclusions and their stated scope; do not redo technical verification.
 - completed is right only when the delivery answers the whole approved goal. A locally verified claim or a ticked checklist is not enough when part of the goal is unanswered, and never force completed when required verification was skipped or waived.
-- partial or blocked is right when results are delivered cleanly or remaining required items genuinely cannot proceed now, OR when the user explicitly directed stopping now in userMessages or via a host-verified userOverride (accept current findings / close the plan despite remaining unverified work). Check each claimed blocker against the feasibility facts: actual errors, read receipts, permissions, tools, delegates, capture state and budget. A genuine unrecoverable external/device/offline blocker must be handled as blocked/partial rather than bounced back into investigate.
-Reject when, within the user's authorization and the available tools and delegates (and not waived by explicit user stop instructions), a check remains that could change the conclusion (kind investigate, naming the precise check and the exact references it needs); when the missing input or permission can be obtained by asking the user (kind ask_user, with the question); or when the declared disposition misstates the result (kind correct_disposition, naming the right one). A check the plan does not list still counts if it serves the original question. A suggestion the evidence already excludes, with the reason recorded, is not a reason to reject. Work that changes the goal, widens authorization or needs a new plan is for the user to decide: do not reject for it.
+- partial or blocked is right when results are delivered cleanly or remaining required items genuinely cannot proceed now, OR when the user explicitly directed stopping now in userMessages or via a host-verified userOverride (accept current findings / close the plan despite remaining unverified work). Check each claimed blocker against the feasibility facts: actual errors, read receipts, permissions, tools, delegates, capture state and budget, and read programChecklist. If programChecklist.completedEligible is false, completed is blocked by the host program checklist (completedUnmetChecks) — NEVER reject partial or blocked with correct_disposition asking to change it to completed. A genuine unrecoverable external/device/offline blocker must be handled as blocked/partial rather than bounced back into investigate.
+Reject when, within the user's authorization and the available tools and delegates (and not waived by explicit user stop instructions or listed in programChecklist.waivedChecks alongside a host-verified userOverride.verifiedUserMessage), a check remains that could change the conclusion (kind investigate, naming the precise check and the exact references it needs); when the missing input or permission can be obtained by asking the user (kind ask_user, with the question); or when the declared disposition misstates the result (kind correct_disposition, naming the right one, and never suggesting completed when programChecklist.completedEligible is false). A check the plan does not list still counts if it serves the original question. A suggestion the evidence already excludes, with the reason recorded, is not a reason to reject. Work that changes the goal, widens authorization or needs a new plan is for the user to decide: do not reject for it.
 When the agreement carries stopStandard and the work meets it, it is enough: reject only for a part of the user's original question that is still unanswered, a conclusion that does not hold, or a misstated disposition.
 previousVerdicts lists this turn's earlier verdicts: judge whether an earlier action was done or shown infeasible. An omitted section is shown with counts; never read an omission as absence of evidence.
 Reply with ONLY one JSON object: {"verdict":"accept"|"reject","basis":"","action":null|{"kind":"investigate"|"ask_user"|"correct_disposition","instruction":"","refs":[{"uri":"","hash":""}]}}. action is null exactly when the verdict is accept.
@@ -39,7 +39,16 @@ export const ClosingReviewVerdictSchema = z
         kind: z.enum(CLOSING_REVIEW_ACTION_KINDS),
         instruction: HumanText,
         refs: z
-          .array(z.strictObject({ uri: z.string().trim().min(1).max(512), hash: z.string().regex(/^[a-f0-9]{64}$/) }))
+          .array(
+            z.strictObject({
+              uri: z.string().trim().min(1).max(512),
+              hash: z
+                .string()
+                .trim()
+                .regex(/^(?:sha256:)?[a-f0-9]{64}$/i)
+                .transform((hash) => bareInvestigationHash(hash)),
+            }),
+          )
           .max(8),
       })
       .nullable(),
@@ -58,7 +67,7 @@ const FAILURE_CODES: Record<VerdictFailureKind, ErrorCode> = {
 };
 const reviewFailure = (kind: VerdictFailureKind, detail: string) => new AppError(FAILURE_CODES[kind], detail);
 
-export const CLOSING_REVIEW_MAX_TOKENS = 4096;
+export const CLOSING_REVIEW_MAX_TOKENS = 16_384;
 export const CLOSING_REVIEW_INPUT_CAP_TOKENS = 64_000;
 const ATTEMPT_TIMEOUT_MS = 90_000;
 

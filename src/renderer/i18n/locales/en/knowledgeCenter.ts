@@ -227,6 +227,8 @@ export const enKnowledgeCenter = {
   'knowledgeCenter.field.removed_decorations': 'Removed decorations',
   'knowledgeCenter.field.decoration': 'Decoration',
   'knowledgeCenter.outline': 'Outline',
+  'knowledgeCenter.expandAll': 'Expand all',
+  'knowledgeCenter.collapseAll': 'Collapse all',
   'knowledgeCenter.listSeparator': ', ',
   'knowledgeCenter.candidateFailed': 'Could not submit as a candidate',
   'knowledgeCenter.moreActions': 'More actions',

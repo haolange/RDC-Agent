@@ -49,13 +49,36 @@ const extractWorkflowSlice = (state: WorkflowSessionSlice): WorkflowSessionSlice
 });
 const notProtected = (): boolean => false;
 
+function sameJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!sameJsonValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const aRecord = a as Record<string, unknown>;
+  const bRecord = b as Record<string, unknown>;
+  const keysA = Object.keys(aRecord);
+  const keysB = Object.keys(bRecord);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(bRecord, key)) return false;
+    if (!sameJsonValue(aRecord[key], bRecord[key])) return false;
+  }
+  return true;
+}
+
 function sameRightPanel(current: RightPanelViewModel, next: RightPanelViewModel): boolean {
   return (
     current === next ||
-    (current.tasks === next.tasks &&
-      current.artifacts === next.artifacts &&
-      current.outputs === next.outputs &&
-      current.context === next.context)
+    (sameJsonValue(current.tasks, next.tasks) &&
+      sameJsonValue(current.artifacts, next.artifacts) &&
+      sameJsonValue(current.outputs, next.outputs) &&
+      sameJsonValue(current.context, next.context))
   );
 }
 
@@ -63,6 +86,7 @@ function sameTracePresentation(current: SessionTracePresentation | null, next: S
   if (current === next) return true;
   if (!current) return false;
   return (
+    current.projectId === next.projectId &&
     current.sessionId === next.sessionId &&
     current.updatedAt === next.updatedAt &&
     sameRightPanel(current.rightPanel, next.rightPanel)

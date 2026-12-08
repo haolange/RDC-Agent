@@ -265,9 +265,11 @@ export function resolveModelControls(
   const requestedFast = input.fastModel === true;
   const requestedContext = input.maxContextMode === true;
   const rawDefaultReasoning: unknown = model.controls.reasoning.defaultSelection;
-  const fallbackReasoning = isReasoningSelection(rawDefaultReasoning) ? rawDefaultReasoning : 'off';
+  if (!isReasoningSelection(rawDefaultReasoning)) {
+    throw new Error(`${model.providerId}/${model.modelId} has invalid or missing controls.reasoning.defaultSelection.`);
+  }
   let controls: ConversationTurnControls = {
-    reasoningLevel: clampReasoningSelection(input.reasoningLevel, model.controls.reasoning) ?? fallbackReasoning,
+    reasoningLevel: clampReasoningSelection(input.reasoningLevel, model.controls.reasoning) ?? rawDefaultReasoning,
     fastModel: definitionValue(model.controls.fast, requestedFast),
     maxContextMode: definitionValue(model.controls.maxContext, requestedContext),
   };

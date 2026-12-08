@@ -41,11 +41,11 @@ describe('workflowStore', () => {
     vi.unstubAllGlobals();
   });
 
-  it('skips identical session/updatedAt/rightPanel trace writes', () => {
+  it('skips identical session/updatedAt/rightPanel trace writes even after IPC deserialization', () => {
     const first = presentation();
     useWorkflowStore.getState().setSessionTracePresentation('s', first);
     const afterFirst = slice()?.tracePresentation;
-    useWorkflowStore.getState().setSessionTracePresentation('s', { ...first });
+    useWorkflowStore.getState().setSessionTracePresentation('s', JSON.parse(JSON.stringify(first)));
     expect(slice()?.tracePresentation).toBe(afterFirst);
   });
 

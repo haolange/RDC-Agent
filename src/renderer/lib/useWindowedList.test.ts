@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import React from 'react';
+import React, { act } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
@@ -55,5 +55,77 @@ it('mounts a row appended at the bottom in the same commit, before any paint', (
   } finally {
     flushSync(() => root.unmount());
     scroller.remove();
+  }
+});
+
+it('prunes stale cached row heights when keys switch to another session', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const scroller = document.createElement('div');
+  document.body.append(scroller);
+  Object.defineProperty(scroller, 'clientHeight', { value: 300 });
+  const host = document.createElement('div');
+  scroller.append(host);
+  const root = createRoot(host);
+
+  const resizeCallbacks: ResizeObserverCallback[] = [];
+  const origResizeObserver = globalThis.ResizeObserver;
+  Object.assign(globalThis, {
+    ResizeObserver: class {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+
+  const rowOffsetRef: { current: ((index: number) => number) | null } = { current: null };
+  function MeasuredRows({ keys }: { keys: string[] }) {
+    const { listRef, range, rowOffset } = useWindowedList<HTMLDivElement>({
+      keys,
+      enabled: true,
+      estimate: 100,
+      overscan: 0,
+      initialCount: 2,
+      scrollerOf: () => scroller,
+      spacerClassName: 'spacer',
+    });
+    rowOffsetRef.current = rowOffset;
+    return React.createElement(
+      'div',
+      { ref: listRef },
+      keys.slice(range.start, range.end).map((key) => React.createElement('div', { key, 'data-row': key })),
+    );
+  }
+
+  try {
+    await act(async () => root.render(React.createElement(MeasuredRows, { keys: ['a-0', 'a-1', 'a-2'] })));
+    const firstRow = host.querySelector('[data-row="a-0"]');
+    if (firstRow) {
+      await act(async () => {
+        for (const cb of resizeCallbacks) {
+          cb(
+            [
+              {
+                target: firstRow,
+                borderBoxSize: [{ blockSize: 250, inlineSize: 100 }],
+              } as unknown as ResizeObserverEntry,
+            ],
+            {} as ResizeObserver,
+          );
+        }
+      });
+    }
+    expect(rowOffsetRef.current?.(1)).toBe(250);
+    await act(async () => root.render(React.createElement(MeasuredRows, { keys: ['b-0', 'b-1', 'b-2'] })));
+    expect(rowOffsetRef.current?.(1)).toBe(100);
+    await act(async () => root.render(React.createElement(MeasuredRows, { keys: ['a-0', 'a-1', 'a-2'] })));
+    expect(rowOffsetRef.current?.(1)).toBe(100);
+  } finally {
+    await act(async () => root.unmount());
+    scroller.remove();
+    Object.assign(globalThis, { ResizeObserver: origResizeObserver });
+    Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
   }
 });

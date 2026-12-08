@@ -7,14 +7,9 @@ import { useI18n } from '../../../i18n';
 import { PlainButton } from '../../../ui/PlainButton';
 import { SettingsNavIcon } from './SettingsNavIcon';
 import { matchSettingsSearchEntries, type SettingsSearchEntry } from './settingsSearchIndex';
-import type { TranslationKey } from '../../../i18n';
 import type { SettingsSection } from './types';
 
-const GROUP_LABELS: Partial<Record<SettingsSection, TranslationKey>> = {
-  general: 'settings.navPersonal',
-  models: 'settings.navConnections',
-  agents: 'settings.navAgentConfiguration',
-};
+const GROUP_BREAK_BEFORE = new Set<SettingsSection>(['models', 'agents']);
 
 /** A model service the search can jump to, so a provider is found by its name. */
 export interface SettingsSearchProvider {
@@ -184,30 +179,25 @@ export const SettingsCenterNav: React.FC<{
         aria-orientation={horizontal ? 'horizontal' : 'vertical'}
         onKeyDown={handleNavKeyDown}
       >
-        {sections.map((section) => {
-          const group = GROUP_LABELS[section.id];
-          return (
-            <React.Fragment key={section.id}>
-              {group ? (
-                <span className="settings-center-nav-group" role="presentation">
-                  {t(group)}
-                </span>
-              ) : null}
-              <PlainButton
-                className={cn('settings-center-nav-item', activeSection === section.id && 'is-active')}
-                data-testid={`settings-nav-${section.id}`}
-                data-settings-nav-item="true"
-                data-section={section.id}
-                role="tab"
-                aria-selected={activeSection === section.id}
-                onClick={() => onSelectSection(section.id)}
-              >
-                <SettingsNavIcon section={section.id} />
-                <span>{section.label}</span>
-              </PlainButton>
-            </React.Fragment>
-          );
-        })}
+        {sections.map((section) => (
+          <React.Fragment key={section.id}>
+            {GROUP_BREAK_BEFORE.has(section.id) ? (
+              <span className="settings-center-nav-divider" role="separator" />
+            ) : null}
+            <PlainButton
+              className={cn('settings-center-nav-item', activeSection === section.id && 'is-active')}
+              data-testid={`settings-nav-${section.id}`}
+              data-settings-nav-item="true"
+              data-section={section.id}
+              role="tab"
+              aria-selected={activeSection === section.id}
+              onClick={() => onSelectSection(section.id)}
+            >
+              <SettingsNavIcon section={section.id} />
+              <span>{section.label}</span>
+            </PlainButton>
+          </React.Fragment>
+        ))}
       </div>
     </>
   );

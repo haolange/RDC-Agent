@@ -29,7 +29,17 @@ const input: Parameters<typeof executePermissionReview>[0] = {
     contextBudgetTokens: 32768,
     contextWindowTokens: 32768,
     route: { protocol: 'OpenAIResponses' },
-    reasoningWire: { selection: 'low' },
+    statePlan: { mode: 'local-stateless', carrier: 'none', store: false, reuseProviderState: false },
+    reasoningWire: {
+      selection: 'low',
+      control: {
+        kind: 'effort',
+        supportsOff: false,
+        levels: ['low'],
+        defaultSelection: 'low',
+        wireProfile: { kind: 'none' },
+      },
+    },
   } as never,
   credentialHandle: 'opaque-secret-handle',
   reasoning: {} as never,
@@ -93,7 +103,7 @@ it('uses the frozen review route with no tools, records usage, and excludes cred
     expect.objectContaining({
       requestPlan: input.plan,
       credentialHandle: input.credentialHandle,
-      reasoning: { selection: 'low' },
+      reasoning: expect.objectContaining({ selection: 'low' }),
       maxTokens: 1024,
       promptCache: expect.objectContaining({ enabled: true }),
     }),

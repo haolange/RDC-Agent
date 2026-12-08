@@ -320,7 +320,7 @@ it('uses the normal input budget consistently with context tier selection', () =
   expect(result.error).toBeUndefined();
 });
 
-it('falls back to canonical off when controls.reasoning.defaultSelection is missing at runtime', () => {
+it('fails fast instead of substituting off when controls.reasoning.defaultSelection is missing', () => {
   const missingDefault = model({
     controls: {
       ...model().controls,
@@ -332,6 +332,5 @@ it('falls back to canonical off when controls.reasoning.defaultSelection is miss
       } as unknown as EffectiveModel['controls']['reasoning'],
     },
   });
-  const result = resolveModelControls(missingDefault, {});
-  expect(result.controls.reasoningLevel).toBe('off');
+  expect(() => resolveModelControls(missingDefault, {})).toThrow('defaultSelection');
 });

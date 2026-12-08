@@ -84,8 +84,8 @@
       "complexity": 43
     },
     "src/main/provider-catalog/catalogCompiler.ts": {
-      "lines": 182,
-      "complexity": 90
+      "lines": 170,
+      "complexity": 84
     },
     "src/main/rdc/executeRdcShell.ts": {
       "lines": 318,

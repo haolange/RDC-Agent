@@ -351,9 +351,6 @@ export const zhSettings = {
   'settings.tools': '工具',
   'settings.agentToolDiagnosticsTitle': '请移除或替换此 Agent 中无法识别的工具。',
   'settings.globalInstructions': '全局指令',
-  'settings.navPersonal': '个人偏好',
-  'settings.navConnections': '模型连接',
-  'settings.navAgentConfiguration': '智能体配置',
   'settings.globalInstructionsHelp': '这些指令会加入你可选智能体的系统提示。',
   'settings.providerDiscoveryMatched':
     '连接成功：发现 {discoveredModelCount} 个模型，匹配 {matchedModelCount} 个，过滤 {filteredModelCount} 个。',

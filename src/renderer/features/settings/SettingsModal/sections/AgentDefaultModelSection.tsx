@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import { InlineError } from '../../../../ui/InlineError';
 import { humanizeError } from '../../../../i18n/humanizeError';
-import { SettingsFieldCopy } from '../parts';
 import { useI18n } from '../../../../i18n';
 import { AgentModelSelect, AgentReasoningSelect, type AgentModelControlProps } from './AgentModelBindingFields';
 import {
@@ -14,10 +13,8 @@ import type { AppSettings } from '@shared/types/settings';
 import type { AgentModelOption } from '@shared/types/agentManifest';
 
 /**
- * The model routes above the Agent list: the default every Agent without its own setting runs with; the model the
- * auto-review runs with, which follows the default field by field until set; and the model the closing review of an
- * approved investigation runs with, which follows the investigation's own model until set. The rows share one grid, so
- * their pickers line up under a single pair of column labels.
+ * The model routes above the Agent list: three horizontal compact route cards (default, auto-review, and closing
+ * review) so the Agent list below keeps full vertical breathing room.
  */
 export function AgentDefaultModelSection({
   settings,
@@ -36,10 +33,6 @@ export function AgentDefaultModelSection({
   const errorFor = (target: string) => (models.modelError?.target === target ? models.modelError.message : null);
   return (
     <div className="settings-agent-defaults" data-testid="settings-agent-default-model">
-      <div className="settings-agent-defaults-head" aria-hidden="true">
-        <span>{t('settings.modelFieldLabel')}</span>
-        <span>{t('settings.agentReasoningLevel')}</span>
-      </div>
       <AgentModelRouteRow
         title={t('settings.agentDefaultModelTitle')}
         description={t('settings.agentDefaultModelHint')}
@@ -79,7 +72,7 @@ export function AgentDefaultModelSection({
   );
 }
 
-/** One route: its label and description, then its model and reasoning level in the shared columns. */
+/** One compact route card: concise label with hint tooltip, matched-size model and reasoning selectors. */
 function AgentModelRouteRow({
   title,
   description,
@@ -97,10 +90,21 @@ function AgentModelRouteRow({
   const { t } = useI18n();
   const titleId = useId();
   return (
-    <div className="settings-agent-defaults-row" role="group" aria-labelledby={titleId}>
-      <SettingsFieldCopy labelId={titleId} label={title} description={description} warning={warning} />
-      <AgentModelSelect {...control} />
-      <AgentReasoningSelect {...control} testId={`${testIdPrefix}-reasoning-level`} />
+    <div className="settings-agent-defaults-row" role="group" aria-labelledby={titleId} title={description}>
+      <div className="settings-agent-defaults-card-head">
+        <span id={titleId} className="settings-field-label">
+          {title}
+        </span>
+      </div>
+      <div className="settings-agent-defaults-controls">
+        <AgentModelSelect {...control} />
+        <AgentReasoningSelect {...control} testId={`${testIdPrefix}-reasoning-level`} />
+      </div>
+      {warning ? (
+        <p className="settings-field-warning" title={warning}>
+          {warning}
+        </p>
+      ) : null}
       {error ? (
         <InlineError className="settings-agent-defaults-error" detail={error}>
           {humanizeError(error, t, 'settings.agentModelSaveFailed')}

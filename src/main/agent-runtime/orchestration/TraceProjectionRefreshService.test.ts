@@ -63,4 +63,26 @@ describe('TraceProjectionRefreshService', () => {
     expect(getProjection).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
   });
+
+  it('deduplicates identical consecutive projections per session and resets on clear', async () => {
+    vi.useFakeTimers();
+    const presentation = { projectId: 'project-a', sessionId: 'session-a', updatedAt: '2026-01-01T00:00:00.000Z' };
+    const getProjection = vi.fn().mockImplementation(async () => ({
+      success: true,
+      presentation: JSON.parse(JSON.stringify(presentation)),
+    }));
+    const publish = vi.fn();
+    const service = new TraceProjectionRefreshService({ sessionExists: () => true, getProjection, publish } as never);
+
+    service.schedule('session-a');
+    await vi.advanceTimersByTimeAsync(40);
+    service.schedule('session-a');
+    await vi.advanceTimersByTimeAsync(40);
+    expect(publish).toHaveBeenCalledTimes(1);
+
+    service.clear('session-a');
+    service.schedule('session-a');
+    await vi.advanceTimersByTimeAsync(40);
+    expect(publish).toHaveBeenCalledTimes(2);
+  });
 });

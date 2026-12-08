@@ -39,15 +39,11 @@
   border-radius: var(--radius-md);
 }
 
-.settings-center-nav-group {
-  padding: var(--space-2) var(--space-3) 0;
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-}
-
-.settings-center-nav-group:not(:first-child) {
-  margin-block-start: var(--space-2);
+.settings-center-nav-divider {
+  display: block;
+  height: 1px;
+  margin: var(--space-2) var(--space-3);
+  background: var(--token-border-subtle);
 }
 
 .settings-center-nav-item {
@@ -113,7 +109,7 @@
     overflow-x: auto;
   }
 
-  .settings-center-nav-group {
+  .settings-center-nav-divider {
     display: none;
   }
 

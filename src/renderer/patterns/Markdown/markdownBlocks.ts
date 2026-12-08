@@ -27,16 +27,24 @@ function closesBlock(block: NonNullable<OpenBlock>, line: string): boolean {
   return Boolean(close && close[0] === block.marker[0] && close.length >= block.marker.length);
 }
 
+const STREAMING_LIST_SPLIT_LINES = 24;
+
+export interface SplitMarkdownOptions {
+  /** During streaming, keep chunk size bounded instead of falling back to one whole-document parse on footnotes or long loose lists. */
+  streaming?: boolean;
+}
+
 /**
  * Splits Markdown into top-level blocks that each parse on their own to what they produce inside the whole document,
  * so a streaming answer re-parses only its last block. A boundary is a blank line outside any fenced code or display
  * math whose next line starts at column 0 and is not a list item: that line ends every open container, so nothing
  * before it can change how it parses. The boundary is confirmed only once that next line's start can no longer become a list
- * marker, which keeps every finished block's text unchanged while the answer grows. Documents with footnotes or reference definitions stay one
- * block.
+ * marker, which keeps every finished block's text unchanged while the answer grows. Completed documents with footnotes
+ * or reference definitions stay one block for exact cross-block resolution.
  */
-export function splitMarkdownBlocks(source: string): string[] {
-  if (DOCUMENT_SCOPED.test(source)) return [source];
+export function splitMarkdownBlocks(source: string, options: SplitMarkdownOptions = {}): string[] {
+  const streaming = Boolean(options.streaming);
+  if (!streaming && DOCUMENT_SCOPED.test(source)) return [source];
   const lines = source.split('\n');
   const blocks: string[] = [];
   let start = 0;
@@ -53,7 +61,8 @@ export function splitMarkdownBlocks(source: string): string[] {
     while (next < lines.length && (lines[next] ?? '').trim() === '') next++;
     const following = lines[next];
     if (following === undefined || (next === lines.length - 1 && LIST_MARKER_PREFIX.test(following))) break;
-    if (/^[ \t]/.test(following) || LIST_ITEM.test(following)) continue;
+    if (/^[ \t]/.test(following)) continue;
+    if (LIST_ITEM.test(following) && (!streaming || index - start < STREAMING_LIST_SPLIT_LINES)) continue;
     blocks.push(lines.slice(start, next).join('\n'));
     start = next;
     index = next - 1;

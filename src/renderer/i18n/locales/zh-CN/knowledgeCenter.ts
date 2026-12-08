@@ -221,6 +221,8 @@ export const zhKnowledgeCenter = {
   'knowledgeCenter.field.removed_decorations': '移除的修饰',
   'knowledgeCenter.field.decoration': '修饰',
   'knowledgeCenter.outline': '目录',
+  'knowledgeCenter.expandAll': '展开全部',
+  'knowledgeCenter.collapseAll': '全部收起',
   'knowledgeCenter.listSeparator': '、',
   'knowledgeCenter.candidateFailed': '没能提交为候选',
   'knowledgeCenter.moreActions': '更多操作',

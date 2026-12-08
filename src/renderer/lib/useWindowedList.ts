@@ -257,6 +257,15 @@ export function useWindowedList<T extends HTMLElement>(options: WindowedListOpti
   // Before paint: a row appended at the bottom (a message just sent) mounts in the same frame it is added.
   useLayoutEffect(updateRange, [count, revision, updateRange]);
 
+  // Prune height cache when keys disappear (e.g. switching sessions or branches) so stale entries do not accumulate.
+  useEffect(() => {
+    if (heights.current.size === 0) return;
+    const active = new Set(keys);
+    for (const storedKey of heights.current.keys()) {
+      if (!active.has(storedKey)) heights.current.delete(storedKey);
+    }
+  }, [keys]);
+
   // One observer measures the mounted rows; after every render it follows rows mounting and unmounting.
   const measuring = useRef<MeasuringState | null>(null);
   const anchorAboveRef = useRef(anchorAbove);
@@ -297,9 +306,8 @@ export function useWindowedList<T extends HTMLElement>(options: WindowedListOpti
     [],
   );
 
-  const spacers = {
-    top: (offsets[range.start] ?? 0) + renderedShift,
-    bottom: (offsets[count] ?? 0) - (offsets[range.end] ?? 0),
-  };
+  const topSpacer = Math.max(0, (offsets[range.start] ?? 0) + renderedShift);
+  const bottomSpacer = Math.max(0, (offsets[count] ?? 0) - (offsets[range.end] ?? 0));
+  const spacers = { top: topSpacer, bottom: bottomSpacer };
   return { listRef, range, spacers, rowOffset, updateRange };
 }

@@ -3,6 +3,7 @@ import {
   finalizeTrace,
   upsertLoopResult,
   upsertLoopTextItem,
+  upsertLoopTextItemWithResult,
   upsertLoopThinkingItem,
   upsertRuntimeToolCall,
 } from './ConversationWorkTrace';
@@ -200,5 +201,47 @@ describe('structural sharing', () => {
     expect(first!.items?.[0]).toMatchObject({ kind: 'text', phase: 'final_answer' });
     expect(second!.result?.outputPhase).toBe('final_answer');
     expect(second!.items?.[0]).toMatchObject({ kind: 'text', phase: 'final_answer' });
+  });
+
+  it('shares untouched toolCalls and sibling items across loop deltas while keeping previous snapshots immutable', () => {
+    const ref = (index: number) => ({ protocol: 'test', providerBlockKey: `text:${index}`, contentIndex: index });
+    const thinking = (text: string) => ({
+      text,
+      kind: 'summary' as const,
+      source: 'openai-responses-summary' as const,
+      visibility: 'summary' as const,
+    });
+    const firstRef = ref(0);
+    const secondRef = ref(1);
+    let initial = upsertLoopThinkingItem(undefined, 'loop-1', firstRef, thinking('Thinking'), 'complete');
+    initial = upsertLoopTextItemWithResult({
+      trace: initial,
+      loopId: 'loop-1',
+      ref: secondRef,
+      text: 'Hel',
+      phase: 'commentary',
+      status: 'streaming',
+      loopPatch: { status: 'streaming', outputPhase: 'commentary' },
+    });
+    const prevBlock = initial.blocks[0]!;
+    const prevThinking = prevBlock.items![0]!;
+    const prevText = prevBlock.items![1]!;
+
+    const updated = upsertLoopTextItemWithResult({
+      trace: initial,
+      loopId: 'loop-1',
+      ref: secondRef,
+      text: 'Hello',
+      phase: 'commentary',
+      status: 'streaming',
+      loopPatch: { status: 'streaming', outputPhase: 'commentary' },
+    });
+    const nextBlock = updated.blocks[0]!;
+
+    expect(nextBlock.toolCalls).toBe(prevBlock.toolCalls);
+    expect(nextBlock.items![0]).toBe(prevThinking);
+    expect(nextBlock.items![1]).not.toBe(prevText);
+    expect(prevText.kind === 'text' ? prevText.text : '').toBe('Hel');
+    expect(nextBlock.items![1]?.kind === 'text' ? nextBlock.items![1].text : '').toBe('Hello');
   });
 });

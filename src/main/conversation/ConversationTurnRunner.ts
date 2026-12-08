@@ -7,7 +7,9 @@ import { isHandoffOfferedAtTurnEnd } from '../agent-runtime/interactions/handoff
 import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
 import { agentUserInputRequestService } from '../agent-runtime/interactions/AgentUserInputRequestService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
+import { listEligibleUserOverrideMessages } from '../agent-runtime/orchestration/userOverridePolicy';
 import { agentToolApprovalRequestService } from '../agent-runtime/permissions/AgentToolApprovalRequestService';
+import { approvedExecutionOfferForAgent } from '../sessions/run/handoffSkills';
 import { conversationHistoryStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { runtimeLogService } from '../runtime/RuntimeLogService';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
@@ -286,6 +288,12 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       allowInformationalReply: input.userMessage.planReference?.intent !== 'execute',
       reviewUserMessages: reviewUserMessages(input),
       verifyUserOverrideMessage: (userMessageId) => resolveVerifiedUserOverrideMessage(input, userMessageId),
+      eligibleUserOverrideMessages: () =>
+        eligibleUserOverrideMessagesForTurn(input).map(({ userMessageId, excerpt, createdAt }) => ({
+          userMessageId,
+          excerpt,
+          createdAt,
+        })),
       userContent: userInput.content,
       visibleTurnIds: prepared.visibleTurnIds,
       activeBranchId: this.assistantMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID,
@@ -789,17 +797,23 @@ function reviewUserMessages(input: CompleteProfileTurnInput): string[] {
     .map((message) => message.content);
 }
 
-function resolveVerifiedUserOverrideMessage(input: CompleteProfileTurnInput, userMessageId: string): string | null {
+function eligibleUserOverrideMessagesForTurn(input: CompleteProfileTurnInput) {
   const sessionId = input.context.session?.sessionId;
-  if (input.userMessage.id === userMessageId && input.userMessage.role === 'user') {
-    return input.userMessage.content;
-  }
+  const approvedAt = sessionId
+    ? (approvedExecutionOfferForAgent(sessionId, input.requestedAgentId)?.approvedAt ?? null)
+    : null;
   const visible = new Set(input.preparedPrompt.visibleTurnIds);
   const history = sessionId ? conversationHistoryStore.readConversationHistory(sessionId) : [];
-  const matched = history.find(
-    (message) =>
-      message.id === userMessageId && message.role === 'user' && (visible.size === 0 || visible.has(message.turnId)),
-  );
+  return listEligibleUserOverrideMessages({
+    history,
+    currentUserMessage: input.userMessage,
+    visibleTurnIds: visible,
+    approvedAt,
+  });
+}
+
+function resolveVerifiedUserOverrideMessage(input: CompleteProfileTurnInput, userMessageId: string): string | null {
+  const matched = eligibleUserOverrideMessagesForTurn(input).find((item) => item.userMessageId === userMessageId);
   return matched ? matched.content : null;
 }
 

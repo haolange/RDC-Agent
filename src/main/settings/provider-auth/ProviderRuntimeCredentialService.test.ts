@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { loadProviderSurface } from '../../provider-catalog/ProviderCatalogRegistry';
 import { ProviderRuntimeCredentialService } from './ProviderRuntimeCredentialService';
 
 describe('ProviderRuntimeCredentialService', () => {
@@ -120,6 +121,38 @@ describe('ProviderRuntimeCredentialService', () => {
     expect(service.get(handle, 'chatgpt-account', 'chat')?.provider).toMatchObject({
       apiKey: 'token-b',
       baseUrl: 'https://frozen.example/v1',
+    });
+  });
+
+  it('refreshes credential-issued baseUrl for surfaces configured with baseUrlField', async () => {
+    await loadProviderSurface('github-copilot');
+    let apiKey = 'copilot-a';
+    let baseUrl = 'https://api.individual.githubcopilot.com';
+    const service = new ProviderRuntimeCredentialService({
+      getProvider: () => ({
+        id: 'github-copilot',
+        protocol: 'OpenAICompatibleChatCompletions',
+        authMode: 'account',
+        label: 'GitHub Copilot',
+        enabled: true,
+        apiKey,
+        baseUrl,
+      }),
+      getConnectionValues: () => ({}),
+      getConnectionHeaders: () => ({}),
+      resolveGoogleVertex: vi.fn(),
+      resolveAwsBedrock: vi.fn(),
+      now: () => 10,
+      createHandle: () => 'handle-copilot',
+    });
+    const handle = await service.freeze('github-copilot');
+    apiKey = 'copilot-b';
+    baseUrl = 'https://api.enterprise.githubcopilot.com';
+    await service.refresh(handle, 'github-copilot');
+
+    expect(service.get(handle, 'github-copilot', 'chat')?.provider).toMatchObject({
+      apiKey: 'copilot-b',
+      baseUrl: 'https://api.enterprise.githubcopilot.com',
     });
   });
 });

@@ -89,4 +89,26 @@ describe('ConversationStreamPatchScheduler', () => {
 
     vi.useRealTimers();
   });
+
+  it('skips right-rail trace projection for queued trace deltas unless structural publishing is requested', () => {
+    vi.useFakeTimers();
+    const commits: ConversationStreamPatchCommit[] = [];
+    const scheduler = new ConversationStreamPatchScheduler({
+      now: () => 4_000,
+      commit: (commit) => commits.push(commit),
+      traceFlushMs: 48,
+      persistFlushMs: 600,
+    });
+
+    scheduler.queueTrace({ workTrace: { status: 'running', blocks: [], updatedAt: 4_000 } });
+    vi.advanceTimersByTime(48);
+    expect(commits[0]?.options.publishTrace).toBe(false);
+
+    scheduler.queueTrace({ workTrace: { status: 'running', blocks: [], updatedAt: 4_100 } }, { publishTrace: true });
+    vi.advanceTimersByTime(48);
+    expect(commits[1]?.options.publishTrace).toBe(true);
+
+    scheduler.close();
+    vi.useRealTimers();
+  });
 });

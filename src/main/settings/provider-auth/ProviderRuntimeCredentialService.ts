@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getProviderAuthSchemaId } from '../../provider-catalog/ProviderCatalogRegistry';
+import { getLoadedProviderSurface, getProviderAuthSchemaId } from '../../provider-catalog/ProviderCatalogRegistry';
 import { settingsService } from '../settings-core/SettingsService';
 import { resolveProviderConnectionHeaders } from './ProviderConnectionSchema';
 import { resolveGoogleVertexAccessToken } from './GoogleApplicationCredentials';
@@ -70,12 +70,14 @@ export class ProviderRuntimeCredentialService {
       throw new Error(`Runtime credential handle is invalid for ${providerId}.`);
     }
     const refreshed = await this.materializeLease(providerId, handle, current.operation);
+    const preservesDynamicBaseUrl = Boolean(getLoadedProviderSurface(providerId)?.accountAuth?.credential.baseUrlField);
     this.leases.set(handle, {
       ...refreshed,
       provider: Object.freeze({
         ...current.provider,
         apiKey: refreshed.provider.apiKey,
         accountId: refreshed.provider.accountId,
+        ...(preservesDynamicBaseUrl ? { baseUrl: refreshed.provider.baseUrl } : {}),
       }),
     });
   }

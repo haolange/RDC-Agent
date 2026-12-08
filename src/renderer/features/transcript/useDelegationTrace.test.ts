@@ -178,3 +178,84 @@ it('starts over for another execution of the same call', async () => {
   expect(texts()).toEqual(['Second run']);
   expect(backend.reads().at(-1)).toEqual({ sessionId: 'session', parentToolCallId: 'call', cursor: 0, pageSize: 40 });
 });
+
+it('limits concurrent header reads to 4 and reuses cached headers for settled delegations', async () => {
+  let active = 0;
+  let maxActive = 0;
+  const resolvers: Array<() => void> = [];
+  const calls: string[] = [];
+
+  const getDelegationTrace = vi.fn(
+    (input: { sessionId: string; parentToolCallId: string; cursor: number; pageSize: number }) => {
+      calls.push(input.parentToolCallId);
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      return new Promise<DelegationTracePage>((resolve) => {
+        resolvers.push(() => {
+          active -= 1;
+          resolve({
+            header: {
+              parentToolCallId: input.parentToolCallId,
+              task: 'Done',
+              taskLength: 4,
+              taskAvailable: true,
+              invocationAvailable: true,
+              profile: 'reviewer',
+              mode: 'wait',
+              executionId: `exec-${input.parentToolCallId}`,
+              generation: 1,
+              childSessionId: `child-${input.parentToolCallId}`,
+              status: 'complete',
+              startedAt: 1,
+              updatedAt: 2,
+              total: 1,
+              revision: 1,
+            },
+            steps: [],
+            nextCursor: null,
+            total: 1,
+            revision: 1,
+          });
+        });
+      });
+    },
+  );
+
+  Object.assign(window, {
+    electronAPI: {
+      conversation: { getDelegationTrace },
+      events: { onDelegationTraceChanged: () => () => undefined },
+    },
+  });
+
+  function ManyCards({ ids }: { ids: string[] }) {
+    return createElement(
+      'div',
+      null,
+      ids.map((id) => createElement(CardProbe, { key: id, id })),
+    );
+  }
+  function CardProbe({ id }: { id: string }) {
+    const state = useDelegationTrace('session-many', id, false);
+    return createElement('span', { 'data-call': id }, state.page.header?.status ?? 'loading');
+  }
+
+  const ids = Array.from({ length: 10 }, (_, index) => `call-${index}`);
+  await act(async () => root.render(createElement(ManyCards, { ids })));
+  expect(maxActive).toBeLessThanOrEqual(4);
+  expect(calls).toHaveLength(4);
+
+  while (resolvers.length > 0) {
+    const batch = resolvers.splice(0, resolvers.length);
+    await act(async () => {
+      for (const finish of batch) finish();
+    });
+  }
+  expect(maxActive).toBe(4);
+  expect(calls).toHaveLength(10);
+
+  getDelegationTrace.mockClear();
+  await act(async () => root.render(createElement(ManyCards, { ids: [] })));
+  await act(async () => root.render(createElement(ManyCards, { ids })));
+  expect(getDelegationTrace).not.toHaveBeenCalled();
+});

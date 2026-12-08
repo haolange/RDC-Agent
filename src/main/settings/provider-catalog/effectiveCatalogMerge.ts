@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { clampReasoningSelection, isReasoningSelection, type ReasoningControl } from '@shared/types/modelCapability';
+import { type ReasoningControl } from '@shared/types/modelCapability';
 import { contextTierPromptCap, resolveContextTierChoices } from '@shared/utils/contextTiers';
 import { resolveExecutionBinding, resolveModelControls } from '@shared/utils/modelControls';
 import { providerConnectionIdentity } from '@shared/utils/providerConnectionIdentity';
@@ -71,20 +71,20 @@ function createUnknownReasoning(): ReasoningControl {
   };
 }
 
-function normalizeReasoningControl(reasoning: ReasoningControl): ReasoningControl {
-  const candidate: unknown = reasoning.defaultSelection;
-  if (isReasoningSelection(candidate)) return reasoning;
-  const defaultSelection =
-    clampReasoningSelection(reasoning.lockedSelection ?? reasoning.levels[0], reasoning) ?? 'off';
-  return { ...reasoning, defaultSelection };
-}
-
-function withSurfaceRouteHeaders(providerId: string, route: CatalogModelRoute): CatalogModelRoute {
-  const surfaceHeaders = getLoadedProviderSurface(providerId)?.routes.find(
+function withSurfaceRouteDefaults(providerId: string, route: CatalogModelRoute): CatalogModelRoute {
+  const surfaceRoute = getLoadedProviderSurface(providerId)?.routes.find(
     (candidate) => candidate.protocol === route.protocol,
-  )?.headers;
-  if (!surfaceHeaders || Object.keys(surfaceHeaders).length === 0) return route;
-  return { ...route, headers: { ...surfaceHeaders, ...(route.headers ?? {}) } };
+  );
+  if (!surfaceRoute) return route;
+  const surfaceHeaders = surfaceRoute.headers;
+  const hasHeaders = Boolean(surfaceHeaders && Object.keys(surfaceHeaders).length > 0);
+  const contracts = route.contracts ?? surfaceRoute.contracts;
+  if (!hasHeaders && contracts === route.contracts) return route;
+  return {
+    ...route,
+    contracts,
+    ...(hasHeaders ? { headers: { ...surfaceHeaders, ...(route.headers ?? {}) } } : {}),
+  };
 }
 
 function createConservativeModel(
@@ -296,8 +296,12 @@ function mergeContextTiers(
       entitlement: 'unknown' as const,
     };
     const contextControl = target.controls.maxContext;
+    const hasCatalogLimits =
+      ('maxTotalTokens' in current && typeof current.maxTotalTokens === 'number') ||
+      ('maxPromptTokens' in current && typeof current.maxPromptTokens === 'number');
     const protectsCatalogMaxTier =
       layer.source === 'entitlement' &&
+      hasCatalogLimits &&
       (contextControl.state === 'fixed' || contextControl.state === 'selectable') &&
       contextControl.tierId === patch.id;
     const effectivePatch: PartialContextTier = protectsCatalogMaxTier
@@ -548,13 +552,13 @@ export function mergeEffectiveCatalog(request: EffectiveCatalogRequest): Effecti
       hasExplicitRouteOptions && model.routeOptions
         ? model.routeOptions.map((option) => ({
             ...cloneJson(option),
-            route: withSurfaceRouteHeaders(request.providerId, cloneJson(option.route)),
+            route: withSurfaceRouteDefaults(request.providerId, cloneJson(option.route)),
             routeRevision: option.routeRevision || routeRevision(option.route, option.id),
           }))
         : [
             {
               id: model.route.protocol,
-              route: withSurfaceRouteHeaders(request.providerId, cloneJson(model.route)),
+              route: withSurfaceRouteDefaults(request.providerId, cloneJson(model.route)),
               routeRevision: routeRevision(model.route, model.route.protocol),
               availability: model.availability,
               ...(model.unavailableReason ? { unavailableReason: model.unavailableReason } : {}),
@@ -566,7 +570,7 @@ export function mergeEffectiveCatalog(request: EffectiveCatalogRequest): Effecti
         )
       : undefined;
     const preferredRouteOptionId = preferredRouteOption ? model.preferredRouteOptionId : undefined;
-    const projectedRoute = withSurfaceRouteHeaders(
+    const projectedRoute = withSurfaceRouteDefaults(
       request.providerId,
       cloneJson(preferredRouteOption?.route ?? model.route),
     );
@@ -588,10 +592,7 @@ export function mergeEffectiveCatalog(request: EffectiveCatalogRequest): Effecti
       defaultBudgetTokens: derivedDefaultBudgetTokens,
       ...(preferredRouteOptionId ? { preferredRouteOptionId } : { preferredRouteOptionId: undefined }),
       contextTiers: model.contextTiers.map((tier) => cloneJson(tier)),
-      controls: {
-        ...cloneJson(model.controls),
-        reasoning: normalizeReasoningControl(cloneJson(model.controls.reasoning)),
-      },
+      controls: cloneJson(model.controls),
       executionBindings: model.executionBindings?.map((binding) => cloneJson(binding)),
       provenance: model.provenance.map((evidence) => ({ ...evidence })),
     };

@@ -87,7 +87,7 @@ export const ReasoningControlSchema = z
     kind: z.enum(['unknown', 'none', 'toggle', 'levels', 'always-on']),
     supportsOff: z.boolean(),
     levels: z.array(NamedReasoningLevelSchema),
-    defaultSelection: ReasoningSelectionSchema.optional(),
+    defaultSelection: ReasoningSelectionSchema,
     defaultState: z.enum(['known', 'provider-managed', 'unknown']).optional(),
     lockedSelection: ReasoningSelectionSchema.optional(),
     wireProfile: ReasoningWireProfileSchema,

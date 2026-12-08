@@ -32,6 +32,7 @@ export class TraceProjectionRefreshService {
   private readonly pending = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly building = new Set<string>();
   private readonly again = new Set<string>();
+  private readonly lastPublished = new Map<string, string>();
 
   constructor(private readonly deps: TraceProjectionRefreshDeps) {}
 
@@ -48,6 +49,7 @@ export class TraceProjectionRefreshService {
 
   clear(sessionId: string): void {
     this.again.delete(sessionId);
+    this.lastPublished.delete(sessionId);
     const timer = this.pending.get(sessionId);
     if (!timer) return;
     clearTimeout(timer);
@@ -68,9 +70,15 @@ export class TraceProjectionRefreshService {
 
   private async flush(sessionId: string): Promise<void> {
     // Closing a removed session's capture still asks for a refresh; a session that no longer exists has nothing to show.
-    if (!this.deps.sessionExists(sessionId)) return;
+    if (!this.deps.sessionExists(sessionId)) {
+      this.lastPublished.delete(sessionId);
+      return;
+    }
     try {
       const { presentation } = await this.deps.getProjection(sessionId);
+      const serialized = JSON.stringify(presentation);
+      if (this.lastPublished.get(sessionId) === serialized) return;
+      this.lastPublished.set(sessionId, serialized);
       this.deps.publish({ projectId: presentation.projectId, sessionId }, presentation);
     } catch (error) {
       console.error('[TraceProjectionRefresh] Failed to refresh task projection:', error);

@@ -5,8 +5,31 @@ import { WindowedListSpacer } from '../../lib/WindowedListSpacer';
 import type { ConversationMessage } from '@shared/types/conversation';
 
 const VIRTUALIZE_THRESHOLD = 48;
+const VIRTUALIZE_WEIGHT_THRESHOLD = 24_000;
+const TOOL_CALL_WEIGHT = 400;
 const SPACER_CLASS = 'conversation-thread-spacer';
 const transcriptScroller = (list: HTMLElement) => list.closest<HTMLElement>('.chat-messages');
+
+function messageTranscriptWeight(message: ConversationMessage): number {
+  let weight = message.content.length;
+  for (const block of message.workTrace?.blocks ?? []) {
+    weight += block.toolCalls.length * TOOL_CALL_WEIGHT;
+    for (const item of block.items ?? []) {
+      weight += item.kind === 'text' ? item.text.length : (item.thinking.text?.length ?? 0);
+    }
+  }
+  return weight;
+}
+
+export function shouldVirtualizeMessages(messages: readonly ConversationMessage[]): boolean {
+  if (messages.length > VIRTUALIZE_THRESHOLD) return true;
+  let totalWeight = 0;
+  for (const message of messages) {
+    totalWeight += messageTranscriptWeight(message);
+    if (totalWeight > VIRTUALIZE_WEIGHT_THRESHOLD) return true;
+  }
+  return false;
+}
 
 interface Props {
   messages: ConversationMessage[];
@@ -27,7 +50,7 @@ export const VirtualMessageList: React.FC<Props> = ({
   'data-testid': testId,
 }) => {
   const keys = useMemo(() => messages.map((message) => message.id), [messages]);
-  const virtualized = messages.length > VIRTUALIZE_THRESHOLD;
+  const virtualized = useMemo(() => shouldVirtualizeMessages(messages), [messages]);
   const { listRef, range, spacers } = useWindowedList<HTMLOListElement>({
     keys,
     enabled: virtualized,

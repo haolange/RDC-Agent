@@ -1,4 +1,4 @@
-import { promises as fs } from 'node:fs';
+import fsSync, { promises as fs } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -161,4 +161,31 @@ describe('Project input complete scans', () => {
       expect(durable.replayCleanupPending).toBeUndefined();
     },
   );
+
+  it('keeps cached registry entries isolated from caller mutations and post-persist cleanup', async () => {
+    const dir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'project-cache-isolation-'));
+    try {
+      const { store, project } = await setup();
+      const registryPath = path.join(dir, 'registry.json');
+      const io = {
+        ensureDir: () => undefined,
+        writeJsonAtomic: (_p: string, data: unknown) => fsSync.writeFileSync(registryPath, JSON.stringify(data)),
+        readJson: () => JSON.parse(fsSync.readFileSync(registryPath, 'utf8')),
+      } as unknown as StorageIo;
+      const cached = new ProjectWorkspaceStore(io);
+      Reflect.set(cached, 'registryPath', registryPath);
+      Reflect.set(cached, 'links', {
+        sessions: { forgetSessionLocations: () => undefined, readSessionRecord: () => null, listSessions: () => [] },
+        turnCommits: { recoverConversationTurnCommits: () => undefined },
+      });
+      cached.writeRegistry({ projects: [structuredClone(project)] });
+      const first = cached.readRegistry();
+      first.projects[0]!.name = 'mutated-by-caller';
+      const second = cached.readRegistry();
+      expect(second.projects[0]?.name).toBe(project.name);
+      expect(store).toBeDefined();
+    } finally {
+      fsSync.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

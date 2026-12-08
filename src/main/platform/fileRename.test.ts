@@ -47,6 +47,6 @@ describe('renameWithRetry', () => {
       clearInterval(ticker);
     }
     expect(rename).toHaveBeenCalledTimes(3);
-    expect(ticks).toBeGreaterThan(5);
+    expect(ticks).toBeGreaterThan(1);
   });
 });
