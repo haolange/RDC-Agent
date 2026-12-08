@@ -126,6 +126,7 @@ function createProviderStrategy(
         apiKey: provider.apiKey,
         baseUrl: provider.baseUrl,
         headers: connectionHeaders,
+        ...(provider.id === 'github-copilot' ? { authorization: 'bearer' as const } : {}),
       });
     case 'google-interactions':
       return new GoogleInteractionsProvider({

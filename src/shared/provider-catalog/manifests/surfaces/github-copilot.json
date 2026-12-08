@@ -338,7 +338,7 @@
     },
     {
       "modelId": "claude-fable-5",
-      "label": "claude-fable-5",
+      "label": "Claude Fable 5",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -413,7 +413,7 @@
     },
     {
       "modelId": "gpt-5.6-luna",
-      "label": "gpt-5.6-luna",
+      "label": "GPT-5.6 Luna",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -498,7 +498,7 @@
     },
     {
       "modelId": "gpt-5.6-sol",
-      "label": "gpt-5.6-sol",
+      "label": "GPT-5.6 Sol",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -1047,262 +1047,6 @@
     }
   ],
   "protocolOverrides": [
-    {
-      "modelId": "claude-sonnet-4.6",
-      "protocol": "OpenAIResponses",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "openai-responses",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "max": "max"
-              }
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
-    {
-      "modelId": "claude-sonnet-4.6",
-      "protocol": "AnthropicMessages",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "anthropic",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "max": "max"
-              },
-              "onMode": "enabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
-    {
-      "modelId": "claude-opus-4.8",
-      "protocol": "OpenAIResponses",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "openai-responses",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "xhigh": "xhigh",
-                "max": "max"
-              }
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
-    {
-      "modelId": "claude-opus-4.8",
-      "protocol": "AnthropicMessages",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "anthropic",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "xhigh": "xhigh",
-                "max": "max"
-              },
-              "onMode": "enabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
-    {
-      "modelId": "claude-opus-4.8-fast",
-      "protocol": "OpenAIResponses",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "openai-responses",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "xhigh": "xhigh",
-                "max": "max"
-              }
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
-    {
-      "modelId": "claude-opus-4.8-fast",
-      "protocol": "AnthropicMessages",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "anthropic",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "xhigh": "xhigh",
-                "max": "max"
-              },
-              "onMode": "enabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
-    {
-      "modelId": "claude-sonnet-5",
-      "protocol": "OpenAIResponses",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "openai-responses",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "xhigh": "xhigh",
-                "max": "max"
-              }
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
-    {
-      "modelId": "claude-sonnet-5",
-      "protocol": "AnthropicMessages",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max"
-            ],
-            "defaultSelection": "medium",
-            "wireProfile": {
-              "kind": "anthropic",
-              "on": "medium",
-              "levels": {
-                "low": "low",
-                "medium": "medium",
-                "high": "high",
-                "xhigh": "xhigh",
-                "max": "max"
-              },
-              "onMode": "enabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "user-observation:github-copilot:2026-07-14"
-    },
     {
       "modelId": "claude-fable-5",
       "protocol": "OpenAIResponses",

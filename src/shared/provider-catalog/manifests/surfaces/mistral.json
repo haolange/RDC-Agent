@@ -95,7 +95,7 @@
   "models": [
     {
       "modelId": "mistral-large-4",
-      "label": "mistral-large-4",
+      "label": "Mistral Large 4",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -214,7 +214,7 @@
     },
     {
       "modelId": "mistral-large-latest",
-      "label": "mistral-large-latest",
+      "label": "Mistral Large Latest",
       "aliases": [],
       "availability": "available",
       "contextTiers": [

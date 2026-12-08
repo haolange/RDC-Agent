@@ -131,7 +131,7 @@
   "models": [
     {
       "modelId": "mimo-v2.6-pro",
-      "label": "mimo-v2.6-pro",
+      "label": "MiMo V2.6 Pro",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -217,7 +217,7 @@
     },
     {
       "modelId": "mimo-v2.6-flash",
-      "label": "mimo-v2.6-flash",
+      "label": "MiMo V2.6 Flash",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -390,51 +390,7 @@
       }
     }
   ],
-  "protocolOverrides": [
-    {
-      "modelId": "mimo-v2.5-pro",
-      "protocol": "OpenAICompatibleChatCompletions",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "toggle",
-            "supportsOff": true,
-            "levels": [],
-            "defaultSelection": "on",
-            "wireProfile": {
-              "kind": "openai-compatible",
-              "on": "high",
-              "onMode": "thinking-enabled",
-              "offMode": "thinking-disabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:xiaomi-mimo-token-plan:0"
-    },
-    {
-      "modelId": "mimo-v2.5-pro",
-      "protocol": "OpenAIResponses",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "toggle",
-            "supportsOff": true,
-            "levels": [],
-            "defaultSelection": "on",
-            "wireProfile": {
-              "kind": "openai-responses",
-              "on": "high",
-              "levels": {
-                "high": "high"
-              }
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:xiaomi-mimo-token-plan:0"
-    }
-  ],
+  "protocolOverrides": [],
   "recommendedModels": [
     "mimo-v2.6-pro"
   ],

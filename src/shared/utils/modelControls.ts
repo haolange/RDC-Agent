@@ -1,4 +1,4 @@
-import { clampReasoningSelection } from '../types/modelCapability';
+import { clampReasoningSelection, isReasoningSelection } from '../types/modelCapability';
 import { contextTierWindowTokens, isEligibleMaxContextTier } from './contextTiers';
 import type { ConversationTurnControls } from '../types/modelCapability';
 import type {
@@ -264,10 +264,10 @@ export function resolveModelControls(
 ): ModelControlEvaluation {
   const requestedFast = input.fastModel === true;
   const requestedContext = input.maxContextMode === true;
+  const rawDefaultReasoning: unknown = model.controls.reasoning.defaultSelection;
+  const fallbackReasoning = isReasoningSelection(rawDefaultReasoning) ? rawDefaultReasoning : 'off';
   let controls: ConversationTurnControls = {
-    reasoningLevel:
-      clampReasoningSelection(input.reasoningLevel, model.controls.reasoning) ??
-      model.controls.reasoning.defaultSelection,
+    reasoningLevel: clampReasoningSelection(input.reasoningLevel, model.controls.reasoning) ?? fallbackReasoning,
     fastModel: definitionValue(model.controls.fast, requestedFast),
     maxContextMode: definitionValue(model.controls.maxContext, requestedContext),
   };

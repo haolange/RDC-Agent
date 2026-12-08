@@ -76,17 +76,57 @@ const defaultState = (sessionId: string): TracePersistedState => ({
   updatedAt: nowIso(),
 });
 
+interface CachedTraceState {
+  filePath: string;
+  mtimeMs: number;
+  size: number;
+  state: TracePersistedState;
+}
+
+function statIfExists(filePath: string): fs.Stats | null {
+  try {
+    return fs.statSync(filePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 export class TraceStateStore {
+  private readonly cache = new Map<string, CachedTraceState>();
+
   /** The stored request tree, or the initial state when none was written; a damaged file throws `STORAGE_CORRUPT`. */
   read(sessionId: string): TracePersistedState {
-    const stored = readValidatedSync(this.resolvePath(sessionId), parseJsonWith(TracePersistedStateSchema.parse));
-    if (!stored) return defaultState(sessionId);
-    return {
+    const filePath = this.resolvePath(sessionId);
+    const stat = statIfExists(filePath);
+    const cached = this.cache.get(sessionId);
+    if (
+      stat &&
+      cached &&
+      cached.filePath === filePath &&
+      cached.mtimeMs === stat.mtimeMs &&
+      cached.size === stat.size
+    ) {
+      return {
+        ...defaultState(sessionId),
+        activeBranchId: cached.state.activeBranchId,
+        userRequests: cached.state.userRequests,
+        branches: cached.state.branches,
+      };
+    }
+    const stored = readValidatedSync(filePath, parseJsonWith(TracePersistedStateSchema.parse));
+    if (!stored) {
+      this.cache.delete(sessionId);
+      return defaultState(sessionId);
+    }
+    const resolved: TracePersistedState = {
       ...defaultState(sessionId),
       activeBranchId: stored.activeBranchId,
       userRequests: stored.userRequests,
       branches: stored.branches,
     };
+    if (stat) this.cache.set(sessionId, { filePath, mtimeMs: stat.mtimeMs, size: stat.size, state: resolved });
+    return resolved;
   }
 
   write(state: TracePersistedState): TracePersistedState {
@@ -97,6 +137,8 @@ export class TraceStateStore {
     };
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, JSON.stringify(nextState, null, 2), 'utf-8');
+    const stat = statIfExists(filePath);
+    if (stat) this.cache.set(state.sessionId, { filePath, mtimeMs: stat.mtimeMs, size: stat.size, state: nextState });
     return nextState;
   }
 

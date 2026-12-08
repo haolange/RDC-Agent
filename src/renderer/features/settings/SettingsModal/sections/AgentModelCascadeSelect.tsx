@@ -6,7 +6,7 @@ import { Popover } from '../../../../ui/Popover';
 import { SearchField } from '../../../../ui/SearchField';
 import { useI18n } from '../../../../i18n';
 import { PlainButton } from '../../../../ui/PlainButton';
-import { ProviderMark } from './ProviderMark';
+import { ProviderMark } from '../../../../patterns/ProviderMark';
 import {
   agentModelOptionAccessibleLabel,
   buildAgentModelGroups,

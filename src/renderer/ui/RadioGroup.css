@@ -1,0 +1,90 @@
+.ui-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ui-radio-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--token-border-default);
+  border-radius: var(--radius-md);
+  background: var(--token-bg-panel);
+  color: var(--token-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.ui-radio-option:hover:not(:disabled) {
+  border-color: var(--token-border-strong);
+  background: var(--token-interactive-hover);
+}
+
+.ui-radio-option:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-radio-option.is-selected {
+  border-color: var(--token-border-focus);
+  background: var(--token-selection-bg);
+}
+
+.ui-radio-option:disabled,
+.ui-radio-option.is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ui-radio-indicator {
+  position: relative;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-top: var(--space-0-5);
+  flex: 0 0 auto;
+  border: 1px solid var(--token-border-control);
+  border-radius: var(--radius-full);
+  background: transparent;
+  transition: border-color var(--transition-fast);
+}
+
+.ui-radio-option.is-selected .ui-radio-indicator {
+  border-color: var(--token-accent-primary);
+  background: var(--token-accent-primary);
+}
+
+.ui-radio-option.is-selected .ui-radio-indicator::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--token-control-knob);
+}
+
+.ui-radio-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  flex: 1;
+}
+
+.ui-radio-label {
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-body-line);
+}
+
+.ui-radio-description {
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}

@@ -2,6 +2,7 @@ import { Button } from '../../../../ui/Button';
 import { Checkbox } from '../../../../ui/Checkbox';
 import { InlineError } from '../../../../ui/InlineError';
 import { Input } from '../../../../ui/Input';
+import { RadioGroup } from '../../../../ui/RadioGroup';
 import { Select } from '../../../../ui/Select';
 import { TaskDialog } from '../../../../ui/TaskDialog';
 import { useI18n } from '../../../../i18n';
@@ -40,19 +41,17 @@ export function ExportKnowledgeDialog({ exporter, spaces }: ExportKnowledgeDialo
   ) => (
     <fieldset className="knowledge-export-group">
       <legend>{legend}</legend>
-      {options.map((option) => (
-        <label key={option.id} className="knowledge-export-option">
-          <input
-            type="radio"
-            name={name}
-            checked={value === option.id}
-            disabled={exporter.busy}
-            data-testid={`knowledge-export-${name}-${option.id}`}
-            onChange={() => onChange(option.id)}
-          />
-          <span>{option.label}</span>
-        </label>
-      ))}
+      <RadioGroup
+        label={legend}
+        value={value}
+        disabled={exporter.busy}
+        onValueChange={onChange}
+        options={options.map((option) => ({
+          value: option.id,
+          label: option.label,
+          testId: `knowledge-export-${name}-${option.id}`,
+        }))}
+      />
     </fieldset>
   );
 

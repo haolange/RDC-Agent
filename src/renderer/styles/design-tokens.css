@@ -322,7 +322,7 @@
   --color-surface-raised: var(--color-bg-3);
   --color-surface-subtle: var(--color-bg-1);
   /* Fallback only; runtime Appearance chrome overwrites via compileThemeChrome. */
-  --color-surface-overlay: 242 245 249;
+  --color-surface-overlay: 250 251 253;
 
   /* Light elevation: cooler, softer shadows + a crisp white top edge */
   --shadow-sm: 0 1px 2px rgb(20 30 44 / 0.08), 0 1px 1px rgb(20 30 44 / 0.04);
@@ -338,8 +338,16 @@
   --hairline-swatch: inset 0 0 0 1px rgb(20 30 44 / 0.14);
   --sheen-drawer: rgb(255 255 255 / 0.5);
   /* Light code/console surfaces read as clearly recessed against white panels */
+  --token-bg-raised: rgb(var(--color-bg-1));
+  --token-bg-muted: rgb(var(--color-bg-2));
+  --token-interactive-hover: rgb(var(--color-bg-2));
   --token-surface-sunken: rgb(var(--color-bg-2));
   --token-surface-raised: rgb(var(--color-bg-1));
+  --token-surface-raised-solid: rgb(var(--color-bg-1));
+  --btn-secondary-bg: var(--token-bg-raised);
+  --btn-secondary-bg-hover: color-mix(in srgb, var(--token-text-primary) 5%, var(--btn-secondary-bg));
+  --input-bg: var(--token-bg-raised);
+  --input-bg-hover: var(--token-bg-raised);
 
   /* Effort 强度渐进指示专用，不得挪作装饰。普通档：低浅 → 高深（不含 Max）。 */
   --token-effort-fill-1: hsl(265 40% 86%);
@@ -427,7 +435,7 @@
   /* Three text levels: primary, secondary, disabled (placeholders share disabled). */
   --token-text-primary: rgb(var(--color-text-primary));
   --token-text-secondary: rgb(var(--color-text-secondary));
-  --token-text-disabled: rgb(var(--color-text-muted));
+  --token-text-disabled: rgb(var(--color-text-disabled));
   --token-text-link: rgb(var(--color-accent-ink));
   /* Text and glyphs on a filled accent surface (primary buttons, filled markers). */
   --token-text-on-accent: rgb(var(--color-text-on-accent));
@@ -454,6 +462,7 @@
   /* ── Status ── */
   --token-status-success: rgb(var(--color-success));
   --token-status-warning: rgb(var(--color-warning));
+  --token-status-warning-high: color-mix(in srgb, var(--token-status-warning) 50%, var(--token-status-error));
   --token-status-error: rgb(var(--color-error));
   --token-status-info: rgb(var(--color-info));
 
@@ -540,6 +549,7 @@
   /* Raised surface fill: on dark, depth reads as a surface clearly lighter than
    * the canvas (elevation overlay) plus the highlight edge — shadows barely show. */
   --token-surface-raised: linear-gradient(180deg, rgb(var(--color-bg-4)), rgb(var(--color-bg-3)));
+  --token-surface-raised-solid: rgb(var(--color-bg-3));
   --token-surface-sunken: rgb(var(--color-bg-1) / 0.6);
 
   /* ── Control sizing scale ──
@@ -547,7 +557,7 @@
   --control-height-sm: 28px;
   --control-height-md: 32px;
   --control-height-lg: 36px;
-  --control-radius: var(--radius-lg);
+  --control-radius: var(--radius-md);
   --control-radius-pill: var(--radius-full);
   --control-padding-x: var(--space-3);
   /* Display chips (page pills, source pills): not controls, so one step below sm. */
@@ -568,7 +578,7 @@
   --btn-primary-bg-hover: color-mix(in srgb, var(--token-accent-primary) 88%, var(--token-text-primary));
   --btn-primary-text: var(--token-text-on-accent);
   --btn-secondary-bg: var(--token-bg-muted);
-  --btn-secondary-bg-hover: var(--token-interactive-hover);
+  --btn-secondary-bg-hover: color-mix(in srgb, var(--token-text-primary) 7%, var(--btn-secondary-bg));
   --btn-secondary-border: var(--token-border-default);
   --btn-ghost-bg: transparent;
   --btn-ghost-bg-hover: var(--token-interactive-hover);

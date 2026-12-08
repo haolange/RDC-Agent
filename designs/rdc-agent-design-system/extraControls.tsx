@@ -9,9 +9,10 @@ import {
   ListRow,
   ContextMenu,
   Menu,
-  Panel,
+  RadioGroup,
   SearchMultiSelect,
   SectionHeader,
+  Slider,
   Spinner,
   Tabs,
   Toast,
@@ -22,6 +23,8 @@ export function ExtraControls() {
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [radioValue, setRadioValue] = useState<'package' | 'markdown'>('package');
+  const [sliderValue, setSliderValue] = useState(45);
   const [message, setMessage] = useState('尚未执行示例动作');
   const [state, setState] = useState('ready');
   const [context, setContext] = useState<{ x: number; y: number } | null>(null);
@@ -109,22 +112,31 @@ export function ExtraControls() {
           />
         )}
       </Details>
-      <Details summary="Panel / SectionHeader / ListRow · 结构和选择">
-        <Panel header={<SectionHeader title="资源列表" />}>
-          <ListRow
-            selected={checked}
-            onClick={() => setChecked(!checked)}
-            trailing={<Badge variant="outline">示例</Badge>}
-            description="第二行说明保留上下文，不截掉身份"
-          >
-            选择资源
-          </ListRow>
-          <ListRow disabled>不可用资源</ListRow>
-          <CheckPill checked={checked} onCheckedChange={setChecked}>
-            加入当前选择
-          </CheckPill>
-        </Panel>
-        <p>Panel header；ListRow selected / leading / trailing；选择与运行状态分开。</p>
+      <Details summary="SectionHeader / ListRow / Slider / RadioGroup · 结构和选择">
+        <SectionHeader title="资源列表" />
+        <ListRow
+          selected={checked}
+          onClick={() => setChecked(!checked)}
+          trailing={<Badge variant="outline">示例</Badge>}
+          description="第二行说明保留上下文，不截掉身份"
+        >
+          选择资源
+        </ListRow>
+        <ListRow disabled>不可用资源</ListRow>
+        <CheckPill checked={checked} onCheckedChange={setChecked}>
+          加入当前选择
+        </CheckPill>
+        <Slider value={sliderValue} min={0} max={100} onValueChange={setSliderValue} aria-label="示例滑杆" />
+        <RadioGroup
+          label="导出格式"
+          value={radioValue}
+          onValueChange={setRadioValue}
+          options={[
+            { value: 'package', label: '知识包', description: '可再次导入的结构化知识包' },
+            { value: 'markdown', label: 'Markdown 文档', description: '只读排版副本' },
+          ]}
+        />
+        <p>SectionHeader；ListRow selected / leading / trailing；Slider / RadioGroup 替代原生控件。</p>
       </Details>
       <Details summary="InlineError / Toast / Spinner · 反馈">
         <InlineError>保存失败，草稿仍保留。此处是明确标注的错误示例。</InlineError>

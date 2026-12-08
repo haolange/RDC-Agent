@@ -21,6 +21,15 @@ const copyText = (value?: string) => {
   void navigator.clipboard.writeText(value);
 };
 
+function connectedExtraSummary(
+  status: ProviderConnectionDraft['accountStatus'],
+  provider: Pick<LlmProviderEntry, 'accountLabel' | 'planLabel'>,
+): string {
+  const newAccount = status?.accountLabel && status.accountLabel !== provider.accountLabel ? status.accountLabel : '';
+  const newPlan = status?.planLabel && status.planLabel !== provider.planLabel ? status.planLabel : '';
+  return [newAccount, newPlan].filter(Boolean).join(' · ');
+}
+
 type StepState = 'pending' | 'active' | 'done';
 
 const Step: React.FC<{
@@ -69,13 +78,13 @@ export const ProviderAccountOAuthPanel: React.FC<ProviderAccountOAuthPanelProps>
   );
 
   if (connectionAccountConnected) {
+    const extraSummary = connectedExtraSummary(status, connectionProvider);
+    if (!extraSummary) return null;
     return (
       <div className="settings-provider-oauth-panel">
-        {status?.accountLabel || status?.planLabel ? (
-          <p className="settings-provider-oauth-account" data-testid="settings-provider-oauth-summary">
-            {[status.accountLabel, status.planLabel].filter(Boolean).join(' · ')}
-          </p>
-        ) : null}
+        <p className="settings-provider-oauth-account" data-testid="settings-provider-oauth-summary">
+          {extraSummary}
+        </p>
       </div>
     );
   }

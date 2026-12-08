@@ -4,6 +4,7 @@ import { isImeComposing } from '../../../lib/ime';
 import { useDynStyle } from '../../../lib/useDynStyle';
 import { Button } from '../../../ui/Button';
 import { Icon } from '../../../ui/Icon';
+import { Input } from '../../../ui/Input';
 import { PlainButton } from '../../../ui/PlainButton';
 import type { ProjectMenuPopoverState, ProjectRenamePopoverState, SessionRenamePopoverState } from './types';
 
@@ -81,7 +82,7 @@ export const RenamePopoverPanels: React.FC<RenamePopoverPanelsProps> = ({
           y={renamePopover.y}
         >
           <div className="session-rename-popover-title">{t('sidebar.renameSessionTitle')}</div>
-          <input
+          <Input
             ref={renameInputRef}
             type="text"
             className="session-rename-popover-input"
@@ -176,7 +177,7 @@ export const RenamePopoverPanels: React.FC<RenamePopoverPanelsProps> = ({
           y={projectRenamePopover.y}
         >
           <div className="session-rename-popover-title">{t('sidebar.renameProjectTitle')}</div>
-          <input
+          <Input
             ref={projectRenameInputRef}
             type="text"
             className="session-rename-popover-input"

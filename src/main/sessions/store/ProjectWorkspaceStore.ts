@@ -31,9 +31,19 @@ export interface ProjectWorkspaceLinks {
   turnCommits: ConversationTurnRecovery;
 }
 
+function statFileIfExists(filePath: string): fs.Stats | null {
+  try {
+    return fs.statSync(filePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 export class ProjectWorkspaceStore {
   private readonly verifiedInputs = new Map<string, { fingerprint: string; sha256: string }>();
   private readonly inputRefreshes = new Map<string, Promise<ProjectInputRecord[]>>();
+  private registryCache: { filePath: string; mtimeMs: number; size: number; registry: ProjectRegistry } | null = null;
   private inputReconciler?: (project: ProjectRecord, inputs: ProjectInputRecord[]) => Promise<void>;
   private inputCommitListener?: (projectId: string, inputs: ProjectInputRecord[]) => void;
   private dataRootPath = '';
@@ -343,7 +353,10 @@ export class ProjectWorkspaceStore {
   syncRuntimePaths(): void {
     const paths = appPathService.getRuntimePaths();
     const registryPath = path.join(paths.projectsPath, 'registry.json');
-    if (registryPath !== this.registryPath) this.links.sessions.forgetSessionLocations();
+    if (registryPath !== this.registryPath) {
+      this.links.sessions.forgetSessionLocations();
+      this.registryCache = null;
+    }
     this.dataRootPath = paths.appStateRoot;
     this.projectsRootPath = paths.projectsPath;
     this.globalKnowledgePath = paths.knowledgePath;
@@ -371,7 +384,27 @@ export class ProjectWorkspaceStore {
   }
 
   readRegistry(): ProjectRegistry {
+    const stat = statFileIfExists(this.registryPath);
+    if (
+      stat &&
+      this.registryCache &&
+      this.registryCache.filePath === this.registryPath &&
+      this.registryCache.mtimeMs === stat.mtimeMs &&
+      this.registryCache.size === stat.size
+    ) {
+      return { projects: this.registryCache.registry.projects };
+    }
     return this.withRegistryLock(() => {
+      const lockedStat = statFileIfExists(this.registryPath);
+      if (
+        lockedStat &&
+        this.registryCache &&
+        this.registryCache.filePath === this.registryPath &&
+        this.registryCache.mtimeMs === lockedStat.mtimeMs &&
+        this.registryCache.size === lockedStat.size
+      ) {
+        return { projects: this.registryCache.registry.projects };
+      }
       const loaded = this.io.readJson(this.registryPath, ProjectRegistrySchema);
       if (!loaded) {
         const empty: ProjectRegistry = { projects: [] };
@@ -385,6 +418,13 @@ export class ProjectWorkspaceStore {
       registry.projects = normalizedProjects;
       if (changed) {
         this.persistRegistryUnlocked(registry);
+      } else if (lockedStat) {
+        this.registryCache = {
+          filePath: this.registryPath,
+          mtimeMs: lockedStat.mtimeMs,
+          size: lockedStat.size,
+          registry,
+        };
       }
       return registry;
     });
@@ -417,6 +457,10 @@ export class ProjectWorkspaceStore {
   private persistRegistryUnlocked(registry: ProjectRegistry): void {
     this.links.sessions.forgetSessionLocations();
     this.io.writeJsonAtomic(this.registryPath, registry);
+    const stat = statFileIfExists(this.registryPath);
+    this.registryCache = stat
+      ? { filePath: this.registryPath, mtimeMs: stat.mtimeMs, size: stat.size, registry }
+      : null;
   }
 
   private mutateRegistry(mutator: (registry: ProjectRegistry) => void): ProjectRegistry {

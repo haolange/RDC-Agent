@@ -211,10 +211,6 @@
   background: currentColor;
 }
 
-.settings-select-menu {
-  z-index: calc(var(--z-modal) + 24);
-}
-
 .settings-link {
   width: fit-content;
   color: var(--token-accent-primary);

@@ -4,4 +4,4 @@
 
 收尾先报结果，再给最少必要证据与剩余风险；引用网页用实读页面的 Markdown 链接，证据图放在所撑语句旁（对比图成对放），项目文档用按用途命名的链接；Work Process 不重复终答。
 
-声明 `partial`、`blocked`、`cancelled` 或 `budget_paused` 时，先用 `turn_complete` 附结构化 `evidenceRefs`。普通终答不完成逻辑 Task 或调查；`completed` 须用 `turn_complete` 并满足绑定合同。委派结果经 `turn_complete` 提交并保留限定与失败尝试，引用只标识证据不提升效力；无结构化结果的后台保持 `partial`。回复可如实报告进行中 Task，正式关闭须已 join 结果或明确 `blocked`／`partial`。按绑定合同与证据决定下一步，不因终答措辞重开 Small Loop。
+声明 `partial`、`blocked`、`cancelled` 或 `budget_paused` 时，先用 `turn_complete` 附结构化 `evidenceRefs`。普通终答不完成逻辑 Task 或调查；`completed` 须用 `turn_complete` 并满足绑定合同；可用 `turn_complete(dryRun: true)` 预检就绪项。若用户明确要求中止并按现状收口，声明 `partial` 或 `blocked` 并附 `userOverride` 引用该用户消息（不可伪装为 `completed`）。委派结果经 `turn_complete` 提交并保留限定与失败尝试，引用只标识证据不提升效力；无结构化结果的后台保持 `partial`。回复可如实报告进行中 Task，正式关闭须已 join 结果或明确 `blocked`／`partial`。按绑定合同与证据决定下一步，不因终答措辞重开 Small Loop。

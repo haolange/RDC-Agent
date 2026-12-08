@@ -1145,7 +1145,7 @@
     },
     {
       "modelId": "gpt-5.5",
-      "label": "gpt-5.5",
+      "label": "GPT-5.5",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -1217,7 +1217,7 @@
     },
     {
       "modelId": "gpt-5.4",
-      "label": "gpt-5.4",
+      "label": "GPT-5.4",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -1289,7 +1289,7 @@
     },
     {
       "modelId": "gpt-5.4-mini",
-      "label": "gpt-5.4-mini",
+      "label": "GPT-5.4 Mini",
       "aliases": [],
       "availability": "available",
       "contextTiers": [

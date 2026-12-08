@@ -42,6 +42,8 @@ export interface TurnEventSink {
 export interface TurnCompletionDeclaration {
   disposition: 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
   evidenceRefs: readonly { uri: string; hash: string }[];
+  /** Host-verified user override citing a session user message that authorized closing as partial or blocked. */
+  userOverride?: { userMessageId: string; reason: string; verifiedUserMessage?: string };
   /** Set by the host when an independent child finishes, outside the model's tool arguments. */
   reviewedArtifacts?: Array<{ uri: string; hash: string }>;
   /** Set by the host when capture restoration could not be confirmed; outside the model's tool arguments. */
@@ -268,6 +270,8 @@ export class TurnHandle {
   closingReview: import('./ClosingReviewGate').ClosingReviewGate | null = null;
   /** This turn executes an approved plan and must not complete while delegated work remains active. */
   requiresApprovedGoalClosure = false;
+  /** Verifies a user-override messageId against durable session user messages, returning its text when valid. */
+  verifyUserOverrideMessage: ((userMessageId: string) => string | null) | null = null;
   /** Current ordinary provider-loop budget, observed at the request boundary. */
   providerLoopBudget: { remaining: number; limit: number } | null = null;
 

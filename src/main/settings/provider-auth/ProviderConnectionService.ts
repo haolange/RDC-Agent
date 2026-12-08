@@ -218,7 +218,7 @@ export class ProviderConnectionService {
           label: model.label,
           enabled: model.enabled,
           availability: model.availability,
-          unavailableReason: model.unavailableReason,
+          availabilityReason: model.unavailableReason,
         })),
       };
     } catch (error) {

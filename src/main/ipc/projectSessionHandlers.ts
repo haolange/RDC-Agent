@@ -4,6 +4,8 @@ import { DEFAULT_AGENT_ID } from '@shared/types/agent';
 import { createSessionWithHooks, removeSessionWithHooks } from '../rdc/sessionLifecycle';
 import { conversationService } from '../conversation/ConversationService';
 import { applyDeclaredHandoff } from '../agent-runtime/interactions/applyDeclaredHandoff';
+import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
+import { planReviewStateStore } from '../sessions/run/PlanReviewStateStore';
 import { sessionRevisions } from '../sessions/store/SessionRevisionRegistry';
 import { resolveEnabledAgentDefinition } from '../settings/agent-manifests/effectiveAgentSnapshot';
 import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
@@ -29,6 +31,7 @@ import {
   SessionListArgsSchema,
   SessionRenameArgsSchema,
   SessionApplyDeclaredHandoffArgsSchema,
+  SessionCloseApprovedPlanArgsSchema,
   SessionSetAgentIdArgsSchema,
   SessionSetModelOverrideArgsSchema,
 } from './validation/projectSessionSchemas';
@@ -360,6 +363,17 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
       });
       requireActiveSessionOwner(state, id);
       return applyDeclaredHandoff({ sessionId: id, agent, label, expectedPlanHash });
+    },
+    'session:closeApprovedPlan': async (_event, ...rawArgs: unknown[]) => {
+      const [id] = parseIpcArgs(SessionCloseApprovedPlanArgsSchema, rawArgs, {
+        label: 'session:closeApprovedPlan',
+        maxBytes: 4 * 1024,
+      });
+      requireActiveSessionOwner(state, id);
+      await conversationService.cancelActiveTurn({ sessionId: id });
+      const closed = planReviewStateStore.closeApprovedPlan(id);
+      const planReview = agentPlanReviewRequestService.closeApprovedPlanProjection(id);
+      return { closed, planReview };
     },
   };
 }

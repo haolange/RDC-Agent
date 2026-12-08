@@ -191,7 +191,7 @@ function Opener() {
 const composer: ComposerRequest = { busy: false, missionProfile: false, send: vi.fn() };
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-const render = () =>
+const render = (detailsExpanded = true) =>
   act(async () =>
     root.render(
       createElement(ContextPanelProvider, {
@@ -204,7 +204,7 @@ const render = () =>
             prepared: null,
             phase: 'actual',
             selectedProfile: null,
-            detailsExpanded: false,
+            detailsExpanded,
             onDetailsExpandedChange: () => undefined,
           }),
           createElement(Opener),

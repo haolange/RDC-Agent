@@ -28,6 +28,7 @@ export function useWorkProcessTrack(ref: RefObject<HTMLDivElement | null>, first
     let logicalStart: number | undefined;
     let connected = true;
     let frame = 0;
+    let lastSignature = '';
     const measured = new Set<HTMLElement>();
     const measure = () => {
       frame = 0;
@@ -35,6 +36,7 @@ export function useWorkProcessTrack(ref: RefObject<HTMLDivElement | null>, first
       const bounds = root.getBoundingClientRect();
       const placements: Array<readonly [HTMLElement, { top: string; visibility: string }]> = [];
       const centers: number[] = [];
+      const sigParts: string[] = [];
       for (const anchor of root.querySelectorAll<HTMLElement>('[data-work-anchor]')) {
         if (anchor.closest('[data-work-track]') !== root || !anchor.getClientRects().length) continue;
         const parent = anchor.parentElement!;
@@ -44,8 +46,10 @@ export function useWorkProcessTrack(ref: RefObject<HTMLDivElement | null>, first
         if (!target) continue;
         const center = firstLineCenter(target, target.getBoundingClientRect());
         const y = center - bounds.top;
-        placements.push([anchor, { top: `${center - parent.getBoundingClientRect().top}px`, visibility: 'visible' }]);
+        const localTop = `${center - parent.getBoundingClientRect().top}px`;
+        placements.push([anchor, { top: localTop, visibility: 'visible' }]);
         centers.push(y);
+        sigParts.push(`${anchor.dataset.workAnchor ?? ''}:${localTop}`);
         if (anchor.dataset.workAnchor === firstId) logicalStart = y;
       }
       const positioned = new Set(placements.map(([anchor]) => anchor));
@@ -55,10 +59,14 @@ export function useWorkProcessTrack(ref: RefObject<HTMLDivElement | null>, first
       // Keep the measured logical start when windowing removes its DOM row.
       const start = logicalStart ?? centers[0] ?? 0;
       const end = centers.at(-1) ?? start;
+      const length = Math.max(0, end - start);
+      const signature = `${start}|${length}|${sigParts.join(',')}`;
+      if (stale.length === 0 && signature === lastSignature) return;
+      lastSignature = signature;
       clearDynStyles(stale);
       assignDynStyles([
         ...placements,
-        [root, { '--work-track-start': `${start}px`, '--work-track-length': `${Math.max(0, end - start)}px` }],
+        [root, { '--work-track-start': `${start}px`, '--work-track-length': `${length}px` }],
       ]);
     };
     const schedule = () => {
@@ -70,9 +78,8 @@ export function useWorkProcessTrack(ref: RefObject<HTMLDivElement | null>, first
     mutations.observe(root, {
       childList: true,
       subtree: true,
-      characterData: true,
       attributes: true,
-      attributeFilter: ['open', 'class', 'data-work-node', 'data-work-node-prose'],
+      attributeFilter: ['open', 'data-work-node', 'data-work-node-prose'],
     });
     const fonts = documentFonts();
     fonts?.addEventListener('loadingdone', schedule);

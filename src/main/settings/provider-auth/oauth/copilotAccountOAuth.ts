@@ -91,7 +91,6 @@ async function pollGitHubDevice(flow: OAuthFlowState): Promise<OAuthSecretBundle
       copilotToken: copilot.token,
       copilotApiBaseUrl: copilot.endpoints?.api,
       expiresAt: copilot.expires_at ? new Date(copilot.expires_at * 1000).toISOString() : undefined,
-      accountLabel: 'GitHub Copilot',
     };
   }
 }

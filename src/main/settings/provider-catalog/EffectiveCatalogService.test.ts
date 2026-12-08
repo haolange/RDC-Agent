@@ -4,6 +4,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushLatestWrites } from '../../runtime/atomicFile';
 import { ProviderConnectionError } from '../provider-auth/providerConnectionErrors';
+import type { EffectiveModel } from '@shared/types/providerCapability';
 import type { DiscoveryLoader, EffectiveCatalogRequest } from './effectiveCatalogTypes';
 
 const electronMock = vi.hoisted(() => ({ root: '' }));
@@ -1432,5 +1433,77 @@ describe('EffectiveCatalogService', () => {
 
     await service.refreshDiscovery(request(), async () => ({ models: [{ modelId: 'model-a', label: 'Changed' }] }));
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('normalizes omitted defaultSelection to canonical off when a catalog layer replaces reasoning with kind unknown', async () => {
+    const { mergeEffectiveCatalog } = await import('./effectiveCatalogMerge');
+    const [projected] = mergeEffectiveCatalog({
+      ...request(),
+      catalog: {
+        source: 'catalog',
+        observedAt: '2026-07-13T00:00:00.000Z',
+        models: [
+          {
+            modelId: 'claude-haiku-5.5',
+            label: 'Claude Haiku 5.5',
+            availability: 'available',
+            route,
+            defaultBudgetTokens: 200_000,
+            controls: {
+              reasoning: {
+                kind: 'unknown',
+                supportsOff: false,
+                levels: [],
+                wireProfile: { kind: 'none' },
+              } as unknown as EffectiveModel['controls']['reasoning'],
+            },
+          },
+        ],
+      },
+    });
+    expect(projected.controls.reasoning.defaultSelection).toBe('off');
+  });
+
+  it('inherits github-copilot surface route headers onto discovered routeOptions lacking headers', async () => {
+    const { loadProviderSurface } = await import('../../provider-catalog/ProviderCatalogRegistry');
+    await loadProviderSurface('github-copilot');
+    const { mergeEffectiveCatalog } = await import('./effectiveCatalogMerge');
+    const [projected] = mergeEffectiveCatalog({
+      ...request({ providerId: 'github-copilot' }),
+      discovery: {
+        source: 'discovery',
+        observedAt: '2026-07-13T00:00:00.000Z',
+        models: [
+          {
+            modelId: 'claude-haiku-5.5',
+            label: 'Claude Haiku 5.5',
+            availability: 'available',
+            defaultBudgetTokens: 200_000,
+            preferredRouteOptionId: 'AnthropicMessages',
+            routeOptions: [
+              {
+                id: 'AnthropicMessages',
+                route: {
+                  protocol: 'AnthropicMessages',
+                  baseUrl: 'https://api.githubcopilot.com/v1',
+                  source: 'model',
+                },
+                availability: 'available',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const expectedHeaders = {
+      'Editor-Version': 'vscode/1.107.0',
+      'Editor-Plugin-Version': 'copilot-chat/0.35.0',
+      'X-GitHub-Api-Version': '2025-04-01',
+      'Copilot-Integration-Id': 'vscode-chat',
+      'Openai-Intent': 'conversation-agent',
+      'X-Initiator': 'agent',
+    };
+    expect(projected.route.headers).toMatchObject(expectedHeaders);
+    expect(projected.routeOptions?.[0].route.headers).toMatchObject(expectedHeaders);
   });
 });

@@ -87,7 +87,7 @@
   "models": [
     {
       "modelId": "qwen3.6-plus",
-      "label": "qwen3.6-plus",
+      "label": "Qwen3.6-Plus",
       "aliases": [],
       "availability": "available",
       "contextTiers": [

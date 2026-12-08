@@ -5,6 +5,7 @@ import { useDismissable } from '../../lib/useDismissable';
 import { useDynStyle } from '../../lib/useDynStyle';
 import { ProfileAvatar } from '../../patterns/ProfileAvatar';
 import { Button } from '../../ui/Button';
+import { usePresence } from '../../ui/usePresence';
 import type { AppSettings } from '@shared/types/settings';
 import './UserMenu.css';
 
@@ -38,6 +39,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const presence = usePresence(open, menuRef);
   useEffect(() => {
     if (!open) return;
     // Wait for the anchor drawer's focus restoration and measured visibility.
@@ -123,16 +125,17 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   const menuDynStyle = useDynStyle({
     left: `${position.left}px`,
     top: `${position.top}px`,
-    visibility: position.ready ? 'visible' : 'hidden',
   });
 
-  if (!open) return null;
+  if (!presence.mounted) return null;
 
   return createPortal(
     <div className="user-menu-backdrop">
       <div
         ref={menuRef}
-        className="user-menu-popover is-visible"
+        className="user-menu-popover"
+        data-state={presence.state}
+        data-ready={position.ready ? 'true' : 'false'}
         id="sidebar-user-menu"
         data-testid="sidebar-user-menu"
         role="dialog"

@@ -220,16 +220,13 @@ export function ContextOverviewPage({
         linkedSegment={linkedSegment}
         onLinkedSegment={setLinkedSegment}
       />
-      <ContextLegend
-        entries={model.breakdown}
-        unavailable={!model.hasAuthoritativeBreakdown}
-        estimatedFreeSpace={model.showEstimated}
-        linkedId={linkedSegment}
-        barSegmentIds={barEntries.map((entry) => entry.id)}
-        onLinkedId={setLinkedSegment}
-        onOpen={onOpenCategory}
-      />
       <OverviewBudget model={model} />
+      <ContextRunMeterBand
+        usage={model.showUsage ? usage : null}
+        preparedInput={model.showPrepared && !model.awaitingWindow ? prepared?.preparedInputTokens : undefined}
+        historical={stale || model.showEstimated}
+      />
+      <ContextUsageCost usage={model.showUsage ? usage : null} />
       <Disclosure
         className="context-breakdown-disclosure"
         triggerClassName="context-breakdown-details-toggle"
@@ -239,14 +236,17 @@ export function ContextOverviewPage({
         triggerLabel={
           detailsExpanded ? t('contextBreakdown.detailsCollapseAria') : t('contextBreakdown.detailsExpandAria')
         }
-        summary={t('contextBreakdown.detailsLabel')}
+        summary={t('contextBreakdown.breakdownLabel')}
       >
-        <ContextRunMeterBand
-          usage={model.showUsage ? usage : null}
-          preparedInput={model.showPrepared && !model.awaitingWindow ? prepared?.preparedInputTokens : undefined}
-          historical={stale || model.showEstimated}
+        <ContextLegend
+          entries={model.breakdown}
+          unavailable={!model.hasAuthoritativeBreakdown}
+          estimatedFreeSpace={model.showEstimated}
+          linkedId={linkedSegment}
+          barSegmentIds={barEntries.map((entry) => entry.id)}
+          onLinkedId={setLinkedSegment}
+          onOpen={onOpenCategory}
         />
-        <ContextUsageCost usage={model.showUsage ? usage : null} />
       </Disclosure>
     </div>
   );

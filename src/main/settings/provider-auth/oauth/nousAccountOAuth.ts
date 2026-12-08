@@ -94,8 +94,6 @@ async function pollNousDevice(flow: OAuthFlowState): Promise<OAuthSecretBundle> 
       expiresAt: new Date(
         Date.now() + (typeof payload.expires_in === 'number' ? payload.expires_in : 3600) * 1000,
       ).toISOString(),
-      accountLabel: 'Nous Portal',
-      planLabel: readString(payload.scope) ?? NOUS_OAUTH_SCOPE,
     };
   }
 }

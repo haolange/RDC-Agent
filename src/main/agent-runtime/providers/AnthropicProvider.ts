@@ -159,6 +159,8 @@ export interface AnthropicProviderOptions {
   anthropicVersion?: string;
   headers?: Record<string, string>;
   surface?: 'anthropic' | 'vertex';
+  /** Copilot and Vertex endpoints authenticate Anthropic messages with Bearer rather than x-api-key. */
+  authorization?: 'x-api-key' | 'bearer';
 }
 
 export class AnthropicProvider implements ProviderStrategy {
@@ -168,6 +170,7 @@ export class AnthropicProvider implements ProviderStrategy {
   private readonly anthropicVersion: string;
   private readonly defaultHeaders: Record<string, string>;
   private readonly surface: 'anthropic' | 'vertex';
+  private readonly authorization: 'x-api-key' | 'bearer';
 
   constructor(options: AnthropicProviderOptions = {}) {
     this.defaultBaseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
@@ -175,6 +178,7 @@ export class AnthropicProvider implements ProviderStrategy {
     this.anthropicVersion = options.anthropicVersion ?? DEFAULT_ANTHROPIC_VERSION;
     this.defaultHeaders = { ...(options.headers ?? {}) };
     this.surface = options.surface ?? 'anthropic';
+    this.authorization = options.authorization ?? 'x-api-key';
   }
 
   stream(model: Model, context: Context, options: StreamOptions): EventStream<AssistantMessageEvent, AssistantMessage> {
@@ -203,7 +207,9 @@ export class AnthropicProvider implements ProviderStrategy {
         'Content-Type': 'application/json',
         ...(this.surface === 'vertex'
           ? { Authorization: `Bearer ${apiKey}` }
-          : { 'x-api-key': apiKey, 'anthropic-version': this.anthropicVersion }),
+          : this.authorization === 'bearer'
+            ? { Authorization: `Bearer ${apiKey}`, 'anthropic-version': this.anthropicVersion }
+            : { 'x-api-key': apiKey, 'anthropic-version': this.anthropicVersion }),
         ...plannedHeaders,
       },
       body,
@@ -639,11 +645,20 @@ function anthropicCacheControl(ttl: NonNullable<StreamOptions['promptCache']>['t
   return { type: 'ephemeral', ttl: ttl === 'one-hour' ? '1h' : '5m' };
 }
 
+function toAnthropicInputSchema(parameters: ToolDefinition['parameters']): Record<string, unknown> {
+  const schema = parameters as Record<string, unknown>;
+  if (schema.type !== 'object' || !('oneOf' in schema || 'allOf' in schema || 'anyOf' in schema)) {
+    return schema;
+  }
+  const { oneOf: _oneOf, allOf: _allOf, anyOf: _anyOf, ...rest } = schema;
+  return rest;
+}
+
 function toAnthropicTool(tool: ToolDefinition): Record<string, unknown> {
   return {
     name: tool.name,
     description: tool.description,
-    input_schema: tool.parameters,
+    input_schema: toAnthropicInputSchema(tool.parameters),
   };
 }
 

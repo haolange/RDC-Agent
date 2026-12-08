@@ -9,6 +9,7 @@ import {
 } from '../../patterns/DevicePreparationStatus';
 import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
 import { Button } from '../../ui/Button';
+import { IconButton } from '../../ui/IconButton';
 import { Select } from '../../ui/Select';
 import { Icon } from '../../ui/Icon';
 import { useI18n } from '../../i18n';
@@ -109,57 +110,61 @@ function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: 
           ]}
         />
       </div>
-      <div className="capture-replay-file-row">
-        <Select
-          dataTestId="right-rail-capture-input"
-          ariaLabel={t('control.rightRail.capture.title')}
-          value={selectedInput?.inputId ?? ''}
-          tooltip={
-            selectedInput ? `${selectedInput.fileName} · ${formatBytes(selectedInput.sizeBytes, language)}` : undefined
-          }
-          options={capture.availableCaptures.map((input) => ({ value: input.inputId, label: input.fileName }))}
-          disabled={disabled}
-          onChange={(inputId) => setDraft({ ...chosen, inputId })}
-        />
-      </div>
-      <div className="capture-replay-device-row">
-        <Select
-          dataTestId="right-rail-replay-device"
-          ariaLabel={t('control.sessionContextDevice')}
-          value={targetDeviceId}
-          disabled={deviceDisabled}
-          options={[
-            ...devices.map((device) => ({
-              value: device.id,
-              label: device.type === 'local' ? t('device.local') : device.label,
-              disabled: device.type === 'android' && device.adbState !== 'device',
-            })),
-            ...(devices.some((device) => device.id === targetDeviceId)
-              ? []
-              : [{ value: targetDeviceId, label: deviceLabel(targetDeviceId), disabled: true }]),
-          ]}
-          onChange={(deviceId) => {
-            void useSessionDeviceStore.getState().prepare(scope, deviceId);
-          }}
-        />
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t('control.replay.refresh')}
-          aria-busy={action === 'refresh'}
-          disabled={disabled}
-          onClick={() => void run('refresh')}
-        >
-          <Icon name="refresh" />
-        </Button>
-        <Button
-          variant={open ? 'secondary' : 'primary'}
-          size="sm"
-          disabled={disabled || !selectedInput || (!open && !deviceReady)}
-          onClick={() => void run(pending || !open ? 'open' : 'close')}
-        >
-          {t(pending ? 'control.replay.switch' : open ? 'control.replay.close' : 'control.captureOpen')}
-        </Button>
+      <div className="capture-replay-controls-card">
+        <div className="capture-replay-file-row">
+          <Select
+            dataTestId="right-rail-capture-input"
+            ariaLabel={t('control.rightRail.capture.title')}
+            value={selectedInput?.inputId ?? ''}
+            tooltip={
+              selectedInput
+                ? `${selectedInput.fileName} · ${formatBytes(selectedInput.sizeBytes, language)}`
+                : undefined
+            }
+            options={capture.availableCaptures.map((input) => ({ value: input.inputId, label: input.fileName }))}
+            disabled={disabled}
+            onChange={(inputId) => setDraft({ ...chosen, inputId })}
+          />
+        </div>
+        <div className="capture-replay-device-row">
+          <Select
+            dataTestId="right-rail-replay-device"
+            ariaLabel={t('control.sessionContextDevice')}
+            value={targetDeviceId}
+            disabled={deviceDisabled}
+            options={[
+              ...devices.map((device) => ({
+                value: device.id,
+                label: device.type === 'local' ? t('device.local') : device.label,
+                disabled: device.type === 'android' && device.adbState !== 'device',
+              })),
+              ...(devices.some((device) => device.id === targetDeviceId)
+                ? []
+                : [{ value: targetDeviceId, label: deviceLabel(targetDeviceId), disabled: true }]),
+            ]}
+            onChange={(deviceId) => {
+              void useSessionDeviceStore.getState().prepare(scope, deviceId);
+            }}
+          />
+          <IconButton
+            size="sm"
+            label={t('control.replay.refresh')}
+            data-tooltip={t('control.replay.refresh')}
+            aria-busy={action === 'refresh'}
+            disabled={disabled}
+            onClick={() => void run('refresh')}
+          >
+            <Icon name="refresh" size={14} />
+          </IconButton>
+          <Button
+            variant={open ? 'secondary' : 'primary'}
+            size="sm"
+            disabled={disabled || !selectedInput || (!open && !deviceReady)}
+            onClick={() => void run(pending || !open ? 'open' : 'close')}
+          >
+            {t(pending ? 'control.replay.switch' : open ? 'control.replay.close' : 'control.captureOpen')}
+          </Button>
+        </div>
       </div>
       {pending && (
         <div className="capture-replay-pending">

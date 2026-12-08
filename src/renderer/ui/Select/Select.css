@@ -30,15 +30,15 @@
 .dropdown-select-trigger.variant-field {
   min-height: var(--control-height-md);
   padding: 0 var(--space-3);
-  border: 1px solid var(--token-border-muted);
+  border: 1px solid var(--input-border);
   border-radius: var(--control-radius);
-  background: var(--token-bg-panel);
+  background: var(--input-bg);
 }
 
 .dropdown-select-trigger.variant-field:hover:not(:disabled),
 .dropdown-select.is-open .dropdown-select-trigger.variant-field {
-  border-color: var(--token-border-strong);
-  background: var(--token-bg-panel);
+  border-color: var(--input-border-hover);
+  background: var(--input-bg-hover);
   box-shadow: none;
 }
 
@@ -116,8 +116,8 @@
   padding: 0;
   overflow: visible;
   border: 1px solid var(--token-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--token-bg-shell);
+  border-radius: var(--radius-xl);
+  background: var(--token-bg-overlay);
   box-shadow: var(--token-shadow-popover);
   animation: popover-in var(--motion-overlay);
 }
@@ -170,7 +170,7 @@
   height: 10px;
   border-top: 1px solid var(--token-border-default);
   border-left: 1px solid var(--token-border-default);
-  background: color-mix(in srgb, var(--token-bg-shell) 92%, transparent);
+  background: var(--token-bg-overlay);
   transform: translate(-50%, 0) rotate(45deg);
 }
 

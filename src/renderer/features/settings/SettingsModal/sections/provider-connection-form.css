@@ -86,7 +86,7 @@
 }
 
 .settings-provider-auth-options {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-1);
   padding: var(--space-1);
@@ -98,13 +98,14 @@
 .settings-provider-auth-option {
   flex: 1 1 max-content;
   min-width: 0;
+  color: var(--token-text-secondary);
 }
 
 .settings-provider-auth-option.is-active {
-  border-color: var(--token-border-focus);
-  background: color-mix(in srgb, var(--token-border-focus) 14%, var(--token-surface-raised));
+  border-color: var(--token-border-default);
+  background: var(--token-bg-raised);
   color: var(--token-text-primary);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--token-border-focus) 18%, transparent);
+  box-shadow: var(--token-shadow-raised);
 }
 
 .settings-provider-auth-state--unknown {

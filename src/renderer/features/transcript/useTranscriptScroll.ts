@@ -79,9 +79,20 @@ export function useTranscriptScroll(messageCount: number, activityAt: number | u
       }
     };
     refreshTargets();
-    const mutations = new MutationObserver(refreshTargets);
+    let refreshScheduled = false;
+    let disposed = false;
+    const scheduleRefresh = () => {
+      if (refreshScheduled || disposed) return;
+      refreshScheduled = true;
+      void Promise.resolve().then(() => {
+        refreshScheduled = false;
+        if (!disposed) refreshTargets();
+      });
+    };
+    const mutations = new MutationObserver(scheduleRefresh);
     mutations.observe(container, { childList: true, subtree: true });
     return () => {
+      disposed = true;
       mutations.disconnect();
       observer.disconnect();
       observed.clear();

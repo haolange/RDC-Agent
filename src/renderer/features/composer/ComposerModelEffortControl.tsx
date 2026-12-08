@@ -26,6 +26,21 @@ export interface ComposerModelSaveState {
   retry?: () => void;
 }
 
+function buildPillTooltip(input: {
+  unavailable: boolean;
+  waiting: boolean;
+  providerLabel?: string;
+  modelLabel: string;
+  capsuleTitle: string;
+  unavailableText: string;
+  preparingText: string;
+}): string {
+  const prefix = input.providerLabel ? `${input.providerLabel} · ` : '';
+  if (input.unavailable) return `${prefix}${input.modelLabel} · ${input.unavailableText}`;
+  const baseTitle = `${prefix}${input.capsuleTitle}`;
+  return input.waiting ? `${baseTitle} · ${input.preparingText}` : baseTitle;
+}
+
 export const ComposerModelEffortControl: React.FC<{
   agentId: string;
   currentSession: SessionRecord | null;
@@ -79,15 +94,7 @@ export const ComposerModelEffortControl: React.FC<{
   const currentOption = options.find(
     (option) => option.providerId === selected?.providerId && option.modelId === selected.modelId,
   );
-  // The same model name offered by two providers is ambiguous on the pill; name the provider only then.
-  const sharedName =
-    currentOption &&
-    options.some((option) => option.providerId !== currentOption.providerId && option.label === currentOption.label);
-  const modelLabel = currentOption
-    ? sharedName
-      ? `${currentOption.providerLabel} · ${currentOption.label}`
-      : currentOption.label
-    : selected?.modelId || t('settings.selectModelPlaceholder');
+  const modelLabel = currentOption ? currentOption.label : selected?.modelId || t('settings.selectModelPlaceholder');
   const displayedControls = frozen?.controls ?? effort.turnControls;
   const displayedEffort = frozen ? t(EFFORT_LABEL_KEYS[displayedControls.reasoningLevel]) : effort.effortLabel;
   const capsule = buildModelEffortCapsulePresentation({
@@ -100,11 +107,15 @@ export const ComposerModelEffortControl: React.FC<{
   });
   // No level beside a model that cannot reason, or beside the "choose a model" placeholder.
   const showReasoningLevel = !unavailable && Boolean(selected) && (Boolean(frozen) || !effort.reasoningLockedDisabled);
-  const title = unavailable
-    ? `${modelLabel} · ${t('composer.model.unavailable')}`
-    : waiting
-      ? `${capsule.title} · ${t('composer.model.preparing')}`
-      : capsule.title;
+  const title = buildPillTooltip({
+    unavailable,
+    waiting,
+    providerLabel: currentOption?.providerLabel,
+    modelLabel,
+    capsuleTitle: capsule.title,
+    unavailableText: t('composer.model.unavailable'),
+    preparingText: t('composer.model.preparing'),
+  });
   const activeView = view;
 
   const assignMenuRoot = useCallback(
@@ -189,10 +200,13 @@ export const ComposerModelEffortControl: React.FC<{
           popupShiftPx={effort.popupShift}
           trackRef={effort.trackRef}
           modelLabel={loading && !currentOption && !effective ? t('composer.model.loading') : modelLabel}
+          providerId={currentOption?.providerId}
+          providerLabel={currentOption?.providerLabel}
           onOpenModels={() => setView(nextComposerModelEffortView('open-models'))}
           capabilityStateDetail={
             controlsState.saveState.error ? t('composer.model.saveFailed') : effort.capabilityStateDetail
           }
+          canRetryCapability={Boolean(controlsState.saveState.error) || effort.canRetryCapability}
           capabilityRefreshing={effort.capabilityRefreshing}
           capabilityRetryLabel={
             controlsState.saveState.error ? t('composer.model.retrySave') : effort.capabilityRetryLabel

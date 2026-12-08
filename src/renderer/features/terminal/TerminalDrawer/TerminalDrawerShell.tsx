@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useDynStyle } from '../../../lib/useDynStyle';
 import { Icon } from '../../../ui/Icon';
-import { PlainButton } from '../../../ui/PlainButton';
+import { IconButton } from '../../../ui/IconButton';
 import type { TerminalDrawerViewModel } from './useTerminalDrawer';
 
 interface TerminalDrawerShellProps {
@@ -61,7 +61,7 @@ export const TerminalDrawerShell: React.FC<TerminalDrawerShellProps> = ({ vm, to
         onDoubleClick={handleResizeDoubleClick}
       />
 
-      <div className="runtime-terminal-titlebar">
+      <div className="runtime-terminal-header">
         <div className="runtime-terminal-title-group">
           <div className="runtime-terminal-title">
             <span className="runtime-terminal-title-glyph activity" aria-hidden="true">
@@ -71,19 +71,21 @@ export const TerminalDrawerShell: React.FC<TerminalDrawerShellProps> = ({ vm, to
             </span>
             <span>{t('terminal.title')}</span>
           </div>
-          <div className="runtime-terminal-subtitle">{titleContext}</div>
+          {titleContext ? <div className="runtime-terminal-subtitle">{titleContext}</div> : null}
         </div>
-
-        <PlainButton
-          className="runtime-terminal-close-workspace"
-          aria-label={t('terminal.close')}
-          onClick={closeTerminal}
-        >
-          <Icon name="close" size={14} />
-        </PlainButton>
+        <div className="runtime-terminal-header-actions">
+          {toolbar}
+          <IconButton
+            size="sm"
+            label={t('terminal.close')}
+            data-tooltip={t('terminal.close')}
+            className="runtime-terminal-close-workspace"
+            onClick={closeTerminal}
+          >
+            <Icon name="close" size={14} />
+          </IconButton>
+        </div>
       </div>
-
-      {toolbar}
 
       <div className="runtime-terminal-workspace-body">{body}</div>
     </section>

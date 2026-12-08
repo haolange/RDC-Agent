@@ -135,14 +135,8 @@
     "src/main/settings/agent-manifests/agentManifestParse.ts": {
       "complexity": 47
     },
-    "src/main/settings/provider-auth/CopilotBilling.ts": {
-      "complexity": 41
-    },
     "src/main/settings/provider-auth/ProviderAccountAuthService.ts": {
       "complexity": 53
-    },
-    "src/main/settings/provider-catalog/effectiveCatalogMerge.ts": {
-      "complexity": 48
     },
     "src/main/settings/provider-catalog/ProviderModelDiscovery.ts": {
       "lines": 247,
@@ -176,7 +170,7 @@
       "complexity": 45
     },
     "src/renderer/features/settings/SettingsModal/sections/ProviderAccountOAuthPanel.tsx": {
-      "complexity": 50
+      "complexity": 47
     },
     "src/renderer/features/settings/SettingsModal/sections/ProviderConnectDialog.tsx": {
       "complexity": 43
@@ -198,10 +192,6 @@
     },
     "src/renderer/features/transcript/WorkProcessRowParts.tsx": {
       "complexity": 70
-    },
-    "src/renderer/features/transcript/workProcessStandaloneProjection.ts": {
-      "lines": 164,
-      "complexity": 44
     },
     "src/renderer/features/transcript/workProcessToolContentShared.ts": {
       "complexity": 45

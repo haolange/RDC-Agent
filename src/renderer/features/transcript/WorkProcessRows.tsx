@@ -5,6 +5,7 @@ import { ActiveSignalText } from '../../ui/ActiveSignalText';
 import { Icon } from '../../ui/Icon';
 import { InlineError } from '../../ui/InlineError';
 import { Chevron } from '../../ui/Chevron';
+import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
 import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { getRowStatusLabel } from './workProcessStatus';
 import { type WorkProcessRow } from './workProcessTypes';
@@ -19,28 +20,28 @@ import { usePlanReader } from './PlanReaderHost';
 export { ToolRow };
 
 export const SummaryRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'summary' }> }> = ({ row }) => {
-  const title = row.text;
+  const [expanded, toggle] = useScopedWorkDisclosure(`summary-${row.id}`, false);
+  const hasDetails = row.detailLines.length > 0;
   return (
     <li className={`work-process-step is-appear status-${row.status} kind-summary`} data-testid="work-process-block">
       <WorkProcessRailIcon row={row} />
       <div className="work-process-step-content">
-        <div className="work-process-summary-card">
-          {row.detailLines.length > 0 ? (
-            <details className="work-process-disclosure" data-locate>
-              <summary className="work-process-summary-line">
-                <span className="work-process-step-summary" data-work-node-prose>
-                  <WorkRowTitle text={title} wrap />
-                </span>
-                <Chevron size={12} className="work-process-row-caret" />
-              </summary>
-              <pre className="work-process-row-pre">{row.detailLines.join('\n')}</pre>
-            </details>
-          ) : (
-            <p className="work-process-step-summary" data-work-node-prose>
-              {title}
-            </p>
-          )}
-          {row.duration ? <span className="work-process-summary-duration">{row.duration}</span> : null}
+        <div className={`work-process-tool-card work-process-summary-card${expanded ? ' is-expanded' : ''}`}>
+          <WorkCardHeader
+            icon={<Icon name="layers" size={14} className="work-process-tool-card-icon" />}
+            title={row.text}
+            duration={row.duration || undefined}
+            expanded={hasDetails ? expanded : undefined}
+            disabled={!hasDetails}
+            onClick={() => {
+              if (hasDetails) toggle();
+            }}
+          />
+          {expanded && hasDetails ? (
+            <div className="work-process-tool-card-expand work-process-summary-body" data-locate>
+              <MessageMarkdown content={row.detailLines.join('\n\n')} deferHeavyPlugins interactive={false} />
+            </div>
+          ) : null}
         </div>
       </div>
     </li>

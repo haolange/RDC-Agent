@@ -12,14 +12,13 @@
   background: transparent;
   color: var(--token-text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
+  font-size: var(--type-body-size);
   line-height: var(--leading-relaxed);
 }
 
 :is(.markdown-body, .work-process-highlighted-code) .hljs-comment,
 :is(.markdown-body, .work-process-highlighted-code) .hljs-quote {
   color: var(--token-text-secondary);
-  font-style: italic;
 }
 
 :is(.markdown-body, .work-process-highlighted-code) .hljs-keyword,
@@ -73,7 +72,7 @@
 }
 
 :is(.markdown-body, .work-process-highlighted-code) .hljs-emphasis {
-  font-style: italic;
+  color: var(--token-text-primary);
 }
 
 :is(.markdown-body, .work-process-highlighted-code) .hljs-strong {

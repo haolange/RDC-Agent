@@ -99,7 +99,6 @@
 }
 
 .markdown-body em {
-  font-style: italic;
   color: var(--token-text-secondary);
 }
 
@@ -188,7 +187,7 @@
   border: 0;
   background: transparent;
   color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
+  font-size: var(--type-body-size);
   line-height: var(--leading-relaxed);
 }
 
@@ -309,7 +308,8 @@
 }
 
 .conversation-bubble-assistant .markdown-body {
-  line-height: var(--leading-relaxed);
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
 }
 
 .conversation-bubble-assistant .markdown-body p {

@@ -320,4 +320,34 @@ describe('ContextUsageIndicator', () => {
     expect(current).not.toContain('is-estimated');
     expect(current).not.toContain('data-estimated="true"');
   });
+
+  it('classifies ring color across 4 semantic threshold tiers (ok, warn, high, danger)', () => {
+    const renderAt = (usagePercent: number, compactionThresholdTokens = 160_000) =>
+      renderToStaticMarkup(
+        React.createElement(ContextUsageIndicator, {
+          detailsExpanded: false,
+          onDetailsExpandedChange: () => undefined,
+          usage: null,
+          phase: 'current',
+          selectedProfile: profile({ compactionThresholdTokens }),
+          prepared: {
+            preparedInputTokens: 1,
+            uncompactedInputTokens: 1,
+            promptBudgetTokens: 200_000,
+            compactionThresholdTokens,
+            compactionApplied: false,
+            usagePercent,
+          } as PreparedTurnContextSummary,
+        }),
+      );
+
+    expect(renderAt(35)).toContain('data-tier="ok"');
+    expect(renderAt(50)).toContain('data-tier="warn"');
+    expect(renderAt(70)).toContain('data-tier="high"');
+    expect(renderAt(80)).toContain('data-tier="danger"');
+    // Custom 90% threshold still marks 79% warn, 80% high, 90% danger.
+    expect(renderAt(79, 180_000)).toContain('data-tier="warn"');
+    expect(renderAt(82, 180_000)).toContain('data-tier="high"');
+    expect(renderAt(90, 180_000)).toContain('data-tier="danger"');
+  });
 });

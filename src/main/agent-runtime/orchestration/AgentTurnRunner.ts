@@ -45,6 +45,19 @@ import { subscribeAgentTurnEvents, type AgentTurnOutput } from './AgentTurnSubsc
 import { createTurnPermissionReview } from './TurnPermissionReview';
 import { persistToolCallingRejection, reportRouteDiagnostics } from './AgentTurnCapabilityObservations';
 import type { AgentEventBridgeContext } from '../AgentEventBridge';
+
+const HARD_CAPTURE_INTEGRITY_CODES: ReadonlySet<string> = new Set([
+  'RDC_CAPTURE_SCOPE_INVALID',
+  'RDC_RECOVERY_SCOPE_INVALID',
+  'RDC_CAPTURE_HASH_MISMATCH',
+  'PLAN_REVIEW_SCOPE_CHANGED',
+]);
+
+function appendOfflineCaptureNote(content: UserMessage['content'], note: string | null): UserMessage['content'] {
+  if (!note) return content;
+  if (typeof content === 'string') return `${content}\n\n${note}`;
+  return [...content, { type: 'text', text: note }];
+}
 import type {
   TurnCompletionReadinessValidator,
   TurnCompletionReceipt,
@@ -271,6 +284,7 @@ export class AgentTurnRunner {
     const { closingCheck, captureRestorationFeedback } = this.installCompletionGuards(run);
     run.slotKey = agentSlotKey(executionScopeId, input.agentId);
     turnHandle.taskPreparation = this.describeTaskPreparation(run);
+    turnHandle.verifyUserOverrideMessage = input.options?.verifyUserOverrideMessage ?? null;
     await input.options?.onTaskPreparation?.(turnHandle.taskPreparation);
     const turnGeneration = turnHandle.generation;
     turnHandle.eventSink = {
@@ -286,7 +300,7 @@ export class AgentTurnRunner {
     };
     const { runtimeTools, activeToolDefinitions, sharedEventContext } = this.bindTurnTools(run);
     const effectivePlan = preparedRuntime.effectivePlan;
-    await this.prepareCaptureRestoration(run);
+    const offlineNotice = await this.prepareCaptureRestoration(run);
     const toolExecutor = this.createTurnToolExecutor(
       run,
       sharedEventContext,
@@ -344,9 +358,10 @@ export class AgentTurnRunner {
       onProviderRequestCommitted: input.options?.onProviderRequestCommitted,
       delegates: effectivePlan.profileDelegates,
     });
+    const rawUserContent = input.options?.userContent ?? input.content;
     const userMessage: UserMessage = {
       role: 'user',
-      content: input.options?.userContent ?? input.content,
+      content: appendOfflineCaptureNote(rawUserContent, offlineNotice),
       timestamp: nowMs(),
     };
     return {
@@ -506,8 +521,8 @@ export class AgentTurnRunner {
     };
   }
 
-  /** Only the owning General can move the replay. Capture its entry before the first such call, or a planned switch. */
-  private async prepareCaptureRestoration(run: AgentTurnRun): Promise<void> {
+  /** Only the owning General can move the replay. Capture its entry before the first such call, or record offline status without blocking. */
+  private async prepareCaptureRestoration(run: AgentTurnRun): Promise<string | null> {
     const { input, preparedRuntime, turnHandle, executionScopeId } = run;
     const plan = preparedRuntime.effectivePlan;
     const approved = preparedRuntime.approvedExecution;
@@ -523,30 +538,40 @@ export class AgentTurnRunner {
     ) {
       if (captureScope)
         throw new AppError('RDC_CAPTURE_SCOPE_INVALID', 'approved capture work requires the owning General session.');
-      return;
+      return null;
     }
-    if (!captureScope && getRdcTurnBinding(plan)?.identity?.ownerSessionId !== executionScopeId) return;
-    const initialize = async () => {
+    if (!captureScope && getRdcTurnBinding(plan)?.identity?.ownerSessionId !== executionScopeId) return null;
+    const createController = () => {
       const authority = { sessionId: executionScopeId, projectId, turn: turnHandle };
-      const control = new ApprovedCaptureController({
+      return new ApprovedCaptureController({
         ...authority,
         planUri: approved?.offer.plan.uri ?? null,
         planHash: approved?.offer.plan.hash ?? null,
         captureScope,
         host: createApprovedCaptureHost({ ...authority, approved }),
       });
+    };
+    const initialize = async () => {
+      const control = createController();
       await control.initialize();
       turnHandle.captureControl = control;
     };
     let preparing: Promise<void> | undefined;
     turnHandle.prepareCaptureControl = () => (preparing ??= initialize());
-    if (!captureScope) return;
+    if (!captureScope) return null;
     try {
       await turnHandle.prepareCaptureControl();
+      return null;
     } catch (error) {
-      // A replay the host could not recover ends the turn before the model runs, under the recovery's own code.
-      if (error instanceof AppError) throw new RdcRecoveryBlockedError(error.code, error.message);
-      throw error;
+      if (error instanceof AppError && HARD_CAPTURE_INTEGRITY_CODES.has(error.code)) {
+        throw new RdcRecoveryBlockedError(error.code, error.message);
+      }
+      const code = error instanceof AppError ? error.code : ('RDC_INITIAL_STATE_UNVERIFIED' as const);
+      const message = error instanceof Error ? error.message : String(error);
+      const offlineControl = createController();
+      offlineControl.recordStartupUnavailable({ code, message });
+      turnHandle.captureControl = offlineControl;
+      return `[Runtime capture status: live replay unavailable (${code}: ${message}). Do not retry unavailable replay actions; inspect saved local session artifacts if applicable, or declare blocked honestly.]`;
     }
   }
 

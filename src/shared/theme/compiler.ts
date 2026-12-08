@@ -64,7 +64,7 @@ export function compileThemeChrome(chrome: ThemeChromeConfig, variant: ResolvedT
   for (const [step, rgb] of Object.entries(surfaces)) {
     vars[`--color-bg-${step}`] = rgbToCssTriplet(rgb);
   }
-  const overlay = variant === 'light' ? surfaces['3'] : surfaces['2'];
+  const overlay = variant === 'light' ? surfaces['1'] : surfaces['2'];
   // Text, status words and the focus ring sit on the app canvas, the chrome layers and popovers.
   const chromeSurfaces = [surfaces['0'], surfaces['1'], surfaces['2'], surfaces['3'], overlay];
   // Accent text, icons and outlined CTAs must stay readable on every chrome surface they sit on, and

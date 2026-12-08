@@ -81,9 +81,8 @@
   min-width: 0;
 }
 
-.appearance-contrast-field input[type='range'] {
+.appearance-contrast-field .ui-slider {
   width: 100%;
-  accent-color: var(--token-accent-primary);
 }
 
 .appearance-contrast-value {

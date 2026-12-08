@@ -106,7 +106,7 @@
 }
 
 .pass-graph-node.is-group .pass-graph-node-box {
-  fill: var(--token-surface-raised);
+  fill: var(--token-surface-raised-solid);
 }
 
 .pass-graph-node-label {
@@ -199,7 +199,6 @@
 
 .investigation-alignment td.is-unknown {
   color: var(--token-text-secondary);
-  font-style: italic;
 }
 
 .investigation-alignment-statement {

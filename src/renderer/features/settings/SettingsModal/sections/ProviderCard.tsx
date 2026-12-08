@@ -3,9 +3,9 @@ import { Button } from '../../../../ui/Button';
 import { Icon } from '../../../../ui/Icon';
 import { IconButton } from '../../../../ui/IconButton';
 import { Menu } from '../../../../ui/Menu';
+import { ProviderMark } from '../../../../patterns/ProviderMark';
 import { useI18n } from '../../../../i18n';
 import { providerIdentityDetail, resolveProviderCardStatus } from './providerCardModel';
-import { ProviderMark } from './ProviderMark';
 import type { LlmProviderEntry } from '@shared/types/settings';
 
 interface ProviderCardProps {

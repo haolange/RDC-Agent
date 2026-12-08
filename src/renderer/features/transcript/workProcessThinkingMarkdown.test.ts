@@ -96,10 +96,17 @@ function renderThinking(
   visibility: ConversationThinkingItem['thinking']['visibility'] = 'summary',
 ): string {
   const [block] = gptSummaryTrace.blocks;
+  // Running block + streaming thinking opens its disclosure in SSR while closed rows defer Markdown parsing lazily.
   const items = block.items?.map((item) =>
-    item.kind === 'thinking' ? { ...item, thinking: { ...item.thinking, text, visibility } } : item,
+    item.kind === 'thinking'
+      ? { ...item, status: 'streaming' as const, thinking: { ...item.thinking, text, visibility } }
+      : item,
   );
-  const trace = { ...gptSummaryTrace, blocks: [{ ...block, items }] };
+  const trace: ConversationWorkTrace = {
+    ...gptSummaryTrace,
+    status: 'running',
+    blocks: [{ ...block, status: 'running', items }],
+  };
   return renderToStaticMarkup(createElement(WorkProcess, { trace, rowKey: 'thinking-markdown' }));
 }
 

@@ -39,6 +39,136 @@ export const RUNTIME_CONTEXT_TOOL_SPEC: AgentToolSpec = {
   presentation: { pinEvidence: () => true },
 };
 
+function parseUserOverride(
+  raw: unknown,
+  disposition: string,
+  turnHandle: TurnHandle,
+): TurnCompletionDeclaration['userOverride'] | undefined {
+  if (raw === undefined) return undefined;
+  if (disposition === 'completed') {
+    throw new AppError(
+      'TURN_COMPLETION_INVALID',
+      'userOverride cannot be used with disposition completed; declare partial or blocked instead.',
+    );
+  }
+  if (!raw || typeof raw !== 'object') throw new AppError('TURN_COMPLETION_INVALID', 'userOverride must be an object.');
+  const record = raw as Record<string, unknown>;
+  const userMessageId = typeof record.userMessageId === 'string' ? record.userMessageId.trim() : '';
+  const reason = typeof record.reason === 'string' ? record.reason.trim() : '';
+  if (!userMessageId || !reason) {
+    throw new AppError('TURN_COMPLETION_INVALID', 'userOverride requires non-empty userMessageId and reason.');
+  }
+  const verifiedUserMessage = turnHandle.verifyUserOverrideMessage?.(userMessageId) ?? null;
+  if (!verifiedUserMessage) {
+    throw new AppError(
+      'TURN_COMPLETION_INVALID',
+      'userOverride.userMessageId must reference an existing user message in this session.',
+    );
+  }
+  return { userMessageId, reason, verifiedUserMessage };
+}
+
+function buildDeclaration(
+  disposition: TurnCompletionDeclaration['disposition'],
+  evidenceRefs: readonly { uri: string; hash: string }[],
+  args: Record<string, unknown>,
+  turnHandle: TurnHandle,
+): TurnCompletionDeclaration {
+  const supplied = args.result as
+    (Omit<NonNullable<TurnCompletionDeclaration['result']>, 'unresolved'> & { unresolved?: unknown }) | undefined;
+  if (supplied && Object.values(supplied.outputs).some((value) => typeof value !== 'string')) {
+    throw new AppError('TURN_COMPLETION_INVALID', 'result.outputs values must be strings.');
+  }
+  const rawResult = supplied ? { ...supplied, unresolved: parseUnresolvedItems(supplied.unresolved ?? []) } : undefined;
+  const userOverride = parseUserOverride(args.userOverride, disposition, turnHandle);
+  return {
+    disposition,
+    evidenceRefs,
+    ...(userOverride ? { userOverride } : {}),
+    ...(rawResult ? { result: rawResult } : {}),
+  };
+}
+
+const TURN_COMPLETE_PARAMETERS: AgentTool['parameters'] = {
+  type: 'object',
+  required: ['disposition'],
+  properties: {
+    disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'] },
+    dryRun: {
+      type: 'boolean',
+      description: 'Preview completion readiness checklist without recording a declaration or running closing review.',
+    },
+    evidenceRefs: {
+      type: 'array',
+      description:
+        'Exact URI and hash of artifacts supporting this declaration; use the values returned by the artifact tools.',
+      items: {
+        type: 'object',
+        required: ['uri', 'hash'],
+        properties: { uri: { type: 'string' }, hash: { type: 'string' } },
+      },
+    },
+    userOverride: {
+      type: 'object',
+      required: ['userMessageId', 'reason'],
+      additionalProperties: false,
+      description:
+        'Auditable reference to an existing user message in this session that explicitly directs stopping or waiving remaining checks (only valid for partial or blocked dispositions).',
+      properties: {
+        userMessageId: { type: 'string', minLength: 1, maxLength: 128 },
+        reason: { type: 'string', minLength: 1, maxLength: 1000 },
+      },
+    },
+    result: {
+      type: 'object',
+      required: ['summary', 'outputs', 'counterevidence', 'unresolved', 'scope', 'sideEffects', 'recoveryState'],
+      additionalProperties: false,
+      properties: {
+        summary: { type: 'string', maxLength: 4000 },
+        outputs: {
+          type: 'object',
+          description:
+            'Named string outputs matching the Task completion requirements. Serialize structured values as strings.',
+        },
+        counterevidence: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 2000 } },
+        unresolved: {
+          type: 'array',
+          maxItems: 32,
+          description:
+            'One item per remaining piece of work. An item with no real blocker is work to continue now, not a reason to stop; use not_required only for work outside what the goal needs.',
+          items: {
+            type: 'object',
+            required: ['gap', 'attempted', 'blocker', 'resumeWhen'],
+            additionalProperties: false,
+            properties: {
+              gap: { type: 'string', maxLength: 1000, description: 'What remains unknown or undone.' },
+              attempted: {
+                type: 'string',
+                maxLength: 1000,
+                description: 'What was tried, including failed attempts, or that nothing was tried and why.',
+              },
+              blocker: {
+                type: 'string',
+                enum: [...UNRESOLVED_BLOCKERS],
+                description:
+                  'What prevents it now: capability, permission, budget (limit or deadline), strategy (outside the approved strategy or scope), external (input, device or condition outside this session), or not_required.',
+              },
+              resumeWhen: {
+                type: 'string',
+                maxLength: 1000,
+                description: 'The concrete condition under which it can proceed.',
+              },
+            },
+          },
+        },
+        scope: { type: 'string', maxLength: 4000 },
+        sideEffects: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 2000 } },
+        recoveryState: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 2000 } },
+      },
+    },
+  },
+};
+
 export function createTurnCompletionTool(
   turnHandle?: TurnHandle | null,
   validate?: (value: TurnCompletionDeclaration) => void | Promise<void>,
@@ -47,71 +177,8 @@ export function createTurnCompletionTool(
     name: 'turn_complete',
     label: 'Complete Turn',
     description:
-      'Declare structured turn completion. For partial or blocked work, identify the remaining checks and the actual reason they cannot proceed now; an unknown or unfinished result alone is not a blocker. Continue useful, authorized checks when possible. Preserve genuine cancellation, limits, failures, and no-progress stops. In an approved investigation, completed, partial and blocked take effect only after an independent closing review accepts them; call this tool alone in its response.',
-    parameters: {
-      type: 'object',
-      required: ['disposition'],
-      properties: {
-        disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'] },
-        evidenceRefs: {
-          type: 'array',
-          description:
-            'Exact URI and hash of artifacts supporting this declaration; use the values returned by the artifact tools.',
-          items: {
-            type: 'object',
-            required: ['uri', 'hash'],
-            properties: { uri: { type: 'string' }, hash: { type: 'string' } },
-          },
-        },
-        result: {
-          type: 'object',
-          required: ['summary', 'outputs', 'counterevidence', 'unresolved', 'scope', 'sideEffects', 'recoveryState'],
-          additionalProperties: false,
-          properties: {
-            summary: { type: 'string', maxLength: 4000 },
-            outputs: {
-              type: 'object',
-              description:
-                'Named string outputs matching the Task completion requirements. Serialize structured values as strings.',
-            },
-            counterevidence: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 2000 } },
-            unresolved: {
-              type: 'array',
-              maxItems: 32,
-              description:
-                'One item per remaining piece of work. An item with no real blocker is work to continue now, not a reason to stop; use not_required only for work outside what the goal needs.',
-              items: {
-                type: 'object',
-                required: ['gap', 'attempted', 'blocker', 'resumeWhen'],
-                additionalProperties: false,
-                properties: {
-                  gap: { type: 'string', maxLength: 1000, description: 'What remains unknown or undone.' },
-                  attempted: {
-                    type: 'string',
-                    maxLength: 1000,
-                    description: 'What was tried, including failed attempts, or that nothing was tried and why.',
-                  },
-                  blocker: {
-                    type: 'string',
-                    enum: [...UNRESOLVED_BLOCKERS],
-                    description:
-                      'What prevents it now: capability, permission, budget (limit or deadline), strategy (outside the approved strategy or scope), external (input, device or condition outside this session), or not_required.',
-                  },
-                  resumeWhen: {
-                    type: 'string',
-                    maxLength: 1000,
-                    description: 'The concrete condition under which it can proceed.',
-                  },
-                },
-              },
-            },
-            scope: { type: 'string', maxLength: 4000 },
-            sideEffects: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 2000 } },
-            recoveryState: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 2000 } },
-          },
-        },
-      },
-    },
+      'Declare structured turn completion. Use dryRun: true to preview completion readiness without spending closing review attempts. For partial or blocked work, identify remaining checks and actual blockers, or attach userOverride citing the authorizing user message when the user explicitly directed stopping. Continue useful, authorized checks when possible. Preserve genuine cancellation, limits, failures, and no-progress stops. In an approved investigation, completed, partial and blocked take effect only after an independent closing review accepts them; call this tool alone in its response.',
+    parameters: TURN_COMPLETE_PARAMETERS,
     permissionHint: 'readonly',
     spec: {
       isReadOnly: true,
@@ -136,23 +203,26 @@ export function createTurnCompletionTool(
           typeof (ref as Record<string, unknown>).hash === 'string',
       );
       if (turnHandle) {
-        const supplied = args.result as
-          (Omit<NonNullable<TurnCompletionDeclaration['result']>, 'unresolved'> & { unresolved?: unknown }) | undefined;
-        if (supplied && Object.values(supplied.outputs).some((value) => typeof value !== 'string')) {
-          throw new AppError('TURN_COMPLETION_INVALID', 'result.outputs values must be strings.');
-        }
-        const rawResult = supplied
-          ? { ...supplied, unresolved: parseUnresolvedItems(supplied.unresolved ?? []) }
-          : undefined;
-        const declaration: TurnCompletionDeclaration = {
-          disposition: disposition as TurnCompletionDeclaration['disposition'],
+        const declaration = buildDeclaration(
+          disposition as TurnCompletionDeclaration['disposition'],
           evidenceRefs,
-          ...(rawResult ? { result: rawResult } : {}),
-        };
+          args,
+          turnHandle,
+        );
+        if (args.dryRun === true) {
+          const gaps = (await turnHandle.completionReadinessGaps?.(declaration, { preview: true })) ?? [];
+          const summaryText =
+            gaps.length === 0
+              ? `Dry-run readiness passed for ${String(disposition)}. Call turn_complete without dryRun to submit.`
+              : `Dry-run readiness found ${gaps.length} gap(s) for ${String(disposition)}:\n${gaps.map((gap) => `- [${gap.id}] ${gap.reason} (${gap.fix})`).join('\n')}`;
+          return {
+            content: [{ type: 'text', text: summaryText }],
+            details: { dryRun: true, disposition, ready: gaps.length === 0, gaps },
+          };
+        }
         const gate = turnHandle.closingReview;
         await validateReviewedDeclaration(gate, declaration, validate);
         const unresolved = declaration.result?.unresolved ?? [];
-        // The model's one-paragraph account of the result, which the closing review card leads with.
         const summary = declaration.result?.summary.trim() ? { summary: declaration.result.summary.trim() } : {};
         const restoreFields = declaration.captureRestoreFailures?.length
           ? { captureRestoreFailures: declaration.captureRestoreFailures }

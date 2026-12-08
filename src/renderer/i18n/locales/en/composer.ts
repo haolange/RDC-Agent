@@ -27,6 +27,9 @@ export const enComposer = {
   'composer.effort.reasoningUnavailable': '{level} (unavailable)',
   'composer.effort.reasoningUnavailableHint':
     'The Agent reasoning level is unavailable or unverified for this model. Choose a supported level or update Agent settings.',
+  'composer.effort.reasoningUnverifiedHint': 'This model does not declare adjustable reasoning levels.',
+  'composer.effort.reasoningFixedHint': 'This model uses a fixed reasoning level.',
+  'composer.effort.reasoningNoLevelsHint': 'This model does not support adjustable reasoning levels.',
   'composer.effort.capabilityRefreshing': 'Refreshing capability…',
   'composer.effort.capabilityUnconfigured': 'No model configured',
   'composer.effort.capabilityUnavailable': 'Capability unavailable',

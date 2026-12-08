@@ -219,7 +219,7 @@
     },
     {
       "modelId": "LongCat-2.5-Preview",
-      "label": "LongCat-2.5-Preview",
+      "label": "LongCat 2.5 Preview",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -328,27 +328,6 @@
         }
       },
       "factSourceId": "provider-docs:longcat:2026-11-24"
-    },
-    {
-      "modelId": "LongCat-2.0",
-      "protocol": "AnthropicMessages",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "toggle",
-            "supportsOff": true,
-            "levels": [],
-            "defaultSelection": "on",
-            "wireProfile": {
-              "kind": "anthropic",
-              "on": "high",
-              "onMode": "enabled",
-              "offMode": "disabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:longcat:0"
     }
   ],
   "recommendedModels": [

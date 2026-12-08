@@ -6,6 +6,13 @@ import type { EffectiveModel } from '@shared/types/providerCapability';
 export function ProviderModelCapabilityIcons({ model }: { model: EffectiveModel | null }) {
   const { t } = useI18n();
   if (!model) return null;
+  const resolvedFast = model.resolvedControls?.fast;
+  const fastControl = model.controls.fast;
+  const fastOn = resolvedFast
+    ? (resolvedFast.state === 'selectable' && !resolvedFast.disabled) ||
+      (resolvedFast.state === 'fixed' && resolvedFast.value)
+    : (fastControl.state === 'selectable' && fastControl.entitlement !== 'denied') ||
+      (fastControl.state === 'fixed' && fastControl.fixedValue);
   const capabilities: Array<{ icon: IconName; label: string; on: boolean }> = [
     {
       icon: 'tool',
@@ -20,7 +27,7 @@ export function ProviderModelCapabilityIcons({ model }: { model: EffectiveModel 
     {
       icon: 'lightning',
       label: t('settings.providers.capability.fastMode'),
-      on: model.controls.fast.state === 'selectable' || model.controls.fast.state === 'fixed',
+      on: fastOn,
     },
     {
       icon: 'image',

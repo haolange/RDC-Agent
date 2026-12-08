@@ -43,4 +43,31 @@ describe('buildEffortCapabilityStatusLabels', () => {
       fastModelStatusLabel: 'Loading capability',
     });
   });
+
+  it('distinguishes blocked, provider-managed, and unknown states cleanly', () => {
+    const blockedCapability = {
+      controls: {
+        maxContext: { state: 'provider-managed', fixedValue: false },
+        fast: { state: 'unknown', defaultValue: false },
+      },
+      resolvedControls: {
+        maxContext: { state: 'provider-managed', value: false, defaultValue: false, disabled: true },
+        fast: { state: 'blocked', value: false, defaultValue: false, disabled: true },
+      },
+    } as EffectiveModel;
+
+    expect(
+      buildEffortCapabilityStatusLabels({
+        capability: blockedCapability,
+        capabilityReady: true,
+        capabilityStateLabel: undefined,
+        maxTierUnverified: false,
+        fastUnverified: false,
+        t,
+      }),
+    ).toEqual({
+      maxContextStatusLabel: 'composer.effort.providerManaged',
+      fastModelStatusLabel: 'composer.effort.currentAccountUnavailable',
+    });
+  });
 });

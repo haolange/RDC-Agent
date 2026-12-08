@@ -20,7 +20,7 @@
   --settings-sidebar-width: 240px;
   --settings-panel-inset: var(--space-6);
   --settings-card-bg: var(--token-bg-raised);
-  --settings-card-bg-hover: var(--token-interactive-hover);
+  --settings-card-bg-hover: color-mix(in srgb, var(--token-text-primary) 4%, var(--settings-card-bg));
   --settings-subtle-bg: var(--token-bg-shell);
   container-type: inline-size;
   container-name: settings-shell;

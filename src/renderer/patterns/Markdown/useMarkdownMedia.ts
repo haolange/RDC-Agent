@@ -15,14 +15,40 @@ export type MarkdownMediaState =
 type Resolved = { dataUrl: string; kind: MarkdownMediaKind } | { unverified: true } | null;
 
 const CACHE_LIMIT = 48;
+const MAX_CONCURRENT_MEDIA_LOADS = 4;
 /** Resolved bytes survive remounts (virtualized transcript rows); object URLs are per mount and revoked on unmount. */
 const cache = new Map<string, Promise<Resolved>>();
+let activeMediaLoads = 0;
+const mediaWaitQueue: Array<() => void> = [];
+
+function enqueueMediaLoad<T>(run: () => Promise<T>): Promise<T> {
+  if (activeMediaLoads < MAX_CONCURRENT_MEDIA_LOADS) {
+    activeMediaLoads += 1;
+    return run().finally(() => {
+      activeMediaLoads -= 1;
+      const next = mediaWaitQueue.shift();
+      if (next) next();
+    });
+  }
+  return new Promise<T>((resolve, reject) => {
+    mediaWaitQueue.push(() => {
+      activeMediaLoads += 1;
+      run()
+        .then(resolve, reject)
+        .finally(() => {
+          activeMediaLoads -= 1;
+          const next = mediaWaitQueue.shift();
+          if (next) next();
+        });
+    });
+  });
+}
 
 const remember = (key: string, load: () => Promise<Resolved>): Promise<Resolved> => {
   const cached = cache.get(key);
   if (cached) return cached;
   // A refusal, a dropped connection or an unverified URL is not remembered: the next mount asks again.
-  const pending = load()
+  const pending = enqueueMediaLoad(load)
     .catch(() => null)
     .then((resolved) => {
       if (!resolved || 'unverified' in resolved) cache.delete(key);

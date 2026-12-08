@@ -55,8 +55,6 @@ export async function exchangeClaudeCode(flow: OAuthFlowState, code: string): Pr
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token,
     expiresAt: new Date(Date.now() + (payload.expires_in ?? 3600) * 1000).toISOString(),
-    accountLabel: 'Claude Account',
-    planLabel: payload.scope,
   };
 }
 
@@ -78,7 +76,6 @@ export async function refreshClaudeBundle(bundle: OAuthSecretBundle): Promise<OA
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token ?? bundle.refreshToken,
     expiresAt: new Date(Date.now() + (payload.expires_in ?? 3600) * 1000).toISOString(),
-    planLabel: payload.scope ?? bundle.planLabel,
   };
 }
 

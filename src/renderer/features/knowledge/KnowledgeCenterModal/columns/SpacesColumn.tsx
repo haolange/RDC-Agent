@@ -2,7 +2,6 @@ import { KnowledgeIcon } from '../parts/KnowledgeIcon';
 import { Checkbox } from '../../../../ui/Checkbox';
 import { InlineError } from '../../../../ui/InlineError';
 import { ListRow } from '../../../../ui/ListRow';
-import { Panel } from '../../../../ui/Panel';
 import { useI18n } from '../../../../i18n';
 import { humanizeError } from '../../../../i18n/humanizeError';
 import type { useKnowledgeCenter } from '../useKnowledgeCenter';
@@ -22,7 +21,7 @@ export function SpacesColumn({ state, candidateCount }: SpacesColumnProps) {
   ] as const;
   const showSpaces = state.spaces.length > 1 && (state.index?.cardCount ?? 0) > 0;
   return (
-    <Panel className="knowledge-center-spaces" data-testid="knowledge-center-spaces">
+    <section className="knowledge-center-spaces" data-testid="knowledge-center-spaces">
       <div className="knowledge-center-navigation" role="tablist" aria-label={t('knowledgeCenter.viewLabel')}>
         {views.map(({ id, label, icon, count }) => (
           <ListRow
@@ -69,6 +68,6 @@ export function SpacesColumn({ state, candidateCount }: SpacesColumnProps) {
           {humanizeError(state.error, t, 'app.error.loadFailed')}
         </InlineError>
       )}
-    </Panel>
+    </section>
   );
 }

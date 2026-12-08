@@ -14,6 +14,7 @@ import { observedRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import { lifecycleLedger, type LifecycleLedger } from '../../runtime/LifecycleLedger';
 import { RDC_RECOVERY_ATTEMPT_LIMIT } from '../../rdc/RdcRecoveryClassification';
 import type { CaptureExit, CaptureReadiness } from '@shared/types/captureReplay';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { TaskRuntimeEpoch } from '../tasks/taskExecutionSchemas';
@@ -130,6 +131,7 @@ export class ApprovedCaptureController {
   private lastRecoveredCause: string | null = null;
   private lastFailure: string | null = null;
   private restoreBlock: CaptureRestoreBlock | null = null;
+  private startupBlock: { code: ErrorCode; reason: string; exit: CaptureExit } | null = null;
   constructor(
     private readonly input: {
       sessionId: string;
@@ -228,10 +230,29 @@ export class ApprovedCaptureController {
     return this.restoreBlock ? structuredClone(this.restoreBlock) : null;
   }
 
+  get startupUnavailable(): { code: ErrorCode; reason: string; exit: CaptureExit } | null {
+    return this.startupBlock ? { ...this.startupBlock } : null;
+  }
+
+  recordStartupUnavailable(error: { code: ErrorCode; message: string }): {
+    code: ErrorCode;
+    reason: string;
+    exit: CaptureExit;
+  } {
+    this.startupBlock = {
+      code: error.code,
+      reason: error.message,
+      exit: captureExitFor(error.code),
+    };
+    return { ...this.startupBlock };
+  }
+
   restorationFailures(): CaptureRestoreFailureEntry[] {
     const entries: CaptureRestoreFailureEntry[] = [];
     if (this.restoreBlock?.action) entries.push({ ...this.restoreBlock.action });
     if (this.restoreBlock?.status) entries.push({ ...this.restoreBlock.status });
+    else if (this.startupBlock)
+      entries.push({ source: 'status', code: this.startupBlock.code, exit: this.startupBlock.exit });
     return entries;
   }
 
@@ -262,6 +283,7 @@ export class ApprovedCaptureController {
    * new turn, and a quarantined lease needs a recovery, which the host runs itself after the call that caused it.
    */
   readiness(): CaptureReadiness {
+    if (this.startupBlock) return { state: 'blocked', code: this.startupBlock.code, exit: this.startupBlock.exit };
     if (this.original === undefined) return { state: 'blocked', code: 'RDC_INITIAL_STATE_UNVERIFIED', exit: 'restart' };
     if (!this.input.turn.isLive(this.input.turn.generation))
       return { state: 'blocked', code: 'RDC_TURN_NOT_ACTIVE', exit: 'restart' };

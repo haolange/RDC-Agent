@@ -41,15 +41,17 @@ export const WorkProcessThinking: React.FC<{ row: ThinkingRow }> = ({ row }) => 
         <WorkRowTitle text={row.label}>{signal}</WorkRowTitle>
         <Chevron size={12} className="work-process-row-caret" />
       </summary>
-      <div className="work-process-thinking-preview">
-        <MessageMarkdown content={row.preview} deferHeavyPlugins={active} preserveSource />
-      </div>
+      {open ? (
+        <div className="work-process-thinking-preview">
+          <MessageMarkdown content={row.preview} deferHeavyPlugins={active} preserveSource />
+        </div>
+      ) : null}
     </details>
   );
 };
 
-export const WorkProcessThinkingRow: React.FC<{ row: ThinkingRow }> = ({ row }) => (
+export const WorkProcessThinkingRow: React.FC<{ row: ThinkingRow }> = React.memo(({ row }) => (
   <li className="work-process-step work-process-thinking-row" data-testid="work-process-thinking">
     <WorkProcessThinking row={row} />
   </li>
-);
+));

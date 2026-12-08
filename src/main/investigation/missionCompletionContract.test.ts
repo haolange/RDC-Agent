@@ -700,12 +700,17 @@ describe('missionCompletionContract', () => {
     const report = sampleReport({ mission: 'debugger', claimIds, experimentIds });
     const [source, experiment, baseline, variant] = independentReviews[0];
     expect(debuggerCompletionGap(report, service, SESSION_ID, independentReviews)).toBeUndefined();
+    // Split reads across multiple independent verifier runs merge when hashes match.
     expect(
       debuggerCompletionGap(report, service, SESSION_ID, [
         [source, experiment],
         [baseline, variant],
       ]),
-    ).toMatch(/Independent verifier/);
+    ).toBeUndefined();
+    // Incomplete reads name the exact missing references.
+    expect(debuggerCompletionGap(report, service, SESSION_ID, [[source, experiment]])).toMatch(
+      /Independent verifier must read missing required references:.*baseline.*variant/i,
+    );
     expect(
       debuggerCompletionGap(report, service, SESSION_ID, [
         [{ ...source, hash: '0'.repeat(64) }, experiment, baseline, variant],

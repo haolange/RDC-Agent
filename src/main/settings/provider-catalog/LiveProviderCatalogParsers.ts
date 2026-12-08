@@ -368,7 +368,7 @@ export function parseChatGptAccountCatalog(
         {
           modelId: identity.id,
           aliases: identity.aliases.filter((alias) => !retired.has(alias.toLowerCase())),
-          label: text(value.display_name) ?? text(value.name) ?? id,
+          label: definition?.label ?? text(value.display_name) ?? text(value.name) ?? id,
           availability: 'available',
           route: { protocol: 'OpenAIResponses', baseUrl: 'https://chatgpt.com/backend-api/codex', source: 'model' },
           contextTiers,

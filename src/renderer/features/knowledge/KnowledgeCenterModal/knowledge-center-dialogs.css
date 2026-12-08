@@ -52,23 +52,6 @@
   font-weight: var(--font-semibold);
 }
 
-.knowledge-export-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--type-body-size);
-  cursor: pointer;
-}
-
-.knowledge-export-option input[type='radio'] {
-  accent-color: var(--token-accent-primary);
-}
-
-.knowledge-export-option input[type='radio']:focus-visible {
-  outline: 2px solid var(--token-border-focus);
-  outline-offset: var(--focus-ring-offset);
-}
-
 .knowledge-export-result,
 .knowledge-export-picker {
   display: flex;

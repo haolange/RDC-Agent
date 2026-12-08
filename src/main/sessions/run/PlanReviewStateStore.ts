@@ -160,6 +160,21 @@ export class PlanReviewStateStore {
     return next;
   }
 
+  /** Explicitly closes an approved plan and clears its open execution offer. */
+  closeApprovedPlan(sessionId: string): boolean {
+    const current = this.read(sessionId);
+    if (!current || current.status !== 'approved') return false;
+    this.write(sessionId, {
+      planId: current.planId,
+      ...(current.ownerTurnId ? { ownerTurnId: current.ownerTurnId } : {}),
+      revision: current.revision,
+      status: 'cancelled',
+      updatedAt: nowMs(),
+    });
+    executionOfferStore.clear(sessionId);
+    return true;
+  }
+
   /** Writes a whole document: the approval transaction's commit step, and its rollback to the pre-image. */
   replace(sessionId: string, document: PlanReviewStateDocument): void {
     this.write(sessionId, document);

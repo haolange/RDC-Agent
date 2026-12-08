@@ -85,14 +85,30 @@
   font: inherit;
 }
 
+.composer-usage-indicator.is-estimated .composer-usage-ring-progress {
+  opacity: 0.85;
+}
+
+.composer-usage-indicator[data-tier='ok'] .composer-usage-ring-progress {
+  stroke: var(--token-status-success);
+}
+
+.composer-usage-indicator[data-tier='warn'] .composer-usage-ring-progress {
+  stroke: var(--token-status-warning);
+}
+
+.composer-usage-indicator[data-tier='high'] .composer-usage-ring-progress {
+  stroke: var(--token-status-warning-high);
+}
+
+.composer-usage-indicator[data-tier='danger'] .composer-usage-ring-progress {
+  stroke: var(--token-status-error);
+}
+
 .composer-usage-indicator.is-stale {
   opacity: 0.7;
 }
 
 .composer-usage-indicator.is-stale .composer-usage-ring-progress {
   stroke: var(--token-text-disabled);
-}
-
-.composer-usage-indicator.is-estimated .composer-usage-ring-progress {
-  stroke: color-mix(in srgb, var(--composer-mode-accent) 72%, var(--token-text-secondary));
 }

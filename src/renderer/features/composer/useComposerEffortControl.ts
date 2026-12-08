@@ -21,7 +21,66 @@ import { createEffortSliderHandlers } from './effortSliderHandlers';
 import { useEffortPopupLayout } from './useEffortPopupLayout';
 import { useMaxVisualController } from './useMaxVisualController';
 import { useComposerTurnControls } from './ComposerTurnControlsContext';
-import type { ReasoningSelection } from '@shared/types/modelCapability';
+import type { ReasoningControl, ReasoningSelection } from '@shared/types/modelCapability';
+import type { CapabilityResolutionState } from '../../lib/capabilityResolution';
+import type { EffectiveModel } from '@shared/types/providerCapability';
+
+function resolveEffortCopy(input: {
+  capability: EffectiveModel | null;
+  capabilityReady: boolean;
+  capabilityState: CapabilityResolutionState;
+  reasoningControl: ReasoningControl | null;
+  agentReasoning?: ReasoningSelection;
+  turnReasoning: ReasoningSelection;
+  reasoningLockedDisabled: boolean;
+  selectedLevel: ReasoningSelection;
+  t: ReturnType<typeof useI18n>['t'];
+}) {
+  const {
+    capability,
+    capabilityReady,
+    capabilityState,
+    reasoningControl,
+    agentReasoning,
+    turnReasoning,
+    reasoningLockedDisabled,
+    selectedLevel,
+    t,
+  } = input;
+  const reasoningKind = reasoningControl?.kind;
+  const reasoningUnavailable = Boolean(
+    capability &&
+    capabilityReady &&
+    (selectedLevel !== turnReasoning || (reasoningKind === 'unknown' && agentReasoning === turnReasoning)),
+  );
+  const effortLabel =
+    reasoningKind === 'unknown'
+      ? t('composer.effort.providerManaged')
+      : reasoningKind === 'none'
+        ? t('composer.effort.levelOff')
+        : reasoningUnavailable
+          ? t('composer.effort.reasoningUnavailable', { level: t(EFFORT_LABEL_KEYS[turnReasoning]) })
+          : t(reasoningLockedDisabled ? 'composer.effort.levelOff' : EFFORT_LABEL_KEYS[selectedLevel]);
+  const statusPresentation = capabilityStatusPresentation(capabilityState);
+  const capabilityStateDetail = statusPresentation.detailKey
+    ? t(statusPresentation.detailKey)
+    : !capabilityReady
+      ? undefined
+      : reasoningKind === 'unknown'
+        ? t('composer.effort.reasoningUnverifiedHint')
+        : reasoningKind === 'always-on'
+          ? t('composer.effort.reasoningFixedHint')
+          : reasoningKind === 'none'
+            ? t(
+                reasoningUnavailable
+                  ? 'composer.effort.reasoningUnavailableHint'
+                  : 'composer.effort.reasoningNoLevelsHint',
+              )
+            : reasoningUnavailable
+              ? t('composer.effort.reasoningUnavailableHint')
+              : undefined;
+  return { effortLabel, statusPresentation, capabilityStateDetail };
+}
 
 export function useComposerEffortControl(options: {
   open: boolean;
@@ -84,23 +143,20 @@ export function useComposerEffortControl(options: {
     [],
   );
 
-  const reasoningUnavailable = Boolean(
-    capability &&
-    capabilityReady &&
-    (selectedLevel !== turnControls.reasoningLevel ||
-      (reasoningControl?.kind === 'unknown' && agentReasoning === turnControls.reasoningLevel)),
-  );
-  const effortLabel = reasoningUnavailable
-    ? t('composer.effort.reasoningUnavailable', { level: t(EFFORT_LABEL_KEYS[turnControls.reasoningLevel]) })
-    : t(reasoningLockedDisabled ? 'composer.effort.levelOff' : EFFORT_LABEL_KEYS[selectedLevel]);
+  const { effortLabel, statusPresentation, capabilityStateDetail } = resolveEffortCopy({
+    capability,
+    capabilityReady,
+    capabilityState,
+    reasoningControl,
+    agentReasoning,
+    turnReasoning: turnControls.reasoningLevel,
+    reasoningLockedDisabled,
+    selectedLevel,
+    t,
+  });
   const tooltipLabel = t(reasoningLockedDisabled ? 'composer.effort.levelOff' : EFFORT_LABEL_KEYS[displayLevel]);
-  const statusPresentation = capabilityStatusPresentation(capabilityState);
   const capabilityStateLabel = statusPresentation.labelKey ? t(statusPresentation.labelKey) : undefined;
-  const capabilityStateDetail = reasoningUnavailable
-    ? t('composer.effort.reasoningUnavailableHint')
-    : statusPresentation.detailKey
-      ? t(statusPresentation.detailKey)
-      : undefined;
+  const canRetryCapability = capabilityState.status === 'error';
   const { maxContextStatusLabel, fastModelStatusLabel } = buildEffortCapabilityStatusLabels({
     capability,
     capabilityReady,
@@ -156,6 +212,7 @@ export function useComposerEffortControl(options: {
     popupShift: layout.popupShift,
     trackRef,
     capabilityStateDetail,
+    canRetryCapability,
     capabilityRefreshing: statusPresentation.refreshing,
     capabilityRetryLabel: t('composer.effort.capabilityRetry'),
     retryCapability,

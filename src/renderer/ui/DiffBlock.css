@@ -25,7 +25,6 @@
 .ui-diff-line.is-gap {
   margin: var(--space-1) 0;
   color: var(--token-text-secondary);
-  font-style: italic;
 }
 
 .ui-diff {

@@ -37,6 +37,10 @@ body {
     color var(--transition-base);
 }
 
+:root[lang^='zh'] body {
+  line-break: strict;
+}
+
 button,
 input,
 textarea,
@@ -67,7 +71,7 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--token-border-muted);
+  background: var(--token-border-default);
   border-radius: var(--radius-full);
   transition: background var(--transition-fast);
 }

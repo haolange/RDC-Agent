@@ -11,7 +11,7 @@
    "waitMs": 600
   },
   {
-   "waitFor": "[data-testid=\"context-breakdown\"] .context-breakdown-legend",
+   "waitFor": "[data-testid=\"context-breakdown\"] .context-breakdown-details-toggle",
    "waitMs": 400
   }
  ],

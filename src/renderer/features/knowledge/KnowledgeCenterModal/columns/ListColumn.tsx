@@ -4,7 +4,6 @@ import { Icon } from '../../../../ui/Icon';
 import { EmptyState } from '../../../../ui/EmptyState';
 import { InlineError } from '../../../../ui/InlineError';
 import { ListRow } from '../../../../ui/ListRow';
-import { Panel } from '../../../../ui/Panel';
 import { SearchField } from '../../../../ui/SearchField';
 import { useI18n, type TranslationKey } from '../../../../i18n';
 import { KnowledgeFilters } from '../parts/KnowledgeFilters';
@@ -126,7 +125,7 @@ export function ListColumn({ state, inbox, inboxError, onImport, onRebuildIndex 
   const hitById = new Map(state.pack?.hits.map((hit) => [hit.cardId, hit] as const) ?? []);
 
   return (
-    <Panel className="knowledge-center-list" data-testid="knowledge-center-list">
+    <section className="knowledge-center-list" data-testid="knowledge-center-list">
       {state.viewMode === 'cards' ? (
         <>
           <SearchField
@@ -248,6 +247,6 @@ export function ListColumn({ state, inbox, inboxError, onImport, onRebuildIndex 
             />
           ))}
       </div>
-    </Panel>
+    </section>
   );
 }

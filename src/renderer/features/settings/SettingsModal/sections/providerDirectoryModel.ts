@@ -9,16 +9,11 @@ type DirectoryEntry = Pick<LlmProviderEntry, 'id' | 'label' | 'category' | 'endp
 };
 const families = new Map(presentation.families.flatMap((family) => family.ids.map((id) => [id, family] as const)));
 const aliases = new Map(Object.entries(presentation.aliases));
-const brands = new Map(Object.entries(presentation.brands));
 const tiers = new Map([
   ...presentation.listed.map((id) => [id, 2] as const),
   ...presentation.featured.map((id) => [id, 3] as const),
   ...presentation.recommended.map((id) => [id, 4] as const),
 ]);
-
-export function providerBrand(id: string) {
-  return brands.get(id) ?? families.get(id)?.brand;
-}
 
 export function isSuggestedProvider(id: string): boolean {
   return tiers.get(id) === 4;

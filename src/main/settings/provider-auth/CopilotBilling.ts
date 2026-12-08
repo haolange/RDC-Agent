@@ -1,5 +1,6 @@
 import { extractDiscoveredModelIdentity, isAdmittedDiscoveredModel } from '../provider-catalog/DiscoveryAdmission';
 import { parseOpenAiReasoningControl } from '../provider-catalog/LiveProviderCatalogParsers';
+import type { NamedReasoningLevel, ReasoningControl } from '@shared/types/modelCapability';
 import type { ContextTier, EntitlementState, ModelRouteOption } from '@shared/types/providerCapability';
 import type { LlmProviderModel } from '@shared/types/settings';
 import type { CatalogModelContribution } from '../provider-catalog/effectiveCatalogTypes';
@@ -45,6 +46,40 @@ function explicitCapability(value: unknown): { state: 'supported' | 'unsupported
   if (value === true) return { state: 'supported' };
   if (value === false) return { state: 'unsupported' };
   return undefined;
+}
+
+function parseCopilotReasoningControl(
+  efforts: unknown,
+  defaultEffort: unknown,
+  preferredProtocol: ModelRouteOption['route']['protocol'] | undefined,
+): ReasoningControl | undefined {
+  if (!Array.isArray(efforts)) return undefined;
+  const protocolKind =
+    preferredProtocol === 'OpenAICompatibleChatCompletions' ? 'openai-compatible' : 'openai-responses';
+  const parsed = parseOpenAiReasoningControl(efforts, defaultEffort, protocolKind);
+  if (preferredProtocol !== 'AnthropicMessages' || parsed.kind !== 'levels' || parsed.wireProfile.kind === 'none') {
+    return parsed;
+  }
+  const anthropicLevels = parsed.levels.filter(
+    (level): level is Exclude<NamedReasoningLevel, 'minimal'> => level !== 'minimal',
+  );
+  if (anthropicLevels.length === 0) return parsed;
+  const wireLevels = Object.fromEntries(anthropicLevels.map((level) => [level, level]));
+  const rawOn = 'on' in parsed.wireProfile ? parsed.wireProfile.on : anthropicLevels[0];
+  const on = rawOn === 'minimal' ? anthropicLevels[0] : rawOn;
+  const defaultSelection = parsed.defaultSelection === 'minimal' ? anthropicLevels[0] : parsed.defaultSelection;
+  return {
+    ...parsed,
+    levels: anthropicLevels,
+    defaultSelection,
+    wireProfile: {
+      kind: 'anthropic',
+      on,
+      levels: wireLevels,
+      onMode: 'adaptive',
+      ...(parsed.supportsOff ? { offMode: 'disabled' as const } : {}),
+    },
+  };
 }
 
 function copilotRouteOptions(endpoints: readonly string[], apiBaseUrl: string): ModelRouteOption[] {
@@ -212,15 +247,11 @@ export function parseCopilotModelCatalog(
     const label = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : id;
     const routeOptions = copilotRouteOptions(supportedEndpoints, apiBaseUrl);
     const preferredProtocol = routeOptions[0]?.route.protocol;
-    const reasoning =
-      Array.isArray(entry.supported_reasoning_efforts) &&
-      (preferredProtocol === 'OpenAIResponses' || preferredProtocol === 'OpenAICompatibleChatCompletions')
-        ? parseOpenAiReasoningControl(
-            entry.supported_reasoning_efforts,
-            entry.default_reasoning_effort,
-            preferredProtocol === 'OpenAIResponses' ? 'openai-responses' : 'openai-compatible',
-          )
-        : undefined;
+    const reasoning = parseCopilotReasoningControl(
+      entry.supported_reasoning_efforts,
+      entry.default_reasoning_effort,
+      preferredProtocol,
+    );
     const supports = record(capabilities.supports);
     const toolCalling = explicitCapability(supports.tool_calls);
     const visionInput = explicitCapability(supports.vision);

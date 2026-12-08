@@ -373,6 +373,8 @@ export const zhChat = {
   'chat.planReviewDeliverable.visual_report': '视觉报告',
   'chat.handoffSuggestionTitle': '继续',
   'chat.approvedPlanReady': '已批准的计划可以继续执行。',
+  'chat.approvedPlanActive': '当前已批准计划：{title}',
+  'chat.closeApprovedPlan': '关闭计划',
   'chat.subagentComplete': '已完成',
   'chat.subagentQueued': '排队中',
   'chat.subagentWaiting': '等待中',

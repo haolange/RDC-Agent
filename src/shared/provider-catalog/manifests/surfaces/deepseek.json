@@ -463,68 +463,6 @@
         }
       },
       "factSourceId": "provider-docs:deepseek:2026-09-10"
-    },
-    {
-      "modelId": "deepseek-v4-pro",
-      "protocol": "OpenAICompatibleChatCompletions",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": true,
-            "levels": [
-              "low",
-              "high",
-              "max"
-            ],
-            "defaultSelection": "high",
-            "defaultState": "known",
-            "wireProfile": {
-              "kind": "openai-compatible",
-              "on": "high",
-              "levels": {
-                "low": "low",
-                "high": "high",
-                "max": "max"
-              },
-              "onMode": "thinking-enabled",
-              "offMode": "thinking-disabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "provider-docs:deepseek:2026-09-22"
-    },
-    {
-      "modelId": "deepseek-v4-pro",
-      "protocol": "AnthropicMessages",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": true,
-            "levels": [
-              "low",
-              "high",
-              "max"
-            ],
-            "defaultSelection": "high",
-            "defaultState": "known",
-            "wireProfile": {
-              "kind": "anthropic",
-              "on": "high",
-              "levels": {
-                "low": "low",
-                "high": "high",
-                "max": "max"
-              },
-              "onMode": "enabled",
-              "offMode": "disabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "provider-docs:deepseek:2026-09-22"
     }
   ],
   "recommendedModels": [

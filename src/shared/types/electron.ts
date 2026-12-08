@@ -558,6 +558,7 @@ export interface ElectronAPI {
       label: string,
       expectedPlanHash?: string,
     ) => Promise<{ session: SessionRecordSnapshot; suggestion: PlanReviewHandoffSuggestion }>;
+    closeApprovedPlan: (id: string) => Promise<{ closed: boolean; planReview: PlanReviewProjection }>;
   };
 
   runtime: {

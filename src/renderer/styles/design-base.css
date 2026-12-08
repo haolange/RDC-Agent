@@ -1,11 +1,6 @@
 /** Shared scrollbar and selection rules. */
 
-/* Scrollbar styling */
-.scrollbar-thin {
-  scrollbar-width: thin;
-  scrollbar-color: var(--token-border-strong) transparent;
-}
-
+/* Scrollbar styling — unified WebKit engine so Chromium does not fall back to OS scrollbars */
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -16,12 +11,12 @@
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: var(--token-border-strong);
+  background: var(--token-border-default);
   border-radius: var(--radius-full);
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: var(--token-text-disabled);
+  background: var(--token-border-strong);
 }
 
 /* Selection */

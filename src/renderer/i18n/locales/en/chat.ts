@@ -384,6 +384,8 @@ export const enChat = {
   'chat.planReviewDeliverable.visual_report': 'a visual report',
   'chat.handoffSuggestionTitle': 'Continue',
   'chat.approvedPlanReady': 'An approved plan is ready to continue.',
+  'chat.approvedPlanActive': 'Active approved plan: {title}',
+  'chat.closeApprovedPlan': 'Close plan',
   'chat.subagentComplete': 'Completed',
   'chat.subagentQueued': 'Queued',
   'chat.subagentWaiting': 'Waiting',

@@ -163,7 +163,7 @@
   "models": [
     {
       "modelId": "k3.1-pro",
-      "label": "k3.1-pro",
+      "label": "Kimi K3.1 Pro",
       "aliases": [],
       "availability": "unknown",
       "contextTiers": [
@@ -342,7 +342,7 @@
     },
     {
       "modelId": "k3.1-pro-highspeed",
-      "label": "k3.1-pro-highspeed",
+      "label": "Kimi K3.1 Pro HighSpeed",
       "aliases": [],
       "availability": "unknown",
       "contextTiers": [

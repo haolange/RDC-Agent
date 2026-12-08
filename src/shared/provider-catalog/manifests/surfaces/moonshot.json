@@ -159,7 +159,7 @@
   "models": [
     {
       "modelId": "kimi-k3.1-pro",
-      "label": "kimi-k3.1-pro",
+      "label": "Kimi K3.1 Pro",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -272,7 +272,7 @@
     },
     {
       "modelId": "kimi-k3.1-pro-highspeed",
-      "label": "kimi-k3.1-pro-highspeed",
+      "label": "Kimi K3.1 Pro HighSpeed",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -498,71 +498,7 @@
       }
     }
   ],
-  "protocolOverrides": [
-    {
-      "modelId": "kimi-k2.7-code",
-      "protocol": "OpenAICompatibleChatCompletions",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "always-on",
-            "supportsOff": false,
-            "levels": [],
-            "defaultSelection": "on",
-            "lockedSelection": "on",
-            "wireProfile": {
-              "kind": "openai-compatible",
-              "on": "high",
-              "onMode": "thinking-enabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:moonshot:0"
-    },
-    {
-      "modelId": "kimi-k2.7-code-highspeed",
-      "protocol": "OpenAICompatibleChatCompletions",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "always-on",
-            "supportsOff": false,
-            "levels": [],
-            "defaultSelection": "on",
-            "lockedSelection": "on",
-            "wireProfile": {
-              "kind": "openai-compatible",
-              "on": "high",
-              "onMode": "thinking-enabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:moonshot:0"
-    },
-    {
-      "modelId": "kimi-k2.6",
-      "protocol": "OpenAICompatibleChatCompletions",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "toggle",
-            "supportsOff": true,
-            "levels": [],
-            "defaultSelection": "on",
-            "wireProfile": {
-              "kind": "openai-compatible",
-              "on": "high",
-              "onMode": "thinking-enabled",
-              "offMode": "thinking-disabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:moonshot:0"
-    }
-  ],
+  "protocolOverrides": [],
   "recommendedModels": [
     "kimi-k3.1-pro",
     "kimi-k3.1-pro-highspeed",

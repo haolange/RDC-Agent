@@ -2,7 +2,7 @@
   position: absolute;
   left: 0;
   bottom: calc(100% + var(--space-2));
-  z-index: var(--z-dropdown);
+  z-index: var(--z-floating);
   width: min(calc(var(--space-10) * 7), calc(100vw - var(--space-6)));
   display: flex;
   flex-direction: column;
@@ -12,6 +12,7 @@
   border-radius: var(--radius-xl);
   background: var(--token-bg-overlay);
   box-shadow: var(--token-shadow-popover);
+  animation: popover-in var(--motion-overlay);
 }
 
 .composer-agent-menu-item {
@@ -88,52 +89,6 @@
   border-radius: var(--radius-full);
   background: var(--token-status-success);
   animation: composer-agent-running-pulse 1.8s ease-in-out infinite;
-}
-
-.composer-agent-menu-item-tooltip {
-  position: absolute;
-  left: calc(100% + var(--space-2));
-  top: 50%;
-  z-index: var(--z-tooltip);
-  width: min(calc(var(--space-10) * 7.5), 42vw);
-  padding: var(--space-3);
-  border: 1px solid var(--token-border-default);
-  border-radius: var(--radius-md);
-  background: var(--token-bg-overlay);
-  box-shadow: var(--token-shadow-popover);
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(var(--space-2), -50%);
-  visibility: hidden;
-  white-space: normal;
-  transition: none;
-}
-
-.composer-agent-menu-item-tooltip::before {
-  content: '';
-  position: absolute;
-  left: calc(var(--space-2) * -1);
-  top: 50%;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-left: 1px solid var(--token-border-default);
-  border-bottom: 1px solid var(--token-border-default);
-  background: var(--token-bg-overlay);
-  transform: translateY(-50%) rotate(45deg);
-}
-
-.composer-agent-menu-item:hover:not(:disabled) .composer-agent-menu-item-tooltip,
-.composer-agent-menu-item:focus-visible .composer-agent-menu-item-tooltip {
-  opacity: 1;
-  transform: translate(0, -50%);
-  visibility: visible;
-  transition:
-    opacity var(--transition-base) 0.5s,
-    transform var(--transition-base) 0.5s,
-    visibility 0s 0.5s;
 }
 
 .composer-agent-menu-item-check {

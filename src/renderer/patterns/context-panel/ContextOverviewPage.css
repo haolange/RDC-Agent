@@ -122,12 +122,20 @@
   z-index: var(--z-local-1);
 }
 
-/* Run figures wait behind the shared Disclosure, which draws trigger and chevron; a rule sets it off the list. */
+.context-panel.ui-reading-sheet:not(.is-expanded) {
+  height: var(--reading-height);
+}
+
+/* Breakdown categories wait behind the shared Disclosure; a rule separates them cleanly from the run stat cards. */
 .context-breakdown-disclosure {
   padding-top: var(--space-3);
   border-top: 1px solid var(--token-border-subtle);
 }
 
 .context-breakdown-details-toggle {
-  font-weight: var(--font-normal);
+  margin-inline-start: 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--type-body-line);
 }

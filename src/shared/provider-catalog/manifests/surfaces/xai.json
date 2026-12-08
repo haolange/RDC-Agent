@@ -152,7 +152,7 @@
   "models": [
     {
       "modelId": "grok-4.7",
-      "label": "grok-4.7",
+      "label": "Grok 4.7",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -250,7 +250,7 @@
     },
     {
       "modelId": "grok-4.6",
-      "label": "grok-4.6",
+      "label": "Grok 4.6",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -331,7 +331,7 @@
     },
     {
       "modelId": "grok-4.5",
-      "label": "grok-4.5",
+      "label": "Grok 4.5",
       "aliases": [
         "grok-4.5-latest",
         "grok-build-latest"
@@ -417,7 +417,7 @@
     },
     {
       "modelId": "grok-4.3",
-      "label": "grok-4.3",
+      "label": "Grok 4.3",
       "aliases": [
         "grok-4.3-latest"
       ],
@@ -458,8 +458,8 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "selectable",
-          "defaultValue": false,
+          "state": "fixed",
+          "fixedValue": true,
           "tierId": "default",
           "entitlement": "granted"
         },
@@ -621,26 +621,12 @@
           "defaultValue": false
         },
         "reasoning": {
-          "kind": "levels",
+          "kind": "none",
           "supportsOff": false,
-          "levels": [
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ],
-          "defaultSelection": "high",
+          "levels": [],
+          "defaultSelection": "off",
           "wireProfile": {
-            "kind": "openai-responses",
-            "on": "high",
-            "levels": {
-              "minimal": "minimal",
-              "low": "low",
-              "medium": "medium",
-              "high": "high",
-              "xhigh": "xhigh",
-              "max": "max"
-            }
+            "kind": "none"
           }
         }
       },

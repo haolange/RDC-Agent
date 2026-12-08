@@ -308,6 +308,40 @@ describe('buildWorkProcessPresentation', () => {
     );
   });
 
+  it('strips internal framing tags and source hashes from compaction summary details', () => {
+    const presentation = buildWorkProcessPresentation(
+      {
+        status: 'complete',
+        updatedAt: now + 20,
+        blocks: [
+          {
+            id: 'compact-clean',
+            kind: 'compaction',
+            title: 'Context compacted',
+            summary: '[Derived context; not a user request]\nObjective: Inspect shader pass',
+            compactionStats: {
+              provenance: 'auto',
+              sourceUri: 'session://compaction/compact-1.md',
+              sourceHash: 'deadbeef01234567',
+              messagesBefore: 12,
+              messagesAfter: 3,
+            },
+            status: 'complete',
+            toolCalls: [],
+            startedAt: now,
+            completedAt: now + 69_000,
+          },
+        ],
+      },
+      t,
+    );
+    expect(presentation.rows).toHaveLength(1);
+    const row = presentation.rows[0] as Extract<(typeof presentation.rows)[number], { type: 'summary' }>;
+    expect(row.detailLines[0]).toBe('Objective: Inspect shader pass');
+    expect(row.detailLines.join('\n')).not.toContain('Derived context');
+    expect(row.detailLines.join('\n')).not.toContain('sha256:');
+  });
+
   it('uses authoritative task event rows instead of duplicating task tool receipts', () => {
     const presentation = buildWorkProcessPresentation(
       {

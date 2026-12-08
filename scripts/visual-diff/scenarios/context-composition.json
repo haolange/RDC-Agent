@@ -28,6 +28,15 @@
   }
  ],
  "settleMs": 1200,
+ "respond": [
+  {
+   "channel": "settings:get",
+   "call": 1,
+   "patch": {
+    "/appearance/contextBreakdownExpanded": true
+   }
+  }
+ ],
  "responses": {
   "settings:get": [
    {

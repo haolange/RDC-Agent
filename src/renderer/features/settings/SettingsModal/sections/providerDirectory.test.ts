@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import presentation from '@shared/provider-catalog/manifests/presentation.json';
 import { translate } from '../../../../i18n/messages';
 import { PROVIDER_BRAND_ICONS } from '../../../../ui/icons/providerBrandIcons';
-import { directoryGroups, providerBrand } from './providerDirectoryModel';
+import { providerBrand } from '../../../../lib/providerBrand';
+import { directoryGroups } from './providerDirectoryModel';
 import { providerIdentityDetail } from './providerCardModel';
 import type { LlmProviderEntry } from '@shared/types/settings';
 

@@ -47,8 +47,7 @@ export async function exchangeOpenRouterCode(flow: OAuthFlowState, code: string)
     accountId: exchange.userId ?? `openrouter-${randomUUID()}`,
     authorizationMode: 'browser',
     redirectUri: flow.redirectUri,
-    accountLabel: exchange.userId ? `OpenRouter ${exchange.userId}` : 'OpenRouter Account',
-    planLabel: 'OAuth PKCE',
+    ...(exchange.userId ? { accountLabel: exchange.userId } : {}),
   };
 }
 

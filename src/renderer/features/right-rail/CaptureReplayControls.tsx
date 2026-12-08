@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
-import { Button } from '../../ui/Button';
+import { IconButton } from '../../ui/IconButton';
 import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
+import { Slider } from '../../ui/Slider';
 import { Chevron } from '../../ui/Chevron';
 import { InlineError } from '../../ui/InlineError';
 import { errorDetail } from '../../lib/errorDetail';
@@ -77,7 +78,7 @@ export function CaptureReplayControls({
 
   return (
     <div
-      className="capture-replay-content"
+      className="capture-replay-content capture-replay-deck"
       role="group"
       aria-label={t('control.replay.controls')}
       aria-disabled={disabled}
@@ -93,28 +94,29 @@ export function CaptureReplayControls({
             onChange={(textureId) => state?.appliedEventId != null && select(state.appliedEventId, true, { textureId })}
           />
         ) : (
-          <span>
+          <span className="capture-image-target-label">
             {targets[0]
               ? targetLabel(targets[0])
               : t(state?.isFinalOutput ? 'control.replay.final' : 'control.replay.event')}
           </span>
         )}
         {(applying || imagePending) && state?.appliedEventId != null && (
-          <span>{t('control.replay.appliedEvent', { id: state.appliedEventId })}</span>
+          <span className="capture-image-applied-eid">
+            {t('control.replay.appliedEvent', { id: state.appliedEventId })}
+          </span>
         )}
       </div>
       <div className="capture-event-controls">
-        <Button
-          variant="ghost"
+        <IconButton
           size="sm"
-          aria-label={t('control.replay.previous')}
+          label={t('control.replay.previous')}
           disabled={disabled || position === 0}
           onClick={() => select(events[position - 1].eventId, true)}
         >
           <Chevron direction="left" />
-        </Button>
+        </IconButton>
         <label className="capture-event-input">
-          {t('control.replay.eventLabel')}{' '}
+          <span>{t('control.replay.eventLabel')}</span>
           <Input
             inputSize="sm"
             aria-label={t('control.replay.eventId')}
@@ -133,26 +135,24 @@ export function CaptureReplayControls({
             }}
           />
         </label>
-        <Button
-          variant="ghost"
+        <IconButton
           size="sm"
-          aria-label={t('control.replay.next')}
+          label={t('control.replay.next')}
           disabled={disabled || !events.length || position >= events.length - 1}
           onClick={() => select(events[position + 1].eventId, true)}
         >
           <Chevron />
-        </Button>
+        </IconButton>
       </div>
-      <input
+      <Slider
         className="capture-event-slider"
-        type="range"
         min={0}
         max={Math.max(0, events.length - 1)}
         value={position}
         disabled={disabled || events.length < 2}
         aria-label={t('control.replay.eventSlider')}
         aria-valuetext={eventId != null ? t('control.replay.eventNumber', { id: eventId }) : t('control.replay.event')}
-        onChange={(event) => select(events[Number(event.target.value)].eventId)}
+        onValueChange={(nextIndex) => select(events[nextIndex].eventId)}
         onPointerUp={() => queue.flush()}
         onKeyUp={(event) => {
           if (
@@ -169,9 +169,9 @@ export function CaptureReplayControls({
         </div>
       ) : null}
       {state?.contextId && state.devicePresentation.status === 'unsupported' ? (
-        <small>{t('control.replay.remoteUnsupported')}</small>
+        <span className="capture-replay-device-note">{t('control.replay.remoteUnsupported')}</span>
       ) : state?.contextId && state.devicePresentation.status === 'unavailable' ? (
-        <small>{t('control.replay.remoteUnavailable')}</small>
+        <span className="capture-replay-device-note">{t('control.replay.remoteUnavailable')}</span>
       ) : null}
     </div>
   );

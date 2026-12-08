@@ -292,7 +292,7 @@
 .work-process-shell-command {
   margin-bottom: var(--space-1);
   color: var(--token-text-secondary);
-  background: color-mix(in srgb, var(--token-surface-raised) 70%, transparent);
+  background: color-mix(in srgb, var(--token-surface-raised-solid) 70%, transparent);
   max-height: none;
 }
 

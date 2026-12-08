@@ -27,6 +27,9 @@ export const zhComposer = {
   'composer.effort.reasoningUnavailable': '{level}（不可用）',
   'composer.effort.reasoningUnavailableHint':
     '此模型不支持该智能体的推理档位，或支持情况尚未确认。请选择受支持的档位，或修改智能体设置。',
+  'composer.effort.reasoningUnverifiedHint': '该模型未声明可调节的思考档位，将按供应商默认处理。',
+  'composer.effort.reasoningFixedHint': '该模型使用固定的思考档位。',
+  'composer.effort.reasoningNoLevelsHint': '该模型不支持调节思考档位。',
   'composer.effort.capabilityRefreshing': '正在刷新模型能力…',
   'composer.effort.capabilityUnconfigured': '未配置模型',
   'composer.effort.capabilityUnavailable': '模型能力不可用',

@@ -221,4 +221,39 @@ describe('Copilot account catalog parser', () => {
       }),
     ]);
   });
+
+  it('parses supported_reasoning_efforts for /v1/messages Copilot models into Anthropic controls', () => {
+    const catalog = parseCopilotModelCatalog({
+      data: [
+        {
+          id: 'claude-sonnet-5.5',
+          name: 'Claude Sonnet 5.5',
+          model_picker_enabled: true,
+          supported_endpoints: ['/v1/messages', '/chat/completions'],
+          supported_reasoning_efforts: ['low', 'medium', 'high', 'max'],
+          default_reasoning_effort: 'high',
+          capabilities: { type: 'chat', supports: { tool_calls: true, vision: true } },
+        },
+      ],
+    });
+
+    expect(catalog.contributions).toEqual([
+      expect.objectContaining({
+        modelId: 'claude-sonnet-5.5',
+        preferredRouteOptionId: 'AnthropicMessages',
+        controls: {
+          reasoning: expect.objectContaining({
+            kind: 'levels',
+            levels: ['low', 'medium', 'high', 'max'],
+            defaultSelection: 'high',
+            wireProfile: expect.objectContaining({
+              kind: 'anthropic',
+              on: 'high',
+              onMode: 'adaptive',
+            }),
+          }),
+        },
+      }),
+    ]);
+  });
 });

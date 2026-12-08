@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Button } from '../../../../ui/Button';
 import { EmptyState } from '../../../../ui/EmptyState';
 import { Chevron } from '../../../../ui/Chevron';
-import { Panel } from '../../../../ui/Panel';
 import { useI18n } from '../../../../i18n';
 import { TYPE_LABEL_KEYS } from '../knowledgeCenterLabels';
 import { KnowledgeCardDocument } from '../parts/KnowledgeCardDocument';
@@ -53,7 +52,7 @@ export function DetailColumn({
   const facts = card ? headlineFacts(card, card.type ? t(TYPE_LABEL_KEYS[card.type]) : null) : [];
 
   return (
-    <Panel className="knowledge-center-content" data-testid="knowledge-center-detail-column">
+    <section className="knowledge-center-content" data-testid="knowledge-center-detail-column">
       {/* The modal title bar owns the product title and close; this header only identifies the selected card. */}
       {card || state.narrow ? (
         <div className="knowledge-center-header">
@@ -158,6 +157,6 @@ export function DetailColumn({
           candidateError={candidateError}
         />
       ) : null}
-    </Panel>
+    </section>
   );
 }

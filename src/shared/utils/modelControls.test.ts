@@ -319,3 +319,19 @@ it('uses the normal input budget consistently with context tier selection', () =
   expect(result.controls.maxContextMode).toBe(true);
   expect(result.error).toBeUndefined();
 });
+
+it('falls back to canonical off when controls.reasoning.defaultSelection is missing at runtime', () => {
+  const missingDefault = model({
+    controls: {
+      ...model().controls,
+      reasoning: {
+        kind: 'unknown',
+        supportsOff: false,
+        levels: [],
+        wireProfile: { kind: 'none' },
+      } as unknown as EffectiveModel['controls']['reasoning'],
+    },
+  });
+  const result = resolveModelControls(missingDefault, {});
+  expect(result.controls.reasoningLevel).toBe('off');
+});

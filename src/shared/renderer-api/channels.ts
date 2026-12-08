@@ -188,6 +188,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'session:setModelOverride': 'mutation',
   'session:setAgentId': 'mutation',
   'session:applyDeclaredHandoff': 'mutation',
+  'session:closeApprovedPlan': 'mutation',
 
   'runtimeLog:list': 'read',
   'runtime:getPermissionState': 'read',

@@ -285,6 +285,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       preparedTurn: input.preparedTurn,
       allowInformationalReply: input.userMessage.planReference?.intent !== 'execute',
       reviewUserMessages: reviewUserMessages(input),
+      verifyUserOverrideMessage: (userMessageId) => resolveVerifiedUserOverrideMessage(input, userMessageId),
       userContent: userInput.content,
       visibleTurnIds: prepared.visibleTurnIds,
       activeBranchId: this.assistantMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID,
@@ -583,7 +584,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       completedAt: this.assistantMessage.updatedAt ?? nowMs(),
       ...(terminalStatus === 'complete' &&
       capturedContext.status === 'complete' &&
-      deliversApprovedGoal(this.terminalContext?.completionDeclaration?.disposition) &&
+      deliversApprovedGoal(this.terminalContext?.completionDeclaration) &&
       approvedExecution
         ? {
             approvedExecutionCompletion: {
@@ -788,6 +789,20 @@ function reviewUserMessages(input: CompleteProfileTurnInput): string[] {
     .map((message) => message.content);
 }
 
+function resolveVerifiedUserOverrideMessage(input: CompleteProfileTurnInput, userMessageId: string): string | null {
+  const sessionId = input.context.session?.sessionId;
+  if (input.userMessage.id === userMessageId && input.userMessage.role === 'user') {
+    return input.userMessage.content;
+  }
+  const visible = new Set(input.preparedPrompt.visibleTurnIds);
+  const history = sessionId ? conversationHistoryStore.readConversationHistory(sessionId) : [];
+  const matched = history.find(
+    (message) =>
+      message.id === userMessageId && message.role === 'user' && (visible.size === 0 || visible.has(message.turnId)),
+  );
+  return matched ? matched.content : null;
+}
+
 function outputSummary(llmDiagnostic: ConversationMessageDiagnostic | null, approvedPlanExit: boolean): string {
   if (!llmDiagnostic) return approvedPlanExit ? 'Plan approved; declared handoff ready.' : 'Final answer generated.';
   switch (llmDiagnostic.code) {
@@ -829,7 +844,17 @@ export async function completeProfileTurn(
   }
 }
 
-/** Dispositions that close an approved execution; a blocked turn leaves the plan open to continue. */
-function deliversApprovedGoal(disposition: string | undefined): boolean {
-  return disposition === 'completed' || disposition === 'partial';
+/** Dispositions that close an approved execution; blocked closes only with a host-verified user override. */
+function deliversApprovedGoal(
+  declaration?: {
+    disposition?: string;
+    userOverride?: { verifiedUserMessage?: string };
+  } | null,
+): boolean {
+  const disposition = declaration?.disposition;
+  return (
+    disposition === 'completed' ||
+    disposition === 'partial' ||
+    (disposition === 'blocked' && Boolean(declaration?.userOverride?.verifiedUserMessage))
+  );
 }

@@ -52,6 +52,13 @@ export function toComposerPickerOption(
   model: EffectiveModel,
 ): ComposerModelPickerOption {
   const window = resolvePickerContextWindow(model);
+  const resolvedFast = model.resolvedControls?.fast;
+  const fastControl = model.controls.fast;
+  const hasFastMode = resolvedFast
+    ? (resolvedFast.state === 'selectable' && !resolvedFast.disabled) ||
+      (resolvedFast.state === 'fixed' && resolvedFast.value)
+    : (fastControl.state === 'selectable' && fastControl.entitlement !== 'denied') ||
+      (fastControl.state === 'fixed' && fastControl.fixedValue);
   return {
     providerId,
     providerLabel,
@@ -62,9 +69,7 @@ export function toComposerPickerOption(
     contextWindowLabel: window.label,
     hasReasoning: hasPickerReasoning(model),
     hasVisionInput: model.visionInput.state === 'supported',
-    hasFastMode:
-      model.controls.fast.state === 'selectable' ||
-      (model.controls.fast.state === 'fixed' && model.controls.fast.fixedValue === true),
+    hasFastMode,
   };
 }
 

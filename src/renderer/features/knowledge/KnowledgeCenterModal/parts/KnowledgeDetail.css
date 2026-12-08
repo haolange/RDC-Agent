@@ -43,8 +43,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
-  margin: 0 0 var(--space-6);
-  padding-bottom: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--token-border-subtle);
 }
 
@@ -237,11 +237,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Before and after are the hero of a case: large, side by side, captioned underneath. */
+/* Before and after are the hero of a case: compact side-by-side strip so chapters stay above the fold. */
 .knowledge-card-images {
   display: grid;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 .knowledge-card-images-pair {
   display: grid;
@@ -293,8 +293,9 @@
 }
 .knowledge-card-image-frame img {
   display: block;
-  width: 100%;
-  max-height: 58dvh;
+  width: auto;
+  max-width: 100%;
+  max-height: min(30vh, 260px);
   object-fit: contain;
 }
 

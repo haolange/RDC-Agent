@@ -214,7 +214,6 @@ export function ContextPanel({
       fallbackFocusRef={fallbackFocusRef}
       className="context-breakdown context-panel"
       dataTestId="context-breakdown"
-      animateHeight
       actions={actions}
       status={
         onOverview && detailsSaveError !== undefined ? (

@@ -7,7 +7,7 @@ import { SearchField } from '../../../../ui/SearchField';
 import { Select } from '../../../../ui/Select';
 import { getProviderCategoryTranslation } from '../utils';
 import { useI18n } from '../../../../i18n';
-import { ProviderMark } from './ProviderMark';
+import { ProviderMark } from '../../../../patterns/ProviderMark';
 import { directoryCategory, directoryGroups, isSuggestedProvider } from './providerDirectoryModel';
 import { connectHintKey, isProviderActionBlocked } from './providerCardModel';
 import type { ProviderCatalogCategory } from '../types';

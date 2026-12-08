@@ -6,17 +6,11 @@ import { MarkdownSourcesRow } from '../../patterns/Markdown/MarkdownSourcesRow';
 import { InlineError } from '../../ui/InlineError';
 import { useConversationStore } from '../../stores/conversationStore';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
-import { useCurrentSessionView } from '../../stores/sessionRecordStore';
 import { useI18n } from '../../i18n';
-import { useComposerEffectiveModel } from '../../hooks/useComposerEffectiveModel';
-import { useComposerAgentId } from '../../hooks/useComposerAgentId';
-import { errorDetail } from '../../lib/errorDetail';
 import { formatClockTime } from '../../lib/formatTime';
-import { useModelDisplayLabel } from '../../hooks/useModelDisplayLabel';
 import { WorkProcess } from './WorkProcess';
 import { MessageActions } from './MessageActions';
-import { UserMessageEditForm } from './UserMessageEditForm';
-import { useUserMessageRewrite } from './useUserMessageRewrite';
+import { UserBubbleEditor } from './UserBubbleEditor';
 import { MessageAttachments } from './MessageAttachments';
 import { HandoffSuggestionRow } from './HandoffSuggestionRow';
 import { SystemMessage } from './SystemMessage';
@@ -78,59 +72,18 @@ const MessageMetaBar: React.FC<{
 };
 
 const UserBubble: React.FC<{ message: ConversationMessage }> = ({ message }) => {
-  const { t, language } = useI18n();
+  const { language } = useI18n();
   const time = formatClockTime(language, message.createdAt);
   const composerMarkdown = useAppSettingsStore((state) => state.settings.appearance.composerMarkdown);
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(message.content);
-  const [editError, setEditError] = useState('');
-  const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
-  const rewriteMessage = useUserMessageRewrite(message);
-  const selectedAgentId = useComposerAgentId();
-  const agentDefinitions = useAppSettingsStore((state) => state.settings.agents.definitions);
-  const selectedAgent = agentDefinitions.find((agent) => agent.id === selectedAgentId);
-  const currentSession = useCurrentSessionView();
-  const { effective } = useComposerEffectiveModel(selectedAgentId, currentSession);
-  const modelLabel = useModelDisplayLabel(effective?.providerId, effective?.modelId);
-  const executionPreview = t('chat.rewriteWillUse', {
-    agent: selectedAgent?.name ?? selectedAgentId,
-    model: modelLabel ?? t('chat.rewriteModelUnknown'),
-  });
+  const [editState, setEditState] = useState<{ draft: string; error: string } | null>(null);
 
-  const beginEdit = () => {
-    setDraft(message.content);
-    setEditError('');
-    setIsEditing(true);
-  };
-
-  const cancelEdit = () => {
-    setDraft(message.content);
-    setEditError('');
-    setIsEditing(false);
-  };
-
-  const submitEdit = async () => {
-    const nextContent = draft.trim();
-    if (!nextContent || isSubmittingEdit) return;
-    setIsSubmittingEdit(true);
-    setEditError('');
-    // Close the editor immediately; optimistic rewrite snapshot drives the UI.
-    setIsEditing(false);
-
-    try {
-      await rewriteMessage(nextContent);
-    } catch (error) {
-      setDraft(nextContent);
-      setIsEditing(true);
-      setEditError(errorDetail(error));
-    } finally {
-      setIsSubmittingEdit(false);
-    }
-  };
+  const beginEdit = () => setEditState({ draft: message.content, error: '' });
+  const cancelEdit = () => setEditState(null);
+  const handleEditError = (draft: string, error: string) => setEditState({ draft, error });
 
   return (
     <article
-      className={`conversation-message conversation-message-user ${isEditing ? 'conversation-message-editing' : ''}`}
+      className={`conversation-message conversation-message-user ${editState ? 'conversation-message-editing' : ''}`}
       data-testid="message-bubble-user"
       data-message-id={message.id}
     >
@@ -139,15 +92,13 @@ const UserBubble: React.FC<{ message: ConversationMessage }> = ({ message }) => 
           {message.attachments && message.attachments.length > 0 ? (
             <MessageAttachments attachments={message.attachments} />
           ) : null}
-          {isEditing ? (
-            <UserMessageEditForm
-              value={draft}
-              error={editError}
-              submitting={isSubmittingEdit}
-              executionPreview={executionPreview}
-              onChange={setDraft}
+          {editState ? (
+            <UserBubbleEditor
+              message={message}
+              initialDraft={editState.draft}
+              initialError={editState.error}
               onCancel={cancelEdit}
-              onSubmit={() => void submitEdit()}
+              onError={handleEditError}
             />
           ) : (
             <>

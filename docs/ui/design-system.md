@@ -367,7 +367,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 ## 轻量选择控件
 
 - **多选**用 `CheckPill`（勾选 + 文字，`role="checkbox"`，`aria-checked`，`is-selected`）或列表里的 `Checkbox`。两者共用空心方框 + 字色勾（`--checkbox-*`）。禁止 accent 实心方砖，禁止为多选画大方框卡片。`Switch` 是唯一胶囊，开态才灌 accent。
-- **单选**用 `Tabs` 的 `variant="segmented"`（`role="tablist"` / `radiogroup`），用于主题模式、字号、导入输入方式、导出范围与格式，以及「用户 / 项目」这类视角切换：下沉的轨道里一个凸起滑块滑到选中项。
+- **单选**用 `ui/RadioGroup`（明确单选组，`role="radiogroup"` / `radio`）或 `Tabs` 的 `variant="segmented"`（`role="tablist"`），前者用于导出范围与配置单选，后者用于主题模式、字号、「用户 / 项目」等视角切换；连续数值范围使用 `ui/Slider`（外观缩放、Capture 事件滑杆）替换原生 `<input type="range">` 与 `<input type="radio">`。
   - 页面导航用默认 `underline`：细分隔线上一条强调色指示条滑动。
   - 默认按内容宽度布局；同组需要统一铺满时显式使用 `fullWidth`。
   - Tab 可带图标与计数；下划线标签悬停只把文字提亮，不铺底色，指示条始终在最上层。
@@ -406,10 +406,10 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 
 | 产品面 | 组合 |
 |--------|------|
-| Settings 八 section | `SectionHeader` + `Panel` + `ListRow` + `Input` / `Select` / `Switch` + `Button` |
-| 任务子弹窗（导入 / 导出 / 编辑 / 确认） | `TaskDialog`（`title` / `body` / `footer` + `size`），危险确认用 `ConfirmationDialog`，未保存离开用 `UnsavedChangesDialog` |
+| Settings 八 section | `SectionHeader` + `ListRow` + `Input` / `Select` / `Slider` / `Switch` + `Button` |
+| 任务子弹窗（导入 / 导出 / 编辑 / 确认） | `TaskDialog`（`title` / `body` / `footer` + `size`），单选用 `RadioGroup`，危险确认用 `ConfirmationDialog`，未保存离开用 `UnsavedChangesDialog` |
 | Settings / Composer / Sidebar 弹层 | `Popover` 或 `Menu`（锚定、viewport clamp、Escape 焦点返回） |
-| Knowledge 三列 | `Panel` + `ListRow` + `SearchField` + `Pill` + `EmptyState` + `Tabs` |
+| Knowledge 三列 | `ListRow` + `SearchField` + `Pill` + `EmptyState` + `Tabs` |
 | Composer 底栏 | `Pill` + `Popover` / `Menu`；控件高 `--control-height-sm`（28） |
 | Right Rail 标签卡 / Sidebar | `SectionHeader` + `ListRow` + `EmptyState` |
 | 表单校验 | `InlineError`，不用 toast 代替字段错误 |
@@ -600,7 +600,7 @@ Case 阅读层按内容安排主次：预期 / 实际使用并列对照，短属
   - 中文模板里插入的值与汉字相邻时自动补一个空格（「编辑钩子」「编辑 MCP」），模板本身不再为英文值预留空格。
 - 已配置服务以品牌、名称、连接方式与状态呈现；管理进入连接面板，退出或断开在该服务的更多菜单。
   - 添加目录先列推荐服务，搜索覆盖完整目录，同品牌的账号、区域和 API 保持各自的连接入口。
-  - 品牌标记从随应用分发的图形读取，缺少标记时使用连接类别图标。
+  - 品牌标记通过共享 `src/renderer/patterns/ProviderMark.tsx` 从随应用分发的图形读取，缺少标记时使用连接类别图标（不再保留重复的 `settings/.../ProviderMark` 副本）。
   - 服务面板正文按凭据、模型与能力检查排列。
   - 连接状态以短文本放在底部检查和保存动作旁。
   - 对象诊断与账号授权诊断合入标题栏的更多菜单。

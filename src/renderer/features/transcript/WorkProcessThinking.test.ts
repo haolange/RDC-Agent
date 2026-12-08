@@ -104,19 +104,21 @@ describe('public thinking Markdown', () => {
     expect(host.querySelector('[data-active-signal]')).toBeNull();
   });
 
-  it('keeps a rich title and its interactive reference link in the disclosure', async () => {
+  it('keeps a rich title and its interactive reference link in the disclosure once opened', async () => {
     await render(
       '## **Read** [the capture][capture]\n\n[capture]: https://example.com/capture',
       {},
       'thinking-rich-heading',
     );
     expect(host.querySelector('details')).not.toBeNull();
+    expect(host.querySelector('.work-process-thinking-preview')).toBeNull();
+    await toggle();
     expect(host.querySelector('.markdown-body strong')?.textContent).toBe('Read');
     expect(host.querySelector('.markdown-body a')?.getAttribute('href')).toBe('https://example.com/capture');
   });
 
   it('keeps an interactive rich heading with its body inside the disclosure', async () => {
-    await render('## **Read** [the capture](https://example.com/capture)\n\nInspect its output.');
+    await render('## **Read** [the capture](https://example.com/capture)\n\nInspect its output.', {}, 'thinking-body');
     expect(host.querySelector('summary')?.textContent).toBe('Thought for 20ms');
     await toggle();
     expect(host.querySelector('.markdown-body h2 strong')?.textContent).toBe('Read');
@@ -128,9 +130,11 @@ describe('public thinking Markdown', () => {
     { preview: '- **A list item**', bodyNode: 'li', overrides: {} },
     { preview: '```md\n# A literal heading\n```', bodyNode: 'pre', overrides: {} },
     { preview: '# A raw heading', bodyNode: 'h1', overrides: { kind: 'raw', visibility: 'raw-collapsed' } as const },
-  ])('keeps $bodyNode in the ordinary disclosure', async ({ preview, bodyNode, overrides }) => {
+  ])('keeps $bodyNode in the ordinary disclosure lazily until opened', async ({ preview, bodyNode, overrides }) => {
     await render(preview, overrides, `thinking-${bodyNode}`);
     expect(host.querySelector('summary')?.textContent).toBe('Thought for 20ms');
+    expect(host.querySelector('.work-process-thinking-preview')).toBeNull();
+    await toggle();
     expect(host.querySelector(`.markdown-body ${bodyNode}`)).not.toBeNull();
   });
 });

@@ -165,4 +165,125 @@ describe('ConfiguredRuntimeProvider credential operation', () => {
     await expect(stream.result()).rejects.toThrow('not issued for chat');
     expect(get).toHaveBeenCalledWith('embed-lease', 'openai', 'chat');
   });
+
+  it('sends Bearer authorization instead of x-api-key for github-copilot AnthropicMessages and keeps x-api-key for anthropic', async () => {
+    const sseBody = [
+      'data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":0}}}',
+      'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}',
+      'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"OK"}}',
+      'data: {"type":"content_block_stop","index":0}',
+      'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}',
+      'data: {"type":"message_stop"}',
+      '',
+    ].join('\n');
+
+    vi.spyOn(providerRuntimeCredentialService, 'get').mockReturnValue({
+      handle: 'copilot-lease',
+      providerId: 'github-copilot',
+      operation: 'chat',
+      createdAt: 0,
+      provider: {
+        id: 'github-copilot',
+        label: 'GitHub Copilot',
+        protocol: 'AnthropicMessages',
+        authMode: 'account',
+        enabled: true,
+        apiKey: 'copilot-bearer-token',
+      },
+      connectionValues: {},
+      connectionHeaders: {},
+    });
+    const capturedHeaders: Headers[] = [];
+    const capturedBodies: Array<{ tools?: Array<{ name: string; input_schema: Record<string, unknown> }> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        capturedHeaders.push(new Headers(init.headers));
+        capturedBodies.push(
+          JSON.parse(String(init.body)) as { tools?: Array<{ name: string; input_schema: Record<string, unknown> }> },
+        );
+        return new Response(sseBody, { headers: { 'Content-Type': 'text/event-stream' } });
+      }),
+    );
+
+    const copilotPlan = createTestRequestPlan({
+      ...requestPlan,
+      providerId: 'github-copilot',
+      adapterId: 'anthropic-messages',
+      selectedModelId: 'claude-haiku-5.5',
+      effectiveModelId: 'claude-haiku-5.5',
+      route: { protocol: 'AnthropicMessages', baseUrl: 'https://api.githubcopilot.com/v1', source: 'catalog' },
+    });
+    const copilotMsg = await configuredRuntimeProvider
+      .stream(
+        encodeAgentModel('github-copilot', 'claude-haiku-5.5', { contextWindow: 128_000, maxOutputTokens: 4096 }),
+        {
+          messages: [],
+          systemPrompt: '',
+          tools: [
+            {
+              name: 'rdc_probe',
+              description: 'probe',
+              parameters: {
+                type: 'object',
+                required: ['action'],
+                oneOf: [{ type: 'object', required: ['action'], properties: { action: { const: 'probe' } } }],
+                properties: {
+                  action: { type: 'string' },
+                  args: {
+                    type: 'object',
+                    oneOf: [{ type: 'object', properties: { action: { const: 'event_list' } } }],
+                  },
+                },
+              },
+            },
+          ],
+        },
+        { requestPlan: copilotPlan, credentialHandle: 'copilot-lease' },
+      )
+      .result();
+    expect(copilotMsg.content).toContainEqual(expect.objectContaining({ type: 'text', text: 'OK' }));
+    expect(capturedHeaders[0].get('Authorization')).toBe('Bearer copilot-bearer-token');
+    expect(capturedHeaders[0].get('anthropic-version')).toBeTruthy();
+    expect(capturedHeaders[0].has('x-api-key')).toBe(false);
+    const wireSchema = capturedBodies[0].tools?.[0]?.input_schema;
+    expect(wireSchema).not.toHaveProperty('oneOf');
+    expect(wireSchema).not.toHaveProperty('allOf');
+    expect(wireSchema).not.toHaveProperty('anyOf');
+    expect((wireSchema?.properties as Record<string, unknown>)?.args).toHaveProperty('oneOf');
+
+    vi.spyOn(providerRuntimeCredentialService, 'get').mockReturnValue({
+      handle: 'anthropic-lease',
+      providerId: 'anthropic',
+      operation: 'chat',
+      createdAt: 0,
+      provider: {
+        id: 'anthropic',
+        label: 'Anthropic',
+        protocol: 'AnthropicMessages',
+        authMode: 'api-key',
+        enabled: true,
+        apiKey: 'sk-ant-key',
+      },
+      connectionValues: {},
+      connectionHeaders: {},
+    });
+    const anthropicPlan = createTestRequestPlan({
+      ...requestPlan,
+      providerId: 'anthropic',
+      adapterId: 'anthropic-messages',
+      selectedModelId: 'claude-sonnet-5',
+      effectiveModelId: 'claude-sonnet-5',
+      route: { protocol: 'AnthropicMessages', baseUrl: 'https://api.anthropic.com/v1', source: 'catalog' },
+    });
+    await configuredRuntimeProvider
+      .stream(
+        encodeAgentModel('anthropic', 'claude-sonnet-5', { contextWindow: 128_000, maxOutputTokens: 4096 }),
+        { messages: [], systemPrompt: '' },
+        { requestPlan: anthropicPlan, credentialHandle: 'anthropic-lease' },
+      )
+      .result();
+    expect(capturedHeaders[1].get('x-api-key')).toBe('sk-ant-key');
+    expect(capturedHeaders[1].has('Authorization')).toBe(false);
+  });
 });

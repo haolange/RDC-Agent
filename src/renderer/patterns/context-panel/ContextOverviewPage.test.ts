@@ -216,7 +216,7 @@ describe('ContextOverviewPage phase authority', () => {
     expect(html).not.toContain('contextBreakdown.lastActual');
   });
 
-  it('lists every category before the run totals behind the disclosure', () => {
+  it('shows the run totals directly after the hero and places category breakdown behind the disclosure', () => {
     const html = renderToStaticMarkup(
       React.createElement(ContextOverviewPage, {
         detailsExpanded: true,
@@ -245,12 +245,12 @@ describe('ContextOverviewPage phase authority', () => {
     expect(html).toContain('contextBreakdown.reasoningLabel');
     expect(html).toContain('context-breakdown-meter-row');
     const sections = [
-      'contextBreakdown.category.system_prompt',
-      'contextBreakdown.category.deferred_tools',
       'data-col="tokens"',
       'data-col="cache"',
       'data-col="reasoning"',
       'data-testid="context-breakdown-cost"',
+      'contextBreakdown.category.system_prompt',
+      'contextBreakdown.category.deferred_tools',
     ];
     const positions = sections.map((section) => html.indexOf(section));
     expect(positions.every((index) => index >= 0)).toBe(true);
@@ -385,7 +385,8 @@ describe('ContextOverviewPage phase authority', () => {
     expect(html).toContain('<dt>contextBreakdown.turnOutput</dt><dd>~384k</dd>');
     expect(html).not.toContain('contextBreakdown.fullWindow');
     expect(html).toContain('20k / 1M');
-    expect(html).not.toContain('context-breakdown-run-meter');
+    expect(html).toContain('context-breakdown-run-meter');
+    expect(html).not.toContain('context-breakdown-legend');
   });
 
   it('adds the full window only when it is larger than the prompt budget', () => {

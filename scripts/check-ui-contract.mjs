@@ -357,6 +357,8 @@ const INTERACTIVE_COMPONENTS = new Set([
   'Input',
   'Textarea',
   'SearchField',
+  'Slider',
+  'RadioGroup',
   'CopyButton',
   'ListRow',
   'PlainButton',

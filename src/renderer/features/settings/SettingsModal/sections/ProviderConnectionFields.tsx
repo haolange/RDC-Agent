@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '../../../../ui/Button';
+import { Input } from '../../../../ui/Input';
 import { englishTranslations, type TranslationKey } from '../../../../i18n/messages';
 import { SettingsField } from '../parts';
 import { projectEndpointTemplate, resolvePrimarySecretField } from '../providerConnectionState';
@@ -80,9 +81,8 @@ export const ProviderConnectionFields: React.FC<ProviderConnectionFieldsProps> =
       <>
         {connectionProvider.baseUrlEditable && (
           <SettingsField label={t('settings.providerBaseUrl')} htmlFor="settings-provider-base-url-input">
-            <input
+            <Input
               id="settings-provider-base-url-input"
-              className="input"
               data-testid="settings-provider-connect-base-url"
               value={connectionDraft.baseUrl}
               onChange={(event) => onUpdateConnectionDraft({ baseUrl: event.target.value, ...resetTest })}
@@ -97,8 +97,8 @@ export const ProviderConnectionFields: React.FC<ProviderConnectionFieldsProps> =
           )}
         >
           <div className="settings-secret-field">
-            <input
-              className="input settings-secret-input"
+            <Input
+              className="settings-secret-input"
               data-testid="settings-provider-connect-api-key"
               id="settings-provider-api-key-input"
               type={connectionDraft.showApiKey && !connectionDraft.usingStoredSecret ? 'text' : 'password'}
@@ -181,8 +181,8 @@ export const ProviderConnectionFields: React.FC<ProviderConnectionFieldsProps> =
           >
             {field.kind === 'secret' ? (
               <div className="settings-secret-field">
-                <input
-                  className="input settings-secret-input"
+                <Input
+                  className="settings-secret-input"
                   id={`settings-provider-input-${field.id}`}
                   aria-required={field.required}
                   data-testid={`settings-provider-connect-field-${field.id}`}
@@ -227,8 +227,7 @@ export const ProviderConnectionFields: React.FC<ProviderConnectionFieldsProps> =
                 </Button>
               </div>
             ) : (
-              <input
-                className="input"
+              <Input
                 id={`settings-provider-input-${field.id}`}
                 aria-required={field.required}
                 data-testid={`settings-provider-connect-field-${field.id}`}

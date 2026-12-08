@@ -84,12 +84,15 @@ export interface AgentEventTurn {
 /** Projects one agent event onto the turn's assistant message, one named phase per event type. */
 export function createAgentEventHandler(turn: AgentEventTurn): (event: AgentEvent) => void {
   return (event: AgentEvent) => {
-    turn.host.emitConversationEvent({
-      type: 'agent_event',
-      sessionId: turn.sessionId ?? '',
-      turnId: turn.turnStreamState.assistantMessage.turnId,
-      event,
-    });
+    // Token deltas reach the renderer via throttled message_patched snapshots; avoid flooding per-token IPC.
+    if (event.type !== 'assistant.delta' && event.type !== 'assistant.thinking_delta') {
+      turn.host.emitConversationEvent({
+        type: 'agent_event',
+        sessionId: turn.sessionId ?? '',
+        turnId: turn.turnStreamState.assistantMessage.turnId,
+        event,
+      });
+    }
     switch (event.type) {
       case 'run.started':
         return onRunStarted(turn, event);

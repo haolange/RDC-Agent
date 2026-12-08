@@ -11,6 +11,31 @@ import type { CompletionArtifactRef } from '../sessions/run/executionOffer';
 import type { InvestigationArtifactService } from './InvestigationArtifactService';
 
 type IndependentReads = readonly (readonly CompletionArtifactRef[])[];
+type MergedReads = Map<string, Set<string>>;
+
+function collectMergedReads(reviews: IndependentReads): MergedReads {
+  const merged: MergedReads = new Map();
+  for (const refs of reviews) {
+    for (const { uri, hash } of refs) {
+      let hashes = merged.get(uri);
+      if (!hashes) {
+        hashes = new Set();
+        merged.set(uri, hashes);
+      }
+      hashes.add(hash);
+    }
+  }
+  return merged;
+}
+
+function hasReadHash(seen: MergedReads, uri: string, expectedHash: string): boolean {
+  const hashes = seen.get(uri);
+  if (!hashes) return false;
+  for (const candidate of hashes) {
+    if (hashesEqual(candidate, expectedHash)) return true;
+  }
+  return false;
+}
 
 function resolveReportClaims(
   report: InvestigationReport,
@@ -45,60 +70,97 @@ function causalSourceEntries(
   });
 }
 
-function experimentReadingsCovered(
-  seen: Map<string, string>,
+function missingExperimentReads(
+  seen: MergedReads,
   entry: { contentUri: string; contentHash: string },
   exp: ExperimentRecord,
   service: InvestigationArtifactService,
   sessionId: string,
-): boolean {
-  const matches = (uri: string, hash: string) => hashesEqual(seen.get(uri) ?? '', hash);
-  if (!matches(entry.contentUri, entry.contentHash)) return false;
-  if (!exp.executionEvidence) return false;
+): string[] {
+  const missing: string[] = [];
+  if (!hasReadHash(seen, entry.contentUri, entry.contentHash)) {
+    missing.push(`experiment ${exp.experimentId} (${entry.contentUri})`);
+  }
+  if (!exp.executionEvidence) {
+    missing.push(`experiment ${exp.experimentId} executionEvidence`);
+    return missing;
+  }
   const { baseline, variant } = exp.executionEvidence;
-  if (matches(baseline.uri, baseline.expectedHash) && matches(variant.uri, variant.expectedHash)) return true;
+  const directCovered =
+    hasReadHash(seen, baseline.uri, baseline.expectedHash) && hasReadHash(seen, variant.uri, variant.expectedHash);
+  if (directCovered) return missing;
+
   const { before, after } = exp.visualValidation ?? {};
-  if (!before || !after || before === after || !seen.has(before) || !seen.has(after)) return false;
-  return (
-    service.matchesMeasuredImage(sessionId, baseline, before, seen.get(before)!) &&
-    service.matchesMeasuredImage(sessionId, variant, after, seen.get(after)!)
-  );
+  const beforeHashes = before ? seen.get(before) : undefined;
+  const afterHashes = after ? seen.get(after) : undefined;
+  const beforeCovered =
+    hasReadHash(seen, baseline.uri, baseline.expectedHash) ||
+    Boolean(
+      before &&
+      after &&
+      before !== after &&
+      beforeHashes &&
+      [...beforeHashes].some((hash) => service.matchesMeasuredImage(sessionId, baseline, before, hash)),
+    );
+  const variantCovered =
+    hasReadHash(seen, variant.uri, variant.expectedHash) ||
+    Boolean(
+      before &&
+      after &&
+      before !== after &&
+      afterHashes &&
+      [...afterHashes].some((hash) => service.matchesMeasuredImage(sessionId, variant, after, hash)),
+    );
+  if (!beforeCovered) missing.push(`experiment ${exp.experimentId} baseline (${baseline.uri})`);
+  if (!variantCovered) missing.push(`experiment ${exp.experimentId} variant (${variant.uri})`);
+  return missing;
 }
 
-function claimReadsCovered(
+function missingClaimReads(
   claim: ClaimRecord,
-  seen: Map<string, string>,
+  seen: MergedReads,
   lookup: InvestigationLookup,
   service: InvestigationArtifactService,
   sessionId: string,
-): boolean {
-  const matches = (uri: string, hash: string) => hashesEqual(seen.get(uri) ?? '', hash);
+): string[] {
+  const missing: string[] = [];
   if (claim.compactProvenance?.length) {
     const sources = claim.compactProvenance.flatMap(({ sourceClaimId }) => {
       const version = service.currentRecordVersion(sessionId, 'claim', sourceClaimId);
       const record = lookup.getClaim(sourceClaimId);
       return version && record ? [{ version, record }] : [];
     });
-    if (!sources.length) return false;
-    if (!sources.some(({ version }) => matches(version.contentUri, version.contentHash))) return false;
-    return sources.every(
-      ({ record }) =>
-        record.epistemic !== 'observed' ||
-        (record.evidenceIds ?? []).every((evId) => {
-          const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
-          return Boolean(ev && matches(ev.contentUri, ev.contentHash));
-        }),
-    );
+    if (!sources.length) {
+      missing.push(`source claims of ${claim.claimId}`);
+      return missing;
+    }
+    if (!sources.some(({ version }) => hasReadHash(seen, version.contentUri, version.contentHash))) {
+      missing.push(...sources.map(({ version, record }) => `source claim ${record.claimId} (${version.contentUri})`));
+    }
+    for (const { record } of sources) {
+      if (record.epistemic !== 'observed') continue;
+      for (const evId of record.evidenceIds ?? []) {
+        const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
+        if (!ev || !hasReadHash(seen, ev.contentUri, ev.contentHash)) {
+          missing.push(`evidence ${evId} (${ev?.contentUri ?? 'missing'})`);
+        }
+      }
+    }
+    return missing;
   }
   const version = service.currentRecordVersion(sessionId, 'claim', claim.claimId);
-  if (!version || !matches(version.contentUri, version.contentHash)) return false;
-  if (claim.epistemic === 'observed') {
-    return (claim.evidenceIds ?? []).every((evId) => {
-      const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
-      return Boolean(ev && matches(ev.contentUri, ev.contentHash));
-    });
+  if (!version || !hasReadHash(seen, version.contentUri, version.contentHash)) {
+    missing.push(`claim ${claim.claimId} (${version?.contentUri ?? 'missing'})`);
   }
-  return true;
+  if (claim.epistemic === 'observed') {
+    for (const evId of claim.evidenceIds ?? []) {
+      const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
+      if (!ev || !hasReadHash(seen, ev.contentUri, ev.contentHash)) {
+        missing.push(`evidence ${evId} (${ev?.contentUri ?? 'missing'})`);
+      }
+    }
+  }
+  return missing;
 }
 
 function causalMethodGap(
@@ -160,7 +222,7 @@ export function verifyIndependentReportReads(
   const lookup = service.createLookup(sessionId);
   const claims = resolveReportClaims(report, lookup);
   const causes = claims.filter(isCausalOrCounterfactualClaim);
-  const reads = reviews.map((refs) => new Map(refs.map(({ uri, hash }) => [uri, hash])));
+  const seen = collectMergedReads(reviews);
 
   const { gap, checked } = causalMethodGap(causes, report, service, sessionId, lookup);
   if (gap) return gap;
@@ -180,33 +242,37 @@ export function verifyIndependentReportReads(
     extraExperiments.push({ exp, entry });
   }
 
-  const covered = reads.some((seen) => {
-    const matches = (uri: string, hash: string) => hashesEqual(seen.get(uri) ?? '', hash);
-    for (const item of checked) {
-      if (!item.sourceEntries.some((source) => matches(source.contentUri, source.contentHash))) return false;
-      if (!experimentReadingsCovered(seen, item.entry, item.exp, service, sessionId)) return false;
-    }
-    for (const item of extraExperiments) {
-      if (!experimentReadingsCovered(seen, item.entry, item.exp, service, sessionId)) return false;
-    }
-    if (!claims.every((claim) => claimReadsCovered(claim, seen, lookup, service, sessionId))) return false;
-    if (report.experimentIds.length === 0) {
-      const evidenceCovered = report.evidenceIds.every((evId) => {
-        const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
-        return Boolean(ev && matches(ev.contentUri, ev.contentHash));
-      });
-      if (!evidenceCovered) return false;
-    }
-    return true;
-  });
+  if (reviews.length === 0) return NO_COUNTED_REVIEW;
 
-  if (!covered) {
-    if (reads.length === 0) return NO_COUNTED_REVIEW;
-    const firstCausal = checked[0];
-    if (firstCausal) {
-      return `Independent verifier must read the current source Claim or ClaimSet, experiment ${firstCausal.exp.experimentId}, and its original baseline and variant measurements or images. Grant those references and review the current result.`;
+  const missing: string[] = [];
+  for (const item of checked) {
+    if (!item.sourceEntries.some((source) => hasReadHash(seen, source.contentUri, source.contentHash))) {
+      missing.push(...item.sourceEntries.map((source) => `source claim (${source.contentUri})`));
     }
-    return 'Independent verifier must read the current Claims, Evidence, and Experiments cited by the report. Grant those references and review the current result.';
+    missing.push(...missingExperimentReads(seen, item.entry, item.exp, service, sessionId));
+  }
+  for (const item of extraExperiments) {
+    missing.push(...missingExperimentReads(seen, item.entry, item.exp, service, sessionId));
+  }
+  for (const claim of claims) {
+    missing.push(...missingClaimReads(claim, seen, lookup, service, sessionId));
+  }
+  if (report.experimentIds.length === 0) {
+    for (const evId of report.evidenceIds) {
+      const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
+      if (!ev || !hasReadHash(seen, ev.contentUri, ev.contentHash)) {
+        missing.push(`evidence ${evId} (${ev?.contentUri ?? 'missing'})`);
+      }
+    }
+  }
+
+  const uniqueMissing = Array.from(new Set(missing));
+  if (uniqueMissing.length > 0) {
+    const summary =
+      uniqueMissing.length <= 6
+        ? uniqueMissing.join('; ')
+        : `${uniqueMissing.slice(0, 6).join('; ')}; and ${uniqueMissing.length - 6} more`;
+    return `Independent verifier must read missing required references: ${summary}. Grant those references and review the current result.`;
   }
   return undefined;
 }

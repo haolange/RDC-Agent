@@ -62,7 +62,6 @@ export async function exchangeChatGptCode(flow: OAuthFlowState, code: string): P
     idToken: tokenPayload.id_token,
     accountId: extractChatGptAccountId(tokenPayload.id_token),
     expiresAt: new Date(Date.now() + (tokenPayload.expires_in ?? 3600) * 1000).toISOString(),
-    accountLabel: 'ChatGPT Account',
   };
 }
 

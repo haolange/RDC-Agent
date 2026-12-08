@@ -7,6 +7,7 @@ import { readCompiledComposerRoute } from '../../lib/composerEffectiveModel';
 import { useComposerEffectiveModel } from '../../hooks/useComposerEffectiveModel';
 import { Button } from '../../ui/Button';
 import { InlineError } from '../../ui/InlineError';
+import { SearchField } from '../../ui/SearchField';
 import { filterComposerPickerOptions } from './composerModelPicker';
 import { resolveComposerAgentDefaultState, type ComposerAgentDefaultState } from './composerAgentDefaultModel';
 import { clearComposerModelChoice, commitComposerModelChoice } from './sessionModelOverride';
@@ -151,15 +152,15 @@ export const ComposerModelPickerPanel: React.FC<{
       {...popupDynStyle}
     >
       <div className="composer-model-head">
-        <input
+        <SearchField
           ref={searchRef}
-          type="search"
           className="composer-model-search"
           data-testid="composer-model-search"
           value={query}
           placeholder={t('composer.model.searchPlaceholder')}
           aria-label={t('composer.model.searchPlaceholder')}
           onChange={(event) => setQuery(event.target.value)}
+          onClear={() => setQuery('')}
         />
         <Button
           variant="ghost"

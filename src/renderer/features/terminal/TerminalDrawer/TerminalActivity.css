@@ -166,11 +166,12 @@
 }
 
 @media (max-width: 1100px) {
-  .runtime-terminal-toolbar {
+  .runtime-terminal-header {
     align-items: stretch;
     flex-direction: column;
   }
 
+  .runtime-terminal-header-actions,
   .runtime-terminal-tools {
     width: 100%;
     justify-content: flex-start;

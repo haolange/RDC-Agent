@@ -347,6 +347,7 @@ export function buildClosingReviewMaterials(input: {
     declaration: {
       disposition: declaration.disposition,
       evidenceRefs: declaration.evidenceRefs.map((ref) => asRef(ref.uri, ref.hash)),
+      ...(declaration.userOverride ? { userOverride: declaration.userOverride } : {}),
       ...(declaration.result ?? {}),
     },
     previousVerdicts: input.previousVerdicts,

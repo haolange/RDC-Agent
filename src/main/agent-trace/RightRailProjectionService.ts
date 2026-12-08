@@ -17,6 +17,8 @@ import type { RunSummary, SessionRecord } from '@shared/types/session';
 import type { ConversationMessage } from '@shared/types/conversation';
 
 export class RightRailProjectionService {
+  private readonly reconciledSessions = new Set<string>();
+
   /** Builds from the sources the caller already read; only rail-specific stores are read here. */
   async build(input: {
     session: SessionRecord;
@@ -27,9 +29,16 @@ export class RightRailProjectionService {
     const { session } = input;
     const sessionId = session.sessionId;
     const taskRegistry = new TaskRegistry(createSessionTaskStore(sessionId));
+    const readTasks = async () => {
+      if (!this.reconciledSessions.has(sessionId)) {
+        await taskRegistry.reconcileInterruptedExecutions();
+        this.reconciledSessions.add(sessionId);
+      }
+      return taskRegistry.readConsistentSnapshot();
+    };
     const [sources, taskSnapshot, promptSegments, artifacts] = await Promise.all([
       listSessionArtifactSources(sessionId),
-      taskRegistry.reconcileInterruptedExecutions().then(() => taskRegistry.readConsistentSnapshot()),
+      readTasks(),
       Promise.resolve()
         .then(() => requestSnapshotStore.listPromptSegments(sessionId))
         .catch(() => []),

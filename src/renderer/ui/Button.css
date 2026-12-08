@@ -94,7 +94,7 @@
 .button-sm {
   min-height: var(--btn-height-sm);
   padding: var(--btn-padding-sm);
-  font-size: var(--type-meta-size);
+  font-size: var(--btn-font-size);
 }
 
 .button-lg {

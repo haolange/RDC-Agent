@@ -199,8 +199,8 @@ assert(
   'Select must not use backdrop blur (restrained chrome uses solid surfaces)',
 );
 assert(
-  /\.dropdown-select-menu\s*\{[^}]*background:\s*var\(--token-bg-shell\)/s.test(dropdownCss),
-  'Select menu must use a solid shell surface',
+  /\.dropdown-select-menu\s*\{[^}]*background:\s*var\(--token-bg-overlay\)/s.test(dropdownCss),
+  'Select menu must use a solid overlay surface',
 );
 assert(!dropdownPrimitives.includes('●'), 'Select must not use a bullet as the selected marker');
 

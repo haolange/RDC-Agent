@@ -64,7 +64,6 @@ interface EffortModeIconButtonProps {
 
 export function EffortModeIconButton(props: EffortModeIconButtonProps) {
   const accessibleName = props.statusLabel ? `${props.label} · ${props.statusLabel}` : props.label;
-  const tipText = props.statusLabel ?? props.label;
   return (
     <PlainButton
       role="switch"
@@ -72,14 +71,14 @@ export function EffortModeIconButton(props: EffortModeIconButtonProps) {
       data-mode={props.mode}
       data-testid={props['data-testid']}
       aria-checked={props.active}
+      aria-disabled={!props.available || undefined}
       aria-label={accessibleName}
-      disabled={!props.available}
-      onClick={props.onToggle}
+      data-tooltip={accessibleName}
+      onClick={() => {
+        if (props.available) props.onToggle();
+      }}
     >
       {props.children}
-      <span className="composer-model-effort-mode-tip" role="tooltip">
-        {tipText}
-      </span>
     </PlainButton>
   );
 }

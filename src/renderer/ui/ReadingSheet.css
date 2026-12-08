@@ -119,12 +119,12 @@
 
 .ui-reading-sheet-title {
   margin: 0;
-  max-height: calc(var(--type-body-line) * 2);
+  max-height: calc(var(--type-title-line) * 2);
   overflow: hidden;
   color: var(--token-text-primary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-title-size);
   font-weight: var(--font-semibold);
-  line-height: var(--type-body-line);
+  line-height: var(--type-title-line);
   letter-spacing: var(--tracking-heading);
   overflow-wrap: anywhere;
 }

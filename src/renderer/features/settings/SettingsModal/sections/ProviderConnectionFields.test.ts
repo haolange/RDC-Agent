@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { Input } from '../../../../ui/Input';
 import { translate } from '../../../../i18n/messages';
 import { createProviderConnectionDraft } from '../providerConnectionState';
 import { ProviderConnectionFields } from './ProviderConnectionFields';
@@ -108,7 +109,7 @@ describe('stored provider credential interaction', () => {
             onUpdateConnectionDraft: update,
           }),
         );
-      const input = render().find((element) => element.type === 'input' && element.props.type === 'password')!;
+      const input = render().find((element) => element.type === Input && element.props.type === 'password')!;
       expect(input.props.readOnly).toBe(true);
       (input.props.onFocus as (() => void) | undefined)?.();
       expect(update).not.toHaveBeenCalled();

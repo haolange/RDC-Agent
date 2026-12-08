@@ -32,6 +32,8 @@ export const WorkProcessViewport: React.FC<{ following: boolean; children: React
   const contentRef = React.useRef<HTMLDivElement>(null);
   const stick = React.useRef(true);
   const animating = React.useRef(0);
+  const animFrom = React.useRef(0);
+  const animStartedAt = React.useRef(0);
   /** The frame that reads the scroll position after a scroll event; 0 when none is pending. */
   const scrollRead = React.useRef(0);
   const laidOut = React.useRef({ scrollHeight: 0, clientHeight: 0 });
@@ -48,18 +50,20 @@ export const WorkProcessViewport: React.FC<{ following: boolean; children: React
     (smooth: boolean) => {
       const scroller = scrollerRef.current;
       if (!scroller) return;
-      window.cancelAnimationFrame(animating.current);
       const target = readLayout(scroller);
       const from = scroller.scrollTop;
       if (!smooth || prefersReducedMotion() || Math.abs(target - from) < 2) {
+        window.cancelAnimationFrame(animating.current);
         scroller.scrollTop = target;
         animating.current = 0;
         return;
       }
-      const startedAt = performance.now();
+      animFrom.current = from;
+      animStartedAt.current = performance.now();
+      if (animating.current) return;
       const step = (now: number) => {
-        const progress = Math.min(1, (now - startedAt) / FOLLOW_MS);
-        scroller.scrollTop = from + (readLayout(scroller) - from) * easeOut(progress);
+        const progress = Math.min(1, (now - animStartedAt.current) / FOLLOW_MS);
+        scroller.scrollTop = animFrom.current + (readLayout(scroller) - animFrom.current) * easeOut(progress);
         animating.current = progress < 1 ? window.requestAnimationFrame(step) : 0;
       };
       animating.current = window.requestAnimationFrame(step);

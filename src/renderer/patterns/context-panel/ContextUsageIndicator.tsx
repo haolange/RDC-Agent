@@ -4,11 +4,60 @@ import { useProjectStore } from '../../stores/projectStore';
 import { PlainButton } from '../../ui/PlainButton';
 import { useRegisterContextPanel } from './contextPanelHost';
 import { ContextPanel } from './ContextPanel';
-import { awaitsExecutionContextWindow, type ContextUsageSelectedProfile } from './contextUsageDisplay';
+import {
+  awaitsExecutionContextWindow,
+  resolveDisplayedCompactionThreshold,
+  resolveDisplayedPromptBudget,
+  type ContextUsageSelectedProfile,
+} from './contextUsageDisplay';
 import type { PreparationPhase } from './ContextOverviewPage';
 import type { PreparedTurnContextSummary, RunContextUsageSummary } from '@shared/types/session';
 
 const METER_UNAVAILABLE = '—';
+
+export type ContextUsageRingTier = 'ok' | 'warn' | 'high' | 'danger';
+
+export function resolveUsageRingTier(percent: number, thresholdPercent = 80): ContextUsageRingTier {
+  if (percent >= thresholdPercent || percent >= 90) return 'danger';
+  if (percent >= Math.max(50, thresholdPercent - 10)) return 'high';
+  if (percent >= 50) return 'warn';
+  return 'ok';
+}
+
+function resolveIndicatorMetrics(input: {
+  phase: PreparationPhase;
+  usage: RunContextUsageSummary | null;
+  prepared: PreparedTurnContextSummary | null;
+  selectedProfile: ContextUsageSelectedProfile | null;
+  estimated: boolean;
+}) {
+  const { phase, usage, prepared, selectedProfile, estimated } = input;
+  const showPrepared = phase === 'current' && prepared !== null;
+  const awaitingWindow = showPrepared && awaitsExecutionContextWindow(prepared);
+  const previewActive = estimated && !showPrepared && usage !== null;
+  const showEstimatedRing = previewActive && phase !== 'preparing';
+  const usagePercent = showPrepared ? prepared.usagePercent : (usage?.usagePercent ?? 0);
+  const normalizedPercent = awaitingWindow ? 0 : Math.max(0, Math.min(100, usagePercent));
+  const budgetTokens = resolveDisplayedPromptBudget(showPrepared, prepared, usage, selectedProfile);
+  const thresholdTokens = resolveDisplayedCompactionThreshold(showPrepared, prepared, usage, selectedProfile);
+  const thresholdPercent =
+    typeof budgetTokens === 'number' && budgetTokens > 0 && typeof thresholdTokens === 'number'
+      ? Math.max(50, Math.min(95, (thresholdTokens / budgetTokens) * 100))
+      : 80;
+  const ringTier =
+    !awaitingWindow && phase !== 'preparing' && (usage || showPrepared)
+      ? resolveUsageRingTier(normalizedPercent, thresholdPercent)
+      : undefined;
+  return {
+    showPrepared,
+    awaitingWindow,
+    previewActive,
+    showEstimatedRing,
+    normalizedPercent,
+    ringTier,
+    percentLabel: showEstimatedRing ? `~${normalizedPercent}%` : `${normalizedPercent}%`,
+  };
+}
 
 export interface ContextUsageMenuController {
   open: boolean;
@@ -43,16 +92,11 @@ export const ContextUsageIndicator: React.FC<{
   const { t } = useI18n();
   const [localOpen, setLocalOpen] = useState(false);
   const open = menu?.open ?? localOpen;
-  const showPrepared = phase === 'current' && prepared !== null;
-  const awaitingWindow = showPrepared && awaitsExecutionContextWindow(prepared);
-  const previewActive = estimated && !showPrepared && usage !== null;
-  const showEstimatedRing = previewActive && phase !== 'preparing';
-  const usagePercent = showPrepared ? prepared.usagePercent : (usage?.usagePercent ?? 0);
-  const normalizedPercent = awaitingWindow ? 0 : Math.max(0, Math.min(100, usagePercent));
+  const { showPrepared, awaitingWindow, previewActive, showEstimatedRing, normalizedPercent, ringTier, percentLabel } =
+    resolveIndicatorMetrics({ phase, usage, prepared, selectedProfile, estimated });
   const radius = 16.5;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - normalizedPercent / 100);
-  const percentLabel = showEstimatedRing ? `~${normalizedPercent}%` : `${normalizedPercent}%`;
 
   const closePopover = useCallback(() => {
     if (menu) {
@@ -100,6 +144,7 @@ export const ContextUsageIndicator: React.FC<{
       <PlainButton
         className={`composer-usage-indicator${stale && !showPrepared ? ' is-stale' : ''}${phase === 'preparing' || awaitingWindow ? ' is-pending' : ''}${showEstimatedRing ? ' is-estimated' : ''}`}
         data-testid="composer-usage-indicator"
+        data-tier={ringTier}
         data-estimated={showEstimatedRing ? 'true' : undefined}
         aria-label={ariaLabel}
         aria-haspopup="dialog"

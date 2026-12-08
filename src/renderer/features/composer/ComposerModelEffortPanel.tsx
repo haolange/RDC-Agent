@@ -7,6 +7,7 @@ import { Chevron } from '../../ui/Chevron';
 import { Switch } from '../../ui/Switch';
 import { useI18n } from '../../i18n';
 import { PlainButton } from '../../ui/PlainButton';
+import { ProviderMark } from '../../patterns/ProviderMark';
 import { EffortModeIconButton, getStopPosition } from './effortControlParts';
 import { EFFORT_THUMB_WIDTH_PX, thumbInsetPercent } from './effortSliderGeometry';
 import { EffortMaxField } from './EffortMaxField';
@@ -34,8 +35,11 @@ export const ComposerModelEffortPanel: React.FC<{
   popupShiftPx: number;
   trackRef: React.RefObject<HTMLDivElement>;
   modelLabel: string;
+  providerId?: string;
+  providerLabel?: string;
   onOpenModels: () => void;
   capabilityStateDetail?: string;
+  canRetryCapability?: boolean;
   capabilityRefreshing: boolean;
   capabilityRetryLabel: string;
   onRetryCapability: () => void;
@@ -76,8 +80,11 @@ export const ComposerModelEffortPanel: React.FC<{
   popupShiftPx,
   trackRef,
   modelLabel,
+  providerId,
+  providerLabel,
   onOpenModels,
   capabilityStateDetail,
+  canRetryCapability = false,
   capabilityRefreshing,
   capabilityRetryLabel,
   onRetryCapability,
@@ -153,16 +160,29 @@ export const ComposerModelEffortPanel: React.FC<{
             className="composer-model-effort-model"
             data-testid="composer-model-effort-open-picker"
             aria-label={t('composer.model.openPicker')}
-            data-tooltip={modelLabel}
+            data-tooltip={providerLabel ? `${providerLabel} · ${modelLabel}` : modelLabel}
             onClick={onOpenModels}
           >
             <span>{modelLabel}</span>
             <Chevron size={12} />
           </PlainButton>
-          {capabilityStateDetail ? (
-            <Button variant="ghost" size="sm" onClick={onRetryCapability}>
-              {capabilityRetryLabel}
-            </Button>
+          {providerLabel ? (
+            <span className="composer-model-effort-provider">
+              {providerId ? <ProviderMark id={providerId} size={12} /> : null}
+              <span>{providerLabel}</span>
+            </span>
+          ) : null}
+          {canRetryCapability ? (
+            <>
+              {capabilityStateDetail ? (
+                <p className="composer-model-effort-note is-error">{capabilityStateDetail}</p>
+              ) : null}
+              <Button variant="ghost" size="sm" onClick={onRetryCapability}>
+                {capabilityRetryLabel}
+              </Button>
+            </>
+          ) : capabilityStateDetail ? (
+            <p className="composer-model-effort-note">{capabilityStateDetail}</p>
           ) : null}
           {capabilityRefreshing ? (
             <span className="composer-model-effort-refreshing" role="status">
@@ -194,11 +214,11 @@ export const ComposerModelEffortPanel: React.FC<{
             onCheckedChange={(on) => onSelectLevel(on ? onLevel : 'off')}
           />
         </div>
-      ) : (
-        <div className={`composer-effort-slider-section ${hasAdjustableReasoning ? '' : 'is-disabled'}`}>
+      ) : hasAdjustableReasoning ? (
+        <div className="composer-effort-slider-section">
           <div
             ref={trackRef}
-            className={`composer-effort-slider is-level-${displayLevel}${hasAdjustableReasoning ? '' : ' is-disabled'}${isDragging ? ' is-dragging' : ''}${showMaxTrack ? ' is-max-visual' : ''}${exitingMaxPhase !== 'off' ? ` is-exiting-max is-exiting-max-${exitingMaxPhase}` : ''}${positionTransitionsReady ? '' : ' is-layout-stabilizing'} is-max-phase-${maxTimeline.phase}`}
+            className={`composer-effort-slider is-level-${displayLevel}${isDragging ? ' is-dragging' : ''}${showMaxTrack ? ' is-max-visual' : ''}${exitingMaxPhase !== 'off' ? ` is-exiting-max is-exiting-max-${exitingMaxPhase}` : ''}${positionTransitionsReady ? '' : ' is-layout-stabilizing'} is-max-phase-${maxTimeline.phase}`}
             data-testid="composer-effort-slider"
             data-exiting-max={exitingMaxPhase}
             data-max-phase={maxTimeline.phase}
@@ -213,22 +233,20 @@ export const ComposerModelEffortPanel: React.FC<{
             onPointerCancel={onTrackPointerUp}
             onClick={onTrackClick}
           >
-            {hasAdjustableReasoning ? (
-              <div className="composer-effort-slider-stops" aria-hidden="true">
-                {displayLevels.map((level, index) => (
-                  <EffortSliderStop
-                    key={level}
-                    level={level}
-                    isCurrent={level === displayLevel}
-                    leftPercent={thumbInsetPercent(
-                      getStopPosition(index, displayLevels.length),
-                      trackWidthPx,
-                      EFFORT_THUMB_WIDTH_PX,
-                    )}
-                  />
-                ))}
-              </div>
-            ) : null}
+            <div className="composer-effort-slider-stops" aria-hidden="true">
+              {displayLevels.map((level, index) => (
+                <EffortSliderStop
+                  key={level}
+                  level={level}
+                  isCurrent={level === displayLevel}
+                  leftPercent={thumbInsetPercent(
+                    getStopPosition(index, displayLevels.length),
+                    trackWidthPx,
+                    EFFORT_THUMB_WIDTH_PX,
+                  )}
+                />
+              ))}
+            </div>
 
             <div className="composer-effort-slider-track" aria-hidden="true" />
 
@@ -238,12 +256,11 @@ export const ComposerModelEffortPanel: React.FC<{
               className={`composer-effort-slider-thumb${isDragging ? ' is-dragging' : ''}`}
               {...thumbDynStyle}
               role="slider"
-              tabIndex={hasAdjustableReasoning ? 0 : -1}
+              tabIndex={0}
               aria-valuemin={0}
               aria-valuemax={displayLevels.length - 1}
               aria-valuenow={displayIndex}
               aria-valuetext={reasoningLabel}
-              aria-disabled={!hasAdjustableReasoning}
               onKeyDown={onThumbKeyDown}
             />
 
@@ -259,7 +276,7 @@ export const ComposerModelEffortPanel: React.FC<{
             <span>{t('composer.effort.smarter')}</span>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 };

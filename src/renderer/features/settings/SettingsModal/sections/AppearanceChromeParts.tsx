@@ -4,6 +4,7 @@ import { serializeRdcTheme } from '@shared/theme/rdcTheme';
 import { Button } from '../../../../ui/Button';
 import { ColorField } from '../../../../ui/ColorField';
 import { Select } from '../../../../ui/Select';
+import { Slider } from '../../../../ui/Slider';
 import { useI18n } from '../../../../i18n';
 import { AppearanceFontField } from './AppearanceFontField';
 import { ThemeImportDialog } from './ThemeImportDialog';
@@ -132,13 +133,12 @@ export function ChromeThemeCard(props: {
             {t('settings.appearanceContrast')}
             <span className="appearance-contrast-value">{props.chrome.contrast}</span>
           </span>
-          <input
-            type="range"
+          <Slider
             min={0}
             max={100}
             value={props.chrome.contrast}
             data-testid={`appearance-contrast-${props.variant}`}
-            onChange={(event) => props.onChange({ contrast: Number(event.target.value) })}
+            onValueChange={(contrast) => props.onChange({ contrast })}
           />
         </label>
       </div>

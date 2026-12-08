@@ -38,7 +38,7 @@ describe('UserMenu', () => {
         onOpenSettings: vi.fn(),
       }),
     );
-    expect(html).toContain('user-menu-popover is-visible');
+    expect(html).toContain('class="user-menu-popover" data-state="open"');
     expect(html).toContain(DEFAULT_SETTINGS.profile.nickname);
     expect(html).toMatch(
       /class="button button-primary user-menu-settings-button"[^>]*data-testid="open-settings-entry"/,

@@ -158,11 +158,18 @@ export function formatReasoningCapability(model: EffectiveModel | null, t: Trans
 
 /** Whether fast mode is there for this model, in one word; how it is switched on is not the person's concern. */
 export function formatFastControl(model: EffectiveModel | null, t: Translate): string {
-  if (!model || model.controls.fast.state === 'unknown') return t('settings.providers.capability.unknown');
-  if (model.controls.fast.state === 'unsupported') return t('settings.providers.capability.unsupported');
-  if (model.controls.fast.state === 'provider-managed') return t('composer.effort.providerManaged');
-  if (model.controls.fast.state === 'fixed') return t('settings.providers.capability.alwaysOn');
-  const entitlement = model.controls.fast.entitlement;
+  if (!model) return t('settings.providers.capability.unknown');
+  if (model.resolvedControls?.fast.state === 'blocked') return t('settings.providers.capability.denied');
+  const fastControl = model.controls.fast;
+  if (fastControl.state === 'unknown') return t('settings.providers.capability.unknown');
+  if (fastControl.state === 'unsupported') return t('settings.providers.capability.unsupported');
+  if (fastControl.state === 'provider-managed') return t('composer.effort.providerManaged');
+  if (fastControl.state === 'fixed') {
+    return fastControl.fixedValue
+      ? t('settings.providers.capability.alwaysOn')
+      : t('settings.providers.capability.unsupported');
+  }
+  const entitlement = fastControl.entitlement;
   return entitlement === 'granted' ? t('settings.providers.capability.supported') : formatEntitlement(entitlement, t);
 }
 

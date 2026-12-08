@@ -145,12 +145,22 @@ export interface PlanReviewContext {
   planReview: ConversationPlanReview;
 }
 
+export interface ActiveApprovedPlanSummary {
+  planId: string;
+  revision: number;
+  planHash: string;
+  planUri: string;
+  planTitle: string;
+  agent: string;
+}
+
 export interface PlanReviewProjection {
   sessionId: string;
   projectionVersion: number;
   review: PlanReviewContext | null;
   recoverable: PlanReadRequest | null;
   approvedHandoff?: RecoverableApprovedHandoff;
+  activeApprovedPlan?: ActiveApprovedPlanSummary;
   error?: string;
   decision?: { reviewId: string; kind: 'approve' | 'reject' | 'cancel' };
 }

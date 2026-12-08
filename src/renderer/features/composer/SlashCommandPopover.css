@@ -4,7 +4,7 @@
   bottom: calc(100% + var(--space-2));
   left: 0;
   right: 0;
-  z-index: var(--z-popover);
+  z-index: var(--z-floating);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

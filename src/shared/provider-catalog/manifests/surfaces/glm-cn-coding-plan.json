@@ -150,7 +150,7 @@
   "models": [
     {
       "modelId": "glm-5.3-flash",
-      "label": "glm-5.3-flash",
+      "label": "GLM-5.3 Flash",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -348,36 +348,6 @@
     }
   ],
   "protocolOverrides": [
-    {
-      "modelId": "glm-5.3",
-      "protocol": "OpenAICompatibleChatCompletions",
-      "patch": {
-        "controls": {
-          "reasoning": {
-            "kind": "levels",
-            "supportsOff": false,
-            "levels": [
-              "low",
-              "high",
-              "max"
-            ],
-            "defaultSelection": "max",
-            "defaultState": "known",
-            "wireProfile": {
-              "kind": "openai-compatible",
-              "on": "max",
-              "levels": {
-                "low": "low",
-                "high": "high",
-                "max": "max"
-              },
-              "onMode": "thinking-enabled"
-            }
-          }
-        }
-      },
-      "factSourceId": "rdc-agent:glm-cn-coding-plan:0"
-    },
     {
       "modelId": "glm-5.3-flash",
       "protocol": "OpenAICompatibleChatCompletions",

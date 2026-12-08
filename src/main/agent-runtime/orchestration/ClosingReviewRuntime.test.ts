@@ -57,7 +57,7 @@ describe('closing review verdict', () => {
 describe('closing review cycle', () => {
   const signal = () => new AbortController().signal;
 
-  it('retries retryable failures six times with growing pauses, then reports the cycle as spent', async () => {
+  it('retries retryable failures three times with growing pauses, then reports the cycle as spent', async () => {
     const pauses: number[] = [];
     const attempt = vi.fn(async () => {
       throw new AppError('CLOSING_REVIEW_TIMEOUT', 'slow');
@@ -72,8 +72,8 @@ describe('closing review cycle', () => {
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ClosingReviewCycleError);
     expect(failure).toMatchObject({ exhausted: true, attempts: CLOSING_REVIEW_ATTEMPTS });
-    expect(attempt).toHaveBeenCalledTimes(6);
-    expect(pauses).toEqual([1000, 2000, 4000, 8000, 16000]);
+    expect(attempt).toHaveBeenCalledTimes(3);
+    expect(pauses).toEqual([1000, 2000]);
   });
 
   it('returns the first verdict a retry produces', async () => {

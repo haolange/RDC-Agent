@@ -82,9 +82,13 @@ export function ProviderModelPreferences({ model, effectiveModel, snapshot, load
         </SettingsField>
         <SettingsField
           label={t('settings.providers.capability.clientBudget')}
-          description={t('settings.providers.capability.clientBudgetHint', {
-            value: effectiveModel.defaultBudgetTokens,
-          })}
+          description={
+            effectiveModel.defaultBudgetTokens > 0
+              ? t('settings.providers.capability.clientBudgetHint', {
+                  value: effectiveModel.defaultBudgetTokens,
+                })
+              : undefined
+          }
         >
           <Input
             type="number"
@@ -92,7 +96,9 @@ export function ProviderModelPreferences({ model, effectiveModel, snapshot, load
             step={1000}
             aria-label={t('settings.providers.capability.clientBudget')}
             value={model.defaultBudgetTokens ?? ''}
-            placeholder={String(effectiveModel.defaultBudgetTokens)}
+            placeholder={
+              effectiveModel.defaultBudgetTokens > 0 ? String(effectiveModel.defaultBudgetTokens) : undefined
+            }
             onChange={(event) => updateBudget(event.target.value)}
           />
         </SettingsField>

@@ -114,16 +114,17 @@
   position: absolute;
   left: 0;
   bottom: calc(100% + var(--space-2));
-  z-index: var(--z-dropdown);
+  z-index: var(--z-floating);
   width: min(22rem, 72vw);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2);
   border: 1px solid var(--token-border-default);
-  border-radius: var(--radius-md);
-  background: var(--token-bg-panel);
-  box-shadow: var(--shadow-panel-hover);
+  border-radius: var(--radius-xl);
+  background: var(--token-bg-overlay);
+  box-shadow: var(--token-shadow-popover);
+  animation: popover-in var(--motion-overlay);
 }
 
 .composer-permission-menu-item {

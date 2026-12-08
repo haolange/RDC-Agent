@@ -7,7 +7,7 @@ import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { resolveRecoverablePlan } from './planReviewRecovery';
-import { resolveApprovedHandoff } from './approvedHandoffRecovery';
+import { resolveActiveApprovedPlan, resolveApprovedHandoff } from './approvedHandoffRecovery';
 import { getDelegatedInteractionOwner, type DelegatedInteractionOwner } from './DelegatedInteractionOwner';
 import { runPlanApprovalTransaction } from './PlanApprovalTransaction';
 import type {
@@ -105,10 +105,14 @@ export class AgentPlanReviewRequestService {
     sessionId: string,
     review: PlanReviewContext | null,
     recoverable: PlanReadRequest | null,
-    error?: string,
-    decision?: PlanReviewProjection['decision'],
-    approvedHandoff?: PlanReviewProjection['approvedHandoff'],
+    options: {
+      error?: string;
+      decision?: PlanReviewProjection['decision'];
+      approvedHandoff?: PlanReviewProjection['approvedHandoff'];
+      activeApprovedPlan?: PlanReviewProjection['activeApprovedPlan'];
+    } = {},
   ): PlanReviewProjection {
+    const { error, decision, approvedHandoff, activeApprovedPlan } = options;
     const data = {
       sessionId,
       review,
@@ -116,6 +120,7 @@ export class AgentPlanReviewRequestService {
       ...(error ? { error } : {}),
       ...(decision ? { decision } : {}),
       ...(approvedHandoff ? { approvedHandoff } : {}),
+      ...(activeApprovedPlan ? { activeApprovedPlan } : {}),
     };
     const previous = this.heads.get(sessionId);
     if (
@@ -146,17 +151,28 @@ export class AgentPlanReviewRequestService {
         return this.project(sessionId, this.context(live), null);
       }
       const source = resolveRecoverablePlan(sessionId, this.store);
+      const storedApproval = this.store.read(sessionId);
+      const activeApprovedPlan = resolveActiveApprovedPlan(sessionId, storedApproval);
       if (!source) {
-        if (this.heads.get(sessionId)?.decision) return this.heads.get(sessionId)!;
-        const handoff = this.busy(sessionId) ? null : resolveApprovedHandoff(sessionId, this.store.read(sessionId));
-        return this.project(sessionId, null, null, undefined, undefined, handoff ?? undefined);
+        const cached = this.heads.get(sessionId);
+        if (cached?.decision && (cached.decision.kind !== 'approve' || storedApproval?.status === 'approved')) {
+          return activeApprovedPlan && !cached.activeApprovedPlan
+            ? this.project(sessionId, null, null, { decision: cached.decision, activeApprovedPlan })
+            : cached;
+        }
+        const handoff = this.busy(sessionId) ? null : resolveApprovedHandoff(sessionId, storedApproval);
+        return this.project(sessionId, null, null, {
+          approvedHandoff: handoff ?? undefined,
+          activeApprovedPlan: activeApprovedPlan ?? undefined,
+        });
       }
       if (source.state.status === 'cancelled') return this.project(sessionId, null, source.reference);
-      if (this.busy(sessionId)) return this.project(sessionId, null, null);
+      if (this.busy(sessionId))
+        return this.project(sessionId, null, null, { activeApprovedPlan: activeApprovedPlan ?? undefined });
       return this.restore(sessionId, source);
     } catch (error) {
       if (live?.recovered) this.deletePending(live);
-      return this.project(sessionId, null, null, error instanceof Error ? error.message : String(error));
+      return this.project(sessionId, null, null, { error: error instanceof Error ? error.message : String(error) });
     }
   }
 
@@ -330,9 +346,11 @@ export class AgentPlanReviewRequestService {
         decision,
       });
       pending.resolve?.(formatRejectedResult(feedback));
-      const planReview = this.project(input.sessionId, null, null, undefined, {
-        reviewId: pending.reviewId,
-        kind: 'reject',
+      const planReview = this.project(input.sessionId, null, null, {
+        decision: {
+          reviewId: pending.reviewId,
+          kind: 'reject',
+        },
       });
       return {
         decision: 'reject',
@@ -416,9 +434,13 @@ export class AgentPlanReviewRequestService {
         decision,
       });
       pending.resolve?.(formatApprovedResult(handoff, committed.frozen.uri, committed.frozen.hash));
-      const planReview = this.project(input.sessionId, null, null, undefined, {
-        reviewId: pending.reviewId,
-        kind: 'approve',
+      const activeApprovedPlan = resolveActiveApprovedPlan(input.sessionId, this.store.read(input.sessionId));
+      const planReview = this.project(input.sessionId, null, null, {
+        decision: {
+          reviewId: pending.reviewId,
+          kind: 'approve',
+        },
+        activeApprovedPlan: activeApprovedPlan ?? undefined,
       });
       return {
         decision: 'approve',
@@ -429,6 +451,12 @@ export class AgentPlanReviewRequestService {
     } finally {
       pending.answering = false;
     }
+  }
+
+  /** Refreshes and broadcasts the projection immediately after an approved plan is explicitly closed. */
+  closeApprovedPlanProjection(sessionId: string): PlanReviewProjection {
+    this.heads.delete(sessionId);
+    return this.projection(sessionId);
   }
 
   cancelTurn(turnId?: string): void {

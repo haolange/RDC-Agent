@@ -1,8 +1,9 @@
 import { createHash } from 'crypto';
+import { clampReasoningSelection, isReasoningSelection, type ReasoningControl } from '@shared/types/modelCapability';
 import { contextTierPromptCap, resolveContextTierChoices } from '@shared/utils/contextTiers';
 import { resolveExecutionBinding, resolveModelControls } from '@shared/utils/modelControls';
 import { providerConnectionIdentity } from '@shared/utils/providerConnectionIdentity';
-import { isRetiredProviderModel } from '../../provider-catalog/ProviderCatalogRegistry';
+import { getLoadedProviderSurface, isRetiredProviderModel } from '../../provider-catalog/ProviderCatalogRegistry';
 import { isAdmittedDiscoveredModel, normalizeDiscoveredModelMatchKey } from './DiscoveryAdmission';
 import type {
   CapabilityEvidence,
@@ -12,7 +13,6 @@ import type {
 } from '@shared/types/providerCapability';
 import type { JsonValue } from '@shared/utils/jsonValue';
 import type { LlmProviderCatalogOwnership, LlmProviderEntry } from '@shared/types/settings';
-import type { ReasoningControl } from '@shared/types/modelCapability';
 import type { CatalogLayerContribution, EffectiveCatalogRequest, PartialContextTier } from './effectiveCatalogTypes';
 
 function cloneJsonValue(value: unknown): unknown {
@@ -69,6 +69,22 @@ function createUnknownReasoning(): ReasoningControl {
     defaultSelection: 'off',
     wireProfile: { kind: 'none' },
   };
+}
+
+function normalizeReasoningControl(reasoning: ReasoningControl): ReasoningControl {
+  const candidate: unknown = reasoning.defaultSelection;
+  if (isReasoningSelection(candidate)) return reasoning;
+  const defaultSelection =
+    clampReasoningSelection(reasoning.lockedSelection ?? reasoning.levels[0], reasoning) ?? 'off';
+  return { ...reasoning, defaultSelection };
+}
+
+function withSurfaceRouteHeaders(providerId: string, route: CatalogModelRoute): CatalogModelRoute {
+  const surfaceHeaders = getLoadedProviderSurface(providerId)?.routes.find(
+    (candidate) => candidate.protocol === route.protocol,
+  )?.headers;
+  if (!surfaceHeaders || Object.keys(surfaceHeaders).length === 0) return route;
+  return { ...route, headers: { ...surfaceHeaders, ...(route.headers ?? {}) } };
 }
 
 function createConservativeModel(
@@ -324,6 +340,39 @@ function sanitizeUserContribution(
   };
 }
 
+function pruneDiscoveryOrdinaryPatch(
+  ordinaryPatch: Record<string, unknown>,
+  source: CatalogLayerContribution['source'],
+  matched: boolean,
+  patchModelId: string,
+  model: EffectiveModel,
+): void {
+  if (source !== 'discovery') return;
+  if (
+    matched &&
+    typeof ordinaryPatch.label === 'string' &&
+    ordinaryPatch.label.toLowerCase() === patchModelId.toLowerCase() &&
+    model.label &&
+    model.label !== model.modelId
+  ) {
+    delete ordinaryPatch.label;
+  }
+  if (
+    (matched || model.route.source === 'user') &&
+    isObject(ordinaryPatch.route) &&
+    ordinaryPatch.route.source === 'catalog'
+  ) {
+    delete ordinaryPatch.route;
+  }
+  if (
+    typeof ordinaryPatch.defaultBudgetTokens === 'number' &&
+    ordinaryPatch.defaultBudgetTokens <= 0 &&
+    model.defaultBudgetTokens > 0
+  ) {
+    delete ordinaryPatch.defaultBudgetTokens;
+  }
+}
+
 function applyLayer(
   models: Map<string, EffectiveModel>,
   request: EffectiveCatalogRequest,
@@ -412,26 +461,7 @@ function applyLayer(
     const ordinaryPatch: Record<string, unknown> = rekeyFromDiscovery
       ? { ...ordinaryFields, ...availabilityPatch }
       : { ...ordinaryFields, ...availabilityPatch, ...(aliases !== undefined ? { aliases } : {}) };
-    // Discovery may repeat the catalog default along with a model's availability.
-    // Keep the admitted model's route or the user's configured endpoint in that case.
-    if (
-      layer.source === 'discovery' &&
-      (matched || model.route.source === 'user') &&
-      isObject(ordinaryPatch.route) &&
-      ordinaryPatch.route.source === 'catalog'
-    ) {
-      delete ordinaryPatch.route;
-    }
-    // Live rows without a measured window must not clobber compiled/manifest budgets (Agents picker
-    // requires defaultBudgetTokens > 0; OpenCode Go /models returns ids only).
-    if (
-      layer.source === 'discovery' &&
-      typeof ordinaryPatch.defaultBudgetTokens === 'number' &&
-      ordinaryPatch.defaultBudgetTokens <= 0 &&
-      model.defaultBudgetTokens > 0
-    ) {
-      delete ordinaryPatch.defaultBudgetTokens;
-    }
+    pruneDiscoveryOrdinaryPatch(ordinaryPatch, layer.source, Boolean(matched), patch.modelId, model);
     if (rekeyFromDiscovery) {
       const previousId = model.modelId;
       model.modelId = patch.modelId;
@@ -518,12 +548,13 @@ export function mergeEffectiveCatalog(request: EffectiveCatalogRequest): Effecti
       hasExplicitRouteOptions && model.routeOptions
         ? model.routeOptions.map((option) => ({
             ...cloneJson(option),
+            route: withSurfaceRouteHeaders(request.providerId, cloneJson(option.route)),
             routeRevision: option.routeRevision || routeRevision(option.route, option.id),
           }))
         : [
             {
               id: model.route.protocol,
-              route: cloneJson(model.route),
+              route: withSurfaceRouteHeaders(request.providerId, cloneJson(model.route)),
               routeRevision: routeRevision(model.route, model.route.protocol),
               availability: model.availability,
               ...(model.unavailableReason ? { unavailableReason: model.unavailableReason } : {}),
@@ -535,7 +566,10 @@ export function mergeEffectiveCatalog(request: EffectiveCatalogRequest): Effecti
         )
       : undefined;
     const preferredRouteOptionId = preferredRouteOption ? model.preferredRouteOptionId : undefined;
-    const projectedRoute = preferredRouteOption?.route ?? model.route;
+    const projectedRoute = withSurfaceRouteHeaders(
+      request.providerId,
+      cloneJson(preferredRouteOption?.route ?? model.route),
+    );
     const defaultTier = resolveContextTierChoices(model).normalTier;
     const derivedDefaultBudgetTokens =
       model.defaultBudgetTokens > 0
@@ -554,7 +588,10 @@ export function mergeEffectiveCatalog(request: EffectiveCatalogRequest): Effecti
       defaultBudgetTokens: derivedDefaultBudgetTokens,
       ...(preferredRouteOptionId ? { preferredRouteOptionId } : { preferredRouteOptionId: undefined }),
       contextTiers: model.contextTiers.map((tier) => cloneJson(tier)),
-      controls: cloneJson(model.controls),
+      controls: {
+        ...cloneJson(model.controls),
+        reasoning: normalizeReasoningControl(cloneJson(model.controls.reasoning)),
+      },
       executionBindings: model.executionBindings?.map((binding) => cloneJson(binding)),
       provenance: model.provenance.map((evidence) => ({ ...evidence })),
     };

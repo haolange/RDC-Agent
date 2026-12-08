@@ -131,11 +131,6 @@ export const ComposerAgentMenu: React.FC = () => {
                 <span className="composer-agent-menu-item-check" aria-hidden="true">
                   {isSelected ? <Icon name="check" size={12} /> : null}
                 </span>
-                {description ? (
-                  <span className="composer-agent-menu-item-tooltip" role="tooltip">
-                    {description}
-                  </span>
-                ) : null}
               </PlainButton>
             );
           })}

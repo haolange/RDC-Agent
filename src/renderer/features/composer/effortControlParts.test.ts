@@ -150,14 +150,13 @@ describe('effortControlParts', () => {
       }),
     );
 
-    expect(markup).toContain('composer-model-effort-mode-tip');
-    expect(markup).toContain('>Disabled<');
+    expect(markup).toContain('data-tooltip="Max mode · Disabled"');
     expect(markup).toContain('aria-label="Max mode · Disabled"');
-    expect(markup).not.toContain('>Max mode · Disabled<');
-    expect(markup).toContain('disabled=""');
+    expect(markup).toContain('aria-disabled="true"');
+    expect(markup).not.toContain('composer-model-effort-mode-tip');
   });
 
-  it('shows the mode label in the tip when no status constraint is present', () => {
+  it('shows the mode label in the tooltip when no status constraint is present', () => {
     const markup = renderToStaticMarkup(
       React.createElement(EffortModeIconButton, {
         mode: 'fast',
@@ -170,9 +169,9 @@ describe('effortControlParts', () => {
       }),
     );
 
-    expect(markup).toContain('>Fast mode<');
+    expect(markup).toContain('data-tooltip="Fast mode"');
     expect(markup).toContain('aria-label="Fast mode"');
-    expect(markup).not.toContain('disabled=""');
+    expect(markup).not.toContain('aria-disabled="true"');
   });
 
   it('renders fixed Max mode as active and disabled instead of flashing off', () => {
@@ -190,7 +189,7 @@ describe('effortControlParts', () => {
     );
 
     expect(markup).toContain('aria-checked="true"');
-    expect(markup).toContain('disabled=""');
+    expect(markup).toContain('aria-disabled="true"');
     expect(markup).toContain('composer-model-effort-mode');
     expect(markup).toContain('is-active');
     expect(markup).toContain('Fixed');

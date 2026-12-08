@@ -40,7 +40,8 @@ export const ProviderAuthModeField: React.FC<ProviderAuthModeFieldProps> = ({
           return (
             <Button
               key={mode}
-              variant="secondary"
+              variant="ghost"
+              size="sm"
               className={`settings-provider-auth-option${mode === value ? ' is-active' : ''}`}
               data-testid={`settings-provider-auth-mode-${mode}`}
               role="radio"

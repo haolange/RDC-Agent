@@ -8,7 +8,7 @@ import {
 } from '../../sessions/store/sessionStores';
 import { readReferencedPlan } from '../../sessions/run/sessionPlanReference';
 import { assertDeclaredHandoffForPlan } from './applyDeclaredHandoff';
-import type { RecoverableApprovedHandoff } from '@shared/types/planReview';
+import type { ActiveApprovedPlanSummary, RecoverableApprovedHandoff } from '@shared/types/planReview';
 import type { PlanReviewStateDocument } from '../../sessions/run/PlanReviewStateStore';
 
 /** An accepted user request after approval may already have consumed the intended action. */
@@ -18,19 +18,28 @@ export function hasRequestAfterApproval(sessionId: string, approval: PlanReviewS
     .some((message) => message.role === 'user' && message.createdAt >= approval.updatedAt);
 }
 
-/** Project a manual action only while the exact approved plan is still the unsent offer. */
-export function resolveApprovedHandoff(
+interface ApprovedPlanBinding {
+  approval: PlanReviewStateDocument & {
+    ownerTurnId: string;
+    approvedHash: string;
+    frozenUri: string;
+    approvedHandoff: NonNullable<PlanReviewStateDocument['approvedHandoff']>;
+  };
+  offer: NonNullable<ReturnType<typeof executionOfferStore.read>>;
+  planTitle: string;
+}
+
+function findApprovedPlanBinding(
   sessionId: string,
   approval: PlanReviewStateDocument | null,
-): RecoverableApprovedHandoff | null {
+): ApprovedPlanBinding | null {
   if (
     !approval ||
     approval.status !== 'approved' ||
     !approval.ownerTurnId ||
     !approval.approvedHash ||
     !approval.frozenUri ||
-    !approval.approvedHandoff ||
-    hasRequestAfterApproval(sessionId, approval)
+    !approval.approvedHandoff
   )
     return null;
   const offer = executionOfferStore.read(sessionId);
@@ -60,16 +69,49 @@ export function resolveApprovedHandoff(
         call.planReview.hash === approval.approvedHash,
     )?.planReview;
   if (!ownerReview) return null;
+  return {
+    approval: approval as ApprovedPlanBinding['approval'],
+    offer,
+    planTitle: ownerReview.title,
+  };
+}
+
+/** Exposes an active approved plan (even while running or after a partial/blocked pause) so the user can close it explicitly. */
+export function resolveActiveApprovedPlan(
+  sessionId: string,
+  approval: PlanReviewStateDocument | null,
+): ActiveApprovedPlanSummary | null {
+  const bound = findApprovedPlanBinding(sessionId, approval);
+  if (!bound) return null;
+  const { approval: state, offer, planTitle } = bound;
+  return {
+    planId: state.planId,
+    revision: state.revision,
+    planHash: state.approvedHash,
+    planUri: state.frozenUri,
+    planTitle,
+    agent: offer.targetAgentId,
+  };
+}
+
+/** Project a manual action only while the exact approved plan is still the unsent offer. */
+export function resolveApprovedHandoff(
+  sessionId: string,
+  approval: PlanReviewStateDocument | null,
+): RecoverableApprovedHandoff | null {
+  const bound = findApprovedPlanBinding(sessionId, approval);
+  if (!bound || hasRequestAfterApproval(sessionId, bound.approval)) return null;
+  const { approval: state, offer, planTitle } = bound;
   const source = readReferencedPlan({
     sessionId,
-    planId: approval.planId,
-    revision: approval.revision,
-    uri: approval.frozenUri,
-    expectedHash: approval.approvedHash,
+    planId: state.planId,
+    revision: state.revision,
+    uri: state.frozenUri,
+    expectedHash: state.approvedHash,
   });
   if (
     source.ownerSessionId !== sessionId ||
-    source.turnId !== approval.ownerTurnId ||
+    source.turnId !== state.ownerTurnId ||
     source.agentId !== offer.sourceAgentId
   )
     return null;
@@ -96,10 +138,10 @@ export function resolveApprovedHandoff(
     ...(declared.labelTranslations ? { labelTranslations: declared.labelTranslations } : {}),
     prompt: declared.prompt,
     send: declared.send === true,
-    planId: approval.planId,
-    revision: approval.revision,
-    planHash: approval.approvedHash,
-    planUri: approval.frozenUri,
-    planTitle: ownerReview.title,
+    planId: state.planId,
+    revision: state.revision,
+    planHash: state.approvedHash,
+    planUri: state.frozenUri,
+    planTitle,
   };
 }

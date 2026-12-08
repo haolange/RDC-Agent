@@ -47,6 +47,7 @@ export function createSessionApi(transport: RendererApiTransport): SessionApi {
       expectedPlanHash
         ? transport.invoke('session:applyDeclaredHandoff', id, agent, label, expectedPlanHash)
         : transport.invoke('session:applyDeclaredHandoff', id, agent, label),
+    closeApprovedPlan: (id) => transport.invoke('session:closeApprovedPlan', id),
   };
 }
 

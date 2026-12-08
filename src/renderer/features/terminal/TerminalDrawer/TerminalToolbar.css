@@ -1,23 +1,29 @@
-.runtime-terminal-titlebar {
+.runtime-terminal-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 42px;
-  padding: var(--space-2) var(--runtime-terminal-inline-padding) var(--space-1);
-  border-bottom: 1px solid var(--token-border-card);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--token-bg-shell) 96%, transparent),
-    color-mix(in srgb, var(--token-bg-shell) 72%, transparent)
-  );
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--runtime-terminal-inline-padding);
+  border-bottom: 1px solid var(--token-border-subtle);
+  background: var(--token-bg-shell);
+}
+
+.runtime-terminal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-end;
 }
 
 .runtime-terminal-title-group {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .runtime-terminal-title {
@@ -78,24 +84,6 @@
 
 .runtime-terminal-close-workspace {
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-lg);
-  background: transparent;
-  color: var(--token-text-secondary);
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.runtime-terminal-close-workspace:hover,
-.runtime-terminal-close-workspace:focus-visible {
-  background: var(--token-bg-raised);
-  color: var(--token-text-primary);
 }
 
 .runtime-terminal-toolbar {
@@ -103,10 +91,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  min-height: 46px;
-  padding: var(--space-2) var(--runtime-terminal-inline-padding);
-  border-bottom: 1px solid var(--token-border-card);
-  background: color-mix(in srgb, var(--token-bg-shell) 82%, transparent);
+  min-width: 0;
 }
 
 .runtime-terminal-tools {

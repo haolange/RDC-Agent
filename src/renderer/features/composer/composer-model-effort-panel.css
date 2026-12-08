@@ -2,7 +2,7 @@
   position: absolute;
   right: 0;
   bottom: calc(100% + var(--space-2));
-  z-index: var(--z-dropdown);
+  z-index: var(--z-floating);
   width: min(20rem, calc(100vw - var(--space-4)));
   max-height: min(24rem, calc(100vh - var(--space-8)));
   overflow: visible;
@@ -82,6 +82,28 @@
   font-size: var(--type-meta-size);
 }
 
+.composer-model-effort-provider {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
+.composer-model-effort-note {
+  margin: var(--space-1) 0 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  text-wrap: pretty;
+}
+
+.composer-model-effort-note.is-error {
+  color: var(--token-status-error);
+}
+
 .composer-model-effort-mode[data-mode='max-context'] .ui-icon {
   fill: none;
   stroke: currentColor;
@@ -126,35 +148,8 @@
   background: color-mix(in srgb, var(--composer-mode-accent) 10%, transparent);
 }
 
-.composer-model-effort-mode:disabled:hover,
-.composer-model-effort-mode:disabled:focus-visible {
+.composer-model-effort-mode[aria-disabled='true']:hover,
+.composer-model-effort-mode[aria-disabled='true']:focus-visible {
   color: var(--token-text-secondary);
   background: transparent;
-}
-
-.composer-model-effort-mode-tip {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + var(--space-6));
-  z-index: var(--z-tooltip);
-  width: max-content;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-full);
-  background: var(--token-bg-raised);
-  box-shadow: var(--token-shadow-raised);
-  color: var(--token-text-primary);
-  font-size: var(--type-meta-size);
-  line-height: var(--leading-normal);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%);
-  visibility: hidden;
-  white-space: nowrap;
-}
-
-.composer-model-effort-mode:hover .composer-model-effort-mode-tip,
-.composer-model-effort-mode:focus-visible .composer-model-effort-mode-tip {
-  opacity: 1;
-  visibility: visible;
 }
