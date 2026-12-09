@@ -259,6 +259,8 @@ it(
         const source = fs.readFileSync(sourcePath, 'utf8');
         const split = /^---\r?\n([\s\S]*?)\r?\n---([\s\S]*)$/u.exec(source)!;
         const meta = YAML.parse(split[1]!);
+        // A skill without allowed-tools leaves the profile's tools as they are.
+        const allowedTools: string[] | undefined = meta['allowed-tools'];
         const handle = new TurnHandle({
           sessionKey: sessionId,
           turnId: sessionId,
@@ -269,7 +271,7 @@ it(
           artifactReadTool as unknown as AgentTool,
           createTurnCompletionTool(handle),
           ...createInvestigationTools(sessionId, { service }),
-        ].filter((tool) => meta['allowed-tools'].includes(tool.name));
+        ].filter((tool) => !allowedTools || allowedTools.includes(tool.name));
         const plan = new PromptPlanBuilder().build({
           profile: profiles[0]!,
           scopedInstructions: { sources: [], diagnostics: [], totalBytes: 0 },
@@ -278,7 +280,7 @@ it(
               id: skillId,
               name: skillId,
               description: meta.description,
-              allowedTools: meta['allowed-tools'],
+              allowedTools: allowedTools ?? [],
               scope: 'builtin',
               sourcePath,
               sourceHash: createHash('sha256').update(source).digest('hex'),

@@ -4,6 +4,7 @@ import {
   type ClaimRecord,
   type EvidenceRecord,
   type ExperimentRecord,
+  type InvestigationArtifactKind,
   type InvestigationReport,
   type MissionCheckpoint,
 } from '@shared/types/renderdocInvestigation';
@@ -15,7 +16,7 @@ const clip = (text: string | undefined, max: number): string | undefined =>
 /** One stored version: what the closing-review work state compares, never the record's text. */
 export interface InvestigationRecordVersion {
   artifactId: string;
-  kind: string;
+  kind: InvestigationArtifactKind;
   status: string;
   contentHash: string;
 }

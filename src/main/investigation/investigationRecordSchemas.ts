@@ -19,6 +19,7 @@ import {
   INVESTIGATION_ARTIFACT_STATUSES,
   INVESTIGATION_MISSIONS,
   INVESTIGATION_RECORD_TYPES,
+  KNOWLEDGE_PROPOSAL_ACTIONS,
   REPORT_CANDIDATE_STATUSES,
   VERIFICATION_LEVELS,
   WORLD_STATE_KINDS,
@@ -35,9 +36,12 @@ import {
   type InvestigationRecord,
   type InvestigationRecordType,
   type InvestigationReport,
+  type KnowledgeProposal,
   type MissionCheckpoint,
   type WorldState,
 } from '@shared/types/renderdocInvestigation';
+import { KNOWLEDGE_CARD_TYPES, KNOWLEDGE_RELATION_KINDS } from '@shared/types/knowledge';
+import { KnowledgeScopeSchema } from '@shared/types/knowledgeScopeSchema';
 import { isCausalOrCounterfactualClaim } from './investigationInvariants';
 import { VisualReportSchema } from './surface/visualReportSchema';
 import type { VisualReportRecord } from '@shared/types/investigationVisualReport';
@@ -431,6 +435,45 @@ export const InvestigationReportSchema: ZodType<InvestigationReport> = z
   })
   .strict();
 
+const KnowledgeProposalItemSchema = z
+  .object({
+    action: z.enum(KNOWLEDGE_PROPOSAL_ACTIONS),
+    type: z.enum(KNOWLEDGE_CARD_TYPES),
+    title: nonEmpty,
+    body: nonEmpty,
+    rationale: nonEmpty,
+    scope: KnowledgeScopeSchema,
+    verification: z.object({ level: z.enum(VERIFICATION_LEVELS), note: nonEmpty }).strict(),
+    sourceRefs: z
+      .array(z.object({ uri: nonEmpty, expectedHash: hashValue }).strict())
+      .min(1)
+      .describe('session:// URIs of the records and tool results the item rests on, with the hash that was read.'),
+    relatedCards: z
+      .array(
+        z
+          .object({
+            cardId: nonEmpty,
+            contentHash: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/i),
+            relation: z.enum(KNOWLEDGE_RELATION_KINDS),
+          })
+          .strict(),
+      )
+      .describe('Existing cards at the version compared; every action other than add names at least one.'),
+    negative: z
+      .object({ when: nonEmpty, whatFailed: nonEmpty, why: nonEmpty, evidence: nonEmpty, doNotRetryUnless: nonEmpty })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine((item) => item.action === 'add' || item.relatedCards.length > 0, {
+    message: 'an action other than add names the existing cards it changes in relatedCards',
+    path: ['relatedCards'],
+  });
+
+export const KnowledgeProposalSchema: ZodType<KnowledgeProposal> = z
+  .object({ items: z.array(KnowledgeProposalItemSchema).min(1).max(8) })
+  .strict();
+
 export const ArtifactSourceRefSchema: ZodType<ArtifactSourceRef> = z
   .object({
     artifactId: nonEmpty,
@@ -488,6 +531,7 @@ export interface InvestigationRecordByType {
   MissionCheckpoint: MissionCheckpoint;
   InvestigationReport: InvestigationReport;
   VisualReport: VisualReportRecord;
+  KnowledgeProposal: KnowledgeProposal;
 }
 
 const RECORD_SCHEMAS: { [Type in InvestigationRecordType]: ZodType<InvestigationRecordByType[Type]> } = {
@@ -501,6 +545,7 @@ const RECORD_SCHEMAS: { [Type in InvestigationRecordType]: ZodType<Investigation
   MissionCheckpoint: MissionCheckpointSchema,
   InvestigationReport: InvestigationReportSchema,
   VisualReport: VisualReportSchema,
+  KnowledgeProposal: KnowledgeProposalSchema,
 };
 
 /** The schema exposed to callers for one investigation record type. */

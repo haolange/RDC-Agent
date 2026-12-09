@@ -5,8 +5,6 @@ import {
   KNOWLEDGE_CASE_CHAPTERS,
   KNOWLEDGE_IMAGE_ROLES,
   KNOWLEDGE_LIFECYCLES,
-  KNOWLEDGE_RELATION_KINDS,
-  KNOWLEDGE_SCOPE_AXES,
   type KnowledgeCardRecord,
   type KnowledgeCaseChapters,
   type KnowledgeImageRef,
@@ -14,39 +12,10 @@ import {
   type KnowledgeRelation,
   type KnowledgeScope,
 } from '@shared/types/knowledge';
+import { KnowledgeRelationSchema, KnowledgeScopeSchema } from '@shared/types/knowledgeScopeSchema';
 import { sanitizeKnowledgeImages } from './knowledgeImages';
 
 const optionalString = z.string().trim().min(1).optional();
-
-export const KnowledgeScopeSchema = z
-  .object({
-    project: optionalString,
-    engine: optionalString,
-    engineVersion: optionalString,
-    api: optionalString,
-    platform: optionalString,
-    gpuVendor: optionalString,
-    gpuArch: optionalString,
-    device: optionalString,
-    driver: optionalString,
-    capture: optionalString,
-    pipelineStage: optionalString,
-    pass: optionalString,
-    shaderFamily: optionalString,
-    materialFamily: optionalString,
-    quality: optionalString,
-    resolution: optionalString,
-    featureConfiguration: optionalString,
-    exclusions: z.partialRecord(z.enum(KNOWLEDGE_SCOPE_AXES), z.array(z.string().trim().min(1))).optional(),
-  })
-  .strict();
-
-export const KnowledgeRelationSchema = z
-  .object({
-    kind: z.enum(KNOWLEDGE_RELATION_KINDS),
-    targetCardId: z.string().trim().min(1),
-  })
-  .strict();
 
 export const KnowledgeImageRefSchema = z
   .object({

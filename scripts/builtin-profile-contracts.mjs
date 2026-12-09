@@ -38,6 +38,7 @@ const INTERNAL_PROFILE_WRITES = {
   investigator: ['claim', 'experiment'],
   verifier: ['challenge'],
   reporter: ['report', 'visual_report'],
+  researcher: ['knowledge_proposal'],
 };
 export const ROOT_SKILL_IDS = [
   'execution-orchestrator',
@@ -213,7 +214,19 @@ export function assertParsedProfileContracts(id, definition) {
     assert(definition.userInvocable === false, `${id} must be an internal Agent`);
     assert(definition.accessCeiling === 'read-only', `${id} must have a read-only ceiling`);
     assertIncludesAll(skills, INTERNAL_PROFILE_SKILLS[id], `${id} skills`);
-    assertIncludesNone(tools, ['shell', 'rdc_probe', 'subagent'], `${id} tools`);
+    assertIncludesNone(
+      tools,
+      [
+        'shell',
+        'rdc_probe',
+        'subagent',
+        'knowledge',
+        'knowledge_candidate_create',
+        'knowledge_write',
+        'knowledge_promote',
+      ],
+      `${id} tools`,
+    );
     assert(handoffs.length === 0 && agents.length === 0, `${id} must not delegate or hand off`);
     const writes = INTERNAL_PROFILE_WRITES[id] ?? [];
     assert(

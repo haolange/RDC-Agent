@@ -331,3 +331,56 @@ it('updates the open visual report when the session publishes its exact linked v
   expect(visual?.querySelector('.visual-report-title')).toBeNull();
   expect(reader()!.querySelector('.ui-reading-sheet-title')?.textContent).toBe('Hair');
 });
+
+it('reads a knowledge proposal item by item, its sources as record chips and no card ids or hashes', async () => {
+  const sourceHash = `sha256:${'c'.repeat(64)}`;
+  data.read.mockResolvedValue({
+    ok: true,
+    status: 'ready',
+    contentHash: hash,
+    manifest: {
+      ...experimentRead().manifest!,
+      kind: 'knowledge_proposal',
+      recordType: 'KnowledgeProposal',
+      title: 'Distilled',
+    },
+    record: {
+      items: [
+        {
+          action: 'narrow',
+          type: 'pattern',
+          title: 'Check the bias first',
+          body: 'When the condition holds, compare the distinguishing value.',
+          rationale: 'Established by observation.',
+          scope: { api: 'Vulkan', exclusions: { gpuVendor: ['Other'] } },
+          verification: { level: 'observed', note: 'Observed in replay.' },
+          sourceRefs: [
+            { uri: 'session://investigation/records/claim-a.json', expectedHash: sourceHash },
+            { uri: 'session://tool-outputs/call-1.json', expectedHash: sourceHash },
+          ],
+          relatedCards: [{ cardId: 'user:patterns/bias.md', contentHash: 'd'.repeat(64), relation: 'specializes' }],
+          negative: {
+            when: 'Bias looked wrong',
+            whatFailed: 'Raising it alone',
+            why: 'The cause was upstream',
+            evidence: 'Unchanged pixels',
+            doNotRetryUnless: 'The upstream value is fixed',
+          },
+        },
+      ],
+    },
+  } satisfies InvestigationReadIpcResult);
+  await render('session');
+  await act(async () => host.querySelector<HTMLButtonElement>('.opener')!.click());
+  const body = reader()!.querySelector('.investigation-report')!;
+  expect(body.querySelector('h3')!.textContent).toBe('Check the bias first');
+  expect(body.textContent).toContain('investigationReader.proposal.action.narrow');
+  expect(body.textContent).toContain('knowledgeCenter.typePattern');
+  expect(body.textContent).toContain('investigationReader.report.verification.observed');
+  expect(body.textContent).toContain('knowledgeCenter.scope.api');
+  expect(body.textContent).toContain('The upstream value is fixed');
+  const chips = body.querySelectorAll('a.markdown-local-chip');
+  expect(chips).toHaveLength(1);
+  expect(chips[0]!.getAttribute('href')).toBe(`session://investigation/records/claim-a.json#${sourceHash}`);
+  expect(body.textContent).not.toMatch(/user:patterns|sha256|cccc/u);
+});

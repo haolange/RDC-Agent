@@ -1,7 +1,6 @@
 ---
 name: knowledge-retrieval
 description: Search, read, and compile scoped Knowledge into a sourced Brief or Pack without writing or promoting cards.
-allowed-tools: [subagent_report, turn_complete, artifact_read, knowledge_browse, knowledge_search, knowledge_read, knowledge_compile, read_image]
 ---
 
 # Knowledge Retrieval

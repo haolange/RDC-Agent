@@ -1,6 +1,6 @@
 /**
  * Canonical builtin Skill inventory for T12.
- * 23 Mission / Knowledge / Coordinator + 10 general. No orphan, duplicate, or legacy names.
+ * 25 Mission / Knowledge / Coordinator + 10 general. No orphan, duplicate, or legacy names.
  */
 
 export const GENERAL_SKILL_IDS = [
@@ -38,6 +38,8 @@ export const MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS = [
   'resource-versioning',
   'cross-capture-alignment',
   'knowledge-retrieval',
+  'knowledge-research',
+  'knowledge-distillation',
   'knowledge-candidate',
   'renderdoc-glossary',
 ] as const;

@@ -2,6 +2,7 @@ import { useI18n } from '../../i18n';
 import { InlineError } from '../../ui/InlineError';
 import { EvidenceImages } from './EvidenceImages';
 import { ExperimentFigureView } from './ExperimentFigure';
+import { KnowledgeProposalPage } from './KnowledgeProposalPage';
 import { ReportReviewPage } from './ReportReviewPage';
 import { VisualReportPage } from './VisualReportPage';
 import type {
@@ -10,6 +11,7 @@ import type {
   ExperimentRecord,
   InvestigationReadIpcResult,
   InvestigationReport,
+  KnowledgeProposal,
 } from '@shared/types/renderdocInvestigation';
 import type { InvestigationFigures } from '@shared/types/investigationFigures';
 
@@ -41,9 +43,9 @@ function EvidenceFigures({
 }
 
 /**
- * A verified record as the reader shows it: a report as its review page, a visual report as its laid-out page, an
- * experiment with its receipts and figure, evidence with the images it cites, and any other record as its own
- * statement.
+ * A verified record as the reader shows it: a report as its review page, a visual report as its laid-out page, a
+ * knowledge proposal item by item, an experiment with its receipts and figure, evidence with the images it cites, and
+ * any other record as its own statement.
  */
 export function InvestigationRecordBody({
   sessionId,
@@ -74,6 +76,8 @@ export function InvestigationRecordBody({
       ) : (
         <InlineError>{t('app.error.loadFailed')}</InlineError>
       );
+    case 'knowledge_proposal':
+      return <KnowledgeProposalPage sessionId={sessionId} proposal={record as KnowledgeProposal} />;
     case 'experiment': {
       const experiment = record as ExperimentRecord;
       const figure = figures?.experiments.find((entry) => entry.experimentId === experiment.experimentId);

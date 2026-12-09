@@ -10,8 +10,8 @@ export interface InvestigationKindRegistryEntry {
   schema: `${typeof INVESTIGATION_NAMESPACE}.${InvestigationRecordType}`;
   /**
    * Whether the kind's body is a node of the record graph: it owns or cites logical IDs that other records, the
-   * completion gate and read repair walk. A presentation kind (the visual report) is outside the graph: only a read of
-   * that one record parses its body, so a body that no longer matches its schema fails that read alone.
+   * completion gate and read repair walk. A kind outside the graph (the visual report, a knowledge proposal) is read
+   * alone: only a read of that one record parses its body, so a body that no longer matches its schema fails that read alone.
    */
   graph: boolean;
 }
@@ -27,6 +27,12 @@ export const INVESTIGATION_KIND_REGISTRY: readonly InvestigationKindRegistryEntr
   { kind: 'checkpoint', recordType: 'MissionCheckpoint', schema: 'rdc.investigation.MissionCheckpoint', graph: true },
   { kind: 'report', recordType: 'InvestigationReport', schema: 'rdc.investigation.InvestigationReport', graph: true },
   { kind: 'visual_report', recordType: 'VisualReport', schema: 'rdc.investigation.VisualReport', graph: false },
+  {
+    kind: 'knowledge_proposal',
+    recordType: 'KnowledgeProposal',
+    schema: 'rdc.investigation.KnowledgeProposal',
+    graph: false,
+  },
 ] as const;
 
 const KIND_BY_ID = new Map<string, InvestigationKindRegistryEntry>(

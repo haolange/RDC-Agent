@@ -4,6 +4,7 @@ import { charsToTokens } from '@shared/utils/tokens';
 import { redactSecretsDeep } from '../../runtime/secretRedaction';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
+import { isGraphKind } from '../../investigation/investigationKindRegistry';
 import {
   collectInvestigationClosingFacts,
   type InvestigationClosingFacts,
@@ -240,7 +241,8 @@ export async function readClosingWorkIndex(
 
 /**
  * The key a verdict is reused under. It holds the declared disposition and every fact that can change whether
- * stopping is right: record versions (except reports and visual reports, whose wording and layout change nothing),
+ * stopping is right: record versions (except reports and records outside the graph, whose wording and layout change
+ * nothing),
  * signed native receipts, every evidential result of this turn, Task and execution states, permission, capture and
  * host-verified conditions.
  * The declaration's wording is not part of it, and neither is the tool-call count: `turn_complete` does not move that
@@ -256,7 +258,7 @@ export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarge
   return stableDigest({
     disposition,
     records: index.facts.versions
-      .filter((version) => version.kind !== 'report' && version.kind !== 'visual_report')
+      .filter((version) => version.kind !== 'report' && isGraphKind(version.kind))
       .map((version) => [version.artifactId, version.status, version.contentHash])
       .sort(),
     receipts: index.receipts,

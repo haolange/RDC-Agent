@@ -12,6 +12,7 @@ const ARTIFACT_ICONS: Record<InvestigationArtifactKind, IconName> = {
   checkpoint: 'artifact-checkpoint',
   report: 'artifact-report',
   visual_report: 'artifact-visual-report',
+  knowledge_proposal: 'knowledge-candidate',
 };
 
 export function RightRailArtifactGlyph({ kind }: { kind: InvestigationArtifactKind }) {

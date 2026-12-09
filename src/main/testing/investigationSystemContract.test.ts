@@ -107,6 +107,7 @@ describe('investigation system contract', () => {
       'checkpoint',
       'report',
       'visual_report',
+      'knowledge_proposal',
     ]);
     const { service } = createInvestigationHarness();
     const written = writeDraft(service, 'world_state', baselineWorld());
@@ -1170,9 +1171,9 @@ describe('investigation system contract', () => {
 
   it('investigation.contract.mission.completion', () => {
     expect.hasAssertions();
-    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(23);
+    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(25);
     expect(GENERAL_SKILL_IDS).toHaveLength(10);
-    expect(CANONICAL_SKILL_IDS).toHaveLength(33);
+    expect(CANONICAL_SKILL_IDS).toHaveLength(35);
     const runner = readRepo('src/main/agent-runtime/orchestration/AgentTurnRunner.ts');
     const conversation = readRepo('src/main/conversation/ConversationTurnRunner.ts');
     expect(runner).toMatch(/validateCompletion/);
