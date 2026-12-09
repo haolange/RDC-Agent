@@ -462,7 +462,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 |---|---|---|
 | 名册收敛 | 待用户确认（四个入口不变，内部 Agent 收为九个：Investigator、Researcher、Reporter、Pipeline Analyst 原地改名，新增 Executor；Investigator 在规划与执行两阶段复用；旧 id 进保留名单 fail-fast，Settings → Agents 里旧的模型指定失效需重选） | 通过（42e4e88d6 本机 Settings 九个内部 Agent，Executor 与 Researcher 模型保存后重开保留；本轮未重测） |
 | Executor 委派 lease | 待用户确认（子回合以委派 lease 冻结 RDC binding 并执行 `shell.rdc`；签名回执记在根会话、按 parent 版本计回放实例，子回合留下的干预由父会话看见并撤销；正常结束回收 lease，退出未确认时隔离父会话；委派入参 `domainExtensions` 的 schema 只接受 `{"rdc":{"requiresLease":true}}`，拒绝时回显收到的值；父会话没有 lease 时提示请用户在 Capture 面板打开文件；受控 CLI 集成测试通过） | 未通过（f206a6e14 本机入口事件 147、终答停在 7388；Android 终答面板 3029，capture_recover 返回绑定失效；Executor 中途停止后可继续手动回放；见 12-09 账本） |
-| Orchestrator 只编排 | 待用户确认（规划期 Mission 不持有 `rdc_probe`，现场观察以委派 lease 交给收窄为只读的 Executor；获批执行期 General 的回放查询与原生操作在调用时被拒，只保留切换、回到入口与恢复，现场工作经 Executor；`ask_user` 等待期间让出 Capture 面板，回答后收回；单测与受控 CLI 集成测试通过） | 待执行（交接单 H 第 2、3、6 步） |
+| Orchestrator 只编排 | 待用户确认（规划期 Mission 不持有 `rdc_probe`，现场观察以委派 lease 交给收窄为只读的 Executor；获批执行期 General 的回放查询与原生操作在调用时被拒，只保留切换、回到入口与恢复，现场工作经 Executor；未打开 capture 时 `ask_user` 等待期间让出 Capture 面板，回答后收回，已打开的回放在提问期间保持锁定；单测与受控 CLI 集成测试通过） | 待执行（交接单 H 第 2、3、6 步） |
 | 知识提炼与 Candidate | 待用户确认（Researcher 写 `knowledge_proposal` 调查记录；终答的 ask「创建知识候选」点击后由 General 按记录建 Candidate；受控样本在真实主进程与协议桩下走通到知识中心待审核） | 待执行（f206a6e14 本机终答未出现创建按钮，未见 Researcher 子执行及提炼记录；Candidate 未验证；见 12-09 账本） |
 
 ### 10.2 一次请求怎样组装
@@ -775,8 +775,8 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 **步骤与预期**
 
 1. 启动后打开 Settings → Agents：列出九个内部 Agent 的新名字。给 Executor 与 Researcher 选模型；旧的模型指定已失效，需要重选。
-2. 新建会话、不打开 capture，在 Debugger 中提交调查。预期：Agent 以 `ask_user` 请你打开 capture，等待期间 Capture 面板的文件、设备与「打开」可用；打开并回答后规划继续，面板重新锁定。
-3. 本机 GPU 打开一份真实 capture，在 Debugger 中规划，批准后执行。判定：规划期 Debugger 自己没有 `rdc_probe` 调用；执行期 General 没有成功的回放查询或原生操作；委派没有返回 "unsupported domain capability request"；每次 Executor 结束后父会话不被锁；离场回到入口事件，没有隔离提示。只记录：规划期是否委派 Executor 观察，实验是否做全、回执几份。
+2. 新建会话、不打开 capture，在 Debugger 中提交调查。预期：Agent 以 `ask_user` 请你打开 capture，等待期间 Capture 面板的文件、设备与「打开」可用；打开并回答后规划继续，面板重新锁定；之后再提问时面板保持锁定。
+3. 本机 GPU 打开一份真实 capture，在 Debugger 中规划，批准后执行。判定：规划期 Debugger 自己没有 `rdc_probe` 调用；执行期 General 没有成功的回放查询或原生操作；委派没有返回 "unsupported domain capability request"；每次 Executor 结束后父会话不被锁；离场回到入口事件，没有隔离提示。只记录：规划期是否委派 Executor 观察，实验是否做全、回执几份；终答不在入口时，最后一次 `capture_restore` 的返回与收尾提示原文。Agent 运行期间，除被要求打开 capture 外不操作 Capture 面板。
 4. RMX3551 远程回放重复第 3 步，预期相同；实验结束后现场恢复到入口。
 5. 在 Executor 执行中途点停止。预期：正常收口时父会话恢复；退出未确认时提示受控恢复，`capture_recover` 后可以继续。
 6. 第 3 步的调查收敛后，查看终答。判定：点击「创建知识候选」后新开一个 General 回合，知识中心 Candidates 出现待审核卡，卡片带来源链接与适用范围。只记录：没有按钮时 Researcher 子执行的返回原文与提炼记录的 `status`。

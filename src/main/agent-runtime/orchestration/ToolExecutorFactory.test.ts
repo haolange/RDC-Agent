@@ -30,6 +30,7 @@ import { deleteFileTool } from '../tools/file/DeleteFileTool';
 import { parseRdcNativeResult } from '../../rdc/RdcNativeProtocol';
 import { directoryLinkType } from '../../platform/paths';
 import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
+import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
@@ -1835,6 +1836,41 @@ describe('ToolExecutorFactory', () => {
     expect(lockWhileWaiting).toBeNull();
     expect(getRdcInteractionLock('ask-session')).toBe('agent_running');
     setRdcInteractionLock('ask-session', 'ask-turn', false);
+  });
+
+  it('keeps an open replay locked while ask_user waits', async () => {
+    setRdcRuntimeContextForSession(
+      'ask-open-session',
+      {
+        contextId: 'ask-context',
+        runtimeOwner: 'rdc-agent',
+        ownerLeaseId: 'ask-lease',
+        backend: 'local',
+        updatedAt: 1,
+      },
+      { projectId: null },
+    );
+    setRdcInteractionLock('ask-open-session', 'ask-turn', true);
+    let lockWhileWaiting: string | null = 'unread';
+    userInputRequest.mockImplementationOnce(async () => {
+      lockWhileWaiting = getRdcInteractionLock('ask-open-session');
+      return 'Event 147.';
+    });
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap: new Map(), definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    await factory.executeAskUserTool(
+      { type: 'toolCall', id: 'ask-2', name: 'ask_user', arguments: { questions: [{ prompt: 'Which event?' }] } },
+      'debugger',
+      { sessionId: 'ask-open-session', turnId: 'ask-turn', eventContext: {}, onEvent: () => undefined } as never,
+    );
+    expect(lockWhileWaiting).toBe('agent_running');
+    setRdcInteractionLock('ask-open-session', 'ask-turn', false);
+    setRdcRuntimeContextForSession('ask-open-session', null);
   });
 
   it('classifies concurrency and reserves a group atomically so none start on failure', () => {

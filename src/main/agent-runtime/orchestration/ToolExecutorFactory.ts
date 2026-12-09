@@ -22,6 +22,7 @@ import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { artifactizeToolResult } from '../tools/ToolResultArtifactizer';
 import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
 import { suspendRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
+import { getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { reserveDispatchBudget } from './TurnCoordinator';
 import { normalizeToolName } from './RuntimeToolPolicy';
@@ -598,9 +599,12 @@ export class ToolExecutorFactory {
       }
 
       onExecutionStart?.();
-      const resumeReplayLock = runtimeContext.sessionId
-        ? suspendRdcInteractionLock(runtimeContext.sessionId, runtimeContext.turnId)
-        : () => undefined;
+      // Only a session with no open capture hands the Capture panel to the user, so they can open one; an open
+      // replay stays locked because the turn's frozen binding and signed entry position depend on it.
+      const resumeReplayLock =
+        runtimeContext.sessionId && !getRdcContextLease(runtimeContext.sessionId)
+          ? suspendRdcInteractionLock(runtimeContext.sessionId, runtimeContext.turnId)
+          : () => undefined;
       const answer = await agentUserInputRequestService
         .request({
           agentId,
