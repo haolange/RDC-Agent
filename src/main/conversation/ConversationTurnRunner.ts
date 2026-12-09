@@ -302,6 +302,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         currentAssistant: () => this.assistantMessage,
       }),
       userContent: userInput.content,
+      ...(input.userMessage.inputSource === 'host' ? { userOrigin: 'host-prompt' as const } : {}),
       visibleTurnIds: prepared.visibleTurnIds,
       activeBranchId: this.assistantMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID,
       policyBudget: input.policyBudget,

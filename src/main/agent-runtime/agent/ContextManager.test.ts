@@ -72,6 +72,21 @@ describe('ContextManager', () => {
       expect(result[2].role).toBe('toolResult');
     });
 
+    it("tells the model a host-authored prompt is not the person's words", () => {
+      const cm = createContextManager();
+      const handoff: UserMessage = {
+        role: 'user',
+        content: 'Execute the approved Debugger plan as General.',
+        hostOrigin: 'host-prompt',
+        timestamp: 1,
+      };
+      const [person, host] = cm.convertToLlm([user('keep highlights'), handoff]);
+      expect(person).toEqual(user('keep highlights'));
+      expect(host?.role === 'user' && typeof host.content === 'string' ? host.content : '').toMatch(
+        /^\[Host prompt: .*not the person's own words.*\]\nExecute the approved Debugger plan as General\.$/su,
+      );
+    });
+
     it('bridges tool-result images into a following user message', () => {
       const cm = createContextManager();
       const withImage: ToolResultMessage = {

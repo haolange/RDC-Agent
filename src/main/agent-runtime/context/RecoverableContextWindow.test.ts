@@ -92,6 +92,23 @@ describe('recoverable model window', () => {
     expect(first.messages).toContainEqual(messages[0]);
     expect(second.messages).toContainEqual(messages[0]);
   });
+  it("pins the person's latest message, not a later host prompt such as the plan's Execute handoff", async () => {
+    const s = setup();
+    const personAsk = user('Preserve normal highlights; unknown cause');
+    const handoff: UserMessage = {
+      ...user('Execute the approved Debugger plan as General.'),
+      hostOrigin: 'host-prompt',
+    };
+    const messages: AgentMessage[] = [
+      personAsk,
+      ...Array.from({ length: 6 }, (_, i) => assistant(`${i}: ${'evidence '.repeat(30)}`)),
+      handoff,
+      ...Array.from({ length: 6 }, (_, i) => assistant(`exec ${i}: ${'evidence '.repeat(30)}`)),
+    ];
+    const result = await s.window.prepare(messages);
+    expect(result.messages).toContainEqual(personAsk);
+    expect(result.messages).not.toContainEqual(handoff);
+  });
   it('archives every original message while sending only the verified window and new originals to the next handoff', async () => {
     const s = setup();
     const messages = history();

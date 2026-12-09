@@ -30,6 +30,7 @@ vi.mock('../../investigation/InvestigationArtifactService', () => ({
 }));
 import { registerDelegatedTaskScope } from '../tasks/DelegatedTaskScopes';
 import { grantDelegatedArtifactAccess } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { readArchivedJournalMessage } from '../tools/primitives/archivedJournalMessage';
 import { serializeHandoffSourceTranscript } from './StructuredHandoffBuilder';
 import {
   projectCompactionJournalMessages,
@@ -37,6 +38,7 @@ import {
   saveCompactionAuthoritySource,
   verifyCompactionAuthoritySource,
 } from './CompactionAuthoritySource';
+import type { Message } from '../core/types';
 beforeEach(() => {
   vi.clearAllMocks();
   authority.tasks = [];
@@ -400,6 +402,56 @@ it('recovers a split source only after checking each current part hash', async (
     expect(() => readCompactionAuthorityJournal('session', saved.uri, saved.hash)).toThrow('hash mismatch');
     expect(() => readCompactionAuthorityJournal('session', next.uri, next.hash)).toThrow('hash mismatch');
     expect(() => verifyCompactionAuthoritySource('session', next)).toThrow('hash mismatch');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('indexes media by canonical #N across chained checkpoints and reads one original message back by that #N', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-compaction-source-'));
+  const paths = new Map<string, string>();
+  const sha = (target: string) => crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex');
+  try {
+    io.write.mockImplementation((_owner, uri: string, content: string | Buffer) => {
+      const target = path.join(directory, uri.split('/').at(-1)!);
+      fs.writeFileSync(target, content);
+      paths.set(uri, target);
+      return { hash: sha(target) };
+    });
+    io.resolve.mockImplementation((_owner, uri: string) => ({
+      absolutePath: paths.get(uri) ?? path.join(directory, 'absent'),
+    }));
+    io.read.mockImplementation((_owner, uri: string, options?: { expectedHash?: string }) => {
+      const target = paths.get(uri);
+      if (!target) throw new Error('missing source');
+      if (options?.expectedHash && options.expectedHash !== sha(target)) throw new Error('hash mismatch');
+      return { hash: sha(target) };
+    });
+    const first = [
+      { role: 'user' as const, content: 'Find why the hair turns white.', timestamp: 1 },
+      { role: 'assistant' as const, content: [{ type: 'text' as const, text: 'Reading the frame.' }], timestamp: 2 },
+    ] as never as Message[];
+    const saved = await saveCompactionAuthoritySource('session', first);
+    io.list.mockReturnValue([saved.uri]);
+    const screenshot = {
+      role: 'toolResult' as const,
+      toolName: 'rdc_thumbnail',
+      toolCallId: 'thumb',
+      isError: false,
+      content: [{ type: 'image' as const, data: Buffer.from('white-dot').toString('base64'), mimeType: 'image/png' }],
+      timestamp: 3,
+    };
+    const next = await saveCompactionAuthoritySource('session', [...first, screenshot] as never as Message[]);
+
+    expect(next.journalPrefix?.count).toBe(2);
+    const media = (JSON.parse(next.context) as { media: Array<{ messageIndex: number; uri: string }> }).media;
+    expect(media).toEqual([expect.objectContaining({ messageIndex: 2, blockIndex: 0 })]);
+    const read = readArchivedJournalMessage('session', next.uri, next.hash, 2);
+    expect(read).toMatchObject({ index: 2, total: 3, truncated: false });
+    expect(JSON.stringify(read.message)).toContain(`Image: ${media[0]!.uri} sha256:`);
+    expect(readArchivedJournalMessage('session', next.uri, `sha256:${next.hash}`, 0).message).toEqual(first[0]);
+    expect(() => readArchivedJournalMessage('session', next.uri, next.hash, 3)).toThrow('#0..#2');
+    expect(() => readArchivedJournalMessage('session', next.uri, undefined, 0)).toThrow('expectedHash');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

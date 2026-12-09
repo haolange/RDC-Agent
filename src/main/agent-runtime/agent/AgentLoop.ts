@@ -562,6 +562,7 @@ async function streamAssistantResponseWithRecovery(
             context.messages.push({
               role: 'user',
               content: [{ type: 'text', text: 'Continue.' }],
+              hostOrigin: 'recovery',
               timestamp: Date.now(),
             });
             continue;

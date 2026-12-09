@@ -370,10 +370,12 @@ export async function saveCompactionAuthoritySource(
     break;
   }
   const media: ArchivedMedia[] = [];
+  const segmentStart = journalPrefix?.count ?? 0;
+  // Media is indexed by canonical journal position, the same #N the compaction transcript and host facts cite.
   const recoverableMessages = projectCompactionJournalMessages(
     sessionId,
-    journalMessages.slice(journalPrefix?.count ?? 0),
-    (entry) => media.push(entry),
+    journalMessages.slice(segmentStart),
+    (entry) => media.push({ ...entry, messageIndex: segmentStart + entry.messageIndex }),
   );
   const stateHash = hashScopedResource(authorityContext);
   const fullContext = JSON.stringify({ ...fullState, media });

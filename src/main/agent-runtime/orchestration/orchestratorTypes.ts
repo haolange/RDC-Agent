@@ -63,6 +63,8 @@ export interface AgentTurnOptions {
   requestPlan?: RequestPlan;
   requestId?: string;
   userContent?: UserMessage['content'];
+  /** Set when the turn's input is a prompt the app sent for a control the person used, not their own words. */
+  userOrigin?: 'host-prompt';
   preloadSkillIds?: string[];
   policyBudget?: PolicyBudgetState;
   subagentBudget?: SubagentBudgetState;

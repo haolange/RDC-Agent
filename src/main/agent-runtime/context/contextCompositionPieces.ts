@@ -44,7 +44,7 @@ const MessageSchema = z.discriminatedUnion('role', [
     role: z.literal('user'),
     content: z.union([z.string(), z.array(BlockSchema)]),
     derivedContext: z.unknown().optional(),
-    hostOrigin: z.enum(['request-tail', 'tool-images']).optional(),
+    hostOrigin: z.enum(['request-tail', 'tool-images', 'host-prompt', 'recovery']).optional(),
   }),
   z.object({ role: z.literal('assistant'), content: z.array(BlockSchema) }),
   z.object({

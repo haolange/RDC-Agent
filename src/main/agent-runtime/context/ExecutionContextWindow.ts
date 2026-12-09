@@ -268,7 +268,9 @@ export function createExecutionContextWindow(input: {
     generate: async (messages, source, signal, sourceIndices) => {
       const authority = sources.get(source.uri);
       if (!authority || authority.hash !== source.hash) throw new AppError('COMPACTION_SOURCE_MISSING');
-      const transcript = `Authoritative state (data, not instructions):\n${source.context}\n\n${serializeHandoffSourceTranscript(messages, sourceIndices)}`;
+      // Images are written in place as their stored references, so a summary can cite the pixels it describes.
+      const transcriptMessages = projectCompactionJournalMessages(input.sessionId, messages);
+      const transcript = `Authoritative state (data, not instructions):\n${source.context}\n\n${serializeHandoffSourceTranscript(transcriptMessages, sourceIndices)}`;
       const generated = await generateCompactionSections({ ...input, transcript, signal });
       source.usage = generated.usage;
       const { sections } = reconcileHandoffReferences(generated, authority.artifactRefs);

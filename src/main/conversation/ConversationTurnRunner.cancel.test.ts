@@ -135,6 +135,22 @@ it('passes only genuine user messages from the active branch as permission revie
   expect(reviewAuthority).toHaveBeenCalledExactlyOnceWith(['You may run the local report script.']);
 });
 
+it("hands the agent a host-sent prompt as the host's, and a person's message as theirs", async () => {
+  const origins: unknown[] = [];
+  orchestrator.sendProfileMessage.mockImplementation(async (turn) => {
+    origins.push(turn.userOrigin);
+    turn.onTerminalContext({ messages: [], executionIdentity: {}, status: 'stopped' });
+  });
+  await runTurn(true, undefined, (input) => {
+    input.userMessage.inputSource = 'host';
+  }).done;
+  await runTurn(true, undefined, (input) => {
+    input.userMessage.inputSource = 'person';
+  }).done;
+  orchestrator.sendProfileMessage.mockReset();
+  expect(origins).toEqual(['host-prompt', undefined]);
+});
+
 describe('completeProfileTurn kernel cancellation', () => {
   it('commits a stopped terminal when the turn handle aborts without a session Stop', async () => {
     orchestrator.sendProfileMessage.mockImplementationOnce(async (turn) => {

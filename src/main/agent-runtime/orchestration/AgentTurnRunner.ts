@@ -377,6 +377,7 @@ export class AgentTurnRunner {
     const userMessage: UserMessage = {
       role: 'user',
       content: appendOfflineCaptureNote(rawUserContent, offlineNotice),
+      ...(input.options?.userOrigin ? { hostOrigin: input.options.userOrigin } : {}),
       timestamp: nowMs(),
     };
     return {

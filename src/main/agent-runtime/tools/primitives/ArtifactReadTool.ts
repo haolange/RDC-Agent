@@ -16,6 +16,7 @@ import {
 } from '../../../sessions/artifacts/SessionArtifactTextSearch';
 import { materializeRecordedRdcRequest, type RecordedRequestQualification } from '../../../rdc/RecordedRdcRequest';
 import { cropImageRegion, IMAGE_REGION_PARAMETER, imageRegionReceipt, type ImageRegion } from './imageRegion';
+import { readArchivedJournalMessage } from './archivedJournalMessage';
 import type { AgentTool } from '../../agent/AgentTool';
 import type { ImageContent } from '../../core/types';
 import type {
@@ -35,6 +36,7 @@ interface ArtifactReadParams {
   includeRecordedRequest?: boolean;
   includeRecordedOperationIndex?: boolean;
   region?: ImageRegion;
+  journalMessage?: number;
 }
 
 interface ArtifactReadDetails {
@@ -55,6 +57,7 @@ interface ArtifactReadDetails {
   recordedRequest?: { uri: string; hash: string; qualification: RecordedRequestQualification };
   /** A region read delivers a PNG crop; the artifact hash above stays the source identity. */
   region?: { sha256: string; bytes: number; width: number; height: number; region: ImageRegion };
+  journalMessage?: { index: number; total: number; truncated: boolean };
 }
 
 /**
@@ -78,6 +81,43 @@ function artifactImage(
     image: { type: 'image', data: cropped.bytes.toString('base64'), mimeType: 'image/png' },
     receipt: `region crop sha256=${sha256} (image/png, ${cropped.bytes.length} bytes)${imageRegionReceipt(result.hash, cropped.source, cropped.region)}`,
     region: { sha256, bytes: cropped.bytes.length, ...cropped.source, region: cropped.region },
+  };
+}
+
+/** One original message of a compaction checkpoint, by the canonical #N its summary and host facts cite. */
+function journalMessageRead(
+  sessionId: string,
+  params: ArtifactReadParams & { journalMessage: number },
+): { content: Array<{ type: 'text'; text: string }>; details: ArtifactReadDetails } {
+  const { journalMessage, uri, expectedHash, ...selectors } = params;
+  if (Object.keys(selectors).length > 0)
+    throw new SessionArtifactError(
+      'ARTIFACT_REQUEST_UNAVAILABLE',
+      'journalMessage takes only uri and expectedHash; omit paging, selectors, search, region and recorded-request options.',
+    );
+  const scope = resolveDelegatedArtifactRead(sessionId, uri, expectedHash);
+  const read = readArchivedJournalMessage(sessionId, uri, scope.expectedHash, journalMessage);
+  const hash = (scope.expectedHash ?? '').replace(/^sha256:/u, '');
+  const header = [
+    uri,
+    `sha256=${hash}`,
+    `journalMessage #${read.index} of ${read.total}`,
+    read.truncated ? 'text blocks shortened to one page; quote nothing marked truncated as complete' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    content: [{ type: 'text', text: `${header}\n\n${JSON.stringify(read.message, null, 2)}` }],
+    details: {
+      uri,
+      mimeType: 'application/json',
+      hash,
+      bytes: Buffer.byteLength(JSON.stringify(read.message)),
+      truncated: read.truncated,
+      offset: 1,
+      limit: ARTIFACT_READ_MAX_OUTPUT_LINES,
+      journalMessage: { index: read.index, total: read.total, truncated: read.truncated },
+    },
   };
 }
 
@@ -110,6 +150,12 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         description: 'Start line number (1-based, default: 1). Ignored for images.',
       },
       region: IMAGE_REGION_PARAMETER,
+      journalMessage: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'With a compaction checkpoint source URI (session://tool-outputs/compaction-authority/<id>.json) and its expectedHash: return original journal message #N, the canonical index a derived context, its host facts and its media index cite. The whole checkpoint chain is verified by hash first; images appear as references to open with artifact_read. Takes no other selector.',
+      },
       column: {
         type: 'integer',
         minimum: 0,
@@ -175,6 +221,8 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       };
     }
     try {
+      if (params.journalMessage !== undefined)
+        return journalMessageRead(context.sessionId, { ...params, journalMessage: params.journalMessage });
       if (params.includeRecordedRequest === true && params.includeRecordedOperationIndex === true)
         throw new SessionArtifactError(
           'ARTIFACT_REQUEST_UNAVAILABLE',

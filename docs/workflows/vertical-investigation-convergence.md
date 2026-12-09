@@ -464,6 +464,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | Executor 委派 lease | 待用户确认（子回合以委派 lease 冻结 RDC binding 并执行 `shell.rdc`；签名回执记在根会话、按 parent 版本计回放实例，子回合留下的干预由父会话看见并撤销；正常结束回收 lease，退出未确认时隔离父会话；委派入参 `domainExtensions` 的 schema 只接受 `{"rdc":{"requiresLease":true}}`，拒绝时回显收到的值；父会话没有 lease 时提示请用户在 Capture 面板打开文件；受控 CLI 集成测试通过） | 待用户确认（c3bd22483 本机终答回到入口 147，直接回放查询被拒；子执行结束后父回合运行期间面板持续锁定的两次观察间隔 72 秒；Android 调查未执行；见 12-09 账本） |
 | Orchestrator 只编排 | 待用户确认（规划期 Mission 不持有 `rdc_probe`，现场观察以委派 lease 交给收窄为只读的 Executor；获批执行期 General 的回放查询与原生操作在调用时被拒，只保留切换、回到入口与恢复，现场工作经 Executor；未打开 capture 时 `ask_user` 等待期间让出 Capture 面板，回答后收回，已打开的回放在提问期间保持锁定；单测与受控 CLI 集成测试通过） | 待执行（交接单 H 第 2、3、6 步） |
 | 知识提炼与 Candidate | 待用户确认（Researcher 写 `knowledge_proposal` 调查记录；终答的 ask「创建知识候选」点击后由 General 按记录建 Candidate；受控样本在真实主进程与协议桩下走通到知识中心待审核） | 待执行（c3bd22483 本机终答没有创建知识候选按钮；Candidate 未验证；见 12-09 账本） |
+| 压缩保留来源与复核裁决 | 待用户确认（宿主代发的提示与截断续写带 `hostOrigin`，模型侧加宿主前缀、摘要转录标为 `host:*`，压缩后置顶用户本人的最新消息；Checkpoint 前最后一次仍欠工作的收尾复核由宿主直接写入派生上下文；摘要转录就地写出图片引用，`media` 按 canonical `#N` 编号；`artifact_read journalMessage` 按 `#N` 读回原始消息；单测通过） | 待执行（压缩阈值调到 50% 跑一次含收尾复核拒绝的长调查） |
 
 ### 10.2 一次请求怎样组装
 

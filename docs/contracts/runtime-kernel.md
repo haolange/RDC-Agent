@@ -536,7 +536,10 @@ Compact 使用原始 Journal、Task/执行记录及应用层组装的领域记�
 - 已校验的旧 Checkpoint 若与当前 Journal 前缀一致，新 Checkpoint 只存新增原文及旧源 URI/hash/count；读取或恢复时校验完整引用链，未匹配时保留完整原文分块。
 - 完整原始前缀始终可按 URI/hash 复原，不逐条截去长消息尾部。
 - 保存失败、hash 复核失败或该增量输入仍超过安全界限时保留原 view，禁止静默丢失。
-- 原始图像/测量产物按 URI/hash 保留，摘要须保留来源资格、适用条件和反证的重验条件。
+- 原始图像/测量产物按 URI/hash 保留，摘要须保留来源资格、适用条件和反证的重验条件。送给摘要器的转录把图片就地写成同一段图片引用，归档 `media` 索引按 canonical `#N` 编号。
+- 宿主事实（`CompactionHostFacts`）不经摘要模型直接写入派生上下文：capture 身份、Task 状态、去重的工具失败，以及 Checkpoint 之前最后一次仍欠工作的收尾复核（未通过的依据与要求的动作，或复核未能完成），各带 `ref=#N`；之后被接受的声明使它消失。
+- 转录按作者标头区分用户本人（`user`）与宿主代发（`host:host-prompt`、`host:recovery`），提示要求只把 `user` 块当用户约束；压缩后置顶用户本人的最新消息，不置顶宿主提示（获批计划由 `runtime:approved-execution-offer` 段每次重述）。
+- `artifact_read` 以 `journalMessage: N` 加 Checkpoint 的 URI/hash 读回原始第 N 条消息：先校验整条引用链，图片以引用呈现，超出一页的文本块标明截断而不静默丢弃。
 
 跨回合复用的压缩窗口必须通过原始 Journal 前缀、归档 hash 和已提交的来源执行身份核验，并与当前认证路由匹配（Provider、credential scope、endpoint、协议、binding、contract 不变）。
 
