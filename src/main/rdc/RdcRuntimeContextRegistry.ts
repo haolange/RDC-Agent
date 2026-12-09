@@ -218,7 +218,10 @@ export function grantDelegatedLease(input: GrantDelegatedLeaseInput): RdcContext
 
   const parentLease = leasesBySession.get(parentSessionId);
   if (!parentLease) {
-    failDelegatedLease(RDC_LEASE_DELEGATE_DENIED, 'parent session has no RDC runtime context lease.');
+    failDelegatedLease(
+      RDC_LEASE_DELEGATE_DENIED,
+      'parent session has no RDC runtime context lease: no capture is open in this session; ask the user to open one in the Capture panel, then delegate again.',
+    );
   }
   if (parentLease.quarantineReason)
     failDelegatedLease(RDC_LEASE_DELEGATE_DENIED, 'parent binding requires controlled recovery.');

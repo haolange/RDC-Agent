@@ -21,6 +21,7 @@ import { countSubagentDispatches, isConcurrencySafeSpec, resourceClaimOf } from 
 import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { artifactizeToolResult } from '../tools/ToolResultArtifactizer';
 import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
+import { suspendRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { reserveDispatchBudget } from './TurnCoordinator';
 import { normalizeToolName } from './RuntimeToolPolicy';
@@ -597,16 +598,24 @@ export class ToolExecutorFactory {
       }
 
       onExecutionStart?.();
-      const answer = await agentUserInputRequestService.request({
-        agentId,
-        sessionId: runtimeContext.sessionId ?? null,
-        turnId: runtimeContext.turnId,
-        toolCallId: toolCall.id,
-        questions,
-        context: runtimeContext.eventContext,
-        onEvent: runtimeContext.onEvent,
-        signal,
-      });
+      const resumeReplayLock = runtimeContext.sessionId
+        ? suspendRdcInteractionLock(runtimeContext.sessionId, runtimeContext.turnId)
+        : () => undefined;
+      const answer = await agentUserInputRequestService
+        .request({
+          agentId,
+          sessionId: runtimeContext.sessionId ?? null,
+          turnId: runtimeContext.turnId,
+          toolCallId: toolCall.id,
+          questions,
+          context: runtimeContext.eventContext,
+          onEvent: runtimeContext.onEvent,
+          signal,
+        })
+        .finally(() => {
+          // A cancelled turn releases its hold when it clears; only a turn that continues takes the replay back.
+          if (!signal?.aborted) resumeReplayLock();
+        });
 
       return {
         role: 'toolResult',

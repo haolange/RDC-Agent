@@ -12,7 +12,11 @@ export function resolveRdcDelegation(extensions?: Record<string, Record<string, 
 } {
   if (extensions === undefined) return { requiresLease: false, segments: [] };
   const result = RdcDelegationSchema.safeParse(extensions);
-  if (!result.success) throw new AppError('RDC_LEASE_DELEGATE_DENIED', 'unsupported domain capability request.');
+  if (!result.success)
+    throw new AppError(
+      'RDC_LEASE_DELEGATE_DENIED',
+      `unsupported domain capability request: domainExtensions accepts only {"rdc":{"requiresLease":true}}; received ${JSON.stringify(extensions)}.`,
+    );
   const content =
     '# RDC Lease\n\nA delegated parent RDC lease is required. Operations are serial, limited by the frozen authorization, and the lease must be released when this child settles.';
   return {
