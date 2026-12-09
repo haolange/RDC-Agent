@@ -1,0 +1,131 @@
+import {
+  bareInvestigationHash,
+  investigationRecordLink,
+  type KnowledgeProposal,
+  type KnowledgeProposalItem,
+} from '@shared/types/renderdocInvestigation';
+import { InvestigationError } from '../investigation/investigationErrors';
+import type { InvestigationArtifactService } from '../investigation/InvestigationArtifactService';
+import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import type { KnowledgeCardRecord } from '@shared/types/knowledge';
+
+/** What turning a proposal into Candidates reads: the proposal, its sources and the current versions of its cards. */
+export interface ProposalCandidateSources {
+  investigation: Pick<InvestigationArtifactService, 'readRecord'>;
+  artifacts: Pick<SessionArtifactResolver, 'read'>;
+  cardVersions(cardIds: readonly string[]): Promise<Map<string, string | null>>;
+}
+
+export interface ProposalRef {
+  artifactId: string;
+  expectedHash: string;
+  /** 1-based item numbers; every item when omitted. */
+  items?: number[];
+}
+
+/** One chosen item: the card main builds from it, or why it no longer holds as the proposal stated it. */
+export type ProposalItemOutcome =
+  | {
+      number: number;
+      title: string;
+      card: Pick<KnowledgeCardRecord, 'type' | 'title' | 'scope' | 'relations' | 'body'>;
+    }
+  | { number: number; title: string; gap: string };
+
+function sourceGap(sources: ProposalCandidateSources, sessionId: string, item: KnowledgeProposalItem): string | null {
+  for (const ref of item.sourceRefs) {
+    try {
+      sources.artifacts.read(sessionId, ref.uri, { expectedHash: bareInvestigationHash(ref.expectedHash), limit: 1 });
+    } catch {
+      return `source ${ref.uri} no longer reads at the version the proposal cites`;
+    }
+  }
+  return null;
+}
+
+function cardGap(item: KnowledgeProposalItem, versions: Map<string, string | null>): string | null {
+  for (const related of item.relatedCards) {
+    const current = versions.get(related.cardId);
+    if (current === null || current === undefined) return `related card ${related.cardId} is no longer in Knowledge`;
+    if (current !== bareInvestigationHash(related.contentHash))
+      return `related card ${related.cardId} changed since the proposal compared it`;
+  }
+  return null;
+}
+
+/** The card body: the item's own text, then why and how far it holds, the path that failed and where it comes from. */
+function proposalCardBody(item: KnowledgeProposalItem, proposalLink: string): string {
+  const negative = item.negative
+    ? [
+        '## Failed Path',
+        `- **When**: ${item.negative.when}`,
+        `- **What Failed**: ${item.negative.whatFailed}`,
+        `- **Why**: ${item.negative.why}`,
+        `- **Evidence**: ${item.negative.evidence}`,
+        `- **Do Not Retry Unless**: ${item.negative.doNotRetryUnless}`,
+        '',
+      ]
+    : [];
+  return [
+    item.body,
+    '',
+    '## Rationale',
+    item.rationale,
+    '',
+    '## Verification',
+    `${item.verification.level}: ${item.verification.note}`,
+    '',
+    ...negative,
+    '## Provenance',
+    `- Proposed action: ${item.action}`,
+    `- Proposal: ${proposalLink}`,
+    ...item.sourceRefs.map(
+      (ref) => `- Source: ${investigationRecordLink(ref.uri, `sha256:${bareInvestigationHash(ref.expectedHash)}`)}`,
+    ),
+    ...item.relatedCards.map(
+      (card) => `- Related: ${card.cardId} (${card.relation}, sha256:${bareInvestigationHash(card.contentHash)})`,
+    ),
+  ].join('\n');
+}
+
+/**
+ * The chosen items of a knowledge proposal as Candidate cards, built from the record itself. An item whose source no
+ * longer reads at the cited version, or whose related card changed since it was compared, is returned with that gap
+ * instead of a card; a proposal that cannot be read at the given version, or an item number it does not have, fails
+ * the whole request.
+ */
+export async function proposalCandidates(
+  sources: ProposalCandidateSources,
+  sessionId: string,
+  ref: ProposalRef,
+): Promise<ProposalItemOutcome[]> {
+  const read = sources.investigation.readRecord(sessionId, ref.artifactId, ref.expectedHash);
+  if (read.manifest.kind !== 'knowledge_proposal')
+    throw new InvestigationError('INVESTIGATION_SCHEMA_INVALID', `${ref.artifactId} is a ${read.manifest.kind}`);
+  const { items } = read.record as KnowledgeProposal;
+  const numbers = ref.items?.length ? [...new Set(ref.items)] : items.map((_item, index) => index + 1);
+  const missing = numbers.filter((number) => !Number.isInteger(number) || number < 1 || number > items.length);
+  if (missing.length)
+    throw new InvestigationError(
+      'INVESTIGATION_SCHEMA_INVALID',
+      `item ${missing.join(', ')} is not in the proposal (items 1-${items.length})`,
+    );
+  const chosen = numbers.map((number) => ({ number, item: items[number - 1]! }));
+  const versions = await sources.cardVersions(chosen.flatMap(({ item }) => item.relatedCards.map((c) => c.cardId)));
+  const proposalLink = investigationRecordLink(read.contentUri, read.contentHash);
+  return chosen.map(({ number, item }) => {
+    const gap = sourceGap(sources, sessionId, item) ?? cardGap(item, versions);
+    if (gap) return { number, title: item.title, gap };
+    return {
+      number,
+      title: item.title,
+      card: {
+        type: item.type,
+        title: item.title,
+        scope: item.scope,
+        relations: item.relatedCards.map((card) => ({ kind: card.relation, targetCardId: card.cardId })),
+        body: proposalCardBody(item, proposalLink),
+      },
+    };
+  });
+}

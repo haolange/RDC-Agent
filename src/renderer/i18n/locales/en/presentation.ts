@@ -14,6 +14,7 @@ export const enPresentation = {
   'presentation.after': 'After',
   'presentation.unchanged': 'Unchanged',
   'presentation.askFailed': 'The question was not sent.',
+  'presentation.askNeedsGeneral': 'Available after switching to General.',
   'presentation.surface': 'Interface',
   'presentation.surfaceChanged': 'This interface changed after the answer named it, so it is not shown.',
   'presentation.surfaceUnreadable': "This interface couldn't be read.",

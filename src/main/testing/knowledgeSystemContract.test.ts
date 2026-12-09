@@ -16,10 +16,7 @@ import { createDisposableImportService } from '../knowledge/KnowledgeImportServi
 import { sourceStatusImpliesVerified } from '../knowledge/knowledgeCardSchema';
 import { KNOWLEDGE_STATE_FILE } from '../knowledge/knowledgeStateSchema';
 import { KnowledgeWriteService } from '../knowledge/KnowledgeWriteService';
-import {
-  combineActiveSkillAllowlists,
-  intersectSkillAllowedTools,
-} from '../agent-runtime/orchestration/RuntimeToolPolicy';
+import { combineActiveSkillAllowlists } from '../agent-runtime/orchestration/RuntimeToolPolicy';
 import { isDeferredToolName, partitionDeferredTools } from '../agent-runtime/orchestration/deferredTools';
 import type { KnowledgeCardRecord, KnowledgeSpace } from '@shared/types/knowledge';
 
@@ -198,8 +195,8 @@ describe('knowledge system contract', () => {
         /knowledge_candidate_create|knowledge_write|knowledge_promote/,
       );
     }
-    const candidateTools = skillAllowedTools('knowledge-candidate');
-    expect(candidateTools).toEqual(['knowledge_candidate_create']);
+    // A click turn can still run under an approved execution offer; narrowing here would drop artifact_read.
+    expect(skillAllowedTools('knowledge-candidate')).toEqual([]);
     expect(readRepo('resources/agent-runtime/skills/knowledge-candidate/SKILL.md')).not.toMatch(
       /knowledge_write|knowledge_promote/,
     );
@@ -219,10 +216,13 @@ describe('knowledge system contract', () => {
         researcherSkills.map((skill) => skillAllowedTools(skill)),
       ),
     ).toBeNull();
-    const runtime = [...FIVE_DEFERRED, 'skills', 'skill_read', 'ask_user', 'tool_search', 'read_file', 'read_image'];
-    const candidateNarrow = intersectSkillAllowedTools(runtime, candidateTools);
-    expect(candidateNarrow).toContain('knowledge_candidate_create');
-    expect(candidateNarrow).not.toContain('knowledge_browse');
+    const generalRuntime = [...FIVE_DEFERRED, 'skills', 'skill_read', 'ask_user', 'tool_search', 'artifact_read'];
+    expect(
+      combineActiveSkillAllowlists(
+        generalRuntime,
+        ['renderdoc-execution', 'knowledge-candidate'].map((skill) => skillAllowedTools(skill)),
+      ),
+    ).toBeNull();
 
     const store = createDisposableCandidateService(temporaryDirectory('rdc-know-caller-'));
     const tools = createKnowledgeTools('constructor-session', { candidates: store });

@@ -162,6 +162,13 @@ export class KnowledgeQueryService {
     return this.deps.listSpaces();
   }
 
+  /** The indexed content hash of each named card; a card the index no longer holds maps to null. */
+  async cardVersions(cardIds: readonly string[]): Promise<Map<string, string | null>> {
+    const snapshot = await this.deps.index.getOrRebuild();
+    const current = new Map(snapshot.cards.map((card) => [card.cardId, card.contentHash]));
+    return new Map(cardIds.map((cardId) => [cardId, current.get(cardId) ?? null]));
+  }
+
   async listCards(spaceId: string): Promise<KnowledgeCardSummary[]> {
     const space = spaceById(this.deps.listSpaces(), spaceId);
     const { realRoot, files } = await walkMarkdownFiles(space.rootPath);

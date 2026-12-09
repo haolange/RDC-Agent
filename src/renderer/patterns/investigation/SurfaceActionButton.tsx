@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { useComposerPrompt } from '../composerRequestContext';
 import { FailureAlert } from '../FailureAlert';
@@ -7,20 +8,26 @@ import { useDeveloperReportExport } from './useFileExport';
 import type { SurfaceActionItem } from '../presentation/presentationSurface';
 import type { ArtifactTarget } from '@shared/types/surface';
 
-/** Sends the action's prompt as the person's next message; there is no Composer to send through outside the workbench. */
+/**
+ * Sends the action's prompt as the person's next message; there is no Composer to send through outside the workbench.
+ * A Mission plans rather than acting on an answer's next step, so the action waits for General.
+ */
 function AskAction({ sessionId, label, prompt }: { sessionId: string; label: string; prompt: string }) {
+  const { t } = useI18n();
   const composer = useComposerPrompt(sessionId);
   if (!composer.request) return null;
+  const { missionProfile } = composer.request;
   return (
     <div className="surface-action">
       <Button
         size="sm"
         loading={composer.sending}
-        disabled={composer.request.busy || composer.sending}
+        disabled={composer.request.busy || missionProfile || composer.sending}
         onClick={() => void composer.send(prompt)}
       >
         {label}
       </Button>
+      {missionProfile ? <p className="surface-action-note">{t('presentation.askNeedsGeneral')}</p> : null}
       {composer.failure !== undefined ? (
         <FailureAlert reason={composer.failure} contextKey="presentation.askFailed" />
       ) : null}

@@ -35,19 +35,19 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 - **切换与恢复**：跨 capture 用计划批准的 inputId 经 `rdc_probe` 的 `capture_select` 切换。当前事件向回放查询。结束前用 `capture_restore` 回到入口。
 - **故障**：现场被隔离时先读 `runtimeRecovery`。宿主已重建就重取基线，按错误改换检查；没有恢复结果时，使用 `rdc_probe` 的 `capture_recover`。恢复预算已用尽就保存缺口、交付受阻结果并释放 Capture。
 - **能力不支持**：unsupported 或输入附件限制（Pixel History、Shader Debug）不重试，改读事件前后区域值、生产者 pass 输出或别的纹理；都不行记 `blocker: capability`。
-- **取图**：临时图不可读或缺颜色目标时，用观察或导出（如 `rd.session.observe` 的最终输出）写出。坐标以原生纹理为准。
+- **取图**：临时图不可读或缺颜色目标时，用 `rd.session.observe` 或导出写出。坐标以原生纹理为准。
 - **留存原文**：审查需要原生文本或补丁时，调用前指定新输出路径。对回执的 `saved_path` 用 `read_file(pinEvidence=true)` 分页覆盖所需原文，核对整文件哈希，把各页 URI 连同回执授给 Verifier。
 - **实验**：选有依据、预测可区分且可撤销的改动，由 executor 按 $rdc-tool-shell 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响本次判断的读数或图像。
 - 在计划边界内用 `task_create`／`task_update` 调整 Tasks；用户没有要求时不写持久 Memory。
 
 ## 委派与独立审查
 
-单次 lookup 和低成本查询由 General 直接完成；多步回放操作、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。证据不足以区分解释或审查发现目标仍未解决时，把用户期望、剩余解释、原始读数、反证和可用干预交给 Investigator，按 $renderdoc-investigation 选下一项检查，实测后带新证据复审。旧 Task 已结算时为新问题建 Task。知识综合用 researcher，独立审查用 verifier，按需委派专业分析或写作。
+单次 lookup 和低成本查询由 General 直接完成；多步回放操作、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。证据不足以区分解释或审查发现目标仍未解决时，把用户期望、剩余解释、原始读数、反证和可用干预交给 Investigator，按 $renderdoc-investigation 选下一项检查，实测后带新证据复审。旧 Task 已结算时为新问题建 Task。知识检索用 researcher，独立审查用 verifier，按需委派专业分析。
 
 派内部 Agent 前对照计划的必需 Task，把它的 `taskId` 传入 `subagent`，让结果回到该 Task。独立审查的依赖针对材料就绪的来源；某个大 Task 还在调查时，先结算实际已得到的定位材料，再续办后续问题。需要改变已冻结的义务时，经 `plan_artifact.taskRevisions` 修订。
 
 - 新实验的 Claim 由绑定的 Verifier Task 独立核验：把 Claim 或来源 Task 的 ID 放进 `subjectIds`，运行时附上它依赖的证据与回执。
-- 对 Challenge 补证或收窄 Claim 后，再对照原目标决定下一步。计划要求 typed Challenge 而仅收到文字时，由 General 核对来源后用 `investigation_write` 保存。
+- 计划要求 typed Challenge 而仅收到文字时，由 General 核对来源后用 `investigation_write` 保存。
 
 ## 材料
 
@@ -58,11 +58,11 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 
 终答按以下顺序写：
 
-1. **结论**：先回答用户的问题，按 $report-composition 写明最强的已证结果及其适用范围。因果记录待结算时也照实写已经做过的操作和观察。
+1. **结论**：先回答用户的问题，按 $report-composition 写明最强的已证结果及其适用范围。因果记录待结算时照实写已做的操作和观察。
 2. **证据**：关键读数、实验前后的对比、审查结果。
 3. **限制**：只交代会改变用户下一步决定的边界。
 4. **现场与后续**：分别说明实验是否撤销并复测、离场时是否返回入口；离场故障单列当前状态和处理方式。
 
 准入拒绝只限制该动作。按 `remedy` 补齐 `agent` 项；宿主或用户前置缺失时记录出口，继续其他有区分力的检查。原条件未变时不重试被拒动作。
 
-交付前按 $report-composition 把影响报告的复审写回；仍受阻时报告为 draft。
+交付前同一条消息并行委派 reporter 按 $report-composition 写回影响报告的复审（仍受阻时为 draft）、researcher 按 $knowledge-distillation 提炼。有提炼建议时终答提一句，用 `present_ui` 的 ask「创建知识候选」带上记录链接与 $knowledge-candidate。

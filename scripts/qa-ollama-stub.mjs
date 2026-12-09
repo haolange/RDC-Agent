@@ -35,6 +35,12 @@
 //                 comparison, a callout carrying the claim's level, this turn's context bound to the runtime_context
 //                 result, the evidence chain folded away, and ask / usage report actions → an answer whose middle
 //                 paragraph is the surface link, so the surface appears while the answer still streams
+//     qa:distill  (after qa:report, same session) tool_search loads `subagent` → one waited delegation to Researcher
+//                 with $knowledge-distillation on qa:report's claim; the child lists the claim, writes one ready
+//                 knowledge_proposal citing it and declares → present_ui with the 「创建知识候选」 ask carrying the
+//                 proposal link → an answer around the surface link
+//     $knowledge-candidate  the ask's message: tool_search loads knowledge_candidate_create, which creates the
+//                 Candidate from the linked proposal → a short answer pointing to Knowledge Center
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
 //   blocked outcome after its `glob`: the workspace has no capture, so the frozen goal cannot finish here.
 //   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Closing Review Pending") continue
@@ -180,6 +186,26 @@ const CHILD_COMPLETION = {
 };
 
 const CHILD_DELAY_MS = 4000;
+
+const DISTILL_DELEGATION = {
+  profile: 'researcher',
+  mode: 'wait',
+  goal: '把这次调查里可复用的知识整理成提炼建议',
+  task: '按 $knowledge-distillation 提炼这次调查里可复用的检查方法，写一份知识提炼建议并交回它的链接。',
+  scope: '只读这次调查的记录',
+  acceptedFacts: [],
+  hypotheses: [],
+  challengeRefs: [],
+  negativePaths: [],
+  inputArtifactRefs: [],
+  subjectIds: ['claim-qa'],
+  outputRequirements: '知识提炼建议的记录链接；没有可提炼的内容时写“无提炼”',
+  stopConditions: ['写完提炼建议即停止'],
+  requiredSkillIds: ['knowledge-distillation'],
+};
+const PROPOSAL_LINK = /提炼建议 (session:\/\/investigation\/records\/([^\s)#"]+)\.json#(sha256:[0-9a-f]{64}))/;
+/** The 「创建知识候选」 ask names the method; its prompt carries the proposal's record link. */
+const CANDIDATE_REQUEST = /\$knowledge-candidate/;
 
 /** The result card's fixed request for a visual report, in either interface language. */
 const VISUAL_REPORT_REQUEST = /生成视觉报告|Create a visual report/;
@@ -599,6 +625,158 @@ async function streamChat(response, chunks, prompt) {
  * Runtime follow-ups continue the scripted turn rather than start a new one: Markdown-headed prompts, and the pixels a
  * tool returned, which the runtime delivers as their own user message after the tool result.
  */
+/** The first record of `kind` an investigation_list result named, with its content URI and hash. */
+function listedRecord(results, kind) {
+  for (const result of results)
+    for (const line of result.split('\n')) {
+      if (!line.startsWith('{')) continue;
+      const item = JSON.parse(line);
+      if (item.kind === kind) return item;
+    }
+  return null;
+}
+
+/** One distilled check, resting on qa:report's claim at the version the child listed. */
+function proposalWrite(claim) {
+  return writeCall(
+    'knowledge_proposal',
+    '对照改动前后的两张读图',
+    {
+      items: [
+        {
+          action: 'add',
+          type: 'pattern',
+          title: '判断画面变化时先对照改动前后的两张读图',
+          body: '怀疑某个改动让画面变亮或偏色时，先在同一视角读取改动前后的两张画面并逐区对照，确定变化的方向和区域，再决定要不要回放。',
+          rationale: '这次调查只凭两张带回执的读图就确定了变化方向，没有用到回放。',
+          scope: { pipelineStage: 'Present', exclusions: { capture: ['需要逐像素数值的对比'] } },
+          verification: { level: 'observed', note: '两张画面都有工具回执，变化方向由读图直接看到。' },
+          sourceRefs: [{ uri: claim.contentUri, expectedHash: claim.contentHash }],
+          relatedCards: [],
+          negative: {
+            when: '只凭一张改动后的画面判断',
+            whatFailed: '没有基线时无法判断变亮是改动造成的',
+            why: '单张画面没有可比较的对象',
+            evidence: '这次调查的结论只来自两张画面的对照',
+            doNotRetryUnless: '有可信的基线数值',
+          },
+        },
+      ],
+    },
+    { status: 'ready', sourceRefs: [{ artifactId: claim.artifactId, expectedHash: claim.contentHash }] },
+  );
+}
+
+/** The Researcher child of qa:distill: list the claim, write one proposal citing it, then declare with its link. */
+function distillChild(state, tools) {
+  const proposal = writtenRecords(state.toolResults).knowledge_proposal;
+  const link = proposal && `session://investigation/records/${proposal.artifactId}.json#${proposal.expectedHash}`;
+  const declared = state.toolResults.some((result) => result.includes('Turn completion recorded'));
+  if (declared && link) return text([`已写好提炼建议 ${link}`]);
+  if (link && tools.has('turn_complete'))
+    return [
+      toolCalls([
+        [
+          'turn_complete',
+          {
+            disposition: 'completed',
+            result: {
+              summary: `已写好提炼建议 ${link}`,
+              outputs: {},
+              counterevidence: [],
+              unresolved: [],
+              scope: '只读这次调查的记录',
+              sideEffects: [],
+              recoveryState: [],
+            },
+          },
+        ],
+      ]),
+    ];
+  if (state.step === 0 && !tools.has('investigation_list') && tools.has('tool_search'))
+    return [
+      ...thinking(['先找到这次调查的结论记录，', '再判断哪些值得沉淀。']),
+      toolCalls([['tool_search', { query: 'investigation_list investigation_write' }]]),
+    ];
+  const listed = state.toolResults.some((result) => /^artifacts\t|^No Investigation artifacts/.test(result));
+  if (!listed && tools.has('investigation_list'))
+    return [toolCalls([['investigation_list', { kind: 'claim', status: 'ready' }]])];
+  const claim = listedRecord(state.toolResults, 'claim');
+  const attempted = state.toolResults.length > (tools.has('tool_search') ? 2 : 1);
+  if (claim && !attempted && tools.has('investigation_write')) return [toolCalls([proposalWrite(claim)])];
+  return text([`没有写成提炼建议：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
+}
+
+/** The surface qa:distill presents: what was distilled, and the 「创建知识候选」 ask carrying the proposal link. */
+function proposalSurface(link) {
+  return {
+    root: 'answer',
+    components: [
+      { id: 'answer', type: 'stack', children: ['words', 'next'] },
+      {
+        id: 'words',
+        type: 'text',
+        markdown: `Researcher 把一条检查方法写成了[知识提炼建议](${link})，可以先打开看看适用范围和来源。`,
+      },
+      {
+        id: 'next',
+        type: 'actions',
+        items: [
+          {
+            label: '创建知识候选',
+            action: { type: 'ask', prompt: `按 $knowledge-candidate 用[知识提炼建议](${link})创建知识候选。` },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** qa:distill: delegate the distillation, then present its proposal with the ask, then answer around the surface. */
+function distillScenario(state, tools) {
+  const surface = state.toolResults.map((result) => result.match(SURFACE_LINK)).find(Boolean);
+  if (surface)
+    return text([
+      '这次调查里有一条值得沉淀的检查方法。',
+      `\n\n[界面](${surface[1]})\n\n`,
+      '要收进知识库，点「创建知识候选」，候选会进入知识中心等待审核。',
+    ]);
+  const proposal = state.toolResults.map((result) => result.match(PROPOSAL_LINK)).find(Boolean);
+  if (proposal && tools.has('present_ui'))
+    return [toolCalls([['present_ui', { surface: proposalSurface(proposal[1]) }]])];
+  const delegated = state.after.some((entry) =>
+    (entry.tool_calls ?? []).some((call) => call.function?.name === 'subagent'),
+  );
+  if (proposal || delegated) return text([`提炼没有完成：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
+  if (!tools.has('subagent') && tools.has('tool_search'))
+    return [
+      ...thinking(['调查已经收敛，', '让 Researcher 把可复用的部分整理成提炼建议。']),
+      toolCalls([['tool_search', { query: 'subagent' }]]),
+    ];
+  if (tools.has('subagent')) return [toolCalls([['subagent', DISTILL_DELEGATION]])];
+  return text(['委派工具不可用，没有提炼。']);
+}
+
+/** The 「创建知识候选」 ask: load the candidate tool, create the Candidate from the linked proposal, then answer. */
+function candidateScenario(state, tools) {
+  const link = state.prompt.match(RECORD_LINK);
+  const created = state.toolResults.find((result) => /^created\t/m.test(result));
+  if (created) return text(['已创建知识候选，它在知识中心等待审核。']);
+  if (state.toolResults.length >= 2 || !link)
+    return text([`没有创建知识候选：${state.toolResults.at(-1) ?? '没有找到提炼建议的链接。'}`]);
+  if (!tools.has('knowledge_candidate_create') && tools.has('tool_search'))
+    return [toolCalls([['tool_search', { query: 'knowledge_candidate_create' }]])];
+  if (!tools.has('knowledge_candidate_create')) return text(['创建知识候选的工具不可用。']);
+  return [
+    toolCalls([
+      [
+        'knowledge_candidate_create',
+        { proposal: { artifactId: link[1], expectedHash: link[2] }, explicitUserIntent: true },
+      ],
+    ]),
+  ];
+}
+
 const isRuntimeFollowUp = (entry) =>
   typeof entry.content === 'string' &&
   (entry.content.startsWith('# ') || entry.content.startsWith('Images from tool '));
@@ -623,21 +801,26 @@ function turnState(body) {
   return {
     scenario: prompt.includes(DELEGATION.task)
       ? 'qa:subagent-child'
-      : VISUAL_REPORT_REQUEST.test(prompt)
-        ? 'qa:visual-report'
-        : ([
-            'qa:loops',
-            'qa:ask',
-            'qa:long',
-            'qa:plan',
-            'qa:partial',
-            'qa:subagent',
-            'qa:markdown',
-            'qa:report',
-            'qa:ui',
-          ].find((keyword) => prompt.includes(keyword)) ??
-          sessionScenario(messages.slice(0, lastUser)) ??
-          'default'),
+      : prompt.includes(DISTILL_DELEGATION.task)
+        ? 'qa:distill-child'
+        : CANDIDATE_REQUEST.test(prompt)
+          ? 'qa:candidate'
+          : VISUAL_REPORT_REQUEST.test(prompt)
+            ? 'qa:visual-report'
+            : ([
+                'qa:loops',
+                'qa:ask',
+                'qa:long',
+                'qa:plan',
+                'qa:partial',
+                'qa:subagent',
+                'qa:markdown',
+                'qa:report',
+                'qa:ui',
+                'qa:distill',
+              ].find((keyword) => prompt.includes(keyword)) ??
+              sessionScenario(messages.slice(0, lastUser)) ??
+              'default'),
     prompt,
     history: messages.slice(0, lastUser),
     step: after.filter((entry) => entry.role === 'assistant').length,
@@ -833,6 +1016,9 @@ function chatChunks(body) {
   if (state.scenario === 'qa:report') return reportScenario(state, tools);
   if (state.scenario === 'qa:ui') return chatSurfaceScenario(state, tools, state.history);
   if (state.scenario === 'qa:visual-report') return visualReportScenario(state, tools, state.prompt, state.history);
+  if (state.scenario === 'qa:distill') return distillScenario(state, tools);
+  if (state.scenario === 'qa:distill-child') return distillChild(state, tools);
+  if (state.scenario === 'qa:candidate') return candidateScenario(state, tools);
   if (state.scenario === 'qa:subagent') {
     // subagent is a deferred tool: load it through tool_search first, then delegate once and answer.
     const delegated = state.toolResults.length >= 2;

@@ -16,6 +16,7 @@ export const zhPresentation: Record<keyof typeof enPresentation, string> = {
   'presentation.after': '之后',
   'presentation.unchanged': '不变',
   'presentation.askFailed': '问题没有发出。',
+  'presentation.askNeedsGeneral': '切换到 General 后可用。',
   'presentation.surface': '界面',
   'presentation.surfaceChanged': '这个界面在回答写下后被改动过，不再显示。',
   'presentation.surfaceUnreadable': '这个界面无法读取。',

@@ -62,7 +62,9 @@ function readRepo(relative: string): string {
 describe('investigation system contract', () => {
   it('routes Knowledge retrieval, current-material analysis and independent review by responsibility', () => {
     const method = readRepo('resources/agent-runtime/skills/renderdoc-execution/SKILL.md');
-    expect(method).toContain('知识综合用 researcher');
+    expect(method).toContain('知识检索用 researcher');
+    expect(method).toContain('researcher 按 $knowledge-distillation 提炼');
+    expect(method).toContain('ask「创建知识候选」带上记录链接与 $knowledge-candidate');
     expect(method).toContain('独立审查用 verifier');
     expect(method).toContain('单次 lookup 和低成本查询由 General 直接完成');
     expect(method).toContain('交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true`');

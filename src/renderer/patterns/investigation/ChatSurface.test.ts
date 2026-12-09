@@ -119,6 +119,17 @@ it('asks through the Composer, and not while a turn runs', async () => {
   expect(send).toHaveBeenCalledWith('session-a', 'Try 2 cascades');
 });
 
+it('holds an ask for General while a Mission is selected', async () => {
+  const send = vi.fn().mockResolvedValue({ status: 'accepted' });
+  const content = `[Interface](${linkNamed('c')})`;
+  await render(content, { request: { busy: false, missionProfile: true, send } });
+  const ask = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Try cascades')!;
+  expect(ask.disabled).toBe(true);
+  expect(document.body.textContent).toContain('presentation.askNeedsGeneral');
+  await act(async () => ask.click());
+  expect(send).not.toHaveBeenCalled();
+});
+
 it('names an interface whose bytes changed instead of showing it', async () => {
   data.readSurface.mockResolvedValue({
     ok: false,
