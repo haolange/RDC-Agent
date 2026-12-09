@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { read, recordedRequest, decodeImage } = vi.hoisted(() => ({
+const { read, recordedRequest, decodeImage, archivedMessage } = vi.hoisted(() => ({
   read: vi.fn(),
   recordedRequest: vi.fn(),
   decodeImage: vi.fn(),
+  archivedMessage: vi.fn(),
 }));
+vi.mock('./archivedJournalMessage', () => ({ readArchivedJournalMessage: archivedMessage }));
 vi.mock('electron', () => ({ nativeImage: { createFromBuffer: decodeImage } }));
 vi.mock('../../../rdc/RecordedRdcRequest', () => ({ materializeRecordedRdcRequest: recordedRequest }));
 
@@ -293,6 +295,39 @@ describe('ArtifactReadTool', () => {
     expect(result.content[1]).toMatchObject({ type: 'text', text: expect.stringContaining('not domain validation') });
   });
 
+  it('reads one original journal message of a checkpoint by #N and takes no other selector with it', async () => {
+    const uri = 'session://tool-outputs/compaction-authority/abc123.json';
+    const hash = 'f'.repeat(64);
+    const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'root' };
+    archivedMessage.mockReturnValue({
+      index: 7,
+      total: 40,
+      truncated: false,
+      message: { role: 'toolResult', toolName: 'turn_complete', content: [{ type: 'text', text: 'not accepted' }] },
+    });
+    const result = await artifactReadTool.execute(
+      'journal',
+      { uri, expectedHash: hash, journalMessage: 7 },
+      undefined,
+      undefined,
+      context,
+    );
+    expect(archivedMessage).toHaveBeenCalledWith('root', uri, hash, 7);
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('journalMessage #7 of 40') });
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('not accepted') });
+
+    const mixed = await artifactReadTool.execute(
+      'journal-mixed',
+      { uri, expectedHash: hash, journalMessage: 7, search: 'accepted' },
+      undefined,
+      undefined,
+      context,
+    );
+    expect(mixed.isError).toBe(true);
+    expect(archivedMessage).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+  });
   it('fail-closes without an active owning session', async () => {
     const result = await artifactReadTool.execute(
       'c1',

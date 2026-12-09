@@ -89,6 +89,22 @@ describe('StructuredHandoffBuilder', () => {
     expect(transcript).toContain('call-1');
   });
 
+  it('heads a host-authored prompt as host, never as the person', () => {
+    const transcript = serializeHandoffSourceTranscript([
+      { role: 'user', content: 'Keep the hair highlights.', timestamp: 1 },
+      {
+        role: 'user',
+        content: 'Execute the approved Debugger plan as General.',
+        hostOrigin: 'host-prompt',
+        timestamp: 2,
+      },
+      { role: 'user', content: [{ type: 'text', text: 'Continue.' }], hostOrigin: 'recovery', timestamp: 3 },
+    ]);
+    expect(transcript).toContain('[#0 user timestamp:1]');
+    expect(transcript).toContain('[#1 host:host-prompt timestamp:2]');
+    expect(transcript).toContain('[#2 host:recovery timestamp:3]');
+  });
+
   it('preserves tool-only invocation parameters and separately identifies later user revisions', () => {
     const invocation = {
       ...assistant(),

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { charsToTokens } from '@shared/utils/tokens';
 import { extractFirstErrorCodeToken } from '@shared/utils/errorCodeToken';
+import { CLOSING_REVIEW_ACTION_KINDS, CLOSING_REVIEW_VERDICTS } from '@shared/types/closingReview';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskRecord } from '../tasks/TaskContracts';
@@ -47,6 +48,17 @@ const ToolResultRuntimeRecoverySchema = z.discriminatedUnion('status', [
 
 const ToolResultDetailsRecoverySchema = z.object({
   runtimeRecovery: ToolResultRuntimeRecoverySchema,
+});
+
+/** The part of a `turn_complete` result's details that records its closing review. */
+const TurnCompleteReviewDetailsSchema = z.object({
+  disposition: z.string(),
+  closingReview: z.object({
+    verdict: z.enum(CLOSING_REVIEW_VERDICTS),
+    basis: z.string().optional(),
+    action: z.object({ kind: z.enum(CLOSING_REVIEW_ACTION_KINDS), instruction: z.string() }).optional(),
+    errorCode: z.string().optional(),
+  }),
 });
 
 function truncateSingleLine(text: string, maxChars: number): string {
@@ -103,6 +115,29 @@ function collectToolFailures(journalMessages: readonly AgentMessage[]): FailureA
   return [...map.values()].sort((a, b) => a.lastIndex - b.lastIndex).slice(-FAILURE_ENTRIES_LIMIT);
 }
 
+/**
+ * The last closing review recorded before the checkpoint, when it left the turn owing work: a rejection's basis and
+ * required action, or a review that could not finish. An accepted declaration owes nothing and leaves no line.
+ */
+function formatClosingReviewLine(journalMessages: readonly AgentMessage[]): string | null {
+  for (let index = journalMessages.length - 1; index >= 0; index -= 1) {
+    const message = journalMessages[index]!;
+    if (!isToolResultMessage(message) || message.toolName !== 'turn_complete') continue;
+    const parsed = TurnCompleteReviewDetailsSchema.safeParse(message.details);
+    if (!parsed.success) continue;
+    const { disposition, closingReview } = parsed.data;
+    if (closingReview.verdict === 'accept') return null;
+    if (closingReview.verdict === 'unavailable')
+      return `Closing review: could not finish for ${disposition} (${closingReview.errorCode ?? 'UNCODED'}); the declaration is not in effect | ref=#${index}`;
+    const basis = truncateSingleLine(closingReview.basis ?? '', 240);
+    const action = closingReview.action
+      ? ` | required: ${closingReview.action.kind} — ${truncateSingleLine(closingReview.action.instruction, 240)}`
+      : '';
+    return `Closing review: not accepted for ${disposition}; the declaration is not in effect | basis: ${basis}${action} | ref=#${index}`;
+  }
+  return null;
+}
+
 function formatTaskLine(task: TaskRecord): string {
   const reason = task.statusReason ? ` | ${truncateSingleLine(task.statusReason, 120)}` : '';
   return `- ${task.id} | ${truncateSingleLine(task.subject, 80)} | ${task.status}${reason}`;
@@ -124,11 +159,13 @@ function renderHostFactsSections(input: {
   taskLines: string[];
   omittedTasks: number;
   captureLine: string | null;
+  closingReviewLine: string | null;
   failureLines: string[];
   omittedFailures: number;
 }): string {
   if (
     input.captureLine === null &&
+    input.closingReviewLine === null &&
     input.taskLines.length === 0 &&
     input.omittedTasks === 0 &&
     input.failureLines.length === 0 &&
@@ -138,6 +175,7 @@ function renderHostFactsSections(input: {
   }
   const lines = ['[Host facts; authoritative state]'];
   if (input.captureLine !== null) lines.push(input.captureLine);
+  if (input.closingReviewLine !== null) lines.push(input.closingReviewLine);
   if (input.taskLines.length || input.omittedTasks > 0) {
     const suffix = input.omittedTasks > 0 ? ` (${input.omittedTasks} older omitted; query task_list)` : '';
     lines.push(`Tasks${suffix}:`, ...input.taskLines);
@@ -150,7 +188,7 @@ function renderHostFactsSections(input: {
 }
 
 /**
- * Formats host-owned authoritative task, capture identity, and deduped journal failure facts
+ * Formats host-owned authoritative task, capture identity, the last owed closing review, and deduped journal failure facts
  * for direct injection into the resumption window, bypassing LLM summarization.
  */
 export function buildCompactionHostFacts(input: BuildCompactionHostFactsInput): string {
@@ -165,17 +203,27 @@ export function buildCompactionHostFacts(input: BuildCompactionHostFactsInput): 
   let failureLines = collectToolFailures(input.journalMessages).map(formatFailureLine);
   let omittedFailures = 0;
   const captureLine = formatCaptureLine(input.capture);
+  const closingReviewLine = formatClosingReviewLine(input.journalMessages);
 
-  let rendered = renderHostFactsSections({ taskLines, omittedTasks, captureLine, failureLines, omittedFailures });
+  const render = (): string =>
+    renderHostFactsSections({
+      taskLines,
+      omittedTasks,
+      captureLine,
+      closingReviewLine,
+      failureLines,
+      omittedFailures,
+    });
+  let rendered = render();
   while (countTokens(rendered) > HOST_FACTS_MAX_TOKENS && taskLines.length > 0) {
     taskLines = taskLines.slice(1);
     omittedTasks += 1;
-    rendered = renderHostFactsSections({ taskLines, omittedTasks, captureLine, failureLines, omittedFailures });
+    rendered = render();
   }
   while (countTokens(rendered) > HOST_FACTS_MAX_TOKENS && failureLines.length > 0) {
     failureLines = failureLines.slice(1);
     omittedFailures += 1;
-    rendered = renderHostFactsSections({ taskLines, omittedTasks, captureLine, failureLines, omittedFailures });
+    rendered = render();
   }
   return rendered;
 }

@@ -2,6 +2,7 @@ import { CONTEXT_NODE_PREVIEW_CHARS } from '@shared/types/contextComposition';
 import { estimateImageTokens, imageDimensionsFromBase64 } from '../../runtime/imageTokens';
 import { readableToolName } from '../agent/mcpToolNames';
 import type { CompositionDraft } from './contextCompositionDraft';
+import type { UserMessageHostOrigin } from '../core/types';
 
 /** A content block as a stored request carries it: images keep either their data or, redacted, its length and dimensions. */
 export type CompositionBlock =
@@ -15,7 +16,7 @@ export type CompositionMessage =
       role: 'user';
       content: string | CompositionBlock[];
       derivedContext?: unknown;
-      hostOrigin?: 'request-tail' | 'tool-images';
+      hostOrigin?: UserMessageHostOrigin;
     }
   | { role: 'assistant'; content: CompositionBlock[] }
   | {

@@ -188,11 +188,32 @@ export class ContextManager {
   }
 }
 
+/** The line that tells the model a durable user-role message was written by the host, not typed by the person. */
+const HOST_AUTHORED_LABEL: Partial<Record<NonNullable<UserMessage['hostOrigin']>, string>> = {
+  'host-prompt':
+    "[Host prompt: the app sent this for a control the person used (such as the plan's Execute button). It is not the person's own words; their constraints are in their own messages.]",
+  recovery: "[Host recovery prompt: the app sent this after a truncated response. It is not the person's own words.]",
+};
+
+function labelHostAuthored(message: UserMessage): UserMessage {
+  const label = message.hostOrigin ? HOST_AUTHORED_LABEL[message.hostOrigin] : undefined;
+  if (!label) return message;
+  const content =
+    typeof message.content === 'string'
+      ? `${label}\n${message.content}`
+      : [{ type: 'text' as const, text: label }, ...message.content];
+  return { ...message, content };
+}
+
 export function convertAgentMessagesToLlm(messages: AgentMessage[]): Message[] {
   const next: Message[] = [];
   for (const message of messages.filter(
     (value): value is Message => value.role === 'user' || value.role === 'assistant' || value.role === 'toolResult',
   )) {
+    if (message.role === 'user') {
+      next.push(labelHostAuthored(message));
+      continue;
+    }
     if (message.role !== 'toolResult') {
       next.push(message);
       continue;

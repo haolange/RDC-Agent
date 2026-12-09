@@ -575,6 +575,22 @@ it('rejects an installed view of this route that is not the record this module w
   }
 });
 
+it('hands the summarizer each image as its stored reference, in place', async () => {
+  const input = structuredClone(messages);
+  input[3] = { role: 'user', content: [{ type: 'image', data: 'cGl4ZWxz', mimeType: 'image/png' }], timestamp: 3 };
+  mocks.project.mockImplementation((_session: string, values: AgentMessage[]) =>
+    values.map((message) =>
+      message.role === 'user' && Array.isArray(message.content)
+        ? { ...message, content: 'Image: session://tool-outputs/media-x.png sha256:x' }
+        : message,
+    ),
+  );
+  await create().prepare(input);
+  expect(mocks.serialize.mock.calls[0]![0]).toContainEqual(
+    expect.objectContaining({ content: 'Image: session://tool-outputs/media-x.png sha256:x', timestamp: 3 }),
+  );
+});
+
 it('injects host task, capture, and failure facts across repeated compactions with stable journal coordinates', async () => {
   const actual = await vi.importActual<typeof import('./StructuredHandoffBuilder')>('./StructuredHandoffBuilder');
   mocks.serialize.mockImplementation(actual.serializeHandoffSourceTranscript);

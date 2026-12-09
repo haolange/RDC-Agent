@@ -100,10 +100,12 @@ function selectRetainedTailStart(input: {
     end = prev;
   }
 
+  // The person's own latest message is pinned; a host-authored prompt (an Execute button's handoff, a recovery
+  // continuation) is not their words, and the approved plan it points at is re-stated by its own runtime segment.
   let lastUser = -1;
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
-    if (message?.role === 'user' && !message.derivedContext) {
+    if (message?.role === 'user' && !message.derivedContext && !message.hostOrigin) {
       lastUser = i;
       break;
     }

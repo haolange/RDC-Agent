@@ -74,6 +74,30 @@ describe('CompactionHostFacts', () => {
     expect(facts).toContain('read_file | UNCODED | exit=- | count=1 | refs=#4..#4');
   });
 
+  it('states the last closing review that left work owed and drops it once a later declaration is accepted', () => {
+    const turnComplete = (timestamp: number, closingReview: Record<string, unknown>): ToolResultMessage => ({
+      role: 'toolResult',
+      toolCallId: `call-${timestamp}`,
+      toolName: 'turn_complete',
+      content: [{ type: 'text', text: 'Turn completion not accepted: completed.' }],
+      isError: false,
+      details: { disposition: 'completed', closingReview: { reused: false, ...closingReview } },
+      timestamp,
+    });
+    const rejected = turnComplete(2, {
+      verdict: 'reject',
+      basis: 'The white dot was never confirmed by an A/B/A comparison.',
+      action: { kind: 'investigate', instruction: 'Run A/B/A on the white dot pixel.' },
+    });
+    const facts = (journalMessages: AgentMessage[]) =>
+      buildCompactionHostFacts({ tasks: [], capture: null, journalMessages });
+
+    expect(facts([{ role: 'user', content: 'diagnose', timestamp: 1 }, rejected])).toContain(
+      'Closing review: not accepted for completed; the declaration is not in effect | basis: The white dot was never confirmed by an A/B/A comparison. | required: investigate — Run A/B/A on the white dot pixel. | ref=#1',
+    );
+    expect(facts([rejected, turnComplete(3, { verdict: 'accept', basis: 'Confirmed.' })])).toBe('');
+  });
+
   it('omits failure section when journal contains no tool failures and enforces 20-entry & 2k-token bounds', () => {
     expect(
       buildCompactionHostFacts({

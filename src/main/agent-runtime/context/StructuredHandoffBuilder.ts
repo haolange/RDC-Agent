@@ -147,7 +147,8 @@ function formatTranscriptBlock(message: AgentMessage, canonicalIndex: number | n
     const header = `[#${canonicalIndex} toolResult ${current.toolName} ${status} id=${current.toolCallId} timestamp:${message.timestamp}]`;
     return text ? `${header}\n${redactSecrets(text)}` : header;
   }
-  const header = `[#${canonicalIndex} ${message.role} timestamp:${message.timestamp}]`;
+  const author = message.role === 'user' && message.hostOrigin ? `host:${message.hostOrigin}` : message.role;
+  const header = `[#${canonicalIndex} ${author} timestamp:${message.timestamp}]`;
   return text ? `${header}\n${redactSecrets(text)}` : header;
 }
 
@@ -327,6 +328,7 @@ export const COMPACTION_HANDOFF_SYSTEM_PROMPT = [
   '- Failed and rejected paths: <what was tried> — <observed outcome or code> — retry only if <the change that would alter the outcome>',
   '- Blocked: <obstruction> — lifted by: model | user | host — <what must change>. Quote error codes verbatim.',
   '- Facts: <claim> — Observed | Inferred | Unresolved — <full session:// URI with sha256 (never call_*.json shorthand), and the world state it holds in>',
+  "Only blocks headed `user` are the person's words; a `host:*` block is a prompt the app wrote (for a button the person used, or to recover a truncated response): never call it a user instruction or constraint.",
   'Quote explicit user constraints verbatim with their canonical #N message indices, including ask_user answers and later revisions. Keep agent estimates separate. Preserve unfinished obligations from an approved plan and distinguish them from work actually performed; if any cannot fit or cannot be verified, keep the exact approved plan reference and flag that the original must be reread (omission is not completion). Hash correctness does not imply current capture/measurement validity.',
   'If the transcript contains an earlier derived context, treat it as input to update, not as evidence: keep each entry unless later evidence resolves or supersedes it, and say which. Never drop a blocked entry, a failed path with its retry condition, or a verbatim user constraint to make room.',
   'Aim for under 3,000 tokens. When over, shorten completed work first, then settled facts; never shorten constraints, blocked entries or retry conditions.',

@@ -60,6 +60,9 @@ export type ContentBlock = TextContent | ThinkingContent | ImageContent | ToolCa
 // =====================================================================
 
 /** 用户消息：可以是纯文本或文本/图像内容块数组。 */
+/** Who wrote a user-role message the person did not type; see `UserMessage.hostOrigin`. */
+export type UserMessageHostOrigin = 'request-tail' | 'tool-images' | 'host-prompt' | 'recovery';
+
 export interface UserMessage {
   role: 'user';
   content: string | (TextContent | ImageContent)[];
@@ -67,10 +70,12 @@ export interface UserMessage {
   /** Typed derived context ownership; canonical transcript messages never set this field. */
   derivedContext?: DerivedContextMessageRef;
   /**
-   * A user-role message the host adds to one request: `request-tail` carries that request's runtime facts (budget,
-   * status, one-shot notes); `tool-images` carries the images of the tool result just before it. Neither is user input.
+   * A user-role message the host wrote, never the person's own words. Request-local: `request-tail` carries one
+   * request's runtime facts (budget, status, one-shot notes); `tool-images` carries the images of the tool result just
+   * before it. Durable in the journal: `host-prompt` is a prompt the app sent for a control the person used (the plan's
+   * Execute button, a surface request); `recovery` is the loop's own continuation after a truncated response.
    */
-  hostOrigin?: 'request-tail' | 'tool-images';
+  hostOrigin?: UserMessageHostOrigin;
   timestamp: number;
 }
 
