@@ -1,14 +1,15 @@
 ---
 name: debugger-rdc-tools
-description: Operation knowledge for Debugger planning and owning General execution to localize rendering faults, test competing causes, and verify a restored result.
+description: Operation knowledge for Debugger planning and owning execution to localize rendering faults, test competing causes, and verify restoration.
 audience:
   - debugger
   - general
+  - executor
 ---
 
 # Debugger RDC-Tool
 
-定位渲染错误时挑选 RDC 操作用这本手册。Debugger 规划时只读，用 `rdc_probe` 的 `event_list`（offset/limit 分页，`pagination.truncated=false` 才完整）和 `event_search`（名称、ActionFlags、事件范围）看事件树；执行由 General 经交接预载后进行。通用的调用和结果规则见 `$rdc-tool-shell`，每个操作的参数见 [工具参考](references/tools.md)。
+定位渲染错误时挑选 RDC 操作用这本手册。Debugger 规划时只读，用 `rdc_probe` 的 `event_list`（offset/limit 分页，`pagination.truncated=false` 才完整）和 `event_search`（名称、ActionFlags、事件范围）看事件树；执行由 General 或其 Executor 预载。通用的调用和结果规则见 `$rdc-tool-shell`，每个操作的参数见 [工具参考](references/tools.md)。
 
 ## 选择路径
 

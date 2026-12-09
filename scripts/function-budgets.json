@@ -88,7 +88,7 @@
       "complexity": 84
     },
     "src/main/rdc/executeRdcShell.ts": {
-      "lines": 318,
+      "lines": 317,
       "complexity": 55
     },
     "src/main/rdc/RdcDevicePreparation.ts": {

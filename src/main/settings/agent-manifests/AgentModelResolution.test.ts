@@ -37,6 +37,7 @@ it('resolves every builtin from Settings: default first, then a per-Agent field'
     'general',
     'optimizer',
     'investigator',
+    'executor',
     'researcher',
     'pipeline-analyst',
     'pixel-analyst',

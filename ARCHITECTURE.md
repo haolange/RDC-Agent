@@ -568,6 +568,8 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 - `domainExtensions.rdc.requiresLease=true` 的 child 在 turn 前取得 parent 上下文副本（`delegatedFrom`）；同一 parent 同时只允许一条 live delegated lease，无 parent lease 则 fail-closed。
 - child 完成 / 取消 / 抛错时在 `finally` 立即撤销，parent lease 不变。
+- child 回合以自己持有的委派 lease 冻结 RDC binding（转写仍隔离），经 `assertRdcContextLeaseOwnership` 核对 parent 版本与登记后即是合法 owner，可执行 `shell.rdc`；排他证明使用 parent 回合在根会话持有的交互锁。内置 Executor 是承接它的 internal Agent；capture 切换、回到入口与受控恢复仍只归 General。
+- 委派 lease 作用于根会话的同一回放实例（`replayIncarnation`）：签名回执写入根会话、`leaseVersion` 记 parent 版本，并以 output 授回 child；child 留下的未撤销干预在 lease 归还后由 parent 看见并撤销，回放观察也落在根会话的 binding。
 - 未请求 `domainExtensions.rdc` 的 child 在 allowlist 编译期剔除 `rdc_probe` 与旧 lease 别名，保留通用 `runtime_context` 但不附带 `rdc` 载荷（`shell` 可保留，但不继承 parent lease）。
 - 普通 Capsule 省略领域扩展，且没有 RDC Lease prompt 段；仅 RDC 模块接受 `domainExtensions.rdc.requiresLease=true` 并注入租约上下文；旧顶层字段拒绝。
 

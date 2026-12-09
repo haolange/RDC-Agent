@@ -186,6 +186,8 @@ export class TurnPreparationService {
     projectRootPath: string | null;
     projectId: string | null;
     sessionId: string | null;
+    /** The scope whose RDC lease binds this turn; an isolated child prepares without history but runs on its lease. */
+    rdcLeaseSessionId?: string | null;
     visibleTurnIds: string[];
     activeBranchId?: string | null;
     signal?: AbortSignal;
@@ -204,8 +206,7 @@ export class TurnPreparationService {
     // Compile the immutable policy before acquiring any external MCP lease.
     // Invalid policy must not spawn processes or establish network connections.
     const turnSettings = settingsService.snapshot().user;
-    const cliSettings = withRdcHostRuntimeEnv(structuredClone(turnSettings.tooling.rdcCli));
-    const rdcBinding = await freezeTurnRdcBinding(input.sessionId, input.projectId, cliSettings);
+    const rdcBinding = await freezeTurnRdcBinding(input, turnSettings.tooling.rdcCli);
     throwIfCancelled();
     const compiledPolicy = compileEffectivePolicy(input.projectRootPath);
     const promptPlan = applyExecutionLimitFacts(input.promptPlan, {
@@ -537,11 +538,14 @@ function freezeApprovedExecution(
  * The turn's RDC binding: the owned lease, or the session's quarantined lease so this turn can run capture_recover on
  * it (every other native path still refuses a quarantined lease).
  */
+/** The binding of whichever scope holds the turn's lease; the CLI is a private copy with the host runtime env. */
 async function freezeTurnRdcBinding(
-  sessionId: string | null | undefined,
-  projectId: string | null | undefined,
-  cli: RdcCliInvokerSettings,
+  input: { sessionId: string | null; rdcLeaseSessionId?: string | null; projectId: string | null },
+  settings: RdcCliInvokerSettings,
 ) {
+  const sessionId = input.rdcLeaseSessionId ?? input.sessionId;
+  const projectId = input.projectId;
+  const cli = withRdcHostRuntimeEnv(structuredClone(settings));
   const lease =
     assertRdcContextLeaseOwnership({ sessionId, projectId }) ??
     (sessionId && projectId ? quarantinedRdcContextLease({ sessionId, projectId }) : null);

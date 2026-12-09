@@ -481,7 +481,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 
 - Settings `tooling.rdcCli` 配对同安装捆绑 Python 与 `cli/run_cli.py`，`shell.rdc` 按冻结 catalog、权限和 owning lease 执行；`shell.command` 不得调用 RDC。
 - 访问当前会话的回放取决于冻结的工具身份、Profile、租约与运行时策略。切换 capture 或使用计划的恢复控制器时核对计划冻结的输入与设备。
-- `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning root turn 的 `accessCeiling === 'full'`（内置 General 为 full，其他 profile 取决于声明）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
+- `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning turn 的 `accessCeiling === 'full'`：root General，或以委派 lease 运行的 child（内置 Executor；ceiling 取自身与 parent 的较窄者）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
 - 选择只接收批准的 inputId；路径、设备、context 和 lease 由主进程核验，不由模型填写。
 - 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。PromptPlan 不携带运行时身份，重新准备只换 RDC binding 与计划指纹，回合内 instructions 逐字节不变；新 binding 指纹与上一 epoch 相同时以 `RDC_REPREPARE_IDENTITY_UNCHANGED` 拒绝。
 - 仓库不硬编码本机安装路径；Local + Android-origin capture 不得静默 fallback remote。

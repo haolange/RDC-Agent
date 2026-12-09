@@ -7,6 +7,10 @@ export interface RdcLeaseIdentity {
   contextId: string;
   version: number;
   ownerSessionId: string;
+  /** A delegated lease borrows its root session's replay under the parent turn that granted it. */
+  delegatedFrom?: string;
+  parentVersion?: number;
+  ownerTurnId?: string;
   runtimeContext?: { captureFileId?: string; replaySessionId?: string };
 }
 export interface RdcTurnBinding {
@@ -59,6 +63,13 @@ export function freezeRdcTurnBinding(
           contextId: identity.contextId,
           version: identity.version,
           ownerSessionId: identity.ownerSessionId,
+          ...(identity.delegatedFrom !== undefined
+            ? {
+                delegatedFrom: identity.delegatedFrom,
+                parentVersion: identity.parentVersion,
+                ownerTurnId: identity.ownerTurnId,
+              }
+            : {}),
           runtimeContext: identity.runtimeContext
             ? {
                 captureFileId: identity.runtimeContext.captureFileId,
@@ -69,6 +80,18 @@ export function freezeRdcTurnBinding(
       : null,
   });
   return deepFreeze(copy);
+}
+/**
+ * The replay incarnation a lease acts on. A delegated lease keeps the root session's replay: its receipts are stored
+ * and filtered under the root session and the parent lease version, so the root sees, and reverts, whatever the child
+ * left applied once the lease returns.
+ */
+export function replayIncarnation(
+  lease: Pick<RdcLeaseIdentity, 'ownerSessionId' | 'version' | 'delegatedFrom' | 'parentVersion'>,
+): { sessionId: string; version: number } {
+  return lease.delegatedFrom !== undefined && lease.parentVersion !== undefined
+    ? { sessionId: lease.delegatedFrom, version: lease.parentVersion }
+    : { sessionId: lease.ownerSessionId, version: lease.version };
 }
 export function rdcBindingFingerprint(binding: RdcTurnBinding): string {
   return createHash('sha256').update(JSON.stringify(binding)).digest('hex');

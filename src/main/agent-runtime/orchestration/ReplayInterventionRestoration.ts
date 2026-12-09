@@ -83,9 +83,7 @@ export function replayInterventionRestorationFeedback(
   )
     return undefined;
   try {
-    const pending = outstandingInterventions(
-      receiptsForReplay(rdcExecutionReceipts.list(run.executionScopeId), identity),
-    );
+    const pending = outstandingInterventions(receiptsForReplay(rdcExecutionReceipts, identity));
     if (!pending.length) return undefined;
     assertRdcBindingOwnership({
       rdcBinding: binding,

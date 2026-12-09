@@ -1,14 +1,15 @@
 ---
 name: optimizer-rdc-tools
-description: Operation knowledge for Optimizer planning and owning General execution to measure costs, run controlled shader interventions, and verify visual and numeric restoration.
+description: Operation knowledge for Optimizer planning and owning execution to measure costs, run controlled shader interventions, and verify visual and numeric restoration.
 audience:
   - optimizer
   - general
+  - executor
 ---
 
 # Optimizer RDC-Tool
 
-Optimizer 可按需只读本手册及引用，在计划前核对参数、输出、采证和调用成本；执行仍须通过 execute handoff 将手册绑定给 General 并真实预载。先读 `$rdc-tool-shell`，再按实验 Plan 读取 [工具参考](references/tools.md) 的相关条目。它只提供测量和操作知识，不改变工具、会话或路径权限。
+Optimizer 可按需只读本手册及引用，在计划前核对参数、输出、采证和调用成本；执行仍须经 execute handoff 由 General 或其 Executor 真实预载。先读 `$rdc-tool-shell`，再按实验 Plan 读取 [工具参考](references/tools.md) 的相关条目。它只提供测量和操作知识，不改变工具、会话或路径权限。
 
 ## 选择路径
 

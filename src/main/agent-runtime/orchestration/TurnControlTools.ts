@@ -508,10 +508,10 @@ export function createRuntimeContextTool(
                   ...runtimeIdentity,
                   captureContentSha256,
                   hostControls:
-                    ownerSessionId && projectId
+                    sessionId && projectId
                       ? readRdcHostControls(
                           {
-                            sessionId: ownerSessionId,
+                            sessionId,
                             projectId,
                             contextId: runtimeContext.contextId,
                             leaseVersion: lease.version,

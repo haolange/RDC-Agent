@@ -1,6 +1,8 @@
 import { allowsNativeRdcExecution } from '@shared/constants/toolAccess';
+import { delegatedArtifactOwner } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { ownsRdcInteractionLock } from './RdcOperationCoordinator';
+import { replayIncarnation } from './RdcTurnBindings';
 import {
   assertRdcContextLeaseOwnership,
   getRdcContextLease,
@@ -15,7 +17,10 @@ export interface RdcHostControlScope {
   leaseVersion: number;
 }
 
-/** Whether this turn exclusively holds the owning replay through its lease and turn lock. */
+/**
+ * Whether this turn exclusively holds the owning replay through its lease and turn lock. A delegated lease holds it
+ * through the root session's lock, taken by the parent turn that granted the lease and waits for it.
+ */
 export function readReplayIsolation(scope: RdcHostControlScope, context?: ToolExecutionContext) {
   const unavailable = { available: false as const, reason: 'protected_owning_general_turn_not_verified' };
   const identity = context?.rdcBinding?.identity;
@@ -28,13 +33,12 @@ export function readReplayIsolation(scope: RdcHostControlScope, context?: ToolEx
     identity?.ownerSessionId !== scope.sessionId ||
     identity.contextId !== scope.contextId ||
     identity.version !== scope.leaseVersion ||
-    !ownsRdcInteractionLock(scope.sessionId, context.turnId)
+    !ownsRdcInteractionLock(replayIncarnation(identity).sessionId, identity.ownerTurnId ?? context.turnId)
   )
     return unavailable;
   const lease = assertRdcContextLeaseOwnership(scope);
   if (
     !lease ||
-    lease.delegatedFrom ||
     lease.version !== scope.leaseVersion ||
     !lease.runtimeContext.captureFileId ||
     !lease.runtimeContext.replaySessionId ||
@@ -44,7 +48,8 @@ export function readReplayIsolation(scope: RdcHostControlScope, context?: ToolEx
     return unavailable;
   if (
     listRdcContextLeaseSessionIds().some(
-      (id) => id !== scope.sessionId && getRdcContextLease(id)?.contextId === scope.contextId,
+      (id) =>
+        id !== scope.sessionId && id !== lease.delegatedFrom && getRdcContextLease(id)?.contextId === scope.contextId,
     )
   )
     return unavailable;
@@ -76,7 +81,8 @@ export function readRdcHostControls(scope: RdcHostControlScope, context?: ToolEx
     artifactCapacity = {
       available: true as const,
       scope: 'session-artifacts' as const,
-      ...sessionArtifactResolver.getQuotaCapacity(scope.sessionId),
+      // A delegated child's artifacts are written to the session that owns the delegation.
+      ...sessionArtifactResolver.getQuotaCapacity(delegatedArtifactOwner(scope.sessionId) ?? scope.sessionId),
     };
   } catch {
     artifactCapacity = { available: false as const, reason: 'session_artifact_capacity_unavailable' };

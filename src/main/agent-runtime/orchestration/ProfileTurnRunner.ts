@@ -421,6 +421,7 @@ export class ProfileTurnRunner {
       projectRootPath: request.projectRootPath ?? null,
       projectId: request.projectId ?? null,
       sessionId: isolateContext ? null : (request.sessionId ?? null),
+      rdcLeaseSessionId: request.sessionId ?? null,
       visibleTurnIds: isolateContext ? [] : (request.visibleTurnIds ?? []),
       activeBranchId: request.activeBranchId ?? null,
       signal: request.signal,

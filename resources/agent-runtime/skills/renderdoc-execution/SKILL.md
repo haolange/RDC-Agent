@@ -14,7 +14,7 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 3. **选下一项检查**。比较仍有依据的解释对同一次检查的预测。若都预测同样的变化，优先检验它们有分歧的变量。局部贡献只在影响这一决策时追加对照。根据实测更新谁被支持、削弱、排除或暂缓。
 4. **在决策点记录**。锚定、解释取舍、实验和审查后，在 Checkpoint 留下新证据、已排除的方向；`unresolvedFrontier` 留下仍能改变结论的下一项检查及其预测。
 5. **请独立核验**。形成拟接受的定位、归因或因果主张后，交给 Verifier 核验。
-6. **继续或交付**。每次审查后按「够了」核对原目标。可用 `turn_complete(dryRun: true)` 预检就绪项与批准后 `userMessageId`（不消耗终审次数）。原问题仍有未答部分：有可读的具体输入就续入原 Task 或新建补证 Task，没有就写进报告的未知项并交付 partial；若用户在计划批准后明确指示按现状停止或豁免未完核验，声明 `partial`/`blocked` 并附 `userOverride`（含 `waivedChecks`，不含安全/沙箱/完整性底线），且在草稿报告中单列 `waivedChecks` 与已验证项区分。
+6. **继续或交付**。每次审查后按「够了」核对原目标。原问题仍有未答部分：有可读的具体输入就续入原 Task 或新建补证 Task，没有就写进报告的未知项并交付 partial；用户在计划批准后明确指示按现状停止或豁免未完核验时，经 `turn_complete` 的 `userOverride` 交付。
 
 ## 够了
 
@@ -37,16 +37,14 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 - **能力不支持**：unsupported 或输入附件限制（Pixel History、Shader Debug）不重试，改读事件前后区域值、生产者 pass 输出或别的纹理；都不行记 `blocker: capability`。
 - **取图**：临时图不可读或缺颜色目标时，用观察或导出（如 `rd.session.observe` 的最终输出）写出。坐标以原生纹理为准。
 - **留存原文**：审查需要原生文本或补丁时，调用前指定新输出路径。对回执的 `saved_path` 用 `read_file(pinEvidence=true)` 分页覆盖所需原文，核对整文件哈希，把各页 URI 连同回执授给 Verifier。
-- **实验**：选有依据、预测可区分且可撤销的改动。按 $rdc-tool-shell 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响本次判断的读数或图像。
+- **实验**：选有依据、预测可区分且可撤销的改动，由 executor 按 $rdc-tool-shell 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响本次判断的读数或图像。
 - 在计划边界内用 `task_create`／`task_update` 调整 Tasks；用户没有要求时不写持久 Memory。
 
 ## 委派与独立审查
 
-单次 lookup、必要抽查及低成本操作由 General 直接完成。证据不足以区分解释或审查发现目标仍未解决时，把用户期望、剩余解释、原始读数、反证和可用干预交给 Investigator，按 $renderdoc-investigation 选下一项检查。General 串行实测并带新证据复审。旧 Task 已结算时为新问题建 Task。知识综合用 researcher，独立审查用 verifier，按需委派专业分析或写作。
+单次 lookup 和低成本查询由 General 直接完成；多步回放操作、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。证据不足以区分解释或审查发现目标仍未解决时，把用户期望、剩余解释、原始读数、反证和可用干预交给 Investigator，按 $renderdoc-investigation 选下一项检查，实测后带新证据复审。旧 Task 已结算时为新问题建 Task。知识综合用 researcher，独立审查用 verifier，按需委派专业分析或写作。
 
-派 Investigator 或 Verifier 前对照计划的必需 Task，把它的 `taskId` 传入 `subagent`，让结果回到该 Task。独立审查的依赖针对材料就绪的来源；某个大 Task 还在调查时，先结算实际已得到的定位材料，再续办后续问题。需要改变已冻结的义务时，经 `plan_artifact.taskRevisions` 修订。
-
-委派与续审见 $execution-orchestrator。
+派内部 Agent 前对照计划的必需 Task，把它的 `taskId` 传入 `subagent`，让结果回到该 Task。独立审查的依赖针对材料就绪的来源；某个大 Task 还在调查时，先结算实际已得到的定位材料，再续办后续问题。需要改变已冻结的义务时，经 `plan_artifact.taskRevisions` 修订。
 
 - 新实验的 Claim 由绑定的 Verifier Task 独立核验：把 Claim 或来源 Task 的 ID 放进 `subjectIds`，运行时附上它依赖的证据与回执。
 - 对 Challenge 补证或收窄 Claim 后，再对照原目标决定下一步。计划要求 typed Challenge 而仅收到文字时，由 General 核对来源后用 `investigation_write` 保存。

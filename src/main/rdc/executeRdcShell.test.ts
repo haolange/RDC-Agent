@@ -583,12 +583,7 @@ describe('structured RDC shell', () => {
     await expect(
       executeRdcShell(input, 'call', undefined, { ...context, excludeRdcLeaseTools: true }),
     ).rejects.toThrow();
-    for (const invalid of [
-      null,
-      { ...lease, ownerProjectId: 'foreign' },
-      { ...lease, contextId: 'default' },
-      { ...lease, delegatedFrom: 'parent' },
-    ]) {
+    for (const invalid of [null, { ...lease, ownerProjectId: 'foreign' }, { ...lease, contextId: 'default' }]) {
       mock.lease.mockReturnValue(invalid);
       await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow();
     }

@@ -25,6 +25,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -240,6 +241,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -455,6 +457,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -670,6 +673,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -889,6 +893,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -1103,6 +1108,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -1319,6 +1325,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -1535,6 +1542,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -1751,6 +1759,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -1971,6 +1980,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -2182,6 +2192,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -2224,6 +2235,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "analyzer",
       "optimizer",
       "investigator",
+      "executor",
       "verifier",
       "researcher",
       "reporter",
@@ -2236,7 +2248,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "27ee575597ade1def9dbd6e9103c953cc3f8ccc6f75975c0994f35b2adf43415",
+      "sourceHash": "e1eb4f0c86ade6a6c1274d9a24fd2fe5566433efe01ae3c30fe36d7d222a3ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2398,6 +2410,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -2440,6 +2453,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "analyzer",
       "optimizer",
       "investigator",
+      "executor",
       "verifier",
       "researcher",
       "reporter",
@@ -2452,7 +2466,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "27ee575597ade1def9dbd6e9103c953cc3f8ccc6f75975c0994f35b2adf43415",
+      "sourceHash": "e1eb4f0c86ade6a6c1274d9a24fd2fe5566433efe01ae3c30fe36d7d222a3ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2613,6 +2627,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -2655,6 +2670,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "analyzer",
       "optimizer",
       "investigator",
+      "executor",
       "verifier",
       "researcher",
       "reporter",
@@ -2667,7 +2683,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "27ee575597ade1def9dbd6e9103c953cc3f8ccc6f75975c0994f35b2adf43415",
+      "sourceHash": "e1eb4f0c86ade6a6c1274d9a24fd2fe5566433efe01ae3c30fe36d7d222a3ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2828,6 +2844,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -2870,6 +2887,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "analyzer",
       "optimizer",
       "investigator",
+      "executor",
       "verifier",
       "researcher",
       "reporter",
@@ -2882,7 +2900,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "27ee575597ade1def9dbd6e9103c953cc3f8ccc6f75975c0994f35b2adf43415",
+      "sourceHash": "e1eb4f0c86ade6a6c1274d9a24fd2fe5566433efe01ae3c30fe36d7d222a3ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3051,6 +3069,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -3093,6 +3112,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "analyzer",
       "optimizer",
       "investigator",
+      "executor",
       "verifier",
       "researcher",
       "reporter",
@@ -3105,7 +3125,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "27ee575597ade1def9dbd6e9103c953cc3f8ccc6f75975c0994f35b2adf43415",
+      "sourceHash": "e1eb4f0c86ade6a6c1274d9a24fd2fe5566433efe01ae3c30fe36d7d222a3ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -3273,6 +3293,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -3488,6 +3509,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -3703,6 +3725,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -3918,6 +3941,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",
@@ -4137,6 +4161,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     "enabledProfileIds": [
       "analyzer",
       "debugger",
+      "executor",
       "general",
       "investigator",
       "optimizer",

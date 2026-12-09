@@ -21,6 +21,7 @@ agents:
   - analyzer
   - optimizer
   - investigator
+  - executor
   - verifier
   - researcher
   - reporter

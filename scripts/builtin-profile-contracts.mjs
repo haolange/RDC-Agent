@@ -14,6 +14,7 @@ export const BUILTIN_AGENT_IDS = [
   'analyzer',
   'optimizer',
   'investigator',
+  'executor',
   'verifier',
   'researcher',
   'reporter',
@@ -192,6 +193,21 @@ export function assertParsedProfileContracts(id, definition) {
   assert(definition.target === 'rdc-agent', `${id} target must be rdc-agent`);
   assertIncludesNone(tools, FORBIDDEN_TOOL_TOKENS, `${id} tools`);
   assertParsedHandoffs(handoffs, id);
+
+  if (id === 'executor') {
+    // The one internal Agent that operates the live replay, and only through a parent's delegated lease.
+    assert(definition.userInvocable === false, 'executor must be an internal Agent');
+    assert(definition.accessCeiling === 'full', 'executor must keep the full ceiling its delegating turn narrows');
+    assertIncludesAll(skills, ['rdc-tool-shell', 'artifact-provenance'], 'executor skills');
+    assertIncludesAll(tools, ['shell', 'rdcProbe', 'runtimeContext'], 'executor tools');
+    assertIncludesNone(tools, ['subagent', 'write', 'edit', 'git', 'file-manage', 'web'], 'executor tools');
+    assert(handoffs.length === 0 && agents.length === 0, 'executor must not delegate or hand off');
+    assert(
+      JSON.stringify(definition.investigationWrites ?? []) === JSON.stringify(['evidence', 'experiment']),
+      'executor investigation-writes must be [evidence, experiment]',
+    );
+    return;
+  }
 
   if (Object.hasOwn(INTERNAL_PROFILE_SKILLS, id)) {
     assert(definition.userInvocable === false, `${id} must be an internal Agent`);

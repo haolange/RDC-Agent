@@ -64,7 +64,8 @@ describe('investigation system contract', () => {
     const method = readRepo('resources/agent-runtime/skills/renderdoc-execution/SKILL.md');
     expect(method).toContain('知识综合用 researcher');
     expect(method).toContain('独立审查用 verifier');
-    expect(method).toContain('单次 lookup、必要抽查及低成本操作由 General 直接完成');
+    expect(method).toContain('单次 lookup 和低成本查询由 General 直接完成');
+    expect(method).toContain('交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true`');
     expect(method).toContain('由绑定的 Verifier Task 独立核验');
     expect(readRepo('resources/agent-runtime/agents/researcher.agent.md')).toContain('  - knowledge-retrieval');
     expect(readRepo('resources/agent-runtime/agents/shader-analyst.agent.md')).toContain('  - shader-ir-analysis');

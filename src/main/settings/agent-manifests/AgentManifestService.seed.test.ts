@@ -10,8 +10,8 @@ vi.mock('electron', () => ({
     getAppPath: () => process.cwd(),
   },
 }));
-import { agentManifestService } from './AgentManifestService';
 import { isReservedAgentId } from '../settings-core/reservedAgentIds';
+import { agentManifestService } from './AgentManifestService';
 
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
@@ -30,6 +30,7 @@ describe('AgentManifestService effective builtin snapshot', () => {
     expect(settings.definitions.map((definition) => definition.id).sort()).toEqual([
       'analyzer',
       'debugger',
+      'executor',
       'general',
       'investigator',
       'optimizer',
@@ -52,6 +53,7 @@ describe('AgentManifestService effective builtin snapshot', () => {
       expect(byId.get(id)?.tools).toContain('knowledge');
     for (const id of [
       'investigator',
+      'executor',
       'verifier',
       'researcher',
       'reporter',
@@ -150,7 +152,7 @@ describe('AgentManifestService effective builtin snapshot', () => {
         .map((issue) => issue.scope)
         .sort(),
     ).toEqual(['project', 'user']);
-    expect(result.profiles).toHaveLength(12);
+    expect(result.profiles).toHaveLength(13);
     expect(result.profiles.every((profile) => profile.provenance.scope === 'builtin')).toBe(true);
   });
 

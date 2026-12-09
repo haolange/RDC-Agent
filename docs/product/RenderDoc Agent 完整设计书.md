@@ -796,7 +796,7 @@ Debugger 在规划阶段设计，General 在执行阶段按需调用 pipeline-an
 - Timing；
 - Framebuffer Capture。
 
-只由 General 执行，必须串行。多个 Capture 由同一 owning session 串行切换，结束时恢复入口现场。
+由 General 或它以委派 lease 派出的 Executor 执行，必须串行。多个 Capture 由同一 owning session 的 General 串行切换，结束时恢复入口现场。
 
 ### Offline Task
 
@@ -4139,7 +4139,7 @@ Claim、Scope 与 Exclusions、Symptoms、Evidence、Root Cause、Experiment 与
 ## 18.8 Multi-Agent 共享 RDC 冲突
 
 **风险：** 多 Agent 修改同一个 Replay State。  
-**防护：** Live RDC 只由 General 串行操作，内部 Agent 只读离线 Artifact。
+**防护：** Live RDC 只由 General 或持委派 lease 的 Executor 串行操作，委派期间 General 被锁出；其他内部 Agent 只读离线 Artifact。
 
 ---
 

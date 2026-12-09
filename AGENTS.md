@@ -225,7 +225,7 @@
 - 审批 token 单次使用；凭据经 safeStorage，不可用时 fail-closed。
 - Provider 与模型事实只在 JSON manifest 里，不写进代码或文档。
 - 实验的五份签名回执（baseline、intervention、variant、rollback、restored）缺一不成立。
-- RDC 现场没有全局镜像，只经 owning session 的 lease 访问；只有 General 操作 live 回放。
+- RDC 现场没有全局镜像，只经 owning session 的 lease 访问；live 回放只由 General 或它以委派 lease 派出的 Executor 操作，切换 capture、回到入口与受控恢复只归 General。
 - Mission 只规划，不执行；没有自动回 Mission 的路径。Mission 计划门冻结后，用户点声明按钮进入 General，General 就地终答，用户自行切回 Mission。`handoffs` 只驱动建议行和计划门；不存在 `agent_handoff` 工具。
 - Prompt 调用经 PromptPlan。
 - CSP 不放行 inline style。

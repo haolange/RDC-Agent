@@ -142,6 +142,30 @@ describe('RDC host controls projection', () => {
       setRdcRuntimeContextForSession('other', test.lease.runtimeContext, { projectId: 'other-project' });
     expect(readRdcHostControls(test.scope, test.execution)).toMatchObject({ replayIsolation: { available: false } });
   });
+  it("attests a delegated child's exclusivity only through the root lock its granting turn holds", () => {
+    quota();
+    const test = protectedTurn();
+    const child = grantDelegatedLease({
+      parentSessionId: 'owner',
+      childSessionId: 'owner::subagent::executor',
+      projectId: 'project',
+      ownerTurnId: 'turn',
+    });
+    const execution = {
+      ...test.execution,
+      sessionId: child.ownerSessionId,
+      turnId: 'child-turn',
+      agentId: 'executor',
+      rdcBinding: freezeRdcTurnBinding(test.execution.rdcBinding!.cli, [], child),
+    };
+    const childScope = { ...test.scope, sessionId: child.ownerSessionId, leaseVersion: child.version };
+    expect(readRdcHostControls(childScope, execution)).toMatchObject({
+      replayIsolation: { available: true, sessionId: child.ownerSessionId, turnId: 'child-turn' },
+    });
+    expect(readRdcHostControls(test.scope, test.execution)).toMatchObject({ replayIsolation: { available: false } });
+    setRdcInteractionLock('owner', 'turn', false);
+    expect(readRdcHostControls(childScope, execution)).toMatchObject({ replayIsolation: { available: false } });
+  });
   it('exposes current owner quota and the frozen no-progress patience without private CLI material', () => {
     const readQuota = quota();
     const execution = context();

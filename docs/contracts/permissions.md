@@ -150,6 +150,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - **Delegated lease**：parent 经 `grantDelegatedLease` 授予 child 一条 scoped、生命周期绑定的 delegated lease（`delegatedFrom`），使 `domainExtensions.rdc.requiresLease=true` 的 child 取得 parent RDC context 并串行；同一 parent 同时只允许一条 live delegated lease；无 parent lease 则 fail-closed，不得静默创建。
   - child 结束后须携带实际停止证明调用 `revokeDelegatedLease`；缺证明或存在 quarantine 时隔离 parent lease。
   - child lease 不可再转授。
+  - child 以委派 lease 冻结的 binding 是 `shell.rdc` 的合法 owner；签名回执归根会话的回放实例（根会话 + parent lease 版本），admission 与撤销资格父子共用同一组回执。capture 生命周期操作仍要求 owning General。
   - 未请求 RDC 领域扩展的 child **在 allowlist 层**不能拿到 `rdc_probe`（`runtime_context` 保留但不返回 rdc 载荷；`shell` 可保留，但 `shell.rdc` 在执行入口拒绝，且不继承 parent lease）。
   - 禁止并发 RDC 双 owner。
   - Mission 只读面走 `rdc_probe`，不得获得 generic shell。
