@@ -1,5 +1,21 @@
 # Acceptance Ledger
 
+## 2026-12-09：Executor 委派 lease 的受控样本
+
+- 提交：`4bd6e8c55`
+- 证据：本地：`pnpm exec vitest run src/main/testing/contracts/executorDelegationContract.test.ts src/main/testing/contracts/delegatedRdcLeaseContract.test.ts`
+- 真实 executor Profile 经委派 lease 运行受控 RDC-Tool CLI：子回合绑定的回放身份非空，native `shell` rdc 操作执行成功。子回合存续期间父会话被拒，五份回执记在根会话，未撤销的干预父子都看得到。
+- 子回合正常结束后 lease 回收、父会话恢复；退出未确认时父会话被隔离；委派 lease 不能切换 capture。9 项通过。
+- 真实 GPU、Android 回放与实验后恢复未在云端执行，见交接单 H。人工介入：无。
+
+## 2026-12-09：知识提炼建议到待审核 Candidate 的链路
+
+- 提交：`4bd6e8c55`
+- 证据：本地：`node scripts/qa-ollama-stub.mjs` 配合 `node scripts/visual-diff/run.mjs record knowledge-proposal-ask knowledge-proposal-reader knowledge-candidate-inbox`
+- 真实主进程与 Ollama 样本：General 写入报告后委派 Researcher，子回合读取 Claim 并写出 ready 状态的知识提炼建议；General 用 present_ui 给出「创建知识候选」，终答链接该建议。
+- 点击后新开一个 General 回合，运行 `$knowledge-candidate` 并调用 `knowledge_candidate_create`，创建第 1 条。知识中心 Candidates 列出待审核卡，正文写明提议动作，以标题链接到建议和来源记录。
+- 三个场景已录入差分渲染；测试会话随一次性 userData 清除。人工介入：无。
+
 ## 2026-12-09：WhiteHair 独立复核与同回合部分交付
 
 - 提交：`5017e2c6d`（基线，加载本轮工作区构建）
