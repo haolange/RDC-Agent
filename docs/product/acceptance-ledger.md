@@ -1,5 +1,20 @@
 # Acceptance Ledger
 
+## 2026-12-09：Executor 与知识提炼本机复验
+
+- 提交：`3932ab5737a74b2aeb9cb2a796c5e383c1c8b5e3`
+- 证据：`.local/multi-agent-2026-12-09/evidence/local-conversation.jsonl`、`.local/multi-agent-2026-12-09/evidence/executor-denied.json`、`.local/multi-agent-2026-12-09/evidence/browser-observations.txt`
+- ChatGPT Account / GPT-6 Luna Medium；九个内部 Agent 名册及 Executor、Researcher 模型保存后重开通过。
+- 本机真实 capture 调查：两次 Executor 调用失败，五份实验回执未齐，未正常收口；入口事件 147 已恢复，可手动回放。
+- 知识提炼返回草稿建议并可在阅读面板打开，未出现创建知识候选按钮；Candidate 链路未完成。人工介入：提交计划、应答、停止、检查并关闭回放。
+
+## 2026-12-09：Android Executor 与恢复本机复验
+
+- 提交：`3932ab5737a74b2aeb9cb2a796c5e383c1c8b5e3`
+- 证据：`.local/multi-agent-2026-12-09/evidence/android-conversation.jsonl`、`.local/multi-agent-2026-12-09/evidence/browser-observations.txt`
+- ChatGPT Account / GPT-6 Luna Medium；真实 Android darwin 与 WhiteHair.rdc 上规划并调查，未执行实验，五份回执未齐。
+- 停止后出现恢复提示，人工恢复到入口事件 3029，可手动回放；未触发运行中 Executor，停止验收未完成。人工介入：提交计划、应答、停止、恢复并关闭回放。
+
 ## 2026-12-09：Orchestrator 只编排的受控样本
 
 - 提交：`f434e11bc`
