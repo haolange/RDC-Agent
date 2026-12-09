@@ -1,13 +1,13 @@
 # Acceptance Ledger
 
-## 2026-12-09：交接单 H 本机与 Android 复验
+## 2026-12-09：交接单 H 本机复验与 Android 准备
 
-- 提交：`f206a6e144436b82b42b96bd9f358a6a9a274560`
-- 证据：`.local/h-f206a6e14/evidence/observations.txt`、`.local/h-f206a6e14/evidence/local/conversation.jsonl`、`.local/h-f206a6e14/evidence/android/conversation.jsonl`、`.local/h-f206a6e14/evidence/stop-after.png`
-- ChatGPT Account / GPT-6 Luna；General Medium，Executor 显示 High；规划期两端均委派 Executor，Debugger 未直接调用 rdc_probe，执行期直接回放查询被拒。
-- 本机调查部分交付，入口 147、终答停在 7388，面板可手动回放，无隔离提示；未执行实验、回执 0，终答无知识候选按钮，未见 Researcher 与提炼记录。
-- Android WhiteHair 入口及终答面板均为 3029，capture_recover 返回 RDC_SWITCH_BINDING_CHANGED；未执行实验、回执 0。
-- Android Executor 运行中停止后父会话可输入，回放可切换并返回 3029；人工回答问题、批准计划、插话、检查并恢复回放。
+- 提交：`c3bd22483d966198e7b2e8731426c6631d04a9bf`
+- 证据：`.local/h-c3bd22483/evidence/observations.txt`、`.local/h-c3bd22483/evidence/log-analysis.json`、`.local/h-c3bd22483/evidence/local/conversation.jsonl`、`.local/h-c3bd22483/evidence/local-final.png`
+- ChatGPT Account / GPT-6 Luna Medium；隔离副本的已有空白会话在未打开 capture 时请求打开，回答后及后续提问期间面板锁定。
+- 本机终答事件 147 与入口一致；General 直接现场查询被拒，六次直接 capture_restore 成功；未执行 A/B/A，实验回执 0，终答无知识候选按钮。
+- 一个 Executor 结束后父回合继续运行，工作计时 2:50 与 4:02 两次观察面板锁定；三个指定错误字符串各 0 次。
+- Android darwin 已打开 WhiteHair，事件 3029；按最新指令未提交调查。人工介入：按请求打开抓帧、回答、批准计划。
 
 ## 2026-12-09：Executor 与知识提炼本机复验
 
