@@ -2100,7 +2100,7 @@ Runtime-Validated、Cross-Scene、Cross-Device 不在范围内。
 
 ## 8.9 Human 与 Agent 的权限
 
-Agent 只提议：在用户要求沉淀时起草 Candidate，或提出合并、特化、泛化、标记冲突、retire 的建议。人类审核、编辑并决定：
+Agent 只提议：调查收敛后 Researcher 写知识提炼建议，用户点击或要求时起草 Candidate，或提出合并、特化、泛化、标记冲突、retire 的建议。人类审核、编辑并决定：
 
 - Add；
 - Edit；
@@ -2137,27 +2137,37 @@ Agent 只提议：在用户要求沉淀时起草 Candidate，或提出合并、�
 
 ## 8.10 知识沉淀
 
-知识沉淀由用户在调查之后的请求触发；调查本身不以沉淀收尾（0.1）。
+调查收敛后，Researcher 可主动把可复用的部分提炼成知识提炼建议；Candidate 只在用户点击或明确要求时创建（0.1）。
 
 ```text
-调查结束，用户要求沉淀
+调查收敛（completed / partial）
         ↓
-Agent 起草 Candidate 卡
+General 在同一条消息里并行委派 Reporter 与 Researcher（$knowledge-distillation）
         ↓
-冲突检查
+Researcher 写一份 knowledge_proposal（普通调查记录），或返回「无提炼」
         ↓
-用户审核、编辑
+终答提一句；present_ui 的 ask「创建知识候选」带上记录链接
         ↓
-用户确认后写入知识库
+用户点击 → 新的 General 回合按 $knowledge-candidate 调用 knowledge_candidate_create
+        ↓
+知识中心 Candidates 待审核：冲突检查、编辑，用户确认后写入知识库
 ```
 
-Candidate 卡带：
+知识提炼建议的每个条目带：
 
-- 来源：调查记录中的 Claim、Evidence、Experiment 引用；
+- 动作：新增、补充、收窄范围、更正、合并、冲突、退役；
+- 类型、标题、正文与理由；
+- 来源：带哈希的调查记录或工具结果链接，写入时校验可读；
 - Scope：成立的多轴条件，以及不适用条件；
-- 类型：各 Mission 可沉淀的类型见 10.7、11.11、12.13。
+- 验证等级与说明；
+- 已有知识：卡片 ID、比较时的内容哈希与关系；
+- 可选的失败路径（8.11 的五个字段）。
 
-没有自动规则：调查完成、重复命中或统计达标都不会自动写入或晋升。用户不要求时，知识产物留在调查记录里。
+Researcher 分三层读材料：Capsule 摘要；获授的记录与 Task 结果；证据闭包、原生失败制品与压缩归档。不另建 Trace 通道。
+
+创建 Candidate 时主进程按记录逐条建卡：来源不再能按引用版本读到，或相关卡在比较之后已经变化的条目，点名不建。各 Mission 可沉淀的类型见 10.7、11.11、12.13。
+
+没有自动规则：调查完成、重复命中或统计达标都不会自动创建 Candidate、写入或晋升。
 
 ---
 

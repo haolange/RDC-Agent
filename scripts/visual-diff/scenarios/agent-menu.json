@@ -17,30 +17,33 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "ad84cb227671a4696cca6508"
+    "ref": "ccea0e93060c358a932e17e0"
    }
   ],
   "settings:getProviderCatalog": [
    {
-    "ref": "940d6477c7fd25814c9e78e0"
+    "ref": "8c294337ca479661cde583a6"
    }
   ],
   "app:getMeta": [
    {
+    "argsKey": "[]",
     "result": {
-     "version": "0.6.0-rc.8",
+     "version": "0.6.0-rc.12",
      "productName": "rdc-agent",
-     "systemTheme": "light"
+     "systemTheme": "light",
+     "previousInstance": null
     }
    }
   ],
   "runtimeLog:list": [
    {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-dbf8896b56db-1795705612749",
-       "timestamp": 1795705612749,
+       "id": "rlog-6a7dd36cab8d-1796815793566",
+       "timestamp": 1796815793566,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -54,8 +57,8 @@
        }
       },
       {
-       "id": "rlog-e2dab1811f72-1795705612822",
-       "timestamp": 1795705612822,
+       "id": "rlog-1277a824f662-1796815793600",
+       "timestamp": 1796815793600,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -67,8 +70,8 @@
        "raw": null
       },
       {
-       "id": "rlog-c379f2fa5c54-1795705612822",
-       "timestamp": 1795705612822,
+       "id": "rlog-3519e1bf0ccb-1796815793600",
+       "timestamp": 1796815793600,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -80,8 +83,8 @@
        "raw": null
       },
       {
-       "id": "rlog-6fc7651b0161-1795705612838",
-       "timestamp": 1795705612838,
+       "id": "rlog-289c1fd97e88-1796815793612",
+       "timestamp": 1796815793612,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -99,11 +102,12 @@
     }
    },
    {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-dbf8896b56db-1795705612749",
-       "timestamp": 1795705612749,
+       "id": "rlog-6a7dd36cab8d-1796815793566",
+       "timestamp": 1796815793566,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -117,8 +121,8 @@
        }
       },
       {
-       "id": "rlog-e2dab1811f72-1795705612822",
-       "timestamp": 1795705612822,
+       "id": "rlog-1277a824f662-1796815793600",
+       "timestamp": 1796815793600,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -130,8 +134,8 @@
        "raw": null
       },
       {
-       "id": "rlog-c379f2fa5c54-1795705612822",
-       "timestamp": 1795705612822,
+       "id": "rlog-3519e1bf0ccb-1796815793600",
+       "timestamp": 1796815793600,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -143,8 +147,8 @@
        "raw": null
       },
       {
-       "id": "rlog-6fc7651b0161-1795705612838",
-       "timestamp": 1795705612838,
+       "id": "rlog-289c1fd97e88-1796815793612",
+       "timestamp": 1796815793612,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -164,6 +168,7 @@
   ],
   "runtime:getPermissionState": [
    {
+    "argsKey": "[]",
     "result": {
      "mode": "default",
      "revision": 1
@@ -172,6 +177,7 @@
   ],
   "device:list": [
    {
+    "argsKey": "[]",
     "result": {
      "revision": 0,
      "devices": [
@@ -191,10 +197,11 @@
   ],
   "project:list": [
    {
+    "argsKey": "[]",
     "result": {
      "projects": [
       {
-       "projectId": "proj_60fbf0e14150",
+       "projectId": "proj_f57250620c60",
        "name": "visual-diff-project",
        "rootPath": "/visual-diff/visual-diff-project",
        "slug": "visual-diff-project",
@@ -202,9 +209,9 @@
        "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
        "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
        "inputs": [],
-       "inputsUpdatedAt": 1795705614837,
-       "createdAt": 1795705614502,
-       "updatedAt": 1795705614502
+       "inputsUpdatedAt": 1796815794730,
+       "createdAt": 1796815794494,
+       "updatedAt": 1796815794494
       }
      ]
     }
@@ -212,9 +219,10 @@
   ],
   "project:select": [
    {
+    "argsKey": "[\"proj_f57250620c60\"]",
     "result": {
      "project": {
-      "projectId": "proj_60fbf0e14150",
+      "projectId": "proj_f57250620c60",
       "name": "visual-diff-project",
       "rootPath": "/visual-diff/visual-diff-project",
       "slug": "visual-diff-project",
@@ -222,9 +230,9 @@
       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
       "inputs": [],
-      "inputsUpdatedAt": 1795705614837,
-      "createdAt": 1795705614502,
-      "updatedAt": 1795705614502
+      "inputsUpdatedAt": 1796815794730,
+      "createdAt": 1796815794494,
+      "updatedAt": 1796815794494
      },
      "currentSession": null,
      "currentRun": null
@@ -233,6 +241,7 @@
   ],
   "session:list": [
    {
+    "argsKey": "[\"proj_f57250620c60\"]",
     "result": {
      "sessions": []
     }
@@ -240,6 +249,7 @@
   ],
   "project:inputs:list": [
    {
+    "argsKey": "[\"proj_f57250620c60\"]",
     "result": {
      "inputs": []
     }

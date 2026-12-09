@@ -215,7 +215,7 @@ const QA_MISSION = 'analyzer';
 /** The tool-result receipts and image references a read returned, in reading order. */
 function imageReads(results) {
   return results.flatMap((result) => {
-    const receipt = result.match(/^Evidence ref: (session:\/\/tool-outputs\/\S+\.json)\nhash: ([0-9a-f]{64})$/m);
+    const receipt = result.match(/^(?:Evidence )?ref: (session:\/\/tool-outputs\/\S+\.json)\nhash: ([0-9a-f]{64})$/m);
     const image = result.match(/(session:\/\/tool-outputs\/\S*?image-[0-9a-f]{64}\.\w+)\nsha256:([0-9a-f]{64})/);
     return receipt && image
       ? [
@@ -461,7 +461,7 @@ function visualReportScenario(state, tools, prompt, history) {
 
 const SURFACE_LINK = /\[[^\]]*\]\((session:\/\/surfaces\/[0-9a-f]{16}\.json#sha256:[0-9a-f]{64})\)/;
 
-const TOOL_OUTPUT_REF = /Evidence ref: (session:\/\/tool-outputs\/\S+\.json)/;
+const TOOL_OUTPUT_REF = /^(?:Evidence )?ref: (session:\/\/tool-outputs\/\S+\.json)/m;
 
 /** qa:ui: the turn's context, then one chat surface bound to it and qa:report's records, then an answer around its link. */
 function chatSurfaceScenario(state, tools, history) {
@@ -713,11 +713,7 @@ function proposalSurface(link) {
     root: 'answer',
     components: [
       { id: 'answer', type: 'stack', children: ['words', 'next'] },
-      {
-        id: 'words',
-        type: 'text',
-        markdown: `Researcher 把一条检查方法写成了[知识提炼建议](${link})，可以先打开看看适用范围和来源。`,
-      },
+      { id: 'words', type: 'text', markdown: '这条检查方法可以收进知识库，先打开提炼建议看看适用范围和来源。' },
       {
         id: 'next',
         type: 'actions',
@@ -735,19 +731,18 @@ function proposalSurface(link) {
 /** qa:distill: delegate the distillation, then present its proposal with the ask, then answer around the surface. */
 function distillScenario(state, tools) {
   const surface = state.toolResults.map((result) => result.match(SURFACE_LINK)).find(Boolean);
-  if (surface)
+  const proposal = state.toolResults.map((result) => result.match(PROPOSAL_LINK)).find(Boolean);
+  if (surface && proposal)
     return text([
-      '这次调查里有一条值得沉淀的检查方法。',
+      `这次调查里有一条值得沉淀的检查方法，Researcher 已写成[知识提炼建议](${proposal[1]})。`,
       `\n\n[界面](${surface[1]})\n\n`,
       '要收进知识库，点「创建知识候选」，候选会进入知识中心等待审核。',
     ]);
-  const proposal = state.toolResults.map((result) => result.match(PROPOSAL_LINK)).find(Boolean);
-  if (proposal && tools.has('present_ui'))
+  const called = (name) =>
+    state.after.some((entry) => (entry.tool_calls ?? []).some((call) => call.function?.name === name));
+  if (proposal && !called('present_ui') && tools.has('present_ui'))
     return [toolCalls([['present_ui', { surface: proposalSurface(proposal[1]) }]])];
-  const delegated = state.after.some((entry) =>
-    (entry.tool_calls ?? []).some((call) => call.function?.name === 'subagent'),
-  );
-  if (proposal || delegated) return text([`提炼没有完成：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
+  if (proposal || called('subagent')) return text([`提炼没有完成：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
   if (!tools.has('subagent') && tools.has('tool_search'))
     return [
       ...thinking(['调查已经收敛，', '让 Researcher 把可复用的部分整理成提炼建议。']),

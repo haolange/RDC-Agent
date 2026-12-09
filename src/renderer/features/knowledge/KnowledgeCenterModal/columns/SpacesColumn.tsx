@@ -29,7 +29,7 @@ export function SpacesColumn({ state, candidateCount }: SpacesColumnProps) {
             className="knowledge-center-nav-item"
             selected={state.viewMode === id}
             role="tab"
-            data-testid={'knowledge-center-view-' + id}
+            data-testid={`knowledge-center-view-${id}`}
             leading={<KnowledgeIcon name={icon} size={16} />}
             trailing={count ? <span className="knowledge-center-nav-count">{count}</span> : undefined}
             onClick={() => state.setViewMode(id)}

@@ -53,8 +53,24 @@ function cardGap(item: KnowledgeProposalItem, versions: Map<string, string | nul
   return null;
 }
 
-/** The card body: the item's own text, then why and how far it holds, the path that failed and where it comes from. */
-function proposalCardBody(item: KnowledgeProposalItem, proposalLink: string): string {
+/** What the proposed card does to the library, in words a reviewer reads; the related cards travel in `relations`. */
+const PROPOSED_ACTION: Record<KnowledgeProposalItem['action'], string> = {
+  add: 'New card',
+  extend: 'Extends an existing card',
+  narrow: "Narrows an existing card's scope",
+  correct: 'Corrects an existing card',
+  merge: 'Merges existing cards',
+  conflict: 'Conflicts with an existing card',
+  retire: 'Retires an existing card',
+};
+
+const linkText = (text: string) => text.replace(/[[\]]/g, '\\$&');
+
+/**
+ * The card body: the item's own text, then why and how far it holds, the path that failed and where it comes from.
+ * Provenance links keep their versioned target while the reader shows only their words.
+ */
+function proposalCardBody(item: KnowledgeProposalItem, proposal: { title: string; link: string }): string {
   const negative = item.negative
     ? [
         '## Failed Path',
@@ -77,13 +93,11 @@ function proposalCardBody(item: KnowledgeProposalItem, proposalLink: string): st
     '',
     ...negative,
     '## Provenance',
-    `- Proposed action: ${item.action}`,
-    `- Proposal: ${proposalLink}`,
+    `- ${PROPOSED_ACTION[item.action]}`,
+    `- Proposal: [${linkText(proposal.title)}](${proposal.link})`,
     ...item.sourceRefs.map(
-      (ref) => `- Source: ${investigationRecordLink(ref.uri, `sha256:${bareInvestigationHash(ref.expectedHash)}`)}`,
-    ),
-    ...item.relatedCards.map(
-      (card) => `- Related: ${card.cardId} (${card.relation}, sha256:${bareInvestigationHash(card.contentHash)})`,
+      (ref, index) =>
+        `- [Source ${index + 1}](${investigationRecordLink(ref.uri, `sha256:${bareInvestigationHash(ref.expectedHash)}`)})`,
     ),
   ].join('\n');
 }
@@ -112,7 +126,7 @@ export async function proposalCandidates(
     );
   const chosen = numbers.map((number) => ({ number, item: items[number - 1]! }));
   const versions = await sources.cardVersions(chosen.flatMap(({ item }) => item.relatedCards.map((c) => c.cardId)));
-  const proposalLink = investigationRecordLink(read.contentUri, read.contentHash);
+  const proposal = { title: read.manifest.title, link: investigationRecordLink(read.contentUri, read.contentHash) };
   return chosen.map(({ number, item }) => {
     const gap = sourceGap(sources, sessionId, item) ?? cardGap(item, versions);
     if (gap) return { number, title: item.title, gap };
@@ -124,7 +138,7 @@ export async function proposalCandidates(
         title: item.title,
         scope: item.scope,
         relations: item.relatedCards.map((card) => ({ kind: card.relation, targetCardId: card.cardId })),
-        body: proposalCardBody(item, proposalLink),
+        body: proposalCardBody(item, proposal),
       },
     };
   });

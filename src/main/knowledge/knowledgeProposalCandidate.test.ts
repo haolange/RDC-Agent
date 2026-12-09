@@ -109,7 +109,10 @@ describe('knowledge_candidate_create', () => {
       scope: { api: 'Vulkan', gpuVendor: 'Qualcomm' },
     });
     expect(stored?.card.body).toContain('## Failed Path');
-    expect(stored?.card.body).toContain(`session://investigation/records/${proposal.manifest.artifactId}.json#`);
+    expect(stored?.card.body).toContain(
+      `- Proposal: [Distilled knowledge](session://investigation/records/${proposal.manifest.artifactId}.json#`,
+    );
+    expect(stored?.card.body).toContain('- [Source 1](session://investigation/records/');
     expect(await candidates.listCandidates(sessionId)).toHaveLength(1);
   });
 

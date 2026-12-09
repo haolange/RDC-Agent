@@ -1639,5 +1639,15 @@
     "ref": "fb4b4de8810f1ac85ef3c490"
    }
   ]
+ },
+ "l3Ignore": {
+  "keys": [
+   "rect message-",
+   "rect work-process",
+   "rect conversation-thread",
+   "rect investigation-result-card",
+   "scroll chat-messages"
+  ],
+  "reason": "Switching sessions renders the message list before its body arrives, so the thread geometry and chat scroll settle across one or two frames depending on IPC timing; this scenario checks that the late investigation:read answer does not land in the session the user left, which the reader and the settled DOM carry."
  }
 }

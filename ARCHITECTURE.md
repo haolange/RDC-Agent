@@ -591,6 +591,9 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
   - Historical Debug Case 经 canonical case card normalization 写入 draft，不默认或自动进入 Candidate；`fixed ≠ verified`。
   - 同源 `sourceHash` 幂等为「已在该空间」；不同源同 ID 为导入冲突，带标题与已有 `cardId`，不进 Conflicts 页。
   - 仅当用户显式点击 / 命令，或 Agent 在本轮得到明确用户意图后显式调用 `knowledge_candidate_create`，才创建 Session Candidate；持久 Promote 仍只能 human review。
+- **主动提炼**：调查收敛后 General 可委派 Researcher 按 `$knowledge-distillation` 写一份 `knowledge_proposal` 调查记录（普通 Session Artifact，不是 Candidate），终答经 `present_ui` 的 ask「创建知识候选」带上记录链接。
+  - 点击才开一轮 General，按 `$knowledge-candidate` 调用 `knowledge_candidate_create` 的 `proposal` 模式：主进程按记录逐条建卡，来源不再按引用版本可读或相关卡已变化的条目点名不建。
+  - `knowledge-candidate` 不收窄工具：partial 交付后执行要约仍处于批准态，收窄会让绑定执行读不到计划。
 - **导出**：经 `KnowledgeExportService` + `knowledge:export`，格式为可再导入的知识包 `rdc.knowledge-package/1` 或阅读用途的 Markdown。
   - 剔除 `sourceHash` / `sourceMtimeMs` / `sourceSize` 与绝对路径；复用导入的同一套 secret 扫描；不导出凭据、provider 配置与会话数据。
   - 知识包再导入一律落目标空间 draft（`verified: false`），包内 `lifecycle` 只是元数据。
