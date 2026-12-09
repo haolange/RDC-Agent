@@ -76,6 +76,7 @@ describe('investigation system contract', () => {
 
   it('keeps execution quotas with the Harness and plan phase figures as adjustable estimates', () => {
     const method = readRepo('resources/agent-runtime/skills/investigation-planning/SKILL.md');
+    expect(method).toContain('已打开 capture 时，提交计划前合并委派 executor 做首批只读观察');
     expect(method).toContain('额度权威在 Harness');
     expect(method).toMatch(/task_get\.budgetSnapshot/);
     expect(method).toContain('用户明确规定的限制');

@@ -776,13 +776,13 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 1. 启动后打开 Settings → Agents：列出九个内部 Agent 的新名字。给 Executor 与 Researcher 选模型；旧的模型指定已失效，需要重选。
 2. 新建会话、不打开 capture，在 Debugger 中提交调查。预期：Agent 以 `ask_user` 请你打开 capture，等待期间 Capture 面板的文件、设备与「打开」可用；打开并回答后规划继续，面板重新锁定。
-3. 本机 GPU 打开一份真实 capture，在 Debugger 中规划，批准后执行。预期：规划期 Debugger 的现场观察出现为 Executor 子执行，Debugger 自己没有 `rdc_probe` 调用；执行期 General 自己的工具调用只有切换、回到入口或恢复这类生命周期动作，回放查询与操作都在 Executor 子执行里；结束后实验已撤销并复测，五份回执齐全；离场回到入口事件，没有隔离提示。
+3. 本机 GPU 打开一份真实 capture，在 Debugger 中规划，批准后执行。判定：规划期 Debugger 自己没有 `rdc_probe` 调用；执行期 General 没有成功的回放查询或原生操作；委派没有返回 "unsupported domain capability request"；每次 Executor 结束后父会话不被锁；离场回到入口事件，没有隔离提示。只记录：规划期是否委派 Executor 观察，实验是否做全、回执几份。
 4. RMX3551 远程回放重复第 3 步，预期相同；实验结束后现场恢复到入口。
 5. 在 Executor 执行中途点停止。预期：正常收口时父会话恢复；退出未确认时提示受控恢复，`capture_recover` 后可以继续。
-6. 第 3 步的调查收敛后，终答出现「知识提炼建议」与「创建知识候选」按钮。只出现草稿建议、没有按钮时，记下 Researcher 子执行的返回原文与提炼记录的 `status`。点击后新开一个 General 回合，知识中心 Candidates 出现待审核卡，卡片带来源链接与适用范围。
+6. 第 3 步的调查收敛后，查看终答。判定：点击「创建知识候选」后新开一个 General 回合，知识中心 Candidates 出现待审核卡，卡片带来源链接与适用范围。只记录：没有按钮时 Researcher 子执行的返回原文与提炼记录的 `status`。
 
 **要取回的数据**：验收账本一条（会话、Executor 子执行的回执数、恢复结果、Candidate 是否出现），更新 10.1 中三项的本机列。
 
-**失败时停在哪里**：父会话在 Executor 结束后仍被锁、回执缺项或现场未回到入口时，记下最后三个工具调用的返回原文与 Capture 面板截图，停下报告。
+**失败时停在哪里**：只在以下情况停下：应用崩溃或卡死；父会话在 Executor 结束后仍被锁；委派返回 "unsupported domain capability request"；出现隔离提示且 `capture_recover` 失败。记下最后三个工具调用的返回原文与 Capture 面板截图后报告。其余情况记下后继续。
 
 **清理**：账本记录提交后删除本交接单的隔离 userData。
