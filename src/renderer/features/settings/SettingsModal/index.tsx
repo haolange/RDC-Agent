@@ -6,6 +6,7 @@ import { IconButton } from '../../../ui/IconButton';
 import { UnsavedChangesDialog } from '../../../ui/UnsavedChangesDialog';
 import { ModalLayer } from '../../../ui/ModalLayer';
 import { useSettingsNavigationStore } from '../../../stores/settingsNavigationStore';
+import { motionScrollBehavior } from '../../../lib/motion';
 import { resolveTheme } from '../../../lib/resolvedTheme';
 import { useSettingsModal } from './useSettingsModal';
 import { ProviderConnectDialog } from './sections/ProviderConnectDialog';
@@ -30,6 +31,7 @@ export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, o
   const panelRef = useRef<HTMLDivElement>(null);
   const runtime = useRdcRuntimeOverview(open);
   const [resourceScope, setResourceScope] = useState<'user' | 'project'>('user');
+  const [searchTarget, setSearchTarget] = useState<string>();
   const agentRequest = useSettingsNavigationStore((state) => state.agentRequest);
   const sectionRequest = useSettingsNavigationStore((state) => state.sectionRequest);
   const clearSectionRequest = useSettingsNavigationStore((state) => state.clearSectionRequest);
@@ -93,6 +95,19 @@ export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, o
   }, [activeSection, open]);
 
   useEffect(() => {
+    if (!open || !searchTarget) return;
+    const target = panelRef.current?.querySelector<HTMLElement>(`[data-settings-search="${searchTarget}"]`);
+    if (target) {
+      const disclosure = target.closest('details');
+      if (disclosure) disclosure.open = true;
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center', behavior: motionScrollBehavior() });
+    }
+    setSearchTarget(undefined);
+  }, [open, searchTarget]);
+
+  useEffect(() => {
     if (open && agentRequest) setActiveSection('agents');
   }, [open, agentRequest, setActiveSection]);
   useEffect(() => {
@@ -141,12 +156,17 @@ export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, o
         <SettingsCenterNav
           sections={sections}
           activeSection={activeSection}
-          onSelectSection={(section) =>
+          onSelectSection={(section, target) => {
+            if (section === activeSection) {
+              setSearchTarget(target);
+              return;
+            }
             guardLeave(() => {
               if (section !== 'agents') clearAgentRequest();
               setActiveSection(section);
-            })
-          }
+              setSearchTarget(target);
+            });
+          }}
           providers={[...modal.accountProviders, ...modal.providerCatalog].map((provider) => ({
             id: provider.id,
             label: modal.getResolvedProviderLabel(provider),

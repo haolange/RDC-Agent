@@ -37,6 +37,7 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'window:isMaximized': 'desktop-only',
 
   'conversation:sendMessage': 'mutation',
+  'conversation:steerTurn': 'mutation',
   'conversation:rewriteFromMessage': 'mutation',
   'conversation:cancelActiveTurn': 'mutation',
   'conversation:answerUserInput': 'high-impact',
@@ -188,7 +189,6 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'session:setModelOverride': 'mutation',
   'session:setAgentId': 'mutation',
   'session:applyDeclaredHandoff': 'mutation',
-  'session:closeApprovedPlan': 'mutation',
 
   'runtimeLog:list': 'read',
   'runtime:getPermissionState': 'read',

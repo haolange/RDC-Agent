@@ -2,9 +2,11 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useWorkflowStore } from '../../stores/workflowStore';
 import { InvestigationReaderHost } from './InvestigationReaderHost';
 import { useInvestigationReader } from './investigationReaderContext';
 import type { InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
+import type { SessionTracePresentation } from '@shared/types/trace';
 
 const data = vi.hoisted(() => ({ sessionId: 'session', read: vi.fn(), exportDeveloperReport: vi.fn() }));
 vi.mock('../../stores/projectStore', () => ({
@@ -97,7 +99,8 @@ const reader = () => document.querySelector('[data-testid="investigation-reader"
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   data.sessionId = 'session';
-  data.read.mockResolvedValue(experimentRead());
+  data.read.mockReset().mockResolvedValue(experimentRead());
+  useWorkflowStore.getState().reset();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -160,7 +163,21 @@ it('exports a report version as a technical report and names the saved file abov
     status: 'ready',
     contentHash: hash,
     manifest: { ...experimentRead().manifest!, kind: 'report', recordType: 'InvestigationReport', title: 'Hair' },
-    record: { title: 'Hair', mission: 'debugger', summary: '', claimIds: [], evidenceIds: [], experimentIds: [] },
+    record: {
+      title: 'Hair',
+      mission: 'debugger',
+      summary: '',
+      claimIds: [],
+      evidenceIds: [],
+      experimentIds: [],
+      waivedChecks: [
+        {
+          check: 'independent_verifier',
+          reason: 'User asked to deliver the observed result now.',
+          userMessageId: 'turn-user-1',
+        },
+      ],
+    },
     resolvedReport: { claims: [], experiments: [], evidence: [], missing: { claims: 0, experiments: 0, evidence: 0 } },
     figures: { experiments: [], evidence: [] },
   } satisfies InvestigationReadIpcResult);
@@ -170,6 +187,10 @@ it('exports a report version as a technical report and names the saved file abov
   const exportButton = reader()!.querySelector<HTMLButtonElement>(
     '[aria-label="investigationReader.exportDeveloperReport"]',
   )!;
+  const remaining = reader()!.querySelector('[data-testid="investigation-report-waived-list"]')?.textContent;
+  expect(remaining).toContain('investigationReader.report.independentVerification');
+  expect(remaining).toContain('User asked to deliver the observed result now.');
+  expect(remaining).not.toMatch(/independent_verifier|turn-user-1/u);
   await act(async () => exportButton.click());
   expect(data.exportDeveloperReport).toHaveBeenCalledWith({
     sessionId: 'session',
@@ -227,6 +248,7 @@ it('reads a report on its visual report page: a component whose evidence moved o
   )!;
   await act(async () => visualTab.click());
   const page = reader()!.querySelector('[data-testid="visual-report"]')!;
+  expect(page.querySelector('.visual-report-title')?.textContent).toBe('Hair, laid out');
   expect(page.textContent).toContain('investigationReader.visual.superseded');
   expect(page.querySelector('[data-block-path="components/cause"]')!.textContent).toContain('presentation.unreadable');
   // The technical reason never shows on the page; only "copy details" carries it.
@@ -245,4 +267,67 @@ it('reads a report on its visual report page: a component whose evidence moved o
   expect(page.querySelector('.surface-actions .investigation-reader-notice')!.textContent).toContain(
     'investigationReader.exported:Hair.zip',
   );
+});
+
+it('updates the open visual report when the session publishes its exact linked version', async () => {
+  const initial: InvestigationReadIpcResult = {
+    ok: true,
+    status: 'ready',
+    contentHash: hash,
+    manifest: { ...experimentRead().manifest!, kind: 'report', recordType: 'InvestigationReport', title: 'Hair' },
+    record: { title: 'Hair', mission: 'debugger', summary: '', claimIds: [], evidenceIds: [], experimentIds: [] },
+    resolvedReport: { claims: [], experiments: [], evidence: [], missing: { claims: 0, experiments: 0, evidence: 0 } },
+  };
+  const publish = (reportHash: string) =>
+    useWorkflowStore.getState().setSessionTracePresentation('session', {
+      sessionId: 'session',
+      rightPanel: {
+        artifacts: {
+          rows: [],
+          totalCount: 0,
+          storeDegraded: false,
+          surfaceRevisions: { graph: 'graph', visualByReportVersion: { [`exp-artifact#${reportHash}`]: 'visual-1' } },
+        },
+      },
+    } as unknown as SessionTracePresentation);
+  data.read.mockResolvedValue(initial);
+  await render('session');
+  await act(async () => host.querySelector<HTMLButtonElement>('.opener')!.click());
+  const visualTab = [...reader()!.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+    (tab) => tab.textContent === 'investigationReader.page.visual',
+  )!;
+  await act(async () => visualTab.click());
+  expect(reader()!.querySelector('[data-testid="visual-report-empty"]')).not.toBeNull();
+  await act(async () => publish('a'.repeat(64)));
+  expect(data.read).toHaveBeenCalledTimes(1);
+
+  let resolve!: (result: InvestigationReadIpcResult) => void;
+  data.read.mockReturnValueOnce(new Promise((done) => (resolve = done)));
+  await act(async () => publish('b'.repeat(64)));
+  expect(reader()!.querySelector('[data-testid="visual-report-empty"]')).not.toBeNull();
+  await act(async () =>
+    resolve({
+      ...initial,
+      visualReport: {
+        artifactId: 'visual-1',
+        contentHash: `sha256:${'c'.repeat(64)}`,
+        title: 'Hair',
+        mission: 'debugger',
+        report: { artifactId: 'exp-artifact', expectedHash: hash },
+        reportCurrent: true,
+        highlights: [],
+        surface: {
+          kind: 'canvas',
+          root: 'result',
+          nodes: { result: { type: 'heading', text: 'Restored highlights' } },
+        },
+      },
+    }),
+  );
+  expect(visualTab.getAttribute('aria-selected')).toBe('true');
+  const visual = reader()!.querySelector('[data-testid="visual-report"]');
+  expect(visual?.textContent).toContain('Restored highlights');
+  expect(visual?.getAttribute('aria-label')).toBe('Hair');
+  expect(visual?.querySelector('.visual-report-title')).toBeNull();
+  expect(reader()!.querySelector('.ui-reading-sheet-title')?.textContent).toBe('Hair');
 });

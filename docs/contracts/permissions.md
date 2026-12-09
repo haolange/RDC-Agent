@@ -249,9 +249,9 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 **无法判断**：判决为 `undecidable` 时弹一张人工批准卡，说明审核无法确认的检查项，绑定本次调用、单次有效。人工拒绝即终局，同一动作在本回合不再送审，也不再弹卡。任何情形都不切换到 Full access，也不改动权限模式。审计分两阶段：自动审查记录 `verdict: undecidable`，人工决定记录 `escalatedFrom: auto-review`。
 
-**审核模型与路由**：模型取 Settings → Agents 的「自动审查模型」（`agentModels.review`），逐字段回落到默认模型，见 [`../product/agent-manifest-models.md`](../product/agent-manifest-models.md)。路由、RequestPlan 与推理合同在 prepareTurn 随回合冻结（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`，与收尾复核共用同一套冻结与凭据租用）；每次审核按该路由的 provider 单独租用凭据并在请求结束后释放，与回合同一 provider 时复用回合凭据。路由不可用或凭据租用失败以 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE` 拒绝，从不回落到回合模型。
+**审核模型与路由**：模型取 Settings → Agents 的「自动审查模型」（`agentModels.review`），逐字段回落到默认模型，见 [`../product/agent-manifest-models.md`](../product/agent-manifest-models.md)。模型选择随回合固定，规则未能决定且需要模型时才加载目录、解析并冻结 RequestPlan 与推理合同（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`，与收尾复核共用路由与凭据租用）；每次审核按该路由的 provider 单独租用凭据并在请求结束后释放，与回合同一 provider 时复用回合凭据。路由不可用或凭据租用失败以 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE` 拒绝，从不回落到回合模型。
 
-**输入与缓存**：规则与当前会话分支中真实用户消息构成稳定前缀，随后是实际命令或 Python 和已知的工作区边界。计划交接、模型和派生文本、原生结果、工具历史、实验回执、文件差异及其他调查材料没有进入审核。子执行不继承父级消息授权。用户文案脱敏；待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
+**输入与缓存**：规则与当前会话分支中有明确来源的真实用户消息构成稳定前缀，包含已送达的插话，随后是实际命令或 Python 和已知的工作区边界。计划交接、报表或生成界面组装的请求、模型文本、原生结果及调查材料不进入审核。子执行不继承父级消息授权。用户文案脱敏，待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
 
 每个待审批调用最多一次模型审核，30 秒上限；输入最多 32768 估算 tokens，并服从审核路由的更紧输入预算及扣除 1024 输出预留后的窗口；输出最多 1024 tokens。超限、缺路由、服务失败、非法响应、超时、取消或过期 generation 均拒绝并保留原因；不重试、不静默 fallback、不自动重启 Turn。明确的 user policy floor 仍人工审批，deny 仍不可覆写。
 

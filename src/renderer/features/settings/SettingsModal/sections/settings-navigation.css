@@ -33,7 +33,7 @@
   font-size: var(--type-meta-size);
 }
 
-.is-settings-search-hit {
+.settings-center-panel [data-settings-search]:focus {
   outline: 2px solid var(--token-border-focus);
   outline-offset: var(--focus-ring-offset);
   border-radius: var(--radius-md);

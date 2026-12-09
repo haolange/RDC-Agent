@@ -13,7 +13,7 @@ export function createPresentUiTool(sessionId?: string | null): AgentTool {
     name: 'present_ui',
     label: 'Present UI',
     description:
-      "Show a small interface in the final answer, composed as the surface-composition skill describes. The chat catalog is the visual_report surface of investigation_schema without heading, diagram, experiment, passGraph, resourceLifetime, shaderDiff and captureAlignment: at most 24 components nested at most 4 deep, and actions only ask. Every number, row and image is a binding into the session's records or tool results (a tool result binds directly as toolOutput, its session://tool-outputs URI, with a JSON pointer); main resolves each one and echoes it, and every problem comes back in one pass. Paste the returned link line as a paragraph of its own in the final answer, where the interface should stand.",
+      "Show a small interface in the final answer, composed as the surface-composition skill describes. The chat catalog is the visual_report surface of investigation_schema without heading, diagram, experiment, passGraph, resourceLifetime, shaderDiff and captureAlignment: at most 24 components nested at most 4 deep. In actions, ask sends a follow-up and openUsageReport opens this session's turn-by-turn usage. Every number, row and image is a binding into the session's records or tool results (a tool result binds directly as toolOutput, its session://tool-outputs URI, with a JSON pointer); main resolves each one and echoes it, and every problem comes back in one pass. Paste the returned link line as a paragraph of its own in the final answer, where the interface should stand.",
     parameters: {
       type: 'object',
       required: ['surface'],

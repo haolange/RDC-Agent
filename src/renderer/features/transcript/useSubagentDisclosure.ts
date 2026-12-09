@@ -1,13 +1,12 @@
 import React from 'react';
 
-type Fold = 'expanded' | 'workOpen' | 'finalOpen' | 'detailsOpen' | 'factsOpen' | 'constraintsOpen';
+type Fold = 'expanded' | 'workOpen' | 'finalOpen' | 'factsOpen' | 'constraintsOpen';
 type Disclosure = Record<Fold, boolean>;
 
 const empty: Disclosure = {
   expanded: false,
   workOpen: false,
   finalOpen: false,
-  detailsOpen: false,
   factsOpen: false,
   constraintsOpen: false,
 };

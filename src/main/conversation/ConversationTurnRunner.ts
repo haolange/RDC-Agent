@@ -7,9 +7,7 @@ import { isHandoffOfferedAtTurnEnd } from '../agent-runtime/interactions/handoff
 import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
 import { agentUserInputRequestService } from '../agent-runtime/interactions/AgentUserInputRequestService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
-import { listEligibleUserOverrideMessages } from '../agent-runtime/orchestration/userOverridePolicy';
 import { agentToolApprovalRequestService } from '../agent-runtime/permissions/AgentToolApprovalRequestService';
-import { approvedExecutionOfferForAgent } from '../sessions/run/handoffSkills';
 import { conversationHistoryStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { runtimeLogService } from '../runtime/RuntimeLogService';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
@@ -31,6 +29,8 @@ import { verifyApprovedPlanExit } from './approvedPlanExit';
 import { EMPTY_CANONICAL_ASSISTANT_OUTPUT, requireCanonicalFinalAnswer } from './CanonicalAssistantOutput';
 import { createAgentEventHandler } from './ConversationTurnAgentEventHandler';
 import { createTurnFailedDiagnostic } from './ConversationTurnDiagnostic';
+import { ConversationTurnSteering } from './ConversationTurnSteering';
+import { createConversationUserAuthority } from './ConversationUserAuthority';
 import { reconcileTerminalToolReceipts } from './ConversationTerminalToolReceipts';
 import { assertTurnRuntimeEpochs } from './TurnRuntimeEpochs';
 import { getAgentLabel, isActiveRun, recordLlmDiagnostic } from './ConversationRoutePreflight';
@@ -159,6 +159,14 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   private conversationPersistenceError: Error | null = null;
   private deferredTerminalEventType: MessageUpdateType | null = null;
   private lastTracePublishedAt = 0;
+  private readonly steering = new ConversationTurnSteering(
+    this.abortController.signal,
+    () => this.assistantMessage.workTrace,
+    (workTrace) => {
+      this.commitAssistantMessage('message_patched', { workTrace }, { publishTrace: false });
+      if (this.conversationPersistenceError) throw this.conversationPersistenceError;
+    },
+  );
   private settleStopped = () => {};
 
   constructor(
@@ -210,6 +218,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       startedAt: nowMs(),
       abortController: this.abortController,
       stopped,
+      steer: (content) => this.steering.accept(content),
       stop: (cause) => {
         if (!this.abortController.signal.aborted) {
           this.stopCause = cause;
@@ -286,21 +295,23 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       requestPlan: input.planning.plan,
       preparedTurn: input.preparedTurn,
       allowInformationalReply: input.userMessage.planReference?.intent !== 'execute',
-      reviewUserMessages: reviewUserMessages(input),
-      verifyUserOverrideMessage: (userMessageId) => resolveVerifiedUserOverrideMessage(input, userMessageId),
-      eligibleUserOverrideMessages: () =>
-        eligibleUserOverrideMessagesForTurn(input).map(({ userMessageId, excerpt, createdAt }) => ({
-          userMessageId,
-          excerpt,
-          createdAt,
-        })),
+      ...createConversationUserAuthority({
+        userMessage: input.userMessage,
+        visibleTurnIds: prepared.visibleTurnIds,
+        agentId: this.conversationAgentId,
+        currentAssistant: () => this.assistantMessage,
+      }),
       userContent: userInput.content,
       visibleTurnIds: prepared.visibleTurnIds,
       activeBranchId: this.assistantMessage.branchId ?? input.userMessage.branchId ?? ROOT_BRANCH_ID,
       policyBudget: input.policyBudget,
       beforeProviderRequestMessages: sessionId
-        ? () => agentOrchestrator.backgroundSubagents.beforeParentProviderRequestMessages(sessionId)
+        ? async () =>
+            this.steering.withPendingInput(
+              await agentOrchestrator.backgroundSubagents.beforeParentProviderRequestMessages(sessionId),
+            )
         : undefined,
+      beforeAcceptingReply: (settle) => this.steering.beforeAcceptingReply(settle),
       onTerminalContext: (result) => {
         this.terminalContext = {
           messages: result.messages,
@@ -783,38 +794,6 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       this.currentLoopProviderOutputRefs = [];
     }
   };
-}
-
-function reviewUserMessages(input: CompleteProfileTurnInput): string[] {
-  const sessionId = input.context.session?.sessionId;
-  const visible = new Set(input.preparedPrompt.visibleTurnIds);
-  const history = sessionId && visible.size ? conversationHistoryStore.readConversationHistory(sessionId) : [];
-  return [
-    ...history.filter((message) => visible.has(message.turnId) && message.turnId !== input.userMessage.turnId),
-    input.userMessage,
-  ]
-    .filter((message) => message.role === 'user' && message.planReference?.intent !== 'execute')
-    .map((message) => message.content);
-}
-
-function eligibleUserOverrideMessagesForTurn(input: CompleteProfileTurnInput) {
-  const sessionId = input.context.session?.sessionId;
-  const approvedAt = sessionId
-    ? (approvedExecutionOfferForAgent(sessionId, input.requestedAgentId)?.approvedAt ?? null)
-    : null;
-  const visible = new Set(input.preparedPrompt.visibleTurnIds);
-  const history = sessionId ? conversationHistoryStore.readConversationHistory(sessionId) : [];
-  return listEligibleUserOverrideMessages({
-    history,
-    currentUserMessage: input.userMessage,
-    visibleTurnIds: visible,
-    approvedAt,
-  });
-}
-
-function resolveVerifiedUserOverrideMessage(input: CompleteProfileTurnInput, userMessageId: string): string | null {
-  const matched = eligibleUserOverrideMessagesForTurn(input).find((item) => item.userMessageId === userMessageId);
-  return matched ? matched.content : null;
 }
 
 function outputSummary(llmDiagnostic: ConversationMessageDiagnostic | null, approvedPlanExit: boolean): string {

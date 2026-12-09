@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useI18n } from '../../../i18n';
-import { Icon } from '../../../ui/Icon';
 import { Chevron } from '../../../ui/Chevron';
 import { PlainButton } from '../../../ui/PlainButton';
 import { getProjectOriginName } from './useProjectTree';
 import { SessionList } from './SessionList';
+import { SidebarRowMenu } from './SidebarRowMenu';
+import type { SidebarRowMenuController } from './types';
 import type { ProjectRecord, SessionRecord } from '@shared/types/session';
 
 export interface ProjectGroupProps {
@@ -17,15 +18,9 @@ export interface ProjectGroupProps {
   currentSessionId?: string;
   rightRailTarget: string;
   onProjectSelect: (project: ProjectRecord) => void;
-  onProjectChevronClick: (event: React.SyntheticEvent, project: ProjectRecord) => void;
   onToggleProjectExpanded: (project: ProjectRecord) => void;
-  onOpenProjectMenu: (project: ProjectRecord, x: number, y: number) => void;
   onSessionActivate: (project: ProjectRecord, session: SessionRecord) => void;
-  onSessionContextMenu: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRenameClick: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRemoveClick: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRenameKeyDown: (event: React.KeyboardEvent, session: SessionRecord) => void;
-  onRemoveKeyDown: (event: React.KeyboardEvent, session: SessionRecord) => void;
+  menu: SidebarRowMenuController;
   onToggleShowAll: (event: React.MouseEvent, projectId: string) => void;
 }
 
@@ -39,18 +34,14 @@ export const ProjectGroup: React.FC<ProjectGroupProps> = ({
   currentSessionId,
   rightRailTarget,
   onProjectSelect,
-  onProjectChevronClick,
   onToggleProjectExpanded,
-  onOpenProjectMenu,
   onSessionActivate,
-  onSessionContextMenu,
-  onRenameClick,
-  onRemoveClick,
-  onRenameKeyDown,
-  onRemoveKeyDown,
+  menu,
   onToggleShowAll,
 }) => {
   const { t } = useI18n();
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const menuOpen = menu.active?.kind === 'project' && menu.active.id === project.projectId;
 
   // An optimistic project switch can precede the new session list. Never render
   // a former project's rows beneath the newly selected project.
@@ -72,20 +63,14 @@ export const ProjectGroup: React.FC<ProjectGroupProps> = ({
               data-tooltip={t('sidebar.toggleProjectSessions')}
               aria-label={t('sidebar.toggleProjectSessions')}
               aria-expanded={isExpanded}
-              onClick={(event) => void onProjectChevronClick(event, project)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void onToggleProjectExpanded(project);
-                }
-              }}
+              onClick={() => void onToggleProjectExpanded(project)}
             >
               <Chevron open={isExpanded} />
             </PlainButton>
             <PlainButton
               className="session-item-select project-item-select"
               data-tooltip={shouldShowProjectOriginName ? `${project.name} / ${projectOriginName}` : project.name}
+              aria-current={isProjectRailActive ? 'true' : undefined}
               onClick={() => void onProjectSelect(project)}
             >
               <span className="project-item-title-wrap">
@@ -94,29 +79,13 @@ export const ProjectGroup: React.FC<ProjectGroupProps> = ({
               </span>
             </PlainButton>
           </span>
-          {isCurrentProject && (
-            <span className="session-item-actions">
-              <PlainButton
-                className="session-item-icon-button"
-                data-tooltip={t('sidebar.menu')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  onOpenProjectMenu(project, rect.right, rect.bottom + 8);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    onOpenProjectMenu(project, rect.right, rect.bottom + 8);
-                  }
-                }}
-              >
-                <Icon name="more" size={14} />
-              </PlainButton>
-            </span>
-          )}
+          <SidebarRowMenu
+            title={project.name}
+            open={menuOpen}
+            onOpenChange={(open) => menu.setActive(open ? { kind: 'project', id: project.projectId } : null)}
+            items={menu.projectItems(project, menuRef)}
+            triggerRef={menuRef}
+          />
         </div>
       </div>
 
@@ -130,11 +99,7 @@ export const ProjectGroup: React.FC<ProjectGroupProps> = ({
             showAllSessions={showAllSessions}
             isSessionRailActive={(sessionId) => rightRailTarget === 'session' && currentSessionId === sessionId}
             onActivate={onSessionActivate}
-            onContextMenu={onSessionContextMenu}
-            onRenameClick={onRenameClick}
-            onRemoveClick={onRemoveClick}
-            onRenameKeyDown={onRenameKeyDown}
-            onRemoveKeyDown={onRemoveKeyDown}
+            menu={menu}
             onToggleShowAll={onToggleShowAll}
           />
         </div>

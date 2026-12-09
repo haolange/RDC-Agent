@@ -233,7 +233,7 @@
 
 ### Right Rail single-track gate
 
-Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture 单轨，投影契约见 `ARCHITECTURE.md`「Right Rail Authority」与 `docs/contracts/session-projection.md`。改动右栏后运行 `pnpm run check:right-rail`。
+Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture / Interject 单轨，投影契约见 `ARCHITECTURE.md`「Right Rail Authority」与 `docs/contracts/session-projection.md`。改动右栏后运行 `pnpm run check:right-rail`。
 
 ## 8. 设计系统约束（写 CSS 必读）
 

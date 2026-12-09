@@ -62,6 +62,22 @@ beforeEach(() => {
   });
   history.mockResolvedValue({ messages: [] });
 });
+
+it('marks a surface prompt as generated from its first visible message through to dispatch', async () => {
+  send.mockImplementationOnce(async (request) => {
+    const userMessage = useConversationStore.getState().allConversationMessages.find((entry) => entry.role === 'user');
+    expect(userMessage).toMatchObject({ content: request.message, inputSource: 'host' });
+    return {
+      status: 'accepted',
+      preparedContext: null,
+      turn: { userMessage: { turnId: 't', sessionId: 's' }, assistantDraftMessage: { sessionId: 's' } },
+    };
+  });
+  const result = await sendComposerConversationTurn({ ...options(), inputSource: 'host' });
+  expect(result.status).toBe('accepted');
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ inputSource: 'host' }));
+});
+
 it.each(['accepted', 'rejected', 'cancelled'])(
   'preserves the existing draft, attachments and skills on %s',
   async (status) => {

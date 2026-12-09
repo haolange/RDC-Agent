@@ -47,6 +47,33 @@ function projectCompactionBlock(
   });
 }
 
+function projectSteeringBlock(
+  block: ConversationWorkBlock,
+  t: BlockProjectionContext['t'],
+): StandalonePresentationUnit {
+  return {
+    kind: 'standalone',
+    rows: [
+      {
+        type: 'summary',
+        id: block.id,
+        status: block.status,
+        text: t(
+          block.status === 'complete'
+            ? 'chat.workSteeringDelivered'
+            : block.status === 'pending'
+              ? 'chat.workSteeringAccepted'
+              : 'chat.workSteeringNotDelivered',
+        ),
+        detailLines: [block.summary!],
+        duration: '',
+        plainText: true,
+      },
+    ],
+    loopIds: [block.id],
+  };
+}
+
 export function pushStandaloneBlock(
   block: ConversationWorkBlock,
   units: PresentationUnit[],
@@ -54,6 +81,10 @@ export function pushStandaloneBlock(
   ctx: BlockProjectionContext,
 ): void {
   const { t } = ctx;
+  if (block.kind === 'user_steering') {
+    units.push(projectSteeringBlock(block, t));
+    return;
+  }
   if (block.kind === 'plan_review') {
     const planReviewRows = ctx.groupProcessRows(
       block.toolCalls.filter(isVisibleToolCall).map((call) => ctx.createToolRow(call)),

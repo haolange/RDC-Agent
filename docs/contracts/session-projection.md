@@ -137,9 +137,11 @@ interface ActiveTurnContext {
 
 ## Right Rail scoped payloads
 
+插话页从当前会话的会话事件与历史投影读取根 turn 的 `user_steering` 记录。发送用 `conversation:steerTurn`，由主进程核对当前活动会话和 turn。进入下一次模型请求后更新原记录的投递状态，主转录只在 Working 内显示插话卡。回合终态只清空右栏实时视图，历史仍随该回合回读。
+
 Right Rail 的任务资源与 Capture 状态以完整的 `{ projectId, sessionId, payload }` envelope 限定作用域。`context:get`、`capture:getOpenedState`、replay apply 与 close 请求必须显式给出 scope，无 owner scope 时返回 `null`。`context:changed`、`capture:openedStateChanged` 与会话 capture 状态更新使用同一 envelope。Renderer 按 owner session 缓存后台 payload；只有 Active Session 会 hydrate Context 资源与常驻的 Capture 区域，其他 session 的迟到事件不能覆盖这两处。
 
-Outputs 走同一条 session 所属的投影路径。`output_register` 在复制一个已完成的项目文件后写入显式的 run 级制品记录；该 session 刷新后投影进 Outputs。`tracePresentation.rightPanel` 承载 Tasks、Artifacts、Outputs、Context，Capture 走独立 scoped 通道；整体为 Tasks / Artifacts / Outputs / Context / Capture 单轨。Investigation Artifacts 与 Outputs 不混用。renderer 不做路径发现，后台 session 的制品事件不得填充当前右栏。
+Outputs 走同一条 session 所属的投影路径。`output_register` 在复制一个已完成的项目文件后写入显式的 run 级制品记录；该 session 刷新后投影进 Outputs。`tracePresentation.rightPanel` 承载 Tasks、Artifacts、Outputs、Context，Capture 走独立 scoped 通道；整体为 Tasks / Artifacts / Outputs / Context / Capture / Interject 单轨。Investigation Artifacts 与 Outputs 不混用。renderer 不做路径发现，后台 session 的制品事件不得填充当前右栏。
 
 ## Capture Replay projection
 

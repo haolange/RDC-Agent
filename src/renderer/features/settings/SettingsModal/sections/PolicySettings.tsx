@@ -61,7 +61,6 @@ export const PolicySettings: React.FC<{
           label={t('settings.compactionThreshold')}
           description={t('settings.compactionThresholdHint')}
           layout="row"
-          className="settings-policy-threshold"
           search="compaction"
           testId="settings-compaction-threshold"
         >

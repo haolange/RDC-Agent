@@ -46,11 +46,13 @@ export interface AgentTurnOptions {
    * Human-authored text from the selected conversation branch, as verified by its owning entry point. The auto-review
    * and the closing review read intent and the user's original goal from it.
    */
-  reviewUserMessages?: readonly string[];
+  reviewUserMessages?: () => readonly string[];
   /** Verifies a referenced user message id belongs to a human-authored post-approval message on this session. */
   verifyUserOverrideMessage?: (userMessageId: string) => string | null;
   /** Lists eligible post-approval human-authored user messages for turn_complete(dryRun: true). */
-  eligibleUserOverrideMessages?: () => Array<{ userMessageId: string; excerpt: string; createdAt: number }>;
+  eligibleUserOverrideMessages?: (
+    includePending?: boolean,
+  ) => Array<{ userMessageId: string; excerpt: string; createdAt: number }>;
   /** Internal callback before model/tool effects; facts come from the prepared runtime. */
   onTaskPreparation?: (preparation: import('@shared/types/taskExecution').TaskExecutionPreparation) => Promise<void>;
   signal?: AbortSignal;
@@ -65,6 +67,8 @@ export interface AgentTurnOptions {
   policyBudget?: PolicyBudgetState;
   subagentBudget?: SubagentBudgetState;
   beforeProviderRequestMessages?: () => Promise<{ messages: Message[]; commit?: () => Promise<void> }>;
+  /** Let the owning conversation settle input accepted while the model prepared this reply. */
+  beforeAcceptingReply?: (settle: boolean) => boolean;
   onProviderRequestCommitted?: (requestId: string) => Promise<void> | void;
 }
 
@@ -150,10 +154,10 @@ export interface PreparedAgentRuntime {
   mcpConnectionErrors: string[];
   mcpLease: McpConnectionLease | null;
   credentialHandle: string;
-  /** The auto-review route frozen with the turn; it never borrows the turn's own model. */
-  permissionReview: import('./ReviewRoutes').FrozenReviewRoute;
-  /** The closing-review route of an approved execution, frozen with the turn; null for every other turn. */
-  closingReview: import('./ReviewRoutes').ReadyReviewRoute | null;
+  /** Loads the turn's configured auto-review route when host facts leave a decision to the model. */
+  permissionReview: import('./ReviewRoutes').ReviewRouteLoader;
+  /** Loads the configured closing review route when an approved execution declares completion. */
+  closingReview: import('./ReviewRoutes').ReviewRouteLoader | null;
   promptCache: CompiledPromptCache;
   effectivePlan: EffectiveRuntimePlan;
   /** The approved, hash-verified plan for this execution, if present. */

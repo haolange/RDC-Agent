@@ -25,7 +25,11 @@ import {
 } from './TurnCoordinator';
 import { agentSlotKey, type AgentSlot, type AgentSlotRegistry } from './AgentSlotRegistry';
 import { requireExecutionScopeId } from './executionScope';
-import { settleJoinedTurnTaskExecutions, settleUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
+import {
+  requireDirectTaskSettlement,
+  settleJoinedTurnTaskExecutions,
+  settleUnfinishedDirectTasks,
+} from './DirectTaskTurnLifecycle';
 import { createTurnClosingReview } from './TurnClosingReview';
 import { cancelTurnInteractionRequests } from './cancelTurnInteractionRequests';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
@@ -321,6 +325,13 @@ export class AgentTurnRunner {
     };
     reportRouteDiagnostics(run, sharedEventContext, runtimeTools.definitions.length);
     const missionPlanningFeedback = createMissionPlanningFeedback(run, effectivePlan);
+    const checkTerminalResponse = createTerminalResponseGuard(run, {
+      validateCompletion: this.deps.validateCompletion,
+      closingCheck,
+      captureRestorationFeedback,
+      missionPlanningFeedback,
+      toolCallsAtEntry,
+    });
     run.slot = this.getOrCreateAgentSlot({
       agentId: input.agentId,
       providerId: input.providerId,
@@ -345,16 +356,19 @@ export class AgentTurnRunner {
         turnHandle.providerLoopBudget = { remaining, limit };
       },
       resolveRequestStatus: preparedRuntime.approvedExecution
-        ? createExecutionStatusTail({ sessionId: executionScopeId, turnHandle })
+        ? createExecutionStatusTail({
+            sessionId: executionScopeId,
+            turnHandle,
+            userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
+          })
         : undefined,
       resolveRuntimeFingerprint: () => turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
-      beforeTerminalResponse: createTerminalResponseGuard(run, {
-        validateCompletion: this.deps.validateCompletion,
-        closingCheck,
-        captureRestorationFeedback,
-        missionPlanningFeedback,
-        toolCallsAtEntry,
-      }),
+      beforeTerminalResponse: async (message) => {
+        if (input.options?.beforeAcceptingReply?.(false) === false) return { kind: 'user_input' };
+        const feedback = await checkTerminalResponse?.(message);
+        if (input.options?.beforeAcceptingReply?.(!feedback) === false) return { kind: 'user_input' };
+        return feedback;
+      },
       beforeRequestMessages: input.options?.beforeProviderRequestMessages,
       onProviderRequestCommitted: input.options?.onProviderRequestCommitted,
       delegates: effectivePlan.profileDelegates,
@@ -581,13 +595,11 @@ export class AgentTurnRunner {
     const { input, preparedRuntime, turnHandle, executionScopeId } = run;
     const { activeSlot, effectivePlan } = setup;
     const initialMessageCount = activeSlot.agent.messages.length;
-    const settleDirectTasks = (stopped: boolean) =>
-      settleUnfinishedDirectTasks({
-        sessionId: input.sessionId,
-        turnId: turnHandle.turnId,
-        generation: turnHandle.generation,
-        stopped,
-      });
+    const directTaskOwner = {
+      sessionId: input.sessionId,
+      turnId: turnHandle.turnId,
+      generation: turnHandle.generation,
+    };
     let terminalStatus: TerminalStatus = 'complete';
     let completionReceipt: TurnCompletionReceipt | undefined;
     try {
@@ -597,11 +609,10 @@ export class AgentTurnRunner {
       if (closingFailure && !turnHandle.isAborted) throw closingFailure.error;
       if (!turnHandle.isAborted && setup.missionPlanningFeedback())
         throw new AppError('MISSION_PLAN_REQUIRED', 'the planning turn ended without a reviewed plan.');
-      if (await settleDirectTasks(false))
-        throw new AppError(
-          'TASK_COMPLETION_DENIED',
-          'Direct Task executions must be settled before the parent turn completes.',
-        );
+      await requireDirectTaskSettlement(
+        directTaskOwner,
+        turnHandle.closingReview ? turnHandle.completionDeclaration : null,
+      );
       if (turnHandle.completionDeclaration?.disposition === 'cancelled' && !turnHandle.isAborted) {
         throw new AppError('TURN_COMPLETION_INVALID', 'cancelled requires an actual abort and joined execution.');
       }
@@ -625,6 +636,7 @@ export class AgentTurnRunner {
         finalAnswerText: output.canonicalFinalAnswerText,
         disposition: turnHandle.completionDeclaration?.disposition,
         evidenceRefs: turnHandle.completionDeclaration?.evidenceRefs,
+        userOverride: turnHandle.completionDeclaration?.userOverride,
         budgetEvidence: completionBudgetEvidence(turnHandle),
       };
       const deliveredReport = await this.deps.validateCompletion(completionInput);
@@ -638,7 +650,7 @@ export class AgentTurnRunner {
       return output.responseText;
     } catch (error) {
       terminalStatus = input.options?.signal?.aborted || turnHandle.isAborted ? 'stopped' : 'error';
-      if (terminalStatus !== 'stopped') await settleDirectTasks(false);
+      if (terminalStatus !== 'stopped') await settleUnfinishedDirectTasks({ ...directTaskOwner, stopped: false });
       if (terminalStatus === 'error' && isExplicitStructuredToolCallingRejection(error)) {
         persistToolCallingRejection(run, error);
       }

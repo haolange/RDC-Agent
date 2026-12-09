@@ -194,18 +194,20 @@ export function parseOpenAiReasoningControl(
   }
   const requestedDefault = text(defaultValue)?.toLowerCase();
   const mappedDefault = requestedDefault ? REASONING_LEVEL_MAP[requestedDefault] : undefined;
-  const defaultSelection =
+  const observedDefault =
     supportsOff && (requestedDefault === 'off' || requestedDefault === 'none')
       ? ('off' as const)
       : mappedDefault && levels.includes(mappedDefault)
         ? mappedDefault
-        : levels[0];
+        : undefined;
+  const defaultSelection = observedDefault ?? levels[0];
   const onSelection = defaultSelection === 'off' ? levels[0] : defaultSelection;
   const wireLevels = Object.fromEntries(levels.map((level) => [level, OPENAI_EFFORT_MAP[level]]));
   return {
     kind: 'levels',
     supportsOff,
     levels,
+    defaultState: observedDefault === undefined ? 'unknown' : 'known',
     defaultSelection,
     wireProfile:
       protocol === 'openai-responses'

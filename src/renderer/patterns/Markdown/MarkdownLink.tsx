@@ -9,7 +9,7 @@ import { PlainButton } from '../../ui/PlainButton';
 import { FaviconImage } from '../FaviconImage';
 import { useDocumentReader } from '../DocumentReader/documentReaderContext';
 import { useInvestigationReader } from '../investigation/investigationReaderContext';
-import { localReference, referenceFromDocument } from './localReference';
+import { displayLocalPath, localReference, referenceFromDocument } from './localReference';
 import { useMarkdownSourceScope, type MarkdownSource } from './markdownSources';
 import { flattenMarkdownText } from './markdownText';
 import { useMarkdownMedia } from './useMarkdownMedia';
@@ -33,14 +33,6 @@ export const CitationPill: React.FC<{ source: MarkdownSource }> = ({ source }) =
   </a>
 );
 
-const displayPath = (path: string) => {
-  try {
-    return decodeURI(path);
-  } catch {
-    return path;
-  }
-};
-
 /** A project document an answer links to, as a chip that opens it in the reader in place. */
 const DocumentLinkChip: React.FC<{ path: string; sessionId: string; label: string }> = ({ path, sessionId, label }) => {
   const openDocument = useDocumentReader();
@@ -49,7 +41,7 @@ const DocumentLinkChip: React.FC<{ path: string; sessionId: string; label: strin
     <PlainButton
       className="markdown-local-chip"
       aria-haspopup="dialog"
-      data-tooltip={displayPath(path)}
+      data-tooltip={displayLocalPath(path)}
       onClick={(event) => openDocument({ sessionId, path, trigger: event.currentTarget })}
     >
       <Icon name="file-text" size={14} />
@@ -70,7 +62,7 @@ const ImageLinkChip: React.FC<{ path: string; sessionId: string; label: string }
       <PlainButton
         className="markdown-local-chip"
         aria-haspopup="dialog"
-        data-tooltip={displayPath(path)}
+        data-tooltip={displayLocalPath(path)}
         onClick={() => {
           setRequested(true);
           setViewing(true);
@@ -141,7 +133,7 @@ export const MarkdownLink: React.FC<AnchorProps> = ({ href, children, node: _nod
   if (local) {
     if (!sessionId || local.kind === 'other') return <span>{children}</span>;
     const path = referenceFromDocument(local.path, documentPath);
-    const label = flattenMarkdownText(children) || displayPath(path);
+    const label = flattenMarkdownText(children) || displayLocalPath(path);
     return local.kind === 'document' ? (
       <DocumentLinkChip path={path} sessionId={sessionId} label={label} />
     ) : (

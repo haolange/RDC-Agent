@@ -5,6 +5,15 @@ export type LocalReferenceKind = 'document' | 'image' | 'other';
 
 const hasScheme = (value: string) => /^[a-z][a-z0-9+.-]*:/i.test(value) && !/^[a-z]:[\\/]/i.test(value);
 
+/** Decode the visible label only. The reader still sends the original reference for main to resolve. */
+export function displayLocalPath(path: string): string {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+}
+
 /**
  * What a link to a file on this machine points at: a project document the app reads in place, an image it shows, or
  * another file it does not open. Web, mail and other schemes and in-page anchors are not local references.

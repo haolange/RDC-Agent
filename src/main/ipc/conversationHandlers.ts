@@ -29,6 +29,7 @@ import {
   ConversationRewriteFromMessageArgsSchema,
   ConversationSendMessageArgsSchema,
   ConversationStageAttachmentsArgsSchema,
+  ConversationSteerTurnArgsSchema,
   ConversationSwitchBranchArgsSchema,
   ConversationUndoLastTurnArgsSchema,
 } from './validation/conversationSchemas';
@@ -61,6 +62,14 @@ export function registerConversationHandlers(context: WorkbenchIpcContext): void
 /** Sending, rewriting and cancelling turns; an accepted turn makes its project, session and run current. */
 function turnChannels(state: WorkbenchIpcState): IpcChannelTable {
   return {
+    'conversation:steerTurn': async (_event, ...rawArgs: unknown[]) => {
+      const [request] = parseIpcArgs(ConversationSteerTurnArgsSchema, rawArgs, {
+        label: 'conversation:steerTurn',
+        maxBytes: 96 * 1024,
+      });
+      requireActiveSessionOwner(state, request.sessionId);
+      conversationService.steerActiveTurn(request);
+    },
     'conversation:sendMessage': async (_event, ...rawArgs: unknown[]) => {
       let requestId = 'unknown';
       try {

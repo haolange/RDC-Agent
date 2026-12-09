@@ -25,6 +25,25 @@ export function isVisibleToolCall(call: ConversationToolCall): boolean {
 const isTaskLifecycleTool = (toolName: string): boolean =>
   /^task_(?:create|update|get|list|stop)$/u.test(toolName.trim());
 
+/** A cached verdict is the same review. Keep its original position and gather the invocation in its diagnostics. */
+function projectLoopToolCall(call: ConversationToolCall, ctx: BlockProjectionContext): WorkProcessRow | null {
+  const row = ctx.createToolRow(call);
+  if (row.type !== 'tool' || row.outcome?.type !== 'completion' || !row.outcome.review) return row;
+  const { review, ...outcome } = row.outcome;
+  const { reused, ...verdict } = review;
+  const key = JSON.stringify([outcome, verdict]);
+  const original = reused ? ctx.closingReviewRows.get(key) : undefined;
+  if (original) {
+    original.diagnostics = [...(original.diagnostics ?? []), ...(row.diagnostics ?? [])];
+    original.outcome = row.outcome;
+    return null;
+  }
+  // Tool rows can be cached across renders. Only this projection's copy accrues subsequent cached decisions.
+  const visible = { ...row };
+  ctx.closingReviewRows.set(key, visible);
+  return visible;
+}
+
 export function projectLlmTurn(
   block: ConversationWorkBlock,
   deps: LoopProjectionDeps,
@@ -62,7 +81,7 @@ export function projectLlmTurn(
                 generation: call.delegation.generation,
                 duration: formatDurationMs(ctx.t.language, call.executionStartedAt, call.completedAt),
               } as WorkProcessRow)
-            : ctx.createToolRow(call),
+            : projectLoopToolCall(call, ctx),
     })),
     ...snapshots
       .filter((snapshot) => snapshot.taskSnapshot)

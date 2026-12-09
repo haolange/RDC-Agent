@@ -3,13 +3,14 @@ import { useAsyncValue } from '../../lib/useAsyncValue';
 import { readInvestigationArtifact } from '../../services/investigationArtifacts';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { resultCardModel, type ResultCardModel } from './resultCardModel';
+import { reportVersionKey, visualReportRevision } from './visualReportRevision';
 import type { InvestigationReadRequest } from '@shared/types/renderdocInvestigation';
 
 export type ResultCardState = { status: 'loading' } | { status: 'card'; model: ResultCardModel } | { status: 'chip' };
 
 const CACHE_LIMIT = 64;
 interface CachedCard {
-  /** The session's newest visual report when the card was read; a newer one may lay this report out. */
+  /** The ready visual reports bound to this exact report version. */
   revision: string;
   model: ResultCardModel;
 }
@@ -26,19 +27,6 @@ const remember = (version: string, card: CachedCard) => {
   if (cards.size > CACHE_LIMIT) cards.delete(cards.keys().next().value!);
 };
 
-/**
- * The session's newest visual report version, as the right rail's projection lists records newest first. When the
- * Agent writes one, cards of that session read again and pick it up.
- */
-function useVisualReportRevision(sessionId: string): string {
-  return useWorkflowStore((state) => {
-    const presentation = state.tracePresentation;
-    if (presentation?.sessionId !== sessionId) return '';
-    const row = presentation.rightPanel.artifacts.rows.find((entry) => entry.kind === 'visual_report');
-    return row ? `${row.artifactId}|${row.contentHash}` : '';
-  });
-}
-
 const LOADING: ResultCardState = { status: 'loading' };
 const CHIP: ResultCardState = { status: 'chip' };
 
@@ -48,13 +36,18 @@ const CHIP: ResultCardState = { status: 'chip' };
  */
 export function useInvestigationResultCard(request: InvestigationReadRequest): ResultCardState {
   const api = useElectronApi();
-  const revision = useVisualReportRevision(request.sessionId);
-  const version = [request.sessionId, request.artifactId, request.expectedHash].join('|');
+  const { sessionId, artifactId, expectedHash } = request;
+  const reportVersion = reportVersionKey(artifactId, expectedHash);
+  const revision = useWorkflowStore((state) => visualReportRevision(state, sessionId, reportVersion));
+  const version = `${sessionId}|${reportVersion}`;
   const cached = cards.get(version);
   const fresh = cached?.revision === revision ? cached.model : null;
-  const read = useAsyncValue(fresh ? null : `${version}|${revision}`, async () => {
+  const read = useAsyncValue(fresh ? null : `${version}|${revision}`, async (signal) => {
     const model = resultCardModel(await readInvestigationArtifact(api, request));
-    if (model) remember(version, { revision, model });
+    if (!signal.aborted && revision === visualReportRevision(useWorkflowStore.getState(), sessionId, reportVersion)) {
+      if (model) remember(version, { revision, model });
+      else cards.delete(version);
+    }
     return model;
   });
   if (fresh) return { status: 'card', model: fresh };

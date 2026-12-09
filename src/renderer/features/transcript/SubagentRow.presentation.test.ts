@@ -57,7 +57,6 @@ vi.mock('./useSubagentDisclosure', () => ({
     expanded: state.expanded,
     workOpen: state.workOpen,
     finalOpen: state.finalOpen,
-    detailsOpen: false,
     factsOpen: false,
     constraintsOpen: false,
     toggle: () => {},

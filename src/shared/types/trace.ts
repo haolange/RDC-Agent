@@ -106,6 +106,12 @@ export interface InvestigationArtifactsPanelViewModel {
   rows: InvestigationArtifactRow[];
   totalCount: number;
   storeDegraded: boolean;
+  /** Dependency revisions from the complete investigation index. Paged lists and an unavailable index omit them. */
+  surfaceRevisions?: {
+    graph: string;
+    /** Each key is the report artifact id followed by `#` and its bare content hash. */
+    visualByReportVersion: Record<string, string>;
+  };
 }
 
 type TaskContextResourceKind = 'attachment' | 'reference' | 'file' | 'directory' | 'skill' | 'mcp' | 'web';

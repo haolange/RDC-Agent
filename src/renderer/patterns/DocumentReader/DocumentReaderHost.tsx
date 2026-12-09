@@ -8,6 +8,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { FailureAlert } from '../FailureAlert';
 import { MarkdownSourceProvider } from '../Markdown/markdownSources';
 import { MessageMarkdown } from '../Markdown/MessageMarkdown';
+import { displayLocalPath } from '../Markdown/localReference';
 import { DocumentReaderContext, type DocumentRequest } from './documentReaderContext';
 import './DocumentReader.css';
 
@@ -33,8 +34,8 @@ function DocumentReaderSheet({
     if (!document) throw new Error('The document reader is not available in this window.');
     return document;
   });
-  const shownPath = read.status === 'ready' ? read.value.path : decodeURI(request.path);
-  const folder = folderOf(shownPath);
+  const shownPath = read.status === 'ready' ? read.value.path : displayLocalPath(request.path).replace(/\\/gu, '/');
+  const folder = read.status === 'ready' ? folderOf(shownPath) : '';
   return (
     <ReadingSheet
       open={open}

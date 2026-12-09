@@ -4,7 +4,9 @@ import { InvestigationResultCard } from '../investigation/InvestigationResultCar
 import { loneRecordLink, loneSurfaceLink, MarkdownCardScope, MarkdownSurfaceScope } from './markdownRecordLink';
 import { useMarkdownSourceScope } from './markdownSources';
 
-type ParagraphProps = React.HTMLAttributes<HTMLParagraphElement> & { node?: unknown };
+type ParagraphProps = React.HTMLAttributes<HTMLParagraphElement> & {
+  node?: { position?: { end: { offset?: number } } };
+};
 
 /**
  * A Markdown paragraph. One that is nothing but a chat surface link becomes that surface once its block is complete.
@@ -14,9 +16,10 @@ type ParagraphProps = React.HTMLAttributes<HTMLParagraphElement> & { node?: unkn
  */
 export function MarkdownParagraph({ node, children, ...rest }: ParagraphProps) {
   const cards = useContext(MarkdownCardScope);
-  const surfaces = useContext(MarkdownSurfaceScope);
+  const surfaceCompleteThrough = useContext(MarkdownSurfaceScope);
   const { sessionId } = useMarkdownSourceScope();
-  const surface = surfaces && sessionId ? loneSurfaceLink(node) : null;
+  const endOffset = node?.position?.end.offset ?? Number.POSITIVE_INFINITY;
+  const surface = endOffset <= surfaceCompleteThrough && sessionId ? loneSurfaceLink(node) : null;
   if (surface && sessionId) return <ChatSurface key={surface.href} sessionId={sessionId} link={surface.href} />;
   const paragraph = <p {...rest}>{children}</p>;
   const link = cards && sessionId ? loneRecordLink(node) : null;

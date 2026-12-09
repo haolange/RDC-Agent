@@ -41,7 +41,9 @@ it('covers every builtin and terminal state in both languages without translatin
         else expect(row.verb).toMatch(/\p{Script=Han}/u);
         if (row.type === 'tool') {
           expect(row.toolName).toBe(name);
-          expect(row.rawLines.join('\n')).toContain('原始中文 output');
+          expect(row.diagnostics).toContainEqual(
+            expect.objectContaining({ value: expect.stringContaining('原始中文 output') }),
+          );
           expect(row.target).toBe(name.startsWith('mcp__') ? 'server/tool' : '中文文件.txt');
         }
       }

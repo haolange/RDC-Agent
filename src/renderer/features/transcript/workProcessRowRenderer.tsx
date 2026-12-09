@@ -11,16 +11,16 @@ import type { WorkProcessRow } from './workProcessTypes';
 
 export function createWorkProcessRowRenderer(
   sessionId?: string | null,
-  renderToolDetail?: (row: Extract<WorkProcessRow, { type: 'tool' }>) => React.ReactNode,
+  renderToolDiagnostics?: (row: Extract<WorkProcessRow, { type: 'tool' }>) => React.ReactNode,
   density: 'normal' | 'compact' = 'normal',
 ) {
   const renderRow = (row: WorkProcessRow): React.ReactNode => {
     if (row.type === 'thinking') return <WorkProcessThinkingRow key={row.id} row={row} />;
     if (row.type === 'output') return <WorkProcessOutputRow key={row.id} row={row} />;
     if (row.type === 'tool' && row.imageCalls)
-      return <WorkProcessImageRow key={row.id} row={row} renderToolDetail={renderToolDetail} />;
+      return <WorkProcessImageRow key={row.id} row={row} renderToolDiagnostics={renderToolDiagnostics} />;
     if (row.type === 'tool')
-      return <ToolRow key={row.id} row={row} extraDetail={renderToolDetail?.(row)} density={density} />;
+      return <ToolRow key={row.id} row={row} diagnosticsAction={renderToolDiagnostics?.(row)} density={density} />;
     // Each member of a read group keeps its own card, receipt included, behind the group's disclosure.
     if (row.type === 'webGroup') {
       return (
@@ -28,7 +28,13 @@ export function createWorkProcessRowRenderer(
           key={row.id}
           row={row}
           renderMember={(member) => (
-            <ToolRow key={member.id} row={member} extraDetail={renderToolDetail?.(member)} density="compact" grouped />
+            <ToolRow
+              key={member.id}
+              row={member}
+              diagnosticsAction={renderToolDiagnostics?.(member)}
+              density="compact"
+              grouped
+            />
           )}
         />
       );

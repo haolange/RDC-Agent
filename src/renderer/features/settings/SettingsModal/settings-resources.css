@@ -12,10 +12,6 @@
   }
 }
 
-.settings-page-policy .settings-policy-threshold.is-row {
-  justify-content: space-between;
-}
-
 .settings-actions {
   display: flex;
   align-items: center;

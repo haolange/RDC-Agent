@@ -252,8 +252,7 @@
   padding: var(--space-2) 0 var(--space-3);
   border: 0;
 }
-.work-delegation-document,
-.work-process-subagent-raw {
+.work-delegation-document {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -283,8 +282,14 @@
 .work-disclosure.variant-secondary-card > .work-disclosure-body {
   padding: var(--space-3);
 }
-.work-disclosure.variant-secondary-card .work-process-tool-card-raw-pre {
-  padding: 0;
+.work-process-subagent-sent-prompt {
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .work-process-subagent-task-document {
   display: grid;
@@ -322,39 +327,19 @@
   font-size: var(--type-meta-size);
   cursor: pointer;
 }
-.work-process-subagent-identifiers {
+.work-process-delegation-diagnostics {
   display: grid;
-  gap: var(--space-1);
-  margin: 0;
-}
-.work-process-subagent-identifiers > div {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  gap: var(--space-2);
-}
-.work-process-subagent-identifiers dt {
-  color: var(--token-text-secondary);
-}
-.work-process-subagent-identifiers dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--font-mono);
-}
-.work-process-subagent-record-body {
+  justify-items: end;
   min-width: 0;
+}
+.work-process-subagent-identifiers-copy {
+  justify-self: end;
 }
 .work-process-row-spacer {
   list-style: none;
   padding: 0;
   margin: 0;
   border: 0;
-}
-
-@container (max-width: 34rem) {
-  .work-process-subagent-identifiers > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
 }
 
 .work-process-subagent-more:hover,

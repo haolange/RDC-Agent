@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useI18n } from '../../../i18n';
 import { useSessionRunning } from '../../../hooks/useSessionRunning';
-import { Icon } from '../../../ui/Icon';
 import { PlainButton } from '../../../ui/PlainButton';
+import { SidebarRowMenu } from './SidebarRowMenu';
+import type { SidebarRowMenuController } from './types';
 import type { ProjectRecord, SessionRecord } from '@shared/types/session';
 
 export interface SessionListItemProps {
@@ -10,11 +11,7 @@ export interface SessionListItemProps {
   session: SessionRecord;
   isSessionRailActive: boolean;
   onActivate: (project: ProjectRecord, session: SessionRecord) => void;
-  onContextMenu: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRenameClick: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRemoveClick: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRenameKeyDown: (event: React.KeyboardEvent, session: SessionRecord) => void;
-  onRemoveKeyDown: (event: React.KeyboardEvent, session: SessionRecord) => void;
+  menu: SidebarRowMenuController;
 }
 
 export const SessionListItem: React.FC<SessionListItemProps> = ({
@@ -22,23 +19,36 @@ export const SessionListItem: React.FC<SessionListItemProps> = ({
   session,
   isSessionRailActive,
   onActivate,
-  onContextMenu,
-  onRenameClick,
-  onRemoveClick,
-  onRenameKeyDown,
-  onRemoveKeyDown,
+  menu,
 }) => {
   const { t } = useI18n();
   const running = useSessionRunning(session.sessionId);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const menuOpen = menu.active?.kind === 'session' && menu.active.id === session.sessionId;
+  const setMenuOpen = (open: boolean) => menu.setActive(open ? { kind: 'session', id: session.sessionId } : null);
+
+  const openContextMenu = (event: React.SyntheticEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenuOpen(true);
+  };
 
   return (
     <div
       className={`session-item session-subitem ${isSessionRailActive ? 'is-selected' : ''}`}
       data-owns-context-menu=""
-      onContextMenu={(event) => onContextMenu(event, session)}
+      onContextMenu={openContextMenu}
+      onKeyDown={(event) => {
+        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) openContextMenu(event);
+      }}
     >
       <div className="session-item-header">
-        <PlainButton className="session-item-select" onClick={() => void onActivate(project, session)}>
+        <PlainButton
+          className="session-item-select"
+          aria-current={isSessionRailActive ? 'true' : undefined}
+          data-tooltip={session.title}
+          onClick={() => void onActivate(project, session)}
+        >
           {/* Rows carry no icon of their own; the gutter only marks a session with a reply in flight. */}
           <span className="session-item-gutter">
             {running ? (
@@ -52,24 +62,13 @@ export const SessionListItem: React.FC<SessionListItemProps> = ({
           </span>
           <span className="session-item-title">{session.title}</span>
         </PlainButton>
-        <span className="session-item-actions">
-          <PlainButton
-            className="session-item-icon-button"
-            data-tooltip={t('sidebar.renameSession')}
-            onClick={(event) => onRenameClick(event, session)}
-            onKeyDown={(event) => onRenameKeyDown(event, session)}
-          >
-            <Icon name="edit" size={14} />
-          </PlainButton>
-          <PlainButton
-            className="session-item-icon-button danger"
-            data-tooltip={t('sidebar.removeSession')}
-            onClick={(event) => onRemoveClick(event, session)}
-            onKeyDown={(event) => onRemoveKeyDown(event, session)}
-          >
-            <Icon name="trash" size={14} />
-          </PlainButton>
-        </span>
+        <SidebarRowMenu
+          title={session.title}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          items={menu.sessionItems(session, menuRef)}
+          triggerRef={menuRef}
+        />
       </div>
     </div>
   );

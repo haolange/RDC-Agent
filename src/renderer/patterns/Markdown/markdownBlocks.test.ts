@@ -74,20 +74,21 @@ const render = (source: string, pipeline: Pick<Options, 'remarkPlugins' | 'rehyp
   renderToStaticMarkup(createElement(Markdown, pipeline, source))
     .replace(/>\s+</g, '><')
     .trim();
+const chunks = (source: string) => splitMarkdownBlocks(source).map((block) => block.source);
 
 describe('markdown blocks', () => {
   it.each(Object.keys(PIPELINES))('renders the split %s answer exactly as the whole answer', (name) => {
     const pipeline = PIPELINES[name]!;
-    const blocks = splitMarkdownBlocks(ANSWER);
+    const blocks = chunks(ANSWER);
     expect(blocks.length).toBeGreaterThan(10);
     expect(blocks.join('\n')).toBe(ANSWER);
     expect(blocks.map((block) => render(block, pipeline)).join('')).toBe(render(ANSWER, pipeline));
   });
 
   it('keeps every finished block unchanged while the answer streams', () => {
-    const final = splitMarkdownBlocks(ANSWER);
+    const final = chunks(ANSWER);
     for (let length = 1; length <= ANSWER.length; length++) {
-      const finished = splitMarkdownBlocks(ANSWER.slice(0, length)).slice(0, -1);
+      const finished = chunks(ANSWER.slice(0, length)).slice(0, -1);
       expect(finished).toEqual(final.slice(0, finished.length));
     }
   });
@@ -97,18 +98,37 @@ describe('markdown blocks', () => {
     expect(splitMarkdownBlocks('See [the spec][spec].\n\nMore.\n\n[spec]: https://example.com')).toHaveLength(1);
   });
 
-  it('splits footnote documents and long loose lists while streaming without losing finished-block stability', () => {
-    expect(splitMarkdownBlocks('See [^1].\n\nMore.\n\n[^1]: Source', { streaming: true }).length).toBeGreaterThan(1);
+  it('keeps a long loose ordered list in one block without merging a following independent paragraph', () => {
+    const looseItems = Array.from({ length: 30 }, (_, index) => `${index + 7}. Item ${index}`).join('\n\n');
+    const source = `Before the list.\n\n${looseItems}\n\nAfter the list.`;
+    const blocks = chunks(source);
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]).toContain('36. Item 29');
+    expect(blocks.join('\n')).toBe(source);
+    expect(blocks.map((block) => render(block, PIPELINES.streaming!)).join('')).toBe(
+      render(source, PIPELINES.streaming!),
+    );
+  });
 
-    const looseItems = Array.from({ length: 30 }, (_, index) => `- item ${index}`).join('\n\n');
-    const finalChunks = splitMarkdownBlocks(looseItems, { streaming: true });
-    expect(finalChunks.length).toBeGreaterThan(1);
-    expect(finalChunks.join('\n')).toBe(looseItems);
+  it('keeps independent prefix blocks while resolving streamed references and numbering footnotes together', () => {
+    const prefix = 'Introduction.\n\nAn independent heading.\n\n';
+    const usage = 'See [the spec][spec] and note[^first].\n\nAnother note[^second].\n\n';
+    const definitions = '[spec]: https://example.com\n\n[^first]: First note.\n\n[^second]: Second note.';
+    const source = prefix + usage + definitions;
+    const blocks = chunks(source);
+    expect(blocks).toHaveLength(3);
+    expect(blocks.slice(0, 2)).toEqual(chunks(prefix + usage).slice(0, 2));
+    expect(blocks.map((block) => render(block, PIPELINES.streaming!)).join('')).toBe(
+      render(source, PIPELINES.streaming!),
+    );
+  });
 
-    for (let cut = 10; cut < looseItems.length; cut += 7) {
-      const finished = splitMarkdownBlocks(looseItems.slice(0, cut), { streaming: true }).slice(0, -1);
-      expect(finished).toEqual(finalChunks.slice(0, finished.length));
-    }
+  it('keeps the finished boundary inside a reference-bearing tail', () => {
+    const complete = 'See note[^1].\n\nA finished paragraph.\n\n';
+    const tail = 'A paragraph still streaming';
+    expect(splitMarkdownBlocks(complete + tail)).toEqual([
+      { source: complete + tail, completeThrough: complete.length },
+    ]);
   });
 
   it('disables multi-language highlight auto-detection in both streaming and full enhancers', async () => {

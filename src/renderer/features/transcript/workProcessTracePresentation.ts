@@ -17,6 +17,7 @@ import { type WorkProcessRow, type WorkProcessPresentation } from './workProcess
 import {
   buildPresentationUnits,
   presentationUnitsToDetailRows,
+  type BlockProjectionContext,
   type ThinkingItemPresentation,
 } from './workProcessBlockProjection';
 import { markReadSearchResults, mergeWebReadsAcrossSteps } from './workProcessWebFlow';
@@ -97,16 +98,9 @@ const getLoopProjectionDeps = (t: LocalizedTranslator) => ({
   countToolSteps,
 });
 
-const buildProjectionContext = (
-  t: LocalizedTranslator,
-): {
-  visibleThinkingKeys: Set<string>;
-  createToolRow: (call: import('@shared/types/conversation').ConversationToolCall) => WorkProcessRow;
-  groupProcessRows: typeof groupProcessRows;
-  blocksToDetailRows: (blocks: ConversationWorkBlock[]) => WorkProcessRow[];
-  t: LocalizedTranslator;
-} => ({
+const buildProjectionContext = (t: LocalizedTranslator): BlockProjectionContext => ({
   visibleThinkingKeys: new Set(),
+  closingReviewRows: new Map(),
   createToolRow: (call) => createToolRowForPresentation(call, t),
   groupProcessRows,
   blocksToDetailRows: (blocks) => blocksToDetailRows(blocks, t),

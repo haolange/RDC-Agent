@@ -129,7 +129,7 @@ export const usePlanReviewSubmit = (continuation: PlanReviewContinuation) => {
           return;
         }
         if (!(await untilTurnIdle(live))) return;
-        await continuation.send({
+        const sent = await continuation.send({
           sessionId: request.sessionId,
           agentId: decision.handoff.agent,
           prompt: result.handoff.prompt,
@@ -141,6 +141,10 @@ export const usePlanReviewSubmit = (continuation: PlanReviewContinuation) => {
             expectedHash: request.planReview.hash,
           },
         });
+        if (!sent || sent.status === 'rejected' || sent.status === 'cancelled') {
+          const current = await api.conversation.getHistory(request.sessionId);
+          if (current.planReview) usePlanReviewStore.getState().accept(current.planReview);
+        }
       } finally {
         offSession();
         offConversation();

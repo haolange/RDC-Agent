@@ -3,6 +3,7 @@ import { useI18n } from '../../../i18n';
 import { EmptyState } from '../../../ui/EmptyState';
 import { PlainButton } from '../../../ui/PlainButton';
 import { SessionListItem } from './SessionListItem';
+import type { SidebarRowMenuController } from './types';
 import type { ProjectRecord, SessionRecord } from '@shared/types/session';
 
 export interface SessionListProps {
@@ -13,11 +14,7 @@ export interface SessionListProps {
   showAllSessions: boolean;
   isSessionRailActive: (sessionId: string) => boolean;
   onActivate: (project: ProjectRecord, session: SessionRecord) => void;
-  onContextMenu: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRenameClick: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRemoveClick: (event: React.MouseEvent, session: SessionRecord) => void;
-  onRenameKeyDown: (event: React.KeyboardEvent, session: SessionRecord) => void;
-  onRemoveKeyDown: (event: React.KeyboardEvent, session: SessionRecord) => void;
+  menu: SidebarRowMenuController;
   onToggleShowAll: (event: React.MouseEvent, projectId: string) => void;
 }
 
@@ -29,11 +26,7 @@ export const SessionList: React.FC<SessionListProps> = ({
   showAllSessions,
   isSessionRailActive,
   onActivate,
-  onContextMenu,
-  onRenameClick,
-  onRemoveClick,
-  onRenameKeyDown,
-  onRemoveKeyDown,
+  menu,
   onToggleShowAll,
 }) => {
   const { t } = useI18n();
@@ -51,11 +44,7 @@ export const SessionList: React.FC<SessionListProps> = ({
           session={session}
           isSessionRailActive={isSessionRailActive(session.sessionId)}
           onActivate={onActivate}
-          onContextMenu={onContextMenu}
-          onRenameClick={onRenameClick}
-          onRemoveClick={onRemoveClick}
-          onRenameKeyDown={onRenameKeyDown}
-          onRemoveKeyDown={onRemoveKeyDown}
+          menu={menu}
         />
       ))}
       {hasOverflowSessions && (

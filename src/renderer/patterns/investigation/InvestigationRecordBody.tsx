@@ -48,9 +48,11 @@ function EvidenceFigures({
 export function InvestigationRecordBody({
   sessionId,
   result,
+  readerTitle,
 }: {
   sessionId: string;
   result: Required<Pick<InvestigationReadIpcResult, 'manifest' | 'record'>> & InvestigationReadIpcResult;
+  readerTitle: string;
 }) {
   const { t } = useI18n();
   const { manifest, record, figures } = result;
@@ -68,7 +70,7 @@ export function InvestigationRecordBody({
       );
     case 'visual_report':
       return result.visualReport ? (
-        <VisualReportPage sessionId={sessionId} view={result.visualReport} />
+        <VisualReportPage sessionId={sessionId} view={result.visualReport} readerTitle={readerTitle} />
       ) : (
         <InlineError>{t('app.error.loadFailed')}</InlineError>
       );

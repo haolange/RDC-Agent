@@ -75,6 +75,7 @@ const UserBubble: React.FC<{ message: ConversationMessage }> = ({ message }) => 
   const { language } = useI18n();
   const time = formatClockTime(language, message.createdAt);
   const composerMarkdown = useAppSettingsStore((state) => state.settings.appearance.composerMarkdown);
+  const surfacePrompt = message.inputSource === 'host' && !message.planReference;
   const [editState, setEditState] = useState<{ draft: string; error: string } | null>(null);
 
   const beginEdit = () => setEditState({ draft: message.content, error: '' });
@@ -103,8 +104,8 @@ const UserBubble: React.FC<{ message: ConversationMessage }> = ({ message }) => 
           ) : (
             <>
               <div className="conversation-bubble conversation-bubble-user">
-                {composerMarkdown ? (
-                  <MessageMarkdown content={message.content} />
+                {composerMarkdown || surfacePrompt ? (
+                  <MessageMarkdown content={message.content} interactive={!surfacePrompt} />
                 ) : (
                   <span className="conversation-bubble-text">{message.content}</span>
                 )}

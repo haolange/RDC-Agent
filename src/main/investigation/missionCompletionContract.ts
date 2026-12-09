@@ -29,6 +29,7 @@ export type MissionCompletionDenialReason =
   | 'non_complete_status'
   | 'open_challenge'
   | 'missing_deliverable'
+  | 'missing_report_waivers'
   | 'budget_evidence'
   | 'mission_method'
   | 'record_invalid';
@@ -92,8 +93,8 @@ export function enforceMissionTurnCompletion(input: MissionCompletionInput): Com
   const mission = declaredMission(input);
   if (!mission) return;
   if (!input.disposition) return;
+  if (deliversPartialReport(input)) return asCompletionDenial(() => partialReportRef(input, mission));
   if (input.disposition === 'blocked' || input.disposition === 'cancelled') return;
-  if (input.disposition === 'partial') return asCompletionDenial(() => partialReportRef(input, mission));
   if (input.disposition === 'budget_paused') {
     assertBudgetPauseAllowed(input);
     return;
@@ -128,7 +129,7 @@ function asCompletionDenial<T>(check: () => T): T {
 export function enforceMissionTurnReadiness(input: MissionReadinessInput): void {
   const declared = declaredMission(input);
   if (!declared) return;
-  if (input.disposition === 'partial') {
+  if (deliversPartialReport(input)) {
     asCompletionDenial(() => partialReportRef(input, declared));
     return;
   }
@@ -241,6 +242,31 @@ export function assertMissionTurnCompletion(input: MissionCompletionInput): Miss
   };
 }
 
+function deliversPartialReport(input: MissionReadinessInput): boolean {
+  return (
+    input.disposition === 'partial' ||
+    (input.disposition === 'blocked' && Boolean(input.userOverride?.waivedChecks?.length))
+  );
+}
+
+function assertReportWaivers(
+  report: InvestigationReadResult,
+  override: NonNullable<MissionReadinessInput['userOverride']>,
+): void {
+  const reportWaivers = (report.record as InvestigationReport).waivedChecks ?? [];
+  const recorded = new Set(
+    reportWaivers.filter(({ userMessageId }) => userMessageId === override.userMessageId).map(({ check }) => check),
+  );
+  const checks = override.waivedChecks?.length ? override.waivedChecks : reportWaivers.map(({ check }) => check);
+  const missing = checks.filter((check) => !recorded.has(check));
+  if (missing.length) {
+    throw new MissionCompletionError(
+      'missing_report_waivers',
+      `The report being delivered lacks waivedChecks from the authorizing user message for: ${missing.join(', ')}. Use investigation_write with kind "report". Add record.waivedChecks entries with the exact check, reason and userMessageId "${override.userMessageId}". Cite the returned contentUri and contentHash.`,
+    );
+  }
+}
+
 function partialReportRef(input: MissionReadinessInput, mission: InvestigationMission): CompletionArtifactRef | void {
   if (!input.sessionId || (input.investigationStartedAt === undefined && !input.evidenceRefs?.length)) return;
   const results = findPartialInvestigationResults(
@@ -249,13 +275,14 @@ function partialReportRef(input: MissionReadinessInput, mission: InvestigationMi
     mission,
     input,
   );
-  if (!results) return;
-  if (!results.length)
+  if (!results && !input.userOverride?.waivedChecks?.length) return;
+  if (!results?.length)
     throw new MissionCompletionError(
       'missing_report',
       'This investigation has findings. Use investigation_write to save a draft report of the findings and unresolved work, then cite its contentUri and contentHash in turn_complete.evidenceRefs.',
     );
   const report = requireReferencedReport(input, mission, results, 'draft');
+  if (input.userOverride) assertReportWaivers(report, input.userOverride);
   return { uri: report.contentUri, hash: report.contentHash };
 }
 

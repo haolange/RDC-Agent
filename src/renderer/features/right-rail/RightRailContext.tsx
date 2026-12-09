@@ -6,6 +6,7 @@ import { Button } from '../../ui/Button';
 import { InlineError } from '../../ui/InlineError';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Chevron } from '../../ui/Chevron';
+import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
 import type { TaskContextPanelViewModel, TaskContextResource } from '@shared/types/trace';
 
 const RESOURCE_ICONS: Record<TaskContextResource['kind'], IconName> = {
@@ -99,18 +100,24 @@ function ScopedContext({ task }: { task: TaskContextPanelViewModel }) {
       <TaskDialog
         open={Boolean(detail)}
         title={detail?.label ?? ''}
+        description={detail?.summary}
         closeLabel={t('control.rightRail.browse.close')}
         onClose={() => setDetail(null)}
+        size="sm"
+        headerActions={
+          detail && (
+            <CopyDiagnosticsButton
+              testId="right-rail-context-copy-diagnostics"
+              facts={[
+                { label: 'ID', value: detail.id },
+                { label: t('control.replay.inputPath'), value: detail.path },
+                { label: t('control.rightRail.context.kind.reference'), value: detail.url },
+              ]}
+            />
+          )
+        }
       >
-        {detail && (
-          <div className="right-rail-resource-detail">
-            <code>{detail.id}</code>
-            <p>{detail.summary}</p>
-            {detail.path && <code>{detail.path}</code>}
-            {detail.url && <code>{detail.url}</code>}
-            {error && <InlineError>{t('control.rightRail.browse.error')}</InlineError>}
-          </div>
-        )}
+        {error && <InlineError>{t('control.rightRail.browse.error')}</InlineError>}
       </TaskDialog>
     </div>
   );

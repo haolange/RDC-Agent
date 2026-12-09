@@ -643,6 +643,19 @@ const rejection = (write: () => unknown): readonly string[] => {
 const gpuResult = { from: 'toolOutput', toolOutput: RESULT_URI, pointer: '/result/frame/gpu_ms' } as const;
 
 describe('chat surfaces', () => {
+  it('round-trips a workspace usage action in a chat surface', () => {
+    const { deps } = setup();
+    const usage = {
+      id: 'usage',
+      type: 'actions',
+      items: [{ label: 'Usage', action: { type: 'openUsageReport' } }],
+    } satisfies SurfaceComponent;
+    const { link } = writeChatSurface(SESSION_ID, chat([usage]), deps);
+    const read = readChatSurface(SESSION_ID, link, deps);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.surface.nodes.usage).toEqual({ type: 'actions', items: usage.items });
+  });
+
   it('rejects every component outside the chat catalog in one pass', () => {
     const { deps } = setup();
     const problems = rejection(() =>

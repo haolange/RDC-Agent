@@ -13,7 +13,7 @@ import { InlineError } from '../../ui/InlineError';
 import { PlainButton } from '../../ui/PlainButton';
 import { CATEGORY_ABOUT_KEYS, CATEGORY_COUNT_KEYS, CATEGORY_ICONS } from './contextCategories';
 import { contextNodeLabel, contextNodeNote, keepsToolNames } from './contextNodeLabel';
-import { useToolLabel } from './contextPanelHost';
+import { useContextAgentName, useToolLabel } from './contextPanelHost';
 import type { IconName } from '../../ui/Icon';
 import type { ContextComposition, ContextNode, ContextRequestRef } from '@shared/types/contextComposition';
 import type { ContextCategoryId } from '@shared/types/session';
@@ -211,10 +211,14 @@ export function ContextExplorer({
   activeCategory: ContextCategoryId | null;
   onActiveCategory: (id: ContextCategoryId | null) => void;
 }) {
+  const agentName = useContextAgentName();
   const context: ExplorerContext = {
     sessionId,
     request: composition.request,
-    delegates: composition.delegates,
+    delegates: composition.delegates.flatMap((id) => {
+      const name = agentName(id);
+      return name ? [name] : [];
+    }),
     expanded,
     onToggle,
     activeCategory,

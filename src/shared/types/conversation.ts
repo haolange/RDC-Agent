@@ -40,6 +40,7 @@ type ConversationWorkBlockKind =
   | 'llm_turn'
   | 'approval'
   | 'user_input'
+  | 'user_steering'
   | 'plan_review'
   | 'compaction'
   | 'handoff'
@@ -209,6 +210,8 @@ export interface ConversationToolCall {
   planReview?: ConversationPlanReview;
   argsPreview?: string;
   resultPreview?: string;
+  /** In a delegation trace page, main confirmed a full receipt body for this tool call. */
+  delegatedReceiptAvailable?: true;
   /** Canonical, non-sensitive resources proven by this tool result. */
   resourceRefs?: ConversationToolResourceRef[];
   /** Session-scoped thumbnail refs; renderer fetches pixels via conversation:getToolImagePreview. */
@@ -316,6 +319,12 @@ export interface ConversationWorkTrace {
   updatedAt: number;
 }
 
+export interface ConversationSteerTurnRequest {
+  sessionId: string;
+  turnId: string;
+  content: string;
+}
+
 export interface ConversationToolExecutionEvidence {
   total: number;
   succeeded: number;
@@ -335,6 +344,8 @@ export interface ConversationMessage {
   runId?: string | null;
   profileId?: string;
   role: ConversationRole;
+  /** Authority of a user-role message. Missing provenance carries no authority for runtime decisions. */
+  inputSource?: 'person' | 'host';
   agentId?: AgentRole;
   content: string;
   status?: ConversationMessageStatus;
@@ -474,6 +485,8 @@ interface ConversationExecutionTransition {
 
 export interface ConversationSendRequest {
   planReference?: import('./planReview').PlanReferenceRequest;
+  /** A product surface assembled the prompt instead of the person writing it. */
+  inputSource?: 'host';
   requestId: string;
   projectId?: string | null;
   sessionId?: string | null;
@@ -498,7 +511,7 @@ export interface ConversationSendRequest {
   };
 }
 
-export interface ConversationRewriteFromMessageRequest extends ConversationSendRequest {
+export interface ConversationRewriteFromMessageRequest extends Omit<ConversationSendRequest, 'inputSource'> {
   messageId: string;
 }
 

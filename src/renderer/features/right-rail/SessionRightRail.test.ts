@@ -6,15 +6,20 @@ import { TASK_STATUS_REASONS } from '@shared/constants/taskStatusReasons';
 import { enControl } from '../../i18n/locales/en/control';
 import { zhControl } from '../../i18n/locales/zh-CN/control';
 import { SessionRightRail } from './SessionRightRail';
+import type { ConversationMessage } from '@shared/types/conversation';
 
 const state = vi.hoisted(() => ({
   tracePresentation: null as null | { rightPanel: Record<string, unknown> },
   traceLoad: { status: 'ready' } as { status: 'loading' } | { status: 'ready' } | { status: 'failed'; reason: unknown },
+  conversationMessages: [] as ConversationMessage[],
 }));
 const loadSessionTrace = vi.hoisted(() => vi.fn(async () => undefined));
 const emptyProjection = () => ({ rightPanel: { context: {}, tasks: [] } });
 vi.mock('../../stores/workflowStore', () => ({
   useWorkflowStore: (select: (value: typeof state) => unknown) => select(state),
+}));
+vi.mock('../../stores/conversationStore', () => ({
+  useConversationStore: (select: (value: typeof state) => unknown) => select(state),
 }));
 vi.mock('../../stores/sessionTraceLoad', () => ({ loadSessionTrace }));
 vi.mock('../../stores/projectStore', () => ({
@@ -156,7 +161,7 @@ describe('session rail projection composition', () => {
     const host = document.createElement('div');
     const root = createRoot(host);
     const render = () => act(() => root.render(createElement(SessionRightRail)));
-    const tabs = ['tasks', 'artifacts', 'outputs', 'context', 'capture'];
+    const tabs = ['tasks', 'artifacts', 'outputs', 'context', 'capture', 'steering'];
     const visit = (onTab: (id: string) => void) =>
       tabs.forEach((id, index) => {
         act(() => host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index]!.click());
@@ -225,6 +230,55 @@ describe('session rail projection composition', () => {
     } finally {
       act(() => root.unmount());
       state.tracePresentation = null;
+    }
+  });
+
+  it('shows interjections only while their conversation turn is active', () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const render = () => act(() => root.render(createElement(SessionRightRail)));
+    const message: ConversationMessage = {
+      id: 'assistant',
+      sessionId: 'session',
+      projectId: 'project',
+      turnId: 'turn',
+      role: 'assistant',
+      status: 'streaming',
+      content: '',
+      createdAt: 1,
+      workTrace: {
+        status: 'running',
+        updatedAt: 2,
+        blocks: [
+          {
+            id: 'steering',
+            kind: 'user_steering',
+            title: 'User input',
+            status: 'pending',
+            summary: 'Check the shadow pass too.',
+            startedAt: 2,
+            toolCalls: [],
+          },
+        ],
+      },
+    };
+    try {
+      state.conversationMessages = [{ ...message, sessionId: 'other-session' }];
+      render();
+      act(() => host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[5]!.click());
+      expect(host.textContent).toContain('control.rightRail.steering.empty');
+      state.conversationMessages = [message];
+      render();
+      expect(host.textContent).toContain('Check the shadow pass too.');
+      expect(host.querySelector('textarea')).not.toBeNull();
+      state.conversationMessages = [{ ...message, status: 'complete' }];
+      render();
+      expect(host.textContent).not.toContain('Check the shadow pass too.');
+      expect(host.querySelector('textarea')).toBeNull();
+    } finally {
+      act(() => root.unmount());
+      state.conversationMessages = [];
     }
   });
 

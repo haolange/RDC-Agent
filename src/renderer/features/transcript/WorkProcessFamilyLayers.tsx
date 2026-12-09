@@ -69,7 +69,7 @@ const InterpreterDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
       {code ? <WorkProcessHighlightedCode code={code} language="python" /> : null}
       {stdout ? (
         <div className="work-process-family-stdout">
-          <span className="work-process-tool-card-raw-label">{t('chat.workProcessInterpreterStdout')}</span>
+          <span className="work-process-tool-detail-heading">{t('chat.workProcessInterpreterStdout')}</span>
           <pre className="work-process-shell-stdout">{stdout}</pre>
         </div>
       ) : null}

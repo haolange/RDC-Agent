@@ -71,6 +71,7 @@ function parseCopilotReasoningControl(
   return {
     ...parsed,
     levels: anthropicLevels,
+    defaultState: parsed.defaultSelection === 'minimal' ? 'unknown' : parsed.defaultState,
     defaultSelection,
     wireProfile: {
       kind: 'anthropic',
@@ -222,7 +223,7 @@ function copilotModelReasoning(
     (preferredProtocol === 'AnthropicMessages' && supports.adaptive_thinking === true
       ? ['low', 'medium', 'high', 'max']
       : undefined);
-  return parseCopilotReasoningControl(efforts, entry.default_reasoning_effort ?? 'medium', preferredProtocol);
+  return parseCopilotReasoningControl(efforts, entry.default_reasoning_effort, preferredProtocol);
 }
 
 export function parseCopilotModelCatalog(

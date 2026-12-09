@@ -19,8 +19,6 @@ import {
 import { createUserInputRow, createPlanReviewShellRow, createPlanReviewRow } from './workProcessDecisionRows';
 import {
   parsePreview,
-  createDetailLines,
-  prettyPrint,
   toRecord,
   readNestedString,
   isJsonLike,
@@ -71,14 +69,15 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
     return replaced ? createPlanReviewShellRow(call, t) : createPlanReviewRow(call, t);
   }
   const display = getToolDisplay(call.toolName);
+  const toolName = normalizeToolName(call.toolName);
   const approval = createToolApprovalPresentation(call.approval, t);
   const rawResult = call.error || call.resultPreview;
   const parsedResult = parsePreview(rawResult);
   const suppressApprovalPreview = Boolean(approval) && isApprovalRequiredPreview(parsedResult, rawResult);
   const status = deriveToolStatus(call, parsedResult);
-  // A failure's own text is the caption below the header and the raw receipt; it is not content to lay out again.
+  // A failure's own text belongs in the caption below the header and the copied receipt.
   const unwrapped =
-    suppressApprovalPreview || call.error
+    suppressApprovalPreview || call.error || toolName === 'turn_complete'
       ? emptyUnwrappedContent()
       : unwrapToolContentLayer(call.toolName, parsedResult, call.resultPreview, call.argsPreview, t);
   const previewLines = unwrapped.previewLines;
@@ -93,10 +92,11 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
         ) || undefined
       : undefined;
 
-  const outcome =
-    status === 'complete'
-      ? getToolOutcome(normalizeToolName(call.toolName), parsedResult, call.argsPreview)
-      : undefined;
+  const outcome = status === 'complete' ? getToolOutcome(toolName, parsedResult, call.argsPreview) : undefined;
+  const diagnostics = [
+    { label: t('chat.workProcessArgs'), value: call.argsPreview },
+    { label: t('chat.workProcessRawResult'), value: suppressApprovalPreview ? undefined : rawResult },
+  ].filter(({ value }) => Boolean(value?.trim()));
   return {
     type: 'tool',
     id: call.id,
@@ -113,9 +113,9 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
     duration: formatDurationMs(t.language, call.executionStartedAt, call.completedAt),
     startedAt: call.executionStartedAt,
     completedAt: call.completedAt,
-    argsLines: createDetailLines(prettyPrint(call.argsPreview), 10),
     previewLines,
-    rawLines: suppressApprovalPreview ? [] : createDetailLines(prettyPrint(call.error || call.resultPreview), 40),
+    diagnostics: diagnostics.length ? diagnostics : undefined,
+    hasDelegatedReceipt: call.delegatedReceiptAvailable,
     bodyText: unwrapped.bodyText,
     outcome,
     bodyLines: unwrapped.bodyLines,
@@ -372,29 +372,32 @@ const artifactObject = (argsPreview: string | undefined, t: Translator): string 
   return known ? t(`chat.artifactObject.${known}`) : '';
 };
 
+/** A display target is a name or a scalar argument. Containers stay with the tool diagnostics. */
+const targetText = (value: unknown): string => (typeof value === 'object' ? '' : stringifyPreview(value));
+
 const getToolTarget = (toolName: string, argsPreview?: string): string => {
   const mcpTarget = formatMcpTarget(toolName);
   const parsed = parsePreview(argsPreview);
   const record = toRecord(parsed);
   if (!record) {
-    const text = stringifyPreview(parsed);
+    const text = targetText(parsed);
     if (mcpTarget) return mcpTarget;
-    return isRawPayloadPreview(text) ? '' : compactText(text, 180);
+    return isJsonLike(text) || isRawPayloadPreview(text) ? '' : compactText(text, 180);
   }
 
-  const source = stringifyPreview(record.source ?? record.from);
-  const destination = stringifyPreview(record.destination ?? record.dest ?? record.to);
+  const source = targetText(record.source ?? record.from);
+  const destination = targetText(record.destination ?? record.dest ?? record.to);
   if (source && destination) return compactText(`${source} -> ${destination}`, 180);
   if (mcpTarget) return mcpTarget;
 
   for (const key of TARGET_KEYS) {
-    const text = stringifyPreview(record[key]);
+    const text = targetText(record[key]);
     if (text) return isInternalAddress(text) ? '' : compactText(text, 180);
   }
 
   const fallback = Object.entries(record)
     .filter(([key]) => !RAW_PAYLOAD_TARGET_KEYS.has(key))
-    .map(([, value]) => stringifyPreview(value))
+    .map(([, value]) => targetText(value))
     .find((text) => text.length > 0 && text.length < 160);
   return fallback ? compactText(fallback, 180) : '';
 };

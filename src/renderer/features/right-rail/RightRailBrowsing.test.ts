@@ -220,8 +220,10 @@ it('bounds context, mounts fifty at a time, opens a real path and provides reado
   await click(named(list, 'control.rightRail.browse.more'));
   expect(list.querySelectorAll('.right-rail-compact-row')).toHaveLength(57);
   await click(list.querySelectorAll('.right-rail-compact-row')[56]);
-  expect(document.body.textContent).toContain('resource-56');
+  expect(document.body.textContent).not.toContain('resource-56');
   expect(document.body.textContent).toContain('Full resource summary');
+  await click(document.querySelector('[data-testid="right-rail-context-copy-diagnostics"]'));
+  expect(data.copy).toHaveBeenCalledWith('ID: resource-56');
   await act(async () => root.render(createElement(RightRailContext, { task: { ...task, sessionId: 'next' } })));
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

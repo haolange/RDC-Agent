@@ -2,6 +2,7 @@ export interface HandoffSendPayload {
   sessionId: string;
   agentId: string;
   prompt: string;
+  inputSource?: 'host';
   planReference?: import('@shared/types/planReview').PlanReferenceRequest;
 }
 export interface ComposerSendOutcome {

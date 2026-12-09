@@ -66,6 +66,7 @@
 }
 
 .user-menu-settings-button {
+  justify-content: flex-start;
   width: 100%;
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }

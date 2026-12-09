@@ -17,6 +17,7 @@ vi.mock('./DirectTaskTurnLifecycle', () => ({
   listUnfinishedDirectTasks: vi.fn(async () => []),
   listActiveDelegations: vi.fn(async () => []),
   settleUnfinishedDirectTasks: vi.fn(async () => 0),
+  requireDirectTaskSettlement: vi.fn(async () => undefined),
   settleJoinedTurnTaskExecutions: vi.fn(async () => undefined),
 }));
 const gate = vi.hoisted(() => ({
@@ -640,7 +641,7 @@ describe('Agent turn completion boundary', () => {
   );
 
   it('gives the model the signed baseline and the observed mismatch before invalidating completion', async () => {
-    let feedback: string | undefined;
+    let feedback: Awaited<ReturnType<NonNullable<AgentSlotRequest['beforeTerminalResponse']>>>;
     const { run, preparedRuntime } = harness(
       'completion-restore',
       vi.fn(),

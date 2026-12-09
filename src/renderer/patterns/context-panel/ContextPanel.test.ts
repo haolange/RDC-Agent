@@ -269,6 +269,7 @@ it('opens a category from the overview onto its items, and going back returns fo
   );
   expect(names).toEqual(['contextBreakdown.category.tools', 'Run command', 'Read file']);
   expect(page().textContent).not.toContain('artifact_read');
+  expect(page().querySelector('.context-composition-facts')?.textContent).toContain('General');
 
   await press(panel()!.querySelector<HTMLButtonElement>('.ui-reading-sheet-back')!);
 
@@ -327,6 +328,8 @@ it('lists every turn and call by the names a person reads, and a call opens what
   ]);
   await press(turns[0]!.querySelector<HTMLButtonElement>('.usage-turn-head')!);
   const calls = [...turns[0]!.querySelectorAll('.usage-call-table tbody tr')].map((row) => row.textContent);
+  expect(calls[0]).toContain('General');
+  expect(calls[1]).toContain('Analyzer');
   expect(calls[0]).toContain('Run command ×2, Delegate');
   expect(calls[1]).toContain('Read file');
   expect(calls[2]).toContain('usageReport.compacted(50K|9K)');

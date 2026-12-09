@@ -5,6 +5,7 @@ import { useDismissable } from '../../lib/useDismissable';
 import { useDynStyle } from '../../lib/useDynStyle';
 import { ProfileAvatar } from '../../patterns/ProfileAvatar';
 import { Button } from '../../ui/Button';
+import { Icon } from '../../ui/Icon';
 import { usePresence } from '../../ui/usePresence';
 import type { AppSettings } from '@shared/types/settings';
 import './UserMenu.css';
@@ -156,11 +157,12 @@ export const UserMenu: React.FC<UserMenuProps> = ({
 
         <Button
           type="button"
-          variant="primary"
+          variant="ghost"
           className="user-menu-settings-button"
           data-testid="open-settings-entry"
           onClick={onOpenSettings}
         >
+          <Icon name="nav-general" size={16} />
           {t('userMenu.settings')}
         </Button>
       </div>

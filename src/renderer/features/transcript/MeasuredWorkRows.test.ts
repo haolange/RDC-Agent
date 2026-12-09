@@ -26,9 +26,8 @@ it('crosses the 24/25 row boundary without duplicate events or losing user discl
     toolName: 'read_file',
     target: 'file.txt',
     duration: '',
-    argsLines: ['file.txt'],
     previewLines: ['original'],
-    rawLines: ['receipt'],
+    diagnostics: [{ label: 'Receipt', value: 'receipt' }],
   }));
   const render = (count: number) =>
     act(async () =>
@@ -80,9 +79,8 @@ it('follows the scroller when the Working window switches between following and 
     toolName: 'read_file',
     target: 'file.txt',
     duration: '',
-    argsLines: ['file.txt'],
     previewLines: [],
-    rawLines: [],
+    diagnostics: [{ label: 'Args', value: 'file.txt' }],
   }));
   const listening = new Set<EventTarget>();
   // The DOM's own EventTarget (the test realm's global may be Node's).
@@ -164,9 +162,8 @@ it('mounts no rows while Working is folded and the window again when it opens', 
     toolName: 'read_file',
     target: 'file.txt',
     duration: '',
-    argsLines: ['file.txt'],
     previewLines: ['original'],
-    rawLines: ['receipt'],
+    diagnostics: [{ label: 'Receipt', value: 'receipt' }],
   }));
   const render = (folded: boolean) =>
     act(async () =>

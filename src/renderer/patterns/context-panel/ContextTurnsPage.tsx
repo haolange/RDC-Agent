@@ -11,6 +11,7 @@ import {
   type SurfaceActionItem,
 } from '../presentation/presentationSurface';
 import { SurfaceRenderer } from '../presentation/SurfaceRenderer';
+import { useContextAgentName } from './contextPanelHost';
 import { usageReportSurface } from './usageReportSurface';
 import { UsageTurnsBlock, type OpenRequest } from './UsageTurnsBlock';
 import type { UsageReportState } from './useUsageReportData';
@@ -31,6 +32,7 @@ export function ContextTurnsPage({
   onOpenRequest: OpenRequest;
 }) {
   const { t, language } = useI18n();
+  const agentName = useContextAgentName();
   const surface = useMemo<PresentationSurface>(
     () => ({
       sessionId,
@@ -44,7 +46,10 @@ export function ContextTurnsPage({
     [onOpenRequest, sessionId],
   );
   const report = state.status === 'ready' ? state.report : null;
-  const view = useMemo(() => (report ? usageReportSurface(report, t, language) : null), [report, t, language]);
+  const view = useMemo(
+    () => (report ? usageReportSurface(report, t, language, agentName) : null),
+    [report, t, language, agentName],
+  );
   if (state.status === 'loading')
     return (
       <span role="status" aria-label={t('usageReport.loading')}>

@@ -82,6 +82,7 @@ export type WorkProcessRow =
       status: WorkProcessRowStatus;
       text: string;
       detailLines: string[];
+      plainText?: true;
       duration: string;
       compactionProvenance?: import('@shared/types/conversation').ConversationCompactionProvenance;
     }
@@ -101,9 +102,10 @@ export type WorkProcessRow =
       toolName: string;
       target: string;
       duration: string;
-      argsLines: string[];
       previewLines: string[];
-      rawLines: string[];
+      diagnostics?: readonly import('../../patterns/CopyDiagnostics').DiagnosticFact[];
+      /** Delegation journaling retains a full receipt for a completed tool, including a tool-reported failure. */
+      hasDelegatedReceipt?: boolean;
       /**
        * Outcome-first collapsed summary (e.g. `42 files`, `12 matches · 3 files`).
        * When absent, the card falls back to args target / path / command.

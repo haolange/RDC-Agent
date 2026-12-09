@@ -65,6 +65,7 @@ export function createWindowControlsApi(transport: RendererApiTransport): Window
 export function createConversationApi(transport: RendererApiTransport, events: RendererEvents): ConversationApi {
   return {
     sendMessage: (request) => transport.invoke('conversation:sendMessage', request),
+    steerTurn: (request) => transport.invoke('conversation:steerTurn', request),
     rewriteFromMessage: (request) => transport.invoke('conversation:rewriteFromMessage', request),
     cancelActiveTurn: (request) => transport.invoke('conversation:cancelActiveTurn', request),
     answerUserInput: (request) => transport.invoke('conversation:answerUserInput', request),

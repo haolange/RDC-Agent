@@ -4,11 +4,10 @@ import type { PlanReviewContext, PlanReviewProjection } from '@shared/types/plan
 interface PlanReviewState {
   bySession: Record<string, PlanReviewProjection>;
   accept: (projection: PlanReviewProjection) => void;
-  closeApprovedPlan: (sessionId: string) => Promise<void>;
   reset: () => void;
 }
 
-export const usePlanReviewStore = create<PlanReviewState>((set, get) => ({
+export const usePlanReviewStore = create<PlanReviewState>((set) => ({
   bySession: {},
   accept: (projection) =>
     set((state) => {
@@ -16,10 +15,6 @@ export const usePlanReviewStore = create<PlanReviewState>((set, get) => ({
       if (current && current.projectionVersion > projection.projectionVersion) return state;
       return { bySession: { ...state.bySession, [projection.sessionId]: projection } };
     }),
-  closeApprovedPlan: async (sessionId) => {
-    const result = await window.electronAPI.session.closeApprovedPlan(sessionId);
-    get().accept(result.planReview);
-  },
   reset: () => set({ bySession: {} }),
 }));
 

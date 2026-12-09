@@ -29,7 +29,6 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
-  delete (window as { electronAPI?: unknown }).electronAPI;
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
@@ -58,35 +57,14 @@ it('hides another session’s action and disables continuation while the compose
   await act(async () => root.render(createElement(ApprovedPlanHandoff, { sessionId: 'other', disabled: false })));
   expect(document.querySelector('button')).toBeNull();
   await act(async () => root.render(createElement(ApprovedPlanHandoff, { sessionId: 's', disabled: true })));
-  expect(document.querySelector<HTMLButtonElement>('button[data-testid="close-approved-plan"]')).not.toBeNull();
-  const handoffButtons = [...document.querySelectorAll<HTMLButtonElement>('button')].filter(
-    (btn) => btn.dataset.testid !== 'close-approved-plan',
-  );
-  expect(handoffButtons.every((btn) => btn.disabled)).toBe(true);
+  expect(document.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
 });
 
-it('shows active approved plan banner and closes approved plan via IPC', async () => {
-  const closedProjection = { sessionId: 's', projectionVersion: 2, review: null, recoverable: null };
-  const closeApprovedPlan = vi.fn(async () => ({ closed: true, planReview: closedProjection }));
-  Object.assign(window, { electronAPI: { session: { closeApprovedPlan } } });
-  usePlanReviewStore.getState().accept({
-    sessionId: 's',
-    projectionVersion: 1,
-    review: null,
-    recoverable: null,
-    activeApprovedPlan: {
-      planId: 'plan-a',
-      revision: 2,
-      planHash: offer.planHash,
-      planUri: offer.planUri,
-      planTitle: 'Plan A',
-      agent: 'general',
-    },
-  });
+it('clears the Composer row once there is no unsent handoff', async () => {
+  const plan = { sessionId: 's', projectionVersion: 1, review: null, recoverable: null };
+  usePlanReviewStore.getState().accept({ ...plan, approvedHandoff: offer });
   await act(async () => root.render(createElement(ApprovedPlanHandoff, { sessionId: 's', disabled: false })));
-  const closeBtn = document.querySelector<HTMLButtonElement>('[data-testid="close-approved-plan"]')!;
-  expect(closeBtn).not.toBeNull();
-  await act(async () => closeBtn.click());
-  expect(closeApprovedPlan).toHaveBeenCalledWith('s');
-  expect(usePlanReviewStore.getState().bySession.s).toEqual(closedProjection);
+  expect(document.querySelector('.composer-approved-plan')).not.toBeNull();
+  act(() => usePlanReviewStore.getState().accept({ ...plan, projectionVersion: 2 }));
+  expect(document.querySelector('.composer-approved-plan')).toBeNull();
 });

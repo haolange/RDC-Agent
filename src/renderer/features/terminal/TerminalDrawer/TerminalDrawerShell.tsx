@@ -51,6 +51,9 @@ export const TerminalDrawerShell: React.FC<TerminalDrawerShellProps> = ({ vm, to
       className={`runtime-terminal-workspace ${isVisuallyOpen ? 'open' : ''} ${isResizing ? 'resizing' : ''}`}
       data-testid="runtime-terminal"
       aria-hidden={!isOpen}
+      ref={(node) => {
+        node?.toggleAttribute('inert', !isOpen);
+      }}
       {...terminalDynStyle}
     >
       <div

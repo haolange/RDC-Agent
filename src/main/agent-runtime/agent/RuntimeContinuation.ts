@@ -1,6 +1,8 @@
 import { AgentLoopTerminationError } from './LoopProgressGuard';
 import type { StopReason } from '../core/types';
 
+export type RuntimeContinuation = string | { kind: 'user_input' };
+
 /** Stop a repeated terminal response that cannot change the same obligation. */
 export class RuntimeContinuationGuard {
   private previous?: string;
@@ -11,8 +13,8 @@ export class RuntimeContinuationGuard {
     remaining: number;
     turn: number;
     maxTurns: number;
-    check?: () => Promise<string | undefined>;
-  }): Promise<string | undefined> {
+    check?: () => Promise<RuntimeContinuation | undefined>;
+  }): Promise<RuntimeContinuation | undefined> {
     const continuation = input.reason === 'stop' && !input.isDone ? await input.check?.() : undefined;
     if (!continuation) return undefined;
     if (input.remaining === 1)
@@ -21,6 +23,10 @@ export class RuntimeContinuationGuard {
         'Explicit turn limit reached with an incomplete runtime obligation.',
         { turn: input.turn, maxTurns: input.maxTurns },
       );
+    if (typeof continuation !== 'string') {
+      this.reset();
+      return continuation;
+    }
     if (continuation === this.previous)
       throw new AgentLoopTerminationError(
         'AGENT_NO_PROGRESS',

@@ -1146,7 +1146,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
+        "prompt": "Execute the approved Debugger plan as General. Follow its tasks and deliverables. Diagnose causes where it asks for diagnosis. Run reversible experiments where it asks for experiments. Continue within scope through independent review and recovery until $renderdoc-execution 「够了」 holds. For unreadable inputs, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1168,7 +1168,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
+      "sourceHash": "2a89b7cb9c211e61f7f82b6e2c8ff46e23c6d89fa18e0e9ee34e794c18146c82",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1361,7 +1361,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
+        "prompt": "Execute the approved Debugger plan as General. Follow its tasks and deliverables. Diagnose causes where it asks for diagnosis. Run reversible experiments where it asks for experiments. Continue within scope through independent review and recovery until $renderdoc-execution 「够了」 holds. For unreadable inputs, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1383,7 +1383,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
+      "sourceHash": "2a89b7cb9c211e61f7f82b6e2c8ff46e23c6d89fa18e0e9ee34e794c18146c82",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1576,7 +1576,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
+        "prompt": "Execute the approved Debugger plan as General. Follow its tasks and deliverables. Diagnose causes where it asks for diagnosis. Run reversible experiments where it asks for experiments. Continue within scope through independent review and recovery until $renderdoc-execution 「够了」 holds. For unreadable inputs, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1598,7 +1598,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
+      "sourceHash": "2a89b7cb9c211e61f7f82b6e2c8ff46e23c6d89fa18e0e9ee34e794c18146c82",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1791,7 +1791,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
+        "prompt": "Execute the approved Debugger plan as General. Follow its tasks and deliverables. Diagnose causes where it asks for diagnosis. Run reversible experiments where it asks for experiments. Continue within scope through independent review and recovery until $renderdoc-execution 「够了」 holds. For unreadable inputs, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -1813,7 +1813,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
+      "sourceHash": "2a89b7cb9c211e61f7f82b6e2c8ff46e23c6d89fa18e0e9ee34e794c18146c82",
     },
     "profileSkills": [
       "investigation-planning",
@@ -2010,7 +2010,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
         "labelTranslations": {
           "zh-CN": "执行计划",
         },
-        "prompt": "Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.",
+        "prompt": "Execute the approved Debugger plan as General. Follow its tasks and deliverables. Diagnose causes where it asks for diagnosis. Run reversible experiments where it asks for experiments. Continue within scope through independent review and recovery until $renderdoc-execution 「够了」 holds. For unreadable inputs, give the evidence and what would enable more work.",
         "requiredSkillIds": [
           "renderdoc-execution",
           "pixel-forensics",
@@ -2032,7 +2032,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f4e5c7b585dfb15406324125dece589058c8d7347f8544eb41182b6fe0447af5",
+      "sourceHash": "2a89b7cb9c211e61f7f82b6e2c8ff46e23c6d89fa18e0e9ee34e794c18146c82",
     },
     "profileSkills": [
       "investigation-planning",

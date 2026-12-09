@@ -59,7 +59,15 @@
   padding: var(--space-2) 0;
   border-top: var(--transcript-card-border);
 }
+.work-process-image-receipt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
 .work-process-image-name {
+  min-width: 0;
   font-size: var(--type-body-size);
   overflow-wrap: anywhere;
 }

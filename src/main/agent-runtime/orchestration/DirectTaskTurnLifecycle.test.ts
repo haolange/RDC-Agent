@@ -14,8 +14,39 @@ import {
   activeDelegations,
   cancelPendingCreatedTasks,
   listUnfinishedDirectTasks,
+  requireDirectTaskSettlement,
   settleUnfinishedDirectTasks,
 } from './DirectTaskTurnLifecycle';
+
+it('settles an unfinished execution as blocked after accepted user-directed delivery', async () => {
+  const scope = subagentScopeId('sess_parent', 'partial-delivery');
+  const registry = new TaskRegistry(taskStoreForExecutionScope(scope));
+  try {
+    const task = await registry.createTask('Pending verification');
+    const execution = await registry.startExecution(task.id, {
+      mode: 'direct',
+      frozenPlanRef: 'turn:partial:generation:1',
+    });
+    await requireDirectTaskSettlement(
+      { sessionId: scope, turnId: 'partial', generation: 1 },
+      {
+        disposition: 'partial',
+        evidenceRefs: [],
+        userOverride: {
+          userMessageId: 'user-stop',
+          reason: 'User asked to stop.',
+          verifiedUserMessage: 'Deliver what you have.',
+        },
+      },
+    );
+    expect(await registry.getExecution(execution.id)).toMatchObject({
+      status: 'blocked',
+      result: { disposition: 'blocked', summary: 'The user requested delivery of the work as it stands.' },
+    });
+  } finally {
+    releaseScopeTaskStore(scope);
+  }
+});
 
 describe('stopped turn Task cleanup', () => {
   it('cancels only unstarted Tasks created by the stopped turn', async () => {

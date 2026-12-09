@@ -86,6 +86,7 @@ export const PermissionModeSelector: React.FC = () => {
         selected={menu.open}
         data-testid="composer-permission-pill"
         data-mode={mode}
+        aria-label={snapshot ? t(labelKey(shown)) : t('composer.permission.loading')}
         aria-busy={pendingMode !== null}
         aria-haspopup="menu"
         aria-expanded={menu.open}

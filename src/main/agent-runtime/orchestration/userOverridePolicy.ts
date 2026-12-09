@@ -1,5 +1,14 @@
 import { AppError } from '@shared/errors/appError';
+import { conversationTurnIds } from '@shared/conversation/conversationTurnIds';
 import type { ConversationMessage } from '@shared/types/conversation';
+import type { TurnCompletionDeclaration } from './TurnCoordinator';
+
+export function isUserRequestedPartialDelivery(declaration: TurnCompletionDeclaration | null | undefined): boolean {
+  return (
+    !!declaration?.userOverride?.verifiedUserMessage &&
+    (declaration.disposition === 'partial' || declaration.disposition === 'blocked')
+  );
+}
 
 export interface EligibleUserOverrideMessage {
   userMessageId: string;
@@ -32,14 +41,12 @@ function clipExcerpt(text: string, maxChars = 160): string {
   return normalized.length > maxChars ? `${normalized.slice(0, maxChars)}…` : normalized;
 }
 
-function isSyntheticHostUserMessage(message: ConversationMessage): boolean {
-  if (message.role !== 'user') return true;
-  if (message.planReference?.intent === 'execute') return true;
-  if (!message.content.trim()) return true;
-  if (message.id.startsWith('host-') || message.id.startsWith('system-') || message.id.startsWith('auto-')) {
-    return true;
-  }
-  return false;
+export function isHumanUserMessage(message: ConversationMessage): boolean {
+  if (message.role !== 'user' || !message.content.trim() || message.planReference?.intent === 'execute') return false;
+  if (message.inputSource) return message.inputSource === 'person';
+  if (!message.requestId || !message.requestFingerprint) return false;
+  const ids = conversationTurnIds(message.requestId);
+  return message.id === ids.userMessageId && message.turnId === ids.turnId;
 }
 
 /**
@@ -52,24 +59,18 @@ export function listEligibleUserOverrideMessages(input: {
   visibleTurnIds: ReadonlySet<string>;
   approvedAt: number | null | undefined;
 }): EligibleUserOverrideMessage[] {
-  const candidates = [
-    ...input.history.filter((message) => message.turnId !== input.currentUserMessage.turnId),
-    input.currentUserMessage,
-  ];
+  const { approvedAt } = input;
+  if (typeof approvedAt !== 'number' || !Number.isFinite(approvedAt) || approvedAt <= 0) return [];
+  const candidates = [...input.history, input.currentUserMessage];
   const seenIds = new Set<string>();
   const eligible: EligibleUserOverrideMessage[] = [];
   for (const message of candidates) {
     if (seenIds.has(message.id)) continue;
     seenIds.add(message.id);
-    if (isSyntheticHostUserMessage(message)) continue;
-    const inBranch =
-      message.turnId === input.currentUserMessage.turnId ||
-      input.visibleTurnIds.size === 0 ||
-      input.visibleTurnIds.has(message.turnId);
+    if (!isHumanUserMessage(message)) continue;
+    const inBranch = message.turnId === input.currentUserMessage.turnId || input.visibleTurnIds.has(message.turnId);
     if (!inBranch) continue;
-    if (typeof input.approvedAt === 'number' && input.approvedAt > 0 && message.createdAt <= input.approvedAt) {
-      continue;
-    }
+    if (message.createdAt <= approvedAt) continue;
     eligible.push({
       userMessageId: message.id,
       excerpt: clipExcerpt(message.content),

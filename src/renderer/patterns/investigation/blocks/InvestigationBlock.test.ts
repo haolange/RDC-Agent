@@ -91,7 +91,9 @@ const view: VisualReportView = {
 };
 
 it('draws the tree: an investigation component in its frame, the other tab only once the reader switches to it', () => {
-  act(() => root.render(createElement(VisualReportPage, { sessionId: 'session-1', view })));
+  act(() =>
+    root.render(createElement(VisualReportPage, { sessionId: 'session-1', view, readerTitle: 'Investigation' })),
+  );
   const frame = container.querySelector('[data-block-path="components/graph"]');
   expect(frame?.querySelectorAll('path.pass-graph-edge.is-inferred').length).toBe(1);
   const shadow = frame?.querySelector<SVGGElement>('[aria-label="Shadow"]');

@@ -158,7 +158,8 @@ export function useComposer(options: {
     () => ({
       busy: isComposerBusy,
       missionProfile,
-      send: (sessionId, prompt) => sendHandoffPrompt({ sessionId, agentId: selectedAgentId, prompt }),
+      send: (sessionId, prompt) =>
+        sendHandoffPrompt({ sessionId, agentId: selectedAgentId, prompt, inputSource: 'host' }),
     }),
     [isComposerBusy, missionProfile, selectedAgentId, sendHandoffPrompt],
   );

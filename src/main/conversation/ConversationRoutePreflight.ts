@@ -99,6 +99,7 @@ export interface ActiveConversationTurn {
   stop: (cause: TurnStopCause) => void;
   /** Resolves only after completeProfileTurn has fully exited its terminal cleanup. */
   stopped: Promise<void>;
+  steer: (content: string) => void;
 }
 
 function throwUnavailableConversationAgent(agentId: string, projectRootPath?: string | null): never {
@@ -168,6 +169,7 @@ export function createConversationMessage(
     id: string;
     requestId?: string;
     requestFingerprint?: string;
+    inputSource?: ConversationMessage['inputSource'];
     turnId: string;
     sessionId?: string | null;
     projectId?: string | null;
@@ -196,6 +198,7 @@ export function createConversationMessage(
     runId: options.runId ?? null,
     profileId: options.profileId ?? options.agentId,
     role,
+    ...(options.inputSource ? { inputSource: options.inputSource } : {}),
     agentId: options.agentId,
     content,
     status: options.status ?? (role === 'assistant' ? 'draft' : 'complete'),

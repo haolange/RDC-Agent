@@ -4,7 +4,7 @@ import type { WorkProcessPresentation, WorkProcessRow } from './workProcessTypes
 export interface WorkProcessContentProps {
   presentation: WorkProcessPresentation;
   sessionId?: string | null;
-  renderToolDetail?: (row: Extract<WorkProcessRow, { type: 'tool' }>) => ReactNode;
+  renderToolDiagnostics?: (row: Extract<WorkProcessRow, { type: 'tool' }>) => ReactNode;
   disclosureScope?: string;
   density?: 'normal' | 'compact';
   /** The enclosing disclosure already supplies the leading content inset. */

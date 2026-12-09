@@ -7,16 +7,17 @@ import { useChatSurface, type ChatSurfaceState } from './useChatSurface';
 import type { ChatSurfaceReadResult } from '@shared/types/investigationVisualReport';
 import type { SessionTracePresentation } from '@shared/types/trace';
 
-const readySurface: ChatSurfaceReadResult = {
+const surface = (markdown: string): ChatSurfaceReadResult => ({
   ok: true,
   surface: {
-    id: 'surf-1',
-    title: 'Surface',
-    blocks: [{ id: 'blk-1', kind: 'prose', markdown: 'Verified' }],
-  } as unknown as Extract<ChatSurfaceReadResult, { ok: true }>['surface'],
-};
+    kind: 'chat',
+    root: 'text',
+    nodes: { text: { type: 'text', markdown, values: {} } },
+  },
+});
+const readySurface = surface('Verified');
 
-const presentation = (sessionId: string, contentHash = 'hash-1'): SessionTracePresentation =>
+const presentation = (sessionId: string, graph = 'graph-first'): SessionTracePresentation =>
   ({
     projectId: 'proj-1',
     sessionId,
@@ -27,7 +28,7 @@ const presentation = (sessionId: string, contentHash = 'hash-1'): SessionTracePr
         rows: [
           {
             artifactId: 'art-1',
-            contentHash,
+            contentHash: 'hash-1',
             title: 'Record',
             kind: 'observation',
             createdAt: '2026-01-01T00:00:00.000Z',
@@ -35,6 +36,7 @@ const presentation = (sessionId: string, contentHash = 'hash-1'): SessionTracePr
         ],
         totalCount: 1,
         storeDegraded: false,
+        surfaceRevisions: { graph, visualByReportVersion: {} },
       },
       outputs: { current: [], previous: [] },
       context: {
@@ -69,7 +71,7 @@ describe('useChatSurface', () => {
     vi.unstubAllGlobals();
   });
 
-  it('waits for an active session initial trace load before reading so opening a long session fetches once', async () => {
+  it('reads by its link immediately, then refreshes when the first graph revision is known', async () => {
     const readSurface = vi.fn().mockResolvedValue(readySurface);
     Object.assign(window, { electronAPI: { investigation: { readSurface } } });
     const seen: ChatSurfaceState[] = [];
@@ -86,14 +88,14 @@ describe('useChatSurface', () => {
     root = createRoot(host);
     await act(async () => root!.render(createElement(Probe)));
 
-    expect(readSurface).not.toHaveBeenCalled();
-    expect(seen.at(-1)?.status).toBe('loading');
+    expect(readSurface).toHaveBeenCalledTimes(1);
+    expect(seen.at(-1)?.status).toBe('ready');
 
     await act(async () => {
       useWorkflowStore.getState().setSessionTracePresentation('sess-wait', presentation('sess-wait'));
     });
 
-    expect(readSurface).toHaveBeenCalledTimes(1);
+    expect(readSurface).toHaveBeenCalledTimes(2);
     expect(seen.at(-1)?.status).toBe('ready');
   });
 
@@ -125,5 +127,39 @@ describe('useChatSurface', () => {
     });
     expect(host.querySelector('[data-slot="1"]')?.textContent).toBe('ready');
     expect(host.querySelector('[data-slot="2"]')?.textContent).toBe('ready');
+  });
+
+  it('reads a changed graph while the rail rows are unchanged and keeps the newer response across remounts', async () => {
+    const sessionId = 'sess-late-surface';
+    let resolveOld!: (value: ChatSurfaceReadResult) => void;
+    const readSurface = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<ChatSurfaceReadResult>((resolve) => (resolveOld = resolve)))
+      .mockResolvedValue(surface('Current'));
+    Object.assign(window, { electronAPI: { investigation: { readSurface } } });
+    useWorkflowStore.getState().activateSession(sessionId);
+    useWorkflowStore.getState().setSessionTracePresentation(sessionId, presentation(sessionId));
+
+    function Probe() {
+      const state = useChatSurface(sessionId, 'session://surface/late-1');
+      const text = state.status === 'ready' ? state.surface.nodes.text : undefined;
+      return createElement('span', null, text?.type === 'text' ? text.markdown : state.status);
+    }
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => root!.render(createElement(Probe)));
+    expect(host.textContent).toBe('loading');
+
+    await act(async () => {
+      useWorkflowStore.getState().setSessionTracePresentation(sessionId, presentation(sessionId, 'graph-second'));
+    });
+    expect(host.textContent).toBe('Current');
+
+    await act(async () => resolveOld(surface('Stale')));
+    await act(async () => root!.render(createElement(Probe, { key: 'new-mount' })));
+    expect(host.textContent).toBe('Current');
+    expect(readSurface).toHaveBeenCalledTimes(2);
   });
 });

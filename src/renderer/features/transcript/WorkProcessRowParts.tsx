@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../i18n';
+import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
 import { Button } from '../../ui/Button';
 import { ActiveSignalText } from '../../ui/ActiveSignalText';
 import { Icon } from '../../ui/Icon';
@@ -7,7 +8,7 @@ import { PlainButton } from '../../ui/PlainButton';
 import { WorkCardHeader } from './WorkCardHeader';
 import { getRowStatusLabel } from './workProcessStatus';
 import { WorkProcessRailIcon } from './WorkProcessRailIcon';
-import { CardBody, FamilyDetail, RawPanel, ToolApprovalCallout, type ToolRowModel } from './WorkProcessToolCardParts';
+import { CardBody, FamilyDetail, ToolApprovalCallout, type ToolRowModel } from './WorkProcessToolCardParts';
 import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { usePlanReader } from './PlanReaderHost';
 import { isTrackActivity } from './workProcessTrack';
@@ -35,13 +36,26 @@ const PlanReadAction: React.FC<{ plan: NonNullable<ToolRowModel['planReview']> }
   );
 };
 
+function hasToolDetails(row: ToolRowModel): boolean {
+  return (
+    row.previewLines.length > 0 ||
+    Boolean(row.hookDiagnostics?.length) ||
+    Boolean(row.commandText) ||
+    Boolean(row.pathChip) ||
+    Boolean(row.chips?.length) ||
+    Boolean(row.imagePreviews?.length) ||
+    Boolean(row.webPages?.length) ||
+    (row.family === 'file' && Boolean(row.target))
+  );
+}
+
 export const ToolRow: React.FC<{
   row: ToolRowModel;
-  extraDetail?: React.ReactNode;
+  diagnosticsAction?: React.ReactNode;
   density?: 'normal' | 'compact';
   /** A member of a read group: the group already shows its pill, so the card is its header and details only. */
   grouped?: boolean;
-}> = ({ row, extraDetail, density = 'normal', grouped = false }) => {
+}> = ({ row, diagnosticsAction, density = 'normal', grouped = false }) => {
   const { t } = useI18n();
   // A plan row's verb already names its review state; only a real failure adds a status.
   const statusLabel =
@@ -50,17 +64,14 @@ export const ToolRow: React.FC<{
     (row.planReview && row.status !== 'error')
       ? ''
       : getRowStatusLabel(row.status, t);
-  const hasDetail =
-    row.previewLines.length > 0 ||
-    Boolean(row.hookDiagnostics?.length) ||
-    Boolean(row.commandText) ||
-    Boolean(row.pathChip) ||
-    Boolean(row.chips?.length) ||
-    Boolean(row.imagePreviews?.length) ||
-    Boolean(row.webPages?.length) ||
-    (row.family === 'file' && Boolean(row.target || row.pathChip));
-  const hasRaw = row.argsLines.length > 0 || row.rawLines.length > 0;
-  const canExpand = hasDetail || hasRaw || Boolean(extraDetail) || Boolean(row.planReview) || Boolean(row.approval);
+  const progress = useRdcProgressSlots(row.id, row.status === 'running');
+  const diagnostics = progress.facts ? [...(row.diagnostics ?? []), ...progress.facts] : row.diagnostics;
+  const canExpand =
+    hasToolDetails(row) ||
+    Boolean(diagnostics) ||
+    Boolean(diagnosticsAction) ||
+    Boolean(row.planReview) ||
+    Boolean(row.approval);
   const hasApproval = Boolean(row.approval);
   const diagnosticCaption = row.diagnosticCaption?.trim() || '';
   const hasDiagnostic = row.status === 'error' && Boolean(diagnosticCaption);
@@ -68,9 +79,8 @@ export const ToolRow: React.FC<{
     row.hookDiagnostics?.find((diagnostic) => diagnostic.severity === 'error') ??
     row.hookDiagnostics?.find((diagnostic) => diagnostic.severity === 'warning');
   // Collapsed by default — including while running — so live CoT stays quiet;
-  // users expand individual cards when they want detail / Raw.
+  // users expand individual cards for detail and diagnostic actions.
   const [expanded, toggleDisclosure] = useScopedWorkDisclosure(`tool-${row.id}`, false);
-  const progress = useRdcProgressSlots(row.id, row.status === 'running');
   const verbLabel = toolHeadline(row, t);
   const approvalAttention =
     row.approval && row.approval.status !== 'approved'
@@ -162,13 +172,11 @@ export const ToolRow: React.FC<{
           {expanded ? (
             <div className="work-process-tool-card-expand">
               {hasApproval ? <ToolApprovalCallout approval={row.approval!} /> : null}
-              {progress.diagnostics}
               {row.planReview ? <PlanReadAction plan={row.planReview} /> : null}
               <FamilyDetail row={row} />
-              <RawPanel row={row} />
               {row.hookDiagnostics?.length ? (
                 <div className="work-process-tool-hook-details" aria-label={t('chat.workProcessHookDiagnostics')}>
-                  <span className="work-process-tool-card-raw-label">{t('chat.workProcessHookDiagnostics')}</span>
+                  <span className="work-process-tool-detail-heading">{t('chat.workProcessHookDiagnostics')}</span>
                   <ul>
                     {row.hookDiagnostics.map((diagnostic) => (
                       <li key={diagnostic.id} className={`severity-${diagnostic.severity}`}>
@@ -178,7 +186,10 @@ export const ToolRow: React.FC<{
                   </ul>
                 </div>
               ) : null}
-              {extraDetail}
+              {diagnosticsAction ??
+                (diagnostics ? (
+                  <CopyDiagnosticsButton facts={diagnostics} testId="work-process-tool-diagnostics" />
+                ) : null)}
             </div>
           ) : null}
         </div>

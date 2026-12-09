@@ -4,15 +4,17 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { localizedTranslator } from '../../i18n/messages';
+import { ClipboardContext } from '../../lib/clipboard';
 import { WorkCardHeader } from './WorkCardHeader';
 import { WorkDisclosure } from './WorkDisclosure';
 import { DelegationTaskDocument } from './DelegationTaskDocument';
-import { CardBody, FamilyDetail, RawPanel, type ToolRowModel } from './WorkProcessToolCardParts';
+import { CardBody, FamilyDetail, type ToolRowModel } from './WorkProcessToolCardParts';
 import { ToolRow } from './WorkProcessRowParts';
 import { DiagnosticRow } from './WorkProcessRows';
 import { ScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { WorkProcessContent } from './WorkProcessContent';
 import { buildWorkProcessPresentation } from './workProcessTracePresentation';
+import { createToolRowForPresentation } from './workProcessToolRows';
 
 const t = localizedTranslator('zh-CN');
 
@@ -36,8 +38,6 @@ it('keeps skill identity in the compact body and exposes its copyable path only 
     toolName: 'skill_read',
     target: 'rdc-tool-shell',
     duration: '',
-    argsLines: [],
-    rawLines: [],
     chips: ['rdc-tool-shell'],
     pathChip: '/skills/rdc-tool-shell/SKILL.md',
     previewLines: ['Read the tool manual.'],
@@ -71,9 +71,7 @@ it.each(['approved', 'pending', 'rejected', 'cancelled'] as const)(
       toolName: 'shell.command',
       target: '',
       duration: '',
-      argsLines: [],
       previewLines: [],
-      rawLines: [],
       approval: { status, verb: `Decision ${status}`, message: 'Original decision reason', metaLines: ['Risk low'] },
     };
     try {
@@ -255,7 +253,7 @@ it('keeps original fields reachable while hiding secondary groups initially and 
   ).toHaveLength(2);
 });
 
-it('shows exact duplicate summary/output only once without dropping distinct output or raw receipts', () => {
+it('shows exact duplicate summary/output only once and keeps distinct output', () => {
   const row: ToolRowModel = {
     type: 'tool',
     id: 'complete',
@@ -268,9 +266,7 @@ it('shows exact duplicate summary/output only once without dropping distinct out
     toolName: 'turn_complete',
     target: '',
     duration: '25ms',
-    argsLines: [],
     previewLines: ['Completion recorded.'],
-    rawLines: ['Completion recorded.'],
     bodyText: 'Completion recorded.',
     bodyLines: ['Completion recorded.'],
   };
@@ -280,8 +276,6 @@ it('shows exact duplicate summary/output only once without dropping distinct out
   expect(render(row)).toBe('Completion recorded.');
   expect(render({ ...row, bodyLines: ['Completion recorded.', 'Warning retained.'] })).toContain('Warning retained.');
   expect(render({ ...row, bodyLines: ['Completion recorded!'] })).toContain('Completion recorded!');
-  expect(renderToStaticMarkup(createElement(RawPanel, { row }))).toContain('Completion recorded.');
-  expect(row.rawLines).toEqual(['Completion recorded.']);
 });
 
 it('uses one semantic tool card for normal, compact and background wait densities', () => {
@@ -297,9 +291,8 @@ it('uses one semantic tool card for normal, compact and background wait densitie
     toolName: 'background_wait',
     target: '',
     duration: '5s',
-    argsLines: ['executionId: e1'],
     previewLines: [],
-    rawLines: ['completed'],
+    diagnostics: [{ label: 'Args', value: 'executionId: e1' }],
     bodyText: 'completed',
     bodyLines: [],
   };
@@ -415,7 +408,7 @@ it('keeps one event sequence and wording across process densities without invent
               toolName: 'turn_complete',
               status: 'complete',
               argsPreview: '{}',
-              resultPreview: 'Turn completion recorded: completed.',
+              resultPreview: JSON.stringify({ details: { disposition: 'completed', summary: 'The result is ready.' } }),
               displayOrder: 4,
               startedAt: now + 220,
               completedAt: now + 245,
@@ -500,11 +493,17 @@ it('keeps an unlinked historical Hook in its event slot with its original messag
   }
 });
 
-it('opens the same detail and raw receipt components at both densities', async () => {
+it('shows the same human details at both densities and copies the entire retained receipt', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
+  const copy = vi.fn(async () => true);
+  const receipt = JSON.stringify(
+    { trace_id: 'trace-raw', receipt: Array.from({ length: 45 }, (_, index) => index) },
+    null,
+    2,
+  );
   const row: ToolRowModel = {
     type: 'tool',
     id: 'same-record',
@@ -517,21 +516,30 @@ it('opens the same detail and raw receipt components at both densities', async (
     toolName: 'read_file',
     target: 'README.md',
     duration: '20ms',
-    argsLines: ['path: README.md'],
     previewLines: ['ENOENT'],
-    rawLines: ['file missing'],
+    diagnostics: [
+      { label: 'Args', value: '{"path":"README.md"}' },
+      { label: 'Receipt', value: receipt },
+    ],
     bodyText: 'README.md',
     diagnosticCaption: 'Read failed',
   };
   const read = async (density: 'normal' | 'compact', scope: string) => {
     await act(async () =>
-      root.render(createElement(ScopedWorkDisclosure, { scope, children: createElement(ToolRow, { row, density }) })),
+      root.render(
+        createElement(ClipboardContext.Provider, {
+          value: copy,
+          children: createElement(ScopedWorkDisclosure, { scope, children: createElement(ToolRow, { row, density }) }),
+        }),
+      ),
     );
     await act(async () => host.querySelector<HTMLButtonElement>('.work-card-trigger')!.click());
     const card = host.querySelector('.work-process-tool-card')!;
+    const diagnostics = card.querySelector<HTMLButtonElement>('[aria-label="app.copyDiagnostics"]');
+    expect(diagnostics).not.toBeNull();
+    await act(async () => diagnostics!.click());
     return {
       detail: card.querySelector('.work-process-tool-card-expand')?.textContent,
-      raw: card.querySelector('.work-process-tool-card-raw')?.textContent,
       diagnostic: card.querySelector('.work-process-tool-diagnostic')?.textContent,
       buttonCount: card.querySelectorAll('.work-card-trigger').length,
     };
@@ -540,8 +548,65 @@ it('opens the same detail and raw receipt components at both densities', async (
     const normal = await read('normal', 'normal-record');
     const compact = await read('compact', 'compact-record');
     expect(normal).toEqual(compact);
-    expect(normal.raw).toContain('file missing');
+    expect(normal.detail).toContain('README.md');
+    expect(normal.detail).not.toContain('trace-raw');
+    expect(copy).toHaveBeenCalledTimes(2);
+    expect(copy).toHaveBeenLastCalledWith(`Args: {"path":"README.md"}\nReceipt: ${receipt}`);
     expect(normal.buttonCount).toBe(1);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('shows the reason for a failed tool with clipped arguments and copies those arguments as diagnostics', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const copy = vi.fn(async () => true);
+  const argsPreview = JSON.stringify({
+    taskId: 'task_internal',
+    status: 'completed',
+    result: { summary: 'Long proposed result. '.repeat(100) },
+  }).slice(0, 600);
+  const error = 'TOOL_SCHEMA_VIOLATION: [task_update] args.result.summary: A verified result is required.';
+  const row = createToolRowForPresentation(
+    {
+      id: 'task-failed',
+      toolName: 'task_update',
+      status: 'error',
+      argsPreview,
+      error,
+      startedAt: 1,
+      completedAt: 2,
+    },
+    t,
+  );
+  try {
+    if (row.type !== 'tool') throw new Error('Expected a tool row');
+    expect(row.target).toBe('');
+    await act(async () =>
+      root.render(
+        createElement(ClipboardContext.Provider, {
+          value: copy,
+          children: createElement(ScopedWorkDisclosure, { scope: row.id, children: createElement(ToolRow, { row }) }),
+        }),
+      ),
+    );
+    await act(async () => host.querySelector<HTMLButtonElement>('.work-card-trigger')!.click());
+    expect(host.querySelector('[data-testid="work-process-tool-diagnostic"]')?.textContent).toContain(
+      'A verified result is required.',
+    );
+    expect(host.textContent).not.toContain('task_internal');
+    expect(host.querySelector('[data-tooltip*="task_internal"]')).toBeNull();
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[data-testid="work-process-tool-diagnostics"]')!.click(),
+    );
+    expect(copy).toHaveBeenCalledWith(
+      `${t('chat.workProcessArgs')}: ${argsPreview}\n${t('chat.workProcessRawResult')}: ${error}`,
+    );
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -566,9 +631,7 @@ it('keeps completed Hooks in tool detail and shows Hook warnings without changin
     toolName: 'shell.command',
     target: '',
     duration: '30ms',
-    argsLines: [],
     previewLines: [],
-    rawLines: [],
     hookDiagnostics: [
       { id: 'hook-ok', code: 'hook.completed', severity: 'info', message: 'Hook audit: completed', timestamp: 1 },
       { id: 'hook-warn', code: 'hook.failed', severity: 'warning', message: 'Hook inspect: failed', timestamp: 2 },

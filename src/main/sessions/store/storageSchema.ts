@@ -199,6 +199,7 @@ const ConversationMessageEnvelopeSchema = z
     sessionId: z.string().nullable(),
     projectId: z.string().nullable(),
     role: z.enum(['user', 'assistant', 'system']),
+    inputSource: z.enum(['person', 'host']).optional(),
     content: z.string(),
     status: z.enum(['draft', 'streaming', 'complete', 'error', 'stopped']).optional(),
     createdAt: z.number(),

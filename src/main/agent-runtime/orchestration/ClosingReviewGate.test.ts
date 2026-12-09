@@ -4,7 +4,7 @@ const work = vi.hoisted(() => ({ key: 'state-1' }));
 vi.mock('./ClosingReviewMaterials', () => ({
   closingReviewSources: {},
   readClosingAgreement: () => ({ content: 'agreement', planMarkdown: '', refs: new Set<string>() }),
-  readClosingWorkIndex: async () => ({}),
+  readClosingWorkIndex: async () => ({ userMessages: [] }),
   closingWorkKey: (_index: unknown, target: string | { disposition: string }) =>
     `${typeof target === 'string' ? target : target.disposition}:${work.key}`,
   buildClosingReviewMaterials: () => ({ content: '{}', refs: new Set<string>() }),
@@ -44,9 +44,10 @@ const gap = (id: string, extra: Partial<CompletionGap> = {}): CompletionGap => (
 
 function gateWith(
   runReview: ClosingReviewRunner,
-  options: { requestsLeft?: number | null; current?: () => boolean } = {},
+  options: { requestsLeft?: number | null; current?: () => boolean; userMessages?: () => readonly string[] } = {},
 ) {
   const subject = {
+    userMessages: options.userMessages ?? (() => []),
     budget: () => ({
       providerRequestsLeft: options.requestsLeft ?? null,
       providerRequestLimit: null,
@@ -57,11 +58,12 @@ function gateWith(
   } as unknown as ClosingReviewSubject;
   return createClosingReviewGate({
     subject,
-    route: {
-      status: 'ready',
-      requestPlan: { contextBudgetTokens: 200_000, contextWindowTokens: 200_000 },
-      reasoning: {},
-    } as never,
+    loadRoute: async () =>
+      ({
+        status: 'ready',
+        requestPlan: { contextBudgetTokens: 200_000, contextWindowTokens: 200_000 },
+        reasoning: {},
+      }) as never,
     runReview,
     isCurrent: options.current ?? (() => true),
     assertExecutionCurrent: () => undefined,
@@ -70,6 +72,21 @@ function gateWith(
 const signal = () => new AbortController().signal;
 
 describe('closing review gate', () => {
+  it('reevaluates a paused declaration when an interjection supplies a new user decision', () => {
+    const original = 'Investigate the issue.';
+    const stop = 'Stop and deliver the draft.';
+    let userMessages = [original];
+    const gate = gateWith(vi.fn(), { userMessages: () => userMessages });
+    gate.noteRefusedDeclaration([gap('report')]);
+    gate.noteRefusedDeclaration([gap('report')]);
+    expect(gate.noteRefusedDeclaration([gap('report')])).toBe(true);
+    const override = { userMessageId: 'input', reason: 'User requested partial delivery.', verifiedUserMessage: stop };
+    expect(gate.noteDeclaration(override)).toBe(true);
+    userMessages = [...userMessages, stop];
+    expect(gate.noteDeclaration(override)).toBe(false);
+    expect(gate.pausedForUser).toBe(false);
+  });
+
   it('keeps a rejection for the same declaration and work, and asks again once the work changes', async () => {
     work.key = 'state-1';
     const runReview = vi.fn<ClosingReviewRunner>().mockResolvedValueOnce(REJECT).mockResolvedValueOnce(ACCEPT);
@@ -214,6 +231,7 @@ describe('closing review gate', () => {
     const runReview = vi.fn<ClosingReviewRunner>().mockResolvedValue(ACCEPT);
     const gate = createClosingReviewGate({
       subject: {
+        userMessages: () => [],
         previewCompletedGaps,
         budget: () => ({
           providerRequestsLeft: null,
@@ -223,11 +241,12 @@ describe('closing review gate', () => {
           wallMsLeft: null,
         }),
       } as unknown as ClosingReviewSubject,
-      route: {
-        status: 'ready',
-        requestPlan: { contextBudgetTokens: 200_000, contextWindowTokens: 200_000 },
-        reasoning: {},
-      } as never,
+      loadRoute: async () =>
+        ({
+          status: 'ready',
+          requestPlan: { contextBudgetTokens: 200_000, contextWindowTokens: 200_000 },
+          reasoning: {},
+        }) as never,
       runReview,
       isCurrent: () => true,
       assertExecutionCurrent: () => undefined,

@@ -2,6 +2,8 @@ import { TASK_STATUS_REASONS } from '@shared/constants/taskStatusReasons';
 import { AppError } from '@shared/errors/appError';
 import { TaskRegistry, taskStoreForExecutionScope, getDelegatedTaskScope, type TaskExecutionRecord } from '../tasks';
 import { processSupervisor } from '../../runtime/ProcessSupervisor';
+import { isUserRequestedPartialDelivery } from './userOverridePolicy';
+import type { TurnCompletionDeclaration } from './TurnCoordinator';
 
 const TERMINAL = new Set(['completed', 'partial', 'blocked', 'failed', 'cancelled', 'interrupted']);
 
@@ -61,6 +63,7 @@ export async function settleUnfinishedDirectTasks(input: {
   turnId: string;
   generation: number;
   stopped: boolean;
+  blockedReason?: string;
 }): Promise<number> {
   if (!input.sessionId) return 0;
   const delegatedScope = getDelegatedTaskScope(input.sessionId);
@@ -76,12 +79,31 @@ export async function settleUnfinishedDirectTasks(input: {
         ? { disposition: 'cancelled', summary: TASK_STATUS_REASONS.parentTurnStopped, outputs: {} }
         : {
             disposition: 'blocked',
-            summary: 'Parent turn ended without settling this direct Task execution.',
+            summary: input.blockedReason ?? 'Parent turn ended without settling this direct Task execution.',
             outputs: {},
           },
     });
   }
   return unfinished.length;
+}
+
+/** Settle the work the user chose to leave open after the closing decision takes effect. */
+export async function requireDirectTaskSettlement(
+  owner: Parameters<typeof listUnfinishedDirectTasks>[0],
+  reviewedDeclaration: TurnCompletionDeclaration | null,
+): Promise<void> {
+  const requestedDelivery = isUserRequestedPartialDelivery(reviewedDeclaration);
+  const unsettled = await settleUnfinishedDirectTasks({
+    ...owner,
+    stopped: false,
+    blockedReason: requestedDelivery ? 'The user requested delivery of the work as it stands.' : undefined,
+  });
+  if (unsettled && !requestedDelivery) {
+    throw new AppError(
+      'TASK_COMPLETION_DENIED',
+      'Direct Task executions must be settled before the parent turn completes.',
+    );
+  }
 }
 
 /** A stopped turn cannot leave its unstarted logical Tasks actionable in a rewrite. */

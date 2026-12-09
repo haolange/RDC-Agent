@@ -5,7 +5,7 @@ import type { SettingsSection } from './types';
 const titles: Record<string, string> = {
   'settings.general': 'General',
   'userMenu.language': 'Language',
-  'settings.personalization': 'Personalization',
+  'settings.globalInstructions': 'Global instructions',
   'settings.appearance': 'Appearance',
   'userMenu.fontScale': 'Font scale',
   'settings.models': 'Models',

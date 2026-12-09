@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { AGENT_MODE_MAP } from '@shared/constants/agents';
+import { useAppSettingsStore } from '../../stores/appSettingsStore';
 
 /** Opens the context panel of one session straight on its turn-by-turn page. */
 export interface ContextPanelOpener {
@@ -27,6 +29,15 @@ function useHost(): ContextPanelHost {
 /** A tool's name in the interface language; wire ids never reach the panel. */
 export function useToolLabel(): (toolName: string) => string {
   return useHost().toolLabel;
+}
+
+/** Use a configured or built-in display name for the Agent recorded on a request. */
+export function useContextAgentName(): (id: string | null) => string | undefined {
+  const definitions = useAppSettingsStore((state) => state.settings.agents.definitions);
+  return useCallback(
+    (id) => (id ? (definitions.find((agent) => agent.id === id)?.name ?? AGENT_MODE_MAP[id]?.label) : undefined),
+    [definitions],
+  );
 }
 
 /**

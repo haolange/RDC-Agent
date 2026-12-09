@@ -96,7 +96,12 @@ function kpiNodes(report: UsageReport, t: Translator, language: AppLanguage): Re
  * agents that spent them, and a way to ask the agent what to change. The same renderer draws it as draws an answer's
  * interface or a Canvas report.
  */
-export function usageReportSurface(report: UsageReport, t: Translator, language: AppLanguage): UsageReportView {
+export function usageReportSurface(
+  report: UsageReport,
+  t: Translator,
+  language: AppLanguage,
+  agentName: (id: string) => string | undefined,
+): UsageReportView {
   const kpis = kpiNodes(report, t, language);
   const kpiIds = Object.keys(kpis);
   const withCost = report.agents.some((row) => row.cost !== undefined);
@@ -120,7 +125,7 @@ export function usageReportSurface(report: UsageReport, t: Translator, language:
             ...(withCost ? [{ key: 'cost', label: t('usageReport.column.cost'), format: 'usd' as const }] : []),
           ],
           rows: report.agents.map((row) => [
-            row.agentId,
+            agentName(row.agentId) ?? '—',
             row.calls,
             row.inputTokens,
             row.outputTokens,

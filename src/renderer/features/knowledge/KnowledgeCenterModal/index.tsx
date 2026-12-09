@@ -217,6 +217,7 @@ export const KnowledgeCenterModal: React.FC<KnowledgeCenterModalProps> = ({ open
           <ListColumn
             state={state}
             inbox={candidates.inbox}
+            candidateHasSession={candidates.hasSession}
             inboxError={candidates.error}
             onImport={importer.openPanel}
             onRebuildIndex={() => setRebuildOpen(true)}

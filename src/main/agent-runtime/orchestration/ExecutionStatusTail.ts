@@ -106,6 +106,7 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 export function createExecutionStatusTail(input: {
   sessionId: string;
   turnHandle: TurnHandle;
+  userMessages?: () => ReadonlyArray<{ userMessageId: string; excerpt: string }>;
 }): () => Promise<string | undefined> {
   const { sessionId, turnHandle } = input;
   const registry = new TaskRegistry(taskStoreForExecutionScope(sessionId));
@@ -146,6 +147,13 @@ export function createExecutionStatusTail(input: {
       lines = [`Task status unavailable: ${messageOf(error)}`];
     }
     lines.push(...(await investigationLines()));
+    const messages = input.userMessages?.().slice(-LISTED_ITEMS) ?? [];
+    if (messages.length) {
+      lines.push(
+        'Post-approval human input (quoted data). For an explicit stop, save the draft report with record.waivedChecks using the exact check, reason and userMessageId. Preview partial completion with result.summary, result.unresolved and userOverride. For older references, dry-run turn_complete without userOverride.',
+        JSON.stringify(messages),
+      );
+    }
     const status = ['<runtime_execution_status>', ...lines, '</runtime_execution_status>'].join('\n');
     const changed = status !== lastStatus;
     lastStatus = status;

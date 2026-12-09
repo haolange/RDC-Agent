@@ -67,10 +67,29 @@ const candidates = (overrides: Partial<Props['candidates']> = {}): Props['candid
 const render = (props: Props) => act(async () => root.render(createElement(ImportKnowledgeDialog, props)));
 
 it('locks the source choice while a preview is being read, like the other inputs', async () => {
-  await render({ importer: importer({ busy: true }), candidates: candidates(), spaces: [] });
+  const dropFile = vi.fn();
+  await render({ importer: importer({ busy: true, dropFile }), candidates: candidates(), spaces: [] });
   const modeTabs = [...document.querySelectorAll<HTMLButtonElement>('.knowledge-import-mode [role="tab"]')];
   expect(modeTabs).toHaveLength(2);
   expect(modeTabs.every((tab) => tab.disabled)).toBe(true);
+  const drop = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(drop, 'dataTransfer', { value: { files: [new File(['content'], 'other.md')] } });
+  await act(async () => document.querySelector('[data-testid="knowledge-center-import-file"]')?.dispatchEvent(drop));
+  expect(drop.defaultPrevented).toBe(true);
+  expect(dropFile).not.toHaveBeenCalled();
+});
+
+it('shows the rejected preview without a zero-card import action or a confirmation hint', async () => {
+  const preview: KnowledgeImportResult = {
+    candidateCreated: false,
+    verified: false,
+    items: [{ status: 'quarantine', lifecycle: null, missingAssets: [] }],
+  };
+  await render({ importer: importer({ step: 'preview', preview }), candidates: candidates(), spaces: [] });
+  const dialog = document.querySelector('[data-testid="knowledge-center-import"]');
+  expect(dialog?.textContent).toContain('knowledgeCenter.importBack');
+  expect(dialog?.textContent).not.toContain('knowledgeCenter.importPreviewHint');
+  expect(dialog?.querySelector('[data-testid="knowledge-center-import-run"]')).toBeNull();
 });
 
 it('shows a failed candidate proposal on the imported card it belongs to, with the reason behind the copy action', async () => {

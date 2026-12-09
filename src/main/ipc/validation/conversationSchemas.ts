@@ -134,6 +134,7 @@ export const ConversationSendRequestSchema = z
       .optional(),
     // The turn's ids derive from it (conversationTurnIds), so it keeps to the id grammar and leaves room for their prefix.
     requestId: ipcId(120, 'requestId'),
+    inputSource: z.literal('host').optional(),
     projectId: NullableId.optional(),
     sessionId: NullableId.optional(),
     currentRunId: NullableId.optional(),
@@ -152,7 +153,7 @@ export const ConversationSendMessageArgsSchema = z.tuple([ConversationSendReques
 
 /** A rewrite starts a new turn from an earlier message; it can never execute or revise a reviewed plan. */
 export const ConversationRewriteFromMessageArgsSchema = z.tuple([
-  ConversationSendRequestSchema.omit({ planReference: true })
+  ConversationSendRequestSchema.omit({ planReference: true, inputSource: true })
     .extend({
       messageId: ipcId(200, 'messageId'),
     })
@@ -160,6 +161,13 @@ export const ConversationRewriteFromMessageArgsSchema = z.tuple([
 ]);
 
 export const ConversationGetHistoryArgsSchema = SessionIdArgsSchema;
+export const ConversationSteerTurnArgsSchema = z.tuple([
+  z.strictObject({
+    sessionId: ipcId(128, 'sessionId'),
+    turnId: ipcNonEmptyString(200, 'turnId'),
+    content: z.string().trim().min(1).max(16_000),
+  }),
+]);
 export const ConversationGetMessageSnapshotArgsSchema = z.tuple([ipcId(200, 'sessionId'), ipcId(200, 'messageId')]);
 export const ConversationGetDelegationTraceArgsSchema = z.tuple([
   z

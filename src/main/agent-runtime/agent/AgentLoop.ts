@@ -20,7 +20,7 @@ import { EventStream } from '../core/EventStream';
 import { AgentRecoveryAbortError, ErrorRecovery, type RecoveryAction } from './ErrorRecovery';
 import { AgentLoopTerminationError, LoopProgressGuard, RUNTIME_NO_PROGRESS_INSTRUCTION } from './LoopProgressGuard';
 import { executeToolCalls } from './ToolCallDispatch';
-import { RuntimeContinuationGuard } from './RuntimeContinuation';
+import { RuntimeContinuationGuard, type RuntimeContinuation } from './RuntimeContinuation';
 import { recoveryStartMessage } from './RecoveryDiagnosticText';
 import { composeRequestTail, turnBudgetInstruction } from './RequestTail';
 import type { CompressResult } from './ContextManager';
@@ -96,8 +96,8 @@ export interface AgentLoopConfig {
     mailboxDeliveries?: import('@shared/types/rdcRuntime').RequestEnvelopeSnapshot['mailboxDeliveries'];
     commit?: () => Promise<void>;
   }>;
-  /** Runtime-owned incomplete obligation, or undefined when this response may end. */
-  beforeTerminalResponse?: (message: AssistantMessage) => Promise<string | undefined>;
+  /** Runtime feedback or pending user input that needs another round, or undefined when the response can end. */
+  beforeTerminalResponse?: (message: AssistantMessage) => Promise<RuntimeContinuation | undefined>;
   onLoopBudget?: (remaining: number, limit: number) => void;
   /** Host status for this request, appended to its request-local tail and never stored in the conversation. */
   resolveRequestStatus?: () => Promise<string | undefined>;
@@ -412,7 +412,7 @@ async function settleTerminalResponse(
     check: config.beforeTerminalResponse ? () => config.beforeTerminalResponse!(assistantMessage) : undefined,
   });
   if (continuation) {
-    run.runtimeContinuationInstruction = continuation;
+    if (typeof continuation === 'string') run.runtimeContinuationInstruction = continuation;
     return { kind: 'continue', state: { pending: [], turn: state.turn, transition: 'next_turn' } };
   }
   return { kind: 'end' };

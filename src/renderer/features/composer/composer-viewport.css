@@ -4,11 +4,6 @@
     border-radius: var(--composer-shell-radius);
   }
 
-  .composer-permission-popup {
-    left: auto;
-    right: 0;
-  }
-
   .composer-user-input-question-bar {
     flex-direction: column;
   }

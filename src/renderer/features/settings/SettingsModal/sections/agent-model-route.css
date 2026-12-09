@@ -102,20 +102,6 @@
   background: var(--token-bg-panel);
 }
 
-.settings-agent-defaults-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.settings-agent-defaults-card-head .settings-field-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .settings-agent-defaults-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -148,15 +134,27 @@
   margin-top: var(--space-1);
 }
 
-@container settings-panel (max-width: 56rem) {
-  .settings-agent-defaults-controls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @container settings-panel (max-width: 44rem) {
   .settings-agent-defaults {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .settings-agent-defaults-row {
+    padding: var(--space-3) 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .settings-agent-defaults-row + .settings-agent-defaults-row {
+    border-top: 1px solid var(--token-border-subtle);
+  }
+}
+
+@container settings-panel (36rem < width <= 44rem) {
+  .settings-agent-defaults-controls {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   }
 }
 

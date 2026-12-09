@@ -54,10 +54,10 @@ export function loneSurfaceLink(node: unknown): { href: string; label: string } 
 export const MarkdownCardScope = createContext(false);
 
 /**
- * Whether paragraphs of this block may become chat surfaces: an interactive answer's block that is complete, so a
- * surface appears while the answer still streams, as soon as the paragraph after its link begins.
+ * Source offset through which paragraphs may become chat surfaces. This preserves the timing when references make
+ * several complete Markdown blocks share the same parser input with its streaming tail.
  */
-export const MarkdownSurfaceScope = createContext(false);
+export const MarkdownSurfaceScope = createContext(0);
 
 /**
  * How an answer draws Markdown nested inside it, such as a chat surface's prose: links stay chips, and nothing nested

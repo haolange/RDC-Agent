@@ -33,7 +33,7 @@ RDC-Agent 是通用 agent workbench，并一等公民支持 RenderDoc `.rdc`。�
 - **入口**：默认顶层入口为 `general` / `debugger` / `analyzer` / `optimizer`。另有八个默认内部 builtin：`generator` / `verifier` / `knowledge-scout` / `report-writer` / `shader-analyst` / `pass-analyst` / `resource-analyst` / `pixel-analyst`。
 - **解析**：全部经同一 `builtin < user < project` 整资源解析与 Agents 设置管理；内部 profile 默认不出现在用户入口。历史 ask/plan/edit 及 S0 specialist id 一律拒绝。
 - **模型与方法**：模型与推理档位按目标 Agent 从 Settings → Agents 解析，方法由默认 Skill 装载，二者都不扩大权限。
-- **Session rail** 为 `Tasks / Artifacts / Outputs / Context / Capture`。
+- **Session rail** 为 `Tasks / Artifacts / Outputs / Context / Capture / Interject`。
 - **交接**：`handoffs` 只驱动建议行和计划门；用户批准并点声明后由 General 就地执行与交付，战略改变由用户切回 Mission。
 - **Knowledge** 使用 markdown-first 六 lane。
 
@@ -684,16 +684,18 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
 - **未完成与预检**：`turn_complete` 支持 `dryRun: true` 只读预检就绪缺口而不消耗声明与复核次数；提前终答的缺口返回同一执行；真实停止或阻塞保留对应 disposition。`partial` / `inconclusive` / `blocked` / `cancelled` / `budget_paused` 不伪装 `completed`，也不能只靠 Hook、模型文本或 `output_register` 完成。
 - **交付**：合同闭合后 General 就地交付报告；需要战略改变时保存缺口，由用户切回 Mission。未继承调查合同的普通 General 不受垂直门禁约束。
 - **收尾复核**：获批执行的 General 申报 `completed`、`partial` 或 `blocked` 时，程序先核对上述硬条件，再由一次独立、无工具的收尾复核判断"按这次批准的约定，现在能停吗"。出口不能由 agent 解除的阻塞，按交给用户处理。复核接受，声明才生效，General 写唯一终答；复核退回，声明保持无效，同一工具结果给出依据和一个具体动作，同一回合继续。复核审整个任务（目标是否交齐、停手理由是否成立），可直接采信 Verifier 对技术主张的结论，不重做技术核验；若会话明确用户消息经宿主校验的 `userOverride`（仅限 `partial` / `blocked`，严禁用于 `completed`，保留已豁免 ≠ 已核验 provenance）或用户消息本身明确指示按现状停止，复核接受对应 `partial` / `blocked` 收口，且不把真实外部／设备／离线阻塞打回重测。裁决按工作状态复用，原样重提或只改写报告沿用先前裁决。硬条件一次列出全部未满足项；程序清单与复核各用各的预算：同一项被点名后连续两次声明仍未修好（任一被点名项修好即算进展），或复核对新工作状态第三次要求继续调查（`ask_user` 不计，`correct_disposition` 首次不计），或单回合申报满十二次，转为交用户决定：General 写明没有被接受的原因和剩余工作后终答，计划保持开启。模型取 Settings 的「收尾复核模型」，未设置时沿用本次执行的路由；复核失败从不算作通过，自动重试（最多 3 次、单次 90 秒）用尽后本回合以可恢复错误结束，计划保持开启。规划回合、普通对话与委派子执行不经复核。合同见 [`docs/contracts/runtime-kernel.md`](docs/contracts/runtime-kernel.md)「收尾复核」。
-- **结局与显式退场**：经收尾复核接受的 `completed`、`partial` 与带宿主校验 `userOverride` 的 `blocked` 关闭已批准的执行；无 `userOverride` 的普通 `blocked` 保留计划以便继续，用户也可随时通过 `session:closeApprovedPlan`（Composer 计划条动作）显式关闭活动批准计划。
+- **调查结局**：经收尾复核接受的 `completed`、`partial` 与带宿主校验 `userOverride` 的 `blocked` 关闭已批准的执行。普通 `blocked` 保留计划以便继续。用户可在对话中要求按现状交付，工作中的补充通过「插话」在当前回合生效。草稿报告的豁免绑定报告的精确 URI、SHA-256 和批准后的真实用户消息。
 
 ## Right Rail Authority
 
 Right Rail 有两个按选择对象区分的表面：
 
 - 选中 Project 时**只**渲染项目级 `Import .rdc` 输入面与已导入 capture 列表，不读取 session runtime。
-- 选中 Session 时渲染一条五个标签的标签栏 `Tasks / Artifacts / Outputs / Context / Capture`（共享 `Tabs`），一次显示所选标签对应的一张不可折叠圆角卡。
+- 选中 Session 时渲染一条六个标签的标签栏 `Tasks / Artifacts / Outputs / Context / Capture / Interject`（共享 `Tabs`），一次显示所选标签对应的一张不可折叠圆角卡。
 
-Session 五卡：
+Session 六卡：
+
+插话（Interject）取当前会话正在运行的根回合，通过会话事件显示已接收的实际用户输入。输入原话随根回合的 WorkTrace 落盘；右栏结算后归空，历史在同一 Working 中可查。投递沿下一次模型请求，Agent 的回应沿主对话呈现。
 
 - **Tasks** 消费 canonical `taskProjection`，是单一规范列表（`RightPanelViewModel.tasks: TaskRailItem[]`）。
   - 按创建序排列，已完成项就地保留，与 transcript 同序同态；状态与标题分离，完成不划线，行内不显示序号；执行事实只在悬停与详情呈现。
@@ -724,7 +726,7 @@ main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组
 - 卡外壳在 empty / populated 之间不变；空内容用安静的线框插图，有内容只增高本卡，并在兄弟行间使用内部 hairline。
 - Dock 在紧凑桌面宽度仍可用，仅在 `RIGHT_RAIL_DRAWER_BREAKPOINT`（920px）及以下或无法保住最小工作面时变为共享 overlay drawer。
 
-静态门禁：`pnpm run check:right-rail`，只认五卡。验收记录见 `docs/product/acceptance-ledger.md`。
+静态门禁：`pnpm run check:right-rail`，只认六卡。验收记录见 `docs/product/acceptance-ledger.md`。
 
 ## Plan 与 generation
 

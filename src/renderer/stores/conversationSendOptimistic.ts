@@ -19,6 +19,7 @@ export function buildOptimisticConversationTurn(options: {
   currentRun: RunSummary | null;
   pendingAttachments: PendingAttachmentDraft[];
   selectedAgentId?: string;
+  inputSource?: ConversationMessage['inputSource'];
   /** Shown at once, so a plan handoff never flashes its raw prompt while main verifies the claim. */
   planReference?: ConversationMessage['planReference'];
 }): { userMessage: ConversationMessage; assistantDraftMessage: ConversationMessage } {
@@ -49,6 +50,7 @@ export function buildOptimisticConversationTurn(options: {
     status: 'complete',
     updatedAt: now,
     workTrace: null,
+    inputSource: options.inputSource,
     ...(planReference ? { planReference } : {}),
     attachments: pendingAttachments.map((attachment) => ({
       attachmentId: `optimistic-${attachment.id}`,

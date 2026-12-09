@@ -38,6 +38,8 @@ export function useKnowledgeCandidateInbox(options: { open: boolean; sessionId: 
 
   useEffect(() => {
     setInbox(null);
+    setError(null);
+    setBusy(false);
     setCandidateError(null);
     if (options.open) void refreshInbox();
   }, [options.open, refreshInbox]);

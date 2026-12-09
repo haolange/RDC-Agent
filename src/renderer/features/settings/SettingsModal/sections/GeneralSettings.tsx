@@ -59,7 +59,6 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
           variant="rows"
           title={t('settings.appearancePreferences')}
           className="settings-language-section"
-          data-settings-search="language"
         >
           <SettingsField layout="row" label={t('userMenu.language')} search="language">
             <Tabs

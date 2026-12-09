@@ -48,6 +48,7 @@ import type {
   ConversationMessage,
   ConversationRewriteFromMessageRequest,
   ConversationSendRequest,
+  ConversationSteerTurnRequest,
   ConversationTurnResult,
 } from '@shared/types/conversation';
 import type { ActiveConversationTurn, ResolvedConversationContext } from './ConversationRoutePreflight';
@@ -210,6 +211,14 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
     };
   }
 
+  steerActiveTurn(request: ConversationSteerTurnRequest): void {
+    const turn = this.activeTurns.get(request.turnId);
+    if (!turn || turn.sessionId !== request.sessionId) {
+      throw new AppError('CONVERSATION_BUSY', 'The selected turn is no longer active.');
+    }
+    turn.steer(request.content.trim());
+  }
+
   registerActiveTurn(turn: ActiveConversationTurn): void {
     this.activeTurns.set(turn.turnId, turn);
     if (turn.sessionId) conversationRdcHost().setInteractionLock(turn.sessionId, turn.turnId, true);
@@ -307,6 +316,7 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
           branchAnchor,
           configurationCommit: input.configurationCommit ?? null,
           planReference: input.planReference ?? null,
+          ...('inputSource' in input && input.inputSource ? { inputSource: input.inputSource } : {}),
         }),
       )
       .digest('hex');
@@ -516,6 +526,7 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
         requestedProfileId: input.profileId ?? input.agentId ?? null,
         requestedAgentId: input.agentId ?? input.profileId ?? null,
         rawMessage: trimmed,
+        inputSource: input.inputSource,
         pendingAttachments: attachments,
         preloadSkillIds: input.preloadSkillIds ?? [],
         requestTurnControls: input.turnControls,

@@ -31,7 +31,7 @@ function closingReviewSubject(
     sessionId: executionScopeId,
     turnStartedAt: turnHandle.startedAt,
     approved,
-    userMessages: input.options?.reviewUserMessages ?? [],
+    userMessages: () => input.options?.reviewUserMessages?.() ?? [],
     previewCompletedGaps: (declaration) =>
       collectCompletionGaps({
         sessionId: executionScopeId,
@@ -66,16 +66,17 @@ export function createTurnClosingReview(run: AgentTurnRun): ClosingReviewGate | 
   const { input, preparedRuntime, requestPlan, turnHandle, executionScopeId } = run;
   const approved = preparedRuntime.approvedExecution;
   if (!approved || preparedRuntime.effectivePlan.delegationCapsule) return null;
-  const route = preparedRuntime.closingReview;
-  if (!route) throw new AppError('TURN_NOT_PREPARED', 'an approved execution was prepared without its closing review.');
+  const loadRoute = preparedRuntime.closingReview;
+  if (!loadRoute)
+    throw new AppError('TURN_NOT_PREPARED', 'an approved execution was prepared without its closing review.');
   const generation = turnHandle.generation;
   const subject = closingReviewSubject(run, approved);
   return createClosingReviewGate({
     subject,
-    route,
+    loadRoute,
     isCurrent: () => turnHandle.isLive(generation) && !turnHandle.isAborted && turnHandle.pendingHandoff === null,
     assertExecutionCurrent: () => assertApprovedExecutionCurrent(executionScopeId, input.agentId, approved.offer),
-    runReview: ({ agreement, materials, signal }) =>
+    runReview: ({ route, agreement, materials, signal }) =>
       runClosingReviewCycle({
         signal,
         wallMsLeft: () => subject.budget().wallMsLeft,

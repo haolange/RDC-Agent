@@ -25,6 +25,7 @@ vi.mock('../Markdown/markdownHighlight', () => ({ MARKDOWN_LANGUAGES: {}, MARKDO
 vi.mock('katex/dist/katex.min.css', () => ({}));
 
 const hashOf = (letter: string) => `sha256:${letter.repeat(64)}`;
+const reportVersion = (artifactId: string, letter: string) => `${artifactId}#${letter.repeat(64)}`;
 const linkTo = (artifactId: string, hash: string) => `session://investigation/records/${artifactId}.json#${hash}`;
 const REPORT = linkTo('report-1', hashOf('a'));
 const EXPERIMENT = linkTo('exp-artifact', hashOf('b'));
@@ -94,6 +95,7 @@ const opened: InvestigationReaderRequest[] = [];
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  useWorkflowStore.getState().reset();
   opened.length = 0;
   data.read.mockReset();
 });
@@ -126,6 +128,20 @@ async function render(content: string, options: { streaming?: boolean; request?:
 
 const buttonNamed = (key: string) =>
   [...document.querySelectorAll('button')].find((button) => button.textContent?.startsWith(key));
+
+function publishVisualRevisions(visualByReportVersion: Record<string, string>): void {
+  useWorkflowStore.getState().setSessionTracePresentation('session-a', {
+    sessionId: 'session-a',
+    rightPanel: {
+      artifacts: {
+        rows: [],
+        totalCount: 0,
+        storeDegraded: false,
+        surfaceRevisions: { graph: 'graph', visualByReportVersion },
+      },
+    },
+  } as unknown as SessionTracePresentation);
+}
 
 it('turns a lone report link in a finished answer into its card and sends the visual report request for it', async () => {
   data.read.mockResolvedValue(reportRead);
@@ -178,24 +194,20 @@ it('offers the visual report only where a Composer can send it, and not to a Mis
   expect(document.body.textContent).toContain('investigationReader.card.generateNeedsGeneral');
 });
 
-it('reads the card again once the session lists a new visual report, keeping the old card until it has', async () => {
+it('refreshes only for a visual report bound to the exact report version, keeping the previous card while it reads', async () => {
   data.read.mockResolvedValue(reportRead);
   await render(`[Report](${REPORT})`);
   expect(document.querySelector('.investigation-result-card-headline')).not.toBeNull();
 
   // An earlier test may have read this version already; the card cache outlives a test's mount.
   const readsBefore = data.read.mock.calls.length;
+  const wrongVersion = { [reportVersion('report-1', 'd')]: 'wrong-version' };
+  await act(async () => publishVisualRevisions(wrongVersion));
+  expect(data.read).toHaveBeenCalledTimes(readsBefore);
+
   let resolve: (result: InvestigationReadIpcResult) => void = () => undefined;
   data.read.mockReturnValue(new Promise((done) => (resolve = done)));
-  const row = { artifactId: 'visual-1', kind: 'visual_report', contentHash: hashOf('c') };
-  await act(async () =>
-    useWorkflowStore.setState({
-      tracePresentation: {
-        sessionId: 'session-a',
-        rightPanel: { artifacts: { rows: [row], totalCount: 1, storeDegraded: false } },
-      } as unknown as SessionTracePresentation,
-    }),
-  );
+  await act(async () => publishVisualRevisions({ ...wrongVersion, [reportVersion('report-1', 'a')]: 'bound-visual' }));
   expect(data.read).toHaveBeenCalledTimes(readsBefore + 1);
   expect(document.querySelector('.investigation-result-card-headline')).not.toBeNull();
 
@@ -231,10 +243,37 @@ it('reads the card again once the session lists a new visual report, keeping the
 
   await act(async () => buttonNamed('investigationReader.card.openVisualReport')!.click());
   expect(opened).toEqual([expect.objectContaining({ artifactId: 'report-1', page: 'visual' })]);
-  act(() => useWorkflowStore.setState({ tracePresentation: null }));
 });
 
-it('renders a distinct waived badge separate from verified claim counts when waivedChecks are present', async () => {
+it('keeps the current report card across remounts after an older visual revision answers late', async () => {
+  const artifactId = 'report-late';
+  const contentHash = hashOf('f');
+  const content = `[Report](${linkTo(artifactId, contentHash)})`;
+  const read = (title: string): InvestigationReadIpcResult => ({
+    ...reportRead,
+    manifest: { ...manifestOf(artifactId, 'report', contentHash), title },
+  });
+  let resolveOld!: (result: InvestigationReadIpcResult) => void;
+  data.read
+    .mockReturnValueOnce(new Promise<InvestigationReadIpcResult>((resolve) => (resolveOld = resolve)))
+    .mockResolvedValue(read('Current report'));
+  act(() => publishVisualRevisions({ [reportVersion(artifactId, 'f')]: 'old' }));
+  await render(content);
+
+  await act(async () => {
+    publishVisualRevisions({ [reportVersion(artifactId, 'f')]: 'current' });
+  });
+  expect(document.body.textContent).toContain('Current report');
+
+  await act(async () => resolveOld(read('Stale report')));
+  await render('A different reply');
+  await render(content);
+  expect(document.body.textContent).toContain('Current report');
+  expect(document.body.textContent).not.toContain('Stale report');
+  expect(data.read).toHaveBeenCalledTimes(2);
+});
+
+it('keeps user decisions about unchecked work out of result-card verification counts', async () => {
   data.read.mockResolvedValue({
     ...reportRead,
     manifest: manifestOf('report-waived', 'report', hashOf('e')),
@@ -245,6 +284,8 @@ it('renders a distinct waived badge separate from verified claim counts when wai
   } as unknown as InvestigationReadIpcResult);
   const WAIVED_REPORT = `session://investigation/records/report-waived.json#${hashOf('e')}`;
   await render(`[Draft report](${WAIVED_REPORT})`);
-  const waivedBadge = document.querySelector('[data-testid="investigation-result-card-waived"]');
-  expect(waivedBadge?.textContent).toContain('"count":1');
+  const card = document.querySelector('[data-testid="investigation-result-card"]');
+  const badges = [...(card?.querySelectorAll('.ui-badge') ?? [])].map((badge) => badge.textContent);
+  expect(badges).toHaveLength(3);
+  expect(badges.filter((label) => label?.includes('investigationReader.card.verificationCount'))).toHaveLength(2);
 });

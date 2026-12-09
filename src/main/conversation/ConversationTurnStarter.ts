@@ -85,6 +85,7 @@ export interface ProfileTurnStart {
   requestedProfileId: string | null;
   requestedAgentId: string | null;
   rawMessage: string;
+  inputSource?: ConversationSendRequest['inputSource'];
   pendingAttachments: ConversationAttachmentInput[];
   preloadSkillIds?: string[];
   branchContext?: ConversationBranchTurnContext;
@@ -534,6 +535,7 @@ function composeTurnMessages(
   const branchId = branchContext?.branchId ?? branchState?.activeLeafBranchId ?? ROOT_BRANCH_ID;
   const userMessage = createConversationMessage('user', rawMessage, {
     id: turnIds.userMessageId,
+    inputSource: turn.inputSource ?? (context.planReference?.intent === 'execute' ? 'host' : 'person'),
     requestId,
     requestFingerprint: turn.requestFingerprint,
     turnId,

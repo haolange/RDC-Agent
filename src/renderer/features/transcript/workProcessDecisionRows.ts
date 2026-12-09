@@ -37,9 +37,7 @@ export const createPlanReviewShellRow = (call: ConversationToolCall, t: Localize
     toolName: call.toolName,
     target: call.planReview?.title ?? '',
     duration: formatDurationMs(t.language, call.startedAt, call.completedAt),
-    argsLines: [],
     previewLines: feedback ? [feedback] : [],
-    rawLines: [],
     bodyText: feedback || undefined,
   };
 };

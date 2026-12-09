@@ -63,6 +63,70 @@ const reportRef = (report: { contentUri: string; contentHash: string }) => ({
 });
 
 describe('missionCompletionContract', () => {
+  it('requires the exact delivered draft to record checks waived by the authorizing user message', () => {
+    const { service } = createInvestigationHarness();
+    const input = {
+      profileId: 'general',
+      completionContract: 'investigation-report' as const,
+      investigationMission: 'analyzer' as const,
+      sessionId: SESSION_ID,
+      disposition: 'partial' as const,
+      finalAnswerText: 'Delivered the observations so far.',
+      userOverride: { userMessageId: 'human-stop', waivedChecks: ['independent_verifier'] },
+      service,
+    };
+    const waiver = {
+      check: 'independent_verifier',
+      reason: 'User requested partial delivery.',
+      userMessageId: 'human-stop',
+    };
+    const otherMission = writeDraft(
+      service,
+      'report',
+      { ...sampleReport({ mission: 'debugger', claimIds: [] }), waivedChecks: [waiver] },
+      {
+        mission: 'debugger',
+      },
+    );
+    const wrongUser = writeDraft(
+      service,
+      'report',
+      {
+        ...sampleReport({ mission: 'analyzer', claimIds: [] }),
+        waivedChecks: [{ ...waiver, userMessageId: 'another-user-message' }],
+      },
+      { mission: 'analyzer' },
+    );
+    expect(() =>
+      enforceMissionTurnReadiness({ ...input, evidenceRefs: [reportRef(otherMission), reportRef(wrongUser)] }),
+    ).toThrow(/authorizing user message/);
+    const overrideWithoutChecks = { userMessageId: 'human-stop' };
+    expect(() =>
+      enforceMissionTurnReadiness({
+        ...input,
+        userOverride: overrideWithoutChecks,
+        evidenceRefs: [reportRef(wrongUser)],
+      }),
+    ).toThrow(/authorizing user message/);
+
+    const report = writeDraft(
+      service,
+      'report',
+      { ...sampleReport({ mission: 'analyzer', claimIds: [] }), waivedChecks: [waiver] },
+      {
+        mission: 'analyzer',
+      },
+    );
+    const binding = reportRef(report);
+    expect(() =>
+      enforceMissionTurnReadiness({ ...input, evidenceRefs: [{ ...binding, hash: 'a'.repeat(64) }] }),
+    ).toThrow(/draft report|contentHash/);
+    expect(enforceMissionTurnCompletion({ ...input, evidenceRefs: [binding] })).toEqual(binding);
+    expect(
+      enforceMissionTurnCompletion({ ...input, userOverride: overrideWithoutChecks, evidenceRefs: [binding] }),
+    ).toEqual(binding);
+  });
+
   it('requires a draft after an actual measurement even before the model wraps it in an investigation record', () => {
     const { resolver, service } = createInvestigationHarness();
     const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');

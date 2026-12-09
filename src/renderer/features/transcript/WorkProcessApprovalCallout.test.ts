@@ -79,7 +79,7 @@ it.each(['en', 'zh-CN'] as const)(
     expect(row.approval.status).toBe('cancelled');
     expect(row.approval.verb).toBe(t('chat.workProcessApprovalModeChanged'));
     expect(row.approval.message).toBe(t('chat.workProcessApprovalModeChangedMessage'));
-    expect(row.rawLines.join('\n')).toContain(call.resultPreview);
+    expect(row.diagnostics).toContainEqual(expect.objectContaining({ value: call.resultPreview }));
     expect(JSON.stringify(call)).toBe(original);
     const html = renderToStaticMarkup(createElement(ToolApprovalCallout, { approval: row.approval }));
     expect(html).toContain(t('chat.workProcessApprovalModeChanged'));

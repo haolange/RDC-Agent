@@ -1076,6 +1076,7 @@ describe('EffectiveCatalogService', () => {
       [{ modelId: 'model-a', toolCalling: { state: 'unsupported', reason: 'rejected' } }],
       'real request',
     );
+    await flushLatestWrites();
     const reloaded = new EffectiveCatalogService({ statePath, now: () => new Date('2026-01-03T00:00:00.000Z') });
     const [model] = reloaded.getSnapshot(request()).models;
     expect(model.toolCalling).toMatchObject({ state: 'unsupported', reason: 'rejected' });

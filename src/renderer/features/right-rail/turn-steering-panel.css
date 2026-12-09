@@ -1,0 +1,32 @@
+.turn-steering-panel,
+.turn-steering-form,
+.turn-steering-records {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.turn-steering-records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turn-steering-records > li {
+  padding-block-end: var(--space-3);
+  border-bottom: 1px solid var(--token-border-subtle);
+}
+
+.turn-steering-records p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.turn-steering-records span {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+}
+
+.turn-steering-form > .button {
+  justify-self: end;
+}

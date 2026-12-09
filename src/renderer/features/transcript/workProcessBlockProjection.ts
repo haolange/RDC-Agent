@@ -19,6 +19,7 @@ export type { LoopPresentationUnit, PresentationUnit, StandalonePresentationUnit
 export interface BlockProjectionContext {
   t: LocalizedTranslator;
   visibleThinkingKeys: Set<string>;
+  closingReviewRows: Map<string, Extract<WorkProcessRow, { type: 'tool' }>>;
   createToolRow: (call: import('@shared/types/conversation').ConversationToolCall) => WorkProcessRow;
   groupProcessRows: (rows: WorkProcessRow[]) => WorkProcessRow[];
   blocksToDetailRows: (blocks: ConversationWorkBlock[]) => WorkProcessRow[];

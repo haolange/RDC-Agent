@@ -9,7 +9,7 @@ import { Chevron } from '../../ui/Chevron';
 import { PlainButton } from '../../ui/PlainButton';
 import { CATEGORY_LABEL_KEYS } from './contextCategories';
 import { ContextLegend } from './ContextLegend';
-import { useToolLabel } from './contextPanelHost';
+import { useContextAgentName, useToolLabel } from './contextPanelHost';
 import { breakdownSegments, ContextSegmentBar } from './ContextSegmentBar';
 import { toolTally } from './usageReportSurface';
 import type { Translator } from '../../i18n/messages';
@@ -53,6 +53,7 @@ function contextBar(group: UsageGroup, t: Translator) {
 function CallTable({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest: OpenRequest }) {
   const { t, language } = useI18n();
   const toolLabel = useToolLabel();
+  const agentName = useContextAgentName();
   const { calls } = group;
   const withCache = calls.some((call) => call.cacheHitTokens !== undefined || call.cacheMissTokens !== undefined);
   const withCost = calls.some((call) => call.cost !== undefined);
@@ -105,7 +106,7 @@ function CallTable({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest:
                     kind
                   )}
                 </td>
-                <td>{call.agentId}</td>
+                <td>{agentName(call.agentId) ?? '—'}</td>
                 <td className="is-numeric">{tokens(call.inputTokens)}</td>
                 <td className="is-numeric">{tokens(call.outputTokens)}</td>
                 {withCache ? <td className="is-numeric">{cacheRate(call)}</td> : null}

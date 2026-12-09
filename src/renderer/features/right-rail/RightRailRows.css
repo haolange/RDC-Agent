@@ -1,7 +1,7 @@
 .right-rail-artifact-copy strong,
 .project-capture-input-copy strong {
   overflow: hidden;
-  color: var(--token-text-secondary);
+  color: var(--token-text-primary);
   font-size: var(--type-body-size);
   font-weight: var(--font-normal);
   text-overflow: ellipsis;

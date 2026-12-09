@@ -1,6 +1,6 @@
 .color-field--grid {
   display: grid;
-  grid-template-columns: var(--color-field-columns, minmax(120px, 160px) auto);
+  grid-template-columns: var(--swatch-field-columns, minmax(120px, 160px) auto);
   align-items: center;
   justify-content: var(--color-field-justify, start);
   gap: var(--space-3);
@@ -127,7 +127,7 @@
 
 @media (max-width: 720px) {
   .color-field--grid {
-    grid-template-columns: auto;
+    grid-template-columns: var(--swatch-field-columns, auto);
     align-items: start;
   }
 }

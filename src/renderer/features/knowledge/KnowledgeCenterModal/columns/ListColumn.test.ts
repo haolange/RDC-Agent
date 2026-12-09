@@ -25,7 +25,13 @@ describe('Knowledge list empty actions', () => {
       page: {},
     } as unknown as Parameters<typeof ListColumn>[0]['state'];
     const html = renderToStaticMarkup(
-      createElement(ListColumn, { state, inbox: null, onImport: vi.fn(), onRebuildIndex: vi.fn() }),
+      createElement(ListColumn, {
+        state,
+        inbox: null,
+        candidateHasSession: false,
+        onImport: vi.fn(),
+        onRebuildIndex: vi.fn(),
+      }),
     );
     expect(html).toContain(reason);
     expect(html.includes('knowledge-center-empty-import')).toBe(reason === 'knowledgeCenter.emptyNoCards');
@@ -60,11 +66,38 @@ describe('Knowledge list empty actions', () => {
       })),
     };
     const html = renderToStaticMarkup(
-      createElement(ListColumn, { state, inbox, onImport: vi.fn(), onRebuildIndex: vi.fn() }),
+      createElement(ListColumn, {
+        state,
+        inbox,
+        candidateHasSession: true,
+        onImport: vi.fn(),
+        onRebuildIndex: vi.fn(),
+      }),
     );
     expect(html).toContain('knowledgeCenter.candidatesHint');
     expect(html).toContain('knowledge-candidate-First');
     expect(html).toContain('knowledge-candidate-Second');
     expect(html).not.toContain('knowledgeCenter.pendingReview');
+  });
+
+  it('shows pending and failed candidate reads without an empty-queue message', () => {
+    const state = { spaces: [{}], viewMode: 'candidates', searchQuery: '' } as unknown as Parameters<
+      typeof ListColumn
+    >[0]['state'];
+    const render = (inboxError?: string) =>
+      renderToStaticMarkup(
+        createElement(ListColumn, {
+          state,
+          inbox: null,
+          candidateHasSession: true,
+          inboxError,
+          onImport: vi.fn(),
+          onRebuildIndex: vi.fn(),
+        }),
+      );
+    expect(render()).toContain('aria-label="knowledgeCenter.loading"');
+    const failed = render('Unavailable');
+    expect(failed).toContain('app.error.loadFailed');
+    expect(failed).not.toContain('knowledgeCenter.emptyNoViewData');
   });
 });

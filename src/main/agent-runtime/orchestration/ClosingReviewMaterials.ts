@@ -80,7 +80,7 @@ export interface ClosingReviewSubject {
   sessionId: string;
   turnStartedAt: number;
   approved: NonNullable<PreparedAgentRuntime['approvedExecution']>;
-  userMessages: readonly string[];
+  userMessages: () => readonly string[];
   /** Host program checklist evaluated for `completed`, so closing review sees real unmet checks and avoids Catch-22. */
   previewCompletedGaps?: (declaration: TurnCompletionDeclaration) => Promise<readonly CompletionGap[]>;
   /** The investigation's stop standard as the investigator reads it; null when the plan binds no investigation method. */
@@ -157,11 +157,15 @@ export interface ClosingAgreement {
 
 const refKey = (uri: string, hash: string) => `${uri}#${bareInvestigationHash(hash)}`;
 
-export function readClosingAgreement(subject: ClosingReviewSubject, sources = closingReviewSources): ClosingAgreement {
+export function readClosingAgreement(
+  subject: ClosingReviewSubject,
+  sources = closingReviewSources,
+  userMessages = subject.userMessages(),
+): ClosingAgreement {
   const { offer, investigation } = subject.approved;
   const planMarkdown = sources.readPlan(subject.sessionId, offer.plan.uri, offer.plan.hash);
   const agreement = redactSecretsDeep({
-    userMessages: subject.userMessages,
+    userMessages,
     plan: { uri: offer.plan.uri, hash: bareInvestigationHash(offer.plan.hash), markdown: planMarkdown },
     contract: investigation,
     approvedAt: offer.approvedAt,
@@ -176,6 +180,7 @@ export function readClosingAgreement(subject: ClosingReviewSubject, sources = cl
 
 /** The work state a verdict was given for, read from durable records and this turn's tool results. */
 export interface ClosingWorkIndex {
+  userMessages: readonly string[];
   facts: InvestigationClosingFacts;
   tasks: TaskRecord[];
   executions: TaskExecutionRecord[];
@@ -209,6 +214,7 @@ export async function readClosingWorkIndex(
     );
   const { tasks, executions } = await sources.tasks(subject.sessionId).readConsistentSnapshot();
   return {
+    userMessages: subject.userMessages(),
     facts: collectInvestigationClosingFacts(sources.investigation, subject.sessionId),
     tasks,
     executions,
@@ -262,6 +268,7 @@ export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarge
     restoreFailure: index.restoreFailure,
     delegations: [...index.activeDelegations].sort(),
     conditions: index.conditionsVersion,
+    userMessages: index.userMessages,
     userOverride: declaration?.userOverride
       ? {
           userMessageId: declaration.userOverride.userMessageId,

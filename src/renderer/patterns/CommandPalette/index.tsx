@@ -49,6 +49,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const groups = useMemo(() => {
+    if (loading || error) return [];
     const needle = query.trim().toLowerCase().replace(/^\//u, '');
     const matches = needle
       ? commands.filter(
@@ -62,7 +63,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     for (const command of matches)
       byCategory.set(command.categoryLabel, [...(byCategory.get(command.categoryLabel) ?? []), command]);
     return [...byCategory.entries()];
-  }, [commands, query]);
+  }, [commands, error, loading, query]);
   const ordered = useMemo(() => groups.flatMap(([, entries]) => entries), [groups]);
 
   useEffect(() => setSelectedIndex(0), [query, open]);
@@ -136,38 +137,36 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {!loading && !error && ordered.length === 0 ? (
           <div className="command-palette-empty">{t('app.noMatchingCommands')}</div>
         ) : null}
-        {!loading && !error
-          ? groups.map(([category, entries]) => (
-              <div key={category} className="command-palette-group" role="group" aria-label={category}>
-                <p className="command-palette-group-label">{category}</p>
-                {entries.map((command) => {
-                  const index = ordered.indexOf(command);
-                  const selected = index === selectedIndex;
-                  return (
-                    <div
-                      key={command.id}
-                      id={`command-palette-item-${command.id}`}
-                      className={`command-palette-item${selected ? ' is-selected' : ''}`}
-                      role="option"
-                      aria-selected={selected}
-                      onMouseMove={() => setSelectedIndex(index)}
-                      onClick={() => run(command)}
-                    >
-                      <Icon
-                        name={CATEGORY_ICONS[command.category] ?? 'code'}
-                        size={16}
-                        className="command-palette-item-icon"
-                      />
-                      <span className="command-palette-item-name">/{command.name}</span>
-                      {command.description ? (
-                        <span className="command-palette-item-desc">{command.description}</span>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ))
-          : null}
+        {groups.map(([category, entries]) => (
+          <div key={category} className="command-palette-group" role="group" aria-label={category}>
+            <p className="command-palette-group-label">{category}</p>
+            {entries.map((command) => {
+              const index = ordered.indexOf(command);
+              const selected = index === selectedIndex;
+              return (
+                <div
+                  key={command.id}
+                  id={`command-palette-item-${command.id}`}
+                  className={`command-palette-item${selected ? ' is-selected' : ''}`}
+                  role="option"
+                  aria-selected={selected}
+                  onMouseMove={() => setSelectedIndex(index)}
+                  onClick={() => run(command)}
+                >
+                  <Icon
+                    name={CATEGORY_ICONS[command.category] ?? 'code'}
+                    size={16}
+                    className="command-palette-item-icon"
+                  />
+                  <span className="command-palette-item-name">/{command.name}</span>
+                  {command.description ? (
+                    <span className="command-palette-item-desc">{command.description}</span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </ModalLayer>
   );

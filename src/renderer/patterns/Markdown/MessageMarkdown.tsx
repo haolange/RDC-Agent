@@ -190,14 +190,10 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
   interactive = true,
 }) => {
   const { t } = useI18n();
-  // Split whether or not the source is still streaming: a split that changed when streaming ended would remount
-  // every block and drop disclosure, Mermaid and media state.
+  // A block keeps the same identity on completion, including disclosures, Mermaid and media state.
   const blocks = useMemo(
-    () =>
-      splitMarkdownBlocks(preserveSource ? content : normalizeAssistantMarkdown(content), {
-        streaming: Boolean(deferHeavyPlugins),
-      }),
-    [content, preserveSource, deferHeavyPlugins],
+    () => splitMarkdownBlocks(preserveSource ? content : normalizeAssistantMarkdown(content)),
+    [content, preserveSource],
   );
   const components = useMemo(
     () => createMarkdownComponents(renderImage, renderLink, interactive),
@@ -229,11 +225,11 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
       <MarkdownNestedRenderer.Provider value={renderNestedMarkdown}>
         <MarkdownCardScope.Provider value={cards}>
           <MarkdownGallery>
-            {blocks.map((source, index) => (
+            {blocks.map(({ source, completeThrough }, index) => (
               <MarkdownSurfaceScope.Provider
-                // Blocks only grow at the tail, so a position names the same block for the whole stream.
+                // Newly streamed definitions may join the reference-bearing tail, keeping the independent prefix.
                 key={index}
-                value={surfaces && (!deferHeavyPlugins || index < blocks.length - 1)}
+                value={surfaces ? (deferHeavyPlugins ? completeThrough : Number.POSITIVE_INFINITY) : 0}
               >
                 <MarkdownBlock
                   source={source}

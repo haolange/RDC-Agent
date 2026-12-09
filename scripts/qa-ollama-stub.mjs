@@ -189,7 +189,7 @@ const QA_MISSION = 'analyzer';
 /** The tool-result receipts and image references a read returned, in reading order. */
 function imageReads(results) {
   return results.flatMap((result) => {
-    const receipt = result.match(/^ref: (\S+)\nhash: ([0-9a-f]{64})$/m);
+    const receipt = result.match(/^Evidence ref: (session:\/\/tool-outputs\/\S+\.json)\nhash: ([0-9a-f]{64})$/m);
     const image = result.match(/(session:\/\/tool-outputs\/\S*?image-[0-9a-f]{64}\.\w+)\nsha256:([0-9a-f]{64})/);
     return receipt && image
       ? [

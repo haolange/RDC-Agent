@@ -14,7 +14,7 @@ import './work-process-track.css';
 export const WorkProcessContent: React.FC<WorkProcessContentProps> = ({
   presentation,
   sessionId,
-  renderToolDetail,
+  renderToolDiagnostics,
   disclosureScope,
   leadingContent,
   active,
@@ -25,8 +25,8 @@ export const WorkProcessContent: React.FC<WorkProcessContentProps> = ({
   const firstId = firstTrackEvent(presentation.rows);
   useWorkProcessTrack(trackRef, firstId);
   const renderRow = React.useMemo(
-    () => createWorkProcessRowRenderer(sessionId, renderToolDetail, density),
-    [sessionId, renderToolDetail, density],
+    () => createWorkProcessRowRenderer(sessionId, renderToolDiagnostics, density),
+    [sessionId, renderToolDiagnostics, density],
   );
   const preference = useAppSettingsStore((state) => state.settings.appearance.workProcessExpansion);
   if (!presentation.summary && presentation.rows.length === 0) return null;

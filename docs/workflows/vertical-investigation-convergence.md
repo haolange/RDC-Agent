@@ -195,14 +195,21 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 
 ## 8. 当前状态
 
+12 月 9 日本轮从 `5017e2c6d` 开始，处理两轮交接留下的两个重点：让长调查能听懂用户临时改变的要求，同时沿现有设计系统收敛全站界面。入口和组件清点、同回合插话、三个 Gate、Provider 与流式回归、全站 UI、集成验证和清理，依次对应已批准计划的 Batch 0–5。
+
+- **对话是一轮连续的工作。** 工作中从右栏「插话」发消息，由当前回合处理。简短答复出现在主界面，Working 保留插话记录，回合结束后右栏清空。去掉常驻收尾条和「关闭计划」，用户可在对话里要求按现状交付。
+- **Harness 提供能力，调查流程组合三个 Gate。** 通用层提供运行中消息、用户授权、审查调用和结果记录。Auto Review 按工具权限等级和当前模式处理调用，Verifier 给出独立证据判断，Closing Review 按当前证据和用户决定检查交付。部分交付写明核验情况、缺口及生效的用户授权，安全底线照常执行。
+- **全站沿用同一套组件。** 清点了 352 个组件和界面入口，收敛主工作区、左右栏、Composer、各类卡片与浮层、Settings、知识中心和报告阅读面。Intelligent UI、Visual Report 和逐轮用量共用 Surface 渲染，上下文构成仍由专用 React 页面展示。
+- **交付证据。** 本地类型检查、lint、门禁、构建及覆盖率底线通过。内置 Browser QA 核对了代表界面与交互，真实 Provider 验证了 Copilot Haiku 5.5 和 Luna Fast / Max。WhiteHair 在 Android 完成独立核验、同回合部分交付和回放恢复。桌面全量差分未执行。实测细节见[验收账本](../product/acceptance-ledger.md)。
+
 本轮界面与运行时任务按以下顺序跟踪。原调查里程碑继续使用下方状态表。
 
 | 工作项 | 实现状态 | 验证与证据 |
 |---|---|---|
-| 偏差纠偏与 Copilot / Closing Review 门禁 | 待用户确认 | 修复 `defaultSelection` 失败抛错、`loadSessionTrace` 强制重读、完整 SHA-256 校验、项目缓存不可变更新、`prepareReviewRoutes` 跨 Provider 审查路由预热（修复 `gemini-4-hydrogen` 收尾报错 `not yet verified`）与 Copilot 订阅 `reasoning/endpoints` 对齐；真机/真模型单测与实测通过 |
-| 长会话、流式与子代理卡顿治理（P1） | 待用户确认 | 修复 `TraceStateStore` 确定性 `updatedAt`、流式右栏节流与结构去重、增量工作轨迹克隆、`VirtualMessageList`、Markdown `detect: false` 尾块流式拆分与子代理并发上限（4）；四场景前/后实测耗时与主进程 p99/max 显著下降 |
-| 收尾复核与 `userOverride` 收口（P2） | 待用户确认 | 消除 Catch-22（`previewCompletedGaps` 与 `programChecklist`）、收紧批准后人类消息作用域、`dryRun` 全量预检、安全底线禁豁免、报告持久化 `waivedChecks` 并与 Verified 分栏；`RMX3551` 打开 `BlackHair.rdc`（事件 2653）配合 `gpt-6.1-terra` 实测 Counterexample / Exit A（`investigation:read` 回读 `waivedChecks`） / Exit B 通过 |
-| UI 体系化精修与 Unslop（P3 + 图 1–5） | 待用户确认 | 修复工具卡 subgrid 右缘贴边、上下文面板折叠收口并将三卡移入 Disclosure、知识库采用 `ImageCompare` 与 Unity Inspector 单页折叠章节、Settings 去除导航大标题并改用横向三卡路由、Sidebar/EmptyWorkbench/Tools/InvestigationReader 去 AI 装饰；深浅双主题 × 1440/720 走查及 59 场景 230 变体差分零新增闪烁 |
+| 偏差纠偏与 Copilot / Closing Review 门禁 | 待用户确认 | 修复 `defaultSelection` 失败抛错、`loadSessionTrace` 强制重读、完整 SHA-256 校验、项目缓存不可变更新、跨 Provider 审查路由加载（修复 `gemini-4-hydrogen` 收尾报错 `not yet verified`）与 Copilot 订阅 `reasoning/endpoints` 对齐；真机/真模型单测与实测通过 |
+| 长会话、流式与子代理卡顿治理（P1） | 待用户确认 | 沿用稳定 revision、右栏节流与去重、增量工作轨迹和流式分块，修复流式 Markdown 列表。12 月 8 日的四场景结果与本轮 Markdown 样本的前后对照均见[验收账本](../product/acceptance-ledger.md)。 |
+| 同回合插话、收尾复核与 `userOverride`（P2） | 待用户确认 | 通过右栏向当前回合插话并在 Working 留痕。移除 Composer 的手动关闭入口。`dryRun` 使用完整预检，候选授权绑定实际写入且处于批准后的用户消息，草稿记录已核验与实际豁免。darwin Android 上 `WhiteHair.rdc` 已实测部分交付、终答和恢复入口 3029。见[验收账本](../product/acceptance-ledger.md)。 |
+| UI 体系化精修与 Unslop（P3） | 待用户确认 | 左右栏、TitleBar、Settings、知识中心、Composer、Working、报告与上下文阅读面沿现有组件收敛。内置 Browser QA 已核对深浅主题、窄窗与宽窗、双语和报告真实投影。桌面专属动作由桌面环境验收。见[验收账本](../product/acceptance-ledger.md)。 |
 | 仓库安全与全门禁（P4） | 待用户确认 | `tar@8.1.5` 豁免与 overrides 保留、`pnpm audit --audit-level=high` 清零、全量单测、覆盖率底线、`check:gates` 与 `build` 通过 |
 
 | 工作项 | 实现状态 | 验证与证据 |

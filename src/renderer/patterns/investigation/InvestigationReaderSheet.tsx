@@ -9,6 +9,7 @@ import { useElectronApi } from '../../hooks/useElectronApi';
 import { errorDetail } from '../../lib/errorDetail';
 import { useAsyncValue } from '../../lib/useAsyncValue';
 import { readInvestigationArtifact } from '../../services/investigationArtifacts';
+import { useWorkflowStore } from '../../stores/workflowStore';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { InlineError } from '../../ui/InlineError';
@@ -27,6 +28,7 @@ import { readerDiagnosticFacts, type ReaderStatus } from './readerDiagnostics';
 import { useDeveloperReportExport, useFileExport, type FileExport } from './useFileExport';
 import { useVisualReportPrint } from './visualReportPrintContext';
 import { VisualReportEmpty, VisualReportPage } from './VisualReportPage';
+import { reportVersionKey, visualReportRevision } from './visualReportRevision';
 import type { InvestigationReaderRequest } from './investigationReaderContext';
 import type { Translator } from '../../i18n/messages';
 import type { VisualReportView } from '@shared/types/investigationVisualReport';
@@ -59,11 +61,13 @@ type ReaderPage = 'review' | 'visual';
 function ReportPages({
   sessionId,
   result,
+  readerTitle,
   page,
   onPage,
 }: {
   sessionId: string;
   result: ReadyResult;
+  readerTitle: string;
   page: ReaderPage;
   onPage: (page: ReaderPage) => void;
 }) {
@@ -82,9 +86,9 @@ function ReportPages({
       onChange={(id) => onPage(id === 'visual' ? 'visual' : 'review')}
     >
       {page === 'review' ? (
-        <InvestigationRecordBody sessionId={sessionId} result={result} />
+        <InvestigationRecordBody sessionId={sessionId} result={result} readerTitle={readerTitle} />
       ) : visualReport ? (
-        <VisualReportPage sessionId={sessionId} view={visualReport} />
+        <VisualReportPage sessionId={sessionId} view={visualReport} readerTitle={readerTitle} />
       ) : (
         <VisualReportEmpty sessionId={sessionId} report={{ title: manifest.title, href }} />
       )}
@@ -104,15 +108,20 @@ function useVisualReportPdf(sessionId: string, view: VisualReportView | undefine
 /** The record as main read it, and what the opener knew while it loads. */
 function useReaderRecord({ sessionId, artifactId, contentHash, known = {} }: InvestigationReaderRequest) {
   const api = useElectronApi();
-  const read = useAsyncValue(JSON.stringify([sessionId, artifactId, contentHash]), () =>
+  const version = reportVersionKey(artifactId, contentHash);
+  const revision = useWorkflowStore((state) => visualReportRevision(state, sessionId, version));
+  const read = useAsyncValue(JSON.stringify([sessionId, version, revision]), () =>
     readInvestigationArtifact(api, { sessionId, artifactId, expectedHash: contentHash }),
   );
+  // The sheet is keyed by record. A newer visual can refresh that record in the open page without an empty flash.
+  const [shown, setShown] = useState<InvestigationReadIpcResult | null>(null);
+  if (read.status === 'ready' && read.value !== shown) setShown(read.value);
   const result: InvestigationReadIpcResult | null =
     read.status === 'ready'
       ? read.value
       : read.status === 'error'
         ? { ok: false, status: 'error', error: errorDetail(read.error) }
-        : null;
+        : shown;
   const status: ReaderStatus = result ? result.status : 'loading';
   return { result, status, manifest: result?.manifest, kind: result?.manifest?.kind ?? known.kind };
 }
@@ -242,9 +251,9 @@ export function InvestigationReaderSheet({
           </span>
         ) : null}
         {isReadable(result) && report ? (
-          <ReportPages sessionId={sessionId} result={result} page={page} onPage={setPage} />
+          <ReportPages sessionId={sessionId} result={result} readerTitle={title} page={page} onPage={setPage} />
         ) : isReadable(result) ? (
-          <InvestigationRecordBody sessionId={sessionId} result={result} />
+          <InvestigationRecordBody sessionId={sessionId} result={result} readerTitle={title} />
         ) : null}
       </div>
     </ReadingSheet>

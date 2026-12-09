@@ -16,7 +16,7 @@ export interface ComposerRequest {
    */
   missionProfile: boolean;
   /**
-   * Sends `prompt` as the person's next message in `sessionId`, with the session's committed Agent; the Composer's
+   * Sends the surface's generated `prompt` in `sessionId`, with the session's committed Agent; the Composer's
    * own draft stays. Resolves undefined when nothing was sent because the Composer turned busy in between.
    */
   send: (sessionId: string, prompt: string) => Promise<ComposerSendOutcome | undefined>;

@@ -11,6 +11,8 @@ import type { InvestigationArtifactRow } from '@shared/types/trace';
 import type { InvestigationReadIpcResult, InvestigationReadRequest } from '@shared/types/renderdocInvestigation';
 
 const state = vi.hoisted(() => ({
+  activeSessionId: 'session',
+  bySessionId: {},
   tracePresentation: null as SessionTracePresentation | null,
   traceLoad: { status: 'ready' } as import('../../stores/workflowStore').TraceLoad,
   replay: null as CaptureReplayState | null,

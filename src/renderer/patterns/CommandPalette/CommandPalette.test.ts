@@ -57,3 +57,45 @@ it('keeps Tab inside the palette, closes on Escape and returns focus to where it
   expect(document.querySelector('.command-palette')).toBeNull();
   expect(document.activeElement).toBe(opener);
 });
+
+it('executes only commands that are visible after the command list loads', () => {
+  const onExecute = vi.fn();
+  const render = (loading: boolean, error?: string) =>
+    act(() =>
+      root.render(
+        createElement(CommandPalette, {
+          commands: [
+            {
+              id: 'help',
+              name: 'help',
+              description: 'Show commands',
+              aliases: [],
+              category: 'system',
+              categoryLabel: 'System',
+            },
+          ],
+          loading,
+          error,
+          open: true,
+          close: vi.fn(),
+          query: '',
+          setQuery: vi.fn(),
+          onExecute,
+        }),
+      ),
+    );
+  const pressEnter = () =>
+    act(() =>
+      document
+        .querySelector('[role="combobox"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
+    );
+  render(true);
+  pressEnter();
+  render(false, 'Command list failed');
+  pressEnter();
+  expect(onExecute).not.toHaveBeenCalled();
+  render(false);
+  pressEnter();
+  expect(onExecute).toHaveBeenCalledExactlyOnceWith('/help');
+});

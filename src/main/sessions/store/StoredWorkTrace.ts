@@ -24,6 +24,7 @@ const WORK_BLOCK_KINDS = new Set<ConversationWorkBlock['kind']>([
   'llm_turn',
   'approval',
   'user_input',
+  'user_steering',
   'plan_review',
   'compaction',
   'handoff',
@@ -157,6 +158,11 @@ export function readStoredWorkTrace(
   return { workTrace };
 }
 
+function isStoredWorkBlockPayload(block: ConversationWorkBlock): boolean {
+  if (hasProviderChannelCollision(block)) return false;
+  return block.kind !== 'user_steering' || (typeof block.summary === 'string' && Boolean(block.summary.trim()));
+}
+
 export function sanitizeStoredWorkTrace(trace: ConversationWorkTrace | null | undefined): ConversationWorkTrace | null {
   if (!trace || typeof trace !== 'object') return null;
   if (!['idle', 'running', 'complete', 'error', 'stopped'].includes(trace.status)) return null;
@@ -214,7 +220,7 @@ export function sanitizeStoredWorkTrace(trace: ConversationWorkTrace | null | un
       (!Array.isArray(block.result.providerOutputRefs) || !block.result.providerOutputRefs.every(isProviderOutputRef))
     )
       return null;
-    if (hasProviderChannelCollision(block)) return null;
+    if (!isStoredWorkBlockPayload(block)) return null;
   }
 
   return trace;

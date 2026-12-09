@@ -136,8 +136,6 @@ export function scanSurfaceForbidden() {
     'pre',
     '.knowledge-center-markdown',
     '.runtime-terminal-drawer',
-    '.work-process-tool-card-raw',
-    '.work-process-subagent-raw',
     '.work-process-tool-card-expand',
   ].join(', ');
   const PATTERNS = [

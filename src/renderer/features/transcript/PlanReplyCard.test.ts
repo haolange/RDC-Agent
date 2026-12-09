@@ -53,8 +53,11 @@ it('opens the approved plan in place with its verified text, and folds it again'
     expect(host.querySelector('[data-testid="plan-appendix"]')).not.toBeNull();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
-    await act(async () => toggle().click());
+    const fold = host.querySelector<HTMLButtonElement>('.plan-reply-card__fold')!;
+    fold.focus();
+    await act(async () => fold.click());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle());
     expect(host.querySelector('[data-testid="plan-appendix"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());

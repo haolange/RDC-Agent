@@ -1,5 +1,5 @@
 .composer-permission-popup {
-  width: min(24rem, 78vw);
+  width: min(18rem, 60vw);
   gap: var(--space-2);
   padding: var(--space-3);
   border-color: var(--token-border-strong);

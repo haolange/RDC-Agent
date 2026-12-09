@@ -157,7 +157,7 @@
       "complexity": 43
     },
     "src/renderer/features/composer/composerSendFlow.ts": {
-      "lines": 237,
+      "lines": 232,
       "complexity": 47
     },
     "src/renderer/features/composer/EffortMaxField.tsx": {
@@ -191,7 +191,7 @@
       "complexity": 44
     },
     "src/renderer/features/transcript/WorkProcessRowParts.tsx": {
-      "complexity": 70
+      "complexity": 60
     },
     "src/renderer/features/transcript/workProcessToolContentShared.ts": {
       "complexity": 45

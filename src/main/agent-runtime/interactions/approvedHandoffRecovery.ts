@@ -8,7 +8,7 @@ import {
 } from '../../sessions/store/sessionStores';
 import { readReferencedPlan } from '../../sessions/run/sessionPlanReference';
 import { assertDeclaredHandoffForPlan } from './applyDeclaredHandoff';
-import type { ActiveApprovedPlanSummary, RecoverableApprovedHandoff } from '@shared/types/planReview';
+import type { RecoverableApprovedHandoff } from '@shared/types/planReview';
 import type { PlanReviewStateDocument } from '../../sessions/run/PlanReviewStateStore';
 
 /** An accepted user request after approval may already have consumed the intended action. */
@@ -73,24 +73,6 @@ function findApprovedPlanBinding(
     approval: approval as ApprovedPlanBinding['approval'],
     offer,
     planTitle: ownerReview.title,
-  };
-}
-
-/** Exposes an active approved plan (even while running or after a partial/blocked pause) so the user can close it explicitly. */
-export function resolveActiveApprovedPlan(
-  sessionId: string,
-  approval: PlanReviewStateDocument | null,
-): ActiveApprovedPlanSummary | null {
-  const bound = findApprovedPlanBinding(sessionId, approval);
-  if (!bound) return null;
-  const { approval: state, offer, planTitle } = bound;
-  return {
-    planId: state.planId,
-    revision: state.revision,
-    planHash: state.approvedHash,
-    planUri: state.frozenUri,
-    planTitle,
-    agent: offer.targetAgentId,
   };
 }
 

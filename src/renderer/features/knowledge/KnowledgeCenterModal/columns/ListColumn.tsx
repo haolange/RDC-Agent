@@ -22,6 +22,7 @@ import type { useKnowledgeCenter } from '../useKnowledgeCenter';
 interface ListColumnProps {
   state: ReturnType<typeof useKnowledgeCenter>;
   inbox: KnowledgeCandidatesResult | null;
+  candidateHasSession: boolean;
   /** Why the review queue could not be read, when it could not. */
   inboxError?: string | null;
   /** Opens the import dialog; an empty card list offers it where the cards would be. */
@@ -116,10 +117,18 @@ function RecordRow({
   );
 }
 
-export function ListColumn({ state, inbox, inboxError, onImport, onRebuildIndex }: ListColumnProps) {
+function listStatus({ state, inbox, candidateHasSession, inboxError }: ListColumnProps) {
+  const candidateError = state.viewMode === 'candidates' ? inboxError : null;
+  const reason = candidateError ? null : emptyReason(state, inbox);
+  const loadingInbox = state.viewMode === 'candidates' && candidateHasSession && !inbox && !inboxError;
+  const loading = state.loadingQuery || state.loadingOverview || loadingInbox;
+  return { candidateError, reason, loading };
+}
+
+export function ListColumn(props: ListColumnProps) {
   const { t } = useI18n();
-  const reason = emptyReason(state, inbox);
-  const loading = state.loadingQuery || state.loadingOverview;
+  const { state, inbox, onImport, onRebuildIndex } = props;
+  const { candidateError, reason, loading } = listStatus(props);
   const candidateCount = inbox?.candidates.length ?? 0;
   const conflictCount = state.pack?.conflicts.length ?? 0;
   const hitById = new Map(state.pack?.hits.map((hit) => [hit.cardId, hit] as const) ?? []);
@@ -184,8 +193,8 @@ export function ListColumn({ state, inbox, inboxError, onImport, onRebuildIndex 
             <Skeleton shape="row" count={5} />
           </div>
         )}
-        {!loading && state.viewMode === 'candidates' && inboxError ? (
-          <InlineError detail={inboxError}>{t('app.error.loadFailed')}</InlineError>
+        {!loading && candidateError ? (
+          <InlineError detail={candidateError}>{t('app.error.loadFailed')}</InlineError>
         ) : null}
         {!loading && reason && (
           <div className="knowledge-center-empty" data-testid="knowledge-center-empty-list">

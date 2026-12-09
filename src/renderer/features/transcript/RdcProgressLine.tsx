@@ -1,7 +1,7 @@
 import { useI18n, type TranslationKey } from '../../i18n';
-import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
 import { useToolProgressStore } from '../../stores/toolProgressStore';
 import { useWorkClock } from './useWorkClock';
+import type { DiagnosticFact } from '../../patterns/CopyDiagnostics';
 import type { ReactNode } from 'react';
 import type { RdcOperationProgress } from '@shared/types/agentRuntime';
 
@@ -49,30 +49,22 @@ export function RdcProgressLine({ progress }: { progress: RdcOperationProgress }
   );
 }
 
-/** The technical facts behind the progress line, for whoever needs them. */
-export function RdcProgressDiagnostics({ progress }: { progress: RdcOperationProgress }) {
-  const { t } = useI18n();
-  return (
-    <CopyDiagnosticsButton
-      className="work-process-rdc-progress-diagnostics"
-      testId="work-process-rdc-progress-diagnostics"
-      facts={[
-        { label: t('chat.rdcProgressOperation'), value: progress.operation },
-        { label: t('chat.rdcProgressStage'), value: progress.stage },
-        { label: t('chat.rdcProgressNativeCall'), value: progress.nativeCall },
-        { label: t('chat.rdcProgressLastProgress'), value: new Date(progress.lastProgressAt).toISOString() },
-      ]}
-    />
-  );
-}
-
-/** A running call's progress subtitle and its copy-diagnostics action; both absent while it reports none. */
+/** A running call's progress subtitle and facts to copy with that call's diagnostics. */
 export function useRdcProgressSlots(
   toolCallId: string,
   running: boolean,
-): { line?: ReactNode; diagnostics?: ReactNode } {
+): { line?: ReactNode; facts?: readonly DiagnosticFact[] } {
+  const { t } = useI18n();
   const progress = useToolProgressStore((state) => (running ? state.byToolCall[toolCallId] : undefined));
   return progress
-    ? { line: <RdcProgressLine progress={progress} />, diagnostics: <RdcProgressDiagnostics progress={progress} /> }
+    ? {
+        line: <RdcProgressLine progress={progress} />,
+        facts: [
+          { label: t('chat.rdcProgressOperation'), value: progress.operation },
+          { label: t('chat.rdcProgressStage'), value: progress.stage },
+          { label: t('chat.rdcProgressNativeCall'), value: progress.nativeCall },
+          { label: t('chat.rdcProgressLastProgress'), value: new Date(progress.lastProgressAt).toISOString() },
+        ],
+      }
     : {};
 }

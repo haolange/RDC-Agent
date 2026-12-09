@@ -21,6 +21,8 @@ export interface TurnCompletionInput {
   finalAnswerText: string;
   disposition?: CompletionDisposition;
   evidenceRefs?: readonly CompletionArtifactRef[];
+  /** Host-verified user message and the checks waived in the delivered report. */
+  userOverride?: { userMessageId: string; waivedChecks?: readonly string[] };
   /** Host-observed limits in this turn; never populated from model arguments. */
   budgetEvidence?: TurnBudgetEvidence;
 }

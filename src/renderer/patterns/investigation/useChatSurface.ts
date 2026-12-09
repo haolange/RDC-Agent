@@ -18,7 +18,7 @@ export type ChatSurfaceState =
 
 const CACHE_LIMIT = 32;
 interface CachedSurface {
-  /** The session's newest record when the surface was resolved; a newer one may change what it binds. */
+  /** The investigation graph can change what the same surface spec binds to. */
   revision: string;
   surface: ChatSurfaceView;
 }
@@ -59,36 +59,34 @@ function readChatSurfaceDeduped(
 
 const LOADING: ChatSurfaceState = { status: 'loading' };
 
+function graphRevision(state: ReturnType<typeof useWorkflowStore.getState>, sessionId: string): string {
+  const slice = state.activeSessionId === sessionId ? state : state.bySessionId[sessionId];
+  const artifacts = slice?.tracePresentation?.rightPanel.artifacts;
+  if (artifacts?.storeDegraded) return 'unavailable';
+  return artifacts?.surfaceRevisions?.graph ?? '';
+}
+
 /**
  * The surface a chat answer links, as main resolves it against the session now. When the session writes a record, the
  * surface reads again and keeps showing what it had until the new answer arrives.
  */
 export function useChatSurface(sessionId: string, link: string): ChatSurfaceState {
   const api = useElectronApi();
-  const revision = useWorkflowStore((state) => {
-    const slice = state.activeSessionId === sessionId ? state : (state.bySessionId[sessionId] ?? null);
-    const presentation = slice?.tracePresentation;
-    if (!presentation) return '';
-    const { rows, totalCount } = presentation.rightPanel.artifacts;
-    const [newest] = rows;
-    return newest ? `${totalCount}|${newest.artifactId}|${newest.contentHash}` : '';
-  });
-  const waitingForTrace = useWorkflowStore((state) => {
-    const slice = state.activeSessionId === sessionId ? state : (state.bySessionId[sessionId] ?? null);
-    return Boolean(slice && !slice.tracePresentation && slice.traceLoad.status === 'loading');
-  });
+  const revision = useWorkflowStore((state) => graphRevision(state, sessionId));
   const key = `${sessionId}|${link}`;
   const [entering] = useState(() => !surfaces.has(key));
   const cached = surfaces.get(key);
   const fresh = cached?.revision === revision ? cached.surface : null;
   const requestKey = `${key}|${revision}`;
-  const read = useAsyncValue(fresh || waitingForTrace ? null : requestKey, async () => {
+  const read = useAsyncValue(fresh ? null : requestKey, async (signal) => {
     const result = await readChatSurfaceDeduped(api, sessionId, link, requestKey);
-    if (result.ok) remember(key, { revision, surface: result.surface });
+    if (!signal.aborted && revision === graphRevision(useWorkflowStore.getState(), sessionId)) {
+      if (result.ok) remember(key, { revision, surface: result.surface });
+      else surfaces.delete(key);
+    }
     return result;
   });
   if (fresh) return { status: 'ready', surface: fresh, entering };
-  if (waitingForTrace) return LOADING;
   if (read.status === 'error') return { status: 'failed', changed: false, detail: errorDetail(read.error) };
   if (read.status !== 'ready') return cached ? { status: 'ready', surface: cached.surface, entering } : LOADING;
   const result = read.value;

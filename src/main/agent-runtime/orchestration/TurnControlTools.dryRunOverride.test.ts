@@ -47,6 +47,9 @@ describe('turn_complete dryRun and userOverride', () => {
     const coordinator = new TurnCoordinator();
     const handle = await coordinator.beginTurn({ sessionKey: 's-override', turnId: 'turn-2' });
     handle.verifyUserOverrideMessage = (id) => (id === 'msg-real' ? '停下来按现状结束吧' : null);
+    handle.eligibleUserOverrideMessages = () => [
+      { userMessageId: 'msg-real', excerpt: '停下来按现状结束吧', createdAt: 1_000 },
+    ];
 
     const tool = createTurnCompletionTool(handle);
     await expect(
@@ -77,7 +80,6 @@ describe('turn_complete dryRun and userOverride', () => {
     const valid = await tool.execute('call-ok', {
       disposition: 'blocked',
       userOverride: {
-        userMessageId: 'msg-real',
         reason: 'User asked to accept current partial state',
         waivedChecks: ['independent_verifier'],
       },

@@ -406,6 +406,25 @@ it('reads authority after a lost approval response without replaying or executin
   expect(usePlanReviewStore.getState().bySession.s.decision?.kind).toBe('approve');
 });
 
+it('restores a manual handoff on the same page when the approved send is rejected', async () => {
+  const result = approved();
+  mock.answer.mockImplementationOnce(async () => {
+    endOwningTurn();
+    return result;
+  });
+  mock.send.mockResolvedValueOnce({ status: 'rejected', requestId: 'execute' });
+  const projection = {
+    ...result.planReview,
+    projectionVersion: result.planReview.projectionVersion + 1,
+    approvedHandoff: { agent: 'general', label: 'Execute' },
+  };
+  mock.history.mockResolvedValueOnce({ planReview: projection });
+  await useTestSubmit()(request, approve);
+  expect(mock.send).toHaveBeenCalledOnce();
+  expect(mock.history).toHaveBeenCalledExactlyOnceWith('s');
+  expect(usePlanReviewStore.getState().bySession.s).toEqual(projection);
+});
+
 it('surfaces a refused approval and allows retry while releasing subscriptions', async () => {
   mock.answer.mockRejectedValueOnce(
     Object.assign(new Error('HOOK_DENIED: agent.before-handoff'), { code: 'HOOK_DENIED' }),

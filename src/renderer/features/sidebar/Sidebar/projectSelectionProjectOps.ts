@@ -89,6 +89,11 @@ export async function loadSessionsOp(
   });
 }
 
+function applyProjectList(ctx: ProjectSelectionLoaderOpsContext, projects: ProjectRecord[]) {
+  ctx.setProjects(projects);
+  ctx.pruneTreeForProjects(new Set(projects.map((project) => project.projectId)));
+}
+
 export async function loadProjectsOp(
   ctx: ProjectSelectionLoaderOpsContext,
   preferredProjectId?: string | null,
@@ -101,9 +106,7 @@ export async function loadProjectsOp(
   }
 
   const nextProjects = result.projects;
-  ctx.setProjects(nextProjects);
-  const visibleProjectIds = new Set(nextProjects.map((project) => project.projectId));
-  ctx.pruneTreeForProjects(visibleProjectIds);
+  applyProjectList(ctx, nextProjects);
   options.onProjectsListed?.();
 
   const targetProject =
@@ -165,7 +168,13 @@ export async function handleRemoveProjectOp(ctx: ProjectSelectionHandlerOpsConte
   ctx.setIsBusy(true);
   try {
     await window.electronAPI.project.remove(targetProject.projectId);
-    await ctx.loadProjects();
+    const currentProject = ctx.getCurrentProject();
+    if (!currentProject || currentProject.projectId === targetProject.projectId) {
+      await ctx.loadProjects();
+      return;
+    }
+    const { projects } = await window.electronAPI.project.list();
+    applyProjectList(ctx, projects);
   } finally {
     ctx.setIsBusy(false);
   }

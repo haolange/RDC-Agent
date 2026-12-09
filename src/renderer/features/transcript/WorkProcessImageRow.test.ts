@@ -2,6 +2,7 @@
 import { act, createElement, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ClipboardContext } from '../../lib/clipboard';
 import { WorkProcessImageRow } from './WorkProcessImageRow';
 import type { ToolRowModel } from './workProcessToolTypes';
 vi.mock('../../i18n', () => ({
@@ -23,9 +24,6 @@ vi.mock('./WorkProcessImageThumbs', () => ({
       { 'data-gallery': true },
       previews.map((p) => createElement('img', { key: p.previewId, 'data-preview': p.previewId })),
     ),
-}));
-vi.mock('./WorkProcessToolCardParts', () => ({
-  RawPanel: ({ row }: { row: ToolRowModel }) => createElement('pre', null, row.id),
 }));
 vi.mock('./WorkProcessFamilyLayers', () => ({ CopyPathButton: () => null }));
 let host: HTMLDivElement;
@@ -53,8 +51,7 @@ const row = (count: number, retained = true): ToolRowModel => {
         target: `image-${i}.png`,
         duration: '1ms',
         imagePreviews: retained ? [{ previewId: String(i), fileName: `${i}.png`, mimeType: 'image/png' }] : [],
-        argsLines: [],
-        rawLines: [],
+        diagnostics: [{ label: 'Receipt', value: `{"trace_id":"raw-image-${i}"}` }],
       }) as unknown as ToolRowModel,
   );
   return { ...calls[0], imageCalls: calls };
@@ -69,7 +66,8 @@ it.each([1, 4, 5, 25])(
     const more = host.querySelector<HTMLButtonElement>('button[aria-label^="chat.imagesShowMore"]');
     expect(Boolean(more)).toBe(count > 4);
     await act(async () => (more ?? host.querySelector('button')!).click());
-    expect(host.querySelectorAll('[data-image-call-id]')).toHaveLength(Math.min(count, 20));
+    expect(host.querySelectorAll('[data-testid="work-process-tool-diagnostics"]')).toHaveLength(Math.min(count, 20));
+    expect(host.textContent).not.toContain('trace_id');
     if (count > 20) {
       const load = Array.from(host.querySelectorAll('button')).find((button) =>
         button.textContent?.includes('imagesLoadMore'),
@@ -84,4 +82,23 @@ it('retains a truthful count when historical preview references are missing', as
   expect(host.textContent).toContain('chat.imagesViewed:2');
   expect(host.textContent).toContain('chat.imageMissingReference');
   expect(host.querySelectorAll('img')).toHaveLength(0);
+});
+
+it('copies the correct receipt per image alongside the named preview', async () => {
+  const copy = vi.fn(async () => true);
+  await act(async () =>
+    root.render(
+      createElement(ClipboardContext.Provider, {
+        value: copy,
+        children: createElement(WorkProcessImageRow, { row: row(2) }),
+      }),
+    ),
+  );
+  await act(async () => host.querySelector('button')!.click());
+  expect(host.querySelector('[data-image-call-id="1"]')?.textContent).toContain('1.png');
+  const copyButton = host.querySelector<HTMLButtonElement>(
+    '[data-image-call-id="1"] [data-testid="work-process-tool-diagnostics"]',
+  );
+  await act(async () => copyButton!.click());
+  expect(copy).toHaveBeenCalledWith('Receipt: {"trace_id":"raw-image-1"}');
 });

@@ -63,7 +63,7 @@ export function TitleBar({
           </div>
         </div>
         <PlainButton
-          className="shell-panel-toggle titlebar-panel-toggle"
+          className="titlebar-panel-toggle"
           data-testid="titlebar-left-panel-toggle"
           onClick={!leftToggleDisabled ? onToggleLeft : undefined}
           aria-label={leftPanelToggleLabel}
@@ -71,14 +71,14 @@ export function TitleBar({
           data-tooltip={leftToggleDisabled ? autoCollapsedTitle : leftPanelToggleLabel}
           disabled={leftToggleDisabled}
         >
-          <Icon name="sidebar-left" size={18} className="shell-panel-toggle-icon" />
+          <Icon name="sidebar-left" size={18} />
         </PlainButton>
       </div>
       <div className="app-titlebar-right no-drag">
         {utilities}
         {isRightRailVisible && (
           <PlainButton
-            className="shell-panel-toggle titlebar-panel-toggle"
+            className="titlebar-panel-toggle"
             data-testid="titlebar-right-panel-toggle"
             onClick={!rightToggleDisabled ? onToggleRight : undefined}
             aria-label={rightPanelToggleLabel}
@@ -86,7 +86,7 @@ export function TitleBar({
             data-tooltip={rightToggleDisabled ? autoCollapsedTitle : rightPanelToggleLabel}
             disabled={rightToggleDisabled}
           >
-            <Icon name="sidebar-right" size={18} className="shell-panel-toggle-icon" />
+            <Icon name="sidebar-right" size={18} />
           </PlainButton>
         )}
         <WindowControls

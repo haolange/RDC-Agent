@@ -118,7 +118,6 @@ const PlanReviewProjectionSchema: z.ZodType<PlanReviewProjection> = z.object({
   review: record<NonNullable<PlanReviewProjection['review']>>().nullable(),
   recoverable: record<NonNullable<PlanReviewProjection['recoverable']>>().nullable(),
   approvedHandoff: record<NonNullable<PlanReviewProjection['approvedHandoff']>>().optional(),
-  activeApprovedPlan: record<NonNullable<PlanReviewProjection['activeApprovedPlan']>>().optional(),
   error: z.string().optional(),
   decision: z
     .object({ reviewId: z.string(), kind: enumOf<'approve' | 'reject' | 'cancel'>()(['approve', 'reject', 'cancel']) })

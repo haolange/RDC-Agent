@@ -21,6 +21,7 @@ import { OpenAICompatibleProvider } from './OpenAICompatibleProvider';
 import { OpenAIResponsesProvider } from './OpenAIResponsesProvider';
 import { streamWithUnauthorizedRefresh } from './AccountStreamRetry';
 import { createGitLabDuoProvider, createSapAiCoreProvider } from './DedicatedAiSdkProviders';
+import type { CatalogModelRoute } from '@shared/types/providerCapability';
 import type { AssistantMessage, AssistantMessageEvent, Context, Model, StreamOptions } from '../core/types';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type { LlmProviderProtocol } from '@shared/types/settings';
@@ -28,18 +29,16 @@ import type { LLMProviderConfig } from '../../settings/provider-auth/ProviderRun
 
 function resolveRuntimeBaseUrl(
   providerId: string,
-  protocol: LlmProviderProtocol,
-  requestBaseUrl: string | undefined,
+  route: CatalogModelRoute,
   leaseBaseUrl: string | undefined,
 ): string | undefined {
+  const { protocol, baseUrl: requestBaseUrl, source } = route;
   if (protocol === 'OllamaOpenAICompatibleChatCompletions') {
     return normalizeLocalBaseUrl(requestBaseUrl ?? leaseBaseUrl);
   }
   const surface = getLoadedProviderSurface(providerId);
   const dynamicLeaseBase = surface?.accountAuth?.credential.baseUrlField ? leaseBaseUrl?.trim() : undefined;
-  const staticRouteUrls = new Set(surface?.routes.map((route) => route.baseUrl.replace(/\/+$/u, '')) ?? []);
-  const normalizedRequestBase = requestBaseUrl?.trim().replace(/\/+$/u, '');
-  if (dynamicLeaseBase && (!normalizedRequestBase || staticRouteUrls.has(normalizedRequestBase))) {
+  if (dynamicLeaseBase && source !== 'user') {
     const normalizedLease = dynamicLeaseBase.replace(/\/+$/u, '');
     return protocol === 'AnthropicMessages' && !normalizedLease.endsWith('/v1')
       ? `${normalizedLease}/v1`
@@ -311,12 +310,7 @@ export class ConfiguredRuntimeProvider implements ProviderStrategy {
       if (!activeLease)
         return missingProviderStream(new Error(`Provider ${decoded.providerId} credential lease was released.`));
       const latest = activeLease.provider;
-      const latestBaseUrl = resolveRuntimeBaseUrl(
-        decoded.providerId,
-        protocol,
-        requestPlan.route.baseUrl,
-        latest.baseUrl,
-      );
+      const latestBaseUrl = resolveRuntimeBaseUrl(decoded.providerId, requestPlan.route, latest.baseUrl);
       const connectionValues = activeLease.connectionValues;
       const createWithApiKey = (
         apiKey: string,

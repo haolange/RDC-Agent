@@ -40,6 +40,7 @@ describe('Copilot account catalog parser', () => {
           kind: 'levels',
           supportsOff: true,
           levels: ['low', 'medium', 'high', 'xhigh'],
+          defaultState: 'known',
           defaultSelection: 'high',
         },
       },
@@ -245,6 +246,7 @@ describe('Copilot account catalog parser', () => {
           reasoning: expect.objectContaining({
             kind: 'levels',
             levels: ['low', 'medium', 'high', 'max'],
+            defaultState: 'known',
             defaultSelection: 'high',
             wireProfile: expect.objectContaining({
               kind: 'anthropic',
@@ -257,7 +259,7 @@ describe('Copilot account catalog parser', () => {
     ]);
   });
 
-  it('parses capabilities.supports.reasoning_effort from live Copilot models and defaults to medium when omitted', () => {
+  it('keeps live Copilot effort levels selectable when the default is missing or is not a supported level', () => {
     const catalog = parseCopilotModelCatalog({
       data: [
         {
@@ -281,6 +283,7 @@ describe('Copilot account catalog parser', () => {
           name: 'Gemini 4 Hydrogen',
           model_picker_enabled: true,
           supported_endpoints: ['/chat/completions'],
+          default_reasoning_effort: 'max',
           capabilities: {
             type: 'chat',
             supports: { reasoning_effort: ['low', 'medium', 'high', 'xhigh'], tool_calls: true },
@@ -295,14 +298,16 @@ describe('Copilot account catalog parser', () => {
       kind: 'levels',
       supportsOff: true,
       levels: ['low', 'medium', 'high', 'xhigh', 'max'],
-      defaultSelection: 'medium',
+      defaultState: 'unknown',
+      defaultSelection: 'low',
     });
     const hydrogen = catalog.contributions.find((m) => m.modelId === 'gemini-4-hydrogen');
     expect(hydrogen?.controls?.reasoning).toMatchObject({
       kind: 'levels',
       supportsOff: false,
       levels: ['low', 'medium', 'high', 'xhigh'],
-      defaultSelection: 'medium',
+      defaultState: 'unknown',
+      defaultSelection: 'low',
     });
     expect(
       parseCopilotBillingContribution('gemini-4-hydrogen', catalog.billingByModel['gemini-4-hydrogen']),

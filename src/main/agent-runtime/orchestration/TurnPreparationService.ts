@@ -41,7 +41,7 @@ import {
   partitionDeferredTools,
   preactivateWorkflowTools,
 } from './deferredTools';
-import { prepareReviewRoutes } from './ReviewRoutes';
+import { createReviewRoutes } from './ReviewRoutes';
 import {
   countContinuationDecisions,
   type FrozenAttachmentManifestEntry,
@@ -481,7 +481,7 @@ export class TurnPreparationService {
           mcpConnectionErrors,
           mcpLease,
           credentialHandle: input.credentialHandle,
-          ...(await prepareReviewRoutes(turnSettings.agentModels, input, !!approvedExecution)),
+          ...createReviewRoutes(turnSettings.agentModels, input, !!approvedExecution),
           promptCache,
           effectivePlan,
           approvedExecution,

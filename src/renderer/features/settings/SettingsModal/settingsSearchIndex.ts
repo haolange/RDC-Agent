@@ -34,9 +34,9 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'personalization',
     section: 'general',
-    titleKey: 'settings.personalization',
+    titleKey: 'settings.globalInstructions',
     keywords: ['instructions', 'personalization', '个性化', '指令'],
-    target: 'general',
+    target: 'personalization',
   },
   {
     id: 'crash-files',

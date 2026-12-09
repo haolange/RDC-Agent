@@ -63,6 +63,11 @@
   gap: var(--space-4);
 }
 
+.settings-field.is-row > .settings-field-control {
+  flex-shrink: 0;
+  max-inline-size: 100%;
+}
+
 @container settings-panel (max-width: 36rem) {
   .settings-field.is-row {
     flex-direction: column;

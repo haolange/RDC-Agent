@@ -1090,7 +1090,9 @@ describe('buildWorkProcessPresentation', () => {
         type: 'tool',
         id,
         duration: `${index + 1}ms`,
-        rawLines: expect.arrayContaining([expect.stringContaining(`document ${index}`)]),
+        diagnostics: expect.arrayContaining([
+          expect.objectContaining({ value: expect.stringContaining(`document ${index}`) }),
+        ]),
       })),
     );
     expect(section?.type === 'section' ? section.steps : []).toHaveLength(3);
@@ -1190,8 +1192,8 @@ describe('buildWorkProcessPresentation', () => {
     );
     expect(row).toMatchObject({ type: 'tool', previewLines: ['Files inspected', 'Output after receipt'] });
     if (row.type !== 'tool') throw new Error('expected tool row');
-    expect(row.rawLines.join('\n')).toContain(ref);
-    expect(row.rawLines.join('\n')).toContain(hash);
+    expect(row.diagnostics).toContainEqual(expect.objectContaining({ value: expect.stringContaining(ref) }));
+    expect(row.diagnostics).toContainEqual(expect.objectContaining({ value: expect.stringContaining(hash) }));
     expect(JSON.parse(resultPreview).data.details).toEqual({ evidenceArtifact: { ref, hash }, matched: 12 });
   });
 
@@ -1269,7 +1271,7 @@ describe('buildWorkProcessPresentation', () => {
     );
     expect(row).toMatchObject({ type: 'tool', previewLines: [summary, 'Check the original file'] });
     if (row.type !== 'tool') throw new Error('expected tool row');
-    expect(row.rawLines.join('\n')).toContain('textPointer');
+    expect(row.diagnostics).toContainEqual(expect.objectContaining({ value: expect.stringContaining('textPointer') }));
   });
 
   it('preserves info, warning, and error diagnostic severity in Work Process rows', () => {
@@ -1405,7 +1407,9 @@ describe('buildWorkProcessPresentation', () => {
     expect(tool.verb).toBe('提交计划');
     expect(tool.diagnosticCaption).toBe('数组元素数不得大于 4（实际: 5）');
     expect(tool.previewLines).toEqual([]);
-    expect(tool.rawLines.join('\n')).toContain('TOOL_SCHEMA_VIOLATION');
+    expect(tool.diagnostics).toContainEqual(
+      expect.objectContaining({ value: expect.stringContaining('TOOL_SCHEMA_VIOLATION') }),
+    );
   });
 
   it('folds answer-only follow-up thinking into a quiet section and omits Reply boundaries', () => {
@@ -1587,7 +1591,9 @@ describe('buildWorkProcessPresentation', () => {
     expect(preview).not.toContain('trace_id');
     expect(preview).not.toContain('duration_ms');
     expect(preview).not.toMatch(/"ok"\s*:/);
-    expect(shellRow.rawLines.join('\n')).toContain('trace_id');
+    expect(shellRow.diagnostics).toContainEqual(
+      expect.objectContaining({ value: expect.stringContaining('trace_id') }),
+    );
   });
 
   it('projects skill_read as a short description plus path chip, not full markdown', () => {
@@ -1662,7 +1668,9 @@ describe('buildWorkProcessPresentation', () => {
     expect(skillRow.previewLines[0]).toContain('Establish qiushi');
     expect(skillRow.previewLines.join('\n')).not.toContain('Long body that must not fill');
     expect(skillRow.previewLines.join('\n')).not.toContain('trace_id');
-    expect(skillRow.rawLines.join('\n')).toContain('Long body that must not fill');
+    expect(skillRow.diagnostics).toContainEqual(
+      expect.objectContaining({ value: expect.stringContaining('Long body that must not fill') }),
+    );
   });
 
   it('strips Unicode line gutters and projects file preview kind', () => {
@@ -1851,7 +1859,9 @@ describe('buildWorkProcessPresentation', () => {
     expect(row.pathChip).toBeUndefined();
     expect(row.chips).toBeUndefined();
     expect(row.previewLines).toEqual(['Offloaded grep matches']);
-    expect(row.rawLines.join('\n')).toContain('session://tool-outputs/call-9.json');
+    expect(row.diagnostics).toContainEqual(
+      expect.objectContaining({ value: expect.stringContaining('session://tool-outputs/call-9.json') }),
+    );
   });
 
   it('projects adjacent task snapshots with N of M counts and task anchors', () => {

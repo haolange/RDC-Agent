@@ -18,7 +18,7 @@ Surface 是一棵组件树：`components` 平铺，每个带 `id`；`root` 指�
 - 叙述用 `text`，每个数写成 `{name}` 占位并在 `values` 绑定。要强调的一条结论用 `callout`，`claimId` 带出它的验证等级。
 - 调查结构直接用记录：`claim`、`experiment`、`passGraph`、`resourceLifetime`、`gpuTiming`、`shaderDiff`、`captureAlignment`，论证顺序用 `evidenceChain`。
 - 同级的几个视角用 `tabs`，一组相关组件用 `card`，段落标题用 `heading`。
-- 下一步用 `actions`：`ask` 预置一句追问，`exportDeveloperReport` 导出技术报告。
+- 下一步用 `actions`。`ask` 预置一句追问。聊天界面的 `openUsageReport` 打开本会话逐轮用量。视觉报告的 `exportDeveloperReport` 导出所绑定的技术报告。
 
 ## 交付
 

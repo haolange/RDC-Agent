@@ -41,7 +41,6 @@ export const SessionRenameArgsSchema = z.tuple([
 ]);
 
 export const SessionIdOnlyArgsSchema = z.tuple([ipcId(128, 'sessionId')]);
-export const SessionCloseApprovedPlanArgsSchema = SessionIdOnlyArgsSchema;
 
 /** One intent on the session's model lanes: the fields it sets, with its client revision (see SessionModelLanes). */
 export const SessionSetModelOverrideArgsSchema = z.tuple([

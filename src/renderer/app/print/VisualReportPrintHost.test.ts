@@ -90,6 +90,7 @@ it('prints in the light theme and gives the window its own theme and layout back
   expect(document.documentElement.dataset.printSurface).toBe('');
   // A print cannot be switched: every tab and collapsible lies open under its title.
   const printed = document.querySelector('.print-surface [data-testid="visual-report"]');
+  expect(printed?.querySelector('.visual-report-title')?.textContent).toBe(view.title);
   expect(printed?.querySelector('[role="tab"]')).toBeNull();
   expect([...printed!.querySelectorAll('.surface-group-title')].map((title) => title.textContent)).toEqual([
     'Strands',

@@ -60,7 +60,7 @@ Use `pnpm run check:qa-ids` for `trace-*` ids that Browser QA addresses, `pnpm r
 - Plan review lives on the transcript / Composer gate, not this lane.
 - Current-run records are shown first, prior-run records are grouped as history, missing files remain visible as `failed`, and source inputs never enter this lane.
 - The renderer names this lane Outputs.
-- Investigation Artifacts use the separate Artifacts lane (`Tasks / Artifacts / Outputs / Context / Capture`).
+- Investigation Artifacts use the separate Artifacts lane (`Tasks / Artifacts / Outputs / Context / Capture / Interject`).
 
 ## Context and Capture lanes
 

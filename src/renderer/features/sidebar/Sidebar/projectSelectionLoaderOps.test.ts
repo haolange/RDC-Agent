@@ -1,7 +1,12 @@
 import { AppError } from '@shared/errors/appError';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activateSessionStores, switchSessionStores } from '../../../stores/sessionLifecycle';
-import { handleProjectSelectOp, loadProjectsOp, loadSessionsOp } from './projectSelectionProjectOps';
+import {
+  handleProjectSelectOp,
+  handleRemoveProjectOp,
+  loadProjectsOp,
+  loadSessionsOp,
+} from './projectSelectionProjectOps';
 import { handleSessionActivateOp, handleSessionCreateOp, selectSessionOp } from './projectSelectionSessionOps';
 import type { ProjectSelectionHandlerOpsContext, ProjectSelectionLoaderOpsContext } from './projectSelectionContext';
 import type { ProjectRecord } from '@shared/types/session';
@@ -346,6 +351,39 @@ describe('loadProjectsOp listing gate', () => {
 
     expect(order.slice(0, 2)).toEqual(['setProjects', 'onProjectsListed']);
     expect(order).toContain('reloadSettings');
+  });
+
+  it('refreshes the project list after removing an inactive project and keeps the current workbench selection', async () => {
+    const active = project('active');
+    const inactive = project('inactive');
+    const projects = [project('other'), active];
+    const remove = vi.fn(async () => undefined);
+    const list = vi.fn(async () => ({ projects }));
+    vi.stubGlobal('window', { electronAPI: { project: { remove, list } } });
+
+    const ctx = {
+      getCurrentProject: () => active,
+      setSidebarError: vi.fn(),
+      setIsBusy: vi.fn(),
+      projectMenuOpen: false,
+      loadProjects: vi.fn(),
+      setProjects: vi.fn(),
+      pruneTreeForProjects: vi.fn(),
+      setCurrentProject: vi.fn(),
+      setCurrentSessionId: vi.fn(),
+      setRightRailTarget: vi.fn(),
+    } as unknown as ProjectSelectionHandlerOpsContext;
+
+    await handleRemoveProjectOp(ctx, inactive);
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith(inactive.projectId);
+    expect(list).toHaveBeenCalledOnce();
+    expect(ctx.setProjects).toHaveBeenCalledWith(projects);
+    expect(ctx.pruneTreeForProjects).toHaveBeenCalledWith(new Set(['other', 'active']));
+    expect(ctx.loadProjects).not.toHaveBeenCalled();
+    expect(ctx.setCurrentProject).not.toHaveBeenCalled();
+    expect(ctx.setCurrentSessionId).not.toHaveBeenCalled();
+    expect(ctx.setRightRailTarget).not.toHaveBeenCalled();
   });
 });
 

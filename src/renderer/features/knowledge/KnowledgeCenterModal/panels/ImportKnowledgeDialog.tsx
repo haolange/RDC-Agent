@@ -65,14 +65,16 @@ export function ImportKnowledgeDialog({ importer, candidates, spaces }: ImportKn
             {t('knowledgeCenter.importBack')}
           </Button>
         )}
-        <Button
-          variant="primary"
-          disabled={importer.busy || newCount === 0}
-          data-testid="knowledge-center-import-run"
-          onClick={() => void importer.importSource()}
-        >
-          {t('knowledgeCenter.importRunCount', { count: newCount })}
-        </Button>
+        {newCount > 0 ? (
+          <Button
+            variant="primary"
+            disabled={importer.busy}
+            data-testid="knowledge-center-import-run"
+            onClick={() => void importer.importSource()}
+          >
+            {t('knowledgeCenter.importRunCount', { count: newCount })}
+          </Button>
+        ) : null}
       </>
     ) : (
       <>
@@ -140,14 +142,14 @@ export function ImportKnowledgeDialog({ importer, candidates, spaces }: ImportKn
               data-testid="knowledge-center-import-file"
               onDragOver={(event) => {
                 event.preventDefault();
-                setDragging(true);
+                setDragging(!importer.busy);
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={(event) => {
                 event.preventDefault();
                 setDragging(false);
                 const file = event.dataTransfer.files[0];
-                if (file) void importer.dropFile(file);
+                if (file && !importer.busy) void importer.dropFile(file);
               }}
             >
               <Icon name="upload" size={20} className="knowledge-import-drop-icon" />
@@ -179,7 +181,7 @@ export function ImportKnowledgeDialog({ importer, candidates, spaces }: ImportKn
         <>
           <OutcomeSummary items={planned} written={false} />
           <ImportItems items={planned} written={false} />
-          <p className="knowledge-import-lead">{t('knowledgeCenter.importPreviewHint')}</p>
+          {newCount > 0 ? <p className="knowledge-import-lead">{t('knowledgeCenter.importPreviewHint')}</p> : null}
         </>
       ) : null}
 

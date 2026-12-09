@@ -18,6 +18,7 @@ export interface ToolOutcomeReview {
 
 export type ToolOutcome =
   | { type: 'investigation'; title: string; kind?: InvestigationArtifactKind; status?: InvestigationArtifactStatus }
+  | { type: 'completionCheck'; ready: boolean }
   | {
       type: 'completion';
       disposition: 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
@@ -54,13 +55,19 @@ export function leadingGap(items: readonly UnresolvedItem[]): { item: Unresolved
   return item ? { item, others: items.length - 1 } : undefined;
 }
 
-/** The verb a closing-reviewed declaration reads with: what the review decided, not that a declaration was recorded. */
+/** Readiness, an accepted delivery, and a review that did not accept a declaration have distinct titles. */
 export function toolOutcomeVerb(outcome: ToolOutcome | undefined, t: Translator): string | undefined {
-  const verdict = outcome?.type === 'completion' ? outcome.review?.verdict : undefined;
-  return verdict ? t(`chat.toolOutcomeClosingReview.${verdict}`) : undefined;
+  if (outcome?.type === 'completionCheck') {
+    return t(outcome.ready ? 'chat.toolOutcomeReadinessReady' : 'chat.toolOutcomeReadinessGaps');
+  }
+  if (outcome?.type !== 'completion') return undefined;
+  const verdict = outcome.review?.verdict;
+  return verdict && verdict !== 'accept'
+    ? t(`chat.toolOutcomeClosingReview.${verdict}`)
+    : t(`chat.toolOutcomeCompletion.${outcome.disposition}`);
 }
 
-/** Present structured results; protocol receipts remain in the existing details/raw path. */
+/** Present structured results. Protocol receipts are available via diagnostics. */
 export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: string): ToolOutcome | undefined {
   const record = toRecord(parsed);
   const details = getDetailsRecord(record) ?? record;
@@ -77,7 +84,10 @@ export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: 
     };
   }
   if (toolName === 'turn_complete') {
-    const disposition = details?.disposition ?? args?.disposition;
+    if (details?.dryRun === true) {
+      return typeof details.ready === 'boolean' ? { type: 'completionCheck', ready: details.ready } : undefined;
+    }
+    const disposition = details?.disposition;
     if (
       disposition === 'completed' ||
       disposition === 'partial' ||
@@ -103,7 +113,7 @@ export function getToolOutcome(toolName: string, parsed: unknown, argsPreview?: 
           })
         : [];
       const review = closingReviewOf(details);
-      const summary = text(details?.summary) || text(toRecord(args?.result)?.summary);
+      const summary = text(details?.summary);
       return {
         type: 'completion',
         disposition,

@@ -75,5 +75,9 @@ export function reportDiagnosticFacts(report: InvestigationReport, t: Translator
     { label: t(`${prefix}.references`), value: contract?.links },
     { label: t(`${prefix}.status`), value: contract?.status },
     { label: t(`${prefix}.candidateStatus`), value: contract?.candidateStatus },
+    ...(report.waivedChecks ?? []).map((check) => ({
+      label: t(`${prefix}.waivedChecks`),
+      value: `${check.check} · ${check.userMessageId} · ${check.reason}`,
+    })),
   ];
 }

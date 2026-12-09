@@ -13,9 +13,10 @@ import { RightRailContext } from './RightRailContext';
 import { RightRailEmptyState as EmptyState } from './RightRailEmptyState';
 import { RightRailOutputList } from './RightRailOutputList';
 import { RightRailTaskList } from './RightRailTaskList';
+import { TurnSteeringPanel } from './TurnSteeringPanel';
 import type { RdcContextPanelViewModel, TaskContextPanelViewModel } from '@shared/types/trace';
 
-type RailTab = 'tasks' | 'artifacts' | 'outputs' | 'context' | 'capture';
+type RailTab = 'tasks' | 'artifacts' | 'outputs' | 'context' | 'capture' | 'steering';
 
 const RailSection: React.FC<{
   id: RailTab;
@@ -34,8 +35,7 @@ const RailSection: React.FC<{
 );
 
 /**
- * The session inspector: one tab bar over Tasks / Artifacts / Outputs / Context / Capture, showing one
- * section at a time so an empty session is one quiet panel rather than five stacked placeholders. Until the session's
+ * The session inspector shows one section at a time. Until the session's
  * first projection arrives each tab holds row placeholders, never an empty state it might contradict a moment later.
  */
 export const SessionRightRail: React.FC = () => {
@@ -45,7 +45,7 @@ export const SessionRightRail: React.FC = () => {
   const presentation = useWorkflowStore((state) => state.tracePresentation);
   const traceLoad = useWorkflowStore((state) => state.traceLoad);
   const loadFailure =
-    traceLoad.status === 'failed' && sessionId ? (
+    tab !== 'steering' && traceLoad.status === 'failed' && sessionId ? (
       <FailureAlert
         reason={traceLoad.reason}
         contextKey="app.error.loadFailed"
@@ -81,9 +81,17 @@ export const SessionRightRail: React.FC = () => {
     { id: 'outputs', label: t('control.rightRail.outputs.title'), icon: <Icon name="output" />, count: outputCount },
     { id: 'context', label: t('control.rightRail.context.title'), icon: <Icon name="layers" /> },
     { id: 'capture', label: t('control.rightRail.capture.title'), icon: <Icon name="capture" /> },
+    { id: 'steering', label: t('control.rightRail.steering.title'), icon: <Icon name="edit" /> },
   ] satisfies Array<TabItem & { id: RailTab }>;
 
   const panel = (() => {
+    if (tab === 'steering') {
+      return (
+        <RailSection id="steering" title={t('control.rightRail.steering.title')}>
+          <TurnSteeringPanel sessionId={sessionId} />
+        </RailSection>
+      );
+    }
     if (!presentation) {
       return (
         <RailSection id={tab} title={tabs.find((item) => item.id === tab)?.label ?? ''}>
@@ -149,13 +157,13 @@ export const SessionRightRail: React.FC = () => {
           </RailSection>
         );
       case 'capture':
-        return hasCapture && taskContext && captureContext ? (
-          <section className="right-rail-section" data-testid="right-rail-capture">
-            <CapturePanel task={taskContext} capture={captureContext} />
-          </section>
-        ) : (
+        return (
           <RailSection id="capture" title={t('control.rightRail.capture.title')}>
-            <EmptyState kind="capture" copy={t('control.rightRail.capture.empty')} />
+            {hasCapture && taskContext && captureContext ? (
+              <CapturePanel task={taskContext} capture={captureContext} />
+            ) : (
+              <EmptyState kind="capture" copy={t('control.rightRail.capture.empty')} />
+            )}
           </RailSection>
         );
     }

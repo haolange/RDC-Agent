@@ -8,7 +8,7 @@ import { PlainButton } from '../../ui/PlainButton';
 import { ScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { useNestedWorkProcessContent, type WorkProcessContentProps } from './workProcessContentContext';
 import { SubagentCallDetails } from './SubagentCallDetails';
-import { DelegatedToolReceipt } from './DelegatedToolReceipt';
+import { DelegationDiagnostics } from './DelegationDiagnostics';
 import { DelegationBody } from './DelegationBody';
 import { WorkDisclosure } from './WorkDisclosure';
 import { subagentResultErrorCode, subagentTraceRetriable, type SubagentWorkRow } from './subagentRowModel';
@@ -40,7 +40,7 @@ export function SubagentRowBody({
   const openAgentSettings = useSettingsNavigationStore((store) => store.openAgent);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const { page, loading, headerLoading, hasEarlier, loadEarlier, retry, header, status } = state;
-  const { expanded, workOpen, finalOpen, detailsOpen, factsOpen, constraintsOpen, toggle } = disclosure;
+  const { expanded, workOpen, finalOpen, factsOpen, constraintsOpen, toggle } = disclosure;
   const delegation = {
     sessionId,
     parentToolCallId: row.id,
@@ -60,22 +60,23 @@ export function SubagentRowBody({
       }
     });
   }, [loadEarlier]);
-  const renderToolDetail = React.useCallback(
+  const renderToolDiagnostics = React.useCallback(
     (tool: Extract<WorkProcessRow, { type: 'tool' }>) =>
-      tool.status === 'complete' ||
-      tool.status === 'error' ||
-      tool.status === 'cancelled' ||
-      tool.status === 'skipped' ? (
-        <DelegatedToolReceipt
-          sessionId={sessionId}
-          parentToolCallId={row.id}
-          toolCallId={tool.id}
-          childSessionId={header?.childSessionId}
-          executionId={header?.executionId}
-          generation={header?.generation}
+      tool.hasDelegatedReceipt && sessionId && header?.childSessionId ? (
+        <DelegationDiagnostics
+          key={`${sessionId}:${header.childSessionId}:${header.executionId}:${header.generation}`}
+          location={{
+            sessionId,
+            parentToolCallId: row.id,
+            childSessionId: header.childSessionId,
+            executionId: header.executionId,
+            generation: header.generation,
+          }}
+          receipts={[{ kind: 'tool_receipt', stepId: tool.id, label: t('chat.subagentToolReceipt') }]}
+          facts={tool.diagnostics}
         />
       ) : null,
-    [sessionId, row.id, header?.childSessionId, header?.executionId, header?.generation],
+    [sessionId, row.id, header?.childSessionId, header?.executionId, header?.generation, t],
   );
   const loadingLines = (
     <span role="status" aria-label={t('chat.subagentLoading')}>
@@ -143,7 +144,7 @@ export function SubagentRowBody({
           density="compact"
           presentation={state.presentation}
           sessionId={sessionId}
-          renderToolDetail={renderToolDetail}
+          renderToolDiagnostics={renderToolDiagnostics}
           active={row.status === 'running'}
           leadingContent={
             hasEarlier ? (
@@ -168,17 +169,15 @@ export function SubagentRowBody({
           <DelegationBody {...delegation} kind="final" open={finalOpen} available={state.finalAvailable} />
         )}
       </WorkDisclosure>
-      <WorkDisclosure title={t('chat.subagentDetails')} open={detailsOpen} onToggle={() => toggle('detailsOpen')}>
-        <ScopedWorkDisclosure scope={`${sessionId ?? ''}:${row.id}:details`}>
-          <SubagentCallDetails
-            header={header}
-            sessionId={sessionId}
-            parentToolCallId={row.id}
-            executionId={row.executionId}
-            generation={row.generation}
-          />
-        </ScopedWorkDisclosure>
-      </WorkDisclosure>
+      <ScopedWorkDisclosure scope={`${sessionId ?? ''}:${row.id}:details`}>
+        <SubagentCallDetails
+          header={header}
+          sessionId={sessionId}
+          parentToolCallId={row.id}
+          executionId={row.executionId}
+          generation={row.generation}
+        />
+      </ScopedWorkDisclosure>
     </div>
   );
 }

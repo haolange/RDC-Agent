@@ -89,11 +89,14 @@ export function useKnowledgeCenter(open: boolean) {
   }, [open, querySeq, refreshQuery, selectedSpaceIds.length, spaces.length]);
   const changeViewMode = useCallback(
     (next: KnowledgeViewMode) => {
-      clearCardSelection();
-      clearConflict();
-      setViewMode(next);
+      if (next !== viewMode) {
+        clearCardSelection();
+        clearConflict();
+        setViewMode(next);
+      }
+      navigateToPane('list');
     },
-    [clearCardSelection, clearConflict],
+    [clearCardSelection, clearConflict, navigateToPane, viewMode],
   );
 
   const revealImportedCard = useCallback(

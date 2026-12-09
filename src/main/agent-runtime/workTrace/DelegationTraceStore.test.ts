@@ -266,6 +266,75 @@ it('keeps Task Execution status separate from the child final and rejects stale 
   expect((await delegationTraceStore.read('owner', 'execution-status', 0, 0)).header?.executionStatus).toBe('partial');
 });
 
+it('exposes a stored failed tool receipt even when the trace preview stops inside JSON', async () => {
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  const childIdentity = 'child\u0000\u0000';
+  const parentToolCallId = 'failed-tool';
+  delegationTraceStore.start('owner', {
+    parentToolCallId,
+    task: 'Read the result',
+    profile: 'general',
+    mode: 'wait',
+    childSessionId: 'child',
+    invocation: '{}',
+    status: 'running',
+    startedAt: 1,
+  });
+  const detail = `${'x'.repeat(16_000)} End of the retained receipt.`;
+  delegationTraceStore.event(
+    'owner',
+    parentToolCallId,
+    childIdentity,
+    event(
+      'tool.completed',
+      {
+        toolCallId: 'failed',
+        toolName: 'read_file',
+        result: {
+          ok: false,
+          duration_ms: 1,
+          error: { code: 'READ_FAILED', message: 'Read failed', category: 'runtime', details: { detail } },
+        },
+      },
+      2,
+    ),
+  );
+  delegationTraceStore.event(
+    'owner',
+    parentToolCallId,
+    childIdentity,
+    event(
+      'tool.denied',
+      {
+        toolCallId: 'denied',
+        toolName: 'read_file',
+        reason: 'User denied the call',
+      },
+      3,
+    ),
+  );
+  await nextTurn();
+  const readCalls = async () =>
+    (await delegationTraceStore.read('owner', parentToolCallId, 0, 10)).steps.flatMap((step) => step.block.toolCalls);
+  const activeCalls = await readCalls();
+  const failed = activeCalls.find((call) => call.id === 'failed');
+  expect(failed).toMatchObject({ status: 'error', delegatedReceiptAvailable: true });
+  expect(() => JSON.parse(failed!.resultPreview!)).toThrow();
+  expect(activeCalls.find((call) => call.id === 'denied')).not.toHaveProperty('delegatedReceiptAvailable');
+
+  delegationTraceStore.finish('owner', parentToolCallId, childIdentity, 'complete', 'Reported the failure');
+  expect((await readCalls()).find((call) => call.id === 'failed')).toHaveProperty('delegatedReceiptAvailable', true);
+  const receipt = await delegationTraceStore.readContent(
+    'owner',
+    parentToolCallId,
+    { childSessionId: 'child' },
+    'tool_receipt',
+    0,
+    'failed',
+  );
+  expect(receipt.text).toContain(detail);
+});
+
 it('reads long Unicode final replies in bounded UTF-8 chunks without losing characters', async () => {
   fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
   const childIdentity = 'child\u0000\u0000';

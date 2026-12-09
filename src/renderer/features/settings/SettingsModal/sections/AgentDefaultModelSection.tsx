@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { InlineError } from '../../../../ui/InlineError';
 import { humanizeError } from '../../../../i18n/humanizeError';
 import { useI18n } from '../../../../i18n';
+import { SettingsFieldCopy } from '../parts';
 import { AgentModelSelect, AgentReasoningSelect, type AgentModelControlProps } from './AgentModelBindingFields';
 import {
   CLOSING_REVIEW_MODEL_TARGET,
@@ -72,7 +73,7 @@ export function AgentDefaultModelSection({
   );
 }
 
-/** One compact route card: concise label with hint tooltip, matched-size model and reasoning selectors. */
+/** One compact route with matched-size model and reasoning selectors. */
 function AgentModelRouteRow({
   title,
   description,
@@ -90,21 +91,13 @@ function AgentModelRouteRow({
   const { t } = useI18n();
   const titleId = useId();
   return (
-    <div className="settings-agent-defaults-row" role="group" aria-labelledby={titleId} title={description}>
-      <div className="settings-agent-defaults-card-head">
-        <span id={titleId} className="settings-field-label">
-          {title}
-        </span>
-      </div>
+    <div className="settings-agent-defaults-row" role="group" aria-labelledby={titleId}>
+      <SettingsFieldCopy labelId={titleId} label={title} description={description} />
       <div className="settings-agent-defaults-controls">
         <AgentModelSelect {...control} />
         <AgentReasoningSelect {...control} testId={`${testIdPrefix}-reasoning-level`} />
       </div>
-      {warning ? (
-        <p className="settings-field-warning" title={warning}>
-          {warning}
-        </p>
-      ) : null}
+      {warning ? <p className="settings-field-warning">{warning}</p> : null}
       {error ? (
         <InlineError className="settings-agent-defaults-error" detail={error}>
           {humanizeError(error, t, 'settings.agentModelSaveFailed')}

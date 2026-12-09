@@ -990,7 +990,9 @@ describe('Work Process behavioral presentation contracts', () => {
     expect(shellRow?.previewLines.some((line) => line.includes('Found 0 errors.'))).toBe(true);
     expect(shellRow?.previewLines.join('\n')).not.toContain('trace_id');
     expect(shellRow?.previewLines.join('\n')).not.toContain('duration_ms');
-    expect(shellRow?.rawLines.join('\n')).toContain('trace_id');
+    expect(shellRow?.diagnostics).toContainEqual(
+      expect.objectContaining({ value: expect.stringContaining('trace_id') }),
+    );
 
     const skillPresentation = buildWorkProcessPresentation(
       {
@@ -1047,7 +1049,9 @@ describe('Work Process behavioral presentation contracts', () => {
     expect(skillRow?.previewLines).toHaveLength(1);
     expect(skillRow?.previewLines[0]).toContain('Establish qiushi');
     expect(skillRow?.previewLines.join('\n')).not.toContain('Full skill markdown');
-    expect(skillRow?.rawLines.join('\n')).toContain('Full skill markdown');
+    expect(skillRow?.diagnostics).toContainEqual(
+      expect.objectContaining({ value: expect.stringContaining('Full skill markdown') }),
+    );
 
     const fileGutterPresentation = buildWorkProcessPresentation(
       {

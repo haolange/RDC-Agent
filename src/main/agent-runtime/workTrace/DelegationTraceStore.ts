@@ -86,6 +86,7 @@ interface ActiveTrace {
   header: DelegationTraceHeader;
   projection: DelegatedProjectionState;
   persisted: Map<string, PersistedBlock>;
+  toolReceipts: Set<string>;
   order: string[];
   /** Folded deltas of one provider block, not yet projected. */
   pending: StreamEvent | null;
@@ -137,9 +138,12 @@ function locate(sessionId: string, callId: string): string | null {
 function headLocation(target: string): string {
   return `${target}.head.json`;
 }
+function bodyDirectory(target: string): string {
+  return path.join(path.dirname(target), 'bodies');
+}
 function bodyLocation(target: string, kind: DelegationContentKind, stepId?: string): string {
   const name = hashed(`${kind}\u0000${stepId ?? ''}`);
-  return path.join(path.dirname(target), 'bodies', `${path.basename(target, '.jsonl')}-${name}.txt`);
+  return path.join(bodyDirectory(target), `${path.basename(target, '.jsonl')}-${name}.txt`);
 }
 function writeBody(target: string, kind: DelegationContentKind, text: string, stepId?: string): boolean {
   if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) return false;
@@ -373,6 +377,7 @@ function createRecord(sessionId: string, target: string, header: DelegationTrace
     header,
     projection: createDelegatedProjectionState(),
     persisted: new Map(),
+    toolReceipts: new Set(),
     order: [],
     pending: null,
     streamTimer: null,
@@ -439,6 +444,7 @@ interface StepSource {
   order: readonly string[];
   revisionOf(id: string): number;
   stepOf(id: string): DelegationTraceStep | null;
+  hasToolReceipt(id: string): boolean;
   total: number;
   revision: number;
 }
@@ -461,6 +467,15 @@ function settledStep(step: DelegationTraceStep, header: DelegationTraceHeader): 
   return { ...step, block: settled.blocks[0]! };
 }
 
+function projectToolReceipts(step: DelegationTraceStep, source: StepSource): DelegationTraceStep {
+  const toolCalls = step.block.toolCalls.map((call) =>
+    (call.status === 'complete' || call.status === 'error') && source.hasToolReceipt(call.id)
+      ? { ...call, delegatedReceiptAvailable: true as const }
+      : call,
+  );
+  return { ...step, block: { ...step.block, toolCalls } };
+}
+
 function pageOf(header: DelegationTraceHeader, source: StepSource, request: PageRequest): DelegationTracePage {
   const since = request.sinceRevision;
   const ids = since === undefined ? source.order : source.order.filter((id) => source.revisionOf(id) > since);
@@ -469,7 +484,7 @@ function pageOf(header: DelegationTraceHeader, source: StepSource, request: Page
   const steps: DelegationTraceStep[] = [];
   for (const id of slice) {
     const step = source.stepOf(id);
-    if (step) steps.push(settledStep(step, header));
+    if (step) steps.push(projectToolReceipts(settledStep(step, header), source));
   }
   return {
     header,
@@ -484,6 +499,7 @@ function activeSource(record: ActiveTrace): StepSource {
   return {
     order: record.order,
     revisionOf: (id) => record.persisted.get(id)!.revision,
+    hasToolReceipt: (id) => record.toolReceipts.has(id),
     stepOf: (id) => {
       const persisted = record.persisted.get(id)!;
       return { id, block: persisted.block, revision: persisted.revision };
@@ -493,11 +509,21 @@ function activeSource(record: ActiveTrace): StepSource {
   };
 }
 
-function journalSource(journal: ParsedJournal, header: DelegationTraceHeader): StepSource {
+async function journalSource(
+  journal: ParsedJournal,
+  header: DelegationTraceHeader,
+  target: string,
+): Promise<StepSource> {
+  const entries = await fs.promises.readdir(bodyDirectory(target), { withFileTypes: true }).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  });
+  const bodyFiles = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name));
   return {
     order: journal.order,
     revisionOf: (id) => journal.steps.get(id)!.revision,
     stepOf: (id) => journalStep(journal, id),
+    hasToolReceipt: (id) => bodyFiles.has(path.basename(bodyLocation(target, 'tool_receipt', id))),
     total: journal.order.length,
     revision: Math.max(journal.revision, header.revision),
   };
@@ -521,7 +547,7 @@ async function storedPage(
   if (journal.foreign || !journal.header || identity(journal.header) !== identity(header)) {
     return { ...EMPTY_PAGE, error: 'DELEGATION_TRACE_ID_MISMATCH' };
   }
-  return pageOf(header, journalSource(journal, header), request);
+  return pageOf(header, await journalSource(journal, header, target), request);
 }
 
 async function recordsToolCall(
@@ -658,7 +684,8 @@ export const delegationTraceStore = {
     }
     projectPending(record);
     if (event.type === 'tool.completed') {
-      writeBody(record.target, 'tool_receipt', safeText(event.payload.result), event.payload.toolCallId);
+      const { result, toolCallId } = event.payload;
+      if (writeBody(record.target, 'tool_receipt', safeText(result), toolCallId)) record.toolReceipts.add(toolCallId);
     }
     record.projection = projectDelegatedEvent(record.projection, event);
     record.persistSoon ??= setImmediate(() => settleLater(record));

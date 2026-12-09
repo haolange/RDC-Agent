@@ -46,25 +46,28 @@ function parseUserOverride(
   turnHandle: TurnHandle,
 ): TurnCompletionDeclaration['userOverride'] | undefined {
   if (raw === undefined) return undefined;
-  if (disposition === 'completed') {
-    throw new AppError(
-      'TURN_COMPLETION_INVALID',
-      'userOverride cannot be used with disposition completed; declare partial or blocked instead.',
-    );
+  if (disposition !== 'partial' && disposition !== 'blocked') {
+    throw new AppError('TURN_COMPLETION_INVALID', 'userOverride requires partial or blocked disposition.');
   }
   if (!raw || typeof raw !== 'object') throw new AppError('TURN_COMPLETION_INVALID', 'userOverride must be an object.');
   const record = raw as Record<string, unknown>;
-  const userMessageId = typeof record.userMessageId === 'string' ? record.userMessageId.trim() : '';
+  const userMessageId =
+    typeof record.userMessageId === 'string'
+      ? record.userMessageId.trim()
+      : turnHandle.eligibleUserOverrideMessages?.().at(-1)?.userMessageId;
   const reason = typeof record.reason === 'string' ? record.reason.trim() : '';
   const waivedChecks = assertWaivableChecks(record.waivedChecks);
   if (!userMessageId || !reason) {
-    throw new AppError('TURN_COMPLETION_INVALID', 'userOverride requires non-empty userMessageId and reason.');
+    throw new AppError(
+      'TURN_COMPLETION_INVALID',
+      'userOverride requires a reason and an eligible post-approval user message.',
+    );
   }
   const verifiedUserMessage = turnHandle.verifyUserOverrideMessage?.(userMessageId) ?? null;
   if (!verifiedUserMessage) {
     throw new AppError(
       'TURN_COMPLETION_INVALID',
-      'userOverride.userMessageId must reference an existing post-approval user message in this session.',
+      'userOverride.userMessageId must reference an existing post-approval user message in this session. Use turn_complete with dryRun and no userOverride to read the available references.',
     );
   }
   return { userMessageId, reason, ...(waivedChecks ? { waivedChecks } : {}), verifiedUserMessage };
@@ -112,12 +115,17 @@ const TURN_COMPLETE_PARAMETERS: AgentTool['parameters'] = {
     },
     userOverride: {
       type: 'object',
-      required: ['userMessageId', 'reason'],
+      required: ['reason'],
       additionalProperties: false,
       description:
         'Auditable reference to a human-authored post-approval user message in this session that explicitly directs stopping or waiving remaining checks (only valid for partial or blocked dispositions). Never waive security, sandbox, or integrity checks.',
       properties: {
-        userMessageId: { type: 'string', minLength: 1, maxLength: 128 },
+        userMessageId: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 128,
+          description: 'Use an exact host-provided reference, or omit to use the latest eligible human input.',
+        },
         reason: { type: 'string', minLength: 1, maxLength: 1000 },
         waivedChecks: {
           type: 'array',
@@ -186,7 +194,7 @@ export function createTurnCompletionTool(
     name: 'turn_complete',
     label: 'Complete Turn',
     description:
-      'Declare structured turn completion. Use dryRun: true to preview completion readiness without spending closing review attempts. For partial or blocked work, identify remaining checks and actual blockers, or attach userOverride citing the authorizing user message when the user explicitly directed stopping. Continue useful, authorized checks when possible. Preserve genuine cancellation, limits, failures, and no-progress stops. In an approved investigation, completed, partial and blocked take effect only after an independent closing review accepts them; call this tool alone in its response.',
+      'Declare structured turn completion. Use dryRun: true to preview readiness without spending a closing review attempt. For partial or blocked, supply result.summary and result.unresolved with a real blocker. If the user explicitly takes remaining work out of scope, use blocker strategy and also attach userOverride. In an investigation, save the same waived checks in the delivered report as record.waivedChecks entries with check, reason and the host-provided userMessageId, then cite that report version. Continue useful authorized work and preserve actual failures and limits. In an approved investigation, completed, partial and blocked take effect after an independent closing review accepts them. Call this tool alone in its response.',
     parameters: TURN_COMPLETE_PARAMETERS,
     permissionHint: 'readonly',
     spec: {
@@ -309,7 +317,9 @@ async function validateReviewedDeclaration(
   validate: ((declaration: TurnCompletionDeclaration) => void | Promise<void>) | undefined,
 ): Promise<void> {
   const reviewed = gate?.reviews(declaration.disposition) === true;
-  if (reviewed && gate.noteDeclaration()) throw new AppError('TURN_COMPLETION_INVALID', gate.pauseNotice());
+  if (reviewed && gate.noteDeclaration(declaration.userOverride)) {
+    throw new AppError('TURN_COMPLETION_INVALID', gate.pauseNotice());
+  }
   try {
     await validate?.(declaration);
   } catch (error) {

@@ -1,13 +1,16 @@
-import { createElement } from 'react';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { normalizeWebUrl } from '@shared/utils/webUrl';
 import { MessageMarkdown } from './MessageMarkdown';
+import { loadMarkdownEnhancers } from './markdownEnhancers';
 import { MarkdownSourceProvider, citedSources } from './markdownSources';
 import { isFenceClosed } from './rehypeOpenFence';
 import { markdownMediaRoute } from './useMarkdownMedia';
 
 vi.mock('./markdownHighlight', () => ({ MARKDOWN_LANGUAGES: {}, MARKDOWN_LANGUAGE_ALIASES: {} }));
+vi.mock('../investigation/ChatSurface', () => ({ ChatSurface: () => createElement('output', null, 'Ready surface') }));
 vi.mock('katex/dist/katex.min.css', () => ({}));
 
 const read = {
@@ -43,6 +46,42 @@ describe('rich answer Markdown', () => {
     expect(reference).toContain('href="#user-content-fn-1"');
     expect(reference).not.toContain('target=');
     expect(html).toContain('class="sr-only"');
+  });
+
+  it('publishes a complete surface in a reference-bearing block and retains it when streaming ends', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const link = `session://surfaces/${'a'.repeat(16)}.json#sha256:${'a'.repeat(64)}`;
+    const prefix = `See [the spec][spec] and note[^1].\n\n[Interface](${link})`;
+    const complete = `${prefix}\n\nA final paragraph.\n\n[spec]: https://example.com\n\n[^1]: Notes`;
+    const update = (content: string, deferHeavyPlugins: boolean) =>
+      act(async () =>
+        root.render(
+          createElement(MarkdownSourceProvider, {
+            sources: [],
+            sessionId: 'session-a',
+            children: createElement(MessageMarkdown, { content, deferHeavyPlugins }),
+          }),
+        ),
+      );
+    try {
+      await loadMarkdownEnhancers();
+      await update(prefix, true);
+      expect(host.querySelector('output')).toBeNull();
+      await update(complete, true);
+      const surface = host.querySelector('output');
+      const footnote = host.querySelector('a[data-footnote-ref]');
+      expect(surface?.textContent).toBe('Ready surface');
+      expect(footnote?.getAttribute('href')).toBe('#user-content-fn-1');
+      expect(host.querySelector('a[href="https://example.com"]')?.textContent).toBe('the spec');
+      await update(complete, false);
+      expect(host.querySelector('output')).toBe(surface);
+      expect(host.querySelector('a[data-footnote-ref]')).toBe(footnote);
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders > [!WARNING] as a callout without the marker', () => {

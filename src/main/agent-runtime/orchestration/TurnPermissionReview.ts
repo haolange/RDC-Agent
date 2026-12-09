@@ -24,9 +24,13 @@ export function createTurnPermissionReview(run: AgentTurnRun): {
     captureScope: approvedExecution?.investigation?.captureScope ?? null,
     captureReadiness: () => turnHandle.captureControl?.readiness() ?? null,
   });
-  const reviewPermission: PermissionReviewer = (action, signal) =>
-    withFrozenReviewRoute(
-      preparedRuntime.permissionReview,
+  const reviewPermission: PermissionReviewer = async (action, signal) => {
+    signal?.throwIfAborted();
+    const delegated = !!effectivePlan.delegationCapsule;
+    const userMessages = delegated ? [] : (input.options?.reviewUserMessages?.() ?? []);
+    const authority = permissionReviewAuthority({ userMessages, delegated });
+    return withFrozenReviewRoute(
+      await preparedRuntime.permissionReview(signal),
       { providerId: requestPlan.providerId, credentialHandle: preparedRuntime.credentialHandle },
       (reason) => new PermissionReviewError('PERMISSION_REVIEW_ROUTE_UNAVAILABLE', reason),
       (route, credentialHandle) =>
@@ -35,13 +39,11 @@ export function createTurnPermissionReview(run: AgentTurnRun): {
           plan: route.requestPlan,
           credentialHandle,
           reasoning: route.reasoning,
-          authority: permissionReviewAuthority({
-            userMessages: input.options?.reviewUserMessages ?? [],
-            delegated: !!effectivePlan.delegationCapsule,
-          }),
+          authority,
           action,
           signal,
         }),
     );
+  };
   return { admission, reviewPermission };
 }

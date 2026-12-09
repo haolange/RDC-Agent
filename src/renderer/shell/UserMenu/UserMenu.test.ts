@@ -40,9 +40,7 @@ describe('UserMenu', () => {
     );
     expect(html).toContain('class="user-menu-popover" data-state="open"');
     expect(html).toContain(DEFAULT_SETTINGS.profile.nickname);
-    expect(html).toMatch(
-      /class="button button-primary user-menu-settings-button"[^>]*data-testid="open-settings-entry"/,
-    );
+    expect(html).toMatch(/<button[^>]*data-testid="open-settings-entry"[^>]*>.*userMenu\.settings<\/button>/);
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('user-menu-preferences');
   });

@@ -125,11 +125,6 @@ function ReadyCard({
               })}
             </Badge>
           ))}
-          {model.waivedCount > 0 ? (
-            <Badge tone="warning" variant="outline" data-testid="investigation-result-card-waived">
-              {t('investigationReader.card.waivedCount', { count: model.waivedCount })}
-            </Badge>
-          ) : null}
         </>
       }
     >

@@ -28,7 +28,7 @@ export const SummaryRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'summar
       <div className="work-process-step-content">
         <div className={`work-process-tool-card work-process-summary-card${expanded ? ' is-expanded' : ''}`}>
           <WorkCardHeader
-            icon={<Icon name="layers" size={14} className="work-process-tool-card-icon" />}
+            icon={<Icon name={row.plainText ? 'edit' : 'layers'} size={14} className="work-process-tool-card-icon" />}
             title={row.text}
             duration={row.duration || undefined}
             expanded={hasDetails ? expanded : undefined}
@@ -39,7 +39,11 @@ export const SummaryRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'summar
           />
           {expanded && hasDetails ? (
             <div className="work-process-tool-card-expand work-process-summary-body" data-locate>
-              <MessageMarkdown content={row.detailLines.join('\n\n')} deferHeavyPlugins interactive={false} />
+              {row.plainText ? (
+                <p className="work-process-row-pre">{row.detailLines.join('\n')}</p>
+              ) : (
+                <MessageMarkdown content={row.detailLines.join('\n\n')} deferHeavyPlugins interactive={false} />
+              )}
             </div>
           ) : null}
         </div>

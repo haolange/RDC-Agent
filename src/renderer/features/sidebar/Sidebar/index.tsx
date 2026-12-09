@@ -7,11 +7,13 @@ import { Icon } from '../../../ui/Icon';
 import { Skeleton } from '../../../ui/Skeleton';
 import { PlainButton } from '../../../ui/PlainButton';
 import { ProjectGroup } from './ProjectGroup';
-import { RenamePopover, useSidebarPopovers } from './RenamePopover';
+import { RenamePopover } from './RenamePopover';
+import { useSidebarPopovers } from './useSidebarPopovers';
 import { useProjectSelection } from './useProjectSelection';
 import { useProjectTree } from './useProjectTree';
 import { ProjectAddDialog } from './ProjectAddDialog';
 import type { ProjectRecord, SessionRecord } from '@shared/types/session';
+import type { SidebarRowMenuController } from './types';
 import './Sidebar.css';
 import './sidebar-chrome.css';
 
@@ -25,34 +27,71 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
   const { t } = useI18n();
   const tree = useProjectTree();
   const popovers = useSidebarPopovers();
+  const { closeMenu, closeRenamePopover, closeProjectRename } = popovers;
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
   const [addingProject, setAddingProject] = useState(false);
   const addProjectRequest = useProjectStore((state) => state.addProjectRequest);
   useEffect(() => {
     if (addProjectRequest > 0) setAddingProject(true);
   }, [addProjectRequest]);
+  useEffect(() => {
+    if (!collapsed) return;
+    closeMenu();
+    closeRenamePopover();
+    closeProjectRename();
+  }, [collapsed, closeMenu, closeRenamePopover, closeProjectRename]);
   const selection = useProjectSelection({
     ensureProjectExpanded: tree.ensureProjectExpanded,
     loadProjectSessionList: tree.loadProjectSessionList,
     pruneTreeForProjects: tree.pruneTreeForProjects,
     resetTree: tree.resetTree,
-    onCloseProjectMenu: popovers.closeProjectMenu,
-    projectMenuOpen: popovers.projectMenuPopover !== null,
+    onCloseProjectMenu: closeMenu,
+    projectMenuOpen: popovers.activeMenu?.kind === 'project',
   });
 
-  const handleRemoveClick = useCallback((event: React.MouseEvent, session: SessionRecord) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setPendingRemoval({ kind: 'session', session });
-  }, []);
-
-  const handleRemoveKeyDown = useCallback((event: React.KeyboardEvent, session: SessionRecord) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      event.stopPropagation();
-      setPendingRemoval({ kind: 'session', session });
-    }
-  }, []);
+  const menu: SidebarRowMenuController = {
+    active: popovers.activeMenu,
+    setActive: popovers.setActiveMenu,
+    projectItems: (project, trigger) => [
+      {
+        id: 'project-explorer',
+        label: t('sidebar.openInExplorer'),
+        onSelect: () => void selection.handleOpenExplorer(project),
+      },
+      {
+        id: 'project-rename',
+        label: t('sidebar.renameProject'),
+        onSelect: () => popovers.openProjectRename(project, trigger.current),
+      },
+      {
+        id: 'project-create-session',
+        testId: 'sidebar-project-new-session',
+        label: t('sidebar.addSession'),
+        disabled: selection.isBusy,
+        onSelect: () => void selection.handleSessionCreate(project),
+      },
+      { id: 'project-remove-divider', label: '', type: 'separator' },
+      {
+        id: 'project-remove',
+        label: t('sidebar.removeProject'),
+        disabled: selection.isBusy,
+        onSelect: () => setPendingRemoval({ kind: 'project', project }),
+      },
+    ],
+    sessionItems: (session, trigger) => [
+      {
+        id: 'session-rename',
+        label: t('sidebar.renameSession'),
+        onSelect: () => popovers.openRenamePopover(session, trigger.current),
+      },
+      {
+        id: 'session-remove',
+        label: t('sidebar.removeSession'),
+        disabled: selection.isBusy,
+        onSelect: () => setPendingRemoval({ kind: 'session', session }),
+      },
+    ],
+  };
 
   const confirmRemoval = useCallback(async () => {
     const target = pendingRemoval;
@@ -60,52 +99,32 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
     if (target.kind === 'session') {
       await selection.handleSessionRemove(target.session, popovers.closeRenamePopover);
     } else {
-      popovers.closeProjectMenu();
       await selection.handleRemoveProject(target.project);
     }
     setPendingRemoval(null);
   }, [pendingRemoval, popovers, selection]);
 
-  const handleProjectChevronClick = useCallback(
-    async (event: React.SyntheticEvent, project: ProjectRecord) => {
-      event.preventDefault();
-      event.stopPropagation();
-      await tree.toggleProjectExpanded(project);
-    },
-    [tree],
-  );
-
   return (
     <div className={`sidebar-content ${collapsed ? 'collapsed' : ''}`}>
-      <div className="sidebar-scroll" data-testid="sidebar-scroll">
-        <div className={`session-section ${collapsed ? 'hidden' : ''}`}>
+      <div
+        className="sidebar-scroll"
+        data-testid="sidebar-scroll"
+        ref={(node) => {
+          node?.toggleAttribute('inert', collapsed);
+        }}
+      >
+        <div className={`session-section ${collapsed ? 'is-hidden' : ''}`}>
           <div className="session-section-header">
-            <div className="session-section-heading">
-              <span className="session-section-title">{t('sidebar.projects')}</span>
-              {selection.projects.length > 0 && (
-                <span className="session-section-count">{selection.projects.length}</span>
-              )}
-            </div>
-            <div className="session-section-actions">
-              {selection.currentProject && (
-                <PlainButton
-                  className="session-section-action"
-                  data-tooltip={t('sidebar.removeProject')}
-                  onClick={() => setPendingRemoval({ kind: 'project', project: selection.currentProject! })}
-                  disabled={selection.isBusy}
-                >
-                  <Icon name="trash" size={14} />
-                </PlainButton>
-              )}
-              <PlainButton
-                className="session-section-action"
-                data-tooltip={t('sidebar.addProject')}
-                onClick={() => setAddingProject(true)}
-                disabled={selection.isBusy}
-              >
-                <Icon name="plus" size={14} />
-              </PlainButton>
-            </div>
+            <h2 className="session-section-title">{t('sidebar.projects')}</h2>
+            <PlainButton
+              className="session-section-action"
+              aria-label={t('sidebar.addProject')}
+              data-tooltip={t('sidebar.addProject')}
+              onClick={() => setAddingProject(true)}
+              disabled={selection.isBusy}
+            >
+              <Icon name="plus" size={14} />
+            </PlainButton>
           </div>
 
           {selection.isLoading ? (
@@ -134,17 +153,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
                     currentSessionId={selection.currentSessionId ?? undefined}
                     rightRailTarget={selection.rightRailTarget}
                     onProjectSelect={selection.handleProjectSelect}
-                    onProjectChevronClick={handleProjectChevronClick}
                     onToggleProjectExpanded={tree.toggleProjectExpanded}
-                    onOpenProjectMenu={popovers.openProjectMenuPopover}
                     onSessionActivate={(p, s) =>
                       void selection.handleSessionActivate(p, s, popovers.closeRenamePopover)
                     }
-                    onSessionContextMenu={popovers.handleSessionContextMenu}
-                    onRenameClick={popovers.handleRenameButtonClick}
-                    onRemoveClick={handleRemoveClick}
-                    onRenameKeyDown={popovers.handleRenameKeyDown}
-                    onRemoveKeyDown={handleRemoveKeyDown}
+                    menu={menu}
                     onToggleShowAll={tree.toggleShowAllSessions}
                   />
                 );
@@ -154,34 +167,34 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
         </div>
       </div>
 
-      <RenamePopover
-        isBusy={selection.isBusy}
-        renamePopover={popovers.renamePopover}
-        projectMenuPopover={popovers.projectMenuPopover}
-        projectRenamePopover={popovers.projectRenamePopover}
-        onRenameDraftChange={(titleDraft) => popovers.setRenamePopover((c) => (c ? { ...c, titleDraft } : c))}
-        onProjectRenameDraftChange={(titleDraft) =>
-          popovers.setProjectRenamePopover((c) => (c ? { ...c, titleDraft } : c))
-        }
-        onCloseRename={popovers.closeRenamePopover}
-        onCloseProjectMenu={popovers.closeProjectMenu}
-        onCloseProjectRename={popovers.closeProjectRename}
-        onCommitSessionRename={() =>
-          void selection.commitSessionRename(popovers.renamePopover, popovers.closeRenamePopover)
-        }
-        onCommitProjectRename={() =>
-          void selection.handleProjectRenameSubmit(popovers.projectRenamePopover, popovers.closeProjectRename)
-        }
-        onOpenExplorer={() => void selection.handleOpenExplorer(popovers.projectMenuPopover!.project)}
-        onStartProjectRename={popovers.startProjectRename}
-        onSessionCreate={() => void selection.handleSessionCreate(popovers.projectMenuPopover!.project)}
-        onRemoveProject={() => {
-          const project = popovers.projectMenuPopover?.project;
-          if (!project) return;
-          popovers.closeProjectMenu();
-          setPendingRemoval({ kind: 'project', project });
-        }}
-      />
+      {popovers.renamePopover && (
+        <RenamePopover
+          isBusy={selection.isBusy}
+          target={{
+            ...popovers.renamePopover,
+            id: popovers.renamePopover.session.sessionId,
+            title: t('sidebar.renameSessionTitle'),
+          }}
+          onDraftChange={(titleDraft) => popovers.setRenamePopover((current) => current && { ...current, titleDraft })}
+          onClose={closeRenamePopover}
+          onCommit={() => void selection.commitSessionRename(popovers.renamePopover, closeRenamePopover)}
+        />
+      )}
+      {popovers.projectRenamePopover && (
+        <RenamePopover
+          isBusy={selection.isBusy}
+          target={{
+            ...popovers.projectRenamePopover,
+            id: popovers.projectRenamePopover.project.projectId,
+            title: t('sidebar.renameProjectTitle'),
+          }}
+          onDraftChange={(titleDraft) =>
+            popovers.setProjectRenamePopover((current) => current && { ...current, titleDraft })
+          }
+          onClose={closeProjectRename}
+          onCommit={() => void selection.handleProjectRenameSubmit(popovers.projectRenamePopover, closeProjectRename)}
+        />
+      )}
 
       {addingProject ? (
         <ProjectAddDialog onAdd={selection.handleAddProject} onClose={() => setAddingProject(false)} />

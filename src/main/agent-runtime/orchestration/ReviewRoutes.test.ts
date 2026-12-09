@@ -29,8 +29,7 @@ vi.mock('../context/compactionPercent', () => ({ resolveCompactionPercentForProj
 
 import { AppError } from '@shared/errors/appError';
 import {
-  freezeReviewRoutes,
-  prepareReviewRoutes,
+  createReviewRoutes,
   withFrozenReviewRoute,
   type FrozenReviewRoute,
   type ReviewTurnRoute,
@@ -92,34 +91,39 @@ describe('review routes', () => {
     ).rejects.toMatchObject({ code: 'PERMISSION_REVIEW_ROUTE_UNAVAILABLE' });
   });
 
-  it('freezes a closing review only for approved executions and follows the turn route when nothing is bound', () => {
-    expect(freezeReviewRoutes(models(), turnRoute, false, providers).closingReview).toBeNull();
-    expect(freezeReviewRoutes(models(), turnRoute, true, providers).closingReview).toEqual({
+  it('provides a closing review only for approved executions and follows the turn route when nothing is bound', async () => {
+    expect(createReviewRoutes(models(), turnRoute, false, providers).closingReview).toBeNull();
+    expect(await createReviewRoutes(models(), turnRoute, true, providers).closingReview!()).toEqual({
       status: 'ready',
       requestPlan: turnRoute.requestPlan,
       reasoning: { kind: 'turn' },
     });
   });
 
-  it("re-plans the turn's selected model at a bound level and plans a bound model at its own level", () => {
-    const levelOnly = freezeReviewRoutes(models({ reasoningLevel: 'high' }), turnRoute, true, providers).closingReview;
-    expect(levelOnly?.requestPlan).toMatchObject({
-      providerId: 'turn-provider',
-      effectiveModelId: 'turn-model',
-      controls: { reasoningLevel: 'high', fastModel: true },
+  it("re-plans the turn's selected model at a bound level and plans a bound model at its own level", async () => {
+    const levelOnly = await createReviewRoutes(models({ reasoningLevel: 'high' }), turnRoute, true, providers)
+      .closingReview!();
+    expect(levelOnly).toMatchObject({
+      requestPlan: {
+        providerId: 'turn-provider',
+        effectiveModelId: 'turn-model',
+        controls: { reasoningLevel: 'high', fastModel: true },
+      },
     });
-    const bound = freezeReviewRoutes(models({ model: 'top:best' }), turnRoute, true, providers).closingReview;
-    expect(bound?.requestPlan).toMatchObject({ providerId: 'top', effectiveModelId: 'best', controls: {} });
+    const bound = await createReviewRoutes(models({ model: 'top:best' }), turnRoute, true, providers).closingReview!();
+    expect(bound).toMatchObject({ requestPlan: { providerId: 'top', effectiveModelId: 'best', controls: {} } });
   });
 
-  it('fails an approved execution before any work when its bound closing-review model cannot be planned', () => {
-    expect(() => freezeReviewRoutes(models({ model: 'top:gone' }), turnRoute, true, providers)).toThrow(
-      expect.objectContaining({ code: 'CLOSING_REVIEW_ROUTE_UNAVAILABLE' }),
-    );
-    expect(freezeReviewRoutes(models({ model: 'top:gone' }), turnRoute, false, providers).closingReview).toBeNull();
+  it('reports an unavailable bound closing model when an approved execution requests review', async () => {
+    const routes = createReviewRoutes(models({ model: 'top:gone' }), turnRoute, true, providers);
+    await expect(routes.closingReview!()).resolves.toMatchObject({
+      status: 'unavailable',
+      reason: expect.stringContaining('top/gone'),
+    });
+    expect(createReviewRoutes(models({ model: 'top:gone' }), turnRoute, false, providers).closingReview).toBeNull();
   });
 
-  it('warms bound closing-review and permission-review catalogs before freezing cross-provider routes', async () => {
+  it('warms a bound closing route and loads a permission model only when review requires one', async () => {
     let availability: 'unknown' | 'available' = 'unknown';
     planning.resolveEffectiveCatalog.mockReturnValue({ lastRefreshError: undefined });
     planning.resolveEffectiveModel.mockImplementation((providerId: string, modelId: string) =>
@@ -134,7 +138,7 @@ describe('review routes', () => {
     const refreshModels = vi.fn(async () => ({}));
     const lookup = { get: (id: string) => ({ id, status: 'verified' }) } as never;
 
-    const prepared = await prepareReviewRoutes(
+    const prepared = createReviewRoutes(
       {
         default: { model: 'chatgpt-account:gpt-6.1-terra' },
         byAgent: {},
@@ -146,11 +150,15 @@ describe('review routes', () => {
       { loadSurface, awaitFirstLoad, refreshModels },
     );
 
+    expect(loadSurface).not.toHaveBeenCalled();
+    const closing = await prepared.closingReview!();
     expect(loadSurface).toHaveBeenCalledWith('google-ai-studio');
+    expect(loadSurface).not.toHaveBeenCalledWith('chatgpt-account');
+    await prepared.permissionReview();
     expect(loadSurface).toHaveBeenCalledWith('chatgpt-account');
     expect(awaitFirstLoad).toHaveBeenCalledWith('google-ai-studio', lookup, undefined);
     expect(refreshModels).not.toHaveBeenCalled();
-    expect(prepared.closingReview).toMatchObject({
+    expect(closing).toMatchObject({
       status: 'ready',
       requestPlan: { providerId: 'google-ai-studio', effectiveModelId: 'gemini-4-hydrogen' },
     });
@@ -167,7 +175,7 @@ describe('review routes', () => {
     });
     const lookup = { get: (id: string) => ({ id, status: 'verified' }) } as never;
 
-    const prepared = await prepareReviewRoutes(
+    const prepared = createReviewRoutes(
       {
         default: { model: 'chatgpt-account:gpt-6.1-terra' },
         byAgent: {},
@@ -179,7 +187,34 @@ describe('review routes', () => {
       { loadSurface: vi.fn(async () => ({})), awaitFirstLoad: vi.fn(async () => undefined), refreshModels },
     );
 
+    await expect(prepared.closingReview!()).resolves.toMatchObject({ status: 'ready' });
     expect(refreshModels).toHaveBeenCalledWith('google-ai-studio');
-    expect(prepared.closingReview).toMatchObject({ status: 'ready' });
+  });
+
+  it('ends a closing request on Stop while the shared provider refresh is still pending', async () => {
+    planning.resolveEffectiveCatalog.mockReturnValue({ lastRefreshError: undefined });
+    planning.resolveEffectiveModel.mockReturnValue({ modelId: 'bound', availability: 'unknown' } as never);
+    const controller = new AbortController();
+    const refresh = Promise.withResolvers<unknown>();
+    const started = Promise.withResolvers<void>();
+    const routes = createReviewRoutes(
+      models({ model: 'top:bound' }),
+      turnRoute,
+      true,
+      {
+        get: () => ({ status: 'verified' }),
+      } as never,
+      {
+        refreshModels: () => {
+          started.resolve();
+          return refresh.promise;
+        },
+      },
+    );
+    const review = routes.closingReview!(controller.signal);
+    await started.promise;
+    controller.abort();
+    await expect(review).rejects.toBe(controller.signal.reason);
+    refresh.resolve(undefined);
   });
 });

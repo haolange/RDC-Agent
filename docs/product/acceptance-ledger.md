@@ -1,15 +1,54 @@
 # Acceptance Ledger
 
+## 2026-12-09：WhiteHair 独立复核与同回合部分交付
+
+- 提交：`5017e2c6d`（基线，加载本轮工作区构建）
+- 证据：本地：`corepack pnpm@11.7.0 run start:agent-browser`，内置 Browser QA，darwin Android，`WhiteHair.rdc`。
+- Luna Medium 规划并经 General 执行，自动审查。两次完成的 Verifier 请求支持事件 3029 的限定定位，并发现基线与恢复字段来源的区别。实际插话要求按现状交付，General 更新报告，Closing Review 接受 `partial`，写入执行完成记录并发布一条终答。
+- 回放回到事件 3029，宿主写入已结算的签名回执。结算后插话页清空，重开历史可滚动到 Working 并展开插话原文。回放已关闭，验收会话已删除。
+- 该次真机收尾接收了用户引用正确但所选草稿内豁免来源有误的声明。已补齐声明省略检查清单时的报告来源校验，并修正收尾工具的字段提示。新增回归检查覆盖省略清单时的正确来源与错误来源。
+
+## 2026-12-09：全站界面收敛的 Browser QA 回归
+
+- 提交：`5017e2c6d`（基线，加载本轮工作区构建）
+- 证据：本地：`corepack pnpm@11.7.0 run start:agent-browser`，内置 Browser QA 与隔离 Ollama 样本。
+- 720 下权限菜单由左缘 −80 px 调整为完整入屏，Escape 回到权限按钮。项目与会话菜单、窄窗抽屉、两个版本的报告入口、设置搜索和知识导入失败路径均经真实界面操作。
+- 视觉报告在深浅两套主题和 720 / 1440 宽度下打开，滑条响应键盘。生产构建确认单一报告标题和可访问文章名称，生成请求气泡只显示可读报告名。Intelligent UI 打开逐轮用量，再到专用 React 构成页。
+- 相同 Markdown 样本在基线和本轮生产构建均显示 4 个标题、1 张表和 3 个代码块，两个 20 秒窗口原生 LongTask 都是 0。隔离会话均已清理，未运行桌面差分宿主。
+
+## 2026-12-09：Copilot 真实连接与 Luna Fast / Max 流式回复
+
+- 提交：`5017e2c6d`（基线，加载本轮工作区构建）
+- 证据：本地：`corepack pnpm@11.7.0 run start:agent-browser`，内置 Browser QA。
+- GitHub Copilot Claude Haiku 5.5 Medium 返回约定的连接验证语句。ChatGPT Account GPT-6 Luna Medium 同时启用 Fast 与 Max，完整输出 24 项 Markdown 列表及结束标记。
+- 测试使用两个自建会话，分别在验证后删除。人工介入：无。
+
+## 2026-12-09：WhiteHair 实机插话、草稿报告及部分交付
+
+- 提交：`5017e2c6d`（基线，加载本轮工作区构建）
+- 证据：本地：`corepack pnpm@11.7.0 run start:agent-browser`，内置 Browser QA，darwin Android，`WhiteHair.rdc`。
+- GPT-6 Luna Medium、自动审查。实际批准 Debugger 计划，在 General 只读调查时插话要求交付草稿并停止独立核验。调查制品可打开实际保存的报告，存储记录的 `waivedChecks` 绑定最新有效草稿与明确授权的插话。收尾复核接受 `partial` 并写入执行完成回执，同回合发出一条终答。
+- 回放恢复回执与 Capture 面板均显示事件 3029。报告保留实际观察和未确认的成因。这次验收覆盖部分交付路径。
+- 首测只有聊天草稿。复验加入一次对话提示，让模型用 `turn_complete` 的 dry-run 读取授权引用后提交成功。测试会话均已清理，无外部人工介入。
+
+## 2026-12-09：同回合插话、历史和停止
+
+- 提交：`5017e2c6d`（基线，加载本轮工作区构建）
+- 证据：本地：`corepack pnpm@11.7.0 run start:agent-browser`，内置 Browser QA，深色中文 1440。
+- GPT-6 Luna Medium、自动审查。流式期间把 18 色缩短为 3 色，右栏和 Working 先显示等待送达、再显示已送达，同一回合只发布一次终答。
+- 结算后右栏清空，重开历史能展开 Working 中的插话原文。下一轮从空栏开始，插话后立即停止，Working 保留未送达状态，右栏清空。
+- 测试使用自建会话，验证后删除。人工介入：无。
+
 ## 2026-12-08：UI 体系化精修、性能四场景调优、Copilot/Closing Review 修复与豁免门禁复测
 
-- 提交：`df0dc98da` 加本轮工作区改动
+- 提交：`5017e2c6d`
 - 证据：本地：`pnpm run check:gates`、`node scripts/visual-diff/run.mjs capture` 与 Browser QA（本机工程 `J:\DebugTest\rdx`，只读观察 `session 0`，临时测试会话已清理）
 - 性能四场景前后对比（`session 0` 及新建长流式/并行子代理隔离测试会话，同操作实测）：
   - 场景 D（打开 `session 0`）：wall `2123 → 2129 ms`，主进程 `p99 22.2 → 32.6 ms`、`max 122.1 → 81.8 ms`，启动卡顿 `3522.8 → 970.2 ms`，渲染长任务 `115 ms` 1 次、掉帧 `133.3 ms` 1 次；
   - 场景 A（长会话流式）：wall `24284 → 22772 ms`，主进程 `p99 25.8 → 15.0 ms`、`max 30.5 → 27.4 ms`，渲染长任务 `0`，掉帧 `1` 次（`33.4 ms`），新增卡顿 `52.9 ms → 0`；
   - 场景 C（回合结束滚动）：wall `2362 → 2327 ms`，冗余 IPC（`getToolImagePreview` + `getDelegationTrace`）`25 → 0`，主进程 `p99 25.5 → 12.9 ms`、`max 30.5 → 27.4 ms`，渲染长任务 `0`、掉帧 `0`；
   - 场景 B（2 个并行子代理）：wall `39054 → 29336 ms`，主进程 `p99 20.9 → 14.2 ms`，渲染长任务 `0`、掉帧 `0`。
-- 收尾与模型真实验证：`gpt-6-luna` / `gemini-4-hydrogen` / Copilot 路由实测与单测通过；新增 `prepareReviewRoutes` 在冻结跨 Provider 收尾/自动审查路线前等待目标 surface 与首轮目录加载（解决单独开会话可用 `gemini-4-hydrogen`、作收尾模型报 `not yet verified` 问题）。在实机 `RMX3551`（`android-b54ed446`）打开 `BlackHair.rdc`（事件 2653）实测 `gpt-6.1-terra` medium：批准交接后执行 `rdc_probe`；Counterexample（无 `userOverride`）未关闭计划；Exit A（`userOverride` 引用用户指令）单回合保存草稿报告并写入 `waivedChecks` 经 `investigation:read` 回读核验与已验证观察分栏；Exit B（`closeApprovedPlan`）立即关闭计划且后续问答不受阻。人工介入：用户提供了本机 Provider 登录凭据与 RMX3551 设备。
+- 收尾与模型真实验证：`gpt-6-luna` / `gemini-4-hydrogen` / Copilot 路由实测与单测通过；该次构建在解析跨 Provider 收尾与自动审查路线前等待目标 surface 与首轮目录加载（解决单独开会话可用 `gemini-4-hydrogen`、作收尾模型报 `not yet verified` 问题）。在实机 `RMX3551`（`android-b54ed446`）打开 `BlackHair.rdc`（事件 2653）实测 `gpt-6.1-terra` medium：批准交接后执行 `rdc_probe`；Counterexample（无 `userOverride`）未关闭计划；Exit A（`userOverride` 引用用户指令）单回合保存草稿报告并写入 `waivedChecks` 经 `investigation:read` 回读核验与已验证观察分栏；当时的界面关闭入口验证通过，当前版本已删除该入口。人工介入：用户提供了本机 Provider 登录凭据与 RMX3551 设备。
 - UI 走查与差分渲染：Browser QA 深浅主题 × 1440/720 走查 16 张截图并核对；`visual-diff` 对 `df0dc98da` 与工作区构建各采 59 场景 230 渲染变体，58 场景命中本次 UI 改动（零新增 L3 闪烁，L1/L2 对应 Sidebar/ContextPanel/Knowledge/Settings/ToolCard）。
 
 ## 2026-12-07：长时间运行卡顿与存储放大（R-1…R-6）云端真实模型复测

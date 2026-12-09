@@ -331,7 +331,9 @@ export function finalizeTrace(
       const isTaskLifecycleBlock = block.stage === 'task';
       const blockStatus =
         !isTaskLifecycleBlock && (block.status === 'pending' || block.status === 'running')
-          ? terminalBlockStatus
+          ? block.kind === 'user_steering'
+            ? 'cancelled'
+            : terminalBlockStatus
           : block.status;
       const blockCompletedAt = isTaskLifecycleBlock ? block.completedAt : (block.completedAt ?? terminalAt);
       const toolCalls = block.toolCalls.map((toolCall) => {

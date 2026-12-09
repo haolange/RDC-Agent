@@ -184,6 +184,7 @@ export function installCompletionReadinessGaps(
       sessionId: executionScopeId,
       disposition: declaration.disposition,
       evidenceRefs: declaration.evidenceRefs,
+      userOverride: declaration.userOverride,
       budgetEvidence: completionBudgetEvidence(turnHandle),
     });
   turnHandle.completionReadinessGaps = async (declared, { preview }) => {
@@ -191,6 +192,8 @@ export function installCompletionReadinessGaps(
     const readinessKey = JSON.stringify([
       declaration.disposition,
       declaration.evidenceRefs,
+      declaration.userOverride?.userMessageId,
+      declaration.userOverride?.waivedChecks,
       turnHandle.policyBudget.toolCalls,
       completionBudgetEvidence(turnHandle),
     ]);
@@ -397,6 +400,7 @@ export function createTerminalResponseGuard(
         sessionId: executionScopeId,
         disposition: turnHandle.completionDeclaration!.disposition,
         evidenceRefs: turnHandle.completionDeclaration!.evidenceRefs,
+        userOverride: turnHandle.completionDeclaration!.userOverride,
         budgetEvidence: completionBudgetEvidence(turnHandle),
         finalAnswerText: message.content
           .filter((block) => block.type === 'text')

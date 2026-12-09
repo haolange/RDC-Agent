@@ -81,6 +81,7 @@ export const ComposerAgentMenu: React.FC = () => {
         selected={menu.open}
         data-testid="composer-mode-pill"
         onClick={() => menu.toggle()}
+        aria-label={currentModeLabel}
         aria-haspopup="menu"
         aria-expanded={menu.open}
         data-tooltip={selectedAgentCapability || currentModeLabel}

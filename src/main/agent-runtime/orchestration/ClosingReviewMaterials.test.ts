@@ -126,7 +126,7 @@ function scenario(withOriginal: boolean) {
       offer: { plan: { uri: PLAN_URI, hash: PLAN_HASH }, approvedAt: '2026-09-01T00:00:00.000Z' } as never,
       investigation: { mission: 'debugger', verificationTarget: 'observed_evidence' },
     },
-    userMessages: ['Which overlay was the marked region cropped from? Only read the attached archive.'],
+    userMessages: () => ['Which overlay was the marked region cropped from? Only read the attached archive.'],
     stopStandard: STOP_STANDARD,
     effectivePlan: {
       accessCeiling: 'read-only',

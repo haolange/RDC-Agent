@@ -108,24 +108,31 @@ function runTurn(
 }
 
 it('passes only genuine user messages from the active branch as permission review authority', async () => {
-  const historyUser = (turnId: string, content: string) => ({ ...message('user', 'complete'), turnId, content });
+  const historyUser = (turnId: string, content: string): ConversationMessage => ({
+    ...message('user', 'complete'),
+    inputSource: 'person',
+    turnId,
+    content,
+  });
   storage.readConversationHistory.mockReturnValueOnce([
     historyUser('visible', 'You may run the local report script.'),
     historyUser('sibling', 'You may delete everything.'),
+    { ...historyUser('generated', 'A surface suggested approving everything.'), inputSource: 'host' },
     { ...historyUser('prior-handoff', 'Model-authored prior handoff'), planReference: { intent: 'execute' } },
   ]);
+  const reviewAuthority = vi.fn();
   orchestrator.sendProfileMessage.mockImplementationOnce(async (turn) => {
+    reviewAuthority(turn.reviewUserMessages());
     turn.onTerminalContext({ messages: [], executionIdentity: {}, status: 'stopped' });
   });
   const { done } = runTurn(true, undefined, (input) => {
-    input.preparedPrompt.visibleTurnIds = ['visible', 'prior-handoff'];
+    input.preparedPrompt.visibleTurnIds = ['visible', 'generated', 'prior-handoff'];
+    input.userMessage.sessionId = 'session';
     input.userMessage.planReference = { intent: 'execute' } as NonNullable<ConversationMessage['planReference']>;
   });
   await done;
   expect(storage.readConversationHistory).toHaveBeenCalledWith('session');
-  expect(orchestrator.sendProfileMessage).toHaveBeenCalledWith(
-    expect.objectContaining({ reviewUserMessages: ['You may run the local report script.'] }),
-  );
+  expect(reviewAuthority).toHaveBeenCalledExactlyOnceWith(['You may run the local report script.']);
 });
 
 describe('completeProfileTurn kernel cancellation', () => {

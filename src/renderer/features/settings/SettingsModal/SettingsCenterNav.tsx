@@ -1,7 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../../lib/cn';
 import { isImeComposing } from '../../../lib/ime';
-import { motionScrollBehavior } from '../../../lib/motion';
 import { SearchField } from '../../../ui/SearchField';
 import { useI18n } from '../../../i18n';
 import { PlainButton } from '../../../ui/PlainButton';
@@ -18,21 +17,10 @@ export interface SettingsSearchProvider {
   open: () => void;
 }
 
-export function focusSettingsSearchTarget(target: string): void {
-  const node = document.querySelector<HTMLElement>(`[data-settings-search="${target}"]`);
-  if (!node) return;
-  node.scrollIntoView({
-    block: 'center',
-    behavior: motionScrollBehavior(),
-  });
-  node.classList.add('is-settings-search-hit');
-  window.setTimeout(() => node.classList.remove('is-settings-search-hit'), 1600);
-}
-
 export const SettingsCenterNav: React.FC<{
   sections: Array<{ id: SettingsSection; label: string }>;
   activeSection: SettingsSection;
-  onSelectSection: (section: SettingsSection) => void;
+  onSelectSection: (section: SettingsSection, searchTarget?: string) => void;
   providers: SettingsSearchProvider[];
 }> = ({ sections, activeSection, onSelectSection, providers }) => {
   const { t } = useI18n();
@@ -42,8 +30,7 @@ export const SettingsCenterNav: React.FC<{
   const navRef = useRef<HTMLDivElement>(null);
   const [horizontal, setHorizontal] = useState(() => window.matchMedia('(max-width: 960px)').matches);
   const selectEntry = (entry: SettingsSearchEntry) => {
-    onSelectSection(entry.section);
-    window.setTimeout(() => focusSettingsSearchTarget(entry.target), 50);
+    onSelectSection(entry.section, entry.target);
     setQuery('');
   };
 
@@ -152,24 +139,27 @@ export const SettingsCenterNav: React.FC<{
       />
       {results.length > 0 ? (
         <div id={resultsId} className="settings-search-results" role="listbox" data-testid="settings-search-results">
-          {results.map((entry, index) => (
-            <PlainButton
-              key={entry.key}
-              id={`${resultsId}-${index}`}
-              role="option"
-              tabIndex={-1}
-              aria-selected={index === activeResult}
-              className={cn('settings-search-result', index === activeResult && 'is-active')}
-              data-testid={`settings-search-result-${entry.key}`}
-              onMouseEnter={() => setActiveResult(index)}
-              onClick={entry.select}
-            >
-              <span>{entry.title}</span>
-              <span className="settings-search-result-section">
-                {sections.find((section) => section.id === entry.section)?.label}
-              </span>
-            </PlainButton>
-          ))}
+          {results.map((entry, index) => {
+            const sectionLabel = sections.find((section) => section.id === entry.section)?.label;
+            return (
+              <PlainButton
+                key={entry.key}
+                id={`${resultsId}-${index}`}
+                role="option"
+                tabIndex={-1}
+                aria-selected={index === activeResult}
+                className={cn('settings-search-result', index === activeResult && 'is-active')}
+                data-testid={`settings-search-result-${entry.key}`}
+                onMouseEnter={() => setActiveResult(index)}
+                onClick={entry.select}
+              >
+                <span>{entry.title}</span>
+                {sectionLabel && sectionLabel !== entry.title ? (
+                  <span className="settings-search-result-section">{sectionLabel}</span>
+                ) : null}
+              </PlainButton>
+            );
+          })}
         </div>
       ) : null}
       <div

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { localizedTranslator } from '../../i18n/messages';
 import { createToolRowForPresentation } from './workProcessToolRows';
 import { ToolOutcomeSummary } from './ToolOutcomeSummary';
+import { buildWorkProcessPresentation } from './workProcessTracePresentation';
 
 const t = localizedTranslator('zh-CN');
 
@@ -46,7 +47,9 @@ describe('semantic tool summaries', () => {
         },
       );
       expect(row.outcome).toEqual({ type: 'investigation', title: 'Saved title', kind: 'checkpoint', status: 'draft' });
-      expect(row.rawLines.join('\n')).toContain('sha256:receipt');
+      expect(row.diagnostics).toContainEqual(
+        expect.objectContaining({ value: expect.stringContaining('sha256:receipt') }),
+      );
     },
   );
   it('does not invent readiness when only the requested title is available', () => {
@@ -59,11 +62,28 @@ describe('semantic tool summaries', () => {
     expect(project('investigation_write', { title: 'Not saved' }, {}, status).outcome).toBeUndefined();
   });
   it.each(['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'])(
-    'keeps completion disposition %s independent of tool success',
+    'presents recorded disposition %s from the receipt rather than the invocation',
     (disposition) => {
-      expect(project('turn_complete', { disposition }, undefined).outcome).toEqual({ type: 'completion', disposition });
+      expect(project('turn_complete', { disposition }, undefined).outcome).toBeUndefined();
+      expect(project('turn_complete', {}, { disposition }).outcome).toEqual({ type: 'completion', disposition });
     },
   );
+  it.each([true, false])('keeps dry-run readiness %s out of delivery and off the raw-results surface', (ready) => {
+    const row = project(
+      'turn_complete',
+      { disposition: 'completed' },
+      {
+        disposition: 'completed',
+        dryRun: true,
+        ready,
+        eligibleUserOverrideMessages: [{ userMessageId: 'internal-id' }],
+      },
+    );
+    expect(row.verb).toBe(t(ready ? 'chat.toolOutcomeReadinessReady' : 'chat.toolOutcomeReadinessGaps'));
+    expect(row.outcome).toEqual({ type: 'completionCheck', ready });
+    expect(row.previewLines).toEqual([]);
+    expect(row.diagnostics).toContainEqual(expect.objectContaining({ value: expect.stringContaining('internal-id') }));
+  });
   it('leads with the summary and the first gap something blocks, keeping every gap in full behind one disclosure', () => {
     const optional = {
       gap: 'Polish the wording',
@@ -93,7 +113,7 @@ describe('semantic tool summaries', () => {
       unresolved: [optional, item],
     });
     const folded = render(row.outcome!);
-    expect(folded).toContain(t('chat.toolOutcomeCompletion.partial'));
+    expect(row.verb).toBe(t('chat.toolOutcomeCompletion.partial'));
     expect(folded).toContain('The halo comes from the bloom pass.');
     expect(folded).toContain('Which draw covers the candidate region');
     expect(folded).toContain(
@@ -126,9 +146,10 @@ describe('semantic tool summaries', () => {
   it('reads a closing-review verdict as the row verb, leading with its basis when the model wrote no summary', () => {
     const rejected = project(
       'turn_complete',
-      { disposition: 'partial' },
+      { disposition: 'completed' },
       {
-        disposition: 'partial',
+        disposition: 'completed',
+        summary: 'Unaccepted completion proposal',
         closingReview: {
           verdict: 'reject',
           basis: '归档里还有原图和读取记录，可以离线核对来源。',
@@ -139,7 +160,8 @@ describe('semantic tool summaries', () => {
     );
     expect(rejected.verb).toBe(t('chat.toolOutcomeClosingReview.reject'));
     const folded = render(rejected.outcome!);
-    expect(folded).toContain(t('chat.toolOutcomeCompletion.partial'));
+    expect(folded).not.toContain('Unaccepted completion proposal');
+    expect(folded).not.toContain(t('chat.toolOutcomeCompletion.completed'));
     expect(folded).toContain('归档里还有原图和读取记录');
     expect(folded).toContain(t('chat.toolOutcomeReviewBasis'));
     expect(folded).not.toContain('把原图和读取记录交给 Verifier 核对。');
@@ -163,7 +185,7 @@ describe('semantic tool summaries', () => {
       { disposition: 'partial' },
       { disposition: 'partial', closingReview: { verdict: 'accept', basis: '获准的检查已用尽。', reused: true } },
     );
-    expect(reused.verb).toBe(t('chat.toolOutcomeClosingReview.accept'));
+    expect(reused.verb).toBe(t('chat.toolOutcomeCompletion.partial'));
     expect(render(reused.outcome!, true)).toContain(t('chat.toolOutcomeClosingReviewReused'));
   });
 
@@ -195,6 +217,46 @@ describe('semantic tool summaries', () => {
       type: 'completion',
       disposition: 'partial',
       unresolved: [item],
+    });
+  });
+  it('folds a reused verdict into its original row while keeping a fresh review separate', () => {
+    const presentation = buildWorkProcessPresentation(
+      {
+        status: 'complete',
+        updatedAt: 10,
+        blocks: [false, true, false].map((reused, index) => ({
+          id: `loop-${index}`,
+          kind: 'llm_turn',
+          title: 'Check delivery',
+          status: 'complete',
+          startedAt: index,
+          completedAt: index + 1,
+          toolCalls: [
+            {
+              id: `review-${index}`,
+              toolName: 'turn_complete',
+              status: 'complete',
+              startedAt: index,
+              completedAt: index + 1,
+              resultPreview: JSON.stringify({
+                details: {
+                  disposition: 'completed',
+                  closingReview: { verdict: 'reject', basis: 'Check the original image.', reused },
+                },
+              }),
+            },
+          ],
+        })),
+      },
+      t,
+    );
+    const attempts = presentation.rows.flatMap((row) => (row.type === 'section' ? row.visibleSteps : []));
+    expect(attempts.map((row) => row.id)).toEqual(['review-0', 'review-2']);
+    expect(attempts[0]).toMatchObject({
+      diagnostics: expect.arrayContaining([
+        expect.objectContaining({ value: expect.stringContaining('"reused":false') }),
+        expect.objectContaining({ value: expect.stringContaining('"reused":true') }),
+      ]),
     });
   });
   it('preserves the full search count instead of counting sampled names', () => {

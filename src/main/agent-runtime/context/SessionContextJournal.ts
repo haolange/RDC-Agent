@@ -183,6 +183,11 @@ export class SessionContextJournal {
       if (assistant.status !== 'error' || assistant.diagnostic?.code !== 'CONVERSATION_INTERRUPTED') continue;
       recovered.set(turnId, [
         { role: 'user', content: user.content, timestamp: user.createdAt },
+        ...(assistant.workTrace?.blocks ?? []).flatMap((block): Message[] =>
+          block.kind === 'user_steering' && block.status === 'complete'
+            ? [{ role: 'user', content: block.summary!, timestamp: block.startedAt }]
+            : [],
+        ),
         {
           role: 'assistant',
           content: [

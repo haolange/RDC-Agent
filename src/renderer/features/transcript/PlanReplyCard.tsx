@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../i18n';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
@@ -23,6 +23,7 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
 }) => {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const bodyId = useId();
   const preview = planPreview(plan);
   // Measured again whenever the excerpt remounts, after the card folds.
@@ -56,6 +57,7 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
       {/* One head row: kind and state fold the card from the left; opened, the document actions take its right end. */}
       <div className="plan-reply-card__bar">
         <PlainButton
+          ref={toggleRef}
           className="plan-reply-card__toggle"
           aria-expanded={expanded}
           aria-controls={bodyId}
@@ -93,7 +95,15 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
           <>
             {document.error ? <FailureAlert reason={document.error} contextKey="app.error.actionFailed" /> : null}
             <PlanDocumentBody document={document} />
-            <Button variant="ghost" size="sm" className="plan-reply-card__fold" onClick={() => setExpanded(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="plan-reply-card__fold"
+              onClick={() => {
+                toggleRef.current?.focus();
+                setExpanded(false);
+              }}
+            >
               {t('chat.planReplyCollapse')}
               <Chevron direction="up" size={12} />
             </Button>

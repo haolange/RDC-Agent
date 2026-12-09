@@ -23,10 +23,14 @@ const forbidText = (source, text, message) => {
   if (source.includes(text)) fail(message);
 };
 
-// 5-tab single-track Session Right Rail contract.
+// 6-tab single-track Session Right Rail contract.
 const tracePanel = read('src/renderer/features/right-rail/SessionRightRail.tsx');
-if (!/id="tasks"[\s\S]*id="artifacts"[\s\S]*id="outputs"[\s\S]*id="context"[\s\S]*id="capture"/.test(tracePanel)) {
-  fail('SessionRightRail must offer Tasks / Artifacts / Outputs / Context / Capture in that order');
+if (
+  !/id: 'tasks'[\s\S]*id: 'artifacts'[\s\S]*id: 'outputs'[\s\S]*id: 'context'[\s\S]*id: 'capture'[\s\S]*id: 'steering'/.test(
+    tracePanel,
+  )
+) {
+  fail('SessionRightRail must offer Tasks / Artifacts / Outputs / Context / Capture / Interject in that order');
 }
 
 const rightRail = read('src/renderer/features/right-rail/RightRail.tsx');
@@ -87,8 +91,8 @@ for (const [source, requiredTextValue, label] of [
 for (const [name, source] of Object.entries(docs)) {
   requireText(
     source,
-    'Tasks / Artifacts / Outputs / Context / Capture',
-    `${name} must describe the five-card Session rail`,
+    'Tasks / Artifacts / Outputs / Context / Capture / Interject',
+    `${name} must describe the six-card Session rail`,
   );
 }
 

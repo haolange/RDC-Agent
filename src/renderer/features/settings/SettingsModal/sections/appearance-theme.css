@@ -9,7 +9,7 @@
   margin-block-start: var(--space-4);
   padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--token-border-muted);
-  --color-field-columns: minmax(0, 1fr) minmax(10rem, 22rem);
+  --swatch-field-columns: minmax(0, 1fr) minmax(10rem, 22rem);
   --color-field-justify: start;
 }
 
@@ -34,10 +34,6 @@
   display: grid;
   gap: var(--space-3);
   margin-top: var(--space-4);
-}
-
-.appearance-chrome-card .color-field-hex.input {
-  width: 100%;
 }
 
 .appearance-preset-picker,
@@ -93,7 +89,7 @@
 
 @container settings-panel (max-width: 36rem) {
   .appearance-chrome-card {
-    --color-field-columns: 1fr;
+    --swatch-field-columns: 1fr;
   }
 
   .appearance-preset-picker,

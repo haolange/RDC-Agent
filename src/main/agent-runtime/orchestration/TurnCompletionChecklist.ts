@@ -5,8 +5,6 @@
  */
 
 import { AppError, errorCodeOf } from '@shared/errors/appError';
-import { parseInvestigationRecordLink, type InvestigationReport } from '@shared/types/renderdocInvestigation';
-import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { TaskRegistry, createSessionTaskStore, getDelegatedTaskScope } from '../tasks';
 import {
   describeUnresolvedEvidence,
@@ -15,6 +13,7 @@ import {
 } from '../tasks/taskDeliverables';
 import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
+import { isUserRequestedPartialDelivery } from './userOverridePolicy';
 import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { MissionCompletionError } from '../../investigation/missionCompletionContract';
 import type { TurnCompletionDeclaration, TurnHandle } from './TurnCoordinator';
@@ -252,36 +251,6 @@ async function delegatedOutputGaps(
   ];
 }
 
-function waivedReportGaps(
-  sessionId: string | null | undefined,
-  declaration: TurnCompletionDeclaration,
-): CompletionGap[] {
-  const waived = declaration.userOverride?.waivedChecks;
-  if (!sessionId || !waived?.length || declaration.disposition === 'completed') return [];
-  for (const ref of declaration.evidenceRefs) {
-    const parsed = parseInvestigationRecordLink(ref.uri);
-    if (!parsed) continue;
-    try {
-      const read = investigationArtifactService.readRecord(sessionId, parsed.artifactId);
-      if (read.manifest.kind !== 'report') continue;
-      const recorded = new Set(((read.record as InvestigationReport).waivedChecks ?? []).map((item) => item.check));
-      const missing = waived.filter((check) => !recorded.has(check));
-      if (!missing.length) continue;
-      return [
-        {
-          id: 'waived_checks:report',
-          code: 'MISSION_COMPLETION_DENIED',
-          reason: `cited InvestigationReport lacks waivedChecks entries for: ${missing.join(', ')}.`,
-          fix: 'Update the draft InvestigationReport via investigation_write to record waivedChecks ([{ check, reason, userMessageId }]) separately from verified coverage, then cite its new contentUri and contentHash.',
-        },
-      ];
-    } catch {
-      continue;
-    }
-  }
-  return [];
-}
-
 /**
  * Every unmet completion condition for this declaration. Checks that read state run whatever the others found, so
  * one refusal names everything; a check that cannot run yet is listed as waiting on the item it needs.
@@ -291,11 +260,11 @@ export async function collectCompletionGaps(input: ChecklistInput): Promise<Comp
   const closing = turnHandle?.requiresApprovedGoalClosure === true;
   const completed = declaration.disposition === 'completed';
   const delegated = sessionId ? getDelegatedTaskScope(sessionId) : null;
-  const gaps = [...(await directTaskGaps(input))];
+  const userRequestedDelivery = closing && isUserRequestedPartialDelivery(declaration);
+  const gaps = userRequestedDelivery ? [] : await directTaskGaps(input);
   if (sessionId && !delegated && closing && completed) gaps.push(...(await approvedTaskGaps(sessionId)));
   gaps.push(...declarationShapeGaps(input));
-  gaps.push(...waivedReportGaps(sessionId, declaration));
-  if (sessionId && closing && completed) gaps.push(...(await delegationGaps(sessionId)));
+  if (sessionId && closing && (completed || userRequestedDelivery)) gaps.push(...(await delegationGaps(sessionId)));
   if (sessionId) gaps.push(...(await delegatedOutputGaps(sessionId, declaration)));
   if (turnHandle?.completionReadinessGaps)
     gaps.push(...(await turnHandle.completionReadinessGaps(declaration, { preview: input.preview === true })));

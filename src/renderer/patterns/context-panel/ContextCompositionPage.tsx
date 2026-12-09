@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatTokenCount } from '@shared/utils/tokens';
 import { useI18n } from '../../i18n';
+import { useModelDisplayLabel } from '../../hooks/useModelDisplayLabel';
 import { cn } from '../../lib/cn';
 import { formatValue } from '../../lib/valueFormat';
 import { Button } from '../../ui/Button';
@@ -14,6 +15,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { SurfaceActionButton } from '../investigation/SurfaceActionButton';
 import { CATEGORY_LABEL_KEYS, isOffWindow } from './contextCategories';
 import { ContextExplorer } from './ContextExplorer';
+import { useContextAgentName } from './contextPanelHost';
 import { compositionAnalysisPrompt, requestPositions, sameRequest } from './compositionRequests';
 import { useContextComposition } from './useContextComposition';
 import type { UsageReportState } from './useUsageReportData';
@@ -53,6 +55,8 @@ function CompositionHero({
   onRequestChange: (request: ContextRequestRef) => void;
 }) {
   const { t, language } = useI18n();
+  const agentName = useContextAgentName();
+  const modelName = useModelDisplayLabel(composition.providerId, composition.modelId);
   const navigation = useRequestNavigation(composition, report);
   const budget = composition.promptBudgetTokens;
   const share = budget ? Math.min(1, composition.occupiedTokens / budget) : null;
@@ -112,11 +116,11 @@ function CompositionHero({
         <dl className="context-composition-facts">
           <div>
             <dt>{t('contextComposition.agent')}</dt>
-            <dd>{composition.agentId ?? '—'}</dd>
+            <dd>{agentName(composition.agentId) ?? '—'}</dd>
           </div>
           <div>
             <dt>{t('contextComposition.model')}</dt>
-            <dd>{composition.modelId}</dd>
+            <dd>{modelName ?? '—'}</dd>
           </div>
           <div>
             <dt>{t('contextComposition.occupied')}</dt>

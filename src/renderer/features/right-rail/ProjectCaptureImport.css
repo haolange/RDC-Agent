@@ -5,6 +5,7 @@
 
 .project-capture-import-section .right-rail-section-content {
   gap: var(--space-3);
+  margin-block-start: var(--space-3);
 }
 
 .project-capture-import-section .project-capture-header {
@@ -16,9 +17,6 @@
 }
 
 .project-capture-input-copy strong {
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  font-weight: var(--font-normal);
   line-height: var(--leading-normal);
 }
 

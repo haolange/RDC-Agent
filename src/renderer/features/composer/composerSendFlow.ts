@@ -23,7 +23,7 @@ import { persistComposerDraftToSession } from './sessionModelOverride';
 import { inspectHandoffCommit, type ComposerSendOutcome } from './composerHandoffSend';
 import type { PendingAttachmentDraft } from '../../types/attachments';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
-import type { ConversationMessage } from '@shared/types/conversation';
+import type { ConversationMessage, ConversationSendRequest } from '@shared/types/conversation';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { Translator } from '../../i18n/messages';
@@ -68,6 +68,7 @@ export async function sendComposerConversationTurn(options: {
   turnControls: ConversationTurnControls;
   t: Translator;
   preserveDraft?: boolean;
+  inputSource?: ConversationSendRequest['inputSource'];
   planReference?: import('@shared/types/planReview').PlanReferenceRequest;
 }): Promise<ComposerSendOutcome> {
   const {
@@ -127,6 +128,7 @@ export async function sendComposerConversationTurn(options: {
     currentRun,
     pendingAttachments: sentAttachments,
     selectedAgentId,
+    inputSource: options.inputSource,
     ...(claimedPlan && referencedPlan
       ? {
           planReference: {
@@ -189,6 +191,14 @@ export async function sendComposerConversationTurn(options: {
     return true;
   };
 
+  const rejectOptimisticTurn = () => {
+    rollbackOptimistic();
+    restoreComposerDraft();
+    useComposerSessionContextStore.getState().clearActiveTurnIfOwned(turnOwnership);
+    useSessionStore.getState().setPreparedTurnContext(null);
+    useSessionStore.getState().setConversationPreparationPhase('idle');
+  };
+
   try {
     // A handoff runs on the session's committed Agent, model and controls (main wrote them with the handoff or the
     // approval), so only a person's own send freezes the Composer's configuration for main to check.
@@ -212,6 +222,7 @@ export async function sendComposerConversationTurn(options: {
       agentId: selectedAgentId || null,
       profileId,
       message: sentPrompt,
+      inputSource: options.inputSource,
       attachments: toConversationAttachmentInputs(sentAttachments),
       preloadSkillIds: sentSkillIds,
       ...(options.planReference ? { planReference: options.planReference } : {}),
@@ -224,19 +235,8 @@ export async function sendComposerConversationTurn(options: {
     }
 
     if (result.status === 'rejected') {
-      if (result.error.code === 'REQUEST_CANCELLED') {
-        rollbackOptimistic();
-        restoreComposerDraft();
-        useComposerSessionContextStore.getState().clearActiveTurnIfOwned(turnOwnership);
-        useSessionStore.getState().setPreparedTurnContext(null);
-        useSessionStore.getState().setConversationPreparationPhase('idle');
-        return { status: 'cancelled', requestId };
-      }
-      rollbackOptimistic();
-      restoreComposerDraft();
-      useComposerSessionContextStore.getState().clearActiveTurnIfOwned(turnOwnership);
-      useSessionStore.getState().setPreparedTurnContext(null);
-      useSessionStore.getState().setConversationPreparationPhase('idle');
+      rejectOptimisticTurn();
+      if (result.error.code === 'REQUEST_CANCELLED') return { status: 'cancelled', requestId };
       // The message is technical; the code words the toast and both leave through "Copy details".
       const failure = `${result.error.code}: ${result.error.message}`;
       if (!preserveDraft) notify.failure(failure, t, 'app.conversationRequestFailed');
@@ -287,11 +287,7 @@ export async function sendComposerConversationTurn(options: {
     if (finishRevokedOrCancelled()) {
       return { status: 'cancelled', requestId };
     }
-    rollbackOptimistic();
-    restoreComposerDraft();
-    useComposerSessionContextStore.getState().clearActiveTurnIfOwned(turnOwnership);
-    useSessionStore.getState().setPreparedTurnContext(null);
-    useSessionStore.getState().setConversationPreparationPhase('idle');
+    rejectOptimisticTurn();
     if (errorCodeOf(error) === 'REQUEST_CANCELLED') return { status: 'cancelled', requestId };
     if (!preserveDraft) notify.failure(error, t, 'app.conversationRequestFailed');
     if (accepted) return { status: 'accepted', requestId };

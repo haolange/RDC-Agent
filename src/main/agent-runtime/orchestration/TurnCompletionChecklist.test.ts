@@ -30,6 +30,39 @@ const restoreGap: CompletionGap = {
 const completed: TurnCompletionDeclaration = { disposition: 'completed', evidenceRefs: [] };
 
 describe('turn completion checklist', () => {
+  it('lets a verified stop decision leave direct Tasks unfinished while live work and restoration are still checked', async () => {
+    const turn = new TurnHandle({ sessionKey: 'checklist', turnId: 'turn', generation: 1 });
+    turn.requiresApprovedGoalClosure = true;
+    turn.completionReadinessGaps = async () => [restoreGap];
+    const declaration: TurnCompletionDeclaration = {
+      disposition: 'partial',
+      evidenceRefs: [],
+      result: {
+        summary: 'Deliver the current observations.',
+        outputs: {},
+        counterevidence: [],
+        scope: 'Current approved turn.',
+        sideEffects: [],
+        recoveryState: [],
+        unresolved: [
+          {
+            gap: 'Independent verification',
+            attempted: 'Omitted by user request',
+            blocker: 'permission',
+            resumeWhen: 'User asks to continue',
+          },
+        ],
+      },
+      userOverride: {
+        userMessageId: 'stop',
+        reason: 'User asked to stop.',
+        verifiedUserMessage: 'Stop and deliver the draft.',
+      },
+    };
+    const gaps = await collectCompletionGaps({ sessionId: 'checklist', turnHandle: turn, declaration });
+    expect(gaps.map((gap) => gap.id)).toEqual(['delegation:exec-1', 'capture_restore']);
+  });
+
   it('names an unsettled Task, an unjoined delegation and an unrestored capture in one refusal', async () => {
     const turn = new TurnHandle({ sessionKey: 'checklist', turnId: 'turn', generation: 1 });
     turn.requiresApprovedGoalClosure = true;

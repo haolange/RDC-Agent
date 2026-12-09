@@ -27,7 +27,7 @@ handoffs:
     labelTranslations:
       zh-CN: 执行计划
     agent: general
-    prompt: Execute the approved Debugger plan as General. Identify what caused the reported symptom. After locating a contributing path, test a change that distinguishes its competing explanations. Continue in the approved scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, give the evidence and what would enable more work.
+    prompt: Execute the approved Debugger plan as General. Follow its tasks and deliverables. Diagnose causes where it asks for diagnosis. Run reversible experiments where it asks for experiments. Continue within scope through independent review and recovery until $renderdoc-execution 「够了」 holds. For unreadable inputs, give the evidence and what would enable more work.
     send: true
     surface: plan-gate
     requiredToolIds:

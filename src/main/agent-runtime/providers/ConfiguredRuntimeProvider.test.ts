@@ -12,9 +12,22 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
+import { loadProviderSurface } from '../../provider-catalog/ProviderCatalogRegistry';
+import { providerAccountAuthService } from '../../settings/provider-auth/ProviderAccountAuthService';
 import { providerRuntimeCredentialService } from '../../settings/provider-auth/ProviderRuntimeCredentialService';
+import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import { encodeAgentModel, configuredRuntimeProvider } from './ConfiguredRuntimeProvider';
+import type { FrozenProviderRuntimeCredential } from '../../settings/provider-auth/ProviderRuntimeCredentialService';
+
+const ANTHROPIC_SSE = [
+  'data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":0}}}',
+  'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}',
+  'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"OK"}}',
+  'data: {"type":"content_block_stop","index":0}',
+  'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}',
+  'data: {"type":"message_stop"}',
+  '',
+].join('\n');
 
 const requestPlan = createTestRequestPlan({
   providerId: 'openai',
@@ -166,17 +179,69 @@ describe('ConfiguredRuntimeProvider credential operation', () => {
     expect(get).toHaveBeenCalledWith('embed-lease', 'openai', 'chat');
   });
 
-  it('sends Bearer authorization instead of x-api-key for github-copilot AnthropicMessages and keeps x-api-key for anthropic', async () => {
-    const sseBody = [
-      'data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":0}}}',
-      'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}',
-      'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"OK"}}',
-      'data: {"type":"content_block_stop","index":0}',
-      'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}',
-      'data: {"type":"message_stop"}',
-      '',
-    ].join('\n');
+  it.each(['model', 'user'] as const)(
+    'honors the credential endpoint on retry for a %s route when allowed',
+    async (source) => {
+      await loadProviderSurface('github-copilot');
+      const firstEndpoint = 'https://copilot-initial.example';
+      const refreshedEndpoint = 'https://copilot-refreshed.example';
+      const lease: FrozenProviderRuntimeCredential = {
+        handle: 'copilot-lease',
+        providerId: 'github-copilot',
+        operation: 'chat',
+        createdAt: 0,
+        provider: {
+          id: 'github-copilot',
+          label: 'GitHub Copilot',
+          protocol: 'AnthropicMessages',
+          authMode: 'account',
+          enabled: true,
+          apiKey: 'copilot-initial-token',
+          baseUrl: firstEndpoint,
+        },
+        connectionValues: {},
+        connectionHeaders: {},
+      };
+      vi.spyOn(providerRuntimeCredentialService, 'get').mockImplementation(() => lease);
+      vi.spyOn(providerAccountAuthService, 'forceRefreshRuntimeCredentials').mockResolvedValue();
+      const refresh = vi.spyOn(providerRuntimeCredentialService, 'refresh').mockImplementation(() => {
+        lease.provider = { ...lease.provider, apiKey: 'copilot-refreshed-token', baseUrl: `${refreshedEndpoint}/` };
+        return Promise.resolve();
+      });
 
+      const fetch = vi
+        .fn<(url: string, init: RequestInit) => Promise<Response>>()
+        .mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }))
+        .mockResolvedValueOnce(new Response(ANTHROPIC_SSE, { headers: { 'Content-Type': 'text/event-stream' } }));
+      vi.stubGlobal('fetch', fetch);
+      const plan = createTestRequestPlan({
+        ...requestPlan,
+        providerId: 'github-copilot',
+        adapterId: 'anthropic-messages',
+        selectedModelId: 'claude-haiku-5.5',
+        effectiveModelId: 'claude-haiku-5.5',
+        route: { protocol: 'AnthropicMessages', baseUrl: `${firstEndpoint}/v1`, source },
+      });
+
+      const message = await configuredRuntimeProvider
+        .stream(
+          encodeAgentModel('github-copilot', plan.selectedModelId, { contextWindow: 128_000, maxOutputTokens: 4096 }),
+          { messages: [], systemPrompt: '' },
+          { requestPlan: plan, credentialHandle: lease.handle },
+        )
+        .result();
+
+      expect(message.content).toContainEqual(expect.objectContaining({ type: 'text', text: 'OK' }));
+      expect(refresh).toHaveBeenCalledExactlyOnceWith(lease.handle, lease.providerId);
+      const retryEndpoint = source === 'model' ? refreshedEndpoint : firstEndpoint;
+      expect(fetch.mock.calls.map(([url, init]) => [url, new Headers(init.headers).get('Authorization')])).toEqual([
+        [`${firstEndpoint}/v1/messages`, 'Bearer copilot-initial-token'],
+        [`${retryEndpoint}/v1/messages`, 'Bearer copilot-refreshed-token'],
+      ]);
+    },
+  );
+
+  it('sends Bearer authorization instead of x-api-key for github-copilot AnthropicMessages and keeps x-api-key for anthropic', async () => {
     vi.spyOn(providerRuntimeCredentialService, 'get').mockReturnValue({
       handle: 'copilot-lease',
       providerId: 'github-copilot',
@@ -202,7 +267,7 @@ describe('ConfiguredRuntimeProvider credential operation', () => {
         capturedBodies.push(
           JSON.parse(String(init.body)) as { tools?: Array<{ name: string; input_schema: Record<string, unknown> }> },
         );
-        return new Response(sseBody, { headers: { 'Content-Type': 'text/event-stream' } });
+        return new Response(ANTHROPIC_SSE, { headers: { 'Content-Type': 'text/event-stream' } });
       }),
     );
 

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
+import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
 import { useProjectStore } from '../../stores/projectStore';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
@@ -7,16 +8,15 @@ import { WorkCardHeader } from './WorkCardHeader';
 import { WorkProcessRailIcon } from './WorkProcessRailIcon';
 import { WorkProcessImageThumbs } from './WorkProcessImageThumbs';
 import { CopyPathButton } from './WorkProcessFamilyLayers';
-import { RawPanel } from './WorkProcessToolCardParts';
 import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import type { ToolRowModel } from './workProcessToolTypes';
 
 export function WorkProcessImageRow({
   row,
-  renderToolDetail,
+  renderToolDiagnostics,
 }: {
   row: ToolRowModel;
-  renderToolDetail?: (row: ToolRowModel) => ReactNode;
+  renderToolDiagnostics?: (row: ToolRowModel) => ReactNode;
 }) {
   const { t } = useI18n();
   const scope = useProjectStore((state) => state.currentSessionId) ?? undefined;
@@ -86,10 +86,16 @@ export function WorkProcessImageRow({
                 const path = call.pathChip || call.target;
                 return (
                   <div key={call.id} className="work-process-image-receipt" data-image-call-id={call.id}>
-                    <span className="work-process-image-name">
-                      {name}
-                      {call.duration ? ` · ${call.duration}` : ''}
-                    </span>
+                    <div className="work-process-image-receipt-head">
+                      <span className="work-process-image-name">
+                        {name}
+                        {call.duration ? ` · ${call.duration}` : ''}
+                      </span>
+                      {renderToolDiagnostics?.(call) ??
+                        (call.diagnostics ? (
+                          <CopyDiagnosticsButton facts={call.diagnostics} testId="work-process-tool-diagnostics" />
+                        ) : null)}
+                    </div>
                     {path ? (
                       <div className="work-process-family-path">
                         <code className="work-process-tool-card-path">{path}</code>
@@ -97,8 +103,6 @@ export function WorkProcessImageRow({
                       </div>
                     ) : null}
                     {!call.imagePreviews?.length ? <p>{t('chat.imageMissingReference')}</p> : null}
-                    <RawPanel row={call} />
-                    {renderToolDetail?.(call)}
                   </div>
                 );
               })}

@@ -126,6 +126,7 @@ export function useComposerSend(options: ComposerSendOptions) {
           ...writers,
           t: composer.t,
           preserveDraft: Boolean(handoff),
+          inputSource: handoff?.inputSource,
           planReference: handoff?.planReference,
         });
       } finally {

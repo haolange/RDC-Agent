@@ -36,11 +36,7 @@ function asElement(target: EventTarget | null): HTMLElement | null {
 }
 
 function isOwnedMenuSurface(element: HTMLElement): boolean {
-  return Boolean(
-    element.closest('[data-owns-context-menu]') ||
-    element.closest('.sidebar-context-menu') ||
-    element.closest('.app-context-menu'),
-  );
+  return Boolean(element.closest('[data-owns-context-menu], .app-context-menu'));
 }
 
 function isTextField(element: HTMLElement): element is HTMLInputElement | HTMLTextAreaElement {

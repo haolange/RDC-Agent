@@ -31,6 +31,7 @@ import type {
   ConversationRewriteFromMessageRequest,
   ConversationSendRequest,
   ConversationSendResult,
+  ConversationSteerTurnRequest,
   ConversationStageAttachmentsRequest,
   ConversationStageAttachmentsResult,
   ConversationStreamEvent,
@@ -237,6 +238,7 @@ export interface ElectronAPI {
 
   conversation: {
     sendMessage: (request: ConversationSendRequest) => Promise<ConversationSendResult>;
+    steerTurn: (request: ConversationSteerTurnRequest) => Promise<void>;
     rewriteFromMessage: (request: ConversationRewriteFromMessageRequest) => Promise<ConversationTurnResult>;
     cancelActiveTurn: (request?: ConversationCancelActiveTurnRequest) => Promise<ConversationCancelActiveTurnResult>;
     answerUserInput: (request: ConversationAnswerUserInputRequest) => Promise<void>;
@@ -558,7 +560,6 @@ export interface ElectronAPI {
       label: string,
       expectedPlanHash?: string,
     ) => Promise<{ session: SessionRecordSnapshot; suggestion: PlanReviewHandoffSuggestion }>;
-    closeApprovedPlan: (id: string) => Promise<{ closed: boolean; planReview: PlanReviewProjection }>;
   };
 
   runtime: {

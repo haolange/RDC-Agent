@@ -162,7 +162,10 @@ export const ReportReviewPage: React.FC<{
           <ul className="investigation-reader-items" data-testid="investigation-report-waived-list">
             {report.waivedChecks.map((item) => (
               <li key={`${item.check}:${item.userMessageId}`}>
-                <strong>{item.check}</strong> — {item.reason}
+                {item.check === 'independent_verifier' ? (
+                  <strong>{t(`${prefix}.independentVerification`)} · </strong>
+                ) : null}
+                {item.reason}
               </li>
             ))}
           </ul>

@@ -1601,7 +1601,7 @@
     },
     {
      "click": true,
-     "selector": ".sidebar-context-menu .sidebar-context-menu-item:nth-of-type(3)",
+     "testId": "sidebar-project-new-session",
      "waitMs": 2000
     },
     {
@@ -2314,7 +2314,7 @@
     },
     {
      "click": true,
-     "selector": ".sidebar-context-menu .sidebar-context-menu-item:nth-of-type(3)",
+     "testId": "sidebar-project-new-session",
      "waitMs": 2000
     },
     {

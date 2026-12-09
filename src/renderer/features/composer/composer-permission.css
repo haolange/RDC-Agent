@@ -115,7 +115,6 @@
   left: 0;
   bottom: calc(100% + var(--space-2));
   z-index: var(--z-floating);
-  width: min(22rem, 72vw);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

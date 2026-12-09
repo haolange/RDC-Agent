@@ -130,16 +130,12 @@ const WorkbenchApp: React.FC = () => {
         ? 'running'
         : null;
 
-  const leftPanelToggleLabel = (layout.isLeftDrawerMode ? !layout.isLeftDrawerOpen : layout.effectiveLeftCollapsed)
-    ? t('app.leftSidebarExpand')
-    : t('app.leftSidebarCollapse');
-  const rightPanelToggleLabel = layout.isRightRailDrawerMode
-    ? layout.isRightRailDrawerOpen
-      ? t('app.rightPanelCollapse')
-      : t('app.rightPanelExpand')
-    : layout.effectiveRightCollapsed
-      ? t('app.rightPanelExpand')
-      : t('app.rightPanelCollapse');
+  const leftPanelCollapsed = layout.isLeftDrawerMode ? !layout.isLeftDrawerOpen : layout.effectiveLeftCollapsed;
+  const rightPanelCollapsed = layout.isRightRailDrawerMode
+    ? !layout.isRightRailDrawerOpen
+    : layout.effectiveRightCollapsed;
+  const leftPanelToggleLabel = leftPanelCollapsed ? t('app.leftSidebarExpand') : t('app.leftSidebarCollapse');
+  const rightPanelToggleLabel = rightPanelCollapsed ? t('app.rightPanelExpand') : t('app.rightPanelCollapse');
   const handleToggleRightRail = useCallback(() => {
     if (layout.isRightRailDrawerMode) {
       layout.closeLeftDrawer();
@@ -188,8 +184,8 @@ const WorkbenchApp: React.FC = () => {
                 onToggleTerminal={() => toggleTerminalOpen()}
               />
             }
-            effectiveLeftCollapsed={layout.effectiveLeftCollapsed}
-            effectiveRightCollapsed={layout.effectiveRightCollapsed}
+            effectiveLeftCollapsed={leftPanelCollapsed}
+            effectiveRightCollapsed={rightPanelCollapsed}
             isRightRailVisible={layout.isRightRailVisible}
             leftToggleDisabled={layout.leftToggleDisabled}
             rightToggleDisabled={layout.rightToggleDisabled}

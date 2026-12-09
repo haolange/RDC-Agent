@@ -211,7 +211,6 @@
   --z-floating: 950;
   /* Tooltips describe whatever is under the pointer, including items inside floating menus. */
   --z-tooltip: 975;
-  --z-notification: 1000;
 
   /* Easing */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);

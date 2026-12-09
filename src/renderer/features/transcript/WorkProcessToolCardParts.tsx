@@ -1,5 +1,4 @@
 import React from 'react';
-import { useI18n } from '../../i18n';
 import { WebPageList, WebPillStrip } from './WorkProcessWebParts';
 import { WorkProcessImageThumbs } from './WorkProcessImageThumbs';
 import { ToolOutcomeSummary } from './ToolOutcomeSummary';
@@ -18,6 +17,7 @@ const resolveBodyText = (row: ToolRowModel): string => {
   }
   if (row.family === 'git') return row.commandText?.trim() || row.target || row.previewLines[0] || '';
   if (row.family === 'search') return row.target || row.previewLines[0] || '';
+  if (row.status === 'error') return '';
   return row.pathChip?.trim() || row.target || row.previewLines[0] || '';
 };
 
@@ -177,32 +177,6 @@ export const FamilyDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
         </span>
       ) : null}
       {lines.length > 1 ? <pre className="work-process-tool-card-preview">{lines.slice(1).join('\n')}</pre> : null}
-    </div>
-  );
-};
-
-export const RawPanel: React.FC<{ row: ToolRowModel }> = ({ row }) => {
-  const { t } = useI18n();
-  if (row.argsLines.length === 0 && row.rawLines.length === 0) return null;
-  return (
-    <div
-      className="work-process-tool-card-raw"
-      role="region"
-      aria-label={t('chat.workProcessRawData')}
-      data-testid="work-process-tool-raw"
-    >
-      {row.argsLines.length > 0 ? (
-        <div className="work-process-tool-card-raw-section">
-          <span className="work-process-tool-card-raw-label">{t('chat.workProcessArgs')}</span>
-          <pre className="work-process-tool-card-raw-pre">{row.argsLines.join('\n')}</pre>
-        </div>
-      ) : null}
-      {row.rawLines.length > 0 ? (
-        <div className="work-process-tool-card-raw-section">
-          <span className="work-process-tool-card-raw-label">{t('chat.workProcessRawResult')}</span>
-          <pre className="work-process-tool-card-raw-pre">{row.rawLines.join('\n')}</pre>
-        </div>
-      ) : null}
     </div>
   );
 };

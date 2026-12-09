@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { ClipboardContext } from '../../lib/clipboard';
 import { DelegationTaskDocument } from './DelegationTaskDocument';
 import { ScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { SubagentCallDetails } from './SubagentCallDetails';
@@ -91,13 +92,18 @@ it('keeps task facts and constraints in separate secondary cards with independen
   }
 });
 
-it('opens each call record on demand and renders unavailable receipt without an action', async () => {
+it('copies paged diagnostics only on request and lets a reader open the sent prompt separately', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  const read = vi.fn(async (request: { kind: string }) => ({
-    text: `raw ${request.kind}`,
-    nextOffset: null,
-    total: 24,
-  }));
+  const read = vi.fn(async (request: { kind: string; offset: number }) =>
+    request.kind === 'invocation'
+      ? {
+          text: request.offset === 0 ? '{"task":' : '"Inspect"}',
+          nextOffset: request.offset === 0 ? 8 : null,
+          total: 18,
+        }
+      : { text: 'Investigate the actual workspace.', nextOffset: null, total: 33 },
+  );
+  const copy = vi.fn(async () => true);
   vi.stubGlobal('electronAPI', { conversation: { getDelegationContent: read } });
   const host = document.createElement('div');
   document.body.append(host);
@@ -105,32 +111,34 @@ it('opens each call record on demand and renders unavailable receipt without an 
   try {
     await act(async () =>
       root.render(
-        React.createElement(ScopedWorkDisclosure, {
-          scope: 'session:parent:details',
-          children: React.createElement(SubagentCallDetails, {
-            header,
-            sessionId: 'session',
-            parentToolCallId: 'parent',
+        React.createElement(ClipboardContext.Provider, {
+          value: copy,
+          children: React.createElement(ScopedWorkDisclosure, {
+            scope: 'session:parent:details',
+            children: React.createElement(SubagentCallDetails, {
+              header,
+              sessionId: 'session',
+              parentToolCallId: 'parent',
+            }),
           }),
         }),
       ),
     );
-    const cards = host.querySelectorAll<HTMLElement>('.work-process-subagent-raw > .variant-secondary-card');
-    expect(cards).toHaveLength(4);
     expect(read).not.toHaveBeenCalled();
-    expect(cards[1].textContent).toContain('chat.subagentRecordUnavailable');
-    expect(cards[1].querySelector('button')).toBeNull();
-    await act(async () => cards[0].querySelector('button')!.click());
-    expect(cards[0].querySelector('.work-disclosure-body')?.textContent).toContain('raw invocation');
-    expect(cards[0].querySelector('.work-process-tool-card-raw-section')).toBeNull();
-    expect(cards[2].querySelector('.work-disclosure-body')).toBeNull();
-    expect(read.mock.calls.map(([request]) => request.kind)).toEqual(['invocation']);
-    await act(async () => cards[2].querySelector('button')!.click());
-    expect(cards[2].querySelector('.work-disclosure-body')?.textContent).toContain('raw sent_prompt');
-    expect(read.mock.calls.map(([request]) => request.kind)).toEqual(['invocation', 'sent_prompt']);
-    await act(async () => cards[3].querySelector('button')!.click());
-    expect(cards[3].querySelector('.work-disclosure-body')?.textContent).toContain('execution-long-identifier');
-    expect(cards[3].querySelector('.work-disclosure-body button')).not.toBeNull();
+    const diagnostics = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === 'app.copyDiagnostics',
+    );
+    await act(async () => diagnostics!.click());
+    expect(read.mock.calls.map(([request]) => [request.kind, request.offset])).toEqual([
+      ['invocation', 0],
+      ['invocation', 8],
+    ]);
+    expect(copy).toHaveBeenCalledWith(expect.stringContaining('chat.subagentInvocation: {"task":"Inspect"}'));
+    expect(copy).toHaveBeenCalledWith(expect.stringContaining('execution-long-identifier'));
+    expect(host.textContent).not.toMatch(/execution-long-identifier|\{"task"/u);
+    await act(async () => host.querySelector<HTMLButtonElement>('.work-disclosure-header')!.click());
+    expect(host.querySelector('.work-disclosure-body')?.textContent).toContain('Investigate the actual workspace.');
+    expect(read.mock.calls.map(([request]) => request.kind)).toEqual(['invocation', 'invocation', 'sent_prompt']);
   } finally {
     await act(async () => root.unmount());
     host.remove();

@@ -51,21 +51,20 @@ const CompletionOutcomeSummary: React.FC<{ outcome: CompletionOutcome; scopeKey:
   const [reviewOpen, toggleReview] = useScopedWorkDisclosure(`outcome-review-${scopeKey}`, false);
   const [gapsOpen, toggleGaps] = useScopedWorkDisclosure(`outcome-gaps-${scopeKey}`, false);
   const { review, summary } = outcome;
+  const accepted = !review || review.verdict === 'accept';
   const items = outcome.unresolved ?? [];
   const lead = leadingGap(items);
-  const conclusion = summary ?? review?.basis;
+  const conclusion = (accepted ? summary : undefined) ?? review?.basis;
   const reviewLines = [
-    summary ? review?.basis : '',
+    accepted && summary ? review?.basis : '',
     review?.nextAction ? t('chat.toolOutcomeClosingReviewNext', { action: review.nextAction }) : '',
     review?.reused ? t('chat.toolOutcomeClosingReviewReused') : '',
   ].filter(Boolean);
   const gapsHidden =
     items.length > 1 || (items.length === 1 && (!lead || Boolean(lead.item.attempted || lead.item.resumeWhen)));
+  if (!conclusion && !review?.errorCode && !lead && !reviewLines.length && !gapsHidden) return null;
   return (
     <div className="work-process-tool-card-body work-process-outcome is-completion">
-      <span className="work-process-outcome-title">
-        <OverflowFade text={t(`chat.toolOutcomeCompletion.${outcome.disposition}`)} />
-      </span>
       {conclusion ? <p className="work-process-outcome-conclusion">{conclusion}</p> : null}
       {review?.errorCode ? (
         <p className="work-process-outcome-note">
@@ -111,6 +110,7 @@ const CompletionOutcomeSummary: React.FC<{ outcome: CompletionOutcome; scopeKey:
 
 export const ToolOutcomeSummary: React.FC<{ outcome: ToolOutcome; scopeKey: string }> = ({ outcome, scopeKey }) => {
   const { t } = useI18n();
+  if (outcome.type === 'completionCheck') return null;
   if (outcome.type === 'completion') return <CompletionOutcomeSummary outcome={outcome} scopeKey={scopeKey} />;
   let title: string;
   let meta: string;

@@ -64,6 +64,7 @@ it('renders error details, filters, follows new output only when enabled and clo
   act(() => host.querySelector<HTMLButtonElement>('.runtime-terminal-close-workspace')!.click());
   expect(useTerminalStore.getState().isOpen).toBe(false);
   expect(host.querySelector('[data-testid="runtime-terminal"]')?.getAttribute('aria-hidden')).toBe('true');
+  expect(host.querySelector('[data-testid="runtime-terminal"]')?.hasAttribute('inert')).toBe(true);
 });
 
 it('closes only the nested selector on Escape and returns focus through both layers', () => {

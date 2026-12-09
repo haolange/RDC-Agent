@@ -7,6 +7,11 @@
   text-align: left;
 }
 
+.sidebar-footer-entry[aria-expanded='true'] {
+  background: var(--token-interactive-hover);
+  color: var(--token-text-primary);
+}
+
 .footer-entry-main {
   display: flex;
   align-items: center;
