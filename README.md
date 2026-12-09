@@ -62,7 +62,7 @@ Conclusion
 - 每条 Claim 带一个验证等级，有裁决时另标裁决；
 - 记录标识只经「复制诊断信息」进入剪贴板，不出现在正文里。
 
-Report 由 Report Writer 从合格的 Claim 与 Evidence 整理而成，不升级它们的资格，也不隐藏局限；每个关键判断都回指可解引用的 Claim、Evidence 和验证状态，所以可读性不会跑在可信度前面。
+Report 由 Reporter 从合格的 Claim 与 Evidence 整理而成，不升级它们的资格，也不隐藏局限；每个关键判断都回指可解引用的 Claim、Evidence 和验证状态，所以可读性不会跑在可信度前面。
 
 ![RDC-Agent workbench preview](docs/media/rdc-agent-workbench-preview.png)
 

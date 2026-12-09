@@ -83,7 +83,7 @@ Builtin profile 契约从 Markdown manifest 开始。契约脚本使用严格解
 |---|---|---|
 | 目标平台 | `target` 必须为 `rdc-agent` | 内置契约解析函数 |
 | 工具 Token | 禁止 `todo`、`bash`、`search_codebase`、`handoff`、`agent`、`agent_handoff` 等令牌 | `FORBIDDEN_TOOL_TOKENS` 检查 |
-| 内部 profile | `generator`、`verifier`、`knowledge-scout` 等必须标记为内部 agent，且 `accessCeiling` 为 `read-only`，不允许 `shell`、`rdc_probe`、`subagent` | 内部 profile 分支 |
+| 内部 profile | `investigator`、`verifier`、`researcher` 等必须标记为内部 agent，且 `accessCeiling` 为 `read-only`，不允许 `shell`、`rdc_probe`、`subagent` | 内部 profile 分支 |
 | General agent | 必须暴露一组基础工具，启用 `execution-orchestrator`，包含三个核心 mission agent，并且不设置默认的 `maxTurns`、`accessCeiling` 和 `completionContract` | General 分支 |
 | Mission agent | 名称、必备工具、mission coordinator skill、`general` 子 agent、仅限 plan gate 的 “Implement Plan / 执行计划” handoff 都是强制要求 | Mission 分支 |
 | Handoff | 每个 handoff 支持可选字段，但 `showContinueOn` 已被移除，`surface` 必须是 `turn-end`、`plan-gate` 或 `hidden` | `assertParsedHandoffs` |

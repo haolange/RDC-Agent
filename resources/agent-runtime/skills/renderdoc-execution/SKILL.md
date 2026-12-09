@@ -26,7 +26,7 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 
 ## 续跑与循环
 
-- **Big Loop**：需要改变调查目标、输入或战略时，保存 Checkpoint，写清依据，由用户切回 Mission。范围内的替代实验直接推进。
+- **Mission Loop**：需要改变调查目标、输入或战略时，保存 Checkpoint，写清依据，由用户切回 Mission。范围内的替代实验直接推进。
 - 额度耗尽时声明 `budget_paused`；先做能决定下一步的检查，为恢复和收口留出余量。
 - 压缩或续跑后回查用户原话、冻结计划、Checkpoint 和回执；计划估算只供排程。
 
@@ -42,9 +42,9 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 
 ## 委派与独立审查
 
-单次 lookup、必要抽查及低成本操作由 General 直接完成。证据不足以区分解释或审查发现目标仍未解决时，把用户期望、剩余解释、原始读数、反证和可用干预交给 Generator，按 $renderdoc-investigation 选下一项检查。General 串行实测并带新证据复审。旧 Task 已结算时为新问题建 Task。知识综合用 knowledge-scout，独立审查用 verifier，按需委派专业分析或写作。
+单次 lookup、必要抽查及低成本操作由 General 直接完成。证据不足以区分解释或审查发现目标仍未解决时，把用户期望、剩余解释、原始读数、反证和可用干预交给 Investigator，按 $renderdoc-investigation 选下一项检查。General 串行实测并带新证据复审。旧 Task 已结算时为新问题建 Task。知识综合用 researcher，独立审查用 verifier，按需委派专业分析或写作。
 
-派 Generator 或 Verifier 前对照计划的必需 Task，把它的 `taskId` 传入 `subagent`，让结果回到该 Task。独立审查的依赖针对材料就绪的来源；某个大 Task 还在调查时，先结算实际已得到的定位材料，再续办后续问题。需要改变已冻结的义务时，经 `plan_artifact.taskRevisions` 修订。
+派 Investigator 或 Verifier 前对照计划的必需 Task，把它的 `taskId` 传入 `subagent`，让结果回到该 Task。独立审查的依赖针对材料就绪的来源；某个大 Task 还在调查时，先结算实际已得到的定位材料，再续办后续问题。需要改变已冻结的义务时，经 `plan_artifact.taskRevisions` 修订。
 
 委派与续审见 $execution-orchestrator。
 

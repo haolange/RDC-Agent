@@ -11,6 +11,7 @@ vi.mock('electron', () => ({
   },
 }));
 import { agentManifestService } from './AgentManifestService';
+import { isReservedAgentId } from '../settings-core/reservedAgentIds';
 
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
@@ -30,12 +31,12 @@ describe('AgentManifestService effective builtin snapshot', () => {
       'analyzer',
       'debugger',
       'general',
-      'generator',
-      'knowledge-scout',
+      'investigator',
       'optimizer',
-      'pass-analyst',
+      'pipeline-analyst',
       'pixel-analyst',
-      'report-writer',
+      'reporter',
+      'researcher',
       'resource-analyst',
       'shader-analyst',
       'verifier',
@@ -50,12 +51,12 @@ describe('AgentManifestService effective builtin snapshot', () => {
     for (const id of ['general', 'debugger', 'analyzer', 'optimizer'])
       expect(byId.get(id)?.tools).toContain('knowledge');
     for (const id of [
-      'generator',
+      'investigator',
       'verifier',
-      'knowledge-scout',
-      'report-writer',
+      'researcher',
+      'reporter',
       'shader-analyst',
-      'pass-analyst',
+      'pipeline-analyst',
       'resource-analyst',
       'pixel-analyst',
     ])
@@ -203,6 +204,8 @@ reserved
     );
     expect(settings.definitions.map((definition) => definition.id)).not.toContain('ask');
     expect(settings.definitions.map((definition) => definition.id)).not.toContain('plan');
+    for (const retired of ['generator', 'knowledge-scout', 'report-writer', 'pass-analyst'])
+      expect(isReservedAgentId(retired)).toBe(true);
     expect(
       settings.diagnostics.some((entry) => entry.code === 'AGENT_ID_RESERVED_HISTORICAL' && entry.scope === 'user'),
     ).toBe(true);

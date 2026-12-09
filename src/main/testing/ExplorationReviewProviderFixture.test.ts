@@ -220,7 +220,7 @@ it(
     const scope =
       'Capture A only; inferred hypothesis, not verified; driver X negative path must be rechecked on driver change.';
     const makeCapsule = (skill: string): DelegationCapsule => ({
-      goal: skill === 'knowledge-scout' ? 'Synthesize source conditions' : 'Independently challenge the claim',
+      goal: skill === 'knowledge-retrieval' ? 'Synthesize source conditions' : 'Independently challenge the claim',
       task: skill,
       scope,
       acceptedFacts: [
@@ -322,7 +322,7 @@ it(
             evidenceRefs: refs,
             result: {
               summary:
-                skillId === 'knowledge-scout'
+                skillId === 'knowledge-retrieval'
                   ? 'Source synthesis: conditional hypothesis only.'
                   : 'Independent challenge requires driver Y follow-up.',
               outputs: { finding: 'Conditional hypothesis' },
@@ -380,7 +380,7 @@ it(
         'general',
         tools,
         [
-          () => ({ name: 'subagent', args: { ...makeCapsule('knowledge-scout') } }),
+          () => ({ name: 'subagent', args: { ...makeCapsule('knowledge-retrieval') } }),
           () => ({ name: 'subagent', args: { ...makeCapsule('skeptic-review') } }),
           () => ({ name: 'artifact_read', args: { uri: raw.uri } }),
           () => ({

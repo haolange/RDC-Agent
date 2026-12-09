@@ -190,7 +190,7 @@ describe('knowledge system contract', () => {
 
   it('knowledge.contract.tools.skill-intersection-caller', async () => {
     expect.hasAssertions();
-    const scoutTools = skillAllowedTools('knowledge-scout');
+    const scoutTools = skillAllowedTools('knowledge-retrieval');
     const candidateTools = skillAllowedTools('knowledge-candidate');
     expect(scoutTools).toEqual([
       'subagent_report',
@@ -203,7 +203,7 @@ describe('knowledge system contract', () => {
       'read_image',
     ]);
     expect(candidateTools).toEqual(['knowledge_candidate_create']);
-    expect(readRepo('resources/agent-runtime/skills/knowledge-scout/SKILL.md')).not.toMatch(
+    expect(readRepo('resources/agent-runtime/skills/knowledge-retrieval/SKILL.md')).not.toMatch(
       /knowledge_write|knowledge_promote/,
     );
     expect(readRepo('resources/agent-runtime/skills/knowledge-candidate/SKILL.md')).not.toMatch(

@@ -62,7 +62,7 @@ The result should not be only a chat answer. An investigation's Report is part o
 - each claim carries one verification label, plus its verdict when one was decided;
 - record identifiers reach the clipboard only through "Copy diagnostics" and are not part of the text.
 
-Report Writer assembles it from eligible claims and evidence without upgrading their qualification or hiding limitations; every important statement points back to referenceable Claims, Evidence and verification state, so readability never outruns trustworthiness.
+Reporter assembles it from eligible claims and evidence without upgrading their qualification or hiding limitations; every important statement points back to referenceable Claims, Evidence and verification state, so readability never outruns trustworthiness.
 
 ![RDC-Agent workbench preview](docs/media/rdc-agent-workbench-preview.png)
 

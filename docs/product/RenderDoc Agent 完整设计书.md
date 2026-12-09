@@ -42,13 +42,13 @@
 | 主题 | 裁决 |
 |---|---|
 | 交接 | Mission 规划，用户批准计划并点击执行后才进入 General。需要重规划时，General 就地交付缺口与 Checkpoint，由用户切回原 Mission。没有自动交接；runtime 不按身份、深度或正文开下一轮 |
-| 身份 | 四个用户入口：General、Debugger、Analyzer、Optimizer。八个内部 Agent：generator、verifier、knowledge-scout、report-writer、shader-analyst、pass-analyst、resource-analyst、pixel-analyst。其余领域职责由 Skill 承载，按任务需要调用 |
-| 规划身份的能力 | Mission 只读：通过受控的只读探测访问 RDC，不运行 shell 或解释器，只可委派 knowledge-scout。Live RDC 的操作与实验只由 General 执行 |
+| 身份 | 四个用户入口：General、Debugger、Analyzer、Optimizer。九个内部 Agent：investigator、executor、researcher、reporter、verifier、pipeline-analyst、resource-analyst、shader-analyst、pixel-analyst。其余领域职责由 Skill 承载，按任务需要调用 |
+| 规划身份的能力 | Mission 只读：通过受控的只读探测访问 RDC，不运行 shell 或解释器，可委派 researcher 与 investigator。Live RDC 的操作与实验由 General 执行，或由 General 以委派 lease 交给 executor 串行执行 |
 | 模型 | 模型与推理档位在 Settings → Agents 设置：一个默认值，每个 Agent 可逐项覆盖；项目不能指定。子执行按目标 Agent 解析，不继承父对话的选择；未设置或不可用时明确失败 |
 | 完成状态 | completed／partial／blocked／cancelled／budget_paused。多个解释无法区分时是 partial，逐项写明未能区分的解释及所需信息 |
 | 请求上限 | 不以固定默认总轮数收口，由目标与核验闭环决定继续和完成。用户显式限制、期限、取消和无进展检测始终有效；续跑、压缩、恢复和重新委派沿用累计消费与原期限 |
 | 检索 | 不使用 Embedding 或 Semantic 通道。Markdown 原文是唯一来源，六条检索通道：Identity／Path、Scope／Metadata、Lexical、Structural、Relation／Graph、Temporal／Version |
-| 知识沉淀 | 知识产物默认留在本次调查的记录里。只有用户明确要求时才创建 Candidate；写入、晋升和主题变更都须用户确认；不自动写入 Memory 或 Knowledge |
+| 知识沉淀 | 知识产物默认留在本次调查的记录里。调查收敛后 researcher 可主动提炼成知识提炼建议（普通调查记录），General 按价值在终答提议；用户点击或明确要求时才创建 Candidate；写入、晋升和主题变更都须用户确认；不自动写入 Memory 或 Knowledge |
 | 调查范围 | 止于 capture、replay、授权材料与可恢复实验。不修改 Unity／Unreal 工程或原始 capture，不把 replay 结果称为生产修复已完成 |
 | 多 capture | 同一 owning session 串行切换已批准的 capture，结束时恢复可恢复的入口现场 |
 
@@ -481,7 +481,7 @@ Evidence / Claims / Artifacts / Experiments
         ↓
 Verifier 独立核验
         ├─ 通过
-        ├─ Small Loop（批准范围内补证）
+        ├─ Investigation Loop（批准范围内补证）
         └─ 战略失效 → General 交付缺口与 Checkpoint → 用户切回 Mission
         ↓
 General 就地交付 / Report
@@ -565,7 +565,8 @@ General 就地交付 / Report
 
 - 理解用户意图，判断输入是否足够；
 - 通过受控的只读探测查看 Capture；
-- 检索 Knowledge，复杂检索可委派 knowledge-scout；
+- 检索 Knowledge，复杂检索可委派 researcher；
+- 有竞争解释时可委派 investigator 发散方向、形成可区分的假设与候选检查；
 - 形成调查策略，生成 `plan.md`；
 - 定义成功条件与验证要求；
 - 执行结束后，用户切回时评估成果。
@@ -574,12 +575,12 @@ Mission 不运行 shell 或解释器，不做 Pixel History、Shader Debug、替
 
 ### General：执行与编排
 
-用户批准计划并点击执行后，由 General 承担。它是唯一操作 Live RDC 的身份。
+用户批准计划并点击执行后，由 General 承担。它持有 Live RDC 现场；复杂的多步操作与实验可以经委派 lease 交给 executor，委派期间 General 自己不能操作该现场。
 
 - 根据 `plan.md` 创建 Tasks，维护依赖；
-- 调用 Live RDC 工具，委派内部 Agent 处理离线材料；
+- 简单的 Live RDC 查询自己做，复杂取证与实验委派 executor，离线材料委派其他内部 Agent；
 - 根据新 Evidence 在批准范围内调整 Task；
-- 请 verifier 独立核验，驱动 Small Loop；
+- 请 verifier 独立核验，驱动 Investigation Loop；
 - 战略失效时交付缺口与 Checkpoint，由用户决定是否切回 Mission。
 
 Mission 负责"怎样调查"，General 负责"把调查推进完成"。
@@ -599,20 +600,21 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 
 固定 Checklist、公式计算、Shader 导出、Event 查询、Knowledge 检索、Image Diff、Timing 统计和确定性的 Graph 构建，更适合做成 Skill 或 Tool。
 
-八个内部 Agent 及其方法：
+九个内部 Agent 及其方法：
 
 | 内部 Agent | 职责 | 主要 Skill | 可写记录 |
 |---|---|---|---|
-| generator | 综合证据、形成竞争解释、设计检查和候选实验 | renderdoc-investigation | Claim、Experiment |
+| investigator | 综合证据、形成竞争解释、设计检查和候选实验；规划期由 Mission 委派，执行期由 General 委派 | renderdoc-investigation | Claim、Experiment |
+| executor | 持委派 lease 串行完成多步 RDC 操作、Pixel History、Shader Debug、Shader Edit／Replace、A/B/A 与 Replay Benchmark，并撤销自己做出的干预 | rdc-tool-shell | Evidence、Experiment |
+| researcher | 知识检索、外部研究、调查收敛后的知识提炼 | knowledge-retrieval、knowledge-research、knowledge-distillation | 知识提炼建议 |
+| reporter | 根据有效成果组织报告 | report-composition | Report、视觉报告 |
 | verifier | 独立核验来源、方法、覆盖、反例与结论资格 | skeptic-review | Challenge |
-| knowledge-scout | 多来源检索、适用条件比较、机制与检查建议 | knowledge-scout | — |
-| report-writer | 根据有效成果组织报告 | report-composition | Report、视觉报告 |
 | shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis | — |
-| pass-analyst | Pass、执行关系与管线结构重建 | pass-graph-analysis | — |
+| pipeline-analyst | Pass、执行关系与管线结构重建 | pass-graph-analysis | — |
 | resource-analyst | 资源版本、依赖和跨 Capture 对应 | resource-versioning、cross-capture-alignment | — |
 | pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | — |
 
-内部 Agent 只读取获授权的材料、写自己的成果，不持有 Live RDC。可写记录由各自 `investigation-writes` 声明并在主进程按种类执行：委派会话写其他种类、或替换父级记录，都被拒绝。所以 verifier 只能以 Challenge 质疑，report-writer 不重新评级证据；pixel-analyst 可对授权图片按源像素区域放大读取。
+内部 Agent 只读取获授权的材料、写自己的成果。只有 executor 能持有 Live RDC，且只在 General 以委派 lease 派出它的那一次执行里：每个父会话同时只有一个持 lease 的子执行，委派期间父会话被锁出，结束时 lease 回收，退出未确认则隔离父会话的现场；切换 capture、回到入口与受控恢复仍归 General。可写记录由各自 `investigation-writes` 声明并在主进程按种类执行：委派会话写其他种类、或替换父级记录，都被拒绝。所以 verifier 只能以 Challenge 质疑，reporter 不重新评级证据，researcher 不创建 Candidate；pixel-analyst 可对授权图片按源像素区域放大读取。
 
 ---
 
@@ -621,14 +623,14 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 | 能力 | 承载 | Debugger | Analyzer | Optimizer |
 |---|---|---:|---:|---:|
 | Capture 概况 | Skill（capture-facts、capture-preflight） | 核心 | 核心 | 核心 |
-| Pass Graph／Pipeline | pass-analyst | 核心 | 核心 | 核心 |
+| Pass Graph／Pipeline | pipeline-analyst | 核心 | 核心 | 核心 |
 | Shader／IR | shader-analyst | 常用 | 核心 | 核心 |
 | Pixel／Value Forensics | pixel-analyst | 核心 | 核心 | 可选 |
 | Cross-Capture Alignment | resource-analyst | 常用 | 核心 | 常用 |
-| 设备与驱动资料 | knowledge-scout | 常用 | 可选 | 常用 |
-| 实验执行 | General | 核心 | 可选 | 核心 |
+| 设备与驱动资料 | researcher | 常用 | 可选 | 常用 |
+| 实验执行 | General／executor | 核心 | 可选 | 核心 |
 | 独立核验 | verifier | 核心 | 核心 | 核心 |
-| 报告 | report-writer | 核心 | 核心 | 核心 |
+| 报告 | reporter | 核心 | 核心 | 核心 |
 
 能力相同、Tool 与 Artifact 可复用、输入输出语义一致，但调查目标不同。以 Shader／IR 为例：
 
@@ -660,7 +662,7 @@ Optimize Lens:
 
 ### Root Cause Investigation（执行阶段）
 
-Debugger 在规划阶段设计，General 在执行阶段按需调用 pass-analyst、pixel-analyst、shader-analyst、knowledge-scout 并执行 Experiment。完整设计见第 10 章。
+Debugger 在规划阶段设计，General 在执行阶段按需调用 pipeline-analyst、pixel-analyst、shader-analyst、researcher，实验自己做或委派 executor。完整设计见第 10 章。
 
 ---
 
@@ -902,13 +904,13 @@ Impact:     原计划哪些部分因此失效
 Deviation:  是否仍在批准范围内
 ```
 
-调整超出批准范围时，进入 Big Loop（5.6）。
+调整超出批准范围时，进入 Mission Loop（5.6）。
 
 ---
 
-## 5.5 Small Loop
+## 5.5 Investigation Loop
 
-Small Loop 是批准范围内的补证：一个结论没有通过审查，针对缺口补做检查，不重新规划。
+Investigation Loop 是批准范围内的补证：一个结论没有通过审查，针对缺口补做检查，不重新规划。
 
 ```text
 Task Execution
@@ -939,9 +941,9 @@ Targeted Follow-up Tasks
 
 ---
 
-## 5.6 Big Loop
+## 5.6 Mission Loop
 
-Big Loop 用于原调查战略已经失效。它由用户手动完成：General 就地交付缺口与 Mission Checkpoint，用户决定是否切回 Mission 重新规划。系统不自动回到 Mission。
+Mission Loop 用于原调查战略已经失效。它由用户手动完成：General 就地交付缺口与 Mission Checkpoint，用户决定是否切回 Mission 重新规划。系统不自动回到 Mission。
 
 触发条件：
 
@@ -998,7 +1000,7 @@ General 分别结算实验、主张与任务。实验的恢复证据来自撤销
 
 ### 调查者自身的推进
 
-Small Loop 从 Verifier 的 Challenge 开始。但调查在形成任何 Candidate Claim 之前就可能停下，这时没有东西可供质疑。所以推进不能只靠 Verifier，调查者每得到一个结果都要自己回答三个问题：
+Investigation Loop 从 Verifier 的 Challenge 开始。但调查在形成任何 Candidate Claim 之前就可能停下，这时没有东西可供质疑。所以推进不能只靠 Verifier，调查者每得到一个结果都要自己回答三个问题：
 
 1. 当前对象是否已经锚定（见 10.4）？没有，下一步就是确立或否定锚点。
 2. 现有解释里，哪一项合法、可执行的检查最能区分它们？
@@ -1035,7 +1037,7 @@ Verifier 不拥有最终目标，不提高验收标准，不改目标或扩大�
 | Verifier | 一条技术主张的证据能否成立 |
 | 收尾复核 | 用户要的是否交齐；没交齐时，停手的理由是否成立 |
 
-- 复核读约定（用户原话、冻结计划及其成功与停止条件、必须的验证）、交付（申报、报告、获批 Task 的实际结果、Verifier 结论）、线索（Checkpoint 的未决前沿、开放 Challenge、Generator 的新查法、已排除的路径）与可行性（实际错误、读取回执、权限、工具与可委派对象、现场与预算）。计划没列出、但服务原问题且在授权内的查法同样算数；证据已排除的建议记下理由即可放下。
+- 复核读约定（用户原话、冻结计划及其成功与停止条件、必须的验证）、交付（申报、报告、获批 Task 的实际结果、Verifier 结论）、线索（Checkpoint 的未决前沿、开放 Challenge、Investigator 的新查法、已排除的路径）与可行性（实际错误、读取回执、权限、工具与可委派对象、现场与预算）。计划没列出、但服务原问题且在授权内的查法同样算数；证据已排除的建议记下理由即可放下。
 - 复核不重做技术核验，直接采信 Verifier 的结论及其适用范围；局部主张通过或清单打勾，都要放回整个目标判断。
 - 退回时只给一个现在能做、可能改变判断的动作：去查、问用户，或更正申报状态。需要改变目标、扩大授权或重新规划的缺口不由复核要求继续，写进终答，由用户决定是否回 Mission。
 - 收尾不能无限循环，但只数原地踏步：程序硬条件一次列出全部缺口，按提示修好再来是进展；同一项被点名后连续两次声明仍未修好、复核第三次要求继续调查（向用户提问与首次处置更正不计），或单回合申报满十二次，调查暂停，终答如实写出没有被接受的原因和剩余工作，由用户决定是否继续。
@@ -1180,8 +1182,10 @@ Capsule 的字段见 20.A。
 | General（执行） | 全局进度、Accepted Facts、Task State |
 | Analyst（shader / pass / resource / pixel） | 窄范围、深证据、明确目标 |
 | Verifier | 宽但干净，只看 Claims、Evidence、Alternatives |
-| Report Writer | 最终事实、关键 Artifact、验证等级 |
-| Knowledge Scout | 当前问题的 Scope、已有读数、要回答的具体问题 |
+| Executor | 具体任务、目标对象、World State、操作与实验要求 |
+| Investigator | 规划期：目标、初步观察、历史知识；执行期：实测证据、当前假设、反证与 Challenge |
+| Reporter | 最终事实、关键 Artifact、验证等级 |
+| Researcher | 检索与研究：当前问题的 Scope、已有读数、要回答的具体问题；提炼：原目标、计划变化、Checkpoint、Claim／Evidence／Experiment、Challenge 及其处理、有价值的失败经验与已有知识版本 |
 
 ### Mission 不需要
 
@@ -1197,7 +1201,7 @@ Capsule 的字段见 20.A。
 - 无关知识；
 - 其他 Task 的全部 Transcript。
 
-### Verifier 不应被 Generator 叙事污染
+### Verifier 不应被 Investigator 叙事污染
 
 优先输入：
 
@@ -1209,13 +1213,13 @@ Capsule 的字段见 20.A。
 - Scope；
 - Unknown。
 
-而不是 Generator 长篇解释。
+而不是 Investigator 长篇解释。
 
 ---
 
 ## 6.5 Iteration Memory
 
-Small Loop 的 Memory 必须是精简、增量的。
+Investigation Loop 的 Memory 必须是精简、增量的。
 
 每轮只保留：
 
@@ -1292,7 +1296,7 @@ Challenge 类型包括：
 
 ## 6.7 Mission Checkpoint
 
-声明 `completed`、`budget_paused`，进入 Big Loop，或 Context Compact 之前，必须写 Mission Checkpoint。
+声明 `completed`、`budget_paused`，进入 Mission Loop，或 Context Compact 之前，必须写 Mission Checkpoint。
 
 最低内容：
 
@@ -1332,7 +1336,7 @@ Mission Checkpoint 回答：
 | 准备声明 `partial` 或 `blocked` | Unresolved Frontier、未解决的 Challenge 及其所需行动 |
 | Context Compact 之后 | 原 Plan、Mission Checkpoint、Unresolved Frontier、未解决的 Challenge |
 | 委派独立审查 | 被审 Claim，以及它依赖的原始 Evidence、World State 和 Experiment 回执 |
-| Big Loop 重新规划 | Mission Checkpoint 全文 |
+| Mission Loop 重新规划 | Mission Checkpoint 全文 |
 | 现场恢复之后 | 仍然有效的 Evidence 与需要重新核验的状态（见 7.7） |
 
 Verifier 只能读到被授予的内容，所以原始证据随被审主张一并授予，Verifier 经可解引用的 Artifact 读回原文。Compact 保留待做检查的原文，不只是索引。
@@ -1380,7 +1384,7 @@ Follow-up Recommendations
 
 用于：
 
-- Big Loop；
+- Mission Loop；
 - 长对话压缩；
 - Main Agent Context 即将耗尽；
 - 跨 Session 恢复。
@@ -1508,7 +1512,7 @@ Image
 - Context Token / Successful Task；
 - Duplicate Context Ratio；
 - Rehydration Success Rate；
-- Small Loop Repeat Rate；
+- Investigation Loop Repeat Rate；
 - Compact Fact Retention；
 - Compact Scope Preservation；
 - World-State Mismatch Rate；
@@ -2573,7 +2577,7 @@ Debugger 的目标是：
 
 ## 10.2 Planning 阶段
 
-Debugger 是 Mission：只读规划，交付 `plan.md`。下面三件事由 Debugger 自己依靠 Skill 和只读探测完成；知识综合可以委托 Knowledge Scout。
+Debugger 是 Mission：只读规划，交付 `plan.md`。下面三件事由 Debugger 自己依靠 Skill 和只读探测完成；知识综合可以委托 Researcher，竞争方向可以委托 Investigator 发散。
 
 ### Triage & Taxonomy
 
@@ -2630,16 +2634,16 @@ Debugger 计划说明需要区分哪些解释、预期会观察到什么，以�
 
 ## 10.3 Execution 阶段
 
-用户批准计划并点击执行后，General 根据 Plan 创建 Tasks。回放上的取证和实验由 General 自己串行完成；离线分析可以委托内部 Agent：
+用户批准计划并点击执行后，General 根据 Plan 创建 Tasks。回放上的取证和实验由 General 串行完成，复杂的多步取证与 A/B/A 实验可以经委派 lease 交给 Executor；离线分析可以委托内部 Agent：
 
-- Pass Analyst：Pass 结构与 Pipeline 状态；
+- Pipeline Analyst：Pass 结构与 Pipeline 状态；
 - Pixel Analyst：像素历史、区域数值与外观判断；
 - Shader Analyst：Shader 与 IR；
 - Resource Analyst：Resource 版本与跨 Capture 对齐；
-- Generator：证据尚无法区分解释时，提出下一项可区分的检查和各自的预期读数，交给 General 执行；
-- Knowledge Scout：综合历史知识；
+- Investigator：证据尚无法区分解释时，提出下一项可区分的检查和各自的预期读数，交给 General 或 Executor 执行；
+- Researcher：综合历史知识与外部资料；收敛后提炼可复用知识；
 - Verifier 读取当前主张的原始证据，核对可逆实验的五份签名回执。图像实验保持采样条件一致，独立保存基线、变体与恢复图，便于按阶段复核。
-- Report Writer：撰写报告。
+- Reporter：撰写报告。
 
 ---
 
@@ -2833,7 +2837,7 @@ Observed、Reconstructed、Authoring Hypothesis 三层说明"结论凭什么成�
 
 ## 11.3 Planning 阶段
 
-Analyzer 是 Mission，依靠 Skill 与只读探测完成下面三件事，知识综合可以委托 Knowledge Scout：
+Analyzer 是 Mission，依靠 Skill 与只读探测完成下面三件事，知识综合可以委托 Researcher：
 
 ### Analysis Scope
 
@@ -3767,7 +3771,7 @@ Optimizer investigates efficiency
 
 最终 Claim、Evidence、Experiment 和 Artifact 先确定，再生成报告。
 
-General 在声明完成前保存当前的 ready Report，按需委派 Report Writer 组织材料。General 的终答就地交付结论、证据、验证覆盖与未决项。用户切回 Mission 时可以基于已有报告和 Checkpoint 重新评估。
+General 在声明完成前保存当前的 ready Report，按需委派 Reporter 组织材料。General 的终答就地交付结论、证据、验证覆盖与未决项。用户切回 Mission 时可以基于已有报告和 Checkpoint 重新评估。
 
 视觉报告是模型从原语目录组合的一棵组件树：数值、行、图像和取自数据的文本都是绑定，由主进程从调查记录解析，读不到的节点标「不可读」；模型自写的只有标题、标签与叙事。所以下面的约束在结构上成立。Visual Design Skill（`surface-composition`）只能改变：
 
@@ -4213,12 +4217,12 @@ RenderDoc 官方明确将其定位为调试自行开发程序的工具。
 
 - 一个 Agent Platform；
 - 四个用户入口：General，以及 Debugger、Analyzer、Optimizer 三个 Mission；
-- 八个内部 Agent，其余领域职责由 Skill 承载；
+- 九个内部 Agent，其余领域职责由 Skill 承载；
 - 一套 Tasks API；
 - 一套 Context Engineering；
 - 一套 Evidence / Experiment；
 - 一个 Knowledge Engine；
-- 统一的报告与评价：General 在执行回合交付当前报告，可按需委托 Report Writer（5.7、14.1）；用户切回 Mission 时可启动下一轮评估，见第 15 章。
+- 统一的报告与评价：General 在执行回合交付当前报告，可按需委托 Reporter（5.7、14.1）；用户切回 Mission 时可启动下一轮评估，见第 15 章。
 
 ---
 
@@ -4266,8 +4270,8 @@ RenderDoc 官方明确将其定位为调试自行开发程序的工具。
 
 - 每个内部 Agent 只获得 Task-relevant Context；
 - 原始 Artifact 可恢复；
-- Small Loop 不重复完整历史；
-- Big Loop 能通过 Mission Checkpoint 恢复；
+- Investigation Loop 不重复完整历史；
+- Mission Loop 能通过 Mission Checkpoint 恢复；
 - Patch 后旧 Evidence 不会错误复用；
 - 回放现场恢复有回执。
 

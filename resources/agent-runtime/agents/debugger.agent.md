@@ -21,7 +21,7 @@ skills:
 mcp-servers: []
 agents:
   - general
-  - knowledge-scout
+  - researcher
 handoffs:
   - label: Implement Plan
     labelTranslations:

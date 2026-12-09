@@ -13,30 +13,30 @@ export const BUILTIN_AGENT_IDS = [
   'debugger',
   'analyzer',
   'optimizer',
-  'generator',
+  'investigator',
   'verifier',
-  'knowledge-scout',
-  'report-writer',
+  'researcher',
+  'reporter',
   'shader-analyst',
-  'pass-analyst',
+  'pipeline-analyst',
   'resource-analyst',
   'pixel-analyst',
 ];
 const INTERNAL_PROFILE_SKILLS = {
-  generator: ['renderdoc-investigation', 'artifact-provenance'],
+  investigator: ['renderdoc-investigation', 'artifact-provenance'],
   verifier: ['skeptic-review', 'artifact-provenance'],
-  'knowledge-scout': ['knowledge-scout'],
-  'report-writer': ['report-composition', 'artifact-provenance'],
+  researcher: ['knowledge-retrieval'],
+  reporter: ['report-composition', 'artifact-provenance'],
   'shader-analyst': ['shader-ir-analysis'],
-  'pass-analyst': ['pass-graph-analysis'],
+  'pipeline-analyst': ['pass-graph-analysis'],
   'resource-analyst': ['resource-versioning', 'cross-capture-alignment'],
   'pixel-analyst': ['pixel-forensics'],
 };
 /** Kinds a delegated internal Agent may record into its parent's investigation; any other kind is denied. */
 const INTERNAL_PROFILE_WRITES = {
-  generator: ['claim', 'experiment'],
+  investigator: ['claim', 'experiment'],
   verifier: ['challenge'],
-  'report-writer': ['report', 'visual_report'],
+  reporter: ['report', 'visual_report'],
 };
 export const ROOT_SKILL_IDS = [
   'execution-orchestrator',

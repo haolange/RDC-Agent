@@ -298,7 +298,7 @@ shell 的 command 与 rdc 互斥；ToolValidator oneOf/not 与执行入口双重
 
 执行回执仅由主进程在真实原生成功调用后签名，key 在 safeStorage；模型提交的 result JSON、普通 shell 输出或 artifact hash 本身不具备 provenance。签名校验与 SessionArtifactResolver 所有权/hash 同时成立才可引用。实验关闭和新完成必须满足五阶段真实调用与同 replacement 的回滚；每份回执都带 daemon／worker 进程身份。详见 docs/architecture/rdc-runtime.md。
 
-Skill 权限只在 prepareTurn 对预载集合取交集；skill_read 只读方法。RenderDoc 方法技能没有局部执行工具白名单；profile/policy/lease 仍强制授权。Knowledge Scout 仍只有四个 Knowledge 只读工具，文件补证属于调用方独立步骤。
+Skill 权限只在 prepareTurn 对预载集合取交集；skill_read 只读方法。RenderDoc 方法技能没有局部执行工具白名单；profile/policy/lease 仍强制授权。Researcher 不持有 `knowledge_candidate_create` 与持久写入工具，调查记录只能写 `knowledge_proposal`；文件补证属于调用方独立步骤。
 
 ## Capture 回放与足迹
 

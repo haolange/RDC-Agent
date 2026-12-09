@@ -37,7 +37,7 @@ export const MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS = [
   'pixel-forensics',
   'resource-versioning',
   'cross-capture-alignment',
-  'knowledge-scout',
+  'knowledge-retrieval',
   'knowledge-candidate',
   'renderdoc-glossary',
 ] as const;

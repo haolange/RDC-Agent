@@ -20,12 +20,12 @@ agents:
   - debugger
   - analyzer
   - optimizer
-  - generator
+  - investigator
   - verifier
-  - knowledge-scout
-  - report-writer
+  - researcher
+  - reporter
   - shader-analyst
-  - pass-analyst
+  - pipeline-analyst
   - resource-analyst
   - pixel-analyst
 handoffs: []

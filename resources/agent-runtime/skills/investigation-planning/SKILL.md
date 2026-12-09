@@ -20,7 +20,7 @@ audience:
 
 ## 查历史知识
 
-按症状、capture 和可见事件有界检索 Knowledge。核对来源、设备、渲染路径、反例和冲突，复杂检索可委派 knowledge-scout。历史案例影响检查顺序，结论须由当前 capture 验证。
+按症状、capture 和可见事件有界检索 Knowledge。核对来源、设备、渲染路径、反例和冲突，复杂检索可委派 researcher。历史案例影响检查顺序，结论须由当前 capture 验证。
 
 ## 计划怎么写
 
@@ -42,7 +42,7 @@ audience:
 
 - 本回合建了未完成的 Task：填 `requiredTaskIds`，确无填 `[]`。
 - 每个可验证交付物对应一个 `completionRequirements` 键，由调查记录支撑的用 `kind=evidence`。
-- 有竞争解释时，将区分检查建为必需 Task（`mode=subagent`、`profileId=generator`），先结算前置定位再实测。独立审查另建 Verifier Task。
+- 有竞争解释时，将区分检查建为必需 Task（`mode=subagent`、`profileId=investigator`），先结算前置定位再实测。独立审查另建 Verifier Task。
 - 当前回放由 General 按策略操作。需切 capture、重建或恢复入口时，按 `runtime_context.capturePlanning` 填 `captureScope`。
 - Debugger 仅需定位、绑定或只读分析时可在 `plan_artifact.verificationTarget` 设 `observed_evidence`；拟立因果或反事实主张设 `causal_counterfactual`。
 - 用户要视觉报告时 `plan_artifact.deliverables` 填 `visual_report`。
