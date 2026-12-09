@@ -22,6 +22,7 @@ mcp-servers: []
 agents:
   - general
   - researcher
+  - investigator
 handoffs:
   - label: Implement Plan
     labelTranslations:
