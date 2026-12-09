@@ -17,7 +17,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "ccea0e93060c358a932e17e0"
+    "ref": "b116cf1456c31943d57bf264"
    }
   ],
   "settings:getProviderCatalog": [
@@ -42,8 +42,8 @@
     "result": {
      "entries": [
       {
-       "id": "rlog-6a7dd36cab8d-1796815793566",
-       "timestamp": 1796815793566,
+       "id": "rlog-cc052143b8ad-1796826649427",
+       "timestamp": 1796826649427,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -57,8 +57,8 @@
        }
       },
       {
-       "id": "rlog-1277a824f662-1796815793600",
-       "timestamp": 1796815793600,
+       "id": "rlog-9b3ff77483d7-1796826649464",
+       "timestamp": 1796826649464,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -70,8 +70,8 @@
        "raw": null
       },
       {
-       "id": "rlog-3519e1bf0ccb-1796815793600",
-       "timestamp": 1796815793600,
+       "id": "rlog-f368943695d2-1796826649464",
+       "timestamp": 1796826649464,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -83,8 +83,8 @@
        "raw": null
       },
       {
-       "id": "rlog-289c1fd97e88-1796815793612",
-       "timestamp": 1796815793612,
+       "id": "rlog-13e38908f71f-1796826649476",
+       "timestamp": 1796826649476,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -106,8 +106,8 @@
     "result": {
      "entries": [
       {
-       "id": "rlog-6a7dd36cab8d-1796815793566",
-       "timestamp": 1796815793566,
+       "id": "rlog-cc052143b8ad-1796826649427",
+       "timestamp": 1796826649427,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -121,8 +121,8 @@
        }
       },
       {
-       "id": "rlog-1277a824f662-1796815793600",
-       "timestamp": 1796815793600,
+       "id": "rlog-9b3ff77483d7-1796826649464",
+       "timestamp": 1796826649464,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -134,8 +134,8 @@
        "raw": null
       },
       {
-       "id": "rlog-3519e1bf0ccb-1796815793600",
-       "timestamp": 1796815793600,
+       "id": "rlog-f368943695d2-1796826649464",
+       "timestamp": 1796826649464,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -147,8 +147,8 @@
        "raw": null
       },
       {
-       "id": "rlog-289c1fd97e88-1796815793612",
-       "timestamp": 1796815793612,
+       "id": "rlog-13e38908f71f-1796826649476",
+       "timestamp": 1796826649476,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -201,7 +201,7 @@
     "result": {
      "projects": [
       {
-       "projectId": "proj_f57250620c60",
+       "projectId": "proj_1b86739891fc",
        "name": "visual-diff-project",
        "rootPath": "/visual-diff/visual-diff-project",
        "slug": "visual-diff-project",
@@ -209,9 +209,9 @@
        "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
        "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
        "inputs": [],
-       "inputsUpdatedAt": 1796815794730,
-       "createdAt": 1796815794494,
-       "updatedAt": 1796815794494
+       "inputsUpdatedAt": 1796826650601,
+       "createdAt": 1796826650408,
+       "updatedAt": 1796826650408
       }
      ]
     }
@@ -219,10 +219,10 @@
   ],
   "project:select": [
    {
-    "argsKey": "[\"proj_f57250620c60\"]",
+    "argsKey": "[\"proj_1b86739891fc\"]",
     "result": {
      "project": {
-      "projectId": "proj_f57250620c60",
+      "projectId": "proj_1b86739891fc",
       "name": "visual-diff-project",
       "rootPath": "/visual-diff/visual-diff-project",
       "slug": "visual-diff-project",
@@ -230,9 +230,9 @@
       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
       "inputs": [],
-      "inputsUpdatedAt": 1796815794730,
-      "createdAt": 1796815794494,
-      "updatedAt": 1796815794494
+      "inputsUpdatedAt": 1796826650601,
+      "createdAt": 1796826650408,
+      "updatedAt": 1796826650408
      },
      "currentSession": null,
      "currentRun": null
@@ -241,7 +241,7 @@
   ],
   "session:list": [
    {
-    "argsKey": "[\"proj_f57250620c60\"]",
+    "argsKey": "[\"proj_1b86739891fc\"]",
     "result": {
      "sessions": []
     }
@@ -249,7 +249,7 @@
   ],
   "project:inputs:list": [
    {
-    "argsKey": "[\"proj_f57250620c60\"]",
+    "argsKey": "[\"proj_1b86739891fc\"]",
     "result": {
      "inputs": []
     }

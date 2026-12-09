@@ -46,6 +46,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -67,6 +68,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -96,7 +98,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "3dd44f9942a330784b550f2f09576a3a750401eed1012cc3d1580ab6614f5f76",
+      "sourceHash": "86d49ad7e725cd5ec92845dd7a00d6ae3c546206d6771841b5568b0a0b30a9ea",
     },
     "profileSkills": [
       "investigation-planning",
@@ -132,7 +134,6 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -158,7 +159,6 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -262,6 +262,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -283,6 +284,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -312,7 +314,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "3dd44f9942a330784b550f2f09576a3a750401eed1012cc3d1580ab6614f5f76",
+      "sourceHash": "86d49ad7e725cd5ec92845dd7a00d6ae3c546206d6771841b5568b0a0b30a9ea",
     },
     "profileSkills": [
       "investigation-planning",
@@ -348,7 +350,6 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -374,7 +375,6 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -478,6 +478,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -499,6 +500,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -528,7 +530,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "3dd44f9942a330784b550f2f09576a3a750401eed1012cc3d1580ab6614f5f76",
+      "sourceHash": "86d49ad7e725cd5ec92845dd7a00d6ae3c546206d6771841b5568b0a0b30a9ea",
     },
     "profileSkills": [
       "investigation-planning",
@@ -564,7 +566,6 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -590,7 +591,6 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -694,6 +694,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -715,6 +716,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -744,7 +746,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "3dd44f9942a330784b550f2f09576a3a750401eed1012cc3d1580ab6614f5f76",
+      "sourceHash": "86d49ad7e725cd5ec92845dd7a00d6ae3c546206d6771841b5568b0a0b30a9ea",
     },
     "profileSkills": [
       "investigation-planning",
@@ -780,7 +782,6 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -806,7 +807,6 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -914,6 +914,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -935,6 +936,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -964,7 +966,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "3dd44f9942a330784b550f2f09576a3a750401eed1012cc3d1580ab6614f5f76",
+      "sourceHash": "86d49ad7e725cd5ec92845dd7a00d6ae3c546206d6771841b5568b0a0b30a9ea",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1000,7 +1002,6 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "tool_search",
       "skills",
       "skill_read",
@@ -1025,7 +1026,6 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -1129,6 +1129,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -1150,6 +1151,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -1180,7 +1182,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2d5c3e4d27630e52c3c7688a29a24628bf11041dfed40197c00eac9b2e498b6c",
+      "sourceHash": "7f24c4fcc252dfc58f7264c28a6cbdb809ea39128d5cf9a57e8aa0232300249b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1216,7 +1218,6 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -1242,7 +1243,6 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -1346,6 +1346,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -1367,6 +1368,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -1397,7 +1399,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2d5c3e4d27630e52c3c7688a29a24628bf11041dfed40197c00eac9b2e498b6c",
+      "sourceHash": "7f24c4fcc252dfc58f7264c28a6cbdb809ea39128d5cf9a57e8aa0232300249b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1433,7 +1435,6 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -1459,7 +1460,6 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -1563,6 +1563,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -1584,6 +1585,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -1614,7 +1616,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2d5c3e4d27630e52c3c7688a29a24628bf11041dfed40197c00eac9b2e498b6c",
+      "sourceHash": "7f24c4fcc252dfc58f7264c28a6cbdb809ea39128d5cf9a57e8aa0232300249b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1650,7 +1652,6 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -1676,7 +1677,6 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -1780,6 +1780,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -1801,6 +1802,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -1831,7 +1833,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2d5c3e4d27630e52c3c7688a29a24628bf11041dfed40197c00eac9b2e498b6c",
+      "sourceHash": "7f24c4fcc252dfc58f7264c28a6cbdb809ea39128d5cf9a57e8aa0232300249b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1867,7 +1869,6 @@ exports[`turn preparation characterization > debugger · session 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -1893,7 +1894,6 @@ exports[`turn preparation characterization > debugger · session 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -2001,6 +2001,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -2022,6 +2023,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -2052,7 +2054,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2d5c3e4d27630e52c3c7688a29a24628bf11041dfed40197c00eac9b2e498b6c",
+      "sourceHash": "7f24c4fcc252dfc58f7264c28a6cbdb809ea39128d5cf9a57e8aa0232300249b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -2088,7 +2090,6 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "tool_search",
       "skills",
       "skill_read",
@@ -2113,7 +2114,6 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -2213,6 +2213,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": true,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -2431,6 +2432,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -2648,6 +2650,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -2865,6 +2868,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -3090,6 +3094,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -3314,6 +3319,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -3335,6 +3341,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -3364,7 +3371,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2704c4e8a94990759479e0195be882e6b17dd4a7a84f1e8ca7c960c7c2d5b60b",
+      "sourceHash": "cc69ef422ba71a45d8a805539790ac84ffd66bc9c070f63d8c258f16b2e9c67d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3400,7 +3407,6 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -3426,7 +3432,6 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -3530,6 +3535,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -3551,6 +3557,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -3580,7 +3587,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2704c4e8a94990759479e0195be882e6b17dd4a7a84f1e8ca7c960c7c2d5b60b",
+      "sourceHash": "cc69ef422ba71a45d8a805539790ac84ffd66bc9c070f63d8c258f16b2e9c67d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3616,7 +3623,6 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -3642,7 +3648,6 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -3746,6 +3751,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -3767,6 +3773,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -3796,7 +3803,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2704c4e8a94990759479e0195be882e6b17dd4a7a84f1e8ca7c960c7c2d5b60b",
+      "sourceHash": "cc69ef422ba71a45d8a805539790ac84ffd66bc9c070f63d8c258f16b2e9c67d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3832,7 +3839,6 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -3858,7 +3864,6 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -3962,6 +3967,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -3983,6 +3989,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -4012,7 +4019,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2704c4e8a94990759479e0195be882e6b17dd4a7a84f1e8ca7c960c7c2d5b60b",
+      "sourceHash": "cc69ef422ba71a45d8a805539790ac84ffd66bc9c070f63d8c258f16b2e9c67d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -4048,7 +4055,6 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "subagent",
       "tool_search",
       "skills",
@@ -4074,7 +4080,6 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",
@@ -4182,6 +4187,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "<root>/project/.rdc-agent/knowledge",
     ],
     "mcpDescriptorHash": null,
+    "orchestratorOnly": false,
     "permissionConstraints": {
       "allowedCommandPrefixes": [],
       "deniedCommandPrefixes": [],
@@ -4203,6 +4209,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "general",
       "researcher",
       "investigator",
+      "executor",
     ],
     "profileHandoffs": [
       {
@@ -4232,7 +4239,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "2704c4e8a94990759479e0195be882e6b17dd4a7a84f1e8ca7c960c7c2d5b60b",
+      "sourceHash": "cc69ef422ba71a45d8a805539790ac84ffd66bc9c070f63d8c258f16b2e9c67d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -4268,7 +4275,6 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "memory_search",
       "memory_read",
       "runtime_context",
-      "rdc_probe",
       "tool_search",
       "skills",
       "skill_read",
@@ -4293,7 +4299,6 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "web_search",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "skills",
       "skill_read",

@@ -37,7 +37,7 @@ Do not write these fields into Tasks, Profiles, or Messages.
 ## 多 capture：由应用管理身份
 
 1. 使用批准计划冻结的 inputId、内容 hash 和设备，由拥有现场的 General 在同一产品 session 内按需通过 `rdc_probe` 的 `capture_select(inputId)` 串行切换。应用负责现场释放、身份重准备和签名回执；遵守 `$renderdoc-execution` 的权限及恢复要求。
-2. 每次切换准备完成后，在当前身份和实际权限内使用 `rdc_probe` 只读查询或 `shell.rdc`，采集计划所需的事件索引、action details、父链、pipeline shader hash/debug_name 和附件。保存每份原始事实及其 capture hash、产品 session、原生 replay 身份、event、operation 和证据引用。
+2. 每次切换准备完成后，委派 executor 在当前身份内采集计划所需的事件索引、action details、父链、pipeline shader hash/debug_name 和附件。保存每份原始事实及其 capture hash、产品 session、原生 replay 身份、event、operation 和证据引用。
 3. 每份 capture 保持独立的 World State 与原生 replay 绑定。比较已保存材料，不跨身份借用 live lease，也不伪造 session/context/lease。调查结束时通过 `capture_restore` 恢复进入执行时的 capture、事件和目标，核对实际状态与回执；恢复失败须保留缺口。
 4. 用 $cross-capture-alignment 对齐已有事实。marker_path 缺失保留 null；重复 marker 不唯一。shader 内容 SHA-256 与非自动 debug_name 也可能缺失，不用跨文件 ResourceId 充当稳定键。无 marker 时只能提出由拓扑、附件、事件邻域支持的启发式，并保留反证和歧义。
 

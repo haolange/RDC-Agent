@@ -233,9 +233,8 @@ export class TurnPreparationService {
         ]),
       ],
     };
-    const profileSkills = profile.skills;
     const resolvedSkills = resolveSkillIntersection(
-      profileSkills,
+      profile.skills,
       input.toolAllowlist,
       input.projectRootPath,
       input.agentId,
@@ -401,6 +400,7 @@ export class TurnPreparationService {
         requiredDeliverables: requiredDeliverables(turnSettings.agentRuntime),
         excludeRdcLeaseTools,
         excludeSubagent,
+        orchestratorOnly: approvedExecution !== null && !input.frozenDelegationCapsule,
         delegationCapsule: input.frozenDelegationCapsule ?? null,
       });
       bindRdcTurn(effectivePlan, rdcBinding);

@@ -232,7 +232,7 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 `executeRdcShell` 与人工操作共享 context 队列；native 返回及签名回执完成后，只有 catalog 声明改变回放位置或 shader replacement 的操作才观察并记录足迹，使用该 turn 的冻结 CLI。只读查询不触发额外 replay/export；测量操作是自包含的 awaited 调用，观察不会插入 sampling 内部。是否刷新由操作影响决定，不按工具名称特判。多条命令构成的 experiment 是证据生命周期，不是持续采样事务：有状态操作之间的观察会执行 replay/export，不承诺整个 experiment 零扰动。
 
-规划用的 `rdc_probe pipeline_show` 可临时访问指定事件；主进程在同一 context 队列内保存并核对原生位置、执行查询、恢复入口事件，再核对回放身份与替换集合。恢复无法确认时隔离 lease，不把旧界面位置当作原生恢复证明。
+规划期由 Mission 委派的只读 executor 执行 `rdc_probe pipeline_show`，可临时访问指定事件；主进程在同一 context 队列内保存并核对原生位置、执行查询、恢复入口事件，再核对回放身份与替换集合。恢复无法确认时隔离 lease，不把旧界面位置当作原生恢复证明。
 
 `runtime_context.rdc.hostControls.replayIsolation` 是 Main 对当前受控 context 的点时排他证明，读取实际 owning lease、冻结身份和该 turn 持有的交互锁；委派 lease 读取授予它的 parent 回合在根会话持有的锁。非 owner、漂移、隔离、parent 在委派期间、同 context 重复 lease 或未持锁均返回 unavailable。
 

@@ -9,11 +9,11 @@ audience:
 
 # 调查规划
 
-三个 Mission 用只读探测规划，General 执行。用户审阅方向和交付条件。领域策略见各自的 coordinator。
+三个 Mission 只编排规划，General 执行。用户审阅方向和交付条件。领域策略见各自的 coordinator。
 
 ## 先弄清要查什么
 
-1. 读 `runtime_context`、已打开 capture 的只读探测与用户附件。
+1. 读 `runtime_context` 与用户附件；capture 观察按轮合并委派 executor（`mode: wait`，`domainExtensions.rdc.requiresLease: true`）。
 2. 有歧义才用 `ask_user` 逐步询问区域、预期、参考、范围或完成条件。接受不知道、跳过和自由回答。
 3. 把用户明确的限制按原话写进计划和相关 Task，分清用户回答、观察和推测。
 4. 计划修订会影响已有 Task 时，先取消并 join 旧执行，再修订和重新委派。
@@ -43,8 +43,7 @@ audience:
 - 本回合建了未完成的 Task：填 `requiredTaskIds`，确无填 `[]`。
 - 每个可验证交付物对应一个 `completionRequirements` 键，由调查记录支撑的用 `kind=evidence`。
 - 有竞争解释时，将区分检查建为必需 Task（`mode=subagent`、`profileId=investigator`），先结算前置定位再实测。独立审查另建 Verifier Task。
-- 当前回放由 General 按策略操作。需切 capture、重建或恢复入口时，按 `runtime_context.capturePlanning` 填 `captureScope`。
-- Debugger 仅需定位、绑定或只读分析时可在 `plan_artifact.verificationTarget` 设 `observed_evidence`；拟立因果或反事实主张设 `causal_counterfactual`。
+- 必需的现场 Task 写 `mode=subagent`、`profileId=executor`。需切 capture、重建或恢复入口时，按 `runtime_context.capturePlanning` 填 `captureScope`。
 - 用户要视觉报告时 `plan_artifact.deliverables` 填 `visual_report`。
 - 实验写明预测、对照与恢复；目标与变体由 General 选定。已批准 Task 经 `plan_artifact.taskRevisions` 修订。放宽用户限制须有用户的新指示。
 

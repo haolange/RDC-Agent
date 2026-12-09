@@ -29,10 +29,10 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "fed4df7dd1839a4802322a7e"
+    "ref": "ae9c647454d3040f98ba5455"
    },
    {
-    "ref": "fed4df7dd1839a4802322a7e"
+    "ref": "ae9c647454d3040f98ba5455"
    }
   ],
   "settings:getProviderCatalog": [
@@ -57,8 +57,26 @@
     "result": {
      "entries": [
       {
-       "id": "rlog-858359eadceb-1796815787711",
-       "timestamp": 1796815787711,
+       "id": "rlog-4198ff135842-1796826640358",
+       "timestamp": 1796826640358,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "warning",
+       "title": "Main thread blocked",
+       "summary": "An unlabelled operation blocked the main thread for 4051.5 ms.",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "at": 1796826640357,
+        "stallMs": 4051.5,
+        "label": null,
+        "operationMs": null
+       }
+      },
+      {
+       "id": "rlog-a33f1ecf92ac-1796826640884",
+       "timestamp": 1796826640884,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -72,8 +90,8 @@
        }
       },
       {
-       "id": "rlog-815e4d92e549-1796815787744",
-       "timestamp": 1796815787744,
+       "id": "rlog-b8adb91c1c01-1796826640922",
+       "timestamp": 1796826640922,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -85,8 +103,8 @@
        "raw": null
       },
       {
-       "id": "rlog-92b8716ccc5b-1796815787744",
-       "timestamp": 1796815787744,
+       "id": "rlog-3a1b0cf7e7d5-1796826640923",
+       "timestamp": 1796826640923,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -98,8 +116,8 @@
        "raw": null
       },
       {
-       "id": "rlog-1ac650882590-1796815787757",
-       "timestamp": 1796815787757,
+       "id": "rlog-14752417bca8-1796826640937",
+       "timestamp": 1796826640937,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -173,10 +191,10 @@
   ],
   "rdc-runtime:overview": [
    {
-    "ref": "63c4c3484fc946b5d8838202"
+    "ref": "4553d3e6457447a6a88efe72"
    },
    {
-    "ref": "63c4c3484fc946b5d8838202"
+    "ref": "4553d3e6457447a6a88efe72"
    }
   ]
  }

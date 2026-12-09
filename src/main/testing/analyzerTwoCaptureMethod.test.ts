@@ -10,7 +10,7 @@ it('teaches approved same-session switching and restoration before cross-capture
     '批准计划冻结的 inputId',
     '同一产品 session',
     'capture_select(inputId)',
-    'shell.rdc',
+    '委派 executor',
     'capture hash',
     '比较已保存材料',
     '不跨身份借用 live lease',

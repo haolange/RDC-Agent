@@ -70,6 +70,9 @@ const MISSION_FORBIDDEN_TOOLS = [
   'code_interpreter',
   'output',
   'output_register',
+  // Missions orchestrate planning: capture observation is delegated to executor under a delegated lease.
+  'rdc_probe',
+  'rdcProbe',
 ];
 const GENERAL_REQUIRED_TOOLS = [
   'read',
@@ -97,7 +100,6 @@ const MISSION_REQUIRED_TOOLS = [
   'tool_search',
   'knowledge',
   'investigation',
-  'rdc_probe',
 ];
 
 function assert(condition, message) {
@@ -260,6 +262,7 @@ export function assertParsedProfileContracts(id, definition) {
   assertIncludesNone(tools, MISSION_FORBIDDEN_TOOLS, `${id} tools`);
   assert(skills.includes(MISSION_SKILL[id]), `${id} must arm ${MISSION_SKILL[id]}`);
   assert(agents.includes('general'), `${id} agents must include general`);
+  assert(agents.includes('executor'), `${id} agents must include executor for capture observation`);
   const execute = handoffs.find((entry) => entry.agent === 'general' && entry.label === 'Implement Plan');
   assert(execute, `${id} must declare Implement Plan`);
   assert(execute.labelTranslations?.['zh-CN'] === '执行计划', `${id} must declare its Chinese execution label`);

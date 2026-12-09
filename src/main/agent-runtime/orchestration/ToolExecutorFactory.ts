@@ -32,6 +32,7 @@ import { recoverQuarantinedCapture } from './RuntimeCaptureRecovery';
 import {
   admitToolCall,
   captureAccessDenial,
+  orchestratorReplayDenial,
   errorToolResult,
   reserveCallBudget,
   validateToolArguments,
@@ -206,6 +207,8 @@ export class ToolExecutorFactory {
     if (!validated.ok) return validated.result;
     const call: ValidatedToolCall = { toolCall, tool, args: validated.value };
     const activeTurn = this.deps.activeTurns.getActiveTurn(runtimeContext?.sessionId ?? sessionId);
+    const orchestratorDenial = orchestratorReplayDenial(call, scope.plan);
+    if (orchestratorDenial) return denyTool(orchestratorDenial);
     const captureDenial = await captureAccessDenial(call, activeTurn);
     if (captureDenial) return denyTool(captureDenial);
     if (tool.spec.interaction === 'user-input') {

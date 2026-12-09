@@ -462,6 +462,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 |---|---|---|
 | 名册收敛 | 待用户确认（四个入口不变，内部 Agent 收为九个：Investigator、Researcher、Reporter、Pipeline Analyst 原地改名，新增 Executor；Investigator 在规划与执行两阶段复用；旧 id 进保留名单 fail-fast，Settings → Agents 里旧的模型指定失效需重选） | 待执行（交接单 H 第 1 步） |
 | Executor 委派 lease | 待用户确认（子回合以委派 lease 冻结 RDC binding 并执行 `shell.rdc`；签名回执记在根会话、按 parent 版本计回放实例，子回合留下的干预由父会话看见并撤销；正常结束回收 lease，退出未确认时隔离父会话；受控 CLI 集成测试通过） | 待执行（交接单 H 第 2–4 步） |
+| Orchestrator 只编排 | 待用户确认（规划期 Mission 不持有 `rdc_probe`，现场观察以委派 lease 交给收窄为只读的 Executor；获批执行期 General 的回放查询与原生操作在调用时被拒，只保留切换、回到入口与恢复，现场工作经 Executor；单测与受控 CLI 集成测试通过） | 待执行（交接单 H 第 2、5 步） |
 | 知识提炼与 Candidate | 待用户确认（Researcher 写 `knowledge_proposal` 调查记录；终答的 ask「创建知识候选」点击后由 General 按记录建 Candidate；受控样本在真实主进程与协议桩下走通到知识中心待审核） | 待执行（交接单 H 第 5 步） |
 
 ### 10.2 一次请求怎样组装
@@ -774,7 +775,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 **步骤与预期**
 
 1. 启动后打开 Settings → Agents：列出九个内部 Agent 的新名字。给 Executor 与 Researcher 选模型；旧的模型指定已失效，需要重选。
-2. 本机 GPU 打开一份真实 capture，在 Debugger 中规划，批准后执行。预期：Working 里出现 Executor 子执行，执行期间 General 不直接操作回放；结束后实验已撤销并复测，五份回执齐全；离场回到入口事件，没有隔离提示。
+2. 本机 GPU 打开一份真实 capture，在 Debugger 中规划，批准后执行。预期：规划期 Debugger 的现场观察出现为 Executor 子执行，Debugger 自己没有 `rdc_probe` 调用；执行期 General 自己的工具调用只有切换、回到入口或恢复这类生命周期动作，回放查询与操作都在 Executor 子执行里；结束后实验已撤销并复测，五份回执齐全；离场回到入口事件，没有隔离提示。
 3. RMX3551 远程回放重复第 2 步，预期相同；实验结束后现场恢复到入口。
 4. 在 Executor 执行中途点停止。预期：正常收口时父会话恢复；退出未确认时提示受控恢复，`capture_recover` 后可以继续。
 5. 第 2 步的调查收敛后，终答出现「知识提炼建议」与「创建知识候选」按钮。点击后新开一个 General 回合，知识中心 Candidates 出现待审核卡，卡片带来源链接与适用范围。

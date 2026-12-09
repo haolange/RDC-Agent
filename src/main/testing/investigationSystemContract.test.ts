@@ -66,7 +66,7 @@ describe('investigation system contract', () => {
     expect(method).toContain('researcher 按 $knowledge-distillation 提炼');
     expect(method).toContain('ask「创建知识候选」带上记录链接与 $knowledge-candidate');
     expect(method).toContain('独立审查用 verifier');
-    expect(method).toContain('单次 lookup 和低成本查询由 General 直接完成');
+    expect(method).toContain('这三项生命周期动作之外，General 不直接查询或操作回放');
     expect(method).toContain('交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true`');
     expect(method).toContain('由绑定的 Verifier Task 独立核验');
     expect(readRepo('resources/agent-runtime/agents/researcher.agent.md')).toContain('  - knowledge-retrieval');

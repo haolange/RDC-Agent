@@ -153,7 +153,8 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
   - child 以委派 lease 冻结的 binding 是 `shell.rdc` 的合法 owner；签名回执归根会话的回放实例（根会话 + parent lease 版本），admission 与撤销资格父子共用同一组回执。capture 生命周期操作仍要求 owning General。
   - 未请求 RDC 领域扩展的 child **在 allowlist 层**不能拿到 `rdc_probe`（`runtime_context` 保留但不返回 rdc 载荷；`shell` 可保留，但 `shell.rdc` 在执行入口拒绝，且不继承 parent lease）。
   - 禁止并发 RDC 双 owner。
-  - Mission 只读面走 `rdc_probe`，不得获得 generic shell。
+  - Mission 只编排：不持有 `rdc_probe` 与 generic shell，现场观察以委派 lease 交给收窄为只读的 executor。
+  - 获批执行回合的 General 只编排：回放查询与原生操作在调用时被 `orchestratorReplayDenial` 拒绝，只保留 capture 生命周期动作；现场工作经 executor。
 
 ## Hook Trust
 

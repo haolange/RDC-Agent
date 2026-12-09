@@ -203,7 +203,10 @@ function executionContext(sessionId: string, turnId: string, agentId: string): T
   };
 }
 
-async function delegate(childTurn: (childSessionId: string, excludeRdcLeaseTools?: boolean) => Promise<string>) {
+async function delegate(
+  childTurn: (childSessionId: string, excludeRdcLeaseTools?: boolean) => Promise<string>,
+  parent: { agentId: string; accessCeiling: 'full' | 'read-only' } = { agentId: 'general', accessCeiling: 'full' },
+) {
   const runner = wireSubagentRunner({
     sendProfileMessage: async (agentId, _content, options) => {
       expect(agentId).toBe('executor');
@@ -213,8 +216,8 @@ async function delegate(childTurn: (childSessionId: string, excludeRdcLeaseTools
     getActiveTurn: () => null,
   });
   return runner.runSubagent({
-    parentAgentId: 'general',
-    parentAccessCeiling: 'full',
+    parentAgentId: parent.agentId,
+    parentAccessCeiling: parent.accessCeiling,
     parentToolCallId: 'root-subagent-call',
     targetProfile: 'executor',
     capsule: capsule(),
@@ -319,6 +322,30 @@ describe('Executor delegation on a controlled RDC sample', () => {
       'rd.shader.replace_constant',
       'rd.shader.revert_replacement',
     ]);
+  });
+
+  it("lends a planning Mission's replay to a read-only Executor that observes but cannot run native operations", async () => {
+    const rootLease = getRdcContextLease(ROOT)!;
+    const result = await delegate(
+      async (child, excludeRdcLeaseTools) => {
+        expect(excludeRdcLeaseTools).toBe(false);
+        expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })).toBeNull();
+        const context = executionContext(child, 'executor-turn', 'executor');
+        expect(context.rdcBinding!.identity).toMatchObject({ ownerSessionId: child, delegatedFrom: ROOT });
+        await expect(
+          executeRdcShell({ operation: 'rd.perf.get_event_durations', args: {} }, 'read', undefined, {
+            ...context,
+            accessCeiling: 'read-only',
+          }),
+        ).rejects.toMatchObject({ code: 'RDC_EXECUTION_DENIED' });
+        return 'observed the open capture';
+      },
+      { agentId: 'debugger', accessCeiling: 'read-only' },
+    );
+
+    expect(result).toMatchObject({ status: 'complete', text: 'observed the open capture' });
+    expect(native.execute).not.toHaveBeenCalled();
+    expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
   });
 
   it('isolates the parent replay when the child exit is not confirmed', async () => {

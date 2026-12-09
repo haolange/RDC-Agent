@@ -43,7 +43,8 @@
 |---|---|
 | 交接 | Mission 规划，用户批准计划并点击执行后才进入 General。需要重规划时，General 就地交付缺口与 Checkpoint，由用户切回原 Mission。没有自动交接；runtime 不按身份、深度或正文开下一轮 |
 | 身份 | 四个用户入口：General、Debugger、Analyzer、Optimizer。九个内部 Agent：investigator、executor、researcher、reporter、verifier、pipeline-analyst、resource-analyst、shader-analyst、pixel-analyst。其余领域职责由 Skill 承载，按任务需要调用 |
-| 规划身份的能力 | Mission 只读：通过受控的只读探测访问 RDC，不运行 shell 或解释器，可委派 researcher 与 investigator。Live RDC 的操作与实验由 General 执行，或由 General 以委派 lease 交给 executor 串行执行 |
+| 规划身份的能力 | Mission 只读，不运行 shell 或解释器，也不亲自查询 capture：现场观察以委派 lease 交给只读的 executor，知识交 researcher，竞争解释交 investigator |
+| 编排 | 规划期的 Mission 与获批执行期的 General 只编排。现场查询、取证与实验一律以委派 lease 交给 executor 串行执行；General 只保留切换 capture、回到入口与受控恢复，在获批执行外仍是可直接操作现场的通用 Agent。主进程在调用时拒绝获批执行中 General 的回放查询与原生操作，Mission 的工具不含 `rdc_probe` |
 | 模型 | 模型与推理档位在 Settings → Agents 设置：一个默认值，每个 Agent 可逐项覆盖；项目不能指定。子执行按目标 Agent 解析，不继承父对话的选择；未设置或不可用时明确失败 |
 | 完成状态 | completed／partial／blocked／cancelled／budget_paused。多个解释无法区分时是 partial，逐项写明未能区分的解释及所需信息 |
 | 请求上限 | 不以固定默认总轮数收口，由目标与核验闭环决定继续和完成。用户显式限制、期限、取消和无进展检测始终有效；续跑、压缩、恢复和重新委派沿用累计消费与原期限 |
@@ -564,7 +565,7 @@ General 就地交付 / Report
 由 Debugger、Analyzer、Optimizer 承担。
 
 - 理解用户意图，判断输入是否足够；
-- 通过受控的只读探测查看 Capture；
+- 不亲自查询 Capture：现场观察合并为一次只读 executor 委派；
 - 检索 Knowledge，复杂检索可委派 researcher；
 - 有竞争解释时可委派 investigator 发散方向、形成可区分的假设与候选检查；
 - 形成调查策略，生成 `plan.md`；
@@ -575,10 +576,10 @@ Mission 不运行 shell 或解释器，不做 Pixel History、Shader Debug、替
 
 ### General：执行与编排
 
-用户批准计划并点击执行后，由 General 承担。它持有 Live RDC 现场；复杂的多步操作与实验可以经委派 lease 交给 executor，委派期间 General 自己不能操作该现场。
+用户批准计划并点击执行后，由 General 承担。它持有 Live RDC 现场但只编排：现场查询、取证与实验都经委派 lease 交给 executor，委派期间 General 自己不能操作该现场。
 
 - 根据 `plan.md` 创建 Tasks，维护依赖；
-- 简单的 Live RDC 查询自己做，复杂取证与实验委派 executor，离线材料委派其他内部 Agent；
+- 现场读数、取证与实验按轮合并委派 executor，自己只做切换 capture、回到入口与受控恢复，离线材料委派其他内部 Agent；
 - 根据新 Evidence 在批准范围内调整 Task；
 - 请 verifier 独立核验，驱动 Investigation Loop；
 - 战略失效时交付缺口与 Checkpoint，由用户决定是否切回 Mission。
@@ -614,7 +615,7 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 | resource-analyst | 资源版本、依赖和跨 Capture 对应 | resource-versioning、cross-capture-alignment | — |
 | pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | — |
 
-内部 Agent 只读取获授权的材料、写自己的成果。只有 executor 能持有 Live RDC，且只在 General 以委派 lease 派出它的那一次执行里：每个父会话同时只有一个持 lease 的子执行，委派期间父会话被锁出，结束时 lease 回收，退出未确认则隔离父会话的现场；切换 capture、回到入口与受控恢复仍归 General。可写记录由各自 `investigation-writes` 声明并在主进程按种类执行：委派会话写其他种类、或替换父级记录，都被拒绝。所以 verifier 只能以 Challenge 质疑，reporter 不重新评级证据，researcher 不创建 Candidate；pixel-analyst 可对授权图片按源像素区域放大读取。
+内部 Agent 只读取获授权的材料、写自己的成果。只有 executor 能持有 Live RDC，且只在 General 或规划期的 Mission 以委派 lease 派出它的那一次执行里（Mission 派出的 executor 随父级收窄为只读，只能查询）：每个父会话同时只有一个持 lease 的子执行，委派期间父会话被锁出，结束时 lease 回收，退出未确认则隔离父会话的现场；切换 capture、回到入口与受控恢复仍归 General。可写记录由各自 `investigation-writes` 声明并在主进程按种类执行：委派会话写其他种类、或替换父级记录，都被拒绝。所以 verifier 只能以 Challenge 质疑，reporter 不重新评级证据，researcher 不创建 Candidate；pixel-analyst 可对授权图片按源像素区域放大读取。
 
 ---
 
@@ -796,7 +797,7 @@ Debugger 在规划阶段设计，General 在执行阶段按需调用 pipeline-an
 - Timing；
 - Framebuffer Capture。
 
-由 General 或它以委派 lease 派出的 Executor 执行，必须串行。多个 Capture 由同一 owning session 的 General 串行切换，结束时恢复入口现场。
+由 General 以委派 lease 派出的 Executor 执行，必须串行。多个 Capture 由同一 owning session 的 General 串行切换，结束时恢复入口现场。
 
 ### Offline Task
 
@@ -2587,7 +2588,7 @@ Debugger 的目标是：
 
 ## 10.2 Planning 阶段
 
-Debugger 是 Mission：只读规划，交付 `plan.md`。下面三件事由 Debugger 自己依靠 Skill 和只读探测完成；知识综合可以委托 Researcher，竞争方向可以委托 Investigator 发散。
+Debugger 是 Mission：只读规划，交付 `plan.md`。下面三件事由 Debugger 依靠 Skill 编排完成：现场观察委托只读的 Executor，知识综合委托 Researcher，竞争方向委托 Investigator 发散。
 
 ### Triage & Taxonomy
 
@@ -2644,7 +2645,7 @@ Debugger 计划说明需要区分哪些解释、预期会观察到什么，以�
 
 ## 10.3 Execution 阶段
 
-用户批准计划并点击执行后，General 根据 Plan 创建 Tasks。回放上的取证和实验由 General 串行完成，复杂的多步取证与 A/B/A 实验可以经委派 lease 交给 Executor；离线分析可以委托内部 Agent：
+用户批准计划并点击执行后，General 根据 Plan 创建 Tasks。回放上的取证和实验由 General 经委派 lease 交给 Executor 串行完成，General 只做切换、回到入口与恢复；离线分析可以委托内部 Agent：
 
 - Pipeline Analyst：Pass 结构与 Pipeline 状态；
 - Pixel Analyst：像素历史、区域数值与外观判断；
@@ -2847,7 +2848,7 @@ Observed、Reconstructed、Authoring Hypothesis 三层说明"结论凭什么成�
 
 ## 11.3 Planning 阶段
 
-Analyzer 是 Mission，依靠 Skill 与只读探测完成下面三件事，知识综合可以委托 Researcher：
+Analyzer 是 Mission，依靠 Skill 编排完成下面三件事，现场观察委托只读的 Executor，知识综合可以委托 Researcher：
 
 ### Analysis Scope
 
@@ -4149,7 +4150,7 @@ Claim、Scope 与 Exclusions、Symptoms、Evidence、Root Cause、Experiment 与
 ## 18.8 Multi-Agent 共享 RDC 冲突
 
 **风险：** 多 Agent 修改同一个 Replay State。  
-**防护：** Live RDC 只由 General 或持委派 lease 的 Executor 串行操作，委派期间 General 被锁出；其他内部 Agent 只读离线 Artifact。
+**防护：** Live RDC 只由持委派 lease 的 Executor 串行操作，委派期间父级被锁出；General 只做切换、回到入口与恢复；其他内部 Agent 只读离线 Artifact。
 
 ---
 

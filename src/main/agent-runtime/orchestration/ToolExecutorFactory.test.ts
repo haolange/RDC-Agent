@@ -1761,6 +1761,55 @@ describe('ToolExecutorFactory', () => {
     expect(result.isError).not.toBe(true);
   });
 
+  it("denies General's own replay query during approved execution before the probe runs", async () => {
+    const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'events' }] }));
+    const toolMap = new Map([
+      [
+        'rdc_probe',
+        {
+          name: 'rdc_probe',
+          description: 'probe',
+          parameters: { type: 'object', properties: {} },
+          spec: RDC_PROBE_TOOL_SPEC,
+          execute,
+        },
+      ],
+    ]);
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    const executor = preparedExecutor(factory, 'ask', ['rdc_probe'], null, {
+      effectivePlan: {
+        routeCapability: TEST_ROUTE_CAPABILITY,
+        toolAllowlist: ['rdc_probe'],
+        skillIntersection: ['rdc_probe'],
+        orchestratorOnly: true,
+        permissionConstraints: {
+          readableRoots: [],
+          writableRoots: [],
+          allowedCommandPrefixes: [],
+          deniedCommandPrefixes: [],
+        },
+        policy: { deniedTools: [], limits: { maxTurns: 5 } },
+        projectId: null,
+        projectRootPath: null,
+      } as never,
+    });
+    const result = await executor.execute({
+      type: 'toolCall',
+      id: 'tc-probe',
+      name: 'rdc_probe',
+      arguments: { action: 'probe', args: { action: 'event_list' } },
+    });
+    expect(execute).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('profile executor');
+  });
+
   it('classifies concurrency and reserves a group atomically so none start on failure', () => {
     const read = {
       name: 'read_file',
