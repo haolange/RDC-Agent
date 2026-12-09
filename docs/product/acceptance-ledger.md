@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-09：Orchestrator 只编排的受控样本
+
+- 提交：`f434e11bc`
+- 证据：本地：`pnpm exec vitest run src/main/agent-runtime/orchestration/ToolCallAdmission.test.ts src/main/agent-runtime/orchestration/ToolExecutorFactory.test.ts src/main/testing/contracts/executorDelegationContract.test.ts src/main/testing/contracts/turnPreparationCharacterization.test.ts`
+- 获批执行的 General 调用 `rdc_probe` 查询、`preview_status` 与 `shell.rdc` 时，在执行前被拒，提示改派 executor；三个生命周期动作、离线 probe 与普通命令放行。没有获批计划的 General 和 executor 子回合不受影响。
+- 只读 Debugger 把回放借给 Executor：Executor 收窄为只读，原生操作被拒，结束后 lease 回到父会话。三个 Mission 的工具清单不再含 `rdc_probe`。
+- 真实回放与模型下的委派行为未在云端执行，见交接单 H 第 2 步。人工介入：无。
+
 ## 2026-12-09：Executor 委派 lease 的受控样本
 
 - 提交：`4bd6e8c55`
