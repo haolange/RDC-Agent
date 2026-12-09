@@ -205,10 +205,10 @@ it('binds a Task to the actual prepared Agent and its model provenance', async (
       mode: 'subagent',
       dispatch: 'wait',
       requiredSkillIds: ['analysis-method'],
-      requestedProfileId: 'generator',
+      requestedProfileId: 'investigator',
     }),
   ).rejects.toThrow(
-    'requires profile verifier; requested generator. Set subagent.profile to verifier and retry this same Task',
+    'requires profile verifier; requested investigator. Set subagent.profile to verifier and retry this same Task',
   );
   const execution = await registry.startExecution(task.id, {
     mode: 'subagent',
@@ -384,7 +384,7 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
     result: { ...result, reviewedArtifacts: [sourceArtifact] },
   });
   expect(await registry.currentIndependentReads('verifier')).toEqual([[sourceArtifact]]);
-  expect(await registry.currentIndependentReads('generator')).toEqual([]);
+  expect(await registry.currentIndependentReads('investigator')).toEqual([]);
   const dependent = await registry.createTask('Use reviewed findings', { blockedBy: [review.id] });
   expect(await registry.canStart(dependent.id)).toBe(true);
   approve([

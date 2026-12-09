@@ -1,6 +1,7 @@
 import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
 import { AppError } from '@shared/errors/appError';
 import { samePath } from '../platform/paths';
+import { grantDelegatedOutput } from '../sessions/artifacts/DelegatedArtifactAccess';
 import {
   assertRdcBindingOwnership,
   authorizeRdcOperation,
@@ -28,13 +29,20 @@ import {
   rdcFaultCode,
   RdcNativeFailure,
 } from './RdcNativeProtocol';
-import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
+import {
+  outstandingInterventions,
+  rdcExecutionReceipts,
+  receiptsForReplay,
+  type RdcExecutionReceipt,
+} from './RdcExecutionReceipts';
 import { rdcInvocationRecord } from './RdcInvocationRecord';
+import { replayIncarnation } from './RdcTurnBindings';
 import { parseRdcProcessIdentity } from './RdcProcessIdentity';
 import { rdcFailureQuarantines, type RdcCallPhase } from './rdcQuarantineDecision';
 import type { AgentToolResult, ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
+import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { RdcCancellation, RdcOperationFrame } from './RdcOperationWatcher';
 
 /** The owning lease, its context and its replay/capture identity are still the ones this call was admitted with. */
@@ -169,6 +177,8 @@ async function qualifyRdcFailure(input: {
   aborted: boolean;
   cancellation: RdcCancellation | undefined;
   scope: { sessionId: string; projectId: string };
+  /** The session whose replay binding the UI observes: the root of a delegated lease. */
+  observedSessionId: string;
   lease: { version: number; contextId: string; runtimeContext: { replaySessionId?: string } };
   frozenCaptureId: string | undefined;
   originalEvent: number | undefined;
@@ -230,7 +240,13 @@ async function qualifyRdcFailure(input: {
     if (!owns() || !sameReplayState() || (event !== originalEvent && event !== input.args.event_id))
       return { retained: false };
     const { rdcSessionService } = await import('./RdcSessionService');
-    await rdcSessionService.observeAgentOperation(scope, definition.name, input.toolCallId, input.cli, true);
+    await rdcSessionService.observeAgentOperation(
+      { sessionId: input.observedSessionId, projectId: scope.projectId },
+      definition.name,
+      input.toolCallId,
+      input.cli,
+      true,
+    );
     const observed = assertRdcContextLeaseOwnership(scope);
     if (observed?.version !== lease.version || observed.contextId !== lease.contextId) return { retained: false };
     error.message += ` Replay verified at event ${event}; select a reflection slot.`;
@@ -326,15 +342,40 @@ function discoverRdcOperations(
 }
 
 function activeReplacementsForLease(
-  sessionId: string,
   identity: NonNullable<ToolExecutionContext['rdcBinding']>['identity'],
 ): ActiveReplacement[] {
   if (!identity) return [];
-  return outstandingInterventions(receiptsForReplay(rdcExecutionReceipts.list(sessionId), identity)).map((receipt) => ({
+  return outstandingInterventions(receiptsForReplay(rdcExecutionReceipts, identity)).map((receipt) => ({
     replacementId: receipt.evidence.replacementId,
     contextId: receipt.contextId,
     experimentId: receipt.experimentId,
   }));
+}
+
+/**
+ * Sign one experiment phase under the replay incarnation it acted on. A delegated child's receipt lives with the root
+ * session's replay and is granted back to the child as its own output.
+ */
+function signExperimentPhase(
+  phase: Omit<RdcExecutionReceipt, 'sessionId' | 'leaseVersion' | 'argsFingerprint' | 'resultHash' | 'exitCode'>,
+  holderSessionId: string,
+  incarnation: { sessionId: string; version: number },
+  signal: AbortSignal | undefined,
+): InvestigationContentRef {
+  const ref = rdcExecutionReceipts.write(
+    {
+      ...phase,
+      sessionId: incarnation.sessionId,
+      leaseVersion: incarnation.version,
+      argsFingerprint: rdcDigest(phase.args),
+      resultHash: rdcDigest(phase.result),
+      exitCode: 0,
+    },
+    signal,
+  );
+  if (incarnation.sessionId !== holderSessionId)
+    grantDelegatedOutput(holderSessionId, ref.uri, ref.expectedHash.replace(/^sha256:/, ''));
+  return ref;
 }
 
 function resolveAuthorizedOperation(
@@ -373,7 +414,7 @@ export async function executeRdcShell(
   AgentToolResult<{
     operation: string;
     exitCode: number;
-    receipt?: import('@shared/types/renderdocInvestigation').InvestigationContentRef;
+    receipt?: InvestigationContentRef;
   }>
 > {
   const input = RdcShellInputSchema.parse(raw);
@@ -387,6 +428,7 @@ export async function executeRdcShell(
   const projectId = ownedContext.projectId!;
   const turnId = ownedContext.turnId!;
   const replaySessionId = lease.runtimeContext.replaySessionId!;
+  const incarnation = replayIncarnation(lease);
   const frozenCaptureId = identity.runtimeContext?.captureFileId;
   if (
     frozenCaptureId !== lease.runtimeContext.captureFileId ||
@@ -427,7 +469,7 @@ export async function executeRdcShell(
         args,
         lease.contextId,
         input.experimentId,
-        activeReplacementsForLease(sessionId, identity),
+        activeReplacementsForLease(identity),
       );
     }
     const outputs = new RdcOutputFiles(definition, args, ownedContext, input.args);
@@ -484,7 +526,7 @@ export async function executeRdcShell(
       if (definition.effects.some((effect) => ['replay_position', 'shader_replacement'].includes(effect))) {
         const { rdcSessionService } = await import('./RdcSessionService');
         await rdcSessionService.observeAgentOperation(
-          { sessionId: sessionId, projectId: projectId },
+          { sessionId: incarnation.sessionId, projectId: projectId },
           input.operation,
           toolCallId,
           cli,
@@ -570,22 +612,20 @@ export async function executeRdcShell(
               { ...ownedContext, publishedImage: outputs.evidenceImage(args, payload.data) },
               lease.contextId,
               input.experimentId,
-              needsActiveReplacements ? activeReplacementsForLease(sessionId, identity) : [],
+              needsActiveReplacements ? activeReplacementsForLease(identity) : [],
             )
           : null;
       signal?.throwIfAborted();
       const executionInterval = { startedAt, completedAt: Date.now() };
       const receipt =
         input.experimentId && evidence
-          ? rdcExecutionReceipts.write(
+          ? signExperimentPhase(
               {
-                sessionId: sessionId,
                 projectId: projectId,
                 turnId: turnId,
                 toolCallId,
                 experimentId: input.experimentId,
                 contextId: lease.contextId,
-                leaseVersion: lease.version,
                 replaySessionId: replaySessionId,
                 operation: input.operation,
                 definitionsFingerprint: ownedContext.rdcBinding!.definitionsFingerprint,
@@ -594,12 +634,11 @@ export async function executeRdcShell(
                 ),
                 evidence,
                 args,
-                argsFingerprint: rdcDigest(args),
                 result: payload.data,
-                resultHash: rdcDigest(payload.data),
                 ...executionInterval,
-                exitCode: 0,
               },
+              sessionId,
+              incarnation,
               signal,
             )
           : undefined;
@@ -656,6 +695,7 @@ export async function executeRdcShell(
         aborted: signal?.aborted === true,
         cancellation,
         scope: { sessionId, projectId },
+        observedSessionId: incarnation.sessionId,
         lease,
         frozenCaptureId,
         originalEvent,

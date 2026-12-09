@@ -1,15 +1,12 @@
 ---
 name: knowledge-candidate
-description: Create a session Knowledge Candidate only after explicit user intent. Never persist verified or promoted cards.
-allowed-tools: [knowledge_candidate_create]
+description: Create session Knowledge Candidates after explicit user intent, from a knowledge proposal or a card the user states.
 ---
 
 # Knowledge Candidate
 
-Only use this skill when the user explicitly asks to propose a Knowledge Candidate.
+Use this skill when the user asks to create a Knowledge Candidate.
 
-1. State the exact card title, type, and body to propose.
-2. Call `knowledge_candidate_create` with `explicitUserIntent: true`.
-3. Treat the result as a session Candidate only. It is not verified, promoted, or written to user/project Knowledge.
-
-Do not treat `fixed` / source-status as verified. Persistent Knowledge writes remain human-only.
+1. From a knowledge proposal link, call `knowledge_candidate_create` with `proposal` set from the link and the items the user chose. Otherwise state the exact title, type and body.
+2. Pass `explicitUserIntent: true`.
+3. Report each created Candidate as awaiting review in Knowledge Center, and each item not created with its reason.

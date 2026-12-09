@@ -30,7 +30,7 @@ RDC-Agent 是通用 agent workbench，并一等公民支持 RenderDoc `.rdc`。�
 
 产品不是固定模式向导。
 
-- **入口**：默认顶层入口为 `general` / `debugger` / `analyzer` / `optimizer`。另有八个默认内部 builtin：`generator` / `verifier` / `knowledge-scout` / `report-writer` / `shader-analyst` / `pass-analyst` / `resource-analyst` / `pixel-analyst`。
+- **入口**：默认顶层入口为 `general` / `debugger` / `analyzer` / `optimizer`。另有九个默认内部 builtin：`investigator` / `executor` / `researcher` / `reporter` / `verifier` / `pipeline-analyst` / `resource-analyst` / `shader-analyst` / `pixel-analyst`。
 - **解析**：全部经同一 `builtin < user < project` 整资源解析与 Agents 设置管理；内部 profile 默认不出现在用户入口。历史 ask/plan/edit 及 S0 specialist id 一律拒绝。
 - **模型与方法**：模型与推理档位按目标 Agent 从 Settings → Agents 解析，方法由默认 Skill 装载，二者都不扩大权限。
 - **Session rail** 为 `Tasks / Artifacts / Outputs / Context / Capture / Interject`。
@@ -490,7 +490,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 - `TaskRecord.metadata`、`AgentProfile.metadata`、`ConversationMessage` 不带领域字段；垂直记录只引用 task id。用户消息上的 `planReference`（计划 id、版本、hash、冻结 URI、标题、目标 Agent 与声明标签）是通用 harness 字段，记录该消息执行或修订哪一份已审计划。
 - RDC 操作集合不注册为独立模型工具，RDC 不是 MCP；RDC 是外部 CLI，无内置副本。
   - **Live RDC** 要求冻结 `access-ceiling: full`、owning lease，以及 Settings 配置的 CLI 与结构化 `shell.rdc`。
-  - `read-only` 天花板的 profile（内置 Debugger / Analyzer / Optimizer）不能使用 `shell` 或 `code_interpreter`；它们用 `runtime_context` 读取会话身份，在拥有 lease 时看到其中的 `rdc` 载荷，另用只读 `rdc_probe` 访问 RDC。Full access 不抬高天花板。
+  - `read-only` 天花板的 profile（内置 Debugger / Analyzer / Optimizer）不能使用 `shell` 或 `code_interpreter`；它们用 `runtime_context` 读取会话身份，在拥有 lease 时看到其中的 `rdc` 载荷；它们不持有 `rdc_probe`，现场观察以委派 lease 交给 executor，executor 随父级收窄为只读，只能执行 `rdc_probe` 的只读查询。Full access 不抬高天花板。
 - Knowledge 持久写入仅 human review；`FullAccess` 不可绕过；无自动 Memory / Knowledge / Candidate / Promote。
 - 新结构替代旧结构时直接收敛，不保留 legacy / deprecated shim。
 - 禁止恢复 Embedding capability / Semantic lane / `settings.llm.embedding` / `EmbeddingCatalog` / `EmbeddingExecutionService`；Discovery 剔除 embedding modality，Embedding 模型不进入 Agent / Composer / subagent picker，Settings 的严格 schema 拒绝 embedding 字段。
@@ -498,7 +498,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 
 ### A. Builtin Profiles
 
-四个默认顶层入口与八个默认内部 builtin 经同一有效快照加载；Settings、Composer 和 Conversation preflight 使用 project-aware 资源解析，资源读取不创建或改写 user seed。user/project 可覆盖合法 ID 或新增合法自定义 ID。
+四个默认顶层入口与九个默认内部 builtin 经同一有效快照加载；Settings、Composer 和 Conversation preflight 使用 project-aware 资源解析，资源读取不创建或改写 user seed。user/project 可覆盖合法 ID 或新增合法自定义 ID。
 
 - **冻结内容**：Profile 冻结身份与默认 Skill。模型与推理档位只来自 Settings → Agents（`agentModels.byAgent[id]` 逐字段覆盖 `agentModels.default`）。
 - **移走的字段**：`.agent.md` 声明 `model` / `reasoning-level` / handoff `model` 时整份判无效（`AGENT_MANIFEST_FIELD_MOVED`），按优先级回落下层，诊断点名该文件；不提供迁移或转换，用户自行去掉字段，或在 Agents 页删除覆盖。
@@ -568,6 +568,9 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 - `domainExtensions.rdc.requiresLease=true` 的 child 在 turn 前取得 parent 上下文副本（`delegatedFrom`）；同一 parent 同时只允许一条 live delegated lease，无 parent lease 则 fail-closed。
 - child 完成 / 取消 / 抛错时在 `finally` 立即撤销，parent lease 不变。
+- child 回合以自己持有的委派 lease 冻结 RDC binding（转写仍隔离），经 `assertRdcContextLeaseOwnership` 核对 parent 版本与登记后即是合法 owner，可执行 `shell.rdc`；排他证明使用 parent 回合在根会话持有的交互锁。内置 Executor 是承接它的 internal Agent；capture 切换、回到入口与受控恢复仍只归 General。
+- 编排闸门：获批执行回合的 General 冻结 `EffectiveRuntimePlan.orchestratorOnly`。`ToolCallAdmission.ts` 的 `orchestratorReplayDenial` 按工具 spec 在调用时拒绝回放查询（`capture.live` 且非生命周期）与原生操作（`capture.nativeOperation`），提示改派 executor；生命周期动作、离线 probe 与普通 shell command 放行。工具 schema 不变，缓存前缀不受影响；获批执行之外的 General 与 executor 子回合不受此闸门约束。
+- 委派 lease 作用于根会话的同一回放实例（`replayIncarnation`）：签名回执写入根会话、`leaseVersion` 记 parent 版本，并以 output 授回 child；child 留下的未撤销干预在 lease 归还后由 parent 看见并撤销，回放观察也落在根会话的 binding。
 - 未请求 `domainExtensions.rdc` 的 child 在 allowlist 编译期剔除 `rdc_probe` 与旧 lease 别名，保留通用 `runtime_context` 但不附带 `rdc` 载荷（`shell` 可保留，但不继承 parent lease）。
 - 普通 Capsule 省略领域扩展，且没有 RDC Lease prompt 段；仅 RDC 模块接受 `domainExtensions.rdc.requiresLease=true` 并注入租约上下文；旧顶层字段拒绝。
 
@@ -578,7 +581,7 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
 - **主进程服务**：`KnowledgeQueryService` / `KnowledgeIndexService` / `KnowledgeCompileService` / `KnowledgeCandidateService` / `KnowledgeWriteService`，另有 `KnowledgeImportService`、`KnowledgeExportService`、`KnowledgeReadService`、`KnowledgeTopicService`。
 - **IPC**：Knowledge Center IPC 映射这些服务（含 `knowledge:import` / `knowledge:export`，均为 high-impact）。界面经 `knowledge:card` 读整张卡片；`KnowledgeReadService` 的渐进读取只服务 `knowledge_read` 工具。
 - **长任务**：导入、导出与 `knowledge:index:rebuild` 带 renderer 生成的 `operationId`，主进程按操作节流发出 `knowledge:progress`。`knowledge:cancel` 经 AbortSignal 在两项之间停止，并以 `KNOWLEDGE_OPERATION_CANCELLED` 结束：取消的导入不留部分卡片，取消的导出不留文件或临时文件，取消的重建保留旧索引。
-- **工具与 Skill**：五个 deferred 工具 `knowledge_browse/search/read/compile/candidate_create` 与 canonical `knowledge` token 已注册；`$knowledge-scout` / `$knowledge-candidate` 是 builtin Skill；deferred 工具遵守真实 caller 与 skill 交集。
+- **工具与 Skill**：五个 deferred 工具 `knowledge_browse/search/read/compile/candidate_create` 与 canonical `knowledge` token 已注册；`$knowledge-retrieval` / `$knowledge-research` / `$knowledge-distillation`（Researcher 的方法）与 `$knowledge-candidate` 是 builtin Skill；deferred 工具遵守真实 caller 与 skill 交集。
 - **六 retrieval lane**（markdown-first）：Identity/Path、Scope/Metadata、Lexical、Structural、Relation/Graph、Temporal/Version。
 - **单一事实源**：`knowledge_*` 由 main-owned `KnowledgeIndexService` 提供；grep/glob/read 只是补充证据；无第二索引或 renderer 事实源。index revision 绑定 content hash。
 - **读根**：`realpath(~/.rdc-agent/knowledge)` 与 `realpath(<projectRoot>/.rdc-agent/knowledge)` 对 `read_file` / `read_image` / `glob` / `grep` 免审批；写入经 `knowledge_*` + human review，`FullAccess` 不绕过。
@@ -589,6 +592,9 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
   - Historical Debug Case 经 canonical case card normalization 写入 draft，不默认或自动进入 Candidate；`fixed ≠ verified`。
   - 同源 `sourceHash` 幂等为「已在该空间」；不同源同 ID 为导入冲突，带标题与已有 `cardId`，不进 Conflicts 页。
   - 仅当用户显式点击 / 命令，或 Agent 在本轮得到明确用户意图后显式调用 `knowledge_candidate_create`，才创建 Session Candidate；持久 Promote 仍只能 human review。
+- **主动提炼**：调查收敛后 General 可委派 Researcher 按 `$knowledge-distillation` 写一份 `knowledge_proposal` 调查记录（普通 Session Artifact，不是 Candidate），终答经 `present_ui` 的 ask「创建知识候选」带上记录链接。
+  - 点击才开一轮 General，按 `$knowledge-candidate` 调用 `knowledge_candidate_create` 的 `proposal` 模式：主进程按记录逐条建卡，来源不再按引用版本可读或相关卡已变化的条目点名不建。
+  - `knowledge-candidate` 不收窄工具：partial 交付后执行要约仍处于批准态，收窄会让绑定执行读不到计划。
 - **导出**：经 `KnowledgeExportService` + `knowledge:export`，格式为可再导入的知识包 `rdc.knowledge-package/1` 或阅读用途的 Markdown。
   - 剔除 `sourceHash` / `sourceMtimeMs` / `sourceSize` 与绝对路径；复用导入的同一套 secret 扫描；不导出凭据、provider 配置与会话数据。
   - 知识包再导入一律落目标空间 draft（`verified: false`），包内 `lifecycle` 只是元数据。
@@ -643,8 +649,8 @@ Mission runtime allowlist：
 - 知识：`knowledge_browse` / `knowledge_search` / `knowledge_read` / `knowledge_compile` / `knowledge_candidate_create`（后者仅显式用户意图）
 - Memory 只读：`memory_search` / `memory_read`
 - Skill 发现：`tool_search` / `skills` / `skill_read`
-- Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general` 和 `knowledge-scout`）
-- 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）+ 只读 `rdc_probe`。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
+- Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）
+- 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）。Mission 只编排，不持有 `rdc_probe`，现场观察经 executor 委派。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
   - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
   - owning General 第一次操作当前回放前签名入口基线。跨 capture 计划在执行前签名。之后由 `captureRestoration` 返回该基线及回执，实时位置另行观察。
 
@@ -655,7 +661,7 @@ Mission runtime allowlist：
   - 模型不提供路径或 context ID。
   - `probe` 仅允许共享闭集内的只读查询（`context_status`、`resource_list`、`event_list`、`event_search`、`event_show`、`pipeline_show`、`vfs_ls`、`vfs_cat`），不接受任意 argv；`event_list` 按 `offset/limit` 分页，`event_search` 按名称、ActionFlags 与事件范围过滤。
 - 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`rdc_probe` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
-- capture 切换核验冻结的输入与设备，入口恢复核验签名位置。两者均检查当前权限和 policy、现场身份及回执；只读 Mission 仅可探测。
+- capture 切换核验冻结的输入与设备，入口恢复核验签名位置。两者均检查当前权限和 policy、现场身份及回执。
 - Agent 的 `capture_recover` 与 Capture 面板共用 `classifyRecovery`（keep / rebuild / quarantined）。它只读 `context status`，按身份链与签名回执里的次数预算判断。任何权限模式下，一次工具调用使获批回放进入隔离时，宿主在返回工具结果前尝试恢复。成功时返回恢复回执并要求重新取基线，受阻时把具体原因与可用出口交给 Agent，回合继续。见 `docs/architecture/rdc-runtime.md`「身份链恢复」。
 - General 需要 Live RDC mutate（shader replace、replay variant、timing experiment apply）时走 `shell` + Settings action，且必须持有 exclusive lease。
 
@@ -756,7 +762,7 @@ renderer 只发一次调用，并按返回的 `send` 在规划回合结束后发
 - Plan 经 session artifact plans 类别版本化：同意前覆盖活文件，同意后冻结副本，历史文件不迁移或删除。
 - prepareTurn 仅当本回合 `agentId === targetAgentId`、批准 handoff target 与本 Agent 相同、批准计划与 offer 的 URI/hash 一致时，才预载声明 Skill，并向 PromptPlan 的 volatile runtime fact 写入已批准的交接身份和冻结计划引用。
 - 该事实用于区分历史规划消息与当前执行阶段，不授权工具或设备；权限走冻结 catalog 与交集。
-- 通用 turn 仅调用 TurnCompletionValidator。Big Loop 由 General 终答写缺口、用户切回 Mission、新计划、再批准、再点 Execute 组成；runtime 不按身份 / depth / 正文开下一轮。
+- 通用 turn 仅调用 TurnCompletionValidator。Mission Loop 由 General 终答写缺口、用户切回 Mission、新计划、再批准、再点 Execute 组成；runtime 不按身份 / depth / 正文开下一轮。
 
 ### Task 预算与取消
 
@@ -814,4 +820,4 @@ Task 可通过通用 `executionRequirements` 声明必要的执行方式、必�
 
 - 计划正文写候选解释、区分方法、成功条件和用户原话中的限制。执行时才可定位的对象写明定位办法。General 直接进入或由 Mission 交接时，同一现场、工具和策略得到同一干预权限。
 - Agent 在交接、压缩和 Task 续跑中保留用户明确提出的边界，并用实际回执核对执行。计划里的工作量估算只供安排步骤。RDC 工具在调用时检查可逆干预的宿主条件。
-- General 操作回放并保留实验回执。Generator 根据未解决的问题提出下一项区分检查，Verifier 独立核对实际对象、原始观察与主张。部分交付含有调查成果时，General 写出可打开的草稿报告。
+- General 操作回放并保留实验回执。Investigator 根据未解决的问题提出下一项区分检查，Verifier 独立核对实际对象、原始观察与主张。部分交付含有调查成果时，General 写出可打开的草稿报告。

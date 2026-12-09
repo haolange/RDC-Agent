@@ -21,6 +21,8 @@ import { countSubagentDispatches, isConcurrencySafeSpec, resourceClaimOf } from 
 import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { artifactizeToolResult } from '../tools/ToolResultArtifactizer';
 import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
+import { suspendRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
+import { getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { reserveDispatchBudget } from './TurnCoordinator';
 import { normalizeToolName } from './RuntimeToolPolicy';
@@ -32,6 +34,7 @@ import { recoverQuarantinedCapture } from './RuntimeCaptureRecovery';
 import {
   admitToolCall,
   captureAccessDenial,
+  orchestratorReplayDenial,
   errorToolResult,
   reserveCallBudget,
   validateToolArguments,
@@ -206,6 +209,8 @@ export class ToolExecutorFactory {
     if (!validated.ok) return validated.result;
     const call: ValidatedToolCall = { toolCall, tool, args: validated.value };
     const activeTurn = this.deps.activeTurns.getActiveTurn(runtimeContext?.sessionId ?? sessionId);
+    const orchestratorDenial = orchestratorReplayDenial(call, scope.plan);
+    if (orchestratorDenial) return denyTool(orchestratorDenial);
     const captureDenial = await captureAccessDenial(call, activeTurn);
     if (captureDenial) return denyTool(captureDenial);
     if (tool.spec.interaction === 'user-input') {
@@ -594,16 +599,27 @@ export class ToolExecutorFactory {
       }
 
       onExecutionStart?.();
-      const answer = await agentUserInputRequestService.request({
-        agentId,
-        sessionId: runtimeContext.sessionId ?? null,
-        turnId: runtimeContext.turnId,
-        toolCallId: toolCall.id,
-        questions,
-        context: runtimeContext.eventContext,
-        onEvent: runtimeContext.onEvent,
-        signal,
-      });
+      // Only a session with no open capture hands the Capture panel to the user, so they can open one; an open
+      // replay stays locked because the turn's frozen binding and signed entry position depend on it.
+      const resumeReplayLock =
+        runtimeContext.sessionId && !getRdcContextLease(runtimeContext.sessionId)
+          ? suspendRdcInteractionLock(runtimeContext.sessionId, runtimeContext.turnId)
+          : () => undefined;
+      const answer = await agentUserInputRequestService
+        .request({
+          agentId,
+          sessionId: runtimeContext.sessionId ?? null,
+          turnId: runtimeContext.turnId,
+          toolCallId: toolCall.id,
+          questions,
+          context: runtimeContext.eventContext,
+          onEvent: runtimeContext.onEvent,
+          signal,
+        })
+        .finally(() => {
+          // A cancelled turn releases its hold when it clears; only a turn that continues takes the replay back.
+          if (!signal?.aborted) resumeReplayLock();
+        });
 
       return {
         role: 'toolResult',

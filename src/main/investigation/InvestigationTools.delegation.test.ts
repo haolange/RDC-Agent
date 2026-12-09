@@ -180,6 +180,90 @@ describe('delegated investigation writes', () => {
     }
   });
 
+  it('records a knowledge proposal only under its granted kind, resting each item on a source the session can read', async () => {
+    const { service, resolver, sessionId, sessionPath } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('distill-world'));
+    const claim = writeDraft(service, 'claim', observedClaim('distill-world', 'distill-claim'));
+    const item = {
+      action: 'add',
+      type: 'pattern',
+      title: 'Mechanism stated without capture ids',
+      body: 'When the condition holds, check the distinguishing value first.',
+      rationale: 'The investigation established it by direct observation.',
+      scope: { api: 'Vulkan' },
+      verification: { level: 'observed', note: 'Observed in replay.' },
+      sourceRefs: [{ uri: claim.contentUri, expectedHash: claim.contentHash }],
+      relatedCards: [],
+    };
+    const input = {
+      kind: 'knowledge_proposal',
+      mission: 'debugger',
+      title: 'Distilled knowledge',
+      summary: 'One reusable check',
+      status: 'ready',
+      sourceRefs: [{ artifactId: claim.manifest.artifactId, expectedHash: claim.contentHash }],
+    };
+    const reviewer = grantDelegatedArtifactAccess(
+      'review-only',
+      sessionId,
+      [claim.contentUri],
+      ['challenge'],
+      resolver,
+    );
+    try {
+      const write = createInvestigationTools('review-only', { service }).find(
+        (tool) => tool.name === 'investigation_write',
+      )!;
+      expect((await write.execute('ungranted-kind', { ...input, record: { items: [item] } })).details).toMatchObject({
+        code: 'INVESTIGATION_SESSION_DENIED',
+      });
+    } finally {
+      reviewer();
+    }
+    const release = grantDelegatedArtifactAccess(
+      'researcher-child',
+      sessionId,
+      [claim.contentUri],
+      ['knowledge_proposal'],
+      resolver,
+    );
+    try {
+      const write = createInvestigationTools('researcher-child', { service }).find(
+        (tool) => tool.name === 'investigation_write',
+      )!;
+      const attempt = (record: unknown) => write.execute('proposal', { ...input, record });
+      expect((await attempt({ items: [{ ...item, sourceRefs: [] }] })).details).toMatchObject({
+        code: 'INVESTIGATION_SCHEMA_INVALID',
+      });
+      expect((await attempt({ items: [{ ...item, action: 'extend' }] })).details).toMatchObject({
+        code: 'INVESTIGATION_SCHEMA_INVALID',
+      });
+      expect(
+        (
+          await attempt({
+            items: [{ ...item, sourceRefs: [{ uri: claim.contentUri, expectedHash: `sha256:${'0'.repeat(64)}` }] }],
+          })
+        ).details,
+      ).toMatchObject({ code: 'INVESTIGATION_HASH_MISMATCH' });
+      expect(
+        (await write.execute('other-kind', { ...input, kind: 'claim', record: observedClaim('distill-world', 'x') }))
+          .details,
+      ).toMatchObject({ code: 'INVESTIGATION_SESSION_DENIED' });
+      const written = await attempt({ items: [item] });
+      expect(written.isError).not.toBe(true);
+    } finally {
+      release();
+    }
+    const [proposal] = service.list(sessionId, { kind: 'knowledge_proposal' });
+    const persisted = reopenInvestigationHarness(sessionPath).service.readRecord(sessionId, proposal.artifactId);
+    expect(persisted.manifest).toMatchObject({
+      kind: 'knowledge_proposal',
+      status: 'ready',
+      recordType: 'KnowledgeProposal',
+    });
+    expect(persisted.record).toEqual({ items: [item] });
+  });
+
   it('requires the exact parent content URI for a child to list and read a cited record', async () => {
     const { service, resolver, sessionId } = createInvestigationHarness();
     const cited = writeDraft(service, 'world_state', baselineWorld('cited-world'), { mission: 'debugger' });

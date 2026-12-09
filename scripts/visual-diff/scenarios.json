@@ -240,6 +240,45 @@
     "reload": true,
     "waitMs": 2500
    }
+  ],
+  "distill": [
+   {
+    "preset": "report"
+   },
+   {
+    "waitFor": ".composer-textarea"
+   },
+   {
+    "type": "qa:distill 把这次调查里可复用的知识提炼出来。",
+    "selector": ".composer-textarea",
+    "waitMs": 300
+   },
+   {
+    "click": true,
+    "testId": "debugger-start-button",
+    "waitMs": 25000
+   },
+   {
+    "reload": true,
+    "waitMs": 2500
+   }
+  ],
+  "knowledge-candidate": [
+   {
+    "preset": "distill"
+   },
+   {
+    "waitFor": "[data-testid=\"chat-surface\"] .surface-action button"
+   },
+   {
+    "click": true,
+    "selector": "[data-testid=\"chat-surface\"] .surface-action button",
+    "waitMs": 15000
+   },
+   {
+    "reload": true,
+    "waitMs": 2500
+   }
   ]
  },
  "scenarios": [
@@ -2185,6 +2224,78 @@
    "settleMs": 1500
   },
   {
+   "id": "knowledge-proposal-ask",
+   "setup": [
+    {
+     "preset": "distill"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"chat-surface\"] .surface-action",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1500
+  },
+  {
+   "id": "knowledge-proposal-reader",
+   "setup": [
+    {
+     "preset": "distill"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"message-bubble-assistant\"] a.markdown-local-chip",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"message-bubble-assistant\"] a.markdown-local-chip",
+     "waitMs": 800
+    },
+    {
+     "waitFor": "[data-testid=\"investigation-reader\"] .investigation-report",
+     "waitMs": 600
+    }
+   ],
+   "settleMs": 1200
+  },
+  {
+   "id": "knowledge-candidate-inbox",
+   "setup": [
+    {
+     "preset": "knowledge-candidate"
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": "[data-testid=\"sidebar-knowledge-center-trigger\"]"
+    },
+    {
+     "click": true,
+     "testId": "sidebar-knowledge-center-trigger",
+     "waitMs": 800
+    },
+    {
+     "click": true,
+     "testId": "knowledge-center-view-candidates",
+     "waitMs": 800
+    },
+    {
+     "waitFor": ".knowledge-center-inbox-row",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "selector": ".knowledge-center-inbox-row",
+     "waitMs": 800
+    }
+   ],
+   "settleMs": 1200
+  },
+  {
    "id": "context-overview",
    "setup": [
     {
@@ -2375,7 +2486,17 @@
      "call": 2,
      "hold": true
     }
-   ]
+   ],
+   "l3Ignore": {
+    "keys": [
+     "rect message-",
+     "rect work-process",
+     "rect conversation-thread",
+     "rect investigation-result-card",
+     "scroll chat-messages"
+    ],
+    "reason": "Switching sessions renders the message list before its body arrives, so the thread geometry and chat scroll settle across one or two frames depending on IPC timing; this scenario checks that the late investigation:read answer does not land in the session the user left, which the reader and the settled DOM carry."
+   }
   }
  ]
 }

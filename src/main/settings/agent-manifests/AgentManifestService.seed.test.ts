@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
     getAppPath: () => process.cwd(),
   },
 }));
+import { isReservedAgentId } from '../settings-core/reservedAgentIds';
 import { agentManifestService } from './AgentManifestService';
 
 const roots: string[] = [];
@@ -29,13 +30,14 @@ describe('AgentManifestService effective builtin snapshot', () => {
     expect(settings.definitions.map((definition) => definition.id).sort()).toEqual([
       'analyzer',
       'debugger',
+      'executor',
       'general',
-      'generator',
-      'knowledge-scout',
+      'investigator',
       'optimizer',
-      'pass-analyst',
+      'pipeline-analyst',
       'pixel-analyst',
-      'report-writer',
+      'reporter',
+      'researcher',
       'resource-analyst',
       'shader-analyst',
       'verifier',
@@ -50,12 +52,13 @@ describe('AgentManifestService effective builtin snapshot', () => {
     for (const id of ['general', 'debugger', 'analyzer', 'optimizer'])
       expect(byId.get(id)?.tools).toContain('knowledge');
     for (const id of [
-      'generator',
+      'investigator',
+      'executor',
       'verifier',
-      'knowledge-scout',
-      'report-writer',
+      'researcher',
+      'reporter',
       'shader-analyst',
-      'pass-analyst',
+      'pipeline-analyst',
       'resource-analyst',
       'pixel-analyst',
     ])
@@ -149,7 +152,7 @@ describe('AgentManifestService effective builtin snapshot', () => {
         .map((issue) => issue.scope)
         .sort(),
     ).toEqual(['project', 'user']);
-    expect(result.profiles).toHaveLength(12);
+    expect(result.profiles).toHaveLength(13);
     expect(result.profiles.every((profile) => profile.provenance.scope === 'builtin')).toBe(true);
   });
 
@@ -203,6 +206,8 @@ reserved
     );
     expect(settings.definitions.map((definition) => definition.id)).not.toContain('ask');
     expect(settings.definitions.map((definition) => definition.id)).not.toContain('plan');
+    for (const retired of ['generator', 'knowledge-scout', 'report-writer', 'pass-analyst'])
+      expect(isReservedAgentId(retired)).toBe(true);
     expect(
       settings.diagnostics.some((entry) => entry.code === 'AGENT_ID_RESERVED_HISTORICAL' && entry.scope === 'user'),
     ).toBe(true);

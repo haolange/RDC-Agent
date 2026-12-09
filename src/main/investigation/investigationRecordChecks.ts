@@ -10,6 +10,7 @@ import {
   type InvestigationMission,
   type InvestigationRecord,
   type InvestigationReport,
+  type KnowledgeProposal,
   type WorldState,
 } from '@shared/types/renderdocInvestigation';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
@@ -132,6 +133,11 @@ export class InvestigationRecordChecks {
     }
     if (kind === 'report') {
       assertReportRecordRefs(record as InvestigationReport, lookup, { mission });
+    }
+    if (kind === 'knowledge_proposal') {
+      for (const item of (record as KnowledgeProposal).items) {
+        for (const ref of item.sourceRefs) this.assertContentRef(sessionId, ref.uri, ref.expectedHash);
+      }
     }
     if (kind !== 'report') {
       for (const claim of collectProjectedClaims(record)) {

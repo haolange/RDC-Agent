@@ -481,7 +481,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 
 - Settings `tooling.rdcCli` 配对同安装捆绑 Python 与 `cli/run_cli.py`，`shell.rdc` 按冻结 catalog、权限和 owning lease 执行；`shell.command` 不得调用 RDC。
 - 访问当前会话的回放取决于冻结的工具身份、Profile、租约与运行时策略。切换 capture 或使用计划的恢复控制器时核对计划冻结的输入与设备。
-- `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning root turn 的 `accessCeiling === 'full'`（内置 General 为 full，其他 profile 取决于声明）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
+- `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning turn 的 `accessCeiling === 'full'`：root General，或以委派 lease 运行的 child（内置 Executor；ceiling 取自身与 parent 的较窄者）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
 - 选择只接收批准的 inputId；路径、设备、context 和 lease 由主进程核验，不由模型填写。
 - 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。PromptPlan 不携带运行时身份，重新准备只换 RDC binding 与计划指纹，回合内 instructions 逐字节不变；新 binding 指纹与上一 epoch 相同时以 `RDC_REPREPARE_IDENTITY_UNCHANGED` 拒绝。
 - 仓库不硬编码本机安装路径；Local + Android-origin capture 不得静默 fallback remote。
@@ -516,7 +516,7 @@ Plan 经 session artifact plans 类别版本化：同意前覆盖 `session://pla
 
 - 批准写入 execution offer；prepareTurn 仅当 hash 与 target 匹配时预载声明 Skill。
 - 通用 turn 仅调用 TurnCompletionValidator。
-- Big Loop 由 General 终答写缺口、用户切回 Mission、新计划、再批准、再点 Execute 组成；runtime 不按身份 / depth / 正文开下一轮。
+- Mission Loop 由 General 终答写缺口、用户切回 Mission、新计划、再批准、再点 Execute 组成；runtime 不按身份 / depth / 正文开下一轮。
 - Mission 额度耗尽但未完成时可通过 `budget_paused` 结束 turn，绝不提升领域报告状态；准入条件见「Task 执行、消息与资源生命周期」中 `turn_complete` 一节。
 
 普通 Capsule 省略领域扩展且没有 RDC Lease prompt 段；仅 RDC 模块接受 domainExtensions.rdc.requiresLease=true 并注入租约上下文。缺省无 RDC；同一 live context 的租约独占覆盖完整子执行区间，其他安全工作仍可并行；finally 撤销须携带停止证明，否则隔离父资源；旧顶层字段拒绝，不保留双轨。
@@ -524,7 +524,7 @@ Plan 经 session artifact plans 类别版本化：同意前覆盖 `session://pla
 
 ### Harness、领域与上下文边界
 
-通用完成检查不按身份或 depth 推断 Big Loop。handoff Hook 只由用户批准计划门（`PlanApprovalTransaction`）或点击声明续跑（`applyDeclaredHandoff`）触发。获批计划携带主进程生成的 Mission 合同，General 执行时继承领域完成校验。Checkpoint、实验回执和相关 Challenge 在领域服务校验。`investigation_write` 写入同时改变多个变量（`changedVariables` 多于一项）的 Experiment 时，结果附 `debugger-causal-method` 的同义提示：这是分组定位，记为观察，不写因果 Claim、不委派 Verifier，继续缩到单变量。有调查成果的 partial 绑定本轮可打开的 draft Report，completed 则绑定满足完成条件的 ready Report。普通 General 与 Mission 交接都须结清各自回放上的干预。终态由声明和可核验记录决定。
+通用完成检查不按身份或 depth 推断 Mission Loop。handoff Hook 只由用户批准计划门（`PlanApprovalTransaction`）或点击声明续跑（`applyDeclaredHandoff`）触发。获批计划携带主进程生成的 Mission 合同，General 执行时继承领域完成校验。Checkpoint、实验回执和相关 Challenge 在领域服务校验。`investigation_write` 写入同时改变多个变量（`changedVariables` 多于一项）的 Experiment 时，结果附 `debugger-causal-method` 的同义提示：这是分组定位，记为观察，不写因果 Claim、不委派 Verifier，继续缩到单变量。有调查成果的 partial 绑定本轮可打开的 draft Report，completed 则绑定满足完成条件的 ready Report。普通 General 与 Mission 交接都须结清各自回放上的干预。终态由声明和可核验记录决定。
 
 Compact 使用原始 Journal、Task/执行记录及应用层组装的领域记录，不由通用 compactor 猜测调查步骤。
 
@@ -683,7 +683,7 @@ handoff Task 的取消所有权从 durable prepared 实例转交 receiving turn�
 
 资源仲裁按真实项目路径（含符号链接/junction 解析）或所属 Session 锁定。安全读可共享，unsafe 工具和 Hook 外部效果互斥；审批在工具效果锁之前。调度/等待工具以内部 orchestration 元数据绕开它们所等待的子执行效果锁，实际子工具仍各自仲裁。ProcessSupervisor 的 unconfirmed_orphan 结果只表示有界等待结束，资源锁与原进程记录继续保留到真实 close/error。按执行会话查询/等待进程退出供 Task 取消收口使用；隔离资源阻止新效果，无关资源不受阻。
 
-Small/Big Loop、专业委派和补证方向由实际加载的 Skill 与模型决定。runtime 不根据 Agent 名称、depth、正文前缀或关键词启动下一轮；默认没有 root 两轮预算，明确设置的预算与累计消费继续执行。
+Investigation Loop / Mission Loop、专业委派和补证方向由实际加载的 Skill 与模型决定。runtime 不根据 Agent 名称、depth、正文前缀或关键词启动下一轮；默认没有 root 两轮预算，明确设置的预算与累计消费继续执行。
 
 
 子执行的审批/信息请求在主进程绑定 ownerSessionId 与真实 child turn/request/execution 标识。父会话只投影待响应控件，答案仍进入原子请求服务并一次性消费；其他会话、缺失所有者和重复响应拒绝。后台请求可更新已结束父回复的 Work Process，不撤回正文或自动重开父模型。历史读取将进程重启后已无 pending 记录的子请求标为中断/取消，不能复活旧审批权限。

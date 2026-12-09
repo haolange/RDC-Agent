@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
+import { isSkillVisibleToProfile } from '@shared/constants/canonicalSkills';
 import { PromptPlanBuilder } from '../agent-runtime/prompt/PromptPlanBuilder';
 import { parseAgentMarkdownStrict } from '../settings/agent-manifests/agentManifestParse';
 import { appPathService } from '../runtime/AppPathService';
@@ -55,7 +56,7 @@ function plan(version: 'before' | 'after', id: string, extra: string[] = []) {
       : readdirSync('resources/agent-runtime/skills').map((id) => 'resources/agent-runtime/skills/' + id + '/SKILL.md');
   const catalog = files.map((file) => {
     const parsed = source(file, version).match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)!;
-    const metadata = parseYaml(parsed[1]) as { name: string; description: string };
+    const metadata = parseYaml(parsed[1]) as { name: string; description: string; audience?: string[] };
     return {
       id: file.split('/').at(-2)!,
       name: metadata.name,
@@ -66,15 +67,18 @@ function plan(version: 'before' | 'after', id: string, extra: string[] = []) {
       sourceHash: version,
       effectiveStatus: 'effective' as const,
       instructions: parsed[2],
+      audience: metadata.audience,
     };
   });
+  // The catalog a profile sees at runtime: skills whose declared audience names another profile stay out of it.
+  const visible = catalog.filter((skill) => isSkillVisibleToProfile(id, skill.id, skill.audience));
   const ids = new Set([...profile.definition.skills, ...extra]);
-  const preloaded = catalog.filter((skill) => ids.has(skill.id));
+  const preloaded = visible.filter((skill) => ids.has(skill.id));
   return new PromptPlanBuilder().build({
     profile: profile.definition,
     scopedInstructions: { sources: [], totalBytes: 0, diagnostics: [] },
     preloadedSkills: preloaded,
-    skillCatalog: catalog,
+    skillCatalog: visible,
     tools: ['read_file', 'search', 'shell', 'plan_artifact', 'skill_read', 'artifact_read'],
     workDir: 'C:/qa/inline-code',
     routeCapability: {

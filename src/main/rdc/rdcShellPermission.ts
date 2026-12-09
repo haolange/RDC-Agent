@@ -37,7 +37,7 @@ function restoresOwnChange(
 ): boolean {
   if (definition.evidence_kind !== 'rollback' || !experimentId || typeof args.replacement_id !== 'string') return false;
   const binding = context.rdcBinding!;
-  const receipts = receiptsForReplay(rdcExecutionReceipts.list(context.sessionId!), binding.identity!);
+  const receipts = receiptsForReplay(rdcExecutionReceipts, binding.identity!);
   const original = outstandingInterventions(receipts).find(
     (receipt) => receipt.experimentId === experimentId && receipt.evidence.replacementId === args.replacement_id,
   );

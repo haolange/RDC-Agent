@@ -16,10 +16,7 @@ import { createDisposableImportService } from '../knowledge/KnowledgeImportServi
 import { sourceStatusImpliesVerified } from '../knowledge/knowledgeCardSchema';
 import { KNOWLEDGE_STATE_FILE } from '../knowledge/knowledgeStateSchema';
 import { KnowledgeWriteService } from '../knowledge/KnowledgeWriteService';
-import {
-  combineActiveSkillAllowlists,
-  intersectSkillAllowedTools,
-} from '../agent-runtime/orchestration/RuntimeToolPolicy';
+import { combineActiveSkillAllowlists } from '../agent-runtime/orchestration/RuntimeToolPolicy';
 import { isDeferredToolName, partitionDeferredTools } from '../agent-runtime/orchestration/deferredTools';
 import type { KnowledgeCardRecord, KnowledgeSpace } from '@shared/types/knowledge';
 
@@ -188,50 +185,44 @@ describe('knowledge system contract', () => {
     expect(existsSync(path.join(spaceRoot, 'cases'))).toBe(true);
   });
 
-  it('knowledge.contract.tools.skill-intersection-caller', async () => {
+  it('knowledge.contract.tools.researcher-skills-caller', async () => {
     expect.hasAssertions();
-    const scoutTools = skillAllowedTools('knowledge-scout');
-    const candidateTools = skillAllowedTools('knowledge-candidate');
-    expect(scoutTools).toEqual([
-      'subagent_report',
-      'turn_complete',
-      'artifact_read',
-      'knowledge_browse',
-      'knowledge_search',
-      'knowledge_read',
-      'knowledge_compile',
-      'read_image',
-    ]);
-    expect(candidateTools).toEqual(['knowledge_candidate_create']);
-    expect(readRepo('resources/agent-runtime/skills/knowledge-scout/SKILL.md')).not.toMatch(
-      /knowledge_write|knowledge_promote/,
-    );
+    const researcherSkills = ['knowledge-retrieval', 'knowledge-research', 'knowledge-distillation'];
+    for (const skill of researcherSkills) {
+      // The Researcher profile bounds its tools; a narrowing skill would intersect investigation_write away.
+      expect(skillAllowedTools(skill)).toEqual([]);
+      expect(readRepo(`resources/agent-runtime/skills/${skill}/SKILL.md`)).not.toMatch(
+        /knowledge_candidate_create|knowledge_write|knowledge_promote/,
+      );
+    }
+    // A click turn can still run under an approved execution offer; narrowing here would drop artifact_read.
+    expect(skillAllowedTools('knowledge-candidate')).toEqual([]);
     expect(readRepo('resources/agent-runtime/skills/knowledge-candidate/SKILL.md')).not.toMatch(
       /knowledge_write|knowledge_promote/,
     );
 
-    const runtime = [...FIVE_DEFERRED, 'skills', 'skill_read', 'ask_user', 'tool_search', 'read_file', 'read_image'];
-    const scoutNarrow = intersectSkillAllowedTools(runtime, scoutTools);
-    expect(scoutNarrow).toEqual(
-      expect.arrayContaining([
-        'knowledge_browse',
-        'knowledge_search',
-        'knowledge_read',
-        'knowledge_compile',
-        'read_image',
-      ]),
-    );
-    expect(scoutNarrow).toEqual(expect.arrayContaining(['skills', 'skill_read', 'ask_user', 'tool_search']));
-    expect(scoutNarrow).not.toContain('knowledge_candidate_create');
-    expect(scoutNarrow).not.toContain('read_file');
-    const candidateNarrow = intersectSkillAllowedTools(runtime, candidateTools);
-    expect(candidateNarrow).toContain('knowledge_candidate_create');
-    expect(candidateNarrow).not.toContain('knowledge_browse');
-    const combined = combineActiveSkillAllowlists(runtime, [scoutTools, candidateTools]);
-    expect(combined).not.toBeNull();
-    expect(combined).not.toContain('knowledge_browse');
-    expect(combined).not.toContain('knowledge_candidate_create');
-    expect(combined).toEqual(expect.arrayContaining(['skills', 'skill_read', 'ask_user', 'tool_search']));
+    const researcherRuntime = [
+      ...FIVE_DEFERRED.filter((name) => name !== 'knowledge_candidate_create'),
+      'skills',
+      'skill_read',
+      'tool_search',
+      'web_search',
+      'web_fetch',
+      'investigation_write',
+    ];
+    expect(
+      combineActiveSkillAllowlists(
+        researcherRuntime,
+        researcherSkills.map((skill) => skillAllowedTools(skill)),
+      ),
+    ).toBeNull();
+    const generalRuntime = [...FIVE_DEFERRED, 'skills', 'skill_read', 'ask_user', 'tool_search', 'artifact_read'];
+    expect(
+      combineActiveSkillAllowlists(
+        generalRuntime,
+        ['renderdoc-execution', 'knowledge-candidate'].map((skill) => skillAllowedTools(skill)),
+      ),
+    ).toBeNull();
 
     const store = createDisposableCandidateService(temporaryDirectory('rdc-know-caller-'));
     const tools = createKnowledgeTools('constructor-session', { candidates: store });

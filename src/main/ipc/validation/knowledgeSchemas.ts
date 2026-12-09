@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { KNOWLEDGE_CARD_TYPES, KNOWLEDGE_LIFECYCLES, KNOWLEDGE_RETRIEVAL_LANES } from '@shared/types/knowledge';
 import { KNOWLEDGE_EXPORT_FORMATS, KNOWLEDGE_EXPORT_SCOPES } from '@shared/types/knowledgeExport';
-import { KnowledgeCardRecordSchema, KnowledgeScopeSchema } from '../../knowledge/knowledgeCardSchema';
+import { KnowledgeScopeSchema } from '@shared/types/knowledgeScopeSchema';
+import { KnowledgeCardRecordSchema } from '../../knowledge/knowledgeCardSchema';
 import { KnowledgeTopicChangesSchema } from '../../knowledge/KnowledgeTopicStore';
 import { ipcId, ipcNonEmptyString, ipcString } from './IpcPayloadGuard';
 

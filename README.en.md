@@ -48,7 +48,7 @@ Four systems keep that loop grounded:
 - **Tasks system** tracks what must be verified next, which evidence gaps remain, and what is required before an investigation can close.
 - **Context in app** keeps the current capture / replay / context, tasks, Artifacts, Outputs, Context, and Capture visible in one session instead of relying on model memory alone.
 - **Investigation schema** stores World State, Evidence, Claim, Experiment, Challenge, Checkpoint, and Report as referenceable session artifacts with explicit epistemic and verification boundaries.
-- **Knowledge Engine** connects six markdown-first retrieval lanes—Identity / Path, Scope / Metadata, Lexical, Structural, Relation / Graph, and Temporal / Version—without replacing evidence with an opaque embedding score.
+- **Knowledge Engine** connects six markdown-first retrieval lanes—Identity / Path, Scope / Metadata, Lexical, Structural, Relation / Graph, and Temporal / Version—without replacing evidence with an opaque embedding score. Once an investigation converges, Researcher distills what is reusable into a knowledge proposal; it reaches Knowledge Center for review only when the user clicks Create knowledge candidate.
 
 The goal is not simply to expose more GPU buttons. It is to make the agent know which object is under investigation, what is observed, which hypotheses compete, how an experiment can be rolled back, and which conclusions are still only inferences.
 
@@ -62,7 +62,7 @@ The result should not be only a chat answer. An investigation's Report is part o
 - each claim carries one verification label, plus its verdict when one was decided;
 - record identifiers reach the clipboard only through "Copy diagnostics" and are not part of the text.
 
-Report Writer assembles it from eligible claims and evidence without upgrading their qualification or hiding limitations; every important statement points back to referenceable Claims, Evidence and verification state, so readability never outruns trustworthiness.
+Reporter assembles it from eligible claims and evidence without upgrading their qualification or hiding limitations; every important statement points back to referenceable Claims, Evidence and verification state, so readability never outruns trustworthiness.
 
 ![RDC-Agent workbench preview](docs/media/rdc-agent-workbench-preview.png)
 

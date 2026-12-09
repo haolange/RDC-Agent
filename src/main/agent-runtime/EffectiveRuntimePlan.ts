@@ -89,6 +89,11 @@ export interface EffectiveRuntimePlan {
   excludeRdcLeaseTools: boolean;
   /** Frozen depth admission for creating a new child; existing Task management remains available. */
   excludeSubagent: boolean;
+  /**
+   * Frozen for General's approved Mission execution: it orchestrates only, so replay queries and native operations are
+   * denied at call time and go through an executor child; capture lifecycle stays with General.
+   */
+  orchestratorOnly: boolean;
   /** Frozen Delegation Capsule when this plan was prepared for a subagent child. */
   delegationCapsule: DelegationCapsule | null;
   /** Frozen at plan build; Prompt 与 Executor 共用。 */
@@ -139,6 +144,7 @@ export interface BuildEffectiveRuntimePlanInput {
   /** When true, strip rdc_context / rdc_probe from frozen allowlists. */
   excludeRdcLeaseTools?: boolean;
   excludeSubagent?: boolean;
+  orchestratorOnly?: boolean;
   /** Structured clone stored on the child plan after capsule freeze. */
   delegationCapsule?: DelegationCapsule | null;
 }
@@ -243,6 +249,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
   );
   const excludeRdcLeaseTools = input.excludeRdcLeaseTools === true;
   const excludeSubagent = input.excludeSubagent === true;
+  const orchestratorOnly = input.orchestratorOnly === true;
   const withoutSubagent = (values: readonly string[]): string[] =>
     excludeSubagent ? values.filter((name) => name.trim().toLowerCase() !== 'subagent') : [...values];
   const ceiling = agentAccessCeiling(input.profile);
@@ -313,6 +320,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     input.rdcBindingFingerprint ?? null,
     excludeRdcLeaseTools,
     excludeSubagent,
+    orchestratorOnly,
     delegationCapsule,
   ]);
   return {
@@ -347,6 +355,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     attachmentManifestFingerprint,
     excludeRdcLeaseTools,
     excludeSubagent,
+    orchestratorOnly,
     delegationCapsule,
     rdcBindingFingerprint: input.rdcBindingFingerprint,
     createdAt: Date.now(),
@@ -400,6 +409,7 @@ export function rebuildEffectiveRuntimePlan(
     attachmentManifestFingerprint: previous.attachmentManifestFingerprint,
     excludeRdcLeaseTools: previous.excludeRdcLeaseTools,
     excludeSubagent: previous.excludeSubagent,
+    orchestratorOnly: previous.orchestratorOnly,
     delegationCapsule: previous.delegationCapsule,
     rdcBindingFingerprint: input.rdcBindingFingerprint,
   });

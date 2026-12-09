@@ -164,7 +164,7 @@ RDC 操作不受固定时长约束，只受无进展预算约束（RDC-Tool 公�
 
 普通执行先校验当前身份、定义的 scope、effects、参数 schema、前置条件和路径。
 
-- 未知操作、未知影响、模型覆盖 session/context 身份、非 owning General、Mission 直接执行、越界路径均在执行前拒绝。
+- 未知操作、未知影响、模型覆盖 session/context 身份、既非 owning General 也非其委派 lease 持有者、Mission 直接执行、越界路径均在执行前拒绝。
 - replay 操作才注入 replay session_id；daemon context 始终由主进程指定。
 - context 更新只允许用户字段，VFS 只允许当前会话的受限结构化路径。
 - 生命周期、remote 控制、全局配置、桌面窗口、清理销毁由应用专门入口管理，目录和 Skill 不能自行授予权限。
@@ -196,7 +196,7 @@ raw SPIR-V 格式必须同时有匹配的构建编码与实际 opcode 行；注�
 - 未实现的源码步进/断点由当前目录明确拒绝；释放失败不得清掉 handle 后报成功。
 - Agent 仍按冻结目录、同身份和实际原生回执判断，未加载该候选的旧安装结果不证明新行为。
 
-需要实验执行证据时，主进程在真实执行、身份及结果验证之后签发回执，绑定 session/project/turn/toolCall/experiment/context/lease/replay 身份、操作定义指纹、参数指纹、结果 hash 和执行时间。签名 key 由 OS safeStorage 保管，不进 prompt/IPC/trace；先确认可签名再执行，落盘遵守 SessionArtifactResolver 配额和原子写入边界。普通发现不签执行回执；手写 JSON、普通 shell 回显或目录自称安全/已回滚都不构成可信证据。
+需要实验执行证据时，主进程在真实执行、身份及结果验证之后签发回执，绑定 session/project/turn/toolCall/experiment/context/lease/replay 身份（委派 lease 下 session 与 lease 记根会话的回放实例：根会话与 parent 版本，turn 与 toolCall 仍是 child 的）、操作定义指纹、参数指纹、结果 hash 和执行时间。签名 key 由 OS safeStorage 保管，不进 prompt/IPC/trace；先确认可签名再执行，落盘遵守 SessionArtifactResolver 配额和原子写入边界。普通发现不签执行回执；手写 JSON、普通 shell 回显或目录自称安全/已回滚都不构成可信证据。
 
 shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身份、事件一致，原始与应用源码 hash 相同，构建输入明确 unavailable）时，主进程交付原结果并明确标记未执行构建或替换，不签干预回执、不登记回滚资格。通过 owning lease 和现场观察核验后保留可用现场；no-op 不是未修改源码的编译对照，也不是实验干预或恢复证明。状态矛盾、身份变化、取消或观察失败仍按未知结果隔离。
 
@@ -232,9 +232,9 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 `executeRdcShell` 与人工操作共享 context 队列；native 返回及签名回执完成后，只有 catalog 声明改变回放位置或 shader replacement 的操作才观察并记录足迹，使用该 turn 的冻结 CLI。只读查询不触发额外 replay/export；测量操作是自包含的 awaited 调用，观察不会插入 sampling 内部。是否刷新由操作影响决定，不按工具名称特判。多条命令构成的 experiment 是证据生命周期，不是持续采样事务：有状态操作之间的观察会执行 replay/export，不承诺整个 experiment 零扰动。
 
-规划用的 `rdc_probe pipeline_show` 可临时访问指定事件；主进程在同一 context 队列内保存并核对原生位置、执行查询、恢复入口事件，再核对回放身份与替换集合。恢复无法确认时隔离 lease，不把旧界面位置当作原生恢复证明。
+规划期由 Mission 委派的只读 executor 执行 `rdc_probe pipeline_show`，可临时访问指定事件；主进程在同一 context 队列内保存并核对原生位置、执行查询、恢复入口事件，再核对回放身份与替换集合。恢复无法确认时隔离 lease，不把旧界面位置当作原生恢复证明。
 
-`runtime_context.rdc.hostControls.replayIsolation` 是 Main 对当前受控 context 的点时排他证明，读取实际 owning lease、冻结身份和该 turn 持有的交互锁；非 owning General、漂移、隔离、委派、同 context 重复 lease 或未持锁均返回 unavailable。
+`runtime_context.rdc.hostControls.replayIsolation` 是 Main 对当前受控 context 的点时排他证明，读取实际 owning lease、冻结身份和该 turn 持有的交互锁；委派 lease 读取授予它的 parent 回合在根会话持有的锁。非 owner、漂移、隔离、parent 在委派期间、同 context 重复 lease 或未持锁均返回 unavailable。
 
 - 成功来源固定为 main-owned-lease-and-turn-lock，绑定 session/project/turn/context/leaseVersion/capture/replay，范围仅 rdc-agent-context。
 - WorldState 不记录 Agent 自报的排他标记：S-RDC-01 的隔离由同一实验通过验签的五份阶段回执证明（同一 owning lease、进程与交互锁），只认 `recorded`／`rolled_back` 的实验（`experimentSatisfiesRdcIsolation`）。

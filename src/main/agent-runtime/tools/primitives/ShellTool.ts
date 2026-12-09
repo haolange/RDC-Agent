@@ -189,7 +189,7 @@ export const shellTool: AgentTool<
           },
           operation: {
             type: 'string',
-            description: 'Discovered RDC operation allowed by its frozen capability contract. General only.',
+            description: 'Discovered RDC operation allowed by its frozen capability contract. Owning live replay only.',
           },
           args: {
             type: 'object',

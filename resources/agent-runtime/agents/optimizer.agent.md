@@ -14,14 +14,16 @@ user-invocable: true
 access-ceiling: read-only
 completion-contract: investigation-report
 enabled: true
-tools: [read, search, web, askUser, task, planArtifact, memory, runtimeContext, rdc_probe, subagent, tool_search, skill, knowledge, investigation]
+tools: [read, search, web, askUser, task, planArtifact, memory, runtimeContext, subagent, tool_search, skill, knowledge, investigation]
 skills:
   - investigation-planning
   - optimizer-coordinator
 mcp-servers: []
 agents:
   - general
-  - knowledge-scout
+  - researcher
+  - investigator
+  - executor
 handoffs:
   - label: Implement Plan
     labelTranslations:

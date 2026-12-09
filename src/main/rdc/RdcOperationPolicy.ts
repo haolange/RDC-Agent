@@ -67,7 +67,6 @@ export function assertRdcBindingOwnership(
     denied('binding changed since prepareTurn; prepare a new turn before execution.');
   }
   if (
-    lease.delegatedFrom ||
     lease.ownerSessionId !== context.sessionId ||
     lease.ownerProjectId !== context.projectId ||
     lease.contextId === 'default' ||
@@ -97,7 +96,7 @@ export function rdcOperationCapability(definition: RdcOperationDefinition | unde
     !Array.isArray(definition.effects) ||
     definition.effects.some((effect) => !allowedEffects.has(effect))
   ) {
-    return { available: false, reason: 'operation capability is unavailable to General' };
+    return { available: false, reason: 'operation capability is unavailable to the replay owner' };
   }
   if (
     definition.effects.includes('shader_replacement') &&
@@ -256,7 +255,7 @@ export function authorizeRdcOperation(
   if (!binding || operationFingerprint(binding.definitions) !== binding.definitionsFingerprint)
     denied('frozen catalog fingerprint is invalid');
   const definition = binding.definitions.find((item) => item.name === operation) as RdcOperationDefinition | undefined;
-  if (!definition) denied('operation capability is unavailable to General');
+  if (!definition) denied('operation capability is unavailable to the replay owner');
   const capability = rdcOperationCapability(definition);
   if (!capability.available) denied(capability.reason!);
   rejectIdentityOverrides(input);

@@ -32,13 +32,13 @@ const FORBIDDEN_RULES = [
     probe: 'source-pattern',
     note: 'knowledge import must not create a Candidate',
   },
-  {
-    id: 'knowledge.forbidden.skill.scout-write',
-    file: 'resources/agent-runtime/skills/knowledge-scout/SKILL.md',
+  ...['knowledge-retrieval', 'knowledge-research', 'knowledge-distillation'].map((skill) => ({
+    id: `knowledge.forbidden.skill.${skill}-write`,
+    file: `resources/agent-runtime/skills/${skill}/SKILL.md`,
     pattern: 'knowledge_candidate_create|knowledge_write|knowledge_promote',
     probe: 'source-pattern',
-    note: '$knowledge-scout must not declare write, promote, or candidate tools',
-  },
+    note: `Researcher skill ${skill} must not declare write, promote, or candidate tools`,
+  })),
   {
     id: 'knowledge.forbidden.skill.full-library-inject',
     file: 'resources/agent-runtime/skills',

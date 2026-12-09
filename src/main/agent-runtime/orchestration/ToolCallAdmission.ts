@@ -167,6 +167,25 @@ export function validateToolArguments(
 }
 
 /** A turn managing capture selection and restoration checks its controller before any live access. */
+export const ORCHESTRATOR_REPLAY_DENIAL =
+  'During approved Mission execution General orchestrates only. Keep capture_select / capture_restore / capture_recover; run every replay query or operation through subagent with profile executor (mode wait) and domainExtensions.rdc.requiresLease: true.';
+
+/**
+ * General's approved Mission execution is frozen as orchestrator-only: a call that queries or drives the replay, or
+ * runs a native RDC operation, is denied so that an executor child does it under a delegated lease. Replay lifecycle
+ * steps and calls that never touch the capture pass.
+ */
+export function orchestratorReplayDenial(
+  call: ValidatedToolCall,
+  plan: EffectiveRuntimePlan | null | undefined,
+): string | null {
+  const capture = call.tool.spec.capture;
+  if (!plan?.orchestratorOnly || !capture) return null;
+  const nativeOperation = capture.nativeOperation?.(call.args) === true;
+  const replayQuery = capture.live(call.args) && !capture.replayLifecycle?.(call.args);
+  return nativeOperation || replayQuery ? ORCHESTRATOR_REPLAY_DENIAL : null;
+}
+
 export async function captureAccessDenial(
   call: ValidatedToolCall,
   activeTurn: TurnHandle | null,

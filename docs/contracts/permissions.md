@@ -150,9 +150,11 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - **Delegated lease**：parent 经 `grantDelegatedLease` 授予 child 一条 scoped、生命周期绑定的 delegated lease（`delegatedFrom`），使 `domainExtensions.rdc.requiresLease=true` 的 child 取得 parent RDC context 并串行；同一 parent 同时只允许一条 live delegated lease；无 parent lease 则 fail-closed，不得静默创建。
   - child 结束后须携带实际停止证明调用 `revokeDelegatedLease`；缺证明或存在 quarantine 时隔离 parent lease。
   - child lease 不可再转授。
+  - child 以委派 lease 冻结的 binding 是 `shell.rdc` 的合法 owner；签名回执归根会话的回放实例（根会话 + parent lease 版本），admission 与撤销资格父子共用同一组回执。capture 生命周期操作仍要求 owning General。
   - 未请求 RDC 领域扩展的 child **在 allowlist 层**不能拿到 `rdc_probe`（`runtime_context` 保留但不返回 rdc 载荷；`shell` 可保留，但 `shell.rdc` 在执行入口拒绝，且不继承 parent lease）。
   - 禁止并发 RDC 双 owner。
-  - Mission 只读面走 `rdc_probe`，不得获得 generic shell。
+  - Mission 只编排：不持有 `rdc_probe` 与 generic shell，现场观察以委派 lease 交给收窄为只读的 executor。
+  - 获批执行回合的 General 只编排：回放查询与原生操作在调用时被 `orchestratorReplayDenial` 拒绝，只保留 capture 生命周期动作；现场工作经 executor。
 
 ## Hook Trust
 
@@ -298,7 +300,7 @@ shell 的 command 与 rdc 互斥；ToolValidator oneOf/not 与执行入口双重
 
 执行回执仅由主进程在真实原生成功调用后签名，key 在 safeStorage；模型提交的 result JSON、普通 shell 输出或 artifact hash 本身不具备 provenance。签名校验与 SessionArtifactResolver 所有权/hash 同时成立才可引用。实验关闭和新完成必须满足五阶段真实调用与同 replacement 的回滚；每份回执都带 daemon／worker 进程身份。详见 docs/architecture/rdc-runtime.md。
 
-Skill 权限只在 prepareTurn 对预载集合取交集；skill_read 只读方法。RenderDoc 方法技能没有局部执行工具白名单；profile/policy/lease 仍强制授权。Knowledge Scout 仍只有四个 Knowledge 只读工具，文件补证属于调用方独立步骤。
+Skill 权限只在 prepareTurn 对预载集合取交集；skill_read 只读方法。RenderDoc 方法技能没有局部执行工具白名单；profile/policy/lease 仍强制授权。Researcher 不持有 `knowledge_candidate_create` 与持久写入工具，调查记录只能写 `knowledge_proposal`；文件补证属于调用方独立步骤。
 
 ## Capture 回放与足迹
 

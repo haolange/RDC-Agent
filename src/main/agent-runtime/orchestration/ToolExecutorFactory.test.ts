@@ -29,6 +29,8 @@ import { codeInterpreterTool } from '../tools/primitives/CodeInterpreterTool';
 import { deleteFileTool } from '../tools/file/DeleteFileTool';
 import { parseRdcNativeResult } from '../../rdc/RdcNativeProtocol';
 import { directoryLinkType } from '../../platform/paths';
+import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
+import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
@@ -50,6 +52,7 @@ beforeEach(() => {
   runtimePermissionStateService.commitMode('default');
 });
 const handoffPreflight = vi.hoisted(() => vi.fn());
+const userInputRequest = vi.hoisted(() => vi.fn<(input: unknown) => Promise<string>>());
 vi.mock('../interactions/applyDeclaredHandoff', () => ({ assertDeclaredHandoffForPlan: handoffPreflight }));
 vi.mock('electron', () => ({
   app: {
@@ -135,7 +138,7 @@ vi.mock('../permissions/AgentToolApprovalRequestService', () => ({
   },
 }));
 vi.mock('../interactions/AgentUserInputRequestService', () => ({
-  agentUserInputRequestService: {},
+  agentUserInputRequestService: { request: userInputRequest },
 }));
 vi.mock('../interactions/AgentPlanReviewRequestService', () => ({
   agentPlanReviewRequestService: { request: vi.fn(async () => 'rejected') },
@@ -1759,6 +1762,115 @@ describe('ToolExecutorFactory', () => {
     });
     expect(execute).toHaveBeenCalled();
     expect(result.isError).not.toBe(true);
+  });
+
+  it("denies General's own replay query during approved execution before the probe runs", async () => {
+    const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'events' }] }));
+    const toolMap = new Map([
+      [
+        'rdc_probe',
+        {
+          name: 'rdc_probe',
+          description: 'probe',
+          parameters: { type: 'object', properties: {} },
+          spec: RDC_PROBE_TOOL_SPEC,
+          execute,
+        },
+      ],
+    ]);
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    const executor = preparedExecutor(factory, 'ask', ['rdc_probe'], null, {
+      effectivePlan: {
+        routeCapability: TEST_ROUTE_CAPABILITY,
+        toolAllowlist: ['rdc_probe'],
+        skillIntersection: ['rdc_probe'],
+        orchestratorOnly: true,
+        permissionConstraints: {
+          readableRoots: [],
+          writableRoots: [],
+          allowedCommandPrefixes: [],
+          deniedCommandPrefixes: [],
+        },
+        policy: { deniedTools: [], limits: { maxTurns: 5 } },
+        projectId: null,
+        projectRootPath: null,
+      } as never,
+    });
+    const result = await executor.execute({
+      type: 'toolCall',
+      id: 'tc-probe',
+      name: 'rdc_probe',
+      arguments: { action: 'probe', args: { action: 'event_list' } },
+    });
+    expect(execute).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('profile executor');
+  });
+
+  it('hands the replay to the user while ask_user waits and takes it back for the continuing turn', async () => {
+    setRdcInteractionLock('ask-session', 'ask-turn', true);
+    let lockWhileWaiting: string | null = 'unread';
+    userInputRequest.mockImplementationOnce(async () => {
+      lockWhileWaiting = getRdcInteractionLock('ask-session');
+      return 'Opened it.';
+    });
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap: new Map(), definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    const result = await factory.executeAskUserTool(
+      { type: 'toolCall', id: 'ask-1', name: 'ask_user', arguments: { questions: [{ prompt: 'Open the capture?' }] } },
+      'debugger',
+      { sessionId: 'ask-session', turnId: 'ask-turn', eventContext: {}, onEvent: () => undefined } as never,
+    );
+    expect(result.isError).toBe(false);
+    expect(lockWhileWaiting).toBeNull();
+    expect(getRdcInteractionLock('ask-session')).toBe('agent_running');
+    setRdcInteractionLock('ask-session', 'ask-turn', false);
+  });
+
+  it('keeps an open replay locked while ask_user waits', async () => {
+    setRdcRuntimeContextForSession(
+      'ask-open-session',
+      {
+        contextId: 'ask-context',
+        runtimeOwner: 'rdc-agent',
+        ownerLeaseId: 'ask-lease',
+        backend: 'local',
+        updatedAt: 1,
+      },
+      { projectId: null },
+    );
+    setRdcInteractionLock('ask-open-session', 'ask-turn', true);
+    let lockWhileWaiting: string | null = 'unread';
+    userInputRequest.mockImplementationOnce(async () => {
+      lockWhileWaiting = getRdcInteractionLock('ask-open-session');
+      return 'Event 147.';
+    });
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap: new Map(), definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    await factory.executeAskUserTool(
+      { type: 'toolCall', id: 'ask-2', name: 'ask_user', arguments: { questions: [{ prompt: 'Which event?' }] } },
+      'debugger',
+      { sessionId: 'ask-open-session', turnId: 'ask-turn', eventContext: {}, onEvent: () => undefined } as never,
+    );
+    expect(lockWhileWaiting).toBe('agent_running');
+    setRdcInteractionLock('ask-open-session', 'ask-turn', false);
+    setRdcRuntimeContextForSession('ask-open-session', null);
   });
 
   it('classifies concurrency and reserves a group atomically so none start on failure', () => {

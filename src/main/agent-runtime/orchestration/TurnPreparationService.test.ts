@@ -1,7 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { TurnPreparationService } from './TurnPreparationService';
 
-const mock = vi.hoisted(() => ({ load: vi.fn(), acquire: vi.fn(), deniedTools: [] as string[] }));
+const mock = vi.hoisted(() => ({
+  load: vi.fn(),
+  acquire: vi.fn(),
+  deniedTools: [] as string[],
+  lease: vi.fn((_input: { sessionId?: string | null }) => null as unknown),
+}));
 vi.mock('electron', () => ({ app: { getPath: () => process.env.TEMP, getAppPath: () => process.cwd() } }));
 vi.mock('../../settings/settings-core/SettingsService', () => ({
   settingsService: {
@@ -20,7 +25,7 @@ vi.mock('../permissions/PolicyCompiler', () => ({
   }),
 }));
 vi.mock('../../rdc/RdcRuntimeContextRegistry', () => ({
-  assertRdcContextLeaseOwnership: () => null,
+  assertRdcContextLeaseOwnership: mock.lease,
   quarantinedRdcContextLease: () => null,
 }));
 vi.mock('../../sessions/run/handoffSkills', () => ({ approvedExecutionOfferForAgent: () => null }));
@@ -70,6 +75,16 @@ it('rejects an unavailable method and admits a consistent source to the existing
     prepare([{ kind: 'preloaded-skill', id: 'skill:document-method', sourceHash: 'a'.repeat(64) }]),
   ).rejects.toThrow('PREPARATION_VALIDATED_BEFORE_MCP');
   expect(mock.acquire).toHaveBeenCalledOnce();
+});
+
+it('freezes an isolated child turn on the lease its own scope holds', async () => {
+  await expect(
+    prepare([{ kind: 'preloaded-skill', id: 'skill:document-method', sourceHash: 'a'.repeat(64) }], {
+      rdcLeaseSessionId: 'root::subagent::executor',
+      projectId: 'project',
+    }),
+  ).rejects.toThrow('PREPARATION_VALIDATED_BEFORE_MCP');
+  expect(mock.lease).toHaveBeenCalledWith({ sessionId: 'root::subagent::executor', projectId: 'project' });
 });
 
 it('rejects delegated Skill intersections that make required source reads and structured completion impossible before acquiring resources', async () => {

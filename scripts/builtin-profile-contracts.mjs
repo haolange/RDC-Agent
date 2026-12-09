@@ -13,30 +13,32 @@ export const BUILTIN_AGENT_IDS = [
   'debugger',
   'analyzer',
   'optimizer',
-  'generator',
+  'investigator',
+  'executor',
   'verifier',
-  'knowledge-scout',
-  'report-writer',
+  'researcher',
+  'reporter',
   'shader-analyst',
-  'pass-analyst',
+  'pipeline-analyst',
   'resource-analyst',
   'pixel-analyst',
 ];
 const INTERNAL_PROFILE_SKILLS = {
-  generator: ['renderdoc-investigation', 'artifact-provenance'],
+  investigator: ['renderdoc-investigation', 'artifact-provenance'],
   verifier: ['skeptic-review', 'artifact-provenance'],
-  'knowledge-scout': ['knowledge-scout'],
-  'report-writer': ['report-composition', 'artifact-provenance'],
+  researcher: ['knowledge-retrieval'],
+  reporter: ['report-composition', 'artifact-provenance'],
   'shader-analyst': ['shader-ir-analysis'],
-  'pass-analyst': ['pass-graph-analysis'],
+  'pipeline-analyst': ['pass-graph-analysis'],
   'resource-analyst': ['resource-versioning', 'cross-capture-alignment'],
   'pixel-analyst': ['pixel-forensics'],
 };
 /** Kinds a delegated internal Agent may record into its parent's investigation; any other kind is denied. */
 const INTERNAL_PROFILE_WRITES = {
-  generator: ['claim', 'experiment'],
+  investigator: ['claim', 'experiment'],
   verifier: ['challenge'],
-  'report-writer': ['report', 'visual_report'],
+  reporter: ['report', 'visual_report'],
+  researcher: ['knowledge_proposal'],
 };
 export const ROOT_SKILL_IDS = [
   'execution-orchestrator',
@@ -68,6 +70,9 @@ const MISSION_FORBIDDEN_TOOLS = [
   'code_interpreter',
   'output',
   'output_register',
+  // Missions orchestrate planning: capture observation is delegated to executor under a delegated lease.
+  'rdc_probe',
+  'rdcProbe',
 ];
 const GENERAL_REQUIRED_TOOLS = [
   'read',
@@ -95,7 +100,6 @@ const MISSION_REQUIRED_TOOLS = [
   'tool_search',
   'knowledge',
   'investigation',
-  'rdc_probe',
 ];
 
 function assert(condition, message) {
@@ -193,11 +197,38 @@ export function assertParsedProfileContracts(id, definition) {
   assertIncludesNone(tools, FORBIDDEN_TOOL_TOKENS, `${id} tools`);
   assertParsedHandoffs(handoffs, id);
 
+  if (id === 'executor') {
+    // The one internal Agent that operates the live replay, and only through a parent's delegated lease.
+    assert(definition.userInvocable === false, 'executor must be an internal Agent');
+    assert(definition.accessCeiling === 'full', 'executor must keep the full ceiling its delegating turn narrows');
+    assertIncludesAll(skills, ['rdc-tool-shell', 'artifact-provenance'], 'executor skills');
+    assertIncludesAll(tools, ['shell', 'rdcProbe', 'runtimeContext'], 'executor tools');
+    assertIncludesNone(tools, ['subagent', 'write', 'edit', 'git', 'file-manage', 'web'], 'executor tools');
+    assert(handoffs.length === 0 && agents.length === 0, 'executor must not delegate or hand off');
+    assert(
+      JSON.stringify(definition.investigationWrites ?? []) === JSON.stringify(['evidence', 'experiment']),
+      'executor investigation-writes must be [evidence, experiment]',
+    );
+    return;
+  }
+
   if (Object.hasOwn(INTERNAL_PROFILE_SKILLS, id)) {
     assert(definition.userInvocable === false, `${id} must be an internal Agent`);
     assert(definition.accessCeiling === 'read-only', `${id} must have a read-only ceiling`);
     assertIncludesAll(skills, INTERNAL_PROFILE_SKILLS[id], `${id} skills`);
-    assertIncludesNone(tools, ['shell', 'rdc_probe', 'subagent'], `${id} tools`);
+    assertIncludesNone(
+      tools,
+      [
+        'shell',
+        'rdc_probe',
+        'subagent',
+        'knowledge',
+        'knowledge_candidate_create',
+        'knowledge_write',
+        'knowledge_promote',
+      ],
+      `${id} tools`,
+    );
     assert(handoffs.length === 0 && agents.length === 0, `${id} must not delegate or hand off`);
     const writes = INTERNAL_PROFILE_WRITES[id] ?? [];
     assert(
@@ -231,6 +262,7 @@ export function assertParsedProfileContracts(id, definition) {
   assertIncludesNone(tools, MISSION_FORBIDDEN_TOOLS, `${id} tools`);
   assert(skills.includes(MISSION_SKILL[id]), `${id} must arm ${MISSION_SKILL[id]}`);
   assert(agents.includes('general'), `${id} agents must include general`);
+  assert(agents.includes('executor'), `${id} agents must include executor for capture observation`);
   const execute = handoffs.find((entry) => entry.agent === 'general' && entry.label === 'Implement Plan');
   assert(execute, `${id} must declare Implement Plan`);
   assert(execute.labelTranslations?.['zh-CN'] === '执行计划', `${id} must declare its Chinese execution label`);

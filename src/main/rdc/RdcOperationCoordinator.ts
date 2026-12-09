@@ -35,6 +35,15 @@ export function setRdcInteractionLock(sessionId: string, owner: string, locked: 
   else locks.delete(sessionId);
   for (const listener of listeners) listener(sessionId);
 }
+/**
+ * While a turn waits for the user (ask_user), it drives nothing, so the user may operate the replay it asked about;
+ * the returned resume puts the turn's hold back. A turn that holds no lock gets a no-op.
+ */
+export function suspendRdcInteractionLock(sessionId: string, owner: string): () => void {
+  if (!ownsRdcInteractionLock(sessionId, owner)) return () => undefined;
+  setRdcInteractionLock(sessionId, owner, false);
+  return () => setRdcInteractionLock(sessionId, owner, true);
+}
 export function getRdcInteractionLock(sessionId: string): string | null {
   return locks.get(sessionId)?.size ? 'agent_running' : null;
 }

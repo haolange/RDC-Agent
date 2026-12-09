@@ -1,5 +1,6 @@
 import type { InvestigationFigures } from './investigationFigures';
 import type { VisualReportRecord, VisualReportView } from './investigationVisualReport';
+import type { KnowledgeCardType, KnowledgeRelationKind, KnowledgeScope } from './knowledge';
 
 /**
  * Vertical Session Artifact schema for RenderDoc investigation.
@@ -44,7 +45,7 @@ export const VERIFICATION_LEVELS = [
   'cross_device',
   'expert_reviewed',
 ] as const;
-type VerificationLevel = (typeof VERIFICATION_LEVELS)[number];
+export type VerificationLevel = (typeof VERIFICATION_LEVELS)[number];
 
 export const WORLD_STATE_KINDS = ['baseline', 'experiment', 'restored_baseline', 'unknown'] as const;
 type WorldStateKind = (typeof WORLD_STATE_KINDS)[number];
@@ -113,6 +114,7 @@ export const INVESTIGATION_ARTIFACT_KINDS = [
   'checkpoint',
   'report',
   'visual_report',
+  'knowledge_proposal',
 ] as const;
 export type InvestigationArtifactKind = (typeof INVESTIGATION_ARTIFACT_KINDS)[number];
 
@@ -130,6 +132,7 @@ export const INVESTIGATION_RECORD_TYPES = [
   'MissionCheckpoint',
   'InvestigationReport',
   'VisualReport',
+  'KnowledgeProposal',
 ] as const;
 export type InvestigationRecordType = (typeof INVESTIGATION_RECORD_TYPES)[number];
 
@@ -412,6 +415,50 @@ export interface InvestigationReport {
   reportContract?: InvestigationReportContract;
 }
 
+/** How a distilled item relates to the Knowledge that already exists. */
+export const KNOWLEDGE_PROPOSAL_ACTIONS = [
+  'add',
+  'extend',
+  'narrow',
+  'correct',
+  'merge',
+  'conflict',
+  'retire',
+] as const;
+export type KnowledgeProposalAction = (typeof KNOWLEDGE_PROPOSAL_ACTIONS)[number];
+
+/** A path that failed, written so a later investigation knows when it is worth trying again. */
+export interface KnowledgeProposalNegative {
+  when: string;
+  whatFailed: string;
+  why: string;
+  evidence: string;
+  doNotRetryUnless: string;
+}
+
+export interface KnowledgeProposalItem {
+  action: KnowledgeProposalAction;
+  type: KnowledgeCardType;
+  title: string;
+  body: string;
+  rationale: string;
+  scope: KnowledgeScope;
+  verification: { level: VerificationLevel; note: string };
+  /** Session records and tool results the item rests on, each at the version that was read. */
+  sourceRefs: InvestigationContentRef[];
+  /** Existing cards the item extends, narrows, corrects, merges, conflicts with or retires, at the version compared. */
+  relatedCards: Array<{ cardId: string; contentHash: string; relation: KnowledgeRelationKind }>;
+  negative?: KnowledgeProposalNegative;
+}
+
+/**
+ * Reusable Knowledge distilled from one investigation: an ordinary session record, not a Candidate. The user turns an
+ * item into a Candidate for review; nothing here is written to a Knowledge space.
+ */
+export interface KnowledgeProposal {
+  items: KnowledgeProposalItem[];
+}
+
 export interface ArtifactSourceRef {
   artifactId: string;
   expectedHash: string;
@@ -443,7 +490,8 @@ export type InvestigationRecord =
   | ChallengeRecord
   | MissionCheckpoint
   | InvestigationReport
-  | VisualReportRecord;
+  | VisualReportRecord
+  | KnowledgeProposal;
 
 export function bareInvestigationHash(value: string): string {
   return value

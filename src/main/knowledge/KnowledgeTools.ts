@@ -3,23 +3,27 @@
  * Persistent writes stay on KnowledgeWriteService + human confirmation; never exposed here.
  */
 
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import {
   KNOWLEDGE_CARD_TYPES,
   type KnowledgeCardRecord,
-  type KnowledgeCardType,
-  type KnowledgeRelation,
   type KnowledgeScope,
   type KnowledgeImageRef,
 } from '@shared/types/knowledge';
+import { KnowledgeRelationSchema, KnowledgeScopeSchema } from '@shared/types/knowledgeScopeSchema';
+import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { samePath } from '../platform/paths';
+import { sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { knowledgeCandidateService, type KnowledgeCandidateService } from './KnowledgeCandidateService';
 import { knowledgeCompileService, type KnowledgeCompileService } from './KnowledgeCompileService';
 import { knowledgeQueryProperties, toKnowledgeQueryRequest } from './KnowledgeToolQuery';
 import { projectKnowledgeRead } from './KnowledgeReadService';
 import { knowledgeQueryService, type KnowledgeQueryService } from './KnowledgeQueryService';
 import { isPathInside, resolveWithinRoot } from './knowledgeFs';
+import { proposalCandidates, type ProposalCandidateSources } from './knowledgeProposalCandidate';
 import type { KnowledgeReadRequest } from './KnowledgeReadService';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
 
@@ -27,9 +31,8 @@ export interface KnowledgeToolDependencies {
   query: KnowledgeQueryService;
   compile: KnowledgeCompileService;
   candidates: KnowledgeCandidateService;
+  proposals: Omit<ProposalCandidateSources, 'cardVersions'>;
 }
-
-const CARD_TYPE_SET = new Set<string>(KNOWLEDGE_CARD_TYPES);
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -48,16 +51,19 @@ function defaultDependencies(): KnowledgeToolDependencies {
     query: knowledgeQueryService,
     compile: knowledgeCompileService,
     candidates: knowledgeCandidateService,
+    proposals: { investigation: investigationArtifactService, artifacts: sessionArtifactResolver },
   };
 }
 
+/** A readable slug of the title's ASCII words plus the title's hash, so titles in any script get distinct paths. */
 function slugPath(title: string): string {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  return `candidates/${slug || 'untitled'}.md`;
+  const digest = createHash('sha256').update(title, 'utf8').digest('hex').slice(0, 10);
+  return `candidates/${slug ? `${slug}-` : ''}${digest}.md`;
 }
 
 /** Declared conditions only; an axis the card does not declare is unknown, not a match. */
@@ -355,6 +361,84 @@ function createKnowledgeCompileTool(deps: KnowledgeToolDependencies): AgentTool 
   };
 }
 
+const nonEmpty = z.string().trim().min(1);
+const intent = { explicitUserIntent: z.literal(true), spaceId: nonEmpty.optional() };
+
+/** A card the user stated in the conversation. */
+const StatedCandidateSchema = z
+  .object({
+    title: nonEmpty,
+    type: z.enum(KNOWLEDGE_CARD_TYPES),
+    body: nonEmpty,
+    scope: KnowledgeScopeSchema.default({}),
+    relations: z.array(KnowledgeRelationSchema).default([]),
+    relativePath: nonEmpty.optional(),
+    ...intent,
+  })
+  .strict();
+
+/** Items of a knowledge proposal record the user chose; main builds each card from the record. */
+const ProposalCandidateSchema = z
+  .object({
+    proposal: z
+      .object({
+        artifactId: nonEmpty,
+        expectedHash: nonEmpty,
+        items: z.array(z.number().int().min(1)).max(8).optional(),
+      })
+      .strict(),
+    ...intent,
+  })
+  .strict();
+
+type CandidateCard = Pick<KnowledgeCardRecord, 'type' | 'title' | 'scope' | 'relations' | 'body'>;
+
+async function storeCandidate(
+  deps: KnowledgeToolDependencies,
+  sessionId: string,
+  spaceId: string,
+  relativePath: string,
+  card: CandidateCard,
+) {
+  return deps.candidates.createCandidate({
+    sessionId,
+    card: { cardId: `${spaceId}:${relativePath}`, spaceId, relativePath, lifecycle: 'draft', ...card },
+    explicitUserIntent: true,
+  });
+}
+
+/** Creates a Candidate for each chosen item that still holds as proposed and names every item that no longer does. */
+async function createProposalCandidates(
+  deps: KnowledgeToolDependencies,
+  sessionId: string,
+  args: z.infer<typeof ProposalCandidateSchema>,
+): Promise<AgentToolResult<Record<string, unknown>>> {
+  const spaceId = args.spaceId ?? 'user';
+  const outcomes = await proposalCandidates(
+    { ...deps.proposals, cardVersions: (cardIds) => deps.query.cardVersions(cardIds) },
+    sessionId,
+    args.proposal,
+  );
+  const created: Array<{ item: number; title: string; candidateId: string }> = [];
+  const refused: Array<{ item: number; title: string; reason: string }> = [];
+  for (const outcome of outcomes) {
+    if ('gap' in outcome) {
+      refused.push({ item: outcome.number, title: outcome.title, reason: outcome.gap });
+      continue;
+    }
+    const candidate = await storeCandidate(deps, sessionId, spaceId, slugPath(outcome.title), outcome.card);
+    created.push({ item: outcome.number, title: outcome.title, candidateId: candidate.candidateId });
+  }
+  const lines = [
+    ...created.map((entry) => `created\titem ${entry.item}\t${entry.title}\t${entry.candidateId}`),
+    ...refused.map((entry) => `not created\titem ${entry.item}\t${entry.title}\t${entry.reason}`),
+    created.length
+      ? 'The created Candidates await review in Knowledge Center; nothing was written to a Knowledge space.'
+      : 'No Candidate was created.',
+  ];
+  return textResult(lines.join('\n'), { ok: created.length > 0, created, refused }, created.length === 0);
+}
+
 function createKnowledgeCandidateCreateTool(
   sessionId: string | null | undefined,
   deps: KnowledgeToolDependencies,
@@ -363,14 +447,38 @@ function createKnowledgeCandidateCreateTool(
     name: 'knowledge_candidate_create',
     label: 'Create Knowledge Candidate',
     description:
-      'Create a session Knowledge Candidate only after explicit user intent. Never persists verified or promoted cards.',
+      'Create session Knowledge Candidates for review in Knowledge Center, only after explicit user intent. Either pass proposal to turn items of a knowledge_proposal record into Candidates (main builds each card from the record and skips an item whose source or related card changed since the proposal), or state one card with title, type and body. Never persists verified or promoted cards.',
     parameters: {
       type: 'object',
-      required: ['title', 'type', 'body', 'explicitUserIntent'],
+      required: ['explicitUserIntent'],
       properties: {
+        proposal: {
+          type: 'object',
+          required: ['artifactId', 'expectedHash'],
+          description:
+            'The knowledge_proposal record from its session://investigation/records/<artifactId>.json#<hash> link.',
+          properties: {
+            artifactId: { type: 'string' },
+            expectedHash: { type: 'string', description: 'sha256:<64 hex> from the link' },
+            items: {
+              type: 'array',
+              items: { type: 'integer', minimum: 1 },
+              description: '1-based item numbers the user chose; omit for every item.',
+            },
+          },
+        },
         title: { type: 'string' },
-        type: { type: 'string', description: 'fact | constraint | pattern | procedure | case | model' },
+        type: { type: 'string', enum: [...KNOWLEDGE_CARD_TYPES] },
         body: { type: 'string' },
+        scope: { type: 'object', description: 'Scope axes such as api, platform, gpuVendor, engine; optional.' },
+        relations: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['kind', 'targetCardId'],
+            properties: { kind: { type: 'string' }, targetCardId: { type: 'string' } },
+          },
+        },
         relativePath: { type: 'string' },
         spaceId: { type: 'string' },
         explicitUserIntent: { type: 'boolean' },
@@ -391,29 +499,21 @@ function createKnowledgeCandidateCreateTool(
       if (args.explicitUserIntent !== true) {
         return errorResult('KNOWLEDGE_CANDIDATE_REQUIRES_INTENT: Session Candidate requires explicit user intent.');
       }
-      const title = asString(args.title);
-      const type = asString(args.type);
-      const body = asString(args.body);
-      if (!title || !type || !body) return errorResult('title, type, and body are required.');
-      if (!CARD_TYPE_SET.has(type)) return errorResult(`Unknown Knowledge card type: ${type}`);
-      const spaceId = asString(args.spaceId) || 'user';
-      const relativePath = asString(args.relativePath) || slugPath(title);
-      const card: KnowledgeCardRecord = {
-        cardId: `${spaceId}:${relativePath}`,
-        spaceId,
-        relativePath,
-        type: type as KnowledgeCardType,
-        lifecycle: 'draft',
-        title,
-        scope: (args.scope && typeof args.scope === 'object' ? args.scope : {}) as KnowledgeScope,
-        relations: Array.isArray(args.relations) ? (args.relations as KnowledgeRelation[]) : [],
-        body,
-      };
       try {
-        const created = await deps.candidates.createCandidate({
-          sessionId: resolvedSessionId,
-          card,
-          explicitUserIntent: true,
+        if (args.proposal !== undefined) {
+          const parsed = ProposalCandidateSchema.safeParse(args);
+          if (!parsed.success) return errorResult(`Invalid proposal request: ${z.prettifyError(parsed.error)}`);
+          return await createProposalCandidates(deps, resolvedSessionId, parsed.data);
+        }
+        const parsed = StatedCandidateSchema.safeParse(args);
+        if (!parsed.success) return errorResult(`Invalid Knowledge Candidate: ${z.prettifyError(parsed.error)}`);
+        const { title, type, body, scope, relations, relativePath, spaceId = 'user' } = parsed.data;
+        const created = await storeCandidate(deps, resolvedSessionId, spaceId, relativePath ?? slugPath(title), {
+          type,
+          title,
+          scope,
+          relations,
+          body,
         });
         if (created.card.lifecycle === 'verified' || created.card.lifecycle === 'promoted') {
           return errorResult('Knowledge Candidate must not persist as verified or promoted.', {

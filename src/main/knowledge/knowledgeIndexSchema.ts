@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { KNOWLEDGE_CARD_TYPES, KNOWLEDGE_LIFECYCLES } from '@shared/types/knowledge';
-import { KnowledgeRelationSchema, KnowledgeScopeSchema } from './knowledgeCardSchema';
+import { KnowledgeRelationSchema, KnowledgeScopeSchema } from '@shared/types/knowledgeScopeSchema';
 
 export const KnowledgeIndexEntrySchema = z
   .object({

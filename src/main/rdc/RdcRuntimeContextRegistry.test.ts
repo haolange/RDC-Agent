@@ -112,7 +112,7 @@ describe('RdcRuntimeContextRegistry delegated leases', () => {
         childSessionId: 'child',
         ownerTurnId: 'turn-1',
       }),
-    ).toThrow(new RegExp(RDC_LEASE_DELEGATE_DENIED));
+    ).toThrow(new RegExp(`${RDC_LEASE_DELEGATE_DENIED}.*open one in the Capture panel`));
     expect(getRdcContextLease('child')).toBeNull();
   });
 

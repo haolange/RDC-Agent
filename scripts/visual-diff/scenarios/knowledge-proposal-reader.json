@@ -1,0 +1,792 @@
+{
+ "id": "knowledge-proposal-reader",
+ "steps": [
+  {
+   "waitFor": "[data-testid=\"message-bubble-assistant\"] a.markdown-local-chip",
+   "waitMs": 600
+  },
+  {
+   "click": true,
+   "selector": "[data-testid=\"message-bubble-assistant\"] a.markdown-local-chip",
+   "waitMs": 800
+  },
+  {
+   "waitFor": "[data-testid=\"investigation-reader\"] .investigation-report",
+   "waitMs": 600
+  }
+ ],
+ "settleMs": 1200,
+ "responses": {
+  "settings:get": [
+   {
+    "ref": "e83b32c39310f8a0318aa854"
+   }
+  ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "8c294337ca479661cde583a6"
+   }
+  ],
+  "app:getMeta": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "version": "0.6.0-rc.12",
+     "productName": "rdc-agent",
+     "systemTheme": "light",
+     "previousInstance": null
+    }
+   }
+  ],
+  "runtimeLog:list": [
+   {
+    "ref": "8615d948caee1480f84488bd"
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-fafb9153b2cd-1796814450914",
+       "timestamp": 1796814450914,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-b4924a8ea8d4-1796814452793",
+       "timestamp": 1796814452793,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-ec8015e5f811-1796814452386.json#sha256:214e5f5a18654330c6a851",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-7f78da2f20c7-1796814452793",
+       "timestamp": 1796814452793,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "complete"
+       }
+      },
+      {
+       "id": "rlog-418fd542b4f2-1796814478504",
+       "timestamp": 1796814478504,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-b9b9ac089584-1796814480273",
+       "timestamp": 1796814480273,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "这次调查里有一条值得沉淀的检查方法，Researcher 已写成[知识提炼建议](session://investigation/records/invart-7c5e81bad2dd-1796814479440.json#sha256:aa1ff8f7a6ae1e34d9d7ce2fcebcd2484a7d0a6e9",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-2cc1ebe38a61-1796814480273",
+       "timestamp": 1796814480273,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "argsKey": "[{\"scope\":\"session\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-fafb9153b2cd-1796814450914",
+       "timestamp": 1796814450914,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-b4924a8ea8d4-1796814452793",
+       "timestamp": 1796814452793,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "改动后画面整体变亮，左侧暗部的蓝色明显加深。\n\n两张画面都有工具回执，结论只依据画面本身。\n\n[这一帧改动前后的画面](session://investigation/records/invart-ec8015e5f811-1796814452386.json#sha256:214e5f5a18654330c6a851",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-7f78da2f20c7-1796814452793",
+       "timestamp": 1796814452793,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "complete"
+       }
+      },
+      {
+       "id": "rlog-418fd542b4f2-1796814478504",
+       "timestamp": 1796814478504,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General",
+       "summary": "Status changed to thinking.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "thinking"
+       }
+      },
+      {
+       "id": "rlog-b9b9ac089584-1796814480273",
+       "timestamp": 1796814480273,
+       "scope": "session",
+       "namespace": "agent",
+       "severity": "info",
+       "title": "General profile turn",
+       "summary": "这次调查里有一条值得沉淀的检查方法，Researcher 已写成[知识提炼建议](session://investigation/records/invart-7c5e81bad2dd-1796814479440.json#sha256:aa1ff8f7a6ae1e34d9d7ce2fcebcd2484a7d0a6e9",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "providerId": "ollama",
+        "modelId": "qa-vision:12b"
+       }
+      },
+      {
+       "id": "rlog-2cc1ebe38a61-1796814480273",
+       "timestamp": 1796814480273,
+       "scope": "app",
+       "namespace": "agent",
+       "severity": "success",
+       "title": "General",
+       "summary": "Status changed to complete.",
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "agentId": "general",
+        "sessionId": "sess_ada762e98c1f",
+        "status": "complete"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "runtime:getPermissionState": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "mode": "default",
+     "revision": 1
+    }
+   }
+  ],
+  "device:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   },
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   }
+  ],
+  "settings:getEffectiveCatalog": [
+   {
+    "ref": "7a3ac0f2dc50f552d4d31ba6"
+   },
+   {
+    "ref": "7a3ac0f2dc50f552d4d31ba6"
+   }
+  ],
+  "project:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "projects": [
+      {
+       "projectId": "proj_8a338fb138c4",
+       "name": "visual-diff-project",
+       "rootPath": "/visual-diff/visual-diff-project",
+       "slug": "visual-diff-project",
+       "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
+       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
+       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+       "inputs": [],
+       "inputsUpdatedAt": 1796814503670,
+       "createdAt": 1796814422644,
+       "updatedAt": 1796814480284,
+       "lastSessionId": "sess_ada762e98c1f"
+      }
+     ]
+    }
+   }
+  ],
+  "project:select": [
+   {
+    "argsKey": "[\"proj_8a338fb138c4\"]",
+    "result": {
+     "project": {
+      "projectId": "proj_8a338fb138c4",
+      "name": "visual-diff-project",
+      "rootPath": "/visual-diff/visual-diff-project",
+      "slug": "visual-diff-project",
+      "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
+      "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
+      "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+      "inputs": [],
+      "inputsUpdatedAt": 1796814503670,
+      "createdAt": 1796814422644,
+      "updatedAt": 1796814480284,
+      "lastSessionId": "sess_ada762e98c1f"
+     },
+     "currentSession": {
+      "record": {
+       "sessionId": "sess_ada762e98c1f",
+       "projectId": "proj_8a338fb138c4",
+       "title": "qa:report 对比这一帧改动前后的画面。",
+       "goal": "qa:distill 把这次调查里可复用的知识提炼出来。",
+       "sessionPath": "/visual-diff/state/sessions/proj_8a338fb138c4/sess_ada762e98c1f",
+       "createdAt": 1796814450882,
+       "updatedAt": 1796814480284,
+       "lastRunId": "run_187fcbf053208f91",
+       "turnControls": {
+        "reasoningLevel": "off",
+        "maxContextMode": false,
+        "fastModel": false
+       },
+       "agentId": "general"
+      },
+      "revision": {
+       "epoch": "0309287f-1998-4135-a5bd-736a8251211e",
+       "n": 12
+      }
+     },
+     "currentRun": {
+      "runId": "run_187fcbf053208f91",
+      "turnId": "turn-8f348ebc-1bf9-46cf-bea8-1f7b93665c67",
+      "projectId": "proj_8a338fb138c4",
+      "sessionId": "sess_ada762e98c1f",
+      "caseId": "sess_ada762e98c1f",
+      "profileId": "general",
+      "goal": "qa:distill 把这次调查里可复用的知识提炼出来。",
+      "captures": [],
+      "startedAt": 1796814478488,
+      "finishedAt": 1796814480282,
+      "status": "completed",
+      "backend": "local",
+      "kind": "conversation"
+     }
+    }
+   }
+  ],
+  "session:list": [
+   {
+    "argsKey": "[\"proj_8a338fb138c4\"]",
+    "result": {
+     "sessions": [
+      {
+       "record": {
+        "sessionId": "sess_ada762e98c1f",
+        "projectId": "proj_8a338fb138c4",
+        "title": "qa:report 对比这一帧改动前后的画面。",
+        "goal": "qa:distill 把这次调查里可复用的知识提炼出来。",
+        "sessionPath": "/visual-diff/state/sessions/proj_8a338fb138c4/sess_ada762e98c1f",
+        "createdAt": 1796814450882,
+        "updatedAt": 1796814480284,
+        "lastRunId": "run_187fcbf053208f91",
+        "turnControls": {
+         "reasoningLevel": "off",
+         "maxContextMode": false,
+         "fastModel": false
+        },
+        "agentId": "general"
+       },
+       "revision": {
+        "epoch": "0309287f-1998-4135-a5bd-736a8251211e",
+        "n": 12
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "session:open": [
+   {
+    "ref": "365507d87778631181b1b610"
+   }
+  ],
+  "capture:getReplayState": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_8a338fb138c4\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "projectId": "proj_8a338fb138c4",
+     "sessionId": "sess_ada762e98c1f",
+     "generation": 0,
+     "revision": 5,
+     "operationId": null,
+     "phase": "closed",
+     "preparation": {
+      "targetDeviceId": null,
+      "phase": "idle",
+      "issue": null
+     },
+     "replayDeviceId": null,
+     "inputId": null,
+     "captureHash": null,
+     "contextId": null,
+     "requestedEventId": null,
+     "appliedEventId": null,
+     "imageEventId": null,
+     "events": [],
+     "targets": [],
+     "target": null,
+     "isFinalOutput": false,
+     "image": null,
+     "observation": null,
+     "devicePresentation": {
+      "status": "not_applicable",
+      "eventId": null,
+      "textureId": null,
+      "sequence": null,
+      "reason": null
+     },
+     "warning": null,
+     "interactionLock": null,
+     "error": null
+    }
+   }
+  ],
+  "workflow:getState": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "caseId": "sess_ada762e98c1f",
+     "runId": "run_187fcbf053208f91",
+     "sessionId": "sess_ada762e98c1f",
+     "blockers": [],
+     "reasoningSummaries": [],
+     "lastUpdated": "2026-12-09T11:08:26.308Z"
+    }
+   }
+  ],
+  "workflow:getRunUsage": [
+   {
+    "argsKey": "[{\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_187fcbf053208f91",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 89063,
+      "outputTokens": 320,
+      "totalTokens": 89383,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 18,
+      "occupiedTokens": 23413,
+      "breakdown": [
+       {
+        "id": "tools",
+        "tokens": 9965,
+        "count": 35
+       },
+       {
+        "id": "conversation",
+        "tokens": 6792,
+        "count": 2
+       },
+       {
+        "id": "skills",
+        "tokens": 2538,
+        "count": 33
+       },
+       {
+        "id": "runtime_context",
+        "tokens": 1624,
+        "count": 6
+       },
+       {
+        "id": "system_prompt",
+        "tokens": 1574,
+        "count": 6
+       },
+       {
+        "id": "subagents",
+        "tokens": 919,
+        "count": 1
+       },
+       {
+        "id": "deferred_tools",
+        "tokens": 3760,
+        "count": 20
+       },
+       {
+        "id": "free",
+        "tokens": 107659
+       }
+      ],
+      "snapshotAt": 1796814480269
+     },
+     "stale": false
+    }
+   },
+   {
+    "argsKey": "[{\"runId\":\"run_187fcbf053208f91\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "usage": {
+      "runId": "run_187fcbf053208f91",
+      "providerId": "ollama",
+      "modelId": "qa-vision:12b",
+      "inputTokens": 89063,
+      "outputTokens": 320,
+      "totalTokens": 89383,
+      "promptBudgetTokens": 131072,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "compactionThresholdTokens": 104857,
+      "usagePercent": 18,
+      "occupiedTokens": 23413,
+      "breakdown": [
+       {
+        "id": "tools",
+        "tokens": 9965,
+        "count": 35
+       },
+       {
+        "id": "conversation",
+        "tokens": 6792,
+        "count": 2
+       },
+       {
+        "id": "skills",
+        "tokens": 2538,
+        "count": 33
+       },
+       {
+        "id": "runtime_context",
+        "tokens": 1624,
+        "count": 6
+       },
+       {
+        "id": "system_prompt",
+        "tokens": 1574,
+        "count": 6
+       },
+       {
+        "id": "subagents",
+        "tokens": 919,
+        "count": 1
+       },
+       {
+        "id": "deferred_tools",
+        "tokens": 3760,
+        "count": 20
+       },
+       {
+        "id": "free",
+        "tokens": 107659
+       }
+      ],
+      "snapshotAt": 1796814480269
+     },
+     "stale": false
+    }
+   }
+  ],
+  "capture:getOpenedState": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_8a338fb138c4\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": null
+   }
+  ],
+  "context:get": [
+   {
+    "argsKey": "[{\"projectId\":\"proj_8a338fb138c4\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": null
+   }
+  ],
+  "trace:getProjection": [
+   {
+    "ref": "3d6315f507e6c59da3bc77e2"
+   }
+  ],
+  "project:inputs:list": [
+   {
+    "argsKey": "[\"proj_8a338fb138c4\"]",
+    "result": {
+     "inputs": []
+    }
+   }
+  ],
+  "investigation:read": [
+   {
+    "ref": "d29db04460ac70cd75647a7c"
+   },
+   {
+    "argsKey": "[{\"artifactId\":\"invart-7c5e81bad2dd-1796814479440\",\"expectedHash\":\"sha256:aa1ff8f7a6ae1e34d9d7ce2fcebcd2484a7d0a6e9da1cb4d01aabb47578ac307\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "ok": true,
+     "status": "ready",
+     "manifest": {
+      "artifactId": "invart-7c5e81bad2dd-1796814479440",
+      "mission": "analyzer",
+      "kind": "knowledge_proposal",
+      "status": "ready",
+      "title": "对照改动前后的两张读图",
+      "summary": "对照改动前后的两张读图",
+      "contentRef": "session://investigation/records/invart-7c5e81bad2dd-1796814479440.json",
+      "sourceRefs": [
+       {
+        "artifactId": "invart-e4113c75eceb-1796814452051",
+        "expectedHash": "sha256:682fd1cacd0e0a88a8a867fdebef7b1a1f9877befd54386f1311b8d7e1121d2d"
+       }
+      ],
+      "contentHash": "sha256:aa1ff8f7a6ae1e34d9d7ce2fcebcd2484a7d0a6e9da1cb4d01aabb47578ac307",
+      "recordType": "KnowledgeProposal",
+      "createdAt": "2026-12-09T11:07:59.447Z"
+     },
+     "record": {
+      "items": [
+       {
+        "action": "add",
+        "type": "pattern",
+        "title": "判断画面变化时先对照改动前后的两张读图",
+        "body": "怀疑某个改动让画面变亮或偏色时，先在同一视角读取改动前后的两张画面并逐区对照，确定变化的方向和区域，再决定要不要回放。",
+        "rationale": "这次调查只凭两张带回执的读图就确定了变化方向，没有用到回放。",
+        "scope": {
+         "pipelineStage": "Present",
+         "exclusions": {
+          "capture": [
+           "需要逐像素数值的对比"
+          ]
+         }
+        },
+        "verification": {
+         "level": "observed",
+         "note": "两张画面都有工具回执，变化方向由读图直接看到。"
+        },
+        "sourceRefs": [
+         {
+          "uri": "session://investigation/records/invart-e4113c75eceb-1796814452051.json",
+          "expectedHash": "sha256:682fd1cacd0e0a88a8a867fdebef7b1a1f9877befd54386f1311b8d7e1121d2d"
+         }
+        ],
+        "relatedCards": [],
+        "negative": {
+         "when": "只凭一张改动后的画面判断",
+         "whatFailed": "没有基线时无法判断变亮是改动造成的",
+         "why": "单张画面没有可比较的对象",
+         "evidence": "这次调查的结论只来自两张画面的对照",
+         "doNotRetryUnless": "有可信的基线数值"
+        }
+       }
+      ]
+     },
+     "contentHash": "sha256:aa1ff8f7a6ae1e34d9d7ce2fcebcd2484a7d0a6e9da1cb4d01aabb47578ac307"
+    }
+   }
+  ],
+  "investigation:readSurface": [
+   {
+    "argsKey": "[{\"link\":\"session://surfaces/9f6f2a4413fd2f40.json#sha256:9f6f2a4413fd2f40d0a08e3950f417c1d98a6db2b5e0130be06e74ee0647e300\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "ok": true,
+     "surface": {
+      "kind": "chat",
+      "root": "answer",
+      "nodes": {
+       "answer": {
+        "type": "stack",
+        "children": [
+         "words",
+         "next"
+        ]
+       },
+       "words": {
+        "type": "text",
+        "markdown": "这条检查方法可以收进知识库，先打开提炼建议看看适用范围和来源。",
+        "values": {}
+       },
+       "next": {
+        "type": "actions",
+        "items": [
+         {
+          "label": "创建知识候选",
+          "action": {
+           "type": "ask",
+           "prompt": "按 $knowledge-candidate 用[知识提炼建议](session://investigation/records/invart-7c5e81bad2dd-1796814479440.json#sha256:aa1ff8f7a6ae1e34d9d7ce2fcebcd2484a7d0a6e9da1cb4d01aabb47578ac307)创建知识候选。"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "argsKey": "[{\"link\":\"session://surfaces/9f6f2a4413fd2f40.json#sha256:9f6f2a4413fd2f40d0a08e3950f417c1d98a6db2b5e0130be06e74ee0647e300\",\"sessionId\":\"sess_ada762e98c1f\"}]",
+    "result": {
+     "ok": true,
+     "surface": {
+      "kind": "chat",
+      "root": "answer",
+      "nodes": {
+       "answer": {
+        "type": "stack",
+        "children": [
+         "words",
+         "next"
+        ]
+       },
+       "words": {
+        "type": "text",
+        "markdown": "这条检查方法可以收进知识库，先打开提炼建议看看适用范围和来源。",
+        "values": {}
+       },
+       "next": {
+        "type": "actions",
+        "items": [
+         {
+          "label": "创建知识候选",
+          "action": {
+           "type": "ask",
+           "prompt": "按 $knowledge-candidate 用[知识提炼建议](session://investigation/records/invart-7c5e81bad2dd-1796814479440.json#sha256:aa1ff8f7a6ae1e34d9d7ce2fcebcd2484a7d0a6e9da1cb4d01aabb47578ac307)创建知识候选。"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  ],
+  "conversation:resolveMedia": [
+   {
+    "ref": "2c200ea48e149e72ab6d239c"
+   },
+   {
+    "ref": "6fc9fd94aa4c0b39043fa685"
+   }
+  ]
+ }
+}

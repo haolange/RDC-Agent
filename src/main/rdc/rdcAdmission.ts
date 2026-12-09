@@ -55,7 +55,7 @@ function assessIntervention(
   const definitions = binding.definitions as readonly RdcOperationDefinition[];
   const definition = definitions.find((item) => item.name === input.operation);
   if (!definition || definition.evidence_kind !== 'intervention') return null;
-  const receipts = receiptsForReplay(host.receipts.list(context.sessionId), identity);
+  const receipts = receiptsForReplay(host.receipts, identity);
   const isolation = host.replayIsolation(
     {
       sessionId: context.sessionId,

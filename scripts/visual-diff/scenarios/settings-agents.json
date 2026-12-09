@@ -29,28 +29,54 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "c4dcce12b4067ce90568ef1a"
+    "ref": "ae9c647454d3040f98ba5455"
    },
    {
-    "ref": "c4dcce12b4067ce90568ef1a"
+    "ref": "ae9c647454d3040f98ba5455"
+   }
+  ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "8c294337ca479661cde583a6"
    }
   ],
   "app:getMeta": [
    {
+    "argsKey": "[]",
     "result": {
-     "version": "0.6.0-rc.8",
+     "version": "0.6.0-rc.12",
      "productName": "rdc-agent",
-     "systemTheme": "light"
+     "systemTheme": "light",
+     "previousInstance": null
     }
    }
   ],
   "runtimeLog:list": [
    {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
     "result": {
      "entries": [
       {
-       "id": "rlog-f5e57349819e-1795705251106",
-       "timestamp": 1795705251106,
+       "id": "rlog-4198ff135842-1796826640358",
+       "timestamp": 1796826640358,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "warning",
+       "title": "Main thread blocked",
+       "summary": "An unlabelled operation blocked the main thread for 4051.5 ms.",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "at": 1796826640357,
+        "stallMs": 4051.5,
+        "label": null,
+        "operationMs": null
+       }
+      },
+      {
+       "id": "rlog-a33f1ecf92ac-1796826640884",
+       "timestamp": 1796826640884,
        "scope": "app",
        "namespace": "system",
        "severity": "info",
@@ -64,8 +90,8 @@
        }
       },
       {
-       "id": "rlog-82b3451976fa-1795705251151",
-       "timestamp": 1795705251151,
+       "id": "rlog-b8adb91c1c01-1796826640922",
+       "timestamp": 1796826640922,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -77,8 +103,8 @@
        "raw": null
       },
       {
-       "id": "rlog-9e0608d98239-1795705251151",
-       "timestamp": 1795705251151,
+       "id": "rlog-3a1b0cf7e7d5-1796826640923",
+       "timestamp": 1796826640923,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -90,8 +116,8 @@
        "raw": null
       },
       {
-       "id": "rlog-8777c636aefc-1795705251165",
-       "timestamp": 1795705251165,
+       "id": "rlog-14752417bca8-1796826640937",
+       "timestamp": 1796826640937,
        "scope": "app",
        "namespace": "system",
        "severity": "success",
@@ -111,6 +137,7 @@
   ],
   "runtime:getPermissionState": [
    {
+    "argsKey": "[]",
     "result": {
      "mode": "default",
      "revision": 1
@@ -119,6 +146,7 @@
   ],
   "device:list": [
    {
+    "argsKey": "[]",
     "result": {
      "revision": 0,
      "devices": [
@@ -136,24 +164,37 @@
     }
    }
   ],
-  "settings:getProviderCatalog": [
-   {
-    "ref": "940d6477c7fd25814c9e78e0"
-   }
-  ],
   "project:list": [
    {
+    "argsKey": "[]",
     "result": {
      "projects": []
     }
    }
   ],
+  "app:getCrashFiles": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "count": 0,
+     "bytes": 0
+    }
+   }
+  ],
+  "app:getRequestSnapshotUsage": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "bytes": 0
+    }
+   }
+  ],
   "rdc-runtime:overview": [
    {
-    "ref": "fa3f30e8ba6a47bf34aa4e64"
+    "ref": "4553d3e6457447a6a88efe72"
    },
    {
-    "ref": "fa3f30e8ba6a47bf34aa4e64"
+    "ref": "4553d3e6457447a6a88efe72"
    }
   ]
  }

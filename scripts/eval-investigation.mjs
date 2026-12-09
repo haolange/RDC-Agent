@@ -300,15 +300,18 @@ function selfTest() {
     return false;
   }
   const observed = (claimId, evidenceIds) => ({ claimId, epistemic: 'observed', evidenceIds });
-  const conclusion = (sourceClaimId) => ({ reportContract: {}, claims: [{ compactProvenance: [{ sourceClaimId }] }] });
-  const cited = gradeEvidence([{ evidenceId: 'ev-1' }, observed('c-1', ['ev-1']), conclusion('c-1')]);
+  const conclusion = (sourceClaimId) => [
+    { claimId: `${sourceClaimId}-conclusion`, compactProvenance: [{ sourceClaimId }] },
+    { reportContract: {}, claimIds: [`${sourceClaimId}-conclusion`] },
+  ];
+  const cited = gradeEvidence([{ evidenceId: 'ev-1' }, observed('c-1', ['ev-1']), ...conclusion('c-1')]);
   const dangling = gradeEvidence(
     [
       {
         items: [{ evidenceId: 'ev-2', artifactRefs: [{ uri: 'session://tool-outputs/gone.json', expectedHash: 'x' }] }],
       },
       observed('c-2', ['ev-missing']),
-      conclusion('c-2'),
+      ...conclusion('c-2'),
     ],
     () => false,
   );

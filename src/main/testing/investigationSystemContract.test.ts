@@ -62,17 +62,21 @@ function readRepo(relative: string): string {
 describe('investigation system contract', () => {
   it('routes Knowledge retrieval, current-material analysis and independent review by responsibility', () => {
     const method = readRepo('resources/agent-runtime/skills/renderdoc-execution/SKILL.md');
-    expect(method).toContain('知识综合用 knowledge-scout');
+    expect(method).toContain('知识检索用 researcher');
+    expect(method).toContain('researcher 按 $knowledge-distillation 提炼');
+    expect(method).toContain('ask「创建知识候选」带上记录链接与 $knowledge-candidate');
     expect(method).toContain('独立审查用 verifier');
-    expect(method).toContain('单次 lookup、必要抽查及低成本操作由 General 直接完成');
+    expect(method).toContain('这三项生命周期动作之外，General 不直接查询或操作回放');
+    expect(method).toContain('交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true`');
     expect(method).toContain('由绑定的 Verifier Task 独立核验');
-    expect(readRepo('resources/agent-runtime/agents/knowledge-scout.agent.md')).toContain('  - knowledge-scout');
+    expect(readRepo('resources/agent-runtime/agents/researcher.agent.md')).toContain('  - knowledge-retrieval');
     expect(readRepo('resources/agent-runtime/agents/shader-analyst.agent.md')).toContain('  - shader-ir-analysis');
     expect(readRepo('resources/agent-runtime/agents/verifier.agent.md')).toContain('  - skeptic-review');
   });
 
   it('keeps execution quotas with the Harness and plan phase figures as adjustable estimates', () => {
     const method = readRepo('resources/agent-runtime/skills/investigation-planning/SKILL.md');
+    expect(method).toContain('已打开 capture 时，提交计划前合并委派 executor 做首批只读观察');
     expect(method).toContain('额度权威在 Harness');
     expect(method).toMatch(/task_get\.budgetSnapshot/);
     expect(method).toContain('用户明确规定的限制');
@@ -106,6 +110,7 @@ describe('investigation system contract', () => {
       'checkpoint',
       'report',
       'visual_report',
+      'knowledge_proposal',
     ]);
     const { service } = createInvestigationHarness();
     const written = writeDraft(service, 'world_state', baselineWorld());
@@ -1169,9 +1174,9 @@ describe('investigation system contract', () => {
 
   it('investigation.contract.mission.completion', () => {
     expect.hasAssertions();
-    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(23);
+    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(25);
     expect(GENERAL_SKILL_IDS).toHaveLength(10);
-    expect(CANONICAL_SKILL_IDS).toHaveLength(33);
+    expect(CANONICAL_SKILL_IDS).toHaveLength(35);
     const runner = readRepo('src/main/agent-runtime/orchestration/AgentTurnRunner.ts');
     const conversation = readRepo('src/main/conversation/ConversationTurnRunner.ts');
     expect(runner).toMatch(/validateCompletion/);

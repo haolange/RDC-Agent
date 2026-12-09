@@ -166,6 +166,13 @@
   min-width: 0;
 }
 
+.surface-action-note {
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+}
+
 .presentation-table td.is-unchanged {
   color: var(--token-text-secondary);
 }

@@ -9,10 +9,10 @@ import {
 import { secretStorageService } from '../settings/settings-core/SecretStorageService';
 import { rdcDigest } from './RdcOperationCatalog';
 import { RdcProcessIdentitySchema } from './RdcProcessIdentity';
+import { replayIncarnation, type RdcLeaseIdentity } from './RdcTurnBindings';
 import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { RdcValidatedEvidence } from './RdcValidatedEvidence';
 import type { RdcProcessIdentity } from './RdcProcessIdentity';
-import type { RdcLeaseIdentity } from './RdcTurnBindings';
 
 export interface RdcExecutionReceipt {
   sessionId: string;
@@ -181,14 +181,20 @@ export class RdcExecutionReceipts {
 }
 export const rdcExecutionReceipts = new RdcExecutionReceipts();
 
-/** Only changes made on this incarnation of the replay can affect its next experiment. */
-export function receiptsForReplay(receipts: readonly RdcExecutionReceipt[], identity: RdcLeaseIdentity) {
-  return receipts.filter(
-    (receipt) =>
-      receipt.contextId === identity.contextId &&
-      receipt.leaseVersion === identity.version &&
-      receipt.replaySessionId === identity.runtimeContext?.replaySessionId,
-  );
+/**
+ * Only changes made on this incarnation of the replay can affect its next experiment. A delegated lease reads the
+ * receipts of the replay it borrowed, so the root and its child see the same signed changes.
+ */
+export function receiptsForReplay(store: Pick<RdcExecutionReceipts, 'list'>, identity: RdcLeaseIdentity) {
+  const incarnation = replayIncarnation(identity);
+  return store
+    .list(incarnation.sessionId)
+    .filter(
+      (receipt) =>
+        receipt.contextId === identity.contextId &&
+        receipt.leaseVersion === incarnation.version &&
+        receipt.replaySessionId === identity.runtimeContext?.replaySessionId,
+    );
 }
 
 /** A signed change is outstanding until its own experiment reverts the same native replacement on this replay. */

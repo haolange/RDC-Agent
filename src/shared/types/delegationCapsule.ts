@@ -56,7 +56,20 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
         maxSubagents: { type: 'integer', minimum: 0 },
       },
     },
-    domainExtensions: { type: 'object', description: 'Domain capability requests; no authorization is granted.' },
+    domainExtensions: {
+      type: 'object',
+      description:
+        'Domain capability requests; no authorization is granted. The only one is a delegated RDC lease for a child that works on the live replay: exactly {"rdc":{"requiresLease":true}}.',
+      properties: {
+        rdc: {
+          type: 'object',
+          properties: { requiresLease: { type: 'boolean', enum: [true] } },
+          required: ['requiresLease'],
+          additionalProperties: false,
+        },
+      },
+      additionalProperties: false,
+    },
     profile: {
       ...stringSchema,
       description:
