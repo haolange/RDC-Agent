@@ -5,34 +5,28 @@ description: Write Analyzer Architecture Model versions on existing rdc.investig
 
 # Analyzer Architecture Method
 
-Use this skill during Analyzer execution. Do not invent a new kind, Profile, or TaskStore. Write only `rdc.investigation` Session Artifacts.
+Use this skill during Analyzer execution. The Architecture Model is written as `rdc.investigation` Session Artifacts.
 
 ## Three layers
 
-`claimKind` must stay on its explanation layer. Crossing fails at write time (`ANALYZER-LAYER`).
+Each Claim stays on the layer its evidence supports. This table is the layer definition the other analysis skills refer to.
 
-| Layer | Content | Allowed `claimKind` | Epistemic / verification |
+| Layer | Content | `claimKind` | Epistemic / verification |
 | --- | --- | --- | --- |
 | Observed | Capture draws / dispatches / copies / barriers / presents | `observed_fact` | `observed` / `observed` |
 | Reconstructed | Event / Resource / Pass structure derived from the capture | `derived_structure` | `derived` / `reconstructed` |
-| Authoring | Engine / Material / RenderGraph hypothesis | `semantic_inference` or `hypothesis` | `inferred` or `unknown`; never `observed` |
-
-Do not write engine semantics as `observed_fact`. Do not write an inferred label as `derived_structure`. Do not upgrade Authoring to Observed.
+| Authoring | Engine / Material / RenderGraph hypothesis | `semantic_inference` or `hypothesis` | `inferred` or `unknown` |
 
 ## Incremental Architecture Model
 
 Shape: one `ClaimSet` (`kind: claim_set`) titled Architecture Model.
 
 1. Collect Observed facts with `$capture-facts`, versions with `$resource-versioning`, pass topology with `$pass-graph-analysis`, shader fingerprints / blocks with `$shader-ir-analysis`, and traces with `$cross-capture-alignment`.
-2. Write the needed model as a `claim_set` whose items stay on their source layers. Include the observations and reconstructions needed by the approved question and an explicit Unknown Frontier where applicable; do not invent an Authoring hypothesis merely to fill a layer.
-3. Version by `supersedes` on the previous Architecture Model artifact. Do not silent-overwrite. Preserve a continuing claim's logical `claimId` across artifact versions; use a new ID only for a genuinely new claim. Before retiring an ID, inspect dependent evidence and use sources that remain valid through the replacement. The new version is a comparison Artifact: name what changed, what stayed, and what remains unknown.
+2. Include the observations and reconstructions the approved question needs, plus an explicit Unknown Frontier where applicable. Write an Authoring hypothesis when evidence suggests one, not to fill a layer.
+3. Version by `supersedes` on the previous Architecture Model. Keep a continuing claim's logical `claimId` across versions and use a new ID only for a genuinely new claim; before retiring an ID, check the evidence that depends on it. Each version names what changed, what stayed, and what remains unknown.
 4. Mark `ready` only with provenance (`$artifact-provenance`).
 
-Before treating the approved analysis as complete, compare its requested coverage with the actual observations and unresolved relationships. If a major relationship within that goal is still unknown and an available, authorized query can distinguish its plausible connections, perform that check or record the concrete reason it cannot run. When a relevant result is already available but its needed pages or tail have not been read, follow its actual continuation or search the relevant portion; unread material alone is not a blocker. An Unknown Frontier describes what remains uncertain; it does not by itself establish that required coverage is complete. This does not require tracing every minor resource or inventing unavailable engine semantics.
-
-## Bounds
-
-Do not write these fields into Tasks, Profiles, or Messages.
+Before delivering, compare the requested coverage with the actual observations. A major relationship within the approved goal that an available, authorized query can still distinguish is checked, or the reason it cannot run is recorded. Pages or tails of an existing result that were not read are followed or searched, not reported as blockers. The Unknown Frontier records what remains uncertain; it does not show that coverage is complete. Minor resources and unavailable engine semantics need no tracing. Stop at `$renderdoc-execution` 「够了」.
 
 ## 多 capture：由应用管理身份
 
