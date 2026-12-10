@@ -2,7 +2,7 @@
 
 # Analyzer RDC 工具参考
 
-Current catalog fingerprint: `c04b972c4a957255e62d994190c1b6ef555461906f6c29c43389d44a81d4a2d0`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
+Current catalog fingerprint: `36fa80fba4307e3b8bcbb6c654db789caf223931517f1ba4913638d66b0abdf6`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
 
 所有 `shell.rdc` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$rdc-tool-shell`。
 
@@ -452,13 +452,13 @@ Current catalog fingerprint: `c04b972c4a957255e62d994190c1b6ef555461906f6c29c433
 |---|---:|---|
 | `session_id` | 是 | string; session_id (str) |
 | `resource_id` | 是 | string; resource_id (str) |
-| `max_events` | 否 | integer; max_events (int, 可选, 默认 20000) |
+| `max_events` | 否 | integer; min=1; max_events (int, 可选, 默认 20000) |
 
-**结果解释：** Usage includes native usage_name, nullable is_read/is_write, binding_only_observable=false, event identity and color/depth attachments. These are recorded usages, not per-pixel access proof.; ok (bool); data (dict): {usage}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
+**结果解释：** Usage includes native usage_name, nullable is_read/is_write, binding_only_observable=false, event identity and color/depth attachments. These are recorded usages, not per-pixel access proof. total counts every recorded usage and truncated marks a list cut at max_events. RenderDoc records usage only for textures and buffers: any other resource (shader, pipeline object) returns usage_tracking {status: not_applicable, reason} with an empty list, which says nothing about use; otherwise usage_tracking.status is available.; ok (bool); data (dict): {usage, total, truncated, usage_tracking}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
 
 **前置条件：** This tool operates on a live replay session.
 
-**影响：** `replay_position`。
+**影响：** `none`。
 
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
@@ -1219,19 +1219,22 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 {"rdc":{"operation":"rd.diag.scan_common_issues","args":{}}}
 ```
 
-## `rd.macro.find_state_change_point`
+## `rd.macro.scan_pipeline_state`
 
-在 event 区间内搜索“某个状态何时从 A 变为 B”（通过 pipeline diff 快速二分/线性扫描）。
+在 event 区间内逐事件读取 pipeline 状态路径，返回满足 where 条件的事件及所选路径的值；可按 ActionFlags 过滤事件，按 limit 截断并给出续扫起点。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
 | `session_id` | 是 | string; session_id (str) |
 | `event_range` | 是 | object |
-| `state_path` | 是 | string; Dot-separated path into rd.pipeline.get_state pipeline_state, including numeric array indices. |
-| `target_value` | 是 | target_value (any): 期望值 |
+| `select` | 是 | array; State paths read at each matching event: field(.field\|[index]\|[key=value])* rooted at a rd.pipeline.get_state pipeline_state field. |
+| `where` | 否 | array; Conditions that must all hold; a path missing at an event fails the condition. |
+| `flags_include` | 否 | array; RenderDoc ActionFlags member names an event must all carry |
+| `flags_exclude` | 否 | array; RenderDoc ActionFlags member names an event must carry none of |
+| `limit` | 否 | integer; min=1 |
 | `max_events` | 否 | integer; min=1 |
 
-**结果解释：** data: {found_event_id: integer\|null, examined_events: integer, complete: boolean, range_exhausted: boolean, budget_exhausted: boolean}. Visits real event IDs only; cancellation interrupts between events.
+**结果解释：** data: {matches: [{event_id, values: {path: value}, missing: [path]}], examined_events: integer, unresolved_paths: {path: 该路径在已检查事件上不存在的次数}, complete: boolean, truncated: boolean, budget_exhausted: boolean, next_start_event_id: integer\|null}. 路径在某事件上不存在时该事件不匹配、不报错；[key=value] 取第一个该键等于该值的元素。truncated 或 budget_exhausted 时以 next_start_event_id 作为新的 start_event_id 续扫。只访问真实事件；取消在事件之间生效。
 
 **前置条件：** This tool operates on a live replay session.
 
@@ -1243,7 +1246,7 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **`shell.rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.macro.find_state_change_point","args":{"event_range":{"start_event_id":1,"end_event_id":1},"state_path":"intermediate/evidence.bin","target_value":null}}}
+{"rdc":{"operation":"rd.macro.scan_pipeline_state","args":{"event_range":{"start_event_id":1,"end_event_id":1},"select":["shaders[stage=ps].resource_id"]}}}
 ```
 
 ## `rd.export.screenshot`
