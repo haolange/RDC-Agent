@@ -1,4 +1,4 @@
-import { handoffLabelTranslationsSchema } from '@shared/utils/handoffLabels';
+import { handoffLabelTranslationsSchema, handoffPromptTranslationsSchema } from '@shared/utils/handoffLabels';
 import type { AgentHandoffDefinition, AgentManifestDefinition } from '@shared/types/agentManifest';
 
 export type AgentHandoffIssueCode =
@@ -12,7 +12,7 @@ export type AgentHandoffIssueCode =
 
 export interface AgentHandoffIssue {
   index: number;
-  field: 'label' | 'agent' | 'prompt' | 'labelTranslations';
+  field: 'label' | 'agent' | 'prompt' | 'labelTranslations' | 'promptTranslations';
   code: AgentHandoffIssueCode;
 }
 
@@ -39,6 +39,7 @@ export function persistAgentHandoff(handoff: AgentHandoffDefinition): AgentHando
     prompt: handoff.prompt,
   };
   if (handoff.labelTranslations) next.labelTranslations = { ...handoff.labelTranslations };
+  if (handoff.promptTranslations) next.promptTranslations = { ...handoff.promptTranslations };
   if (handoff.send === true) next.send = true;
   if (handoff.surface && handoff.surface !== 'turn-end') next.surface = handoff.surface;
   const requiredSkillIds = (handoff.requiredSkillIds ?? []).map((id) => id.trim()).filter(Boolean);
@@ -81,6 +82,12 @@ export function validateAgentHandoffs(
       else if (!target.enabled) issues.push({ index, field: 'agent', code: 'target-disabled' });
     }
     if (!handoff.prompt.trim()) issues.push({ index, field: 'prompt', code: 'prompt-required' });
+    if (
+      handoff.promptTranslations !== undefined &&
+      !handoffPromptTranslationsSchema.safeParse(handoff.promptTranslations).success
+    ) {
+      issues.push({ index, field: 'promptTranslations', code: 'translations-invalid' });
+    }
   });
   return issues;
 }

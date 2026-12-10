@@ -8,6 +8,7 @@ import { assertSessionModelAndControls } from './sessionModelGate';
 import {
   assertDeclaredHandoffForPlan,
   declaredExecutionOffer,
+  declaredHandoffPrompt,
   declaredHandoffSuggestion,
 } from './applyDeclaredHandoff';
 import type { PlanArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
@@ -107,7 +108,7 @@ export async function runPlanApprovalTransaction(
     agentId: input.sourceAgentId,
     sessionId,
     projectRoot: projectRoot ?? undefined,
-    payload: { toAgentId: declared.agent, prompt: declared.prompt, label: declared.label },
+    payload: { toAgentId: declared.agent, prompt: declaredHandoffPrompt(declared), label: declared.label },
   };
   if (!(await dispatchRuntimeHooks('agent.before-handoff', hookContext))) {
     throw new AppError('HOOK_DENIED', 'agent.before-handoff');
@@ -182,6 +183,6 @@ export async function runPlanApprovalTransaction(
     frozen: { uri: staged.uri, hash: staged.hash },
     planState,
     session: committed,
-    handoff: declaredHandoffSuggestion(declared),
+    handoff: declaredHandoffSuggestion(declared, offer.prompt),
   };
 }

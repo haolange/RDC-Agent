@@ -10,6 +10,7 @@ const disk = vi.hoisted(() => ({
   hooks: vi.fn(async (_event: string) => true),
   model: vi.fn(async () => undefined),
   profiles: vi.fn(),
+  language: 'zh-CN' as 'zh-CN' | 'en',
 }));
 vi.mock('../../sessions/store/sessionStores', async () => {
   const { sessionRevisions } = await import('../../sessions/store/SessionRevisionRegistry');
@@ -35,6 +36,9 @@ vi.mock('../../sessions/store/sessionStores', async () => {
     },
   };
 });
+vi.mock('../../settings/settings-core/SettingsService', () => ({
+  settingsService: { snapshot: () => ({ user: { appearance: { language: disk.language } } }) },
+}));
 vi.mock('../../hooks/runtimeHookDispatch', () => ({ dispatchRuntimeHooks: disk.hooks }));
 vi.mock('./sessionModelGate', () => ({ assertSessionModelAndControls: disk.model }));
 vi.mock('../../settings/agent-manifests/effectiveAgentSnapshot', () => ({
@@ -161,6 +165,7 @@ beforeEach(() => {
   disk.state = structuredClone(awaiting);
   disk.frozen.clear();
   disk.failOfferWrite = false;
+  disk.language = 'zh-CN';
   disk.hooks.mockResolvedValue(true);
   disk.model.mockResolvedValue(undefined);
   disk.profiles.mockImplementation((agentId: string) =>
@@ -248,3 +253,31 @@ it('does not commit an approval whose review was cancelled while the hooks ran',
   });
   expectNothingCommitted();
 });
+
+it.each([
+  ['zh-CN', '按已冻结的计划执行。'],
+  ['en', 'Execute the frozen plan, in English.'],
+] as const)(
+  'freezes the handoff message in the %s interface language into the offer it sends',
+  async (language, expected) => {
+    disk.language = language;
+    disk.profiles.mockImplementation((agentId: string) =>
+      agentId === 'debugger'
+        ? {
+            id: 'debugger',
+            handoffs: [
+              {
+                ...declared,
+                promptTranslations: { 'zh-CN': '按已冻结的计划执行。', en: 'Execute the frozen plan, in English.' },
+              },
+            ],
+          }
+        : { id: agentId, skills: [] },
+    );
+
+    const result = await runPlanApprovalTransaction(input(), deps());
+
+    expect(disk.offer?.prompt).toBe(expected);
+    expect(result.handoff.prompt).toBe(expected);
+  },
+);

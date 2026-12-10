@@ -513,7 +513,7 @@ Tasks 标题采用 text-sm / normal / leading-normal，固定单行，剩余宽�
 - 按钮置灰可能来自模型不支持、档位固定或权限未确认，界面不得绕过这些能力限制。
 - 仅调参数不创建模型覆盖，批准前将当前继承模型与全部参数一并保存，确保交接后实际请求一致。
 - 相同模型的刷新、审批修订及 Agent 切换保留参数；加载中保留原选择，读取失败提供明确原因和重试，明确不可用阻止批准。
-- 内置 Mission 的执行声明使用 label: Implement Plan 与 labelTranslations.zh-CN: 执行计划；审批区及建议行通用读取冻结声明，不按 General 或其它 Agent 身份替换名称。
+- 内置 Mission 的执行声明使用 label: Implement Plan 与 labelTranslations.zh-CN: 执行计划，发出的消息同样随界面语言（`promptTranslations`）；审批区及建议行通用读取冻结声明，不按 General 或其它 Agent 身份替换名称。
 - 自定义动作同样可以声明中英文译文；未提供当前语言时显示基础名称。
 - Settings 编辑默认名称与可选中英文名称，保存时保留全部声明字段。
 - 译文不改变交接身份或授权，语言切换不重写历史和模型输出。

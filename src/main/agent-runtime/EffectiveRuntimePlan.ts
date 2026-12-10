@@ -6,7 +6,11 @@ import { filterToolsWithinCeiling } from '@shared/constants/toolAccess';
 import { agentAccessCeiling, agentCompletionContract, type AgentCompletionContract } from '@shared/types/agentManifest';
 import { freezeDelegationCapsule } from './orchestration/delegationCapsule';
 import { compileEffectivePolicy } from './permissions/PolicyCompiler';
-import type { AgentManifestDefinition, ManifestTextTranslations } from '@shared/types/agentManifest';
+import type {
+  AgentHandoffDefinition,
+  AgentManifestDefinition,
+  ManifestTextTranslations,
+} from '@shared/types/agentManifest';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
 import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { CompiledPolicy } from './permissions/PolicyCompiler';
@@ -22,6 +26,7 @@ export interface FrozenHandoffDefinition {
   label: string;
   labelTranslations?: ManifestTextTranslations;
   prompt: string;
+  promptTranslations?: ManifestTextTranslations;
   send?: boolean;
   surface?: 'turn-end' | 'plan-gate' | 'hidden';
   requiredSkillIds?: readonly string[];
@@ -211,6 +216,24 @@ function freezeCompletionObligation(
   };
 }
 
+function freezeHandoff(handoff: AgentHandoffDefinition): FrozenHandoffDefinition {
+  return Object.freeze({
+    agent: handoff.agent,
+    label: handoff.label,
+    ...(handoff.labelTranslations ? { labelTranslations: Object.freeze({ ...handoff.labelTranslations }) } : {}),
+    prompt: handoff.prompt,
+    ...(handoff.promptTranslations ? { promptTranslations: Object.freeze({ ...handoff.promptTranslations }) } : {}),
+    ...(handoff.send !== undefined ? { send: handoff.send } : {}),
+    ...(handoff.surface !== undefined ? { surface: handoff.surface } : {}),
+    ...(handoff.requiredSkillIds && handoff.requiredSkillIds.length > 0
+      ? { requiredSkillIds: Object.freeze([...handoff.requiredSkillIds]) }
+      : {}),
+    ...(handoff.requiredToolIds && handoff.requiredToolIds.length > 0
+      ? { requiredToolIds: Object.freeze([...handoff.requiredToolIds]) }
+      : {}),
+  });
+}
+
 function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): EffectiveRuntimePlan {
   const policy = input.policy ?? compileEffectivePolicy(input.projectRootPath);
   const permissionConstraints: Omit<AgentPermissionSettings, 'mode'> = {
@@ -223,24 +246,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
   const profileSkills = freezeStringList(input.profile?.skills ?? []);
   const profileMaxTurns =
     typeof input.profile?.maxTurns === 'number' && input.profile.maxTurns > 0 ? input.profile.maxTurns : null;
-  const profileHandoffs = Object.freeze(
-    (input.profile?.handoffs ?? []).map((handoff) =>
-      Object.freeze({
-        agent: handoff.agent,
-        label: handoff.label,
-        ...(handoff.labelTranslations ? { labelTranslations: Object.freeze({ ...handoff.labelTranslations }) } : {}),
-        prompt: handoff.prompt,
-        ...(handoff.send !== undefined ? { send: handoff.send } : {}),
-        ...(handoff.surface !== undefined ? { surface: handoff.surface } : {}),
-        ...(handoff.requiredSkillIds && handoff.requiredSkillIds.length > 0
-          ? { requiredSkillIds: Object.freeze([...handoff.requiredSkillIds]) }
-          : {}),
-        ...(handoff.requiredToolIds && handoff.requiredToolIds.length > 0
-          ? { requiredToolIds: Object.freeze([...handoff.requiredToolIds]) }
-          : {}),
-      }),
-    ),
-  );
+  const profileHandoffs = Object.freeze((input.profile?.handoffs ?? []).map(freezeHandoff));
   const enabledProfileIds = freezeStringList(input.enabledProfileIds);
   const declaredDelegates = input.profileDelegates ?? input.profile?.agents ?? [];
   const delegable = input.delegableProfileIds ? new Set(input.delegableProfileIds) : null;

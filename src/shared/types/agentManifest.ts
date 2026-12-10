@@ -39,6 +39,8 @@ export interface AgentHandoffDefinition {
   labelTranslations?: ManifestTextTranslations;
   agent: string;
   prompt: string;
+  /** The message in each interface language; omitted languages send `prompt`. */
+  promptTranslations?: ManifestTextTranslations;
   send?: boolean;
   /** Omitted means `turn-end`. */
   surface?: HandoffSurface;

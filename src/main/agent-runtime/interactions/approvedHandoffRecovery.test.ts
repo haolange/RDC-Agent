@@ -15,6 +15,14 @@ const f = vi.hoisted(() => ({
     send: true,
     requiredSkillIds: ['method'],
     requiredToolIds: ['read'],
+  } as {
+    agent: string;
+    label: string;
+    prompt: string;
+    promptTranslations?: Record<string, string>;
+    send: boolean;
+    requiredSkillIds: string[];
+    requiredToolIds: string[];
   },
 }));
 vi.mock('../../sessions/store/sessionStores', () => ({
@@ -137,3 +145,12 @@ it.each(['state', 'hash', 'target', 'owner', 'branch', 'method', 'request'] as c
     expect(resolveApprovedHandoff('s', state)).toBeNull();
   },
 );
+
+it('keeps the message an offer froze in one interface language after the language changes', () => {
+  f.declaration.promptTranslations = { 'zh-CN': '执行计划。' };
+  f.offer!.prompt = '执行计划。';
+  expect(resolveApprovedHandoff('s', approval)).toMatchObject({ prompt: '执行计划。' });
+
+  f.offer!.prompt = 'A message the declaration never sends.';
+  expect(resolveApprovedHandoff('s', approval)).toBeNull();
+});

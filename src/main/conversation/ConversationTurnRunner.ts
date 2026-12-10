@@ -1,8 +1,10 @@
 import { ROOT_BRANCH_ID } from '@shared/types/conversationBranch';
 import { buildMessageUpdateEvent, type MessageUpdateType } from '@shared/conversation/messageUpdateEvent';
 import { nowMs } from '@shared/utils/id';
+import { resolveHandoffPrompt } from '@shared/utils/handoffLabels';
 import { AppError } from '@shared/errors/appError';
 import { investigationRecordLink } from '@shared/types/renderdocInvestigation';
+import { settingsService } from '../settings/settings-core/SettingsService';
 import { isHandoffOfferedAtTurnEnd } from '../agent-runtime/interactions/handoffSurface';
 import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
 import { agentUserInputRequestService } from '../agent-runtime/interactions/AgentUserInputRequestService';
@@ -446,7 +448,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
         label: handoff.label.trim(),
         ...(handoff.labelTranslations ? { labelTranslations: { ...handoff.labelTranslations } } : {}),
         agent: handoff.agent.trim(),
-        prompt: handoff.prompt,
+        prompt: resolveHandoffPrompt(handoff, settingsService.snapshot().user.appearance.language),
         send: handoff.send === true,
       }));
   }
