@@ -579,7 +579,7 @@ describe('ProviderAccountAuthService Grok sign-in', () => {
     );
   });
 
-  it('passes the live Copilot list through while retired models leave the compiled catalog', async () => {
+  it('keeps only the manifest models the live Copilot list confirms, under their manifest labels', async () => {
     const service = new ProviderAccountAuthService();
     mocks.provider = {
       id: 'github-copilot',
@@ -601,10 +601,13 @@ describe('ProviderAccountAuthService Grok sign-in', () => {
 
     const discovery = await service.loadEffectiveCatalog('github-copilot');
 
-    expect(discovery.models.map((model) => model.id)).toContain('claude-opus-4.8');
-    const catalogIds = getProviderModelDefinitions('github-copilot').map((entry) => entry.modelId);
-    expect(catalogIds).not.toContain('claude-opus-4.8');
-    expect(catalogIds).not.toContain('claude-opus-4.8-fast');
+    const definitions = getProviderModelDefinitions('github-copilot');
+    expect(discovery.models.map((model) => [model.id, model.label])).toEqual(
+      ['gpt-6.2-sol', 'gpt-6-luna', 'claude-opus-5.5', 'claude-sonnet-5'].map((id) => [
+        id,
+        definitions.find((entry) => entry.modelId === id)?.label,
+      ]),
+    );
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.githubcopilot.com/models',
       expect.objectContaining({

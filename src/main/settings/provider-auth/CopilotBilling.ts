@@ -1,8 +1,13 @@
-import { extractDiscoveredModelIdentity, isAdmittedDiscoveredModel } from '../provider-catalog/DiscoveryAdmission';
+import {
+  extractDiscoveredModelIdentity,
+  isAdmittedDiscoveredModel,
+  normalizeDiscoveredModelMatchKey,
+} from '../provider-catalog/DiscoveryAdmission';
 import { parseOpenAiReasoningControl } from '../provider-catalog/LiveProviderCatalogParsers';
 import type { NamedReasoningLevel, ReasoningControl } from '@shared/types/modelCapability';
 import type { ContextTier, EntitlementState, ModelRouteOption } from '@shared/types/providerCapability';
 import type { LlmProviderModel } from '@shared/types/settings';
+import type { ModelManifest } from '@shared/provider-catalog/modelManifestSchema';
 import type { CatalogModelContribution } from '../provider-catalog/effectiveCatalogTypes';
 
 export interface CopilotModelCapabilityMetadata {
@@ -14,6 +19,9 @@ export interface CopilotModelCapabilityMetadata {
   tokenPrices: Record<string, unknown>;
   entitlement?: EntitlementState;
 }
+
+/** A model the Copilot manifest lists; the account catalog only overlays facts onto these. */
+export type CopilotCatalogMember = Pick<ModelManifest, 'modelId' | 'aliases' | 'label'>;
 
 export interface CopilotCatalogParseResult {
   models: LlmProviderModel[];
@@ -226,8 +234,23 @@ function copilotModelReasoning(
   return parseCopilotReasoningControl(efforts, entry.default_reasoning_effort, preferredProtocol);
 }
 
+function findCatalogMember(
+  members: readonly CopilotCatalogMember[],
+  identity: { id: string; aliases: readonly string[] },
+): CopilotCatalogMember | undefined {
+  const keys = new Set([identity.id, ...identity.aliases].map(normalizeDiscoveredModelMatchKey).filter(Boolean));
+  return members.find((member) =>
+    [member.modelId, ...member.aliases].some((key) => keys.has(normalizeDiscoveredModelMatchKey(key))),
+  );
+}
+
+/**
+ * The account `/models` list decides which manifest models this account can use and overlays their routes, controls
+ * and capabilities. Membership and labels stay manifest facts: a row the manifest does not list is dropped.
+ */
 export function parseCopilotModelCatalog(
   payload: unknown,
+  members: readonly CopilotCatalogMember[],
   apiBaseUrl = 'https://api.githubcopilot.com',
 ): CopilotCatalogParseResult {
   const collection = Array.isArray(record(payload).data) ? (record(payload).data as unknown[]) : [];
@@ -239,7 +262,7 @@ export function parseCopilotModelCatalog(
     const entry = record(item);
     const discoveredId = typeof entry.id === 'string' ? entry.id.trim() : '';
     const identity = extractDiscoveredModelIdentity(entry);
-    const id = identity.id;
+    const member = identity.id ? findCatalogMember(members, identity) : undefined;
     const capabilities = record(entry.capabilities);
     const capabilityType = typeof capabilities.type === 'string' ? capabilities.type.toLowerCase() : '';
     const supportedEndpoints = Array.isArray(entry.supported_endpoints)
@@ -251,15 +274,15 @@ export function parseCopilotModelCatalog(
     );
     if (
       !discoveredId ||
-      !id ||
-      seen.has(id) ||
+      !member ||
+      seen.has(member.modelId) ||
       (capabilityType && capabilityType !== 'chat') ||
       !supportsChatEndpoint ||
       !isAdmittedDiscoveredModel(entry)
     )
       continue;
+    const id = member.modelId;
     seen.add(id);
-    const label = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : id;
     const routeOptions = copilotRouteOptions(supportedEndpoints, apiBaseUrl);
     const preferredProtocol = routeOptions[0]?.route.protocol;
     const supports = record(capabilities.supports);
@@ -273,9 +296,8 @@ export function parseCopilotModelCatalog(
       : undefined;
     models.push({
       id,
-      label,
+      label: member.label,
       enabled: true,
-      ...(identity.aliases.length > 0 ? { aliases: identity.aliases } : {}),
       availability: deniedByAccountPolicy ? 'unavailable' : 'available',
       ...(unavailableReason ? { availabilityReason: unavailableReason } : {}),
     });
@@ -290,8 +312,6 @@ export function parseCopilotModelCatalog(
     const contextEntitlement: EntitlementState = deniedByAccountPolicy ? 'denied' : 'granted';
     contributions.push({
       modelId: id,
-      ...(identity.aliases.length > 0 ? { aliases: identity.aliases } : {}),
-      label,
       availability: deniedByAccountPolicy ? 'unavailable' : 'available',
       ...(unavailableReason ? { unavailableReason } : {}),
       ...(routeOptions.length > 0 ? { routeOptions } : {}),

@@ -1,7 +1,6 @@
 import { randomUUID } from 'crypto';
 import { COPILOT_EDITOR_HEADERS } from '../CopilotWire';
 import { parseCopilotBillingContribution, parseCopilotModelCatalog } from '../CopilotBilling';
-import { isAdmittedDiscoveredModel } from '../../provider-catalog/DiscoveryAdmission';
 import { getProviderModelDefinitions } from '../../../provider-catalog/ProviderCatalogRegistry';
 import { accountDefaultRoute } from './accountRoute';
 import { GITHUB_COPILOT_CLIENT_ID } from './oauthConstants';
@@ -9,8 +8,6 @@ import { fetchJson, wait } from './oauthHttp';
 import type { OAuthFlowState, OAuthSecretBundle } from './oauthTypes';
 import type { CatalogModelContribution } from '../../provider-catalog/effectiveCatalogTypes';
 import type { LlmProviderId, LlmProviderModel } from '@shared/types/settings';
-
-const isAgentRoutableAccountModel = (modelId: string): boolean => isAdmittedDiscoveredModel(modelId);
 
 export async function startGitHubCopilotLogin(
   providerId: LlmProviderId,
@@ -122,19 +119,17 @@ export async function discoverCopilotCatalog(bundle: OAuthSecretBundle): Promise
     method: 'GET',
     headers: { Accept: 'application/json', Authorization: `Bearer ${bundle.copilotToken}`, ...route.headers },
   });
-  const parsed = parseCopilotModelCatalog(payload, baseUrl);
+  const definitions = getProviderModelDefinitions(bundle.providerId);
+  const parsed = parseCopilotModelCatalog(payload, definitions, baseUrl);
   const internalModelIds = new Set(
-    getProviderModelDefinitions(bundle.providerId)
-      .filter((model) => model.selection.pickerVisibility === 'internal')
-      .map((model) => model.modelId),
+    definitions.filter((model) => model.selection.pickerVisibility === 'internal').map((model) => model.modelId),
   );
-  const allModels = parsed.models.filter((model) => isAgentRoutableAccountModel(model.id));
-  const models = allModels.filter((model) => !internalModelIds.has(model.id));
+  const models = parsed.models.filter((model) => !internalModelIds.has(model.id));
   if (models.length === 0) {
     delete bundle.copilotModelBilling;
-    throw new Error('GitHub Copilot catalog returned no agent-routable models.');
+    throw new Error('GitHub Copilot catalog listed none of the models this app supports.');
   }
-  const retainedModelIds = new Set(allModels.map((model) => model.id));
+  const retainedModelIds = new Set(parsed.models.map((model) => model.id));
   bundle.copilotModelBilling = Object.fromEntries(
     Object.entries(parsed.billingByModel).filter(([modelId]) => retainedModelIds.has(modelId)),
   );

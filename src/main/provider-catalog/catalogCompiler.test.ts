@@ -424,7 +424,7 @@ describe('Provider Catalog compiler', () => {
       parserId: 'openrouter-catalog',
     });
 
-    for (const surfaceId of ['github-copilot', 'bailian', 'bailian-coding-plan', 'volcengine-coding-plan']) {
+    for (const surfaceId of ['bailian', 'bailian-coding-plan', 'volcengine-coding-plan']) {
       expect(
         catalog.surfaces
           .get(surfaceId)
@@ -689,7 +689,7 @@ describe('Provider Catalog compiler', () => {
         'kimi-k2.7-code',
       ]),
     );
-    for (const modelId of ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra']) {
+    for (const modelId of ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'claude-sonnet-5', 'kimi-k3']) {
       expect(copilot?.models.find((model) => model.modelId === modelId)).toMatchObject({
         availability: 'unknown',
         presencePolicy: 'account-entitled',
@@ -698,7 +698,7 @@ describe('Provider Catalog compiler', () => {
       });
     }
     expect(copilot?.models.find((model) => model.modelId === 'claude-opus-4.6')).toBeUndefined();
-    for (const modelId of ['claude-opus-4.8', 'claude-opus-4.8-fast', 'claude-sonnet-4.6', 'claude-sonnet-5']) {
+    for (const modelId of ['claude-opus-4.8', 'claude-opus-4.8-fast', 'claude-sonnet-4.6']) {
       expect(copilot?.models.some((model) => model.modelId === modelId)).toBe(false);
       expect(copilot?.retiredModelIds).toContain(modelId);
     }
