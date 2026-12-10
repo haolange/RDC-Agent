@@ -349,7 +349,8 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - 其余情形由宿主在模型开跑之前自愈（`ApprovedCaptureController.initialize` 调用 `RdcCaptureRecovery.recoverSessionCapture`，以本回合持有的交互锁执行）：
   - 任何计划留下的未闭合 baseline，恢复到它签名的原始位置并写 `resolved`；
   - 没有 baseline、但 lease 被隔离或打开的回放进入 error 阶段时，按身份链判定后，在同一输入和设备上以新 context 重建；
-  - 之后再观察入口位置，签本回合的 baseline。
+  - 恢复后 lease 仍是本回合冻结的绑定（原地恢复位置）时，直接观察入口位置，签本回合的 baseline；
+  - 恢复换了 lease（重建或重开）时，获批执行先重新准备，用新绑定观察，签 `intent` 与 `transition`（恢复的是未闭合 baseline 时 `restored: true`，重建为 `false`）记录 runtime epoch，再签 baseline；没有获批计划的回合不能记 epoch，本回合的现场访问以 `RDC_REPLAY_REBUILT_NEXT_TURN` 拒绝，下一回合冻结新绑定后可用。
 - 回合开始前触发硬性作用域或完整性违规（如 `RDC_RECOVERY_SCOPE_INVALID` / `RDC_CAPTURE_SCOPE_INVALID`）时仍以 `RdcRecoveryBlockedError`（`CONVERSATION_RDC_RECOVERY_BLOCKED`）fail-closed 停止；设备或回放离线等可用性失败改为通过 `ApprovedCaptureController.recordStartupUnavailable` 记入受阻运行态并向模型注入只读离线提示，不阻断模型回应用户或读取既有本地证据。
 - turn 内 lease 被隔离后，`capture_restore` 先要求 `capture_recover`；恢复成功后 restore 在新 lease 上运行，二者不再互相阻塞。
 - 获批切换失败而 lease 未被隔离时（例如旧 context 已释放、目标打开失败，没有可核验的现场），`capture_restore` 在回合锁下走与 Capture 恢复相同的会话恢复：恢复本回合签名的入口并写 `resolved`，回合随后重新准备、签发 `intent` 与 `transition`（`restored: true`）以记录 runtime epoch，再签新的 `baseline`；恢复链路中途失败则经 `quarantineChanged` 隔离 lease，不留半提交状态。

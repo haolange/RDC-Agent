@@ -542,6 +542,8 @@ export const enErrors = {
   'errors.RDC_RECOVERY_DEVICE_UNAVAILABLE': "The replay device isn't ready for recovery.",
   'errors.RDC_REMOTE_UPGRADE_REQUIRED': 'RDC-Tool needs an update to prepare Android devices.',
   'errors.RDC_REPLAY_BUSY': 'The capture is opening or closing. Wait for it to finish.',
+  'errors.RDC_REPLAY_REBUILT_NEXT_TURN':
+    'The capture was rebuilt as this turn started. Send the message again to use it.',
   'errors.REPLAY_STORE_BUSY': 'Replay history is in use. Try again in a moment.',
   'errors.SHELL_UNAVAILABLE': 'No usable shell was found. Set one in Settings.',
   'errors.SKILL_UNAVAILABLE': "That Skill isn't available to this Agent.",

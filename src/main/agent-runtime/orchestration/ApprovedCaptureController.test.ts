@@ -2,15 +2,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { bindRdcTurn, freezeRdcTurnBinding, getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { bindRdcTurn, freezeRdcTurnBinding, getRdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
 import { noteRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import { RdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
 import { createInvestigationHarness } from '../../testing/investigationTestFixtures';
 import { TaskRegistry } from '../tasks/TaskRegistry';
 import { FileTaskStore } from '../tasks/TaskStore';
 import { TurnHandle } from './TurnCoordinator';
-import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
+import { ApprovedCaptureController } from './ApprovedCaptureController';
 import { createRdcProbeTool } from './RdcProbeTool';
+import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
 import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { LifecycleEvent } from '../../runtime/LifecycleLedger';
@@ -53,6 +54,8 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
   const firstBinding = freezeRdcTurnBinding(cli, [], null);
   bindRdcTurn(turn.runtimePlan, firstBinding);
   let current: RdcLifecyclePoint | null = point('a', 42);
+  // The owning lease the binding froze; a test that models a rebuilt replay moves it with `rebind`.
+  let lease: RdcLeaseIdentity | null = null;
   let quarantined: { contextId: string; leaseVersion: number } | null = null;
   let sequence = 1;
   const receipts: RdcLifecycleReceipt[] = [];
@@ -63,6 +66,7 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
     quarantinedContext: vi.fn(() => quarantined),
     sessionFaulted: vi.fn(() => false),
     recoverSession: vi.fn(async () => {}),
+    bindingCurrent: vi.fn((binding) => sameLease(binding.identity, lease)),
     prepareReceipts: vi.fn(),
     quiescent: vi.fn(async () => ({ openExperiments: [] })) as ApprovedCaptureHost['quiescent'],
     snapshot: vi.fn(async () => (current ? structuredClone(current) : null)),
@@ -105,7 +109,7 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
     }),
     reprepare: vi.fn(async (previous) => {
       const plan = { ...previous.plan, fingerprint: String(++sequence).repeat(24) } as EffectiveRuntimePlan;
-      const binding = freezeRdcTurnBinding(cli, [], null);
+      const binding = freezeRdcTurnBinding(cli, [], lease);
       bindRdcTurn(plan, binding);
       return { plan, prompt: previous.prompt, binding };
     }),
@@ -161,7 +165,32 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
     quarantine: (value: { contextId: string; leaseVersion: number } | null) => {
       quarantined = value;
     },
+    rebind: (value: RdcLifecyclePoint) => {
+      lease = leaseOf(value);
+    },
+    /** Observation through a binding that no longer owns the replay fails, as `readRdcSwitchSnapshot` does. */
+    strictSnapshot: () => {
+      const observe = host.snapshot;
+      host.snapshot = vi.fn(async (binding, signal) => {
+        if (!sameLease(binding.identity, lease)) throw new Error('RDC_SWITCH_BINDING_CHANGED: stale binding.');
+        return observe(binding, signal);
+      });
+    },
   };
+}
+
+function leaseOf(value: RdcLifecyclePoint): RdcLeaseIdentity {
+  return {
+    contextId: value.native.contextId,
+    version: value.native.leaseVersion,
+    ownerSessionId: 's',
+    runtimeContext: { captureFileId: value.native.captureFileId, replaySessionId: value.native.replaySessionId },
+  };
+}
+function sameLease(left: RdcLeaseIdentity | null, right: RdcLeaseIdentity | null): boolean {
+  return left === null || right === null
+    ? left === right
+    : left.contextId === right.contextId && left.version === right.version;
 }
 
 it.each(['direct', 'mission'] as const)(
@@ -300,6 +329,7 @@ it('restores the signed entry through session recovery after a failed switch clo
   vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
     recovered = true;
     f.setCurrent(reopened);
+    f.rebind(reopened);
   });
 
   expect(await f.controller.restore()).toMatchObject({ changed: true });
@@ -512,6 +542,8 @@ it('has the host recover an earlier plan position or a faulted replay before sig
   vi.mocked(f.host.pendingRecord).mockReturnValueOnce(pendingRecord('session://plans/other.md'));
   await f.controller.initialize();
   expect(f.host.recoverSession).toHaveBeenCalledOnce();
+  // Restoring the earlier position on the same replay keeps the frozen binding: no new runtime identity.
+  expect(f.host.reprepare).not.toHaveBeenCalled();
   expect(f.receipts.map((value) => value.event)).toEqual(['baseline']);
   expect(() => f.controller.assertLiveAccess()).not.toThrow();
 
@@ -545,6 +577,95 @@ function pendingRecord(planUri = 'session://plans/p.md') {
     latest: point('a', 7),
   };
 }
+
+it.each(['faulted', 'pending'] as const)(
+  'moves an approved execution onto the replay its start-of-turn recovery rebuilt (%s replay)',
+  async (cause) => {
+    const f = fixture();
+    const { resolver, sessionPath } = createInvestigationHarness('rdc-start-rebuild-', { sessionId: 's' });
+    const taskDir = mkdtempSync(path.join(tmpdir(), 'rdc-start-rebuild-tasks-'));
+    const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+    const registry = new TaskRegistry(
+      new FileTaskStore(taskDir, {
+        verifyRuntimeEpoch: async (epoch) => {
+          const receipt = receipts.read('s', epoch.receipt);
+          return receipt.event === 'transition' && receipt.runtimeFingerprint === epoch.runtimeFingerprint;
+        },
+      }),
+    );
+    const written: RdcLifecycleReceipt[] = [];
+    f.host.writeReceipt = (receipt) => (written.push(receipt), receipts.write(receipt));
+    f.host.appendEpoch = async (epoch) => {
+      await registry.appendRuntimeEpochForTurn(f.turn.turnId, f.turn.generation, epoch);
+    };
+    const record = pendingRecord();
+    if (cause === 'pending') vi.mocked(f.host.pendingRecord).mockReturnValueOnce(record);
+    else vi.mocked(f.host.sessionFaulted).mockReturnValueOnce(true);
+    const rebuilt = point('a', 42);
+    rebuilt.native.contextId = 'context-a-rebuilt';
+    rebuilt.native.leaseVersion = 5;
+    vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+      f.setCurrent(rebuilt);
+      f.rebind(rebuilt);
+    });
+    f.strictSnapshot();
+    try {
+      const task = await registry.createTask('Inspect primary capture');
+      const initialFingerprint = f.turn.runtimePlan!.fingerprint;
+      const execution = await registry.startExecution(task.id, {
+        mode: 'direct',
+        frozenPlanRef: `turn:${f.turn.turnId}:generation:${f.turn.generation}`,
+        preparation: {
+          sessionId: 's',
+          turnId: f.turn.turnId,
+          runtimeFingerprint: initialFingerprint,
+          skills: [],
+          inputArtifacts: [],
+          selectedTurnCount: null,
+          requestsDomainCapability: true,
+        },
+      });
+      f.turn.taskPreparation = execution.preparation!;
+
+      await f.controller.initialize();
+
+      expect(f.host.reprepare).toHaveBeenCalledOnce();
+      expect(getRdcTurnBinding(f.turn.runtimePlan!)?.identity).toMatchObject({ contextId: 'context-a-rebuilt' });
+      expect(f.turn.taskPreparation.runtimeFingerprint).toBe(f.turn.runtimePlan!.fingerprint);
+      expect((await registry.getExecution(execution.id))?.runtimeEpochs).toEqual([
+        expect.objectContaining({
+          previousFingerprint: initialFingerprint,
+          runtimeFingerprint: f.turn.runtimePlan!.fingerprint,
+        }),
+      ]);
+      expect(written).toMatchObject([
+        { event: 'intent', original: cause === 'pending' ? record.baseline.original : null, from: null },
+        { event: 'transition', restored: cause === 'pending', to: { native: { contextId: 'context-a-rebuilt' } } },
+        { event: 'baseline', original: { native: { contextId: 'context-a-rebuilt' } } },
+      ]);
+      expect(f.controller.readiness()).toEqual({ state: 'ready' });
+      expect(f.controller.coversBoundReplay(leaseOf(rebuilt))).toBe(true);
+    } finally {
+      rmSync(sessionPath, { recursive: true, force: true });
+      rmSync(taskDir, { recursive: true, force: true });
+    }
+  },
+);
+
+it('leaves a replay rebuilt at the start of a turn without an approved plan to the next turn', async () => {
+  const f = fixture('direct');
+  vi.mocked(f.host.sessionFaulted).mockReturnValueOnce(true);
+  const rebuilt = point('a', 42);
+  rebuilt.native.contextId = 'context-a-rebuilt';
+  vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+    f.setCurrent(rebuilt);
+    f.rebind(rebuilt);
+  });
+  // Without an execution offer the turn cannot record a runtime epoch, so it does not move to the new replay.
+  await expect(f.controller.initialize()).rejects.toThrow('RDC_REPLAY_REBUILT_NEXT_TURN');
+  expect(f.host.reprepare).not.toHaveBeenCalled();
+  expect(f.receipts).toHaveLength(0);
+});
 
 it('lets a quarantined lease recover first, then restores the entry position on the new lease', async () => {
   const f = fixture();
@@ -772,6 +893,7 @@ it('restores signed entry after failed switch with real TaskRegistry epoch verif
       const pending = receipts.pending('s', 'p')!;
       recovered = true;
       f.setCurrent(reopened);
+      f.rebind(reopened);
       const { event: _e, original: _o, ...base } = pending.baseline;
       receipts.write({
         ...base,
@@ -825,6 +947,7 @@ it('quarantines the reopened lease without half-committing when recovery fails m
     reopened.native.leaseVersion = 2;
     vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
       f.setCurrent(reopened);
+      f.rebind(reopened);
     });
     vi.mocked(f.host.quarantineChanged).mockImplementationOnce(() => {
       f.quarantine({ contextId: reopened.native.contextId, leaseVersion: reopened.native.leaseVersion });
@@ -851,7 +974,7 @@ it('quarantines the reopened lease without half-committing when recovery fails m
   }
 });
 
-it('keeps pending baseline consistent on repeated restore calls and skips epoch when fingerprint is unchanged', async () => {
+it('keeps pending baseline consistent on repeated restore calls and skips the epoch when recovery kept the binding', async () => {
   const f = fixture();
   const { resolver, sessionPath } = createInvestigationHarness('rdc-r1-repeat-', { sessionId: 's' });
   const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
@@ -882,14 +1005,9 @@ it('keeps pending baseline consistent on repeated restore calls and skips epoch 
         observed: reopened,
       });
     });
-    vi.mocked(f.host.reprepare).mockImplementationOnce(async (previous) => {
-      const binding = freezeRdcTurnBinding(cli, [], null);
-      const plan = { ...previous.plan } as EffectiveRuntimePlan;
-      bindRdcTurn(plan, binding);
-      return { plan, binding };
-    });
 
     await expect(f.controller.restore()).resolves.toMatchObject({ changed: true });
+    expect(f.host.reprepare).not.toHaveBeenCalled();
     expect(f.host.appendEpoch).not.toHaveBeenCalled();
     await expect(f.controller.restore()).resolves.toEqual({ changed: false });
 

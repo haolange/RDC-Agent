@@ -12,12 +12,13 @@ import {
   installCompletionReadinessGaps,
   recordTerminalReplayRestoration,
 } from './AgentTurnCompletionGuards';
-import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
+import { ApprovedCaptureController } from './ApprovedCaptureController';
 import { CLOSING_PAUSE_INSTRUCTION } from './ClosingReviewGate';
 import { renderRestorationNotice } from './ReplayInterventionRestoration';
 import { CompletionChecklistError, collectCompletionGaps, type CompletionGap } from './TurnCompletionChecklist';
 import { createTurnCompletionTool } from './TurnControlTools';
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
+import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
 import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { AgentTurnRun } from './AgentTurnRunner';
@@ -148,6 +149,7 @@ function captureControllerHarness(options?: { quarantined?: { contextId: string;
     quarantinedContext: vi.fn(() => quarantined),
     sessionFaulted: vi.fn(() => false),
     recoverSession: vi.fn(async () => {}),
+    bindingCurrent: vi.fn(() => true),
     prepareReceipts: vi.fn(),
     quiescent: vi.fn(async () => ({ openExperiments: [] })) as ApprovedCaptureHost['quiescent'],
     snapshot: vi.fn(async () => (current ? structuredClone(current) : null)),

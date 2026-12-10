@@ -509,6 +509,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.RDC_RECOVERY_DEVICE_UNAVAILABLE': '回放设备尚未就绪，无法恢复。',
   'errors.RDC_REMOTE_UPGRADE_REQUIRED': 'RDC-Tool 需要更新才能准备 Android 设备。',
   'errors.RDC_REPLAY_BUSY': 'capture 正在打开或关闭，请等待完成。',
+  'errors.RDC_REPLAY_REBUILT_NEXT_TURN': '本回合开始时 capture 已重建，重新发送消息即可使用。',
   'errors.REPLAY_STORE_BUSY': '回放历史正被占用，请稍后重试。',
   'errors.SHELL_UNAVAILABLE': '未找到可用的 shell，请在设置中指定。',
   'errors.SKILL_UNAVAILABLE': '该 Skill 对此 Agent 不可用。',

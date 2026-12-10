@@ -13,7 +13,7 @@ import { rdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
 import { ownsRdcContextDaemon, rdcContextProcessesExited } from '../../rdc/OwnedRdcDaemonRegistry';
 import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
 import type { RdcTurnBinding } from '../../rdc/RdcTurnBindings';
-import type { RecoveryFacts } from './ApprovedCaptureController';
+import type { RecoveryFacts } from './ApprovedCaptureHostContract';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
 
@@ -27,6 +27,17 @@ export function sessionRecoveryHost(scope: { sessionId: string; projectId: strin
     sessionFaulted: () => sessionCaptureFaulted(scope),
     async recoverSession() {
       await recoverSessionCapture(scope, { kind: 'turn', turnId });
+    },
+    bindingCurrent(binding: RdcTurnBinding) {
+      const lease = getRdcContextLease(scope.sessionId);
+      const identity = binding.identity;
+      if (!lease || !identity) return !lease && !identity;
+      return (
+        identity.contextId === lease.contextId &&
+        identity.version === lease.version &&
+        identity.runtimeContext?.captureFileId === lease.runtimeContext.captureFileId &&
+        identity.runtimeContext?.replaySessionId === lease.runtimeContext.replaySessionId
+      );
     },
   };
 }

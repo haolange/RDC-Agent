@@ -570,6 +570,7 @@ const ERROR_REGISTRY = {
   RDC_RECOVERY_DEVICE_UNAVAILABLE: availability(),
   RDC_REMOTE_UPGRADE_REQUIRED: availability(),
   RDC_REPLAY_BUSY: availability(),
+  RDC_REPLAY_REBUILT_NEXT_TURN: availability(),
   RDC_UPGRADE_REQUIRED: availability(),
   RDC_WORKER_LOST: availability(RDC_OPERATION),
   RDC_WORKER_UNAVAILABLE: availability(RDC_OPERATION),

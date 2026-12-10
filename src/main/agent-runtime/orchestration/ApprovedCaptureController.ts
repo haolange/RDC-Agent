@@ -5,11 +5,9 @@ import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import {
   sameRdcLifecyclePosition,
   type RdcLifecyclePoint,
-  type RdcLifecycleReceipt,
-  type RdcLifecycleReceipts,
   type RdcLostWithProcess,
 } from '../../rdc/RdcLifecycleReceipts';
-import { getRdcTurnBinding, type RdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
+import { getRdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
 import { observedRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import { lifecycleLedger, type LifecycleLedger } from '../../runtime/LifecycleLedger';
 import { RDC_RECOVERY_ATTEMPT_LIMIT } from '../../rdc/RdcRecoveryClassification';
@@ -18,74 +16,15 @@ import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { TaskRuntimeEpoch } from '../tasks/taskExecutionSchemas';
-import type { RdcRecoveryObservation } from '../../rdc/RdcContextStatus';
 import type { RdcRecoveryClassification } from '../../rdc/RdcRecoveryClassification';
-import type { RdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
-import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { ToolExecutionContext } from '../agent/AgentTool';
 import type { CompactionCaptureHostFacts } from '../context/CompactionHostFacts';
 import type { TurnHandle } from './TurnCoordinator';
+import type { ApprovedCaptureHost, Prepared, RecoveryFacts } from './ApprovedCaptureHostContract';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
-type Prepared = { plan: EffectiveRuntimePlan; binding: RdcTurnBinding };
-export type RecoveryFacts = {
-  cause: { operation: string; argsFingerprint: string; code: string };
-  observed: RdcRecoveryObservation;
-  classification: RdcRecoveryClassification;
-  /** Signed recovery attempts already made on this input, content and device. */
-  attempts: number;
-};
-export interface ApprovedCaptureHost {
-  assertPlan(): void;
-  /** The earliest unresolved signed baseline of this session and project, if any. */
-  pendingRecord(): ReturnType<RdcLifecycleReceipts['pending']>;
-  /** The owning lease when it is quarantined: only recovery may act on it. */
-  quarantinedContext(): { contextId: string; leaseVersion: number } | null;
-  /** The session's replay is quarantined or failed into the error phase. */
-  sessionFaulted(): boolean;
-  /** Restores an unresolved baseline of any plan, or rebuilds a faulted replay, under this turn's lock. */
-  recoverSession(): Promise<void>;
-  prepareReceipts(): void;
-  /** Throws while children or experiments are open; in recovery mode it returns the open experiments instead. */
-  quiescent(
-    mode?: 'recovery',
-  ): Promise<{ openExperiments: Array<{ experimentId: string; status: 'running' | 'polluted' }> }>;
-  snapshot(binding: RdcTurnBinding, signal?: AbortSignal): Promise<RdcLifecyclePoint | null>;
-  verifyDestination(destination: Destination): Promise<void>;
-  open(
-    destination: Destination,
-    binding: RdcTurnBinding,
-    signal: AbortSignal | undefined,
-    onStopped: (contextId: string) => void,
-  ): Promise<void>;
-  close(
-    binding: RdcTurnBinding,
-    signal: AbortSignal | undefined,
-    onStopped: (contextId: string) => void,
-  ): Promise<void>;
-  restorePosition(point: RdcLifecyclePoint, binding: RdcTurnBinding, signal?: AbortSignal): Promise<void>;
-  recoveryGuard(expectedRevision: number): () => void;
-  joinRecoveryChild(signal?: AbortSignal): Promise<void>;
-  inspectRecovery(point: RdcLifecyclePoint, binding: RdcTurnBinding, signal?: AbortSignal): Promise<RecoveryFacts>;
-  /** `fault` is the classified process failure, so a silent daemon is stopped or an exited one closed without it. */
-  reopenAfterFailure(
-    destination: Destination,
-    binding: RdcTurnBinding,
-    signal: AbortSignal | undefined,
-    onStopped: (contextId: string) => void,
-    guard: () => void,
-    fault: { classification: RdcRecoveryClassification; processes: RdcProcessIdentity },
-  ): Promise<void>;
-  reprepare(previous: Prepared, signal?: AbortSignal): Promise<Prepared>;
-  appendEpoch(epoch: TaskRuntimeEpoch): Promise<void>;
-  writeReceipt(receipt: RdcLifecycleReceipt): InvestigationContentRef;
-  /** A failed transition is a fault of the owning lease it left uncertain (`cause` is the failure's code). */
-  quarantineChanged(
-    previous: RdcLifecyclePoint | null,
-    failure: { cause: string; reason: string },
-    force?: boolean,
-  ): void;
-}
+type PendingRecord = NonNullable<ReturnType<ApprovedCaptureHost['pendingRecord']>>;
+type ReceiptBase = ReturnType<ApprovedCaptureController['base']>;
 
 export interface CaptureRestoreFailureEntry {
   source: 'restore' | 'status';
@@ -148,7 +87,8 @@ export class ApprovedCaptureController {
   /**
    * Before the model starts: a faulted replay or an unresolved baseline left by any earlier turn is recovered by the
    * host first, then the user's original position is observed and signed as this turn's baseline. A recovery that
-   * fails ends the turn here, before any tool runs against a replay that cannot be used.
+   * rebuilt the replay moves the turn to it first (see `adoptRecoveredReplay`). A recovery that fails ends the turn
+   * here, before any tool runs against a replay that cannot be used.
    */
   async initialize(): Promise<void> {
     this.input.host.assertPlan();
@@ -164,7 +104,10 @@ export class ApprovedCaptureController {
         );
     }
     if (quarantined && record && this.continuesChain(record, quarantined)) return this.adoptPendingRecovery(record);
-    if (record || this.input.host.sessionFaulted()) await this.input.host.recoverSession();
+    if (record || this.input.host.sessionFaulted()) {
+      await this.input.host.recoverSession();
+      if (!this.input.host.bindingCurrent(this.current().binding)) return this.adoptRecoveredReplay(record);
+    }
     this.original = await this.input.host.snapshot(this.current().binding, this.input.turn.signal);
     this.lastVerified = this.original;
     this.input.host.prepareReceipts();
@@ -178,11 +121,26 @@ export class ApprovedCaptureController {
     });
   }
 
+  /**
+   * The host's recovery left a replay this turn's frozen binding does not own. An approved execution moves to it as a
+   * signed runtime epoch before its baseline; a turn without an approved plan records no epochs, so the rebuilt replay
+   * serves its next turn. A restored earlier baseline stays the signed original.
+   */
+  private async adoptRecoveredReplay(record: PendingRecord | null): Promise<void> {
+    if (this.input.planUri === null)
+      throw new AppError('RDC_REPLAY_REBUILT_NEXT_TURN', 'the replay was rebuilt after this turn froze its binding.');
+    const original = record ? record.baseline.original : null;
+    await this.signRecoveredReplay({
+      previous: this.current(),
+      original,
+      ...(record ? { expected: original } : {}),
+      restored: record !== null,
+      signal: this.input.turn.signal,
+    });
+  }
+
   /** The unresolved chain is this plan's, and its last signed position names the quarantined lease. */
-  private continuesChain(
-    record: NonNullable<ReturnType<ApprovedCaptureHost['pendingRecord']>>,
-    quarantined: { contextId: string; leaseVersion: number },
-  ): boolean {
+  private continuesChain(record: PendingRecord, quarantined: { contextId: string; leaseVersion: number }): boolean {
     return (
       this.input.planUri !== null &&
       record.baseline.planUri === this.input.planUri &&
@@ -197,7 +155,7 @@ export class ApprovedCaptureController {
    * baseline stays the user's original, the last signed position on that lease is the last verified one, and only
    * recovery may act until the lease is rebuilt.
    */
-  private adoptPendingRecovery(record: NonNullable<ReturnType<ApprovedCaptureHost['pendingRecord']>>): void {
+  private adoptPendingRecovery(record: PendingRecord): void {
     this.original = record.baseline.original;
     this.baseline = record.ref;
     this.baselineRecordedAt = record.baseline.recordedAt;
@@ -488,56 +446,23 @@ export class ApprovedCaptureController {
   ): Promise<{ changed: true; receipt: InvestigationContentRef }> {
     const previous = this.current();
     const from = this.lastVerified;
-    let base: ReturnType<ApprovedCaptureController['base']> | undefined;
-    let intent: InvestigationContentRef | undefined;
+    let signed: { base: ReceiptBase; intent: InvestigationContentRef } | undefined;
     try {
       await this.input.host.recoverSession();
-      const next = await this.input.host.reprepare(previous, signal);
-      const restored = await this.input.host.snapshot(next.binding, signal);
-      if (!samePosition(restored, this.original!))
-        throw new AppError('RDC_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
-      this.input.host.prepareReceipts();
-      base = this.base(randomUUID());
-      intent = this.input.host.writeReceipt({
-        ...base,
-        event: 'intent',
-        original: this.original!,
-        from: null,
-        destination: this.original ? destinationOf(this.original) : null,
-      });
-      const transitionAt = Date.now();
-      const receipt = this.input.host.writeReceipt({
-        ...base,
-        recordedAt: transitionAt,
-        event: 'transition',
-        intent,
-        from: null,
-        to: restored,
-        previousFingerprint: previous.plan.fingerprint,
-        runtimeFingerprint: next.plan.fingerprint,
+      const original = this.original ?? null;
+      const receipt = await this.signRecoveredReplay({
+        previous,
+        original,
+        expected: original,
         restored: true,
+        signal,
+        onIntent: (base, intent) => (signed = { base, intent }),
       });
-      if (previous.plan.fingerprint !== next.plan.fingerprint) {
-        await this.adoptEpoch(previous, next, receipt, transitionAt);
-      } else {
-        this.input.turn.runtimePlan = next.plan;
-      }
-      const baselineAt = Math.max(Date.now(), transitionAt + 1);
-      const baselineReceipt = this.input.host.writeReceipt({
-        ...this.base(randomUUID()),
-        recordedAt: baselineAt,
-        event: 'baseline',
-        original: restored,
-      });
-      this.original = restored;
-      this.baseline = baselineReceipt;
-      this.baselineRecordedAt = baselineAt;
-      this.lastVerified = restored;
       this.lastFailure = null;
       return { changed: true, receipt };
     } catch (error) {
-      if (intent && base) {
-        this.fail(intent, base, from, error, true);
+      if (signed) {
+        this.fail(signed.intent, signed.base, from, error, true);
       } else {
         const message = error instanceof Error ? error.message : String(error);
         const cause = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
@@ -545,6 +470,57 @@ export class ApprovedCaptureController {
       }
       throw error;
     }
+  }
+
+  /**
+   * After the host's session recovery: re-prepare when the recovered replay is not the one the turn's binding froze,
+   * observe it (it must equal `expected` when given), sign the transition and a new baseline on it. A changed identity
+   * becomes a runtime epoch of this approved execution.
+   */
+  private async signRecoveredReplay(input: {
+    previous: Prepared;
+    original: RdcLifecyclePoint | null;
+    expected?: RdcLifecyclePoint | null;
+    restored: boolean;
+    signal?: AbortSignal;
+    onIntent?: (base: ReceiptBase, intent: InvestigationContentRef) => void;
+  }): Promise<InvestigationContentRef> {
+    const { previous, original, signal } = input;
+    const next = this.input.host.bindingCurrent(previous.binding)
+      ? previous
+      : await this.input.host.reprepare(previous, signal);
+    const observed = await this.input.host.snapshot(next.binding, signal);
+    if (input.expected !== undefined && !samePosition(observed, input.expected))
+      throw new AppError('RDC_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
+    this.input.host.prepareReceipts();
+    const base = this.base(randomUUID());
+    const destination = original ? destinationOf(original) : null;
+    const intent = this.input.host.writeReceipt({ ...base, event: 'intent', original, from: null, destination });
+    input.onIntent?.(base, intent);
+    const transitionAt = Date.now();
+    const receipt = this.input.host.writeReceipt({
+      ...base,
+      recordedAt: transitionAt,
+      event: 'transition',
+      intent,
+      from: null,
+      to: observed,
+      previousFingerprint: previous.plan.fingerprint,
+      runtimeFingerprint: next.plan.fingerprint,
+      restored: input.restored,
+    });
+    if (next !== previous) await this.adoptEpoch(previous, next, receipt, transitionAt);
+    const baselineAt = Math.max(Date.now(), transitionAt + 1);
+    this.baseline = this.input.host.writeReceipt({
+      ...this.base(randomUUID()),
+      recordedAt: baselineAt,
+      event: 'baseline',
+      original: observed,
+    });
+    this.original = observed;
+    this.baselineRecordedAt = baselineAt;
+    this.lastVerified = observed;
+    return receipt;
   }
 
   /** A changed replay continues under the re-prepared plan; the receipt is the signed fact that changed it. */
@@ -794,7 +770,7 @@ export class ApprovedCaptureController {
 
   private fail(
     intent: InvestigationContentRef,
-    base: ReturnType<ApprovedCaptureController['base']>,
+    base: ReceiptBase,
     from: RdcLifecyclePoint | null,
     error: unknown,
     force = false,
