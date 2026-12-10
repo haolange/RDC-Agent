@@ -42,7 +42,7 @@
 | 主题 | 裁决 |
 |---|---|
 | 交接 | Mission 规划，用户批准计划并点击执行后才进入 General。需要重规划时，General 就地交付缺口与 Checkpoint，由用户切回原 Mission。没有自动交接；runtime 不按身份、深度或正文开下一轮 |
-| 身份 | 四个用户入口：General、Debugger、Analyzer、Optimizer。九个内部 Agent：investigator、executor、researcher、reporter、verifier、pipeline-analyst、resource-analyst、shader-analyst、pixel-analyst。其余领域职责由 Skill 承载，按任务需要调用 |
+| 身份 | 四个用户入口：General、Debugger、Analyzer、Optimizer。八个内部 Agent：investigator、executor、researcher、reporter、verifier、structure-analyst、shader-analyst、pixel-analyst。其余领域职责由 Skill 承载，按任务需要调用 |
 | 规划身份的能力 | Mission 只读，不运行 shell 或解释器，也不亲自查询 capture：现场观察以委派 lease 交给只读的 executor，知识交 researcher，竞争解释交 investigator |
 | 编排 | 规划期的 Mission 与获批执行期的 General 只编排。现场查询、取证与实验一律以委派 lease 交给 executor 串行执行；General 只保留切换 capture、回到入口与受控恢复，在获批执行外仍是可直接操作现场的通用 Agent。主进程在调用时拒绝获批执行中 General 的回放查询与原生操作，Mission 的工具不含 `rdc_probe` |
 | 模型 | 模型与推理档位在 Settings → Agents 设置：一个默认值，每个 Agent 可逐项覆盖；项目不能指定。子执行按目标 Agent 解析，不继承父对话的选择；未设置或不可用时明确失败 |
@@ -601,7 +601,7 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 
 固定 Checklist、公式计算、Shader 导出、Event 查询、Knowledge 检索、Image Diff、Timing 统计和确定性的 Graph 构建，更适合做成 Skill 或 Tool。
 
-九个内部 Agent 及其方法：
+八个内部 Agent 及其方法：
 
 | 内部 Agent | 职责 | 主要 Skill | 可写记录 |
 |---|---|---|---|
@@ -611,9 +611,10 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 | reporter | 根据有效成果组织报告 | report-composition | Report、视觉报告 |
 | verifier | 独立核验来源、方法、覆盖、反例与结论资格 | skeptic-review | Challenge |
 | shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis | — |
-| pipeline-analyst | Pass、执行关系与管线结构重建 | pass-graph-analysis | — |
-| resource-analyst | 资源版本、依赖和跨 Capture 对应 | resource-versioning、cross-capture-alignment | — |
+| structure-analyst | Pass、执行关系与管线结构重建；资源版本、依赖和跨 Capture 对应 | pass-graph-analysis、resource-versioning、cross-capture-alignment | — |
 | pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | — |
+
+内部 Agent 同时是模型与推理强度的配置单元（Settings → Agents 按 Agent 绑定，不按 Skill 或 Task）：只有需要单独配模型的职责才单设 Agent，其余合在一个 Agent 里以 Skill 区分。所以 Pass 与资源结构合为 structure-analyst，偏数学与程序语义的 shader-analyst、偏视觉的 pixel-analyst 各自保留。
 
 内部 Agent 只读取获授权的材料、写自己的成果。只有 executor 能持有 Live RDC，且只在 General 或规划期的 Mission 以委派 lease 派出它的那一次执行里（Mission 派出的 executor 随父级收窄为只读，只能查询）：每个父会话同时只有一个持 lease 的子执行，委派期间父会话被锁出，结束时 lease 回收，退出未确认则隔离父会话的现场；切换 capture、回到入口与受控恢复仍归 General。可写记录由各自 `investigation-writes` 声明并在主进程按种类执行：委派会话写其他种类、或替换父级记录，都被拒绝。所以 verifier 只能以 Challenge 质疑，reporter 不重新评级证据，researcher 不创建 Candidate；pixel-analyst 可对授权图片按源像素区域放大读取。
 
@@ -624,10 +625,10 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 | 能力 | 承载 | Debugger | Analyzer | Optimizer |
 |---|---|---:|---:|---:|
 | Capture 概况 | Skill（capture-facts、capture-preflight） | 核心 | 核心 | 核心 |
-| Pass Graph／Pipeline | pipeline-analyst | 核心 | 核心 | 核心 |
+| Pass Graph／Pipeline | structure-analyst | 核心 | 核心 | 核心 |
 | Shader／IR | shader-analyst | 常用 | 核心 | 核心 |
 | Pixel／Value Forensics | pixel-analyst | 核心 | 核心 | 可选 |
-| Cross-Capture Alignment | resource-analyst | 常用 | 核心 | 常用 |
+| Cross-Capture Alignment | structure-analyst | 常用 | 核心 | 常用 |
 | 设备与驱动资料 | researcher | 常用 | 可选 | 常用 |
 | 实验执行 | General／executor | 核心 | 可选 | 核心 |
 | 独立核验 | verifier | 核心 | 核心 | 核心 |
@@ -663,7 +664,7 @@ Optimize Lens:
 
 ### Root Cause Investigation（执行阶段）
 
-Debugger 在规划阶段设计，General 在执行阶段按需调用 pipeline-analyst、pixel-analyst、shader-analyst、researcher，实验自己做或委派 executor。完整设计见第 10 章。
+Debugger 在规划阶段设计，General 在执行阶段按需调用 structure-analyst、pixel-analyst、shader-analyst、researcher，实验自己做或委派 executor。完整设计见第 10 章。
 
 ---
 
@@ -2647,10 +2648,9 @@ Debugger 计划说明需要区分哪些解释、预期会观察到什么，以�
 
 用户批准计划并点击执行后，General 根据 Plan 创建 Tasks。回放上的取证和实验由 General 经委派 lease 交给 Executor 串行完成，General 只做切换、回到入口与恢复；离线分析可以委托内部 Agent：
 
-- Pipeline Analyst：Pass 结构与 Pipeline 状态；
+- Structure Analyst：Pass 结构、Pipeline 状态、Resource 版本与跨 Capture 对齐；
 - Pixel Analyst：像素历史、区域数值与外观判断；
 - Shader Analyst：Shader 与 IR；
-- Resource Analyst：Resource 版本与跨 Capture 对齐；
 - Investigator：证据尚无法区分解释时，提出下一项可区分的检查和各自的预期读数，交给 General 或 Executor 执行；
 - Researcher：综合历史知识与外部资料；收敛后提炼可复用知识；
 - Verifier 读取当前主张的原始证据，核对可逆实验的五份签名回执。图像实验保持采样条件一致，独立保存基线、变体与恢复图，便于按阶段复核。
@@ -4228,7 +4228,7 @@ RenderDoc 官方明确将其定位为调试自行开发程序的工具。
 
 - 一个 Agent Platform；
 - 四个用户入口：General，以及 Debugger、Analyzer、Optimizer 三个 Mission；
-- 九个内部 Agent，其余领域职责由 Skill 承载；
+- 八个内部 Agent，其余领域职责由 Skill 承载；
 - 一套 Tasks API；
 - 一套 Context Engineering；
 - 一套 Evidence / Experiment；

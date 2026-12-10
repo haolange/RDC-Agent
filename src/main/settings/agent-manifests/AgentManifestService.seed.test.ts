@@ -34,12 +34,11 @@ describe('AgentManifestService effective builtin snapshot', () => {
       'general',
       'investigator',
       'optimizer',
-      'pipeline-analyst',
       'pixel-analyst',
       'reporter',
       'researcher',
-      'resource-analyst',
       'shader-analyst',
+      'structure-analyst',
       'verifier',
     ]);
     expect(settings.definitions.every((definition) => definition.builtin)).toBe(true);
@@ -58,8 +57,7 @@ describe('AgentManifestService effective builtin snapshot', () => {
       'researcher',
       'reporter',
       'shader-analyst',
-      'pipeline-analyst',
-      'resource-analyst',
+      'structure-analyst',
       'pixel-analyst',
     ])
       expect(byId.get(id)?.userInvocable).toBe(false);
@@ -152,7 +150,7 @@ describe('AgentManifestService effective builtin snapshot', () => {
         .map((issue) => issue.scope)
         .sort(),
     ).toEqual(['project', 'user']);
-    expect(result.profiles).toHaveLength(13);
+    expect(result.profiles).toHaveLength(12);
     expect(result.profiles.every((profile) => profile.provenance.scope === 'builtin')).toBe(true);
   });
 
@@ -206,7 +204,14 @@ reserved
     );
     expect(settings.definitions.map((definition) => definition.id)).not.toContain('ask');
     expect(settings.definitions.map((definition) => definition.id)).not.toContain('plan');
-    for (const retired of ['generator', 'knowledge-scout', 'report-writer', 'pass-analyst'])
+    for (const retired of [
+      'generator',
+      'knowledge-scout',
+      'report-writer',
+      'pass-analyst',
+      'pipeline-analyst',
+      'resource-analyst',
+    ])
       expect(isReservedAgentId(retired)).toBe(true);
     expect(
       settings.diagnostics.some((entry) => entry.code === 'AGENT_ID_RESERVED_HISTORICAL' && entry.scope === 'user'),

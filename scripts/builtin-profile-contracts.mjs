@@ -19,8 +19,7 @@ export const BUILTIN_AGENT_IDS = [
   'researcher',
   'reporter',
   'shader-analyst',
-  'pipeline-analyst',
-  'resource-analyst',
+  'structure-analyst',
   'pixel-analyst',
 ];
 const INTERNAL_PROFILE_SKILLS = {
@@ -29,8 +28,7 @@ const INTERNAL_PROFILE_SKILLS = {
   researcher: ['knowledge-retrieval'],
   reporter: ['report-composition', 'artifact-provenance'],
   'shader-analyst': ['shader-ir-analysis'],
-  'pipeline-analyst': ['pass-graph-analysis'],
-  'resource-analyst': ['resource-versioning', 'cross-capture-alignment'],
+  'structure-analyst': ['pass-graph-analysis', 'resource-versioning', 'cross-capture-alignment'],
   'pixel-analyst': ['pixel-forensics'],
 };
 /** Kinds a delegated internal Agent may record into its parent's investigation; any other kind is denied. */

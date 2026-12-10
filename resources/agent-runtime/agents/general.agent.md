@@ -26,8 +26,7 @@ agents:
   - researcher
   - reporter
   - shader-analyst
-  - pipeline-analyst
-  - resource-analyst
+  - structure-analyst
   - pixel-analyst
 handoffs: []
 metadata: {}
