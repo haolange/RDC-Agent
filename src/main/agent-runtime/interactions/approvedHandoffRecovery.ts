@@ -1,3 +1,4 @@
+import { handoffPromptVariants } from '@shared/utils/handoffLabels';
 import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
 import { resolveVisibleConversationMessages } from '../../sessions/store/ConversationBranchResolver';
 import {
@@ -109,7 +110,7 @@ export function resolveApprovedHandoff(
   const same = (left: readonly string[], right: readonly string[]) =>
     JSON.stringify([...left].sort()) === JSON.stringify([...right].sort());
   if (
-    declared.prompt !== offer.prompt ||
+    !handoffPromptVariants(declared).includes(offer.prompt) ||
     !same(declared.requiredSkillIds ?? [], offer.requiredSkillIds) ||
     !same(declared.requiredToolIds ?? [], offer.requiredToolIds ?? [])
   )
@@ -118,7 +119,7 @@ export function resolveApprovedHandoff(
     agent: declared.agent,
     label: declared.label,
     ...(declared.labelTranslations ? { labelTranslations: declared.labelTranslations } : {}),
-    prompt: declared.prompt,
+    prompt: offer.prompt,
     send: declared.send === true,
     planId: state.planId,
     revision: state.revision,

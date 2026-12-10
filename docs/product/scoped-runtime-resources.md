@@ -151,5 +151,6 @@ Plan、声明交接、显式预算与领域完成校验见 [runtime-kernel.md](.
 - **一条标准一个出处**。同一条判据只在一个 Skill 里定义，其他 Skill 用 `$skill-id` 引用，不各写一份；生成方和审查方依据同一份定义。
 - **只减不增**。改动后每个文件的净字节数不增加；要加一句，先删掉等量的旧内容。用 `src/main/testing/InstructionCost.offline.test.ts` 对比各 Agent 的 PromptPlan 前后字节，基线用 `RDC_AGENT_OFFLINE_COST_BASE` 指定。
 - **继续配一个能核对的够了**。停止或继续的条件写成可核对的状态，调查一律引用 `renderdoc-execution` 的「够了」一节（收尾复核读同一节），不用相称、最小、有价值这类程度词。
+- **Handoff prompt 是用户声明**。它作为用户消息出现在对话里，只用一句话说明执行哪份计划；执行方法由 `requiredSkillIds` 预载，不在 prompt 里复述。基础 `prompt` 用英文且不含中文，中文版写在 `promptTranslations.zh-CN`，专业名词保留英文。
 - **不写案例**。方法文本、代码和知识里不出现具体案例的对象、事件、资源编号或原因。
 - **改完核对**。运行 `src/main/testing/investigationSystemContract.test.ts`、`pnpm run check:investigation-system` 和上面的字节对比；被测试钉住的字符串需要改动时，同步更新测试。

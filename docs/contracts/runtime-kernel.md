@@ -440,7 +440,7 @@ allowedTools = ∩(skill_i) ∩ runtimeAllowlist
 
 handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / `en`），UI 不按目标 Agent 替换名称。译文随声明、计划选项及历史建议行冻结，仅用于展示；缺少对应语言时显示基础 label。批准及交接仅提交 agent+label，译文不写入批准身份或 execution offer。声明改名后旧计划若不再匹配，须修订或重新规划并批准；不迁移批准、不匹配旧名称别名。
 
-`AgentHandoffDefinition` 只是 Copilot 式 UI 声明（label / labelTranslations / agent / prompt / send / surface / requiredSkillIds / requiredToolIds）。
+`AgentHandoffDefinition` 只是 Copilot 式 UI 声明（label / labelTranslations / agent / prompt / promptTranslations / send / surface / requiredSkillIds / requiredToolIds）。发出的消息按批准或交接时的界面语言从 `prompt` 与 `promptTranslations` 选定并冻结进 execution offer；恢复时冻结文本须仍是声明的某一语言版本，否则不提供续接。
 
 - `showContinueOn` 已删除，出现即解析失败。
 - 人点回合结束的建议行，或重启后继续一份已批准未发送的计划时，主进程 `applyDeclaredHandoff` 校验选项属于当前（或提出 offer 的）profile，触发 `agent.before-handoff` / `agent.after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。

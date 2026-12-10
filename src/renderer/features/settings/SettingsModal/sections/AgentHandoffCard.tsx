@@ -65,6 +65,7 @@ export const AgentHandoffCard: React.FC<AgentHandoffCardProps> = ({
     labelTranslations: false,
     agent: false,
     prompt: false,
+    promptTranslations: false,
   });
   const visible = (field: Field) =>
     issues.filter(
@@ -202,6 +203,36 @@ export const AgentHandoffCard: React.FC<AgentHandoffCardProps> = ({
           />
           {renderErrors('prompt')}
         </SettingsField>
+
+        {(['zh-CN', 'en'] as const).map((language) => (
+          <SettingsField
+            key={language}
+            label={t(
+              language === 'zh-CN' ? 'settings.agentHandoffPromptChinese' : 'settings.agentHandoffPromptEnglish',
+            )}
+            htmlFor={`settings-handoff-prompt-${language}-${index}`}
+            layout="row"
+            className="settings-handoff-prompt"
+          >
+            <Textarea
+              id={`settings-handoff-prompt-${language}-${index}`}
+              sizing="content"
+              value={handoff.promptTranslations?.[language] ?? ''}
+              placeholder={t('settings.agentHandoffPromptTranslationPlaceholder')}
+              maxLength={4000}
+              aria-invalid={visible('promptTranslations').length > 0}
+              aria-describedby={visible('promptTranslations').length > 0 ? errorId('promptTranslations') : undefined}
+              onChange={(event) => {
+                const translations = { ...handoff.promptTranslations };
+                const value = event.currentTarget.value;
+                if (value.trim()) translations[language] = value;
+                else delete translations[language];
+                patch({ promptTranslations: Object.keys(translations).length ? translations : undefined });
+              }}
+            />
+          </SettingsField>
+        ))}
+        {renderErrors('promptTranslations')}
 
         <SettingsField label={t('settings.agentHandoffSend')} layout="row">
           <Checkbox

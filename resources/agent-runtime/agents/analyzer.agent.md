@@ -29,7 +29,9 @@ handoffs:
     labelTranslations:
       zh-CN: 执行计划
     agent: general
-    prompt: Execute the approved Analyzer plan as General. Follow the requested relationships to their evidence. Distinguish observation, reconstruction and authoring claims. Follow unresolved links within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, name the missing input or capability.
+    prompt: Execute the approved Analyzer plan and answer the original question.
+    promptTranslations:
+      zh-CN: 按已批准的 Analyzer 计划执行，回答原问题。
     send: true
     surface: plan-gate
     requiredToolIds:

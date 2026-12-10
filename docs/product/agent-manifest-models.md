@@ -46,7 +46,8 @@ Agent ID 来自文件名 stem，不再从 frontmatter 读取 `id`。
 - `label`（基础名称；与 agent 共同构成声明交接身份）
 - `labelTranslations`（可选；仅支持 `zh-CN` / `en`，每项为非空、至多 200 字符的名称；声明时至少含一项，未知语言键拒绝）
 - `agent`
-- `prompt`
+- `prompt`（交接时作为用户消息发出的基础文本）
+- `promptTranslations`（可选；格式同 `labelTranslations`，每项至多 4000 字符。批准或交接时按当时的界面语言选定一条写入 execution offer，之后发送、逐字核对与中断恢复都比对这一条；缺少该语言时用 `prompt`）
 - `send`
 - `surface`（`turn-end` | `plan-gate` | `hidden`；省略等于 `turn-end`。`turn-end` 在回合结束后和计划门出现，`plan-gate` 只在计划门出现，`hidden` 不出现。Settings 省略默认值）
 - `requiredSkillIds`（批准后由接收回合 prepareTurn 实际预载；不能授权工具）

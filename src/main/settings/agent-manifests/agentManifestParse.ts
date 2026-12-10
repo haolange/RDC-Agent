@@ -5,7 +5,11 @@ import { isAgentIconPreset } from '@shared/constants/agents';
 import { AGENT_ACCESS_CEILINGS, AGENT_COMPLETION_CONTRACTS } from '@shared/types/agentManifest';
 import { INVESTIGATION_ARTIFACT_KINDS, type InvestigationArtifactKind } from '@shared/types/renderdocInvestigation';
 import { COMPOSE_ACCENT_FALLBACK, normalizeAgentAccent } from '@shared/theme/composeAccent';
-import { agentTextTranslationsSchema, handoffLabelTranslationsSchema } from '@shared/utils/handoffLabels';
+import {
+  agentTextTranslationsSchema,
+  handoffLabelTranslationsSchema,
+  handoffPromptTranslationsSchema,
+} from '@shared/utils/handoffLabels';
 import type {
   AgentHandoffDefinition,
   AgentManifestDefinition,
@@ -125,6 +129,11 @@ const readHandoffsStrict = (value: unknown): AgentHandoffDefinition[] | string =
       const translated = handoffLabelTranslationsSchema.safeParse(candidate.labelTranslations);
       if (!translated.success) return `handoffs[${index}].labelTranslations: ${translated.error.message}`;
       handoff.labelTranslations = translated.data;
+    }
+    if (candidate.promptTranslations !== undefined) {
+      const translated = handoffPromptTranslationsSchema.safeParse(candidate.promptTranslations);
+      if (!translated.success) return `handoffs[${index}].promptTranslations: ${translated.error.message}`;
+      handoff.promptTranslations = translated.data;
     }
     if (typeof candidate.send === 'boolean') handoff.send = candidate.send;
     if (typeof candidate.surface === 'string') handoff.surface = candidate.surface as HandoffSurface;

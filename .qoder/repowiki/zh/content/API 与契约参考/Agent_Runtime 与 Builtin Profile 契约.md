@@ -217,6 +217,7 @@ classDiagram
         +string label
         +ManifestTextTranslations labelTranslations
         +string prompt
+        +ManifestTextTranslations promptTranslations
         +boolean send
         +string surface
         +string[] requiredSkillIds

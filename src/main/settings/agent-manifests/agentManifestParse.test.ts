@@ -45,7 +45,8 @@ handoffs:
   - label: Implement Plan
     labelTranslations: {zh-CN: 执行计划, en: Implement Plan}
     agent: general
-    prompt: Execute the approved plan.`),
+    prompt: Execute the approved plan.
+    promptTranslations: {zh-CN: 执行已批准的计划。}`),
       'custom.agent.md',
       'custom',
       't',
@@ -64,6 +65,7 @@ handoffs:
     expect(parsed.definition.handoffs[0]).toMatchObject({
       label: 'Implement Plan',
       labelTranslations: { 'zh-CN': '执行计划' },
+      promptTranslations: { 'zh-CN': '执行已批准的计划。' },
     });
   });
 

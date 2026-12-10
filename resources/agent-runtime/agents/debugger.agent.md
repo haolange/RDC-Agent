@@ -29,7 +29,9 @@ handoffs:
     labelTranslations:
       zh-CN: 执行计划
     agent: general
-    prompt: Execute the approved Debugger plan as General. Follow its tasks and deliverables. Diagnose causes where it asks for diagnosis. Run reversible experiments where it asks for experiments. Continue within scope through independent review and recovery until $renderdoc-execution 「够了」 holds. For unreadable inputs, give the evidence and what would enable more work.
+    prompt: Execute the approved Debugger plan and answer the original question.
+    promptTranslations:
+      zh-CN: 按已批准的 Debugger 计划执行，回答原问题。
     send: true
     surface: plan-gate
     requiredToolIds:

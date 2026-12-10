@@ -29,7 +29,9 @@ handoffs:
     labelTranslations:
       zh-CN: 执行计划
     agent: general
-    prompt: Execute the approved Optimizer plan as General. Establish the baseline, noise and quality constraints, then distinguish cost location, limiting cause and measured benefit. Pursue checks within scope through independent review and recovery until $renderdoc-execution 「够了」 holds; where no input is readable, deliver the supported level and the missing condition.
+    prompt: Execute the approved Optimizer plan and answer the original question.
+    promptTranslations:
+      zh-CN: 按已批准的 Optimizer 计划执行，回答原问题。
     send: true
     surface: plan-gate
     requiredToolIds:

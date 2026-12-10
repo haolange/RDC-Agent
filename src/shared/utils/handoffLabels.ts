@@ -15,6 +15,7 @@ export function manifestTextTranslationsSchema(maxLength: number) {
 
 export const handoffLabelTranslationsSchema = manifestTextTranslationsSchema(200);
 export const agentTextTranslationsSchema = manifestTextTranslationsSchema(1000);
+export const handoffPromptTranslationsSchema = manifestTextTranslationsSchema(4000);
 
 /** The text in the interface language when the manifest ships one, else the manifest's own text. */
 export function resolveManifestText(
@@ -30,4 +31,20 @@ export function resolveHandoffLabel(
   language: AppLanguage,
 ): string {
   return resolveManifestText(handoff.label, handoff.labelTranslations, language);
+}
+
+/** The message a handoff sends in the interface language. */
+export function resolveHandoffPrompt(
+  handoff: { prompt: string; promptTranslations?: ManifestTextTranslations },
+  language: AppLanguage,
+): string {
+  return resolveManifestText(handoff.prompt, handoff.promptTranslations, language);
+}
+
+/** Every message the handoff can send: an offer frozen in one language stays valid after a language switch. */
+export function handoffPromptVariants(handoff: {
+  prompt: string;
+  promptTranslations?: ManifestTextTranslations;
+}): string[] {
+  return [handoff.prompt, ...Object.values(handoff.promptTranslations ?? {})];
 }

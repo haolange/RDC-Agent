@@ -55,6 +55,12 @@ it('edits and clears optional locale labels while retaining them through default
     expect(handoff.labelTranslations).toEqual({ en: 'Implement' });
     await input(2, '');
     expect(handoff.labelTranslations).toBeUndefined();
+    await act(async () => {
+      const element = host.querySelector<HTMLTextAreaElement>('#settings-handoff-prompt-zh-CN-0')!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(element, '执行计划。');
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(handoff.promptTranslations).toEqual({ 'zh-CN': '执行计划。' });
   } finally {
     await act(async () => root.unmount());
     host.remove();
