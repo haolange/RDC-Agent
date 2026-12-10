@@ -5,7 +5,7 @@ description: Execute a frozen RenderDoc investigation plan, deliver in place, an
 
 # RenderDoc Execution
 
-General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵守限制。CLI 见 $rdc-tool-shell。
+General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵守限制。
 
 ## 调查主线
 
@@ -42,7 +42,7 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 
 ## 委派与独立审查
 
-现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。证据不足以区分解释或审查发现目标仍未解决时，把用户期望、剩余解释、原始读数、反证和可用干预交给 Investigator，按 $renderdoc-investigation 选下一项检查，实测后带新证据复审。旧 Task 已结算时为新问题建 Task。知识检索用 researcher，独立审查用 verifier，按需委派专业分析。
+现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。证据区分不开解释或审查发现目标仍未解决时交给 Investigator，实测后带新证据复审。旧 Task 已结算时为新问题建 Task。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
 
 派内部 Agent 前对照计划的必需 Task，把它的 `taskId` 传入 `subagent`。独立审查的依赖针对材料就绪的来源；某个大 Task 还在调查时，先结算实际已得到的定位材料，再续办后续问题。需要改变已冻结的义务时，经 `plan_artifact.taskRevisions` 修订。
 

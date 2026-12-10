@@ -5,7 +5,7 @@ description: Diagnose pixel history, overdraw, and color errors from region-scop
 
 # Pixel Forensics
 
-Use this skill when a region of the image, a pixel's history, or overdraw is the question. Live steps belong to General; an analyst works on the granted images and records and returns any missing check in `unresolved`.
+Use this skill when a region of the image, a pixel's history, or overdraw is the question. Without the live replay, work on granted images and records and return each missing live check in `unresolved`.
 
 ## 1. Anchor the region from two sides
 

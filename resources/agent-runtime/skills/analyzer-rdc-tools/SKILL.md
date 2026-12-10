@@ -9,7 +9,7 @@ audience:
 
 # Analyzer RDC-Tool
 
-Analyzer 可按需只读本手册及引用，在计划前核对参数、输出、采证和调用成本；执行仍须经 execute handoff 由 General 或其 Executor 真实预载。先读 `$rdc-tool-shell`，再按 Plan 读取 [工具参考](references/tools.md) 的相关条目。
+Analyzer 可按需只读本手册及引用，在计划前核对参数、输出、采证和调用成本；执行由 Executor 预载。先读 `$rdc-tool-shell`，再按 Plan 读取 [工具参考](references/tools.md) 的相关条目。
 
 ## 选择路径
 

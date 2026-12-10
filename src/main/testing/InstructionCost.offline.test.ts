@@ -33,7 +33,7 @@ function source(file: string, version: 'before' | 'after'): string {
         .replace(/\n([ \t]*)showContinueOn:\s*true\s*\n/g, '\n$1surface: plan-gate\n')
     : raw;
 }
-function plan(version: 'before' | 'after', id: string, extra: string[] = []) {
+function plan(version: 'before' | 'after', id: string, extra: (version: 'before' | 'after') => string[] = () => []) {
   const profileFile = 'resources/agent-runtime/agents/' + id + '.agent.md';
   const profile = parseAgentMarkdownStrict(
     source(profileFile, version),
@@ -72,7 +72,7 @@ function plan(version: 'before' | 'after', id: string, extra: string[] = []) {
   });
   // The catalog a profile sees at runtime: skills whose declared audience names another profile stay out of it.
   const visible = catalog.filter((skill) => isSkillVisibleToProfile(id, skill.id, skill.audience));
-  const ids = new Set([...profile.definition.skills, ...extra]);
+  const ids = new Set([...profile.definition.skills, ...extra(version)]);
   const preloaded = visible.filter((skill) => ids.has(skill.id));
   return new PromptPlanBuilder().build({
     profile: profile.definition,
@@ -115,16 +115,10 @@ function plan(version: 'before' | 'after', id: string, extra: string[] = []) {
   });
 }
 
-/** The methods the Debugger execution handoff actually preloads into General. */
-function debuggerExecutionSkills(): string[] {
+/** The methods each version's Debugger execution handoff actually preloads into General. */
+function debuggerExecutionSkills(version: 'before' | 'after'): string[] {
   const file = 'resources/agent-runtime/agents/debugger.agent.md';
-  const profile = parseAgentMarkdownStrict(
-    readFileSync(file, 'utf8'),
-    path.resolve(file),
-    'debugger',
-    '2026-09-09',
-    true,
-  );
+  const profile = parseAgentMarkdownStrict(source(file, version), path.resolve(file), 'debugger', '2026-09-09', true);
   if (!profile.ok) throw new Error(profile.reason);
   return profile.definition.handoffs?.find((handoff) => handoff.agent === 'general')?.requiredSkillIds ?? [];
 }
@@ -146,12 +140,12 @@ describe('offline complete PromptPlan comparison', () => {
       const rootSpy = vi.spyOn(appPathService, 'getBuiltinAgentRuntimeRoot');
       try {
         const cases = [
-          { task: '聊天问答', id: 'general', extra: [] },
-          { task: '轻量 coding', id: 'general', extra: [] },
-          { task: 'Debugger 规划', id: 'debugger', extra: [] },
-          { task: 'Analyzer 规划', id: 'analyzer', extra: [] },
-          { task: 'Optimizer 规划', id: 'optimizer', extra: [] },
-          { task: 'General 调查执行', id: 'general', extra: debuggerExecutionSkills() },
+          { task: '聊天问答', id: 'general' },
+          { task: '轻量 coding', id: 'general' },
+          { task: 'Debugger 规划', id: 'debugger' },
+          { task: 'Analyzer 规划', id: 'analyzer' },
+          { task: 'Optimizer 规划', id: 'optimizer' },
+          { task: 'General 调查执行', id: 'general', extra: debuggerExecutionSkills },
         ];
         const rows = cases.map((test) => {
           rootSpy.mockReturnValue(root);
@@ -160,7 +154,7 @@ describe('offline complete PromptPlan comparison', () => {
           const after = plan('after', test.id, test.extra);
           expect(after.segments.some((segment) => segment.kind === 'skill-catalog')).toBe(true);
           expect(after.segments.some((segment) => segment.kind === 'tool-capability')).toBe(true);
-          if (test.id === 'general' && !test.extra.length) {
+          if (test.id === 'general' && !test.extra) {
             const resident = after.segments
               .filter((segment) => ['core-contract', 'agent-profile', 'preloaded-skill'].includes(segment.kind))
               .map((segment) => segment.content)

@@ -7,6 +7,7 @@ require('./register-ts-source.cjs');
 
 const { parseAgentMarkdownStrict } = require('../src/main/settings/agent-manifests/agentManifestParse.ts');
 const { diagnoseManifestToolTokens } = require('../src/shared/constants/agentToolTokens.ts');
+const { RDC_OPERATION_MANUAL_SKILL_IDS } = require('../src/shared/constants/canonicalSkills.ts');
 
 export const BUILTIN_AGENT_IDS = [
   'general',
@@ -27,9 +28,9 @@ const INTERNAL_PROFILE_SKILLS = {
   verifier: ['skeptic-review', 'artifact-provenance'],
   researcher: ['knowledge-retrieval'],
   reporter: ['report-composition', 'artifact-provenance'],
-  'shader-analyst': ['shader-ir-analysis'],
-  'structure-analyst': ['pass-graph-analysis', 'resource-versioning', 'cross-capture-alignment'],
-  'pixel-analyst': ['pixel-forensics'],
+  'shader-analyst': ['shader-ir-analysis', 'artifact-provenance'],
+  'structure-analyst': ['pass-graph-analysis', 'resource-versioning', 'cross-capture-alignment', 'artifact-provenance'],
+  'pixel-analyst': ['pixel-forensics', 'artifact-provenance'],
 };
 /** Kinds a delegated internal Agent may record into its parent's investigation; any other kind is denied. */
 const INTERNAL_PROFILE_WRITES = {
@@ -37,7 +38,12 @@ const INTERNAL_PROFILE_WRITES = {
   verifier: ['challenge'],
   reporter: ['report', 'visual_report'],
   researcher: ['knowledge_proposal'],
+  'shader-analyst': ['claim'],
+  'structure-analyst': ['claim'],
+  'pixel-analyst': ['claim'],
 };
+/** Who carries which method: Missions plan with it and General executes with it, so both preload it. */
+const ROLES_SKILL = 'investigation-roles';
 export const ROOT_SKILL_IDS = [
   'execution-orchestrator',
   'debugger-coordinator',
@@ -259,6 +265,7 @@ export function assertParsedProfileContracts(id, definition) {
   assertIncludesAll(tools, MISSION_REQUIRED_TOOLS, `${id} tools`);
   assertIncludesNone(tools, MISSION_FORBIDDEN_TOOLS, `${id} tools`);
   assert(skills.includes(MISSION_SKILL[id]), `${id} must arm ${MISSION_SKILL[id]}`);
+  assert(skills.includes(ROLES_SKILL), `${id} must arm ${ROLES_SKILL}`);
   assert(agents.includes('general'), `${id} agents must include general`);
   assert(agents.includes('executor'), `${id} agents must include executor for capture observation`);
   assert(agents.includes('researcher'), `${id} agents must include researcher for knowledge and web retrieval`);
@@ -273,8 +280,8 @@ export function assertParsedProfileContracts(id, definition) {
     `${id} completion-contract must be investigation-report`,
   );
   assert(
-    Array.isArray(execute.requiredSkillIds) && execute.requiredSkillIds.length > 0,
-    `${id} Implement Plan must declare requiredSkillIds`,
+    Array.isArray(execute.requiredSkillIds) && execute.requiredSkillIds.includes(ROLES_SKILL),
+    `${id} Implement Plan must preload ${ROLES_SKILL}`,
   );
   assert(
     Array.isArray(execute.requiredToolIds) && execute.requiredToolIds.includes('investigation_write'),
@@ -286,18 +293,41 @@ export function assertManifestSourceContracts(id, source, filePath) {
   const parsed = parseAgentMarkdownStrict(source, filePath, id, 't', true);
   assert(parsed.ok, `${id} failed strict manifest parse: ${parsed.reason}`);
   assertParsedProfileContracts(id, parsed.definition);
+  return parsed.definition;
+}
+
+/** A method belongs to the Agent that preloads it; handing it to General would make the orchestrator do that work. */
+function assertHandoffsCarryOrchestrationOnly(definitions) {
+  const delegatedMethods = new Set(RDC_OPERATION_MANUAL_SKILL_IDS);
+  for (const definition of definitions.values()) {
+    if (definition.userInvocable === false)
+      for (const skillId of definition.skills ?? []) delegatedMethods.add(skillId);
+  }
+  for (const [id, definition] of definitions) {
+    for (const handoff of definition.handoffs ?? []) {
+      if (handoff.agent !== 'general') continue;
+      for (const skillId of handoff.requiredSkillIds ?? []) {
+        assert(
+          !delegatedMethods.has(skillId),
+          `${id} hands General ${skillId}, a method its delegated Agents carry; route it through ${ROLES_SKILL}`,
+        );
+      }
+    }
+  }
 }
 
 export function assertBuiltinProfileContracts(repoRoot) {
   const agentsDir = path.join(repoRoot, 'resources', 'agent-runtime', 'agents');
   const skillsDir = path.join(repoRoot, 'resources', 'agent-runtime', 'skills');
 
+  const definitions = new Map();
   for (const id of BUILTIN_AGENT_IDS) {
     const filePath = path.join(agentsDir, `${id}.agent.md`);
     assert(fs.existsSync(filePath), `missing builtin agent ${id}`);
     const source = fs.readFileSync(filePath, 'utf8');
-    assertManifestSourceContracts(id, source, filePath);
+    definitions.set(id, assertManifestSourceContracts(id, source, filePath));
   }
+  assertHandoffsCarryOrchestrationOnly(definitions);
 
   for (const skillId of ROOT_SKILL_IDS) {
     const filePath = path.join(skillsDir, skillId, 'SKILL.md');

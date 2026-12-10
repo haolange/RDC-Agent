@@ -9,7 +9,7 @@ audience:
 
 # Debugger RDC-Tool
 
-定位渲染错误时挑选 RDC 操作用这本手册。Debugger 规划时只读，现场观察委派给 Executor；执行由 General 或其 Executor 预载。通用的调用和结果规则见 `$rdc-tool-shell`，每个操作的参数见 [工具参考](references/tools.md)。
+定位渲染错误时挑选 RDC 操作用这本手册。Debugger 规划时只读，现场观察委派给 Executor；执行由 Executor 预载。通用的调用和结果规则见 `$rdc-tool-shell`，每个操作的参数见 [工具参考](references/tools.md)。
 
 ## 选择路径
 

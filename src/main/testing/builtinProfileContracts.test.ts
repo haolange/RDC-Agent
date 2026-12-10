@@ -54,6 +54,32 @@ describe('builtin profile contracts', () => {
     );
   });
 
+  it('fails when a Mission stops preloading the team roster it plans Tasks with', () => {
+    const root = copyBuiltinRuntime();
+    const optimizerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'optimizer.agent.md');
+    const source = readFileSync(optimizerPath, 'utf8');
+    const mutated = source.replace(
+      '  - optimizer-coordinator\n  - investigation-roles\n',
+      '  - optimizer-coordinator\n',
+    );
+    expect(mutated).not.toBe(source);
+    writeFileSync(optimizerPath, mutated, 'utf8');
+    expect(() => assertBuiltinProfileContracts(root)).toThrow(/optimizer must arm investigation-roles/);
+  });
+
+  it('fails when a Mission hands General a method its delegated Agents carry', () => {
+    const root = copyBuiltinRuntime();
+    const debuggerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'debugger.agent.md');
+    const source = readFileSync(debuggerPath, 'utf8');
+    const mutated = source.replace(
+      '      - investigation-roles\n',
+      '      - investigation-roles\n      - pixel-forensics\n',
+    );
+    expect(mutated).not.toBe(source);
+    writeFileSync(debuggerPath, mutated, 'utf8');
+    expect(() => assertBuiltinProfileContracts(root)).toThrow(/debugger hands General pixel-forensics/);
+  });
+
   it('fails when a mission profile regains its own knowledge or web retrieval', () => {
     const root = copyBuiltinRuntime();
     const analyzerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'analyzer.agent.md');

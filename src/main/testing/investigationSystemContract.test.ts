@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +16,7 @@ import {
   MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS,
 } from '@shared/constants/canonicalSkills';
 import { INVESTIGATION_KIND_REGISTRY, INVESTIGATION_NAMESPACE } from '../investigation/investigationKindRegistry';
+import { parseAgentMarkdownStrict } from '../settings/agent-manifests/agentManifestParse';
 import { epistemicRank, isCausalOrCounterfactualClaim } from '../investigation/investigationInvariants';
 import { InvestigationError } from '../investigation/investigationErrors';
 import { createInvestigationTools } from '../investigation/InvestigationTools';
@@ -72,6 +73,36 @@ describe('investigation system contract', () => {
     expect(readRepo('resources/agent-runtime/agents/researcher.agent.md')).toContain('  - knowledge-retrieval');
     expect(readRepo('resources/agent-runtime/agents/shader-analyst.agent.md')).toContain('  - shader-ir-analysis');
     expect(readRepo('resources/agent-runtime/agents/verifier.agent.md')).toContain('  - skeptic-review');
+  });
+
+  it('lists every delegable internal Agent in the roster with exactly the methods only it preloads', () => {
+    const agentsDir = 'resources/agent-runtime/agents';
+    const internal = new Map<string, string[]>();
+    for (const file of readdirSync(path.join(repoRoot, agentsDir))) {
+      const id = file.replace(/\.agent\.md$/, '');
+      const parsed = parseAgentMarkdownStrict(readRepo(`${agentsDir}/${file}`), file, id, 't', true);
+      if (!parsed.ok) throw new Error(`${file}: ${parsed.reason}`);
+      const definition = parsed.definition;
+      if (!definition.userInvocable && !definition.disableModelInvocation) internal.set(id, definition.skills ?? []);
+    }
+    // A method two internal Agents preload (record-writing discipline) cannot route a step, so the roster omits it.
+    const carriers = new Map<string, number>();
+    for (const skills of internal.values())
+      for (const skill of skills) carriers.set(skill, (carriers.get(skill) ?? 0) + 1);
+    const roster = new Map<string, string[]>();
+    for (const line of readRepo('resources/agent-runtime/skills/investigation-roles/SKILL.md').split('\n')) {
+      const cells = line.split('|').map((cell) => cell.trim());
+      if (cells.length > 3 && cells[2]?.includes('$')) {
+        roster.set(
+          cells[1] ?? '',
+          [...(cells[2] ?? '').matchAll(/\$([a-z0-9-]+)/g)].map((match) => match[1] ?? ''),
+        );
+      }
+    }
+    expect([...roster.keys()].sort()).toEqual([...internal.keys()].sort());
+    for (const [id, skills] of internal) {
+      expect(roster.get(id), id).toEqual(skills.filter((skill) => carriers.get(skill) === 1));
+    }
   });
 
   it('keeps execution quotas with the Harness and plan phase figures as adjustable estimates', () => {
@@ -1175,9 +1206,9 @@ describe('investigation system contract', () => {
 
   it('investigation.contract.mission.completion', () => {
     expect.hasAssertions();
-    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(25);
+    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(26);
     expect(GENERAL_SKILL_IDS).toHaveLength(10);
-    expect(CANONICAL_SKILL_IDS).toHaveLength(35);
+    expect(CANONICAL_SKILL_IDS).toHaveLength(36);
     const runner = readRepo('src/main/agent-runtime/orchestration/AgentTurnRunner.ts');
     const conversation = readRepo('src/main/conversation/ConversationTurnRunner.ts');
     expect(runner).toMatch(/validateCompletion/);

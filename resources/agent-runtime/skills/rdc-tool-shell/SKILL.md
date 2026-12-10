@@ -11,7 +11,7 @@ audience:
 
 # RDC-Tool CLI Shell
 
-Mission 规划参数与成本；General 或其 Executor 在 owning context 用 `shell.rdc` 执行，只读委派用 `rdc_probe` 的 `probe`，输入相同。操作以冻结 catalog 为准，参数与示例见 $debugger-rdc-tools、$analyzer-rdc-tools 或 $optimizer-rdc-tools。
+Mission 规划参数与成本；Executor 在借用的 lease 内用 `shell.rdc` 执行，只读委派用 `rdc_probe` 的 `probe`，输入相同。操作以冻结 catalog 为准，参数与示例见 $debugger-rdc-tools、$analyzer-rdc-tools 或 $optimizer-rdc-tools。
 
 ## 找到操作
 

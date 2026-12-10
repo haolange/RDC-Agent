@@ -207,7 +207,7 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 图像实验固定事件、纹理和成像条件。基线、变体、恢复分别导出到新文件，回执按各自的实际图像内容签名，三张图可独立复核。
 
-专业手册与共享执行 Skill 经 Mission 声明续跑上的 requiredSkillIds 写入 session execution offer，并在 General prepareTurn 真正加载。Mission 在规划期可按需只读共享手册及对应专业手册和引用，核对操作参数与采证成本；读取不启动 CLI、不取得 lease、不改变冻结执行工具面。手册是操作知识，主进程执行规则是权限权威。生成参考及示例校验见 `pnpm run check:rdc-tool-guides`。
+共享执行 Skill 经 Mission 声明续跑上的 requiredSkillIds 写入 session execution offer，并在 General prepareTurn 真正加载。操作手册不进 General：Executor 的 profile 自带 `rdc-tool-shell`，专业手册随委派经 Capsule 或 Task 的 `requiredSkillIds` 交给它。Mission 在规划期可按需只读共享手册及对应专业手册和引用，核对操作参数与采证成本；读取不启动 CLI、不取得 lease、不改变冻结执行工具面。手册是操作知识，主进程执行规则是权限权威。生成参考及示例校验见 `pnpm run check:rdc-tool-guides`。
 
 ## 内嵌回放、观察与 Session ownership
 

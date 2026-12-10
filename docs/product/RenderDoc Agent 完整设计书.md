@@ -610,9 +610,11 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 | researcher | 知识检索、外部研究、调查收敛后的知识提炼 | knowledge-retrieval、knowledge-research、knowledge-distillation | 知识提炼建议 |
 | reporter | 根据有效成果组织报告 | report-composition | Report、视觉报告 |
 | verifier | 独立核验来源、方法、覆盖、反例与结论资格 | skeptic-review | Challenge |
-| shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis | — |
-| structure-analyst | Pass、执行关系与管线结构重建；资源版本、依赖和跨 Capture 对应 | pass-graph-analysis、resource-versioning、cross-capture-alignment | — |
-| pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | — |
+| shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis | Claim |
+| structure-analyst | Pass、执行关系与管线结构重建；资源版本、依赖和跨 Capture 对应 | pass-graph-analysis、resource-versioning、cross-capture-alignment | Claim |
+| pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | Claim |
+
+谁预载哪个方法、该交给它什么、它交回什么，由 Skill `investigation-roles` 列出。Mission 预载它，按它给计划里的 Task 填执行者与所需方法；General 经执行交接预载同一份，按它委派。交接只预载编排方法，内部 Agent 预载的方法与 RDC 操作手册随委派交给对应 Agent。
 
 内部 Agent 同时是模型与推理强度的配置单元（Settings → Agents 按 Agent 绑定，不按 Skill 或 Task）：只有需要单独配模型的职责才单设 Agent，其余合在一个 Agent 里以 Skill 区分。所以 Pass 与资源结构合为 structure-analyst，偏数学与程序语义的 shader-analyst、偏视觉的 pixel-analyst 各自保留。
 
@@ -664,7 +666,7 @@ Optimize Lens:
 
 ### Root Cause Investigation（执行阶段）
 
-Debugger 在规划阶段设计，General 在执行阶段按需调用 structure-analyst、pixel-analyst、shader-analyst、researcher，实验自己做或委派 executor。完整设计见第 10 章。
+Debugger 在规划阶段设计，General 在执行阶段按 `investigation-roles` 委派 structure-analyst、pixel-analyst、shader-analyst、researcher，实验委派 executor。完整设计见第 10 章。
 
 ---
 
