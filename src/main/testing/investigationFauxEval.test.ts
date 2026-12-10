@@ -30,6 +30,8 @@ vi.mock('electron', () => ({
   app: { getPath: () => process.env.TEMP ?? process.cwd(), getAppPath: () => process.cwd() },
   safeStorage: { isEncryptionAvailable: () => false },
 }));
+const native = vi.hoisted(() => ({ executeCLI: vi.fn() }));
+vi.mock('../rdc/RdcCliInvokerService', () => ({ rdcCliInvokerService: native }));
 
 /**
  * Faux-provider investigation eval (`node scripts/eval-investigation.mjs --faux`). One investigation turn runs through
@@ -47,6 +49,13 @@ const suite = JSON.parse(fs.readFileSync(SUITE_PATH, 'utf8')) as {
   prompt: Record<string, string>;
   faux: { replay: Record<string, Record<string, unknown>> };
 };
+
+/** The catalog definitions of the operations the recorded replay answers, as the RDC-Tool CLI lists them. */
+const definitions = (
+  JSON.parse(fs.readFileSync(path.join(process.cwd(), 'scripts/fidelity/rdc-tool-guide-catalog.json'), 'utf8')) as {
+    tools: Array<Record<string, unknown>>;
+  }
+).tools.filter((tool) => typeof tool.name === 'string' && tool.name in suite.faux.replay);
 
 const SESSION_ID = 'eval-faux-session';
 const PROJECT_ID = 'eval-faux-project';
@@ -93,14 +102,13 @@ const CLI_SETTINGS = {
 afterEach(clearRdcContextLeases);
 
 /** The recorded native replay answers each operation; every answer carries the replay's process identity. */
-function replayCli(replay: Record<string, Record<string, unknown>>) {
-  const answer = (operation: string) => {
+function serveReplay(replay: Record<string, Record<string, unknown>>) {
+  native.executeCLI.mockImplementation(async (command: string, args: string[] = []) => {
+    const operation = command === 'call' ? args[0]! : command;
     const body = replay[operation];
     if (!body) throw new Error(`faux replay has no answer for ${operation}`);
     return { exitCode: 0, stdout: JSON.stringify(body), stderr: '', duration_ms: 1 };
-  };
-  return async (command: string, args: string[] = []) =>
-    answer(command === 'call' ? args[0]! : command === 'pipeline' ? 'rd.pipeline.get_state' : command);
+  });
 }
 
 interface ActionNode {
@@ -122,7 +130,8 @@ function evidenceRef(result: ToolResultMessage): { uri: string; hash: string } {
 }
 
 const nativeData = (result: ToolResultMessage) =>
-  (JSON.parse((result.content[0] as { text: string }).text) as { data: Record<string, unknown> }).data;
+  (JSON.parse((result.content[0] as { text: string }).text) as { result: { data: Record<string, unknown> } }).result
+    .data;
 
 /**
  * The scripted model: list the action tree, read the pipeline at the draw it found, record what it observed, and
@@ -137,12 +146,13 @@ function scriptedModel(context: Context): ToolCallContent | string {
     name,
     arguments: args,
   });
-  if (!tree) return call('rdc_probe', { action: 'probe', args: { action: 'event_list' } });
+  const probe = (operation: string, args: Record<string, unknown>) =>
+    call('rdc_probe', { action: 'probe', rdc: { operation, args } });
+  if (!tree) return probe('rd.event.get_action_tree', {});
   const actions = flatten((nativeData(tree).actions ?? []) as ActionNode[]);
   const draw = actions.find((node) => node.flags.includes('Drawcall'))!;
   const present = actions.find((node) => node.flags.includes('Present'))!;
-  if (!pipeline)
-    return call('rdc_probe', { action: 'probe', args: { action: 'pipeline_show', eventId: String(draw.event_id) } });
+  if (!pipeline) return probe('rd.pipeline.get_state', { event_id: draw.event_id });
   const state = nativeData(pipeline).pipeline_state as {
     output_targets: Array<{ format: string; width: number; height: number }>;
     shaders: Array<{ stage: string; bound: boolean }>;
@@ -267,6 +277,7 @@ function scriptedProvider(): ProviderStrategy {
 
 it('runs a scripted investigation turn through the agent runtime and commits a gradable session', async () => {
   const harness = createInvestigationHarness('rdc-eval-faux-', { sessionId: SESSION_ID });
+  serveReplay(suite.faux.replay);
   const lease = setRdcRuntimeContextForSession(
     SESSION_ID,
     {
@@ -285,11 +296,12 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     projectId: PROJECT_ID,
     workspaceRoot: harness.sessionPath,
     projectRootPath: harness.sessionPath,
-    rdcBinding: freezeRdcTurnBinding(CLI_SETTINGS, [], lease),
+    turnId: 'turn-1',
+    rdcBinding: freezeRdcTurnBinding(CLI_SETTINGS, definitions, lease),
     visionInputMode: 'native' as const,
   };
   const tools: AgentTool[] = [
-    createRdcProbeTool(SESSION_ID, PROJECT_ID, { executeCli: replayCli(suite.faux.replay) }) as unknown as AgentTool,
+    createRdcProbeTool(SESSION_ID, PROJECT_ID) as unknown as AgentTool,
     ...createInvestigationTools(SESSION_ID, { service: harness.service }),
   ];
   const user: Message = { role: 'user', content: suite.prompt.en!, timestamp: 1 };

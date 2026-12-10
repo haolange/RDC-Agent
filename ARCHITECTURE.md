@@ -491,7 +491,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 - `TaskRecord.metadata`、`AgentProfile.metadata`、`ConversationMessage` 不带领域字段；垂直记录只引用 task id。用户消息上的 `planReference`（计划 id、版本、hash、冻结 URI、标题、目标 Agent 与声明标签）是通用 harness 字段，记录该消息执行或修订哪一份已审计划。
 - RDC 操作集合不注册为独立模型工具，RDC 不是 MCP；RDC 是外部 CLI，无内置副本。
   - **Live RDC** 要求冻结 `access-ceiling: full`、owning lease，以及 Settings 配置的 CLI 与结构化 `shell.rdc`。
-  - `read-only` 天花板的 profile（内置 Debugger / Analyzer / Optimizer）不能使用 `shell` 或 `code_interpreter`；它们用 `runtime_context` 读取会话身份，在拥有 lease 时看到其中的 `rdc` 载荷；它们不持有 `rdc_probe`，现场观察以委派 lease 交给 executor，executor 随父级收窄为只读，只能执行 `rdc_probe` 的只读查询。Full access 不抬高天花板。
+  - `read-only` 天花板的 profile（内置 Debugger / Analyzer / Optimizer）不能使用 `shell` 或 `code_interpreter`；它们用 `runtime_context` 读取会话身份，在拥有 lease 时看到其中的 `rdc` 载荷；它们不持有 `rdc_probe`，现场观察以委派 lease 交给 executor，executor 随父级收窄为只读，只能经 `rdc_probe` 的 `probe` 调用目录里的只读操作。Full access 不抬高天花板。
 - Knowledge 持久写入仅 human review；`FullAccess` 不可绕过；无自动 Memory / Knowledge / Candidate / Promote。
 - 新结构替代旧结构时直接收敛，不保留 legacy / deprecated shim。
 - 禁止恢复 Embedding capability / Semantic lane / `settings.llm.embedding` / `EmbeddingCatalog` / `EmbeddingExecutionService`；Discovery 剔除 embedding modality，Embedding 模型不进入 Agent / Composer / subagent picker，Settings 的严格 schema 拒绝 embedding 字段。
@@ -657,10 +657,10 @@ Mission runtime allowlist：
 
 **`rdc_probe`**：
 
-- 唯一执行路径：Settings `tooling.rdcCli` 指定的同安装捆绑 Python 与 `cli/run_cli.py`（lease 仅当前 session）。只读 action 编译为真实命令；获批 General 的 capture 生命周期复用主进程会话服务。应用 session ID 不作为 CLI replay ID；拥有者 daemon context 显式绑定。
+- 唯一执行路径：Settings `tooling.rdcCli` 指定的同安装捆绑 Python 与 `cli/run_cli.py`（lease 仅当前 session）。`probe` 与 `shell.rdc` 共用同一执行与失败判定；获批 General 的 capture 生命周期复用主进程会话服务。应用 session ID 不作为 CLI replay ID；拥有者 daemon context 显式绑定。
 - 输入为 `enumerate` / `doctor` / `version` / `probe` / `preview_status`，以及拥有者的 `capture_restore` / `capture_recover` 和按已冻结输入选择的 `capture_select(inputId)`。
   - 模型不提供路径或 context ID。
-  - `probe` 仅允许共享闭集内的只读查询（`context_status`、`resource_list`、`event_list`、`event_search`、`event_show`、`pipeline_show`、`vfs_ls`、`vfs_cat`），不接受任意 argv；`event_list` 按 `offset/limit` 分页，`event_search` 按名称、ActionFlags 与事件范围过滤。
+  - `probe` 接受与 `shell.rdc` 相同的 `{operation, args}` 或 `{discovery}`，只准入冻结目录中 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作（另排除 `rd.session.observe`、`rd.replay.set_frame`、`rd.event.set_active`），不接受任意 argv。主进程在调用后切回入口事件并核验，输出路径一律由主进程选在私有暂存目录，图片以图片块返回，其他输出不返回内容。按操作名的用户策略照样生效。
 - 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`rdc_probe` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
 - capture 切换核验冻结的输入与设备，入口恢复核验签名位置。两者均检查当前权限和 policy、现场身份及回执。
 - Agent 的 `capture_recover` 与 Capture 面板共用 `classifyRecovery`（keep / rebuild / quarantined）。它只读 `context status`，按身份链与签名回执里的次数预算判断。任何权限模式下，一次工具调用使获批回放进入隔离时，宿主在返回工具结果前尝试恢复。成功时返回恢复回执并要求重新取基线，受阻时把具体原因与可用出口交给 Agent，回合继续。见 `docs/architecture/rdc-runtime.md`「身份链恢复」。

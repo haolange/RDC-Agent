@@ -206,7 +206,7 @@ describe('ToolExecutorFactory', () => {
       id: 'probe',
       type: 'toolCall',
       name: 'rdc_probe',
-      arguments: { action: 'probe', args: { action: 'event_list' } },
+      arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
     });
     expect(result.isError).toBe(true);
     expect(recover).toHaveBeenCalledOnce();
@@ -619,7 +619,7 @@ describe('ToolExecutorFactory', () => {
           type: 'toolCall',
           id: 'context-query',
           name: 'rdc_probe',
-          arguments: { action: 'probe', args: { action: 'context_status' } },
+          arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
         });
         const evidence = (result.details as { evidenceArtifact?: { ref: string; hash: string } })?.evidenceArtifact;
         expect(execute).toHaveBeenCalledOnce();
@@ -697,7 +697,7 @@ describe('ToolExecutorFactory', () => {
         type: 'toolCall',
         id: 'failure',
         name: 'rdc_probe',
-        arguments: { action: 'probe', args: { action: 'context_status' } },
+        arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
       });
       expect(failed.isError).toBe(true);
       expect(pin).not.toHaveBeenCalled();
@@ -1806,7 +1806,7 @@ describe('ToolExecutorFactory', () => {
       type: 'toolCall',
       id: 'tc-probe',
       name: 'rdc_probe',
-      arguments: { action: 'probe', args: { action: 'event_list' } },
+      arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
     });
     expect(execute).not.toHaveBeenCalled();
     expect(result.isError).toBe(true);

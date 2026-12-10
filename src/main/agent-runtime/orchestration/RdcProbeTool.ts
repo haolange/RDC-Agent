@@ -1,115 +1,70 @@
+import { z } from 'zod';
 import { GENERAL_AGENT_ID } from '@shared/types/agent';
-import {
-  RDC_PROBE_ACTIONS,
-  RDC_PROBE_READONLY_CLI_ACTIONS,
-  RdcProbeInputSchema,
-  compileRdcProbe,
-  type RdcProbeInput,
-} from '@shared/constants/rdcProbe';
+import { RDC_PROBE_ACTIONS } from '@shared/constants/rdcProbe';
+import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
 import { AppError } from '@shared/errors/appError';
 import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
 import { parseRdcNativeResult, RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
-import {
-  assertRdcContextLeaseOwnership,
-  getRdcContextLease,
-  type RdcContextLease,
-} from '../../rdc/RdcRuntimeContextRegistry';
-import { executePreservedPipelineProbe } from '../../rdc/RdcProbePipeline';
+import { assertRdcLeaseBinding } from '../../rdc/RdcOperationPolicy';
+import { assertRdcContextLeaseOwnership } from '../../rdc/RdcRuntimeContextRegistry';
 import { registerRdcReplayFailure } from '../../rdc/RdcReplayFailure';
-import type { CLIResult } from '../../tools/ShellInvocationService';
+import { RDC_DISCOVERY_PARAMETER, RdcDiscoverySchema } from '../../rdc/RdcShellInput';
+import { observeRdcOperation } from './RdcObservation';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { JsonSchema } from '../core/types';
-import type { AgentTool, AgentToolResult, AgentToolSpec } from '../agent/AgentTool';
+import type { AgentTool, AgentToolResult, AgentToolSpec, ToolExecutionContext } from '../agent/AgentTool';
 
-const probeQueryParameters: JsonSchema = {
+const bareAction = <T extends string>(action: T) => z.object({ action: z.literal(action) }).strict();
+
+export const RdcProbeInputSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('probe'),
+      rdc: z.union([
+        z
+          .object({
+            operation: z.string().regex(/^rd[.][a-z_]+[.][a-z0-9_]+$/),
+            args: z.record(z.string(), z.unknown()),
+          })
+          .strict(),
+        z.object({ discovery: RdcDiscoverySchema }).strict(),
+      ]),
+    })
+    .strict(),
+  z.object({ action: z.literal('capture_select'), inputId: z.string().min(1).max(256) }).strict(),
+  bareAction('enumerate'),
+  bareAction('doctor'),
+  bareAction('version'),
+  bareAction('capture_restore'),
+  bareAction('capture_recover'),
+  bareAction('preview_status'),
+]);
+export type RdcProbeInput = z.infer<typeof RdcProbeInputSchema>;
+
+const observationParameter: JsonSchema = {
   type: 'object',
-  required: ['action'],
   additionalProperties: false,
   oneOf: [
-    ...(['context_status', 'resource_list'] as const).map((action) => ({
-      type: 'object',
-      required: ['action'],
-      additionalProperties: false,
-      properties: { action: { const: action } },
-    })),
     {
       type: 'object',
-      required: ['action'],
+      required: ['operation', 'args'],
+      properties: { operation: {}, args: {} },
       additionalProperties: false,
-      properties: {
-        action: { const: 'event_list' },
-        eventId: { type: 'string', pattern: '^\\d+$', description: 'Return only this event and its subtree.' },
-        offset: {
-          type: 'integer',
-          minimum: 0,
-          description: 'Root-node page offset; continue from the returned pagination.',
-        },
-        limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Root nodes per page (native default 256).' },
-        maxDepth: { type: 'integer', minimum: 0, maximum: 64 },
-        nameContains: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 256,
-          description: 'Case-insensitive action-name filter.',
-        },
-      },
     },
-    {
-      type: 'object',
-      required: ['action'],
-      additionalProperties: false,
-      properties: {
-        action: { const: 'event_search' },
-        nameContains: { type: 'string', minLength: 1, maxLength: 256 },
-        eventIdMin: { type: 'integer', minimum: 0 },
-        eventIdMax: { type: 'integer', minimum: 0 },
-        flagsInclude: {
-          type: 'array',
-          minItems: 1,
-          maxItems: 8,
-          items: { type: 'string', pattern: '^[A-Za-z]+$' },
-          description: 'RenderDoc ActionFlags names that must all be present, e.g. ["Drawcall"].',
-        },
-        maxResults: { type: 'integer', minimum: 1, maximum: 1000 },
-      },
-    },
-    {
-      type: 'object',
-      required: ['action', 'eventId'],
-      additionalProperties: false,
-      properties: { action: { const: 'event_show' }, eventId: { type: 'string', pattern: '^\\d+$' } },
-    },
-    {
-      type: 'object',
-      required: ['action'],
-      additionalProperties: false,
-      properties: { action: { const: 'pipeline_show' }, eventId: { type: 'string', pattern: '^\\d+$' } },
-    },
-    {
-      type: 'object',
-      required: ['action'],
-      additionalProperties: false,
-      properties: { action: { const: 'vfs_ls' }, path: { type: 'string', minLength: 1, maxLength: 512 } },
-    },
-    {
-      type: 'object',
-      required: ['action', 'path'],
-      additionalProperties: false,
-      properties: { action: { const: 'vfs_cat' }, path: { type: 'string', minLength: 1, maxLength: 512 } },
-    },
+    { type: 'object', required: ['discovery'], properties: { discovery: {} }, additionalProperties: false },
   ],
   properties: {
-    action: { type: 'string', enum: [...RDC_PROBE_READONLY_CLI_ACTIONS] },
-    eventId: { type: 'string', pattern: '^\\d+$', description: 'Only event_list, event_show or pipeline_show.' },
-    path: { type: 'string', minLength: 1, maxLength: 512, description: 'Only vfs_ls or vfs_cat.' },
-    offset: { type: 'integer', minimum: 0, description: 'Only event_list.' },
-    limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Only event_list.' },
-    maxDepth: { type: 'integer', minimum: 0, maximum: 64, description: 'Only event_list.' },
-    nameContains: { type: 'string', minLength: 1, maxLength: 256, description: 'Only event_list or event_search.' },
-    eventIdMin: { type: 'integer', minimum: 0, description: 'Only event_search.' },
-    eventIdMax: { type: 'integer', minimum: 0, description: 'Only event_search.' },
-    flagsInclude: { type: 'array', items: { type: 'string' }, description: 'Only event_search.' },
-    maxResults: { type: 'integer', minimum: 1, maximum: 1000, description: 'Only event_search.' },
+    discovery: RDC_DISCOVERY_PARAMETER,
+    operation: {
+      type: 'string',
+      description:
+        'A read-only catalog operation: effects at most replay_position, replay_position_temporary and artifact_write. Discovery lists only these.',
+    },
+    args: {
+      type: 'object',
+      description:
+        'Native business arguments, as for shell.rdc. Main injects the replay identity and chooses every output path; omit output paths.',
+    },
   },
 };
 
@@ -120,9 +75,9 @@ const probeParameters: JsonSchema = {
   oneOf: [
     {
       type: 'object',
-      required: ['action', 'args'],
+      required: ['action', 'rdc'],
       additionalProperties: false,
-      properties: { action: { const: 'probe' }, args: probeQueryParameters },
+      properties: { action: { const: 'probe' }, rdc: observationParameter },
     },
     {
       type: 'object',
@@ -147,22 +102,29 @@ const probeParameters: JsonSchema = {
       maxLength: 256,
       description: 'Only capture_select, using an input frozen in the approved plan.',
     },
-    args: probeQueryParameters,
+    rdc: observationParameter,
   },
 };
 
-export interface RdcProbeToolDeps {
-  getRdcCliSettings?: () => RdcCliInvokerSettings;
-  executeCli?: (
-    command: string,
-    args?: string[],
-    options?: { abortSignal?: AbortSignal; settings?: RdcCliInvokerSettings; contextId?: string },
-  ) => Promise<CLIResult>;
-  getLease?: (sessionId: string | null | undefined) => RdcContextLease | null;
-}
-/** Installation queries that never reach a capture; every other action reads or drives the owning replay. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Installation queries that never reach a capture. */
 const OFFLINE_PROBE_ACTIONS = new Set(['enumerate', 'doctor', 'version']);
-const reachesLiveCapture = (args: Record<string, unknown>) => !OFFLINE_PROBE_ACTIONS.has(String(args.action));
+
+/** A catalog query answers from the frozen catalog; every other action but the installation queries reaches the replay. */
+function reachesLiveCapture(args: Record<string, unknown>): boolean {
+  if (OFFLINE_PROBE_ACTIONS.has(String(args.action))) return false;
+  return !(args.action === 'probe' && isRecord(args.rdc) && 'discovery' in args.rdc);
+}
+
+/** The catalog operation an observation names, so per-operation policy applies to it as it does to shell.rdc. */
+function observedOperation(args: Record<string, unknown>): string | undefined {
+  if (args.action !== 'probe' || !isRecord(args.rdc)) return undefined;
+  if (typeof args.rdc.operation === 'string') return args.rdc.operation;
+  const kind = isRecord(args.rdc.discovery) ? args.rdc.discovery.kind : undefined;
+  return kind === 'search' || kind === 'describe' || kind === 'list' ? RDC_DISCOVERY_OPERATIONS[kind] : undefined;
+}
 
 export const RDC_PROBE_TOOL_SPEC: AgentToolSpec = {
   isReadOnly: true,
@@ -178,9 +140,10 @@ export const RDC_PROBE_TOOL_SPEC: AgentToolSpec = {
       args.action === 'capture_select' || args.action === 'capture_restore' || args.action === 'capture_recover'
         ? args.action
         : null,
+    observedOperation,
   },
-  // A successful query keeps its URI/hash so it can be delegated as evidence.
-  presentation: { pinEvidence: (args) => args.action === 'probe' },
+  // A successful observation keeps its URI/hash so it can be delegated as evidence.
+  presentation: { pinEvidence: (args) => args.action === 'probe', deliversNativeFailure: true },
 };
 
 function fail(error: unknown): AgentToolResult<Record<string, unknown>> {
@@ -188,169 +151,161 @@ function fail(error: unknown): AgentToolResult<Record<string, unknown>> {
   return { content: [{ type: 'text', text: message }], isError: true, details: { code: message.split(':')[0] } };
 }
 
+function textResult(payload: Record<string, unknown>): AgentToolResult<Record<string, unknown>> {
+  return { content: [{ type: 'text', text: JSON.stringify(payload) }], details: payload };
+}
+
+/** Installation queries: the frozen CLI's version, its doctor report or its tool list. */
+async function runInstallationQuery(
+  action: 'version' | 'doctor' | 'enumerate',
+  settings: RdcCliInvokerSettings,
+  signal: AbortSignal | undefined,
+): Promise<AgentToolResult<Record<string, unknown>>> {
+  const [command, args] =
+    action === 'version' ? ['version', ['--json']] : action === 'doctor' ? ['doctor', []] : ['tools', ['list']];
+  const cli = await rdcCliInvokerService.executeCLI(command, args, { abortSignal: signal, settings });
+  signal?.throwIfAborted();
+  const payload = parseRdcNativeResult(cli);
+  return {
+    content: [{ type: 'text', text: JSON.stringify(payload) }],
+    details: { action, cliAction: command, exitCode: cli.exitCode, durationMs: cli.duration_ms },
+  };
+}
+
+/** The owning replay's preview window state; a failure is qualified like any read of the replay. */
+async function runPreviewStatus(
+  context: ToolExecutionContext,
+  settings: RdcCliInvokerSettings,
+  signal: AbortSignal | undefined,
+): Promise<AgentToolResult<Record<string, unknown>>> {
+  const lease = assertRdcLeaseBinding(context);
+  const args = ['preview', 'status', '--daemon-context', lease.contextId];
+  let payload: ReturnType<typeof parseRdcNativeResult>;
+  let durationMs: number | undefined;
+  try {
+    const cli = await rdcCliInvokerService.executeCLI('session', args, {
+      abortSignal: signal,
+      settings,
+      contextId: lease.contextId,
+    });
+    signal?.throwIfAborted();
+    durationMs = cli.duration_ms;
+    payload = parseRdcNativeResult(cli);
+  } catch (error) {
+    registerRdcReplayFailure(lease, error, 'session', args);
+    throw error;
+  }
+  const current = assertRdcContextLeaseOwnership({ sessionId: context.sessionId, projectId: context.projectId });
+  if (current?.version !== lease.version || current.contextId !== lease.contextId)
+    throw new AppError('RDC_PROBE_OWNER', 'lease changed during the call.');
+  return {
+    content: [{ type: 'text', text: JSON.stringify(payload) }],
+    details: { action: 'preview_status', cliAction: 'session', exitCode: 0, durationMs },
+  };
+}
+
+type LifecycleInput = Extract<RdcProbeInput, { action: 'capture_select' | 'capture_restore' | 'capture_recover' }>;
+
+/** Select a frozen input, restore the signed entry or recover a quarantined replay: the owning General turn only. */
+async function runCaptureLifecycle(
+  input: LifecycleInput,
+  owner: { sessionId: string | null; projectId: string | null },
+  context: ToolExecutionContext | undefined,
+  signal: AbortSignal | undefined,
+): Promise<AgentToolResult<Record<string, unknown>>> {
+  if (
+    !owner.sessionId ||
+    !owner.projectId ||
+    context?.sessionId !== owner.sessionId ||
+    context.projectId !== owner.projectId ||
+    context.agentId !== GENERAL_AGENT_ID ||
+    context.accessCeiling !== 'full' ||
+    !context.turnId ||
+    !context.captureControl
+  ) {
+    throw new AppError('RDC_CAPTURE_SCOPE_DENIED', 'the owning General turn is required.');
+  }
+  const control = context.captureControl;
+  const changed =
+    input.action === 'capture_select'
+      ? await control.select(input.inputId, signal)
+      : input.action === 'capture_recover'
+        ? await control.recover(signal)
+        : { ...(await control.restore(signal)), current: undefined };
+  const restoration = input.action === 'capture_restore' ? await control.restorationStatus(signal) : undefined;
+  signal?.throwIfAborted();
+  const current = changed.current
+    ? {
+        inputId: changed.current.inputId,
+        contentSha256: changed.current.contentSha256,
+        deviceId: changed.current.deviceId,
+        eventId: changed.current.native.eventId,
+        target: changed.current.target,
+      }
+    : null;
+  return textResult({
+    action: input.action,
+    changed: changed.changed,
+    ...(changed.receipt ? { receipt: changed.receipt } : {}),
+    ...(input.action === 'capture_restore' ? {} : { current }),
+    ...(restoration
+      ? {
+          restoration: {
+            restored: restoration.restored,
+            original: restoration.original,
+            current: restoration.current,
+            baselineReceipt: restoration.receipt,
+            terminalReceiptPending: true,
+          },
+        }
+      : {}),
+  });
+}
+
 export function createRdcProbeTool(
   sessionId?: string | null,
   projectId?: string | null,
-  deps: RdcProbeToolDeps = {},
 ): AgentTool<RdcProbeInput, Record<string, unknown>> {
-  const executeCli =
-    deps.executeCli ?? ((command, args, options) => rdcCliInvokerService.executeCLI(command, args, options));
-  const getLease = deps.getLease ?? getRdcContextLease;
   return {
     name: 'rdc_probe',
     label: 'RDC Probe',
     description:
-      'Read native RDC JSON from the bound session. Delegate the returned evidence URI and hash. Use artifact_read to page or search large results. Page event_list with offset/limit until pagination.truncated is false, or narrow by eventId, maxDepth or nameContains. Use event_search for names, ActionFlags or event ranges. The owning General can restore its signed entry. capture_restore compares the current position with that entry, including when changed is false. When restored is true, proceed with delivery. The host checks again and signs the terminal receipt as the turn ends. Selecting another capture uses an inputId from the frozen plan. To recover a quarantined replay, join relevant child executions first. The host verifies ownership and the recorded process exit, and limits recovery attempts per input and turn. An interrupted experiment keeps its receipts with the old process. Measure a new baseline after recovery. Supply the requested probe arguments or inputId. Event list: {"action":"probe","args":{"action":"event_list","limit":100}}. Draws in a range: {"action":"probe","args":{"action":"event_search","eventIdMin":300,"eventIdMax":500,"flagsInclude":["Drawcall"]}}.',
+      'Observe the bound replay without changing it. probe runs one read-only catalog operation with the same rdc input as shell.rdc, or a discovery query over the operations it may run. Main returns the replay to its entry event, chooses every output path, returns exported images as image blocks on vision routes and names other outputs without returning them. Delegate the returned evidence URI and hash; use artifact_read to page large results. The owning General can restore its signed entry: capture_restore compares the current position with that entry, including when changed is false; when restored is true, proceed with delivery, and the host checks again and signs the terminal receipt as the turn ends. Selecting another capture uses an inputId from the frozen plan. To recover a quarantined replay, join relevant child executions first; the host verifies ownership and the recorded process exit and limits recovery attempts per input and turn. An interrupted experiment keeps its receipts with the old process; measure a new baseline after recovery. Find draws: {"action":"probe","rdc":{"operation":"rd.event.search_actions","args":{"query":{"flags_include":["Drawcall"]}}}}. Export a texture: {"action":"probe","rdc":{"operation":"rd.export.texture","args":{"texture_id":"..."}}}.',
     parameters: probeParameters,
     permissionHint: 'readonly',
     spec: RDC_PROBE_TOOL_SPEC,
-    async execute(_toolCallId, rawArgs, signal, _onUpdate, context) {
+    async execute(toolCallId, rawArgs, signal, _onUpdate, context) {
       try {
         const parsed = RdcProbeInputSchema.safeParse(rawArgs);
         if (!parsed.success)
           throw new AppError(
             'RDC_PROBE_SCHEMA',
             parsed.error.issues.map((issue) => issue.message).join('; ') +
-              ' Example event list: {"action":"probe","args":{"action":"event_list"}}. Omit fields unrelated to the chosen action; placeholders such as "." are not valid event IDs or VFS paths.',
+              ' Example: {"action":"probe","rdc":{"discovery":{"kind":"search","query":"pixel history"}}}.',
           );
         const input = parsed.data;
         signal?.throwIfAborted();
         if (context?.excludeRdcLeaseTools) throw new AppError('RDC_PROBE_OWNER', 'offline child cannot access RDC.');
-        const binding = context?.rdcBinding;
-        const settings = deps.getRdcCliSettings?.() ?? binding?.cli;
+        const settings = context?.rdcBinding?.cli;
         if (!settings?.enabled || !settings.command.trim())
           throw new AppError('RDC_PROBE_UNCONFIGURED', 'no frozen native CLI binding.');
-        const ownerSession = sessionId ?? context?.sessionId ?? null;
-        const ownerProject = projectId ?? context?.projectId ?? null;
         if (
           input.action === 'capture_select' ||
           input.action === 'capture_restore' ||
           input.action === 'capture_recover'
-        ) {
-          if (
-            !ownerSession ||
-            !ownerProject ||
-            context?.sessionId !== ownerSession ||
-            context.projectId !== ownerProject ||
-            context.agentId !== GENERAL_AGENT_ID ||
-            context.accessCeiling !== 'full' ||
-            !context.turnId ||
-            !context.captureControl
-          ) {
-            throw new AppError('RDC_CAPTURE_SCOPE_DENIED', 'the owning General turn is required.');
-          }
-          const changed =
-            input.action === 'capture_select'
-              ? await context.captureControl.select(input.inputId!, signal)
-              : input.action === 'capture_recover'
-                ? await context.captureControl.recover(signal)
-                : { ...(await context.captureControl.restore(signal)), current: undefined };
-          const restoration =
-            input.action === 'capture_restore' ? await context.captureControl.restorationStatus(signal) : undefined;
-          signal?.throwIfAborted();
-          const current = changed.current
-            ? {
-                inputId: changed.current.inputId,
-                contentSha256: changed.current.contentSha256,
-                deviceId: changed.current.deviceId,
-                eventId: changed.current.native.eventId,
-                target: changed.current.target,
-              }
-            : null;
-          const payload = {
-            action: input.action,
-            changed: changed.changed,
-            ...(changed.receipt ? { receipt: changed.receipt } : {}),
-            ...(input.action === 'capture_select' || input.action === 'capture_recover' ? { current } : {}),
-            ...(restoration
-              ? {
-                  restoration: {
-                    restored: restoration.restored,
-                    original: restoration.original,
-                    current: restoration.current,
-                    baselineReceipt: restoration.receipt,
-                    terminalReceiptPending: true,
-                  },
-                }
-              : {}),
-          };
-          return { content: [{ type: 'text', text: JSON.stringify(payload) }], details: payload };
-        }
-        const lease = getLease(ownerSession);
-        if (
-          !deps.getLease &&
-          lease &&
-          !assertRdcContextLeaseOwnership({ sessionId: ownerSession, projectId: ownerProject })
-        ) {
-          throw new AppError('RDC_PROBE_OWNER', 'control is delegated or the binding requires recovery.');
-        }
-        if (lease && (lease.ownerSessionId !== ownerSession || lease.ownerProjectId !== ownerProject)) {
-          throw new AppError('RDC_PROBE_OWNER', 'lease ownership/context mismatch.');
-        }
-        const compiled = compileRdcProbe(input, lease?.runtimeContext.replaySessionId);
-        if (compiled.needsContext && (!lease || lease.contextId === 'default')) {
-          throw new AppError('RDC_PROBE_OWNER', 'no non-default daemon context is owned by this session.');
-        }
-        if (!deps.getLease && compiled.needsContext && lease) {
-          const identity = binding?.identity;
-          if (
-            !identity ||
-            identity.ownerSessionId !== ownerSession ||
-            identity.version !== lease.version ||
-            identity.contextId !== lease.contextId ||
-            identity.runtimeContext?.captureFileId !== lease.runtimeContext.captureFileId ||
-            identity.runtimeContext?.replaySessionId !== lease.runtimeContext.replaySessionId
-          ) {
-            throw new AppError('RDC_PROBE_OWNER', 'binding changed since prepareTurn; prepare a new turn.');
-          }
-        }
-        const args = [...compiled.args];
-        if (lease && compiled.needsContext) args.push('--daemon-context', lease.contextId);
-        const pipelineLease = input.action === 'probe' && input.args?.action === 'pipeline_show' ? lease : null;
-        let cli: CLIResult;
-        let payload: ReturnType<typeof parseRdcNativeResult>;
-        try {
-          cli = pipelineLease
-            ? await executePreservedPipelineProbe({ lease: pipelineLease, settings, args, signal, execute: executeCli })
-            : await executeCli(compiled.command, args, { abortSignal: signal, settings, contextId: lease?.contextId });
-          signal?.throwIfAborted();
-          const expectedContext = compiled.command === 'context' ? lease?.contextId : undefined;
-          payload = parseRdcNativeResult(cli, expectedContext, compiled.operation);
-        } catch (error) {
-          // The pipeline probe registers its own faults; every other read of the owning replay does it here.
-          if (!pipelineLease && lease && compiled.needsContext) {
-            const operation =
-              compiled.operation ?? (error instanceof RdcNativeFailure ? error.resultKind : null) ?? compiled.command;
-            registerRdcReplayFailure(lease, error, operation, compiled.args);
-          }
-          throw error;
-        }
-        if (
-          compiled.operation &&
-          payload.data.session_id !== undefined &&
-          payload.data.session_id !== lease?.runtimeContext.replaySessionId
-        ) {
-          throw new AppError('RDC_CLI_PROTOCOL', 'replay session mismatch in native result.');
-        }
-        const current = getLease(ownerSession);
-        if (lease && (!current || current.version !== lease.version || current.contextId !== lease.contextId)) {
-          throw new AppError('RDC_PROBE_OWNER', 'lease changed during the call.');
-        }
-        return {
-          content: [{ type: 'text', text: JSON.stringify(payload) }],
-          details: {
-            action: input.action,
-            cliAction: compiled.operation ?? compiled.command,
-            exitCode: cli.exitCode,
-            durationMs: cli.duration_ms,
-            worldStateStamp: {
-              sessionId: ownerSession,
-              contextId: current?.contextId ?? null,
-              version: current?.version ?? null,
-            },
-          },
-        };
+        )
+          return await runCaptureLifecycle(
+            input,
+            { sessionId: sessionId ?? context?.sessionId ?? null, projectId: projectId ?? context?.projectId ?? null },
+            context,
+            signal,
+          );
+        if (input.action === 'probe') return await observeRdcOperation(input.rdc, toolCallId, signal, context);
+        if (input.action === 'preview_status') return await runPreviewStatus(context!, settings, signal);
+        return await runInstallationQuery(input.action, settings, signal);
       } catch (error) {
+        // A qualified native failure reaches the model as the evidence main verified, not as bare text.
+        if (error instanceof RdcNativeFailure && error.deliveryResult) throw error;
         return fail(error);
       }
     },

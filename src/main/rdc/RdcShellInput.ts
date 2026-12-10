@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
-import type { RdcTurnBinding } from './RdcTurnBindings';
 
 export const RdcDiscoverySchema = z.discriminatedUnion('kind', [
   z
@@ -37,15 +36,64 @@ export const RdcShellInputSchema = z.union([
 ]);
 export type RdcShellInput = z.infer<typeof RdcShellInputSchema>;
 
+/** The model-facing JSON schema of a catalog query, shared by every entry point that answers one. */
+export const RDC_DISCOVERY_PARAMETER = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind'],
+  properties: {
+    kind: { enum: ['search', 'describe', 'list'] },
+    query: {
+      type: 'string',
+      description:
+        'Rank frozen operation names, descriptions, and supporting fields. Search may be truncated. Use list for complete frozen capability coverage and describe for one operation contract.',
+    },
+    limit: { type: 'integer', minimum: 1, maximum: 20 },
+    operation: { type: 'string' },
+    cursor: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['offset', 'fingerprint'],
+      properties: {
+        offset: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+        fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+      },
+    },
+  },
+  oneOf: [
+    {
+      type: 'object',
+      properties: { kind: { const: 'search' }, query: {}, limit: {} },
+      required: ['query'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      properties: { kind: { const: 'describe' }, operation: {} },
+      required: ['operation'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      properties: { kind: { const: 'list' }, cursor: {}, limit: {} },
+      additionalProperties: false,
+    },
+  ],
+};
+export type RdcDiscoveryRequest = z.infer<typeof RdcDiscoverySchema>;
+
 /** Catalog-dependent query validation is identical at approval and execution. */
-export function assertRdcDiscovery(request: z.infer<typeof RdcDiscoverySchema>, binding: RdcTurnBinding): void {
-  if (request.kind === 'describe' && !binding.definitions.some((item) => item.name === request.operation)) {
+export function assertRdcDiscovery(
+  request: RdcDiscoveryRequest,
+  view: { readonly definitions: readonly { name: string }[]; readonly fingerprint: string },
+): void {
+  if (request.kind === 'describe' && !view.definitions.some((item) => item.name === request.operation)) {
     throw new AppError('RDC_EXECUTION_DENIED', 'unknown operation.');
   }
   if (request.kind === 'list' && request.cursor) {
-    if (request.cursor.fingerprint !== binding.definitionsFingerprint)
+    if (request.cursor.fingerprint !== view.fingerprint)
       throw new AppError('RDC_DISCOVERY_CURSOR', 'frozen catalog fingerprint mismatch.');
-    if (request.cursor.offset > binding.definitions.length)
+    if (request.cursor.offset > view.definitions.length)
       throw new AppError('RDC_DISCOVERY_CURSOR', 'offset is outside the frozen catalog.');
   }
 }

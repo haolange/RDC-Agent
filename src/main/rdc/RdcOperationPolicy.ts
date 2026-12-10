@@ -30,22 +30,25 @@ function denied(message: string): never {
   throw new AppError('RDC_EXECUTION_DENIED', message);
 }
 
-/** Same ownership check before approval and immediately before native execution. */
-export function assertRdcBindingOwnership(
-  context?: Pick<
-    ToolExecutionContext,
-    'sessionId' | 'projectId' | 'turnId' | 'accessCeiling' | 'excludeRdcLeaseTools' | 'rdcBinding'
-  >,
-) {
-  if (
-    !context ||
-    !allowsNativeRdcExecution(context) ||
-    context.excludeRdcLeaseTools ||
-    !context.sessionId ||
-    !context.projectId ||
-    !context.turnId
-  ) {
+type RdcBindingScope = Pick<
+  ToolExecutionContext,
+  'sessionId' | 'projectId' | 'turnId' | 'accessCeiling' | 'excludeRdcLeaseTools' | 'rdcBinding'
+>;
+
+/** Native execution: a full access ceiling over the owning lease, before approval and before the native call. */
+export function assertRdcBindingOwnership(context?: RdcBindingScope) {
+  if (!context || !allowsNativeRdcExecution(context))
     denied('native RDC execution requires a full access ceiling and the owning turn.');
+  return assertRdcLeaseBinding(context);
+}
+
+/**
+ * The owning turn still holds the lease, context, replay and catalog its binding froze; a read-only observation needs
+ * no more than this.
+ */
+export function assertRdcLeaseBinding(context?: RdcBindingScope) {
+  if (!context || context.excludeRdcLeaseTools || !context.sessionId || !context.projectId || !context.turnId) {
+    denied('RDC access requires the owning turn.');
   }
   const lease = assertRdcContextLeaseOwnership({ sessionId: context.sessionId, projectId: context.projectId });
   const retained = !lease ? getRdcContextLease(context.sessionId) : null;

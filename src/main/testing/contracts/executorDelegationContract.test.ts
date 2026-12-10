@@ -2,9 +2,10 @@
  * Executor delegation against a controlled RDC-Tool sample: the built-in Executor profile receives a delegated lease
  * through SubagentRunner, freezes its child binding from that lease, runs native `shell.rdc` operations serially on the
  * borrowed replay, and hands the replay back. Receipts live with the root session's replay incarnation, so the parent
- * reverts what the child left applied; an exit that is not confirmed isolates the parent.
+ * reverts what the child left applied; an exit that is not confirmed isolates the parent. A read-only Executor lent a
+ * planning Mission's replay observes it through `rdc_probe`, which returns the replay to its entry event.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,7 @@ import {
   type TurnHandle,
 } from '../../agent-runtime/orchestration/TurnCoordinator';
 import { wireSubagentRunner } from '../subagentRunnerDoubles';
+import { createRdcProbeTool } from '../../agent-runtime/orchestration/RdcProbeTool';
 import { executeRdcShell } from '../../rdc/executeRdcShell';
 import { readRdcHostControls } from '../../rdc/RdcHostControls';
 import { setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
@@ -39,6 +41,7 @@ import type { DelegationCapsule } from '../../agent-runtime/orchestration/delega
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
 
 const native = vi.hoisted(() => ({
+  activeEvent: 11,
   execute: vi.fn(),
   observe: vi.fn(async () => undefined),
   receipts: null as import('../../rdc/RdcExecutionReceipts').RdcExecutionReceipts | null,
@@ -80,6 +83,13 @@ vi.mock('../../settings/agent-manifests/AgentManifestService', async () => {
 });
 vi.mock('../../rdc/RdcCliInvokerService', () => ({ rdcCliInvokerService: { executeCLI: native.execute } }));
 vi.mock('../../rdc/RdcSessionService', () => ({ rdcSessionService: { observeAgentOperation: native.observe } }));
+vi.mock('../../agent-runtime/attachments/ToolImagePreviewStore', () => ({
+  recordToolImagePreview: async (input: { fileName: string; mimeType: string }) => ({
+    previewId: 'preview',
+    fileName: input.fileName,
+    mimeType: input.mimeType,
+  }),
+}));
 vi.mock('../../rdc/RdcExecutionReceipts', async (original) => ({
   ...(await original<typeof import('../../rdc/RdcExecutionReceipts')>()),
   rdcExecutionReceipts: {
@@ -136,23 +146,64 @@ const catalog = [
   replayOperation('rd.shader.revert_replacement', ['shader_replacement'], 'rollback', {
     replacement_id: { type: 'string' },
   }),
+  replayOperation('rd.debug.pixel_history', ['replay_position'], null, {
+    x: { type: 'integer' },
+    y: { type: 'integer' },
+  }),
+  replayOperation('rd.event.set_active', ['replay_position'], null, { event_id: { type: 'integer' } }),
+  {
+    ...replayOperation('rd.export.texture', ['replay_position', 'artifact_write'], 'measurement', {
+      texture_id: { type: 'string' },
+      output_path: { type: 'string' },
+    }),
+    path_inputs: [{ name: 'output_path', access: 'write' }],
+  },
 ];
+const ONE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
 const cli = { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'controlled-rdc' };
 const SOURCE_HASH = 'a'.repeat(64);
+
+/** Observations the controlled sample answers: pixel history selects the event it reads, an export writes its file. */
+function observation(operation: string, args: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (operation === 'rd.debug.pixel_history') {
+    native.activeEvent = 40;
+    return { modifications: [{ event_id: 40, passed: true }] };
+  }
+  if (operation === 'rd.event.set_active') {
+    native.activeEvent = Number(args.event_id);
+    return { active_event_id: native.activeEvent };
+  }
+  if (operation === 'rd.export.texture') {
+    writeFileSync(String(args.output_path), ONE_PIXEL_PNG);
+    return { saved_path: args.output_path };
+  }
+  return undefined;
+}
 
 /** The controlled RDC-Tool sample: each operation answers with the canonical envelope it publishes. */
 function answer(operation: string, args: Record<string, unknown>) {
   const data =
-    operation === 'rd.perf.get_event_durations'
-      ? { event_durations: [{ event_id: 11, duration_us: 2 }] }
-      : operation === 'rd.shader.replace_constant'
-        ? {
-            replacement_id: 'replacement-1',
-            status: 'applied',
-            resolved_event_id: 11,
-            replacement: { replacement_id: 'replacement-1', status: 'applied' },
-          }
-        : { replacement_id: args.replacement_id, reverted: true };
+    observation(operation, args) ??
+    (operation === 'rd.session.get_context'
+      ? {
+          context_id: CONTEXT,
+          current_session_id: REPLAY,
+          runtime: { active_event_id: native.activeEvent },
+          sessions: [{ session_id: REPLAY, capture_file_id: CAPTURE, shader_replacements: [] }],
+        }
+      : operation === 'rd.perf.get_event_durations'
+        ? { event_durations: [{ event_id: 11, duration_us: 2 }] }
+        : operation === 'rd.shader.replace_constant'
+          ? {
+              replacement_id: 'replacement-1',
+              status: 'applied',
+              resolved_event_id: 11,
+              replacement: { replacement_id: 'replacement-1', status: 'applied' },
+            }
+          : { replacement_id: args.replacement_id, reverted: true });
   return {
     exitCode: 0,
     stdout: JSON.stringify({ ok: true, result_kind: operation, meta: { process_identity: processIdentity }, data }),
@@ -232,6 +283,7 @@ beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'executor-delegation-'));
   const resolver = new SessionArtifactResolver({ resolveSessionPath: (id) => (id === ROOT ? directory : null) });
   native.receipts = new RdcExecutionReceipts(resolver, () => 'controlled-signing-key');
+  native.activeEvent = 11;
   native.execute.mockReset();
   native.execute.mockImplementation(async (_command: string, args: string[]) =>
     answer(args[0]!, JSON.parse(args[2]!) as Record<string, unknown>),
@@ -318,6 +370,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
     );
     expect(outstandingInterventions(receiptsForReplay(rdcExecutionReceipts, parent.rdcBinding!.identity!))).toEqual([]);
     expect(native.execute.mock.calls.map((call) => (call[1] as string[])[0])).toEqual([
+      'rd.session.get_context',
       'rd.perf.get_event_durations',
       'rd.shader.replace_constant',
       'rd.shader.revert_replacement',
@@ -345,6 +398,39 @@ describe('Executor delegation on a controlled RDC sample', () => {
 
     expect(result).toMatchObject({ status: 'complete', text: 'observed the open capture' });
     expect(native.execute).not.toHaveBeenCalled();
+    expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
+  });
+
+  it('lets the read-only Executor observe the lent replay through rdc_probe and returns it to its entry event', async () => {
+    const rootLease = getRdcContextLease(ROOT)!;
+    const result = await delegate(
+      async (child) => {
+        const context = {
+          ...executionContext(child, 'executor-turn', 'executor'),
+          accessCeiling: 'read-only' as const,
+          visionInputMode: 'native' as const,
+        };
+        const probe = createRdcProbeTool(child, PROJECT);
+        const observe = (operation: string, args: Record<string, unknown>, call: string) =>
+          probe.execute(call, { action: 'probe', rdc: { operation, args } }, undefined, undefined, context);
+        const history = await observe('rd.debug.pixel_history', { x: 4, y: 2 }, 'history');
+        expect(history.isError).not.toBe(true);
+        expect(native.activeEvent).toBe(11);
+        const texture = await observe('rd.export.texture', { texture_id: 'albedo' }, 'texture');
+        expect(texture.content[1]).toEqual({
+          type: 'image',
+          data: ONE_PIXEL_PNG.toString('base64'),
+          mimeType: 'image/png',
+        });
+        return 'observed the lent replay';
+      },
+      { agentId: 'debugger', accessCeiling: 'read-only' },
+    );
+
+    expect(result).toMatchObject({ status: 'complete', text: 'observed the lent replay' });
+    expect(native.execute.mock.calls.map((call) => (call[1] as string[])[0])).toContain('rd.event.set_active');
+    expect(native.observe).not.toHaveBeenCalled();
+    expect(native.receipts!.list(ROOT)).toEqual([]);
     expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
   });
 

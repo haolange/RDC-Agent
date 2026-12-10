@@ -494,15 +494,7 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
           enum: [...RDC_PROBE_ACTIONS],
         },
         inputId: { type: 'string' },
-        args: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            action: { type: 'string' },
-            eventId: { type: 'string' },
-            path: { type: 'string' },
-          },
-        },
+        rdc: { type: 'object' },
       },
     },
     icon: 'radar',

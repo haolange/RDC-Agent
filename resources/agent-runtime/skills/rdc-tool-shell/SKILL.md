@@ -11,7 +11,7 @@ audience:
 
 # RDC-Tool CLI Shell
 
-Mission 规划参数与成本；General 或其 Executor 在 owning context 用 `shell.rdc` 执行。操作以冻结 catalog 为准，参数与示例见 handoff 对应的 $debugger-rdc-tools、$analyzer-rdc-tools 或 $optimizer-rdc-tools。
+Mission 规划参数与成本；General 或其 Executor 在 owning context 用 `shell.rdc` 执行，只读委派用 `rdc_probe` 的 `probe`，输入相同。操作以冻结 catalog 为准，参数与示例见 $debugger-rdc-tools、$analyzer-rdc-tools 或 $optimizer-rdc-tools。
 
 ## 找到操作
 
@@ -24,7 +24,7 @@ Mission 规划参数与成本；General 或其 Executor 在 owning context 用 `
 {"rdc":{"discovery":{"kind":"list","limit":20}}}
 ```
 
-- 搜索含部分匹配，按相关度排序。用 `total`／`truncated` 判断覆盖，空或截断时换短词或精确操作名。`list` 的 `next` 原样用作 `cursor`。
+- 用 `total`／`truncated` 判断覆盖，空或截断时换短词或精确操作名。`list` 的 `next` 原样用作 `cursor`。
 - 调用前用 `describe` 读完整参数、前置条件、`effects` 和 `evidence_kind`；候选名称不能代替它。`available` 只是静态准入，不是操作授权。
 
 ## 调用

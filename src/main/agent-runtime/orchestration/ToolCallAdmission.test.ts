@@ -18,7 +18,7 @@ function plan(orchestratorOnly: boolean): EffectiveRuntimePlan {
 describe('orchestratorReplayDenial', () => {
   it('denies replay queries and native operations while General orchestrates an approved execution', () => {
     const denied = [
-      call(rdcProbe, { action: 'probe', args: { action: 'event_list' } }),
+      call(rdcProbe, { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } }),
       call(rdcProbe, { action: 'preview_status' }),
       call(shellTool as unknown as AgentTool, { rdc: { operation: 'pixel_history', args: {} } }),
       call(shellTool as unknown as AgentTool, { rdc: { discovery: true } }),
@@ -26,9 +26,10 @@ describe('orchestratorReplayDenial', () => {
     for (const item of denied) expect(orchestratorReplayDenial(item, plan(true))).toBe(ORCHESTRATOR_REPLAY_DENIAL);
   });
 
-  it('keeps capture lifecycle, offline probes and host commands with General', () => {
+  it('keeps capture lifecycle, offline probes, catalog queries and host commands with General', () => {
     const allowed = [
       call(rdcProbe, { action: 'capture_select', inputId: 'input-1' }),
+      call(rdcProbe, { action: 'probe', rdc: { discovery: { kind: 'search', query: 'pixel history' } } }),
       call(rdcProbe, { action: 'capture_restore' }),
       call(rdcProbe, { action: 'capture_recover' }),
       call(rdcProbe, { action: 'doctor' }),
@@ -38,7 +39,7 @@ describe('orchestratorReplayDenial', () => {
   });
 
   it('leaves turns outside an approved execution untouched', () => {
-    const query = call(rdcProbe, { action: 'probe', args: { action: 'event_list' } });
+    const query = call(rdcProbe, { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } });
     expect(orchestratorReplayDenial(query, plan(false))).toBeNull();
     expect(orchestratorReplayDenial(query, undefined)).toBeNull();
   });

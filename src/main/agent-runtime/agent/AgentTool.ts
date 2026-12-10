@@ -96,6 +96,8 @@ export interface AgentToolCaptureAccess {
   readonly nativeOperation?: (args: Record<string, unknown>) => boolean;
   /** The replay lifecycle step the call performs, if any; permission review gates it as a change to the owning replay. */
   readonly replayLifecycle?: (args: Record<string, unknown>) => ReplayLifecycleStep | null;
+  /** The catalog operation a read-only observation runs; per-operation policy denials, floors and audit apply to it. */
+  readonly observedOperation?: (args: Record<string, unknown>) => string | undefined;
 }
 
 /**

@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { RDC_DISCOVERY_OPERATION_IDS } from '@shared/constants/rdcDiscoveryOperations';
-import { parseShellRdcInput, type RdcShellInput } from '../../../rdc/RdcShellInput';
+import { parseShellRdcInput, RDC_DISCOVERY_PARAMETER, type RdcShellInput } from '../../../rdc/RdcShellInput';
 import { executeRdcShell } from '../../../rdc/executeRdcShell';
 import { createRdcProgressReporter } from '../../../rdc/RdcOperationProgress';
 import { processSupervisor } from '../../../runtime/ProcessSupervisor';
@@ -144,49 +144,7 @@ export const shellTool: AgentTool<
           { type: 'object', required: ['discovery'], properties: { discovery: {} }, additionalProperties: false },
         ],
         properties: {
-          discovery: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['kind'],
-            properties: {
-              kind: { enum: ['search', 'describe', 'list'] },
-              query: {
-                type: 'string',
-                description:
-                  'Rank frozen operation names, descriptions, and supporting fields. Search may be truncated. Use list for complete frozen capability coverage and describe for one operation contract.',
-              },
-              limit: { type: 'integer', minimum: 1, maximum: 20 },
-              operation: { type: 'string' },
-              cursor: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['offset', 'fingerprint'],
-                properties: {
-                  offset: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
-                  fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' },
-                },
-              },
-            },
-            oneOf: [
-              {
-                type: 'object',
-                properties: { kind: { const: 'search' }, query: {}, limit: {} },
-                required: ['query'],
-                additionalProperties: false,
-              },
-              {
-                type: 'object',
-                properties: { kind: { const: 'describe' }, operation: {} },
-                required: ['operation'],
-                additionalProperties: false,
-              },
-              {
-                type: 'object',
-                properties: { kind: { const: 'list' }, cursor: {}, limit: {} },
-                additionalProperties: false,
-              },
-            ],
-          },
+          discovery: RDC_DISCOVERY_PARAMETER,
           operation: {
             type: 'string',
             description: 'Discovered RDC operation allowed by its frozen capability contract. Owning live replay only.',

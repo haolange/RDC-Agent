@@ -408,7 +408,8 @@ export class AgentPermissionPolicyService {
       );
     }
     const replayAction = spec.capture?.replayLifecycle?.(input.toolCall.arguments) ?? null;
-    const blocked = toolPolicyDenial(input, replayAction ?? undefined);
+    const observed = spec.capture?.observedOperation?.(input.toolCall.arguments);
+    const blocked = toolPolicyDenial(input, replayAction ?? observed);
     if (blocked) return blocked;
     if (replayAction) {
       if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED: replay lifecycle requires a full access ceiling.');
@@ -440,7 +441,7 @@ export class AgentPermissionPolicyService {
     const baseline = this.evaluateBaseline(input, permissions, mode, workspaceRoot);
     if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !spec.shellCommand && !spec.hostCode)
       baseline.action = 'ask_user';
-    return applyPolicyFloor(input, baseline);
+    return applyPolicyFloor(input, observed ? { ...baseline, operation: observed } : baseline);
   }
 
   private evaluateBaseline(

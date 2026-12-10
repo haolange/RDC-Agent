@@ -17,10 +17,6 @@
     "src/main/agent-runtime/orchestration/BackgroundTaskTools.ts": {
       "lines": 155
     },
-    "src/main/agent-runtime/orchestration/RdcProbeTool.ts": {
-      "lines": 167,
-      "complexity": 92
-    },
     "src/main/agent-runtime/orchestration/RuntimeToolAssembly.ts": {
       "params": 8
     },
@@ -86,10 +82,6 @@
     "src/main/provider-catalog/catalogCompiler.ts": {
       "lines": 170,
       "complexity": 84
-    },
-    "src/main/rdc/executeRdcShell.ts": {
-      "lines": 317,
-      "complexity": 55
     },
     "src/main/rdc/RdcDevicePreparation.ts": {
       "lines": 226,

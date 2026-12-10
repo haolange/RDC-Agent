@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({
   app: { getPath: () => process.env.TEMP ?? process.cwd(), getAppPath: () => process.cwd() },
   safeStorage: {
@@ -7,8 +10,16 @@ vi.mock('electron', () => ({
     encryptString: (v: string) => Buffer.from(v),
   },
 }));
-import { compileRdcProbe, RdcProbeInputSchema } from '@shared/constants/rdcProbe';
-import { toolToDefinition } from '../agent/AgentTool';
+const native = vi.hoisted(() => ({ executeCLI: vi.fn<(command: string, argv?: string[]) => Promise<unknown>>() }));
+vi.mock('../../rdc/RdcCliInvokerService', () => ({ rdcCliInvokerService: native }));
+vi.mock('../attachments/ToolImagePreviewStore', () => ({
+  recordToolImagePreview: vi.fn(async (input: { fileName: string; mimeType: string }) => ({
+    previewId: 'preview',
+    fileName: input.fileName,
+    mimeType: input.mimeType,
+  })),
+}));
+import { toolToDefinition, type ToolExecutionContext } from '../agent/AgentTool';
 import { ToolValidator } from '../core/ToolValidator';
 import {
   clearRdcContextLeases,
@@ -18,9 +29,10 @@ import {
   registerRdcFault,
 } from '../../rdc/RdcRuntimeContextRegistry';
 import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
-import { createRdcProbeTool, type RdcProbeToolDeps } from './RdcProbeTool';
+import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
+import { createRdcProbeTool, RdcProbeInputSchema, type RdcProbeInput } from './RdcProbeTool';
+import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
 import type { ApprovedCaptureController } from './ApprovedCaptureController';
-import type { RdcProbeInput } from '@shared/constants/rdcProbe';
 
 const settings = {
   enabled: true,
@@ -30,7 +42,94 @@ const settings = {
   env: {},
   noProgressTimeoutMs: 300_000,
 };
-function context() {
+const processIdentity = {
+  status: 'available',
+  daemon: { pid: 10, start_generation: 'windows-filetime:1' },
+  worker: { pid: 11, start_generation: 'windows-filetime:2' },
+};
+const ONE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+function operation(name: string, overrides: Partial<RdcOperationDefinition> = {}): RdcOperationDefinition {
+  return {
+    name,
+    namespace: name.split('.')[1]!,
+    description: `${name} description`,
+    input_schema: {
+      type: 'object',
+      properties: { session_id: { type: 'string' }, event_id: { type: 'integer' } },
+      required: ['session_id'],
+      additionalProperties: false,
+    },
+    scope: 'replay',
+    effects: ['replay_position'],
+    evidence_kind: null,
+    path_inputs: [],
+    prerequisites: [{ requires: 'session_id' }],
+    execution_budget: {
+      rule: 'no_progress',
+      default_no_progress_ms: 300_000,
+      min_no_progress_ms: 30_000,
+      max_no_progress_ms: 3_600_000,
+    },
+    ...overrides,
+  };
+}
+const searchActions = operation('rd.event.search_actions');
+const listArtifacts = operation('rd.vfs.ls', {
+  scope: 'global',
+  effects: ['replay_position', 'artifact_write'],
+  prerequisites: [],
+  input_schema: {
+    type: 'object',
+    properties: { path: { type: 'string' } },
+    required: ['path'],
+    additionalProperties: false,
+  },
+});
+const exportTexture = operation('rd.export.texture', {
+  effects: ['replay_position', 'artifact_write'],
+  path_inputs: [{ name: 'output_path', access: 'write' }],
+  input_schema: {
+    type: 'object',
+    properties: { session_id: { type: 'string' }, texture_id: { type: 'string' }, output_path: { type: 'string' } },
+    required: ['session_id', 'texture_id', 'output_path'],
+    additionalProperties: false,
+  },
+});
+const diffImages = operation('rd.util.diff_images', {
+  scope: 'global',
+  effects: ['artifact_write'],
+  prerequisites: [],
+  path_inputs: [
+    { name: 'image_a_path', access: 'read' },
+    { name: 'image_b_path', access: 'read' },
+    { name: 'output_path', access: 'write' },
+  ],
+  input_schema: {
+    type: 'object',
+    properties: {
+      image_a_path: { type: 'string' },
+      image_b_path: { type: 'string' },
+      output_path: { type: 'string' },
+    },
+    required: ['image_a_path', 'image_b_path'],
+    additionalProperties: false,
+  },
+});
+const setActive = operation('rd.event.set_active');
+const debugStart = operation('rd.shader.debug_start', { effects: ['shader_debug', 'replay_position'] });
+const replaceShader = operation('rd.shader.edit_and_replace', {
+  effects: ['shader_replacement', 'replay_position', 'artifact_write'],
+  evidence_kind: 'intervention',
+});
+const catalog = [searchActions, listArtifacts, exportTexture, diffImages, setActive, debugStart, replaceShader];
+
+let workspace: string;
+
+function context(overrides: Partial<ToolExecutionContext> = {}): ToolExecutionContext {
   const lease = setRdcRuntimeContextForSession(
     's',
     {
@@ -47,47 +146,383 @@ function context() {
   return {
     sessionId: 's',
     projectId: 'p',
-    workspaceRoot: '.',
-    projectRootPath: '.',
-    rdcBinding: freezeRdcTurnBinding(settings, [], lease),
+    turnId: 't',
+    workspaceRoot: workspace,
+    projectRootPath: workspace,
+    visionInputMode: 'native',
+    rdcBinding: freezeRdcTurnBinding(settings, catalog, lease),
+    ...overrides,
   };
 }
-function result(
-  exitCode = 0,
-  body: unknown = { ok: true, result_kind: 'rd.session.get_context', data: { context_id: 'ctx' } },
-) {
+
+function cli(exitCode: number, body: unknown) {
   return { exitCode, stdout: typeof body === 'string' ? body : JSON.stringify(body), stderr: '', duration_ms: 1 };
 }
-afterEach(clearRdcContextLeases);
 
-describe('native RDC probe', () => {
-  it('exposes bounded query and approved capture actions without paths or context overrides', () => {
+/** A native replay whose active event moves with the operations it runs. */
+function replay(
+  options: {
+    movesTo?: number;
+    restores?: boolean;
+    answer?: (name: string, args: Record<string, unknown>) => unknown;
+  } = {},
+) {
+  const state = { active: 42 };
+  native.executeCLI.mockImplementation(async (command: string, argv: string[] = []) => {
+    if (command !== 'call') return cli(0, { ok: true, result_kind: command, data: { command } });
+    const [name, , json] = argv;
+    const args = JSON.parse(json!) as Record<string, unknown>;
+    if (name === 'rd.session.get_context')
+      return cli(0, {
+        ok: true,
+        result_kind: name,
+        meta: { process_identity: processIdentity },
+        data: {
+          context_id: 'ctx',
+          current_session_id: 'replay',
+          runtime: { active_event_id: state.active },
+          sessions: [{ session_id: 'replay', capture_file_id: 'file', shader_replacements: [] }],
+        },
+      });
+    if (name === 'rd.event.set_active') {
+      if (options.restores !== false) state.active = Number(args.event_id);
+      return cli(0, { ok: true, result_kind: name, data: { active_event_id: state.active } });
+    }
+    if (options.movesTo !== undefined) state.active = options.movesTo;
+    const answered = options.answer?.(name!, args);
+    return answered && typeof answered === 'object' && 'exitCode' in answered
+      ? answered
+      : cli(0, { ok: true, result_kind: name, meta: { process_identity: processIdentity }, data: answered ?? {} });
+  });
+  return state;
+}
+
+const calledOperations = () =>
+  native.executeCLI.mock.calls.map(([command, argv]) => (command === 'call' ? argv![0] : command));
+
+beforeEach(() => {
+  native.executeCLI.mockReset();
+  workspace = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-probe-test-')));
+});
+afterEach(() => {
+  clearRdcContextLeases();
+  fs.rmSync(workspace, { recursive: true, force: true });
+});
+
+describe('rdc_probe input', () => {
+  it('accepts read-only observations, catalog queries and approved capture actions, and nothing else', () => {
     const definition = toolToDefinition(createRdcProbeTool('s', 'p'));
     const validator = new ToolValidator();
     for (const input of [
       { action: 'enumerate' },
-      { action: 'probe', args: { action: 'event_list' } },
-      { action: 'probe', args: { action: 'event_show', eventId: '1248' } },
-      { action: 'probe', args: { action: 'pipeline_show' } },
-      { action: 'probe', args: { action: 'vfs_ls', path: '/draws' } },
+      { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: { query: { name_contains: 'Eye' } } } },
+      { action: 'probe', rdc: { discovery: { kind: 'search', query: 'pixel history' } } },
       { action: 'capture_select', inputId: 'registered' },
       { action: 'capture_restore' },
       { action: 'capture_recover' },
     ]) {
       expect(validator.validate(definition, input)).toEqual(input);
+      expect(RdcProbeInputSchema.safeParse(input).success).toBe(true);
     }
     for (const input of [
       { action: 'capture_select', capturePath: '/file.rdc' },
       { action: 'capture_select' },
-      { action: 'probe', contextId: 'foreign', args: { action: 'event_list' } },
-      { action: 'probe', args: { action: 'event_show', eventId: '1248', path: '/' } },
-      { action: 'enumerate', args: { action: 'event_list' } },
+      { action: 'probe', contextId: 'foreign', rdc: { operation: 'rd.event.search_actions', args: {} } },
+      { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {}, experimentId: 'e' } },
+      { action: 'probe', args: { action: 'event_list' } },
+      { action: 'enumerate', rdc: { discovery: { kind: 'list' } } },
     ]) {
-      expect(() => validator.validate(definition, input)).toThrow();
+      expect(RdcProbeInputSchema.safeParse(input).success).toBe(false);
     }
-    expect(() => compileRdcProbe({ action: 'capture_select', inputId: 'x' })).toThrow('RDC_PROBE_LIFECYCLE');
+  });
+});
+
+describe('read-only observation', () => {
+  it('runs a catalog read on the owned replay and leaves it at its entry event', async () => {
+    const state = replay({ answer: () => ({ matches: [{ event_id: 1248 }] }) });
+    const result = await createRdcProbeTool('s', 'p').execute(
+      'search',
+      { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
+      undefined,
+      undefined,
+      context(),
+    );
+    expect(result.isError).not.toBe(true);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
+      result: { data: { matches: [{ event_id: 1248 }] } },
+      invocation: { operation: 'rd.event.search_actions', args: { session_id: 'replay' } },
+    });
+    expect(calledOperations()).toEqual(['rd.session.get_context', 'rd.event.search_actions', 'rd.session.get_context']);
+    expect(state.active).toBe(42);
   });
 
+  it('returns a moved replay to its entry event, and quarantines it when the return cannot be shown', async () => {
+    const tool = createRdcProbeTool('s', 'p');
+    const request = { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } } as const;
+    const state = replay({ movesTo: 77 });
+    expect((await tool.execute('moved', request, undefined, undefined, context())).isError).not.toBe(true);
+    expect(state.active).toBe(42);
+    expect(native.executeCLI).toHaveBeenCalledWith(
+      'call',
+      [
+        'rd.event.set_active',
+        '--args-json',
+        JSON.stringify({ session_id: 'replay', event_id: 42 }),
+        '--daemon-context',
+        'ctx',
+      ],
+      expect.anything(),
+    );
+    expect(getRdcContextLease('s')?.quarantineReason).toBeUndefined();
+
+    replay({ movesTo: 77, restores: false });
+    const failed = await tool.execute('unrestored', request, undefined, undefined, context());
+    expect(failed.isError).toBe(true);
+    expect(failed.details).toMatchObject({ code: 'RDC_PROBE_RESTORE_UNCONFIRMED' });
+    expect(getRdcContextLease('s')?.quarantineReason).toBeDefined();
+  });
+
+  it('keeps the replay when RDC-Tool rejects a position-only read and the entry is verified unchanged', async () => {
+    replay({
+      answer: (name) =>
+        cli(1, {
+          schema_version: '3.0.0',
+          ok: false,
+          result_kind: name,
+          error: { code: 'invalid_argument', category: 'validation', message: 'session_id must have type string' },
+        }),
+    });
+    const failure = await createRdcProbeTool('s', 'p')
+      .execute(
+        'artifacts',
+        { action: 'probe', rdc: { operation: 'rd.vfs.ls', args: { path: '/artifacts' } } },
+        undefined,
+        undefined,
+        context(),
+      )
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(RdcNativeFailure);
+    expect((failure as RdcNativeFailure).deliveryResult?.details).toMatchObject({
+      nativeFailure: { code: 'invalid_argument' },
+      mainValidation: { preservationVerified: true, leaseState: 'retained', basis: 'position-verified' },
+    });
+    expect(getRdcContextLease('s')?.quarantineReason).toBeUndefined();
+  });
+
+  it('quarantines a read whose replay runtime failed', async () => {
+    replay({
+      answer: (name) =>
+        cli(1, {
+          schema_version: '3.0.0',
+          ok: false,
+          result_kind: name,
+          error: { code: 'replay_fatal_error', category: 'runtime', message: 'Connection lost to remote server' },
+        }),
+    });
+    const failure = await createRdcProbeTool('s', 'p')
+      .execute(
+        'fatal',
+        { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
+        undefined,
+        undefined,
+        context(),
+      )
+      .catch((error: unknown) => error);
+    expect((failure as RdcNativeFailure).deliveryResult?.details).toMatchObject({
+      mainValidation: { preservationVerified: false, leaseState: 'quarantined' },
+    });
+    expect(getRdcContextLease('s')?.quarantineCause).toMatchObject({
+      operation: 'rd.event.search_actions',
+      code: 'replay_fatal_error',
+    });
+  });
+
+  it.each(['rd.shader.debug_start', 'rd.shader.edit_and_replace', 'rd.event.set_active'])(
+    'refuses %s without reaching the replay',
+    async (name) => {
+      replay();
+      const result = await createRdcProbeTool('s', 'p').execute(
+        'refused',
+        { action: 'probe', rdc: { operation: name, args: {} } },
+        undefined,
+        undefined,
+        context(),
+      );
+      expect(result.isError).toBe(true);
+      expect((result.content[0] as { text: string }).text).toMatch(/RDC_EXECUTION_DENIED: .*read-only observation/);
+      expect(native.executeCLI).not.toHaveBeenCalled();
+    },
+  );
+
+  it('discovers only the operations an observation may run, under that view’s own fingerprint', async () => {
+    const tool = createRdcProbeTool('s', 'p');
+    const listed = await tool.execute(
+      'list',
+      { action: 'probe', rdc: { discovery: { kind: 'list', limit: 20 } } },
+      undefined,
+      undefined,
+      context(),
+    );
+    const page = JSON.parse((listed.content[0] as { text: string }).text);
+    expect(page.data.operations.map((item: { name: string }) => item.name)).toEqual([
+      'rd.event.search_actions',
+      'rd.vfs.ls',
+      'rd.export.texture',
+      'rd.util.diff_images',
+    ]);
+    expect(page.fingerprint).not.toBe(context().rdcBinding!.definitionsFingerprint);
+    const describeReplacement = await tool.execute(
+      'describe',
+      { action: 'probe', rdc: { discovery: { kind: 'describe', operation: 'rd.shader.edit_and_replace' } } },
+      undefined,
+      undefined,
+      context(),
+    );
+    expect(describeReplacement.isError).toBe(true);
+    expect(native.executeCLI).not.toHaveBeenCalled();
+  });
+
+  it('chooses every output path itself and returns an exported image without its staging path', async () => {
+    replay({
+      answer: (_name, args) => {
+        fs.writeFileSync(String(args.output_path), ONE_PIXEL_PNG);
+        return { saved_path: args.output_path };
+      },
+    });
+    const tool = createRdcProbeTool('s', 'p');
+    const refused = await tool.execute(
+      'chosen-path',
+      {
+        action: 'probe',
+        rdc: {
+          operation: 'rd.export.texture',
+          args: { texture_id: 'tex', output_path: path.join(workspace, 'a.png') },
+        },
+      },
+      undefined,
+      undefined,
+      context(),
+    );
+    expect(refused.isError).toBe(true);
+    expect(native.executeCLI).not.toHaveBeenCalled();
+
+    const request = { action: 'probe', rdc: { operation: 'rd.export.texture', args: { texture_id: 'tex' } } } as const;
+    const exported = await tool.execute('export', request, undefined, undefined, context());
+    expect(exported.isError).not.toBe(true);
+    expect(exported.content[1]).toEqual({
+      type: 'image',
+      data: ONE_PIXEL_PNG.toString('base64'),
+      mimeType: 'image/png',
+    });
+    const text = (exported.content[0] as { text: string }).text;
+    expect(JSON.parse(text).result.data.saved_path).toBe('[image 1 returned as an image block]');
+    expect(text).not.toContain('rdc-observation-');
+    expect(fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('rdc-observation-'))).toEqual([]);
+
+    const blind = await tool.execute('blind', request, undefined, undefined, context({ visionInputMode: 'disabled' }));
+    expect(blind.content).toHaveLength(1);
+    expect(JSON.parse((blind.content[0] as { text: string }).text).result.data.saved_path).toMatch(
+      /does not accept images/,
+    );
+  });
+
+  it('refuses a protected input, since an observation cannot ask for approval', async () => {
+    replay();
+    const secret = path.join(workspace, '.env');
+    const image = path.join(workspace, 'b.png');
+    fs.writeFileSync(secret, 'TOKEN=x');
+    fs.writeFileSync(image, ONE_PIXEL_PNG);
+    const result = await createRdcProbeTool('s', 'p').execute(
+      'protected',
+      {
+        action: 'probe',
+        rdc: { operation: 'rd.util.diff_images', args: { image_a_path: secret, image_b_path: image } },
+      },
+      undefined,
+      undefined,
+      context(),
+    );
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toMatch(/Protected input/);
+    expect(native.executeCLI).not.toHaveBeenCalled();
+  });
+
+  it('does not observe the parent while a child holds its lease or while it is quarantined', async () => {
+    replay();
+    const tool = createRdcProbeTool('s', 'p');
+    const request = { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } } as const;
+    const current = context();
+    grantDelegatedLease({ parentSessionId: 's', childSessionId: 'child', ownerTurnId: 'turn' });
+    expect((await tool.execute('t', request, undefined, undefined, current)).isError).toBe(true);
+    clearRdcContextLeases();
+    const next = context();
+    registerRdcFault({
+      sessionId: 's',
+      expectedVersion: getRdcContextLease('s')!.version,
+      operation: 'rd.test',
+      nativeArgs: {},
+      cause: 'native_failure',
+      reason: 'uncertain',
+    });
+    expect((await tool.execute('t', request, undefined, undefined, next)).isError).toBe(true);
+    expect((await tool.execute('t', request, undefined, undefined, context({ turnId: undefined }))).isError).toBe(true);
+    expect(native.executeCLI).not.toHaveBeenCalled();
+  });
+});
+
+describe('installation queries and preview', () => {
+  it('requires a configured binding and runs the installation commands', async () => {
+    replay();
+    expect((await createRdcProbeTool('s', 'p').execute('t', { action: 'doctor' })).isError).toBe(true);
+    const tool = createRdcProbeTool('s', 'p');
+    for (const action of ['doctor', 'version', 'enumerate'] as const)
+      expect((await tool.execute('t', { action }, undefined, undefined, context())).isError).not.toBe(true);
+    expect(native.executeCLI.mock.calls.map(([command, args]) => [command, args ?? []])).toEqual([
+      ['doctor', []],
+      ['version', ['--json']],
+      ['tools', ['list']],
+    ]);
+  });
+
+  it('records a preview status failure on the owning lease', async () => {
+    native.executeCLI.mockResolvedValue(
+      cli(1, {
+        schema_version: '3.0.0',
+        ok: false,
+        result_kind: 'session',
+        error: { code: 'replay_fatal_error', category: 'runtime', message: 'Connection lost to remote server' },
+      }),
+    );
+    const result = await createRdcProbeTool('s', 'p').execute(
+      'preview',
+      { action: 'preview_status' },
+      undefined,
+      undefined,
+      context(),
+    );
+    expect(result.isError).toBe(true);
+    expect(getRdcContextLease('s')?.quarantineCause).toMatchObject({ code: 'replay_fatal_error' });
+  });
+
+  it.each([
+    { action: 'probe', args: { action: 'event_list' } },
+    { action: 'doctor', rdc: { discovery: { kind: 'list' } } },
+    { action: 'capture_select', inputId: '' },
+    { action: 'lease_open', capturePath: '/file.rdc' },
+  ])('rejects an invalid request without reaching RDC-Tool: %j', async (input) => {
+    const response = await createRdcProbeTool('s', 'p').execute(
+      't',
+      input as unknown as RdcProbeInput,
+      undefined,
+      undefined,
+      context(),
+    );
+    expect(response.isError).toBe(true);
+    expect(native.executeCLI).not.toHaveBeenCalled();
+  });
+});
+
+describe('approved capture lifecycle', () => {
   it('routes selection only to the main-owned approved General controller', async () => {
     const current = context();
     const select = vi.fn(async () => ({
@@ -122,15 +557,8 @@ describe('native RDC probe', () => {
     const tool = createRdcProbeTool('s', 'p');
     for (const denied of [
       current,
-      { ...current, agentId: 'general', accessCeiling: 'read-only' as const, turnId: 't', captureControl },
-      {
-        ...current,
-        agentId: 'general',
-        accessCeiling: 'full' as const,
-        turnId: 't',
-        captureControl,
-        projectId: 'other',
-      },
+      { ...current, agentId: 'general', accessCeiling: 'read-only' as const, captureControl },
+      { ...current, agentId: 'general', accessCeiling: 'full' as const, captureControl, projectId: 'other' },
     ]) {
       expect(
         (await tool.execute('select', { action: 'capture_select', inputId: 'b' }, undefined, undefined, denied))
@@ -138,7 +566,7 @@ describe('native RDC probe', () => {
       ).toBe(true);
     }
     expect(select).not.toHaveBeenCalled();
-    const owning = { ...current, agentId: 'general', accessCeiling: 'full' as const, turnId: 't', captureControl };
+    const owning = { ...current, agentId: 'general', accessCeiling: 'full' as const, captureControl };
     const selected = await tool.execute(
       'select',
       { action: 'capture_select', inputId: 'b' },
@@ -180,7 +608,7 @@ describe('native RDC probe', () => {
       restore: vi.fn(async () => ({ changed: true })),
       restorationStatus,
     } as unknown as ApprovedCaptureController;
-    const owning = { ...current, agentId: 'general', accessCeiling: 'full' as const, turnId: 't', captureControl };
+    const owning = { ...current, agentId: 'general', accessCeiling: 'full' as const, captureControl };
     const tool = createRdcProbeTool('s', 'p');
     const observed = await tool.execute('restore', { action: 'capture_restore' }, undefined, undefined, owning);
     expect(observed.details).toMatchObject({
@@ -191,349 +619,5 @@ describe('native RDC probe', () => {
     const failed = await tool.execute('restore-failed', { action: 'capture_restore' }, undefined, undefined, owning);
     expect(failed.isError).toBe(true);
     expect(failed.details).toMatchObject({ code: 'RDC_RESTORE_UNCONFIRMED' });
-  });
-
-  it('does not probe the parent while a child holds its lease or while it is quarantined', async () => {
-    const current = context();
-    grantDelegatedLease({ parentSessionId: 's', childSessionId: 'child', ownerTurnId: 'turn' });
-    const executeCli = vi.fn();
-    const tool = createRdcProbeTool('s', 'p', { executeCli });
-    expect((await tool.execute('t', { action: 'probe' }, undefined, undefined, current)).isError).toBe(true);
-    expect(executeCli).not.toHaveBeenCalled();
-    clearRdcContextLeases();
-    const next = context();
-    registerRdcFault({
-      sessionId: 's',
-      expectedVersion: getRdcContextLease('s')!.version,
-      operation: 'rd.test',
-      nativeArgs: {},
-      cause: 'native_failure',
-      reason: 'uncertain',
-    });
-    expect((await tool.execute('t', { action: 'probe' }, undefined, undefined, next)).isError).toBe(true);
-    expect(executeCli).not.toHaveBeenCalled();
-  });
-
-  it('records an ordinary probe replay fault on its owning lease so the turn can recover', async () => {
-    const current = context();
-    const executeCli = vi.fn<NonNullable<RdcProbeToolDeps['executeCli']>>(async () =>
-      result(1, {
-        schema_version: '3.0.0',
-        ok: false,
-        result_kind: 'rd.resource.list',
-        error: { code: 'replay_fatal_error', category: 'runtime', message: 'Connection lost to remote server' },
-      }),
-    );
-    const tool = createRdcProbeTool('s', 'p', { executeCli });
-    const query = { action: 'probe', args: { action: 'resource_list' } } as const;
-    expect((await tool.execute('resources', query, undefined, undefined, current)).isError).toBe(true);
-    expect(getRdcContextLease('s')?.quarantineCause).toMatchObject({
-      operation: 'rd.resource.list',
-      code: 'replay_fatal_error',
-      argsFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
-    });
-    expect((await tool.execute('repeat', query, undefined, undefined, current)).isError).toBe(true);
-    expect(executeCli).toHaveBeenCalledOnce();
-  });
-
-  it('restores the entry event after a pipeline query and quarantines an unconfirmed restoration', async () => {
-    const current = context();
-    const processIdentity = {
-      status: 'available',
-      daemon: { pid: 10, start_generation: 'windows-filetime:1' },
-      worker: { pid: 11, start_generation: 'windows-filetime:2' },
-    };
-    let active = 42;
-    let failRestore = false;
-    const executeCli = vi.fn<NonNullable<RdcProbeToolDeps['executeCli']>>(async (command, args = []) => {
-      if (command === 'pipeline') {
-        active = 77;
-        return result(0, {
-          ok: true,
-          result_kind: 'rd.pipeline.get_state',
-          meta: { process_identity: processIdentity },
-          data: { resolved_event_id: 77 },
-        });
-      }
-      if (args[0] === 'rd.event.set_active') {
-        if (failRestore) throw new Error('restore failed');
-        active = JSON.parse(args[2]).event_id;
-        return result(0, { ok: true, result_kind: 'rd.event.set_active', data: { active_event_id: active } });
-      }
-      return result(0, {
-        ok: true,
-        result_kind: 'rd.session.get_context',
-        meta: { process_identity: processIdentity },
-        data: {
-          context_id: 'ctx',
-          current_session_id: 'replay',
-          runtime: { session_id: 'replay', capture_file_id: 'file', active_event_id: active },
-          sessions: [{ session_id: 'replay', capture_file_id: 'file', shader_replacements: [] }],
-        },
-      });
-    });
-    const tool = createRdcProbeTool('s', 'p', { executeCli });
-    const query = { action: 'probe', args: { action: 'pipeline_show', eventId: '77' } } as const;
-    const observed = await tool.execute('pipeline', query, undefined, undefined, current);
-    expect(observed.isError).not.toBe(true);
-    expect(JSON.parse((observed.content[0] as { text: string }).text).data.resolved_event_id).toBe(77);
-    expect(active).toBe(42);
-    expect(getRdcContextLease('s')?.quarantineReason).toBeUndefined();
-
-    failRestore = true;
-    const failed = await tool.execute('pipeline-failed', query, undefined, undefined, current);
-    expect(failed.isError).toBe(true);
-    expect(failed.details?.code).toBe('RDC_PROBE_RESTORE_UNCONFIRMED');
-    expect(getRdcContextLease('s')?.quarantineReason).toContain('could not prove restoration');
-  });
-
-  it.each([
-    { code: 'event_not_found', preserved: true, quarantined: false, stage: 'pipeline' },
-    { code: 'replay_fatal_error', preserved: false, quarantined: true, stage: 'pipeline' },
-    { code: 'replay_fatal_error', preserved: false, quarantined: true, stage: 'context' },
-  ])(
-    'retains only proven unchanged pipeline failures: $stage/$code',
-    async ({ code, preserved, quarantined, stage }) => {
-      const current = context();
-      const processIdentity = {
-        status: 'available',
-        daemon: { pid: 10, start_generation: 'windows-filetime:1' },
-        worker: { pid: 11, start_generation: 'windows-filetime:2' },
-      };
-      const executeCli = vi.fn<NonNullable<RdcProbeToolDeps['executeCli']>>(async (command) =>
-        command === stage || (stage === 'context' && command === 'call')
-          ? result(1, {
-              schema_version: '3.0.0',
-              ok: false,
-              result_kind: stage === 'context' ? 'rd.session.get_context' : 'rd.pipeline.get_state',
-              error: {
-                code,
-                category: preserved ? 'validation' : 'runtime',
-                message: 'query failed',
-                details: preserved ? { effects_attempted: false, context_preserved: true } : {},
-              },
-            })
-          : result(0, {
-              ok: true,
-              result_kind: 'rd.session.get_context',
-              meta: { process_identity: processIdentity },
-              data: {
-                context_id: 'ctx',
-                current_session_id: 'replay',
-                runtime: { session_id: 'replay', capture_file_id: 'file', active_event_id: 42 },
-                sessions: [{ session_id: 'replay', capture_file_id: 'file', shader_replacements: [] }],
-              },
-            }),
-      );
-      const observed = await createRdcProbeTool('s', 'p', { executeCli }).execute(
-        'failure',
-        { action: 'probe', args: { action: 'pipeline_show', eventId: '77' } },
-        undefined,
-        undefined,
-        current,
-      );
-      expect(observed.isError).toBe(true);
-      expect(Boolean(getRdcContextLease('s')?.quarantineReason)).toBe(quarantined);
-    },
-  );
-
-  it('requires a configured binding and compiles only parser-backed native commands', async () => {
-    expect((await createRdcProbeTool('s', 'p').execute('t', { action: 'doctor' })).isError).toBe(true);
-    const current = context();
-    const executeCli = vi.fn<NonNullable<RdcProbeToolDeps['executeCli']>>(async () => result());
-    const tool = createRdcProbeTool('s', 'p', { executeCli });
-    for (const action of ['doctor', 'version', 'enumerate'] as const)
-      expect((await tool.execute('t', { action }, undefined, undefined, current)).isError).not.toBe(true);
-    expect(executeCli.mock.calls.map(([command, args]) => [command, args])).toEqual([
-      ['doctor', []],
-      ['version', ['--json']],
-      ['tools', ['list']],
-    ]);
-    expect(compileRdcProbe({ action: 'preview_status' }).args).toEqual(['preview', 'status']);
-    expect(compileRdcProbe({ action: 'probe', args: { action: 'event_show', eventId: '42' } })).toMatchObject({
-      command: 'event',
-      args: ['show', '--event-id', '42'],
-    });
-  });
-
-  it.each([
-    { action: 'probe', args: { action: 'shader-replace' } },
-    { action: 'probe', args: { action: 'context_status', argv: '--evil' } },
-    { action: 'probe', args: { action: 'vfs_cat', path: '/resources' } },
-    { action: 'probe', args: { action: 'vfs_ls', path: '/../secret' } },
-    { action: 'probe', args: { action: 'event_show' } },
-    { action: 'doctor', args: { action: 'context_status' } },
-    { action: 'capture_select', inputId: '' },
-    { action: 'lease_open', capturePath: '/file.rdc' },
-  ])('rejects an invalid or unbounded request: %j', async (input) => {
-    const executeCli = vi.fn();
-    const response = await createRdcProbeTool('s', 'p', { executeCli }).execute(
-      't',
-      input as RdcProbeInput,
-      undefined,
-      undefined,
-      context(),
-    );
-    expect(response.isError).toBe(true);
-    expect(executeCli).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    result(2),
-    result(0, ''),
-    result(0, 'RDOC\u0000capture'),
-    result(0, { ok: false }),
-    result(0, { ok: true }),
-  ])('never treats malformed native output as success', async (cli) => {
-    const response = await createRdcProbeTool('s', 'p', { executeCli: vi.fn(async () => cli) }).execute(
-      't',
-      { action: 'probe' },
-      undefined,
-      undefined,
-      context(),
-    );
-    expect(response.isError).toBe(true);
-    expect(JSON.stringify(response)).not.toContain('RDOC');
-  });
-
-  it('rejects stale bindings, foreign responses, and cancellation without mutating ownership', async () => {
-    const old = context();
-    context();
-    const executeCli = vi.fn(async () => result());
-    const tool = createRdcProbeTool('s', 'p', { executeCli });
-    expect((await tool.execute('t', { action: 'probe' }, undefined, undefined, old)).isError).toBe(true);
-    expect(executeCli).not.toHaveBeenCalled();
-    const current = context();
-    const bad = createRdcProbeTool('s', 'p', {
-      executeCli: vi.fn(async () => result(0, { ok: true, result_kind: 'context', data: { context_id: 'other' } })),
-    });
-    expect((await bad.execute('t', { action: 'probe' }, undefined, undefined, current)).isError).toBe(true);
-    const abort = new AbortController();
-    abort.abort();
-    expect((await tool.execute('t', { action: 'probe' }, abort.signal, undefined, current)).isError).toBe(true);
-    expect(getRdcContextLease('s')?.contextId).toBe('ctx');
-  });
-
-  it('pages and searches the event tree through read-only catalog operations bound to the owned replay', async () => {
-    expect(
-      compileRdcProbe(
-        { action: 'probe', args: { action: 'event_list', offset: 256, limit: 100, maxDepth: 2, nameContains: 'Eye' } },
-        'replay',
-      ),
-    ).toEqual({
-      command: 'call',
-      operation: 'rd.event.get_action_tree',
-      needsContext: true,
-      args: [
-        'rd.event.get_action_tree',
-        '--args-json',
-        JSON.stringify({
-          session_id: 'replay',
-          offset: 256,
-          limit: 100,
-          max_depth: 2,
-          filter: { name_contains: 'Eye' },
-        }),
-      ],
-    });
-    expect(
-      compileRdcProbe(
-        {
-          action: 'probe',
-          args: { action: 'event_search', eventIdMin: 300, eventIdMax: 500, flagsInclude: ['Drawcall'] },
-        },
-        'replay',
-      ).args,
-    ).toEqual([
-      'rd.event.search_actions',
-      '--args-json',
-      JSON.stringify({
-        session_id: 'replay',
-        query: { event_id_min: 300, event_id_max: 500, flags_include: ['Drawcall'] },
-      }),
-    ]);
-    expect(() => compileRdcProbe({ action: 'probe', args: { action: 'event_list' } })).toThrow('RDC_PROBE_OWNER');
-    for (const args of [
-      { action: 'event_show', eventId: '1', offset: 2 },
-      { action: 'event_list', flagsInclude: ['Drawcall'] },
-      { action: 'event_search' },
-      { action: 'event_search', nameContains: 'x', path: '/' },
-    ]) {
-      expect(RdcProbeInputSchema.safeParse({ action: 'probe', args }).success, JSON.stringify(args)).toBe(false);
-    }
-
-    const tree = {
-      ok: true,
-      result_kind: 'rd.event.get_action_tree',
-      data: {
-        session_id: 'replay',
-        nodes: Array.from({ length: 400 }, (_, id) => ({ event_id: id, name: 'vkCmdDrawIndexed'.repeat(4) })),
-        pagination: { total_root_count: 592, truncated: true },
-      },
-    };
-    const executeCli = vi.fn(async () => result(0, tree));
-    const listed = await createRdcProbeTool('s', 'p', { executeCli }).execute(
-      't',
-      { action: 'probe', args: { action: 'event_list', limit: 400 } },
-      undefined,
-      undefined,
-      context(),
-    );
-    expect(listed.isError).not.toBe(true);
-    expect(executeCli).toHaveBeenCalledWith(
-      'call',
-      [
-        'rd.event.get_action_tree',
-        '--args-json',
-        JSON.stringify({ session_id: 'replay', limit: 400 }),
-        '--daemon-context',
-        'ctx',
-      ],
-      expect.anything(),
-    );
-    const text = (listed.content[0] as { text: string }).text;
-    expect(text.length).toBeGreaterThan(16 * 1024);
-    expect(JSON.parse(text)).toEqual(tree);
-
-    for (const foreign of [
-      { ...tree, result_kind: 'rd.event.search_actions' },
-      { ...tree, data: { ...tree.data, session_id: 'other' } },
-    ]) {
-      const rejected = await createRdcProbeTool('s', 'p', {
-        executeCli: vi.fn(async () => result(0, foreign)),
-      }).execute('t', { action: 'probe', args: { action: 'event_list' } }, undefined, undefined, context());
-      expect(rejected.isError).toBe(true);
-    }
-  });
-
-  it('treats empty optional query values as omission while requiring specific event identities', async () => {
-    const request = { action: 'probe', args: { action: 'event_show', eventId: '1248', path: '' } } as const;
-    expect(RdcProbeInputSchema.parse(request)).toEqual({
-      action: 'probe',
-      args: { action: 'event_show', eventId: '1248' },
-    });
-    expect(
-      RdcProbeInputSchema.safeParse({ action: 'probe', args: { action: 'event_show', eventId: '' } }).success,
-    ).toBe(false);
-    expect(
-      RdcProbeInputSchema.safeParse({
-        action: 'probe',
-        args: { action: 'event_show', eventId: '1248', path: '/secret' },
-      }).success,
-    ).toBe(false);
-    const executeCli = vi.fn(async () => result());
-    const response = await createRdcProbeTool('s', 'p', { executeCli }).execute(
-      't',
-      request,
-      undefined,
-      undefined,
-      context(),
-    );
-    expect(response.isError).not.toBe(true);
-    expect(executeCli).toHaveBeenCalledWith(
-      'event',
-      ['show', '--event-id', '1248', '--daemon-context', 'ctx'],
-      expect.anything(),
-    );
   });
 });

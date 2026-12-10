@@ -14,7 +14,7 @@ RDC Runtime 是 RDC-Agent 的资源解析、Prompt 构建与运行期可观测�
 
 RDC-Tool 的 canonical JSON 对原生非有限浮点值使用字符串 `"NaN"`、`"Infinity"`、`"-Infinity"`，保留其异常事实而不伪造 0；有限数值仍为 JSON number。主进程严格解析 JSON，缺失、非法输出和截断分别报错并隔离不确定的 replay/context。字符串标记不能当作有效数值参与因果或性能结论。
 
-原生 controller 发生 fatal 错误后可能继续返回默认零值或空对象。Tool 在非生命周期操作实际访问 controller 时及结果发布前检查 `GetFatalErrorStatus`；语义参数校验仍先于原生访问，生命周期清理入口保留。`replay_fatal_error` 与无法核验健康的 `replay_health_unavailable` 都不是有效测量或恢复证明，主进程按原有未知结果规则隔离 owning lease，不发布成功证据。健康控制器的合法零值不受此规则影响；瞬时健康回执也不保证之后的连接或实验恢复。
+原生 controller 发生 fatal 错误后可能继续返回默认零值或空对象。Tool 在非生命周期操作实际访问 controller 时及结果发布前检查 `GetFatalErrorStatus`；语义参数校验仍先于原生访问，生命周期清理入口保留。`replay_fatal_error` 与无法核验健康的 `replay_health_unavailable` 都不是有效测量或恢复证明，主进程把它们与 `daemon_owner_unavailable` 同列为基础设施失败，纯读操作也隔离 owning lease，不发布成功证据。健康控制器的合法零值不受此规则影响；瞬时健康回执也不保证之后的连接或实验恢复。
 
 `daemon_owner_unavailable` 属于 runtime 基础设施失败。主进程将有长度限制的单行 `reason` 和 `recovery_hint` 附到原生错误提示；可交付的 details 按下方原生失败合同提供，凭据和私有 owner 路径不对外暴露。没有可核验的无效果和恢复证明时，仍按未知结果规则隔离 owning lease。准备阶段清理未确认时保留首次 issue、错误码、恢复信息和原始 native error，附加清理诊断，并保留设备 reservation 与 owning context，直至清理得到确认。
 
@@ -28,15 +28,16 @@ RDC-Tool 的 canonical JSON 对原生非有限浮点值使用字符串 `"NaN"`�
 
 - **不隔离**：
   - 纯读操作（效果只有 `artifact_write`）收到同一操作的 canonical 原生错误；
+  - 只有位置类效果（`replay_position`、`replay_position_temporary`、`artifact_write`）的操作在原生阶段收到同一操作的 canonical 错误，且不带 RDC-Tool 的还原声明：主进程重读现场，lease 归属、进程身份与替换集合不变，当前事件等于调用前（只读观察先切回入口事件并确认）。`rd.session.observe` 与 `rd.replay.set_frame` 改变的状态不在比对范围内，不适用；
   - 操作开始之前的位置预读收到 canonical 错误；
   - 调用被取消，RDC-Tool 以未终止 worker 的回执结束，并且被取消的是预读或纯读；
   - 结果已证明回放状态之后，主进程自身的校验、回执或观测失败。
 - **隔离**：
-  - 进程类失败（worker 卡住或丢失、daemon 丢失或不应答、取消）以及 `daemon_owner_unavailable`；
+  - 进程类失败（worker 卡住或丢失、daemon 丢失或不应答、取消），以及基础设施错误码 `daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable`；
   - 会改变位置或 shader 的操作缺少结果或恢复证明；
   - 结果身份不符；
   - shader 替换成功，但主进程没能签成回执（这个替换无法经回执回滚）。
-- 保留 lease 的失败在 `mainValidation.basis` 写明依据：`pure-read`、`operation-not-run` 或 `result-proven`。下文的无效果证明与恢复证明规则继续适用。
+- 保留 lease 的失败在 `mainValidation.basis` 写明依据：`pure-read`、`operation-not-run`、`result-proven` 或 `position-verified`。下文的无效果证明与恢复证明规则继续适用。
 - 隔离之后由宿主自动恢复，见「回放隔离与恢复投影」。
 
 ## runtime_context 与宿主控制事实
@@ -232,7 +233,7 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 `executeRdcShell` 与人工操作共享 context 队列；native 返回及签名回执完成后，只有 catalog 声明改变回放位置或 shader replacement 的操作才观察并记录足迹，使用该 turn 的冻结 CLI。只读查询不触发额外 replay/export；测量操作是自包含的 awaited 调用，观察不会插入 sampling 内部。是否刷新由操作影响决定，不按工具名称特判。多条命令构成的 experiment 是证据生命周期，不是持续采样事务：有状态操作之间的观察会执行 replay/export，不承诺整个 experiment 零扰动。
 
-规划期由 Mission 委派的只读 executor 执行 `rdc_probe pipeline_show`，可临时访问指定事件；主进程在同一 context 队列内保存并核对原生位置、执行查询、恢复入口事件，再核对回放身份与替换集合。恢复无法确认时隔离 lease，不把旧界面位置当作原生恢复证明。
+`rdc_probe` 的只读观察与 `shell.rdc` 共用 `src/main/rdc/RdcOperationCall.ts` 的执行、身份核验与失败判定。带 `replay_position` 的操作做完后，主进程在同一 context 队列内用 `rd.event.set_active` 切回调用前的事件并重读确认，再核对回放身份与替换集合；确认不了就隔离 lease，不把旧界面位置当作原生恢复证明。只读观察不记录界面观测：位置已回到原处。
 
 `runtime_context.rdc.hostControls.replayIsolation` 是 Main 对当前受控 context 的点时排他证明，读取实际 owning lease、冻结身份和该 turn 持有的交互锁；委派 lease 读取授予它的 parent 回合在根会话持有的锁。非 owner、漂移、隔离、parent 在委派期间、同 context 重复 lease 或未持锁均返回 unavailable。
 
@@ -356,10 +357,11 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - 获批切换失败而 lease 未被隔离时（例如旧 context 已释放、目标打开失败，没有可核验的现场），`capture_restore` 在回合锁下走与 Capture 恢复相同的会话恢复：恢复本回合签名的入口并写 `resolved`，回合随后重新准备、签发 `intent` 与 `transition`（`restored: true`）以记录 runtime epoch，再签新的 `baseline`；恢复链路中途失败则经 `quarantineChanged` 隔离 lease，不留半提交状态。
 - 失败没有取得可信恢复证明时仍 fail-closed；恢复通过应用生命周期重新建立 owning capture/replay/context 身份。
 
-`rdc_probe` 的 `probe` 是只读语义查询闭集：`context_status`、`resource_list`、`event_list`、`event_search`、`event_show`、`pipeline_show`、`vfs_ls`、`vfs_cat`，规划与执行身份都可使用；像素历史、Shader 调试、替换和导出不在其中。
+`rdc_probe` 的 `probe` 接受与 `shell.rdc` 相同的输入（`{operation, args}` 或 `{discovery}`），只准入冻结目录里 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作，另排除 `rd.session.observe`、`rd.replay.set_frame` 与 `rd.event.set_active`（`isReadOnlyRdcObservation`）。规划与执行身份都可使用，不需要 full 天花板；Shader 调试、替换、生命周期、远程控制与全局配置不准入。
 
-- `event_list` 按 `offset/limit` 分页，`pagination.truncated=false` 才是完整；`event_search` 支持名称、ActionFlags、事件范围。
-- 事件树与事件搜索经冻结 CLI 的 `call` 执行对应只读目录操作，由主进程注入 owning replay 身份并核对返回的 result_kind 与 session。
+- discovery 只列出准入的操作，过滤后的列表有自己的总数、分页与指纹，`describe` 拒绝未准入的操作；discovery 不读回放。
+- 用户按操作名配置的禁用与审批下限照样作用于 probe（工具 spec 的 `capture.observedOperation`），决定的 `operation` 字段记录操作名。
+- 读入的文件照常受读取边界约束，命中受保护路径直接拒绝（probe 没有审批步骤）。输出路径一律由主进程填成本次调用的私有暂存目录，模型传了输出路径即拒绝；导出的图片作为图片块返回（视觉模式不是 native 时只给说明），其他文件与目录不返回内容，结果里的路径换成说明，暂存目录在调用结束时删除。
 - 结果完整返回，超过阈值时按普通工具结果保存为可分页检索的会话制品，不在工具内截断。
 
 获批调查可在同一 owning session 内通过 `rdc_probe` 的 `capture_select` 选择计划中经主进程冻结的 input ID、内容 hash 与设备，不能传任意路径或切换到未经批准的设备。

@@ -234,7 +234,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 成功的 `rdc_probe(action: probe)` 只读结果也复用该制品化路径，即使小于自动卸货阈值仍提供会话 URI/hash；保存的是实际返回内容和身份，也不是签名生命周期回执。
 
-- `event_list`（eventId/offset/limit/maxDepth/nameContains）与 `event_search`（nameContains/eventIdMin/eventIdMax/flagsInclude/maxResults，至少一个过滤条件）经 CLI `call` 以 owning replay session 调用；`rdc_probe` 不截断原生结果，超阈值整体制品化，分页依据原生 `pagination.truncated`。
+- `probe` 以与 `shell.rdc` 相同的 `{operation, args}` 经 CLI `call` 在 owning replay session 上调用冻结目录中准入的只读操作；`rdc_probe` 不截断原生结果，超阈值整体制品化，分页依据原生 `pagination.truncated`。导出的图片作为 image block 返回，并按图片制品化路径列出叶子 URI/hash。
 - 子执行仍须显式获得精确引用授权；写入配额失败按既有工具结果交付失败合同处理，不重复执行原生查询。
 
 `artifact_read.search` 对完整选定文本作区分大小写、非重叠的单行字面量检索（1–256 UTF-16 字符，不执行正则或代码）。
@@ -481,7 +481,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 
 - Settings `tooling.rdcCli` 配对同安装捆绑 Python 与 `cli/run_cli.py`，`shell.rdc` 按冻结 catalog、权限和 owning lease 执行；`shell.command` 不得调用 RDC。
 - 访问当前会话的回放取决于冻结的工具身份、Profile、租约与运行时策略。切换 capture 或使用计划的恢复控制器时核对计划冻结的输入与设备。
-- `read-only` profile 仅可使用 `rdc_probe` 只读查询；原生 RDC 执行（`shell.rdc`）要求 owning turn 的 `accessCeiling === 'full'`：root General，或以委派 lease 运行的 child（内置 Executor；ceiling 取自身与 parent 的较窄者）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
+- `read-only` profile 仅可经 `rdc_probe` 的 `probe` 调用目录里的只读操作（准入按 `effects`，见 `docs/architecture/rdc-runtime.md`）；原生 RDC 执行（`shell.rdc`）要求 owning turn 的 `accessCeiling === 'full'`：root General，或以委派 lease 运行的 child（内置 Executor；ceiling 取自身与 parent 的较窄者）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
 - 选择只接收批准的 inputId；路径、设备、context 和 lease 由主进程核验，不由模型填写。
 - 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。PromptPlan 不携带运行时身份，重新准备只换 RDC binding 与计划指纹，回合内 instructions 逐字节不变；新 binding 指纹与上一 epoch 相同时以 `RDC_REPREPARE_IDENTITY_UNCHANGED` 拒绝。
 - 仓库不硬编码本机安装路径；Local + Android-origin capture 不得静默 fallback remote。

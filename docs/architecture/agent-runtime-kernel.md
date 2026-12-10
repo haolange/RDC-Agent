@@ -11,7 +11,7 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 - Prompt composition lives in `src/main/agent-runtime/prompt`. Conversation code collects context, but does not hand-code provider/tool prompt fragments.
 - Tool capability comes only from the effective profile manifest ∩ active skill ∩ policy ∩ runtime prerequisites. Empty tools fail-closed (`AGENT_TOOLS_EMPTY`). There is no Ask-readonly / Plan→Edit / custom→Edit hardcoded fallback. General is the Execution Orchestrator; Debugger / Analyzer / Optimizer are Planning Orchestrators. ask/plan/edit and S0 specialist ids are reserved historical ids: drop from the effective snapshot with `AGENT_ID_RESERVED_HISTORICAL`.  There is no custom-manifest runtime channel.
 - Mission profiles (`debugger` / `analyzer` / `optimizer`) are plan-only: they must not receive `shell` or `code_interpreter`.
-  - They access RDC only through controlled read-only `rdc_probe` plus `runtime_context` (current session lease status).
+  - They do not hold `rdc_probe`; they read the session lease status through `runtime_context` and delegate replay observation to an Executor narrowed to read-only, which runs read-only catalog operations through `rdc_probe`'s `probe`.
   - `plan_artifact` is a human-in-the-loop gate: approve freezes the plan and writes a session execution offer; the user clicks the declared continue button to switch to General.
   - General executes lease-holding Live RDC operations through the fixed session boundary and `shell`; installation settings are mediated by `ShellInvocationService`.
   - See `ARCHITECTURE.md` adjudication J and D.
@@ -31,7 +31,7 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 The execution path for RDC work is:
 
 ```text
-Mission planner -> rdc_probe / runtime_context (read-only Settings actions) -> ShellInvocationService -> system-installed RDC-Tool CLI
+Mission planner -> read-only Executor (delegated lease) -> rdc_probe probe -> ShellInvocationService -> system-installed RDC-Tool CLI
 General or UI -> shell or Settings shell action (lease-holding Live RDC) -> ShellInvocationService -> system-installed RDC-Tool CLI -> RdcRuntimeContext
 ```
 

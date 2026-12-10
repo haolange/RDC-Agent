@@ -89,7 +89,7 @@
 | Investigation 声明完成时缺 Checkpoint 或没有符合领域合同的 ready report | Integrity | `turn_complete` 返回 `MISSION_COMPLETION_DENIED` 而不记录 completed；报告状态、所需实验和相关 open Challenge 在声明前检查，存储或意外错误直接上报；部分或受阻可按原合同声明，最终答复仍复核实际引用的制品 |
 | 获批调查的收尾复核没能给出裁决（超时、无效回复、Provider 暂时故障；或路由不可用、上下文超限、材料读不到） | Availability | 声明不生效且不算通过；前一类自动重试，一个周期最多 3 次，用尽后允许再申报一次；后一类或第二次用尽时结束本回合，诊断 `CONVERSATION_CLOSING_REVIEW_FAILED`，成果保留、计划开启 |
 | RDC delegated lease 退出未确认 | Security + Integrity | 隔离 parent lease（`revokeDelegatedLease` 缺停止证明即 quarantine，原因沿用子 lease 的故障或记为 `RDC_RECOVERY_CHILD_EXIT_UNCONFIRMED`）；不得回退 parent 或并发第二 owner |
-| RDC 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerRdcFault`：隔离 owning lease，原因必填（操作、原生参数的 `rdcDigest`、观察到的码，取消为 `RDC_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；probe 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误，`executeRdcShell` 保留主进程复核安全的例外 |
+| RDC 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerRdcFault`：隔离 owning lease，原因必填（操作、原生参数的 `rdcDigest`、观察到的码，取消为 `RDC_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；`shell.rdc` 与 `rdc_probe` 的只读观察共用 `rdcFailureQuarantines` 的例外：纯读的 canonical 错误、只有位置类效果且主进程重读确认现场与入口一致（`position-verified`）等；`daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable` 是基础设施失败，不适用例外。`preview_status` 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误 |
 | 获批 capture 切换／恢复的身份或退出无法核实 | Security + Integrity | 停止现场操作并隔离；保留签名 baseline 和未恢复状态，不能将 context clear 当成 daemon 已退出，也不将新现场补入旧实验 |
 | RDC 恢复的进程变化无法由退出回执解释 | Integrity | Agent 与用户恢复共用 `classifyRecovery`；只读 `context status` 后记录 `RDC_RECOVERY_PROCESS_UNEXPLAINED` 并保持隔离。恢复 intent 在准入后签发（`docs/architecture/rdc-runtime.md`「身份链恢复」）。 |
 | RDC 控制器已报告致命故障，原 daemon 和 worker 身份均未变 | Availability | 同一 lease 的原生故障与当前 capture、session 的 `requires_restart` 互证后，走有界的关闭和重建，重新取基线。仅无法探测健康时保留隔离。 |

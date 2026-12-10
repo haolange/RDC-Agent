@@ -213751,7 +213751,7 @@
        "kind": "tool",
        "category": "tools",
        "name": "rdc_probe",
-       "preview": "Read native RDC JSON from the bound session. Delegate the returned evidence URI and hash. Use artifact_read to page or search large results. Page event_list with offset/limit until pagination.truncated is false, or narrow by eventId, maxDepth or nameContains. Use event_search for names, ActionFlags or event ranges. The owning General can restore its signed entry. capture_restore compares the current position with that entry, including when changed is false. When restored is true, proceed with delivery. The host checks again and signs the terminal receipt as the turn ends. Selecting another cap",
+       "preview": "Observe the bound replay without changing it. probe runs one read-only catalog operation with the same rdc input as shell.rdc, or a discovery query over the operations it may run. Main returns the replay to its entry event, chooses every output path, returns exported images as image blocks on vision routes and names other outputs without returning them. Delegate the returned evidence URI and hash; use artifact_read to page large results. The owning General can restore its signed entry: capture_restore compares the current position with that entry, including when changed is false; when restored",
        "hasMore": true,
        "tokens": 1540
       },
@@ -547485,7 +547485,7 @@
        "kind": "tool",
        "category": "tools",
        "name": "rdc_probe",
-       "preview": "Read native RDC JSON from the bound session. Delegate the returned evidence URI and hash. Use artifact_read to page or search large results. Page event_list with offset/limit until pagination.truncated is false, or narrow by eventId, maxDepth or nameContains. Use event_search for names, ActionFlags or event ranges. The owning General can restore its signed entry. capture_restore compares the current position with that entry, including when changed is false. When restored is true, proceed with delivery. The host checks again and signs the terminal receipt as the turn ends. Selecting another cap",
+       "preview": "Observe the bound replay without changing it. probe runs one read-only catalog operation with the same rdc input as shell.rdc, or a discovery query over the operations it may run. Main returns the replay to its entry event, chooses every output path, returns exported images as image blocks on vision routes and names other outputs without returning them. Delegate the returned evidence URI and hash; use artifact_read to page large results. The owning General can restore its signed entry: capture_restore compares the current position with that entry, including when changed is false; when restored",
        "hasMore": true,
        "tokens": 1540
       },

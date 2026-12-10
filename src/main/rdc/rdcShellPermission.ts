@@ -6,6 +6,7 @@ import {
   revertsIntervention,
   rdcToolRisk,
 } from './RdcOperationPolicy';
+import { rdcCatalogView } from './RdcOperationDiscovery';
 import { rdcExistingOutputFiles } from './rdcOutputFiles';
 import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
 import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
@@ -73,7 +74,7 @@ export function evaluateRdcShellBaseline(
       return { ...denied('RDC_EXECUTION_DENIED: frozen catalog binding is missing.'), operation };
     try {
       assertRdcBindingOwnership(input.executionContext);
-      assertRdcDiscovery(rdcRequest.discovery, input.executionContext.rdcBinding!);
+      assertRdcDiscovery(rdcRequest.discovery, rdcCatalogView(input.executionContext.rdcBinding!));
     } catch (error) {
       return { ...denied(error instanceof Error ? error.message : String(error)), operation };
     }

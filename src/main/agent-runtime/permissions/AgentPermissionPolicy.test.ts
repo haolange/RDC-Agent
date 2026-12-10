@@ -140,10 +140,15 @@ const deleteFileTool: AgentTool = {
   execute: async () => ({ content: [{ type: 'text', text: 'ok' }] }),
 };
 
-it('classifies replay lifecycle separately from read-only probe queries', () => {
+it('classifies replay lifecycle separately from read-only probe observations, which follow per-operation policy', () => {
   const service = new AgentPermissionPolicyService();
   const tool: AgentTool = { ...readFileTool, name: 'rdc_probe', effects: undefined, spec: RDC_PROBE_TOOL_SPEC };
-  const decision = (action: string, mode: AgentPermissionMode, ceiling: 'full' | 'read-only', policy = {}) =>
+  const decision = (
+    args: Record<string, unknown>,
+    mode: AgentPermissionMode,
+    ceiling: 'full' | 'read-only',
+    policy = {},
+  ) =>
     service.evaluate({
       ...permissionInput({
         mode,
@@ -153,20 +158,37 @@ it('classifies replay lifecycle separately from read-only probe queries', () => 
         deniedCommandPrefixes: [],
       }),
       tool,
-      toolCall: { id: 'probe', name: 'rdc_probe', arguments: { action } },
+      toolCall: { id: 'probe', name: 'rdc_probe', arguments: args },
       accessCeiling: ceiling,
       compiledPolicy: compileFixturePolicy(policy),
     });
-  expect(decision('probe', 'auto-review', 'read-only').action).toBe('allow');
-  expect(decision('capture_select', 'full-access', 'read-only').action).toBe('deny');
-  expect(decision('capture_select', 'auto-review', 'full').action).toBe('auto_review');
-  expect(decision('capture_restore', 'auto-review', 'full')).toMatchObject({
+  const observe = (operation: string) => ({ action: 'probe', rdc: { operation, args: {} } });
+  expect(decision(observe('rd.event.search_actions'), 'auto-review', 'read-only')).toMatchObject({
+    action: 'allow',
+    operation: 'rd.event.search_actions',
+  });
+  expect(
+    decision(observe('rd.debug.pixel_history'), 'full-access', 'read-only', {
+      deniedTools: ['rd.debug.pixel_history'],
+    }),
+  ).toMatchObject({ action: 'deny', operation: 'rd.debug.pixel_history' });
+  expect(
+    decision(observe('rd.export.texture'), 'full-access', 'read-only', {
+      approvalFloorByTool: { 'rd.export.texture': 'user' },
+    }),
+  ).toMatchObject({ action: 'ask_user', operation: 'rd.export.texture' });
+  const lifecycle = (action: string) => ({ action });
+  expect(decision(lifecycle('capture_select'), 'full-access', 'read-only').action).toBe('deny');
+  expect(decision(lifecycle('capture_select'), 'auto-review', 'full').action).toBe('auto_review');
+  expect(decision(lifecycle('capture_restore'), 'auto-review', 'full')).toMatchObject({
     action: 'auto_review',
     operation: 'capture_restore',
     requiresHostChecks: true,
   });
-  expect(decision('capture_select', 'full-access', 'full').action).toBe('allow');
-  expect(decision('capture_select', 'full-access', 'full', { approval: 'mutation' }).action).toBe('ask_user');
+  expect(decision(lifecycle('capture_select'), 'full-access', 'full').action).toBe('allow');
+  expect(decision(lifecycle('capture_select'), 'full-access', 'full', { approval: 'mutation' }).action).toBe(
+    'ask_user',
+  );
 });
 
 function makeReadFileToolCall(path: string): ToolCall {

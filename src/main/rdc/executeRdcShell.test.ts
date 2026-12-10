@@ -100,20 +100,28 @@ const editEntrySnapshot = {
     },
   }),
 };
+/** Unqueued replay reads answer with the entry snapshot; every other unqueued call with the measured result. */
+const defaultNativeAnswer = (_command: string, args: string[]) =>
+  Promise.resolve(
+    args[0] === 'rd.session.get_context'
+      ? editEntrySnapshot
+      : {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            ok: true,
+            result_kind: input.operation,
+            meta: { process_identity: processIdentity },
+            data: { event_durations: [{ event_id: 11, duration_us: 2 }] },
+          }),
+        },
+  );
 beforeEach(() => {
   vi.clearAllMocks();
   mock.execute.mockReset();
+  mock.lease.mockReset();
   mock.lease.mockReturnValue(lease);
   mock.retainedLease.mockReturnValue(null);
-  mock.execute.mockResolvedValue({
-    exitCode: 0,
-    stdout: JSON.stringify({
-      ok: true,
-      result_kind: input.operation,
-      meta: { process_identity: processIdentity },
-      data: { event_durations: [{ event_id: 11, duration_us: 2 }] },
-    }),
-  });
+  mock.execute.mockImplementation(defaultNativeAnswer);
   mock.write.mockReturnValue({ uri: 'session://tool-outputs/receipt.json', expectedHash: 'sha256:abc' });
 });
 
@@ -487,6 +495,7 @@ describe('structured RDC shell', () => {
     expect(mock.write).not.toHaveBeenCalled();
   });
   it('does not sign experimental evidence without live process-birth provenance, and keeps the measured replay', async () => {
+    mock.execute.mockResolvedValueOnce(editEntrySnapshot);
     mock.execute.mockResolvedValueOnce({
       exitCode: 0,
       stdout: JSON.stringify({
@@ -577,7 +586,8 @@ describe('structured RDC shell', () => {
     await expect(
       executeRdcShell(input, 'call', undefined, { ...context, agentId: 'custom', accessCeiling: 'full' }),
     ).resolves.toMatchObject({ details: { exitCode: 0 } });
-    expect(mock.execute).toHaveBeenCalledOnce();
+    // The entry read, then the operation.
+    expect(mock.execute).toHaveBeenCalledTimes(2);
   });
   it('denies offline children and foreign/default contexts', async () => {
     await expect(
@@ -879,6 +889,7 @@ describe('structured RDC shell', () => {
       evidence_kind: null,
     };
     const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [query], lease) };
+    mock.execute.mockResolvedValueOnce(editEntrySnapshot);
     mock.execute.mockResolvedValueOnce({
       exitCode: 1,
       stdout: JSON.stringify({
@@ -924,6 +935,7 @@ describe('structured RDC shell', () => {
         order.push('lease');
         return lease;
       });
+      mock.execute.mockResolvedValueOnce(editEntrySnapshot);
       mock.execute.mockImplementationOnce(async () => {
         order.push('native-rejection');
         return {
@@ -959,10 +971,11 @@ describe('structured RDC shell', () => {
           },
         },
       });
-      expect(mock.execute).toHaveBeenCalledOnce();
+      expect(mock.execute).toHaveBeenCalledTimes(2);
       expect(mock.quarantine).not.toHaveBeenCalled();
       expect(mock.write).not.toHaveBeenCalled();
       expect(mock.observe).not.toHaveBeenCalled();
+      mock.execute.mockResolvedValueOnce(editEntrySnapshot);
       mock.execute.mockResolvedValueOnce({
         exitCode: 0,
         stdout: JSON.stringify({ ok: true, result_kind: query.name, data: { stage_state: { stage: 'PS' } } }),
@@ -970,13 +983,16 @@ describe('structured RDC shell', () => {
       await expect(
         executeRdcShell({ operation: query.name, args: { stage: 'PS' } }, 'explicit-next-query', undefined, bound),
       ).resolves.toBeDefined();
-      expect(mock.execute).toHaveBeenCalledTimes(2);
+      expect(mock.execute).toHaveBeenCalledTimes(4);
       expect(mock.quarantine).not.toHaveBeenCalled();
     },
   );
-  it.each(['missing-proof', 'capture-drift'])(
-    'quarantines unqualified stage capability rejection: %s',
-    async (variant) => {
+  it.each([
+    { variant: 'missing-proof', retained: true },
+    { variant: 'capture-drift', retained: false },
+  ])(
+    'retains a stage capability rejection without a no-effect proof only at its verified entry: $variant',
+    async ({ variant, retained }) => {
       const query: RdcOperationDefinition = {
         ...definition,
         name: 'rd.pipeline.get_stage_state',
@@ -989,10 +1005,11 @@ describe('structured RDC shell', () => {
         mock.lease
           .mockReturnValueOnce(lease)
           .mockReturnValueOnce(lease)
-          .mockReturnValueOnce({
+          .mockReturnValue({
             ...lease,
             runtimeContext: { ...lease.runtimeContext, captureFileId: 'foreign-capture' },
           });
+      mock.execute.mockResolvedValueOnce(editEntrySnapshot);
       mock.execute.mockResolvedValueOnce({
         exitCode: 1,
         stdout: JSON.stringify({
@@ -1020,80 +1037,89 @@ describe('structured RDC shell', () => {
       expect(failure.deliveryResult).toMatchObject({
         isError: true,
         details: {
-          mainValidation: { preservationVerified: false, leaseState: 'quarantined' },
+          mainValidation: retained
+            ? { preservationVerified: true, leaseState: 'retained', basis: 'position-verified' }
+            : { preservationVerified: false, leaseState: 'quarantined' },
           nativeFailure: { proof: {} },
         },
       });
-      expect(mock.quarantine).toHaveBeenCalledOnce();
-      expect(mock.execute).toHaveBeenCalledOnce();
+      expect(mock.quarantine).toHaveBeenCalledTimes(retained ? 0 : 1);
+      // The entry read and the operation; a verified entry is read once more.
+      expect(mock.execute).toHaveBeenCalledTimes(retained ? 3 : 2);
       expect(mock.write).not.toHaveBeenCalled();
       expect(mock.observe).not.toHaveBeenCalled();
     },
   );
-  it.each([true, false])('requires explicit pre-effect proof for a mesh resource miss: %s', async (proven) => {
-    const query: RdcOperationDefinition = {
-      ...definition,
-      name: 'rd.mesh.decode_index_data',
-      namespace: 'mesh',
-      evidence_kind: null,
-    };
-    const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [query], lease) };
-    mock.execute.mockResolvedValueOnce({
-      exitCode: 1,
-      stdout: JSON.stringify({
-        schema_version: '3.0.0',
-        result_kind: query.name,
-        ok: false,
-        error: {
-          code: 'resource_not_found',
-          category: 'validation',
-          message: 'Resource not found',
-          details: {
-            session_id: 'native-replay',
-            failure_stage: 'resolve_buffer',
-            private_path: 'private native diagnostic',
-            ...(proven ? { effects_attempted: false, context_preserved: true } : {}),
+  it.each([true, false])(
+    'retains a mesh resource miss on a no-effect proof or a verified entry: %s',
+    async (proven) => {
+      const query: RdcOperationDefinition = {
+        ...definition,
+        name: 'rd.mesh.decode_index_data',
+        namespace: 'mesh',
+        evidence_kind: null,
+      };
+      const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [query], lease) };
+      mock.execute.mockResolvedValueOnce(editEntrySnapshot);
+      mock.execute.mockResolvedValueOnce({
+        exitCode: 1,
+        stdout: JSON.stringify({
+          schema_version: '3.0.0',
+          result_kind: query.name,
+          ok: false,
+          error: {
+            code: 'resource_not_found',
+            category: 'validation',
+            message: 'Resource not found',
+            details: {
+              session_id: 'native-replay',
+              failure_stage: 'resolve_buffer',
+              private_path: 'private native diagnostic',
+              ...(proven ? { effects_attempted: false, context_preserved: true } : {}),
+            },
+          },
+        }),
+      });
+      const failure = await executeRdcShell(
+        { operation: query.name, args: {} },
+        'missing-resource',
+        undefined,
+        bound,
+      ).catch((error) => error);
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure.message).toMatch(/resource_not_found/);
+      expect(failure.deliveryResult).toMatchObject({
+        isError: true,
+        details: {
+          operation: query.name,
+          exitCode: 1,
+          mainValidation: proven
+            ? { preservationVerified: true, leaseState: 'retained' }
+            : { preservationVerified: true, leaseState: 'retained', basis: 'position-verified' },
+          nativeFailure: {
+            code: 'resource_not_found',
+            category: 'validation',
+            proof: proven ? { effects_attempted: false, context_preserved: true } : {},
+          },
+          rdcExecutionIdentity: {
+            productSessionId: 'session',
+            contextId: 'owned-context',
+            replaySessionId: 'native-replay',
+            captureFileId: 'native-capture',
           },
         },
-      }),
-    });
-    const failure = await executeRdcShell(
-      { operation: query.name, args: {} },
-      'missing-resource',
-      undefined,
-      bound,
-    ).catch((error) => error);
-    expect(failure).toBeInstanceOf(Error);
-    expect(failure.message).toMatch(/resource_not_found/);
-    expect(failure.deliveryResult).toMatchObject({
-      isError: true,
-      details: {
-        operation: query.name,
-        exitCode: 1,
-        mainValidation: { preservationVerified: proven, leaseState: proven ? 'retained' : 'quarantined' },
-        nativeFailure: {
-          code: 'resource_not_found',
-          category: 'validation',
-          proof: proven ? { effects_attempted: false, context_preserved: true } : {},
-        },
-        rdcExecutionIdentity: {
-          productSessionId: 'session',
-          contextId: 'owned-context',
-          replaySessionId: 'native-replay',
-          captureFileId: 'native-capture',
-        },
-      },
-    });
-    const delivered = JSON.parse(failure.deliveryResult.content[0].text);
-    expect(delivered).toMatchObject({ ok: false, source: 'main-qualified-native-failure' });
-    expect(delivered.nativeFailure).toEqual(failure.deliveryResult.details.nativeFailure);
-    expect(delivered.mainValidation).toEqual(failure.deliveryResult.details.mainValidation);
-    expect(failure.deliveryResult.details).not.toHaveProperty('receipt');
-    expect(JSON.stringify(failure.deliveryResult)).not.toMatch(/private_path|private native diagnostic/);
-    expect(mock.quarantine).toHaveBeenCalledTimes(proven ? 0 : 1);
-    expect(mock.write).not.toHaveBeenCalled();
-    expect(mock.observe).not.toHaveBeenCalled();
-    if (proven) {
+      });
+      const delivered = JSON.parse(failure.deliveryResult.content[0].text);
+      expect(delivered).toMatchObject({ ok: false, source: 'main-qualified-native-failure' });
+      expect(delivered.nativeFailure).toEqual(failure.deliveryResult.details.nativeFailure);
+      expect(delivered.mainValidation).toEqual(failure.deliveryResult.details.mainValidation);
+      expect(failure.deliveryResult.details).not.toHaveProperty('receipt');
+      expect(JSON.stringify(failure.deliveryResult)).not.toMatch(/private_path|private native diagnostic/);
+      expect(mock.quarantine).not.toHaveBeenCalled();
+      expect(mock.write).not.toHaveBeenCalled();
+      expect(mock.observe).not.toHaveBeenCalled();
+      const calls = mock.execute.mock.calls.length;
+      mock.execute.mockResolvedValueOnce(editEntrySnapshot);
       mock.execute.mockResolvedValueOnce({
         exitCode: 0,
         stdout: JSON.stringify({ ok: true, result_kind: query.name, data: { indices: [2, 3, 5] } }),
@@ -1101,10 +1127,10 @@ describe('structured RDC shell', () => {
       await expect(
         executeRdcShell({ operation: query.name, args: {} }, 'next-read', undefined, bound),
       ).resolves.toBeDefined();
-      expect(mock.execute).toHaveBeenCalledTimes(2);
+      expect(mock.execute).toHaveBeenCalledTimes(calls + 2);
       expect(mock.quarantine).not.toHaveBeenCalled();
-    }
-  });
+    },
+  );
   it.each([
     { category: 'validation', proof: true },
     { category: 'validation', proof: false },
@@ -1179,6 +1205,40 @@ describe('structured RDC shell', () => {
       expect(mock.execute).toHaveBeenCalledTimes(2);
     },
   );
+  it('quarantines the replay when a pure read reports that the replay itself failed', async () => {
+    const query: RdcOperationDefinition = {
+      ...definition,
+      name: 'rd.resource.get_details',
+      namespace: 'resource',
+      effects: [],
+      evidence_kind: null,
+    };
+    const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [query], lease) };
+    mock.execute.mockResolvedValueOnce({
+      exitCode: 1,
+      stdout: JSON.stringify({
+        schema_version: '3.0.0',
+        result_kind: query.name,
+        ok: false,
+        error: {
+          code: 'replay_fatal_error',
+          category: 'runtime',
+          message: 'The replay device was lost',
+          details: { session_id: 'native-replay' },
+        },
+      }),
+    });
+    const failure = await executeRdcShell({ operation: query.name, args: {} }, 'fatal-read', undefined, bound).catch(
+      (error) => error,
+    );
+    expect(failure.deliveryResult.details).toMatchObject({
+      nativeFailure: { code: 'replay_fatal_error' },
+      mainValidation: { preservationVerified: false, leaseState: 'quarantined' },
+    });
+    expect(mock.quarantine).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: query.name, cause: 'replay_fatal_error' }),
+    );
+  });
   it('quarantines a pre-effect claim when the owning lease changed', async () => {
     const query: RdcOperationDefinition = {
       ...definition,
@@ -1239,6 +1299,7 @@ describe('structured RDC shell', () => {
       .mockReturnValueOnce(lease)
       .mockReturnValueOnce(lease)
       .mockReturnValueOnce({ ...lease, version: 8 });
+    mock.execute.mockResolvedValueOnce(editEntrySnapshot);
     mock.execute.mockResolvedValueOnce({
       exitCode: 1,
       stdout: JSON.stringify({
@@ -1301,6 +1362,7 @@ it.each([
   { result_kind: 'rd.shader.edit_and_replace', data: {} },
   { result_kind: 'rd.perf.get_event_durations', data: { session_id: 'foreign' } },
 ])('refuses operation/replay mismatch before signing', async (payload) => {
+  mock.execute.mockResolvedValueOnce(editEntrySnapshot);
   mock.execute.mockResolvedValue({ exitCode: 0, stdout: JSON.stringify({ ok: true, ...payload }) });
   await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow(/mismatch|result_kind/);
   expect(mock.write).not.toHaveBeenCalled();
@@ -1315,6 +1377,7 @@ it('rejects using a newly rebound identity in an old prepared turn before invoki
 
 it('observes performance output only after native measurement and durable receipt complete with frozen CLI', async () => {
   const order: string[] = [];
+  mock.execute.mockResolvedValueOnce(editEntrySnapshot);
   mock.execute.mockImplementationOnce(async () => {
     order.push('measure');
     return {
@@ -1371,17 +1434,9 @@ it('returns a read-only native query without a second replay observation', async
 it('holds one native transaction through observation so concurrent commands cannot change the recorded event', async () => {
   const order: string[] = [];
   let release!: () => void;
-  mock.execute.mockImplementation(async () => {
-    order.push('native');
-    return {
-      exitCode: 0,
-      stdout: JSON.stringify({
-        ok: true,
-        result_kind: input.operation,
-        meta: { process_identity: processIdentity },
-        data: { event_durations: [{ event_id: 11, duration_us: 2 }] },
-      }),
-    };
+  mock.execute.mockImplementation(async (command: string, args: string[]) => {
+    order.push(args[0] === 'rd.session.get_context' ? 'entry' : 'native');
+    return defaultNativeAnswer(command, args);
   });
   mock.observe.mockImplementationOnce(
     () =>
@@ -1394,10 +1449,10 @@ it('holds one native transaction through observation so concurrent commands cann
   await vi.waitFor(() => expect(release).toBeTypeOf('function'));
   const second = executeRdcShell(input, 'second', undefined, context);
   await Promise.resolve();
-  expect(order).toEqual(['native', 'observe-start']);
+  expect(order).toEqual(['entry', 'native', 'observe-start']);
   release();
   await Promise.all([first, second]);
-  expect(order).toEqual(['native', 'observe-start', 'native']);
+  expect(order).toEqual(['entry', 'native', 'observe-start', 'entry', 'native']);
 });
 
 it('discovers from frozen definitions without CLI execution or receipts', async () => {
@@ -1461,6 +1516,7 @@ it('signs the image published under its derived name and reports the requested p
     const operation = exporter.name;
     const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0]);
     mock.execute.mockImplementation(async (_verb, argv: string[]) => {
+      if (argv[0] === 'rd.session.get_context') return editEntrySnapshot;
       const staged = JSON.parse(argv[2]!).output_path;
       expect(path.basename(staged)).toBe('image.jpeg');
       expect(staged).not.toBe(requestPath);
@@ -1608,6 +1664,7 @@ it.each(['rd.session.clear_context', 'rd.texture.invented'])(
   },
 );
 it('rejects fake measurement success rather than signing zero/empty evidence', async () => {
+  mock.execute.mockResolvedValueOnce(editEntrySnapshot);
   mock.execute.mockResolvedValue({
     exitCode: 0,
     stdout: JSON.stringify({ ok: true, result_kind: input.operation, data: { duration_ms: 0 } }),
@@ -2087,7 +2144,7 @@ it.each([
 );
 
 it.each([false, true])(
-  'retains the lease after stale-debug rejection only with no native effects: %s',
+  'retains the lease after stale-debug rejection on a no-effect proof or a verified entry: effectsAttempted=%s',
   async (effectsAttempted) => {
     const debug: RdcOperationDefinition = {
       ...definition,
@@ -2096,8 +2153,8 @@ it.each([false, true])(
       evidence_kind: null,
     };
     const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [debug], lease) };
-    mock.execute.mockReset();
-    mock.execute.mockResolvedValue({
+    mock.execute.mockResolvedValueOnce(editEntrySnapshot);
+    mock.execute.mockResolvedValueOnce({
       exitCode: 1,
       stdout: JSON.stringify({
         schema_version: '3.0.0',
@@ -2111,11 +2168,18 @@ it.each([false, true])(
         },
       }),
     });
-    await expect(executeRdcShell({ operation: debug.name, args: {} }, 'debug', undefined, bound)).rejects.toThrow(
-      /shader_debug_handle_invalid/,
+    const failure = await executeRdcShell({ operation: debug.name, args: {} }, 'debug', undefined, bound).catch(
+      (error) => error,
     );
-    expect(mock.execute).toHaveBeenCalledTimes(1);
-    expect(mock.quarantine).toHaveBeenCalledTimes(effectsAttempted ? 1 : 0);
+    expect(failure.message).toMatch(/shader_debug_handle_invalid/);
+    expect(failure.deliveryResult.details.mainValidation).toEqual({
+      preservationVerified: true,
+      leaseState: 'retained',
+      ...(effectsAttempted ? { basis: 'position-verified' } : {}),
+    });
+    // The entry read and the operation; without RDC-Tool's no-effect proof the entry is read again.
+    expect(mock.execute).toHaveBeenCalledTimes(effectsAttempted ? 3 : 2);
+    expect(mock.quarantine).not.toHaveBeenCalled();
     expect(mock.write).not.toHaveBeenCalled();
   },
 );
