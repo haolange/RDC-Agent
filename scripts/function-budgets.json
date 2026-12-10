@@ -35,7 +35,7 @@
       "lines": 324
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
-      "lines": 233
+      "lines": 216
     },
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
       "lines": 239,

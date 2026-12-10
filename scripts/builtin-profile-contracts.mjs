@@ -71,6 +71,16 @@ const MISSION_FORBIDDEN_TOOLS = [
   // Missions orchestrate planning: capture observation is delegated to executor under a delegated lease.
   'rdc_probe',
   'rdcProbe',
+  // Knowledge and web retrieval are delegated to researcher.
+  'web',
+  'web_fetch',
+  'web_search',
+  'knowledge',
+  'knowledge_browse',
+  'knowledge_search',
+  'knowledge_read',
+  'knowledge_compile',
+  'knowledge_candidate_create',
 ];
 const GENERAL_REQUIRED_TOOLS = [
   'read',
@@ -88,17 +98,7 @@ const GENERAL_REQUIRED_TOOLS = [
   'knowledge',
   'investigation',
 ];
-const MISSION_REQUIRED_TOOLS = [
-  'read',
-  'search',
-  'web',
-  'askUser',
-  'task',
-  'planArtifact',
-  'tool_search',
-  'knowledge',
-  'investigation',
-];
+const MISSION_REQUIRED_TOOLS = ['read', 'search', 'askUser', 'task', 'planArtifact', 'tool_search', 'investigation'];
 
 function assert(condition, message) {
   if (!condition) {
@@ -261,6 +261,7 @@ export function assertParsedProfileContracts(id, definition) {
   assert(skills.includes(MISSION_SKILL[id]), `${id} must arm ${MISSION_SKILL[id]}`);
   assert(agents.includes('general'), `${id} agents must include general`);
   assert(agents.includes('executor'), `${id} agents must include executor for capture observation`);
+  assert(agents.includes('researcher'), `${id} agents must include researcher for knowledge and web retrieval`);
   const execute = handoffs.find((entry) => entry.agent === 'general' && entry.label === 'Implement Plan');
   assert(execute, `${id} must declare Implement Plan`);
   assert(execute.labelTranslations?.['zh-CN'] === '执行计划', `${id} must declare its Chinese execution label`);

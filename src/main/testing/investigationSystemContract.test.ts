@@ -63,7 +63,7 @@ describe('investigation system contract', () => {
   it('routes Knowledge retrieval, current-material analysis and independent review by responsibility', () => {
     const method = readRepo('resources/agent-runtime/skills/renderdoc-execution/SKILL.md');
     expect(method).toContain('知识检索用 researcher');
-    expect(method).toContain('researcher 按 $knowledge-distillation 提炼');
+    expect(method).toContain('新发现有 Claim 或 Experiment 支撑时 researcher 按 $knowledge-distillation 提炼');
     expect(method).toContain('ask「创建知识候选」带上记录链接与 $knowledge-candidate');
     expect(method).toContain('独立审查用 verifier');
     expect(method).toContain('这三项生命周期动作之外，General 不直接查询或操作回放');
@@ -77,6 +77,7 @@ describe('investigation system contract', () => {
   it('keeps execution quotas with the Harness and plan phase figures as adjustable estimates', () => {
     const method = readRepo('resources/agent-runtime/skills/investigation-planning/SKILL.md');
     expect(method).toContain('已打开 capture 时，提交计划前合并委派 executor 做首批只读观察');
+    expect(method).toContain('知识和网页检索委派 researcher，与首批 executor 只读观察同一条消息并行发出');
     expect(method).toContain('额度权威在 Harness');
     expect(method).toMatch(/task_get\.budgetSnapshot/);
     expect(method).toContain('用户明确规定的限制');

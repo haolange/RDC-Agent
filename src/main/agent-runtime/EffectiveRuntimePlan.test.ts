@@ -276,13 +276,13 @@ describe('EffectiveRuntimePlan', () => {
     expect(drifted.policyFingerprint).not.toBe(plan.policyFingerprint);
   });
 
-  it('freezes knowledgeReadRoots into the fingerprint without writing readableRoots', () => {
+  it('freezes knowledgeReadRoots into the fingerprint only for a turn with Knowledge tools', () => {
     const policy = compileFixturePolicy({ deniedTools: [], limits: { maxTurns: 3 } });
     const shared = {
       agentId: 'ask',
       projectRootPath: 'D:/Project',
       profile: { skills: [] as string[] },
-      toolAllowlist: ['read_file'],
+      toolAllowlist: ['read_file', 'knowledge_read'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'kn-fp' } },
@@ -302,6 +302,12 @@ describe('EffectiveRuntimePlan', () => {
       ...shared,
       knowledgeReadRoots: ['D:/Users/me/.rdc-agent/knowledge', 'D:/Project/.rdc-agent/knowledge'],
     });
+    // A profile without Knowledge tools delegates retrieval; its file reads get no knowledge roots.
+    const withoutKnowledge = buildEffectiveRuntimePlan({
+      ...shared,
+      toolAllowlist: ['read_file'],
+      knowledgeReadRoots: ['D:/Users/me/.rdc-agent/knowledge'],
+    });
 
     expect(empty.knowledgeReadRoots).toEqual([]);
     expect(withRoots.knowledgeReadRoots).toEqual([
@@ -311,6 +317,7 @@ describe('EffectiveRuntimePlan', () => {
     expect(withRoots.permissionConstraints.readableRoots).toEqual([]);
     expect(withRoots.fingerprint).not.toBe(empty.fingerprint);
     expect(again.fingerprint).toBe(withRoots.fingerprint);
+    expect(withoutKnowledge.knowledgeReadRoots).toEqual([]);
   });
 
   it('activeToolNamesForPlan filters by allowlist and allows all when empty', () => {

@@ -9,7 +9,7 @@ audience:
 
 # 调查规划
 
-三个 Mission 只编排规划，General 执行。用户审阅方向和交付条件。领域策略见各自的 coordinator。
+三个 Mission 只编排规划，General 执行。领域策略见各自的 coordinator。
 
 ## 先弄清要查什么
 
@@ -20,7 +20,7 @@ audience:
 
 ## 查历史知识
 
-按症状、capture 和可见事件有界检索 Knowledge。核对来源、设备、渲染路径、反例和冲突，复杂检索可委派 researcher。历史案例影响检查顺序，结论须由当前 capture 验证。
+知识和网页检索委派 researcher，与首批 executor 只读观察同一条消息并行发出。核对来源、设备、渲染路径、反例和冲突；历史案例影响检查顺序，结论须由当前 capture 验证。
 
 ## 计划怎么写
 
@@ -32,7 +32,7 @@ audience:
 ## 已经知道的          已确认的事实；目标对象定位到哪一步、依据是什么（用户确认、两条路径互相印证或仅候选）；可用的 capture 和设备；历史案例及其在这里的适用程度
 ## 打算怎么查          方向｜预期观察｜反证｜区分检查。按信息价值安排首批检查，注明依赖、委派和独立核验
 ## 可能需要你参与的地方  影响执行的歧义，或需要用户选择的目标、输入和取舍
-## 什么时候停，交付什么  完成条件；停止条件；当前能力的上限；已知风险；哪些发现说明方向错了、需要回到规划
+## 什么时候停，交付什么  完成条件（$renderdoc-execution「够了」）；额度或用户明确规定的限制；方向错了的信号与换法（竞争解释区分不开时回 investigator 重排）；能力上限与已知风险
 ## Execution references  结构化字段放不下、执行方又需要的引用：Knowledge 来源、工具结果、锚点记录、Checkpoint
 ```
 
@@ -47,7 +47,7 @@ audience:
 - 用户要视觉报告时 `plan_artifact.deliverables` 填 `visual_report`。
 - 实验写明预测、对照与恢复；目标与变体由 General 选定。已批准 Task 经 `plan_artifact.taskRevisions` 修订。放宽用户限制须有用户的新指示。
 
-额度权威在 Harness。请求上限见 `runtime:execution-limits`，消费与余量读 `task_get.budgetSnapshot`／`requestUsage`。停止条件只用这些额度与用户明确规定的限制；估算填 `estimatedToolCalls`，不自编阶段配额。
+额度权威在 Harness。请求上限见 `runtime:execution-limits`，消费与余量读 `task_get.budgetSnapshot`／`requestUsage`。估算填 `estimatedToolCalls`，不自编阶段配额。
 
 ## 提交
 

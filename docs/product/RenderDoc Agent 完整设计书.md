@@ -466,7 +466,7 @@ RenderDoc 是基于 Frame Capture 的 Graphics Debugger，官方项目当前覆�
 ```text
 用户选择 Mission
         ↓
-Mission 只读探测 / Knowledge 检索
+Mission 委派只读探测（executor）与 Knowledge 检索（researcher）
         ↓
 plan.md
         ↓
@@ -566,7 +566,7 @@ General 就地交付 / Report
 
 - 理解用户意图，判断输入是否足够；
 - 不亲自查询 Capture：现场观察合并为一次只读 executor 委派；
-- 检索 Knowledge，复杂检索可委派 researcher；
+- Knowledge 与外部资料检索委派 researcher，与首批只读观察同一条消息并行发出；
 - 有竞争解释时可委派 investigator 发散方向、形成可区分的假设与候选检查；
 - 形成调查策略，生成 `plan.md`；
 - 定义成功条件与验证要求；
@@ -962,7 +962,7 @@ General 就地交付：缺口 + Mission Checkpoint
       ↓
 用户切回 Mission
       ↓
-Mission 读取 Checkpoint，重新检索 Knowledge
+Mission 读取 Checkpoint，按需委派 researcher 重新检索 Knowledge
       ↓
 新的 plan.md
       ↓
@@ -1733,7 +1733,7 @@ Knowledge Engine 必须同时服务：
 - Debugger 的 Bug、Invariant、排查流程；
 - Analyzer 的 Pass、Shader Block、Architecture Model；
 - Optimizer 的 Cost Pattern、Experiment 与 Optimization；
-- Mission 规划前的检索；
+- Mission 规划前经 researcher 的检索；
 - 内部 Agent 的即时检索；
 - Verifier 的反例检索；
 - 人类工程师的学习、编辑与审核。
@@ -2141,10 +2141,12 @@ Agent 只提议：调查收敛后 Researcher 写知识提炼建议，用户点�
 
 调查收敛后，Researcher 可主动把可复用的部分提炼成知识提炼建议；Candidate 只在用户点击或明确要求时创建（0.1）。
 
+交付前按需委派：报告需新写或改写时派 Reporter；本轮有 Claim 或 Experiment 支撑的新发现时，在同一条消息里派 Researcher 提炼。受阻且没有新证据时两者都不派。
+
 ```text
-调查收敛（completed / partial）
+调查收敛（completed / partial），有新发现
         ↓
-General 在同一条消息里并行委派 Reporter 与 Researcher（$knowledge-distillation）
+General 委派 Researcher（$knowledge-distillation），需要时同一条消息并行委派 Reporter
         ↓
 Researcher 写一份 knowledge_proposal（普通调查记录），或返回「无提炼」
         ↓
@@ -2848,7 +2850,7 @@ Observed、Reconstructed、Authoring Hypothesis 三层说明"结论凭什么成�
 
 ## 11.3 Planning 阶段
 
-Analyzer 是 Mission，依靠 Skill 编排完成下面三件事，现场观察委托只读的 Executor，知识综合可以委托 Researcher：
+Analyzer 是 Mission，依靠 Skill 编排完成下面三件事，现场观察委托只读的 Executor，知识检索与综合委托 Researcher：
 
 ### Analysis Scope
 

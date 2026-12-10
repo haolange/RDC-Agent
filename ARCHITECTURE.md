@@ -643,14 +643,13 @@ Run 记录的严格 schema 在 `src/main/sessions/run/runRecord/`，不带格式
 
 Mission runtime allowlist：
 
-- 信息只读：`read` / `search` / `web`（展开后的只读文件/搜索/网页工具，不含 write/edit）
+- 信息只读：`read` / `search`（展开后的只读文件/搜索工具，不含 write/edit）
 - 用户询问：`ask_user`
 - 任务进度：`task_create` / `task_update` / `task_get` / `task_list` / `task_stop`（`task` token 展开时剔除 `output_register`）
 - 制品：`plan_artifact`（人机门，与 `ask_user` 同构停顿）、`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`
-- 知识：`knowledge_browse` / `knowledge_search` / `knowledge_read` / `knowledge_compile` / `knowledge_candidate_create`（后者仅显式用户意图）
 - Memory 只读：`memory_search` / `memory_read`
 - Skill 发现：`tool_search` / `skills` / `skill_read`
-- Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）
+- Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）。Knowledge 与网页检索交 `researcher`：Mission 不持有 `web` 与 `knowledge_*`，知识库根目录只为持有 Knowledge 工具的回合冻结，文件工具因此也不能免审批读取它。
 - 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）。Mission 只编排，不持有 `rdc_probe`，现场观察经 executor 委派。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
   - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
   - owning General 第一次操作当前回放前签名入口基线。跨 capture 计划在执行前签名。之后由 `captureRestoration` 返回该基线及回执，实时位置另行观察。

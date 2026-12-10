@@ -54,6 +54,16 @@ describe('builtin profile contracts', () => {
     );
   });
 
+  it('fails when a mission profile regains its own knowledge or web retrieval', () => {
+    const root = copyBuiltinRuntime();
+    const analyzerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'analyzer.agent.md');
+    const source = readFileSync(analyzerPath, 'utf8');
+    const mutated = source.replace('tools: [read, search,', 'tools: [read, search, knowledge,');
+    expect(mutated).not.toBe(source);
+    writeFileSync(analyzerPath, mutated, 'utf8');
+    expect(() => assertBuiltinProfileContracts(root)).toThrow(/analyzer tools must not include knowledge/);
+  });
+
   it('fails when builtin General imposes a default loop ceiling', () => {
     const root = copyBuiltinRuntime();
     const generalPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'general.agent.md');
