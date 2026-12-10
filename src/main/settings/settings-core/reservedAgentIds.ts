@@ -15,6 +15,8 @@ const RESERVED_SPECIALIST_IDS = [
   'knowledge-scout',
   'report-writer',
   'pass-analyst',
+  'pipeline-analyst',
+  'resource-analyst',
 ] as const;
 
 export const RESERVED_AGENT_IDS: ReadonlySet<string> = new Set([

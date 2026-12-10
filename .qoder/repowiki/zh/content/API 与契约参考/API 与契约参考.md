@@ -269,7 +269,7 @@ sequenceDiagram
 - 所有内置 agent 来自 `scripts/builtin-profile-contracts.mjs` 中定义的 `BUILTIN_AGENT_IDS`。
 - 每个 agent 的 manifest 由 `parseAgentMarkdownStrict` 解析；tool token 通过 `diagnoseManifestToolTokens` 诊断。
 - 内置 agent 必须 `target === 'rdc-agent'`，并满足各自 required tool/skill/agent 集。
-- Internal profiles（investigator、verifier、researcher、reporter、shader-analyst、pipeline-analyst、resource-analyst、pixel-analyst）为只读且不可外部调用。
+- Internal profiles（investigator、verifier、researcher、reporter、shader-analyst、structure-analyst、pixel-analyst）为只读且不可外部调用。
 - Mission profile（debugger/analyzer/optimizer）必须包含 `general` agent，并以 `Implement Plan` 作为 plan-gate 上的显式交接。
 
 **废弃字段**

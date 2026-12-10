@@ -39,11 +39,10 @@ it('resolves every builtin from Settings: default first, then a per-Agent field'
     'investigator',
     'executor',
     'researcher',
-    'pipeline-analyst',
     'pixel-analyst',
     'reporter',
-    'resource-analyst',
     'shader-analyst',
+    'structure-analyst',
   ]) {
     expect(profiles.find((profile) => profile.id === id)).toMatchObject({
       provenance: { scope: 'builtin' },

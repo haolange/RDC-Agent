@@ -10,7 +10,7 @@ Agent manifests 按 scope 解析，优先级 `builtin < user < project`，整资
 - user：`~/.rdc-agent/agents/*.agent.md`
 - project：`<project-root>/.rdc-agent/agents/*.agent.md`
 
-四个用户入口（`general` / `debugger` / `analyzer` / `optimizer`）+ 九个内部 builtin（`user-invocable: false`）：investigator、executor、researcher、reporter、verifier、pipeline-analyst、resource-analyst、shader-analyst、pixel-analyst；user/project 可覆盖任一 builtin id 或新增合法自定义 id。旧的 custom-manifest fallback 已禁止；合法的自定义 id 按上述优先级解析（见 ARCHITECTURE 裁决 A）。保留 id 包括 ask/plan/edit、历史 S0 specialist id 与已退役的内部 id（generator、knowledge-scout、report-writer、pass-analyst）（见 `src/main/settings/settings-core/reservedAgentIds.ts`），禁止使用：剔出 effective snapshot 并诊断 `AGENT_ID_RESERVED_HISTORICAL`。运行时不写 user seed。设置中编辑内置 Agent 时采用 copy-on-write，向 User scope 保存整份声明；编辑 Project 覆写写回 Project scope。删除覆写后恢复下层声明。
+四个用户入口（`general` / `debugger` / `analyzer` / `optimizer`）+ 八个内部 builtin（`user-invocable: false`）：investigator、executor、researcher、reporter、verifier、structure-analyst、shader-analyst、pixel-analyst；user/project 可覆盖任一 builtin id 或新增合法自定义 id。旧的 custom-manifest fallback 已禁止；合法的自定义 id 按上述优先级解析（见 ARCHITECTURE 裁决 A）。保留 id 包括 ask/plan/edit、历史 S0 specialist id 与已退役的内部 id（generator、knowledge-scout、report-writer、pass-analyst、pipeline-analyst、resource-analyst）（见 `src/main/settings/settings-core/reservedAgentIds.ts`），禁止使用：剔出 effective snapshot 并诊断 `AGENT_ID_RESERVED_HISTORICAL`。运行时不写 user seed。设置中编辑内置 Agent 时采用 copy-on-write，向 User scope 保存整份声明；编辑 Project 覆写写回 Project scope。删除覆写后恢复下层声明。
 
 Agent ID 来自文件名 stem，不再从 frontmatter 读取 `id`。
 
