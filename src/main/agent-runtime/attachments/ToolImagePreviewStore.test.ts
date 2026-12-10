@@ -11,6 +11,7 @@ vi.mock('../../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession },
 }));
 
+import { subagentScopeId } from '@shared/utils/executionScope';
 import { readToolImagePreviewDataUrl, recordToolImagePreview } from './ToolImagePreviewStore';
 
 const PNG_1X1 = Buffer.from(
@@ -43,6 +44,24 @@ describe('ToolImagePreviewStore', () => {
     expect(dataUrl.startsWith('data:image/png;base64,')).toBe(true);
     const written = await readFile(path.join(sessionPath, 'image-previews', `${recorded.previewId}.png`));
     expect(written.length).toBeGreaterThan(0);
+  });
+
+  it('records a delegated child thumbnail in the session that owns the child', async () => {
+    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-child-'));
+    roots.push(sessionPath);
+    readSession.mockImplementation((id: string) => (id === 'session-1' ? { sessionPath } : null));
+
+    const recorded = await recordToolImagePreview({
+      sessionId: subagentScopeId(subagentScopeId('session-1', 'executor-1'), 'executor-2'),
+      toolCallId: 'tool-1',
+      fileName: 'frame.png',
+      bytes: PNG_1X1,
+      mimeType: 'image/png',
+    });
+
+    expect(readToolImagePreviewDataUrl('session-1', recorded.previewId).startsWith('data:image/png;base64,')).toBe(
+      true,
+    );
   });
 
   it('rejects spoofed magic bytes', async () => {
