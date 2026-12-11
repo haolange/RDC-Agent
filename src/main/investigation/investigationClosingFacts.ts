@@ -37,6 +37,7 @@ export interface InvestigationClosingFacts {
     challengeKind: string;
     statement: string;
     requiredFollowUp?: string;
+    impact?: { overturns: string; nextStep: string };
   }>;
   claims: Array<{
     claimId: string;
@@ -124,6 +125,9 @@ export function collectInvestigationClosingFacts(
         challengeKind: record.challengeKind,
         statement: clip(record.statement, 1000)!,
         ...(record.requiredFollowUp ? { requiredFollowUp: clip(record.requiredFollowUp, 1000) } : {}),
+        ...(record.impact
+          ? { impact: { overturns: clip(record.impact.overturns, 600)!, nextStep: clip(record.impact.nextStep, 600)! } }
+          : {}),
       })),
     claims: ofKind<ClaimRecord>('claim').map(({ record }) => ({
       claimId: record.claimId,

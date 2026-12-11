@@ -361,14 +361,24 @@ interface ChallengeTargetRef {
   id: string;
 }
 
+/** Why an open Challenge blocks: the result that would overturn or rewrite a stated conclusion, and how the user's fix changes. */
+export interface ChallengeImpact {
+  overturns: string;
+  nextStep: string;
+}
+
 export interface ChallengeRecord {
   challengeId: string;
   targetRef: ChallengeTargetRef;
   challengeKind: ChallengeKind;
   statement: string;
   requiredFollowUp?: string;
+  /** Required while open: a gap that cannot name what it would change is a note, not a Challenge. */
+  impact?: ChallengeImpact;
   status: ChallengeStatus;
   resolutionClaimId?: string;
+  /** Required for wont_fix: why the gap is left as it is. */
+  resolutionNote?: string;
 }
 
 export interface WaivedCheckRecord {

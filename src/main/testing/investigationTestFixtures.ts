@@ -222,15 +222,22 @@ export function sampleChallenge(input: {
   requiredFollowUp?: string;
   status?: ChallengeRecord['status'];
   resolutionClaimId?: string;
+  resolutionNote?: string;
 }): ChallengeRecord {
+  const status = input.status ?? 'open';
   return {
     challengeId: input.challengeId ?? 'ch-1',
     targetRef: { type: input.targetType ?? 'claim', id: input.targetId },
     challengeKind: input.challengeKind ?? 'missing_evidence',
     statement: 'The claim needs a distinguishing follow-up.',
     requiredFollowUp: input.requiredFollowUp ?? 'Collect the first diverging event color.',
-    status: input.status ?? 'open',
+    impact: {
+      overturns: 'A diverging color before the claimed event would move the first bad event earlier.',
+      nextStep: 'The fix would target the earlier pass instead.',
+    },
+    status,
     resolutionClaimId: input.resolutionClaimId,
+    ...(status === 'wont_fix' ? { resolutionNote: input.resolutionNote ?? 'Outside the approved capture.' } : {}),
   };
 }
 

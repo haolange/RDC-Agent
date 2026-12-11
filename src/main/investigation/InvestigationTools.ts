@@ -1,6 +1,7 @@
 import {
   INVESTIGATION_ARTIFACT_KINDS,
   INVESTIGATION_ARTIFACT_STATUSES,
+  type ChallengeRecord,
   type ExperimentRecord,
   type InvestigationMission,
   type InvestigationRecord,
@@ -27,7 +28,7 @@ import type { InvestigationReadResult } from './investigationArtifactWrite';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
 
 /**
- * A delegated child replaces no parent record, except one: the runner that signed an experiment closes the design its
+ * A delegated child replaces no parent record, except two. One: the runner that signed an experiment closes the design its
  * parent wrote for it, under the same experimentId. Its five receipts are checked when the record is written.
  */
 function settlesParentDesign(previous: InvestigationReadResult, input: InvestigationWriteInput): boolean {
@@ -38,6 +39,26 @@ function settlesParentDesign(previous: InvestigationReadResult, input: Investiga
     (design.status === 'designed' || design.status === 'running') &&
     closing.experimentId === design.experimentId &&
     (closing.status === 'recorded' || closing.status === 'rolled_back')
+  );
+}
+
+/**
+ * The other exception: a later review resolves an open Challenge an earlier review wrote, keeping what it disputes. The
+ * child must hold a read grant for the Challenge it closes.
+ */
+function resolvesEarlierChallenge(previous: InvestigationReadResult, input: InvestigationWriteInput): boolean {
+  if (previous.manifest.kind !== 'challenge' || input.kind !== 'challenge') return false;
+  const open = previous.record as ChallengeRecord;
+  const closing = (input.record ?? {}) as Partial<Record<keyof ChallengeRecord, unknown>>;
+  const target = (closing.targetRef ?? {}) as { type?: unknown; id?: unknown };
+  return (
+    open.status === 'open' &&
+    closing.status === 'resolved' &&
+    closing.challengeId === open.challengeId &&
+    closing.challengeKind === open.challengeKind &&
+    closing.statement === open.statement &&
+    target.type === open.targetRef.type &&
+    target.id === open.targetRef.id
   );
 }
 
@@ -319,7 +340,10 @@ function createInvestigationWriteTool(
           }
           if (input.supersedes) {
             const previous = deps.service.readRecord(owner, input.supersedes);
-            if (!settlesParentDesign(previous, input)) assertDelegatedArtifactWrite(sessionId, previous.contentUri);
+            if (resolvesEarlierChallenge(previous, input))
+              resolveDelegatedArtifactRead(sessionId, previous.contentUri, previous.contentHash);
+            else if (!settlesParentDesign(previous, input))
+              assertDelegatedArtifactWrite(sessionId, previous.contentUri);
           }
           if (input.artifactId) {
             const existing = deps.service.list(owner).find((item) => item.artifactId === input.artifactId);

@@ -7,6 +7,8 @@ import {
   baselineWorld,
   createInvestigationHarness,
   evidenceOf,
+  hypothesisClaim,
+  sampleChallenge,
   sampleCheckpoint,
   SESSION_ID,
   writeDraft,
@@ -233,6 +235,34 @@ describe('closing review materials', () => {
     const state = scenario(false);
     const { materials } = await materialsFor(state);
     expect([...materials.refs].filter((ref) => ref.includes('/archive/'))).toEqual([key(state.crop)]);
+  });
+
+  it('sends only the open Challenges against what the declaration cites, with what each would change', async () => {
+    const state = scenario(false);
+    const cited = writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-cited'));
+    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-aside'));
+    writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-cited', targetId: 'claim-cited' }));
+    writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-aside', targetId: 'claim-aside' }));
+    const agreement = readClosingAgreement(state.subject, state.sources);
+    const index = await readClosingWorkIndex(state.subject, 0, state.sources);
+    const materials = buildClosingReviewMaterials({
+      subject: state.subject,
+      agreement,
+      index,
+      declaration: {
+        ...partial('Cited claim delivered.'),
+        evidenceRefs: [{ uri: cited.contentUri, hash: cited.contentHash }],
+      },
+      previousVerdicts: [],
+      budgetTokens: 64_000,
+      sources: state.sources,
+    });
+    const sent = JSON.parse(materials.content).records.openChallenges as Array<{
+      challengeId: string;
+      impact: unknown;
+    }>;
+    expect(sent.map((item) => item.challengeId)).toEqual(['ch-cited']);
+    expect(sent[0]!.impact).toMatchObject({ overturns: expect.any(String), nextStep: expect.any(String) });
   });
 
   it('keeps the work key across rewording and report rewrites but changes it with new facts', async () => {

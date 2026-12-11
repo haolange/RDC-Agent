@@ -351,16 +351,33 @@ export const ChallengeRecordSchema: ZodType<ChallengeRecord> = z
     challengeKind: z.enum(CHALLENGE_KINDS),
     statement: nonEmpty,
     requiredFollowUp: optionalNonEmpty,
+    impact: z.object({ overturns: nonEmpty, nextStep: nonEmpty }).strict().optional(),
     status: z.enum(CHALLENGE_STATUSES),
     resolutionClaimId: optionalNonEmpty,
+    resolutionNote: optionalNonEmpty,
   })
   .strict()
   .superRefine((challenge, ctx) => {
+    if (challenge.status === 'open' && !challenge.impact) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['impact'],
+        message:
+          "open Challenge requires impact: the result that would overturn or rewrite which conclusion (overturns) and how the user's next step changes (nextStep); a gap that changes neither is a review note, not a Challenge",
+      });
+    }
     if (challenge.status === 'resolved' && !challenge.resolutionClaimId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['resolutionClaimId'],
         message: 'resolved Challenge requires resolutionClaimId',
+      });
+    }
+    if (challenge.status === 'wont_fix' && !challenge.resolutionNote) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['resolutionNote'],
+        message: 'wont_fix Challenge requires resolutionNote: why the gap is left as it is',
       });
     }
   });

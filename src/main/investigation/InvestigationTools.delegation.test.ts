@@ -423,6 +423,43 @@ describe('delegated investigation writes', () => {
     expect(service.createLookup(sessionId).getExperiment('designed-run')).toMatchObject({ status: 'rolled_back' });
   });
 
+  it('lets a later review resolve an earlier open Challenge it was granted, without rewriting what it disputes', async () => {
+    const { resolver, service, sessionId } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('review-base'));
+    writeDraft(service, 'claim', hypothesisClaim('review-base'));
+    const open = sampleChallenge({ targetId: 'claim-hyp' });
+    const earlier = writeDraft(service, 'challenge', open);
+    const release = grantDelegatedArtifactAccess(
+      'later-review',
+      sessionId,
+      [earlier.contentUri],
+      ['challenge'],
+      resolver,
+    );
+    const write = createInvestigationTools('later-review', { service }).find(
+      (tool) => tool.name === 'investigation_write',
+    )!;
+    const resolve = (record: unknown) =>
+      write.execute('resolve', {
+        kind: 'challenge',
+        mission: 'debugger',
+        title: 'Challenge',
+        summary: 'Resolved on re-review',
+        record,
+        supersedes: earlier.manifest.artifactId,
+      });
+    const resolved = { ...open, status: 'resolved', resolutionClaimId: 'claim-hyp' };
+    try {
+      const rewritten = await resolve({ ...resolved, statement: 'A different dispute.' });
+      expect(rewritten.isError).toBe(true);
+      expect(JSON.stringify(rewritten.content)).toContain('replacing a parent artifact');
+      expect((await resolve(resolved)).isError).not.toBe(true);
+    } finally {
+      release();
+    }
+    expect(collectInvestigationClosingFacts(service, sessionId).openChallenges).toEqual([]);
+  });
+
   it('designs an experiment on its baseline alone and requires the measured states once it closes', () => {
     const { service } = createInvestigationHarness();
     writeDraft(service, 'world_state', baselineWorld('plan-base'));

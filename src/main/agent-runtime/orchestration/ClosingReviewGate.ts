@@ -277,6 +277,43 @@ function closingAgreementReader(subject: ClosingReviewSubject, sources: ClosingR
   };
 }
 
+interface ReviewContext {
+  subject: ClosingReviewSubject;
+  loadRoute: ReviewRouteLoader;
+  runReview: ClosingReviewRunner;
+  sources: ClosingReviewSources;
+  readAgreement: (messages: readonly string[]) => ClosingAgreement;
+  previous: ReadonlyArray<PreviousClosingVerdict & { key: string }>;
+}
+
+/** One review of materials for this work state; cancellation propagates, a spent or final cycle is reported. */
+async function reviewOnce(
+  context: ReviewContext,
+  declaration: TurnCompletionDeclaration,
+  index: ClosingWorkIndex,
+  signal: AbortSignal,
+) {
+  const { subject } = context;
+  const route = await requireClosingRoute(context.loadRoute, signal);
+  const agreement = context.readAgreement(index.userMessages);
+  const completedGaps =
+    declaration.disposition === 'completed' ? [] : ((await subject.previewCompletedGaps?.(declaration)) ?? []);
+  const budgetTokens =
+    verdictInputBudget(route.requestPlan, CLOSING_REVIEW_INPUT_CAP_TOKENS, CLOSING_REVIEW_MAX_TOKENS) -
+    charsToTokens(CLOSING_REVIEW_RULES.length + agreement.content.length);
+  const materials = buildClosingReviewMaterials({
+    subject,
+    agreement,
+    index,
+    declaration,
+    completedGaps,
+    previousVerdicts: context.previous.map(({ key: _key, ...rest }) => rest),
+    budgetTokens,
+    sources: context.sources,
+  });
+  return context.runReview({ route, agreement, materials, signal });
+}
+
 async function requireClosingRoute(loadRoute: ReviewRouteLoader, signal: AbortSignal): Promise<ReadyReviewRoute> {
   const route = await loadRoute(signal);
   if (route.status === 'unavailable') throw new AppError('CLOSING_REVIEW_ROUTE_UNAVAILABLE', route.reason);
@@ -360,27 +397,6 @@ export function createClosingReviewGate(input: {
     };
   };
 
-  /** One review of materials for this work state; cancellation propagates, a spent or final cycle is reported. */
-  const review = async (declaration: TurnCompletionDeclaration, index: ClosingWorkIndex, signal: AbortSignal) => {
-    const route = await requireClosingRoute(input.loadRoute, signal);
-    const agreement = readAgreement(index.userMessages);
-    const completedGaps =
-      declaration.disposition === 'completed' ? [] : ((await subject.previewCompletedGaps?.(declaration)) ?? []);
-    const budgetTokens =
-      verdictInputBudget(route.requestPlan, CLOSING_REVIEW_INPUT_CAP_TOKENS, CLOSING_REVIEW_MAX_TOKENS) -
-      charsToTokens(CLOSING_REVIEW_RULES.length + agreement.content.length);
-    const materials = buildClosingReviewMaterials({
-      subject,
-      agreement,
-      index,
-      declaration,
-      completedGaps,
-      previousVerdicts: previous.map(({ key: _key, ...rest }) => rest),
-      budgetTokens,
-    });
-    return input.runReview({ route, agreement, materials, signal });
-  };
-
   return {
     reviews: (disposition) => REVIEWED.has(disposition),
     get terminalFailure() {
@@ -428,7 +444,7 @@ export function createClosingReviewGate(input: {
       if (cached) return apply(declaration, key, cached, true, progress);
       let verdict: ClosingReviewVerdict;
       try {
-        verdict = await review(declaration, index, signal);
+        verdict = await reviewOnce({ ...input, sources, readAgreement, previous }, declaration, index, signal);
       } catch (error) {
         if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.', { cause: error });
         if (!(error instanceof ClosingReviewCycleError))

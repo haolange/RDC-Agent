@@ -621,6 +621,18 @@ describe('investigation system contract', () => {
         }),
       ),
     ).toThrow(/resolutionClaimId|INVESTIGATION_SCHEMA_INVALID/);
+    // An open gap that names nothing it would change is a note, and a gap left as it is says why.
+    const { impact: _impact, ...withoutImpact } = sampleChallenge({
+      challengeId: 'ch-note',
+      targetId: (hyp.record as ClaimRecord).claimId,
+    });
+    expect(() => writeDraft(service, 'challenge', withoutImpact)).toThrow(/impact/);
+    const { resolutionNote: _note, ...withoutNote } = sampleChallenge({
+      challengeId: 'ch-left',
+      targetId: (hyp.record as ClaimRecord).claimId,
+      status: 'wont_fix',
+    });
+    expect(() => writeDraft(service, 'challenge', withoutNote)).toThrow(/resolutionNote/);
     const source = readRepo('resources/agent-runtime/skills/skeptic-review/SKILL.md');
     expect(source).toMatch(/ChallengeRecord/);
     expect(source).toMatch(/requiredFollowUp/);

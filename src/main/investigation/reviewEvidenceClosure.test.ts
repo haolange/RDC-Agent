@@ -133,6 +133,21 @@ describe('review evidence closure', () => {
     expect(closure.omitted).toEqual([{ uri: 'session://tool-outputs/history.json', reason: 'outside-parent-grant' }]);
   });
 
+  it('brings the open Challenges against a reviewed claim, so a later review can resolve them', () => {
+    const against = (name: string, status: string) => ({
+      name,
+      kind: 'challenge',
+      record: { challengeId: name, status, targetRef: { type: 'claim', id: 'anchor' } },
+    });
+    const closure = reviewEvidenceClosure(
+      service([...records, against('ch-open', 'open'), against('ch-done', 'resolved')]),
+      'owner',
+      [uri('claim-anchor')],
+    );
+    expect(closure.refs).toContain(uri('ch-open'));
+    expect(closure.refs).not.toContain(uri('ch-done'));
+  });
+
   it('grants evidence named by the claim even when recorded in a different world state', () => {
     const source = { name: 'source', kind: 'claim', record: claim('source', { evidenceIds: ['ev-verify'] }) };
     const closure = reviewEvidenceClosure(service([...records, source]), 'owner', [uri('source')]);

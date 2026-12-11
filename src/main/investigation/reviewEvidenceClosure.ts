@@ -29,7 +29,8 @@ interface Node {
  * Follow the investigation records a reviewer was granted to the records and raw artifacts they
  * depend on: claims to their supporting evidence and experiments, evidence to its world state and
  * tool outputs, experiments to their signed execution receipts and verification evidence, and
- * Challenges or reports to what they target. Only existing, active records are followed. A raw
+ * Challenges or reports to what they target. A claim, evidence or experiment also brings the open
+ * Challenges against it, so a later review can resolve them. Only existing, active records are followed. A raw
  * artifact that is not a record is expanded to what it lists, such as a tool receipt's images.
  */
 export function reviewEvidenceClosure(
@@ -47,6 +48,7 @@ export function reviewEvidenceClosure(
     worldState: new Map<string, string>(),
     evidenceForClaim: new Map<string, string[]>(),
     evidenceForWorldState: new Map<string, string[]>(),
+    openChallengesFor: new Map<string, string[]>(),
   };
   const push = <K>(map: Map<K, string[]>, key: K, uri: string) => map.set(key, [...(map.get(key) ?? []), uri]);
   for (const read of service.readGraphRecords(ownerSessionId)) {
@@ -70,6 +72,10 @@ export function reviewEvidenceClosure(
     if (read.manifest.kind === 'experiment') byId.experiment.set((record as ExperimentRecord).experimentId, uri);
     if (read.manifest.kind === 'world_state')
       byId.worldState.set((record as { worldStateId: string }).worldStateId, uri);
+    if (read.manifest.kind === 'challenge' && (record as ChallengeRecord).status === 'open') {
+      const target = (record as ChallengeRecord).targetRef;
+      push(byId.openChallengesFor, `${target.type}:${target.id}`, uri);
+    }
   }
 
   const result: string[] = [...new Set(granted)];
@@ -97,7 +103,11 @@ export function reviewEvidenceClosure(
     for (const uri of byId.claim.get(id) ?? []) visit(uri);
     for (const uri of byId.evidenceForClaim.get(id) ?? []) visit(uri);
   };
+  const challenges = (type: ChallengeRecord['targetRef']['type'], id: string) => {
+    for (const uri of byId.openChallengesFor.get(`${type}:${id}`) ?? []) visit(uri);
+  };
   const followClaim = (item: ClaimRecord) => {
+    challenges('claim', item.claimId);
     visit(byId.worldState.get(item.worldStateId));
     if (item.experimentId) visit(byId.experiment.get(item.experimentId));
     for (const id of item.evidenceIds ?? []) visit(byId.evidence.get(id));
@@ -124,12 +134,14 @@ export function reviewEvidenceClosure(
         for (const evidence of node.kind === 'evidence'
           ? [node.record as EvidenceRecord]
           : (node.record as EvidencePack).items) {
+          challenges('evidence', evidence.evidenceId);
           visit(byId.worldState.get(evidence.worldStateId));
           for (const ref of evidence.artifactRefs) visit(ref.uri);
         }
         break;
       case 'experiment': {
         const experiment = node.record as ExperimentRecord;
+        challenges('experiment', experiment.experimentId);
         claim(experiment.hypothesisClaimId);
         for (const id of experimentWorldStateIds(experiment)) visit(byId.worldState.get(id));
         for (const ref of Object.values(experiment.executionEvidence ?? {})) visit(ref.uri);

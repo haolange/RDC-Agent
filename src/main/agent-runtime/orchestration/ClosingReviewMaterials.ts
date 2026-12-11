@@ -5,6 +5,7 @@ import { redactSecretsDeep } from '../../runtime/secretRedaction';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { isGraphKind } from '../../investigation/investigationKindRegistry';
+import { openChallengesForCitedRecords } from '../../investigation/challengeEligibility';
 import {
   collectInvestigationClosingFacts,
   type InvestigationClosingFacts,
@@ -405,8 +406,16 @@ export function buildClosingReviewMaterials(input: {
   completedGaps?: readonly CompletionGap[];
   previousVerdicts: readonly PreviousClosingVerdict[];
   budgetTokens: number;
+  sources?: ClosingReviewSources;
 }): ClosingReviewMaterials {
   const { subject, index, declaration } = input;
+  const disputed = new Set(
+    openChallengesForCitedRecords(
+      (input.sources ?? closingReviewSources).investigation,
+      subject.sessionId,
+      declaration.evidenceRefs.map((ref) => ref.uri),
+    ).map((challenge) => challenge.challengeId),
+  );
   const completedGaps = declaration.disposition === 'completed' ? [] : (input.completedGaps ?? []);
   const approvedTaskIds = new Set(parsePlanTaskRequirements(input.agreement.planMarkdown).map((task) => task.taskId));
   const executionsOf = (taskId: string) => index.executions.filter((item) => item.taskId === taskId);
@@ -466,7 +475,7 @@ export function buildClosingReviewMaterials(input: {
     .map(projectExecution);
   const sections: Array<[string, unknown[]]> = [
     ['checkpoint', index.facts.checkpoint ? [index.facts.checkpoint] : []],
-    ['openChallenges', index.facts.openChallenges],
+    ['openChallenges', index.facts.openChallenges.filter((challenge) => disputed.has(challenge.challengeId))],
     ['claims', index.facts.claims],
     ['experiments', index.facts.experiments],
     ['otherExecutions', otherExecutions],
