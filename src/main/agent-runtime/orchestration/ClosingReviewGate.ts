@@ -3,6 +3,7 @@ import { charsToTokens } from '@shared/utils/tokens';
 import { verdictInputBudget } from '../prompt/VerdictRequest';
 import {
   buildClosingReviewMaterials,
+  closingProgressKey,
   closingReviewSources,
   closingWorkKey,
   readClosingAgreement,
@@ -30,14 +31,17 @@ import type { TurnCompletionDeclaration } from './TurnCoordinator';
 type Disposition = TurnCompletionDeclaration['disposition'];
 const REVIEWED: ReadonlySet<Disposition> = new Set(['completed', 'partial', 'blocked']);
 /**
- * Fresh rejections asking for more investigation after which the turn stops investigating and hands the result to the
- * user with the plan open. A first correct_disposition rejection is not counted, later ones are; ask_user never is.
+ * Rejections in a row with no progress between them (`closingProgressKey`), reused verdicts included, after which the
+ * turn stops investigating and hands the result to the user with the plan open. The first rejection is never one.
  */
-export const CLOSING_REVIEW_REJECTION_LIMIT = 3;
+export const CLOSING_REVIEW_STALL_LIMIT = 2;
+/**
+ * Fresh rejections asking for more investigation or a corrected disposition in one turn, progress or not: a backstop
+ * against a review that keeps raising new requests (ask_user and reused verdicts are not counted).
+ */
+export const CLOSING_REVIEW_REJECTION_LIMIT = 8;
 /** How often one named completion check may stay unmet across declarations that fixed none of the named items. */
 export const CLOSING_CHECK_STALL_LIMIT = 2;
-/** Reviewed declarations in one turn: a backstop against a runaway loop, whatever each one's outcome. */
-export const CLOSING_DECLARATION_LIMIT = 12;
 
 /** What the investigator reads once the turn has paused for the user. */
 export const CLOSING_PAUSE_INSTRUCTION =
@@ -70,7 +74,7 @@ export interface ClosingReviewGate {
   readonly pausedForUser: boolean;
   /** Why the turn paused and what the investigator writes now; meaningful once pausedForUser is true. */
   pauseNotice(): string;
-  /** Counts one reviewed declaration toward the per-turn backstop; true when the turn has already paused. */
+  /** True when the turn has already paused; a verified new user decision in `userOverride` resumes it. */
   noteDeclaration(userOverride?: TurnCompletionDeclaration['userOverride']): boolean;
   /**
    * The completion checks refused a reviewed declaration with these items. An item named last time and still unmet,
@@ -151,8 +155,8 @@ function stallCause(stalled: readonly CompletionGap[]): string {
   return `The completion check ${items} stayed unmet after being named ${CLOSING_CHECK_STALL_LIMIT} times without any named item being fixed.`;
 }
 
-const REJECTION_CAUSE = `The closing review asked for further investigation ${CLOSING_REVIEW_REJECTION_LIMIT} times on new work.`;
-const DECLARATION_CAUSE = `turn_complete was declared ${CLOSING_DECLARATION_LIMIT} times in this turn without taking effect.`;
+const STALL_CAUSE = `The closing review rejected the declaration ${CLOSING_REVIEW_STALL_LIMIT} times in a row with no new record, receipt, Task result or user message in between.`;
+const REJECTION_CAUSE = `The closing review asked for more work ${CLOSING_REVIEW_REJECTION_LIMIT} times in this turn.`;
 
 function unavailableText(disposition: Disposition, failure: AppError, attempts: number, final: boolean): string {
   return final
@@ -169,15 +173,23 @@ function pendingText(pending: PendingVerdict): string {
 
 type PendingVerdict = { disposition: Disposition; verdict: ClosingReviewVerdict } | { unavailable: AppError };
 
+/** What a rejection was given for: the investigation's durable state and the disposition it judged. */
+interface RejectionState {
+  progress: string;
+  disposition: Disposition;
+}
+
 /**
- * The turn's two closing budgets. The program checklist counts stalls: a refusal that fixed none of the items the last
- * one named adds one to each still-unmet named item. The review counts fresh requests for more investigation. Either
- * limit, or the per-turn declaration backstop, pauses the turn for the user with the cause stated first.
+ * The turn's closing budgets count standing still, not attempts. The program checklist counts stalls: a refusal that
+ * fixed none of the items the last one named adds one to each still-unmet named item. The review counts rejections
+ * with no progress since the previous one; complying with a disposition correction is progress. A backstop counts the
+ * review's fresh requests for more work, so a review that keeps raising new ones ends too. Any limit pauses the turn
+ * for the user with the cause stated first.
  */
 function createClosingConvergence(readUserMessages: () => readonly string[]) {
   let rejections = 0;
-  let dispositionCorrected = false;
-  let declarations = 0;
+  let reviewStalls = 0;
+  let lastRejection: RejectionState | null = null;
   /** The checklist items the last refusal named; empty once a declaration passed the checks. */
   let named: ReadonlySet<string> = new Set();
   const stalls = new Map<string, number>();
@@ -185,10 +197,8 @@ function createClosingConvergence(readUserMessages: () => readonly string[]) {
   const pause = (cause: string) => {
     paused ??= { cause, userMessageCount: readUserMessages().length };
   };
-  const atDeclarationLimit = () => {
-    if (declarations >= CLOSING_DECLARATION_LIMIT) pause(DECLARATION_CAUSE);
-    return paused !== null;
-  };
+  const progressed = (state: RejectionState) =>
+    !lastRejection || lastRejection.progress !== state.progress || lastRejection.disposition !== state.disposition;
   return {
     paused: () => paused !== null,
     pauseNotice: () => `${paused?.cause ?? ''}\n${CLOSING_PAUSE_INSTRUCTION}`.trim(),
@@ -197,27 +207,32 @@ function createClosingConvergence(readUserMessages: () => readonly string[]) {
         const quoted = override?.verifiedUserMessage;
         if (!quoted || !readUserMessages().slice(paused.userMessageCount).includes(quoted)) return true;
         paused = null;
-        declarations = 0;
         rejections = 0;
-        dispositionCorrected = false;
+        reviewStalls = 0;
+        lastRejection = null;
         named = new Set();
         stalls.clear();
       }
-      declarations += 1;
       return false;
     },
     /** The declaration passed the checklist, so nothing it named is still outstanding. */
     notePassed: () => {
       named = new Set();
     },
-    /** A rejection that did not take effect; only fresh requests for more investigation spend the review budget. */
-    noteRejection: (verdict: ClosingReviewVerdict, reused: boolean) => {
+    /** One verdict, fresh or reused; an acceptance answers whatever was asked before. True once the turn paused. */
+    noteVerdict: (verdict: ClosingReviewVerdict, reused: boolean, state: RejectionState) => {
+      if (verdict.verdict === 'accept') {
+        reviewStalls = 0;
+        lastRejection = null;
+        return false;
+      }
+      reviewStalls = progressed(state) ? 0 : reviewStalls + 1;
+      lastRejection = state;
       const kind = verdict.action?.kind;
-      const counted = !reused && (kind === 'investigate' || (kind === 'correct_disposition' && dispositionCorrected));
-      if (!reused && kind === 'correct_disposition') dispositionCorrected = true;
-      if (counted) rejections += 1;
+      if (!reused && (kind === 'investigate' || kind === 'correct_disposition')) rejections += 1;
+      if (reviewStalls >= CLOSING_REVIEW_STALL_LIMIT) pause(STALL_CAUSE);
       if (rejections >= CLOSING_REVIEW_REJECTION_LIMIT) pause(REJECTION_CAUSE);
-      return atDeclarationLimit();
+      return paused !== null;
     },
     noteRefusal: (gaps: readonly CompletionGap[]) => {
       const unmet = gaps.filter((gap) => !gap.pendingOn);
@@ -233,7 +248,7 @@ function createClosingConvergence(readUserMessages: () => readonly string[]) {
           });
       named = current;
       if (stalled.length) pause(stallCause(stalled));
-      return atDeclarationLimit();
+      return paused !== null;
     },
   };
 }
@@ -299,6 +314,7 @@ export function createClosingReviewGate(input: {
     key: string,
     verdict: ClosingReviewVerdict,
     reused: boolean,
+    progress: string,
   ) => {
     if (!reused) {
       cache.set(key, verdict);
@@ -312,7 +328,7 @@ export function createClosingReviewGate(input: {
       failedCycles = 0;
     }
     accepted = verdict.verdict === 'accept' ? { key, target: workTargetOf(declaration) } : null;
-    if (verdict.verdict === 'reject' && convergence.noteRejection(verdict, reused)) {
+    if (convergence.noteVerdict(verdict, reused, { progress, disposition: declaration.disposition })) {
       pending = null;
       return {
         accepted: false,
@@ -399,15 +415,17 @@ export function createClosingReviewGate(input: {
       const stillCurrent = () => !signal.aborted && input.isCurrent();
       let index: ClosingWorkIndex;
       let key: string;
+      let progress: string;
       try {
         index = await readClosingWorkIndex(subject, conditionsVersion, sources);
         key = closingWorkKey(index, declaration);
+        progress = closingProgressKey(index);
       } catch (error) {
         return unavailable(declaration, materialsFailure(error), 0, toolCallId, true);
       }
       if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.');
       const cached = cache.get(key);
-      if (cached) return apply(declaration, key, cached, true);
+      if (cached) return apply(declaration, key, cached, true, progress);
       let verdict: ClosingReviewVerdict;
       try {
         verdict = await review(declaration, index, signal);
@@ -421,7 +439,7 @@ export function createClosingReviewGate(input: {
       }
       if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.');
       input.assertExecutionCurrent();
-      return apply(declaration, key, verdict, false);
+      return apply(declaration, key, verdict, false, progress);
     },
   };
 }

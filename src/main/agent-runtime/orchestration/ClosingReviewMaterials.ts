@@ -277,19 +277,34 @@ export async function readClosingWorkIndex(
 export type ClosingWorkTarget =
   TurnCompletionDeclaration['disposition'] | Pick<TurnCompletionDeclaration, 'disposition' | 'userOverride' | 'result'>;
 
-export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarget): string {
-  const declaration = typeof target === 'string' ? null : target;
-  const disposition = typeof target === 'string' ? target : target.disposition;
-  return stableDigest({
-    disposition,
+/** The durable investigation the turn has produced: record versions outside reports, receipts, Task results. */
+function durableWork(index: ClosingWorkIndex) {
+  return {
     records: index.facts.versions
       .filter((version) => version.kind !== 'report' && isGraphKind(version.kind))
       .map((version) => [version.artifactId, version.status, version.contentHash])
       .sort(),
     receipts: index.receipts,
-    results: index.evidentialResults,
     tasks: index.tasks.map((task) => [task.id, task.status, task.executionIds.length]).sort(),
     executions: index.executions.map((item) => [item.id, item.status, item.result?.resultHash ?? null]).sort(),
+  };
+}
+
+/**
+ * Whether the investigation moved between two closing verdicts: a new or changed record, a signed receipt, a Task or
+ * execution result, or a new user message. Reads, probes and declaration wording alone are not progress.
+ */
+export function closingProgressKey(index: ClosingWorkIndex): string {
+  return stableDigest({ ...durableWork(index), userMessages: index.userMessages });
+}
+
+export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarget): string {
+  const declaration = typeof target === 'string' ? null : target;
+  const disposition = typeof target === 'string' ? target : target.disposition;
+  return stableDigest({
+    disposition,
+    ...durableWork(index),
+    results: index.evidentialResults,
     permission: index.permission,
     capture: index.capture === 'none' ? 'none' : index.capture.state,
     restoreFailure: index.restoreFailure,

@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const work = vi.hoisted(() => ({ key: 'state-1' }));
+/** The work key, and the durable progress behind it; a test that leaves `progress` unset treats every key as progress. */
+const work = vi.hoisted(() => ({ key: 'state-1', progress: undefined as string | undefined }));
 vi.mock('./ClosingReviewMaterials', () => ({
   closingReviewSources: {},
   readClosingAgreement: () => ({ content: 'agreement', planMarkdown: '', refs: new Set<string>() }),
   readClosingWorkIndex: async () => ({ userMessages: [] }),
   closingWorkKey: (_index: unknown, target: string | { disposition: string }) =>
     `${typeof target === 'string' ? target : target.disposition}:${work.key}`,
+  closingProgressKey: () => work.progress ?? work.key,
   buildClosingReviewMaterials: () => ({ content: '{}', refs: new Set<string>() }),
 }));
 
@@ -14,6 +16,7 @@ import { AppError } from '@shared/errors/appError';
 import {
   CLOSING_PAUSE_INSTRUCTION,
   CLOSING_REVIEW_REJECTION_LIMIT,
+  CLOSING_REVIEW_STALL_LIMIT,
   createClosingReviewGate,
   type ClosingReviewRunner,
 } from './ClosingReviewGate';
@@ -107,39 +110,55 @@ describe('closing review gate', () => {
     expect(await gate.acceptedIsCurrent()).toBe(false);
   });
 
-  it('hands the result to the user after three fresh requests for more investigation', async () => {
+  it('keeps investigating while every rejection follows progress, and pauses after two in a row without any', async () => {
     const runReview = vi.fn<ClosingReviewRunner>().mockResolvedValue(REJECT);
     const gate = gateWith(runReview);
-    for (let attempt = 1; attempt < CLOSING_REVIEW_REJECTION_LIMIT; attempt += 1) {
-      work.key = `limit-${attempt}`;
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      work.key = `moving-${attempt}`;
+      work.progress = `records-${attempt}`;
       expect((await gate.decide(partial, `call-${attempt}`, signal())).text).toContain('call turn_complete again');
     }
     expect(gate.pausedForUser).toBe(false);
-    work.key = 'limit-last';
+    // Only reads happened since: the work key moved, the durable investigation did not.
+    for (let stall = 1; stall < CLOSING_REVIEW_STALL_LIMIT; stall += 1) {
+      work.key = `reading-${stall}`;
+      await gate.decide(partial, `call-read-${stall}`, signal());
+      expect(gate.pausedForUser).toBe(false);
+    }
+    work.key = 'reading-last';
     const last = await gate.decide(partial, 'call-last', signal());
+    work.progress = undefined;
     expect(last).toMatchObject({ accepted: false, details: { verdict: 'reject', reused: false } });
-    expect(last.text).toContain('asked for further investigation 3 times');
+    expect(last.text).toContain('2 times in a row with no new record');
     expect(last.text).toContain(CLOSING_PAUSE_INSTRUCTION);
     expect(gate.pausedForUser).toBe(true);
     expect(gate.pendingObligation()).toBeUndefined();
   });
 
-  it('keeps the whole review budget after program refusals that each named different items', async () => {
-    const gate = gateWith(vi.fn<ClosingReviewRunner>().mockResolvedValue(REJECT));
-    for (let refusal = 1; refusal <= 4; refusal += 1) {
+  it('ends a review that keeps raising new requests at the backstop, and spends nothing on refusals or questions', async () => {
+    const runReview = vi.fn<ClosingReviewRunner>().mockResolvedValue(rejectWith('ask_user'));
+    const gate = gateWith(runReview);
+    for (let refusal = 1; refusal <= 10; refusal += 1) {
       expect(gate.noteDeclaration()).toBe(false);
       expect(gate.noteRefusedDeclaration([gap(`direct_task:${refusal}`)])).toBe(false);
     }
+    for (let question = 1; question <= CLOSING_REVIEW_REJECTION_LIMIT + 1; question += 1) {
+      work.key = `asked-${question}`;
+      await gate.decide(partial, `call-ask-${question}`, signal());
+    }
+    expect(gate.pausedForUser).toBe(false);
+    runReview.mockResolvedValue(REJECT);
     for (let attempt = 1; attempt < CLOSING_REVIEW_REJECTION_LIMIT; attempt += 1) {
-      work.key = `after-refusals-${attempt}`;
-      gate.noteDeclaration();
+      work.key = `new-request-${attempt}`;
+      expect(gate.noteDeclaration()).toBe(false);
       await gate.decide(partial, `call-${attempt}`, signal());
       expect(gate.pausedForUser).toBe(false);
     }
-    work.key = 'after-refusals-last';
-    gate.noteDeclaration();
-    await gate.decide(partial, 'call-last', signal());
+    work.key = 'new-request-last';
+    const last = await gate.decide(partial, 'call-last', signal());
+    expect(last.text).toContain('asked for more work 8 times');
     expect(gate.pausedForUser).toBe(true);
+    expect(gate.noteDeclaration()).toBe(true);
   });
 
   it('pauses once one named item stays unmet across three declarations, and names it', () => {
@@ -156,25 +175,23 @@ describe('closing review gate', () => {
     expect(gate.pauseNotice()).toContain(CLOSING_PAUSE_INSTRUCTION);
   });
 
-  it('does not count questions for the user, a first disposition correction, or a reused verdict', async () => {
+  it('counts a reused verdict as standing still and complying with a disposition correction as progress', async () => {
     const runReview = vi
       .fn<ClosingReviewRunner>()
-      .mockResolvedValueOnce(rejectWith('ask_user'))
-      .mockResolvedValueOnce(rejectWith('ask_user'))
       .mockResolvedValueOnce(rejectWith('correct_disposition'))
-      .mockResolvedValueOnce(rejectWith('investigate'))
-      .mockResolvedValueOnce(rejectWith('investigate'))
-      .mockResolvedValueOnce(rejectWith('correct_disposition'));
+      .mockResolvedValueOnce(rejectWith('investigate'));
     const gate = gateWith(runReview);
-    for (const [index, key] of ['ask-1', 'ask-2', 'ask-2', 'correct-1', 'investigate-1', 'investigate-2'].entries()) {
-      work.key = key;
-      await gate.decide(partial, `call-${index}`, signal());
-      expect(gate.pausedForUser).toBe(false);
-    }
-    work.key = 'correct-2';
-    await gate.decide(partial, 'call-last', signal());
+    const completed: TurnCompletionDeclaration = { disposition: 'completed', evidenceRefs: [] };
+    work.key = 'unchanged';
+    await gate.decide(completed, 'call-1', signal());
+    // The disposition changed as asked, with no new investigation: progress, so no stall yet.
+    await gate.decide(partial, 'call-2', signal());
+    expect(gate.pausedForUser).toBe(false);
+    await gate.decide(partial, 'call-3', signal());
+    expect(gate.pausedForUser).toBe(false);
+    await gate.decide(partial, 'call-4', signal());
     expect(gate.pausedForUser).toBe(true);
-    expect(runReview).toHaveBeenCalledTimes(6);
+    expect(runReview).toHaveBeenCalledTimes(2);
   });
 
   it('discards a verdict that arrives after the turn stopped or moved on', async () => {

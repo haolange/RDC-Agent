@@ -13,6 +13,7 @@ import {
 } from '../../testing/investigationTestFixtures';
 import {
   buildClosingReviewMaterials,
+  closingProgressKey,
   closingWorkKey,
   readClosingAgreement,
   readClosingWorkIndex,
@@ -353,6 +354,38 @@ describe('closing review materials', () => {
     );
     expect(writesOnlyReports({ accessCeiling: 'read-only', investigationWrites: ['knowledge_proposal'] })).toBe(false);
     expect(writesOnlyReports({ accessCeiling: 'full', investigationWrites: ['report'] })).toBe(false);
+  });
+
+  it('counts records, receipts, Task results and user messages as progress, and not reads, probes or reports', async () => {
+    const state = scenario(true);
+    const progress = async () => closingProgressKey(await readClosingWorkIndex(state.subject, 0, state.sources));
+    const start = await progress();
+    state.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call-probe',
+      toolName: 'rdc_probe',
+      content: [{ type: 'text', text: 'pixel: 0.4' }],
+      isError: false,
+      timestamp: 1,
+    });
+    writeDraft(state.service, 'report', {
+      title: 'Draft',
+      mission: 'debugger',
+      summary: 'x',
+      claimIds: [],
+      evidenceIds: [],
+      experimentIds: [],
+    });
+    expect(await progress()).toBe(start);
+    writeDraft(state.service, 'world_state', baselineWorld('ws-progress'));
+    const afterRecord = await progress();
+    expect(afterRecord).not.toBe(start);
+    state.executions[0] = { ...state.executions[0]!, status: 'completed' };
+    const afterSettle = await progress();
+    expect(afterSettle).not.toBe(afterRecord);
+    const userMessages = state.subject.userMessages();
+    state.subject.userMessages = () => [...userMessages, 'Also check the shadow pass.'];
+    expect(await progress()).not.toBe(afterSettle);
   });
 
   it('names what the budget left out and fails rather than pass when the mandatory part cannot fit', async () => {
