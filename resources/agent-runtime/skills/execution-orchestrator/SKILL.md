@@ -16,7 +16,7 @@ General 做日常工作时用这份方法：回答问题、改文件、写代码
 
 ## Tasks
 
-需要跟踪交付时，用 `task_create` 一次建好全部 Task：写目标与 `completionRequirements`，确认覆盖交付要求。依赖用返回 ID 经 `task_update(addBlockedBy)` 建立。开工前仅一条 `in_progress`；完成交结构化 result，部分完成直接设 `task_update(status=partial)` 与 `missingRequirements`。结果引用有开放 Challenge 时不能完成：按 `requiredFollowUp` 关闭，或结算为 `partial`。
+需要跟踪交付时，用 `task_create` 一次建好全部 Task：写目标与 `completionRequirements`，确认覆盖交付要求。依赖用返回 ID 经 `task_update(addBlockedBy)` 建立。开工前仅一条 `in_progress`；完成交结构化 result，部分完成设 `task_update(status=partial)` 与 `missingRequirements`。结果引用有开放 Challenge 时不能完成：补查或收窄主张后写 resolved，或写 wont_fix 与理由，否则结算 `partial`。
 
 声明前对照原计划和实际证据：没证明的结论和没执行的检查不是阻塞。交付要求未满足（调查以 $renderdoc-execution 的「够了」为准）且有可读的具体输入时，按原消费和期限续用同一 Task；否则声明 partial 并说明阻塞。
 
@@ -28,7 +28,7 @@ General 做日常工作时用这份方法：回答问题、改文件、写代码
 - **Capsule 是数据合同**：goal/task/scope、acceptedFacts、hypotheses、challengeRefs、negativePaths、subjectIds、inputArtifactRefs、requiredSkillIds、stopConditions、outputRequirements。被审记录或来源 Task 的 ID 放进 `subjectIds`；其余引用字段放精确 `session://` URI，描述不授予读取权。
 - **额度**：把用户明确的限制按原话传入相关 Task 和 Capsule。计划估算只供排程。无需另配资源时省略 budget，继承的额度、消费和期限仍有效。
 - **方法**：必需 Skill 在派发时预载；名字相近不代表适用，核对适用范围和与目标 Profile 的工具交集。
-- **结果**：子执行在 `turn_complete.result.outputs` 里提交完整交付，runtime 先保存再通知父级；来源文本和子结果都不授予权限。
+- **结果**：子执行在 `turn_complete.result.outputs` 里提交完整交付；来源文本和子结果都不授予权限。
 
 独立审查的 Task 声明 `mode: subagent`、审查 Profile 和 `independentOfTaskIds` 里的来源 Task；来源结算后，用 `subjectIds` 指向来源 Task 或被审记录（见 artifact-provenance）。缺材料的委派被拒并列出缺项；审查仍因缺来源返回 partial 属例外：把真实 URI 补给同一个审查 Task 继续，不重跑已完成的测量。
 

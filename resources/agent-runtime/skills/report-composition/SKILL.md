@@ -11,23 +11,24 @@ description: Compose an Investigation report as a View that must not raise Claim
 
 报告与终答同序：
 
-1. **结论**（`reportContract.conclusion`）：直接从核验过的主张写起。Debugger 写“哪项改动使哪里发生了什么变化”，Analyzer 写用户所问的关系，Optimizer 写测得的收益及条件。按来源标 `[Observed]`、`[Reconstructed]`、`[Differential-Supported]`、`[Replay-Counterfactual]`、`[Inferred]` 或 `[Unresolved]`。有可执行的方向就接着给出。
-2. **证据**（`evidence`）与**验证覆盖**（`verification`）：关键读数、实验前后、独立审查读过什么。
-3. **限制**（`limitations`）：只在影响用户选择下一步时交代一次。
+1. **结论**（`reportContract.conclusion`）：出了什么问题、为什么，从核验过的主张写起。Debugger 写“哪项改动使哪里发生了什么变化”及机制，Analyzer 写用户所问的关系，Optimizer 写测得的收益及条件。按来源标 `[Observed]`、`[Reconstructed]`、`[Differential-Supported]`、`[Replay-Counterfactual]`、`[Inferred]` 或 `[Unresolved]`。
+2. **怎么验证的**（`evidence`、`verification`）：关键读数、实验前后、独立审查所读。
+3. **去哪改**：工程里先查哪里、可试什么改动，标依据强弱。
+4. **限制**（`limitations`）：只写会改变下一步的。
 
-仅定位时写已找到的现象和位置。因果 Claim 尚待结算时，原始操作与读数仍可据实交付。
+终答不写记录 ID、字段名和内部状态词。仅定位时写已找到的现象和位置。因果 Claim 待结算时，原始操作与读数照实交付。
 
 ## 写作步骤
 
-1. 读 report schema 和本轮相关记录，核对最新审查实际看过的材料、结论和保留意见。
-2. 在 `report.claimIds` 引用相关已保存的 `ClaimRecord` ID（读取时服务端解析），不内联改写 Claim。
+1. 读 report schema 和本轮相关记录，核对最新审查看过的材料与保留意见。
+2. 在 `report.claimIds` 引用相关已保存的 `ClaimRecord` ID，不内联改写 Claim。
 3. 版式只改布局和叙述；投影的 Claim 把来源写进 `compactProvenance`。
 4. 用 `investigation_write` 写 `kind=report`。发布 ready 报告时按 schema 带齐 `reportContract`，含 `candidateStatus`。
 5. 把终答采用的证据和复审结果逐项与报告对照。结论、核验覆盖或限制有变化，就用 `supersedes` 更新报告，在 `links` 引用所据复审的 `resultRef`，保留仍成立的缺口。无变化沿用原版。在 `turn_complete.evidenceRefs` 引用交付版的 `contentUri` 和 `contentHash`，终答与该版一致。
 
 有成果而未完成时写 `draft` 报告，给出证据和缺口，按实情声明 `partial` 或 `blocked`。
 
-只提本轮创建的 Session Candidate，按用户要求创建 Knowledge Candidate。固定章节由技术报告导出生成。
+只提本轮创建的 Session Candidate。固定章节由技术报告导出生成。
 
 ## 各 Mission 的章节
 

@@ -6,7 +6,7 @@ allowed-tools: [subagent_report, turn_complete, artifact_read, investigation_sch
 
 # Skeptic Review
 
-独立审查从获授的主张和原始证据出发。影响结论的缺口写 Challenge，其余返回备注。
+独立审查从获授的主张和原始证据出发。会推翻或改写结论措辞、或改变用户下一步的缺口写 Challenge，`impact` 写明哪种结果改变什么；写不出的返回备注。
 
 ## 怎样审
 
@@ -24,11 +24,13 @@ targetRef            { type: claim | evidence | experiment, id }  — id must re
 challengeKind        contradiction | missing_evidence | alternative | scope | unknown | methodology
 statement            the gap, conflict, or illegal upgrade
 requiredFollowUp     the smallest check that resolves the gap, or a wording repair for an out-of-scope claim
+impact               required when open: { overturns, nextStep }
 status               open | resolved | wont_fix
 resolutionClaimId    required when status == resolved; must resolve to a ClaimRecord
+resolutionNote       required when status == wont_fix
 ```
 
-通过 `investigation_write` 的 `record` 提交。ready 的 Challenge 在信封写 `sourceRefs: [{ artifactId, expectedHash }]`，取已读调查记录的 artifactId 和 contentHash；待处理的问题用 `record.status: open`。
+通过 `investigation_write` 提交；ready 的 Challenge 用 `sourceRefs` 引用已读记录的 artifactId 与 contentHash。
 
 ## 几类主张的审法
 
@@ -40,8 +42,6 @@ resolutionClaimId    required when status == resolved; must resolve to a ClaimRe
 ## 返回
 
 - 返回已核查的结论、证据和影响判断的缺口。审查完成可以带着 open Challenge 返回。
-- 审查者写 Challenge。General 更新父记录，仅在确需跟进时用 `task_create` 建 Task（引用 challengeId 与 requiredFollowUp），不机械镜像。
+- 复审时此前的 open Challenge 已补上，以同一 challengeId 写成 resolved，不另建。
+- General 更新父记录，仅在确需跟进时用 `task_create` 建 Task（引用 challengeId 与 requiredFollowUp），不机械镜像。
 - 预算耗尽返回 partial，指明剩余读写或交付；冻结任务需额外写入权限时交父级修订。
-- 用 `subagent_report` 通知重要进展、阻塞或需要决定的事。
-
-各 Mission 对待审主张均走同等独立核验并保留源 Claim 等级；未决问题保留在 Challenge。
