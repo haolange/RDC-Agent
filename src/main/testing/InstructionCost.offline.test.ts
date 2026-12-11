@@ -115,13 +115,24 @@ function plan(version: 'before' | 'after', id: string, extra: (version: 'before'
   });
 }
 
-/** The methods each version's Debugger execution handoff actually preloads into General. */
-function debuggerExecutionSkills(version: 'before' | 'after'): string[] {
-  const file = 'resources/agent-runtime/agents/debugger.agent.md';
-  const profile = parseAgentMarkdownStrict(source(file, version), path.resolve(file), 'debugger', '2026-09-09', true);
-  if (!profile.ok) throw new Error(profile.reason);
-  return profile.definition.handoffs?.find((handoff) => handoff.agent === 'general')?.requiredSkillIds ?? [];
-}
+/** The methods each version's Mission execution handoff actually preloads into General. */
+const executionSkills =
+  (mission: 'debugger' | 'analyzer' | 'optimizer') =>
+  (version: 'before' | 'after'): string[] => {
+    const file = 'resources/agent-runtime/agents/' + mission + '.agent.md';
+    const profile = parseAgentMarkdownStrict(source(file, version), path.resolve(file), mission, '2026-09-09', true);
+    if (!profile.ok) throw new Error(profile.reason);
+    return profile.definition.handoffs?.find((handoff) => handoff.agent === 'general')?.requiredSkillIds ?? [];
+  };
+
+/**
+ * Each Agent's assembled system prompt has a byte ceiling: method text may grow or shrink freely under it, and the
+ * ceiling is raised by hand, with the reason in the commit message, only when an Agent deliberately takes on more.
+ */
+const budgets = JSON.parse(readFileSync('scripts/fidelity/instruction-budgets.json', 'utf8')) as {
+  note: string;
+  budgets: Record<string, number>;
+};
 
 describe('offline complete PromptPlan comparison', () => {
   it(
@@ -140,13 +151,32 @@ describe('offline complete PromptPlan comparison', () => {
       const rootSpy = vi.spyOn(appPathService, 'getBuiltinAgentRuntimeRoot');
       try {
         const cases = [
-          { task: '聊天问答', id: 'general' },
-          { task: '轻量 coding', id: 'general' },
-          { task: 'Debugger 规划', id: 'debugger' },
-          { task: 'Analyzer 规划', id: 'analyzer' },
-          { task: 'Optimizer 规划', id: 'optimizer' },
-          { task: 'General 调查执行', id: 'general', extra: debuggerExecutionSkills },
+          { task: '聊天问答', budget: 'general', id: 'general' },
+          { task: 'Debugger 规划', budget: 'debugger-planning', id: 'debugger' },
+          { task: 'Analyzer 规划', budget: 'analyzer-planning', id: 'analyzer' },
+          { task: 'Optimizer 规划', budget: 'optimizer-planning', id: 'optimizer' },
+          {
+            task: 'Debugger 调查执行',
+            budget: 'debugger-execution',
+            id: 'general',
+            extra: executionSkills('debugger'),
+          },
+          {
+            task: 'Analyzer 调查执行',
+            budget: 'analyzer-execution',
+            id: 'general',
+            extra: executionSkills('analyzer'),
+          },
+          {
+            task: 'Optimizer 调查执行',
+            budget: 'optimizer-execution',
+            id: 'general',
+            extra: executionSkills('optimizer'),
+          },
+          { task: 'Verifier 独立审查', budget: 'verifier', id: 'verifier' },
+          { task: 'Reporter 成文', budget: 'reporter', id: 'reporter' },
         ];
+        expect(Object.keys(budgets.budgets).sort()).toEqual(cases.map((test) => test.budget).sort());
         const rows = cases.map((test) => {
           rootSpy.mockReturnValue(root);
           const before = plan('before', test.id, test.extra);
@@ -163,6 +193,9 @@ describe('offline complete PromptPlan comparison', () => {
             expect(resident).toContain('执行获批的 Mission 计划时');
             expect(resident).toContain('必需的工作、独立审查、相关 Challenge 和现场恢复都闭合后才声明 completed');
           }
+          expect(Buffer.byteLength(after.systemPrompt), `${test.task} exceeds its prompt budget`).toBeLessThanOrEqual(
+            budgets.budgets[test.budget]!,
+          );
           return {
             ...test,
             beforeBytes: Buffer.byteLength(before.systemPrompt),

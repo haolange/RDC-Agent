@@ -1,0 +1,14 @@
+{
+  "note": "Byte ceiling of each Agent's assembled system prompt, about 15% above the size measured when set. Raise one by hand only when that Agent deliberately takes on more, and say why in the commit message.",
+  "budgets": {
+    "general": 20000,
+    "debugger-planning": 22000,
+    "analyzer-planning": 21500,
+    "optimizer-planning": 21500,
+    "debugger-execution": 33000,
+    "analyzer-execution": 35000,
+    "optimizer-execution": 32000,
+    "verifier": 21000,
+    "reporter": 19500
+  }
+}
