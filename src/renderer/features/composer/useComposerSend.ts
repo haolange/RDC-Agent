@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import { getCurrentSessionView } from '../../stores/sessionRecordStore';
 import { useComposerSessionContextStore } from '../../stores/composerSessionContextStore';
-import { conversationWriters, sendComposerConversationTurn } from './composerSendFlow';
+import { applyPlanExecution, conversationWriters, sendComposerConversationTurn } from './composerSendFlow';
 import { useComposerStop } from './useComposerStop';
 import { executeSlashCommand } from './slashCommandExecutor';
 import { isConcurrentModelSwitchCommand, shouldClearSubmittedPrompt } from './composerCommandConcurrency';
@@ -141,8 +141,13 @@ export function useComposerSend(options: ComposerSendOptions) {
   }, [performSend]);
   const sendHandoffPrompt = useCallback((payload: HandoffSendPayload) => performSend(payload), [performSend]);
   const planReviewContinuation = useMemo(
-    () => ({ send: sendHandoffPrompt, prefill: setPromptValue }),
-    [sendHandoffPrompt, setPromptValue],
+    () => ({
+      send: sendHandoffPrompt,
+      prefill: setPromptValue,
+      started: applyPlanExecution,
+      replayDeviceId: options.selectedDeviceEntry?.id,
+    }),
+    [sendHandoffPrompt, setPromptValue, options.selectedDeviceEntry?.id],
   );
 
   const handlePromptKeyDown = useCallback(

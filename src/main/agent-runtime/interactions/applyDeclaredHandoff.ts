@@ -2,12 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AppError } from '@shared/errors/appError';
 import { resolveHandoffPrompt } from '@shared/utils/handoffLabels';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
-import {
-  conversationHistoryStore,
-  executionOfferStore,
-  projectWorkspaceStore,
-  sessionRecordStore,
-} from '../../sessions/store/sessionStores';
+import { executionOfferStore, projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { sessionRevisions } from '../../sessions/store/SessionRevisionRegistry';
 import { planReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
@@ -24,7 +19,6 @@ export interface ApplyDeclaredHandoffInput {
   sessionId: string;
   agent: string;
   label: string;
-  expectedPlanHash?: string;
 }
 
 export interface ApplyDeclaredHandoffResult {
@@ -129,21 +123,6 @@ export async function applyDeclaredHandoff(input: ApplyDeclaredHandoffInput): Pr
     );
   }
   const approved = planReviewStateStore.read(input.sessionId);
-  if (input.expectedPlanHash && (approved?.status !== 'approved' || approved.approvedHash !== input.expectedPlanHash)) {
-    throw planApprovalChanged();
-  }
-  const approvalChanged = () => {
-    if (!input.expectedPlanHash) return false;
-    const latest = planReviewStateStore.read(input.sessionId);
-    return (
-      latest?.status !== 'approved' ||
-      latest.approvedHash !== input.expectedPlanHash ||
-      conversationHistoryStore
-        .readConversationHistory(input.sessionId)
-        .some((message) => message.role === 'user' && message.createdAt >= latest.updatedAt)
-    );
-  };
-  if (approvalChanged()) throw planApprovalChanged();
   if (approved?.status === 'approved' && approved.approvedHash && approved.frozenUri) {
     if (approved.approvedHandoff?.agent !== input.agent || approved.approvedHandoff.label !== input.label) {
       throw new AppError('EXECUTION_OFFER_TARGET_MISMATCH', 'declare the handoff selected by the approved plan.');
@@ -185,7 +164,11 @@ export async function applyDeclaredHandoff(input: ApplyDeclaredHandoffInput): Pr
   if (!(await dispatchRuntimeHooks('agent.before-handoff', hookContext))) {
     throw new AppError('HOOK_DENIED', 'agent.before-handoff');
   }
-  if (approvalChanged()) throw planApprovalChanged();
+  if (
+    approved?.status === 'approved' &&
+    planReviewStateStore.read(input.sessionId)?.approvedHash !== approved.approvedHash
+  )
+    throw planApprovalChanged();
   if (approved?.status === 'approved' && approved.approvedHash && approved.frozenUri) {
     executionOfferStore.write(input.sessionId, {
       ...declaredExecutionOffer({

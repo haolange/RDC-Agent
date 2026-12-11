@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useComposerSessionContextStore as context } from '../../stores/composerSessionContextStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useConversationStore } from '../../stores/conversationStore';
-import { usePlanReviewStore } from '../../stores/planReviewStore';
 import { useQueuedHandoffSuggestion } from './useQueuedHandoffSuggestion';
 const mock = vi.hoisted(() => ({ apply: vi.fn() }));
 vi.mock('./sessionAgentId', () => ({ applyDeclaredHandoffOnClient: mock.apply }));
@@ -35,7 +34,6 @@ const render = (busy = false) => act(async () => root.render(createElement(Probe
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.clearAllMocks();
-  usePlanReviewStore.getState().reset();
   useProjectStore.setState({ currentSessionId: 's' });
   context.setState({ handoffSuggestionRequest: request(), activeTurn: null, isPromptSending: false });
   useConversationStore.setState({ conversationMessages: [] });
@@ -123,95 +121,4 @@ it('reconciles uncertain delivery without sending again, including repeated chec
   await act(async () => controller.retry());
   expect(context.getState().handoffSuggestionRequest).toBeNull();
   expect(send).toHaveBeenCalledTimes(1);
-});
-it('binds a recovered handoff to the currently projected approved hash', async () => {
-  const approvedHandoff = {
-    agent: 'general',
-    label: 'Execute with General',
-    prompt: 'execute',
-    send: true,
-    planHash: 'a'.repeat(64),
-    planId: 'plan-a',
-    revision: 2,
-    planUri: 'session://plans/plan-a/2.md',
-    planTitle: 'Plan A',
-  };
-  usePlanReviewStore
-    .getState()
-    .accept({ sessionId: 's', projectionVersion: 1, review: null, recoverable: null, approvedHandoff });
-  context.setState({
-    handoffSuggestionRequest: {
-      ...request(),
-      approvedPlan: { planId: 'plan-a', revision: 2, hash: approvedHandoff.planHash },
-    },
-  });
-  await render();
-  expect(mock.apply).toHaveBeenCalledWith(
-    's',
-    'general',
-    'Execute with General',
-    expect.any(Function),
-    approvedHandoff.planHash,
-  );
-  expect(send).toHaveBeenCalledOnce();
-  expect(send.mock.calls[0]![0]).toMatchObject({
-    planReference: {
-      intent: 'execute',
-      sessionId: 's',
-      planId: 'plan-a',
-      revision: 2,
-      expectedHash: approvedHandoff.planHash,
-    },
-  });
-});
-it('releases a recovered handoff after the host consumes the offer before its delivery receipt arrives', async () => {
-  const approvedHandoff = {
-    agent: 'general',
-    label: 'Execute with General',
-    prompt: 'execute',
-    send: true,
-    planHash: 'b'.repeat(64),
-    planId: 'plan-b',
-    revision: 2,
-    planUri: 'session://plans/plan-b/2.md',
-    planTitle: 'Plan B',
-  };
-  const projection = { sessionId: 's', projectionVersion: 1, review: null, recoverable: null };
-  usePlanReviewStore.getState().accept({ ...projection, approvedHandoff });
-  context.setState({
-    handoffSuggestionRequest: {
-      ...request(),
-      approvedPlan: {
-        planId: approvedHandoff.planId,
-        revision: approvedHandoff.revision,
-        hash: approvedHandoff.planHash,
-      },
-    },
-  });
-  let settle!: (result: { status: 'accepted'; requestId: string }) => void;
-  send.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        settle = resolve;
-      }),
-  );
-  await render();
-  await render();
-  expect(controller.phase).toBe('preparing');
-  await act(async () => {
-    usePlanReviewStore.getState().accept({ ...projection, projectionVersion: 2 });
-    settle({ status: 'accepted', requestId: 'request-1' });
-  });
-  expect(send).toHaveBeenCalledOnce();
-  expect(context.getState().handoffSuggestionRequest).toBeNull();
-  expect(controller.phase).toBeUndefined();
-});
-it('does not dispatch a recovered handoff when its projected approval changed', async () => {
-  context.setState({
-    handoffSuggestionRequest: { ...request(), approvedPlan: { planId: 'plan-a', revision: 2, hash: 'a'.repeat(64) } },
-  });
-  usePlanReviewStore.getState().accept({ sessionId: 's', projectionVersion: 1, review: null, recoverable: null });
-  await render();
-  expect(mock.apply).not.toHaveBeenCalled();
-  expect(send).not.toHaveBeenCalled();
 });

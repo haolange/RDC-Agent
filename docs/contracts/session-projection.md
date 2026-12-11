@@ -61,13 +61,13 @@
 - 审批区复用 SessionRecord.modelOverride 与 turnControls，模型和参数保存按会话 lane 的客户端 revision 立即提交（见「Session 记录与 revision」）；保存中或失败阻止批准但允许停止，批准前等待该会话所有在途保存落地，最新一次失败则不批准。
 - 迟到的保存应答按 revision 落到所属会话的记录，不回填新面板。
 - 覆盖只影响之后的新请求，不能改动已冻结的当前请求；拒绝后仍恢复原冻结请求。
-- 进入审批不改变 Composer 的配置来源，无覆盖时沿用当前对话的有效模型。目录能力状态只用于胶囊菜单的展示，不门控「执行计划」：只有未选模型时按钮不可用并提示选择模型。
-- 批准前等待排队中的模型与参数保存落地，再以一次 `answerPlanReview` 把计划 hash、声明交接、当前有效模型（含继承的对话模型）、全部回合参数和所读会话记录的 revision 交给主进程；主进程在同一事务内校验并提交它们与 Agent 切换，期间会话记录变化则以 `SESSION_REVISION_STALE` 拒绝旧决定。
+- 进入审批保持当前选择。跟随模式保留空覆盖，规划 Agent 的模型状态不决定执行 Agent 的可用性。
+- 一次 `answerPlanReview` 提交计划 hash、声明交接、会话模型覆盖（跟随为 `null`）、回合参数与会话 revision。主进程按目标 Agent 校验并提交，旧决定报 `SESSION_REVISION_STALE`。跟随时切换 Agent 或重选跟随会清除手调参数，显式覆盖保留模型和参数。
 - 计划选项及建议行冻结声明的 label 与可选 labelTranslations；通用组件按当前语言展示对应译文，未声明译文时使用 label，不按目标身份统一改名。
 - 批准和交接仅提交 agent+label，不把译文写入批准身份或 execution offer。
 - 历史不因当前声明变化而重写；声明改名使旧计划不再匹配时须重新修订并批准，不匹配旧名称别名。
 
-执行准备期间保留本次提交的模型/参数作为待确认选择，阶段提示与模型身份分开；不得将旧请求配置标为本轮事实；主进程返回 PreparedTurnContextSummary 后，禁用的 Composer 从其 route 与 controls 显示实际请求。provider 停用/断连、模型不可执行时，保存的引用保持不变，选择区明确不可用，发送与批准均阻止；恢复可用后原引用可继续使用，在途请求不读取可变设置。
+执行准备期间保留本次提交的模型/参数作为待确认选择，阶段提示与模型身份分开；不得将旧请求配置标为本轮事实；主进程返回 PreparedTurnContextSummary 后，禁用的 Composer 显示冻结的参数，跟随模式保留「按 Agent 配置」标签，显式覆盖显示模型名。provider 停用/断连、模型不可执行时，保存的引用保持不变，选择区明确不可用，发送与批准均阻止；恢复可用后原引用可继续使用，在途请求不读取可变设置。
 
 工具声明时间 startedAt 与实际执行时间 executionStartedAt 分开。
 
@@ -207,7 +207,7 @@ Composer 胶囊菜单解析目录能力状态（`src/renderer/lib/capabilityReso
 
 Stop 后 cancelled 只提供阅读器“重新审批”，有效 awaiting 在进入所属 session 时恢复原 Composer 审批区，不执行模型。approved/rejected/superseded、草稿不自动恢复；文件、hash、owner 或分支证明无效时拒绝恢复。存在其他请求禁止重开，重复或旧 reviewId 不能提交。重开不改旧历史；批准沿既有冻结、offer 与声明 handoff，恢复不重启旧循环。决定响应不确定时读取当前状态，不自动重发或执行。
 
-已批准计划尚未发出后续用户请求时，重进会话可显式显示其声明交接：主进程核对当前可见来源、owner、冻结文件与 hash、批准状态、offer、Agent 声明和必需准备要求；用户点按钮才沿现有 handoff／Composer 链继续。点击时再次核对预期计划 hash 与没有后续请求；批准变化、出现后续请求或来源不可证时拒绝，不能自动重发。该投影不新增持久 handoff 状态，也不重写历史取消记录或重置任务消费。
+已批准计划尚未发出后续用户请求时，重进会话可显式显示其声明交接：主进程核对当前可见来源、owner、冻结文件与 hash、批准状态、offer、Agent 声明和必需准备要求；用户点原计划面板的执行按钮才由主进程发送。点击时再次核对预期计划 hash 与没有后续请求；批准变化、出现后续请求或来源不可证时拒绝，不能自动重发。该投影不新增持久 handoff 状态，也不重写历史取消记录或重置任务消费。
 
 EffectiveCatalogSnapshot 的 scopeGeneration 由主进程配置代次签发，projectionVersion 在代次内单调，generatedAt 只审计。IPC 返回和事件进入同一接收器，失效后以有效读取绑定代次并吸收同代次暂存事件。菜单打开与会话进入只读重验证合并在途读取；Retry 才强制刷新 Provider，保持 TTL 与退避，无定时轮询。
 
@@ -225,13 +225,9 @@ TaskRailItem 与 ConversationTaskSnapshotItem 可带只读 waitingOn（taskId、
 
 Plan 批准的正常退出携带宿主 owning turn 的批准身份；主进程核对冻结制品、当前计划与 execution offer，普通缺失 final_answer 仍失败。
 
-Composer 等到规划回合、消息和主进程投影的 run 都结束，再发送一次获批的执行请求。即使 run 的终态最后到达，也会重新检查是否可以发送。
+批准后由主进程等待规划回合成功退出，按声明发送一次带 `planReference: execute` 的执行请求。切换会话不影响所属会话的交接。界面接收已提交的会话、计划投影与执行回合，原草稿、附件和临时 Skill 保持不动。`send: false` 只预填。
 
-恢复已批准计划时，主进程接受请求后可以先移除待发送交接投影。Composer 收到同一请求的接受或取消回执后清除本地准备状态，即使投影已先更新。
-
-- 批准是一次 renderer→main 调用：返回的会话记录（含 revision）与审批投影先被接受，Agent 胶囊随会话视图变为声明目标；`send: true` 时由 `usePlanReviewSubmit` 等规划回合与其他执行结束后，经 Composer 发送链直接发送一个带 `planReference: execute` 的执行回合（不经交接建议队列），`send: false` 只预填；主进程未接受的发送让计划保持“已批准未发送”，由 `ApprovedPlanHandoff` 行显式继续。
-- 该执行回合不再调用 `applyDeclaredHandoff`，也不附配置提交；回合结束的建议行与重启后的已批准交接仍经 `applyDeclaredHandoff`。
-- 批准确认到交接共用来源计划身份，迟到成功、Stop、会话切换与修订均不能重新发送；投递不确定只核查 requestId。
+如果启动失败，原 Plan 面板显示原因与该计划的执行动作。重试与历史重开共用 `answerPlanReview` 的 `retryPlan`，只核验并发送仍未使用的批准版本，不重新审批或触发交接 Hook。主进程提交执行请求后清除待发动作。普通回合结束的交接建议仍走 `applyDeclaredHandoff`。
 - 准备时保留本次选择并标待确认，不能投影旧请求模型/参数。
 
 

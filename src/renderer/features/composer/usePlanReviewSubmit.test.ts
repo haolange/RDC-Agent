@@ -1,6 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { usePlanReviewStore } from '../../stores/planReviewStore';
-import { useSessionStore } from '../../stores/sessionStore';
 import { usePlanReviewSubmit } from './usePlanReviewSubmit';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
@@ -14,34 +13,18 @@ const mock = vi.hoisted(() => ({
   answer: vi.fn(),
   history: vi.fn(),
   send: vi.fn(),
+  started: vi.fn(),
   prefill: vi.fn(),
-  activeTurn: null as object | null,
-  contextListeners: new Set<() => void>(),
   flush: vi.fn(),
   accept: vi.fn(),
   sessionListeners: new Set<() => void>(),
   conversationListeners: new Set<() => void>(),
-  sourceRoute: { providerId: 'p', modelId: 'model' } as { providerId: string; modelId: string } | undefined,
   turnControls: { reasoningLevel: 'high', maxContextMode: false, fastModel: false } as ConversationTurnControls,
 }));
 vi.mock('./ComposerTurnControlsContext', () => ({
   useComposerTurnControls: () => ({ getTurnControls: () => mock.turnControls }),
 }));
 vi.mock('./sessionModelOverride', () => ({ flushSessionModelSaves: mock.flush }));
-vi.mock('../../stores/appSettingsStore', () => ({
-  useAppSettingsStore: {
-    getState: () => ({
-      settings: {
-        agents: {
-          definitions: [
-            { id: 'general', compiledRoute: { providerId: 'p', modelId: 'target-default' } },
-            { id: 'debugger', compiledRoute: mock.sourceRoute },
-          ],
-        },
-      },
-    }),
-  },
-}));
 vi.mock('react', () => ({ useCallback: (fn: unknown) => fn }));
 vi.mock('../../hooks/useElectronApi', () => ({
   useElectronApi: () => ({ conversation: { answerPlanReview: mock.answer, getHistory: mock.history } }),
@@ -69,28 +52,7 @@ vi.mock('../../stores/conversationStore', () => ({
     },
   },
 }));
-vi.mock('../../stores/composerSessionContextStore', () => ({
-  useComposerSessionContextStore: {
-    getState: () => ({ activeTurn: mock.activeTurn, isPromptSending: false }),
-    subscribe: (fn: () => void) => {
-      mock.contextListeners.add(fn);
-      return () => mock.contextListeners.delete(fn);
-    },
-  },
-}));
-const useTestSubmit = () => usePlanReviewSubmit({ send: mock.send, prefill: mock.prefill });
-const execute = {
-  sessionId: 's',
-  agentId: 'general',
-  prompt: 'Execute the frozen plan.',
-  planReference: { intent: 'execute', sessionId: 's', planId: 'p', revision: 1, expectedHash: 'h' },
-};
-/** Main ends the owning turn after it commits the approval. */
-function endOwningTurn() {
-  mock.messages = [{ ...trace('approved'), status: 'complete' }];
-  mock.activeTurn = null;
-}
-
+const useTestSubmit = () => usePlanReviewSubmit({ started: mock.started, send: mock.send, prefill: mock.prefill });
 const request: PendingPlanReviewRequest = {
   reviewId: 'review',
   agentId: 'debugger',
@@ -187,105 +149,40 @@ beforeEach(() => {
   mock.modelOverride = null;
   usePlanReviewStore.getState().reset();
   publishReview();
-  mock.sourceRoute = { providerId: 'p', modelId: 'model' };
   mock.turnControls = controls;
   mock.flush.mockReturnValue(undefined);
   mock.sessionListeners.clear();
   mock.conversationListeners.clear();
-  mock.activeTurn = null;
-  useSessionStore.getState().setCurrentRun(null);
-  mock.contextListeners.clear();
   mock.send.mockResolvedValue({ status: 'accepted', requestId: 'execute' });
   mock.answer.mockImplementation(async () => {
-    endOwningTurn();
     return approved();
   });
   mock.history.mockResolvedValue({ planReview: null });
 });
 
-it('approves in one call carrying the reviewed hash, the inherited route, every control and the base revision', async () => {
+it('approves in one call carrying the reviewed hash, the follow choice, every control and the base revision', async () => {
   await useTestSubmit()(request, approve);
   expect(mock.answer).toHaveBeenCalledExactlyOnceWith({
     sessionId: 's',
     reviewId: 'review',
     decision: approve,
     expectedPlanHash: 'h',
-    model: { providerId: 'p', modelId: 'model' },
+    model: null,
+    replayDeviceId: undefined,
     controls,
     baseRevision: { epoch: 'run-1', n: 7 },
   });
   expect(mock.accept).toHaveBeenCalledExactlyOnceWith(committed);
   expect(usePlanReviewStore.getState().bySession.s.decision).toEqual({ reviewId: 'review', kind: 'approve' });
-  expect(mock.send).toHaveBeenCalledExactlyOnceWith(execute);
+  expect(mock.send).not.toHaveBeenCalled();
   expect(mock.prefill).not.toHaveBeenCalled();
-  expect(mock.sessionListeners.size + mock.conversationListeners.size + mock.contextListeners.size).toBe(0);
-});
-
-it('sends the execute turn once, after the owning turn has ended', async () => {
-  mock.answer.mockImplementation(async () => approved());
-  mock.activeTurn = { sessionId: 's' };
-  const running = useTestSubmit()(request, approve);
-  await vi.waitFor(() => expect(mock.contextListeners.size).toBe(1));
-  expect(mock.send).not.toHaveBeenCalled();
-  mock.messages = [{ ...trace('approved'), status: 'complete' }];
-  mock.conversationListeners.forEach((fn) => fn());
-  expect(mock.send).not.toHaveBeenCalled();
-  mock.activeTurn = null;
-  mock.contextListeners.forEach((fn) => fn());
-  mock.conversationListeners.forEach((fn) => fn());
-  await running;
-  expect(mock.send).toHaveBeenCalledExactlyOnceWith(execute);
-  expect(mock.contextListeners.size).toBe(0);
-});
-
-it('sends the exact approved plan when the owning run status is the last update', async () => {
-  const run = {
-    kind: 'conversation' as const,
-    runId: 'plan-run',
-    projectId: 'p',
-    sessionId: 's',
-    caseId: 'case',
-    profileId: 'debugger',
-    goal: 'Plan the investigation',
-    captures: [],
-    startedAt: 1,
-    status: 'awaiting_approval' as const,
-    backend: 'remote' as const,
-  };
-  useSessionStore.getState().setCurrentRun(run);
-  mock.activeTurn = { sessionId: 's' };
-  const running = useTestSubmit()(request, approve);
-  await vi.waitFor(() => expect(mock.contextListeners.size).toBe(1));
-  notify();
-  mock.contextListeners.forEach((fn) => fn());
-  expect(mock.send).not.toHaveBeenCalled();
-
-  useSessionStore.getState().setCurrentRun({ ...run, status: 'completed' });
-  await vi.waitFor(() => expect(mock.send).toHaveBeenCalledExactlyOnceWith(execute));
-  await running;
-});
-
-it('drops the execute turn when the session changes before the owning turn ends', async () => {
-  mock.answer.mockImplementation(async () => approved());
-  const running = useTestSubmit()(request, approve);
-  await vi.waitFor(() => expect(mock.contextListeners.size).toBe(1));
-  mock.sessionId = 'other';
-  notify();
-  mock.contextListeners.forEach((fn) => fn());
-  await running;
-  expect(mock.send).not.toHaveBeenCalled();
+  expect(mock.sessionListeners.size + mock.conversationListeners.size).toBe(0);
 });
 
 it('approves with the saved Composer override instead of either Agent default', async () => {
   mock.modelOverride = { providerId: 'grok-account', modelId: 'grok-4.7' };
   await useTestSubmit()(request, approve);
   expect(mock.answer.mock.calls[0]![0].model).toEqual({ providerId: 'grok-account', modelId: 'grok-4.7' });
-});
-
-it('needs a model before approving', async () => {
-  mock.sourceRoute = undefined;
-  await expect(useTestSubmit()(request, approve)).rejects.toThrow('MODEL_UNAVAILABLE');
-  expect(mock.answer).not.toHaveBeenCalled();
 });
 
 it('waits for queued edits and approves with the latest model and controls', async () => {
@@ -333,7 +230,7 @@ it.each(['session', 'stop', 'revision'])('does not approve when %s changes while
 });
 
 it.each(['session', 'stop', 'revision', 'superseded', 'removed'])(
-  'drops late success after %s, including switching back',
+  'does not prefill a late handoff after %s, including switching back',
   async (reason) => {
     let finish!: (value: unknown) => void;
     mock.answer.mockImplementation(
@@ -353,8 +250,9 @@ it.each(['session', 'stop', 'revision', 'superseded', 'removed'])(
     mock.sessionId = 's';
     mock.messages = [trace('approved')];
     notify();
-    finish(approved());
+    finish(approved(false));
     await running;
+    expect(mock.prefill).not.toHaveBeenCalled();
     expect(mock.send).not.toHaveBeenCalled();
     expect(mock.sessionListeners.size + mock.conversationListeners.size).toBe(0);
   },
@@ -406,25 +304,6 @@ it('reads authority after a lost approval response without replaying or executin
   expect(usePlanReviewStore.getState().bySession.s.decision?.kind).toBe('approve');
 });
 
-it('restores a manual handoff on the same page when the approved send is rejected', async () => {
-  const result = approved();
-  mock.answer.mockImplementationOnce(async () => {
-    endOwningTurn();
-    return result;
-  });
-  mock.send.mockResolvedValueOnce({ status: 'rejected', requestId: 'execute' });
-  const projection = {
-    ...result.planReview,
-    projectionVersion: result.planReview.projectionVersion + 1,
-    approvedHandoff: { agent: 'general', label: 'Execute' },
-  };
-  mock.history.mockResolvedValueOnce({ planReview: projection });
-  await useTestSubmit()(request, approve);
-  expect(mock.send).toHaveBeenCalledOnce();
-  expect(mock.history).toHaveBeenCalledExactlyOnceWith('s');
-  expect(usePlanReviewStore.getState().bySession.s).toEqual(projection);
-});
-
 it('surfaces a refused approval and allows retry while releasing subscriptions', async () => {
   mock.answer.mockRejectedValueOnce(
     Object.assign(new Error('HOOK_DENIED: agent.before-handoff'), { code: 'HOOK_DENIED' }),
@@ -434,5 +313,33 @@ it('surfaces a refused approval and allows retry while releasing subscriptions',
   expect(mock.send).not.toHaveBeenCalled();
   expect(mock.sessionListeners.size + mock.conversationListeners.size).toBe(0);
   await submit(request, approve);
-  expect(mock.send).toHaveBeenCalledOnce();
+  expect(mock.answer).toHaveBeenCalledTimes(2);
+});
+it('applies the host execution on retry without another approval or Composer send', async () => {
+  const execution = { userMessage: { sessionId: 's' } };
+  mock.answer.mockResolvedValueOnce({ ...approved(), execution });
+  await useTestSubmit()(
+    {
+      sessionId: 's',
+      approvedHandoff: {
+        planId: 'p',
+        revision: 1,
+        planHash: 'h',
+        agent: 'general',
+        label: 'Execute',
+        prompt: 'Execute',
+        send: true,
+        planUri: 'uri',
+        planTitle: 'plan',
+      },
+    },
+    approve,
+  );
+  expect(mock.answer).toHaveBeenCalledExactlyOnceWith({
+    sessionId: 's',
+    retryPlan: { planId: 'p', revision: 1, expectedHash: 'h' },
+    replayDeviceId: undefined,
+  });
+  expect(mock.started).toHaveBeenCalledExactlyOnceWith(execution);
+  expect(mock.send).not.toHaveBeenCalled();
 });

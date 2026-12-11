@@ -349,6 +349,13 @@ export class SessionRecordStore {
       updatedAt: nowMs(),
     };
 
+    // A manual effort belongs to the Agent whose configuration is being followed.
+    if (
+      patch.modelOverride === null ||
+      (!nextSession.modelOverride && !patch.turnControls && nextSession.agentId !== existing.agentId)
+    ) {
+      delete nextSession.turnControls;
+    }
     if (patch.title !== undefined) this.alignedTitles.delete(existing.projectId);
     this.host.io.writeJsonAtomic(path.join(location.sessionPath, 'session.json'), nextSession);
     this.host.projects.touchProject(existing.projectId, nextSession.sessionId, nextSession.updatedAt);

@@ -23,7 +23,7 @@ import { persistComposerDraftToSession } from './sessionModelOverride';
 import { inspectHandoffCommit, type ComposerSendOutcome } from './composerHandoffSend';
 import type { PendingAttachmentDraft } from '../../types/attachments';
 import type { ConversationBranchState } from '@shared/types/conversationBranch';
-import type { ConversationMessage, ConversationSendRequest } from '@shared/types/conversation';
+import type { ConversationMessage, ConversationSendRequest, ConversationTurnResult } from '@shared/types/conversation';
 import type { ProjectRecord, RunSummary, SessionRecord } from '@shared/types/session';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { Translator } from '../../i18n/messages';
@@ -45,6 +45,25 @@ export const conversationWriters = () => {
     setCurrentRun: useSessionStore.getState().setCurrentRun,
   };
 };
+
+export async function applyPlanExecution(result: ConversationTurnResult) {
+  const { currentProject, currentSessionId } = useProjectStore.getState();
+  const sessionId = result.session?.record.sessionId ?? result.userMessage.sessionId;
+  if (sessionId && sessionId !== currentSessionId) {
+    useConversationStore
+      .getState()
+      .upsertSessionMessages(sessionId, result.messages ?? [result.userMessage, result.assistantDraftMessage]);
+    return;
+  }
+  useSessionStore.getState().setPreparedTurnContext(result.preparedContext);
+  useSessionStore.getState().setConversationPreparationPhase('current');
+  await applyConversationTurnResult({
+    electronAPI: window.electronAPI,
+    result,
+    currentProject,
+    ...conversationWriters(),
+  });
+}
 
 export async function sendComposerConversationTurn(options: {
   electronAPI: NonNullable<Window['electronAPI']>;

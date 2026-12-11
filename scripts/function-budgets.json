@@ -145,9 +145,6 @@
     "src/main/settings/settings-core/SettingsService.ts": {
       "params": 8
     },
-    "src/renderer/features/composer/ComposerModelEffortControl.tsx": {
-      "complexity": 43
-    },
     "src/renderer/features/composer/composerSendFlow.ts": {
       "lines": 232,
       "complexity": 47

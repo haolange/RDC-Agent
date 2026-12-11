@@ -41,6 +41,27 @@ function buildPillTooltip(input: {
   return input.waiting ? `${baseTitle} · ${input.preparingText}` : baseTitle;
 }
 
+function useModelLabel(
+  agentId: string,
+  currentSession: SessionRecord | null,
+  frozen?: PreparedTurnContextSummary | null,
+) {
+  const { t } = useI18n();
+  const { options, loading } = useComposerModelPickerOptions(
+    useAppSettingsStore((state) => state.settings.llm.providers),
+  );
+  const { effective, hasChoice } = useComposerEffectiveModel(agentId, currentSession);
+  const selected = frozen ? { providerId: frozen.route.providerId, modelId: frozen.route.effectiveModelId } : effective;
+  const currentOption = hasChoice
+    ? options.find((option) => option.providerId === selected?.providerId && option.modelId === selected.modelId)
+    : undefined;
+  const modelLabel =
+    !hasChoice && effective
+      ? t('composer.model.agentDefault')
+      : (currentOption?.label ?? selected?.modelId ?? t('settings.selectModelPlaceholder'));
+  return { modelLabel, hasChoice, currentOption, selected, loading: loading && !currentOption && !effective };
+}
+
 export const ComposerModelEffortControl: React.FC<{
   agentId: string;
   currentSession: SessionRecord | null;
@@ -83,18 +104,10 @@ export const ComposerModelEffortControl: React.FC<{
       retry: controlsState.saveState.error ? controlsState.retrySave : undefined,
     });
   }, [saveState, controlsState.saveState, controlsState.retrySave, controlSaveError, onSaveStateChange]);
-  const { options, loading } = useComposerModelPickerOptions(
-    useAppSettingsStore((state) => state.settings.llm.providers),
-  );
-  const { effective, hasChoice } = useComposerEffectiveModel(agentId, currentSession);
   const frozen = disabled ? prepared : null;
-  const selected = frozen ? { providerId: frozen.route.providerId, modelId: frozen.route.effectiveModelId } : effective;
+  const { modelLabel, hasChoice, currentOption, selected, loading } = useModelLabel(agentId, currentSession, frozen);
   const unavailable = !frozen && controlsState.capabilityState.status === 'unavailable';
   const waiting = disabled && preparing && !frozen;
-  const currentOption = options.find(
-    (option) => option.providerId === selected?.providerId && option.modelId === selected.modelId,
-  );
-  const modelLabel = currentOption ? currentOption.label : selected?.modelId || t('settings.selectModelPlaceholder');
   const displayedControls = frozen?.controls ?? effort.turnControls;
   const displayedEffort = frozen ? t(EFFORT_LABEL_KEYS[displayedControls.reasoningLevel]) : effort.effortLabel;
   const capsule = buildModelEffortCapsulePresentation({
@@ -199,7 +212,7 @@ export const ComposerModelEffortControl: React.FC<{
           popupRef={popupRef}
           popupShiftPx={effort.popupShift}
           trackRef={effort.trackRef}
-          modelLabel={loading && !currentOption && !effective ? t('composer.model.loading') : modelLabel}
+          modelLabel={loading ? t('composer.model.loading') : modelLabel}
           providerId={currentOption?.providerId}
           providerLabel={currentOption?.providerLabel}
           onOpenModels={() => setView(nextComposerModelEffortView('open-models'))}

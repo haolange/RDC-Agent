@@ -53,7 +53,8 @@ import type {
 } from '@shared/types/conversation';
 import type { ActiveConversationTurn, ResolvedConversationContext } from './ConversationRoutePreflight';
 
-interface ConversationContextInput extends ConversationSendRequest {
+interface ConversationContextInput extends Omit<ConversationSendRequest, 'turnControls'> {
+  turnControls?: ConversationSendRequest['turnControls'];
   fallbackProjectId?: string | null;
   fallbackSessionId?: string | null;
   fallbackRunId?: string | null;
@@ -88,9 +89,13 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
   isTurnActive(sessionId: string, turnId: string): boolean {
     return this.activeTurns.get(turnId)?.sessionId === sessionId;
   }
+  activeTurnExit(sessionId: string): Promise<boolean> | undefined {
+    return [...this.activeTurns.values()].find((turn) => turn.sessionId === sessionId)?.stopped;
+  }
+
   isSessionBusy(sessionId: string): boolean {
     return (
-      [...this.activeTurns.values()].some((turn) => turn.sessionId === sessionId) ||
+      !!this.activeTurnExit(sessionId) ||
       [...this.preparingRequests.values()].some(
         (request) => request.scopeKey === sessionId || request.scopeKey.endsWith(`:${sessionId}`),
       )
@@ -514,14 +519,12 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
     const trimmed = input.message.trim();
     return this.runIdempotentTurn(input, async (requestId, controller, requestFingerprint, attachments) => {
       const context = await this.resolveContext(input);
-      if (
-        context.session &&
-        Array.from(this.activeTurns.values()).some((turn) => turn.sessionId === context.session?.sessionId)
-      ) {
+      if (context.session && this.activeTurnExit(context.session.sessionId)) {
         throw new AppError('CONVERSATION_BUSY', 'this conversation already has a running turn.');
       }
-      if (context.session) agentPlanReviewRequestService.retireRecovered(context.session.sessionId);
-      return await this.startProfileTurn({
+      const executing = input.planReference?.intent === 'execute';
+      if (context.session && !executing) agentPlanReviewRequestService.retireRecovered(context.session.sessionId);
+      const result = await this.startProfileTurn({
         context,
         requestedProfileId: input.profileId ?? input.agentId ?? null,
         requestedAgentId: input.agentId ?? input.profileId ?? null,
@@ -535,6 +538,8 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
         configurationCommit: input.configurationCommit,
         requestFingerprint,
       });
+      if (context.session && executing) agentPlanReviewRequestService.retireRecovered(context.session.sessionId);
+      return result;
     });
   }
 

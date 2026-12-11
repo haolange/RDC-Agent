@@ -443,7 +443,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 `AgentHandoffDefinition` 只是 Copilot 式 UI 声明（label / labelTranslations / agent / prompt / promptTranslations / send / surface / requiredSkillIds / requiredToolIds）。发出的消息按批准或交接时的界面语言从 `prompt` 与 `promptTranslations` 选定并冻结进 execution offer；恢复时冻结文本须仍是声明的某一语言版本，否则不提供续接。
 
 - `showContinueOn` 已删除，出现即解析失败。
-- 人点回合结束的建议行，或重启后继续一份已批准未发送的计划时，主进程 `applyDeclaredHandoff` 校验选项属于当前（或提出 offer 的）profile，触发 `agent.before-handoff` / `agent.after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
+- 人点回合结束的建议行时，主进程 `applyDeclaredHandoff` 校验选项属于当前（或提出 offer 的）profile，触发 `agent.before-handoff` / `agent.after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
 - 计划门的批准不走这条链，而是一次 `PlanApprovalTransaction`（见下）。
 - 不存在 `agent_handoff` 工具，也不存在 `prepared → committed → consumed` 状态机。
 
@@ -451,13 +451,13 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 
 - 批准是一次主进程事务 `PlanApprovalTransaction`，`conversation:answerPlanReview(approve)` 携带 `reviewId`、`expectedPlanHash`、`handoff{agent,label}`、`model`、`controls` 与 `baseRevision`，按序执行：
   1. 核对审批、owning turn、计划 hash 与会话 revision（旧 hash 报 `PLAN_HASH_MISMATCH`，旧 revision 报 `SESSION_REVISION_STALE`）；
-  2. 模型可执行且参数能规划成请求；
+  2. 按目标 Agent 校验模型与参数。跟随时保留空覆盖，使用目标 Agent 的默认推理档位；
   3. `agent.before-handoff`，可否决（`HOOK_DENIED`）；
   4. 暂存冻结计划、plan-state、execution offer 与会话的 `agentId` / `modelOverride` / `turnControls`；
   5. 按此顺序提交并记录前像，任一步失败逆序撤销全部已提交步骤；
   6. 提交后 `agent.after-handoff`，失败只产生会话运行日志诊断、不回滚，与其它 after 事件一致。
 - 声明（`findDeclaredHandoff`）每次批准只查一次。
-- 提交成功后写入 `TurnHandle.approvedPlan`（`approvedHash` + target + frozenUri），返回 `{ session: { record, revision }, planReview, handoff: { prompt, send } }`；失败经 IPC 统一错误出口返回登记码，renderer 不再为批准另发 Agent 切换、模型保存或配置提交请求。
+- 提交成功后写入 `TurnHandle.approvedPlan`，确认冻结版本与执行目标。批准失败经 IPC 统一错误出口返回登记码。
 - 审批决定的时间权威是匹配 `plan-state` 在 approved 状态下的 `updatedAt`；offer 的 `approvedAt` 从该值生成，后续声明交接必须保留同一批准的时间，不能用点击交接的当前时间补写。
 - prepareTurn 在核对批准状态、target 与计划 URI/hash 后，从该决定投影原时间（epoch milliseconds 与 UTC）到已批准交接事实；历史 offer 的错误交接时间不覆盖审批决定，也不重写历史记录，供执行者核对计划期限，后续回合、重试和重启不续预算。
 - 执行回合以 `completed` 或 `partial` 结束时，会话上下文日志写入 `approvedExecutionCompletion`，offer 随之关闭（`ConversationTurnRunner.terminalContextEntry`）。partial 是写明了不确定点的交付，是否开新一轮由用户决定。`blocked` 不关闭 offer，计划保持开启以便继续。
@@ -465,9 +465,9 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 - `plan-gate` 只出现在计划门。
 - 无声明即无按钮。
 
-`send: true` 表示声明交接确认且原请求释放后，显式载荷经同一 Composer 发送链直接发送，不预填输入框；`send: false` 才预填。
+`send: true` 在计划门由主进程发送，普通建议由 Composer 发送。`send: false` 只预填。
 
-- 批准返回后 renderer 只发送一次带 `planReference: execute` 的执行回合；交接发送沿用会话已提交的 Agent、模型与参数，不再附 renderer 侧的配置提交。
+- `answerPlanReview` 等规划回合正常结束后调用 `ConversationService.sendMessage`，携带 `planReference: execute` 与冻结的 prompt，使用所属会话已提交的 Agent、模型和参数。返回审批结果和已启动回合。启动失败保留批准，原计划面板可重试未发送的版本，重试不再运行交接 Hook。
 - 原草稿、附件与临时 Skill 不参与自动交接，失败也不被配套 prompt 覆盖。
 - 未提交才可重试，结果不明按 requestId 对账；迟到结果不得写进别的 session。
 - 手动改 Composer Agent pill 不写 offer、不预载调查 Skill。

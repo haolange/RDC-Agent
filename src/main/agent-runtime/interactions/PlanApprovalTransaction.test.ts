@@ -203,6 +203,13 @@ it('commits the frozen plan, plan state, offer and the session Agent, model and 
   expect(disk.profiles.mock.calls.filter(([agentId]) => agentId === 'debugger')).toHaveLength(1);
 });
 
+it('switches to the target Agent without freezing the planning model or effort in follow mode', async () => {
+  const result = await runPlanApprovalTransaction(input({ model: null }), deps());
+  expect(result.session.record.agentId).toBe('general');
+  expect(result.session.record.modelOverride).toBeNull();
+  expect(result.session.record.turnControls).toBeUndefined();
+});
+
 it('leaves the session and plan untouched when agent.before-handoff vetoes', async () => {
   disk.hooks.mockResolvedValueOnce(false);
   await expect(runPlanApprovalTransaction(input(), deps())).rejects.toMatchObject({ code: 'HOOK_DENIED' });

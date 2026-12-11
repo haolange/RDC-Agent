@@ -713,3 +713,21 @@ describe('session revisions', () => {
     });
   });
 });
+
+it('clears a manual effort on refollow and on changing the followed Agent, including after reopen', async () => {
+  const { projectWorkspaceStore, sessionRecordStore } = await import('./sessionStores');
+  const project = await projectWorkspaceStore.createProject(fs.mkdtempSync(path.join(tempRoot, 'effort-')));
+  const { sessionId } = sessionRecordStore.createSession(project.projectId, 'Agent controls');
+  const turnControls = { reasoningLevel: 'low' as const, fastModel: false, maxContextMode: false };
+  sessionRecordStore.updateSession(sessionId, {
+    agentId: 'debugger',
+    modelOverride: { providerId: 'p', modelId: 'm' },
+    turnControls,
+  });
+  sessionRecordStore.updateSession(sessionId, { modelOverride: null });
+  expect(sessionRecordStore.readSession(sessionId)?.turnControls).toBeUndefined();
+  sessionRecordStore.updateSession(sessionId, { turnControls });
+  expect(sessionRecordStore.readSession(sessionId)?.turnControls).toEqual(turnControls);
+  sessionRecordStore.updateSession(sessionId, { agentId: 'general' });
+  expect(sessionRecordStore.readSession(sessionId)?.turnControls).toBeUndefined();
+});

@@ -1486,7 +1486,62 @@
    "id": "plan-approve",
    "setup": [
     {
-     "preset": "plan-gate"
+     "preset": "ollama"
+    },
+    {
+     "preset": "open-settings"
+    },
+    {
+     "click": true,
+     "testId": "settings-nav-agents",
+     "waitMs": 800
+    },
+    {
+     "click": true,
+     "selector": ".settings-agent-route-panel [data-testid=\"settings-model-cascade-trigger\"]",
+     "waitMs": 500
+    },
+    {
+     "click": true,
+     "selector": ".settings-model-option[data-model-id=\"qa-coder:32b\"]",
+     "waitMs": 1500
+    },
+    {
+     "reload": true,
+     "waitMs": 2500
+    },
+    {
+     "waitFor": "[data-testid=\"composer-mode-pill\"]"
+    },
+    {
+     "click": true,
+     "testId": "composer-mode-pill",
+     "waitMs": 400
+    },
+    {
+     "waitFor": "[data-testid=\"mode-menu-item-analyzer\"]"
+    },
+    {
+     "click": true,
+     "testId": "mode-menu-item-analyzer",
+     "waitMs": 1500
+    },
+    {
+     "waitFor": ".composer-textarea"
+    },
+    {
+     "type": "qa:plan 定位这一帧唯一的 draw 调用。",
+     "selector": ".composer-textarea",
+     "waitMs": 300
+    },
+    {
+     "click": true,
+     "testId": "debugger-start-button",
+     "waitMs": 25000
+    },
+    {
+     "reload": true,
+     "waitMs": 2500
     }
    ],
    "steps": [
@@ -1496,7 +1551,7 @@
     {
      "click": true,
      "selector": "[data-testid=\"plan-review-request-panel\"] [data-testid=\"handoff-action-row\"] button",
-     "waitMs": 2000
+     "waitMs": 5000
     }
    ],
    "settleMs": 1200
@@ -1516,74 +1571,6 @@
      "click": true,
      "selector": "[data-testid=\"plan-review-request-panel\"] [data-testid=\"handoff-action-row\"] button",
      "waitMs": 1500
-    },
-    {
-     "emit": {
-      "channel": "conversation:event",
-      "payload": {
-       "type": "message_patched",
-       "sessionId": "$session:open.history.messages.1.sessionId",
-       "turnId": "$session:open.history.messages.1.turnId",
-       "message": {
-        "$merge": "$session:open.history.messages.1",
-        "status": "complete",
-        "updatedAt": {
-         "$add": [
-          {
-           "$max": [
-            "$session:open.history.messages.1.updatedAt",
-            {
-             "$now": 0
-            }
-           ]
-          },
-          1
-         ]
-        },
-        "workTrace": {
-         "$merge": "$session:open.history.messages.1.workTrace",
-         "status": "complete",
-         "updatedAt": {
-          "$add": [
-           {
-            "$max": [
-             "$session:open.history.messages.1.workTrace.updatedAt",
-             {
-              "$now": 0
-             }
-            ]
-           },
-           1
-          ]
-         },
-         "blocks": [
-          "$session:open.history.messages.1.workTrace.blocks.0",
-          "$session:open.history.messages.1.workTrace.blocks.1",
-          {
-           "$merge": "$session:open.history.messages.1.workTrace.blocks.2",
-           "status": "complete",
-           "completedAt": {
-            "$now": 0
-           },
-           "toolCalls": [
-            {
-             "$merge": "$session:open.history.messages.1.workTrace.blocks.2.toolCalls.0",
-             "status": "complete",
-             "completedAt": {
-              "$now": 0
-             },
-             "planReview": {
-              "$merge": "$session:open.history.messages.1.workTrace.blocks.2.toolCalls.0.planReview",
-              "status": "approved"
-             }
-            }
-           ]
-          }
-         ]
-        }
-       }
-      }
-     }
     },
     {
      "waitFor": "[data-testid=\"plan-reply-card\"]"

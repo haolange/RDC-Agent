@@ -572,6 +572,7 @@ export interface ConversationAnswerToolApprovalRequest {
 
 export type {
   ConversationAnswerPlanReviewRequest,
+  RetryPlanExecutionRequest,
   ConversationAnswerPlanReviewResult,
   ConversationPlanReview,
   PlanReviewDecision,

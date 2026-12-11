@@ -20,7 +20,6 @@ import { ComposerMenuRegistryProvider } from './useComposerMenuRegistry';
 import { ComposerAttachIngest } from './ComposerAttachIngest';
 import { ComposerAttachmentTray } from './ComposerAttachmentTray';
 import { ComposerViewProvider, type ComposerMarkdownMode, type ComposerView } from './ComposerControllerContext';
-import { ApprovedPlanHandoff } from './ApprovedPlanHandoff';
 import { COMPOSER_PROMPT_MAX_HEIGHT, COMPOSER_PROMPT_MIN_HEIGHT } from './composerPromptGeometry';
 import { useComposerAttachmentDrop } from './useComposerAttachmentDrop';
 import { useComposerVisionCapability } from './useComposerVisionCapability';
@@ -152,7 +151,6 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
                   <span className="composer-energy-sweep" />
                 </span>
               ) : null}
-              <ApprovedPlanHandoff sessionId={currentSession?.sessionId} disabled={isComposerBusy} />
               <ComposerAttachIngest
                 fileInputRef={fileInputRef}
                 isDropActive={isDropActive}

@@ -134,7 +134,14 @@ describe('AgentPlanReviewRequestService', () => {
       decision: 'approve',
       session: committed.session,
       planReview: expect.objectContaining({ decision: { reviewId: request.reviewId, kind: 'approve' } }),
-      handoff: { prompt: 'Execute the frozen plan.', send: true },
+      handoff: {
+        prompt: 'Execute the frozen plan.',
+        send: true,
+        agent: 'general',
+        planId: planReview.planId,
+        revision: planReview.revision,
+        expectedHash: committed.frozen.hash,
+      },
     });
     await expect(pending).resolves.toContain('已冻结计划并确认声明交接。');
     expect(turnHandle.approvedPlan).toEqual({

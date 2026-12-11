@@ -65,7 +65,7 @@ Composer 与 orchestrator 的切换列表来自 `enabled && userInvocable` 为�
 
 模型只存用户设置 `~/.rdc-agent/config.json` 的 `agentModels`（必有段，未设置时为空绑定）：`default` 是默认模型与推理档位，`byAgent[agentId]` 可只设模型或只设档位，缺的字段逐项取默认。可选的 `review` 是自动审查使用的模型与档位，同样逐项回落到默认，在 Settings → Agents 的「自动审查模型」一行编辑；它随回合冻结，从不沿用被审回合的模型，见 [`../contracts/permissions.md`](../contracts/permissions.md)「自动审查」。可选的 `closingReview` 是获批调查收尾复核使用的模型与档位，在「收尾复核模型」一行编辑：它从不回落到默认模型；未设置时沿用本次执行的模型与档位，只设档位时用执行的模型按该档位重新规划，设了模型则用该模型（未设档位时取模型默认）。它同样随回合冻结，设了却无法规划时获批执行在准备阶段失败，不借用其它模型，见 [`../contracts/runtime-kernel.md`](../contracts/runtime-kernel.md)「收尾复核」。项目不能指定模型。子执行按目标 Agent 解析，不继承父会话。Settings 改动立即生效于下一次请求。
 
-这是会话未显式选择时的初始模型；都未设置时 Composer 提示选择模型，不静默选择目录中的其它模型。Composer / 计划卡的模型和 Effort、Fast、Max 保存在会话 `modelOverride + turnControls`，首次建会话前使用 Composer 草稿，不写回 Agent 文件。进入计划审批不切换到交接目标的默认模型；批准前将继承的当前模型与参数落地到同一会话。
+Composer 和计划面板选择「按 Agent 配置」时，模型与推理档位取自当前 Agent，交接后取自执行 Agent。手调参数仅当前 Agent 有效，重选跟随会重置。明确选择模型时，覆盖和参数保留在会话中，首次发送前使用草稿。都未配置时提示选择模型。
 
 ## Tool Tokens
 

@@ -286,6 +286,19 @@ export const ConversationAnswerPlanReviewArgsSchema = z.tuple([
   z.union([
     z
       .object({
+        sessionId: ipcId(128, 'sessionId'),
+        retryPlan: z
+          .object({
+            planId: ipcNonEmptyString(128, 'planId'),
+            revision: z.number().int().positive(),
+            expectedHash: ipcNonEmptyString(128, 'expectedHash'),
+          })
+          .strict(),
+        replayDeviceId: NullableId.optional(),
+      })
+      .strict(),
+    z
+      .object({
         ...PlanReviewAnswerTargetSchema,
         decision: z
           .object({
@@ -304,7 +317,9 @@ export const ConversationAnswerPlanReviewArgsSchema = z.tuple([
             providerId: ipcNonEmptyString(128, 'providerId'),
             modelId: ipcNonEmptyString(256, 'modelId'),
           })
-          .strict(),
+          .strict()
+          .nullable(),
+        replayDeviceId: NullableId.optional(),
         controls: ConversationTurnControlsSchema,
         baseRevision: z
           .object({

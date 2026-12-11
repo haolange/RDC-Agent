@@ -137,7 +137,7 @@ export class AgentPlanReviewRequestService {
     return next;
   }
 
-  projection(sessionId: string): PlanReviewProjection {
+  projection(sessionId: string, executionError?: string): PlanReviewProjection {
     const live = [...this.pending.values()].find(
       (entry) => (entry.delegatedOwner?.ownerSessionId ?? entry.sessionId) === sessionId,
     );
@@ -151,14 +151,19 @@ export class AgentPlanReviewRequestService {
       if (!source) {
         const cached = this.heads.get(sessionId);
         const handoff = this.busy(sessionId) ? null : resolveApprovedHandoff(sessionId, storedApproval);
+        const error = handoff
+          ? (executionError ?? (cached?.approvedHandoff?.planHash === handoff.planHash ? cached.error : undefined))
+          : undefined;
         if (cached?.decision && (cached.decision.kind !== 'approve' || storedApproval?.status === 'approved')) {
           return this.project(sessionId, null, null, {
             decision: cached.decision,
             approvedHandoff: handoff ?? undefined,
+            error,
           });
         }
         return this.project(sessionId, null, null, {
           approvedHandoff: handoff ?? undefined,
+          error,
         });
       }
       if (source.state.status === 'cancelled') return this.project(sessionId, null, source.reference);
@@ -432,7 +437,14 @@ export class AgentPlanReviewRequestService {
         decision: 'approve',
         session: committed.session,
         planReview,
-        handoff: { prompt: committed.handoff.prompt, send: committed.handoff.send },
+        handoff: {
+          prompt: committed.handoff.prompt,
+          send: committed.handoff.send,
+          agent: committed.handoff.agent,
+          planId: pending.planReview.planId,
+          revision: pending.planReview.revision,
+          expectedHash: committed.frozen.hash,
+        },
       };
     } finally {
       pending.answering = false;

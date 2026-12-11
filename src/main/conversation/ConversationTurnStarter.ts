@@ -734,7 +734,15 @@ async function projectCommittedTurn(
   const { branchState, userMessage, assistantDraftMessage, continuationNotice } = committed;
   let { workingSession } = committed;
   if (workingSession && conversationAgentId) {
-    sessionRecordStore.updateSession(workingSession.sessionId, { agentId: conversationAgentId });
+    const draft = turn.requestTurnControls;
+    const editedDraft =
+      !turn.context.session &&
+      draft &&
+      (draft.fastModel || draft.maxContextMode || draft.reasoningLevel !== turn.effectiveSnapshot.reasoningLevel);
+    sessionRecordStore.updateSession(workingSession.sessionId, {
+      agentId: conversationAgentId,
+      ...(editedDraft ? { turnControls: draft } : {}),
+    });
     workingSession = sessionRecordStore.readSession(workingSession.sessionId) ?? workingSession;
   }
   let visibleMessages =

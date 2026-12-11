@@ -22,6 +22,7 @@ import type {
   ConversationAnswerUserInputRequest,
   ConversationAnswerToolApprovalRequest,
   ConversationAnswerPlanReviewRequest,
+  RetryPlanExecutionRequest,
   ConversationAnswerPlanReviewResult,
   ConversationGetAttachmentPreviewRequest,
   ConversationGetAttachmentPreviewResult,
@@ -243,7 +244,9 @@ export interface ElectronAPI {
     cancelActiveTurn: (request?: ConversationCancelActiveTurnRequest) => Promise<ConversationCancelActiveTurnResult>;
     answerUserInput: (request: ConversationAnswerUserInputRequest) => Promise<void>;
     answerToolApproval: (request: ConversationAnswerToolApprovalRequest) => Promise<void>;
-    answerPlanReview: (request: ConversationAnswerPlanReviewRequest) => Promise<ConversationAnswerPlanReviewResult>;
+    answerPlanReview: (
+      request: ConversationAnswerPlanReviewRequest | RetryPlanExecutionRequest,
+    ) => Promise<ConversationAnswerPlanReviewResult>;
     getHistory: (sessionId: string) => Promise<{
       messages: ConversationMessage[];
       planReview: PlanReviewProjection | null;
@@ -558,7 +561,6 @@ export interface ElectronAPI {
       id: string,
       agent: string,
       label: string,
-      expectedPlanHash?: string,
     ) => Promise<{ session: SessionRecordSnapshot; suggestion: PlanReviewHandoffSuggestion }>;
   };
 

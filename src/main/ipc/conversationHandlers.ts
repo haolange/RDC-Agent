@@ -4,7 +4,7 @@ import { workflowProjectionPublisher } from '../agent-runtime/orchestration/Work
 import { conversationService } from '../conversation/ConversationService';
 import { conversationHistoryStore, projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { readToolImagePreviewDataUrl } from '../agent-runtime/attachments/ToolImagePreviewStore';
-import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
+import { answerPlanReview } from '../conversation/answerPlanReview';
 import { agentUserInputRequestService } from '../agent-runtime/interactions/AgentUserInputRequestService';
 import { agentToolApprovalRequestService } from '../agent-runtime/permissions/AgentToolApprovalRequestService';
 import { attachmentStagingService } from '../conversation/AttachmentStagingService';
@@ -244,7 +244,14 @@ function interactionAnswerChannels(state: WorkbenchIpcState): IpcChannelTable {
         maxBytes: 32 * 1024,
       });
       if (request.sessionId !== state.currentSessionId) throw new AppError('PLAN_SESSION_DENIED');
-      return agentPlanReviewRequestService.answer(request);
+      const result = await answerPlanReview(request);
+      if (
+        result.decision === 'approve' &&
+        result.execution?.runUpdate?.runId &&
+        state.currentSessionId === request.sessionId
+      )
+        state.currentRunId = result.execution.runUpdate.runId;
+      return result;
     },
     'conversation:answerToolApproval': async (_event, ...rawArgs: unknown[]) => {
       const [request] = parseIpcArgs(ConversationAnswerToolApprovalArgsSchema, rawArgs, {

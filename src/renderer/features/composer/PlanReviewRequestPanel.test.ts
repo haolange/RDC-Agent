@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PlanReviewRequestPanel } from './PlanReviewRequestPanel';
 import { planReviewRequestKey, type PendingPlanReviewRequest } from './planReviewRequestModel';
 import type { CapabilityResolutionState } from '../../lib/capabilityResolution';
-const continuation = { send: vi.fn(), prefill: vi.fn() };
+const continuation = { started: vi.fn(), send: vi.fn(), prefill: vi.fn() };
 
 const mock = vi.hoisted(() => ({
   language: 'en' as 'en' | 'zh-CN',
@@ -115,11 +115,11 @@ it('names the reason at the action when main refuses the route, keeping the plan
   expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(false);
 });
 
-it('holds approval only while no model is chosen, and says so', async () => {
+it('leaves the target route check to main when following the Agent', async () => {
   mock.capabilityState = { status: 'unconfigured' };
   await render();
-  expect(host.textContent).toContain('composer.effort.capabilityUnconfigured');
-  expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(true);
+  expect(host.textContent).not.toContain('composer.effort.capabilityUnconfigured');
+  expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(false);
 });
 
 it('preserves distinct declared captions for actions with the same General target', async () => {
@@ -369,4 +369,38 @@ it('locks decisions while an approval and its continuation are in flight, withou
   await render({ ...request, planReview: { ...request.planReview, revision: 2 } });
   expect(host.querySelector<HTMLButtonElement>('.handoff-action-row__button')!.disabled).toBe(false);
   await act(async () => finish());
+});
+
+it('offers only the approved action in the same plan panel after a failed start', async () => {
+  const recovery = {
+    sessionId: 's',
+    approvedHandoff: {
+      planId: 'p',
+      revision: 1,
+      planHash: 'h',
+      agent: 'general',
+      label: 'Execute',
+      prompt: 'Execute',
+      send: true,
+      planUri: 'uri',
+      planTitle: 'plan',
+    },
+    error: 'MODEL_UNAVAILABLE',
+  };
+  await act(async () =>
+    root.render(
+      createElement(PlanReviewRequestPanel, {
+        request: recovery,
+        agentId: 'general',
+        currentSession: null,
+        continuation,
+      }),
+    ),
+  );
+  expect(host.querySelector('[data-testid="plan-review-request-panel"]')).toBeTruthy();
+  expect(host.querySelector('textarea')).toBeNull();
+  expect(host.querySelectorAll('.handoff-action-row__button')).toHaveLength(1);
+  await click('.handoff-action-row__button');
+  expect(mock.submit).toHaveBeenCalledOnce();
+  expect(mock.stop).not.toHaveBeenCalled();
 });

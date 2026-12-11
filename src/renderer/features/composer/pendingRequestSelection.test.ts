@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { resolveComposerPendingRequest } from './pendingRequestSelection';
 import { ComposerPendingRequest } from './ComposerPendingRequest';
 import type { ConversationMessage, ConversationToolCall } from '@shared/types/conversation';
-const continuation = { send: vi.fn(), prefill: vi.fn() };
+const continuation = { started: vi.fn(), send: vi.fn(), prefill: vi.fn() };
 
 vi.mock('./ToolApprovalRequestPanel', () => ({ ToolApprovalRequestPanel: () => 'approval panel' }));
 vi.mock('./PlanReviewRequestPanel', () => ({ PlanReviewRequestPanel: () => 'plan panel' }));

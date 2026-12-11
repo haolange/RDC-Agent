@@ -175,7 +175,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       if (this.conversationPersistenceError) throw this.conversationPersistenceError;
     },
   );
-  private settleStopped = () => {};
+  private settleStopped!: (approved: boolean) => void;
 
   constructor(
     private readonly turns: ActiveConversationTurns,
@@ -198,15 +198,12 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     return this.input.planning.controls;
   }
 
-  /** Persists the turn controls, starts the patch scheduler and registers the turn so Stop can reach it. */
+  /** Starts the patch scheduler and registers the turn so Stop can reach it. */
   begin(): void {
-    if (this.sessionId) {
-      sessionRecordStore.updateSession(this.sessionId, { turnControls: this.turnControls });
-    }
     this.streamScheduler = new ConversationStreamPatchScheduler({
       commit: ({ type, patch, options }) => this.applyAssistantMessagePatch(type, patch, options),
     });
-    const stopped = new Promise<void>((resolve) => {
+    const stopped = new Promise<boolean>((resolve) => {
       this.settleStopped = resolve;
     });
     const { plan } = this.input.planning;
@@ -479,6 +476,18 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
 
   /** Stop commit, terminal transaction, run status and lease release, whatever ended the turn. */
   async finish(): Promise<void> {
+    let approved = false;
+    try {
+      await this.finishTurn();
+      approved =
+        this.approvedPlanExit && this.assistantMessage.status === 'complete' && !this.conversationPersistenceError;
+    } finally {
+      this.turns.clearActiveTurn(this.assistantMessage.turnId, this.abortController);
+      this.settleStopped(approved && !this.abortController.signal.aborted);
+    }
+  }
+
+  private async finishTurn(): Promise<void> {
     const cancelled = this.abortController.signal.aborted || this.runWasCancelled;
     if (cancelled && !this.conversationPersistenceError && this.assistantMessage.status === 'streaming') {
       try {
@@ -491,12 +500,10 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     if (this.sessionId && this.deferredTerminalEventType && !this.conversationPersistenceError) {
       this.commitTerminalTransaction(this.sessionId, this.deferredTerminalEventType);
     }
-    this.turns.clearActiveTurn(this.assistantMessage.turnId, this.abortController);
     this.recordTurnFinished();
     await this.finalizeOwnedRun();
     await this.input.preparedTurn.runtime.mcpLease?.release();
     agentOrchestrator.releaseProviderRuntimeCredentials(this.input.preparedTurn.runtime.credentialHandle);
-    this.settleStopped();
   }
 
   private recordTurnFinished(): void {

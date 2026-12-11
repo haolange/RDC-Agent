@@ -98,7 +98,7 @@ export interface ActiveConversationTurn {
   abortController: AbortController;
   stop: (cause: TurnStopCause) => void;
   /** Resolves only after completeProfileTurn has fully exited its terminal cleanup. */
-  stopped: Promise<void>;
+  stopped: Promise<boolean>; // True only for a successfully committed plan exit.
   steer: (content: string) => void;
 }
 

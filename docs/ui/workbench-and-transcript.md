@@ -156,7 +156,7 @@ Active Signal：`active-signal-shimmer` clipped-gradient 能量扫光（`1.6s li
 
 - 四个表面：Working 里的计划卡（`planReview` 行 → `PlanCard`：当前修订——待审或已批准——显示成唯一的一张卡，约 4 行高，越到底部越透明，随每次修订更新；被取代、打回或取消的修订收成一行紧凑工具壳「已更新 / 已提出修改 / 审阅已取消」）、回复中的计划卡（`PlanReplyCard`：回合结束且计划已批准后，这条回复在 Working 下方带一张独立的卡，点开在转录里就地展开全文）、只读阅读面板（`PlanReviewPanel`，在共享 `ReadingSheet` 中）、Composer 待审门（`PlanReviewRequestPanel` + `HandoffActionRow`）。
 - 批准后交接 prompt 作为一条普通用户消息出现：消息上持久化核验过的 `planReference`，但转录不把它包成卡片，也不加双向跳转；只隐藏「编辑重发」，因为改写不能携带引用。
-- 交接未能发出时，Composer 上方显示用户定的「计划已批准」面板（一句话 + 交接按钮）。
+- 交接未能发出时，原计划面板显示原因和已批准的执行动作，可以重试或关闭。
 - Composer 优先级 `pendingToolApproval > pendingPlanReview > pendingUserInput`。
 - 通过 = 点当前 Agent 声明的 continue 按钮（文案 = `label`）；拒绝意见必填。
 - 计划门那一击可以同时批准并 enqueue 续跑。
@@ -164,7 +164,7 @@ Active Signal：`active-signal-shimmer` clipped-gradient 能量扫光（`1.6s li
 - 计划不进 Right Rail。
 - 不得把计划写进 `final_answer` 冒充审阅门。
 - 只要本条 assistant 消息包含计划审阅交互，result 底部不显示“继续”及 handoff 按钮，主进程和 renderer 共用同一可见性规则；已有建议快照也按此规则呈现。
-- 计划执行入口仅在 Composer 待审区，批准后经 Composer 发送链发送一次。
+- 点一次执行计划，主进程等规划回合完成后直接发送声明中的 prompt。
 - 普通非计划回复仍保留符合现有资格的声明建议，General 无声明即无建议行。
 - 建议行与计划门共用 `HandoffActionRow`；人点建议行后主进程 `applyDeclaredHandoff` 写/确认 offer 并 persist `session.agentId`，计划门那一击则由批准事务一并提交，`send: true` 才自动发。
 - 手动改 Agent pill 不写 offer。
@@ -183,9 +183,9 @@ Active Signal：`active-signal-shimmer` clipped-gradient 能量扫光（`1.6s li
 - 随后是左下角模型胶囊。
 - 意见Enter提交、Shift+Enter换行、IME不提交；失败保留输入。
 - 低高度时仅内容区滚动，模型弹层不被裁切。
-- 无会话模型覆盖时胶囊显示“按Agent配置”并直接打开既有模型列表，不展示当前Agent默认模型作为所有交接目标的模型；选定后复用原Effort/Fast/Max，清除后恢复缺省标签。
+- 跟随时普通 Composer 与计划面板均显示「按 Agent 配置」，思考档位按当前 Agent 显示。切换 Agent 或重新选择跟随会清除手调档位。
 
-模型选择保存到现有会话覆盖，只影响后续新请求。保存期间批准与修改意见提交暂停，停止仍可用；保存失败显示错误并保留原选择。批准后由原handoff队列按新配置发起请求；拒绝意见恢复当前冻结请求，不能中途切换模型。弹层及局部意见/错误随会话或计划身份重置，不另建目录或权限路径。
+模型选择保存到现有会话覆盖，只影响后续新请求。保存期间批准与修改意见提交暂停，停止仍可用；保存失败显示错误并保留原选择。批准后由主进程按声明发起执行请求；拒绝意见恢复当前冻结请求，不能中途切换模型。弹层及局部意见/错误随会话或计划身份重置，不另建目录或权限路径。
 
 工程边界：`Composer` 编排，`ComposerEditor` 与 `ComposerFooter` 只获得所需字段和动作，草稿与发送仍由 `useComposer` 协调。待处理请求通过纯选择器、订阅 hook 和展示组件分离；会话切换重置菜单与 Effort 生命周期。普通输入的 Enter 在 IME composition 或兼容 keyCode 229 期间不触发发送，Shift+Enter 继续换行。
 
@@ -209,16 +209,16 @@ Transcript 内容解析与轨迹呈现分离，滚动跟随使用统一生产条
 - 模型列表每行是名称加上下文大小，图像输入、推理、Fast 用图标表示并在悬停时说出名字；服务商刷新失败只写一句人话，技术原因在悬停里。
 - 非法/超限卡片用错误描边；当前模型无 `visionInput` 时图片卡警告。
 - 已发送附件在用户气泡下沿用相同的图片和文件打开规则。
-- 模型与思考共用一颗胶囊：收起态在 Fast/Max 开启时前置对应图标，后面固定是生效模型名 + 思考等级；覆盖态加 `.is-override`。
-- 胶囊 hug 文案，不预留固定槽；不同服务商提供同名模型时，胶囊在模型名前加服务商名；只有模型名溢出才渐隐，完整名留在 `title`。
-- 点开后是同一弹层：左上 Fast（实心闪电）、右上 Max（层叠卡片；只在模型支持时出现，固定支持显示锁定开启，selectable 才可切；hover / `:focus-visible` 出对准图标的实色圆胶囊 tip，完全浮在弹层上方；有约束状态只显示状态，可用时只显示模式名，不占面板内行）、中间思考等级 + 模型名、底部思考滑杆；只能开启或关闭思考的模型不显示两档滑杆，改为一个「思考」开关。
+- 模型与思考共用一颗胶囊：收起态在 Fast/Max 开启时前置对应图标，后面是「按 Agent 配置」或选定模型名，再显示思考等级；覆盖态加 `.is-override`。
+- 胶囊随文案伸缩，溢出时渐隐。显式选择模型时悬停可见服务商与完整模型名，跟随时只标识「按 Agent 配置」。
+- 点开后是同一弹层：左上 Fast（实心闪电）、右上 Max（层叠卡片；只在模型支持时出现，固定支持显示锁定开启，selectable 才可切；hover / `:focus-visible` 出对准图标的实色圆胶囊 tip，完全浮在弹层上方；有约束状态只显示状态，可用时只显示模式名，不占面板内行）、中间显示思考等级与当前模型选项、底部思考滑杆；只能开启或关闭思考的模型不显示两档滑杆，改为一个「思考」开关。
 - 点模型名切到现有模型列表（搜索、搜索栏下常驻「按 Agent 配置」、按 provider 分组）；列表 picker 高到 `32rem`，宽仍 `320`（`space-10 * 8`）；选完回到思考面板，不关弹层。
 - 列表里 Escape 先回思考面板，面板上 Escape 或点空白关闭。
 - 无 session 时可先选模型（只记草稿，不建 session）；有 session 则写入 `modelOverride`。
 - 选「按 Agent 配置」或 `/model default` 清除覆盖（session 写 `null` / 无 session 清草稿）。
 - Agent 未配置或配置的模型当前不可执行时该行禁用。
 - 裸 `default` 先于模型 id；真名叫 `default` 的模型用 canonical `provider:model`。
-- 不写回 `.agent.md`，切 Agent 不清模型。
+- 不写回 `.agent.md`，切 Agent 保留显式模型覆盖，跟随时采用目标 Agent 的模型与思考档位。
 - 能力未就绪时滑杆与 Fast/Max 灰掉不可调，不把整页换成状态大卡。
 
 底栏弹窗（Agent / Permission / model-effort / Usage）走单一互斥注册表：任意时刻只开一个；Escape 关闭并把焦点还给 trigger；点空白关闭。
@@ -429,7 +429,7 @@ Tasks 保持创建序，状态图标占独立列；标题最多两行（共享 `
 - 修改意见属于原审批交互，不新造 user 消息；新请求必须以实际 user 消息为锚点。
 - Browser 数据注入可走 Bridge，但新请求交互验收须通过真实 Composer 发送并核对主进程历史，外部调用仅返回结果不能代替 renderer 的消息对账。
 
-批准后的执行回合必须等待发送器的活跃执行屏障（`isComposerExecutionIdle`：在途发送、活跃回合、未终结的 assistant 消息与主进程投影的活跃 Run，按调用时的 store 读取），不能只看内存 activeTurn；交接建议队列同样等原请求结算，再经原发送链发起新请求，不新增定时重试。取消交互通过类型化 AbortError 和结构化 abort 回执保留真实原因，通用完成投影使用该原因归类 cancelled，完整回执走诊断动作。
+计划交接由主进程等所属规划回合完成后发送。普通建议队列沿用 Composer 的空闲检查。取消交互通过类型化 AbortError 和结构化 abort 回执保留真实原因。
 
 
 ### 图片工具与紧凑输入
@@ -446,7 +446,7 @@ Tasks 的五种生命周期状态忠实投影；pending 的未满足依赖以可
 
 阅读器由 Workbench 提供当前可见 Composer border-box 引用；普通/审批壳切换重新绑定测量，左右同宽，底部间距 space-2、主内容顶部至少 space-4；短内容收缩、长正文滚动。透明外部点击层、hash检查、键盘与关闭回焦不变。
 
-send:true 声明交接使用主进程确认目标与 prompt 直接调用同一 sendComposerConversationTurn，不写入或恢复到输入框，也不携带/清空原草稿、附件及临时 Skill。send:false 仍预填。队列等待旧请求/Run释放，单次领取并核对 session 与来源计划的 Turn/call/revision/hash；失败保留原位重试，结果不明只通过 requestId 查历史确认，不盲目重发或重复批准。配套 prompt 仍是 Transcript 中真实的新用户消息。
+普通建议行的 send:true 声明交接使用主进程确认目标与 prompt 直接调用同一 sendComposerConversationTurn，不写入或恢复到输入框，也不携带/清空原草稿、附件及临时 Skill。send:false 仍预填。队列等待旧请求/Run释放，单次领取并核对 session 与来源计划的 Turn/call/revision/hash；失败保留原位重试，结果不明只通过 requestId 查历史确认，不盲目重发或重复批准。配套 prompt 仍是 Transcript 中真实的新用户消息。
 
 ### 任务、时间线与图片预览密度
 
@@ -475,7 +475,7 @@ Tasks 标题采用 text-sm / normal / leading-normal，固定单行，剩余宽�
 - 被运行时送回、没有发布的作答，在工作过程里只出现一次：折叠成沿用计划卡外壳的「这版答复未发布，已继续调查」卡片（`SupersededAnswerCard`），默认显示带渐隐的开头，展开可读全文并收起；终答只有最后一次作答。旧会话按同一投影规则显示。
 - 折叠思考行仅在展开后挂载 `MessageMarkdown` 解析预览正文，未展开的历史思考卡不做后台 Markdown 编译；用户气泡编辑表单拆入独立懒挂载组件 `UserBubbleEditor`，普通只读气泡不订阅 Composer 模型与改写状态。
 - 上下文压缩卡（`SummaryRow`）共用 `WorkCardHeader` 与 `useScopedWorkDisclosure` 默认折叠展示，投影时剥离 `[Derived context; not a user request]` 标记与 `sha256:` 内部哈希，正文通过 `MessageMarkdown` 排版。
-- `ApprovedPlanHandoff` 只显示已批准、尚待发送的交接。执行期间的范围调整和按现状交付通过「插话」发送，主界面的 Working 留下记录。Terminal 抽屉的单行 `.runtime-terminal-header` 复用 `IconButton`；Capture 右栏控件与事件滑杆使用卡片表面、`IconButton` 与 `Slider`。
+- 已批准且尚未发送的交接复用 Plan 面板。执行期间的范围调整和按现状交付通过「插话」发送，主界面的 Working 留下记录。Terminal 抽屉的单行 `.runtime-terminal-header` 复用 `IconButton`；Capture 右栏控件与事件滑杆使用卡片表面、`IconButton` 与 `Slider`。
 - 失败或跳过不投影成功结果摘要。
 - 窄容器的次级元信息自然换到下一行，主体标题保持单行溢出渐隐。
 

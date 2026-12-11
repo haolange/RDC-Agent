@@ -1,5 +1,12 @@
 # Acceptance Ledger
 
+## 2026-12-12：Composer 跟随 Agent 与计划跨模型执行
+
+- 提交：`3e1eea79a40ff0817d6a54cdcde45ace3d089e45`（本轮工作区修改的基线）
+- 证据：`scripts/visual-diff/scenarios/plan-approve.json`、`scripts/visual-diff/scenarios/plan-reply.json`、`scripts/visual-diff/scenarios/shared.json`
+- Windows Electron 与隔离 Browser QA 使用仓库 Ollama 协议桩。Analyzer 以 qa-coder:32b 规划，批准后 General 以 qa-stub:4b 开始回复，会话模型覆盖为 null。Debugger 同模型交接也已启动。
+- 另在 Optimizer 计划面板先选 qa-coder:32b 再重新跟随，保存结果依次为显式模型和 null，手调参数清空，General 使用 qa-stub:4b。人工介入为脚本模拟选模型和每份计划点击一次执行。每次交接各有一条携带执行引用的用户消息。
+
 ## 2026-12-12：WhiteHair 全 GPT 复测（Task 归 General 之后）
 
 - 提交：`9c7496bdff0b70e1b530b0a78e4778a4913effb4`

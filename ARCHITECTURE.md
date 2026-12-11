@@ -86,15 +86,15 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
    - 迟到 event 按 generation 丢弃。无 durable session 的 turn/slot 使用 ephemeral scope id（禁止 `__anon__` / `__no_session__`）。
    - Conversation Stop 相位语义：`preparing` 干净撤销；`committing` / `running` 单调落停。Renderer 对 monotonic-stopped 的 turn/request 丢弃迟到的 `draft|streaming` patch。
    - 会话工作块与工具的取消记为 cancelled，未执行记为 skipped，真实失败记为 error，不伪造用户拒绝；main 与乐观停止共用同一纯结算。
-   - 当前计划携带 owning Turn，修订与决定都核对真实归属。包含审阅交互的 result 不再重复提供 handoff，计划执行动作只位于待审 Composer。
+   - 当前计划携带 owning Turn，修订与决定都核对真实归属。包含审阅交互的 result 不再重复提供 handoff，计划批准和未发送计划的重试共用 Composer 计划面板。
 7. **失败有分类**：安全类 fail-closed；完整性 degrade-safe；可用性 recoverable。跨边界的失败是带登记码的 `AppError`，IPC 以错误结果返回，renderer 按码经 `humanizeError` 出文案。分类与错误契约权威见 `docs/contracts/failure-model.md`。
 8. **无 legacy 双轨**：新结构替代旧结构时直接收敛；不保留兼容 shim。持久化格式不带版本号，格式变更即 fail-fast 并点名文件或目录；不做运行时迁移，也不提供转换工具。
 9. **对话模型**：Composer 底栏与 `/model` 选择的是**当前对话模型**，不写回 Settings。
-   - Agent 的模型由 Settings → Agents 决定：用户设置 `agentModels` 保存默认模型与推理档位，加按 Agent 的逐字段覆盖。项目不能指定模型，`.agent.md` 不声明模型。Agent 模型只在用户还没点选时作为种子。
+   - Agent 的模型由 Settings → Agents 决定：用户设置 `agentModels` 保存默认模型与推理档位，加按 Agent 的逐字段覆盖。项目不能指定模型，`.agent.md` 不声明模型。未指定会话模型时，按当前 Agent 解析模型与推理档位。
    - 未 override 是显式可选状态（菜单「按 Agent 配置」与 `/model default`）：有 session 时清除写入 `SessionRecord.modelOverride = null`，无 session 时清 Composer 草稿。Agent route 当前不可执行时禁止清除。
    - `/model` 与底栏共用 EffectiveCatalog + `isAgentToolExecutableModel` 可选集；裸 `default` 先于 `provider:model` 解析，真名叫 `default` 的模型用 canonical `provider:model` 逃生。
    - 有 session 时写入 `SessionRecord.modelOverride`；无 session 时只记 Composer 草稿，首次发送随 `configurationCommit` 进入 `resolveAgentRoutePreflight`，并在 session 落地后粘性保存。
-   - 切 Agent **不清**模型；父 session 模型 **不传** sub agent。
+   - 切 Agent 保留显式模型覆盖；父 session 模型 **不传** sub agent。
    - Agent 可执行模型必须具备 source-backed `toolCalling.supported` 与已实现的 structured-tool adapter。`unknown` / `unsupported` 不是选择项；已持久 override 或 Agent route 指向它们时 fail-closed，并给出同 provider 已验证的候选项，不静默回退。
    - Settings catalog 保留完整可审计记录。非法 model fail-closed，不回退 Agent 种子。
 10. **Agent Shell**：命令工具 id 是 `shell`。
@@ -112,9 +112,9 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
 
 计划确认区与 Composer 共用会话模型覆盖和回合参数：
 
-- 进入计划审批不切换到执行目标 Agent 的默认模型；无覆盖时继续使用当前对话的有效模型。
-- 批准前，继承的模型与 Effort、Fast、Max 经既有接口一并保存到同一 SessionRecord，使交接后的新请求保持一致。保存中或保存失败时不能批准计划；授权交接等待最新保存，再由主进程按执行目标 Agent 判定所选模型可执行（与回合启动同一函数 `resolveExecutableRoute`）。
-- 相同模型的 Agent 切换、目录刷新和控件重挂不重置参数；用户换模型时才按新能力合法化。
+- 普通 Composer 和计划面板共用「按 Agent 配置」。跟随时只显示该选项，批准保留空覆盖，执行模型与推理档位按目标 Agent 解析。
+- 批准前等待模型与参数保存成功。主进程按目标 Agent 校验可执行性。明确选择模型时，交接保留该模型与 Effort、Fast、Max。
+- 跟随时，手动调整的参数仅在当前 Agent 有效。切换 Agent、重新选择跟随或执行 `/model default` 会清除手调值。目录刷新与控件重挂保留当前选择。
 - prepare/commit 后禁用的 Composer 显示主进程确认的 route/controls：准备中保留所选模型与参数并以阶段提示标明待确认，确认后显示冻结请求事实。
 - 停用、断连或模型失效时保留配置引用，不自动清除覆盖或切换路由；历史和在途请求按冻结快照显示。
 - 发送与「执行计划」只在未选模型时不可用，不按 renderer 的目录副本预先门控，也不预先显示「不可用／加载中」。主进程 `resolveExecutableRoute` 是唯一判定：等待首轮目录加载，结果只是「未证实」时静默强制刷新一次目录再判，仍不可执行才在动作处失败，失败码区分登录失效、模型禁用、不支持工具与模型不可用。
@@ -522,7 +522,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 - **surface**：省略等于 `turn-end`；`plan-gate` 只出现在计划门；`hidden` 不出现。旧字段 `showContinueOn` 解析即失败，不静默映射。空 `handoffs` 合法（General 无按钮）。
 - **计划批准**写入 offer（source / target / 冻结 plan.uri+hash / 声明 requiredSkillIds）。计划门的批准与交接由 `PlanApprovalTransaction` 在一次主进程事务内完成（见「Plan 与 generation」）。
-- **声明交接**：人点建议行（或重启后继续已批准未发送的计划）时，主进程 `applyDeclaredHandoff` 触发 `agent.before-handoff` / `after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
+- **声明交接**：人点建议行时，主进程 `applyDeclaredHandoff` 触发 `agent.before-handoff` / `after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
 - **发送**：`send: true` 表示声明交接确认后，显式载荷经同一 Composer 链自动发送；`send: false` 才预填。
 - **计划引用核验**：交接发送与修订请求带 `planReference`（`execute` / `revise`），主进程在接受消息前经 `planReferenceResolution` 核验。
   - execute 必须是已批准、未消费的冻结版本，目标 Agent 与声明一致，且正文就是声明的交接 prompt。
@@ -745,7 +745,7 @@ Mission 共用 investigation-planning 的计划结构，按规模填写。正文
 **handoff 按钮与声明交接**：
 
 - `handoffs` 只驱动建议行和计划门按钮。按钮名称来自声明的 `label` 与可选 `labelTranslations`，UI 不按 Agent 身份改写动作语义；译文只负责展示，批准和交接身份为 `agent + label`。
-- 人点建议行（或重启后继续已批准未发送的计划）时，主进程 `applyDeclaredHandoff` 校验声明属于当前（或提出 offer 的）profile，写入/确认 session execution offer，触发 `before-handoff` / `after-handoff`，并 persist `session.agentId`（字段与状态见裁决 D）。
+- 人点建议行时，主进程 `applyDeclaredHandoff` 校验声明属于当前（或提出 offer 的）profile，写入/确认 session execution offer，触发 `before-handoff` / `after-handoff`，并 persist `session.agentId`（字段与状态见裁决 D）。
 
 **计划门批准**是一次主进程事务 `PlanApprovalTransaction`：
 
@@ -812,7 +812,7 @@ Task 可通过通用 `executionRequirements` 声明必要的执行方式、必�
 计划批准由宿主确认的工具边界正常结束 owning 规划回合，不再请求规划模型补终答；已启动的执行仍须 join，未开始的调用记为 skipped。
 
 - Conversation 验证同回合的冻结计划和 execution offer 后接受该计划门退出，不冒充 Mission 完成，也不放宽普通 canonical final_answer 合同。
-- 批准与交接是同一主进程事务，执行回合经 Composer 发送链只发一次，无新增的持久状态机。
+- 批准与交接是同一主进程事务，规划回合成功退出后主进程按声明发送一次执行请求，无新增的持久状态机。
 - 审批授权来自 main-owned PlanReviewProjection 与运行时 reviewId，以持久 plan-state/历史/文件证明来源，不依赖仍存活的 Promise 或历史 streaming。
 - 正常、重开和重启恢复共用决定链，不自动执行或复活旧回合；活跃反馈返回原循环，恢复反馈是携带已核验计划引用的新用户规划请求。恢复边界见 session-projection 契约。
 

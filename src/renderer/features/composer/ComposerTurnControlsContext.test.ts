@@ -2,6 +2,7 @@
 import { act, createElement, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { clearComposerDraftModel } from '../../stores/composerModelDraftStore';
 import { ComposerTurnControlsProvider, useComposerTurnControls } from './ComposerTurnControlsContext';
 import type { CapabilityResolutionState } from '../../lib/capabilityResolution';
 import type { EffectiveModel } from '@shared/types/providerCapability';
@@ -27,7 +28,10 @@ vi.mock('../../stores/appSettingsStore', () => ({
     }),
 }));
 vi.mock('../../hooks/useComposerEffectiveModel', () => ({
-  useComposerEffectiveModel: () => ({ effective: { providerId: 'p', modelId: 'm' } }),
+  useComposerEffectiveModel: (_agentId: string, current: SessionRecord | null) => ({
+    effective: { providerId: 'p', modelId: 'm' },
+    hasChoice: Boolean(current?.modelOverride),
+  }),
 }));
 vi.mock('./useEffectiveModelCapability', () => ({
   useEffectiveModelCapability: (
@@ -114,6 +118,10 @@ it('starts from the Agent reasoning and retains an unavailable default until the
     );
   try {
     await act(async () => render());
+    expect(host.textContent).toBe('high');
+    await act(async () => latest.controls!.updateTurnControls({ reasoningLevel: 'low' }));
+    expect(host.textContent).toBe('low');
+    await act(async () => clearComposerDraftModel(null));
     expect(host.textContent).toBe('high');
     agentDefaults.reasoningLevel = 'xhigh';
     await act(async () => render());
@@ -256,7 +264,7 @@ it('retains every conversation control through review remounts, refresh and the 
   }
 });
 
-it('keeps the approved selection when switching back to an Agent with older controls on the same model', async () => {
+it('keeps explicit model controls across Agents and resets an inherited effort when following again', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   setTestCapabilityState({ status: 'ready', model });
   const host = document.createElement('div');
@@ -267,18 +275,28 @@ it('keeps the approved selection when switching back to an Agent with older cont
       createElement(ComposerTurnControlsProvider, { agentId, currentSession, children: createElement(Consumer) }),
     );
   try {
-    await act(async () => render('general', session));
-    await act(async () => render('analyzer', session));
+    const chosen = { ...session, modelOverride: { providerId: 'p', modelId: 'm' } };
+    await act(async () => render('general', chosen));
+    await act(async () => render('analyzer', chosen));
     await act(async () => host.querySelector('button')!.click());
     expect(host.textContent).toBe('high');
     const approved = {
-      ...session,
+      ...chosen,
       turnControls: { reasoningLevel: 'high' as const, maxContextMode: false, fastModel: false },
     };
     await act(async () => render('analyzer', approved));
     await act(async () => render('general', approved));
     expect(host.textContent).toBe('high');
+    const following = { ...session, modelOverride: null, turnControls: undefined };
+    agentDefaults.reasoningLevel = 'high';
+    await act(async () => render('general', chosen));
+    expect(host.textContent).toBe('low');
+    await act(async () => render('general', following));
+    expect(host.textContent).toBe('high');
+    await act(async () => render('analyzer', following));
+    expect(host.textContent).toBe('low');
   } finally {
+    agentDefaults.reasoningLevel = undefined;
     await act(async () => root.unmount());
     host.remove();
     vi.unstubAllGlobals();

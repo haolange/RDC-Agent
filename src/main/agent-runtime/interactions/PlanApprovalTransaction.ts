@@ -30,7 +30,7 @@ export interface PlanApprovalInput {
   planReview: ConversationPlanReview;
   handoff: PlanReviewHandoffIdentity;
   expectedPlanHash: string;
-  model: SessionModelOverride;
+  model: SessionModelOverride | null;
   controls: ConversationTurnControls;
   baseRevision: SessionRevision;
 }
@@ -152,8 +152,8 @@ export async function runPlanApprovalTransaction(
     // The last step: an atomic write that either lands whole or leaves session.json as it was.
     const updated = sessionRecordStore.updateSession(sessionId, {
       agentId: declared.agent,
-      modelOverride: { ...input.model },
-      turnControls: { ...input.controls },
+      modelOverride: input.model,
+      turnControls: input.model ? input.controls : undefined,
     });
     if (!updated) throw new AppError('PLAN_SESSION_NOT_FOUND', sessionId);
     committed = sessionRevisions.snapshot(updated);

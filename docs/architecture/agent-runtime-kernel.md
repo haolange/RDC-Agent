@@ -170,7 +170,7 @@ Settings Agent 编辑走 scoped revisioned Agent mutation service；provider/mod
 - 它不重建 workspace、不重初始化 IPC、不重载整份 LLM settings、不广播全部 provider catalog、也不改写历史 turn。
 - Renderer 选择是乐观的，只有最新失败 revision 可以回滚。
 - Agent route 的唯一持久真值是用户设置 `agentModels`（默认 + 按 Agent），`AgentManifestService.routeForAgent` 解析；`.agent.md` 不声明模型，定义保存不改变 route。
-- Composer 底栏与 `/model` 选择当前对话模型，并共用同一套 EffectiveCatalog 可执行集合：有 session 写 `modelOverride`，无 session 只记草稿并随首次发送冻结；未 override 是显式可选状态（「按 Agent 配置」/ `/model default`），清除写 `null` 或清草稿；Agent route 不可执行时禁止清除；不写回 Settings，切 Agent 不清模型。
+- Composer 底栏与 `/model` 选择当前对话模型，并共用同一套 EffectiveCatalog 可执行集合：有 session 写 `modelOverride`，无 session 只记草稿并随首次发送冻结；未 override 是显式可选状态（「按 Agent 配置」/ `/model default`），清除写 `null` 或清草稿；Agent route 不可执行时禁止清除；不写回 Settings，切 Agent 保留显式模型覆盖，跟随时按目标 Agent 重新解析模型与参数。
 
 Edit-and-resend and branch switches wait for the active turn to finish scheduler flush, provider abort, tool/Ask cleanup, terminal conversation persistence, journal append or error publication, and active-turn cleanup.
 

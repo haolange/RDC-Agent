@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { usePlanReviewStore } from '../../stores/planReviewStore';
 import {
   useComposerSessionContextStore,
   type HandoffSuggestionRequest,
@@ -23,30 +22,6 @@ function ownsQueuedSuggestion(request: HandoffSuggestionRequest): boolean {
   );
 }
 
-function current(request: HandoffSuggestionRequest): boolean {
-  if (!ownsQueuedSuggestion(request)) return false;
-  if (!request.approvedPlan) return true;
-  return (
-    usePlanReviewStore.getState().bySession[request.sessionId]?.approvedHandoff?.planHash === request.approvedPlan.hash
-  );
-}
-
-/** A handoff that executes a reviewed plan says so, and main verifies the claim before accepting the message. */
-function executionReference(request: HandoffSuggestionRequest): Pick<HandoffSendPayload, 'planReference'> {
-  const plan = request.approvedPlan;
-  return plan
-    ? {
-        planReference: {
-          intent: 'execute',
-          sessionId: request.sessionId,
-          planId: plan.planId,
-          revision: plan.revision,
-          expectedHash: plan.hash,
-        },
-      }
-    : {};
-}
-
 export function useQueuedHandoffSuggestion(input: {
   sessionId?: string | null;
   isComposerBusy: boolean;
@@ -63,7 +38,7 @@ export function useQueuedHandoffSuggestion(input: {
   const callbacks = useRef(input);
   callbacks.current = input;
   useEffect(() => {
-    if (!request || request.sessionId !== input.sessionId || !current(request)) {
+    if (!request || request.sessionId !== input.sessionId || !ownsQueuedSuggestion(request)) {
       setReady(null);
       return;
     }
@@ -71,7 +46,7 @@ export function useQueuedHandoffSuggestion(input: {
       if (request.send)
         setReady({
           request,
-          payload: { sessionId: request.sessionId, agentId: request.agentId, prompt, ...executionReference(request) },
+          payload: { sessionId: request.sessionId, agentId: request.agentId, prompt },
         });
       else {
         callbacks.current.setPromptValue(prompt);
@@ -79,14 +54,8 @@ export function useQueuedHandoffSuggestion(input: {
       }
     };
     let mounted = true;
-    const live = () => mounted && current(request);
-    void applyDeclaredHandoffOnClient(
-      request.sessionId,
-      request.agentId,
-      request.label,
-      live,
-      request.approvedPlan?.hash,
-    )
+    const live = () => mounted && ownsQueuedSuggestion(request);
+    void applyDeclaredHandoffOnClient(request.sessionId, request.agentId, request.label, live)
       .then((result) => {
         if (!live()) return;
         if (!result.ok) throw new Error(result.error || 'Agent switch failed.');
@@ -107,7 +76,7 @@ export function useQueuedHandoffSuggestion(input: {
   }, [request, input.sessionId]);
 
   useEffect(() => {
-    if (!ready || ready.error || claimed.current === ready || !current(ready.request)) return;
+    if (!ready || ready.error || claimed.current === ready || !ownsQueuedSuggestion(ready.request)) return;
     if (activeTurn || isPromptSending || input.isComposerBusy) return;
     if (!ready.payload.prompt.trim()) return;
     claimed.current = ready;
@@ -120,7 +89,6 @@ export function useQueuedHandoffSuggestion(input: {
           setReady(null);
           return;
         }
-        if (!current(ready.request)) return;
         if (!outcome) {
           claimed.current = null;
           return;
@@ -128,13 +96,13 @@ export function useQueuedHandoffSuggestion(input: {
         setReady({ ...ready, outcome, error: outcome.error || 'HANDOFF_SEND_FAILED' });
       })
       .catch(() => {
-        if (current(ready.request))
+        if (ownsQueuedSuggestion(ready.request))
           setReady({ ...ready, outcome: { status: 'unknown', requestId: '' }, error: 'HANDOFF_DELIVERY_UNCONFIRMED' });
       });
   }, [ready, input.sessionId, input.isComposerBusy, activeTurn, isPromptSending]);
 
   const retry = async () => {
-    if (retrying.current || !ready || !current(ready.request)) return;
+    if (retrying.current || !ready || !ownsQueuedSuggestion(ready.request)) return;
     retrying.current = true;
     try {
       if (ready.switchFailed) {
@@ -145,7 +113,7 @@ export function useQueuedHandoffSuggestion(input: {
         if (outcome.status === 'accepted') {
           useComposerSessionContextStore.getState().clearHandoffSuggestion();
           setReady(null);
-        } else if (current(ready.request)) {
+        } else {
           setReady({ ...ready, outcome, error: outcome.error || 'HANDOFF_DELIVERY_UNCONFIRMED' });
         }
       } else {
