@@ -11,7 +11,7 @@ description: Compose an Investigation report as a View that must not raise Claim
 
 报告与终答同序：
 
-1. **结论**（`reportContract.conclusion`）：出了什么问题、为什么，从核验过的主张写起。Debugger 写“哪项改动使哪里发生了什么变化”及机制，Analyzer 写用户所问的关系，Optimizer 写测得的收益及条件。按来源标 `[Observed]`、`[Reconstructed]`、`[Differential-Supported]`、`[Replay-Counterfactual]`、`[Inferred]` 或 `[Unresolved]`。
+1. **结论**（`reportContract.conclusion`）：出了什么问题、为什么，从核验过的主张写起。Debugger 写“哪项改动使哪里发生了什么变化”及机制，Analyzer 写用户所问的关系，Optimizer 写测得的收益及条件。按来源标 `[Observed]`、`[Reconstructed]`、`[Differential-Supported]`、`[Replay-Counterfactual]`、`[Inferred]` 或 `[Unresolved]`。只有部分结论成立时，先写最强的已核验发现和它指向哪里，再写尚未确定的部分。用户对原因有自己的说法时，写明它被结论支持、被削弱，还是没有检验。
 2. **怎么验证的**（`evidence`、`verification`）：关键读数、实验前后、独立审查所读。
 3. **下一步**：按 Mission 写，并标明依据强弱。Debugger 写工程里先查哪里、可试什么改动；Analyzer 写还值得追的关系和 Unknown Frontier；Optimizer 写改什么、预期收益与代价，以及在什么条件下成立。
 4. **限制**（`limitations`）：只写会改变下一步的。

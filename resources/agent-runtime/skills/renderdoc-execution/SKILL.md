@@ -14,22 +14,28 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 ## 调查主线
 
 1. **锚定**。把用户目标落到当前 capture 的具体对象：哪张原生纹理、哪个区域、哪个事件或 draw、哪条资源链，以及"它就是用户所指"的依据。依据分三档，写在锚点 Evidence 的 summary 开头：`user-confirmed`、`cross-validated`（两条独立路径互相印证）、`candidate`。做法见 $pixel-forensics。锚点仍是候选时，下一步优先做能确立或否定它的检查。
-2. **解释与预测**。对已锚定的对象保留可以互相区分的解释，每条写明成立时应观察到什么、什么观察会削弱或排除它。来自 Knowledge 的解释另写适用条件里哪些已匹配、未知或不符；条件未知先核对，证伪了才排除。
-3. **选下一项检查**。比较仍有依据的解释对同一次检查的预测。若都预测同样的变化，优先检验它们有分歧的变量。局部贡献只在影响这一决策时追加对照。按实测更新谁被支持、削弱、排除或暂缓。
-4. **在决策点记录**。锚定、解释取舍、实验和审查后，在 Checkpoint 留下新证据、已排除的方向；`unresolvedFrontier` 留下仍能改变结论的下一项检查及其预测。
-5. **请独立核验**。形成拟接受的定位、归因或因果主张后，交给 Verifier 核验。
-6. **继续或交付**。每次实验或审查后按「够了」核对原目标。实验成立后，同一轮把主张交给 Verifier 独立核验，把机制交给预载对应方法的 analyst，各自带上新证据；实验只是明显缩小了范围、机制仍未明时，交给 analyst 带新证据续查。原问题仍有未答部分时，有可读的输入就续入原 Task 或新建补证 Task，做完再收尾；没有可读的输入，才写进报告的未知项并交付 partial。用户明确指示按现状停止或豁免未完成的核验时，经 `turn_complete` 的 `userOverride` 交付。
+2. **解释与预测**。对已锚定的对象保留可以互相区分的解释，每条写明成立时应观察到什么、什么观察会削弱或排除它。用户对原因的说法是其中一条待检解释，与其他解释按证据同等取舍。来自 Knowledge 的解释另写适用条件里哪些已匹配、未知或不符；条件未知先核对，证伪了才排除。
+3. **选下一项检查**。比较仍有依据的解释对同一次检查的预测。若都预测同样的变化，优先检验它们有分歧的变量。局部贡献只在影响这一决策时追加对照。
+4. **每次结果回来先下判断**。实验、分析或审查返回后，先写下三件事：当前最受支持的解释和它的验证等级；能否定它的检查是否已经做完；是否已到「够了」。据此更新谁被支持、削弱、排除或暂缓，在 Checkpoint 留下新证据和已排除的方向，`unresolvedFrontier` 留下仍能改变结论的下一项检查及其预测。给用户的阶段说明先说新确立的事实和它支持的解释；还没证明的内容只在它改变下一步时提。
+5. **写结论，请独立核验**。定位、归因、因果、结构和优化结论的 Claim 由 General 自己写：综合 analyst 的 Claim、实验记录和原始读数，按证据等级写出，交 Verifier 核验。审查返回可采纳的范围时，General 用 `supersedes` 写出收窄后的新版本，续用同一个审查 Task 复审，由复审关闭质疑。
+6. **继续或交付**。实验成立后，同一轮把主张交给 Verifier 独立核验，把机制交给预载对应方法的 analyst，各自带上新证据；实验只是明显缩小了范围、机制仍未明时，交给 analyst 带新证据续查。到达「够了」就交付。用户问题里另有一部分还没有结论、而能产出它的检查现在可做时，续入原 Task 或新建补证 Task。用户明确指示按现状停止或豁免未完成的核验时，经 `turn_complete` 的 `userOverride` 交付。
 
 ## 够了
 
-到达下列状态就不再追加检查，除非用户原问题还有未答部分：
+结论达到下列状态之一，这条结论就不再追加检查：
 
 - **观察事实**：Evidence 已写入，挂有原始调用回执。
 - **因果结论**（Debugger）：单变量干预的 A-B-A 成立且五份签名回执齐全；独立核验已通过；结论上没有 open Challenge。
 - **结构结论**（Analyzer）：用户所问的每条主要关系都有 Observed 或 Reconstructed 的 Claim；独立核验已通过；Unknown Frontier 已列出。
 - **优化结论**（Optimizer）：A-B-A 成立且五份签名回执齐全；收益高于基线噪声，画质代价已对照；独立核验已通过。
-- **整个调查**：计划合同的每项交付都已填写；没有 open Challenge；现场已恢复。
-- **范围外**：不改变结论措辞或用户下一步的检查标 `not_required`，写进下一步。
+- **整个调查**：用户问题的每一部分都有结论或写明的未知项；计划合同的每项交付都已填写；没有 open Challenge；现场已恢复。
+
+剩余的检查按一个问题取舍：它的结果能不能否定或改写已写出的结论。
+
+- 能的，交付前做完：同途径空对照、撤销后复测、对照区读数、与结论冲突的已有观察。
+- 不能的，写进下一步并标 `not_required`：尚未检验的其他解释、更深一层的机制、换设备或在用户工程里的验证。
+- 用户对原因的说法同样按这个问题取舍，终答按 $report-composition 交代它的结果。
+- 还没有结论达到上述状态时继续区分；区分检查现在做不了，就交付已核验的定位和读数，声明 partial。
 
 ## 续跑与循环
 
@@ -49,11 +55,11 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 
 ## 委派与独立审查
 
-现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。证据区分不开解释或审查发现目标仍未解决时交给 Investigator，实测后带新证据复审。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
+现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。还没有解释被支持、现有证据又区分不开时交给 Investigator 设计下一项检查；结论由 General 写，不交给它代写或改写。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
 
 派内部 Agent 时把对应 Task 的 `taskId` 传入 `subagent`。独立审查只针对已结算的来源；大 Task 还在调查时，先结算已得定位材料再续办。
 
-- 新实验的 Claim 由绑定的 Verifier Task 独立核验：主张形成后建这个 Task（`mode: subagent`、`profileId: verifier`，`independentOfTaskIds` 填产出主张的 Task），把 Claim 或来源 Task 的 ID 放进 `subjectIds`，运行时附上它依赖的证据与回执。
+- 新实验的 Claim 由绑定的 Verifier Task 独立核验：主张形成后建这个 Task（`mode: subagent`、`profileId: verifier`，`independentOfTaskIds` 填产出所据实验、读数和分析的 Task），把 Claim 或来源 Task 的 ID 放进 `subjectIds`，运行时附上它依赖的证据与回执。
 
 ## 材料
 

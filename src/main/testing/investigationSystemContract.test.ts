@@ -17,6 +17,7 @@ import {
 } from '@shared/constants/canonicalSkills';
 import { INVESTIGATION_KIND_REGISTRY, INVESTIGATION_NAMESPACE } from '../investigation/investigationKindRegistry';
 import { parseAgentMarkdownStrict } from '../settings/agent-manifests/agentManifestParse';
+import { stopStandardSection } from '../agent-runtime/orchestration/ClosingReviewMaterials';
 import { epistemicRank, isCausalOrCounterfactualClaim } from '../investigation/investigationInvariants';
 import { InvestigationError } from '../investigation/investigationErrors';
 import { createInvestigationTools } from '../investigation/InvestigationTools';
@@ -103,6 +104,26 @@ describe('investigation system contract', () => {
     for (const [id, skills] of internal) {
       expect(roster.get(id), id).toEqual(skills.filter((skill) => carriers.get(skill) === 1));
     }
+  });
+
+  it('stops a conclusion once no remaining check can overturn it, and leaves the conclusion to General', () => {
+    const execution = readRepo('resources/agent-runtime/skills/renderdoc-execution/SKILL.md');
+    const stop = stopStandardSection(execution);
+    expect(stop).toContain('它的结果能不能否定或改写已写出的结论');
+    expect(stop).toContain('尚未检验的其他解释');
+    expect(stop).toContain('用户对原因的说法');
+    expect(stop).toContain('声明 partial');
+    expect(execution).toContain('结论的 Claim 由 General 自己写');
+    expect(execution).not.toMatch(/没有可读的输入，才/);
+    const roles = readRepo('resources/agent-runtime/skills/investigation-roles/SKILL.md');
+    expect(roles).toMatch(/^\| general \|/m);
+    expect(roles).toContain('还没有解释被支持、证据又区分不开时');
+    const planning = readRepo('resources/agent-runtime/skills/investigation-planning/SKILL.md');
+    expect(planning).toContain('用户对原因的说法是一条待检解释');
+    expect(planning).toContain('计划不要求逐条查完');
+    const review = readRepo('resources/agent-runtime/skills/skeptic-review/SKILL.md');
+    expect(review).toContain('不写 Challenge');
+    expect(review).toContain('replayState.activeReplacements');
   });
 
   it('keeps execution quotas with the Harness and plan phase figures as adjustable estimates', () => {

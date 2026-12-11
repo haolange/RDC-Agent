@@ -13,6 +13,7 @@ description: Enforce ready provenance and cite investigation artifacts only by i
 2. Evidence 先于派生的 Claim。
 3. Experiment 引用的 hypothesis Claim 和基线 WorldState 要先持久化。签回执的一方复测后写 variant／restored 的实测 WorldState，再把 Experiment 连同五份回执写成 `recorded` 或 `rolled_back`；不写占位状态或前向引用。
 4. 能解析的引用不等于状态等价，也不足以让记录 ready。
+5. Claim 的陈述只写关于 capture 的事实、范围和验证等级。谁读过哪些材料、授权到哪里由运行时记录，不写进陈述。
 
 ## ready 的三个条件
 
@@ -29,4 +30,4 @@ description: Enforce ready provenance and cite investigation artifacts only by i
 - 产出报告或其他文本结果的 Task，审查对象是那份结果本身：钉住并授予它。审查只覆盖被授的那个版本，结果变了就要对新版本再审。
 - 成功的 `rdc_probe` 只读观察也返回持久的证据 URI，授予时保留它记录的身份和 `truncated` 状态；它不是签名回执。
 - 审查材料要包括可能限制或反驳这条主张的已有观察，不只是支持它的两端。资源值的直接依赖要附上可用的中间 usage 历史及其覆盖范围；给不全就写明缺口。
-- 压缩后某条历史原生输出缺了请求参数时，owning 的 General 可以对它的 URI/hash 用 `artifact_read.includeRecordedRequest=true` 取回记录的请求；做覆盖审计时用 `includeRecordedOperationIndex=true` 取回该操作的已提交请求索引。两者都只覆盖已提交的结构化请求，不是签名回执或当前回放证据；审查者需要另行授予，不能自己查询。记录不到的保持不可得，不为补历史重新执行原生操作。
+- 每条 RDC 输出的 `invocation` 已含校验过的参数和调用时间。压缩后某条历史原生输出缺了请求参数时，owning 的 General 可以对它的 URI/hash 用 `artifact_read.includeRecordedRequest=true` 取回记录的请求；做覆盖审计时用 `includeRecordedOperationIndex=true` 取回该操作的已提交请求索引。两者都只覆盖已提交的结构化请求，不是签名回执或当前回放证据；审查者需要另行授予，不能自己查询。记录不到的保持不可得，不为补历史重新执行原生操作。
