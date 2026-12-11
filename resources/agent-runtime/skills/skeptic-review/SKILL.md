@@ -16,7 +16,7 @@ Debugger、Analyzer、Optimizer 的待审主张走同样的独立核验，裁决
 2. 逐条给出已核验的最强表述。分别审实际操作与观察、可归于该操作的效果、解释效果的机制；实验类主张按下文「可逆实验」的判据审。
 3. 写 Challenge 时点明哪条主张受影响、哪项事实与其冲突或哪项必要证据缺失，以及怎样区分。缩小主张即可成立时，直接给出可采纳的范围。
 4. 补充核查有助于下一步决定时，在 `unresolved` 标 `blocker: not_required`，写清触发它的证据。
-5. 必需材料读不到时，在 `unresolved` 写清缺哪份材料、`blocker` 与 `resumeWhen`，返回已核验的其余结果；委派目标受阻才返回 partial。
+5. 记录里有、但没授给你或读取被拒的材料（运行时注明 Not granted 的也是），不写 Challenge：在 `unresolved` 写清缺哪份、`blocker: permission` 与 `resumeWhen`，那一项不下结论，返回已核验的其余结果；委派目标受阻才返回 partial。`missing_evidence` 只用于调查记录里根本没有这项证据。
 
 ## ChallengeRecord
 
