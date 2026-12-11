@@ -996,7 +996,7 @@ Mission 读取 Checkpoint，按需委派 researcher 重新检索 Knowledge
 3. 审查完成：核查了指定内容，可以留下仍然开放的问题。
 4. 目标达到完成条件：即上面的 `completed`。
 
-开放的 Challenge 有三条关闭路径：补查后以回答它的 Claim 写 `resolved`；收窄主张后以收窄后的 Claim 写 `resolved`；或写 `wont_fix` 并在 `resolutionNote` 写明理由。复审的 Verifier 发现此前的开放 Challenge 已补上，以同一 challengeId 写成 `resolved`，不另建。
+开放的 Challenge 有三条关闭路径：补查后以回答它的 Claim 写 `resolved`；收窄主张后以收窄后的 Claim 写 `resolved`；或写 `wont_fix` 并在 `resolutionNote` 写明理由。委派点名的开放 Challenge，复审的 Verifier 确认已补上时以同一 challengeId 写成 `resolved`，缺口仍在但不改变结论时写 `wont_fix`；主进程沿用原 Challenge 的目标与陈述，不另建。结论 Claim 的收窄由 General 写新版本。
 
 General 分别结算实验、主张与任务。实验的恢复证据来自撤销后按原条件复测的结果；离场时回到会话入口另行核对。入口恢复故障影响交付状态，已保存的实验和审查按各自证据如实交付。
 

@@ -556,7 +556,7 @@ export class InvestigationArtifactService {
   /** The exact current artifact that supplies a semantic ID, including a member of a ClaimSet or EvidencePack. */
   currentRecordVersion(
     sessionId: string,
-    kind: 'claim' | 'evidence' | 'experiment',
+    kind: 'claim' | 'evidence' | 'experiment' | 'challenge',
     recordKey: string,
   ): InvestigationIndexEntry | null {
     return this.withSessionLock(sessionId, () => {

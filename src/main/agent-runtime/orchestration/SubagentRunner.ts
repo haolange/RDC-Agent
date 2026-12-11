@@ -130,7 +130,14 @@ function grantChildArtifacts(
   writeKinds: readonly string[] | undefined,
 ): { release: () => void; note: string; notGranted: string[] } {
   const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
-  const release = grantDelegatedArtifactAccess(childSessionId, parentSessionId, granted.refs, writeKinds ?? []);
+  const release = grantDelegatedArtifactAccess(
+    childSessionId,
+    parentSessionId,
+    granted.refs,
+    writeKinds ?? [],
+    undefined,
+    capsule.challengeRefs,
+  );
   return { release, note: granted.note, notGranted: granted.notGranted };
 }
 

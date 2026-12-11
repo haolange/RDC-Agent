@@ -423,41 +423,82 @@ describe('delegated investigation writes', () => {
     expect(service.createLookup(sessionId).getExperiment('designed-run')).toMatchObject({ status: 'rolled_back' });
   });
 
-  it('lets a later review resolve an earlier open Challenge it was granted, without rewriting what it disputes', async () => {
+  it('lets a review settle the open Challenge its delegation named, keeping what it disputes', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
     writeDraft(service, 'world_state', baselineWorld('review-base'));
     writeDraft(service, 'claim', hypothesisClaim('review-base'));
     const open = sampleChallenge({ targetId: 'claim-hyp' });
     const earlier = writeDraft(service, 'challenge', open);
+    const other = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-unnamed' });
     const release = grantDelegatedArtifactAccess(
       'later-review',
       sessionId,
-      [earlier.contentUri],
+      [earlier.contentUri, other.contentUri],
       ['challenge'],
       resolver,
+      [earlier.contentUri],
     );
     const write = createInvestigationTools('later-review', { service }).find(
       (tool) => tool.name === 'investigation_write',
     )!;
-    const resolve = (record: unknown) =>
-      write.execute('resolve', {
+    const settle = (record: unknown) =>
+      write.execute('settle', {
         kind: 'challenge',
         mission: 'debugger',
         title: 'Challenge',
-        summary: 'Resolved on re-review',
+        summary: 'Re-review',
         record,
-        supersedes: earlier.manifest.artifactId,
       });
-    const resolved = { ...open, status: 'resolved', resolutionClaimId: 'claim-hyp' };
     try {
-      const rewritten = await resolve({ ...resolved, statement: 'A different dispute.' });
-      expect(rewritten.isError).toBe(true);
-      expect(JSON.stringify(rewritten.content)).toContain('replacing a parent artifact');
-      expect((await resolve(resolved)).isError).not.toBe(true);
+      // Reworded and without supersedes: the host closes the named Challenge and keeps its dispute.
+      const resolved = await settle({
+        ...open,
+        statement: 'A reworded dispute.',
+        status: 'resolved',
+        resolutionClaimId: 'claim-hyp',
+      });
+      expect(resolved.isError).not.toBe(true);
+      expect(JSON.stringify(resolved.content)).toContain('settled');
+      // A Challenge the delegation did not name stays the parent's to settle.
+      const unnamed = await settle({
+        ...open,
+        challengeId: 'challenge-unnamed',
+        status: 'wont_fix',
+        resolutionNote: 'Leaves the conclusion as written.',
+      });
+      expect(unnamed.isError).toBe(true);
     } finally {
       release();
     }
-    expect(collectInvestigationClosingFacts(service, sessionId).openChallenges).toEqual([]);
+    const current = service.currentRecordVersion(sessionId, 'challenge', open.challengeId)!;
+    expect(service.readRecord(sessionId, current.artifactId).record).toMatchObject({
+      status: 'resolved',
+      statement: open.statement,
+    });
+    expect(collectInvestigationClosingFacts(service, sessionId).openChallenges.map((item) => item.challengeId)).toEqual(
+      ['challenge-unnamed'],
+    );
+  });
+
+  it("tells a child that reuses a parent's record id what it can do instead", async () => {
+    const { resolver, service, sessionId } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('reuse-base'));
+    const parentClaim = writeDraft(service, 'claim', hypothesisClaim('reuse-base'));
+    const release = grantDelegatedArtifactAccess('reuser', sessionId, [parentClaim.contentUri], ['claim'], resolver);
+    const write = createInvestigationTools('reuser', { service }).find((tool) => tool.name === 'investigation_write')!;
+    try {
+      const reused = await write.execute('reuse', {
+        kind: 'claim',
+        mission: 'debugger',
+        title: 'Revised',
+        summary: 'Revised',
+        record: { ...hypothesisClaim('reuse-base'), statement: 'A revised statement.' },
+      });
+      expect(reused.isError).toBe(true);
+      expect(JSON.stringify(reused.content)).toContain('give your record a new id');
+    } finally {
+      release();
+    }
   });
 
   it('designs an experiment on its baseline alone and requires the measured states once it closes', () => {

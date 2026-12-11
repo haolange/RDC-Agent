@@ -8,6 +8,8 @@ interface Grant {
   reads: Map<string, string>;
   /** Investigation kinds the child may write into the owner's investigation; never wider than its parent's. */
   writeKinds: ReadonlySet<string>;
+  /** Challenges the delegation named for this child to settle (capsule challengeRefs), by URI. */
+  challenges: ReadonlySet<string>;
 }
 const grants = new Map<string, Grant>();
 /** Freeze explicit read references before child prepareTurn. Never infer ownership from a session-id suffix. */
@@ -17,6 +19,7 @@ export function grantDelegatedArtifactAccess(
   refs: readonly string[],
   writeKinds: readonly string[],
   resolver: Pick<SessionArtifactResolver, 'read'> = sessionArtifactResolver,
+  challengeRefs: readonly string[] = [],
 ): () => void {
   if (!childSessionId || !parentSessionId || childSessionId === parentSessionId || grants.has(childSessionId))
     throw new SessionArtifactError('ARTIFACT_SESSION_DENIED', 'invalid child artifact grant');
@@ -30,7 +33,15 @@ export function grantDelegatedArtifactAccess(
     allowed.set(uri, artifact.hash);
   }
   const kinds = new Set(parent ? writeKinds.filter((kind) => parent.writeKinds.has(kind)) : writeKinds);
-  const grant: Grant = { ownerSessionId, refs: allowed, outputs: new Set(), reads: new Map(), writeKinds: kinds };
+  const challenges = new Set(challengeRefs.filter((uri) => allowed.has(uri)));
+  const grant: Grant = {
+    ownerSessionId,
+    refs: allowed,
+    outputs: new Set(),
+    reads: new Map(),
+    writeKinds: kinds,
+    challenges,
+  };
   grants.set(childSessionId, grant);
   return () => {
     if (grants.get(childSessionId) !== grant) return;
@@ -40,6 +51,10 @@ export function grantDelegatedArtifactAccess(
     }
     grants.delete(childSessionId);
   };
+}
+/** Whether the delegation named this Challenge for the child to settle. */
+export function isDelegatedChallenge(sessionId: string, uri: string): boolean {
+  return grants.get(sessionId)?.challenges.has(uri) === true;
 }
 export function delegatedArtifactOwner(sessionId: string | null | undefined): string | null {
   return sessionId ? (grants.get(sessionId)?.ownerSessionId ?? null) : null;

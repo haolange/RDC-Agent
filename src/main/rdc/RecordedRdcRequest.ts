@@ -102,7 +102,9 @@ export function materializeRecordedRdcRequest(
     return fail('Invalid JSON output envelope.');
   }
   if (!isSessionArtifactizedEnvelope(envelope) || envelope.owner !== sessionId || envelope.source.toolName !== 'shell')
-    fail('Output owner/source is not the owning native shell.');
+    fail(
+      "Only this session's own shell outputs have a recorded request; read-only observations and delegated outputs do not. The output's invocation field already holds the validated arguments and call time.",
+    );
   const output = envelope as import('../sessions/artifacts/sessionArtifactContract').SessionArtifactizedEnvelope;
   const details = object(output.details);
   const content = Array.isArray(output.content) ? output.content : [];
@@ -126,7 +128,9 @@ export function materializeRecordedRdcRequest(
     !identity.captureFileId ||
     canonicalJson(identity) !== canonicalJson(details?.rdcExecutionIdentity)
   )
-    fail('Output lacks matching main-owned native identity and operation.');
+    fail(
+      "Output lacks matching main-owned native identity and operation; a delegated child's output belongs to its own session. The output's invocation field already holds the validated arguments.",
+    );
   if (operationIndex)
     return materializeOperationIndex(
       sessionId,

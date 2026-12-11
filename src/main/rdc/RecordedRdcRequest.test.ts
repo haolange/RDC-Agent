@@ -431,4 +431,16 @@ describe('recorded RDC requests', () => {
     }
     expect(readEntries).not.toHaveBeenCalled();
   });
+  it('points a read-only observation back to the invocation its output already carries', () => {
+    read.mockReturnValue({
+      uri,
+      hash,
+      mimeType: 'application/json',
+      bytes: 100,
+      text: JSON.stringify({ ...envelope(), source: { toolName: 'rdc_probe', toolCallId: 'call' } }),
+      truncated: false,
+    });
+    expect(() => materializeRecordedRdcRequest(context, uri, hash, deps)).toThrow(/invocation field already holds/);
+    expect(readEntries).not.toHaveBeenCalled();
+  });
 });

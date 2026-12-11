@@ -13,6 +13,7 @@ import {
   grantDelegatedOutput,
   assertDelegatedArtifactWrite,
   assertDelegatedRecordKind,
+  isDelegatedChallenge,
 } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
@@ -43,23 +44,81 @@ function settlesParentDesign(previous: InvestigationReadResult, input: Investiga
 }
 
 /**
- * The other exception: a later review resolves an open Challenge an earlier review wrote, keeping what it disputes. The
- * child must hold a read grant for the Challenge it closes.
+ * The other exception: a review settles an open Challenge its delegation named (capsule challengeRefs) by writing the
+ * same challengeId as resolved or wont_fix. The host supersedes the current open version and keeps what the Challenge
+ * disputes, so the closing write cannot reword the record it closes.
  */
-function resolvesEarlierChallenge(previous: InvestigationReadResult, input: InvestigationWriteInput): boolean {
-  if (previous.manifest.kind !== 'challenge' || input.kind !== 'challenge') return false;
-  const open = previous.record as ChallengeRecord;
+function settleDelegatedChallenge(
+  service: InvestigationArtifactService,
+  owner: string,
+  sessionId: string,
+  input: InvestigationWriteInput,
+): InvestigationWriteInput | null {
+  if (input.kind !== 'challenge') return null;
   const closing = (input.record ?? {}) as Partial<Record<keyof ChallengeRecord, unknown>>;
-  const target = (closing.targetRef ?? {}) as { type?: unknown; id?: unknown };
-  return (
-    open.status === 'open' &&
-    closing.status === 'resolved' &&
-    closing.challengeId === open.challengeId &&
-    closing.challengeKind === open.challengeKind &&
-    closing.statement === open.statement &&
-    target.type === open.targetRef.type &&
-    target.id === open.targetRef.id
-  );
+  if ((closing.status !== 'resolved' && closing.status !== 'wont_fix') || typeof closing.challengeId !== 'string')
+    return null;
+  const entry = service.currentRecordVersion(owner, 'challenge', closing.challengeId);
+  if (!entry) return null;
+  const open = service.readRecord(owner, entry.artifactId);
+  const disputed = open.record as ChallengeRecord;
+  if (disputed.status !== 'open' || !isDelegatedChallenge(sessionId, open.contentUri)) return null;
+  const { challengeId, targetRef, challengeKind, statement, requiredFollowUp } = disputed;
+  return {
+    ...input,
+    supersedes: entry.artifactId,
+    artifactId: undefined,
+    record: { ...closing, challengeId, targetRef, challengeKind, statement, requiredFollowUp, impact: undefined },
+  };
+}
+
+/**
+ * What a delegated child may write: only the kinds its profile declares, citing only records it was granted, and no
+ * replacement of a record it did not write, apart from the two settlements above.
+ */
+function admitDelegatedWrite(
+  service: InvestigationArtifactService,
+  owner: string,
+  sessionId: string,
+  input: InvestigationWriteInput,
+): { input: InvestigationWriteInput; note: string } {
+  assertDelegatedRecordKind(sessionId, input.kind);
+  for (const ref of input.sourceRefs ?? []) {
+    const source = service.readRecord(owner, ref.artifactId, ref.expectedHash);
+    resolveDelegatedArtifactRead(sessionId, source.contentUri, source.contentHash);
+  }
+  const settled = settleDelegatedChallenge(service, owner, sessionId, input);
+  if (settled)
+    return {
+      input: settled,
+      note: '\nsettled\tthe delegated open Challenge, keeping its target, kind, statement and follow-up',
+    };
+  if (input.supersedes) {
+    const previous = service.readRecord(owner, input.supersedes);
+    if (!settlesParentDesign(previous, input)) assertDelegatedArtifactWrite(sessionId, previous.contentUri);
+  }
+  if (input.artifactId) {
+    const existing = service.list(owner).find((item) => item.artifactId === input.artifactId);
+    if (existing) assertDelegatedArtifactWrite(sessionId, service.readRecord(owner, existing.artifactId).contentUri);
+  }
+  return { input, note: '' };
+}
+
+/**
+ * A delegated child that reuses a record id it did not write cannot follow the usual advice to supersede it, so the
+ * duplicate-id refusal says what it can do instead.
+ */
+function writeAsDelegate(service: InvestigationArtifactService, owner: string, input: InvestigationWriteInput) {
+  try {
+    return service.writeRecord(owner, input);
+  } catch (error) {
+    const mapped = toInvestigationError(error);
+    if (mapped.code !== 'INVESTIGATION_DUPLICATE_ID') throw mapped;
+    throw new InvestigationError(
+      'INVESTIGATION_DUPLICATE_ID',
+      `${mapped.message.replace(/^INVESTIGATION_DUPLICATE_ID:\s*/, '')}. A record you did not write stays its writer's: give your record a new id and cite the original in sourceRefs, or return the revision in your result for the delegating Agent to write.`,
+    );
+  }
 }
 
 export const INVESTIGATION_TOOL_IDS = [
@@ -314,7 +373,7 @@ function createInvestigationWriteTool(
     },
     async execute(_id, args) {
       try {
-        const input: InvestigationWriteInput = {
+        const requested: InvestigationWriteInput = {
           kind: asString(args.kind),
           mission: asString(args.mission) as InvestigationMission,
           title: asString(args.title),
@@ -332,33 +391,18 @@ function createInvestigationWriteTool(
           artifactId: asString(args.artifactId) || undefined,
         };
         const owner = delegatedArtifactOwner(sessionId);
-        if (owner && sessionId) {
-          assertDelegatedRecordKind(sessionId, input.kind);
-          for (const ref of input.sourceRefs ?? []) {
-            const source = deps.service.readRecord(owner, ref.artifactId, ref.expectedHash);
-            resolveDelegatedArtifactRead(sessionId, source.contentUri, source.contentHash);
-          }
-          if (input.supersedes) {
-            const previous = deps.service.readRecord(owner, input.supersedes);
-            if (resolvesEarlierChallenge(previous, input))
-              resolveDelegatedArtifactRead(sessionId, previous.contentUri, previous.contentHash);
-            else if (!settlesParentDesign(previous, input))
-              assertDelegatedArtifactWrite(sessionId, previous.contentUri);
-          }
-          if (input.artifactId) {
-            const existing = deps.service.list(owner).find((item) => item.artifactId === input.artifactId);
-            if (existing)
-              assertDelegatedArtifactWrite(sessionId, deps.service.readRecord(owner, existing.artifactId).contentUri);
-          }
-        }
-        const result = deps.service.writeRecord(owner ?? sessionId, input);
+        const { input, note } =
+          owner && sessionId
+            ? admitDelegatedWrite(deps.service, owner, sessionId, requested)
+            : { input: requested, note: '' };
+        const result = owner ? writeAsDelegate(deps.service, owner, input) : deps.service.writeRecord(sessionId, input);
         if (owner && sessionId) grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         const resolved = (result.echo ?? []).map(
           (line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`,
         );
         return textResult(
-          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}${groupLocalizationNote(result.record)}${resolved.join('')}`,
+          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}${groupLocalizationNote(result.record)}${resolved.join('')}${note}`,
           { ok: true, ...result },
         );
       } catch (error) {

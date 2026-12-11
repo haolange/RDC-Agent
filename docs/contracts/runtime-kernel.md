@@ -374,7 +374,7 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 
 - 调查记录 ID 不是读取授权，唯一例外是下述证据闭包：每次带父会话的委派派发时，主进程从已授予的调查记录沿引用关系补授其依赖的有效记录与原始制品（证据的 WorldState 与工具输出、实验的签名执行回执与验证证据、Challenge 与报告的目标，以及指向所跟随 Claim、证据或实验的开放 Challenge），并把已授予或已补授的工具回执展开为它列出的图像（模型所见图像与区域读取的原图，`toolReceiptImageRefs`），每次最多补 64 项（`REVIEW_CLOSURE_MAX_ADDED_REFS`）。实验的材料整套补授且不占上限：实验记录、各阶段 WorldState、绑定在这些 WorldState 上的 Evidence 及其原始读数、签名回执及其图像、撤销核验证据；其中有项不在父级授权内时以 `DELEGATION_MATERIALS_MISSING` 逐项点名拒绝，不创建子执行。嵌套委派只补父级已获授的引用；未补授项及原因既写入子执行输入，也以 `notGranted` 随子执行结果回到父回合。
 - 工具图像（`image-<sha>`）按产生它的回执引用：委派 Capsule 与 Evidence 的 `artifactRefs` 引用工具图像时，同一组引用里须有列出它的回执，否则以 `ARTIFACT_IMAGE_RECEIPT_MISSING` 拒绝（`assertImageRefsReceipted`）。不做图像到回执的反向查找。
-- 子执行调查输出保存到原调查，输入引用的读权限不授予覆盖权限；只能更新本子执行新建的输出。例外两种：签名实验的执行者以同一 experimentId 结算父级写的设计；复审以同一 challengeId、类型、陈述与目标把已获授读取的开放 Challenge 写成 `resolved`。
+- 子执行调查输出保存到原调查，输入引用的读权限不授予覆盖权限；只能更新本子执行新建的输出。例外两种：签名实验的执行者以同一 experimentId 结算父级写的设计；复审把委派在 `challengeRefs` 点名的开放 Challenge 以同一 challengeId 写成 `resolved` 或 `wont_fix`，主进程自动接替当前开放版本，并沿用原记录的目标、类型、陈述与后续检查（`settleDelegatedChallenge`）。子执行重用不属于自己的记录 ID 时，`INVESTIGATION_DUPLICATE_ID` 提示改用新 ID 并在来源里引用原记录，或把修订交回委派方。
 - 退出撤销临时访问权，已保存产物继续归原 Session 所有。
 
 建立委派来源授权时，主进程确认某个来源不存在，须在同步结果或后台结果中直接返回 `ARTIFACT_NOT_FOUND` 与原诊断，并保留完整执行制品；不得自动删去或替换该引用。子执行自身的任意失败文本仍不提升为主进程诊断。
