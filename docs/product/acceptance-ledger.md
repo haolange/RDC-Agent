@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-12：WhiteHair 全 GPT 复测（Task 归 General 之后）
+
+- 提交：`9c7496bdff0b70e1b530b0a78e4778a4913effb4`
+- 证据：`WhiteHair-Agent-Loop-Cloud.json`、`sessions/sess_414c8567e3d2/session-context.jsonl`
+- 真实 Android 与 WhiteHair.rdc；General terra medium、内部 Agent terra high、收尾复核 sol high。规划期无 Task，计划末尾合同含交付项与独立核验；交接无技能冲突；缺交付项时点名 `required_output:`；已完成 Task 重用提示生效。
+- 68 分钟内完成定位 EID 1248、同途径空替换、%2019 置零与删除 %493 RelaxedPrecision 的 A-B-A；之后 24 分钟反复改写结论与关闭质疑，Verifier 关闭质疑和 Investigator 修订父记录均被拒。
+- partial 申报被收尾复核以阴影未检验退回，用户 106 分钟时叫停，无最终答复。人工介入：回答区域、批准计划、叫停。
+
 ## 2026-12-09：交接单 H 本机复验与 Android 准备
 
 - 提交：`c3bd22483d966198e7b2e8731426c6631d04a9bf`
