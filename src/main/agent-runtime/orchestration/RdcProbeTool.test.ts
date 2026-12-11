@@ -12,6 +12,10 @@ vi.mock('electron', () => ({
 }));
 const native = vi.hoisted(() => ({ executeCLI: vi.fn<(command: string, argv?: string[]) => Promise<unknown>>() }));
 vi.mock('../../rdc/RdcCliInvokerService', () => ({ rdcCliInvokerService: native }));
+vi.mock('../../rdc/RdcExecutionReceipts', async (original) => ({
+  ...(await original<typeof import('../../rdc/RdcExecutionReceipts')>()),
+  rdcExecutionReceipts: { listEach: () => [] },
+}));
 vi.mock('../attachments/ToolImagePreviewStore', () => ({
   recordToolImagePreview: vi.fn(async (input: { fileName: string; mimeType: string }) => ({
     previewId: 'preview',
@@ -250,7 +254,13 @@ describe('read-only observation', () => {
     expect(result.isError).not.toBe(true);
     expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
       result: { data: { matches: [{ event_id: 1248 }] } },
-      invocation: { operation: 'rd.event.search_actions', args: { session_id: 'replay' } },
+      invocation: {
+        operation: 'rd.event.search_actions',
+        args: { session_id: 'replay' },
+        startedAt: expect.any(Number),
+        completedAt: expect.any(Number),
+      },
+      replayState: { activeReplacements: [] },
     });
     expect(calledOperations()).toEqual(['rd.session.get_context', 'rd.event.search_actions', 'rd.session.get_context']);
     expect(state.active).toBe(42);

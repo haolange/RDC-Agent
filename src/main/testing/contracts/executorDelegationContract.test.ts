@@ -96,6 +96,7 @@ vi.mock('../../rdc/RdcExecutionReceipts', async (original) => ({
     prepare: () => native.receipts!.prepare(),
     write: (...args: Parameters<RdcExecutionReceipts['write']>) => native.receipts!.write(...args),
     list: (sessionId: string) => native.receipts!.list(sessionId),
+    listEach: (sessionId: string) => native.receipts!.listEach(sessionId),
   },
 }));
 
@@ -332,6 +333,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
       const run = (operation: string, args: Record<string, unknown>, call: string) =>
         executeRdcShell({ operation, args, experimentId: 'experiment' }, call, undefined, context);
       const baseline = await run('rd.perf.get_event_durations', {}, 'baseline');
+      expect(baseline.details!.replayState).toEqual({ activeReplacements: [] });
       const change = await run('rd.shader.replace_constant', { expected_source_hash: SOURCE_HASH }, 'intervention');
       const granted = delegatedArtifactReferences(child)!.map((ref) => ref.uri);
       expect(granted).toEqual(expect.arrayContaining([baseline.details!.receipt!.uri, change.details!.receipt!.uri]));
@@ -358,7 +360,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
     expect(pending.map((receipt) => receipt.evidence)).toEqual([
       { kind: 'intervention', replacementId: 'replacement-1' },
     ]);
-    await executeRdcShell(
+    const rollback = await executeRdcShell(
       {
         operation: 'rd.shader.revert_replacement',
         args: { replacement_id: 'replacement-1' },
@@ -368,6 +370,10 @@ describe('Executor delegation on a controlled RDC sample', () => {
       undefined,
       parent,
     );
+    // Every output says which signed replacement was in effect when the call began.
+    expect(rollback.details!.replayState).toEqual({
+      activeReplacements: [{ replacementId: 'replacement-1', experimentId: 'experiment' }],
+    });
     expect(outstandingInterventions(receiptsForReplay(rdcExecutionReceipts, parent.rdcBinding!.identity!))).toEqual([]);
     expect(native.execute.mock.calls.map((call) => (call[1] as string[])[0])).toEqual([
       'rd.session.get_context',

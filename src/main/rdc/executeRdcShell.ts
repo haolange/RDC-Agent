@@ -17,7 +17,9 @@ import {
   outstandingInterventions,
   rdcExecutionReceipts,
   receiptsForReplay,
+  replayStateAt,
   type RdcExecutionReceipt,
+  type RdcReplayState,
 } from './RdcExecutionReceipts';
 import { rdcInvocationRecord } from './RdcInvocationRecord';
 import { replayIncarnation } from './RdcTurnBindings';
@@ -47,6 +49,7 @@ type ShellResult = AgentToolResult<{
   receipt?: InvestigationContentRef;
   rdcExecutionIdentity?: ReturnType<typeof rdcExecutionIdentity>;
   invocation?: ReturnType<typeof rdcInvocationRecord> & { startedAt: number; completedAt: number };
+  replayState?: RdcReplayState;
   executionEvidence?: Record<string, unknown>;
 }>;
 
@@ -226,6 +229,7 @@ async function runShellCall(
   const { definition, args } = authorizeShellCall(shell);
   const outputs = new RdcOutputFiles(definition, args, context, input.args);
   call.admit({ operation: input.operation, definition, args, outputs });
+  const replayState = replayStateAt(rdcExecutionReceipts, shell.identity);
   const startedAt = Date.now();
   await call.readEntry();
   let payload = await call.native(onProgress);
@@ -251,6 +255,7 @@ async function runShellCall(
           executionEvidence,
           rdcExecutionIdentity: identity,
           invocation,
+          replayState,
         }),
       },
     ],
@@ -260,6 +265,7 @@ async function runShellCall(
       receipt,
       rdcExecutionIdentity: identity,
       invocation,
+      replayState,
       executionEvidence,
     },
   };

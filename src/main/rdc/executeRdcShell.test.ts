@@ -31,7 +31,10 @@ vi.mock('./RdcRuntimeContextRegistry', () => ({
 }));
 vi.mock('./RdcExecutionReceipts', async (importOriginal) => {
   const original = await importOriginal<typeof import('./RdcExecutionReceipts')>();
-  return { ...original, rdcExecutionReceipts: { prepare: mock.prepare, write: mock.write, list: mock.list } };
+  return {
+    ...original,
+    rdcExecutionReceipts: { prepare: mock.prepare, write: mock.write, list: mock.list, listEach: () => [] },
+  };
 });
 const definition: RdcOperationDefinition = {
   name: 'rd.perf.get_event_durations',

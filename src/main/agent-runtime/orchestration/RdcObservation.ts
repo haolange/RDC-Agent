@@ -8,6 +8,7 @@ import { rdcExecutionIdentity, runRdcCall, type RdcCall, type RdcCallScope } fro
 import { RdcOutputFiles } from '../../rdc/rdcOutputFiles';
 import { isReadOnlyRdcObservation } from '../../rdc/rdcQuarantineDecision';
 import { rdcInvocationRecord } from '../../rdc/RdcInvocationRecord';
+import { rdcExecutionReceipts, replayStateAt } from '../../rdc/RdcExecutionReceipts';
 import { replayIncarnation, type RdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { isWithinRoot, withTemporaryPathAccess } from '../../runtime/toolFiles';
 import { assertSafeImageAttachment } from '../attachments/ConversationAttachmentMaterializer';
@@ -218,14 +219,21 @@ export async function observeRdcOperation(
   try {
     const staged = { operation: request.operation, args: withStagedOutputs(definition, request.args, staging) };
     return await withTemporaryPathAccess(context, [staging], async (scoped) => {
+      const replayState = replayStateAt(rdcExecutionReceipts, binding.identity!);
+      const startedAt = Date.now();
       const observed = await runRdcCall(scope, (call) => runObservation(call, staged, scoped!, scope));
-      const invocation = rdcInvocationRecord(request.operation, observed.args);
+      const invocation = {
+        ...rdcInvocationRecord(request.operation, observed.args),
+        startedAt,
+        completedAt: Date.now(),
+      };
       const presented = await presentOutputs([observed.payload, invocation], staging, scoped!, toolCallId);
       const identity = rdcExecutionIdentity(scope);
       const text = JSON.stringify({
         result: replacePaths(observed.payload, presented.labels),
         rdcExecutionIdentity: identity,
         invocation: replacePaths(invocation, presented.labels),
+        replayState,
       });
       return {
         content: [{ type: 'text', text }, ...presented.images],
@@ -233,6 +241,8 @@ export async function observeRdcOperation(
           operation: request.operation,
           exitCode: 0,
           rdcExecutionIdentity: identity,
+          invocation: replacePaths(invocation, presented.labels),
+          replayState,
           ...(presented.previews.length ? { imagePreviews: presented.previews } : {}),
         },
       };

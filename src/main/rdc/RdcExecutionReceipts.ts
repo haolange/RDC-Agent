@@ -185,16 +185,43 @@ export const rdcExecutionReceipts = new RdcExecutionReceipts();
  * Only changes made on this incarnation of the replay can affect its next experiment. A delegated lease reads the
  * receipts of the replay it borrowed, so the root and its child see the same signed changes.
  */
-export function receiptsForReplay(store: Pick<RdcExecutionReceipts, 'list'>, identity: RdcLeaseIdentity) {
+function onReplay(identity: RdcLeaseIdentity): (receipt: RdcExecutionReceipt) => boolean {
   const incarnation = replayIncarnation(identity);
-  return store
-    .list(incarnation.sessionId)
-    .filter(
-      (receipt) =>
-        receipt.contextId === identity.contextId &&
-        receipt.leaseVersion === incarnation.version &&
-        receipt.replaySessionId === identity.runtimeContext?.replaySessionId,
-    );
+  return (receipt) =>
+    receipt.contextId === identity.contextId &&
+    receipt.leaseVersion === incarnation.version &&
+    receipt.replaySessionId === identity.runtimeContext?.replaySessionId;
+}
+
+export function receiptsForReplay(store: Pick<RdcExecutionReceipts, 'list'>, identity: RdcLeaseIdentity) {
+  return store.list(replayIncarnation(identity).sessionId).filter(onReplay(identity));
+}
+
+/** The signed shader replacements in effect on a replay when an RDC call began. */
+export interface RdcReplayState {
+  activeReplacements: Array<{ replacementId: string; experimentId: string }>;
+  /** Receipts on this session that did not verify, so the list above may be incomplete. */
+  unreadableReceipts?: number;
+}
+
+/**
+ * What the host knows about a replay's signed replacements at the start of a call, stamped onto every RDC output so a
+ * reader can tell which experiment phase a reading belongs to. An unverifiable receipt is counted, not trusted.
+ */
+export function replayStateAt(
+  store: Pick<RdcExecutionReceipts, 'listEach'>,
+  identity: RdcLeaseIdentity,
+): RdcReplayState {
+  const entries = store.listEach(replayIncarnation(identity).sessionId);
+  const receipts = entries.flatMap((entry) => ('error' in entry ? [] : [entry.receipt])).filter(onReplay(identity));
+  const unreadable = entries.filter((entry) => 'error' in entry).length;
+  return {
+    activeReplacements: outstandingInterventions(receipts).map((receipt) => ({
+      replacementId: receipt.evidence.replacementId,
+      experimentId: receipt.experimentId,
+    })),
+    ...(unreadable ? { unreadableReceipts: unreadable } : {}),
+  };
 }
 
 /** A signed change is outstanding until its own experiment reverts the same native replacement on this replay. */

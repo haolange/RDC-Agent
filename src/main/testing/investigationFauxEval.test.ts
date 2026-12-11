@@ -32,6 +32,11 @@ vi.mock('electron', () => ({
 }));
 const native = vi.hoisted(() => ({ executeCLI: vi.fn() }));
 vi.mock('../rdc/RdcCliInvokerService', () => ({ rdcCliInvokerService: native }));
+// The harness keeps its own session store; this replay has no signed experiment receipts.
+vi.mock('../rdc/RdcExecutionReceipts', async (original) => ({
+  ...(await original<typeof import('../rdc/RdcExecutionReceipts')>()),
+  rdcExecutionReceipts: { listEach: () => [] },
+}));
 
 /**
  * Faux-provider investigation eval (`node scripts/eval-investigation.mjs --faux`). One investigation turn runs through
