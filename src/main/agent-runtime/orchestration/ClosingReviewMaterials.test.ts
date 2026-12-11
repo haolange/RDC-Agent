@@ -17,6 +17,7 @@ import {
   readClosingAgreement,
   readClosingWorkIndex,
   stopStandardSection,
+  writesOnlyReports,
   type ClosingReviewSources,
   type ClosingReviewSubject,
 } from './ClosingReviewMaterials';
@@ -128,6 +129,7 @@ function scenario(withOriginal: boolean) {
     },
     userMessages: () => ['Which overlay was the marked region cropped from? Only read the attached archive.'],
     stopStandard: STOP_STANDARD,
+    reportProfiles: new Set(['reporter']),
     effectivePlan: {
       accessCeiling: 'read-only',
       toolAllowlist: ['artifact_read', 'subagent'],
@@ -314,6 +316,43 @@ describe('closing review materials', () => {
     expect(closingWorkKey(await readClosingWorkIndex(state.subject, 1, state.sources), 'partial')).not.toBe(
       afterPermission,
     );
+  });
+
+  it('keeps the work key when a report-only delegate writes the report, and changes it for any other delegate', async () => {
+    const state = scenario(true);
+    const delegation = (toolCallId: string, profile: string, timestamp: number): ToolResultMessage => ({
+      role: 'toolResult',
+      toolCallId,
+      toolName: 'subagent',
+      content: [{ type: 'text', text: `{"status":"complete","profile":"${profile}"}` }],
+      isError: false,
+      details: { subagentId: toolCallId, profile, status: 'complete' },
+      timestamp,
+    });
+    const accepted = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    state.messages.push(delegation('call-report', 'reporter', 1));
+    writeDraft(state.service, 'report', {
+      title: 'Final',
+      mission: 'debugger',
+      summary: 'x',
+      claimIds: [],
+      evidenceIds: [],
+      experimentIds: [],
+    });
+    const index = await readClosingWorkIndex(state.subject, 0, state.sources);
+    expect(closingWorkKey(index, 'partial')).toBe(accepted);
+    const citing = (hash: string) => ({
+      disposition: 'partial' as const,
+      evidenceRefs: [{ uri: 'session://report', hash }],
+    });
+    expect(closingWorkKey(index, citing('a'.repeat(64)))).toBe(closingWorkKey(index, citing('b'.repeat(64))));
+    state.messages.push(delegation('call-verify', 'verifier', 2));
+    expect(closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial')).not.toBe(accepted);
+    expect(writesOnlyReports({ accessCeiling: 'read-only', investigationWrites: ['report', 'visual_report'] })).toBe(
+      true,
+    );
+    expect(writesOnlyReports({ accessCeiling: 'read-only', investigationWrites: ['knowledge_proposal'] })).toBe(false);
+    expect(writesOnlyReports({ accessCeiling: 'full', investigationWrites: ['report'] })).toBe(false);
   });
 
   it('names what the budget left out and fails rather than pass when the mandatory part cannot fit', async () => {

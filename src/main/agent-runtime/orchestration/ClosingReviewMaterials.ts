@@ -22,6 +22,7 @@ import type { ClosingReviewDetails } from '@shared/types/closingReview';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskCompletionResult, TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
 import type { CompletionGap } from './TurnCompletionChecklist';
+import type { AgentManifestDefinition } from '@shared/types/agentManifest';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { PreparedAgentRuntime } from './orchestratorTypes';
 
@@ -64,11 +65,33 @@ const FAILED_RESULT_CHARS = 400;
 const isEvidential = (toolName: string) =>
   !NON_EVIDENTIAL_TOOLS.has(toolName) && !NON_EVIDENTIAL_PREFIXES.some((prefix) => toolName.startsWith(prefix));
 
-function summarizeEvidentialResults(results: readonly ToolResultMessage[]): string[] {
+const REPORT_KINDS: ReadonlySet<string> = new Set(['report', 'visual_report']);
+
+/**
+ * A profile that can only read and write reports: delegating it rewords the result and adds no work, so a rewritten
+ * report keeps the earlier verdict instead of spending another closing review.
+ */
+export function writesOnlyReports(profile: Pick<AgentManifestDefinition, 'accessCeiling' | 'investigationWrites'>) {
+  const writes = profile.investigationWrites ?? [];
+  return profile.accessCeiling === 'read-only' && writes.length > 0 && writes.every((kind) => REPORT_KINDS.has(kind));
+}
+
+function delegatedProfile(result: ToolResultMessage): unknown {
+  return result.toolName === 'subagent' && typeof result.details === 'object' && result.details !== null
+    ? (result.details as { profile?: unknown }).profile
+    : undefined;
+}
+
+function summarizeEvidentialResults(
+  results: readonly ToolResultMessage[],
+  reportProfiles: ReadonlySet<string>,
+): string[] {
   const readExistingDigests = new Set<string>();
   const liveDigests: string[] = [];
   for (const result of results) {
     if (!isEvidential(result.toolName)) continue;
+    const profile = delegatedProfile(result);
+    if (typeof profile === 'string' && reportProfiles.has(profile)) continue;
     const digest = stableDigest([result.toolName, result.isError, semanticToolResultDigest(result)]);
     if (READ_EXISTING_TOOLS.has(result.toolName)) readExistingDigests.add(digest);
     else liveDigests.push(digest);
@@ -86,6 +109,8 @@ export interface ClosingReviewSubject {
   previewCompletedGaps?: (declaration: TurnCompletionDeclaration) => Promise<readonly CompletionGap[]>;
   /** The investigation's stop standard as the investigator reads it; null when the plan binds no investigation method. */
   stopStandard: string | null;
+  /** Delegate profiles that only compose reports (`writesOnlyReports`); their runs are not new work. */
+  reportProfiles: ReadonlySet<string>;
   effectivePlan: Pick<
     PreparedAgentRuntime['effectivePlan'],
     'accessCeiling' | 'toolAllowlist' | 'skillIntersection' | 'profileDelegates'
@@ -225,7 +250,7 @@ export async function readClosingWorkIndex(
       .sort(),
     // Read-existing tools deduplicate by semantic digest (re-reading identical state is not new work);
     // live probes and mutating tools keep every invocation so a redone measurement invalidates cache.
-    evidentialResults: summarizeEvidentialResults(results),
+    evidentialResults: summarizeEvidentialResults(results, subject.reportProfiles),
     failedThisTurn: results
       .filter((result) => result.isError && result.toolName !== 'turn_complete')
       .slice(-FAILED_RESULTS_SENT)
@@ -243,14 +268,14 @@ export async function readClosingWorkIndex(
  * The key a verdict is reused under. It holds the declared disposition and every fact that can change whether
  * stopping is right: record versions (except reports and records outside the graph, whose wording and layout change
  * nothing),
- * signed native receipts, every evidential result of this turn, Task and execution states, permission, capture and
- * host-verified conditions.
- * The declaration's wording is not part of it, and neither is the tool-call count: `turn_complete` does not move that
+ * signed native receipts, every evidential result of this turn (except delegations that only compose reports),
+ * Task and execution states, permission, capture and host-verified conditions.
+ * The declaration's wording is not part of it, nor the report it cites (a rewritten report is not new work), nor the
+ * tool-call count: `turn_complete` does not move that
  * count, any unrelated call would, and background settlement or a permission change would not.
  */
 export type ClosingWorkTarget =
-  | TurnCompletionDeclaration['disposition']
-  | Pick<TurnCompletionDeclaration, 'disposition' | 'userOverride' | 'result' | 'evidenceRefs'>;
+  TurnCompletionDeclaration['disposition'] | Pick<TurnCompletionDeclaration, 'disposition' | 'userOverride' | 'result'>;
 
 export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarget): string {
   const declaration = typeof target === 'string' ? null : target;
@@ -278,7 +303,6 @@ export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarge
         }
       : null,
     unresolvedBlockers: (declaration?.result?.unresolved ?? []).map((item) => item.blocker).sort(),
-    reportRefs: (declaration?.evidenceRefs ?? []).map((ref) => `${ref.uri}#${bareInvestigationHash(ref.hash)}`).sort(),
   });
 }
 

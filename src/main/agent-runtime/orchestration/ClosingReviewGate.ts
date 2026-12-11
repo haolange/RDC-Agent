@@ -242,7 +242,6 @@ function workTargetOf(declaration: TurnCompletionDeclaration): ClosingWorkTarget
   return {
     disposition: declaration.disposition,
     userOverride: declaration.userOverride,
-    evidenceRefs: declaration.evidenceRefs,
     result: declaration.result,
   };
 }
