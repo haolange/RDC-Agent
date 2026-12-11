@@ -49,7 +49,7 @@ Work Process 必须展示真实 `Requested approval` / `Approved` / `Denied` / `
 
 Temporary 外部路径许可仅绑定当前 `ToolExecutionContext.temporaryAllowedPathRoots`。
 
-当前 session 的 `{sessionPath}/attachments` 作为 scoped readable root 注入 `AgentPermissionPolicy.sessionAttachmentsRoot`。仅声明读效果且不写的工具（`read_file` / `read_image` / `glob` / `grep`）自动可读；写工具、`code_interpreter` 与跨 session 附件目录不继承。依据是用户亲手附加 = 显式意图；`.rdc`、可执行文件与 SVG 不得进入该目录。
+当前 session 的 `{sessionPath}/attachments` 与 `{sessionPath}/session-artifacts` 作为 scoped readable root 注入 `AgentPermissionPolicy.sessionReadRoots`（`ToolExecutorFactory.sessionReadRootsFor`）。仅声明读效果且不写的工具（`read_file` / `read_image` / `glob` / `grep`）自动可读；写工具、`code_interpreter` 与跨 session 目录不继承。依据：附件是用户亲手附加的显式意图，产物是本会话自己写下的成果；`.rdc`、可执行文件与 SVG 不得进入附件目录。委派子执行只得到附件根，读所属会话的产物仍只经冻结授权。
 
 `read_file` 的显式 `mode: audit` 沿用该工具的冻结可用性与读取权限；`path` 和 `compareWith.path` 分别提取并审批，第一路径在工程内不自动授权第二路径。执行层对两者分别 realpath/根边界校验，且校验各自预期hash；不由模型脚本直接读磁盘，不增加新工具身份或向受限reviewer授予 `read_file`。审计只返回有界字节信息和整文件比较结果，不授予编辑前置读取资格。capture拒绝、8MiB输入上限和取消合同见 runtime-kernel。
 
@@ -70,7 +70,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 | `shellCommand` | 该参数的命令文本先过灾难硬拒绝与文件工具绕行检查（任何模式都先于权限求值），再按自定义拒绝/允许前缀、风险分析、工作区外路径与例行命令集分级；内置只有 `shell` 声明 |
 | `hostCode` | 任意宿主代码。`code_interpreter` 声明 Python 代码参数，进入模型审核时只发送实际代码及相关宿主上下文 |
 | `capture.nativeOperation` | 原生 RDC 操作（`shell.rdc`）交给注册的 RDC 操作策略判定，再取 policy 审批下限 |
-| `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
+| `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。准入与工具 schema 用同一谓词 `ownsReplayLifecycle`（General 且 `full`）：不拥有回放的回合，`rdc_probe` 的 schema、说明与输入校验里没有这三个动作。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
 | `knowledgeRoots: 'read-access'` | 冻结的 Knowledge 读根并入本次调用的免审批读根 |
 
 原生回放的准入由宿主按实际操作合同计算。原生审批、审计和策略下限使用冻结目录内的 `rd.*` 操作名。目录搜索、查看和列举使用与执行结果一致的 `rdc_tool.tools.search`、`rdc_tool.tools.describe`、`rdc_tool.tools.list`。这些调用同时适用 `shell` 的通用策略约束。工具访问分类（`src/shared/constants/toolAccess.ts`）仍按配置声明的工具名。

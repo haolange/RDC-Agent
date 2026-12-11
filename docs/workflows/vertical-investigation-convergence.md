@@ -467,6 +467,15 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | 压缩保留来源与复核裁决 | 待用户确认（宿主代发的提示与截断续写带 `hostOrigin`，模型侧加宿主前缀、摘要转录标为 `host:*`，压缩后置顶用户本人的最新消息；Checkpoint 前最后一次仍欠工作的收尾复核由宿主直接写入派生上下文；摘要转录就地写出图片引用，`media` 按 canonical `#N` 编号；`artifact_read journalMessage` 按 `#N` 读回原始消息；单测通过） | 待执行（压缩阈值调到 50% 跑一次含收尾复核拒绝的长调查） |
 | Analyst 按模型槽合并 | 待用户确认（Pipeline Analyst 与 Resource Analyst 合并为 Structure Analyst，预载 pass-graph-analysis、resource-versioning、cross-capture-alignment；Shader Analyst 与 Pixel Analyst 保留独立 Profile 与模型配置；旧 id 进保留名单 fail-fast，Settings → Agents 里两者旧的模型指定不再生效，需给 Structure Analyst 重选） | 待执行（结构类问题由 General 委派 Structure Analyst 跑通一次） |
 
+收尾尺度收敛按四项跟踪。WhiteHair 第二轮（`1144ddf2d`）结论正确，时间多花在不改变结论的质疑、退回与内务上。四项共用一把尺子：缺口查清后会推翻或改写某句已写结论、或改变用户下一步，才能挡路；不确定性用降低验证等级表达。证据标准不变（五份回执、A-B-A、独立核验）。云端完成代码、单测与门禁；本机按全 GPT、全 Claude 与混合配置各复测一轮。
+
+| 项 | 云端 | 本机 |
+|---|---|---|
+| C1 质疑记录 | 待用户确认（open Challenge 必带 `impact`（推翻什么、下一步怎么变），`wont_fix` 必带 `resolutionNote`，旧记录按 `INVESTIGATION_SCHEMA_INVALID` 拒读；复审可把已获授的开放 Challenge 以同一 challengeId 写成 resolved；证据闭包带上指向所审对象的开放 Challenge；收尾材料只取申报所引记录相关的 Challenge；单测通过） | 待执行 |
+| C2 收尾复核 | 待用户确认（investigate 退回必带 `decides`，写明哪种结果改变哪句结论或下一步；计划外的检查同用这把尺子；`not_required`、已写明的限制与只提高把握的检查不是退回理由；单测通过） | 待执行 |
+| C3 方法文本 | 待用户确认（Verifier 只为过尺的缺口写 Challenge；实验成立后主张交 Verifier、机制交 analyst 同轮进行；报告与终答同序：结论、怎么验证、去哪改、只写会改变下一步的限制，不写记录 ID 与内部状态词；逐文件字节不增） | 待执行 |
+| C4 交接摩擦 | 待用户确认（已完成的 Task 提示改为新建 Task 以 blockedBy 关联；不拥有回放的回合 `rdc_probe` 不含切换、回入口与恢复；General 读本会话产物不弹审批，委派子执行仍经授权；`replacementRef` 是模型填写的文本，不跟随，复测记录实际取值） | 待执行 |
+
 ### 10.2 一次请求怎样组装
 
 按 provider 建立缓存前缀的顺序（tools → instructions → input）列出各部分，以及它们在同一回合的相邻请求之间会不会变。分析基于本轮起点 `9abb7c3`，位置用当前代码的符号名标注。
