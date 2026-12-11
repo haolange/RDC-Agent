@@ -27,7 +27,7 @@ import {
   upsertWorkBlock,
 } from '../agent-runtime/workTrace/ConversationWorkTrace';
 import { delegationTraceStore } from '../agent-runtime/workTrace/DelegationTraceStore';
-import { normalizeTaskSnapshotItems } from '../agent-runtime/workTrace/ConversationTaskSnapshot';
+import { normalizeTaskSnapshotItems, upsertTaskSnapshot } from '../agent-runtime/workTrace/ConversationTaskSnapshot';
 import { mergeThinkingPayload } from '../agent-runtime/workTrace/ConversationThinkingArtifacts';
 import { isActiveRun, isLoopTool, summarizeRuntimePayload } from './ConversationRoutePreflight';
 import {
@@ -717,26 +717,13 @@ function onToolCompleted(turn: AgentEventTurn, event: AgentEventOf<'tool.complet
 /** Task snapshots for the Tasks history card. */
 function onTaskChanged(turn: AgentEventTurn, event: AgentEventOf<'task.created' | 'task.updated'>): void {
   const { commitAssistantMessage, currentLoopId, turnStreamState } = turn;
-  const items = normalizeTaskSnapshotItems(event.payload);
-  const completed = items.filter((item) => item.status === 'completed').length;
-  const snapshotId = `task-snapshot-${event.id}`;
   commitAssistantMessage('message_patched', {
-    workTrace: upsertWorkBlock(turnStreamState.assistantMessage.workTrace, snapshotId, {
-      kind: 'task_snapshot',
-      parentLoopId: currentLoopId(),
-      title: event.type === 'task.created' ? 'Tasks added' : 'Tasks updated',
-      stage: 'task',
-      status: 'complete',
-      taskSnapshot: {
-        change: event.type === 'task.created' ? 'created' : 'updated',
-        completed,
-        total: items.length,
-        items,
-      },
-      summary: `${completed} of ${items.length} completed`,
-      startedAt: event.timestamp,
-      completedAt: event.timestamp,
-    }),
+    workTrace: upsertTaskSnapshot(
+      turnStreamState.assistantMessage.workTrace,
+      event,
+      normalizeTaskSnapshotItems(event.payload),
+      currentLoopId(),
+    ),
   });
 }
 

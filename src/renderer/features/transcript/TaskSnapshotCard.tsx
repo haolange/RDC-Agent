@@ -3,7 +3,6 @@ import { TASK_INTERRUPTED_REASONS, TASK_STATUS_REASONS } from '@shared/constants
 import { useI18n } from '../../i18n';
 import { TaskStatusMarker } from '../../ui/TaskStatusMarker';
 import { Icon } from '../../ui/Icon';
-import { Chevron } from '../../ui/Chevron';
 import { WorkCardHeader } from './WorkCardHeader';
 import { WorkRowTitle } from './WorkRowTitle';
 import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
@@ -71,24 +70,19 @@ export const TaskSnapshotCard: React.FC<{
                         : t(`chat.workProcessTaskStatus.${item.displayState ?? item.status}`)
                     }
                   />
-                  {item.statusReason || item.waitingOn?.length ? (
-                    <details className="work-process-task-snapshot-copy" data-locate>
-                      <summary className="work-process-task-snapshot-title">
-                        <WorkRowTitle text={item.title} wrap />
-                        <Chevron size={12} className="work-process-row-caret" />
-                      </summary>
-                      {item.statusReason ? (
-                        <p className="work-process-task-snapshot-reason">{reasonText(item.statusReason)}</p>
-                      ) : null}
-                      {item.waitingOn?.map((wait) => (
-                        <p className="work-process-task-snapshot-reason" key={wait.taskId}>
-                          {t(`chat.taskDependency.${wait.reason}`, { title: wait.title ?? t('chat.taskUntitled') })}
-                        </p>
-                      ))}
-                    </details>
-                  ) : (
-                    <span className="work-process-task-snapshot-title">{item.title}</span>
-                  )}
+                  <div className="work-process-task-snapshot-copy">
+                    <span className="work-process-task-snapshot-title">
+                      <WorkRowTitle text={item.title} wrap />
+                    </span>
+                    {item.statusReason ? (
+                      <p className="work-process-task-snapshot-reason">{reasonText(item.statusReason)}</p>
+                    ) : null}
+                    {item.waitingOn?.map((wait) => (
+                      <p className="work-process-task-snapshot-wait" key={wait.taskId}>
+                        {t(`chat.taskDependency.${wait.reason}`, { title: wait.title ?? t('chat.taskUntitled') })}
+                      </p>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>

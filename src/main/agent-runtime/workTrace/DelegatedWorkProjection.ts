@@ -16,7 +16,7 @@ import {
   upsertRuntimeToolCall,
   upsertWorkBlock,
 } from './ConversationWorkTrace';
-import { normalizeTaskSnapshotItems } from './ConversationTaskSnapshot';
+import { normalizeTaskSnapshotItems, upsertTaskSnapshot } from './ConversationTaskSnapshot';
 import type { AgentEvent } from '@shared/types/agentRuntime';
 import type { ConversationWorkTrace } from '@shared/types/conversation';
 import type { ProviderOutputRef, ThinkingArtifact } from '@shared/types/reasoning';
@@ -228,23 +228,7 @@ export function projectDelegatedEvent(state: DelegatedProjectionState, event: Tr
         title: safeText(item.title),
         statusReason: item.statusReason ? safeText(item.statusReason) : undefined,
       }));
-      const completed = items.filter((item) => item.status === 'completed').length;
-      trace = upsertWorkBlock(trace, `task-snapshot-${event.id}`, {
-        kind: 'task_snapshot',
-        parentLoopId: loopId(),
-        title: event.type === 'task.created' ? 'Tasks added' : 'Tasks updated',
-        stage: 'task',
-        status: 'complete',
-        taskSnapshot: {
-          change: event.type === 'task.created' ? 'created' : 'updated',
-          completed,
-          total: items.length,
-          items,
-        },
-        summary: `${completed} of ${items.length} completed`,
-        startedAt: event.timestamp,
-        completedAt: event.timestamp,
-      });
+      trace = upsertTaskSnapshot(trace, event, items, loopId());
       break;
     }
     case 'assistant.completed': {
