@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewEvidenceClosure } from './reviewEvidenceClosure';
+import { REVIEW_CLOSURE_MAX_ADDED_REFS, reviewEvidenceClosure } from './reviewEvidenceClosure';
 import type { InvestigationArtifactService } from './InvestigationArtifactService';
 
 const uri = (name: string) => `session://investigation/${name}.json`;
@@ -174,5 +174,74 @@ describe('review evidence closure', () => {
     expect(closure.omitted).toEqual([
       { uri: 'session://tool-outputs/image-source.png', reason: 'outside-parent-grant' },
     ]);
+  });
+
+  it("grants an experiment's whole material set beyond the limit, raw phase readings included", () => {
+    const phase = (name: string, worldStateId: string) => ({
+      name,
+      kind: 'evidence',
+      record: {
+        evidenceId: name,
+        worldStateId,
+        claimIds: [],
+        artifactRefs: [{ uri: `session://tool-outputs/${name}-read.json`, expectedHash: 'p' }],
+      },
+    });
+    // Enough unrelated evidence on the claim's world state to spend the whole budget first.
+    const filler = Array.from({ length: REVIEW_CLOSURE_MAX_ADDED_REFS + 5 }, (_, index) => ({
+      name: `filler-${index}`,
+      kind: 'evidence',
+      record: { evidenceId: `filler-${index}`, worldStateId: 'ws-claim', claimIds: [], artifactRefs: [] },
+    }));
+    const experiment = {
+      name: 'exp-phase',
+      kind: 'experiment',
+      record: {
+        experimentId: 'exp-phase',
+        hypothesisClaimId: 'none',
+        baselineWorldStateId: 'ws-base',
+        variantWorldStateId: 'ws-variant',
+        restoredWorldStateId: 'ws-back',
+        executionEvidence: { variant: { uri: 'session://tool-outputs/r-phase.json', expectedHash: 'r' } },
+        rollback: { verifyEvidenceIds: [] },
+      },
+    };
+    const graph = [
+      ...filler,
+      {
+        name: 'causal',
+        kind: 'claim',
+        record: claim('causal', { worldStateId: 'ws-claim', experimentId: 'exp-phase' }),
+      },
+      experiment,
+      phase('ev-base', 'ws-base'),
+      phase('ev-variant', 'ws-variant'),
+      phase('ev-back', 'ws-back'),
+    ];
+    const closure = reviewEvidenceClosure(service(graph), 'owner', [uri('causal')], undefined, (candidate) =>
+      candidate === 'session://tool-outputs/r-phase.json' ? ['session://tool-outputs/variant.png'] : [],
+    );
+    for (const required of [
+      uri('exp-phase'),
+      uri('ev-base'),
+      uri('ev-variant'),
+      uri('ev-back'),
+      'session://tool-outputs/ev-variant-read.json',
+      'session://tool-outputs/r-phase.json',
+      'session://tool-outputs/variant.png',
+    ])
+      expect(closure.refs).toContain(required);
+    expect(closure.omitted.some((item) => item.reason === 'limit')).toBe(true);
+    expect(closure.missing).toEqual([]);
+  });
+
+  it('names experiment material a nested parent cannot grant', () => {
+    const closure = reviewEvidenceClosure(
+      service(records),
+      'owner',
+      [uri('claim-cause')],
+      (ref) => ref !== 'session://tool-outputs/r-variant.json',
+    );
+    expect(closure.missing).toEqual(['session://tool-outputs/r-variant.json']);
   });
 });

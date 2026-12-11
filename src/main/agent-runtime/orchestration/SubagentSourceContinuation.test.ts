@@ -47,6 +47,7 @@ import {
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
+import { REVIEW_CLOSURE_MAX_ADDED_REFS } from '../../investigation/reviewEvidenceClosure';
 import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
 import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
 import { createBackgroundSubagentService } from './BackgroundSubagentService';
@@ -524,6 +525,69 @@ it('grants every delegation the evidence its granted records depend on', async (
     expect(sendProfileMessage.mock.calls[0]![1]).toContain(
       'Runtime evidence closure: 2 dependent record or raw artifact reference(s) were added',
     );
+  } finally {
+    readAll.mockRestore();
+    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
+    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('tells the parent which dependencies the grant left out', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-omitted-'));
+  const originalUserData = process.env.RDC_AGENT_USER_DATA;
+  process.env.RDC_AGENT_USER_DATA = root;
+  const readAll = vi.spyOn(investigationArtifactService, 'readGraphRecords');
+  try {
+    const projectRoot = path.join(root, 'project');
+    fs.mkdirSync(projectRoot);
+    const project = await projectWorkspaceStore.createProject(projectRoot);
+    const sessionId = sessionRecordStore.createSession(project.projectId).sessionId;
+    const claim = sessionArtifactResolver.write(
+      sessionId,
+      'session://investigation/claim-wide.json',
+      '{"claimId":"wide"}',
+    );
+    const related = Array.from({ length: REVIEW_CLOSURE_MAX_ADDED_REFS + 1 }, (_, index) =>
+      sessionArtifactResolver.write(sessionId, `session://investigation/ev-${index}.json`, `{"evidenceId":"${index}"}`),
+    );
+    readAll.mockReturnValue([
+      {
+        contentUri: claim.uri,
+        contentHash: claim.hash,
+        manifest: { kind: 'claim', status: 'ready' },
+        record: { claimId: 'wide', worldStateId: 'ws-none', experimentId: null, compactProvenance: null },
+      },
+      ...related.map((written, index) => ({
+        contentUri: written.uri,
+        contentHash: written.hash,
+        manifest: { kind: 'evidence', status: 'ready' },
+        record: { evidenceId: `ev-${index}`, worldStateId: 'ws-none', claimIds: ['wide'], artifactRefs: [] },
+      })),
+    ] as never);
+    const runner = wireSubagentRunner({
+      sendProfileMessage: vi.fn(async () => 'reviewed'),
+      systemPromptForAgent: () => 'Review',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const result = await runner.createSubagentTools('general', sessionId)[0]!.execute('review-omitted', {
+      goal: 'Review findings',
+      task: 'Review',
+      scope: 'fixture',
+      acceptedFacts: [],
+      hypotheses: [],
+      challengeRefs: [],
+      negativePaths: [],
+      inputArtifactRefs: [claim.uri],
+      requiredSkillIds: [],
+      stopConditions: [],
+      outputRequirements: 'Review',
+      budget: {},
+      profile: 'general',
+      mode: 'wait',
+    } as never);
+    const projected = JSON.parse((result.content[0] as { text: string }).text) as { notGranted?: string[] };
+    expect(projected.notGranted).toEqual([`${related.at(-1)!.uri} (limit)`]);
   } finally {
     readAll.mockRestore();
     if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;

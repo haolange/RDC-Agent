@@ -84,15 +84,9 @@ export function normalizeSubagentResult(
         resultRef,
         resultHash,
       };
-    if (text.startsWith('DELEGATION_PREPARATION_CONFLICT:'))
-      return {
-        disposition: 'blocked',
-        summary: text,
-        outputs: {},
-        error: 'DELEGATION_PREPARATION_CONFLICT',
-        resultRef,
-        resultHash,
-      };
+    for (const code of ['DELEGATION_PREPARATION_CONFLICT', 'DELEGATION_MATERIALS_MISSING'] as const)
+      if (text.startsWith(`${code}:`))
+        return { disposition: 'blocked', summary: text, outputs: {}, error: code, resultRef, resultHash };
     return {
       disposition: 'blocked',
       summary: 'Subagent execution failed; inspect the durable result artifact.',

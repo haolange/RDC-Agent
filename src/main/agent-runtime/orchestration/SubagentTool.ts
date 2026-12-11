@@ -7,6 +7,7 @@ import {
   TaskRegistry,
   createSessionTaskStore,
   registerTaskExecutionCancellationOwner,
+  type TaskCompletionResult,
   type TaskExecutionRecord,
   getDelegatedTaskScope,
 } from '../tasks';
@@ -38,6 +39,12 @@ export interface SubagentToolHost {
   readonly activeTurns: ActiveTurnLookup;
   runSubagent: SubagentRunner['runSubagent'];
   startBackground?: (input: BackgroundSubagentStart) => Promise<TaskExecutionRecord>;
+}
+
+/** The parent's view of a delegated run: the projected result, plus any material the grant left out. */
+function subagentResultText(envelope: TaskCompletionResult, result: { notGranted?: string[] }): string {
+  const notGranted = result.notGranted ?? [];
+  return JSON.stringify({ ...projectSubagentResult(envelope), ...(notGranted.length ? { notGranted } : {}) });
 }
 
 /** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
@@ -305,7 +312,7 @@ export function createSubagentTools(
         sourceSignal.removeEventListener('abort', forwardAbort);
       }
       return {
-        content: [{ type: 'text', text: JSON.stringify(projectSubagentResult(envelope)) }],
+        content: [{ type: 'text', text: subagentResultText(envelope, result) }],
         isError: result.status !== 'complete',
         details: {
           subagentId: result.subagentId,
