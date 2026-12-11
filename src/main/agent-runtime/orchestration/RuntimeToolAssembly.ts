@@ -7,11 +7,6 @@ import { ownsReplayLifecycle, type AgentAccessCeiling } from '@shared/types/agen
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
 import { INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 import { isSubagentScopeId } from '@shared/utils/executionScope';
-import {
-  COMPLETION_REQUIREMENTS_JSON_SCHEMA,
-  ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
-  TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
-} from '../tasks/taskExecutionSchemas';
 import { toolToDefinition } from '../agent/AgentTool';
 import { toolValidator } from '../core/ToolValidator';
 import { createToolSearchTool, getPrimitiveTools } from '../tools';
@@ -103,8 +98,6 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       title?: string;
       summary?: string[];
       content?: string;
-      requiredTaskIds?: string[];
-      taskRevisions?: unknown[];
       captureScope?: unknown;
       verificationTarget?: unknown;
       deliverables?: unknown;
@@ -116,7 +109,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       name: 'plan_artifact',
       label: 'Submit Plan for Review',
       description:
-        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle current direct Tasks with their actual results first; approval ends the planning turn. Keep post-approval work pending rather than starting it during planning. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action to proceed.',
+        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle any direct Task this turn started with its actual result first; approval ends the planning turn. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action, and the executing Agent creates the Tasks the plan needs.',
       parameters: {
         type: 'object',
         required: ['title', 'summary', 'content'],
@@ -130,13 +123,6 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             description: 'One to four concise summary lines. Do not put the full plan here.',
           },
           content: { type: 'string', description: 'Markdown plan body. Use ## headings for sections.' },
-          requiredTaskIds: {
-            type: 'array',
-            maxItems: 128,
-            items: { type: 'string', minLength: 1 },
-            description:
-              'Existing owning-session Tasks required by this plan; canonical owner planner only, not delegated Capsules. If this planning turn created unfinished Tasks, explicitly supply the required IDs or [] when none are required. Main freezes goals, output keys, dependencies and executionRequirements into the reviewed hash. Bind mandatory direct, isolated-analysis and independent-review work. Later in-scope detail Tasks remain possible; do not place task contracts in Markdown or metadata.',
-          },
           captureScope: {
             type: 'object',
             additionalProperties: false,
@@ -181,26 +167,6 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
                   maxLength: 600,
                   description: 'What the output answers, in plain words for the user reviewing the plan.',
                 },
-              },
-            },
-          },
-          taskRevisions: {
-            type: 'array',
-            maxItems: 128,
-            description:
-              'Explicit proposed changes to existing required Tasks, installed only after user approval. Preserve history, consumed budgets and deadlines; stop/join active work first. Completed Tasks cannot reopen.',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              required: ['taskId', 'expectedRevision'],
-              properties: {
-                taskId: { type: 'string' },
-                expectedRevision: { type: 'integer', minimum: 1 },
-                subject: { type: 'string', minLength: 1 },
-                description: { type: 'string' },
-                completionRequirements: COMPLETION_REQUIREMENTS_JSON_SCHEMA,
-                executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
-                estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
               },
             },
           },

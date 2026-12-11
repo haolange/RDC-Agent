@@ -14,7 +14,7 @@ user-invocable: true
 access-ceiling: read-only
 completion-contract: investigation-report
 enabled: true
-tools: [read, search, askUser, task, planArtifact, memory, runtimeContext, subagent, tool_search, skill, investigation]
+tools: [read, search, askUser, turn_complete, planArtifact, memory, runtimeContext, subagent, tool_search, skill, investigation]
 skills:
   - investigation-planning
   - debugger-coordinator

@@ -15,8 +15,7 @@ audience:
 
 1. 读 `runtime_context` 与用户附件；已打开 capture 时，提交计划前合并委派 executor 做首批只读观察（`mode: wait`，`domainExtensions.rdc.requiresLease: true`）。
 2. 有歧义才用 `ask_user` 逐步询问区域、预期、参考、范围或完成条件。接受不知道、跳过和自由回答。
-3. 把用户明确的限制按原话写进计划和相关 Task，分清用户回答、观察和推测。
-4. 计划修订会影响已有 Task 时，先取消并 join 旧执行，再修订和重新委派。
+3. 把用户明确的限制按原话写进计划，分清用户回答、观察和推测。
 
 ## 查历史知识
 
@@ -40,13 +39,12 @@ audience:
 
 结构化字段：
 
-- 本回合建了未完成的 Task：填 `requiredTaskIds`，确无填 `[]`。
-- 每个可验证交付物对应一个 `completionRequirements` 键，由调查记录支撑的用 `kind=evidence`。
-- 必需 Task 写 `mode=subagent`，`profileId` 与 `requiredSkillIds` 按 $investigation-roles 填；有竞争解释时先结算前置定位，再把区分检查建为必需 Task；拟接受的主张另建独立审查 Task。需切 capture、重建或恢复入口时，按 `runtime_context.capturePlanning` 填 `captureScope`。
-- 用户要视觉报告时 `plan_artifact.deliverables` 填 `visual_report`。
-- 实验写明预测、对照与恢复；目标与变体由 General 选定。已批准 Task 经 `plan_artifact.taskRevisions` 修订。放宽用户限制须有用户的新指示。
+- 每个可验证交付写成 `requiredOutputs` 的一项：`key` 互不相同，`description` 用用户读得懂的话写交付什么，由调查记录支撑的用 `kind=evidence`。批准后这些交付连同独立核验一起冻结进计划合同，General 据此建 Task；计划本身不建 Task。
+- 「打算怎么查」写首批检查、依赖、每一步交给哪个 Agent（按 $investigation-roles）和哪些主张要独立核验。有竞争解释时，先排前置定位，再排区分检查。
+- 需切 capture、重建或恢复入口时，按 `runtime_context.capturePlanning` 填 `captureScope`。用户要视觉报告时 `plan_artifact.deliverables` 填 `visual_report`。
+- 实验写明预测、对照与恢复；目标与变体由 General 选定。放宽用户限制须有用户的新指示。
 
-额度权威在 Harness。请求上限见 `runtime:execution-limits`，消费与余量读 `task_get.budgetSnapshot`／`requestUsage`。估算填 `estimatedToolCalls`，不自编阶段配额。
+额度权威在 Harness。请求上限见 `runtime:execution-limits`；计划按这个上限安排检查的规模，不自编阶段配额。
 
 ## 提交
 

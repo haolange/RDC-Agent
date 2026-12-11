@@ -1344,28 +1344,23 @@ describe('RuntimeToolAssembly', () => {
     });
   });
 
-  it('validates plan Task obligations through the actual strict tool schema', () => {
-    const tool = createAssembly().createPlanArtifactTool('sess-1');
+  it('validates what an investigation plan owes through the actual strict tool schema', () => {
+    const tool = toolToDefinition(createAssembly().createPlanArtifactTool('sess-1'));
     const input = {
       title: 'Plan',
       summary: ['Work'],
       content: '## Work\nRead material.',
-      requiredTaskIds: ['analysis'],
-      taskRevisions: [
-        {
-          taskId: 'analysis',
-          expectedRevision: 1,
-          executionRequirements: { mode: 'subagent', requiredSkillIds: ['shader-ir-analysis'] },
-        },
+      requiredOutputs: [
+        { key: 'root_cause', kind: 'evidence', description: 'Which pass first writes the wrong value.' },
       ],
     };
-    expect(toolValidator.validate(toolToDefinition(tool), input)).toEqual(input);
-    expect(() =>
-      toolValidator.validate(toolToDefinition(tool), {
-        ...input,
-        taskRevisions: [{ taskId: 'analysis', expectedRevision: 0 }],
-      }),
-    ).toThrow();
+    expect(toolValidator.validate(tool, input)).toEqual(input);
+    for (const output of [
+      { key: 'root_cause', kind: 'verdict', description: 'Which pass.' },
+      { key: 'root_cause', kind: 'text' },
+    ]) {
+      expect(() => toolValidator.validate(tool, { ...input, requiredOutputs: [output] })).toThrow();
+    }
   });
 
   it('accepts a live investigation plan without a grant and rejects retired submission fields', () => {
@@ -1377,7 +1372,12 @@ describe('RuntimeToolAssembly', () => {
       captureScope: { inputIds: ['frame'], deviceId: 'device', comparisonGoal: 'Trace the symptom.' },
     };
     expect(toolValidator.validate(tool, plan)).toEqual(plan);
-    for (const extra of [{ authorizations: [] }, { observationOnlyReason: 'Read only.' }]) {
+    for (const extra of [
+      { authorizations: [] },
+      { observationOnlyReason: 'Read only.' },
+      { requiredTaskIds: ['analysis'] },
+      { taskRevisions: [{ taskId: 'analysis', expectedRevision: 1 }] },
+    ]) {
       expect(() => toolValidator.validate(tool, { ...plan, ...extra })).toThrow();
     }
   });

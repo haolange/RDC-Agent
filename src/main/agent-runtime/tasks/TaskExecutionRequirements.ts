@@ -1,13 +1,6 @@
-import { createHash } from 'node:crypto';
-import { z } from 'zod';
 import { TaskExecutionPreparationSchema, type TaskExecutionPreparation } from '@shared/types/taskExecution';
 import { AppError } from '@shared/errors/appError';
-import {
-  CompletionRequirementsSchema,
-  EstimatedToolCallsSchema,
-  TaskExecutionRequirementsSchema,
-} from '../../sessions/run/planTaskRequirements';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
+import { TaskExecutionRequirementsSchema } from '@shared/types/taskExecution';
 import type { TaskIndependentSource } from './taskExecutionSchemas';
 import type { StartTaskExecutionOptions, TaskCompletionResult, TaskExecutionRecord, TaskRecord } from './TaskContracts';
 import type { TaskStore } from './TaskStore';
@@ -15,21 +8,6 @@ import type { TaskStore } from './TaskStore';
 const denied = (message: string): never => {
   throw new AppError('TASK_EXECUTION_REQUIREMENTS', message);
 };
-
-export function assertApprovedTaskRequirement(task: TaskRecord, approved: readonly PlanTaskRequirement[]): void {
-  const snapshot = approved.find((item) => item.taskId === task.id);
-  if (!snapshot) return;
-  if (
-    task.subject !== snapshot.subject ||
-    task.description !== snapshot.description ||
-    JSON.stringify(task.completionRequirements) !== JSON.stringify(snapshot.completionRequirements) ||
-    JSON.stringify(task.executionRequirements) !== JSON.stringify(snapshot.executionRequirements) ||
-    task.estimatedToolCalls !== snapshot.estimatedToolCalls ||
-    snapshot.blockedBy.some((id) => !task.blockedBy.includes(id))
-  ) {
-    denied('Task differs from its approved plan obligation; revise and approve the plan before changing it.');
-  }
-}
 
 export async function assertTaskExecutionStart(
   task: TaskRecord,
@@ -269,82 +247,3 @@ export async function canContinueReviewedSource(task: TaskRecord, store: TaskSto
   }
   return false;
 }
-
-export function snapshotTaskRequirement(task: TaskRecord): PlanTaskRequirement {
-  return {
-    taskId: task.id,
-    revision: task.revision,
-    subject: task.subject,
-    description: task.description,
-    blockedBy: [...task.blockedBy],
-    completionRequirements: task.completionRequirements.map((requirement) => ({ ...requirement })),
-    ...(task.executionRequirements ? { executionRequirements: structuredClone(task.executionRequirements) } : {}),
-    ...(task.estimatedToolCalls ? { estimatedToolCalls: task.estimatedToolCalls } : {}),
-  };
-}
-
-export function hashTaskRequirement(task: TaskRecord): string {
-  return createHash('sha256')
-    .update(JSON.stringify(snapshotTaskRequirement(task)))
-    .digest('hex');
-}
-
-export async function preparePlanTaskRequirements(
-  registry: {
-    getTask(id: string): Promise<TaskRecord | null>;
-    getExecution(id: string): Promise<TaskExecutionRecord | null>;
-  },
-  taskIds: readonly string[],
-  proposed: unknown = [],
-): Promise<PlanTaskRequirement[]> {
-  const changes = PlanTaskRevisionSchema.array().max(128).parse(proposed);
-  if (
-    new Set(changes.map((change) => change.taskId)).size !== changes.length ||
-    changes.some((change) => !taskIds.includes(change.taskId))
-  ) {
-    denied('Task revision proposals must uniquely target requiredTaskIds.');
-  }
-  const snapshots: PlanTaskRequirement[] = [];
-  for (const taskId of taskIds) {
-    const task = await registry.getTask(taskId);
-    if (!task) denied(`Task does not exist: ${taskId}`);
-    const change = changes.find((item) => item.taskId === taskId);
-    if (!change) {
-      snapshots.push(snapshotTaskRequirement(task!));
-      continue;
-    }
-    if (change.expectedRevision !== task!.revision || task!.status === 'completed')
-      denied('Task revision proposal is stale or targets completed work.');
-    const current = task!.currentExecutionId ? await registry.getExecution(task!.currentExecutionId) : null;
-    if (current && ['queued', 'running', 'waiting', 'cancelling'].includes(current.status))
-      denied('Cancel and join before proposing a Task revision.');
-    const { taskId: _taskId, expectedRevision: _expectedRevision, ...updates } = change;
-    if (!(Object.values(updates) as unknown[]).some((value) => value !== undefined))
-      denied('Task revision proposal contains no changes.');
-    snapshots.push({
-      ...snapshotTaskRequirement({ ...task!, ...updates, revision: task!.revision + 1 }),
-      replacesRevision: task!.revision,
-      previousRequirementHash: hashTaskRequirement(task!),
-    });
-  }
-  for (const task of snapshots) {
-    for (const sourceId of task.executionRequirements?.independentOfTaskIds ?? []) {
-      if (sourceId === task.taskId || !(await registry.getTask(sourceId))) {
-        denied('Independent source Task must exist and differ from the review Task before plan review.');
-      }
-    }
-  }
-  return snapshots;
-}
-
-export const PlanTaskRevisionSchema = z
-  .object({
-    taskId: z.string().trim().min(1).max(256),
-    expectedRevision: z.number().int().positive(),
-    subject: z.string().trim().min(1).optional(),
-    description: z.string().optional(),
-    completionRequirements: CompletionRequirementsSchema.optional(),
-    executionRequirements: TaskExecutionRequirementsSchema.optional(),
-    estimatedToolCalls: EstimatedToolCallsSchema.optional(),
-  })
-  .strict();

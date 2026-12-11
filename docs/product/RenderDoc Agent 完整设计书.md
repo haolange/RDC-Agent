@@ -835,7 +835,7 @@ Debugger 在规划阶段设计，General 在执行阶段按 `investigation-roles
 - Mission 的主要交付；
 - 用户批准的对象，也是 General 执行的战略基线。
 
-用户批准后 `plan.md` 冻结。执行中的事实由 Tasks、Artifacts、Evidence、Experiment 和 Challenge 共同保存。
+用户批准后 `plan.md` 冻结。冻结的是义务：计划末尾的执行合同由主进程生成，列出调查要交付的各项（`requiredOutputs`）、验证到哪一级和必须经独立核验，用户在计划门上看得到这些。Mission 不建 Task；执行中的事实由 General 创建的 Tasks，以及 Artifacts、Evidence、Experiment 和 Challenge 共同保存。
 
 > `plan.md` 表达调查意图，Tasks 表达执行现实。
 
@@ -883,7 +883,7 @@ Debugger 在规划阶段设计，General 在执行阶段按 `investigation-roles
 
 ## 5.4 Task Graph 的动态调整
 
-`plan.md` 冻结后，General 调整的是 Task，不是计划正文。General 可以：
+`plan.md` 冻结后，General 调整的是 Task，不是计划正文。开工时 General 按计划正文和执行合同建首批 Task，每项交付落到某个 Task 的输出要求上；之后可以：
 
 - 新增补充 Task；
 - 拆分过大的 Task；
@@ -908,7 +908,7 @@ Impact:     原计划哪些部分因此失效
 Deviation:  是否仍在批准范围内
 ```
 
-调整超出批准范围时，进入 Mission Loop（5.6）。
+Task 怎样调整都不改变执行合同：收尾时每项交付仍须由某个已完成 Task 的当前结果交出，独立核验仍须发生。调整超出批准范围或需要改变交付时，进入 Mission Loop（5.6）。
 
 ---
 
@@ -1035,7 +1035,7 @@ Verifier 不拥有最终目标，不提高验收标准，不改目标或扩大�
 
 ### 收尾复核
 
-想停下的调查者不该自己裁决能不能停。General 申报 `completed`、`partial` 或 `blocked` 后，程序先核对事实条件（必需 Task、报告与哈希、实验回执、现场恢复），再由一次独立的收尾复核回答一个问题：按这次批准的约定，现在能以这个状态停下吗。
+想停下的调查者不该自己裁决能不能停。General 申报 `completed`、`partial` 或 `blocked` 后，程序先核对事实条件（执行合同的每项交付、报告与哈希、实验回执、现场恢复），再由一次独立的收尾复核回答一个问题：按这次批准的约定，现在能以这个状态停下吗。
 
 | 角色 | 判断什么 |
 |---|---|

@@ -10,7 +10,7 @@ audience:
 
 # 调查分工
 
-一步要用哪个方法，就交给预载它的 Agent；方法文本引用的 `$skill-id` 属于下表某个 Agent 时，那一步委派给它。规划时据此给每个必需 Task 填 `profileId`，它没预载、这一步又要用的方法填进 `requiredSkillIds`；执行时按同一张表派。
+一步要用哪个方法，就交给预载它的 Agent；方法文本引用的 `$skill-id` 属于下表某个 Agent 时，那一步委派给它。规划时据此写明每一步交给谁；执行时按同一张表建 Task 和派发：`profileId` 填该 Agent，它没预载、这一步又要用的方法填进 `requiredSkillIds`。
 
 | Agent | 预载方法 | 回答的问题 | 交回 |
 |---|---|---|---|

@@ -5,11 +5,11 @@ import {
   CompletionRequirementsSchema,
   EstimatedToolCallsSchema,
   TaskExecutionRequirementsSchema,
-} from '../../sessions/run/planTaskRequirements';
+} from '@shared/types/taskExecution';
 import { TaskIndependentSourceSchema, TaskRuntimeEpochSchema } from './taskExecutionSchemas';
 import type { ConversationTaskStatus } from '@shared/types/conversation';
 import type { TaskExecutionDispatch, TaskExecutionPreparation, TaskExecutionStatus } from '@shared/types/taskExecution';
-import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRequirements, TaskIndependentSource, TaskRuntimeEpoch } from './taskExecutionSchemas';
 
 export type { TaskExecutionStatus } from '@shared/types/taskExecution';

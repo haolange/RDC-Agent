@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@shared/errors/appError';
 import { resolveHandoffPrompt } from '@shared/utils/handoffLabels';
-import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import {
   conversationHistoryStore,
@@ -16,7 +15,6 @@ import { resolveEnabledAgentDefinition } from '../../settings/agent-manifests/ef
 import { settingsService } from '../../settings/settings-core/SettingsService';
 import { isHandoffContinueAction } from './handoffSurface';
 import { assertDeclaredHandoffSkillCompatibility } from './handoffSkillCompatibility';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { AgentHandoffDefinition } from '@shared/types/agentManifest';
 import type { ExecutionOffer } from '../../sessions/run/executionOffer';
 import type { PlanReviewHandoffSuggestion } from '@shared/types/planReview';
@@ -87,7 +85,8 @@ export function assertDeclaredHandoffForPlan(input: {
   sourceAgentId: string;
   projectRoot: string | null;
   handoff: { agent: string; label: string };
-  tasks: readonly PlanTaskRequirement[];
+  /** The plan carries an investigation contract, whose outputs and review the target must be able to fulfil. */
+  investigation: boolean;
 }) {
   const declared = findDeclaredHandoff(
     input.sourceAgentId,
@@ -101,7 +100,7 @@ export function assertDeclaredHandoffForPlan(input: {
   assertDeclaredHandoffSkillCompatibility({
     target,
     requiredSkillIds: declared.requiredSkillIds ?? [],
-    tasks: input.tasks,
+    investigation: input.investigation,
     projectRoot: input.projectRoot,
   });
   return declared;
@@ -169,7 +168,7 @@ export async function applyDeclaredHandoff(input: ApplyDeclaredHandoffInput): Pr
       sourceAgentId,
       projectRoot,
       handoff: input,
-      tasks: parsePlanTaskRequirements(plan.markdown),
+      investigation: plan.investigation !== null,
     });
   }
   const prompt = declaredHandoffPrompt(declared);

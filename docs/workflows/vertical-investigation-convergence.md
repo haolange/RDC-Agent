@@ -445,12 +445,12 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | H1 程序校验一次报全 | 待用户确认（`turn_complete` 的程序校验收集全部未满足项，依赖前项的项标为待评估；单测通过） | 待执行（交接单 E） |
 | H2 按停滞计数 | 待用户确认（同一项连续两次未解决才暂停；复核连续两次退回之间没有进展才暂停，有新证据即清零；复核新给出的续查或处置更正退回满 8 次兜底，程序拒绝、提问与沿用裁决不计） | 待执行（交接单 E） |
 | H3 收尾清单提前给 | 待用户确认（结算最后一个直接 Task 时，`task_update` 的结果附上收尾清单的只读预览，不计数） | 待执行（交接单 E） |
-| H4 删去 harness 已强制的限制句 | 待用户确认（逐句审计表随 PR 描述交付；方法文本逐文件字节不增） | 待执行（交接单 E） |
+| H4 删去 harness 已强制的限制句 | 待用户确认（逐句审计表随 PR 描述交付；方法文本长度改由各 Agent 的提示预算约束，见 D2） | 待执行（交接单 E） |
 | H5 「够了」 | 待用户确认（唯一定义在 `renderdoc-execution` Skill 的「够了」一节；方法文本与收尾复核引用同一段，计划不能覆盖） | 待执行（交接单 E） |
 | H6 分组定位不送审 | 待用户确认（方法文本写明；多变量实验写入后 `investigation_write` 返回同义提示） | 待执行（交接单 E） |
 | H7 委派按对象 | 待用户确认（按 `subjectIds` 委派，审查材料按同一张表自动附上；缺材料时入口拒绝并点名，不产生子执行） | 待执行（交接单 E） |
-| H8 交付物键带类型 | 待用户确认（`completionRequirements` 为带 `kind` 的键，evidence 键在 Task 结算时解引用校验；旧 Task 文件与旧计划附录按 `STORAGE_SCHEMA` 拒绝） | 待执行（交接单 E） |
-| H9 两倍估算的软检查点 | 待用户确认（`estimatedToolCalls` 随批准冻结；直接执行达到估算的 2、4、8 倍时，请求尾部各给一次二选一，不阻断） | 待执行（交接单 E，只观察） |
+| H8 交付物键带类型 | 待用户确认（`completionRequirements` 为带 `kind` 的键，evidence 键在 Task 结算时解引用校验；计划合同的 `requiredOutputs` 用同一套键与类型，见 D3；旧 Task 文件与带 Task 附录的旧计划按 `STORAGE_SCHEMA` 拒绝） | 待执行（交接单 E） |
+| H9 两倍估算的软检查点 | 待用户确认（`estimatedToolCalls` 由 General 建 Task 时填写；直接执行达到估算的 2、4、8 倍时，请求尾部各给一次二选一，不阻断） | 待执行（交接单 E，只观察） |
 | H10 请求尾部的现状 | 待用户确认（获批执行的首个请求与现状变化时附 `<runtime_execution_status>`，不进入会话历史；缓存前缀测试与 `check:request-cache-profile` 通过） | 待执行（交接单 E） |
 | H11 Task 边界折叠上下文 | 阻塞（前置的真实规模压缩验证未通过，不开工） | 待执行（交接单 F） |
 | H12 handoff 只写事实 | 阻塞（同 H11） | 待执行（交接单 F） |
@@ -473,8 +473,17 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 |---|---|---|
 | C1 质疑记录 | 待用户确认（open Challenge 必带 `impact`（推翻什么、下一步怎么变），`wont_fix` 必带 `resolutionNote`，旧记录按 `INVESTIGATION_SCHEMA_INVALID` 拒读；复审可把已获授的开放 Challenge 以同一 challengeId 写成 resolved；证据闭包带上指向所审对象的开放 Challenge；收尾材料只取申报所引记录相关的 Challenge；单测通过） | 待执行 |
 | C2 收尾复核 | 待用户确认（investigate 退回必带 `decides`，写明哪种结果改变哪句结论或下一步；计划外的检查同用这把尺子；`not_required`、已写明的限制与只提高把握的检查不是退回理由；单测通过） | 待执行 |
-| C3 方法文本 | 待用户确认（Verifier 只为过尺的缺口写 Challenge；实验成立后主张交 Verifier、机制交 analyst 同轮进行；报告与终答同序：结论、怎么验证、去哪改、只写会改变下一步的限制，不写记录 ID 与内部状态词；逐文件字节不增） | 待执行 |
+| C3 方法文本 | 待用户确认（Verifier 只为过尺的缺口写 Challenge；实验成立后主张交 Verifier、机制交 analyst 同轮进行；报告与终答同序：结论、怎么验证、去哪改、只写会改变下一步的限制，不写记录 ID 与内部状态词） | 待执行 |
 | C4 交接摩擦 | 待用户确认（已完成的 Task 提示改为新建 Task 以 blockedBy 关联；不拥有回放的回合 `rdc_probe` 不含切换、回入口与恢复；General 读本会话产物不弹审批，委派子执行仍经授权；`replacementRef` 是模型填写的文本，不跟随，复测记录实际取值） | 待执行 |
+
+收尾尺度之后按四项跟踪：审查修正、提示预算与三个 Mission、计划合同承载义务、Task 归 General。目标形态：Mission 只规划并提交交付项；批准冻结交付什么、验证到哪级、必须独立核验；General 在执行期自建 Task。云端完成代码、单测与门禁；本机先按全 GPT 复测 WhiteHair（Debugger），Analyzer 与 Optimizer 等用户安排对应 capture。
+
+| 项 | 云端 | 本机 |
+|---|---|---|
+| D1 审查修正 | 待用户确认（open Challenge 的 `impact` 至少写一栏：推翻什么或下一步怎么变；收尾材料在申报未引用调查记录时给出全部开放质疑，引用时给相关质疑并计数其余；复审关闭需收窄时由 General 写出收窄后的 Claim 再委派复审；单测含 Analyzer、Optimizer 形状） | 待执行 |
+| D2 提示预算与三个 Mission | 待用户确认（方法文本由 `scripts/fidelity/instruction-budgets.json` 的每 Agent 组装提示上限约束，取代逐文件字节不增；「够了」补结构结论与优化结论；终答第三项按 Mission 写下一步；`InstructionCost` 覆盖三个 Mission 的规划与执行及 Verifier、Reporter） | 待执行（Analyzer、Optimizer 待用户安排 capture） |
+| D3 计划合同承载义务 | 待用户确认（执行合同加 `requiredOutputs` 与主进程写入的 `independentReview`，计划门列出二者；收尾按 `required_output:<key>` 点名未交出的项，交出它的 Task 已失效时写明是哪个；状态尾注与收尾材料按合同计算） | 待执行 |
+| D4 Task 归 General | 待用户确认（Mission Profile 去掉 Task 工具，`plan_artifact` 删去 `requiredTaskIds` 与 `taskRevisions`，计划不再带 Task 附录；执行合同必须是计划最后一节，旧附录按 `STORAGE_SCHEMA` 拒绝；交接要求目标有 `task_create`、`task_update` 与 `subagent`；General 开工时按计划与合同建 Task） | 待执行（复测记录 General 建了几个 Task、中途调整几次） |
 
 ### 10.2 一次请求怎样组装
 
@@ -500,7 +509,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 ### 10.3 计划结构与设计书 5.2 的对照
 
-计划的人读结构写在 `investigation-planning`。下表逐项核对设计书 5.2 的十四项领域信息落在哪一段；结构化字段由主进程冻结进计划附录。
+计划的人读结构写在 `investigation-planning`。下表逐项核对设计书 5.2 的十四项领域信息落在哪一段；结构化字段由主进程冻结进计划末尾的执行合同；Task 由 General 在执行期创建。
 
 | 5.2 项 | 落点 |
 |---|---|
@@ -510,9 +519,9 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | 4 初始事实与锚点状态 | 已经知道的：已确认的事实、对象定位到哪一步及依据档位 |
 | 5 初始 Hypothesis | 打算怎么查：候选解释对照表 |
 | 6 建议的检查顺序 | 打算怎么查：最先做的三到六项检查 |
-| 7 可能委托的内部 Agent | 打算怎么查：要委派的分析与独立审查；Task 的 `executionRequirements`，执行者与方法按 `investigation-roles` 选 |
-| 8 任务依赖 | 打算怎么查：检查之间的依赖；`requiredTaskIds` |
-| 9 必须执行的验证 | 打算怎么查：要独立审查的主张；什么时候停：完成条件 |
+| 7 可能委托的内部 Agent | 打算怎么查：每一步交给哪个 Agent，按 `investigation-roles` 选；执行期由 General 写进 Task 的 `executionRequirements` |
+| 8 任务依赖 | 打算怎么查：检查之间的依赖；执行期由 General 以 `task_update(addBlockedBy)` 建立 |
+| 9 必须执行的验证 | 打算怎么查：要独立审查的主张；执行合同的 `independentReview` 与 `requiredOutputs`；什么时候停：完成条件 |
 | 10 成功条件 | 要解决的问题：查到什么程度算完成；什么时候停：完成条件 |
 | 11 停止条件 | 什么时候停：停止条件 |
 | 12 当前能力上限 | 什么时候停：当前能力的上限 |

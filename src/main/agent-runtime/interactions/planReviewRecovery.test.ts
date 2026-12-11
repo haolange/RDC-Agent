@@ -139,7 +139,7 @@ beforeEach(() => {
     uri: 'session://plans/plan-frozen.md',
     markdown: 'A verified plan',
     hash,
-    taskRequirements: [],
+    investigation: null,
   });
 });
 it('restores awaiting ownership after restart without reviving the old turn and approves once', async () => {

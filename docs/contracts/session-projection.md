@@ -205,7 +205,7 @@ Composer 胶囊菜单解析目录能力状态（`src/renderer/lib/capabilityReso
 - Renderer 不从 streaming 或工具历史重建审批权限。
 - answerPlanReview 的拒绝只带 sessionId/reviewId/decision；批准另带 expectedPlanHash、model、controls 与 baseRevision，由 `PlanApprovalTransaction` 一次提交（见 runtime-kernel「Declared Continue and Execution Offer」），失败经 IPC 统一错误出口返回登记码；reopenReview 与 cancelReview 共用来源和决定处理链。
 
-Stop 后 cancelled 只提供阅读器“重新审批”，有效 awaiting 在进入所属 session 时恢复原 Composer 审批区，不执行模型。approved/rejected/superseded、草稿不自动恢复；文件、hash、owner 或分支证明无效时拒绝恢复。存在其他请求禁止重开，重复或旧 reviewId 不能提交。重开不改旧历史；批准沿既有冻结、Task、offer 与声明 handoff，恢复不重启旧循环。决定响应不确定时读取当前状态，不自动重发或执行。
+Stop 后 cancelled 只提供阅读器“重新审批”，有效 awaiting 在进入所属 session 时恢复原 Composer 审批区，不执行模型。approved/rejected/superseded、草稿不自动恢复；文件、hash、owner 或分支证明无效时拒绝恢复。存在其他请求禁止重开，重复或旧 reviewId 不能提交。重开不改旧历史；批准沿既有冻结、offer 与声明 handoff，恢复不重启旧循环。决定响应不确定时读取当前状态，不自动重发或执行。
 
 已批准计划尚未发出后续用户请求时，重进会话可显式显示其声明交接：主进程核对当前可见来源、owner、冻结文件与 hash、批准状态、offer、Agent 声明和必需准备要求；用户点按钮才沿现有 handoff／Composer 链继续。点击时再次核对预期计划 hash 与没有后续请求；批准变化、出现后续请求或来源不可证时拒绝，不能自动重发。该投影不新增持久 handoff 状态，也不重写历史取消记录或重置任务消费。
 

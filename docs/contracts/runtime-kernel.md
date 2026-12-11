@@ -68,7 +68,7 @@ Scoped Runtime Resolution
 - 压缩与两种审核不提供工具；探测提供一个无副作用的 `capability_check`，由调用方判读回执。
 - 稳定前缀指纹锚定 prompt-cache。
 - 只作用于单次请求的宿主事实拼成一条尾消息追加在请求末尾（`src/main/agent-runtime/agent/RequestTail.ts`），不进入 `context.messages`，不破坏前缀缓存。获批执行的回合另经 `resolveRequestStatus` 接入 `src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`：
-  - `<runtime_execution_status>` 只陈述事实——进行中的 Task、获批 Task 尚未填的交付物键、capture 是否在签名入口位置、当前版本未被任何已完成 Verifier 审查读过的因果或反事实 Claim 数、open Challenge 数；列表封顶并写明另有几项。回合首个请求出现，此后只在事实变化时再出现。调查计数只在计入的记录或 Verifier 审查变化时重算；读不到的事实在尾部写明，请求照常发出。
+  - `<runtime_execution_status>` 只陈述事实——进行中的 Task、计划合同里尚未由已完成 Task 交出的 `requiredOutputs` 键、capture 是否在签名入口位置、当前版本未被任何已完成 Verifier 审查读过的因果或反事实 Claim 数、open Challenge 数；列表封顶并写明另有几项。回合首个请求出现，此后只在事实变化时再出现。调查计数只在计入的记录或 Verifier 审查变化时重算；读不到的事实在尾部写明，请求照常发出。
   - `<runtime_task_checkpoint>`：本回合进行中的直接 Task 自开工以来的工具调用数（`policyBudget.toolCalls` 减去执行开工时的快照）首次达到 `estimatedToolCalls` 的 2 倍、4 倍、8 倍时，下一次请求各给一次二选一：按现有证据结算，或写出一个具体读数及它会怎样改变答案再继续。不阻断、不拒绝工具；没有估算的 Task 不提示。
 - Session 重建路径：`conversation.jsonl` + `conversation-branches.json` + `session-context.jsonl`。
 - `shell-state.json` 写入 `{ state: { cwd } }`，只存 cwd；损坏或其他格式写下的文件报 `STORAGE_CORRUPT` 并旁存副本。
@@ -192,11 +192,11 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 ### 收尾复核
 
-获批执行的 General 回合申报 `completed`、`partial` 或 `blocked` 时，声明先经程序硬条件（直接 Task 结算、获批 Task、结构化未决项、预算证据、报告与 Checkpoint、五份签名回执、现场恢复，即 `turn_complete` 的 validate 与 `completionReadinessGaps`），再由一次独立的收尾复核判断：按这次批准的约定，现在能以所申报的状态停下吗。复核接受，声明才生效，General 写本回合唯一的终答；复核退回，声明保持无效，同一个工具结果给出依据与一个具体动作，同一回合的 General 继续工作。`cancelled` 与 `budget_paused` 不经复核；普通对话、规划回合和委派子执行的 `turn_complete` 各按原有合同结束（闸门只在 `requiresApprovedGoalClosure` 且不是子执行时安装，`src/main/agent-runtime/orchestration/TurnClosingReview.ts`）。
+获批执行的 General 回合申报 `completed`、`partial` 或 `blocked` 时，声明先经程序硬条件（直接 Task 结算、计划合同的 `requiredOutputs`、结构化未决项、预算证据、报告与 Checkpoint、五份签名回执、现场恢复，即 `turn_complete` 的 validate 与 `completionReadinessGaps`），再由一次独立的收尾复核判断：按这次批准的约定，现在能以所申报的状态停下吗。复核接受，声明才生效，General 写本回合唯一的终答；复核退回，声明保持无效，同一个工具结果给出依据与一个具体动作，同一回合的 General 继续工作。`cancelled` 与 `budget_paused` 不经复核；普通对话、规划回合和委派子执行的 `turn_complete` 各按原有合同结束（闸门只在 `requiresApprovedGoalClosure` 且不是子执行时安装，`src/main/agent-runtime/orchestration/TurnClosingReview.ts`）。
 
 - **形态**：一次不带工具的单次请求，规则与严格裁决 schema 是代码常量（`src/main/agent-runtime/orchestration/ClosingReviewRuntime.ts`），不是 `.agent.md`，不开放给用户或项目改写。回复中出现工具调用、非终态结束或不合 schema 都是失败，不是裁决。
 - **裁决**：`{ verdict: accept | reject, basis, action }`。`accept` 不带动作；`reject` 恰好带一个动作：`investigate`（指明要做的检查及所需精确引用，并以 `decides` 写明哪种结果会推翻或改写哪句已写结论、或改变用户下一步；只有它带 `decides`）、`ask_user`（要问的问题）或 `correct_disposition`（应改为的状态）。退回的尺子与「够了」、`result.unresolved` 的 `not_required` 是同一把：计划没列出的检查同样适用；标为 `not_required` 的项、交付已写明的限制、只会提高把握的检查都不是退回理由。`basis`、`instruction` 与 `decides` 是用户语言的一两句人话，不含标识、哈希或 URI；精确引用只放在 `refs`，且必须取自本次材料，否则判为无效。
-- **材料**（`src/main/agent-runtime/orchestration/ClosingReviewMaterials.ts`）：稳定前缀是规则与约定——用户原话（与权限审核同源的真实用户消息）、按 URI 与 hash 校验的冻结计划全文（含附录的执行合同与 Task 要求）、调查合同与批准时间，以及计划绑定 `renderdoc-execution` 时本回合生效版本里的「够了」一节（`stopStandard`，回合开始读取一次；缺这一节以 `CLOSING_REVIEW_MATERIALS_UNAVAILABLE` 失败）。调查与复核读同一份停止标准：工作达到「够了」时，复核只因用户原问题还有未答部分、结论不成立或处置写错而退回。若本次声明携带经宿主核验证实属于本会话真实用户消息的 `userOverride`（`partial` / `blocked` 限定），且原话明确允许按现状交付和列明的豁免，复核接受对应 `partial` / `blocked` 收口（不迫使未核验项标为 `completed`，也不把真实外部／离线阻塞打回 `investigate`）。易变部分是本次申报（含经核验的 `userOverride`）、本回合此前的裁决、可行性（权限、capture、设备、可用工具与可委派对象、预算剩余、活跃委派、本回合失败的工具结果）、获批 Task 及其执行结果、记录计数；其后按优先级装入 Checkpoint、开放 Challenge（申报引用了调查记录时只取沿来源闭包可达的那些，其余计入 `counts.otherOpenChallenges`；申报没有引用任何调查记录时给出全部；各带 `impact`）、Claim、实验、其它执行与 Verifier 读取、证据、报告（`src/main/investigation/investigationClosingFacts.ts`），装不下的部分写明省略多少。必带部分超出输入预算时以 `CLOSING_REVIEW_CONTEXT_LIMIT` 失败，从不当作通过。材料发送前经 `redactSecretsDeep`。已接收的真实用户消息引用随本轮执行状态交给模型，`userOverride` 可省略引用并取最近一条合格消息。实际交付的报告校验该引用和本次报告的 URI 与 SHA-256。已通过收尾的用户部分交付会如实结算未完成的直接 Task，仍检查委派结算与回放恢复。
+- **材料**（`src/main/agent-runtime/orchestration/ClosingReviewMaterials.ts`）：稳定前缀是规则与约定——用户原话（与权限审核同源的真实用户消息）、按 URI 与 hash 校验的冻结计划全文（含附录的执行合同，其中列出 `requiredOutputs` 与 `independentReview`）、调查合同与批准时间，以及计划绑定 `renderdoc-execution` 时本回合生效版本里的「够了」一节（`stopStandard`，回合开始读取一次；缺这一节以 `CLOSING_REVIEW_MATERIALS_UNAVAILABLE` 失败）。调查与复核读同一份停止标准：工作达到「够了」时，复核只因用户原问题还有未答部分、结论不成立或处置写错而退回。若本次声明携带经宿主核验证实属于本会话真实用户消息的 `userOverride`（`partial` / `blocked` 限定），且原话明确允许按现状交付和列明的豁免，复核接受对应 `partial` / `blocked` 收口（不迫使未核验项标为 `completed`，也不把真实外部／离线阻塞打回 `investigate`）。易变部分是本次申报（含经核验的 `userOverride`）、本回合此前的裁决、可行性（权限、capture、设备、可用工具与可委派对象、预算剩余、活跃委派、本回合失败的工具结果）、每项 `requiredOutputs` 由哪个 Task 交出、记录计数；其后按优先级装入 Checkpoint、开放 Challenge（申报引用了调查记录时只取沿来源闭包可达的那些，其余计入 `counts.otherOpenChallenges`；申报没有引用任何调查记录时给出全部；各带 `impact`）、按 Task 汇总的执行结果、Claim、实验、Verifier 读取、证据、报告（`src/main/investigation/investigationClosingFacts.ts`），装不下的部分写明省略多少。必带部分超出输入预算时以 `CLOSING_REVIEW_CONTEXT_LIMIT` 失败，从不当作通过。材料发送前经 `redactSecretsDeep`。已接收的真实用户消息引用随本轮执行状态交给模型，`userOverride` 可省略引用并取最近一条合格消息。实际交付的报告校验该引用和本次报告的 URI 与 SHA-256。已通过收尾的用户部分交付会如实结算未完成的直接 Task，仍检查委派结算与回放恢复。
 - **复用**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：裁决按工作状态键缓存。键由申报状态、除报告外的调查记录版本、签名回执、本回合有证据意义的工具结果（读取既有内容的工具按语义摘要集合去重，同一内容重读不翻键；现场观察与外部执行工具即使读数相同也按多重集合每次计入；只读且只写报告的委派对象，即 `writesOnlyReports`，其运行不计入）、Task 与执行状态、权限 revision、capture 状态与恢复故障、活跃委派和主进程确认的条件版本组成；申报措辞、申报引用的报告与工具调用计数不在其中。原样重提或只改写报告（含改引新报告）沿用先前裁决，不再请求模型；新测量、新读取到的新内容、新记录、Task 结算、权限或现场变化才重新复核，并把此前的裁决与其后是否有新工作一并交给复核。
 - **收敛**（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）：出口不能由 agent 解除的阻塞，按交给用户处理。`turn_complete` 支持 `dryRun: true` 仅调用只读预演（不记声明、不耗复核或停滞计数）；程序硬条件由 `src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts` 的 `collectCompletionGaps` 一次收集，`CompletionChecklistError` 列出每个未满足项（`[类别:对象] 错误码: 原因` 加修法），依赖前项才能评估的项标「待前项满足后评估」。同一份清单在声明之前也给：`task_update` 结算本回合最后一个直接 Task 时（`src/main/agent-runtime/orchestration/TaskRuntimeTools.ts`），工具结果按 `completed` 预演一次并附上清单（`renderCompletionPreview`），先列剩余工作，再列声明时要带的项（如要引用的报告 URI 与 hash），无剩余工作时写明现在可以声明；预演不写声明、不写就绪缓存、不计停滞。收尾只数原地踏步，另有一个兜底，同一回合内任一条件满足即转为交用户决定：
   - **程序清单停滞**：一次拒绝若没有修好上次点名的任何一项，仍未满足的已点名项各记一次停滞（待评估项不计）；同一项累计 `CLOSING_CHECK_STALL_LIMIT`（2）次。未满足项减少或换成别的项是进展，不计；程序拒绝不计入复核的任何计数。
@@ -456,7 +456,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
   4. 暂存冻结计划、plan-state、execution offer 与会话的 `agentId` / `modelOverride` / `turnControls`；
   5. 按此顺序提交并记录前像，任一步失败逆序撤销全部已提交步骤；
   6. 提交后 `agent.after-handoff`，失败只产生会话运行日志诊断、不回滚，与其它 after 事件一致。
-- 声明（`findDeclaredHandoff`）每次批准只查一次；批准计划的 Task 修订在提交前幂等安装。
+- 声明（`findDeclaredHandoff`）每次批准只查一次。
 - 提交成功后写入 `TurnHandle.approvedPlan`（`approvedHash` + target + frozenUri），返回 `{ session: { record, revision }, planReview, handoff: { prompt, send } }`；失败经 IPC 统一错误出口返回登记码，renderer 不再为批准另发 Agent 切换、模型保存或配置提交请求。
 - 审批决定的时间权威是匹配 `plan-state` 在 approved 状态下的 `updatedAt`；offer 的 `approvedAt` 从该值生成，后续声明交接必须保留同一批准的时间，不能用点击交接的当前时间补写。
 - prepareTurn 在核对批准状态、target 与计划 URI/hash 后，从该决定投影原时间（epoch milliseconds 与 UTC）到已批准交接事实；历史 offer 的错误交接时间不覆盖审批决定，也不重写历史记录，供执行者核对计划期限，后续回合、重试和重启不续预算。
@@ -554,18 +554,17 @@ RDC delegated lease 暂停父控制权，父级 rebind/clear/close 必须先 joi
 
 ### Task 执行、消息与资源生命周期
 
-计划的必需 Task 绑定和定义修订由 canonical owning planner session 提交；委派 Capsule 不取得修改所属父计划义务的权限，新增计划绑定/修订参数在委派调用中明确拒绝。委派仍可按已有 Task 子树合同组织自身范围内的工作。
+计划不绑定 Task。获批调查计划的执行合同冻结两项义务，均纳入批准 hash：`requiredOutputs`（Mission 经 `plan_artifact.requiredOutputs` 提交，1–32 项，`key` 唯一，`kind: text|evidence`，`description` 写给用户）与 `independentReview`（主进程写入，当前恒为 `verifier`，模型不能改也不能省）。Mission Profile 不带 Task 工具；获批执行的 General 在执行期按冻结计划创建、拆分和作废 Task，委派仍可按已有 Task 子树合同组织自身范围内的工作。执行合同必须是计划的最后一节；带旧 `## Task execution requirements` 附录的冻结计划读回时以 `STORAGE_SCHEMA` 点名该文件，原件保留，不迁移。
 
 Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`、`profileId`、`requiredSkillIds`、`independentOfTaskIds`）。
 
 - 准备记录实际 Profile 来源/hash、Skill、模型/推理与被审成果版本；独立审查须读取获授的当前成果。
 - 省略要求不代表历史记录已证明独立性。
 - 调查计划保留用户目标、调查方法、用户明确限制及现场引用。执行 Agent 对照原话和回执遵守限制。每个原生工具的许可取自实际调用时的 Tool Policy，见[权限合同](permissions.md)。
-- `plan_artifact.requiredTaskIds` 从所属 TaskStore 生成目标、依赖与要求快照并纳入批准 hash；本规划回合创建的 Task 仍为 pending／blocked 时，必须显式传入必需 Task ID 或空数组，正文提及 Task 不自动建立绑定，也不把所有 Task 猜成必需。
-- 提交审阅前核对独立来源 Task 存在且不是审查任务自身，执行时仍核对实际成果版本。
-- 批准绑定不能通过修改 Task、换同义 Task 或旧结果削弱，改变义务须走原计划修订。
+- 启动时核对独立来源 Task 存在且不是审查任务自身，执行时仍核对实际成果版本。
+- 计划义务不能通过修改 Task、换同义 Task 或旧结果削弱：收尾时每项 `requiredOutputs` 须出现在某个仍成立的已完成 Task 当前执行的 `result.outputs` 里（`evidence` 类解引用到调查记录），缺项以 `required_output:<key>` 点名；交出它的 Task 已因待重验投影为非完成时，缺口写明是哪个 Task 不再成立。改变义务由用户切回 Mission 重新规划。
 
-启动门检查当前 Task、批准快照、依赖与实际执行方式；`subagent` 必需工作拒绝父级 direct 启动。
+启动门检查当前 Task、依赖与实际执行方式；`subagent` 必需工作拒绝父级 direct 启动。
 
 - 必需 Skill 必须出现在真实准备后的 PromptPlan，不能仅凭 Capsule 声明或事后 skill_read 满足。
 - 独立执行绑定不同的实际 child session、当前 execution/generation 与最小 Capsule 输入，不继承生成者历史或共享 live domain 授权。
@@ -588,18 +587,11 @@ Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结
 
 - 普通方法经 descriptor 发现、首次使用前 `skill_read`，不要求预载；只有明确合同或实际准备需要才声明必须预载的方法，并在 Task 描述说明必要性。
 - Runtime 不理解领域语义，也不根据方法名称或 allowed-tools 判定重要性。
-- 计划提交和批准对照目标 profile/声明交接，声明交接再次核对 hash-bound direct Task 要求；子执行方法留在自身 Capsule。
-- prepareTurn 比较真实 PromptPlan、来源 hash 和工具交集，不自动补载或重启；不相容应经现有显式准备入口或同 Task 的正常计划修订处理，保留消费、期限与批准历史。
+- 计划提交、批准和声明交接对照目标 profile：目标须有 `artifact_read`，调查计划另须有 `task_create`、`task_update` 与 `subagent`；子执行方法留在自身 Capsule。
+- prepareTurn 比较真实 PromptPlan、来源 hash 和工具交集，不自动补载或重启；不相容应经现有显式准备入口，或在开工前用 `task_update` 单独修订该 Task 的 `executionRequirements`，保留消费与期限。
 - 批准前检查不代表未来准备证明，普通 General 不因此新增计划门。
 
 委派执行必须能够提交 `turn_complete`；Capsule 明确要求读取的会话产物还必须有对应读取工具。准备阶段对照 Profile、Skill 交集和策略，若上述工具不可用，在获取 MCP 连接及发送子模型请求前将具体准备冲突返回父执行；不会放宽权限、自动移除方法或替换 Profile。仅用于说明已接受事实来源的引用不自动转成必读要求。
-
-正常重规划使用 `plan_artifact.taskRevisions` 显式提出对同一必需 Task 的变更，携带 expectedRevision；主进程读取当前定义并生成下一修订及前一修订/hash，展示在同一计划快照中。
-
-- 批准前不修改 Task，批准后按同一 TaskStore 原子安装定义修订，再发布批准；活执行须先取消/join，重规划不修改已完成 Task 的定义。
-- CAS 冲突不安装候选或发布批准；同一提案重试不重复增代。
-- 原 execution、root、消费及期限不修改，新执行仍从原记录继承预算。
-- 取消或持久化失败不得发布迟到批准；已获用户点击授权但尚未完成批准发布的定义变更保持不可执行，正常重提计划可恢复，不手改状态。
 
 单一 TaskStore 的 canonical 文件为 `task-state.json`（不带格式版本，严格 schema）。
 

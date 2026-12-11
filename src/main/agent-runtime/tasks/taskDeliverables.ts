@@ -3,7 +3,7 @@
  * an evidence key's value names the investigation records that support the deliverable, which settlement dereferences.
  */
 
-import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRecord, TaskRecord } from './TaskContracts';
 
 /** Requirement keys the outputs leave empty. */
@@ -83,11 +83,14 @@ export function describeUnresolvedEvidence(failure: { key: string; unresolved: U
 export interface RequiredOutputFill {
   requirement: CompletionRequirement;
   fillers: Array<{ taskId: string; value: string }>;
+  /** Tasks whose current completed result carries the key but that no longer hold as completed, with why. */
+  stale: Array<{ taskId: string; reason: string }>;
 }
 
 /**
  * Who fills each output an approved plan requires: any completed Task whose current result carries the key. The plan
- * names the outputs, not the Tasks, so General may organise and reorganise the work that fills them.
+ * names the outputs, not the Tasks, so General may organise and reorganise the work that fills them. Read against the
+ * consistent snapshot, a Task whose completion no longer holds is not completed and is listed as stale.
  */
 export function requiredOutputFills(
   outputs: readonly CompletionRequirement[],
@@ -96,15 +99,19 @@ export function requiredOutputFills(
 ): RequiredOutputFill[] {
   const byId = new Map(executions.map((execution) => [execution.id, execution]));
   const results = tasks.flatMap((task) => {
-    const execution =
-      task.status === 'completed' && task.currentExecutionId ? byId.get(task.currentExecutionId) : undefined;
-    return execution?.result ? [{ taskId: task.id, outputs: execution.result.outputs }] : [];
+    const execution = task.currentExecutionId ? byId.get(task.currentExecutionId) : undefined;
+    return execution?.status === 'completed' && execution.result ? [{ task, outputs: execution.result.outputs }] : [];
   });
-  return outputs.map((requirement) => ({
-    requirement,
-    fillers: results.flatMap(({ taskId, outputs: values }) => {
-      const value = values[requirement.key];
-      return value ? [{ taskId, value }] : [];
-    }),
-  }));
+  return outputs.map((requirement) => {
+    const carrying = results.filter(({ outputs: values }) => values[requirement.key]);
+    return {
+      requirement,
+      fillers: carrying
+        .filter(({ task }) => task.status === 'completed')
+        .map(({ task, outputs: values }) => ({ taskId: task.id, value: values[requirement.key]! })),
+      stale: carrying
+        .filter(({ task }) => task.status !== 'completed')
+        .map(({ task }) => ({ taskId: task.id, reason: task.statusReason ?? task.status })),
+    };
+  });
 }

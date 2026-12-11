@@ -7,7 +7,7 @@ import {
   type TaskExecutionPreparation,
 } from '@shared/types/taskExecution';
 import { AppError } from '@shared/errors/appError';
-import { TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import { TaskExecutionRequirementsSchema } from '@shared/types/taskExecution';
 import { writeFileAtomic } from '../../runtime/atomicFile';
 import { StorageSchemaError } from '../../runtime/storedDocument';
 import { TaskIndependentSourceSchema, TaskRuntimeEpochSchema } from './taskExecutionSchemas';
@@ -23,7 +23,6 @@ import {
   type TaskRecord,
   type TaskRootBudgetRecord,
 } from './TaskContracts';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TaskRuntimeEpoch } from './taskExecutionSchemas';
 import type { EvidenceRecordCheck } from './taskDeliverables';
 
@@ -75,7 +74,6 @@ export interface TaskStore {
    * store, the transient scope for an unowned child's in-memory store. A store without one announces nothing.
    */
   readonly changeScope?: string;
-  readApprovedRequirements?: () => Promise<PlanTaskRequirement[]>;
   /** The current hash of a reviewable result, resolved by the host; null when nothing reviewable is there. */
   reviewArtifactHash?: (uri: string) => Promise<string | null>;
   verifyRuntimeEpoch?: (epoch: TaskRuntimeEpoch, preparation: TaskExecutionPreparation) => Promise<boolean>;
@@ -106,7 +104,6 @@ const initializations = new Map<string, Promise<void>>();
 export type FileTaskStoreHooks = Pick<
   TaskStore,
   | 'changeScope'
-  | 'readApprovedRequirements'
   | 'reviewArtifactHash'
   | 'verifyRuntimeEpoch'
   | 'validateResultRef'
@@ -118,7 +115,6 @@ export class FileTaskStore implements TaskStore {
   private readonly root: string;
   private readonly statePath: string;
   readonly changeScope?: string;
-  readonly readApprovedRequirements?: TaskStore['readApprovedRequirements'];
   readonly reviewArtifactHash?: TaskStore['reviewArtifactHash'];
   readonly verifyRuntimeEpoch?: TaskStore['verifyRuntimeEpoch'];
   readonly validateResultRef?: TaskStore['validateResultRef'];
@@ -129,7 +125,6 @@ export class FileTaskStore implements TaskStore {
     this.root = path.resolve(tasksDir);
     this.statePath = path.join(this.root, 'task-state.json');
     this.changeScope = hooks.changeScope;
-    this.readApprovedRequirements = hooks.readApprovedRequirements;
     this.reviewArtifactHash = hooks.reviewArtifactHash;
     this.verifyRuntimeEpoch = hooks.verifyRuntimeEpoch;
     this.validateResultRef = hooks.validateResultRef;

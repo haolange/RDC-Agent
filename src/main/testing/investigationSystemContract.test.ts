@@ -110,10 +110,10 @@ describe('investigation system contract', () => {
     expect(method).toContain('已打开 capture 时，提交计划前合并委派 executor 做首批只读观察');
     expect(method).toContain('知识和网页检索委派 researcher，与首批 executor 只读观察同一条消息并行发出');
     expect(method).toContain('额度权威在 Harness');
-    expect(method).toMatch(/task_get\.budgetSnapshot/);
     expect(method).toContain('用户明确规定的限制');
     expect(method).toContain('不自编阶段配额');
-    expect(method).toContain('plan_artifact.taskRevisions');
+    expect(method).toContain('requiredOutputs');
+    expect(method).not.toMatch(/requiredTaskIds|taskRevisions|estimatedToolCalls/);
     expect(method).toContain('放宽用户限制须有用户的新指示');
     expect(method).not.toMatch(/阶段账表|分配阶段预算|阶段写成硬限/);
     const orchestrator = readRepo('resources/agent-runtime/skills/execution-orchestrator/SKILL.md');

@@ -5,7 +5,6 @@ import { projectTaskItems } from './taskProjection';
 import { announceTaskChange } from './taskChangeListeners';
 import { isPartialDelivery, taskDependencyWait } from './taskDependencies';
 import {
-  assertApprovedTaskRequirement,
   assertTaskExecutionCompletion,
   assertIndependentReviewResult,
   canReexecuteInvalidatedTask,
@@ -23,7 +22,7 @@ import {
   isTerminalExecutionStatus,
   isTerminalTaskStatus,
 } from './taskRegistryRules';
-import type { CompletionRequirement, PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type {
   StartTaskExecutionOptions,
   TaskCompletionResult,
@@ -119,16 +118,20 @@ export class TaskRegistryCore {
   }
   /**
    * Each output the approved plan requires that no completed Task fills, with why: no current result carries the key,
-   * or every evidence value that does names a record that is not current.
+   * every Task that returned it no longer holds as completed (a reviewed source changed since, say), or every evidence
+   * value that does names a record that is not current.
    */
   async requiredOutputGaps(outputs: readonly CompletionRequirement[]): Promise<Array<{ key: string; reason: string }>> {
     const { tasks, executions } = await this.readConsistentSnapshot();
     const check = this.options.unresolvedEvidenceRecords ?? this.store.unresolvedEvidenceRecords;
     const gaps: Array<{ key: string; reason: string }> = [];
-    for (const { requirement, fillers } of requiredOutputFills(outputs, tasks, executions)) {
+    for (const { requirement, fillers, stale } of requiredOutputFills(outputs, tasks, executions)) {
       const { key } = requirement;
       if (!fillers.length) {
-        gaps.push({ key, reason: `no completed Task returns ${JSON.stringify(key)} in its result.outputs.` });
+        const reason = stale.length
+          ? `every Task that returned it no longer holds as completed: ${stale.map((item) => `${item.taskId} (${item.reason})`).join('; ')}.`
+          : `no completed Task returns ${JSON.stringify(key)} in its result.outputs.`;
+        gaps.push({ key, reason });
         continue;
       }
       if (requirement.kind !== 'evidence' || !check) continue;
@@ -175,13 +178,6 @@ export class TaskRegistryCore {
       projectTaskItems(await this.currentTaskProjection(), await this.store.listExecutions()),
     );
   }
-  /** The approved plan's Task snapshots; empty when no plan has been approved. */
-  async approvedRequirements(): Promise<PlanTaskRequirement[]> {
-    return (await this.store.readApprovedRequirements?.()) ?? [];
-  }
-  protected async assertApprovedRequirement(task: TaskRecord): Promise<void> {
-    assertApprovedTaskRequirement(task, await this.approvedRequirements());
-  }
   protected async assertCancelledContinuation(task: TaskRecord, options: StartTaskExecutionOptions): Promise<void> {
     if (task.status !== 'cancelled' || options.mode !== 'direct' || options.parentExecutionId) {
       throw new Error('Only the owning direct turn can explicitly resume a cancelled Task.');
@@ -210,7 +206,6 @@ export class TaskRegistryCore {
       throw new TaskCompletionUnavailable('TASK_EXECUTION_REQUIREMENTS: cyclic Task completion dependency.');
     visiting.add(task.id);
     try {
-      await this.assertApprovedRequirement(task);
       if (!task.executionRequired) {
         await this.assertCompletionClosure(task, visiting);
         return;

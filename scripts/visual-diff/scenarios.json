@@ -1600,7 +1600,7 @@
      "channel": "plan:read",
      "call": 1,
      "result": {
-      "markdown": "# 定位 vkcube 帧的唯一 draw 调用\n\n## 目标\n\n确认这一帧只有一次 draw 调用，并说明它画了什么。\n\n## 步骤\n\n1. 列出事件树并确认唯一的 draw 调用。\n2. 读取该调用的管线状态。\n3. 用三句话总结这一帧画了什么。\n\n## 完成标准\n\n每一步都有回放证据；无法确认的部分单独列出。\n\n## Execution references\n\n- 冻结计划由主进程绑定。\n\n## Task execution requirements\n\n```json\n{\"tasks\":[]}\n```\n",
+      "markdown": "# 定位 vkcube 帧的唯一 draw 调用\n\n## 目标\n\n确认这一帧只有一次 draw 调用，并说明它画了什么。\n\n## 步骤\n\n1. 列出事件树并确认唯一的 draw 调用。\n2. 读取该调用的管线状态。\n3. 用三句话总结这一帧画了什么。\n\n## 完成标准\n\n每一步都有回放证据；无法确认的部分单独列出。\n\n## Execution references\n\n- 冻结计划由主进程绑定。\n",
       "uri": "session://plans/visual-diff-frozen.md",
       "hash": "visual-diff-frozen"
      }

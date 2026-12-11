@@ -1,7 +1,7 @@
 /**
  * PlanArtifactSubmission — executes one plan_artifact call in named phases: read the submission, check the planning
- * turn, freeze the plan's Task requirements and investigation capture scope, then write the live plan and wait for
- * the user's review. Every failure becomes an error tool result for the model.
+ * turn, freeze the investigation contract (what the work owes, its capture scope and review), then write the live
+ * plan and wait for the user's review. Every failure becomes an error tool result for the model.
  */
 
 import { AppError } from '@shared/errors/appError';
@@ -20,8 +20,6 @@ import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/
 import { prepareInvestigationPlan } from '../../rdc/prepareInvestigationPlan';
 import { RequiredOutputsSchema, type RequiredOutput } from '../../sessions/run/investigationPlanContract';
 import { rdcSessionService } from '../../rdc/RdcSessionService';
-import { TaskRegistry, createSessionTaskStore, getDelegatedTaskScope } from '../tasks';
-import { preparePlanTaskRequirements } from '../tasks/TaskExecutionRequirements';
 import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import type { AgentRole } from '@shared/types/agent';
 import type { ToolCallContent, ToolResultMessage } from '../core/types';
@@ -54,16 +52,14 @@ interface PlanSubmission {
   handoffOptions: Array<{ label: string; agent: string; labelTranslations?: Record<string, string> }>;
 }
 
-type PlanTaskRequirements = Awaited<ReturnType<typeof preparePlanTaskRequirements>>;
 type PlanInvestigation = Awaited<ReturnType<typeof prepareInvestigationPlan>> | null;
 
 export async function executePlanArtifact(call: PlanArtifactCall): Promise<ToolResultMessage> {
   try {
     const submission = readPlanSubmission(call);
     const turnHandle = await checkPlanningTurn(call, submission);
-    const taskRequirements = await freezePlanTaskRequirements(submission, turnHandle);
     const investigation = await freezePlanInvestigation(submission);
-    return await submitPlanForReview(call, submission, turnHandle, taskRequirements, investigation);
+    return await submitPlanForReview(call, submission, turnHandle, investigation);
   } catch (error) {
     return {
       role: 'toolResult',
@@ -138,51 +134,6 @@ async function checkPlanningTurn(call: PlanArtifactCall, submission: PlanSubmiss
     }
   }
   return turnHandle;
-}
-
-/** The Tasks the plan requires (and their proposed revisions), frozen into the reviewed plan. */
-async function freezePlanTaskRequirements(
-  submission: PlanSubmission,
-  turnHandle: TurnHandle | null,
-): Promise<PlanTaskRequirements> {
-  const { args, sessionId } = submission;
-  const requiredTaskIds = args.requiredTaskIds;
-  const delegatedScope = getDelegatedTaskScope(sessionId);
-  if (delegatedScope && (requiredTaskIds !== undefined || args.taskRevisions !== undefined)) {
-    throw new AppError(
-      'TASK_SCOPE_DENIED',
-      'approved Task bindings and revisions belong to the owning planner session, not a delegated Capsule.',
-    );
-  }
-  if (
-    requiredTaskIds !== undefined &&
-    (!Array.isArray(requiredTaskIds) ||
-      requiredTaskIds.length > 128 ||
-      requiredTaskIds.some((id) => typeof id !== 'string' || !id.trim()) ||
-      new Set(requiredTaskIds).size !== requiredTaskIds.length)
-  ) {
-    throw new AppError('PLAN_TASK_REQUIREMENTS_INVALID', 'requiredTaskIds must be distinct existing Task ids.');
-  }
-  if (turnHandle && !delegatedScope && requiredTaskIds === undefined) {
-    const registry = new TaskRegistry(createSessionTaskStore(sessionId));
-    const turnRef = `turn:${turnHandle.turnId}:generation:${turnHandle.generation}`;
-    const unsettled = (await registry.listTasks()).filter(
-      (task) => task.creationTurnRef === turnRef && (task.status === 'pending' || task.status === 'blocked'),
-    );
-    if (unsettled.length) {
-      throw new AppError(
-        'PLAN_TASK_BINDINGS_UNDECLARED',
-        `This planning turn created unfinished Tasks: ${unsettled.map((task) => task.id).join(', ')}. Explicitly set requiredTaskIds to the existing Tasks required by this plan, or [] if none are required. Task names or IDs in Markdown do not freeze their requirements.`,
-      );
-    }
-  }
-  const registry =
-    Array.isArray(requiredTaskIds) && requiredTaskIds.length
-      ? new TaskRegistry(createSessionTaskStore(sessionId))
-      : null;
-  if (args.taskRevisions !== undefined && !registry)
-    throw new AppError('PLAN_TASK_REQUIREMENTS_INVALID', 'taskRevisions requires requiredTaskIds.');
-  return registry ? await preparePlanTaskRequirements(registry, requiredTaskIds as string[], args.taskRevisions) : [];
 }
 
 /** What the plan hands over beside its report: what the Mission declares for this request and what settings require. */
@@ -274,7 +225,6 @@ async function submitPlanForReview(
   call: PlanArtifactCall,
   submission: PlanSubmission,
   turnHandle: TurnHandle | null,
-  taskRequirements: PlanTaskRequirements,
   investigation: PlanInvestigation,
 ): Promise<ToolResultMessage> {
   const { toolCall, agentId } = call;
@@ -284,9 +234,9 @@ async function submitPlanForReview(
       sourceAgentId: agentId,
       projectRoot: runtimeContext.projectRootPath ?? runtimeContext.effectivePlan?.projectRootPath ?? null,
       handoff,
-      tasks: taskRequirements,
+      investigation: investigation !== null,
     });
-  const markdown = composePlanMarkdown({ title, summary, content, taskRequirements, investigation });
+  const markdown = composePlanMarkdown({ title, summary, content, investigation });
   if (turnHandle) turnHandle.approvedPlan = null;
   call.onExecutionStart?.();
   const written = planArtifactWriter.writeLivePlan(sessionId, markdown);

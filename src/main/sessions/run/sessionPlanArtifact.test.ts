@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { StorageIo } from '../../runtime/StorageIo';
 import { SessionArtifactResolver } from '../artifacts/SessionArtifactResolver';
-import { parsePlanTaskRequirements, renderPlanTaskRequirements } from './planTaskRequirements';
+import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
+import { renderInvestigationPlanContract } from './investigationPlanContract';
 import { LIVE_PLAN_URI, PlanArtifactWriter, composePlanMarkdown, sectionsFromMarkdown } from './sessionPlanArtifact';
-import type { PlanTaskRequirement } from './planTaskRequirements';
 
 describe('PlanArtifactWriter', () => {
   const roots: string[] = [];
@@ -69,58 +69,25 @@ describe('PlanArtifactWriter', () => {
       expect(await readFile(absolutePath, 'utf8')).toBe(markdown);
     }
   });
+  it('rejects a plan that still freezes Tasks after its contract and leaves the file intact', async () => {
+    const { writer, resolver } = await fixture();
+    const contract = renderInvestigationPlanContract({ ...CONTRACT_OBLIGATIONS, mission: 'debugger' });
+    const markdown = `# Plan\n\n${contract}\n## Task execution requirements\n\n\`\`\`json\n{"tasks":[]}\n\`\`\`\n`;
+    const uri = 'session://plans/plan-with-tasks.md';
+    const { hash } = resolver.write('sess', uri, markdown);
+    const { absolutePath } = resolver.resolve('sess', uri);
+    expect(() => writer.readMarkdown('sess', uri, hash)).toThrowError(
+      expect.objectContaining({
+        code: 'STORAGE_SCHEMA',
+        message: expect.stringContaining('contract must terminate the plan'),
+      }),
+    );
+    expect(() => writer.readMarkdown('sess', uri, hash)).toThrow(absolutePath);
+    expect(await readFile(absolutePath, 'utf8')).toBe(markdown);
+  });
 });
 
 describe('plan markdown helpers', () => {
-  const task: PlanTaskRequirement = {
-    taskId: 'task-review',
-    revision: 3,
-    subject: 'Independent review',
-    description: 'Review current material only.',
-    blockedBy: ['task-generation'],
-    completionRequirements: [{ key: 'review', kind: 'text' }],
-    executionRequirements: {
-      mode: 'subagent',
-      requiredSkillIds: ['review-method'],
-      independentOfTaskIds: ['task-generation'],
-    },
-  };
-
-  it('includes the exact main-owned Task obligations in the reviewed and hashed Markdown', () => {
-    const input = { title: 'Plan', summary: ['Goal'], content: '## Work\nRead and verify.' };
-    const markdown = composePlanMarkdown({ ...input, taskRequirements: [task] });
-    expect(parsePlanTaskRequirements(markdown)).toEqual([task]);
-    expect(sectionsFromMarkdown(markdown).map((section) => section.heading)).toEqual(['Work']);
-    expect(
-      composePlanMarkdown({
-        ...input,
-        taskRequirements: [
-          {
-            ...task,
-            completionRequirements: [
-              { key: 'review', kind: 'text' },
-              { key: 'limitations', kind: 'text' },
-            ],
-          },
-        ],
-      }),
-    ).not.toBe(markdown);
-    expect(() => composePlanMarkdown({ ...input, content: markdown })).toThrow('generated from requiredTaskIds');
-  });
-
-  it('keeps old plans readable without inferring execution proofs from prose', () => {
-    expect(parsePlanTaskRequirements('# Plan\n\nMust delegate the review.')).toEqual([]);
-    expect(() => parsePlanTaskRequirements('## Task execution requirements\ninvalid')).toThrow('malformed');
-    const section = renderPlanTaskRequirements([task]);
-    expect(() => parsePlanTaskRequirements(section + section)).toThrow('duplicate');
-    expect(() => parsePlanTaskRequirements(section + '\nUnbound trailing instructions.')).toThrow('terminate');
-    expect(() =>
-      renderPlanTaskRequirements([
-        { ...task, executionRequirements: { ...task.executionRequirements!, mode: 'direct' } },
-      ]),
-    ).toThrow();
-  });
-
   it('composes title, summary and content then splits ## sections', () => {
     const markdown = composePlanMarkdown({
       title: 'Frame drop',

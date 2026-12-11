@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TaskRegistry } from './TaskRegistry';
 import { FileTaskStore } from './TaskStore';
 import { createTaskTools } from './TaskTools';
-import { snapshotTaskRequirement } from './TaskExecutionRequirements';
 
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
@@ -145,8 +144,8 @@ describe('TaskTools', () => {
       executionRequirements: { mode: 'subagent', profileId: 'verifier', independentOfTaskIds: [sourceId] },
     });
     const review = (await registry.getTask(reviewId!))!;
-    expect(snapshotTaskRequirement(review).blockedBy).toEqual([sourceId]);
-    expect(snapshotTaskRequirement(review).executionRequirements?.independentOfTaskIds).toEqual([sourceId]);
+    expect(review.blockedBy).toEqual([sourceId]);
+    expect(review.executionRequirements?.independentOfTaskIds).toEqual([sourceId]);
     expect(await registry.canStart(reviewId!)).toBe(false);
   });
 

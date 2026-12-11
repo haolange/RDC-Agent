@@ -5,7 +5,11 @@ description: Execute a frozen RenderDoc investigation plan, deliver in place, an
 
 # RenderDoc Execution
 
-General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵守限制。
+General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和实际回执遵守限制。
+
+## 开工
+
+开工第一步，按计划正文和合同用 `task_create` 一次建好 Task：合同里每项 `requiredOutputs` 的 `key` 写进某个 Task 的 `completionRequirements`；交给内部 Agent 的步骤写 `mode: subagent` 和按 $investigation-roles 选定的 `profileId`；依赖用 `task_update(addBlockedBy)` 建立。执行中可以增、拆、作废 Task。合同里的交付与独立核验由用户批准，不能改；确需改变时写进终答，由用户切回 Mission。
 
 ## 调查主线
 
@@ -31,7 +35,7 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 
 - **Mission Loop**：需要改变调查目标、输入或战略时，保存 Checkpoint，写清依据，由用户切回 Mission。范围内的替代实验直接推进。
 - 额度有限：先做能决定下一步的检查，为恢复和收口留出余量。
-- 压缩或续跑后回查用户原话、冻结计划、Checkpoint 和回执；计划估算只供排程。
+- 压缩或续跑后回查用户原话、冻结计划、Checkpoint 和回执；Task 的 `estimatedToolCalls` 只供排程。
 
 ## 现场与实验
 
@@ -41,15 +45,15 @@ General 读冻结计划和最新 Checkpoint，按用户原话和实际回执遵�
 - **取图**：临时图不可读或缺颜色目标时用 `rd.session.observe` 或导出写出。
 - **留存原文**：审查需要原生文本或补丁时，调用前指定新输出路径。对回执的 `saved_path` 用 `read_file(pinEvidence=true)` 分页覆盖所需原文，核对整文件哈希，把各页 URI 连同回执授给 Verifier。
 - **实验**：选有依据、预测可区分且可撤销的改动，由 executor 按 $rdc-tool-shell 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响判断的读数或图像。
-- 在计划边界内用 `task_create`／`task_update` 调整 Tasks；用户没有要求时不写持久 Memory。
+- 用户没有要求时不写持久 Memory。
 
 ## 委派与独立审查
 
 现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。证据区分不开解释或审查发现目标仍未解决时交给 Investigator，实测后带新证据复审。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
 
-派内部 Agent 时把对应必需 Task 的 `taskId` 传入 `subagent`。独立审查只针对已结算的来源；大 Task 还在调查时，先结算已得定位材料再续办。需要改变已冻结的义务时，经 `plan_artifact.taskRevisions` 修订。
+派内部 Agent 时把对应 Task 的 `taskId` 传入 `subagent`。独立审查只针对已结算的来源；大 Task 还在调查时，先结算已得定位材料再续办。
 
-- 新实验的 Claim 由绑定的 Verifier Task 独立核验：把 Claim 或来源 Task 的 ID 放进 `subjectIds`，运行时附上它依赖的证据与回执。
+- 新实验的 Claim 由绑定的 Verifier Task 独立核验：主张形成后建这个 Task（`mode: subagent`、`profileId: verifier`，`independentOfTaskIds` 填产出主张的 Task），把 Claim 或来源 Task 的 ID 放进 `subjectIds`，运行时附上它依赖的证据与回执。
 
 ## 材料
 

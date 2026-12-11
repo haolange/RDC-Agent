@@ -1,6 +1,5 @@
 import { agentAccessCeiling, type AgentManifestDefinition } from '@shared/types/agentManifest';
 import { AppError } from '@shared/errors/appError';
-import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
 import {
   combineActiveSkillAllowlists,
   isToolAllowedByFrozenAllowlist,
@@ -9,34 +8,18 @@ import {
 import { agentRuntimeConfigService } from '../../settings/agent-manifests/AgentRuntimeConfigService';
 import { compileEffectivePolicy } from '../permissions/PolicyCompiler';
 import { approvedExecutionOfferForAgent } from '../../sessions/run/handoffSkills';
-import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 
-/** Compare explicit contracts only. Never add methods or infer them from prose. */
-export function assertDirectTaskSkillPreparation(
-  tasks: readonly PlanTaskRequirement[],
-  skillIds: readonly string[],
-): void {
-  for (const task of tasks) {
-    if (task.executionRequirements?.mode !== 'direct') continue;
-    const missing = task.executionRequirements.requiredSkillIds.filter((id) => !skillIds.includes(id));
-    if (missing.length)
-      throw new AppError(
-        'TASK_EXECUTION_REQUIREMENTS',
-        `Task ${task.taskId} requires preloaded methods missing from the target preparation: ${missing.join(', ')}. If these are reading guidance, revise the same Task through plan_artifact; otherwise explicitly prepare them through the declared handoff/profile. No methods were added.`,
-      );
-  }
-}
-
-/** Preflight the existing target profile and declared handoff, not a future execution proof. */
+/**
+ * Preflight the existing target profile and declared handoff, not a future execution proof. The target reads the plan;
+ * for an investigation it also creates the Tasks that fill the contract's outputs and delegates its independent review.
+ */
 export function assertDeclaredHandoffSkillCompatibility(input: {
   target: AgentManifestDefinition;
   requiredSkillIds: readonly string[];
-  tasks: readonly PlanTaskRequirement[];
+  investigation: boolean;
   projectRoot: string | null;
 }): void {
   const ids = [...new Set([...input.target.skills, ...input.requiredSkillIds])];
-  assertDirectTaskSkillPreparation(input.tasks, ids);
   const skills = ids.map((id) => {
     const skill = agentRuntimeConfigService.loadSkill(id, input.projectRoot ?? undefined, input.target.id);
     if (!skill)
@@ -53,11 +36,9 @@ export function assertDeclaredHandoffSkillCompatibility(input: {
     skills.map((skill) => skill.allowedTools),
   );
   const policy = compileEffectivePolicy(input.projectRoot);
-  const requiredTools = [
-    'artifact_read',
-    ...(input.tasks.some((task) => task.executionRequirements?.mode !== 'subagent') ? ['task_update'] : []),
-    ...(input.tasks.some((task) => task.executionRequirements?.mode === 'subagent') ? ['subagent'] : []),
-  ];
+  const requiredTools = input.investigation
+    ? ['artifact_read', 'task_create', 'task_update', 'subagent']
+    : ['artifact_read'];
   for (const tool of requiredTools) {
     if (
       policy.deniedTools.includes(tool) ||
@@ -82,8 +63,6 @@ export function assertExecutionOfferSkillCompatibility(input: {
 }): void {
   const offer = approvedExecutionOfferForAgent(input.sessionId, input.agentId);
   if (!offer) return;
-  const plan = planArtifactWriter.readMarkdown(input.sessionId!, offer.plan.uri, offer.plan.hash);
-  assertDirectTaskSkillPreparation(parsePlanTaskRequirements(plan.markdown), input.preloadedSkillIds);
   const missing = offer.requiredSkillIds.filter((id) => !input.preloadedSkillIds.includes(id));
   if (missing.length)
     throw new AppError(

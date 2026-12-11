@@ -2,8 +2,7 @@ import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { INVESTIGATION_DELIVERABLES, INVESTIGATION_VERIFICATION_TARGETS } from '@shared/types/renderdocInvestigation';
 import { PLAN_INVESTIGATION_HEADING } from '@shared/utils/planAppendix';
-import { PLAN_TASK_REQUIREMENTS_HEADING } from '@shared/types/taskExecution';
-import { CompletionRequirementSchema } from './planTaskRequirements';
+import { CompletionRequirementSchema } from '@shared/types/taskExecution';
 
 const id = z.string().trim().min(1).max(256);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -75,7 +74,7 @@ export function renderInvestigationPlanContract(input: InvestigationPlanContract
   return `${PLAN_INVESTIGATION_HEADING}\n\n\`\`\`json\n${JSON.stringify(contract, null, 2)}\n\`\`\`\n`;
 }
 
-/** Read only the main-generated section immediately preceding Task obligations, if present. */
+/** Read only the main-generated section that terminates the plan, if present. */
 export function parseInvestigationPlanContract(markdown: string): InvestigationPlanContract | null {
   const marker = `${PLAN_INVESTIGATION_HEADING}\n\n\`\`\`json\n`;
   const headings = [...markdown.matchAll(/^## Investigation execution contract[^\n]*$/gm)];
@@ -86,9 +85,8 @@ export function parseInvestigationPlanContract(markdown: string): InvestigationP
   }
   const tail = markdown.slice(index + marker.length);
   const end = tail.indexOf('\n```');
-  const remaining = end < 0 ? '' : tail.slice(end + 4).trim();
-  if (end < 0 || (remaining && !remaining.startsWith(`${PLAN_TASK_REQUIREMENTS_HEADING}\n`))) {
-    throw new AppError('PLAN_INVESTIGATION_INVALID', 'contract must precede the Task section or terminate the plan.');
+  if (end < 0 || tail.slice(end + 4).trim()) {
+    throw new AppError('PLAN_INVESTIGATION_INVALID', 'contract must terminate the plan.');
   }
   return InvestigationPlanContractSchema.parse(JSON.parse(tail.slice(0, end)));
 }

@@ -276,7 +276,7 @@ export class TurnHandle {
   /** This turn executes an approved plan and must not complete while delegated work remains active. */
   requiresApprovedGoalClosure = false;
   /** The outputs the approved plan's contract requires; completed needs a completed Task filling each one. */
-  requiredOutputs: readonly import('../../sessions/run/planTaskRequirements').CompletionRequirement[] = [];
+  requiredOutputs: readonly import('@shared/types/taskExecution').CompletionRequirement[] = [];
   /** Verifies a user-override messageId against durable session user messages, returning its text when valid. */
   verifyUserOverrideMessage: ((userMessageId: string) => string | null) | null = null;
   /** Lists eligible human-authored post-approval user messages that may authorize userOverride. */

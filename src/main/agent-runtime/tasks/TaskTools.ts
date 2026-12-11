@@ -21,7 +21,7 @@ import {
   CompletionRequirementsSchema,
   EstimatedToolCallsSchema,
   TaskExecutionRequirementsSchema,
-} from '../../sessions/run/planTaskRequirements';
+} from '@shared/types/taskExecution';
 import {
   COMPLETION_REQUIREMENTS_JSON_SCHEMA,
   ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
@@ -29,7 +29,7 @@ import {
 } from './taskExecutionSchemas';
 import { INVALIDATED_REVIEW_GUIDANCE, TaskRegistry, type TaskRecord, type TaskStatus } from './TaskRegistry';
 import { readTaskBudgetSnapshot, type TaskLiveBudgetSnapshot } from './TaskBudgetSnapshot';
-import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRequirements } from './taskExecutionSchemas';
 import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
 import type { StartTaskExecutionOptions } from './TaskContracts';

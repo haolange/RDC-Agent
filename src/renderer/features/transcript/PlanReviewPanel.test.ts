@@ -11,12 +11,12 @@ const markdown = [
   '先读阴影 pass 前后的同一区域读数。',
   '',
   '## Execution references',
-  '- 前置 Task `task_1795001979310_9f3a2b1c`',
+  '- 前置读数 `session://tool-outputs/shadow-before.json`',
   '',
-  '## Task execution requirements',
+  '## Investigation execution contract',
   '',
   '```json',
-  '{"tasks":[]}',
+  '{"mission":"debugger"}',
   '```',
 ].join('\n');
 
@@ -73,12 +73,12 @@ it('shows the reader-facing body and keeps the execution appendix collapsed', as
     const panel = document.querySelector('[data-testid="plan-review-panel"]')!;
     const [body, references] = [...panel.querySelectorAll('[data-markdown]')].map((node) => node.textContent ?? '');
     expect(body).toContain('先读阴影 pass 前后的同一区域读数');
-    expect(body).not.toContain('task_1795001979310_9f3a2b1c');
+    expect(body).not.toContain('shadow-before.json');
     const appendix = panel.querySelector<HTMLDetailsElement>('[data-testid="plan-appendix"]')!;
     expect(appendix.open).toBe(false);
     expect(appendix.querySelector('summary')?.textContent).toBe('chat.planReviewExecutionReferences');
-    expect(references).toContain('task_1795001979310_9f3a2b1c');
-    expect(references).toContain('### Task execution requirements');
+    expect(references).toContain('shadow-before.json');
+    expect(references).toContain('### Investigation execution contract');
     expect(references).not.toContain('Execution references');
     for (const label of ['chat.planReviewExport', 'chat.planReviewSave', 'chat.planReviewCopy']) {
       expect(panel.querySelector(`[aria-label="${label}"]`)?.getAttribute('data-tooltip')).toBe(label);

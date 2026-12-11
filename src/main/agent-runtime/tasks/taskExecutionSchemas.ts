@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { TaskExecutionRequirementsSchema } from '../../sessions/run/planTaskRequirements';
+import type { TaskExecutionRequirementsSchema } from '@shared/types/taskExecution';
 
 const id = z.string().trim().min(1).max(256);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);

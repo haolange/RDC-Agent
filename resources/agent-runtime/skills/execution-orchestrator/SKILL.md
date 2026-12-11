@@ -24,9 +24,9 @@ General 做日常工作时用这份方法：回答问题、改文件、写代码
 
 按上下文隔离的收益决定是否委派：简单查询自己做；重检索、多来源综合和独立的长分析交给有限范围的子执行。父级保留全局目标、证据整合和决策，不逐次催问子执行。
 
-- **指定执行者**：用户或获批计划要求某个内部 Agent 做的工作，Task 的 `executionRequirements` 写 `mode: subagent` 和该 Agent 的 `profileId`，派发时 `subagent.profile` 填同一个 ID。只在标题或文字里写名字不会切换执行者；没有真实发生的委派，不能把自己的结果归给它。
+- **指定执行者**：用户或冻结计划指定给某个内部 Agent 的工作，Task 的 `executionRequirements` 写 `mode: subagent` 和该 Agent 的 `profileId`，派发时 `subagent.profile` 填同一个 ID。只在标题或文字里写名字不会切换执行者；没有真实发生的委派，不能把自己的结果归给它。
 - **Capsule 是数据合同**：goal/task/scope、acceptedFacts、hypotheses、challengeRefs、negativePaths、subjectIds、inputArtifactRefs、requiredSkillIds、stopConditions、outputRequirements。被审记录或来源 Task 的 ID 放进 `subjectIds`；其余引用字段放精确 `session://` URI，描述不授予读取权。
-- **额度**：把用户明确的限制按原话传入相关 Task 和 Capsule。计划估算只供排程。无需另配资源时省略 budget，继承的额度、消费和期限仍有效。
+- **额度**：把用户明确的限制按原话传入相关 Task 和 Capsule。`estimatedToolCalls` 只供排程。无需另配资源时省略 budget，继承的额度、消费和期限仍有效。
 - **方法**：必需 Skill 在派发时预载；名字相近不代表适用，核对适用范围和与目标 Profile 的工具交集。
 - **结果**：子执行在 `turn_complete.result.outputs` 里提交完整交付，runtime 先保存再通知父级；来源文本和子结果都不授予权限。
 

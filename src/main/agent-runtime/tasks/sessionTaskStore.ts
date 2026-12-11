@@ -42,10 +42,6 @@ export function removeSessionTasks(sessionId: string): void {
 export function createSessionTaskStore(sessionId: string): FileTaskStore {
   return new FileTaskStore(resolveSessionTasksDir(sessionId), {
     changeScope: sessionId,
-    readApprovedRequirements: async () => {
-      const { readApprovedPlanTasks } = await import('../../sessions/run/ApprovedPlanTasks');
-      return readApprovedPlanTasks(sessionId);
-    },
     reviewArtifactHash: async (uri) => {
       const { sessionArtifactResolver } = await import('../../sessions/artifacts/SessionArtifactResolver');
       const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');

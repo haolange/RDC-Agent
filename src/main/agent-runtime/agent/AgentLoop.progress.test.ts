@@ -23,7 +23,6 @@ import { createApprovedGoalClosingCheck } from '../orchestration/AgentTurnComple
 import { createTurnCompletionTool } from '../orchestration/TurnControlTools';
 import { TurnHandle } from '../orchestration/TurnCoordinator';
 import { FileTaskStore, TaskRegistry, resolveSessionTasksDir } from '../tasks';
-import { snapshotTaskRequirement } from '../tasks/TaskExecutionRequirements';
 import { agentLoop, type AgentContext, type ToolExecutor } from './AgentLoop';
 import { AgentLoopTerminationError, RUNTIME_NO_PROGRESS_INSTRUCTION } from './LoopProgressGuard';
 import type {
@@ -720,15 +719,14 @@ const closingRun = (turn: TurnHandle, sessionId: string) =>
 it('returns a rejected partial in its own tool result so the same turn continues and ends in one reply', async () => {
   const sessionId = `completion-partial-feedback-${randomUUID()}`;
   const taskDir = resolveSessionTasksDir(sessionId);
-  let approved: ReturnType<typeof snapshotTaskRequirement>[] = [];
-  const registry = new TaskRegistry(new FileTaskStore(taskDir, { readApprovedRequirements: async () => approved }));
+  const registry = new TaskRegistry(new FileTaskStore(taskDir));
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: randomUUID(), generation: 1 });
   turn.requiresApprovedGoalClosure = true;
   const gate = scriptedGate(['reject', 'accept']);
   turn.closingReview = gate;
   try {
     const task = await registry.createTask('Finish approved investigation');
-    approved = [snapshotTaskRequirement(task)];
+    turn.requiredOutputs = [{ key: 'investigation', kind: 'text' }];
     const deadlineAt = Date.now() + 60_000;
     const first = await registry.startExecution(task.id, {
       mode: 'direct',
@@ -787,7 +785,11 @@ it('returns a rejected partial in its own tool result so the same turn continues
           await registry.settleExecution(next.id, {
             expectedGeneration: 2,
             status: 'completed',
-            result: { disposition: 'completed', summary: 'Inspected the remaining branch.', outputs: {} },
+            result: {
+              disposition: 'completed',
+              summary: 'Inspected the remaining branch.',
+              outputs: { investigation: 'Both branches inspected.' },
+            },
           });
         },
       ),
@@ -812,15 +814,13 @@ it('returns a rejected partial in its own tool result so the same turn continues
 it('records a partial only once the closing review accepts it, then takes the reply', async () => {
   const sessionId = `completion-partial-accepted-${randomUUID()}`;
   const taskDir = resolveSessionTasksDir(sessionId);
-  let approved: ReturnType<typeof snapshotTaskRequirement>[] = [];
-  const registry = new TaskRegistry(new FileTaskStore(taskDir, { readApprovedRequirements: async () => approved }));
+  const registry = new TaskRegistry(new FileTaskStore(taskDir));
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: randomUUID(), generation: 1 });
   turn.requiresApprovedGoalClosure = true;
   const gate = scriptedGate(['accept']);
   turn.closingReview = gate;
   try {
-    const task = await registry.createTask('Finish approved investigation');
-    approved = [snapshotTaskRequirement(task)];
+    turn.requiredOutputs = [{ key: 'investigation', kind: 'text' }];
     const requests: Context[] = [];
     const provider: ProviderStrategy = {
       api: TEST_MODEL.api,

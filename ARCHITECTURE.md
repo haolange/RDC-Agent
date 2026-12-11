@@ -681,7 +681,7 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
 会话从 owning turn 的完成回执发布唯一正文。模型响应的终止事件关闭该响应对应的工作段，模型阶段标记仅描述该响应。用户发起的新消息可以直接说明上一轮结果。
 
 - **何时收口**：批准执行交接、当前回合实际调用工具或已提交完成声明时，按当前执行合同收口。普通对话不因自然终答自动完成 Investigation 或 Task。
-- **获批 Mission 计划**由 General 继承对应领域完成合同。`completed` 经 turn / Mission 收口门禁检查：必要 Task、当前版本核验、相关 open Challenge、活动子执行、可解引用的 `MissionCheckpoint`、ready report、canonical `final_answer` 与原现场恢复。
+- **获批 Mission 计划**由 General 继承对应领域完成合同。`completed` 经 turn / Mission 收口门禁检查：计划合同的每项 `requiredOutputs` 都由某个仍成立的已完成 Task 的当前结果交出、当前版本核验、相关 open Challenge、活动子执行、可解引用的 `MissionCheckpoint`、ready report、canonical `final_answer` 与原现场恢复。
 - **证据引用**：`turn_complete.evidenceRefs` 精确引用当前 ready report 的 URI 和内容哈希。
   - 声明前检查该报告的完整领域合同（报告状态、所需实验与相关未解 Challenge），缺口作为工具错误返回。
   - Debugger 目标在计划合同由 `verificationTarget` 区分：定位/状态检查等 `observed_evidence` 目标可凭充分的当前观测证据完成；凡声明因果/反事实（`causal_counterfactual`）的根因结论，须投影当前因果 Claim 并引用同一合格实验（五份签名回执）。`debugger` / `analyzer` / `optimizer` 对称支持独立 `verifier` 的已结算读取核验（`src/main/investigation/debuggerCompletion.ts`）：按所有计入的独立 Verifier 读取合并覆盖，缺口时点名缺少的 Claim / Evidence / Experiment 或基线／变体引用；以原图核验时，两张图的字节须分别匹配对应阶段签名测量中的 SHA-256。
@@ -766,7 +766,7 @@ renderer 只发一次调用，并按返回的 `send` 在规划回合结束后发
 
 ### Task 预算与取消
 
-Task 可通过通用 `executionRequirements` 声明必要的执行方式、必需方法与独立性来源；`plan_artifact` 绑定必需 Task，并把主进程读取的要求快照纳入批准 hash。启动、实际准备和结算核对同一义务与执行来源，不以描述或 metadata 充当保证。重规划可在原计划门显式提出同一 Task 的定义修订，批准后保留原执行、root、消费和期限，不重开已完成的 Task。字段、修订和完成门见 runtime-kernel。
+Task 可通过通用 `executionRequirements` 声明必要的执行方式、必需方法与独立性来源；启动、实际准备和结算核对同一要求与执行来源，不以描述或 metadata 充当保证。Mission 不建 Task：计划只冻结义务（计划合同的 `requiredOutputs` 与 `independentReview`，纳入批准 hash），获批执行的 General 在执行期按冻结计划创建、拆分和作废 Task；义务需要改变时写进终答，由用户切回 Mission 重新规划。字段与完成门见 runtime-kernel。
 
 **持久预算**：
 

@@ -54,7 +54,27 @@ describe('builtin profile contracts', () => {
     );
   });
 
-  it('fails when a Mission stops preloading the team roster it plans Tasks with', () => {
+  it('fails when a Mission regains the Task tools that belong to the executing Agent', () => {
+    const root = copyBuiltinRuntime();
+    const analyzerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'analyzer.agent.md');
+    const source = readFileSync(analyzerPath, 'utf8');
+    const mutated = source.replace('turn_complete,', 'task, turn_complete,');
+    expect(mutated).not.toBe(source);
+    writeFileSync(analyzerPath, mutated, 'utf8');
+    expect(() => assertBuiltinProfileContracts(root)).toThrow(/analyzer tools must not include task/);
+  });
+
+  it('fails when a Mission can no longer declare its own planning or report outcome', () => {
+    const root = copyBuiltinRuntime();
+    const debuggerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'debugger.agent.md');
+    const source = readFileSync(debuggerPath, 'utf8');
+    const mutated = source.replace('turn_complete, ', '');
+    expect(mutated).not.toBe(source);
+    writeFileSync(debuggerPath, mutated, 'utf8');
+    expect(() => assertBuiltinProfileContracts(root)).toThrow(/debugger tools must include turn_complete/);
+  });
+
+  it('fails when a Mission stops preloading the team roster it plans the work with', () => {
     const root = copyBuiltinRuntime();
     const optimizerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'optimizer.agent.md');
     const source = readFileSync(optimizerPath, 'utf8');

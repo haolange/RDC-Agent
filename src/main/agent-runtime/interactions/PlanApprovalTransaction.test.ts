@@ -99,7 +99,7 @@ function deps(overrides: Partial<PlanApprovalDeps> = {}): PlanApprovalDeps & { d
         uri: 'session://plans/plan-frozen.md',
         markdown: '# Find the drop',
         hash: expected,
-        taskRequirements: [],
+        investigation: null,
       }),
       writeFrozenPlan: (_id, staged) => {
         disk.frozen.set(staged.uri, staged.markdown);
@@ -118,7 +118,6 @@ function deps(overrides: Partial<PlanApprovalDeps> = {}): PlanApprovalDeps & { d
         disk.state = structuredClone(document);
       },
     },
-    installTaskRevisions: vi.fn(async () => undefined),
     isCurrent: () => true,
     onDiagnostic: (message) => diagnostics.push(message),
     ...overrides,

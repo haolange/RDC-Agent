@@ -103,7 +103,7 @@ const planRevision = (revision) => {
     title: '定位 vkcube 帧的唯一 draw 调用',
     summary: steps,
     content: `## 目标\n\n确认这一帧只有一次 draw 调用，并说明它画了什么。\n\n## 步骤\n\n${steps.map((item, index) => `${index + 1}. ${item}。`).join('\n')}\n\n## 完成标准\n\n每一步都有回放证据；无法确认的部分单独列出。\n`,
-    requiredTaskIds: [],
+    requiredOutputs: [{ key: 'draw_summary', kind: 'text', description: '这一帧唯一的 draw 调用画了什么' }],
   };
 };
 const DELEGATION = {

@@ -4,7 +4,6 @@ import { buildSharedAgentEvent, type AgentEventBridgeContext } from '../AgentEve
 import { planArtifactWriter, type PlanArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { planReviewStateStore, type PlanReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { runtimeLogService } from '../../runtime/RuntimeLogService';
-import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { resolveRecoverablePlan } from './planReviewRecovery';
 import { resolveApprovedHandoff } from './approvedHandoffRecovery';
@@ -17,7 +16,6 @@ import type {
   ConversationAnswerPlanReviewRequest,
   ConversationAnswerPlanReviewResult,
 } from '@shared/types/planReview';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TurnHandle } from '../orchestration/TurnCoordinator';
 import type { ConversationPlanReview, PlanReviewHandoffIdentity } from '@shared/types/planReview';
 import type { AgentApprovalEventPayload, AgentEvent } from '@shared/types/agentRuntime';
@@ -240,11 +238,6 @@ export class AgentPlanReviewRequestService {
     private readonly store: PlanReviewStateStore = planReviewStateStore,
   ) {}
 
-  /** The revisions announce themselves to the planning turn and the right rail (TaskChangeRouting). */
-  private installTaskRevisions(sessionId: string, tasks: readonly PlanTaskRequirement[]): Promise<void> {
-    return new TaskRegistry(createSessionTaskStore(sessionId)).installApprovedTaskRevisions(tasks);
-  }
-
   async request(input: AgentPlanReviewRequestInput): Promise<string> {
     const turnId = input.turnId?.trim();
     if (!turnId) {
@@ -389,7 +382,6 @@ export class AgentPlanReviewRequestService {
         {
           writer: this.writer,
           store: this.store,
-          installTaskRevisions: (owner, tasks) => this.installTaskRevisions(owner, tasks),
           isCurrent: () => this.pending.get(input.reviewId) === pending && !pending.signal?.aborted,
           onDiagnostic: (message) =>
             runtimeLogService.log({

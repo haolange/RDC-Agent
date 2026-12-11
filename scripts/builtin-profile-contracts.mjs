@@ -77,6 +77,10 @@ const MISSION_FORBIDDEN_TOOLS = [
   // Missions orchestrate planning: capture observation is delegated to executor under a delegated lease.
   'rdc_probe',
   'rdcProbe',
+  // Missions plan what the work owes; General creates the Tasks once execution starts.
+  'task',
+  'task_create',
+  'task_update',
   // Knowledge and web retrieval are delegated to researcher.
   'web',
   'web_fetch',
@@ -104,7 +108,16 @@ const GENERAL_REQUIRED_TOOLS = [
   'knowledge',
   'investigation',
 ];
-const MISSION_REQUIRED_TOOLS = ['read', 'search', 'askUser', 'task', 'planArtifact', 'tool_search', 'investigation'];
+const MISSION_REQUIRED_TOOLS = [
+  'read',
+  'search',
+  'askUser',
+  // Declares partial or blocked planning and the report written when the user returns.
+  'turn_complete',
+  'planArtifact',
+  'tool_search',
+  'investigation',
+];
 
 function assert(condition, message) {
   if (!condition) {
