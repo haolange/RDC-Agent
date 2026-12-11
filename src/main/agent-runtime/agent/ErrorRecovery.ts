@@ -148,7 +148,7 @@ export function classifyRecoveryCategory(error: Error): ErrorCategory {
   if (isProviderStreamProtocolError(error)) {
     return 'stream_protocol';
   }
-  if (findProviderTimeoutError(error)) {
+  if (findProviderTimeoutError(error) || isTransportFailure(error)) {
     return 'network_error';
   }
   const wire = findProviderWireFailureError(error);
@@ -373,6 +373,35 @@ export class ErrorRecovery {
       reason: 'max_tokens reached and recovery limit exhausted',
     };
   }
+}
+
+/** Socket and DNS failures Node and undici report in an error's `code`. */
+const TRANSPORT_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ECONNABORTED',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EPIPE',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ENETDOWN',
+]);
+
+/**
+ * A request that never got an HTTP answer: undici reports it as `TypeError: fetch failed` and puts the socket or DNS
+ * code on the cause, where message matching cannot see it.
+ */
+function isTransportFailure(error: Error): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    const code = readErrorCode(current);
+    if (code && (TRANSPORT_CODES.has(code) || code.startsWith('UND_ERR_'))) return true;
+    if (current.name === 'TypeError' && current.message === 'fetch failed') return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 function readErrorCode(error: Error): string | undefined {

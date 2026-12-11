@@ -4,6 +4,7 @@ import { nowMs } from '@shared/utils/id';
 import { resolveHandoffPrompt } from '@shared/utils/handoffLabels';
 import { AppError } from '@shared/errors/appError';
 import { investigationRecordLink } from '@shared/types/renderdocInvestigation';
+import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { settingsService } from '../settings/settings-core/SettingsService';
 import { isHandoffOfferedAtTurnEnd } from '../agent-runtime/interactions/handoffSurface';
 import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
@@ -125,6 +126,11 @@ const TRACE_PUBLISH_MIN_INTERVAL_MS = 160;
  * One running conversation turn: the assistant message and its stream state, the patch scheduler that persists and
  * publishes it, and the phases that run the Agent turn and commit its terminal state.
  */
+/** The report link line appended to an investigation turn's message; the chat expands it into a result card. */
+function reportLinkLine(uri: string, hash: string): string {
+  return `\n\n[${diagnosticText('investigationReport')}](${investigationRecordLink(uri, hash)})`;
+}
+
 class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   readonly host: ConversationTurnOutput;
   readonly sessionId: string | null;
@@ -346,12 +352,30 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     });
     this.canonicalOutput = { finalAnswerText: receipt.finalAnswerText };
     if (!this.approvedPlanExit) requireCanonicalFinalAnswer(this.canonicalOutput);
-    if (receipt.deliveredReport) {
-      const { uri, hash } = receipt.deliveredReport;
-      const link = investigationRecordLink(uri, hash);
-      this.canonicalOutput = {
-        finalAnswerText: `${receipt.finalAnswerText.trimEnd()}\n\n[${diagnosticText('investigationReport')}](${link})`,
-      };
+    const delivered = receipt.deliveredReport;
+    const reportLink = delivered ? reportLinkLine(delivered.uri, delivered.hash) : this.savedReportLinkLine();
+    if (reportLink) this.canonicalOutput = { finalAnswerText: `${receipt.finalAnswerText.trimEnd()}${reportLink}` };
+  }
+
+  /**
+   * An approved execution that ends without a delivered report (stopped, paused at the closing review, or failed) still
+   * shows the latest report it saved, draft included, so the work done so far is one click away.
+   */
+  private savedReportLinkLine(): string {
+    if (!this.sessionId || !this.input.preparedTurn.runtime.approvedExecution) return '';
+    const since = this.input.userMessage.createdAt;
+    try {
+      const report = investigationArtifactService
+        .list(this.sessionId, { kind: 'report' })
+        .filter(
+          (entry) => (entry.status === 'ready' || entry.status === 'draft') && Date.parse(entry.createdAt) >= since,
+        )
+        .at(-1);
+      return report ? reportLinkLine(report.contentUri, report.contentHash) : '';
+    } catch (error) {
+      // The stop and failure commits must land even when the investigation index cannot be read.
+      console.error('[ConversationService] saved report lookup failed:', error);
+      return '';
     }
   }
 
@@ -363,8 +387,8 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       message: llmDiagnostic.userMessage,
       technicalMessage: llmDiagnostic.technicalMessage,
     };
-    this.visibleResponse = llmDiagnostic.userMessage;
-    this.currentLoopText = llmDiagnostic.userMessage;
+    this.visibleResponse = llmDiagnostic.userMessage + this.savedReportLinkLine();
+    this.currentLoopText = this.visibleResponse;
     recordLlmDiagnostic(this.input.context, llmDiagnostic);
     // The failure text is the message body (with the error tag); Working keeps only the steps that ran.
     this.commitVisibleAssistantText();
@@ -729,7 +753,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     this.commitTerminalAssistantMessage('message_completed', {
       status: 'stopped',
       stopCause: this.resolvedStopCause(),
-      content: this.assistantMessage.content,
+      content: this.assistantMessage.content + this.savedReportLinkLine(),
       workTrace: finalizeTrace(stoppedTrace, 'stopped'),
     });
   }

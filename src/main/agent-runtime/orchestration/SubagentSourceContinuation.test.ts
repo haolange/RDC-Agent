@@ -44,6 +44,7 @@ import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import {
   delegatedArtifactReferences,
+  grantDelegatedOutput,
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
@@ -590,6 +591,52 @@ it('tells the parent which dependencies the grant left out', async () => {
     expect(projected.notGranted).toEqual([`${related.at(-1)!.uri} (limit)`]);
   } finally {
     readAll.mockRestore();
+    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
+    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('returns what a failed child had already written, so the parent can build on it', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-child-failed-'));
+  const originalUserData = process.env.RDC_AGENT_USER_DATA;
+  process.env.RDC_AGENT_USER_DATA = root;
+  try {
+    const projectRoot = path.join(root, 'project');
+    fs.mkdirSync(projectRoot);
+    const project = await projectWorkspaceStore.createProject(projectRoot);
+    const sessionId = sessionRecordStore.createSession(project.projectId).sessionId;
+    let written = '';
+    const runner = wireSubagentRunner({
+      sendProfileMessage: vi.fn(async (_profile: string, _content: string, options?: AgentProfileTurnOptions) => {
+        const output = sessionArtifactResolver.write(sessionId, 'session://tool-outputs/early-read.json', '{"read":1}');
+        grantDelegatedOutput(options!.sessionId!, output.uri, output.hash);
+        written = output.uri;
+        throw new TypeError('fetch failed');
+      }),
+      systemPromptForAgent: () => 'Read',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const result = await runner.createSubagentTools('general', sessionId)[0]!.execute('child-failed', {
+      goal: 'Read the replay',
+      task: 'Read',
+      scope: 'fixture',
+      acceptedFacts: [],
+      hypotheses: [],
+      challengeRefs: [],
+      negativePaths: [],
+      inputArtifactRefs: [],
+      requiredSkillIds: [],
+      stopConditions: [],
+      outputRequirements: 'Readings',
+      budget: {},
+      profile: 'general',
+      mode: 'wait',
+    } as never);
+    expect(result.isError).toBe(true);
+    const projected = JSON.parse((result.content[0] as { text: string }).text) as { writtenBeforeStop?: string[] };
+    expect(projected.writtenBeforeStop).toEqual([written]);
+  } finally {
     if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
     else process.env.RDC_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });

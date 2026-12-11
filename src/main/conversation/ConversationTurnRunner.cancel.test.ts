@@ -23,6 +23,8 @@ vi.mock('../agent-runtime/attachments/ConversationAttachmentMaterializer', () =>
   hydrateFrozenUserContent: vi.fn(async () => 'inspect'),
 }));
 vi.mock('../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi.fn() } }));
+const investigations = vi.hoisted(() => ({ list: vi.fn((): unknown[] => []) }));
+vi.mock('../investigation/InvestigationArtifactService', () => ({ investigationArtifactService: investigations }));
 const ledger = vi.hoisted(() => ({ record: vi.fn((_event: unknown) => true) }));
 vi.mock('../runtime/LifecycleLedger', () => ({ lifecycleLedger: ledger }));
 vi.mock('./approvedPlanExit', () => ({
@@ -167,6 +169,30 @@ describe('completeProfileTurn kernel cancellation', () => {
     expect(events.some((event) => messageOf(event)?.diagnostic?.code === 'CONVERSATION_LLM_REQUEST_FAILED')).toBe(
       false,
     );
+  });
+
+  it('shows the report an approved execution saved before it was stopped', async () => {
+    const saved = (contentUri: string, createdAt: string) => ({
+      kind: 'report',
+      status: 'draft',
+      contentUri,
+      contentHash: 'd'.repeat(64),
+      createdAt,
+    });
+    investigations.list.mockReturnValueOnce([
+      saved('session://investigation/records/earlier.json', new Date(0).toISOString()),
+      saved('session://investigation/records/draft.json', new Date(5_000).toISOString()),
+    ]);
+    orchestrator.sendProfileMessage.mockImplementationOnce(async (turn) => {
+      turn.onTerminalContext({ messages: [], executionIdentity: {}, status: 'stopped' });
+      throw new DOMException('Aborted', 'AbortError');
+    });
+    const { events, done } = runTurn(true);
+    await done;
+    const stopped = messageOf(events.at(-1));
+    expect(stopped?.status).toBe('stopped');
+    expect(stopped?.content).toContain(`(session://investigation/records/draft.json#${'d'.repeat(64)})`);
+    expect(stopped?.content).not.toContain('earlier.json');
   });
 
   it('keeps a stop at app shutdown apart from the person stopping it, on the message, the run and the ledger', async () => {

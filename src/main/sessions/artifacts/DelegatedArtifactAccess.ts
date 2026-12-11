@@ -52,6 +52,10 @@ export function grantDelegatedArtifactAccess(
     grants.delete(childSessionId);
   };
 }
+/** The outputs a child has written so far: its records, tool outputs and receipts, by URI. */
+export function delegatedOutputs(sessionId: string): string[] {
+  return [...(grants.get(sessionId)?.outputs ?? [])];
+}
 /** Whether the delegation named this Challenge for the child to settle. */
 export function isDelegatedChallenge(sessionId: string, uri: string): boolean {
   return grants.get(sessionId)?.challenges.has(uri) === true;

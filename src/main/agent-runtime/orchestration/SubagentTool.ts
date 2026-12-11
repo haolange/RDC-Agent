@@ -41,10 +41,21 @@ export interface SubagentToolHost {
   startBackground?: (input: BackgroundSubagentStart) => Promise<TaskExecutionRecord>;
 }
 
-/** The parent's view of a delegated run: the projected result, plus any material the grant left out. */
-function subagentResultText(envelope: TaskCompletionResult, result: { notGranted?: string[] }): string {
+/**
+ * The parent's view of a delegated run: the projected result, any material the grant left out, and for a run that did
+ * not complete, what the child had already written, so the next delegation can build on it instead of redoing it.
+ */
+function subagentResultText(
+  envelope: TaskCompletionResult,
+  result: { status: string; notGranted?: string[]; childOutputs?: string[] },
+): string {
   const notGranted = result.notGranted ?? [];
-  return JSON.stringify({ ...projectSubagentResult(envelope), ...(notGranted.length ? { notGranted } : {}) });
+  const written = result.status === 'complete' ? [] : (result.childOutputs ?? []);
+  return JSON.stringify({
+    ...projectSubagentResult(envelope),
+    ...(notGranted.length ? { notGranted } : {}),
+    ...(written.length ? { writtenBeforeStop: written } : {}),
+  });
 }
 
 /** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
