@@ -361,10 +361,10 @@ interface ChallengeTargetRef {
   id: string;
 }
 
-/** Why an open Challenge blocks: the result that would overturn or rewrite a stated conclusion, and how the user's fix changes. */
+/** Why an open Challenge blocks: the result that would overturn or rewrite a stated conclusion, or how the user's next step changes. At least one is present. */
 export interface ChallengeImpact {
-  overturns: string;
-  nextStep: string;
+  overturns?: string;
+  nextStep?: string;
 }
 
 export interface ChallengeRecord {

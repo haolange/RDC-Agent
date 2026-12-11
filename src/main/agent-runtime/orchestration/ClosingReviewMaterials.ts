@@ -5,7 +5,7 @@ import { redactSecretsDeep } from '../../runtime/secretRedaction';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { isGraphKind } from '../../investigation/investigationKindRegistry';
-import { openChallengesForCitedRecords } from '../../investigation/challengeEligibility';
+import { citesInvestigationRecords, openChallengesForCitedRecords } from '../../investigation/challengeEligibility';
 import {
   collectInvestigationClosingFacts,
   type InvestigationClosingFacts,
@@ -393,6 +393,24 @@ function collectRefs(value: unknown, refs: Set<string>): void {
 const tokensOf = (value: unknown) => charsToTokens(JSON.stringify(value).length);
 
 /**
+ * The open Challenges a declaration must face: those reachable from the investigation records it cites, or every open
+ * Challenge when it cites none, so an uncited conclusion cannot hide a gap. The rest are counted, not sent.
+ */
+function closingChallenges(
+  sources: ClosingReviewSources,
+  sessionId: string,
+  index: ClosingWorkIndex,
+  declaration: TurnCompletionDeclaration,
+): InvestigationClosingFacts['openChallenges'] {
+  const uris = declaration.evidenceRefs.map((ref) => ref.uri);
+  if (!citesInvestigationRecords(sources.investigation, sessionId, uris)) return index.facts.openChallenges;
+  const reachable = new Set(
+    openChallengesForCitedRecords(sources.investigation, sessionId, uris).map((challenge) => challenge.challengeId),
+  );
+  return index.facts.openChallenges.filter((challenge) => reachable.has(challenge.challengeId));
+}
+
+/**
  * The volatile materials of one closing review, packed under the input budget left after the agreement. The
  * declaration, earlier verdicts, feasibility, the approved Tasks and record counts are mandatory: if they do not fit,
  * the review cannot judge and fails with `CLOSING_REVIEW_CONTEXT_LIMIT` (never a pass). Records follow in priority
@@ -409,12 +427,11 @@ export function buildClosingReviewMaterials(input: {
   sources?: ClosingReviewSources;
 }): ClosingReviewMaterials {
   const { subject, index, declaration } = input;
-  const disputed = new Set(
-    openChallengesForCitedRecords(
-      (input.sources ?? closingReviewSources).investigation,
-      subject.sessionId,
-      declaration.evidenceRefs.map((ref) => ref.uri),
-    ).map((challenge) => challenge.challengeId),
+  const openChallenges = closingChallenges(
+    input.sources ?? closingReviewSources,
+    subject.sessionId,
+    index,
+    declaration,
   );
   const completedGaps = declaration.disposition === 'completed' ? [] : (input.completedGaps ?? []);
   const approvedTaskIds = new Set(parsePlanTaskRequirements(input.agreement.planMarkdown).map((task) => task.taskId));
@@ -460,7 +477,11 @@ export function buildClosingReviewMaterials(input: {
         statusReason: task.statusReason ?? null,
         executions: executionsOf(task.id).map(projectExecution),
       })),
-    counts: { ...index.facts.counts, otherToolOutputs: index.toolOutputs },
+    counts: {
+      ...index.facts.counts,
+      otherToolOutputs: index.toolOutputs,
+      otherOpenChallenges: index.facts.openChallenges.length - openChallenges.length,
+    },
   };
   let remaining = input.budgetTokens - tokensOf(mandatory);
   if (remaining < 0) {
@@ -475,7 +496,7 @@ export function buildClosingReviewMaterials(input: {
     .map(projectExecution);
   const sections: Array<[string, unknown[]]> = [
     ['checkpoint', index.facts.checkpoint ? [index.facts.checkpoint] : []],
-    ['openChallenges', index.facts.openChallenges.filter((challenge) => disputed.has(challenge.challengeId))],
+    ['openChallenges', openChallenges],
     ['claims', index.facts.claims],
     ['experiments', index.facts.experiments],
     ['otherExecutions', otherExecutions],

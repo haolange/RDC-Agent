@@ -257,12 +257,41 @@ describe('closing review materials', () => {
       budgetTokens: 64_000,
       sources: state.sources,
     });
-    const sent = JSON.parse(materials.content).records.openChallenges as Array<{
-      challengeId: string;
-      impact: unknown;
-    }>;
+    const parsed = JSON.parse(materials.content);
+    const sent = parsed.records.openChallenges as Array<{ challengeId: string; impact: unknown }>;
     expect(sent.map((item) => item.challengeId)).toEqual(['ch-cited']);
     expect(sent[0]!.impact).toMatchObject({ overturns: expect.any(String), nextStep: expect.any(String) });
+    expect(parsed.counts.otherOpenChallenges).toBe(1);
+  });
+
+  it('sends every open Challenge when the declaration cites no investigation record', async () => {
+    const state = scenario(false);
+    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-relation'));
+    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-saving'));
+    writeDraft(
+      state.service,
+      'challenge',
+      sampleChallenge({ challengeId: 'ch-relation', mission: 'analyzer', targetId: 'claim-relation' }),
+    );
+    writeDraft(
+      state.service,
+      'challenge',
+      sampleChallenge({ challengeId: 'ch-saving', mission: 'optimizer', targetId: 'claim-saving' }),
+    );
+    const materials = buildClosingReviewMaterials({
+      subject: state.subject,
+      agreement: readClosingAgreement(state.subject, state.sources),
+      index: await readClosingWorkIndex(state.subject, 0, state.sources),
+      declaration: partial('Delivered without citing a record.'),
+      previousVerdicts: [],
+      budgetTokens: 64_000,
+      sources: state.sources,
+    });
+    const parsed = JSON.parse(materials.content);
+    const sent = parsed.records.openChallenges as Array<{ challengeId: string; impact: Record<string, string> }>;
+    expect(sent.map((item) => item.challengeId).sort()).toEqual(['ch-relation', 'ch-saving']);
+    expect(sent.map((item) => Object.keys(item.impact)).sort()).toEqual([['nextStep'], ['overturns']]);
+    expect(parsed.counts.otherOpenChallenges).toBe(0);
   });
 
   it('keeps the work key across rewording and report rewrites but changes it with new facts', async () => {

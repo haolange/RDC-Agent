@@ -627,6 +627,17 @@ describe('investigation system contract', () => {
       targetId: (hyp.record as ClaimRecord).claimId,
     });
     expect(() => writeDraft(service, 'challenge', withoutImpact)).toThrow(/impact/);
+    expect(() => writeDraft(service, 'challenge', { ...withoutImpact, impact: {} })).toThrow(/impact/);
+    // Either consequence alone qualifies: an Analyzer gap overturns a relation, an Optimizer gap redirects the user.
+    for (const mission of ['analyzer', 'optimizer'] as const) {
+      const challenge = sampleChallenge({
+        challengeId: `ch-${mission}`,
+        mission,
+        targetId: (hyp.record as ClaimRecord).claimId,
+      });
+      expect(Object.keys(challenge.impact ?? {})).toHaveLength(1);
+      expect(() => writeDraft(service, 'challenge', challenge)).not.toThrow();
+    }
     const { resolutionNote: _note, ...withoutNote } = sampleChallenge({
       challengeId: 'ch-left',
       targetId: (hyp.record as ClaimRecord).claimId,
