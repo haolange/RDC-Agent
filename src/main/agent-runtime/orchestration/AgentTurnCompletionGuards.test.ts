@@ -26,7 +26,7 @@ import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TaskRegistry } from '../tasks';
 
 const settledRegistry = {
-  approvedTaskGaps: async () => [],
+  requiredOutputGaps: async () => [],
   getTask: async () => null,
 } as unknown as TaskRegistry;
 
@@ -71,11 +71,8 @@ describe('approved goal closing check', () => {
 
   it('lets the turn end with a reply once the review has declined the limit of declarations', async () => {
     const openTask = {
-      approvedTaskGaps: async () => [
-        {
-          task: { id: 'task-1', status: 'in_progress' },
-          error: new Error('TASK_EXECUTION_REQUIREMENTS: approved Task is not completed: task-1'),
-        },
+      requiredOutputGaps: async () => [
+        { key: 'root_cause', reason: 'no completed Task returns "root_cause" in its result.outputs.' },
       ],
       getTask: async () => null,
     } as unknown as TaskRegistry;

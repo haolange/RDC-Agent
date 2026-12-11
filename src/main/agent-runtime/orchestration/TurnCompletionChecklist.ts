@@ -158,13 +158,14 @@ async function directTaskGaps({ sessionId, turnHandle }: ChecklistInput): Promis
   }));
 }
 
-async function approvedTaskGaps(sessionId: string): Promise<CompletionGap[]> {
-  const gaps = await new TaskRegistry(createSessionTaskStore(sessionId)).approvedTaskGaps();
-  return gaps.map(({ task, error }) => ({
-    id: `approved_task:${task.id}`,
-    code: errorCodeOf(error) ?? 'TASK_EXECUTION_REQUIREMENTS',
-    reason: `${reasonOf(error)} Current status: ${task.status}${task.statusReason ? `; reason: ${task.statusReason}` : ''}.`,
-    fix: 'Complete this approved Task with its required outputs, or declare partial or blocked with it in unresolved.',
+async function requiredOutputGaps(sessionId: string, turnHandle: TurnHandle): Promise<CompletionGap[]> {
+  if (!turnHandle.requiredOutputs.length) return [];
+  const gaps = await new TaskRegistry(createSessionTaskStore(sessionId)).requiredOutputGaps(turnHandle.requiredOutputs);
+  return gaps.map(({ key, reason }) => ({
+    id: `required_output:${key}`,
+    code: 'TASK_EXECUTION_REQUIREMENTS',
+    reason: `the approved plan requires ${JSON.stringify(key)}: ${reason}`,
+    fix: `Complete a Task whose result.outputs carries ${JSON.stringify(key)} as the plan contract describes it, or declare partial or blocked with it in unresolved.`,
   }));
 }
 
@@ -262,7 +263,7 @@ export async function collectCompletionGaps(input: ChecklistInput): Promise<Comp
   const delegated = sessionId ? getDelegatedTaskScope(sessionId) : null;
   const userRequestedDelivery = closing && isUserRequestedPartialDelivery(declaration);
   const gaps = userRequestedDelivery ? [] : await directTaskGaps(input);
-  if (sessionId && !delegated && closing && completed) gaps.push(...(await approvedTaskGaps(sessionId)));
+  if (sessionId && !delegated && closing && completed) gaps.push(...(await requiredOutputGaps(sessionId, turnHandle)));
   gaps.push(...declarationShapeGaps(input));
   if (sessionId && closing && (completed || userRequestedDelivery)) gaps.push(...(await delegationGaps(sessionId)));
   if (sessionId) gaps.push(...(await delegatedOutputGaps(sessionId, declaration)));

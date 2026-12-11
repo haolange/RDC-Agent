@@ -10,7 +10,12 @@ import {
   assertIndependentReviewResult,
   canReexecuteInvalidatedTask,
 } from './TaskExecutionRequirements';
-import { describeUnresolvedEvidence, missingRequirementKeys, unresolvedEvidenceOutputs } from './taskDeliverables';
+import {
+  describeUnresolvedEvidence,
+  missingRequirementKeys,
+  requiredOutputFills,
+  unresolvedEvidenceOutputs,
+} from './taskDeliverables';
 import {
   appendUnique,
   collectDescendants,
@@ -18,7 +23,7 @@ import {
   isTerminalExecutionStatus,
   isTerminalTaskStatus,
 } from './taskRegistryRules';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement, PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type {
   StartTaskExecutionOptions,
   TaskCompletionResult,
@@ -111,6 +116,29 @@ export class TaskRegistryCore {
           ),
       )
       .flatMap((execution) => (execution.result?.reviewedArtifacts ? [execution.result.reviewedArtifacts] : []));
+  }
+  /**
+   * Each output the approved plan requires that no completed Task fills, with why: no current result carries the key,
+   * or every evidence value that does names a record that is not current.
+   */
+  async requiredOutputGaps(outputs: readonly CompletionRequirement[]): Promise<Array<{ key: string; reason: string }>> {
+    const { tasks, executions } = await this.readConsistentSnapshot();
+    const check = this.options.unresolvedEvidenceRecords ?? this.store.unresolvedEvidenceRecords;
+    const gaps: Array<{ key: string; reason: string }> = [];
+    for (const { requirement, fillers } of requiredOutputFills(outputs, tasks, executions)) {
+      const { key } = requirement;
+      if (!fillers.length) {
+        gaps.push({ key, reason: `no completed Task returns ${JSON.stringify(key)} in its result.outputs.` });
+        continue;
+      }
+      if (requirement.kind !== 'evidence' || !check) continue;
+      const failures = [];
+      for (const filler of fillers)
+        failures.push(...(await unresolvedEvidenceOutputs([requirement], { [key]: filler.value }, check)));
+      if (failures.length === fillers.length)
+        gaps.push({ key, reason: `the evidence output ${failures.map(describeUnresolvedEvidence).join(' | ')}.` });
+    }
+    return gaps;
   }
   async canStart(id: string): Promise<boolean> {
     const task = await this.store.loadTask(id);

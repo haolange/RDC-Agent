@@ -8,7 +8,11 @@ vi.mock('../tasks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../tasks')>()),
   getDelegatedTaskScope: () => null,
   TaskRegistry: class {
-    approvedTaskGaps = async () => [];
+    requiredOutputGaps = async (outputs: Array<{ key: string }>) =>
+      outputs.map(({ key }) => ({
+        key,
+        reason: `no completed Task returns ${JSON.stringify(key)} in its result.outputs.`,
+      }));
   },
 }));
 
@@ -63,15 +67,22 @@ describe('turn completion checklist', () => {
     expect(gaps.map((gap) => gap.id)).toEqual(['delegation:exec-1', 'capture_restore']);
   });
 
-  it('names an unsettled Task, an unjoined delegation and an unrestored capture in one refusal', async () => {
+  it('names an unsettled Task, an unfilled output, an unjoined delegation and an unrestored capture in one refusal', async () => {
     const turn = new TurnHandle({ sessionKey: 'checklist', turnId: 'turn', generation: 1 });
     turn.requiresApprovedGoalClosure = true;
+    turn.requiredOutputs = [{ key: 'root_cause', kind: 'evidence' }];
     turn.completionReadinessGaps = async () => [restoreGap];
     const gaps = await collectCompletionGaps({ sessionId: 'checklist', turnHandle: turn, declaration: completed });
-    expect(gaps.map((gap) => gap.id)).toEqual(['direct_task:task-a', 'delegation:exec-1', 'capture_restore']);
+    expect(gaps.map((gap) => gap.id)).toEqual([
+      'direct_task:task-a',
+      'required_output:root_cause',
+      'delegation:exec-1',
+      'capture_restore',
+    ]);
     const refusal = new CompletionChecklistError(gaps);
     expect(refusal.code).toBe('TASK_COMPLETION_DENIED');
-    expect(refusal.message).toContain('3 item(s) unmet');
+    expect(refusal.message).toContain('4 item(s) unmet');
+    expect(refusal.message).toContain('[required_output:root_cause] TASK_EXECUTION_REQUIREMENTS');
     expect(refusal.message).toContain('[direct_task:task-a] TASK_COMPLETION_DENIED');
     expect(refusal.message).toContain('[delegation:exec-1] TASK_COMPLETION_DENIED');
     expect(refusal.message).toContain('[capture_restore] RDC_RESTORE_UNCONFIRMED');

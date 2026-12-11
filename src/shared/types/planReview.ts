@@ -54,6 +54,10 @@ export interface ConversationPlanReview {
   verificationTarget?: InvestigationVerificationTarget;
   /** Handed over beside the report, as the plan's contract lists them. */
   deliverables?: InvestigationDeliverable[];
+  /** What the investigation owes, in the planning Mission's words for the user, as the plan's contract lists them. */
+  requiredOutputs?: string[];
+  /** The independent review every accepted claim passes, frozen with the plan. */
+  independentReview?: { profileId: string };
 }
 
 export interface PlanReadRequest {

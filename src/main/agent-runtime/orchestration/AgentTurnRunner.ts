@@ -14,6 +14,7 @@ import { TokenizerService } from '../core/TokenizerService';
 import { isExplicitStructuredToolCallingRejection } from '../capabilities/RouteCapabilityResolver';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
+import { INDEPENDENT_REVIEW_PROFILE_ID } from '../../sessions/run/investigationPlanContract';
 import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { RdcRecoveryBlockedError } from './RuntimeCaptureRecovery';
 import {
@@ -359,6 +360,9 @@ export class AgentTurnRunner {
         ? createExecutionStatusTail({
             sessionId: executionScopeId,
             turnHandle,
+            independentReviewProfileId:
+              preparedRuntime.approvedExecution.investigation?.independentReview.profileId ??
+              INDEPENDENT_REVIEW_PROFILE_ID,
             userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
           })
         : undefined,
@@ -395,6 +399,7 @@ export class AgentTurnRunner {
   private installCompletionGuards(run: AgentTurnRun) {
     const { preparedRuntime, turnHandle } = run;
     turnHandle.requiresApprovedGoalClosure = Boolean(preparedRuntime.approvedExecution);
+    turnHandle.requiredOutputs = preparedRuntime.approvedExecution?.investigation?.requiredOutputs ?? [];
     const closingReview = createTurnClosingReview(run);
     turnHandle.closingReview = closingReview;
     const captureRestorationFeedback = createCaptureRestorationFeedback(run);
@@ -632,6 +637,7 @@ export class AgentTurnRunner {
           undefined,
         verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
         deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
+        independentReviewProfileId: preparedRuntime.approvedExecution?.investigation?.independentReview.profileId,
         investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
         turnId: turnHandle.turnId,
         sessionId: executionScopeId,

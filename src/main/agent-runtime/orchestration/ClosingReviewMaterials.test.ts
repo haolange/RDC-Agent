@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
 import { formatInvestigationContentHash } from '../../investigation/investigationHash';
-import { renderPlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
+import {
+  renderInvestigationPlanContract,
+  type InvestigationPlanContract,
+} from '../../sessions/run/investigationPlanContract';
 import {
   baselineWorld,
   createInvestigationHarness,
@@ -34,28 +37,21 @@ const STOP_STANDARD = stopStandardSection(
 );
 const PLAN_URI = 'session://plans/plan-1-abc.md';
 const PLAN_HASH = 'a'.repeat(64);
+const CONTRACT: InvestigationPlanContract = {
+  mission: 'debugger',
+  verificationTarget: 'observed_evidence',
+  requiredOutputs: [
+    { key: 'provenance', kind: 'text', description: 'Which overlay the marked region was cropped from.' },
+  ],
+  independentReview: { profileId: 'verifier' },
+};
 const PLAN = [
   '# Provenance of the marked region',
   '',
   '## 什么时候停，交付什么',
   'If the source cannot be verified and every authorized route is used, a partial result is allowed.',
   '',
-  renderPlanTaskRequirements([
-    {
-      taskId: 'provenance',
-      revision: 1,
-      subject: 'Verify the crop provenance',
-      description: 'Independent review of the crop and its source.',
-      blockedBy: [],
-      completionRequirements: [{ key: 'provenance', kind: 'text' }],
-      executionRequirements: {
-        mode: 'subagent',
-        profileId: 'verifier',
-        requiredSkillIds: [],
-        independentOfTaskIds: [],
-      },
-    },
-  ]),
+  renderInvestigationPlanContract(CONTRACT),
 ].join('\n');
 
 function writeImage(resolver: ReturnType<typeof createInvestigationHarness>['resolver'], name: string, body: string) {
@@ -128,7 +124,7 @@ function scenario(withOriginal: boolean) {
     turnStartedAt: 0,
     approved: {
       offer: { plan: { uri: PLAN_URI, hash: PLAN_HASH }, approvedAt: '2026-09-01T00:00:00.000Z' } as never,
-      investigation: { mission: 'debugger', verificationTarget: 'observed_evidence' },
+      investigation: CONTRACT,
     },
     userMessages: () => ['Which overlay was the marked region cropped from? Only read the attached archive.'],
     stopStandard: STOP_STANDARD,
@@ -220,10 +216,11 @@ describe('closing review materials', () => {
     const state = scenario(true);
     const { agreement, materials } = await materialsFor(state);
     expect(agreement.content).toContain('Only read the attached archive.');
-    expect(agreement.content).toContain('## Task execution requirements');
+    expect(agreement.content).toContain('Which overlay the marked region was cropped from.');
     for (const ref of [state.crop, state.original!, state.receipt!]) expect(materials.refs).toContain(key(ref));
     const parsed = JSON.parse(materials.content);
-    expect(parsed.approvedTasks[0].executions[0]).toMatchObject({
+    expect(parsed.requiredOutputs).toEqual([{ key: 'provenance', filledBy: [] }]);
+    expect(parsed.records.tasks[0].executions[0]).toMatchObject({
       profileId: 'verifier',
       result: { reviewedArtifacts: [{ uri: state.crop.uri }] },
     });

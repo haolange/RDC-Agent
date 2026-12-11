@@ -22,10 +22,17 @@ import { serializeInvestigationJson } from '../investigation/investigationHash';
 import { InvestigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { seedExecutionEvidence } from './investigationExecutionFixtures';
 import type { InvestigationArtifactServiceDeps } from '../investigation/investigationArtifactWrite';
+import type { InvestigationPlanContract } from '../sessions/run/investigationPlanContract';
 
 const receiptStores = new WeakMap<InvestigationArtifactService, RdcExecutionReceipts>();
 export const SESSION_ID = 'inv-session';
 export const SESSION_B_ID = 'inv-session-b';
+
+/** The obligations every frozen investigation contract carries; tests spread them into a contract literal. */
+export const CONTRACT_OBLIGATIONS: Pick<InvestigationPlanContract, 'requiredOutputs' | 'independentReview'> = {
+  requiredOutputs: [{ key: 'answer', kind: 'text', description: 'The answer to the user question.' }],
+  independentReview: { profileId: 'verifier' },
+};
 
 export function createInvestigationHarness(
   prefix = 'rdc-inv-',

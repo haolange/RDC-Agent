@@ -135,6 +135,42 @@ it('settles an evidence deliverable only when its value names a current investig
   expect(await registry.getTask(task.id)).toMatchObject({ status: 'completed' });
 });
 
+it('fills each required output from whichever completed Task holds it, naming each one still missing', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  roots.push(dir);
+  const { service } = createInvestigationHarness();
+  writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
+  writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-shadow'));
+  const registry = new TaskRegistry(dir, {
+    unresolvedEvidenceRecords: async (recordIds) => unresolvedSubjects(service, SESSION_ID, recordIds),
+  });
+  const required = [
+    { key: 'root_cause', kind: 'evidence' },
+    { key: 'fix', kind: 'text' },
+  ] as const;
+  const complete = async (subject: string, outputs: Record<string, string>) => {
+    const [task] = await registry.createTasks([{ subject }]);
+    const execution = await registry.startExecution(task.id, { mode: 'direct' });
+    await registry.settleExecution(execution.id, {
+      status: 'completed',
+      expectedGeneration: execution.generation,
+      result: { disposition: 'completed', summary: 'Done.', outputs },
+    });
+  };
+  const missing = async () =>
+    (await registry.requiredOutputGaps(required)).map(({ key, reason }) => `${key}: ${reason}`);
+
+  expect(await missing()).toEqual([
+    'root_cause: no completed Task returns "root_cause" in its result.outputs.',
+    'fix: no completed Task returns "fix" in its result.outputs.',
+  ]);
+  await complete('Guess the fault', { root_cause: 'the shadow pass samples the wrong cascade' });
+  expect((await missing())[0]).toContain('names no current Claim, Evidence or Experiment');
+  await complete('Locate the fault', { root_cause: 'claim-shadow' });
+  await complete('Propose the change', { fix: 'Clamp the cascade index.' });
+  expect(await missing()).toEqual([]);
+});
+
 describe('TaskRegistry', () => {
   it('rejects direct execution when a Task requires isolated delegation', async () => {
     const registry = await createRegistry();

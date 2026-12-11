@@ -3,9 +3,35 @@ import { AppError } from '@shared/errors/appError';
 import { INVESTIGATION_DELIVERABLES, INVESTIGATION_VERIFICATION_TARGETS } from '@shared/types/renderdocInvestigation';
 import { PLAN_INVESTIGATION_HEADING } from '@shared/utils/planAppendix';
 import { PLAN_TASK_REQUIREMENTS_HEADING } from '@shared/types/taskExecution';
+import { CompletionRequirementSchema } from './planTaskRequirements';
 
 const id = z.string().trim().min(1).max(256);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+
+/** Who reviews the claims an approved investigation accepts. The host writes it; a plan cannot change or drop it. */
+export const INDEPENDENT_REVIEW_PROFILE_ID = 'verifier';
+
+/**
+ * One output the approved investigation owes: the planning Mission names it and describes it for the user; any Task
+ * General creates may fill it, under the same key in a completed result. An evidence output names the investigation
+ * records that support it.
+ */
+export const RequiredOutputSchema = CompletionRequirementSchema.extend({
+  description: z.string().trim().min(1).max(600),
+}).strict();
+
+export type RequiredOutput = z.infer<typeof RequiredOutputSchema>;
+
+export const RequiredOutputsSchema = z
+  .array(RequiredOutputSchema)
+  .min(1)
+  .max(32)
+  .superRefine((outputs, context) => {
+    const keys = outputs.map((output) => output.key);
+    const repeated = keys.filter((key, index) => keys.indexOf(key) !== index);
+    if (repeated.length)
+      context.addIssue({ code: 'custom', message: `Duplicate output keys: ${repeated.join(', ')}.` });
+  });
 
 /** Main-generated facts included in the plan the user reviews and approves. */
 export const InvestigationPlanContractSchema = z
@@ -14,6 +40,10 @@ export const InvestigationPlanContractSchema = z
     verificationTarget: z.enum(INVESTIGATION_VERIFICATION_TARGETS).optional(),
     /** Handed over beside the report; the investigation cannot complete without each. */
     deliverables: z.array(z.enum(INVESTIGATION_DELIVERABLES)).min(1).max(INVESTIGATION_DELIVERABLES.length).optional(),
+    /** What the investigation owes, filled by whichever Tasks General creates; completed requires every one. */
+    requiredOutputs: RequiredOutputsSchema,
+    /** The independent review every accepted claim passes, frozen with the plan. */
+    independentReview: z.object({ profileId: id }).strict(),
     captureScope: z
       .object({
         projectId: id,

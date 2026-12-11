@@ -9,9 +9,13 @@ import {
 import { hashCaptureFile } from '../runtime/captureContentHash';
 import { safePath } from '../runtime/replayFileSafety';
 import { verifyExternalCaptureReference } from '../runtime/ExternalCaptureReference';
+import {
+  INDEPENDENT_REVIEW_PROFILE_ID,
+  type InvestigationPlanContract,
+  type RequiredOutput,
+} from '../sessions/run/investigationPlanContract';
 import { selectedProbeDeviceId } from './RdcProbeLifecycle';
 import type { ProjectInputRecord, ProjectRecord } from '@shared/types/session';
-import type { InvestigationPlanContract } from '../sessions/run/investigationPlanContract';
 import type { CaptureReplayState } from '@shared/types/captureReplay';
 
 const proposalSchema = z
@@ -33,6 +37,7 @@ export async function prepareInvestigationPlan(input: {
   mission: InvestigationPlanContract['mission'];
   verificationTarget?: InvestigationVerificationTarget;
   deliverables?: readonly InvestigationDeliverable[];
+  requiredOutputs: readonly RequiredOutput[];
   sessionId: string;
   projectId: string | null;
   captureScope?: unknown;
@@ -51,6 +56,8 @@ export async function prepareInvestigationPlan(input: {
     mission: input.mission,
     ...(input.verificationTarget ? { verificationTarget: input.verificationTarget } : {}),
     ...(input.deliverables?.length ? { deliverables: [...input.deliverables] } : {}),
+    requiredOutputs: input.requiredOutputs.map((output) => ({ ...output })),
+    independentReview: { profileId: INDEPENDENT_REVIEW_PROFILE_ID },
   };
   if (input.captureScope === undefined) return baseContract;
   const proposal = proposalSchema.parse(input.captureScope);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { parseInvestigationPlanContract } from './investigationPlanContract';
 import { parsePlanTaskRequirements } from './planTaskRequirements';
 import { composePlanMarkdown } from './sessionPlanArtifact';
@@ -7,6 +8,7 @@ import type { PlanTaskRequirement } from './planTaskRequirements';
 describe('investigation plan contract', () => {
   it('freezes host-owned mission and capture identity ahead of Task requirements', () => {
     const investigation = {
+      ...CONTRACT_OBLIGATIONS,
       mission: 'analyzer' as const,
       captureScope: {
         projectId: 'project',
@@ -31,6 +33,7 @@ describe('investigation plan contract', () => {
 
   it('round-trips optional verificationTarget cleanly', () => {
     const investigation = {
+      ...CONTRACT_OBLIGATIONS,
       mission: 'debugger' as const,
       verificationTarget: 'observed_evidence' as const,
     };

@@ -8,6 +8,7 @@ import {
   enforceMissionTurnCompletion,
   enforceMissionTurnReadiness,
 } from '../../investigation/missionCompletionContract';
+import { INDEPENDENT_REVIEW_PROFILE_ID } from '../../sessions/run/investigationPlanContract';
 import { tokenizerService } from '../core/TokenizerService';
 import { scopedMemoryStores } from '../memory/MemoryStore';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
@@ -35,10 +36,15 @@ const activeTurns: ActiveTurnLookup = {
   getActiveTurn: (sessionId) => turnCoordinator.getActive(resolveExecutionScopeId(sessionId)),
 };
 
+/**
+ * The independent reviews a completed investigation counts: those of the profile its approved contract froze. A
+ * Mission turn without an approved plan is held to the same reviewer the host writes into every contract.
+ */
 async function withCurrentReviews<T extends Omit<TurnCompletionInput, 'finalAnswerText'>>(input: T) {
   if (!input.sessionId || input.disposition !== 'completed' || !input.investigationMission) return input;
   const registry = new TaskRegistry(createSessionTaskStore(input.sessionId));
-  return { ...input, independentReviews: await registry.currentIndependentReads('verifier') };
+  const profileId = input.independentReviewProfileId ?? INDEPENDENT_REVIEW_PROFILE_ID;
+  return { ...input, independentReviews: await registry.currentIndependentReads(profileId) };
 }
 
 export function createAgentOrchestrator(): AgentOrchestrator {

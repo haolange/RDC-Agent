@@ -31,6 +31,7 @@ import { parseRdcNativeResult } from '../../rdc/RdcNativeProtocol';
 import { directoryLinkType } from '../../platform/paths';
 import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
+import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
@@ -2487,6 +2488,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
   it('submits a live Debugger plan with its verified capture and no experimental quota', async () => {
     const captureScope = { deviceId: 'device', inputIds: ['frame'], comparisonGoal: 'Locate the first change.' };
     const investigation = {
+      ...CONTRACT_OBLIGATIONS,
       mission: 'debugger' as const,
       verificationTarget: 'observed_evidence' as const,
       captureScope: {
@@ -2527,6 +2529,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             content: 'Compare candidate explanations.',
             captureScope,
             verificationTarget: 'observed_evidence',
+            requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
           },
         },
         agentId: 'debugger',
@@ -2538,12 +2541,15 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           captureScope,
           mission: 'debugger',
           verificationTarget: 'observed_evidence',
+          requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
         }),
       );
       expect(parseInvestigationPlanContract(write.mock.calls[0][1])).toEqual(investigation);
       expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview).toMatchObject({
         investigationMission: 'debugger',
         verificationTarget: 'observed_evidence',
+        requiredOutputs: ['The answer to the user question.'],
+        independentReview: { profileId: 'verifier' },
       });
       expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview.sections).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ heading: 'Investigation execution contract' })]),
@@ -2569,7 +2575,13 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           id: 'plan-call',
           type: 'toolCall',
           name: 'plan_artifact',
-          arguments: { title: 'Plan', summary: ['Investigate'], content: 'Explain the frame.', ...extra },
+          arguments: {
+            title: 'Plan',
+            summary: ['Investigate'],
+            content: 'Explain the frame.',
+            requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            ...extra,
+          },
         },
         agentId: 'analyzer',
         runtimeContext: {
@@ -2593,6 +2605,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
         const result = await submit([...required], extra);
         expect(result.isError, JSON.stringify(result.content)).toBe(false);
         expect(parseInvestigationPlanContract(write.mock.calls.at(-1)![1])).toEqual({
+          ...CONTRACT_OBLIGATIONS,
           mission: 'analyzer',
           deliverables: ['visual_report'],
         });
@@ -2601,6 +2614,9 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
         });
       }
       expect((await submit([], { deliverables: ['slides'] })).isError).toBe(true);
+      const unowed = await submit([], { requiredOutputs: undefined });
+      expect(unowed.isError).toBe(true);
+      expect(JSON.stringify(unowed.content)).toContain('PLAN_INVESTIGATION_INVALID: requiredOutputs');
     } finally {
       write.mockRestore();
       begin.mockRestore();

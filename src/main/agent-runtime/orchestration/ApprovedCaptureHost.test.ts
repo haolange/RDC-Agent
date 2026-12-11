@@ -7,6 +7,7 @@ import {
 import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { liveContextStatus, stuckContextStatus } from '../../testing/rdcContextStatusFixture';
+import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { createApprovedCaptureHost } from './ApprovedCaptureHost';
 import { TurnHandle } from './TurnCoordinator';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
@@ -81,6 +82,7 @@ const offer: ExecutionOffer = {
   approvedAt: 1,
 };
 const contract: InvestigationPlanContract = {
+  ...CONTRACT_OBLIGATIONS,
   mission: 'analyzer',
   captureScope: {
     projectId: 'p',

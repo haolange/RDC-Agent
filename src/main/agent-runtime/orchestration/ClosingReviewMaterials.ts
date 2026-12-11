@@ -13,9 +13,9 @@ import {
 import { rdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
-import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
 import { semanticToolResultDigest, stableDigest } from '../agent/LoopProgressGuard';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
+import { requiredOutputFills } from '../tasks/taskDeliverables';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
 import type { CaptureRestoreBlock } from './ApprovedCaptureController';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
@@ -178,7 +178,6 @@ export function stopStandardSection(instructions: string): string {
 /** The approved agreement: stable for the whole execution, so it is cached ahead of the volatile materials. */
 export interface ClosingAgreement {
   content: string;
-  planMarkdown: string;
   refs: Set<string>;
 }
 
@@ -200,7 +199,6 @@ export function readClosingAgreement(
   }).value;
   return {
     content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}`,
-    planMarkdown,
     refs: new Set([refKey(offer.plan.uri, offer.plan.hash)]),
   };
 }
@@ -412,9 +410,10 @@ function closingChallenges(
 
 /**
  * The volatile materials of one closing review, packed under the input budget left after the agreement. The
- * declaration, earlier verdicts, feasibility, the approved Tasks and record counts are mandatory: if they do not fit,
- * the review cannot judge and fails with `CLOSING_REVIEW_CONTEXT_LIMIT` (never a pass). Records follow in priority
- * order, newest first, and every section that could not be sent whole is named with how much was left out.
+ * declaration, earlier verdicts, feasibility, which Task fills each required output and record counts are mandatory:
+ * if they do not fit, the review cannot judge and fails with `CLOSING_REVIEW_CONTEXT_LIMIT` (never a pass). Tasks
+ * (those filling a required output first) and records follow in priority order, newest first, and every section that
+ * could not be sent whole is named with how much was left out.
  */
 export function buildClosingReviewMaterials(input: {
   subject: ClosingReviewSubject;
@@ -434,7 +433,12 @@ export function buildClosingReviewMaterials(input: {
     declaration,
   );
   const completedGaps = declaration.disposition === 'completed' ? [] : (input.completedGaps ?? []);
-  const approvedTaskIds = new Set(parsePlanTaskRequirements(input.agreement.planMarkdown).map((task) => task.taskId));
+  const fills = requiredOutputFills(
+    subject.approved.investigation?.requiredOutputs ?? [],
+    index.tasks,
+    index.executions,
+  );
+  const filling = new Set(fills.flatMap((fill) => fill.fillers.map((filler) => filler.taskId)));
   const executionsOf = (taskId: string) => index.executions.filter((item) => item.taskId === taskId);
   const mandatory = {
     declaration: {
@@ -468,15 +472,10 @@ export function buildClosingReviewMaterials(input: {
       activeDelegations: index.activeDelegations,
       failedThisTurn: index.failedThisTurn,
     },
-    approvedTasks: index.tasks
-      .filter((task) => approvedTaskIds.has(task.id))
-      .map((task) => ({
-        id: task.id,
-        subject: task.subject,
-        status: task.status,
-        statusReason: task.statusReason ?? null,
-        executions: executionsOf(task.id).map(projectExecution),
-      })),
+    requiredOutputs: fills.map((fill) => ({
+      key: fill.requirement.key,
+      filledBy: fill.fillers.map((filler) => filler.taskId),
+    })),
     counts: {
       ...index.facts.counts,
       otherToolOutputs: index.toolOutputs,
@@ -487,19 +486,25 @@ export function buildClosingReviewMaterials(input: {
   if (remaining < 0) {
     throw new AppError(
       'CLOSING_REVIEW_CONTEXT_LIMIT',
-      `the declaration, feasibility and approved Tasks need ${tokensOf(mandatory)} input tokens; ${input.budgetTokens} remain after the agreement.`,
+      `the declaration, feasibility and required outputs need ${tokensOf(mandatory)} input tokens; ${input.budgetTokens} remain after the agreement.`,
     );
   }
-  const otherExecutions = index.executions
-    .filter((item) => !approvedTaskIds.has(item.taskId))
-    .reverse()
-    .map(projectExecution);
+  const tasks = [
+    ...index.tasks.filter((task) => filling.has(task.id)),
+    ...index.tasks.filter((task) => !filling.has(task.id)).reverse(),
+  ].map((task) => ({
+    id: task.id,
+    subject: task.subject,
+    status: task.status,
+    statusReason: task.statusReason ?? null,
+    executions: executionsOf(task.id).map(projectExecution),
+  }));
   const sections: Array<[string, unknown[]]> = [
     ['checkpoint', index.facts.checkpoint ? [index.facts.checkpoint] : []],
     ['openChallenges', openChallenges],
+    ['tasks', tasks],
     ['claims', index.facts.claims],
     ['experiments', index.facts.experiments],
-    ['otherExecutions', otherExecutions],
     ['evidence', index.facts.evidence],
     ['reports', index.facts.reports],
   ];

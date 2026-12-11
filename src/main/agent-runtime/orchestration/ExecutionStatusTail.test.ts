@@ -27,19 +27,15 @@ import {
   writeDraft,
 } from '../../testing/investigationTestFixtures';
 import { FileTaskStore, TaskRegistry } from '../tasks';
-import { snapshotTaskRequirement } from '../tasks/TaskExecutionRequirements';
 import { createExecutionStatusTail } from './ExecutionStatusTail';
 import { TurnHandle } from './TurnCoordinator';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
 
 let root = '';
-let approved: PlanTaskRequirement[] = [];
 let turn: TurnHandle;
 beforeEach(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'execution-status-'));
-  approved = [];
-  state.store = new FileTaskStore(root, { readApprovedRequirements: async () => approved });
+  state.store = new FileTaskStore(root);
   state.service = createInvestigationHarness().service;
   turn = new TurnHandle({ sessionKey: SESSION_ID, turnId: 'approved-turn', generation: 1 });
 });
@@ -89,17 +85,19 @@ function seedUnreviewedCausalClaim() {
 describe('approved execution status tail', () => {
   it('states the work in hand on the first request and again only when it changes', async () => {
     seedUnreviewedCausalClaim();
-    const [task] = await registry().createTasks([
-      { subject: 'Find the root cause', completionRequirements: [{ key: 'root_cause', kind: 'text' }] },
-    ]);
-    approved = [snapshotTaskRequirement(task!)];
+    turn.requiredOutputs = [{ key: 'root_cause', kind: 'text' }];
+    const [task] = await registry().createTasks([{ subject: 'Find the root cause' }]);
     const execution = await startDirect(task!.id);
-    const tail = createExecutionStatusTail({ sessionId: SESSION_ID, turnHandle: turn });
+    const tail = createExecutionStatusTail({
+      sessionId: SESSION_ID,
+      turnHandle: turn,
+      independentReviewProfileId: 'verifier',
+    });
 
     const first = await tail();
     expect(first).toContain('<runtime_execution_status>');
     expect(first).toContain(`Tasks in progress: ${task!.id} Find the root cause.`);
-    expect(first).toContain(`Approved deliverable keys not yet filled: ${task!.id} root_cause.`);
+    expect(first).toContain('Required outputs not yet filled: root_cause.');
     expect(first).toContain('no completed Verifier review has read in their current version: 1.');
     expect(first).toContain('Open Challenges: 0.');
     expect(first).not.toContain('Capture:');
@@ -112,7 +110,7 @@ describe('approved execution status tail', () => {
     });
     const settled = await tail();
     expect(settled).toContain('Tasks in progress: none.');
-    expect(settled).toContain('Approved deliverable keys not yet filled: none.');
+    expect(settled).toContain('Required outputs not yet filled: none.');
   });
 
   it('offers one checkpoint each time a direct Task crosses twice, then four times, its estimate', async () => {
@@ -122,7 +120,11 @@ describe('approved execution status tail', () => {
     ]);
     await startDirect(estimated!.id);
     await startDirect(open!.id);
-    const tail = createExecutionStatusTail({ sessionId: SESSION_ID, turnHandle: turn });
+    const tail = createExecutionStatusTail({
+      sessionId: SESSION_ID,
+      turnHandle: turn,
+      independentReviewProfileId: 'verifier',
+    });
     const at = async (toolCalls: number) => {
       turn.policyBudget.toolCalls = toolCalls;
       return (await tail()) ?? '';

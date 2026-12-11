@@ -180,6 +180,7 @@ export function installCompletionReadinessGaps(
         undefined,
       verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
       deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
+      independentReviewProfileId: preparedRuntime.approvedExecution?.investigation?.independentReview.profileId,
       investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
       sessionId: executionScopeId,
       disposition: declaration.disposition,
@@ -222,7 +223,7 @@ export function installCompletionReadinessGaps(
 
 /**
  * What must hold before an approved execution's turn may end: a declaration that is in effect and still describes the
- * work, no pending closing-review action, no active delegated execution, every approved Task settled, and the final
+ * work, no pending closing-review action, no active delegated execution, every required output filled, and the final
  * domain contract. Feedback keeps the same turn working; it never resets consumption or alters the requirement.
  */
 export function createApprovedGoalClosingCheck(
@@ -232,16 +233,10 @@ export function createApprovedGoalClosingCheck(
 ): ApprovedGoalClosingCheck {
   const { turnHandle, executionScopeId } = run;
   const incompleteApprovedWork = async (): Promise<string | undefined> => {
-    const gaps = await registry.approvedTaskGaps();
+    if (!turnHandle.requiredOutputs.length) return undefined;
+    const gaps = await registry.requiredOutputGaps(turnHandle.requiredOutputs);
     if (!gaps.length) return undefined;
-    const stopped = new Set(['partial', 'blocked', 'cancelled']);
-    return gaps
-      .map(({ task, error }) =>
-        stopped.has(task.status)
-          ? `${error.message} Current status: ${task.status}; reason: ${task.statusReason || 'not recorded'}.`
-          : error.message,
-      )
-      .join('\n');
+    return gaps.map(({ key, reason }) => `The approved plan requires ${JSON.stringify(key)}: ${reason}`).join('\n');
   };
   const reviewObligation = async (): Promise<string | undefined> => {
     if (!closingReview) return undefined;
@@ -396,6 +391,7 @@ export function createTerminalResponseGuard(
         investigationMission: mission,
         verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
         deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
+        independentReviewProfileId: preparedRuntime.approvedExecution?.investigation?.independentReview.profileId,
         investigationStartedAt: preparedRuntime.approvedExecution!.offer.approvedAt,
         sessionId: executionScopeId,
         disposition: turnHandle.completionDeclaration!.disposition,

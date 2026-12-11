@@ -4,6 +4,7 @@
  */
 
 import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
+import type { TaskExecutionRecord, TaskRecord } from './TaskContracts';
 
 /** Requirement keys the outputs leave empty. */
 export function missingRequirementKeys(
@@ -76,4 +77,34 @@ export function describeUnresolvedEvidence(failure: { key: string; unresolved: U
     item.recordId ? `${JSON.stringify(item.recordId)} ${item.problem}` : item.problem,
   );
   return `${JSON.stringify(failure.key)} (evidence): ${items.join('; ')}`;
+}
+
+/** One required output with the completed Tasks whose current result fills its key, and the value each returned. */
+export interface RequiredOutputFill {
+  requirement: CompletionRequirement;
+  fillers: Array<{ taskId: string; value: string }>;
+}
+
+/**
+ * Who fills each output an approved plan requires: any completed Task whose current result carries the key. The plan
+ * names the outputs, not the Tasks, so General may organise and reorganise the work that fills them.
+ */
+export function requiredOutputFills(
+  outputs: readonly CompletionRequirement[],
+  tasks: readonly TaskRecord[],
+  executions: readonly TaskExecutionRecord[],
+): RequiredOutputFill[] {
+  const byId = new Map(executions.map((execution) => [execution.id, execution]));
+  const results = tasks.flatMap((task) => {
+    const execution =
+      task.status === 'completed' && task.currentExecutionId ? byId.get(task.currentExecutionId) : undefined;
+    return execution?.result ? [{ taskId: task.id, outputs: execution.result.outputs }] : [];
+  });
+  return outputs.map((requirement) => ({
+    requirement,
+    fillers: results.flatMap(({ taskId, outputs: values }) => {
+      const value = values[requirement.key];
+      return value ? [{ taskId, value }] : [];
+    }),
+  }));
 }

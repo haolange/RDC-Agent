@@ -383,6 +383,9 @@ export const enChat = {
   'chat.planReviewReopened': 'Plan review restored',
   'chat.planReviewObservedEvidenceNote':
     'Verification scope: observed evidence only (localization or state inspection, without causal replay experiments).',
+  'chat.planReviewRequiredOutputs': 'The investigation owes these answers; it completes once each is filled:',
+  'chat.planReviewIndependentReview':
+    'Every conclusion the investigation accepts first passes an independent review by an agent that did not produce it.',
   'chat.planReviewDeliverables': 'Delivers: {items}. The investigation completes once each is written.',
   'chat.planReviewDeliverable.visual_report': 'a visual report',
   'chat.handoffSuggestionTitle': 'Continue',

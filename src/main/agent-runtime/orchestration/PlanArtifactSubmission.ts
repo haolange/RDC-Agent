@@ -18,6 +18,7 @@ import { composePlanMarkdown, planArtifactWriter, sectionsFromMarkdown } from '.
 import { planReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { prepareInvestigationPlan } from '../../rdc/prepareInvestigationPlan';
+import { RequiredOutputsSchema, type RequiredOutput } from '../../sessions/run/investigationPlanContract';
 import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { TaskRegistry, createSessionTaskStore, getDelegatedTaskScope } from '../tasks';
 import { preparePlanTaskRequirements } from '../tasks/TaskExecutionRequirements';
@@ -204,6 +205,26 @@ function planDeliverables(
   return INVESTIGATION_DELIVERABLES.filter((deliverable) => listed.has(deliverable));
 }
 
+/** What an investigation plan owes: required for an investigation plan, refused for any other. */
+function planRequiredOutputs(
+  declared: unknown,
+  sourcePlan: ToolExecutorRuntimeContext['effectivePlan'],
+): RequiredOutput[] | null {
+  const investigation = sourcePlan?.completionContract === 'investigation-report';
+  if (!investigation) {
+    if (declared !== undefined)
+      throw new AppError('PLAN_INVESTIGATION_INVALID', 'requiredOutputs requires an investigation plan.');
+    return null;
+  }
+  const parsed = RequiredOutputsSchema.safeParse(declared);
+  if (!parsed.success)
+    throw new AppError(
+      'PLAN_INVESTIGATION_INVALID',
+      `requiredOutputs must list 1-32 outputs, each with a distinct key, kind text or evidence, and a description for the user: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`,
+    );
+  return parsed.data;
+}
+
 /** Freeze the investigation mission and the capture identities used for comparison and restoration. */
 async function freezePlanInvestigation(submission: PlanSubmission): Promise<PlanInvestigation> {
   const { args, sessionId, runtimeContext } = submission;
@@ -228,11 +249,13 @@ async function freezePlanInvestigation(submission: PlanSubmission): Promise<Plan
     verificationTarget = args.verificationTarget as InvestigationVerificationTarget;
   }
   const deliverables = planDeliverables(args.deliverables, sourcePlan);
-  return sourcePlan?.completionContract === 'investigation-report' && sourcePlan.investigationMission
+  const requiredOutputs = planRequiredOutputs(args.requiredOutputs, sourcePlan);
+  return requiredOutputs && sourcePlan?.investigationMission
     ? await prepareInvestigationPlan({
         mission: sourcePlan.investigationMission,
         verificationTarget,
         deliverables,
+        requiredOutputs,
         sessionId,
         projectId: runtimeContext.projectId ?? sourcePlan.projectId,
         captureScope: args.captureScope,
@@ -281,6 +304,12 @@ async function submitPlanForReview(
     ...(investigation?.mission ? { investigationMission: investigation.mission } : {}),
     ...(investigation?.verificationTarget ? { verificationTarget: investigation.verificationTarget } : {}),
     ...(investigation?.deliverables ? { deliverables: investigation.deliverables } : {}),
+    ...(investigation
+      ? {
+          requiredOutputs: investigation.requiredOutputs.map((output) => output.description),
+          independentReview: { ...investigation.independentReview },
+        }
+      : {}),
   };
   const answer = await agentPlanReviewRequestService.request({
     agentId,

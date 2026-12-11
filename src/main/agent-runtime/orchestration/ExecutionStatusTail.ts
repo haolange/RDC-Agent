@@ -1,9 +1,9 @@
 /**
  * ExecutionStatusTail — what an approved execution's provider requests carry in their request-local tail.
  *
- * - `<runtime_execution_status>`: facts about the work in hand — Tasks in progress, approved deliverable keys not yet
- *   filled, whether the capture is at its signed entry position, causal conclusions no Verifier review has read, and
- *   open Challenges. It appears on the turn's first request and again whenever those facts change.
+ * - `<runtime_execution_status>`: facts about the work in hand — Tasks in progress, outputs the approved plan requires
+ *   that no completed Task fills yet, whether the capture is at its signed entry position, causal conclusions no
+ *   Verifier review has read, and open Challenges. It appears on the turn's first request and again whenever those facts change.
  * - `<runtime_task_checkpoint>`: when an in-progress direct Task's tool calls reach twice its estimate, and again at
  *   four and eight times, the next request offers one choice: settle it, or name the reading that would change the
  *   answer and continue.
@@ -16,7 +16,7 @@ import { investigationArtifactService } from '../../investigation/InvestigationA
 import { collectInvestigationStatusFacts, statusRecordEntries } from '../../investigation/investigationStatusFacts';
 import { composeRequestTail } from '../agent/RequestTail';
 import { TaskRegistry, taskStoreForExecutionScope } from '../tasks';
-import { missingRequirementKeys } from '../tasks/taskDeliverables';
+import { requiredOutputFills } from '../tasks/taskDeliverables';
 import { isTerminalExecutionStatus } from '../tasks/taskRegistryRules';
 import type { TaskExecutionRecord, TaskRecord } from '../tasks';
 import type { TurnHandle } from './TurnCoordinator';
@@ -37,22 +37,14 @@ function listed(items: readonly string[]): string {
   return `${items.slice(0, LISTED_ITEMS).join('; ')}${more > 0 ? `; ${more} more` : ''}`;
 }
 
-function taskLines({ tasks, executions }: TaskFacts, approvedTaskIds: ReadonlySet<string>): string[] {
-  const byId = new Map(executions.map((execution) => [execution.id, execution]));
+function taskLines({ tasks, executions }: TaskFacts, turn: TurnHandle): string[] {
   const inProgress = tasks
     .filter((task) => task.status === 'in_progress')
     .map((task) => `${task.id} ${clip(task.subject)}`);
-  const unfilled = tasks
-    .filter((task) => approvedTaskIds.has(task.id) && task.status !== 'completed')
-    .flatMap((task) => {
-      const execution = task.currentExecutionId ? byId.get(task.currentExecutionId) : undefined;
-      const keys = missingRequirementKeys(task.completionRequirements, execution?.result?.outputs ?? {});
-      return keys.length ? [`${task.id} ${keys.join(', ')}`] : [];
-    });
-  return [
-    `Tasks in progress: ${listed(inProgress)}.`,
-    `Approved deliverable keys not yet filled: ${listed(unfilled)}.`,
-  ];
+  const unfilled = requiredOutputFills(turn.requiredOutputs, tasks, executions)
+    .filter((fill) => !fill.fillers.length)
+    .map((fill) => fill.requirement.key);
+  return [`Tasks in progress: ${listed(inProgress)}.`, `Required outputs not yet filled: ${listed(unfilled)}.`];
 }
 
 function captureLines(turn: TurnHandle): string[] {
@@ -106,6 +98,8 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 export function createExecutionStatusTail(input: {
   sessionId: string;
   turnHandle: TurnHandle;
+  /** The profile whose completed reviews count as independent, as the approved contract froze it. */
+  independentReviewProfileId: string;
   userMessages?: () => ReadonlyArray<{ userMessageId: string; excerpt: string }>;
 }): () => Promise<string | undefined> {
   const { sessionId, turnHandle } = input;
@@ -120,7 +114,7 @@ export function createExecutionStatusTail(input: {
       const { artifacts, storeDegraded } = investigationArtifactService.listForProjection(sessionId);
       if (storeDegraded) return ['Investigation counts unavailable: the investigation store could not be read.'];
       const entries = statusRecordEntries(artifacts);
-      const reviews = await registry.currentIndependentReads('verifier');
+      const reviews = await registry.currentIndependentReads(input.independentReviewProfileId);
       const key = JSON.stringify([entries.map((entry) => [entry.artifactId, entry.contentHash]), reviews]);
       if (investigationCache?.key === key) return investigationCache.lines;
       const facts = collectInvestigationStatusFacts(investigationArtifactService, sessionId, entries, reviews);
@@ -140,8 +134,7 @@ export function createExecutionStatusTail(input: {
     let checkpoints: string[] = [];
     try {
       const facts = await registry.readConsistentSnapshot();
-      const approved = new Set((await registry.approvedRequirements()).map((snapshot) => snapshot.taskId));
-      lines = [...taskLines(facts, approved), ...captureLines(turnHandle)];
+      lines = [...taskLines(facts, turnHandle), ...captureLines(turnHandle)];
       checkpoints = dueCheckpoints(facts, turnHandle, announced);
     } catch (error) {
       lines = [`Task status unavailable: ${messageOf(error)}`];

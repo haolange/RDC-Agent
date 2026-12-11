@@ -108,6 +108,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       captureScope?: unknown;
       verificationTarget?: unknown;
       deliverables?: unknown;
+      requiredOutputs?: unknown;
     },
     { sessionId: string | null }
   > {
@@ -160,6 +161,28 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             items: { type: 'string', enum: [...INVESTIGATION_DELIVERABLES] },
             description:
               'What an investigation plan hands over beside its report. List visual_report when the user asks for a visual report; the user settings may add it. The investigation cannot complete without each approved deliverable.',
+          },
+          requiredOutputs: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 32,
+            description:
+              'Required for an investigation plan: what the investigation owes, frozen with the approval. One entry per verifiable answer to the user. Whichever Tasks General creates during execution fill these keys in a completed result; completed requires every key. kind text: the value is the answer itself. kind evidence: the value lists the IDs of the current Claim, Evidence or Experiment records that support it.',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['key', 'kind', 'description'],
+              properties: {
+                key: { type: 'string', minLength: 1, maxLength: 256 },
+                kind: { type: 'string', enum: ['text', 'evidence'] },
+                description: {
+                  type: 'string',
+                  minLength: 1,
+                  maxLength: 600,
+                  description: 'What the output answers, in plain words for the user reviewing the plan.',
+                },
+              },
+            },
           },
           taskRevisions: {
             type: 'array',

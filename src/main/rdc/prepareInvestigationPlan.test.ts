@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { afterEach, expect, it } from 'vitest';
 import { hashCaptureFile } from '../runtime/captureContentHash';
+import { CONTRACT_OBLIGATIONS } from '../testing/investigationTestFixtures';
 import { prepareInvestigationPlan, type InvestigationPlanHost } from './prepareInvestigationPlan';
 import type { ProjectRecord } from '@shared/types/session';
 
@@ -51,7 +52,13 @@ async function fixture() {
       preparation: { targetDeviceId: 'device', phase: 'ready', issue: null },
     }),
   };
-  const base = { mission: 'analyzer' as const, sessionId: 'session', projectId: 'project', host };
+  const base = {
+    mission: 'analyzer' as const,
+    requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+    sessionId: 'session',
+    projectId: 'project',
+    host,
+  };
   const captureScope = { inputIds: ['one'], deviceId: 'device', comparisonGoal: 'Compare passes' };
   return { base, captureScope, filePath, hash };
 }
@@ -59,6 +66,7 @@ async function fixture() {
 it('freezes the verified registered capture and selected device for the plan reviewer', async () => {
   const f = await fixture();
   expect(await prepareInvestigationPlan({ ...f.base, captureScope: f.captureScope })).toEqual({
+    ...CONTRACT_OBLIGATIONS,
     mission: 'analyzer',
     captureScope: {
       projectId: 'project',
@@ -67,7 +75,7 @@ it('freezes the verified registered capture and selected device for the plan rev
       inputs: [{ inputId: 'one', fileName: 'one.rdc', contentSha256: f.hash }],
     },
   });
-  expect(await prepareInvestigationPlan(f.base)).toEqual({ mission: 'analyzer' });
+  expect(await prepareInvestigationPlan(f.base)).toEqual({ ...CONTRACT_OBLIGATIONS, mission: 'analyzer' });
   expect(
     await prepareInvestigationPlan({
       ...f.base,
@@ -76,6 +84,7 @@ it('freezes the verified registered capture and selected device for the plan rev
       captureScope: f.captureScope,
     }),
   ).toEqual({
+    ...CONTRACT_OBLIGATIONS,
     mission: 'debugger',
     verificationTarget: 'observed_evidence',
     captureScope: {

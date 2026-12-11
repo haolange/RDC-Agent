@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({
   app: {
@@ -42,6 +45,9 @@ import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExe
 import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
 import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { compileFixturePolicy } from '../../testing/policyFixture';
+import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
+import { TaskRegistry } from '../tasks';
+import { createSessionTaskStore } from '../tasks/sessionTaskStore';
 import { AgentTurnRunner, type AgentTurnRunnerDeps } from './AgentTurnRunner';
 import { turnCoordinator, type TurnCompletionDeclaration, type TurnHandle } from './TurnCoordinator';
 import { CompletionChecklistError } from './TurnCompletionChecklist';
@@ -52,6 +58,35 @@ import type { PreparedAgentRuntime } from './orchestratorTypes';
 import type { AgentSlotRequest } from './AgentSlotFactory';
 import type { TurnCompletionReadinessValidator, TurnCompletionValidator } from '../agent/TurnCompletionValidator';
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
+
+let userData = '';
+const previousUserData = process.env.RDC_AGENT_USER_DATA;
+beforeAll(() => {
+  userData = mkdtempSync(path.join(os.tmpdir(), 'turn-completion-'));
+  process.env.RDC_AGENT_USER_DATA = userData;
+});
+afterAll(() => {
+  if (previousUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
+  else process.env.RDC_AGENT_USER_DATA = previousUserData;
+  rmSync(userData, { recursive: true, force: true });
+});
+
+/** General fills the contract's required output with a completed Task, as an approved run must before completing. */
+async function fillRequiredOutputs(sessionId: string): Promise<void> {
+  const registry = new TaskRegistry(createSessionTaskStore(sessionId));
+  const [task] = await registry.createTasks([{ subject: 'Answer the question' }]);
+  const execution = await registry.startExecution(task!.id, {
+    mode: 'direct',
+    frozenPlanRef: 'turn:fixture:generation:1',
+    budget: { toolCalls: 0 },
+  });
+  const outputs = Object.fromEntries(CONTRACT_OBLIGATIONS.requiredOutputs.map(({ key }) => [key, 'Answered.']));
+  await registry.settleExecution(execution.id, {
+    expectedGeneration: execution.generation,
+    status: 'completed',
+    result: { disposition: 'completed', summary: 'Answered.', outputs },
+  });
+}
 
 /** turn_complete's domain readiness as the tool applies it: every unmet item refused together. */
 async function assertReadiness(turn: TurnHandle, declaration: TurnCompletionDeclaration): Promise<void> {
@@ -356,7 +391,10 @@ describe('Agent turn completion boundary', () => {
         gate.terminalFailure = { toolCallId: 'call', error: failure };
       },
     );
-    preparedRuntime.approvedExecution = { offer: {} as never, investigation: { mission: 'debugger' } };
+    preparedRuntime.approvedExecution = {
+      offer: {} as never,
+      investigation: { ...CONTRACT_OBLIGATIONS, mission: 'debugger' },
+    };
     try {
       await expect(run()).rejects.toBe(failure);
     } finally {
@@ -484,7 +522,7 @@ describe('Agent turn completion boundary', () => {
     };
     preparedRuntime.approvedExecution = {
       offer: {} as never,
-      investigation: { mission: 'analyzer', verificationTarget: 'observed_evidence' },
+      investigation: { ...CONTRACT_OBLIGATIONS, mission: 'analyzer', verificationTarget: 'observed_evidence' },
     };
     await run();
     expect(validate).toHaveBeenCalledWith(
@@ -514,7 +552,7 @@ describe('Agent turn completion boundary', () => {
     };
     preparedRuntime.approvedExecution = {
       offer: {} as never,
-      investigation: { mission: 'optimizer' },
+      investigation: { ...CONTRACT_OBLIGATIONS, mission: 'optimizer' },
     };
     await run();
     expect(readiness).toHaveBeenCalledWith(
@@ -629,7 +667,13 @@ describe('Agent turn completion boundary', () => {
           lease,
         ),
       );
-      if (handoff) preparedRuntime.approvedExecution = { offer: {} as never, investigation: { mission: 'debugger' } };
+      if (handoff) {
+        preparedRuntime.approvedExecution = {
+          offer: {} as never,
+          investigation: { ...CONTRACT_OBLIGATIONS, mission: 'debugger' },
+        };
+        await fillRequiredOutputs(sessionId);
+      }
       try {
         // The fixture submits a fresh completed answer after the guard. The terminal commit must check again.
         await expect(run('general')).rejects.toThrow('RDC_RESTORE_UNCONFIRMED');
@@ -666,8 +710,9 @@ describe('Agent turn completion boundary', () => {
     );
     preparedRuntime.approvedExecution = {
       offer: {} as never,
-      investigation: { mission: 'analyzer' },
+      investigation: { ...CONTRACT_OBLIGATIONS, mission: 'analyzer' },
     };
+    await fillRequiredOutputs('completion-restore');
     await run();
     expect(feedback).toContain('session://tool-outputs/baseline.json');
     expect(feedback).toContain('"eventId":14');
@@ -728,7 +773,7 @@ describe('Agent turn completion boundary', () => {
     );
     preparedRuntime.approvedExecution = {
       offer: {} as never,
-      investigation: { mission: 'debugger' },
+      investigation: { ...CONTRACT_OBLIGATIONS, mission: 'debugger' },
     };
     await run();
   });
@@ -788,7 +833,7 @@ describe('Agent turn completion boundary', () => {
     );
     preparedRuntime.approvedExecution = {
       offer: {} as never,
-      investigation: { mission: 'analyzer' },
+      investigation: { ...CONTRACT_OBLIGATIONS, mission: 'analyzer' },
     };
     await run();
   });
