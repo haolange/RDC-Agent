@@ -1,4 +1,4 @@
-/** Why a remaining item cannot proceed now. `not_required` marks work outside what the goal needs. */
+/** Why a remaining item cannot proceed now. `not_required` marks work whose result would not change the conclusion or the user's next step. */
 export const UNRESOLVED_BLOCKERS = [
   'capability',
   'permission',

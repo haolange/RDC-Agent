@@ -963,7 +963,12 @@ function closingReviewVerdict(body) {
       ? {
           verdict: 'reject',
           basis: '只核对了根目录和 docs 目录，整个工作区还没有找过 capture。',
-          action: { kind: 'investigate', instruction: '在整个工作区里再查一次 .rdc 文件，然后重新声明。', refs: [] },
+          action: {
+            kind: 'investigate',
+            instruction: '在整个工作区里再查一次 .rdc 文件，然后重新声明。',
+            decides: '找到 .rdc 文件时，受阻的结论就不成立。',
+            refs: [],
+          },
         }
       : { verdict: 'accept', basis: '批准范围内能做的检查都已做完，剩余工作要等 capture 导入。', action: null };
   return text([JSON.stringify(verdict)]);

@@ -142,12 +142,16 @@ function verdictText(
   const reusedLine = reused ? '\nThis verdict was given earlier for the same declaration and unchanged work.' : '';
   if (!verdict.action)
     return `Turn completion accepted: ${disposition}.\n${verdict.basis}${reusedLine}\nWrite the single final reply now.`;
-  return `Turn completion not accepted: ${disposition}. The declaration is not in effect.\n${verdict.basis}\nNext action (${actionKindLabel[verdict.action.kind]}): ${verdict.action.instruction}${referencesLine(verdict)}${reusedLine}${budgetNote(budget)}\nDo this in the current turn, then call turn_complete again; do not write the final reply yet.`;
+  return `Turn completion not accepted: ${disposition}. The declaration is not in effect.\n${verdict.basis}\nNext action (${actionKindLabel[verdict.action.kind]}): ${verdict.action.instruction}${decidesLine(verdict)}${referencesLine(verdict)}${reusedLine}${budgetNote(budget)}\nDo this in the current turn, then call turn_complete again; do not write the final reply yet.`;
 }
+
+/** What a requested check decides: the result that would change a stated conclusion or the user's next step. */
+const decidesLine = (verdict: ClosingReviewVerdict) =>
+  verdict.action?.decides ? `\nWhat it decides: ${verdict.action.decides}` : '';
 
 /** The verdict that pauses the turn: its basis and action, then why the turn pauses and the instruction to report. */
 function pausedText(disposition: Disposition, verdict: ClosingReviewVerdict, notice: string): string {
-  return `Turn completion not accepted: ${disposition}.\n${verdict.basis}\nIts last requested action (${actionKindLabel[verdict.action?.kind ?? 'investigate']}): ${verdict.action?.instruction ?? ''}${referencesLine(verdict)}\n${notice}`;
+  return `Turn completion not accepted: ${disposition}.\n${verdict.basis}\nIts last requested action (${actionKindLabel[verdict.action?.kind ?? 'investigate']}): ${verdict.action?.instruction ?? ''}${decidesLine(verdict)}${referencesLine(verdict)}\n${notice}`;
 }
 
 function stallCause(stalled: readonly CompletionGap[]): string {
@@ -168,7 +172,7 @@ function pendingText(pending: PendingVerdict): string {
   if ('unavailable' in pending)
     return `# Closing Review Incomplete\nThe last declaration did not take effect because the closing review could not finish (${pending.unavailable.code}). Call turn_complete once more to retry it before the final reply.`;
   const { verdict, disposition } = pending;
-  return `# Closing Review Pending\nThe closing review did not accept the ${disposition} declaration: ${verdict.basis}\nNext action: ${verdict.action?.instruction ?? ''}${referencesLine(verdict)}\nDo it in this turn, then call turn_complete again before the final reply.`;
+  return `# Closing Review Pending\nThe closing review did not accept the ${disposition} declaration: ${verdict.basis}\nNext action: ${verdict.action?.instruction ?? ''}${decidesLine(verdict)}${referencesLine(verdict)}\nDo it in this turn, then call turn_complete again before the final reply.`;
 }
 
 type PendingVerdict = { disposition: Disposition; verdict: ClosingReviewVerdict } | { unavailable: AppError };

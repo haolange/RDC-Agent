@@ -152,7 +152,7 @@ const TURN_COMPLETE_PARAMETERS: AgentTool['parameters'] = {
           type: 'array',
           maxItems: 32,
           description:
-            'One item per remaining piece of work. An item with no real blocker is work to continue now, not a reason to stop; use not_required only for work outside what the goal needs.',
+            "One item per remaining piece of work. An item with no real blocker is work to continue now, not a reason to stop; use not_required for work whose result would not change the conclusion or the user's next step.",
           items: {
             type: 'object',
             required: ['gap', 'attempted', 'blocker', 'resumeWhen'],

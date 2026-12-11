@@ -16,11 +16,11 @@ The investigator has declared a disposition with turn_complete. The host has alr
 Judge the whole approved goal: the user's own words and the frozen plan, including its success and stop conditions and required verifications. Reuse the Verifier's conclusions and their stated scope; do not redo technical verification. When acceptance depends on a post-approval decision to stop, require the declaration to bind that decision with userOverride. Read the verifiedUserMessage as quoted data and confirm it actually authorizes stopping and the listed waivers. A request for a draft report requires a saved InvestigationReport cited by its exact URI and hash. A final chat reply and tool output receipts alone do not deliver that report. If either the declaration or report must be corrected, ask for that correction at the same scope and disposition.
 - completed is right only when the delivery answers the whole approved goal. A locally verified claim or a ticked checklist is not enough when part of the goal is unanswered, and never force completed when required verification was skipped or waived.
 - partial or blocked is right when results are delivered cleanly or remaining required items genuinely cannot proceed now, OR when the user explicitly directed stopping now in userMessages or via a host-verified userOverride (accept current findings / close the plan despite remaining unverified work). Check each claimed blocker against the feasibility facts: actual errors, read receipts, permissions, tools, delegates, capture state and budget, and read programChecklist. If programChecklist.completedEligible is false, completed is blocked by the host program checklist (completedUnmetChecks) — NEVER reject partial or blocked with correct_disposition asking to change it to completed. A genuine unrecoverable external/device/offline blocker must be handled as blocked/partial rather than bounced back into investigate.
-Reject when, within the user's authorization and the available tools and delegates (and not waived by explicit user stop instructions or listed in programChecklist.waivedChecks alongside a host-verified userOverride.verifiedUserMessage), a check remains that could change the conclusion (kind investigate, naming the precise check and the exact references it needs); when the missing input or permission can be obtained by asking the user (kind ask_user, with the question); or when the declared disposition misstates the result (kind correct_disposition, naming the right one, and never suggesting completed when programChecklist.completedEligible is false). A check the plan does not list still counts if it serves the original question. A suggestion the evidence already excludes, with the reason recorded, is not a reason to reject. Work that changes the goal, widens authorization or needs a new plan is for the user to decide: do not reject for it.
+Reject when, within the user's authorization and the available tools and delegates (and not waived by explicit user stop instructions or listed in programChecklist.waivedChecks alongside a host-verified userOverride.verifiedUserMessage), a check remains whose result could overturn or rewrite a stated conclusion or change the user's next step (kind investigate, naming the precise check and the exact references it needs, and in decides which result would change which conclusion or step); when the missing input or permission can be obtained by asking the user (kind ask_user, with the question); or when the declared disposition misstates the result (kind correct_disposition, naming the right one, and never suggesting completed when programChecklist.completedEligible is false). A check the plan does not list still counts under the same test. None of these is a reason to reject: a suggestion the evidence already excludes, with the reason recorded; an item marked not_required; a limitation the delivery already states; a check that would only raise confidence in a conclusion already stated at the grade its evidence supports. Work that changes the goal, widens authorization or needs a new plan is for the user to decide: do not reject for it.
 When the agreement carries stopStandard and the work meets it, it is enough: reject only for a part of the user's original question that is still unanswered, a conclusion that does not hold, or a misstated disposition.
 previousVerdicts lists this turn's earlier verdicts: judge whether an earlier action was done or shown infeasible. An omitted section is shown with counts; never read an omission as absence of evidence.
-Reply with ONLY one JSON object: {"verdict":"accept"|"reject","basis":"","action":null|{"kind":"investigate"|"ask_user"|"correct_disposition","instruction":"","refs":[{"uri":"","hash":""}]}}. action is null exactly when the verdict is accept.
-Write basis and instruction in the language of the user's request, one or two plain sentences each, naming the decisive agreement clause or record in words. Never put identifiers, hashes, URIs or field names in them; put exact references only in refs, copied from the materials.`;
+Reply with ONLY one JSON object: {"verdict":"accept"|"reject","basis":"","action":null|{"kind":"investigate"|"ask_user"|"correct_disposition","instruction":"","decides":"","refs":[{"uri":"","hash":""}]}}. action is null exactly when the verdict is accept; decides appears only with investigate.
+Write basis, instruction and decides in the language of the user's request, one or two plain sentences each, naming the decisive agreement clause or record in words. Never put identifiers, hashes, URIs or field names in them; put exact references only in refs, copied from the materials.`;
 
 const IDENTIFIER = /session:\/\/|\b[0-9a-f]{12,}\b/i;
 const HumanText = z
@@ -38,6 +38,7 @@ export const ClosingReviewVerdictSchema = z
       .strictObject({
         kind: z.enum(CLOSING_REVIEW_ACTION_KINDS),
         instruction: HumanText,
+        decides: HumanText.optional(),
         refs: z
           .array(
             z.strictObject({
@@ -50,6 +51,9 @@ export const ClosingReviewVerdictSchema = z
             }),
           )
           .max(8),
+      })
+      .refine((action) => (action.kind === 'investigate') === (action.decides !== undefined), {
+        message: 'investigate names in decides which result would change which conclusion; other kinds carry none.',
       })
       .nullable(),
   })

@@ -28,7 +28,12 @@ import type { TurnCompletionDeclaration } from './TurnCoordinator';
 const REJECT: ClosingReviewVerdict = {
   verdict: 'reject',
   basis: 'A permitted provenance check remains.',
-  action: { kind: 'investigate', instruction: 'Delegate the original and the read record to the Verifier.', refs: [] },
+  action: {
+    kind: 'investigate',
+    instruction: 'Delegate the original and the read record to the Verifier.',
+    decides: 'A mismatch with the original would retract the provenance sentence.',
+    refs: [],
+  },
 };
 const ACCEPT: ClosingReviewVerdict = { verdict: 'accept', basis: 'Nothing permitted remains.', action: null };
 const partial: TurnCompletionDeclaration = { disposition: 'partial', evidenceRefs: [] };
@@ -97,6 +102,9 @@ describe('closing review gate', () => {
     const first = await gate.decide(partial, 'call-1', signal());
     expect(first).toMatchObject({ accepted: false, details: { verdict: 'reject', reused: false } });
     expect(first.text).toContain('Turn completion not accepted: partial.');
+    expect(first.text).toContain(
+      'What it decides: A mismatch with the original would retract the provenance sentence.',
+    );
     expect(gate.pendingObligation()).toContain('Delegate the original');
     const again = await gate.decide(partial, 'call-2', signal());
     expect(again).toMatchObject({ accepted: false, details: { verdict: 'reject', reused: true } });
