@@ -23,7 +23,23 @@ import {
   type InvestigationArtifactService,
   type InvestigationWriteInput,
 } from './InvestigationArtifactService';
+import type { InvestigationReadResult } from './investigationArtifactWrite';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
+
+/**
+ * A delegated child replaces no parent record, except one: the runner that signed an experiment closes the design its
+ * parent wrote for it, under the same experimentId. Its five receipts are checked when the record is written.
+ */
+function settlesParentDesign(previous: InvestigationReadResult, input: InvestigationWriteInput): boolean {
+  if (previous.manifest.kind !== 'experiment' || input.kind !== 'experiment') return false;
+  const design = previous.record as ExperimentRecord;
+  const closing = (input.record ?? {}) as { experimentId?: unknown; status?: unknown };
+  return (
+    (design.status === 'designed' || design.status === 'running') &&
+    closing.experimentId === design.experimentId &&
+    (closing.status === 'recorded' || closing.status === 'rolled_back')
+  );
+}
 
 export const INVESTIGATION_TOOL_IDS = [
   'investigation_schema',
@@ -303,7 +319,7 @@ function createInvestigationWriteTool(
           }
           if (input.supersedes) {
             const previous = deps.service.readRecord(owner, input.supersedes);
-            assertDelegatedArtifactWrite(sessionId, previous.contentUri);
+            if (!settlesParentDesign(previous, input)) assertDelegatedArtifactWrite(sessionId, previous.contentUri);
           }
           if (input.artifactId) {
             const existing = deps.service.list(owner).find((item) => item.artifactId === input.artifactId);

@@ -41,7 +41,7 @@ export const CLOSING_DECLARATION_LIMIT = 12;
 
 /** What the investigator reads once the turn has paused for the user. */
 export const CLOSING_PAUSE_INSTRUCTION =
-  'Completion has not taken effect repeatedly in this turn, so the investigation pauses here for the user. Write the single final reply now: give the result as it stands, say plainly that it was not accepted and why, and state what remains. If the capture is not back at its entry position, say so. The approved plan stays open. If the user gives a new decision to accept the work as it stands before this turn ends, act on it and submit partial delivery with userOverride; do not resume the investigation.';
+  'Completion has not taken effect repeatedly in this turn, so the investigation pauses here for the user. Write the single final reply now: give the result as it stands, say plainly that it was not accepted and why, state what remains, and name the first place in the project to check next. If the capture is not back at its entry position, say so. The approved plan stays open. If the user gives a new decision to accept the work as it stands before this turn ends, act on it and submit partial delivery with userOverride; do not resume the investigation.';
 
 /** What `turn_complete` returns for one reviewed declaration: whether it took effect, the model's text, the details. */
 export interface ClosingReviewDecision {

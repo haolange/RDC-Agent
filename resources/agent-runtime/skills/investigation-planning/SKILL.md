@@ -20,7 +20,7 @@ audience:
 
 ## 查历史知识
 
-知识和网页检索委派 researcher，与首批 executor 只读观察同一条消息并行发出。核对来源、设备、渲染路径、反例和冲突；历史案例影响检查顺序，结论须由当前 capture 验证。
+知识和网页检索委派 researcher，与首批 executor 只读观察同一条消息并行发出。核对来源、设备、渲染路径、反例和冲突。历史案例影响检查顺序和委派：首批就派 analyst 核对它所指的计算在当前 capture 是否存在；结论须由当前 capture 验证。
 
 ## 计划怎么写
 
@@ -54,6 +54,6 @@ audience:
 
 ## 用户切回后
 
-读本周期的产物，用 $skeptic-review 和 $report-composition 评估证据、未解 Challenge、反证与限制，写 `kind=report` 的报告。记录和 schema 读过一次就直接 `investigation_write`。证据只支持部分结果时写草稿报告并声明 `partial`。需要换战略时在终答写清缺口和依据，由用户决定是否重新规划。
+读本周期的产物，用 $skeptic-review 和 $report-composition 评估证据、未解 Challenge、反证与限制，写 `kind=report` 的报告。证据只支持部分结果时写草稿报告并声明 `partial`。需要换战略时在终答写清缺口和依据，由用户决定是否重新规划。
 
-普通回复（澄清、说明下一步）不会完成调查或 Task。等待、部分交付或阻塞用 `turn_complete` 声明 `partial`／`blocked` 并列出未解项；报告满足合同时才声明 `completed` 并引用报告。内部门禁和租约术语不交给用户。
+普通回复（澄清、说明下一步）不会完成调查或 Task。等待、部分交付或阻塞用 `turn_complete` 声明 `partial`／`blocked` 并列出未解项。内部门禁和租约术语不交给用户。

@@ -352,6 +352,77 @@ describe('delegated investigation writes', () => {
     expect(service.list(sessionId, { kind: 'experiment' })).toHaveLength(1);
   });
 
+  it("lets the executor close its parent's design of the same experiment, and replace no other parent record", async () => {
+    const { resolver, service, sessionId } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('design-base'));
+    const hypothesis = writeDraft(service, 'claim', hypothesisClaim('design-base'));
+    const {
+      variantWorldStateId: _variant,
+      restoredWorldStateId: _restored,
+      ...plan
+    } = recordedExperiment({
+      experimentId: 'designed-run',
+      hypothesisClaimId: 'claim-hyp',
+      baselineWorldStateId: 'design-base',
+      variantWorldStateId: 'unused',
+      restoredWorldStateId: 'unused',
+      verifyEvidenceIds: [],
+      status: 'designed',
+      executed: false,
+      baselineRestored: false,
+    });
+    const design = writeDraft(service, 'experiment', plan);
+    const refs = seedExecutionEvidence(
+      new RdcExecutionReceipts(resolver, () => 'test-receipt-key'),
+      sessionId,
+      'designed-run',
+    );
+    const release = grantDelegatedArtifactAccess(
+      'executor-child',
+      sessionId,
+      [],
+      ['world_state', 'evidence', 'experiment', 'claim'],
+      resolver,
+    );
+    const write = createInvestigationTools('executor-child', { service }).find(
+      (tool) => tool.name === 'investigation_write',
+    )!;
+    const draft = (kind: string, record: unknown, supersedes?: string) =>
+      write.execute(kind, { kind, mission: 'debugger', title: kind, summary: kind, record, supersedes });
+    const closed = (experimentId: string) => ({
+      ...recordedExperiment({
+        experimentId,
+        hypothesisClaimId: 'claim-hyp',
+        baselineWorldStateId: 'design-base',
+        variantWorldStateId: 'design-variant',
+        restoredWorldStateId: 'design-restored',
+        verifyEvidenceIds: ['ev-designed-run'],
+        status: 'rolled_back',
+      }),
+      executionEvidence: refs,
+    });
+    try {
+      for (const id of ['design-variant', 'design-restored']) await draft('world_state', baselineWorld(id));
+      await draft(
+        'evidence',
+        evidenceOf('design-restored', { uri: refs.restored.uri, hash: refs.restored.expectedHash }, 'ev-designed-run'),
+      );
+      const renamed = await draft('experiment', closed('other-run'), design.manifest.artifactId);
+      expect(renamed.isError).toBe(true);
+      expect(JSON.stringify(renamed.content)).toContain('replacing a parent artifact');
+      const claim = await draft(
+        'claim',
+        { ...hypothesisClaim('design-base'), title: 'rewritten' },
+        hypothesis.manifest.artifactId,
+      );
+      expect(claim.isError).toBe(true);
+      expect((await draft('experiment', closed('designed-run'), design.manifest.artifactId)).isError).not.toBe(true);
+    } finally {
+      release();
+    }
+    expect(service.createLookup(sessionId).getExperiment('designed-run')).toMatchObject({ status: 'rolled_back' });
+  });
+
   it('designs an experiment on its baseline alone and requires the measured states once it closes', () => {
     const { service } = createInvestigationHarness();
     writeDraft(service, 'world_state', baselineWorld('plan-base'));
