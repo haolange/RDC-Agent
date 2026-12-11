@@ -11,6 +11,7 @@ import {
 import { renameWithRetrySync } from '../../platform/fileRename';
 import { removeDirectoryAfterLatestWrites } from '../../runtime/atomicFile';
 import { mainThreadHealth } from '../../runtime/mainThreadHealth';
+import { SESSION_ARTIFACT_ROOT_DIR } from '../artifacts/sessionArtifactContract';
 import { SessionRecordSchema, toSessionAttachmentManifest } from './storageSchema';
 import { reconcileProjectSessionTitles } from './sessionRecordReconcile';
 import { sessionRevisions } from './SessionRevisionRegistry';
@@ -615,6 +616,15 @@ export class SessionRecordStore {
     const attachmentsDir = path.join(location.sessionPath, 'attachments');
     this.host.io.ensureDir(attachmentsDir);
     return attachmentsDir;
+  }
+
+  /** Where the session's artifacts live; it may not exist before the first artifact is written. */
+  getSessionArtifactsDir(sessionId: string): string {
+    const location = this.findSessionLocation(sessionId);
+    if (!location) {
+      throw new Error(`Session not found for artifacts: ${sessionId}`);
+    }
+    return path.join(location.sessionPath, SESSION_ARTIFACT_ROOT_DIR);
   }
 
   getSessionAttachmentsManifestPath(sessionId: string): string {

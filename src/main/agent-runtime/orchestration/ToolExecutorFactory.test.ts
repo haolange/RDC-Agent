@@ -32,7 +32,7 @@ import { directoryLinkType } from '../../platform/paths';
 import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
-import { ToolExecutorFactory } from './ToolExecutorFactory';
+import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
 import { createPolicyBudgetState, type TurnHandle } from './TurnCoordinator';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
@@ -119,7 +119,10 @@ vi.mock('../../runtime/AppPathService', () => ({
   },
 }));
 vi.mock('../../sessions/store/sessionStores', () => ({
-  sessionRecordStore: { getSessionAttachmentsDir: () => 'D:/sessions/session-a/attachments' },
+  sessionRecordStore: {
+    getSessionAttachmentsDir: () => 'D:/sessions/session-a/attachments',
+    getSessionArtifactsDir: (sessionId: string) => `D:/sessions/${sessionId}/session-artifacts`,
+  },
 }));
 vi.mock('../permissions/AgentPermissionPolicy', () => ({
   agentPermissionPolicyService: {
@@ -1295,6 +1298,19 @@ describe('ToolExecutorFactory', () => {
         payload: expect.objectContaining({ code: 'hook.completed', toolCallId: 'call-a' }),
       }),
     );
+  });
+
+  it('lets a turn read its own session artifacts without approval, and leaves a delegated child to its grant', () => {
+    expect(sessionReadRootsFor('session-a')).toEqual([
+      'D:/sessions/session-a/attachments',
+      'D:/sessions/session-a/session-artifacts',
+    ]);
+    const release = grantDelegatedArtifactAccess('child-a', 'session-a', [], []);
+    try {
+      expect(sessionReadRootsFor('child-a')).toEqual(['D:/sessions/session-a/attachments']);
+    } finally {
+      release();
+    }
   });
 
   it('skips resource lock acquisition and hook trigger when no loaded hook matches', async () => {

@@ -313,18 +313,21 @@ describe('AgentPermissionPolicyService external reads', () => {
     expect(decision.temporaryPathRoots).toContain(path.join(readableRoot, 'notes.txt'));
   });
 
-  it('allows default-mode reads inside the current session attachments directory', () => {
+  it('allows default-mode reads inside the current session attachments and artifacts directories', () => {
     mockSettings.agentRuntime.permissions.mode = 'default';
     const attachmentsRoot = path.join(fixtureRoot, 'session-a', 'attachments');
-    const decision = service.evaluate({
-      ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: readFileTool,
-      toolCall: makeReadFileToolCall(path.join(attachmentsRoot, 'notes.txt')),
-      projectRootPath: workspaceRoot,
-      sessionAttachmentsRoot: attachmentsRoot,
-    });
-    expect(decision.action).toBe('allow');
-    expect(decision.temporaryPathRoots).toContain(path.join(attachmentsRoot, 'notes.txt'));
+    const artifactsRoot = path.join(fixtureRoot, 'session-a', 'session-artifacts');
+    for (const target of [path.join(attachmentsRoot, 'notes.txt'), path.join(artifactsRoot, 'evidence', 'a.json')]) {
+      const decision = service.evaluate({
+        ...permissionInput(mockSettings.agentRuntime.permissions),
+        tool: readFileTool,
+        toolCall: makeReadFileToolCall(target),
+        projectRootPath: workspaceRoot,
+        sessionReadRoots: [attachmentsRoot, artifactsRoot],
+      });
+      expect(decision.action).toBe('allow');
+      expect(decision.temporaryPathRoots).toContain(target);
+    }
   });
 
   it('does not grant write tools the session attachments root', () => {
@@ -339,7 +342,7 @@ describe('AgentPermissionPolicyService external reads', () => {
         arguments: { path: path.join(attachmentsRoot, 'notes.txt') },
       },
       projectRootPath: workspaceRoot,
-      sessionAttachmentsRoot: attachmentsRoot,
+      sessionReadRoots: [attachmentsRoot],
     });
     expect(decision.action).toBe('ask_user');
   });
@@ -353,7 +356,7 @@ describe('AgentPermissionPolicyService external reads', () => {
       tool: readFileTool,
       toolCall: makeReadFileToolCall(path.join(otherRoot, 'notes.txt')),
       projectRootPath: workspaceRoot,
-      sessionAttachmentsRoot: ownRoot,
+      sessionReadRoots: [ownRoot],
     });
     expect(decision.action).toBe('ask_user');
   });

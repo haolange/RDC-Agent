@@ -211,7 +211,7 @@ afterEach(() => {
 
 describe('rdc_probe input', () => {
   it('accepts read-only observations, catalog queries and approved capture actions, and nothing else', () => {
-    const definition = toolToDefinition(createRdcProbeTool('s', 'p'));
+    const definition = toolToDefinition(createRdcProbeTool('s', 'p', true));
     const validator = new ToolValidator();
     for (const input of [
       { action: 'enumerate' },
@@ -240,7 +240,7 @@ describe('rdc_probe input', () => {
 describe('read-only observation', () => {
   it('runs a catalog read on the owned replay and leaves it at its entry event', async () => {
     const state = replay({ answer: () => ({ matches: [{ event_id: 1248 }] }) });
-    const result = await createRdcProbeTool('s', 'p').execute(
+    const result = await createRdcProbeTool('s', 'p', false).execute(
       'search',
       { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
       undefined,
@@ -257,7 +257,7 @@ describe('read-only observation', () => {
   });
 
   it('returns a moved replay to its entry event, and quarantines it when the return cannot be shown', async () => {
-    const tool = createRdcProbeTool('s', 'p');
+    const tool = createRdcProbeTool('s', 'p', false);
     const request = { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } } as const;
     const state = replay({ movesTo: 77 });
     expect((await tool.execute('moved', request, undefined, undefined, context())).isError).not.toBe(true);
@@ -292,7 +292,7 @@ describe('read-only observation', () => {
           error: { code: 'invalid_argument', category: 'validation', message: 'session_id must have type string' },
         }),
     });
-    const failure = await createRdcProbeTool('s', 'p')
+    const failure = await createRdcProbeTool('s', 'p', false)
       .execute(
         'artifacts',
         { action: 'probe', rdc: { operation: 'rd.vfs.ls', args: { path: '/artifacts' } } },
@@ -319,7 +319,7 @@ describe('read-only observation', () => {
           error: { code: 'replay_fatal_error', category: 'runtime', message: 'Connection lost to remote server' },
         }),
     });
-    const failure = await createRdcProbeTool('s', 'p')
+    const failure = await createRdcProbeTool('s', 'p', false)
       .execute(
         'fatal',
         { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
@@ -341,7 +341,7 @@ describe('read-only observation', () => {
     'refuses %s without reaching the replay',
     async (name) => {
       replay();
-      const result = await createRdcProbeTool('s', 'p').execute(
+      const result = await createRdcProbeTool('s', 'p', false).execute(
         'refused',
         { action: 'probe', rdc: { operation: name, args: {} } },
         undefined,
@@ -355,7 +355,7 @@ describe('read-only observation', () => {
   );
 
   it('discovers only the operations an observation may run, under that view’s own fingerprint', async () => {
-    const tool = createRdcProbeTool('s', 'p');
+    const tool = createRdcProbeTool('s', 'p', false);
     const listed = await tool.execute(
       'list',
       { action: 'probe', rdc: { discovery: { kind: 'list', limit: 20 } } },
@@ -389,7 +389,7 @@ describe('read-only observation', () => {
         return { saved_path: args.output_path };
       },
     });
-    const tool = createRdcProbeTool('s', 'p');
+    const tool = createRdcProbeTool('s', 'p', false);
     const refused = await tool.execute(
       'chosen-path',
       {
@@ -432,7 +432,7 @@ describe('read-only observation', () => {
     const image = path.join(workspace, 'b.png');
     fs.writeFileSync(secret, 'TOKEN=x');
     fs.writeFileSync(image, ONE_PIXEL_PNG);
-    const result = await createRdcProbeTool('s', 'p').execute(
+    const result = await createRdcProbeTool('s', 'p', false).execute(
       'protected',
       {
         action: 'probe',
@@ -449,7 +449,7 @@ describe('read-only observation', () => {
 
   it('does not observe the parent while a child holds its lease or while it is quarantined', async () => {
     replay();
-    const tool = createRdcProbeTool('s', 'p');
+    const tool = createRdcProbeTool('s', 'p', false);
     const request = { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } } as const;
     const current = context();
     grantDelegatedLease({ parentSessionId: 's', childSessionId: 'child', ownerTurnId: 'turn' });
@@ -473,8 +473,8 @@ describe('read-only observation', () => {
 describe('installation queries and preview', () => {
   it('requires a configured binding and runs the installation commands', async () => {
     replay();
-    expect((await createRdcProbeTool('s', 'p').execute('t', { action: 'doctor' })).isError).toBe(true);
-    const tool = createRdcProbeTool('s', 'p');
+    expect((await createRdcProbeTool('s', 'p', false).execute('t', { action: 'doctor' })).isError).toBe(true);
+    const tool = createRdcProbeTool('s', 'p', false);
     for (const action of ['doctor', 'version', 'enumerate'] as const)
       expect((await tool.execute('t', { action }, undefined, undefined, context())).isError).not.toBe(true);
     expect(native.executeCLI.mock.calls.map(([command, args]) => [command, args ?? []])).toEqual([
@@ -493,7 +493,7 @@ describe('installation queries and preview', () => {
         error: { code: 'replay_fatal_error', category: 'runtime', message: 'Connection lost to remote server' },
       }),
     );
-    const result = await createRdcProbeTool('s', 'p').execute(
+    const result = await createRdcProbeTool('s', 'p', false).execute(
       'preview',
       { action: 'preview_status' },
       undefined,
@@ -510,7 +510,7 @@ describe('installation queries and preview', () => {
     { action: 'capture_select', inputId: '' },
     { action: 'lease_open', capturePath: '/file.rdc' },
   ])('rejects an invalid request without reaching RDC-Tool: %j', async (input) => {
-    const response = await createRdcProbeTool('s', 'p').execute(
+    const response = await createRdcProbeTool('s', 'p', true).execute(
       't',
       input as unknown as RdcProbeInput,
       undefined,
@@ -554,7 +554,7 @@ describe('approved capture lifecycle', () => {
       },
     }));
     const captureControl = { select, restore, recover, restorationStatus } as unknown as ApprovedCaptureController;
-    const tool = createRdcProbeTool('s', 'p');
+    const tool = createRdcProbeTool('s', 'p', true);
     for (const denied of [
       current,
       { ...current, agentId: 'general', accessCeiling: 'read-only' as const, captureControl },
@@ -609,7 +609,7 @@ describe('approved capture lifecycle', () => {
       restorationStatus,
     } as unknown as ApprovedCaptureController;
     const owning = { ...current, agentId: 'general', accessCeiling: 'full' as const, captureControl };
-    const tool = createRdcProbeTool('s', 'p');
+    const tool = createRdcProbeTool('s', 'p', true);
     const observed = await tool.execute('restore', { action: 'capture_restore' }, undefined, undefined, owning);
     expect(observed.details).toMatchObject({
       changed: true,

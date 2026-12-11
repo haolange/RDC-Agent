@@ -636,8 +636,10 @@ describe('TaskRegistry', () => {
     });
     await expect(registry.updateTask(completed.id, { status: 'pending' })).rejects.toThrow(/Terminal task/);
     await expect(registry.startExecution(completed.id, { mode: 'direct' })).rejects.toThrow(
-      /Terminal task.*For new work create a new Task; link it to this one with parentTaskId or blockedBy\./,
+      /Terminal task.*For new work create a new Task with blockedBy naming this one/,
     );
+    const followUp = await registry.createTask('Follow-up', { blockedBy: [completed.id] });
+    await expect(registry.startExecution(followUp.id, { mode: 'direct' })).resolves.toMatchObject({ generation: 1 });
     await expect(
       registry.startExecution(completed.id, {
         mode: 'direct',

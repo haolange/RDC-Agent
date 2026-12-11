@@ -3,6 +3,7 @@
  * the turn's tool map. Tool declarations live in TurnControlTools, WorkbenchTools and the tool modules.
  */
 
+import { ownsReplayLifecycle, type AgentAccessCeiling } from '@shared/types/agentManifest';
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
 import { INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 import { isSubagentScopeId } from '@shared/utils/executionScope';
@@ -240,7 +241,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     projectId?: string | null,
     projectRootPath?: string | null,
     mcpPoolKey?: string | null,
-    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean },
+    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean; accessCeiling?: AgentAccessCeiling },
   ): ResolvedRuntimeTools {
     const excludeRdcLeaseTools =
       options?.excludeRdcLeaseTools === true || turnHandle?.runtimePlan?.excludeRdcLeaseTools === true;
@@ -263,7 +264,12 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     );
     availableTools.set(runtimeContextTool.name, runtimeContextTool);
     if (!excludeRdcLeaseTools) {
-      const rdcProbeTool = createRdcProbeTool(sessionId, projectId ?? turnHandle?.eventSink?.projectId ?? null);
+      const accessCeiling = options?.accessCeiling ?? turnHandle?.runtimePlan?.accessCeiling;
+      const rdcProbeTool = createRdcProbeTool(
+        sessionId,
+        projectId ?? turnHandle?.eventSink?.projectId ?? null,
+        ownsReplayLifecycle({ agentId, accessCeiling }),
+      );
       availableTools.set(rdcProbeTool.name, rdcProbeTool as unknown as AgentTool);
     }
     for (const tool of this.createWorkbenchTools(agentId, sessionId, turnHandle)) {

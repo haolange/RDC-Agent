@@ -410,7 +410,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
           accessCeiling: 'read-only' as const,
           visionInputMode: 'native' as const,
         };
-        const probe = createRdcProbeTool(child, PROJECT);
+        const probe = createRdcProbeTool(child, PROJECT, false);
         const observe = (operation: string, args: Record<string, unknown>, call: string) =>
           probe.execute(call, { action: 'probe', rdc: { operation, args } }, undefined, undefined, context);
         const history = await observe('rd.debug.pixel_history', { x: 4, y: 2 }, 'history');

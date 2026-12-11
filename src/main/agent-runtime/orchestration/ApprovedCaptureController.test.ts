@@ -211,7 +211,7 @@ it.each(['direct', 'mission'] as const)(
       rdcBinding: getRdcTurnBinding(f.turn.runtimePlan!),
       captureControl: f.controller,
     };
-    const probe = createRdcProbeTool('s', 'p');
+    const probe = createRdcProbeTool('s', 'p', true);
     try {
       await f.controller.initialize();
       expect(receipts.pending('s', 'p')?.baseline).toMatchObject({

@@ -301,7 +301,7 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     visionInputMode: 'native' as const,
   };
   const tools: AgentTool[] = [
-    createRdcProbeTool(SESSION_ID, PROJECT_ID) as unknown as AgentTool,
+    createRdcProbeTool(SESSION_ID, PROJECT_ID, false) as unknown as AgentTool,
     ...createInvestigationTools(SESSION_ID, { service: harness.service }),
   ];
   const user: Message = { role: 'user', content: suite.prompt.en!, timestamp: 1 };

@@ -80,6 +80,8 @@ import { createAskUserTool, createSkillReadTool, createSkillsCatalogTool } from 
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
 import { resolveAgentToolAllowlistFromDefinition } from './RuntimeToolPolicy';
 import { CLOSING_PAUSE_INSTRUCTION, type ClosingReviewDecision } from './ClosingReviewGate';
+import type { AgentRole } from '@shared/types/agent';
+import type { AgentAccessCeiling } from '@shared/types/agentManifest';
 import type { SkillLoadResult } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { AgentTool } from '../agent/AgentTool';
@@ -444,6 +446,19 @@ describe('RuntimeToolAssembly', () => {
     },
     15_000,
   );
+
+  it('offers replay selection, restore and recovery only to the execution General with a full ceiling', () => {
+    const offered = (agentId: AgentRole, accessCeiling: AgentAccessCeiling) =>
+      createAssembly()
+        .resolveRuntimeTools(agentId, ['*'], 'schema-session', null, null, null, null, { accessCeiling })
+        .definitions.find((definition) => definition.name === 'rdc_probe')!.parameters.properties!.action!.enum;
+    const lifecycle = ['capture_select', 'capture_restore', 'capture_recover'];
+    expect(offered('general', 'full')).toEqual(expect.arrayContaining(lifecycle));
+    for (const observer of [offered('executor', 'read-only'), offered('general', 'read-only')]) {
+      expect(observer).toContain('probe');
+      for (const action of lifecycle) expect(observer).not.toContain(action);
+    }
+  });
 
   it('compiles every built-in tool when the tool set is assembled and fails on a keyword the validator cannot enforce', () => {
     const resolved = createAssembly().resolveRuntimeTools('general', ['*'], 'schema-session');

@@ -76,8 +76,8 @@ export interface AgentPermissionDecisionInput {
   permissionState: RuntimePermissionState;
   /** Turn 冻结的 CompiledPolicy；缺省视为空策略。 */
   compiledPolicy?: CompiledPolicy;
-  /** Current session attachments directory; readable by read-only file tools only. */
-  sessionAttachmentsRoot?: string | null;
+  /** The current session's own folders (attachments, artifacts); readable by read-only file tools only. */
+  sessionReadRoots?: readonly string[];
   /**
    * Frozen plan knowledge read roots. Merged only into tools that declare read effects.
    * Never written into persisted permissionConstraints.readableRoots.
@@ -481,14 +481,13 @@ export class AgentPermissionPolicyService {
     }
 
     const configuredWritableRoots = customRules.writableRoots.map(resolveConfiguredRoot);
-    const sessionAttachmentsRoot = input.sessionAttachmentsRoot ? path.resolve(input.sessionAttachmentsRoot) : null;
     const knowledgeReadRoots =
       input.tool.spec.knowledgeRoots === 'read-access'
         ? (input.knowledgeReadRoots ?? []).map((root) => path.resolve(root))
         : [];
     const readRoots = [
       ...customRules.readableRoots.map(resolveConfiguredRoot),
-      ...(sessionAttachmentsRoot ? [sessionAttachmentsRoot] : []),
+      ...(input.sessionReadRoots ?? []).map((root) => path.resolve(root)),
     ];
 
     if (

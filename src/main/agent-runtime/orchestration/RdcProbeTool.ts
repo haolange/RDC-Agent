@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { RDC_PROBE_ACTIONS } from '@shared/constants/rdcProbe';
+import { ownsReplayLifecycle } from '@shared/types/agentManifest';
 import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
 import { AppError } from '@shared/errors/appError';
 import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
@@ -16,7 +16,7 @@ import type { AgentTool, AgentToolResult, AgentToolSpec, ToolExecutionContext } 
 
 const bareAction = <T extends string>(action: T) => z.object({ action: z.literal(action) }).strict();
 
-export const RdcProbeInputSchema = z.discriminatedUnion('action', [
+const observationInputs = [
   z
     .object({
       action: z.literal('probe'),
@@ -31,15 +31,20 @@ export const RdcProbeInputSchema = z.discriminatedUnion('action', [
       ]),
     })
     .strict(),
-  z.object({ action: z.literal('capture_select'), inputId: z.string().min(1).max(256) }).strict(),
   bareAction('enumerate'),
   bareAction('doctor'),
   bareAction('version'),
+  bareAction('preview_status'),
+] as const;
+const lifecycleInputs = [
+  z.object({ action: z.literal('capture_select'), inputId: z.string().min(1).max(256) }).strict(),
   bareAction('capture_restore'),
   bareAction('capture_recover'),
-  bareAction('preview_status'),
-]);
+] as const;
+export const RdcProbeInputSchema = z.discriminatedUnion('action', [...observationInputs, ...lifecycleInputs]);
 export type RdcProbeInput = z.infer<typeof RdcProbeInputSchema>;
+const RdcObservationInputSchema: z.ZodType<RdcProbeInput> = z.discriminatedUnion('action', [...observationInputs]);
+const LIFECYCLE_ACTIONS: ReadonlySet<string> = new Set(['capture_select', 'capture_restore', 'capture_recover']);
 
 const observationParameter: JsonSchema = {
   type: 'object',
@@ -68,43 +73,59 @@ const observationParameter: JsonSchema = {
   },
 };
 
-const probeParameters: JsonSchema = {
+const bareVariant = (action: string): JsonSchema => ({
   type: 'object',
   required: ['action'],
   additionalProperties: false,
-  oneOf: [
-    {
-      type: 'object',
-      required: ['action', 'rdc'],
-      additionalProperties: false,
-      properties: { action: { const: 'probe' }, rdc: observationParameter },
-    },
-    {
-      type: 'object',
-      required: ['action', 'inputId'],
-      additionalProperties: false,
-      properties: { action: { const: 'capture_select' }, inputId: { type: 'string', minLength: 1, maxLength: 256 } },
-    },
-    ...(['enumerate', 'doctor', 'version', 'capture_restore', 'capture_recover', 'preview_status'] as const).map(
-      (action) => ({
-        type: 'object',
-        required: ['action'],
-        additionalProperties: false,
-        properties: { action: { const: action } },
-      }),
-    ),
-  ],
-  properties: {
-    action: { type: 'string', enum: [...RDC_PROBE_ACTIONS] },
-    inputId: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 256,
-      description: 'Only capture_select, using an input frozen in the approved plan.',
-    },
-    rdc: observationParameter,
+  properties: { action: { const: action } },
+});
+
+const observationVariants: JsonSchema[] = [
+  {
+    type: 'object',
+    required: ['action', 'rdc'],
+    additionalProperties: false,
+    properties: { action: { const: 'probe' }, rdc: observationParameter },
   },
-};
+  ...['enumerate', 'doctor', 'version', 'preview_status'].map(bareVariant),
+];
+
+const lifecycleVariants: JsonSchema[] = [
+  {
+    type: 'object',
+    required: ['action', 'inputId'],
+    additionalProperties: false,
+    properties: { action: { const: 'capture_select' }, inputId: { type: 'string', minLength: 1, maxLength: 256 } },
+  },
+  ...['capture_restore', 'capture_recover'].map(bareVariant),
+];
+
+/** A turn that does not own the replay lifecycle is offered only the observing actions. */
+function probeParameters(replayLifecycle: boolean): JsonSchema {
+  return {
+    type: 'object',
+    required: ['action'],
+    additionalProperties: false,
+    oneOf: replayLifecycle ? [...observationVariants, ...lifecycleVariants] : observationVariants,
+    properties: {
+      action: {
+        type: 'string',
+        enum: RDC_PROBE_ACTIONS.filter((action) => replayLifecycle || !LIFECYCLE_ACTIONS.has(action)),
+      },
+      ...(replayLifecycle
+        ? {
+            inputId: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 256,
+              description: 'Only capture_select, using an input frozen in the approved plan.',
+            },
+          }
+        : {}),
+      rdc: observationParameter,
+    },
+  };
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -218,8 +239,7 @@ async function runCaptureLifecycle(
     !owner.projectId ||
     context?.sessionId !== owner.sessionId ||
     context.projectId !== owner.projectId ||
-    context.agentId !== GENERAL_AGENT_ID ||
-    context.accessCeiling !== 'full' ||
+    !ownsReplayLifecycle(context) ||
     !context.turnId ||
     !context.captureControl
   ) {
@@ -262,21 +282,30 @@ async function runCaptureLifecycle(
   });
 }
 
+const PROBE_OBSERVATION =
+  'Observe the bound replay without changing it. probe runs one read-only catalog operation with the same rdc input as shell.rdc, or a discovery query over the operations it may run. Main returns the replay to its entry event, chooses every output path, returns exported images as image blocks on vision routes and names other outputs without returning them. Delegate the returned evidence URI and hash; use artifact_read to page large results. ';
+const PROBE_LIFECYCLE =
+  'The owning General can restore its signed entry: capture_restore compares the current position with that entry, including when changed is false; when restored is true, proceed with delivery, and the host checks again and signs the terminal receipt as the turn ends. Selecting another capture uses an inputId from the frozen plan. To recover a quarantined replay, join relevant child executions first; the host verifies ownership and the recorded process exit and limits recovery attempts per input and turn. An interrupted experiment keeps its receipts with the old process; measure a new baseline after recovery. ';
+const PROBE_EXAMPLES =
+  'Find draws: {"action":"probe","rdc":{"operation":"rd.event.search_actions","args":{"query":{"flags_include":["Drawcall"]}}}}. Export a texture: {"action":"probe","rdc":{"operation":"rd.export.texture","args":{"texture_id":"..."}}}.';
+
+/** replayLifecycle: whether this turn owns the replay (ownsReplayLifecycle); a turn that does not is offered only observation. */
 export function createRdcProbeTool(
-  sessionId?: string | null,
-  projectId?: string | null,
+  sessionId: string | null | undefined,
+  projectId: string | null | undefined,
+  replayLifecycle: boolean,
 ): AgentTool<RdcProbeInput, Record<string, unknown>> {
+  const inputSchema = replayLifecycle ? RdcProbeInputSchema : RdcObservationInputSchema;
   return {
     name: 'rdc_probe',
     label: 'RDC Probe',
-    description:
-      'Observe the bound replay without changing it. probe runs one read-only catalog operation with the same rdc input as shell.rdc, or a discovery query over the operations it may run. Main returns the replay to its entry event, chooses every output path, returns exported images as image blocks on vision routes and names other outputs without returning them. Delegate the returned evidence URI and hash; use artifact_read to page large results. The owning General can restore its signed entry: capture_restore compares the current position with that entry, including when changed is false; when restored is true, proceed with delivery, and the host checks again and signs the terminal receipt as the turn ends. Selecting another capture uses an inputId from the frozen plan. To recover a quarantined replay, join relevant child executions first; the host verifies ownership and the recorded process exit and limits recovery attempts per input and turn. An interrupted experiment keeps its receipts with the old process; measure a new baseline after recovery. Find draws: {"action":"probe","rdc":{"operation":"rd.event.search_actions","args":{"query":{"flags_include":["Drawcall"]}}}}. Export a texture: {"action":"probe","rdc":{"operation":"rd.export.texture","args":{"texture_id":"..."}}}.',
-    parameters: probeParameters,
+    description: PROBE_OBSERVATION + (replayLifecycle ? PROBE_LIFECYCLE : '') + PROBE_EXAMPLES,
+    parameters: probeParameters(replayLifecycle),
     permissionHint: 'readonly',
     spec: RDC_PROBE_TOOL_SPEC,
     async execute(toolCallId, rawArgs, signal, _onUpdate, context) {
       try {
-        const parsed = RdcProbeInputSchema.safeParse(rawArgs);
+        const parsed = inputSchema.safeParse(rawArgs);
         if (!parsed.success)
           throw new AppError(
             'RDC_PROBE_SCHEMA',

@@ -4,7 +4,7 @@ import { AppError } from '@shared/errors/appError';
  * TurnPreparationService — prepareTurnContext (compaction / cache / effectivePlan freeze).
  */
 
-import { agentCompletionContract } from '@shared/types/agentManifest';
+import { agentAccessCeiling, agentCompletionContract } from '@shared/types/agentManifest';
 import { charsToTokens } from '@shared/utils/tokens';
 import { resolveCompactionThresholdTokens, resolveEffectiveCompactionPercent } from '@shared/utils/contextBudget';
 import { nowMs } from '@shared/utils/id';
@@ -292,7 +292,7 @@ export class TurnPreparationService {
         input.projectId,
         input.projectRootPath,
         mcpLease?.poolKey ?? null,
-        { excludeRdcLeaseTools, excludeSubagent },
+        { excludeRdcLeaseTools, excludeSubagent, accessCeiling: agentAccessCeiling(profile) },
       );
       const executionScopeId = resolveExecutionScopeId(input.sessionId);
       const slotKey = agentSlotKey(executionScopeId, input.agentId);

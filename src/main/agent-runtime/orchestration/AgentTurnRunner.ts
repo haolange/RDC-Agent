@@ -428,6 +428,7 @@ export class AgentTurnRunner {
       {
         excludeRdcLeaseTools: preparedRuntime.effectivePlan.excludeRdcLeaseTools === true,
         excludeSubagent: preparedRuntime.effectivePlan.excludeSubagent === true,
+        accessCeiling: preparedRuntime.effectivePlan.accessCeiling,
       },
     );
     // Preparation freezes the schemas sent to the provider before a staged
