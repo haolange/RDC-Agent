@@ -623,7 +623,7 @@ describe('structured RDC shell', () => {
       }),
     );
   });
-  it.each(['shader_patch_op_unsupported_for_encoding', 'shader_patch_diff_failed'])(
+  it.each(['shader_source_target_read_only', 'shader_patch_diff_failed'])(
     'quarantines %s when only replacement was ruled out',
     async (code) => {
       const replacement: RdcOperationDefinition = {
@@ -1307,7 +1307,7 @@ describe('structured RDC shell', () => {
         result_kind: replacement.name,
         ok: false,
         error: {
-          code: 'shader_patch_op_unsupported_for_encoding',
+          code: 'shader_source_target_read_only',
           category: 'validation',
           message: 'Source encoding is not safely editable',
           details: { effects_attempted: false, context_preserved: true },
@@ -1971,7 +1971,7 @@ it.each([
           result_kind: edit.name,
           ok: false,
           error: {
-            code: 'shader_patch_op_unsupported_for_encoding',
+            code: 'shader_source_target_read_only',
             category: 'validation',
             message: 'Unsupported encoding',
             details: {

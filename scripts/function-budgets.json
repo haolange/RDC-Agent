@@ -88,7 +88,7 @@
       "complexity": 41
     },
     "src/main/rdc/RdcNativeProtocol.ts": {
-      "complexity": 77
+      "complexity": 76
     },
     "src/main/rdc/RdcOperationPolicy.ts": {
       "complexity": 41

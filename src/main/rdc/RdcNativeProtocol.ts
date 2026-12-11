@@ -269,8 +269,7 @@ export function parseRdcNativeResult(
         'rd.texture.diff',
       ].includes(resultKind!) &&
         details?.failure_stage === 'decode_texture_readback') ||
-      (resultKind === 'rd.shader.edit_and_replace' &&
-        failure.code === 'shader_patch_op_unsupported_for_encoding' &&
+      (['rd.shader.edit_and_replace', 'rd.shader.compile'].includes(resultKind!) &&
         details?.failure_stage === 'validate_edit_plan' &&
         details.failure_reason === 'source_encoding_not_safely_replaceable' &&
         details.replacement_attempted === false);

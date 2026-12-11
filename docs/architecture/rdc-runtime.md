@@ -285,6 +285,8 @@ helper 进程退出不转移已有安装或配置所有权。
 
 其中 `shader_patch_diff_failed` 可说明文本 diff 在编译或替换之前失败。调用可能已导航到目标事件，因此未替换信息不是无效果或恢复证明，也不是实验干预。
 
+源码目标只读时（`rd.shader.edit_and_replace`，或 `rd.shader.compile` 带补丁预览），Tool 以 `shader_source_target_read_only` 拒绝，并对 `ops`、`diff_text`、`source_text` 三种输入都恢复原 event。main 按 `failure_stage:validate_edit_plan`、`failure_reason:source_encoding_not_safely_replaceable`、`replacement_attempted:false` 与恢复回执识别，不依赖错误码，复核原 event 与冻结身份后保留 lease；缺回执仍隔离。
+
 RDC 的不可变内容地址制品可能没有文件扩展名。`read_image` 对无扩展名文件通过既有图像字节识别和尺寸校验确认 PNG/JPEG/GIF/WebP，直接读取原制品；不要求重导出或复制改名。已有扩展名仍须匹配声明格式，SVG、可执行扩展名、非图像内容、越权路径与非视觉路由仍拒绝。制品 MIME 或文件名本身不替代真实 raster 校验。
 
 常量缓冲 `slot` 对应 shader reflection `constantBlocks` 的零基索引，与原生 `GetConstantBlock` / `GetCBufferVariableContents` 一致，不读取已移除的 `bindPoint` 或把固定 API 绑定号当索引。
