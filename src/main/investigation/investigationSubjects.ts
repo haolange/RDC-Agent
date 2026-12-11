@@ -1,6 +1,7 @@
 /**
- * investigationSubjects — a record ID as a model writes it (a Claim, Evidence or Experiment ID), resolved to the one
- * current record that carries it. Task evidence outputs and delegation subjects resolve through this same rule.
+ * investigationSubjects — a record ID as a model writes it (a Claim, Evidence or Experiment ID, or the artifact ID of
+ * such a record), resolved to the one current record that carries it. Task evidence outputs and delegation subjects
+ * resolve through this same rule.
  */
 
 import type { InvestigationIndexEntry } from './investigationRecordKeys';
@@ -21,6 +22,11 @@ export interface UnresolvedSubject {
 
 export interface SubjectRecordLookup {
   currentRecordVersion(sessionId: string, kind: SubjectRecordKind, recordKey: string): InvestigationIndexEntry | null;
+  indexEntry(sessionId: string, artifactId: string): InvestigationIndexEntry | null;
+}
+
+function isSubjectKind(kind: string): kind is SubjectRecordKind {
+  return (SUBJECT_RECORD_KINDS as readonly string[]).includes(kind);
 }
 
 /** The one current record carrying this ID; an ID carried by none, or by records of two kinds, does not resolve. */
@@ -34,12 +40,22 @@ export function resolveInvestigationSubject(
     return entry ? [{ recordId, kind, entry }] : [];
   });
   if (matches.length === 1) return matches[0]!;
-  return {
-    recordId,
-    problem: matches.length
-      ? `is carried by a current ${matches.map((match) => match.kind).join(' and a current ')}; name a record whose ID is unique`
-      : 'names no current Claim, Evidence or Experiment',
-  };
+  if (matches.length)
+    return {
+      recordId,
+      problem: `is carried by a current ${matches.map((match) => match.kind).join(' and a current ')}; name a record whose ID is unique`,
+    };
+  const artifact = lookup.indexEntry(sessionId, recordId);
+  if (!artifact) return { recordId, problem: 'names no current Claim, Evidence or Experiment' };
+  if (!isSubjectKind(artifact.kind))
+    return {
+      recordId,
+      problem: `is the artifact of a ${artifact.kind} record, which is not a subject; grant ${artifact.contentUri} in inputArtifactRefs instead`,
+    };
+  const entry = lookup.currentRecordVersion(sessionId, artifact.kind, artifact.recordKey);
+  return entry
+    ? { recordId: artifact.recordKey, kind: artifact.kind, entry }
+    : { recordId, problem: `is a ${artifact.kind} artifact whose record ${artifact.recordKey} is no longer current` };
 }
 
 export function isUnresolvedSubject(value: InvestigationSubject | UnresolvedSubject): value is UnresolvedSubject {

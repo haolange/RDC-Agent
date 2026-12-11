@@ -104,7 +104,7 @@ function seedCausalClaim() {
   harness.service = service;
   harness.resolver = resolver;
   const note = seedNote(resolver);
-  writeDraft(service, 'world_state', baselineWorld('ws-a'));
+  const baseline = writeDraft(service, 'world_state', baselineWorld('ws-a'));
   writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
   writeDraft(service, 'world_state', baselineWorld('ws-c'));
   const hypothesis = writeDraft(service, 'claim', hypothesisClaim('ws-a'));
@@ -128,7 +128,7 @@ function seedCausalClaim() {
     verification: 'replay_counterfactual',
   });
   const receipts = service.createLookup(SESSION_ID).getExperiment('exp-1')!.executionEvidence!;
-  return { resolver, receipts };
+  return { resolver, receipts, baseline, service };
 }
 
 let userData = '';
@@ -177,6 +177,52 @@ describe('delegation by subject', () => {
     await expect(refusal).rejects.toMatchObject({ code: 'DELEGATION_MATERIALS_MISSING' });
     await expect(refusal).rejects.toThrow(/claim-causal \(claim\): 五份签名回执/);
     expect(await registry.listExecutions(task.id)).toEqual([]);
+    expect(sendProfileMessage).not.toHaveBeenCalled();
+  });
+
+  it("grants a subject named by its record's artifact ID, and names the kind of an artifact that is no subject", async () => {
+    const { receipts, baseline, service } = seedCausalClaim();
+    const claimArtifactId = service.currentRecordVersion(SESSION_ID, 'claim', 'claim-causal')!.artifactId;
+    let childInput = '';
+    const runner = wireSubagentRunner({
+      sendProfileMessage: async (_agent, content) => {
+        childInput = content;
+        return 'reviewed';
+      },
+      systemPromptForAgent: () => 'Verifier',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const tool = runner.createSubagentTools('general', SESSION_ID)[0]!;
+    await tool.execute('review-by-artifact', reviewRequest({ subjectIds: [claimArtifactId] }));
+    expect(childInput).toContain(receipts.restored.uri);
+
+    const refusal = tool.execute('review-world', reviewRequest({ subjectIds: [baseline.manifest.artifactId] }));
+    await expect(refusal).rejects.toMatchObject({ code: 'DELEGATION_SUBJECT_UNRESOLVED' });
+    await expect(refusal).rejects.toThrow(
+      `${baseline.manifest.artifactId} is the artifact of a world_state record, which is not a subject; grant ${baseline.contentUri} in inputArtifactRefs instead`,
+    );
+  });
+
+  it('refuses a review Task whose source Task has not settled, before any execution exists', async () => {
+    seedCausalClaim();
+    const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
+    const source = await registry.createTask('Produce findings');
+    const review = await registry.createTask('Review findings', {
+      blockedBy: [source.id],
+      completionRequirements: [{ key: 'review', kind: 'text' }],
+      executionRequirements: { mode: 'subagent', requiredSkillIds: [], independentOfTaskIds: [source.id] },
+    });
+    const sendProfileMessage = vi.fn(async () => 'must not start');
+    const runner = wireSubagentRunner({
+      sendProfileMessage,
+      systemPromptForAgent: () => 'Verifier',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const tool = runner.createSubagentTools('general', SESSION_ID)[0]!;
+    const refusal = tool.execute('review-unsettled', reviewRequest({ taskId: review.id }));
+    await expect(refusal).rejects.toMatchObject({ code: 'DELEGATION_MATERIALS_MISSING' });
+    await expect(refusal).rejects.toThrow(`no review was started; Task ${review.id} reviews ${source.id}`);
+    expect(await registry.listExecutions(review.id)).toEqual([]);
     expect(sendProfileMessage).not.toHaveBeenCalled();
   });
 });

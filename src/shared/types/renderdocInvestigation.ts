@@ -342,8 +342,9 @@ export interface ExperimentRecord {
   hypothesisClaimId: string;
   intervention: ExperimentIntervention;
   baselineWorldStateId: string;
-  variantWorldStateId: string;
-  restoredWorldStateId: string;
+  /** Measured states; required once the experiment closes (`recorded` / `rolled_back`). */
+  variantWorldStateId?: string;
+  restoredWorldStateId?: string;
   controlledVariables: string[];
   changedVariables: string[];
   metrics: ExperimentMetric[];

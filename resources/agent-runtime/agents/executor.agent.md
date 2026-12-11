@@ -14,6 +14,7 @@ user-invocable: false
 access-ceiling: full
 enabled: true
 investigation-writes:
+  - world_state
   - evidence
   - experiment
 tools: [shell, runtimeContext, rdcProbe, read, skill, tool_search, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list, investigation_write]

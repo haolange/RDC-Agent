@@ -265,7 +265,7 @@ export class TaskRegistry extends TaskExecutionLedger {
         const guidance =
           task.status === 'completed' && task.executionRequirements?.independentOfTaskIds.length
             ? ` ${INVALIDATED_REVIEW_GUIDANCE}`
-            : '';
+            : ' For new work create a new Task; link it to this one with parentTaskId or blockedBy.';
         throw new Error(`Terminal task cannot start another execution: ${task.status}.${guidance}`);
       }
       if (task.status === 'in_progress')

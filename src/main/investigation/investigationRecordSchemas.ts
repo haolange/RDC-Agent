@@ -279,8 +279,8 @@ export const ExperimentRecordSchema: ZodType<ExperimentRecord> = z
       })
       .strict(),
     baselineWorldStateId: nonEmpty,
-    variantWorldStateId: nonEmpty,
-    restoredWorldStateId: nonEmpty,
+    variantWorldStateId: optionalNonEmpty,
+    restoredWorldStateId: optionalNonEmpty,
     controlledVariables: z.array(nonEmpty),
     changedVariables: z.array(nonEmpty),
     metrics: z.array(
@@ -327,12 +327,15 @@ export const ExperimentRecordSchema: ZodType<ExperimentRecord> = z
   })
   .strict()
   .superRefine((experiment, ctx) => {
-    if ((experiment.status === 'recorded' || experiment.status === 'rolled_back') && !experiment.result) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['result'],
-        message: 'result is required when status is recorded or rolled_back',
-      });
+    if (experiment.status !== 'recorded' && experiment.status !== 'rolled_back') return;
+    for (const field of ['result', 'variantWorldStateId', 'restoredWorldStateId'] as const) {
+      if (experiment[field] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required when status is recorded or rolled_back`,
+        });
+      }
     }
   });
 

@@ -5,6 +5,7 @@ import { seedExecutionEvidence } from '../testing/investigationExecutionFixtures
 import {
   baselineWorld,
   createInvestigationHarness,
+  evidenceOf,
   hypothesisClaim,
   observedClaim,
   recordedExperiment,
@@ -304,6 +305,76 @@ describe('delegated investigation writes', () => {
     } finally {
       allowedRelease();
     }
+  });
+
+  it('lets the executor that signed an experiment record its measured states and close it without a parent design', async () => {
+    const { resolver, service, sessionId } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('measured-base'));
+    writeDraft(service, 'claim', hypothesisClaim('measured-base'));
+    const refs = seedExecutionEvidence(new RdcExecutionReceipts(resolver, () => 'test-receipt-key'), sessionId, 'ran');
+    const release = grantDelegatedArtifactAccess(
+      'executor-child',
+      sessionId,
+      [],
+      ['world_state', 'evidence', 'experiment'],
+      resolver,
+    );
+    const write = createInvestigationTools('executor-child', { service }).find(
+      (tool) => tool.name === 'investigation_write',
+    )!;
+    const draft = (kind: string, record: unknown) =>
+      write.execute(kind, { kind, mission: 'debugger', title: kind, summary: kind, record });
+    try {
+      for (const id of ['measured-variant', 'measured-restored'])
+        expect((await draft('world_state', baselineWorld(id))).isError).not.toBe(true);
+      const verify = evidenceOf(
+        'measured-restored',
+        { uri: refs.restored.uri, hash: refs.restored.expectedHash },
+        'ev-ran',
+      );
+      expect((await draft('evidence', verify)).isError).not.toBe(true);
+      const closed = await draft('experiment', {
+        ...recordedExperiment({
+          experimentId: 'ran',
+          hypothesisClaimId: 'claim-hyp',
+          baselineWorldStateId: 'measured-base',
+          variantWorldStateId: 'measured-variant',
+          restoredWorldStateId: 'measured-restored',
+          verifyEvidenceIds: ['ev-ran'],
+          status: 'rolled_back',
+        }),
+        executionEvidence: refs,
+      });
+      expect(closed.isError).not.toBe(true);
+    } finally {
+      release();
+    }
+    expect(service.list(sessionId, { kind: 'experiment' })).toHaveLength(1);
+  });
+
+  it('designs an experiment on its baseline alone and requires the measured states once it closes', () => {
+    const { service } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('plan-base'));
+    writeDraft(service, 'claim', hypothesisClaim('plan-base'));
+    const {
+      variantWorldStateId: _variant,
+      restoredWorldStateId: _restored,
+      ...design
+    } = recordedExperiment({
+      experimentId: 'planned',
+      hypothesisClaimId: 'claim-hyp',
+      baselineWorldStateId: 'plan-base',
+      variantWorldStateId: 'unused',
+      restoredWorldStateId: 'unused',
+      verifyEvidenceIds: [],
+      status: 'designed',
+      executed: false,
+      baselineRestored: false,
+    });
+    expect(writeDraft(service, 'experiment', design).manifest.kind).toBe('experiment');
+    expect(() => writeDraft(service, 'experiment', { ...design, experimentId: 'closed', status: 'recorded' })).toThrow(
+      /variantWorldStateId/,
+    );
   });
 
   it('creates durable root-owned output with a new explicit id but cannot supersede a read-granted parent record', async () => {

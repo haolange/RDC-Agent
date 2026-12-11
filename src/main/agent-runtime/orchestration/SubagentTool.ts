@@ -153,12 +153,8 @@ export function createSubagentTools(
       const effectiveParentExecutionId = inheritedScope?.executionId ?? parentExecutionId;
       if (taskId && inheritedScope)
         await assertDescendantTask(inheritedScope.ownerSessionId, inheritedScope.rootTaskId, taskId);
-      capsule = await admitDelegationSubjects({
-        ownerSessionId,
-        capsule,
-        targetProfile,
-        projectRootPath: turn.eventSink?.projectRootPath ?? null,
-      });
+      const projectRootPath = turn.eventSink?.projectRootPath ?? null;
+      capsule = await admitDelegationSubjects({ ownerSessionId, taskId, capsule, targetProfile, projectRootPath });
       if (mode === 'background') {
         if (!taskId || !ownerSessionId || !startBackground) {
           throw new AppError(
@@ -176,7 +172,7 @@ export function createSubagentTools(
           parentAccessCeiling,
           targetProfile,
           capsule,
-          projectRootPath: turn.eventSink?.projectRootPath ?? null,
+          projectRootPath,
           projectId: turn.eventSink?.projectId ?? null,
           policyBudget: turn.policyBudget,
           subagentBudget: turn.subagentBudget,
@@ -255,7 +251,7 @@ export function createSubagentTools(
           capsule,
           parentSessionId: sessionId ?? null,
           parentOnEvent: turn.eventSink?.onEvent,
-          projectRootPath: turn.eventSink?.projectRootPath ?? null,
+          projectRootPath,
           projectId: turn.eventSink?.projectId ?? null,
           parentTurn: turn,
           taskId: taskId || undefined,

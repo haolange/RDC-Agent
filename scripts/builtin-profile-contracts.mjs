@@ -210,8 +210,9 @@ export function assertParsedProfileContracts(id, definition) {
     assertIncludesNone(tools, ['subagent', 'write', 'edit', 'git', 'file-manage', 'web'], 'executor tools');
     assert(handoffs.length === 0 && agents.length === 0, 'executor must not delegate or hand off');
     assert(
-      JSON.stringify(definition.investigationWrites ?? []) === JSON.stringify(['evidence', 'experiment']),
-      'executor investigation-writes must be [evidence, experiment]',
+      JSON.stringify(definition.investigationWrites ?? []) ===
+        JSON.stringify(['world_state', 'evidence', 'experiment']),
+      'executor investigation-writes must be [world_state, evidence, experiment]',
     );
     return;
   }

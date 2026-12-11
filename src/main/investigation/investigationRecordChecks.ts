@@ -15,7 +15,7 @@ import {
 } from '@shared/types/renderdocInvestigation';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import { assertImageRefsReceipted } from '../sessions/artifacts/ToolReceiptImages';
-import { isCausalOrCounterfactualClaim } from './investigationInvariants';
+import { experimentWorldStateIds, isCausalOrCounterfactualClaim } from './investigationInvariants';
 import { InvestigationError } from './investigationErrors';
 import { hashesEqual } from './investigationHash';
 import {
@@ -98,11 +98,7 @@ export class InvestigationRecordChecks {
       if (!lookup.getClaim(experiment.hypothesisClaimId)) {
         throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', `hypothesis ${experiment.hypothesisClaimId}`);
       }
-      for (const worldStateId of [
-        experiment.baselineWorldStateId,
-        experiment.variantWorldStateId,
-        experiment.restoredWorldStateId,
-      ]) {
+      for (const worldStateId of experimentWorldStateIds(experiment)) {
         if (!lookup.getWorldState(worldStateId)) {
           throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', `worldState ${worldStateId}`);
         }

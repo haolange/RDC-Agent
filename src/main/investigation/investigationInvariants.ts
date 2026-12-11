@@ -27,6 +27,13 @@ export type InvestigationLookup = {
   getArtifact?(artifactId: string): { artifactId: string } | null;
 };
 
+/** The WorldStates an experiment names: its baseline, plus the measured variant and restored states once recorded. */
+export function experimentWorldStateIds(experiment: ExperimentRecord): string[] {
+  return [experiment.baselineWorldStateId, experiment.variantWorldStateId, experiment.restoredWorldStateId].filter(
+    (id): id is string => id !== undefined,
+  );
+}
+
 export function assertSClaim01(
   claim: ClaimRecord,
   lookup: InvestigationLookup,
@@ -311,11 +318,10 @@ function assertReportWorldStateIsolated(
   const isolated = candidateIds.some((id) => {
     const exp = lookup.getExperiment(id);
     if (!exp) return false;
-    const matchesState =
-      exp.variantWorldStateId === worldStateId ||
-      exp.baselineWorldStateId === worldStateId ||
-      exp.restoredWorldStateId === worldStateId;
-    return matchesState && !evaluateSRdc01({ worldState, experiment: exp, lookup }).polluted;
+    return (
+      experimentWorldStateIds(exp).includes(worldStateId) &&
+      !evaluateSRdc01({ worldState, experiment: exp, lookup }).polluted
+    );
   });
   if (!isolated) {
     throw new InvestigationError(

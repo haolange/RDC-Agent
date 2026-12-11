@@ -565,6 +565,11 @@ export class InvestigationArtifactService {
     });
   }
 
+  /** The index entry a manifest artifact ID names, in any status. */
+  indexEntry(sessionId: string, artifactId: string): InvestigationIndexEntry | null {
+    return this.withSessionLock(sessionId, () => this.findIndexEntry(sessionId, artifactId) ?? null);
+  }
+
   /**
    * The session's current Evidence, each evidenceId once with the version `findRecord` resolves: a standalone record
    * over a pack item, a later artifact over an earlier one. A body that no longer reads is left out of this search.

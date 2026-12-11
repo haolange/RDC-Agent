@@ -51,7 +51,7 @@ Mission 规划参数与成本；Executor 在借用的 lease 内用 `shell.rdc` �
 ## 实验回执
 
 - 用 `describe` 核对 `evidence_kind`。基线、变体、恢复用同一 measurement 和采样条件，各存一份新文件。干预和撤销用 intervention 和 rollback。普通像素查询可补充观察。
-- 按 `edit_plan` 选有界操作，或编辑原文副本，用 `read_file` 的双文件 audit 比较文本。支持 `diff_text` 时直接提交 `comparison.text.unifiedHunk` 和原文哈希；只在差异完整时使用。涉及新操作数时，把它的定义和用处一并挂到实验依据上，让人看得出改了哪个变量。
+- 按 `edit_plan` 选有界操作或 `diff_text`；干预前可用 `rd.shader.compile` 带同一补丁预览前后原文与差异。涉及新操作数时，把它的定义和用处一并挂到实验依据上，让人看得出改了哪个变量。
 - 提交时核对目标事件、阶段、当前绑定 shader 和原文的 `expected_source_hash`。共用该资源的绘制都会看到变体。把定位和对照的原始读数挂到实验引用的证据上。
 - 各阶段传同一 `experimentId`。把 `receipt.uri`／`receipt.expectedHash` 填入 `Experiment.executionEvidence`；可用 `investigation_read` 读实验设计，按时间找回签名回执。外层工具输出不能代签。
 - `rd.shader.edit_and_replace` 把变更登记到所属 replay；`rd.shader.list_replacements` 枚举同一活动集合，`rd.shader.revert_replacement` 撤销指定项。WorldState 的 `shaderReplacement`／`patchStack` 引用的是同一状态在基线、变体、恢复态各自的枚举回执。

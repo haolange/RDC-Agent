@@ -1,3 +1,4 @@
+import { experimentWorldStateIds } from './investigationInvariants';
 import type {
   ChallengeRecord,
   ClaimRecord,
@@ -130,12 +131,7 @@ export function reviewEvidenceClosure(
       case 'experiment': {
         const experiment = node.record as ExperimentRecord;
         claim(experiment.hypothesisClaimId);
-        for (const id of [
-          experiment.baselineWorldStateId,
-          experiment.variantWorldStateId,
-          experiment.restoredWorldStateId,
-        ])
-          visit(byId.worldState.get(id));
+        for (const id of experimentWorldStateIds(experiment)) visit(byId.worldState.get(id));
         for (const ref of Object.values(experiment.executionEvidence ?? {})) visit(ref.uri);
         for (const id of experiment.rollback.verifyEvidenceIds) visit(byId.evidence.get(id));
         break;

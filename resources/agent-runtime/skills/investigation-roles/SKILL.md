@@ -14,7 +14,7 @@ audience:
 
 | Agent | 预载方法 | 回答的问题 | 交回 |
 |---|---|---|---|
-| executor | $rdc-tool-shell | 需要回放本身的读取、导出与实验；带本 Mission 的 rdc-tools | 签名回执、Evidence、Experiment |
+| executor | $rdc-tool-shell | 需要回放本身的读取、导出与实验；带本 Mission 的 rdc-tools | 签名回执，实测 WorldState、Evidence、Experiment |
 | pixel-analyst | $pixel-forensics | 哪些像素不对，落在哪个区域、事件和物体 | Claim，附采样与映射限制 |
 | shader-analyst | $shader-ir-analysis | shader 算了什么、值怎样流动 | Claim，分 reconstructed／inferred |
 | structure-analyst | $pass-graph-analysis、$resource-versioning、$cross-capture-alignment | pass 顺序、资源的生产消费与版本、跨 capture 对应 | Claim |
@@ -23,4 +23,4 @@ audience:
 | researcher | $knowledge-retrieval | 知识与网页检索、新发现提炼 | 带来源的知识与候选 |
 | reporter | $report-composition | 报告新写或改写 | 报告 |
 
-读与解分开：读回放的 executor 写原始 Evidence；解读另派 analyst，把 Evidence ID 放进 `subjectIds`，运行时随附原始产物。互不依赖的解读在同一条消息里并行派出。analyst 在 `unresolved` 里列出的现场读数，派 executor 补读后续办原 Task。
+读与解分开：读回放的 executor 写原始 Evidence；解读另派 analyst，把 Evidence ID 放进 `subjectIds`。互不依赖的解读在同一条消息里并行派出。analyst 在 `unresolved` 里列出的现场读数，派 executor 补读后续办原 Task。

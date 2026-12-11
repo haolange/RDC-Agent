@@ -1,7 +1,8 @@
 /**
  * DelegationMaterials — a delegation names what it is about by record ID (a Claim, Experiment or Evidence ID, or a Task
  * whose evidence deliverables name them). Main resolves each to its current record and grants it; for a review it
- * first checks the review-materials table, so a review that would lack its materials never starts.
+ * first checks the review-materials table, so a review that would lack its materials never starts. A Task that must be
+ * independent of other Tasks receives each source Task's settled result the same way.
  */
 
 import { AppError } from '@shared/errors/appError';
@@ -11,7 +12,8 @@ import { reviewMaterialGaps, type ReviewMaterialReader } from '../../investigati
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { appPathService } from '../../runtime/AppPathService';
 import { agentManifestService } from '../../settings/agent-manifests/AgentManifestService';
-import { TaskRegistry, createSessionTaskStore } from '../tasks';
+import { TaskRegistry, createSessionTaskStore, type TaskStore } from '../tasks';
+import { readIndependentTaskSources } from '../tasks/TaskExecutionRequirements';
 import { evidenceOutputs } from '../tasks/taskDeliverables';
 import { freezeDelegationCapsule, type DelegationCapsule } from './delegationCapsule';
 import type { InvestigationSubject, UnresolvedSubject } from '../../investigation/investigationSubjects';
@@ -69,22 +71,59 @@ function isReview(capsule: DelegationCapsule, targetProfile: string, projectRoot
   return profile?.skills.includes(REVIEW_SKILL_ID) === true;
 }
 
+/** The settled result of each Task the delegated Task must be independent of; an unsettled source starts nothing. */
+async function independentSourceRefs(store: TaskStore, taskId: string): Promise<string[]> {
+  const task = await store.loadTask(taskId);
+  if (!task?.executionRequirements?.independentOfTaskIds.length) return [];
+  try {
+    return (await readIndependentTaskSources(task, store)).flatMap((source) =>
+      source.resultRef ? [source.resultRef] : [],
+    );
+  } catch (error) {
+    throw new AppError(
+      'DELEGATION_MATERIALS_MISSING',
+      `no review was started; Task ${taskId} reviews ${task.executionRequirements.independentOfTaskIds.join(', ')}: ${error instanceof Error ? error.message : String(error)} Settle the source Task with its result, then delegate again.`,
+      { cause: error },
+    );
+  }
+}
+
 /**
- * Resolve `subjectIds` and add their current records to the grant. A subject that resolves to no current record, or a
- * review subject missing any material the table requires, refuses the delegation before any execution exists.
+ * Resolve `subjectIds` and add their current records to the grant, with the settled results of the Tasks the delegated
+ * Task must be independent of. A subject that resolves to no current record, an unsettled source Task, or a review
+ * subject missing any material the table requires, refuses the delegation before any execution exists.
  */
 export async function admitDelegationSubjects(input: {
   ownerSessionId: string | null;
+  /** The Task that will own the execution; empty for none. */
+  taskId: string;
   capsule: DelegationCapsule;
   targetProfile: string;
   projectRootPath: string | null;
 }): Promise<DelegationCapsule> {
-  const { capsule } = input;
-  if (!capsule.subjectIds?.length) return capsule;
-  const ownerSessionId = input.ownerSessionId;
-  if (!ownerSessionId)
+  const { capsule, ownerSessionId } = input;
+  const store = ownerSessionId ? createSessionTaskStore(ownerSessionId) : null;
+  const sourceRefs = store && input.taskId ? await independentSourceRefs(store, input.taskId) : [];
+  const subjectRefs = await admitSubjectRecords({ ...input, store });
+  if (!sourceRefs.length && !subjectRefs.length) return capsule;
+  return freezeDelegationCapsule({
+    ...capsule,
+    inputArtifactRefs: [...new Set([...capsule.inputArtifactRefs, ...sourceRefs, ...subjectRefs])],
+  });
+}
+
+async function admitSubjectRecords(input: {
+  ownerSessionId: string | null;
+  store: TaskStore | null;
+  capsule: DelegationCapsule;
+  targetProfile: string;
+  projectRootPath: string | null;
+}): Promise<string[]> {
+  const { capsule, ownerSessionId, store } = input;
+  if (!capsule.subjectIds?.length) return [];
+  if (!ownerSessionId || !store)
     throw new AppError('DELEGATION_SUBJECT_UNRESOLVED', 'subjects are investigation records of a parent session.');
-  const registry = new TaskRegistry(createSessionTaskStore(ownerSessionId));
+  const registry = new TaskRegistry(store);
   const resolved = (
     await Promise.all(capsule.subjectIds.map((id) => resolveSubject(ownerSessionId, registry, id)))
   ).flat();
@@ -109,9 +148,5 @@ export async function admitDelegationSubjects(input: {
         `no review was started; its materials are missing: ${missing.join(' | ')}. Produce the missing material or narrow the subjects, then delegate again.`,
       );
   }
-  const subjectRefs = subjects.map((subject) => subject.entry.contentUri);
-  return freezeDelegationCapsule({
-    ...capsule,
-    inputArtifactRefs: [...new Set([...capsule.inputArtifactRefs, ...subjectRefs])],
-  });
+  return subjects.map((subject) => subject.entry.contentUri);
 }

@@ -42,7 +42,7 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
       maxItems: 32,
       items: { type: 'string', minLength: 1, maxLength: 256 },
       description:
-        'IDs of the Claim, Experiment or Evidence records the delegation is about, or a Task whose evidence deliverables name them. Main grants each current record with what it depends on. A review (skeptic-review) starts only when every subject has its review materials; otherwise the refusal lists what is missing.',
+        'IDs of the Claim, Experiment or Evidence records the delegation is about (a record ID or its invart- artifact ID), or a Task whose evidence deliverables name them. Main grants each current record with what it depends on. A review (skeptic-review) starts only when every subject has its review materials; otherwise the refusal lists what is missing.',
     },
     outputRequirements: stringSchema,
     stopConditions: arraySchema,

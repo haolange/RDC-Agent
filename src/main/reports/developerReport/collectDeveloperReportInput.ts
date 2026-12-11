@@ -3,9 +3,9 @@ import { splitPlanAppendix } from '@shared/utils/planAppendix';
 import { figuresOf, type FigureSources } from '../../investigation/figures/investigationFigures';
 import { readableRecord, resolveReport } from '../../investigation/reportResolution';
 import { boundVisualReportView } from '../../investigation/surface/visualReportRead';
+import { experimentWorldStateIds, type InvestigationLookup } from '../../investigation/investigationInvariants';
 import type { InvestigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import type { InvestigationIndexEntry } from '../../investigation/investigationRecordKeys';
-import type { InvestigationLookup } from '../../investigation/investigationInvariants';
 import type { ExecutionOffer } from '../../sessions/run/executionOffer';
 import type { DeveloperReportIndexEntry, DeveloperReportInput, DeveloperReportTask } from './developerReportTypes';
 import type { TaskExecutionRecord, TaskRecord } from '../../agent-runtime/tasks/TaskContracts';
@@ -83,11 +83,7 @@ function closureWorldStates(
   const ids = [
     ...resolved.evidence.map((item) => item.worldStateId),
     ...resolved.claims.map((claim) => claim.worldStateId),
-    ...resolved.experiments.flatMap((experiment) => [
-      experiment.baselineWorldStateId,
-      experiment.variantWorldStateId,
-      experiment.restoredWorldStateId,
-    ]),
+    ...resolved.experiments.flatMap(experimentWorldStateIds),
     ...(checkpoint ? [checkpoint.currentWorldStateId] : []),
   ];
   const unique = [...new Set(ids)];

@@ -396,7 +396,8 @@ it.each([
         if (mode === 'background') await background.join((response.details as { executionId: string }).executionId);
         return response;
       };
-      await dispatch('review-first', [source.uri], capsule.budget);
+      // The source Task's settled result is granted without naming it.
+      await dispatch('review-first', [], capsule.budget);
       expect(sendProfileMessage.mock.calls[0]![1]).toContain(
         `Runtime-granted artifact references (read by URI; each is bound to its granted version):\n${source.uri}\n`,
       );

@@ -635,7 +635,9 @@ describe('TaskRegistry', () => {
       result: { disposition: 'completed', summary: 'Done', outputs: {} },
     });
     await expect(registry.updateTask(completed.id, { status: 'pending' })).rejects.toThrow(/Terminal task/);
-    await expect(registry.startExecution(completed.id, { mode: 'direct' })).rejects.toThrow(/Terminal task/);
+    await expect(registry.startExecution(completed.id, { mode: 'direct' })).rejects.toThrow(
+      /Terminal task.*For new work create a new Task; link it to this one with parentTaskId or blockedBy\./,
+    );
     await expect(
       registry.startExecution(completed.id, {
         mode: 'direct',
