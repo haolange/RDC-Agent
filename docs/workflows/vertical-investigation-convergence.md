@@ -482,7 +482,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 |---|---|---|
 | D1 审查修正 | 待用户确认（open Challenge 的 `impact` 至少写一栏：推翻什么或下一步怎么变；收尾材料在申报未引用调查记录时给出全部开放质疑，引用时给相关质疑并计数其余；复审关闭需收窄时由 General 写出收窄后的 Claim 再委派复审；单测含 Analyzer、Optimizer 形状） | 待执行 |
 | D2 提示预算与三个 Mission | 待用户确认（方法文本由 `scripts/fidelity/instruction-budgets.json` 的每 Agent 组装提示上限约束，取代逐文件字节不增；「够了」补结构结论与优化结论；终答第三项按 Mission 写下一步；`InstructionCost` 覆盖三个 Mission 的规划与执行及 Verifier、Reporter） | 待执行（Analyzer、Optimizer 待用户安排 capture） |
-| D3 计划合同承载义务 | 待用户确认（执行合同加 `requiredOutputs` 与主进程写入的 `independentReview`，计划门列出二者；收尾按 `required_output:<key>` 点名未交出的项，交出它的 Task 已失效时写明是哪个；状态尾注与收尾材料按合同计算） | 待执行 |
+| D3 计划合同承载义务 | 待用户确认（执行合同加 `requiredOutputs` 与主进程写入的 `independentReview`，二者写在计划末尾的合同里，计划门不另加说明；收尾按 `required_output:<key>` 点名未交出的项，交出它的 Task 已失效时写明是哪个；状态尾注与收尾材料按合同计算） | 待执行 |
 | D4 Task 归 General | 待用户确认（Mission Profile 去掉 Task 工具，`plan_artifact` 删去 `requiredTaskIds` 与 `taskRevisions`，计划不再带 Task 附录；执行合同必须是计划最后一节，旧附录按 `STORAGE_SCHEMA` 拒绝；交接要求目标有 `task_create`、`task_update` 与 `subagent`；General 开工时按计划与合同建 Task） | 待执行（复测记录 General 建了几个 Task、中途调整几次） |
 
 ### 10.2 一次请求怎样组装

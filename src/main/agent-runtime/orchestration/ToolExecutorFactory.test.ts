@@ -2454,8 +2454,6 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
       expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview).toMatchObject({
         investigationMission: 'debugger',
         verificationTarget: 'observed_evidence',
-        requiredOutputs: ['The answer to the user question.'],
-        independentReview: { profileId: 'verifier' },
       });
       expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview.sections).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ heading: 'Investigation execution contract' })]),

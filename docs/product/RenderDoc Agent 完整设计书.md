@@ -835,7 +835,7 @@ Debugger 在规划阶段设计，General 在执行阶段按 `investigation-roles
 - Mission 的主要交付；
 - 用户批准的对象，也是 General 执行的战略基线。
 
-用户批准后 `plan.md` 冻结。冻结的是义务：计划末尾的执行合同由主进程生成，列出调查要交付的各项（`requiredOutputs`）、验证到哪一级和必须经独立核验，用户在计划门上看得到这些。Mission 不建 Task；执行中的事实由 General 创建的 Tasks，以及 Artifacts、Evidence、Experiment 和 Challenge 共同保存。
+用户批准后 `plan.md` 冻结。冻结的是义务：计划末尾的执行合同由主进程生成，列出调查要交付的各项（`requiredOutputs`）、验证到哪一级和必须经独立核验。Mission 不建 Task；执行中的事实由 General 创建的 Tasks，以及 Artifacts、Evidence、Experiment 和 Challenge 共同保存。
 
 > `plan.md` 表达调查意图，Tasks 表达执行现实。
 

@@ -111,8 +111,6 @@ const storedPlanReview: z.ZodType<ConversationPlanReview> = z.strictObject({
   investigationMission: z.enum(INVESTIGATION_MISSIONS).optional(),
   verificationTarget: z.enum(INVESTIGATION_VERIFICATION_TARGETS).optional(),
   deliverables: z.array(z.enum(INVESTIGATION_DELIVERABLES)).optional(),
-  requiredOutputs: z.array(z.string()).optional(),
-  independentReview: z.strictObject({ profileId: z.string() }).optional(),
 });
 
 function isStoredLoopItem(item: unknown): item is ConversationLoopItem {

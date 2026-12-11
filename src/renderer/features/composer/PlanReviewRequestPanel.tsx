@@ -120,21 +120,6 @@ export const PlanReviewRequestPanel: React.FC<{
             {t('chat.planReviewObservedEvidenceNote')}
           </p>
         ) : null}
-        {request.planReview.requiredOutputs?.length ? (
-          <div className="composer-plan-review__scope-note" role="note" data-testid="plan-review-required-outputs">
-            <p className="composer-plan-review__note-lead">{t('chat.planReviewRequiredOutputs')}</p>
-            <ul className="composer-plan-review__note-list">
-              {request.planReview.requiredOutputs.map((output) => (
-                <li key={output}>{output}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {request.planReview.independentReview ? (
-          <p className="composer-plan-review__scope-note" role="note" data-testid="plan-review-independent-review">
-            {t('chat.planReviewIndependentReview')}
-          </p>
-        ) : null}
         {request.planReview.deliverables?.length ? (
           <p className="composer-plan-review__scope-note" role="note" data-testid="plan-review-deliverables">
             {t('chat.planReviewDeliverables', {

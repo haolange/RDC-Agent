@@ -45,15 +45,6 @@
   line-height: var(--leading-normal);
 }
 
-.composer-plan-review__note-lead {
-  margin: 0;
-}
-
-.composer-plan-review__note-list {
-  margin: var(--space-1) 0 0;
-  padding-left: var(--space-4);
-}
-
 .composer-plan-review__feedback {
   flex: 1;
   min-width: 0;

@@ -254,12 +254,6 @@ async function submitPlanForReview(
     ...(investigation?.mission ? { investigationMission: investigation.mission } : {}),
     ...(investigation?.verificationTarget ? { verificationTarget: investigation.verificationTarget } : {}),
     ...(investigation?.deliverables ? { deliverables: investigation.deliverables } : {}),
-    ...(investigation
-      ? {
-          requiredOutputs: investigation.requiredOutputs.map((output) => output.description),
-          independentReview: { ...investigation.independentReview },
-        }
-      : {}),
   };
   const answer = await agentPlanReviewRequestService.request({
     agentId,

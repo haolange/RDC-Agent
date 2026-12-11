@@ -295,32 +295,6 @@ it('shows the observed-evidence scope note only when debugger or optimizer overr
   expect(host.querySelector('[data-testid="plan-review-scope-note"]')).toBeNull();
 });
 
-it('shows what the frozen plan owes and its independent review only when the contract carries them', async () => {
-  await render({
-    ...request,
-    planReview: {
-      ...request.planReview,
-      investigationMission: 'analyzer',
-      requiredOutputs: ['Which pass writes the hair mask.', 'What the mask feeds.'],
-      independentReview: { profileId: 'verifier' },
-    },
-  });
-  const owed = host.querySelector('[data-testid="plan-review-required-outputs"]');
-  expect(owed?.textContent).toContain('chat.planReviewRequiredOutputs');
-  expect([...(owed?.querySelectorAll('li') ?? [])].map((item) => item.textContent)).toEqual([
-    'Which pass writes the hair mask.',
-    'What the mask feeds.',
-  ]);
-  expect(host.querySelector('[data-testid="plan-review-independent-review"]')?.textContent).toBe(
-    'chat.planReviewIndependentReview',
-  );
-  expect(host.textContent).not.toContain('verifier');
-
-  await render();
-  expect(host.querySelector('[data-testid="plan-review-required-outputs"]')).toBeNull();
-  expect(host.querySelector('[data-testid="plan-review-independent-review"]')).toBeNull();
-});
-
 it('holds approval while a model saves, retains failures and still allows stop', async () => {
   const onStop = vi.fn(async () => {});
   mock.stop.mockImplementation(onStop);
