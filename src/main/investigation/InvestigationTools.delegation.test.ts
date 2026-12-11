@@ -430,13 +430,14 @@ describe('delegated investigation writes', () => {
     const open = sampleChallenge({ targetId: 'claim-hyp' });
     const earlier = writeDraft(service, 'challenge', open);
     const other = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-unnamed' });
+    const kept = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-kept' });
     const release = grantDelegatedArtifactAccess(
       'later-review',
       sessionId,
-      [earlier.contentUri, other.contentUri],
+      [earlier.contentUri, other.contentUri, kept.contentUri],
       ['challenge'],
       resolver,
-      [earlier.contentUri],
+      [earlier.contentUri, kept.contentUri],
     );
     const write = createInvestigationTools('later-review', { service }).find(
       (tool) => tool.name === 'investigation_write',
@@ -459,6 +460,14 @@ describe('delegated investigation writes', () => {
       });
       expect(resolved.isError).not.toBe(true);
       expect(JSON.stringify(resolved.content)).toContain('settled');
+      // A named Challenge can also be left as it is, with the reason.
+      const left = await settle({
+        ...open,
+        challengeId: 'challenge-kept',
+        status: 'wont_fix',
+        resolutionNote: 'Leaves the conclusion as written.',
+      });
+      expect(left.isError).not.toBe(true);
       // A Challenge the delegation did not name stays the parent's to settle.
       const unnamed = await settle({
         ...open,

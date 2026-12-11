@@ -605,7 +605,7 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 
 | 内部 Agent | 职责 | 主要 Skill | 可写记录 |
 |---|---|---|---|
-| investigator | 综合证据、形成竞争解释、设计检查和候选实验；规划期由 Mission 委派，执行期由 General 委派 | renderdoc-investigation | Claim、Experiment |
+| investigator | 没有解释被支持、证据又区分不开时，形成竞争解释、设计检查和候选实验；规划期由 Mission 委派，执行期由 General 委派。定位、归因、因果、结构与优化结论由 General 综合各方结果写出和修订 | renderdoc-investigation | Claim、Experiment |
 | executor | 持委派 lease 串行完成多步 RDC 操作、Pixel History、Shader Debug、Shader Edit／Replace、A/B/A 与 Replay Benchmark，并撤销自己做出的干预 | rdc-tool-shell | WorldState、Evidence、Experiment |
 | researcher | 知识检索、外部研究、调查收敛后的知识提炼 | knowledge-retrieval、knowledge-research、knowledge-distillation | 知识提炼建议 |
 | reporter | 根据有效成果组织报告 | report-composition | Report、视觉报告 |

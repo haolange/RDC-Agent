@@ -1,4 +1,4 @@
-import { loopTextItems, loopThinkingItems } from '@shared/conversation/loopItems';
+import { isTaskLifecycleTool, loopTextItems, loopThinkingItems } from '@shared/conversation/loopItems';
 import { formatDurationMs } from './workProcessFormat';
 import { groupImageRows } from './groupImageRows';
 import { groupWebRows } from './groupWebRows';
@@ -21,9 +21,6 @@ export function isVisibleToolCall(call: ConversationToolCall): boolean {
     call.executionStartedAt !== undefined
   );
 }
-
-const isTaskLifecycleTool = (toolName: string): boolean =>
-  /^task_(?:create|update|get|list|stop)$/u.test(toolName.trim());
 
 /** A cached verdict is the same review. Keep its original position and gather the invocation in its diagnostics. */
 function projectLoopToolCall(call: ConversationToolCall, ctx: BlockProjectionContext): WorkProcessRow | null {

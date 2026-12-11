@@ -67,3 +67,7 @@ export function loopFinalAnswerText(block: Pick<ConversationWorkBlock, 'items' |
     .join('')
     .trim();
 }
+
+/** Task bookkeeping calls: the Work Process shows their effect as a Tasks card, not as tool rows. */
+export const isTaskLifecycleTool = (toolName: string): boolean =>
+  /^task_(?:create|update|get|list|stop)$/u.test(toolName.trim());

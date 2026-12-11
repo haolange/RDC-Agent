@@ -132,3 +132,12 @@ it('does not release a result reference on failed save or readback verification'
   });
   expect(() => persistSubagentResult('owner', 'x', {}, resolver as never)).toThrow('disk full');
 });
+
+it('returns a refused experiment grant by its own code and names what is missing', () => {
+  const text = 'DELEGATION_MATERIALS_MISSING: nothing was started; session://tool-outputs/r-variant.json';
+  expect(normalizeSubagentResult(text, 'failed', null)).toMatchObject({
+    disposition: 'blocked',
+    error: 'DELEGATION_MATERIALS_MISSING',
+    summary: text,
+  });
+});

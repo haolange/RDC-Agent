@@ -41,6 +41,9 @@ export interface SubagentToolHost {
   startBackground?: (input: BackgroundSubagentStart) => Promise<TaskExecutionRecord>;
 }
 
+/** The most outputs of a stopped child listed to its parent; earlier ones are counted. */
+const WRITTEN_BEFORE_STOP_LIMIT = 64;
+
 /**
  * The parent's view of a delegated run: the projected result, any material the grant left out, and for a run that did
  * not complete, what the child had already written, so the next delegation can build on it instead of redoing it.
@@ -51,10 +54,12 @@ function subagentResultText(
 ): string {
   const notGranted = result.notGranted ?? [];
   const written = result.status === 'complete' ? [] : (result.childOutputs ?? []);
+  const latest = written.slice(-WRITTEN_BEFORE_STOP_LIMIT);
   return JSON.stringify({
     ...projectSubagentResult(envelope),
     ...(notGranted.length ? { notGranted } : {}),
-    ...(written.length ? { writtenBeforeStop: written } : {}),
+    ...(latest.length ? { writtenBeforeStop: latest } : {}),
+    ...(written.length > latest.length ? { writtenBeforeStopEarlier: written.length - latest.length } : {}),
   });
 }
 

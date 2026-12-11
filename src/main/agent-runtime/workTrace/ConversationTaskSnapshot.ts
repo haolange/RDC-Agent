@@ -1,3 +1,4 @@
+import { isTaskLifecycleTool } from '@shared/conversation/loopItems';
 import { upsertWorkBlock } from './ConversationWorkTrace';
 import type { ConversationTaskSnapshotItem, ConversationWorkTrace } from '@shared/types/conversation';
 
@@ -37,12 +38,10 @@ export function normalizeTaskSnapshotItems(payload: {
   ];
 }
 
-const TASK_LIFECYCLE_TOOL = /^task_(?:create|update|get|list|stop)$/u;
-
 /**
  * The Tasks card a new snapshot joins. Creating Tasks and linking their dependencies is one piece of planning, so a
- * write that changes no Task's status joins the latest card while nothing else has been shown after it (only Task
- * tool calls and thinking). A status change, or other work shown since, starts a new card.
+ * write that changes no Task's status joins the latest card while no other tool has run after it (Task tool calls,
+ * thinking and commentary do not count). A status change, or another tool call since, starts a new card.
  */
 function joinableTaskSnapshot(
   trace: ConversationWorkTrace | null | undefined,
@@ -61,8 +60,7 @@ function joinableTaskSnapshot(
   const shownSince = trace.blocks.some(
     (block) =>
       (block.kind !== 'task_snapshot' && (block.displayOrder ?? 0) > after) ||
-      block.toolCalls.some((call) => (call.displayOrder ?? 0) > after && !TASK_LIFECYCLE_TOOL.test(call.toolName)) ||
-      (block.items ?? []).some((item) => item.kind === 'text' && item.displayOrder > after),
+      block.toolCalls.some((call) => (call.displayOrder ?? 0) > after && !isTaskLifecycleTool(call.toolName)),
   );
   return shownSince ? undefined : latest;
 }
