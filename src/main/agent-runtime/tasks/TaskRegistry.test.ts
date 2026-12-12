@@ -1124,3 +1124,33 @@ describe('TaskRegistry', () => {
     expect(child.rootBudgetId).toBe(root.id);
   });
 });
+
+it('checks each completed Task once when projecting a chain of dependent Tasks', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  roots.push(dir);
+  let validations = 0;
+  const registry = new TaskRegistry(
+    new FileTaskStore(dir, {
+      changeScope: 'session',
+      validateResultRef: async () => {
+        validations += 1;
+        return true;
+      },
+    }),
+  );
+  let previous: string | undefined;
+  for (let index = 0; index < 12; index += 1) {
+    const [task] = await registry.createTasks([{ subject: `step ${index}`, blockedBy: previous ? [previous] : [] }]);
+    const execution = await registry.startExecution(task!.id, { mode: 'direct' });
+    await registry.settleExecution(execution.id, {
+      expectedGeneration: execution.generation,
+      status: 'completed',
+      result: { disposition: 'completed', summary: 'done', outputs: {} },
+    });
+    previous = task!.id;
+  }
+  validations = 0;
+  const { tasks } = await registry.readConsistentSnapshot();
+  expect(tasks.every((task) => task.status === 'completed')).toBe(true);
+  expect(validations).toBe(12);
+});

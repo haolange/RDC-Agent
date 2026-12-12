@@ -222,17 +222,35 @@ export class TaskRegistryCore {
       }
     }
   }
+  /**
+   * Whether the Task's completion holds. `checked` shares results within one projection, where the store does not
+   * change: a Task many others depend on is checked once instead of once per dependent.
+   */
   protected async assertCanComplete(
     task: TaskRecord,
     result?: TaskCompletionResult,
     visiting = new Set<string>(),
+    checked?: Map<string, Promise<void>>,
   ): Promise<void> {
     if (visiting.has(task.id))
       throw new TaskCompletionUnavailable('TASK_EXECUTION_REQUIREMENTS: cyclic Task completion dependency.');
+    if (result || !checked) return this.checkCompletion(task, result, visiting, checked);
+    const known = checked.get(task.id);
+    if (known) return known;
+    const pending = this.checkCompletion(task, undefined, visiting, checked);
+    checked.set(task.id, pending);
+    return pending;
+  }
+  private async checkCompletion(
+    task: TaskRecord,
+    result: TaskCompletionResult | undefined,
+    visiting: Set<string>,
+    checked: Map<string, Promise<void>> | undefined,
+  ): Promise<void> {
     visiting.add(task.id);
     try {
       if (!task.executionRequired) {
-        await this.assertCompletionClosure(task, visiting);
+        await this.assertCompletionClosure(task, visiting, checked);
         return;
       }
       if (!task.currentExecutionId)
@@ -259,7 +277,7 @@ export class TaskRegistryCore {
       const missing = missingRequirementKeys(task.completionRequirements, effective.outputs);
       if (missing.length)
         throw new TaskCompletionUnavailable(`Task result is missing requirements: ${missing.join(', ')}`);
-      await this.assertCompletionClosure(task, visiting);
+      await this.assertCompletionClosure(task, visiting, checked);
       const validateResultRef = this.options.validateResultRef ?? this.store.validateResultRef;
       if (validateResultRef && !(await validateResultRef(task, effective)))
         throw new TaskCompletionUnavailable(INVALID_RESULT_REFERENCE);
@@ -314,7 +332,11 @@ export class TaskRegistryCore {
       `Evidence deliverables must name current investigation records: ${failures.map(describeUnresolvedEvidence).join(' | ')}. Write or cite the Claim, Evidence or Experiment that supports each one and return its ID, or settle the Task partial with the deliverable as a missing requirement.`,
     );
   }
-  protected async assertCompletionClosure(task: TaskRecord, visiting = new Set([task.id])): Promise<void> {
+  protected async assertCompletionClosure(
+    task: TaskRecord,
+    visiting = new Set([task.id]),
+    checked?: Map<string, Promise<void>>,
+  ): Promise<void> {
     for (const id of task.blockedBy) {
       const dependency = await this.store.loadTask(id);
       const proof = dependency?.currentExecutionId
@@ -326,7 +348,7 @@ export class TaskRegistryCore {
           `Task dependencies are not completed with verified results: ${describeDependencyWait(wait, dependency)}.${dependency?.status === 'cancelled' ? ' If it is no longer needed, drop the edge with task_update removeBlockedBy.' : ''}`,
         );
       if (dependency && !isPartialDelivery(dependency, proof))
-        await this.assertCanComplete(dependency, undefined, visiting);
+        await this.assertCanComplete(dependency, undefined, visiting, checked);
     }
     const children = (await this.store.listTasks()).filter((candidate) => candidate.parentTaskId === task.id);
     const unresolved = children.filter((child) => child.status !== 'completed' && child.status !== 'cancelled');
@@ -342,20 +364,21 @@ export class TaskRegistryCore {
         `Parent task with partial or blocked child work cannot be completed: ${incomplete.map((child) => `${child.id} (${child.status})`).join(', ')}.`,
       );
     }
-    for (const child of kept) await this.assertCanComplete(child, undefined, visiting);
+    for (const child of kept) await this.assertCanComplete(child, undefined, visiting, checked);
   }
   protected async currentTaskProjection(): Promise<TaskRecord[]> {
-    return Promise.all((await this.store.listTasks()).map((task) => this.projectCurrent(task)));
+    const checked = new Map<string, Promise<void>>();
+    return Promise.all((await this.store.listTasks()).map((task) => this.projectCurrent(task, checked)));
   }
   /** One Task as the surfaces show it: a completed Task whose completion no longer holds reads as blocked. */
   async getProjectedTask(id: string): Promise<TaskRecord | null> {
     const task = await this.store.loadTask(id);
     return task ? this.projectCurrent(task) : null;
   }
-  private async projectCurrent(task: TaskRecord): Promise<TaskRecord> {
+  private async projectCurrent(task: TaskRecord, checked?: Map<string, Promise<void>>): Promise<TaskRecord> {
     if (task.status !== 'completed') return task;
     try {
-      await this.assertCanComplete(task);
+      await this.assertCanComplete(task, undefined, new Set(), checked);
       return task;
     } catch (error) {
       if (!isCompletionUnavailable(error)) throw error;
