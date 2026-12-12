@@ -773,13 +773,13 @@ describe('missionCompletionContract', () => {
     ).toBeUndefined();
     // Incomplete reads name the exact missing references.
     expect(debuggerCompletionGap(report, service, SESSION_ID, [[source, experiment]])).toMatch(
-      /Independent verifier must read missing required references:.*baseline.*variant/i,
+      /not been read by any completed independent review:.*baseline.*variant.*inputArtifactRefs/i,
     );
     expect(
       debuggerCompletionGap(report, service, SESSION_ID, [
         [{ ...source, hash: '0'.repeat(64) }, experiment, baseline, variant],
       ]),
-    ).toMatch(/Independent verifier/);
+    ).toMatch(/not been read by any completed independent review/);
     expect(debuggerCompletionGap({ ...report, experimentIds: [] }, service, SESSION_ID, independentReviews)).toMatch(
       /experimentId/,
     );
@@ -819,7 +819,7 @@ describe('missionCompletionContract', () => {
       /No independent review counts.*independentOfTaskIds/,
     );
     expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [[reportRef(obs)]] })).toThrow(
-      /Independent verifier must read/,
+      /not been read by any completed independent review/,
     );
     expect(() =>
       assertMissionTurnCompletion({ ...base, independentReviews: [[reportRef(obs), reportRef(ev)]] }),

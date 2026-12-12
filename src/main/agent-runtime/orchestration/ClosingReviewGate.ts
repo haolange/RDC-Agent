@@ -183,6 +183,9 @@ interface RejectionState {
   disposition: Disposition;
 }
 
+/** A checklist item as named: the same check naming different records is a different item, so fixing one is progress. */
+const namedGapKey = (gap: CompletionGap) => `${gap.id}\u0000${gap.reason}`;
+
 /**
  * The turn's closing budgets count standing still, not attempts. The program checklist counts stalls: a refusal that
  * fixed none of the items the last one named adds one to each still-unmet named item. The review counts rejections
@@ -194,7 +197,7 @@ function createClosingConvergence(readUserMessages: () => readonly string[]) {
   let rejections = 0;
   let reviewStalls = 0;
   let lastRejection: RejectionState | null = null;
-  /** The checklist items the last refusal named; empty once a declaration passed the checks. */
+  /** The checklist items the last refusal named, by check and named content; empty once a declaration passed. */
   let named: ReadonlySet<string> = new Set();
   const stalls = new Map<string, number>();
   let paused: { cause: string; userMessageCount: number } | null = null;
@@ -240,14 +243,15 @@ function createClosingConvergence(readUserMessages: () => readonly string[]) {
     },
     noteRefusal: (gaps: readonly CompletionGap[]) => {
       const unmet = gaps.filter((gap) => !gap.pendingOn);
-      const current = new Set(unmet.map((gap) => gap.id));
-      const fixedOne = named.size === 0 || [...named].some((id) => !current.has(id));
+      const current = new Set(unmet.map(namedGapKey));
+      const fixedOne = named.size === 0 || [...named].some((key) => !current.has(key));
       const stalled = fixedOne
         ? []
         : unmet.filter((gap) => {
-            if (!named.has(gap.id)) return false;
-            const count = (stalls.get(gap.id) ?? 0) + 1;
-            stalls.set(gap.id, count);
+            const key = namedGapKey(gap);
+            if (!named.has(key)) return false;
+            const count = (stalls.get(key) ?? 0) + 1;
+            stalls.set(key, count);
             return count >= CLOSING_CHECK_STALL_LIMIT;
           });
       named = current;

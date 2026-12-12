@@ -219,3 +219,32 @@ export function reviewEvidenceClosure(
     missing: [...missing],
   };
 }
+
+/** The record kinds a closing check requires a reviewer to have read, plus the Challenges it may settle. */
+const REVIEW_RECORD_KINDS = new Set(['experiment', 'claim', 'claim_set', 'evidence', 'evidence_pack', 'challenge']);
+
+/**
+ * Of the granted refs, what an independent review must read for the closing check: the Experiments with their signed
+ * execution receipts, the Claims and Evidence, and the open Challenges, in that order. Tool outputs and images the
+ * records cite are left for the reviewer to read as needed; the closing check does not require them.
+ */
+export function reviewRequiredMaterial(
+  service: InvestigationArtifactService,
+  ownerSessionId: string,
+  granted: readonly string[],
+): string[] {
+  const nodes = indexGraph(service, ownerSessionId).nodes;
+  const grantedSet = new Set(granted);
+  const records = granted.filter((uri) => REVIEW_RECORD_KINDS.has(nodes.get(uri)?.kind ?? ''));
+  const rank = (uri: string) =>
+    ['experiment', 'claim', 'claim_set', 'evidence', 'evidence_pack', 'challenge'].indexOf(nodes.get(uri)!.kind);
+  const ordered: string[] = [];
+  for (const uri of [...records].sort((a, b) => rank(a) - rank(b))) {
+    ordered.push(uri);
+    const node = nodes.get(uri)!;
+    if (node.kind !== 'experiment') continue;
+    for (const ref of Object.values((node.record as ExperimentRecord).executionEvidence ?? {}))
+      if (grantedSet.has(ref.uri) && !ordered.includes(ref.uri)) ordered.push(ref.uri);
+  }
+  return ordered;
+}

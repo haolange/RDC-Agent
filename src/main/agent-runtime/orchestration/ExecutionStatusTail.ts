@@ -114,7 +114,7 @@ export function createExecutionStatusTail(input: {
       const { artifacts, storeDegraded } = investigationArtifactService.listForProjection(sessionId);
       if (storeDegraded) return ['Investigation counts unavailable: the investigation store could not be read.'];
       const entries = statusRecordEntries(artifacts);
-      const reviews = await registry.currentIndependentReads(input.independentReviewProfileId);
+      const reviews = await registry.independentReviewReads(input.independentReviewProfileId);
       const key = JSON.stringify([entries.map((entry) => [entry.artifactId, entry.contentHash]), reviews]);
       if (investigationCache?.key === key) return investigationCache.lines;
       const facts = collectInvestigationStatusFacts(investigationArtifactService, sessionId, entries, reviews);

@@ -1348,7 +1348,7 @@ Mission Checkpoint 回答：
 | Mission Loop 重新规划 | Mission Checkpoint 全文 |
 | 现场恢复之后 | 仍然有效的 Evidence 与需要重新核验的状态（见 7.7） |
 
-Verifier 只能读到被授予的内容，所以原始证据随被审主张一并授予，Verifier 经可解引用的 Artifact 读回原文。Compact 保留待做检查的原文，不只是索引。
+Verifier 只能读到被授予的内容，所以原始证据随被审主张一并授予。收尾检查要求读过的记录（被审 Claim、Evidence、Experiment 及其签名回执、开放的 Challenge）由运行时随委派放进 Verifier 的上下文并记为已读；其余原始输出由 Verifier 经可解引用的 Artifact 按需读回。Compact 保留待做检查的原文，不只是索引。
 
 ---
 

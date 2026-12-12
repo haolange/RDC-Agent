@@ -575,6 +575,12 @@ Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`�
 
 运行时核对所选引用的可读性、内容 hash、来源执行代次和授予范围；它不能仅凭这些事实判断模型所选引用在语义上确实是待审成果。
 
+独立审查的覆盖按内容计（`TaskRegistryCore.independentReviewReads`、`src/main/investigation/debuggerCompletion.ts`）：
+
+- 委派声明 `independentOfTaskIds` 的审查 Task 时，主进程把授予范围内收尾检查要求读过的记录（Experiment 及其签名回执、Claim、Evidence、开放的 Challenge）的当前正文放进子执行的首条消息，并按实际读取记入（`src/main/agent-runtime/orchestration/ReviewMaterialPreload.ts`）；单条或总量超过上限的只列出 URI，由审查者自行读取后才计入。
+- 收尾时汇总该审查 Profile 所有已结算（completed 或 partial）审查执行的读取，其中至少一次为 completed；报告引用的每条记录以当前版本 hash 比对。记录未变，早先的读取继续有效；记录改了，只有改过的那几条需要补审，缺口列出全部 URI，并指明带上它们再派同一个审查 Task。
+- 收尾检查连续未过的停滞按"检查项 + 点名内容"计：点名的记录变了算有进展。
+
 Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结果的 `resultRef` 与 `evidenceRefs` 找到它引用的调查记录（报告、Claim、证据、实验及其集合），连同来源闭包，检查其上有没有开放的 Challenge；有就拒绝完成，错误点名 challengeId 与 `requiredFollowUp`，执行保持未结算，可以改为结算 partial（设计书 5.7：审查指出的缺口，父任务不能当作已解决）。判断范围由 Challenge 的口径限定：审查备注不阻塞，结果没有引用调查记录的 Task 不受影响。只在转为完成的那一刻检查：审查前已结算的来源保持完成，审查打开的 Challenge 成为后续工作；声明 `independentOfTaskIds` 的审查 Task 核查完自己的范围即可完成，即使 Challenge 仍开放。被某个审查 Task 声明为来源的 Task 同样不受这项检查阻塞：收窄结论后以新结果结算来源，再续用审查 Task；委派该审查时主进程把开放在来源结果上的 Challenge 并入 `challengeRefs`（`src/main/agent-runtime/orchestration/DelegationMaterials.ts`），由审查关闭，Challenge 在关闭前始终留在记录上，回合收口照常检查。实现见 `src/main/investigation/challengeEligibility.ts`，回合级 `completed` 声明沿用同一套闭包。
 
 - 执行者须固定并授予实际成果版本，不能用辅助回执代替报告；修改成果后，原版本的审查不自动覆盖新版本。

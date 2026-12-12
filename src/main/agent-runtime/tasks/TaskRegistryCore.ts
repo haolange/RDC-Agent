@@ -98,23 +98,24 @@ export class TaskRegistryCore {
       executions: await this.store.listExecutions(),
     }));
   }
-  async currentIndependentReads(profileId: string): Promise<Array<Array<{ uri: string; hash: string }>>> {
-    const { tasks, executions } = await this.readConsistentSnapshot();
-    const current = new Map(tasks.map((task) => [task.id, task]));
-    return executions
-      .filter(
-        (execution) =>
-          execution.id === current.get(execution.taskId)?.currentExecutionId &&
-          current.get(execution.taskId)?.status === 'completed' &&
-          execution.mode === 'subagent' &&
-          execution.status === 'completed' &&
-          execution.preparation?.profileId === profileId &&
-          execution.independentSources?.length &&
-          execution.independentSources.every(
-            (source) => current.get(source.taskId)?.currentExecutionId === source.executionId,
-          ),
-      )
-      .flatMap((execution) => (execution.result?.reviewedArtifacts ? [execution.result.reviewedArtifacts] : []));
+  /**
+   * What the given reviewer read, across every settled review execution: one list per execution that settled
+   * completed or partial while bound to its source Tasks. Whether a read still covers a record is decided by hash at
+   * closing, so a later run of the source or of the review leaves earlier reads standing. Nothing counts until one of
+   * those executions settled completed.
+   */
+  async independentReviewReads(profileId: string): Promise<Array<Array<{ uri: string; hash: string }>>> {
+    const reviews = (await this.store.listExecutions()).filter(
+      (execution) =>
+        execution.mode === 'subagent' &&
+        (execution.status === 'completed' || execution.status === 'partial') &&
+        execution.preparation?.profileId === profileId &&
+        execution.independentSources?.length,
+    );
+    if (!reviews.some((execution) => execution.status === 'completed')) return [];
+    return reviews.flatMap((execution) =>
+      execution.result?.reviewedArtifacts ? [execution.result.reviewedArtifacts] : [],
+    );
   }
   /**
    * Each output the approved plan requires that no completed Task fills, with why: no current result carries the key,

@@ -206,11 +206,11 @@ function causalMethodGap(
 }
 
 /**
- * No review counts yet. Says what makes one count, because a verifier run without the binding (or bound to a source
- * Task that has run again since) leaves nothing here, and repeating it changes nothing.
+ * No review counts yet. Says what makes one count, because a verifier run without the binding leaves nothing here, and
+ * repeating it changes nothing.
  */
 const NO_COUNTED_REVIEW =
-  'No independent review counts for this result yet. A review counts only when it is a completed verifier Task whose executionRequirements.independentOfTaskIds names the Tasks that produced the cited records, run after their current executions. A verifier called without that binding, or bound to a source Task that has run again since, does not count. Create or update such a review Task, grant it the current Claims, Evidence, and Experiments cited by the report, and run it.';
+  'No independent review counts for this result yet. A review counts once a verifier Task whose executionRequirements.independentOfTaskIds names the Tasks that produced the cited records has settled completed. A verifier called without that binding does not count. Create or update such a review Task, grant it the Claims, Evidence and Experiments the report cites, and run it.';
 
 /** Check that at least one independent verifier read the report's cited Claims, Evidence, and Experiments. */
 export function verifyIndependentReportReads(
@@ -268,11 +268,7 @@ export function verifyIndependentReportReads(
 
   const uniqueMissing = Array.from(new Set(missing));
   if (uniqueMissing.length > 0) {
-    const summary =
-      uniqueMissing.length <= 6
-        ? uniqueMissing.join('; ')
-        : `${uniqueMissing.slice(0, 6).join('; ')}; and ${uniqueMissing.length - 6} more`;
-    return `Independent verifier must read missing required references: ${summary}. Grant those references and review the current result.`;
+    return `The current version of these records has not been read by any completed independent review: ${uniqueMissing.join('; ')}. Dispatch the same review Task again with these URIs in inputArtifactRefs; what earlier reviews read still counts for everything else.`;
   }
   return undefined;
 }

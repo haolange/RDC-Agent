@@ -375,8 +375,8 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
     status: 'completed',
     result: { ...reviewResult, reviewedArtifacts: [sourceArtifact] },
   });
-  expect(await registry.currentIndependentReads('verifier')).toEqual([[sourceArtifact]]);
-  expect(await registry.currentIndependentReads('investigator')).toEqual([]);
+  expect(await registry.independentReviewReads('verifier')).toEqual([[sourceArtifact]]);
+  expect(await registry.independentReviewReads('investigator')).toEqual([]);
   const dependent = await registry.createTask('Use reviewed findings', { blockedBy: [review.id] });
   expect(await registry.canStart(dependent.id)).toBe(true);
   await expect(
@@ -393,7 +393,8 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
 
   live = nextArtifact;
   expect(await registry.canStart(dependent.id)).toBe(false);
-  expect(await registry.currentIndependentReads('verifier')).toEqual([]);
+  // What the review read stays read; whether it still covers a record is decided by hash at closing.
+  expect(await registry.independentReviewReads('verifier')).toEqual([[sourceArtifact]]);
   const update = createTaskTools(registry).find((tool) => tool.name === 'task_update')!;
   await expect(
     update.execute('revise-with-status', {

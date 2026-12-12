@@ -38,6 +38,7 @@ import {
   createSessionTaskStore,
   releaseScopeTaskStore,
   type TaskExecutionRecord,
+  type TaskRecord,
   registerDelegatedTaskScope,
   getDelegatedTaskScope,
 } from '../tasks';
@@ -60,6 +61,7 @@ import {
 import { deriveChildPolicyBudget, flushPolicyBudgetObservers } from './DelegationBudget';
 import { DelegationConfigurationError } from './DelegationConfigurationError';
 import { createSubagentTools, type SubagentToolHost } from './SubagentTool';
+import { preloadReviewMaterial } from './ReviewMaterialPreload';
 import { reviewedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
@@ -136,12 +138,16 @@ function emptyChildGrant(): ChildGrant {
   return { release: () => undefined, note: '', notGranted: [], outputs: [] };
 }
 
-/** Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. */
+/**
+ * Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. An
+ * independent review also gets the records its closing check requires, already read.
+ */
 function grantChildArtifacts(
   childSessionId: string,
   parentSessionId: string,
   capsule: DelegationCapsule,
   writeKinds: readonly string[] | undefined,
+  ownedTask: TaskRecord | null,
 ): ChildGrant {
   const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
   const release = grantDelegatedArtifactAccess(
@@ -158,7 +164,11 @@ function grantChildArtifacts(
       outputs.push(...delegatedOutputs(childSessionId));
       release();
     },
-    note: granted.note,
+    note:
+      granted.note +
+      (ownedTask?.executionRequirements?.independentOfTaskIds.length
+        ? preloadReviewMaterial(childSessionId, delegatedArtifactOwner(parentSessionId) ?? parentSessionId)
+        : ''),
     notGranted: granted.notGranted,
     outputs,
   };
@@ -428,7 +438,7 @@ export class SubagentRunner implements SubagentToolHost {
       if (input.parentSessionId) {
         try {
           const writes = definition.investigationWrites;
-          childGrant = grantChildArtifacts(subagentSessionId, input.parentSessionId, frozenCapsule, writes);
+          childGrant = grantChildArtifacts(subagentSessionId, input.parentSessionId, frozenCapsule, writes, ownedTask);
         } catch (error) {
           if (error instanceof SessionArtifactError) {
             sourceFailure = { code: error.code, message: error.message };

@@ -44,7 +44,7 @@ async function withCurrentReviews<T extends Omit<TurnCompletionInput, 'finalAnsw
   if (!input.sessionId || input.disposition !== 'completed' || !input.investigationMission) return input;
   const registry = new TaskRegistry(createSessionTaskStore(input.sessionId));
   const profileId = input.independentReviewProfileId ?? INDEPENDENT_REVIEW_PROFILE_ID;
-  return { ...input, independentReviews: await registry.currentIndependentReads(profileId) };
+  return { ...input, independentReviews: await registry.independentReviewReads(profileId) };
 }
 
 export function createAgentOrchestrator(): AgentOrchestrator {

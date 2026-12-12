@@ -183,6 +183,17 @@ describe('closing review gate', () => {
     expect(gate.pauseNotice()).toContain(CLOSING_PAUSE_INSTRUCTION);
   });
 
+  it('counts a check that names different records each time as progress, and the same records as a stall', () => {
+    const gate = gateWith(vi.fn<ClosingReviewRunner>());
+    const unread = (records: string) => gap('mission_completion', { reason: `Not read by any review: ${records}.` });
+    expect(gate.noteRefusedDeclaration([unread('receipts r1, r2')])).toBe(false);
+    expect(gate.noteRefusedDeclaration([unread('evidence ev-1716')])).toBe(false);
+    expect(gate.noteRefusedDeclaration([unread('claim claim-static')])).toBe(false);
+    expect(gate.noteRefusedDeclaration([unread('claim claim-static')])).toBe(false);
+    expect(gate.noteRefusedDeclaration([unread('claim claim-static')])).toBe(true);
+    expect(gate.pauseNotice()).toContain('claim claim-static');
+  });
+
   it('counts a reused verdict as standing still and complying with a disposition correction as progress', async () => {
     const runReview = vi
       .fn<ClosingReviewRunner>()
