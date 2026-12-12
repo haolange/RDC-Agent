@@ -63,7 +63,7 @@ export function decideAdmission(
   assessment: AdmissionAssessment | null,
   risk: AgentPermissionDecision['risk'],
   reason: string,
-  hostProgram = false,
+  modelReviewable = false,
   requiresHostChecks = false,
 ): AdmissionRoute {
   const failing = assessment?.facts.filter((fact) => fact.state === 'fails') ?? [];
@@ -85,7 +85,7 @@ export function decideAdmission(
       failedChecks: [],
       reason: 'The tool is allowed and every host check holds.',
     });
-  if (hostProgram) return { route: 'model' };
+  if (modelReviewable) return { route: 'model' };
   if (!assessment && risk === 'low')
     return ruleVerdict({ verdict: 'allow', failedChecks: [], reason: `RULE_APPROVED: ${reason}` });
   return ruleVerdict({
@@ -95,7 +95,10 @@ export function decideAdmission(
   });
 }
 
-/** Only a host command or actual interpreter source can require review of arbitrary program effects. */
+/**
+ * The review model sees an action whole only when it is a host command, actual interpreter source, or an outbound
+ * request whose query or URL is its entire effect; anything else is decided by host rules or the user.
+ */
 export function routeAdmissionRequest(
   request: AdmissionRequest,
   assessment: AdmissionAssessment | null = null,
@@ -110,7 +113,7 @@ export function routeAdmissionRequest(
     assessment,
     request.decision.risk,
     request.decision.reason ?? 'Review required',
-    hostProgram,
+    hostProgram || !!request.tool.effects?.network,
     request.decision.requiresHostChecks,
   );
 }

@@ -439,8 +439,9 @@ export class AgentPermissionPolicyService {
     }
 
     const baseline = this.evaluateBaseline(input, permissions, mode, workspaceRoot);
-    if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !spec.shellCommand && !spec.hostCode)
-      baseline.action = 'ask_user';
+    // The review model judges what it can see whole: a host program's text, or an outbound request's query or URL.
+    const modelReviewable = !!spec.shellCommand || !!spec.hostCode || !!input.tool.effects?.network;
+    if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !modelReviewable) baseline.action = 'ask_user';
     return applyPolicyFloor(input, observed ? { ...baseline, operation: observed } : baseline);
   }
 

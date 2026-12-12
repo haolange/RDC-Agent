@@ -22,6 +22,8 @@ export interface ToolApprovalRequestInput {
   toolName: string;
   /** Fingerprint of the exact arguments under decision; recorded in the audit log, never the arguments. */
   argumentsSha256: string;
+  /** The redacted arguments, shown on the approval card; never recorded in the audit log. */
+  argumentsPreview?: string;
   reason: string;
   risk: 'low' | 'medium' | 'high';
   context: AgentEventBridgeContext;
@@ -103,6 +105,7 @@ export class AgentToolApprovalRequestService {
         kind: 'tool',
         toolCallId: input.toolCallId,
         toolName: input.toolName,
+        argumentsPreview: input.argumentsPreview,
         question: input.reason,
         options: ['Approve once', 'Deny'],
         risk: input.risk,
@@ -139,6 +142,7 @@ export class AgentToolApprovalRequestService {
       kind: 'tool',
       toolCallId: input.toolCallId,
       toolName: input.toolName,
+      argumentsPreview: input.argumentsPreview,
       risk: input.risk,
       reviewer: 'auto_review',
       reviewMethod,

@@ -1,6 +1,7 @@
 import { AppError } from '@shared/errors/appError';
 import { ADMISSION_CHECK_REMEDY, type AdmissionCheck, type AdmissionRemedy } from '@shared/constants/admissionChecks';
 import { auditArgumentsHash, auditLog } from '../../runtime/AuditLog';
+import { redactedArgumentsPreview } from '../../runtime/secretRedaction';
 import {
   agentPermissionPolicyService,
   type AgentPermissionDecision,
@@ -58,7 +59,7 @@ function admissionDenial(
 
 export interface ToolPermissionAuthorizationInput {
   decision: Omit<AgentPermissionDecisionInput, 'permissionState'>;
-  approval?: Omit<ToolApprovalRequestInput, 'reason' | 'risk' | 'signal' | 'argumentsSha256'>;
+  approval?: Omit<ToolApprovalRequestInput, 'reason' | 'risk' | 'signal' | 'argumentsSha256' | 'argumentsPreview'>;
   /** This turn's admission (host facts first) and the review model for what they leave open. */
   review?: { admission?: TurnAdmission; reviewPermission?: PermissionReviewer };
   assertLive: () => void;
@@ -74,7 +75,9 @@ export async function authorizeToolPermission(
   const toolCall = input.decision.toolCall;
   const argumentsSha256 = auditArgumentsHash(toolCall.arguments);
   const operation = decision.operation ?? toolCall.name;
-  const approval = input.approval ? { ...input.approval, toolName: operation } : undefined;
+  const approval = input.approval
+    ? { ...input.approval, toolName: operation, argumentsPreview: redactedArgumentsPreview(toolCall.arguments) }
+    : undefined;
   const policy = input.decision.compiledPolicy;
   const request = {
     decision,
@@ -147,6 +150,7 @@ export async function authorizeToolPermission(
           ? {
               tool: toolCall.name,
               arguments: structuredClone(toolCall.arguments),
+              outbound: !!input.decision.tool.effects?.network,
               facts: {
                 workspaceRoot: input.decision.executionContext?.workspaceRoot ?? input.decision.projectRootPath ?? null,
               },

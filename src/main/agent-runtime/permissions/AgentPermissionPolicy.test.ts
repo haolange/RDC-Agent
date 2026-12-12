@@ -24,6 +24,7 @@ import { RDC_PROBE_TOOL_SPEC } from '../orchestration/RdcProbeTool';
 import { appPathService } from '../../runtime/AppPathService';
 import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
 import { AgentPermissionPolicyService, registerRdcShellBaseline } from './AgentPermissionPolicy';
+import { routeAdmissionRequest } from './PermissionAdmission';
 
 registerRdcShellBaseline(evaluateRdcShellBaseline);
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
@@ -442,7 +443,7 @@ describe('AgentPermissionPolicyService network tools', () => {
     expect(decision.risk).toBe('medium');
   });
 
-  it('asks for network access in auto-review mode', () => {
+  it('sends an outbound request to the review model in auto-review mode', () => {
     mockSettings.agentRuntime.permissions.mode = 'auto-review';
 
     const decision = service.evaluate({
@@ -452,8 +453,11 @@ describe('AgentPermissionPolicyService network tools', () => {
       projectRootPath: 'D:\\Projects\\Demo',
     });
 
-    expect(decision.action).toBe('ask_user');
+    expect(decision.action).toBe('auto_review');
     expect(decision.risk).toBe('medium');
+    expect(
+      routeAdmissionRequest({ decision, tool: webSearchTool, toolCall: makeWebSearchToolCall('RenderDoc') }),
+    ).toEqual({ route: 'model' });
   });
 
   it('keeps network tools under approval in custom mode', () => {

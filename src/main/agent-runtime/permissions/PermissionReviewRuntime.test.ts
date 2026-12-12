@@ -196,7 +196,11 @@ it('keeps the authority prefix stable and sends only exact host actions and whit
     ...input,
     action: { tool: 'code_interpreter', arguments: { code: 'print(123)' } },
   });
-  const [first, second] = mock.write.mock.calls.map(([snapshot]) => snapshot.value);
+  await executePermissionReview({
+    ...input,
+    action: { tool: 'web_search', arguments: { query: 'Vulkan RelaxedPrecision banding' }, outbound: true },
+  });
+  const [first, second, third] = mock.write.mock.calls.map(([snapshot]) => snapshot.value);
   expect(first.promptPlan.systemPrompt).toBe(second.promptPlan.systemPrompt);
   expect(first.promptPlan.stablePrefix).toEqual(second.promptPlan.stablePrefix);
   expect(first.promptPlan.systemPrompt).toContain(input.authority);
@@ -206,6 +210,10 @@ it('keeps the authority prefix stable and sends only exact host actions and whit
   });
   expect(JSON.parse(second.messages[0].content)).toEqual({
     pendingAction: { tool: 'code_interpreter', code: 'print(123)', language: 'python' },
+    hostContext: { workspaceRoot: null },
+  });
+  expect(JSON.parse(third.messages[0].content)).toEqual({
+    pendingAction: { tool: 'web_search', outboundRequest: { query: 'Vulkan RelaxedPrecision banding' } },
     hostContext: { workspaceRoot: null },
   });
 });

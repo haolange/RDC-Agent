@@ -7,7 +7,7 @@
 Composer 暴露：`Default`、`Auto-review`、`Full access`、`Custom`。主进程 `AgentPermissionPolicy` 为权威，结合 profile 天花板、permission mode、workspace root、tool metadata、`CompiledPolicy`。可读根、可写根、允许/拒绝命令前缀只在 Custom 生效，在 Settings 的 Custom 规则中编辑；保存等待主进程确认，不乐观生效。
 
 - `Default`：例行 workspace 只读、允许目录内新建取证文件及所属回放上通过现场检查的读取和可逆干预可直接执行。外部文件、网络和受限变更按策略询问用户。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
-- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令与 Python 需要自动审核时，独立的权限模型评估对宿主的实际影响。其它需要人工确认的动作询问用户。模型无法判断时弹一次绑定本次调用的人工批准卡。
+- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令、Python 与声明联网的工具（`web_search`、`web_fetch`）需要自动审核时，独立的权限模型看完整动作评估实际影响；联网请求离开本机的只有查询词或网址，审核只看其中是否带出私有内容。其它需要人工确认的动作询问用户。模型无法判断时弹一次绑定本次调用的人工批准卡。子执行发起的审批卡显示脱敏后的实际参数。
 - `Full access`：显式信任本地文件与命令；仍受 primitive 硬约束（二进制/`.rdc`、realpath、灾难 shell、SSRF）。capture、Git 元数据、规范 Knowledge 与应用自有文件在任何挡位都不是写入目标；写入受保护的配置或凭据路径在 Full access 下仍需用户确认。
 - `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀；网络工具仍需审批。
 
@@ -69,6 +69,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 |---|---|
 | `shellCommand` | 该参数的命令文本先过灾难硬拒绝与文件工具绕行检查（任何模式都先于权限求值），再按自定义拒绝/允许前缀、风险分析、工作区外路径与例行命令集分级；内置只有 `shell` 声明 |
 | `hostCode` | 任意宿主代码。`code_interpreter` 声明 Python 代码参数，进入模型审核时只发送实际代码及相关宿主上下文 |
+| `effects.network` | 请求离开本机。Auto-review 下进入模型审核，只发送实际请求参数（查询词或网址）；Default 与 Custom 下询问用户 |
 | `capture.nativeOperation` | 原生 RDC 操作（`shell.rdc`）交给注册的 RDC 操作策略判定，再取 policy 审批下限 |
 | `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。准入与工具 schema 用同一谓词 `ownsReplayLifecycle`（General 且 `full`）：不拥有回放的回合，`rdc_probe` 的 schema、说明与输入校验里没有这三个动作。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
 | `knowledgeRoots: 'read-access'` | 冻结的 Knowledge 读根并入本次调用的免审批读根 |

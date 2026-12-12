@@ -487,7 +487,7 @@ function onDelegatedInteraction(
         toolName: payload.toolName ?? 'approval',
         delegatedRequest,
         status: pending ? 'running' : rejected ? 'error' : 'complete',
-        argsPreview: `Child execution ${delegatedRequest.executionId}`,
+        argsPreview: payload.argumentsPreview ?? `Child execution ${delegatedRequest.executionId}`,
         userInputQuestions:
           payload.kind === 'ask_user' ? normalizeAskUserQuestions({ questions: payload.questions }) : undefined,
         planReview: payload.kind === 'plan_review' ? payload.planReview : undefined,
