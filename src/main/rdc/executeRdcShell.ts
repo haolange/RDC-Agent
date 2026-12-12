@@ -135,8 +135,8 @@ function authorizeShellCall(shell: ShellCall): { definition: RdcOperationDefinit
     throw new AppError(
       'RDC_EVIDENCE_INVALID',
       `${input.operation} has no supported evidence capability; no native operation was executed. ` +
-        'Discover and describe a compatible measurement/intervention/rollback operation in the frozen catalog before requesting an experiment receipt. ' +
-        'Ordinary tool output cannot replace the returned receipt.uri/expectedHash.',
+        'Run it again without experimentId as an ordinary read: its output records when it ran and the shader replacements active then, which places it in the experiment phase. ' +
+        'Sign each phase with a catalog operation that has a measurement, intervention or rollback capability; ordinary tool output does not replace that receipt.',
     );
   // Establish durable signing capability before a potentially mutating call.
   if (input.experimentId) rdcExecutionReceipts.prepare();

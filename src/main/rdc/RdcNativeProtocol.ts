@@ -269,10 +269,10 @@ export function parseRdcNativeResult(
         'rd.texture.diff',
       ].includes(resultKind!) &&
         details?.failure_stage === 'decode_texture_readback') ||
+      // A shader edit that failed before any replacement (binding, disassembly, edit plan, build) changed nothing
+      // but the event it inspected; main verifies the claimed restoration before keeping the lease.
       (['rd.shader.edit_and_replace', 'rd.shader.compile'].includes(resultKind!) &&
-        details?.failure_stage === 'validate_edit_plan' &&
-        details.failure_reason === 'source_encoding_not_safely_replaceable' &&
-        details.replacement_attempted === false);
+        details?.replacement_attempted === false);
     const inspectionRestoration =
       canonicalFailure &&
       details?.recovery_required !== true &&

@@ -489,18 +489,29 @@ describe('native failure projection', () => {
     expect(parse(envelope, 0).inspectionRestoration).toBeNull();
   });
   it.each(['rd.shader.edit_and_replace', 'rd.shader.compile'])(
-    'recognizes a read-only source rejection from %s by its stage and reason, whatever its code',
+    'recognizes a restored failure from %s before any replacement, whatever its stage or code',
     (resultKind) => {
-      const details = {
+      const restored = {
         context_id: 'owned-context',
         session_id: 'native-replay',
-        failure_stage: 'validate_edit_plan',
-        failure_reason: 'source_encoding_not_safely_replaceable',
         replacement_attempted: false,
         replay_state_restored: true,
         restored_event_id: 11,
       };
-      for (const code of ['shader_source_target_read_only', 'shader_patch_diff_failed']) {
+      for (const [code, details] of [
+        [
+          'shader_source_target_read_only',
+          {
+            ...restored,
+            failure_stage: 'validate_edit_plan',
+            failure_reason: 'source_encoding_not_safely_replaceable',
+          },
+        ],
+        [
+          'shader_disassembly_unavailable',
+          { ...restored, failure_stage: 'disassembly', failure_reason: 'source_unavailable' },
+        ],
+      ] as const) {
         let failure: unknown;
         try {
           parseRdcNativeResult(

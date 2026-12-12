@@ -1624,7 +1624,7 @@ it('explains unsupported experiment evidence before any native effect and retain
   const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [ordinary], lease) };
   await expect(
     executeRdcShell({ operation: ordinary.name, args: {}, experimentId: 'experiment' }, 'read', undefined, bound),
-  ).rejects.toThrow(/no native operation was executed.*frozen catalog.*receipt.uri\/expectedHash/);
+  ).rejects.toThrow(/no native operation was executed.*without experimentId as an ordinary read/);
   expect(mock.execute).not.toHaveBeenCalled();
   expect(mock.write).not.toHaveBeenCalled();
   expect(mock.quarantine).not.toHaveBeenCalled();
