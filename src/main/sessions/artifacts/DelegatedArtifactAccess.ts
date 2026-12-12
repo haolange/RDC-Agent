@@ -85,7 +85,10 @@ export function resolveDelegatedArtifactRead(
   if (!grant) return { sessionId, expectedHash };
   const hash = grant.refs.get(uri);
   if (!hash)
-    throw new SessionArtifactError('ARTIFACT_SESSION_DENIED', 'artifact is not in the frozen delegation grant');
+    throw new SessionArtifactError(
+      'ARTIFACT_SESSION_DENIED',
+      'artifact is not in the frozen delegation grant. investigation_list shows the records this delegation granted; name anything else you need in your result for the delegating Agent.',
+    );
   if (expectedHash && expectedHash.replace(/^sha256:/, '') !== hash.replace(/^sha256:/, '')) {
     throw new SessionArtifactError(
       'ARTIFACT_HASH_MISMATCH',

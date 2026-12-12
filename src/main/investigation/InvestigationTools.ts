@@ -14,15 +14,17 @@ import {
   assertDelegatedArtifactWrite,
   assertDelegatedRecordKind,
   isDelegatedChallenge,
+  delegatedArtifactReferences,
 } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
 import { RECORD_ID_POLICIES, VISUAL_REPORT_EXAMPLE } from './investigationWriteGuides';
-import { contentUriFor, recordKeyOf } from './investigationRecordKeys';
+import { recordKeyOf } from './investigationRecordKeys';
 import {
   investigationArtifactService,
   type InvestigationArtifactService,
+  type InvestigationIndexEntry,
   type InvestigationWriteInput,
 } from './InvestigationArtifactService';
 import type { InvestigationReadResult } from './investigationArtifactWrite';
@@ -102,6 +104,44 @@ function admitDelegatedWrite(
     if (existing) assertDelegatedArtifactWrite(sessionId, service.readRecord(owner, existing.artifactId).contentUri);
   }
   return { input, note: '' };
+}
+
+/**
+ * The version a delegated child reads when it names a record by its id: the current one when its delegation granted
+ * it, else the newest version the delegation granted. An artifactId names one version exactly.
+ */
+function grantedVersion(
+  service: InvestigationArtifactService,
+  owner: string,
+  sessionId: string,
+  id: string,
+  expectedHash?: string,
+): InvestigationIndexEntry {
+  const current = service.resolveRecordRef(owner, id, expectedHash);
+  const granted = new Set((delegatedArtifactReferences(sessionId) ?? []).map((ref) => ref.uri));
+  if (current.artifactId === id || granted.has(current.contentUri)) return current;
+  return (
+    service.recordVersions(owner, current.kind, current.recordKey).findLast((entry) => granted.has(entry.contentUri)) ??
+    current
+  );
+}
+
+/** Record ids in a write's references become the artifactIds they name, so provenance always pins one version. */
+function withArtifactRefs(
+  service: InvestigationArtifactService,
+  session: string | null | undefined,
+  input: InvestigationWriteInput,
+): InvestigationWriteInput {
+  const artifactIdOf = (id: string, expectedHash?: string) =>
+    service.findRecordRef(session, id, expectedHash)?.artifactId ?? id;
+  return {
+    ...input,
+    sourceRefs: input.sourceRefs?.map((ref) => ({
+      ...ref,
+      artifactId: artifactIdOf(ref.artifactId, ref.expectedHash),
+    })),
+    supersedes: input.supersedes && artifactIdOf(input.supersedes),
+  };
 }
 
 /**
@@ -276,10 +316,14 @@ function createInvestigationReadTool(
         if (!artifactId)
           return errorResult(new InvestigationError('INVESTIGATION_SCHEMA_INVALID', 'artifactId is required'));
         const expectedHash = asString(args.expectedHash) || undefined;
+        const owner = delegatedArtifactOwner(sessionId);
+        const entry = owner
+          ? grantedVersion(deps.service, owner, sessionId!, artifactId, expectedHash)
+          : deps.service.resolveRecordRef(sessionId, artifactId, expectedHash);
         const scope = sessionId
-          ? resolveDelegatedArtifactRead(sessionId, contentUriFor(artifactId), expectedHash)
+          ? resolveDelegatedArtifactRead(sessionId, entry.contentUri, expectedHash)
           : { sessionId, expectedHash };
-        const result = deps.service.readRecord(scope.sessionId, artifactId, scope.expectedHash);
+        const result = deps.service.readRecord(scope.sessionId, entry.artifactId, scope.expectedHash);
         if (sessionId) recordDelegatedContentRead(sessionId, result.contentUri, result.contentHash);
         const experiment = result.manifest.kind === 'experiment' ? (result.record as ExperimentRecord) : undefined;
         const signedCalls =
@@ -289,7 +333,8 @@ function createInvestigationReadTool(
             ? deps.service.signedExperimentCalls(sessionId, new Set([experiment.experimentId]))
             : undefined;
         const metadata = {
-          artifactId,
+          artifactId: entry.artifactId,
+          recordKey: entry.recordKey || null,
           status: result.manifest.status,
           contentRef: result.contentUri,
           contentHash: result.contentHash,
@@ -302,7 +347,7 @@ function createInvestigationReadTool(
               : ''),
           {
             ok: true,
-            artifactId,
+            artifactId: entry.artifactId,
             manifest: result.manifest,
             record: result.record,
             contentUri: result.contentUri,
@@ -391,10 +436,11 @@ function createInvestigationWriteTool(
           artifactId: asString(args.artifactId) || undefined,
         };
         const owner = delegatedArtifactOwner(sessionId);
+        const referenced = withArtifactRefs(deps.service, owner ?? sessionId, requested);
         const { input, note } =
           owner && sessionId
-            ? admitDelegatedWrite(deps.service, owner, sessionId, requested)
-            : { input: requested, note: '' };
+            ? admitDelegatedWrite(deps.service, owner, sessionId, referenced)
+            : { input: referenced, note: '' };
         const result = owner ? writeAsDelegate(deps.service, owner, input) : deps.service.writeRecord(sessionId, input);
         if (owner && sessionId) grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
         const recordKey = recordKeyOf(result.manifest.kind, result.record);

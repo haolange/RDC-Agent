@@ -87,6 +87,7 @@ describe('delegated investigation writes', () => {
         text: expect.stringContaining(
           JSON.stringify({
             artifactId: revised.manifest.artifactId,
+            recordKey: 'versioned-world',
             status: revised.manifest.status,
             contentRef: revised.contentUri,
             contentHash: revised.contentHash,
@@ -307,6 +308,35 @@ describe('delegated investigation writes', () => {
     }
   });
 
+  it('resolves a record id a child names to the version its delegation granted', async () => {
+    const { service, resolver, sessionId } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('named-world'));
+    const first = writeDraft(service, 'claim', hypothesisClaim('named-world'));
+    const release = grantDelegatedArtifactAccess('named-child', sessionId, [first.contentUri], [], resolver);
+    const second = service.writeRecord(sessionId, {
+      kind: 'claim',
+      mission: 'debugger',
+      title: 'narrowed',
+      summary: 'narrowed',
+      record: { ...hypothesisClaim('named-world'), statement: 'The narrowed pixel error is caused by the shader.' },
+      supersedes: first.manifest.artifactId,
+    });
+    try {
+      const read = createInvestigationTools('named-child', { service }).find(
+        (tool) => tool.name === 'investigation_read',
+      )!;
+      const granted = await read.execute('granted', { artifactId: 'claim-hyp' });
+      expect(granted.details).toMatchObject({ ok: true, artifactId: first.manifest.artifactId });
+      expect(second.manifest.artifactId).not.toBe(first.manifest.artifactId);
+    } finally {
+      release();
+    }
+    const current = await createInvestigationTools(sessionId, { service })
+      .find((tool) => tool.name === 'investigation_read')!
+      .execute('owner', { artifactId: 'claim-hyp' });
+    expect(current.details).toMatchObject({ ok: true, artifactId: second.manifest.artifactId });
+  });
+
   it('lets the executor that signed an experiment record its measured states and close it without a parent design', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
     writeDraft(service, 'world_state', baselineWorld('measured-base'));
@@ -416,7 +446,8 @@ describe('delegated investigation writes', () => {
         hypothesis.manifest.artifactId,
       );
       expect(claim.isError).toBe(true);
-      expect((await draft('experiment', closed('designed-run'), design.manifest.artifactId)).isError).not.toBe(true);
+      // The executor names the design it settles by its experimentId, as the delegating task does.
+      expect((await draft('experiment', closed('designed-run'), 'designed-run')).isError).not.toBe(true);
     } finally {
       release();
     }

@@ -94,6 +94,9 @@ export type {
   InvestigationWriteResult,
 } from './investigationArtifactWrite';
 
+/** The kinds whose records carry their own id, which an Agent may cite in place of an artifactId. */
+const RECORD_ID_KINDS = ['world_state', 'evidence', 'claim', 'experiment', 'challenge', 'checkpoint'] as const;
+
 export class InvestigationArtifactService {
   private readonly receiptStore: RdcExecutionReceipts;
   private readonly resolver: SessionArtifactResolver;
@@ -304,8 +307,61 @@ export class InvestigationArtifactService {
     });
   }
 
+  /**
+   * The index entry an id names. An artifactId names itself. A record id (worldStateId, evidenceId, claimId,
+   * experimentId, challengeId, checkpointId) names the version `expectedHash` pins, else its current version, so an
+   * Agent can cite a record by the id it reads in a task.
+   */
+  findRecordRef(
+    sessionId: string | null | undefined,
+    id: string,
+    expectedHash?: string,
+  ): InvestigationIndexEntry | null {
+    this.assertSession(sessionId);
+    return this.withSessionLock(
+      sessionId,
+      () => this.findIndexEntry(sessionId, id) ?? this.findRecordVersion(sessionId, id, expectedHash) ?? null,
+    );
+  }
+
+  /** Every version of one record, oldest first, in any status. */
+  recordVersions(sessionId: string, kind: InvestigationArtifactKind, recordKey: string): InvestigationIndexEntry[] {
+    return this.withSessionLock(sessionId, () =>
+      this.readIndex(sessionId).artifacts.filter((entry) => entry.kind === kind && entry.recordKey === recordKey),
+    );
+  }
+
+  /** `findRecordRef`, refusing an id that names nothing in the session. */
+  resolveRecordRef(sessionId: string | null | undefined, id: string, expectedHash?: string): InvestigationIndexEntry {
+    const entry = this.findRecordRef(sessionId, id, expectedHash);
+    if (!entry) throw new InvestigationError('INVESTIGATION_NOT_FOUND', id);
+    return entry;
+  }
+
+  private findRecordVersion(
+    sessionId: string,
+    recordId: string,
+    expectedHash?: string,
+  ): InvestigationIndexEntry | undefined {
+    const versions = this.readIndex(sessionId).artifacts.filter((entry) => entry.recordKey === recordId);
+    const pinned = expectedHash && versions.findLast((entry) => hashesEqual(entry.contentHash, expectedHash));
+    if (pinned) return pinned;
+    const current = new Map<string, InvestigationIndexEntry>();
+    for (const kind of RECORD_ID_KINDS) {
+      const entry = this.findRecord(sessionId, kind, recordId)?.entry;
+      if (entry) current.set(entry.artifactId, entry);
+    }
+    if (current.size > 1)
+      throw new InvestigationError(
+        'INVESTIGATION_REF_UNRESOLVED',
+        `${recordId} names records of several kinds; cite one by artifactId: ${[...current.keys()].join(', ')}`,
+      );
+    return current.values().next().value;
+  }
+
   private readReconciledRecord(sessionId: string, artifactId: string, expectedHash?: string): InvestigationReadResult {
-    const entry = this.findIndexEntry(sessionId, artifactId);
+    const entry =
+      this.findIndexEntry(sessionId, artifactId) ?? this.findRecordVersion(sessionId, artifactId, expectedHash);
     if (!entry) {
       throw new InvestigationError('INVESTIGATION_NOT_FOUND', artifactId);
     }
