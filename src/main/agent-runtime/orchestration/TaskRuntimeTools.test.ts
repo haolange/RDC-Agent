@@ -51,13 +51,13 @@ async function historicalDirect(registry: TaskRegistry, rootBudgetId: string, ca
 }
 
 describe('direct Task runtime root selection', () => {
-  it('resumes the cancelled goal through a fresh owning turn while charging the existing root', async () => {
+  it('resumes the cancelled goal through a fresh owning turn charged to that turn root, leaving the old root as it was', async () => {
     const registry = new TaskRegistry(state.store);
     const task = await registry.createTask('Continue stopped work');
     await runtimeUpdate(policy(5), 'first-turn').execute('first', { taskId: task.id, status: 'in_progress' });
     await registry.cancelTask(task.id);
     const [old] = await registry.listExecutions(task.id);
-    const root = await registry.getRootBudget(old!.rootBudgetId!);
+    const oldRoot = await registry.getRootBudget(old!.rootBudgetId!);
     const live = policy(1);
     await runtimeUpdate(live, 'later-turn').execute('resume', {
       taskId: task.id,
@@ -66,17 +66,14 @@ describe('direct Task runtime root selection', () => {
     });
     const executions = await registry.listExecutions(task.id);
     expect(executions[0]).toEqual(old);
-    expect(executions[1]).toMatchObject({
-      generation: 2,
-      rootBudgetId: old!.rootBudgetId,
-      budget: { toolCalls: 6, maxToolCalls: 100 },
-    });
-    expect(live.toolCalls).toBe(6);
-    expect(live.wallStartedAt + live.maxWallTimeMs).toBeLessThanOrEqual(root!.deadlineAt);
+    expect(executions[1]).toMatchObject({ generation: 2, budget: { toolCalls: 1, maxToolCalls: 100 } });
+    expect(executions[1]!.rootBudgetId).not.toBe(old!.rootBudgetId);
+    expect(live.toolCalls).toBe(1);
+    expect(await registry.getRootBudget(old!.rootBudgetId!)).toEqual(oldRoot);
     expect(await registry.listTasks()).toHaveLength(1);
   });
 
-  it('continues a blocked Task in a later user turn without resetting the root consumption, start or deadline', async () => {
+  it('continues a blocked Task in a later user turn under that turn root, with its own start and deadline', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-11-11T08:00:00Z') });
     try {
       const registry = new TaskRegistry(state.store);
@@ -89,43 +86,39 @@ describe('direct Task runtime root selection', () => {
         status: 'blocked',
         result: { disposition: 'blocked', summary: 'Anchor not established.', outputs: {} },
       });
-      const root = await registry.getRootBudget(initial!.rootBudgetId!);
+      const firstRoot = await registry.getRootBudget(initial!.rootBudgetId!);
 
       vi.setSystemTime(Date.parse('2026-11-11T08:05:00Z'));
       const later = policy(2);
-      expect(later.wallStartedAt).toBeGreaterThan(first.wallStartedAt);
       await runtimeUpdate(later, 'continue-turn').execute('continue', { taskId: task.id, status: 'in_progress' });
       const continued = (await registry.listExecutions(task.id)).at(-1)!;
-      expect(continued).toMatchObject({
-        generation: 2,
-        rootBudgetId: initial!.rootBudgetId,
-        budget: { toolCalls: 9, deadlineAt: root!.deadlineAt },
+      expect(continued.generation).toBe(2);
+      expect(continued.rootBudgetId).not.toBe(initial!.rootBudgetId);
+      expect(continued.budget.toolCalls).toBe(2);
+      expect(later.toolCalls).toBe(2);
+      expect(later.wallStartedAt).toBeGreaterThan(first.wallStartedAt);
+      await expect(registry.getRootBudget(continued.rootBudgetId!)).resolves.toMatchObject({
+        toolCalls: 2,
+        startedAt: later.wallStartedAt,
       });
-      expect(later.toolCalls).toBe(9);
-      expect(later.wallStartedAt).toBe(first.wallStartedAt);
-      expect(later.wallStartedAt + later.maxWallTimeMs).toBe(root!.deadlineAt);
-      await expect(registry.getRootBudget(initial!.rootBudgetId!)).resolves.toMatchObject({
-        toolCalls: 9,
-        startedAt: root!.startedAt,
-        deadlineAt: root!.deadlineAt,
-      });
+      await expect(registry.getRootBudget(initial!.rootBudgetId!)).resolves.toEqual(firstRoot);
 
       await registry.settleExecution(continued.id, {
         expectedGeneration: continued.generation,
         status: 'blocked',
         result: { disposition: 'blocked', summary: 'Still not anchored.', outputs: {} },
       });
-      vi.setSystemTime(root!.deadlineAt + 60_000);
+      vi.setSystemTime(later.wallStartedAt + later.maxWallTimeMs + 60_000);
       await expect(
         runtimeUpdate(policy(0), 'after-deadline').execute('late', { taskId: task.id, status: 'in_progress' }),
-      ).rejects.toThrow('Root Task budget is exhausted.');
-      expect(await registry.listExecutions(task.id)).toHaveLength(2);
+      ).resolves.toBeDefined();
+      expect(await registry.listExecutions(task.id)).toHaveLength(3);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('keeps the original root when explicitly resuming a cancelled delegated Task as direct work', async () => {
+  it('charges a cancelled delegated Task resumed as direct work to this turn root, not its delegating root', async () => {
     const registry = new TaskRegistry(state.store, { onCancelExecution: async () => undefined });
     const inherited = policy(7, 16);
     await bindTaskRootBudget(registry, 'owner', inherited, 'delegated-root');
@@ -150,12 +143,12 @@ describe('direct Task runtime root selection', () => {
     expect(current).toMatchObject({
       generation: 2,
       mode: 'direct',
-      rootBudgetId: 'delegated-root',
-      budget: { toolCalls: 8, maxToolCalls: 16 },
+      budget: { toolCalls: 1, maxToolCalls: 100 },
     });
-    expect(live.toolCalls).toBe(8);
-    expect(live.maxToolCalls).toBe(16);
-    expect(live.wallStartedAt + live.maxWallTimeMs).toBeLessThanOrEqual(root!.deadlineAt);
+    expect(current.rootBudgetId).not.toBe('delegated-root');
+    expect(live.toolCalls).toBe(1);
+    expect(live.maxToolCalls).toBe(100);
+    expect(await registry.getRootBudget('delegated-root')).toEqual(root);
     expect(await registry.getExecution(old.id)).toEqual(old);
   });
   it('wires task_get to the actual active ledger after starting the owned Task', async () => {
@@ -231,7 +224,7 @@ describe('direct Task runtime root selection', () => {
     expect(await registry.getRootBudget('unrelated-root')).toEqual(before);
   });
 
-  it('restores only the retried Tasks own budget despite a more recent unrelated direct execution', async () => {
+  it('charges a retry to this turn root, whatever older roots exist', async () => {
     const registry = new TaskRegistry(state.store);
     const retried = await historicalDirect(registry, 'retry-root', 3, 10);
     const original = await registry.getRootBudget('retry-root');
@@ -241,29 +234,28 @@ describe('direct Task runtime root selection', () => {
     await runtimeUpdate(live).execute('retry', { taskId: retried.id, status: 'in_progress' });
     const executions = await registry.listExecutions(retried.id);
     expect(executions).toHaveLength(2);
-    expect(executions.at(-1)).toMatchObject({
-      rootBudgetId: 'retry-root',
-      generation: 2,
-      budget: { toolCalls: 4, maxToolCalls: 10 },
-    });
-    expect(live.toolCalls).toBe(4);
-    expect(live.maxToolCalls).toBe(10);
-    expect(live.wallStartedAt + live.maxWallTimeMs).toBeLessThanOrEqual(original!.deadlineAt);
+    expect(executions.at(-1)).toMatchObject({ generation: 2, budget: { toolCalls: 1, maxToolCalls: 100 } });
+    expect(executions.at(-1)!.rootBudgetId).not.toBe('retry-root');
+    expect(live.toolCalls).toBe(1);
+    expect(live.maxToolCalls).toBe(100);
+    expect(await registry.getRootBudget('retry-root')).toEqual(original);
     expect(await registry.getRootBudget('other-root')).toEqual(unrelated);
   });
 
-  it('still refuses retrying an old root inside a live ledger already bound to another root', async () => {
+  it('charges two old Tasks from different roots, continued in one turn, to that turn root', async () => {
     const registry = new TaskRegistry(state.store);
-    const old = await historicalDirect(registry, 'old-root');
-    const oldBudget = await registry.getRootBudget('old-root');
+    const first = await historicalDirect(registry, 'old-root');
+    const second = await historicalDirect(registry, 'older-root');
+    const firstBudget = await registry.getRootBudget('old-root');
+    const secondBudget = await registry.getRootBudget('older-root');
     const live = policy(5);
     await bindTaskRootBudget(registry, 'owner', live, 'current-root');
-    const currentBudget = await registry.getRootBudget('current-root');
-    await expect(runtimeUpdate(live).execute('denied', { taskId: old.id, status: 'in_progress' })).rejects.toThrow(
-      'TASK_ROOT_BUDGET_REBIND_DENIED',
-    );
-    expect(await registry.listExecutions(old.id)).toHaveLength(1);
-    expect(await registry.getRootBudget('old-root')).toEqual(oldBudget);
-    expect(await registry.getRootBudget('current-root')).toEqual(currentBudget);
+    const update = runtimeUpdate(live);
+    await update.execute('first', { taskId: first.id, status: 'in_progress' });
+    await update.execute('second', { taskId: second.id, status: 'in_progress' });
+    const roots = [first, second].map(async (task) => (await registry.listExecutions(task.id)).at(-1)!.rootBudgetId);
+    expect(await Promise.all(roots)).toEqual(['current-root', 'current-root']);
+    expect(await registry.getRootBudget('old-root')).toEqual(firstBudget);
+    expect(await registry.getRootBudget('older-root')).toEqual(secondBudget);
   });
 });

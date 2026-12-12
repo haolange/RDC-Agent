@@ -690,7 +690,9 @@ describe('SubagentRunner', () => {
     expect(allowed.details).toMatchObject({ profile: 'general', status: 'complete' });
     await expect(
       tool.execute('tc-denied', testCapsule({ task: 'do work', profile: 'ask' }) as unknown as Record<string, unknown>),
-    ).rejects.toThrow(/SUBAGENT_DELEGATE_DENIED/);
+    ).rejects.toThrow(
+      /SUBAGENT_DELEGATE_DENIED.*ask is not an Agent this turn may delegate to\. It may delegate to: debugger, general\./,
+    );
   });
 
   it.each([{ model: 'openai:gpt-5.6-sol' }, { reasoningLevel: 'low' }])(

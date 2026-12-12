@@ -1114,6 +1114,13 @@ describe('TaskRegistry', () => {
       dispatch: 'wait',
       rootBudgetId: unrelated.id,
     });
-    expect(retry.rootBudgetId).toBe(root.id);
+    expect(retry.rootBudgetId).toBe(unrelated.id);
+    const childTask = await registry.createTask('Delegated child');
+    const child = await registry.startExecution(childTask.id, {
+      mode: 'subagent',
+      dispatch: 'wait',
+      parentExecutionId: second.id,
+    });
+    expect(child.rootBudgetId).toBe(root.id);
   });
 });

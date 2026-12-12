@@ -772,7 +772,7 @@ Task 可通过通用 `executionRequirements` 声明必要的执行方式、必�
 
 - 通用 harness 的逻辑 Task、执行实例与 root budget 统一持久化在 TaskStore。
 - Task 的创建回合归属由 runtime 写入可选的 `creationTurnRef`；Stop 在 producer join 后，只取消由被停回合创建且尚未启动的 Task。
-- 直接执行与同步/后台子执行共享根预算；Capsule 只收窄 child-local 账本，重试恢复原执行已消费的量和原 root 关联。
+- 直接执行与同步/后台子执行共享根预算；Capsule 只收窄 child-local 账本；重试与续办记入发起它的回合的 root，各执行代分别计消费。
 - 预算预留的持久化先于工具效果，父回复结束不重置账本。并发首次绑定同一 root 只合并一次；已绑定 root A 的同一 live ledger 请求 root B 时显式拒绝，保持原账本与观察者归属。
 
 同一父回合的 `maxAggregateWallMs` 只累计有子执行实际活跃的墙钟时间：父级独立取证的间隔暂停该窗口，并行子执行重叠时只计一次。首次委派前不消耗此上限；达到上限后不再创建子执行。此局部窗口不替代持久 root budget、Capsule 单次时限或取消/join 规则。

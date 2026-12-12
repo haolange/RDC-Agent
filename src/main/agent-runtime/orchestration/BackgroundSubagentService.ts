@@ -176,11 +176,7 @@ export class BackgroundSubagentService {
     const durableParent = input.parentExecutionId
       ? (executionsBeforeStart.find((candidate) => candidate.id === input.parentExecutionId) ?? null)
       : null;
-    const previousTaskExecution = [...executionsBeforeStart]
-      .reverse()
-      .find((candidate) => candidate.taskId === input.taskId && candidate.rootBudgetId);
-    const existingRootBudgetId =
-      durableParent?.rootBudgetId ?? previousTaskExecution?.rootBudgetId ?? input.rootBudgetId;
+    const existingRootBudgetId = durableParent?.rootBudgetId ?? input.rootBudgetId;
     const rootPolicyBudget = input.policyBudget ? policyBudgetChain(input.policyBudget).at(-1)! : undefined;
     const rootBudgetId = rootPolicyBudget
       ? await bindTaskRootBudget(registry, input.sessionId, rootPolicyBudget, existingRootBudgetId)

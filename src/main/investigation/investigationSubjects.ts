@@ -18,6 +18,8 @@ export interface InvestigationSubject {
 export interface UnresolvedSubject {
   recordId: string;
   problem: string;
+  /** A record that is not a subject but can be read as an input: its current content URI. */
+  grantUri?: string;
 }
 
 export interface SubjectRecordLookup {
@@ -43,7 +45,7 @@ export function resolveInvestigationSubject(
   if (matches.length)
     return {
       recordId,
-      problem: `is carried by a current ${matches.map((match) => match.kind).join(' and a current ')}; name a record whose ID is unique`,
+      problem: `is carried by a current ${matches.map((match) => `${match.kind} (${match.entry.contentUri})`).join(' and a current ')}; put the URI of the one you mean in inputArtifactRefs`,
     };
   const artifact = lookup.indexEntry(sessionId, recordId);
   if (!artifact) return { recordId, problem: 'names no current Claim, Evidence or Experiment' };
@@ -51,6 +53,7 @@ export function resolveInvestigationSubject(
     return {
       recordId,
       problem: `is the artifact of a ${artifact.kind} record, which is not a subject; grant ${artifact.contentUri} in inputArtifactRefs instead`,
+      grantUri: artifact.contentUri,
     };
   const entry = lookup.currentRecordVersion(sessionId, artifact.kind, artifact.recordKey);
   return entry

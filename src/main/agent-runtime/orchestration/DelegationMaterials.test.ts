@@ -67,7 +67,7 @@ import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
 import { TaskRegistry } from '../tasks/TaskRegistry';
 import { createSessionTaskStore } from '../tasks/sessionTaskStore';
 import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
-import { admitDelegationSubjects } from './DelegationMaterials';
+import { admitDelegationSubjects, delegationAdmissionNotes } from './DelegationMaterials';
 import { parseDelegationCapsule } from './delegationCapsule';
 import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
 
@@ -228,8 +228,8 @@ describe('delegation by subject', () => {
     expect(sendProfileMessage).not.toHaveBeenCalled();
   });
 
-  it("grants a subject named by its record's artifact ID, and names the kind of an artifact that is no subject", async () => {
-    const { receipts, baseline, service } = seedCausalClaim();
+  it("grants a subject named by its record's artifact ID", async () => {
+    const { receipts, service } = seedCausalClaim();
     const claimArtifactId = service.currentRecordVersion(SESSION_ID, 'claim', 'claim-causal')!.artifactId;
     let childInput = '';
     const runner = wireSubagentRunner({
@@ -243,12 +243,71 @@ describe('delegation by subject', () => {
     const tool = runner.createSubagentTools('general', SESSION_ID)[0]!;
     await tool.execute('review-by-artifact', reviewRequest({ subjectIds: [claimArtifactId] }));
     expect(childInput).toContain(receipts.restored.uri);
+  });
 
-    const refusal = tool.execute('review-world', reviewRequest({ subjectIds: [baseline.manifest.artifactId] }));
+  it('grants the artifact of a record that is no subject as an input and tells the parent', async () => {
+    const { service, baseline } = seedCausalClaim();
+    const claimSet = writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-a', 'claim-set-1')] });
+    const capsule = await admitDelegationSubjects({
+      ownerSessionId: SESSION_ID,
+      capsule: parseDelegationCapsule(reviewRequest({ subjectIds: [claimSet.manifest.artifactId] })),
+      targetProfile: 'verifier',
+      projectRootPath: null,
+    });
+    expect(capsule.inputArtifactRefs).toContain(claimSet.contentUri);
+    expect(delegationAdmissionNotes(capsule)).toEqual([
+      expect.stringContaining(`${claimSet.manifest.artifactId} → ${claimSet.contentUri}`),
+    ]);
+    const world = await admitDelegationSubjects({
+      ownerSessionId: SESSION_ID,
+      capsule: parseDelegationCapsule(reviewRequest({ subjectIds: [baseline.manifest.artifactId] })),
+      targetProfile: 'verifier',
+      projectRootPath: null,
+    });
+    expect(world.inputArtifactRefs).toContain(baseline.contentUri);
+  });
+
+  it('grants the result of a Task subject that has no evidence deliverable', async () => {
+    const { service } = seedCausalClaim();
+    const claimSet = writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-a', 'claim-set-2')] });
+    const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
+    const task = await registry.createTask('Collect claims');
+    const execution = await registry.startExecution(task.id, { mode: 'direct' });
+    await registry.settleExecution(execution.id, {
+      status: 'completed',
+      expectedGeneration: 1,
+      result: {
+        disposition: 'completed',
+        summary: 'Collected.',
+        outputs: {},
+        resultRef: claimSet.contentUri,
+        resultHash: claimSet.contentHash.replace(/^sha256:/, ''),
+      },
+    });
+    const capsule = await admitDelegationSubjects({
+      ownerSessionId: SESSION_ID,
+      capsule: parseDelegationCapsule(reviewRequest({ subjectIds: [task.id] })),
+      targetProfile: 'verifier',
+      projectRootPath: null,
+    });
+    expect(capsule.inputArtifactRefs).toContain(claimSet.contentUri);
+    expect(delegationAdmissionNotes(capsule)).toEqual([expect.stringContaining(`${task.id} → ${claimSet.contentUri}`)]);
+  });
+
+  it('refuses an ID carried by two current records, listing the content URI of each', async () => {
+    const { resolver, service } = seedCausalClaim();
+    const note = seedNote(resolver);
+    const claim = writeDraft(service, 'claim', hypothesisClaim('ws-a', 'shared-id'));
+    const evidence = writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'shared-id'));
+    const refusal = admitDelegationSubjects({
+      ownerSessionId: SESSION_ID,
+      capsule: parseDelegationCapsule(reviewRequest({ subjectIds: ['shared-id'] })),
+      targetProfile: 'verifier',
+      projectRootPath: null,
+    });
     await expect(refusal).rejects.toMatchObject({ code: 'DELEGATION_SUBJECT_UNRESOLVED' });
-    await expect(refusal).rejects.toThrow(
-      `${baseline.manifest.artifactId} is the artifact of a world_state record, which is not a subject; grant ${baseline.contentUri} in inputArtifactRefs instead`,
-    );
+    await expect(refusal).rejects.toThrow(claim.contentUri);
+    await expect(refusal).rejects.toThrow(evidence.contentUri);
   });
 
   it('refuses a review Task whose source Task has not settled, before any execution exists', async () => {

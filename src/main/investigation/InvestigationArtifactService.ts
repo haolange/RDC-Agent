@@ -15,6 +15,7 @@ import {
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
 import { SessionArtifactResolver, sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import { missingImageReceipts } from '../sessions/artifacts/ToolReceiptImages';
 import { formatInvestigationContentHash } from './investigationHash';
 import { readCompleteInvestigationArtifact } from './investigationArtifactRead';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
@@ -139,6 +140,26 @@ export class InvestigationArtifactService {
     return this.withSessionLock(sessionId, () => this.writeRecordLocked(sessionId, input));
   }
 
+  /**
+   * Evidence that cites a tool image without the tool result that produced it also cites that result, which the
+   * owner's receipts name; an image no receipt lists is left for the record checks to refuse.
+   */
+  private withImageReceipts(sessionId: string, evidence: EvidenceRecord): EvidenceRecord {
+    const receipts = missingImageReceipts(
+      this.resolver,
+      sessionId,
+      evidence.artifactRefs.map((ref) => ref.uri),
+    );
+    if (!receipts.length) return evidence;
+    return {
+      ...evidence,
+      artifactRefs: [
+        ...evidence.artifactRefs,
+        ...receipts.map((receipt) => ({ uri: receipt.uri, expectedHash: receipt.hash })),
+      ],
+    };
+  }
+
   private writeRecordLocked(sessionId: string, input: InvestigationWriteInput): InvestigationWriteResult {
     rejectOpaqueWriteInput(input);
     const kindEntry = requireInvestigationKind(input.kind);
@@ -151,6 +172,7 @@ export class InvestigationArtifactService {
         error instanceof Error ? error.message : String(error),
       );
     }
+    if (kindEntry.kind === 'evidence') parsed = this.withImageReceipts(sessionId, parsed as EvidenceRecord);
     const lookup = this.createRawLookup(sessionId);
     const mission = requireCanonicalWriteMission(kindEntry.kind, input.mission, parsed);
     this.recordChecks.assertRecordInvariants(sessionId, kindEntry.kind, parsed, lookup, mission);

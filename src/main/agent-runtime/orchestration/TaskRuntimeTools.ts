@@ -65,12 +65,13 @@ export function createTaskRuntimeTools(input: {
       const turn = input.turnHandle ?? input.activeTurns.getActiveTurn(resolvedSessionId);
       return turn?.turnId ? `turn:${turn.turnId}:generation:${turn.generation}` : undefined;
     },
-    startOptions: async (taskId) => {
+    startOptions: async () => {
       const turn = input.turnHandle ?? input.activeTurns.getActiveTurn(resolvedSessionId);
-      const scopedExecutions = await registry.listExecutions(taskId);
+      // Work in a delegated scope belongs to the delegating execution's root; any other run, a continuation of an older
+      // Task included, is charged to this turn's root.
       const priorRootBudgetId = delegatedScope?.executionId
         ? (await registry.getExecution(delegatedScope.executionId))?.rootBudgetId
-        : scopedExecutions.at(-1)?.rootBudgetId;
+        : undefined;
       const rootBudgetId =
         turn?.policyBudget && ownerSessionId
           ? await bindTaskRootBudget(registry, ownerSessionId, turn.policyBudget, priorRootBudgetId)

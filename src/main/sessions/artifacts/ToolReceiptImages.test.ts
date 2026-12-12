@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { artifactizeToolResult } from '../../agent-runtime/tools/ToolResultArtifactizer';
 import { SessionArtifactResolver } from './SessionArtifactResolver';
 import { resetSessionArtifactQuotaLedger } from './SessionArtifactQuota';
-import { assertImageRefsReceipted, toolReceiptImageRefs } from './ToolReceiptImages';
+import { assertImageRefsReceipted, missingImageReceipts, toolReceiptImageRefs } from './ToolReceiptImages';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -47,4 +47,14 @@ it("lists a region read's cropped view and its source, and refuses either image 
   expect(() => assertImageRefsReceipted(resolver, 'one', [receipt, ...images])).not.toThrow();
   expect(() => assertImageRefsReceipted(resolver, 'one', [images[1]!])).toThrow(/Cite the read's Evidence ref/u);
   expect(toolReceiptImageRefs(resolver, 'one', images[0]!)).toEqual([]);
+});
+
+it('names the receipt that lists an image cited alone, and nothing for a cited receipt or an unlisted image', () => {
+  const { resolver, receipt, images } = regionRead();
+  expect(missingImageReceipts(resolver, 'one', [images[0]!, images[1]!])).toEqual([
+    { uri: receipt, hash: resolver.read('one', receipt, { limit: 1 }).hash },
+  ]);
+  expect(missingImageReceipts(resolver, 'one', [receipt, images[0]!])).toEqual([]);
+  const unlisted = `session://tool-outputs/image-${'0'.repeat(64)}.png`;
+  expect(missingImageReceipts(resolver, 'one', [unlisted])).toEqual([]);
 });

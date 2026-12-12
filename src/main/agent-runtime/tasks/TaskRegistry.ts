@@ -274,7 +274,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       const previous = await this.store.listExecutions(taskId);
       const generation = Math.max(0, ...previous.map((x) => x.generation)) + 1;
       const parent = options.parentExecutionId ? await this.requireExecution(options.parentExecutionId) : undefined;
-      const rootBudgetId = parent?.rootBudgetId ?? previous.at(-1)?.rootBudgetId ?? options.rootBudgetId;
+      const rootBudgetId = parent?.rootBudgetId ?? options.rootBudgetId ?? previous.at(-1)?.rootBudgetId;
       if (rootBudgetId) {
         const rootBudget = await this.store.loadRootBudget(rootBudgetId);
         if (!rootBudget) throw new Error('Root Task budget does not exist.');

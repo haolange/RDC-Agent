@@ -12,7 +12,7 @@ import {
   getDelegatedTaskScope,
 } from '../tasks';
 import { parseDelegationCapsule } from './delegationCapsule';
-import { admitDelegationSubjects } from './DelegationMaterials';
+import { admitDelegationSubjects, delegationAdmissionNotes } from './DelegationMaterials';
 import { projectSubagentResult } from './SubagentResultEnvelope';
 import { bindTaskRootBudget } from './TaskRootBudget';
 import {
@@ -51,12 +51,15 @@ const WRITTEN_BEFORE_STOP_LIMIT = 64;
 function subagentResultText(
   envelope: TaskCompletionResult,
   result: { status: string; notGranted?: string[]; childOutputs?: string[] },
+  capsule: DelegationCapsule,
 ): string {
+  const admitted = delegationAdmissionNotes(capsule);
   const notGranted = result.notGranted ?? [];
   const written = result.status === 'complete' ? [] : (result.childOutputs ?? []);
   const latest = written.slice(-WRITTEN_BEFORE_STOP_LIMIT);
   return JSON.stringify({
     ...projectSubagentResult(envelope),
+    ...(admitted.length ? { admitted } : {}),
     ...(notGranted.length ? { notGranted } : {}),
     ...(latest.length ? { writtenBeforeStop: latest } : {}),
     ...(written.length > latest.length ? { writtenBeforeStopEarlier: written.length - latest.length } : {}),
@@ -89,6 +92,13 @@ async function settleWaitedExecution(
 /** A delegation failed when the child did not complete, or completed work the Task could not take as completed. */
 const delegationFailed = (result: { status: string }, produced: TaskCompletionResult, settled: TaskCompletionResult) =>
   result.status !== 'complete' || settled.disposition !== produced.disposition;
+
+/** A refused delegation target, with the Agents this turn can delegate to instead. */
+const delegateDeniedText = (target: string, parent: string, delegates: readonly string[]) =>
+  `${target} is not an Agent this turn may delegate to. It may delegate to: ${[parent, ...delegates.filter((id) => id !== parent)].join(', ')}. Work that needs another Agent goes to one of these, or into the plan for the phase that has that Agent.`;
+
+const backgroundStartedText = (executionId: string, capsule: DelegationCapsule) =>
+  [`Background subagent started: ${executionId}`, ...delegationAdmissionNotes(capsule)].join('\n');
 
 /** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
 function delegationErrorCode(
@@ -185,7 +195,7 @@ export function createSubagentTools(
           ? targetProfile === parentAgentId
           : targetProfile === parentAgentId || delegates.includes(targetProfile);
       if (!authorized) {
-        throw new AppError('SUBAGENT_DELEGATE_DENIED', `${targetProfile} is not in the frozen profileDelegates set.`);
+        throw new AppError('SUBAGENT_DELEGATE_DENIED', delegateDeniedText(targetProfile, parentAgentId, delegates));
       }
       const parentAccessCeiling = turn?.runtimePlan?.accessCeiling;
       if (!parentAccessCeiling) {
@@ -229,7 +239,7 @@ export function createSubagentTools(
           parentOnEvent: turn.eventSink?.onEvent,
         });
         return {
-          content: [{ type: 'text', text: `Background subagent started: ${execution.id}` }],
+          content: [{ type: 'text', text: backgroundStartedText(execution.id, capsule) }],
           details: {
             subagentId: execution.id,
             profile: targetProfile,
@@ -255,10 +265,8 @@ export function createSubagentTools(
         const parentExecution = effectiveParentExecutionId
           ? await registry.getExecution(effectiveParentExecutionId)
           : null;
-        const previousExecution = (await registry.listExecutions(taskId)).at(-1);
         const rootBudgetId =
-          parentExecution?.rootBudgetId ??
-          (await bindTaskRootBudget(registry, ownerSessionId, turn.policyBudget, previousExecution?.rootBudgetId));
+          parentExecution?.rootBudgetId ?? (await bindTaskRootBudget(registry, ownerSessionId, turn.policyBudget));
         const startedAt = Date.now();
         execution = await registry.startExecution(taskId, {
           mode: 'subagent',
@@ -346,7 +354,7 @@ export function createSubagentTools(
         sourceSignal.removeEventListener('abort', forwardAbort);
       }
       return {
-        content: [{ type: 'text', text: subagentResultText(envelope, result) }],
+        content: [{ type: 'text', text: subagentResultText(envelope, result, capsule) }],
         isError: delegationFailed(result, produced, envelope),
         details: {
           subagentId: result.subagentId,

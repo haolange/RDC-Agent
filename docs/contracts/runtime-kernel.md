@@ -608,9 +608,9 @@ task_update(in_progress)只启动调用者自己的direct execution；Task托管
 
 委派方报告子执行完成、但 Task 因开放的 Challenge、未完成的子 Task 等原因不能记为完成时，主进程按 partial 结算该执行，原因写入 `summary` 与 `missingRequirements`，产出保留（`src/main/agent-runtime/orchestration/TaskSubagentExecution.ts`）。
 
-Stop 后的 cancelled execution 保持不可变。用户在后续回合明确要求继续同一目标时，owning 非委派回合可通过 `task_update(status=in_progress, resumeCancelled=true)` 创建原 Task 的下一 generation；未显式声明、同一冻结回合身份、仍有未 join producer、completed Task 和委派 scope 均拒绝恢复。依赖与原 root 仍经同一启动门禁，root 预算累计消费；不修改旧 execution/result、不新建同义 Task，也不自动恢复已取消的子任务树。
+Stop 后的 cancelled execution 保持不可变。用户在后续回合明确要求继续同一目标时，owning 非委派回合可通过 `task_update(status=in_progress, resumeCancelled=true)` 创建原 Task 的下一 generation；未显式声明、同一冻结回合身份、仍有未 join producer、completed Task 和委派 scope 均拒绝恢复。依赖仍经同一启动门禁，消费记入本回合的 root；不修改旧 execution/result、不新建同义 Task，也不自动恢复已取消的子任务树。
 
-续跑的 root 归属从该 Task 的前次执行恢复，不因前次为 direct 或 subagent 而丢失；不能从同 session 的其他任务推断或重建新根。父回合改为自己执行同一目标时，当前 live policy 与持久执行必须绑定同一原 root，并继续合并新增消费；委派的 child-local 账本与 root 的上限仍分别保留。
+续跑、重试与恢复的执行记入发起它的回合的 root：委派 scope 内的工作随父执行的 root，其余一律记入本回合的 root，不沿用该 Task 前次执行的 root。同一回合续办来自不同旧 root 的多个 Task 因此都记入同一个 root；旧 root 保留它已有的消费。委派的 child-local 账本与 root 的上限仍分别保留。
 
 TaskStore 不迁移、不转换：正常运行只有当前格式，其他格式写下的 `task-state.json` 或缺少它的非空任务目录明确拒绝并保留原件。runtimeInstanceId 变化使未结束执行转 interrupted；持久化恢复不自动启动模型、工具或重置预算。显式重试/恢复创建新执行，并继承限制与已消费预算。
 
@@ -668,7 +668,7 @@ Task 启动时必须有未过期的 deadline；运行中的执行到期后仍须
 
 新顶层回合的 subagent-tree 上限来自同一冻结 policy：depth、children、aggregate tools 和 aggregate wall 分别取 `maxChildDepth`、`maxSubagents`、`maxToolCalls`、`maxWallTimeMs`。不得在已有有效 policy 之外另套未投影的默认五分钟墙钟；较短的 policy 同样必须收窄准入。显式传入的子树账本保持其原上限、活跃计时与消费，不在续跑时重建；Capsule 的局部 deadline、父 policy deadline 和持久 TaskRootBudget 仍各自独立执行。
 
-同一 root 的首次并发绑定串行提交，旧持久消费与新上下文独立消费只合并一次；后续绑定同一 live ledger 不重复计费。root 的计数不下降、cap 不增加、deadline 不延后。已经绑定 root A 的 live ledger 再请求不同 root B 时显式拒绝 TASK_ROOT_BUDGET_REBIND_DENIED，保留 A/B 与观察者归属，须由独立执行上下文处理，不能静默换绑。已有执行的重试继续使用原 rootBudgetId，不允许借新父轮次脱离旧预算。
+同一 root 的首次并发绑定串行提交，旧持久消费与新上下文独立消费只合并一次；后续绑定同一 live ledger 不重复计费。root 的计数不下降、cap 不增加、deadline 不延后。已经绑定 root A 的 live ledger 再请求不同 root B 时显式拒绝 TASK_ROOT_BUDGET_REBIND_DENIED，保留 A/B 与观察者归属，须由独立执行上下文处理，不能静默换绑。重试按上文记入发起它的回合的 root，live ledger 不会因此被要求换绑。
 
 direct Task 启动按目标 taskId 查找本 Task 的既有执行；重试只恢复该 Task 的原预算根，新 Task 使用当前执行上下文的根。不得取整个会话最近一次无关 direct 执行来绑定预算。受委派执行仍由实际 parentExecutionId 继承根，逻辑 parentTaskId 或依赖关系不替代执行归属。
 

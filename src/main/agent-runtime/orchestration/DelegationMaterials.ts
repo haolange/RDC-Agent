@@ -35,7 +35,13 @@ async function resolveSubject(
     (output) => output.recordIds,
   );
   if (!recordIds.length)
-    return [{ recordId: subjectId, problem: 'is a Task whose result names no record in an evidence deliverable' }];
+    return [
+      {
+        recordId: subjectId,
+        problem: 'is a Task whose result names no record in an evidence deliverable and has no settled result',
+        ...(execution?.result?.resultRef ? { grantUri: execution.result.resultRef } : {}),
+      },
+    ];
   return recordIds.map((recordId) =>
     resolveInvestigationSubject(investigationArtifactService, ownerSessionId, recordId),
   );
@@ -122,13 +128,23 @@ export async function admitDelegationSubjects(input: {
     ownerSessionId && store && input.taskId
       ? await independentSourceRefs(ownerSessionId, store, input.taskId)
       : { results: [], challenges: [] };
-  const subjectRefs = await admitSubjectRecords({ ...input, store });
+  const notes: string[] = [];
+  const subjectRefs = await admitSubjectRecords({ ...input, store, notes });
   if (!sources.results.length && !sources.challenges.length && !subjectRefs.length) return capsule;
-  return freezeDelegationCapsule({
+  const admitted = freezeDelegationCapsule({
     ...capsule,
     inputArtifactRefs: [...new Set([...capsule.inputArtifactRefs, ...sources.results, ...subjectRefs])],
     challengeRefs: [...new Set([...capsule.challengeRefs, ...sources.challenges])],
   });
+  if (notes.length) ADMISSION_NOTES.set(admitted, notes);
+  return admitted;
+}
+
+const ADMISSION_NOTES = new WeakMap<DelegationCapsule, string[]>();
+
+/** What admission did with the subjects of this admitted capsule that the parent did not ask for literally. */
+export function delegationAdmissionNotes(capsule: DelegationCapsule): string[] {
+  return ADMISSION_NOTES.get(capsule) ?? [];
 }
 
 async function admitSubjectRecords(input: {
@@ -137,6 +153,7 @@ async function admitSubjectRecords(input: {
   capsule: DelegationCapsule;
   targetProfile: string;
   projectRootPath: string | null;
+  notes: string[];
 }): Promise<string[]> {
   const { capsule, ownerSessionId, store } = input;
   if (!capsule.subjectIds?.length) return [];
@@ -146,7 +163,10 @@ async function admitSubjectRecords(input: {
   const resolved = (
     await Promise.all(capsule.subjectIds.map((id) => resolveSubject(ownerSessionId, registry, id)))
   ).flat();
-  const unresolved = resolved.filter(isUnresolvedSubject);
+  // A record that is not a subject (a Claim set, an evidence pack, a report) or a Task without evidence deliverables is
+  // granted as an input: the closure brings what it holds, and the parent is told.
+  const asInputs = resolved.filter(isUnresolvedSubject).filter((item) => item.grantUri);
+  const unresolved = resolved.filter(isUnresolvedSubject).filter((item) => !item.grantUri);
   if (unresolved.length)
     throw new AppError(
       'DELEGATION_SUBJECT_UNRESOLVED',
@@ -167,5 +187,9 @@ async function admitSubjectRecords(input: {
         `no review was started; its materials are missing: ${missing.join(' | ')}. Produce the missing material or narrow the subjects, then delegate again.`,
       );
   }
-  return subjects.map((subject) => subject.entry.contentUri);
+  if (asInputs.length)
+    input.notes.push(
+      `Granted as inputs, not review subjects: ${asInputs.map((item) => `${item.recordId} → ${item.grantUri}`).join(', ')}.`,
+    );
+  return [...subjects.map((subject) => subject.entry.contentUri), ...asInputs.map((item) => item.grantUri!)];
 }

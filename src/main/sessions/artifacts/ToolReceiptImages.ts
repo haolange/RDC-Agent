@@ -68,27 +68,61 @@ export function assertImageRefsReceipted(
     );
 }
 
-const listedImagesByOwner = new Map<string, { receipts: string; images: ReadonlyMap<string, string> }>();
+const listedImagesByOwner = new Map<
+  string,
+  { receipts: string; images: ReadonlyMap<string, string>; listedBy: ReadonlyMap<string, string> }
+>();
 
 /**
- * Every tool image some tool-result receipt of this owner lists, with its hash. Receipts are immutable once written, so
- * the scan is kept until the owner's set of receipts changes; one unreadable receipt contributes nothing.
+ * Every tool image some tool-result receipt of this owner lists, with its hash and the receipt that lists it. Receipts
+ * are immutable once written, so the scan is kept until the owner's set of receipts changes; one unreadable receipt
+ * contributes nothing.
  */
-export function sessionReceiptImages(resolver: SessionArtifactResolver, owner: string): ReadonlyMap<string, string> {
+function scanReceiptImages(resolver: SessionArtifactResolver, owner: string) {
   const receipts = resolver
     .list(owner, 'tool-outputs')
     .filter((uri) => TOOL_RECEIPT_URI.test(uri) && !RDC_RECEIPT_URI.test(uri));
   const key = receipts.join('\n');
   const cached = listedImagesByOwner.get(owner);
-  if (cached?.receipts === key) return cached.images;
+  if (cached?.receipts === key) return cached;
   const images = new Map<string, string>();
+  const listedBy = new Map<string, string>();
   for (const uri of receipts) {
     try {
-      for (const image of toolReceiptImageRefs(resolver, owner, uri)) images.set(image.uri, image.hash);
+      for (const image of toolReceiptImageRefs(resolver, owner, uri)) {
+        images.set(image.uri, image.hash);
+        if (!listedBy.has(image.uri)) listedBy.set(image.uri, uri);
+      }
     } catch {
       // A receipt that cannot be read lists nothing; the image it may have listed stays unreceipted.
     }
   }
-  listedImagesByOwner.set(owner, { receipts: key, images });
-  return images;
+  const scanned = { receipts: key, images, listedBy };
+  listedImagesByOwner.set(owner, scanned);
+  return scanned;
+}
+
+/** Every tool image some tool-result receipt of this owner lists, with its hash. */
+export function sessionReceiptImages(resolver: SessionArtifactResolver, owner: string): ReadonlyMap<string, string> {
+  return scanReceiptImages(resolver, owner).images;
+}
+
+/**
+ * For each tool image the refs cite without the receipt that produced it, that receipt and its hash, found among the
+ * owner's receipts. The caller adds them to the citation, as the receipt check would otherwise ask the model to do; an
+ * image no receipt lists is left for that check to name.
+ */
+export function missingImageReceipts(
+  resolver: SessionArtifactResolver,
+  owner: string,
+  refs: readonly string[],
+): Array<{ uri: string; hash: string }> {
+  const images = refs.filter((uri) => TOOL_IMAGE_URI.test(uri));
+  if (!images.length) return [];
+  const listed = new Set(refs.flatMap((uri) => toolReceiptImageRefs(resolver, owner, uri).map((image) => image.uri)));
+  const { listedBy } = scanReceiptImages(resolver, owner);
+  const receipts = new Set(
+    images.flatMap((uri) => (listed.has(uri) || !listedBy.has(uri) ? [] : [listedBy.get(uri)!])),
+  );
+  return [...receipts].map((uri) => ({ uri, hash: resolver.read(owner, uri, { limit: 1 }).hash }));
 }

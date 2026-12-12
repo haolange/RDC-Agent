@@ -11,7 +11,11 @@ import { bindUsageTurn } from '../context/usageLineage';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { reviewEvidenceClosure, type ReviewEvidenceClosure } from '../../investigation/reviewEvidenceClosure';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
-import { assertImageRefsReceipted, toolReceiptImageRefs } from '../../sessions/artifacts/ToolReceiptImages';
+import {
+  assertImageRefsReceipted,
+  missingImageReceipts,
+  toolReceiptImageRefs,
+} from '../../sessions/artifacts/ToolReceiptImages';
 import {
   delegatedArtifactOwner,
   delegatedArtifactReferences,
@@ -85,17 +89,24 @@ export interface SystemPromptSource {
  * A delegated reader sees only what it is granted. The grant adds what the granted records depend on and the images a
  * granted tool receipt lists, within the parent's own grant and the closure limit; the note states what was added or
  * left out, and `notGranted` returns the same to the parent. An experiment's material set is granted whole or the
- * delegation is refused by name. A tool image cited without the receipt that produced it is refused before anything is
- * granted.
+ * delegation is refused by name. A tool image cited without the receipt that produced it brings that receipt; only an
+ * image no receipt lists is refused, before anything is granted.
  */
 function grantedRefsWithClosure(
   parentSessionId: string,
-  explicitRefs: string[],
+  requestedRefs: string[],
 ): { refs: string[]; note: string; notGranted: string[] } {
   const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
-  assertImageRefsReceipted(sessionArtifactResolver, owner, explicitRefs);
   const parentGrant = delegatedArtifactReferences(parentSessionId);
   const parentRefs = parentGrant ? new Set(parentGrant.map((ref) => ref.uri)) : null;
+  const receipts = missingImageReceipts(sessionArtifactResolver, owner, requestedRefs)
+    .map((receipt) => receipt.uri)
+    .filter((uri) => !parentRefs || parentRefs.has(uri));
+  const explicitRefs = [...requestedRefs, ...receipts];
+  assertImageRefsReceipted(sessionArtifactResolver, owner, explicitRefs);
+  const receiptNote = receipts.length
+    ? `Runtime added the tool result(s) that produced the cited image(s): ${receipts.join(', ')}.\n`
+    : '';
   let closure: ReviewEvidenceClosure;
   try {
     closure = reviewEvidenceClosure(
@@ -107,7 +118,7 @@ function grantedRefsWithClosure(
     );
   } catch (error) {
     const reason = `Runtime evidence closure unavailable: ${error instanceof Error ? error.message : String(error)}. Only the explicitly granted references are readable.`;
-    return { refs: explicitRefs, note: `${reason}\n`, notGranted: [reason] };
+    return { refs: explicitRefs, note: `${receiptNote}${reason}\n`, notGranted: [reason] };
   }
   if (closure.missing.length)
     throw new AppError(
@@ -116,13 +127,13 @@ function grantedRefsWithClosure(
     );
   const added = closure.refs.length - explicitRefs.length;
   const notGranted = closure.omitted.map((item) => `${item.uri} (${item.reason})`);
-  const note =
+  const closureNote =
     added || notGranted.length
       ? `Runtime evidence closure: ${added} dependent record or raw artifact reference(s) were added to the grant.` +
         (notGranted.length ? ` Not granted: ${notGranted.join(', ')}.` : '') +
         '\n'
       : '';
-  return { refs: closure.refs, note, notGranted };
+  return { refs: closure.refs, note: receiptNote + closureNote, notGranted };
 }
 
 /** What a child was granted, and once released, the outputs it wrote while it ran. */
