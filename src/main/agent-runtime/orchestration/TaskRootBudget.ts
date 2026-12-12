@@ -12,8 +12,22 @@ const bindings = new WeakMap<PolicyBudgetState, RootBindingState>();
 const bindingQueues = new WeakMap<PolicyBudgetState, Promise<void>>();
 
 /** Stable for every child ledger derived from one root policy budget. */
+const issuedRootIds = new Set<string>();
+const rootIdByLedger = new WeakMap<PolicyBudgetState, string>();
+
+/**
+ * The durable root a turn's ledger charges, named by when the turn started. Two turns that start in the same
+ * millisecond get distinct roots, since a continued Task is charged to its own turn's root.
+ */
 export function taskRootBudgetId(policyBudget: PolicyBudgetState): string {
-  return `policy:${policyBudget.wallStartedAt}`;
+  const known = rootIdByLedger.get(policyBudget);
+  if (known) return known;
+  const base = `policy:${policyBudget.wallStartedAt}`;
+  let id = base;
+  for (let n = 2; issuedRootIds.has(id); n += 1) id = `${base}-${n}`;
+  issuedRootIds.add(id);
+  rootIdByLedger.set(policyBudget, id);
+  return id;
 }
 
 /** Observation never implicitly binds a fresh ledger or changes durable accounting. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryTaskStore, TaskRegistry } from '../tasks';
 import { deriveChildPolicyBudget } from './DelegationBudget';
-import { bindTaskRootBudget } from './TaskRootBudget';
-import { createPolicyBudgetState } from './TurnCoordinator';
+import { bindTaskRootBudget, taskRootBudgetId } from './TaskRootBudget';
+import { createPolicyBudgetState, type PolicyBudgetState } from './TurnCoordinator';
 
 describe('Task root budget binding', () => {
   it('persists the actual root ledger without narrowing it to a child Capsule', async () => {
@@ -68,4 +68,11 @@ describe('Task root budget binding', () => {
     await expect(bindTaskRootBudget(registry, 'owner', live, 'root-b')).rejects.toThrow(/new turn.*existing root/);
     expect((await registry.getRootBudget('root-a'))?.toolCalls).toBe(0);
   });
+});
+
+it('names a distinct root for each turn ledger, even when two turns start in the same millisecond', () => {
+  const first = { wallStartedAt: 1_000 } as PolicyBudgetState;
+  const second = { wallStartedAt: 1_000 } as PolicyBudgetState;
+  expect(taskRootBudgetId(first)).not.toBe(taskRootBudgetId(second));
+  expect(taskRootBudgetId(first)).toBe(taskRootBudgetId(first));
 });
