@@ -26,7 +26,7 @@
 
 操作前自动审核的宿主超时、路由不可用或响应非法表示审核未完成：当前动作仍不执行，但不能投影成用户拒绝、科学实验失败或原生调用失败。沿现有审批事件保留宿主 `errorCode` 与 `reviewMethod`；模型理由文本不产生异常类别。取消优先保持取消语义，不自动重试或继承其它动作的批准。
 
-收尾复核未完成（`CLOSING_REVIEW_*`）同样不是退回：声明不生效，工具结果写明复核没能完成，从不算作通过。与操作前自动审核不同，它按以下规则重试：超时、无效或不完整的回复与暂时性 Provider 故障（限流、过载、网络、5xx、空流）由宿主在同一周期内自动重试，最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（不超过 `MAX_RETRY_AFTER_MS`），回合剩余时长不够下一次等待时提前结束，取消立即停止且不计次。一个周期用尽时允许 General 再申报一次；再次用尽，或遇到路由不可用、上下文超限、材料读不到这类重试无法改变的失败，本回合以该错误结束，调查成果保留，批准的计划保持开启。
+收尾复核未完成（`CLOSING_REVIEW_*`）同样不是退回：声明不生效，工具结果写明复核没能完成，从不算作通过。与操作前自动审核不同，它按以下规则重试：超时、无效或不完整的回复与暂时性 Provider 故障（限流、过载、网络、5xx、空流）由宿主在同一周期内自动重试，最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（不超过 `MAX_RETRY_AFTER_MS`），回合剩余时长不够下一次等待时提前结束，取消立即停止且不计次。一个周期用尽时宿主在同一次 `turn_complete` 内再跑一个周期；再次用尽，或遇到路由不可用、材料读不到这类重试无法改变的失败，本回合以该错误结束，调查成果保留，批准的计划保持开启。材料超出复核上下文（`CLOSING_REVIEW_CONTEXT_LIMIT`）是模型能改变的：首次告知声明太长、更短的声明可能通过，再次超限才结束本回合。
 
 ## 错误契约
 
@@ -84,9 +84,9 @@
 | `PROVIDER_STREAM_*` 协议违规 | Integrity | 不重试；`CONVERSATION_PROVIDER_STREAM_PROTOCOL_VIOLATION`；不得误报账号/额度 |
 | Agent 连续三轮相同工具结果 | Integrity | `AGENT_NO_PROGRESS` → `CONVERSATION_AGENT_LOOP_STALLED`；不得误报 Provider failure |
 | Agent 达到 maxTurns 仍要求 continuation | Integrity | `AGENT_MAX_TURNS_EXCEEDED` → `CONVERSATION_AGENT_TURN_LIMIT_EXCEEDED`；不得静默完成 |
-| 本回合 direct Task 未结算即声明完成 | Integrity | `turn_complete` 拒绝并指明待结算 Task；获批调查的普通提前终答将可处理的缺口反馈到同一逻辑执行，真实限制、取消或无进展仍按对应原因终止，不误报 Provider failure |
+| 本回合 direct Task 未结算即声明完成 | Integrity | `completed` 时 `turn_complete` 拒绝并指明待结算 Task；`partial` / `blocked` 时程序按所申报的处置与摘要结算它们；获批调查的普通提前终答将可处理的缺口反馈到同一逻辑执行，真实限制、取消或无进展仍按对应原因终止，不误报 Provider failure |
 | Investigation 声明完成时缺 Checkpoint 或没有符合领域合同的 ready report | Integrity | `turn_complete` 返回 `MISSION_COMPLETION_DENIED` 而不记录 completed；报告状态、所需实验和相关 open Challenge 在声明前检查，存储或意外错误直接上报；部分或受阻可按原合同声明，最终答复仍复核实际引用的制品 |
-| 获批调查的收尾复核没能给出裁决（超时、无效回复、Provider 暂时故障；或路由不可用、上下文超限、材料读不到） | Availability | 声明不生效且不算通过；前一类自动重试，一个周期最多 3 次，用尽后允许再申报一次；后一类或第二次用尽时结束本回合，诊断 `CONVERSATION_CLOSING_REVIEW_FAILED`，成果保留、计划开启 |
+| 获批调查的收尾复核没能给出裁决（超时、无效回复、Provider 暂时故障；或路由不可用、上下文超限、材料读不到） | Availability | 声明不生效且不算通过；前一类自动重试，一个周期最多 3 次，用尽后同一次 `turn_complete` 内再跑一个周期；上下文超限先告知缩短声明；后一类或再次用尽时结束本回合，诊断 `CONVERSATION_CLOSING_REVIEW_FAILED`，成果保留、计划开启 |
 | RDC delegated lease 退出未确认 | Security + Integrity | 隔离 parent lease（`revokeDelegatedLease` 缺停止证明即 quarantine，原因沿用子 lease 的故障或记为 `RDC_RECOVERY_CHILD_EXIT_UNCONFIRMED`）；不得回退 parent 或并发第二 owner |
 | RDC 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerRdcFault`：隔离 owning lease，原因必填（操作、原生参数的 `rdcDigest`、观察到的码，取消为 `RDC_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；`shell.rdc` 与 `rdc_probe` 的只读观察共用 `rdcFailureQuarantines` 的例外：纯读的 canonical 错误、只有位置类效果且主进程重读确认现场与入口一致（`position-verified`）等；`daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable` 是基础设施失败，不适用例外。`preview_status` 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误 |
 | 获批 capture 切换／恢复的身份或退出无法核实 | Security + Integrity | 停止现场操作并隔离；保留签名 baseline 和未恢复状态，不能将 context clear 当成 daemon 已退出，也不将新现场补入旧实验 |

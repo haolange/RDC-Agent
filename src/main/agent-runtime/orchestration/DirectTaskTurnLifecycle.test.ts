@@ -18,7 +18,7 @@ import {
   settleUnfinishedDirectTasks,
 } from './DirectTaskTurnLifecycle';
 
-it('settles an unfinished execution as blocked after accepted user-directed delivery', async () => {
+it('settles an unfinished execution with the declared disposition after accepted user-directed delivery', async () => {
   const scope = subagentScopeId('sess_parent', 'partial-delivery');
   const registry = new TaskRegistry(taskStoreForExecutionScope(scope));
   try {
@@ -40,8 +40,49 @@ it('settles an unfinished execution as blocked after accepted user-directed deli
       },
     );
     expect(await registry.getExecution(execution.id)).toMatchObject({
+      status: 'partial',
+      result: { disposition: 'partial', summary: 'The user requested delivery of the work as it stands.' },
+    });
+  } finally {
+    releaseScopeTaskStore(scope);
+  }
+});
+
+it('settles open Tasks with the summary of a blocked declaration and refuses any other ending', async () => {
+  const scope = subagentScopeId('sess_parent', 'declared-blocked');
+  const registry = new TaskRegistry(taskStoreForExecutionScope(scope));
+  try {
+    const task = await registry.createTask('Waits on a device');
+    const execution = await registry.startExecution(task.id, {
+      mode: 'direct',
+      frozenPlanRef: 'turn:declared:generation:1',
+    });
+    const owner = { sessionId: scope, turnId: 'declared', generation: 1 };
+    await expect(requireDirectTaskSettlement(owner, { disposition: 'completed', evidenceRefs: [] })).rejects.toThrow(
+      'must be settled',
+    );
+    expect(await registry.getExecution(execution.id)).toMatchObject({ status: 'blocked' });
+    const second = await registry.createTask('Also open');
+    const open = await registry.startExecution(second.id, {
+      mode: 'direct',
+      frozenPlanRef: 'turn:declared:generation:1',
+    });
+    await requireDirectTaskSettlement(owner, {
+      disposition: 'blocked',
+      evidenceRefs: [],
+      result: {
+        summary: 'The device is gone.',
+        outputs: {},
+        counterevidence: [],
+        unresolved: [],
+        scope: 'fixture',
+        sideEffects: [],
+        recoveryState: [],
+      },
+    });
+    expect(await registry.getExecution(open.id)).toMatchObject({
       status: 'blocked',
-      result: { disposition: 'blocked', summary: 'The user requested delivery of the work as it stands.' },
+      result: { disposition: 'blocked', summary: 'The device is gone.' },
     });
   } finally {
     releaseScopeTaskStore(scope);

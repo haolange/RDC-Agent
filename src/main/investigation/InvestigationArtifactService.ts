@@ -58,12 +58,14 @@ import { InvestigationReadRepair } from './investigationReadRepair';
 import { InvestigationRecordChecks } from './investigationRecordChecks';
 import { readableRecord } from './reportResolution';
 import {
+  artifactIdFromContentUri,
   collectRecordKeys,
   collectSupersedeChain,
   contentUriFor,
   directoryHasJson,
   emptyIndex,
   graphEntries,
+  headVersion,
   INDEX_URI,
   manifestUriFor,
   recordKeyOf,
@@ -330,20 +332,27 @@ export class InvestigationArtifactService {
   }
 
   /**
-   * The index entry an id names. An artifactId names itself. A record id (worldStateId, evidenceId, claimId,
-   * experimentId, challengeId, checkpointId) names the version `expectedHash` pins, else its current version, so an
-   * Agent can cite a record by the id it reads in a task.
+   * The index entry a reference names. An artifactId, or the content URI of a record, names that version. A record id
+   * (worldStateId, evidenceId, claimId, experimentId, challengeId, checkpointId) names the version `expectedHash`
+   * pins, else its current version, so an Agent can cite a record by the id it reads in a task.
    */
   findRecordRef(
     sessionId: string | null | undefined,
-    id: string,
+    ref: string,
     expectedHash?: string,
   ): InvestigationIndexEntry | null {
     this.assertSession(sessionId);
-    return this.withSessionLock(
-      sessionId,
-      () => this.findIndexEntry(sessionId, id) ?? this.findRecordVersion(sessionId, id, expectedHash) ?? null,
-    );
+    return this.withSessionLock(sessionId, () => this.resolveRef(sessionId, ref, expectedHash) ?? null);
+  }
+
+  /** The newest version of the record `entry` is a version of. */
+  currentVersion(sessionId: string, entry: InvestigationIndexEntry): InvestigationIndexEntry {
+    return this.withSessionLock(sessionId, () => headVersion(this.readIndex(sessionId).artifacts, entry));
+  }
+
+  private resolveRef(sessionId: string, ref: string, expectedHash?: string): InvestigationIndexEntry | undefined {
+    const id = artifactIdFromContentUri(ref) ?? ref;
+    return this.findIndexEntry(sessionId, id) ?? this.findRecordVersion(sessionId, id, expectedHash);
   }
 
   /** Every version of one record, oldest first, in any status. */
@@ -382,8 +391,7 @@ export class InvestigationArtifactService {
   }
 
   private readReconciledRecord(sessionId: string, artifactId: string, expectedHash?: string): InvestigationReadResult {
-    const entry =
-      this.findIndexEntry(sessionId, artifactId) ?? this.findRecordVersion(sessionId, artifactId, expectedHash);
+    const entry = this.resolveRef(sessionId, artifactId, expectedHash);
     if (!entry) {
       throw new InvestigationError('INVESTIGATION_NOT_FOUND', artifactId);
     }
@@ -634,7 +642,7 @@ export class InvestigationArtifactService {
   /** The exact current artifact that supplies a semantic ID, including a member of a ClaimSet or EvidencePack. */
   currentRecordVersion(
     sessionId: string,
-    kind: 'claim' | 'evidence' | 'experiment' | 'challenge',
+    kind: 'claim' | 'evidence' | 'experiment' | 'challenge' | 'world_state' | 'checkpoint',
     recordKey: string,
   ): InvestigationIndexEntry | null {
     return this.withSessionLock(sessionId, () => {
@@ -805,7 +813,8 @@ export class InvestigationArtifactService {
             : '';
         throw new InvestigationError(
           'INVESTIGATION_DUPLICATE_ID',
-          `record id ${clash.id} already exists; version updates must use supersedes${claimSetHint}`,
+          `record id ${clash.id} already exists in ${entry.kind} ${entry.artifactId} (status ${entry.status}); write the revision with supersedes ${entry.artifactId}${claimSetHint}`,
+          { details: { recordId: clash.id, kind: entry.kind, artifactId: entry.artifactId, status: entry.status } },
         );
       }
     }

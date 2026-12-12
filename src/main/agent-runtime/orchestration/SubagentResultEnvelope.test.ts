@@ -3,7 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
-import { persistSubagentResult, normalizeSubagentResult, projectSubagentResult } from './SubagentResultEnvelope';
+import { grantDelegatedArtifactAccess, grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import {
+  observedDeclaration,
+  persistSubagentResult,
+  normalizeSubagentResult,
+  projectSubagentResult,
+} from './SubagentResultEnvelope';
+import type { TaskRecord } from '../tasks';
+import type { TurnCompletionDeclaration } from './TurnCoordinator';
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
@@ -140,4 +148,34 @@ it('returns a refused experiment grant by its own code and names what is missing
     error: 'DELEGATION_MATERIALS_MISSING',
     summary: text,
   });
+});
+
+it("records the investigation records a Task's child wrote so a later execution may revise them", () => {
+  const release = grantDelegatedArtifactAccess('writer-child', 'writer-parent', [], ['claim'], {
+    read: () => ({ hash: 'a'.repeat(64) }) as never,
+  });
+  try {
+    grantDelegatedOutput('writer-child', 'session://investigation/records/invart-1.json', 'b'.repeat(64));
+    grantDelegatedOutput('writer-child', 'session://tool-outputs/call-1.json', 'c'.repeat(64));
+    const declaration: TurnCompletionDeclaration = {
+      disposition: 'completed',
+      evidenceRefs: [],
+      result: {
+        summary: 'Wrote the claim.',
+        outputs: {},
+        counterevidence: [],
+        unresolved: [],
+        scope: 'claim',
+        sideEffects: [],
+        recoveryState: [],
+      },
+    };
+    const observed = observedDeclaration(declaration, { id: 'task-1' } as TaskRecord, 'writer-child');
+    expect(observed?.writtenArtifacts).toEqual([
+      { uri: 'session://investigation/records/invart-1.json', hash: 'b'.repeat(64) },
+    ]);
+    expect(normalizeSubagentResult('done', 'complete', observed).writtenArtifacts).toEqual(observed?.writtenArtifacts);
+  } finally {
+    release();
+  }
 });

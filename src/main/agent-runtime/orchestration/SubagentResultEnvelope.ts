@@ -1,5 +1,5 @@
 import { AppError } from '@shared/errors/appError';
-import { delegatedContentReads } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { delegatedContentReads, delegatedOutputRefs } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import {
   formatSessionArtifactUri,
   type SessionArtifactErrorCode,
@@ -20,13 +20,24 @@ export interface DelegationSourceFailure {
   code: SessionArtifactErrorCode;
   message: string;
 }
-export function reviewedDeclaration(
+/**
+ * What the host observed of a finished child, outside its own answer: the records an independent execution read, and,
+ * for a Task execution, the investigation records it wrote, which a later execution of that Task may revise.
+ */
+export function observedDeclaration(
   declaration: TurnCompletionDeclaration | null | undefined,
   task: TaskRecord | null,
   childSessionId: string,
 ): TurnCompletionDeclaration | null {
-  if (!declaration || !task?.executionRequirements?.independentOfTaskIds.length) return declaration ?? null;
-  return { ...declaration, reviewedArtifacts: delegatedContentReads(childSessionId) };
+  if (!declaration || !task) return declaration ?? null;
+  const written = delegatedOutputRefs(childSessionId, formatSessionArtifactUri('investigation', 'records/'));
+  return {
+    ...declaration,
+    ...(task.executionRequirements?.independentOfTaskIds.length
+      ? { reviewedArtifacts: delegatedContentReads(childSessionId) }
+      : {}),
+    ...(written.length ? { writtenArtifacts: written } : {}),
+  };
 }
 export function persistSubagentResult(
   sessionId: string,
@@ -106,6 +117,7 @@ export function normalizeSubagentResult(
       resultHash,
       evidenceRefs: [...declaration.evidenceRefs],
       ...(declaration.reviewedArtifacts ? { reviewedArtifacts: declaration.reviewedArtifacts } : {}),
+      ...(declaration.writtenArtifacts ? { writtenArtifacts: declaration.writtenArtifacts } : {}),
       counterevidence: [...result.counterevidence],
       unresolved: [...result.unresolved],
       scope: result.scope,

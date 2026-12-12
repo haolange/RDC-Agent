@@ -62,7 +62,7 @@ export interface ClosingReviewGate {
     toolCallId: string,
     signal: AbortSignal,
   ): Promise<ClosingReviewDecision>;
-  /** A declaration the review does not judge (budget_paused, cancelled) replaces whatever was pending. */
+  /** A declaration the review does not judge (budget_paused) replaces whatever was pending. */
   noteUnreviewedDeclaration(): void;
   /** What the turn still owes because of the last verdict, for a reply written without a new declaration. */
   pendingObligation(): string | undefined;
@@ -162,15 +162,17 @@ function stallCause(stalled: readonly CompletionGap[]): string {
 const STALL_CAUSE = `The closing review rejected the declaration ${CLOSING_REVIEW_STALL_LIMIT} times in a row with no new record, receipt, Task result or user message in between.`;
 const REJECTION_CAUSE = `The closing review asked for more work ${CLOSING_REVIEW_REJECTION_LIMIT} times in this turn.`;
 
+const CONTEXT_LIMIT_CODE = 'CLOSING_REVIEW_CONTEXT_LIMIT';
+
 function unavailableText(disposition: Disposition, failure: AppError, attempts: number, final: boolean): string {
-  return final
-    ? `Turn completion not accepted: ${disposition}. The closing review could not finish (${failure.code}, ${attempts} attempt(s)); this is not a rejection. The turn stops now; the approved plan stays open and the work is kept.`
-    : `Turn completion not accepted: ${disposition}. The closing review did not finish (${failure.code}, ${attempts} attempts); this is not a rejection and the declaration is not in effect. Call turn_complete once more to retry the review; if it fails again, the turn stops with the approved plan open.`;
+  if (final)
+    return `Turn completion not accepted: ${disposition}. The closing review could not finish (${failure.code}, ${attempts} attempt(s)); this is not a rejection. The turn stops now; the approved plan stays open and the work is kept.`;
+  return `Turn completion not accepted: ${disposition}. The closing review could not read this declaration: its materials do not fit the review's context (${failure.code}); this is not a rejection and the declaration is not in effect. A shorter declaration may pass: shorten result.summary, the unresolved items and the evidenceRefs, then call turn_complete again. If it fails again, the turn stops with the approved plan open.`;
 }
 
 function pendingText(pending: PendingVerdict): string {
   if ('unavailable' in pending)
-    return `# Closing Review Incomplete\nThe last declaration did not take effect because the closing review could not finish (${pending.unavailable.code}). Call turn_complete once more to retry it before the final reply.`;
+    return `# Closing Review Incomplete\nThe last declaration did not take effect because its materials did not fit the closing review's context (${pending.unavailable.code}). Call turn_complete again with a shorter declaration (a shorter result.summary, fewer unresolved items and evidenceRefs) before the final reply.`;
   const { verdict, disposition } = pending;
   return `# Closing Review Pending\nThe closing review did not accept the ${disposition} declaration: ${verdict.basis}\nNext action: ${verdict.action?.instruction ?? ''}${decidesLine(verdict)}${referencesLine(verdict)}\nDo it in this turn, then call turn_complete again before the final reply.`;
 }
@@ -450,16 +452,24 @@ export function createClosingReviewGate(input: {
       if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.');
       const cached = cache.get(key);
       if (cached) return apply(declaration, key, cached, true, progress);
-      let verdict: ClosingReviewVerdict;
-      try {
-        verdict = await reviewOnce({ ...input, sources, readAgreement, previous }, declaration, index, signal);
-      } catch (error) {
-        if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.', { cause: error });
-        if (!(error instanceof ClosingReviewCycleError))
-          return unavailable(declaration, materialsFailure(error), 0, toolCallId, true);
-        const final = !error.exhausted || failedCycles >= 1;
-        if (error.exhausted) failedCycles += 1;
-        return unavailable(declaration, error.failure, error.attempts, toolCallId, final);
+      let verdict: ClosingReviewVerdict | undefined;
+      // A review cycle that spent its retries without a verdict is run once more here, not handed back to the model.
+      for (let cycle = 0; !verdict; cycle += 1) {
+        try {
+          verdict = await reviewOnce({ ...input, sources, readAgreement, previous }, declaration, index, signal);
+        } catch (error) {
+          if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.', { cause: error });
+          const cycleError = error instanceof ClosingReviewCycleError ? error : null;
+          const failure = cycleError?.failure ?? materialsFailure(error);
+          if (failure.code === CONTEXT_LIMIT_CODE) {
+            // Only the model can change this: a shorter declaration, once; a second time the turn stops.
+            const final = failedCycles >= 1;
+            failedCycles += 1;
+            return unavailable(declaration, failure, cycleError?.attempts ?? 0, toolCallId, final);
+          }
+          if (cycleError?.exhausted && cycle === 0) continue;
+          return unavailable(declaration, failure, cycleError?.attempts ?? 0, toolCallId, true);
+        }
       }
       if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.');
       input.assertExecutionCurrent();

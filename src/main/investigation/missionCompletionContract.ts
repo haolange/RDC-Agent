@@ -94,7 +94,7 @@ export function enforceMissionTurnCompletion(input: MissionCompletionInput): Com
   if (!mission) return;
   if (!input.disposition) return;
   if (deliversPartialReport(input)) return asCompletionDenial(() => partialReportRef(input, mission));
-  if (input.disposition === 'blocked' || input.disposition === 'cancelled') return;
+  if (input.disposition === 'blocked') return;
   if (input.disposition === 'budget_paused') {
     assertBudgetPauseAllowed(input);
     return;

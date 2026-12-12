@@ -35,11 +35,24 @@ export async function assertTaskExecutionStart(
       : (options.requiredSkillIds ?? []);
   if (requirement.requiredSkillIds.some((id) => !skills.includes(id)))
     denied('Required methods are missing from the requested execution.');
-  for (const id of requirement.independentOfTaskIds) {
-    if (id === task.id || !(await store.loadTask(id)))
-      denied('Independent source Task must exist and differ from this Task.');
-  }
+  await assertIndependentSourceTasks(task.id, requirement.independentOfTaskIds, store);
   if (options.preparation) await assertTaskExecutionPreparation(task, options.mode, options.preparation, store);
+}
+
+/** Each source of an independent review is an existing Task other than the reviewing one; the refusal names the id. */
+export async function assertIndependentSourceTasks(
+  taskId: string,
+  sourceIds: readonly string[],
+  store: TaskStore,
+): Promise<void> {
+  for (const id of sourceIds) {
+    if (id === taskId)
+      denied(`Independent source Task ${id} is the reviewing Task itself; name the Task being reviewed.`);
+    if (!(await store.loadTask(id)))
+      denied(
+        `Independent source Task ${id} does not exist; name the id task_create returned for the Task being reviewed.`,
+      );
+  }
 }
 
 /**

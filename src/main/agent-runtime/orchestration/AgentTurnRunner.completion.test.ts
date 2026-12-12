@@ -16,7 +16,8 @@ vi.mock('../../settings/settings-core/SettingsService', () => ({
 vi.mock('../../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi.fn() } }));
 vi.mock('../context/DebuggerLlmService', () => ({ debuggerLlmService: { recordAgentTurnUsage: vi.fn() } }));
 vi.mock('../../sessions/run/handoffSkills', () => ({ assertApprovedExecutionCurrent: vi.fn() }));
-vi.mock('./DirectTaskTurnLifecycle', () => ({
+vi.mock('./DirectTaskTurnLifecycle', async (importOriginal) => ({
+  declaredTaskSettlement: (await importOriginal<typeof import('./DirectTaskTurnLifecycle')>()).declaredTaskSettlement,
   listUnfinishedDirectTasks: vi.fn(async () => []),
   listActiveDelegations: vi.fn(async () => []),
   settleUnfinishedDirectTasks: vi.fn(async () => 0),

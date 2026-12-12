@@ -179,8 +179,9 @@ interface TaskUpdateParams {
   owner?: string;
   addBlockedBy?: string[];
   addBlocks?: string[];
+  removeBlockedBy?: string[];
   metadata?: Record<string, unknown>;
-  executionRequirements?: TaskExecutionRequirements;
+  executionRequirements?: Partial<TaskExecutionRequirements>;
   estimatedToolCalls?: number;
   result?: {
     disposition: 'completed' | 'partial' | 'blocked' | 'cancelled';
@@ -197,6 +198,68 @@ interface TaskUpdateDetails {
   unblocked: string[];
 }
 
+const TASK_UPDATE_DESCRIPTION =
+  "Update an existing Task. Unfinished prerequisites keep a Task pending; blocked records a real obstacle or failed execution result (a Task that never started may be blocked with statusReason alone), while partial settles an execution that delivered partial output with remaining gaps; blocked is never used for ordinary dependency waiting. status=in_progress starts a new direct execution; call it once per execution, never as a progress note or before dispatching Task-owned delegated work. After the user explicitly requests continuation in a later turn, resumeCancelled=true can continue the same cancelled goal after all producers joined; history and consumed budgets remain. A completed Task may run again: status=in_progress starts its next direct execution, and subagent with its taskId the next delegated one; a completed review Task runs again when the delegation brings material it has not covered. Prior executions and results remain; each execution counts its own consumption. The delegated runner claims its own execution in both wait and background modes. Do the Task work before status=completed, partial, or blocked settles its direct execution. Send result in the same call as status=completed, partial, or blocked (status may be omitted: it is taken from result.disposition; repeating the current status changes nothing); a settled execution cannot be rewritten. To continue useful work, start a new execution of the same Task. For independent review, result.resultRef must identify the actual result being reviewed, not merely a supporting receipt; a record id or an older version of that result resolves to its current version when it names one, and the runtime binds its current hash. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. executionRequirements may carry only the fields to change; they merge into the Task's current requirements. removeBlockedBy drops prerequisite edges, for example one that was cancelled. Omit status for description or metadata edits.";
+
+const TASK_UPDATE_PARAMETERS: AgentTool['parameters'] = {
+  type: 'object',
+  properties: {
+    taskId: { type: 'string' },
+    status: {
+      type: 'string',
+      enum: ['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled'],
+    },
+    statusReason: { type: 'string' },
+    resumeCancelled: {
+      type: 'boolean',
+      description:
+        'Only with status=in_progress after explicit user continuation in a later owning turn; preserve the cancelled execution and all consumed budgets.',
+    },
+    subject: { type: 'string' },
+    description: { type: 'string' },
+    owner: { type: 'string' },
+    addBlockedBy: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'Existing prerequisite Task IDs, including IDs returned by the same task_create batch. Add dependencies before starting work; omit status in this update.',
+    },
+    removeBlockedBy: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        "Prerequisite Task IDs to drop from blockedBy (the prerequisite's blocks list is updated too), so a Task is not stuck on a cancelled or no-longer-needed one. Omit status in this update.",
+    },
+    addBlocks: { type: 'array', items: { type: 'string' } },
+    metadata: { type: 'object' },
+    executionRequirements: {
+      ...TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
+      required: [],
+      description: `${TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA.description} In task_update only the fields to change are needed; they merge into the Task's current requirements, and the merged result is validated.`,
+    },
+    estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
+    result: {
+      type: 'object',
+      properties: {
+        disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled'] },
+        summary: { type: 'string' },
+        outputs: {
+          type: 'object',
+          description: 'Values are strings; a list of strings is joined with ", ".',
+        },
+        missingRequirements: { type: 'array', items: { type: 'string' } },
+        resultRef: {
+          type: 'string',
+          description:
+            'Exact session:// URI of the actual result under review, not an unrelated supporting receipt. A record id or an older version resolves to its current version when it names one. The runtime reads and binds its current hash.',
+        },
+      },
+      required: ['disposition', 'summary', 'outputs'],
+    },
+  },
+  required: ['taskId'],
+};
+
 /** 构造 `task_update` 工具。 */
 export function createTaskUpdateTool(
   registry: TaskRegistry,
@@ -205,53 +268,8 @@ export function createTaskUpdateTool(
   return {
     name: 'task_update',
     label: 'Update Task',
-    description:
-      'Update an existing Task. Unfinished prerequisites keep a Task pending; blocked records a real obstacle or failed execution result, while partial settles an execution that delivered partial output with remaining gaps; blocked is never used for ordinary dependency waiting. status=in_progress starts a new direct execution; call it once per execution, never as a progress note or before dispatching Task-owned delegated work. After the user explicitly requests continuation in a later turn, resumeCancelled=true can continue the same cancelled goal after all producers joined; history and consumed budgets remain. A completed Task may run again: status=in_progress starts its next direct execution, and subagent with its taskId the next delegated one; a completed review Task runs again when the delegation brings material it has not covered. Prior executions and results remain; each execution counts its own consumption. The delegated runner claims its own execution in both wait and background modes. Do the Task work before status=completed, partial, or blocked settles its direct execution. Send result in the same call as status=completed, partial, or blocked; a settled execution cannot be rewritten. To continue useful work, start a new execution of the same Task. For independent review, result.resultRef must identify the actual result being reviewed, not merely a supporting receipt; the runtime binds its current hash. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. Omit status for description or metadata edits.',
-    parameters: {
-      type: 'object',
-      properties: {
-        taskId: { type: 'string' },
-        status: {
-          type: 'string',
-          enum: ['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled'],
-        },
-        statusReason: { type: 'string' },
-        resumeCancelled: {
-          type: 'boolean',
-          description:
-            'Only with status=in_progress after explicit user continuation in a later owning turn; preserve the cancelled execution and all consumed budgets.',
-        },
-        subject: { type: 'string' },
-        description: { type: 'string' },
-        owner: { type: 'string' },
-        addBlockedBy: {
-          type: 'array',
-          items: { type: 'string' },
-          description:
-            'Existing prerequisite Task IDs, including IDs returned by the same task_create batch. Add dependencies before starting work; omit status in this update.',
-        },
-        addBlocks: { type: 'array', items: { type: 'string' } },
-        metadata: { type: 'object' },
-        executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
-        estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
-        result: {
-          type: 'object',
-          properties: {
-            disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled'] },
-            summary: { type: 'string' },
-            outputs: { type: 'object' },
-            missingRequirements: { type: 'array', items: { type: 'string' } },
-            resultRef: {
-              type: 'string',
-              description:
-                'Exact session:// URI of the actual result under review, not an unrelated supporting receipt. The runtime reads and binds its current hash.',
-            },
-          },
-          required: ['disposition', 'summary', 'outputs'],
-        },
-      },
-      required: ['taskId'],
-    },
+    description: TASK_UPDATE_DESCRIPTION,
+    parameters: TASK_UPDATE_PARAMETERS,
     permissionHint: 'readonly',
     spec: {
       isReadOnly: false,
@@ -264,87 +282,138 @@ export function createTaskUpdateTool(
 
     async execute(_toolCallId, params, signal) {
       throwIfAborted(signal);
-      const taskId = readString(params, 'taskId', true);
-      await assertTaskInScope(registry, taskId, context.scopeRootTaskId, false);
-
-      const status = readEnum(params, 'status', ALLOWED_STATUS);
-      const definition = readDefinitionUpdates(params);
-      if (definition.executionRequirements && status && status !== 'pending')
-        throw new AppError(
-          'TASK_EXECUTION_REQUIREMENTS',
-          'revise requirements separately before starting or settling work.',
-        );
-      if (params.resumeCancelled !== undefined && typeof params.resumeCancelled !== 'boolean')
-        throw new Error('resumeCancelled must be boolean.');
-      const resumeCancelled = params.resumeCancelled === true;
-      if (resumeCancelled && (status !== 'in_progress' || context.scopeRootTaskId)) {
-        throw new Error('Cancelled Task continuation requires status=in_progress in the owning non-delegated turn.');
-      }
-      const statusReason = readString(params, 'statusReason', false);
-      // Both relation operations update the reciprocal record. A delegated
-      // agent must not use either edge to modify a task outside its subtree.
-      for (const linkedTaskId of [...(definition.addBlockedBy ?? []), ...(definition.addBlocks ?? [])]) {
-        await assertTaskInScope(registry, linkedTaskId, context.scopeRootTaskId, false);
-      }
-
-      const result = await withResultHash(registry, readCompletionResult(params.result));
-      if (result && status !== 'completed' && status !== 'partial' && status !== 'blocked') {
-        throw new Error(
-          'Task result must accompany status=completed, partial, or blocked when settling a direct execution. A settled execution cannot be rewritten; start a new execution of the same Task to continue.',
-        );
-      }
-      if (status && hasDefinitionUpdates(definition)) {
-        const task = await registry.getTask(taskId);
-        if (task?.status === 'completed')
-          throw new Error(`Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`);
-        throw new Error('Status transitions cannot be combined with task definition updates.');
-      }
-      let updated: TaskRecord;
-      if (status === 'in_progress') {
-        const startOptions = await context.startOptions?.(taskId);
-        await registry.startExecution(taskId, { mode: 'direct', ...startOptions, resumeCancelled });
-        updated = (await registry.getTask(taskId))!;
-      } else if (status === 'cancelled') {
-        if (context.requestCurrentTurnStop?.(taskId)) {
-          updated = (await registry.getTask(taskId))!;
-        } else {
-          updated = await registry.cancelTask(taskId, statusReason ?? 'Cancelled by task owner.');
-        }
-      } else if (status === 'completed' || status === 'partial' || status === 'blocked') {
-        const task = await registry.getTask(taskId);
-        if (!task?.currentExecutionId) throw new Error('Task must be started before it can be settled.');
-        const execution = await registry.getExecution(task.currentExecutionId);
-        if (!execution) throw new Error('Current task execution is missing.');
-        if (execution.mode !== 'direct')
-          throw new Error('Managed subagent and handoff executions are settled by their execution owner.');
-        const effective = result ?? { disposition: status, summary: statusReason ?? `Task ${status}.`, outputs: {} };
-        await registry.settleExecution(execution.id, {
-          status,
-          result: effective,
-          expectedGeneration: execution.generation,
-        });
-        updated = (await registry.getTask(taskId))!;
-      } else updated = await registry.updateTask(taskId, { status, statusReason, ...definition, result });
-
-      let unblocked: TaskRecord[] = [];
-      if (status === 'completed' || status === 'partial') {
-        unblocked = await registry.getUnblockedTasks(updated.id);
-      }
-
-      const lines: string[] = [`Updated ${updated.id}: ${updated.subject} [${updated.status}]`];
-      if (unblocked.length > 0) {
-        lines.push(`Unblocked: ${unblocked.map((t) => `${t.id} (${t.subject})`).join(', ')}`);
-      }
-
-      return {
-        content: [{ type: 'text', text: lines.join('\n') }],
-        details: {
-          id: updated.id,
-          status: updated.status,
-          unblocked: unblocked.map((t) => t.id),
-        },
-      } satisfies AgentToolResult<TaskUpdateDetails>;
+      return executeTaskUpdate(registry, context, params);
     },
+  };
+}
+
+const SETTLING_STATUSES: readonly TaskStatus[] = ['completed', 'partial', 'blocked'];
+
+/** What a status update does to a Task; each branch is the one place the program already knows the answer. */
+async function applyStatusUpdate(
+  registry: TaskRegistry,
+  context: TaskToolExecutionContext,
+  input: {
+    task: TaskRecord;
+    status: TaskStatus | undefined;
+    statusReason: string | undefined;
+    resumeCancelled: boolean;
+    definition: ReturnType<typeof readDefinitionUpdates>;
+    result: ResultWithHash | undefined;
+    notes: string[];
+  },
+): Promise<TaskRecord> {
+  const { task, status, statusReason, resumeCancelled, definition, result, notes } = input;
+  const taskId = task.id;
+  if (status === 'in_progress') {
+    const startOptions = await context.startOptions?.(taskId);
+    await registry.startExecution(taskId, { mode: 'direct', ...startOptions, resumeCancelled });
+    return (await registry.getTask(taskId))!;
+  }
+  if (status === 'cancelled') {
+    if (context.requestCurrentTurnStop?.(taskId)) return (await registry.getTask(taskId))!;
+    return registry.cancelTask(taskId, statusReason ?? 'Cancelled by task owner.');
+  }
+  if (status === 'blocked' && task.executionIds.length === 0) {
+    // A Task that never started has no execution to settle; its obstacle is its status reason.
+    notes.push('The Task had not started, so it was blocked without an execution.');
+    return registry.updateTask(taskId, { status, statusReason: statusReason ?? result?.summary });
+  }
+  if (status === 'completed' || status === 'partial' || status === 'blocked') {
+    if (!task.currentExecutionId)
+      throw new Error('Task must be started (task_update status=in_progress) before it can be settled.');
+    const execution = await registry.getExecution(task.currentExecutionId);
+    if (!execution) throw new Error('Current task execution is missing.');
+    if (execution.mode !== 'direct')
+      throw new Error('Managed subagent and handoff executions are settled by their execution owner.');
+    const effective = result ?? { disposition: status, summary: statusReason ?? `Task ${status}.`, outputs: {} };
+    await registry.settleExecution(execution.id, {
+      status,
+      result: effective,
+      expectedGeneration: execution.generation,
+    });
+    return (await registry.getTask(taskId))!;
+  }
+  return registry.updateTask(taskId, { status, statusReason, ...definition, result });
+}
+
+async function executeTaskUpdate(
+  registry: TaskRegistry,
+  context: TaskToolExecutionContext,
+  params: TaskUpdateParams,
+): Promise<AgentToolResult<TaskUpdateDetails>> {
+  const taskId = readString(params, 'taskId', true);
+  await assertTaskInScope(registry, taskId, context.scopeRootTaskId, false);
+  const notes: string[] = [];
+  const definition = readDefinitionUpdates(params);
+  const result = await withResultHash(registry, readCompletionResult(params.result, notes), notes);
+  const given = readEnum(params, 'status', ALLOWED_STATUS);
+  const derived = !given && result && SETTLING_STATUSES.includes(result.disposition) ? result.disposition : undefined;
+  if (derived) notes.push(`status was taken from result.disposition: ${derived}.`);
+  const status = given ?? (derived as TaskStatus | undefined);
+  if (definition.executionRequirements && status && status !== 'pending')
+    throw new AppError(
+      'TASK_EXECUTION_REQUIREMENTS',
+      'revise requirements separately before starting or settling work.',
+    );
+  if (params.resumeCancelled !== undefined && typeof params.resumeCancelled !== 'boolean')
+    throw new Error('resumeCancelled must be boolean.');
+  const resumeCancelled = params.resumeCancelled === true;
+  if (resumeCancelled && (status !== 'in_progress' || context.scopeRootTaskId)) {
+    throw new Error('Cancelled Task continuation requires status=in_progress in the owning non-delegated turn.');
+  }
+  const statusReason = readString(params, 'statusReason', false);
+  // Every relation operation updates the reciprocal record. A delegated agent must not use an edge to modify a task
+  // outside its subtree.
+  const linked = [
+    ...(definition.addBlockedBy ?? []),
+    ...(definition.addBlocks ?? []),
+    ...(definition.removeBlockedBy ?? []),
+  ];
+  for (const linkedTaskId of linked) await assertTaskInScope(registry, linkedTaskId, context.scopeRootTaskId, false);
+  if (result && status !== 'completed' && status !== 'partial' && status !== 'blocked') {
+    throw new Error(
+      'Task result must accompany status=completed, partial, or blocked (or give result alone: status is taken from result.disposition, which cannot be cancelled here; use status=cancelled or task_stop) when settling a direct execution. A settled execution cannot be rewritten; start a new execution of the same Task to continue.',
+    );
+  }
+  const task = await registry.getTask(taskId);
+  if (!task) throw new Error(`Task not found: ${taskId}`);
+  const definitionChanged = hasDefinitionUpdates(definition);
+  if (status && definitionChanged) {
+    if (task.status === 'completed')
+      throw new Error(`Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`);
+    throw new Error('Status transitions cannot be combined with task definition updates.');
+  }
+  if (status && !result && !definitionChanged && task.status === status && !params.resumeCancelled) {
+    return textResult(task, [`Task ${task.id} is already ${status}; nothing changed.`], notes, []);
+  }
+  const updated = await applyStatusUpdate(registry, context, {
+    task,
+    status,
+    statusReason,
+    resumeCancelled,
+    definition,
+    result,
+    notes,
+  });
+  const unblocked = status === 'completed' || status === 'partial' ? await registry.getUnblockedTasks(updated.id) : [];
+  return textResult(updated, [`Updated ${updated.id}: ${updated.subject} [${updated.status}]`], notes, unblocked);
+}
+
+function textResult(
+  task: TaskRecord,
+  lines: string[],
+  notes: readonly string[],
+  unblocked: readonly TaskRecord[],
+): AgentToolResult<TaskUpdateDetails> {
+  const text = [
+    ...lines,
+    ...(unblocked.length > 0 ? [`Unblocked: ${unblocked.map((t) => `${t.id} (${t.subject})`).join(', ')}`] : []),
+    ...notes.map((note) => `Note: ${note}`),
+  ];
+  return {
+    content: [{ type: 'text', text: text.join('\n') }],
+    details: { id: task.id, status: task.status, unblocked: unblocked.map((t) => t.id) },
   };
 }
 
@@ -386,7 +455,7 @@ export function createTaskGetTool(
       throwIfAborted(signal);
       const taskId = readString(params, 'taskId', true);
       await assertTaskInScope(registry, taskId, context.scopeRootTaskId, false);
-      const task = await registry.getTask(taskId);
+      const task = await registry.getProjectedTask(taskId);
       if (!task) {
         return {
           content: [{ type: 'text', text: `Task not found: ${taskId}` }],
@@ -528,7 +597,10 @@ async function assertTaskInScope(
   if (!rootTaskId) return;
   const tasks = await registry.listTasks();
   if (!isTaskInScope(taskId, rootTaskId, tasks, allowRoot))
-    throw new AppError('TASK_SCOPE_DENIED', 'delegated agents may access only descendants of their owning Task.');
+    throw new AppError(
+      'TASK_SCOPE_DENIED',
+      `delegated agents may access only descendants of their owning Task ${rootTaskId}; ${taskId} is not one${allowRoot ? '' : ' (nor may they change the owning Task itself)'}. Create the Task with parentTaskId ${rootTaskId} to work under it.`,
+    );
 }
 
 function isTaskInScope(taskId: string, rootTaskId: string, tasks: readonly TaskRecord[], allowRoot: boolean): boolean {
@@ -611,30 +683,41 @@ function readDefinitionUpdates(params: TaskUpdateParams) {
     owner: readString(params, 'owner', false),
     addBlockedBy: readStringArray(params, 'addBlockedBy'),
     addBlocks: readStringArray(params, 'addBlocks'),
+    removeBlockedBy: readStringArray(params, 'removeBlockedBy'),
     metadata:
       params.metadata && typeof params.metadata === 'object' ? (params.metadata as Record<string, unknown>) : undefined,
-    executionRequirements:
-      params.executionRequirements === undefined
-        ? undefined
-        : TaskExecutionRequirementsSchema.parse(params.executionRequirements),
+    executionRequirements: readExecutionRequirementsPatch(params.executionRequirements),
     estimatedToolCalls: readEstimatedToolCalls(params),
   };
+}
+
+/** The fields of a requirements update; the registry merges them into the Task's own and validates the whole. */
+function readExecutionRequirementsPatch(value: unknown): Partial<TaskExecutionRequirements> | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('参数 "executionRequirements" 必须是对象');
+  return value as Partial<TaskExecutionRequirements>;
 }
 
 function hasDefinitionUpdates(definition: ReturnType<typeof readDefinitionUpdates>): boolean {
   return Object.values(definition).some((value) => (Array.isArray(value) ? value.length > 0 : value !== undefined));
 }
 
-/** The model names its result by URI; the host reads the bytes now behind it and binds their hash. */
+type ResultWithHash = NonNullable<TaskUpdateParams['result']> & { resultHash?: string };
+
+/** The model names its result by reference; the host resolves it to the current result and binds that hash. */
 async function withResultHash(
   registry: TaskRegistry,
   result: TaskUpdateParams['result'],
-): Promise<(TaskUpdateParams['result'] & { resultHash?: string }) | undefined> {
+  notes: string[],
+): Promise<ResultWithHash | undefined> {
   if (!result?.resultRef) return result;
-  return { ...result, resultHash: await registry.resolveResultReference(result.resultRef) };
+  const resolved = await registry.resolveResultReference(result.resultRef);
+  if (resolved.note) notes.push(resolved.note);
+  return { ...result, resultRef: resolved.uri, resultHash: resolved.hash };
 }
 
-function readCompletionResult(value: unknown): TaskUpdateParams['result'] {
+function readCompletionResult(value: unknown, notes: string[]): TaskUpdateParams['result'] {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('参数 "result" 必须是对象');
   const record = value as Record<string, unknown>;
@@ -646,7 +729,12 @@ function readCompletionResult(value: unknown): TaskUpdateParams['result'] {
     throw new Error('参数 "result.outputs" 必须是对象');
   const outputs: Record<string, string> = {};
   for (const [key, item] of Object.entries(outputsValue)) {
-    if (typeof item !== 'string') throw new Error('参数 "result.outputs" 的值必须是字符串');
+    if (Array.isArray(item) && item.every((entry) => typeof entry === 'string')) {
+      outputs[key] = item.join(', ');
+      notes.push(`result.outputs.${key} was a list of strings and was joined with ", ".`);
+      continue;
+    }
+    if (typeof item !== 'string') throw new Error(`参数 "result.outputs.${key}" 必须是字符串（或字符串数组）`);
     outputs[key] = item;
   }
   return {

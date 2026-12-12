@@ -11,7 +11,7 @@ import {
   missingRequirementKeys,
   unresolvedEvidenceOutputs,
 } from '../tasks/taskDeliverables';
-import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
+import { declaredTaskSettlement, listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import { isUserRequestedPartialDelivery } from './userOverridePolicy';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -262,7 +262,8 @@ export async function collectCompletionGaps(input: ChecklistInput): Promise<Comp
   const completed = declaration.disposition === 'completed';
   const delegated = sessionId ? getDelegatedTaskScope(sessionId) : null;
   const userRequestedDelivery = closing && isUserRequestedPartialDelivery(declaration);
-  const gaps = userRequestedDelivery ? [] : await directTaskGaps(input);
+  // A partial or blocked declaration settles the turn's open Tasks itself when the turn ends.
+  const gaps = declaredTaskSettlement(declaration) ? [] : await directTaskGaps(input);
   if (sessionId && !delegated && closing && completed) gaps.push(...(await requiredOutputGaps(sessionId, turnHandle)));
   gaps.push(...declarationShapeGaps(input));
   if (sessionId && closing && (completed || userRequestedDelivery)) gaps.push(...(await delegationGaps(sessionId)));

@@ -584,9 +584,29 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     };
     const written = writeDraft(service, 'world_state', world);
     expect(service.readRecord(SESSION_ID, written.manifest.artifactId).record).toMatchObject(world);
-    expect(() =>
-      writeDraft(service, 'world_state', { ...world, worldStateId: 'ws-optimizer' }, { mission: 'optimizer' }),
-    ).toThrow(/Optimizer WorldState requires measured benchmark settings/);
+    // Only the baseline an Optimizer experiment stands on must carry measured settings.
+    expect(
+      writeDraft(service, 'world_state', { ...world, worldStateId: 'ws-optimizer' }, { mission: 'optimizer' }).record,
+    ).toMatchObject({ worldStateId: 'ws-optimizer' });
+    writeDraft(service, 'world_state', exclusiveWorld('ws-opt-variant'));
+    writeDraft(service, 'world_state', baselineWorld('ws-opt-restored'));
+    writeDraft(service, 'claim', hypothesisClaim('ws-optimizer', 'claim-opt'));
+    const design = recordedExperiment({
+      hypothesisClaimId: 'claim-opt',
+      baselineWorldStateId: 'ws-optimizer',
+      variantWorldStateId: 'ws-opt-variant',
+      restoredWorldStateId: 'ws-opt-restored',
+      verifyEvidenceIds: [],
+      status: 'designed',
+      executed: false,
+      baselineRestored: false,
+    });
+    expect(() => writeDraft(service, 'experiment', design, { mission: 'optimizer' })).toThrow(
+      /Optimizer experiment exp-1 needs a baseline WorldState with measured benchmark settings.*ws-optimizer/,
+    );
+    expect(writeDraft(service, 'experiment', design, { mission: 'debugger' }).record).toMatchObject({
+      experimentId: 'exp-1',
+    });
     expect(() =>
       writeDraft(service, 'world_state', {
         ...world,
@@ -605,6 +625,21 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       },
     };
     expect(writeDraft(service, 'world_state', replayed, { mission: 'optimizer' }).record).toMatchObject(replayed);
+  });
+
+  it('names the record that holds a clashing id, its kind, artifactId and status', () => {
+    const { service } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld());
+    const set = writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-baseline', 'cl-held')] });
+    let message = '';
+    try {
+      writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'cl-held'));
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain(
+      `record id cl-held already exists in claim_set ${set.manifest.artifactId} (status draft); write the revision with supersedes ${set.manifest.artifactId}`,
+    );
   });
 
   it('lets a report cite an existing claimId without superseding the source claim', () => {

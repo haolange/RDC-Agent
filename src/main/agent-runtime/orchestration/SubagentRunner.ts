@@ -66,7 +66,7 @@ import { deriveChildPolicyBudget, flushPolicyBudgetObservers } from './Delegatio
 import { DelegationConfigurationError } from './DelegationConfigurationError';
 import { createSubagentTools, type SubagentToolHost } from './SubagentTool';
 import { preloadReviewMaterial } from './ReviewMaterialPreload';
-import { reviewedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
+import { observedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
 import type { ActiveTurnLookup, AgentProfileTurnOptions } from './orchestratorTypes';
@@ -136,6 +136,24 @@ function grantedRefsWithClosure(
   return { refs: closure.refs, note: receiptNote + closureNote, notGranted };
 }
 
+/**
+ * The investigation records the earlier executions of a Task wrote. A later execution of the same Task revises them
+ * as its own, which a different Task's child may not. The running execution has no settled result yet.
+ */
+async function writtenByEarlierExecutions(parentSessionId: string, taskId: string): Promise<string[]> {
+  const owner = getDelegatedTaskScope(parentSessionId)?.ownerSessionId ?? parentSessionId;
+  const executions = await new TaskRegistry(createSessionTaskStore(owner)).listExecutions(taskId);
+  return [
+    ...new Set(executions.flatMap((execution) => execution.result?.writtenArtifacts?.map((ref) => ref.uri) ?? [])),
+  ];
+}
+
+/** Whether a record URI is still the newest version of its record. */
+function isCurrentRecord(owner: string, uri: string): boolean {
+  const entry = investigationArtifactService.findRecordRef(owner, uri);
+  return entry !== null && investigationArtifactService.currentVersion(owner, entry).artifactId === entry.artifactId;
+}
+
 /** What a child was granted, and once released, the outputs it wrote while it ran. */
 interface ChildGrant {
   release: () => void;
@@ -153,21 +171,23 @@ function emptyChildGrant(): ChildGrant {
  * Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. An
  * independent review also gets the records its closing check requires, already read.
  */
-function grantChildArtifacts(
+async function grantChild(
   childSessionId: string,
   parentSessionId: string,
   capsule: DelegationCapsule,
   writeKinds: readonly string[] | undefined,
   ownedTask: TaskRecord | null,
-): ChildGrant {
+): Promise<ChildGrant> {
   const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
+  const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
+  const writtenBefore = ownedTask ? await writtenByEarlierExecutions(parentSessionId, ownedTask.id) : [];
   const release = grantDelegatedArtifactAccess(
     childSessionId,
     parentSessionId,
     granted.refs,
     writeKinds ?? [],
     undefined,
-    capsule.challengeRefs,
+    writtenBefore.filter((uri) => granted.refs.includes(uri) || isCurrentRecord(owner, uri)),
   );
   const outputs: string[] = [];
   return {
@@ -449,7 +469,7 @@ export class SubagentRunner implements SubagentToolHost {
       if (input.parentSessionId) {
         try {
           const writes = definition.investigationWrites;
-          childGrant = grantChildArtifacts(subagentSessionId, input.parentSessionId, frozenCapsule, writes, ownedTask);
+          childGrant = await grantChild(subagentSessionId, input.parentSessionId, frozenCapsule, writes, ownedTask);
         } catch (error) {
           if (error instanceof SessionArtifactError) {
             sourceFailure = { code: error.code, message: error.message };
@@ -551,7 +571,7 @@ export class SubagentRunner implements SubagentToolHost {
             onProviderRequestCommitted: input.onProviderRequestCommitted,
             excludeRdcLeaseTools: !rdcDelegation.requiresLease,
             onTerminalContext: (terminal) => {
-              completionDeclaration = reviewedDeclaration(terminal.completionDeclaration, ownedTask, subagentSessionId);
+              completionDeclaration = observedDeclaration(terminal.completionDeclaration, ownedTask, subagentSessionId);
             },
             onEvent: (event: AgentEvent) => {
               if (event.type === 'approval.requested' || event.type === 'approval.answered') {

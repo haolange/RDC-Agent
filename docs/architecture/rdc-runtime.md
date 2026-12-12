@@ -55,7 +55,7 @@ Mission 使用 `plan_artifact.captureScope` 冻结调查中允许切换的已登
 - 拥有者以相同 session、project、turn 和 full ceiling 读取 `captureRestoration` 的原始位置及回执 URI/hash。没有计划的回执按 turn 归属。选择其他输入需要冻结范围；当前输入的恢复只使用签名位置和已验证的现场身份。
 - 空位置是已验证的空基线，不等于初始化失败；这份冻结基线不随 capture 切换更新，也不是当前现场。
 - 离线子执行和其他 scope 不获得该基线。
-- 终答前发现位置不一致时，反馈包含签名基线和当次实际观察，要求通过 `capture_restore` 恢复并重新声明；只有再次实际核验和终态签名才能闭合恢复。
+- `turn_complete` 发现位置不一致时，本回合拥有回放且有权限（General、`full` 天花板、非 auto-review 模式、策略不禁止也不要求审批 `capture_restore`）的由宿主走同一控制器恢复并核验，工具结果写明已恢复；缺权限或恢复失败时反馈包含签名基线和当次实际观察，要求通过 `capture_restore` 恢复并重新声明。只有实际核验和终态签名才能闭合恢复。
 - 普通 General 和 Mission 交接均在结案时核对当前回放的签名干预与撤销回执。仍有活动替换时先撤销。租约丢失、撤销工具被禁或针对该替换的实际撤销失败时，部分交付应写明真实失败与剩余恢复操作。
 
 同一响应的 `hostControls` 提供宿主的可复查控制事实。

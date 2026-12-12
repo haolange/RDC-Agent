@@ -195,7 +195,7 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
       type: 'object',
       required: ['disposition'],
       properties: {
-        disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'] },
+        disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'budget_paused'] },
         evidenceRefs: {
           type: 'array',
           items: {

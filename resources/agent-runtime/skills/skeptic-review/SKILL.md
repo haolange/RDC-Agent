@@ -32,7 +32,7 @@ resolutionClaimId    required when status == resolved; must resolve to a ClaimRe
 resolutionNote       required when status == wont_fix
 ```
 
-通过 `investigation_write` 的 `record` 提交。ready 的 Challenge 在信封写 `sourceRefs: [{ artifactId, expectedHash }]`，取已读调查记录的 artifactId 和 contentHash；待处理的问题用 `record.status: open`。
+通过 `investigation_write` 的 `record` 提交。ready 的 Challenge 的来源由运行时从它针对的记录推出，另有依据时在 `sourceRefs` 写记录 ID；待处理的问题用 `record.status: open`。
 
 ## 几类主张的审法
 

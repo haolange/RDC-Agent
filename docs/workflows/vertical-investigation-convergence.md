@@ -500,7 +500,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| F1 按记录 ID 读写 | 待用户确认（`investigation_read` 把记录 ID 解析为当前版本，子执行读授权里最新的版本；写入的 `sourceRefs` 按 hash、`supersedes` 按当前版本解析为 artifactId；未授权时报错指向 `investigation_list`） | 待执行 |
+| F1 按记录 ID 读写 | 待用户确认（`investigation_read` 把记录 ID 解析为当前版本，子执行读授权里最新的版本；写入的 `sourceRefs`、`supersedes`、`worldStateId` 接受记录 ID、artifactId 或内容 URI，`sourceRefs` 按 hash 解析、省略 hash 时固定当前版本，`supersedes` 解析为当前版本；重写自己有权修订的记录 ID 即成为新版本；未授权时报错指向 `investigation_list`） | 待执行 |
 | F2 复审关闭来源上的质疑 | 待用户确认（被审查 Task 声明为来源的 Task 可带着开放质疑结算；委派该审查时主进程把来源结果上的开放质疑并入 `challengeRefs`，由复审关闭） | 待执行 |
 | F3 联网请求与子执行审批 | 待用户确认（子执行的审批卡显示脱敏参数；联网规则由 G1 取代：12-12 第三次复测里自动审查对两个 Unreal 标识符判「无法判断」并弹卡） | 待执行 |
 | F4 替换前失败与报错指路 | 待用户确认（RDC-Tool 对替换前的任何 shader 编辑失败恢复入口事件并写明 `replacement_attempted:false`，宿主核验后保留 lease；实验读数被拒时指向普通读取加签名操作） | 待执行 |

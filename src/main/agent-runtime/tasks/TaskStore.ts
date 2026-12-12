@@ -76,6 +76,8 @@ export interface TaskStore {
   readonly changeScope?: string;
   /** The current hash of a reviewable result, resolved by the host; null when nothing reviewable is there. */
   reviewArtifactHash?: (uri: string) => Promise<string | null>;
+  /** The URIs of the current reviewable results a reference names (a record id, an older version); empty when none. */
+  currentResultCandidates?: (ref: string) => Promise<string[]>;
   verifyRuntimeEpoch?: (epoch: TaskRuntimeEpoch, preparation: TaskExecutionPreparation) => Promise<boolean>;
   validateResultRef?: (task: TaskRecord, result: TaskCompletionResult) => Promise<boolean>;
   /** Open Challenges against the investigation records a result cites; they keep the Task from completing. */
@@ -105,6 +107,7 @@ export type FileTaskStoreHooks = Pick<
   TaskStore,
   | 'changeScope'
   | 'reviewArtifactHash'
+  | 'currentResultCandidates'
   | 'verifyRuntimeEpoch'
   | 'validateResultRef'
   | 'openChallengesForResult'
@@ -116,6 +119,7 @@ export class FileTaskStore implements TaskStore {
   private readonly statePath: string;
   readonly changeScope?: string;
   readonly reviewArtifactHash?: TaskStore['reviewArtifactHash'];
+  readonly currentResultCandidates?: TaskStore['currentResultCandidates'];
   readonly verifyRuntimeEpoch?: TaskStore['verifyRuntimeEpoch'];
   readonly validateResultRef?: TaskStore['validateResultRef'];
   readonly openChallengesForResult?: TaskStore['openChallengesForResult'];
@@ -126,6 +130,7 @@ export class FileTaskStore implements TaskStore {
     this.statePath = path.join(this.root, 'task-state.json');
     this.changeScope = hooks.changeScope;
     this.reviewArtifactHash = hooks.reviewArtifactHash;
+    this.currentResultCandidates = hooks.currentResultCandidates;
     this.verifyRuntimeEpoch = hooks.verifyRuntimeEpoch;
     this.validateResultRef = hooks.validateResultRef;
     this.openChallengesForResult = hooks.openChallengesForResult;

@@ -123,9 +123,26 @@ export function normalizeToolName(toolName: string): string {
 
 /**
  * Skill 激活后仍保持可用的元工具：
- * 继续发现/加载其它 skill、向用户提问、搜索工具面不受 skill 收窄影响。
+ * 继续发现/加载其它 skill、向用户提问、搜索工具面，以及结束回合、委派与跟踪任务的工具
+ * （turn_complete、subagent_report、task_*；subagent 仍受收窄，独立复核不得再委派）不受 skill 收窄影响。
  */
-const SKILL_NARROWING_EXEMPT_TOOLS = new Set(['skills', 'skill_read', 'ask_user', 'tool_search']);
+const SKILL_NARROWING_EXEMPT_TOOLS = new Set([
+  'skills',
+  'skill_read',
+  'ask_user',
+  'tool_search',
+  'turn_complete',
+  'subagent_report',
+  'task_create',
+  'task_update',
+  'task_get',
+  'task_list',
+  'task_stop',
+]);
+
+/** A tool a Skill's allowed-tools list never narrows away. */
+export const isSkillNarrowingExempt = (toolName: string): boolean =>
+  SKILL_NARROWING_EXEMPT_TOOLS.has(normalizeToolName(toolName));
 
 function matchesAllowlistPattern(normalizedToolName: string, allowlist: readonly string[]): boolean {
   for (const pattern of allowlist) {
@@ -151,7 +168,7 @@ function matchesAllowlistPattern(normalizedToolName: string, allowlist: readonly
  * - 声明支持 canonical token（read/search/git…）、具体工具 id 与 `mcp__*` 前缀模式；
  * - 结果 = runtime allowlist 中被 skill 声明覆盖的条目
  *   ∪ skill 声明中被 runtime 模式（如 `mcp__*`）覆盖的具体工具，
- *   外加元工具豁免（skills/skill_read/ask_user/tool_search）。
+ *   外加元工具豁免（skills/skill_read/ask_user/tool_search 与 turn_complete/subagent_report/task_*）。
  */
 export function intersectSkillAllowedTools(
   runtimeAllowlist: readonly string[],
@@ -164,7 +181,7 @@ export function intersectSkillAllowedTools(
   const result = new Set<string>();
   for (const entry of runtimeAllowlist) {
     const normalizedEntry = normalizeToolName(entry);
-    if (SKILL_NARROWING_EXEMPT_TOOLS.has(normalizedEntry)) {
+    if (isSkillNarrowingExempt(normalizedEntry)) {
       result.add(normalizedEntry);
       continue;
     }

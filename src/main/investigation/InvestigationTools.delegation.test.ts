@@ -145,9 +145,13 @@ describe('delegated investigation writes', () => {
         status: 'ready',
         record: sampleChallenge({ targetId: 'review-claim' }),
       };
-      expect((await write.execute('empty', { ...input, sourceRefs: [] })).details).toMatchObject({
-        code: 'INVESTIGATION_READY_DENIED',
+      // A target the delegation did not grant cannot be cited, so nothing can be derived and the write is refused.
+      const ungrantedTarget = await write.execute('ungranted-target', {
+        ...input,
+        record: sampleChallenge({ challengeId: 'ch-other', targetId: 'other-claim' }),
       });
+      expect(ungrantedTarget.details).toMatchObject({ code: 'INVESTIGATION_READY_DENIED' });
+      expect(JSON.stringify(ungrantedTarget.content)).toContain('Cite the records it rests on in sourceRefs');
       expect(
         (
           await write.execute('false-hash', {
@@ -164,12 +168,18 @@ describe('delegated investigation writes', () => {
           })
         ).isError,
       ).toBe(true);
+      // Left out, the sources are the granted versions the body names, and the result says so.
+      const derived = await write.execute('derived', { ...input, sourceRefs: [] });
+      expect(derived.isError).not.toBe(true);
+      expect(JSON.stringify(derived.content)).toContain(
+        `filled\\tsourceRefs\\t${claim.manifest.artifactId} ${claim.contentHash}`,
+      );
       const result = await write.execute('ready', {
         ...input,
         sourceRefs: [{ artifactId: claim.manifest.artifactId, expectedHash: claim.contentHash }],
       });
       expect(result.isError).not.toBe(true);
-      const challenges = service.list(sessionId, { kind: 'challenge' });
+      const challenges = service.list(sessionId, { kind: 'challenge', status: 'ready' });
       expect(challenges).toHaveLength(1);
       const persisted = reopenInvestigationHarness(sessionPath).service.readRecord(sessionId, challenges[0].artifactId);
       expect(persisted.manifest).toMatchObject({
@@ -440,6 +450,7 @@ describe('delegated investigation writes', () => {
       const renamed = await draft('experiment', closed('other-run'), design.manifest.artifactId);
       expect(renamed.isError).toBe(true);
       expect(JSON.stringify(renamed.content)).toContain('replacing a parent artifact');
+      expect(JSON.stringify(renamed.content)).toContain('give your record a new id');
       const claim = await draft(
         'claim',
         { ...hypothesisClaim('design-base'), title: 'rewritten' },
@@ -454,21 +465,21 @@ describe('delegated investigation writes', () => {
     expect(service.createLookup(sessionId).getExperiment('designed-run')).toMatchObject({ status: 'rolled_back' });
   });
 
-  it('lets a review settle the open Challenge its delegation named, keeping what it disputes', async () => {
+  it('lets a review settle any open Challenge its grant contains, keeping what it disputes', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
     writeDraft(service, 'world_state', baselineWorld('review-base'));
     writeDraft(service, 'claim', hypothesisClaim('review-base'));
     const open = sampleChallenge({ targetId: 'claim-hyp' });
     const earlier = writeDraft(service, 'challenge', open);
-    const other = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-unnamed' });
+    const other = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-delivered' });
     const kept = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-kept' });
+    writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-outside' });
     const release = grantDelegatedArtifactAccess(
       'later-review',
       sessionId,
       [earlier.contentUri, other.contentUri, kept.contentUri],
       ['challenge'],
       resolver,
-      [earlier.contentUri, kept.contentUri],
     );
     const write = createInvestigationTools('later-review', { service }).find(
       (tool) => tool.name === 'investigation_write',
@@ -499,14 +510,22 @@ describe('delegated investigation writes', () => {
         resolutionNote: 'Leaves the conclusion as written.',
       });
       expect(left.isError).not.toBe(true);
-      // A Challenge the delegation did not name stays the parent's to settle.
-      const unnamed = await settle({
+      // A granted Challenge the capsule never named (it came with the evidence closure) can be settled too.
+      const delivered = await settle({
         ...open,
-        challengeId: 'challenge-unnamed',
+        challengeId: 'challenge-delivered',
         status: 'wont_fix',
         resolutionNote: 'Leaves the conclusion as written.',
       });
-      expect(unnamed.isError).toBe(true);
+      expect(delivered.isError).not.toBe(true);
+      // A Challenge outside the grant stays the parent's to settle.
+      const outside = await settle({
+        ...open,
+        challengeId: 'challenge-outside',
+        status: 'wont_fix',
+        resolutionNote: 'Leaves the conclusion as written.',
+      });
+      expect(outside.isError).toBe(true);
     } finally {
       release();
     }
@@ -516,7 +535,7 @@ describe('delegated investigation writes', () => {
       statement: open.statement,
     });
     expect(collectInvestigationClosingFacts(service, sessionId).openChallenges.map((item) => item.challengeId)).toEqual(
-      ['challenge-unnamed'],
+      ['challenge-outside'],
     );
   });
 
@@ -642,6 +661,101 @@ describe('delegated investigation writes', () => {
     } finally {
       releaseNested();
       releaseReviewer();
+    }
+  });
+
+  it('lets a child revise what it wrote or inherited, names the clash otherwise, and lets an executor close a design in any terminal status', async () => {
+    const { resolver, service, sessionId } = createInvestigationHarness();
+    writeDraft(service, 'world_state', baselineWorld('own-base'));
+    const parentClaim = writeDraft(service, 'claim', hypothesisClaim('own-base', 'claim-parent'));
+    const inherited = writeDraft(service, 'claim', hypothesisClaim('own-base', 'claim-inherited'));
+    const release = grantDelegatedArtifactAccess(
+      'reviser',
+      sessionId,
+      [parentClaim.contentUri, inherited.contentUri],
+      ['claim', 'claim_set', 'experiment'],
+      resolver,
+      [inherited.contentUri],
+    );
+    const write = createInvestigationTools('reviser', { service }).find((tool) => tool.name === 'investigation_write')!;
+    const send = (record: unknown, extras: Record<string, unknown> = {}, kind = 'claim') =>
+      write.execute(kind, { kind, mission: 'debugger', title: kind, summary: kind, record, ...extras });
+    const text = (result: { content: Array<{ type: string; text?: string }> }) =>
+      result.content.map((part) => part.text ?? '').join('\n');
+    try {
+      const written = await send(hypothesisClaim('own-base', 'claim-child'));
+      expect(written.isError).not.toBe(true);
+      const writtenId = (written.details as { manifest: { artifactId: string } }).manifest.artifactId;
+      // Its own record, by id: a new version of it.
+      const revised = await send({ ...hypothesisClaim('own-base', 'claim-child'), statement: 'Revised by the child.' });
+      expect(revised.isError).not.toBe(true);
+      expect(text(revised)).toContain(`revised\tclaim-child\tsupersedes ${writtenId}`);
+      // A record an earlier execution of its Task wrote: also its own.
+      const again = await send({ ...hypothesisClaim('own-base', 'claim-inherited'), statement: 'Revised again.' });
+      expect(text(again)).toContain(`revised\tclaim-inherited\tsupersedes ${inherited.manifest.artifactId}`);
+      // The parent's record stays the parent's: the clash names it and says what to do instead.
+      const foreign = await send({ ...hypothesisClaim('own-base', 'claim-parent'), statement: 'Mine now.' });
+      expect(foreign.isError).toBe(true);
+      expect(text(foreign)).toContain(`claim ${parentClaim.manifest.artifactId} (status draft)`);
+      expect(text(foreign)).toContain('give your record a new id and cite the original in sourceRefs');
+      const named = await send(hypothesisClaim('own-base', 'claim-other'), { supersedes: 'claim-parent' });
+      expect(text(named)).toContain('replacing a parent artifact');
+      // Its own clash names the record without the advice meant for a record it did not write.
+      const own = await send({ items: [hypothesisClaim('own-base', 'claim-in-set')] }, {}, 'claim_set');
+      expect(own.isError).not.toBe(true);
+      const clash = await send(hypothesisClaim('own-base', 'claim-in-set'));
+      expect(clash.isError).toBe(true);
+      expect(text(clash)).toMatch(/claim-in-set already exists in claim_set invart-\S+ \(status draft\)/);
+      expect(text(clash)).not.toContain('give your record a new id');
+    } finally {
+      release();
+    }
+    expect(service.currentRecordVersion(sessionId, 'claim', 'claim-parent')?.artifactId).toBe(
+      parentClaim.manifest.artifactId,
+    );
+
+    // An executor settles its parent's design as failed or aborted as well as recorded or rolled back.
+    for (const status of ['failed', 'aborted'] as const) {
+      const experimentId = `design-${status}`;
+      const {
+        variantWorldStateId: _v,
+        restoredWorldStateId: _r,
+        ...plan
+      } = recordedExperiment({
+        experimentId,
+        hypothesisClaimId: 'claim-parent',
+        baselineWorldStateId: 'own-base',
+        variantWorldStateId: 'unused',
+        restoredWorldStateId: 'unused',
+        verifyEvidenceIds: [],
+        status: 'designed',
+        executed: false,
+        baselineRestored: false,
+      });
+      writeDraft(service, 'experiment', plan);
+      const executorRelease = grantDelegatedArtifactAccess(
+        'executor-' + status,
+        sessionId,
+        [],
+        ['experiment'],
+        resolver,
+      );
+      try {
+        const executor = createInvestigationTools('executor-' + status, { service }).find(
+          (tool) => tool.name === 'investigation_write',
+        )!;
+        const closed = await executor.execute('close', {
+          kind: 'experiment',
+          mission: 'debugger',
+          title: status,
+          summary: status,
+          record: { ...plan, status, rollback: { executed: false, baselineRestored: false, verifyEvidenceIds: [] } },
+        });
+        expect(closed.isError).not.toBe(true);
+      } finally {
+        executorRelease();
+      }
+      expect(service.createLookup(sessionId).getExperiment(experimentId)).toMatchObject({ status });
     }
   });
 });

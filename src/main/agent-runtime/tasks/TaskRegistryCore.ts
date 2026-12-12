@@ -3,7 +3,7 @@ import { AppError } from '@shared/errors/appError';
 import { FileTaskStore, type TaskStore } from './TaskStore';
 import { projectTaskItems } from './taskProjection';
 import { announceTaskChange } from './taskChangeListeners';
-import { isPartialDelivery, taskDependencyWait } from './taskDependencies';
+import { describeDependencyWait, isPartialDelivery, taskDependencyWait } from './taskDependencies';
 import { assertTaskExecutionCompletion, assertIndependentReviewResult } from './TaskExecutionRequirements';
 import {
   describeUnresolvedEvidence,
@@ -36,6 +36,7 @@ class TaskCompletionUnavailable extends AppError {
     super('TASK_EXECUTION_REQUIREMENTS', message.replace(/^TASK_EXECUTION_REQUIREMENTS:\s*/, ''));
   }
 }
+const reasonOf = (error: Error) => error.message.replace(/^TASK_EXECUTION_REQUIREMENTS:\s*/, '');
 export const isCompletionUnavailable = (error: unknown): error is Error =>
   error instanceof TaskCompletionUnavailable ||
   (error instanceof Error && error.message.startsWith('TASK_EXECUTION_REQUIREMENTS:'));
@@ -63,14 +64,26 @@ export class TaskRegistryCore {
     this.options = options;
   }
 
-  /** The host-resolved hash of a result reference; a reference naming no reviewable result is refused. */
-  async resolveResultReference(uri: string): Promise<string> {
-    const hash = await this.store.reviewArtifactHash?.(uri);
-    if (!hash)
-      throw new Error(
-        'The result reference names no current session result. Settle with the exact session:// URI the result was saved under.',
-      );
-    return hash;
+  /**
+   * The host-resolved current result a reference names: the exact URI, or a record id or an older version of a result
+   * that resolves to one current session result. `note` says when the reference was resolved to another URI; several
+   * candidates or none are refused with what they are.
+   */
+  async resolveResultReference(ref: string): Promise<{ uri: string; hash: string; note?: string }> {
+    const hash = await this.store.reviewArtifactHash?.(ref);
+    if (hash) return { uri: ref, hash };
+    const candidates = (await this.store.currentResultCandidates?.(ref)) ?? [];
+    if (candidates.length === 1) {
+      const uri = candidates[0]!;
+      const currentHash = await this.store.reviewArtifactHash?.(uri);
+      if (currentHash)
+        return { uri, hash: currentHash, note: `resultRef ${ref} is not a current result URI; it resolved to ${uri}.` };
+    }
+    throw new Error(
+      candidates.length > 1
+        ? `The result reference ${ref} names several current session results: ${candidates.join(', ')}. Settle with the exact session:// URI of the one this Task delivers.`
+        : 'The result reference names no current session result. Settle with the exact session:// URI the result was saved under.',
+    );
   }
 
   async getExecution(id: string): Promise<TaskExecutionRecord | null> {
@@ -141,24 +154,39 @@ export class TaskRegistryCore {
     return gaps;
   }
   async canStart(id: string): Promise<boolean> {
+    return (await this.dependencyBlockers(id)).length === 0;
+  }
+  /** Why each prerequisite of a Task keeps it from starting, named and explained; empty when it can start. */
+  async dependencyBlockers(id: string): Promise<string[]> {
     const task = await this.store.loadTask(id);
-    if (!task) return false;
+    if (!task) return [`Task ${id} does not exist`];
+    const blockers: string[] = [];
     for (const dependencyId of task.blockedBy) {
       const dependency = await this.store.loadTask(dependencyId);
       const proof = dependency?.currentExecutionId
         ? await this.store.loadExecution(dependency.currentExecutionId)
         : undefined;
-      if (taskDependencyWait(dependencyId, dependency, proof)) return false;
+      const wait = taskDependencyWait(dependencyId, dependency, proof);
+      if (wait) {
+        blockers.push(describeDependencyWait(wait, dependency));
+        continue;
+      }
       if (dependency && !isPartialDelivery(dependency, proof)) {
         try {
           await this.assertCanComplete(dependency, undefined, new Set([task.id]));
         } catch (error) {
-          if (isCompletionUnavailable(error)) return false;
-          throw error;
+          if (!isCompletionUnavailable(error)) throw error;
+          blockers.push(`Task ${dependencyId} (${dependency.subject}): ${reasonOf(error)}`);
         }
       }
     }
-    return true;
+    return blockers;
+  }
+  /** The refusal of a Task start or completion that its prerequisites do not allow, naming each and why. */
+  async assertDependenciesCompleted(id: string): Promise<void> {
+    const blockers = await this.dependencyBlockers(id);
+    if (blockers.length)
+      throw new Error(`Task dependencies are not completed with verified results: ${blockers.join('; ')}.`);
   }
   async getUnblockedTasks(completedId: string): Promise<TaskRecord[]> {
     const candidates = (await this.listTasks()).filter(
@@ -292,8 +320,11 @@ export class TaskRegistryCore {
       const proof = dependency?.currentExecutionId
         ? await this.store.loadExecution(dependency.currentExecutionId)
         : undefined;
-      if (taskDependencyWait(id, dependency, proof))
-        throw new TaskCompletionUnavailable('Task dependencies are not completed with verified results.');
+      const wait = taskDependencyWait(id, dependency, proof);
+      if (wait)
+        throw new TaskCompletionUnavailable(
+          `Task dependencies are not completed with verified results: ${describeDependencyWait(wait, dependency)}.${dependency?.status === 'cancelled' ? ' If it is no longer needed, drop the edge with task_update removeBlockedBy.' : ''}`,
+        );
       if (dependency && !isPartialDelivery(dependency, proof))
         await this.assertCanComplete(dependency, undefined, visiting);
     }
@@ -303,31 +334,37 @@ export class TaskRegistryCore {
       throw new TaskCompletionUnavailable(
         `Task has unresolved child tasks: ${unresolved.map((child) => child.id).join(', ')}`,
       );
-    if (children.some((child) => child.status === 'cancelled' || child.disposition !== 'completed')) {
+    // A cancelled child was dropped on purpose; it neither completes nor blocks its parent.
+    const kept = children.filter((child) => child.status !== 'cancelled');
+    const incomplete = kept.filter((child) => child.disposition !== 'completed');
+    if (incomplete.length) {
       throw new TaskCompletionUnavailable(
-        'Parent task with partial, blocked, or cancelled child work cannot be completed.',
+        `Parent task with partial or blocked child work cannot be completed: ${incomplete.map((child) => `${child.id} (${child.status})`).join(', ')}.`,
       );
     }
-    for (const child of children) await this.assertCanComplete(child, undefined, visiting);
+    for (const child of kept) await this.assertCanComplete(child, undefined, visiting);
   }
   protected async currentTaskProjection(): Promise<TaskRecord[]> {
-    const tasks = await this.store.listTasks();
-    return Promise.all(
-      tasks.map(async (task) => {
-        if (task.status !== 'completed') return task;
-        try {
-          await this.assertCanComplete(task);
-          return task;
-        } catch (error) {
-          if (!isCompletionUnavailable(error)) throw error;
-          return {
-            ...task,
-            status: 'blocked' as const,
-            statusReason: `Completion requires revalidation: ${error.message}`,
-          };
-        }
-      }),
-    );
+    return Promise.all((await this.store.listTasks()).map((task) => this.projectCurrent(task)));
+  }
+  /** One Task as the surfaces show it: a completed Task whose completion no longer holds reads as blocked. */
+  async getProjectedTask(id: string): Promise<TaskRecord | null> {
+    const task = await this.store.loadTask(id);
+    return task ? this.projectCurrent(task) : null;
+  }
+  private async projectCurrent(task: TaskRecord): Promise<TaskRecord> {
+    if (task.status !== 'completed') return task;
+    try {
+      await this.assertCanComplete(task);
+      return task;
+    } catch (error) {
+      if (!isCompletionUnavailable(error)) throw error;
+      return {
+        ...task,
+        status: 'blocked' as const,
+        statusReason: `Completion requires revalidation: ${error.message}`,
+      };
+    }
   }
   protected assertCurrent(task: TaskRecord, execution: TaskExecutionRecord, generation: number): void {
     if (
@@ -339,9 +376,22 @@ export class TaskRegistryCore {
   }
   protected async updateLinks(
     task: TaskRecord,
-    updates: { addBlockedBy?: string[]; addBlocks?: string[] },
+    updates: { addBlockedBy?: string[]; addBlocks?: string[]; removeBlockedBy?: string[] },
   ): Promise<TaskRecord[]> {
     const changed = new Map<string, TaskRecord>();
+    for (const id of dedupeIds(updates.removeBlockedBy ?? [])) {
+      if (!task.blockedBy.includes(id))
+        throw new Error(
+          `Task ${task.id} is not blocked by ${id}; its blockedBy is ${task.blockedBy.length ? task.blockedBy.join(', ') : 'empty'}.`,
+        );
+      task.blockedBy = task.blockedBy.filter((entry) => entry !== id);
+      const upstream = await this.store.loadTask(id);
+      if (upstream?.blocks.includes(task.id)) {
+        upstream.blocks = upstream.blocks.filter((entry) => entry !== task.id);
+        upstream.updatedAt = Date.now();
+        changed.set(upstream.id, upstream);
+      }
+    }
     const dependencies = dedupeIds(updates.addBlockedBy ?? []);
     await this.assertDependenciesExist(dependencies);
     await this.assertNoDependencyCycle(task.id, dependencies);

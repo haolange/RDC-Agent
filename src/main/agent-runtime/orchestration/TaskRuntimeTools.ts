@@ -133,8 +133,21 @@ export function createTaskRuntimeTools(input: {
       execute: async (_id, args) => {
         const kind = String(args.kind ?? '');
         const body = String(args.body ?? '').trim();
-        if (!['progress', 'blocked', 'decision_required'].includes(kind) || !body || body.length > 8_000)
-          throw new AppError('SUBAGENT_REPORT_INVALID');
+        if (!['progress', 'blocked', 'decision_required'].includes(kind))
+          throw new AppError(
+            'SUBAGENT_REPORT_INVALID',
+            `kind ${JSON.stringify(kind)} is not valid; use progress, blocked or decision_required.`,
+          );
+        if (!body)
+          throw new AppError(
+            'SUBAGENT_REPORT_INVALID',
+            'body is required: state the progress, the blocker or the decision needed.',
+          );
+        if (body.length > 8_000)
+          throw new AppError(
+            'SUBAGENT_REPORT_INVALID',
+            `body is ${body.length} characters; at most 8000. Save the detail as an artifact and report its URI.`,
+          );
         const message = await registry.appendExecutionMessage(delegatedScope.executionId!, {
           expectedGeneration: delegatedScope.generation!,
           kind: kind as 'progress' | 'blocked' | 'decision_required',

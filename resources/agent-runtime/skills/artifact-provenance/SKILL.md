@@ -17,8 +17,8 @@ description: Enforce ready provenance and cite investigation artifacts only by i
 
 ## ready 的三个条件
 
-1. `sourceRefs.length >= 1`，每项是 `{ artifactId, expectedHash }`，每个 `artifactId` 都能解析。
-2. 每个 `expectedHash` 等于来源当前的 sha256；本记录的 `contentHash` 等于 `contentRef` 字节的 sha256。
+1. 至少一个来源。不写 `sourceRefs` 时运行时从正文引用的记录推出；写了就用记录 ID、版本 ID 或 URI，都要能解析。
+2. 来源钉在一个版本：省略 `expectedHash` 时运行时取当前版本，写了就必须等于来源当前的 sha256；本记录的 `contentHash` 等于 `contentRef` 字节的 sha256。
 3. `kind` 经闭集 Kind Registry 解析到 `recordType + schema`，正文通过该 schema。
 
 用 `session://` 或 `investigation_read`／`investigation_list` 返回的身份引用，不编造 hash。正文变了而 hash 没变的记录是 `stale`。

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./DirectTaskTurnLifecycle', () => ({
+vi.mock('./DirectTaskTurnLifecycle', async (importOriginal) => ({
+  declaredTaskSettlement: (await importOriginal<typeof import('./DirectTaskTurnLifecycle')>()).declaredTaskSettlement,
   listUnfinishedDirectTasks: vi.fn(async () => [{ taskId: 'task-a' }]),
   listActiveDelegations: vi.fn(async () => [{ id: 'exec-1' }]),
 }));

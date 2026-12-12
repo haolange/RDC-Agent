@@ -227,27 +227,43 @@ describe('closing review gate', () => {
     expect(await gate.acceptedIsCurrent()).toBe(false);
   });
 
-  it('allows one more declaration after a spent cycle and ends the turn when the next one fails too', async () => {
+  it('runs a spent cycle once more inside the same declaration and then ends the turn', async () => {
     work.key = 'flaky';
     const spent = new ClosingReviewCycleError(new AppError('CLOSING_REVIEW_TIMEOUT', 'slow'), true, 6);
-    const gate = gateWith(vi.fn<ClosingReviewRunner>().mockRejectedValue(spent));
-    const first = await gate.decide(partial, 'call-1', signal());
-    expect(first).toMatchObject({
-      accepted: false,
-      details: { verdict: 'unavailable', errorCode: 'CLOSING_REVIEW_TIMEOUT' },
-    });
-    expect(gate.terminalFailure).toBeNull();
-    expect(gate.pendingObligation()).toContain('Closing Review Incomplete');
-    await gate.decide(partial, 'call-2', signal());
+    const retried = vi.fn<ClosingReviewRunner>().mockRejectedValueOnce(spent).mockResolvedValueOnce(ACCEPT);
+    const recovered = await gateWith(retried).decide(partial, 'call-1', signal());
+    expect(recovered).toMatchObject({ accepted: true });
+    expect(retried).toHaveBeenCalledTimes(2);
+
+    work.key = 'still-flaky';
+    const failing = vi.fn<ClosingReviewRunner>().mockRejectedValue(spent);
+    const gate = gateWith(failing);
+    const decision = await gate.decide(partial, 'call-2', signal());
+    expect(failing).toHaveBeenCalledTimes(2);
+    expect(decision.text).toContain('The turn stops now');
     expect(gate.terminalFailure).toMatchObject({ toolCallId: 'call-2', error: { code: 'CLOSING_REVIEW_TIMEOUT' } });
   });
 
   it('ends the turn at once on a failure a retry cannot change', async () => {
     work.key = 'final';
-    const final = new ClosingReviewCycleError(new AppError('CLOSING_REVIEW_CONTEXT_LIMIT', 'too large'), false, 1);
-    const gate = gateWith(vi.fn<ClosingReviewRunner>().mockRejectedValue(final));
+    const final = new ClosingReviewCycleError(new AppError('CLOSING_REVIEW_PROVIDER_FAILED', 'denied'), false, 1);
+    const runner = vi.fn<ClosingReviewRunner>().mockRejectedValue(final);
+    const gate = gateWith(runner);
     const decision = await gate.decide(partial, 'call', signal());
+    expect(runner).toHaveBeenCalledTimes(1);
     expect(decision.text).toContain('The turn stops now');
+    expect(gate.terminalFailure?.error.code).toBe('CLOSING_REVIEW_PROVIDER_FAILED');
+  });
+
+  it('tells the model a declaration too large for the review to read can be shortened, once', async () => {
+    work.key = 'too-large';
+    const large = new ClosingReviewCycleError(new AppError('CLOSING_REVIEW_CONTEXT_LIMIT', 'too large'), false, 1);
+    const gate = gateWith(vi.fn<ClosingReviewRunner>().mockRejectedValue(large));
+    const first = await gate.decide(partial, 'call-1', signal());
+    expect(first.text).toContain('A shorter declaration may pass');
+    expect(gate.terminalFailure).toBeNull();
+    expect(gate.pendingObligation()).toContain('shorter declaration');
+    await gate.decide(partial, 'call-2', signal());
     expect(gate.terminalFailure?.error.code).toBe('CLOSING_REVIEW_CONTEXT_LIMIT');
   });
 

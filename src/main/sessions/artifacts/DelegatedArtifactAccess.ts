@@ -8,18 +8,23 @@ interface Grant {
   reads: Map<string, string>;
   /** Investigation kinds the child may write into the owner's investigation; never wider than its parent's. */
   writeKinds: ReadonlySet<string>;
-  /** Challenges the delegation named for this child to settle (capsule challengeRefs), by URI. */
-  challenges: ReadonlySet<string>;
 }
 const grants = new Map<string, Grant>();
-/** Freeze explicit read references before child prepareTurn. Never infer ownership from a session-id suffix. */
+/** What a delegated child does with a record it may not replace. */
+export const FOREIGN_RECORD_ADVICE =
+  "A record you did not write stays its writer's: give your record a new id and cite the original in sourceRefs, or return the revision in your result for the delegating Agent to write.";
+/**
+ * Freeze explicit read references before child prepareTurn. Never infer ownership from a session-id suffix.
+ * `inheritedOutputs` are records an earlier execution of the same Task wrote: the child may revise them as its own,
+ * within what the parent itself holds.
+ */
 export function grantDelegatedArtifactAccess(
   childSessionId: string,
   parentSessionId: string,
   refs: readonly string[],
   writeKinds: readonly string[],
   resolver: Pick<SessionArtifactResolver, 'read'> = sessionArtifactResolver,
-  challengeRefs: readonly string[] = [],
+  inheritedOutputs: readonly string[] = [],
 ): () => void {
   if (!childSessionId || !parentSessionId || childSessionId === parentSessionId || grants.has(childSessionId))
     throw new SessionArtifactError('ARTIFACT_SESSION_DENIED', 'invalid child artifact grant');
@@ -33,15 +38,16 @@ export function grantDelegatedArtifactAccess(
     allowed.set(uri, artifact.hash);
   }
   const kinds = new Set(parent ? writeKinds.filter((kind) => parent.writeKinds.has(kind)) : writeKinds);
-  const challenges = new Set(challengeRefs.filter((uri) => allowed.has(uri)));
-  const grant: Grant = {
-    ownerSessionId,
-    refs: allowed,
-    outputs: new Set(),
-    reads: new Map(),
-    writeKinds: kinds,
-    challenges,
-  };
+  const outputs = new Set<string>();
+  for (const uri of inheritedOutputs) {
+    if (parent && !parent.refs.has(uri)) continue;
+    allowed.set(
+      uri,
+      allowed.get(uri) ?? parent?.refs.get(uri) ?? resolver.read(ownerSessionId, uri, { limit: 1 }).hash,
+    );
+    outputs.add(uri);
+  }
+  const grant: Grant = { ownerSessionId, refs: allowed, outputs, reads: new Map(), writeKinds: kinds };
   grants.set(childSessionId, grant);
   return () => {
     if (grants.get(childSessionId) !== grant) return;
@@ -56,9 +62,12 @@ export function grantDelegatedArtifactAccess(
 export function delegatedOutputs(sessionId: string): string[] {
   return [...(grants.get(sessionId)?.outputs ?? [])];
 }
-/** Whether the delegation named this Challenge for the child to settle. */
-export function isDelegatedChallenge(sessionId: string, uri: string): boolean {
-  return grants.get(sessionId)?.challenges.has(uri) === true;
+/** The outputs the child wrote under a URI prefix, with their hashes. */
+export function delegatedOutputRefs(sessionId: string, uriPrefix: string): Array<{ uri: string; hash: string }> {
+  const grant = grants.get(sessionId);
+  return [...(grant?.outputs ?? [])]
+    .filter((uri) => uri.startsWith(uriPrefix))
+    .map((uri) => ({ uri, hash: grant!.refs.get(uri)! }));
 }
 export function delegatedArtifactOwner(sessionId: string | null | undefined): string | null {
   return sessionId ? (grants.get(sessionId)?.ownerSessionId ?? null) : null;
@@ -105,12 +114,20 @@ export function grantDelegatedOutput(sessionId: string, uri: string, hash: strin
 }
 
 export function assertDelegatedArtifactWrite(sessionId: string, uri: string): void {
+  if (!mayWriteDelegatedArtifact(sessionId, uri)) throw delegatedWriteDenied();
+}
+
+/** Whether a child may replace this artifact: only what it wrote, or inherited from an earlier run of its Task. */
+export function mayWriteDelegatedArtifact(sessionId: string, uri: string): boolean {
   const grant = grants.get(sessionId);
-  if (grant && !grant.outputs.has(uri))
-    throw new SessionArtifactError(
-      'ARTIFACT_SESSION_DENIED',
-      'read grant does not authorize replacing a parent artifact',
-    );
+  return !grant || grant.outputs.has(uri);
+}
+
+export function delegatedWriteDenied(): SessionArtifactError {
+  return new SessionArtifactError(
+    'ARTIFACT_SESSION_DENIED',
+    `read grant does not authorize replacing a parent artifact. ${FOREIGN_RECORD_ADVICE}`,
+  );
 }
 
 /** A delegated child records only the kinds its profile declares; an undeclared kind would re-rate the parent's case. */

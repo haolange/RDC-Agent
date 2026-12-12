@@ -9,7 +9,7 @@ import { toolToDefinition } from '../agent/AgentTool';
 import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
 import { ToolValidationError, toolValidator } from '../core/ToolValidator';
 import { reserveDispatchBudget, type TurnHandle } from './TurnCoordinator';
-import { normalizeToolName } from './RuntimeToolPolicy';
+import { isSkillNarrowingExempt, normalizeToolName } from './RuntimeToolPolicy';
 import { isDeferredToolName } from './deferredTools';
 import type { ActiveTurnLookup, ToolExecutorRuntimeContext } from './orchestratorTypes';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
@@ -99,6 +99,7 @@ export function admitToolCall(
   }
   if (
     scope.activeSkillAllowlist !== null &&
+    !isSkillNarrowingExempt(normalizedName) &&
     !deps.toolPolicy.matchesToolAllowlist(normalizedName, Array.from(scope.activeSkillAllowlist))
   ) {
     return {

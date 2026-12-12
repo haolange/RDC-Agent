@@ -61,7 +61,7 @@ Progressive Skill 面：
 
 ### 多 Skill 激活与工具面
 
-Skill `allowed-tools` **只能收窄、永不扩展** effective profile tool set。
+Skill `allowed-tools` **只能收窄、永不扩展** effective profile tool set。结束回合与跟踪 Task 的工具（`turn_complete`、`subagent_report`、`task_*`）不被收窄；`subagent` 仍被收窄。
 
 prepareTurn 冻结多个预载 skill 时：
 

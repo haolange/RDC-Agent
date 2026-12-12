@@ -616,13 +616,7 @@ export class AgentTurnRunner {
       if (closingFailure && !turnHandle.isAborted) throw closingFailure.error;
       if (!turnHandle.isAborted && setup.missionPlanningFeedback())
         throw new AppError('MISSION_PLAN_REQUIRED', 'the planning turn ended without a reviewed plan.');
-      await requireDirectTaskSettlement(
-        directTaskOwner,
-        turnHandle.closingReview ? turnHandle.completionDeclaration : null,
-      );
-      if (turnHandle.completionDeclaration?.disposition === 'cancelled' && !turnHandle.isAborted) {
-        throw new AppError('TURN_COMPLETION_INVALID', 'cancelled requires an actual abort and joined execution.');
-      }
+      await requireDirectTaskSettlement(directTaskOwner, turnHandle.completionDeclaration);
       if (turnHandle.completionDeclaration?.disposition === 'completed' && preparedRuntime.approvedExecution) {
         assertApprovedExecutionCurrent(executionScopeId, input.agentId, preparedRuntime.approvedExecution.offer);
       }

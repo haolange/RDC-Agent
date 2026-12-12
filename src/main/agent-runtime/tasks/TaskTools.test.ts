@@ -61,9 +61,9 @@ describe('TaskTools', () => {
       maxToolCalls: 10,
       deadlineAt: deadline,
     });
-    await expect(update.execute('result-alone-running', { taskId: task.id, result })).rejects.toThrow(
-      'result must accompany',
-    );
+    await expect(
+      update.execute('result-alone-running', { taskId: task.id, result: { ...result, disposition: 'cancelled' } }),
+    ).rejects.toThrow('result must accompany');
     await expect(registry.updateTask(task.id, { result: { ...result, resultHash: 'a'.repeat(64) } })).rejects.toThrow(
       'execution',
     );
@@ -77,7 +77,7 @@ describe('TaskTools', () => {
 
     await update.execute('blocked', { taskId: task.id, status: 'blocked', statusReason: 'Evidence still missing' });
     await expect(update.execute('result-alone-settled', { taskId: task.id, result })).rejects.toThrow(
-      'result must accompany',
+      'already settled with a different terminal result',
     );
     expect(await registry.getTask(task.id)).toMatchObject({ status: 'blocked', disposition: 'blocked' });
     expect(await registry.getExecution(firstId)).toMatchObject({
@@ -262,5 +262,144 @@ describe('TaskTools', () => {
       update.execute('resume', { taskId: child.id, status: 'in_progress', resumeCancelled: true }),
     ).rejects.toThrow(/non-delegated turn/);
     expect(await registry.listExecutions(child.id)).toHaveLength(1);
+  });
+
+  describe('answers the program already holds', () => {
+    const open = async (store: (dir: string) => FileTaskStore = resolvingStore) => {
+      const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+      roots.push(dir);
+      const registry = new TaskRegistry(store(dir));
+      const tools = createTaskTools(registry);
+      const tool = (name: string) => tools.find((item) => item.name === name)!;
+      return { registry, update: tool('task_update'), get: tool('task_get'), list: tool('task_list') };
+    };
+
+    it('takes the status from the result disposition, joins list outputs and says so', async () => {
+      const { registry, update } = await open();
+      const task = await registry.createTask('Produce');
+      await update.execute('start', { taskId: task.id, status: 'in_progress' });
+      const outcome = await update.execute('settle', {
+        taskId: task.id,
+        result: { disposition: 'completed', summary: 'Done', outputs: { ids: ['a', 'b'] } },
+      });
+      expect(textOf(outcome)).toContain('status was taken from result.disposition: completed');
+      expect(textOf(outcome)).toContain('result.outputs.ids was a list of strings and was joined with ", "');
+      const execution = await registry.getExecution((await registry.getTask(task.id))!.currentExecutionId!);
+      expect(execution).toMatchObject({ status: 'completed', result: { outputs: { ids: 'a, b' } } });
+    });
+
+    it('treats repeating the current status as nothing to change', async () => {
+      const { registry, update } = await open();
+      const task = await registry.createTask('Repeat');
+      await update.execute('start', { taskId: task.id, status: 'in_progress' });
+      const again = await update.execute('again', { taskId: task.id, status: 'in_progress' });
+      expect(textOf(again)).toContain('already in_progress; nothing changed');
+      expect((await registry.getTask(task.id))?.executionIds).toHaveLength(1);
+    });
+
+    it('blocks a Task that never started with its reason and without an execution', async () => {
+      const { registry, update } = await open();
+      const task = await registry.createTask('Never started');
+      const outcome = await update.execute('block', { taskId: task.id, status: 'blocked', statusReason: 'No device' });
+      expect(textOf(outcome)).toContain('blocked without an execution');
+      expect(await registry.getTask(task.id)).toMatchObject({
+        status: 'blocked',
+        statusReason: 'No device',
+        executionIds: [],
+      });
+    });
+
+    it('merges a partial executionRequirements update into the Task requirements', async () => {
+      const { registry, update } = await open();
+      const source = await registry.createTask('Source');
+      const review = await registry.createTask('Review', {
+        executionRequirements: {
+          mode: 'subagent',
+          profileId: 'skeptic',
+          requiredSkillIds: ['review'],
+          independentOfTaskIds: [],
+        },
+      });
+      await update.execute('bind', {
+        taskId: review.id,
+        executionRequirements: { independentOfTaskIds: [source.id] },
+      });
+      expect((await registry.getTask(review.id))?.executionRequirements).toEqual({
+        mode: 'subagent',
+        profileId: 'skeptic',
+        requiredSkillIds: ['review'],
+        independentOfTaskIds: [source.id],
+      });
+      await expect(
+        update.execute('bind-missing', {
+          taskId: review.id,
+          executionRequirements: { independentOfTaskIds: ['task_gone'] },
+        }),
+      ).rejects.toThrow('Independent source Task task_gone does not exist');
+    });
+
+    it('resolves a record id or an older version to the one current result and lists candidates otherwise', async () => {
+      const current = 'session://investigation/records/invart-2.json';
+      const store = (dir: string) =>
+        new FileTaskStore(dir, {
+          reviewArtifactHash: async (uri) => (uri === current ? 'b'.repeat(64) : null),
+          currentResultCandidates: async (ref) =>
+            ref === 'claim-1'
+              ? [current]
+              : ref === 'claim-2'
+                ? [current, 'session://investigation/records/other.json']
+                : [],
+        });
+      const { registry, update } = await open(store);
+      const task = await registry.createTask('Claim work');
+      await update.execute('start', { taskId: task.id, status: 'in_progress' });
+      await expect(
+        update.execute('ambiguous', {
+          taskId: task.id,
+          result: { disposition: 'completed', summary: 'Done', outputs: {}, resultRef: 'claim-2' },
+        }),
+      ).rejects.toThrow('names several current session results: session://investigation/records/invart-2.json');
+      const outcome = await update.execute('resolved', {
+        taskId: task.id,
+        result: { disposition: 'completed', summary: 'Done', outputs: {}, resultRef: 'claim-1' },
+      });
+      expect(textOf(outcome)).toContain(`resolved to ${current}`);
+      const execution = await registry.getExecution((await registry.getTask(task.id))!.currentExecutionId!);
+      expect(execution?.result).toMatchObject({ resultRef: current, resultHash: 'b'.repeat(64) });
+    });
+
+    it('lets a parent complete past a cancelled child and drops a prerequisite edge on request', async () => {
+      const { registry, update } = await open();
+      const parent = await registry.createTask('Parent', { executionRequired: false });
+      const child = await registry.createTask('Child', { parentTaskId: parent.id });
+      await registry.cancelTask(child.id, 'Not needed');
+      const downstream = await registry.createTask('Downstream', { blockedBy: [child.id] });
+      await expect(registry.updateTask(parent.id, { status: 'completed' })).resolves.toMatchObject({
+        status: 'completed',
+      });
+      await expect(registry.startExecution(downstream.id, { mode: 'direct' })).rejects.toThrow(
+        `Task ${child.id} (Child) is cancelled; drop the edge with task_update removeBlockedBy`,
+      );
+      await update.execute('drop', { taskId: downstream.id, removeBlockedBy: [child.id] });
+      expect(await registry.getTask(downstream.id)).toMatchObject({ blockedBy: [] });
+      expect((await registry.getTask(child.id))?.blocks).toEqual([]);
+      await expect(
+        update.execute('drop-again', { taskId: downstream.id, removeBlockedBy: [child.id] }),
+      ).rejects.toThrow('is not blocked by');
+    });
+
+    it('returns the same projection from task_get and task_list for a Task whose completion no longer holds', async () => {
+      const { registry, get, list } = await open();
+      const task = await registry.createTask('Stale', { executionRequired: false });
+      await registry.updateTask(task.id, { status: 'completed' });
+      const child = await registry.createTask('Late child', { executionRequired: false });
+      const store = (registry as unknown as { store: FileTaskStore }).store;
+      const record = (await store.loadTask(child.id))!;
+      record.parentTaskId = task.id;
+      await store.saveTask(record);
+      const read = JSON.parse(textOf(await get.execute('get', { taskId: task.id })));
+      expect(read.status).toBe('blocked');
+      expect(textOf(await list.execute('list', {}))).toContain(`${task.id}: Stale [blocked]`);
+    });
   });
 });

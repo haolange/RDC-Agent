@@ -4,6 +4,7 @@ import {
   grantDelegatedArtifactAccess,
   resolveDelegatedArtifactRead,
   assertDelegatedArtifactWrite,
+  delegatedOutputRefs,
   grantDelegatedOutput,
 } from './DelegatedArtifactAccess';
 import type { SessionArtifactResolver } from './SessionArtifactResolver';
@@ -76,6 +77,34 @@ describe('delegated artifact grants', () => {
       );
     } finally {
       release();
+    }
+  });
+  it('lets a child replace the records an earlier run of its Task wrote, never beyond its parent', () => {
+    const read = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['read'];
+    const inherited = 'session://investigation/records/earlier.json';
+    const foreign = 'session://investigation/records/foreign.json';
+    const releaseParent = grantDelegatedArtifactAccess('task-parent', 'root', [uri], [], { read }, [inherited]);
+    try {
+      // The earlier output is readable and replaceable, and listed with the investigation records the child wrote.
+      expect(() => assertDelegatedArtifactWrite('task-parent', inherited)).not.toThrow();
+      expect(resolveDelegatedArtifactRead('task-parent', inherited)).toEqual({ sessionId: 'root', expectedHash: hash });
+      expect(delegatedOutputRefs('task-parent', 'session://investigation/records/')).toEqual([
+        { uri: inherited, hash },
+      ]);
+      // A nested child inherits only what its parent holds.
+      const releaseNested = grantDelegatedArtifactAccess('task-nested', 'task-parent', [uri], [], { read }, [
+        inherited,
+        foreign,
+      ]);
+      try {
+        expect(() => assertDelegatedArtifactWrite('task-nested', inherited)).not.toThrow();
+        expect(() => assertDelegatedArtifactWrite('task-nested', foreign)).toThrow(/does not authorize/);
+        expect(() => resolveDelegatedArtifactRead('task-nested', foreign)).toThrow(/ARTIFACT_SESSION_DENIED/);
+      } finally {
+        releaseNested();
+      }
+    } finally {
+      releaseParent();
     }
   });
 });

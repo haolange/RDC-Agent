@@ -29,6 +29,7 @@ import {
   createSkillsCatalogTool,
 } from './WorkbenchTools';
 import { CompletionChecklistError, collectCompletionGaps } from './TurnCompletionChecklist';
+import { declaredTaskSettlement, joinActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import type { TurnHandle } from './TurnCoordinator';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { ActiveTurnLookup, ResolvedRuntimeTools, RuntimeToolResolver } from './orchestratorTypes';
@@ -45,7 +46,7 @@ export interface RuntimeToolAssemblyDeps {
   activeTurns: ActiveTurnLookup;
   memory: ScopedMemoryStores;
   subagentTools: Pick<SubagentRunner, 'createSubagentTools'>;
-  backgroundTools?: Pick<BackgroundSubagentService, 'createTools'>;
+  backgroundTools?: Pick<BackgroundSubagentService, 'createTools' | 'join'>;
 }
 
 export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPolicyCheck {
@@ -243,8 +244,29 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       availableTools.set(normalizeToolName(tool.name), tool);
     }
     const turnCompletionTool = createTurnCompletionTool(turnHandle, async (declaration) => {
+      if (sessionId && turnHandle) {
+        const joined = await joinActiveDelegations({
+          sessionId,
+          turnHandle,
+          declaration,
+          joinExecution: (executionId) => this.deps.backgroundTools?.join(executionId) ?? Promise.resolve(),
+        });
+        if (joined) turnHandle.noteCompletionAction(joined);
+      }
       const gaps = await collectCompletionGaps({ sessionId, turnHandle, declaration });
       if (gaps.length) throw new CompletionChecklistError(gaps);
+      const settlement = declaredTaskSettlement(declaration);
+      if (settlement && sessionId && turnHandle) {
+        const open = await listUnfinishedDirectTasks({
+          sessionId,
+          turnId: turnHandle.turnId,
+          generation: turnHandle.generation,
+        });
+        if (open.length)
+          turnHandle.noteCompletionAction(
+            `Direct Task(s) ${open.map((item) => item.taskId).join(', ')} are still open; the host settles them as ${settlement.disposition} with your summary when the turn ends.`,
+          );
+      }
     });
     availableTools.set(turnCompletionTool.name, turnCompletionTool);
     const runtimeContextTool = createRuntimeContextTool(

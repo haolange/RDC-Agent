@@ -25,8 +25,8 @@
       "complexity": 98
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 245,
-      "complexity": 72
+      "lines": 241,
+      "complexity": 67
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
       "complexity": 52
@@ -40,9 +40,6 @@
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
       "lines": 239,
       "complexity": 81
-    },
-    "src/main/agent-runtime/tasks/TaskRegistry.ts": {
-      "complexity": 42
     },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
       "complexity": 80

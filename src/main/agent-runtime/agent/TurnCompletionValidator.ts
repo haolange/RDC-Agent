@@ -3,7 +3,7 @@ import type { CompletionArtifactRef } from '../../sessions/run/executionOffer';
 import type { TurnBudgetEvidence } from '../../runtime/completionBudgetEvidence';
 import type { InvestigationDeliverable, InvestigationVerificationTarget } from '@shared/types/renderdocInvestigation';
 
-export type CompletionDisposition = 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
+export type CompletionDisposition = 'completed' | 'partial' | 'blocked' | 'budget_paused';
 
 export interface TurnCompletionInput {
   profileId: string;

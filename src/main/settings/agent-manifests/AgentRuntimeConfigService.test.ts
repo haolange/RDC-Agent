@@ -391,12 +391,16 @@ describe('AgentRuntimeConfigService scoped resources', () => {
     expect(combineActiveSkillAllowlists(reviewTools, [simplify?.allowedTools ?? [], ['artifact_read']])).toEqual(
       expect.arrayContaining(['artifact_read']),
     );
-    expect(combineActiveSkillAllowlists(reviewTools, [simplify?.allowedTools ?? [], ['artifact_read']])).not.toEqual(
-      expect.arrayContaining(['turn_complete']),
-    );
+    // turn_complete is never narrowed away; the work tools the second list leaves out are.
+    const narrowedFurther = combineActiveSkillAllowlists(reviewTools, [
+      simplify?.allowedTools ?? [],
+      ['artifact_read'],
+    ]);
+    expect(narrowedFurther).toEqual(expect.arrayContaining(['turn_complete']));
+    expect(narrowedFurther).not.toEqual(expect.arrayContaining(['read_file']));
     const provenance = service.loadSkill('artifact-provenance');
     expect(provenance?.allowedTools).toEqual([]);
-    expect(provenance?.instructions).toContain('sourceRefs.length >= 1');
+    expect(provenance?.instructions).toContain('至少一个来源');
     const execution = service.loadSkill('renderdoc-execution');
     const causal = service.loadSkill('debugger-causal-method');
     const architecture = service.loadSkill('analyzer-architecture-method');

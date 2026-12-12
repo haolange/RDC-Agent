@@ -130,7 +130,12 @@ const EvidenceRecordShape = z
         .strict(),
     ),
     taskRef: optionalNonEmpty,
-    claimIds: z.array(nonEmpty),
+    claimIds: z
+      .array(nonEmpty)
+      .default([])
+      .describe(
+        'Optional. Claims this evidence is about; a Claim also links its Evidence through its own evidenceIds, so omit this when the Claim does not exist yet.',
+      ),
     experimentId: nonEmpty.nullable().optional(),
     region: z
       .object({
@@ -178,7 +183,7 @@ const CompactProvenanceSchema = z
 const projectionKindHelp =
   'Optional for an original Claim (omit or null); compact, report, and view denote projections of existing Claims.';
 const compactProvenanceHelp =
-  'Optional for an original Claim (omit or null); a projection requires a non-empty array of source Claim fields.';
+  'Optional for an original Claim (omit or null); a projection requires a non-empty array of entries naming a source Claim by sourceClaimId. sourceEpistemicStatus and sourceVerificationLevel may be omitted: the program fills them from the source Claim, and a value you give must match it.';
 
 const ClaimRecordShape = z
   .object({

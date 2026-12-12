@@ -11,7 +11,6 @@ import {
   type InvestigationRecord,
   type InvestigationReport,
   type KnowledgeProposal,
-  type WorldState,
 } from '@shared/types/renderdocInvestigation';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import { assertImageRefsReceipted } from '../sessions/artifacts/ToolReceiptImages';
@@ -22,6 +21,7 @@ import {
   assertChallengeRecordRefs,
   assertCheckpointRecordRefs,
   assertClaimRecordRefs,
+  assertMeasuredBaseline,
   assertEvidenceLinks,
   assertObservedToolEvidenceHasArtifact,
   assertOptimizerExperimentClose,
@@ -38,6 +38,14 @@ import type { InvestigationMutationReader } from './investigationArtifactMutatio
 import type { InvestigationIndexDocument, InvestigationIndexEntry } from './investigationRecordKeys';
 import type { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
 import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+
+function sourceHashMismatch(artifactId: string, currentHash: string): InvestigationError {
+  return new InvestigationError(
+    'INVESTIGATION_HASH_MISMATCH',
+    `source ${artifactId} hash mismatch: expectedHash is not the hash of that version (${currentHash}); omit expectedHash to cite it as it is`,
+    { invariantId: 'S-CTX-01' },
+  );
+}
 
 /** What record checks read from the owning service: the resolver, receipts and the verified index. */
 export interface InvestigationRecordCheckHost {
@@ -71,12 +79,6 @@ export class InvestigationRecordChecks {
             getClaim: (claimId) => claimSetItems.find((item) => item.claimId === claimId) ?? lookup.getClaim(claimId),
           }
         : lookup;
-    if (kind === 'world_state' && mission === 'optimizer' && 'status' in (record as WorldState).benchmark) {
-      throw new InvestigationError(
-        'INVESTIGATION_SCHEMA_INVALID',
-        'Optimizer WorldState requires measured benchmark settings',
-      );
-    }
     if (kind === 'evidence') {
       this.assertEvidenceInvariants(sessionId, record as EvidenceRecord, lookup);
     }
@@ -111,6 +113,7 @@ export class InvestigationRecordChecks {
         }
       }
       assertOptimizerExperimentClose(experiment, mission);
+      if (mission === 'optimizer') assertMeasuredBaseline(experiment, lookup);
     }
     if (kind === 'challenge') {
       assertChallengeRecordRefs(record as ChallengeRecord, lookup);
@@ -155,12 +158,12 @@ export class InvestigationRecordChecks {
         expectedHash: source.expectedHash.replace(/^sha256:/i, ''),
       });
       if (!hashesEqual(source.expectedHash, read.hash) || !hashesEqual(source.expectedHash, entry.contentHash)) {
-        throw new InvestigationError('INVESTIGATION_HASH_MISMATCH', `source ${source.artifactId} hash mismatch`, {
-          invariantId: 'S-CTX-01',
-        });
+        throw sourceHashMismatch(source.artifactId, entry.contentHash);
       }
     } catch (error) {
       if (error instanceof InvestigationError) throw error;
+      if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_HASH_MISMATCH')
+        throw sourceHashMismatch(source.artifactId, entry.contentHash);
       const message = error instanceof SessionArtifactError || error instanceof Error ? error.message : String(error);
       throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', message, { invariantId: 'S-CTX-01' });
     }

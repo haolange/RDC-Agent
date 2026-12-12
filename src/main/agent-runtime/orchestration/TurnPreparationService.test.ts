@@ -104,9 +104,9 @@ it('rejects delegated Skill intersections that make required source reads and st
     toolAllowlist: ['artifact_read', 'turn_complete', 'read_file', 'tool_search'],
     frozenDelegationCapsule: capsule,
   };
-  await expect(prepare(segments, overrides)).rejects.toThrow(
-    /DELEGATION_PREPARATION_CONFLICT:.*turn_complete.*artifact_read/,
-  );
+  // turn_complete stays available whatever the methods narrow; only the source reader is lost to the intersection.
+  await expect(prepare(segments, overrides)).rejects.toThrow(/DELEGATION_PREPARATION_CONFLICT:.*artifact_read/);
+  await expect(prepare(segments, overrides)).rejects.not.toThrow(/turn_complete/);
   expect(mock.acquire).not.toHaveBeenCalled();
 
   mock.load.mockImplementation((id: string) => ({

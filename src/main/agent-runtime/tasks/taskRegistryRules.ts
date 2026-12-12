@@ -117,7 +117,9 @@ export function validateBudget(budget: TaskExecutionRecord['budget'], requireRem
       `Task execution subagent budget is already exhausted: started ${budget.subagents} of ${budget.maxSubagents}.`,
     );
   if (budget.maxChildDepth !== undefined && budget.childDepth > budget.maxChildDepth)
-    throw new Error('Task execution child-depth budget is exceeded.');
+    throw new Error(
+      `Task execution child-depth budget is exceeded: depth ${budget.childDepth} of at most ${budget.maxChildDepth}.`,
+    );
   if (
     !Number.isFinite(budget.startedAt) ||
     (budget.deadlineAt !== undefined && (!Number.isFinite(budget.deadlineAt) || budget.deadlineAt < 0))
@@ -127,7 +129,7 @@ export function validateBudget(budget: TaskExecutionRecord['budget'], requireRem
   // deadline still bars starting a new execution, but must not prevent the
   // expired execution from recording consumption and settling its result.
   if (requireRemainingTime && budget.deadlineAt !== undefined && budget.deadlineAt <= Date.now())
-    throw new Error('Task execution deadline is expired.');
+    throw new Error(`Task execution deadline is expired: it ended at ${new Date(budget.deadlineAt).toISOString()}.`);
 }
 
 export function validateRootBudget(budget: TaskRootBudgetRecord): void {
@@ -142,7 +144,19 @@ export function validateRootBudget(budget: TaskRootBudgetRecord): void {
     budget.updatedAt,
   ];
   if (values.some((value) => !Number.isFinite(value) || value < 0)) throw new Error('Invalid root Task budget.');
+  const exhausted = rootBudgetExhaustion(budget);
   if (budget.toolCalls > budget.maxToolCalls || budget.subagents > budget.maxSubagents) {
-    throw new Error('Root Task budget is exhausted.');
+    throw new Error(exhausted ?? 'Root Task budget is exhausted.');
   }
+}
+
+/** The limit a root budget has reached, with its cap and what was used, or null while it has capacity. */
+export function rootBudgetExhaustion(budget: TaskRootBudgetRecord): string | null {
+  const reached: string[] = [];
+  if (budget.deadlineAt <= Date.now()) reached.push(`deadline ${new Date(budget.deadlineAt).toISOString()} has passed`);
+  if (budget.toolCalls >= budget.maxToolCalls)
+    reached.push(`tool calls ${budget.toolCalls} used of ${budget.maxToolCalls}`);
+  if (budget.subagents > budget.maxSubagents)
+    reached.push(`subagents ${budget.subagents} used of ${budget.maxSubagents}`);
+  return reached.length ? `Root Task budget is exhausted: ${reached.join('; ')}.` : null;
 }

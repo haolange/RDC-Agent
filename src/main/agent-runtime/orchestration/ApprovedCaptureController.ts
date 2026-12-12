@@ -171,7 +171,13 @@ export class ApprovedCaptureController {
     this.assertRecovered();
     const scope = this.input.captureScope;
     const chosen = scope?.inputs.find((item) => item.inputId === inputId);
-    if (!scope || !chosen) throw new AppError('RDC_CAPTURE_NOT_APPROVED', 'input is not in the approved plan.');
+    if (!scope || !chosen)
+      throw new AppError(
+        'RDC_CAPTURE_NOT_APPROVED',
+        scope
+          ? `input ${inputId} is not in the approved plan. Planned inputs: ${scope.inputs.map((item) => item.inputId).join(', ') || 'none'}.`
+          : `input ${inputId} cannot be selected: this turn has no approved capture plan.`,
+      );
     const destination = { inputId, contentSha256: chosen.contentSha256, deviceId: scope.deviceId };
     this.input.host.assertPlan();
     await this.input.host.verifyDestination(destination);
@@ -683,7 +689,10 @@ export class ApprovedCaptureController {
   ): Promise<{ receipt: InvestigationContentRef; current: RdcLifecyclePoint | null }> {
     await this.input.host.quiescent();
     if (from?.native.replacementCount)
-      throw new AppError('RDC_SWITCH_REPLACEMENTS_ACTIVE', 'restore replacements before changing capture.');
+      throw new AppError(
+        'RDC_SWITCH_REPLACEMENTS_ACTIVE',
+        `${from.native.replacementCount} shader replacement(s) are active in the current capture; list them with rd.shader.list_replacements and revert each with rd.shader.revert_replacement before changing capture.`,
+      );
     const failureKey = JSON.stringify({ inputId: destination?.inputId ?? null, from: from?.inputId ?? null });
     if (this.lastFailure === failureKey)
       throw new AppError('RDC_SWITCH_REPEATED_FAILURE', 'the same transition already failed in this turn.');

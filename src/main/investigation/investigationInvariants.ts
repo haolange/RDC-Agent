@@ -209,6 +209,23 @@ export function assertOptimizerExperimentClose(experiment: ExperimentRecord, mis
   }
 }
 
+/**
+ * An Optimizer experiment compares against a baseline whose benchmark settings were measured. A WorldState that records
+ * `not_measured` is fine for any other record; only the baseline an experiment stands on must carry measured settings.
+ */
+export function assertMeasuredBaseline(experiment: ExperimentRecord, lookup: InvestigationLookup): void {
+  const baseline = lookup.getWorldState(experiment.baselineWorldStateId);
+  if (!baseline || !('status' in baseline.benchmark)) return;
+  throw new InvestigationError(
+    'INVESTIGATION_INVARIANT_VIOLATION',
+    `Optimizer experiment ${experiment.experimentId} needs a baseline WorldState with measured benchmark settings, but ${baseline.worldStateId} records its benchmark as not_measured (${baseline.benchmark.reason}). Measure the benchmark, write the WorldState again with the same worldStateId (it becomes a new version), then write the experiment.`,
+    {
+      invariantId: 'S-STATE-01',
+      details: { experimentId: experiment.experimentId, worldStateId: baseline.worldStateId },
+    },
+  );
+}
+
 export function assertReportContractPresent(
   report: InvestigationReport,
   lookup: InvestigationLookup,

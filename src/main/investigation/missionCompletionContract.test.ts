@@ -370,21 +370,18 @@ describe('missionCompletionContract', () => {
     ).toBeUndefined();
   });
 
-  it.each(['partial', 'blocked', 'cancelled'] as const)(
-    'allows honest %s without promoting a report',
-    (disposition) => {
-      expect(() =>
-        enforceMissionTurnCompletion({
-          profileId: 'debugger',
-          completionContract: 'investigation-report',
-          investigationMission: 'debugger',
-          sessionId: SESSION_ID,
-          finalAnswerText: 'Unresolved.',
-          disposition,
-        }),
-      ).not.toThrow();
-    },
-  );
+  it.each(['partial', 'blocked'] as const)('allows honest %s without promoting a report', (disposition) => {
+    expect(() =>
+      enforceMissionTurnCompletion({
+        profileId: 'debugger',
+        completionContract: 'investigation-report',
+        investigationMission: 'debugger',
+        sessionId: SESSION_ID,
+        finalAnswerText: 'Unresolved.',
+        disposition,
+      }),
+    ).not.toThrow();
+  });
 
   it.each(MISSIONS)('%s cannot complete without a report', (mission) => {
     const { service } = createInvestigationHarness();

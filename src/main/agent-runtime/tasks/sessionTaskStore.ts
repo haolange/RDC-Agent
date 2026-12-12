@@ -13,7 +13,7 @@ import { AppError } from '@shared/errors/appError';
 import { childScopePrefix, isTransientScopeId } from '@shared/utils/executionScope';
 import { appPathService } from '../../runtime/AppPathService';
 import { FileTaskStore, MemoryTaskStore, type TaskStore } from './TaskStore';
-import { currentTaskReviewArtifactHash } from './TaskReviewArtifact';
+import { currentTaskReviewArtifactHash, currentTaskReviewArtifactUris } from './TaskReviewArtifact';
 
 /** 将 sessionId 归一化为文件系统安全的目录名。 */
 function safeSegment(sessionId: string): string {
@@ -46,6 +46,10 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
       const { sessionArtifactResolver } = await import('../../sessions/artifacts/SessionArtifactResolver');
       const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');
       return currentTaskReviewArtifactHash(sessionId, uri, sessionArtifactResolver, investigationArtifactService);
+    },
+    currentResultCandidates: async (ref) => {
+      const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');
+      return currentTaskReviewArtifactUris(sessionId, ref, investigationArtifactService);
     },
     verifyRuntimeEpoch: async (epoch, preparation) => {
       try {

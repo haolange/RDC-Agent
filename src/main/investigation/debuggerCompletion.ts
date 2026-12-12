@@ -184,7 +184,7 @@ function causalMethodGap(
           : !report.experimentIds.includes(claim.experimentId)
             ? `The report cites causal Claim ${claim.claimId} but not its experiment ${claim.experimentId}; add it to report.experimentIds.`
             : undefined;
-    if (gap) return { gap, checked: [] };
+    if (gap || !claim.experimentId) return { gap: gap ?? '', checked: [] };
     const entry = service.currentRecordVersion(sessionId, 'experiment', claim.experimentId);
     if (!entry)
       return { gap: `The current ${report.mission} experiment ${claim.experimentId} is missing.`, checked: [] };

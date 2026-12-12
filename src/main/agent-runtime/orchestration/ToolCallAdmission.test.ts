@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { shellTool } from '../tools/primitives/ShellTool';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
 import {
+  admitToolCall,
   ORCHESTRATOR_REPLAY_DENIAL,
   orchestratorReplayDenial,
   validateToolArguments,
@@ -64,5 +65,45 @@ describe('validateToolArguments', () => {
     expect(text).toContain('TOOL_SCHEMA_VIOLATION');
     expect(text).toContain('Parameters of mcp__kb__search');
     expect(text).toContain('required');
+  });
+});
+
+describe('admitToolCall under a Skill allowed-tools list', () => {
+  const turnComplete = { name: 'turn_complete', spec: RDC_PROBE_TOOL_SPEC } as unknown as AgentTool;
+  const grep = { name: 'grep', spec: RDC_PROBE_TOOL_SPEC } as unknown as AgentTool;
+  const scope = {
+    agentId: 'general',
+    sessionId: 's',
+    runtimeContext: undefined,
+    plan: undefined,
+    effectiveToolAllowlist: ['*'],
+    tools: new Map([
+      ['turn_complete', turnComplete],
+      ['grep', grep],
+    ]),
+    activeSkillAllowlist: new Set(['read_file']),
+    planActivatedDeferredTools: new Set<string>(),
+    reservedCallIds: new Set<string>(),
+  };
+  const deps = {
+    slots: {} as never,
+    activeTurns: { getActiveTurn: () => null },
+    toolPolicy: {
+      isAllowedForRuntime: () => true,
+      matchesToolAllowlist: (name: string, list: string[]) => list.includes(name),
+    },
+  };
+  const admit = (name: string) =>
+    admitToolCall(
+      deps,
+      scope as never,
+      { type: 'toolCall', id: 'c', name, arguments: {} } as never,
+      (async () => ({ denied: true })) as never,
+      () => undefined,
+    );
+
+  it('admits turn_complete although the Skill does not list it, and still denies a work tool it does not list', () => {
+    expect(admit('turn_complete')).toMatchObject({ ok: true });
+    expect(admit('grep')).toMatchObject({ ok: false });
   });
 });

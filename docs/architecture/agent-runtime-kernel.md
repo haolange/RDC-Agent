@@ -77,7 +77,7 @@ Agent 达到 `maxTurns` 时，只有已经获得 canonical final 才能正常完
 - 新配置只在后续 prepareTurn 冻结时生效，在途回合、已有 Task 消费、期限与历史不变，也不因此自动重启或续跑。
 - 临近上限的剩余请求只由 runtime 在最后几次请求临时告知；计划引用这些冻结限制与用户明确限制，阶段调用数仅为可调整估算，不另设停止门。
 
-`turn_complete` 在接受声明前核对本回合 direct Task 执行是否均已由所属 Task 结算；未结算时返回可操作的 `TASK_COMPLETION_DENIED`，不给模型制造“已声明完成”的假回执。若模型绕过声明直接终答，父回合最终门禁仍将遗留执行标为 blocked，并以本地 Task 完整性诊断收口，不归咎 Provider。
+`turn_complete` 申报 `completed` 前核对本回合 direct Task 执行是否均已由所属 Task 结算；未结算时返回可操作的 `TASK_COMPLETION_DENIED`，不给模型制造“已声明完成”的假回执。申报 `partial` 或 `blocked` 时，遗留执行由程序在回合结束时按所申报的处置与摘要结算，不再拒绝。若模型绕过声明直接终答，父回合最终门禁仍将遗留执行标为 blocked，并以本地 Task 完整性诊断收口，不归咎 Provider。
 
 `AgentLoop` 在 Provider 流失败时从本回合内存上下文移除未提交的 partial assistant，再应用既有恢复决策；UI 已收到的流式事件仍用于失败诊断。这样重试不会将尚未执行的工具调用作为缺失结果的历史调用发往下一个 Provider 请求。
 

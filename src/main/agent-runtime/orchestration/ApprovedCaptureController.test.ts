@@ -269,7 +269,9 @@ it('binds the frozen input content and device to the current lease', async () =>
 it('switches only approved captures, records epochs, and restores the original event and target', async () => {
   const f = fixture();
   await f.controller.initialize();
-  await expect(f.controller.select('unapproved')).rejects.toThrow('RDC_CAPTURE_NOT_APPROVED');
+  await expect(f.controller.select('unapproved')).rejects.toThrow(
+    /RDC_CAPTURE_NOT_APPROVED.*input unapproved is not in the approved plan\. Planned inputs: a, b/,
+  );
   expect(f.host.open).not.toHaveBeenCalled();
   expect(await f.controller.select('b')).toMatchObject({ changed: true, current: { inputId: 'b' } });
   expect(f.turn.runtimeEpochs).toHaveLength(1);
@@ -297,7 +299,9 @@ it('refuses active replacements and suppresses a repeated failed transition with
   const changed = point('a', 42);
   changed.native.replacementCount = 1;
   f.setCurrent(changed);
-  await expect(f.controller.select('b')).rejects.toThrow('RDC_SWITCH_REPLACEMENTS_ACTIVE');
+  await expect(f.controller.select('b')).rejects.toThrow(
+    /RDC_SWITCH_REPLACEMENTS_ACTIVE.*1 shader replacement\(s\) are active.*rd\.shader\.revert_replacement/,
+  );
   expect(f.host.open).not.toHaveBeenCalled();
   f.setCurrent(point('a', 42));
   vi.mocked(f.host.open).mockRejectedValueOnce(new Error('RDC_OPEN_FAILED: native replay failed'));

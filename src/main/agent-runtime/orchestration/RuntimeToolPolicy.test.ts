@@ -194,4 +194,25 @@ describe('combineActiveSkillAllowlists', () => {
     expect(review).not.toContain('rdc_probe');
     expect(review).not.toContain('subagent');
   });
+
+  it('never narrows away the tools that close the turn and track its Tasks, but still narrows subagent', () => {
+    const runtime = [
+      'read_file',
+      'grep',
+      'turn_complete',
+      'task_create',
+      'task_update',
+      'task_get',
+      'task_list',
+      'task_stop',
+      'subagent_report',
+      'subagent',
+    ];
+    const narrowed = combineActiveSkillAllowlists(runtime, [['read_file']])!;
+    expect(narrowed).toEqual(
+      expect.arrayContaining(['read_file', 'turn_complete', 'task_update', 'task_stop', 'subagent_report']),
+    );
+    expect(narrowed).not.toContain('grep');
+    expect(narrowed).not.toContain('subagent');
+  });
 });
