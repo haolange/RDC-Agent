@@ -16,7 +16,7 @@ import { globTool as productionGlob } from '../tools/primitives/GlobTool';
 import { grepTool as productionGrep } from '../tools/primitives/GrepTool';
 import { writeFileTool as productionWriteFile } from '../tools/primitives/WriteFileTool';
 import { editFileTool as productionEditFile } from '../tools/primitives/EditFileTool';
-import { webSearchTool as productionWebSearch } from '../tools/primitives/WebTools';
+import { webFetchTool, webSearchTool as productionWebSearch } from '../tools/primitives/WebTools';
 import { deleteFileTool as productionDeleteFile } from '../tools/file/DeleteFileTool';
 import { moveFileTool as productionMoveFile } from '../tools/file/MoveFileTool';
 import { shellTool as productionShell } from '../tools/primitives/ShellTool';
@@ -428,49 +428,47 @@ describe('AgentPermissionPolicyService network tools', () => {
     expect(decision.action).toBe('allow');
   });
 
-  it('requests approval for network tools in default mode', () => {
-    mockSettings.agentRuntime.permissions.mode = 'default';
-
-    const decision = service.evaluate({
+  const fetchTool: AgentTool = { ...webSearchTool, name: 'web_fetch', effects: webFetchTool.effects };
+  const fetchCall = (url: string): ToolCall => ({ id: 'tc-fetch', name: 'web_fetch', arguments: { url } });
+  const evaluateNetwork = (tool: AgentTool, toolCall: ToolCall, grantedNetworkHosts?: ReadonlySet<string>) =>
+    service.evaluate({
       ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: webSearchTool,
-      toolCall: makeWebSearchToolCall('RenderDoc'),
+      tool,
+      toolCall,
       projectRootPath: 'D:\\Projects\\Demo',
+      grantedNetworkHosts,
     });
 
-    expect(decision.action).toBe('ask_user');
-    expect(decision.reason).toContain('Network tool "web_search" requires approval');
-    expect(decision.risk).toBe('medium');
-  });
+  it.each(['default', 'auto-review', 'custom'] as const)(
+    'runs a search of a fixed public service in %s mode',
+    (mode) => {
+      mockSettings.agentRuntime.permissions.mode = mode;
+      expect(evaluateNetwork(webSearchTool, makeWebSearchToolCall('FDeferredLightUniformStruct')).action).toBe('allow');
+    },
+  );
 
-  it('sends an outbound request to the review model in auto-review mode', () => {
+  it.each(['default', 'custom'] as const)(
+    'asks once per host for a fetch in %s mode and lets the session reach that host afterwards',
+    (mode) => {
+      mockSettings.agentRuntime.permissions.mode = mode;
+      const first = evaluateNetwork(fetchTool, fetchCall('https://docs.unrealengine.com/5.3/en-US/'));
+      expect(first).toMatchObject({ action: 'ask_user', risk: 'medium', sessionHost: 'docs.unrealengine.com' });
+      expect(first.reason).toBe('Network tool "web_fetch" requires approval in the current permission mode.');
+      const granted = new Set(['docs.unrealengine.com']);
+      expect(evaluateNetwork(fetchTool, fetchCall('https://docs.unrealengine.com/other'), granted).action).toBe(
+        'allow',
+      );
+      expect(evaluateNetwork(fetchTool, fetchCall('https://example.com/'), granted).action).toBe('ask_user');
+    },
+  );
+
+  it('sends a fetch to the review model in auto-review mode, without a session grant', () => {
     mockSettings.agentRuntime.permissions.mode = 'auto-review';
-
-    const decision = service.evaluate({
-      ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: webSearchTool,
-      toolCall: makeWebSearchToolCall('RenderDoc'),
-      projectRootPath: 'D:\\Projects\\Demo',
-    });
-
-    expect(decision.action).toBe('auto_review');
-    expect(decision.risk).toBe('medium');
-    expect(
-      routeAdmissionRequest({ decision, tool: webSearchTool, toolCall: makeWebSearchToolCall('RenderDoc') }),
-    ).toEqual({ route: 'model' });
-  });
-
-  it('keeps network tools under approval in custom mode', () => {
-    mockSettings.agentRuntime.permissions.mode = 'custom';
-
-    const decision = service.evaluate({
-      ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: webSearchTool,
-      toolCall: makeWebSearchToolCall('RenderDoc'),
-      projectRootPath: 'D:\\Projects\\Demo',
-    });
-
-    expect(decision.action).toBe('ask_user');
+    const toolCall = fetchCall('https://registry.khronos.org/SPIR-V/');
+    const decision = evaluateNetwork(fetchTool, toolCall);
+    expect(decision).toMatchObject({ action: 'auto_review', risk: 'medium' });
+    expect(decision.sessionHost).toBeUndefined();
+    expect(routeAdmissionRequest({ decision, tool: fetchTool, toolCall })).toEqual({ route: 'model' });
   });
 });
 

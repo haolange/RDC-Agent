@@ -146,8 +146,11 @@ export interface AgentToolEffects {
   readonly writes?: readonly string[];
   /** Argument holding a glob whose fixed prefix is a read location. */
   readonly readPattern?: string;
-  /** The call reaches the network. */
-  readonly network?: boolean;
+  /**
+   * The call reaches the network. `url` names the argument that chooses the destination; without it the call goes
+   * only to fixed public services the tool itself names, and what it sends is a part of what the model already sees.
+   */
+  readonly network?: { readonly url?: string };
 }
 
 export interface AgentToolResult<TDetails = unknown> {
@@ -194,7 +197,7 @@ export function toolMayRequireApproval(tool: Pick<AgentTool, 'name' | 'spec' | '
     tool.spec.requiresApproval ||
     tool.spec.shellCommand ||
     tool.spec.hostCode ||
-    tool.effects?.network ||
+    tool.effects?.network?.url ||
     tool.effects?.writes?.length ||
     tool.permissionHint === 'mutation' ||
     tool.permissionHint === 'destructive' ||

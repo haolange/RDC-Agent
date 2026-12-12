@@ -15,6 +15,7 @@ export const zhComposer = {
   'composer.toolApprovalKicker': '等待审批',
   'composer.toolApprovalDeny': '拒绝',
   'composer.toolApprovalApproveOnce': '批准一次',
+  'composer.toolApprovalAllowHost': '本会话允许 {host}',
   'composer.effort.popupTitle': '模型与思考',
   'composer.effort.thinkingSwitch': '思考',
   'composer.effort.thinkingSwitchHint': '这个模型只能开启或关闭思考，没有档位。',

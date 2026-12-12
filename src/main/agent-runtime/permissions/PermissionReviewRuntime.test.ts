@@ -198,7 +198,7 @@ it('keeps the authority prefix stable and sends only exact host actions and whit
   });
   await executePermissionReview({
     ...input,
-    action: { tool: 'web_search', arguments: { query: 'Vulkan RelaxedPrecision banding' }, outbound: true },
+    action: { tool: 'web_fetch', arguments: { url: 'https://registry.khronos.org/SPIR-V/' }, outbound: true },
   });
   const [first, second, third] = mock.write.mock.calls.map(([snapshot]) => snapshot.value);
   expect(first.promptPlan.systemPrompt).toBe(second.promptPlan.systemPrompt);
@@ -213,7 +213,7 @@ it('keeps the authority prefix stable and sends only exact host actions and whit
     hostContext: { workspaceRoot: null },
   });
   expect(JSON.parse(third.messages[0].content)).toEqual({
-    pendingAction: { tool: 'web_search', outboundRequest: { query: 'Vulkan RelaxedPrecision banding' } },
+    pendingAction: { tool: 'web_fetch', outboundRequest: { url: 'https://registry.khronos.org/SPIR-V/' } },
     hostContext: { workspaceRoot: null },
   });
 });

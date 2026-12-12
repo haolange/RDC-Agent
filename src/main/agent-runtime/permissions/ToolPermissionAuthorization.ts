@@ -13,6 +13,7 @@ import {
   type ToolApprovalRequestInput,
 } from './AgentToolApprovalRequestService';
 import { routeAdmissionRequest, type TurnAdmission } from './PermissionAdmission';
+import { grantNetworkHost, grantedNetworkHosts } from './NetworkHostGrants';
 import { isToolDeniedByPolicy } from './PolicyCompiler';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 import type { PermissionReviewer } from './PermissionReviewRuntime';
@@ -71,7 +72,11 @@ export async function authorizeToolPermission(
   permissionState: RuntimePermissionState,
   signal: AbortSignal,
 ) {
-  const decision = agentPermissionPolicyService.evaluate({ ...input.decision, permissionState });
+  const decision = agentPermissionPolicyService.evaluate({
+    ...input.decision,
+    permissionState,
+    grantedNetworkHosts: grantedNetworkHosts(input.approval?.sessionId),
+  });
   const toolCall = input.decision.toolCall;
   const argumentsSha256 = auditArgumentsHash(toolCall.arguments);
   const operation = decision.operation ?? toolCall.name;
@@ -135,8 +140,10 @@ export async function authorizeToolPermission(
       reason,
       risk: decision.risk,
       signal,
+      ...(decision.sessionHost ? { sessionHost: decision.sessionHost } : {}),
     });
     if (!approved) throw new ToolPermissionDenied(`User denied this tool call. ${reason}`);
+    if (decision.sessionHost && approval.sessionId) grantNetworkHost(approval.sessionId, decision.sessionHost);
   }
   if (decision.action === 'auto_review') {
     if (!approval) throw new ToolPermissionDenied('Auto-review requires an active conversation turn.');
@@ -150,7 +157,7 @@ export async function authorizeToolPermission(
           ? {
               tool: toolCall.name,
               arguments: structuredClone(toolCall.arguments),
-              outbound: !!input.decision.tool.effects?.network,
+              outbound: !!input.decision.tool.effects?.network?.url,
               facts: {
                 workspaceRoot: input.decision.executionContext?.workspaceRoot ?? input.decision.projectRootPath ?? null,
               },

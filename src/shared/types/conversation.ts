@@ -243,6 +243,8 @@ export interface ConversationToolApproval {
   failedChecks?: AdmissionCheck[];
   /** A user approval handed over by an auto-review that could not decide. */
   escalatedFrom?: ToolApprovalEscalation;
+  /** The host approving lets the session reach from then on, without asking again. */
+  sessionHost?: string;
   /** Host-confirmed review failure, never parsed from the model's reason. */
   errorCode?: string;
   answer?: string;

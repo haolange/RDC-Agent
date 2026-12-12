@@ -13,6 +13,7 @@ import { fileOperationBoundary } from '../../runtime/FileOperationBoundary';
 import { matchShellFileToolBypass } from './shellFileToolBypass';
 import { matchesDeniedCommandPrefix, shellCommandRiskAnalyzer } from './ShellCommandRiskAnalyzer';
 import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from './PolicyCompiler';
+import { networkHostOf } from './NetworkHostGrants';
 import type { AgentPermissionMode, AgentPermissionSettings } from '@shared/types/settings';
 import type { CompiledPolicy, PolicyApprovalFloor } from './PolicyCompiler';
 import type { AgentTool, ToolExecutionContext } from '../agent/AgentTool';
@@ -45,6 +46,8 @@ export interface AgentPermissionDecision {
   rdcOverwriteFiles?: ToolExecutionContext['rdcOverwriteFiles'];
   rdcProtectedPaths?: readonly string[];
   rdcAuthorized?: ToolExecutionContext['rdcAuthorized'];
+  /** The host a user approval of this call lets the session reach from then on. */
+  sessionHost?: string;
 }
 
 export type RdcShellBaseline = (
@@ -74,6 +77,8 @@ export interface AgentPermissionDecisionInput {
   /** Frozen constraints, explicitly supplied by the prepared plan. */
   permissionConstraints: Omit<AgentPermissionSettings, 'mode'>;
   permissionState: RuntimePermissionState;
+  /** Hosts the user let this session reach from an earlier approval card. */
+  grantedNetworkHosts?: ReadonlySet<string>;
   /** Turn 冻结的 CompiledPolicy；缺省视为空策略。 */
   compiledPolicy?: CompiledPolicy;
   /** The current session's own folders (attachments, artifacts); readable by read-only file tools only. */
@@ -359,6 +364,27 @@ function applyPolicyFloor(
   return operation ? applyFloor(decision, resolvePolicyApprovalFloor(policy, operation), operation) : decision;
 }
 
+/**
+ * A destination the model chooses can carry session data to any host; a fixed public service cannot, so only the first
+ * reaches here. A user approval covers the host for the rest of the session.
+ */
+function networkDecision(input: AgentPermissionDecisionInput, mode: AgentPermissionMode): AgentPermissionDecision {
+  const host = networkHostOf(input.tool, input.toolCall.arguments);
+  if (host && input.grantedNetworkHosts?.has(host))
+    return {
+      action: 'allow',
+      risk: 'low',
+      reason: `${host} was approved earlier in this session.`,
+      temporaryPathRoots: [],
+    };
+  const decision = request(
+    mode,
+    `Network tool "${input.toolCall.name}" requires approval in the current permission mode.`,
+    'medium',
+  );
+  return host && decision.action === 'ask_user' ? { ...decision, sessionHost: host } : decision;
+}
+
 function request(
   mode: AgentPermissionMode,
   reason: string,
@@ -440,7 +466,7 @@ export class AgentPermissionPolicyService {
 
     const baseline = this.evaluateBaseline(input, permissions, mode, workspaceRoot);
     // The review model judges what it can see whole: a host program's text, or an outbound request's query or URL.
-    const modelReviewable = !!spec.shellCommand || !!spec.hostCode || !!input.tool.effects?.network;
+    const modelReviewable = !!spec.shellCommand || !!spec.hostCode || !!input.tool.effects?.network?.url;
     if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !modelReviewable) baseline.action = 'ask_user';
     return applyPolicyFloor(input, observed ? { ...baseline, operation: observed } : baseline);
   }
@@ -541,13 +567,7 @@ export class AgentPermissionPolicyService {
       );
     }
 
-    if (input.tool.effects?.network) {
-      return request(
-        mode,
-        `Network tool "${input.toolCall.name}" requires approval: fetched content and requested URLs leave this machine.`,
-        'medium',
-      );
-    }
+    if (input.tool.effects?.network?.url) return networkDecision(input, mode);
 
     if (toolMayRequireApproval(input.tool))
       return request(mode, `Tool "${input.toolCall.name}" requires authorization for its declared effects.`, 'medium');

@@ -13,6 +13,8 @@ export interface PendingToolApprovalRequest {
   reviewer?: string;
   /** The checks an auto-review could not establish before handing this action to the user. */
   escalatedChecks?: AdmissionCheck[];
+  /** The host approving lets the session reach from then on. */
+  sessionHost?: string;
 }
 
 export const findPendingToolApproval = (messages: ConversationMessage[]): PendingToolApprovalRequest | null => {
@@ -44,6 +46,7 @@ export const findPendingToolApproval = (messages: ConversationMessage[]): Pendin
             : 'medium') as PendingToolApprovalRequest['risk'],
           reviewer: toolCall.approval.reviewer,
           ...(toolCall.approval.escalatedFrom ? { escalatedChecks: toolCall.approval.escalatedFrom.failedChecks } : {}),
+          ...(toolCall.approval.sessionHost ? { sessionHost: toolCall.approval.sessionHost } : {}),
         };
       }
     }

@@ -91,22 +91,22 @@ describe('searchTools', () => {
     expect(page.matches[0]?.requiresApproval).toBe(true);
   });
 
-  it('filters declared network access and external execution separately from session-only records', () => {
+  it('filters model-chosen network destinations and external execution from fixed searches and session records', () => {
     const record = { ...fakeTool({ name: 'task_update' }), permissionHint: 'session_mutation' as const };
     const tools = [webFetchTool, webSearchTool, record, fakeTool({ name: 'mcp__fixture__inspect' })];
     expect(searchTools(tools, { requires_approval: true }).matches.map(({ name }) => name)).toEqual([
       'mcp__fixture__inspect',
       'web_fetch',
-      'web_search',
     ]);
     expect(searchTools(tools, { requires_approval: false }).matches).toEqual([
       expect.objectContaining({ name: 'task_update', requiresApproval: false }),
+      expect.objectContaining({ name: 'web_search', requiresApproval: false }),
     ]);
   });
 
   it('fingerprints the effects and permission hint used by discovery and permission review', () => {
     const tool = fakeTool({ name: 'read_file', requiresApproval: false });
-    const network = { ...tool, effects: { network: true } };
+    const network = { ...tool, effects: { network: { url: 'url' } } };
     const mutation = { ...tool, permissionHint: 'mutation' as const };
     expect(new Set([tool, network, mutation].map((entry) => createToolSetFingerprint([entry]))).size).toBe(3);
     expect(searchTools([mutation]).matches[0]?.requiresApproval).toBe(true);

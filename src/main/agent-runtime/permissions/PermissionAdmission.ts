@@ -113,7 +113,7 @@ export function routeAdmissionRequest(
     assessment,
     request.decision.risk,
     request.decision.reason ?? 'Review required',
-    hostProgram || !!request.tool.effects?.network,
+    hostProgram || !!request.tool.effects?.network?.url,
     request.decision.requiresHostChecks,
   );
 }

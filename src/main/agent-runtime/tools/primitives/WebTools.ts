@@ -113,7 +113,7 @@ export const webFetchTool: AgentTool<WebFetchParams, WebFetchDetails> = {
     requiresApproval: false,
   },
   permissionHint: 'readonly',
-  effects: { network: true },
+  effects: { network: { url: 'url' } },
 
   async execute(_toolCallId, params, signal) {
     const result = await fetchPublicText(params, signal);
@@ -151,7 +151,7 @@ export const webSearchTool: AgentTool<WebSearchParams, WebSearchDetails> = {
     requiresApproval: false,
   },
   permissionHint: 'readonly',
-  effects: { network: true },
+  effects: { network: {} },
 
   async execute(_toolCallId, params, signal) {
     const query = params.query.trim();
