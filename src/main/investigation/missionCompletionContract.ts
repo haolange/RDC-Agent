@@ -279,7 +279,7 @@ function partialReportRef(input: MissionReadinessInput, mission: InvestigationMi
   if (!results?.length)
     throw new MissionCompletionError(
       'missing_report',
-      'This investigation has findings. Use investigation_write to save a draft report of the findings and unresolved work, then cite its contentUri and contentHash in turn_complete.evidenceRefs.',
+      'This investigation has findings. Use investigation_write to save a draft report of the findings and unresolved work; with one draft report the declaration binds it, with several cite the one this turn delivers in turn_complete.evidenceRefs.',
     );
   const report = requireReferencedReport(input, mission, results, 'draft');
   if (input.userOverride) assertReportWaivers(report, input.userOverride);
@@ -299,10 +299,15 @@ function requireReferencedReport(
   );
   const report = referenced.at(-1);
   if (report) return report;
+  // A declaration that cites no investigation record leaves nothing to choose when one current report of the needed
+  // status exists: it binds that report. A citation that names another record or version is the model's and stays
+  // refused below.
+  const citesRecord = (input.evidenceRefs ?? []).some((ref) => ref.uri.startsWith('session://investigation/'));
+  if (!citesRecord && reports.length === 1 && reports[0]!.manifest.status === status) return reports[0]!;
   const reportRefs = reports.map((entry) => `${entry.contentUri} ${entry.contentHash}`);
   throw new MissionCompletionError(
     'report_not_bound',
-    `turn_complete evidenceRefs must include the exact URI and contentHash of a current ${status} report: ${reportRefs.join('; ')}`,
+    `${reports.length} current ${status} reports exist; name the one this turn delivers in turn_complete evidenceRefs by its URI and contentHash: ${reportRefs.join('; ')}`,
     {
       mission,
       reportArtifactIds: reports.map((entry) => entry.manifest.artifactId),

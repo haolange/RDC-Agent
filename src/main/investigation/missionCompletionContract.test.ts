@@ -288,7 +288,8 @@ describe('missionCompletionContract', () => {
       source: claim,
       claimIds: [(claim.record as ClaimRecord).claimId],
     });
-    expect(() => enforceMissionTurnReadiness(input)).toThrow(/evidenceRefs/);
+    // Citing nothing binds the only ready report, which then fails its own content check.
+    expect(() => enforceMissionTurnReadiness(input)).toThrow(/causal conclusion/);
     expect(() => enforceMissionTurnReadiness({ ...input, evidenceRefs: [reportRef(report)] })).toThrow(
       /Localization alone/,
     );
@@ -470,8 +471,9 @@ describe('missionCompletionContract', () => {
       service,
       independentReviews: extras.independentReviews,
     };
+    // Citing nothing binds the only ready report; a citation of another record or version is refused.
+    expect(() => enforceMissionTurnReadiness({ ...base, evidenceRefs: [] })).not.toThrow();
     for (const evidenceRefs of [
-      [],
       [{ ...reportRef(report), uri: 'session://investigation/records/other.json' }],
       [{ ...reportRef(report), hash: `sha256:${'0'.repeat(64)}` }],
     ]) {

@@ -176,15 +176,15 @@ function causalMethodGap(
     sourceEntries: NonNullable<ReturnType<InvestigationArtifactService['currentRecordVersion']>>[];
   }> = [];
   for (const claim of causes) {
-    if (
-      claim.verification !== 'replay_counterfactual' ||
-      !claim.experimentId ||
-      !report.experimentIds.includes(claim.experimentId)
-    )
-      return {
-        gap: 'Include the verified causal claim and its experimentId in report.experimentIds.',
-        checked: [],
-      };
+    const gap =
+      claim.verification !== 'replay_counterfactual'
+        ? `Causal Claim ${claim.claimId} has verification "${claim.verification}"; a cause in the report needs verification "replay_counterfactual" from a signed experiment, or the Claim narrowed to what was observed.`
+        : !claim.experimentId
+          ? `Causal Claim ${claim.claimId} names no experimentId; set it to the experiment that verified it.`
+          : !report.experimentIds.includes(claim.experimentId)
+            ? `The report cites causal Claim ${claim.claimId} but not its experiment ${claim.experimentId}; add it to report.experimentIds.`
+            : undefined;
+    if (gap) return { gap, checked: [] };
     const entry = service.currentRecordVersion(sessionId, 'experiment', claim.experimentId);
     if (!entry)
       return { gap: `The current ${report.mission} experiment ${claim.experimentId} is missing.`, checked: [] };
