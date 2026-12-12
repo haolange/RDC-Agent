@@ -425,6 +425,9 @@ describe('structured RDC semantic risk', () => {
     expect(evaluate(args).action).toBe('deny');
     expect(evaluate(args, 'full-access').action).toBe('deny');
   });
+  it('reports a malformed payload as an argument error, not a denial', () => {
+    expect(evaluate({ rdc: { discovery: { kind: 'unknown' } } }).argumentError).toBeInstanceOf(Error);
+  });
 });
 
 describe('AgentPermissionPolicyService network tools', () => {
@@ -1184,6 +1187,31 @@ describe('file routing across permission modes', () => {
         },
       });
     try {
+      const describe = new AgentPermissionPolicyService().evaluate({
+        ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode: 'default' }),
+        tool: shellTool,
+        toolCall: {
+          id: 'describe',
+          name: 'shell',
+          arguments: { rdc: { discovery: { kind: 'describe', operation: 'rd.example.imprt' } } },
+        },
+        executionContext: {
+          agentId: 'executor',
+          sessionId: 'session',
+          projectId: 'project',
+          turnId: 'turn',
+          workspaceRoot: workspace,
+          projectRootPath: workspace,
+          rdcBinding: freezeRdcTurnBinding(
+            { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+            [operation],
+            lease,
+          ),
+        },
+      });
+      expect(describe.argumentError?.message).toMatch(
+        /^TOOL_ARGUMENTS_INVALID: unknown operation rd\.example\.imprt; closest known operations: rd\.example\.import/u,
+      );
       expect(evaluate({ source: file, out: path.join(workspace, 'out.bin') })).toMatchObject({ action: 'allow' });
       const storeOutput = path.join(root, 'rdc-tool-intermediate', 'artifacts', 'ff', 'ff', 'f'.repeat(64));
       expect(evaluate({ source: file, out: storeOutput })).toMatchObject({

@@ -180,14 +180,18 @@ export interface SubagentBudgetState {
   wallPausedAt: number | null;
   activeChildren: number;
   budget: SubagentBudget;
+  /** The mission the root turn works under, inherited by every delegated child so its record writes can default to it. */
+  investigationMission?: import('@shared/types/renderdocInvestigation').InvestigationMission;
 }
 
 export function createSubagentBudgetState(
   budget: SubagentBudget = DEFAULT_SUBAGENT_BUDGET,
   depth = 0,
+  investigationMission?: SubagentBudgetState['investigationMission'],
 ): SubagentBudgetState {
   return {
     depth,
+    investigationMission,
     childrenSpawned: 0,
     aggregateToolCalls: 0,
     wallStartedAt: Date.now(),

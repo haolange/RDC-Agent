@@ -1670,7 +1670,9 @@ it('keeps partial catalog matches visible when a broad query spans two operation
 it.each(['rd.session.clear_context', 'rd.texture.invented'])(
   'rejects unknown or unauthorized %s before execution',
   async (operation) => {
-    await expect(executeRdcShell({ operation, args: {} }, 'call', undefined, context)).rejects.toThrow(/DENIED/);
+    await expect(executeRdcShell({ operation, args: {} }, 'call', undefined, context)).rejects.toThrow(
+      /DENIED|TOOL_ARGUMENTS_INVALID/,
+    );
     expect(mock.execute).not.toHaveBeenCalled();
     expect(mock.quarantine).not.toHaveBeenCalled();
   },

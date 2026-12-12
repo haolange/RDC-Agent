@@ -147,6 +147,7 @@ export class ToolExecutorFactory {
         );
       },
       isConcurrencySafe: (toolCall: ToolCall) => isConcurrencySafeSpec(specOf(toolCall.name)),
+      isReadOnlyCall: (toolCall: ToolCall) => specOf(toolCall.name)?.isReadOnly === true,
       reserveDispatchBudget: (toolCalls: ToolCall[]) => {
         const cost = {
           toolCalls: toolCalls.filter((call) => specOf(call.name)?.exemptFromToolCallBudget !== true).length,

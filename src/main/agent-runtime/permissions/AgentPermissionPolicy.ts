@@ -49,6 +49,8 @@ export interface AgentPermissionDecision {
   rdcAuthorized?: ToolExecutionContext['rdcAuthorized'];
   /** The host a user approval of this call lets the session reach from then on. */
   sessionHost?: string;
+  /** A refusal about what the call says, not about authority: it reaches the model as this error, not a denial. */
+  argumentError?: Error;
 }
 
 export type RdcShellBaseline = (

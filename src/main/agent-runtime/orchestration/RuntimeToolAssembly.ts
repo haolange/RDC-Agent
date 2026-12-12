@@ -215,7 +215,9 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       createSkillReadTool(agentId),
       createMcpCatalogTool(this.deps.mcp),
       ...createKnowledgeTools(sessionId),
-      ...createInvestigationTools(sessionId),
+      ...createInvestigationTools(sessionId, {
+        turnMission: () => turnHandle?.subagentBudget.investigationMission ?? null,
+      }),
       // A subagent's answer reaches its parent, never the person, so it has no answer to show an interface in.
       ...(sessionId && isSubagentScopeId(sessionId) ? [] : [createPresentUiTool(sessionId)]),
       ...this.deps.subagentTools.createSubagentTools(agentId, sessionId, turnHandle),

@@ -50,6 +50,8 @@ interface Context {
   service: InvestigationArtifactService;
   session: string;
   delegate: DelegateLimits | null;
+  /** The mission this turn works under: the approved plan's, or the planning Mission's; a delegated child inherits it. */
+  turnMission: InvestigationMission | null;
   notes: string[];
 }
 
@@ -68,8 +70,9 @@ export function prepareWrite(
   session: string,
   requested: RequestedWrite,
   delegate: DelegateLimits | null,
+  turnMission: InvestigationMission | null,
 ): PreparedWrite {
-  const ctx: Context = { service, session, delegate, notes: [] };
+  const ctx: Context = { service, session, delegate, turnMission, notes: [] };
   let input = { ...requested, mission: requested.mission as InvestigationMission };
   input = { ...input, record: fillCompactProvenance(ctx, input.kind, input.record) };
   input = {
@@ -326,16 +329,24 @@ function deriveMission(
     ...(input.sourceRefs ?? []),
     ...(input.supersedes ? [{ artifactId: input.supersedes }] : []),
   ]);
+  const fromTurn = !own && !referenced.size ? ctx.turnMission : null;
   const candidates = own
     ? new Set([own])
     : referenced.size
       ? referenced
-      : missionsOf([...manifests.keys()].map((artifactId) => ({ artifactId })));
+      : fromTurn
+        ? new Set([fromTurn])
+        : missionsOf([...manifests.keys()].map((artifactId) => ({ artifactId })));
   const [only] = candidates;
   if (candidates.size === 1 && only) {
-    ctx.notes.push(
-      `filled\tmission\t${only} (${own ? 'from the record' : referenced.size ? 'from the records it references' : 'every record in this session has it'})`,
-    );
+    const source = own
+      ? 'from the record'
+      : referenced.size
+        ? 'from the records it references'
+        : fromTurn
+          ? "from this turn's mission"
+          : 'every record in this session has it';
+    ctx.notes.push(`filled\tmission\t${only} (${source})`);
     return only;
   }
   throw new InvestigationError(

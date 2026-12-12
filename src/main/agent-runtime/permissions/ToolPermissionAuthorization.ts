@@ -110,6 +110,7 @@ export async function authorizeToolPermission(
       ...(reason ? { reason: reason.slice(0, 200) } : {}),
     });
   if (decision.action === 'deny') {
+    if (decision.argumentError) throw decision.argumentError;
     recordPolicyDecision(false);
     throw new ToolPermissionDenied(decision.reason ?? 'Policy denied this tool call.');
   }

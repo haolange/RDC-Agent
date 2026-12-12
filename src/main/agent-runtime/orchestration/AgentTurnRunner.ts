@@ -470,6 +470,8 @@ export class AgentTurnRunner {
     turnHandle.agentSlotKey = slotKey;
     const effectivePlan = preparedRuntime.effectivePlan;
     turnHandle.runtimePlan = effectivePlan;
+    const mission = preparedRuntime.approvedExecution?.investigation?.mission ?? effectivePlan.investigationMission;
+    if (mission) turnHandle.subagentBudget.investigationMission = mission;
     return { runtimeTools, activeToolDefinitions, sharedEventContext };
   }
 

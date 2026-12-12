@@ -135,6 +135,32 @@ describe('investigation_write', () => {
       expect(text(unknown)).toContain('investigation_list');
     });
 
+    it("fills an omitted mission from this turn's mission when the session has no records, and still refuses without one", async () => {
+      const harness = createInvestigationHarness();
+      const writeWith = (turnMission: 'debugger' | null) =>
+        createInvestigationTools(harness.sessionId, { service: harness.service, turnMission: () => turnMission }).find(
+          (tool) => tool.name === 'investigation_write',
+        )!;
+      const send = (turnMission: 'debugger' | null) =>
+        writeWith(turnMission).execute('w', {
+          kind: 'world_state',
+          title: 'world',
+          summary: 'world',
+          record: baselineWorld('base'),
+        });
+      const text = (result: { content: Array<{ type: string; text?: string }> }) =>
+        result.content.map((part) => part.text ?? '').join('\n');
+
+      const unknown = await send(null);
+      expect(unknown.isError).toBe(true);
+      expect(text(unknown)).toContain('the session has no records yet');
+
+      const filled = await send('debugger');
+      expect(filled.isError).not.toBe(true);
+      expect(filled.details).toMatchObject({ manifest: { mission: 'debugger' } });
+      expect(text(filled)).toContain("filled\tmission\tdebugger (from this turn's mission)");
+    });
+
     it('derives the mission, the sources of a ready record and its source level, and refuses what cannot be derived', async () => {
       const { service, resolver, send, text } = setup();
       // No record yet: nothing to derive the mission from, and the refusal lists the values.

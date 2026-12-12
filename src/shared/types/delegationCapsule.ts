@@ -76,17 +76,6 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
         'Agent identity ID, e.g. general; omit to use the calling identity. Model and reasoning come from that Agent configuration.',
     },
   }),
-  required: [
-    'goal',
-    'task',
-    'scope',
-    'acceptedFacts',
-    'hypotheses',
-    'challengeRefs',
-    'negativePaths',
-    'inputArtifactRefs',
-    'outputRequirements',
-    'stopConditions',
-    'requiredSkillIds',
-  ],
+  // The list fields are optional: omitted means empty.
+  required: ['goal', 'task', 'scope', 'outputRequirements'],
 };

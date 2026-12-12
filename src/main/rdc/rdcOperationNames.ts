@@ -35,7 +35,7 @@ export function closestRdcOperationNames(name: string, known: readonly string[])
 export function unknownRdcOperationError(name: string, known: readonly string[]): AppError {
   const suggestions = closestRdcOperationNames(name, known);
   return new AppError(
-    'RDC_EXECUTION_DENIED',
+    'TOOL_ARGUMENTS_INVALID',
     `unknown operation ${name}; ` +
       (suggestions.length
         ? `closest known operations: ${suggestions.join(', ')}.`

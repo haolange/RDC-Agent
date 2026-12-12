@@ -59,6 +59,8 @@ import {
   reserveDispatchBudget,
   startSubagentBudgetChild,
   subagentActiveWallMs,
+  type PolicyBudgetState,
+  type SubagentBudgetState,
   type SubagentResultStatus,
   type TurnHandle,
 } from './TurnCoordinator';
@@ -222,6 +224,20 @@ export interface SubagentRunOutcome {
 export interface SubagentRunnerDeps {
   prompts: SystemPromptSource;
   activeTurns: ActiveTurnLookup;
+}
+
+/** The child's budget under its parent's: the policy's caps, one level deeper, under the same root mission. */
+function childSubagentBudget(parent: SubagentBudgetState, policy: PolicyBudgetState | undefined): SubagentBudgetState {
+  return createSubagentBudgetState(
+    {
+      ...parent.budget,
+      maxDepth: policy?.maxChildDepth ?? parent.budget.maxDepth,
+      maxChildren: policy?.maxSubagents ?? parent.budget.maxChildren,
+      maxAggregateToolCalls: policy?.maxToolCalls ?? parent.budget.maxAggregateToolCalls,
+    },
+    parent.depth + 1,
+    parent.investigationMission,
+  );
 }
 
 export class SubagentRunner implements SubagentToolHost {
@@ -415,15 +431,7 @@ export class SubagentRunner implements SubagentToolHost {
     let configurationError: DelegationConfigurationError['code'] | undefined;
     let childPromise: Promise<string> | null = null;
     let completionDeclaration: import('./TurnCoordinator').TurnCompletionDeclaration | null = null;
-    const childBudget = createSubagentBudgetState(
-      {
-        ...parentBudget.budget,
-        maxDepth: policyBudget?.maxChildDepth ?? parentBudget.budget.maxDepth,
-        maxChildren: policyBudget?.maxSubagents ?? parentBudget.budget.maxChildren,
-        maxAggregateToolCalls: policyBudget?.maxToolCalls ?? parentBudget.budget.maxAggregateToolCalls,
-      },
-      parentBudget.depth + 1,
-    );
+    const childBudget = childSubagentBudget(parentBudget, policyBudget);
 
     let finishLifecycle!: () => void;
     const lifecycleFinished = new Promise<void>((resolve) => {

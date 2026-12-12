@@ -2,6 +2,7 @@ import {
   INVESTIGATION_ARTIFACT_KINDS,
   INVESTIGATION_ARTIFACT_STATUSES,
   type ExperimentRecord,
+  type InvestigationMission,
   type InvestigationRecord,
 } from '@shared/types/renderdocInvestigation';
 import {
@@ -37,6 +38,8 @@ export const INVESTIGATION_TOOL_IDS = [
 
 export interface InvestigationToolDependencies {
   service: InvestigationArtifactService;
+  /** The mission this turn works under (approved plan or planning Mission, inherited by delegated children). */
+  turnMission?: () => InvestigationMission | null;
 }
 
 function asString(value: unknown): string {
@@ -259,19 +262,26 @@ function writeInvestigationRecord(
   service: InvestigationArtifactService,
   sessionId: string | null | undefined,
   args: Record<string, unknown>,
+  turnMission: InvestigationMission | null,
 ): { result: ReturnType<InvestigationArtifactService['writeRecord']>; notes: string[] } {
   let requested = requestedWrite(args);
   const owner = delegatedArtifactOwner(sessionId);
   if (!sessionId?.trim())
     throw new InvestigationError('INVESTIGATION_SESSION_DENIED', 'an owning session is required.');
   if (!owner) {
-    const prepared = prepareWrite(service, sessionId, requested, null);
+    const prepared = prepareWrite(service, sessionId, requested, null, turnMission);
     return { result: service.writeRecord(sessionId, prepared.input), notes: prepared.notes };
   }
   assertDelegatedRecordKind(sessionId, requested.kind);
   const settled = settleDelegatedChallenge(service, owner, sessionId, requested);
   if (settled) requested = settled;
-  const prepared = prepareWrite(service, owner, requested, delegateLimits(service, owner, sessionId, settled !== null));
+  const prepared = prepareWrite(
+    service,
+    owner,
+    requested,
+    delegateLimits(service, owner, sessionId, settled !== null),
+    turnMission,
+  );
   admitDelegatedSources(service, owner, sessionId, prepared.input);
   const result = writeAsDelegate(service, owner, sessionId, prepared.input);
   grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
@@ -345,7 +355,7 @@ function createInvestigationWriteTool(
     },
     async execute(_id, args) {
       try {
-        const { result, notes } = writeInvestigationRecord(deps.service, sessionId, args);
+        const { result, notes } = writeInvestigationRecord(deps.service, sessionId, args, deps.turnMission?.() ?? null);
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         const resolved = (result.echo ?? []).map(
           (line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`,
