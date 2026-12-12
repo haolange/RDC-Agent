@@ -348,6 +348,27 @@ describe('AgentPermissionPolicyService external reads', () => {
     expect(decision.action).toBe('ask_user');
   });
 
+  it('reads one named RDC-Tool artifact without approval but never lists the store', async () => {
+    mockSettings.agentRuntime.permissions.mode = 'default';
+    const intermediate = path.join(fixtureRoot, 'rdc-tool-intermediate');
+    vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
+      ...appPathService.getUserRdcPaths(),
+      rdcIntermediateRoot: intermediate,
+    });
+    const hash = '898f'.padEnd(64, '0');
+    const file = path.join(intermediate, 'artifacts', '89', '8f', hash);
+    const read = (target: string) =>
+      service.evaluate({
+        ...permissionInput(mockSettings.agentRuntime.permissions),
+        tool: readFileTool,
+        toolCall: makeReadFileToolCall(target),
+        projectRootPath: workspaceRoot,
+      });
+    expect(read(file)).toMatchObject({ action: 'allow', temporaryPathRoots: [file] });
+    expect(read(path.join(intermediate, 'artifacts')).action).toBe('ask_user');
+    vi.restoreAllMocks();
+  });
+
   it('does not allow reads from another session attachments directory', () => {
     mockSettings.agentRuntime.permissions.mode = 'default';
     const ownRoot = path.join(fixtureRoot, 'session-a', 'attachments');
@@ -1094,6 +1115,83 @@ describe('file routing across permission modes', () => {
       const config = path.join(root, '.env');
       expect(evaluate(config, 'full-access')).toMatchObject({ action: 'ask_user', rdcProtectedPaths: [config] });
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('takes an RDC-Tool artifact as a native read input without approval and never as an output', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-store-input-'));
+    vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
+      ...appPathService.getUserRdcPaths(),
+      rdcIntermediateRoot: path.join(root, 'rdc-tool-intermediate'),
+    });
+    const source = 'OpFAdd %493';
+    const hash = (await import('node:crypto')).createHash('sha256').update(source).digest('hex');
+    const file = path.join(root, 'rdc-tool-intermediate', 'artifacts', hash.slice(0, 2), hash.slice(2, 4), hash);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, source);
+    const workspace = path.join(root, 'workspace');
+    await mkdir(workspace);
+    const lease = {
+      contextId: 'owned',
+      version: 3,
+      ownerProjectId: 'project',
+      ownerSessionId: 'session',
+      runtimeContext: { replaySessionId: 'replay', captureFileId: 'capture' },
+    };
+    ownership.lease.mockReturnValue(lease);
+    const operation: RdcOperationDefinition = {
+      name: 'rd.example.import',
+      namespace: 'example',
+      description: 'Import',
+      scope: 'replay',
+      effects: ['artifact_write'],
+      evidence_kind: null,
+      prerequisites: [],
+      input_schema: {
+        type: 'object',
+        properties: { session_id: { type: 'string' }, source: { type: 'string' }, out: { type: 'string' } },
+        additionalProperties: false,
+      },
+      path_inputs: [
+        { name: 'source', access: 'read' },
+        { name: 'out', access: 'write' },
+      ],
+      execution_budget: {
+        rule: 'no_progress',
+        min_no_progress_ms: 30_000,
+        max_no_progress_ms: 3_600_000,
+        default_no_progress_ms: 300_000,
+      },
+    };
+    const evaluate = (args: Record<string, string>) =>
+      new AgentPermissionPolicyService().evaluate({
+        ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode: 'default' }),
+        tool: shellTool,
+        toolCall: { id: 'import', name: 'shell', arguments: { rdc: { operation: operation.name, args } } },
+        executionContext: {
+          agentId: 'executor',
+          sessionId: 'session',
+          projectId: 'project',
+          turnId: 'turn',
+          workspaceRoot: workspace,
+          projectRootPath: workspace,
+          rdcBinding: freezeRdcTurnBinding(
+            { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+            [operation],
+            lease,
+          ),
+        },
+      });
+    try {
+      expect(evaluate({ source: file, out: path.join(workspace, 'out.bin') })).toMatchObject({ action: 'allow' });
+      const storeOutput = path.join(root, 'rdc-tool-intermediate', 'artifacts', 'ff', 'ff', 'f'.repeat(64));
+      expect(evaluate({ source: file, out: storeOutput })).toMatchObject({
+        action: 'deny',
+        reason: expect.stringContaining('FILE_WRITE_PROTECTED'),
+      });
+    } finally {
+      vi.restoreAllMocks();
       await rm(root, { recursive: true, force: true });
     }
   });

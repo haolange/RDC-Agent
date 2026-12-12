@@ -10,6 +10,7 @@ import { resolveConfiguredShell } from '../../tools/resolveConfiguredShell';
 import { isWithinRootAllowingAliases } from '../../runtime/toolFiles';
 import { safeResolvePath } from '../../runtime/toolFiles';
 import { fileOperationBoundary } from '../../runtime/FileOperationBoundary';
+import { rdcArtifactStoreHash } from '../../runtime/rdcArtifactStore';
 import { matchShellFileToolBypass } from './shellFileToolBypass';
 import { matchesDeniedCommandPrefix, shellCommandRiskAnalyzer } from './ShellCommandRiskAnalyzer';
 import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from './PolicyCompiler';
@@ -597,6 +598,7 @@ export class AgentPermissionPolicyService {
     }
     const allowedTargets = externalTargets.filter(
       (target) =>
+        rdcArtifactStoreHash(target) !== null ||
         readRoots.some((root) => isWithinRoot(target, root)) ||
         knowledgeReadRoots.some((root) => isWithinRootAllowingAliases(target, root)),
     );
