@@ -484,7 +484,6 @@ export const enErrors = {
   'errors.TASK_SCOPE_UNVERIFIED': "The Task's run couldn't be identified.",
   'errors.TOOL_ARGUMENTS_INVALID': "The model sent tool arguments that couldn't be read.",
   'errors.TOOL_GROUP_NOT_STARTED': "This tool call didn't start because an earlier call in the group failed.",
-  'errors.TOOL_NOT_ACTIVATED': "That tool isn't active yet. The model needs to find it first.",
   'errors.TOOL_SCHEMA_VIOLATION': 'The model sent tool arguments in the wrong format.',
   'errors.TRACE_SEQ_CONFLICT': 'The work record has duplicate entries.',
   'errors.TURN_COMMIT_FAILED': "The turn couldn't be saved.",

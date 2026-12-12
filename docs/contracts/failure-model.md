@@ -78,7 +78,6 @@
 | PDF 无文本层（扫描件） | Integrity | 诊断行，不静默空 inline |
 | Policy 非法 / 弱于父级 | Security | `POLICY_INVALID` |
 | Capture `ownerSessionId` 不匹配 | Security | 防跨 session 继承 |
-| Deferred 未激活工具调用 | Security（授权面） | `TOOL_NOT_ACTIVATED` |
 | Skill `allowedTools` 收窄 | Security（授权面） | `∩ skill ∩ runtime` |
 | Capability `unknown` → text-only | Security（能力面） | 禁止猜测 native tools |
 | Provider channel collision / 无 final_answer | Integrity | 终止 step + 诊断 |

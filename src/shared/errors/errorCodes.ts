@@ -476,7 +476,6 @@ const ERROR_REGISTRY = {
   TOOL_APPROVAL_REQUEST_NOT_FOUND: integrity(),
   TOOL_ARGUMENTS_INVALID: integrity(),
   TOOL_GROUP_NOT_STARTED: integrity(),
-  TOOL_NOT_ACTIVATED: integrity(),
   TOOL_SCHEMA_VIOLATION: integrity(),
   TRACE_SEQ_CONFLICT: integrity(),
   TURN_COMMIT_FAILED: integrity(),

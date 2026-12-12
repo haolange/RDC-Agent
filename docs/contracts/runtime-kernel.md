@@ -214,21 +214,13 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 ## Tools 与 Permission（执行侧）
 
-`artifact_read.jsonTextPointers` 可选开启受控 JSON 校验，必须绑定 `expectedHash`；仍先经过 owning session／委派精确引用、路径、配额、MIME 与 hash 校验。
+`artifact_read` 按读者看得懂的样子显示 JSON 制品（`readArtifactJsonView`，`src/main/sessions/artifacts/SessionArtifactJsonInspection.ts`）；仍先经过 owning session／委派精确引用、路径、配额、MIME 与 hash 校验。
 
-- 主进程解析同次读取的完整 JSON 制品，解码现有 `json-chunks` 表示，再按最多四个 RFC 6901 指针依次解析所选 JSON 文本；返回每层字节／UTF-8 文本 SHA-256 以及最终值的节点、数值、非有限数和数组长度直方图。
-- 空列表校验文档本身，并非“不启用”；读取图片或普通文本必须完全省略该字段，MIME 拒绝须给出这一可执行纠正方式，不能默默忽略参数或放宽类型。
-- 显示分页和完整解析是不同事实；生产结果的 truncated 标记另外保留。
-- 指针不能读取其他文件或执行代码，非法 JSON／指针及超限明确拒绝，不返回部分成功统计。
-- 文件层摘要对应原制品文件，文本层摘要对应解码后的 UTF-8 文本，均不等于领域语义、完整取证、原生实验签名或修复验收。
-- 非 JSON 制品及原权限限制不放宽。
-
-`artifact_read.textPointer` 在同一 JSON 解码链末尾选择一个普通字符串，返回显式文本视图而非 JSON 数值统计；不把该字符串再当作 JSON、路径或代码。
-
-- `jsonTextPointers` 省略时链为空。
-- 原制品 URI/hash 保持，`textView` 另列选择指针、每层解码来源、完整字符串 UTF-8 字节数/SHA-256 与已知生产截断状态；不能用文本 hash 冒充原文件 hash。
-- 视图分页的行列定位于所选文本，保留 CRLF 和 Unicode，按返回游标拼接可重建其精确 UTF-8；不启用视图时沿原读取路径。
-- 选择必须绑定 `expectedHash`，无效 Unicode、非法/非自有 JSON 指针、非字符串与非 JSON 制品明确拒绝，委派仍只读原精确授权 URI/hash。
+- 不带指针时：`json-chunks` 拼接后解析；工具回执只有一个文本块时显示该文本块，其余显示整个值。字符串原样显示；装着 JSON 的字符串、对象与数组按两格缩进显示，其中装着 JSON 的字符串逐层展开。分页与 `search` 都在显示的文本上进行。
+- `textPointer` 是 RFC 6901 指针，从解码后的根开始走；走到一段装着 JSON 的字符串而后面还有路径时，解析它继续走；可以选中任何值。工具回执从根找不到时，在它唯一的文本块里再走一次。键不存在时报出走到的位置与那里有的键（数组给长度）；走进普通文本时报出该停在哪里。
+- `expectedHash` 可省略，返回的 sha256 钉住读到的版本；给了且不符时按 `ARTIFACT_HASH_MISMATCH` 拒绝并写出当前 hash，委派读取写出授权钉住的 hash。
+- 原制品 URI/hash 保持，`textView` 另列起始指针、每层解码来源与所显示文本的 UTF-8 字节数/SHA-256 及已知生产截断状态；不能用文本 hash 冒充原文件 hash。
+- 指针不能读取其他文件或执行代码；无效 UTF-8、非法 JSON 与非 JSON 制品上的 `textPointer` 明确拒绝，委派仍只读原精确授权 URI/hash。
 
 小文本的 `read_file(pinEvidence: true)` 显式复用既有制品化路径，保留内联结果并返回该读取窗口的会话 URI/hash；默认不额外落盘。整文件 hash/totalLines 不代表窗口已包含全文，截断与分页语义保持。图片制品化在模型结果中直接列出实际图片叶子的 URI/hash；包装 JSON 与图片是独立制品，委派者须逐个显式授予必需叶子，不递归推断授权、不放宽 hash/路径/容量边界。`read_image` 成功时无论结果大小都走这条路径：模型结果保留原始 image block，并列出图片叶子的 URI 与 hash。
 
@@ -311,7 +303,7 @@ Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` 
 - 硬链接、符号链接、MIME、文件/会话配额及委派检查保持原拒绝边界，配额仍按真实文件逐项计量；复用只避免新增副本，不追溯释放既有占用。
 - 相同像素仅证明 payload 相同，不证明 replay 连续性、实验阶段或相同来源。
 
-`native-structured` 路由：core schema 常驻；extended / `mcp__*` deferred，经 `tool_search` 等契约路径激活。未激活调用 → `TOOL_NOT_ACTIVATED`。计划审阅门 `plan_artifact` 与 Tasks 工具仅在冻结有效工具集允许时预激活。`completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活四个 `investigation_*`，交接声明 `requiredToolIds` 中、且仍在接收方冻结工具集内的工具也会预先激活，使首个请求起工具表即固定。普通回合仍按需发现；天花板、Skill 与 Policy 过滤均在预激活之前执行。
+`native-structured` 路由：core schema 常驻；extended / `mcp__*` deferred，经 `tool_search` 等契约路径激活；直接调用一个在授权范围内但尚未激活的 deferred 工具，由这次调用激活它并照常执行，参数不合 schema 时报错附上该工具的参数 schema。计划审阅门 `plan_artifact` 与 Tasks 工具仅在冻结有效工具集允许时预激活。`completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活四个 `investigation_*`，交接声明 `requiredToolIds` 中、且仍在接收方冻结工具集内的工具也会预先激活，使首个请求起工具表即固定。普通回合仍按需发现；天花板、Skill 与 Policy 过滤均在预激活之前执行。
 
 `investigation_list` 的 `kind` / `status` 可选；传 `any` 或省略即包含全部对应值，其他允许值作精确过滤。工具目录列出允许值，未知值须明确拒绝，不能把错误输入解释成“本会话无调查产物”。
 

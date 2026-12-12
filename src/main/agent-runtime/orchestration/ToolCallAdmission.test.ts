@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { shellTool } from '../tools/primitives/ShellTool';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
-import { ORCHESTRATOR_REPLAY_DENIAL, orchestratorReplayDenial, type ValidatedToolCall } from './ToolCallAdmission';
+import {
+  ORCHESTRATOR_REPLAY_DENIAL,
+  orchestratorReplayDenial,
+  validateToolArguments,
+  type ValidatedToolCall,
+} from './ToolCallAdmission';
 import type { AgentTool } from '../agent/AgentTool';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 
@@ -42,5 +47,22 @@ describe('orchestratorReplayDenial', () => {
     const query = call(rdcProbe, { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } });
     expect(orchestratorReplayDenial(query, plan(false))).toBeNull();
     expect(orchestratorReplayDenial(query, undefined)).toBeNull();
+  });
+});
+
+describe('validateToolArguments', () => {
+  it('gives a deferred tool its parameter schema when the call does not fit it', () => {
+    const tool = {
+      name: 'mcp__kb__search',
+      description: 'search',
+      parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+      spec: RDC_PROBE_TOOL_SPEC,
+    } as unknown as AgentTool;
+    const result = validateToolArguments(tool, { type: 'toolCall', id: 'c', name: tool.name, arguments: {} });
+    expect(result.ok).toBe(false);
+    const text = JSON.stringify(result.ok ? null : result.result);
+    expect(text).toContain('TOOL_SCHEMA_VIOLATION');
+    expect(text).toContain('Parameters of mcp__kb__search');
+    expect(text).toContain('required');
   });
 });

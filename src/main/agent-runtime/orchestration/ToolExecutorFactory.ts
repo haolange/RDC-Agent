@@ -217,7 +217,9 @@ export class ToolExecutorFactory {
     const { agentId, runtimeContext, sessionId } = scope;
     const denyTool: DenyTool = (reason, details) =>
       this.createPolicyDeniedToolResult(toolCall, agentId, reason, runtimeContext, details);
-    const admitted = admitToolCall(this.deps, scope, toolCall, denyTool);
+    const admitted = admitToolCall(this.deps, scope, toolCall, denyTool, (names) =>
+      this.activateDeferredTools(names, runtimeContext?.sessionId),
+    );
     if (!admitted.ok) return admitted.result;
     const tool = admitted.value;
     const exhaustedLimit = reserveCallBudget(scope, toolCall, tool);

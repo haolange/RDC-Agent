@@ -46,7 +46,7 @@ describe('ArtifactReadTool', () => {
     try {
       const result = await artifactReadTool.execute(
         'search',
-        { uri, jsonTextPointers: ['/content/0/text'], textPointer: '/source', search: 'needle' },
+        { uri, textPointer: '/source', search: 'needle' },
         undefined,
         undefined,
         context,
@@ -58,7 +58,7 @@ describe('ArtifactReadTool', () => {
           expectedHash: hash,
           textPointer: '/source',
           search: 'needle',
-          jsonTextPointers: ['/content/0/text'],
+          decodeJson: true,
         }),
       );
       expect(result.details).toMatchObject({ hash, textView, search: { totalMatches: 0 } });
@@ -201,7 +201,7 @@ describe('ArtifactReadTool', () => {
     expect(denied.isError).toBe(true);
     expect(denied.content[0]).toMatchObject({ text: expect.stringContaining('ARTIFACT_REQUEST_CONFLICT') });
   });
-  it('keeps JSON inspection inside the child exact-reference grant and its frozen hash', async () => {
+  it('keeps a JSON read inside the child exact-reference grant and its frozen hash', async () => {
     const uri = 'session://tool-outputs/data.json';
     const hash = 'b'.repeat(64);
     read.mockReturnValue({
@@ -218,22 +218,16 @@ describe('ArtifactReadTool', () => {
     read.mockClear();
     const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-inspect' };
     try {
-      const allowed = await artifactReadTool.execute(
-        'allowed',
-        { uri, jsonTextPointers: [] },
-        undefined,
-        undefined,
-        context,
-      );
+      const allowed = await artifactReadTool.execute('allowed', { uri }, undefined, undefined, context);
       expect(allowed.isError).not.toBe(true);
       expect(read).toHaveBeenCalledWith(
         'parent-inspect',
         uri,
-        expect.objectContaining({ expectedHash: hash, jsonTextPointers: [] }),
+        expect.objectContaining({ expectedHash: hash, decodeJson: true }),
       );
       const denied = await artifactReadTool.execute(
         'ungranted',
-        { uri: 'session://tool-outputs/private.json', jsonTextPointers: [] },
+        { uri: 'session://tool-outputs/private.json' },
         undefined,
         undefined,
         context,
@@ -241,28 +235,21 @@ describe('ArtifactReadTool', () => {
       expect(denied.isError).toBe(true);
       const changedHash = await artifactReadTool.execute(
         'changed',
-        { uri, expectedHash: 'c'.repeat(64), jsonTextPointers: [] },
+        { uri, expectedHash: 'c'.repeat(64) },
         undefined,
         undefined,
         context,
       );
       expect(changedHash.isError).toBe(true);
+      expect(changedHash.content[0]).toMatchObject({ text: expect.stringContaining(`pins sha256 ${hash}`) });
       expect(read).toHaveBeenCalledTimes(1);
     } finally {
       release();
     }
   });
 
-  it('forwards controlled JSON inspection after scope resolution and labels it separately from the displayed body', async () => {
-    const inspection = {
-      layers: [],
-      rootType: 'array',
-      numberCount: 3,
-      nonFiniteNumberCount: 0,
-      nodeCount: 4,
-      arrayCount: 1,
-      arrayLengths: { '3': 1 },
-    };
+  it('forwards the pointer with decoding after scope resolution and labels the selected text separately from the body', async () => {
+    const textView = { pointer: '/payload', sha256: 'e'.repeat(64), bytes: 9, layers: [] };
     read.mockReturnValue({
       uri: 'session://tool-outputs/data.json',
       mimeType: 'application/json',
@@ -272,16 +259,11 @@ describe('ArtifactReadTool', () => {
       truncated: true,
       offset: 1,
       limit: 1,
-      jsonInspection: inspection,
+      textView,
     });
     const result = await artifactReadTool.execute(
-      'inspect',
-      {
-        uri: 'session://tool-outputs/data.json',
-        expectedHash: 'a'.repeat(64),
-        limit: 1,
-        jsonTextPointers: ['/payload'],
-      },
+      'pointer',
+      { uri: 'session://tool-outputs/data.json', limit: 1, textPointer: '/payload' },
       undefined,
       undefined,
       { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'sess-1' },
@@ -289,10 +271,10 @@ describe('ArtifactReadTool', () => {
     expect(read).toHaveBeenLastCalledWith(
       'sess-1',
       'session://tool-outputs/data.json',
-      expect.objectContaining({ expectedHash: 'a'.repeat(64), jsonTextPointers: ['/payload'] }),
+      expect.objectContaining({ decodeJson: true, textPointer: '/payload' }),
     );
-    expect(result.details).toMatchObject({ truncated: true, jsonInspection: inspection });
-    expect(result.content[1]).toMatchObject({ type: 'text', text: expect.stringContaining('not domain validation') });
+    expect(result.details).toMatchObject({ truncated: true, textView });
+    expect(result.content[1]).toMatchObject({ type: 'text', text: expect.stringContaining(textView.sha256) });
   });
 
   it('reads one original journal message of a checkpoint by #N and takes no other selector with it', async () => {
@@ -372,6 +354,7 @@ describe('ArtifactReadTool', () => {
       maxBytes: 16384,
       limit: undefined,
       expectedHash: 'abc123',
+      decodeJson: true,
     });
     expect(result.details).toMatchObject({
       uri: 'session://tool-outputs/a.json',

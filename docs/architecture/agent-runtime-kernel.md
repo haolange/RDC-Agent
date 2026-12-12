@@ -47,7 +47,7 @@ General agent tools are mediated by `AgentPermissionPolicy` before execution. Th
 
 `native-structured` 路由按 tier 注入工具 schema：`BUILTIN_AGENT_TOOL_TIERS` 中的 core builtin 每请求常驻注入且顺序稳定（保 prompt cache 前缀）；extended builtin 与 `mcp__*` 工具默认 deferred——保留在执行器 `toolMap` 中可执行，但不进入 provider tools 列表，发现入口为 `tool_search`（只搜索 allowlist + runtime policy 过滤后的工具集）与 `mcp` catalog 工具。
 
-- 只有 `tool_search` 命中可激活 deferred 工具；直接调用未激活 deferred 工具 fail-closed 返回 `TOOL_NOT_ACTIVATED`。
+- `tool_search` 命中激活 deferred 工具；直接调用一个授权范围内、尚未激活的 deferred 工具时由这次调用激活并执行，授权范围外的照旧拒绝。
 - Tasks 是显式例外：冻结计划预激活其已获准的 Tasks 工具；是否可写只看 effective manifest ∩ skill ∩ policy，不再按 Ask/Plan/Edit 角色硬编码。
 - 激活集按 `session::agent` + 全量工具签名保存在 orchestrator（`partitionDeferredTools`，`src/main/agent-runtime/orchestration/deferredTools.ts`），激活后经 `activateDeferredTools` 以 copy-on-write 更新运行时工具集，激活 schema 按激活顺序追加在 core 前缀之后，同 turn 内下一次 LLM 调用即携带；全量工具集合变化时激活集重置。
 - `RequestEnvelopeSnapshot.tools` 始终反映实际发送集；未激活的工具记在快照的 `composition.deferredTools`，context breakdown 以 `deferred_tools` 报告它们的估算量。

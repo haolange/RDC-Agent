@@ -41,6 +41,7 @@ export function preloadReviewMaterial(
     const result = deps.resolver.read(ownerSessionId, uri, {
       maxBytes: REVIEW_PRELOAD_ITEM_BYTES,
       expectedHash: granted.get(uri),
+      decodeJson: true,
     });
     const text = result.text ?? '';
     if (!text || result.next || result.truncated || total + result.bytes > REVIEW_PRELOAD_TOTAL_BYTES) {

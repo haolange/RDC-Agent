@@ -73,12 +73,16 @@ export function errorToolResult(toolCall: ToolCall, text: string): ToolResultMes
   };
 }
 
-/** Runtime allowlist, frozen Skill intersection, policy and deferred activation, in that order. */
+/**
+ * Runtime allowlist, frozen Skill intersection and policy, in that order. A deferred tool the Agent may use but has not
+ * activated is activated by the call itself, as tool_search would have, and the call proceeds.
+ */
 export function admitToolCall(
   deps: ToolCallAdmissionDeps,
   scope: ToolExecutorScope,
   toolCall: ToolCall,
   denyTool: DenyTool,
+  activateDeferred: (toolNames: string[]) => void,
 ): AdmissionGate<AgentTool> {
   const { agentId, plan, runtimeContext } = scope;
   const normalizedName = normalizeToolName(toolCall.name);
@@ -110,9 +114,7 @@ export function admitToolCall(
     const slot = activation ? deps.slots.getSlot(activation.slotKey) : undefined;
     const activatedByFrozenPlan = scope.planActivatedDeferredTools.has(normalizedName);
     const activatedDuringTurn = slot?.activatedDeferredTools.has(normalizedName) === true;
-    if (!activatedByFrozenPlan && !activatedDuringTurn) {
-      return { ok: false, result: errorToolResult(toolCall, 'TOOL_NOT_ACTIVATED: Use tool_search first.') };
-    }
+    if (!activatedByFrozenPlan && !activatedDuringTurn) activateDeferred([normalizedName]);
   }
   const tool = scope.tools.get(normalizedName);
   if (!tool) {
@@ -162,7 +164,11 @@ export function validateToolArguments(
       error instanceof ToolValidationError
         ? error.message
         : `TOOL_SCHEMA_VIOLATION: ${error instanceof Error ? error.message : String(error)}`;
-    return { ok: false, result: errorToolResult(toolCall, message) };
+    // A deferred tool may be called before its definition was ever shown; the refusal carries it.
+    const schema = isDeferredToolName(normalizeToolName(tool.name))
+      ? `\nParameters of ${tool.name}: ${JSON.stringify(tool.argumentSchema ?? toolToDefinition(tool).parameters).slice(0, 6_000)}`
+      : '';
+    return { ok: false, result: errorToolResult(toolCall, message + schema) };
   }
 }
 

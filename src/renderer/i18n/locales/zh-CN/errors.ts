@@ -455,7 +455,6 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.TASK_SCOPE_UNVERIFIED': '无法识别该 Task 的运行。',
   'errors.TOOL_ARGUMENTS_INVALID': '模型发送的工具参数无法读取。',
   'errors.TOOL_GROUP_NOT_STARTED': '同组中较早的调用失败，此工具调用未开始。',
-  'errors.TOOL_NOT_ACTIVATED': '该工具尚未激活，模型需要先查找它。',
   'errors.TOOL_SCHEMA_VIOLATION': '模型发送的工具参数格式不正确。',
   'errors.TRACE_SEQ_CONFLICT': '工作记录中有重复条目。',
   'errors.TURN_COMMIT_FAILED': '回合保存失败。',

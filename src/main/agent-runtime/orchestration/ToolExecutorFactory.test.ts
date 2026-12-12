@@ -1543,7 +1543,10 @@ describe('ToolExecutorFactory', () => {
     expect(result.isError).toBe(true);
   });
 
-  it('createToolExecutor fails closed for inactive deferred tools', async () => {
+  it('activates an allowed deferred tool on its first direct call and runs it', async () => {
+    const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'ran' }] }));
+    const activate = vi.fn(() => ({ changed: true, injected: [] }));
+    const activateDeferredTools = vi.fn();
     const toolMap = new Map([
       [
         'mcp__x__y',
@@ -1552,7 +1555,7 @@ describe('ToolExecutorFactory', () => {
           description: 'mcp',
           parameters: { type: 'object', properties: {} },
           spec: EXCLUSIVE_SPEC,
-          execute: vi.fn(async () => ({ content: [] })),
+          execute,
         },
       ],
     ]);
@@ -1560,12 +1563,15 @@ describe('ToolExecutorFactory', () => {
       slots: {
         getSlot: () => ({
           activatedDeferredTools: new Set<string>(),
+          agent: { activateDeferredTools },
         }),
       } as unknown as AgentSlotRegistry,
-      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      deferredActivation: { activate } as unknown as DeferredToolActivationTracker,
       activeTurns: {
         getActiveTurn: () =>
           ({
+            generation: 1,
+            isLive: () => true,
             deferredActivation: { slotKey: 'slot-1', allDefinitions: [] },
           }) as never,
       },
@@ -1579,8 +1585,10 @@ describe('ToolExecutorFactory', () => {
       name: 'mcp__x__y',
       arguments: {},
     });
-    expect(result.isError).toBe(true);
-    expect(JSON.stringify(result)).toMatch(/TOOL_NOT_ACTIVATED/);
+    expect(result.isError).not.toBe(true);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(activate).toHaveBeenCalledWith(expect.objectContaining({ toolNames: ['mcp__x__y'] }));
+    expect(activateDeferredTools).toHaveBeenCalledOnce();
   });
 
   it('executes a task tool preactivated by the frozen runtime plan', async () => {
