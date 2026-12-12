@@ -374,7 +374,7 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 
 - 调查记录 ID 不是读取授权，唯一例外是下述证据闭包：每次带父会话的委派派发时，主进程从已授予的调查记录沿引用关系补授其依赖的有效记录与原始制品（证据的 WorldState 与工具输出、实验的签名执行回执与验证证据、Challenge 与报告的目标，以及指向所跟随 Claim、证据或实验的开放 Challenge），并把已授予或已补授的工具回执展开为它列出的图像（模型所见图像与区域读取的原图，`toolReceiptImageRefs`），每次最多补 64 项（`REVIEW_CLOSURE_MAX_ADDED_REFS`）。实验的材料整套补授且不占上限：实验记录、各阶段 WorldState、绑定在这些 WorldState 上的 Evidence 及其原始读数、签名回执及其图像、撤销核验证据；其中有项不在父级授权内时以 `DELEGATION_MATERIALS_MISSING` 逐项点名拒绝，不创建子执行。嵌套委派只补父级已获授的引用；未补授项及原因既写入子执行输入，也以 `notGranted` 随子执行结果回到父回合。子执行失败或被取消时，它已写下的记录、工具输出与回执以 `writtenBeforeStop` 随结果回到父回合（最近 64 项，更早的只计数），下一次委派可直接授予，不重做。
 - 工具图像（`image-<sha>`）按产生它的回执引用：委派 Capsule 与 Evidence 的 `artifactRefs` 引用工具图像时，同一组引用里须有列出它的回执，否则以 `ARTIFACT_IMAGE_RECEIPT_MISSING` 拒绝（`assertImageRefsReceipted`）。不做图像到回执的反向查找。
-- 子执行调查输出保存到原调查，输入引用的读权限不授予覆盖权限；只能更新本子执行新建的输出。例外两种：签名实验的执行者以同一 experimentId 结算父级写的设计；复审把委派在 `challengeRefs` 点名的开放 Challenge 以同一 challengeId 写成 `resolved` 或 `wont_fix`，主进程自动接替当前开放版本，并沿用原记录的目标、类型、陈述与后续检查（`settleDelegatedChallenge`）。子执行重用不属于自己的记录 ID 时，`INVESTIGATION_DUPLICATE_ID` 提示改用新 ID 并在来源里引用原记录，或把修订交回委派方。
+- 子执行调查输出保存到原调查，输入引用的读权限不授予覆盖权限；只能更新本子执行新建的输出。例外两种：签名实验的执行者以同一 experimentId 结算父级写的设计；复审把委派在 `challengeRefs` 点名的开放 Challenge 以同一 challengeId 写成 `resolved` 或 `wont_fix`，主进程自动接替当前开放版本，并沿用原记录的目标、类型、陈述与后续检查（`settleDelegatedChallenge`）。记录可以按 artifactId 或记录 ID（worldStateId、evidenceId、claimId、experimentId、challengeId、checkpointId）引用：`investigation_read` 把记录 ID 解析为当前版本，子执行读到的是授权里最新的版本；`investigation_write` 的 `sourceRefs` 按 `expectedHash` 解析到对应版本，`supersedes` 解析到当前版本，落盘的出处始终是 artifactId。子执行重用不属于自己的记录 ID 时，`INVESTIGATION_DUPLICATE_ID` 提示改用新 ID 并在来源里引用原记录，或把修订交回委派方。
 - 退出撤销临时访问权，已保存产物继续归原 Session 所有。
 
 建立委派来源授权时，主进程确认某个来源不存在，须在同步结果或后台结果中直接返回 `ARTIFACT_NOT_FOUND` 与原诊断，并保留完整执行制品；不得自动删去或替换该引用。子执行自身的任意失败文本仍不提升为主进程诊断。
@@ -575,7 +575,7 @@ Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`�
 
 运行时核对所选引用的可读性、内容 hash、来源执行代次和授予范围；它不能仅凭这些事实判断模型所选引用在语义上确实是待审成果。
 
-Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结果的 `resultRef` 与 `evidenceRefs` 找到它引用的调查记录（报告、Claim、证据、实验及其集合），连同来源闭包，检查其上有没有开放的 Challenge；有就拒绝完成，错误点名 challengeId 与 `requiredFollowUp`，执行保持未结算，可以改为结算 partial（设计书 5.7：审查指出的缺口，父任务不能当作已解决）。判断范围由 Challenge 的口径限定：审查备注不阻塞，结果没有引用调查记录的 Task 不受影响。只在转为完成的那一刻检查：审查前已结算的来源保持完成，审查打开的 Challenge 成为后续工作；声明 `independentOfTaskIds` 的审查 Task 核查完自己的范围即可完成，即使 Challenge 仍开放。实现见 `src/main/investigation/challengeEligibility.ts`，回合级 `completed` 声明沿用同一套闭包。
+Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结果的 `resultRef` 与 `evidenceRefs` 找到它引用的调查记录（报告、Claim、证据、实验及其集合），连同来源闭包，检查其上有没有开放的 Challenge；有就拒绝完成，错误点名 challengeId 与 `requiredFollowUp`，执行保持未结算，可以改为结算 partial（设计书 5.7：审查指出的缺口，父任务不能当作已解决）。判断范围由 Challenge 的口径限定：审查备注不阻塞，结果没有引用调查记录的 Task 不受影响。只在转为完成的那一刻检查：审查前已结算的来源保持完成，审查打开的 Challenge 成为后续工作；声明 `independentOfTaskIds` 的审查 Task 核查完自己的范围即可完成，即使 Challenge 仍开放。被某个审查 Task 声明为来源的 Task 同样不受这项检查阻塞：收窄结论后以新结果结算来源，再续用审查 Task；委派该审查时主进程把开放在来源结果上的 Challenge 并入 `challengeRefs`（`src/main/agent-runtime/orchestration/DelegationMaterials.ts`），由审查关闭，Challenge 在关闭前始终留在记录上，回合收口照常检查。实现见 `src/main/investigation/challengeEligibility.ts`，回合级 `completed` 声明沿用同一套闭包。
 
 - 执行者须固定并授予实际成果版本，不能用辅助回执代替报告；修改成果后，原版本的审查不自动覆盖新版本。
 - 来源已被实际独立审查后，执行者可以在原来源 Task 上显式开始下一执行代，即使原始不可变快照仍可读取；结算新成果后必须由原审查 Task 针对新来源重新独立核验。

@@ -106,6 +106,33 @@ it('keeps a Task from completing while an open Challenge disputes what its resul
   expect(await registry.getTask(task.id)).toMatchObject({ status: 'completed' });
 });
 
+it('settles a disputed Task that an independent review checks, leaving the Challenge to that review', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  roots.push(dir);
+  const open = [{ challengeId: 'challenge-scope', followUp: 'Narrow the claim to the sampled region.' }];
+  const finding = { uri: 'session://tool-outputs/location.json', hash: 'd'.repeat(64) };
+  const store = new FileTaskStore(dir, {
+    openChallengesForResult: async () => open,
+    reviewArtifactHash: async (uri) => (uri === finding.uri ? finding.hash : null),
+  });
+  const registry = new TaskRegistry(store);
+  const source = await registry.createTask('Locate the first bad event');
+  await registry.createTask('Review the location', {
+    blockedBy: [source.id],
+    executionRequirements: { mode: 'subagent', requiredSkillIds: [], independentOfTaskIds: [source.id] },
+  });
+  const execution = await registry.startExecution(source.id, { mode: 'direct' });
+  const result = {
+    disposition: 'completed' as const,
+    summary: 'Narrowed.',
+    outputs: {},
+    resultRef: finding.uri,
+    resultHash: finding.hash,
+  };
+  await registry.settleExecution(execution.id, { status: 'completed', expectedGeneration: 1, result });
+  expect(await registry.getTask(source.id)).toMatchObject({ status: 'completed' });
+});
+
 it('settles an evidence deliverable only when its value names a current investigation record', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
   roots.push(dir);

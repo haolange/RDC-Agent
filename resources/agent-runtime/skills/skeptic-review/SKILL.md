@@ -44,7 +44,7 @@ resolutionNote       required when status == wont_fix
 ## 返回
 
 - 返回已核查的结论、证据和影响判断的缺口。审查完成可以带着 open Challenge 返回。
-- 委派在 `challengeRefs` 点名的 open Challenge，复审确认已补上时以同一 `challengeId` 写成 `resolved`，`resolutionClaimId` 指向成立的 Claim；缺口仍在但不改变结论时写 `wont_fix` 并给 `resolutionNote`。宿主沿用原 Challenge 的对象和陈述。
+- 委派在 `challengeRefs` 点名的 open Challenge（复审来源 Task 时，宿主会把针对来源结果的 open Challenge 一并交给你），复审确认已补上时以同一 `challengeId` 写成 `resolved`，`resolutionClaimId` 指向成立的 Claim；缺口仍在但不改变结论时写 `wont_fix` 并给 `resolutionNote`。宿主沿用原 Challenge 的对象和陈述。
 - 主张需要收窄才成立时，返回可采纳的范围；由 General 写出收窄后的 Claim，再委派复审，复审以该 Claim 为 `resolutionClaimId` 关闭质疑。
 - General 更新父记录，仅在确需跟进时用 `task_create` 建 Task（引用 challengeId 与 requiredFollowUp），不机械镜像。
 - 用 `subagent_report` 通知重要进展、阻塞或需要决定的事。

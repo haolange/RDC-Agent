@@ -2,7 +2,8 @@
  * DelegationMaterials — a delegation names what it is about by record ID (a Claim, Experiment or Evidence ID, or a Task
  * whose evidence deliverables name them). Main resolves each to its current record and grants it; for a review it
  * first checks the review-materials table, so a review that would lack its materials never starts. A Task that must be
- * independent of other Tasks receives each source Task's settled result the same way.
+ * independent of other Tasks receives each source Task's settled result the same way, with the open Challenges that
+ * dispute it for the review to settle.
  */
 
 import { AppError } from '@shared/errors/appError';
@@ -71,14 +72,28 @@ function isReview(capsule: DelegationCapsule, targetProfile: string, projectRoot
   return profile?.skills.includes(REVIEW_SKILL_ID) === true;
 }
 
-/** The settled result of each Task the delegated Task must be independent of; an unsettled source starts nothing. */
-async function independentSourceRefs(store: TaskStore, taskId: string): Promise<string[]> {
+/**
+ * The settled result of each Task the delegated Task must be independent of, and the open Challenges that dispute
+ * those results: the review settles them, so it receives them to settle. An unsettled source starts nothing.
+ */
+async function independentSourceRefs(
+  ownerSessionId: string,
+  store: TaskStore,
+  taskId: string,
+): Promise<{ results: string[]; challenges: string[] }> {
   const task = await store.loadTask(taskId);
-  if (!task?.executionRequirements?.independentOfTaskIds.length) return [];
+  if (!task?.executionRequirements?.independentOfTaskIds.length) return { results: [], challenges: [] };
   try {
-    return (await readIndependentTaskSources(task, store)).flatMap((source) =>
-      source.resultRef ? [source.resultRef] : [],
-    );
+    const sources = await readIndependentTaskSources(task, store);
+    const challenges: string[] = [];
+    for (const source of sources) {
+      const result = (await store.loadExecution(source.executionId))?.result;
+      for (const open of (result && (await store.openChallengesForResult?.(result))) || []) {
+        const entry = investigationArtifactService.currentRecordVersion(ownerSessionId, 'challenge', open.challengeId);
+        if (entry) challenges.push(entry.contentUri);
+      }
+    }
+    return { results: sources.flatMap((source) => (source.resultRef ? [source.resultRef] : [])), challenges };
   } catch (error) {
     throw new AppError(
       'DELEGATION_MATERIALS_MISSING',
@@ -103,12 +118,16 @@ export async function admitDelegationSubjects(input: {
 }): Promise<DelegationCapsule> {
   const { capsule, ownerSessionId } = input;
   const store = ownerSessionId ? createSessionTaskStore(ownerSessionId) : null;
-  const sourceRefs = store && input.taskId ? await independentSourceRefs(store, input.taskId) : [];
+  const sources =
+    ownerSessionId && store && input.taskId
+      ? await independentSourceRefs(ownerSessionId, store, input.taskId)
+      : { results: [], challenges: [] };
   const subjectRefs = await admitSubjectRecords({ ...input, store });
-  if (!sourceRefs.length && !subjectRefs.length) return capsule;
+  if (!sources.results.length && !sources.challenges.length && !subjectRefs.length) return capsule;
   return freezeDelegationCapsule({
     ...capsule,
-    inputArtifactRefs: [...new Set([...capsule.inputArtifactRefs, ...sourceRefs, ...subjectRefs])],
+    inputArtifactRefs: [...new Set([...capsule.inputArtifactRefs, ...sources.results, ...subjectRefs])],
+    challengeRefs: [...new Set([...capsule.challengeRefs, ...sources.challenges])],
   });
 }
 

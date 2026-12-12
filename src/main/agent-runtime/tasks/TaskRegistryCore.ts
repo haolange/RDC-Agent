@@ -250,11 +250,19 @@ export class TaskRegistryCore {
    * A Task completes only while no open Challenge disputes what its result cites (design 5.7: a review that found a gap
    * does not leave the parent free to treat it as settled). Checked when the Task becomes completed, never afterwards:
    * a source settled before its review stays completed, and the Challenges the review opens become follow-up work.
-   * The review itself is complete when it has checked its scope, open Challenges included.
+   * The review itself is complete when it has checked its scope, open Challenges included. A Task that an independent
+   * review Task checks settles as well: that review re-checks the new result and settles the Challenges against it,
+   * and the Challenges stay open on the record until it does.
    */
   protected async assertResultUnchallenged(task: TaskRecord, result?: TaskCompletionResult): Promise<void> {
     const check = this.options.openChallengesForResult ?? this.store.openChallengesForResult;
     if (!check || task.status === 'completed' || task.executionRequirements?.independentOfTaskIds.length) return;
+    if (
+      (await this.store.listTasks()).some((other) =>
+        other.executionRequirements?.independentOfTaskIds.includes(task.id),
+      )
+    )
+      return;
     const effective = await this.effectiveResult(task, result);
     if (!effective) return;
     const open = await check(effective);

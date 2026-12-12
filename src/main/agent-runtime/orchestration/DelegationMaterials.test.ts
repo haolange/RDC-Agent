@@ -59,6 +59,7 @@ import {
   exclusiveWorld,
   hypothesisClaim,
   recordedExperiment,
+  sampleChallenge,
   seedNote,
   writeDraft,
 } from '../../testing/investigationTestFixtures';
@@ -66,6 +67,8 @@ import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
 import { TaskRegistry } from '../tasks/TaskRegistry';
 import { createSessionTaskStore } from '../tasks/sessionTaskStore';
 import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
+import { admitDelegationSubjects } from './DelegationMaterials';
+import { parseDelegationCapsule } from './delegationCapsule';
 import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
 
 const delegatingTurn = (): TurnHandle =>
@@ -144,6 +147,51 @@ afterEach(() => {
 });
 
 describe('delegation by subject', () => {
+  it('hands a review the open Challenges against its source Task to settle', async () => {
+    const { service } = seedCausalClaim();
+    const claim = service.resolveRecordRef(SESSION_ID, 'claim-causal');
+    const challenge = writeDraft(service, 'challenge', sampleChallenge({ targetId: 'claim-causal' }));
+    const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
+    const source = await registry.createTask('Conclude the cause');
+    const review = await registry.createTask('Review the cause', {
+      blockedBy: [source.id],
+      executionRequirements: { mode: 'subagent', requiredSkillIds: [], independentOfTaskIds: [source.id] },
+    });
+    const execution = await registry.startExecution(source.id, {
+      mode: 'direct',
+      preparation: {
+        sessionId: SESSION_ID,
+        turnId: 'turn',
+        runtimeFingerprint: 'a'.repeat(24),
+        capsuleHash: 'b'.repeat(64),
+        skills: [],
+        inputArtifacts: [],
+        selectedTurnCount: 0,
+        requestsDomainCapability: false,
+      },
+    });
+    await registry.settleExecution(execution.id, {
+      status: 'completed',
+      expectedGeneration: 1,
+      result: {
+        disposition: 'completed',
+        summary: 'Concluded.',
+        outputs: {},
+        resultRef: claim.contentUri,
+        resultHash: claim.contentHash.replace(/^sha256:/, ''),
+      },
+    });
+    const capsule = await admitDelegationSubjects({
+      ownerSessionId: SESSION_ID,
+      taskId: review.id,
+      capsule: parseDelegationCapsule(reviewRequest({ subjectIds: undefined })),
+      targetProfile: 'verifier',
+      projectRootPath: null,
+    });
+    expect(capsule.inputArtifactRefs).toContain(claim.contentUri);
+    expect(capsule.challengeRefs).toEqual([challenge.contentUri]);
+  });
+
   it("grants a review named only by its Claim ID with the experiment's five signed receipts", async () => {
     const { receipts } = seedCausalClaim();
     let childInput = '';
