@@ -189,6 +189,19 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 
 代码注释应使用 `// failure-class: security|integrity|availability` 标注意图（仅在边界函数处，避免噪声）。
 
+## 模型可见的拒绝
+
+工具调用被拒绝时，模型要么改正再来，要么卡在原地。运行时只在模型真写错时打回它；下面六条决定一处拒绝该不该存在、该怎么写。
+
+1. **程序持有答案，就直接做。** 模型的意图明确、缺的那部分程序自己查得到时，程序补上并在返回里写明补了什么。这不是静默兜底：返回点名补了哪一项。例：审查委派带上必读记录（`src/main/agent-runtime/orchestration/ReviewMaterialPreload.ts`）；引用图片自动带上产生它的回执；授权范围内的延迟工具在首次调用时激活。
+2. **检查只验证程序能判定的事实。** 不要求模型用"调用过一次""重新申报一遍""把没变的东西再结算一次"来证明。独立审查的覆盖按内容 hash 累计，来源重跑不让没变的审查失效。
+3. **拒绝必须能照着做。** 点名出错的字段，给出当前有效的候选值或下一步调用，一次说全，不截断。例：JSON 指针走不通时给出走到的位置与那里有的键；事件号不存在时给出前后最近的有效事件。
+4. **四处说法一致。** 方法文本、工具说明、Agent 配置与程序规则不互相矛盾；`src/main/testing/investigationSystemContract.test.ts` 检查每个 Agent 预载的方法里点名的工具和要写的记录类型，该 Agent 真的有。
+5. **进展按内容判断。** 收尾检查同一项连续未过才算停滞，按"检查项 + 点名内容"计：点名的缺口变了就是有进展（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）。
+6. **证据完整性与安全不动。** 五份签名回执、A-B-A、必须存在已完成的独立审查、报告引用的记录当前版本须被审查读过、有未关闭的质疑不能结案、回放 lease、路径与内网防护照旧拒绝。
+
+新增或修改一处拒绝时先过这六条；命中 1–3 的改成程序代做或补全报错，命中 6 的保留并让报错满足 3。
+
 ## 相关测试
 
 - Provider 失败保真：`ErrorRecovery.test.ts`、`providers/internal/streamWatchdog.test.ts`、`providers/internal/providerStreamDriver.test.ts`、`AiSdkStreamingProvider.test.ts`、`ConversationTurnDiagnostic.test.ts`、`providers/internal/http.test.ts`、`OpenAIResponsesProvider.test.ts`、`AgentLoop.recoveryDiagnostic.test.ts`
