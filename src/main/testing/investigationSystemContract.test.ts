@@ -6,6 +6,7 @@ import {
   BUILTIN_AGENT_TOOL_IDS,
   BUILTIN_AGENT_TOOL_TIERS,
   CANONICAL_TOOL_TOKEN_EXPANSIONS,
+  expandCanonicalToolToken,
 } from '@shared/constants/agentToolTokens';
 import { AGENT_WORKBENCH_TOOL_CATALOG } from '@shared/constants/agentWorkbenchCatalog';
 import { type ClaimRecord } from '@shared/types/renderdocInvestigation';
@@ -104,6 +105,61 @@ describe('investigation system contract', () => {
     for (const [id, skills] of internal) {
       expect(roster.get(id), id).toEqual(skills.filter((skill) => carriers.get(skill) === 1));
     }
+  });
+
+  it('names in each preloaded method and Agent body only tools and record kinds its readers have', () => {
+    const agentsDir = 'resources/agent-runtime/agents';
+    const profiles = new Map<
+      string,
+      { names: string[]; tools: Set<string>; writes: Set<string> | null; skills: string[]; body: string }
+    >();
+    for (const file of readdirSync(path.join(repoRoot, agentsDir))) {
+      const id = file.replace(/\.agent\.md$/, '');
+      const text = readRepo(`${agentsDir}/${file}`);
+      const parsed = parseAgentMarkdownStrict(text, file, id, 't', true);
+      if (!parsed.ok) throw new Error(`${file}: ${parsed.reason}`);
+      const definition = parsed.definition;
+      profiles.set(id, {
+        names: [id, definition.name].map((name) => name.toLowerCase()),
+        tools: new Set((definition.tools ?? []).flatMap(expandCanonicalToolToken)),
+        writes: definition.investigationWrites ? new Set(definition.investigationWrites) : null,
+        skills: definition.skills ?? [],
+        body: text.replace(/^---[\s\S]*?\n---\n/, ''),
+      });
+    }
+    const tools = new Set<string>([...BUILTIN_AGENT_TOOL_IDS, ...[...profiles.values()].flatMap((p) => [...p.tools])]);
+    const kinds = new Set(INVESTIGATION_KIND_REGISTRY.map((entry) => entry.kind));
+    // A line may hand a step to another Agent by naming it; that Agent must have what the step needs.
+    const namedHolder = (line: string, has: (profile: NonNullable<ReturnType<typeof profiles.get>>) => boolean) =>
+      [...profiles.values()].some(
+        (profile) => profile.names.some((name) => line.toLowerCase().includes(name)) && has(profile),
+      );
+    const violations: string[] = [];
+    const check = (source: string, readerId: string, text: string) => {
+      const reader = profiles.get(readerId)!;
+      for (const line of text.split('\n')) {
+        for (const [, token] of line.matchAll(/`([a-z_]+)`/g)) {
+          if (!token) continue;
+          if (tools.has(token) && !reader.tools.has(token) && !namedHolder(line, (p) => p.tools.has(token)))
+            violations.push(`${source} (read by ${readerId}) names tool ${token}`);
+          const writes = /写|write/i.test(line);
+          if (
+            writes &&
+            kinds.has(token) &&
+            reader.writes &&
+            !reader.writes.has(token) &&
+            !namedHolder(line, (p) => p.writes === null || p.writes.has(token))
+          )
+            violations.push(`${source} (read by ${readerId}) writes ${token}`);
+        }
+      }
+    };
+    for (const [id, profile] of profiles) {
+      check(`${id}.agent.md`, id, profile.body);
+      for (const skill of profile.skills)
+        check(`${skill}/SKILL.md`, id, readRepo(`resources/agent-runtime/skills/${skill}/SKILL.md`));
+    }
+    expect(violations).toEqual([]);
   });
 
   it('stops a conclusion once no remaining check can overturn it, and leaves the conclusion to General', () => {

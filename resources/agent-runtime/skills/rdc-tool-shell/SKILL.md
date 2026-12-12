@@ -16,7 +16,7 @@ Mission 规划参数与成本；Executor 在借用的 lease 内用 `shell.rdc` �
 ## 找到操作
 
 - 用 `skill_read` 的 `reference` 读手册（例：`skill_id="debugger-rdc-tools", reference="references/tools.md"`），按整文件 hash 和截断状态用 `offset`／`limit` 分页。
-- 在冻结目录里定向发现，不启动 CLI：
+- Executor 在冻结目录里定向发现，不启动 CLI（Mission 只读上面的手册）：
 
 ```json
 {"rdc":{"discovery":{"kind":"search","query":"texture pixel","limit":8}}}

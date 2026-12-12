@@ -9,14 +9,14 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 
 ## 开工
 
-开工第一步，按计划正文和合同用 `task_create` 一次建好 Task：合同里每项 `requiredOutputs` 的 `key` 写进某个 Task 的 `completionRequirements`；交给内部 Agent 的步骤写 `mode: subagent` 和按 $investigation-roles 选定的 `profileId`；依赖用 `task_update(addBlockedBy)` 建立。执行中可以增、拆、作废 Task。合同里的交付与独立核验由用户批准，不能改；确需改变时写进终答，由用户切回 Mission。
+开工第一步，按计划正文和合同用 `task_create` 一次建好 Task：合同里每项 `requiredOutputs` 的 `key` 写进某个 Task 的 `completionRequirements`；交给内部 Agent 的步骤写 `mode: subagent` 和按 $investigation-roles 选定的 `profileId`；依赖用 `task_update(addBlockedBy)` 建立。执行中可以增、拆 Task，作废还没完成的 Task。合同里的交付与独立核验由用户批准，不能改；确需改变时写进终答，由用户切回 Mission。
 
 ## 调查主线
 
 1. **锚定**。把用户目标落到当前 capture 的具体对象：哪张原生纹理、哪个区域、哪个事件或 draw、哪条资源链，以及"它就是用户所指"的依据。依据分三档，写在锚点 Evidence 的 summary 开头：`user-confirmed`、`cross-validated`（两条独立路径互相印证）、`candidate`。做法见 $pixel-forensics。锚点仍是候选时，下一步优先做能确立或否定它的检查。
 2. **解释与预测**。对已锚定的对象保留可以互相区分的解释，每条写明成立时应观察到什么、什么观察会削弱或排除它。用户对原因的说法是其中一条待检解释，与其他解释按证据同等取舍。来自 Knowledge 的解释另写适用条件里哪些已匹配、未知或不符；条件未知先核对，证伪了才排除。
 3. **选下一项检查**。比较仍有依据的解释对同一次检查的预测。若都预测同样的变化，优先检验它们有分歧的变量。局部贡献只在影响这一决策时追加对照。
-4. **每次结果回来先下判断**。实验、分析或审查返回后，先写下三件事：当前最受支持的解释和它的验证等级；能否定它的检查是否已经做完；是否已到「够了」。据此更新谁被支持、削弱、排除或暂缓，在 Checkpoint 留下新证据和已排除的方向，`unresolvedFrontier` 留下仍能改变结论的下一项检查及其预测。给用户的阶段说明先说新确立的事实和它支持的解释；还没证明的内容只在它改变下一步时提。
+4. **每次结果回来先下判断**。实验、分析或审查返回后，先写下三件事：当前最受支持的解释和它的验证等级；能否定它的检查是否已经做完；是否已到「够了」。据此更新谁被支持、削弱、排除或暂缓，在 Checkpoint 留下新证据和已排除的方向（先写它引用的 WorldState，证据经 Claim 引用），`unresolvedFrontier` 留下仍能改变结论的下一项检查及其预测。给用户的阶段说明先说新确立的事实和它支持的解释；还没证明的内容只在它改变下一步时提。
 5. **写结论，请独立核验**。定位、归因、因果、结构和优化结论的 Claim 由 General 自己写：综合 analyst 的 Claim、实验记录和原始读数，按证据等级写出，交 Verifier 核验。审查返回可采纳的范围时，General 用 `supersedes` 写出收窄后的新版本，把它的 URI 放进同一个审查 Task 的 `inputArtifactRefs` 再派一次复审；针对它的 open Challenge 随材料交给复审关闭。
 6. **继续或交付**。实验成立后，同一轮把主张交给 Verifier 独立核验，把机制交给预载对应方法的 analyst，各自带上新证据；实验只是明显缩小了范围、机制仍未明时，交给 analyst 带新证据续查。到达「够了」就交付。用户问题里另有一部分还没有结论、而能产出它的检查现在可做时，续入原 Task 或新建补证 Task。用户明确指示按现状停止或豁免未完成的核验时，经 `turn_complete` 的 `userOverride` 交付。
 

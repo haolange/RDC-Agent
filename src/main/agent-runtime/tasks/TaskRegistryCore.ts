@@ -261,7 +261,7 @@ export class TaskRegistryCore {
     const open = await check(effective);
     if (!open.length) return;
     throw new TaskCompletionUnavailable(
-      `Open Challenges dispute what this Task's result cites: ${open.map((item) => `${item.challengeId} (${item.followUp})`).join('; ')}. Close each one first: after its follow-up, or after narrowing the claim it targets, set it to resolved with that Claim as resolutionClaimId; or set it to wont_fix with resolutionNote. Otherwise settle the Task partial with the open Challenges as missing requirements.`,
+      `Open Challenges dispute what this Task's result cites: ${open.map((item) => `${item.challengeId} (${item.followUp})`).join('; ')}. An independent review settles them: narrow or support the Claim, then dispatch the review Task again with the new version in inputArtifactRefs. Until then settle this Task partial with the open Challenges as missing requirements.`,
     );
   }
   private async effectiveResult(task: TaskRecord, result?: TaskCompletionResult) {

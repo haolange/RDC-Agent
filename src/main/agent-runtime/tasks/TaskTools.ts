@@ -90,7 +90,7 @@ export function createTaskCreateTool(
     name: 'task_create',
     label: 'Create Tasks',
     description:
-      'Create the full task list for this turn in one call. blockedBy accepts only existing Task IDs; Tasks created together receive their IDs in the result. If task_update is available, use those returned IDs with addBlockedBy to link same-batch prerequisites. For independent review, also set executionRequirements.independentOfTaskIds to the returned source IDs; waiting for a prerequisite alone does not bind independent review. Do this before starting work or submitting a plan.',
+      'Create the full task list for this turn in one call. blockedBy accepts only existing Task IDs; Tasks created together receive their IDs in the result. If task_update is available, use those returned IDs with addBlockedBy to link same-batch prerequisites. For independent review, also set executionRequirements.independentOfTaskIds to the returned source IDs; waiting for a prerequisite alone does not bind independent review. Do this before starting work.',
     parameters: {
       type: 'object',
       properties: {
@@ -157,7 +157,7 @@ export function createTaskCreateTool(
         .join('\n');
       if (created.length > 1)
         text +=
-          '\nIf task_update is available, link prerequisites among these new Tasks using their returned IDs and addBlockedBy before starting work or submitting a plan. For independent review, also set executionRequirements.independentOfTaskIds to the source IDs while preserving the review mode, profile and required Skills; blockedBy alone is not independence.';
+          '\nIf task_update is available, link prerequisites among these new Tasks using their returned IDs and addBlockedBy before starting work. For independent review, also set executionRequirements.independentOfTaskIds to the source IDs while preserving the review mode, profile and required Skills; blockedBy alone is not independence.';
 
       return {
         content: [{ type: 'text', text }],
@@ -206,7 +206,7 @@ export function createTaskUpdateTool(
     name: 'task_update',
     label: 'Update Task',
     description:
-      'Update an existing Task. Unfinished prerequisites keep a Task pending; blocked records a real obstacle or failed execution result, while partial settles an execution that delivered partial output with remaining gaps; blocked is never used for ordinary dependency waiting. status=in_progress starts a new direct execution; call it once per execution, never as a progress note or before dispatching Task-owned delegated work. After the user explicitly requests continuation in a later turn, resumeCancelled=true can continue the same cancelled goal after all producers joined; history and consumed budgets remain. A completed source Task may run again after its actual result has been independently reviewed, including when the original snapshot remains readable; settle the new execution with the revised resultRef, then dispatch the same review Task against that version. A source that became invalid or a review bound to a superseded source can also be reexecuted. Prior executions, consumption and deadlines remain. The delegated runner claims its own execution in both wait and background modes. Do the Task work before status=completed, partial, or blocked settles its direct execution. Send result in the same call as status=completed, partial, or blocked; a settled execution cannot be rewritten. To continue useful work, start a new execution of the same Task with its existing consumption and deadline. For independent review, result.resultRef must identify the actual result being reviewed, not merely a supporting receipt; the runtime binds its current hash. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. Omit status for description or metadata edits.',
+      'Update an existing Task. Unfinished prerequisites keep a Task pending; blocked records a real obstacle or failed execution result, while partial settles an execution that delivered partial output with remaining gaps; blocked is never used for ordinary dependency waiting. status=in_progress starts a new direct execution; call it once per execution, never as a progress note or before dispatching Task-owned delegated work. After the user explicitly requests continuation in a later turn, resumeCancelled=true can continue the same cancelled goal after all producers joined; history and consumed budgets remain. A completed Task may run again: status=in_progress starts its next direct execution, and subagent with its taskId the next delegated one; a completed review Task runs again when the delegation brings material it has not covered. Prior executions and results remain; each execution counts its own consumption. The delegated runner claims its own execution in both wait and background modes. Do the Task work before status=completed, partial, or blocked settles its direct execution. Send result in the same call as status=completed, partial, or blocked; a settled execution cannot be rewritten. To continue useful work, start a new execution of the same Task. For independent review, result.resultRef must identify the actual result being reviewed, not merely a supporting receipt; the runtime binds its current hash. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. Omit status for description or metadata edits.',
     parameters: {
       type: 'object',
       properties: {
@@ -228,7 +228,7 @@ export function createTaskUpdateTool(
           type: 'array',
           items: { type: 'string' },
           description:
-            'Existing prerequisite Task IDs, including IDs returned by the same task_create batch. Add dependencies before starting work or submitting a plan; omit status in this update.',
+            'Existing prerequisite Task IDs, including IDs returned by the same task_create batch. Add dependencies before starting work; omit status in this update.',
         },
         addBlocks: { type: 'array', items: { type: 'string' } },
         metadata: { type: 'object' },

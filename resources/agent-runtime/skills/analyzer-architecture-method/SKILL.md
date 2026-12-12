@@ -19,7 +19,7 @@ Each Claim stays on the layer its evidence supports. This table is the layer def
 
 ## Incremental Architecture Model
 
-Shape: one `ClaimSet` (`kind: claim_set`) titled Architecture Model.
+Shape: one `ClaimSet` (`kind: claim_set`) titled Architecture Model, written by General from the member Claims delegated analysts write.
 
 1. Collect Observed facts with `$capture-facts`, versions with `$resource-versioning`, pass topology with `$pass-graph-analysis`, shader fingerprints / blocks with `$shader-ir-analysis`, and traces with `$cross-capture-alignment`.
 2. Include the observations and reconstructions the approved question needs, plus an explicit Unknown Frontier where applicable. Write an Authoring hypothesis when evidence suggests one, not to fill a layer.

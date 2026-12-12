@@ -600,7 +600,7 @@ Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结
 - 不存在全局唯一 in_progress 限制；依赖存在、无环、已满足，以及完成要求的输出键与执行终态由 TaskRegistry 校验。
 - 要求覆盖是否完整、科学结论是否成立仍由模型及领域证据合同负责。
 
-`task_create` 批量创建时，`blockedBy` 只能引用已存在的 Task ID；同批任务的 ID 在返回后才可用于 `task_update.addBlockedBy`。任务或计划正文里的顺序不会自动生成结构化依赖，需在启动或提交计划前建立，冻结快照才会包含该关系。
+`task_create` 批量创建时，`blockedBy` 只能引用已存在的 Task ID；同批任务的 ID 在返回后才可用于 `task_update.addBlockedBy`。任务正文里的顺序不会自动生成结构化依赖，需在启动前建立。
 
 task_update(in_progress)只启动调用者自己的direct execution；Task托管的subagent在wait/background两种模式都由runner独占启动，父级不得先占用同一Task。活跃执行未结算或取消并join之前不能改成pending，也不能再次派发；错误提示保留当前归属并说明恢复边界。误启动的direct execution只能诚实结算未完成结果，重试保留历史、generation和已消费预算，不移除互斥检查或自动改派。
 
