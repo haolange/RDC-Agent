@@ -25,7 +25,7 @@ import {
   SESSION_ARTIFACT_ROOT_DIR,
 } from './sessionArtifactContract';
 import { readArtifactJsonView, type ArtifactJsonTextView } from './SessionArtifactJsonInspection';
-import { searchArtifactText, type ArtifactTextSearch } from './SessionArtifactTextSearch';
+import { selectArtifactSearch, type ArtifactSearchGroup, type ArtifactTextSearch } from './SessionArtifactTextSearch';
 import {
   getSessionArtifactQuotaSnapshot,
   isSessionArtifactTempFile,
@@ -96,6 +96,8 @@ export interface SessionArtifactResolved {
 export interface SessionArtifactReadResult {
   textView?: ArtifactJsonTextView;
   search?: ArtifactTextSearch;
+  /** Set instead of `search` when several literals were searched: the matches of each. */
+  searchGroups?: ArtifactSearchGroup[];
   /** Opt-in native vision payload; absent from ordinary IPC reads. */
   imageData?: string;
   uri: string;
@@ -407,7 +409,10 @@ export class SessionArtifactResolver {
       decodeJson?: boolean;
       /** With decodeJson: start the view at this RFC 6901 pointer. */
       textPointer?: string;
-      search?: string;
+      /** One literal pages by cursor; several return their groups of matches without a cursor. */
+      search?: string | readonly string[];
+      /** Lines of context around each searched match. */
+      contextLines?: number;
     },
   ): SessionArtifactReadResult {
     const resolved = this.resolve(sessionId, uri);
@@ -490,7 +495,11 @@ export class SessionArtifactResolver {
       Math.min(ARTIFACT_READ_MAX_OUTPUT_BYTES, options?.maxBytes ?? ARTIFACT_READ_MAX_OUTPUT_BYTES),
     );
     if (options?.search !== undefined) {
-      const found = searchArtifactText(text, options.search, { offset, column }, limit, maxBytes);
+      const found = selectArtifactSearch(text, options.search, options, {
+        cursor: { offset, column },
+        limit,
+        maxBytes,
+      });
       return {
         uri: resolved.uri,
         category: resolved.category,
@@ -498,14 +507,12 @@ export class SessionArtifactResolver {
         mimeType,
         hash,
         bytes: byteLength,
-        text: found.text,
-        search: found.search,
+        ...found,
         ...(view ? { textView: view.view } : {}),
         truncated: found.next !== undefined,
         offset,
         limit,
         totalLines: lines.length,
-        ...(found.next ? { next: found.next } : {}),
         owner: record.owner,
         source: record.source,
       };

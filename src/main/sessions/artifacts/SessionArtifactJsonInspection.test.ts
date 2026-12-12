@@ -105,6 +105,33 @@ describe('JSON artifact view', () => {
     }
   });
 
+  it('follows a pointer written too shallow to the one deeper key of that name and reports the real path', () => {
+    const value = {
+      completionDeclaration: { result: JSON.stringify({ outputs: { a: 1 }, notes: ['x'] }) },
+      other: { n: 1 },
+    };
+    const found = view(value, '/outputs/a');
+    expect(JSON.parse(found.text)).toBe(1);
+    expect(found.view).toMatchObject({
+      pointer: '/outputs/a',
+      resolvedPointer: '/completionDeclaration/result/outputs/a',
+    });
+    expect(view(value, '/completionDeclaration/result/outputs').view.resolvedPointer).toBeUndefined();
+  });
+
+  it('lists the paths when a shallow key exists in several places and does not descend into array indexes', () => {
+    const value = { a: { outputs: 1 }, b: { c: { outputs: 2 } }, list: [{ x: 1 }] };
+    expect(() => view(value, '/outputs')).toThrow(/"outputs" exists below it at \/a\/outputs, \/b\/c\/outputs/);
+    expect(() => view(value, '/list/1')).toThrow('No "1" at /list; it is an array of length 1.');
+    expect(() => view({ a: { deep: { x: 1 } } }, '/missing')).toThrow('No "missing" at /; it is an object');
+  });
+
+  it('treats a key past the search depth as not found', () => {
+    let nested: unknown = { target: 1 };
+    for (let level = 0; level < 8; level += 1) nested = { [`n${level}`]: nested };
+    expect(() => view(nested, '/target')).toThrow('No "target" at /');
+  });
+
   it('says a plain-text layer has no keys instead of parsing it', () => {
     expect(() => view({ body: 'just words' }, '/body/events')).toThrow(
       '/body is plain text, not JSON, so it has no "events".',

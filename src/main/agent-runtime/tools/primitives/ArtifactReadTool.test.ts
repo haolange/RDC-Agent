@@ -277,6 +277,76 @@ describe('ArtifactReadTool', () => {
     expect(result.content[1]).toMatchObject({ type: 'text', text: expect.stringContaining(textView.sha256) });
   });
 
+  it('searches several literals over granted refs in one call and records only the files that matched', async () => {
+    const granted = 'session://tool-outputs/one.json';
+    const second = 'session://tool-outputs/two.json';
+    const hash = 'a'.repeat(64);
+    const group = (query: string, totalMatches: number) => ({
+      query,
+      totalMatches,
+      matches: totalMatches ? [{ line: 1, column: 0, excerpt: query, excerptColumn: 0 }] : [],
+    });
+    read.mockImplementation((_session, uri: string) => ({
+      uri,
+      mimeType: 'application/json',
+      hash,
+      bytes: 10,
+      text: '',
+      truncated: false,
+      searchGroups: uri === granted ? [group('0.828125', 1), group('zzz', 0)] : [group('0.828125', 0), group('zzz', 0)],
+    }));
+    const release = grantDelegatedArtifactAccess('child-multi', 'parent-multi', [granted, second], [], {
+      read: () => ({ hash }) as never,
+    });
+    const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-multi' };
+    try {
+      const result = await artifactReadTool.execute(
+        'multi',
+        { uri: granted, refs: [second], search: ['0.828125', 'zzz'] },
+        undefined,
+        undefined,
+        context,
+      );
+      expect(result.isError).not.toBe(true);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read.mock.calls[1][2]).toMatchObject({ search: ['0.828125', 'zzz'], expectedHash: hash });
+      expect(result.content[0]).toMatchObject({
+        text: expect.stringContaining(`0 matches: "0.828125" in ${second}`),
+      });
+      expect(delegatedContentReads('child-multi')).toEqual([{ uri: granted, hash }]);
+      read.mockClear();
+      const denied = await artifactReadTool.execute(
+        'ungranted-ref',
+        { uri: granted, refs: ['session://tool-outputs/private.json'], search: 'zzz' },
+        undefined,
+        undefined,
+        context,
+      );
+      expect(denied.isError).toBe(true);
+      expect(denied.content[0]).toMatchObject({ text: expect.stringContaining('ARTIFACT_SESSION_DENIED') });
+      expect(denied.content[0]).toMatchObject({ text: expect.stringContaining('private.json') });
+    } finally {
+      release();
+    }
+  });
+
+  it('rejects refs without search or beside another read mode before reading', async () => {
+    const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'root' };
+    const uri = 'session://tool-outputs/a.json';
+    const refs = ['session://tool-outputs/b.json'];
+    for (const params of [
+      { uri, refs },
+      { uri, refs, search: 'x', textPointer: '/a' },
+      { uri, refs, search: 'x', offset: 5 },
+      { uri, search: ['x', 'y'], column: 1 },
+    ]) {
+      const result = await artifactReadTool.execute('bad', params, undefined, undefined, context);
+      expect(result.isError).toBe(true);
+      expect(result.content[0]).toMatchObject({ text: expect.stringContaining('ARTIFACT_REQUEST_UNAVAILABLE') });
+    }
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('reads one original journal message of a checkpoint by #N and takes no other selector with it', async () => {
     const uri = 'session://tool-outputs/compaction-authority/abc123.json';
     const hash = 'f'.repeat(64);

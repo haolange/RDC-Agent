@@ -97,6 +97,8 @@ export function decodeArtifactJson(bytes: Buffer, textPointers: string[]) {
 export interface ArtifactJsonTextView {
   /** The RFC 6901 pointer the view starts from: '' for the whole artifact, /content/N/text for a tool result's text. */
   pointer: string;
+  /** The path actually walked, when the requested pointer was written too shallow and a unique deeper key was followed. */
+  resolvedPointer?: string;
   sha256: string;
   bytes: number;
   layers: ArtifactJsonLayer[];
@@ -161,14 +163,55 @@ function parsePointer(pointer: string): string[] {
         .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
 }
 
+const DESCENT_MAX_DEPTH = 8;
+const DESCENT_MAX_NODES = 20_000;
+const DESCENT_LISTED_PATHS = 8;
+
+const escapeSegment = (key: string): string => key.replace(/~/g, '~0').replace(/\//g, '~1');
+const pathText = (segments: readonly string[]): string => segments.map((key) => `/${escapeSegment(key)}`).join('');
+
+/**
+ * Every property named `key` below `root` (strings holding JSON included), depth first, as key paths. A property
+ * that matches is not searched further. Past the depth or node limit the search finds nothing.
+ */
+function findDescendants(root: object, key: string): string[][] {
+  const found: string[][] = [];
+  const budget = { nodes: 0, exceeded: false };
+  const visit = (node: unknown, path: string[]): void => {
+    if (budget.exceeded || found.length > DESCENT_LISTED_PATHS || path.length >= DESCENT_MAX_DEPTH) return;
+    if (++budget.nodes > DESCENT_MAX_NODES) {
+      budget.exceeded = true;
+      return;
+    }
+    const container = typeof node === 'string' ? embeddedJson(node) : node;
+    if (!container || typeof container !== 'object') return;
+    for (const [name, child] of Object.entries(container)) {
+      if (name === key) found.push([...path, name]);
+      else visit(child, [...path, name]);
+    }
+  };
+  visit(root, []);
+  return budget.exceeded ? [] : found;
+}
+
 /**
  * Follow a pointer, decoding a string that holds JSON whenever the pointer continues past it, so the caller never
- * needs to know which layer is a string. A missing key names where the walk stopped and what is there.
+ * needs to know which layer is a string. A missing key names where the walk stopped and what is there. With
+ * `descend`, a missing non-numeric key that exists exactly once below the stopping point is followed there, and the
+ * path actually walked is returned.
  */
-function walk(root: unknown, pointer: string, layers: ArtifactJsonLayer[]): unknown {
+function walk(
+  root: unknown,
+  pointer: string,
+  layers: ArtifactJsonLayer[],
+  descend: boolean,
+): { value: unknown; resolvedPointer?: string } {
+  const segments = parsePointer(pointer);
   let current = root;
   let at = '';
-  for (const key of parsePointer(pointer)) {
+  let descended = false;
+  for (let index = 0; index < segments.length; index += 1) {
+    const key = segments[index];
     if (typeof current === 'string') {
       const inner = embeddedJson(current);
       if (inner === undefined)
@@ -179,15 +222,31 @@ function walk(root: unknown, pointer: string, layers: ArtifactJsonLayer[]): unkn
       layers.push(digest('json-text', Buffer.from(current, 'utf8'), at));
       current = inner;
     }
-    if (!current || typeof current !== 'object' || !Object.hasOwn(current, key))
+    if (!current || typeof current !== 'object' || !Object.hasOwn(current, key)) {
+      const below =
+        descend && current && typeof current === 'object' && !/^\d+$/.test(key) ? findDescendants(current, key) : [];
+      if (below.length === 1) {
+        segments.splice(index, 1, ...below[0]);
+        index -= 1;
+        descended = true;
+        continue;
+      }
+      const several =
+        below.length > 1
+          ? ` "${key}" exists below it at ${below
+              .slice(0, DESCENT_LISTED_PATHS)
+              .map((path) => `${at}${pathText(path)}`)
+              .join(', ')}${below.length > DESCENT_LISTED_PATHS ? ', …' : ''}; name one of them.`
+          : '';
       throw new SessionArtifactError(
         'ARTIFACT_JSON_POINTER_INVALID',
-        `No "${key}" at ${at || '/'}; it is ${describeNode(current)}.`,
+        `No "${key}" at ${at || '/'}; it is ${describeNode(current)}.${several}`,
       );
+    }
     current = (current as Record<string, unknown>)[key];
-    at += `/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`;
+    at += `/${escapeSegment(key)}`;
   }
-  return current;
+  return { value: current, ...(descended ? { resolvedPointer: at } : {}) };
 }
 
 /** The pointer of a tool result's single text block, or undefined when the value is not a tool result with one. */
@@ -216,32 +275,40 @@ export function readArtifactJsonView(bytes: Buffer, pointer?: string): { text: s
   const decoded = decodeArtifactJson(bytes, []);
   const textBlock = soleTextBlock(decoded.value);
   const inside = textBlock && pointer !== undefined && !pointer.startsWith(textBlock) ? `${textBlock}${pointer}` : null;
-  let start = inside ?? pointer ?? textBlock ?? '';
-  let layers = [...decoded.layers];
-  let value: unknown;
-  try {
-    value = walk(decoded.value, start, layers);
-  } catch (error) {
-    if (inside === null || pointer === undefined) throw error;
-    // Not inside the text block: the pointer may name the tool result's own fields, such as /details.
-    start = pointer;
-    layers = [...decoded.layers];
-    try {
-      value = walk(decoded.value, start, layers);
-    } catch {
-      throw error;
+  // Not inside the text block: the pointer may name the tool result's own fields, such as /details. A pointer written
+  // too shallow is only searched for once every exact reading has failed.
+  const starts = [inside ?? pointer ?? textBlock ?? '', ...(inside !== null && pointer !== undefined ? [pointer] : [])];
+  let found: { value: unknown; resolvedPointer?: string; start: string; layers: ArtifactJsonLayer[] } | undefined;
+  let firstError: unknown;
+  for (const descend of [false, true]) {
+    for (const candidate of starts) {
+      const candidateLayers = [...decoded.layers];
+      try {
+        found = {
+          ...walk(decoded.value, candidate, candidateLayers, descend),
+          start: candidate,
+          layers: candidateLayers,
+        };
+        break;
+      } catch (error) {
+        if (descend && candidate === starts[0]) firstError = error;
+      }
     }
+    if (found) break;
   }
+  if (!found) throw firstError;
+  const { value, start, layers, resolvedPointer } = found;
   const embedded = typeof value === 'string' ? embeddedJson(value) : undefined;
   const text = typeof value === 'string' && embedded === undefined ? value : render(embedded ?? value);
   const selected = Buffer.from(text, 'utf8');
   if (selected.toString('utf8') !== text)
     throw new SessionArtifactError('ARTIFACT_JSON_INVALID', 'Selected text contains invalid Unicode.');
-  const layer = digest('json-string', selected, start);
+  const layer = digest('json-string', selected, resolvedPointer ?? start);
   return {
     text,
     view: {
       pointer: start,
+      ...(resolvedPointer === undefined ? {} : { resolvedPointer }),
       sha256: layer.sha256,
       bytes: layer.bytes,
       layers: [...layers, layer],
