@@ -4,11 +4,13 @@ import { grantDelegatedOutput } from '../sessions/artifacts/DelegatedArtifactAcc
 import { assertRdcBindingOwnership, authorizeRdcOperation } from './RdcOperationPolicy';
 import { rdcDigest } from './RdcOperationCatalog';
 import {
+  assertMeasurementInputs,
   isUnchangedShaderResult,
   validateExecutionEvidence,
   verifyRollbackIdentity,
   type ActiveReplacement,
 } from './RdcValidatedEvidence';
+import { completeRollbackRequest } from './RdcRollbackResolution';
 import { RdcOutputFiles } from './rdcOutputFiles';
 import { RdcShellInputSchema, type RdcShellInput } from './RdcShellInput';
 import { discoverRdcOperations, rdcCatalogView } from './RdcOperationDiscovery';
@@ -41,6 +43,8 @@ interface ShellCall {
   scope: RdcCallScope;
   turnId: string;
   incarnation: { sessionId: string; version: number };
+  /** What the host did on the caller's behalf, reported in the result. */
+  notes: string[];
 }
 
 type ShellResult = AgentToolResult<{
@@ -51,6 +55,7 @@ type ShellResult = AgentToolResult<{
   invocation?: ReturnType<typeof rdcInvocationRecord> & { startedAt: number; completedAt: number };
   replayState?: RdcReplayState;
   executionEvidence?: Record<string, unknown>;
+  notes?: string[];
 }>;
 
 function activeReplacementsForLease(
@@ -131,15 +136,19 @@ function authorizeShellCall(shell: ShellCall): { definition: RdcOperationDefinit
       'RDC_EXECUTION_DENIED',
       'Protected RDC input requires specific authorization for the resolved path.',
     );
-  if (input.experimentId && !definition.evidence_kind)
-    throw new AppError(
-      'RDC_EVIDENCE_INVALID',
-      `${input.operation} has no supported evidence capability; no native operation was executed. ` +
-        'Run it again without experimentId as an ordinary read: its output records when it ran and the shader replacements active then, which places it in the experiment phase. ' +
-        'Sign each phase with a catalog operation that has a measurement, intervention or rollback capability; ordinary tool output does not replace that receipt.',
+  if (input.experimentId && !definition.evidence_kind) {
+    // An ordinary read signs no phase, so the experiment id would only mislabel it; it is dropped and reported.
+    shell.input = { ...input, experimentId: undefined };
+    shell.notes.push(
+      `experimentId ${input.experimentId} was ignored: ${input.operation} has no measurement, intervention or rollback capability, so it ran as an ordinary call: this reading signs no receipt and does not count toward that experiment's receipts. Its result records when it ran and the shader replacements active then.`,
     );
+    return { definition, args };
+  }
   // Establish durable signing capability before a potentially mutating call.
-  if (input.experimentId) rdcExecutionReceipts.prepare();
+  if (input.experimentId) {
+    rdcExecutionReceipts.prepare();
+    assertMeasurementInputs(definition, args);
+  }
   if (input.experimentId && definition.evidence_kind === 'rollback') {
     verifyRollbackIdentity(
       definition,
@@ -225,8 +234,8 @@ async function runShellCall(
   call: RdcCall,
   onProgress: ((frame: RdcOperationFrame) => void) | undefined,
 ): Promise<ShellResult> {
-  const { input, context, scope } = shell;
   const { definition, args } = authorizeShellCall(shell);
+  const { input, context, scope } = shell;
   const outputs = new RdcOutputFiles(definition, args, context, input.args);
   call.admit({ operation: input.operation, definition, args, outputs });
   const replayState = replayStateAt(rdcExecutionReceipts, shell.identity);
@@ -251,6 +260,7 @@ async function runShellCall(
         type: 'text',
         text: JSON.stringify({
           result: payload,
+          ...(shell.notes.length ? { notes: shell.notes } : {}),
           receipt,
           executionEvidence,
           rdcExecutionIdentity: identity,
@@ -267,6 +277,7 @@ async function runShellCall(
       invocation,
       replayState,
       executionEvidence,
+      ...(shell.notes.length ? { notes: shell.notes } : {}),
     },
   };
 }
@@ -278,12 +289,14 @@ export async function executeRdcShell(
   context?: ToolExecutionContext,
   onProgress?: (frame: RdcOperationFrame) => void,
 ): Promise<ShellResult> {
-  const input = RdcShellInputSchema.parse(raw);
+  const parsed = RdcShellInputSchema.parse(raw);
   signal?.throwIfAborted();
   const lease = assertRdcBindingOwnership(context);
   const ownedContext = context!;
   const binding = ownedContext.rdcBinding!;
-  if ('discovery' in input) return discoverRdcOperations(input.discovery, rdcCatalogView(binding));
+  if ('discovery' in parsed) return discoverRdcOperations(parsed.discovery, rdcCatalogView(binding));
+  const completed = completeRollbackRequest(parsed, ownedContext);
+  const input = completed.request;
   const identity = binding.identity!;
   const replaySessionId = lease.runtimeContext.replaySessionId!;
   const incarnation = replayIncarnation(lease);
@@ -306,6 +319,14 @@ export async function executeRdcShell(
     signal,
     readOnly: false,
   };
-  const shell: ShellCall = { input, context: ownedContext, identity, scope, turnId: ownedContext.turnId!, incarnation };
+  const shell: ShellCall = {
+    input,
+    context: ownedContext,
+    identity,
+    scope,
+    turnId: ownedContext.turnId!,
+    incarnation,
+    notes: completed.note ? [completed.note] : [],
+  };
   return runRdcCall(scope, (call) => runShellCall(shell, call, onProgress));
 }

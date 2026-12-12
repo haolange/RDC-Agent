@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
+import { unknownRdcOperationError } from './rdcOperationNames';
 
 export const RdcDiscoverySchema = z.discriminatedUnion('kind', [
   z
@@ -88,7 +89,10 @@ export function assertRdcDiscovery(
   view: { readonly definitions: readonly { name: string }[]; readonly fingerprint: string },
 ): void {
   if (request.kind === 'describe' && !view.definitions.some((item) => item.name === request.operation)) {
-    throw new AppError('RDC_EXECUTION_DENIED', 'unknown operation.');
+    throw unknownRdcOperationError(
+      request.operation,
+      view.definitions.map((item) => item.name),
+    );
   }
   if (request.kind === 'list' && request.cursor) {
     if (request.cursor.fingerprint !== view.fingerprint)

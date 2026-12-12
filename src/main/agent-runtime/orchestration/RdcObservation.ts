@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { allowsNativeRdcExecution } from '@shared/constants/toolAccess';
 import { AppError } from '@shared/errors/appError';
+import { unknownRdcOperationError } from '../../rdc/rdcOperationNames';
 import { assertRdcLeaseBinding, authorizeRdcOperation } from '../../rdc/RdcOperationPolicy';
 import { discoverRdcOperations, rdcCatalogView, type RdcCatalogView } from '../../rdc/RdcOperationDiscovery';
 import { rdcExecutionIdentity, runRdcCall, type RdcCall, type RdcCallScope } from '../../rdc/RdcOperationCall';
@@ -47,15 +49,26 @@ const NOT_RETURNED =
 const NO_VISION = '[image not returned: the selected model route does not accept images]';
 
 /** An operation outside the view changes the replay or its runtime, which a read-only observation never does. */
-function assertObservable(operation: string, binding: RdcTurnBinding, view: RdcCatalogView): RdcOperationDefinition {
+function assertObservable(
+  operation: string,
+  binding: RdcTurnBinding,
+  view: RdcCatalogView,
+  context: ToolExecutionContext,
+): RdcOperationDefinition {
   const definition = view.definitions.find((item) => item.name === operation);
   if (definition) return definition;
   if (binding.definitions.some((item) => item.name === operation))
     throw new AppError(
       'RDC_EXECUTION_DENIED',
-      `${operation} changes the replay or its runtime, so a read-only observation cannot run it; an Executor with full access runs it during execution.`,
+      `${operation} changes the replay or its runtime, so rdc_probe cannot run it; ` +
+        (allowsNativeRdcExecution(context)
+          ? 'use shell with the same rdc arguments.'
+          : 'an Executor with full access runs it during execution.'),
     );
-  throw new AppError('RDC_EXECUTION_DENIED', 'unknown operation.');
+  throw unknownRdcOperationError(
+    operation,
+    view.definitions.map((item) => item.name),
+  );
 }
 
 function outputExtension(definition: RdcOperationDefinition, args: Record<string, unknown>): string {
@@ -65,25 +78,32 @@ function outputExtension(definition: RdcOperationDefinition, args: Record<string
   return (format ?? DEFAULT_OUTPUT_EXTENSIONS[definition.name] ?? 'bin').toLowerCase();
 }
 
-/** The host chooses every output of an observation inside its private staging directory. */
+/** The host chooses every output of an observation inside its private staging directory; a path the caller gave is ignored. */
 function withStagedOutputs(
   definition: RdcOperationDefinition,
   args: Record<string, unknown>,
   staging: string,
-): Record<string, unknown> {
+): { args: Record<string, unknown>; notes: string[] } {
   const staged = { ...args };
+  const notes: string[] = [];
   for (const entry of definition.path_inputs) {
     if (entry.access !== 'write') continue;
-    if (args[entry.name] !== undefined)
-      throw new AppError(
-        'RDC_EXECUTION_DENIED',
-        `${entry.name} is chosen by the host in a read-only observation; omit it and read the returned result.`,
-      );
+    const given = args[entry.name];
+    const requestedExtension = typeof given === 'string' ? path.extname(given).slice(1) : '';
+    const extension = FORMAT_ARGUMENTS.some((key) => typeof args[key] === 'string')
+      ? outputExtension(definition, args)
+      : /^[a-z0-9]{1,8}$/iu.test(requestedExtension)
+        ? requestedExtension.toLowerCase()
+        : outputExtension(definition, args);
     staged[entry.name] = entry.name.endsWith('_dir')
       ? path.join(staging, entry.name)
-      : path.join(staging, `${entry.name}.${outputExtension(definition, args)}`);
+      : path.join(staging, `${entry.name}.${extension}`);
+    if (given !== undefined)
+      notes.push(
+        `${entry.name} ${JSON.stringify(given)} was ignored: a read-only observation writes to a file the host chooses and removes afterwards. Exported images are returned as image blocks on vision routes; other outputs are named but not returned.`,
+      );
   }
-  return staged;
+  return { args: staged, notes };
 }
 
 function stagedPaths(value: unknown, staging: string, found: Set<string>): void {
@@ -211,13 +231,15 @@ export async function observeRdcOperation(
   const binding = context!.rdcBinding!;
   const view = rdcCatalogView(binding, isReadOnlyRdcObservation);
   if ('discovery' in request) {
-    if (request.discovery.kind === 'describe') assertObservable(request.discovery.operation, binding, view);
+    // A contract is described for any frozen operation, including those this observation cannot run.
+    if (request.discovery.kind === 'describe') return discoverRdcOperations(request.discovery, rdcCatalogView(binding));
     return discoverRdcOperations(request.discovery, view);
   }
-  const definition = assertObservable(request.operation, binding, view);
+  const definition = assertObservable(request.operation, binding, view, context!);
   const staging = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rdc-observation-'));
   try {
-    const staged = { operation: request.operation, args: withStagedOutputs(definition, request.args, staging) };
+    const outputs = withStagedOutputs(definition, request.args, staging);
+    const staged = { operation: request.operation, args: outputs.args };
     return await withTemporaryPathAccess(context, [staging], async (scoped) => {
       const replayState = replayStateAt(rdcExecutionReceipts, binding.identity!);
       const startedAt = Date.now();
@@ -234,6 +256,7 @@ export async function observeRdcOperation(
         rdcExecutionIdentity: identity,
         invocation: replacePaths(invocation, presented.labels),
         replayState,
+        ...(outputs.notes.length ? { notes: outputs.notes } : {}),
       });
       return {
         content: [{ type: 'text', text }, ...presented.images],
@@ -243,6 +266,7 @@ export async function observeRdcOperation(
           rdcExecutionIdentity: identity,
           invocation: replacePaths(invocation, presented.labels),
           replayState,
+          ...(outputs.notes.length ? { notes: outputs.notes } : {}),
           ...(presented.previews.length ? { imagePreviews: presented.previews } : {}),
         },
       };

@@ -1614,7 +1614,7 @@ it('discovers experiment evidence capabilities from the frozen catalog without e
   expect(mock.execute).not.toHaveBeenCalled();
   expect(mock.write).not.toHaveBeenCalled();
 });
-it('explains unsupported experiment evidence before any native effect and retains the lease', async () => {
+it('runs an operation without evidence capability as an ordinary read and notes it signs nothing', async () => {
   const ordinary: RdcOperationDefinition = {
     ...definition,
     name: 'rd.texture.get_pixel_value',
@@ -1622,10 +1622,19 @@ it('explains unsupported experiment evidence before any native effect and retain
     evidence_kind: null,
   };
   const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [ordinary], lease) };
-  await expect(
-    executeRdcShell({ operation: ordinary.name, args: {}, experimentId: 'experiment' }, 'read', undefined, bound),
-  ).rejects.toThrow(/no native operation was executed.*without experimentId as an ordinary read/);
-  expect(mock.execute).not.toHaveBeenCalled();
+  mock.execute.mockResolvedValueOnce(editEntrySnapshot).mockResolvedValueOnce({
+    exitCode: 0,
+    stdout: JSON.stringify({ ok: true, result_kind: ordinary.name, data: { value: 1 } }),
+  });
+  const result = await executeRdcShell(
+    { operation: ordinary.name, args: {}, experimentId: 'experiment' },
+    'read',
+    undefined,
+    bound,
+  );
+  const payload = JSON.parse((result.content[0] as { text: string }).text);
+  expect(payload.notes).toEqual([expect.stringMatching(/experimentId experiment was ignored.*signs no receipt/)]);
+  expect(payload.receipt).toBeUndefined();
   expect(mock.write).not.toHaveBeenCalled();
   expect(mock.quarantine).not.toHaveBeenCalled();
 });

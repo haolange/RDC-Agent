@@ -165,8 +165,10 @@ RDC 操作不受固定时长约束，只受无进展预算约束（RDC-Tool 公�
 
 普通执行先校验当前身份、定义的 scope、effects、参数 schema、前置条件和路径。
 
-- 未知操作、未知影响、模型覆盖 session/context 身份、既非 owning General 也非其委派 lease 持有者、Mission 直接执行、越界路径均在执行前拒绝。
-- replay 操作才注入 replay session_id；daemon context 始终由主进程指定。
+- 未知操作（拒绝信息列出名称最接近的已知操作）、未知影响、模型给出与 lease 不一致的 session/context 身份、既非 owning General 也非其委派 lease 持有者、Mission 直接执行、越界路径均在执行前拒绝。
+- replay 操作才注入 replay session_id；daemon context 始终由主进程指定。模型在 args 里写出的身份键（`session_id`、`capture_file_id`、`context_id`、`daemon_context`、`target_context_id`、`owner_session_id`）与 lease 的值相同则接受，不同则拒绝，信息写明键、给出的值与实际使用的值；没有可复述值的身份键（`owner_lease_id`、`runtime_owner`、`remote_id`）一律拒绝。
+- 参数校验的拒绝信息点名缺失的键、列出允许的取值与可接受的形状（`oneOf` 各分支的必填与可选键），不只说“不合法”。
+- 绑定过期（owning lease 已重建或被替换，而本轮冻结的 binding 还指向旧版本）时，拒绝信息说明运行时会在重建完成后自行重新准备 binding：等待后重复该调用；仍不可用时由 owning General 用 `rdc_probe` 的 `capture_recover` 请求受控恢复。
 - context 更新只允许用户字段，VFS 只允许当前会话的受限结构化路径。
 - 生命周期、remote 控制、全局配置、桌面窗口、清理销毁由应用专门入口管理，目录和 Skill 不能自行授予权限。
 - 既有 shell 审批、realpath 路径边界、取消、串行 lease 和未知结果隔离继续生效。
@@ -203,7 +205,9 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 实验验收解释受支持的测量、干预和回滚结果，测量必须包含真实有限数值或可验证图像；不接受空值、伪造零值或成功文案。baseline → intervention → variant → rollback → restored 必须属于同一实验、context 和 lease，顺序有效；测量方法、参数与采样条件一致；回滚对应真实 replacement 并确认已恢复。历史记录不自动取得当前执行证明。签名证明执行和结果，不自动证明因果、质量、噪声或优化收益。
 
-冻结目录搜索包含并返回 `evidence_kind`，支持按 measurement/intervention/rollback 发现候选，完整参数仍由 describe 核对；不建立第二份操作白名单。无证据能力的操作携带 experimentId 时在原生执行前明确拒绝，并提示核对冻结目录与实际 receipt 引用。Experiment 使用每次结果返回的 `receipt.uri/expectedHash`，普通工具输出及其外层制品不能代替签名文件。方法资源要求干预前取得 baseline 签名，缺失阶段保持未证，不事后补签或自动追认旧实验。
+冻结目录搜索包含并返回 `evidence_kind`，支持按 measurement/intervention/rollback 发现候选，完整参数仍由 describe 核对；不建立第二份操作白名单。无证据能力的操作携带 experimentId 时照普通读取执行，不签任何阶段回执，结果的 `notes` 写明该 experimentId 已忽略、这次读数不计入该实验的回执。
+回滚（`rollback`）需要 experimentId 与 `replacement_id` 指明被撤销的变更：宿主按该 replay 上尚未撤销的签名干预补全缺失的一项或两项——恰好一条符合时自动补全并在结果 `notes` 里说明，多条符合时拒绝并逐条列出 `experimentId` 与 `replacement_id`；补全之后仍照常核验该配对对应已签名的干预。
+测量带 experimentId 且要签图像时，`output_path` 与 `file_format`（png、jpg、jpeg、exr、hdr）在原生调用之前校验，错误点名字段，而不是在导出完成后才发现无法签名。Experiment 使用每次结果返回的 `receipt.uri/expectedHash`，普通工具输出及其外层制品不能代替签名文件。方法资源要求干预前取得 baseline 签名，缺失阶段保持未证，不事后补签或自动追认旧实验。
 
 图像实验固定事件、纹理和成像条件。基线、变体、恢复分别导出到新文件，回执按各自的实际图像内容签名，三张图可独立复核。
 
@@ -359,11 +363,11 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - 获批切换失败而 lease 未被隔离时（例如旧 context 已释放、目标打开失败，没有可核验的现场），`capture_restore` 在回合锁下走与 Capture 恢复相同的会话恢复：恢复本回合签名的入口并写 `resolved`，回合随后重新准备、签发 `intent` 与 `transition`（`restored: true`）以记录 runtime epoch，再签新的 `baseline`；恢复链路中途失败则经 `quarantineChanged` 隔离 lease，不留半提交状态。
 - 失败没有取得可信恢复证明时仍 fail-closed；恢复通过应用生命周期重新建立 owning capture/replay/context 身份。
 
-`rdc_probe` 的 `probe` 接受与 `shell.rdc` 相同的输入（`{operation, args}` 或 `{discovery}`），只准入冻结目录里 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作，另排除 `rd.session.observe`、`rd.replay.set_frame` 与 `rd.event.set_active`（`isReadOnlyRdcObservation`）。规划与执行身份都可使用，不需要 full 天花板；Shader 调试、替换、生命周期、远程控制与全局配置不准入。
+`rdc_probe` 的 `probe` 接受与 `shell.rdc` 相同的输入（`{operation, args}` 或 `{discovery}`），只准入冻结目录里 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作，另排除 `rd.session.observe`、`rd.replay.set_frame` 与 `rd.event.set_active`（`isReadOnlyRdcObservation`）。规划与执行身份都可使用，不需要 full 天花板；准入之外的操作被拒绝时，持 full 天花板的调用者被告知用相同的 rdc 参数改走 `shell`，其余调用者被告知由持 full 权限的 Executor 执行；Shader 调试、替换、生命周期、远程控制与全局配置不准入。
 
-- discovery 只列出准入的操作，过滤后的列表有自己的总数、分页与指纹，`describe` 拒绝未准入的操作；discovery 不读回放。
+- discovery 只列出准入的操作，过滤后的列表有自己的总数、分页与指纹，`describe` 对冻结目录里的任何操作都可用（包括 probe 不能运行的），只读取契约；未知操作名的拒绝列出最接近的已知名称；discovery 不读回放。
 - 用户按操作名配置的禁用与审批下限照样作用于 probe（工具 spec 的 `capture.observedOperation`），决定的 `operation` 字段记录操作名。
-- 读入的文件照常受读取边界约束，命中受保护路径直接拒绝（probe 没有审批步骤）。输出路径一律由主进程填成本次调用的私有暂存目录，模型传了输出路径即拒绝；导出的图片作为图片块返回（视觉模式不是 native 时只给说明），其他文件与目录不返回内容，结果里的路径换成说明，暂存目录在调用结束时删除。
+- 读入的文件照常受读取边界约束，命中受保护路径直接拒绝（probe 没有审批步骤）。输出路径一律由主进程填成本次调用的私有暂存目录，模型传了输出路径则忽略并在结果 `notes` 里说明（文件格式沿用 `file_format`，未给时取该路径的扩展名）；导出的图片作为图片块返回（视觉模式不是 native 时只给说明），其他文件与目录不返回内容，结果里的路径换成说明，暂存目录在调用结束时删除。
 - 结果完整返回，超过阈值时按普通工具结果保存为可分页检索的会话制品，不在工具内截断。
 
 获批调查可在同一 owning session 内通过 `rdc_probe` 的 `capture_select` 选择计划中经主进程冻结的 input ID、内容 hash 与设备，不能传任意路径或切换到未经批准的设备。

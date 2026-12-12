@@ -63,12 +63,12 @@ const observationParameter: JsonSchema = {
     operation: {
       type: 'string',
       description:
-        'A read-only catalog operation: effects at most replay_position, replay_position_temporary and artifact_write. Discovery lists only these.',
+        'A read-only catalog operation: effects at most replay_position, replay_position_temporary and artifact_write. Discovery search and list show only these; describe works for any frozen operation.',
     },
     args: {
       type: 'object',
       description:
-        'Native business arguments, as for shell.rdc. Main injects the replay identity and chooses every output path; omit output paths.',
+        'Native business arguments, as for shell.rdc. Main injects the replay identity and chooses every output path; an output path you give is ignored.',
     },
   },
 };

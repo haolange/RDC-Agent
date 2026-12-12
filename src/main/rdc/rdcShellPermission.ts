@@ -7,6 +7,7 @@ import {
   rdcToolRisk,
 } from './RdcOperationPolicy';
 import { rdcCatalogView } from './RdcOperationDiscovery';
+import { completeRollbackRequest } from './RdcRollbackResolution';
 import { rdcExistingOutputFiles } from './rdcOutputFiles';
 import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
 import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
@@ -88,9 +89,10 @@ export function evaluateRdcShellBaseline(
     return { ...denied('RDC_EXECUTION_DENIED: native execution context is missing.'), operation };
   try {
     const lease = assertRdcBindingOwnership(input.executionContext);
+    const completed = completeRollbackRequest(rdcRequest, input.executionContext).request;
     const admitted = authorizeRdcOperation(
-      rdcRequest.operation,
-      rdcRequest.args,
+      completed.operation,
+      completed.args,
       input.executionContext,
       lease.runtimeContext.replaySessionId!,
       lease.runtimeContext.captureFileId,
@@ -101,7 +103,7 @@ export function evaluateRdcShellBaseline(
       admitted.definition,
       admitted.args,
       input.executionContext,
-      rdcRequest.experimentId,
+      completed.experimentId,
     );
     if (admitted.definition.evidence_kind === 'rollback' && !restoresReplacement)
       return { ...denied('Rollback needs the outstanding signed change on this replay and experiment.'), operation };
@@ -147,12 +149,12 @@ export function evaluateRdcShellBaseline(
       ...(decision.action === 'allow' && protectedPaths.length === 0 && overwriteFiles.length === 0
         ? {
             rdcAuthorized: {
-              operation: rdcRequest.operation,
+              operation: completed.operation,
               contextId: lease.contextId,
               leaseVersion: lease.version,
               replaySessionId: lease.runtimeContext.replaySessionId!,
               captureFileId: lease.runtimeContext.captureFileId,
-              argsFingerprint: rdcDigest(rdcRequest.args),
+              argsFingerprint: rdcDigest(completed.args),
               definition: admitted.definition,
               args: admitted.args,
               protectedPaths: admitted.protectedPaths,

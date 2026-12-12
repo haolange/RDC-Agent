@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { validateExecutionEvidence, verifyRollbackIdentity } from './RdcValidatedEvidence';
+import { assertMeasurementInputs, validateExecutionEvidence, verifyRollbackIdentity } from './RdcValidatedEvidence';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 const definition = { evidence_kind: 'measurement' } as RdcOperationDefinition;
@@ -147,4 +147,17 @@ it.each([
       'e',
     ),
   ).rejects.toThrow(/EVIDENCE_INVALID/);
+});
+it('refuses an image measurement whose output path or format cannot be signed before the native call', () => {
+  const image = {
+    name: 'rd.export.texture',
+    evidence_kind: 'measurement',
+    path_inputs: [{ name: 'output_path', access: 'write' }],
+  } as RdcOperationDefinition;
+  expect(() => assertMeasurementInputs(image, {})).toThrow(/args\.output_path must be a file path string/);
+  expect(() => assertMeasurementInputs(image, { output_path: 'a.png', file_format: 'dds' })).toThrow(
+    /args\.file_format "dds" cannot be signed.*png, jpg, jpeg, exr, hdr/,
+  );
+  expect(() => assertMeasurementInputs(image, { output_path: 'a.exr', file_format: 'EXR' })).not.toThrow();
+  expect(() => assertMeasurementInputs({ ...definition, path_inputs: [] }, {})).not.toThrow();
 });

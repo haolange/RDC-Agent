@@ -47,6 +47,27 @@ export function isUnchangedShaderResult(definition: RdcOperationDefinition, resu
     build?.status === 'unavailable'
   );
 }
+const SIGNABLE_IMAGE_FORMATS = ['png', 'jpg', 'jpeg', 'exr', 'hdr'];
+
+/** Fields of a measurement that its signature depends on, checked before the native call can leave a result unsignable. */
+export function assertMeasurementInputs(definition: RdcOperationDefinition, args: Record<string, unknown>): void {
+  if (
+    definition.evidence_kind !== 'measurement' ||
+    !definition.path_inputs.some((entry) => entry.name === 'output_path' && entry.access === 'write')
+  )
+    return;
+  if (typeof args.output_path !== 'string')
+    throw new AppError(
+      'RDC_EVIDENCE_INVALID',
+      `${definition.name} signs an image measurement from the file the host publishes: args.output_path must be a file path string.`,
+    );
+  const format = args.file_format;
+  if (format !== undefined && !(typeof format === 'string' && SIGNABLE_IMAGE_FORMATS.includes(format.toLowerCase())))
+    throw new AppError(
+      'RDC_EVIDENCE_INVALID',
+      `args.file_format ${JSON.stringify(format)} cannot be signed as an image measurement; use one of ${SIGNABLE_IMAGE_FORMATS.join(', ')}, or omit it for png.`,
+    );
+}
 export function verifyRollbackIdentity(
   definition: RdcOperationDefinition,
   args: Record<string, unknown>,

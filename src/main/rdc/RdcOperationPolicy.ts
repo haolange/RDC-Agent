@@ -9,6 +9,7 @@ import {
   fileOperationBoundary,
 } from '../runtime/FileOperationBoundary';
 import { operationFingerprint } from './RdcOperationCatalog';
+import { unknownRdcOperationError } from './rdcOperationNames';
 import { assertRdcContextLeaseOwnership, getRdcContextLease } from './RdcRuntimeContextRegistry';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
@@ -67,7 +68,11 @@ export function assertRdcLeaseBinding(context?: RdcBindingScope) {
     identity.contextId !== lease.contextId ||
     identity.ownerSessionId !== context.sessionId
   ) {
-    denied('binding changed since prepareTurn; prepare a new turn before execution.');
+    denied(
+      'the replay this turn was bound to has been rebuilt or replaced, so this call cannot use the old binding. ' +
+        'The runtime re-prepares the binding itself when the rebuild finishes: wait for it, then repeat the call. ' +
+        'If the replay stays unavailable, request controlled recovery with rdc_probe action capture_recover (owning General only).',
+    );
   }
   if (
     lease.ownerSessionId !== context.sessionId ||
@@ -174,31 +179,23 @@ export function rdcCatalogCapabilitySummary(definitions: readonly RdcOperationDe
   };
 }
 
-export function validateRdcArguments(value: unknown, schema: Record<string, unknown>, location = 'args'): void {
-  const satisfies = (candidate: unknown): boolean => {
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) denied('invalid argument constraint');
-    try {
-      validateRdcArguments(value, candidate as Record<string, unknown>, location);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  if (Array.isArray(schema.oneOf) && schema.oneOf.filter(satisfies).length !== 1)
-    denied(`${location} must match exactly one alternative`);
-  if (schema.not && satisfies(schema.not)) denied(`${location} contains conflicting parameters`);
-  if (
-    typeof value === 'string' &&
-    ((typeof schema.minLength === 'number' && value.length < schema.minLength) ||
-      (typeof schema.maxLength === 'number' && value.length > schema.maxLength))
-  )
-    denied(`${location} has invalid length`);
-  if (
-    Array.isArray(value) &&
-    ((typeof schema.minItems === 'number' && value.length < schema.minItems) ||
-      (typeof schema.maxItems === 'number' && value.length > schema.maxItems))
-  )
-    denied(`${location} has invalid item count`);
+const MAX_LISTED = 20;
+const list = (items: readonly unknown[]): string =>
+  items
+    .slice(0, MAX_LISTED)
+    .map((item) => JSON.stringify(item))
+    .join(', ') + (items.length > MAX_LISTED ? `, ... (${items.length} in total)` : '');
+const valueType = (value: unknown): string => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
+
+/** One accepted shape of an alternative: its required keys, then its optional keys marked with a question mark. */
+function describeShape(schema: Record<string, unknown>): string {
+  const required = Array.isArray(schema.required) ? schema.required.map(String) : [];
+  const properties = schema.properties && typeof schema.properties === 'object' ? Object.keys(schema.properties) : [];
+  const optional = properties.filter((key) => !required.includes(key)).map((key) => `${key}?`);
+  return `{${[...required, ...optional].join(', ')}}`;
+}
+
+function validateValueConstraints(value: unknown, schema: Record<string, unknown>, location: string): void {
   const types = Array.isArray(schema.type) ? schema.type : schema.type ? [schema.type] : [];
   const matches = (type: unknown) =>
     type === 'null'
@@ -212,39 +209,118 @@ export function validateRdcArguments(value: unknown, schema: Record<string, unkn
             : type === 'number'
               ? typeof value === 'number' && Number.isFinite(value)
               : typeof value === type;
-  if (types.length && !types.some(matches)) denied(`${location} has an invalid type`);
+  if (types.length && !types.some(matches))
+    denied(`${location} has an invalid type: expected ${types.join(' or ')}, got ${valueType(value)}.`);
   if (Array.isArray(schema.enum) && !schema.enum.some((item) => JSON.stringify(item) === JSON.stringify(value)))
-    denied(`${location} is not an allowed value`);
+    denied(`${location} is not an allowed value: got ${JSON.stringify(value)}; allowed values: ${list(schema.enum)}.`);
   if (
     typeof value === 'number' &&
     (!Number.isFinite(value) ||
       (typeof schema.minimum === 'number' && value < schema.minimum) ||
       (typeof schema.maximum === 'number' && value > schema.maximum))
   )
-    denied(`${location} is outside its bounds`);
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const record = value as Record<string, unknown>;
-    const properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
-    if (
-      Array.isArray(schema.required) &&
-      schema.required.some((key) => typeof key !== 'string' || !Object.hasOwn(record, key))
-    )
-      denied(`${location} is missing required parameters`);
-    for (const [key, item] of Object.entries(record)) {
-      if (schema.additionalProperties === false && !Object.hasOwn(properties, key))
-        denied(`${location}.${key} is unknown`);
-      if (properties[key]) validateRdcArguments(item, properties[key], `${location}.${key}`);
-    }
+    denied(
+      `${location} is outside its bounds: got ${String(value)}; allowed ${String(schema.minimum ?? '-inf')} to ${String(schema.maximum ?? 'inf')}.`,
+    );
+}
+
+function validateObjectArguments(value: object, schema: Record<string, unknown>, location: string): void {
+  const record = value as Record<string, unknown>;
+  const properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
+  if (Array.isArray(schema.required)) {
+    const missing = schema.required.filter((key) => typeof key !== 'string' || !Object.hasOwn(record, key));
+    if (missing.length) denied(`${location} is missing required argument(s): ${missing.map(String).join(', ')}.`);
   }
+  for (const [key, item] of Object.entries(record)) {
+    if (schema.additionalProperties === false && !Object.hasOwn(properties, key))
+      denied(`${location}.${key} is unknown; accepted keys: ${Object.keys(properties).join(', ')}.`);
+    if (properties[key]) validateRdcArguments(item, properties[key], `${location}.${key}`);
+  }
+}
+
+export function validateRdcArguments(value: unknown, schema: Record<string, unknown>, location = 'args'): void {
+  const satisfies = (candidate: unknown): boolean => {
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) denied('invalid argument constraint');
+    try {
+      validateRdcArguments(value, candidate as Record<string, unknown>, location);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (Array.isArray(schema.oneOf)) {
+    const matched = schema.oneOf.filter(satisfies).length;
+    if (matched !== 1)
+      denied(
+        `${location} must match exactly one of these shapes: ${schema.oneOf
+          .map((alternative) => describeShape(alternative as Record<string, unknown>))
+          .join(' | ')}; it matched ${matched}. Give the keys of one shape only.`,
+      );
+  }
+  if (schema.not && satisfies(schema.not)) {
+    const conflicting = (schema.not as Record<string, unknown>).required;
+    denied(
+      `${location} contains conflicting parameters` +
+        (Array.isArray(conflicting) ? `: ${conflicting.join(' and ')} cannot be given together.` : '.'),
+    );
+  }
+  if (
+    typeof value === 'string' &&
+    ((typeof schema.minLength === 'number' && value.length < schema.minLength) ||
+      (typeof schema.maxLength === 'number' && value.length > schema.maxLength))
+  )
+    denied(
+      `${location} has invalid length ${value.length}; allowed ${String(schema.minLength ?? 0)} to ${String(schema.maxLength ?? 'unbounded')}.`,
+    );
+  if (
+    Array.isArray(value) &&
+    ((typeof schema.minItems === 'number' && value.length < schema.minItems) ||
+      (typeof schema.maxItems === 'number' && value.length > schema.maxItems))
+  )
+    denied(
+      `${location} has invalid item count ${value.length}; allowed ${String(schema.minItems ?? 0)} to ${String(schema.maxItems ?? 'unbounded')}.`,
+    );
+  validateValueConstraints(value, schema, location);
+  if (value && typeof value === 'object' && !Array.isArray(value)) validateObjectArguments(value, schema, location);
   if (Array.isArray(value))
     for (const [index, item] of value.entries())
       validateRdcArguments(item, (schema.items ?? {}) as Record<string, unknown>, `${location}[${index}]`);
 }
-function rejectIdentityOverrides(value: unknown): void {
+const identityKeyName = (key: string) => key.replace(/_/g, '').toLowerCase();
+
+/** The value main uses for each identity key it knows; any other identity key has no value a caller could restate. */
+function identityValues(
+  context: ToolExecutionContext,
+  replaySessionId: string,
+  captureFileId: string | undefined,
+): ReadonlyMap<string, string | undefined> {
+  const contextId = context.rdcBinding?.identity?.contextId;
+  return new Map(
+    Object.entries({
+      sessionid: replaySessionId,
+      capturefileid: captureFileId,
+      contextid: contextId,
+      daemoncontext: contextId,
+      targetcontextid: contextId,
+      ownersessionid: context.sessionId ?? undefined,
+    }),
+  );
+}
+
+/** A replay identity key is accepted only when it restates the value main uses; a different one is refused. */
+function checkIdentityKeys(value: unknown, known: ReadonlyMap<string, string | undefined>): void {
   if (!value || typeof value !== 'object') return;
   for (const [key, child] of Object.entries(value)) {
-    if (isMainOwnedRdcIdentityKey(key)) denied('replay identity is main-owned');
-    rejectIdentityOverrides(child);
+    if (isMainOwnedRdcIdentityKey(key)) {
+      const used = known.get(identityKeyName(key));
+      if (used === undefined)
+        denied(`${key} is main-owned replay identity and cannot be set; omit ${key}, main supplies it.`);
+      if (child !== used)
+        denied(
+          `${key} is main-owned replay identity: you gave ${JSON.stringify(child)} but this call uses ${JSON.stringify(used)}; omit ${key} or pass that value.`,
+        );
+    }
+    checkIdentityKeys(child, known);
   }
 }
 export function authorizeRdcOperation(
@@ -258,10 +334,14 @@ export function authorizeRdcOperation(
   if (!binding || operationFingerprint(binding.definitions) !== binding.definitionsFingerprint)
     denied('frozen catalog fingerprint is invalid');
   const definition = binding.definitions.find((item) => item.name === operation) as RdcOperationDefinition | undefined;
-  if (!definition) denied('operation capability is unavailable to the replay owner');
+  if (!definition)
+    throw unknownRdcOperationError(
+      operation,
+      (binding.definitions as readonly RdcOperationDefinition[]).map((item) => item.name),
+    );
   const capability = rdcOperationCapability(definition);
   if (!capability.available) denied(capability.reason!);
-  rejectIdentityOverrides(input);
+  checkIdentityKeys(input, identityValues(context, replaySessionId, captureFileId));
   const args = structuredClone(input);
   if (definition.scope === 'replay') args.session_id = replaySessionId;
   if (definition.scope === 'capture') {

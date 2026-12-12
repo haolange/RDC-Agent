@@ -359,10 +359,42 @@ describe('read-only observation', () => {
         context(),
       );
       expect(result.isError).toBe(true);
-      expect((result.content[0] as { text: string }).text).toMatch(/RDC_EXECUTION_DENIED: .*read-only observation/);
+      expect((result.content[0] as { text: string }).text).toMatch(
+        /RDC_EXECUTION_DENIED: .*rdc_probe cannot run it; use shell with the same rdc arguments/,
+      );
       expect(native.executeCLI).not.toHaveBeenCalled();
     },
   );
+
+  it('sends a caller without full access to an Executor that has it', async () => {
+    replay();
+    const result = await createRdcProbeTool('s', 'p', false).execute(
+      'refused',
+      { action: 'probe', rdc: { operation: 'rd.event.set_active', args: {} } },
+      undefined,
+      undefined,
+      context({ accessCeiling: 'read-only' }),
+    );
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toMatch(/an Executor with full access runs it/);
+    expect(native.executeCLI).not.toHaveBeenCalled();
+  });
+
+  it('suggests the closest known operations for an unknown operation name', async () => {
+    replay();
+    const result = await createRdcProbeTool('s', 'p', false).execute(
+      'unknown',
+      { action: 'probe', rdc: { operation: 'rd.export.textur', args: {} } },
+      undefined,
+      undefined,
+      context(),
+    );
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toMatch(
+      /unknown operation rd\.export\.textur; closest known operations: rd\.export\.texture/,
+    );
+    expect(native.executeCLI).not.toHaveBeenCalled();
+  });
 
   it('discovers only the operations an observation may run, under that view’s own fingerprint', async () => {
     const tool = createRdcProbeTool('s', 'p', false);
@@ -388,7 +420,10 @@ describe('read-only observation', () => {
       undefined,
       context(),
     );
-    expect(describeReplacement.isError).toBe(true);
+    expect(describeReplacement.isError).not.toBe(true);
+    expect(JSON.parse((describeReplacement.content[0] as { text: string }).text).data.name).toBe(
+      'rd.shader.edit_and_replace',
+    );
     expect(native.executeCLI).not.toHaveBeenCalled();
   });
 
@@ -400,21 +435,21 @@ describe('read-only observation', () => {
       },
     });
     const tool = createRdcProbeTool('s', 'p', false);
-    const refused = await tool.execute(
+    const given = path.join(workspace, 'a.png');
+    const ignored = await tool.execute(
       'chosen-path',
       {
         action: 'probe',
-        rdc: {
-          operation: 'rd.export.texture',
-          args: { texture_id: 'tex', output_path: path.join(workspace, 'a.png') },
-        },
+        rdc: { operation: 'rd.export.texture', args: { texture_id: 'tex', output_path: given } },
       },
       undefined,
       undefined,
       context(),
     );
-    expect(refused.isError).toBe(true);
-    expect(native.executeCLI).not.toHaveBeenCalled();
+    expect(ignored.isError).not.toBe(true);
+    const ignoredText = JSON.parse((ignored.content[0] as { text: string }).text);
+    expect(ignoredText.notes).toEqual([expect.stringMatching(/^output_path .*a\.png.* was ignored/)]);
+    expect(fs.existsSync(given)).toBe(false);
 
     const request = { action: 'probe', rdc: { operation: 'rd.export.texture', args: { texture_id: 'tex' } } } as const;
     const exported = await tool.execute('export', request, undefined, undefined, context());

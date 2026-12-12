@@ -90,9 +90,6 @@
     "src/main/rdc/RdcNativeProtocol.ts": {
       "complexity": 74
     },
-    "src/main/rdc/RdcOperationPolicy.ts": {
-      "complexity": 41
-    },
     "src/main/rdc/RdcReplayObservation.ts": {
       "complexity": 44
     },
