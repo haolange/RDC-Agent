@@ -128,6 +128,8 @@ export interface StartTaskExecutionOptions {
   requestedProfileId?: string;
   /** Explicit artifact URIs requested by the new delegation; actual grants are checked separately. */
   requestedInputArtifactRefs?: readonly string[];
+  /** Challenges the new delegation names for the child to settle. */
+  requestedChallengeRefs?: readonly string[];
 }
 
 export interface TaskRootBudgetRecord {

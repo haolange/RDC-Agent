@@ -562,7 +562,7 @@ Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`�
 - 省略要求不代表历史记录已证明独立性。
 - 调查计划保留用户目标、调查方法、用户明确限制及现场引用。执行 Agent 对照原话和回执遵守限制。每个原生工具的许可取自实际调用时的 Tool Policy，见[权限合同](permissions.md)。
 - 启动时核对独立来源 Task 存在且不是审查任务自身，执行时仍核对实际成果版本。
-- 计划义务不能通过修改 Task、换同义 Task 或旧结果削弱：收尾时每项 `requiredOutputs` 须出现在某个仍成立的已完成 Task 当前执行的 `result.outputs` 里（`evidence` 类解引用到调查记录），缺项以 `required_output:<key>` 点名；交出它的 Task 已因待重验投影为非完成时，缺口写明是哪个 Task 不再成立。改变义务由用户切回 Mission 重新规划。
+- 计划义务不能通过修改 Task、换同义 Task 或旧结果削弱：收尾时每项 `requiredOutputs` 须出现在某个仍成立的已完成 Task 当前执行的 `result.outputs` 里（`evidence` 类解引用到调查记录），缺项以 `required_output:<key>` 点名；交出它的 Task 已投影为非完成时，缺口写明是哪个 Task 不再成立。改变义务由用户切回 Mission 重新规划。
 
 启动门检查当前 Task、依赖与实际执行方式；`subagent` 必需工作拒绝父级 direct 启动。
 
@@ -571,7 +571,7 @@ Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`�
 - 结算重复验证 runtime 产生的准备证明、结果来源和必需输出，模型不能通过结果或 metadata 自报执行证明。
 - 材料可读和实际读取范围分别验证；科学正确性与审查完整性仍由领域方法和验收判断，不从 mode、空 Challenge 或 completed 标签推断。
 
-已被 `independentOfTaskIds` 引用的来源任务在完成结算前，须在执行结果中提供可核验的 `resultRef`，由主进程读取其当前字节并绑定 `resultHash`；正文中提及引用不能替代该字段；引用不指向当前会话结果时拒绝结算并保留当前执行以便修正。委派中的子执行按 URI 读取获授材料，版本始终由授予记录绑定。子级可省略 hash，提供时须与冻结版本相符；内容变动或引用越界按委派读取契约拒绝。若审查关系是在来源完成后建立，而该成果缺少结构化引用，则来源投影为待重验，允许在原任务上开启新执行代次并保留原结果与预算；不得事后改写原执行。
+已被 `independentOfTaskIds` 引用的来源任务在完成结算前，须在执行结果中提供可核验的 `resultRef`，由主进程读取其当前字节并绑定 `resultHash`；正文中提及引用不能替代该字段；引用不指向当前会话结果时拒绝结算并保留当前执行以便修正。委派中的子执行按 URI 读取获授材料，版本始终由授予记录绑定。子级可省略 hash，提供时须与冻结版本相符；内容变动或引用越界按委派读取契约拒绝。若审查关系是在来源完成后建立，而该成果缺少结构化引用，在原任务上开启新执行代次补上引用；不得事后改写原执行。
 
 运行时核对所选引用的可读性、内容 hash、来源执行代次和授予范围；它不能仅凭这些事实判断模型所选引用在语义上确实是待审成果。
 
@@ -581,11 +581,13 @@ Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`�
 - 收尾时汇总该审查 Profile 所有已结算（completed 或 partial）审查执行的读取，其中至少一次为 completed；报告引用的每条记录以当前版本 hash 比对。记录未变，早先的读取继续有效；记录改了，只有改过的那几条需要补审，缺口列出全部 URI，并指明带上它们再派同一个审查 Task。
 - 收尾检查连续未过的停滞按"检查项 + 点名内容"计：点名的记录变了算有进展。
 
-Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结果的 `resultRef` 与 `evidenceRefs` 找到它引用的调查记录（报告、Claim、证据、实验及其集合），连同来源闭包，检查其上有没有开放的 Challenge；有就拒绝完成，错误点名 challengeId 与 `requiredFollowUp`，执行保持未结算，可以改为结算 partial（设计书 5.7：审查指出的缺口，父任务不能当作已解决）。判断范围由 Challenge 的口径限定：审查备注不阻塞，结果没有引用调查记录的 Task 不受影响。只在转为完成的那一刻检查：审查前已结算的来源保持完成，审查打开的 Challenge 成为后续工作；声明 `independentOfTaskIds` 的审查 Task 核查完自己的范围即可完成，即使 Challenge 仍开放。被某个审查 Task 声明为来源的 Task 同样不受这项检查阻塞：收窄结论后以新结果结算来源，再续用审查 Task；委派该审查时主进程把开放在来源结果上的 Challenge 并入 `challengeRefs`（`src/main/agent-runtime/orchestration/DelegationMaterials.ts`），由审查关闭，Challenge 在关闭前始终留在记录上，回合收口照常检查。实现见 `src/main/investigation/challengeEligibility.ts`，回合级 `completed` 声明沿用同一套闭包。
+Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结果的 `resultRef` 与 `evidenceRefs` 找到它引用的调查记录（报告、Claim、证据、实验及其集合），连同来源闭包，检查其上有没有开放的 Challenge；有就拒绝完成，错误点名 challengeId 与 `requiredFollowUp`，执行保持未结算，可以改为结算 partial（设计书 5.7：审查指出的缺口，父任务不能当作已解决）。判断范围由 Challenge 的口径限定：审查备注不阻塞，结果没有引用调查记录的 Task 不受影响。只在转为完成的那一刻检查：审查前已结算的来源保持完成，审查打开的 Challenge 成为后续工作；声明 `independentOfTaskIds` 的审查 Task 核查完自己的范围即可完成，即使 Challenge 仍开放。被某个审查 Task 声明为来源的 Task 同样不受这项检查阻塞：收窄结论后以新结果结算来源，再把改过的记录交给同一个审查 Task 补审；委派该审查时主进程把开放在来源结果上的 Challenge 并入 `challengeRefs`（`src/main/agent-runtime/orchestration/DelegationMaterials.ts`），由审查关闭，Challenge 在关闭前始终留在记录上，回合收口照常检查。实现见 `src/main/investigation/challengeEligibility.ts`，回合级 `completed` 声明沿用同一套闭包。
 
-- 执行者须固定并授予实际成果版本，不能用辅助回执代替报告；修改成果后，原版本的审查不自动覆盖新版本。
-- 来源已被实际独立审查后，执行者可以在原来源 Task 上显式开始下一执行代，即使原始不可变快照仍可读取；结算新成果后必须由原审查 Task 针对新来源重新独立核验。
-- 旧执行和审查保持不变，原消费与期限继续生效。
+- 执行者须固定并授予实际成果版本，不能用辅助回执代替报告；修改成果后，原版本的审查不自动覆盖新版本，改过的记录由收尾检查按 hash 点名补审。
+- 已完成的 Task 可以开始下一执行代，来源与审查都一样；已完成的审查按准备时绑定的来源快照成立，来源之后重跑不使它失效。
+- 已完成的审查 Task 再执行，须这次委派带来它此前未获授也未读过的引用（新记录、新版本或新来源结果），或点名要它结算的 Challenge；都没有时拒绝并说明它的结果继续有效。
+- 已取消的 Task 只能按下文的 `resumeCancelled` 恢复。
+- 旧执行和审查保持不变；新执行代用这次启动给的上限与期限（direct 重启没有给出时沿用上一代的上限，不沿用期限），且不超过父执行；各执行代分别计消费，root 预算累计全部消费。
 
 旧记录不迁移、不重写、不补造证明；取消/join、持久 root/child-local 预算、重启 interrupted 与原消费/期限规则继续生效。
 
@@ -610,11 +612,11 @@ Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结
 
 task_update(in_progress)只启动调用者自己的direct execution；Task托管的subagent在wait/background两种模式都由runner独占启动，父级不得先占用同一Task。活跃执行未结算或取消并join之前不能改成pending，也不能再次派发；错误提示保留当前归属并说明恢复边界。误启动的direct execution只能诚实结算未完成结果，重试保留历史、generation和已消费预算，不移除互斥检查或自动改派。
 
-`task_update.result` 必须与同一次 `status=completed` 或 `status=blocked` 一起提交，由当前 direct execution 原子结算；单独提交结果、在启动或其他状态更新时附带结果均明确拒绝，不改变 Task 投影或执行记录。已结算的执行结果不可替换；仍有可执行工作时可在既有合同内重新启动同一 Task 的下一代，继承消费和期限。部分结果不使要求完整完成的依赖自动解锁。
+`task_update.result` 必须与同一次 `status=completed` 或 `status=blocked` 一起提交，由当前 direct execution 原子结算；单独提交结果、在启动或其他状态更新时附带结果均明确拒绝，不改变 Task 投影或执行记录。已结算的执行结果不可替换；仍有可执行工作时可在既有合同内重新启动同一 Task 的下一代，包括已完成的 Task。部分结果不使要求完整完成的依赖自动解锁。
 
-已完成的独立审查若结构化结果仍有 `unresolved`，父级可向同一 Task 的下一代明确补充此前未获授的来源，继续核验原成果；无需为了补授来源而重跑未改变的生成任务。新来源仍须经过正常的 session、权限和精确 hash 授权，审查准备仍绑定当前来源代次、实际 Profile 和 Skill；旧结果保留，消费和期限不刷新。仅重复相同输入或无未解决项不因这一规则重启已完成任务；是否还有有价值的调查由 Agent 和领域方法判断。
+委派方报告子执行完成、但 Task 因开放的 Challenge、未完成的子 Task 等原因不能记为完成时，主进程按 partial 结算该执行，原因写入 `summary` 与 `missingRequirements`，产出保留（`src/main/agent-runtime/orchestration/TaskSubagentExecution.ts`）。
 
-Stop 后的 cancelled execution 保持不可变。用户在后续回合明确要求继续同一目标时，owning 非委派回合可通过 `task_update(status=in_progress, resumeCancelled=true)` 创建原 Task 的下一 generation；未显式声明、同一冻结回合身份、仍有未 join producer、completed Task 和委派 scope 均拒绝恢复。依赖、原 root、最严格限制、原 deadline 与累计消费仍经同一启动门禁；不修改旧 execution/result、不新建同义 Task，也不自动恢复已取消的子任务树。
+Stop 后的 cancelled execution 保持不可变。用户在后续回合明确要求继续同一目标时，owning 非委派回合可通过 `task_update(status=in_progress, resumeCancelled=true)` 创建原 Task 的下一 generation；未显式声明、同一冻结回合身份、仍有未 join producer、completed Task 和委派 scope 均拒绝恢复。依赖与原 root 仍经同一启动门禁，root 预算累计消费；不修改旧 execution/result、不新建同义 Task，也不自动恢复已取消的子任务树。
 
 续跑的 root 归属从该 Task 的前次执行恢复，不因前次为 direct 或 subagent 而丢失；不能从同 session 的其他任务推断或重建新根。父回合改为自己执行同一目标时，当前 live policy 与持久执行必须绑定同一原 root，并继续合并新增消费；委派的 child-local 账本与 root 的上限仍分别保留。
 
@@ -668,7 +670,7 @@ TaskRootBudget 是同一 TaskStore 中的持久预算记录，以 execution.root
 - 未提供调用 scope 时为 null，目录读取失败明确报错，不返回假零。
 - 该计数是主进程已提交的本地请求尝试，不等同于 Provider 接收/计费证明、配额余量、未来预留或计划各桶自动授权；模型仍须按批准范围归账，不能跨桶或重置消费。
 
-Task 启动时必须有未过期的 deadline；运行中的执行到期后仍须持久化最终消费并结算，不能把合法的到期回执误判为无效预算。Capsule 墙钟耗尽记为可核对的 `blocked` 预算结果，与用户主动取消区分；原 deadline 和已消费量不因重试而放宽。
+Task 启动时必须有未过期的 deadline；运行中的执行到期后仍须持久化最终消费并结算，不能把合法的到期回执误判为无效预算。Capsule 墙钟耗尽记为可核对的 `blocked` 预算结果，与用户主动取消区分；重试的新执行代用这次启动给的期限与上限，root 预算的期限与累计消费不因重试而放宽。
 
 父回合内 `maxAggregateWallMs` 的计时窗口从首个子执行开始，仅在至少一个子执行活跃时推进；全部子执行结束至下次委派期间暂停，重叠活跃时间只计一次。准备阶段和执行入口共用该计数；此窗口不重置 TaskRootBudget，也不放宽 child-local `maxWallTimeMs`。
 

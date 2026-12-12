@@ -69,14 +69,14 @@ describe('direct Task runtime root selection', () => {
     expect(executions[1]).toMatchObject({
       generation: 2,
       rootBudgetId: old!.rootBudgetId,
-      budget: { toolCalls: 6, maxToolCalls: 100, startedAt: old!.budget.startedAt },
+      budget: { toolCalls: 6, maxToolCalls: 100 },
     });
     expect(live.toolCalls).toBe(6);
     expect(live.wallStartedAt + live.maxWallTimeMs).toBeLessThanOrEqual(root!.deadlineAt);
     expect(await registry.listTasks()).toHaveLength(1);
   });
 
-  it('continues a blocked Task in a later user turn without resetting consumption, start or deadline', async () => {
+  it('continues a blocked Task in a later user turn without resetting the root consumption, start or deadline', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-11-11T08:00:00Z') });
     try {
       const registry = new TaskRegistry(state.store);
@@ -99,7 +99,7 @@ describe('direct Task runtime root selection', () => {
       expect(continued).toMatchObject({
         generation: 2,
         rootBudgetId: initial!.rootBudgetId,
-        budget: { toolCalls: 9, startedAt: initial!.budget.startedAt, deadlineAt: root!.deadlineAt },
+        budget: { toolCalls: 9, deadlineAt: root!.deadlineAt },
       });
       expect(later.toolCalls).toBe(9);
       expect(later.wallStartedAt).toBe(first.wallStartedAt);
@@ -151,7 +151,7 @@ describe('direct Task runtime root selection', () => {
       generation: 2,
       mode: 'direct',
       rootBudgetId: 'delegated-root',
-      budget: { toolCalls: 8, maxToolCalls: 12, startedAt: old.budget.startedAt },
+      budget: { toolCalls: 8, maxToolCalls: 16 },
     });
     expect(live.toolCalls).toBe(8);
     expect(live.maxToolCalls).toBe(16);

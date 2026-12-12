@@ -781,7 +781,8 @@ it('returns a rejected partial in its own tool result so the same turn continues
         ],
         async () => {
           const next = await registry.startExecution(task.id, { mode: 'direct' });
-          expect(next.budget).toMatchObject({ toolCalls: 2, maxToolCalls: 10, deadlineAt });
+          expect(next.budget).toMatchObject({ toolCalls: 0, maxToolCalls: 10 });
+          expect(next.budget.deadlineAt).toBeUndefined();
           await registry.settleExecution(next.id, {
             expectedGeneration: 2,
             status: 'completed',

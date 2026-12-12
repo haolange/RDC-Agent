@@ -225,6 +225,7 @@ export class BackgroundSubagentService {
       requiredSkillIds: input.capsule.requiredSkillIds,
       requestedProfileId: input.targetProfile,
       requestedInputArtifactRefs: delegationCapsuleArtifactRefs(input.capsule),
+      requestedChallengeRefs: input.capsule.challengeRefs,
     });
     const restoredPolicyBudget = buildRestoredPolicyBudget(execution);
     const effectiveInput = { ...input, restoredPolicyBudget };

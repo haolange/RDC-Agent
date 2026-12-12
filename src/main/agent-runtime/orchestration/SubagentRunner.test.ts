@@ -202,10 +202,22 @@ describe('SubagentRunner', () => {
           taskId: task.id,
           profile: 'general',
         } as never);
-        if (state === 'missing-proof') await expect(promise).rejects.toThrow('preparation proof');
-        else expect((await promise).isError).toBe(state !== 'prepared');
-        expect((await registry.getTask(task.id))?.status).toBe(state === 'prepared' ? 'completed' : 'blocked');
+        const toolResult = await promise;
+        if (state === 'missing-proof') {
+          // The parent is told what the Task was actually settled with.
+          expect(toolResult.isError).toBe(true);
+          expect(JSON.stringify(toolResult.content)).toContain('partial');
+        } else expect(toolResult.isError).toBe(state !== 'prepared');
+        const settled = { prepared: 'completed', 'missing-proof': 'partial' } as Record<string, string>;
+        expect((await registry.getTask(task.id))?.status).toBe(settled[state] ?? 'blocked');
         const execution = (await registry.listExecutions(task.id))[0];
+        if (state === 'missing-proof')
+          expect(execution.result).toMatchObject({
+            disposition: 'partial',
+            summary: expect.stringContaining('Settled partial by the runtime'),
+            missingRequirements: [expect.stringContaining('preparation proof')],
+            outputs: { analysis: 'Findings, source ranges and limitations.' },
+          });
         if (state === 'prepared')
           expect(execution.preparation?.skills).toEqual([{ id: 'analysis-method', hash: 'b'.repeat(64) }]);
         expect(sendProfileMessage).toHaveBeenCalledOnce();

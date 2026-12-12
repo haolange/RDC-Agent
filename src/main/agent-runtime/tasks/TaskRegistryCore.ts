@@ -4,11 +4,7 @@ import { FileTaskStore, type TaskStore } from './TaskStore';
 import { projectTaskItems } from './taskProjection';
 import { announceTaskChange } from './taskChangeListeners';
 import { isPartialDelivery, taskDependencyWait } from './taskDependencies';
-import {
-  assertTaskExecutionCompletion,
-  assertIndependentReviewResult,
-  canReexecuteInvalidatedTask,
-} from './TaskExecutionRequirements';
+import { assertTaskExecutionCompletion, assertIndependentReviewResult } from './TaskExecutionRequirements';
 import {
   describeUnresolvedEvidence,
   missingRequirementKeys,
@@ -225,14 +221,10 @@ export class TaskRegistryCore {
           'Task completion requires a completed execution result for the current task revision.',
         );
       }
-      if (result && JSON.stringify(result) !== JSON.stringify(execution.result)) {
-        if (await canReexecuteInvalidatedTask(task, this.store)) {
-          throw new TaskCompletionUnavailable(
-            'Task completion result cannot replace the execution owner result; start a new execution and settle it with a verifiable resultRef.',
-          );
-        }
-        throw new TaskCompletionUnavailable('Task completion result cannot replace the execution owner result.');
-      }
+      if (result && JSON.stringify(result) !== JSON.stringify(execution.result))
+        throw new TaskCompletionUnavailable(
+          'Task completion result cannot replace the execution owner result; start another execution of this Task and settle it with the new result.',
+        );
       const effective = execution.result;
       await assertTaskExecutionCompletion(task, execution, this.store);
       await assertIndependentReviewResult(task, effective, this.store);
@@ -336,15 +328,6 @@ export class TaskRegistryCore {
         }
       }),
     );
-  }
-  protected async canContinueInvalidatedTask(task: TaskRecord): Promise<boolean> {
-    if (await canReexecuteInvalidatedTask(task, this.store)) return true;
-    if (task.status !== 'blocked' && task.status !== 'partial') return false;
-    const executions = await this.store.listExecutions(task.id);
-    const previous = executions.filter((execution) => execution.status === 'completed').at(-1);
-    return previous
-      ? canReexecuteInvalidatedTask({ ...task, status: 'completed', currentExecutionId: previous.id }, this.store)
-      : false;
   }
   protected assertCurrent(task: TaskRecord, execution: TaskExecutionRecord, generation: number): void {
     if (

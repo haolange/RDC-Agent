@@ -138,7 +138,11 @@ it('does not publish a completed message when required output validation fails',
   });
   await service.join(execution.id).catch(() => undefined);
   const current = await service.query('owner', execution.id);
-  expect(['blocked', 'failed']).toContain(current?.status);
+  expect(current).toMatchObject({
+    status: 'partial',
+    result: { disposition: 'partial', summary: expect.stringContaining('Settled partial by the runtime') },
+  });
+  expect(current?.result?.missingRequirements?.length).toBeGreaterThan(0);
   const messages = await service.messages('owner', execution.id);
   expect(
     messages.messages

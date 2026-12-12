@@ -104,12 +104,12 @@ it('reexecutes a completed source lacking a structured result after a review is 
   });
   expect(await registry.canStart(review.id)).toBe(false);
   await expect(registry.updateTask(source.id, { status: 'completed', result: sourceResult })).rejects.toThrow(
-    'start a new execution',
+    'start another execution of this Task',
   );
   const projected = await registry.readConsistentSnapshot();
   expect(projected.tasks.find((item) => item.id === source.id)?.status).toBe('blocked');
   const second = await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent') });
-  expect(second).toMatchObject({ generation: 2, budget: { toolCalls: 2, maxToolCalls: 8 } });
+  expect(second).toMatchObject({ generation: 2, budget: { toolCalls: 0, maxToolCalls: 8 } });
   await registry.settleExecution(second.id, { expectedGeneration: 2, status: 'completed', result: sourceResult });
   expect((await registry.getExecution(first.id))?.result).toEqual(result);
   expect(await registry.canStart(review.id)).toBe(true);
@@ -283,10 +283,10 @@ it('does not use unknown historical source preparation as independence proof', a
     dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
   });
-  await expect(registry.bindExecutionPreparation(execution.id, 1, preparation())).rejects.toThrow('actually prepared');
+  await expect(registry.bindExecutionPreparation(execution.id, 1, preparation())).rejects.toThrow('unprepared');
 });
 
-it('binds independent review to the actual generating revision and generation', async () => {
+it('binds independent review to the source snapshot it was prepared against, so a later source run leaves it settled', async () => {
   const { registry } = await fixture();
   const source = await registry.createTask('Generate findings');
   const first = await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent') });
@@ -316,12 +316,11 @@ it('binds independent review to the actual generating revision and generation', 
     },
   ]);
   await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent-next') });
-  await expect(
-    registry.settleExecution(execution.id, { expectedGeneration: 1, status: 'completed', result }),
-  ).rejects.toThrow('settled');
+  await registry.settleExecution(execution.id, { expectedGeneration: 1, status: 'completed', result });
+  expect(await registry.getExecution(execution.id)).toMatchObject({ status: 'completed' });
 });
 
-it('rechecks the reviewed artifact when settling and when the closing check reads the output it fills', async () => {
+it('keeps a settled review filling its output when the reviewed artifact later changes', async () => {
   let current = true;
   const { registry } = await fixture(async (uri) =>
     current && uri === sourceArtifact.uri ? sourceArtifact.hash : null,
@@ -338,18 +337,13 @@ it('rechecks the reviewed artifact when settling and when the closing check read
     requiredSkillIds: ['analysis-method'],
   });
   await registry.bindExecutionPreparation(first.id, 1, reviewPreparation());
-  current = false;
-  await expect(
-    registry.settleExecution(first.id, { expectedGeneration: 1, status: 'completed', result: reviewResult }),
-  ).rejects.toThrow('no longer current');
-  current = true;
   await registry.settleExecution(first.id, { expectedGeneration: 1, status: 'completed', result: reviewResult });
   await reviewOutputFilled(registry);
   current = false;
-  await expect(reviewOutputFilled(registry)).rejects.toThrow('no longer current');
+  await reviewOutputFilled(registry);
 });
 
-it('reexecutes only invalidated source and review Tasks, preserving their history and budget', async () => {
+it('reruns a completed review only with material it has not covered, and a later source run leaves it standing', async () => {
   const nextArtifact = { uri: 'session://tool-outputs/findings-next.json', hash: 'e'.repeat(64) };
   let live = sourceArtifact;
   const { registry } = await fixture(async (uri) => (uri === live.uri ? live.hash : null));
@@ -379,21 +373,24 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
   expect(await registry.independentReviewReads('investigator')).toEqual([]);
   const dependent = await registry.createTask('Use reviewed findings', { blockedBy: [review.id] });
   expect(await registry.canStart(dependent.id)).toBe(true);
+  const rerun = { mode: 'subagent' as const, dispatch: 'wait' as const, requiredSkillIds: ['analysis-method'] };
+  await expect(registry.startExecution(review.id, rerun)).rejects.toThrow('its result stands');
   await expect(
-    registry.startExecution(review.id, { mode: 'subagent', dispatch: 'wait', requiredSkillIds: ['analysis-method'] }),
-  ).rejects.toThrow('Terminal task');
-  await expect(
-    registry.startExecution(review.id, {
-      mode: 'subagent',
-      dispatch: 'wait',
-      requiredSkillIds: ['analysis-method'],
-      requestedInputArtifactRefs: [sourceArtifact.uri, 'session://tool-outputs/new-input.json'],
-    }),
-  ).rejects.toThrow('Terminal task');
+    registry.startExecution(review.id, { ...rerun, requestedInputArtifactRefs: [sourceArtifact.uri] }),
+  ).rejects.toThrow('its result stands');
 
+  // The source runs again and settles on a new record: the review that read the earlier one stays completed.
   live = nextArtifact;
-  expect(await registry.canStart(dependent.id)).toBe(false);
-  // What the review read stays read; whether it still covers a record is decided by hash at closing.
+  const next = await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent-next') });
+  expect(next).toMatchObject({ generation: 2, budget: { toolCalls: 0, maxToolCalls: 10 } });
+  await registry.settleExecution(next.id, {
+    expectedGeneration: 2,
+    status: 'completed',
+    result: { ...result, resultRef: live.uri, resultHash: live.hash },
+  });
+  expect(await registry.getTask(review.id)).toMatchObject({ status: 'completed' });
+  expect(await registry.canStart(dependent.id)).toBe(true);
+  await reviewOutputFilled(registry);
   expect(await registry.independentReviewReads('verifier')).toEqual([[sourceArtifact]]);
   const update = createTaskTools(registry).find((tool) => tool.name === 'task_update')!;
   await expect(
@@ -402,38 +399,100 @@ it('reexecutes only invalidated source and review Tasks, preserving their histor
       status: 'pending',
       description: 'Review the new source',
     }),
-  ).rejects.toThrow('reexecute the source Task');
+  ).rejects.toThrow('start another execution of this Task');
   await expect(update.execute('revise', { taskId: review.id, description: 'Review the new source' })).rejects.toThrow(
-    'reexecute the source Task',
+    'start another execution of this Task',
   );
-  const next = await registry.startExecution(source.id, {
-    mode: 'direct',
-    preparation: preparation('parent-next'),
-    budget: { toolCalls: 0, maxToolCalls: 100 },
+
+  // The new source record is material the review has not covered, so the same Task runs again.
+  const rereview = await registry.startExecution(review.id, {
+    ...rerun,
+    requestedInputArtifactRefs: [live.uri],
   });
-  expect(next).toMatchObject({ generation: 2, budget: { toolCalls: 4, maxToolCalls: 10 } });
-  await registry.settleExecution(next.id, {
+  expect(rereview).toMatchObject({ generation: 2, budget: { toolCalls: 0, maxToolCalls: 8 } });
+  await registry.bindExecutionPreparation(rereview.id, 2, {
+    ...preparation('reviewer-next'),
+    profileId: 'verifier',
+    inputArtifacts: [live],
+  });
+  await registry.settleExecution(rereview.id, {
     expectedGeneration: 2,
     status: 'completed',
-    result: { ...result, resultRef: live.uri, resultHash: live.hash },
+    result: { ...reviewResult, reviewedArtifacts: [live] },
   });
-  await expect(reviewOutputFilled(registry)).rejects.toThrow('changed after review preparation');
-  const rereview = await registry.startExecution(review.id, {
-    mode: 'subagent',
-    dispatch: 'wait',
-    requiredSkillIds: ['analysis-method'],
-    budget: { toolCalls: 0, maxToolCalls: 100 },
-  });
-  expect(rereview).toMatchObject({ generation: 2, budget: { toolCalls: 3, maxToolCalls: 8 } });
-  await registry.bindExecutionPreparation(rereview.id, 2, { ...preparation('reviewer-next'), inputArtifacts: [live] });
-  await registry.settleExecution(rereview.id, { expectedGeneration: 2, status: 'completed', result: reviewResult });
-  await reviewOutputFilled(registry);
-  expect(await registry.canStart(dependent.id)).toBe(true);
+  expect(await registry.independentReviewReads('verifier')).toEqual([[sourceArtifact], [live]]);
   expect((await registry.getExecution(generated.id))?.result).toEqual(sourceResult);
   expect((await registry.getExecution(reviewed.id))?.independentSources?.[0]?.resultHash).toBe(sourceArtifact.hash);
 });
 
-it('continues a reviewed source when both its original and revised snapshots remain readable', async () => {
+it('names a Challenge as new material for a completed review to run again', async () => {
+  const { registry } = await fixture();
+  const source = await registry.createTask('Generate findings');
+  const generated = await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent') });
+  await registry.settleExecution(generated.id, { expectedGeneration: 1, status: 'completed', result: sourceResult });
+  const review = await registry.createTask('Review findings', {
+    executionRequirements: { ...delegated, independentOfTaskIds: [source.id] },
+  });
+  const reviewed = await registry.startExecution(review.id, {
+    mode: 'subagent',
+    dispatch: 'wait',
+    requiredSkillIds: ['analysis-method'],
+  });
+  await registry.bindExecutionPreparation(reviewed.id, 1, reviewPreparation());
+  await registry.settleExecution(reviewed.id, { expectedGeneration: 1, status: 'completed', result: reviewResult });
+  const rerun = { mode: 'subagent' as const, dispatch: 'wait' as const, requiredSkillIds: ['analysis-method'] };
+  await expect(registry.startExecution(review.id, rerun)).rejects.toThrow('its result stands');
+  expect(await registry.startExecution(review.id, { ...rerun, requestedChallengeRefs: ['challenge-1'] })).toMatchObject(
+    {
+      generation: 2,
+    },
+  );
+});
+
+it('accumulates review reads across executions of the same review Task', async () => {
+  const readB = { uri: 'session://tool-outputs/other.json', hash: 'f'.repeat(64) };
+  const { registry } = await fixture(
+    async (uri) => [sourceArtifact, readB].find((artifact) => artifact.uri === uri)?.hash ?? null,
+  );
+  const source = await registry.createTask('Generate findings');
+  const generated = await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent') });
+  await registry.settleExecution(generated.id, { expectedGeneration: 1, status: 'completed', result: sourceResult });
+  const review = await registry.createTask('Review findings', {
+    executionRequirements: { ...delegated, independentOfTaskIds: [source.id] },
+  });
+  const rerun = { mode: 'subagent' as const, dispatch: 'wait' as const, requiredSkillIds: ['analysis-method'] };
+  const first = await registry.startExecution(review.id, rerun);
+  await registry.bindExecutionPreparation(first.id, 1, { ...reviewPreparation(), profileId: 'verifier' });
+  await registry.settleExecution(first.id, {
+    expectedGeneration: 1,
+    status: 'completed',
+    result: { ...reviewResult, reviewedArtifacts: [sourceArtifact] },
+  });
+  const second = await registry.startExecution(review.id, { ...rerun, requestedInputArtifactRefs: [readB.uri] });
+  await registry.bindExecutionPreparation(second.id, 2, {
+    ...reviewPreparation('reviewer-next'),
+    profileId: 'verifier',
+    inputArtifacts: [...reviewPreparation().inputArtifacts, readB],
+  });
+  await registry.settleExecution(second.id, {
+    expectedGeneration: 2,
+    status: 'completed',
+    result: { ...reviewResult, reviewedArtifacts: [readB] },
+  });
+  expect(await registry.independentReviewReads('verifier')).toEqual([[sourceArtifact], [readB]]);
+});
+
+it('lets a completed plain Task start a second execution under the same id', async () => {
+  const { registry } = await fixture();
+  const task = await registry.createTask('Analyze material');
+  const first = await registry.startExecution(task.id, { mode: 'direct' });
+  await registry.settleExecution(first.id, { expectedGeneration: 1, status: 'completed', result });
+  const second = await registry.startExecution(task.id, { mode: 'direct' });
+  expect(second).toMatchObject({ taskId: task.id, generation: 2 });
+  expect((await registry.getExecution(first.id))?.result).toEqual(result);
+});
+
+it('continues a reviewed source on a revised snapshot while the earlier review stays completed', async () => {
   const revised = { uri: 'session://tool-outputs/findings-revised.json', hash: 'e'.repeat(64) };
   const { registry } = await fixture(
     async (uri) => [sourceArtifact, revised].find((artifact) => artifact.uri === uri)?.hash ?? null,
@@ -450,9 +509,6 @@ it('continues a reviewed source when both its original and revised snapshots rem
     blockedBy: [source.id],
     executionRequirements: { ...delegated, independentOfTaskIds: [source.id] },
   });
-  await expect(
-    registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent') }),
-  ).rejects.toThrow('Terminal task');
   const reviewed = await registry.startExecution(review.id, {
     mode: 'subagent',
     dispatch: 'wait',
@@ -466,7 +522,7 @@ it('continues a reviewed source when both its original and revised snapshots rem
   });
   await expect(
     registry.startExecution(review.id, { mode: 'subagent', dispatch: 'wait', requiredSkillIds: ['analysis-method'] }),
-  ).rejects.toThrow('reexecute the source Task');
+  ).rejects.toThrow('its result stands');
   const next = await registry.startExecution(source.id, {
     mode: 'direct',
     preparation: preparation('parent-next'),
@@ -474,19 +530,20 @@ it('continues a reviewed source when both its original and revised snapshots rem
   });
   expect(next).toMatchObject({
     generation: 2,
-    budget: { toolCalls: 4, maxToolCalls: 10, deadlineAt, startedAt: first.budget.startedAt },
+    budget: { toolCalls: 0, maxToolCalls: 100, deadlineAt: deadlineAt + 60_000 },
   });
-  await expect(reviewOutputFilled(registry)).rejects.toThrow();
   await registry.settleExecution(next.id, {
     expectedGeneration: 2,
     status: 'completed',
     result: { ...result, resultRef: revised.uri, resultHash: revised.hash },
   });
-  await expect(reviewOutputFilled(registry)).rejects.toThrow('changed after review preparation');
+  expect(await registry.getTask(review.id)).toMatchObject({ status: 'completed' });
+  await reviewOutputFilled(registry);
   const rereview = await registry.startExecution(review.id, {
     mode: 'subagent',
     dispatch: 'wait',
     requiredSkillIds: ['analysis-method'],
+    requestedInputArtifactRefs: [revised.uri],
   });
   await registry.bindExecutionPreparation(rereview.id, 2, {
     ...preparation('reviewer-next'),
@@ -535,7 +592,7 @@ it('continues a source after an independent partial review returns useful findin
   ).toMatchObject({ generation: 2 });
 });
 
-it('revalidates and repairs stale review work inside a completed parent without rerunning unrelated work', async () => {
+it('revalidates and repairs a stale source inside a completed parent without rerunning the settled review', async () => {
   const nextArtifact = { uri: 'session://tool-outputs/findings-next.json', hash: 'e'.repeat(64) };
   let live = sourceArtifact;
   const { registry } = await fixture(async (uri) => (uri === live.uri ? live.hash : null));
@@ -561,49 +618,51 @@ it('revalidates and repairs stale review work inside a completed parent without 
   expect(await registry.canStart(dependent.id)).toBe(true);
 
   live = nextArtifact;
-  await expect(reviewOutputFilled(registry)).rejects.toThrow(/current|changed/i);
+  await expect(reviewOutputFilled(registry)).rejects.toThrow(/current|changed|verified/i);
   expect(await registry.canStart(dependent.id)).toBe(false);
   const stale = await registry.readConsistentSnapshot();
   expect(stale.tasks.find((task) => task.id === parent.id)).toMatchObject({ status: 'blocked' });
-  expect(stale.tasks.find((task) => task.id === review.id)).toMatchObject({ status: 'blocked' });
+  expect(stale.tasks.find((task) => task.id === source.id)).toMatchObject({ status: 'blocked' });
+  expect(stale.tasks.find((task) => task.id === review.id)).toMatchObject({ status: 'completed' });
   const listing = await createTaskTools(registry)
     .find((tool) => tool.name === 'task_list')!
     .execute('list', {} as never);
   expect(listing.content[0]).toMatchObject({ text: expect.stringContaining('Completion requires revalidation') });
   await expect(registry.createTask('Unrelated new work', { parentTaskId: parent.id })).rejects.toThrow(/terminal/);
-  await expect(registry.startExecution(parent.id, { mode: 'direct' })).rejects.toThrow(/Terminal/);
 
-  const interrupted = await registry.startExecution(source.id, {
-    mode: 'direct',
-    preparation: preparation('parent-next'),
-  });
-  await registry.settleExecution(interrupted.id, {
-    expectedGeneration: 2,
-    status: 'partial',
-    result: { ...result, disposition: 'partial' },
-  });
   const next = await registry.startExecution(source.id, { mode: 'direct', preparation: preparation('parent-retry') });
   await registry.settleExecution(next.id, {
-    expectedGeneration: 3,
+    expectedGeneration: 2,
     status: 'completed',
     result: { ...result, resultRef: live.uri, resultHash: live.hash },
   });
-  const rereview = await registry.startExecution(review.id, {
-    mode: 'subagent',
-    dispatch: 'wait',
-    requiredSkillIds: ['analysis-method'],
-  });
-  await registry.bindExecutionPreparation(rereview.id, 2, { ...preparation('reviewer-next'), inputArtifacts: [live] });
-  await registry.settleExecution(rereview.id, { expectedGeneration: 2, status: 'completed', result });
   await reviewOutputFilled(registry);
   expect(await registry.canStart(dependent.id)).toBe(true);
   expect((await registry.readConsistentSnapshot()).tasks.find((task) => task.id === parent.id)).toMatchObject({
     status: 'completed',
   });
   expect(await registry.listExecutions(parent.id)).toHaveLength(1);
+  expect(await registry.listExecutions(review.id)).toHaveLength(1);
 });
 
-it('preserves retry generation, limits, consumption and stale-proof rejection', async () => {
+it('retries a re-run child that settled partial inside a completed parent', async () => {
+  const { registry } = await fixture();
+  const parent = await registry.createTask('Investigation');
+  const parentRun = await registry.startExecution(parent.id, { mode: 'direct' });
+  const child = await registry.createTask('Findings', { parentTaskId: parent.id });
+  const first = await registry.startExecution(child.id, { mode: 'direct' });
+  await registry.settleExecution(first.id, { expectedGeneration: 1, status: 'completed', result });
+  await registry.settleExecution(parentRun.id, { expectedGeneration: 1, status: 'completed', result });
+  const interrupted = await registry.startExecution(child.id, { mode: 'direct' });
+  await registry.settleExecution(interrupted.id, {
+    expectedGeneration: 2,
+    status: 'partial',
+    result: { ...result, disposition: 'partial' },
+  });
+  expect(await registry.startExecution(child.id, { mode: 'direct' })).toMatchObject({ generation: 3 });
+});
+
+it('starts a retry with its own limits and consumption and rejects stale proof', async () => {
   const { registry } = await fixture();
   const task = await registry.createTask('Analyze material', { executionRequirements: delegated });
   const deadlineAt = Date.now() + 60_000;
@@ -625,9 +684,21 @@ it('preserves retry generation, limits, consumption and stale-proof rejection', 
     requiredSkillIds: ['analysis-method'],
     budget: { toolCalls: 0, maxToolCalls: 12, deadlineAt: Date.now() + 120_000 },
   });
-  expect(second).toMatchObject({ generation: 2, budget: { toolCalls: 3, maxToolCalls: 8, deadlineAt } });
+  expect(second).toMatchObject({ generation: 2, budget: { toolCalls: 0, maxToolCalls: 12 } });
   expect(second.preparation).toBeUndefined();
   await expect(registry.bindExecutionPreparation(first.id, 1, preparation())).rejects.toThrow('Stale');
+  await registry.settleExecution(second.id, {
+    expectedGeneration: 2,
+    status: 'partial',
+    result: { ...result, disposition: 'partial' },
+  });
+  const third = await registry.startExecution(task.id, {
+    mode: 'subagent',
+    dispatch: 'wait',
+    requiredSkillIds: ['analysis-method'],
+  });
+  expect(third).toMatchObject({ generation: 3, budget: { toolCalls: 0, maxToolCalls: 12 } });
+  expect(third.budget.deadlineAt).toBeUndefined();
   await expect(
     registry.settleExecution(second.id, { expectedGeneration: 1, status: 'completed', result }),
   ).rejects.toThrow('Stale');

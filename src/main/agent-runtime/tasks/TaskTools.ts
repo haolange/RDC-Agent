@@ -27,7 +27,7 @@ import {
   ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
   TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
 } from './taskExecutionSchemas';
-import { INVALIDATED_REVIEW_GUIDANCE, TaskRegistry, type TaskRecord, type TaskStatus } from './TaskRegistry';
+import { COMPLETED_TASK_CONTINUATION, TaskRegistry, type TaskRecord, type TaskStatus } from './TaskRegistry';
 import { readTaskBudgetSnapshot, type TaskLiveBudgetSnapshot } from './TaskBudgetSnapshot';
 import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRequirements } from './taskExecutionSchemas';
@@ -295,9 +295,8 @@ export function createTaskUpdateTool(
       }
       if (status && hasDefinitionUpdates(definition)) {
         const task = await registry.getTask(taskId);
-        if (task?.status === 'completed' && task.executionRequirements?.independentOfTaskIds.length) {
-          throw new Error(`Completed review Task definitions cannot change. ${INVALIDATED_REVIEW_GUIDANCE}`);
-        }
+        if (task?.status === 'completed')
+          throw new Error(`Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`);
         throw new Error('Status transitions cannot be combined with task definition updates.');
       }
       let updated: TaskRecord;

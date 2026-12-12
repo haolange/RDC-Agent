@@ -24,8 +24,7 @@ import {
   assertTaskExecutionCompletion,
   assertIndependentReviewResult,
   readIndependentTaskSources,
-  canContinueReviewedSource,
-  canContinueReviewWithNewSources,
+  reviewReexecutionGap,
 } from './TaskExecutionRequirements';
 import { CANCELLING_TASK_TREES, INVALID_RESULT_REFERENCE } from './TaskRegistryCore';
 import { TaskExecutionLedger } from './TaskExecutionLedger';
@@ -43,8 +42,11 @@ import {
 import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRequirements, TaskRuntimeEpoch } from './taskExecutionSchemas';
 
-export const INVALIDATED_REVIEW_GUIDANCE =
-  'To revise a reviewed result, reexecute the source Task with its unchanged definition (for direct work use task_update status=in_progress), settle it with the new resultRef, then dispatch the same review Task with that current source; preserve consumption and deadlines.';
+/** A completed Task continues by running again; its definition stays what was reviewed and settled. */
+export const COMPLETED_TASK_CONTINUATION =
+  'To continue the same goal, start another execution of this Task (direct: task_update status=in_progress; delegated: subagent with this taskId); its history, consumption and results carry over.';
+const CANCELLED_TASK_GUIDANCE =
+  'A cancelled Task does not run again in this turn. When the user asks to continue it in a later turn, use task_update status=in_progress with resumeCancelled=true; for different work create a new Task.';
 
 export type {
   TaskCompletionResult,
@@ -197,7 +199,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       const semanticsChanged = changesDefinition(updates);
       if (isTerminalTaskStatus(task.status) && semanticsChanged) {
         if (task.status === 'completed') {
-          throw new Error(`Completed Task definitions cannot change. ${INVALIDATED_REVIEW_GUIDANCE}`);
+          throw new Error(`Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`);
         }
         throw new Error(
           'Cancelled Task definitions cannot change; explicitly resume the same Task only in a later user-requested turn.',
@@ -247,23 +249,17 @@ export class TaskRegistry extends TaskExecutionLedger {
   async startExecution(taskId: string, options: StartTaskExecutionOptions): Promise<TaskExecutionRecord> {
     return this.store.withLock('state', async () => {
       const task = await this.requireTask(taskId);
-      const continuation =
-        (await this.canContinueInvalidatedTask(task)) ||
-        (await canContinueReviewedSource(task, this.store)) ||
-        (await canContinueReviewWithNewSources(task, options, this.store));
-      if (task.parentTaskId && (await this.hasUnavailableAncestor(task.parentTaskId, continuation)))
+      if (task.status === 'cancelled' && !options.resumeCancelled)
+        throw new Error(`Task ${task.id} is cancelled. ${CANCELLED_TASK_GUIDANCE}`);
+      const reviewGap = await reviewReexecutionGap(task, options, this.store);
+      if (reviewGap) throw new AppError('TASK_EXECUTION_REQUIREMENTS', reviewGap);
+      // A completed ancestor reopens while this work runs again; a cancelled or cancelling one stops it.
+      if (task.parentTaskId && (await this.hasUnavailableAncestor(task.parentTaskId, true)))
         throw new Error('Task ancestor is terminal or cancelling.');
       if (await this.hasCancellingAncestor(taskId)) throw new Error('Task or ancestor cancellation is in progress.');
       if (!(await this.canStart(taskId))) throw new Error('Task dependencies are not completed with verified results.');
       await assertTaskExecutionStart(task, options, this.store);
       if (options.resumeCancelled) await this.assertCancelledContinuation(task, options);
-      else if (isTerminalTaskStatus(task.status) && !continuation) {
-        const guidance =
-          task.status === 'completed' && task.executionRequirements?.independentOfTaskIds.length
-            ? ` ${INVALIDATED_REVIEW_GUIDANCE}`
-            : ' For new work create a new Task with blockedBy naming this one; a finished Task takes no new children.';
-        throw new Error(`Terminal task cannot start another execution: ${task.status}.${guidance}`);
-      }
       if (task.status === 'in_progress')
         throw new Error(
           'An in-progress task cannot start another execution. To delegate distinct work while this parent stays active, create a child Task with parentTaskId and dispatch that child. To retry the same Task, settle or cancel and join its current execution first; a delegated runner starts its own execution.',

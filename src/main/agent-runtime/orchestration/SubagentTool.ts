@@ -63,6 +63,33 @@ function subagentResultText(
   });
 }
 
+/**
+ * Settles the Task a waited delegation ran for and returns what it was settled with: the runtime may have turned a
+ * completed result partial, and the parent is told that, not what the child claimed.
+ */
+async function settleWaitedExecution(
+  execution: TaskExecutionRecord | undefined,
+  ownerSessionId: string | null,
+  result: Awaited<ReturnType<SubagentToolHost['runSubagent']>>,
+  produced: TaskCompletionResult,
+  resultArtifact: Parameters<typeof settleSubagentTaskExecution>[0]['resultArtifact'],
+): Promise<TaskCompletionResult> {
+  if (!execution || !ownerSessionId) return produced;
+  return settleSubagentTaskExecution({
+    registry: new TaskRegistry(createSessionTaskStore(ownerSessionId)),
+    execution,
+    outcomeStatus: result.status,
+    envelope: produced,
+    finalPolicyBudget: result.policyBudget,
+    resultArtifact,
+    rethrowOnError: true,
+  });
+}
+
+/** A delegation failed when the child did not complete, or completed work the Task could not take as completed. */
+const delegationFailed = (result: { status: string }, produced: TaskCompletionResult, settled: TaskCompletionResult) =>
+  result.status !== 'complete' || settled.disposition !== produced.disposition;
+
 /** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
 function delegationErrorCode(
   result: { status: string; sourceFailure?: { code: string } },
@@ -239,6 +266,7 @@ export function createSubagentTools(
           requestedProfileId: targetProfile,
           requiredSkillIds: capsule.requiredSkillIds,
           requestedInputArtifactRefs: delegationCapsuleArtifactRefs(capsule),
+          requestedChallengeRefs: capsule.challengeRefs,
           parentExecutionId: effectiveParentExecutionId,
           rootBudgetId,
           frozenPlanRef: `capsule:sha256:${createHash('sha256').update(JSON.stringify(capsule)).digest('hex')}`,
@@ -303,25 +331,15 @@ export function createSubagentTools(
           subagentId: generateEventId('subagent'),
         };
       }
-      const { envelope, resultArtifact } = persistAndNormalizeSubagentOutcome({
+      const { envelope: produced, resultArtifact } = persistAndNormalizeSubagentOutcome({
         ownerSessionId,
         artifactOwnerId: execution?.id ?? result.subagentId,
         payload: result,
         outcome: result,
       });
+      let envelope = produced;
       try {
-        if (execution && ownerSessionId) {
-          const registry = new TaskRegistry(createSessionTaskStore(ownerSessionId));
-          await settleSubagentTaskExecution({
-            registry,
-            execution,
-            outcomeStatus: result.status,
-            envelope,
-            finalPolicyBudget: result.policyBudget,
-            resultArtifact,
-            rethrowOnError: true,
-          });
-        }
+        envelope = await settleWaitedExecution(execution, ownerSessionId, result, produced, resultArtifact);
       } finally {
         releaseExecutionBudgetObserver?.();
         unregisterOwner?.();
@@ -329,7 +347,7 @@ export function createSubagentTools(
       }
       return {
         content: [{ type: 'text', text: subagentResultText(envelope, result) }],
-        isError: result.status !== 'complete',
+        isError: delegationFailed(result, produced, envelope),
         details: {
           subagentId: result.subagentId,
           profile: targetProfile,

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { TaskRegistry } from './TaskRegistry';
 
-it('joins the affected child, retains its consumption, and permits the same Task to retry', async () => {
+it('joins the affected child, keeps its consumption on that execution, and permits the same Task to retry', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-recovery-task-'));
   try {
     let release!: () => void;
@@ -43,7 +43,8 @@ it('joins the affected child, retains its consumption, and permits the same Task
       dispatch: 'wait',
       budget: { maxToolCalls: 20, toolCalls: 0 },
     });
-    expect(next).toMatchObject({ generation: 2, budget: { maxToolCalls: 20, toolCalls: 4 } });
+    expect(next).toMatchObject({ generation: 2, budget: { maxToolCalls: 20, toolCalls: 0 } });
+    expect(await registry.getExecution(first.id)).toMatchObject({ budget: { toolCalls: 4 } });
   } finally {
     await rm(root, { recursive: true, force: true });
   }

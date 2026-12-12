@@ -46,7 +46,7 @@ afterEach(() => {
   stopListening = undefined;
 });
 
-it('preserves active ownership on a pending request and carries consumption into a settled retry', async () => {
+it('preserves active ownership on a pending request and starts a settled retry with its own consumption', async () => {
   const registry = await createRegistry();
   const [task] = await registry.createTasks([
     { subject: 'Independent review', completionRequirements: [{ key: 'review', kind: 'text' }] },
@@ -85,7 +85,7 @@ it('preserves active ownership on a pending request and carries consumption into
     dispatch: 'wait',
     budget: { maxToolCalls: 30, toolCalls: 0 },
   });
-  expect(child).toMatchObject({ mode: 'subagent', generation: 2, budget: { maxToolCalls: 30, toolCalls: 2 } });
+  expect(child).toMatchObject({ mode: 'subagent', generation: 2, budget: { maxToolCalls: 30, toolCalls: 0 } });
 });
 
 it('keeps a Task from completing while an open Challenge disputes what its result cites', async () => {
@@ -210,7 +210,7 @@ describe('TaskRegistry', () => {
     expect((await registry.getTask(task.id))?.status).toBe('pending');
   });
 
-  it('diagnoses an incompatible cumulative cap without resetting or consuming a retry generation', async () => {
+  it('diagnoses a request already over its own cap without consuming a retry generation', async () => {
     const registry = await createRegistry();
     const task = await registry.createTask('Continue bounded work');
     const deadlineAt = Date.now() + 60_000;
@@ -224,11 +224,19 @@ describe('TaskRegistry', () => {
       result: { disposition: 'partial', summary: 'Increment remains.', outputs: {} },
     });
     await expect(
-      registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait', budget: { maxToolCalls: 4 } }),
-    ).rejects.toThrow('consumed=8; cumulativeMax=4');
+      registry.startExecution(task.id, {
+        mode: 'subagent',
+        dispatch: 'wait',
+        budget: { maxToolCalls: 4, toolCalls: 8 },
+      }),
+    ).rejects.toThrow('consumed 8 of 4');
     await expect(
-      registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait', budget: { maxSubagents: 0 } }),
-    ).rejects.toThrow('consumed=1; cumulativeMax=0');
+      registry.startExecution(task.id, {
+        mode: 'subagent',
+        dispatch: 'wait',
+        budget: { maxSubagents: 0, subagents: 1 },
+      }),
+    ).rejects.toThrow('started 1 of 0');
     expect(await registry.listExecutions(task.id)).toHaveLength(1);
     const next = await registry.startExecution(task.id, {
       mode: 'subagent',
@@ -238,12 +246,11 @@ describe('TaskRegistry', () => {
     expect(next).toMatchObject({
       generation: 2,
       budget: {
-        toolCalls: 8,
-        subagents: 1,
+        toolCalls: 0,
+        subagents: 0,
         maxToolCalls: 20,
         maxSubagents: 1,
-        deadlineAt,
-        startedAt: first.budget.startedAt,
+        deadlineAt: expect.any(Number),
       },
     });
   });
@@ -462,7 +469,7 @@ describe('TaskRegistry', () => {
       budget: { maxToolCalls: 10, toolCalls: 0 },
     });
     expect(second.generation).toBe(2);
-    expect(second.budget).toMatchObject({ maxToolCalls: 5, toolCalls: 2 });
+    expect(second.budget).toMatchObject({ maxToolCalls: 10, toolCalls: 0 });
     await expect(
       registry.appendExecutionMessage(first.id, {
         expectedGeneration: first.generation,
@@ -688,7 +695,7 @@ describe('TaskRegistry', () => {
     await expect(registry.getTask(downstream.id)).resolves.toMatchObject({ blockedBy: [] });
   });
 
-  it('keeps terminal tasks terminal while allowing explicit retry from blocked', async () => {
+  it('lets a completed task run again, keeps its definition fixed, and retries from blocked', async () => {
     const registry = await createRegistry();
     const completed = await registry.createTask('Completed');
     const completedRun = await registry.startExecution(completed.id, { mode: 'direct' });
@@ -698,9 +705,6 @@ describe('TaskRegistry', () => {
       result: { disposition: 'completed', summary: 'Done', outputs: {} },
     });
     await expect(registry.updateTask(completed.id, { status: 'pending' })).rejects.toThrow(/Terminal task/);
-    await expect(registry.startExecution(completed.id, { mode: 'direct' })).rejects.toThrow(
-      /Terminal task.*For new work create a new Task with blockedBy naming this one/,
-    );
     const followUp = await registry.createTask('Follow-up', { blockedBy: [completed.id] });
     await expect(registry.startExecution(followUp.id, { mode: 'direct' })).resolves.toMatchObject({ generation: 1 });
     await expect(
@@ -710,6 +714,10 @@ describe('TaskRegistry', () => {
         frozenPlanRef: 'turn:new:generation:1',
       }),
     ).rejects.toThrow(/cancelled Task/);
+    await expect(registry.startExecution(completed.id, { mode: 'direct' })).resolves.toMatchObject({
+      taskId: completed.id,
+      generation: 2,
+    });
     const blocked = await registry.createTask('Retryable');
     const first = await registry.startExecution(blocked.id, { mode: 'direct' });
     await registry.settleExecution(first.id, {
@@ -743,7 +751,7 @@ describe('TaskRegistry', () => {
     const cancelled = await registry.getExecution(first.id);
     await expect(
       registry.startExecution(task.id, { mode: 'direct', frozenPlanRef: 'turn:next:generation:1' }),
-    ).rejects.toThrow(/Terminal task/);
+    ).rejects.toThrow(/is cancelled\. A cancelled Task does not run again in this turn/);
     await expect(
       registry.startExecution(task.id, { mode: 'direct', resumeCancelled: true, frozenPlanRef: first.frozenPlanRef }),
     ).rejects.toThrow(/later turn/);
@@ -766,7 +774,7 @@ describe('TaskRegistry', () => {
       taskRevision: first.taskRevision,
       generation: 2,
       status: 'running',
-      budget: first.budget,
+      budget: { maxToolCalls: 100, toolCalls: 0, subagents: 0 },
     });
     expect(await registry.getExecution(first.id)).toEqual(cancelled);
     expect(second.rootBudgetId).toBe(root.id);
@@ -888,12 +896,15 @@ describe('TaskRegistry', () => {
       });
       expect(await registry.getTask(task.id)).toMatchObject({ status: 'blocked' });
       await expect(
-        registry.startExecution(task.id, {
-          mode: 'subagent',
-          dispatch: 'wait',
-          budget: { deadlineAt: deadlineAt + 60_000 },
-        }),
+        registry.startExecution(task.id, { mode: 'subagent', dispatch: 'wait', budget: { deadlineAt } }),
       ).rejects.toThrow(/expired|exhausted/);
+      // The retry's own deadline starts it fresh; the spent deadline and consumption stay on the settled execution.
+      const retry = await registry.startExecution(task.id, {
+        mode: 'subagent',
+        dispatch: 'wait',
+        budget: { deadlineAt: deadlineAt + 60_000 },
+      });
+      expect(retry).toMatchObject({ generation: 2, budget: { toolCalls: 0, deadlineAt: deadlineAt + 60_000 } });
     } finally {
       clock.mockRestore();
     }

@@ -450,7 +450,7 @@ describe('BackgroundSubagentService', () => {
     expect((await registry('s1').getExecution(execution.id))?.status).toBe('completed');
   });
 
-  it('restores the child-local Capsule ledger on an explicit later execution', async () => {
+  it('starts the child-local Capsule ledger of an explicit later execution from its own consumption', async () => {
     const restored: number[] = [];
     const limitedCapsule = { ...capsule, budget: { ...capsule.budget, maxToolCalls: 1 } };
     const { service, registry } = harness(async (input) => {
@@ -503,7 +503,7 @@ describe('BackgroundSubagentService', () => {
       capsule: limitedCapsule,
     });
     await service.join(second.id);
-    expect(restored).toEqual([0, 1]);
+    expect(restored).toEqual([0, 0]);
     expect((await registry('s1').getExecution(second.id))?.budget.toolCalls).toBe(1);
   });
 

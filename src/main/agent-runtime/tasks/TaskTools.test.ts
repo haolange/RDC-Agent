@@ -93,8 +93,9 @@ describe('TaskTools', () => {
       generation: 2,
       status: 'partial',
       result: { ...result, resultHash: 'a'.repeat(64) },
-      budget: { toolCalls: 4, maxToolCalls: 10, deadlineAt: deadline },
+      budget: { toolCalls: 0, maxToolCalls: 10 },
     });
+    expect((await registry.getExecution(resumedId))?.budget.deadlineAt).toBeUndefined();
     expect(await registry.getTask(task.id)).toMatchObject({ status: 'partial', disposition: 'partial' });
     expect((settledPartial.details as { unblocked: string[] }).unblocked).toEqual([dependent.id]);
   });
@@ -216,7 +217,7 @@ describe('TaskTools', () => {
     ).rejects.toThrow(/later turn/);
     turn = 'turn:next:generation:1';
     await expect(update.execute('implicit', { taskId: task.id, status: 'in_progress' })).rejects.toThrow(
-      /Terminal task/,
+      /A cancelled Task does not run again in this turn/,
     );
     await expect(
       update.execute('invalid', { taskId: task.id, status: 'pending', resumeCancelled: true }),

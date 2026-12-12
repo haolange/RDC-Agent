@@ -419,9 +419,7 @@ it.each([
         ],
       });
       if (firstDisposition === 'completed') {
-        await expect(dispatch('review-unchanged', [source.uri], capsule.budget)).rejects.toThrow(
-          'Terminal task cannot start another execution',
-        );
+        await expect(dispatch('review-unchanged', [source.uri], capsule.budget)).rejects.toThrow('its result stands');
         expect(await registry.listExecutions(review.id)).toHaveLength(1);
       }
       await dispatch('review-retry', [source.uri, raw.uri], { maxToolCalls: 12, maxWallTimeMs: 120_000 });
@@ -434,12 +432,13 @@ it.each([
         taskId: review.id,
         generation: 2,
         status: 'completed',
-        budget: { toolCalls: 4, maxToolCalls: 8, deadlineAt: first.budget.deadlineAt },
+        budget: { toolCalls: 2, maxToolCalls: 12, deadlineAt: expect.any(Number) },
         independentSources: first.independentSources,
       });
+      // The retry's limits are the ones its delegation asks for; the first execution's consumption stays on it.
       expect(budgets).toEqual([
         { toolCalls: 0, maxToolCalls: 8, deadlineAt: first.budget.deadlineAt },
-        { toolCalls: 2, maxToolCalls: 8, deadlineAt: first.budget.deadlineAt },
+        { toolCalls: 0, maxToolCalls: 12, deadlineAt: second.budget.deadlineAt },
       ]);
       expect(await registry.listExecutions(generator.id)).toHaveLength(1);
       expect(sendProfileMessage).toHaveBeenCalledTimes(2);
