@@ -21,7 +21,7 @@ audience:
 | structure-analyst | $pass-graph-analysis、$resource-versioning、$cross-capture-alignment | pass 顺序、资源的生产消费与版本、跨 capture 对应 | Claim |
 | investigator | $renderdoc-investigation | 还没有解释被支持、证据又区分不开时，设计下一项区分检查；交用户期望、剩余解释、原始读数、反证和可用干预 | 假设 Claim、Experiment 设计、下一项区分检查 |
 | verifier | $skeptic-review | 拟接受主张的独立审查 | Challenge 与覆盖范围 |
-| researcher | $knowledge-retrieval | 知识与网页检索、新发现提炼 | 带来源的知识与候选 |
+| researcher | $knowledge-retrieval、$knowledge-research | 知识与网页检索、新发现提炼 | 带来源的知识与候选 |
 | reporter | $report-composition | 报告新写或改写 | 报告 |
 
 读与解分开：读回放的 executor 写原始 Evidence；解读另派 analyst，把 Evidence ID 放进 `subjectIds`。互不依赖的解读在同一条消息里并行派出。analyst 在 `unresolved` 里列出的现场读数，派 executor 补读后续办原 Task。
