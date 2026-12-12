@@ -129,8 +129,19 @@ export function isPublicAddress(address: string): boolean {
 }
 
 /**
+ * Clash, Surge and similar proxies in fake-ip mode answer every name with an IPv4 address in the benchmarking range
+ * 198.18.0.0/15 and route the connection to the real host. A name that resolves there is accepted; the same range
+ * written as a literal, or inside an IPv6 form, stays blocked.
+ */
+const FAKE_IP_IPV4 = ipv4('198.18.0.0/15');
+function isFakeIpAnswer(address: string): boolean {
+  return net.isIPv4(address) && inRange(ipv4ToBigInt(address), 32, FAKE_IP_IPV4);
+}
+
+/**
  * Validates the URL and resolves its host, then returns a pinned public address for the connection. Every resolved
- * address must be public, so a mixed dual-stack answer cannot slip a private address in. Connect only through
+ * address must be public (or a fake-ip proxy answer for a name), so a mixed dual-stack answer cannot slip a private
+ * address in. Connect only through
  * `requestPinned` so the TCP connection goes to the verified address, closing the DNS rebinding window.
  */
 export async function pinPublicUrl(
@@ -165,7 +176,7 @@ export async function pinPublicUrl(
   }
   const [primary] = addresses;
   if (!primary) throw new PublicUrlDeniedError(`DNS lookup returned no addresses for ${hostname}`);
-  const blocked = addresses.find((entry) => !isPublicAddress(entry.address));
+  const blocked = addresses.find((entry) => !isPublicAddress(entry.address) && !isFakeIpAnswer(entry.address));
   if (blocked) throw new PublicUrlDeniedError(`Blocked private network address: ${blocked.address}`);
   return {
     href: parsed.toString(),
