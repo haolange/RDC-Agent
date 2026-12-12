@@ -15,7 +15,6 @@ import {
   writeTextFileNoFollow,
 } from '../../../runtime/toolFiles';
 import { TEXT_FILE_MAX_BYTES } from '../../../runtime/toolLimits';
-import { requireSuccessfulFileRead } from './fileReadAccess';
 import type { AgentTool } from '../../agent/AgentTool';
 
 interface EditFileParams {
@@ -37,7 +36,7 @@ export const editFileTool: AgentTool<EditFileParams, EditFileDetails> = {
   name: 'edit_file',
   label: '编辑文件',
   description:
-    'Requires a successful read_file of the same realpath in this session (READ_BEFORE_EDIT_REQUIRED). Edit a text file by replacing old_text with new_text. The old_text must match exactly and appear exactly once in the file. Binary files are rejected.',
+    'Edit a text file by replacing old_text with new_text. The old_text must match exactly and appear exactly once in the file, which shows you know what it replaces. Binary files are rejected.',
   parameters: {
     type: 'object',
     properties: {
@@ -83,7 +82,6 @@ export const editFileTool: AgentTool<EditFileParams, EditFileDetails> = {
     const absolute = safeResolvePath(params.path, workspaceRoot, context);
     assertFileWriteBoundary(absolute);
     assertTextReadable(absolute, { maxBytes: TEXT_FILE_MAX_BYTES });
-    requireSuccessfulFileRead(absolute, context);
 
     const original = await fs.readFile(absolute, 'utf8');
     if (signal?.aborted) {

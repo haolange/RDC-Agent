@@ -250,6 +250,7 @@ describe('delegation by subject', () => {
     const claimSet = writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-a', 'claim-set-1')] });
     const capsule = await admitDelegationSubjects({
       ownerSessionId: SESSION_ID,
+      taskId: '',
       capsule: parseDelegationCapsule(reviewRequest({ subjectIds: [claimSet.manifest.artifactId] })),
       targetProfile: 'verifier',
       projectRootPath: null,
@@ -260,6 +261,7 @@ describe('delegation by subject', () => {
     ]);
     const world = await admitDelegationSubjects({
       ownerSessionId: SESSION_ID,
+      taskId: '',
       capsule: parseDelegationCapsule(reviewRequest({ subjectIds: [baseline.manifest.artifactId] })),
       targetProfile: 'verifier',
       projectRootPath: null,
@@ -286,6 +288,7 @@ describe('delegation by subject', () => {
     });
     const capsule = await admitDelegationSubjects({
       ownerSessionId: SESSION_ID,
+      taskId: '',
       capsule: parseDelegationCapsule(reviewRequest({ subjectIds: [task.id] })),
       targetProfile: 'verifier',
       projectRootPath: null,
@@ -301,6 +304,7 @@ describe('delegation by subject', () => {
     const evidence = writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'shared-id'));
     const refusal = admitDelegationSubjects({
       ownerSessionId: SESSION_ID,
+      taskId: '',
       capsule: parseDelegationCapsule(reviewRequest({ subjectIds: ['shared-id'] })),
       targetProfile: 'verifier',
       projectRootPath: null,

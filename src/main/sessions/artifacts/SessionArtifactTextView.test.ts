@@ -280,9 +280,10 @@ describe('hash-bound artifact text views and searches', () => {
     const found = resolver.read('owner', plain.uri, { expectedHash: plain.hash, search: 'needle' });
     expect(found.search?.totalMatches).toBe(2);
     expect(found.textView).toBeUndefined();
-    expect(() =>
-      resolver.read('owner', plain.uri, { expectedHash: plain.hash, search: 'needle', maxBytes: 4 }),
-    ).toThrow('ARTIFACT_URI_INVALID');
+    // A page too small for a match still returns that match, with its context shortened.
+    const tight = resolver.read('owner', plain.uri, { expectedHash: plain.hash, search: 'needle', maxBytes: 4 });
+    expect(tight.search).toMatchObject({ totalMatches: 2, returnedMatches: 1 });
+    expect(tight.text).toContain('needle');
     const truncated = resolver.write(
       'owner',
       'session://tool-outputs/truncated.json',

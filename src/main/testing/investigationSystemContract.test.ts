@@ -128,7 +128,7 @@ describe('investigation system contract', () => {
       });
     }
     const tools = new Set<string>([...BUILTIN_AGENT_TOOL_IDS, ...[...profiles.values()].flatMap((p) => [...p.tools])]);
-    const kinds = new Set(INVESTIGATION_KIND_REGISTRY.map((entry) => entry.kind));
+    const kinds = new Set<string>(INVESTIGATION_KIND_REGISTRY.map((entry) => entry.kind));
     // A line may hand a step to another Agent by naming it; that Agent must have what the step needs.
     const namedHolder = (line: string, has: (profile: NonNullable<ReturnType<typeof profiles.get>>) => boolean) =>
       [...profiles.values()].some(

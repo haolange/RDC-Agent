@@ -197,7 +197,6 @@ const ERROR_REGISTRY = {
   FILE_AUDIT_HASH_MISMATCH: integrity(),
   FILE_AUDIT_SIZE_OR_TYPE_REJECTED: integrity(),
   FILE_AUDIT_UTF8_REQUIRED: integrity(),
-  FILE_READ_MODE_INVALID: integrity(),
   IMAGE_PREVIEW_EMPTY: integrity(),
   IMAGE_PREVIEW_INVALID: integrity(),
   IMAGE_PREVIEW_INVALID_ID: integrity(),

@@ -214,7 +214,6 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.FILE_AUDIT_HASH_MISMATCH': '文件与预期指纹不一致。',
   'errors.FILE_AUDIT_SIZE_OR_TYPE_REJECTED': '该文件过大或不是普通文件。',
   'errors.FILE_AUDIT_UTF8_REQUIRED': '比较文件需要可读的文本文件。',
-  'errors.FILE_READ_MODE_INVALID': '审计选项需要使用审计模式。',
   'errors.IMAGE_PREVIEW_EMPTY': '图片为空。',
   'errors.IMAGE_PREVIEW_INVALID': '该文件不是受支持的图片。',
   'errors.IMAGE_PREVIEW_INVALID_ID': '该图片预览引用无效。',

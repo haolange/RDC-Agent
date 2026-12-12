@@ -58,16 +58,16 @@ export function searchArtifactText(text: string, query: string, cursor: Cursor, 
   }
   const render = () => JSON.stringify({ query, totalMatches, afterCursor, matches, ...(next ? { next } : {}) });
   let body = render();
-  while (matches.length && Buffer.byteLength(body) > maxBytes) {
+  while (matches.length > 1 && Buffer.byteLength(body) > maxBytes) {
     const removed = matches.pop()!;
     next = { offset: removed.line, column: removed.column };
     body = render();
   }
-  if (Buffer.byteLength(body) > maxBytes || (afterCursor > 0 && matches.length === 0)) {
-    throw new SessionArtifactError(
-      'ARTIFACT_URI_INVALID',
-      'Output byte bound is too small for a search match; increase maxBytes.',
-    );
+  // A single match too long for the page keeps the match and as much following context as fits.
+  const only = matches[0];
+  while (only && Buffer.byteLength(body) > maxBytes && only.excerpt.length > query.length + 40) {
+    only.excerpt = only.excerpt.slice(0, Math.max(query.length + 40, Math.floor(only.excerpt.length / 2)));
+    body = render();
   }
   return {
     text: body,

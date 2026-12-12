@@ -231,14 +231,16 @@ describe('hash-bound read_file audit', () => {
     });
   });
 
-  it('rejects oversized files and directories and refuses implicit audit options', async () => {
+  it('rejects oversized files and directories and treats audit options as an audit read', async () => {
     const { root, context } = await fixture('', 'right');
     await truncate(path.join(root, 'a.bin'), 9 * 1024 * 1024);
     await expect(audit({ path: 'a.bin', mode: 'audit', expectedHash: hash('') }, context)).rejects.toThrow(
       /SIZE_OR_TYPE/,
     );
     await expect(audit({ path: '.', mode: 'audit', expectedHash: hash('') }, context)).rejects.toThrow(/SIZE_OR_TYPE/);
-    await expect(audit({ path: 'b.bin', expectedHash: hash('right') }, context)).rejects.toThrow(/MODE_INVALID/);
+    await expect(audit({ path: 'b.bin', expectedHash: hash('right') }, context)).resolves.toMatchObject({
+      details: { mode: 'audit' },
+    });
   });
 
   it('rejects a comparison symlink escaping the project', async () => {

@@ -236,7 +236,6 @@ export const enErrors = {
   'errors.FILE_AUDIT_HASH_MISMATCH': "A file doesn't match its expected fingerprint.",
   'errors.FILE_AUDIT_SIZE_OR_TYPE_REJECTED': "That file is too large or isn't a regular file.",
   'errors.FILE_AUDIT_UTF8_REQUIRED': 'Comparing files needs readable text files.',
-  'errors.FILE_READ_MODE_INVALID': 'Audit options need audit mode.',
   'errors.IMAGE_PREVIEW_EMPTY': 'The image is empty.',
   'errors.IMAGE_PREVIEW_INVALID': "That file isn't a supported image.",
   'errors.IMAGE_PREVIEW_INVALID_ID': "That image preview reference isn't valid.",
