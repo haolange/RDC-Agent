@@ -869,7 +869,8 @@ describe('RuntimeToolAssembly', () => {
       expect(await settle(anchor!.id)).not.toContain('Closing checklist');
       const remaining = await settle(measure!.id);
       expect(remaining).toContain('Closing checklist: 1 item(s) remain');
-      expect(remaining).toContain(`[delegation:${delegation.id}] TASK_COMPLETION_DENIED`);
+      expect(remaining).toContain(`[delegation:${delegation.id}] delegated execution`);
+      expect(remaining).not.toContain('TASK_COMPLETION_DENIED');
       await registry.settleExecution(delegation.id, {
         expectedGeneration: delegation.generation,
         status: 'completed',

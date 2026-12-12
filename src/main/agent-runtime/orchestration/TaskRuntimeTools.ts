@@ -7,6 +7,7 @@ import {
   getDelegatedTaskScope,
 } from '../tasks';
 import { requestSnapshotStore } from '../prompt/RequestSnapshotStore';
+import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { bindTaskRootBudget } from './TaskRootBudget';
 import { readLiveTaskBudget } from './TaskRuntimeBudgetView';
@@ -16,6 +17,8 @@ import type { ActiveTurnLookup } from './orchestratorTypes';
 import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
 
 const SETTLING_STATUSES: ReadonlySet<unknown> = new Set(['completed', 'partial', 'blocked']);
+/** A Task tool call slower than this is logged, apart from the closing checklist that may follow it. */
+const SLOW_TASK_TOOL_MS = 1_000;
 
 /**
  * When an update settles the last direct Task of an approved-execution turn, the closing checklist rides on that
@@ -101,7 +104,17 @@ export function createTaskRuntimeTools(input: {
       ...tool,
       execute: async (...args: Parameters<typeof execute>) => {
         await recovery;
+        const started = performance.now();
         const result = await execute(...args);
+        const updateMs = Math.round(performance.now() - started);
+        if (updateMs >= SLOW_TASK_TOOL_MS)
+          runtimeLogService.log({
+            scope: 'session',
+            namespace: 'agent',
+            title: 'Task tool timing',
+            summary: `${tool.name} took ${updateMs} ms before any closing checklist.`,
+            sessionId: resolvedSessionId,
+          });
         const turn = input.turnHandle ?? input.activeTurns.getActiveTurn(resolvedSessionId);
         if (!announcesClosing || !resolvedSessionId || !turn || !SETTLING_STATUSES.has(args[1].status)) return result;
         return withText(result, await closingChecklistAfterSettlement(resolvedSessionId, turn));

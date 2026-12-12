@@ -18,6 +18,7 @@ vi.mock('../tasks', async (importOriginal) => ({
 }));
 
 import { MissionCompletionError } from '../../investigation/missionCompletionContract';
+import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import {
   CompletionChecklistError,
   collectCompletionGaps,
@@ -35,6 +36,28 @@ const restoreGap: CompletionGap = {
 const completed: TurnCompletionDeclaration = { disposition: 'completed', evidenceRefs: [] };
 
 describe('turn completion checklist', () => {
+  it('logs the time of each check when a pass is slow', async () => {
+    const log = vi.spyOn(runtimeLogService, 'log').mockImplementation(() => ({}) as never);
+    const turn = new TurnHandle({ sessionKey: 'checklist', turnId: 'turn', generation: 1 });
+    turn.completionReadinessGaps = async () => {
+      vi.advanceTimersByTime(1_500);
+      return [];
+    };
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      await collectCompletionGaps({ sessionId: 'checklist', turnHandle: turn, declaration: completed, preview: true });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Closing checklist timing',
+        summary: expect.stringMatching(/^Preview took 1500 ms: .*readiness 1500 ms/u),
+      }),
+    );
+    log.mockRestore();
+  });
+
   it('lets a verified stop decision leave direct Tasks unfinished while live work and restoration are still checked', async () => {
     const turn = new TurnHandle({ sessionKey: 'checklist', turnId: 'turn', generation: 1 });
     turn.requiresApprovedGoalClosure = true;

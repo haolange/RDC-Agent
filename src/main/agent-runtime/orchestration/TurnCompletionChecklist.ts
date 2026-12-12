@@ -11,6 +11,7 @@ import {
   missingRequirementKeys,
   unresolvedEvidenceOutputs,
 } from '../tasks/taskDeliverables';
+import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import { declaredTaskSettlement, listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import { isUserRequestedPartialDelivery } from './userOverridePolicy';
@@ -57,6 +58,12 @@ function renderGap(gap: CompletionGap, index: number): string {
   return `${index + 1}. [${gap.id}] ${gap.code}: ${gap.reason}\n   Fix: ${gap.fix}`;
 }
 
+/** A preview item is work still to do, not a refusal, so it carries no error code. */
+function renderPreviewGap(gap: CompletionGap, index: number): string {
+  if (gap.pendingOn) return `${index + 1}. [${gap.id}] evaluated once [${gap.pendingOn}] is met.`;
+  return `${index + 1}. [${gap.id}] ${gap.reason}\n   Fix: ${gap.fix}`;
+}
+
 /** Every unmet item with its reason and fix, in one block. */
 export function renderCompletionChecklist(gaps: readonly CompletionGap[]): string {
   const unmet = gaps.filter((gap) => !gap.pendingOn).length;
@@ -76,10 +83,10 @@ export function renderCompletionPreview(gaps: readonly CompletionGap[]): string 
   const lines = work.length
     ? [
         `Closing checklist: ${work.length} item(s) remain before turn_complete(completed) can take effect.`,
-        ...work.map(renderGap),
+        ...work.map(renderPreviewGap),
       ]
     : ['Closing checklist: no work remains; turn_complete(completed) can be declared now.'];
-  if (declaration.length) lines.push('When declaring turn_complete:', ...declaration.map(renderGap));
+  if (declaration.length) lines.push('When declaring turn_complete:', ...declaration.map(renderPreviewGap));
   return lines.join('\n');
 }
 
@@ -252,6 +259,18 @@ async function delegatedOutputGaps(
   ];
 }
 
+/** A checklist pass slower than this is logged with the time of each check, to locate a slow closing. */
+const SLOW_CHECKLIST_MS = 1_000;
+
+async function timed<T>(steps: string[], name: string, run: () => Promise<T> | T): Promise<T> {
+  const started = performance.now();
+  try {
+    return await run();
+  } finally {
+    steps.push(`${name} ${Math.round(performance.now() - started)} ms`);
+  }
+}
+
 /**
  * Every unmet completion condition for this declaration. Checks that read state run whatever the others found, so
  * one refusal names everything; a check that cannot run yet is listed as waiting on the item it needs.
@@ -262,13 +281,31 @@ export async function collectCompletionGaps(input: ChecklistInput): Promise<Comp
   const completed = declaration.disposition === 'completed';
   const delegated = sessionId ? getDelegatedTaskScope(sessionId) : null;
   const userRequestedDelivery = closing && isUserRequestedPartialDelivery(declaration);
+  const started = performance.now();
+  const steps: string[] = [];
   // A partial or blocked declaration settles the turn's open Tasks itself when the turn ends.
-  const gaps = declaredTaskSettlement(declaration) ? [] : await directTaskGaps(input);
-  if (sessionId && !delegated && closing && completed) gaps.push(...(await requiredOutputGaps(sessionId, turnHandle)));
+  const gaps = declaredTaskSettlement(declaration)
+    ? []
+    : await timed(steps, 'direct_tasks', () => directTaskGaps(input));
+  if (sessionId && !delegated && closing && completed)
+    gaps.push(...(await timed(steps, 'required_outputs', () => requiredOutputGaps(sessionId, turnHandle))));
   gaps.push(...declarationShapeGaps(input));
-  if (sessionId && closing && (completed || userRequestedDelivery)) gaps.push(...(await delegationGaps(sessionId)));
-  if (sessionId) gaps.push(...(await delegatedOutputGaps(sessionId, declaration)));
-  if (turnHandle?.completionReadinessGaps)
-    gaps.push(...(await turnHandle.completionReadinessGaps(declaration, { preview: input.preview === true })));
+  if (sessionId && closing && (completed || userRequestedDelivery))
+    gaps.push(...(await timed(steps, 'delegations', () => delegationGaps(sessionId))));
+  if (sessionId)
+    gaps.push(...(await timed(steps, 'delegated_outputs', () => delegatedOutputGaps(sessionId, declaration))));
+  const readiness = turnHandle?.completionReadinessGaps;
+  if (readiness)
+    gaps.push(...(await timed(steps, 'readiness', () => readiness(declaration, { preview: input.preview === true }))));
+  const totalMs = Math.round(performance.now() - started);
+  if (totalMs >= SLOW_CHECKLIST_MS) {
+    runtimeLogService.log({
+      scope: 'session',
+      namespace: 'agent',
+      title: 'Closing checklist timing',
+      summary: `${input.preview ? 'Preview' : 'Declaration check'} took ${totalMs} ms: ${steps.join(', ')}.`,
+      sessionId,
+    });
+  }
   return gaps;
 }
