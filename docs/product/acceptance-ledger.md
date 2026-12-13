@@ -7,13 +7,12 @@
 - Windows Electron 与隔离 Browser QA 使用仓库 Ollama 协议桩。Analyzer 以 qa-coder:32b 规划，批准后 General 以 qa-stub:4b 开始回复，会话模型覆盖为 null。Debugger 同模型交接也已启动。
 - 另在 Optimizer 计划面板先选 qa-coder:32b 再重新跟随，保存结果依次为显式模型和 null，手调参数清空，General 使用 qa-stub:4b。人工介入为脚本模拟选模型和每份计划点击一次执行。每次交接各有一条携带执行引用的用户消息。
 
-## 2026-12-12：WhiteHair 全 GPT 复测（Task 归 General 之后）
+## 2026-12-13：WhiteHair 第四次复测首次完整收尾
 
-- 提交：`9c7496bdff0b70e1b530b0a78e4778a4913effb4`
-- 证据：`WhiteHair-Agent-Loop-Cloud.json`、`sessions/sess_414c8567e3d2/session-context.jsonl`
-- 真实 Android 与 WhiteHair.rdc；General terra medium、内部 Agent terra high、收尾复核 sol high。规划期无 Task，计划末尾合同含交付项与独立核验；交接无技能冲突；缺交付项时点名 `required_output:`；已完成 Task 重用提示生效。
-- 68 分钟内完成定位 EID 1248、同途径空替换、%2019 置零与删除 %493 RelaxedPrecision 的 A-B-A；之后 24 分钟反复改写结论与关闭质疑，Verifier 关闭质疑和 Investigator 修订父记录均被拒。
-- partial 申报被收尾复核以阴影未检验退回，用户 106 分钟时叫停，无最终答复。人工介入：回答区域、批准计划、叫停。
+- 提交：`7b7ee6144`
+- 证据：`WhiteHair-Agent-Loop-Cloud.json`
+- 真实 Android 与 WhiteHair.rdc，本机 Agent 模型配置，Auto-review。53 分 36 秒正常结案：浅色首写于 EID 1248，只去掉局部灯光解包的 RelaxedPrecision 后两处头发采样变暗、撤销后恢复，同途径无语义替换不变；独立复审接受，质疑关闭，回放恢复，收尾复核 accept。
+- 仍有程序侧摩擦：读 RDC-Tool 中间产物 6 张审批卡与 1 次拒绝，同批失败连带 3 个调用未执行，`artifact_read` 311 次，联网搜索 3 次均为无关结果；知识库里有该机制的案例卡。人工介入：批准计划、6 张读取审批。
 
 ## 2026-12-09：交接单 H 本机复验与 Android 准备
 
