@@ -204,7 +204,7 @@ describe('closing review materials', () => {
   it('carries the built-in method’s stop standard in the agreement, and refuses a method without one', async () => {
     const state = scenario(true);
     const { agreement } = await materialsFor(state);
-    expect(STOP_STANDARD.startsWith('## 够了')).toBe(true);
+    expect(STOP_STANDARD.startsWith('## 交付标准')).toBe(true);
     expect(STOP_STANDARD).not.toContain('\n## ');
     expect(agreement.content).toContain(JSON.stringify(STOP_STANDARD).slice(1, -1));
     expect(() => stopStandardSection('# Method\n## 调查主线\n1. Anchor.')).toThrow(

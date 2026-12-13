@@ -31,7 +31,7 @@ audience:
 ## 已经知道的          已确认的事实；目标对象定位到哪一步、依据是什么（用户确认、两条路径互相印证或仅候选）；可用的 capture 和设备；历史案例及其在这里的适用程度
 ## 打算怎么查          方向｜预期观察｜反证｜区分检查。按信息价值安排首批检查，注明依赖、委派和独立核验
 ## 可能需要你参与的地方  影响执行的歧义，或需要用户选择的目标、输入和取舍
-## 什么时候停，交付什么  完成条件（$renderdoc-execution「够了」）；额度或用户明确规定的限制；方向错了的信号与换法；能力上限与已知风险
+## 什么时候停，交付什么  完成条件（$renderdoc-execution「交付标准」）；额度或用户明确规定的限制；方向错了的信号与换法；能力上限与已知风险
 ## Execution references  结构化字段放不下、执行方又需要的引用：Knowledge 来源、工具结果、锚点记录、Checkpoint
 ```
 
@@ -40,7 +40,7 @@ audience:
 结构化字段：
 
 - 每个可验证交付写成 `requiredOutputs` 的一项：`key` 互不相同，`description` 用用户读得懂的话写交付什么，由调查记录支撑的用 `kind=evidence`。批准后这些交付连同独立核验一起冻结进计划合同，General 据此建 Task；计划本身不建 Task。
-- 「打算怎么查」写首批检查、依赖、每一步交给哪个 Agent（按 $investigation-roles）和哪些主张要独立核验。有竞争解释时，先排前置定位，再按信息价值排区分检查；某条解释达到 $renderdoc-execution「够了」后，其余解释转入下一步，计划不要求逐条查完。
+- 「打算怎么查」写首批检查、依赖、每一步交给哪个 Agent（按 $investigation-roles）和哪些主张要独立核验。有竞争解释时，先排前置定位，再按信息价值排区分检查；某条解释达到 $renderdoc-execution「交付标准」后，其余解释转入下一步，计划不要求逐条查完。
 - 需切 capture、重建或恢复入口时，按 `runtime_context.capturePlanning` 填 `captureScope`。用户要视觉报告时 `plan_artifact.deliverables` 填 `visual_report`。
 - 实验写明预测、对照与恢复；目标与变体由 General 选定。放宽用户限制须有用户的新指示。
 

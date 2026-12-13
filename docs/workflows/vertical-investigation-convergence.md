@@ -446,7 +446,7 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | H2 按停滞计数 | 待用户确认（同一项连续两次未解决才暂停；复核连续两次退回之间没有进展才暂停，有新证据即清零；复核新给出的续查或处置更正退回满 8 次兜底，程序拒绝、提问与沿用裁决不计） | 待执行（交接单 E） |
 | H3 收尾清单提前给 | 待用户确认（结算最后一个直接 Task 时，`task_update` 的结果附上收尾清单的只读预览，不计数） | 待执行（交接单 E） |
 | H4 删去 harness 已强制的限制句 | 待用户确认（逐句审计表随 PR 描述交付；方法文本长度改由各 Agent 的提示预算约束，见 D2） | 待执行（交接单 E） |
-| H5 「够了」 | 待用户确认（唯一定义在 `renderdoc-execution` Skill 的「够了」一节；方法文本与收尾复核引用同一段，计划不能覆盖） | 待执行（交接单 E） |
+| H5 「交付标准」 | 待用户确认（唯一定义在 `renderdoc-execution` Skill 的「交付标准」一节；方法文本与收尾复核引用同一段，计划不能覆盖） | 待执行（交接单 E） |
 | H6 分组定位不送审 | 待用户确认（方法文本写明；多变量实验写入后 `investigation_write` 返回同义提示） | 待执行（交接单 E） |
 | H7 委派按对象 | 待用户确认（按 `subjectIds` 委派，审查材料按同一张表自动附上；缺材料时入口拒绝并点名，不产生子执行） | 待执行（交接单 E） |
 | H8 交付物键带类型 | 待用户确认（`completionRequirements` 为带 `kind` 的键，evidence 键在 Task 结算时解引用校验；计划合同的 `requiredOutputs` 用同一套键与类型，见 D3；旧 Task 文件与带 Task 附录的旧计划按 `STORAGE_SCHEMA` 拒绝） | 待执行（交接单 E） |
@@ -481,7 +481,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | 项 | 云端 | 本机 |
 |---|---|---|
 | D1 审查修正 | 待用户确认（open Challenge 的 `impact` 至少写一栏：推翻什么或下一步怎么变；收尾材料在申报未引用调查记录时给出全部开放质疑，引用时给相关质疑并计数其余；复审关闭需收窄时由 General 写出收窄后的 Claim 再委派复审；单测含 Analyzer、Optimizer 形状） | 待执行 |
-| D2 提示预算与三个 Mission | 待用户确认（方法文本由 `scripts/fidelity/instruction-budgets.json` 的每 Agent 组装提示上限约束，取代逐文件字节不增；「够了」补结构结论与优化结论；终答第三项按 Mission 写下一步；`InstructionCost` 覆盖三个 Mission 的规划与执行及 Verifier、Reporter） | 待执行（Analyzer、Optimizer 待用户安排 capture） |
+| D2 提示预算与三个 Mission | 待用户确认（方法文本由 `scripts/fidelity/instruction-budgets.json` 的每 Agent 组装提示上限约束，取代逐文件字节不增；「交付标准」补结构结论与优化结论；终答第三项按 Mission 写下一步；`InstructionCost` 覆盖三个 Mission 的规划与执行及 Verifier、Reporter） | 待执行（Analyzer、Optimizer 待用户安排 capture） |
 | D3 计划合同承载义务 | 待用户确认（执行合同加 `requiredOutputs` 与主进程写入的 `independentReview`，二者写在计划末尾的合同里，计划门不另加说明；收尾按 `required_output:<key>` 点名未交出的项，交出它的 Task 已失效时写明是哪个；状态尾注与收尾材料按合同计算） | 实测待用户确认（12-12 WhiteHair：合同在计划末尾，缺交付项点名 `required_output:cause` 等；计划门截图未存） |
 | D4 Task 归 General | 待用户确认（Mission Profile 去掉 Task 工具，`plan_artifact` 删去 `requiredTaskIds` 与 `taskRevisions`，计划不再带 Task 附录；执行合同必须是计划最后一节，旧附录按 `STORAGE_SCHEMA` 拒绝；交接要求目标有 `task_create`、`task_update` 与 `subagent`；General 开工时按计划与合同建 Task） | 实测待用户确认（12-12 WhiteHair：批准前 Tasks 为空，开工 11 秒建首批 7 个 Task，交接无技能冲突） |
 
@@ -489,7 +489,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| E1 停止标准与收尾复核 | 待用户确认（「够了」按"剩余检查能否否定已写结论"取舍，未检验的其他解释转入下一步；收尾复核的义务只取用户原话与计划合同，partial 结论按等级写出、未决项列出即接受；General 自己写和改结论，Investigator 只在证据区分不开时委派；规划把用户对原因的说法列为待检解释。真实模型回放：收尾复核 sol high 对本轮申报 15/15 接受（旧规则 10/15），缺对照与未确立结论各 5/5 退回，Analyzer、Optimizer 各 5/5 接受；General terra medium 在实验后 5/5 自写结论或送核验、未派 Investigator，审查收窄后 5/5 自改结论，到「够了」5/5 申报；规划 5/5 不把漏光写成交付项） | 待执行 |
+| E1 停止标准与收尾复核 | 待用户确认（「交付标准」按"剩余检查能否否定已写结论"取舍，未检验的其他解释转入下一步；收尾复核的义务只取用户原话与计划合同，partial 结论按等级写出、未决项列出即接受；General 自己写和改结论，Investigator 只在证据区分不开时委派；规划把用户对原因的说法列为待检解释。真实模型回放：收尾复核 sol high 对本轮申报 15/15 接受（旧规则 10/15），缺对照与未确立结论各 5/5 退回，Analyzer、Optimizer 各 5/5 接受；General terra medium 在实验后 5/5 自写结论或送核验、未派 Investigator，审查收窄后 5/5 自改结论，到「交付标准」5/5 申报；规划 5/5 不把漏光写成交付项） | 待执行 |
 | E2 读数带阶段 | 待用户确认（`rdc_probe` 与 `shell` 输出都带 `invocation.startedAt/completedAt` 与 `replayState.activeReplacements`，由宿主签名回执计算） | 待执行 |
 | E3 审查材料整包 | 待用户确认（实验的阶段 WorldState、其上 Evidence 与原始读数、回执与图像、撤销核验整套授予且不占 64 上限，给不了以 `DELEGATION_MATERIALS_MISSING` 点名；漏授项以 `notGranted` 回到父回合；Verifier 把未授予的材料写进 unresolved 而非 Challenge，真实模型回放 9/10，真实矛盾仍 5/5 写 Challenge） | 待执行 |
 | E4 质疑结算与报错 | 待用户确认（委派 `challengeRefs` 点名的开放质疑可由子执行以同一 challengeId 写成 resolved 或 wont_fix，宿主沿用原陈述；子执行重用他人记录 ID 时提示改用新 ID 或交回修订；原始请求不可取时指向输出的 invocation） | 待执行 |

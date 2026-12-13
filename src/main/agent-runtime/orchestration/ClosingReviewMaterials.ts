@@ -152,12 +152,12 @@ export const closingReviewSources: ClosingReviewSources = {
   },
 };
 
-/** The method whose 「够了」 section defines when the investigator stops adding checks. */
+/** The method whose 「交付标准」 section defines when the investigator stops adding checks. */
 export const STOP_STANDARD_SKILL_ID = 'renderdoc-execution';
-const STOP_STANDARD_HEADING = '## 够了';
+const STOP_STANDARD_HEADING = '## 交付标准';
 
 /**
- * The 「够了」 section of the effective investigation method, heading included. The investigator and the closing review
+ * The 「交付标准」 section of the effective investigation method, heading included. The investigator and the closing review
  * read the same text; a method without it cannot be reviewed against it.
  */
 export function stopStandardSection(instructions: string): string {
