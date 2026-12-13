@@ -273,7 +273,16 @@ describe('AgentPermissionPolicyService external reads', () => {
   });
 
   it('publishes a project file as an output without approval, and treats a path outside the project as an external read', () => {
-    const tool = createOutputRegistrationTool({ sessionId: 's', runId: 'r', projectRootPath: workspaceRoot });
+    const production = createOutputRegistrationTool({ sessionId: 's', runId: 'r', projectRootPath: workspaceRoot });
+    const tool: AgentTool = {
+      name: production.name,
+      description: production.description,
+      parameters: production.parameters,
+      spec: production.spec,
+      permissionHint: production.permissionHint,
+      effects: production.effects,
+      execute: async () => ({ content: [{ type: 'text', text: 'ok' }] }),
+    };
     const publish = (target: string) =>
       service.evaluate({
         ...permissionInput(mockSettings.agentRuntime.permissions),
