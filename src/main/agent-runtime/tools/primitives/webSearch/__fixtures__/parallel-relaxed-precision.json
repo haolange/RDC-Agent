@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "content": [
+      {
+        "text": "{\n  \"search_id\": \"search_4fac746f2a585b08a1c65df1527ba1cc\",\n  \"results\": [\n    {\n      \"url\": \"https://chromium.googlesource.com/angle/angle/+/69fe346cc07075b3d3048533c10928989680a85e%5E%21\",\n      \"title\": \"Diff - 69fe346cc07075b3d3048533c10928989680a85e^! - angle/angle - Git at Google\",\n      \"publish_date\": null,\n      \"excerpts\": [\n        \"```\\nVulkan: Avoid RelaxedPrecision on integers on Adreno 702\\n\\nOn Adreno 702 with the Qualcomm proprietary Vulkan driver, a\\nRelaxedPrecision uint used as the value operand of OpAtomicOr is\\nsign-extended when bit 15 is set: 0x8159 is read back as 0xFFFF8159.\\n0x8159 is within the mediump uint range [0, 2^16-1], so the result must\\nbe 0x8159. A standalone Vulkan test without ANGLE, running the same\\nSPIR-V, reproduces it, and removing only the RelaxedPrecision decoration\\nfrom the value operand fixes it. This fails\\ndEQP-GLES31.functional.{compute.shared_var,ssbo}.atomic.or.mediump_uint.\\n\\nAdd the avoi\"\n      ]\n    },\n    {\n      \"url\": \"https://github.com/jhaizhou-ops/d2r-mobile/blob/main/docs/android-notes/2026-10-19-main-preflight-gpu.zh-CN.md\",\n      \"title\": \"jhaizhou-ops/d2r-mobile/docs/android-notes/2026-10-19-main-preflight-gpu.zh-CN.md\",\n      \"publish_date\": \"2026-10-19\",\n      \"excerpts\": [\n        \"# `main` 的预检、`main` 上的记忆路径 CPU 精简，以及营地的 GPU 时间花在哪里（2026-10-19）\\n\\nEnglish: [2026-10-19-main-preflight-gpu.md](2026-10-19-main-preflight-gpu.md)\\n\\n2026-10-19 下午（新西兰夏令时）在 Redmi K50 Ultra（Adreno 730、Vulkan 1.1、Android 15）上测，游戏加速开着。每次都冷启动、进营地，3D 比例固定 0.75（`DM_3D_SCALE_DYN=0`）。按今天用户定的降温规则：电池超过 42 °C 就停，降到 34 °C 或以下再测下一次。\\n\\n...\\n\\n## 着色器实验（`gfx-pass-profile`，每次同样的营地运行）\\n\\n通过 `files/dm/spv-override` 做诊断覆盖，每次都从 34 °C 或以下开始。表中为 12 个采样帧的中位数，单位 µs。\\n\\n| 次 | 改了什么 | 主通道 | 预通道 | 阴影图 | 帧合计 | 画面 |\\n|---|---|---|---|---|---|---|\\n| G0 | 不改 | 6,019 | 1,356 | 1,498 | 15,703 | 正常 |\\n| G1 | 不改（覆盖没加载上） | 5,997 | 1,352 | 1,494 |\"\n      ]\n    }\n  ],\n  \"warnings\": null,\n  \"metadata\": null,\n  \"session_id\": \"d5ec361dfc6843b1a31770c72348d7fe\"\n}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}

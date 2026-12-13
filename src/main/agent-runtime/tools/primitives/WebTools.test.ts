@@ -1,8 +1,11 @@
-﻿import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
-const { lookupMock, requestPinnedMock } = vi.hoisted(() => ({
+const { lookupMock, requestPinnedMock, settingsSnapshotMock, getSecretMock } = vi.hoisted(() => ({
   lookupMock: vi.fn(),
   requestPinnedMock: vi.fn(),
+  settingsSnapshotMock: vi.fn(),
+  getSecretMock: vi.fn(),
 }));
 
 vi.mock('dns/promises', () => ({
@@ -10,14 +13,15 @@ vi.mock('dns/promises', () => ({
 }));
 
 vi.mock('../../../runtime/net/pinnedTransport', () => ({ requestPinned: requestPinnedMock }));
+vi.mock('../../../settings/settings-core/SettingsService', () => ({
+  settingsService: { snapshot: settingsSnapshotMock },
+}));
+vi.mock('../../../settings/settings-core/SecretStorageService', () => ({
+  secretStorageService: { getSecret: getSecretMock },
+}));
 
-import {
-  webFetchTool,
-  webSearchTool,
-  parseBingResults,
-  parseDuckDuckGoResults,
-  extractPublishedDate,
-} from './WebTools';
+import { webFetchTool, webSearchTool } from './WebTools';
+import { clearSearchPassOver } from './webSearch/searchChain';
 
 function responseWithUrl(body: string, url: string, init?: ResponseInit): Response {
   const response = new Response(body, init);
@@ -96,102 +100,95 @@ describe('WebTools', () => {
     );
   });
 
-  it('parses DuckDuckGo HTML results', () => {
-    const results = parseDuckDuckGoResults(`
-      <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Frenderdoc.org%2F&amp;rut=abc">RenderDoc</a>
-      <a class="result__snippet">Jun 30, 2026 - A stand-alone graphics debugger.</a>
-    `);
+  describe('web_search', () => {
+    const exaSse = readFileSync(new URL('./webSearch/__fixtures__/exa-relaxed-precision.sse', import.meta.url), 'utf8');
+    const textOf = (result: Awaited<ReturnType<typeof webSearchTool.execute>>) =>
+      result.content[0].type === 'text' ? result.content[0].text : '';
 
-    expect(results).toEqual([
-      {
-        title: 'RenderDoc',
-        url: 'https://renderdoc.org/',
-        snippet: 'Jun 30, 2026 - A stand-alone graphics debugger.',
-        source: 'renderdoc.org',
-        publishedAt: '2026-06-30',
-      },
-    ]);
-  });
-
-  it('parses Bing HTML results', () => {
-    const results = parseBingResults(`
-      <li class="b_algo"><h2><a href="https://renderdoc.org/">RenderDoc</a></h2><span class="news_dt">Jun 30, 2026</span><div><p>Graphics debugger.</p></div></li>
-    `);
-
-    expect(results).toEqual([
-      {
-        title: 'RenderDoc',
-        url: 'https://renderdoc.org/',
-        snippet: 'Graphics debugger.',
-        source: 'renderdoc.org',
-        publishedAt: '2026-06-30',
-      },
-    ]);
-  });
-
-  it('does not invent dates when result text has no date', () => {
-    const [result] = parseDuckDuckGoResults(`
-      <a rel="nofollow" class="result__a" href="https://example.com/news">Example News</a>
-      <a class="result__snippet">A source without a visible publication date.</a>
-    `);
-
-    expect(result).toMatchObject({
-      title: 'Example News',
-      url: 'https://example.com/news',
-      source: 'example.com',
-      snippet: 'A source without a visible publication date.',
+    beforeEach(() => {
+      settingsSnapshotMock.mockReturnValue({ user: { tooling: {} } });
+      getSecretMock.mockReturnValue('');
+      for (const id of ['exa', 'parallel', 'web-page']) clearSearchPassOver(id);
     });
-    expect(result).not.toHaveProperty('publishedAt');
-    expect(extractPublishedDate('Published recently')).toBeUndefined();
-  });
 
-  it('searches with the zero-config provider and returns result details', async () => {
-    requestPinnedMock.mockResolvedValue(
-      responseWithUrl(
-        `
-      <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Frenderdoc.org%2F&amp;rut=abc">RenderDoc</a>
-      <a class="result__snippet">Jun 30, 2026 - A stand-alone graphics debugger.</a>
-    `,
-        'https://html.duckduckgo.com/html/?q=RenderDoc',
-        { status: 200, statusText: 'OK' },
-      ),
-    );
-
-    const result = await webSearchTool.execute('search-1', { query: 'RenderDoc' });
-    const text = result.content[0].type === 'text' ? result.content[0].text : '';
-
-    expect(text).toContain('Provider: DuckDuckGo HTML');
-    expect(text).toContain('https://renderdoc.org/');
-    expect(text).toContain('Source: renderdoc.org | Date: 2026-06-30');
-    expect(result.details).toMatchObject({
-      kind: 'search',
-      query: 'RenderDoc',
-      provider: 'DuckDuckGo HTML',
-      resultCount: 1,
-      results: [
-        { title: 'RenderDoc', url: 'https://renderdoc.org/', source: 'renderdoc.org', publishedAt: '2026-06-30' },
-      ],
-    });
-  });
-
-  it('falls back to Bing when the first provider has no parseable results', async () => {
-    requestPinnedMock
-      .mockResolvedValueOnce(
-        responseWithUrl('<html>No results</html>', 'https://html.duckduckgo.com/html/?q=RenderDoc', {
-          status: 200,
-          statusText: 'OK',
-        }),
-      )
-      .mockResolvedValueOnce(
-        responseWithUrl(
-          '<li class="b_algo"><h2><a href="https://renderdoc.org/">RenderDoc</a></h2><p>Graphics debugger.</p></li>',
-          'https://www.bing.com/search?q=RenderDoc',
-          { status: 200, statusText: 'OK' },
-        ),
+    it('answers from the first default service and sends an MCP tools/call', async () => {
+      requestPinnedMock.mockResolvedValueOnce(
+        new Response(exaSse, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
       );
 
-    const result = await webSearchTool.execute('search-2', { query: 'RenderDoc' });
+      const result = await webSearchTool.execute('search-1', {
+        query: 'Adreno Vulkan RelaxedPrecision unpack UNorm4x8 OR half4 bug',
+      });
 
-    expect(result.details).toMatchObject({ provider: 'Bing Web', resultCount: 1 });
+      expect(textOf(result)).toContain('Service: Exa');
+      expect(textOf(result)).toContain('https://github.com/Unity-Technologies/HLSLcc/issues/57');
+      expect(result.details).toMatchObject({
+        provider: 'Exa',
+        attempts: [{ label: 'Exa', outcome: 'answered' }],
+      });
+      expect(requestPinnedMock).toHaveBeenCalledTimes(1);
+      const init = requestPinnedMock.mock.calls[0][1] as { method: string; body: string };
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(init.body)).toMatchObject({ method: 'tools/call', params: { name: 'web_search_exa' } });
+    });
+
+    it('returns a successful empty search when every service answers with unrelated results', async () => {
+      requestPinnedMock.mockImplementation((url: URL) => {
+        if (url.hostname === 'search.parallel.ai') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                result: {
+                  content: [
+                    {
+                      type: 'text',
+                      text: JSON.stringify({
+                        results: [{ url: 'https://dealer.example/cars', title: 'Used cars', excerpts: ['Sedans'] }],
+                      }),
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          );
+        }
+        if (url.hostname === 'mcp.exa.ai') {
+          const text = 'Title: Used cars\nURL: https://dealer.example/cars\nPublished: N/A\nHighlights:\nSedans';
+          return Promise.resolve(
+            new Response(
+              `event: message\ndata: ${JSON.stringify({ result: { content: [{ type: 'text', text }] } })}\n`,
+              {
+                status: 200,
+                headers: { 'content-type': 'text/event-stream' },
+              },
+            ),
+          );
+        }
+        return Promise.resolve(
+          new Response('<li class="b_algo"><h2><a href="https://dealer.example/">Cars</a></h2><p>Sedans</p></li>', {
+            status: 200,
+          }),
+        );
+      });
+
+      const result = await webSearchTool.execute('search-2', { query: 'GetMobileLocalLightData' });
+
+      expect(textOf(result)).toContain('No relevant results');
+      expect(result.details).toMatchObject({ resultCount: 0 });
+    });
+
+    it('fails with every service reason when no service could search', async () => {
+      requestPinnedMock.mockRejectedValue(
+        Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }),
+      );
+
+      const error = await webSearchTool.execute('search-3', { query: 'RenderDoc' }).catch((reason: unknown) => reason);
+
+      expect(String(error)).toMatch(/PUBLIC_REQUEST_FAILED/);
+      expect(String(error)).toMatch(/Exa: unavailable/);
+      expect(String(error)).toMatch(/Parallel: unavailable/);
+      expect(String(error)).toMatch(/Web page search: unavailable/);
+    });
   });
 });

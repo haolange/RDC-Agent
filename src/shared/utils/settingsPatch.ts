@@ -56,11 +56,15 @@ export const mergeLayoutPatch = (current: LayoutPreferences, value: OpOf<'layout
   window: mergeIn(current.window, value.window),
 });
 
-export const mergeToolingPatch = (current: ToolingSettings, value: OpOf<'tooling'>['value']): ToolingSettings => ({
-  rdcCli: mergeIn(current.rdcCli, value.rdcCli),
-  codeInterpreter: mergeIn(current.codeInterpreter, value.codeInterpreter),
-  shell: mergeIn(current.shell, value.shell),
-});
+export const mergeToolingPatch = (current: ToolingSettings, value: OpOf<'tooling'>['value']): ToolingSettings => {
+  const webSearch = value.webSearch ?? current.webSearch;
+  return {
+    rdcCli: mergeIn(current.rdcCli, value.rdcCli),
+    codeInterpreter: mergeIn(current.codeInterpreter, value.codeInterpreter),
+    shell: mergeIn(current.shell, value.shell),
+    ...(webSearch ? { webSearch } : {}),
+  };
+};
 
 export const mergeAgentRuntimePatch = (
   current: AgentRuntimeSettings,

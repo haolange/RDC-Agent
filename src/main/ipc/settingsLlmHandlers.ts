@@ -23,6 +23,7 @@ import { applyWindowBackgrounds } from '../window/appearanceChrome';
 import { formatShellInterpreterLabel, shellResolver } from '../runtime/ShellResolver';
 import { modelsOverrideService } from '../settings/settings-core/ModelsOverrideService';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
+import { dropRemovedWebSearchKeys } from './webSearchSettingsHandlers';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
 import {
   SettingsGetEffectiveCatalogArgsSchema,
@@ -398,7 +399,11 @@ function preferenceChannels(
         maxBytes: 1024 * 1024,
       }) as [SettingsPatchOp[]];
       const previousLanguage = settingsService.snapshot().user.appearance.language;
+      const editsWebSearch = ops.some((op) => op.op === 'tooling' && op.value.webSearch !== undefined);
+      const previousWebSearch = editsWebSearch ? settingsService.snapshot().user.tooling.webSearch : undefined;
       const result = settingsService.update(ops);
+      if (editsWebSearch)
+        dropRemovedWebSearchKeys(previousWebSearch, settingsService.snapshot().user.tooling.webSearch);
       const { appearance, agentModels } = result.changed;
       if (
         appearance &&

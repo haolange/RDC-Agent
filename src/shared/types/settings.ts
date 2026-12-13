@@ -1,3 +1,4 @@
+import type { WebSearchServiceKind } from '../web-search/searchServiceCatalog';
 import type { AgentRole } from './agent';
 import type { AgentManifestSettings } from './agentManifest';
 import type { ReasoningSelection } from './modelCapability';
@@ -320,10 +321,27 @@ export type ResolvedShellSnapshot =
       error: string;
     };
 
+/** One row of the user's web search list; its key, if any, lives in secret storage under the row id. */
+export interface WebSearchServiceEntry {
+  /** Stable row id: names the stored key, so it never changes after the row is added. */
+  id: string;
+  kind: WebSearchServiceKind;
+  /** The user's name for the row, e.g. "Tavily · work"; one service may have several rows. */
+  label: string;
+  enabled: boolean;
+}
+
+export interface WebSearchSettings {
+  /** Tried in order; a row that is rate limited, failing or without relevant results passes to the next. */
+  services: WebSearchServiceEntry[];
+}
+
 export interface ToolingSettings {
   rdcCli: RdcCliInvokerSettings;
   codeInterpreter: CodeInterpreterSettings;
   shell: AgentShellSettings;
+  /** Absent until the user edits the list: the services that need no key, in their catalog order. */
+  webSearch?: WebSearchSettings;
 }
 
 export type AgentPermissionMode = 'default' | 'auto-review' | 'full-access' | 'custom';
@@ -656,6 +674,8 @@ export type SettingsPatchOp =
         rdcCli: Partial<RdcCliInvokerSettings>;
         codeInterpreter: Partial<CodeInterpreterSettings>;
         shell: Partial<AgentShellSettings>;
+        /** Replaces the whole list: order, names and switches. */
+        webSearch: WebSearchSettings;
       }>;
     }
   | {

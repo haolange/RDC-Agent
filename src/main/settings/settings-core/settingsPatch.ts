@@ -72,6 +72,7 @@ export function planSettingsPatch(current: SettingsFile, ops: readonly SettingsP
             rdcCli: sanitizeRdcCliInvokerSettings(merged.rdcCli, next.tooling.rdcCli, op.value.rdcCli !== undefined),
             codeInterpreter: sanitizeCodeInterpreterSettings(merged.codeInterpreter, next.tooling.codeInterpreter),
             shell: sanitizeAgentShellSettings(merged.shell, next.tooling.shell),
+            ...(merged.webSearch ? { webSearch: merged.webSearch } : {}),
           },
         };
         break;

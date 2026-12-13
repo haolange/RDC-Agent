@@ -1,0 +1,46 @@
+{
+  "services": [
+    {
+      "kind": "exa",
+      "label": "Exa",
+      "protocol": "exa-mcp",
+      "endpoint": "https://mcp.exa.ai/mcp",
+      "key": "optional",
+      "authHeader": "x-api-key"
+    },
+    {
+      "kind": "parallel",
+      "label": "Parallel",
+      "protocol": "parallel-mcp",
+      "endpoint": "https://search.parallel.ai/mcp",
+      "key": "none"
+    },
+    {
+      "kind": "tavily",
+      "label": "Tavily",
+      "protocol": "tavily",
+      "endpoint": "https://api.tavily.com/search",
+      "key": "required",
+      "authHeader": "authorization",
+      "authScheme": "Bearer",
+      "quotaStatuses": [432, 433]
+    },
+    {
+      "kind": "brave",
+      "label": "Brave Search",
+      "protocol": "brave",
+      "endpoint": "https://api.search.brave.com/res/v1/web/search",
+      "key": "required",
+      "authHeader": "x-subscription-token",
+      "quotaStatuses": [402]
+    },
+    {
+      "kind": "web-page",
+      "label": "Web page search",
+      "protocol": "web-page",
+      "endpoints": ["https://html.duckduckgo.com/html/", "https://www.bing.com/search"],
+      "key": "none"
+    }
+  ],
+  "defaults": ["exa", "parallel", "web-page"]
+}

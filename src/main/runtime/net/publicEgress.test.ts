@@ -46,4 +46,23 @@ describe('fetchPublic', () => {
     await expect(failure).rejects.toBeInstanceOf(PublicRequestFailedError);
     await expect(failure).rejects.toThrow(/ECONNRESET/);
   });
+
+  it('sends a request with a body or key once, to that https URL only', async () => {
+    const request = { method: 'POST' as const, headers: { 'x-api-key': 'secret' }, body: '{"q":1}' };
+    transport.requestPinned.mockReset().mockResolvedValueOnce(new Response('{}'));
+    await fetchPublic('https://api.example.com/search', { ...options, request });
+    expect(transport.requestPinned.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: '{"q":1}',
+      headers: { 'x-api-key': 'secret', Accept: '*/*' },
+    });
+    transport.requestPinned.mockReset().mockResolvedValueOnce(redirect('https://other.example.com/'));
+    await expect(fetchPublic('https://api.example.com/search', { ...options, request })).rejects.toThrow(
+      /Redirect 302 refused/,
+    );
+    expect(transport.requestPinned).toHaveBeenCalledTimes(1);
+    await expect(fetchPublic('http://api.example.com/search', { ...options, request })).rejects.toThrow(
+      /Blocked non-HTTPS/,
+    );
+  });
 });

@@ -77,5 +77,8 @@ export function createSettingsApi(transport: RendererApiTransport): SettingsApi 
     setModelsOverride: (overrides) => transport.invoke('settings:setModelsOverride', overrides),
     getResolvedShell: (executable) => transport.invoke('settings:getResolvedShell', executable),
     patch: (ops) => transport.invoke('settings:patch', ops),
+    webSearchKeys: () => transport.invoke('settings:webSearchKeys'),
+    setWebSearchKey: (entryId, key) => transport.invoke('settings:setWebSearchKey', entryId, key),
+    checkWebSearchService: (entryId) => transport.invoke('settings:checkWebSearchService', entryId),
   };
 }
