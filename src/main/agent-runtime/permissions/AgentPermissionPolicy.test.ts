@@ -22,6 +22,7 @@ import { moveFileTool as productionMoveFile } from '../tools/file/MoveFileTool';
 import { shellTool as productionShell } from '../tools/primitives/ShellTool';
 import { RDC_PROBE_TOOL_SPEC } from '../orchestration/RdcProbeTool';
 import { appPathService } from '../../runtime/AppPathService';
+import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
 import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
 import { AgentPermissionPolicyService, registerRdcShellBaseline } from './AgentPermissionPolicy';
 import { routeAdmissionRequest } from './PermissionAdmission';
@@ -269,6 +270,22 @@ describe('AgentPermissionPolicyService external reads', () => {
 
     expect(decision.action).toBe('allow');
     expect(decision.temporaryPathRoots).toEqual(['*']);
+  });
+
+  it('publishes a project file as an output without approval, and treats a path outside the project as an external read', () => {
+    const tool = createOutputRegistrationTool({ sessionId: 's', runId: 'r', projectRootPath: workspaceRoot });
+    const publish = (target: string) =>
+      service.evaluate({
+        ...permissionInput(mockSettings.agentRuntime.permissions),
+        tool,
+        toolCall: { id: 'tc-output', name: 'output_register', arguments: { path: target, kind: 'screenshot' } },
+        projectRootPath: workspaceRoot,
+      });
+    for (const mode of ['default', 'auto-review'] as const) {
+      mockSettings.agentRuntime.permissions.mode = mode;
+      expect(publish(path.join(workspaceRoot, 'out', 'before.png'))).toMatchObject({ action: 'allow' });
+      expect(publish(path.join(externalRoot, 'before.png')).action).not.toBe('allow');
+    }
   });
 
   it('requests approval for default-mode external reads', () => {

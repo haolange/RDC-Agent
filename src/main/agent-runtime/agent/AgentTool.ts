@@ -191,6 +191,11 @@ export interface AgentTool<TParams extends object = Record<string, unknown>, TDe
   ): Promise<AgentToolResult<TDetails>>;
 }
 
+/**
+ * Whether a call may need consent, from what the tool declares it does. The access class decides which agents may hold a
+ * tool; it adds consent only for a tool that does not declare it writes session state alone: publishing an output is
+ * kept from read-only agents, yet only copies a project file into the run.
+ */
 export function toolMayRequireApproval(tool: Pick<AgentTool, 'name' | 'spec' | 'permissionHint' | 'effects'>): boolean {
   const access = toolAccessOf(tool.name);
   return Boolean(
@@ -201,7 +206,7 @@ export function toolMayRequireApproval(tool: Pick<AgentTool, 'name' | 'spec' | '
     tool.effects?.writes?.length ||
     tool.permissionHint === 'mutation' ||
     tool.permissionHint === 'destructive' ||
-    access === 'mutate' ||
+    (access === 'mutate' && tool.permissionHint !== 'session_mutation') ||
     access === 'execute',
   );
 }
