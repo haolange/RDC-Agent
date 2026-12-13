@@ -56,3 +56,10 @@
   justify-content: center;
   color: var(--token-text-secondary);
 }
+
+/* Footer chips built on ui/Pill rest as ghosts like the rest of the footer: the shared pill outline and fill only
+ * come back with interaction or a state (open, selected, running), whose own rules keep their tones. */
+.composer-footer-bar .ui-pill:not(:hover):not(:focus-visible):not(.is-open):not(.is-selected):not(.is-running) {
+  border-color: transparent;
+  background: transparent;
+}
