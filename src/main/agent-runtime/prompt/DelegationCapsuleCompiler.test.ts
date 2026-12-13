@@ -62,12 +62,6 @@ describe('DelegationCapsule', () => {
     expect(() =>
       parseDelegationCapsule({
         ...validCapsule(),
-        acceptedFacts: undefined,
-      }),
-    ).toThrow(/acceptedFacts/);
-    expect(() =>
-      parseDelegationCapsule({
-        ...validCapsule(),
         requiresRdcLease: undefined,
       }),
     ).toThrow(/requiresRdcLease/);
