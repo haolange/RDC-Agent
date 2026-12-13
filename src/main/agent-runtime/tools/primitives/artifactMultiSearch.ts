@@ -4,6 +4,7 @@ import {
   recordDelegatedContentRead,
   resolveDelegatedArtifactRead,
 } from '../../../sessions/artifacts/DelegatedArtifactAccess';
+import { describeMultilineFields } from '../../../sessions/artifacts/SessionArtifactJsonInspection';
 import { sessionArtifactResolver } from '../../../sessions/artifacts/SessionArtifactResolver';
 import {
   ARTIFACT_SEARCH_MAX_CONTEXT_LINES,
@@ -122,6 +123,7 @@ export function multiArtifactSearch(
     notes: [
       ...(read.textView ? [`textView=${read.textView.pointer} utf8-sha256=${read.textView.sha256}`] : []),
       ...(read.textView?.resolvedPointer ? [`Resolved pointer: ${read.textView.resolvedPointer}`] : []),
+      ...describeMultilineFields(read.multilineFields ?? []),
     ],
     groups,
   }));

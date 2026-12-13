@@ -137,8 +137,6 @@ function expandEmbeddedJson(value: unknown): unknown {
   return expand(value);
 }
 
-const render = (value: unknown): string => JSON.stringify(expandEmbeddedJson(value), null, 2);
-
 function describeNode(node: unknown): string {
   if (Array.isArray(node)) return `an array of length ${node.length}`;
   if (node && typeof node === 'object') {
@@ -271,7 +269,63 @@ function soleTextBlock(value: unknown): string | undefined {
  * tool result a pointer starts inside its text block, and from the result's own fields only when it is not found
  * there. The artifact's own hash stays its identity; the view carries the hash of the text shown.
  */
-export function readArtifactJsonView(bytes: Buffer, pointer?: string): { text: string; view: ArtifactJsonTextView } {
+/** A multi-line string of a JSON view holding searched literals; the view shows it as one escaped line. */
+export interface ArtifactMultilineField {
+  pointer: string;
+  queries: string[];
+}
+
+const MAX_MULTILINE_FIELDS = 5;
+const pointerToken = (key: string): string => key.replace(/~/g, '~0').replace(/\//g, '~1');
+
+/**
+ * The multi-line strings of a rendered JSON view that hold any of the literals, each with its full pointer. A match
+ * inside one sits on a single escaped line of the view; reading the string by its pointer shows its own lines.
+ */
+function multilineFieldsHolding(shown: unknown, base: string, literals: readonly string[]): ArtifactMultilineField[] {
+  const fields: ArtifactMultilineField[] = [];
+  const visit = (node: unknown, pointer: string): void => {
+    if (fields.length >= MAX_MULTILINE_FIELDS) return;
+    if (typeof node === 'string') {
+      const queries = node.includes('\n') ? literals.filter((literal) => node.includes(literal)) : [];
+      if (queries.length) fields.push({ pointer, queries });
+    } else if (Array.isArray(node)) {
+      node.forEach((child, index) => visit(child, `${pointer}/${index}`));
+    } else if (node && typeof node === 'object') {
+      for (const [key, child] of Object.entries(node)) visit(child, `${pointer}/${pointerToken(key)}`);
+    }
+  };
+  visit(shown, base);
+  return fields;
+}
+
+/** The multi-line fields a search over a JSON view hit, ready to spread into the read result. */
+export function searchedMultilineFields(
+  view: { view: ArtifactJsonTextView; shown?: unknown } | undefined,
+  search: string | readonly string[],
+): { multilineFields?: ArtifactMultilineField[] } {
+  if (view?.shown === undefined) return {};
+  const literals = typeof search === 'string' ? [search] : search;
+  const fields = multilineFieldsHolding(view.shown, view.view.resolvedPointer ?? view.view.pointer, literals);
+  return fields.length ? { multilineFields: fields } : {};
+}
+
+/** One line per field: which literals it holds and the textPointer that reads it as lines. */
+export function describeMultilineFields(fields: readonly ArtifactMultilineField[]): string[] {
+  return fields.map(
+    ({ pointer, queries }) =>
+      `${queries.map((query) => JSON.stringify(query)).join(', ')} ${queries.length === 1 ? 'occurs' : 'occur'} inside the multi-line string at ${pointer}, shown here as one escaped line: search with textPointer ${JSON.stringify(pointer)} to get its own lines and contextLines.`,
+  );
+}
+
+/**
+ * The text a reader sees and its provenance. `shown` is the JSON value the text renders, absent when the view is a
+ * plain string.
+ */
+export function readArtifactJsonView(
+  bytes: Buffer,
+  pointer?: string,
+): { text: string; view: ArtifactJsonTextView; shown?: unknown } {
   const decoded = decodeArtifactJson(bytes, []);
   const textBlock = soleTextBlock(decoded.value);
   const inside = textBlock && pointer !== undefined && !pointer.startsWith(textBlock) ? `${textBlock}${pointer}` : null;
@@ -299,7 +353,8 @@ export function readArtifactJsonView(bytes: Buffer, pointer?: string): { text: s
   if (!found) throw firstError;
   const { value, start, layers, resolvedPointer } = found;
   const embedded = typeof value === 'string' ? embeddedJson(value) : undefined;
-  const text = typeof value === 'string' && embedded === undefined ? value : render(embedded ?? value);
+  const shown = typeof value === 'string' && embedded === undefined ? undefined : expandEmbeddedJson(embedded ?? value);
+  const text = shown === undefined ? String(value) : JSON.stringify(shown, null, 2);
   const selected = Buffer.from(text, 'utf8');
   if (selected.toString('utf8') !== text)
     throw new SessionArtifactError('ARTIFACT_JSON_INVALID', 'Selected text contains invalid Unicode.');
@@ -314,5 +369,6 @@ export function readArtifactJsonView(bytes: Buffer, pointer?: string): { text: s
       layers: [...layers, layer],
       ...(decoded.sourceResultTruncated === undefined ? {} : { sourceResultTruncated: decoded.sourceResultTruncated }),
     },
+    ...(shown === undefined ? {} : { shown }),
   };
 }

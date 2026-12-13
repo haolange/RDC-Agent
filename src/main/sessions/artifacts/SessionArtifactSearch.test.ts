@@ -92,3 +92,36 @@ describe('multi-literal, multi-file artifact search', () => {
     expect(second.next).toBeUndefined();
   });
 });
+
+describe('search inside a multi-line string of a JSON view', () => {
+  it('names the field holding the match, and reading it by that pointer gives real lines and context', () => {
+    const resolver = fixture();
+    const uri = 'session://tool-outputs/disassembly.json';
+    const disassembly = ['%850 = OpLabel', '%851 = OpVariable %798 Function', 'OpStore %851 %1866', 'OpReturn'].join(
+      '\n',
+    );
+    const envelope = {
+      content: [{ type: 'text', text: JSON.stringify({ result: { data: { stage: 'ps', disassembly } } }) }],
+    };
+    resolver.write('owner', uri, JSON.stringify(envelope));
+
+    const flat = resolver.read('owner', uri, { decodeJson: true, search: 'OpStore %851' });
+    expect(flat.multilineFields).toEqual([
+      { pointer: '/content/0/text/result/data/disassembly', queries: ['OpStore %851'] },
+    ]);
+    const grouped = resolver.read('owner', uri, { decodeJson: true, search: ['OpStore %851', 'OpReturn', 'absent'] });
+    expect(grouped.multilineFields).toEqual([
+      { pointer: '/content/0/text/result/data/disassembly', queries: ['OpStore %851', 'OpReturn'] },
+    ]);
+
+    const lines = resolver.read('owner', uri, {
+      decodeJson: true,
+      textPointer: '/content/0/text/result/data/disassembly',
+      search: ['OpStore %851'],
+      contextLines: 1,
+    });
+    const [match] = lines.searchGroups?.[0]?.matches ?? [];
+    expect(match).toMatchObject({ line: 3, before: ['%851 = OpVariable %798 Function'], after: ['OpReturn'] });
+    expect(lines.multilineFields).toBeUndefined();
+  });
+});

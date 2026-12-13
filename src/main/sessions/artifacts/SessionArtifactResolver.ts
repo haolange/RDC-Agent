@@ -24,7 +24,12 @@ import {
   SESSION_ARTIFACT_MAX_TOOL_OUTPUT_FILES,
   SESSION_ARTIFACT_ROOT_DIR,
 } from './sessionArtifactContract';
-import { readArtifactJsonView, type ArtifactJsonTextView } from './SessionArtifactJsonInspection';
+import {
+  readArtifactJsonView,
+  searchedMultilineFields,
+  type ArtifactJsonTextView,
+  type ArtifactMultilineField,
+} from './SessionArtifactJsonInspection';
 import { selectArtifactSearch, type ArtifactSearchGroup, type ArtifactTextSearch } from './SessionArtifactTextSearch';
 import {
   getSessionArtifactQuotaSnapshot,
@@ -98,6 +103,8 @@ export interface SessionArtifactReadResult {
   search?: ArtifactTextSearch;
   /** Set instead of `search` when several literals were searched: the matches of each. */
   searchGroups?: ArtifactSearchGroup[];
+  /** Multi-line strings of a JSON view that hold a searched literal, which the view shows as one escaped line. */
+  multilineFields?: ArtifactMultilineField[];
   /** Opt-in native vision payload; absent from ordinary IPC reads. */
   imageData?: string;
   uri: string;
@@ -509,6 +516,7 @@ export class SessionArtifactResolver {
         bytes: byteLength,
         ...found,
         ...(view ? { textView: view.view } : {}),
+        ...searchedMultilineFields(view, options.search),
         truncated: found.next !== undefined,
         offset,
         limit,

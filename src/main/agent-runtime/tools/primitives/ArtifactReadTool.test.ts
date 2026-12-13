@@ -295,6 +295,7 @@ describe('ArtifactReadTool', () => {
         totalMatches: index % 2,
         matches: index % 2 ? [{ line: 1, column: 0, excerpt: query, excerptColumn: 0 }] : [],
       })),
+      multilineFields: [{ pointer: '/content/0/text/result/data/disassembly', queries: [literals[1]] }],
     }));
     const release = grantDelegatedArtifactAccess('child-dozen', 'parent-dozen', [uri], [], {
       read: () => ({ hash }) as never,
@@ -308,6 +309,11 @@ describe('ArtifactReadTool', () => {
       expect(result.content[0]).toMatchObject({ text: expect.stringContaining('literal-search 12 literals') });
       expect(result.content[0]).toMatchObject({
         text: expect.stringContaining(`0 matches: "OpMemberName %12 0" in ${uri}`),
+      });
+      expect(result.content[0]).toMatchObject({
+        text: expect.stringContaining(
+          'inside the multi-line string at /content/0/text/result/data/disassembly, shown here as one escaped line: search with textPointer "/content/0/text/result/data/disassembly"',
+        ),
       });
     } finally {
       release();

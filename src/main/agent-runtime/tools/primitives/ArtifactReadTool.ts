@@ -17,12 +17,15 @@ import {
   type ArtifactTextSearch,
 } from '../../../sessions/artifacts/SessionArtifactTextSearch';
 import { materializeRecordedRdcRequest, type RecordedRequestQualification } from '../../../rdc/RecordedRdcRequest';
+import {
+  describeMultilineFields,
+  type ArtifactJsonTextView,
+} from '../../../sessions/artifacts/SessionArtifactJsonInspection';
 import { ARTIFACT_SEARCH_MAX_FILES, multiArtifactSearch, planSearch } from './artifactMultiSearch';
 import { cropImageRegion, IMAGE_REGION_PARAMETER, imageRegionReceipt, type ImageRegion } from './imageRegion';
 import { readArchivedJournalMessage } from './archivedJournalMessage';
 import type { AgentTool } from '../../agent/AgentTool';
 import type { ImageContent } from '../../core/types';
-import type { ArtifactJsonTextView } from '../../../sessions/artifacts/SessionArtifactJsonInspection';
 
 interface ArtifactReadParams {
   uri: string;
@@ -312,7 +315,12 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         content: [
           {
             type: 'text',
-            text: [header, resolvedPointer ? `Resolved pointer: ${resolvedPointer}` : null, body ? `\n${body}` : null]
+            text: [
+              header,
+              resolvedPointer ? `Resolved pointer: ${resolvedPointer}` : null,
+              ...describeMultilineFields(result.multilineFields ?? []),
+              body ? `\n${body}` : null,
+            ]
               .filter((part) => part !== null)
               .join('\n'),
           },
