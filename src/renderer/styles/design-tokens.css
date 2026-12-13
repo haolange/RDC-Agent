@@ -143,8 +143,11 @@
   --type-meta-size: 12px;
   --type-meta-line: 18px;
 
-  /* Weights: 400 and 600 only. */
+  /* Weights: 400 for text, 500 for controls and list titles, 600 only for titles and section headings.
+   * CJK system faces (Microsoft YaHei UI, PingFang SC) have no 500 cut, so medium keeps Chinese at regular and
+   * only firms up Latin; 600 renders CJK as full bold, which is why it is reserved for headings. */
   --font-normal: 400;
+  --font-medium: 500;
   --font-semibold: 600;
 
   /* Focus ring: one outside offset for free-standing controls, one inside offset for rows clipped by a scroller. */
@@ -526,8 +529,10 @@
    *  `*-edge` appends a glassy top highlight; pair it after the shadow. */
   --transcript-card-radius: var(--radius-lg);
   --transcript-card-padding: var(--space-2) var(--space-3);
-  --transcript-card-border: 1px solid var(--token-border-muted);
-  --transcript-card-surface: var(--token-surface-sunken);
+  /* Transcript cards are soft tiles: a faint lift of the text colour over the canvas, no outline. The border keeps
+   * its width (transparent) so status outlines (error, warning) appear without shifting the layout. */
+  --transcript-card-border: 1px solid transparent;
+  --transcript-card-surface: color-mix(in srgb, var(--token-text-primary) 4%, transparent);
   --transcript-card-shadow: var(--shadow-panel-hover);
   --transcript-card-icon-size: 14px;
 
@@ -572,7 +577,7 @@
   --btn-padding-lg: 0 var(--space-5);
   --btn-radius: var(--control-radius);
   --btn-font-size: var(--type-body-size);
-  --btn-font-weight: var(--font-semibold);
+  --btn-font-weight: var(--font-medium);
   --btn-primary-bg: var(--token-accent-primary);
   --btn-primary-bg-hover: color-mix(in srgb, var(--token-accent-primary) 88%, var(--token-text-primary));
   --btn-primary-text: var(--token-text-on-accent);
@@ -623,7 +628,7 @@
   --badge-height: 20px;
   --badge-radius: var(--radius-full);
   --badge-font-size: var(--type-meta-size);
-  --badge-font-weight: var(--font-semibold);
+  --badge-font-weight: var(--font-medium);
 
   /* ── Layout constants ── */
   --layout-sidebar-left: 256px;

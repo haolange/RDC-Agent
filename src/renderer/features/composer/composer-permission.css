@@ -17,10 +17,11 @@
   height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   max-width: 13rem;
+  /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
   padding: 0 var(--space-3);
-  border: 1px solid var(--token-border-default);
-  border-radius: var(--control-radius);
-  background: color-mix(in srgb, var(--token-bg-shell) 82%, transparent);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius-pill);
+  background: transparent;
   color: var(--token-text-primary);
   cursor: pointer;
   transition:
@@ -75,7 +76,7 @@
   display: grid;
   min-width: 0;
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   line-height: var(--leading-none);
 }
 
@@ -154,7 +155,7 @@
 
 .composer-permission-menu-label {
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .composer-permission-menu-check {

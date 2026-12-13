@@ -27,7 +27,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 /* What the Agent is for, in up to two readable lines. */

@@ -37,11 +37,10 @@
   justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
-  min-height: var(--space-8);
+  min-height: var(--control-height-md);
   margin: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: 0;
-  border-bottom: 1px solid var(--token-border-muted);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -76,6 +75,10 @@
 .work-card-trigger.has-preview > .work-card-preview {
   width: 100%;
   box-sizing: border-box;
+}
+/* Without a divider the preview reads as the header's body: it hangs from the title instead of floating. */
+.work-card-trigger.has-preview > .work-process-tool-card-header + .work-card-preview {
+  padding-top: 0;
 }
 .work-card-preview {
   display: flex;
@@ -265,7 +268,6 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: 0 var(--space-3) var(--space-3);
-  border-top: 1px solid var(--token-border-muted);
 }
 
 .work-process-tool-card-detail {

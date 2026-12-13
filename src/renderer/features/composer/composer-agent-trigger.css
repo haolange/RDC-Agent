@@ -9,9 +9,10 @@
   height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   padding: 0 var(--space-3);
+  /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
   border-radius: var(--control-radius-pill);
-  border: 1px solid var(--token-border-default);
-  background: var(--token-surface-sunken);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--token-text-primary);
   cursor: pointer;
   transition:
@@ -46,7 +47,7 @@
 
 .composer-agent-pill-label {
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .composer-agent-pill-caret {

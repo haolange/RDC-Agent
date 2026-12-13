@@ -96,10 +96,6 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--token-border-card);
-  border-radius: var(--radius-md);
-  background: var(--token-bg-panel);
 }
 
 .settings-agent-defaults-controls {
@@ -117,10 +113,10 @@
 
 .settings-agent-defaults-controls .settings-model-cascade-trigger,
 .settings-agent-defaults-controls .select {
-  height: var(--control-height-sm);
-  min-height: var(--control-height-sm);
-  padding: 0 var(--space-2);
-  font-size: var(--type-meta-size);
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  font-size: var(--type-body-size);
 }
 
 .settings-agent-defaults-row .settings-field-warning {

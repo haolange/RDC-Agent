@@ -48,7 +48,7 @@
   margin: 0;
 }
 
-.right-rail-empty-state.ui-empty-state .ui-empty-state-title {
+.right-rail-empty-state.ui-empty-state.is-page .ui-empty-state-title {
   margin: 0;
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);

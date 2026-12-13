@@ -95,7 +95,7 @@
 .settings-center-nav-item.is-active {
   background: var(--token-interactive-active);
   color: var(--token-text-primary);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   box-shadow: inset 2px 0 0 var(--token-border-focus);
   border-color: var(--token-border-muted);
 }

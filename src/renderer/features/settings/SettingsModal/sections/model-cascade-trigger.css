@@ -11,9 +11,9 @@
   gap: var(--space-3);
   padding: 0 var(--space-3);
   min-height: var(--control-height-md);
-  border: 1px solid var(--token-border-muted);
+  border: 1px solid var(--input-border);
   border-radius: var(--control-radius);
-  background: var(--token-bg-panel);
+  background: var(--input-bg);
   color: var(--token-text-primary);
   text-align: start;
   cursor: pointer;

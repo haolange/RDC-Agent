@@ -6,8 +6,8 @@
   gap: var(--space-4);
   min-height: var(--space-16);
   padding: var(--space-3) var(--settings-panel-inset);
-  border-bottom: 1px solid var(--token-border-muted);
-  background: var(--token-bg-shell);
+  border-bottom: 1px solid var(--token-border-subtle);
+  background: transparent;
 }
 
 .settings-modal-title {

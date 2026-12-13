@@ -26,7 +26,8 @@
 }
 
 .settings-block.is-rows + .settings-block.is-rows {
-  padding-block-start: var(--space-4);
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-5);
   border-block-start: 1px solid var(--token-border-muted);
 }
 
@@ -34,9 +35,6 @@
   padding-block: var(--space-3);
 }
 
-.settings-block.is-rows > .settings-block-body > .settings-field.is-row + .settings-field.is-row {
-  border-block-start: 1px solid var(--token-border-subtle);
-}
 
 .settings-field-description {
   max-inline-size: 68ch;

@@ -61,7 +61,7 @@
 .session-section-title {
   margin: 0;
   font-size: var(--type-meta-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   color: var(--token-text-secondary);
   letter-spacing: var(--tracking-normal);
 }
