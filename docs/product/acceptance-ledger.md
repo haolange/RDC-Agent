@@ -7,12 +7,13 @@
 - Windows Electron 与隔离 Browser QA 使用仓库 Ollama 协议桩。Analyzer 以 qa-coder:32b 规划，批准后 General 以 qa-stub:4b 开始回复，会话模型覆盖为 null。Debugger 同模型交接也已启动。
 - 另在 Optimizer 计划面板先选 qa-coder:32b 再重新跟随，保存结果依次为显式模型和 null，手调参数清空，General 使用 qa-stub:4b。人工介入为脚本模拟选模型和每份计划点击一次执行。每次交接各有一条携带执行引用的用户消息。
 
-## 2026-12-13：WhiteHair 第四次复测首次完整收尾
+## 2026-12-13：WhiteHair 第五次复测（移走案例卡）
 
-- 提交：`7b7ee6144`
-- 证据：`WhiteHair-Agent-Loop-Cloud.json`
-- 真实 Android 与 WhiteHair.rdc，本机 Agent 模型配置，Auto-review。53 分 36 秒正常结案：浅色首写于 EID 1248，只去掉局部灯光解包的 RelaxedPrecision 后两处头发采样变暗、撤销后恢复，同途径无语义替换不变；独立复审接受，质疑关闭，回放恢复，收尾复核 accept。
-- 仍有程序侧摩擦：读 RDC-Tool 中间产物 6 张审批卡与 1 次拒绝，同批失败连带 3 个调用未执行，`artifact_read` 311 次，联网搜索 3 次均为无关结果；知识库里有该机制的案例卡。人工介入：批准计划、6 张读取审批。
+- 提交：`720b2d030`
+- 证据：`WhiteHair-Agent-Loop-Cloud.json`、`timing.txt`
+- 真实 Android 与 WhiteHair.rdc，本机 Agent 模型配置，Auto-review；只从用户目录副本移走该机制的案例卡。约 99 分钟正常结案，执行期 0 张审批卡；`超出 workspace`、`prior group failed`、`mission was omitted`、`negativePaths` 拒绝均为 0 次。设置页 Exa「检查」正常，本轮未调用 `web_search`。
+- 结论停在贡献项：只去掉局部灯光累加项后亮发变暗、撤销复原，复审把主张收窄为"缺陷位置未知"，收尾复核按旧「够了」接受为 completed；未定位到出错的值。
+- 收尾检查随记录增长变慢：结案检查 63.6 秒（readiness 49.6 秒），单次 `task_update` 最长 25 秒。一次 Verifier 重复 `tool_search` 被无进展防护终止，已写的结算记录保留，续审约 3 分钟。人工介入：回答澄清、批准计划。
 
 ## 2026-12-09：交接单 H 本机复验与 Android 准备
 
