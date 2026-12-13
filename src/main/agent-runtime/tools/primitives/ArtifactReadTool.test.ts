@@ -19,6 +19,8 @@ import {
   delegatedContentReads,
   grantDelegatedArtifactAccess,
 } from '../../../sessions/artifacts/DelegatedArtifactAccess';
+import { toolToDefinition } from '../../agent/AgentTool';
+import { toolValidator } from '../../core/ToolValidator';
 import { artifactReadTool } from './ArtifactReadTool';
 
 describe('ArtifactReadTool', () => {
@@ -275,6 +277,41 @@ describe('ArtifactReadTool', () => {
     );
     expect(result.details).toMatchObject({ truncated: true, textView });
     expect(result.content[1]).toMatchObject({ type: 'text', text: expect.stringContaining(textView.sha256) });
+  });
+
+  it('takes a dozen literals in one call and reports each, the zero-match ones included', async () => {
+    const uri = 'session://tool-outputs/disassembly.json';
+    const hash = 'b'.repeat(64);
+    const literals = Array.from({ length: 12 }, (_, index) => `OpMemberName %12 ${index}`);
+    read.mockImplementation(() => ({
+      uri,
+      mimeType: 'application/json',
+      hash,
+      bytes: 10,
+      text: '',
+      truncated: false,
+      searchGroups: literals.map((query, index) => ({
+        query,
+        totalMatches: index % 2,
+        matches: index % 2 ? [{ line: 1, column: 0, excerpt: query, excerptColumn: 0 }] : [],
+      })),
+    }));
+    const release = grantDelegatedArtifactAccess('child-dozen', 'parent-dozen', [uri], [], {
+      read: () => ({ hash }) as never,
+    });
+    const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-dozen' };
+    try {
+      expect(() => toolValidator.validate(toolToDefinition(artifactReadTool), { uri, search: literals })).not.toThrow();
+      const result = await artifactReadTool.execute('dozen', { uri, search: literals }, undefined, undefined, context);
+      expect(result.isError).not.toBe(true);
+      expect(read.mock.calls[0][2]).toMatchObject({ search: literals });
+      expect(result.content[0]).toMatchObject({ text: expect.stringContaining('literal-search 12 literals') });
+      expect(result.content[0]).toMatchObject({
+        text: expect.stringContaining(`0 matches: "OpMemberName %12 0" in ${uri}`),
+      });
+    } finally {
+      release();
+    }
   });
 
   it('searches several literals over granted refs in one call and records only the files that matched', async () => {

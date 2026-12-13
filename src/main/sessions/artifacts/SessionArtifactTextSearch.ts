@@ -3,7 +3,8 @@ import { SessionArtifactError } from './sessionArtifactContract';
 export const ARTIFACT_TEXT_SEARCH_MAX_MATCHES = 64;
 /** Excerpts kept per literal and file when one call searches several literals or files. */
 export const ARTIFACT_SEARCH_GROUP_MATCHES = 5;
-export const ARTIFACT_SEARCH_MAX_LITERALS = 8;
+/** A bound on malformed input only; the report's byte budget limits what one call returns and names the rest. */
+export const ARTIFACT_SEARCH_MAX_LITERALS = 32;
 export const ARTIFACT_SEARCH_MAX_CONTEXT_LINES = 20;
 const CONTEXT_LINE_CHARS = 200;
 const GROUP_FOLLOWING_CONTEXT = 120;
