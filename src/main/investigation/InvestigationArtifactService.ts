@@ -18,6 +18,7 @@ import { SessionArtifactResolver, sessionArtifactResolver } from '../sessions/ar
 import { missingImageReceipts } from '../sessions/artifacts/ToolReceiptImages';
 import { formatInvestigationContentHash } from './investigationHash';
 import { readCompleteInvestigationArtifact } from './investigationArtifactRead';
+import { VerifiedIndexSnapshots } from './verifiedIndexSnapshots';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
 import { assertVisualValidationReceipted } from './experimentVisualValidation';
 import { assertVisualReportWrite } from './surface/visualReportWriteCheck';
@@ -109,6 +110,7 @@ export class InvestigationArtifactService {
   private readonly lockMaxAttempts?: number;
   private readonly lockedSessions = new Set<string>();
   private readonly verifiedIndexes = new Map<string, InvestigationIndexDocument>();
+  private readonly indexSnapshots = new VerifiedIndexSnapshots();
   private readonly readRepair: InvestigationReadRepair;
 
   constructor(deps: InvestigationArtifactServiceDeps = {}) {
@@ -705,7 +707,9 @@ export class InvestigationArtifactService {
     return this.readIndex(sessionId).artifacts.find((entry) => entry.artifactId === artifactId);
   }
 
-  private assertIndexIntegrity(sessionId: string, index: InvestigationIndexDocument): void {
+  /** The index after the full integrity check, remembered with the identity of every file the check read. */
+  private verifyIndex(sessionId: string): InvestigationIndexDocument {
+    const index = this.readIndexSnapshot(sessionId);
     assertInvestigationIndexIntegrity(index, {
       readManifest: (uri) => this.readJson(sessionId, uri),
       readContent: (uri) => {
@@ -714,15 +718,15 @@ export class InvestigationArtifactService {
       },
       parseManifest: (value) => this.parseManifest(value),
     });
+    this.indexSnapshots.remember(sessionId, index, (uri) => this.resolver.resolve(sessionId, uri).absolutePath);
+    return index;
   }
 
   private readIndex(sessionId: string): InvestigationIndexDocument {
-    const verified = this.verifiedIndexes.get(sessionId);
-    if (verified) return verified;
-    const parsed = this.readIndexSnapshot(sessionId);
-    this.assertIndexIntegrity(sessionId, parsed);
-    if (this.lockedSessions.has(sessionId)) this.verifiedIndexes.set(sessionId, parsed);
-    return parsed;
+    const verified =
+      this.verifiedIndexes.get(sessionId) ?? this.indexSnapshots.reuse(sessionId) ?? this.verifyIndex(sessionId);
+    if (this.lockedSessions.has(sessionId)) this.verifiedIndexes.set(sessionId, verified);
+    return verified;
   }
 
   private readIndexSnapshot(sessionId: string): InvestigationIndexDocument {
@@ -822,6 +826,7 @@ export class InvestigationArtifactService {
 
   private commitMutations(sessionId: string, mutations: InvestigationTxnMutation[]): void {
     this.verifiedIndexes.delete(sessionId);
+    this.indexSnapshots.forget(sessionId);
     try {
       commitInvestigationTxn(sessionId, mutations, this.txnIo(), {
         onPersistBoundary: this.onPersistBoundary,
