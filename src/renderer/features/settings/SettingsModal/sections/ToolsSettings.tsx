@@ -7,6 +7,8 @@ import { RdcCliInvokerSettingsFields } from './RdcCliInvokerSettingsFields';
 import { CodeInterpreterSettingsFields } from './CodeInterpreterSettingsFields';
 import { ShellSettingsFields } from './ShellSettingsFields';
 import { LocalToolDisclosure } from './LocalToolDisclosure';
+import { WebSearchSettingsFields } from './WebSearchSettingsFields';
+import { useWebSearchSettings } from './useWebSearchSettings';
 import { useRdcInstallation } from './useRdcInstallation';
 import type { AgentShellSettings, CodeInterpreterSettings, RdcCliInvokerSettings } from '@shared/types/settings';
 
@@ -39,6 +41,7 @@ export const ToolsSettings: React.FC<ToolsSettingsProps> = ({
   const [error, setError] = useState('');
   const saving = status === 'saving';
   const installation = useRdcInstallation(rdcCliDraft, onRdcCliDraftChange);
+  const webSearch = useWebSearchSettings();
 
   const save = async () => {
     if (saving || installation.busy || !dirty) return;
@@ -117,6 +120,19 @@ export const ToolsSettings: React.FC<ToolsSettingsProps> = ({
           testId="settings-code-interpreter-block"
         >
           <CodeInterpreterSettingsFields draft={codeInterpreterDraft} onChange={onCodeInterpreterDraftChange} />
+        </LocalToolDisclosure>
+
+        <LocalToolDisclosure
+          icon="search"
+          title={t('settings.webSearchTitle')}
+          description={t('settings.webSearchHint')}
+          status={t('settings.webSearchSummary', webSearch.summary)}
+          testId="settings-web-search-block"
+          onOpenChange={(open) => {
+            if (open) webSearch.loadKeys();
+          }}
+        >
+          <WebSearchSettingsFields search={webSearch} />
         </LocalToolDisclosure>
       </fieldset>
 

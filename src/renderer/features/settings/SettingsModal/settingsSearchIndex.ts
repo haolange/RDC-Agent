@@ -129,6 +129,13 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     target: 'code-interpreter',
   },
   {
+    id: 'web-search',
+    section: 'tools',
+    titleKey: 'settings.webSearchTitle',
+    keywords: ['web search', 'search', 'exa', 'tavily', 'brave', 'api key', '联网', '搜索', '网页搜索'],
+    target: 'web-search',
+  },
+  {
     id: 'hooks',
     section: 'hooks',
     titleKey: 'settings.hooks',

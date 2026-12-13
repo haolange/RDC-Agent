@@ -787,6 +787,46 @@
    "settleMs": 1000
   },
   {
+   "id": "settings-tools-web-search",
+   "respond": [
+    {
+     "channel": "settings:checkWebSearchService",
+     "call": 1,
+     "hold": true
+    }
+   ],
+   "steps": [
+    {
+     "preset": "open-settings"
+    },
+    {
+     "waitFor": "[data-testid=\"settings-nav-tools\"]"
+    },
+    {
+     "click": true,
+     "testId": "settings-nav-tools",
+     "waitMs": 600
+    },
+    {
+     "waitFor": "[data-testid=\"settings-web-search-block\"] > summary"
+    },
+    {
+     "click": true,
+     "selector": "[data-testid=\"settings-web-search-block\"] > summary",
+     "waitMs": 400
+    },
+    {
+     "waitFor": "[data-testid=\"settings-web-search-check-exa\"]"
+    },
+    {
+     "click": true,
+     "testId": "settings-web-search-check-exa",
+     "waitMs": 400
+    }
+   ],
+   "settleMs": 1000
+  },
+  {
    "id": "settings-hooks",
    "steps": [
     {

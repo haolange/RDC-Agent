@@ -1,0 +1,252 @@
+{
+ "id": "settings-tools-web-search",
+ "respond": [
+  {
+   "channel": "settings:checkWebSearchService",
+   "call": 1,
+   "hold": true
+  }
+ ],
+ "steps": [
+  {
+   "waitFor": "[data-testid=\"sidebar-user-settings-trigger\"]"
+  },
+  {
+   "click": true,
+   "testId": "sidebar-user-settings-trigger"
+  },
+  {
+   "click": true,
+   "testId": "open-settings-entry"
+  },
+  {
+   "waitFor": "[data-testid=\"settings-nav-tools\"]"
+  },
+  {
+   "click": true,
+   "testId": "settings-nav-tools",
+   "waitMs": 600
+  },
+  {
+   "waitFor": "[data-testid=\"settings-web-search-block\"] > summary"
+  },
+  {
+   "click": true,
+   "selector": "[data-testid=\"settings-web-search-block\"] > summary",
+   "waitMs": 400
+  },
+  {
+   "waitFor": "[data-testid=\"settings-web-search-check-exa\"]"
+  },
+  {
+   "click": true,
+   "testId": "settings-web-search-check-exa",
+   "waitMs": 400
+  }
+ ],
+ "settleMs": 1000,
+ "responses": {
+  "settings:get": [
+   {
+    "ref": "672ef3a0bf4ea2eb59fb7697"
+   },
+   {
+    "ref": "672ef3a0bf4ea2eb59fb7697"
+   }
+  ],
+  "app:getMeta": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "version": "0.6.0-rc.12",
+     "productName": "rdc-agent",
+     "systemTheme": "light",
+     "previousInstance": null
+    }
+   }
+  ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "88eff7b7afa0043b29677ae1"
+   }
+  ],
+  "runtimeLog:list": [
+   {
+    "argsKey": "[{\"scope\":\"app\",\"sessionId\":null}]",
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-f2882deb0acc-1797123864312",
+       "timestamp": 1797123864312,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "warning",
+       "title": "Main thread blocked",
+       "summary": "An unlabelled operation blocked the main thread for 626.8 ms.",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "at": 1797123864311,
+        "stallMs": 626.8,
+        "label": null,
+        "operationMs": null
+       }
+      },
+      {
+       "id": "rlog-aba02f669689-1797123864868",
+       "timestamp": 1797123864868,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "info",
+       "title": "App ready",
+       "summary": "RDC Agent 主进程已启动。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "workspaceRoot": "/visual-diff/state"
+       }
+      },
+      {
+       "id": "rlog-1033389e30e8-1797123864924",
+       "timestamp": 1797123864924,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "RDC-Tool CLI invoker ready",
+       "summary": "RDC-Tool CLI invoker 诊断已加载。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-a30c75ac81d8-1797123864924",
+       "timestamp": 1797123864924,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Services ready",
+       "summary": "主进程服务初始化完成。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-ec6497207b7c-1797123864940",
+       "timestamp": 1797123864940,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Browser app session ready",
+       "summary": "浏览器真实会话入口已启动：http://127.0.0.1:5127/app",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "bridgeUrl": "http://127.0.0.1:5127",
+        "userDataPath": "/visual-diff"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "runtime:getPermissionState": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "mode": "default",
+     "revision": 1
+    }
+   }
+  ],
+  "device:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   }
+  ],
+  "project:list": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "projects": []
+    }
+   }
+  ],
+  "app:getCrashFiles": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "count": 0,
+     "bytes": 0
+    }
+   }
+  ],
+  "app:getRequestSnapshotUsage": [
+   {
+    "argsKey": "[]",
+    "result": {
+     "bytes": 0
+    }
+   }
+  ],
+  "rdc-runtime:overview": [
+   {
+    "ref": "ab1798d9770a68ebb5f87ffb"
+   }
+  ],
+  "mcp:getStatusSummary": [
+   {
+    "argsKey": "[]",
+    "result": []
+   }
+  ],
+  "settings:getResolvedShell": [
+   {
+    "argsKey": "[\"\"]",
+    "result": {
+     "ok": true,
+     "kind": "bash",
+     "version": "5.2.21(1)-release",
+     "versionMajor": 5,
+     "executable": "/bin/bash",
+     "label": "bash"
+    }
+   }
+  ],
+  "settings:webSearchKeys": [
+   {
+    "argsKey": "[]",
+    "result": []
+   }
+  ],
+  "settings:checkWebSearchService": [
+   {
+    "argsKey": "[\"exa\"]",
+    "result": {
+     "outcome": "unavailable",
+     "detail": "Exa: unavailable (EXTERNAL_URL_REJECTED: DNS lookup failed for mcp.exa.ai: getaddrinfo ENOTFOUND mcp.exa.ai)",
+     "resultCount": 0
+    }
+   }
+  ]
+ }
+}
