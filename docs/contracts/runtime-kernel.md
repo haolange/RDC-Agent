@@ -608,6 +608,8 @@ task_update(in_progress)只启动调用者自己的direct execution；Task托管
 
 委派方报告子执行完成、但 Task 因开放的 Challenge、未完成的子 Task 等原因不能记为完成时，主进程按 partial 结算该执行，原因写入 `summary` 与 `missingRequirements`，产出保留（`src/main/agent-runtime/orchestration/TaskSubagentExecution.ts`）。
 
+委派子执行无论申报哪种 disposition，都要先收口自己签过阶段回执的实验：当前记录仍是 designed／running 或还没写，`turn_complete` 列出缺口，要求写成 recorded／rolled_back（带 `executionEvidence`）或 failed／aborted（`src/main/investigation/signedExperimentClosure.ts`）。父方写的设计可以由签回执的子执行按同一 experimentId 结算，不必等父方在写报告时才被 S-RDC-01 拦下。
+
 Stop 后的 cancelled execution 保持不可变。用户在后续回合明确要求继续同一目标时，owning 非委派回合可通过 `task_update(status=in_progress, resumeCancelled=true)` 创建原 Task 的下一 generation；未显式声明、同一冻结回合身份、仍有未 join producer、completed Task 和委派 scope 均拒绝恢复。依赖仍经同一启动门禁，消费记入本回合的 root；不修改旧 execution/result、不新建同义 Task，也不自动恢复已取消的子任务树。
 
 续跑、重试与恢复的执行记入发起它的回合的 root：委派 scope 内的工作随父执行的 root，其余一律记入本回合的 root，不沿用该 Task 前次执行的 root。同一回合续办来自不同旧 root 的多个 Task 因此都记入同一个 root；旧 root 保留它已有的消费。委派的 child-local 账本与 root 的上限仍分别保留。

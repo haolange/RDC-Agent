@@ -93,7 +93,8 @@ function parseReceiptJson(text: string, code: ReceiptInvalidCode): unknown {
 }
 
 const KEY_REF = 'rdc-execution-receipt-signing';
-const RECEIPT_URI_PREFIX = 'session://tool-outputs/rdc-receipt-';
+/** Where signed receipts live in a session's tool outputs. */
+export const RECEIPT_URI_PREFIX = 'session://tool-outputs/rdc-receipt-';
 const normalizeHash = (ref: InvestigationContentRef): string => ref.expectedHash.replace(/^sha256:/, '');
 
 /** Main-owned key is never part of a tool result, IPC, prompt, or session artifact. */

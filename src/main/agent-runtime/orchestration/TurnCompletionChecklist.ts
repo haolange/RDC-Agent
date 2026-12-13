@@ -12,6 +12,7 @@ import {
   unresolvedEvidenceOutputs,
 } from '../tasks/taskDeliverables';
 import { runtimeLogService } from '../../runtime/RuntimeLogService';
+import { openSignedExperiments } from '../../investigation/signedExperimentClosure';
 import { declaredTaskSettlement, listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import { isUserRequestedPartialDelivery } from './userOverridePolicy';
@@ -259,6 +260,21 @@ async function delegatedOutputGaps(
   ];
 }
 
+/**
+ * A delegated child closes, in any disposition, every experiment it signed phase receipts for: it ran them and holds
+ * their readings. Closing a design its parent wrote is open to it under the same experimentId.
+ */
+function signedExperimentGaps(sessionId: string): CompletionGap[] {
+  const scope = getDelegatedTaskScope(sessionId);
+  if (!scope) return [];
+  return openSignedExperiments(sessionId, scope.ownerSessionId).map(({ experimentId, status }) => ({
+    id: `experiment:${experimentId}`,
+    code: 'TURN_COMPLETION_INVALID',
+    reason: `this execution signed phase receipts for experiment ${JSON.stringify(experimentId)}, and its record is ${status === null ? 'not written' : `still ${status}`}.`,
+    fix: `Write experiment ${JSON.stringify(experimentId)} with investigation_write: recorded or rolled_back with its executionEvidence, or failed or aborted if it did not finish.`,
+  }));
+}
+
 /** A checklist pass slower than this is logged with the time of each check, to locate a slow closing. */
 const SLOW_CHECKLIST_MS = 1_000;
 
@@ -294,6 +310,8 @@ export async function collectCompletionGaps(input: ChecklistInput): Promise<Comp
     gaps.push(...(await timed(steps, 'delegations', () => delegationGaps(sessionId))));
   if (sessionId)
     gaps.push(...(await timed(steps, 'delegated_outputs', () => delegatedOutputGaps(sessionId, declaration))));
+  if (sessionId && delegated)
+    gaps.push(...(await timed(steps, 'signed_experiments', () => signedExperimentGaps(sessionId))));
   const readiness = turnHandle?.completionReadinessGaps;
   if (readiness)
     gaps.push(...(await timed(steps, 'readiness', () => readiness(declaration, { preview: input.preview === true }))));
