@@ -67,6 +67,13 @@ describe('turn_complete dryRun and userOverride', () => {
     ).rejects.toMatchObject({ code: 'TURN_COMPLETION_INVALID' });
 
     await expect(
+      tool.execute('call-forged-listing', {
+        disposition: 'blocked',
+        userOverride: { userMessageId: 'msg-fake', reason: 'invented' },
+      }),
+    ).rejects.toThrow('Messages that can be referenced:\n- msg-real: "停下来按现状结束吧"');
+
+    await expect(
       tool.execute('call-non-waivable', {
         disposition: 'partial',
         userOverride: {
@@ -98,6 +105,30 @@ describe('turn_complete dryRun and userOverride', () => {
       waivedChecks: ['independent_verifier'],
       verifiedUserMessage: '停下来按现状结束吧',
     });
+    coordinator.endTurn(handle);
+  });
+
+  it('serializes structured result outputs and no longer accepts cancelled as a declaration', async () => {
+    const coordinator = new TurnCoordinator();
+    const handle = await coordinator.beginTurn({ sessionKey: 's-outputs', turnId: 'turn-3' });
+    const tool = createTurnCompletionTool(handle);
+    await tool.execute('call-outputs', {
+      disposition: 'completed',
+      result: {
+        summary: 'Done',
+        outputs: { findings: { ids: ['a', 'b'] }, note: 'plain' },
+        counterevidence: [],
+        unresolved: [],
+        scope: 'fixture',
+        sideEffects: [],
+        recoveryState: [],
+      },
+    });
+    expect(handle.completionDeclaration?.result?.outputs).toEqual({ findings: '{"ids":["a","b"]}', note: 'plain' });
+    expect(JSON.stringify(tool.parameters)).not.toContain('cancelled');
+    await expect(tool.execute('call-cancelled', { disposition: 'cancelled' })).rejects.toThrow(
+      'use completed, partial, blocked or budget_paused',
+    );
     coordinator.endTurn(handle);
   });
 });

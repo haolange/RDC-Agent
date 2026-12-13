@@ -23,6 +23,7 @@ vi.mock('./RdcExecutionReceipts', async (original) => ({
     prepare: () => state.receipts!.prepare(),
     write: (...args: Parameters<RdcExecutionReceipts['write']>) => state.receipts!.write(...args),
     list: (sessionId: string) => state.receipts!.list(sessionId),
+    listEach: (sessionId: string) => state.receipts!.listEach(sessionId),
   },
 }));
 const root = process.env.RDC_NATIVE_TOOLS_ROOT;

@@ -3,6 +3,7 @@
  * catalog and reader, and the MCP service catalog.
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '@shared/errors/appError';
 import { normalizeAskUserQuestions } from '@shared/utils/askUser';
@@ -407,7 +408,7 @@ export function createSkillReadTool(
         ) {
           throw new AppError(
             'SKILL_REFERENCE_PATH_DENIED',
-            'use an exact relative path under this Skill references/ directory.',
+            `use an exact relative path under this Skill references/ directory. ${skillReferenceList(skill.id, path.dirname(skill.sourcePath))}`,
           );
         }
         // Reuse canonical file guards/windowing, but never inherit workspace
@@ -452,6 +453,31 @@ export function createSkillReadTool(
       };
     },
   };
+}
+
+const REFERENCE_LIST_LIMIT = 40;
+
+/** The reference files a Skill has, as the Skill-relative paths skill_read accepts. */
+function skillReferenceList(skillId: string, skillRoot: string): string {
+  const root = path.join(skillRoot, 'references');
+  let files: string[];
+  try {
+    files = fs
+      .readdirSync(root, { withFileTypes: true, recursive: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) =>
+        path.posix.join(
+          'references',
+          path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
+        ),
+      )
+      .sort();
+  } catch {
+    return `Skill ${skillId} has no references/ directory.`;
+  }
+  if (!files.length) return `Skill ${skillId} has no reference files.`;
+  const shown = files.slice(0, REFERENCE_LIST_LIMIT);
+  return `References of ${skillId}: ${shown.join(', ')}${files.length > shown.length ? `, and ${files.length - shown.length} more` : ''}.`;
 }
 
 export function createMcpCatalogTool(

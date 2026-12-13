@@ -26,8 +26,6 @@ export interface HandoffSuggestionRequest {
   label: string;
   prompt: string;
   send: boolean;
-  /** Recovery path: the approved, still-unsent plan revision this handoff executes. */
-  approvedPlan?: { planId: string; revision: number; hash: string };
 }
 
 interface ComposerSessionContextState {

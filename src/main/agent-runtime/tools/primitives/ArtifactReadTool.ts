@@ -11,18 +11,21 @@ import {
 } from '../../../sessions/artifacts/DelegatedArtifactAccess';
 import { sessionArtifactResolver } from '../../../sessions/artifacts/SessionArtifactResolver';
 import {
+  ARTIFACT_SEARCH_MAX_CONTEXT_LINES,
+  ARTIFACT_SEARCH_MAX_LITERALS,
   ARTIFACT_TEXT_SEARCH_MAX_MATCHES,
   type ArtifactTextSearch,
 } from '../../../sessions/artifacts/SessionArtifactTextSearch';
 import { materializeRecordedRdcRequest, type RecordedRequestQualification } from '../../../rdc/RecordedRdcRequest';
+import {
+  describeMultilineFields,
+  type ArtifactJsonTextView,
+} from '../../../sessions/artifacts/SessionArtifactJsonInspection';
+import { ARTIFACT_SEARCH_MAX_FILES, multiArtifactSearch, planSearch } from './artifactMultiSearch';
 import { cropImageRegion, IMAGE_REGION_PARAMETER, imageRegionReceipt, type ImageRegion } from './imageRegion';
 import { readArchivedJournalMessage } from './archivedJournalMessage';
 import type { AgentTool } from '../../agent/AgentTool';
 import type { ImageContent } from '../../core/types';
-import type {
-  ArtifactJsonInspection,
-  ArtifactJsonTextView,
-} from '../../../sessions/artifacts/SessionArtifactJsonInspection';
 
 interface ArtifactReadParams {
   uri: string;
@@ -30,9 +33,10 @@ interface ArtifactReadParams {
   column?: number;
   limit?: number;
   expectedHash?: string;
-  jsonTextPointers?: string[];
   textPointer?: string;
-  search?: string;
+  search?: string | string[];
+  refs?: string[];
+  contextLines?: number;
   includeRecordedRequest?: boolean;
   includeRecordedOperationIndex?: boolean;
   region?: ImageRegion;
@@ -51,9 +55,10 @@ interface ArtifactReadDetails {
   next?: { offset: number; column: number };
   owner?: string;
   source?: { toolName: string; toolCallId: string };
-  jsonInspection?: ArtifactJsonInspection;
   textView?: ArtifactJsonTextView;
   search?: ArtifactTextSearch;
+  /** A multi-literal or multi-file search: the counts of each literal in each file read. */
+  searchFiles?: Array<{ uri: string; hash: string; groups: ArtifactTextSearch[] }>;
   recordedRequest?: { uri: string; hash: string; qualification: RecordedRequestQualification };
   /** A region read delivers a PNG crop; the artifact hash above stays the source identity. */
   region?: { sha256: string; bytes: number; width: number; height: number; region: ImageRegion };
@@ -121,13 +126,34 @@ function journalMessageRead(
   };
 }
 
+/** A search over several literals or files: one grouped report, no cursor. */
+function multiSearchResult(
+  sessionId: string,
+  params: ArtifactReadParams,
+  literals: readonly string[],
+): { content: Array<{ type: 'text'; text: string }>; details: ArtifactReadDetails } {
+  const out = multiArtifactSearch(sessionId, params, literals);
+  return {
+    content: [{ type: 'text', text: `${out.header}\n\n${out.body}` }],
+    details: {
+      ...out.primary,
+      truncated: out.truncated,
+      offset: 1,
+      limit: params.limit ?? ARTIFACT_READ_MAX_OUTPUT_LINES,
+      searchFiles: out.files,
+    },
+  };
+}
+
 export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails> = {
   name: 'artifact_read',
   label: '读取会话产物',
   description:
     'Read a session-owned artifact by session:// URI. Only the owning session can be read. ' +
     `Returns at most ${ARTIFACT_TOOL_PAGE_BYTES} bytes / ${ARTIFACT_READ_MAX_OUTPUT_LINES} lines. Follow the returned next offset and column with the same expectedHash; concatenate page bodies without adding separators. ` +
-    'For image or plain-text reads, omit JSON selectors entirely. An image read may give region, a rectangle in source pixels, to receive that crop as PNG with the source size. Ordinary search on a tool result with one text block searches that decoded text and returns its separate hash and provenance; multiple text blocks require an explicit textPointer. jsonTextPointers parses JSON-encoded strings at successive RFC 6901 pointers after decoding json-chunks; [] validates the document itself. With textPointer, select a final plain string instead of JSON statistics: page/search its exact decoded text, with separate UTF-8 hash and decoding provenance. search is a case-sensitive single-line literal over the complete selected text, not a regex; returns bounded excerpts, total non-overlapping match count and a next cursor. Keep all selectors/search unchanged when continuing. JSON inspection, text selection and search require a pinned version. For a delegated read the grant pins the version and any supplied expectedHash must match. No code is executed; matches and statistics do not prove domain or control-flow claims.',
+    'A JSON artifact is shown decoded: stored chunks are joined, JSON held in strings is expanded, and a tool result shows its single text block. textPointer starts the view at an RFC 6901 pointer and walks into JSON held in strings on its own, e.g. /body/events/0. An image read may give region, a rectangle in source pixels, to receive that crop as PNG with the source size. search is a case-sensitive single-line literal over the text shown, not a regex; it returns bounded excerpts, the total non-overlapping match count and a next cursor. Keep textPointer and search unchanged when continuing. A textPointer written too shallow is followed to the one deeper key of that name and the path is reported. ' +
+    `search may be up to ${ARTIFACT_SEARCH_MAX_LITERALS} literals, and refs up to ${ARTIFACT_SEARCH_MAX_FILES - 1} more artifacts to search with them, in one call: results are grouped by file and literal with zero-match pairs listed and no cursor. contextLines adds that many lines around each match. ` +
+    'expectedHash is optional; the returned sha256 pins what was read. For a delegated read the grant pins the version and any supplied expectedHash must match. No code is executed; matches do not prove domain or control-flow claims.',
   parameters: {
     type: 'object',
     properties: {
@@ -169,26 +195,39 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       expectedHash: {
         type: 'string',
         description:
-          'Optional SHA-256: 64 hex digits or sha256:<64 hex> from an Investigation record. Fail-closed with ARTIFACT_HASH_MISMATCH on mismatch. A delegated read uses its frozen grant hash and accepts a matching expectedHash.',
-      },
-      jsonTextPointers: {
-        type: 'array',
-        maxItems: 4,
-        items: { type: 'string', maxLength: 256 },
-        description:
-          'JSON artifacts only. Omit this property entirely when reading images or plain text; [] enables JSON inspection and is not a neutral default. Requires expectedHash or a version-pinned grant. After decoding any json-chunks envelope, parse JSON text selected by each successive RFC 6901 pointer, e.g. ["/content/0/text", "/payloadJson"]. Empty array validates the JSON document. Statistics concern the final decoded value, not just the displayed page; layer hashes concern original file bytes or decoded UTF-8 text as labeled.',
+          'Optional SHA-256: 64 hex digits or sha256:<64 hex> from an Investigation record, to fail with ARTIFACT_HASH_MISMATCH (naming the current hash) if the artifact changed. A delegated read uses its frozen grant hash and accepts a matching expectedHash.',
       },
       textPointer: {
         type: 'string',
         maxLength: 256,
         description:
-          'JSON only: RFC 6901 pointer selecting a plain string after jsonTextPointers decoding (default chain []). Returns that string as a separately hash-bound text view, with exact CRLF/Unicode. offset/column apply to this view. Does not interpret the string as JSON, code, a path or another artifact.',
+          'JSON only: RFC 6901 pointer where the view starts, e.g. /body or /content/0/text/events/3. Where the pointer passes a string that holds JSON, it continues inside it. A string is shown exactly; an object or array as indented JSON. A missing key is reported with the keys that are there.',
+      },
+      refs: {
+        type: 'array',
+        items: { type: 'string' },
+        minItems: 1,
+        maxItems: ARTIFACT_SEARCH_MAX_FILES - 1,
+        description:
+          'Extra artifact URIs searched with uri in the same call, each read under the same grant as uri. Only with search; not with textPointer, paging, region or recorded-request options.',
+      },
+      contextLines: {
+        type: 'integer',
+        minimum: 0,
+        maximum: ARTIFACT_SEARCH_MAX_CONTEXT_LINES,
+        description: 'With search: lines before and after each match to include.',
       },
       search: {
-        type: 'string',
-        minLength: 1,
-        maxLength: 256,
-        description: `Optional case-sensitive single-line literal search over the full selected text. A tool result's unique text block is decoded automatically when JSON selectors are omitted; its textView identifies the selected text and hash. Counts all non-overlapping matches; returns at most ${ARTIFACT_TEXT_SEARCH_MAX_MATCHES} bounded excerpts within the page byte budget. limit bounds returned matches; next is the first omitted match. No match is an actual empty search, not a domain conclusion. Requires expectedHash or a version-pinned grant.`,
+        anyOf: [
+          { type: 'string', minLength: 1, maxLength: 256 },
+          {
+            type: 'array',
+            items: { type: 'string', minLength: 1, maxLength: 256 },
+            minItems: 1,
+            maxItems: ARTIFACT_SEARCH_MAX_LITERALS,
+          },
+        ],
+        description: `Optional case-sensitive single-line literal search over the text shown (the decoded view, or what textPointer selects). Counts all non-overlapping matches; returns at most ${ARTIFACT_TEXT_SEARCH_MAX_MATCHES} bounded excerpts within the page byte budget. limit bounds returned matches; next is the first omitted match. No match is an actual empty search, not a domain conclusion.`,
       },
     },
     required: ['uri'],
@@ -228,6 +267,8 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
           'ARTIFACT_REQUEST_UNAVAILABLE',
           'Choose either one recorded request or the operation index, not both.',
         );
+      const plan = planSearch(params);
+      if (plan.grouped) return multiSearchResult(context.sessionId, params, plan.grouped);
       const scope = resolveDelegatedArtifactRead(context.sessionId, params.uri, params.expectedHash);
       const result = sessionArtifactResolver.read(scope.sessionId, params.uri, {
         offset: params.offset,
@@ -235,9 +276,10 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         maxBytes: ARTIFACT_TOOL_PAGE_BYTES,
         limit: params.limit,
         expectedHash: scope.expectedHash,
-        ...(params.jsonTextPointers === undefined ? {} : { jsonTextPointers: params.jsonTextPointers }),
+        decodeJson: true,
         ...(params.textPointer === undefined ? {} : { textPointer: params.textPointer }),
-        ...(params.search === undefined ? {} : { search: params.search }),
+        ...(plan.single === undefined ? {} : { search: plan.single }),
+        ...(params.contextLines === undefined ? {} : { contextLines: params.contextLines }),
         ...(context.visionInputMode === 'native' ? { includeImageData: true } : {}),
       });
       const image = artifactImage(result, params.region);
@@ -259,6 +301,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       ]
         .filter(Boolean)
         .join(' · ');
+      const resolvedPointer = result.textView?.resolvedPointer;
       const body = result.text ?? '';
       const recordedRequest =
         params.includeRecordedOperationIndex === true
@@ -270,20 +313,22 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         recordDelegatedContentRead(context.sessionId, result.uri, result.hash);
       return {
         content: [
-          { type: 'text', text: body ? `${header}\n\n${body}` : header },
+          {
+            type: 'text',
+            text: [
+              header,
+              resolvedPointer ? `Resolved pointer: ${resolvedPointer}` : null,
+              ...describeMultilineFields(result.multilineFields ?? []),
+              body ? `\n${body}` : null,
+            ]
+              .filter((part) => part !== null)
+              .join('\n'),
+          },
           ...(recordedRequest
             ? [
                 {
                   type: 'text' as const,
                   text: `Recorded model request (not native execution proof): ${JSON.stringify(recordedRequest)}`,
-                },
-              ]
-            : []),
-          ...(result.jsonInspection
-            ? [
-                {
-                  type: 'text' as const,
-                  text: `Whole-artifact JSON inspection (not domain validation): ${JSON.stringify(result.jsonInspection)}`,
                 },
               ]
             : []),
@@ -310,7 +355,6 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
           owner: result.owner,
           source: result.source,
           ...(recordedRequest ? { recordedRequest } : {}),
-          ...(result.jsonInspection ? { jsonInspection: result.jsonInspection } : {}),
           ...(result.textView ? { textView: result.textView } : {}),
           ...(result.search ? { search: result.search } : {}),
           ...(image.region ? { region: image.region } : {}),

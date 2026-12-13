@@ -10,13 +10,11 @@ const mocks = vi.hoisted(() => ({
   resolveEnabled: vi.fn(),
   dispatchHooks: vi.fn(async () => true),
   compatibility: vi.fn(),
-  history: vi.fn(),
 }));
 
 vi.mock('../../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession: mocks.readSession, updateSession: mocks.updateSession },
   projectWorkspaceStore: { getProjectById: mocks.getProjectById },
-  conversationHistoryStore: { readConversationHistory: mocks.history },
   executionOfferStore: {
     write: mocks.offerWrite,
     read: mocks.offerRead,
@@ -76,17 +74,6 @@ describe('applyDeclaredHandoff', () => {
       agentId === 'general' ? { id: 'general', handoffs: [] } : { id: 'debugger', handoffs: [declared] },
     );
     mocks.dispatchHooks.mockResolvedValue(true);
-    mocks.history.mockReturnValue([]);
-  });
-
-  it('refuses a recovered action after its approval changed or a later request was accepted', async () => {
-    const input = { sessionId: 'sess', agent: 'general', label: declared.label, expectedPlanHash: 'a'.repeat(64) };
-    mocks.planRead.mockReturnValueOnce({ status: 'approved', approvedHash: 'b'.repeat(64), updatedAt: 1234 });
-    await expect(applyDeclaredHandoff(input)).rejects.toThrow('APPROVAL_CHANGED');
-    mocks.history.mockReturnValue([{ role: 'user', createdAt: 1234 }]);
-    await expect(applyDeclaredHandoff(input)).rejects.toThrow('APPROVAL_CHANGED');
-    expect(mocks.updateSession).not.toHaveBeenCalled();
-    expect(mocks.offerWrite).not.toHaveBeenCalled();
   });
 
   it('rechecks the approved handoff after the asynchronous before-handoff hook', async () => {
@@ -99,7 +86,6 @@ describe('applyDeclaredHandoff', () => {
         sessionId: 'sess',
         agent: 'general',
         label: declared.label,
-        expectedPlanHash: 'a'.repeat(64),
       }),
     ).rejects.toThrow('APPROVAL_CHANGED');
     expect(mocks.updateSession).not.toHaveBeenCalled();

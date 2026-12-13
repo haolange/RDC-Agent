@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppError } from '@shared/errors/appError';
+import { rootScopeId } from '@shared/utils/executionScope';
 import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { assertSafeImageAttachment, detectImageMagicMime } from './ConversationAttachmentMaterializer';
 
@@ -24,8 +25,9 @@ function previewRoot(sessionPath: string): string {
   return path.join(sessionPath, PREVIEW_DIR);
 }
 
+/** A delegated child runs in a transient scope inside its session; its previews belong to that session. */
 function resolveSessionPath(sessionId: string): string {
-  const session = sessionRecordStore.readSession(sessionId);
+  const session = sessionRecordStore.readSession(rootScopeId(sessionId));
   const sessionPath = session?.sessionPath.trim();
   if (!sessionPath) {
     throw new AppError('IMAGE_PREVIEW_SESSION_NOT_FOUND', sessionId);

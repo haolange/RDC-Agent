@@ -20,6 +20,7 @@ const reject = (uri: string) => ({
   action: {
     kind: 'investigate' as const,
     instruction: '把原图和读取记录交给 Verifier 核对。',
+    decides: '若原图与裁切区域对不上，结论里的来源一句就不成立。',
     refs: [{ uri, hash: HASH }],
   },
 });
@@ -38,6 +39,19 @@ describe('closing review verdict', () => {
     ).toBe(true);
   });
 
+  it('requires a requested check to say what it decides, and nothing else to carry that', () => {
+    const { decides: _decides, ...unexplained } = reject('session://a').action;
+    expect(ClosingReviewVerdictSchema.safeParse({ ...reject('session://a'), action: unexplained }).success).toBe(false);
+    const question = { kind: 'ask_user' as const, instruction: '请提供原图。', refs: [] };
+    expect(ClosingReviewVerdictSchema.safeParse({ ...reject('session://a'), action: question }).success).toBe(true);
+    expect(
+      ClosingReviewVerdictSchema.safeParse({
+        ...reject('session://a'),
+        action: { ...question, decides: '原图决定来源。' },
+      }).success,
+    ).toBe(false);
+  });
+
   it('normalizes sha256:-prefixed action ref hashes and uses a 16384 output token ceiling', () => {
     expect(CLOSING_REVIEW_MAX_TOKENS).toBe(16_384);
     const parsed = ClosingReviewVerdictSchema.parse({
@@ -45,6 +59,7 @@ describe('closing review verdict', () => {
       action: {
         kind: 'investigate',
         instruction: '核对证据引用。',
+        decides: '引用对不上时结论需要收窄。',
         refs: [{ uri: 'session://a', hash: `sha256:${HASH}` }],
       },
     });

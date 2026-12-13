@@ -11,6 +11,7 @@ import {
 import { renameWithRetrySync } from '../../platform/fileRename';
 import { removeDirectoryAfterLatestWrites } from '../../runtime/atomicFile';
 import { mainThreadHealth } from '../../runtime/mainThreadHealth';
+import { SESSION_ARTIFACT_ROOT_DIR } from '../artifacts/sessionArtifactContract';
 import { SessionRecordSchema, toSessionAttachmentManifest } from './storageSchema';
 import { reconcileProjectSessionTitles } from './sessionRecordReconcile';
 import { sessionRevisions } from './SessionRevisionRegistry';
@@ -348,6 +349,13 @@ export class SessionRecordStore {
       updatedAt: nowMs(),
     };
 
+    // A manual effort belongs to the Agent whose configuration is being followed.
+    if (
+      patch.modelOverride === null ||
+      (!nextSession.modelOverride && !patch.turnControls && nextSession.agentId !== existing.agentId)
+    ) {
+      delete nextSession.turnControls;
+    }
     if (patch.title !== undefined) this.alignedTitles.delete(existing.projectId);
     this.host.io.writeJsonAtomic(path.join(location.sessionPath, 'session.json'), nextSession);
     this.host.projects.touchProject(existing.projectId, nextSession.sessionId, nextSession.updatedAt);
@@ -615,6 +623,15 @@ export class SessionRecordStore {
     const attachmentsDir = path.join(location.sessionPath, 'attachments');
     this.host.io.ensureDir(attachmentsDir);
     return attachmentsDir;
+  }
+
+  /** Where the session's artifacts live; it may not exist before the first artifact is written. */
+  getSessionArtifactsDir(sessionId: string): string {
+    const location = this.findSessionLocation(sessionId);
+    if (!location) {
+      throw new Error(`Session not found for artifacts: ${sessionId}`);
+    }
+    return path.join(location.sessionPath, SESSION_ARTIFACT_ROOT_DIR);
   }
 
   getSessionAttachmentsManifestPath(sessionId: string): string {

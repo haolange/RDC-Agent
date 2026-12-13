@@ -58,4 +58,48 @@ export const TaskExecutionPreparationSchema = z
   .strict();
 export type TaskExecutionPreparation = z.infer<typeof TaskExecutionPreparationSchema>;
 
-export const PLAN_TASK_REQUIREMENTS_HEADING = '## Task execution requirements';
+export const COMPLETION_REQUIREMENT_KINDS = ['text', 'evidence'] as const;
+
+/**
+ * One deliverable a Task must return under `result.outputs[key]`. A text value is the deliverable itself; an evidence
+ * value names the investigation records that support it and is dereferenced when the Task settles.
+ */
+export const CompletionRequirementSchema = z
+  .object({
+    key: id,
+    kind: z.enum(COMPLETION_REQUIREMENT_KINDS),
+  })
+  .strict();
+
+export type CompletionRequirement = z.infer<typeof CompletionRequirementSchema>;
+
+export const CompletionRequirementsSchema = z
+  .array(CompletionRequirementSchema)
+  .max(64)
+  .superRefine((requirements, context) => {
+    const keys = requirements.map((requirement) => requirement.key);
+    const repeated = keys.filter((key, index) => keys.indexOf(key) !== index);
+    if (repeated.length)
+      context.addIssue({ code: 'custom', message: `Duplicate completion requirement keys: ${repeated.join(', ')}.` });
+  });
+
+/**
+ * The estimate of the tool calls a Task needs: a scheduling figure the runtime measures the Task against to offer a
+ * checkpoint, never a limit.
+ */
+export const EstimatedToolCallsSchema = z.number().int().positive();
+
+/** Caller-declared constraints, never an execution proof or permission grant. */
+export const TaskExecutionRequirementsSchema = z
+  .object({
+    mode: z.enum(['direct', 'subagent']),
+    profileId: id.optional(),
+    requiredSkillIds: z.array(id).max(32).default([]),
+    independentOfTaskIds: z.array(id).max(32).default([]),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.independentOfTaskIds.length && value.mode !== 'subagent') {
+      context.addIssue({ code: 'custom', message: 'Independent work requires subagent execution.' });
+    }
+  });

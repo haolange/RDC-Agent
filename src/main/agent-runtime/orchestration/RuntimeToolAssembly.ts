@@ -3,14 +3,10 @@
  * the turn's tool map. Tool declarations live in TurnControlTools, WorkbenchTools and the tool modules.
  */
 
+import { ownsReplayLifecycle, type AgentAccessCeiling } from '@shared/types/agentManifest';
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
 import { INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 import { isSubagentScopeId } from '@shared/utils/executionScope';
-import {
-  COMPLETION_REQUIREMENTS_JSON_SCHEMA,
-  ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
-  TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
-} from '../tasks/taskExecutionSchemas';
 import { toolToDefinition } from '../agent/AgentTool';
 import { toolValidator } from '../core/ToolValidator';
 import { createToolSearchTool, getPrimitiveTools } from '../tools';
@@ -33,6 +29,7 @@ import {
   createSkillsCatalogTool,
 } from './WorkbenchTools';
 import { CompletionChecklistError, collectCompletionGaps } from './TurnCompletionChecklist';
+import { declaredTaskSettlement, joinActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import type { TurnHandle } from './TurnCoordinator';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { ActiveTurnLookup, ResolvedRuntimeTools, RuntimeToolResolver } from './orchestratorTypes';
@@ -49,7 +46,7 @@ export interface RuntimeToolAssemblyDeps {
   activeTurns: ActiveTurnLookup;
   memory: ScopedMemoryStores;
   subagentTools: Pick<SubagentRunner, 'createSubagentTools'>;
-  backgroundTools?: Pick<BackgroundSubagentService, 'createTools'>;
+  backgroundTools?: Pick<BackgroundSubagentService, 'createTools' | 'join'>;
 }
 
 export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPolicyCheck {
@@ -102,11 +99,10 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       title?: string;
       summary?: string[];
       content?: string;
-      requiredTaskIds?: string[];
-      taskRevisions?: unknown[];
       captureScope?: unknown;
       verificationTarget?: unknown;
       deliverables?: unknown;
+      requiredOutputs?: unknown;
     },
     { sessionId: string | null }
   > {
@@ -114,7 +110,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       name: 'plan_artifact',
       label: 'Submit Plan for Review',
       description:
-        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle current direct Tasks with their actual results first; approval ends the planning turn. Keep post-approval work pending rather than starting it during planning. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action to proceed.',
+        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle any direct Task this turn started with its actual result first; approval ends the planning turn. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action, and the executing Agent creates the Tasks the plan needs.',
       parameters: {
         type: 'object',
         required: ['title', 'summary', 'content'],
@@ -128,13 +124,6 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             description: 'One to four concise summary lines. Do not put the full plan here.',
           },
           content: { type: 'string', description: 'Markdown plan body. Use ## headings for sections.' },
-          requiredTaskIds: {
-            type: 'array',
-            maxItems: 128,
-            items: { type: 'string', minLength: 1 },
-            description:
-              'Existing owning-session Tasks required by this plan; canonical owner planner only, not delegated Capsules. If this planning turn created unfinished Tasks, explicitly supply the required IDs or [] when none are required. Main freezes goals, output keys, dependencies and executionRequirements into the reviewed hash. Bind mandatory direct, isolated-analysis and independent-review work. Later in-scope detail Tasks remain possible; do not place task contracts in Markdown or metadata.',
-          },
           captureScope: {
             type: 'object',
             additionalProperties: false,
@@ -160,23 +149,25 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             description:
               'What an investigation plan hands over beside its report. List visual_report when the user asks for a visual report; the user settings may add it. The investigation cannot complete without each approved deliverable.',
           },
-          taskRevisions: {
+          requiredOutputs: {
             type: 'array',
-            maxItems: 128,
+            minItems: 1,
+            maxItems: 32,
             description:
-              'Explicit proposed changes to existing required Tasks, installed only after user approval. Preserve history, consumed budgets and deadlines; stop/join active work first. Completed Tasks cannot reopen.',
+              'Required for an investigation plan: what the investigation owes, frozen with the approval. One entry per verifiable answer to the user. Whichever Tasks General creates during execution fill these keys in a completed result; completed requires every key. kind text: the value is the answer itself. kind evidence: the value lists the IDs of the current Claim, Evidence or Experiment records that support it.',
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['taskId', 'expectedRevision'],
+              required: ['key', 'kind', 'description'],
               properties: {
-                taskId: { type: 'string' },
-                expectedRevision: { type: 'integer', minimum: 1 },
-                subject: { type: 'string', minLength: 1 },
-                description: { type: 'string' },
-                completionRequirements: COMPLETION_REQUIREMENTS_JSON_SCHEMA,
-                executionRequirements: TASK_EXECUTION_REQUIREMENTS_JSON_SCHEMA,
-                estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
+                key: { type: 'string', minLength: 1, maxLength: 256 },
+                kind: { type: 'string', enum: ['text', 'evidence'] },
+                description: {
+                  type: 'string',
+                  minLength: 1,
+                  maxLength: 600,
+                  description: 'What the output answers, in plain words for the user reviewing the plan.',
+                },
               },
             },
           },
@@ -224,7 +215,9 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       createSkillReadTool(agentId),
       createMcpCatalogTool(this.deps.mcp),
       ...createKnowledgeTools(sessionId),
-      ...createInvestigationTools(sessionId),
+      ...createInvestigationTools(sessionId, {
+        turnMission: () => turnHandle?.subagentBudget.investigationMission ?? null,
+      }),
       // A subagent's answer reaches its parent, never the person, so it has no answer to show an interface in.
       ...(sessionId && isSubagentScopeId(sessionId) ? [] : [createPresentUiTool(sessionId)]),
       ...this.deps.subagentTools.createSubagentTools(agentId, sessionId, turnHandle),
@@ -240,7 +233,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     projectId?: string | null,
     projectRootPath?: string | null,
     mcpPoolKey?: string | null,
-    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean },
+    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean; accessCeiling?: AgentAccessCeiling },
   ): ResolvedRuntimeTools {
     const excludeRdcLeaseTools =
       options?.excludeRdcLeaseTools === true || turnHandle?.runtimePlan?.excludeRdcLeaseTools === true;
@@ -253,8 +246,29 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       availableTools.set(normalizeToolName(tool.name), tool);
     }
     const turnCompletionTool = createTurnCompletionTool(turnHandle, async (declaration) => {
+      if (sessionId && turnHandle) {
+        const joined = await joinActiveDelegations({
+          sessionId,
+          turnHandle,
+          declaration,
+          joinExecution: (executionId) => this.deps.backgroundTools?.join(executionId) ?? Promise.resolve(),
+        });
+        if (joined) turnHandle.noteCompletionAction(joined);
+      }
       const gaps = await collectCompletionGaps({ sessionId, turnHandle, declaration });
       if (gaps.length) throw new CompletionChecklistError(gaps);
+      const settlement = declaredTaskSettlement(declaration);
+      if (settlement && sessionId && turnHandle) {
+        const open = await listUnfinishedDirectTasks({
+          sessionId,
+          turnId: turnHandle.turnId,
+          generation: turnHandle.generation,
+        });
+        if (open.length)
+          turnHandle.noteCompletionAction(
+            `Direct Task(s) ${open.map((item) => item.taskId).join(', ')} are still open; the host settles them as ${settlement.disposition} with your summary when the turn ends.`,
+          );
+      }
     });
     availableTools.set(turnCompletionTool.name, turnCompletionTool);
     const runtimeContextTool = createRuntimeContextTool(
@@ -263,7 +277,12 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     );
     availableTools.set(runtimeContextTool.name, runtimeContextTool);
     if (!excludeRdcLeaseTools) {
-      const rdcProbeTool = createRdcProbeTool(sessionId, projectId ?? turnHandle?.eventSink?.projectId ?? null);
+      const accessCeiling = options?.accessCeiling ?? turnHandle?.runtimePlan?.accessCeiling;
+      const rdcProbeTool = createRdcProbeTool(
+        sessionId,
+        projectId ?? turnHandle?.eventSink?.projectId ?? null,
+        ownsReplayLifecycle({ agentId, accessCeiling }),
+      );
       availableTools.set(rdcProbeTool.name, rdcProbeTool as unknown as AgentTool);
     }
     for (const tool of this.createWorkbenchTools(agentId, sessionId, turnHandle)) {

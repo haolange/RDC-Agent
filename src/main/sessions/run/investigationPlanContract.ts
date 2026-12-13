@@ -2,10 +2,35 @@ import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { INVESTIGATION_DELIVERABLES, INVESTIGATION_VERIFICATION_TARGETS } from '@shared/types/renderdocInvestigation';
 import { PLAN_INVESTIGATION_HEADING } from '@shared/utils/planAppendix';
-import { PLAN_TASK_REQUIREMENTS_HEADING } from '@shared/types/taskExecution';
+import { CompletionRequirementSchema } from '@shared/types/taskExecution';
 
 const id = z.string().trim().min(1).max(256);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+
+/** Who reviews the claims an approved investigation accepts. The host writes it; a plan cannot change or drop it. */
+export const INDEPENDENT_REVIEW_PROFILE_ID = 'verifier';
+
+/**
+ * One output the approved investigation owes: the planning Mission names it and describes it for the user; any Task
+ * General creates may fill it, under the same key in a completed result. An evidence output names the investigation
+ * records that support it.
+ */
+export const RequiredOutputSchema = CompletionRequirementSchema.extend({
+  description: z.string().trim().min(1).max(600),
+}).strict();
+
+export type RequiredOutput = z.infer<typeof RequiredOutputSchema>;
+
+export const RequiredOutputsSchema = z
+  .array(RequiredOutputSchema)
+  .min(1)
+  .max(32)
+  .superRefine((outputs, context) => {
+    const keys = outputs.map((output) => output.key);
+    const repeated = keys.filter((key, index) => keys.indexOf(key) !== index);
+    if (repeated.length)
+      context.addIssue({ code: 'custom', message: `Duplicate output keys: ${repeated.join(', ')}.` });
+  });
 
 /** Main-generated facts included in the plan the user reviews and approves. */
 export const InvestigationPlanContractSchema = z
@@ -14,6 +39,10 @@ export const InvestigationPlanContractSchema = z
     verificationTarget: z.enum(INVESTIGATION_VERIFICATION_TARGETS).optional(),
     /** Handed over beside the report; the investigation cannot complete without each. */
     deliverables: z.array(z.enum(INVESTIGATION_DELIVERABLES)).min(1).max(INVESTIGATION_DELIVERABLES.length).optional(),
+    /** What the investigation owes, filled by whichever Tasks General creates; completed requires every one. */
+    requiredOutputs: RequiredOutputsSchema,
+    /** The independent review every accepted claim passes, frozen with the plan. */
+    independentReview: z.object({ profileId: id }).strict(),
     captureScope: z
       .object({
         projectId: id,
@@ -45,7 +74,7 @@ export function renderInvestigationPlanContract(input: InvestigationPlanContract
   return `${PLAN_INVESTIGATION_HEADING}\n\n\`\`\`json\n${JSON.stringify(contract, null, 2)}\n\`\`\`\n`;
 }
 
-/** Read only the main-generated section immediately preceding Task obligations, if present. */
+/** Read only the main-generated section that terminates the plan, if present. */
 export function parseInvestigationPlanContract(markdown: string): InvestigationPlanContract | null {
   const marker = `${PLAN_INVESTIGATION_HEADING}\n\n\`\`\`json\n`;
   const headings = [...markdown.matchAll(/^## Investigation execution contract[^\n]*$/gm)];
@@ -56,9 +85,8 @@ export function parseInvestigationPlanContract(markdown: string): InvestigationP
   }
   const tail = markdown.slice(index + marker.length);
   const end = tail.indexOf('\n```');
-  const remaining = end < 0 ? '' : tail.slice(end + 4).trim();
-  if (end < 0 || (remaining && !remaining.startsWith(`${PLAN_TASK_REQUIREMENTS_HEADING}\n`))) {
-    throw new AppError('PLAN_INVESTIGATION_INVALID', 'contract must precede the Task section or terminate the plan.');
+  if (end < 0 || tail.slice(end + 4).trim()) {
+    throw new AppError('PLAN_INVESTIGATION_INVALID', 'contract must terminate the plan.');
   }
   return InvestigationPlanContractSchema.parse(JSON.parse(tail.slice(0, end)));
 }

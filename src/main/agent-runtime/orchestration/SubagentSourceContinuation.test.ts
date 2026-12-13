@@ -44,9 +44,11 @@ import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import {
   delegatedArtifactReferences,
+  grantDelegatedOutput,
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
+import { REVIEW_CLOSURE_MAX_ADDED_REFS } from '../../investigation/reviewEvidenceClosure';
 import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
 import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
 import { createBackgroundSubagentService } from './BackgroundSubagentService';
@@ -396,7 +398,8 @@ it.each([
         if (mode === 'background') await background.join((response.details as { executionId: string }).executionId);
         return response;
       };
-      await dispatch('review-first', [source.uri], capsule.budget);
+      // The source Task's settled result is granted without naming it.
+      await dispatch('review-first', [], capsule.budget);
       expect(sendProfileMessage.mock.calls[0]![1]).toContain(
         `Runtime-granted artifact references (read by URI; each is bound to its granted version):\n${source.uri}\n`,
       );
@@ -416,9 +419,7 @@ it.each([
         ],
       });
       if (firstDisposition === 'completed') {
-        await expect(dispatch('review-unchanged', [source.uri], capsule.budget)).rejects.toThrow(
-          'Terminal task cannot start another execution',
-        );
+        await expect(dispatch('review-unchanged', [source.uri], capsule.budget)).rejects.toThrow('its result stands');
         expect(await registry.listExecutions(review.id)).toHaveLength(1);
       }
       await dispatch('review-retry', [source.uri, raw.uri], { maxToolCalls: 12, maxWallTimeMs: 120_000 });
@@ -431,12 +432,13 @@ it.each([
         taskId: review.id,
         generation: 2,
         status: 'completed',
-        budget: { toolCalls: 4, maxToolCalls: 8, deadlineAt: first.budget.deadlineAt },
+        budget: { toolCalls: 2, maxToolCalls: 12, deadlineAt: expect.any(Number) },
         independentSources: first.independentSources,
       });
+      // The retry's limits are the ones its delegation asks for; the first execution's consumption stays on it.
       expect(budgets).toEqual([
         { toolCalls: 0, maxToolCalls: 8, deadlineAt: first.budget.deadlineAt },
-        { toolCalls: 2, maxToolCalls: 8, deadlineAt: first.budget.deadlineAt },
+        { toolCalls: 0, maxToolCalls: 12, deadlineAt: second.budget.deadlineAt },
       ]);
       expect(await registry.listExecutions(generator.id)).toHaveLength(1);
       expect(sendProfileMessage).toHaveBeenCalledTimes(2);
@@ -525,6 +527,115 @@ it('grants every delegation the evidence its granted records depend on', async (
     );
   } finally {
     readAll.mockRestore();
+    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
+    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('tells the parent which dependencies the grant left out', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-omitted-'));
+  const originalUserData = process.env.RDC_AGENT_USER_DATA;
+  process.env.RDC_AGENT_USER_DATA = root;
+  const readAll = vi.spyOn(investigationArtifactService, 'readGraphRecords');
+  try {
+    const projectRoot = path.join(root, 'project');
+    fs.mkdirSync(projectRoot);
+    const project = await projectWorkspaceStore.createProject(projectRoot);
+    const sessionId = sessionRecordStore.createSession(project.projectId).sessionId;
+    const claim = sessionArtifactResolver.write(
+      sessionId,
+      'session://investigation/claim-wide.json',
+      '{"claimId":"wide"}',
+    );
+    const related = Array.from({ length: REVIEW_CLOSURE_MAX_ADDED_REFS + 1 }, (_, index) =>
+      sessionArtifactResolver.write(sessionId, `session://investigation/ev-${index}.json`, `{"evidenceId":"${index}"}`),
+    );
+    readAll.mockReturnValue([
+      {
+        contentUri: claim.uri,
+        contentHash: claim.hash,
+        manifest: { kind: 'claim', status: 'ready' },
+        record: { claimId: 'wide', worldStateId: 'ws-none', experimentId: null, compactProvenance: null },
+      },
+      ...related.map((written, index) => ({
+        contentUri: written.uri,
+        contentHash: written.hash,
+        manifest: { kind: 'evidence', status: 'ready' },
+        record: { evidenceId: `ev-${index}`, worldStateId: 'ws-none', claimIds: ['wide'], artifactRefs: [] },
+      })),
+    ] as never);
+    const runner = wireSubagentRunner({
+      sendProfileMessage: vi.fn(async () => 'reviewed'),
+      systemPromptForAgent: () => 'Review',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const result = await runner.createSubagentTools('general', sessionId)[0]!.execute('review-omitted', {
+      goal: 'Review findings',
+      task: 'Review',
+      scope: 'fixture',
+      acceptedFacts: [],
+      hypotheses: [],
+      challengeRefs: [],
+      negativePaths: [],
+      inputArtifactRefs: [claim.uri],
+      requiredSkillIds: [],
+      stopConditions: [],
+      outputRequirements: 'Review',
+      budget: {},
+      profile: 'general',
+      mode: 'wait',
+    } as never);
+    const projected = JSON.parse((result.content[0] as { text: string }).text) as { notGranted?: string[] };
+    expect(projected.notGranted).toEqual([`${related.at(-1)!.uri} (limit)`]);
+  } finally {
+    readAll.mockRestore();
+    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
+    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('returns what a failed child had already written, so the parent can build on it', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-child-failed-'));
+  const originalUserData = process.env.RDC_AGENT_USER_DATA;
+  process.env.RDC_AGENT_USER_DATA = root;
+  try {
+    const projectRoot = path.join(root, 'project');
+    fs.mkdirSync(projectRoot);
+    const project = await projectWorkspaceStore.createProject(projectRoot);
+    const sessionId = sessionRecordStore.createSession(project.projectId).sessionId;
+    let written = '';
+    const runner = wireSubagentRunner({
+      sendProfileMessage: vi.fn(async (_profile: string, _content: string, options?: AgentProfileTurnOptions) => {
+        const output = sessionArtifactResolver.write(sessionId, 'session://tool-outputs/early-read.json', '{"read":1}');
+        grantDelegatedOutput(options!.sessionId!, output.uri, output.hash);
+        written = output.uri;
+        throw new TypeError('fetch failed');
+      }),
+      systemPromptForAgent: () => 'Read',
+      getActiveTurn: () => delegatingTurn(),
+    });
+    const result = await runner.createSubagentTools('general', sessionId)[0]!.execute('child-failed', {
+      goal: 'Read the replay',
+      task: 'Read',
+      scope: 'fixture',
+      acceptedFacts: [],
+      hypotheses: [],
+      challengeRefs: [],
+      negativePaths: [],
+      inputArtifactRefs: [],
+      requiredSkillIds: [],
+      stopConditions: [],
+      outputRequirements: 'Readings',
+      budget: {},
+      profile: 'general',
+      mode: 'wait',
+    } as never);
+    expect(result.isError).toBe(true);
+    const projected = JSON.parse((result.content[0] as { text: string }).text) as { writtenBeforeStop?: string[] };
+    expect(projected.writtenBeforeStop).toEqual([written]);
+  } finally {
     if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
     else process.env.RDC_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });

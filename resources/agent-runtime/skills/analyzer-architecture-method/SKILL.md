@@ -19,14 +19,14 @@ Each Claim stays on the layer its evidence supports. This table is the layer def
 
 ## Incremental Architecture Model
 
-Shape: one `ClaimSet` (`kind: claim_set`) titled Architecture Model.
+Shape: one `ClaimSet` (`kind: claim_set`) titled Architecture Model, written by General from the member Claims delegated analysts write.
 
 1. Collect Observed facts with `$capture-facts`, versions with `$resource-versioning`, pass topology with `$pass-graph-analysis`, shader fingerprints / blocks with `$shader-ir-analysis`, and traces with `$cross-capture-alignment`.
 2. Include the observations and reconstructions the approved question needs, plus an explicit Unknown Frontier where applicable. Write an Authoring hypothesis when evidence suggests one, not to fill a layer.
 3. Version by `supersedes` on the previous Architecture Model. Keep a continuing claim's logical `claimId` across versions and use a new ID only for a genuinely new claim; before retiring an ID, check the evidence that depends on it. Each version names what changed, what stayed, and what remains unknown.
 4. Mark `ready` only with provenance (`$artifact-provenance`).
 
-Before delivering, compare the requested coverage with the actual observations. A major relationship within the approved goal that an available, authorized query can still distinguish is checked, or the reason it cannot run is recorded. Pages or tails of an existing result that were not read are followed or searched, not reported as blockers. The Unknown Frontier records what remains uncertain; it does not show that coverage is complete. Minor resources and unavailable engine semantics need no tracing. Stop at `$renderdoc-execution` 「够了」.
+Before delivering, compare the requested coverage with the actual observations. A major relationship within the approved goal that an available, authorized query can still distinguish is checked, or the reason it cannot run is recorded. Pages or tails of an existing result that were not read are followed or searched, not reported as blockers. The Unknown Frontier records what remains uncertain; it does not show that coverage is complete. Minor resources and unavailable engine semantics need no tracing. Stop at `$renderdoc-execution` 「交付标准」.
 
 ## 多 capture：由应用管理身份
 

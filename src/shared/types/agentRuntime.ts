@@ -150,6 +150,10 @@ export interface AgentApprovalEventPayload {
   kind?: 'tool' | 'ask_user' | 'run_start' | 'plan_review';
   toolCallId?: string;
   toolName?: string;
+  /** The redacted arguments under decision, so an approval raised inside a child execution shows what it asks. */
+  argumentsPreview?: string;
+  /** The host a user approval lets the session reach from then on. */
+  sessionHost?: string;
   risk?: 'low' | 'medium' | 'high';
   reviewer?: 'auto_review';
   question?: string;

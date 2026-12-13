@@ -11,6 +11,7 @@ Use this skill for Knowledge retrieval that is larger than a single deterministi
 2. Read the versioned preview or relevant sections first and the full card when needed. For `knowledge_read`, an unversioned first read must use `mode: summary`; section, range and full require the current `contentHash` from search or summary. Use the returned headings and line count to select source ranges. If the version changed, search or read the summary again. Follow pagination with the returned index revision. Declared images include scoped `read_image` arguments; pixels remain unobserved until that call succeeds.
 3. Read only the cards needed to answer the question. Cite `cardId` and `contentHash` for every used card.
 4. Compile a sourced Brief or Pack with match reasons and lane hits.
-5. Return the source versions, applicability, counterexamples and concrete checks that distinguish the relevant mechanisms. Do not dump the full retrieval transcript.
+5. When no card covers the same symptom on the same platform (API, driver or device), continue in the same delegation with $knowledge-research: search the web for known issues of this symptom on the current API, driver or device.
+6. Return the source versions, applicability, counterexamples and concrete checks that distinguish the relevant mechanisms. Do not dump the full retrieval transcript.
 
 Use `subagent_report` only for meaningful progress, a blocker, or a required decision within the assigned scope. Do not send routine heartbeats or expand authority through messages. Finish with the structured result and evidence references.

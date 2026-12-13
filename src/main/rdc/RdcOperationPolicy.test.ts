@@ -318,3 +318,47 @@ it('enforces native PC breakpoint items and rejects unimplemented stepping modes
     ).toThrow(/DENIED/);
   }
 });
+
+describe('refusals that say what to do', () => {
+  it('names the missing keys', () => {
+    const schema = { type: 'object', required: ['a', 'b', 'c'], properties: { a: {}, b: {}, c: {} } };
+    expect(() => validateRdcArguments({ a: 1 }, schema)).toThrow(/missing required argument\(s\): b, c/);
+  });
+  it('lists the allowed values and what was given', () => {
+    const schema = { type: 'object', properties: { mode: { enum: ['fast', 'slow'] } } };
+    expect(() => validateRdcArguments({ mode: 'x' }, schema)).toThrow(
+      /args\.mode is not an allowed value: got "x"; allowed values: "fast", "slow"/,
+    );
+  });
+  it('lists the accepted shapes when no alternative or several match', () => {
+    const schema = {
+      oneOf: [
+        { type: 'object', required: ['event_id'], properties: { event_id: {}, depth: {} } },
+        { type: 'object', required: ['name'], properties: { name: {} } },
+      ],
+    };
+    expect(() => validateRdcArguments({}, schema)).toThrow(
+      /exactly one of these shapes: \{event_id, depth\?\} \| \{name\}; it matched 0/,
+    );
+    expect(() => validateRdcArguments({ event_id: 1, name: 'x' }, schema)).toThrow(/it matched 2/);
+  });
+  it('lists the accepted keys for an unknown key', () => {
+    const schema = { type: 'object', additionalProperties: false, properties: { a: {}, b: {} } };
+    expect(() => validateRdcArguments({ z: 1 }, schema)).toThrow(/args\.z is unknown; accepted keys: a, b/);
+  });
+  it('accepts replay identity that restates the value main uses and refuses a different one, naming both', () => {
+    const item = definition();
+    expect(authorizeRdcOperation(item.name, { session_id: 'replay' }, context(item), 'replay').args).toEqual({
+      session_id: 'replay',
+    });
+    expect(() => authorizeRdcOperation(item.name, { session_id: 'foreign' }, context(item), 'replay')).toThrow(
+      /session_id is main-owned replay identity: you gave "foreign" but this call uses "replay"/,
+    );
+  });
+  it('suggests the closest known operations for an unknown name', () => {
+    const item = definition();
+    expect(() => authorizeRdcOperation('rd.texture.quer', {}, context(item), 'replay')).toThrow(
+      /unknown operation rd\.texture\.quer; closest known operations: rd\.texture\.query/,
+    );
+  });
+});

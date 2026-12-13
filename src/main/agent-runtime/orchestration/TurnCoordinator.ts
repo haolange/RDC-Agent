@@ -40,7 +40,7 @@ export interface TurnEventSink {
 }
 
 export interface TurnCompletionDeclaration {
-  disposition: 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
+  disposition: 'completed' | 'partial' | 'blocked' | 'budget_paused';
   evidenceRefs: readonly { uri: string; hash: string }[];
   /** Host-verified user override citing a session user message that authorized closing as partial or blocked. */
   userOverride?: {
@@ -51,6 +51,8 @@ export interface TurnCompletionDeclaration {
   };
   /** Set by the host when an independent child finishes, outside the model's tool arguments. */
   reviewedArtifacts?: Array<{ uri: string; hash: string }>;
+  /** Set by the host: the investigation records the child wrote while it ran. */
+  writtenArtifacts?: Array<{ uri: string; hash: string }>;
   /** Set by the host when capture restoration could not be confirmed; outside the model's tool arguments. */
   captureRestoreFailures?: CaptureRestoreFailureEntry[];
   result?: {
@@ -178,14 +180,18 @@ export interface SubagentBudgetState {
   wallPausedAt: number | null;
   activeChildren: number;
   budget: SubagentBudget;
+  /** The mission the root turn works under, inherited by every delegated child so its record writes can default to it. */
+  investigationMission?: import('@shared/types/renderdocInvestigation').InvestigationMission;
 }
 
 export function createSubagentBudgetState(
   budget: SubagentBudget = DEFAULT_SUBAGENT_BUDGET,
   depth = 0,
+  investigationMission?: SubagentBudgetState['investigationMission'],
 ): SubagentBudgetState {
   return {
     depth,
+    investigationMission,
     childrenSpawned: 0,
     aggregateToolCalls: 0,
     wallStartedAt: Date.now(),
@@ -275,11 +281,15 @@ export class TurnHandle {
   closingReview: import('./ClosingReviewGate').ClosingReviewGate | null = null;
   /** This turn executes an approved plan and must not complete while delegated work remains active. */
   requiresApprovedGoalClosure = false;
+  /** The outputs the approved plan's contract requires; completed needs a completed Task filling each one. */
+  requiredOutputs: readonly import('@shared/types/taskExecution').CompletionRequirement[] = [];
   /** Verifies a user-override messageId against durable session user messages, returning its text when valid. */
   verifyUserOverrideMessage: ((userMessageId: string) => string | null) | null = null;
   /** Lists eligible human-authored post-approval user messages that may authorize userOverride. */
   eligibleUserOverrideMessages: (() => Array<{ userMessageId: string; excerpt: string; createdAt: number }>) | null =
     null;
+  /** What the host did for the model during a turn_complete call (joined delegations, a capture restore), told in its result. */
+  private completionNotes: string[] = [];
   /** Current ordinary provider-loop budget, observed at the request boundary. */
   providerLoopBudget: { remaining: number; limit: number } | null = null;
 
@@ -433,6 +443,19 @@ export class TurnHandle {
     if (this.aborted) return false;
     this.eventSink?.onEvent?.(event);
     return true;
+  }
+
+  noteCompletionAction(note: string): void {
+    this.completionNotes.push(note);
+  }
+
+  takeCompletionNotes(): string[] {
+    return this.completionNotes.splice(0);
+  }
+
+  /** Resolves once every producer registered now has finished; unlike abortAndJoin it stops none of them. */
+  async joinProducers(): Promise<void> {
+    await Promise.allSettled(Array.from(this.producers.values(), (producer) => producer.join()));
   }
 
   registerProducer(producer: TurnProducer): () => void {

@@ -13,8 +13,8 @@ import type { WorkProcessRow } from './workProcessTypes';
 
 vi.mock('../../i18n', () => ({
   useI18n: () => ({
-    t: (key: string, values?: { completed: number; total: number }) =>
-      values ? `${values.completed} / ${values.total} completed` : key,
+    t: (key: string, values?: { completed?: number; total?: number; title?: string }) =>
+      values?.title ? `${key}: ${values.title}` : values ? `${values.completed} / ${values.total} completed` : key,
   }),
 }));
 
@@ -57,14 +57,14 @@ it('shows event type, completion count and distinct state icons without a fake d
   expect(document.querySelector('.task-pending .task-status-marker')?.getAttribute('aria-label')).toBe(
     'chat.taskWaitingDependencies',
   );
-  expect(document.querySelector('.task-pending details')?.hasAttribute('open')).toBe(false);
-  expect(document.querySelectorAll('.task-blocked')).toHaveLength(1);
-  expect(document.querySelector('.task-blocked details')?.hasAttribute('open')).toBe(false);
-  expect(document.querySelector('.task-blocked summary')?.textContent).toBe('Blocked');
-  expect(document.querySelector('.task-blocked details[data-locate] > summary .work-row-title')?.textContent).toBe(
-    'Blocked',
+  // Prerequisites and reasons read without expanding anything.
+  expect(document.querySelector('details')).toBeNull();
+  expect(document.querySelector('.task-pending .work-process-task-snapshot-wait')?.textContent).toBe(
+    'chat.taskDependency.unfinished: Upstream',
   );
-  expect(document.querySelector('.task-completed [data-locate]')).toBeNull();
+  expect(document.querySelectorAll('.task-blocked')).toHaveLength(1);
+  expect(document.querySelector('.task-blocked .work-row-title')?.textContent).toBe('Blocked');
+  expect(document.querySelector('.task-completed .work-process-task-snapshot-wait')).toBeNull();
   expect(document.querySelector('.task-blocked .work-process-task-snapshot-reason')?.textContent).toBe(
     'Waiting for input',
   );

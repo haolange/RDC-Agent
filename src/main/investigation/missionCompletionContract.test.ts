@@ -288,7 +288,8 @@ describe('missionCompletionContract', () => {
       source: claim,
       claimIds: [(claim.record as ClaimRecord).claimId],
     });
-    expect(() => enforceMissionTurnReadiness(input)).toThrow(/evidenceRefs/);
+    // Citing nothing binds the only ready report, which then fails its own content check.
+    expect(() => enforceMissionTurnReadiness(input)).toThrow(/causal conclusion/);
     expect(() => enforceMissionTurnReadiness({ ...input, evidenceRefs: [reportRef(report)] })).toThrow(
       /Localization alone/,
     );
@@ -369,21 +370,18 @@ describe('missionCompletionContract', () => {
     ).toBeUndefined();
   });
 
-  it.each(['partial', 'blocked', 'cancelled'] as const)(
-    'allows honest %s without promoting a report',
-    (disposition) => {
-      expect(() =>
-        enforceMissionTurnCompletion({
-          profileId: 'debugger',
-          completionContract: 'investigation-report',
-          investigationMission: 'debugger',
-          sessionId: SESSION_ID,
-          finalAnswerText: 'Unresolved.',
-          disposition,
-        }),
-      ).not.toThrow();
-    },
-  );
+  it.each(['partial', 'blocked'] as const)('allows honest %s without promoting a report', (disposition) => {
+    expect(() =>
+      enforceMissionTurnCompletion({
+        profileId: 'debugger',
+        completionContract: 'investigation-report',
+        investigationMission: 'debugger',
+        sessionId: SESSION_ID,
+        finalAnswerText: 'Unresolved.',
+        disposition,
+      }),
+    ).not.toThrow();
+  });
 
   it.each(MISSIONS)('%s cannot complete without a report', (mission) => {
     const { service } = createInvestigationHarness();
@@ -470,8 +468,9 @@ describe('missionCompletionContract', () => {
       service,
       independentReviews: extras.independentReviews,
     };
+    // Citing nothing binds the only ready report; a citation of another record or version is refused.
+    expect(() => enforceMissionTurnReadiness({ ...base, evidenceRefs: [] })).not.toThrow();
     for (const evidenceRefs of [
-      [],
       [{ ...reportRef(report), uri: 'session://investigation/records/other.json' }],
       [{ ...reportRef(report), hash: `sha256:${'0'.repeat(64)}` }],
     ]) {
@@ -773,13 +772,13 @@ describe('missionCompletionContract', () => {
     ).toBeUndefined();
     // Incomplete reads name the exact missing references.
     expect(debuggerCompletionGap(report, service, SESSION_ID, [[source, experiment]])).toMatch(
-      /Independent verifier must read missing required references:.*baseline.*variant/i,
+      /not been read by any completed independent review:.*baseline.*variant.*inputArtifactRefs/i,
     );
     expect(
       debuggerCompletionGap(report, service, SESSION_ID, [
         [{ ...source, hash: '0'.repeat(64) }, experiment, baseline, variant],
       ]),
-    ).toMatch(/Independent verifier/);
+    ).toMatch(/not been read by any completed independent review/);
     expect(debuggerCompletionGap({ ...report, experimentIds: [] }, service, SESSION_ID, independentReviews)).toMatch(
       /experimentId/,
     );
@@ -819,7 +818,7 @@ describe('missionCompletionContract', () => {
       /No independent review counts.*independentOfTaskIds/,
     );
     expect(() => enforceMissionTurnReadiness({ ...base, independentReviews: [[reportRef(obs)]] })).toThrow(
-      /Independent verifier must read/,
+      /not been read by any completed independent review/,
     );
     expect(() =>
       assertMissionTurnCompletion({ ...base, independentReviews: [[reportRef(obs), reportRef(ev)]] }),

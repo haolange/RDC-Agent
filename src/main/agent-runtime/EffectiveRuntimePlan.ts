@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'crypto';
 import { DEFAULT_CONTEXT_COMPACTION_PERCENT } from '@shared/types/modelCapability';
 import { resolveEffectiveCompactionPercent } from '@shared/utils/contextBudget';
 import { isRdcLeaseToolName, stripRdcLeaseToolsFromAllowlist } from '@shared/constants/rdcLeaseTools';
+import { expandCanonicalToolToken } from '@shared/constants/agentToolTokens';
 import { filterToolsWithinCeiling } from '@shared/constants/toolAccess';
 import { agentAccessCeiling, agentCompletionContract, type AgentCompletionContract } from '@shared/types/agentManifest';
 import { freezeDelegationCapsule } from './orchestration/delegationCapsule';
@@ -234,6 +235,19 @@ function freezeHandoff(handoff: AgentHandoffDefinition): FrozenHandoffDefinition
   });
 }
 
+const KNOWLEDGE_TOOL_IDS = expandCanonicalToolToken('knowledge');
+
+/**
+ * Knowledge roots open file reads only for a turn whose tools include Knowledge; others delegate retrieval. An empty
+ * allowlist allows every tool (see activeToolNamesForPlan).
+ */
+function grantsKnowledgeTools(toolAllowlist: readonly string[]): boolean {
+  if (toolAllowlist.length === 0) return true;
+  return KNOWLEDGE_TOOL_IDS.some((name) =>
+    toolAllowlist.some((entry) => entry === name || (entry.endsWith('*') && name.startsWith(entry.slice(0, -1)))),
+  );
+}
+
 function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): EffectiveRuntimePlan {
   const policy = input.policy ?? compileEffectivePolicy(input.projectRootPath);
   const permissionConstraints: Omit<AgentPermissionSettings, 'mode'> = {
@@ -242,7 +256,6 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     allowedCommandPrefixes: [...input.permissionConstraints.allowedCommandPrefixes],
     deniedCommandPrefixes: [...input.permissionConstraints.deniedCommandPrefixes],
   };
-  const knowledgeReadRoots = freezeStringList(input.knowledgeReadRoots);
   const profileSkills = freezeStringList(input.profile?.skills ?? []);
   const profileMaxTurns =
     typeof input.profile?.maxTurns === 'number' && input.profile.maxTurns > 0 ? input.profile.maxTurns : null;
@@ -265,6 +278,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     ? stripRdcLeaseToolsFromAllowlist(input.toolAllowlist)
     : input.toolAllowlist;
   const toolAllowlist = freezeStringList(withoutSubagent(applyCeiling(rawAllowlist)));
+  const knowledgeReadRoots = freezeStringList(grantsKnowledgeTools(toolAllowlist) ? input.knowledgeReadRoots : []);
   const skillIntersection =
     input.skillIntersection === undefined || input.skillIntersection === null
       ? null

@@ -450,7 +450,7 @@ describe('BackgroundSubagentService', () => {
     expect((await registry('s1').getExecution(execution.id))?.status).toBe('completed');
   });
 
-  it('restores the child-local Capsule ledger on an explicit later execution', async () => {
+  it('starts the child-local Capsule ledger of an explicit later execution from its own consumption', async () => {
     const restored: number[] = [];
     const limitedCapsule = { ...capsule, budget: { ...capsule.budget, maxToolCalls: 1 } };
     const { service, registry } = harness(async (input) => {
@@ -503,11 +503,11 @@ describe('BackgroundSubagentService', () => {
       capsule: limitedCapsule,
     });
     await service.join(second.id);
-    expect(restored).toEqual([0, 1]);
+    expect(restored).toEqual([0, 0]);
     expect((await registry('s1').getExecution(second.id))?.budget.toolCalls).toBe(1);
   });
 
-  it('restores the shared root ledger without a parent execution on a later turn', async () => {
+  it('charges a retry on a later turn to that turn root without a parent execution', async () => {
     const observed: number[] = [];
     const { service, registry } = harness(async (input) => {
       observed.push(input.policyBudget!.toolCalls);
@@ -587,7 +587,8 @@ describe('BackgroundSubagentService', () => {
       }),
     });
     await service.join(second.id);
-    expect(observed).toEqual([0, 1]);
-    expect((await registry('s1').getExecution(second.id))?.rootBudgetId).toBe('turn:first');
+    expect(observed).toEqual([0, 0]);
+    expect((await registry('s1').getExecution(first.id))?.rootBudgetId).toBe('turn:first');
+    expect((await registry('s1').getExecution(second.id))?.rootBudgetId).toBe('turn:second');
   });
 });

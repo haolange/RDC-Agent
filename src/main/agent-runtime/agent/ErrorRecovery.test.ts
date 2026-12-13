@@ -117,6 +117,14 @@ describe('ErrorRecovery', () => {
       expect(recovery.classifyError(makeErr('ETIMEDOUT'))).toBe('network_error');
     });
 
+    it('undici 的 fetch failed（错误码在 cause 上）应分类为 network_error 并重试', () => {
+      const failed = new TypeError('fetch failed', {
+        cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }),
+      });
+      expect(recovery.classifyError(failed)).toBe('network_error');
+      expect(recovery.decide(failed).type).toBe('retry');
+    });
+
     it('应识别 AbortError 为 network_error', () => {
       expect(recovery.classifyError(makeErr('AbortError: aborted'))).toBe('network_error');
     });

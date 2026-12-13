@@ -22,6 +22,7 @@ import type {
   ConversationAnswerUserInputRequest,
   ConversationAnswerToolApprovalRequest,
   ConversationAnswerPlanReviewRequest,
+  RetryPlanExecutionRequest,
   ConversationAnswerPlanReviewResult,
   ConversationGetAttachmentPreviewRequest,
   ConversationGetAttachmentPreviewResult,
@@ -243,7 +244,9 @@ export interface ElectronAPI {
     cancelActiveTurn: (request?: ConversationCancelActiveTurnRequest) => Promise<ConversationCancelActiveTurnResult>;
     answerUserInput: (request: ConversationAnswerUserInputRequest) => Promise<void>;
     answerToolApproval: (request: ConversationAnswerToolApprovalRequest) => Promise<void>;
-    answerPlanReview: (request: ConversationAnswerPlanReviewRequest) => Promise<ConversationAnswerPlanReviewResult>;
+    answerPlanReview: (
+      request: ConversationAnswerPlanReviewRequest | RetryPlanExecutionRequest,
+    ) => Promise<ConversationAnswerPlanReviewResult>;
     getHistory: (sessionId: string) => Promise<{
       messages: ConversationMessage[];
       planReview: PlanReviewProjection | null;
@@ -482,6 +485,12 @@ export interface ElectronAPI {
     getEffectiveModel: (agentId: string) => Promise<EffectiveModel | null>;
     getEffectiveCatalog: (providerId: string, accountId?: string) => Promise<EffectiveCatalogSnapshot | null>;
     hasProviderSecret: (providerId: string) => Promise<{ hasSecret: boolean; maskedPreview?: string }>;
+    /** Ids of the web search rows that hold a stored key; the keys themselves never leave main. */
+    webSearchKeys: () => Promise<string[]>;
+    /** Stores or (with null) removes one row's key; fails closed when the system cannot encrypt it. */
+    setWebSearchKey: (entryId: string, key: string | null) => Promise<{ hasKey: boolean }>;
+    /** One real search through that row alone, to show whether it works. */
+    checkWebSearchService: (entryId: string) => Promise<WebSearchCheckResult>;
     importAgentManifest: (filePath: string) => Promise<SettingsView>;
     saveAgentDefinition: (request: AgentDefinitionSaveRequest) => Promise<AgentDefinitionSaveResult>;
     getAgentDefinitionCommit: (
@@ -558,7 +567,6 @@ export interface ElectronAPI {
       id: string,
       agent: string,
       label: string,
-      expectedPlanHash?: string,
     ) => Promise<{ session: SessionRecordSnapshot; suggestion: PlanReviewHandoffSuggestion }>;
   };
 
@@ -638,4 +646,20 @@ export interface ElectronAPI {
 
   on: (channel: RendererEventChannel, callback: (...args: unknown[]) => void) => void;
   off: (channel: RendererEventChannel, callback: (...args: unknown[]) => void) => void;
+}
+
+/** What one row's check found: it answered, or why not (the detail is technical and goes to copy details). */
+export interface WebSearchCheckResult {
+  outcome:
+    | 'answered'
+    | 'no_results'
+    | 'no_relevant_results'
+    | 'key_missing'
+    | 'passed_over'
+    | 'rate_limited'
+    | 'quota_exhausted'
+    | 'key_invalid'
+    | 'unavailable';
+  detail?: string;
+  resultCount: number;
 }

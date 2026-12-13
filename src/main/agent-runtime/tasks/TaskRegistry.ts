@@ -1,13 +1,13 @@
 import { type TaskExecutionPreparation } from '@shared/types/taskExecution';
 import { AppError } from '@shared/errors/appError';
 import { TASK_INTERRUPTED_REASONS } from '@shared/constants/taskStatusReasons';
-import { lifecycleLedger } from '../../runtime/LifecycleLedger';
-import { interruptionCauseOf } from '../../runtime/previousInstanceDiagnosis';
 import {
   CompletionRequirementsSchema,
   EstimatedToolCallsSchema,
   TaskExecutionRequirementsSchema,
-} from '../../sessions/run/planTaskRequirements';
+} from '@shared/types/taskExecution';
+import { lifecycleLedger } from '../../runtime/LifecycleLedger';
+import { interruptionCauseOf } from '../../runtime/previousInstanceDiagnosis';
 import { TaskRuntimeEpochSchema } from './taskExecutionSchemas';
 import {
   type SettleTaskExecutionOptions,
@@ -19,17 +19,15 @@ import {
 } from './TaskContracts';
 import { cancelOwnedTaskExecution } from './TaskExecutionOwners';
 import {
-  assertApprovedTaskRequirement,
   assertTaskExecutionStart,
+  assertIndependentSourceTasks,
   assertTaskExecutionPreparation,
   assertTaskExecutionCompletion,
   assertIndependentReviewResult,
   readIndependentTaskSources,
-  hashTaskRequirement,
-  canContinueReviewedSource,
-  canContinueReviewWithNewSources,
+  reviewReexecutionGap,
 } from './TaskExecutionRequirements';
-import { CANCELLING_TASK_TREES, INVALID_RESULT_REFERENCE, isCompletionUnavailable } from './TaskRegistryCore';
+import { CANCELLING_TASK_TREES, INVALID_RESULT_REFERENCE } from './TaskRegistryCore';
 import { TaskExecutionLedger } from './TaskExecutionLedger';
 import { missingRequirementKeys } from './taskDeliverables';
 import {
@@ -38,15 +36,19 @@ import {
   inheritBudget,
   isTerminalExecutionStatus,
   isTerminalTaskStatus,
+  rootBudgetExhaustion,
   sameSettlement,
   validateBudget,
   validateResult,
 } from './taskRegistryRules';
-import type { CompletionRequirement, PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRequirements, TaskRuntimeEpoch } from './taskExecutionSchemas';
 
-export const INVALIDATED_REVIEW_GUIDANCE =
-  'To revise a reviewed result, reexecute the source Task with its unchanged definition (for direct work use task_update status=in_progress), settle it with the new resultRef, then dispatch the same review Task with that current source; preserve consumption and deadlines.';
+/** A completed Task continues by running again; its definition stays what was reviewed and settled. */
+export const COMPLETED_TASK_CONTINUATION =
+  'To continue the same goal, start another execution of this Task (direct: task_update status=in_progress; delegated: subagent with this taskId); its history, consumption and results carry over.';
+const CANCELLED_TASK_GUIDANCE =
+  'A cancelled Task does not run again in this turn. When the user asks to continue it in a later turn, use task_update status=in_progress with resumeCancelled=true; for different work create a new Task.';
 
 export type {
   TaskCompletionResult,
@@ -76,10 +78,13 @@ export interface UpdateTaskOptions {
   owner?: string;
   addBlockedBy?: string[];
   addBlocks?: string[];
+  /** Prerequisite edges to drop; the reciprocal `blocks` of each prerequisite is updated with them. */
+  removeBlockedBy?: string[];
   completionRequirements?: CompletionRequirement[];
   metadata?: Record<string, unknown>;
   result?: TaskCompletionResult;
-  executionRequirements?: TaskExecutionRequirements;
+  /** Merged into the Task's current requirements, then validated whole. */
+  executionRequirements?: Partial<TaskExecutionRequirements>;
   estimatedToolCalls?: number;
 }
 
@@ -92,7 +97,8 @@ function changesDefinition(updates: UpdateTaskOptions): boolean {
     updates.executionRequirements !== undefined ||
     updates.estimatedToolCalls !== undefined ||
     Boolean(updates.addBlockedBy?.length) ||
-    Boolean(updates.addBlocks?.length)
+    Boolean(updates.addBlocks?.length) ||
+    Boolean(updates.removeBlockedBy?.length)
   );
 }
 
@@ -106,7 +112,10 @@ function applyDefinitionUpdates(task: TaskRecord, updates: UpdateTaskOptions): v
   if (updates.executionRequirements !== undefined) {
     if (!task.executionRequired)
       throw new AppError('TASK_EXECUTION_REQUIREMENTS', 'constrained work requires an execution.');
-    task.executionRequirements = TaskExecutionRequirementsSchema.parse(updates.executionRequirements);
+    task.executionRequirements = TaskExecutionRequirementsSchema.parse({
+      ...task.executionRequirements,
+      ...updates.executionRequirements,
+    });
   }
   if (updates.estimatedToolCalls !== undefined)
     task.estimatedToolCalls = EstimatedToolCallsSchema.parse(updates.estimatedToolCalls);
@@ -136,6 +145,8 @@ export class TaskRegistry extends TaskExecutionLedger {
           throw new AppError('TASK_EXECUTION_REQUIREMENTS', 'constrained work requires an execution.');
         await this.assertDependenciesExist(blockedBy);
         await this.assertNoDependencyCycle(id, blockedBy);
+        if (executionRequirements)
+          await assertIndependentSourceTasks(id, executionRequirements.independentOfTaskIds, this.store);
         if (input.parentTaskId) {
           const parent = await this.store.loadTask(input.parentTaskId);
           if (!parent) throw new Error(`Parent task not found: ${input.parentTaskId}`);
@@ -199,40 +210,43 @@ export class TaskRegistry extends TaskExecutionLedger {
       const semanticsChanged = changesDefinition(updates);
       if (isTerminalTaskStatus(task.status) && semanticsChanged) {
         if (task.status === 'completed') {
-          throw new Error(`Completed Task definitions cannot change. ${INVALIDATED_REVIEW_GUIDANCE}`);
+          throw new Error(`Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`);
         }
         throw new Error(
           'Cancelled Task definitions cannot change; explicitly resume the same Task only in a later user-requested turn.',
         );
       }
       if ((next === 'blocked' || next === 'partial') && !(updates.statusReason ?? task.statusReason)?.trim())
-        throw new Error('Partial or blocked tasks require a statusReason.');
-      if (next === 'in_progress' && !(await this.canStart(taskId)))
-        throw new Error('Task dependencies are not completed with verified results.');
+        throw new Error(
+          `A ${next} Task requires a statusReason: pass statusReason with the obstacle or the remaining gap.`,
+        );
+      if (next === 'in_progress') await this.assertDependenciesCompleted(taskId);
       if (next === 'in_progress' && task.executionRequired && !task.currentExecutionId)
         throw new Error('Executable tasks must be started through startExecution.');
-      if ((next === 'pending' || next === 'blocked' || next === 'partial') && task.currentExecutionId) {
-        const active = await this.store.loadExecution(task.currentExecutionId);
-        if (active && !isTerminalExecutionStatus(active.status))
-          throw new Error(
-            next === 'pending'
-              ? 'Settle or cancel and join the active execution before returning its task to pending.'
-              : `Settle or cancel the active execution before marking its task ${next}.`,
-          );
-      }
+      if (next === 'pending' || next === 'blocked' || next === 'partial')
+        await this.assertExecutionSettled(
+          task,
+          next === 'pending'
+            ? 'Settle the active execution (task_update with a status and result) before returning its task to pending; task_stop cancels it.'
+            : `Settle or cancel the active execution before marking its task ${next}.`,
+        );
       if (next === 'completed') {
         await this.assertCanComplete(task, updates.result);
         await this.assertEvidenceOutputs(task, updates.result);
         await this.assertResultUnchallenged(task, updates.result);
       }
-      if (semanticsChanged && task.currentExecutionId) {
-        const active = await this.store.loadExecution(task.currentExecutionId);
-        if (active && !isTerminalExecutionStatus(active.status))
-          throw new Error('Cancel and join the current execution before revising its task.');
-      }
+      if (semanticsChanged)
+        await this.assertExecutionSettled(
+          task,
+          'Settle the current execution (task_update with a status and result) before revising its task; task_stop cancels it.',
+        );
       const relatedTasks =
-        updates.addBlockedBy?.length || updates.addBlocks?.length ? await this.updateLinks(task, updates) : [];
+        updates.addBlockedBy?.length || updates.addBlocks?.length || updates.removeBlockedBy?.length
+          ? await this.updateLinks(task, updates)
+          : [];
       applyDefinitionUpdates(task, updates);
+      if (updates.executionRequirements && task.executionRequirements)
+        await assertIndependentSourceTasks(task.id, task.executionRequirements.independentOfTaskIds, this.store);
       task.status = next;
       task.statusReason =
         updates.statusReason ?? (next === 'blocked' || next === 'partial' ? task.statusReason : undefined);
@@ -241,58 +255,50 @@ export class TaskRegistry extends TaskExecutionLedger {
         (next === 'cancelled' || next === 'blocked' || next === 'partial' ? next : task.disposition);
       if (semanticsChanged) task.revision += 1;
       task.updatedAt = Date.now();
-      await this.assertApprovedRequirement(task);
       await this.store.commit({ tasks: [task, ...relatedTasks] });
       await this.emitTaskChange('updated', task);
       return task;
     });
   }
+  private async assertExecutionSettled(task: TaskRecord, refusal: string): Promise<void> {
+    if (!task.currentExecutionId) return;
+    const active = await this.store.loadExecution(task.currentExecutionId);
+    if (active && !isTerminalExecutionStatus(active.status)) throw new Error(refusal);
+  }
   async startExecution(taskId: string, options: StartTaskExecutionOptions): Promise<TaskExecutionRecord> {
     return this.store.withLock('state', async () => {
       const task = await this.requireTask(taskId);
-      const continuation =
-        (await this.canContinueInvalidatedTask(task)) ||
-        (await canContinueReviewedSource(task, this.store)) ||
-        (await canContinueReviewWithNewSources(task, options, this.store));
-      if (task.parentTaskId && (await this.hasUnavailableAncestor(task.parentTaskId, continuation)))
+      if (task.status === 'cancelled' && !options.resumeCancelled)
+        throw new Error(`Task ${task.id} is cancelled. ${CANCELLED_TASK_GUIDANCE}`);
+      const reviewGap = await reviewReexecutionGap(task, options, this.store);
+      if (reviewGap) throw new AppError('TASK_EXECUTION_REQUIREMENTS', reviewGap);
+      // A completed ancestor reopens while this work runs again; a cancelled or cancelling one stops it.
+      if (task.parentTaskId && (await this.hasUnavailableAncestor(task.parentTaskId, true)))
         throw new Error('Task ancestor is terminal or cancelling.');
       if (await this.hasCancellingAncestor(taskId)) throw new Error('Task or ancestor cancellation is in progress.');
-      if (!(await this.canStart(taskId))) throw new Error('Task dependencies are not completed with verified results.');
-      await this.assertApprovedRequirement(task);
+      await this.assertDependenciesCompleted(taskId);
       await assertTaskExecutionStart(task, options, this.store);
       if (options.resumeCancelled) await this.assertCancelledContinuation(task, options);
-      else if (isTerminalTaskStatus(task.status) && !continuation) {
-        const guidance =
-          task.status === 'completed' && task.executionRequirements?.independentOfTaskIds.length
-            ? ` ${INVALIDATED_REVIEW_GUIDANCE}`
-            : '';
-        throw new Error(`Terminal task cannot start another execution: ${task.status}.${guidance}`);
-      }
       if (task.status === 'in_progress')
         throw new Error(
-          'An in-progress task cannot start another execution. To delegate distinct work while this parent stays active, create a child Task with parentTaskId and dispatch that child. To retry the same Task, settle or cancel and join its current execution first; a delegated runner starts its own execution.',
+          'An in-progress task cannot start another execution. To delegate distinct work while this parent stays active, create a child Task with parentTaskId and dispatch that child. To retry the same Task, settle its current execution first (task_update with a status and result, or task_stop to cancel it); a delegated runner starts its own execution.',
         );
       if (task.currentExecutionId) {
         const current = await this.store.loadExecution(task.currentExecutionId);
         if (current && !isTerminalExecutionStatus(current.status))
           throw new Error(
-            `Task already has an active execution: ${current.id}. Settle or cancel and join it first; setting pending does not release it.`,
+            `Task already has an active execution: ${current.id}. Settle it first (task_update with a status and result, or task_stop to cancel it); setting pending does not release it.`,
           );
       }
       const previous = await this.store.listExecutions(taskId);
       const generation = Math.max(0, ...previous.map((x) => x.generation)) + 1;
       const parent = options.parentExecutionId ? await this.requireExecution(options.parentExecutionId) : undefined;
-      const rootBudgetId = parent?.rootBudgetId ?? previous.at(-1)?.rootBudgetId ?? options.rootBudgetId;
+      const rootBudgetId = parent?.rootBudgetId ?? options.rootBudgetId ?? previous.at(-1)?.rootBudgetId;
       if (rootBudgetId) {
         const rootBudget = await this.store.loadRootBudget(rootBudgetId);
         if (!rootBudget) throw new Error('Root Task budget does not exist.');
-        if (
-          rootBudget.deadlineAt <= Date.now() ||
-          rootBudget.toolCalls >= rootBudget.maxToolCalls ||
-          rootBudget.subagents > rootBudget.maxSubagents
-        ) {
-          throw new Error('Root Task budget is exhausted.');
-        }
+        const exhausted = rootBudgetExhaustion(rootBudget);
+        if (exhausted) throw new Error(exhausted);
       }
       const budget = inheritBudget(options.budget, previous.at(-1)?.budget, parent?.budget);
       validateBudget(budget, true);
@@ -353,7 +359,6 @@ export class TaskRegistry extends TaskExecutionLedger {
         throw new Error('Completed task result cannot declare missing requirements.');
       }
       if (options.result.disposition === 'completed') {
-        await this.assertApprovedRequirement(task);
         await assertTaskExecutionCompletion(task, execution, this.store);
         await assertIndependentReviewResult(task, options.result, this.store);
         await this.assertCompletionClosure(task);
@@ -409,7 +414,6 @@ export class TaskRegistry extends TaskExecutionLedger {
       this.assertCurrent(task, execution, expectedGeneration);
       if (isTerminalExecutionStatus(execution.status) || execution.status === 'cancelling')
         throw new Error('Cannot prepare a settled or cancelling execution.');
-      await this.assertApprovedRequirement(task);
       await assertTaskExecutionPreparation(task, execution.mode, preparation, this.store);
       if (execution.preparation && JSON.stringify(execution.preparation) !== JSON.stringify(preparation))
         throw new AppError('TASK_EXECUTION_REQUIREMENTS', 'execution preparation is immutable.');
@@ -457,65 +461,6 @@ export class TaskRegistry extends TaskExecutionLedger {
       }
       if (changed.length) await this.store.commit({ executions: changed });
       return changed.length;
-    });
-  }
-  /** Every approved Task that keeps the goal from completing, each with the requirement it misses. */
-  async approvedTaskGaps(): Promise<Array<{ task: TaskRecord; error: Error }>> {
-    const gaps: Array<{ task: TaskRecord; error: Error }> = [];
-    for (const snapshot of await this.approvedRequirements()) {
-      const task = await this.requireTask(snapshot.taskId);
-      try {
-        await this.assertApprovedRequirement(task);
-        if (task.status !== 'completed')
-          throw new AppError('TASK_EXECUTION_REQUIREMENTS', `approved Task is not completed: ${task.id}`);
-        await this.assertCanComplete(task);
-      } catch (error) {
-        if (!isCompletionUnavailable(error)) throw error;
-        gaps.push({ task, error });
-      }
-    }
-    return gaps;
-  }
-  /** Install only a user-approved, hash-bound proposal. Does not start or reset an execution. */
-  async installApprovedTaskRevisions(snapshots: readonly PlanTaskRequirement[]): Promise<void> {
-    await this.store.withLock('state', async () => {
-      const changed: TaskRecord[] = [];
-      for (const snapshot of snapshots) {
-        const task = await this.requireTask(snapshot.taskId);
-        if (snapshot.replacesRevision === undefined) {
-          assertApprovedTaskRequirement(task, [snapshot]);
-          if (task.revision !== snapshot.revision)
-            throw new AppError('TASK_PLAN_REVISION_CONFLICT', 'Task changed since plan submission.');
-          continue;
-        }
-        if (task.revision === snapshot.revision) {
-          assertApprovedTaskRequirement(task, [snapshot]);
-          continue;
-        }
-        if (task.status === 'completed')
-          throw new AppError('TASK_PLAN_REVISION_CONFLICT', 'completed Tasks cannot be reopened.');
-        const active = task.currentExecutionId ? await this.store.loadExecution(task.currentExecutionId) : null;
-        if (active && !isTerminalExecutionStatus(active.status))
-          throw new AppError('TASK_PLAN_REVISION_CONFLICT', 'cancel and join before revising active work.');
-        if (
-          task.revision !== snapshot.replacesRevision ||
-          hashTaskRequirement(task) !== snapshot.previousRequirementHash
-        ) {
-          throw new AppError('TASK_PLAN_REVISION_CONFLICT', 'Task changed since the approved proposal was prepared.');
-        }
-        changed.push({
-          ...task,
-          subject: snapshot.subject,
-          description: snapshot.description,
-          completionRequirements: snapshot.completionRequirements.map((requirement) => ({ ...requirement })),
-          executionRequirements: snapshot.executionRequirements,
-          estimatedToolCalls: snapshot.estimatedToolCalls,
-          revision: snapshot.revision,
-          updatedAt: Date.now(),
-        });
-      }
-      if (changed.length) await this.store.commit({ tasks: changed });
-      for (const task of changed) await this.emitTaskChange('updated', task);
     });
   }
   async reconcileInterruptedExecutions(): Promise<TaskExecutionRecord[]> {

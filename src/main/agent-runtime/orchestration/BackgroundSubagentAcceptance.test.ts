@@ -138,7 +138,11 @@ it('does not publish a completed message when required output validation fails',
   });
   await service.join(execution.id).catch(() => undefined);
   const current = await service.query('owner', execution.id);
-  expect(['blocked', 'failed']).toContain(current?.status);
+  expect(current).toMatchObject({
+    status: 'partial',
+    result: { disposition: 'partial', summary: expect.stringContaining('Settled partial by the runtime') },
+  });
+  expect(current?.result?.missingRequirements?.length).toBeGreaterThan(0);
   const messages = await service.messages('owner', execution.id);
   expect(
     messages.messages
@@ -246,7 +250,7 @@ it('keeps nested result events with the live immediate parent then transfers onl
   expect((await service.beforeParentProviderRequestMessages('owner')).messages).toEqual([]);
 });
 
-it('retains new-parent spending when retry joins an older task root budget', async () => {
+it('charges a retry to the new parent root and leaves the older root with its own consumption', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'background-budget-independent-'));
   roots.push(root);
   let registry!: TaskRegistry;
@@ -335,6 +339,8 @@ it('retains new-parent spending when retry joins an older task root budget', asy
     policyBudget: nextPolicy,
   });
   await service.join(third.id);
-  expect(observed).toEqual([2, 3, 3]);
-  expect((await registry.getExecution(second.id))?.rootBudgetId).toBe('old-turn-root');
+  expect(observed).toEqual([2, 1, 1]);
+  expect((await registry.getExecution(first.id))?.rootBudgetId).toBe('old-turn-root');
+  expect((await registry.getExecution(second.id))?.rootBudgetId).toBe('new-turn-root');
+  expect((await registry.getExecution(third.id))?.rootBudgetId).toBe('new-turn-root');
 });

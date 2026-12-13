@@ -86,15 +86,15 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
    - 迟到 event 按 generation 丢弃。无 durable session 的 turn/slot 使用 ephemeral scope id（禁止 `__anon__` / `__no_session__`）。
    - Conversation Stop 相位语义：`preparing` 干净撤销；`committing` / `running` 单调落停。Renderer 对 monotonic-stopped 的 turn/request 丢弃迟到的 `draft|streaming` patch。
    - 会话工作块与工具的取消记为 cancelled，未执行记为 skipped，真实失败记为 error，不伪造用户拒绝；main 与乐观停止共用同一纯结算。
-   - 当前计划携带 owning Turn，修订与决定都核对真实归属。包含审阅交互的 result 不再重复提供 handoff，计划执行动作只位于待审 Composer。
+   - 当前计划携带 owning Turn，修订与决定都核对真实归属。包含审阅交互的 result 不再重复提供 handoff，计划批准和未发送计划的重试共用 Composer 计划面板。
 7. **失败有分类**：安全类 fail-closed；完整性 degrade-safe；可用性 recoverable。跨边界的失败是带登记码的 `AppError`，IPC 以错误结果返回，renderer 按码经 `humanizeError` 出文案。分类与错误契约权威见 `docs/contracts/failure-model.md`。
 8. **无 legacy 双轨**：新结构替代旧结构时直接收敛；不保留兼容 shim。持久化格式不带版本号，格式变更即 fail-fast 并点名文件或目录；不做运行时迁移，也不提供转换工具。
 9. **对话模型**：Composer 底栏与 `/model` 选择的是**当前对话模型**，不写回 Settings。
-   - Agent 的模型由 Settings → Agents 决定：用户设置 `agentModels` 保存默认模型与推理档位，加按 Agent 的逐字段覆盖。项目不能指定模型，`.agent.md` 不声明模型。Agent 模型只在用户还没点选时作为种子。
+   - Agent 的模型由 Settings → Agents 决定：用户设置 `agentModels` 保存默认模型与推理档位，加按 Agent 的逐字段覆盖。项目不能指定模型，`.agent.md` 不声明模型。未指定会话模型时，按当前 Agent 解析模型与推理档位。
    - 未 override 是显式可选状态（菜单「按 Agent 配置」与 `/model default`）：有 session 时清除写入 `SessionRecord.modelOverride = null`，无 session 时清 Composer 草稿。Agent route 当前不可执行时禁止清除。
    - `/model` 与底栏共用 EffectiveCatalog + `isAgentToolExecutableModel` 可选集；裸 `default` 先于 `provider:model` 解析，真名叫 `default` 的模型用 canonical `provider:model` 逃生。
    - 有 session 时写入 `SessionRecord.modelOverride`；无 session 时只记 Composer 草稿，首次发送随 `configurationCommit` 进入 `resolveAgentRoutePreflight`，并在 session 落地后粘性保存。
-   - 切 Agent **不清**模型；父 session 模型 **不传** sub agent。
+   - 切 Agent 保留显式模型覆盖；父 session 模型 **不传** sub agent。
    - Agent 可执行模型必须具备 source-backed `toolCalling.supported` 与已实现的 structured-tool adapter。`unknown` / `unsupported` 不是选择项；已持久 override 或 Agent route 指向它们时 fail-closed，并给出同 provider 已验证的候选项，不静默回退。
    - Settings catalog 保留完整可审计记录。非法 model fail-closed，不回退 Agent 种子。
 10. **Agent Shell**：命令工具 id 是 `shell`。
@@ -112,9 +112,9 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
 
 计划确认区与 Composer 共用会话模型覆盖和回合参数：
 
-- 进入计划审批不切换到执行目标 Agent 的默认模型；无覆盖时继续使用当前对话的有效模型。
-- 批准前，继承的模型与 Effort、Fast、Max 经既有接口一并保存到同一 SessionRecord，使交接后的新请求保持一致。保存中或保存失败时不能批准计划；授权交接等待最新保存，再由主进程按执行目标 Agent 判定所选模型可执行（与回合启动同一函数 `resolveExecutableRoute`）。
-- 相同模型的 Agent 切换、目录刷新和控件重挂不重置参数；用户换模型时才按新能力合法化。
+- 普通 Composer 和计划面板共用「按 Agent 配置」。跟随时只显示该选项，批准保留空覆盖，执行模型与推理档位按目标 Agent 解析。
+- 批准前等待模型与参数保存成功。主进程按目标 Agent 校验可执行性。明确选择模型时，交接保留该模型与 Effort、Fast、Max。
+- 跟随时，手动调整的参数仅在当前 Agent 有效。切换 Agent、重新选择跟随或执行 `/model default` 会清除手调值。目录刷新与控件重挂保留当前选择。
 - prepare/commit 后禁用的 Composer 显示主进程确认的 route/controls：准备中保留所选模型与参数并以阶段提示标明待确认，确认后显示冻结请求事实。
 - 停用、断连或模型失效时保留配置引用，不自动清除覆盖或切换路由；历史和在途请求按冻结快照显示。
 - 发送与「执行计划」只在未选模型时不可用，不按 renderer 的目录副本预先门控，也不预先显示「不可用／加载中」。主进程 `resolveExecutableRoute` 是唯一判定：等待首轮目录加载，结果只是「未证实」时静默强制刷新一次目录再判，仍不可执行才在动作处失败，失败码区分登录失效、模型禁用、不支持工具与模型不可用。
@@ -491,7 +491,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 - `TaskRecord.metadata`、`AgentProfile.metadata`、`ConversationMessage` 不带领域字段；垂直记录只引用 task id。用户消息上的 `planReference`（计划 id、版本、hash、冻结 URI、标题、目标 Agent 与声明标签）是通用 harness 字段，记录该消息执行或修订哪一份已审计划。
 - RDC 操作集合不注册为独立模型工具，RDC 不是 MCP；RDC 是外部 CLI，无内置副本。
   - **Live RDC** 要求冻结 `access-ceiling: full`、owning lease，以及 Settings 配置的 CLI 与结构化 `shell.rdc`。
-  - `read-only` 天花板的 profile（内置 Debugger / Analyzer / Optimizer）不能使用 `shell` 或 `code_interpreter`；它们用 `runtime_context` 读取会话身份，在拥有 lease 时看到其中的 `rdc` 载荷；它们不持有 `rdc_probe`，现场观察以委派 lease 交给 executor，executor 随父级收窄为只读，只能执行 `rdc_probe` 的只读查询。Full access 不抬高天花板。
+  - `read-only` 天花板的 profile（内置 Debugger / Analyzer / Optimizer）不能使用 `shell` 或 `code_interpreter`；它们用 `runtime_context` 读取会话身份，在拥有 lease 时看到其中的 `rdc` 载荷；它们不持有 `rdc_probe`，现场观察以委派 lease 交给 executor，executor 随父级收窄为只读，只能经 `rdc_probe` 的 `probe` 调用目录里的只读操作。Full access 不抬高天花板。
 - Knowledge 持久写入仅 human review；`FullAccess` 不可绕过；无自动 Memory / Knowledge / Candidate / Promote。
 - 新结构替代旧结构时直接收敛，不保留 legacy / deprecated shim。
 - 禁止恢复 Embedding capability / Semantic lane / `settings.llm.embedding` / `EmbeddingCatalog` / `EmbeddingExecutionService`；Discovery 剔除 embedding modality，Embedding 模型不进入 Agent / Composer / subagent picker，Settings 的严格 schema 拒绝 embedding 字段。
@@ -522,7 +522,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 - **surface**：省略等于 `turn-end`；`plan-gate` 只出现在计划门；`hidden` 不出现。旧字段 `showContinueOn` 解析即失败，不静默映射。空 `handoffs` 合法（General 无按钮）。
 - **计划批准**写入 offer（source / target / 冻结 plan.uri+hash / 声明 requiredSkillIds）。计划门的批准与交接由 `PlanApprovalTransaction` 在一次主进程事务内完成（见「Plan 与 generation」）。
-- **声明交接**：人点建议行（或重启后继续已批准未发送的计划）时，主进程 `applyDeclaredHandoff` 触发 `agent.before-handoff` / `after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
+- **声明交接**：人点建议行时，主进程 `applyDeclaredHandoff` 触发 `agent.before-handoff` / `after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
 - **发送**：`send: true` 表示声明交接确认后，显式载荷经同一 Composer 链自动发送；`send: false` 才预填。
 - **计划引用核验**：交接发送与修订请求带 `planReference`（`execute` / `revise`），主进程在接受消息前经 `planReferenceResolution` 核验。
   - execute 必须是已批准、未消费的冻结版本，目标 Agent 与声明一致，且正文就是声明的交接 prompt。
@@ -540,7 +540,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 - **身份与校验**：记录有稳定 id（`claimId` / `experimentId` / `challengeId` / `artifactId`）；`kind` 经闭集 Registry 解析到 `recordType + schema`，且正文通过校验。
 - **访问**：模型经四个 deferred 工具访问：`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`。记录只写 session-owned Session Artifact；Artifacts 卡只投影该 namespace。仓库只用脱敏 fixture。
 - **机器判定的系统不变量**：`S-CTX-01` / `S-STATE-01` / `S-CLAIM-01` / `S-EVIDENCE-01` / `S-CAUSAL-01` / `S-RDC-01`。认识论偏序为 `unknown < inferred < derived < observed`；Confidence 与 Verification 分离。
-- **`ready`**：结构化 `sourceRefs`（`{ artifactId, expectedHash }`）`>= 1`，各 `expectedHash` 与源当前 sha256 匹配，`contentHash` 等于 `contentRef` 正文字节的 sha256；旧版本标 `superseded`。
+- **`ready`**：结构化 `sourceRefs`（`{ artifactId, expectedHash }`）`>= 1`，各 `expectedHash` 与源当前 sha256 匹配，`contentHash` 等于 `contentRef` 正文字节的 sha256；旧版本标 `superseded`。`investigation_write` 对程序已持有的答案代为填写并在结果里逐项列出：省略的 `mission`、ready 写入省略的 `sourceRefs`（正文引用各记录的当前版本）、省略的 `expectedHash`（固定当前 hash）、投影 Claim 的 `compactProvenance` 来源等级；`sourceRefs`、`supersedes`、`worldStateId` 接受记录 ID、artifactId 或内容 URI。写入者有权修订的记录再次写入时成为当前版本的新版本（`revised` 行），无权修订时拒绝并说明改法。模型给出且与事实不符的值仍被拒绝。
 - **`S-CLAIM-01`**：compact / report / view 投影 Claim 必须带 `compactProvenance`；Report 经 `claimIds` / `experimentIds` 引用 Claim 与 Experiment，由 `investigation:read` 在主进程解引用返回，不内嵌副本；已读不到的记录只返回计数，界面明示缺口。
 - **`S-EVIDENCE-01`**：以 `ready` 写入的非投影 observed Claim（含 ClaimSet 各项）必须在 `evidenceIds` 引用至少一条可解引用的 EvidenceRecord；`ready` report 的投影结论经 `compactProvenance` 回指的 observed 源 Claim 同样须满足。草稿可先写后补证据；读回的记录不追溯判定。
 - **`S-CAUSAL-01`**：causal / counterfactual Claim 必须引用可解引用的 `ExperimentRecord`，且该实验 `intervention.type != none`、`status ∈ {recorded, rolled_back}`、`rollback.executed === true`、`rollback.baselineRestored === true`，并存在 verify evidence。
@@ -643,24 +643,23 @@ Run 记录的严格 schema 在 `src/main/sessions/run/runRecord/`，不带格式
 
 Mission runtime allowlist：
 
-- 信息只读：`read` / `search` / `web`（展开后的只读文件/搜索/网页工具，不含 write/edit）
+- 信息只读：`read` / `search`（展开后的只读文件/搜索工具，不含 write/edit）
 - 用户询问：`ask_user`
 - 任务进度：`task_create` / `task_update` / `task_get` / `task_list` / `task_stop`（`task` token 展开时剔除 `output_register`）
 - 制品：`plan_artifact`（人机门，与 `ask_user` 同构停顿）、`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`
-- 知识：`knowledge_browse` / `knowledge_search` / `knowledge_read` / `knowledge_compile` / `knowledge_candidate_create`（后者仅显式用户意图）
 - Memory 只读：`memory_search` / `memory_read`
 - Skill 发现：`tool_search` / `skills` / `skill_read`
-- Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）
+- Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）。Knowledge 与网页检索交 `researcher`：Mission 不持有 `web` 与 `knowledge_*`，知识库根目录只为持有 Knowledge 工具的回合冻结，文件工具因此也不能免审批读取它。
 - 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）。Mission 只编排，不持有 `rdc_probe`，现场观察经 executor 委派。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
   - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
   - owning General 第一次操作当前回放前签名入口基线。跨 capture 计划在执行前签名。之后由 `captureRestoration` 返回该基线及回执，实时位置另行观察。
 
 **`rdc_probe`**：
 
-- 唯一执行路径：Settings `tooling.rdcCli` 指定的同安装捆绑 Python 与 `cli/run_cli.py`（lease 仅当前 session）。只读 action 编译为真实命令；获批 General 的 capture 生命周期复用主进程会话服务。应用 session ID 不作为 CLI replay ID；拥有者 daemon context 显式绑定。
+- 唯一执行路径：Settings `tooling.rdcCli` 指定的同安装捆绑 Python 与 `cli/run_cli.py`（lease 仅当前 session）。`probe` 与 `shell.rdc` 共用同一执行与失败判定；获批 General 的 capture 生命周期复用主进程会话服务。应用 session ID 不作为 CLI replay ID；拥有者 daemon context 显式绑定。
 - 输入为 `enumerate` / `doctor` / `version` / `probe` / `preview_status`，以及拥有者的 `capture_restore` / `capture_recover` 和按已冻结输入选择的 `capture_select(inputId)`。
   - 模型不提供路径或 context ID。
-  - `probe` 仅允许共享闭集内的只读查询（`context_status`、`resource_list`、`event_list`、`event_search`、`event_show`、`pipeline_show`、`vfs_ls`、`vfs_cat`），不接受任意 argv；`event_list` 按 `offset/limit` 分页，`event_search` 按名称、ActionFlags 与事件范围过滤。
+  - `probe` 接受与 `shell.rdc` 相同的 `{operation, args}` 或 `{discovery}`，只准入冻结目录中 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作（另排除 `rd.session.observe`、`rd.replay.set_frame`、`rd.event.set_active`），不接受任意 argv。主进程在调用后切回入口事件并核验，输出路径一律由主进程选在私有暂存目录，图片以图片块返回，其他输出不返回内容。按操作名的用户策略照样生效。
 - 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`rdc_probe` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
 - capture 切换核验冻结的输入与设备，入口恢复核验签名位置。两者均检查当前权限和 policy、现场身份及回执。
 - Agent 的 `capture_recover` 与 Capture 面板共用 `classifyRecovery`（keep / rebuild / quarantined）。它只读 `context status`，按身份链与签名回执里的次数预算判断。任何权限模式下，一次工具调用使获批回放进入隔离时，宿主在返回工具结果前尝试恢复。成功时返回恢复回执并要求重新取基线，受阻时把具体原因与可用出口交给 Agent，回合继续。见 `docs/architecture/rdc-runtime.md`「身份链恢复」。
@@ -682,7 +681,7 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
 会话从 owning turn 的完成回执发布唯一正文。模型响应的终止事件关闭该响应对应的工作段，模型阶段标记仅描述该响应。用户发起的新消息可以直接说明上一轮结果。
 
 - **何时收口**：批准执行交接、当前回合实际调用工具或已提交完成声明时，按当前执行合同收口。普通对话不因自然终答自动完成 Investigation 或 Task。
-- **获批 Mission 计划**由 General 继承对应领域完成合同。`completed` 经 turn / Mission 收口门禁检查：必要 Task、当前版本核验、相关 open Challenge、活动子执行、可解引用的 `MissionCheckpoint`、ready report、canonical `final_answer` 与原现场恢复。
+- **获批 Mission 计划**由 General 继承对应领域完成合同。`completed` 经 turn / Mission 收口门禁检查：计划合同的每项 `requiredOutputs` 都由某个仍成立的已完成 Task 的当前结果交出、当前版本核验、相关 open Challenge、活动子执行、可解引用的 `MissionCheckpoint`、ready report、canonical `final_answer` 与原现场恢复。
 - **证据引用**：`turn_complete.evidenceRefs` 精确引用当前 ready report 的 URI 和内容哈希。
   - 声明前检查该报告的完整领域合同（报告状态、所需实验与相关未解 Challenge），缺口作为工具错误返回。
   - Debugger 目标在计划合同由 `verificationTarget` 区分：定位/状态检查等 `observed_evidence` 目标可凭充分的当前观测证据完成；凡声明因果/反事实（`causal_counterfactual`）的根因结论，须投影当前因果 Claim 并引用同一合格实验（五份签名回执）。`debugger` / `analyzer` / `optimizer` 对称支持独立 `verifier` 的已结算读取核验（`src/main/investigation/debuggerCompletion.ts`）：按所有计入的独立 Verifier 读取合并覆盖，缺口时点名缺少的 Claim / Evidence / Experiment 或基线／变体引用；以原图核验时，两张图的字节须分别匹配对应阶段签名测量中的 SHA-256。
@@ -690,7 +689,7 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
   - 终答提交时重新核验相同的引用与合同；用户正文不必重复内部标识。
 - **未完成与预检**：`turn_complete` 支持 `dryRun: true` 只读预检就绪缺口而不消耗声明与复核次数；提前终答的缺口返回同一执行；真实停止或阻塞保留对应 disposition。`partial` / `inconclusive` / `blocked` / `cancelled` / `budget_paused` 不伪装 `completed`，也不能只靠 Hook、模型文本或 `output_register` 完成。
 - **交付**：合同闭合后 General 就地交付报告；需要战略改变时保存缺口，由用户切回 Mission。未继承调查合同的普通 General 不受垂直门禁约束。
-- **收尾复核**：获批执行的 General 申报 `completed`、`partial` 或 `blocked` 时，程序先核对上述硬条件，再由一次独立、无工具的收尾复核判断"按这次批准的约定，现在能停吗"。出口不能由 agent 解除的阻塞，按交给用户处理。复核接受，声明才生效，General 写唯一终答；复核退回，声明保持无效，同一工具结果给出依据和一个具体动作，同一回合继续。复核审整个任务（目标是否交齐、停手理由是否成立），可直接采信 Verifier 对技术主张的结论，不重做技术核验；若会话明确用户消息经宿主校验的 `userOverride`（仅限 `partial` / `blocked`，严禁用于 `completed`，保留已豁免 ≠ 已核验 provenance）或用户消息本身明确指示按现状停止，复核接受对应 `partial` / `blocked` 收口，且不把真实外部／设备／离线阻塞打回重测。裁决按工作状态复用，原样重提或只改写报告沿用先前裁决。硬条件一次列出全部未满足项；程序清单与复核各用各的预算：同一项被点名后连续两次声明仍未修好（任一被点名项修好即算进展），或复核对新工作状态第三次要求继续调查（`ask_user` 不计，`correct_disposition` 首次不计），或单回合申报满十二次，转为交用户决定：General 写明没有被接受的原因和剩余工作后终答，计划保持开启。模型取 Settings 的「收尾复核模型」，未设置时沿用本次执行的路由；复核失败从不算作通过，自动重试（最多 3 次、单次 90 秒）用尽后本回合以可恢复错误结束，计划保持开启。规划回合、普通对话与委派子执行不经复核。合同见 [`docs/contracts/runtime-kernel.md`](docs/contracts/runtime-kernel.md)「收尾复核」。
+- **收尾复核**：获批执行的 General 申报 `completed`、`partial` 或 `blocked` 时，程序先核对上述硬条件，再由一次独立、无工具的收尾复核判断"按这次批准的约定，现在能停吗"。出口不能由 agent 解除的阻塞，按交给用户处理。复核接受，声明才生效，General 写唯一终答；复核退回，声明保持无效，同一工具结果给出依据和一个具体动作，同一回合继续。复核审整个任务（目标是否交齐、停手理由是否成立），可直接采信 Verifier 对技术主张的结论，不重做技术核验；约定是用户原话与计划合同，计划正文里并列的解释是待检候选；去查的退回只为现在可做、能推翻或改写某句已写结论的检查，或用户问题里尚无结论的部分，并以 `decides` 写明哪种结果改变什么；`partial` 的结论按证据等级写出、未决项已列出即可接受，材料里的开放 Challenge 取与申报所引记录相关的（其余只给数量，申报没有引用记录时全部给出），各带 `impact`；若会话明确用户消息经宿主校验的 `userOverride`（仅限 `partial` / `blocked`，严禁用于 `completed`，保留已豁免 ≠ 已核验 provenance）或用户消息本身明确指示按现状停止，复核接受对应 `partial` / `blocked` 收口，且不把真实外部／设备／离线阻塞打回重测。裁决按工作状态复用，原样重提或只改写报告沿用先前裁决。硬条件一次列出全部未满足项；收尾只数原地踏步：同一项被点名后连续两次声明仍未修好（任一被点名项修好即算进展），或复核连续两次退回之间没有新的调查记录、签名回执、Task 结果或用户消息（沿用的裁决同样计入，按处置更正改了处置算进展），转为交用户决定；另以兜底防止复核不断提出新要求：同一回合复核新给出的 `investigate` 或 `correct_disposition` 退回满 8 次同样转交，`ask_user`、沿用的裁决和程序拒绝不计。转交时：General 写明没有被接受的原因和剩余工作后终答，计划保持开启。模型取 Settings 的「收尾复核模型」，未设置时沿用本次执行的路由；复核失败从不算作通过，自动重试（最多 3 次、单次 90 秒）用尽后本回合以可恢复错误结束，计划保持开启。规划回合、普通对话与委派子执行不经复核。合同见 [`docs/contracts/runtime-kernel.md`](docs/contracts/runtime-kernel.md)「收尾复核」。
 - **调查结局**：经收尾复核接受的 `completed`、`partial` 与带宿主校验 `userOverride` 的 `blocked` 关闭已批准的执行。普通 `blocked` 保留计划以便继续。用户可在对话中要求按现状交付，工作中的补充通过「插话」在当前回合生效。草稿报告的豁免绑定报告的精确 URI、SHA-256 和批准后的真实用户消息。
 
 ## Right Rail Authority
@@ -746,7 +745,7 @@ Mission 共用 investigation-planning 的计划结构，按规模填写。正文
 **handoff 按钮与声明交接**：
 
 - `handoffs` 只驱动建议行和计划门按钮。按钮名称来自声明的 `label` 与可选 `labelTranslations`，UI 不按 Agent 身份改写动作语义；译文只负责展示，批准和交接身份为 `agent + label`。
-- 人点建议行（或重启后继续已批准未发送的计划）时，主进程 `applyDeclaredHandoff` 校验声明属于当前（或提出 offer 的）profile，写入/确认 session execution offer，触发 `before-handoff` / `after-handoff`，并 persist `session.agentId`（字段与状态见裁决 D）。
+- 人点建议行时，主进程 `applyDeclaredHandoff` 校验声明属于当前（或提出 offer 的）profile，写入/确认 session execution offer，触发 `before-handoff` / `after-handoff`，并 persist `session.agentId`（字段与状态见裁决 D）。
 
 **计划门批准**是一次主进程事务 `PlanApprovalTransaction`：
 
@@ -767,13 +766,13 @@ renderer 只发一次调用，并按返回的 `send` 在规划回合结束后发
 
 ### Task 预算与取消
 
-Task 可通过通用 `executionRequirements` 声明必要的执行方式、必需方法与独立性来源；`plan_artifact` 绑定必需 Task，并把主进程读取的要求快照纳入批准 hash。启动、实际准备和结算核对同一义务与执行来源，不以描述或 metadata 充当保证。重规划可在原计划门显式提出同一 Task 的定义修订，批准后保留原执行、root、消费和期限，不重开已完成的 Task。字段、修订和完成门见 runtime-kernel。
+Task 可通过通用 `executionRequirements` 声明必要的执行方式、必需方法与独立性来源；启动、实际准备和结算核对同一要求与执行来源，不以描述或 metadata 充当保证。Mission 不建 Task：计划只冻结义务（计划合同的 `requiredOutputs` 与 `independentReview`，纳入批准 hash），获批执行的 General 在执行期按冻结计划创建、拆分和作废 Task；义务需要改变时写进终答，由用户切回 Mission 重新规划。字段与完成门见 runtime-kernel。
 
 **持久预算**：
 
 - 通用 harness 的逻辑 Task、执行实例与 root budget 统一持久化在 TaskStore。
 - Task 的创建回合归属由 runtime 写入可选的 `creationTurnRef`；Stop 在 producer join 后，只取消由被停回合创建且尚未启动的 Task。
-- 直接执行与同步/后台子执行共享根预算；Capsule 只收窄 child-local 账本，重试恢复原执行已消费的量和原 root 关联。
+- 直接执行与同步/后台子执行共享根预算；Capsule 只收窄 child-local 账本；重试与续办记入发起它的回合的 root，各执行代分别计消费。
 - 预算预留的持久化先于工具效果，父回复结束不重置账本。并发首次绑定同一 root 只合并一次；已绑定 root A 的同一 live ledger 请求 root B 时显式拒绝，保持原账本与观察者归属。
 
 同一父回合的 `maxAggregateWallMs` 只累计有子执行实际活跃的墙钟时间：父级独立取证的间隔暂停该窗口，并行子执行重叠时只计一次。首次委派前不消耗此上限；达到上限后不再创建子执行。此局部窗口不替代持久 root budget、Capsule 单次时限或取消/join 规则。
@@ -813,7 +812,7 @@ Task 可通过通用 `executionRequirements` 声明必要的执行方式、必�
 计划批准由宿主确认的工具边界正常结束 owning 规划回合，不再请求规划模型补终答；已启动的执行仍须 join，未开始的调用记为 skipped。
 
 - Conversation 验证同回合的冻结计划和 execution offer 后接受该计划门退出，不冒充 Mission 完成，也不放宽普通 canonical final_answer 合同。
-- 批准与交接是同一主进程事务，执行回合经 Composer 发送链只发一次，无新增的持久状态机。
+- 批准与交接是同一主进程事务，规划回合成功退出后主进程按声明发送一次执行请求，无新增的持久状态机。
 - 审批授权来自 main-owned PlanReviewProjection 与运行时 reviewId，以持久 plan-state/历史/文件证明来源，不依赖仍存活的 Promise 或历史 streaming。
 - 正常、重开和重启恢复共用决定链，不自动执行或复活旧回合；活跃反馈返回原循环，恢复反馈是携带已核验计划引用的新用户规划请求。恢复边界见 session-projection 契约。
 

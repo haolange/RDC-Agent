@@ -62,30 +62,41 @@ export function collectDescendants(parentId: string, tasks: readonly TaskRecord[
   return result;
 }
 
+/**
+ * The limits of a new execution: the ones its start gives, or for a direct restart that gives none the previous
+ * execution's caps (never its deadline, which may have passed), and never more than the parent execution's. Each
+ * execution counts its own consumption from what the start gives; the root budget counts it across executions.
+ */
 export function inheritBudget(
   requested: StartTaskExecutionOptions['budget'],
   previous?: TaskExecutionRecord['budget'],
   parent?: TaskExecutionRecord['budget'],
 ): TaskExecutionRecord['budget'] {
-  const sources = [requested, previous, parent].filter((value): value is NonNullable<typeof value> => Boolean(value));
+  const own =
+    requested ??
+    (previous
+      ? {
+          maxToolCalls: previous.maxToolCalls,
+          maxSubagents: previous.maxSubagents,
+          maxChildDepth: previous.maxChildDepth,
+        }
+      : undefined);
+  const sources = [own, parent].filter((value): value is NonNullable<typeof value> => Boolean(value));
   const minimum = (key: 'maxToolCalls' | 'maxSubagents' | 'maxChildDepth' | 'deadlineAt'): number | undefined => {
-    const values = sources.map((source) => source[key]).filter((value): value is number => typeof value === 'number');
+    const values = sources
+      .map((source) => (source as Partial<Record<typeof key, number>>)[key])
+      .filter((value): value is number => typeof value === 'number');
     return values.length ? Math.min(...values) : undefined;
-  };
-  const maximum = (key: 'toolCalls' | 'subagents' | 'childDepth'): number => {
-    // The parent has its own local ledger. Only retries of this Task may carry
-    // local consumption forward; the shared root ledger accounts for ancestors.
-    return Math.max(0, requested?.[key] ?? 0, previous?.[key] ?? 0);
   };
   return {
     maxToolCalls: minimum('maxToolCalls'),
-    toolCalls: maximum('toolCalls'),
+    toolCalls: requested?.toolCalls ?? 0,
     maxSubagents: minimum('maxSubagents'),
-    subagents: maximum('subagents'),
+    subagents: requested?.subagents ?? 0,
     maxChildDepth: minimum('maxChildDepth'),
-    childDepth: maximum('childDepth'),
+    childDepth: requested?.childDepth ?? 0,
     deadlineAt: minimum('deadlineAt'),
-    startedAt: Math.min(Date.now(), previous?.startedAt ?? Number.POSITIVE_INFINITY),
+    startedAt: Date.now(),
   };
 }
 
@@ -99,14 +110,16 @@ export function validateBudget(budget: TaskExecutionRecord['budget'], requireRem
       throw new Error(`Invalid task execution budget: ${key}.`);
   if (budget.maxToolCalls !== undefined && budget.toolCalls > budget.maxToolCalls)
     throw new Error(
-      `Task execution tool-call budget is already exhausted. consumed=${budget.toolCalls}; cumulativeMax=${budget.maxToolCalls}. This cap includes prior Task generations, not additional allowance; preserve consumption, existing ceilings and deadline when checking a corrected request.`,
+      `Task execution tool-call budget is already exhausted: consumed ${budget.toolCalls} of ${budget.maxToolCalls}.`,
     );
   if (budget.maxSubagents !== undefined && budget.subagents > budget.maxSubagents)
     throw new Error(
-      `Task execution subagent budget is already exhausted. consumed=${budget.subagents}; cumulativeMax=${budget.maxSubagents}. This cap includes prior Task generations, not additional allowance; preserve consumption, existing ceilings and deadline when checking a corrected request.`,
+      `Task execution subagent budget is already exhausted: started ${budget.subagents} of ${budget.maxSubagents}.`,
     );
   if (budget.maxChildDepth !== undefined && budget.childDepth > budget.maxChildDepth)
-    throw new Error('Task execution child-depth budget is exceeded.');
+    throw new Error(
+      `Task execution child-depth budget is exceeded: depth ${budget.childDepth} of at most ${budget.maxChildDepth}.`,
+    );
   if (
     !Number.isFinite(budget.startedAt) ||
     (budget.deadlineAt !== undefined && (!Number.isFinite(budget.deadlineAt) || budget.deadlineAt < 0))
@@ -116,7 +129,7 @@ export function validateBudget(budget: TaskExecutionRecord['budget'], requireRem
   // deadline still bars starting a new execution, but must not prevent the
   // expired execution from recording consumption and settling its result.
   if (requireRemainingTime && budget.deadlineAt !== undefined && budget.deadlineAt <= Date.now())
-    throw new Error('Task execution deadline is expired.');
+    throw new Error(`Task execution deadline is expired: it ended at ${new Date(budget.deadlineAt).toISOString()}.`);
 }
 
 export function validateRootBudget(budget: TaskRootBudgetRecord): void {
@@ -131,7 +144,19 @@ export function validateRootBudget(budget: TaskRootBudgetRecord): void {
     budget.updatedAt,
   ];
   if (values.some((value) => !Number.isFinite(value) || value < 0)) throw new Error('Invalid root Task budget.');
+  const exhausted = rootBudgetExhaustion(budget);
   if (budget.toolCalls > budget.maxToolCalls || budget.subagents > budget.maxSubagents) {
-    throw new Error('Root Task budget is exhausted.');
+    throw new Error(exhausted ?? 'Root Task budget is exhausted.');
   }
+}
+
+/** The limit a root budget has reached, with its cap and what was used, or null while it has capacity. */
+export function rootBudgetExhaustion(budget: TaskRootBudgetRecord): string | null {
+  const reached: string[] = [];
+  if (budget.deadlineAt <= Date.now()) reached.push(`deadline ${new Date(budget.deadlineAt).toISOString()} has passed`);
+  if (budget.toolCalls >= budget.maxToolCalls)
+    reached.push(`tool calls ${budget.toolCalls} used of ${budget.maxToolCalls}`);
+  if (budget.subagents > budget.maxSubagents)
+    reached.push(`subagents ${budget.subagents} used of ${budget.maxSubagents}`);
+  return reached.length ? `Root Task budget is exhausted: ${reached.join('; ')}.` : null;
 }

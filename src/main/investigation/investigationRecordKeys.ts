@@ -61,6 +61,15 @@ export function contentUriFor(artifactId: string): string {
   return formatSessionArtifactUri('investigation', `records/${artifactId}.json`);
 }
 
+const RECORD_URI_PREFIX = formatSessionArtifactUri('investigation', 'records/');
+
+/** The artifactId a record content URI (session://investigation/records/<artifactId>.json) names; null for any other text. */
+export function artifactIdFromContentUri(ref: string): string | null {
+  return ref.startsWith(RECORD_URI_PREFIX) && ref.endsWith('.json')
+    ? ref.slice(RECORD_URI_PREFIX.length, -'.json'.length)
+    : null;
+}
+
 export function manifestUriFor(artifactId: string): string {
   return formatSessionArtifactUri('investigation', `manifests/${artifactId}.json`);
 }
@@ -110,6 +119,21 @@ export function collectSupersedeChain(artifacts: InvestigationIndexEntry[], star
     chain.add(current);
   }
   return chain;
+}
+
+/** The newest version of a record: follows `supersedes` links forward from `entry` until no later version names it. */
+export function headVersion(
+  artifacts: readonly InvestigationIndexEntry[],
+  entry: InvestigationIndexEntry,
+): InvestigationIndexEntry {
+  const seen = new Set([entry.artifactId]);
+  let head = entry;
+  for (;;) {
+    const next = artifacts.findLast((candidate) => candidate.supersedes === head.artifactId);
+    if (!next || seen.has(next.artifactId)) return head;
+    seen.add(next.artifactId);
+    head = next;
+  }
 }
 
 export function inferWorldStateId(kind: InvestigationArtifactKind, record: InvestigationRecord): string | undefined {

@@ -2,15 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 
 const audit = vi.hoisted(() => ({ record: vi.fn() }));
 const evaluate = vi.hoisted(() => vi.fn());
+const approvals = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('../../runtime/AuditLog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../runtime/AuditLog')>()),
   auditLog: audit,
 }));
 vi.mock('./AgentPermissionPolicy', () => ({ agentPermissionPolicyService: { evaluate } }));
-vi.mock('./AgentToolApprovalRequestService', () => ({ agentToolApprovalRequestService: {} }));
+vi.mock('./AgentToolApprovalRequestService', () => ({ agentToolApprovalRequestService: approvals }));
 
 import { AuditWriteFailedError } from '../../runtime/AuditLog';
 import { authorizeToolPermission } from './ToolPermissionAuthorization';
+import { grantedNetworkHosts } from './NetworkHostGrants';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 
 const input = {
@@ -35,5 +37,29 @@ describe('tool permission authorization', () => {
     await expect(authorizeToolPermission(input, state, new AbortController().signal)).rejects.toThrow(
       /^AUDIT_WRITE_FAILED: /u,
     );
+  });
+
+  it('lets the session reach a host once the user approves it, and only after approval', async () => {
+    const fetch = {
+      decision: {
+        tool: { effects: { network: { url: 'url' } } },
+        toolCall: { type: 'toolCall' as const, id: 'tc-2', name: 'web_fetch', arguments: { url: 'https://a.test/x' } },
+      },
+      approval: { sessionId: 'session-hosts', turnId: 'turn', toolCallId: 'tc-2' },
+      assertLive: vi.fn(),
+    } as unknown as Parameters<typeof authorizeToolPermission>[0];
+    evaluate.mockReturnValue({ action: 'ask_user', risk: 'medium', temporaryPathRoots: [], sessionHost: 'a.test' });
+
+    approvals.request.mockResolvedValueOnce(false);
+    await expect(authorizeToolPermission(fetch, state, new AbortController().signal)).rejects.toThrow(
+      'User denied this tool call',
+    );
+    expect(grantedNetworkHosts('session-hosts').has('a.test')).toBe(false);
+
+    approvals.request.mockResolvedValueOnce(true);
+    await authorizeToolPermission(fetch, state, new AbortController().signal);
+    expect(approvals.request).toHaveBeenLastCalledWith(expect.objectContaining({ sessionHost: 'a.test' }));
+    expect(grantedNetworkHosts('session-hosts').has('a.test')).toBe(true);
+    expect(evaluate).toHaveBeenLastCalledWith(expect.objectContaining({ grantedNetworkHosts: new Set() }));
   });
 });

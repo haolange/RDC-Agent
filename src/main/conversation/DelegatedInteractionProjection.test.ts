@@ -67,6 +67,51 @@ describe('delegated request projection after parent completion', () => {
   });
 });
 
+it("shows a child's tool approval with the arguments it asks to run", () => {
+  const state = {
+    assistantMessage: {
+      id: 'parent-message',
+      sessionId: 'parent',
+      turnId: 'parent-turn',
+      role: 'assistant',
+      status: 'streaming',
+      content: '',
+      createdAt: 1,
+      updatedAt: 1,
+    } as ConversationMessage,
+  };
+  const handler = createAgentEventHandler({
+    host: {
+      emitConversationEvent: vi.fn(),
+      persistConversationSnapshot: vi.fn(() => null),
+      publishTraceProjection: vi.fn(),
+    },
+    sessionId: 'parent',
+    input: { userMessage: {} },
+    turnStreamState: state,
+    commitAssistantMessage: vi.fn(),
+  } as unknown as Parameters<typeof createAgentEventHandler>[0]);
+  handler({
+    id: 'event',
+    type: 'approval.requested',
+    sessionId: 'parent',
+    turnId: 'child-turn',
+    timestamp: 2,
+    payload: {
+      approvalId: 'search-approval',
+      title: 'Approve web_search',
+      status: 'pending',
+      kind: 'tool',
+      toolCallId: 'search',
+      toolName: 'web_search',
+      argumentsPreview: '{"query":"mobile hair shading too bright"}',
+      delegatedRequest: { executionId: 'exec', childSessionId: 'child', turnId: 'child-turn' },
+    },
+  });
+  const call = state.assistantMessage.workTrace!.blocks.flatMap((b) => b.toolCalls).find((c) => c.approval);
+  expect(call?.argsPreview).toBe('{"query":"mobile hair shading too bright"}');
+});
+
 it('projects child plans exclusively and degrades orphaned requests on restart', () => {
   const message = {
     id: 'parent-message',

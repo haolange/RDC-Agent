@@ -22,17 +22,21 @@ export const DelegationCapsuleSchema = z
     goal: text,
     task: text,
     scope: text,
-    acceptedFacts: z.array(z.object({ statement: text, sourceRefs: refs, qualification: text }).strict()).max(32),
-    hypotheses: texts,
-    challengeRefs: refs,
+    acceptedFacts: z
+      .array(z.object({ statement: text, sourceRefs: refs, qualification: text }).strict())
+      .max(32)
+      .default([]),
+    hypotheses: texts.default([]),
+    challengeRefs: refs.default([]),
     negativePaths: z
       .array(z.object({ path: text, reason: text, applicableWhen: text, recheckWhen: text }).strict())
-      .max(32),
-    inputArtifactRefs: refs,
+      .max(32)
+      .default([]),
+    inputArtifactRefs: refs.default([]),
     subjectIds: z.array(z.string().trim().min(1).max(256)).max(32).optional(),
     outputRequirements: text,
-    stopConditions: texts,
-    requiredSkillIds: texts,
+    stopConditions: texts.default([]),
+    requiredSkillIds: texts.default([]),
     budget: z
       .object({
         maxToolCalls: z.number().int().positive().optional(),

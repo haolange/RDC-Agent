@@ -4,6 +4,7 @@ import { nowMs } from '@shared/utils/id';
 import { resolveHandoffPrompt } from '@shared/utils/handoffLabels';
 import { AppError } from '@shared/errors/appError';
 import { investigationRecordLink } from '@shared/types/renderdocInvestigation';
+import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { settingsService } from '../settings/settings-core/SettingsService';
 import { isHandoffOfferedAtTurnEnd } from '../agent-runtime/interactions/handoffSurface';
 import { agentPlanReviewRequestService } from '../agent-runtime/interactions/AgentPlanReviewRequestService';
@@ -125,6 +126,11 @@ const TRACE_PUBLISH_MIN_INTERVAL_MS = 160;
  * One running conversation turn: the assistant message and its stream state, the patch scheduler that persists and
  * publishes it, and the phases that run the Agent turn and commit its terminal state.
  */
+/** The report link line appended to an investigation turn's message; the chat expands it into a result card. */
+function reportLinkLine(uri: string, hash: string): string {
+  return `\n\n[${diagnosticText('investigationReport')}](${investigationRecordLink(uri, hash)})`;
+}
+
 class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   readonly host: ConversationTurnOutput;
   readonly sessionId: string | null;
@@ -169,7 +175,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       if (this.conversationPersistenceError) throw this.conversationPersistenceError;
     },
   );
-  private settleStopped = () => {};
+  private settleStopped!: (approved: boolean) => void;
 
   constructor(
     private readonly turns: ActiveConversationTurns,
@@ -192,15 +198,12 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     return this.input.planning.controls;
   }
 
-  /** Persists the turn controls, starts the patch scheduler and registers the turn so Stop can reach it. */
+  /** Starts the patch scheduler and registers the turn so Stop can reach it. */
   begin(): void {
-    if (this.sessionId) {
-      sessionRecordStore.updateSession(this.sessionId, { turnControls: this.turnControls });
-    }
     this.streamScheduler = new ConversationStreamPatchScheduler({
       commit: ({ type, patch, options }) => this.applyAssistantMessagePatch(type, patch, options),
     });
-    const stopped = new Promise<void>((resolve) => {
+    const stopped = new Promise<boolean>((resolve) => {
       this.settleStopped = resolve;
     });
     const { plan } = this.input.planning;
@@ -346,12 +349,30 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     });
     this.canonicalOutput = { finalAnswerText: receipt.finalAnswerText };
     if (!this.approvedPlanExit) requireCanonicalFinalAnswer(this.canonicalOutput);
-    if (receipt.deliveredReport) {
-      const { uri, hash } = receipt.deliveredReport;
-      const link = investigationRecordLink(uri, hash);
-      this.canonicalOutput = {
-        finalAnswerText: `${receipt.finalAnswerText.trimEnd()}\n\n[${diagnosticText('investigationReport')}](${link})`,
-      };
+    const delivered = receipt.deliveredReport;
+    const reportLink = delivered ? reportLinkLine(delivered.uri, delivered.hash) : this.savedReportLinkLine();
+    if (reportLink) this.canonicalOutput = { finalAnswerText: `${receipt.finalAnswerText.trimEnd()}${reportLink}` };
+  }
+
+  /**
+   * An approved execution that ends without a delivered report (stopped, paused at the closing review, or failed) still
+   * shows the latest report it saved, draft included, so the work done so far is one click away.
+   */
+  private savedReportLinkLine(): string {
+    if (!this.sessionId || !this.input.preparedTurn.runtime.approvedExecution) return '';
+    const since = this.input.userMessage.createdAt;
+    try {
+      const report = investigationArtifactService
+        .list(this.sessionId, { kind: 'report' })
+        .filter(
+          (entry) => (entry.status === 'ready' || entry.status === 'draft') && Date.parse(entry.createdAt) >= since,
+        )
+        .at(-1);
+      return report ? reportLinkLine(report.contentUri, report.contentHash) : '';
+    } catch (error) {
+      // The stop and failure commits must land even when the investigation index cannot be read.
+      console.error('[ConversationService] saved report lookup failed:', error);
+      return '';
     }
   }
 
@@ -363,8 +384,8 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       message: llmDiagnostic.userMessage,
       technicalMessage: llmDiagnostic.technicalMessage,
     };
-    this.visibleResponse = llmDiagnostic.userMessage;
-    this.currentLoopText = llmDiagnostic.userMessage;
+    this.visibleResponse = llmDiagnostic.userMessage + this.savedReportLinkLine();
+    this.currentLoopText = this.visibleResponse;
     recordLlmDiagnostic(this.input.context, llmDiagnostic);
     // The failure text is the message body (with the error tag); Working keeps only the steps that ran.
     this.commitVisibleAssistantText();
@@ -455,6 +476,18 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
 
   /** Stop commit, terminal transaction, run status and lease release, whatever ended the turn. */
   async finish(): Promise<void> {
+    let approved = false;
+    try {
+      await this.finishTurn();
+      approved =
+        this.approvedPlanExit && this.assistantMessage.status === 'complete' && !this.conversationPersistenceError;
+    } finally {
+      this.turns.clearActiveTurn(this.assistantMessage.turnId, this.abortController);
+      this.settleStopped(approved && !this.abortController.signal.aborted);
+    }
+  }
+
+  private async finishTurn(): Promise<void> {
     const cancelled = this.abortController.signal.aborted || this.runWasCancelled;
     if (cancelled && !this.conversationPersistenceError && this.assistantMessage.status === 'streaming') {
       try {
@@ -467,12 +500,10 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     if (this.sessionId && this.deferredTerminalEventType && !this.conversationPersistenceError) {
       this.commitTerminalTransaction(this.sessionId, this.deferredTerminalEventType);
     }
-    this.turns.clearActiveTurn(this.assistantMessage.turnId, this.abortController);
     this.recordTurnFinished();
     await this.finalizeOwnedRun();
     await this.input.preparedTurn.runtime.mcpLease?.release();
     agentOrchestrator.releaseProviderRuntimeCredentials(this.input.preparedTurn.runtime.credentialHandle);
-    this.settleStopped();
   }
 
   private recordTurnFinished(): void {
@@ -729,7 +760,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     this.commitTerminalAssistantMessage('message_completed', {
       status: 'stopped',
       stopCause: this.resolvedStopCause(),
-      content: this.assistantMessage.content,
+      content: this.assistantMessage.content + this.savedReportLinkLine(),
       workTrace: finalizeTrace(stoppedTrace, 'stopped'),
     });
   }

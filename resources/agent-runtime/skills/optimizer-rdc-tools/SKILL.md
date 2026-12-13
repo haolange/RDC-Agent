@@ -9,7 +9,7 @@ audience:
 
 # Optimizer RDC-Tool
 
-Optimizer 可按需只读本手册及引用，在计划前核对参数、输出、采证和调用成本；执行仍须经 execute handoff 由 General 或其 Executor 真实预载。先读 `$rdc-tool-shell`，再按实验 Plan 读取 [工具参考](references/tools.md) 的相关条目。它只提供测量和操作知识，不改变工具、会话或路径权限。
+Optimizer 可按需只读本手册及引用，在计划前核对参数、输出、采证和调用成本；执行由 Executor 预载。先读 `$rdc-tool-shell`，再按实验 Plan 读取 [工具参考](references/tools.md) 的相关条目。它只提供测量和操作知识，不改变工具、会话或路径权限。
 
 ## 选择路径
 

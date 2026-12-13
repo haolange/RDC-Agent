@@ -4,6 +4,7 @@ import type { SessionModelOverride } from '@shared/types/session';
 
 /** What the person chose in a project's Composer before its first session exists; the first turn writes it to the session. */
 interface ComposerModelDraftState {
+  clearedScope: { key: string } | null;
   draftByScope: Record<string, SessionModelOverride>;
   agentDraftByScope: Record<string, string>;
   setDraft: (scopeKey: string, model: SessionModelOverride) => void;
@@ -13,6 +14,7 @@ interface ComposerModelDraftState {
 }
 
 export const useComposerModelDraftStore = create<ComposerModelDraftState>((set) => ({
+  clearedScope: null,
   draftByScope: {},
   agentDraftByScope: {},
   setDraft: (scopeKey, model) =>
@@ -23,7 +25,7 @@ export const useComposerModelDraftStore = create<ComposerModelDraftState>((set) 
     set((state) => {
       const next = { ...state.draftByScope };
       delete next[scopeKey];
-      return { draftByScope: next };
+      return { draftByScope: next, clearedScope: { key: scopeKey } };
     }),
   setAgentDraft: (scopeKey, agentId) =>
     set((state) => {
@@ -32,7 +34,7 @@ export const useComposerModelDraftStore = create<ComposerModelDraftState>((set) 
       else delete next[scopeKey];
       return { agentDraftByScope: next };
     }),
-  reset: () => set({ draftByScope: {}, agentDraftByScope: {} }),
+  reset: () => set({ clearedScope: null, draftByScope: {}, agentDraftByScope: {} }),
 }));
 
 export function composerNoSessionScopeKey(projectId: string | null | undefined): string {

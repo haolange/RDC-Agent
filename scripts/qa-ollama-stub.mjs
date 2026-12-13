@@ -103,7 +103,7 @@ const planRevision = (revision) => {
     title: '定位 vkcube 帧的唯一 draw 调用',
     summary: steps,
     content: `## 目标\n\n确认这一帧只有一次 draw 调用，并说明它画了什么。\n\n## 步骤\n\n${steps.map((item, index) => `${index + 1}. ${item}。`).join('\n')}\n\n## 完成标准\n\n每一步都有回放证据；无法确认的部分单独列出。\n`,
-    requiredTaskIds: [],
+    requiredOutputs: [{ key: 'draw_summary', kind: 'text', description: '这一帧唯一的 draw 调用画了什么' }],
   };
 };
 const DELEGATION = {
@@ -963,7 +963,12 @@ function closingReviewVerdict(body) {
       ? {
           verdict: 'reject',
           basis: '只核对了根目录和 docs 目录，整个工作区还没有找过 capture。',
-          action: { kind: 'investigate', instruction: '在整个工作区里再查一次 .rdc 文件，然后重新声明。', refs: [] },
+          action: {
+            kind: 'investigate',
+            instruction: '在整个工作区里再查一次 .rdc 文件，然后重新声明。',
+            decides: '找到 .rdc 文件时，受阻的结论就不成立。',
+            refs: [],
+          },
         }
       : { verdict: 'accept', basis: '批准范围内能做的检查都已做完，剩余工作要等 capture 导入。', action: null };
   return text([JSON.stringify(verdict)]);

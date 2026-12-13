@@ -179,7 +179,7 @@ Preflight 失败或取消不得留下 Session、Turn、branch、attachment、jou
 
 - 同一厂商的不同 surface 独立建模并独立维护事实：OpenAI Direct API、ChatGPT Account、Copilot、Kimi API 与 Kimi Coding Plan、xAI API 与 Grok 订阅互不继承窗口、Fast binding 或 entitlement。
 - ChatGPT Account 的维护型号在 discovery 过期、401 或刷新失败时不因缺席被撤销，其余 account-entitled 型号仍按成功获取的账户目录判定；discovery 不覆盖 manifest 的视觉、工具和结构化输出基线。
-- Copilot 的账号 `/models`（`supported_reasoning_efforts`、`capabilities.supports`、billing tier、endpoint、policy）是当前账户的覆盖真值；支持扩展上下文的模型呈现“默认窗口 + 可选扩展”，不写成固定窗口，也不继承 Direct API 的 Fast。
+- Copilot 的账号 `/models`（`supported_reasoning_efforts`、`capabilities.supports`、billing tier、endpoint、policy）是当前账户的覆盖真值，只覆盖 manifest 已列的模型：模型成员与名称以 manifest 为准，账号目录里 manifest 未列的条目不进入列表；支持扩展上下文的模型呈现“默认窗口 + 可选扩展”，不写成固定窗口，也不继承 Direct API 的 Fast。
 - Fast 是否生效只认真实回执：Anthropic `speed=fast`、OpenAI/xAI `service_tier=priority` 或实际 Fast model id；请求参数不能充当 entitlement。
 - 多协议模型各协议使用各自的 wire profile；兼容输入档位（如 `minimal/medium`）只在 wire 折叠，不渲染成额外档位。Thinking 开启时无效的采样参数从 wire 删除。
 - canonical wire 保留 `xhigh`，产品统一显示 `Extra`；不存在 Ultra 档位，Ultra 属客户端编排能力，不写为 Provider reasoning 值。
@@ -220,7 +220,7 @@ Google Interactions 的事件由 `GoogleInteractionsStreamState` 逐字段校验
 - DeepSeek 工具 loop 回放 Provider 要求的 raw reasoning/function-call item，且不使用 `previous_response_id`；Chat/Anthropic route 则按各自 continuation contract 回放 `reasoning_content`。
 - Anthropic、AI SDK 与 Google Interactions 的内容通道经 `StreamChannelRefs` 分配。
 
-`OpenAIResponsesProvider` 的 function tool 显式发送 `strict: false`，保持 canonical `parameters.required` 的可选字段语义，不依赖服务端对省略 strict 的自动规范。否则“省略”可能变为必填默认值（例如图片读取意外携带启用 JSON 校验的空数组）。这是模型生成格式选项，不改变主进程参数验证、权限、委派引用或操作执行门禁；不通过删除参数或静默忽略不适用字段消除错误。依据：[OpenAI function calling strict mode](https://developers.openai.com/api/docs/guides/function-calling)。
+`OpenAIResponsesProvider` 的 function tool 显式发送 `strict: false`，保持 canonical `parameters.required` 的可选字段语义，不依赖服务端对省略 strict 的自动规范。否则“省略”可能变为必填默认值（例如图片读取意外携带 JSON 指针）。这是模型生成格式选项，不改变主进程参数验证、权限、委派引用或操作执行门禁；不通过删除参数或静默忽略不适用字段消除错误。依据：[OpenAI function calling strict mode](https://developers.openai.com/api/docs/guides/function-calling)。
 
 最终操作 URL 按 operation builder 构建并逐 route 测试，禁止重复追加 `/chat/completions`、`/responses` 或 Anthropic `/v1`。所有 stable surface 必须具有 adapter、auth schema、endpoint、Connection Test 与 operation URL；无凭据显示 `Unconfigured`，不得显示假 `Available`。
 

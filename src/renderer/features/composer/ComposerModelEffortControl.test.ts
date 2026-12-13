@@ -121,9 +121,11 @@ afterEach(async () => {
   host.remove();
   vi.unstubAllGlobals();
 });
-it('always shows the effective model and effort while retaining the shared Agent-default menu choice', async () => {
+it('distinguishes following the Agent from explicitly picking the same model', async () => {
   await render();
-  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe('ModelLow');
+  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe(
+    'composer.model.agentDefaultLow',
+  );
   expect(host.querySelector('.composer-model-effort-pill-level')?.textContent).toBe('Low');
   await click('[data-testid="composer-model-effort-pill"]');
   expect(host.querySelector('[data-testid="open-models"]')).not.toBeNull();
@@ -132,6 +134,7 @@ it('always shows the effective model and effort while retaining the shared Agent
   expect(host.querySelector('[data-testid="composer-model-agent-default"]')?.textContent).toContain(
     'composer.model.agentDefault',
   );
+  expect(host.querySelectorAll('[role="menuitemradio"][aria-checked="true"]')).toHaveLength(1);
   await click('[role="menuitemradio"]:not([data-testid="composer-model-agent-default"])');
   expect(mock.commit).toHaveBeenCalledOnce();
   expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe('ModelLow');
@@ -142,12 +145,16 @@ it('always shows the effective model and effort while retaining the shared Agent
   await click('[data-testid="open-models"]');
   await click('[data-testid="composer-model-agent-default"]');
   expect(mock.clear).toHaveBeenCalledOnce();
-  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe('ModelLow');
+  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe(
+    'composer.model.agentDefaultLow',
+  );
   expect(host.querySelector('[data-testid="composer-model-search"]')).toBeNull();
 });
 it('preserves the normal Composer model and effort label without an override', async () => {
   await render();
-  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe('ModelLow');
+  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe(
+    'composer.model.agentDefaultLow',
+  );
   expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.getAttribute('aria-label')).toContain(
     '模型思考：Low',
   );
@@ -170,7 +177,7 @@ it('shows the main-confirmed request while disabled, and hides stale draft label
       ),
     );
   await paint(null, true);
-  expect(host.textContent).toContain('Model');
+  expect(host.textContent).toContain('composer.model.agentDefault');
   expect(host.textContent).toContain('Low');
   expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.getAttribute('data-tooltip')).toContain(
     'composer.model.preparing',
@@ -182,7 +189,7 @@ it('shows the main-confirmed request while disabled, and hides stale draft label
     } as PreparedTurnContextSummary,
     false,
   );
-  expect(host.textContent).toContain('confirmed-model');
+  expect(host.textContent).toContain('composer.model.agentDefault');
   expect(host.textContent).toContain('composer.effort.levelHigh');
   expect(host.querySelector<HTMLButtonElement>('[data-testid="composer-model-effort-pill"]')!.disabled).toBe(true);
 });
@@ -215,7 +222,9 @@ it('keeps the save barrier after closing the popup and reports a failed save wit
   expect(host.querySelector<HTMLButtonElement>('[data-testid="composer-model-effort-pill"]')!.disabled).toBe(true);
   await act(async () => finish({ ok: false }));
   expect(mock.save).toHaveBeenLastCalledWith({ saving: false, error: 'composer.model.saveFailed' });
-  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe('ModelLow');
+  expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe(
+    'composer.model.agentDefaultLow',
+  );
 });
 
 it('does not deliver an old save failure into the next session or plan revision', async () => {

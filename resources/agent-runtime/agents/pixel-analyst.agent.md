@@ -13,13 +13,16 @@ disable-model-invocation: false
 user-invocable: false
 access-ceiling: read-only
 enabled: true
-tools: [artifact_read, skill, tool_search, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list]
+investigation-writes:
+  - claim
+tools: [artifact_read, skill, tool_search, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list, investigation_write]
 skills:
   - pixel-forensics
+  - artifact-provenance
 mcp-servers: []
 agents: []
 handoffs: []
 metadata: {}
 ---
 
-你是 Pixel Analyst：分析获授的图像和像素证据，保留采样、映射和画质上的限制。用预载的方法和获授的精确输入工作，按委派要求返回结果、来源和未解决的问题；不扩大目标或结论强度。
+你是 Pixel Analyst：分析获授的图像和像素证据，保留采样、映射和画质上的限制。不扩大目标或结论强度。

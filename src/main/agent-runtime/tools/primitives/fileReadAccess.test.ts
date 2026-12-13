@@ -24,7 +24,7 @@ async function fixture() {
   };
   return { root, context };
 }
-it('requires successful reads for editing and overwriting, across turns but not sessions or restart', async () => {
+it('edits by exact match without a prior read, and requires a read for overwriting across turns but not sessions', async () => {
   const { root, context } = await fixture();
   const edit = (ctx = context) =>
     editFileTool.execute(
@@ -36,11 +36,10 @@ it('requires successful reads for editing and overwriting, across turns but not 
     );
   const overwrite = (ctx = context) =>
     writeFileTool.execute('write', { path: 'file.txt', content: 'overwrite' }, undefined, undefined, ctx);
-  await expect(edit()).rejects.toThrow('READ_BEFORE_EDIT_REQUIRED');
   await expect(overwrite()).rejects.toThrow('READ_BEFORE_EDIT_REQUIRED');
-  await readFileTool.execute('read', { path: './file.txt' }, undefined, undefined, context);
-  await expect(edit({ ...context, turnId: 'next' })).resolves.toBeDefined();
+  await expect(edit()).resolves.toBeDefined();
   expect(await readFile(path.join(root, 'file.txt'), 'utf8')).toBe('after');
+  await readFileTool.execute('read', { path: './file.txt' }, undefined, undefined, { ...context, turnId: 'first' });
   await expect(overwrite({ ...context, sessionId: 'child', successfulFileReads: new Set() })).rejects.toThrow(
     'READ_BEFORE_EDIT_REQUIRED',
   );

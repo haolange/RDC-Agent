@@ -1,11 +1,11 @@
 import { findPendingToolApproval, type PendingToolApprovalRequest } from './toolApprovalRequestModel';
-import { planReviewRequestKey, type PendingPlanReviewRequest } from './planReviewRequestModel';
+import { planReviewRequestKey, type PlanPanelRequest } from './planReviewRequestModel';
 import { createRequestFingerprint, findPendingUserInput, type PendingUserInputRequest } from './userInputRequestModel';
 import type { ConversationMessage } from '@shared/types/conversation';
 
 export type ComposerPendingRequestState =
   | { kind: 'tool-approval'; request: PendingToolApprovalRequest }
-  | { kind: 'plan-review'; request: PendingPlanReviewRequest }
+  | { kind: 'plan-review'; request: PlanPanelRequest }
   | { kind: 'user-input'; request: PendingUserInputRequest };
 
 /** One identity per request the Composer answers: its panel is keyed by it and Composer menus close when it changes. */
@@ -20,7 +20,7 @@ export function composerPendingRequestKey(pending: ComposerPendingRequestState):
 
 export function resolveComposerPendingRequest(
   messages: ConversationMessage[],
-  plan?: PendingPlanReviewRequest | null,
+  plan?: PlanPanelRequest | null,
 ): ComposerPendingRequestState | null {
   const approval = findPendingToolApproval(messages);
   if (approval) return { kind: 'tool-approval', request: approval };

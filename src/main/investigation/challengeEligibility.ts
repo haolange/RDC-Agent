@@ -85,6 +85,23 @@ export function openReportChallenges(
   }).map((challenge) => challenge.challengeId);
 }
 
+function citedRecordEntries(service: InvestigationArtifactService, sessionId: string, uris: readonly string[]) {
+  if (!uris.length) return [];
+  const cited = new Set(uris);
+  return service
+    .list(sessionId)
+    .filter((entry) => cited.has(entry.contentUri) && (entry.status === 'ready' || entry.status === 'draft'));
+}
+
+/** Whether any of the URIs names a current investigation record, so the Challenges it can reach are defined. */
+export function citesInvestigationRecords(
+  service: InvestigationArtifactService,
+  sessionId: string,
+  uris: readonly string[],
+): boolean {
+  return citedRecordEntries(service, sessionId, uris).length > 0;
+}
+
 /**
  * Open Challenges against the investigation records a Task result cites by content URI (its result and evidence
  * references). URIs that name no current investigation record cite nothing a Challenge can target.
@@ -94,11 +111,7 @@ export function openChallengesForCitedRecords(
   sessionId: string,
   uris: readonly string[],
 ): OpenChallenge[] {
-  if (!uris.length) return [];
-  const cited = new Set(uris);
-  const entries = service
-    .list(sessionId)
-    .filter((entry) => cited.has(entry.contentUri) && (entry.status === 'ready' || entry.status === 'draft'));
+  const entries = citedRecordEntries(service, sessionId, uris);
   if (!entries.length) return [];
   const seeds = {
     claims: [] as ClaimRecord[],

@@ -80,8 +80,9 @@ describe('ContextManager', () => {
         hostOrigin: 'host-prompt',
         timestamp: 1,
       };
-      const [person, host] = cm.convertToLlm([user('keep highlights'), handoff]);
-      expect(person).toEqual(user('keep highlights'));
+      const own = user('keep highlights');
+      const [person, host] = cm.convertToLlm([own, handoff]);
+      expect(person).toEqual(own);
       expect(host?.role === 'user' && typeof host.content === 'string' ? host.content : '').toMatch(
         /^\[Host prompt: .*not the person's own words.*\]\nExecute the approved Debugger plan as General\.$/su,
       );

@@ -159,6 +159,9 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'settings:setModelsOverride': 'high-impact',
   'settings:getResolvedShell': 'read',
   'settings:patch': 'high-impact',
+  'settings:webSearchKeys': 'read',
+  'settings:setWebSearchKey': 'high-impact',
+  'settings:checkWebSearchService': 'mutation',
 
   'project:list': 'read',
   'project:add': 'mutation',

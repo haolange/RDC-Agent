@@ -1,5 +1,6 @@
 import {
   bareInvestigationHash,
+  type ChallengeImpact,
   type ChallengeRecord,
   type ClaimRecord,
   type EvidenceRecord,
@@ -12,6 +13,11 @@ import type { InvestigationArtifactService } from './InvestigationArtifactServic
 
 const clip = (text: string | undefined, max: number): string | undefined =>
   text === undefined ? undefined : text.length > max ? `${text.slice(0, max)}…[clipped]` : text;
+
+const clipImpact = (impact: ChallengeImpact): ChallengeImpact => ({
+  ...(impact.overturns ? { overturns: clip(impact.overturns, 600) } : {}),
+  ...(impact.nextStep ? { nextStep: clip(impact.nextStep, 600) } : {}),
+});
 
 /** One stored version: what the closing-review work state compares, never the record's text. */
 export interface InvestigationRecordVersion {
@@ -37,6 +43,7 @@ export interface InvestigationClosingFacts {
     challengeKind: string;
     statement: string;
     requiredFollowUp?: string;
+    impact?: ChallengeImpact;
   }>;
   claims: Array<{
     claimId: string;
@@ -124,6 +131,7 @@ export function collectInvestigationClosingFacts(
         challengeKind: record.challengeKind,
         statement: clip(record.statement, 1000)!,
         ...(record.requiredFollowUp ? { requiredFollowUp: clip(record.requiredFollowUp, 1000) } : {}),
+        ...(record.impact ? { impact: clipImpact(record.impact) } : {}),
       })),
     claims: ofKind<ClaimRecord>('claim').map(({ record }) => ({
       claimId: record.claimId,

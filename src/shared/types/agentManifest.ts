@@ -1,4 +1,5 @@
 import { AppError } from '../errors/appError';
+import { GENERAL_AGENT_ID } from './agent';
 import type { AppLanguage, LlmProviderId } from './settings';
 import type { ModeIconKey } from './layout';
 import type { ModelCost } from '../provider-catalog/modelManifestSchema';
@@ -54,6 +55,11 @@ export function agentAccessCeiling(
   profile: { accessCeiling?: AgentAccessCeiling } | null | undefined,
 ): AgentAccessCeiling {
   return profile?.accessCeiling ?? DEFAULT_AGENT_ACCESS_CEILING;
+}
+
+/** Only the execution General with a full ceiling selects, restores or recovers the replay; others only observe it. */
+export function ownsReplayLifecycle(turn: { agentId?: string; accessCeiling?: AgentAccessCeiling }): boolean {
+  return turn.agentId === GENERAL_AGENT_ID && turn.accessCeiling === 'full';
 }
 
 export function agentCompletionContract(

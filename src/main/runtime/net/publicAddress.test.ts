@@ -119,6 +119,13 @@ describe('pinPublicUrl', () => {
     await expect(pinPublicUrl('https://mixed.example')).rejects.toThrow(/Blocked private network address: fd00::1/);
   });
 
+  it('accepts a name a fake-ip proxy resolves into 198.18.0.0/15, but not that range in an IPv6 answer', async () => {
+    mockLookupAddresses([{ address: '198.18.0.42', family: 4 }]);
+    await expect(pinPublicUrl('https://search.example')).resolves.toMatchObject({ pinnedAddress: '198.18.0.42' });
+    mockLookupAddresses([{ address: '::ffff:198.18.0.42', family: 6 }]);
+    await expect(pinPublicUrl('https://search.example')).rejects.toThrow(/Blocked private network address/);
+  });
+
   it('pins every verified public address', async () => {
     mockLookupAddresses([
       { address: '2606:4700::1111', family: 6 },

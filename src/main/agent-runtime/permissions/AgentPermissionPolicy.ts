@@ -10,9 +10,11 @@ import { resolveConfiguredShell } from '../../tools/resolveConfiguredShell';
 import { isWithinRootAllowingAliases } from '../../runtime/toolFiles';
 import { safeResolvePath } from '../../runtime/toolFiles';
 import { fileOperationBoundary } from '../../runtime/FileOperationBoundary';
+import { rdcArtifactStoreHash } from '../../runtime/rdcArtifactStore';
 import { matchShellFileToolBypass } from './shellFileToolBypass';
 import { matchesDeniedCommandPrefix, shellCommandRiskAnalyzer } from './ShellCommandRiskAnalyzer';
 import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from './PolicyCompiler';
+import { networkHostOf } from './NetworkHostGrants';
 import type { AgentPermissionMode, AgentPermissionSettings } from '@shared/types/settings';
 import type { CompiledPolicy, PolicyApprovalFloor } from './PolicyCompiler';
 import type { AgentTool, ToolExecutionContext } from '../agent/AgentTool';
@@ -45,6 +47,10 @@ export interface AgentPermissionDecision {
   rdcOverwriteFiles?: ToolExecutionContext['rdcOverwriteFiles'];
   rdcProtectedPaths?: readonly string[];
   rdcAuthorized?: ToolExecutionContext['rdcAuthorized'];
+  /** The host a user approval of this call lets the session reach from then on. */
+  sessionHost?: string;
+  /** A refusal about what the call says, not about authority: it reaches the model as this error, not a denial. */
+  argumentError?: Error;
 }
 
 export type RdcShellBaseline = (
@@ -74,10 +80,12 @@ export interface AgentPermissionDecisionInput {
   /** Frozen constraints, explicitly supplied by the prepared plan. */
   permissionConstraints: Omit<AgentPermissionSettings, 'mode'>;
   permissionState: RuntimePermissionState;
+  /** Hosts the user let this session reach from an earlier approval card. */
+  grantedNetworkHosts?: ReadonlySet<string>;
   /** Turn 冻结的 CompiledPolicy；缺省视为空策略。 */
   compiledPolicy?: CompiledPolicy;
-  /** Current session attachments directory; readable by read-only file tools only. */
-  sessionAttachmentsRoot?: string | null;
+  /** The current session's own folders (attachments, artifacts); readable by read-only file tools only. */
+  sessionReadRoots?: readonly string[];
   /**
    * Frozen plan knowledge read roots. Merged only into tools that declare read effects.
    * Never written into persisted permissionConstraints.readableRoots.
@@ -359,6 +367,27 @@ function applyPolicyFloor(
   return operation ? applyFloor(decision, resolvePolicyApprovalFloor(policy, operation), operation) : decision;
 }
 
+/**
+ * A destination the model chooses can carry session data to any host; a fixed public service cannot, so only the first
+ * reaches here. A user approval covers the host for the rest of the session.
+ */
+function networkDecision(input: AgentPermissionDecisionInput, mode: AgentPermissionMode): AgentPermissionDecision {
+  const host = networkHostOf(input.tool, input.toolCall.arguments);
+  if (host && input.grantedNetworkHosts?.has(host))
+    return {
+      action: 'allow',
+      risk: 'low',
+      reason: `${host} was approved earlier in this session.`,
+      temporaryPathRoots: [],
+    };
+  const decision = request(
+    mode,
+    `Network tool "${input.toolCall.name}" requires approval in the current permission mode.`,
+    'medium',
+  );
+  return host && decision.action === 'ask_user' ? { ...decision, sessionHost: host } : decision;
+}
+
 function request(
   mode: AgentPermissionMode,
   reason: string,
@@ -408,7 +437,8 @@ export class AgentPermissionPolicyService {
       );
     }
     const replayAction = spec.capture?.replayLifecycle?.(input.toolCall.arguments) ?? null;
-    const blocked = toolPolicyDenial(input, replayAction ?? undefined);
+    const observed = spec.capture?.observedOperation?.(input.toolCall.arguments);
+    const blocked = toolPolicyDenial(input, replayAction ?? observed);
     if (blocked) return blocked;
     if (replayAction) {
       if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED: replay lifecycle requires a full access ceiling.');
@@ -438,9 +468,10 @@ export class AgentPermissionPolicyService {
     }
 
     const baseline = this.evaluateBaseline(input, permissions, mode, workspaceRoot);
-    if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !spec.shellCommand && !spec.hostCode)
-      baseline.action = 'ask_user';
-    return applyPolicyFloor(input, baseline);
+    // The review model judges what it can see whole: a host program's text, or an outbound request's query or URL.
+    const modelReviewable = !!spec.shellCommand || !!spec.hostCode || !!input.tool.effects?.network?.url;
+    if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !modelReviewable) baseline.action = 'ask_user';
+    return applyPolicyFloor(input, observed ? { ...baseline, operation: observed } : baseline);
   }
 
   private evaluateBaseline(
@@ -480,14 +511,13 @@ export class AgentPermissionPolicyService {
     }
 
     const configuredWritableRoots = customRules.writableRoots.map(resolveConfiguredRoot);
-    const sessionAttachmentsRoot = input.sessionAttachmentsRoot ? path.resolve(input.sessionAttachmentsRoot) : null;
     const knowledgeReadRoots =
       input.tool.spec.knowledgeRoots === 'read-access'
         ? (input.knowledgeReadRoots ?? []).map((root) => path.resolve(root))
         : [];
     const readRoots = [
       ...customRules.readableRoots.map(resolveConfiguredRoot),
-      ...(sessionAttachmentsRoot ? [sessionAttachmentsRoot] : []),
+      ...(input.sessionReadRoots ?? []).map((root) => path.resolve(root)),
     ];
 
     if (
@@ -540,13 +570,7 @@ export class AgentPermissionPolicyService {
       );
     }
 
-    if (input.tool.effects?.network) {
-      return request(
-        mode,
-        `Network tool "${input.toolCall.name}" requires approval: fetched content and requested URLs leave this machine.`,
-        'medium',
-      );
-    }
+    if (input.tool.effects?.network?.url) return networkDecision(input, mode);
 
     if (toolMayRequireApproval(input.tool))
       return request(mode, `Tool "${input.toolCall.name}" requires authorization for its declared effects.`, 'medium');
@@ -576,6 +600,7 @@ export class AgentPermissionPolicyService {
     }
     const allowedTargets = externalTargets.filter(
       (target) =>
+        rdcArtifactStoreHash(target) !== null ||
         readRoots.some((root) => isWithinRoot(target, root)) ||
         knowledgeReadRoots.some((root) => isWithinRootAllowingAliases(target, root)),
     );

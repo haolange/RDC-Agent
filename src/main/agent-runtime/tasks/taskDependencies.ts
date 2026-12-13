@@ -39,3 +39,14 @@ export function taskDependencyWait(
         : undefined;
   return reason ? { taskId, title: dependency.subject, reason } : undefined;
 }
+
+/** Which prerequisite keeps a Task from starting or completing, and why, as the model can act on it. */
+export function describeDependencyWait(wait: TaskDependencyWait, dependency: TaskRecord | null | undefined): string {
+  const named = `Task ${wait.taskId}${wait.title ? ` (${wait.title})` : ''}`;
+  if (wait.reason === 'missing') return `${named} does not exist; remove it from blockedBy`;
+  if (wait.reason === 'unfinished')
+    return dependency?.status === 'cancelled'
+      ? `${named} is cancelled; drop the edge with task_update removeBlockedBy if it is no longer needed`
+      : `${named} is ${dependency?.status ?? 'unfinished'}; it must settle completed (or partial with a result reference) first`;
+  return `${named} is completed without a verified completed execution result for its current revision; run it again or settle its execution with a result`;
+}

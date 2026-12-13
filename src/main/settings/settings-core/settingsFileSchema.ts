@@ -1,5 +1,6 @@
 import path from 'path';
 import { z } from 'zod';
+import { WebSearchSettingsSchema } from '@shared/web-search/webSearchSettingsSchema';
 import { AppError, type AppErrorOptions } from '@shared/errors/appError';
 import { REASONING_SELECTIONS, type ReasoningSelection } from '@shared/types/modelCapability';
 import { DELIVERABLE_POLICIES, INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
@@ -110,6 +111,7 @@ const ToolingSchema: z.ZodType<ToolingSettings> = z
       })
       .strict(),
     shell: z.object({ executable: text }).strict(),
+    webSearch: WebSearchSettingsSchema.optional(),
   })
   .strict();
 

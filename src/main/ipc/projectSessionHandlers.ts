@@ -357,13 +357,13 @@ function activeSessionChannels(context: WorkbenchIpcContext, sessionModelLanes: 
       return { session: sessionRevisions.snapshot(updated) };
     },
     'session:applyDeclaredHandoff': async (_event, ...rawArgs: unknown[]) => {
-      const [id, agent, label, expectedPlanHash] = parseIpcArgs(SessionApplyDeclaredHandoffArgsSchema, rawArgs, {
+      const [id, agent, label] = parseIpcArgs(SessionApplyDeclaredHandoffArgsSchema, rawArgs, {
         label: 'session:applyDeclaredHandoff',
         maxBytes: 4 * 1024,
         padTo: 4,
       });
       requireActiveSessionOwner(state, id);
-      return applyDeclaredHandoff({ sessionId: id, agent, label, expectedPlanHash });
+      return applyDeclaredHandoff({ sessionId: id, agent, label });
     },
   };
 }

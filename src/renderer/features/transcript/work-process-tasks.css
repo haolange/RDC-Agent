@@ -67,25 +67,15 @@
   color: var(--token-status-warning);
 }
 
-.work-process-task-snapshot-copy summary {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  list-style: none;
-  cursor: pointer;
-}
-.work-process-task-snapshot-copy summary::-webkit-details-marker {
-  display: none;
-}
-.work-process-task-snapshot-copy[open] > summary .work-process-row-caret {
-  transform: rotate(90deg);
-}
-.work-process-task-snapshot-copy summary:focus-visible {
-  border-radius: var(--radius-sm);
-  outline: 2px solid var(--token-border-focus);
-  outline-offset: var(--focus-ring-offset);
-}
 .work-process-task-snapshot-reason {
   margin: var(--space-1) 0 0;
+}
+
+/* A Task's unfinished prerequisites sit indented under it in the waiting colour, readable without expanding. */
+.work-process-task-snapshot-wait {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-3);
+  color: var(--token-status-warning);
+  font-size: var(--type-meta-size);
+  overflow-wrap: anywhere;
 }

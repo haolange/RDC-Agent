@@ -22,10 +22,17 @@ import { serializeInvestigationJson } from '../investigation/investigationHash';
 import { InvestigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { seedExecutionEvidence } from './investigationExecutionFixtures';
 import type { InvestigationArtifactServiceDeps } from '../investigation/investigationArtifactWrite';
+import type { InvestigationPlanContract } from '../sessions/run/investigationPlanContract';
 
 const receiptStores = new WeakMap<InvestigationArtifactService, RdcExecutionReceipts>();
 export const SESSION_ID = 'inv-session';
 export const SESSION_B_ID = 'inv-session-b';
+
+/** The obligations every frozen investigation contract carries; tests spread them into a contract literal. */
+export const CONTRACT_OBLIGATIONS: Pick<InvestigationPlanContract, 'requiredOutputs' | 'independentReview'> = {
+  requiredOutputs: [{ key: 'answer', kind: 'text', description: 'The answer to the user question.' }],
+  independentReview: { profileId: 'verifier' },
+};
 
 export function createInvestigationHarness(
   prefix = 'rdc-inv-',
@@ -214,23 +221,51 @@ export function recordedExperiment(input: {
   };
 }
 
+/** One gap per Mission, each with the impact its Mission would name: Analyzer can only overturn, Optimizer only redirect. */
+const MISSION_CHALLENGES = {
+  debugger: {
+    statement: 'The claim needs a distinguishing follow-up.',
+    requiredFollowUp: 'Collect the first diverging event color.',
+    impact: {
+      overturns: 'A diverging color before the claimed event would move the first bad event earlier.',
+      nextStep: 'The fix would target the earlier pass instead.',
+    },
+  },
+  analyzer: {
+    statement: 'Only one writer of the shadow atlas was checked.',
+    requiredFollowUp: 'List every pass that binds the atlas as a render target.',
+    impact: { overturns: 'A second writer would make the single-producer relation wrong.' },
+  },
+  optimizer: {
+    statement: 'The measured saving was not compared with the baseline noise floor.',
+    requiredFollowUp: 'Repeat the baseline five times and compare the spread with the saving.',
+    impact: { nextStep: 'Inside the noise floor, the user keeps the LOD bias and looks at the overdraw pass instead.' },
+  },
+} satisfies Record<string, Pick<ChallengeRecord, 'statement' | 'requiredFollowUp' | 'impact'>>;
+
 export function sampleChallenge(input: {
   challengeId?: string;
+  mission?: keyof typeof MISSION_CHALLENGES;
   targetType?: ChallengeRecord['targetRef']['type'];
   targetId: string;
   challengeKind?: ChallengeRecord['challengeKind'];
   requiredFollowUp?: string;
   status?: ChallengeRecord['status'];
   resolutionClaimId?: string;
+  resolutionNote?: string;
 }): ChallengeRecord {
+  const status = input.status ?? 'open';
+  const shape = MISSION_CHALLENGES[input.mission ?? 'debugger'];
   return {
     challengeId: input.challengeId ?? 'ch-1',
     targetRef: { type: input.targetType ?? 'claim', id: input.targetId },
     challengeKind: input.challengeKind ?? 'missing_evidence',
-    statement: 'The claim needs a distinguishing follow-up.',
-    requiredFollowUp: input.requiredFollowUp ?? 'Collect the first diverging event color.',
-    status: input.status ?? 'open',
+    statement: shape.statement,
+    requiredFollowUp: input.requiredFollowUp ?? shape.requiredFollowUp,
+    impact: shape.impact,
+    status,
     resolutionClaimId: input.resolutionClaimId,
+    ...(status === 'wont_fix' ? { resolutionNote: input.resolutionNote ?? 'Outside the approved capture.' } : {}),
   };
 }
 

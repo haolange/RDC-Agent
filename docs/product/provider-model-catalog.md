@@ -73,7 +73,7 @@
 | `freemodel` | 缺公开依据 | 现有 manifest/identity 记录接入入口，尚缺本轮可复核的公共模型细项。 [来源线索](https://freemodel.dev) |
 | `friendli` | 已核对 | 对照运营方接口或公开目录，型号继续由服务发现。 [依据](https://friendli.ai/docs/guides/serverless_endpoints/introduction) |
 | `frogbot` | 缺公开依据 | 现有 manifest/identity 记录接入入口，尚缺本轮可复核的公共模型细项。 [来源线索](https://docs.frogbot.ai) |
-| `github-copilot` | 已更新 | 处理已确认退役项，新增公开名称由 OAuth 服务目录确认路由与能力。 [依据](https://docs.github.com/en/copilot/reference/ai-models/supported-models#model-retirement-history) |
+| `github-copilot` | 已更新 | 按 2026-12-10 的 GitHub 支持模型表补齐工具调用与视觉都有官方依据的 GA 型号，Claude Sonnet 5 恢复为在售；GPT-5.3-Codex、GPT-5.4 nano、Gemini 4 Argon 与 MAI Code 系列缺视觉依据，不列入；账号目录只确认 manifest 已列型号的路由与能力。 [依据](https://docs.github.com/en/copilot/reference/ai-models/supported-models) |
 | `github-models` | 依赖账号发现 | 当前项目或登录账号的目录决定可用项。 [入口或说明](https://docs.github.com/en/rest/models/catalog) |
 | `gitlab` | 依赖账号发现 | 实际型号与额度由对应套餐的账户目录确认。 [入口或说明](https://docs.gitlab.com/user/duo_agent_platform/) |
 | `glm-cn` | 缺公开依据 | 中国接入面缺少可确认的精确限制，全球定价页不能作为该区域证据。 [来源线索](https://open.bigmodel.cn/) |

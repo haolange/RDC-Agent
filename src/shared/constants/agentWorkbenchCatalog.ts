@@ -195,7 +195,7 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
       type: 'object',
       required: ['disposition'],
       properties: {
-        disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'] },
+        disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'budget_paused'] },
         evidenceRefs: {
           type: 'array',
           items: {
@@ -494,15 +494,7 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
           enum: [...RDC_PROBE_ACTIONS],
         },
         inputId: { type: 'string' },
-        args: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            action: { type: 'string' },
-            eventId: { type: 'string' },
-            path: { type: 'string' },
-          },
-        },
+        rdc: { type: 'object' },
       },
     },
     icon: 'radar',

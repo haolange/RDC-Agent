@@ -1,13 +1,6 @@
-import { createHash } from 'node:crypto';
-import { z } from 'zod';
 import { TaskExecutionPreparationSchema, type TaskExecutionPreparation } from '@shared/types/taskExecution';
 import { AppError } from '@shared/errors/appError';
-import {
-  CompletionRequirementsSchema,
-  EstimatedToolCallsSchema,
-  TaskExecutionRequirementsSchema,
-} from '../../sessions/run/planTaskRequirements';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
+import { TaskExecutionRequirementsSchema } from '@shared/types/taskExecution';
 import type { TaskIndependentSource } from './taskExecutionSchemas';
 import type { StartTaskExecutionOptions, TaskCompletionResult, TaskExecutionRecord, TaskRecord } from './TaskContracts';
 import type { TaskStore } from './TaskStore';
@@ -15,21 +8,6 @@ import type { TaskStore } from './TaskStore';
 const denied = (message: string): never => {
   throw new AppError('TASK_EXECUTION_REQUIREMENTS', message);
 };
-
-export function assertApprovedTaskRequirement(task: TaskRecord, approved: readonly PlanTaskRequirement[]): void {
-  const snapshot = approved.find((item) => item.taskId === task.id);
-  if (!snapshot) return;
-  if (
-    task.subject !== snapshot.subject ||
-    task.description !== snapshot.description ||
-    JSON.stringify(task.completionRequirements) !== JSON.stringify(snapshot.completionRequirements) ||
-    JSON.stringify(task.executionRequirements) !== JSON.stringify(snapshot.executionRequirements) ||
-    task.estimatedToolCalls !== snapshot.estimatedToolCalls ||
-    snapshot.blockedBy.some((id) => !task.blockedBy.includes(id))
-  ) {
-    denied('Task differs from its approved plan obligation; revise and approve the plan before changing it.');
-  }
-}
 
 export async function assertTaskExecutionStart(
   task: TaskRecord,
@@ -57,18 +35,37 @@ export async function assertTaskExecutionStart(
       : (options.requiredSkillIds ?? []);
   if (requirement.requiredSkillIds.some((id) => !skills.includes(id)))
     denied('Required methods are missing from the requested execution.');
-  for (const id of requirement.independentOfTaskIds) {
-    if (id === task.id || !(await store.loadTask(id)))
-      denied('Independent source Task must exist and differ from this Task.');
-  }
+  await assertIndependentSourceTasks(task.id, requirement.independentOfTaskIds, store);
   if (options.preparation) await assertTaskExecutionPreparation(task, options.mode, options.preparation, store);
 }
 
+/** Each source of an independent review is an existing Task other than the reviewing one; the refusal names the id. */
+export async function assertIndependentSourceTasks(
+  taskId: string,
+  sourceIds: readonly string[],
+  store: TaskStore,
+): Promise<void> {
+  for (const id of sourceIds) {
+    if (id === taskId)
+      denied(`Independent source Task ${id} is the reviewing Task itself; name the Task being reviewed.`);
+    if (!(await store.loadTask(id)))
+      denied(
+        `Independent source Task ${id} does not exist; name the id task_create returned for the Task being reviewed.`,
+      );
+  }
+}
+
+/**
+ * The preparation proves the required profile, model, methods and isolation, and that the reviewer was granted each
+ * source result it is bound to: the sources current when it was prepared, or at completion the ones it was bound to,
+ * so a source that runs again later leaves a settled review as it was.
+ */
 export async function assertTaskExecutionPreparation(
   task: TaskRecord,
   mode: TaskExecutionRecord['mode'],
   input: TaskExecutionPreparation,
   store: TaskStore,
+  boundSources?: readonly TaskIndependentSource[],
 ): Promise<void> {
   const preparation = TaskExecutionPreparationSchema.parse(input);
   const requirement = task.executionRequirements;
@@ -95,15 +92,12 @@ export async function assertTaskExecutionPreparation(
   if (requirement.independentOfTaskIds.length && preparation.requestsDomainCapability) {
     denied('Independent review cannot inherit a live domain capability.');
   }
-  for (const id of requirement.independentOfTaskIds) {
-    const source = await store.loadTask(id);
-    const execution = source?.currentExecutionId ? await store.loadExecution(source.currentExecutionId) : null;
+  const sources = boundSources ?? (await readIndependentTaskSources(task, store));
+  for (const source of sources) {
+    const execution = await store.loadExecution(source.executionId);
     if (!execution?.preparation || execution.preparation.sessionId === preparation.sessionId) {
       denied('Independence requires a different actually prepared execution from the generating Task.');
     }
-  }
-  const sources = await readIndependentTaskSources(task, store);
-  for (const source of sources) {
     if (
       !preparation.inputArtifacts.some(
         (artifact) => artifact.uri === source.resultRef && artifact.hash === source.resultHash,
@@ -131,21 +125,21 @@ export async function assertTaskExecutionCompletion(
   if (!task.executionRequirements) return;
   if (execution.mode !== task.executionRequirements.mode)
     denied('Completion mode differs from the required execution.');
-  if (
-    task.executionRequirements.independentOfTaskIds.length &&
-    JSON.stringify(execution.independentSources) !== JSON.stringify(await readIndependentTaskSources(task, store))
-  ) {
-    denied(
-      'The generating Task execution changed after review preparation; an old review cannot satisfy the new generation.',
-    );
-  }
+  if (task.executionRequirements.independentOfTaskIds.length && !execution.independentSources?.length)
+    denied('Independent review completion is missing the source results it was bound to.');
   if (
     execution.mode === 'subagent' ||
     task.executionRequirements.requiredSkillIds.length ||
     task.executionRequirements.profileId
   ) {
     if (!execution.preparation) denied('Completion is missing runtime preparation proof.');
-    await assertTaskExecutionPreparation(task, execution.mode, execution.preparation!, store);
+    await assertTaskExecutionPreparation(
+      task,
+      execution.mode,
+      execution.preparation!,
+      store,
+      execution.independentSources ?? [],
+    );
   }
 }
 
@@ -154,8 +148,7 @@ export async function readIndependentTaskSources(task: TaskRecord, store: TaskSt
   for (const taskId of task.executionRequirements?.independentOfTaskIds ?? []) {
     const source = await store.loadTask(taskId);
     const execution = source?.currentExecutionId ? await store.loadExecution(source.currentExecutionId) : null;
-    if (!source || !execution?.preparation || execution.taskRevision !== source.revision)
-      denied('Independent source execution is missing, unprepared or stale.');
+    if (!source || !execution?.preparation) denied('Independent source execution is missing or unprepared.');
     if (
       !['completed', 'partial'].includes(execution!.status) ||
       !execution!.settledAt ||
@@ -202,149 +195,23 @@ async function isCurrentReviewArtifact(store: TaskStore, uri: string, hash: stri
   return Boolean(store.reviewArtifactHash) && (await store.reviewArtifactHash!(uri)) === hash;
 }
 
-/** A completed Task can run again to repair an invalidated review dependency. */
-export async function canReexecuteInvalidatedTask(task: TaskRecord, store: TaskStore): Promise<boolean> {
-  if (task.status !== 'completed' || !task.currentExecutionId) return false;
-  const execution = await store.loadExecution(task.currentExecutionId);
-  if (!execution || execution.status !== 'completed') return false;
-  if (task.executionRequirements?.independentOfTaskIds.length) {
-    try {
-      const current = await readIndependentTaskSources(task, store);
-      return JSON.stringify(current) !== JSON.stringify(execution.independentSources);
-    } catch (error) {
-      if (error instanceof Error && error.message.startsWith('TASK_EXECUTION_REQUIREMENTS:')) return false;
-      throw error;
-    }
-  }
-  const ref = execution.result?.resultRef;
-  const hash = execution.result?.resultHash;
-  const dependedOn = (await store.listTasks()).some((candidate) =>
-    candidate.executionRequirements?.independentOfTaskIds.includes(task.id),
-  );
-  if (!dependedOn) return false;
-  if (!ref || !hash) return true;
-  return Boolean(store.reviewArtifactHash && !(await isCurrentReviewArtifact(store, ref, hash)));
-}
-
-/** Continue an incomplete review when the caller supplies a previously ungranted source. */
-export async function canContinueReviewWithNewSources(
+/**
+ * A completed review Task runs again only when the delegation brings something it has not covered: a record, version or
+ * source result none of its executions was granted or read, or a Challenge to settle. With nothing new its result
+ * stands, and the refusal says so.
+ */
+export async function reviewReexecutionGap(
   task: TaskRecord,
   options: StartTaskExecutionOptions,
   store: TaskStore,
-): Promise<boolean> {
-  if (
-    task.status !== 'completed' ||
-    options.mode !== 'subagent' ||
-    !task.currentExecutionId ||
-    !task.executionRequirements?.independentOfTaskIds.length
-  )
-    return false;
-  const execution = await store.loadExecution(task.currentExecutionId);
-  if (execution?.status !== 'completed' || !execution.result?.unresolved?.length || !execution.preparation)
-    return false;
-  const previous = new Set(execution.preparation.inputArtifacts.map((item) => item.uri));
-  return options.requestedInputArtifactRefs?.some((uri) => !previous.has(uri)) ?? false;
-}
-
-/** A reviewed snapshot can remain readable while its owner prepares a corrected version. */
-export async function canContinueReviewedSource(task: TaskRecord, store: TaskStore): Promise<boolean> {
-  if (task.status !== 'completed' || !task.currentExecutionId) return false;
-  if ((await store.loadExecution(task.currentExecutionId))?.status !== 'completed') return false;
-  for (const review of await store.listTasks()) {
-    if (
-      !['completed', 'partial', 'blocked'].includes(review.status) ||
-      !review.currentExecutionId ||
-      !review.executionRequirements?.independentOfTaskIds.includes(task.id)
-    )
-      continue;
-    const execution = await store.loadExecution(review.currentExecutionId);
-    if (
-      execution &&
-      ['completed', 'partial'].includes(execution.status) &&
-      execution.independentSources?.some(
-        (source) => source.taskId === task.id && source.executionId === task.currentExecutionId,
-      )
-    )
-      return true;
+): Promise<string | null> {
+  if (task.status !== 'completed' || !task.executionRequirements?.independentOfTaskIds.length) return null;
+  if (options.requestedChallengeRefs?.length) return null;
+  const covered = new Set<string>();
+  for (const execution of await store.listExecutions(task.id)) {
+    for (const artifact of execution.preparation?.inputArtifacts ?? []) covered.add(artifact.uri);
+    for (const artifact of execution.result?.reviewedArtifacts ?? []) covered.add(artifact.uri);
   }
-  return false;
+  if (options.requestedInputArtifactRefs?.some((uri) => !covered.has(uri))) return null;
+  return `review Task ${task.id} already covered every reference in this delegation and no Challenge was named for it to settle, so its result stands. To review a changed record, put its current URI in inputArtifactRefs; the closing check names the records it still needs.`;
 }
-
-export function snapshotTaskRequirement(task: TaskRecord): PlanTaskRequirement {
-  return {
-    taskId: task.id,
-    revision: task.revision,
-    subject: task.subject,
-    description: task.description,
-    blockedBy: [...task.blockedBy],
-    completionRequirements: task.completionRequirements.map((requirement) => ({ ...requirement })),
-    ...(task.executionRequirements ? { executionRequirements: structuredClone(task.executionRequirements) } : {}),
-    ...(task.estimatedToolCalls ? { estimatedToolCalls: task.estimatedToolCalls } : {}),
-  };
-}
-
-export function hashTaskRequirement(task: TaskRecord): string {
-  return createHash('sha256')
-    .update(JSON.stringify(snapshotTaskRequirement(task)))
-    .digest('hex');
-}
-
-export async function preparePlanTaskRequirements(
-  registry: {
-    getTask(id: string): Promise<TaskRecord | null>;
-    getExecution(id: string): Promise<TaskExecutionRecord | null>;
-  },
-  taskIds: readonly string[],
-  proposed: unknown = [],
-): Promise<PlanTaskRequirement[]> {
-  const changes = PlanTaskRevisionSchema.array().max(128).parse(proposed);
-  if (
-    new Set(changes.map((change) => change.taskId)).size !== changes.length ||
-    changes.some((change) => !taskIds.includes(change.taskId))
-  ) {
-    denied('Task revision proposals must uniquely target requiredTaskIds.');
-  }
-  const snapshots: PlanTaskRequirement[] = [];
-  for (const taskId of taskIds) {
-    const task = await registry.getTask(taskId);
-    if (!task) denied(`Task does not exist: ${taskId}`);
-    const change = changes.find((item) => item.taskId === taskId);
-    if (!change) {
-      snapshots.push(snapshotTaskRequirement(task!));
-      continue;
-    }
-    if (change.expectedRevision !== task!.revision || task!.status === 'completed')
-      denied('Task revision proposal is stale or targets completed work.');
-    const current = task!.currentExecutionId ? await registry.getExecution(task!.currentExecutionId) : null;
-    if (current && ['queued', 'running', 'waiting', 'cancelling'].includes(current.status))
-      denied('Cancel and join before proposing a Task revision.');
-    const { taskId: _taskId, expectedRevision: _expectedRevision, ...updates } = change;
-    if (!(Object.values(updates) as unknown[]).some((value) => value !== undefined))
-      denied('Task revision proposal contains no changes.');
-    snapshots.push({
-      ...snapshotTaskRequirement({ ...task!, ...updates, revision: task!.revision + 1 }),
-      replacesRevision: task!.revision,
-      previousRequirementHash: hashTaskRequirement(task!),
-    });
-  }
-  for (const task of snapshots) {
-    for (const sourceId of task.executionRequirements?.independentOfTaskIds ?? []) {
-      if (sourceId === task.taskId || !(await registry.getTask(sourceId))) {
-        denied('Independent source Task must exist and differ from the review Task before plan review.');
-      }
-    }
-  }
-  return snapshots;
-}
-
-export const PlanTaskRevisionSchema = z
-  .object({
-    taskId: z.string().trim().min(1).max(256),
-    expectedRevision: z.number().int().positive(),
-    subject: z.string().trim().min(1).optional(),
-    description: z.string().optional(),
-    completionRequirements: CompletionRequirementsSchema.optional(),
-    executionRequirements: TaskExecutionRequirementsSchema.optional(),
-    estimatedToolCalls: EstimatedToolCallsSchema.optional(),
-  })
-  .strict();

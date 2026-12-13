@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "gpt-5.5",
-      "name": "GPT-5.5",
+      "id": "gpt-6.2-sol",
+      "name": "GPT-6.2 Sol (Copilot)",
       "model_picker_enabled": true,
       "supported_endpoints": ["/chat/completions", "/responses"],
       "supported_reasoning_efforts": ["none", "low", "medium", "high", "xhigh"],
@@ -20,7 +20,7 @@
       }
     },
     {
-      "id": "gpt-5-mini",
+      "id": "gpt-6-luna",
       "model_picker_enabled": true,
       "supported_endpoints": ["/chat/completions"],
       "capabilities": {
@@ -35,8 +35,8 @@
       }
     },
     {
-      "id": "claude-opus-4.8",
-      "name": "Claude Opus 4.8",
+      "id": "claude-opus-5-5",
+      "name": "Claude Opus 5.5",
       "model_picker_enabled": true,
       "supported_endpoints": ["/chat/completions"],
       "supported_reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
@@ -59,8 +59,8 @@
       }
     },
     {
-      "id": "claude-opus-4.6",
-      "name": "Claude Opus 4.6",
+      "id": "claude-sonnet-5",
+      "name": "Claude Sonnet 5",
       "model_picker_enabled": false,
       "supported_endpoints": ["/chat/completions"],
       "capabilities": {
@@ -69,6 +69,17 @@
         "supports": { "tool_calls": true, "vision": true }
       },
       "policy": { "state": "disabled" }
+    },
+    {
+      "id": "oswe-vscode-prime",
+      "name": "Raptor mini (Preview)",
+      "model_picker_enabled": true,
+      "supported_endpoints": ["/chat/completions"],
+      "capabilities": {
+        "type": "chat",
+        "limits": { "max_prompt_tokens": 200000 },
+        "supports": { "tool_calls": true }
+      }
     },
     {
       "id": "text-embedding-internal",

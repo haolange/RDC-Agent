@@ -2,6 +2,7 @@
  * Shared types for AgentOrchestrator façade and sibling turn services.
  */
 
+import type { AgentAccessCeiling } from '@shared/types/agentManifest';
 import type { AgentRole } from '@shared/types/agent';
 import type { AgentRouteCapability, AgentEvent } from '@shared/types/agentRuntime';
 import type { ConversationTurnControls, ResolvedReasoningSelection } from '@shared/types/modelCapability';
@@ -140,7 +141,7 @@ export interface RuntimeToolResolver {
     projectId?: string | null,
     projectRootPath?: string | null,
     mcpPoolKey?: string | null,
-    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean },
+    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean; accessCeiling?: AgentAccessCeiling },
   ): ResolvedRuntimeTools;
   createToolSignature(tools: ToolDefinition[]): string;
 }

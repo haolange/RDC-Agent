@@ -17,6 +17,7 @@ tools: [artifact_read, read_image, web, skill, tool_search, turn_complete, subag
 investigation-writes: [knowledge_proposal]
 skills:
   - knowledge-retrieval
+  - knowledge-research
 mcp-servers: []
 agents: []
 handoffs: []

@@ -40,6 +40,8 @@ interface ReadRepairAccess {
 
 export class InvestigationReadRepair {
   private lastProjectionReconciliation: { sessionId: string; indexHash: string } | null = null;
+  /** Verified indexes found to need no repair; the result depends on nothing else, so the same index is skipped. */
+  private readonly reconciledIndexes = new WeakSet<InvestigationIndexDocument>();
 
   constructor(private readonly access: ReadRepairAccess) {}
 
@@ -83,6 +85,8 @@ export class InvestigationReadRepair {
       integrityError = error;
       index = this.access.readIndexSnapshot(sessionId);
     }
+    if (this.reconciledIndexes.has(index)) return;
+    const verifiedIndex = integrityError ? null : index;
     const currentWorldStateIds = new Set(
       index.artifacts
         .filter((entry) => entry.kind === 'world_state' && entry.status !== 'superseded')
@@ -135,6 +139,7 @@ export class InvestigationReadRepair {
     index = staleDependents.index;
     if (mutations.length === 0) {
       if (integrityError) throw integrityError;
+      if (verifiedIndex) this.reconciledIndexes.add(verifiedIndex);
       return;
     }
     this.access.commitMutations(sessionId, [

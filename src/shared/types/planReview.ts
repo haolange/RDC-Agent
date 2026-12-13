@@ -122,7 +122,8 @@ export interface PlanApprovalRequest {
   reviewId: string;
   decision: Extract<PlanReviewDecision, { kind: 'approve' }>;
   expectedPlanHash: string;
-  model: SessionModelOverride;
+  model: SessionModelOverride | null;
+  replayDeviceId?: string | null;
   controls: ConversationTurnControls;
   baseRevision: SessionRevision;
 }
@@ -131,6 +132,12 @@ interface PlanRejectionRequest {
   sessionId: string;
   reviewId: string;
   decision: Extract<PlanReviewDecision, { kind: 'reject' }>;
+}
+
+export interface RetryPlanExecutionRequest {
+  sessionId: string;
+  retryPlan: { planId: string; revision: number; expectedHash: string };
+  replayDeviceId?: string | null;
 }
 
 export type ConversationAnswerPlanReviewRequest = PlanApprovalRequest | PlanRejectionRequest;
@@ -166,8 +173,8 @@ export type ConversationAnswerPlanReviewResult =
       decision: 'approve';
       session: SessionRecordSnapshot;
       planReview: PlanReviewProjection;
-      /** The declared continuation: send it as one execute turn, or prefill it when `send` is false. */
-      handoff: { prompt: string; send: boolean };
+      execution?: import('./conversation').ConversationTurnResult;
+      handoff: { prompt: string; send: boolean; agent: string; planId: string; revision: number; expectedHash: string };
     }
   | {
       decision: 'reject';

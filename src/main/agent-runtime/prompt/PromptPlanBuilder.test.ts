@@ -131,13 +131,15 @@ describe('PromptPlanBuilder', () => {
       ...input,
       profileCatalog: [
         profile,
-        { id: 'executor', enabled: true, maxTurns: 50 },
+        { id: 'executor', enabled: true, maxTurns: 50, investigationWrites: ['evidence', 'experiment'] },
         { id: 'disabled-profile', enabled: false, maxTurns: 500 },
       ],
     });
     const profileLimits = limitsPlan.segments.find((segment) => segment.id === 'runtime:profile-limits');
     expect(profileLimits).toMatchObject({ kind: 'runtime-fact', stability: 'volatile' });
-    expect(profileLimits?.content).toContain('"agentId":"executor","ordinaryProviderLoopCeiling":50');
+    expect(profileLimits?.content).toContain(
+      '"agentId":"executor","ordinaryProviderLoopCeiling":50,"source":"profile","delegatedInvestigationWrites":["evidence","experiment"]',
+    );
     expect(profileLimits?.content).toContain('"agentId":"ask","ordinaryProviderLoopCeiling":null');
     expect(profileLimits?.content).not.toContain('disabled-profile');
     expect(profileLimits?.content).toContain('not a future execution reservation');

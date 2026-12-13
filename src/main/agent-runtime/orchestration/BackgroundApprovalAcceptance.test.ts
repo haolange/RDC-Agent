@@ -178,7 +178,7 @@ it('keeps the immediate parent artifact allowlist when a nested background task 
   }
 });
 
-it('restores the previous Task execution root before binding a fresh parent request for background retry', async () => {
+it('charges a background retry to the fresh parent root and leaves the previous execution root alone', async () => {
   const registry = new TaskRegistry(store);
   const task = await registry.createTask('retry after restart');
   const original = createPolicyBudgetState({
@@ -240,8 +240,11 @@ it('restores the previous Task execution root before binding a fresh parent requ
   const id = (result.details as { executionId: string }).executionId;
   expect(id).toBeTruthy();
   await service.join(id);
-  expect((await registry.getExecution(id))?.rootBudgetId).toBe(rootId);
-  expect(live.toolCalls).toBeGreaterThanOrEqual(9);
-  expect(live.wallStartedAt).toBe(original.wallStartedAt);
+  const retryRoot = (await registry.getExecution(id))?.rootBudgetId;
+  expect(retryRoot).toBeTruthy();
+  expect(retryRoot).not.toBe(rootId);
+  expect(live.toolCalls).toBeGreaterThanOrEqual(2);
+  expect(live.toolCalls).toBeLessThan(9);
+  expect((await registry.getRootBudget(rootId))?.toolCalls).toBe(7);
   expect((await registry.getExecution(old.id))?.status).toBe('blocked');
 });

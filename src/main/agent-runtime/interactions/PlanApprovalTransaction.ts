@@ -13,7 +13,6 @@ import {
 } from './applyDeclaredHandoff';
 import type { PlanArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import type { PlanReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type {
   ConversationPlanReview,
@@ -31,7 +30,7 @@ export interface PlanApprovalInput {
   planReview: ConversationPlanReview;
   handoff: PlanReviewHandoffIdentity;
   expectedPlanHash: string;
-  model: SessionModelOverride;
+  model: SessionModelOverride | null;
   controls: ConversationTurnControls;
   baseRevision: SessionRevision;
 }
@@ -39,7 +38,6 @@ export interface PlanApprovalInput {
 export interface PlanApprovalDeps {
   writer: Pick<PlanArtifactWriter, 'stageFrozenPlan' | 'writeFrozenPlan' | 'discardFrozenPlan'>;
   store: Pick<PlanReviewStateStore, 'assertAwaiting' | 'replace'>;
-  installTaskRevisions: (sessionId: string, tasks: readonly PlanTaskRequirement[]) => Promise<void>;
   /** False once the review was cancelled or answered while this approval awaited; nothing has been committed then. */
   isCurrent: () => boolean;
   /** A failed after-handoff hook; the committed approval stands, as for every other after-event. */
@@ -99,7 +97,7 @@ export async function runPlanApprovalTransaction(
     sourceAgentId: input.sourceAgentId,
     projectRoot,
     handoff: input.handoff,
-    tasks: staged.taskRequirements,
+    investigation: staged.investigation !== null,
   });
 
   await assertSessionModelAndControls(declared.agent, input.model, input.controls, projectRoot);
@@ -113,7 +111,6 @@ export async function runPlanApprovalTransaction(
   if (!(await dispatchRuntimeHooks('agent.before-handoff', hookContext))) {
     throw new AppError('HOOK_DENIED', 'agent.before-handoff');
   }
-  if (staged.taskRequirements.length) await deps.installTaskRevisions(sessionId, staged.taskRequirements);
   if (!deps.isCurrent())
     throw new AppError('PLAN_REVIEW_SCOPE_CHANGED', 'the review was cancelled while the approval committed.');
 
@@ -155,8 +152,8 @@ export async function runPlanApprovalTransaction(
     // The last step: an atomic write that either lands whole or leaves session.json as it was.
     const updated = sessionRecordStore.updateSession(sessionId, {
       agentId: declared.agent,
-      modelOverride: { ...input.model },
-      turnControls: { ...input.controls },
+      modelOverride: input.model,
+      turnControls: input.model ? input.controls : undefined,
     });
     if (!updated) throw new AppError('PLAN_SESSION_NOT_FOUND', sessionId);
     committed = sessionRevisions.snapshot(updated);

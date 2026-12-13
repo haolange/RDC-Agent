@@ -107,13 +107,16 @@ export const readFileTool: AgentTool<ReadFileParams, ReadFileDetails | FileAudit
       throw new Error('Aborted');
     }
 
-    if (params.mode === 'audit') {
+    // Audit options mean an audit read whether or not mode says so.
+    const audit =
+      params.mode === 'audit' ||
+      params.expectedHash !== undefined ||
+      params.compareWith !== undefined ||
+      params.textComparison !== undefined;
+    if (audit) {
       if (params.offset !== undefined || params.limit !== undefined) throw new AppError('FILE_AUDIT_PAGING_DENIED');
       const details = await auditFiles(params, context, signal);
       return { content: [{ type: 'text', text: JSON.stringify(details) }], details };
-    }
-    if (params.expectedHash !== undefined || params.compareWith !== undefined || params.textComparison !== undefined) {
-      throw new AppError('FILE_READ_MODE_INVALID', 'audit options require explicit mode=audit.');
     }
 
     const absolute = safeResolvePath(params.path, undefined, context);

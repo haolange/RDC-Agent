@@ -48,8 +48,11 @@ describe('AgentManifestService effective builtin snapshot', () => {
       expect(definition.tools).toContain('tool_search');
     }
     const byId = new Map(settings.definitions.map((definition) => [definition.id, definition]));
-    for (const id of ['general', 'debugger', 'analyzer', 'optimizer'])
-      expect(byId.get(id)?.tools).toContain('knowledge');
+    expect(byId.get('general')?.tools).toContain('knowledge');
+    for (const id of ['debugger', 'analyzer', 'optimizer']) {
+      expect(byId.get(id)?.tools).not.toContain('knowledge');
+      expect(byId.get(id)?.tools).not.toContain('web');
+    }
     for (const id of [
       'investigator',
       'executor',

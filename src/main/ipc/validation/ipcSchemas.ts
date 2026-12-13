@@ -2,6 +2,7 @@
  * Zod schemas for priority IPC channels (settings / workflow / memory).
  */
 import { z } from 'zod';
+import { WebSearchSettingsSchema } from '@shared/web-search/webSearchSettingsSchema';
 import { REASONING_SELECTIONS, type ReasoningSelection } from '@shared/types/modelCapability';
 import { DELIVERABLE_POLICIES, INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 import { RDC_NO_PROGRESS_TIMEOUT_RANGE_MS } from '@shared/constants/appSettingsDefaults';
@@ -153,6 +154,7 @@ const toolingPatch = z
       .object({ executable: settingsString(4096).optional() })
       .strict()
       .optional(),
+    webSearch: WebSearchSettingsSchema.optional(),
   })
   .strict();
 

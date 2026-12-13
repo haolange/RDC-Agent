@@ -29,6 +29,8 @@ function fail(message) {
 }
 
 function sample(schema, key = '') {
+  // A declared example is the producer's own valid value; name-based guesses below only cover its absence.
+  if (Array.isArray(schema?.examples) && schema.examples.length) return schema.examples[0];
   if (Array.isArray(schema?.enum) && schema.enum.length) return schema.enum[0];
   if (Array.isArray(schema?.oneOf) && schema.oneOf.length) return sample(schema.oneOf[0], key);
   switch (schema?.type) {

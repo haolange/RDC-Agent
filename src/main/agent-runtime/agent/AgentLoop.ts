@@ -142,6 +142,8 @@ export interface ToolExecutor {
   ): Promise<ToolResultMessage>;
   /** Missing implementation defaults to unsafe (serial). */
   isConcurrencySafe?(toolCall: ToolCall): boolean;
+  /** A call that changes nothing; it still runs after another call of the same message failed. */
+  isReadOnlyCall?(toolCall: ToolCall): boolean;
   /** Atomically reserve shared budget for a dispatch group. Failure means the group does not start. */
   reserveDispatchBudget?(toolCalls: ToolCall[]): { ok: true } | { ok: false; limit: string };
 }

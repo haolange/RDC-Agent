@@ -12,7 +12,7 @@ export function useComposerRequestReserve(
   requestShell: HTMLElement | null,
 ): number {
   const [reserve, setReserve] = useState<{ turnId: string; height: number } | null>(null);
-  const pendingTurnId = pending?.request.turnId ?? null;
+  const pendingTurnId = pending && 'turnId' in pending.request ? pending.request.turnId : null;
   useLayoutEffect(() => {
     if (!pendingTurnId || !requestShell) return undefined;
     const measure = () => {

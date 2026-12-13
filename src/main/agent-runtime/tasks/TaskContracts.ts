@@ -5,11 +5,11 @@ import {
   CompletionRequirementsSchema,
   EstimatedToolCallsSchema,
   TaskExecutionRequirementsSchema,
-} from '../../sessions/run/planTaskRequirements';
+} from '@shared/types/taskExecution';
 import { TaskIndependentSourceSchema, TaskRuntimeEpochSchema } from './taskExecutionSchemas';
 import type { ConversationTaskStatus } from '@shared/types/conversation';
 import type { TaskExecutionDispatch, TaskExecutionPreparation, TaskExecutionStatus } from '@shared/types/taskExecution';
-import type { CompletionRequirement } from '../../sessions/run/planTaskRequirements';
+import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRequirements, TaskIndependentSource, TaskRuntimeEpoch } from './taskExecutionSchemas';
 
 export type { TaskExecutionStatus } from '@shared/types/taskExecution';
@@ -29,6 +29,8 @@ export interface TaskCompletionResult {
   evidenceRefs?: Array<{ uri: string; hash: string }>;
   /** Host-observed reads by this independent execution, as distinct from citations in its answer. */
   reviewedArtifacts?: Array<{ uri: string; hash: string }>;
+  /** Investigation records this execution wrote; a later execution of the same Task may revise them. */
+  writtenArtifacts?: Array<{ uri: string; hash: string }>;
   counterevidence?: string[];
   unresolved?: UnresolvedItem[];
   scope?: string;
@@ -128,6 +130,8 @@ export interface StartTaskExecutionOptions {
   requestedProfileId?: string;
   /** Explicit artifact URIs requested by the new delegation; actual grants are checked separately. */
   requestedInputArtifactRefs?: readonly string[];
+  /** Challenges the new delegation names for the child to settle. */
+  requestedChallengeRefs?: readonly string[];
 }
 
 export interface TaskRootBudgetRecord {
@@ -160,6 +164,7 @@ const TaskCompletionResultSchema: ZodType<TaskCompletionResult> = z.object({
   resultHash: z.string().optional(),
   evidenceRefs: z.array(z.object({ uri: z.string(), hash: z.string() })).optional(),
   reviewedArtifacts: z.array(z.object({ uri: z.string(), hash: z.string() })).optional(),
+  writtenArtifacts: z.array(z.object({ uri: z.string(), hash: z.string() })).optional(),
   counterevidence: z.array(z.string()).optional(),
   unresolved: z
     .array(

@@ -22,3 +22,26 @@ export function currentTaskReviewArtifactHash(
     return null;
   }
 }
+
+/**
+ * The current reviewable results a reference names when it is not itself one: a record id or an older version of an
+ * investigation record resolves to the live version of each record it names. Several records (one id in several kinds)
+ * give several candidates; a reference naming no record gives none.
+ */
+export function currentTaskReviewArtifactUris(
+  sessionId: string,
+  ref: string,
+  investigation: Pick<InvestigationArtifactService, 'list' | 'currentVersion'>,
+): string[] {
+  try {
+    const heads = new Map<string, string>();
+    for (const entry of investigation.list(sessionId)) {
+      if (entry.artifactId !== ref && entry.contentUri !== ref && entry.recordKey !== ref) continue;
+      const head = investigation.currentVersion(sessionId, entry);
+      if (head.status === 'ready' || head.status === 'draft') heads.set(head.artifactId, head.contentUri);
+    }
+    return [...heads.values()];
+  } catch {
+    return [];
+  }
+}

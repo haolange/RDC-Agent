@@ -1,4 +1,5 @@
 import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
+import { AppError } from '@shared/errors/appError';
 import { assertRdcDiscovery, parseShellRdcInput } from './RdcShellInput';
 import {
   assertRdcBindingOwnership,
@@ -6,6 +7,8 @@ import {
   revertsIntervention,
   rdcToolRisk,
 } from './RdcOperationPolicy';
+import { rdcCatalogView } from './RdcOperationDiscovery';
+import { completeRollbackRequest } from './RdcRollbackResolution';
 import { rdcExistingOutputFiles } from './rdcOutputFiles';
 import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
 import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
@@ -49,6 +52,14 @@ function denied(reason: string): AgentPermissionDecision {
   return { action: 'deny', reason, risk: 'high', temporaryPathRoots: [] };
 }
 
+/** A failure of the call's own text (an unknown operation, a malformed payload) is an argument error, not a denial. */
+function refusal(error: unknown): AgentPermissionDecision {
+  const message = error instanceof Error ? error.message : String(error);
+  return error instanceof AppError && (error.code === 'TOOL_ARGUMENTS_INVALID' || error.code === 'SHELL_INPUT_INVALID')
+    ? { ...denied(message), argumentError: error }
+    : denied(message);
+}
+
 export function evaluateRdcShellBaseline(
   input: AgentPermissionDecisionInput,
   mode: AgentPermissionMode,
@@ -59,9 +70,13 @@ export function evaluateRdcShellBaseline(
   try {
     rdcRequest = parseShellRdcInput(input.toolCall.arguments);
   } catch (error) {
-    return denied(`SHELL_INPUT_INVALID: ${error instanceof Error ? error.message : String(error)}`);
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ...denied(message),
+      argumentError: error instanceof AppError ? error : new AppError('SHELL_INPUT_INVALID', message),
+    };
   }
-  if (!rdcRequest) return denied('SHELL_INPUT_INVALID: shell.rdc payload is missing.');
+  if (!rdcRequest) return refusal(new AppError('SHELL_INPUT_INVALID', 'shell.rdc payload is missing.'));
   const operation =
     'discovery' in rdcRequest ? RDC_DISCOVERY_OPERATIONS[rdcRequest.discovery.kind] : rdcRequest.operation;
   const blocked = checkDenial(operation);
@@ -73,9 +88,9 @@ export function evaluateRdcShellBaseline(
       return { ...denied('RDC_EXECUTION_DENIED: frozen catalog binding is missing.'), operation };
     try {
       assertRdcBindingOwnership(input.executionContext);
-      assertRdcDiscovery(rdcRequest.discovery, input.executionContext.rdcBinding!);
+      assertRdcDiscovery(rdcRequest.discovery, rdcCatalogView(input.executionContext.rdcBinding!));
     } catch (error) {
-      return { ...denied(error instanceof Error ? error.message : String(error)), operation };
+      return { ...refusal(error), operation };
     }
     return {
       ...request(mode, 'Read the frozen RDC catalog.', 'low', true),
@@ -87,9 +102,10 @@ export function evaluateRdcShellBaseline(
     return { ...denied('RDC_EXECUTION_DENIED: native execution context is missing.'), operation };
   try {
     const lease = assertRdcBindingOwnership(input.executionContext);
+    const completed = completeRollbackRequest(rdcRequest, input.executionContext).request;
     const admitted = authorizeRdcOperation(
-      rdcRequest.operation,
-      rdcRequest.args,
+      completed.operation,
+      completed.args,
       input.executionContext,
       lease.runtimeContext.replaySessionId!,
       lease.runtimeContext.captureFileId,
@@ -100,7 +116,7 @@ export function evaluateRdcShellBaseline(
       admitted.definition,
       admitted.args,
       input.executionContext,
-      rdcRequest.experimentId,
+      completed.experimentId,
     );
     if (admitted.definition.evidence_kind === 'rollback' && !restoresReplacement)
       return { ...denied('Rollback needs the outstanding signed change on this replay and experiment.'), operation };
@@ -146,12 +162,12 @@ export function evaluateRdcShellBaseline(
       ...(decision.action === 'allow' && protectedPaths.length === 0 && overwriteFiles.length === 0
         ? {
             rdcAuthorized: {
-              operation: rdcRequest.operation,
+              operation: completed.operation,
               contextId: lease.contextId,
               leaseVersion: lease.version,
               replaySessionId: lease.runtimeContext.replaySessionId!,
               captureFileId: lease.runtimeContext.captureFileId,
-              argsFingerprint: rdcDigest(rdcRequest.args),
+              argsFingerprint: rdcDigest(completed.args),
               definition: admitted.definition,
               args: admitted.args,
               protectedPaths: admitted.protectedPaths,
@@ -161,6 +177,6 @@ export function evaluateRdcShellBaseline(
         : {}),
     };
   } catch (error) {
-    return { ...denied(error instanceof Error ? error.message : String(error)), operation };
+    return { ...refusal(error), operation };
   }
 }

@@ -15,6 +15,7 @@ export const enComposer = {
   'composer.toolApprovalKicker': 'Approval requested',
   'composer.toolApprovalDeny': 'Deny',
   'composer.toolApprovalApproveOnce': 'Approve once',
+  'composer.toolApprovalAllowHost': 'Allow {host} for this session',
   'composer.effort.popupTitle': 'Model and effort',
   'composer.effort.thinkingSwitch': 'Thinking',
   'composer.effort.thinkingSwitchHint': 'This model only turns thinking on or off; it has no levels.',

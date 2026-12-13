@@ -23,10 +23,7 @@ import { ShutdownCoordinator } from '../../lifecycle/ShutdownCoordinator';
 import { writeTextFileNoFollow } from '../../runtime/toolFiles';
 import { hashAttachmentContents } from '../../agent-runtime/attachments/ConversationAttachmentHashing';
 import { ConversationHistoryStore } from '../../sessions/store/ConversationHistoryStore';
-import {
-  ApprovedCaptureController,
-  type ApprovedCaptureHost,
-} from '../../agent-runtime/orchestration/ApprovedCaptureController';
+import { ApprovedCaptureController } from '../../agent-runtime/orchestration/ApprovedCaptureController';
 import { recoverQuarantinedCapture } from '../../agent-runtime/orchestration/RuntimeCaptureRecovery';
 import { TurnHandle } from '../../agent-runtime/orchestration/TurnCoordinator';
 import { parseRdcNativeResult, RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
@@ -72,6 +69,7 @@ import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecy
 import type { EffectiveRuntimePlan } from '../../agent-runtime/EffectiveRuntimePlan';
 import type { LifecycleEvent } from '../../runtime/LifecycleLedger';
 import type { AssistantMessage, AssistantMessageEvent } from '../../agent-runtime/core/types';
+import type { ApprovedCaptureHost } from '../../agent-runtime/orchestration/ApprovedCaptureHostContract';
 
 function makeBuilder() {
   const stream = new EventStream<AssistantMessageEvent, AssistantMessage>(
@@ -475,6 +473,7 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
       quarantinedContext: () => null,
       sessionFaulted: () => false,
       recoverSession: async () => {},
+      bindingCurrent: () => true,
       prepareReceipts: () => {},
       quiescent: async () => ({ openExperiments: [{ experimentId: 'exp', status: 'running' }] }),
       snapshot: async () => structuredClone(current),

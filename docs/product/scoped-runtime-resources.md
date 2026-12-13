@@ -36,7 +36,7 @@ Agent 配置诊断使用单一结构化契约 `AgentManifestDiagnostic`：`code 
 
 User 覆盖保持整资源替换。复制内置时写入 `based-on`（内置 sourceHash），内置变化后 Agents 页提示「内置已更新」并给出对比与恢复内置；手写覆盖没有基线时显示「覆盖内置（基线未知）」。仍声明模型字段的覆盖判无效并回落下层，迁移只在用户触发时执行（预览 → 备份 → 写入设置并去字段 → 原子替换）；不引入字段继承、旧字段别名、启动写入或自动迁移器。
 
-被委派时，Agent 写调查记录的范围由 frontmatter `investigation-writes`（记录种类列表，取值限 Kind Registry）决定：子会话的 `investigation_write` 只接受列出的种类，嵌套委派再与上层授权取交集；未声明即一种也不能写（fail-closed），种类不在闭集内则整份配置无效并点名该文件。根会话不受它约束。内置声明：investigator 写 claim、experiment，executor 写 evidence、experiment，verifier 写 challenge，reporter 写 report、visual_report，researcher 写 knowledge_proposal。
+被委派时，Agent 写调查记录的范围由 frontmatter `investigation-writes`（记录种类列表，取值限 Kind Registry）决定：子会话的 `investigation_write` 只接受列出的种类，嵌套委派再与上层授权取交集；未声明即一种也不能写（fail-closed），种类不在闭集内则整份配置无效并点名该文件。根会话不受它约束。内置声明：investigator 写 claim、experiment，executor 写 world_state、evidence、experiment，verifier 写 challenge，reporter 写 report、visual_report，researcher 写 knowledge_proposal。
 
 自定义 Profile 新建时工具权限为空；运行时按 `AGENT_TOOLS_EMPTY` 拒绝零工具配置。Settings 的配置状态必须同时检查模型路由与至少一项工具授权，零工具时提示用户到「工具权限」选择能力，不显示「可用」。
 
@@ -61,7 +61,7 @@ Progressive Skill 面：
 
 ### 多 Skill 激活与工具面
 
-Skill `allowed-tools` **只能收窄、永不扩展** effective profile tool set。
+Skill `allowed-tools` **只能收窄、永不扩展** effective profile tool set。结束回合与跟踪 Task 的工具（`turn_complete`、`subagent_report`、`task_*`）不被收窄；`subagent` 仍被收窄。
 
 prepareTurn 冻结多个预载 skill 时：
 
@@ -136,7 +136,7 @@ General 默认只预载 execution-orchestrator；renderdoc-investigation 按真�
 
 Agent `max-turns` 属于 profile 资源，按 builtin < user < project 整资源替换解析，再与 policy 取较小者冻结进 prepareTurn。未声明 `max-turns` 时不设固定上限。Skill 用计划中的顺序与估算组织调查。执行者沿当前分支找回用户明确给出的限制，对照工具回执遵守。工具权限由实际工具、模式和策略决定，既有资源预算由宿主执行。
 
-Mission 必须先经 `plan_artifact` 计划门：用户点声明的 continue handoff 才冻结 Plan 并放行同 hash / 同 target 的 execute。RenderDoc Mission 的 execute 合同固定绑定共享执行方法、对应领域方法、`rdc-tool-shell` 和一本专业工具手册：Debugger 使用 `debugger-rdc-tools`，Analyzer 使用 `analyzer-rdc-tools`，Optimizer 使用 `optimizer-rdc-tools`。General 可发现四本手册；每条 Mission 可按需只读共享手册和对应的专业手册及引用，提前核对参数、输出及调用成本，其它专业手册保持不可见。知识可见性沿用 builtin/user/project 覆盖与来源解析，不自动预载、不授予执行或工作区编辑权限。Mission 的 plan-only、General 的 requiredSkillIds 真正预载与冻结工具交集不变；手册成员表是知识覆盖，不是权限表。未知操作、身份覆盖、路径越界或未满足前置条件仍在主进程执行前拒绝。
+Mission 必须先经 `plan_artifact` 计划门：用户点声明的 continue handoff 才冻结 Plan 并放行同 hash / 同 target 的 execute。RenderDoc Mission 的 execute 合同只绑定编排方法：共享执行方法、分工 `investigation-roles` 和对应领域方法。内部 Agent 预载的方法与 RDC 操作手册不进 General（`scripts/builtin-profile-contracts.mjs` 断言），由分工表指到对应 Agent：Executor 自带 `rdc-tool-shell`，专业手册随委派经 `requiredSkillIds` 交给它，Debugger 使用 `debugger-rdc-tools`，Analyzer 使用 `analyzer-rdc-tools`，Optimizer 使用 `optimizer-rdc-tools`。General 可发现四本手册；每条 Mission 可按需只读共享手册和对应的专业手册及引用，提前核对参数、输出及调用成本，其它专业手册保持不可见。知识可见性沿用 builtin/user/project 覆盖与来源解析，不自动预载、不授予执行或工作区编辑权限。Mission 的 plan-only、General 的 requiredSkillIds 真正预载与冻结工具交集不变；手册成员表是知识覆盖，不是权限表。未知操作、身份覆盖、路径越界或未满足前置条件仍在主进程执行前拒绝。
 
 专业参数参考由 `scripts/generate-rdc-tool-guides.mjs` 生成并记录 catalog fingerprint。默认生成与 `pnpm run check:rdc-tool-guides` 使用本库 `scripts/fidelity/rdc-tool-guide-catalog.json` 源快照，独立检出不依赖相邻仓库。更新时显式执行 `node scripts/generate-rdc-tool-guides.mjs --catalog <RDC-Tool>/spec/tool_catalog.json`，同次刷新参考与源快照；`--check --catalog <path>` 只读核对指定来源。快照仅供开发生成校验，不随应用分发，不作为运行时 catalog；产品执行仍读取 prepareTurn 冻结的同一配置 CLI。
 
@@ -149,8 +149,8 @@ Plan、声明交接、显式预算与领域完成校验见 [runtime-kernel.md](.
 - **验证等级随主张表达**。首句用设计书 7.3 的等级回答用户的问题。直接操作和观察用 Observed，结构重建、差分、回放因果用各自的验证等级。影响下一步决定的边界放在结论之后；推断与未决项分别用 Inferred、Unresolved。
 - **写正向主线，不堆禁令**。说明下一步怎样判断和行动。权限、身份、消费、来源和 schema 已由代码强制的约束，不在方法文本里复述。
 - **一条标准一个出处**。同一条判据只在一个 Skill 里定义，其他 Skill 用 `$skill-id` 引用，不各写一份；生成方和审查方依据同一份定义。
-- **只减不增**。改动后每个文件的净字节数不增加；要加一句，先删掉等量的旧内容。用 `src/main/testing/InstructionCost.offline.test.ts` 对比各 Agent 的 PromptPlan 前后字节，基线用 `RDC_AGENT_OFFLINE_COST_BASE` 指定。
-- **继续配一个能核对的够了**。停止或继续的条件写成可核对的状态，调查一律引用 `renderdoc-execution` 的「够了」一节（收尾复核读同一节），不用相称、最小、有价值这类程度词。
+- **按 Agent 的提示预算**。长度约束的对象是每个 Agent 组装出的系统提示，不是单个文件：`scripts/fidelity/instruction-budgets.json` 给每个规划、执行和内部 Agent 一个字节上限，`src/main/testing/InstructionCost.offline.test.ts` 组装各 Agent 的 PromptPlan 并断言不超限，同时打印相对基线（默认 HEAD，`RDC_AGENT_OFFLINE_COST_BASE` 可指定）的前后字节。上限内自由增删：新增的句子对应一次真实失败或某个 Mission 的缺口；删除按它是否还改变模型行为判断，不要求等量抵消；句子写完整，不为省字节压成短语。只有某个 Agent 有意承担更多职责时才手工上调它的上限，并在提交说明里写明原因。
+- **继续配一个能核对的交付标准**。停止或继续的条件写成可核对的状态，调查一律引用 `renderdoc-execution` 的「交付标准」一节（收尾复核读同一节），不用相称、最小、有价值这类程度词。
 - **Handoff prompt 是用户声明**。它作为用户消息出现在对话里，只用一句话说明执行哪份计划；执行方法由 `requiredSkillIds` 预载，不在 prompt 里复述。基础 `prompt` 用英文且不含中文，中文版写在 `promptTranslations.zh-CN`，专业名词保留英文。
 - **不写案例**。方法文本、代码和知识里不出现具体案例的对象、事件、资源编号或原因。
-- **改完核对**。运行 `src/main/testing/investigationSystemContract.test.ts`、`pnpm run check:investigation-system` 和上面的字节对比；被测试钉住的字符串需要改动时，同步更新测试。
+- **改完核对**。运行 `src/main/testing/investigationSystemContract.test.ts`、`pnpm run check:investigation-system` 和上面的预算测试；被测试钉住的字符串需要改动时，同步更新测试。

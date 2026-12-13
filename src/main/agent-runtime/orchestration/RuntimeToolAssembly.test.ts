@@ -74,19 +74,21 @@ import { createApprovedGoalClosingCheck } from './AgentTurnCompletionGuards';
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
 import { CompletionChecklistError, missionReadinessGaps } from './TurnCompletionChecklist';
 import { ToolExecutorFactory } from './ToolExecutorFactory';
-import { RuntimeToolAssembly } from './RuntimeToolAssembly';
+import { RuntimeToolAssembly, type RuntimeToolAssemblyDeps } from './RuntimeToolAssembly';
 import { createRuntimeContextTool, createTurnCompletionTool } from './TurnControlTools';
 import { createAskUserTool, createSkillReadTool, createSkillsCatalogTool } from './WorkbenchTools';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
 import { resolveAgentToolAllowlistFromDefinition } from './RuntimeToolPolicy';
 import { CLOSING_PAUSE_INSTRUCTION, type ClosingReviewDecision } from './ClosingReviewGate';
+import type { AgentRole } from '@shared/types/agent';
+import type { AgentAccessCeiling } from '@shared/types/agentManifest';
 import type { SkillLoadResult } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { AgentTool } from '../agent/AgentTool';
 import type { ResolvedRuntimeTools } from './orchestratorTypes';
 import type { AgentTurnRun } from './AgentTurnRunner';
 
-function createAssembly(): RuntimeToolAssembly {
+function createAssembly(extra: Partial<RuntimeToolAssemblyDeps> = {}): RuntimeToolAssembly {
   return new RuntimeToolAssembly({
     mcp: {
       getConnectedTools: () => [],
@@ -96,6 +98,7 @@ function createAssembly(): RuntimeToolAssembly {
     memory: { memoryStore: () => ({}) as never },
     activeTurns: { getActiveTurn: () => null },
     subagentTools: { createSubagentTools: () => [] },
+    ...extra,
   });
 }
 
@@ -376,6 +379,9 @@ describe('RuntimeToolAssembly', () => {
           'SKILL_REFERENCE_PATH_DENIED',
         );
       }
+      await expect(tool.execute('listing', { skill_id: 'fixture', reference: '../x' })).rejects.toThrow(
+        /References of fixture: references\/binary\.md/,
+      );
       await expect(tool.execute('binary', { skill_id: 'fixture', reference: 'references/binary.md' })).rejects.toThrow(
         /binary/iu,
       );
@@ -445,6 +451,19 @@ describe('RuntimeToolAssembly', () => {
     15_000,
   );
 
+  it('offers replay selection, restore and recovery only to the execution General with a full ceiling', () => {
+    const offered = (agentId: AgentRole, accessCeiling: AgentAccessCeiling) =>
+      createAssembly()
+        .resolveRuntimeTools(agentId, ['*'], 'schema-session', null, null, null, null, { accessCeiling })
+        .definitions.find((definition) => definition.name === 'rdc_probe')!.parameters.properties!.action!.enum;
+    const lifecycle = ['capture_select', 'capture_restore', 'capture_recover'];
+    expect(offered('general', 'full')).toEqual(expect.arrayContaining(lifecycle));
+    for (const observer of [offered('executor', 'read-only'), offered('general', 'read-only')]) {
+      expect(observer).toContain('probe');
+      for (const action of lifecycle) expect(observer).not.toContain(action);
+    }
+  });
+
   it('compiles every built-in tool when the tool set is assembled and fails on a keyword the validator cannot enforce', () => {
     const resolved = createAssembly().resolveRuntimeTools('general', ['*'], 'schema-session');
     expect(resolved.toolMap.size).toBeGreaterThan(20);
@@ -479,7 +498,7 @@ describe('RuntimeToolAssembly', () => {
   });
 
   it('validates structured completion through the actual executor schema boundary', async () => {
-    const turn = { completionDeclaration: undefined } as unknown as TurnHandle;
+    const turn = { completionDeclaration: undefined, takeCompletionNotes: () => [] } as unknown as TurnHandle;
     const tool = createTurnCompletionTool(turn);
     const args = {
       disposition: 'completed',
@@ -496,15 +515,14 @@ describe('RuntimeToolAssembly', () => {
     const validated = toolValidator.validate(toolToDefinition(tool), args);
     await tool.execute('completion', validated);
     expect(turn.completionDeclaration).toMatchObject(args);
-    await expect(
-      tool.execute(
-        'invalid-output',
-        toolValidator.validate(toolToDefinition(tool), {
-          ...args,
-          result: { ...args.result, outputs: { analysis: { unauthorized: true } } },
-        }),
-      ),
-    ).rejects.toThrow('result.outputs values must be strings');
+    await tool.execute(
+      'structured-output',
+      toolValidator.validate(toolToDefinition(tool), {
+        ...args,
+        result: { ...args.result, outputs: { analysis: { findings: ['a', 'b'] } } },
+      }),
+    );
+    expect(turn.completionDeclaration?.result?.outputs).toEqual({ analysis: '{"findings":["a","b"]}' });
     expect(() =>
       toolValidator.validate(toolToDefinition(tool), {
         ...args,
@@ -759,17 +777,15 @@ describe('RuntimeToolAssembly', () => {
       const tool = createAssembly()
         .resolveRuntimeTools('general', ['*'], sessionId, turn)
         .toolMap.get('turn_complete')!;
-      await expect(tool.execute('premature', { disposition: 'partial' })).rejects.toThrow(
+      await expect(tool.execute('premature', { disposition: 'completed' })).rejects.toThrow(
         `[direct_task:${task.id}] TASK_COMPLETION_DENIED: direct Task ${task.id} is not settled.`,
       );
       expect(turn.completionDeclaration).toBeNull();
-      await registry.settleExecution(execution.id, {
-        expectedGeneration: execution.generation,
-        status: 'blocked',
-        result: { disposition: 'blocked', summary: 'Evidence is insufficient.', outputs: {} },
-      });
-      await tool.execute('settled', { disposition: 'partial' });
+      // A partial declaration is accepted with the Task still open: the host settles it when the turn ends.
+      const declared = await tool.execute('partial', { disposition: 'partial' });
+      expect(declared.content[0]).toMatchObject({ text: expect.stringContaining(`${task.id} are still open`) });
       expect(turn.completionDeclaration?.disposition).toBe('partial');
+      expect(await registry.getExecution(execution.id)).toMatchObject({ status: 'running' });
     } finally {
       await rm(resolveSessionTasksDir(sessionId), { recursive: true, force: true });
     }
@@ -800,6 +816,36 @@ describe('RuntimeToolAssembly', () => {
     }
   });
 
+  it('waits for a delegated execution to finish instead of refusing the declaration', async () => {
+    const sessionId = `completion-join-${randomUUID()}`;
+    const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });
+    turn.requiresApprovedGoalClosure = true;
+    const registry = new TaskRegistry(createSessionTaskStore(sessionId));
+    try {
+      const task = await registry.createTask('Independent work');
+      const execution = await registry.startExecution(task.id, { mode: 'subagent', dispatch: 'background' });
+      const finish = async () => {
+        await registry.settleExecution(execution.id, {
+          expectedGeneration: execution.generation,
+          status: 'completed',
+          result: { disposition: 'completed', summary: 'done', outputs: {} },
+        });
+      };
+      const joinExecution = vi.fn(async () => {
+        await finish();
+      });
+      const tool = createAssembly({ backgroundTools: { createTools: () => [], join: joinExecution } })
+        .resolveRuntimeTools('general', ['*'], sessionId, turn)
+        .toolMap.get('turn_complete')!;
+      const outcome = await tool.execute('join', { disposition: 'completed' });
+      expect(joinExecution).toHaveBeenCalledWith(execution.id);
+      expect(outcome.content[0]).toMatchObject({ text: expect.stringContaining('waited for delegated execution') });
+      expect(turn.completionDeclaration?.disposition).toBe('completed');
+    } finally {
+      await rm(resolveSessionTasksDir(sessionId), { recursive: true, force: true });
+    }
+  });
+
   it('hands the closing checklist to the update that settles the last direct Task of an approved goal', async () => {
     const sessionId = `closing-preview-${randomUUID()}`;
     const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });
@@ -823,7 +869,8 @@ describe('RuntimeToolAssembly', () => {
       expect(await settle(anchor!.id)).not.toContain('Closing checklist');
       const remaining = await settle(measure!.id);
       expect(remaining).toContain('Closing checklist: 1 item(s) remain');
-      expect(remaining).toContain(`[delegation:${delegation.id}] TASK_COMPLETION_DENIED`);
+      expect(remaining).toContain(`[delegation:${delegation.id}] delegated execution`);
+      expect(remaining).not.toContain('TASK_COMPLETION_DENIED');
       await registry.settleExecution(delegation.id, {
         expectedGeneration: delegation.generation,
         status: 'completed',
@@ -1329,28 +1376,23 @@ describe('RuntimeToolAssembly', () => {
     });
   });
 
-  it('validates plan Task obligations through the actual strict tool schema', () => {
-    const tool = createAssembly().createPlanArtifactTool('sess-1');
+  it('validates what an investigation plan owes through the actual strict tool schema', () => {
+    const tool = toolToDefinition(createAssembly().createPlanArtifactTool('sess-1'));
     const input = {
       title: 'Plan',
       summary: ['Work'],
       content: '## Work\nRead material.',
-      requiredTaskIds: ['analysis'],
-      taskRevisions: [
-        {
-          taskId: 'analysis',
-          expectedRevision: 1,
-          executionRequirements: { mode: 'subagent', requiredSkillIds: ['shader-ir-analysis'] },
-        },
+      requiredOutputs: [
+        { key: 'root_cause', kind: 'evidence', description: 'Which pass first writes the wrong value.' },
       ],
     };
-    expect(toolValidator.validate(toolToDefinition(tool), input)).toEqual(input);
-    expect(() =>
-      toolValidator.validate(toolToDefinition(tool), {
-        ...input,
-        taskRevisions: [{ taskId: 'analysis', expectedRevision: 0 }],
-      }),
-    ).toThrow();
+    expect(toolValidator.validate(tool, input)).toEqual(input);
+    for (const output of [
+      { key: 'root_cause', kind: 'verdict', description: 'Which pass.' },
+      { key: 'root_cause', kind: 'text' },
+    ]) {
+      expect(() => toolValidator.validate(tool, { ...input, requiredOutputs: [output] })).toThrow();
+    }
   });
 
   it('accepts a live investigation plan without a grant and rejects retired submission fields', () => {
@@ -1362,7 +1404,12 @@ describe('RuntimeToolAssembly', () => {
       captureScope: { inputIds: ['frame'], deviceId: 'device', comparisonGoal: 'Trace the symptom.' },
     };
     expect(toolValidator.validate(tool, plan)).toEqual(plan);
-    for (const extra of [{ authorizations: [] }, { observationOnlyReason: 'Read only.' }]) {
+    for (const extra of [
+      { authorizations: [] },
+      { observationOnlyReason: 'Read only.' },
+      { requiredTaskIds: ['analysis'] },
+      { taskRevisions: [{ taskId: 'analysis', expectedRevision: 1 }] },
+    ]) {
       expect(() => toolValidator.validate(tool, { ...plan, ...extra })).toThrow();
     }
   });
@@ -1419,6 +1466,13 @@ describe('RuntimeToolAssembly', () => {
       await expect(get.execute('read-root', { taskId: root.id })).rejects.toThrow(/TASK_SCOPE_DENIED/);
       expect(usage).toHaveBeenCalledTimes(1);
       const report = tools.find((tool) => tool.name === 'subagent_report')!;
+      await expect(report.execute('bad-kind', { kind: 'done', body: 'x' })).rejects.toThrow(
+        'kind "done" is not valid; use progress, blocked or decision_required',
+      );
+      await expect(report.execute('no-body', { kind: 'progress', body: '  ' })).rejects.toThrow('body is required');
+      await expect(report.execute('long', { kind: 'progress', body: 'x'.repeat(8_001) })).rejects.toThrow(
+        'body is 8001 characters; at most 8000',
+      );
       await report.execute('report', { kind: 'progress', body: 'Evidence search complete.' });
       await expect(registry.consumeExecutionMessages(execution.id, 0, 'to_parent')).resolves.toMatchObject({
         messages: [expect.objectContaining({ body: 'Evidence search complete.' })],

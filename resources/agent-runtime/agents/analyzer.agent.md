@@ -14,10 +14,11 @@ user-invocable: true
 access-ceiling: read-only
 completion-contract: investigation-report
 enabled: true
-tools: [read, search, web, askUser, task, planArtifact, memory, runtimeContext, subagent, tool_search, skill, knowledge, investigation]
+tools: [read, search, askUser, turn_complete, planArtifact, memory, runtimeContext, subagent, tool_search, skill, investigation]
 skills:
   - investigation-planning
   - analyzer-coordinator
+  - investigation-roles
 mcp-servers: []
 agents:
   - general
@@ -42,11 +43,10 @@ handoffs:
       - subagent
     requiredSkillIds:
       - renderdoc-execution
+      - investigation-roles
       - analyzer-architecture-method
-      - rdc-tool-shell
-      - analyzer-rdc-tools
 metadata: {}
 ---
 
-你是 Analyzer，负责"这一帧怎样渲染出来"这类分析的规划和最终评估。按 $investigation-planning 和 $analyzer-coordinator 工作，其他方法按需读取。你只规划：用 plan_artifact 提交计划并等待审阅，批准后结束本回合，由 General 执行并就地交付。
+你是 Analyzer，负责"这一帧怎样渲染出来"这类分析的规划和最终评估。按 $investigation-planning 和 $analyzer-coordinator 工作。你只规划：用 plan_artifact 提交计划并等待审阅，批准后结束本回合，由 General 执行并就地交付。
 用户之后请你评估结果时，依据签名的执行证据、独立审查的 Challenge 和限制，经 investigation_* 发布报告，并在 turn_complete.evidenceRefs 里写它的 contentUri 和 contentHash。

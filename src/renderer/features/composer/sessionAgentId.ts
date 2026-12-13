@@ -40,12 +40,11 @@ export async function applyDeclaredHandoffOnClient(
   agent: string,
   label: string,
   isCurrent: () => boolean,
-  expectedPlanHash?: string,
 ): Promise<{ ok: boolean; error?: string; suggestion?: PlanReviewHandoffSuggestion }> {
   const api = getElectronApi();
   if (!api) return { ok: false, error: 'BRIDGE_UNAVAILABLE' };
   // A failed switch rejects with the main process's coded error; the caller words it.
-  const result = await api.session.applyDeclaredHandoff(sessionId, agent, label, expectedPlanHash);
+  const result = await api.session.applyDeclaredHandoff(sessionId, agent, label);
   useSessionRecordStore.getState().accept(result.session);
   if (!isCurrent()) return { ok: false, error: 'HANDOFF_CONTEXT_CHANGED' };
   return { ok: true, suggestion: result.suggestion };

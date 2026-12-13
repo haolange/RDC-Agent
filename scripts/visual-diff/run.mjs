@@ -138,6 +138,14 @@ function groupMembers(pgid) {
  * display and temporary directory itself, which a signal to the whole group would not let it do.
  */
 async function stopQaInstance(child) {
+  // Windows has no POSIX process groups. Stop the disposable launcher and its Electron children together.
+  if (process.platform === 'win32') {
+    if (child.exitCode === null && child.signalCode === null) {
+      const result = spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true });
+      if (result.status !== 0) throw result.error ?? new Error(result.stderr.toString());
+    }
+    return;
+  }
   const alive = () => {
     try {
       process.kill(-child.pid, 0);
@@ -257,7 +265,8 @@ async function record(ids) {
       await stopQaInstance(child);
       // The launcher's disposable userData (with its user resource root) is this run's own; a killed instance
       // cannot remove it itself.
-      if (path.basename(userData).startsWith('qa-')) fs.rmSync(userData, { recursive: true, force: true });
+      if (path.basename(userData).startsWith('qa-'))
+        fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5 });
       fs.rmSync(workDir, { recursive: true, force: true });
     }
   }

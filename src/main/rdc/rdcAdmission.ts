@@ -1,4 +1,4 @@
-import { GENERAL_AGENT_ID } from '@shared/types/agent';
+import { ownsReplayLifecycle } from '@shared/types/agentManifest';
 import { parseShellRdcInput } from './RdcShellInput';
 import { revertsIntervention } from './RdcOperationPolicy';
 import { readReplayIsolation } from './RdcHostControls';
@@ -131,7 +131,7 @@ function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): 
   const step = request.tool.spec.capture?.replayLifecycle?.(request.toolCall.arguments) ?? null;
   if (!step) return null;
   const scope = turn.captureScope?.inputs;
-  const owner = turn.agentId === GENERAL_AGENT_ID && turn.accessCeiling === 'full';
+  const owner = ownsReplayLifecycle(turn);
   const readiness = turn.captureReadiness();
   // A quarantine blocks every change but the recovery that acts on it.
   const usable =

@@ -19,6 +19,7 @@ import { hookEngine } from '../../hooks/HookEngine';
 import { appPathService } from '../../runtime/AppPathService';
 import { countSubagentDispatches, isConcurrencySafeSpec, resourceClaimOf } from '../agent/toolConcurrency';
 import { sessionRecordStore } from '../../sessions/store/sessionStores';
+import { delegatedArtifactOwner } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { artifactizeToolResult } from '../tools/ToolResultArtifactizer';
 import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
 import { suspendRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
@@ -55,13 +56,26 @@ import type { AgentRole } from '@shared/types/agent';
 import type { AgentPermissionDecision } from '../permissions/AgentPermissionPolicy';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 
-function sessionAttachmentsRootFor(sessionId: string | null): string | null {
-  if (!sessionId) return null;
+function ownedSessionDir(locate: () => string): string[] {
   try {
-    return sessionRecordStore.getSessionAttachmentsDir(sessionId);
+    return [locate()];
   } catch {
-    return null;
+    return [];
   }
+}
+
+/**
+ * The turn's own session folders that read-only file tools read without approval: its attachments and its artifacts.
+ * A delegated child reads its owner's artifacts only through its frozen grant, so it gets the attachments alone.
+ */
+export function sessionReadRootsFor(sessionId: string | null): string[] {
+  if (!sessionId) return [];
+  return [
+    ...ownedSessionDir(() => sessionRecordStore.getSessionAttachmentsDir(sessionId)),
+    ...(delegatedArtifactOwner(sessionId) === null
+      ? ownedSessionDir(() => sessionRecordStore.getSessionArtifactsDir(sessionId))
+      : []),
+  ];
 }
 
 export interface ToolExecutorFactoryDeps extends ToolCallAdmissionDeps {
@@ -133,6 +147,7 @@ export class ToolExecutorFactory {
         );
       },
       isConcurrencySafe: (toolCall: ToolCall) => isConcurrencySafeSpec(specOf(toolCall.name)),
+      isReadOnlyCall: (toolCall: ToolCall) => specOf(toolCall.name)?.isReadOnly === true,
       reserveDispatchBudget: (toolCalls: ToolCall[]) => {
         const cost = {
           toolCalls: toolCalls.filter((call) => specOf(call.name)?.exemptFromToolCallBudget !== true).length,
@@ -172,7 +187,11 @@ export class ToolExecutorFactory {
         runtimeContext?.projectId ?? plan?.projectId,
         runtimeContext?.projectRootPath ?? plan?.projectRootPath,
         runtimeContext?.mcpPoolKey ?? null,
-        { excludeRdcLeaseTools: plan?.excludeRdcLeaseTools === true, excludeSubagent: plan?.excludeSubagent === true },
+        {
+          excludeRdcLeaseTools: plan?.excludeRdcLeaseTools === true,
+          excludeSubagent: plan?.excludeSubagent === true,
+          accessCeiling: plan?.accessCeiling,
+        },
       ).toolMap;
     // Skill allowed-tools 收窄集（DESIGN Skills 条款：只收窄、不扩展）。
     // 多 skill：allowedTools = ∩(skill_i) ∩ runtimeAllowlist（空声明不参与）。
@@ -199,7 +218,9 @@ export class ToolExecutorFactory {
     const { agentId, runtimeContext, sessionId } = scope;
     const denyTool: DenyTool = (reason, details) =>
       this.createPolicyDeniedToolResult(toolCall, agentId, reason, runtimeContext, details);
-    const admitted = admitToolCall(this.deps, scope, toolCall, denyTool);
+    const admitted = admitToolCall(this.deps, scope, toolCall, denyTool, (names) =>
+      this.activateDeferredTools(names, runtimeContext?.sessionId),
+    );
     if (!admitted.ok) return admitted.result;
     const tool = admitted.value;
     const exhaustedLimit = reserveCallBudget(scope, toolCall, tool);
@@ -402,7 +423,7 @@ export class ToolExecutorFactory {
                 projectRootPath,
                 permissionConstraints,
                 compiledPolicy: plan.policy,
-                sessionAttachmentsRoot: sessionAttachmentsRootFor(executorSessionId),
+                sessionReadRoots: sessionReadRootsFor(executorSessionId),
                 knowledgeReadRoots,
               },
               approval:

@@ -466,7 +466,7 @@ RenderDoc 是基于 Frame Capture 的 Graphics Debugger，官方项目当前覆�
 ```text
 用户选择 Mission
         ↓
-Mission 只读探测 / Knowledge 检索
+Mission 委派只读探测（executor）与 Knowledge 检索（researcher）
         ↓
 plan.md
         ↓
@@ -566,7 +566,7 @@ General 就地交付 / Report
 
 - 理解用户意图，判断输入是否足够；
 - 不亲自查询 Capture：现场观察合并为一次只读 executor 委派；
-- 检索 Knowledge，复杂检索可委派 researcher；
+- Knowledge 与外部资料检索委派 researcher，与首批只读观察同一条消息并行发出；
 - 有竞争解释时可委派 investigator 发散方向、形成可区分的假设与候选检查；
 - 形成调查策略，生成 `plan.md`；
 - 定义成功条件与验证要求；
@@ -605,14 +605,16 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 
 | 内部 Agent | 职责 | 主要 Skill | 可写记录 |
 |---|---|---|---|
-| investigator | 综合证据、形成竞争解释、设计检查和候选实验；规划期由 Mission 委派，执行期由 General 委派 | renderdoc-investigation | Claim、Experiment |
-| executor | 持委派 lease 串行完成多步 RDC 操作、Pixel History、Shader Debug、Shader Edit／Replace、A/B/A 与 Replay Benchmark，并撤销自己做出的干预 | rdc-tool-shell | Evidence、Experiment |
+| investigator | 没有解释被支持、证据又区分不开时，形成竞争解释、设计检查和候选实验；规划期由 Mission 委派，执行期由 General 委派。定位、归因、因果、结构与优化结论由 General 综合各方结果写出和修订 | renderdoc-investigation | Claim、Experiment |
+| executor | 持委派 lease 串行完成多步 RDC 操作、Pixel History、Shader Debug、Shader Edit／Replace、A/B/A 与 Replay Benchmark，并撤销自己做出的干预 | rdc-tool-shell | WorldState、Evidence、Experiment |
 | researcher | 知识检索、外部研究、调查收敛后的知识提炼 | knowledge-retrieval、knowledge-research、knowledge-distillation | 知识提炼建议 |
 | reporter | 根据有效成果组织报告 | report-composition | Report、视觉报告 |
 | verifier | 独立核验来源、方法、覆盖、反例与结论资格 | skeptic-review | Challenge |
-| shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis | — |
-| structure-analyst | Pass、执行关系与管线结构重建；资源版本、依赖和跨 Capture 对应 | pass-graph-analysis、resource-versioning、cross-capture-alignment | — |
-| pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | — |
+| shader-analyst | Shader／IR、数据流、数值计算和语义重建 | shader-ir-analysis | Claim |
+| structure-analyst | Pass、执行关系与管线结构重建；资源版本、依赖和跨 Capture 对应 | pass-graph-analysis、resource-versioning、cross-capture-alignment | Claim |
+| pixel-analyst | 图像、区域、片元材料与质量差异分析 | pixel-forensics | Claim |
+
+谁预载哪个方法、该交给它什么、它交回什么，由 Skill `investigation-roles` 列出。Mission 预载它，按它给计划里的 Task 填执行者与所需方法；General 经执行交接预载同一份，按它委派。交接只预载编排方法，内部 Agent 预载的方法与 RDC 操作手册随委派交给对应 Agent。
 
 内部 Agent 同时是模型与推理强度的配置单元（Settings → Agents 按 Agent 绑定，不按 Skill 或 Task）：只有需要单独配模型的职责才单设 Agent，其余合在一个 Agent 里以 Skill 区分。所以 Pass 与资源结构合为 structure-analyst，偏数学与程序语义的 shader-analyst、偏视觉的 pixel-analyst 各自保留。
 
@@ -664,7 +666,7 @@ Optimize Lens:
 
 ### Root Cause Investigation（执行阶段）
 
-Debugger 在规划阶段设计，General 在执行阶段按需调用 structure-analyst、pixel-analyst、shader-analyst、researcher，实验自己做或委派 executor。完整设计见第 10 章。
+Debugger 在规划阶段设计，General 在执行阶段按 `investigation-roles` 委派 structure-analyst、pixel-analyst、shader-analyst、researcher，实验委派 executor。完整设计见第 10 章。
 
 ---
 
@@ -833,7 +835,7 @@ Debugger 在规划阶段设计，General 在执行阶段按需调用 structure-a
 - Mission 的主要交付；
 - 用户批准的对象，也是 General 执行的战略基线。
 
-用户批准后 `plan.md` 冻结。执行中的事实由 Tasks、Artifacts、Evidence、Experiment 和 Challenge 共同保存。
+用户批准后 `plan.md` 冻结。冻结的是义务：计划末尾的执行合同由主进程生成，列出调查要交付的各项（`requiredOutputs`）、验证到哪一级和必须经独立核验。Mission 不建 Task；执行中的事实由 General 创建的 Tasks，以及 Artifacts、Evidence、Experiment 和 Challenge 共同保存。
 
 > `plan.md` 表达调查意图，Tasks 表达执行现实。
 
@@ -881,7 +883,7 @@ Debugger 在规划阶段设计，General 在执行阶段按需调用 structure-a
 
 ## 5.4 Task Graph 的动态调整
 
-`plan.md` 冻结后，General 调整的是 Task，不是计划正文。General 可以：
+`plan.md` 冻结后，General 调整的是 Task，不是计划正文。开工时 General 按计划正文和执行合同建首批 Task，每项交付落到某个 Task 的输出要求上；之后可以：
 
 - 新增补充 Task；
 - 拆分过大的 Task；
@@ -906,7 +908,7 @@ Impact:     原计划哪些部分因此失效
 Deviation:  是否仍在批准范围内
 ```
 
-调整超出批准范围时，进入 Mission Loop（5.6）。
+Task 怎样调整都不改变执行合同：收尾时每项交付仍须由某个已完成 Task 的当前结果交出，独立核验仍须发生。调整超出批准范围或需要改变交付时，进入 Mission Loop（5.6）。
 
 ---
 
@@ -962,7 +964,7 @@ General 就地交付：缺口 + Mission Checkpoint
       ↓
 用户切回 Mission
       ↓
-Mission 读取 Checkpoint，重新检索 Knowledge
+Mission 读取 Checkpoint，按需委派 researcher 重新检索 Knowledge
       ↓
 新的 plan.md
       ↓
@@ -985,7 +987,7 @@ Mission 读取 Checkpoint，重新检索 Knowledge
 
 `completed`、`partial`、`blocked` 经收尾复核接受才生效（见 5.8）。`partial`、`blocked`、`budget_paused` 必须逐项列出未决工作：缺口是什么、试过什么、被什么阻止、什么条件下可以恢复。有调查成果的 `partial` 通过 `investigation_write` 写一份 draft Report，终答链接到这份报告。报告保留已核验的局部结论、证据和待解决的问题。
 
-`completed` 的条件：必需覆盖完成；结论达到所声明的验证等级；没有开放的 Challenge（Challenge 只记录阻止结论按现措辞成立的缺口，不影响结论成立的审查备注进入交付的未知项）；交付写清结论、证据、验证覆盖与未决项；General 已写 Mission Checkpoint 与 ready Report，并将当前报告的 URI 和内容哈希附在完成声明中；回放现场已恢复到进入时的位置。
+`completed` 的条件：必需覆盖完成；结论达到所声明的验证等级；没有开放的 Challenge（Challenge 只记录查清后会推翻或改写结论措辞、或改变用户下一步的缺口，开放时 `impact` 至少写一栏：哪种结果会推翻或改写哪条结论（`overturns`），或用户下一步怎样变（`nextStep`）；两栏都写不出的是审查备注，进入交付的未知项）；交付写清结论、证据、验证覆盖与未决项；General 已写 Mission Checkpoint 与 ready Report，并将当前报告的 URI 和内容哈希附在完成声明中；回放现场已恢复到进入时的位置。
 
 四种"完成"不等价：
 
@@ -993,6 +995,8 @@ Mission 读取 Checkpoint，重新检索 Knowledge
 2. 局部 Task 完成：完成所分配的交付物。
 3. 审查完成：核查了指定内容，可以留下仍然开放的问题。
 4. 目标达到完成条件：即上面的 `completed`。
+
+开放的 Challenge 有三条关闭路径：补查后以回答它的 Claim 写 `resolved`；收窄主张后以收窄后的 Claim 写 `resolved`；或写 `wont_fix` 并在 `resolutionNote` 写明理由。委派点名的开放 Challenge，复审的 Verifier 确认已补上时以同一 challengeId 写成 `resolved`，缺口仍在但不改变结论时写 `wont_fix`；主进程沿用原 Challenge 的目标与陈述，不另建。结论 Claim 的收窄由 General 写新版本。
 
 General 分别结算实验、主张与任务。实验的恢复证据来自撤销后按原条件复测的结果；离场时回到会话入口另行核对。入口恢复故障影响交付状态，已保存的实验和审查按各自证据如实交付。
 
@@ -1031,7 +1035,7 @@ Verifier 不拥有最终目标，不提高验收标准，不改目标或扩大�
 
 ### 收尾复核
 
-想停下的调查者不该自己裁决能不能停。General 申报 `completed`、`partial` 或 `blocked` 后，程序先核对事实条件（必需 Task、报告与哈希、实验回执、现场恢复），再由一次独立的收尾复核回答一个问题：按这次批准的约定，现在能以这个状态停下吗。
+想停下的调查者不该自己裁决能不能停。General 申报 `completed`、`partial` 或 `blocked` 后，程序先核对事实条件（执行合同的每项交付、报告与哈希、实验回执、现场恢复），再由一次独立的收尾复核回答一个问题：按这次批准的约定，现在能以这个状态停下吗。
 
 | 角色 | 判断什么 |
 |---|---|
@@ -1039,10 +1043,12 @@ Verifier 不拥有最终目标，不提高验收标准，不改目标或扩大�
 | Verifier | 一条技术主张的证据能否成立 |
 | 收尾复核 | 用户要的是否交齐；没交齐时，停手的理由是否成立 |
 
-- 复核读约定（用户原话、冻结计划及其成功与停止条件、必须的验证）、交付（申报、报告、获批 Task 的实际结果、Verifier 结论）、线索（Checkpoint 的未决前沿、开放 Challenge、Investigator 的新查法、已排除的路径）与可行性（实际错误、读取回执、权限、工具与可委派对象、现场与预算）。计划没列出、但服务原问题且在授权内的查法同样算数；证据已排除的建议记下理由即可放下。
+- 复核读约定（用户原话、冻结计划及其成功与停止条件、必须的验证）、交付（申报、报告、获批 Task 的实际结果、Verifier 结论）、线索（Checkpoint 的未决前沿、针对申报所引结论的开放 Challenge 及其 `impact`（其余开放 Challenge 只给数量；申报没有引用任何调查记录时给出全部）、Investigator 的新查法、已排除的路径）与可行性（实际错误、读取回执、权限、工具与可委派对象、现场与预算）。计划没列出、但服务原问题且在授权内的查法按同一把尺子算数；证据已排除的建议记下理由即可放下。
 - 复核不重做技术核验，直接采信 Verifier 的结论及其适用范围；局部主张通过或清单打勾，都要放回整个目标判断。
-- 退回时只给一个现在能做、可能改变判断的动作：去查、问用户，或更正申报状态。需要改变目标、扩大授权或重新规划的缺口不由复核要求继续，写进终答，由用户决定是否回 Mission。
-- 收尾不能无限循环，但只数原地踏步：程序硬条件一次列出全部缺口，按提示修好再来是进展；同一项被点名后连续两次声明仍未修好、复核第三次要求继续调查（向用户提问与首次处置更正不计），或单回合申报满十二次，调查暂停，终答如实写出没有被接受的原因和剩余工作，由用户决定是否继续。
+- 约定是用户原话加计划合同（交付项、验证等级、独立核验）。计划正文是达成它的方法，其中并列的方向和解释是待检候选，不是义务；用户对原因的说法同样是候选，用户明确要求验证它时才是义务。
+- 退回时只给一个现在能做的动作：去查、问用户，或更正申报状态。去查只有两种理由：现在可做的检查能推翻或改写某句已写结论（同途径空对照、撤销后复测、对照区读数、与结论冲突的已有观察）；或用户问题里有一部分还没有任何结论，而能产出它的检查现在可做。退回写明哪种结果改变什么（`decides`）。已写结论达到「交付标准」时尚未检验的其他解释、出错的值或运算确立之后的更深机制、换设备或工程内验证、标为不必需的项、交付已写明的限制、只会提高把握的检查都不是退回理由。
+- `partial` 的结论按证据等级写出、未决项已列出，就可以停；申报偏保守不是退回理由。需要改变目标、扩大授权或重新规划的缺口不由复核要求继续，写进终答，由用户决定是否回 Mission。
+- 收尾不能无限循环，但只数原地踏步：程序硬条件一次列出全部缺口，按提示修好再来是进展；同一项被点名后连续两次声明仍未修好，或复核连续两次退回之间调查没有任何进展（没有新记录、新回执、新的 Task 结果或用户消息），调查暂停；只要每次退回之后都有新证据，调查就继续。为防复核不断提出新要求，同一回合复核新给出的续查或处置更正退回满八次时同样暂停（向用户提问、沿用的裁决和程序拒绝不计）。暂停时，终答如实写出没有被接受的原因和剩余工作，由用户决定是否继续。
 - 同一申报和同一工作状态沿用上一次裁决；有新测量、新线索或权限、现场的真实变化才重新判断。复核失败不算通过。
 
 复核是无工具的独立上下文，可以与调查同一个模型（独立性看上下文与材料，不看换没换模型），也可以在设置里单独指定更强的模型。
@@ -1277,9 +1283,10 @@ Verifier 的 Challenge 是正式调查资产。
 - Challenge 类型；
 - 严重度；
 - 为什么证据不足；
+- 影响：查清后推翻或改写哪句结论、用户下一步怎么变；
 - 需要什么行动；
 - 解决状态；
-- Resolution Evidence。
+- Resolution Evidence：回答它的 Claim，或不处理的理由。
 
 Challenge 类型包括：
 
@@ -1341,7 +1348,7 @@ Mission Checkpoint 回答：
 | Mission Loop 重新规划 | Mission Checkpoint 全文 |
 | 现场恢复之后 | 仍然有效的 Evidence 与需要重新核验的状态（见 7.7） |
 
-Verifier 只能读到被授予的内容，所以原始证据随被审主张一并授予，Verifier 经可解引用的 Artifact 读回原文。Compact 保留待做检查的原文，不只是索引。
+Verifier 只能读到被授予的内容，所以原始证据随被审主张一并授予。收尾检查要求读过的记录（被审 Claim、Evidence、Experiment 及其签名回执、开放的 Challenge）由运行时随委派放进 Verifier 的上下文并记为已读；其余原始输出由 Verifier 经可解引用的 Artifact 按需读回。Compact 保留待做检查的原文，不只是索引。
 
 ---
 
@@ -1733,7 +1740,7 @@ Knowledge Engine 必须同时服务：
 - Debugger 的 Bug、Invariant、排查流程；
 - Analyzer 的 Pass、Shader Block、Architecture Model；
 - Optimizer 的 Cost Pattern、Experiment 与 Optimization；
-- Mission 规划前的检索；
+- Mission 规划前经 researcher 的检索；
 - 内部 Agent 的即时检索；
 - Verifier 的反例检索；
 - 人类工程师的学习、编辑与审核。
@@ -2141,10 +2148,12 @@ Agent 只提议：调查收敛后 Researcher 写知识提炼建议，用户点�
 
 调查收敛后，Researcher 可主动把可复用的部分提炼成知识提炼建议；Candidate 只在用户点击或明确要求时创建（0.1）。
 
+交付前按需委派：报告需新写或改写时派 Reporter；本轮有 Claim 或 Experiment 支撑的新发现时，在同一条消息里派 Researcher 提炼。受阻且没有新证据时两者都不派。
+
 ```text
-调查收敛（completed / partial）
+调查收敛（completed / partial），有新发现
         ↓
-General 在同一条消息里并行委派 Reporter 与 Researcher（$knowledge-distillation）
+General 委派 Researcher（$knowledge-distillation），需要时同一条消息并行委派 Reporter
         ↓
 Researcher 写一份 knowledge_proposal（普通调查记录），或返回「无提炼」
         ↓
@@ -2848,7 +2857,7 @@ Observed、Reconstructed、Authoring Hypothesis 三层说明"结论凭什么成�
 
 ## 11.3 Planning 阶段
 
-Analyzer 是 Mission，依靠 Skill 编排完成下面三件事，现场观察委托只读的 Executor，知识综合可以委托 Researcher：
+Analyzer 是 Mission，依靠 Skill 编排完成下面三件事，现场观察委托只读的 Executor，知识检索与综合委托 Researcher：
 
 ### Analysis Scope
 

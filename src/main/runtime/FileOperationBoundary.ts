@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '@shared/errors/appError';
 import { appPathService } from './AppPathService';
+import { assertRdcArtifactStoreContent, isInsideRdcArtifactStore } from './rdcArtifactStore';
 
 const normalize = (target: string) => path.resolve(target).replace(/\\/g, '/').toLowerCase();
 const within = (target: string, root: string) => target === root || target.startsWith(`${root}/`);
@@ -41,6 +42,9 @@ export function fileOperationBoundary(target: string): { readOnly: boolean; prot
   const category = scope >= 0 ? (parts[scope + 1] ?? '') : '';
   const applicationOwned = applicationOwnedReason(normalized, name);
   if (applicationOwned) return { readOnly: true, protected: true, reason: applicationOwned };
+  if (isInsideRdcArtifactStore(target)) {
+    return { readOnly: true, protected: false, reason: 'RDC-Tool artifacts are written only by RDC-Tool.' };
+  }
   const readOnly = name.endsWith('.rdc') || parts.includes('.git') || ['knowledge', 'inputs'].includes(category);
   const protectedPath =
     readOnly ||
@@ -103,9 +107,13 @@ export function fileReadProtection(): (resolvedTarget: string) => boolean {
   };
 }
 
-/** Read boundary of every agent file-reading primitive, applied to the realpath `safeResolvePath` returns. */
+/**
+ * Read boundary of every agent file-reading primitive, applied to the realpath `safeResolvePath` returns. A file of
+ * the RDC-Tool artifact store is read only while its bytes still hash to its name.
+ */
 export function assertFileReadBoundary(target: string): void {
   if (fileReadProtection()(canonical(target))) {
     throw new AppError('FILE_READ_PROTECTED', 'crash files and credential stores are never read by agent tools.');
   }
+  assertRdcArtifactStoreContent(target);
 }

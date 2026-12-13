@@ -5,6 +5,7 @@ import { redactSecretsDeep } from '../../runtime/secretRedaction';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { isGraphKind } from '../../investigation/investigationKindRegistry';
+import { citesInvestigationRecords, openChallengesForCitedRecords } from '../../investigation/challengeEligibility';
 import {
   collectInvestigationClosingFacts,
   type InvestigationClosingFacts,
@@ -12,9 +13,9 @@ import {
 import { rdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
-import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
 import { semanticToolResultDigest, stableDigest } from '../agent/LoopProgressGuard';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
+import { requiredOutputFills } from '../tasks/taskDeliverables';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
 import type { CaptureRestoreBlock } from './ApprovedCaptureController';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
@@ -22,6 +23,7 @@ import type { ClosingReviewDetails } from '@shared/types/closingReview';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskCompletionResult, TaskExecutionRecord, TaskRecord } from '../tasks/TaskContracts';
 import type { CompletionGap } from './TurnCompletionChecklist';
+import type { AgentManifestDefinition } from '@shared/types/agentManifest';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { PreparedAgentRuntime } from './orchestratorTypes';
 
@@ -64,11 +66,33 @@ const FAILED_RESULT_CHARS = 400;
 const isEvidential = (toolName: string) =>
   !NON_EVIDENTIAL_TOOLS.has(toolName) && !NON_EVIDENTIAL_PREFIXES.some((prefix) => toolName.startsWith(prefix));
 
-function summarizeEvidentialResults(results: readonly ToolResultMessage[]): string[] {
+const REPORT_KINDS: ReadonlySet<string> = new Set(['report', 'visual_report']);
+
+/**
+ * A profile that can only read and write reports: delegating it rewords the result and adds no work, so a rewritten
+ * report keeps the earlier verdict instead of spending another closing review.
+ */
+export function writesOnlyReports(profile: Pick<AgentManifestDefinition, 'accessCeiling' | 'investigationWrites'>) {
+  const writes = profile.investigationWrites ?? [];
+  return profile.accessCeiling === 'read-only' && writes.length > 0 && writes.every((kind) => REPORT_KINDS.has(kind));
+}
+
+function delegatedProfile(result: ToolResultMessage): unknown {
+  return result.toolName === 'subagent' && typeof result.details === 'object' && result.details !== null
+    ? (result.details as { profile?: unknown }).profile
+    : undefined;
+}
+
+function summarizeEvidentialResults(
+  results: readonly ToolResultMessage[],
+  reportProfiles: ReadonlySet<string>,
+): string[] {
   const readExistingDigests = new Set<string>();
   const liveDigests: string[] = [];
   for (const result of results) {
     if (!isEvidential(result.toolName)) continue;
+    const profile = delegatedProfile(result);
+    if (typeof profile === 'string' && reportProfiles.has(profile)) continue;
     const digest = stableDigest([result.toolName, result.isError, semanticToolResultDigest(result)]);
     if (READ_EXISTING_TOOLS.has(result.toolName)) readExistingDigests.add(digest);
     else liveDigests.push(digest);
@@ -86,6 +110,8 @@ export interface ClosingReviewSubject {
   previewCompletedGaps?: (declaration: TurnCompletionDeclaration) => Promise<readonly CompletionGap[]>;
   /** The investigation's stop standard as the investigator reads it; null when the plan binds no investigation method. */
   stopStandard: string | null;
+  /** Delegate profiles that only compose reports (`writesOnlyReports`); their runs are not new work. */
+  reportProfiles: ReadonlySet<string>;
   effectivePlan: Pick<
     PreparedAgentRuntime['effectivePlan'],
     'accessCeiling' | 'toolAllowlist' | 'skillIntersection' | 'profileDelegates'
@@ -126,12 +152,12 @@ export const closingReviewSources: ClosingReviewSources = {
   },
 };
 
-/** The method whose 「够了」 section defines when the investigator stops adding checks. */
+/** The method whose 「交付标准」 section defines when the investigator stops adding checks. */
 export const STOP_STANDARD_SKILL_ID = 'renderdoc-execution';
-const STOP_STANDARD_HEADING = '## 够了';
+const STOP_STANDARD_HEADING = '## 交付标准';
 
 /**
- * The 「够了」 section of the effective investigation method, heading included. The investigator and the closing review
+ * The 「交付标准」 section of the effective investigation method, heading included. The investigator and the closing review
  * read the same text; a method without it cannot be reviewed against it.
  */
 export function stopStandardSection(instructions: string): string {
@@ -152,7 +178,6 @@ export function stopStandardSection(instructions: string): string {
 /** The approved agreement: stable for the whole execution, so it is cached ahead of the volatile materials. */
 export interface ClosingAgreement {
   content: string;
-  planMarkdown: string;
   refs: Set<string>;
 }
 
@@ -174,7 +199,6 @@ export function readClosingAgreement(
   }).value;
   return {
     content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}`,
-    planMarkdown,
     refs: new Set([refKey(offer.plan.uri, offer.plan.hash)]),
   };
 }
@@ -225,7 +249,7 @@ export async function readClosingWorkIndex(
       .sort(),
     // Read-existing tools deduplicate by semantic digest (re-reading identical state is not new work);
     // live probes and mutating tools keep every invocation so a redone measurement invalidates cache.
-    evidentialResults: summarizeEvidentialResults(results),
+    evidentialResults: summarizeEvidentialResults(results, subject.reportProfiles),
     failedThisTurn: results
       .filter((result) => result.isError && result.toolName !== 'turn_complete')
       .slice(-FAILED_RESULTS_SENT)
@@ -243,28 +267,43 @@ export async function readClosingWorkIndex(
  * The key a verdict is reused under. It holds the declared disposition and every fact that can change whether
  * stopping is right: record versions (except reports and records outside the graph, whose wording and layout change
  * nothing),
- * signed native receipts, every evidential result of this turn, Task and execution states, permission, capture and
- * host-verified conditions.
- * The declaration's wording is not part of it, and neither is the tool-call count: `turn_complete` does not move that
+ * signed native receipts, every evidential result of this turn (except delegations that only compose reports),
+ * Task and execution states, permission, capture and host-verified conditions.
+ * The declaration's wording is not part of it, nor the report it cites (a rewritten report is not new work), nor the
+ * tool-call count: `turn_complete` does not move that
  * count, any unrelated call would, and background settlement or a permission change would not.
  */
 export type ClosingWorkTarget =
-  | TurnCompletionDeclaration['disposition']
-  | Pick<TurnCompletionDeclaration, 'disposition' | 'userOverride' | 'result' | 'evidenceRefs'>;
+  TurnCompletionDeclaration['disposition'] | Pick<TurnCompletionDeclaration, 'disposition' | 'userOverride' | 'result'>;
+
+/** The durable investigation the turn has produced: record versions outside reports, receipts, Task results. */
+function durableWork(index: ClosingWorkIndex) {
+  return {
+    records: index.facts.versions
+      .filter((version) => version.kind !== 'report' && isGraphKind(version.kind))
+      .map((version) => [version.artifactId, version.status, version.contentHash])
+      .sort(),
+    receipts: index.receipts,
+    tasks: index.tasks.map((task) => [task.id, task.status, task.executionIds.length]).sort(),
+    executions: index.executions.map((item) => [item.id, item.status, item.result?.resultHash ?? null]).sort(),
+  };
+}
+
+/**
+ * Whether the investigation moved between two closing verdicts: a new or changed record, a signed receipt, a Task or
+ * execution result, or a new user message. Reads, probes and declaration wording alone are not progress.
+ */
+export function closingProgressKey(index: ClosingWorkIndex): string {
+  return stableDigest({ ...durableWork(index), userMessages: index.userMessages });
+}
 
 export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarget): string {
   const declaration = typeof target === 'string' ? null : target;
   const disposition = typeof target === 'string' ? target : target.disposition;
   return stableDigest({
     disposition,
-    records: index.facts.versions
-      .filter((version) => version.kind !== 'report' && isGraphKind(version.kind))
-      .map((version) => [version.artifactId, version.status, version.contentHash])
-      .sort(),
-    receipts: index.receipts,
+    ...durableWork(index),
     results: index.evidentialResults,
-    tasks: index.tasks.map((task) => [task.id, task.status, task.executionIds.length]).sort(),
-    executions: index.executions.map((item) => [item.id, item.status, item.result?.resultHash ?? null]).sort(),
     permission: index.permission,
     capture: index.capture === 'none' ? 'none' : index.capture.state,
     restoreFailure: index.restoreFailure,
@@ -278,7 +317,6 @@ export function closingWorkKey(index: ClosingWorkIndex, target: ClosingWorkTarge
         }
       : null,
     unresolvedBlockers: (declaration?.result?.unresolved ?? []).map((item) => item.blocker).sort(),
-    reportRefs: (declaration?.evidenceRefs ?? []).map((ref) => `${ref.uri}#${bareInvestigationHash(ref.hash)}`).sort(),
   });
 }
 
@@ -353,10 +391,29 @@ function collectRefs(value: unknown, refs: Set<string>): void {
 const tokensOf = (value: unknown) => charsToTokens(JSON.stringify(value).length);
 
 /**
+ * The open Challenges a declaration must face: those reachable from the investigation records it cites, or every open
+ * Challenge when it cites none, so an uncited conclusion cannot hide a gap. The rest are counted, not sent.
+ */
+function closingChallenges(
+  sources: ClosingReviewSources,
+  sessionId: string,
+  index: ClosingWorkIndex,
+  declaration: TurnCompletionDeclaration,
+): InvestigationClosingFacts['openChallenges'] {
+  const uris = declaration.evidenceRefs.map((ref) => ref.uri);
+  if (!citesInvestigationRecords(sources.investigation, sessionId, uris)) return index.facts.openChallenges;
+  const reachable = new Set(
+    openChallengesForCitedRecords(sources.investigation, sessionId, uris).map((challenge) => challenge.challengeId),
+  );
+  return index.facts.openChallenges.filter((challenge) => reachable.has(challenge.challengeId));
+}
+
+/**
  * The volatile materials of one closing review, packed under the input budget left after the agreement. The
- * declaration, earlier verdicts, feasibility, the approved Tasks and record counts are mandatory: if they do not fit,
- * the review cannot judge and fails with `CLOSING_REVIEW_CONTEXT_LIMIT` (never a pass). Records follow in priority
- * order, newest first, and every section that could not be sent whole is named with how much was left out.
+ * declaration, earlier verdicts, feasibility, which Task fills each required output and record counts are mandatory:
+ * if they do not fit, the review cannot judge and fails with `CLOSING_REVIEW_CONTEXT_LIMIT` (never a pass). Tasks
+ * (those filling a required output first) and records follow in priority order, newest first, and every section that
+ * could not be sent whole is named with how much was left out.
  */
 export function buildClosingReviewMaterials(input: {
   subject: ClosingReviewSubject;
@@ -366,10 +423,22 @@ export function buildClosingReviewMaterials(input: {
   completedGaps?: readonly CompletionGap[];
   previousVerdicts: readonly PreviousClosingVerdict[];
   budgetTokens: number;
+  sources?: ClosingReviewSources;
 }): ClosingReviewMaterials {
   const { subject, index, declaration } = input;
+  const openChallenges = closingChallenges(
+    input.sources ?? closingReviewSources,
+    subject.sessionId,
+    index,
+    declaration,
+  );
   const completedGaps = declaration.disposition === 'completed' ? [] : (input.completedGaps ?? []);
-  const approvedTaskIds = new Set(parsePlanTaskRequirements(input.agreement.planMarkdown).map((task) => task.taskId));
+  const fills = requiredOutputFills(
+    subject.approved.investigation?.requiredOutputs ?? [],
+    index.tasks,
+    index.executions,
+  );
+  const filling = new Set(fills.flatMap((fill) => fill.fillers.map((filler) => filler.taskId)));
   const executionsOf = (taskId: string) => index.executions.filter((item) => item.taskId === taskId);
   const mandatory = {
     declaration: {
@@ -403,34 +472,39 @@ export function buildClosingReviewMaterials(input: {
       activeDelegations: index.activeDelegations,
       failedThisTurn: index.failedThisTurn,
     },
-    approvedTasks: index.tasks
-      .filter((task) => approvedTaskIds.has(task.id))
-      .map((task) => ({
-        id: task.id,
-        subject: task.subject,
-        status: task.status,
-        statusReason: task.statusReason ?? null,
-        executions: executionsOf(task.id).map(projectExecution),
-      })),
-    counts: { ...index.facts.counts, otherToolOutputs: index.toolOutputs },
+    requiredOutputs: fills.map((fill) => ({
+      key: fill.requirement.key,
+      filledBy: fill.fillers.map((filler) => filler.taskId),
+    })),
+    counts: {
+      ...index.facts.counts,
+      otherToolOutputs: index.toolOutputs,
+      otherOpenChallenges: index.facts.openChallenges.length - openChallenges.length,
+    },
   };
   let remaining = input.budgetTokens - tokensOf(mandatory);
   if (remaining < 0) {
     throw new AppError(
       'CLOSING_REVIEW_CONTEXT_LIMIT',
-      `the declaration, feasibility and approved Tasks need ${tokensOf(mandatory)} input tokens; ${input.budgetTokens} remain after the agreement.`,
+      `the declaration, feasibility and required outputs need ${tokensOf(mandatory)} input tokens; ${input.budgetTokens} remain after the agreement.`,
     );
   }
-  const otherExecutions = index.executions
-    .filter((item) => !approvedTaskIds.has(item.taskId))
-    .reverse()
-    .map(projectExecution);
+  const tasks = [
+    ...index.tasks.filter((task) => filling.has(task.id)),
+    ...index.tasks.filter((task) => !filling.has(task.id)).reverse(),
+  ].map((task) => ({
+    id: task.id,
+    subject: task.subject,
+    status: task.status,
+    statusReason: task.statusReason ?? null,
+    executions: executionsOf(task.id).map(projectExecution),
+  }));
   const sections: Array<[string, unknown[]]> = [
     ['checkpoint', index.facts.checkpoint ? [index.facts.checkpoint] : []],
-    ['openChallenges', index.facts.openChallenges],
+    ['openChallenges', openChallenges],
+    ['tasks', tasks],
     ['claims', index.facts.claims],
     ['experiments', index.facts.experiments],
-    ['otherExecutions', otherExecutions],
     ['evidence', index.facts.evidence],
     ['reports', index.facts.reports],
   ];

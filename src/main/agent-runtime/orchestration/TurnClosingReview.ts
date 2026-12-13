@@ -1,10 +1,17 @@
 import { AppError } from '@shared/errors/appError';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
+import { appPathService } from '../../runtime/AppPathService';
+import { agentManifestService } from '../../settings/agent-manifests/AgentManifestService';
 import { agentRuntimeConfigService } from '../../settings/agent-manifests/AgentRuntimeConfigService';
 import { createClosingReviewGate, type ClosingReviewGate } from './ClosingReviewGate';
 import { requestClosingReview, runClosingReviewCycle } from './ClosingReviewRuntime';
 import { withFrozenReviewRoute } from './ReviewRoutes';
-import { STOP_STANDARD_SKILL_ID, stopStandardSection, type ClosingReviewSubject } from './ClosingReviewMaterials';
+import {
+  STOP_STANDARD_SKILL_ID,
+  stopStandardSection,
+  writesOnlyReports,
+  type ClosingReviewSubject,
+} from './ClosingReviewMaterials';
 import { collectCompletionGaps } from './TurnCompletionChecklist';
 import type { AgentTurnRun } from './AgentTurnRunner';
 
@@ -19,6 +26,20 @@ function readStopStandard(run: AgentTurnRun, approved: ClosingReviewSubject['app
   if (!method)
     throw new AppError('CLOSING_REVIEW_MATERIALS_UNAVAILABLE', `${STOP_STANDARD_SKILL_ID} is not configured.`);
   return stopStandardSection(method.instructions);
+}
+
+/** The delegates this run may call that only compose reports, read once as the turn starts. */
+function readReportProfiles(run: AgentTurnRun): ReadonlySet<string> {
+  const delegates = new Set(run.preparedRuntime.effectivePlan.profileDelegates);
+  const profiles = agentManifestService.getEffectiveProfiles(
+    appPathService.getRuntimePaths(),
+    run.input.projectRootPath ?? undefined,
+  );
+  return new Set(
+    profiles
+      .filter((profile) => profile.enabled && delegates.has(profile.id) && writesOnlyReports(profile))
+      .map((profile) => profile.id),
+  );
 }
 
 /** What the closing review reads of this run, read lazily so it sees the turn as it stands at each declaration. */
@@ -40,6 +61,7 @@ function closingReviewSubject(
         preview: true,
       }),
     stopStandard: readStopStandard(run, approved),
+    reportProfiles: readReportProfiles(run),
     effectivePlan: preparedRuntime.effectivePlan,
     messages: () => run.slot?.agent.messages ?? [],
     capture: () => turnHandle.captureControl?.readiness() ?? 'none',

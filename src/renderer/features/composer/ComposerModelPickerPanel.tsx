@@ -23,10 +23,7 @@ function formatAgentDefaultMeta(
 ): string {
   if (state.kind === 'unset') return t('composer.model.agentDefaultUnset');
   if (state.kind === 'unavailable') return t('composer.model.agentDefaultUnavailable');
-  if (state.kind === 'available') {
-    return `${agentName} · ${state.providerLabel} / ${state.modelLabel}`;
-  }
-  return `${agentName} · ${state.providerId} / ${state.modelId}`;
+  return agentName;
 }
 
 export const ComposerModelPickerPanel: React.FC<{
@@ -187,7 +184,7 @@ export const ComposerModelPickerPanel: React.FC<{
       <ComposerModelList
         sections={sections}
         loading={loading}
-        effective={effective}
+        effective={hasChoice ? effective : null}
         saving={saving}
         onSelect={(choice) => void selectModel(choice)}
         onRetry={retry}

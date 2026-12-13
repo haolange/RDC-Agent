@@ -14,6 +14,7 @@ import { TokenizerService } from '../core/TokenizerService';
 import { isExplicitStructuredToolCallingRejection } from '../capabilities/RouteCapabilityResolver';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
+import { INDEPENDENT_REVIEW_PROFILE_ID } from '../../sessions/run/investigationPlanContract';
 import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { RdcRecoveryBlockedError } from './RuntimeCaptureRecovery';
 import {
@@ -359,6 +360,9 @@ export class AgentTurnRunner {
         ? createExecutionStatusTail({
             sessionId: executionScopeId,
             turnHandle,
+            independentReviewProfileId:
+              preparedRuntime.approvedExecution.investigation?.independentReview.profileId ??
+              INDEPENDENT_REVIEW_PROFILE_ID,
             userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
           })
         : undefined,
@@ -395,6 +399,7 @@ export class AgentTurnRunner {
   private installCompletionGuards(run: AgentTurnRun) {
     const { preparedRuntime, turnHandle } = run;
     turnHandle.requiresApprovedGoalClosure = Boolean(preparedRuntime.approvedExecution);
+    turnHandle.requiredOutputs = preparedRuntime.approvedExecution?.investigation?.requiredOutputs ?? [];
     const closingReview = createTurnClosingReview(run);
     turnHandle.closingReview = closingReview;
     const captureRestorationFeedback = createCaptureRestorationFeedback(run);
@@ -428,6 +433,7 @@ export class AgentTurnRunner {
       {
         excludeRdcLeaseTools: preparedRuntime.effectivePlan.excludeRdcLeaseTools === true,
         excludeSubagent: preparedRuntime.effectivePlan.excludeSubagent === true,
+        accessCeiling: preparedRuntime.effectivePlan.accessCeiling,
       },
     );
     // Preparation freezes the schemas sent to the provider before a staged
@@ -464,6 +470,8 @@ export class AgentTurnRunner {
     turnHandle.agentSlotKey = slotKey;
     const effectivePlan = preparedRuntime.effectivePlan;
     turnHandle.runtimePlan = effectivePlan;
+    const mission = preparedRuntime.approvedExecution?.investigation?.mission ?? effectivePlan.investigationMission;
+    if (mission) turnHandle.subagentBudget.investigationMission = mission;
     return { runtimeTools, activeToolDefinitions, sharedEventContext };
   }
 
@@ -610,13 +618,7 @@ export class AgentTurnRunner {
       if (closingFailure && !turnHandle.isAborted) throw closingFailure.error;
       if (!turnHandle.isAborted && setup.missionPlanningFeedback())
         throw new AppError('MISSION_PLAN_REQUIRED', 'the planning turn ended without a reviewed plan.');
-      await requireDirectTaskSettlement(
-        directTaskOwner,
-        turnHandle.closingReview ? turnHandle.completionDeclaration : null,
-      );
-      if (turnHandle.completionDeclaration?.disposition === 'cancelled' && !turnHandle.isAborted) {
-        throw new AppError('TURN_COMPLETION_INVALID', 'cancelled requires an actual abort and joined execution.');
-      }
+      await requireDirectTaskSettlement(directTaskOwner, turnHandle.completionDeclaration);
       if (turnHandle.completionDeclaration?.disposition === 'completed' && preparedRuntime.approvedExecution) {
         assertApprovedExecutionCurrent(executionScopeId, input.agentId, preparedRuntime.approvedExecution.offer);
       }
@@ -631,6 +633,7 @@ export class AgentTurnRunner {
           undefined,
         verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
         deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
+        independentReviewProfileId: preparedRuntime.approvedExecution?.investigation?.independentReview.profileId,
         investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
         turnId: turnHandle.turnId,
         sessionId: executionScopeId,

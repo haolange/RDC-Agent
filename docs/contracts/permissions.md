@@ -6,10 +6,11 @@
 
 Composer 暴露：`Default`、`Auto-review`、`Full access`、`Custom`。主进程 `AgentPermissionPolicy` 为权威，结合 profile 天花板、permission mode、workspace root、tool metadata、`CompiledPolicy`。可读根、可写根、允许/拒绝命令前缀只在 Custom 生效，在 Settings 的 Custom 规则中编辑；保存等待主进程确认，不乐观生效。
 
-- `Default`：例行 workspace 只读、允许目录内新建取证文件及所属回放上通过现场检查的读取和可逆干预可直接执行。外部文件、网络和受限变更按策略询问用户。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
-- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令与 Python 需要自动审核时，独立的权限模型评估对宿主的实际影响。其它需要人工确认的动作询问用户。模型无法判断时弹一次绑定本次调用的人工批准卡。
+- `Default`：例行 workspace 只读、允许目录内新建取证文件及所属回放上通过现场检查的读取和可逆干预可直接执行。外部文件、由模型指定目标的网络请求和受限变更按策略询问用户；网络请求的审批卡按网站批准，批准后本会话访问同一网站不再询问（仅内存，重启后重新询问）。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
+- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令、Python 与由模型指定目标的网络请求（`web_fetch`）需要自动审核时，独立的权限模型看完整动作评估实际影响；网络请求只看网址带出了什么、去往哪里（凭据、源码、文件内容、长串编码或内网地址即拒绝），某个名称是否公开、页面是否相关不是权限问题，判决只有放行或拒绝。其它需要人工确认的动作询问用户。shell 与 Python 的审核无法判断时弹一次绑定本次调用的人工批准卡。子执行发起的审批卡显示脱敏后的实际参数。
 - `Full access`：显式信任本地文件与命令；仍受 primitive 硬约束（二进制/`.rdc`、realpath、灾难 shell、SSRF）。capture、Git 元数据、规范 Knowledge 与应用自有文件在任何挡位都不是写入目标；写入受保护的配置或凭据路径在 Full access 下仍需用户确认。
-- `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀；网络工具仍需审批。
+- `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀；由模型指定目标的网络请求仍按网站审批。
+- 目标固定的公共检索（`web_search`）在任何挡位直接执行：它只把一句查询发给工具内置的搜索服务，发出的内容是模型服务每次请求都已收到的上下文的一部分。
 
 工具按 observe / record / mutate / execute 分类（`src/shared/constants/toolAccess.ts`）；`read-only` = observe + record，`workspace-write` 再加 mutate，`full` 再加 execute；未知工具与 MCP 按 execute；Full access 权限模式不能抬高 profile 天花板；原生 `shell.rdc` 要求 `full`。
 
@@ -49,11 +50,11 @@ Work Process 必须展示真实 `Requested approval` / `Approved` / `Denied` / `
 
 Temporary 外部路径许可仅绑定当前 `ToolExecutionContext.temporaryAllowedPathRoots`。
 
-当前 session 的 `{sessionPath}/attachments` 作为 scoped readable root 注入 `AgentPermissionPolicy.sessionAttachmentsRoot`。仅声明读效果且不写的工具（`read_file` / `read_image` / `glob` / `grep`）自动可读；写工具、`code_interpreter` 与跨 session 附件目录不继承。依据是用户亲手附加 = 显式意图；`.rdc`、可执行文件与 SVG 不得进入该目录。
+当前 session 的 `{sessionPath}/attachments` 与 `{sessionPath}/session-artifacts` 作为 scoped readable root 注入 `AgentPermissionPolicy.sessionReadRoots`（`ToolExecutorFactory.sessionReadRootsFor`）。仅声明读效果且不写的工具（`read_file` / `read_image` / `glob` / `grep`）自动可读；写工具、`code_interpreter` 与跨 session 目录不继承。依据：附件是用户亲手附加的显式意图，产物是本会话自己写下的成果；`.rdc`、可执行文件与 SVG 不得进入附件目录。委派子执行只得到附件根，读所属会话的产物仍只经冻结授权。
 
 `read_file` 的显式 `mode: audit` 沿用该工具的冻结可用性与读取权限；`path` 和 `compareWith.path` 分别提取并审批，第一路径在工程内不自动授权第二路径。执行层对两者分别 realpath/根边界校验，且校验各自预期hash；不由模型脚本直接读磁盘，不增加新工具身份或向受限reviewer授予 `read_file`。审计只返回有界字节信息和整文件比较结果，不授予编辑前置读取资格。capture拒绝、8MiB输入上限和取消合同见 runtime-kernel。
 
-canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `knowledgeReadRoots = [realpath(~/.rdc-agent/knowledge), realpath(<projectRoot>/.rdc-agent/knowledge)]`（仅存在且为真实目录；根自身 symlink/junction → 排除 + 诊断）。
+canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `knowledgeReadRoots = [realpath(~/.rdc-agent/knowledge), realpath(<projectRoot>/.rdc-agent/knowledge)]`（仅存在且为真实目录；根自身 symlink/junction → 排除 + 诊断）。只有工具 allowlist 含 Knowledge 工具（或为空、即不收窄）的回合才冻结这些根；Mission 等不持有 Knowledge 工具的 profile 得到空列表，检索交 researcher。
 
 - `AgentPermissionPolicy` **仅**对 spec 声明 `knowledgeRoots: 'read-access'` 的工具（内置为 `read_file` / `read_image` / `glob` / `grep`）把它们并入免审批读根。
 - `write` / `edit` / `delete` / `shell` / `code_interpreter` 在策略层与执行层双重拒绝。
@@ -69,8 +70,9 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 |---|---|
 | `shellCommand` | 该参数的命令文本先过灾难硬拒绝与文件工具绕行检查（任何模式都先于权限求值），再按自定义拒绝/允许前缀、风险分析、工作区外路径与例行命令集分级；内置只有 `shell` 声明 |
 | `hostCode` | 任意宿主代码。`code_interpreter` 声明 Python 代码参数，进入模型审核时只发送实际代码及相关宿主上下文 |
+| `effects.network` | 请求离开本机。`url` 指出决定目标的参数：有它时 Auto-review 下进入模型审核（只发送实际网址），Default 与 Custom 下按网站询问用户，批准记入本会话（`src/main/agent-runtime/permissions/NetworkHostGrants.ts`）；没有它的工具只访问自身固定的公共服务，直接执行 |
 | `capture.nativeOperation` | 原生 RDC 操作（`shell.rdc`）交给注册的 RDC 操作策略判定，再取 policy 审批下限 |
-| `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
+| `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。准入与工具 schema 用同一谓词 `ownsReplayLifecycle`（General 且 `full`）：不拥有回放的回合，`rdc_probe` 的 schema、说明与输入校验里没有这三个动作。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
 | `knowledgeRoots: 'read-access'` | 冻结的 Knowledge 读根并入本次调用的免审批读根 |
 
 原生回放的准入由宿主按实际操作合同计算。原生审批、审计和策略下限使用冻结目录内的 `rd.*` 操作名。目录搜索、查看和列举使用与执行结果一致的 `rdc_tool.tools.search`、`rdc_tool.tools.describe`、`rdc_tool.tools.list`。这些调用同时适用 `shell` 的通用策略约束。工具访问分类（`src/shared/constants/toolAccess.ts`）仍按配置声明的工具名。
@@ -86,6 +88,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - **出网**：主进程取公网内容只有一个入口 `src/main/runtime/net/publicEgress.ts` 的 `fetchPublic`，`web_fetch`、`web_search`、`web:fetchImage` 与 favicon 都经它。每一跳（含重定向）先校验协议与主机，再解析 DNS 并把连接 pin 到已校验的地址；任一解析地址落在非公网段就拒绝，请求不发出；不带 cookie，接收阶段即限制字节数。非公网判定是一张表（`publicAddress.ts`）：
   - IPv4：`0/8`、`10/8`、`100.64/10`、`127/8`、`169.254/16`、`172.16/12`、`192.0.0/24`、`192.0.2/24`、`192.88.99/24`、`192.168/16`、`198.18/15`、`198.51.100/24`、`203.0.113/24`、`224/4`、`240/4`。
   - IPv6：只有 `2000::/3` 是公网，其中再排除 `2001:db8::/32` 与 `3fff::/20`；`::ffff:0:0/96`、`::/96`、`64:ff9b::/96`、`2002::/16` 按内嵌的 IPv4 地址判定。
+  - 例外：域名解析结果是落在 `198.18/15` 的 IPv4 地址时放行。Clash、Surge 等代理的 fake-ip 模式把所有域名解析到这一段再代为连接；URL 里直接写这一段的地址、或解析结果以 IPv6 形式内嵌它，仍然拒绝。
   - Provider、OAuth 与 MCP 的 HTTP 端点由用户配置，可以是本机服务，不经这条公网通道。
 - **Shell routine**：只有静态简单命令（无引号、变量、子 shell、重定向）且每个参数都留在工作区内时，才按 routine 自动放行。工作区外的绝对路径、盘符根或盘符相对路径（`D:`、`D:/`）、UNC（`//host/share`）、`~`、`..`、PowerShell provider 驱动器（`Env:`、`HKLM:` 等）逐个 token 判定，任何一个出界就改为审批；命令里另外出现工作区路径不能抵消。
 - CSP（生产）：`script-src 'self'`（**无** `unsafe-inline`）；`style-src 'self'`（**无** `unsafe-inline`）；`style-src-attr 'none'`；`img-src 'self' data: blob:` 不放行远程主机，回答里的远程图片由主进程 `web:fetchImage` 代取（仅 https 公网地址、≤5MB、按内容嗅探、不带 cookie）。
@@ -153,7 +156,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
   - child 以委派 lease 冻结的 binding 是 `shell.rdc` 的合法 owner；签名回执归根会话的回放实例（根会话 + parent lease 版本），admission 与撤销资格父子共用同一组回执。capture 生命周期操作仍要求 owning General。
   - 未请求 RDC 领域扩展的 child **在 allowlist 层**不能拿到 `rdc_probe`（`runtime_context` 保留但不返回 rdc 载荷；`shell` 可保留，但 `shell.rdc` 在执行入口拒绝，且不继承 parent lease）。
   - 禁止并发 RDC 双 owner。
-  - Mission 只编排：不持有 `rdc_probe` 与 generic shell，现场观察以委派 lease 交给收窄为只读的 executor。
+  - Mission 只编排：不持有 `rdc_probe` 与 generic shell，现场观察以委派 lease 交给收窄为只读的 executor。只读 executor 经 `rdc_probe` 的 `probe` 调用目录中准入的只读操作：它是 observe 类、免审批，但用户按操作名配置的禁用与审批下限照样作用（`capture.observedOperation`），命中受保护路径的输入直接拒绝，输出路径由主进程选定（模型给的输出路径被忽略并在结果里说明）。
   - 获批执行回合的 General 只编排：回放查询与原生操作在调用时被 `orchestratorReplayDenial` 拒绝，只保留 capture 生命周期动作；现场工作经 executor。
 
 ## Hook Trust
@@ -207,7 +210,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 | 关口 | 回答的问题 | 依据 |
 |---|---|---|
-| 计划批准（人） | 是否按这份计划开始调查 | 用户请求、计划正文、Task 与声明式交接 |
+| 计划批准（人） | 是否按这份计划开始调查 | 用户请求、计划正文、执行合同（交付项与独立核验）与声明式交接 |
 | 原生准入（宿主） | 具体回放动作是否合规、范围是否受控 | 冻结操作合同、归属、路径与宿主回执 |
 | 宿主命令审核（Auto-review） | 此次 shell 命令或 Python 的宿主影响是否符合用户意图 | 实际命令或代码、明确用户消息与宿主上下文 |
 | 独立审查员 | 证据是否支撑结论 | 原始证据，含图像 |
@@ -316,7 +319,7 @@ plan:* 以当前查看 session + planId/revision/URI/hash 定位持久历史 too
 
 ## 专用工具路由与读取前置
 
-文件路由表独立于灾难 shellHardDeny 表，均在权限模式和自定义允许前缀之前求值；Full access 不能绕过。有效工具集合有对应工具时，shell.command 文件读写/搜索返回 SHELL_FILE_TOOL_BYPASS，命令行 RDC 返回 RDC_VIA_COMMAND_DENIED。edit_file 和覆盖已有文件的 write_file 必须先在同一 session 成功 read_file 同一 realpath，否则 READ_BEFORE_EDIT_REQUIRED。已读状态跨 turn、仅内存持有，重启须重读；子 session 不继承。新建文件免先读。
+文件路由表独立于灾难 shellHardDeny 表，均在权限模式和自定义允许前缀之前求值；Full access 不能绕过。有效工具集合有对应工具时，shell.command 文件读写/搜索返回 SHELL_FILE_TOOL_BYPASS，命令行 RDC 返回 RDC_VIA_COMMAND_DENIED。覆盖已有文件的 write_file 必须先在同一 session 成功 read_file 同一 realpath，否则 READ_BEFORE_EDIT_REQUIRED；edit_file 不要求先读，`old_text` 必须精确且唯一地匹配，已证明调用方知道它替换的内容。已读状态跨 turn、仅内存持有，重启须重读；子 session 不继承。新建文件免先读。
 
 Agent 只绑定同安装捆绑 Python（按宿主布局，见 docs/architecture/host-platform.md）的绝对路径与 cli/run_cli.py；旧 bat 和 PowerShell 转发返回 RDC_BAT_REJECTED，不迁移、不 fallback。旧配置仍可打开修正，但不能执行。
 

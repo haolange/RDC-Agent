@@ -126,12 +126,31 @@ export async function settleSubagentTaskExecution(input: {
     }
     const nextStatus: SettleTaskExecutionOptions['status'] =
       input.outcomeStatus === 'failed' ? 'failed' : input.envelope.disposition;
-    await registry.settleExecution(execution.id, {
-      expectedGeneration: execution.generation,
-      status: nextStatus,
-      result: input.envelope,
-    });
-    return input.envelope;
+    try {
+      await registry.settleExecution(execution.id, {
+        expectedGeneration: execution.generation,
+        status: nextStatus,
+        result: input.envelope,
+      });
+      return input.envelope;
+    } catch (error) {
+      if (nextStatus !== 'completed') throw error;
+      // The child finished; what keeps the Task from completing (an open Challenge, unfinished child Tasks) is the
+      // parent's to resolve. Settle it partial with that reason and keep the outputs, instead of losing them.
+      const reason = error instanceof Error ? error.message : String(error);
+      const partial: TaskCompletionResult = {
+        ...input.envelope,
+        disposition: 'partial',
+        summary: `${input.envelope.summary}\nSettled partial by the runtime: ${bounded(reason, 1_000)}`,
+        missingRequirements: [...(input.envelope.missingRequirements ?? []), bounded(reason, 1_000)],
+      };
+      await registry.settleExecution(execution.id, {
+        expectedGeneration: execution.generation,
+        status: 'partial',
+        result: partial,
+      });
+      return partial;
+    }
   } catch (error) {
     const current = await registry.getExecution(execution.id);
     const message = error instanceof Error ? error.message : String(error);

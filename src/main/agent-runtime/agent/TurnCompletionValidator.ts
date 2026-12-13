@@ -3,7 +3,7 @@ import type { CompletionArtifactRef } from '../../sessions/run/executionOffer';
 import type { TurnBudgetEvidence } from '../../runtime/completionBudgetEvidence';
 import type { InvestigationDeliverable, InvestigationVerificationTarget } from '@shared/types/renderdocInvestigation';
 
-export type CompletionDisposition = 'completed' | 'partial' | 'blocked' | 'cancelled' | 'budget_paused';
+export type CompletionDisposition = 'completed' | 'partial' | 'blocked' | 'budget_paused';
 
 export interface TurnCompletionInput {
   profileId: string;
@@ -15,6 +15,8 @@ export interface TurnCompletionInput {
   verificationTarget?: InvestigationVerificationTarget;
   /** Deliverables frozen in an approved plan; a completed investigation hands over each for the report it delivers. */
   deliverables?: readonly InvestigationDeliverable[];
+  /** The profile whose completed reviews count as independent, as the approved plan's contract froze it. */
+  independentReviewProfileId?: string;
   /** The approved investigation's start, or this turn's start for a direct Mission evaluation. */
   investigationStartedAt?: number;
   sessionId?: string | null;

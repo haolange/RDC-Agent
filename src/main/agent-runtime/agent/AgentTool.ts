@@ -96,6 +96,8 @@ export interface AgentToolCaptureAccess {
   readonly nativeOperation?: (args: Record<string, unknown>) => boolean;
   /** The replay lifecycle step the call performs, if any; permission review gates it as a change to the owning replay. */
   readonly replayLifecycle?: (args: Record<string, unknown>) => ReplayLifecycleStep | null;
+  /** The catalog operation a read-only observation runs; per-operation policy denials, floors and audit apply to it. */
+  readonly observedOperation?: (args: Record<string, unknown>) => string | undefined;
 }
 
 /**
@@ -144,8 +146,11 @@ export interface AgentToolEffects {
   readonly writes?: readonly string[];
   /** Argument holding a glob whose fixed prefix is a read location. */
   readonly readPattern?: string;
-  /** The call reaches the network. */
-  readonly network?: boolean;
+  /**
+   * The call reaches the network. `url` names the argument that chooses the destination; without it the call goes
+   * only to fixed public services the tool itself names, and what it sends is a part of what the model already sees.
+   */
+  readonly network?: { readonly url?: string };
 }
 
 export interface AgentToolResult<TDetails = unknown> {
@@ -186,17 +191,22 @@ export interface AgentTool<TParams extends object = Record<string, unknown>, TDe
   ): Promise<AgentToolResult<TDetails>>;
 }
 
+/**
+ * Whether a call may need consent, from what the tool declares it does. The access class decides which agents may hold a
+ * tool; it adds consent only for a tool that does not declare it writes session state alone: publishing an output is
+ * kept from read-only agents, yet only copies a project file into the run.
+ */
 export function toolMayRequireApproval(tool: Pick<AgentTool, 'name' | 'spec' | 'permissionHint' | 'effects'>): boolean {
   const access = toolAccessOf(tool.name);
   return Boolean(
     tool.spec.requiresApproval ||
     tool.spec.shellCommand ||
     tool.spec.hostCode ||
-    tool.effects?.network ||
+    tool.effects?.network?.url ||
     tool.effects?.writes?.length ||
     tool.permissionHint === 'mutation' ||
     tool.permissionHint === 'destructive' ||
-    access === 'mutate' ||
+    (access === 'mutate' && tool.permissionHint !== 'session_mutation') ||
     access === 'execute',
   );
 }

@@ -136,22 +136,3 @@
     animation: none;
   }
 }
-
-.composer-approved-plan {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--token-border-subtle);
-}
-
-.composer-approved-plan__title {
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: var(--leading-normal);
-}

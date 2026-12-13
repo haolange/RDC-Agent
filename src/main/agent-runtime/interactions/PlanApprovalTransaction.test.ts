@@ -99,7 +99,7 @@ function deps(overrides: Partial<PlanApprovalDeps> = {}): PlanApprovalDeps & { d
         uri: 'session://plans/plan-frozen.md',
         markdown: '# Find the drop',
         hash: expected,
-        taskRequirements: [],
+        investigation: null,
       }),
       writeFrozenPlan: (_id, staged) => {
         disk.frozen.set(staged.uri, staged.markdown);
@@ -118,7 +118,6 @@ function deps(overrides: Partial<PlanApprovalDeps> = {}): PlanApprovalDeps & { d
         disk.state = structuredClone(document);
       },
     },
-    installTaskRevisions: vi.fn(async () => undefined),
     isCurrent: () => true,
     onDiagnostic: (message) => diagnostics.push(message),
     ...overrides,
@@ -202,6 +201,13 @@ it('commits the frozen plan, plan state, offer and the session Agent, model and 
   expect(disk.hooks.mock.calls.map(([event]) => event)).toEqual(['agent.before-handoff', 'agent.after-handoff']);
   // The declaration is looked up once, on the planning profile.
   expect(disk.profiles.mock.calls.filter(([agentId]) => agentId === 'debugger')).toHaveLength(1);
+});
+
+it('switches to the target Agent without freezing the planning model or effort in follow mode', async () => {
+  const result = await runPlanApprovalTransaction(input({ model: null }), deps());
+  expect(result.session.record.agentId).toBe('general');
+  expect(result.session.record.modelOverride).toBeNull();
+  expect(result.session.record.turnControls).toBeUndefined();
 });
 
 it('leaves the session and plan untouched when agent.before-handoff vetoes', async () => {

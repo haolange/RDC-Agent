@@ -51,6 +51,6 @@ export function assertReaderFacingPlan(input: { title: string; summary: string[]
     .join('; ');
   throw new AppError(
     'PLAN_BODY_INTERNAL_REFERENCE',
-    `the title, summary and body are read by the user, so name objects instead of citing internal references. Move ${references.length} reference(s) to plan_artifact fields (requiredTaskIds, captureScope) or to a final "${PLAN_EXECUTION_REFERENCES_HEADING}" section: ${listed}.`,
+    `the title, summary and body are read by the user, so name objects instead of citing internal references. Move ${references.length} reference(s) to plan_artifact fields (requiredOutputs, captureScope) or to a final "${PLAN_EXECUTION_REFERENCES_HEADING}" section: ${listed}.`,
   );
 }

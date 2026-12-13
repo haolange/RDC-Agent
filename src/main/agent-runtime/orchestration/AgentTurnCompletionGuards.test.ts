@@ -1,23 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./DirectTaskTurnLifecycle', () => ({
+vi.mock('./DirectTaskTurnLifecycle', async (importOriginal) => ({
+  declaredTaskSettlement: (await importOriginal<typeof import('./DirectTaskTurnLifecycle')>()).declaredTaskSettlement,
   listUnfinishedDirectTasks: vi.fn(async () => []),
   listActiveDelegations: vi.fn(async () => []),
 }));
 
 import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import {
   createApprovedGoalClosingCheck,
   createCaptureRestorationFeedback,
   installCompletionReadinessGaps,
   recordTerminalReplayRestoration,
 } from './AgentTurnCompletionGuards';
-import { ApprovedCaptureController, type ApprovedCaptureHost } from './ApprovedCaptureController';
+import { ApprovedCaptureController } from './ApprovedCaptureController';
 import { CLOSING_PAUSE_INSTRUCTION } from './ClosingReviewGate';
 import { renderRestorationNotice } from './ReplayInterventionRestoration';
 import { CompletionChecklistError, collectCompletionGaps, type CompletionGap } from './TurnCompletionChecklist';
 import { createTurnCompletionTool } from './TurnControlTools';
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
+import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
 import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { AgentTurnRun } from './AgentTurnRunner';
@@ -25,7 +28,7 @@ import type { ClosingReviewGate } from './ClosingReviewGate';
 import type { TaskRegistry } from '../tasks';
 
 const settledRegistry = {
-  approvedTaskGaps: async () => [],
+  requiredOutputGaps: async () => [],
   getTask: async () => null,
 } as unknown as TaskRegistry;
 
@@ -70,11 +73,8 @@ describe('approved goal closing check', () => {
 
   it('lets the turn end with a reply once the review has declined the limit of declarations', async () => {
     const openTask = {
-      approvedTaskGaps: async () => [
-        {
-          task: { id: 'task-1', status: 'in_progress' },
-          error: new Error('TASK_EXECUTION_REQUIREMENTS: approved Task is not completed: task-1'),
-        },
+      requiredOutputGaps: async () => [
+        { key: 'root_cause', reason: 'no completed Task returns "root_cause" in its result.outputs.' },
       ],
       getTask: async () => null,
     } as unknown as TaskRegistry;
@@ -107,9 +107,17 @@ describe('approved goal closing check', () => {
   });
 });
 
-function captureControllerHarness(options?: { quarantined?: { contextId: string; leaseVersion: number } | null }) {
+function captureControllerHarness(options?: {
+  quarantined?: { contextId: string; leaseVersion: number } | null;
+  agentId?: string;
+  mayRestore?: boolean;
+}) {
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
-  turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
+  turn.runtimePlan = {
+    fingerprint: '1'.repeat(24),
+    accessCeiling: 'full',
+    policy: { deniedTools: options?.mayRestore ? [] : ['capture_restore'], approval: 'none', approvalFloorByTool: {} },
+  } as unknown as EffectiveRuntimePlan;
   const cli = {
     enabled: true,
     command: 'rdc',
@@ -148,6 +156,7 @@ function captureControllerHarness(options?: { quarantined?: { contextId: string;
     quarantinedContext: vi.fn(() => quarantined),
     sessionFaulted: vi.fn(() => false),
     recoverSession: vi.fn(async () => {}),
+    bindingCurrent: vi.fn(() => true),
     prepareReceipts: vi.fn(),
     quiescent: vi.fn(async () => ({ openExperiments: [] })) as ApprovedCaptureHost['quiescent'],
     snapshot: vi.fn(async () => (current ? structuredClone(current) : null)),
@@ -174,7 +183,7 @@ function captureControllerHarness(options?: { quarantined?: { contextId: string;
   });
   turn.captureControl = controller;
   const run = {
-    input: { agentId: 'debugger' },
+    input: { agentId: options?.agentId ?? 'debugger' },
     turnHandle: turn,
     executionScopeId: 'closing-guard',
     preparedRuntime: { effectivePlan: {} },
@@ -187,8 +196,8 @@ function captureControllerHarness(options?: { quarantined?: { contextId: string;
     host,
     controller,
     /** The restoration notice as the investigator reads it. */
-    feedback: async (declaration: TurnCompletionDeclaration) => {
-      const notice = await restorationFeedback(declaration);
+    feedback: async (declaration: TurnCompletionDeclaration, restore = false) => {
+      const notice = await restorationFeedback(declaration, { restore });
       return notice && renderRestorationNotice(notice);
     },
     setCurrent: (value: RdcLifecyclePoint | null) => {
@@ -221,6 +230,47 @@ const sampleBlockedDeclaration = (
     sideEffects: [],
     recoveryState: [],
   },
+});
+
+describe('host capture restoration at turn_complete', () => {
+  const drift = async (h: ReturnType<typeof captureControllerHarness>) => {
+    await h.controller.initialize();
+    const entry = (await h.host.snapshot(null as never))!;
+    const drifted = structuredClone(entry);
+    drifted.native.eventId = 7;
+    h.setCurrent(drifted);
+    vi.mocked(h.host.restorePosition).mockImplementation(async () => h.setCurrent(structuredClone(entry)));
+  };
+
+  it('restores and verifies the signed entry itself when the owning General may, and says so', async () => {
+    runtimePermissionStateService.initialize('default');
+    const h = captureControllerHarness({ agentId: 'general', mayRestore: true });
+    await drift(h);
+    const declaration = sampleBlockedDeclaration('partial');
+    await expect(h.feedback(declaration)).resolves.toContain('Use rdc_probe capture_restore');
+    expect(h.host.restorePosition).not.toHaveBeenCalled();
+    await expect(h.feedback(declaration, true)).resolves.toBeUndefined();
+    expect(h.host.restorePosition).toHaveBeenCalledOnce();
+    expect(h.turn.takeCompletionNotes().join(' ')).toContain(
+      'The host restored the capture to its signed entry position',
+    );
+  });
+
+  it('keeps asking the model to restore when the policy denies the step or the Agent does not own the replay', async () => {
+    runtimePermissionStateService.initialize('default');
+    const denied = captureControllerHarness({ agentId: 'general', mayRestore: false });
+    await drift(denied);
+    await expect(denied.feedback(sampleBlockedDeclaration('partial'), true)).resolves.toContain(
+      'Use rdc_probe capture_restore',
+    );
+    const observer = captureControllerHarness({ agentId: 'debugger', mayRestore: true });
+    await drift(observer);
+    await expect(observer.feedback(sampleBlockedDeclaration('partial'), true)).resolves.toContain(
+      'Use rdc_probe capture_restore',
+    );
+    expect(denied.host.restorePosition).not.toHaveBeenCalled();
+    expect(observer.host.restorePosition).not.toHaveBeenCalled();
+  });
 });
 
 describe('capture restoration guard exits (R2)', () => {

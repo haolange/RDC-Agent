@@ -29,6 +29,11 @@ function appendRestoreFailureNotice(text: string, declaration: TurnCompletionDec
   return `${text}\nHost-recorded capture restoration block: ${summary}.`;
 }
 
+/** What the host did while checking this declaration comes first, so the model reads the state it was checked in. */
+function withHostNotes(text: string, notes: readonly string[]): string {
+  return notes.length ? `${notes.join(' ')}\n${text}` : text;
+}
+
 /** Main-owned context controls: small results still keep a durable URI/hash as evidence. */
 export const RUNTIME_CONTEXT_TOOL_SPEC: AgentToolSpec = {
   isReadOnly: true,
@@ -65,12 +70,24 @@ function parseUserOverride(
   }
   const verifiedUserMessage = turnHandle.verifyUserOverrideMessage?.(userMessageId) ?? null;
   if (!verifiedUserMessage) {
+    const eligible = turnHandle.eligibleUserOverrideMessages?.() ?? [];
     throw new AppError(
       'TURN_COMPLETION_INVALID',
-      'userOverride.userMessageId must reference an existing post-approval user message in this session. Use turn_complete with dryRun and no userOverride to read the available references.',
+      `userOverride.userMessageId ${JSON.stringify(userMessageId)} is not an existing post-approval user message in this session. ${
+        eligible.length
+          ? `Messages that can be referenced:\n${eligible.map((m) => `- ${m.userMessageId}: "${m.excerpt}"`).join('\n')}\nOmit userMessageId to use the latest.`
+          : 'No post-approval user message can be referenced yet; the user must state the decision first.'
+      }`,
     );
   }
   return { userMessageId, reason, ...(waivedChecks ? { waivedChecks } : {}), verifiedUserMessage };
+}
+
+/** Output values are strings; a structured value is serialized as JSON, as the schema asks the model to do. */
+function stringifyOutputs(outputs: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(outputs).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]),
+  );
 }
 
 function buildDeclaration(
@@ -81,10 +98,13 @@ function buildDeclaration(
 ): TurnCompletionDeclaration {
   const supplied = args.result as
     (Omit<NonNullable<TurnCompletionDeclaration['result']>, 'unresolved'> & { unresolved?: unknown }) | undefined;
-  if (supplied && Object.values(supplied.outputs).some((value) => typeof value !== 'string')) {
-    throw new AppError('TURN_COMPLETION_INVALID', 'result.outputs values must be strings.');
-  }
-  const rawResult = supplied ? { ...supplied, unresolved: parseUnresolvedItems(supplied.unresolved ?? []) } : undefined;
+  const rawResult = supplied
+    ? {
+        ...supplied,
+        outputs: stringifyOutputs(supplied.outputs),
+        unresolved: parseUnresolvedItems(supplied.unresolved ?? []),
+      }
+    : undefined;
   const userOverride = parseUserOverride(args.userOverride, disposition, turnHandle);
   return {
     disposition,
@@ -98,7 +118,7 @@ const TURN_COMPLETE_PARAMETERS: AgentTool['parameters'] = {
   type: 'object',
   required: ['disposition'],
   properties: {
-    disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'] },
+    disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'budget_paused'] },
     dryRun: {
       type: 'boolean',
       description: 'Preview completion readiness checklist without recording a declaration or running closing review.',
@@ -145,14 +165,14 @@ const TURN_COMPLETE_PARAMETERS: AgentTool['parameters'] = {
         outputs: {
           type: 'object',
           description:
-            'Named string outputs matching the Task completion requirements. Serialize structured values as strings.',
+            'Named outputs matching the Task completion requirements. Strings stay as they are; a structured value is serialized as JSON.',
         },
         counterevidence: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 2000 } },
         unresolved: {
           type: 'array',
           maxItems: 32,
           description:
-            'One item per remaining piece of work. An item with no real blocker is work to continue now, not a reason to stop; use not_required only for work outside what the goal needs.',
+            "One item per remaining piece of work. An item with no real blocker is work to continue now, not a reason to stop; use not_required for work whose result would not change the conclusion or the user's next step.",
           items: {
             type: 'object',
             required: ['gap', 'attempted', 'blocker', 'resumeWhen'],
@@ -208,8 +228,11 @@ export function createTurnCompletionTool(
     },
     async execute(toolCallId, args, signal) {
       const disposition = args.disposition;
-      if (!['completed', 'partial', 'blocked', 'cancelled', 'budget_paused'].includes(String(disposition))) {
-        throw new AppError('TURN_COMPLETION_INVALID', 'disposition is not supported.');
+      if (!['completed', 'partial', 'blocked', 'budget_paused'].includes(String(disposition))) {
+        throw new AppError(
+          'TURN_COMPLETION_INVALID',
+          `disposition ${JSON.stringify(disposition)} is not supported; use completed, partial, blocked or budget_paused. A stop is the user's, not a declaration.`,
+        );
       }
       const refs = Array.isArray(args.evidenceRefs) ? args.evidenceRefs : [];
       const evidenceRefs = refs.filter(
@@ -254,7 +277,14 @@ export function createTurnCompletionTool(
           };
         }
         const gate = turnHandle.closingReview;
-        await validateReviewedDeclaration(gate, declaration, validate);
+        try {
+          await validateReviewedDeclaration(gate, declaration, validate);
+        } catch (error) {
+          const done = turnHandle.takeCompletionNotes();
+          if (done.length && error instanceof Error) error.message = `${done.join(' ')}\n${error.message}`;
+          throw error;
+        }
+        const hostNotes = turnHandle.takeCompletionNotes();
         const unresolved = declaration.result?.unresolved ?? [];
         const waivedChecks = declaration.userOverride?.waivedChecks;
         const overrideDetails = declaration.userOverride
@@ -278,7 +308,9 @@ export function createTurnCompletionTool(
           );
           turnHandle.completionDeclaration = decision.accepted ? declaration : null;
           return {
-            content: [{ type: 'text', text: appendRestoreFailureNotice(decision.text, declaration) }],
+            content: [
+              { type: 'text', text: withHostNotes(appendRestoreFailureNotice(decision.text, declaration), hostNotes) },
+            ],
             details: {
               disposition,
               ...summary,
@@ -295,7 +327,10 @@ export function createTurnCompletionTool(
           content: [
             {
               type: 'text',
-              text: appendRestoreFailureNotice(`Turn completion recorded: ${String(disposition)}.`, declaration),
+              text: withHostNotes(
+                appendRestoreFailureNotice(`Turn completion recorded: ${String(disposition)}.`, declaration),
+                hostNotes,
+              ),
             },
           ],
           details: { disposition, ...summary, unresolved, ...overrideDetails, ...restoreFields },
@@ -399,7 +434,7 @@ export function createRuntimeContextTool(
     name: 'runtime_context',
     label: 'Runtime Context',
     description:
-      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session also sees usage: its latest request's context by category (occupancy is a fraction of promptBudgetTokens) and this run's totals. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, rdc contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. The owning General sees captureRestoration once the host signs the entry before live work. This baseline preserves the original position. Use rdc_probe for current observations. Offline children omit rdc and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
+      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session also sees usage: its latest request's context by category (occupancy is a fraction of promptBudgetTokens) and this run's totals. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, rdc contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. The owning General sees captureRestoration once the host signs the entry before live work. This baseline preserves the original position. An Agent with rdc_probe uses it for current observations; one without delegates them. Offline children omit rdc and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
     pollable: true,
     parameters: {
       type: 'object',

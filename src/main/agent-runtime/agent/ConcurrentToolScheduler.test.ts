@@ -101,29 +101,57 @@ describe('executeConcurrentToolGroups', () => {
       },
       createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
-      isErrorResult: (result) => result.isError === true,
+      blocksLaterCalls: (_item, _index, result) => result.isError === true,
     });
     expect(started).toEqual(['a', 'b', 'c']);
     expect(results[1]).toMatchObject({ id: 'b', text: 'ok' });
     expect(results[2]).toMatchObject({ id: 'c', text: 'ok' });
   });
 
-  it('does not open a later unsafe group after an earlier failure', async () => {
+  it('holds back later state-changing calls only after a failure that may have changed state', async () => {
+    const run = async (blocks: boolean) => {
+      const started: string[] = [];
+      const results = await executeConcurrentToolGroups<Call, Result>({
+        calls: [call('a', 'subagent', false), call('b', 'investigation_write', false), call('c', 'read_file', false)],
+        isSafe: (item) => item.safe,
+        reserve: () => ({ ok: true }),
+        executeOne: async (item) => {
+          started.push(item.id);
+          return { id: item.id, text: item.id === 'a' ? 'fail' : 'ok', isError: item.id === 'a' };
+        },
+        createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+        createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
+        blocksLaterCalls: (_item, _index, result) => blocks && result.isError === true,
+        runsAfterFailure: (item) => item.name === 'read_file',
+        label: (item) => item.name,
+      });
+      return { started, results };
+    };
+    // Refused before it started: nothing changed, so the checkpoint write after it still runs.
+    expect((await run(false)).started).toEqual(['a', 'b', 'c']);
+    const blocked = await run(true);
+    expect(blocked.started).toEqual(['a', 'c']);
+    expect(blocked.results[1]?.text).toMatch(/^subagent failed after it started .*send it again/u);
+    expect(blocked.results[2]).toMatchObject({ text: 'ok' });
+  });
+
+  it('stops every later call after a turn-ending result', async () => {
     const started: string[] = [];
     const results = await executeConcurrentToolGroups<Call, Result>({
-      calls: [call('a', 'read_file', true), call('b', 'shell', false)],
-      isSafe: (item) => item.safe,
+      calls: [call('a', 'turn_complete', false), call('b', 'read_file', false)],
+      isSafe: () => false,
       reserve: () => ({ ok: true }),
       executeOne: async (item) => {
         started.push(item.id);
-        return { id: item.id, text: item.id === 'a' ? 'fail' : 'ok', isError: item.id === 'a' };
+        return { id: item.id, text: 'ok' };
       },
       createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
-      isErrorResult: (result) => result.isError === true,
+      runsAfterFailure: () => true,
+      shouldStopAfterResult: (result) => result.id === 'a',
     });
     expect(started).toEqual(['a']);
-    expect(results[1]?.text).toMatch(/prior group failed/);
+    expect(results[1]?.text).toBe('turn completed after tool');
   });
 
   it('joins in-flight calls with allSettled after abort', async () => {

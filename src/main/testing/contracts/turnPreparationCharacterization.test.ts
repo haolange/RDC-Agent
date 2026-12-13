@@ -47,6 +47,7 @@ import { appPathService } from '../../runtime/AppPathService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { resolveAgentToolAllowlistFromDefinition } from '../../agent-runtime/orchestration/RuntimeToolPolicy';
+import { CONTRACT_OBLIGATIONS } from '../investigationTestFixtures';
 import type { LlmProviderEntry } from '@shared/types/settings';
 import type { PreparedAgentTurnContext } from '../../agent-runtime/orchestration/orchestratorTypes';
 
@@ -97,7 +98,7 @@ beforeAll(async () => {
   sessionId = sessionRecordStore.createSession(projectId, 'Characterization').sessionId;
   const written = planArtifactWriter.writeLivePlan(
     sessionId,
-    `# Plan\n\n1. Read the hair pass.\n\n${renderInvestigationPlanContract({ mission: 'debugger' })}`,
+    `# Plan\n\n1. Read the hair pass.\n\n${renderInvestigationPlanContract({ ...CONTRACT_OBLIGATIONS, mission: 'debugger' })}`,
   );
   approvedPlan = { uri: written.uri, hash: written.hash };
 });

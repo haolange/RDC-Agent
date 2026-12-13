@@ -23,6 +23,11 @@ export interface PublicFetchOptions {
   timeoutMs: number;
   /** Every hop, redirects included, must stay on https. */
   httpsOnly?: boolean;
+  /**
+   * A request that carries a body or credentials (a search API call). It goes once to exactly this https URL: a
+   * redirect fails rather than carry the body or a key to another address.
+   */
+  request?: { method: 'GET' | 'POST'; headers: Readonly<Record<string, string>>; body?: string };
   signal?: AbortSignal;
 }
 
@@ -39,7 +44,10 @@ export interface PublicFetchResult {
  */
 export async function fetchPublic(rawUrl: string, options: PublicFetchOptions): Promise<PublicFetchResult> {
   options.signal?.throwIfAborted();
-  let current = await pinPublicUrl(rawUrl, { httpsOnly: options.httpsOnly });
+  const carried = options.request;
+  const httpsOnly = options.httpsOnly === true || carried !== undefined;
+  const maxRedirects = carried ? 0 : options.maxRedirects;
+  let current = await pinPublicUrl(rawUrl, { httpsOnly });
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(new Error(`Timed out after ${options.timeoutMs}ms`)),
@@ -48,24 +56,30 @@ export async function fetchPublic(rawUrl: string, options: PublicFetchOptions): 
   const abort = (): void => controller.abort(options.signal?.reason ?? new Error('Request aborted'));
   options.signal?.addEventListener('abort', abort, { once: true });
   try {
-    for (let hop = 0; hop <= options.maxRedirects; hop += 1) {
+    for (let hop = 0; hop <= maxRedirects; hop += 1) {
       let response: Response;
       try {
         response = await requestPinned(current, {
           redirect: 'manual',
           signal: controller.signal,
           maxResponseBytes: options.maxResponseBytes,
-          headers: { Accept: options.accept, 'User-Agent': options.userAgent },
+          headers: { ...carried?.headers, Accept: options.accept, 'User-Agent': options.userAgent },
+          ...(carried ? { method: carried.method, body: carried.body ?? null } : {}),
         });
       } catch (error) {
         throw new PublicRequestFailedError(current.href, error);
       }
       if (response.status < 300 || response.status >= 400) return { response, finalUrl: current.href };
+      if (carried)
+        throw new PublicRequestFailedError(
+          current.href,
+          new Error(`Redirect ${response.status} refused: a request with a body or key is not sent on`),
+        );
       const location = response.headers.get('location');
       if (!location) throw new PublicRequestFailedError(current.href, new Error('Redirect missing Location header'));
-      current = await pinPublicUrl(new URL(location, current.href).toString(), { httpsOnly: options.httpsOnly });
+      current = await pinPublicUrl(new URL(location, current.href).toString(), { httpsOnly });
     }
-    throw new PublicRequestFailedError(current.href, new Error(`Too many redirects (>${options.maxRedirects})`));
+    throw new PublicRequestFailedError(current.href, new Error(`Too many redirects (>${maxRedirects})`));
   } catch (error) {
     if (error instanceof PublicUrlDeniedError || error instanceof PublicRequestFailedError) throw error;
     throw new PublicRequestFailedError(current.href, error);

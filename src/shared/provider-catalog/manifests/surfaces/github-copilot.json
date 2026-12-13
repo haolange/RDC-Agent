@@ -94,6 +94,15 @@
       "refreshedAt": "2026-11-24",
       "surface": "github-copilot",
       "accountScope": "account-policy"
+    },
+    {
+      "id": "provider-docs:github-copilot:current-2026-12-10",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.github.com/en/copilot/reference/ai-models/supported-models ; https://raw.githubusercontent.com/github/docs/main/data/tables/copilot/model-release-status.yml ; https://raw.githubusercontent.com/github/docs/main/data/tables/copilot/model-supported-plans.yml ; https://raw.githubusercontent.com/github/docs/main/data/tables/copilot/model-deprecation-history.yml ; https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference",
+      "observedAt": "2026-12-10",
+      "refreshedAt": "2026-12-10",
+      "surface": "github-copilot",
+      "accountScope": "account-policy"
     }
   ],
   "defaultFactSourceId": "user-observation:github-copilot:2026-07-14",
@@ -285,6 +294,65 @@
       "factSourceId": "provider-docs:github-copilot:current-2026-11-24"
     },
     {
+      "modelId": "gpt-6.1-sol",
+      "label": "GPT-6.1 Sol",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
+        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
+      }
+    },
+    {
       "modelId": "gpt-6.1-terra",
       "label": "GPT-6.1 Terra",
       "aliases": [],
@@ -340,13 +408,195 @@
       "factSourceId": "provider-docs:github-copilot:current-2026-11-24"
     },
     {
-      "modelId": "claude-fable-5",
-      "label": "Claude Fable 5",
+      "modelId": "gpt-6-astra",
+      "label": "GPT-6 Astra",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
+        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
+      }
+    },
+    {
+      "modelId": "gpt-6-sol",
+      "label": "GPT-6 Sol",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "gpt-6-luna",
+      "label": "GPT-6 Luna",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
+        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
+      }
+    },
+    {
+      "modelId": "gpt-5.6-sol",
+      "label": "GPT-5.6 Sol",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 256000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted"
+        },
+        {
+          "id": "one-million",
           "label": "Max mode",
           "maxPromptTokens": 1000000,
           "activation": {
@@ -355,7 +605,7 @@
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 1000000,
+      "defaultBudgetTokens": 256000,
       "toolCalling": {
         "state": "supported"
       },
@@ -380,14 +630,14 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "fixed",
-          "fixedValue": true,
+          "state": "selectable",
+          "defaultValue": false,
           "entitlement": "granted",
-          "tierId": "default"
+          "tierId": "one-million"
         },
         "reasoning": {
           "kind": "levels",
-          "supportsOff": false,
+          "supportsOff": true,
           "levels": [
             "low",
             "medium",
@@ -405,7 +655,8 @@
               "high": "high",
               "xhigh": "xhigh",
               "max": "max"
-            }
+            },
+            "offMode": "reasoning-none"
           }
         }
       },
@@ -500,22 +751,123 @@
       }
     },
     {
-      "modelId": "gpt-5.6-sol",
-      "label": "GPT-5.6 Sol",
+      "modelId": "claude-fable-5.2",
+      "label": "Claude Fable 5.2",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "claude-fable-5.1",
+      "label": "Claude Fable 5.1",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "claude-fable-5",
+      "label": "Claude Fable 5",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
         {
           "id": "default",
-          "label": "Default",
-          "maxPromptTokens": 256000,
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "granted"
-        },
-        {
-          "id": "one-million",
           "label": "Max mode",
           "maxPromptTokens": 1000000,
           "activation": {
@@ -524,7 +876,7 @@
           "entitlement": "granted"
         }
       ],
-      "defaultBudgetTokens": 256000,
+      "defaultBudgetTokens": 1000000,
       "toolCalling": {
         "state": "supported"
       },
@@ -549,14 +901,14 @@
           "fixedValue": false
         },
         "maxContext": {
-          "state": "selectable",
-          "defaultValue": false,
+          "state": "fixed",
+          "fixedValue": true,
           "entitlement": "granted",
-          "tierId": "one-million"
+          "tierId": "default"
         },
         "reasoning": {
           "kind": "levels",
-          "supportsOff": true,
+          "supportsOff": false,
           "levels": [
             "low",
             "medium",
@@ -574,191 +926,13 @@
               "high": "high",
               "xhigh": "xhigh",
               "max": "max"
-            },
-            "offMode": "reasoning-none"
+            }
           }
         }
       },
       "factSourceId": "user-observation:github-copilot:2026-07-14",
       "fieldFactSourceIds": {
         "toolCalling": "provider-docs:github-copilot:tools-2026-08-23"
-      }
-    },
-    {
-      "modelId": "gpt-6-astra",
-      "label": "GPT-6 Astra",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 0,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.githubcopilot.com",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unknown",
-          "defaultValue": false
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
-      "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
-        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
-      }
-    },
-    {
-      "modelId": "gpt-6-luna",
-      "label": "GPT-6 Luna",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 0,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.githubcopilot.com",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unknown",
-          "defaultValue": false
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
-      "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
-        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
-      }
-    },
-    {
-      "modelId": "gpt-6.1-sol",
-      "label": "GPT-6.1 Sol",
-      "aliases": [],
-      "availability": "unknown",
-      "contextTiers": [
-        {
-          "id": "default",
-          "label": "Default",
-          "activation": {
-            "kind": "implicit"
-          },
-          "entitlement": "unknown"
-        }
-      ],
-      "defaultBudgetTokens": 0,
-      "toolCalling": {
-        "state": "supported"
-      },
-      "visionInput": {
-        "state": "supported"
-      },
-      "structuredOutput": {
-        "state": "unknown"
-      },
-      "selection": {
-        "pickerVisibility": "primary"
-      },
-      "presencePolicy": "account-entitled",
-      "route": {
-        "protocol": "OpenAICompatibleChatCompletions",
-        "baseUrl": "https://api.githubcopilot.com",
-        "source": "catalog"
-      },
-      "controls": {
-        "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
-          "state": "unknown",
-          "defaultValue": false
-        },
-        "reasoning": {
-          "kind": "unknown",
-          "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "wireProfile": {
-            "kind": "none"
-          }
-        }
-      },
-      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
-      "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
-        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
       }
     },
     {
@@ -880,6 +1054,61 @@
       }
     },
     {
+      "modelId": "claude-sonnet-5",
+      "label": "Claude Sonnet 5",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
       "modelId": "claude-haiku-5.5",
       "label": "Claude Haiku 5.5",
       "aliases": [],
@@ -937,6 +1166,230 @@
         "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
         "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
       }
+    },
+    {
+      "modelId": "claude-haiku-4.5",
+      "label": "Claude Haiku 4.5",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "gemini-4-hydrogen",
+      "label": "Gemini 4 Hydrogen",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
+        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
+      }
+    },
+    {
+      "modelId": "gemini-4-carbon",
+      "label": "Gemini 4 Carbon",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "gemini-4-neon",
+      "label": "Gemini 4 Neon",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
     },
     {
       "modelId": "gemini-3.8-flash",
@@ -998,8 +1451,8 @@
       }
     },
     {
-      "modelId": "gemini-4-hydrogen",
-      "label": "Gemini 4 Hydrogen",
+      "modelId": "grok-4.7",
+      "label": "Grok 4.7",
       "aliases": [],
       "availability": "unknown",
       "contextTiers": [
@@ -1014,10 +1467,10 @@
       ],
       "defaultBudgetTokens": 0,
       "toolCalling": {
-        "state": "supported"
+        "state": "unknown"
       },
       "visionInput": {
-        "state": "supported"
+        "state": "unknown"
       },
       "structuredOutput": {
         "state": "unknown"
@@ -1033,12 +1486,12 @@
       },
       "controls": {
         "fast": {
-          "state": "unsupported",
-          "fixedValue": false
-        },
-        "maxContext": {
           "state": "unknown",
           "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
         },
         "reasoning": {
           "kind": "unknown",
@@ -1050,11 +1503,172 @@
           }
         }
       },
-      "factSourceId": "provider-docs:github-copilot:tools-2026-12-07",
-      "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:github-copilot:tools-2026-12-07",
-        "visionInput": "provider-docs:github-copilot:tools-2026-12-07"
-      }
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "grok-4.6",
+      "label": "Grok 4.6",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "grok-4.5",
+      "label": "Grok 4.5",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
+    },
+    {
+      "modelId": "kimi-k3",
+      "label": "Kimi K3",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown"
+        }
+      ],
+      "defaultBudgetTokens": 0,
+      "toolCalling": {
+        "state": "unknown"
+      },
+      "visionInput": {
+        "state": "unknown"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.githubcopilot.com",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:github-copilot:current-2026-12-10"
     }
   ],
   "protocolOverrides": [
@@ -1275,7 +1889,6 @@
     "kimi-k2.7-code",
     "claude-opus-4.8",
     "claude-opus-4.8-fast",
-    "claude-sonnet-4.6",
-    "claude-sonnet-5"
+    "claude-sonnet-4.6"
   ]
 }

@@ -1,28 +1,49 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { parseCopilotBillingContribution, parseCopilotBillingTiers, parseCopilotModelCatalog } from './CopilotBilling';
+import {
+  parseCopilotBillingContribution,
+  parseCopilotBillingTiers,
+  parseCopilotModelCatalog,
+  type CopilotCatalogMember,
+} from './CopilotBilling';
 
 const fixture = JSON.parse(
   fs.readFileSync(path.join(__dirname, '../fixtures', 'copilot-models.json'), 'utf8'),
 ) as unknown;
 
+const members = (...modelIds: string[]): CopilotCatalogMember[] =>
+  modelIds.map((modelId) => ({ modelId, aliases: [], label: modelId }));
+
+const fixtureMembers: CopilotCatalogMember[] = [
+  { modelId: 'gpt-6.2-sol', aliases: [], label: 'GPT-6.2 Sol' },
+  { modelId: 'gpt-6-luna', aliases: [], label: 'GPT-6 Luna' },
+  { modelId: 'claude-opus-5.5', aliases: [], label: 'Claude Opus 5.5' },
+  { modelId: 'claude-sonnet-5', aliases: [], label: 'Claude Sonnet 5' },
+];
+
 describe('Copilot account catalog parser', () => {
-  it('projects only account-advertised visibility, routes, controls, and capabilities', () => {
-    const catalog = parseCopilotModelCatalog(fixture);
-    expect(catalog.models.map((model) => model.id)).toEqual([
-      'gpt-5.5',
-      'gpt-5-mini',
-      'claude-opus-4.8',
-      'claude-opus-4.8-fast',
-      'claude-opus-4.6',
+  it('overlays account facts only onto manifest models, under their manifest ids and labels', () => {
+    const catalog = parseCopilotModelCatalog(fixture, fixtureMembers);
+    expect(catalog.models.map((model) => [model.id, model.label])).toEqual([
+      ['gpt-6.2-sol', 'GPT-6.2 Sol'],
+      ['gpt-6-luna', 'GPT-6 Luna'],
+      ['claude-opus-5.5', 'Claude Opus 5.5'],
+      ['claude-sonnet-5', 'Claude Sonnet 5'],
     ]);
-    expect(catalog.models.find((model) => model.id === 'claude-opus-4.6')).toMatchObject({
+    expect(catalog.contributions.map((model) => model.modelId)).toEqual([
+      'gpt-6.2-sol',
+      'gpt-6-luna',
+      'claude-opus-5.5',
+      'claude-sonnet-5',
+    ]);
+    for (const contribution of catalog.contributions) expect(contribution).not.toHaveProperty('label');
+    expect(catalog.models.find((model) => model.id === 'claude-sonnet-5')).toMatchObject({
       availability: 'unavailable',
       availabilityReason: expect.stringContaining('current Copilot account'),
     });
 
-    const gpt = catalog.contributions.find((model) => model.modelId === 'gpt-5.5');
+    const gpt = catalog.contributions.find((model) => model.modelId === 'gpt-6.2-sol');
     expect(gpt).toMatchObject({
       availability: 'available',
       routeOptions: [
@@ -50,16 +71,11 @@ describe('Copilot account catalog parser', () => {
     });
     expect(gpt).not.toHaveProperty('executionBindings');
     expect(gpt).not.toHaveProperty('contextTiers');
-
-    const fastTarget = catalog.contributions.find((model) => model.modelId === 'claude-opus-4.8-fast');
-    expect(fastTarget).toMatchObject({ availability: 'available' });
-    expect(fastTarget).not.toHaveProperty('selection');
-    expect(fastTarget).not.toHaveProperty('executionBindings');
   });
 
   it('parses account-specific default and long-context billing rows', () => {
-    const catalog = parseCopilotModelCatalog(fixture);
-    expect(parseCopilotBillingTiers(catalog.billingByModel['gpt-5.5'])).toEqual([
+    const catalog = parseCopilotModelCatalog(fixture, fixtureMembers);
+    expect(parseCopilotBillingTiers(catalog.billingByModel['gpt-6.2-sol'])).toEqual([
       {
         id: 'default',
         label: 'Default',
@@ -79,7 +95,7 @@ describe('Copilot account catalog parser', () => {
         entitlement: 'unknown',
       },
     ]);
-    expect(parseCopilotBillingTiers(catalog.billingByModel['gpt-5-mini'])).toEqual([
+    expect(parseCopilotBillingTiers(catalog.billingByModel['gpt-6-luna'])).toEqual([
       {
         id: 'default',
         label: 'Default',
@@ -90,7 +106,7 @@ describe('Copilot account catalog parser', () => {
         entitlement: 'unknown',
       },
     ]);
-    expect(parseCopilotBillingContribution('gpt-5.5', catalog.billingByModel['gpt-5.5'])).toMatchObject({
+    expect(parseCopilotBillingContribution('gpt-6.2-sol', catalog.billingByModel['gpt-6.2-sol'])).toMatchObject({
       controls: {
         maxContext: { state: 'selectable', tierId: 'long_context', entitlement: 'unknown' },
       },
@@ -103,37 +119,40 @@ describe('Copilot account catalog parser', () => {
         },
       ],
     });
-    expect(parseCopilotBillingContribution('gpt-5-mini', catalog.billingByModel['gpt-5-mini'])).toMatchObject({
+    expect(parseCopilotBillingContribution('gpt-6-luna', catalog.billingByModel['gpt-6-luna'])).toMatchObject({
       controls: { maxContext: { state: 'unsupported', fixedValue: false } },
     });
   });
 
-  it('parses a Gemini 3.5 billing threshold without declaring structural controls', () => {
-    const catalog = parseCopilotModelCatalog({
-      data: [
-        {
-          id: 'gemini-3.5-flash',
-          name: 'Gemini 3.5 Flash',
-          model_picker_enabled: true,
-          supported_endpoints: ['/chat/completions'],
-          capabilities: {
-            type: 'chat',
-            limits: {
-              max_prompt_tokens: 200_000,
-              max_output_tokens: 64_000,
-              max_context_window_tokens: 264_000,
+  it('parses a Gemini Flash billing threshold without declaring structural controls', () => {
+    const catalog = parseCopilotModelCatalog(
+      {
+        data: [
+          {
+            id: 'gemini-3.8-flash',
+            name: 'Gemini 3.8 Flash',
+            model_picker_enabled: true,
+            supported_endpoints: ['/chat/completions'],
+            capabilities: {
+              type: 'chat',
+              limits: {
+                max_prompt_tokens: 200_000,
+                max_output_tokens: 64_000,
+                max_context_window_tokens: 264_000,
+              },
+            },
+            billing: {
+              token_prices: {
+                default: { context_max: 200_000, entitlement: 'granted' },
+              },
             },
           },
-          billing: {
-            token_prices: {
-              default: { context_max: 200_000, entitlement: 'granted' },
-            },
-          },
-        },
-      ],
-    });
+        ],
+      },
+      members('gemini-3.8-flash'),
+    );
 
-    expect(parseCopilotBillingTiers(catalog.billingByModel['gemini-3.5-flash'])).toEqual([
+    expect(parseCopilotBillingTiers(catalog.billingByModel['gemini-3.8-flash'])).toEqual([
       {
         id: 'default',
         label: 'Default',
@@ -158,14 +177,19 @@ describe('Copilot account catalog parser', () => {
   });
 
   it('does not infer fixed 1M or Fast from Copilot model names', () => {
-    const catalog = parseCopilotModelCatalog({
-      data: ['claude-sonnet-5', 'claude-opus-4.8-fast', 'unverified-model'].map((id) => ({
-        id,
-        model_picker_enabled: true,
-        supported_endpoints: ['/chat/completions'],
-        capabilities: { type: 'chat', supports: {} },
-      })),
-    });
+    const modelIds = ['claude-sonnet-5', 'claude-opus-4.8-fast', 'unverified-model'];
+    const catalog = parseCopilotModelCatalog(
+      {
+        data: modelIds.map((id) => ({
+          id,
+          model_picker_enabled: true,
+          supported_endpoints: ['/chat/completions'],
+          capabilities: { type: 'chat', supports: {} },
+        })),
+      },
+      members(...modelIds),
+    );
+    expect(catalog.contributions).toHaveLength(modelIds.length);
     for (const contribution of catalog.contributions) {
       expect(contribution).not.toHaveProperty('controls');
       expect(contribution).not.toHaveProperty('executionBindings');
@@ -174,16 +198,19 @@ describe('Copilot account catalog parser', () => {
   });
 
   it('selects the only account-advertised route instead of retaining an unsupported provider default', () => {
-    const catalog = parseCopilotModelCatalog({
-      data: [
-        {
-          id: 'responses-only-model',
-          model_picker_enabled: true,
-          supported_endpoints: ['/responses'],
-          capabilities: { type: 'chat', supports: {}, limits: { max_context_window_tokens: 128_000 } },
-        },
-      ],
-    });
+    const catalog = parseCopilotModelCatalog(
+      {
+        data: [
+          {
+            id: 'responses-only-model',
+            model_picker_enabled: true,
+            supported_endpoints: ['/responses'],
+            capabilities: { type: 'chat', supports: {}, limits: { max_context_window_tokens: 128_000 } },
+          },
+        ],
+      },
+      members('responses-only-model'),
+    );
 
     expect(catalog.contributions).toEqual([
       expect.objectContaining({
@@ -194,29 +221,32 @@ describe('Copilot account catalog parser', () => {
     ]);
   });
 
-  it('admits Opus 5 only from an exact account row with an advertised agent endpoint', () => {
-    const catalog = parseCopilotModelCatalog({
-      data: [
-        {
-          id: 'claude-opus-5',
-          name: 'Claude Opus 5',
-          model_picker_enabled: true,
-          supported_endpoints: ['/v1/messages'],
-          capabilities: { type: 'chat' },
-        },
-        {
-          id: 'claude-opus-5-without-route',
-          name: 'Claude Opus 5 without route',
-          model_picker_enabled: true,
-          capabilities: { type: 'chat' },
-        },
-      ],
-    });
+  it('admits a manifest model only from an account row with an advertised agent endpoint', () => {
+    const catalog = parseCopilotModelCatalog(
+      {
+        data: [
+          {
+            id: 'claude-opus-5.5',
+            name: 'Claude Opus 5.5',
+            model_picker_enabled: true,
+            supported_endpoints: ['/v1/messages'],
+            capabilities: { type: 'chat' },
+          },
+          {
+            id: 'claude-sonnet-5.5',
+            name: 'Claude Sonnet 5.5',
+            model_picker_enabled: true,
+            capabilities: { type: 'chat' },
+          },
+        ],
+      },
+      members('claude-opus-5.5', 'claude-sonnet-5.5'),
+    );
 
-    expect(catalog.models.map((model) => model.id)).toEqual(['claude-opus-5']);
+    expect(catalog.models.map((model) => model.id)).toEqual(['claude-opus-5.5']);
     expect(catalog.contributions).toEqual([
       expect.objectContaining({
-        modelId: 'claude-opus-5',
+        modelId: 'claude-opus-5.5',
         preferredRouteOptionId: 'AnthropicMessages',
         routeOptions: [expect.objectContaining({ id: 'AnthropicMessages' })],
       }),
@@ -224,19 +254,22 @@ describe('Copilot account catalog parser', () => {
   });
 
   it('parses supported_reasoning_efforts for /v1/messages Copilot models into Anthropic controls', () => {
-    const catalog = parseCopilotModelCatalog({
-      data: [
-        {
-          id: 'claude-sonnet-5.5',
-          name: 'Claude Sonnet 5.5',
-          model_picker_enabled: true,
-          supported_endpoints: ['/v1/messages', '/chat/completions'],
-          supported_reasoning_efforts: ['low', 'medium', 'high', 'max'],
-          default_reasoning_effort: 'high',
-          capabilities: { type: 'chat', supports: { tool_calls: true, vision: true } },
-        },
-      ],
-    });
+    const catalog = parseCopilotModelCatalog(
+      {
+        data: [
+          {
+            id: 'claude-sonnet-5.5',
+            name: 'Claude Sonnet 5.5',
+            model_picker_enabled: true,
+            supported_endpoints: ['/v1/messages', '/chat/completions'],
+            supported_reasoning_efforts: ['low', 'medium', 'high', 'max'],
+            default_reasoning_effort: 'high',
+            capabilities: { type: 'chat', supports: { tool_calls: true, vision: true } },
+          },
+        ],
+      },
+      members('claude-sonnet-5.5'),
+    );
 
     expect(catalog.contributions).toEqual([
       expect.objectContaining({
@@ -260,38 +293,41 @@ describe('Copilot account catalog parser', () => {
   });
 
   it('keeps live Copilot effort levels selectable when the default is missing or is not a supported level', () => {
-    const catalog = parseCopilotModelCatalog({
-      data: [
-        {
-          id: 'gpt-6-luna',
-          name: 'GPT-6 Luna',
-          model_picker_enabled: true,
-          supported_endpoints: ['/responses', 'ws:/responses'],
-          capabilities: {
-            type: 'chat',
-            supports: {
-              reasoning_effort: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
-              tool_calls: true,
-              vision: true,
-              structured_outputs: true,
+    const catalog = parseCopilotModelCatalog(
+      {
+        data: [
+          {
+            id: 'gpt-6-luna',
+            name: 'GPT-6 Luna',
+            model_picker_enabled: true,
+            supported_endpoints: ['/responses', 'ws:/responses'],
+            capabilities: {
+              type: 'chat',
+              supports: {
+                reasoning_effort: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+                tool_calls: true,
+                vision: true,
+                structured_outputs: true,
+              },
+              limits: { max_context_window_tokens: 400_000, max_prompt_tokens: 272_000, max_output_tokens: 128_000 },
             },
-            limits: { max_context_window_tokens: 400_000, max_prompt_tokens: 272_000, max_output_tokens: 128_000 },
           },
-        },
-        {
-          id: 'gemini-4-hydrogen',
-          name: 'Gemini 4 Hydrogen',
-          model_picker_enabled: true,
-          supported_endpoints: ['/chat/completions'],
-          default_reasoning_effort: 'max',
-          capabilities: {
-            type: 'chat',
-            supports: { reasoning_effort: ['low', 'medium', 'high', 'xhigh'], tool_calls: true },
-            limits: { max_context_window_tokens: 1_048_576, max_prompt_tokens: 983_040, max_output_tokens: 65_536 },
+          {
+            id: 'gemini-4-hydrogen',
+            name: 'Gemini 4 Hydrogen',
+            model_picker_enabled: true,
+            supported_endpoints: ['/chat/completions'],
+            default_reasoning_effort: 'max',
+            capabilities: {
+              type: 'chat',
+              supports: { reasoning_effort: ['low', 'medium', 'high', 'xhigh'], tool_calls: true },
+              limits: { max_context_window_tokens: 1_048_576, max_prompt_tokens: 983_040, max_output_tokens: 65_536 },
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      members('gpt-6-luna', 'gemini-4-hydrogen'),
+    );
 
     const luna = catalog.contributions.find((m) => m.modelId === 'gpt-6-luna');
     expect(luna?.controls?.reasoning).toMatchObject({

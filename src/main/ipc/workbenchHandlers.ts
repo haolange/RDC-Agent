@@ -25,6 +25,7 @@ import { registerProjectSessionHandlers } from './projectSessionHandlers';
 import { registerRuntimePermissionHandlers } from './runtimePermissionHandlers';
 import { registerRuntimeTerminalHandlers } from './runtimeTerminalHandlers';
 import { registerSettingsLlmHandlers } from './settingsLlmHandlers';
+import { registerWebSearchSettingsHandlers } from './webSearchSettingsHandlers';
 import { registerShellHandlers } from './shellHandlers';
 import { registerWebHandlers } from './webHandlers';
 import { registerToolEvidenceHandlers } from './toolEvidenceHandlers';
@@ -247,6 +248,7 @@ export function registerIPCHandlers(): void {
   registerCommandHandlers();
   registerToolEvidenceHandlers(context);
   registerSettingsLlmHandlers(context);
+  registerWebSearchSettingsHandlers();
   registerTraceHandlers(context);
   registerRdcRuntimeHandlers();
   assertRendererIpcParity();

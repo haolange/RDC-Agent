@@ -1,5 +1,5 @@
 import { handoffPromptVariants } from '@shared/utils/handoffLabels';
-import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
+import { parseInvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import { resolveVisibleConversationMessages } from '../../sessions/store/ConversationBranchResolver';
 import {
   conversationHistoryStore,
@@ -105,7 +105,7 @@ export function resolveApprovedHandoff(
     sourceAgentId: offer.sourceAgentId,
     projectRoot,
     handoff: { agent: offer.targetAgentId, label: offer.label },
-    tasks: parsePlanTaskRequirements(source.markdown),
+    investigation: parseInvestigationPlanContract(source.markdown) !== null,
   });
   const same = (left: readonly string[], right: readonly string[]) =>
     JSON.stringify([...left].sort()) === JSON.stringify([...right].sort());

@@ -5,12 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseInvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import * as investigationPlanning from '../../rdc/prepareInvestigationPlan';
 
-import { parsePlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { agentPlanReviewRequestService } from '../interactions/AgentPlanReviewRequestService';
 import { planReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
-import { TaskRegistry, registerDelegatedTaskScope } from '../tasks';
+import { TaskRegistry } from '../tasks';
 import {
   grantDelegatedArtifactAccess,
   resolveDelegatedArtifactRead,
@@ -31,8 +30,9 @@ import { parseRdcNativeResult } from '../../rdc/RdcNativeProtocol';
 import { directoryLinkType } from '../../platform/paths';
 import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
+import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
-import { ToolExecutorFactory } from './ToolExecutorFactory';
+import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
 import { createPolicyBudgetState, type TurnHandle } from './TurnCoordinator';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
@@ -119,7 +119,10 @@ vi.mock('../../runtime/AppPathService', () => ({
   },
 }));
 vi.mock('../../sessions/store/sessionStores', () => ({
-  sessionRecordStore: { getSessionAttachmentsDir: () => 'D:/sessions/session-a/attachments' },
+  sessionRecordStore: {
+    getSessionAttachmentsDir: () => 'D:/sessions/session-a/attachments',
+    getSessionArtifactsDir: (sessionId: string) => `D:/sessions/${sessionId}/session-artifacts`,
+  },
 }));
 vi.mock('../permissions/AgentPermissionPolicy', () => ({
   agentPermissionPolicyService: {
@@ -206,7 +209,7 @@ describe('ToolExecutorFactory', () => {
       id: 'probe',
       type: 'toolCall',
       name: 'rdc_probe',
-      arguments: { action: 'probe', args: { action: 'event_list' } },
+      arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
     });
     expect(result.isError).toBe(true);
     expect(recover).toHaveBeenCalledOnce();
@@ -619,7 +622,7 @@ describe('ToolExecutorFactory', () => {
           type: 'toolCall',
           id: 'context-query',
           name: 'rdc_probe',
-          arguments: { action: 'probe', args: { action: 'context_status' } },
+          arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
         });
         const evidence = (result.details as { evidenceArtifact?: { ref: string; hash: string } })?.evidenceArtifact;
         expect(execute).toHaveBeenCalledOnce();
@@ -697,7 +700,7 @@ describe('ToolExecutorFactory', () => {
         type: 'toolCall',
         id: 'failure',
         name: 'rdc_probe',
-        arguments: { action: 'probe', args: { action: 'context_status' } },
+        arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
       });
       expect(failed.isError).toBe(true);
       expect(pin).not.toHaveBeenCalled();
@@ -1297,6 +1300,19 @@ describe('ToolExecutorFactory', () => {
     );
   });
 
+  it('lets a turn read its own session artifacts without approval, and leaves a delegated child to its grant', () => {
+    expect(sessionReadRootsFor('session-a')).toEqual([
+      'D:/sessions/session-a/attachments',
+      'D:/sessions/session-a/session-artifacts',
+    ]);
+    const release = grantDelegatedArtifactAccess('child-a', 'session-a', [], []);
+    try {
+      expect(sessionReadRootsFor('child-a')).toEqual(['D:/sessions/session-a/attachments']);
+    } finally {
+      release();
+    }
+  });
+
   it('skips resource lock acquisition and hook trigger when no loaded hook matches', async () => {
     hookHasMatch.mockReturnValueOnce(false);
     hookTrigger.mockClear();
@@ -1527,7 +1543,10 @@ describe('ToolExecutorFactory', () => {
     expect(result.isError).toBe(true);
   });
 
-  it('createToolExecutor fails closed for inactive deferred tools', async () => {
+  it('activates an allowed deferred tool on its first direct call and runs it', async () => {
+    const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'ran' }] }));
+    const activate = vi.fn(() => ({ changed: true, injected: [] }));
+    const activateDeferredTools = vi.fn();
     const toolMap = new Map([
       [
         'mcp__x__y',
@@ -1536,7 +1555,7 @@ describe('ToolExecutorFactory', () => {
           description: 'mcp',
           parameters: { type: 'object', properties: {} },
           spec: EXCLUSIVE_SPEC,
-          execute: vi.fn(async () => ({ content: [] })),
+          execute,
         },
       ],
     ]);
@@ -1544,12 +1563,15 @@ describe('ToolExecutorFactory', () => {
       slots: {
         getSlot: () => ({
           activatedDeferredTools: new Set<string>(),
+          agent: { activateDeferredTools },
         }),
       } as unknown as AgentSlotRegistry,
-      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      deferredActivation: { activate } as unknown as DeferredToolActivationTracker,
       activeTurns: {
         getActiveTurn: () =>
           ({
+            generation: 1,
+            isLive: () => true,
             deferredActivation: { slotKey: 'slot-1', allDefinitions: [] },
           }) as never,
       },
@@ -1563,8 +1585,10 @@ describe('ToolExecutorFactory', () => {
       name: 'mcp__x__y',
       arguments: {},
     });
-    expect(result.isError).toBe(true);
-    expect(JSON.stringify(result)).toMatch(/TOOL_NOT_ACTIVATED/);
+    expect(result.isError).not.toBe(true);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(activate).toHaveBeenCalledWith(expect.objectContaining({ toolNames: ['mcp__x__y'] }));
+    expect(activateDeferredTools).toHaveBeenCalledOnce();
   });
 
   it('executes a task tool preactivated by the frozen runtime plan', async () => {
@@ -1806,7 +1830,7 @@ describe('ToolExecutorFactory', () => {
       type: 'toolCall',
       id: 'tc-probe',
       name: 'rdc_probe',
-      arguments: { action: 'probe', args: { action: 'event_list' } },
+      arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
     });
     expect(execute).not.toHaveBeenCalled();
     expect(result.isError).toBe(true);
@@ -2375,102 +2399,10 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
     }
   });
 
-  it('requires an explicit binding decision for unfinished Tasks created by this planning turn', async () => {
-    const listExecutions = vi.spyOn(TaskRegistry.prototype, 'listExecutions').mockResolvedValue([]);
-    const task = {
-      id: 'required-task',
-      revision: 1,
-      subject: 'Required work',
-      description: 'Complete the goal',
-      status: 'pending',
-      creationTurnRef: 'turn:turn:generation:7',
-      blockedBy: [],
-      completionRequirements: [{ key: 'result', kind: 'text' }],
-      executionRequirements: { mode: 'direct', requiredSkillIds: [], independentOfTaskIds: [] },
-    };
-    const listTasks = vi
-      .spyOn(TaskRegistry.prototype, 'listTasks')
-      .mockResolvedValue([
-        task,
-        { ...task, id: 'other-turn-task', creationTurnRef: 'turn:other:generation:7' },
-        { ...task, id: 'done-task', status: 'completed' },
-      ] as never);
-    const getTask = vi.spyOn(TaskRegistry.prototype, 'getTask').mockResolvedValue(task as never);
-    const write = vi
-      .spyOn(planArtifactWriter, 'writeLivePlan')
-      .mockReturnValue({ uri: 'session://plans/plan.md', hash: 'a'.repeat(64) } as never);
-    const begin = vi
-      .spyOn(planReviewStateStore, 'beginRevision')
-      .mockReturnValue({ planId: 'plan', revision: 1 } as never);
-    const review = vi.mocked(agentPlanReviewRequestService.request);
-    review.mockClear();
-    try {
-      const turn = { turnId: 'turn', generation: 7, approvedPlan: null } as TurnHandle;
-      const context = {
-        sessionId: 'sess',
-        turnId: 'turn',
-        eventContext: { sessionId: 'sess', turnId: 'turn' },
-        effectivePlan: {
-          routeCapability: TEST_ROUTE_CAPABILITY,
-          profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
-        },
-      } as never;
-      const factory = createFactory(turn);
-      const call = {
-        id: 'plan-call',
-        type: 'toolCall' as const,
-        name: 'plan_artifact',
-        arguments: { title: 'Plan', summary: ['Work'], content: 'The task is described in prose.' },
-      };
-      const omitted = await factory.executePlanArtifactTool({
-        toolCall: call,
-        agentId: 'analyzer',
-        runtimeContext: context,
-      });
-      expect(omitted.isError).toBe(true);
-      expect(JSON.stringify(omitted.content)).toContain('PLAN_TASK_BINDINGS_UNDECLARED');
-      expect(JSON.stringify(omitted.content)).toContain('required-task');
-      expect(JSON.stringify(omitted.content)).not.toContain('other-turn-task');
-      expect(write).not.toHaveBeenCalled();
-      expect(review).not.toHaveBeenCalled();
-
-      const bound = await factory.executePlanArtifactTool({
-        toolCall: { ...call, arguments: { ...call.arguments, requiredTaskIds: ['required-task'] } },
-        agentId: 'analyzer',
-        runtimeContext: context,
-      });
-      expect(bound.isError, JSON.stringify(bound.content)).toBe(false);
-      expect(parsePlanTaskRequirements(write.mock.calls.at(-1)![1])).toEqual([
-        expect.objectContaining({ taskId: 'required-task', revision: 1 }),
-      ]);
-      const explicitNone = await factory.executePlanArtifactTool({
-        toolCall: { ...call, arguments: { ...call.arguments, requiredTaskIds: [] } },
-        agentId: 'analyzer',
-        runtimeContext: context,
-      });
-      expect(explicitNone.isError, JSON.stringify(explicitNone.content)).toBe(false);
-      expect(parsePlanTaskRequirements(write.mock.calls.at(-1)![1])).toEqual([]);
-
-      listTasks.mockResolvedValue([
-        { ...task, id: 'other-turn-task', creationTurnRef: 'turn:other:generation:7' },
-      ] as never);
-      expect(
-        (await factory.executePlanArtifactTool({ toolCall: call, agentId: 'analyzer', runtimeContext: context }))
-          .isError,
-      ).toBe(false);
-    } finally {
-      listExecutions.mockRestore();
-      listTasks.mockRestore();
-      getTask.mockRestore();
-      write.mockRestore();
-      begin.mockRestore();
-      review.mockClear();
-    }
-  });
-
   it('submits a live Debugger plan with its verified capture and no experimental quota', async () => {
     const captureScope = { deviceId: 'device', inputIds: ['frame'], comparisonGoal: 'Locate the first change.' };
     const investigation = {
+      ...CONTRACT_OBLIGATIONS,
       mission: 'debugger' as const,
       verificationTarget: 'observed_evidence' as const,
       captureScope: {
@@ -2511,6 +2443,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             content: 'Compare candidate explanations.',
             captureScope,
             verificationTarget: 'observed_evidence',
+            requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
           },
         },
         agentId: 'debugger',
@@ -2522,6 +2455,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           captureScope,
           mission: 'debugger',
           verificationTarget: 'observed_evidence',
+          requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
         }),
       );
       expect(parseInvestigationPlanContract(write.mock.calls[0][1])).toEqual(investigation);
@@ -2553,7 +2487,13 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           id: 'plan-call',
           type: 'toolCall',
           name: 'plan_artifact',
-          arguments: { title: 'Plan', summary: ['Investigate'], content: 'Explain the frame.', ...extra },
+          arguments: {
+            title: 'Plan',
+            summary: ['Investigate'],
+            content: 'Explain the frame.',
+            requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            ...extra,
+          },
         },
         agentId: 'analyzer',
         runtimeContext: {
@@ -2577,6 +2517,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
         const result = await submit([...required], extra);
         expect(result.isError, JSON.stringify(result.content)).toBe(false);
         expect(parseInvestigationPlanContract(write.mock.calls.at(-1)![1])).toEqual({
+          ...CONTRACT_OBLIGATIONS,
           mission: 'analyzer',
           deliverables: ['visual_report'],
         });
@@ -2585,6 +2526,9 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
         });
       }
       expect((await submit([], { deliverables: ['slides'] })).isError).toBe(true);
+      const unowed = await submit([], { requiredOutputs: undefined });
+      expect(unowed.isError).toBe(true);
+      expect(JSON.stringify(unowed.content)).toContain('PLAN_INVESTIGATION_INVALID: requiredOutputs');
     } finally {
       write.mockRestore();
       begin.mockRestore();
@@ -2632,16 +2576,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
     }
   });
 
-  it('generates reviewed obligations from canonical Tasks rather than caller metadata', async () => {
-    const getTask = vi.spyOn(TaskRegistry.prototype, 'getTask').mockResolvedValue({
-      id: 'task-real',
-      revision: 2,
-      subject: 'Actual analysis',
-      description: 'Read current material',
-      blockedBy: [],
-      completionRequirements: [{ key: 'analysis', kind: 'text' }],
-      executionRequirements: { mode: 'subagent', requiredSkillIds: ['analysis-method'], independentOfTaskIds: [] },
-    } as never);
+  it('offers the declared handoff captions and their translations on the plan gate', async () => {
     const write = vi
       .spyOn(planArtifactWriter, 'writeLivePlan')
       .mockReturnValue({ uri: 'session://plans/plan.md', hash: 'a'.repeat(64) } as never);
@@ -2649,93 +2584,31 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
       .spyOn(planReviewStateStore, 'beginRevision')
       .mockReturnValue({ planId: 'plan', revision: 1 } as never);
     try {
-      const factory = createFactory();
-      const context = {
-        sessionId: 'sess',
-        turnId: 'turn',
-        eventContext: { sessionId: 'sess', turnId: 'turn' },
-        effectivePlan: {
-          routeCapability: TEST_ROUTE_CAPABILITY,
-          profileHandoffs: [
-            { agent: 'general', label: 'Execute', labelTranslations: { 'zh-CN': '执行' }, surface: 'plan-gate' },
-          ],
-        },
-      } as never;
-      const value = await factory.executePlanArtifactTool({
+      const value = await createFactory().executePlanArtifactTool({
         toolCall: {
           id: 'plan-call',
           type: 'toolCall',
           name: 'plan_artifact',
-          arguments: {
-            title: 'Plan',
-            summary: ['Work'],
-            content: '## Work\nAnalyze.',
-            requiredTaskIds: ['task-real'],
-            metadata: { executionRequirements: { mode: 'direct' } },
-          },
+          arguments: { title: 'Plan', summary: ['Work'], content: '## Work\nAnalyze.' },
         },
         agentId: 'debugger',
-        runtimeContext: context,
+        runtimeContext: {
+          sessionId: 'sess',
+          turnId: 'turn',
+          eventContext: { sessionId: 'sess', turnId: 'turn' },
+          effectivePlan: {
+            routeCapability: TEST_ROUTE_CAPABILITY,
+            profileHandoffs: [
+              { agent: 'general', label: 'Execute', labelTranslations: { 'zh-CN': '执行' }, surface: 'plan-gate' },
+            ],
+          },
+        } as never,
       });
       expect(value.isError, JSON.stringify(value.content)).toBe(false);
-      expect(getTask).toHaveBeenCalledWith('task-real');
       expect(vi.mocked(agentPlanReviewRequestService.request).mock.calls.at(-1)?.[0].planReview.handoffOptions).toEqual(
         [{ agent: 'general', label: 'Execute', labelTranslations: { 'zh-CN': '执行' } }],
       );
-      const snapshots = parsePlanTaskRequirements(write.mock.calls[0][1]);
-      expect(snapshots[0]).toMatchObject({
-        taskId: 'task-real',
-        revision: 2,
-        subject: 'Actual analysis',
-        executionRequirements: { mode: 'subagent' },
-      });
-      write.mockClear();
-      const duplicate = await factory.executePlanArtifactTool({
-        toolCall: {
-          id: 'duplicate',
-          type: 'toolCall',
-          name: 'plan_artifact',
-          arguments: { title: 'Plan', summary: ['Work'], content: 'Work', requiredTaskIds: ['task-real', 'task-real'] },
-        },
-        agentId: 'debugger',
-        runtimeContext: context,
-      });
-      expect(duplicate.isError).toBe(true);
-      expect(write).not.toHaveBeenCalled();
-      getTask.mockResolvedValue(null);
-      write.mockClear();
-      const missing = await factory.executePlanArtifactTool({
-        toolCall: {
-          id: 'missing',
-          type: 'toolCall',
-          name: 'plan_artifact',
-          arguments: { title: 'Plan', summary: ['Work'], content: 'Work', requiredTaskIds: ['missing'] },
-        },
-        agentId: 'debugger',
-        runtimeContext: context,
-      });
-      expect(missing.isError).toBe(true);
-      expect(write).not.toHaveBeenCalled();
-      const release = registerDelegatedTaskScope('sess', { ownerSessionId: 'owner', rootTaskId: 'root' });
-      try {
-        const denied = await factory.executePlanArtifactTool({
-          toolCall: {
-            id: 'scope',
-            type: 'toolCall',
-            name: 'plan_artifact',
-            arguments: { title: 'Plan', summary: ['Work'], content: 'Work', requiredTaskIds: ['task-real'] },
-          },
-          agentId: 'general',
-          runtimeContext: context,
-        });
-        expect(denied.isError).toBe(true);
-        expect(JSON.stringify(denied.content)).toContain('TASK_SCOPE_DENIED');
-        expect(write).not.toHaveBeenCalled();
-      } finally {
-        release();
-      }
     } finally {
-      getTask.mockRestore();
       write.mockRestore();
       begin.mockRestore();
       vi.mocked(agentPlanReviewRequestService.request).mockClear();

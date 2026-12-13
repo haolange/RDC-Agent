@@ -26,7 +26,7 @@ export interface PromptPlanInput {
   /** Prefer EffectiveAgentProfile so provenance.scope is marked correctly. */
   profile: EffectiveAgentProfile | (AgentManifestDefinition & { provenance?: EffectiveAgentProfile['provenance'] });
   /** Resolved profile snapshot, not a promise about a future turn's policy or remaining budget. */
-  profileCatalog?: readonly Pick<AgentManifestDefinition, 'id' | 'enabled' | 'maxTurns'>[];
+  profileCatalog?: readonly Pick<AgentManifestDefinition, 'id' | 'enabled' | 'maxTurns' | 'investigationWrites'>[];
   scopedInstructions: ScopedInstructionResolution;
   preloadedSkills: SkillLoadResult[];
   skillCatalog: SkillMetadata[];
@@ -230,24 +230,7 @@ export class PromptPlanBuilder {
       content: runtimeFactsContent,
     });
 
-    const catalog = new Map(
-      (input.profileCatalog ?? []).filter((profile) => profile.enabled).map((profile) => [profile.id, profile]),
-    );
-    catalog.set(input.profile.id, input.profile);
-    const profileLimits = [
-      '# Profile Loop Ceilings',
-      'These are known enabled profile ceilings at this snapshot, not a future execution reservation. A future turn must resolve its own tighter policy and Task/Capsule limits.',
-      ...[...catalog.values()]
-        .sort((a, b) => a.id.localeCompare(b.id))
-        .map((profile) =>
-          JSON.stringify({
-            agentId: profile.id,
-            ordinaryProviderLoopCeiling: resolveAgentMaxTurns(undefined, profile.maxTurns) ?? null,
-            source: profile.maxTurns == null ? 'not-configured' : 'profile',
-          }),
-        ),
-      'Unlisted profiles are unknown. These facts grant no delegation, tools, permissions or extra provider requests.',
-    ].join('\n');
+    const profileLimits = buildProfileLimitsContent(input.profile, input.profileCatalog ?? []);
     push({
       id: 'runtime:profile-limits',
       kind: 'runtime-fact',
@@ -316,6 +299,30 @@ export class PromptPlanBuilder {
     };
     return input.requestPlan ? applyRequestPlanFacts(plan, input.requestPlan) : plan;
   }
+}
+
+/** Every enabled profile's loop ceiling and delegated record kinds, so a plan assigns work a profile can perform. */
+function buildProfileLimitsContent(
+  profile: PromptPlanInput['profile'],
+  profileCatalog: NonNullable<PromptPlanInput['profileCatalog']>,
+): string {
+  const catalog = new Map(profileCatalog.filter((entry) => entry.enabled).map((entry) => [entry.id, entry]));
+  catalog.set(profile.id, profile);
+  return [
+    '# Profile Loop Ceilings',
+    'These are known enabled profile ceilings at this snapshot, not a future execution reservation. A future turn must resolve its own tighter policy and Task/Capsule limits. delegatedInvestigationWrites lists the investigation record kinds a profile may write when delegated; assign each record to a profile that lists its kind.',
+    ...[...catalog.values()]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((entry) =>
+        JSON.stringify({
+          agentId: entry.id,
+          ordinaryProviderLoopCeiling: resolveAgentMaxTurns(undefined, entry.maxTurns) ?? null,
+          source: entry.maxTurns == null ? 'not-configured' : 'profile',
+          delegatedInvestigationWrites: entry.investigationWrites ?? [],
+        }),
+      ),
+    'Unlisted profiles are unknown. These facts grant no delegation, tools, permissions or extra provider requests.',
+  ].join('\n');
 }
 
 function resolvePromptShellLabel(): string {

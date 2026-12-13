@@ -2,21 +2,28 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
 import { formatInvestigationContentHash } from '../../investigation/investigationHash';
-import { renderPlanTaskRequirements } from '../../sessions/run/planTaskRequirements';
+import {
+  renderInvestigationPlanContract,
+  type InvestigationPlanContract,
+} from '../../sessions/run/investigationPlanContract';
 import {
   baselineWorld,
   createInvestigationHarness,
   evidenceOf,
+  hypothesisClaim,
+  sampleChallenge,
   sampleCheckpoint,
   SESSION_ID,
   writeDraft,
 } from '../../testing/investigationTestFixtures';
 import {
   buildClosingReviewMaterials,
+  closingProgressKey,
   closingWorkKey,
   readClosingAgreement,
   readClosingWorkIndex,
   stopStandardSection,
+  writesOnlyReports,
   type ClosingReviewSources,
   type ClosingReviewSubject,
 } from './ClosingReviewMaterials';
@@ -30,28 +37,21 @@ const STOP_STANDARD = stopStandardSection(
 );
 const PLAN_URI = 'session://plans/plan-1-abc.md';
 const PLAN_HASH = 'a'.repeat(64);
+const CONTRACT: InvestigationPlanContract = {
+  mission: 'debugger',
+  verificationTarget: 'observed_evidence',
+  requiredOutputs: [
+    { key: 'provenance', kind: 'text', description: 'Which overlay the marked region was cropped from.' },
+  ],
+  independentReview: { profileId: 'verifier' },
+};
 const PLAN = [
   '# Provenance of the marked region',
   '',
   '## 什么时候停，交付什么',
   'If the source cannot be verified and every authorized route is used, a partial result is allowed.',
   '',
-  renderPlanTaskRequirements([
-    {
-      taskId: 'provenance',
-      revision: 1,
-      subject: 'Verify the crop provenance',
-      description: 'Independent review of the crop and its source.',
-      blockedBy: [],
-      completionRequirements: [{ key: 'provenance', kind: 'text' }],
-      executionRequirements: {
-        mode: 'subagent',
-        profileId: 'verifier',
-        requiredSkillIds: [],
-        independentOfTaskIds: [],
-      },
-    },
-  ]),
+  renderInvestigationPlanContract(CONTRACT),
 ].join('\n');
 
 function writeImage(resolver: ReturnType<typeof createInvestigationHarness>['resolver'], name: string, body: string) {
@@ -124,10 +124,11 @@ function scenario(withOriginal: boolean) {
     turnStartedAt: 0,
     approved: {
       offer: { plan: { uri: PLAN_URI, hash: PLAN_HASH }, approvedAt: '2026-09-01T00:00:00.000Z' } as never,
-      investigation: { mission: 'debugger', verificationTarget: 'observed_evidence' },
+      investigation: CONTRACT,
     },
     userMessages: () => ['Which overlay was the marked region cropped from? Only read the attached archive.'],
     stopStandard: STOP_STANDARD,
+    reportProfiles: new Set(['reporter']),
     effectivePlan: {
       accessCeiling: 'read-only',
       toolAllowlist: ['artifact_read', 'subagent'],
@@ -203,7 +204,7 @@ describe('closing review materials', () => {
   it('carries the built-in method’s stop standard in the agreement, and refuses a method without one', async () => {
     const state = scenario(true);
     const { agreement } = await materialsFor(state);
-    expect(STOP_STANDARD.startsWith('## 够了')).toBe(true);
+    expect(STOP_STANDARD.startsWith('## 交付标准')).toBe(true);
     expect(STOP_STANDARD).not.toContain('\n## ');
     expect(agreement.content).toContain(JSON.stringify(STOP_STANDARD).slice(1, -1));
     expect(() => stopStandardSection('# Method\n## 调查主线\n1. Anchor.')).toThrow(
@@ -215,10 +216,11 @@ describe('closing review materials', () => {
     const state = scenario(true);
     const { agreement, materials } = await materialsFor(state);
     expect(agreement.content).toContain('Only read the attached archive.');
-    expect(agreement.content).toContain('## Task execution requirements');
+    expect(agreement.content).toContain('Which overlay the marked region was cropped from.');
     for (const ref of [state.crop, state.original!, state.receipt!]) expect(materials.refs).toContain(key(ref));
     const parsed = JSON.parse(materials.content);
-    expect(parsed.approvedTasks[0].executions[0]).toMatchObject({
+    expect(parsed.requiredOutputs).toEqual([{ key: 'provenance', filledBy: [] }]);
+    expect(parsed.records.tasks[0].executions[0]).toMatchObject({
       profileId: 'verifier',
       result: { reviewedArtifacts: [{ uri: state.crop.uri }] },
     });
@@ -230,6 +232,63 @@ describe('closing review materials', () => {
     const state = scenario(false);
     const { materials } = await materialsFor(state);
     expect([...materials.refs].filter((ref) => ref.includes('/archive/'))).toEqual([key(state.crop)]);
+  });
+
+  it('sends only the open Challenges against what the declaration cites, with what each would change', async () => {
+    const state = scenario(false);
+    const cited = writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-cited'));
+    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-aside'));
+    writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-cited', targetId: 'claim-cited' }));
+    writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-aside', targetId: 'claim-aside' }));
+    const agreement = readClosingAgreement(state.subject, state.sources);
+    const index = await readClosingWorkIndex(state.subject, 0, state.sources);
+    const materials = buildClosingReviewMaterials({
+      subject: state.subject,
+      agreement,
+      index,
+      declaration: {
+        ...partial('Cited claim delivered.'),
+        evidenceRefs: [{ uri: cited.contentUri, hash: cited.contentHash }],
+      },
+      previousVerdicts: [],
+      budgetTokens: 64_000,
+      sources: state.sources,
+    });
+    const parsed = JSON.parse(materials.content);
+    const sent = parsed.records.openChallenges as Array<{ challengeId: string; impact: unknown }>;
+    expect(sent.map((item) => item.challengeId)).toEqual(['ch-cited']);
+    expect(sent[0]!.impact).toMatchObject({ overturns: expect.any(String), nextStep: expect.any(String) });
+    expect(parsed.counts.otherOpenChallenges).toBe(1);
+  });
+
+  it('sends every open Challenge when the declaration cites no investigation record', async () => {
+    const state = scenario(false);
+    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-relation'));
+    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-saving'));
+    writeDraft(
+      state.service,
+      'challenge',
+      sampleChallenge({ challengeId: 'ch-relation', mission: 'analyzer', targetId: 'claim-relation' }),
+    );
+    writeDraft(
+      state.service,
+      'challenge',
+      sampleChallenge({ challengeId: 'ch-saving', mission: 'optimizer', targetId: 'claim-saving' }),
+    );
+    const materials = buildClosingReviewMaterials({
+      subject: state.subject,
+      agreement: readClosingAgreement(state.subject, state.sources),
+      index: await readClosingWorkIndex(state.subject, 0, state.sources),
+      declaration: partial('Delivered without citing a record.'),
+      previousVerdicts: [],
+      budgetTokens: 64_000,
+      sources: state.sources,
+    });
+    const parsed = JSON.parse(materials.content);
+    const sent = parsed.records.openChallenges as Array<{ challengeId: string; impact: Record<string, string> }>;
+    expect(sent.map((item) => item.challengeId).sort()).toEqual(['ch-relation', 'ch-saving']);
+    expect(sent.map((item) => Object.keys(item.impact)).sort()).toEqual([['nextStep'], ['overturns']]);
+    expect(parsed.counts.otherOpenChallenges).toBe(0);
   });
 
   it('keeps the work key across rewording and report rewrites but changes it with new facts', async () => {
@@ -314,6 +373,75 @@ describe('closing review materials', () => {
     expect(closingWorkKey(await readClosingWorkIndex(state.subject, 1, state.sources), 'partial')).not.toBe(
       afterPermission,
     );
+  });
+
+  it('keeps the work key when a report-only delegate writes the report, and changes it for any other delegate', async () => {
+    const state = scenario(true);
+    const delegation = (toolCallId: string, profile: string, timestamp: number): ToolResultMessage => ({
+      role: 'toolResult',
+      toolCallId,
+      toolName: 'subagent',
+      content: [{ type: 'text', text: `{"status":"complete","profile":"${profile}"}` }],
+      isError: false,
+      details: { subagentId: toolCallId, profile, status: 'complete' },
+      timestamp,
+    });
+    const accepted = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
+    state.messages.push(delegation('call-report', 'reporter', 1));
+    writeDraft(state.service, 'report', {
+      title: 'Final',
+      mission: 'debugger',
+      summary: 'x',
+      claimIds: [],
+      evidenceIds: [],
+      experimentIds: [],
+    });
+    const index = await readClosingWorkIndex(state.subject, 0, state.sources);
+    expect(closingWorkKey(index, 'partial')).toBe(accepted);
+    const citing = (hash: string) => ({
+      disposition: 'partial' as const,
+      evidenceRefs: [{ uri: 'session://report', hash }],
+    });
+    expect(closingWorkKey(index, citing('a'.repeat(64)))).toBe(closingWorkKey(index, citing('b'.repeat(64))));
+    state.messages.push(delegation('call-verify', 'verifier', 2));
+    expect(closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial')).not.toBe(accepted);
+    expect(writesOnlyReports({ accessCeiling: 'read-only', investigationWrites: ['report', 'visual_report'] })).toBe(
+      true,
+    );
+    expect(writesOnlyReports({ accessCeiling: 'read-only', investigationWrites: ['knowledge_proposal'] })).toBe(false);
+    expect(writesOnlyReports({ accessCeiling: 'full', investigationWrites: ['report'] })).toBe(false);
+  });
+
+  it('counts records, receipts, Task results and user messages as progress, and not reads, probes or reports', async () => {
+    const state = scenario(true);
+    const progress = async () => closingProgressKey(await readClosingWorkIndex(state.subject, 0, state.sources));
+    const start = await progress();
+    state.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call-probe',
+      toolName: 'rdc_probe',
+      content: [{ type: 'text', text: 'pixel: 0.4' }],
+      isError: false,
+      timestamp: 1,
+    });
+    writeDraft(state.service, 'report', {
+      title: 'Draft',
+      mission: 'debugger',
+      summary: 'x',
+      claimIds: [],
+      evidenceIds: [],
+      experimentIds: [],
+    });
+    expect(await progress()).toBe(start);
+    writeDraft(state.service, 'world_state', baselineWorld('ws-progress'));
+    const afterRecord = await progress();
+    expect(afterRecord).not.toBe(start);
+    state.executions[0] = { ...state.executions[0]!, status: 'completed' };
+    const afterSettle = await progress();
+    expect(afterSettle).not.toBe(afterRecord);
+    const userMessages = state.subject.userMessages();
+    state.subject.userMessages = () => [...userMessages, 'Also check the shadow pass.'];
+    expect(await progress()).not.toBe(afterSettle);
   });
 
   it('names what the budget left out and fails rather than pass when the mandatory part cannot fit', async () => {

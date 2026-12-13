@@ -1,4 +1,5 @@
 import { AppError } from '@shared/errors/appError';
+import { resolveEnabledAgentDefinition } from '../../settings/agent-manifests/effectiveAgentSnapshot';
 import { planEffectiveModelRequest } from '../../settings/provider-catalog/EffectiveModelResolver';
 import { resolveCompactionPercentForProject } from '../context/compactionPercent';
 import { settingsService } from '../../settings/settings-core/SettingsService';
@@ -12,9 +13,9 @@ import type { SessionModelOverride } from '@shared/types/session';
  */
 export type ExecutableRouteCheck = (request: {
   agentId: AgentRole;
-  modelOverride: SessionModelOverride;
+  modelOverride: SessionModelOverride | null;
   projectRootPath: string | null;
-}) => Promise<unknown>;
+}) => Promise<SessionModelOverride>;
 
 let executableRouteCheck: ExecutableRouteCheck | null = null;
 
@@ -26,18 +27,20 @@ export function bindExecutableRouteCheck(check: ExecutableRouteCheck): void {
 /** The Agent can run on the model and the controls plan into a request for it, as the next turn will check. */
 export async function assertSessionModelAndControls(
   agentId: AgentRole,
-  model: SessionModelOverride,
+  model: SessionModelOverride | null,
   controls: ConversationTurnControls,
   projectRoot: string | null,
 ): Promise<void> {
   if (!executableRouteCheck)
     throw new Error('The executable-route check is not bound; src/main/index.ts binds it at startup.');
-  await executableRouteCheck({ agentId, modelOverride: model, projectRootPath: projectRoot });
+  const route = await executableRouteCheck({ agentId, modelOverride: model, projectRootPath: projectRoot });
   const planning = planEffectiveModelRequest({
-    providerId: model.providerId,
-    modelId: model.modelId,
+    providerId: route.providerId,
+    modelId: route.modelId,
     providers: settingsService.providerConnections,
-    controls,
+    controls: model
+      ? controls
+      : { reasoningLevel: resolveEnabledAgentDefinition(agentId, projectRoot)?.reasoningLevel },
     compactionThresholdPercent: resolveCompactionPercentForProject(projectRoot),
   });
   if (!planning.ok) {

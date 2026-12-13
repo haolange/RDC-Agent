@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clampReasoningSelection } from '@shared/types/modelCapability';
+import { composerNoSessionScopeKey, useComposerModelDraftStore } from '../../stores/composerModelDraftStore';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { buildInitialTurnControls, sanitizeTurnControls } from '../../lib/turnControlsUtils';
 import {
@@ -39,20 +40,24 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
   }, []);
   const settings = useAppSettingsStore((state) => state.settings);
   const agentReasoning = settings.agents.definitions.find((definition) => definition.id === agentId)?.reasoningLevel;
-  const { effective } = useComposerEffectiveModel(agentId, currentSession);
+  const { effective, hasChoice, projectId } = useComposerEffectiveModel(agentId, currentSession);
+  const clearedScope = useComposerModelDraftStore((state) => state.clearedScope);
+  const lastClear = useRef(clearedScope);
+  const lastChoice = useRef(hasChoice);
   const route = routeFingerprint(settings.llm.providers, effective?.providerId, effective?.modelId);
   const settingsHydrated = useAppSettingsStore((state) => state.hydrated);
   const sessionId = currentSession?.sessionId ?? null;
   const { saveState, saveControls } = useTurnControlsSave(sessionId);
   const sessionControls = currentSession?.turnControls ?? null;
-  const capability = resolvedCapability(capabilityState);
+  const resolved = resolvedCapability(capabilityState);
+  const capability =
+    resolved?.providerId === effective?.providerId && resolved?.modelId === effective?.modelId ? resolved : null;
   const lastSessionIdRef = useRef<string | null>(null);
   const lastCapabilityKeyRef = useRef<string | null>(null);
   const lastSessionControlsKeyRef = useRef<string>('none');
   const lastRouteIdentityRef = useRef<string | null>(null);
   const pendingSessionRestoreRef = useRef(false);
   const lastAgentRef = useRef<string | null>(null);
-  const lastAgentReasoningRef = useRef(agentReasoning);
   const explicitReasoningRef = useRef(false);
   const retryCapability = useEffectiveModelCapability(agentId, route, settingsHydrated, setCapabilityState);
 
@@ -73,23 +78,36 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
   useEffect(() => {
     const sessionChanged = lastSessionIdRef.current !== sessionId;
     const agentChanged = lastAgentRef.current !== agentId;
-    const agentReasoningChanged = lastAgentReasoningRef.current !== agentReasoning;
     const sessionControlsChanged =
       lastSessionControlsKeyRef.current !== sessionControlsKey &&
       !(sessionId && isSessionTurnControlsSaving(sessionId));
     const previousCapabilityKey = lastCapabilityKeyRef.current;
     const currentTurnControls = turnControlsRef.current;
 
-    if (sessionChanged) {
+    const draftReset =
+      !sessionId && lastClear.current !== clearedScope && clearedScope?.key === composerNoSessionScopeKey(projectId);
+    lastClear.current = clearedScope;
+    const followReset =
+      !hasChoice && (lastChoice.current || draftReset || agentChanged || (sessionControlsChanged && !sessionControls));
+    lastChoice.current = hasChoice;
+    if (sessionChanged || followReset) {
       clearRememberedControls();
       explicitReasoningRef.current = false;
     }
     if (!capability || !capabilityKey) {
       if (!sessionChanged && previousCapabilityKey) rememberControls(previousCapabilityKey, currentTurnControls);
       lastCapabilityKeyRef.current = null;
-      if (sessionChanged || sessionControlsChanged) {
+      if (
+        sessionChanged ||
+        sessionControlsChanged ||
+        followReset ||
+        (!hasChoice && !sessionControls && !explicitReasoningRef.current && agentReasoning)
+      ) {
         pendingSessionRestoreRef.current = true;
-        setTurnControls(sessionControls ?? buildInitialTurnControls(null));
+        const initial = buildInitialTurnControls(null);
+        setTurnControls(
+          sessionControls ?? (!hasChoice && agentReasoning ? { ...initial, reasoningLevel: agentReasoning } : initial),
+        );
       }
       lastSessionIdRef.current = sessionId;
       lastSessionControlsKeyRef.current = sessionControlsKey;
@@ -103,7 +121,7 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
     let nextControls = resolveTurnControlsForCapabilityChange({
       previousCapabilityKey,
       nextCapabilityKey: capabilityKey,
-      sessionChanged,
+      sessionChanged: sessionChanged || followReset,
       sessionControlsChanged: sessionControlsChanged || pendingSessionRestoreRef.current,
       capability,
       sessionControls,
@@ -111,12 +129,7 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
       rememberedControls,
       sameModelRoute: lastRouteIdentityRef.current === routeIdentity,
     });
-    if (
-      !sessionControls &&
-      !explicitReasoningRef.current &&
-      (agentChanged || agentReasoningChanged || sessionChanged || pendingSessionRestoreRef.current) &&
-      agentReasoning
-    ) {
+    if (!sessionControls && !explicitReasoningRef.current && !hasChoice && agentReasoning) {
       nextControls = { ...nextControls, reasoningLevel: agentReasoning };
     }
     const originallyRequested =
@@ -131,10 +144,12 @@ export function useTurnControls(agentId: string, currentSession: SessionRecord |
     lastCapabilityKeyRef.current = capabilityKey;
     lastRouteIdentityRef.current = routeIdentity;
     lastAgentRef.current = agentId;
-    lastAgentReasoningRef.current = agentReasoning;
     lastSessionControlsKeyRef.current = sessionControlsKey;
   }, [
     sessionId,
+    hasChoice,
+    projectId,
+    clearedScope,
     agentId,
     agentReasoning,
     preserveUnavailableAgentReasoning,

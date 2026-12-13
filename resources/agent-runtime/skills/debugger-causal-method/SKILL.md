@@ -18,7 +18,7 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 
 ## Hypothesis Matrix
 
-形状：一个 ClaimSet（`kind: claim_set`），成员是相互竞争的 `hypothesis` Claim。
+形状：一个 ClaimSet（`kind: claim_set`），成员是相互竞争的 `hypothesis` Claim。ClaimSet 由 General 汇总写出；被委派的 analyst 写成员 Claim。
 
 1. 读计划的 Knowledge 检索；未做或条件过窄就拆成对象、症状和机制来查。把线索转成可检验的特征，列出已匹配、不符及未知的适用条件。
 2. 解释用 `claimKind: hypothesis`、`epistemic: inferred`、`experimentId: null`、非空 `scope`，连接 `supports`／`contradicts`。保留有依据且可区分的解释，其他已排除时一个就够。
@@ -30,6 +30,6 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 
 1. 围绕 `hypothesisClaimId` 在 `changedVariables` 记录实际改变的变量、目标与对照。同时改变多个变量是分组定位：结果记为观察，不写因果 Claim、不委派 Verifier，继续缩到单个变量。正常输出也受影响时，交代副作用。
 2. 在同一回放对齐基线、干预、变体、撤销和恢复五份签名回执。按所问结果比较原始图像或读数。已有证据指向并行改动、重装配或采样差异时，选能分辨它的现场记录或对照。
-3. 撤销并按原条件复测后，用 `supersedes` 写入回执，将该实验结算为 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
-4. 比较预测与结果。只改变这一个变量时症状随之改变、撤销后复原，且对照支持这一解释，才写因果 Claim 并送独立核验，写法是“这项干预使本回放的目标发生了什么变化”。`rootCause` 写到已验证的触发、位置、机制和范围，未知项标明。
-5. 因果结论达到 $renderdoc-execution 的「够了」后，若某项机制证据会改变给用户的修复方向：有可读的具体输入就列成 Task，没有就写进报告的未知项。项目源码、设备内部行为等更深层判断各用自身的证据。
+3. 撤销并按原条件复测后，执行者按 $artifact-provenance 把实验写成 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
+4. 比较预测与结果。只改变这一个变量时症状随之改变、撤销后复原，且对照支持这一解释，才由 General 写因果 Claim 并送独立核验，写法是“这项干预使本回放的目标发生了什么变化”。`rootCause` 写到已验证的触发、位置、机制和范围，未知项标明。
+5. 单变量实验成立后，同一轮请 Verifier 独立核验因果主张，并请预载对应方法的 analyst 解释机制（编排见 $renderdoc-execution）。机制检查能否定或改写因果结论时列成 Task；不能的写进下一步，取舍见 $renderdoc-execution「交付标准」。项目源码、设备内部行为等更深层判断各用自身的证据。

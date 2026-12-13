@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import {
   BUILTIN_AGENT_TOOL_IDS,
   BUILTIN_AGENT_TOOL_TIERS,
   CANONICAL_TOOL_TOKEN_EXPANSIONS,
+  expandCanonicalToolToken,
 } from '@shared/constants/agentToolTokens';
 import { AGENT_WORKBENCH_TOOL_CATALOG } from '@shared/constants/agentWorkbenchCatalog';
 import { type ClaimRecord } from '@shared/types/renderdocInvestigation';
@@ -16,6 +17,8 @@ import {
   MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS,
 } from '@shared/constants/canonicalSkills';
 import { INVESTIGATION_KIND_REGISTRY, INVESTIGATION_NAMESPACE } from '../investigation/investigationKindRegistry';
+import { parseAgentMarkdownStrict } from '../settings/agent-manifests/agentManifestParse';
+import { stopStandardSection } from '../agent-runtime/orchestration/ClosingReviewMaterials';
 import { epistemicRank, isCausalOrCounterfactualClaim } from '../investigation/investigationInvariants';
 import { InvestigationError } from '../investigation/investigationErrors';
 import { createInvestigationTools } from '../investigation/InvestigationTools';
@@ -63,7 +66,7 @@ describe('investigation system contract', () => {
   it('routes Knowledge retrieval, current-material analysis and independent review by responsibility', () => {
     const method = readRepo('resources/agent-runtime/skills/renderdoc-execution/SKILL.md');
     expect(method).toContain('知识检索用 researcher');
-    expect(method).toContain('researcher 按 $knowledge-distillation 提炼');
+    expect(method).toContain('新发现有 Claim 或 Experiment 支撑时 researcher 按 $knowledge-distillation 提炼');
     expect(method).toContain('ask「创建知识候选」带上记录链接与 $knowledge-candidate');
     expect(method).toContain('独立审查用 verifier');
     expect(method).toContain('这三项生命周期动作之外，General 不直接查询或操作回放');
@@ -74,14 +77,120 @@ describe('investigation system contract', () => {
     expect(readRepo('resources/agent-runtime/agents/verifier.agent.md')).toContain('  - skeptic-review');
   });
 
+  it('lists every delegable internal Agent in the roster with exactly the methods only it preloads', () => {
+    const agentsDir = 'resources/agent-runtime/agents';
+    const internal = new Map<string, string[]>();
+    for (const file of readdirSync(path.join(repoRoot, agentsDir))) {
+      const id = file.replace(/\.agent\.md$/, '');
+      const parsed = parseAgentMarkdownStrict(readRepo(`${agentsDir}/${file}`), file, id, 't', true);
+      if (!parsed.ok) throw new Error(`${file}: ${parsed.reason}`);
+      const definition = parsed.definition;
+      if (!definition.userInvocable && !definition.disableModelInvocation) internal.set(id, definition.skills ?? []);
+    }
+    // A method two internal Agents preload (record-writing discipline) cannot route a step, so the roster omits it.
+    const carriers = new Map<string, number>();
+    for (const skills of internal.values())
+      for (const skill of skills) carriers.set(skill, (carriers.get(skill) ?? 0) + 1);
+    const roster = new Map<string, string[]>();
+    for (const line of readRepo('resources/agent-runtime/skills/investigation-roles/SKILL.md').split('\n')) {
+      const cells = line.split('|').map((cell) => cell.trim());
+      if (cells.length > 3 && cells[2]?.includes('$')) {
+        roster.set(
+          cells[1] ?? '',
+          [...(cells[2] ?? '').matchAll(/\$([a-z0-9-]+)/g)].map((match) => match[1] ?? ''),
+        );
+      }
+    }
+    expect([...roster.keys()].sort()).toEqual([...internal.keys()].sort());
+    for (const [id, skills] of internal) {
+      expect(roster.get(id), id).toEqual(skills.filter((skill) => carriers.get(skill) === 1));
+    }
+  });
+
+  it('names in each preloaded method and Agent body only tools and record kinds its readers have', () => {
+    const agentsDir = 'resources/agent-runtime/agents';
+    const profiles = new Map<
+      string,
+      { names: string[]; tools: Set<string>; writes: Set<string> | null; skills: string[]; body: string }
+    >();
+    for (const file of readdirSync(path.join(repoRoot, agentsDir))) {
+      const id = file.replace(/\.agent\.md$/, '');
+      const text = readRepo(`${agentsDir}/${file}`);
+      const parsed = parseAgentMarkdownStrict(text, file, id, 't', true);
+      if (!parsed.ok) throw new Error(`${file}: ${parsed.reason}`);
+      const definition = parsed.definition;
+      profiles.set(id, {
+        names: [id, definition.name].map((name) => name.toLowerCase()),
+        tools: new Set((definition.tools ?? []).flatMap(expandCanonicalToolToken)),
+        writes: definition.investigationWrites ? new Set(definition.investigationWrites) : null,
+        skills: definition.skills ?? [],
+        body: text.replace(/^---[\s\S]*?\n---\n/, ''),
+      });
+    }
+    const tools = new Set<string>([...BUILTIN_AGENT_TOOL_IDS, ...[...profiles.values()].flatMap((p) => [...p.tools])]);
+    const kinds = new Set<string>(INVESTIGATION_KIND_REGISTRY.map((entry) => entry.kind));
+    // A line may hand a step to another Agent by naming it; that Agent must have what the step needs.
+    const namedHolder = (line: string, has: (profile: NonNullable<ReturnType<typeof profiles.get>>) => boolean) =>
+      [...profiles.values()].some(
+        (profile) => profile.names.some((name) => line.toLowerCase().includes(name)) && has(profile),
+      );
+    const violations: string[] = [];
+    const check = (source: string, readerId: string, text: string) => {
+      const reader = profiles.get(readerId)!;
+      for (const line of text.split('\n')) {
+        for (const [, token] of line.matchAll(/`([a-z_]+)`/g)) {
+          if (!token) continue;
+          if (tools.has(token) && !reader.tools.has(token) && !namedHolder(line, (p) => p.tools.has(token)))
+            violations.push(`${source} (read by ${readerId}) names tool ${token}`);
+          const writes = /写|write/i.test(line);
+          if (
+            writes &&
+            kinds.has(token) &&
+            reader.writes &&
+            !reader.writes.has(token) &&
+            !namedHolder(line, (p) => p.writes === null || p.writes.has(token))
+          )
+            violations.push(`${source} (read by ${readerId}) writes ${token}`);
+        }
+      }
+    };
+    for (const [id, profile] of profiles) {
+      check(`${id}.agent.md`, id, profile.body);
+      for (const skill of profile.skills)
+        check(`${skill}/SKILL.md`, id, readRepo(`resources/agent-runtime/skills/${skill}/SKILL.md`));
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('stops a conclusion once no remaining check can overturn it, and leaves the conclusion to General', () => {
+    const execution = readRepo('resources/agent-runtime/skills/renderdoc-execution/SKILL.md');
+    const stop = stopStandardSection(execution);
+    expect(stop).toContain('它的结果能不能否定或改写已写出的结论');
+    expect(stop).toContain('尚未检验的其他解释');
+    expect(stop).toContain('用户对原因的说法');
+    expect(stop).toContain('声明 partial');
+    expect(execution).toContain('结论的 Claim 由 General 自己写');
+    expect(execution).not.toMatch(/没有可读的输入，才/);
+    const roles = readRepo('resources/agent-runtime/skills/investigation-roles/SKILL.md');
+    expect(roles).toMatch(/^\| general \|/m);
+    expect(roles).toContain('还没有解释被支持、证据又区分不开时');
+    const planning = readRepo('resources/agent-runtime/skills/investigation-planning/SKILL.md');
+    expect(planning).toContain('用户对原因的说法是一条待检解释');
+    expect(planning).toContain('计划不要求逐条查完');
+    const review = readRepo('resources/agent-runtime/skills/skeptic-review/SKILL.md');
+    expect(review).toContain('不写 Challenge');
+    expect(review).toContain('replayState.activeReplacements');
+  });
+
   it('keeps execution quotas with the Harness and plan phase figures as adjustable estimates', () => {
     const method = readRepo('resources/agent-runtime/skills/investigation-planning/SKILL.md');
     expect(method).toContain('已打开 capture 时，提交计划前合并委派 executor 做首批只读观察');
+    expect(method).toContain('知识和网页检索委派 researcher，与首批 executor 只读观察同一条消息并行发出');
     expect(method).toContain('额度权威在 Harness');
-    expect(method).toMatch(/task_get\.budgetSnapshot/);
     expect(method).toContain('用户明确规定的限制');
     expect(method).toContain('不自编阶段配额');
-    expect(method).toContain('plan_artifact.taskRevisions');
+    expect(method).toContain('requiredOutputs');
+    expect(method).not.toMatch(/requiredTaskIds|taskRevisions|estimatedToolCalls/);
     expect(method).toContain('放宽用户限制须有用户的新指示');
     expect(method).not.toMatch(/阶段账表|分配阶段预算|阶段写成硬限/);
     const orchestrator = readRepo('resources/agent-runtime/skills/execution-orchestrator/SKILL.md');
@@ -589,6 +698,29 @@ describe('investigation system contract', () => {
         }),
       ),
     ).toThrow(/resolutionClaimId|INVESTIGATION_SCHEMA_INVALID/);
+    // An open gap that names nothing it would change is a note, and a gap left as it is says why.
+    const { impact: _impact, ...withoutImpact } = sampleChallenge({
+      challengeId: 'ch-note',
+      targetId: (hyp.record as ClaimRecord).claimId,
+    });
+    expect(() => writeDraft(service, 'challenge', withoutImpact)).toThrow(/impact/);
+    expect(() => writeDraft(service, 'challenge', { ...withoutImpact, impact: {} })).toThrow(/impact/);
+    // Either consequence alone qualifies: an Analyzer gap overturns a relation, an Optimizer gap redirects the user.
+    for (const mission of ['analyzer', 'optimizer'] as const) {
+      const challenge = sampleChallenge({
+        challengeId: `ch-${mission}`,
+        mission,
+        targetId: (hyp.record as ClaimRecord).claimId,
+      });
+      expect(Object.keys(challenge.impact ?? {})).toHaveLength(1);
+      expect(() => writeDraft(service, 'challenge', challenge)).not.toThrow();
+    }
+    const { resolutionNote: _note, ...withoutNote } = sampleChallenge({
+      challengeId: 'ch-left',
+      targetId: (hyp.record as ClaimRecord).claimId,
+      status: 'wont_fix',
+    });
+    expect(() => writeDraft(service, 'challenge', withoutNote)).toThrow(/resolutionNote/);
     const source = readRepo('resources/agent-runtime/skills/skeptic-review/SKILL.md');
     expect(source).toMatch(/ChallengeRecord/);
     expect(source).toMatch(/requiredFollowUp/);
@@ -1174,9 +1306,9 @@ describe('investigation system contract', () => {
 
   it('investigation.contract.mission.completion', () => {
     expect.hasAssertions();
-    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(25);
+    expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(26);
     expect(GENERAL_SKILL_IDS).toHaveLength(10);
-    expect(CANONICAL_SKILL_IDS).toHaveLength(35);
+    expect(CANONICAL_SKILL_IDS).toHaveLength(36);
     const runner = readRepo('src/main/agent-runtime/orchestration/AgentTurnRunner.ts');
     const conversation = readRepo('src/main/conversation/ConversationTurnRunner.ts');
     expect(runner).toMatch(/validateCompletion/);

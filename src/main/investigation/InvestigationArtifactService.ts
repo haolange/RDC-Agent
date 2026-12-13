@@ -15,8 +15,10 @@ import {
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
 import { SessionArtifactResolver, sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import { missingImageReceipts } from '../sessions/artifacts/ToolReceiptImages';
 import { formatInvestigationContentHash } from './investigationHash';
 import { readCompleteInvestigationArtifact } from './investigationArtifactRead';
+import { VerifiedIndexSnapshots } from './verifiedIndexSnapshots';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
 import { assertVisualValidationReceipted } from './experimentVisualValidation';
 import { assertVisualReportWrite } from './surface/visualReportWriteCheck';
@@ -57,12 +59,14 @@ import { InvestigationReadRepair } from './investigationReadRepair';
 import { InvestigationRecordChecks } from './investigationRecordChecks';
 import { readableRecord } from './reportResolution';
 import {
+  artifactIdFromContentUri,
   collectRecordKeys,
   collectSupersedeChain,
   contentUriFor,
   directoryHasJson,
   emptyIndex,
   graphEntries,
+  headVersion,
   INDEX_URI,
   manifestUriFor,
   recordKeyOf,
@@ -94,6 +98,9 @@ export type {
   InvestigationWriteResult,
 } from './investigationArtifactWrite';
 
+/** The kinds whose records carry their own id, which an Agent may cite in place of an artifactId. */
+const RECORD_ID_KINDS = ['world_state', 'evidence', 'claim', 'experiment', 'challenge', 'checkpoint'] as const;
+
 export class InvestigationArtifactService {
   private readonly receiptStore: RdcExecutionReceipts;
   private readonly resolver: SessionArtifactResolver;
@@ -103,6 +110,7 @@ export class InvestigationArtifactService {
   private readonly lockMaxAttempts?: number;
   private readonly lockedSessions = new Set<string>();
   private readonly verifiedIndexes = new Map<string, InvestigationIndexDocument>();
+  private readonly indexSnapshots = new VerifiedIndexSnapshots();
   private readonly readRepair: InvestigationReadRepair;
 
   constructor(deps: InvestigationArtifactServiceDeps = {}) {
@@ -136,6 +144,26 @@ export class InvestigationArtifactService {
     return this.withSessionLock(sessionId, () => this.writeRecordLocked(sessionId, input));
   }
 
+  /**
+   * Evidence that cites a tool image without the tool result that produced it also cites that result, which the
+   * owner's receipts name; an image no receipt lists is left for the record checks to refuse.
+   */
+  private withImageReceipts(sessionId: string, evidence: EvidenceRecord): EvidenceRecord {
+    const receipts = missingImageReceipts(
+      this.resolver,
+      sessionId,
+      evidence.artifactRefs.map((ref) => ref.uri),
+    );
+    if (!receipts.length) return evidence;
+    return {
+      ...evidence,
+      artifactRefs: [
+        ...evidence.artifactRefs,
+        ...receipts.map((receipt) => ({ uri: receipt.uri, expectedHash: receipt.hash })),
+      ],
+    };
+  }
+
   private writeRecordLocked(sessionId: string, input: InvestigationWriteInput): InvestigationWriteResult {
     rejectOpaqueWriteInput(input);
     const kindEntry = requireInvestigationKind(input.kind);
@@ -148,6 +176,7 @@ export class InvestigationArtifactService {
         error instanceof Error ? error.message : String(error),
       );
     }
+    if (kindEntry.kind === 'evidence') parsed = this.withImageReceipts(sessionId, parsed as EvidenceRecord);
     const lookup = this.createRawLookup(sessionId);
     const mission = requireCanonicalWriteMission(kindEntry.kind, input.mission, parsed);
     this.recordChecks.assertRecordInvariants(sessionId, kindEntry.kind, parsed, lookup, mission);
@@ -304,8 +333,67 @@ export class InvestigationArtifactService {
     });
   }
 
+  /**
+   * The index entry a reference names. An artifactId, or the content URI of a record, names that version. A record id
+   * (worldStateId, evidenceId, claimId, experimentId, challengeId, checkpointId) names the version `expectedHash`
+   * pins, else its current version, so an Agent can cite a record by the id it reads in a task.
+   */
+  findRecordRef(
+    sessionId: string | null | undefined,
+    ref: string,
+    expectedHash?: string,
+  ): InvestigationIndexEntry | null {
+    this.assertSession(sessionId);
+    return this.withSessionLock(sessionId, () => this.resolveRef(sessionId, ref, expectedHash) ?? null);
+  }
+
+  /** The newest version of the record `entry` is a version of. */
+  currentVersion(sessionId: string, entry: InvestigationIndexEntry): InvestigationIndexEntry {
+    return this.withSessionLock(sessionId, () => headVersion(this.readIndex(sessionId).artifacts, entry));
+  }
+
+  private resolveRef(sessionId: string, ref: string, expectedHash?: string): InvestigationIndexEntry | undefined {
+    const id = artifactIdFromContentUri(ref) ?? ref;
+    return this.findIndexEntry(sessionId, id) ?? this.findRecordVersion(sessionId, id, expectedHash);
+  }
+
+  /** Every version of one record, oldest first, in any status. */
+  recordVersions(sessionId: string, kind: InvestigationArtifactKind, recordKey: string): InvestigationIndexEntry[] {
+    return this.withSessionLock(sessionId, () =>
+      this.readIndex(sessionId).artifacts.filter((entry) => entry.kind === kind && entry.recordKey === recordKey),
+    );
+  }
+
+  /** `findRecordRef`, refusing an id that names nothing in the session. */
+  resolveRecordRef(sessionId: string | null | undefined, id: string, expectedHash?: string): InvestigationIndexEntry {
+    const entry = this.findRecordRef(sessionId, id, expectedHash);
+    if (!entry) throw new InvestigationError('INVESTIGATION_NOT_FOUND', id);
+    return entry;
+  }
+
+  private findRecordVersion(
+    sessionId: string,
+    recordId: string,
+    expectedHash?: string,
+  ): InvestigationIndexEntry | undefined {
+    const versions = this.readIndex(sessionId).artifacts.filter((entry) => entry.recordKey === recordId);
+    const pinned = expectedHash && versions.findLast((entry) => hashesEqual(entry.contentHash, expectedHash));
+    if (pinned) return pinned;
+    const current = new Map<string, InvestigationIndexEntry>();
+    for (const kind of RECORD_ID_KINDS) {
+      const entry = this.findRecord(sessionId, kind, recordId)?.entry;
+      if (entry) current.set(entry.artifactId, entry);
+    }
+    if (current.size > 1)
+      throw new InvestigationError(
+        'INVESTIGATION_REF_UNRESOLVED',
+        `${recordId} names records of several kinds; cite one by artifactId: ${[...current.keys()].join(', ')}`,
+      );
+    return current.values().next().value;
+  }
+
   private readReconciledRecord(sessionId: string, artifactId: string, expectedHash?: string): InvestigationReadResult {
-    const entry = this.findIndexEntry(sessionId, artifactId);
+    const entry = this.resolveRef(sessionId, artifactId, expectedHash);
     if (!entry) {
       throw new InvestigationError('INVESTIGATION_NOT_FOUND', artifactId);
     }
@@ -545,24 +633,29 @@ export class InvestigationArtifactService {
       const read = this.readArtifact(sessionId, entry.contentUri);
       return { ...read, text: read.text ?? '' };
     };
-    return {
+    return this.indexSnapshots.reader(sessionId, this.verifiedIndexes.get(sessionId), {
       readRecordBody: (entry) => parseVerifiedRecordBody(entry, content(entry)),
       readRecordBodyOf: (entry, recordType) => parseVerifiedRecordBodyOf(entry, content(entry), recordType),
       readJson: (uri) => this.readJson(sessionId, uri),
       parseManifest: (value) => this.parseManifest(value),
-    };
+    });
   }
 
   /** The exact current artifact that supplies a semantic ID, including a member of a ClaimSet or EvidencePack. */
   currentRecordVersion(
     sessionId: string,
-    kind: 'claim' | 'evidence' | 'experiment',
+    kind: 'claim' | 'evidence' | 'experiment' | 'challenge' | 'world_state' | 'checkpoint',
     recordKey: string,
   ): InvestigationIndexEntry | null {
     return this.withSessionLock(sessionId, () => {
       const entry = this.findRecord(sessionId, kind, recordKey)?.entry;
       return entry && (entry.status === 'ready' || entry.status === 'draft') ? entry : null;
     });
+  }
+
+  /** The index entry a manifest artifact ID names, in any status. */
+  indexEntry(sessionId: string, artifactId: string): InvestigationIndexEntry | null {
+    return this.withSessionLock(sessionId, () => this.findIndexEntry(sessionId, artifactId) ?? null);
   }
 
   /**
@@ -614,8 +707,10 @@ export class InvestigationArtifactService {
     return this.readIndex(sessionId).artifacts.find((entry) => entry.artifactId === artifactId);
   }
 
-  private assertIndexIntegrity(sessionId: string, index: InvestigationIndexDocument): void {
-    assertInvestigationIndexIntegrity(index, {
+  /** The index after the full integrity check, remembered with the identity of every file the check read. */
+  private verifyIndex(sessionId: string): InvestigationIndexDocument {
+    const index = this.readIndexSnapshot(sessionId);
+    const verified = assertInvestigationIndexIntegrity(index, {
       readManifest: (uri) => this.readJson(sessionId, uri),
       readContent: (uri) => {
         const read = this.readArtifact(sessionId, uri);
@@ -623,15 +718,15 @@ export class InvestigationArtifactService {
       },
       parseManifest: (value) => this.parseManifest(value),
     });
+    this.indexSnapshots.remember(sessionId, index, verified, this.resolver);
+    return index;
   }
 
   private readIndex(sessionId: string): InvestigationIndexDocument {
-    const verified = this.verifiedIndexes.get(sessionId);
-    if (verified) return verified;
-    const parsed = this.readIndexSnapshot(sessionId);
-    this.assertIndexIntegrity(sessionId, parsed);
-    if (this.lockedSessions.has(sessionId)) this.verifiedIndexes.set(sessionId, parsed);
-    return parsed;
+    const verified =
+      this.verifiedIndexes.get(sessionId) ?? this.indexSnapshots.reuse(sessionId) ?? this.verifyIndex(sessionId);
+    if (this.lockedSessions.has(sessionId)) this.verifiedIndexes.set(sessionId, verified);
+    return verified;
   }
 
   private readIndexSnapshot(sessionId: string): InvestigationIndexDocument {
@@ -722,7 +817,8 @@ export class InvestigationArtifactService {
             : '';
         throw new InvestigationError(
           'INVESTIGATION_DUPLICATE_ID',
-          `record id ${clash.id} already exists; version updates must use supersedes${claimSetHint}`,
+          `record id ${clash.id} already exists in ${entry.kind} ${entry.artifactId} (status ${entry.status}); write the revision with supersedes ${entry.artifactId}${claimSetHint}`,
+          { details: { recordId: clash.id, kind: entry.kind, artifactId: entry.artifactId, status: entry.status } },
         );
       }
     }
@@ -730,6 +826,7 @@ export class InvestigationArtifactService {
 
   private commitMutations(sessionId: string, mutations: InvestigationTxnMutation[]): void {
     this.verifiedIndexes.delete(sessionId);
+    this.indexSnapshots.forget(sessionId);
     try {
       commitInvestigationTxn(sessionId, mutations, this.txnIo(), {
         onPersistBoundary: this.onPersistBoundary,

@@ -29,7 +29,7 @@ import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import type { ExecutionOffer } from '../../sessions/run/executionOffer';
 import type { TurnHandle } from './TurnCoordinator';
-import type { ApprovedCaptureHost } from './ApprovedCaptureController';
+import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
 type ApprovedExecution = { offer: ExecutionOffer; investigation: InvestigationPlanContract | null };

@@ -130,7 +130,12 @@ const EvidenceRecordShape = z
         .strict(),
     ),
     taskRef: optionalNonEmpty,
-    claimIds: z.array(nonEmpty),
+    claimIds: z
+      .array(nonEmpty)
+      .default([])
+      .describe(
+        'Optional. Claims this evidence is about; a Claim also links its Evidence through its own evidenceIds, so omit this when the Claim does not exist yet.',
+      ),
     experimentId: nonEmpty.nullable().optional(),
     region: z
       .object({
@@ -178,7 +183,7 @@ const CompactProvenanceSchema = z
 const projectionKindHelp =
   'Optional for an original Claim (omit or null); compact, report, and view denote projections of existing Claims.';
 const compactProvenanceHelp =
-  'Optional for an original Claim (omit or null); a projection requires a non-empty array of source Claim fields.';
+  'Optional for an original Claim (omit or null); a projection requires a non-empty array of entries naming a source Claim by sourceClaimId. sourceEpistemicStatus and sourceVerificationLevel may be omitted: the program fills them from the source Claim, and a value you give must match it.';
 
 const ClaimRecordShape = z
   .object({
@@ -279,8 +284,8 @@ export const ExperimentRecordSchema: ZodType<ExperimentRecord> = z
       })
       .strict(),
     baselineWorldStateId: nonEmpty,
-    variantWorldStateId: nonEmpty,
-    restoredWorldStateId: nonEmpty,
+    variantWorldStateId: optionalNonEmpty,
+    restoredWorldStateId: optionalNonEmpty,
     controlledVariables: z.array(nonEmpty),
     changedVariables: z.array(nonEmpty),
     metrics: z.array(
@@ -327,12 +332,15 @@ export const ExperimentRecordSchema: ZodType<ExperimentRecord> = z
   })
   .strict()
   .superRefine((experiment, ctx) => {
-    if ((experiment.status === 'recorded' || experiment.status === 'rolled_back') && !experiment.result) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['result'],
-        message: 'result is required when status is recorded or rolled_back',
-      });
+    if (experiment.status !== 'recorded' && experiment.status !== 'rolled_back') return;
+    for (const field of ['result', 'variantWorldStateId', 'restoredWorldStateId'] as const) {
+      if (experiment[field] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required when status is recorded or rolled_back`,
+        });
+      }
     }
   });
 
@@ -348,16 +356,33 @@ export const ChallengeRecordSchema: ZodType<ChallengeRecord> = z
     challengeKind: z.enum(CHALLENGE_KINDS),
     statement: nonEmpty,
     requiredFollowUp: optionalNonEmpty,
+    impact: z.object({ overturns: optionalNonEmpty, nextStep: optionalNonEmpty }).strict().optional(),
     status: z.enum(CHALLENGE_STATUSES),
     resolutionClaimId: optionalNonEmpty,
+    resolutionNote: optionalNonEmpty,
   })
   .strict()
   .superRefine((challenge, ctx) => {
+    if (challenge.status === 'open' && !challenge.impact?.overturns && !challenge.impact?.nextStep) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['impact'],
+        message:
+          "open Challenge requires impact with at least one of: the result that would overturn or rewrite which conclusion (overturns), or how the user's next step changes (nextStep); a gap that changes neither is a review note, not a Challenge",
+      });
+    }
     if (challenge.status === 'resolved' && !challenge.resolutionClaimId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['resolutionClaimId'],
         message: 'resolved Challenge requires resolutionClaimId',
+      });
+    }
+    if (challenge.status === 'wont_fix' && !challenge.resolutionNote) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['resolutionNote'],
+        message: 'wont_fix Challenge requires resolutionNote: why the gap is left as it is',
       });
     }
   });

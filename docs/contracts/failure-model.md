@@ -26,7 +26,7 @@
 
 操作前自动审核的宿主超时、路由不可用或响应非法表示审核未完成：当前动作仍不执行，但不能投影成用户拒绝、科学实验失败或原生调用失败。沿现有审批事件保留宿主 `errorCode` 与 `reviewMethod`；模型理由文本不产生异常类别。取消优先保持取消语义，不自动重试或继承其它动作的批准。
 
-收尾复核未完成（`CLOSING_REVIEW_*`）同样不是退回：声明不生效，工具结果写明复核没能完成，从不算作通过。与操作前自动审核不同，它按以下规则重试：超时、无效或不完整的回复与暂时性 Provider 故障（限流、过载、网络、5xx、空流）由宿主在同一周期内自动重试，最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（不超过 `MAX_RETRY_AFTER_MS`），回合剩余时长不够下一次等待时提前结束，取消立即停止且不计次。一个周期用尽时允许 General 再申报一次；再次用尽，或遇到路由不可用、上下文超限、材料读不到这类重试无法改变的失败，本回合以该错误结束，调查成果保留，批准的计划保持开启。
+收尾复核未完成（`CLOSING_REVIEW_*`）同样不是退回：声明不生效，工具结果写明复核没能完成，从不算作通过。与操作前自动审核不同，它按以下规则重试：超时、无效或不完整的回复与暂时性 Provider 故障（限流、过载、网络、5xx、空流）由宿主在同一周期内自动重试，最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（不超过 `MAX_RETRY_AFTER_MS`），回合剩余时长不够下一次等待时提前结束，取消立即停止且不计次。一个周期用尽时宿主在同一次 `turn_complete` 内再跑一个周期；再次用尽，或遇到路由不可用、材料读不到这类重试无法改变的失败，本回合以该错误结束，调查成果保留，批准的计划保持开启。材料超出复核上下文（`CLOSING_REVIEW_CONTEXT_LIMIT`）是模型能改变的：首次告知声明太长、更短的声明可能通过，再次超限才结束本回合。
 
 ## 错误契约
 
@@ -78,18 +78,17 @@
 | PDF 无文本层（扫描件） | Integrity | 诊断行，不静默空 inline |
 | Policy 非法 / 弱于父级 | Security | `POLICY_INVALID` |
 | Capture `ownerSessionId` 不匹配 | Security | 防跨 session 继承 |
-| Deferred 未激活工具调用 | Security（授权面） | `TOOL_NOT_ACTIVATED` |
 | Skill `allowedTools` 收窄 | Security（授权面） | `∩ skill ∩ runtime` |
 | Capability `unknown` → text-only | Security（能力面） | 禁止猜测 native tools |
 | Provider channel collision / 无 final_answer | Integrity | 终止 step + 诊断 |
 | `PROVIDER_STREAM_*` 协议违规 | Integrity | 不重试；`CONVERSATION_PROVIDER_STREAM_PROTOCOL_VIOLATION`；不得误报账号/额度 |
 | Agent 连续三轮相同工具结果 | Integrity | `AGENT_NO_PROGRESS` → `CONVERSATION_AGENT_LOOP_STALLED`；不得误报 Provider failure |
 | Agent 达到 maxTurns 仍要求 continuation | Integrity | `AGENT_MAX_TURNS_EXCEEDED` → `CONVERSATION_AGENT_TURN_LIMIT_EXCEEDED`；不得静默完成 |
-| 本回合 direct Task 未结算即声明完成 | Integrity | `turn_complete` 拒绝并指明待结算 Task；获批调查的普通提前终答将可处理的缺口反馈到同一逻辑执行，真实限制、取消或无进展仍按对应原因终止，不误报 Provider failure |
+| 本回合 direct Task 未结算即声明完成 | Integrity | `completed` 时 `turn_complete` 拒绝并指明待结算 Task；`partial` / `blocked` 时程序按所申报的处置与摘要结算它们；获批调查的普通提前终答将可处理的缺口反馈到同一逻辑执行，真实限制、取消或无进展仍按对应原因终止，不误报 Provider failure |
 | Investigation 声明完成时缺 Checkpoint 或没有符合领域合同的 ready report | Integrity | `turn_complete` 返回 `MISSION_COMPLETION_DENIED` 而不记录 completed；报告状态、所需实验和相关 open Challenge 在声明前检查，存储或意外错误直接上报；部分或受阻可按原合同声明，最终答复仍复核实际引用的制品 |
-| 获批调查的收尾复核没能给出裁决（超时、无效回复、Provider 暂时故障；或路由不可用、上下文超限、材料读不到） | Availability | 声明不生效且不算通过；前一类自动重试，一个周期最多 3 次，用尽后允许再申报一次；后一类或第二次用尽时结束本回合，诊断 `CONVERSATION_CLOSING_REVIEW_FAILED`，成果保留、计划开启 |
+| 获批调查的收尾复核没能给出裁决（超时、无效回复、Provider 暂时故障；或路由不可用、上下文超限、材料读不到） | Availability | 声明不生效且不算通过；前一类自动重试，一个周期最多 3 次，用尽后同一次 `turn_complete` 内再跑一个周期；上下文超限先告知缩短声明；后一类或再次用尽时结束本回合，诊断 `CONVERSATION_CLOSING_REVIEW_FAILED`，成果保留、计划开启 |
 | RDC delegated lease 退出未确认 | Security + Integrity | 隔离 parent lease（`revokeDelegatedLease` 缺停止证明即 quarantine，原因沿用子 lease 的故障或记为 `RDC_RECOVERY_CHILD_EXIT_UNCONFIRMED`）；不得回退 parent 或并发第二 owner |
-| RDC 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerRdcFault`：隔离 owning lease，原因必填（操作、原生参数的 `rdcDigest`、观察到的码，取消为 `RDC_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；probe 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误，`executeRdcShell` 保留主进程复核安全的例外 |
+| RDC 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerRdcFault`：隔离 owning lease，原因必填（操作、原生参数的 `rdcDigest`、观察到的码，取消为 `RDC_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；`shell.rdc` 与 `rdc_probe` 的只读观察共用 `rdcFailureQuarantines` 的例外：纯读的 canonical 错误、只有位置类效果且主进程重读确认现场与入口一致（`position-verified`）等；`daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable` 是基础设施失败，不适用例外。`preview_status` 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误 |
 | 获批 capture 切换／恢复的身份或退出无法核实 | Security + Integrity | 停止现场操作并隔离；保留签名 baseline 和未恢复状态，不能将 context clear 当成 daemon 已退出，也不将新现场补入旧实验 |
 | RDC 恢复的进程变化无法由退出回执解释 | Integrity | Agent 与用户恢复共用 `classifyRecovery`；只读 `context status` 后记录 `RDC_RECOVERY_PROCESS_UNEXPLAINED` 并保持隔离。恢复 intent 在准入后签发（`docs/architecture/rdc-runtime.md`「身份链恢复」）。 |
 | RDC 控制器已报告致命故障，原 daemon 和 worker 身份均未变 | Availability | 同一 lease 的原生故障与当前 capture、session 的 `requires_restart` 互证后，走有界的关闭和重建，重新取基线。仅无法探测健康时保留隔离。 |
@@ -146,7 +145,7 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 | `first-byte` | 请求发出时（覆盖建连、响应头与首个 chunk） | `providerFirstByteTimeoutMs(plan)`：`reasoningWire.control.kind` 为 `none`，或 `selection` 为 `off` 时 **20s**；否则 **180s**（推理模型可能长时间不出字） | `ProviderTimeoutError`（`PROVIDER_TIMEOUT`，`phase: 'first-byte'`） |
 | `idle` | 每收到一个 chunk / part（含 keepalive 字节；AI SDK 路径按 stream part，`start` 除外）后重置 | **60s** | `ProviderTimeoutError`（`phase: 'idle'`） |
 
-只要持续有进展，流就不会被总时长截断。`ProviderTimeoutError.afterContent` 记录触发时 `AssistantStreamBuilder` 是否已产出模型输出（正文、thinking 或工具调用）；`ErrorRecovery` 把 `ProviderTimeoutError`（含 cause 链中的）归为 `network_error`，输出前超时沿用该类的 3 次重试，输出后超时不重试（重试会丢弃已产出内容并重发整个请求），直接 abort 并保留 cause，已推送的 partial 消息仍留在 UI。AI SDK 路径（`AiSdkStreamingProvider`）按 stream part 重置看门狗（SDK 在发请求前就产出的 `start` 除外），看门狗触发的中止按超时错误报告（`stopReason: 'error'`），用户取消仍为 `aborted`。AI SDK 路径的超时按超时错误报告（`stopReason: 'error'`），不再报成 `aborted`。
+只要持续有进展，流就不会被总时长截断。`ProviderTimeoutError.afterContent` 记录触发时 `AssistantStreamBuilder` 是否已产出模型输出（正文、thinking 或工具调用）；`ErrorRecovery` 把 `ProviderTimeoutError`（含 cause 链中的）以及没拿到 HTTP 应答的传输失败（undici 的 `TypeError: fetch failed`，或 cause 链上的 `ECONNRESET`、`ENOTFOUND`、`UND_ERR_*` 等错误码）归为 `network_error`，输出前超时沿用该类的 3 次重试，输出后超时不重试（重试会丢弃已产出内容并重发整个请求），直接 abort 并保留 cause，已推送的 partial 消息仍留在 UI。AI SDK 路径（`AiSdkStreamingProvider`）按 stream part 重置看门狗（SDK 在发请求前就产出的 `start` 除外），看门狗触发的中止按超时错误报告（`stopReason: 'error'`），用户取消仍为 `aborted`。AI SDK 路径的超时按超时错误报告（`stopReason: 'error'`），不再报成 `aborted`。
 
 ### ErrorRecovery 分类与重试
 
@@ -189,6 +188,19 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 5. **Reasoning `unknown`**：不是 Security 拒绝发送；UI 呈现与关档相同的 `Disabled` / `禁用`（灰掉不可调），控件不发明档位。
 
 代码注释应使用 `// failure-class: security|integrity|availability` 标注意图（仅在边界函数处，避免噪声）。
+
+## 模型可见的拒绝
+
+工具调用被拒绝时，模型要么改正再来，要么卡在原地。运行时只在模型真写错时打回它；下面六条决定一处拒绝该不该存在、该怎么写。
+
+1. **程序持有答案，就直接做。** 模型的意图明确、缺的那部分程序自己查得到时，程序补上并在返回里写明补了什么。这不是静默兜底：返回点名补了哪一项。例：审查委派带上必读记录（`src/main/agent-runtime/orchestration/ReviewMaterialPreload.ts`）；引用图片自动带上产生它的回执；授权范围内的延迟工具在首次调用时激活。
+2. **检查只验证程序能判定的事实。** 不要求模型用"调用过一次""重新申报一遍""把没变的东西再结算一次"来证明。独立审查的覆盖按内容 hash 累计，来源重跑不让没变的审查失效。
+3. **拒绝必须能照着做。** 点名出错的字段，给出当前有效的候选值或下一步调用，一次说全，不截断。例：JSON 指针走不通时给出走到的位置与那里有的键；事件号不存在时给出前后最近的有效事件。
+4. **四处说法一致。** 方法文本、工具说明、Agent 配置与程序规则不互相矛盾；`src/main/testing/investigationSystemContract.test.ts` 检查每个 Agent 预载的方法里点名的工具和要写的记录类型，该 Agent 真的有。
+5. **进展按内容判断。** 收尾检查同一项连续未过才算停滞，按"检查项 + 点名内容"计：点名的缺口变了就是有进展（`src/main/agent-runtime/orchestration/ClosingReviewGate.ts`）。
+6. **证据完整性与安全不动。** 五份签名回执、A-B-A、必须存在已完成的独立审查、报告引用的记录当前版本须被审查读过、有未关闭的质疑不能结案、回放 lease、路径与内网防护照旧拒绝。
+
+新增或修改一处拒绝时先过这六条；命中 1–3 的改成程序代做或补全报错，命中 6 的保留并让报错满足 3。
 
 ## 相关测试
 

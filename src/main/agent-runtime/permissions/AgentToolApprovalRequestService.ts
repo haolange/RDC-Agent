@@ -22,6 +22,8 @@ export interface ToolApprovalRequestInput {
   toolName: string;
   /** Fingerprint of the exact arguments under decision; recorded in the audit log, never the arguments. */
   argumentsSha256: string;
+  /** The redacted arguments, shown on the approval card; never recorded in the audit log. */
+  argumentsPreview?: string;
   reason: string;
   risk: 'low' | 'medium' | 'high';
   context: AgentEventBridgeContext;
@@ -29,6 +31,8 @@ export interface ToolApprovalRequestInput {
   signal?: AbortSignal;
   /** Set when an auto-review that could not decide hands this action to the user. */
   escalation?: ToolApprovalEscalation;
+  /** The host an approval lets the session reach from then on; the card says so. */
+  sessionHost?: string;
 }
 
 export interface ToolApprovalAnswerInput {
@@ -103,6 +107,8 @@ export class AgentToolApprovalRequestService {
         kind: 'tool',
         toolCallId: input.toolCallId,
         toolName: input.toolName,
+        argumentsPreview: input.argumentsPreview,
+        ...(input.sessionHost ? { sessionHost: input.sessionHost } : {}),
         question: input.reason,
         options: ['Approve once', 'Deny'],
         risk: input.risk,
@@ -139,6 +145,7 @@ export class AgentToolApprovalRequestService {
       kind: 'tool',
       toolCallId: input.toolCallId,
       toolName: input.toolName,
+      argumentsPreview: input.argumentsPreview,
       risk: input.risk,
       reviewer: 'auto_review',
       reviewMethod,

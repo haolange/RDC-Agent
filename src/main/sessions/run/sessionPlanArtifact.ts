@@ -1,5 +1,4 @@
 import * as fs from 'node:fs';
-import { PLAN_TASK_REQUIREMENTS_HEADING } from '@shared/types/taskExecution';
 import { PLAN_INVESTIGATION_HEADING, splitPlanAppendix } from '@shared/utils/planAppendix';
 import { AppError } from '@shared/errors/appError';
 import { formatSessionArtifactUri, shortArtifactHash } from '../artifacts/sessionArtifactContract';
@@ -11,10 +10,8 @@ import {
 import { StorageSchemaError } from '../../runtime/storedDocument';
 import { normalizeSha256, sha256Hex } from '../../runtime/contentHash';
 import { renderInvestigationPlanContract, parseInvestigationPlanContract } from './investigationPlanContract';
-import { renderPlanTaskRequirements, parsePlanTaskRequirements } from './planTaskRequirements';
 import { assertReaderFacingPlan } from './planBodyContract';
 import type { InvestigationPlanContract } from './investigationPlanContract';
-import type { PlanTaskRequirement } from './planTaskRequirements';
 import type { PlanReviewSection } from '@shared/types/planReview';
 
 export const LIVE_PLAN_RELATIVE_PATH = 'plan.md';
@@ -24,17 +21,11 @@ export function composePlanMarkdown(input: {
   title: string;
   summary: string[];
   content: string;
-  taskRequirements?: PlanTaskRequirement[];
   investigation?: InvestigationPlanContract | null;
 }): string {
   const title = input.title.trim();
   const bullets = input.summary.map((line) => `- ${line.trim()}`).join('\n');
   const body = input.content.replace(/\r\n/g, '\n').trim();
-  if (body.includes(PLAN_TASK_REQUIREMENTS_HEADING))
-    throw new AppError(
-      'PLAN_TASK_REQUIREMENTS_INVALID',
-      'task contracts must be generated from requiredTaskIds, not supplied as Markdown.',
-    );
   if (body.includes(PLAN_INVESTIGATION_HEADING))
     throw new AppError(
       'PLAN_INVESTIGATION_INVALID',
@@ -42,8 +33,7 @@ export function composePlanMarkdown(input: {
     );
   assertReaderFacingPlan({ title, summary: input.summary, content: body });
   const investigation = input.investigation ? `\n${renderInvestigationPlanContract(input.investigation)}` : '';
-  const tasks = input.taskRequirements?.length ? `\n${renderPlanTaskRequirements(input.taskRequirements)}` : '';
-  return `# ${title}\n\n${bullets}\n\n${body}\n${investigation}${tasks}`;
+  return `# ${title}\n\n${bullets}\n\n${body}\n${investigation}`;
 }
 
 /** Reader-facing sections; the execution appendix is not part of the preview projection. */
@@ -66,7 +56,7 @@ export interface StagedFrozenPlan {
   uri: string;
   markdown: string;
   hash: string;
-  taskRequirements: PlanTaskRequirement[];
+  investigation: InvestigationPlanContract | null;
 }
 
 export class PlanArtifactWriter {
@@ -78,10 +68,10 @@ export class PlanArtifactWriter {
 
   /** Reads and checks the live plan the person approved and names its frozen copy; nothing is written yet. */
   stageFrozenPlan(sessionId: string, expectedHash: string): StagedFrozenPlan {
-    const { markdown, hash } = this.readMarkdown(sessionId, LIVE_PLAN_URI, expectedHash);
+    const { markdown, hash, investigation } = this.readMarkdown(sessionId, LIVE_PLAN_URI, expectedHash);
     const stamp = new Date().toISOString().replace(/[:.]/g, '');
     const uri = formatSessionArtifactUri('plans', `plan-${stamp}-${shortArtifactHash(hash)}.md`);
-    return { uri, markdown, hash, taskRequirements: parsePlanTaskRequirements(markdown) };
+    return { uri, markdown, hash, investigation };
   }
 
   writeFrozenPlan(sessionId: string, staged: StagedFrozenPlan): void {

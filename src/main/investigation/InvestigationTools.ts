@@ -10,19 +10,23 @@ import {
   resolveDelegatedArtifactRead,
   recordDelegatedContentRead,
   grantDelegatedOutput,
-  assertDelegatedArtifactWrite,
   assertDelegatedRecordKind,
 } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
 import { RECORD_ID_POLICIES, VISUAL_REPORT_EXAMPLE } from './investigationWriteGuides';
-import { contentUriFor, recordKeyOf } from './investigationRecordKeys';
+import { recordKeyOf } from './investigationRecordKeys';
+import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
 import {
-  investigationArtifactService,
-  type InvestigationArtifactService,
-  type InvestigationWriteInput,
-} from './InvestigationArtifactService';
+  admitDelegatedSources,
+  delegateLimits,
+  grantedVersion,
+  SETTLED_CHALLENGE_NOTE,
+  settleDelegatedChallenge,
+  writeAsDelegate,
+} from './investigationDelegatedWrite';
+import { prepareWrite, type RequestedWrite } from './investigationWritePreparation';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
 
 export const INVESTIGATION_TOOL_IDS = [
@@ -34,6 +38,8 @@ export const INVESTIGATION_TOOL_IDS = [
 
 export interface InvestigationToolDependencies {
   service: InvestigationArtifactService;
+  /** The mission this turn works under (approved plan or planning Mission, inherited by delegated children). */
+  turnMission?: () => InvestigationMission | null;
 }
 
 function asString(value: unknown): string {
@@ -152,12 +158,16 @@ function createInvestigationReadTool(
     name: 'investigation_read',
     label: 'Read Investigation Artifact',
     description:
-      'Read one session-owned investigation record by artifactId. For an open Experiment the owning session also receives its signed native calls in order, with the exact receipt references for executionEvidence.',
+      'Read one session-owned investigation record by record id, artifactId or content URI; a record id reads its current version. For an open Experiment the owning session also receives its signed native calls in order, with the exact receipt references for executionEvidence.',
     parameters: {
       type: 'object',
       required: ['artifactId'],
       properties: {
-        artifactId: { type: 'string', description: 'Investigation artifact id' },
+        artifactId: {
+          type: 'string',
+          description:
+            'Record id (current version), artifactId (that version) or session://investigation/records/…json',
+        },
         expectedHash: {
           type: 'string',
           description:
@@ -180,10 +190,14 @@ function createInvestigationReadTool(
         if (!artifactId)
           return errorResult(new InvestigationError('INVESTIGATION_SCHEMA_INVALID', 'artifactId is required'));
         const expectedHash = asString(args.expectedHash) || undefined;
+        const owner = delegatedArtifactOwner(sessionId);
+        const entry = owner
+          ? grantedVersion(deps.service, owner, sessionId!, artifactId, expectedHash)
+          : deps.service.resolveRecordRef(sessionId, artifactId, expectedHash);
         const scope = sessionId
-          ? resolveDelegatedArtifactRead(sessionId, contentUriFor(artifactId), expectedHash)
+          ? resolveDelegatedArtifactRead(sessionId, entry.contentUri, expectedHash)
           : { sessionId, expectedHash };
-        const result = deps.service.readRecord(scope.sessionId, artifactId, scope.expectedHash);
+        const result = deps.service.readRecord(scope.sessionId, entry.artifactId, scope.expectedHash);
         if (sessionId) recordDelegatedContentRead(sessionId, result.contentUri, result.contentHash);
         const experiment = result.manifest.kind === 'experiment' ? (result.record as ExperimentRecord) : undefined;
         const signedCalls =
@@ -193,7 +207,8 @@ function createInvestigationReadTool(
             ? deps.service.signedExperimentCalls(sessionId, new Set([experiment.experimentId]))
             : undefined;
         const metadata = {
-          artifactId,
+          artifactId: entry.artifactId,
+          recordKey: entry.recordKey || null,
           status: result.manifest.status,
           contentRef: result.contentUri,
           contentHash: result.contentHash,
@@ -206,7 +221,7 @@ function createInvestigationReadTool(
               : ''),
           {
             ok: true,
-            artifactId,
+            artifactId: entry.artifactId,
             manifest: result.manifest,
             record: result.record,
             contentUri: result.contentUri,
@@ -221,6 +236,58 @@ function createInvestigationReadTool(
   };
 }
 
+/** The write the model asked for, with ids and hashes left as it gave them; `prepareWrite` completes it. */
+function requestedWrite(args: Record<string, unknown>): RequestedWrite {
+  return {
+    kind: asString(args.kind),
+    mission: asString(args.mission),
+    title: asString(args.title),
+    summary: asString(args.summary),
+    record: args.record,
+    sourceRefs: Array.isArray(args.sourceRefs)
+      ? args.sourceRefs.map((entry) => ({
+          artifactId: asString((entry as { artifactId?: unknown }).artifactId),
+          expectedHash: asString((entry as { expectedHash?: unknown }).expectedHash),
+        }))
+      : undefined,
+    worldStateId: asString(args.worldStateId) || undefined,
+    supersedes: asString(args.supersedes) || undefined,
+    status: parseWriteStatus(args.status),
+    artifactId: asString(args.artifactId) || undefined,
+  };
+}
+
+/** Prepares the write for its writer (filling and replacing what the program holds), checks it, and writes it. */
+function writeInvestigationRecord(
+  service: InvestigationArtifactService,
+  sessionId: string | null | undefined,
+  args: Record<string, unknown>,
+  turnMission: InvestigationMission | null,
+): { result: ReturnType<InvestigationArtifactService['writeRecord']>; notes: string[] } {
+  let requested = requestedWrite(args);
+  const owner = delegatedArtifactOwner(sessionId);
+  if (!sessionId?.trim())
+    throw new InvestigationError('INVESTIGATION_SESSION_DENIED', 'an owning session is required.');
+  if (!owner) {
+    const prepared = prepareWrite(service, sessionId, requested, null, turnMission);
+    return { result: service.writeRecord(sessionId, prepared.input), notes: prepared.notes };
+  }
+  assertDelegatedRecordKind(sessionId, requested.kind);
+  const settled = settleDelegatedChallenge(service, owner, sessionId, requested);
+  if (settled) requested = settled;
+  const prepared = prepareWrite(
+    service,
+    owner,
+    requested,
+    delegateLimits(service, owner, sessionId, settled !== null),
+    turnMission,
+  );
+  admitDelegatedSources(service, owner, sessionId, prepared.input);
+  const result = writeAsDelegate(service, owner, sessionId, prepared.input);
+  grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
+  return { result, notes: settled ? [...prepared.notes, SETTLED_CHALLENGE_NOTE.trim()] : prepared.notes };
+}
+
 function createInvestigationWriteTool(
   sessionId: string | null | undefined,
   deps: InvestigationToolDependencies,
@@ -229,35 +296,46 @@ function createInvestigationWriteTool(
     name: 'investigation_write',
     label: 'Write Investigation Artifact',
     description:
-      'Write or version a session-owned rdc.investigation record through InvestigationArtifactService. Schema and invariants fail closed; ready is never set on invalid records. A delegated read grant does not authorize replacing its source record. Independent reviewers return findings and their own outputs; the owning parent versions parent records.',
+      "Write or version a session-owned rdc.investigation record through InvestigationArtifactService. Schema and invariants fail closed; ready is never set on invalid records. Writing a record id you may revise (your own, or the owning session's) again makes a new version of it; the result lists what the program filled in (mission, sourceRefs, hashes, provenance) and what it replaced. A delegated read grant does not authorize replacing a record its writer keeps: independent reviewers return findings and their own outputs, and the owning parent versions parent records.",
     parameters: {
       type: 'object',
-      required: ['kind', 'mission', 'title', 'summary', 'record'],
+      required: ['kind', 'title', 'summary', 'record'],
       properties: {
         kind: { type: 'string', description: 'Closed Kind Registry id, e.g. claim or experiment' },
-        mission: { type: 'string', description: 'debugger | analyzer | optimizer' },
+        mission: {
+          type: 'string',
+          description:
+            'debugger | analyzer | optimizer. Optional: taken from the record, the records it references, or the session when they agree.',
+        },
         title: { type: 'string' },
         summary: { type: 'string' },
         record: { type: 'object', description: 'Record body matching the kind schema' },
         sourceRefs: {
           type: 'array',
           description:
-            'Required and non-empty for ready writes, including Challenges. Cite existing Investigation artifacts as {artifactId, expectedHash} from investigation_read/list. A record targetRef, worldStateId, or evidence artifactRefs does not replace these manifest provenance references.',
+            'Existing Investigation records a ready write rests on, each as {artifactId, expectedHash?}: artifactId may be a record id, an artifactId or a content URI, and expectedHash defaults to the current hash. Optional for a ready write: omitted, the current versions of the records the body names are cited. A record targetRef, worldStateId, or evidence artifactRefs does not replace these manifest provenance references.',
           items: {
             type: 'object',
-            required: ['artifactId', 'expectedHash'],
+            required: ['artifactId'],
             properties: {
-              artifactId: { type: 'string' },
+              artifactId: {
+                type: 'string',
+                description: 'Record id, artifactId or session://investigation/records/…json',
+              },
               expectedHash: {
                 type: 'string',
                 description:
-                  'Exact source contentHash from investigation_read/list, including the sha256: prefix (sha256:<64 hex>). Required for ready writes.',
+                  'Source contentHash from investigation_read/list (sha256:<64 hex>). Omit to pin the current version; a hash that does not match is refused.',
               },
             },
           },
         },
-        worldStateId: { type: 'string' },
-        supersedes: { type: 'string' },
+        worldStateId: { type: 'string', description: 'WorldState id, artifactId or content URI' },
+        supersedes: {
+          type: 'string',
+          description:
+            'The record this write revises: a record id, any of its artifactIds or its content URI. The new version supersedes its current version. Writing an id you already hold, or an existing artifactId, does the same.',
+        },
         status: {
           type: 'string',
           description:
@@ -277,48 +355,13 @@ function createInvestigationWriteTool(
     },
     async execute(_id, args) {
       try {
-        const input: InvestigationWriteInput = {
-          kind: asString(args.kind),
-          mission: asString(args.mission) as InvestigationMission,
-          title: asString(args.title),
-          summary: asString(args.summary),
-          record: args.record,
-          sourceRefs: Array.isArray(args.sourceRefs)
-            ? args.sourceRefs.map((entry) => ({
-                artifactId: asString((entry as { artifactId?: unknown }).artifactId),
-                expectedHash: asString((entry as { expectedHash?: unknown }).expectedHash),
-              }))
-            : undefined,
-          worldStateId: asString(args.worldStateId) || undefined,
-          supersedes: asString(args.supersedes) || undefined,
-          status: parseWriteStatus(args.status),
-          artifactId: asString(args.artifactId) || undefined,
-        };
-        const owner = delegatedArtifactOwner(sessionId);
-        if (owner && sessionId) {
-          assertDelegatedRecordKind(sessionId, input.kind);
-          for (const ref of input.sourceRefs ?? []) {
-            const source = deps.service.readRecord(owner, ref.artifactId, ref.expectedHash);
-            resolveDelegatedArtifactRead(sessionId, source.contentUri, source.contentHash);
-          }
-          if (input.supersedes) {
-            const previous = deps.service.readRecord(owner, input.supersedes);
-            assertDelegatedArtifactWrite(sessionId, previous.contentUri);
-          }
-          if (input.artifactId) {
-            const existing = deps.service.list(owner).find((item) => item.artifactId === input.artifactId);
-            if (existing)
-              assertDelegatedArtifactWrite(sessionId, deps.service.readRecord(owner, existing.artifactId).contentUri);
-          }
-        }
-        const result = deps.service.writeRecord(owner ?? sessionId, input);
-        if (owner && sessionId) grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
+        const { result, notes } = writeInvestigationRecord(deps.service, sessionId, args, deps.turnMission?.() ?? null);
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         const resolved = (result.echo ?? []).map(
           (line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`,
         );
         return textResult(
-          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}${groupLocalizationNote(result.record)}${resolved.join('')}`,
+          `${result.manifest.artifactId}\t${result.manifest.kind}\t${result.manifest.status}\t${result.contentHash}${recordKey ? `\trecordKey=${recordKey}` : ''}${groupLocalizationNote(result.record)}${resolved.join('')}${notes.map((note) => `\n${note}`).join('')}`,
           { ok: true, ...result },
         );
       } catch (error) {

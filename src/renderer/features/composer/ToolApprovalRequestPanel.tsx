@@ -77,7 +77,9 @@ export const ToolApprovalRequestPanel: React.FC<{
           disabled={isSubmitting}
           onClick={() => void submitDecision(true)}
         >
-          {t('composer.toolApprovalApproveOnce')}
+          {request.sessionHost
+            ? t('composer.toolApprovalAllowHost', { host: request.sessionHost })
+            : t('composer.toolApprovalApproveOnce')}
         </Button>
       </div>
       {error !== null ? (

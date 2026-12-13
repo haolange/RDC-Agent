@@ -7,11 +7,12 @@ import {
   TaskRegistry,
   createSessionTaskStore,
   registerTaskExecutionCancellationOwner,
+  type TaskCompletionResult,
   type TaskExecutionRecord,
   getDelegatedTaskScope,
 } from '../tasks';
-import { parseDelegationCapsule } from './delegationCapsule';
-import { admitDelegationSubjects } from './DelegationMaterials';
+import { freezeDelegationCapsule, parseDelegationCapsule } from './delegationCapsule';
+import { admitDelegationSubjects, delegationAdmissionNotes } from './DelegationMaterials';
 import { projectSubagentResult } from './SubagentResultEnvelope';
 import { bindTaskRootBudget } from './TaskRootBudget';
 import {
@@ -40,6 +41,134 @@ export interface SubagentToolHost {
   startBackground?: (input: BackgroundSubagentStart) => Promise<TaskExecutionRecord>;
 }
 
+/** The most outputs of a stopped child listed to its parent; earlier ones are counted. */
+const WRITTEN_BEFORE_STOP_LIMIT = 64;
+
+/**
+ * The parent's view of a delegated run: the projected result, any material the grant left out, and for a run that did
+ * not complete, what the child had already written, so the next delegation can build on it instead of redoing it.
+ */
+function subagentResultText(
+  envelope: TaskCompletionResult,
+  result: { status: string; notGranted?: string[]; childOutputs?: string[] },
+  capsule: DelegationCapsule,
+  notes: readonly string[],
+): string {
+  const admitted = delegationAdmissionNotes(capsule);
+  const notGranted = result.notGranted ?? [];
+  const written = result.status === 'complete' ? [] : (result.childOutputs ?? []);
+  const latest = written.slice(-WRITTEN_BEFORE_STOP_LIMIT);
+  return JSON.stringify({
+    ...projectSubagentResult(envelope),
+    ...(notes.length ? { notes } : {}),
+    ...(admitted.length ? { admitted } : {}),
+    ...(notGranted.length ? { notGranted } : {}),
+    ...(latest.length ? { writtenBeforeStop: latest } : {}),
+    ...(written.length > latest.length ? { writtenBeforeStopEarlier: written.length - latest.length } : {}),
+  });
+}
+
+/**
+ * Settles the Task a waited delegation ran for and returns what it was settled with: the runtime may have turned a
+ * completed result partial, and the parent is told that, not what the child claimed.
+ */
+async function settleWaitedExecution(
+  execution: TaskExecutionRecord | undefined,
+  ownerSessionId: string | null,
+  result: Awaited<ReturnType<SubagentToolHost['runSubagent']>>,
+  produced: TaskCompletionResult,
+  resultArtifact: Parameters<typeof settleSubagentTaskExecution>[0]['resultArtifact'],
+): Promise<TaskCompletionResult> {
+  if (!execution || !ownerSessionId) return produced;
+  return settleSubagentTaskExecution({
+    registry: new TaskRegistry(createSessionTaskStore(ownerSessionId)),
+    execution,
+    outcomeStatus: result.status,
+    envelope: produced,
+    finalPolicyBudget: result.policyBudget,
+    resultArtifact,
+    rethrowOnError: true,
+  });
+}
+
+/** A delegation failed when the child did not complete, or completed work the Task could not take as completed. */
+const delegationFailed = (result: { status: string }, produced: TaskCompletionResult, settled: TaskCompletionResult) =>
+  result.status !== 'complete' || settled.disposition !== produced.disposition;
+
+/** A refused delegation target, with the Agents this turn can delegate to instead. */
+const delegateDeniedText = (target: string, parent: string, delegates: readonly string[]) =>
+  `${target} is not an Agent this turn may delegate to. It may delegate to: ${[parent, ...delegates.filter((id) => id !== parent)].join(', ')}. Work that needs another Agent goes to one of these, or into the plan for the phase that has that Agent.`;
+
+const backgroundStartedText = (executionId: string, capsule: DelegationCapsule, notes: readonly string[]) =>
+  [`Background subagent started: ${executionId}`, ...notes, ...delegationAdmissionNotes(capsule)].join('\n');
+
+/**
+ * What a Task-owned delegation takes from the Task's execution requirements when the Capsule leaves it out: the
+ * required profile when none is named, and the required methods the Capsule does not list. The notes say what was taken.
+ * A profile the Capsule names differently is left for the start to refuse.
+ */
+async function withTaskExecutionDefaults(
+  ownerSessionId: string | null,
+  taskId: string,
+  capsule: DelegationCapsule,
+): Promise<{ capsule: DelegationCapsule; notes: string[] }> {
+  if (!taskId || !ownerSessionId) return { capsule, notes: [] };
+  const required = (await new TaskRegistry(createSessionTaskStore(ownerSessionId)).getTask(taskId))
+    ?.executionRequirements;
+  if (!required) return { capsule, notes: [] };
+  const notes: string[] = [];
+  const takesProfile = !capsule.profile?.trim() && required.profileId;
+  if (takesProfile) notes.push(`profile ${required.profileId} was taken from Task ${taskId} executionRequirements.`);
+  const addedSkills = required.requiredSkillIds.filter((id) => !capsule.requiredSkillIds.includes(id));
+  if (addedSkills.length)
+    notes.push(`requiredSkillIds ${addedSkills.join(', ')} were added from Task ${taskId} executionRequirements.`);
+  if (!notes.length) return { capsule, notes };
+  return {
+    capsule: freezeDelegationCapsule({
+      ...capsule,
+      ...(takesProfile ? { profile: required.profileId } : {}),
+      requiredSkillIds: [...capsule.requiredSkillIds, ...addedSkills],
+    }),
+    notes,
+  };
+}
+
+/** A nested delegation runs under the execution it belongs to; a different one the caller names is replaced and said so. */
+function delegationParentExecutionId(
+  inherited: { executionId?: string } | null,
+  requested: string | undefined,
+  notes: string[],
+): string | undefined {
+  if (!inherited?.executionId) return requested;
+  if (requested && requested !== inherited.executionId)
+    notes.push(`parentExecutionId ${requested} was replaced by this execution's own ${inherited.executionId}.`);
+  return inherited.executionId;
+}
+
+/** The refusal of a background delegation names the condition it lacks and the call that meets it. */
+function backgroundRequirementDenial(
+  taskId: string,
+  ownerSessionId: string | null,
+  available: boolean,
+): AppError | null {
+  if (!taskId)
+    return new AppError(
+      'BACKGROUND_REQUIRES_TASK',
+      'background mode requires taskId: create a Task with task_create and pass its id, or use mode=wait.',
+    );
+  if (!ownerSessionId)
+    return new AppError(
+      'BACKGROUND_REQUIRES_TASK',
+      'background mode requires a session-owned Task; this execution has no owning session. Use mode=wait.',
+    );
+  if (!available)
+    return new AppError(
+      'BACKGROUND_REQUIRES_TASK',
+      'background mode is unavailable in this runtime (no background service is attached). Use mode=wait.',
+    );
+  return null;
+}
+
 /** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
 function delegationErrorCode(
   result: { status: string; sourceFailure?: { code: string } },
@@ -51,6 +180,15 @@ function delegationErrorCode(
   return undefined;
 }
 
+const collectsUnder = (id: string, rootTaskId: string, tasks: readonly { id: string; parentTaskId?: string }[]) => {
+  for (let current = tasks.find((item) => item.id === id); current?.parentTaskId;) {
+    if (current.parentTaskId === rootTaskId) return true;
+    const parentId: string = current.parentTaskId;
+    current = tasks.find((item) => item.id === parentId);
+  }
+  return false;
+};
+
 /** A nested delegation may own only a descendant of the Task its own execution belongs to. */
 async function assertDescendantTask(ownerSessionId: string, rootTaskId: string, taskId: string): Promise<void> {
   const tasks = await new TaskRegistry(createSessionTaskStore(ownerSessionId)).listTasks();
@@ -60,7 +198,11 @@ async function assertDescendantTask(ownerSessionId: string, rootTaskId: string, 
     const parentId = current.parentTaskId;
     current = tasks.find((item) => item.id === parentId);
   }
-  throw new AppError('TASK_SCOPE_DENIED', 'nested delegation must target a descendant of the owning Task.');
+  const descendants = tasks.filter((item) => collectsUnder(item.id, rootTaskId, tasks)).map((item) => item.id);
+  throw new AppError(
+    'TASK_SCOPE_DENIED',
+    `nested delegation must target a descendant of the owning Task ${rootTaskId}; ${taskId} is not one. ${descendants.length ? `Its descendants: ${descendants.join(', ')}.` : 'It has no descendants yet: create one with task_create and parentTaskId.'}`,
+  );
 }
 
 export function createSubagentTools(
@@ -78,7 +220,7 @@ export function createSubagentTools(
     name: 'subagent',
     label: 'Subagent',
     description:
-      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Task with a required profile must use that exact profile. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
+      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Task with a required profile and methods supplies them when the Capsule omits profile or requiredSkillIds (the result says so); naming a different profile is refused. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
     parameters: {
       ...DELEGATION_CAPSULE_JSON_SCHEMA,
       properties: {
@@ -128,6 +270,12 @@ export function createSubagentTools(
         };
       }
       const turn = capturedTurn ?? activeTurns.getActiveTurn(sessionId);
+      const resolvedSessionId = sessionId ?? turn?.eventSink?.sessionId ?? null;
+      const inheritedScope = resolvedSessionId ? getDelegatedTaskScope(resolvedSessionId) : null;
+      const ownerSessionId = inheritedScope?.ownerSessionId ?? resolvedSessionId;
+      const defaults = await withTaskExecutionDefaults(ownerSessionId, taskId, capsule);
+      capsule = defaults.capsule;
+      const notes = defaults.notes;
       const targetProfile = (capsule.profile?.trim() || parentAgentId) as AgentRole;
       const delegates = turn?.runtimePlan?.profileDelegates ?? [];
       const authorized =
@@ -135,7 +283,7 @@ export function createSubagentTools(
           ? targetProfile === parentAgentId
           : targetProfile === parentAgentId || delegates.includes(targetProfile);
       if (!authorized) {
-        throw new AppError('SUBAGENT_DELEGATE_DENIED', `${targetProfile} is not in the frozen profileDelegates set.`);
+        throw new AppError('SUBAGENT_DELEGATE_DENIED', delegateDeniedText(targetProfile, parentAgentId, delegates));
       }
       const parentAccessCeiling = turn?.runtimePlan?.accessCeiling;
       if (!parentAccessCeiling) {
@@ -144,28 +292,14 @@ export function createSubagentTools(
           "delegation needs the delegating turn's frozen runtime plan.",
         );
       }
-      const resolvedSessionId = sessionId ?? turn.eventSink?.sessionId ?? null;
-      const inheritedScope = resolvedSessionId ? getDelegatedTaskScope(resolvedSessionId) : null;
-      const ownerSessionId = inheritedScope?.ownerSessionId ?? resolvedSessionId;
-      if (inheritedScope?.executionId && parentExecutionId && parentExecutionId !== inheritedScope.executionId) {
-        throw new AppError('TASK_SCOPE_DENIED', 'parentExecutionId must match the delegated execution binding.');
-      }
-      const effectiveParentExecutionId = inheritedScope?.executionId ?? parentExecutionId;
+      const effectiveParentExecutionId = delegationParentExecutionId(inheritedScope, parentExecutionId, notes);
       if (taskId && inheritedScope)
         await assertDescendantTask(inheritedScope.ownerSessionId, inheritedScope.rootTaskId, taskId);
-      capsule = await admitDelegationSubjects({
-        ownerSessionId,
-        capsule,
-        targetProfile,
-        projectRootPath: turn.eventSink?.projectRootPath ?? null,
-      });
+      const projectRootPath = turn.eventSink?.projectRootPath ?? null;
+      capsule = await admitDelegationSubjects({ ownerSessionId, taskId, capsule, targetProfile, projectRootPath });
       if (mode === 'background') {
-        if (!taskId || !ownerSessionId || !startBackground) {
-          throw new AppError(
-            'BACKGROUND_REQUIRES_TASK',
-            'background mode requires a session-owned task and background runtime.',
-          );
-        }
+        const denial = backgroundRequirementDenial(taskId, ownerSessionId, startBackground !== undefined);
+        if (denial || !ownerSessionId || !startBackground) throw denial!;
         const execution = await startBackground({
           sessionId: ownerSessionId,
           parentToolCallId: toolCallId,
@@ -176,14 +310,14 @@ export function createSubagentTools(
           parentAccessCeiling,
           targetProfile,
           capsule,
-          projectRootPath: turn.eventSink?.projectRootPath ?? null,
+          projectRootPath,
           projectId: turn.eventSink?.projectId ?? null,
           policyBudget: turn.policyBudget,
           subagentBudget: turn.subagentBudget,
           parentOnEvent: turn.eventSink?.onEvent,
         });
         return {
-          content: [{ type: 'text', text: `Background subagent started: ${execution.id}` }],
+          content: [{ type: 'text', text: backgroundStartedText(execution.id, capsule, notes) }],
           details: {
             subagentId: execution.id,
             profile: targetProfile,
@@ -209,10 +343,8 @@ export function createSubagentTools(
         const parentExecution = effectiveParentExecutionId
           ? await registry.getExecution(effectiveParentExecutionId)
           : null;
-        const previousExecution = (await registry.listExecutions(taskId)).at(-1);
         const rootBudgetId =
-          parentExecution?.rootBudgetId ??
-          (await bindTaskRootBudget(registry, ownerSessionId, turn.policyBudget, previousExecution?.rootBudgetId));
+          parentExecution?.rootBudgetId ?? (await bindTaskRootBudget(registry, ownerSessionId, turn.policyBudget));
         const startedAt = Date.now();
         execution = await registry.startExecution(taskId, {
           mode: 'subagent',
@@ -220,6 +352,7 @@ export function createSubagentTools(
           requestedProfileId: targetProfile,
           requiredSkillIds: capsule.requiredSkillIds,
           requestedInputArtifactRefs: delegationCapsuleArtifactRefs(capsule),
+          requestedChallengeRefs: capsule.challengeRefs,
           parentExecutionId: effectiveParentExecutionId,
           rootBudgetId,
           frozenPlanRef: `capsule:sha256:${createHash('sha256').update(JSON.stringify(capsule)).digest('hex')}`,
@@ -255,7 +388,7 @@ export function createSubagentTools(
           capsule,
           parentSessionId: sessionId ?? null,
           parentOnEvent: turn.eventSink?.onEvent,
-          projectRootPath: turn.eventSink?.projectRootPath ?? null,
+          projectRootPath,
           projectId: turn.eventSink?.projectId ?? null,
           parentTurn: turn,
           taskId: taskId || undefined,
@@ -284,33 +417,23 @@ export function createSubagentTools(
           subagentId: generateEventId('subagent'),
         };
       }
-      const { envelope, resultArtifact } = persistAndNormalizeSubagentOutcome({
+      const { envelope: produced, resultArtifact } = persistAndNormalizeSubagentOutcome({
         ownerSessionId,
         artifactOwnerId: execution?.id ?? result.subagentId,
         payload: result,
         outcome: result,
       });
+      let envelope = produced;
       try {
-        if (execution && ownerSessionId) {
-          const registry = new TaskRegistry(createSessionTaskStore(ownerSessionId));
-          await settleSubagentTaskExecution({
-            registry,
-            execution,
-            outcomeStatus: result.status,
-            envelope,
-            finalPolicyBudget: result.policyBudget,
-            resultArtifact,
-            rethrowOnError: true,
-          });
-        }
+        envelope = await settleWaitedExecution(execution, ownerSessionId, result, produced, resultArtifact);
       } finally {
         releaseExecutionBudgetObserver?.();
         unregisterOwner?.();
         sourceSignal.removeEventListener('abort', forwardAbort);
       }
       return {
-        content: [{ type: 'text', text: JSON.stringify(projectSubagentResult(envelope)) }],
-        isError: result.status !== 'complete',
+        content: [{ type: 'text', text: subagentResultText(envelope, result, capsule, notes) }],
+        isError: delegationFailed(result, produced, envelope),
         details: {
           subagentId: result.subagentId,
           profile: targetProfile,

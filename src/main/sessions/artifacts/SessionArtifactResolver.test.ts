@@ -89,7 +89,7 @@ describe('SessionArtifactResolver', () => {
     },
   );
 
-  it('explains how to correct JSON inspection on an image without changing its grant or bytes', () => {
+  it('explains how to correct a text selection on an image without changing its grant or bytes', () => {
     const a = makeSession('image-json-retry');
     const resolver = createResolver({ [a.sessionId]: a.sessionPath });
     const png = Buffer.from(
@@ -98,44 +98,53 @@ describe('SessionArtifactResolver', () => {
     );
     const saved = resolver.write(a.sessionId, 'session://tool-outputs/original.png', png, { mimeType: 'image/png' });
     expect(() =>
-      resolver.read(a.sessionId, saved.uri, { expectedHash: saved.hash, includeImageData: true, jsonTextPointers: [] }),
-    ).toThrow('Omit jsonTextPointers entirely for image or plain-text reads');
+      resolver.read(a.sessionId, saved.uri, { expectedHash: saved.hash, includeImageData: true, textPointer: '' }),
+    ).toThrow('Omit it for images or plain text');
     const corrected = resolver.read(a.sessionId, saved.uri, { expectedHash: saved.hash, includeImageData: true });
     expect(corrected.mimeType).toBe('image/png');
     expect(corrected.hash).toBe(saved.hash);
     expect(Buffer.from(corrected.imageData!, 'base64')).toEqual(png);
-    expect(corrected.jsonInspection).toBeUndefined();
+    expect(corrected.textView).toBeUndefined();
     expect(() =>
       resolver.read(a.sessionId, saved.uri, { expectedHash: '0'.repeat(64), includeImageData: true }),
     ).toThrow('ARTIFACT_HASH_MISMATCH');
   });
 
-  it('inspects the whole hash-bound JSON independently of a short displayed page', () => {
-    const a = makeSession('inspect-own');
-    const b = makeSession('inspect-other');
+  it('shows decoded JSON paged by the shown text while the hash stays the file identity', () => {
+    const a = makeSession('decode-own');
+    const b = makeSession('decode-other');
     const resolver = createResolver({ [a.sessionId]: a.sessionPath, [b.sessionId]: b.sessionPath });
     const uri = 'session://tool-outputs/data.json';
-    const saved = resolver.write(a.sessionId, uri, JSON.stringify({ payload: '{"numbers":[1,2,3]}' }));
+    const saved = resolver.write(a.sessionId, uri, JSON.stringify({ body: '{"events":[{"id":1}]}' }));
     resolver.write(b.sessionId, uri, '{"private":true}');
-    const read = resolver.read(a.sessionId, uri, {
-      expectedHash: saved.hash,
-      maxBytes: 8,
-      jsonTextPointers: ['/payload'],
-    });
-    expect(read.truncated).toBe(true);
-    expect(read.jsonInspection).toMatchObject({ numberCount: 3, arrayLengths: { '3': 1 } });
-    expect(read.jsonInspection?.layers[0].sha256).toBe(saved.hash);
-    expect(() => resolver.read(a.sessionId, uri, { jsonTextPointers: [] })).toThrow('ARTIFACT_HASH_REQUIRED');
-    expect(() =>
-      resolver.read(a.sessionId, uri, { expectedHash: '0'.repeat(64), jsonTextPointers: ['/missing'] }),
-    ).toThrow('ARTIFACT_HASH_MISMATCH');
-    expect(() => resolver.read(b.sessionId, uri, { expectedHash: saved.hash, jsonTextPointers: [] })).toThrow(
+    const raw = resolver.read(a.sessionId, uri, {});
+    expect(raw.text).toBe('{"body":"{\\"events\\":[{\\"id\\":1}]}"}');
+    expect(raw.textView).toBeUndefined();
+    const shown = resolver.read(a.sessionId, uri, { decodeJson: true });
+    expect(shown.hash).toBe(saved.hash);
+    expect(shown.text).toBe(JSON.stringify({ body: { events: [{ id: 1 }] } }, null, 2));
+    expect(shown.textView?.layers[0].sha256).toBe(saved.hash);
+    const short = resolver.read(a.sessionId, uri, { decodeJson: true, maxBytes: 8 });
+    expect(short.truncated).toBe(true);
+    expect(short.next).toBeDefined();
+    expect(() => resolver.read(b.sessionId, uri, { expectedHash: saved.hash, decodeJson: true })).toThrow(
       'ARTIFACT_HASH_MISMATCH',
     );
     const text = resolver.write(a.sessionId, 'session://tool-outputs/data.txt', '{}');
-    expect(() => resolver.read(a.sessionId, text.uri, { expectedHash: text.hash, jsonTextPointers: [] })).toThrow(
+    expect(() => resolver.read(a.sessionId, text.uri, { expectedHash: text.hash, textPointer: '' })).toThrow(
       'ARTIFACT_MIME_DENIED',
     );
+    expect(resolver.read(a.sessionId, text.uri, { decodeJson: true }).text).toBe('{}');
+  });
+
+  it('names the current sha256 when expectedHash does not match, and does not require one for a pointer', () => {
+    const a = makeSession('mismatch');
+    const resolver = createResolver({ [a.sessionId]: a.sessionPath });
+    const saved = resolver.write(a.sessionId, 'session://tool-outputs/data.json', '{"value":"x"}');
+    expect(() =>
+      resolver.read(a.sessionId, saved.uri, { expectedHash: '0'.repeat(64), textPointer: '/value' }),
+    ).toThrow(saved.hash);
+    expect(resolver.read(a.sessionId, saved.uri, { textPointer: '/value' }).text).toBe('x');
   });
 
   it('writes atomically, hashes, and reads back a JSON artifact', () => {

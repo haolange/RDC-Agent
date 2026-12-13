@@ -1,6 +1,7 @@
 /**
  * ToolCallDispatch — runs the tool calls of one assistant message through the executor: only
- * consecutive concurrency-safe groups run in parallel, and every call emits start/update/end events.
+ * consecutive concurrency-safe groups run in parallel, and every call emits start/update/end events. A call that is
+ * not started still ends with its reason, so the work trace shows why instead of leaving it pending.
  */
 
 import { executeConcurrentToolGroups } from './ConcurrentToolScheduler';
@@ -42,6 +43,18 @@ export async function executeToolCalls(
   _maxConcurrency?: number,
 ): Promise<ExecuteToolCallsResult> {
   const toolCalls = assistantMessage.content.filter((c): c is ToolCallContent => c.type === 'toolCall');
+  const started = new Set<string>();
+  const readOnly = (toolCall: ToolCallContent) => toolExecutor?.isReadOnlyCall?.(toolCall) === true;
+  const endWithoutStart = (result: ToolResultMessage): ToolResultMessage => {
+    stream.push({
+      type: 'tool_execution_end',
+      toolCallId: result.toolCallId,
+      toolName: result.toolName,
+      result,
+      durationMs: 0,
+    });
+    return result;
+  };
 
   const executeOne = async (toolCall: ToolCallContent, index: number): Promise<ToolResultMessage> => {
     void index;
@@ -49,6 +62,7 @@ export async function executeToolCalls(
     const onExecutionStart = (permissionState?: RuntimePermissionState) => {
       if (startTime !== undefined) return;
       startTime = Date.now();
+      started.add(toolCall.id);
       stream.push({
         type: 'tool_execution_start',
         toolCallId: toolCall.id,
@@ -98,13 +112,24 @@ export async function executeToolCalls(
     reserve: (group) => toolExecutor?.reserveDispatchBudget?.([...group]) ?? { ok: true },
     executeOne,
     createBudgetFailure: (toolCall, _index, limit) =>
-      createToolCallFailure(toolCall, `POLICY_LIMIT_EXCEEDED: ${limit}; tool execution was not started.`, {
-        code: 'POLICY_LIMIT_EXCEEDED',
-        limit,
-      }),
+      endWithoutStart(
+        createToolCallFailure(toolCall, `POLICY_LIMIT_EXCEEDED: ${limit}; tool execution was not started.`, {
+          code: 'POLICY_LIMIT_EXCEEDED',
+          limit,
+        }),
+      ),
     createNotStarted: (toolCall, _index, reason) =>
-      createToolCallFailure(toolCall, `TOOL_GROUP_NOT_STARTED: ${reason}`, { code: 'TOOL_GROUP_NOT_STARTED', reason }),
-    isErrorResult: (result) => result.isError === true,
+      endWithoutStart(
+        createToolCallFailure(toolCall, `TOOL_GROUP_NOT_STARTED: ${reason}`, {
+          code: 'TOOL_GROUP_NOT_STARTED',
+          reason,
+        }),
+      ),
+    // Refused before it started (schema, permission, an unknown name) or read-only: it changed nothing.
+    blocksLaterCalls: (toolCall, _index, result) =>
+      result.isError === true && started.has(toolCall.id) && !readOnly(toolCall),
+    runsAfterFailure: (toolCall) => readOnly(toolCall),
+    label: (toolCall, index) => `${toolCall.name} (call ${index + 1} of this message)`,
     shouldStopAfterResult: (result) => toolExecutor?.shouldEndTurnAfterToolResult?.(result) === true,
     signal: stream.signal,
   });

@@ -16,14 +16,16 @@ import { globTool as productionGlob } from '../tools/primitives/GlobTool';
 import { grepTool as productionGrep } from '../tools/primitives/GrepTool';
 import { writeFileTool as productionWriteFile } from '../tools/primitives/WriteFileTool';
 import { editFileTool as productionEditFile } from '../tools/primitives/EditFileTool';
-import { webSearchTool as productionWebSearch } from '../tools/primitives/WebTools';
+import { webFetchTool, webSearchTool as productionWebSearch } from '../tools/primitives/WebTools';
 import { deleteFileTool as productionDeleteFile } from '../tools/file/DeleteFileTool';
 import { moveFileTool as productionMoveFile } from '../tools/file/MoveFileTool';
 import { shellTool as productionShell } from '../tools/primitives/ShellTool';
 import { RDC_PROBE_TOOL_SPEC } from '../orchestration/RdcProbeTool';
 import { appPathService } from '../../runtime/AppPathService';
+import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
 import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
 import { AgentPermissionPolicyService, registerRdcShellBaseline } from './AgentPermissionPolicy';
+import { routeAdmissionRequest } from './PermissionAdmission';
 
 registerRdcShellBaseline(evaluateRdcShellBaseline);
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
@@ -140,10 +142,15 @@ const deleteFileTool: AgentTool = {
   execute: async () => ({ content: [{ type: 'text', text: 'ok' }] }),
 };
 
-it('classifies replay lifecycle separately from read-only probe queries', () => {
+it('classifies replay lifecycle separately from read-only probe observations, which follow per-operation policy', () => {
   const service = new AgentPermissionPolicyService();
   const tool: AgentTool = { ...readFileTool, name: 'rdc_probe', effects: undefined, spec: RDC_PROBE_TOOL_SPEC };
-  const decision = (action: string, mode: AgentPermissionMode, ceiling: 'full' | 'read-only', policy = {}) =>
+  const decision = (
+    args: Record<string, unknown>,
+    mode: AgentPermissionMode,
+    ceiling: 'full' | 'read-only',
+    policy = {},
+  ) =>
     service.evaluate({
       ...permissionInput({
         mode,
@@ -153,20 +160,37 @@ it('classifies replay lifecycle separately from read-only probe queries', () => 
         deniedCommandPrefixes: [],
       }),
       tool,
-      toolCall: { id: 'probe', name: 'rdc_probe', arguments: { action } },
+      toolCall: { id: 'probe', name: 'rdc_probe', arguments: args },
       accessCeiling: ceiling,
       compiledPolicy: compileFixturePolicy(policy),
     });
-  expect(decision('probe', 'auto-review', 'read-only').action).toBe('allow');
-  expect(decision('capture_select', 'full-access', 'read-only').action).toBe('deny');
-  expect(decision('capture_select', 'auto-review', 'full').action).toBe('auto_review');
-  expect(decision('capture_restore', 'auto-review', 'full')).toMatchObject({
+  const observe = (operation: string) => ({ action: 'probe', rdc: { operation, args: {} } });
+  expect(decision(observe('rd.event.search_actions'), 'auto-review', 'read-only')).toMatchObject({
+    action: 'allow',
+    operation: 'rd.event.search_actions',
+  });
+  expect(
+    decision(observe('rd.debug.pixel_history'), 'full-access', 'read-only', {
+      deniedTools: ['rd.debug.pixel_history'],
+    }),
+  ).toMatchObject({ action: 'deny', operation: 'rd.debug.pixel_history' });
+  expect(
+    decision(observe('rd.export.texture'), 'full-access', 'read-only', {
+      approvalFloorByTool: { 'rd.export.texture': 'user' },
+    }),
+  ).toMatchObject({ action: 'ask_user', operation: 'rd.export.texture' });
+  const lifecycle = (action: string) => ({ action });
+  expect(decision(lifecycle('capture_select'), 'full-access', 'read-only').action).toBe('deny');
+  expect(decision(lifecycle('capture_select'), 'auto-review', 'full').action).toBe('auto_review');
+  expect(decision(lifecycle('capture_restore'), 'auto-review', 'full')).toMatchObject({
     action: 'auto_review',
     operation: 'capture_restore',
     requiresHostChecks: true,
   });
-  expect(decision('capture_select', 'full-access', 'full').action).toBe('allow');
-  expect(decision('capture_select', 'full-access', 'full', { approval: 'mutation' }).action).toBe('ask_user');
+  expect(decision(lifecycle('capture_select'), 'full-access', 'full').action).toBe('allow');
+  expect(decision(lifecycle('capture_select'), 'full-access', 'full', { approval: 'mutation' }).action).toBe(
+    'ask_user',
+  );
 });
 
 function makeReadFileToolCall(path: string): ToolCall {
@@ -248,6 +272,31 @@ describe('AgentPermissionPolicyService external reads', () => {
     expect(decision.temporaryPathRoots).toEqual(['*']);
   });
 
+  it('publishes a project file as an output without approval, and treats a path outside the project as an external read', () => {
+    const production = createOutputRegistrationTool({ sessionId: 's', runId: 'r', projectRootPath: workspaceRoot });
+    const tool: AgentTool = {
+      name: production.name,
+      description: production.description,
+      parameters: production.parameters,
+      spec: production.spec,
+      permissionHint: production.permissionHint,
+      effects: production.effects,
+      execute: async () => ({ content: [{ type: 'text', text: 'ok' }] }),
+    };
+    const publish = (target: string) =>
+      service.evaluate({
+        ...permissionInput(mockSettings.agentRuntime.permissions),
+        tool,
+        toolCall: { id: 'tc-output', name: 'output_register', arguments: { path: target, kind: 'screenshot' } },
+        projectRootPath: workspaceRoot,
+      });
+    for (const mode of ['default', 'auto-review'] as const) {
+      mockSettings.agentRuntime.permissions.mode = mode;
+      expect(publish(path.join(workspaceRoot, 'out', 'before.png'))).toMatchObject({ action: 'allow' });
+      expect(publish(path.join(externalRoot, 'before.png')).action).not.toBe('allow');
+    }
+  });
+
   it('requests approval for default-mode external reads', () => {
     mockSettings.agentRuntime.permissions.mode = 'default';
 
@@ -291,18 +340,21 @@ describe('AgentPermissionPolicyService external reads', () => {
     expect(decision.temporaryPathRoots).toContain(path.join(readableRoot, 'notes.txt'));
   });
 
-  it('allows default-mode reads inside the current session attachments directory', () => {
+  it('allows default-mode reads inside the current session attachments and artifacts directories', () => {
     mockSettings.agentRuntime.permissions.mode = 'default';
     const attachmentsRoot = path.join(fixtureRoot, 'session-a', 'attachments');
-    const decision = service.evaluate({
-      ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: readFileTool,
-      toolCall: makeReadFileToolCall(path.join(attachmentsRoot, 'notes.txt')),
-      projectRootPath: workspaceRoot,
-      sessionAttachmentsRoot: attachmentsRoot,
-    });
-    expect(decision.action).toBe('allow');
-    expect(decision.temporaryPathRoots).toContain(path.join(attachmentsRoot, 'notes.txt'));
+    const artifactsRoot = path.join(fixtureRoot, 'session-a', 'session-artifacts');
+    for (const target of [path.join(attachmentsRoot, 'notes.txt'), path.join(artifactsRoot, 'evidence', 'a.json')]) {
+      const decision = service.evaluate({
+        ...permissionInput(mockSettings.agentRuntime.permissions),
+        tool: readFileTool,
+        toolCall: makeReadFileToolCall(target),
+        projectRootPath: workspaceRoot,
+        sessionReadRoots: [attachmentsRoot, artifactsRoot],
+      });
+      expect(decision.action).toBe('allow');
+      expect(decision.temporaryPathRoots).toContain(target);
+    }
   });
 
   it('does not grant write tools the session attachments root', () => {
@@ -317,9 +369,30 @@ describe('AgentPermissionPolicyService external reads', () => {
         arguments: { path: path.join(attachmentsRoot, 'notes.txt') },
       },
       projectRootPath: workspaceRoot,
-      sessionAttachmentsRoot: attachmentsRoot,
+      sessionReadRoots: [attachmentsRoot],
     });
     expect(decision.action).toBe('ask_user');
+  });
+
+  it('reads one named RDC-Tool artifact without approval but never lists the store', async () => {
+    mockSettings.agentRuntime.permissions.mode = 'default';
+    const intermediate = path.join(fixtureRoot, 'rdc-tool-intermediate');
+    vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
+      ...appPathService.getUserRdcPaths(),
+      rdcIntermediateRoot: intermediate,
+    });
+    const hash = '898f'.padEnd(64, '0');
+    const file = path.join(intermediate, 'artifacts', '89', '8f', hash);
+    const read = (target: string) =>
+      service.evaluate({
+        ...permissionInput(mockSettings.agentRuntime.permissions),
+        tool: readFileTool,
+        toolCall: makeReadFileToolCall(target),
+        projectRootPath: workspaceRoot,
+      });
+    expect(read(file)).toMatchObject({ action: 'allow', temporaryPathRoots: [file] });
+    expect(read(path.join(intermediate, 'artifacts')).action).toBe('ask_user');
+    vi.restoreAllMocks();
   });
 
   it('does not allow reads from another session attachments directory', () => {
@@ -331,7 +404,7 @@ describe('AgentPermissionPolicyService external reads', () => {
       tool: readFileTool,
       toolCall: makeReadFileToolCall(path.join(otherRoot, 'notes.txt')),
       projectRootPath: workspaceRoot,
-      sessionAttachmentsRoot: ownRoot,
+      sessionReadRoots: [ownRoot],
     });
     expect(decision.action).toBe('ask_user');
   });
@@ -378,6 +451,9 @@ describe('structured RDC semantic risk', () => {
     expect(evaluate(args).action).toBe('deny');
     expect(evaluate(args, 'full-access').action).toBe('deny');
   });
+  it('reports a malformed payload as an argument error, not a denial', () => {
+    expect(evaluate({ rdc: { discovery: { kind: 'unknown' } } }).argumentError).toBeInstanceOf(Error);
+  });
 });
 
 describe('AgentPermissionPolicyService network tools', () => {
@@ -402,46 +478,47 @@ describe('AgentPermissionPolicyService network tools', () => {
     expect(decision.action).toBe('allow');
   });
 
-  it('requests approval for network tools in default mode', () => {
-    mockSettings.agentRuntime.permissions.mode = 'default';
-
-    const decision = service.evaluate({
+  const fetchTool: AgentTool = { ...webSearchTool, name: 'web_fetch', effects: webFetchTool.effects };
+  const fetchCall = (url: string): ToolCall => ({ id: 'tc-fetch', name: 'web_fetch', arguments: { url } });
+  const evaluateNetwork = (tool: AgentTool, toolCall: ToolCall, grantedNetworkHosts?: ReadonlySet<string>) =>
+    service.evaluate({
       ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: webSearchTool,
-      toolCall: makeWebSearchToolCall('RenderDoc'),
+      tool,
+      toolCall,
       projectRootPath: 'D:\\Projects\\Demo',
+      grantedNetworkHosts,
     });
 
-    expect(decision.action).toBe('ask_user');
-    expect(decision.reason).toContain('Network tool "web_search" requires approval');
-    expect(decision.risk).toBe('medium');
-  });
+  it.each(['default', 'auto-review', 'custom'] as const)(
+    'runs a search of a fixed public service in %s mode',
+    (mode) => {
+      mockSettings.agentRuntime.permissions.mode = mode;
+      expect(evaluateNetwork(webSearchTool, makeWebSearchToolCall('FDeferredLightUniformStruct')).action).toBe('allow');
+    },
+  );
 
-  it('asks for network access in auto-review mode', () => {
+  it.each(['default', 'custom'] as const)(
+    'asks once per host for a fetch in %s mode and lets the session reach that host afterwards',
+    (mode) => {
+      mockSettings.agentRuntime.permissions.mode = mode;
+      const first = evaluateNetwork(fetchTool, fetchCall('https://docs.unrealengine.com/5.3/en-US/'));
+      expect(first).toMatchObject({ action: 'ask_user', risk: 'medium', sessionHost: 'docs.unrealengine.com' });
+      expect(first.reason).toBe('Network tool "web_fetch" requires approval in the current permission mode.');
+      const granted = new Set(['docs.unrealengine.com']);
+      expect(evaluateNetwork(fetchTool, fetchCall('https://docs.unrealengine.com/other'), granted).action).toBe(
+        'allow',
+      );
+      expect(evaluateNetwork(fetchTool, fetchCall('https://example.com/'), granted).action).toBe('ask_user');
+    },
+  );
+
+  it('sends a fetch to the review model in auto-review mode, without a session grant', () => {
     mockSettings.agentRuntime.permissions.mode = 'auto-review';
-
-    const decision = service.evaluate({
-      ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: webSearchTool,
-      toolCall: makeWebSearchToolCall('RenderDoc'),
-      projectRootPath: 'D:\\Projects\\Demo',
-    });
-
-    expect(decision.action).toBe('ask_user');
-    expect(decision.risk).toBe('medium');
-  });
-
-  it('keeps network tools under approval in custom mode', () => {
-    mockSettings.agentRuntime.permissions.mode = 'custom';
-
-    const decision = service.evaluate({
-      ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: webSearchTool,
-      toolCall: makeWebSearchToolCall('RenderDoc'),
-      projectRootPath: 'D:\\Projects\\Demo',
-    });
-
-    expect(decision.action).toBe('ask_user');
+    const toolCall = fetchCall('https://registry.khronos.org/SPIR-V/');
+    const decision = evaluateNetwork(fetchTool, toolCall);
+    expect(decision).toMatchObject({ action: 'auto_review', risk: 'medium' });
+    expect(decision.sessionHost).toBeUndefined();
+    expect(routeAdmissionRequest({ decision, tool: fetchTool, toolCall })).toEqual({ route: 'model' });
   });
 });
 
@@ -1067,6 +1144,108 @@ describe('file routing across permission modes', () => {
       const config = path.join(root, '.env');
       expect(evaluate(config, 'full-access')).toMatchObject({ action: 'ask_user', rdcProtectedPaths: [config] });
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('takes an RDC-Tool artifact as a native read input without approval and never as an output', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-store-input-'));
+    vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
+      ...appPathService.getUserRdcPaths(),
+      rdcIntermediateRoot: path.join(root, 'rdc-tool-intermediate'),
+    });
+    const source = 'OpFAdd %493';
+    const hash = (await import('node:crypto')).createHash('sha256').update(source).digest('hex');
+    const file = path.join(root, 'rdc-tool-intermediate', 'artifacts', hash.slice(0, 2), hash.slice(2, 4), hash);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, source);
+    const workspace = path.join(root, 'workspace');
+    await mkdir(workspace);
+    const lease = {
+      contextId: 'owned',
+      version: 3,
+      ownerProjectId: 'project',
+      ownerSessionId: 'session',
+      runtimeContext: { replaySessionId: 'replay', captureFileId: 'capture' },
+    };
+    ownership.lease.mockReturnValue(lease);
+    const operation: RdcOperationDefinition = {
+      name: 'rd.example.import',
+      namespace: 'example',
+      description: 'Import',
+      scope: 'replay',
+      effects: ['artifact_write'],
+      evidence_kind: null,
+      prerequisites: [],
+      input_schema: {
+        type: 'object',
+        properties: { session_id: { type: 'string' }, source: { type: 'string' }, out: { type: 'string' } },
+        additionalProperties: false,
+      },
+      path_inputs: [
+        { name: 'source', access: 'read' },
+        { name: 'out', access: 'write' },
+      ],
+      execution_budget: {
+        rule: 'no_progress',
+        min_no_progress_ms: 30_000,
+        max_no_progress_ms: 3_600_000,
+        default_no_progress_ms: 300_000,
+      },
+    };
+    const evaluate = (args: Record<string, string>) =>
+      new AgentPermissionPolicyService().evaluate({
+        ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode: 'default' }),
+        tool: shellTool,
+        toolCall: { id: 'import', name: 'shell', arguments: { rdc: { operation: operation.name, args } } },
+        executionContext: {
+          agentId: 'executor',
+          sessionId: 'session',
+          projectId: 'project',
+          turnId: 'turn',
+          workspaceRoot: workspace,
+          projectRootPath: workspace,
+          rdcBinding: freezeRdcTurnBinding(
+            { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+            [operation],
+            lease,
+          ),
+        },
+      });
+    try {
+      const describe = new AgentPermissionPolicyService().evaluate({
+        ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode: 'default' }),
+        tool: shellTool,
+        toolCall: {
+          id: 'describe',
+          name: 'shell',
+          arguments: { rdc: { discovery: { kind: 'describe', operation: 'rd.example.imprt' } } },
+        },
+        executionContext: {
+          agentId: 'executor',
+          sessionId: 'session',
+          projectId: 'project',
+          turnId: 'turn',
+          workspaceRoot: workspace,
+          projectRootPath: workspace,
+          rdcBinding: freezeRdcTurnBinding(
+            { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+            [operation],
+            lease,
+          ),
+        },
+      });
+      expect(describe.argumentError?.message).toMatch(
+        /^TOOL_ARGUMENTS_INVALID: unknown operation rd\.example\.imprt; closest known operations: rd\.example\.import/u,
+      );
+      expect(evaluate({ source: file, out: path.join(workspace, 'out.bin') })).toMatchObject({ action: 'allow' });
+      const storeOutput = path.join(root, 'rdc-tool-intermediate', 'artifacts', 'ff', 'ff', 'f'.repeat(64));
+      expect(evaluate({ source: file, out: storeOutput })).toMatchObject({
+        action: 'deny',
+        reason: expect.stringContaining('FILE_WRITE_PROTECTED'),
+      });
+    } finally {
+      vi.restoreAllMocks();
       await rm(root, { recursive: true, force: true });
     }
   });

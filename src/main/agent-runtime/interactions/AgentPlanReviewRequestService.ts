@@ -4,7 +4,6 @@ import { buildSharedAgentEvent, type AgentEventBridgeContext } from '../AgentEve
 import { planArtifactWriter, type PlanArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { planReviewStateStore, type PlanReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { runtimeLogService } from '../../runtime/RuntimeLogService';
-import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { resolveRecoverablePlan } from './planReviewRecovery';
 import { resolveApprovedHandoff } from './approvedHandoffRecovery';
@@ -17,7 +16,6 @@ import type {
   ConversationAnswerPlanReviewRequest,
   ConversationAnswerPlanReviewResult,
 } from '@shared/types/planReview';
-import type { PlanTaskRequirement } from '../../sessions/run/planTaskRequirements';
 import type { TurnHandle } from '../orchestration/TurnCoordinator';
 import type { ConversationPlanReview, PlanReviewHandoffIdentity } from '@shared/types/planReview';
 import type { AgentApprovalEventPayload, AgentEvent } from '@shared/types/agentRuntime';
@@ -139,7 +137,7 @@ export class AgentPlanReviewRequestService {
     return next;
   }
 
-  projection(sessionId: string): PlanReviewProjection {
+  projection(sessionId: string, executionError?: string): PlanReviewProjection {
     const live = [...this.pending.values()].find(
       (entry) => (entry.delegatedOwner?.ownerSessionId ?? entry.sessionId) === sessionId,
     );
@@ -153,14 +151,19 @@ export class AgentPlanReviewRequestService {
       if (!source) {
         const cached = this.heads.get(sessionId);
         const handoff = this.busy(sessionId) ? null : resolveApprovedHandoff(sessionId, storedApproval);
+        const error = handoff
+          ? (executionError ?? (cached?.approvedHandoff?.planHash === handoff.planHash ? cached.error : undefined))
+          : undefined;
         if (cached?.decision && (cached.decision.kind !== 'approve' || storedApproval?.status === 'approved')) {
           return this.project(sessionId, null, null, {
             decision: cached.decision,
             approvedHandoff: handoff ?? undefined,
+            error,
           });
         }
         return this.project(sessionId, null, null, {
           approvedHandoff: handoff ?? undefined,
+          error,
         });
       }
       if (source.state.status === 'cancelled') return this.project(sessionId, null, source.reference);
@@ -239,11 +242,6 @@ export class AgentPlanReviewRequestService {
     private readonly writer: PlanArtifactWriter = planArtifactWriter,
     private readonly store: PlanReviewStateStore = planReviewStateStore,
   ) {}
-
-  /** The revisions announce themselves to the planning turn and the right rail (TaskChangeRouting). */
-  private installTaskRevisions(sessionId: string, tasks: readonly PlanTaskRequirement[]): Promise<void> {
-    return new TaskRegistry(createSessionTaskStore(sessionId)).installApprovedTaskRevisions(tasks);
-  }
 
   async request(input: AgentPlanReviewRequestInput): Promise<string> {
     const turnId = input.turnId?.trim();
@@ -389,7 +387,6 @@ export class AgentPlanReviewRequestService {
         {
           writer: this.writer,
           store: this.store,
-          installTaskRevisions: (owner, tasks) => this.installTaskRevisions(owner, tasks),
           isCurrent: () => this.pending.get(input.reviewId) === pending && !pending.signal?.aborted,
           onDiagnostic: (message) =>
             runtimeLogService.log({
@@ -440,7 +437,14 @@ export class AgentPlanReviewRequestService {
         decision: 'approve',
         session: committed.session,
         planReview,
-        handoff: { prompt: committed.handoff.prompt, send: committed.handoff.send },
+        handoff: {
+          prompt: committed.handoff.prompt,
+          send: committed.handoff.send,
+          agent: committed.handoff.agent,
+          planId: pending.planReview.planId,
+          revision: pending.planReview.revision,
+          expectedHash: committed.frozen.hash,
+        },
       };
     } finally {
       pending.answering = false;

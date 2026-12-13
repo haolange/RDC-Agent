@@ -17,20 +17,16 @@
     "src/main/agent-runtime/orchestration/BackgroundTaskTools.ts": {
       "lines": 155
     },
-    "src/main/agent-runtime/orchestration/RdcProbeTool.ts": {
-      "lines": 167,
-      "complexity": 92
-    },
     "src/main/agent-runtime/orchestration/RuntimeToolAssembly.ts": {
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 401,
-      "complexity": 99
+      "lines": 386,
+      "complexity": 92
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 260,
-      "complexity": 79
+      "lines": 241,
+      "complexity": 67
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
       "complexity": 52
@@ -39,14 +35,11 @@
       "lines": 324
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
-      "lines": 233
+      "lines": 216
     },
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
       "lines": 239,
       "complexity": 81
-    },
-    "src/main/agent-runtime/tasks/TaskRegistry.ts": {
-      "complexity": 42
     },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
       "complexity": 80
@@ -61,8 +54,8 @@
       "complexity": 57
     },
     "src/main/agent-runtime/workTrace/DelegatedWorkProjection.ts": {
-      "lines": 267,
-      "complexity": 65
+      "lines": 251,
+      "complexity": 63
     },
     "src/main/browserAppBridge/BrowserAppBridgeServer.ts": {
       "lines": 173
@@ -87,19 +80,12 @@
       "lines": 170,
       "complexity": 84
     },
-    "src/main/rdc/executeRdcShell.ts": {
-      "lines": 317,
-      "complexity": 55
-    },
     "src/main/rdc/RdcDevicePreparation.ts": {
       "lines": 226,
       "complexity": 41
     },
     "src/main/rdc/RdcNativeProtocol.ts": {
-      "complexity": 77
-    },
-    "src/main/rdc/RdcOperationPolicy.ts": {
-      "complexity": 41
+      "complexity": 74
     },
     "src/main/rdc/RdcReplayObservation.ts": {
       "complexity": 44
@@ -123,8 +109,7 @@
       "lines": 198
     },
     "src/main/sessions/artifacts/SessionArtifactResolver.ts": {
-      "lines": 170,
-      "complexity": 74
+      "complexity": 55
     },
     "src/main/sessions/store/ConversationTerminalAppend.ts": {
       "params": 7
@@ -152,9 +137,6 @@
     },
     "src/main/settings/settings-core/SettingsService.ts": {
       "params": 8
-    },
-    "src/renderer/features/composer/ComposerModelEffortControl.tsx": {
-      "complexity": 43
     },
     "src/renderer/features/composer/composerSendFlow.ts": {
       "lines": 232,

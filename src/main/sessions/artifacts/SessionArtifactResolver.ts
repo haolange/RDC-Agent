@@ -25,13 +25,12 @@ import {
   SESSION_ARTIFACT_ROOT_DIR,
 } from './sessionArtifactContract';
 import {
-  inspectArtifactJson,
-  readArtifactJsonText,
-  readDefaultToolResultText,
-  type ArtifactJsonInspection,
+  readArtifactJsonView,
+  searchedMultilineFields,
   type ArtifactJsonTextView,
+  type ArtifactMultilineField,
 } from './SessionArtifactJsonInspection';
-import { searchArtifactText, type ArtifactTextSearch } from './SessionArtifactTextSearch';
+import { selectArtifactSearch, type ArtifactSearchGroup, type ArtifactTextSearch } from './SessionArtifactTextSearch';
 import {
   getSessionArtifactQuotaSnapshot,
   isSessionArtifactTempFile,
@@ -100,9 +99,12 @@ export interface SessionArtifactResolved {
 }
 
 export interface SessionArtifactReadResult {
-  jsonInspection?: ArtifactJsonInspection;
   textView?: ArtifactJsonTextView;
   search?: ArtifactTextSearch;
+  /** Set instead of `search` when several literals were searched: the matches of each. */
+  searchGroups?: ArtifactSearchGroup[];
+  /** Multi-line strings of a JSON view that hold a searched literal, which the view shows as one escaped line. */
+  multilineFields?: ArtifactMultilineField[];
   /** Opt-in native vision payload; absent from ordinary IPC reads. */
   imageData?: string;
   uri: string;
@@ -410,23 +412,17 @@ export class SessionArtifactResolver {
       maxBytes?: number;
       expectedHash?: string;
       includeImageData?: boolean;
-      jsonTextPointers?: string[];
+      /** Show a JSON artifact as a reader sees it: chunks joined and embedded JSON decoded (readArtifactJsonView). */
+      decodeJson?: boolean;
+      /** With decodeJson: start the view at this RFC 6901 pointer. */
       textPointer?: string;
-      search?: string;
+      /** One literal pages by cursor; several return their groups of matches without a cursor. */
+      search?: string | readonly string[];
+      /** Lines of context around each searched match. */
+      contextLines?: number;
     },
   ): SessionArtifactReadResult {
     const resolved = this.resolve(sessionId, uri);
-    if (
-      (options?.jsonTextPointers !== undefined ||
-        options?.textPointer !== undefined ||
-        options?.search !== undefined) &&
-      !options.expectedHash
-    ) {
-      throw new SessionArtifactError(
-        'ARTIFACT_HASH_REQUIRED',
-        'JSON inspection, text selection and search require expectedHash.',
-      );
-    }
     if (!fs.existsSync(resolved.absolutePath)) {
       throw new SessionArtifactError('ARTIFACT_NOT_FOUND', resolved.uri);
     }
@@ -454,36 +450,25 @@ export class SessionArtifactResolver {
     if (options?.expectedHash) {
       const expected = normalizeSha256(options.expectedHash);
       if (expected !== hash && expected !== fileHash) {
-        throw new SessionArtifactError('ARTIFACT_HASH_MISMATCH', 'sha256 does not match expectedHash.');
+        throw new SessionArtifactError(
+          'ARTIFACT_HASH_MISMATCH',
+          `sha256 does not match expectedHash; the current sha256 is ${hash}. Read again with it, or without expectedHash.`,
+        );
       }
     }
-    if (
-      (options?.jsonTextPointers !== undefined || options?.textPointer !== undefined) &&
-      fileMimeType !== 'application/json'
-    ) {
+    if (options?.textPointer !== undefined && fileMimeType !== 'application/json') {
       throw new SessionArtifactError(
         'ARTIFACT_MIME_DENIED',
-        options.textPointer !== undefined
-          ? 'Text selection requires a JSON artifact. Omit textPointer for images or plain text.'
-          : 'JSON inspection requires a JSON artifact. Omit jsonTextPointers entirely for image or plain-text reads; [] explicitly requests JSON inspection. Do not repeat the same rejected arguments.',
+        'textPointer selects inside a JSON artifact. Omit it for images or plain text.',
       );
     }
     if ((options?.search !== undefined || options?.textPointer !== undefined) && mimeType.startsWith('image/')) {
       throw new SessionArtifactError('ARTIFACT_MIME_DENIED', 'Text selection and search do not read image pixels.');
     }
     const view =
-      options?.textPointer !== undefined
-        ? readArtifactJsonText(bytes, options.jsonTextPointers ?? [], options.textPointer)
-        : options?.search !== undefined &&
-            options.jsonTextPointers === undefined &&
-            resolved.category === 'tool-outputs' &&
-            fileMimeType === 'application/json'
-          ? readDefaultToolResultText(bytes)
-          : undefined;
-    const jsonInspection =
-      options?.jsonTextPointers === undefined || view
-        ? undefined
-        : inspectArtifactJson(bytes, options.jsonTextPointers);
+      (options?.decodeJson || options?.textPointer !== undefined) && fileMimeType === 'application/json'
+        ? readArtifactJsonView(bytes, options.textPointer)
+        : undefined;
     const offset = Math.max(1, Math.floor(options?.offset ?? 1));
     const limit = Math.max(
       1,
@@ -517,7 +502,11 @@ export class SessionArtifactResolver {
       Math.min(ARTIFACT_READ_MAX_OUTPUT_BYTES, options?.maxBytes ?? ARTIFACT_READ_MAX_OUTPUT_BYTES),
     );
     if (options?.search !== undefined) {
-      const found = searchArtifactText(text, options.search, { offset, column }, limit, maxBytes);
+      const found = selectArtifactSearch(text, options.search, options, {
+        cursor: { offset, column },
+        limit,
+        maxBytes,
+      });
       return {
         uri: resolved.uri,
         category: resolved.category,
@@ -525,15 +514,13 @@ export class SessionArtifactResolver {
         mimeType,
         hash,
         bytes: byteLength,
-        text: found.text,
-        search: found.search,
+        ...found,
         ...(view ? { textView: view.view } : {}),
-        ...(jsonInspection ? { jsonInspection } : {}),
+        ...searchedMultilineFields(view, options.search),
         truncated: found.next !== undefined,
         offset,
         limit,
         totalLines: lines.length,
-        ...(found.next ? { next: found.next } : {}),
         owner: record.owner,
         source: record.source,
       };
@@ -559,7 +546,6 @@ export class SessionArtifactResolver {
       hash,
       bytes: byteLength,
       text: rendered,
-      ...(jsonInspection ? { jsonInspection } : {}),
       ...(view ? { textView: view.view } : {}),
       truncated,
       offset,

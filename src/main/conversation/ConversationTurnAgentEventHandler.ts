@@ -27,7 +27,7 @@ import {
   upsertWorkBlock,
 } from '../agent-runtime/workTrace/ConversationWorkTrace';
 import { delegationTraceStore } from '../agent-runtime/workTrace/DelegationTraceStore';
-import { normalizeTaskSnapshotItems } from '../agent-runtime/workTrace/ConversationTaskSnapshot';
+import { normalizeTaskSnapshotItems, upsertTaskSnapshot } from '../agent-runtime/workTrace/ConversationTaskSnapshot';
 import { mergeThinkingPayload } from '../agent-runtime/workTrace/ConversationThinkingArtifacts';
 import { isActiveRun, isLoopTool, summarizeRuntimePayload } from './ConversationRoutePreflight';
 import {
@@ -487,7 +487,7 @@ function onDelegatedInteraction(
         toolName: payload.toolName ?? 'approval',
         delegatedRequest,
         status: pending ? 'running' : rejected ? 'error' : 'complete',
-        argsPreview: `Child execution ${delegatedRequest.executionId}`,
+        argsPreview: payload.argumentsPreview ?? `Child execution ${delegatedRequest.executionId}`,
         userInputQuestions:
           payload.kind === 'ask_user' ? normalizeAskUserQuestions({ questions: payload.questions }) : undefined,
         planReview: payload.kind === 'plan_review' ? payload.planReview : undefined,
@@ -505,6 +505,7 @@ function onDelegatedInteraction(
                 verdict: payload.verdict,
                 failedChecks: payload.failedChecks,
                 escalatedFrom: payload.escalatedFrom,
+                ...(payload.sessionHost ? { sessionHost: payload.sessionHost } : {}),
                 errorCode: payload.errorCode,
               },
       }),
@@ -605,6 +606,7 @@ function onApprovalRequested(turn: AgentEventTurn, event: AgentEventOf<'approval
         verdict: payload.verdict,
         failedChecks: payload.failedChecks,
         escalatedFrom: payload.escalatedFrom,
+        sessionHost: payload.sessionHost,
         errorCode: payload.errorCode,
       },
       currentLoopOptions(),
@@ -717,26 +719,13 @@ function onToolCompleted(turn: AgentEventTurn, event: AgentEventOf<'tool.complet
 /** Task snapshots for the Tasks history card. */
 function onTaskChanged(turn: AgentEventTurn, event: AgentEventOf<'task.created' | 'task.updated'>): void {
   const { commitAssistantMessage, currentLoopId, turnStreamState } = turn;
-  const items = normalizeTaskSnapshotItems(event.payload);
-  const completed = items.filter((item) => item.status === 'completed').length;
-  const snapshotId = `task-snapshot-${event.id}`;
   commitAssistantMessage('message_patched', {
-    workTrace: upsertWorkBlock(turnStreamState.assistantMessage.workTrace, snapshotId, {
-      kind: 'task_snapshot',
-      parentLoopId: currentLoopId(),
-      title: event.type === 'task.created' ? 'Tasks added' : 'Tasks updated',
-      stage: 'task',
-      status: 'complete',
-      taskSnapshot: {
-        change: event.type === 'task.created' ? 'created' : 'updated',
-        completed,
-        total: items.length,
-        items,
-      },
-      summary: `${completed} of ${items.length} completed`,
-      startedAt: event.timestamp,
-      completedAt: event.timestamp,
-    }),
+    workTrace: upsertTaskSnapshot(
+      turnStreamState.assistantMessage.workTrace,
+      event,
+      normalizeTaskSnapshotItems(event.payload),
+      currentLoopId(),
+    ),
   });
 }
 

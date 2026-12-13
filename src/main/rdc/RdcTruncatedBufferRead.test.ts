@@ -8,6 +8,10 @@ import type { RdcOperationDefinition } from './RdcOperationCatalog';
 const mock = vi.hoisted(() => ({ execute: vi.fn(), lease: vi.fn(), quarantine: vi.fn(), observe: vi.fn() }));
 vi.mock('./RdcSessionService', () => ({ rdcSessionService: { observeAgentOperation: mock.observe } }));
 vi.mock('./RdcCliInvokerService', () => ({ rdcCliInvokerService: { executeCLI: mock.execute } }));
+vi.mock('./RdcExecutionReceipts', async (original) => ({
+  ...(await original<typeof import('./RdcExecutionReceipts')>()),
+  rdcExecutionReceipts: { listEach: () => [] },
+}));
 vi.mock('./RdcRuntimeContextRegistry', () => ({
   assertRdcContextLeaseOwnership: mock.lease,
   getRdcContextLease: vi.fn(),

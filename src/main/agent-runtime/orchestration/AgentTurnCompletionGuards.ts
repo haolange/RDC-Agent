@@ -6,11 +6,13 @@
 
 import { AppError } from '@shared/errors/appError';
 import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
+import { ownsReplayLifecycle } from '@shared/types/agentManifest';
+import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from '../permissions/PolicyCompiler';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { isMissionCompletionError } from '../../investigation/missionCompletionContract';
 import { captureRestoreExitFor, type CaptureRestoreFailureEntry } from './ApprovedCaptureController';
-import { listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
+import { declaredTaskSettlement, listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
 import {
   renderRestorationNotice,
@@ -29,6 +31,8 @@ import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 type ApprovedGoalClosingCheck = (validate?: () => unknown) => Promise<string | undefined>;
 type CaptureRestorationFeedback = (
   declaration: TurnCompletionDeclaration | null,
+  /** `restore`: the call may move the capture back to its signed entry itself (a recorded turn_complete). */
+  options?: { restore?: boolean },
 ) => Promise<RestorationNotice | undefined>;
 
 /** At commit, independently recheck signed interventions and sign the entry position for a managed capture. */
@@ -90,13 +94,40 @@ function restorationEntriesNotice(
 }
 
 /**
+ * Whether the host may move the capture back to its entry on the turn's behalf: the same lifecycle step the owning
+ * General runs with rdc_probe capture_restore (low risk, verified against the signed entry), so it needs that Agent's
+ * ownership and a policy that neither denies nor asks about it.
+ */
+function hostMayRestoreCapture(run: AgentTurnRun): boolean {
+  const plan = run.turnHandle.runtimePlan;
+  if (!plan || !ownsReplayLifecycle({ agentId: run.input.agentId, accessCeiling: plan.accessCeiling })) return false;
+  return ['rdc_probe', 'capture_restore'].every(
+    (name) =>
+      !isToolDeniedByPolicy(plan.policy, name) && resolvePolicyApprovalFloor(plan.policy, name, 'mutation') === 'none',
+  );
+}
+
+/** Restore the signed entry through the controller and verify it; a failed step is recorded by the controller. */
+async function restoreAtDeclaration(
+  turnHandle: AgentTurnRun['turnHandle'],
+  control: NonNullable<AgentTurnRun['turnHandle']['captureControl']>,
+): Promise<'restored' | 'failed' | 'unconfirmed'> {
+  try {
+    await control.restore(turnHandle.signal);
+  } catch {
+    return 'failed';
+  }
+  return (await control.restorationStatus(turnHandle.signal)).restored ? 'restored' : 'unconfirmed';
+}
+
+/**
  * Why the approved capture does not count as back at its signed entry position yet, or undefined when it does.
  * Unliftable restore blocks let a partial/blocked declaration with unresolved work settle at once with host-recorded
  * codes, which this records on the declaration.
  */
 export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRestorationFeedback {
   const { turnHandle } = run;
-  return async (declaration) => {
+  return async (declaration, options) => {
     const interventions = replayInterventionRestorationFeedback(run, declaration);
     if (interventions) return interventions;
     const control = turnHandle.captureControl;
@@ -105,6 +136,17 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
       const status = await control.restorationStatus(turnHandle.signal);
       const entries = control.restorationFailures();
       if (entries.length) return restorationEntriesNotice(entries, declaration);
+      if (!status.restored && options?.restore && hostMayRestoreCapture(run)) {
+        const outcome = await restoreAtDeclaration(turnHandle, control);
+        if (outcome === 'restored') {
+          turnHandle.noteCompletionAction(
+            'The host restored the capture to its signed entry position (the step rdc_probe capture_restore runs) and verified it.',
+          );
+          if (declaration) delete declaration.captureRestoreFailures;
+          return undefined;
+        }
+        if (outcome === 'failed') return restorationEntriesNotice(control.restorationFailures(), declaration);
+      }
       if (!status.restored)
         return {
           title: 'Capture Restoration Required',
@@ -180,6 +222,7 @@ export function installCompletionReadinessGaps(
         undefined,
       verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
       deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
+      independentReviewProfileId: preparedRuntime.approvedExecution?.investigation?.independentReview.profileId,
       investigationStartedAt: preparedRuntime.approvedExecution?.offer.approvedAt ?? turnHandle.startedAt,
       sessionId: executionScopeId,
       disposition: declaration.disposition,
@@ -200,7 +243,7 @@ export function installCompletionReadinessGaps(
     const gaps =
       !preview && lastVerifiedKey === readinessKey ? [] : await missionGaps(missionReadiness, declaration, preview);
     if (!preview && !gaps.length) lastVerifiedKey = readinessKey;
-    const notice = await captureRestorationFeedback(declaration);
+    const notice = await captureRestorationFeedback(declaration, { restore: !preview });
     if (notice) {
       if (!preview && preparedRuntime.approvedExecution && ['partial', 'blocked'].includes(declaration.disposition))
         run.captureRestorationNeededForPartial = true;
@@ -222,7 +265,7 @@ export function installCompletionReadinessGaps(
 
 /**
  * What must hold before an approved execution's turn may end: a declaration that is in effect and still describes the
- * work, no pending closing-review action, no active delegated execution, every approved Task settled, and the final
+ * work, no pending closing-review action, no active delegated execution, every required output filled, and the final
  * domain contract. Feedback keeps the same turn working; it never resets consumption or alters the requirement.
  */
 export function createApprovedGoalClosingCheck(
@@ -232,16 +275,10 @@ export function createApprovedGoalClosingCheck(
 ): ApprovedGoalClosingCheck {
   const { turnHandle, executionScopeId } = run;
   const incompleteApprovedWork = async (): Promise<string | undefined> => {
-    const gaps = await registry.approvedTaskGaps();
+    if (!turnHandle.requiredOutputs.length) return undefined;
+    const gaps = await registry.requiredOutputGaps(turnHandle.requiredOutputs);
     if (!gaps.length) return undefined;
-    const stopped = new Set(['partial', 'blocked', 'cancelled']);
-    return gaps
-      .map(({ task, error }) =>
-        stopped.has(task.status)
-          ? `${error.message} Current status: ${task.status}; reason: ${task.statusReason || 'not recorded'}.`
-          : error.message,
-      )
-      .join('\n');
+    return gaps.map(({ key, reason }) => `The approved plan requires ${JSON.stringify(key)}: ${reason}`).join('\n');
   };
   const reviewObligation = async (): Promise<string | undefined> => {
     if (!closingReview) return undefined;
@@ -350,7 +387,7 @@ export function createTerminalResponseGuard(
       turnId: turnHandle.turnId,
       generation: turnHandle.generation,
     });
-    if (unfinished.length) {
+    if (unfinished.length && !declaredTaskSettlement(turnHandle.completionDeclaration)) {
       const redeclare = turnHandle.completionDeclaration
         ? '\nThe previous completion declaration is no longer active; declare completion again after settling the Tasks.'
         : '';
@@ -396,6 +433,7 @@ export function createTerminalResponseGuard(
         investigationMission: mission,
         verificationTarget: preparedRuntime.approvedExecution?.investigation?.verificationTarget,
         deliverables: preparedRuntime.approvedExecution?.investigation?.deliverables,
+        independentReviewProfileId: preparedRuntime.approvedExecution?.investigation?.independentReview.profileId,
         investigationStartedAt: preparedRuntime.approvedExecution!.offer.approvedAt,
         sessionId: executionScopeId,
         disposition: turnHandle.completionDeclaration!.disposition,

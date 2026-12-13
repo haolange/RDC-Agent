@@ -9,12 +9,17 @@ import { narrowerAccessCeiling } from '../../settings/agent-manifests/accessCeil
 import { withDelegatedInteractionOwner } from '../interactions/DelegatedInteractionOwner';
 import { bindUsageTurn } from '../context/usageLineage';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
-import { reviewEvidenceClosure } from '../../investigation/reviewEvidenceClosure';
+import { reviewEvidenceClosure, type ReviewEvidenceClosure } from '../../investigation/reviewEvidenceClosure';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
-import { assertImageRefsReceipted, toolReceiptImageRefs } from '../../sessions/artifacts/ToolReceiptImages';
+import {
+  assertImageRefsReceipted,
+  missingImageReceipts,
+  toolReceiptImageRefs,
+} from '../../sessions/artifacts/ToolReceiptImages';
 import {
   delegatedArtifactOwner,
   delegatedArtifactReferences,
+  delegatedOutputs,
   grantDelegatedArtifactAccess,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { shellInvocationService } from '../../tools/ShellInvocationService';
@@ -37,6 +42,7 @@ import {
   createSessionTaskStore,
   releaseScopeTaskStore,
   type TaskExecutionRecord,
+  type TaskRecord,
   registerDelegatedTaskScope,
   getDelegatedTaskScope,
 } from '../tasks';
@@ -53,13 +59,16 @@ import {
   reserveDispatchBudget,
   startSubagentBudgetChild,
   subagentActiveWallMs,
+  type PolicyBudgetState,
+  type SubagentBudgetState,
   type SubagentResultStatus,
   type TurnHandle,
 } from './TurnCoordinator';
 import { deriveChildPolicyBudget, flushPolicyBudgetObservers } from './DelegationBudget';
 import { DelegationConfigurationError } from './DelegationConfigurationError';
 import { createSubagentTools, type SubagentToolHost } from './SubagentTool';
-import { reviewedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
+import { preloadReviewMaterial } from './ReviewMaterialPreload';
+import { observedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
 import type { ActiveTurnLookup, AgentProfileTurnOptions } from './orchestratorTypes';
@@ -81,54 +90,154 @@ export interface SystemPromptSource {
 /**
  * A delegated reader sees only what it is granted. The grant adds what the granted records depend on and the images a
  * granted tool receipt lists, within the parent's own grant and the closure limit; the note states what was added or
- * left out. A tool image cited without the receipt that produced it is refused before anything is granted.
+ * left out, and `notGranted` returns the same to the parent. An experiment's material set is granted whole or the
+ * delegation is refused by name. A tool image cited without the receipt that produced it brings that receipt; only an
+ * image no receipt lists is refused, before anything is granted.
  */
-function grantedRefsWithClosure(parentSessionId: string, explicitRefs: string[]): { refs: string[]; note: string } {
+function grantedRefsWithClosure(
+  parentSessionId: string,
+  requestedRefs: string[],
+): { refs: string[]; note: string; notGranted: string[] } {
   const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
-  assertImageRefsReceipted(sessionArtifactResolver, owner, explicitRefs);
   const parentGrant = delegatedArtifactReferences(parentSessionId);
   const parentRefs = parentGrant ? new Set(parentGrant.map((ref) => ref.uri)) : null;
+  const receipts = missingImageReceipts(sessionArtifactResolver, owner, requestedRefs)
+    .map((receipt) => receipt.uri)
+    .filter((uri) => !parentRefs || parentRefs.has(uri));
+  const explicitRefs = [...requestedRefs, ...receipts];
+  assertImageRefsReceipted(sessionArtifactResolver, owner, explicitRefs);
+  const receiptNote = receipts.length
+    ? `Runtime added the tool result(s) that produced the cited image(s): ${receipts.join(', ')}.\n`
+    : '';
+  let closure: ReviewEvidenceClosure;
   try {
-    const closure = reviewEvidenceClosure(
+    closure = reviewEvidenceClosure(
       investigationArtifactService,
       owner,
       explicitRefs,
       (uri) => !parentRefs || parentRefs.has(uri),
       (uri) => toolReceiptImageRefs(sessionArtifactResolver, owner, uri).map((image) => image.uri),
     );
-    const added = closure.refs.length - explicitRefs.length;
-    const note =
-      added || closure.omitted.length
-        ? `Runtime evidence closure: ${added} dependent record or raw artifact reference(s) were added to the grant.` +
-          (closure.omitted.length
-            ? ` Not granted: ${closure.omitted.map((item) => `${item.uri} (${item.reason})`).join(', ')}.`
-            : '') +
-          '\n'
-        : '';
-    return { refs: closure.refs, note };
   } catch (error) {
-    return {
-      refs: explicitRefs,
-      note: `Runtime evidence closure unavailable: ${error instanceof Error ? error.message : String(error)}. Only the explicitly granted references are readable.\n`,
-    };
+    const reason = `Runtime evidence closure unavailable: ${error instanceof Error ? error.message : String(error)}. Only the explicitly granted references are readable.`;
+    return { refs: explicitRefs, note: `${receiptNote}${reason}\n`, notGranted: [reason] };
   }
+  if (closure.missing.length)
+    throw new AppError(
+      'DELEGATION_MATERIALS_MISSING',
+      `nothing was started; part of an experiment's material is outside this delegation's own grant: ${closure.missing.join(', ')}. Delegate the experiment from the session that holds all of it.`,
+    );
+  const added = closure.refs.length - explicitRefs.length;
+  const notGranted = closure.omitted.map((item) => `${item.uri} (${item.reason})`);
+  const closureNote =
+    added || notGranted.length
+      ? `Runtime evidence closure: ${added} dependent record or raw artifact reference(s) were added to the grant.` +
+        (notGranted.length ? ` Not granted: ${notGranted.join(', ')}.` : '') +
+        '\n'
+      : '';
+  return { refs: closure.refs, note: receiptNote + closureNote, notGranted };
 }
 
-/** Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. */
-function grantChildArtifacts(
+/**
+ * The investigation records the earlier executions of a Task wrote. A later execution of the same Task revises them
+ * as its own, which a different Task's child may not. The running execution has no settled result yet.
+ */
+async function writtenByEarlierExecutions(parentSessionId: string, taskId: string): Promise<string[]> {
+  const owner = getDelegatedTaskScope(parentSessionId)?.ownerSessionId ?? parentSessionId;
+  const executions = await new TaskRegistry(createSessionTaskStore(owner)).listExecutions(taskId);
+  return [
+    ...new Set(executions.flatMap((execution) => execution.result?.writtenArtifacts?.map((ref) => ref.uri) ?? [])),
+  ];
+}
+
+/** Whether a record URI is still the newest version of its record. */
+function isCurrentRecord(owner: string, uri: string): boolean {
+  const entry = investigationArtifactService.findRecordRef(owner, uri);
+  return entry !== null && investigationArtifactService.currentVersion(owner, entry).artifactId === entry.artifactId;
+}
+
+/** What a child was granted, and once released, the outputs it wrote while it ran. */
+interface ChildGrant {
+  release: () => void;
+  note: string;
+  notGranted: string[];
+  outputs: string[];
+}
+
+/** A child delegated without a parent session holds no grant. */
+function emptyChildGrant(): ChildGrant {
+  return { release: () => undefined, note: '', notGranted: [], outputs: [] };
+}
+
+/**
+ * Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. An
+ * independent review also gets the records its closing check requires, already read.
+ */
+async function grantChild(
   childSessionId: string,
   parentSessionId: string,
   capsule: DelegationCapsule,
   writeKinds: readonly string[] | undefined,
-): { release: () => void; note: string } {
+  ownedTask: TaskRecord | null,
+): Promise<ChildGrant> {
   const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
-  const release = grantDelegatedArtifactAccess(childSessionId, parentSessionId, granted.refs, writeKinds ?? []);
-  return { release, note: granted.note };
+  const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
+  const writtenBefore = ownedTask ? await writtenByEarlierExecutions(parentSessionId, ownedTask.id) : [];
+  const release = grantDelegatedArtifactAccess(
+    childSessionId,
+    parentSessionId,
+    granted.refs,
+    writeKinds ?? [],
+    undefined,
+    writtenBefore.filter((uri) => granted.refs.includes(uri) || isCurrentRecord(owner, uri)),
+  );
+  const outputs: string[] = [];
+  return {
+    release: () => {
+      outputs.push(...delegatedOutputs(childSessionId));
+      release();
+    },
+    note:
+      granted.note +
+      (ownedTask?.executionRequirements?.independentOfTaskIds.length
+        ? preloadReviewMaterial(childSessionId, delegatedArtifactOwner(parentSessionId) ?? parentSessionId)
+        : ''),
+    notGranted: granted.notGranted,
+    outputs,
+  };
+}
+
+/** What one delegated run returns to the delegating tool. */
+export interface SubagentRunOutcome {
+  text: string;
+  status: SubagentResultStatus;
+  subagentId: string;
+  policyBudget?: TurnHandle['policyBudget'];
+  completionDeclaration?: import('./TurnCoordinator').TurnCompletionDeclaration | null;
+  sourceFailure?: DelegationSourceFailure;
+  /** Material the grant found but did not give the child, with the reason; the parent decides whether it matters. */
+  notGranted?: string[];
+  /** Records and tool outputs the child wrote; a failed or cancelled run returns them so its work is not redone. */
+  childOutputs?: string[];
 }
 
 export interface SubagentRunnerDeps {
   prompts: SystemPromptSource;
   activeTurns: ActiveTurnLookup;
+}
+
+/** The child's budget under its parent's: the policy's caps, one level deeper, under the same root mission. */
+function childSubagentBudget(parent: SubagentBudgetState, policy: PolicyBudgetState | undefined): SubagentBudgetState {
+  return createSubagentBudgetState(
+    {
+      ...parent.budget,
+      maxDepth: policy?.maxChildDepth ?? parent.budget.maxDepth,
+      maxChildren: policy?.maxSubagents ?? parent.budget.maxChildren,
+      maxAggregateToolCalls: policy?.maxToolCalls ?? parent.budget.maxAggregateToolCalls,
+    },
+    parent.depth + 1,
+    parent.investigationMission,
+  );
 }
 
 export class SubagentRunner implements SubagentToolHost {
@@ -173,14 +282,7 @@ export class SubagentRunner implements SubagentToolHost {
     taskExecutionGeneration?: number;
     beforeProviderRequestMessages?: AgentProfileTurnOptions['beforeProviderRequestMessages'];
     onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
-  }): Promise<{
-    text: string;
-    status: SubagentResultStatus;
-    subagentId: string;
-    policyBudget?: TurnHandle['policyBudget'];
-    completionDeclaration?: import('./TurnCoordinator').TurnCompletionDeclaration | null;
-    sourceFailure?: DelegationSourceFailure;
-  }> {
+  }): Promise<SubagentRunOutcome> {
     const capsule = input.capsule;
     const rdcDelegation = resolveRdcDelegation(capsule.domainExtensions);
     const task = capsule.task;
@@ -329,15 +431,7 @@ export class SubagentRunner implements SubagentToolHost {
     let configurationError: DelegationConfigurationError['code'] | undefined;
     let childPromise: Promise<string> | null = null;
     let completionDeclaration: import('./TurnCoordinator').TurnCompletionDeclaration | null = null;
-    const childBudget = createSubagentBudgetState(
-      {
-        ...parentBudget.budget,
-        maxDepth: policyBudget?.maxChildDepth ?? parentBudget.budget.maxDepth,
-        maxChildren: policyBudget?.maxSubagents ?? parentBudget.budget.maxChildren,
-        maxAggregateToolCalls: policyBudget?.maxToolCalls ?? parentBudget.budget.maxAggregateToolCalls,
-      },
-      parentBudget.depth + 1,
-    );
+    const childBudget = childSubagentBudget(parentBudget, policyBudget);
 
     let finishLifecycle!: () => void;
     const lifecycleFinished = new Promise<void>((resolve) => {
@@ -351,7 +445,7 @@ export class SubagentRunner implements SubagentToolHost {
           join: () => lifecycleFinished,
         });
 
-    let releaseArtifacts: (() => void) | undefined;
+    let childGrant = emptyChildGrant();
     const inheritedTaskScope = input.parentSessionId ? getDelegatedTaskScope(input.parentSessionId) : null;
     const releaseTaskScope =
       input.taskId && input.parentSessionId
@@ -380,12 +474,10 @@ export class SubagentRunner implements SubagentToolHost {
               createSessionTaskStore(inheritedTaskScope?.ownerSessionId ?? input.parentSessionId),
             ).getTask(input.taskId)
           : null;
-      let closureNote = '';
       if (input.parentSessionId) {
         try {
           const writes = definition.investigationWrites;
-          const grant = grantChildArtifacts(subagentSessionId, input.parentSessionId, frozenCapsule, writes);
-          ({ release: releaseArtifacts, note: closureNote } = grant);
+          childGrant = await grantChild(subagentSessionId, input.parentSessionId, frozenCapsule, writes, ownedTask);
         } catch (error) {
           if (error instanceof SessionArtifactError) {
             sourceFailure = { code: error.code, message: error.message };
@@ -411,7 +503,7 @@ export class SubagentRunner implements SubagentToolHost {
       const artifactInput = artifactReferences.length
         ? `Runtime-granted artifact references (read by URI; each is bound to its granted version):\n${artifactReferences.map((ref) => ref.uri).join('\n')}\n`
         : '';
-      const childInput = artifactInput + closureNote + renderDelegationCapsuleInput(frozenCapsule) + taskContract;
+      const childInput = artifactInput + childGrant.note + renderDelegationCapsuleInput(frozenCapsule) + taskContract;
       if (ownerSessionId)
         delegationTraceStore.updateTask(
           ownerSessionId,
@@ -487,7 +579,7 @@ export class SubagentRunner implements SubagentToolHost {
             onProviderRequestCommitted: input.onProviderRequestCommitted,
             excludeRdcLeaseTools: !rdcDelegation.requiresLease,
             onTerminalContext: (terminal) => {
-              completionDeclaration = reviewedDeclaration(terminal.completionDeclaration, ownedTask, subagentSessionId);
+              completionDeclaration = observedDeclaration(terminal.completionDeclaration, ownedTask, subagentSessionId);
             },
             onEvent: (event: AgentEvent) => {
               if (event.type === 'approval.requested' || event.type === 'approval.answered') {
@@ -537,7 +629,7 @@ export class SubagentRunner implements SubagentToolHost {
         revokeDelegatedLease(subagentSessionId, {
           operationStopped: !!lease && !shellInvocationService.hasUnconfirmedProcesses(lease.contextId),
         });
-        releaseArtifacts?.();
+        childGrant.release();
         releaseTaskScope?.();
         if (isTransientScopeId(subagentSessionId)) releaseScopeTaskStore(subagentSessionId);
         unregisterProducer?.();
@@ -566,6 +658,8 @@ export class SubagentRunner implements SubagentToolHost {
       policyBudget: childPolicyBudget,
       completionDeclaration,
       ...(resultStatus === 'failed' && sourceFailure ? { sourceFailure } : {}),
+      notGranted: childGrant.notGranted,
+      childOutputs: childGrant.outputs,
     };
   }
 

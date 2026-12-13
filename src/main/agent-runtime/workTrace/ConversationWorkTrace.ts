@@ -582,6 +582,7 @@ export function upsertRuntimeToolApproval(
     verdict?: unknown;
     failedChecks?: unknown;
     escalatedFrom?: unknown;
+    sessionHost?: unknown;
     errorCode?: unknown;
     answer?: unknown;
   },
@@ -610,6 +611,7 @@ export function upsertRuntimeToolApproval(
   if (Array.isArray(input.failedChecks)) approval.failedChecks = input.failedChecks.filter(isAdmissionCheck);
   const escalatedFrom = parseToolApprovalEscalation(input.escalatedFrom);
   if (escalatedFrom) approval.escalatedFrom = escalatedFrom;
+  if (typeof input.sessionHost === 'string' && input.sessionHost) approval.sessionHost = input.sessionHost;
   if (typeof input.errorCode === 'string' && input.errorCode) approval.errorCode = input.errorCode;
   const answer = stringifyApprovalField(input.answer);
   if (answer) approval.answer = answer;

@@ -15,6 +15,7 @@ import { AppError } from '@shared/errors/appError';
 import { expandHomePath, samePath, stripLongPathPrefix } from '../platform/paths';
 import { renameWithRetry, syncDirectory } from '../platform/fileRename';
 import { BINARY_SAMPLE_BYTES, TEXT_FILE_MAX_BYTES } from './toolLimits';
+import { rdcArtifactStoreHash } from './rdcArtifactStore';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 
 /**
@@ -120,6 +121,8 @@ function assertInsideAllowedRoots(
   context?: ToolExecutionContext,
 ): void {
   if (isWithinRootAllowingAliases(target, workspaceRoot)) return;
+  // One named file of the RDC-Tool artifact store; writes there are refused by the file operation boundary.
+  if (rdcArtifactStoreHash(target)) return;
   const temporaryRoots = context?.temporaryAllowedPathRoots ?? [];
   if (temporaryRoots.some((root) => isWithinRootAllowingAliases(target, root))) return;
   throw new Error(`路径 "${input}" 超出 workspace (${workspaceRoot})`);

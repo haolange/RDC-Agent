@@ -11,7 +11,7 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 - Prompt composition lives in `src/main/agent-runtime/prompt`. Conversation code collects context, but does not hand-code provider/tool prompt fragments.
 - Tool capability comes only from the effective profile manifest ∩ active skill ∩ policy ∩ runtime prerequisites. Empty tools fail-closed (`AGENT_TOOLS_EMPTY`). There is no Ask-readonly / Plan→Edit / custom→Edit hardcoded fallback. General is the Execution Orchestrator; Debugger / Analyzer / Optimizer are Planning Orchestrators. ask/plan/edit and S0 specialist ids are reserved historical ids: drop from the effective snapshot with `AGENT_ID_RESERVED_HISTORICAL`.  There is no custom-manifest runtime channel.
 - Mission profiles (`debugger` / `analyzer` / `optimizer`) are plan-only: they must not receive `shell` or `code_interpreter`.
-  - They access RDC only through controlled read-only `rdc_probe` plus `runtime_context` (current session lease status).
+  - They do not hold `rdc_probe`; they read the session lease status through `runtime_context` and delegate replay observation to an Executor narrowed to read-only, which runs read-only catalog operations through `rdc_probe`'s `probe`.
   - `plan_artifact` is a human-in-the-loop gate: approve freezes the plan and writes a session execution offer; the user clicks the declared continue button to switch to General.
   - General executes lease-holding Live RDC operations through the fixed session boundary and `shell`; installation settings are mediated by `ShellInvocationService`.
   - See `ARCHITECTURE.md` adjudication J and D.
@@ -31,7 +31,7 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 The execution path for RDC work is:
 
 ```text
-Mission planner -> rdc_probe / runtime_context (read-only Settings actions) -> ShellInvocationService -> system-installed RDC-Tool CLI
+Mission planner -> read-only Executor (delegated lease) -> rdc_probe probe -> ShellInvocationService -> system-installed RDC-Tool CLI
 General or UI -> shell or Settings shell action (lease-holding Live RDC) -> ShellInvocationService -> system-installed RDC-Tool CLI -> RdcRuntimeContext
 ```
 
@@ -47,7 +47,7 @@ General agent tools are mediated by `AgentPermissionPolicy` before execution. Th
 
 `native-structured` 路由按 tier 注入工具 schema：`BUILTIN_AGENT_TOOL_TIERS` 中的 core builtin 每请求常驻注入且顺序稳定（保 prompt cache 前缀）；extended builtin 与 `mcp__*` 工具默认 deferred——保留在执行器 `toolMap` 中可执行，但不进入 provider tools 列表，发现入口为 `tool_search`（只搜索 allowlist + runtime policy 过滤后的工具集）与 `mcp` catalog 工具。
 
-- 只有 `tool_search` 命中可激活 deferred 工具；直接调用未激活 deferred 工具 fail-closed 返回 `TOOL_NOT_ACTIVATED`。
+- `tool_search` 命中激活 deferred 工具；直接调用一个授权范围内、尚未激活的 deferred 工具时由这次调用激活并执行，授权范围外的照旧拒绝。
 - Tasks 是显式例外：冻结计划预激活其已获准的 Tasks 工具；是否可写只看 effective manifest ∩ skill ∩ policy，不再按 Ask/Plan/Edit 角色硬编码。
 - 激活集按 `session::agent` + 全量工具签名保存在 orchestrator（`partitionDeferredTools`，`src/main/agent-runtime/orchestration/deferredTools.ts`），激活后经 `activateDeferredTools` 以 copy-on-write 更新运行时工具集，激活 schema 按激活顺序追加在 core 前缀之后，同 turn 内下一次 LLM 调用即携带；全量工具集合变化时激活集重置。
 - `RequestEnvelopeSnapshot.tools` 始终反映实际发送集；未激活的工具记在快照的 `composition.deferredTools`，context breakdown 以 `deferred_tools` 报告它们的估算量。
@@ -77,7 +77,7 @@ Agent 达到 `maxTurns` 时，只有已经获得 canonical final 才能正常完
 - 新配置只在后续 prepareTurn 冻结时生效，在途回合、已有 Task 消费、期限与历史不变，也不因此自动重启或续跑。
 - 临近上限的剩余请求只由 runtime 在最后几次请求临时告知；计划引用这些冻结限制与用户明确限制，阶段调用数仅为可调整估算，不另设停止门。
 
-`turn_complete` 在接受声明前核对本回合 direct Task 执行是否均已由所属 Task 结算；未结算时返回可操作的 `TASK_COMPLETION_DENIED`，不给模型制造“已声明完成”的假回执。若模型绕过声明直接终答，父回合最终门禁仍将遗留执行标为 blocked，并以本地 Task 完整性诊断收口，不归咎 Provider。
+`turn_complete` 申报 `completed` 前核对本回合 direct Task 执行是否均已由所属 Task 结算；未结算时返回可操作的 `TASK_COMPLETION_DENIED`，不给模型制造“已声明完成”的假回执。申报 `partial` 或 `blocked` 时，遗留执行由程序在回合结束时按所申报的处置与摘要结算，不再拒绝。若模型绕过声明直接终答，父回合最终门禁仍将遗留执行标为 blocked，并以本地 Task 完整性诊断收口，不归咎 Provider。
 
 `AgentLoop` 在 Provider 流失败时从本回合内存上下文移除未提交的 partial assistant，再应用既有恢复决策；UI 已收到的流式事件仍用于失败诊断。这样重试不会将尚未执行的工具调用作为缺失结果的历史调用发往下一个 Provider 请求。
 
@@ -170,7 +170,7 @@ Settings Agent 编辑走 scoped revisioned Agent mutation service；provider/mod
 - 它不重建 workspace、不重初始化 IPC、不重载整份 LLM settings、不广播全部 provider catalog、也不改写历史 turn。
 - Renderer 选择是乐观的，只有最新失败 revision 可以回滚。
 - Agent route 的唯一持久真值是用户设置 `agentModels`（默认 + 按 Agent），`AgentManifestService.routeForAgent` 解析；`.agent.md` 不声明模型，定义保存不改变 route。
-- Composer 底栏与 `/model` 选择当前对话模型，并共用同一套 EffectiveCatalog 可执行集合：有 session 写 `modelOverride`，无 session 只记草稿并随首次发送冻结；未 override 是显式可选状态（「按 Agent 配置」/ `/model default`），清除写 `null` 或清草稿；Agent route 不可执行时禁止清除；不写回 Settings，切 Agent 不清模型。
+- Composer 底栏与 `/model` 选择当前对话模型，并共用同一套 EffectiveCatalog 可执行集合：有 session 写 `modelOverride`，无 session 只记草稿并随首次发送冻结；未 override 是显式可选状态（「按 Agent 配置」/ `/model default`），清除写 `null` 或清草稿；Agent route 不可执行时禁止清除；不写回 Settings，切 Agent 保留显式模型覆盖，跟随时按目标 Agent 重新解析模型与参数。
 
 Edit-and-resend and branch switches wait for the active turn to finish scheduler flush, provider abort, tool/Ask cleanup, terminal conversation persistence, journal append or error publication, and active-turn cleanup.
 

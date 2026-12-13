@@ -342,8 +342,9 @@ export interface ExperimentRecord {
   hypothesisClaimId: string;
   intervention: ExperimentIntervention;
   baselineWorldStateId: string;
-  variantWorldStateId: string;
-  restoredWorldStateId: string;
+  /** Measured states; required once the experiment closes (`recorded` / `rolled_back`). */
+  variantWorldStateId?: string;
+  restoredWorldStateId?: string;
   controlledVariables: string[];
   changedVariables: string[];
   metrics: ExperimentMetric[];
@@ -360,14 +361,24 @@ interface ChallengeTargetRef {
   id: string;
 }
 
+/** Why an open Challenge blocks: the result that would overturn or rewrite a stated conclusion, or how the user's next step changes. At least one is present. */
+export interface ChallengeImpact {
+  overturns?: string;
+  nextStep?: string;
+}
+
 export interface ChallengeRecord {
   challengeId: string;
   targetRef: ChallengeTargetRef;
   challengeKind: ChallengeKind;
   statement: string;
   requiredFollowUp?: string;
+  /** Required while open: a gap that cannot name what it would change is a note, not a Challenge. */
+  impact?: ChallengeImpact;
   status: ChallengeStatus;
   resolutionClaimId?: string;
+  /** Required for wont_fix: why the gap is left as it is. */
+  resolutionNote?: string;
 }
 
 export interface WaivedCheckRecord {
