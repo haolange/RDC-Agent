@@ -11,10 +11,11 @@ export function parseDuckDuckGoResults(html: string): WebSearchResult[] {
   const anchorPattern = /<a\b[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
   let match: RegExpExecArray | null;
   while ((match = anchorPattern.exec(html)) && results.length < WEB_PAGE_RESULT_LIMIT) {
-    const url = decodeDuckDuckGoUrl(decodeHtml(match[1]));
-    const title = cleanHtmlText(match[2]);
+    const [whole, href = '', inner = ''] = match;
+    const url = decodeDuckDuckGoUrl(decodeHtml(href));
+    const title = cleanHtmlText(inner);
     if (!url || !title) continue;
-    const nearby = html.slice(match.index + match[0].length, match.index + match[0].length + 1600);
+    const nearby = html.slice(match.index + whole.length, match.index + whole.length + 1600);
     const snippet = cleanHtmlText(
       nearby.match(/<a\b[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/i)?.[1] ??
         nearby.match(/<div\b[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ??
@@ -32,11 +33,12 @@ export function parseBingResults(html: string): WebSearchResult[] {
   const blockPattern = /<li\b[^>]*class="[^"]*b_algo[^"]*"[^>]*>([\s\S]*?)<\/li>/gi;
   let match: RegExpExecArray | null;
   while ((match = blockPattern.exec(html)) && results.length < WEB_PAGE_RESULT_LIMIT) {
-    const block = match[1];
+    const block = match[1] ?? '';
     const anchor = block.match(/<h2[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>\s*<\/h2>/i);
     if (!anchor) continue;
-    const url = decodeBingUrl(decodeHtml(anchor[1]));
-    const title = cleanHtmlText(anchor[2]);
+    const [, href = '', inner = ''] = anchor;
+    const url = decodeBingUrl(decodeHtml(href));
+    const title = cleanHtmlText(inner);
     const snippet = cleanHtmlText(block.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? '');
     const source = getSourceDomain(url);
     const publishedAt = extractPublishedDate(cleanHtmlText(block));
@@ -84,22 +86,24 @@ export function getSourceDomain(rawUrl: string): string | undefined {
 export function extractPublishedDate(text: string): string | undefined {
   const source = text.replace(/\s+/g, ' ');
   const iso = source.match(/\b((?:19|20)\d{2})[-/.](0?[1-9]|1[0-2])[-/.](0?[1-9]|[12]\d|3[01])\b/);
-  if (iso) return formatDateParts(iso[1], iso[2], iso[3]);
+  if (iso) return formatDateParts(iso[1] ?? '', iso[2] ?? '', iso[3] ?? '');
 
   const monthDayYear = source.match(
     /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(0?[1-9]|[12]\d|3[01]),?\s+((?:19|20)\d{2})\b/i,
   );
   if (monthDayYear) {
-    const month = MONTHS[monthDayYear[1].replace('.', '').toLowerCase()];
-    if (month) return formatDateParts(monthDayYear[3], month, monthDayYear[2]);
+    const [, name = '', day = '', year = ''] = monthDayYear;
+    const month = MONTHS[name.replace('.', '').toLowerCase()];
+    if (month) return formatDateParts(year, month, day);
   }
 
   const dayMonthYear = source.match(
     /\b(0?[1-9]|[12]\d|3[01])\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+((?:19|20)\d{2})\b/i,
   );
   if (dayMonthYear) {
-    const month = MONTHS[dayMonthYear[2].replace('.', '').toLowerCase()];
-    if (month) return formatDateParts(dayMonthYear[3], month, dayMonthYear[1]);
+    const [, day = '', name = '', year = ''] = dayMonthYear;
+    const month = MONTHS[name.replace('.', '').toLowerCase()];
+    if (month) return formatDateParts(year, month, day);
   }
 
   return undefined;
