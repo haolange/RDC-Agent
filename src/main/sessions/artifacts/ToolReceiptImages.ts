@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import { z } from 'zod';
+import { FileIdentityMemo } from '../../runtime/fileIdentityMemo';
 import { decodeArtifactJson } from './SessionArtifactJsonInspection';
 import { SessionArtifactError, isSessionArtifactizedEnvelope } from './sessionArtifactContract';
 import type { StoredToolImageRef } from './sessionArtifactContract';
@@ -37,15 +38,29 @@ export function toolReceiptImageRefs(
   uri: string,
 ): Array<{ uri: string; hash: string }> {
   if (!TOOL_RECEIPT_URI.test(uri)) return [];
-  resolver.read(owner, uri, { limit: 1 });
-  const { value } = decodeArtifactJson(fs.readFileSync(resolver.resolve(owner, uri).absolutePath), []);
-  if (!isSessionArtifactizedEnvelope(value)) return [];
-  const blocks: unknown[] = [...(Array.isArray(value.content) ? value.content : []), ...(value.evidenceImages ?? [])];
-  return blocks.flatMap((block) => {
-    const image = StoredToolImageRefSchema.safeParse(block);
-    return image.success ? [{ uri: image.data.ref, hash: image.data.hash }] : [];
+  let listed = receiptImageLists.get(resolver);
+  if (!listed) receiptImageLists.set(resolver, (listed = new FileIdentityMemo()));
+  return listed.get(`${owner}\n${uri}`, () => {
+    resolver.read(owner, uri, { limit: 1 });
+    const filePath = resolver.resolve(owner, uri).absolutePath;
+    const { value } = decodeArtifactJson(fs.readFileSync(filePath), []);
+    if (!isSessionArtifactizedEnvelope(value)) return { filePath, value: [] };
+    const blocks: unknown[] = [...(Array.isArray(value.content) ? value.content : []), ...(value.evidenceImages ?? [])];
+    return {
+      filePath,
+      value: blocks.flatMap((block) => {
+        const image = StoredToolImageRefSchema.safeParse(block);
+        return image.success ? [{ uri: image.data.ref, hash: image.data.hash }] : [];
+      }),
+    };
   });
 }
+
+/** The image list of each receipt file, per resolver, kept while the receipt file keeps its identity. */
+const receiptImageLists = new WeakMap<
+  SessionArtifactResolver,
+  FileIdentityMemo<Array<{ uri: string; hash: string }>>
+>();
 
 /**
  * A tool image is cited through the receipt that produced it: the receipt carries the call's provenance and brings a

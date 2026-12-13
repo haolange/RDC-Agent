@@ -146,6 +146,7 @@ export function assertReadySourcesUnchanged(
   }
 }
 
+/** Every index entry checked against its manifest and body; returns what it verified, keyed by artifactId. */
 export function assertInvestigationIndexIntegrity(
   index: InvestigationIndexDocument,
   io: {
@@ -153,7 +154,7 @@ export function assertInvestigationIndexIntegrity(
     readContent: (uri: string) => InvestigationContentRead;
     parseManifest: (value: unknown) => InvestigationArtifactManifest;
   },
-): void {
+): ReadonlyMap<string, VerifiedIndexArtifact> {
   const seen = new Set<string>();
   const verified = new Map<string, VerifiedIndexArtifact>();
   for (const entry of index.artifacts) {
@@ -175,6 +176,7 @@ export function assertInvestigationIndexIntegrity(
       throw reraiseIndexIntegrity(error, item.entry.artifactId);
     }
   }
+  return verified;
 }
 
 export function assertReadyAgainstVerifiedIndex(

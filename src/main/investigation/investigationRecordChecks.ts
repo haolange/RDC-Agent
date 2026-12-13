@@ -12,6 +12,7 @@ import {
   type InvestigationReport,
   type KnowledgeProposal,
 } from '@shared/types/renderdocInvestigation';
+import { FileIdentityMemo } from '../runtime/fileIdentityMemo';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import { assertImageRefsReceipted } from '../sessions/artifacts/ToolReceiptImages';
 import { experimentWorldStateIds, isCausalOrCounterfactualClaim } from './investigationInvariants';
@@ -62,6 +63,9 @@ export interface InvestigationRecordCheckHost {
  * evidence, and the WorldState a record binds to.
  */
 export class InvestigationRecordChecks {
+  /** Content references already matched to their hash, kept while the file keeps its identity. */
+  private readonly contentChecks = new FileIdentityMemo<string>();
+
   constructor(private readonly host: InvestigationRecordCheckHost) {}
 
   assertRecordInvariants(
@@ -170,8 +174,12 @@ export class InvestigationRecordChecks {
   }
 
   assertContentRef(sessionId: string, uri: string, expectedHash: string): string {
+    const expected = expectedHash.replace(/^sha256:/i, '');
     try {
-      return this.host.resolver.read(sessionId, uri, { expectedHash: expectedHash.replace(/^sha256:/i, '') }).mimeType;
+      return this.contentChecks.get(`${sessionId}\n${uri}\n${expected}`, () => ({
+        value: this.host.resolver.read(sessionId, uri, { expectedHash: expected }).mimeType,
+        filePath: this.host.resolver.resolve(sessionId, uri).absolutePath,
+      }));
     } catch (error) {
       if (error instanceof InvestigationError) throw error;
       if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_HASH_MISMATCH') {

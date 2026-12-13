@@ -21,6 +21,10 @@ export const canonicalRealpath = (filePath: string): string => {
   }
 };
 
+/** The stat fields that move with any write, replacement or metadata change of a file. */
+export const statToken = (stat: fs.Stats): string =>
+  `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+
 /**
  * Hashes the bytes behind a path. Large executables (node, python, docker) are re-hashed only when
  * their inode, size, modification or change time moves, so trust checks stay cheap on every settings read.
@@ -30,15 +34,15 @@ export const fileIdentity = (filePath: string): FileIdentity => {
   const stat = fs.statSync(realpath);
   // ctime cannot be set back by an unprivileged writer, so an in-place rewrite that restores
   // size and mtime still invalidates the cached hash.
-  const statToken = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+  const token = statToken(stat);
   const cached = identityCache.get(realpath);
-  if (cached?.statToken === statToken) return cached.identity;
+  if (cached?.statToken === token) return cached.identity;
   const identity = { realpath, sha256: sha256Hex(fs.readFileSync(realpath)) };
   if (identityCache.size >= IDENTITY_CACHE_LIMIT) {
     const oldest = identityCache.keys().next().value;
     if (oldest !== undefined) identityCache.delete(oldest);
   }
-  identityCache.set(realpath, { statToken, identity });
+  identityCache.set(realpath, { statToken: token, identity });
   return identity;
 };
 

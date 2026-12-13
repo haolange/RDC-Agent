@@ -633,12 +633,12 @@ export class InvestigationArtifactService {
       const read = this.readArtifact(sessionId, entry.contentUri);
       return { ...read, text: read.text ?? '' };
     };
-    return {
+    return this.indexSnapshots.reader(sessionId, this.verifiedIndexes.get(sessionId), {
       readRecordBody: (entry) => parseVerifiedRecordBody(entry, content(entry)),
       readRecordBodyOf: (entry, recordType) => parseVerifiedRecordBodyOf(entry, content(entry), recordType),
       readJson: (uri) => this.readJson(sessionId, uri),
       parseManifest: (value) => this.parseManifest(value),
-    };
+    });
   }
 
   /** The exact current artifact that supplies a semantic ID, including a member of a ClaimSet or EvidencePack. */
@@ -710,7 +710,7 @@ export class InvestigationArtifactService {
   /** The index after the full integrity check, remembered with the identity of every file the check read. */
   private verifyIndex(sessionId: string): InvestigationIndexDocument {
     const index = this.readIndexSnapshot(sessionId);
-    assertInvestigationIndexIntegrity(index, {
+    const verified = assertInvestigationIndexIntegrity(index, {
       readManifest: (uri) => this.readJson(sessionId, uri),
       readContent: (uri) => {
         const read = this.readArtifact(sessionId, uri);
@@ -718,7 +718,7 @@ export class InvestigationArtifactService {
       },
       parseManifest: (value) => this.parseManifest(value),
     });
-    this.indexSnapshots.remember(sessionId, index, (uri) => this.resolver.resolve(sessionId, uri).absolutePath);
+    this.indexSnapshots.remember(sessionId, index, verified, this.resolver);
     return index;
   }
 

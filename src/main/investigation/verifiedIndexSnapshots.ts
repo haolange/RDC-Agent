@@ -1,11 +1,11 @@
-import * as fs from 'fs';
-import { INDEX_URI, type InvestigationIndexDocument } from './investigationRecordKeys';
-
-/** What a file is now. The same inode, size, and modification and change times mean the bytes that were checked. */
-function fileIdentity(filePath: string): string {
-  const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
-  return stat ? `${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}` : 'missing';
-}
+import { pathIdentity } from '../runtime/fileIdentityMemo';
+import { hashesEqual } from './investigationHash';
+import { INDEX_URI, type InvestigationIndexDocument, type InvestigationIndexEntry } from './investigationRecordKeys';
+import type { VerifiedIndexArtifact } from './investigationReadIntegrity';
+import type { InvestigationRecordByType } from './investigationRecordSchemas';
+import type { InvestigationMutationReader } from './investigationArtifactMutations';
+import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import type { InvestigationRecord, InvestigationRecordType } from '@shared/types/renderdocInvestigation';
 
 /**
  * Indexes that passed the full integrity check, kept across calls. One stays valid while the index file and every
@@ -15,21 +15,59 @@ function fileIdentity(filePath: string): string {
 export class VerifiedIndexSnapshots {
   private readonly snapshots = new Map<
     string,
-    { index: InvestigationIndexDocument; identities: ReadonlyMap<string, string> }
+    {
+      index: InvestigationIndexDocument;
+      identities: ReadonlyMap<string, string>;
+      verified: ReadonlyMap<string, VerifiedIndexArtifact>;
+    }
   >();
 
   /**
-   * Record an index that has just passed the check, with the identity of the index file and of each manifest and body
-   * the check read. An empty store is cheap to read and is not kept.
+   * Record an index that has just passed the check, with what the check verified and the identity of the index file
+   * and of each manifest and body it read. An empty store is cheap to read and is not kept.
    */
-  remember(sessionId: string, index: InvestigationIndexDocument, filePathOf: (uri: string) => string): void {
+  remember(
+    sessionId: string,
+    index: InvestigationIndexDocument,
+    verified: ReadonlyMap<string, VerifiedIndexArtifact>,
+    resolver: Pick<SessionArtifactResolver, 'resolve'>,
+  ): void {
     if (!index.artifacts.length) return;
     const uris = [INDEX_URI, ...index.artifacts.flatMap((entry) => [entry.manifestUri, entry.contentUri])];
-    const filePaths = uris.map(filePathOf);
+    const filePaths = uris.map((uri) => resolver.resolve(sessionId, uri).absolutePath);
     this.snapshots.set(sessionId, {
       index,
-      identities: new Map(filePaths.map((filePath) => [filePath, fileIdentity(filePath)])),
+      verified,
+      identities: new Map(filePaths.map((filePath) => [filePath, pathIdentity(filePath)])),
     });
+  }
+
+  /**
+   * A reader that takes a graph record body from the check that verified `index`, when that index is this session's
+   * snapshot and the entry's hash matches; anything else reads the file through `base`. Each caller gets its own copy.
+   */
+  reader(
+    sessionId: string,
+    index: InvestigationIndexDocument | undefined,
+    base: InvestigationMutationReader,
+  ): InvestigationMutationReader {
+    const snapshot = this.snapshots.get(sessionId);
+    const known = (entry: InvestigationIndexEntry): InvestigationRecord | null => {
+      const item = snapshot && snapshot.index === index ? snapshot.verified.get(entry.artifactId) : undefined;
+      return item?.record && hashesEqual(item.entry.contentHash, entry.contentHash)
+        ? structuredClone(item.record)
+        : null;
+    };
+    return {
+      ...base,
+      readRecordBody: (entry) => known(entry) ?? base.readRecordBody(entry),
+      readRecordBodyOf: <Type extends InvestigationRecordType>(entry: InvestigationIndexEntry, recordType: Type) => {
+        // The check parsed the body with the schema of the entry's own record type.
+        const record =
+          entry.recordType === recordType ? (known(entry) as InvestigationRecordByType[Type] | null) : null;
+        return record ?? base.readRecordBodyOf(entry, recordType);
+      },
+    };
   }
 
   /** The verified index when none of its files changed since it was checked; otherwise null. */
@@ -37,7 +75,7 @@ export class VerifiedIndexSnapshots {
     const snapshot = this.snapshots.get(sessionId);
     if (!snapshot) return null;
     for (const [filePath, identity] of snapshot.identities) {
-      if (fileIdentity(filePath) !== identity) {
+      if (pathIdentity(filePath) !== identity) {
         this.snapshots.delete(sessionId);
         return null;
       }
