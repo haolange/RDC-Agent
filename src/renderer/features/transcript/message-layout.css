@@ -1,8 +1,9 @@
 @import './message-bubbles.css';
 
 .agent-chat {
-  --chat-top-hard-stop-height: var(--workbench-chat-top-hard-stop-height, 92px);
-  --chat-top-transition-height: var(--workbench-chat-top-transition-height, 72px);
+  /* A short scroll edge, not a 164px band: the top of the panel is content space. */
+  --chat-top-hard-stop-height: var(--workbench-chat-top-hard-stop-height, calc(var(--space-1) * 0));
+  --chat-top-transition-height: var(--workbench-chat-top-transition-height, var(--space-6));
   --chat-top-safe-zone: calc(var(--chat-top-hard-stop-height) + var(--chat-top-transition-height));
   display: flex;
   flex-direction: column;

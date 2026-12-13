@@ -28,7 +28,7 @@
   overflow: hidden;
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -49,18 +49,32 @@
   background: var(--token-interactive-hover);
 }
 
+/* Selection speaks the shared list-row language (ui/ListRow): a selection tint plus a short indicator bar, so it
+ * never depends on a tint alone. The same pair marks the settings navigation and settings lists. */
 .session-item.is-selected {
-  background: color-mix(in srgb, var(--token-accent-primary) 9%, transparent);
-  box-shadow: inset 2px 0 0 var(--token-accent-primary);
+  position: relative;
+  background: var(--token-selection-bg);
+}
+
+.session-item.is-selected::before {
+  content: '';
+  position: absolute;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--token-selection-indicator);
 }
 
 .project-sessions-panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  /* No tree line: the indent alone puts session titles on the project title's text edge. */
   margin-left: var(--space-4);
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--token-border-subtle);
+  padding-left: 0;
+  border-left: 0;
 }
 
 .session-item-header {

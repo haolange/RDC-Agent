@@ -92,12 +92,23 @@
   opacity: 1;
 }
 
+/* The shared list-row selection: tint plus a short indicator bar (see ui/ListRow). */
 .settings-center-nav-item.is-active {
-  background: var(--token-interactive-active);
+  position: relative;
+  background: var(--token-selection-bg);
   color: var(--token-text-primary);
   font-weight: var(--font-medium);
-  box-shadow: inset 2px 0 0 var(--token-border-focus);
-  border-color: var(--token-border-muted);
+}
+
+.settings-center-nav-item.is-active::before {
+  content: '';
+  position: absolute;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--token-selection-indicator);
 }
 
 @media (max-width: 960px) {

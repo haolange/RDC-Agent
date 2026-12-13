@@ -2,6 +2,11 @@
   min-height: 100%;
 }
 
+.settings-center-panel > .settings-page-general,
+.settings-center-panel > .settings-page-appearance {
+  max-inline-size: 52rem;
+}
+
 .settings-center-panel > .settings-page {
   width: 100%;
 }

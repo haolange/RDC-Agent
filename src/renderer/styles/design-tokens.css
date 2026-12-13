@@ -532,7 +532,10 @@
   /* Transcript cards are soft tiles: a faint lift of the text colour over the canvas, no outline. The border keeps
    * its width (transparent) so status outlines (error, warning) appear without shifting the layout. */
   --transcript-card-border: 1px solid transparent;
-  --transcript-card-surface: color-mix(in srgb, var(--token-text-primary) 4%, transparent);
+  /* The one card surface: a faint lift of the text colour over whatever panel it sits on, so it reads as a raised
+   * tile in dark and light alike. Transcript tiles, settings groups and settings list columns all use it. */
+  --surface-group: color-mix(in srgb, var(--token-text-primary) 4%, transparent);
+  --transcript-card-surface: var(--surface-group);
   --transcript-card-shadow: var(--shadow-panel-hover);
   --transcript-card-icon-size: 14px;
 

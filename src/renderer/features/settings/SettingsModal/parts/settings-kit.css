@@ -17,6 +17,8 @@
   border-radius: var(--radius-lg);
 }
 
+/* Row sections are grouped cards: the title (and description) sit on the page, the rows sit together on one card
+ * surface divided by hairlines. Space, not rules, separates one group from the next. */
 .settings-block.is-rows {
   gap: var(--space-2);
   padding: 0;
@@ -25,14 +27,28 @@
   border-radius: 0;
 }
 
-.settings-block.is-rows + .settings-block.is-rows {
-  margin-block-start: var(--space-2);
-  padding-block-start: var(--space-5);
-  border-block-start: 1px solid var(--token-border-muted);
+.settings-block.is-rows > .settings-block-body {
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-group);
 }
 
-.settings-block.is-rows > .settings-block-body > .settings-field.is-row {
+.settings-block.is-rows > .settings-block-body > :not(.ui-textarea) {
   padding-block: var(--space-3);
+}
+
+/* A group that is one full-width editor is not wrapped again: the editor is its own surface. */
+.settings-block.is-rows > .settings-block-body:has(> .ui-textarea:only-child) {
+  padding-inline: 0;
+  background: transparent;
+}
+
+.settings-block.is-rows > .settings-block-body > * + * {
+  border-block-start: 1px solid var(--token-border-subtle);
+}
+
+.settings-block.is-rows + .settings-block.is-rows {
+  margin-block-start: var(--space-2);
 }
 
 

@@ -84,18 +84,34 @@
 .settings-agent-defaults {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* copy · controls · warning · error, shared by the three columns so their selectors sit on one line */
+  grid-template-rows: repeat(4, auto);
   align-items: stretch;
-  gap: var(--space-3);
+  gap: 0;
   flex: 0 0 auto;
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--token-border-muted);
+  padding-block: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-group);
 }
 
+/* Each column takes the card's four rows as a subgrid: the selectors line up across the three columns whatever the
+ * length of each description, and a warning under one column does not move the others. */
 .settings-agent-defaults-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   min-width: 0;
+  padding-inline: var(--space-4);
+}
+
+.settings-agent-defaults-row > .settings-agent-defaults-controls {
+  align-self: end;
+  margin-top: var(--space-3);
+}
+
+.settings-agent-defaults-row + .settings-agent-defaults-row {
+  border-inline-start: 1px solid var(--token-border-subtle);
 }
 
 .settings-agent-defaults-controls {
@@ -120,7 +136,7 @@
 }
 
 .settings-agent-defaults-row .settings-field-warning {
-  margin: 0;
+  margin: var(--space-2) 0 0;
   color: var(--token-status-warning);
   font-size: var(--type-meta-size);
   line-height: var(--type-meta-line);
@@ -134,16 +150,21 @@
   .settings-agent-defaults {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+    padding-block: 0;
   }
 
   .settings-agent-defaults-row {
-    padding: var(--space-3) 0;
+    display: flex;
+    flex-direction: column;
+    grid-row: auto;
+    padding: var(--space-3) var(--space-4);
     border: 0;
     border-radius: 0;
     background: transparent;
   }
 
   .settings-agent-defaults-row + .settings-agent-defaults-row {
+    border-inline-start: 0;
     border-top: 1px solid var(--token-border-subtle);
   }
 }

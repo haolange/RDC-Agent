@@ -3,8 +3,8 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: var(--control-height-lg);
-  height: var(--control-height-lg);
+  width: var(--control-height-md);
+  height: var(--control-height-md);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -15,7 +15,10 @@
     color var(--transition-fast);
 }
 
-.titlebar-panel-toggle[aria-expanded='true'],
+.titlebar-panel-toggle[aria-expanded='true'] {
+  color: var(--token-text-primary);
+}
+
 .titlebar-panel-toggle:hover:not(:disabled),
 .titlebar-panel-toggle:focus-visible {
   background: var(--token-interactive-hover);

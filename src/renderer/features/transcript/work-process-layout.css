@@ -133,7 +133,8 @@
 }
 
 .work-process > .work-process-body {
-  margin-inline: calc(var(--space-3) + var(--space-5));
+  /* Indented only on the rail side: the right edge runs with the reply, user bubble and Composer. */
+  margin-inline: calc(var(--space-3) + var(--space-5)) 0;
 }
 
 .work-process-body.is-embedded {
