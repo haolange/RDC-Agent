@@ -22,7 +22,8 @@ const resolveBodyText = (row: ToolRowModel): string => {
 };
 
 const resolveCollapsedSampleLines = (row: ToolRowModel): string[] => {
-  if (row.bodyLines && row.bodyLines.length > 0) return row.bodyLines.slice(0, 3);
+  // A presenter that decided the samples (even none, as for a search with no match) is not second-guessed.
+  if (row.bodyLines) return row.bodyLines.slice(0, 3);
   if (row.family === 'search' && row.bodyText && row.previewLines.length > 0) {
     return row.previewLines.slice(0, 3);
   }

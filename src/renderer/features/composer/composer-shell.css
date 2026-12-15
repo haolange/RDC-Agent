@@ -26,9 +26,11 @@
     background var(--transition-fast);
 }
 
+/* Focus takes the Agent's hue at half strength: the composer is focused most of the time, so a full accent ring
+ * would be the loudest line on screen. Send, Effort and the running orbit keep the full accent. */
 .composer-shell:focus-within,
 .composer-shell:has([aria-expanded='true']) {
-  border-color: var(--composer-mode-accent);
+  border-color: color-mix(in srgb, var(--composer-mode-accent) 55%, var(--token-border-default));
 }
 
 .composer-shell.is-disabled {

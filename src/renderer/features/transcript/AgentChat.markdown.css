@@ -327,8 +327,19 @@
   margin-bottom: 0;
 }
 
-.conversation-bubble-assistant .markdown-body h3 {
-  margin: var(--space-3) 0 var(--space-1);
+/* An answer's body is reading size, so no heading drops below it: sections and sub-sections share the reading size
+ * in semibold and differ by the space above them; the fifth and sixth levels step back in ink. */
+.conversation-bubble-assistant .markdown-body :is(h2, h3, h4, h5, h6) {
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
+}
+
+.conversation-bubble-assistant .markdown-body h2 {
+  margin: var(--space-6) 0 var(--space-2);
+}
+
+.conversation-bubble-assistant .markdown-body :is(h3, h4) {
+  margin: var(--space-4) 0 var(--space-1);
 }
 
 .conversation-bubble-streaming-empty {

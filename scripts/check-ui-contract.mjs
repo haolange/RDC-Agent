@@ -498,6 +498,16 @@ function preservedAssets() {
       ) && !files.some((file) => /proximity/iu.test(read(file))),
     ],
     ['Thinking duration label', [...parseLocale('zh-CN').values()].some((value) => value.startsWith('已思考 · '))],
+    [
+      'Working turn track: the rail line and its event nodes, measured per turn',
+      /\.work-process-track::before\s*\{/.test(css) &&
+        /\.work-process-event-anchor\s*\{/.test(css) &&
+        fs.existsSync(path.join(rendererRoot, 'features/transcript/useWorkProcessTrack.ts')),
+    ],
+    [
+      'Composer focus border in the Agent accent',
+      /\.composer-shell:focus-within[^{]*\{[^}]*--composer-mode-accent/.test(css),
+    ],
   ];
   return checks.filter(([, present]) => !present).map(([name]) => name);
 }
