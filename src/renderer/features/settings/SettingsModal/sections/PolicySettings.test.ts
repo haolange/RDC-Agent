@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { PolicySettings } from './PolicySettings';
-import { CustomPermissionFields } from './CustomPermissionFields';
+import { CustomPermissionPage, CustomPermissionSummary } from './CustomPermissionFields';
+import { useCustomPermissionDraft } from './useCustomPermissionDraft';
+import type { PermissionRuleGroup } from './customPermissionRules';
 
 const saveRules = vi.hoisted(() => vi.fn());
 
@@ -31,26 +33,45 @@ vi.mock('../../../../stores/appSettingsStore', () => ({
 }));
 
 describe('policy page composition', () => {
-  it('preserves typed spaces and line breaks until the custom rules are saved', async () => {
+  const RulesHarness: React.FC<{ group: PermissionRuleGroup }> = ({ group }) => {
+    const draft = useCustomPermissionDraft();
+    return React.createElement(
+      React.Fragment,
+      null,
+      React.createElement(CustomPermissionSummary, { draft, onOpen: () => {} }),
+      React.createElement(CustomPermissionPage, { group, draft, onBack: () => {} }),
+    );
+  };
+
+  it('keeps typed spaces until save, then stores one trimmed entry per rule row', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     saveRules.mockResolvedValue(undefined);
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
     try {
-      await act(async () => root.render(React.createElement(CustomPermissionFields)));
-      const field = host.querySelector<HTMLTextAreaElement>('#settings-permission-allowedCommandPrefixes')!;
-      const input = async (value: string) =>
+      await act(async () => root.render(React.createElement(RulesHarness, { group: 'commands' })));
+      expect(host.textContent).toContain('settings.permissionRules.empty');
+      const addRule = host.querySelector<HTMLButtonElement>('[data-testid="settings-permission-rule-add"]')!;
+      const type = async (field: HTMLInputElement, value: string) =>
         act(async () => {
-          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
           field.dispatchEvent(new Event('input', { bubbles: true }));
         });
-      await input('git ');
-      expect(field.value).toBe('git ');
-      await input('git status\n');
-      expect(field.value).toBe('git status\n');
-      await input('git status\n  git diff');
-      await act(async () => host.querySelector<HTMLButtonElement>('.settings-actions button')!.click());
+      await act(async () => addRule.click());
+      const first = host.querySelector<HTMLInputElement>('.settings-permission-rule-value')!;
+      expect(document.activeElement).toBe(first);
+      await type(first, 'git ');
+      expect(first.value).toBe('git ');
+      await type(first, 'git status ');
+      await act(async () => addRule.click());
+      const second = host.querySelectorAll<HTMLInputElement>('.settings-permission-rule-value')[1]!;
+      await type(second, '  git diff');
+      await act(async () => addRule.click());
+      expect(host.querySelectorAll('[data-testid="settings-permission-rule"]')).toHaveLength(3);
+      await act(async () =>
+        host.querySelector<HTMLButtonElement>('[data-testid="settings-permission-rule-save"]')!.click(),
+      );
       expect(saveRules).toHaveBeenCalledWith({
         readableRoots: [],
         writableRoots: [],
@@ -62,6 +83,22 @@ describe('policy page composition', () => {
       host.remove();
       vi.unstubAllGlobals();
     }
+  });
+
+  it('opens a rule group from its summary row', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(PolicySettings, {
+        overview: null,
+        scope: 'user',
+        onScopeChange: () => {},
+        onChanged: () => {},
+      }),
+    );
+    expect(html).toContain('data-testid="settings-permission-open-files"');
+    expect(html).toContain('data-testid="settings-permission-open-commands"');
+    expect(html).toContain('settings.permissionRules.none');
+    // Rules are edited on the group page, never as text areas on the policy page.
+    expect(html).not.toContain('<textarea');
   });
 
   it.each(['user', 'project'] as const)('renders one %s resource panel before independent global settings', (scope) => {

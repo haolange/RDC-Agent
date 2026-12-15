@@ -371,8 +371,7 @@
   line-height: var(--leading-normal);
 }
 
-.settings-manifest-form-grid,
-.settings-permission-rules .settings-block-body {
+.settings-manifest-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
