@@ -27,7 +27,8 @@
   flex-direction: column;
   border: 1px solid var(--token-border-card);
   border-radius: var(--modal-radius);
-  background: var(--modal-bg);
+  /* One surface, as in Settings: title bar and columns share it, hairlines divide them. */
+  background: var(--token-bg-panel);
   box-shadow: var(--token-shadow-modal, var(--shadow-xl));
   overflow: hidden;
   animation: surface-rise-in var(--motion-overlay);
@@ -56,7 +57,7 @@
   overflow: auto;
   border: 0;
   border-radius: 0;
-  background: var(--token-bg-panel);
+  background: transparent;
 }
 
 .knowledge-center-content {
@@ -65,7 +66,7 @@
   padding: 0;
   gap: 0;
   overflow: hidden;
-  background: var(--token-bg-shell);
+  background: transparent;
 }
 
 .knowledge-center-spaces,
@@ -82,7 +83,7 @@
   flex: none;
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--token-border-muted);
-  background: var(--token-bg-shell);
+  background: transparent;
 }
 
 .knowledge-center-topbar-actions,

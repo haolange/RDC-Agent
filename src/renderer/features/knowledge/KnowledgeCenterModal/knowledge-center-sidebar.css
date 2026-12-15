@@ -57,7 +57,7 @@
 }
 
 .knowledge-center-nav-item.ui-list-row.is-selected .ui-list-row-leading {
-  color: var(--token-accent-primary);
+  color: var(--token-text-primary);
 }
 
 /* ── Space filters: multi select, on by default, must stay quiet ── */

@@ -77,9 +77,9 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--token-border-muted);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--token-bg-raised);
+  background: var(--surface-group);
 }
 
 .knowledge-conflict-pane-head {

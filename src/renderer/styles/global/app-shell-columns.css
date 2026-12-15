@@ -197,18 +197,7 @@
   gap: 0;
 }
 
-.main-utility-toggle.terminal-pill.terminal-error {
-  border-color: color-mix(in srgb, var(--token-status-error) 42%, transparent);
-}
-
-.main-utility-toggle.terminal-pill.terminal-warning {
-  border-color: color-mix(in srgb, var(--token-status-warning) 42%, transparent);
-}
-
-.main-utility-toggle.terminal-pill.terminal-running {
-  border-color: color-mix(in srgb, var(--token-status-success) 34%, transparent);
-}
-
+/* The terminal's state is the corner dot alone: one status mark, not a coloured frame around the button too. */
 .terminal-status-badge {
   position: absolute;
   right: 4px;
@@ -216,7 +205,7 @@
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
-  box-shadow: 0 0 0 2px var(--token-bg-panel);
+  box-shadow: 0 0 0 2px var(--token-bg-app);
 }
 
 .terminal-status-badge.error {

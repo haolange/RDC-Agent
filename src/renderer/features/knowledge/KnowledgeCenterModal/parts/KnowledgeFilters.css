@@ -11,8 +11,8 @@
   height: var(--space-4);
   padding: 0 var(--space-1);
   border-radius: var(--radius-full);
-  background: var(--token-accent-primary);
-  color: var(--token-text-on-accent);
+  background: var(--control-fill-active);
+  color: var(--token-text-primary);
   font-size: var(--type-meta-size);
   font-variant-numeric: tabular-nums;
 }

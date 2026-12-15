@@ -80,9 +80,9 @@
 .knowledge-inspector-stack {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--token-border-subtle);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--token-bg-raised);
+  background: var(--surface-group);
   overflow: hidden;
 }
 .knowledge-inspector-section + .knowledge-inspector-section {
