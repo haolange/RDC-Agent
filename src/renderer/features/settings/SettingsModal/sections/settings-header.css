@@ -5,8 +5,9 @@
   justify-content: space-between;
   gap: var(--space-4);
   min-height: var(--space-16);
-  padding: var(--space-3) var(--settings-panel-inset);
-  border-bottom: 1px solid var(--token-border-subtle);
+  /* The title starts on the page column's edge; the close button keeps the window corner. */
+  padding: var(--space-4) var(--settings-panel-inset) var(--space-3) var(--settings-column-inset);
+  border-bottom: 1px solid var(--token-border-muted);
   background: transparent;
 }
 

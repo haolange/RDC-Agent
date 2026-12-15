@@ -1,7 +1,8 @@
+/* Local tools are rows of one list: a hairline between rows, the opened row's settings on one soft tile. */
 .settings-local-tool-fields {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -9,10 +10,13 @@
 }
 
 .settings-local-tool {
-  border: 1px solid var(--token-border-card);
-  border-radius: var(--radius-md);
-  background: var(--token-bg-panel);
-  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.settings-local-tool + .settings-local-tool {
+  border-block-start: 1px solid var(--token-border-muted);
 }
 
 .settings-local-tool-summary {
@@ -20,7 +24,9 @@
   align-items: center;
   gap: var(--space-3);
   min-height: var(--control-height-lg);
-  padding: var(--space-3);
+  margin-inline: calc(var(--space-2) * -1);
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-md);
   cursor: pointer;
   list-style: none;
 }
@@ -31,14 +37,6 @@
 
 .settings-local-tool-summary > .ui-details-chevron {
   order: 1;
-}
-
-.settings-local-tool[open] {
-  border-color: var(--token-border-default);
-}
-
-.settings-local-tool[open] .settings-local-tool-summary {
-  border-bottom: 1px solid var(--token-border-subtle);
 }
 
 .settings-local-tool-summary:hover,
@@ -73,8 +71,10 @@
 }
 
 .settings-local-tool-body {
+  margin-block-end: var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-4);
-  background: var(--token-surface-sunken);
+  border-radius: var(--radius-lg);
+  background: var(--surface-group);
 }
 
 .settings-tools-save-bar {
@@ -91,9 +91,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--space-1);
-  padding-block-start: var(--space-4);
-  border-block-start: 1px solid var(--token-border-muted);
+  gap: var(--space-2);
 }
 
 .settings-tools-card-stack > .settings-section-header {

@@ -1,14 +1,12 @@
 .settings-page-appearance {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-8);
 }
 
 .appearance-chrome-card {
   min-width: 0;
-  margin-block-start: var(--space-4);
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--token-border-muted);
+  margin-block-start: var(--space-6);
   --swatch-field-columns: minmax(0, 1fr) minmax(10rem, 22rem);
   --color-field-justify: start;
 }
@@ -19,7 +17,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-1);
 }
 
 .appearance-chrome-title {
@@ -30,10 +28,24 @@
   line-height: var(--type-reading-line);
 }
 
+/* The editor's fields are settings rows: label left, control right, a hairline between rows. */
 .appearance-chrome-fields {
   display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  gap: 0;
+  margin-top: 0;
+}
+
+.appearance-chrome-fields > * {
+  min-height: var(--control-height-md);
+  padding-block: var(--space-3);
+}
+
+.appearance-chrome-fields > * + * {
+  border-block-start: 1px solid var(--token-border-muted);
+}
+
+.appearance-chrome-card .color-field-label {
+  color: var(--token-text-primary);
 }
 
 .appearance-preset-picker,
@@ -53,9 +65,9 @@
 .appearance-preset-trigger {
   min-height: var(--control-height-md);
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-full);
-  background: var(--token-bg-panel);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: var(--control-fill);
   box-shadow: none;
   gap: var(--space-2);
 }
@@ -63,8 +75,7 @@
 .appearance-preset-trigger:hover:not(:disabled),
 .appearance-preset-trigger[aria-expanded='true'],
 .appearance-preset-trigger:focus-visible {
-  border-color: var(--token-border-strong);
-  background: var(--token-bg-raised);
+  background: var(--control-fill-hover);
   box-shadow: none;
 }
 

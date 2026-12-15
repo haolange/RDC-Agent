@@ -2,7 +2,7 @@
   width: 100%;
 }
 
-/* The same field surface as the Select beside it: background, radius and hover/open border. */
+/* The same filled control face as the Select beside it. */
 .settings-model-cascade-trigger {
   display: flex;
   width: 100%;
@@ -11,9 +11,9 @@
   gap: var(--space-3);
   padding: 0 var(--space-3);
   min-height: var(--control-height-md);
-  border: 1px solid var(--input-border);
+  border: 1px solid transparent;
   border-radius: var(--control-radius);
-  background: var(--input-bg);
+  background: var(--control-fill);
   color: var(--token-text-primary);
   text-align: start;
   cursor: pointer;
@@ -21,7 +21,7 @@
 
 .settings-model-cascade-trigger:hover,
 .settings-model-cascade-trigger[aria-expanded='true'] {
-  border-color: var(--token-border-strong);
+  background: var(--control-fill-hover);
 }
 
 .settings-model-cascade-trigger:focus-visible {

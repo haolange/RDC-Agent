@@ -89,9 +89,6 @@
   align-items: stretch;
   gap: 0;
   flex: 0 0 auto;
-  padding-block: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--surface-group);
 }
 
 /* Each column takes the card's four rows as a subgrid: the selectors line up across the three columns whatever the
@@ -110,8 +107,17 @@
   margin-top: var(--space-3);
 }
 
+/* Three settings side by side on the page, divided by hairlines; the outer columns sit on the page edges. */
+.settings-agent-defaults-row:first-child {
+  padding-inline-start: 0;
+}
+
+.settings-agent-defaults-row:last-child {
+  padding-inline-end: 0;
+}
+
 .settings-agent-defaults-row + .settings-agent-defaults-row {
-  border-inline-start: 1px solid var(--token-border-subtle);
+  border-inline-start: 1px solid var(--token-border-muted);
 }
 
 .settings-agent-defaults-controls {
@@ -138,8 +144,8 @@
 .settings-agent-defaults-row .settings-field-warning {
   margin: var(--space-2) 0 0;
   color: var(--token-status-warning);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
 }
 
 .settings-agent-defaults-error {
@@ -157,7 +163,7 @@
     display: flex;
     flex-direction: column;
     grid-row: auto;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3) 0;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -165,7 +171,7 @@
 
   .settings-agent-defaults-row + .settings-agent-defaults-row {
     border-inline-start: 0;
-    border-top: 1px solid var(--token-border-subtle);
+    border-top: 1px solid var(--token-border-muted);
   }
 }
 

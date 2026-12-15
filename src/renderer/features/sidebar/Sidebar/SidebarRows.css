@@ -49,22 +49,10 @@
   background: var(--token-interactive-hover);
 }
 
-/* Selection speaks the shared list-row language (ui/ListRow): a selection tint plus a short indicator bar, so it
- * never depends on a tint alone. The same pair marks the settings navigation and settings lists. */
+/* Selection speaks the shared list-row language (ui/ListRow): the neutral filled block in primary ink. The same
+ * block marks the settings navigation and settings lists. */
 .session-item.is-selected {
-  position: relative;
   background: var(--token-selection-bg);
-}
-
-.session-item.is-selected::before {
-  content: '';
-  position: absolute;
-  top: var(--space-2);
-  bottom: var(--space-2);
-  left: 0;
-  width: 3px;
-  border-radius: var(--radius-full);
-  background: var(--token-selection-indicator);
 }
 
 .project-sessions-panel {

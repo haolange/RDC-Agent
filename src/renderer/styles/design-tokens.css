@@ -346,10 +346,6 @@
   --token-surface-sunken: rgb(var(--color-bg-2));
   --token-surface-raised: rgb(var(--color-bg-1));
   --token-surface-raised-solid: rgb(var(--color-bg-1));
-  --btn-secondary-bg: var(--token-bg-raised);
-  --btn-secondary-bg-hover: color-mix(in srgb, var(--token-text-primary) 5%, var(--btn-secondary-bg));
-  --input-bg: var(--token-bg-raised);
-  --input-bg-hover: var(--token-bg-raised);
 
   /* Effort 强度渐进指示专用，不得挪作装饰。普通档：低浅 → 高深（不含 Max）。 */
   --token-effort-fill-1: hsl(265 40% 86%);
@@ -421,7 +417,7 @@
   /* ── Interactive element states ── */
   --token-interactive-rest: transparent;
   --token-interactive-hover: rgb(var(--color-bg-3));
-  --token-interactive-active: rgb(var(--color-accent-500) / 0.12);
+  --token-interactive-active: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
   --token-interactive-focus: rgb(var(--color-accent-500) / 0.16);
 
   /* ── Borders ── */
@@ -448,9 +444,12 @@
   --token-control-knob-shadow: 0 1px 2px rgb(0 0 0 / 0.24), 0 2px 6px rgb(0 0 0 / 0.16);
 
   /* ── Selection ── */
-  --token-selection-bg: rgb(var(--color-accent-500) / 0.12);
-  --token-selection-bg-hover: rgb(var(--color-accent-500) / 0.16);
-  --token-selection-indicator: var(--token-accent-primary);
+  /* Where you are (navigation, list rows, segmented thumbs, underline tabs) is a neutral filled block in primary
+   * ink. The block is a shape, so selection never rests on hue alone; forced colors repaint it as Highlight
+   * (design-base.css). Accent stays for the chosen mark of a choice: switch on, radio dot, picked theme tile. */
+  --token-selection-bg: color-mix(in srgb, var(--token-text-primary) 9%, transparent);
+  --token-selection-bg-hover: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
+  --token-selection-indicator: var(--token-text-primary);
 
   /* ── Accent ── */
   --token-accent-primary: rgb(var(--color-accent-ink));
@@ -567,6 +566,13 @@
   --control-radius: var(--radius-md);
   --control-radius-pill: var(--radius-full);
   --control-padding-x: var(--space-3);
+  /* The one control face: buttons, select triggers, segmented tracks and the settings search are a filled,
+   * borderless tint of the ink over whatever surface they sit on. Text inputs keep a quiet boundary on top. */
+  --control-fill: color-mix(in srgb, var(--token-text-primary) 8%, transparent);
+  --control-fill-hover: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
+  --control-fill-active: color-mix(in srgb, var(--token-text-primary) 15%, transparent);
+  /* The selected thumb of a segmented control: one step lighter than the track in dark, paper-white in light. */
+  --control-thumb: color-mix(in srgb, var(--token-text-primary) 16%, var(--token-bg-panel));
   /* Display chips (page pills, source pills): not controls, so one step below sm. */
   --chip-height: 24px;
   --chip-icon-size: 14px;
@@ -584,9 +590,9 @@
   --btn-primary-bg: var(--token-accent-primary);
   --btn-primary-bg-hover: color-mix(in srgb, var(--token-accent-primary) 88%, var(--token-text-primary));
   --btn-primary-text: var(--token-text-on-accent);
-  --btn-secondary-bg: var(--token-bg-muted);
-  --btn-secondary-bg-hover: color-mix(in srgb, var(--token-text-primary) 7%, var(--btn-secondary-bg));
-  --btn-secondary-border: var(--token-border-default);
+  --btn-secondary-bg: var(--control-fill);
+  --btn-secondary-bg-hover: var(--control-fill-hover);
+  --btn-secondary-border: transparent;
   --btn-ghost-bg: transparent;
   --btn-ghost-bg-hover: var(--token-interactive-hover);
 
@@ -594,10 +600,10 @@
   --input-height-sm: var(--control-height-sm);
   --input-height-md: var(--control-height-md);
   --input-height-lg: var(--control-height-lg);
-  --input-bg: var(--token-bg-muted);
-  --input-bg-hover: var(--token-bg-raised);
-  --input-border: var(--token-border-input);
-  --input-border-hover: var(--token-border-strong);
+  --input-bg: var(--control-fill);
+  --input-bg-hover: var(--control-fill-hover);
+  --input-border: var(--token-border-muted);
+  --input-border-hover: var(--token-border-default);
   --input-border-focus: var(--token-border-focus);
   --input-radius: var(--radius-input);
   --input-text: var(--token-text-primary);
@@ -644,4 +650,9 @@
   :root {
     --modal-workbench-inset: var(--space-0);
   }
+}
+
+/* Light-theme values for semantic tokens defined in the :root block above (same specificity, so they follow it). */
+:root[data-resolved-theme='light'] {
+  --control-thumb: rgb(var(--color-bg-1));
 }

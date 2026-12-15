@@ -1,16 +1,21 @@
+/* Models are rows of one table: a hairline between rows, the opened row on one soft tile. */
 .settings-model-row {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-md);
-  background: var(--settings-subtle-bg);
+  padding: var(--space-3);
+  border-block-start: 1px solid var(--token-border-muted);
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
 }
 
 .settings-model-row.is-expanded {
-  background: var(--token-surface-sunken);
+  border-radius: var(--radius-lg);
+  border-block-start-color: transparent;
+  background: var(--surface-group);
+}
+
+.settings-model-row.is-expanded + .settings-model-row {
+  border-block-start-color: transparent;
 }
 
 .settings-model-columns,
@@ -41,7 +46,7 @@
 }
 
 .settings-model-row-label {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .settings-model-row.is-disabled .settings-model-row-label,

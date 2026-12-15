@@ -33,24 +33,14 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
+/* Selection is the neutral filled block in primary ink: a shape, not a hue (see --token-selection-bg). */
 .ui-list-row.is-selected {
   background: var(--token-selection-bg);
+  color: var(--token-text-primary);
 }
 
 .ui-list-row.is-selected:hover:not(:disabled) {
   background: var(--token-selection-bg-hover);
-}
-
-/* The indicator bar names the selection on its own, so selection never depends on a tint alone. */
-.ui-list-row.is-selected::before {
-  content: '';
-  position: absolute;
-  top: var(--space-2);
-  bottom: var(--space-2);
-  left: 0;
-  width: 3px;
-  border-radius: var(--radius-full);
-  background: var(--token-selection-indicator);
 }
 
 .ui-list-row:disabled,
@@ -89,5 +79,5 @@
 }
 
 .ui-list-row.is-selected .ui-list-row-leading {
-  color: var(--token-accent-primary);
+  color: var(--token-text-primary);
 }

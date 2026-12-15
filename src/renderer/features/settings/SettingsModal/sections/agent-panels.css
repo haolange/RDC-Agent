@@ -8,8 +8,8 @@
 }
 
 .settings-agent-panel.is-open {
-  border-radius: var(--radius-md);
-  background: var(--token-surface-sunken);
+  border-radius: var(--radius-lg);
+  background: var(--surface-group);
 }
 
 .settings-agent-panel-toggle.button {
