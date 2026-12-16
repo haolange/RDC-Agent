@@ -1,9 +1,10 @@
-/* The board's head: the done count large against the total, the bar under it, a hairline before the rows. */
+/* The board sits straight on the rail, full width: the done count leads at display size against "/ N 已完成", the
+ * bar under it, a hairline before the rows. No container, so the narrow rail keeps its width for the tasks. */
 .right-rail-task-progress {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-1) var(--space-4);
+  padding: 0 0 var(--space-5);
   border-bottom: 1px solid var(--token-border-subtle);
 }
 .right-rail-task-progress-head {
@@ -15,16 +16,16 @@
 }
 .right-rail-task-progress-done {
   color: var(--token-text-primary);
-  font-size: var(--type-title-size);
+  font-size: var(--type-display-size);
   font-weight: var(--font-semibold);
-  line-height: var(--leading-tight);
+  line-height: var(--type-display-line);
 }
 .right-rail-task-progress-total {
   color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-reading-size);
 }
 .right-rail-task-progress .ui-progress {
-  height: calc(var(--space-1) + var(--space-0-5));
+  height: var(--space-2);
 }
 
 .right-rail-task-fold {
@@ -51,30 +52,24 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* Rows sit 2px apart like the Settings navigation: the current task's fill carries the emphasis, so no hairlines
- * cut across it. */
+/* Rows sit a little apart like the Settings navigation: the current task's fill carries the emphasis. */
 .right-rail-section .right-rail-tasks {
   gap: var(--space-0-5);
-  padding-top: var(--space-2);
-}
-.right-rail-section.is-contained > .right-rail-section-content:has(> .right-rail-task-progress) {
-  padding: var(--space-1) var(--space-2) var(--space-2);
-}
-.right-rail-section.is-contained .right-rail-task-progress {
-  padding-inline: var(--space-2);
+  margin-inline: calc(var(--space-3) * -1);
+  padding-top: var(--space-3);
 }
 
 .right-rail-task-row > button {
   display: grid;
-  grid-template-columns: var(--space-4) minmax(0, 1fr);
+  grid-template-columns: calc(var(--space-4) + var(--space-0-5)) minmax(0, 1fr);
   align-items: start;
   column-gap: var(--space-3);
   width: 100%;
   min-width: 0;
   min-height: calc(var(--control-height-lg) + var(--space-2));
-  padding: calc(var(--space-2) + var(--space-0-5)) var(--space-2);
+  padding: calc(var(--space-2) + var(--space-0-5)) var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--token-text-primary);
   cursor: pointer;
@@ -92,7 +87,28 @@
 }
 
 .right-rail-task-row .task-status-marker {
-  margin-top: calc((var(--type-body-line) - var(--space-4)) / 2);
+  width: calc(var(--space-4) + var(--space-0-5));
+  height: calc(var(--space-4) + var(--space-0-5));
+  margin-top: calc((var(--type-reading-line) - var(--space-4) - var(--space-0-5)) / 2);
+}
+
+.right-rail-task-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.right-rail-task-state {
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+.right-rail-task-row.status-failed .right-rail-task-state {
+  color: var(--token-status-error);
+}
+.right-rail-task-row:is(.status-blocked, .status-partial) .right-rail-task-state {
+  color: var(--token-status-warning);
 }
 
 /* Two lines of title: enough to tell tasks apart without truncating them to a fragment. Titles read in primary ink;
@@ -103,8 +119,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--token-text-primary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
   overflow-wrap: anywhere;
 }
 

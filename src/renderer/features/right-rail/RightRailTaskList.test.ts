@@ -63,7 +63,13 @@ it('names delegated and background executions on hover and folds finished work i
       'Task 3 · chat.workProcessTaskStatus.in_progress · control.rightRail.tasks.background · Debugger · qa-stub:4b',
     );
     expect(hover(1)).toBe('Task 4 · chat.workProcessTaskStatus.in_progress');
-    expect(host.querySelector('.right-rail-task-row')?.textContent).toBe('Task 3');
+    // Work under way says its state under the title; who ran it and on which model stay in the hover text.
+    const firstRow = host.querySelector('.right-rail-task-row')?.textContent ?? '';
+    expect(host.querySelector('.right-rail-task-row .right-rail-task-state')?.textContent).toBe(
+      'chat.workProcessTaskStatus.in_progress',
+    );
+    expect(firstRow).not.toContain('Debugger');
+    expect(firstRow).not.toContain('qa-stub:4b');
     expect(host.querySelector('.status-failed .task-status-marker')?.getAttribute('aria-label')).toBe(
       'chat.workProcessTaskStatus.failed',
     );

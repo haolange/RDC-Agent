@@ -21,9 +21,9 @@
 }
 
 .right-rail-section-heading {
-  margin: var(--space-1) 0 var(--space-3);
+  margin: var(--space-1) 0 var(--space-4);
   color: var(--token-text-primary);
-  font-size: var(--type-reading-size);
+  font-size: var(--type-title-size);
   font-weight: var(--font-semibold);
   line-height: var(--leading-tight);
 }
@@ -74,7 +74,11 @@
   gap: var(--space-4);
 }
 .right-rail-tabs.ui-tabs.is-segmented .ui-tabs-tab {
-  min-height: var(--control-height-md);
+  min-height: var(--control-height-lg);
+}
+.right-rail-tabs.ui-tabs.is-segmented .ui-tabs-icon svg {
+  width: calc(var(--space-4) + var(--space-0-5));
+  height: calc(var(--space-4) + var(--space-0-5));
 }
 
 .right-rail-tasks,

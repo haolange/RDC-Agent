@@ -101,12 +101,7 @@ export const SessionRightRail: React.FC = () => {
     switch (tab) {
       case 'tasks':
         return (
-          <RailSection
-            id="tasks"
-            populated={tasks.length > 0}
-            contained={tasks.length > 0}
-            title={t('control.rightRail.tasks.title')}
-          >
+          <RailSection id="tasks" populated={tasks.length > 0} title={t('control.rightRail.tasks.title')}>
             {tasks.length ? (
               <RightRailTaskList key={taskSessionId} tasks={tasks} locateLabel={t('control.rightRail.locateTask')} />
             ) : (
