@@ -12,7 +12,7 @@ export const zhContextComposition = {
   'contextComposition.next': '下一次调用',
   'contextComposition.used': '已用',
   'contextComposition.ringLabel': '已用 {used}，{tokens} tokens',
-  'contextComposition.agent': 'Agent',
+  'contextComposition.agent': '智能体',
   'contextComposition.model': '模型',
   'contextComposition.occupied': '已用 tokens',
   'contextComposition.measure': '计量',
@@ -25,14 +25,14 @@ export const zhContextComposition = {
   'contextComposition.collapseAll': '全部折叠',
   'contextComposition.expand': '放大',
   'contextComposition.collapse': '还原',
-  'contextComposition.ask': '让 Agent 分析',
+  'contextComposition.ask': '让智能体分析',
   'contextComposition.askPrompt':
     '分析这次模型请求的上下文构成：哪些部分占得最多，哪些可以精简或延迟加载，并给出具体做法。构成如下：\n{data}',
   'contextComposition.showFull': '展开全文',
   'contextComposition.readMore': '继续读取',
   'contextComposition.textFailed': '没能读取这一项的全文。',
   'contextComposition.offloaded': '原始 {size}，窗口内为摘要',
-  'contextComposition.about.system_prompt': '应用的核心约定与当前 Agent 的 Profile。切换 Agent 会改变这一部分。',
+  'contextComposition.about.system_prompt': '应用的核心约定与当前智能体的配置。切换智能体会改变这一部分。',
   'contextComposition.about.instructions':
     '从用户与项目作用域加载的规则文件，按来源列出。编辑或删除这些文件即可控制它们。',
   'contextComposition.about.skills': '预载的技能全文，以及可以按需调用的技能目录。在技能设置里启用或停用。',
@@ -41,8 +41,8 @@ export const zhContextComposition = {
   'contextComposition.about.tools': '这次请求生效的内置工具定义。未激活的工具不在这里，按需激活后才计入。',
   'contextComposition.about.mcp_tools':
     '已连接的 MCP 服务器提供的工具定义，按服务器分组。在 MCP 设置里断开不用的服务器。',
-  'contextComposition.about.subagents': '委派子 Agent 的工具定义。',
-  'contextComposition.about.subagentsWith': '委派子 Agent 的工具定义。这次可以委派给 {agents}。',
+  'contextComposition.about.subagents': '委派子智能体的工具定义。',
+  'contextComposition.about.subagentsWith': '委派子智能体的工具定义。这次可以委派给 {agents}。',
   'contextComposition.about.conversation':
     '压缩摘要，以及之后每一轮的消息、思考、工具调用与结果。对话越长占得越多，接近阈值时自动压缩。',
   'contextComposition.about.deferred_tools':
@@ -61,7 +61,7 @@ export const zhContextComposition = {
   'contextComposition.segment.tools': '工具能力',
   'contextComposition.segment.facts': '运行时事实',
   'contextComposition.segment.permission': '权限',
-  'contextComposition.segment.profileLimits': 'Profile 限额',
+  'contextComposition.segment.profileLimits': '配置限额',
   'contextComposition.segment.executionLimits': '执行限额',
   'contextComposition.segment.approvedOffer': '已批准的执行',
   'contextComposition.segment.fileToolRouting': '文件工具路由',

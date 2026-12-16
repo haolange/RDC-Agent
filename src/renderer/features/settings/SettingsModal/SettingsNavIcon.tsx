@@ -18,5 +18,5 @@ interface SettingsNavIconProps {
 }
 
 export const SettingsNavIcon: React.FC<SettingsNavIconProps> = ({ section }) => (
-  <Icon name={SECTION_ICON[section]} size={16} className="settings-center-nav-icon" />
+  <Icon name={SECTION_ICON[section]} size={18} className="settings-center-nav-icon" />
 );

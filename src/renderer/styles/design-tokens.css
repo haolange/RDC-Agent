@@ -442,11 +442,15 @@
   --token-control-knob: rgb(255 255 255);
   --token-control-knob-border: rgb(0 0 0 / 0.14);
   --token-control-knob-shadow: 0 1px 2px rgb(0 0 0 / 0.24), 0 2px 6px rgb(0 0 0 / 0.16);
+  /* A switch that is on is the ink inverted, like the primary action (Grok's switches): the on state is read from
+   * the knob's side and the filled track, never from hue, so Settings stays one neutral system. */
+  --switch-on-track: var(--token-text-primary);
+  --switch-on-knob: var(--token-bg-panel);
 
   /* ── Selection ── */
   /* Where you are (navigation, list rows, segmented thumbs, underline tabs) is a neutral filled block in primary
    * ink. The block is a shape, so selection never rests on hue alone; forced colors repaint it as Highlight
-   * (design-base.css). Accent stays for the chosen mark of a choice: switch on, radio dot, picked theme tile. */
+   * (design-base.css). Accent stays for the chosen mark of a choice: radio dot, picked theme tile. */
   --token-selection-bg: color-mix(in srgb, var(--token-text-primary) 9%, transparent);
   --token-selection-bg-hover: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
   --token-selection-indicator: var(--token-text-primary);
@@ -594,7 +598,7 @@
   --btn-font-size: var(--type-body-size);
   --btn-font-weight: var(--font-medium);
   /* The primary action is the ink inverted (white on dark, near-black on light), as in Grok: one quiet, certain
-   * shape per surface. Accent stays for state marks (switch on, focus, links) and the Composer's own Send. */
+   * shape per surface. Accent stays for state marks (focus, links, radio dot) and the Composer's own Send. */
   --btn-primary-bg: var(--token-text-primary);
   --btn-primary-bg-hover: color-mix(in srgb, var(--token-text-primary) 86%, var(--token-bg-panel));
   --btn-primary-text: var(--token-bg-panel);

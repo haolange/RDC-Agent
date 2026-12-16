@@ -206,7 +206,7 @@
 
 .composer-model-check {
   flex: 0 0 auto;
-  color: var(--token-accent-primary);
+  color: var(--token-text-primary);
 }
 
 /* A provider's own loading / refresh-failed / empty state, inside its section. */

@@ -120,9 +120,6 @@ export function DetailColumn({
                     ? 'knowledgeCenter.selectCandidatePrompt'
                     : 'knowledgeCenter.selectPrompt',
               )}
-              description={
-                state.viewMode === 'cards' && state.hits.length === 0 ? t('knowledgeCenter.emptyDetailHint') : undefined
-              }
             />
           </div>
         )}

@@ -221,9 +221,9 @@
 
 .settings-link {
   width: fit-content;
-  color: var(--token-accent-primary);
+  color: var(--token-text-link);
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .settings-required-field {
@@ -270,18 +270,18 @@
 }
 
 .settings-center-nav-item {
-  min-height: var(--control-height-md);
+  min-height: var(--control-height-lg);
   font-size: var(--type-body-size);
 }
 
 .settings-center-search.ui-search-field {
   width: 100%;
-  min-height: var(--control-height-md);
+  min-height: var(--control-height-lg);
 }
 
 .settings-center-search.ui-search-field .ui-input {
-  height: var(--control-height-md);
-  min-height: var(--control-height-md);
+  height: var(--control-height-lg);
+  min-height: var(--control-height-lg);
   box-sizing: border-box;
 }
 
@@ -440,11 +440,16 @@
 
 .settings-capability-bucket,
 .settings-model-group,
-.settings-provider-oauth-manual-code,
-.settings-center-nav {
+.settings-provider-oauth-manual-code {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.settings-center-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
 }
 
 .settings-agent-identity-grid,

@@ -51,7 +51,7 @@ export const zhContextBreakdown = {
   'contextBreakdown.category.runtime_context': '运行时上下文',
   'contextBreakdown.category.tools': '工具定义',
   'contextBreakdown.category.mcp_tools': 'MCP 工具',
-  'contextBreakdown.category.subagents': '子 Agent',
+  'contextBreakdown.category.subagents': '子智能体',
   'contextBreakdown.category.conversation': '对话',
   'contextBreakdown.category.deferred_tools': '延迟加载工具',
   'contextBreakdown.category.free': '空闲',

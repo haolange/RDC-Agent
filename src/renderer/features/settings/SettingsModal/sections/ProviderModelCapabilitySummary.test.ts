@@ -14,8 +14,8 @@ vi.mock('../../../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }
 vi.mock('./providerCatalogActions', () => ({ testModelCapability: vi.fn() }));
 
 it.each([
-  ['en', 'The provider reported default; actual Fast processing is unconfirmed.'],
-  ['zh-CN', '服务端回报 default，实际 Fast 状态未确认。'],
+  ['en', 'The provider reported the default tier; whether Fast applied is unconfirmed.'],
+  ['zh-CN', '服务端返回默认档，Fast 是否生效未确认。'],
 ] as const)('says what a Fast probe found in %s, without the raw tier receipt', (language, detail) => {
   const text = providerProbeResultText(
     {

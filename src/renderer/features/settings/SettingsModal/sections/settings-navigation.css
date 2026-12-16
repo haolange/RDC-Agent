@@ -42,7 +42,7 @@
 .settings-center-nav-divider {
   display: block;
   height: 1px;
-  margin: var(--space-2) var(--space-3);
+  margin: var(--space-3) var(--space-3);
   background: var(--token-border-subtle);
 }
 
@@ -51,9 +51,9 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--control-height-md);
+  min-height: var(--control-height-lg);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--token-text-secondary);
   text-align: left;
@@ -68,8 +68,8 @@
 }
 
 .settings-center-nav-icon {
-  width: var(--space-4);
-  height: var(--space-4);
+  width: var(--settings-nav-icon-size);
+  height: var(--settings-nav-icon-size);
   flex: 0 0 auto;
   color: currentColor;
   opacity: 0.86;

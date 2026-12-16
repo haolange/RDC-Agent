@@ -3,9 +3,9 @@ export const enKnowledgeCenter = {
   'knowledgeCenter.topicsTitle': 'Topics and synonyms',
   'knowledgeCenter.metaTopics': 'Topics',
   'knowledgeCenter.topicsDescription':
-    'Review suggestions from user-space sources. Select cards and check synonyms before previewing changes.',
+    'Suggestions from user-space sources. Select cards and check synonyms; you preview before saving.',
   'knowledgeCenter.topicsPreviewDescription':
-    'Review topics, synonyms and affected cards. Changes apply only after confirmation; source Markdown is not rewritten.',
+    'Review topics, synonyms and affected cards. Nothing applies until you confirm; source Markdown is not rewritten.',
   'knowledgeCenter.topicsNoSuggestions': 'No topic suggestions yet. Add a topic to begin.',
   'knowledgeCenter.topicsSynonyms': 'Synonyms (comma-separated)',
   'knowledgeCenter.topicsMergeInto': 'Merge into',
@@ -55,7 +55,7 @@ export const enKnowledgeCenter = {
   'knowledgeCenter.indexNeverBuilt': 'Not built yet',
   'knowledgeCenter.indexRebuilding': 'Rebuilding…',
   'knowledgeCenter.indexRebuildHint':
-    'Scan every space again and rebuild the index. The index normally keeps up on its own; rebuild only when search results look wrong.',
+    'Scan every space and rebuild the index. It normally keeps up on its own; use this only when search looks wrong.',
   'knowledgeCenter.indexRebuildFailed': 'The index could not be rebuilt. Search keeps using the previous index.',
   'knowledgeCenter.progressReading': 'Reading the source…',
   'knowledgeCenter.progressImporting': 'Importing cards…',
@@ -81,7 +81,7 @@ export const enKnowledgeCenter = {
   'knowledgeCenter.exportFormatPackage': 'Knowledge package (zip, re-importable, includes images)',
   'knowledgeCenter.exportFormatMarkdown': 'Markdown (for reading)',
   'knowledgeCenter.exportLocationHint':
-    'A re-importable package is one zip with the cards and their images. Credentials, provider settings and session data are never exported.',
+    'A re-importable zip with the cards and their images. Credentials, service settings and session data are never included.',
   'knowledgeCenter.exportRun': 'Export',
   'knowledgeCenter.exportDone': 'Exported {count} cards.',
   'knowledgeCenter.exportExcluded':
@@ -165,11 +165,10 @@ export const enKnowledgeCenter = {
   'knowledgeCenter.confirmMissingChapters': 'This case is missing required chapters and cannot be verified.',
   'knowledgeCenter.confirmVersionStale': 'The file changed after this panel opened. Refresh and try again.',
   'knowledgeCenter.confirmNoConflict': 'No compile conflict on this card',
-  'knowledgeCenter.confirmAcknowledgeConflicts': 'I acknowledge the listed contradicts and still want to write',
+  'knowledgeCenter.confirmAcknowledgeConflicts': 'I acknowledge the listed contradictions and still want to write',
   'knowledgeCenter.paneSpaces': 'Spaces',
   'knowledgeCenter.paneList': 'List',
   'knowledgeCenter.paneDetail': 'Detail',
-  'knowledgeCenter.emptyDetailHint': 'Imported cards can be read here.',
   'knowledgeCenter.candidatesTitle': 'Candidates',
   'knowledgeCenter.candidatesHint':
     'Cards waiting for review after you create a Candidate. Saving still goes through write confirmation.',
@@ -235,8 +234,7 @@ export const enKnowledgeCenter = {
   'knowledgeCenter.cardActions': 'Actions for {title}',
   'knowledgeCenter.indexMissing': 'The index has not been built, so search is unavailable.',
   'knowledgeCenter.statusFixedUnverified': 'Fixed · not verified',
-  'knowledgeCenter.statusFixedUnverifiedHint':
-    'The problem is fixed, but the fix itself has not been verified. Fixing is not verifying.',
+  'knowledgeCenter.statusFixedUnverifiedHint': 'The problem is fixed, but the fix itself has not been verified.',
   'knowledgeCenter.lifecycleHint.draft': 'Only in your space; not submitted for review.',
   'knowledgeCenter.lifecycleHint.candidate': 'Submitted; it counts once you confirm it.',
   'knowledgeCenter.lifecycleHint.verified': 'Confirmed by evidence; safe to rely on.',

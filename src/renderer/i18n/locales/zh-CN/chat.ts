@@ -248,7 +248,7 @@ export const zhChat = {
   'chat.workProcessCompactRunning': '正在整理上下文',
   'chat.workProcessCompactComplete': '上下文已自动压缩',
   'chat.workSteeringAccepted': '插话已接收，等待送达',
-  'chat.workSteeringDelivered': '插话已交给 Agent',
+  'chat.workSteeringDelivered': '插话已交给智能体',
   'chat.workSteeringNotDelivered': '插话未送达',
   'chat.workProcessCompactFailed': '上下文整理失败',
   'chat.workProcessTaskSnapshotCount': '{completed} / {total} 已完成',

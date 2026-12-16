@@ -71,7 +71,7 @@ export const PolicySettings: React.FC<{
         kinds={['policy']}
         onChanged={onChanged}
         editorPresentation="dialog"
-        emptyDescriptionExtra={t('settings.policyEmptyBaseline')}
+        emptyDescription={t('settings.policyEmptyBaseline')}
       />
       <SettingsSection
         variant="rows"
