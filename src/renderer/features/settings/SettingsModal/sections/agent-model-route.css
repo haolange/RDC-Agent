@@ -79,52 +79,45 @@
 }
 
 /*
- * Three compact horizontal route cards above the scope switch so the Agent list below keeps its height.
+ * The three default routes are the rows of one container above the scope switch (Antigravity's model page): the
+ * label and its sentence on the left, the model and reasoning pickers side by side on the right, a hairline between
+ * rows. A warning or error sits under the row's sentence.
  */
 .settings-agent-defaults {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  /* copy · controls · warning · error, shared by the three columns so their selectors sit on one line */
-  grid-template-rows: repeat(4, auto);
-  align-items: stretch;
-  gap: 0;
+  display: flex;
+  flex-direction: column;
   flex: 0 0 auto;
+  padding-inline: var(--space-4);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
-/* Each column takes the card's four rows as a subgrid: the selectors line up across the three columns whatever the
- * length of each description, and a warning under one column does not move the others. */
 .settings-agent-defaults-row {
   display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  row-gap: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
   min-width: 0;
-  padding-inline: var(--space-4);
-}
-
-.settings-agent-defaults-row > .settings-agent-defaults-controls {
-  align-self: end;
-  margin-top: var(--space-3);
-}
-
-/* Three settings side by side on the page, divided by hairlines; the outer columns sit on the page edges. */
-.settings-agent-defaults-row:first-child {
-  padding-inline-start: 0;
-}
-
-.settings-agent-defaults-row:last-child {
-  padding-inline-end: 0;
+  padding-block: var(--space-3);
 }
 
 .settings-agent-defaults-row + .settings-agent-defaults-row {
-  border-inline-start: 1px solid var(--token-border-muted);
+  border-block-start: 1px solid var(--token-border-muted);
+}
+
+.settings-agent-defaults-row > .settings-field-copy {
+  grid-column: 1;
 }
 
 .settings-agent-defaults-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  grid-template-columns: 12.5rem 9rem;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -135,49 +128,33 @@
 
 .settings-agent-defaults-controls .settings-model-cascade-trigger,
 .settings-agent-defaults-controls .select {
-  height: var(--control-height-md);
-  min-height: var(--control-height-md);
+  height: var(--control-height-sm);
+  min-height: var(--control-height-sm);
   padding: 0 var(--space-3);
   font-size: var(--type-body-size);
 }
 
+.settings-agent-defaults-row .settings-field-warning,
+.settings-agent-defaults-error {
+  grid-column: 1;
+  margin: 0;
+}
+
 .settings-agent-defaults-row .settings-field-warning {
-  margin: var(--space-2) 0 0;
   color: var(--token-status-warning);
   font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
+  line-height: var(--leading-snug);
 }
 
-.settings-agent-defaults-error {
-  margin-top: var(--space-1);
-}
-
-@container settings-panel (max-width: 44rem) {
-  .settings-agent-defaults {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    padding-block: 0;
-  }
-
+@container settings-panel (max-width: 36rem) {
   .settings-agent-defaults-row {
-    display: flex;
-    flex-direction: column;
-    grid-row: auto;
-    padding: var(--space-3) 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .settings-agent-defaults-row + .settings-agent-defaults-row {
-    border-inline-start: 0;
-    border-top: 1px solid var(--token-border-muted);
-  }
-}
-
-@container settings-panel (36rem < width <= 44rem) {
   .settings-agent-defaults-controls {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-column: 1;
+    grid-row: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

@@ -17,20 +17,19 @@
 }
 
 .settings-center {
-  --settings-sidebar-width: 240px;
-  --settings-panel-inset: var(--space-6);
+  /* Proportions of the reference settings windows (Claude, Grok, Antigravity): a compact window whose page
+   * column is filled by its content, never a wide canvas with a narrow strip in the middle. */
+  --settings-sidebar-width: 200px;
+  --settings-panel-inset: var(--space-8);
   --settings-card-bg: var(--token-bg-raised);
   --settings-card-bg-hover: color-mix(in srgb, var(--token-text-primary) 4%, var(--settings-card-bg));
   --settings-subtle-bg: var(--token-bg-shell);
-  /* Settings rows carry one control height: compact buttons grow to the row's md control. */
-  --btn-height-sm: var(--control-height-md);
-  --btn-padding-sm: var(--btn-padding-md);
   container-type: inline-size;
   container-name: settings-shell;
   position: relative;
   z-index: var(--z-modal);
-  width: min(max(88rem, 61vw), calc(100vw - max(8vw, 2 * var(--modal-workbench-inset))));
-  height: min(max(58rem, 74dvh), calc(100dvh - max(10dvh, 2 * var(--modal-workbench-inset))));
+  width: min(64rem, calc(100vw - 2 * var(--modal-workbench-inset)));
+  height: min(46rem, calc(100dvh - 2 * var(--modal-workbench-inset)));
   min-width: min(45rem, calc(100vw - 2 * var(--modal-workbench-inset)));
   min-height: min(30rem, calc(100vh - 2 * var(--modal-workbench-inset)));
   display: grid;
@@ -60,24 +59,11 @@
 }
 
 .settings-center-content {
-  /* Form pages read as one centred column; working pages (agents, skills, hooks) keep the full width. */
-  --settings-column: 100%;
-  --settings-column-inset: max(var(--settings-panel-inset), (100% - var(--settings-column)) / 2);
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: transparent;
-}
-
-.settings-center-content:is(
-  [data-section='general'],
-  [data-section='appearance'],
-  [data-section='models'],
-  [data-section='tools'],
-  [data-section='policy']
-) {
-  --settings-column: 48rem;
 }
 
 .settings-center-panel {
@@ -88,7 +74,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--space-6) var(--settings-column-inset) var(--space-10);
+  padding: var(--space-6) var(--settings-panel-inset) var(--space-10);
   scrollbar-gutter: stable;
   background: transparent;
 }
@@ -100,12 +86,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-}
-
-@media (max-width: 1280px) {
-  .settings-center {
-    --settings-sidebar-width: 216px;
-  }
 }
 
 @media (max-width: 960px) {

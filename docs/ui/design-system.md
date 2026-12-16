@@ -46,11 +46,11 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 
 ### 五条规则与三档疏密
 
-整个应用的外观由五条规则推出，新面、新组件先对照它们，再看下面的刻度表：
+整个应用的外观由五条规则推出，新面、新组件先对照它们，再看下面的刻度表。规则的出处是五家参考的实测（Antigravity、Grok Build、Grok 网页版、Claude 桌面版、Manus Studio）：中性灰底、细边框圆角分组容器、胶囊控件、反色主按钮、紧凑的设置窗口。
 
-1. **层级靠字号、字重与留白，框只给「可管理的东西」。** 对象（模型服务卡、智能体与资源列表栏、展开的工具行、提示块、多行编辑框）用卡片表面 `--surface-group`；设置分组不包卡片，标题放在页面上，行与行之间一条 `--token-border-muted` 发丝线。
-2. **颜色是信号。** 强调色实色只给每个面唯一的主操作（`button-primary`）与被选中的选项标记；其余按钮、选择器与分段都是中性填充。状态色只在真有状态时出现。
-3. **同一种东西只有一个样子。** 按钮、下拉触发器、分段轨道、设置搜索框是同一张控件面 `--control-fill`（无描边，悬停 `--control-fill-hover`）；文字输入框在填充上保留一条 `--token-border-muted` 边界，因为它要被认出是可以打字的地方；分段的选中块是 `--control-thumb`；选中态只有 `--token-selection-bg` 一种。
+1. **一组设置是一个容器。** 分组标题（正文字号 600）放在页面上，组里的行放进一个细边框圆角容器（`--container-border` / `--container-radius` / `--container-fill`），行与行之间一条 `--token-border-muted` 发丝线；可管理的对象（服务卡、列表栏、模型表、本机工具、空资源）用同一个容器。Transcript 卡片仍是无边框的 `--surface-group`。
+2. **颜色是信号。** 每个面唯一的主操作是反色胶囊（主文色底、面板色字，Grok 的写法）；强调色只给状态标记（开关开启、单选圆点、被选中的预览块、焦点、链接）与 Composer 自己的 Send。其余按钮、选择器与分段是中性填充。状态色只在真有状态时出现。
+3. **同一种东西只有一个样子。** 按钮、下拉触发器、分段轨道是同一张胶囊控件面（`--control-fill`、全圆角、无描边，悬停 `--control-fill-hover`）；文字输入框是圆角矩形，在填充上保留一条 `--token-border-muted` 边界，因为它要被认出是可以打字的地方；分段的选中块是 `--control-thumb` 胶囊（图片选项块保留卡片圆角）；选中态只有 `--token-selection-bg` 一种。
 4. **层数越少越安静。** 窗口底 → 浮起的主面板与右栏 → 内容；内容里最多再有一层卡片，不卡片套卡片。弹窗与浮层是独立的一层，保留自己的边框与阴影。
 5. **默认只露结论和入口，细节点开再看。** 复杂规则放进二级页（行末 `›` 进入，页顶「返回 + 标题」）。Working 工具卡片体系与回合分层是保留资产（见「审美契约」），不按这条改结构。
 
@@ -58,7 +58,7 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 
 | 档 | 用于 | 分寸 |
 |------|------|------|
-| 填表 | 设置、对话框 | 最松：设置行上下 `--space-3`，分组间 `--space-8`，分组标题 reading 字号 600；表单页（常规、外观、模型服务、工具、策略）内容列 48rem 在面板里居中，页头标题对齐内容列 |
+| 填表 | 设置、对话框 | 设置是紧凑窗口（最大 64rem × 46rem，导航 200px），页面内容铺满面板，不留居中窄列；分组间 `--space-8`，行上下 `--space-3`，标签与说明行高 `--leading-snug`、间距 `--space-0-5`；设置里的按钮用 sm（28） |
 | 阅读 | 回答正文、计划与知识全文 | 全屏最重：reading 字号、主文色、不加框、固定行宽 |
 | 干活 | 左栏、右栏、Working、智能体与资源列表 | 最密：单行为主，靠图标与次级色分主次，不用卡片分隔每一项 |
 
@@ -96,7 +96,7 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 |------|------|------|------|
 | 控件高度 | `--control-height-sm/md/lg` | 28 / 32 / 36 | pill、列表行、导航项、输入框、按钮统一落在此三档；只展示不操作的胶囊用 `--chip-height`（24） |
 | 圆角 | `--radius-sm/md/lg/xl/2xl/full` | 6 / 8 / 10 / 14 / 18 / 9999 | 控件、输入与按钮 `md`；卡片 `--radius-card`（lg）；Composer 壳与浮层 `xl`；Sheet 与对话框 `--radius-sheet`（2xl）；pill `full` |
-| 间距 | `--space-*` | 4 基（另有 `--space-0-5` 2px） | panel 内边距 `--space-3`（工作台右栏 inspector 外壳同此）；section 间距 `--space-5`，设置页分组间 `--space-8`；禁奇数 px |
+| 间距 | `--space-*` | 4 基（另有 `--space-0-5` 2px） | panel 内边距 `--space-3`（工作台右栏 inspector 外壳同此）；section 间距 `--space-5`，设置页分组间 `--space-8`；禁奇数 px；分栏用整数份额（`1fr 2fr`、`32fr 68fr`），份额加起来小于 1 时被最小宽度卡住的一栏会让另一栏拿不满剩余空间 |
 | 字号 | `--type-<角色>-size` / `-line` | 见下表 | 只引用四个角色；`data-font-scale` 的 small / large 同时重映射全部角色；meta 是 12px 下限 |
 | 行高 | `--leading-none/tight/snug/normal/relaxed` | 1 / 1.25 / 1.375 / 1.5 / 1.625 | 正文 `normal`，紧凑标题 `tight`；设了排版角色字号的规则优先用同角色的 `--type-*-line` |
 | 时长 | `--duration-fast/base/slow` | 120 / 180 / 240ms | `--transition-*` 是 `duration + --ease-standard`；状态动效用 `--motion-disclosure` / `--motion-indicator`（`--ease-emphasized`）与 `--motion-overlay` |
@@ -109,7 +109,7 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 | 角色 | 字号 / 行高（medium · small · large） | 用于 |
 |------|------|------|
 | `title` | 18/26 · 17/24 · 20/28 | 页面、对话框与面板标题，每屏最多一个 |
-| `reading` | 15/26 · 14/24 · 16/28 | 回复正文、计划与知识卡全文；设置分组标题与列表页标题（600） |
+| `reading` | 15/26 · 14/24 · 16/28 | 回复正文、计划与知识卡全文；列表页标题（600） |
 | `body` | 14/22 · 13/20 · 15/24 | 界面默认：工具行、任务、设置项、列表行、按钮、字段名、输入框 |
 | `meta` | 12/18 · 12/18 · 13/20 | 只用于时间戳、耗时这类紧贴对象的数字（下限），不写句子 |
 
@@ -151,7 +151,7 @@ background: color-mix(in srgb, var(--token-bg-raised) 78%, transparent);
 
 ## 状态与交互态
 
-Settings 表单页（常规、外观、模型服务、工具、策略）的标题与正文共用一条 48rem 居中内容列，工作页（智能体、技能、钩子）铺满面板；关闭按钮留在窗口右上角。
+Settings 是紧凑窗口（最大 64rem × 46rem，导航 200px），页头与正文共用面板内边距（`--space-8`），内容铺满面板；关闭按钮留在窗口右上角。
 
 - 用途与风险写在所属字段下方，正文说明按阅读行长控制，编辑器、列表与预览按内容需要分配宽度。
 - 常规页个人资料集中在一行，语言使用紧凑分段控件，工作过程的两个选项以同一组步骤呈现「跟随最新」的顶部渐隐和「全部展开」的完整时间线，全局指令说明留在编辑框上方。
@@ -209,7 +209,7 @@ Settings 表单页（常规、外观、模型服务、工具、策略）的标�
 
 - 动作按钮只有一套：`.button`（基类） + `.button-primary / button-secondary / button-ghost / button-danger`，定义在 `src/renderer/ui/Button.css`（由 `styles/global.css` → `ui/kit.css` 导入）。列表行、披露（summary）、菜单项、Select / Popover 触发器等不是动作按钮，分别由 `ListRow`、`Details`、`Menu`、`Select`、`Popover` 承担，不受此条约束。
 - React 层用 `<Button variant="primary|secondary|ghost|danger|reset" size="sm|md|lg">`（`src/renderer/ui/Button.tsx`）。`reset` 去掉按钮铬，只在不会被 `.button` 特异性盖过现有菜单内边距时使用。
-- 普通按钮是中性填充 `--control-fill`、无描边（透明边框保留盒子，forced colors 下由系统画边界）；主要动作是强调色实色 `--btn-primary-bg` 配 `--token-text-on-accent`，一个面最多一个，其余动作用 secondary 或 ghost。单选分段是填充轨道加 `--control-thumb` 选中块，不画描边。输入和按钮统一小圆角，默认控件高度 md；设置弹窗把 sm 按钮提到 md（行里只有一种控件高度），紧凑工具栏 sm。Composer Send 保留 Agent accent 实色的领域契约。
+- 按钮是胶囊（`--btn-radius` = 全圆角）：普通按钮是中性填充 `--control-fill`、无描边（透明边框保留盒子，forced colors 下由系统画边界）；主要动作是反色胶囊（`--btn-primary-bg` = 主文色，字为面板色），一个面最多一个，其余动作用 secondary 或 ghost。单选分段是胶囊轨道加 `--control-thumb` 胶囊选中块，不画描边。输入框保持圆角矩形。默认控件高度 md，设置与紧凑工具栏 sm。Composer Send 保留 Agent accent 实色的领域契约。
 - **禁止**新增第三套按钮类名，禁止在 feature CSS 中重复定义按钮样式。
 - 原生 `<button>` 只出现在 `src/renderer/ui/`：外观属于领域的控件（会话与项目行、导航项、窗口按钮、披露头、卡片触发器）用 `ui/PlainButton`，它没有自己的样式，只固定 `type="button"` 并转发 ref。门禁：`check:ui-contract` 的 `bare-button`（上限 0）。
 
@@ -265,7 +265,7 @@ Settings 表单页（常规、外观、模型服务、工具、策略）的标�
 
 ## 空态
 
-所有空态使用统一 `<EmptyState variant title description? actions? visual?>`，三种形态各有用途：`inline` 是列表里没有行时的一行安静说明（Sidebar、Knowledge 列表、能力选择）；`panel` 是带创建动作的空资源：不加框的居中留白，主文一句、次级正文一句、创建动作（框只给东西，空资源没有东西）；`page` 填满所在栏位并居中，用于「选择一项查看详情」和 Right Rail。说明是句子，用正文字号次级色，不用 12px。
+所有空态使用统一 `<EmptyState variant title description? actions? visual?>`，三种形态各有用途：`inline` 是列表里没有行时的一行安静说明（Sidebar、Knowledge 列表、能力选择）；`panel` 是带创建动作的空资源：它的东西本该放进的那个容器（同一细边框圆角），里面居中一句主文、一句次级正文与创建动作；`page` 填满所在栏位并居中，用于「选择一项查看详情」和 Right Rail。说明是句子，用正文字号次级色，不用 12px。
 
 - 消费方不再自己包边框盒子。
 - Right Rail 各标签通过 `visual` 槽显示中性、紧凑的线框图（`RightRailEmptyVisuals`），配一句 honest copy；不用彩色等距场景、渐变或模糊阴影。
@@ -347,7 +347,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 知识中心与 Settings 居中。
 
 - 知识中心外壳在 `88vw × 86vh`（硬顶 `120rem × 70rem`）内接最大 16:10。
-- Settings 独立确定宽度与高度，大屏以视口约六成宽、四分之三高为目标。
+- Settings 是紧凑窗口：宽 `min(64rem, 视口减两侧边距)`、高 `min(46rem, 视口减边距)`，与参考设置窗口同比例（约占 1440 宽屏幕的七成宽），内容铺满面板而不是在大窗口里留居中窄列。
 - backdrop `padding: var(--modal-workbench-inset)`（`--space-4`，`≤640px` 为 0），底为 `--modal-backdrop`（`--token-bg-app` 40% 压暗）加 `--modal-backdrop-filter`（`blur(16px)`）；组件 CSS 只写 `var(--modal-backdrop-filter)`，禁止字面量 `blur()`。
 - 960 堆叠导航，640 全屏去圆角。
 - 禁止再写互相覆盖的多段 media query。
@@ -418,7 +418,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 - 权限胶囊：日常模式（默认、自动审查）用中性字色，只有去掉审批门的「完全访问」带状态色。
 - 回答正文是 reading 字号，标题不小于正文：二到六级标题都是 reading 字号 600，二级靠上方 `--space-6`、三四级靠 `--space-4` 区分；一级仍是 title 字号。
 - 查找与列出没有结果时，卡片正文只写计数（「0 个文件」），工具自己的回执句只在展开的输出里。
-- 卡片表面只有一种：`--surface-group`（主文色 4% 叠在所在面板上，深浅主题都读作抬起的一层），Transcript 卡与设置里的对象（服务卡、列表栏、展开的工具行与模型行）共用，不加描边；设置分组本身不包卡片。
+- 两种表面：Transcript 卡是无边框的 `--surface-group`（主文色 4% 叠在面板上）；设置与知识中心里的分组和对象是细边框圆角容器（`--container-*`）。
 - 设置弹窗是一个表面：导航与页面同为 `--token-bg-panel`，中间一条 `--token-border-muted` 竖线；导航从搜索框开始，没有品牌块。知识中心同样是一个表面：标题栏与三栏共用 `--token-bg-panel`，栏间发丝线；标题栏的「导入知识」是这个面唯一的主操作，空列表里的同一动作用 secondary。
 - 标题栏终端按钮的状态只用角上的状态点，不再给按钮加彩色边框。
 - 上手引导的步骤是卡片表面；当前步骤由强调色序号与它唯一的实色按钮表示，不再加发光边框。
@@ -547,8 +547,8 @@ Terminal 抽屉（`features/terminal`）的表面带渐变：抽屉底为 `--tok
 
 Settings → Agents 顶部是「默认模型」「自动审查模型」「收尾复核模型」三项普通设置，位于用户 / 项目分段控件之上，因为它们是用户级设置。
 
-- 三项平铺在页面上并排成三列，外侧两列贴页面边，列间发丝线；每列是标签、一句说明，下面是模型级联 Select 与推理档位 Select，选择器贴列底，三列的选择器因此同一水平线。窄面板变成三行，行间发丝线。
-- 列表栏是卡片表面（它装的是对象），默认三列是设置，不包卡片。
+- 三项是一个容器里的三行（Antigravity 模型页的写法）：左边标签与一句说明，右边模型级联 Select 与推理档位 Select 并排，行间发丝线；警示句与错误在说明下方。窄面板里两个 Select 落到说明下面。
+- 列表栏与默认三行用同一个容器样式。设置窗口是紧凑尺寸，智能体与资源页在内容宽 44rem 以上保持列表与详情并排。
 - 「收尾复核模型」跟随的不是默认模型而是调查自己的模型：空选项写「跟随调查所用模型」与「跟随调查所用档位」（设了模型后档位空选项为「模型默认」）；它每次收尾都会额外产生一次模型调用，说明下方用警示句写出。
 - 每行的两个选择器以该行标签为组名；叶子控件 `AgentModelSelect`、`AgentReasoningSelect` 与单个 Agent 编辑区共用。
 - 「用户 / 项目」是视角切换，用分段控件（`SettingsScopeBar`，`variant="segmented"`），技能、MCP、钩子同用。

@@ -8,7 +8,8 @@
 
 .settings-manifest-layout {
   display: grid;
-  grid-template-columns: minmax(15rem, 0.36fr) minmax(0, 0.64fr);
+  /* Whole-number shares: with fractions summing to 1 a clamped column leaves the other short of the free space. */
+  grid-template-columns: minmax(15rem, 36fr) minmax(0, 64fr);
   min-height: 0;
   flex: 1;
   gap: var(--space-4);
@@ -29,7 +30,7 @@
 
 .settings-page-agents .settings-manifest-layout {
   align-items: stretch;
-  grid-template-columns: minmax(16rem, 0.33fr) minmax(0, 0.67fr);
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
@@ -50,7 +51,7 @@
   flex: 0 0 auto;
 }
 
-@container settings-panel (max-width: 48rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-manifest-layout,
   .settings-manifest-form-grid,
   .settings-page-agents .settings-manifest-layout {

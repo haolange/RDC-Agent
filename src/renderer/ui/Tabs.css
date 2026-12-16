@@ -132,7 +132,7 @@
   align-self: flex-start;
   gap: 0;
   padding: var(--space-0-5);
-  border-radius: var(--radius-md);
+  border-radius: var(--control-radius-pill);
   background: var(--control-fill);
 }
 
@@ -145,7 +145,7 @@
 
 .ui-tabs.is-segmented .ui-tabs-indicator,
 .ui-tabs.is-segmented .ui-tabs-list:not(.is-measured) .ui-tabs-tab.is-selected {
-  border-radius: var(--radius-sm);
+  border-radius: var(--control-radius-pill);
   background: var(--control-thumb);
   box-shadow:
     var(--token-elevation-1),

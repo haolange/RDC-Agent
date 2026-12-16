@@ -534,6 +534,11 @@
   /* The one card surface: a faint lift of the text colour over whatever panel it sits on, so it reads as a raised
    * tile in dark and light alike. Transcript tiles, settings groups and settings list columns all use it. */
   --surface-group: color-mix(in srgb, var(--token-text-primary) 4%, transparent);
+  /* The one container for settings groups and managed objects (Antigravity / Grok): a hairline frame with the
+   * faintest lift, rounded like the window. Rows inside are divided by hairlines. */
+  --container-fill: color-mix(in srgb, var(--token-text-primary) 2%, transparent);
+  --container-border: var(--token-border-default);
+  --container-radius: var(--radius-xl);
   --transcript-card-surface: var(--surface-group);
   --transcript-card-shadow: var(--shadow-panel-hover);
   --transcript-card-icon-size: 14px;
@@ -581,15 +586,18 @@
   --btn-height-sm: var(--control-height-sm);
   --btn-height-md: var(--control-height-md);
   --btn-height-lg: var(--control-height-lg);
-  --btn-padding-sm: 0 var(--space-2);
-  --btn-padding-md: 0 var(--space-3);
+  --btn-padding-sm: 0 var(--space-3);
+  --btn-padding-md: 0 var(--space-4);
   --btn-padding-lg: 0 var(--space-5);
-  --btn-radius: var(--control-radius);
+  /* Actions and pickers are pills (Antigravity / Grok); text inputs stay rounded rectangles. */
+  --btn-radius: var(--control-radius-pill);
   --btn-font-size: var(--type-body-size);
   --btn-font-weight: var(--font-medium);
-  --btn-primary-bg: var(--token-accent-primary);
-  --btn-primary-bg-hover: color-mix(in srgb, var(--token-accent-primary) 88%, var(--token-text-primary));
-  --btn-primary-text: var(--token-text-on-accent);
+  /* The primary action is the ink inverted (white on dark, near-black on light), as in Grok: one quiet, certain
+   * shape per surface. Accent stays for state marks (switch on, focus, links) and the Composer's own Send. */
+  --btn-primary-bg: var(--token-text-primary);
+  --btn-primary-bg-hover: color-mix(in srgb, var(--token-text-primary) 86%, var(--token-bg-panel));
+  --btn-primary-text: var(--token-bg-panel);
   --btn-secondary-bg: var(--control-fill);
   --btn-secondary-bg-hover: var(--control-fill-hover);
   --btn-secondary-border: transparent;

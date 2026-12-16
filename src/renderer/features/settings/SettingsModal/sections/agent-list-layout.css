@@ -7,8 +7,9 @@
   min-height: 0;
   padding: var(--space-3);
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--surface-group);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .settings-manifest-list-toolbar {
@@ -30,7 +31,7 @@
   padding-right: var(--space-1);
 }
 
-@container settings-panel (max-width: 48rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-manifest-list-column {
     width: 100%;
     height: auto;

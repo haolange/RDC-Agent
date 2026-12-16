@@ -61,7 +61,7 @@
 }
 
 .settings-page-hooks .settings-runtime-detail-grid > div {
-  grid-template-columns: minmax(7rem, 0.25fr) minmax(0, 0.75fr);
+  grid-template-columns: minmax(7rem, 25fr) minmax(0, 75fr);
 }
 
 .settings-page-hooks .settings-runtime-detail-grid :is(dt, dd, code) {

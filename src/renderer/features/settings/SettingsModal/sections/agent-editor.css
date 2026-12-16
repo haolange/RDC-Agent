@@ -87,7 +87,7 @@
   overflow: auto;
 }
 
-@container settings-panel (max-width: 48rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-manifest-editor,
   .settings-page-agents .settings-manifest-editor,
   .settings-page-agents .settings-manifest-layout {
@@ -115,7 +115,7 @@
   }
 }
 
-@container settings-panel (max-width: 48rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-page-agents .settings-manifest-editor,
   .settings-page-agents .settings-manifest-page,
   .settings-page-agents .settings-manifest-layout {

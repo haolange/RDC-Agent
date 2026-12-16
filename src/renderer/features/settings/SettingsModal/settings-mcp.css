@@ -72,7 +72,7 @@
 
 .settings-mcp-dialog .settings-field:not(.settings-runtime-form-check) {
   display: grid;
-  grid-template-columns: minmax(8rem, 0.3fr) minmax(0, 0.7fr);
+  grid-template-columns: minmax(8rem, 30fr) minmax(0, 70fr);
   align-items: start;
   gap: var(--space-4);
 }

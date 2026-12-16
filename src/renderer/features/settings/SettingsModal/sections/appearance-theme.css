@@ -28,11 +28,15 @@
   line-height: var(--type-reading-line);
 }
 
-/* The editor's fields are settings rows: label left, control right, a hairline between rows. */
+/* The editor's fields are settings rows in one container: label left, control right, a hairline between rows. */
 .appearance-chrome-fields {
   display: grid;
   gap: 0;
-  margin-top: 0;
+  margin-top: var(--space-2);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .appearance-chrome-fields > * {
@@ -66,7 +70,7 @@
   min-height: var(--control-height-md);
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
   border: 1px solid transparent;
-  border-radius: var(--control-radius);
+  border-radius: var(--control-radius-pill);
   background: var(--control-fill);
   box-shadow: none;
   gap: var(--space-2);

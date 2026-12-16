@@ -1,21 +1,18 @@
-/* Models are rows of one table: a hairline between rows, the opened row on one soft tile. */
+/* Model rows sit in the list's container: a hairline between rows; an opened row lifts a step. */
 .settings-model-row {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border-block-start: 1px solid var(--token-border-muted);
+  padding: var(--space-3) var(--space-4);
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
 }
 
-.settings-model-row.is-expanded {
-  border-radius: var(--radius-lg);
-  border-block-start-color: transparent;
-  background: var(--surface-group);
+.settings-model-row + .settings-model-row {
+  border-block-start: 1px solid var(--token-border-muted);
 }
 
-.settings-model-row.is-expanded + .settings-model-row {
-  border-block-start-color: transparent;
+.settings-model-row.is-expanded {
+  background: var(--surface-group);
 }
 
 .settings-model-columns,

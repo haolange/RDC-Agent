@@ -2,11 +2,15 @@
   flex: none;
 }
 
+/* The models are the rows of one container: a hairline frame, a hairline between rows. */
 .settings-model-list {
   display: flex;
   flex-direction: column;
   gap: 0;
   overflow: visible;
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .settings-model-list-no-match {

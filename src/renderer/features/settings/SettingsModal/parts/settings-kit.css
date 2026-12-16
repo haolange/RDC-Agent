@@ -1,29 +1,34 @@
-/* A section is a title on the page and its content below it: no card, no outline. Space separates sections;
- * hairlines separate the rows inside one. Cards are kept for the things a page manages (services, agents, tools). */
+/* A section is its title on the page and its rows in one container below it (Antigravity / Grok): a hairline
+ * frame, rounded like the window, rows divided by hairlines. Space separates one section from the next. */
 .settings-block {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
   min-height: 0;
 }
 
 .settings-block > .ui-section-header .ui-section-header-title {
-  font-size: var(--type-reading-size);
-  line-height: var(--type-reading-line);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
 }
 
-.settings-block.is-rows {
-  gap: var(--space-1);
+.settings-block.is-rows > .settings-block-body {
+  padding-inline: var(--space-4);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .settings-block.is-rows > .settings-block-body > :not(.ui-textarea) {
   padding-block: var(--space-3);
 }
 
-/* A group that is one full-width editor sits right under its title. */
+/* A group that is one full-width editor is the editor itself: no frame around a framed field. */
 .settings-block.is-rows > .settings-block-body:has(> .ui-textarea:only-child) {
-  padding-block-start: var(--space-2);
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
 }
 
 .settings-block.is-rows > .settings-block-body > * + * {
@@ -74,23 +79,23 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
 }
 
 .settings-field-label {
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
   font-weight: var(--font-normal);
-  line-height: var(--leading-tight);
+  line-height: var(--leading-snug);
 }
 
-/* What a field or section changes: one readable sentence, body size, secondary ink. */
+/* What a field or section changes: one readable sentence, body size, secondary ink, set close under its label. */
 .settings-field-description,
 .settings-section-description {
   margin: 0;
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
+  line-height: var(--leading-snug);
 }
 
 .settings-field-warning {
@@ -137,7 +142,7 @@
 
 .settings-resource-split {
   display: grid;
-  grid-template-columns: minmax(13rem, 0.32fr) minmax(0, 0.68fr);
+  grid-template-columns: minmax(13rem, 32fr) minmax(0, 68fr);
   gap: var(--space-4);
   min-height: 0;
   flex: 1;
@@ -154,8 +159,9 @@
   min-width: 0;
   overflow-y: auto;
   padding: var(--space-2);
-  border-radius: var(--radius-lg);
-  background: var(--surface-group);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .settings-resource-split.is-detail-only {
@@ -177,7 +183,7 @@
   white-space: pre-line;
 }
 
-@container settings-panel (max-width: 60rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-resource-split {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);

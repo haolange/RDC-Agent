@@ -110,6 +110,16 @@
   --ui-tabs-accent: var(--token-border-focus);
 }
 
+/* Picture tiles are tiles, not pills: the track and the chosen tile keep card corners. */
+.work-process-choice.ui-tabs.is-segmented .ui-tabs-list {
+  border-radius: var(--radius-lg);
+}
+
+.work-process-choice.ui-tabs.is-segmented .ui-tabs-indicator,
+.work-process-choice.ui-tabs.is-segmented .ui-tabs-list:not(.is-measured) .ui-tabs-tab.is-selected {
+  border-radius: var(--radius-md);
+}
+
 .work-process-choice .ui-tabs-tab {
   flex-direction: column;
   align-items: stretch;

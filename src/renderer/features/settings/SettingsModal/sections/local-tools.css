@@ -1,12 +1,14 @@
-/* Local tools are rows of one list: a hairline between rows, the opened row's settings on one soft tile. */
+/* Local tools are the rows of one container: a hairline between rows, the opened row's settings under it. */
 .settings-local-tool-fields {
   display: flex;
   flex-direction: column;
   gap: 0;
   min-inline-size: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .settings-local-tool {
@@ -71,10 +73,8 @@
 }
 
 .settings-local-tool-body {
-  margin-block-end: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--surface-group);
+  padding: var(--space-3) 0 var(--space-4);
+  border-block-start: 1px solid var(--token-border-muted);
 }
 
 .settings-tools-save-bar {
