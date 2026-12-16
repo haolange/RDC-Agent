@@ -22,10 +22,15 @@ const RailSection: React.FC<{
   id: RailTab;
   title: string;
   populated?: boolean;
+  /** A list with content sits in one hairline container, as a Settings group does; empty states stay open. */
+  contained?: boolean;
   meta?: string;
   children: React.ReactNode;
-}> = ({ id, title, populated = false, meta, children }) => (
-  <section className={`right-rail-section${populated ? ' is-populated' : ''}`} data-testid={`right-rail-${id}`}>
+}> = ({ id, title, populated = false, contained = false, meta, children }) => (
+  <section
+    className={`right-rail-section${populated ? ' is-populated' : ''}${contained ? ' is-contained' : ''}`}
+    data-testid={`right-rail-${id}`}
+  >
     <h2 className="right-rail-section-heading">
       {title}
       {meta ? <span className="right-rail-section-meta">{meta}</span> : null}
@@ -109,6 +114,7 @@ export const SessionRightRail: React.FC = () => {
           <RailSection
             id="tasks"
             populated={tasks.length > 0}
+            contained={tasks.length > 0}
             meta={taskCount}
             title={t('control.rightRail.tasks.title')}
           >
@@ -121,7 +127,7 @@ export const SessionRightRail: React.FC = () => {
         );
       case 'artifacts':
         return (
-          <RailSection id="artifacts" title={t('control.rightRail.artifacts.title')}>
+          <RailSection id="artifacts" contained={hasArtifacts} title={t('control.rightRail.artifacts.title')}>
             {hasArtifacts ? (
               <RightRailArtifactList artifacts={artifacts} />
             ) : (
@@ -138,7 +144,7 @@ export const SessionRightRail: React.FC = () => {
         );
       case 'outputs':
         return (
-          <RailSection id="outputs" title={t('control.rightRail.outputs.title')}>
+          <RailSection id="outputs" contained={Boolean(outputCount)} title={t('control.rightRail.outputs.title')}>
             {outputCount ? (
               <RightRailOutputList current={outputs.current} previous={outputs.previous} />
             ) : (
@@ -148,7 +154,11 @@ export const SessionRightRail: React.FC = () => {
         );
       case 'context':
         return (
-          <RailSection id="context" title={t('control.rightRail.context.title')}>
+          <RailSection
+            id="context"
+            contained={Boolean(hasTaskContext && taskContext)}
+            title={t('control.rightRail.context.title')}
+          >
             {hasTaskContext && taskContext ? (
               <RightRailContext task={taskContext} />
             ) : (
@@ -177,6 +187,7 @@ export const SessionRightRail: React.FC = () => {
         value={tab}
         onChange={(id) => setTab(id as RailTab)}
         label={t('control.rightRail.inspector')}
+        variant="segmented"
         fullWidth
         collapsible
       >

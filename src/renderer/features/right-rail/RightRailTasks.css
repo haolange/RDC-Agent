@@ -11,7 +11,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-1) var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-1);
+  border-bottom: 1px solid var(--token-border-subtle);
+}
+.right-rail-task-progress .ui-progress {
+  height: calc(var(--space-1) + var(--space-0-5));
 }
 
 .right-rail-task-fold {
@@ -39,7 +43,11 @@
 }
 
 .right-rail-section .right-rail-tasks {
-  gap: var(--space-0-5);
+  gap: 0;
+}
+
+.right-rail-task-row + .right-rail-task-row {
+  border-top: 1px solid var(--token-border-subtle);
 }
 
 .right-rail-task-row > button {
@@ -49,7 +57,7 @@
   column-gap: var(--space-2);
   width: 100%;
   min-width: 0;
-  min-height: var(--control-height-md);
+  min-height: var(--control-height-lg);
   padding: var(--space-2) var(--space-1);
   border: 0;
   border-radius: var(--radius-md);

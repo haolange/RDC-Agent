@@ -196,6 +196,26 @@
   font-size: var(--type-meta-size);
 }
 
+/* A line says what happened; how long a quick step took and the way in wait until the pointer or focus reaches it
+ * (Codex, Claude). Slow, running and failed steps keep their time; an opened step keeps its arrow. Opacity keeps the
+ * layout still and the words readable to assistive tech; touch screens keep both in view. */
+@media (hover: hover) {
+  .work-process-tool-card:not(.is-expanded) > .work-card-trigger .work-process-row-caret,
+  .work-process-tool-card > .work-card-trigger .work-card-duration.is-quiet {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+  .work-process-tool-card:is(:hover, :focus-within) > .work-card-trigger .work-process-row-caret,
+  .work-process-tool-card:is(:hover, :focus-within) > .work-card-trigger .work-card-duration.is-quiet {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .work-process-tool-card > .work-card-trigger :is(.work-process-row-caret, .work-card-duration.is-quiet) {
+    transition: none;
+  }
+}
+
 .work-process-tool-status-error {
   color: var(--token-status-error);
 }
@@ -312,7 +332,7 @@
 .work-process-tool-card > .work-process-tool-card-expand,
 .work-process-tool-card > .work-process-image-details {
   margin: var(--space-1) 0 var(--space-2) var(--work-row-indent);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: var(--transcript-card-border);
   border-radius: var(--transcript-card-radius);
   background: var(--transcript-card-surface);
@@ -362,13 +382,46 @@
   max-height: none;
 }
 
+/* What a lookup found reads like a Settings list: one item per row, hairlines between, a match as where it is
+ * (code face, quiet) above what it says (body text). */
 .work-process-tool-card-list {
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
+  gap: 0;
+}
+.work-process-tool-card-list-item + .work-process-tool-card-list-item {
+  border-top: 1px solid var(--token-border-subtle);
+}
+.work-process-tool-card-list > .work-process-tool-card-list-item {
+  padding-block: var(--space-2);
+}
+.work-process-tool-card-list > .work-process-tool-card-list-item:first-child {
+  padding-top: 0;
+}
+.work-process-tool-card-list > .work-process-tool-card-list-item:last-child {
+  padding-bottom: 0;
+}
+.work-process-match {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-0-5);
+  min-width: 0;
+}
+.work-process-match-location {
+  color: var(--token-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  overflow-wrap: anywhere;
+}
+.work-process-match-text {
+  color: var(--token-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  overflow-wrap: anywhere;
 }
 
 .work-process-tool-card-list-item {

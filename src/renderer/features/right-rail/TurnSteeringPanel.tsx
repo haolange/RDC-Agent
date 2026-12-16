@@ -18,7 +18,7 @@ export function TurnSteeringPanel({ sessionId }: { sessionId: string | null }) {
         (message.status === 'draft' || message.status === 'streaming'),
     ),
   );
-  if (!sessionId || !active) return <p>{t('control.rightRail.steering.empty')}</p>;
+  if (!sessionId || !active) return <p className="turn-steering-idle">{t('control.rightRail.steering.empty')}</p>;
   return <ActiveTurnInput key={active.turnId} sessionId={sessionId} message={active} />;
 }
 

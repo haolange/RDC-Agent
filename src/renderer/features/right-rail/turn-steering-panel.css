@@ -1,3 +1,14 @@
+/* No turn to steer: one quiet sentence centred in the open column, like the other tabs' empty states. */
+.turn-steering-idle {
+  margin: 0;
+  padding: var(--space-10) var(--space-2) var(--space-6);
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--leading-normal);
+  text-align: center;
+  text-wrap: pretty;
+}
+
 .turn-steering-panel,
 .turn-steering-form,
 .turn-steering-records {

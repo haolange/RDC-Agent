@@ -44,6 +44,12 @@ const PlanReadAction: React.FC<{ plan: NonNullable<ToolRowModel['planReview']> }
   );
 };
 
+/** Under a second is the ordinary pace of a step; only a slow, running or failed step keeps its time in view. */
+function isQuickStep(row: ToolRowModel): boolean {
+  if (row.status !== 'complete' || row.startedAt === undefined || row.completedAt === undefined) return false;
+  return row.completedAt - row.startedAt < 1000;
+}
+
 function hasToolDetails(row: ToolRowModel): boolean {
   return (
     row.previewLines.length > 0 ||
@@ -125,6 +131,7 @@ export const ToolRow: React.FC<{
             expanded={canExpand ? expanded : undefined}
             disabled={!canExpand}
             duration={row.duration}
+            quietDuration={isQuickStep(row)}
             title={verbLabel}
             titleMeta={!isBackgroundWait || expanded ? <CardInlineSummary summary={inlineSummary} /> : null}
             icon={<Icon name={row.icon} className="work-process-icon work-process-tool-card-icon" />}

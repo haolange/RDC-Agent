@@ -101,6 +101,20 @@ export const CardBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   );
 };
 
+/** `path:line: text` from a code search reads as where it is above what it says; any other line stays as written. */
+const SEARCH_MATCH = /^(.+?:\d+):\s?(.*)$/;
+
+const SearchLine: React.FC<{ line: string }> = ({ line }) => {
+  const match = SEARCH_MATCH.exec(line);
+  if (!match || !match[2]) return <>{line}</>;
+  return (
+    <span className="work-process-match">
+      <span className="work-process-match-location">{match[1]}</span>
+      <span className="work-process-match-text">{match[2]}</span>
+    </span>
+  );
+};
+
 export const FamilyDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   if (isDedicatedFamily(row.family)) return <FamilyLayerDetail row={row} />;
 
@@ -140,7 +154,7 @@ export const FamilyDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
         <ul className="work-process-tool-card-list">
           {lines.map((line) => (
             <li key={line} className="work-process-tool-card-list-item">
-              {line}
+              <SearchLine line={line} />
             </li>
           ))}
         </ul>

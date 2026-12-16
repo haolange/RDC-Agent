@@ -11,6 +11,8 @@ export const WorkCardHeader: React.FC<{
   titleMeta?: React.ReactNode;
   status?: React.ReactNode;
   duration?: string;
+  /** A quick, finished step: its duration waits for hover or focus instead of standing in every line. */
+  quietDuration?: boolean;
   expanded?: boolean;
   disabled?: boolean;
   onClick: React.MouseEventHandler<HTMLButtonElement>;
@@ -24,6 +26,7 @@ export const WorkCardHeader: React.FC<{
   titleMeta,
   status,
   duration,
+  quietDuration = false,
   expanded,
   disabled,
   onClick,
@@ -46,7 +49,7 @@ export const WorkCardHeader: React.FC<{
       </span>
       <span className="work-process-tool-card-meta">
         {status}
-        {duration ? <span>{duration}</span> : null}
+        {duration ? <span className={`work-card-duration${quietDuration ? ' is-quiet' : ''}`}>{duration}</span> : null}
         {expanded !== undefined ? <Chevron open={expanded} size={12} className="work-process-row-caret" /> : null}
       </span>
     </span>
