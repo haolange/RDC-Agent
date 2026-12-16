@@ -342,6 +342,8 @@ export const zhSettings = {
   'settings.customPermissionSaving': '正在保存…',
   'settings.customPermissionSaved': '已保存并确认',
   'settings.customPermissionError': '保存失败。仍使用上一份已确认的规则。',
+  'settings.defaultModelsTitle': '模型分工',
+  'settings.defaultModelsHint': '智能体没有单独指定时用哪个模型，自动审查和收尾复核又各用哪个。',
   'settings.permissionRules.files': '文件访问',
   'settings.permissionRules.commands': '命令',
   'settings.permissionRules.filesSummary': '可读根 {read} 条 · 可写根 {write} 条',

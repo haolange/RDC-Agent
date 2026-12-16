@@ -146,6 +146,8 @@ export function SettingsPageContent({
 
       {activeSection === 'models' && (
         <ModelsSettings
+          settings={settings}
+          onAgentModelOps={handleAgentModelOps}
           accountProviders={accountProviders}
           providerCatalog={providerCatalog}
           providerCatalogCategories={providerCatalogCategories}

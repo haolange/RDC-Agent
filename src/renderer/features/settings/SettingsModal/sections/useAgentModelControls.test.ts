@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { applyAgentModelOp, isAgentModelPatchOp } from '@shared/utils/settingsPatch';
 import { useAgentModelControls } from './useAgentModelControls';
+import { useDefaultModelControls } from './useDefaultModelControls';
 import type { AgentModelSettings, SettingsPatchOp } from '@shared/types/settings';
 
 let host: HTMLDivElement;
@@ -54,18 +55,19 @@ it('keeps both Agents when their models are changed before the first save return
 it('clears an Agent field and the default field instead of writing whole bindings', async () => {
   const writes: SettingsPatchOp[][] = [];
   let controls!: ReturnType<typeof useAgentModelControls>;
+  let defaults!: ReturnType<typeof useDefaultModelControls>;
+  const onAgentModelOps = async (ops: SettingsPatchOp[]) => {
+    writes.push(ops);
+  };
   const Probe = () => {
-    controls = useAgentModelControls({
-      onAgentModelOps: async (ops: SettingsPatchOp[]) => {
-        writes.push(ops);
-      },
-    } as never);
+    controls = useAgentModelControls({ onAgentModelOps } as never);
+    defaults = useDefaultModelControls(onAgentModelOps);
     return null;
   };
   await act(async () => root.render(createElement(Probe)));
   await act(async () => {
     controls.setAgentField('debugger', { field: 'reasoningLevel' });
-    controls.setDefaultField({ field: 'model' });
+    defaults.setDefaultField({ field: 'model' });
   });
   expect(writes).toEqual([
     [{ op: 'agentModels.clearAgentField', agentId: 'debugger', field: 'reasoningLevel' }],

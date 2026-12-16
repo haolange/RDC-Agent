@@ -8,8 +8,11 @@
   min-height: 0;
 }
 
+/* Group labels sit quietly above their container (Grok): secondary ink, the container carries the structure. */
 .settings-block > .ui-section-header .ui-section-header-title {
+  color: var(--token-text-secondary);
   font-size: var(--type-body-size);
+  font-weight: var(--font-medium);
   line-height: var(--type-body-line);
 }
 

@@ -49,8 +49,8 @@ const STATUS_SEEDS: Record<ResolvedTheme, Record<'success' | 'warning' | 'error'
  */
 export function compileThemeChrome(chrome: ThemeChromeConfig, variant: ResolvedTheme): CompiledChromeCssVars {
   const accent = hexToRgb(normalizeHexColor(chrome.accent, '#33d1ff'));
-  const surface = hexToRgb(normalizeHexColor(chrome.surface, variant === 'dark' ? '#0f1115' : '#fafbfd'));
-  const ink = hexToRgb(normalizeHexColor(chrome.ink, variant === 'dark' ? '#f4f6f8' : '#151d27'));
+  const surface = hexToRgb(normalizeHexColor(chrome.surface, variant === 'dark' ? '#141414' : '#fafafa'));
+  const ink = hexToRgb(normalizeHexColor(chrome.ink, variant === 'dark' ? '#f0f0f0' : '#1a1a1a'));
   const contrasted = applyContrastPair(surface, ink, chrome.contrast, variant);
   const accents = scaleAccentPalette(accent);
   const surfaces = scaleSurfacePalette(contrasted.surface, variant);

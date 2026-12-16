@@ -33,9 +33,10 @@
 
 .settings-provider-group-title {
   margin: 0;
-  font-size: var(--type-reading-size);
-  font-weight: var(--font-semibold);
-  line-height: var(--type-reading-line);
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-medium);
+  line-height: var(--type-body-line);
 }
 
 .settings-provider-grid {

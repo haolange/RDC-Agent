@@ -1,12 +1,12 @@
-/* A section title inside a page: one step above body, below the page title (the only title-size text). */
+/* A section label inside a page, the same quiet label as every group's (secondary ink, body size). */
 .settings-section-title {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--token-text-primary);
-  font-size: var(--type-reading-size);
-  font-weight: var(--font-semibold);
-  line-height: var(--type-reading-line);
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-medium);
+  line-height: var(--type-body-line);
   letter-spacing: 0;
 }
 

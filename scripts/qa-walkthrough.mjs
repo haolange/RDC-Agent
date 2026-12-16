@@ -196,8 +196,9 @@ try {
     await shot('03c-settings-models-connected');
   });
   await step('settings-agents', async () => {
-    await openSettings(page, 'agents');
-    // Delegated Agents run on their own configured route, so the stub model becomes the default model.
+    // The default model routes live on the Models page; delegated Agents run on their own configured route, so the
+    // stub model becomes the default model there.
+    await openSettings(page, 'models');
     await page
       .getByTestId('settings-agent-default-model')
       .getByTestId('settings-model-cascade-trigger')
@@ -205,6 +206,7 @@ try {
       .click();
     await page.locator('.settings-model-option[data-model-id="qa-stub:4b"]').first().click();
     await page.waitForTimeout(1500);
+    await openSettings(page, 'agents');
     await shot('04-settings-agents');
     await openSettings(page, 'tools');
     await shot('04d-settings-tools');

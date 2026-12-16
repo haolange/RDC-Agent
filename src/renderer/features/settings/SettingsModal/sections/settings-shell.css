@@ -36,8 +36,9 @@
   grid-template-columns: var(--settings-sidebar-width) minmax(0, 1fr);
   border: 1px solid var(--modal-border);
   border-radius: var(--modal-radius);
-  /* One surface for the whole window: navigation and page share it, a single hairline divides them. */
-  background: var(--token-bg-panel);
+  /* One surface for the whole window: navigation and page share it, a single hairline divides them. The shell tone
+   * is Grok Build's page tone in dark and near-white in light; containers lift off it. */
+  background: var(--token-bg-shell);
   box-shadow: var(--shadow-xl);
   overflow: hidden;
   animation: surface-rise-in var(--motion-overlay);

@@ -227,7 +227,8 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 200px），页头与�
   - 文字色阶（主文、次要、tertiary、muted）与状态色（success、warning、error、info）要求 4.5:1，焦点环 `--color-focus-ring`（`--token-border-focus` 的来源，起点是 accent-500）与控件边界 `--color-control-boundary`（`--token-border-control` 的来源，起点是叠在面板上的强边框；未勾选的复选框只靠它辨认）要求 3:1。
   - 只移动不达标的值，达标的原样输出；禁用文字 `--color-text-disabled` 按 WCAG 豁免。
   - `src/shared/theme/compiler.test.ts` 逐个扫描全部预设的深浅两套。
-  - 默认 RDC 主题被移动的值：浅色焦点环从 2.5:1 的 `27 157 204` 移到 `24 140 181`，浅色 info 从 1.7:1 的天蓝移到 `5 110 156`；控件边界深色为 `108 112 117`、浅色为 `127 133 142`（原先复选框用默认边框，约 1.3:1）。
+  - 默认 RDC 主题被移动的值：浅色焦点环从 2.5:1 的 `27 157 204` 移到 `24 140 181`，浅色 info 从 1.7:1 的天蓝移到 `5 110 156`；控件边界深色为 `114 114 114`、浅色为 `126 131 137`（原先复选框用默认边框，约 1.3:1）。
+  - 默认 RDC 主题是中性石墨：深色表面 `#141414`、墨色 `#f0f0f0`，浅色表面 `#fafafa`、墨色 `#1a1a1a`，强调色仍是 RDC 青。设置文件里仍是旧默认（深色 `#0f1115` / `#f4f6f8`，浅色 `#fafbfd` / `#151d27`）且预设为 RDC 的主题读入时跟随新默认；改过的值原样保留（`followCurrentRdcDefault`）。
 - 状态色（success / warning / error / info）只用于语义状态，不得挪作装饰。
 - **双体系**：全局 chrome（`chromeThemes.light|dark` → `compileThemeChrome`）驱动 shell/Settings/transcript；Composer 第二套由当前 agent 的 `.agent.md` `accent` 派生 `--composer-mode-accent` 与 `--composer-effort-*`（边框、send、Effort/Max 滑条、Max 字色、Max mode / Fast 角标开态）。禁止这些 compose 控件再读 `--token-border-focus` 或裸 `--token-effort-*` 作为唯一色源。Light/Dark 只调制 compose 派生色的亮度，不替换色相来源。`--token-effort-*` 仅为 compose 变量缺省回退，禁止挪作其它装饰或背景。
 - Effort 弹层的 Max mode / Fast mode 只在模型支持时出现：unsupported 不占位，fixed 显示为锁定开启，selectable 才允许切换。收起胶囊只在对应模式开启时前置图标。
@@ -419,7 +420,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 - 回答正文是 reading 字号，标题不小于正文：二到六级标题都是 reading 字号 600，二级靠上方 `--space-6`、三四级靠 `--space-4` 区分；一级仍是 title 字号。
 - 查找与列出没有结果时，卡片正文只写计数（「0 个文件」），工具自己的回执句只在展开的输出里。
 - 两种表面：Transcript 卡是无边框的 `--surface-group`（主文色 4% 叠在面板上）；设置与知识中心里的分组和对象是细边框圆角容器（`--container-*`）。
-- 设置弹窗是一个表面：导航与页面同为 `--token-bg-panel`，中间一条 `--token-border-muted` 竖线；导航从搜索框开始，没有品牌块。知识中心同样是一个表面：标题栏与三栏共用 `--token-bg-panel`，栏间发丝线；标题栏的「导入知识」是这个面唯一的主操作，空列表里的同一动作用 secondary。
+- 设置弹窗是一个表面：导航与页面同为 `--token-bg-shell`（深色 `#141414`，浅色近白），中间一条 `--token-border-muted` 竖线；导航从搜索框开始，没有品牌块；页标题下不画分隔线，标题直接开启页面。知识中心同样是一个表面：标题栏与三栏共用 `--token-bg-shell`，栏间发丝线；标题栏的「导入知识」是这个面唯一的主操作，空列表里的同一动作用 secondary。
 - 标题栏终端按钮的状态只用角上的状态点，不再给按钮加彩色边框。
 - 上手引导的步骤是卡片表面；当前步骤由强调色序号与它唯一的实色按钮表示，不再加发光边框。
 
@@ -545,10 +546,11 @@ Terminal 抽屉（`features/terminal`）的表面带渐变：抽屉底为 `--tok
 
 ## Agents 设置
 
-Settings → Agents 顶部是「默认模型」「自动审查模型」「收尾复核模型」三项普通设置，位于用户 / 项目分段控件之上，因为它们是用户级设置。
+「默认模型」「自动审查模型」「收尾复核模型」三项是用户级设置，放在 Settings → 模型服务的「模型分工」分组，位于已配置服务之下。
 
 - 三项是一个容器里的三行（Antigravity 模型页的写法）：左边标签与一句说明，右边模型级联 Select 与推理档位 Select 并排，行间发丝线；警示句与错误在说明下方。窄面板里两个 Select 落到说明下面。
 - 列表栏与默认三行用同一个容器样式。设置窗口是紧凑尺寸，智能体与资源页在内容宽 44rem 以上保持列表与详情并排。
+- 三项默认模型不在智能体页，而在「模型服务」页的「模型分工」分组里（Antigravity 模型页的位置）：智能体页从顶部开始就是用户 / 项目切换与列表、详情，高度全部给智能体本身。
 - 「收尾复核模型」跟随的不是默认模型而是调查自己的模型：空选项写「跟随调查所用模型」与「跟随调查所用档位」（设了模型后档位空选项为「模型默认」）；它每次收尾都会额外产生一次模型调用，说明下方用警示句写出。
 - 每行的两个选择器以该行标签为组名；叶子控件 `AgentModelSelect`、`AgentReasoningSelect` 与单个 Agent 编辑区共用。
 - 「用户 / 项目」是视角切换，用分段控件（`SettingsScopeBar`，`variant="segmented"`），技能、MCP、钩子同用。

@@ -28,7 +28,7 @@
   border: 1px solid var(--token-border-card);
   border-radius: var(--modal-radius);
   /* One surface, as in Settings: title bar and columns share it, hairlines divide them. */
-  background: var(--token-bg-panel);
+  background: var(--token-bg-shell);
   box-shadow: var(--token-shadow-modal, var(--shadow-xl));
   overflow: hidden;
   animation: surface-rise-in var(--motion-overlay);

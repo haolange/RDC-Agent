@@ -1,5 +1,5 @@
 import { isHexColor, normalizeHexColor } from './color';
-import { createDefaultChromeThemes, getPresetChrome, isThemePresetId } from './presets';
+import { createDefaultChromeThemes, followCurrentRdcDefault, getPresetChrome, isThemePresetId } from './presets';
 import type {
   ChromeThemesConfig,
   ThemeChromeConfig,
@@ -40,14 +40,17 @@ export function sanitizeThemeChrome(
   const presetId: ThemePresetId = isThemePresetId(record.presetId) ? record.presetId : base.presetId;
   const contrastRaw =
     typeof record.contrast === 'number' && Number.isFinite(record.contrast) ? record.contrast : base.contrast;
-  return {
-    presetId,
-    accent: normalizeHexColor(typeof record.accent === 'string' ? record.accent : base.accent, base.accent),
-    surface: normalizeHexColor(typeof record.surface === 'string' ? record.surface : base.surface, base.surface),
-    ink: normalizeHexColor(typeof record.ink === 'string' ? record.ink : base.ink, base.ink),
-    contrast: Math.max(0, Math.min(100, Math.round(contrastRaw))),
-    fonts: sanitizeFonts(record.fonts, base.fonts),
-  };
+  return followCurrentRdcDefault(
+    {
+      presetId,
+      accent: normalizeHexColor(typeof record.accent === 'string' ? record.accent : base.accent, base.accent),
+      surface: normalizeHexColor(typeof record.surface === 'string' ? record.surface : base.surface, base.surface),
+      ink: normalizeHexColor(typeof record.ink === 'string' ? record.ink : base.ink, base.ink),
+      contrast: Math.max(0, Math.min(100, Math.round(contrastRaw))),
+      fonts: sanitizeFonts(record.fonts, base.fonts),
+    },
+    variant,
+  );
 }
 
 export function sanitizeChromeThemes(candidate: unknown, fallback?: ChromeThemesConfig): ChromeThemesConfig {

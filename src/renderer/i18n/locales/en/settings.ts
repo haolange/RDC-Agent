@@ -522,6 +522,9 @@ export const enSettings = {
   'settings.customPermissionSaving': 'Saving…',
   'settings.customPermissionSaved': 'Saved and confirmed',
   'settings.customPermissionError': 'Save failed. The previous rules are still in effect.',
+  'settings.defaultModelsTitle': 'Model routing',
+  'settings.defaultModelsHint':
+    'Which model works when an Agent names none, and which ones review its steps and its finish.',
   'settings.permissionRules.files': 'File access',
   'settings.permissionRules.commands': 'Commands',
   'settings.permissionRules.filesSummary': '{read} readable · {write} writable roots',

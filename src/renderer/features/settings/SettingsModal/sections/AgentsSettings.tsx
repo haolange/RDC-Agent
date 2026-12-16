@@ -19,7 +19,6 @@ import { AgentListColumn } from './AgentListColumn';
 import { AgentsPageToolbar } from './AgentsPageToolbar';
 import { AgentDeleteDialog } from './AgentDeleteDialog';
 import { AgentManifestDiagnostics } from './AgentManifestDiagnostics';
-import { AgentDefaultModelSection } from './AgentDefaultModelSection';
 import { AgentReviewDialogs } from './AgentReviewDialogs';
 import { NewAgentDialog } from './NewAgentDialog';
 import { useAgentModelControls, type AgentModelCommands } from './useAgentModelControls';
@@ -156,7 +155,6 @@ export const AgentsSettings: React.FC<AgentsSettingsProps> = ({
 
   return (
     <div className={`settings-manifest-page${detailRequested && selectedAgent ? ' is-detail-open' : ''}`}>
-      <AgentDefaultModelSection settings={settings} modelOptions={modelOptions} models={models} />
       <AgentsPageToolbar
         scope={scope}
         canProject={canProject}
