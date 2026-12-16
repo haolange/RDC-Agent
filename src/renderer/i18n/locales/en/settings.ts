@@ -448,13 +448,11 @@ export const enSettings = {
   'settings.agentReasoningLevel': 'Reasoning level',
   'settings.agentReasoningDefault': 'Model default',
   'settings.agentDefaultModelTitle': 'Default model',
-  'settings.agentDefaultModelHint': 'Agents without their own model or reasoning level use these.',
+  'settings.agentDefaultModelHint': 'Used by agents that set no model or level of their own.',
   'settings.agentReviewModelTitle': 'Auto-review model',
-  'settings.agentReviewModelHint':
-    'Checks, in Auto-review, that tool calls stay within what you approved. Uses the default model until set.',
+  'settings.agentReviewModelHint': 'Checks, in Auto-review, that tool calls stay within your approval.',
   'settings.agentClosingReviewModelTitle': 'Closing-review model',
-  'settings.agentClosingReviewModelHint':
-    "Confirms an investigation's goal is done before it closes. Uses the investigation's model until set.",
+  'settings.agentClosingReviewModelHint': "Confirms an investigation's approved goal is done before it closes.",
   'settings.agentClosingReviewModelCost':
     'Adds one model call before each investigation closes; usage counts toward it.',
   'settings.agentModelFollowExecution': 'Follow the investigation’s model',

@@ -39,7 +39,7 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 - 动效只服务可追踪的状态变化与质感：披露展开 `--motion-disclosure`、选中指示器 `--motion-indicator`、浮层进出 `--motion-overlay`（进场与退场成对）、运行指示与保留资产；规则见「动效」。
 - 字体：随应用打包 Inter 与 JetBrains Mono（`@fontsource-variable`，可变字重，许可信息保留在字体文件元数据中），中文落到系统字体；Appearance 选择的字体覆盖默认栈。标题用 `--tracking-heading` 轻微收紧；不使用全大写加宽字距的分组小标题，分组靠分隔线与留白。
 - 不使用无状态含义的装饰性背景；仅有两处例外：Terminal 抽屉的表面渐变（见「Terminal 抽屉」）与空工作台工具卡的轻量 accent 渐变（顶部 ≤8% 混色与 2px 顶线）。Transcript 顶部渐隐遮罩属于滚动边缘处理，不算背景装饰。backdrop blur 只允许模态全屏遮罩（`--modal-backdrop` + `--modal-backdrop-filter`）；Dropdown / popover / chrome 仍为实色。Active Signal、Composer 绕光与 Effort 是核心状态视觉，保留完整动效。
-- 单一 accent 只承担 focus、链接、被选中的选项标记（单选圆点、被选中的预览块）与 Composer 的 Send；开关开启和每个面唯一的主操作一样是反色（主文色轨道、面板色旋钮），不靠色相；状态色只表达状态。「所在位置」的选中（导航、列表行、分段选中块）是中性填充块 `--token-selection-bg` 加主文色，不画指示条，下划线页签的指示线也用主文色：填充块本身是形状，不靠色相区分；forced colors 下由 `design-base.css` 重绘为 `Highlight`。
+- 单一 accent 只承担 focus、链接、被选中的选项标记（单选圆点、主题预览块）与 Composer 的 Send；工作过程这类图示选项的选中块用主文色描边；开关开启和每个面唯一的主操作一样是反色（主文色轨道、面板色旋钮），不靠色相；状态色只表达状态。「所在位置」的选中（导航、列表行、分段选中块）是中性填充块 `--token-selection-bg` 加主文色，不画指示条，下划线页签的指示线也用主文色：填充块本身是形状，不靠色相区分；forced colors 下由 `design-base.css` 重绘为 `Highlight`。
 - 灰色只表示「未开始或不做了」：任务状态色见 `--token-task-*`，完成是绿色而不是灰色。
 - accent 实色上的文字与图形用 `--token-text-on-accent`；滑块拇指、关闭状态的开关旋钮与档位圆点是控件表面，恒用 `--token-control-knob`（两套主题都是浅色，带细边与阴影）；开关开启时轨道用 `--switch-on-track`、旋钮用 `--switch-on-knob`。
 - 工作区（对话、Working、列表）保持信息密度；设置、知识中心与空态给出清晰分组与留白，不用堆叠边框盒子分隔内容。

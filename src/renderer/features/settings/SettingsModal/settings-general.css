@@ -106,8 +106,9 @@
   color: var(--token-status-error);
 }
 
+/* The chosen picture tile is outlined in ink, like every other selection here; the focus hue stays for focus. */
 .work-process-choice {
-  --ui-tabs-accent: var(--token-border-focus);
+  --ui-tabs-accent: color-mix(in srgb, var(--token-text-primary) 36%, transparent);
 }
 
 /* Picture tiles are tiles, not pills: the track and the chosen tile keep card corners. */
