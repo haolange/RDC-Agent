@@ -138,7 +138,12 @@ describe('session rail projection composition', () => {
       act(() => root.render(createElement(SessionRightRail)));
       const progress = host.querySelector('[data-testid="right-rail-tasks"]')!;
       expect(progress.classList.contains('is-populated')).toBe(true);
-      expect(progress.querySelector('.right-rail-section-meta')?.textContent).toBe('control.rightRail.tasks.count:1/3');
+      // The board's head says the count once, large, against the total; the heading carries only the name.
+      expect(progress.querySelector('.right-rail-task-progress-done')?.textContent).toBe('1');
+      expect(progress.querySelector('.right-rail-task-progress-total')?.textContent).toContain(
+        'control.rightRail.tasks.ofTotal',
+      );
+      expect(progress.querySelector('.right-rail-section-heading')?.textContent).toBe('control.rightRail.tasks.title');
       expect(host.querySelectorAll('.right-rail-section.is-populated')).toHaveLength(1);
       expect(progress.textContent).toContain('Complete title retained');
       const title = progress.querySelector<HTMLElement>('.right-rail-task-title')!;
@@ -148,7 +153,7 @@ describe('session rail projection composition', () => {
       state.tracePresentation = emptyProjection();
       act(() => root.render(createElement(SessionRightRail)));
       expect(progress.classList.contains('is-populated')).toBe(false);
-      expect(progress.querySelector('.right-rail-section-meta')).toBeNull();
+      expect(progress.querySelector('.right-rail-task-progress')).toBeNull();
     } finally {
       act(() => root.unmount());
       state.tracePresentation = null;

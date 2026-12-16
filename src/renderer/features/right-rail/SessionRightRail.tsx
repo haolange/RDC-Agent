@@ -24,17 +24,13 @@ const RailSection: React.FC<{
   populated?: boolean;
   /** A list with content sits in one hairline container, as a Settings group does; empty states stay open. */
   contained?: boolean;
-  meta?: string;
   children: React.ReactNode;
-}> = ({ id, title, populated = false, contained = false, meta, children }) => (
+}> = ({ id, title, populated = false, contained = false, children }) => (
   <section
     className={`right-rail-section${populated ? ' is-populated' : ''}${contained ? ' is-contained' : ''}`}
     data-testid={`right-rail-${id}`}
   >
-    <h2 className="right-rail-section-heading">
-      {title}
-      {meta ? <span className="right-rail-section-meta">{meta}</span> : null}
-    </h2>
+    <h2 className="right-rail-section-heading">{title}</h2>
     <div className="right-rail-section-content">{children}</div>
   </section>
 );
@@ -68,12 +64,6 @@ export const SessionRightRail: React.FC = () => {
   const hasTaskContext = Boolean(taskContext?.resources.length);
   const hasCapture = Boolean(taskContext && captureContext && captureContext.availableCaptures.length);
   const taskSessionId = tasks[0]?.sessionId ?? 'no-session';
-  const taskCount = tasks.length
-    ? t('control.rightRail.tasks.count', {
-        done: tasks.filter((task) => task.status === 'completed').length,
-        total: tasks.length,
-      })
-    : undefined;
 
   const tabs = [
     { id: 'tasks', label: t('control.rightRail.tasks.title'), icon: <Icon name="tasks" />, count: tasks.length },
@@ -115,7 +105,6 @@ export const SessionRightRail: React.FC = () => {
             id="tasks"
             populated={tasks.length > 0}
             contained={tasks.length > 0}
-            meta={taskCount}
             title={t('control.rightRail.tasks.title')}
           >
             {tasks.length ? (

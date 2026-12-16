@@ -90,13 +90,13 @@
   list-style: none;
 }
 
-/* A heading names an icon-only tab. When tab labels fit, only tab-specific metadata needs extra space. */
+/* A heading names an icon-only tab; when tab labels fit, the tab already names the section. */
 .right-rail-tabs {
   flex: 1 1 auto;
   min-height: 0;
 }
 
-.right-rail-tabs:not(.is-icon-only) .right-rail-section-heading:not(:has(.right-rail-section-meta)) {
+.right-rail-tabs:not(.is-icon-only) .right-rail-section-heading {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;

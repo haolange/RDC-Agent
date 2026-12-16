@@ -28,11 +28,18 @@ const focusWorkProcessTask = (taskId: string): void => {
   latest?.reveal();
 };
 
-/** The bar is the count: done / total is read on hover and by screen readers, never repeated as text beside it. */
+/**
+ * The head of the task board: how many are done, large, against the total, with the bar under it. The count appears
+ * here once; the section heading carries only its name.
+ */
 const TaskProgress: React.FC<{ done: number; total: number }> = ({ done, total }) => {
   const { t } = useI18n();
   return (
     <div className="right-rail-task-progress">
+      <p className="right-rail-task-progress-head">
+        <span className="right-rail-task-progress-done">{done}</span>
+        <span className="right-rail-task-progress-total">{t('control.rightRail.tasks.ofTotal', { total })}</span>
+      </p>
       <ProgressBar
         value={done}
         max={total}
@@ -73,7 +80,7 @@ const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, 
         aria-label={`${task.title} · ${locateLabel}`}
         data-tooltip={[task.title, stateLabel, ...facts].join(' · ')}
       >
-        <TaskStatusMarker size="sm" status={task.displayState} label={stateLabel} />
+        <TaskStatusMarker status={task.displayState} label={stateLabel} />
         <span className="right-rail-task-title">{task.title}</span>
       </PlainButton>
     </li>
