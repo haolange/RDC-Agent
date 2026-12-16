@@ -191,6 +191,76 @@
   padding-top: var(--space-0-5);
 }
 
+/* ── One card per turn ──
+ * A turn's run of step lines is one transcript container, so each turn reads as an object and the rail node points
+ * at its first line; thinking and narration stay outside as the turn's opening. Each row paints its slice of the card
+ * on a pseudo-element behind it and the first and last of a run close it. Every gap stays padding, never margin:
+ * windowing measures border boxes, and a margin would put the follow-latest window off its last line. A windowing
+ * spacer counts as part of a run. A child process is already inside its subagent's container and keeps plain lines. */
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic) {
+  --work-card-gap: 0px;
+  isolation: isolate;
+  padding-inline: var(--space-3);
+}
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic)::before {
+  content: '';
+  position: absolute;
+  inset: var(--work-card-gap) 0 0;
+  z-index: -1;
+  border-inline: var(--transcript-card-border);
+  background: var(--transcript-card-surface);
+  pointer-events: none;
+}
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic):first-child {
+  padding-top: var(--space-2);
+}
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :not(.kind-tool, .kind-summary, .kind-diagnostic, .work-process-row-spacer)
+  + :is(.kind-tool, .kind-summary, .kind-diagnostic) {
+  --work-card-gap: var(--space-2);
+  padding-top: calc(var(--space-2) * 2);
+}
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic):first-child::before,
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :not(.kind-tool, .kind-summary, .kind-diagnostic, .work-process-row-spacer)
+  + :is(.kind-tool, .kind-summary, .kind-diagnostic)::before {
+  border-top: var(--transcript-card-border);
+  border-start-start-radius: var(--transcript-card-radius);
+  border-start-end-radius: var(--transcript-card-radius);
+}
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic):last-child,
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic):has(
+    + :not(.kind-tool, .kind-summary, .kind-diagnostic, .work-process-row-spacer)
+  ) {
+  padding-bottom: var(--space-2);
+}
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic):last-child::before,
+.work-process-body:not(.is-compact)
+  :is(.work-process-narrative-stream, .work-process-section-list)
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic):has(
+    + :not(.kind-tool, .kind-summary, .kind-diagnostic, .work-process-row-spacer)
+  )::before {
+  border-bottom: var(--transcript-card-border);
+  border-end-start-radius: var(--transcript-card-radius);
+  border-end-end-radius: var(--transcript-card-radius);
+}
+
 @keyframes work-process-rail-pulse {
   0% {
     transform: scale(0.8);
