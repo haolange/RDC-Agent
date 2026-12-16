@@ -241,7 +241,6 @@
   --radius-input: var(--radius-md); /* 8px - input */
   --radius-sheet: var(--radius-2xl); /* 18px - sheets and dialogs */
   --radius-bubble: var(--radius-xl);
-  --radius-bubble-tail: var(--radius-md);
 
   /* Layout */
   --header-height: 52px;
@@ -532,9 +531,9 @@
    *  `*-edge` appends a glassy top highlight; pair it after the shadow. */
   --transcript-card-radius: var(--radius-lg);
   --transcript-card-padding: var(--space-2) var(--space-3);
-  /* Transcript cards are soft tiles: a faint lift of the text colour over the canvas, no outline. The border keeps
-   * its width (transparent) so status outlines (error, warning) appear without shifting the layout. */
-  --transcript-card-border: 1px solid transparent;
+  /* Transcript containers (an opened step, task snapshots, subagents, decisions, plans) are the same hairline
+   * container as a Settings group; Working steps themselves are lines, not cards. */
+  --transcript-card-border: 1px solid var(--container-border);
   /* The one card surface: a faint lift of the text colour over whatever panel it sits on, so it reads as a raised
    * tile in dark and light alike. Transcript tiles, settings groups and settings list columns all use it. */
   --surface-group: color-mix(in srgb, var(--token-text-primary) 4%, transparent);
@@ -543,7 +542,7 @@
   --container-fill: color-mix(in srgb, var(--token-text-primary) 2%, transparent);
   --container-border: var(--token-border-default);
   --container-radius: var(--radius-xl);
-  --transcript-card-surface: var(--surface-group);
+  --transcript-card-surface: var(--container-fill);
   --transcript-card-shadow: var(--shadow-panel-hover);
   --transcript-card-icon-size: 14px;
 

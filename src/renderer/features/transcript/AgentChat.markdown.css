@@ -260,7 +260,7 @@
   max-height: min(60vh, 480px);
   margin: 0 0 var(--space-3);
   overflow: auto;
-  border: 1px solid var(--token-border-muted);
+  border: 1px solid var(--container-border);
   border-radius: var(--radius-card);
 }
 

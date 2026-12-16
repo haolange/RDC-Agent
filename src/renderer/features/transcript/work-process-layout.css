@@ -183,6 +183,13 @@
 .work-process-steps > .work-process-section:not(:first-child) {
   padding-top: var(--space-3);
 }
+/* Step lines read as one list (Codex, Claude): consecutive lines sit 2px apart; containers, thinking and prose keep
+ * the shared gap above. */
+.work-process-steps
+  > :is(.kind-tool, .kind-summary, .kind-diagnostic)
+  + :is(.kind-tool, .kind-summary, .kind-diagnostic) {
+  padding-top: var(--space-0-5);
+}
 
 @keyframes work-process-rail-pulse {
   0% {

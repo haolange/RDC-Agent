@@ -1,5 +1,4 @@
-/* Asked / ask_user / compact summary: same card chrome rhythm as unified tool cards */
-.work-process-summary-card,
+/* Asked / ask_user and the other decisions keep the transcript container; a compact summary is a step line. */
 .work-process-task-snapshot,
 .work-process-subagent,
 .work-process-approval {
@@ -10,15 +9,11 @@
 
 .work-process-summary-card {
   width: 100%;
-  overflow: hidden;
 }
 
 .work-process-summary-body {
   max-height: 18rem;
   overflow-y: auto;
-  padding: var(--space-3);
-  border-top: 1px solid var(--token-border-subtle);
-  background: var(--token-surface-sunken);
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);

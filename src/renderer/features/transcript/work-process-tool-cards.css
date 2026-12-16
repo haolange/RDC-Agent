@@ -1,34 +1,26 @@
-/* ── Unified tool card ─────────────────────────────────────── */
+/* ── Working step line ───────────────────────────────────────
+ * A tool step is one line, as in Codex and Claude: glyph · what it did · what came back … status · duration · ›.
+ * No tile and no outline; the hover locate on the title is the only emphasis. What the step opens hangs from the
+ * title as a hairline container, and content that is itself the point of the step (images, web pages, code, an
+ * outcome) hangs from the title too. Task snapshots, subagents and decisions keep the transcript container. */
 .work-process-tool-card {
+  --work-row-indent: calc(var(--transcript-card-icon-size) + var(--space-2));
   width: 100%;
-  overflow: hidden;
-  border: var(--transcript-card-border);
-  border-radius: var(--transcript-card-radius);
-  background: var(--transcript-card-surface);
+  min-width: 0;
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
 }
 
-.work-process-tool-card.status-error {
-  border-color: color-mix(in srgb, var(--token-status-error) 45%, var(--token-border-muted));
+.work-process-tool-card.is-orphan-hook.severity-warning > .work-card-trigger {
+  --work-row-title-tone: var(--token-status-warning);
 }
-
-.work-process-tool-card.is-orphan-hook:not(.is-expanded) .work-process-tool-card-header {
-  border-bottom: 0;
-}
-.work-process-tool-card.is-orphan-hook.severity-warning {
-  border-color: color-mix(in srgb, var(--token-status-warning) 45%, var(--token-border-muted));
-}
-.work-process-tool-card.is-orphan-hook.severity-error {
-  border-color: color-mix(in srgb, var(--token-status-error) 45%, var(--token-border-muted));
+.work-process-tool-card.is-orphan-hook.severity-error > .work-card-trigger {
+  --work-row-title-tone: var(--token-status-error);
 }
 .work-process-orphan-hook-message {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--token-text-secondary);
-}
-.work-process-tool-card.is-orphan-hook .work-process-tool-card-expand {
-  padding-top: var(--space-2);
 }
 
 .work-process-tool-card-header {
@@ -46,6 +38,11 @@
   font: inherit;
   text-align: left;
   cursor: inherit;
+}
+
+.work-process-tool-card > .work-card-trigger > .work-process-tool-card-header {
+  min-height: var(--control-height-sm);
+  padding: 0;
 }
 
 .work-card-trigger {
@@ -66,6 +63,10 @@
 .work-card-trigger:focus-visible {
   outline: 2px solid var(--token-border-focus);
   outline-offset: var(--focus-ring-offset-inset);
+}
+.work-process-tool-card > .work-card-trigger:focus-visible {
+  border-radius: var(--radius-sm);
+  outline-offset: var(--focus-ring-offset);
 }
 .work-card-trigger.has-preview {
   display: flex;
@@ -89,6 +90,9 @@
   padding: var(--space-2) var(--space-3);
   font-weight: var(--font-normal);
 }
+.work-process-tool-card > .work-card-trigger > .work-card-preview {
+  padding: 0 0 var(--space-1) var(--work-row-indent);
+}
 .work-card-preview-trailing {
   display: block;
   flex: 0 0 auto;
@@ -101,6 +105,25 @@
   flex: 1 1 auto;
   gap: var(--space-2);
   min-width: 0;
+}
+
+/* What came back, on the title's line: a count, a lookup's answer, or the command in the code face. It gives way
+ * first when the line is short of room, and the opened step repeats it whole. */
+.work-process-tool-card-title > .work-row-title {
+  flex: 0 1 auto;
+}
+.work-card-inline {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
+}
+.work-card-inline.is-code {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
 }
 
 .work-process-tool-card-icon {
@@ -183,6 +206,21 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-2) var(--space-3);
+}
+
+.work-process-tool-card > .work-process-tool-card-body,
+.work-process-tool-card > .work-process-image-summary {
+  padding: var(--space-1) 0 var(--space-1) var(--work-row-indent);
+}
+
+.work-process-tool-card
+  > :is(
+    .work-process-tool-diagnostic,
+    .work-process-tool-recovery,
+    .work-process-tool-hook-attention,
+    .work-process-tool-approval-attention
+  ) {
+  padding-inline: var(--work-row-indent) 0;
 }
 
 .work-process-tool-card-body.family-interpreter,
@@ -270,9 +308,34 @@
   padding: 0 var(--space-3) var(--space-3);
 }
 
+/* The opened step: one hairline container hanging from the title, like a Settings group. */
+.work-process-tool-card > .work-process-tool-card-expand,
+.work-process-tool-card > .work-process-image-details {
+  margin: var(--space-1) 0 var(--space-2) var(--work-row-indent);
+  padding: var(--space-3);
+  border: var(--transcript-card-border);
+  border-radius: var(--transcript-card-radius);
+  background: var(--transcript-card-surface);
+}
+
 .work-process-tool-card-detail {
   min-width: 0;
   padding-top: var(--space-2);
+}
+.work-process-tool-card-expand > .work-process-tool-card-detail:first-child {
+  padding-top: 0;
+}
+/* Copying the step's diagnostics is a corner action of the container, not a line of its own. */
+.work-process-tool-card > .work-process-tool-card-expand:has(> .ui-copy-button:last-child) {
+  position: relative;
+  min-height: calc(var(--control-height-sm) + var(--space-4));
+  padding-right: var(--space-10);
+}
+.work-process-tool-card > .work-process-tool-card-expand > .ui-copy-button:last-child {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  margin: 0;
 }
 
 .work-process-tool-card-preview,
@@ -305,14 +368,12 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
 }
 
 .work-process-tool-card-list-item {
   margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--token-bg-app);
+  padding: 0;
   color: var(--token-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-meta-size);
