@@ -10,9 +10,6 @@ import { PlainButton } from '../../ui/PlainButton';
 import type { TaskRailItem } from '@shared/types/trace';
 import './RightRailTasks.css';
 
-/** States worth a word under the title: work under way or in trouble. Done, pending and cancelled read from the mark. */
-const SPOKEN_STATES = new Set<TaskRailItem['displayState']>(['in_progress', 'partial', 'blocked', 'failed']);
-
 /** Long lists fold their finished work into one row; short lists stay whole. */
 const FOLD_COMPLETED_AFTER = 6;
 
@@ -83,12 +80,14 @@ const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, 
         aria-label={`${task.title} · ${locateLabel}`}
         data-tooltip={[task.title, stateLabel, ...facts].join(' · ')}
       >
-        <TaskStatusMarker status={task.displayState} label={stateLabel} />
+        <span className="right-rail-task-chip">
+          <TaskStatusMarker status={task.displayState} label={stateLabel} />
+        </span>
         <span className="right-rail-task-copy">
           <span className="right-rail-task-title">{task.title}</span>
-          {SPOKEN_STATES.has(task.displayState) || waiting ? (
-            <span className="right-rail-task-state">{stateLabel}</span>
-          ) : null}
+          <span className="right-rail-task-state" aria-hidden="true">
+            {stateLabel}
+          </span>
         </span>
       </PlainButton>
     </li>
