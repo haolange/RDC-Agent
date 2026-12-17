@@ -75,8 +75,9 @@ const RULES = [
   {
     id: 'font-size-role',
     pattern:
-      /font-size:(?!\s*(?:var\(--type-(?:display|title|reading|body|meta)-size\)|var\(--[a-z-]+-font-size\)|inherit\b|100%))/,
-    message: 'font-size must use a typography role var(--type-display|title|reading|body|meta-size); no em, rem or px',
+      /font-size:(?!\s*(?:var\(--type-(?:title|reading|body|meta)-size\)|var\(--[a-z-]+-font-size\)|inherit\b|100%))/,
+    message:
+      'font-size must use one of the four typography roles var(--type-title|reading|body|meta-size); no em, rem or px',
   },
   {
     id: 'raw-type-scale',

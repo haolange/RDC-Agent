@@ -2,7 +2,10 @@ export const LEFT_SIDEBAR_DEFAULT_WIDTH = 256;
 export const LEFT_SIDEBAR_MIN_WIDTH = 220;
 export const LEFT_SIDEBAR_COLLAPSED_WIDTH = 0;
 
-export const RIGHT_PANEL_DEFAULT_WIDTH = 312;
+/** The inspector reads at the proportions of Claude's session sidebar: about a quarter of a default window. */
+export const RIGHT_PANEL_DEFAULT_WIDTH = 352;
+/** The default before the inspector widened; a stored width still exactly at it follows the current default. */
+export const RETIRED_RIGHT_PANEL_DEFAULT_WIDTH = 312;
 export const RIGHT_PANEL_MIN_WIDTH = 280;
 export const RIGHT_PANEL_COLLAPSED_WIDTH = 0;
 

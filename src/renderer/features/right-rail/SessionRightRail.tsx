@@ -18,19 +18,19 @@ import type { RdcContextPanelViewModel, TaskContextPanelViewModel } from '@share
 
 type RailTab = 'tasks' | 'artifacts' | 'outputs' | 'context' | 'capture' | 'steering';
 
+/** Each section is one card, as in Claude's session sidebar: its title (and a count where one exists) over its content. */
 const RailSection: React.FC<{
   id: RailTab;
   title: string;
   populated?: boolean;
-  /** A list with content sits in one hairline container, as a Settings group does; empty states stay open. */
-  contained?: boolean;
+  meta?: string;
   children: React.ReactNode;
-}> = ({ id, title, populated = false, contained = false, children }) => (
-  <section
-    className={`right-rail-section${populated ? ' is-populated' : ''}${contained ? ' is-contained' : ''}`}
-    data-testid={`right-rail-${id}`}
-  >
-    <h2 className="right-rail-section-heading">{title}</h2>
+}> = ({ id, title, populated = false, meta, children }) => (
+  <section className={`right-rail-section${populated ? ' is-populated' : ''}`} data-testid={`right-rail-${id}`}>
+    <h2 className="right-rail-section-heading">
+      <span>{title}</span>
+      {meta ? <span className="right-rail-section-meta">{meta}</span> : null}
+    </h2>
     <div className="right-rail-section-content">{children}</div>
   </section>
 );
@@ -101,7 +101,19 @@ export const SessionRightRail: React.FC = () => {
     switch (tab) {
       case 'tasks':
         return (
-          <RailSection id="tasks" populated={tasks.length > 0} title={t('control.rightRail.tasks.title')}>
+          <RailSection
+            id="tasks"
+            populated={tasks.length > 0}
+            meta={
+              tasks.length
+                ? t('control.rightRail.tasks.count', {
+                    done: tasks.filter((task) => task.status === 'completed').length,
+                    total: tasks.length,
+                  })
+                : undefined
+            }
+            title={t('control.rightRail.tasks.title')}
+          >
             {tasks.length ? (
               <RightRailTaskList key={taskSessionId} tasks={tasks} locateLabel={t('control.rightRail.locateTask')} />
             ) : (
@@ -111,7 +123,7 @@ export const SessionRightRail: React.FC = () => {
         );
       case 'artifacts':
         return (
-          <RailSection id="artifacts" contained={hasArtifacts} title={t('control.rightRail.artifacts.title')}>
+          <RailSection id="artifacts" title={t('control.rightRail.artifacts.title')}>
             {hasArtifacts ? (
               <RightRailArtifactList artifacts={artifacts} />
             ) : (
@@ -128,7 +140,7 @@ export const SessionRightRail: React.FC = () => {
         );
       case 'outputs':
         return (
-          <RailSection id="outputs" contained={Boolean(outputCount)} title={t('control.rightRail.outputs.title')}>
+          <RailSection id="outputs" title={t('control.rightRail.outputs.title')}>
             {outputCount ? (
               <RightRailOutputList current={outputs.current} previous={outputs.previous} />
             ) : (
@@ -138,11 +150,7 @@ export const SessionRightRail: React.FC = () => {
         );
       case 'context':
         return (
-          <RailSection
-            id="context"
-            contained={Boolean(hasTaskContext && taskContext)}
-            title={t('control.rightRail.context.title')}
-          >
+          <RailSection id="context" title={t('control.rightRail.context.title')}>
             {hasTaskContext && taskContext ? (
               <RightRailContext task={taskContext} />
             ) : (

@@ -1,28 +1,34 @@
+/* A resource row reads like Claude's file rows: a 28px tile holding the glyph, the name at reading size, its kind
+ * under it, no hairlines between rows. */
 .right-rail-compact-row.button {
   display: grid;
-  grid-template-columns: var(--space-4) minmax(0, 1fr) auto;
+  grid-template-columns: calc(var(--space-6) + var(--space-1)) minmax(0, 1fr) auto;
   align-items: center;
-  width: 100%;
+  width: calc(100% + var(--space-4));
   min-width: 0;
-  min-height: var(--control-height-md);
+  min-height: calc(var(--control-height-lg) + var(--space-2));
   height: auto;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-1);
+  gap: var(--space-3);
+  margin-inline: calc(var(--space-2) * -1);
+  padding: calc(var(--space-1) + var(--space-0-5)) var(--space-2);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--token-text-secondary);
   text-align: left;
   font-weight: var(--font-normal);
 }
-.right-rail-compact-row + .right-rail-compact-row {
-  border-top: 1px solid var(--token-border-subtle);
-}
 .right-rail-compact-row:hover,
 .right-rail-compact-row:focus-visible {
-  background: var(--token-bg-muted);
+  background: var(--token-interactive-hover);
 }
 .right-rail-compact-icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-6) + var(--space-1));
+  height: calc(var(--space-6) + var(--space-1));
+  border-radius: var(--radius-md);
+  background: var(--control-fill);
   color: var(--token-text-secondary);
 }
 .right-rail-compact-icon svg {
@@ -30,7 +36,7 @@
   height: var(--space-4);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.35;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -40,7 +46,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--token-text-primary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
 }
 .project-capture-input-list,
 .right-rail-compact-copy {
@@ -50,9 +57,9 @@
 }
 .right-rail-compact-kind {
   color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
+  font-size: var(--type-body-size);
   font-weight: var(--font-normal);
-  line-height: var(--type-meta-line);
+  line-height: var(--type-body-line);
 }
 .right-rail-browse-all.button {
   width: 100%;

@@ -13,27 +13,37 @@
   color: var(--token-text-secondary);
 }
 
+/* Each section is one card, as in Claude's session sidebar: a hairline frame with the faintest lift, its title at
+ * title size with a count on the right where one exists, then the content. */
 .right-rail-section {
   flex: 0 0 auto;
   inline-size: 100%;
   box-sizing: border-box;
   min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--container-border);
+  border-radius: var(--radius-xl);
+  background: var(--container-fill);
 }
 
 .right-rail-section-heading {
-  margin: var(--space-1) 0 var(--space-4);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
   color: var(--token-text-primary);
   font-size: var(--type-title-size);
   font-weight: var(--font-semibold);
-  line-height: var(--leading-tight);
+  line-height: var(--type-title-line);
 }
 
-/* A list with content is one hairline container, the same as a Settings group: rows inside, hairlines between. */
-.right-rail-section.is-contained > .right-rail-section-content {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--container-border);
-  border-radius: var(--container-radius);
-  background: var(--container-fill);
+.right-rail-section-meta {
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .right-rail-section-content {
@@ -42,43 +52,35 @@
   min-width: 0;
 }
 
-/* Nothing yet: the drawing and one sentence, centred in the open column like a Settings empty state. */
+/* Nothing yet: the drawing, then one sentence, left-aligned inside the card like Claude's "Steps will show as the
+ * task unfolds." */
 .right-rail-empty-state.ui-empty-state {
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-start;
   min-height: 0;
-  gap: var(--space-4);
-  padding: var(--space-10) var(--space-2) var(--space-6);
+  gap: var(--space-3);
+  padding: 0;
 }
 
 .right-rail-empty-state .ui-empty-state-visual {
-  justify-content: center;
-  width: min(100%, calc(var(--space-10) * 3));
+  justify-content: flex-start;
+  width: auto;
+  max-width: 100%;
   margin: 0;
 }
 
 .right-rail-empty-state.ui-empty-state.is-page .ui-empty-state-title {
-  max-width: 20rem;
   margin: 0;
   color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-reading-size);
   font-weight: var(--font-normal);
-  line-height: var(--leading-normal);
-  text-align: center;
+  line-height: var(--type-reading-line);
+  text-align: left;
   text-wrap: pretty;
 }
 
-/* The tabs are one filled track with a lighter thumb on the open tab (the Settings segmented control), not a row of
- * glyphs over an underline. */
-.right-rail-tabs.ui-tabs.is-segmented {
-  gap: var(--space-4);
-}
-.right-rail-tabs.ui-tabs.is-segmented .ui-tabs-tab {
-  min-height: var(--control-height-lg);
-}
-.right-rail-tabs.ui-tabs.is-segmented .ui-tabs-icon svg {
-  width: calc(var(--space-4) + var(--space-0-5));
-  height: calc(var(--space-4) + var(--space-0-5));
+.right-rail-empty-state.kind-tasks .right-rail-task-steps {
+  padding: 0;
 }
 
 .right-rail-tasks,
@@ -94,17 +96,8 @@
   list-style: none;
 }
 
-/* A heading names an icon-only tab; when tab labels fit, the tab already names the section. */
+/* The card title stays even when tab labels fit: it is the card's own head. */
 .right-rail-tabs {
   flex: 1 1 auto;
   min-height: 0;
-}
-
-.right-rail-tabs:not(.is-icon-only) .right-rail-section-heading {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

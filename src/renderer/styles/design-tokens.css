@@ -132,11 +132,8 @@
   --font-sans: var(--font-sans-default);
   --font-mono: var(--font-mono-default);
 
-  /* Typography roles (DESIGN.md): title, reading, body and meta, plus display for the one statistic a surface leads
-     with (the task board's done count). Components reference a role, never a raw size; meta (12px) is only for
-     timestamps and durations. The font-scale presets remap every role together. */
-  --type-display-size: 28px;
-  --type-display-line: 34px;
+  /* Four typography roles (DESIGN.md): title, reading, body and meta. Components reference a role, never a
+     raw size; meta (12px) is only for timestamps and durations. The font-scale presets remap all four together. */
   --type-title-size: 18px;
   --type-title-line: 26px;
   --type-reading-size: 15px;
@@ -374,8 +371,6 @@
 }
 
 :root[data-font-scale='small'] {
-  --type-display-size: 26px;
-  --type-display-line: 32px;
   --type-title-size: 17px;
   --type-title-line: 24px;
   --type-reading-size: 14px;
@@ -387,8 +382,6 @@
 }
 
 :root[data-font-scale='large'] {
-  --type-display-size: 32px;
-  --type-display-line: 38px;
   --type-title-size: 20px;
   --type-title-line: 28px;
   --type-reading-size: 16px;

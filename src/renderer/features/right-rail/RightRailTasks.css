@@ -1,33 +1,78 @@
-/* The board sits straight on the rail, full width: the done count leads at display size against "/ N 已完成", the
- * bar under it, a hairline before the rows. No container, so the narrow rail keeps its width for the tasks. */
-.right-rail-task-progress {
+/* The task card follows Claude's Progress card: a row of joined circles for the plan, then the steps as a numbered
+ * list. Done steps are checked and struck through, the step under way is highlighted, steps ahead keep their
+ * number. Neutral ink throughout; colour only where a step is held up or failed. */
+
+/* ── Step row: one circle per task, joined by short links ── */
+.right-rail-task-steps {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 0 var(--space-5);
-  border-bottom: 1px solid var(--token-border-subtle);
-}
-.right-rail-task-progress-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.right-rail-task-progress-done {
-  color: var(--token-text-primary);
-  font-size: var(--type-display-size);
-  font-weight: var(--font-semibold);
-  line-height: var(--type-display-line);
-}
-.right-rail-task-progress-total {
-  color: var(--token-text-secondary);
-  font-size: var(--type-reading-size);
-}
-.right-rail-task-progress .ui-progress {
-  height: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-4);
 }
 
+.right-rail-task-step {
+  --task-step-size: calc(var(--space-6) + var(--space-0-5));
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--task-step-size);
+  height: var(--task-step-size);
+  border: 1px solid var(--token-border-default);
+  border-radius: var(--radius-full);
+  background: var(--token-bg-panel);
+  color: var(--token-text-secondary);
+}
+
+.right-rail-task-step-link {
+  flex: 0 0 auto;
+  width: var(--space-2);
+  height: 1px;
+  background: var(--token-border-default);
+}
+
+/* Ahead (and the empty card's placeholders): a plain filled disc. */
+.right-rail-task-step:is(.is-pending, .is-placeholder) {
+  border-color: transparent;
+  background: var(--control-fill);
+}
+
+/* Under way: the ring and a dot in the active-task colour; held up or failed swap in their own colour. */
+.right-rail-task-step:is(.is-in-progress, .is-blocked, .is-failed) {
+  --task-step-tone: var(--token-task-active);
+  border-color: var(--task-step-tone);
+  border-width: calc(var(--space-0-5) * 0.75);
+}
+.right-rail-task-step.is-blocked {
+  --task-step-tone: var(--token-task-blocked);
+}
+.right-rail-task-step.is-failed {
+  --task-step-tone: var(--token-task-failed);
+}
+.right-rail-task-step:is(.is-in-progress, .is-blocked, .is-failed)::after {
+  content: '';
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--task-step-tone);
+}
+
+/* Cancelled: the filled disc with a stroke through it. */
+.right-rail-task-step.is-cancelled {
+  border-color: transparent;
+  background: var(--control-fill);
+}
+.right-rail-task-step.is-cancelled::after {
+  content: '';
+  width: var(--space-3);
+  height: 1px;
+  background: var(--token-text-secondary);
+  transform: rotate(-45deg);
+}
+
+/* ── The numbered list ── */
 .right-rail-task-fold {
   display: inline-flex;
   align-items: center;
@@ -39,7 +84,7 @@
   background: transparent;
   color: var(--token-text-secondary);
   font: inherit;
-  font-size: var(--type-meta-size);
+  font-size: var(--type-body-size);
   cursor: pointer;
 }
 
@@ -52,94 +97,65 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* Each task is a solid tile (Manus, Linear): a tinted status chip, then the title over its state. The tiles give
- * the list a body of its own instead of thin marks floating in the rail. */
 .right-rail-section .right-rail-tasks {
-  gap: var(--space-2);
-  padding-top: var(--space-4);
+  gap: var(--space-0-5);
+  margin-inline: calc(var(--space-2) * -1);
 }
 
 .right-rail-task-row > button {
   display: grid;
-  grid-template-columns: var(--space-8) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  align-items: start;
   column-gap: var(--space-3);
   width: 100%;
   min-width: 0;
-  min-height: calc(var(--space-8) + var(--space-6));
-  padding: var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  background: var(--surface-group);
+  min-height: calc(var(--control-height-lg) + var(--space-1));
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
   color: var(--token-text-primary);
   cursor: pointer;
   font: inherit;
   text-align: left;
-  transition:
-    background var(--transition-fast),
-    border-color var(--transition-fast);
+  transition: background var(--transition-fast);
 }
 
 .right-rail-task-row > button:hover {
-  background: var(--control-fill);
+  background: var(--token-interactive-hover);
 }
 .right-rail-task-row > button:focus-visible {
   outline: 2px solid var(--token-border-focus);
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* The chip carries the state in its own tone: a 14% wash of the task colour behind the mark. */
-.right-rail-task-chip {
-  --task-chip-tone: var(--token-task-pending);
+/* The mark sits on the title's first line: the step's number while ahead, its state mark otherwise. */
+.right-rail-task-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-8);
-  height: var(--space-8);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--task-chip-tone) 14%, transparent);
+  width: var(--space-5);
+  height: var(--type-reading-line);
 }
-.right-rail-task-row.status-in_progress .right-rail-task-chip {
-  --task-chip-tone: var(--token-task-active);
-}
-.right-rail-task-row:is(.status-completed, .status-partial) .right-rail-task-chip {
-  --task-chip-tone: var(--token-task-done);
-}
-.right-rail-task-row.status-blocked .right-rail-task-chip {
-  --task-chip-tone: var(--token-task-blocked);
-}
-.right-rail-task-row.status-failed .right-rail-task-chip {
-  --task-chip-tone: var(--token-task-failed);
-}
-.right-rail-task-row.status-cancelled .right-rail-task-chip {
-  --task-chip-tone: var(--token-task-cancelled);
-}
-.right-rail-task-chip .task-status-marker {
+.right-rail-task-mark .task-status-marker {
   width: calc(var(--space-4) + var(--space-0-5));
   height: calc(var(--space-4) + var(--space-0-5));
 }
-
-.right-rail-task-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-
-.right-rail-task-state {
+.right-rail-task-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-4) + var(--space-0-5));
+  height: calc(var(--space-4) + var(--space-0-5));
+  border: 1px solid var(--token-border-default);
+  border-radius: var(--radius-full);
   color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-}
-.right-rail-task-row.status-failed .right-rail-task-state {
-  color: var(--token-status-error);
-}
-.right-rail-task-row.status-blocked .right-rail-task-state {
-  color: var(--token-status-warning);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
 }
 
-/* Two lines of title: enough to tell tasks apart without truncating them to a fragment. Titles read in primary ink;
- * the work in progress is the one row with a fill and a heavier title, and only cancelled work recedes. */
+/* Two lines of title: enough to tell steps apart without truncating them to a fragment. */
 .right-rail-task-title {
   display: -webkit-box;
   overflow: hidden;
@@ -147,14 +163,12 @@
   -webkit-line-clamp: 2;
   color: var(--token-text-primary);
   font-size: var(--type-reading-size);
-  font-weight: var(--font-medium);
   line-height: var(--type-reading-line);
   overflow-wrap: anywhere;
 }
 
-/* The task under way stands out by a stronger tile and a hairline edge, not by hue. */
+/* The step under way is the highlighted one. */
 .right-rail-task-row.status-in_progress > button {
-  border-color: var(--token-border-default);
   background: var(--control-fill);
 }
 .right-rail-task-row.status-in_progress > button:hover {
@@ -163,7 +177,9 @@
 .right-rail-task-row.status-in_progress .right-rail-task-title {
   font-weight: var(--font-semibold);
 }
-.right-rail-task-row.status-cancelled .right-rail-task-title {
+
+/* Done and cancelled steps recede and are struck through; the mark tells them apart. */
+.right-rail-task-row:is(.status-completed, .status-cancelled) .right-rail-task-title {
   color: var(--token-text-secondary);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--token-text-secondary) 60%, transparent);

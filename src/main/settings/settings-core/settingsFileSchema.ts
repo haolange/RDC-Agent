@@ -8,6 +8,7 @@ import { isHexColor } from '@shared/theme/color';
 import { THEME_PRESET_IDS } from '@shared/theme/presets';
 import { splitCanonicalAgentModelId } from '@shared/utils/agentModelRoute';
 import { RDC_NO_PROGRESS_TIMEOUT_RANGE_MS } from '@shared/constants/appSettingsDefaults';
+import { RETIRED_RIGHT_PANEL_DEFAULT_WIDTH, RIGHT_PANEL_DEFAULT_WIDTH } from '@shared/constants/layout';
 import { isSafeAgentProfileId } from '../agent-manifests/agentProfileId';
 import type {
   AgentModelSettings,
@@ -213,7 +214,24 @@ export type SettingsFile = z.infer<typeof SettingsFileSchema>;
 export function parseSettingsFile(value: unknown): SettingsFile {
   const parsed = SettingsFileSchema.safeParse(value);
   if (!parsed.success) throw new TypeError(z.prettifyError(parsed.error));
-  return parsed.data;
+  return followCurrentRightPanelDefault(parsed.data);
+}
+
+/** A right panel nobody resized still holds the retired default width; it moves to the current default. */
+function followCurrentRightPanelDefault(file: SettingsFile): SettingsFile {
+  const panel = file.layout.rightPanel;
+  if (panel.expandedWidth !== RETIRED_RIGHT_PANEL_DEFAULT_WIDTH) return file;
+  return {
+    ...file,
+    layout: {
+      ...file.layout,
+      rightPanel: {
+        ...panel,
+        expandedWidth: RIGHT_PANEL_DEFAULT_WIDTH,
+        width: panel.width === RETIRED_RIGHT_PANEL_DEFAULT_WIDTH ? RIGHT_PANEL_DEFAULT_WIDTH : panel.width,
+      },
+    },
+  };
 }
 
 /** A settings document assembled in memory; failing here is a bug in the writer, never written to disk. */

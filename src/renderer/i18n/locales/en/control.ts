@@ -6,7 +6,6 @@ export const enControl = {
   'control.rightRail.browse.retry': 'Retry',
   'control.rightRail.browse.more': 'Load more',
   'control.rightRail.tasks.count': '{done}/{total} done',
-  'control.rightRail.tasks.ofTotal': '/ {total} done',
   'control.rightRail.tasks.title': 'Tasks',
   'control.rightRail.artifacts.title': 'Artifacts',
   'control.rightRail.outputs.title': 'Outputs',

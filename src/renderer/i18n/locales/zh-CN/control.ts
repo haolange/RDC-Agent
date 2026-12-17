@@ -6,7 +6,6 @@ export const zhControl = {
   'control.rightRail.browse.retry': '重试',
   'control.rightRail.browse.more': '加载更多',
   'control.rightRail.tasks.count': '已完成 {done}/{total}',
-  'control.rightRail.tasks.ofTotal': '/ {total} 已完成',
   'control.rightRail.tasks.title': '任务',
   'control.rightRail.artifacts.title': '调查制品',
   'control.rightRail.outputs.title': '输出文件',
