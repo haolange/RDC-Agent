@@ -859,7 +859,7 @@ function loopsScenario(state, tools) {
   }
   if (state.step === 1) return [...text(['先看看工作区里有什么。']), toolCalls([['glob', { pattern: '*' }]])];
   // A Task settles only after it started, so the stub starts two first and settles them a loop later.
-  const [first, second, third] = [...state.toolResults.join('\n').matchAll(/Created (\S+?):/g)].map(
+  const [first, second, third] = [...state.toolResults.join('\n').matchAll(/Created (?:#\d+ )?(\S+?):/g)].map(
     (match) => match[1],
   );
   if (state.step === 2 && tools.has('task_update') && first && third) {
