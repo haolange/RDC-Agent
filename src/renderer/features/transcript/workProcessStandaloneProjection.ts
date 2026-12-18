@@ -179,6 +179,7 @@ export function pushStandaloneBlock(
           completed: block.taskSnapshot.completed,
           total: block.taskSnapshot.total,
           items: block.taskSnapshot.items,
+          ...(block.taskSnapshot.changedTaskIds ? { changedTaskIds: block.taskSnapshot.changedTaskIds } : {}),
           duration: formatDurationMs(t.language, block.startedAt, block.completedAt),
         },
       ],

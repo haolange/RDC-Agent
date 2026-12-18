@@ -264,6 +264,8 @@ export const enChat = {
   'chat.workProcessTaskSnapshotUpdated': 'Updated tasks',
   'chat.workProcessTaskSnapshotFinal': 'Tasks when the turn ended',
   'chat.workProcessTaskSnapshotList': 'Task list',
+  'chat.workProcessTaskSnapshotUnchanged': '{count} unchanged',
+  'chat.workProcessTaskSnapshotHideUnchanged': 'Hide unchanged tasks',
   'chat.workProcessTaskStatus.pending': 'Pending',
   'chat.workProcessTaskStatus.in_progress': 'In progress',
   'chat.workProcessTaskStatus.blocked': 'Blocked',

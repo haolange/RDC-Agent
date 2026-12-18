@@ -70,6 +70,12 @@ interface ConversationTaskSnapshot {
   completed: number;
   total: number;
   items: ConversationTaskSnapshotItem[];
+  /**
+   * The Tasks this card's writes changed (state, reason or prerequisites), in the order they first changed. Kept on
+   * update and final cards so the card can lead with what moved; a created card's change is the whole plan. Absent on
+   * records from before it was kept.
+   */
+  changedTaskIds?: string[];
 }
 
 interface ConversationCompactionStats {
