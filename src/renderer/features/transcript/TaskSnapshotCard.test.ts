@@ -210,3 +210,36 @@ it('locates the latest matching history card after windowing has unmounted it', 
     focus.mockRestore();
   }
 });
+
+it('numbers each task and names the task a prerequisite wait is for', () => {
+  const row = snapshot('numbered', 'updated');
+  const items = row.items.map((item, index) => ({ ...item, number: index + 3 }));
+  items[0] = { ...items[0], waitingOn: [{ taskId: 'done', title: 'Done', reason: 'unfinished' }] };
+  const document = new DOMParser().parseFromString(
+    renderToStaticMarkup(createElement(TaskSnapshotCard, { row: { ...row, items } })),
+    'text/html',
+  );
+  expect([...document.querySelectorAll('.work-process-task-snapshot-number')].map((node) => node.textContent)).toEqual([
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+  ]);
+  // The wait names the prerequisite by the number it carries in this snapshot (Done is task 5).
+  expect(document.querySelector('.work-process-task-snapshot-wait')?.textContent).toBe(
+    'chat.taskDependency.unfinishedNumbered: Done',
+  );
+  // A snapshot from before numbers existed falls back to creation position.
+  const legacy = new DOMParser().parseFromString(
+    renderToStaticMarkup(createElement(TaskSnapshotCard, { row: snapshot('legacy', 'updated') })),
+    'text/html',
+  );
+  expect([...legacy.querySelectorAll('.work-process-task-snapshot-number')].map((node) => node.textContent)).toEqual([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+  ]);
+});

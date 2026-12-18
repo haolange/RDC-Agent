@@ -18,6 +18,7 @@ export function normalizeTaskSnapshotItems(payload: {
       statusReason: item.statusReason,
       waitingOn: item.waitingOn?.map((wait) => ({ ...wait })),
       order: typeof item.order === 'number' ? item.order : index,
+      ...(typeof item.number === 'number' ? { number: item.number } : {}),
     }));
   }
   const taskId = payload.taskId?.trim() || 'runtime-tasks';

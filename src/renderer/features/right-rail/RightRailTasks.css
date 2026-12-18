@@ -104,9 +104,9 @@
 
 .right-rail-task-row > button {
   display: grid;
-  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  grid-template-columns: var(--space-5) auto minmax(0, 1fr);
   align-items: start;
-  column-gap: var(--space-3);
+  column-gap: var(--space-2);
   width: 100%;
   min-width: 0;
   min-height: calc(var(--control-height-lg) + var(--space-1));
@@ -129,7 +129,7 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* The mark sits on the title's first line: the step's number while ahead, its state mark otherwise. */
+/* The state mark sits on the title's first line. */
 .right-rail-task-mark {
   display: inline-flex;
   align-items: center;
@@ -141,18 +141,14 @@
   width: calc(var(--space-4) + var(--space-0-5));
   height: calc(var(--space-4) + var(--space-0-5));
 }
-.right-rail-task-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(var(--space-4) + var(--space-0-5));
-  height: calc(var(--space-4) + var(--space-0-5));
-  border: 1px solid var(--token-border-default);
-  border-radius: var(--radius-full);
+/* The Task's session number, after its mark: the same "任务 3" the transcript and the agent use. */
+.right-rail-task-index {
+  min-width: calc(var(--space-3) + var(--space-0-5));
   color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
+  font-size: var(--type-reading-size);
   font-variant-numeric: tabular-nums;
-  line-height: var(--leading-tight);
+  line-height: var(--type-reading-line);
+  text-align: right;
 }
 
 /* Two lines of title: enough to tell steps apart without truncating them to a fragment. */

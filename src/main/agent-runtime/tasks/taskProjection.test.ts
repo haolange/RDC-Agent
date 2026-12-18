@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createdAtFromTaskId, orderTasks, projectTaskItems } from './taskProjection';
+import { createdAtFromTaskId, orderTasks, projectTaskItems, nextTaskNumber, taskNumbers } from './taskProjection';
 import type { TaskRecord, TaskStatus } from './TaskRegistry';
 import type { TaskExecutionRecord } from './TaskContracts';
 
@@ -43,6 +43,19 @@ describe('taskProjection', () => {
     expect(projectTaskItems(ordered).map((entry) => entry.order)).toEqual([0, 1, 2]);
   });
 
+  it('numbers Tasks by their stored number, and records from before numbers by creation position', () => {
+    const legacy = [task('old_a', 'completed', 10), task('old_b', 'pending', 20)];
+    const numbered = { ...task('new_c', 'pending', 30), number: 3 };
+    expect([...taskNumbers([numbered, ...legacy]).entries()]).toEqual([
+      ['old_a', 1],
+      ['old_b', 2],
+      ['new_c', 3],
+    ]);
+    expect(projectTaskItems([...legacy, numbered]).map((entry) => entry.number)).toEqual([1, 2, 3]);
+    expect(nextTaskNumber([...legacy, numbered])).toBe(4);
+    expect(nextTaskNumber([])).toBe(1);
+  });
+
   it('keeps dependency waits pending and preserves real blocker reasons', () => {
     const items = projectTaskItems([
       task('upstream', 'pending', 1, { subject: 'Open capture' }),
@@ -51,7 +64,9 @@ describe('taskProjection', () => {
     ]);
     expect(items.map((entry) => entry.status)).toEqual(['pending', 'pending', 'blocked']);
     expect(items[1]?.statusReason).toBeUndefined();
-    expect(items[1]?.waitingOn).toEqual([{ taskId: 'upstream', title: 'Open capture', reason: 'unfinished' }]);
+    expect(items[1]?.waitingOn).toEqual([
+      { taskId: 'upstream', number: 1, title: 'Open capture', reason: 'unfinished' },
+    ]);
     expect(items[2]?.statusReason).toBe('Waiting for device');
   });
 
@@ -63,7 +78,7 @@ describe('taskProjection', () => {
     ]);
     expect(downstream.status).toBe('pending');
     expect(downstream.waitingOn).toEqual([
-      { taskId: 'upstream', title: 'upstream', reason: 'unverified' },
+      { taskId: 'upstream', number: 1, title: 'upstream', reason: 'unverified' },
       { taskId: 'missing', reason: 'missing' },
     ]);
   });

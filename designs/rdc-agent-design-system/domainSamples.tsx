@@ -115,6 +115,7 @@ export function TaskListSample() {
         status: item.status,
         displayState: item.status,
         order: item.order,
+        number: item.order + 1,
         sessionId: 'catalog',
         traceLaneId: 'catalog',
         branchId: 'catalog',

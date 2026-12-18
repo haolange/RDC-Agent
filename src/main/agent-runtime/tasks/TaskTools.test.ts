@@ -170,9 +170,11 @@ describe('TaskTools', () => {
     });
     expect(textOf(created)).toContain('Created');
     const taskId = (created.details as { ids: string[] }).ids[0]!;
+    // The session number the rail and transcript show comes first; the ID the tools take follows it.
+    expect(textOf(created)).toContain(`Created #1 ${taskId}: Ship feature`);
 
     const listed = await byName.task_list!.execute('l1', {});
-    expect(textOf(listed)).toContain(taskId);
+    expect(textOf(listed)).toContain(`#1 ${taskId}: Ship feature`);
     expect((listed.details as { count: number }).count).toBe(1);
 
     const got = await byName.task_get!.execute('g1', { taskId });

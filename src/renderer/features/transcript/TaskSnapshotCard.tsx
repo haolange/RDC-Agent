@@ -31,6 +31,17 @@ export const TaskSnapshotCard: React.FC<{
         : row.change === 'final'
           ? t('chat.workProcessTaskSnapshotFinal')
           : t('chat.workProcessTaskSnapshotList');
+  // A snapshot recorded before Tasks had numbers falls back to its creation position, which is the same number.
+  const numberOf = (taskId: string): number | undefined => {
+    const item = row.items.find((candidate) => candidate.taskId === taskId);
+    return item ? (item.number ?? item.order + 1) : undefined;
+  };
+  const waitText = (wait: NonNullable<(typeof row.items)[number]['waitingOn']>[number]) => {
+    const title = wait.title ?? t('chat.taskUntitled');
+    const number = wait.number ?? numberOf(wait.taskId);
+    if (wait.reason === 'missing' || number === undefined) return t(`chat.taskDependency.${wait.reason}`, { title });
+    return t(`chat.taskDependency.${wait.reason}Numbered`, { number, title });
+  };
   return (
     <li
       className={`work-process-step is-appear status-${row.status} kind-task-snapshot`}
@@ -70,6 +81,9 @@ export const TaskSnapshotCard: React.FC<{
                         : t(`chat.workProcessTaskStatus.${item.displayState ?? item.status}`)
                     }
                   />
+                  <span className="work-process-task-snapshot-number" aria-hidden="true">
+                    {item.number ?? item.order + 1}
+                  </span>
                   <div className="work-process-task-snapshot-copy">
                     <span className="work-process-task-snapshot-title">
                       <WorkRowTitle text={item.title} wrap />
@@ -79,7 +93,7 @@ export const TaskSnapshotCard: React.FC<{
                     ) : null}
                     {item.waitingOn?.map((wait) => (
                       <p className="work-process-task-snapshot-wait" key={wait.taskId}>
-                        {t(`chat.taskDependency.${wait.reason}`, { title: wait.title ?? t('chat.taskUntitled') })}
+                        {waitText(wait)}
                       </p>
                     ))}
                   </div>

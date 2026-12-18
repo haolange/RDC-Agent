@@ -87,30 +87,27 @@ function useExecutionFacts(task: TaskRailItem): string[] {
   ];
 }
 
-const TaskRow: React.FC<{ task: TaskRailItem; position: number; locateLabel: string }> = ({
-  task,
-  position,
-  locateLabel,
-}) => {
+const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, locateLabel }) => {
   const { t } = useI18n();
   const facts = useExecutionFacts(task);
   const waiting = task.status === 'pending' && Boolean(task.waitingOn?.length);
   const stateLabel = waiting ? t('chat.taskWaitingDependencies') : t(`chat.workProcessTaskStatus.${task.displayState}`);
+  const name = t('chat.taskNumbered', { number: task.number });
+  const waitingOn = (task.waitingOn ?? []).flatMap((wait) =>
+    wait.number === undefined ? [] : [t('chat.taskNumbered', { number: wait.number })],
+  );
   return (
     <li className={`right-rail-task-row status-${task.displayState}`}>
       <PlainButton
         onClick={() => focusWorkProcessTask(task.id)}
-        aria-label={`${task.title} · ${locateLabel}`}
-        data-tooltip={[task.title, stateLabel, ...facts].join(' · ')}
+        aria-label={`${name} ${task.title} · ${locateLabel}`}
+        data-tooltip={[`${name} ${task.title}`, stateLabel, ...waitingOn, ...facts].join(' · ')}
       >
         <span className="right-rail-task-mark">
-          {task.displayState === 'pending' ? (
-            <span className="right-rail-task-number" role="img" aria-label={stateLabel}>
-              {position}
-            </span>
-          ) : (
-            <TaskStatusMarker status={task.displayState} label={stateLabel} />
-          )}
+          <TaskStatusMarker status={task.displayState} label={stateLabel} />
+        </span>
+        <span className="right-rail-task-index" aria-hidden="true">
+          {task.number}
         </span>
         <span className="right-rail-task-title">{task.title}</span>
       </PlainButton>
@@ -148,7 +145,7 @@ export const RightRailTaskList: React.FC<{ tasks: TaskRailItem[]; locateLabel: s
         ) : null}
         <ol className="right-rail-tasks">
           {visible.map((task) => (
-            <TaskRow key={task.id} task={task} position={tasks.indexOf(task) + 1} locateLabel={locateLabel} />
+            <TaskRow key={task.id} task={task} locateLabel={locateLabel} />
           ))}
         </ol>
       </>

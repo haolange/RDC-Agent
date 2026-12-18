@@ -24,6 +24,7 @@ const task = (index: number, status: TaskRailItem['status'], extra: Partial<Task
   status,
   displayState: status,
   order: index,
+  number: index,
   createdAt: '2026-11-20T00:00:00Z',
   updatedAt: '2026-11-20T00:00:00Z',
   ...extra,
@@ -60,12 +61,14 @@ it('names delegated and background executions on hover and folds finished work i
     const hover = (index: number) =>
       [...host.querySelectorAll('.right-rail-task-row > button')][index].getAttribute('data-tooltip');
     expect(hover(0)).toBe(
-      'Task 3 · chat.workProcessTaskStatus.in_progress · control.rightRail.tasks.background · Debugger · qa-stub:4b',
+      'chat.taskNumbered:{"number":3} Task 3 · chat.workProcessTaskStatus.in_progress · control.rightRail.tasks.background · Debugger · qa-stub:4b',
     );
-    expect(hover(1)).toBe('Task 4 · chat.workProcessTaskStatus.in_progress');
+    expect(hover(1)).toBe('chat.taskNumbered:{"number":4} Task 4 · chat.workProcessTaskStatus.in_progress');
     // The row shows the mark and the title; who ran it and on which model stay in the hover text.
     const firstRow = host.querySelector('.right-rail-task-row')?.textContent ?? '';
-    expect(firstRow).toBe('Task 3');
+    // Every row carries the Task's number beside its title, the number the agent and the transcript use.
+    expect(firstRow).toBe('3Task 3');
+    expect(host.querySelector('.right-rail-task-row .right-rail-task-index')?.textContent).toBe('3');
     expect(host.querySelector('.right-rail-task-row .task-status-marker')?.getAttribute('aria-label')).toBe(
       'chat.workProcessTaskStatus.in_progress',
     );

@@ -4,6 +4,8 @@ import { REASONING_SELECTIONS } from './modelCapability';
 /** Read-only dependency explanation, never a lifecycle state or execution grant. */
 export interface TaskDependencyWait {
   taskId: string;
+  /** The prerequisite's session number, when it still exists. */
+  number?: number;
   title?: string;
   reason: 'unfinished' | 'unverified' | 'missing';
 }

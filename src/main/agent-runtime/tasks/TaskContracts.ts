@@ -51,6 +51,11 @@ export interface TaskBudgetState {
 
 export interface TaskRecord {
   id: string;
+  /**
+   * The Task's number in its session, the name people and the model share ("任务 3"): given at creation, counting up
+   * from 1, never reused. Records written before numbers existed have none; their number is their creation position.
+   */
+  number?: number;
   subject: string;
   description: string;
   status: TaskStatus;
@@ -184,6 +189,7 @@ const TaskCompletionResultSchema: ZodType<TaskCompletionResult> = z.object({
 /** Stored Task records as this store writes them; cross-record invariants are checked by the store. */
 export const TaskRecordSchema: ZodType<TaskRecord> = z.object({
   id: z.string(),
+  number: z.number().int().positive().optional(),
   subject: z.string(),
   description: z.string(),
   status: z.enum(['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled']),

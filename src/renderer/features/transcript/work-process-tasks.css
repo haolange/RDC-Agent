@@ -28,6 +28,16 @@
   margin-top: calc((var(--type-body-size) * var(--leading-normal) - var(--space-4)) / 2);
 }
 
+/* The Task's session number, the same "任务 3" the rail and the agent use. */
+.work-process-task-snapshot-number {
+  flex: 0 0 auto;
+  min-width: calc(var(--space-3) + var(--space-0-5));
+  color: var(--token-text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-normal);
+  text-align: right;
+}
+
 .work-process-task-snapshot-copy {
   min-width: 0;
   flex: 1;

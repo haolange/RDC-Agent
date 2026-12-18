@@ -9,6 +9,8 @@ export type ProjectedTaskStatus = TaskStatus;
 
 export interface ProjectedTaskItem {
   order: number;
+  /** The Task's session number ("任务 3"), the same in the rail, the transcript and the model's tools. */
+  number: number;
   taskId: string;
   title: string;
   status: ProjectedTaskStatus;
@@ -58,11 +60,25 @@ export function orderTasks(records: readonly TaskRecord[]): TaskRecord[] {
   return records.slice().sort((left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id));
 }
 
+/**
+ * Every Task's session number. A stored number is the Task's own; a record written before numbers existed takes its
+ * creation position, which is what numbering it at creation would have given.
+ */
+export function taskNumbers(records: readonly TaskRecord[]): Map<string, number> {
+  return new Map(orderTasks(records).map((task, index) => [task.id, task.number ?? index + 1] as const));
+}
+
+/** The number the next created Task takes: one past the highest in use, so a number is never handed out twice. */
+export function nextTaskNumber(records: readonly TaskRecord[]): number {
+  return Math.max(0, ...taskNumbers(records).values()) + 1;
+}
+
 export function projectTaskItems(
   records: readonly TaskRecord[],
   executions: readonly TaskExecutionRecord[] = [],
 ): ProjectedTaskItem[] {
   const ordered = orderTasks(records);
+  const numbers = taskNumbers(ordered);
   const byId = new Map(ordered.map((task) => [task.id, task] as const));
   const byExecution = new Map(executions.map((execution) => [execution.id, execution] as const));
   return ordered.map((task, order) => {
@@ -75,12 +91,14 @@ export function projectTaskItems(
               dependency,
               dependency?.currentExecutionId ? byExecution.get(dependency.currentExecutionId) : undefined,
             );
-            return wait ? [wait] : [];
+            const number = numbers.get(id);
+            return wait ? [number === undefined ? wait : { ...wait, number }] : [];
           })
         : [];
     const current = task.currentExecutionId ? byExecution.get(task.currentExecutionId) : undefined;
     return {
       order,
+      number: numbers.get(task.id) ?? order + 1,
       taskId: task.id,
       title: task.subject,
       status: task.status,

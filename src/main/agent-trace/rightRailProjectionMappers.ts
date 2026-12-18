@@ -38,6 +38,7 @@ export function mapRightRailTasks(
       displayState: item.displayState,
       ...(item.execution ? { execution: item.execution } : {}),
       order: item.order,
+      number: item.number,
       createdAt: toIso(task?.createdAt),
       updatedAt: toIso(task?.updatedAt),
       completedAt: item.status === 'completed' ? toIso(task?.updatedAt) : undefined,
