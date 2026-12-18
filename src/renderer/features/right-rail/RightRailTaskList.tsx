@@ -27,21 +27,6 @@ const focusWorkProcessTask = (taskId: string): void => {
   latest?.reveal();
 };
 
-/**
- * The empty card's stand-in for a plan, as in Claude's Progress card: numbered nodes joined by short links, drawn in
- * the same mark the list uses once there are Tasks.
- */
-export const TaskStepsPlaceholder: React.FC<{ count: number }> = ({ count }) => (
-  <div className="right-rail-task-steps" aria-hidden="true">
-    {Array.from({ length: count }, (_, index) => (
-      <React.Fragment key={index}>
-        {index > 0 ? <span className="right-rail-task-step-link" /> : null}
-        <TaskStatusMarker status="pending" label="" number={index + 1} />
-      </React.Fragment>
-    ))}
-  </div>
-);
-
 /** Who ran the current execution and how, when that differs from the turn's own direct work: the row's hover text. */
 function useExecutionFacts(task: TaskRailItem): string[] {
   const { t } = useI18n();

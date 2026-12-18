@@ -1,4 +1,29 @@
-/* No turn to steer: one quiet sentence inside the card, like the other sections' empty states. */
+/* No turn to steer: like the other cards' empty states, the outline of what opens here (the input and its send
+ * button, at their real size), then one quiet sentence. */
+.turn-steering-idle-state {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.turn-steering-ghost {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.turn-steering-ghost-field {
+  height: calc(var(--space-12) + var(--space-3));
+  border-radius: var(--radius-md);
+  background: var(--control-fill);
+}
+
+.turn-steering-ghost-send {
+  justify-self: end;
+  width: var(--space-16);
+  height: var(--control-height-sm);
+  border-radius: var(--radius-md);
+  background: var(--control-fill);
+}
+
 .turn-steering-idle {
   margin: 0;
   color: var(--token-text-secondary);

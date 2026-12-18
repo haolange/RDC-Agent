@@ -2,21 +2,6 @@
  * a thin line that joins the plan top to bottom, its title beside it. The node carries the state (outline ahead, solid under way, tinted when done, held up or
  * failed, dashed when cancelled), so the number is the first thing read and the same "任务 3" the agent says. */
 
-/* ── Empty card: numbered nodes joined by short links where the plan will appear ── */
-.right-rail-task-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  row-gap: var(--space-2);
-}
-
-.right-rail-task-step-link {
-  flex: 0 0 auto;
-  width: var(--space-3);
-  height: 1px;
-  background: var(--token-border-default);
-}
-
 /* ── The numbered list ── */
 .right-rail-task-fold {
   display: inline-flex;
