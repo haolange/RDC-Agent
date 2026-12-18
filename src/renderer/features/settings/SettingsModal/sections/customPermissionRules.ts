@@ -13,7 +13,7 @@ export const PERMISSION_RULE_GROUPS = {
 
 export type PermissionRuleGroup = keyof typeof PERMISSION_RULE_GROUPS;
 
-export const PERMISSION_RULE_KINDS: readonly PermissionRuleKind[] = [
+const PERMISSION_RULE_KINDS: readonly PermissionRuleKind[] = [
   ...PERMISSION_RULE_GROUPS.files,
   ...PERMISSION_RULE_GROUPS.commands,
 ];

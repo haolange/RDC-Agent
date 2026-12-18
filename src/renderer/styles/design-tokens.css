@@ -545,6 +545,10 @@
   --transcript-card-surface: var(--container-fill);
   --transcript-card-shadow: var(--shadow-panel-hover);
   --transcript-card-icon-size: 14px;
+  /* The leading mark of a list row in the rail (Claude's file rows): an icon tile or a numbered Task node, and the
+   * line that joins step marks into a track. */
+  --list-mark-size: calc(var(--space-6) + var(--space-1));
+  --track-line-width: calc(var(--space-0-5) * 0.75);
 
   /* Elevation: cards rest at 1, floating panels at 2, sheets and dialogs at 3. */
   --token-elevation-1: var(--shadow-sm);

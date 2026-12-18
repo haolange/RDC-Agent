@@ -2,7 +2,6 @@
  * (numbered node or icon tile) and a bar where the name will be, all in the faint control fill. Nothing moves, so it
  * never reads as loading. */
 .right-rail-ghost {
-  --rail-ghost-mark: calc(var(--space-6) + var(--space-1));
   display: flex;
   flex-direction: column;
   align-self: stretch;
@@ -11,9 +10,8 @@
 }
 
 .right-rail-ghost-row {
-  position: relative;
   display: grid;
-  grid-template-columns: var(--rail-ghost-mark) minmax(0, 1fr);
+  grid-template-columns: var(--list-mark-size) minmax(0, 1fr);
   align-items: center;
   column-gap: var(--space-3);
   padding-block: var(--space-2);
@@ -33,26 +31,17 @@
   width: 64%;
 }
 
-/* The plan: the rail's numbered nodes, faint, joined by the same line as the list. */
+/* The plan: the rail's numbered nodes, faint, on the list's track (RightRailTasks.css). */
 .right-rail-ghost.is-tasks .task-status-marker {
   opacity: 0.6;
-}
-.right-rail-ghost.is-tasks .right-rail-ghost-row:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: calc(var(--space-2) + var(--rail-ghost-mark));
-  bottom: calc(var(--space-2) * -1);
-  left: calc((var(--rail-ghost-mark) - var(--space-0-5) * 0.75) / 2);
-  width: calc(var(--space-0-5) * 0.75);
-  background: var(--token-border-default);
 }
 
 .right-rail-ghost-tile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--rail-ghost-mark);
-  height: var(--rail-ghost-mark);
+  width: var(--list-mark-size);
+  height: var(--list-mark-size);
   border-radius: var(--radius-md);
   background: var(--control-fill);
   color: var(--token-text-disabled);

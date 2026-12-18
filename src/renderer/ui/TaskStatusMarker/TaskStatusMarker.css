@@ -82,10 +82,10 @@
  * halo, the one node that stands out. Done, held up or failed: a tint of the state colour with the number in it.
  * Cancelled: a dashed outline. ── */
 .task-status-marker.is-numbered {
-  --task-node-size: calc(var(--space-6) + var(--space-1));
+  --task-node-size: var(--list-mark-size);
   width: var(--task-node-size);
   height: var(--task-node-size);
-  border: calc(var(--space-0-5) * 0.75) solid transparent;
+  border: var(--track-line-width) solid transparent;
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--task-status-color) 16%, transparent);
   color: var(--task-status-color);
@@ -93,11 +93,6 @@
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
-}
-
-.task-status-marker.is-numbered.is-size-sm {
-  --task-node-size: var(--space-6);
-  font-size: var(--type-meta-size);
 }
 
 .task-status-marker.is-numbered.is-pending {

@@ -24,6 +24,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin: 0;
+  /* The header's side padding and the rows' rhythm: half a gap above the first row, so the header sits one row-step
+   * above it, and a little more below the last for the card's foot. */
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  list-style: none;
 }
 .work-process-task-snapshot-list[data-number-digits='2'] {
   --task-number-width: 2ch;

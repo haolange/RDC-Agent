@@ -124,7 +124,6 @@
   gap: var(--space-2);
 }
 
-.work-process-summary-line > .work-process-step-summary,
 .work-process-summary-line > .work-process-diagnostic-message {
   flex: 1 1 auto;
   min-width: 0;

@@ -28,25 +28,30 @@
 }
 
 .right-rail-section .right-rail-tasks {
-  --rail-task-node: calc(var(--space-6) + var(--space-1));
-  --rail-task-line: calc(var(--space-0-5) * 0.75);
   gap: 0;
   margin-inline: calc(var(--space-2) * -1);
 }
 
-.right-rail-task-row {
+/* The track: a line from one step's mark down to the next. The list and the empty card's outline share it; each row
+ * says how far its mark sits from the row's top (--track-pad) and left edge (--track-inset). */
+.right-rail-task-row,
+.right-rail-ghost.is-tasks .right-rail-ghost-row {
+  --track-pad: var(--space-2);
+  --track-inset: 0rem;
   position: relative;
 }
+.right-rail-task-row {
+  --track-inset: var(--space-2);
+}
 
-/* The line to the next step, joining one node to the next. */
-.right-rail-task-row:not(:last-child)::after {
+:is(.right-rail-task-row, .right-rail-ghost.is-tasks .right-rail-ghost-row):not(:last-child)::after {
   content: '';
   position: absolute;
   z-index: 1;
-  top: calc(var(--space-2) + var(--rail-task-node));
-  bottom: calc(var(--space-2) * -1);
-  left: calc(var(--space-2) + (var(--rail-task-node) - var(--rail-task-line)) / 2);
-  width: var(--rail-task-line);
+  top: calc(var(--track-pad) + var(--list-mark-size));
+  bottom: calc(var(--track-pad) * -1);
+  left: calc(var(--track-inset) + (var(--list-mark-size) - var(--track-line-width)) / 2);
+  width: var(--track-line-width);
   border-radius: var(--radius-full);
   background: var(--token-border-default);
   pointer-events: none;
@@ -54,7 +59,7 @@
 
 .right-rail-task-row > button {
   display: grid;
-  grid-template-columns: var(--rail-task-node) minmax(0, 1fr);
+  grid-template-columns: var(--list-mark-size) minmax(0, 1fr);
   align-items: start;
   column-gap: var(--space-3);
   width: 100%;
@@ -90,7 +95,7 @@
   line-height: var(--type-reading-line);
   overflow-wrap: anywhere;
   /* The first line sits level with the node. */
-  padding-top: calc((var(--rail-task-node) - var(--type-reading-line)) / 2);
+  padding-top: calc((var(--list-mark-size) - var(--type-reading-line)) / 2);
 }
 
 /* The step under way is the highlighted one. */

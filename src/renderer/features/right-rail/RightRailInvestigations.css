@@ -2,7 +2,7 @@
  * under it, no hairlines between rows. */
 .right-rail-compact-row.button {
   display: grid;
-  grid-template-columns: calc(var(--space-6) + var(--space-1)) minmax(0, 1fr) auto;
+  grid-template-columns: var(--list-mark-size) minmax(0, 1fr) auto;
   align-items: center;
   width: calc(100% + var(--space-4));
   min-width: 0;
@@ -25,8 +25,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(var(--space-6) + var(--space-1));
-  height: calc(var(--space-6) + var(--space-1));
+  width: var(--list-mark-size);
+  height: var(--list-mark-size);
   border-radius: var(--radius-md);
   background: var(--control-fill);
   color: var(--token-text-secondary);

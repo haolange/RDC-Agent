@@ -282,7 +282,7 @@ export default function Preview() {
       name: 'ActiveSignalText / TaskStatusMarker',
       group: '运行状态',
       usage: '生产组件展示样本，不代表真实 Agent 执行。状态由调用方投影，不由动画推断。',
-      api: 'active / tone / status / label / size',
+      api: 'active / tone / status / label / size / number',
       keyboard: '状态不抢夺焦点',
       source: 'ui/ActiveSignalText.tsx',
       sample: (
@@ -299,6 +299,17 @@ export default function Preview() {
             ] as const
           ).map(([status, label]) => (
             <TaskStatusMarker key={status} status={status} label={label} />
+          ))}
+          {(
+            [
+              ['pending', '待开始'],
+              ['in_progress', '进行中'],
+              ['completed', '已完成'],
+              ['blocked', '受阻'],
+              ['cancelled', '已取消'],
+            ] as const
+          ).map(([status, label], index) => (
+            <TaskStatusMarker key={`numbered-${status}`} status={status} label={label} number={index + 1} />
           ))}
         </div>
       ),

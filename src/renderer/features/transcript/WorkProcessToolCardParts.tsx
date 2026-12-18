@@ -25,13 +25,13 @@ const resolveResultText = (row: ToolRowModel): string => {
  * The lines a row lists when opened: its preview, then any sample its presenter chose that the preview lacks. A line
  * that only repeats the summary already on the step's line is shown once, on the line.
  */
-export const detailLinesOf = (row: ToolRowModel): string[] => {
+const detailLinesOf = (row: ToolRowModel): string[] => {
   const summary = row.bodyText?.trim();
   const lines = [...row.previewLines, ...(row.bodyLines ?? [])].filter((line) => line !== summary);
   return [...new Set(lines)];
 };
 
-export interface InlineSummary {
+interface InlineSummary {
   text: string;
   /** A command or code reads in the monospace face. */
   code: boolean;

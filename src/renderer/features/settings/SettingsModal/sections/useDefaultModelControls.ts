@@ -9,7 +9,7 @@ export const REVIEW_MODEL_TARGET = ':auto-review';
 export const CLOSING_REVIEW_MODEL_TARGET = ':closing-review';
 
 /** One field of a route that is not an Agent's; clearing the field sends null. */
-export const nullableField = (change: AgentModelFieldChange) =>
+const nullableField = (change: AgentModelFieldChange) =>
   change.field === 'model'
     ? { field: 'model' as const, value: change.value ?? null }
     : { field: 'reasoningLevel' as const, value: change.value ?? null };

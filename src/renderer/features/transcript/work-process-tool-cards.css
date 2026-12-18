@@ -254,11 +254,6 @@
   gap: var(--space-2);
 }
 
-.work-process-tool-card-body.family-web .work-process-tool-card-body-text {
-  flex: 0 1 auto;
-  width: 100%;
-}
-
 .work-process-tool-card-body.family-web .work-process-web-pills {
   width: 100%;
 }
@@ -270,9 +265,7 @@
   gap: var(--space-1);
 }
 
-.work-process-tool-card-path,
-.work-process-tool-card-command,
-.work-process-tool-card-body-text {
+.work-process-tool-card-path {
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
@@ -283,274 +276,10 @@
   font-size: var(--type-meta-size);
 }
 
-.work-process-tool-card-body-text {
-  font-family: var(--font-sans);
-  font-size: var(--type-body-size);
-  color: var(--token-text-secondary);
-}
-
-.work-process-tool-card-body-text.is-summary {
-  color: var(--token-text-secondary);
-}
-
-.work-process-tool-card-body-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  min-width: 0;
-}
-
-.work-process-tool-card-body-list-item {
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--token-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-}
-
 .work-process-tool-card-copy {
   flex-shrink: 0;
   min-width: var(--space-6);
   padding-inline: var(--space-2);
-}
-
-.work-process-tool-card-expand {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0 var(--space-3) var(--space-3);
-}
-
-/* The opened step: one hairline container hanging from the title, like a Settings group. */
-.work-process-tool-card > .work-process-tool-card-expand,
-.work-process-tool-card > .work-process-image-details {
-  margin: var(--space-1) 0 var(--space-2) var(--work-row-indent);
-  padding: var(--space-3) var(--space-4);
-  border: var(--transcript-card-border);
-  border-radius: var(--transcript-card-radius);
-  background: var(--transcript-card-surface);
-}
-
-.work-process-tool-card-detail {
-  min-width: 0;
-  padding-top: var(--space-2);
-}
-.work-process-tool-card-expand > .work-process-tool-card-detail:first-child {
-  padding-top: 0;
-}
-/* Copying the step's diagnostics is a corner action of the container, not a line of its own. */
-.work-process-tool-card > .work-process-tool-card-expand:has(> .ui-copy-button:last-child) {
-  position: relative;
-  min-height: calc(var(--control-height-sm) + var(--space-4));
-  padding-right: var(--space-10);
-}
-.work-process-tool-card > .work-process-tool-card-expand > .ui-copy-button:last-child {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  margin: 0;
-}
-
-.work-process-tool-card-preview,
-.work-process-shell-command,
-.work-process-shell-stdout {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--token-bg-app);
-  color: var(--token-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: calc(var(--type-meta-size) * 1.55 * 12);
-  overflow-y: auto;
-}
-
-.work-process-shell-command {
-  margin-bottom: var(--space-1);
-  color: var(--token-text-secondary);
-  background: color-mix(in srgb, var(--token-surface-raised-solid) 70%, transparent);
-  max-height: none;
-}
-
-/* What a lookup found reads like a Settings list: one item per row, hairlines between, a match as where it is
- * (code face, quiet) above what it says (body text). */
-.work-process-tool-card-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.work-process-tool-card-list-item + .work-process-tool-card-list-item {
-  border-top: 1px solid var(--token-border-subtle);
-}
-.work-process-tool-card-list > .work-process-tool-card-list-item {
-  padding-block: var(--space-2);
-}
-.work-process-tool-card-list > .work-process-tool-card-list-item:first-child {
-  padding-top: 0;
-}
-.work-process-tool-card-list > .work-process-tool-card-list-item:last-child {
-  padding-bottom: 0;
-}
-.work-process-match {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-.work-process-match-location {
-  color: var(--token-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  overflow-wrap: anywhere;
-}
-.work-process-match-text {
-  color: var(--token-text-primary);
-  font-family: var(--font-sans);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-  overflow-wrap: anywhere;
-}
-
-.work-process-tool-card-list-item {
-  margin: 0;
-  padding: 0;
-  color: var(--token-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-  overflow-wrap: anywhere;
-}
-
-.work-process-tool-card-caption {
-  margin: 0 0 var(--space-2);
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--leading-normal);
-}
-
-.markdown-mermaid-fallback {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.work-process-tool-card-expand > .ui-copy-button {
-  align-self: flex-end;
-  margin-top: var(--space-2);
-}
-
-.work-process-tool-detail-heading {
-  display: block;
-  margin-bottom: var(--space-1);
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  font-weight: var(--font-semibold);
-}
-
-.work-process-tool-diagnostic {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  width: fit-content;
-  max-width: 100%;
-  margin: 0;
-  padding: var(--space-1) var(--space-3) var(--space-2);
-  border: 0;
-  background: transparent;
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-  text-align: left;
-  cursor: pointer;
-}
-
-.work-process-tool-diagnostic:hover,
-.work-process-tool-diagnostic.is-open {
-  color: var(--token-text-secondary);
-}
-
-.work-process-tool-diagnostic:focus-visible {
-  outline: 2px solid var(--token-border-focus);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.work-process-tool-diagnostic-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.work-process-tool-diagnostic-action {
-  flex-shrink: 0;
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* The host's recovery of an isolated replay: one sentence, quiet when rebuilt, a warning when it needs someone. */
-.work-process-tool-recovery {
-  margin: 0;
-  padding: var(--space-1) var(--space-3) var(--space-2);
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  overflow-wrap: anywhere;
-}
-.work-process-tool-recovery.is-warning {
-  color: var(--token-status-warning);
-}
-.work-process-tool-hook-attention {
-  padding: var(--space-1) var(--space-3) var(--space-2);
-  color: var(--token-status-warning);
-  font-size: var(--type-meta-size);
-  overflow-wrap: anywhere;
-}
-.work-process-tool-hook-attention.severity-error {
-  color: var(--token-status-error);
-}
-.work-process-tool-hook-details {
-  min-width: 0;
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.work-process-task-snapshot-list,
-.work-process-tool-hook-details ul {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  list-style: none;
-}
-/* The list keeps the header's side padding and the rows' own rhythm: half a gap above the first row, so the header
- * sits one row-step above it, and a little more below the last for the card's foot. */
-.work-process-task-snapshot-list {
-  padding-block: var(--space-1) var(--space-2);
-}
-.work-process-tool-hook-details li {
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  overflow-wrap: anywhere;
-}
-.work-process-tool-hook-details li + li {
-  margin-top: var(--space-1);
-}
-.work-process-tool-hook-details li.severity-warning {
-  color: var(--token-status-warning);
-}
-.work-process-tool-hook-details li.severity-error {
-  color: var(--token-status-error);
 }
 
 @media (max-width: 720px) {
@@ -562,8 +291,6 @@
 
 /* Truncated card text whose full value is a tooltip takes keyboard focus, so it shows the same focus ring. */
 .work-process-tool-card-path:focus-visible,
-.work-process-tool-card-body-text:focus-visible,
-.work-process-tool-card-body-list-item:focus-visible,
 .work-process-path-chip:focus-visible,
 .work-process-subagent-identifiers dd > span:focus-visible,
 a.work-process-web-item-title:focus-visible {

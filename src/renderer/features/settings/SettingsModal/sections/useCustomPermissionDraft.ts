@@ -11,7 +11,7 @@ import {
   type PermissionRuleRow,
 } from './customPermissionRules';
 
-export type CustomPermissionSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+type CustomPermissionSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 export interface CustomPermissionDraft {
   saved: CustomPermissionRules;
