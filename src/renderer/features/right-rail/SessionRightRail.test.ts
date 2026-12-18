@@ -144,15 +144,18 @@ describe('session rail projection composition', () => {
       act(() => root.render(createElement(SessionRightRail)));
       const progress = host.querySelector('[data-testid="right-rail-tasks"]')!;
       expect(progress.classList.contains('is-populated')).toBe(true);
-      // The card's head carries the count once; the step row is the progress bar.
+      // The card's head carries the count once; below it each step is a numbered node in order.
       expect(progress.querySelector('.right-rail-section-meta')?.textContent).toBe('control.rightRail.tasks.count:1/3');
-      expect(progress.querySelectorAll('.right-rail-task-step')).toHaveLength(3);
+      expect([...progress.querySelectorAll('.task-status-marker-number')].map((node) => node.textContent)).toEqual([
+        '1',
+        '2',
+        '3',
+      ]);
       expect(host.querySelectorAll('.right-rail-section.is-populated')).toHaveLength(1);
       expect(progress.textContent).toContain('Complete title retained');
       const title = progress.querySelector<HTMLElement>('.right-rail-task-title')!;
       expect(title.textContent).toBe('Complete title retained');
       expect(title.closest('button')?.dataset.tooltip).toContain('Complete title retained');
-      expect(progress.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
       state.tracePresentation = emptyProjection();
       act(() => root.render(createElement(SessionRightRail)));
       expect(progress.classList.contains('is-populated')).toBe(false);

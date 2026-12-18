@@ -19,31 +19,19 @@
 .work-process-task-snapshot-item {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  min-height: var(--space-6);
+  gap: var(--space-3);
   padding-block: var(--space-1);
 }
 
-.work-process-task-snapshot-item .task-status-marker {
-  margin-top: calc((var(--type-body-size) * var(--leading-normal) - var(--space-4)) / 2);
-}
-
-/* The Task's session number, the same "任务 3" the rail and the agent use. */
-.work-process-task-snapshot-number {
-  flex: 0 0 auto;
-  min-width: calc(var(--space-3) + var(--space-0-5));
-  color: var(--token-text-secondary);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--leading-normal);
-  text-align: right;
-}
-
+/* The numbered node (the same "任务 3" the rail and the agent use) leads the row; the title's first line sits level
+ * with it. */
 .work-process-task-snapshot-copy {
   min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 0;
+  padding-top: calc((var(--space-6) - var(--type-body-size) * var(--leading-normal)) / 2);
 }
 
 .work-process-task-snapshot-title {
@@ -53,7 +41,7 @@
   line-height: var(--leading-normal);
 }
 
-/* Done stays readable (the green mark carries the state); only a cancelled title recedes. */
+/* Done stays readable (the tinted node carries the state); only a cancelled title is struck through. */
 .work-process-task-snapshot-item.task-completed .work-process-task-snapshot-title {
   color: var(--token-text-secondary);
 }
@@ -65,6 +53,7 @@
 
 .work-process-task-snapshot-item.task-in_progress .work-process-task-snapshot-title {
   color: var(--token-text-primary);
+  font-weight: var(--font-medium);
 }
 
 .work-process-task-snapshot-item:focus {

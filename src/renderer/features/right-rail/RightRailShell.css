@@ -54,7 +54,7 @@
 
 /* Nothing yet: the drawing, then one sentence, left-aligned inside the card like Claude's "Steps will show as the
  * task unfolds." */
-.right-rail-empty-state.ui-empty-state {
+.right-rail-empty-state.ui-empty-state.is-page {
   align-items: flex-start;
   justify-content: flex-start;
   min-height: 0;
@@ -77,10 +77,6 @@
   line-height: var(--type-reading-line);
   text-align: left;
   text-wrap: pretty;
-}
-
-.right-rail-empty-state.kind-tasks .right-rail-task-steps {
-  padding: 0;
 }
 
 .right-rail-tasks,

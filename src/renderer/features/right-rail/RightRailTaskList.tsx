@@ -4,7 +4,6 @@ import { WORK_PROCESS_LOCATE_TASK_EVENT, type WorkProcessTaskLocationRequest } f
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { useModelDisplayLabel } from '../../hooks/useModelDisplayLabel';
 import { Chevron } from '../../ui/Chevron';
-import { Icon } from '../../ui/Icon';
 import { TaskStatusMarker } from '../../ui/TaskStatusMarker';
 import { PlainButton } from '../../ui/PlainButton';
 import type { TaskRailItem } from '@shared/types/trace';
@@ -28,43 +27,16 @@ const focusWorkProcessTask = (taskId: string): void => {
   latest?.reveal();
 };
 
-type StepState = TaskRailItem['displayState'] | 'placeholder';
-
 /**
- * One circle of the step row: a check when done, a ring with a dot while running (warning or error ring when held
- * up or failed), a plain disc while ahead. Shapes only; the list below names each state.
+ * The empty card's stand-in for a plan, as in Claude's Progress card: numbered nodes joined by short links, drawn in
+ * the same mark the list uses once there are Tasks.
  */
-const StepCircle: React.FC<{ state: StepState }> = ({ state }) => (
-  <span className={`right-rail-task-step is-${state.replace('_', '-')}`}>
-    {state === 'completed' || state === 'partial' ? <Icon name="check" size={14} /> : null}
-  </span>
-);
-
-/**
- * The progress of the plan as Claude shows it: one circle per task, joined by short links, in order. The row is the
- * count for assistive tech (a progressbar); the circles themselves are drawing.
- */
-export const TaskSteps: React.FC<{ states: StepState[]; done?: number; label?: string }> = ({
-  states,
-  done,
-  label,
-}) => (
-  <div
-    className="right-rail-task-steps"
-    {...(label
-      ? {
-          role: 'progressbar',
-          'aria-label': label,
-          'aria-valuemin': 0,
-          'aria-valuemax': states.length,
-          'aria-valuenow': done,
-        }
-      : { 'aria-hidden': true })}
-  >
-    {states.map((state, index) => (
+export const TaskStepsPlaceholder: React.FC<{ count: number }> = ({ count }) => (
+  <div className="right-rail-task-steps" aria-hidden="true">
+    {Array.from({ length: count }, (_, index) => (
       <React.Fragment key={index}>
-        {index > 0 ? <span className="right-rail-task-step-link" aria-hidden="true" /> : null}
-        <StepCircle state={state} />
+        {index > 0 ? <span className="right-rail-task-step-link" /> : null}
+        <TaskStatusMarker status="pending" label="" number={index + 1} />
       </React.Fragment>
     ))}
   </div>
@@ -103,12 +75,7 @@ const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, 
         aria-label={`${name} ${task.title} · ${locateLabel}`}
         data-tooltip={[`${name} ${task.title}`, stateLabel, ...waitingOn, ...facts].join(' · ')}
       >
-        <span className="right-rail-task-mark">
-          <TaskStatusMarker status={task.displayState} label={stateLabel} />
-        </span>
-        <span className="right-rail-task-index" aria-hidden="true">
-          {task.number}
-        </span>
+        <TaskStatusMarker status={task.displayState} label={stateLabel} number={task.number} />
         <span className="right-rail-task-title">{task.title}</span>
       </PlainButton>
     </li>
@@ -124,11 +91,6 @@ export const RightRailTaskList: React.FC<{ tasks: TaskRailItem[]; locateLabel: s
     const visible = foldable && !showCompleted ? tasks.filter((task) => task.status !== 'completed') : tasks;
     return (
       <>
-        <TaskSteps
-          states={tasks.map((task) => task.displayState)}
-          done={done}
-          label={t('control.rightRail.tasks.count', { done, total: tasks.length })}
-        />
         {foldable ? (
           <PlainButton
             className="right-rail-task-fold"

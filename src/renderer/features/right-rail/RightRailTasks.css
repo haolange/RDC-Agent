@@ -1,75 +1,20 @@
-/* The task card follows Claude's Progress card: a row of joined circles for the plan, then the steps as a numbered
- * list. Done steps are checked and struck through, the step under way is highlighted, steps ahead keep their
- * number. Neutral ink throughout; colour only where a step is held up or failed. */
+/* The task card follows Claude's Progress card, with the Task's number as the mark: each step is a numbered node on
+ * a thin line that joins the plan top to bottom, its title beside it. The node carries the state (outline ahead, solid under way, tinted when done, held up or
+ * failed, dashed when cancelled), so the number is the first thing read and the same "任务 3" the agent says. */
 
-/* ── Step row: one circle per task, joined by short links ── */
+/* ── Empty card: numbered nodes joined by short links where the plan will appear ── */
 .right-rail-task-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   row-gap: var(--space-2);
-  padding: var(--space-1) 0 var(--space-4);
-}
-
-.right-rail-task-step {
-  --task-step-size: calc(var(--space-6) + var(--space-0-5));
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: var(--task-step-size);
-  height: var(--task-step-size);
-  border: 1px solid var(--token-border-default);
-  border-radius: var(--radius-full);
-  background: var(--token-bg-panel);
-  color: var(--token-text-secondary);
 }
 
 .right-rail-task-step-link {
   flex: 0 0 auto;
-  width: var(--space-2);
-  height: 1px;
-  background: var(--token-border-default);
-}
-
-/* Ahead (and the empty card's placeholders): a plain filled disc. */
-.right-rail-task-step:is(.is-pending, .is-placeholder) {
-  border-color: transparent;
-  background: var(--control-fill);
-}
-
-/* Under way: the ring and a dot in the active-task colour; held up or failed swap in their own colour. */
-.right-rail-task-step:is(.is-in-progress, .is-blocked, .is-failed) {
-  --task-step-tone: var(--token-task-active);
-  border-color: var(--task-step-tone);
-  border-width: calc(var(--space-0-5) * 0.75);
-}
-.right-rail-task-step.is-blocked {
-  --task-step-tone: var(--token-task-blocked);
-}
-.right-rail-task-step.is-failed {
-  --task-step-tone: var(--token-task-failed);
-}
-.right-rail-task-step:is(.is-in-progress, .is-blocked, .is-failed)::after {
-  content: '';
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--task-step-tone);
-}
-
-/* Cancelled: the filled disc with a stroke through it. */
-.right-rail-task-step.is-cancelled {
-  border-color: transparent;
-  background: var(--control-fill);
-}
-.right-rail-task-step.is-cancelled::after {
-  content: '';
   width: var(--space-3);
   height: 1px;
-  background: var(--token-text-secondary);
-  transform: rotate(-45deg);
+  background: var(--token-border-default);
 }
 
 /* ── The numbered list ── */
@@ -98,18 +43,37 @@
 }
 
 .right-rail-section .right-rail-tasks {
-  gap: var(--space-0-5);
+  --rail-task-node: calc(var(--space-6) + var(--space-1));
+  --rail-task-line: calc(var(--space-0-5) * 0.75);
+  gap: 0;
   margin-inline: calc(var(--space-2) * -1);
+}
+
+.right-rail-task-row {
+  position: relative;
+}
+
+/* The line to the next step, joining one node to the next. */
+.right-rail-task-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--space-2) + var(--rail-task-node));
+  bottom: calc(var(--space-2) * -1);
+  left: calc(var(--space-2) + (var(--rail-task-node) - var(--rail-task-line)) / 2);
+  width: var(--rail-task-line);
+  border-radius: var(--radius-full);
+  background: var(--token-border-default);
+  pointer-events: none;
 }
 
 .right-rail-task-row > button {
   display: grid;
-  grid-template-columns: var(--space-5) auto minmax(0, 1fr);
+  grid-template-columns: var(--rail-task-node) minmax(0, 1fr);
   align-items: start;
-  column-gap: var(--space-2);
+  column-gap: var(--space-3);
   width: 100%;
   min-width: 0;
-  min-height: calc(var(--control-height-lg) + var(--space-1));
   padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
@@ -129,28 +93,6 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* The state mark sits on the title's first line. */
-.right-rail-task-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-5);
-  height: var(--type-reading-line);
-}
-.right-rail-task-mark .task-status-marker {
-  width: calc(var(--space-4) + var(--space-0-5));
-  height: calc(var(--space-4) + var(--space-0-5));
-}
-/* The Task's session number, after its mark: the same "任务 3" the transcript and the agent use. */
-.right-rail-task-index {
-  min-width: calc(var(--space-3) + var(--space-0-5));
-  color: var(--token-text-secondary);
-  font-size: var(--type-reading-size);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--type-reading-line);
-  text-align: right;
-}
-
 /* Two lines of title: enough to tell steps apart without truncating them to a fragment. */
 .right-rail-task-title {
   display: -webkit-box;
@@ -159,8 +101,11 @@
   -webkit-line-clamp: 2;
   color: var(--token-text-primary);
   font-size: var(--type-reading-size);
+  font-weight: var(--font-medium);
   line-height: var(--type-reading-line);
   overflow-wrap: anywhere;
+  /* The first line sits level with the node. */
+  padding-top: calc((var(--rail-task-node) - var(--type-reading-line)) / 2);
 }
 
 /* The step under way is the highlighted one. */
@@ -174,9 +119,10 @@
   font-weight: var(--font-semibold);
 }
 
-/* Done and cancelled steps recede and are struck through; the mark tells them apart. */
+/* Done and cancelled steps recede and are struck through; the node tells them apart. */
 .right-rail-task-row:is(.status-completed, .status-cancelled) .right-rail-task-title {
   color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--token-text-secondary) 60%, transparent);
 }

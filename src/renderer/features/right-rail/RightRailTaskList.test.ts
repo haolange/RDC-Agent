@@ -64,11 +64,12 @@ it('names delegated and background executions on hover and folds finished work i
       'chat.taskNumbered:{"number":3} Task 3 · chat.workProcessTaskStatus.in_progress · control.rightRail.tasks.background · Debugger · qa-stub:4b',
     );
     expect(hover(1)).toBe('chat.taskNumbered:{"number":4} Task 4 · chat.workProcessTaskStatus.in_progress');
-    // The row shows the mark and the title; who ran it and on which model stay in the hover text.
+    // The row shows the numbered node and the title; who ran it and on which model stay in the hover text.
     const firstRow = host.querySelector('.right-rail-task-row')?.textContent ?? '';
-    // Every row carries the Task's number beside its title, the number the agent and the transcript use.
+    // The node is the Task's number, the number the agent and the transcript use; its state is the node's own.
     expect(firstRow).toBe('3Task 3');
-    expect(host.querySelector('.right-rail-task-row .right-rail-task-index')?.textContent).toBe('3');
+    expect(host.querySelector('.right-rail-task-row .task-status-marker-number')?.textContent).toBe('3');
+    expect(host.querySelector('.right-rail-task-row .task-status-marker')?.className).toContain('is-in-progress');
     expect(host.querySelector('.right-rail-task-row .task-status-marker')?.getAttribute('aria-label')).toBe(
       'chat.workProcessTaskStatus.in_progress',
     );
@@ -77,7 +78,6 @@ it('names delegated and background executions on hover and folds finished work i
     );
     await act(async () => host.querySelector<HTMLButtonElement>('.right-rail-task-fold')!.click());
     expect(titles()).toHaveLength(7);
-    expect(host.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('3');
   } finally {
     await act(async () => root.unmount());
     host.remove();
