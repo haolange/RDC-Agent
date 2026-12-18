@@ -122,11 +122,3 @@
   min-width: 1ch;
   text-align: center;
 }
-
-/* In the transcript's record (the small node) the step under way is a tint like the other states, without the halo:
- * the live highlight belongs to the rail. */
-.task-status-marker.is-numbered.is-size-sm.is-in-progress {
-  background: color-mix(in srgb, var(--token-task-active) 16%, transparent);
-  box-shadow: none;
-  color: var(--token-task-active);
-}

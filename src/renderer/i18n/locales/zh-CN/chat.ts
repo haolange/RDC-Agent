@@ -256,8 +256,6 @@ export const zhChat = {
   'chat.workProcessTaskSnapshotUpdated': '已更新任务',
   'chat.workProcessTaskSnapshotFinal': '回合结束时的任务状态',
   'chat.workProcessTaskSnapshotList': '任务列表',
-  'chat.workProcessTaskSnapshotUnchanged': '其余 {count} 项未变',
-  'chat.workProcessTaskSnapshotHideUnchanged': '收起未变的任务',
   'chat.workProcessTaskStatus.pending': '待开始',
   'chat.workProcessTaskStatus.in_progress': '进行中',
   'chat.workProcessTaskStatus.blocked': '受阻',

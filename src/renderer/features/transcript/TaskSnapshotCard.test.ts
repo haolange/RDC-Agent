@@ -246,39 +246,3 @@ it('numbers each task and names the task a prerequisite wait is for', () => {
     '5',
   ]);
 });
-
-it('leads an update with the Tasks it changed, each with its new state, and opens the rest in place', async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  const ids = () =>
-    [...host.querySelectorAll('[data-work-process-task-id]')].map((node) =>
-      node.getAttribute('data-work-process-task-id'),
-    );
-  try {
-    const moved = { ...snapshot('moved', 'updated'), changedTaskIds: ['current', 'done'] };
-    await act(async () => root.render(createElement(TaskSnapshotCard, { row: moved })));
-    expect(ids()).toEqual(['current', 'done']);
-    expect([...host.querySelectorAll('.work-process-task-snapshot-state')].map((node) => node.textContent)).toEqual([
-      'chat.workProcessTaskStatus.in_progress',
-      'chat.workProcessTaskStatus.completed',
-    ]);
-    const more = host.querySelector<HTMLButtonElement>('.work-process-task-snapshot-more button')!;
-    expect(more.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => more.click());
-    expect(ids()).toEqual(['pending', 'current', 'done', 'blocked', 'cancelled']);
-    // A created card is the plan itself: every Task, no unchanged fold, whatever it records.
-    await act(async () =>
-      root.render(
-        createElement(TaskSnapshotCard, { row: { ...snapshot('plan', 'created'), changedTaskIds: ['current'] } }),
-      ),
-    );
-    expect(ids()).toHaveLength(5);
-    expect(host.querySelector('.work-process-task-snapshot-more')).toBeNull();
-  } finally {
-    await act(async () => root.unmount());
-    host.remove();
-    vi.unstubAllGlobals();
-  }
-});

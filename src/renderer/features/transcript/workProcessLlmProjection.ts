@@ -93,7 +93,6 @@ export function projectLlmTurn(
           completed: snapshot.taskSnapshot!.completed,
           total: snapshot.taskSnapshot!.total,
           items: snapshot.taskSnapshot!.items,
-          ...(snapshot.taskSnapshot!.changedTaskIds ? { changedTaskIds: snapshot.taskSnapshot!.changedTaskIds } : {}),
           duration: formatDurationMs(ctx.t.language, snapshot.startedAt, snapshot.completedAt),
         } as WorkProcessRow,
       })),

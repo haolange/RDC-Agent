@@ -155,8 +155,6 @@ export type WorkProcessRow =
       completed: number;
       total: number;
       items: import('@shared/types/conversation').ConversationTaskSnapshotItem[];
-      /** The Tasks this card changed; an update card leads with them. */
-      changedTaskIds?: string[];
       duration: string;
     }
   | {
