@@ -297,8 +297,7 @@
   overflow-wrap: anywhere;
 }
 
-.work-process-diagnostic.severity-info .work-process-diagnostic-message,
-.work-process-task-snapshot-reason {
+.work-process-diagnostic.severity-info .work-process-diagnostic-message {
   color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
   line-height: var(--type-meta-line);

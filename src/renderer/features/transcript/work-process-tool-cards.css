@@ -533,8 +533,10 @@
   padding: var(--space-2) var(--space-3);
   list-style: none;
 }
+/* The list keeps the header's side padding and the rows' own rhythm: half a gap above the first row, so the header
+ * sits one row-step above it, and a little more below the last for the card's foot. */
 .work-process-task-snapshot-list {
-  padding-block: var(--space-3);
+  padding-block: var(--space-1) var(--space-2);
 }
 .work-process-tool-hook-details li {
   color: var(--token-text-secondary);

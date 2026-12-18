@@ -64,7 +64,11 @@ export const TaskSnapshotCard: React.FC<{
             }
           />
           {expanded ? (
-            <ul id={listId} className="work-process-task-snapshot-list">
+            <ul
+              id={listId}
+              className="work-process-task-snapshot-list"
+              data-number-digits={String(Math.max(...row.items.map((item) => item.number ?? item.order + 1))).length}
+            >
               {row.items.map((item) => (
                 <li
                   key={item.taskId}

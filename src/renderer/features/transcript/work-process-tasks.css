@@ -16,42 +16,49 @@
   white-space: nowrap;
 }
 
-/* Each Task is one row on a steady rhythm: the state mark, the Task's number (the same "任务 3" the rail and the
- * agent use) and the title at reading size. A reason or a prerequisite hangs under the title on the next line
- * without changing the gap between Tasks, so rows with and without a second line keep the same spacing. */
+/* Each Task is one row on the card header's grid: the state mark in the header icon's column, the Task's number
+ * (the same "任务 3" the rail and the agent use) on the header title's edge, then the title. Rows keep one rhythm; a
+ * reason or prerequisite is the title's second line and does not change the gap between Tasks. */
 .work-process-task-snapshot-list {
+  --task-number-width: 1ch;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
+.work-process-task-snapshot-list[data-number-digits='2'] {
+  --task-number-width: 2ch;
+}
+.work-process-task-snapshot-list[data-number-digits='3'] {
+  --task-number-width: 3ch;
+}
 
 .work-process-task-snapshot-item {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: var(--transcript-card-icon-size) var(--task-number-width) minmax(0, 1fr);
   align-items: start;
   column-gap: var(--space-2);
 }
 
-/* Mark and number sit on the title's first line. */
-.work-process-task-snapshot-mark,
-.work-process-task-snapshot-number {
-  display: inline-flex;
+/* The mark sits centred in the header icon's column, level with the title's first line. */
+.work-process-task-snapshot-mark {
+  display: flex;
   align-items: center;
+  justify-content: center;
   height: var(--type-reading-line);
 }
 
 .work-process-task-snapshot-mark .task-status-marker {
-  width: calc(var(--space-4) + var(--space-0-5));
-  height: calc(var(--space-4) + var(--space-0-5));
+  flex: 0 0 auto;
 }
 
+/* Same size and line box as the title, so the digit shares the title's baseline. */
 .work-process-task-snapshot-number {
-  justify-content: flex-end;
-  min-width: 2ch;
   color: var(--token-text-secondary);
   font-size: var(--type-reading-size);
   font-weight: var(--font-medium);
   font-variant-numeric: tabular-nums;
+  line-height: var(--type-reading-line);
+  text-align: right;
 }
 
 .work-process-task-snapshot-copy {
