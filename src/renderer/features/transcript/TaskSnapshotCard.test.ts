@@ -52,11 +52,8 @@ it('shows event type, completion count and distinct state icons without a fake d
       .querySelector('.work-process-task-snapshot[data-locate] .work-card-trigger .work-row-title')
       ?.getAttribute('data-text'),
   ).toBe('chat.workProcessTaskSnapshotCreated');
-  // One numbered node per Task, its state in the node's own class.
-  const nodes = [...document.querySelectorAll('.task-status-marker.is-numbered')];
-  expect(
-    nodes.map((node) => node.className.match(/is-(pending|in-progress|completed|blocked|cancelled)/)?.[1]),
-  ).toEqual(['pending', 'in-progress', 'completed', 'blocked', 'cancelled']);
+  expect(document.querySelectorAll('.task-status-marker svg')).toHaveLength(5);
+  expect(document.querySelector('.task-pending .task-status-marker circle')).not.toBeNull();
   expect(document.querySelector('.task-pending .task-status-marker')?.getAttribute('aria-label')).toBe(
     'chat.taskWaitingDependencies',
   );
@@ -222,7 +219,7 @@ it('numbers each task and names the task a prerequisite wait is for', () => {
     renderToStaticMarkup(createElement(TaskSnapshotCard, { row: { ...row, items } })),
     'text/html',
   );
-  expect([...document.querySelectorAll('.task-status-marker-number')].map((node) => node.textContent)).toEqual([
+  expect([...document.querySelectorAll('.work-process-task-snapshot-number')].map((node) => node.textContent)).toEqual([
     '3',
     '4',
     '5',
@@ -238,7 +235,7 @@ it('numbers each task and names the task a prerequisite wait is for', () => {
     renderToStaticMarkup(createElement(TaskSnapshotCard, { row: snapshot('legacy', 'updated') })),
     'text/html',
   );
-  expect([...legacy.querySelectorAll('.task-status-marker-number')].map((node) => node.textContent)).toEqual([
+  expect([...legacy.querySelectorAll('.work-process-task-snapshot-number')].map((node) => node.textContent)).toEqual([
     '1',
     '2',
     '3',

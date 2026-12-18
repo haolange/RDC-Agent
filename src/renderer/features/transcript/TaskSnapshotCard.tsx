@@ -73,16 +73,19 @@ export const TaskSnapshotCard: React.FC<{
                   data-work-process-task-status={item.status}
                   tabIndex={-1}
                 >
-                  <TaskStatusMarker
-                    status={item.displayState ?? item.status}
-                    size="sm"
-                    number={item.number ?? item.order + 1}
-                    label={
-                      item.status === 'pending' && item.waitingOn?.length
-                        ? t('chat.taskWaitingDependencies')
-                        : t(`chat.workProcessTaskStatus.${item.displayState ?? item.status}`)
-                    }
-                  />
+                  <span className="work-process-task-snapshot-mark">
+                    <TaskStatusMarker
+                      status={item.displayState ?? item.status}
+                      label={
+                        item.status === 'pending' && item.waitingOn?.length
+                          ? t('chat.taskWaitingDependencies')
+                          : t(`chat.workProcessTaskStatus.${item.displayState ?? item.status}`)
+                      }
+                    />
+                  </span>
+                  <span className="work-process-task-snapshot-number" aria-hidden="true">
+                    {item.number ?? item.order + 1}
+                  </span>
                   <div className="work-process-task-snapshot-copy">
                     <span className="work-process-task-snapshot-title">
                       <WorkRowTitle text={item.title} wrap />

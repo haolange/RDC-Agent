@@ -533,6 +533,9 @@
   padding: var(--space-2) var(--space-3);
   list-style: none;
 }
+.work-process-task-snapshot-list {
+  padding-block: var(--space-3);
+}
 .work-process-tool-hook-details li {
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
