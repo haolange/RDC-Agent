@@ -35,7 +35,7 @@
 RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容。裁决见 [`DESIGN.md`](../../DESIGN.md)「视觉定位」。
 
 - 层次由分层实色表面、柔和 elevation（`--token-elevation-1/2/3`：卡片 / 浮层 / Sheet 与对话框）和 1px 半透明描边共同建立；不靠加粗边框或加深底色堆层次。
-- 圆角宽松：控件与输入 `--radius-md`（8），卡片 `--radius-card`（10），Sheet 与对话框 `--radius-sheet`（18），胶囊 `--radius-full`。
+- 圆角宽松：输入框 `--radius-md`（8），卡片 `--radius-card`（10），Sheet 与对话框 `--radius-sheet`（18）；按钮、选择器触发器、分段控件与胶囊标签用 `--control-radius-pill`（全圆）。
 - 动效只服务可追踪的状态变化与质感：披露展开 `--motion-disclosure`、选中指示器 `--motion-indicator`、浮层进出 `--motion-overlay`（进场与退场成对）、运行指示与保留资产；规则见「动效」。
 - 字体：随应用打包 Inter 与 JetBrains Mono（`@fontsource-variable`，可变字重，许可信息保留在字体文件元数据中），中文落到系统字体；Appearance 选择的字体覆盖默认栈。标题用 `--tracking-heading` 轻微收紧；不使用全大写加宽字距的分组小标题，分组靠分隔线与留白。
 - 不使用无状态含义的装饰性背景；仅有两处例外：Terminal 抽屉的表面渐变（见「Terminal 抽屉」）与空工作台工具卡的轻量 accent 渐变（顶部 ≤8% 混色与 2px 顶线）。Transcript 顶部渐隐遮罩属于滚动边缘处理，不算背景装饰。backdrop blur 只允许模态全屏遮罩（`--modal-backdrop` + `--modal-backdrop-filter`）；Dropdown / popover / chrome 仍为实色。Active Signal、Composer 绕光与 Effort 是核心状态视觉，保留完整动效。
@@ -221,7 +221,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 
 ## 颜色使用规则
 
-- 强调色（`--color-accent-*`）只用于：焦点环、激活状态、主要 CTA（非 Composer）。不得用于正文、装饰或多处背景。全局 accent 来自 Appearance chrome 编译，不接管 Composer。
+- 强调色（`--color-accent-*`）只用于：焦点环、链接、进行中状态、被选中的选项标记与 Composer 的 Send（见「组件与样式归属」的 accent 条）；主要动作与开启的开关是反色，不用强调色。不得用于正文、装饰或多处背景。全局 accent 来自 Appearance chrome 编译，不接管 Composer。
 - 强调文本、图标与描边 CTA 读 `--token-accent-primary`（primitive `--color-accent-ink`）：`compileThemeChrome` 从 accent-400 出发，沿同一色相向远离背景的方向调亮度，直到在 `bg-1…bg-3` 上都达到 4.5:1；实心 accent 面上的文字/图标读 `--token-text-on-accent`（`--color-text-on-accent`），取近黑与近白中对比更高者。Composer Send 同理读 compose 派生的 `--composer-mode-on-accent`。任何主题与自定义 accent 都不再靠人工挑色保证可读。
 - **对比度由编译器保证**：`compileThemeChrome` 对每个读出来的颜色调用 `readableOn`，在 `bg-0…bg-3` 与浮层表面上检查。
   - 文字色阶（主文、次要、tertiary、muted）与状态色（success、warning、error、info）要求 4.5:1，焦点环 `--color-focus-ring`（`--token-border-focus` 的来源，起点是 accent-500）与控件边界 `--color-control-boundary`（`--token-border-control` 的来源，起点是叠在面板上的强边框；未勾选的复选框只靠它辨认）要求 3:1。
@@ -387,7 +387,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 
 ## 轻量选择控件
 
-- **多选**用 `CheckPill`（勾选 + 文字，`role="checkbox"`，`aria-checked`，`is-selected`）或列表里的 `Checkbox`。两者共用空心方框 + 字色勾（`--checkbox-*`）。禁止 accent 实心方砖，禁止为多选画大方框卡片。`Switch` 是唯一胶囊，开态才灌 accent。
+- **多选**用 `CheckPill`（勾选 + 文字，`role="checkbox"`，`aria-checked`，`is-selected`）或列表里的 `Checkbox`。两者共用空心方框 + 字色勾（`--checkbox-*`）。禁止 accent 实心方砖，禁止为多选画大方框卡片。`Switch` 开态是反色轨道（`--switch-on-track`，主文色），不灌 accent。
 - **单选**用 `ui/RadioGroup`（明确单选组，`role="radiogroup"` / `radio`）或 `Tabs` 的 `variant="segmented"`（`role="tablist"`），前者用于导出范围与配置单选，后者用于主题模式、字号、「用户 / 项目」等视角切换；连续数值范围使用 `ui/Slider`（外观缩放、Capture 事件滑杆）替换原生 `<input type="range">` 与 `<input type="radio">`。
   - 页面导航用默认 `underline`：细分隔线上一条主文色指示线（`--token-selection-indicator`）滑动。
   - 默认按内容宽度布局；同组需要统一铺满时显式使用 `fullWidth`。

@@ -41,7 +41,7 @@ Docked 左导航与右检查栏在可见接缝可拖以改变栏宽；进入抽�
 
 对话主栏由 page shell、transcript 和 Composer 共用的对话列宽决定。Composer 外框和用户气泡右缘沿外列排版。最终回复正文占外列全宽，Working 状态点左缘沿同一外列左缘。标题、元信息和箭头依次排列在状态点右侧。过程叙述和同层卡片左右等量内缩，事件轨道位于过程左侧留白。外层滚动条占用 page shell 的栏间距，跟随视窗滚动条占用 Working 的右侧留白。运行记录是主栏底部的抽屉，占用高度。
 
-- 用户 prompt：右对齐 raised bubble（`fit-content`、`--token-surface-raised`）。
+- 用户 prompt：右对齐的平填充气泡（`fit-content`、`--control-fill`，无阴影、无描边、无尖角）。
 - Assistant final answer、Work Process（含 tool 卡片）、loop commentary：full-bleed 透明散文；`.conversation-thread` 共用 `padding-inline: var(--space-3)`。
 
 ## Work Process
