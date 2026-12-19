@@ -1,4 +1,5 @@
-/* The composition tree: tinted category rows, nested items, every row's tokens on one right edge. */
+/* The composition tree: quiet category rows with their hue on the icon, nested items, every row's tokens on one right
+ * edge. */
 
 .context-explorer,
 .context-explorer-children {
@@ -60,17 +61,17 @@ button.context-explorer-row:focus-visible {
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* A category wears its hue as a quiet wash under the row and on its icon; the text stays in the text inks. */
+/* A category is a quiet row like any list row: its hue is on its icon only (the ring and the bar carry the colour),
+ * the text stays in the text inks, and the pointer or the linked segment gives the row the neutral hover fill. */
 .context-explorer-row.is-category {
   min-height: var(--control-height-md);
-  background: color-mix(in srgb, var(--context-tone) 10%, transparent);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .context-explorer-row.is-category:hover,
 .context-explorer-row.is-category:focus-visible,
 .context-explorer-row.is-category.is-active {
-  background: color-mix(in srgb, var(--context-tone) 18%, transparent);
+  background: var(--token-interactive-hover);
 }
 
 .context-explorer-chevron {

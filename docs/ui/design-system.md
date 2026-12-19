@@ -233,7 +233,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 - **双体系**：全局 chrome（`chromeThemes.light|dark` → `compileThemeChrome`）驱动 shell/Settings/transcript；Composer 第二套由当前 agent 的 `.agent.md` `accent` 派生 `--composer-mode-accent` 与 `--composer-effort-*`（边框、send、Effort/Max 滑条、Max 字色、Max mode / Fast 角标开态）。禁止这些 compose 控件再读 `--token-border-focus` 或裸 `--token-effort-*` 作为唯一色源。Light/Dark 只调制 compose 派生色的亮度，不替换色相来源。`--token-effort-*` 仅为 compose 变量缺省回退，禁止挪作其它装饰或背景。
 - Effort 弹层的 Max mode / Fast mode 只在模型支持时出现：unsupported 不占位，fixed 显示为锁定开启，selectable 才允许切换。收起胶囊只在对应模式开启时前置图标。
 - Agent accent 必须可配置（`.agent.md` + Settings → Agents GUI）；`AGENT_SEED_ACCENTS` 仅用于 builtin seed 初值，不是运行时权威。
-- `--token-context-*` 色阶专用于上下文面板的分类：分段条、类别色点、环形图扇区，以及构成树类别行的浅底与图标，不得挪作其它装饰或背景。
+- `--token-context-*` 色阶专用于上下文面板的分类：分段条、类别色点、环形图扇区，以及构成树类别行的图标，不得挪作其它装饰或背景（类别行不铺分类色的底）。
 - `--token-dataviz-*` 只给图表的标记（柱、线、点、图例色块）着色，规则见「数据可视化」；文字永远用文字色，强调色与状态色不进图表序列。
 - 不得引入非 `design-tokens.css` / `compileThemeChrome` 定义的新颜色；需要新颜色时先在 `--token-*` 或 chrome 编译层添加并说明用途。
 - Composer 运行态用 `--composer-mode-accent` 驱动 `composerEnergyOrbit`：`.composer-energy` 是固定的圆角光环，持有 2px exclude 遮罩与分层 drop-shadow；其中的 `.composer-energy-sweep` 是边长等于光环对角线的锥形渐变层，起始角 −130° 减去渐变 28° 的前导，`transform: rotate` 2.85s 匀速转满 360°。锥形渐变的颜色只取决于绕中心的角度，转动居中的渐变层等同推进起始角，四角光带伸缩不变，而转动在合成线程完成，不逐帧重算样式与重绘。光层不截获指针，不旋转遮罩，不使用径向光斑沿四边平移。停止后光层卸载，accent 同时用于边框、send 与 Effort。
