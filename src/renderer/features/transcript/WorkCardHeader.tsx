@@ -61,3 +61,30 @@ export const WorkCardHeader: React.FC<{
     ) : null}
   </PlainButton>
 );
+
+/**
+ * The same header geometry for a card that does not open (an ask, a recorded decision): no button, so nothing reads
+ * as an action that cannot be taken. A preview hangs from the title column as on the opening header.
+ */
+export const WorkCardStaticHeader: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  titleContent?: React.ReactNode;
+  status?: React.ReactNode;
+  duration?: string;
+  preview?: React.ReactNode;
+}> = ({ icon, title, titleContent, status, duration, preview }) => (
+  <div className={`work-card-trigger is-static${preview ? ' has-preview' : ''}`}>
+    <span className="work-process-tool-card-header" data-work-node-heading>
+      <span className="work-process-tool-card-title">
+        {icon}
+        <WorkRowTitle text={title}>{titleContent}</WorkRowTitle>
+      </span>
+      <span className="work-process-tool-card-meta">
+        {status}
+        {duration ? <span className="work-card-duration">{duration}</span> : null}
+      </span>
+    </span>
+    {preview ? <span className="work-card-preview">{preview}</span> : null}
+  </div>
+);

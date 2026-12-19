@@ -3,11 +3,11 @@ import { WebPageList, WebPillStrip } from './WorkProcessWebParts';
 import { WorkProcessImageThumbs } from './WorkProcessImageThumbs';
 import { ToolOutcomeSummary } from './ToolOutcomeSummary';
 import {
-  CopyPathButton,
   FamilyLayerBody,
   FamilyLayerDetail,
   familyInlineSummary,
   isDedicatedFamily,
+  PathRow,
 } from './WorkProcessFamilyLayers';
 import type { ToolRowModel } from './workProcessToolTypes';
 
@@ -135,12 +135,7 @@ export const FamilyDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
     if (lines.length === 0 && !path) return null;
     return (
       <div className="work-process-tool-card-detail family-file" data-testid="work-process-tool-preview">
-        {path ? (
-          <div className="work-process-tool-card-path-row">
-            <code className="work-process-tool-card-path">{path}</code>
-            <CopyPathButton path={path} />
-          </div>
-        ) : null}
+        {path ? <PathRow path={path} /> : null}
         {row.bodyText ? <p className="work-process-tool-card-caption">{row.bodyText}</p> : null}
         {lines.length > 0 ? <pre className="work-process-tool-card-preview">{lines.join('\n')}</pre> : null}
       </div>

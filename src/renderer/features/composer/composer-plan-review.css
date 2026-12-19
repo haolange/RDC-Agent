@@ -28,10 +28,13 @@
   gap: var(--space-2);
 }
 
+/* The decision the panel asks for reads like the question in the ask panel: reading size, primary ink. */
 .composer-plan-review__title {
   margin: 0;
-  font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  color: var(--token-text-primary);
+  font-size: var(--type-reading-size);
+  font-weight: var(--font-medium);
+  line-height: var(--type-reading-line);
 }
 
 .composer-plan-review__scope-note {

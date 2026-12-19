@@ -108,6 +108,17 @@ describe('ConversationToolResourceRefs', () => {
     ]);
   });
 
+  it('ignores an elided session URI quoted in tool documentation', () => {
+    expect(
+      extractConversationToolResourceRefs('tool_search', {
+        ok: true,
+        data: { content: 'artifactId may be a record id or session://investigation/records/...json' },
+        artifacts: [],
+        duration_ms: 1,
+      }),
+    ).toEqual([]);
+  });
+
   it('extracts session:// refs as file kind with the URI as path', () => {
     expect(
       extractConversationToolResourceRefs(

@@ -1,21 +1,27 @@
+/* The plan card family (Working's plan, the plan a reply delivers, a reply sent back before it was published) wears
+ * the transcript card: the same surface and frame as the other cards, a header on their grid (glyph · kind … state),
+ * and the title and excerpt in the title column. Folded, the excerpt fades out; the card opens in place or in the
+ * reader as before. */
 .plan-card {
+  --plan-card-indent: calc(var(--transcript-card-icon-size) + var(--space-2));
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   width: 100%;
-  padding: var(--transcript-card-padding);
+  padding: var(--space-2) var(--space-3) var(--space-3);
   border: var(--transcript-card-border);
   border-radius: var(--transcript-card-radius);
-  background: var(--token-bg-raised);
+  background: var(--transcript-card-surface);
   color: var(--token-text-primary);
   text-align: left;
   min-width: 0;
   cursor: var(--cursor-pointer, pointer);
+  transition: border-color var(--transition-fast);
 }
 
-/* An opened reply card is reading, not a target: no hover outline. */
+/* A folded card is a target: its frame firms up under the pointer. An opened reply card is reading, not a target. */
 .plan-card:not(.is-expanded):hover {
-  border-color: var(--token-border-focus);
+  border-color: var(--token-border-strong);
 }
 .plan-card:focus-visible {
   outline: 2px solid var(--token-border-focus);
@@ -24,17 +30,53 @@
 
 .plan-card__head {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: var(--control-height-sm);
   color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+}
+
+.plan-card__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.plan-card__icon {
+  flex-shrink: 0;
+  width: var(--transcript-card-icon-size);
+  height: var(--transcript-card-icon-size);
+  color: var(--token-text-secondary);
+}
+
+/* The state is a status word: waiting for review in the warning tone, approved in the success tone, the rest quiet. */
+.plan-card__state {
+  flex-shrink: 0;
   font-size: var(--type-meta-size);
+}
+.plan-card__state.is-awaiting {
+  color: var(--token-status-warning);
+}
+.plan-card__state.is-approved {
+  color: var(--token-status-success);
+}
+.plan-card__state.is-rejected {
+  color: var(--token-status-error);
+}
+
+.plan-card__title,
+.plan-card__preview {
+  margin-inline-start: var(--plan-card-indent);
 }
 
 .plan-card__title {
-  margin: 0;
-  font-size: var(--type-body-size);
+  margin-block: 0;
+  font-size: var(--type-reading-size);
   font-weight: var(--font-semibold);
+  line-height: var(--type-reading-line);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -121,6 +163,12 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+}
+.plan-reply-card__body {
+  padding-inline-start: var(--plan-card-indent);
+}
+.plan-reply-card__body > .plan-card__preview {
+  margin-inline-start: 0;
 }
 
 .plan-reply-card__actions {

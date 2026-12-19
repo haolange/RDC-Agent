@@ -1,10 +1,17 @@
 /* Asked / ask_user and the other decisions keep the transcript container; a compact summary is a step line. */
 .work-process-task-snapshot,
 .work-process-subagent,
-.work-process-approval {
+.work-process-approval,
+.work-process-user-input {
   border: var(--transcript-card-border);
   border-radius: var(--transcript-card-radius);
   background: var(--transcript-card-surface);
+}
+
+/* A container card's preview line (a delegation's task, a decision's reason) hangs from the title column, on the same
+ * grid as the header and a task card's rows. */
+:is(.work-process-subagent, .work-process-approval) > .work-card-trigger.has-preview > .work-card-preview {
+  padding: 0 var(--space-3) var(--space-2) calc(var(--space-3) + var(--transcript-card-icon-size) + var(--space-2));
 }
 
 .work-process-summary-card {
@@ -22,38 +29,31 @@
 .work-process-user-input {
   width: 100%;
   overflow: hidden;
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-md);
-  background: var(--token-surface-sunken);
 }
 
 .work-process-user-input-progress {
   flex-shrink: 0;
   color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
 }
 
-.work-process-user-input-verb {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
-  color: var(--token-text-primary);
-}
-
+/* The decision's reason hangs under the title like a step's outcome. */
 .work-process-approval-message {
   min-width: 0;
   color: var(--token-text-secondary);
-  line-height: var(--leading-relaxed);
+  line-height: var(--type-body-line);
   overflow-wrap: anywhere;
 }
 
+/* The questions sit on the card header's grid, like a task card's rows: the number in the glyph column, the question
+ * in the title column at reading size, its answer (or what is still missing) under it. */
 .work-process-user-input-transcript {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-3);
   list-style: none;
 }

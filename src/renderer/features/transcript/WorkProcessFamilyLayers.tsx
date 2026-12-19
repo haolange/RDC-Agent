@@ -39,7 +39,7 @@ const ChipRow: React.FC<{ chips?: string[] }> = ({ chips }) => {
   );
 };
 
-const PathRow: React.FC<{ path: string }> = ({ path }) => (
+export const PathRow: React.FC<{ path: string }> = ({ path }) => (
   <div className="work-process-family-path">
     <code className="work-process-tool-card-path" tabIndex={0} data-tooltip={path}>
       {path}

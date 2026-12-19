@@ -161,8 +161,22 @@
   min-width: 0;
   padding: var(--space-1) var(--space-3) var(--space-3);
 }
+/* Why a delegation failed sits in the card's padding above the task, not on the card's edge. */
+.work-process-subagent-body > .ui-inline-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+}
 .work-process-subagent-task > .work-process-subagent-note {
   display: block;
+}
+/* When the task capsule cannot be read, the delegated task text stands where the instruction would: same size, same
+ * ink, not a footnote. */
+.work-process-subagent-task-text {
+  margin: 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
+  overflow-wrap: anywhere;
 }
 .work-process-subagent-final {
   min-width: 0;

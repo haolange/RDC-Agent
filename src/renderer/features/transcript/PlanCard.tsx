@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useI18n } from '../../i18n';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
+import { Icon } from '../../ui/Icon';
 import { planPreview } from './planPreview';
 import { usePlanPreviewOverflow } from './usePlanPreviewOverflow';
 import type { ConversationPlanReview } from '@shared/types/planReview';
@@ -50,8 +51,11 @@ export const PlanCard: React.FC<{
         }}
       >
         <div className="plan-card__head">
-          <span>{t('chat.planReviewProcessKind')}</span>
-          <span>{t(STATUS_KEY[plan.status])}</span>
+          <span className="plan-card__kind">
+            <Icon name="plan-artifact" size={14} className="plan-card__icon" />
+            {t('chat.planReviewProcessKind')}
+          </span>
+          <span className={`plan-card__state is-${plan.status}`}>{t(STATUS_KEY[plan.status])}</span>
         </div>
         <h3 className="plan-card__title" data-tooltip={plan.title} data-work-node-prose>
           {plan.title}

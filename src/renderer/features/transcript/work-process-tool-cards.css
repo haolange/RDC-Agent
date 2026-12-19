@@ -57,7 +57,8 @@
   font-size: var(--type-body-size);
   cursor: pointer;
 }
-.work-card-trigger:disabled {
+.work-card-trigger:disabled,
+.work-card-trigger.is-static {
   cursor: default;
 }
 .work-card-trigger:focus-visible {
@@ -265,9 +266,10 @@
   gap: var(--space-1);
 }
 
+/* A path's copy button hugs the path, so it never sits beside the container's corner copy of the diagnostics. */
 .work-process-tool-card-path {
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
