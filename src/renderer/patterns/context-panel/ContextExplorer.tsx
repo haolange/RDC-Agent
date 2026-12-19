@@ -146,10 +146,17 @@ function ExplorerRow({
   const open = openable && context.expanded.has(node.id);
   const icon = isCategory ? CATEGORY_ICONS[node.category] : ITEM_ICONS[node.kind];
   const note = contextNodeNote(node, withLanguage(t, language));
+  // A category leads with its chevron like a group heading. An item is a plain list row: its chevron hangs in the
+  // category icon's column and shows only under the pointer, on focus or while open, so the opened tree reads as a list,
+  // not a file tree, and every row's tokens end on the content's edge.
+  const chevron = openable ? <Chevron open={open} size={12} /> : null;
   const cells = (
     <>
-      <span className="context-explorer-chevron" aria-hidden="true">
-        {openable ? <Chevron open={open} size={12} /> : null}
+      <span
+        className={cn(isCategory ? 'context-explorer-chevron' : 'context-explorer-lead', open && 'is-open')}
+        aria-hidden="true"
+      >
+        {chevron}
       </span>
       {icon ? <Icon name={icon} size={14} className="context-explorer-icon" /> : null}
       <span className="context-explorer-name">
@@ -192,7 +199,7 @@ function ExplorerRow({
 }
 
 /**
- * What one request carried, as a tree: each category a tinted row with its share, opening onto a sentence about it
+ * What one request carried, as a tree: each category a quiet row with its share, opening onto a sentence about it
  * and its items, items onto their text. Names are the ones a person knows: tools as the transcript names them, skills,
  * instruction files, MCP servers; the full text of an item is read only when asked for.
  */

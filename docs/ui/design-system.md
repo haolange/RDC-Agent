@@ -234,6 +234,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 - Effort 弹层的 Max mode / Fast mode 只在模型支持时出现：unsupported 不占位，fixed 显示为锁定开启，selectable 才允许切换。收起胶囊只在对应模式开启时前置图标。
 - Agent accent 必须可配置（`.agent.md` + Settings → Agents GUI）；`AGENT_SEED_ACCENTS` 仅用于 builtin seed 初值，不是运行时权威。
 - `--token-context-*` 色阶专用于上下文面板的分类：分段条、类别色点、环形图扇区，以及构成树类别行的图标，不得挪作其它装饰或背景（类别行不铺分类色的底）。
+- 表格（`patterns/presentation` 的表格块、逐轮用量调用表）：最左列与最右列靠外一侧不留内边距，表格文字与上方标题同一条边线；数字列的单元格与表头一起右对齐。
 - `--token-dataviz-*` 只给图表的标记（柱、线、点、图例色块）着色，规则见「数据可视化」；文字永远用文字色，强调色与状态色不进图表序列。
 - 不得引入非 `design-tokens.css` / `compileThemeChrome` 定义的新颜色；需要新颜色时先在 `--token-*` 或 chrome 编译层添加并说明用途。
 - Composer 运行态用 `--composer-mode-accent` 驱动 `composerEnergyOrbit`：`.composer-energy` 是固定的圆角光环，持有 2px exclude 遮罩与分层 drop-shadow；其中的 `.composer-energy-sweep` 是边长等于光环对角线的锥形渐变层，起始角 −130° 减去渐变 28° 的前导，`transform: rotate` 2.85s 匀速转满 360°。锥形渐变的颜色只取决于绕中心的角度，转动居中的渐变层等同推进起始角，四角光带伸缩不变，而转动在合成线程完成，不逐帧重算样式与重绘。光层不截获指针，不旋转遮罩，不使用径向光斑沿四边平移。停止后光层卸载，accent 同时用于边框、send 与 Effort。

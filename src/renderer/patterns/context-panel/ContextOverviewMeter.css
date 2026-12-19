@@ -1,8 +1,9 @@
+/* A group's name above its cards reads like a Settings group label: quiet, not a second heading under the fold. */
 .context-breakdown-section-title {
   margin: 0 0 var(--space-2);
-  color: var(--token-text-primary);
+  color: var(--token-text-secondary);
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-normal);
 }
 
 .context-breakdown-meter-details {

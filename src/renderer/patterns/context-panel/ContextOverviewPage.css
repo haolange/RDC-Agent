@@ -115,14 +115,26 @@
 
 /* Breakdown categories, run totals, and cost wait behind the shared Disclosure so collapsed state stays compact. */
 .context-breakdown-disclosure {
-  padding-top: var(--space-3);
+  padding-top: var(--space-1);
   border-top: 1px solid var(--token-border-subtle);
 }
 
-.context-breakdown-details-toggle {
+/* The composition fold is a row of the page like the budget rows above it: its name on the content's left edge, its
+ * chevron at the right end, no fill of its own; the name brightens under the pointer. */
+.context-breakdown-details-toggle.ui-disclosure-trigger {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  min-height: var(--control-height-md);
   margin-inline-start: 0;
+  padding: 0;
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
   font-weight: var(--font-medium);
   line-height: var(--type-body-line);
+}
+.context-breakdown-details-toggle.ui-disclosure-trigger:hover {
+  background: transparent;
+}
+.context-breakdown-details-toggle .ui-disclosure-chevron {
+  color: var(--token-text-secondary);
 }

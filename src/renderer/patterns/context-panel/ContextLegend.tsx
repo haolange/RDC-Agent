@@ -1,7 +1,6 @@
 import { formatTokenCount } from '@shared/utils/tokens';
 import { useI18n } from '../../i18n';
 import { cn } from '../../lib/cn';
-import { Chevron } from '../../ui/Chevron';
 import { PlainButton } from '../../ui/PlainButton';
 import { CATEGORY_COUNT_KEYS, CATEGORY_LABEL_KEYS, OCCUPYING_CATEGORIES } from './contextCategories';
 import type { ContextCategoryId, ContextUsageBreakdownEntry, ContextUsageBreakdownId } from '@shared/types/session';
@@ -22,8 +21,7 @@ function LegendCells({
   knownEmpty,
   unavailable,
   estimatedFreeSpace,
-  openable,
-}: LegendRowModel & { unavailable: boolean; estimatedFreeSpace: boolean; openable: boolean }) {
+}: LegendRowModel & { unavailable: boolean; estimatedFreeSpace: boolean }) {
   const { t } = useI18n();
   const countKey = CATEGORY_COUNT_KEYS[entry.id];
   const count = unavailable ? undefined : (entry.count ?? (knownEmpty ? 0 : undefined));
@@ -38,16 +36,13 @@ function LegendCells({
         <span className="context-breakdown-count">{t(countKey, { count })}</span>
       ) : null}
       <span className="context-breakdown-tokens">{tokens}</span>
-      <span className="context-breakdown-open" aria-hidden="true">
-        {openable ? <Chevron size={12} /> : null}
-      </span>
     </>
   );
 }
 
 /**
  * A request's context by category as one flat list beside its bar. Hovering a row lights the bar's segment and back;
- * with `onOpen`, each category that held something opens its items, and the list says so with a chevron.
+ * with `onOpen`, each category that held something opens its items; such a row lights under the pointer like a list row.
  */
 export function ContextLegend({
   entries,
@@ -92,7 +87,6 @@ export function ContextLegend({
             knownEmpty={knownEmpty}
             unavailable={unavailable}
             estimatedFreeSpace={estimatedFreeSpace}
-            openable={openable}
           />
         );
         const origin = `${originPrefix}:${id}`;

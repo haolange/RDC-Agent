@@ -1,8 +1,13 @@
-/* The legend: one flat list of categories, each row a swatch, a name, a count and tokens on one baseline. */
+/* The legend: one flat list of categories. Each row: a colour dot on the content's left edge, the name in primary ink
+ * with its count beside it in quiet small type, the tokens ending on the content's right edge like every other figure
+ * on the page. A row that opens its category lights under the pointer; the fill reaches a little past the text, so
+ * nothing moves when a row lights. */
 
 .context-breakdown-legend {
+  --legend-row-pad: var(--space-2);
   display: flex;
   flex-direction: column;
+  gap: var(--space-0-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -22,16 +27,18 @@
 .context-breakdown-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  width: 100%;
+  gap: var(--space-2);
+  width: calc(100% + var(--legend-row-pad) * 2);
   min-height: var(--control-height-sm);
-  margin: 0;
-  padding: 0 var(--space-2);
+  margin: 0 calc(var(--legend-row-pad) * -1);
+  padding: 0 var(--legend-row-pad);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: inherit;
+  color: var(--token-text-primary);
   font: inherit;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
   text-align: start;
   transition:
     background var(--transition-fast),
@@ -54,32 +61,26 @@ button.context-breakdown-row:focus-visible {
 
 .context-breakdown-swatch {
   flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-sm);
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-inline-end: var(--space-1);
+  border-radius: var(--radius-full);
 }
 
+/* The name takes what it needs and its count follows it; the free space sits before the tokens, not inside the name. */
 .context-breakdown-label {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
+  color: var(--token-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--transition-fast);
-}
-
-.context-breakdown-row.is-active .context-breakdown-label,
-button.context-breakdown-row:hover .context-breakdown-label,
-button.context-breakdown-row:focus-visible .context-breakdown-label {
-  color: var(--token-text-primary);
 }
 
 .context-breakdown-count {
   flex: 0 0 auto;
-  color: var(--token-text-disabled);
-  font-size: var(--type-body-size);
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -87,24 +88,14 @@ button.context-breakdown-row:focus-visible .context-breakdown-label {
 .context-breakdown-tokens {
   flex: 0 0 auto;
   min-width: 6ch;
+  margin-inline-start: auto;
   color: var(--token-text-primary);
-  font-size: var(--type-body-size);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
 }
 
-.context-breakdown-row.is-deferred .context-breakdown-label,
-.context-breakdown-row.is-deferred .context-breakdown-tokens,
-.context-breakdown-row.is-zero .context-breakdown-tokens {
-  color: var(--token-text-disabled);
-}
-
-/* The chevron column is kept on every row, so tokens line up whether a row opens or not. */
-.context-breakdown-open {
-  display: inline-flex;
-  flex: 0 0 auto;
-  justify-content: center;
-  width: 12px;
-  color: var(--token-text-disabled);
+/* Nothing held, or never occupied the window: the whole row recedes, still legible. */
+.context-breakdown-row:is(.is-deferred, .is-zero) :is(.context-breakdown-label, .context-breakdown-tokens) {
+  color: var(--token-text-secondary);
 }

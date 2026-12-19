@@ -21,6 +21,12 @@ function columnScales(view: TableBlockView): Array<ValueScale | null> {
 export function TableBlock({ view }: { view: TableBlockView }) {
   const { language } = useI18n();
   const scales = columnScales(view);
+  // A column of numbers aligns right, its label with it, so the heading sits over its figures.
+  const numeric = view.table.columns.map(
+    (_, index) =>
+      view.table.rows.some((row) => typeof row[index] === 'number') &&
+      view.table.rows.every((row) => row[index] === null || row[index] === undefined || typeof row[index] === 'number'),
+  );
   const cellText = (cell: TableCell, scale: ValueScale | null) => {
     if (cell === null) return '—';
     if (typeof cell === 'number' && scale) return formatScaled(language, cell, scale);
@@ -33,8 +39,8 @@ export function TableBlock({ view }: { view: TableBlockView }) {
         <table className="presentation-table">
           <thead>
             <tr>
-              {view.table.columns.map((column) => (
-                <th key={column.key} scope="col">
+              {view.table.columns.map((column, index) => (
+                <th key={column.key} scope="col" className={numeric[index] ? 'is-numeric' : undefined}>
                   {column.label}
                 </th>
               ))}

@@ -209,6 +209,14 @@
   overflow-wrap: anywhere;
 }
 
+/* The table's outer columns start and end on the block's edges, so its text lines up with the title above it. */
+.presentation-table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.presentation-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
 .presentation-table th {
   color: var(--token-text-secondary);
   font-weight: var(--font-normal);
@@ -218,7 +226,7 @@
   color: var(--token-text-primary);
 }
 
-.presentation-table td.is-numeric {
+.presentation-table :is(th, td).is-numeric {
   text-align: right;
   white-space: nowrap;
 }

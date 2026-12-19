@@ -1,8 +1,10 @@
-/* The composition tree: quiet category rows with their hue on the icon, nested items, every row's tokens on one right
- * edge. */
+/* The composition tree as a list. Categories are group rows (chevron, hued icon, name, count, tokens); their items are
+ * plain rows on the category name's column, with no chevron in front at rest. Every row's tokens end on the content's
+ * right edge, and every hover fill reaches a little past the text, so nothing moves when it lights. */
 
 .context-explorer,
 .context-explorer-children {
+  --explorer-row-pad: var(--space-2);
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -11,11 +13,9 @@
 }
 
 .context-explorer {
-  gap: var(--space-1);
-}
-
-.context-explorer-children {
-  padding-inline-start: var(--space-5);
+  /* Where a category's name starts: chevron, gap, icon, gap. Its sentence and its items start there too. */
+  --explorer-label-column: calc(var(--space-3) + var(--space-2) + var(--transcript-card-icon-size) + var(--space-2));
+  gap: var(--space-0-5);
 }
 
 .context-explorer-item {
@@ -34,16 +34,17 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: 100%;
+  width: calc(100% + var(--explorer-row-pad) * 2);
   min-height: var(--control-height-sm);
-  margin: 0;
-  padding: 0 var(--space-2);
+  margin: 0 calc(var(--explorer-row-pad) * -1);
+  padding: 0 var(--explorer-row-pad);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--token-text-primary);
   font: inherit;
   font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
   text-align: start;
   transition: background var(--transition-fast);
 }
@@ -61,8 +62,8 @@ button.context-explorer-row:focus-visible {
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* A category is a quiet row like any list row: its hue is on its icon only (the ring and the bar carry the colour),
- * the text stays in the text inks, and the pointer or the linked segment gives the row the neutral hover fill. */
+/* A category is a group row: its hue is on its icon only (the ring and the bar carry the colour), its name at medium
+ * weight; the pointer or the linked segment gives it the neutral hover fill. */
 .context-explorer-row.is-category {
   min-height: var(--control-height-md);
   font-weight: var(--font-medium);
@@ -78,8 +79,34 @@ button.context-explorer-row:focus-visible {
   display: inline-flex;
   flex: 0 0 auto;
   justify-content: center;
-  width: 12px;
+  width: var(--space-3);
   color: var(--token-text-secondary);
+}
+
+/* An item's chevron hangs left of its row, in the category icon's column: absent at rest, shown under the pointer, on
+ * focus and while open (touch screens keep it). It takes no width, so the item's name and tokens never move. */
+.context-explorer-row:not(.is-category) {
+  position: relative;
+}
+.context-explorer-lead {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  display: inline-flex;
+  justify-content: center;
+  width: var(--space-3);
+  transform: translateY(-50%);
+  color: var(--token-text-secondary);
+}
+@media (hover: hover) {
+  .context-explorer-lead {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+  button.context-explorer-row:is(:hover, :focus-visible) > .context-explorer-lead,
+  .context-explorer-lead.is-open {
+    opacity: 1;
+  }
 }
 
 .context-explorer-icon {
@@ -121,16 +148,17 @@ button.context-explorer-row:focus-visible {
 .context-explorer-badge {
   flex: 0 0 auto;
   color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
   font-weight: var(--font-normal);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .context-explorer-badge {
-  min-width: 1.5em;
+  min-width: var(--space-5);
   padding: 0 var(--space-1);
   border-radius: var(--radius-full);
-  background: var(--token-interactive-hover);
+  background: var(--control-fill);
   text-align: center;
 }
 
@@ -144,16 +172,24 @@ button.context-explorer-row:focus-visible {
   white-space: nowrap;
 }
 
+/* An item's tokens are a step quieter than its category's. */
+.context-explorer-row:not(.is-category) .context-explorer-tokens {
+  color: var(--token-text-secondary);
+}
+
+/* What an opened category holds starts on its name's column; deeper levels step in by one icon width. */
 .context-explorer-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-1) 0 var(--space-1) var(--space-5);
+  padding: var(--space-1) 0 var(--space-2) var(--explorer-label-column);
+}
+.context-explorer-children .context-explorer-body {
+  padding-inline-start: calc(var(--transcript-card-icon-size) + var(--space-2));
 }
 
 .context-explorer-about {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-1);
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);

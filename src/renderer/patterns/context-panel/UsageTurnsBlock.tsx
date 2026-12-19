@@ -69,10 +69,22 @@ function CallTable({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest:
           <tr>
             <th scope="col">{t('usageReport.column.kind')}</th>
             <th scope="col">{t('usageReport.column.agent')}</th>
-            <th scope="col">{t('usageReport.column.input')}</th>
-            <th scope="col">{t('usageReport.column.output')}</th>
-            {withCache ? <th scope="col">{t('usageReport.column.cacheHit')}</th> : null}
-            {withCost ? <th scope="col">{t('usageReport.column.cost')}</th> : null}
+            <th scope="col" className="is-numeric">
+              {t('usageReport.column.input')}
+            </th>
+            <th scope="col" className="is-numeric">
+              {t('usageReport.column.output')}
+            </th>
+            {withCache ? (
+              <th scope="col" className="is-numeric">
+                {t('usageReport.column.cacheHit')}
+              </th>
+            ) : null}
+            {withCost ? (
+              <th scope="col" className="is-numeric">
+                {t('usageReport.column.cost')}
+              </th>
+            ) : null}
             <th scope="col">{t('usageReport.column.tools')}</th>
           </tr>
         </thead>
