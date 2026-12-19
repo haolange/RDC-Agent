@@ -238,18 +238,12 @@ it('keeps original fields reachable while hiding secondary groups initially and 
   expect(document.querySelector('.work-process-subagent-task-document')?.textContent).toContain('Original output');
   expect(document.querySelector('.work-process-subagent-task-document')?.textContent).not.toContain('Original fact');
   expect(document.querySelectorAll('.work-delegation-document > .work-disclosure')).toHaveLength(2);
-  expect(document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-secondary-card')).toHaveLength(
-    2,
-  );
+  expect(document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold')).toHaveLength(2);
   expect(
-    document.querySelectorAll(
-      '.work-delegation-document > .work-disclosure.variant-secondary-card > .work-disclosure-header',
-    ),
+    document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold > .work-disclosure-header'),
   ).toHaveLength(2);
   expect(
-    document.querySelectorAll(
-      '.work-delegation-document > .work-disclosure.variant-secondary-card > .work-disclosure-body',
-    ),
+    document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold > .work-disclosure-body'),
   ).toHaveLength(2);
 });
 

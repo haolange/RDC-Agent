@@ -169,15 +169,17 @@ export function SubagentRowBody({
           <DelegationBody {...delegation} kind="final" open={finalOpen} available={state.finalAvailable} />
         )}
       </WorkDisclosure>
-      <ScopedWorkDisclosure scope={`${sessionId ?? ''}:${row.id}:details`}>
-        <SubagentCallDetails
-          header={header}
-          sessionId={sessionId}
-          parentToolCallId={row.id}
-          executionId={row.executionId}
-          generation={row.generation}
-        />
-      </ScopedWorkDisclosure>
+      <div className="work-process-subagent-details">
+        <ScopedWorkDisclosure scope={`${sessionId ?? ''}:${row.id}:details`}>
+          <SubagentCallDetails
+            header={header}
+            sessionId={sessionId}
+            parentToolCallId={row.id}
+            executionId={row.executionId}
+            generation={row.generation}
+          />
+        </ScopedWorkDisclosure>
+      </div>
     </div>
   );
 }

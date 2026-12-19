@@ -30,7 +30,7 @@ export const WorkDisclosure: React.FC<{
   children: React.ReactNode;
   meta?: string;
   disabled?: boolean;
-  variant?: 'section' | 'secondary-card' | 'inline';
+  variant?: 'section' | 'fold' | 'inline';
   bodyClassName?: string;
 }> = ({ title, preview = '', open, onToggle, children, meta, disabled, variant = 'section', bodyClassName }) => {
   const contentId = React.useId();

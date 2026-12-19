@@ -55,7 +55,7 @@ const header: DelegationTraceHeader = {
   revision: 1,
 };
 
-it('keeps task facts and constraints in separate secondary cards with independent bodies', async () => {
+it('keeps task facts and constraints in separate folds with independent bodies', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const host = document.createElement('div');
   document.body.append(host);
@@ -73,7 +73,7 @@ it('keeps task facts and constraints in separate secondary cards with independen
   };
   try {
     await act(async () => root.render(React.createElement(Harness)));
-    const cards = host.querySelectorAll<HTMLElement>('.work-delegation-document > .variant-secondary-card');
+    const cards = host.querySelectorAll<HTMLElement>('.work-delegation-document > .variant-fold');
     expect(cards).toHaveLength(2);
     expect(host.textContent?.split('Inspect the workspace.')).toHaveLength(2);
     expect(cards[0].querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
@@ -136,6 +136,8 @@ it('copies paged diagnostics only on request and lets a reader open the sent pro
     expect(copy).toHaveBeenCalledWith(expect.stringContaining('chat.subagentInvocation: {"task":"Inspect"}'));
     expect(copy).toHaveBeenCalledWith(expect.stringContaining('execution-long-identifier'));
     expect(host.textContent).not.toMatch(/execution-long-identifier|\{"task"/u);
+    // What was sent is a section row of the card, like the work process and the final reply, not a box of its own.
+    expect(host.querySelector('.work-disclosure')?.classList.contains('variant-section')).toBe(true);
     await act(async () => host.querySelector<HTMLButtonElement>('.work-disclosure-header')!.click());
     expect(host.querySelector('.work-disclosure-body')?.textContent).toContain('Investigate the actual workspace.');
     expect(read.mock.calls.map(([request]) => request.kind)).toEqual(['invocation', 'invocation', 'sent_prompt']);
