@@ -168,9 +168,6 @@ export function assertParsedHandoffs(handoffs, label) {
     if (handoff.send !== undefined) {
       assert(typeof handoff.send === 'boolean', `${label} handoffs[${index}].send must be a boolean.`);
     }
-    if (handoff.showContinueOn !== undefined) {
-      assert(false, `${label} handoffs[${index}].showContinueOn was removed; declare surface.`);
-    }
     if (handoff.surface !== undefined) {
       assert(
         ['turn-end', 'plan-gate', 'hidden'].includes(handoff.surface),

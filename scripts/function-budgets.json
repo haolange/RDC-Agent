@@ -118,7 +118,7 @@
       "complexity": 51
     },
     "src/main/settings/agent-manifests/agentManifestParse.ts": {
-      "complexity": 47
+      "complexity": 45
     },
     "src/main/settings/provider-auth/ProviderAccountAuthService.ts": {
       "complexity": 53
@@ -164,7 +164,7 @@
       "complexity": 53
     },
     "src/renderer/features/settings/SettingsModal/settingsModalActions.ts": {
-      "lines": 169
+      "lines": 162
     },
     "src/renderer/features/transcript/workProcessCatalogContent.ts": {
       "complexity": 47
