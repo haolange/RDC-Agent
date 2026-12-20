@@ -34,6 +34,8 @@ export interface TaskRailItem {
   displayState: TaskDisplayState;
   execution?: TaskExecutionFacts;
   order: number;
+  /** The Task's session number ("任务 3"), the same in the transcript and the model's tools. */
+  number: number;
   createdAt: string;
   updatedAt: string;
   completedAt?: string;

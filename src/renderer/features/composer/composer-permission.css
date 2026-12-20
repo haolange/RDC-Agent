@@ -17,10 +17,11 @@
   height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   max-width: 13rem;
+  /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
   padding: 0 var(--space-3);
-  border: 1px solid var(--token-border-default);
-  border-radius: var(--control-radius);
-  background: color-mix(in srgb, var(--token-bg-shell) 82%, transparent);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius-pill);
+  background: transparent;
   color: var(--token-text-primary);
   cursor: pointer;
   transition:
@@ -36,16 +37,8 @@
   background: var(--token-bg-raised);
 }
 
-.composer-permission-pill[data-mode='default'] .composer-permission-pill-label,
-.composer-permission-pill[data-mode='default'] .composer-permission-pill-caret {
-  color: color-mix(in srgb, var(--token-status-success) 58%, var(--token-text-primary));
-}
-
-.composer-permission-pill[data-mode='auto-review'] .composer-permission-pill-label,
-.composer-permission-pill[data-mode='auto-review'] .composer-permission-pill-caret {
-  color: color-mix(in srgb, var(--token-status-info) 58%, var(--token-text-primary));
-}
-
+/* Colour is a signal: the everyday modes (Default, Auto-review) read in neutral ink; only Full access, the mode
+ * that removes the approval gate, carries a status tone. */
 .composer-permission-pill[data-mode='full-access'] .composer-permission-pill-label,
 .composer-permission-pill[data-mode='full-access'] .composer-permission-pill-caret {
   color: color-mix(in srgb, var(--token-status-warning) 58%, var(--token-text-primary));
@@ -75,7 +68,7 @@
   display: grid;
   min-width: 0;
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   line-height: var(--leading-none);
 }
 
@@ -154,7 +147,7 @@
 
 .composer-permission-menu-label {
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .composer-permission-menu-check {

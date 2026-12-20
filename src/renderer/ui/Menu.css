@@ -47,7 +47,7 @@
 }
 
 .ui-menu-check {
-  color: var(--token-accent-primary);
+  color: var(--token-text-primary);
   font-size: var(--type-meta-size);
 }
 

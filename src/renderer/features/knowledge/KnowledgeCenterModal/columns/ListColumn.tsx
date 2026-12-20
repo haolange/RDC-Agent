@@ -202,7 +202,8 @@ export function ListColumn(props: ListColumnProps) {
               title={t(reason)}
               actions={
                 reason === 'knowledgeCenter.emptyNoCards' ? (
-                  <Button variant="primary" size="sm" onClick={onImport} data-testid="knowledge-center-empty-import">
+                  // The title bar already holds Import as the surface's one primary action; this is its echo.
+                  <Button variant="secondary" size="sm" onClick={onImport} data-testid="knowledge-center-empty-import">
                     {t('knowledgeCenter.importKnowledge')}
                   </Button>
                 ) : undefined

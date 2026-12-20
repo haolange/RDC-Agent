@@ -16,34 +16,72 @@
   white-space: nowrap;
 }
 
-.work-process-task-snapshot-item {
+/* Each Task is one row on the card header's grid: the state mark in the header icon's column, the Task's number
+ * (the same "任务 3" the rail and the agent use) on the header title's edge, then the title. Rows keep one rhythm; a
+ * reason or prerequisite is the title's second line and does not change the gap between Tasks. */
+.work-process-task-snapshot-list {
+  --task-number-width: 1ch;
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--space-2);
-  min-height: var(--space-6);
-  padding-block: var(--space-1);
+  margin: 0;
+  /* The header's side padding and the rows' rhythm: half a gap above the first row, so the header sits one row-step
+   * above it, and a little more below the last for the card's foot. */
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  list-style: none;
+}
+.work-process-task-snapshot-list[data-number-digits='2'] {
+  --task-number-width: 2ch;
+}
+.work-process-task-snapshot-list[data-number-digits='3'] {
+  --task-number-width: 3ch;
 }
 
-.work-process-task-snapshot-item .task-status-marker {
-  margin-top: calc((var(--type-body-size) * var(--leading-normal) - var(--space-4)) / 2);
+.work-process-task-snapshot-item {
+  display: grid;
+  grid-template-columns: var(--transcript-card-icon-size) var(--task-number-width) minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-2);
+}
+
+/* The mark sits centred in the header icon's column, level with the title's first line. */
+.work-process-task-snapshot-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--type-reading-line);
+}
+
+.work-process-task-snapshot-mark .task-status-marker {
+  flex: 0 0 auto;
+}
+
+/* Same size and line box as the title, so the digit shares the title's baseline. */
+.work-process-task-snapshot-number {
+  color: var(--token-text-secondary);
+  font-size: var(--type-reading-size);
+  font-weight: var(--font-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-reading-line);
+  text-align: right;
 }
 
 .work-process-task-snapshot-copy {
-  min-width: 0;
-  flex: 1;
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 0;
 }
 
 .work-process-task-snapshot-title {
   min-width: 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-reading-size);
   font-weight: var(--font-normal);
+  line-height: var(--type-reading-line);
   overflow-wrap: anywhere;
-  line-height: var(--leading-normal);
 }
 
-/* Done stays readable (the green mark carries the state); only a cancelled title recedes. */
+/* Done recedes a step (the green mark carries the state); only a cancelled title is struck through. */
 .work-process-task-snapshot-item.task-completed .work-process-task-snapshot-title {
   color: var(--token-text-secondary);
 }
@@ -54,7 +92,7 @@
 }
 
 .work-process-task-snapshot-item.task-in_progress .work-process-task-snapshot-title {
-  color: var(--token-text-primary);
+  font-weight: var(--font-medium);
 }
 
 .work-process-task-snapshot-item:focus {
@@ -63,19 +101,17 @@
   border-radius: var(--radius-sm);
 }
 
-.work-process-task-snapshot-item.task-blocked .work-process-task-snapshot-reason {
-  color: var(--token-status-warning);
-}
-
-.work-process-task-snapshot-reason {
-  margin: var(--space-1) 0 0;
-}
-
-/* A Task's unfinished prerequisites sit indented under it in the waiting colour, readable without expanding. */
+/* The second line: a reason, or what the Task waits for (in the waiting colour), aligned with the title. */
+.work-process-task-snapshot-reason,
 .work-process-task-snapshot-wait {
-  margin: var(--space-1) 0 0;
-  padding-inline-start: var(--space-3);
-  color: var(--token-status-warning);
-  font-size: var(--type-meta-size);
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
   overflow-wrap: anywhere;
+}
+
+.work-process-task-snapshot-item.task-blocked .work-process-task-snapshot-reason,
+.work-process-task-snapshot-wait {
+  color: var(--token-status-warning);
 }

@@ -35,14 +35,32 @@
 RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容。裁决见 [`DESIGN.md`](../../DESIGN.md)「视觉定位」。
 
 - 层次由分层实色表面、柔和 elevation（`--token-elevation-1/2/3`：卡片 / 浮层 / Sheet 与对话框）和 1px 半透明描边共同建立；不靠加粗边框或加深底色堆层次。
-- 圆角宽松：控件与输入 `--radius-md`（8），卡片 `--radius-card`（10），Sheet 与对话框 `--radius-sheet`（18），胶囊 `--radius-full`。
+- 圆角宽松：输入框 `--radius-md`（8），卡片 `--radius-card`（10），Sheet 与对话框 `--radius-sheet`（18）；按钮、选择器触发器、分段控件与胶囊标签用 `--control-radius-pill`（全圆）。
 - 动效只服务可追踪的状态变化与质感：披露展开 `--motion-disclosure`、选中指示器 `--motion-indicator`、浮层进出 `--motion-overlay`（进场与退场成对）、运行指示与保留资产；规则见「动效」。
 - 字体：随应用打包 Inter 与 JetBrains Mono（`@fontsource-variable`，可变字重，许可信息保留在字体文件元数据中），中文落到系统字体；Appearance 选择的字体覆盖默认栈。标题用 `--tracking-heading` 轻微收紧；不使用全大写加宽字距的分组小标题，分组靠分隔线与留白。
 - 不使用无状态含义的装饰性背景；仅有两处例外：Terminal 抽屉的表面渐变（见「Terminal 抽屉」）与空工作台工具卡的轻量 accent 渐变（顶部 ≤8% 混色与 2px 顶线）。Transcript 顶部渐隐遮罩属于滚动边缘处理，不算背景装饰。backdrop blur 只允许模态全屏遮罩（`--modal-backdrop` + `--modal-backdrop-filter`）；Dropdown / popover / chrome 仍为实色。Active Signal、Composer 绕光与 Effort 是核心状态视觉，保留完整动效。
-- 单一 accent 只承担 focus / selected / primary CTA；状态色只表达状态。选中态用 `--token-selection-bg` 加 `--token-selection-indicator` 指示条，不只靠描边。
+- 单一 accent 只承担 focus、链接、被选中的选项标记（单选圆点、主题预览块）与 Composer 的 Send；工作过程这类图示选项的选中块用主文色描边；开关开启和每个面唯一的主操作一样是反色（主文色轨道、面板色旋钮），不靠色相；状态色只表达状态。「所在位置」的选中（导航、列表行、分段选中块）是中性填充块 `--token-selection-bg` 加主文色，不画指示条，下划线页签的指示线也用主文色：填充块本身是形状，不靠色相区分；forced colors 下由 `design-base.css` 重绘为 `Highlight`。
 - 灰色只表示「未开始或不做了」：任务状态色见 `--token-task-*`，完成是绿色而不是灰色。
-- accent 实色上的文字与图形用 `--token-text-on-accent`；滑块拇指、开关旋钮与档位圆点是控件表面，恒用 `--token-control-knob`（两套主题都是浅色，带细边与阴影），不随 accent 墨色变黑。
+- accent 实色上的文字与图形用 `--token-text-on-accent`；滑块拇指、关闭状态的开关旋钮与档位圆点是控件表面，恒用 `--token-control-knob`（两套主题都是浅色，带细边与阴影）；开关开启时轨道用 `--switch-on-track`、旋钮用 `--switch-on-knob`。
 - 工作区（对话、Working、列表）保持信息密度；设置、知识中心与空态给出清晰分组与留白，不用堆叠边框盒子分隔内容。
+
+### 五条规则与三档疏密
+
+整个应用的外观由五条规则推出，新面、新组件先对照它们，再看下面的刻度表。规则的出处是五家参考的实测（Antigravity、Grok Build、Grok 网页版、Claude 桌面版、Manus Studio）：中性灰底、细边框圆角分组容器、胶囊控件、反色主按钮、紧凑的设置窗口。
+
+1. **一组设置是一个容器。** 分组标题（正文字号 600）放在页面上，组里的行放进一个细边框圆角容器（`--container-border` / `--container-radius` / `--container-fill`），行与行之间一条 `--token-border-muted` 发丝线；可管理的对象（服务卡、列表栏、模型表、本机工具、空资源）用同一个容器。Transcript 卡片仍是无边框的 `--surface-group`。
+2. **颜色是信号。** 每个面唯一的主操作是反色胶囊（主文色底、面板色字，Grok 的写法）；开关开启同样反色。强调色只给状态标记（单选圆点、被选中的预览块、焦点、链接）与 Composer 自己的 Send。其余按钮、选择器与分段是中性填充。状态色只在真有状态时出现。
+3. **同一种东西只有一个样子。** 按钮、下拉触发器、分段轨道是同一张胶囊控件面（`--control-fill`、全圆角、无描边，悬停 `--control-fill-hover`）；文字输入框是圆角矩形，在填充上保留一条 `--token-border-muted` 边界，因为它要被认出是可以打字的地方；分段的选中块是 `--control-thumb` 胶囊（图片选项块保留卡片圆角）；选中态只有 `--token-selection-bg` 一种。
+4. **层数越少越安静。** 窗口底 → 浮起的主面板与右栏 → 内容；内容里最多再有一层卡片，不卡片套卡片。弹窗与浮层是独立的一层，保留自己的边框与阴影。
+5. **默认只露结论和入口，细节点开再看。** 复杂规则放进二级页（行末 `›` 进入，页顶「返回 + 标题」）。Working 步骤行的信息分层与回合轨道是保留资产（见「审美契约」）；步骤默认一行，列表、输出与路径点开再看。
+
+三档疏密：规则相同，松紧按面分档。
+
+| 档 | 用于 | 分寸 |
+|------|------|------|
+| 填表 | 设置、对话框 | 设置是紧凑窗口（最大 64rem × 46rem，导航 216px），页面内容铺满面板，不留居中窄列；分组间 `--space-8`，行上下 `--space-3`，标签与说明行高 `--leading-snug`、间距 `--space-0-5`；设置里的按钮用 sm（28） |
+| 阅读 | 回答正文、计划与知识全文 | 全屏最重：reading 字号、主文色、不加框、固定行宽 |
+| 干活 | 左栏、右栏、Working、智能体与资源列表 | 最密：单行为主，靠图标与次级色分主次，不用卡片分隔每一项 |
 
 ## 审美契约（验收数值）
 
@@ -50,9 +68,9 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 
 | 维度 | 契约值 |
 |------|------|
-| 表面信息量 | 每行最多 1 个图标 + 1 句主文 + 1 个紧贴对象的数字（耗时）；不出现第二句 |
+| 表面信息量 | 每行最多 1 个图标 + 1 句主文 + 1 个紧贴对象的数字（耗时）；不出现第二句。Working 步骤行的结果摘要（命令本身或「4 个文件」这类结果）是标题的后半句，不算第二句 |
 | 说明 | 需要解释的用次级正文（正文字号、次级色）写在标签下，不用 12px 灰字，也不全靠 ⓘ；12px 只给时间戳和耗时；最浅的说明灰只给占位与禁用 |
-| 字号与字重 | 4 档：18 / 15 / 14 / 12；字重只用 400 与 600 |
+| 字号与字重 | 4 档：18 / 15 / 14 / 12；字重三档：400 正文，500 控件与列表标题（按钮、胶囊、徽标、导航选中、列表名），600 只给标题与分组标题 |
 | 文字层级 | 3 级：主文、次要、禁用；强调色只用于进行中、选中、主操作 |
 | 状态色 | 完成绿、进行中强调色、受阻琥珀、失败红、取消灰加删除线；完成项标题保持主文色 |
 | 表面禁止项 | `session://`、8 位以上十六进制哈希、原始工具 id 与 `snake_case` 标识、HTTP 状态码、字节数、原始 provider / model id、原始枚举、回执句、「诊断」折叠：默认画面出现 0 次 |
@@ -70,7 +88,7 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 | 次级正文的数量 | 一个区块至多一句次级正文，放在区块标题下；其余补充进 `data-tooltip`；行尾不挂灰字 |
 | 对齐 | 标签左对齐，数值右对齐并用等宽数字，同一列基线对齐 |
 
-**保留资产**：Working 工具卡片体系（卡壳、卡头「图标 · 标题 · 状态 · 耗时 · 箭头」、正文层、展开详情、原始回执层）、「已思考 · 时长」、Active 扫光、Composer 折射边缘、Max 粒子、子代理点阵和 Working 行的悬停定位。减法不碰它们，只清理其中露出的调试字段；`check:ui-contract` 为每项保留一条回归检查。
+**保留资产**：Working 步骤的信息分层（标题行「图标 · 标题 · 结果摘要 · 状态 · 耗时 · 箭头」、标题下的内容层、展开详情、原始回执层；2026-12 起按用户要求从每步一卡改为一回合一卡、卡内步骤成行，见「Transcript 卡壳」）、「已思考 · 时长」、Active 扫光、Composer 折射边缘、Max 粒子、子代理点阵、Working 行的悬停定位、Working 回合轨道（每回合的节点与连续竖线，比只列步骤的 harness 多出的「回合」层次）与 Composer 聚焦边框的 Agent 色相。减法不碰它们，只清理其中露出的调试字段；`check:ui-contract` 为每项保留一条回归检查。
 
 ## 刻度（唯一真值：`src/renderer/styles/design-tokens.css`）
 
@@ -78,7 +96,7 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 |------|------|------|------|
 | 控件高度 | `--control-height-sm/md/lg` | 28 / 32 / 36 | pill、列表行、导航项、输入框、按钮统一落在此三档；只展示不操作的胶囊用 `--chip-height`（24） |
 | 圆角 | `--radius-sm/md/lg/xl/2xl/full` | 6 / 8 / 10 / 14 / 18 / 9999 | 控件、输入与按钮 `md`；卡片 `--radius-card`（lg）；Composer 壳与浮层 `xl`；Sheet 与对话框 `--radius-sheet`（2xl）；pill `full` |
-| 间距 | `--space-*` | 4 基（另有 `--space-0-5` 2px） | panel 内边距 `--space-3`（工作台右栏 inspector 外壳同此）；section 间距 `--space-5`；禁奇数 px |
+| 间距 | `--space-*` | 4 基（另有 `--space-0-5` 2px） | panel 内边距 `--space-3`（工作台右栏 inspector 外壳同此）；section 间距 `--space-5`，设置页分组间 `--space-8`；禁奇数 px；分栏用整数份额（`1fr 2fr`、`32fr 68fr`），份额加起来小于 1 时被最小宽度卡住的一栏会让另一栏拿不满剩余空间 |
 | 字号 | `--type-<角色>-size` / `-line` | 见下表 | 只引用四个角色；`data-font-scale` 的 small / large 同时重映射全部角色；meta 是 12px 下限 |
 | 行高 | `--leading-none/tight/snug/normal/relaxed` | 1 / 1.25 / 1.375 / 1.5 / 1.625 | 正文 `normal`，紧凑标题 `tight`；设了排版角色字号的规则优先用同角色的 `--type-*-line` |
 | 时长 | `--duration-fast/base/slow` | 120 / 180 / 240ms | `--transition-*` 是 `duration + --ease-standard`；状态动效用 `--motion-disclosure` / `--motion-indicator`（`--ease-emphasized`）与 `--motion-overlay` |
@@ -91,11 +109,11 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 | 角色 | 字号 / 行高（medium · small · large） | 用于 |
 |------|------|------|
 | `title` | 18/26 · 17/24 · 20/28 | 页面、对话框与面板标题，每屏最多一个 |
-| `reading` | 15/26 · 14/24 · 16/28 | 回复正文、计划与知识卡全文 |
+| `reading` | 15/26 · 14/24 · 16/28 | 回复正文、计划与知识卡全文；列表页标题（600） |
 | `body` | 14/22 · 13/20 · 15/24 | 界面默认：工具行、任务、设置项、列表行、按钮、字段名、输入框 |
 | `meta` | 12/18 · 12/18 · 13/20 | 只用于时间戳、耗时这类紧贴对象的数字（下限），不写句子 |
 
-CSS 写法：`font-size: var(--type-body-size); line-height: var(--type-body-line);`。字重只用 `--font-normal`（400）与 `--font-semibold`（600）。等宽字体只换字族（`--font-mono`），字号跟随所在角色。门禁拒绝任何非角色字号（包括对角色做缩小计算）；`display`、`heading`、`item`、`label`、`caption`、`overline`、`code` 角色已删除，不得恢复。
+CSS 写法：`font-size: var(--type-body-size); line-height: var(--type-body-line);`。字重三档：`--font-normal`（400）正文；`--font-medium`（500）控件与列表标题；`--font-semibold`（600）只给页面、对话框、面板与分组标题。中文系统字体（Microsoft YaHei UI、PingFang SC）没有 500 字重，500 下中文保持常规体、只压实拉丁字母；600 会把中文渲染成整套粗体，所以不用于高频出现的控件与行标题。等宽字体只换字族（`--font-mono`），字号跟随所在角色。门禁拒绝任何非角色字号（包括对角色做缩小计算）；`display`、`heading`、`item`、`label`、`caption`、`overline`、`code` 角色已删除，不得恢复。
 
 ## Primitive → Semantic 迁移对照
 
@@ -133,7 +151,7 @@ background: color-mix(in srgb, var(--token-bg-raised) 78%, transparent);
 
 ## 状态与交互态
 
-Settings 页标题与正文共用面板内边距。
+Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与正文共用面板内边距（`--space-8`），内容铺满面板；关闭按钮留在窗口右上角。
 
 - 用途与风险写在所属字段下方，正文说明按阅读行长控制，编辑器、列表与预览按内容需要分配宽度。
 - 常规页个人资料集中在一行，语言使用紧凑分段控件，工作过程的两个选项以同一组步骤呈现「跟随最新」的顶部渐隐和「全部展开」的完整时间线，全局指令说明留在编辑框上方。
@@ -191,7 +209,7 @@ Settings 页标题与正文共用面板内边距。
 
 - 动作按钮只有一套：`.button`（基类） + `.button-primary / button-secondary / button-ghost / button-danger`，定义在 `src/renderer/ui/Button.css`（由 `styles/global.css` → `ui/kit.css` 导入）。列表行、披露（summary）、菜单项、Select / Popover 触发器等不是动作按钮，分别由 `ListRow`、`Details`、`Menu`、`Select`、`Popover` 承担，不受此条约束。
 - React 层用 `<Button variant="primary|secondary|ghost|danger|reset" size="sm|md|lg">`（`src/renderer/ui/Button.tsx`）。`reset` 去掉按钮铬，只在不会被 `.button` 特异性盖过现有菜单内边距时使用。
-- 普通按钮为中性实色表面与细边框，主要动作使用强调色文字及描边，不铺大面积 accent；单选分段使用低饱和实色选中面。输入和按钮统一小圆角，默认控件高度 md，紧凑工具栏 sm。Composer Send 保留 Agent accent 实色的领域契约。
+- 按钮是胶囊（`--btn-radius` = 全圆角）：普通按钮是中性填充 `--control-fill`、无描边（透明边框保留盒子，forced colors 下由系统画边界）；主要动作是反色胶囊（`--btn-primary-bg` = 主文色，字为面板色），一个面最多一个，其余动作用 secondary 或 ghost。单选分段是胶囊轨道加 `--control-thumb` 胶囊选中块，不画描边。输入框保持圆角矩形。默认控件高度 md，设置与紧凑工具栏 sm。Composer Send 保留 Agent accent 实色的领域契约。
 - **禁止**新增第三套按钮类名，禁止在 feature CSS 中重复定义按钮样式。
 - 原生 `<button>` 只出现在 `src/renderer/ui/`：外观属于领域的控件（会话与项目行、导航项、窗口按钮、披露头、卡片触发器）用 `ui/PlainButton`，它没有自己的样式，只固定 `type="button"` 并转发 ref。门禁：`check:ui-contract` 的 `bare-button`（上限 0）。
 
@@ -203,18 +221,20 @@ Settings 页标题与正文共用面板内边距。
 
 ## 颜色使用规则
 
-- 强调色（`--color-accent-*`）只用于：焦点环、激活状态、主要 CTA（非 Composer）。不得用于正文、装饰或多处背景。全局 accent 来自 Appearance chrome 编译，不接管 Composer。
+- 强调色（`--color-accent-*`）只用于：焦点环、链接、进行中状态、被选中的选项标记与 Composer 的 Send（见「组件与样式归属」的 accent 条）；主要动作与开启的开关是反色，不用强调色。不得用于正文、装饰或多处背景。全局 accent 来自 Appearance chrome 编译，不接管 Composer。
 - 强调文本、图标与描边 CTA 读 `--token-accent-primary`（primitive `--color-accent-ink`）：`compileThemeChrome` 从 accent-400 出发，沿同一色相向远离背景的方向调亮度，直到在 `bg-1…bg-3` 上都达到 4.5:1；实心 accent 面上的文字/图标读 `--token-text-on-accent`（`--color-text-on-accent`），取近黑与近白中对比更高者。Composer Send 同理读 compose 派生的 `--composer-mode-on-accent`。任何主题与自定义 accent 都不再靠人工挑色保证可读。
 - **对比度由编译器保证**：`compileThemeChrome` 对每个读出来的颜色调用 `readableOn`，在 `bg-0…bg-3` 与浮层表面上检查。
   - 文字色阶（主文、次要、tertiary、muted）与状态色（success、warning、error、info）要求 4.5:1，焦点环 `--color-focus-ring`（`--token-border-focus` 的来源，起点是 accent-500）与控件边界 `--color-control-boundary`（`--token-border-control` 的来源，起点是叠在面板上的强边框；未勾选的复选框只靠它辨认）要求 3:1。
   - 只移动不达标的值，达标的原样输出；禁用文字 `--color-text-disabled` 按 WCAG 豁免。
   - `src/shared/theme/compiler.test.ts` 逐个扫描全部预设的深浅两套。
-  - 默认 RDC 主题被移动的值：浅色焦点环从 2.5:1 的 `27 157 204` 移到 `24 140 181`，浅色 info 从 1.7:1 的天蓝移到 `5 110 156`；控件边界深色为 `108 112 117`、浅色为 `127 133 142`（原先复选框用默认边框，约 1.3:1）。
+  - 默认 RDC 主题被移动的值：浅色焦点环从 2.5:1 的 `27 157 204` 移到 `24 140 181`，浅色 info 从 1.7:1 的天蓝移到 `5 110 156`；控件边界深色为 `114 114 114`、浅色为 `126 131 137`（原先复选框用默认边框，约 1.3:1）。
+  - 默认 RDC 主题是中性石墨：深色表面 `#141414`、墨色 `#f0f0f0`，浅色表面 `#fafafa`、墨色 `#1a1a1a`，强调色仍是 RDC 青。设置文件里仍是旧默认（深色 `#0f1115` / `#f4f6f8`，浅色 `#fafbfd` / `#151d27`）且预设为 RDC 的主题读入时跟随新默认；改过的值原样保留（`followCurrentRdcDefault`）。
 - 状态色（success / warning / error / info）只用于语义状态，不得挪作装饰。
 - **双体系**：全局 chrome（`chromeThemes.light|dark` → `compileThemeChrome`）驱动 shell/Settings/transcript；Composer 第二套由当前 agent 的 `.agent.md` `accent` 派生 `--composer-mode-accent` 与 `--composer-effort-*`（边框、send、Effort/Max 滑条、Max 字色、Max mode / Fast 角标开态）。禁止这些 compose 控件再读 `--token-border-focus` 或裸 `--token-effort-*` 作为唯一色源。Light/Dark 只调制 compose 派生色的亮度，不替换色相来源。`--token-effort-*` 仅为 compose 变量缺省回退，禁止挪作其它装饰或背景。
 - Effort 弹层的 Max mode / Fast mode 只在模型支持时出现：unsupported 不占位，fixed 显示为锁定开启，selectable 才允许切换。收起胶囊只在对应模式开启时前置图标。
 - Agent accent 必须可配置（`.agent.md` + Settings → Agents GUI）；`AGENT_SEED_ACCENTS` 仅用于 builtin seed 初值，不是运行时权威。
-- `--token-context-*` 色阶专用于上下文面板的分类：分段条、类别色点、环形图扇区，以及构成树类别行的浅底与图标，不得挪作其它装饰或背景。
+- `--token-context-*` 色阶专用于上下文面板的分类：分段条、类别色点、环形图扇区，以及构成树类别行的图标，不得挪作其它装饰或背景（类别行不铺分类色的底）。
+- 表格（`patterns/presentation` 的表格块、逐轮用量调用表）：最左列与最右列靠外一侧不留内边距，表格文字与上方标题同一条边线；数字列的单元格与表头一起右对齐。
 - `--token-dataviz-*` 只给图表的标记（柱、线、点、图例色块）着色，规则见「数据可视化」；文字永远用文字色，强调色与状态色不进图表序列。
 - 不得引入非 `design-tokens.css` / `compileThemeChrome` 定义的新颜色；需要新颜色时先在 `--token-*` 或 chrome 编译层添加并说明用途。
 - Composer 运行态用 `--composer-mode-accent` 驱动 `composerEnergyOrbit`：`.composer-energy` 是固定的圆角光环，持有 2px exclude 遮罩与分层 drop-shadow；其中的 `.composer-energy-sweep` 是边长等于光环对角线的锥形渐变层，起始角 −130° 减去渐变 28° 的前导，`transform: rotate` 2.85s 匀速转满 360°。锥形渐变的颜色只取决于绕中心的角度，转动居中的渐变层等同推进起始角，四角光带伸缩不变，而转动在合成线程完成，不逐帧重算样式与重绘。光层不截获指针，不旋转遮罩，不使用径向光斑沿四边平移。停止后光层卸载，accent 同时用于边框、send 与 Effort。
@@ -247,7 +267,7 @@ Settings 页标题与正文共用面板内边距。
 
 ## 空态
 
-所有空态使用统一 `<EmptyState variant title description? actions? visual?>`，三种形态各有用途：`inline` 是列表里没有行时的一行安静说明（Sidebar、Knowledge 列表、能力选择）；`panel` 是带创建动作的空资源，一块下沉的有界表面；`page` 填满所在栏位并居中，用于「选择一项查看详情」和 Right Rail。
+所有空态使用统一 `<EmptyState variant title description? actions? visual?>`，三种形态各有用途：`inline` 是列表里没有行时的一行安静说明（Sidebar、Knowledge 列表、能力选择）；`panel` 是带创建动作的空资源：它的东西本该放进的那个容器（同一细边框圆角），里面居中一句主文、一句次级正文与创建动作；`page` 填满所在栏位并居中，用于「选择一项查看详情」和 Right Rail。说明是句子，用正文字号次级色，不用 12px。
 
 - 消费方不再自己包边框盒子。
 - Right Rail 各标签通过 `visual` 槽显示中性、紧凑的线框图（`RightRailEmptyVisuals`），配一句 honest copy；不用彩色等距场景、渐变或模糊阴影。
@@ -261,7 +281,7 @@ Settings 页标题与正文共用面板内边距。
 
 **状态徽标与任务标记**：`Badge` 的 `soft` 变体按状态着色（成功、警告、错误、强调），`outline` 变体只做元数据标签（来源、类型、服务商），不暗示状态。`TaskStatusMarker` 每个显示状态一个字形：待开始灰色空心圆、进行中强调色旋转弧、已完成绿色实心对勾、部分完成绿色半实心圆、受阻琥珀色暂停、执行失败红色实心叹号、已取消灰色斜线；颜色只来自 `--token-task-*`，「失败」由 main 从当前执行派生，renderer 不推断。
 
-**确定进度**：`ui/ProgressBar` 只用于总量已知的工作，值来自调用方报告的真实计数，不按时间推进、不编造比例；`active` 用进行中强调色，`done` 用完成绿（右栏 Tasks）。旁边已有说明文字时它不抢焦点；单独出现时（`standalone`）可聚焦，计数在悬停提示与读屏中读出。总量未知的等待继续用 `Spinner`。
+**确定进度**：`ui/ProgressBar` 只用于总量已知的工作，值来自调用方报告的真实计数，不按时间推进、不编造比例；`active` 用进行中强调色，`done` 用完成绿。右栏 Tasks 不用进度条，进度由编号节点的状态与卡头「已完成 N/M」表达。旁边已有说明文字时它不抢焦点；单独出现时（`standalone`）可聚焦，计数在悬停提示与读屏中读出。总量未知的等待继续用 `Spinner`。
 
 共享空态区分紧凑区块与填充面板用途。带动作组的资源空态以有边界的中性实色承载标题、说明和动作；只有文案的紧凑空态不画边框盒，就地显示一行（或标题加说明）安静文字；Tools 的 MCP 保持紧凑，独立资源页使用剩余空间。资源列表行以实色表面、细边框和明确 hover/focus/selected 状态承载内容，长名称可换行，状态不能被挤掉；技能 description 不在列表展开。
 
@@ -278,9 +298,10 @@ Composer 底栏用量环悬停显示占用百分比，点开是上下文面板�
 
 ## Transcript 卡壳
 
-审批卡、Work Process tool 卡、Asked 卡、计划卡、计划阅读面板、handoff 建议行、子代理委派卡、Tasks 快照卡、图像缩略图与 Compact 摘要共用 `--transcript-card-*` 变量。
+审批卡、Asked 卡、计划卡、计划阅读面板、handoff 建议行、子代理委派卡、Tasks 快照卡、图像缩略图与展开后的 Working 步骤共用 `--transcript-card-*` 变量：与设置分组同一种细边框容器（`--container-border`、`--container-fill`）。
 
-- 普通工具和子代理共用 transcript 卡头组件：图标、标题、状态、耗时和箭头同一行，细线下方为正文。
+- Working 的工具、图片、网页与 Compact 是步骤行，每步自己没有底色和边框，相邻行 2px，图标、标题、结果摘要、状态、耗时和箭头同一行；一个回合里连续的步骤行合成一张卡（一回合一卡，思考与叙述在卡外），回合层次由卡与轨道一起表达；展开是挂在标题下的细边框容器（规则见 `workbench-and-transcript.md`）。
+- 普通工具和子代理共用 transcript 卡头组件：图标、标题、状态、耗时和箭头同一行；子代理与 Tasks 快照是容器，卡头下方为正文。
 - 子代理的任务预览另占一行，与卡头共用点击和键盘入口；预览常规字重、次级文字色，溢出才淡出。
 - 卡片展开后直接排列冻结 capsule 的原话字段，不保留「委派任务」一级折叠或重复正文底壳；事实与引用、执行约束仅在有内容时出现。
 - 工作过程、最终回复与诊断为独立透明披露区，固定右端箭头和清晰 focus-visible。
@@ -296,20 +317,21 @@ Composer 底栏用量环悬停显示占用百分比，点开是上下文面板�
 
 Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头以「添加任务／已更新任务」区别事件，右端显示当刻 `已完成 / 总数` 和固定箭头，不显示伪造的工具耗时。
 
-- 批量创建只生成一张卡；卡内逐项沿用 Task 状态映射，以 `ui/TaskStatusMarker` 的状态图形代替序号（与右栏同一套语义色），完成项标题保持正文可读、由绿色对勾表达完成，只有取消项降为说明色并加删除线，受阻原因紧贴所属任务。
+- 批量创建只生成一张卡；卡内逐项是 `ui/TaskStatusMarker` 的状态图形（与卡头图标同列）、任务编号（对齐卡头标题左缘）（与右栏同一套编号；旧记录没有编号时按创建位置补）与阅读字号的标题，行距固定，原因与等待前置作为标题下第二行不改变行距；等待前置写成「等待任务 N：标题」，完成项标题退为次要色、由绿色对勾表达完成，只有取消项加删除线，受阻原因紧贴所属任务。右栏用编号节点，对话卡用状态图形加编号：对话里是历史记录，保持安静。
 - 逐项无独立底壳，长标题换行且窄屏不溢出。
 - 最新历史卡默认展开、较早卡默认收起，手动开合跨窗口化重挂载保留；旧记录缺少事件种类时显示中性「任务列表」。
-- 右栏 Tasks 展示最新任务状态：进度条、状态图形与最多两行标题，进行中的一项加粗，长列表折叠已完成项；不显示序号与重复的完成数文字，后台、实际 Agent 与模型只在悬停与详情中出现；定位时可展开相应的历史卡。
+- 右栏空卡画出它将要容纳的行的轮廓，尺寸与有内容时一致、横向铺满卡宽：任务是三个淡化的编号节点配标题条并用竖线相连，制品、输出与上下文是 28px 图标块配名称条，抓帧是一块 16:9 的画面占位；静止不动（不是加载骨架），下面一句阅读字号的次要色说明。
+- 右栏每个分区是一张卡（Claude 会话侧栏）：任务卡是一条竖向进度轴，每步一个 28px 编号节点（待开始描边、进行中实心强调色带光晕、完成 / 受阻 / 失败为状态色浅底配同色数字、取消为虚线圈），节点之间细线相连，旁边是阅读字号的标题；完成与取消划掉，进行中的一项铺中性填充并加粗；资源行是 28px 图标块加阅读字号名称
 
 任务预览只在外卡折叠时存在；外卡展开后从 DOM 卸载预览，正文位置只出现一份冻结 capsule 内容。
 
 - 点阵仅在折叠态位于卡头分隔线下、渐隐任务文字后方，与状态、耗时、箭头所在列左右对齐；展开后卸载点阵，卡头保持普通工具的单行高度，正常为8列三行，按槽位宽度收为6/4列或隐藏，高度不足时两行；4px点径与4px间距不拉伸，原预览行高不变，点数不暗示进度比例。
-- 事实与引用、执行约束在任务内容内部各占一张二级披露卡；诊断内的参数、父回执、实际发送内容、执行标识也各占一张。
-- 二级卡复用 transcript 边框、圆角与表面 token，以较轻标题区别于主区；收起只显示卡头，展开后由细线连接所属正文，卡与卡之间留白，不在整组外再套卡。
+- 子代理卡内只有一层框（卡片自己）：任务字段是左右两栏清单（字段名列宽 `--subagent-field-label`）；事实与引用、执行约束是清单里的折叠行（`WorkDisclosure` 的 `fold` 变体），展开后的子字段接在值列；工作过程、最终回复、实际发送内容是全宽分区行（`section` 变体，名称主文色），细线分隔；「复制诊断信息」是卡片右下角的动作。
+- 步骤展开后只有诊断动作时，不画空容器，只留右对齐的复制按钮；子代理里的回执读取（`DelegationDiagnostics`）与共享复制按钮同样处理。
 - 不可用记录显示说明而非空展开入口，hover 保持低对比且 focus-visible 保留圆角焦点轮廓。
 - 任务原话字段在同一内容流按语义章节排版；任务与最终回复不另套正文气泡。
 - 最终回复沿用 `MessageMarkdown` 的首尾及段落语义。
-- 原始内容在所属二级卡内复用工具回执排版并按页面延伸。
+- 原始内容在所属分区内复用工具回执排版并按页面延伸。
 - 工作过程不加正文壳，嵌入时仅由披露正文提供起始留白；主子工具行共用一棵语义 DOM 和工具卡骨架，紧凑样式只收紧卡内内边距，同层事件边框间距统一 --space-2，不去除普通工具的边框、卡头分隔线或正文归属。
 - `background_wait` 仍是轻量事件。
 - 共享工具列表仅约束直属步骤，不隐藏子执行时间线。
@@ -324,12 +346,12 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 
 ## 模态尺寸
 
-计划预览使用Transcript现有实色卡壳与正文刻度，长正文限高且仅在溢出时对文本末端淡出；遮罩不覆盖状态与阅读动作，短内容自然收缩。审批门保留Composer壳，handoff使用md紧凑按钮、长标签自然换行，不添加序号圆圈；意见使用共享Textarea/IconButton，底栏复用sm模型胶囊。不得按生成图放大控件、字号和行距。
+计划预览使用 transcript 卡片容器与正文刻度，长正文限高且仅在溢出时对文本末端淡出；遮罩不覆盖状态与阅读动作，短内容自然收缩。审批门保留Composer壳，标题是阅读字号的问句；handoff 决策是与追问面板选项同款的整行（细边框、悬停加深、末尾箭头），长标签自然换行，不添加序号圆圈；意见使用共享Textarea/IconButton，底栏复用sm模型胶囊。不得按生成图放大控件、字号和行距。
 
 知识中心与 Settings 居中。
 
 - 知识中心外壳在 `88vw × 86vh`（硬顶 `120rem × 70rem`）内接最大 16:10。
-- Settings 独立确定宽度与高度，大屏以视口约六成宽、四分之三高为目标。
+- Settings 是紧凑窗口：宽 `min(64rem, 视口减两侧边距)`、高 `min(46rem, 视口减边距)`，与参考设置窗口同比例（约占 1440 宽屏幕的七成宽），内容铺满面板而不是在大窗口里留居中窄列。
 - backdrop `padding: var(--modal-workbench-inset)`（`--space-4`，`≤640px` 为 0），底为 `--modal-backdrop`（`--token-bg-app` 40% 压暗）加 `--modal-backdrop-filter`（`blur(16px)`）；组件 CSS 只写 `var(--modal-backdrop-filter)`，禁止字面量 `blur()`。
 - 960 堆叠导航，640 全屏去圆角。
 - 禁止再写互相覆盖的多段 media query。
@@ -340,7 +362,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 
 - Knowledge 保持空间 / 列表 / 详情三列（`grid-template-columns: 14rem minmax(17.5rem, 0.65fr) minmax(0, 1.35fr)`），左栏仅放视图与空间导航；类型与生命周期收进列表的筛选入口，以文字按钮表达多选；卡片信息默认折叠；960px 以下用空间 / 列表 / 详情切换且始终提供关闭入口。
 - Settings 保持八项导航，分为个人偏好（常规、外观）、模型连接（Model services）、智能体配置（Agents、Skills、Tools、Hooks、Policy）。
-- 左侧导航可搜索并跳转高亮；搜索结果用方向键移动、Enter 打开、Esc 清空，服务商也能按名字搜到并直接打开。
+- 左侧导航项 36px 高（`--control-height-lg`）、18px 图标、`--radius-lg` 圆角，行间 2px，搜索框同高；知识中心左栏用同一尺寸。左侧导航可搜索并跳转高亮；搜索结果用方向键移动、Enter 打开、Esc 清空，服务商也能按名字搜到并直接打开。
 - 资源页的 User / Project 作用域使用等宽分段控件。
 - 常规页不提供「资源与诊断」，只保留资源各自编辑页的只读「资源位置」。
 - 960px 以下导航单行横向滚动，640px 以下内容全屏。
@@ -351,7 +373,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 - 新建技能、钩子、MCP 等资源时标识留空，模板标识只作占位，保存时为空就地报错。
 - Agent Shell 的占位路径按宿主平台给出。
 - 资源空态共用 `EmptyState`，不添加装饰性文案；路径、模型名与元数据允许换行。
-- 说明文案仅保留操作条件、作用域和必要风险，内部实现细节留在文档。
+- 说明文案仅保留操作条件、作用域和必要风险，内部实现细节留在文档。每条说明一行左右（中文约 30 字内），一个区块的空态只有一句；不写「主进程」「route」「endpoint」这类实现词，也不夹英文模式名（写「自定义」「自动审查」，不写 Custom、Auto-review）。
 
 ## 任务子弹窗（TaskDialog）
 
@@ -366,9 +388,9 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 
 ## 轻量选择控件
 
-- **多选**用 `CheckPill`（勾选 + 文字，`role="checkbox"`，`aria-checked`，`is-selected`）或列表里的 `Checkbox`。两者共用空心方框 + 字色勾（`--checkbox-*`）。禁止 accent 实心方砖，禁止为多选画大方框卡片。`Switch` 是唯一胶囊，开态才灌 accent。
+- **多选**用 `CheckPill`（勾选 + 文字，`role="checkbox"`，`aria-checked`，`is-selected`）或列表里的 `Checkbox`。两者共用空心方框 + 字色勾（`--checkbox-*`）。禁止 accent 实心方砖，禁止为多选画大方框卡片。`Switch` 开态是反色轨道（`--switch-on-track`，主文色），不灌 accent。
 - **单选**用 `ui/RadioGroup`（明确单选组，`role="radiogroup"` / `radio`）或 `Tabs` 的 `variant="segmented"`（`role="tablist"`），前者用于导出范围与配置单选，后者用于主题模式、字号、「用户 / 项目」等视角切换；连续数值范围使用 `ui/Slider`（外观缩放、Capture 事件滑杆）替换原生 `<input type="range">` 与 `<input type="radio">`。
-  - 页面导航用默认 `underline`：细分隔线上一条强调色指示条滑动。
+  - 页面导航用默认 `underline`：细分隔线上一条主文色指示线（`--token-selection-indicator`）滑动。
   - 默认按内容宽度布局；同组需要统一铺满时显式使用 `fullWidth`。
   - Tab 可带图标与计数；下划线标签悬停只把文字提亮，不铺底色，指示条始终在最上层。
   - 空间不够时收起成图标：每个标签是等宽的一格，只显示图标，名称在悬停提示里，选中靠指示条表示，选中项不拉长；计数贴在图标右上角、格子之内，不被裁切。
@@ -387,6 +409,25 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 - 定位走 `useDynStyle`（CSP `style-src-attr 'none'`）；靠近视口右/下边缘翻转；约 390px 必须完整在 viewport 内。
 - `role="menu"` + `role="menuitem"`；Arrow / Home / End / Enter / Escape；Escape 把焦点还给原元素；入场动画保持正常播放。
 - 侧栏 Session/Project 自有菜单用 `data-owns-context-menu` 排除。
+
+## 窗口骨架
+
+- 窗口框架（标题栏、左栏、面板之间的缝）是一个表面 `--token-bg-app`，无分隔线。对话主区与右栏是浮在框架上的面板：`--token-bg-shell`、1px `--token-border-muted`、`--radius-lg`，与窗口边缘、底边和彼此之间留 `--space-2` 的缝；一侧栏收起或不存在时主区照样留缝，面板不贴窗口边。面板内的 `--token-bg-app` 指向面板自身，渐隐、吸顶头与凹槽因此与面板同色。
+- 左栏分区标题（「项目」）与设置分组标签同一写法：正文字号、次要色、中等字重。
+- 左栏两条文字边：分区标题与展开箭头一条；项目名、会话名、底部入口（知识中心、用户）的文字另一条。会话不画树线，靠缩进落到项目名那条边上。
+- 选中只有一种写法：中性填充块 `--token-selection-bg` 加主文色，不画指示条（同 `ui/ListRow`），左栏会话、设置导航与设置列表共用。
+- 标题栏按钮一个尺寸（`--control-height-md`）一种状态：静止次要色；对应面板或功能打开时主色；只有悬停与聚焦铺底。
+- 用户气泡是平的中性填充（`--control-fill`，`--radius-bubble`，无阴影、无尖角）。
+- 对话列：Working 步骤、回复、用户气泡与 Composer 共用同一条右边缘，Working 只在时间线那一侧缩进。顶部渐隐 24px（`--space-6`），不再留实色遮挡带。
+- Composer 空态是两行正文高（`COMPOSER_PROMPT_MIN_HEIGHT` 56），随内容长到 180。
+- Composer 聚焦边框取 Agent 色相的一半强度（与默认边框混合 55%）：输入框大部分时间处于聚焦，满强度的色环会是全屏最响的一条线；Send、Effort 与运行绕光保持满强度。
+- 权限胶囊：日常模式（默认、自动审查）用中性字色，只有去掉审批门的「完全访问」带状态色。
+- 回答正文是 reading 字号，标题不小于正文：二到六级标题都是 reading 字号 600，二级靠上方 `--space-6`、三四级靠 `--space-4` 区分；一级仍是 title 字号。
+- 查找与列出没有结果时，卡片正文只写计数（「0 个文件」），工具自己的回执句只在展开的输出里。
+- 两种表面：Transcript 卡是无边框的 `--surface-group`（主文色 4% 叠在面板上）；设置与知识中心里的分组和对象是细边框圆角容器（`--container-*`）。
+- 设置弹窗是一个表面：导航与页面同为 `--token-bg-shell`（深色 `#141414`，浅色近白），中间一条 `--token-border-muted` 竖线；导航从搜索框开始，没有品牌块；页标题下不画分隔线，标题直接开启页面。知识中心同样是一个表面：标题栏与三栏共用 `--token-bg-shell`，栏间发丝线；标题栏的「导入知识」是这个面唯一的主操作，空列表里的同一动作用 secondary。
+- 标题栏终端按钮的状态只用角上的状态点，不再给按钮加彩色边框。
+- 上手引导的步骤是卡片表面；当前步骤由强调色序号与它唯一的实色按钮表示，不再加发光边框。
 
 ## 窄屏 Workbench
 
@@ -477,7 +518,8 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 | 中文 | English | 说明 |
 |------|------|------|
 | 任务 | Task | 右栏与 Working 的任务 |
-| 智能体 | Agent | 名称本身保持英文，如 General、Verifier |
+| 智能体 | Agent | 名称本身保持英文，如 General、Verifier；中文界面里 Agent 不作普通名词出现（含报错与右栏空态） |
+| 技能 | Skill | 同上，中文界面不写 Skill |
 | 工作过程 | Working / Work process | 运行中叫「工作中」 |
 | 复制诊断信息 | Copy diagnostics | 对象的「⋯」内提供有文字的菜单项；错误的「复制详情」紧邻错误原因 |
 | 模型服务 | Model providers | 设置页 |
@@ -510,14 +552,15 @@ Terminal 抽屉（`features/terminal`）的表面带渐变：抽屉底为 `--tok
 
 ## Agents 设置
 
-Settings → Agents 顶部是「默认模型」「自动审查模型」「收尾复核模型」三行普通设置，位于用户 / 项目分段控件之上，因为它们是用户级设置。
+「默认模型」「自动审查模型」「收尾复核模型」三项是用户级设置，放在 Settings → 模型服务的「模型分工」分组，位于已配置服务之下。
 
-- 每行左边是标签和一句说明，右边是模型级联 Select 与推理档位 Select。
-- 三行同处一个网格，「模型 / 推理档位」列标签只在顶部出现一次，各行选择器按列对齐，行间用细分隔线。
+- 三项是一个容器里的三行（Antigravity 模型页的写法）：左边标签与一句说明，右边模型级联 Select 与推理档位 Select 并排，行间发丝线；警示句与错误在说明下方。窄面板里两个 Select 落到说明下面。
+- 列表栏与默认三行用同一个容器样式。设置窗口是紧凑尺寸，智能体与资源页在内容宽 44rem 以上保持列表与详情并排。
+- 三项默认模型不在智能体页，而在「模型服务」页的「模型分工」分组里（Antigravity 模型页的位置）：智能体页从顶部开始就是用户 / 项目切换与列表、详情，高度全部给智能体本身。
 - 「收尾复核模型」跟随的不是默认模型而是调查自己的模型：空选项写「跟随调查所用模型」与「跟随调查所用档位」（设了模型后档位空选项为「模型默认」）；它每次收尾都会额外产生一次模型调用，说明下方用警示句写出。
 - 每行的两个选择器以该行标签为组名；叶子控件 `AgentModelSelect`、`AgentReasoningSelect` 与单个 Agent 编辑区共用。
 - 「用户 / 项目」是视角切换，用分段控件（`SettingsScopeBar`，`variant="segmented"`），技能、MCP、钩子同用。
-- 列表栏头部一行：「智能体 · N」与「新建智能体」拆分按钮（箭头里是导入配置）；每行是图标、名称和最多两行的说明（次级正文）。
+- 列表栏头部一行：「智能体 · N」与「新建智能体」拆分按钮（箭头里是导入配置）；每行是单色图标、名称和一行说明（次级正文）。图标用次要色，选中、悬停与聚焦时主色；智能体自己的颜色只留在详情标题的图标块与 Composer，列表靠名字扫读。
 - 桌面列表约占编辑区三分之一。
 - 窄面板先选列表再进入详情，返回保留选中与焦点。
 - 折叠行仅显示有助于选择的权限范围或交接目标；展开可在原位置编辑。
@@ -558,7 +601,7 @@ pnpm run typecheck
 | Composer energy orbit、Active Signal 参数 | `check:work-process`（对照 CSS 的起始角与整圈旋转、2.85s、固定遮罩；1.6s / 200% / 36%） | — |
 | 右栏五标签单轨 | `check:right-rail` | — |
 | i18n 双语 key 一致、中英同值仅限白名单专有名词（按加载后的语言包判断，单双引号的 key 都算）；renderer `.ts` / `.tsx` 不写中文字符串、JSX 文字、可读属性里的字面文案与英文句子（Error 消息、`throw`、`console`、与外部消息的比较，以及 `message` / `detail` / `error` / `reason` 诊断字段只进「复制详情」，不算文案） | `check:i18n` | 0 |
-| 无效过渡（一条 transition 两条缓动）、图标只来自 `ui/Icon`、组件不内联 SVG 或文字图标、不把 `String(error)` / `error.message` 直接上屏、无 class 的 `role="alert"` 文字元素（role 写在任何位置都算）、组件 CSS 无字面颜色、保留资产回归；`:hover` 配键盘焦点、焦点与悬停可区分、无限动画有减少动效规则、平滑滚动经 `lib/motion`、提示可用键盘到达 | `check:ui-contract` | 0（另有其他改动持有的文件里的待修项，按文件计数，只降不升） |
+| 无效过渡（一条 transition 两条缓动）、图标只来自 `ui/Icon`、组件不内联 SVG 或文字图标、不把 `String(error)` / `error.message` 直接上屏、无 class 的 `role="alert"` 文字元素（role 写在任何位置都算）、组件 CSS 无字面颜色、保留资产回归；`:hover` 配键盘焦点、焦点与悬停可区分、无限动画有减少动效规则、平滑滚动经 `lib/motion`、提示可用键盘到达；选中不画指示条（`selection-bar`）、按钮不用强调色描边（`accent-outline-button`）、feature 不重画按钮面（`local-button-face`） | `check:ui-contract` | 0（另有其他改动持有的文件里的待修项，按文件计数，只降不升） |
 | 默认画面无 `session://`、长哈希、原始标识、裸状态码、字节数、回执句与「诊断」折叠 | `qa-walkthrough.mjs` 可见文字扫描 | 0 |
 
 `check:design-tokens` 豁免仅限 token 与动效定义层：`design-system.css`、`design-tokens.css`、`design-motion.css`、`design-base.css`、`design-reduced-motion.css`（与脚本的 `EXEMPT_PREFIXES` 一致）。新增豁免必须先改本文件再改脚本。
@@ -582,15 +625,16 @@ Case 阅读层按内容安排主次：预期 / 实际使用并列对照，短属
 - Settings 入口装配导航与弹层，`SettingsPageContent` 组合页面；`useSettingsNavigation` 统一未保存导航，各领域 controller 保留独立草稿、校验与保存语义。页面展示组件不直接调用 IPC。
 - Knowledge 查询、选中详情、导入、候选队列、导出和写入各有明确 controller（候选队列是 `useKnowledgeCandidateInbox`）。`useKnowledgeSelection` 是详情选择的唯一来源；查询或会话切换、关闭及卸载使旧请求失效。失效只阻止迟到结果更新界面，不冒充取消已经提交的写操作。
 - Composer 编辑／预览使用共享 segmented `Tabs`。Tabs 的 DOM ID 按实例生成；没有对应面板的选择控件不输出 `aria-controls`。编辑器内部焦点由 Composer 外壳呈现，不全局关闭焦点样式。
-- 基础控件负责焦点、选中、禁用与内容尺寸；领域层通过语义变量配置布局。ListRow 是无边框的扁平行，悬停给底色，选中用 `--token-selection-bg` 加左侧指示条；可选 `description` 作为第二行。ListRow 不因父列表高度不足而压缩内容，列表自己滚动。单行长文本使用 `OverflowFade`：保留完整 DOM / `title`，根据真实 overflow、ResizeObserver、字体加载与文本变化决定是否渐隐，空值仍占一行。ColorField 的紧凑布局与隐藏标签由组件自身管理。
+- 基础控件负责焦点、选中、禁用与内容尺寸；领域层通过语义变量配置布局。ListRow 是无边框的扁平行，悬停给底色，选中是中性填充块 `--token-selection-bg`（不画指示条）；可选 `description` 作为第二行。ListRow 不因父列表高度不足而压缩内容，列表自己滚动。单行长文本使用 `OverflowFade`：保留完整 DOM / `title`，根据真实 overflow、ResizeObserver、字体加载与文本变化决定是否渐隐，空值仍占一行。ColorField 的紧凑布局与隐藏标签由组件自身管理。
 - Provider、Agents、Tools、Appearance 与 Knowledge 的样式按展示职责组织；响应式规则跟随所属组件。CSS 入口仅声明加载关系，不恢复已替代的集中覆盖文件。
 - Settings 的 `AgentListItem` 在 feature 内组合 `ListRow` / `ModeGlyph` / `OverflowFade`，父级持有数据与选择状态。
-  - 每行沿用 ListRow 的扁平行与选中指示条，行间 `--space-1`；图形为 18px，位于 28px（`--control-height-sm`）无底色、无边框的图标列，不再使用图标底座。
+  - 每行沿用 ListRow 的扁平行与选中填充块，行间 `--space-1`；图形为 18px，位于 28px（`--control-height-sm`）无底色、无边框的图标列，不再使用图标底座。
   - 名称单行使用正文角色与 `--font-semibold`，描述次级正文最多两行，间隔 `--space-0-5`。
   - 上下内边距 `--space-2`，行高随字体与两行内容自然增长，不固定高度裁切。
   - 布局经 ListRow 变量配置，不依赖全局 kit 与 feature CSS 的加载顺序。
   - 选中不改变条目尺寸。
   - 等高与渐隐的工程证据不能替代图标比例、条目分隔和深浅主题的真实视觉验收。
+- 策略页的自定义权限规则分两组：文件访问（可读目录、可写目录）与命令（允许、拒绝的前缀）。策略页只放两行入口，写已保存的条数，有未保存改动时标「未保存」；点开是该组的二级页：「返回策略」、标题与一句说明、一行一条规则（类型下拉 + 文本 + 删除）、「添加规则」与一个保存。草稿随策略页保留，返回再进入不丢；保存后行里显示主进程确认（路径会被规范化）后的值，焦点回到打开它的那一行。存储仍是四个字符串列表。
 - 交接预载技能与能力配置的候选来自真实解析，可搜索多选；缺失或目标不可用的已选 ID 明示且不丢失，读取失败不显示为「没有技能」。策略资源排在全局运行设置之前，MCP 紧凑空态不遮蔽本机工具。
 - 技能、钩子、策略的列表行显示名称（技能取 frontmatter 的 `name`），不显示标识；钩子行第二行是用人话写的触发时机（「调用工具后」）。
   - MCP 列表每行只有「名称 · 状态点与一个词 · 启用开关」，开关直接保存这一项。
@@ -633,7 +677,7 @@ Composer 宽度分配：左组及图标 menu wrapper 不参与压缩；右组允
 - 禁止 viewport 规则恢复右组 flex-shrink:0。
 - <=720px 主内容轨道使用留白内全宽，不继续使用桌面 77% 上限；模型名只对实际溢出文本渐隐，完整名留在 `title`。
 
-计划卡共用 transcript-card padding/border/radius，Working 里一张：次级表面、正文字号标题及四行摘要，并显示实际决策状态。回复中的计划卡（已批准）折叠时与之同形，展开后在原位变成全文：卡头左侧是类型、状态与开合箭头，右侧是导出、保存与复制；末尾居中一个 ghost「收起计划」；展开态不再有悬停描边和整卡指针。标题左对齐，正文为连续、有界 Markdown 预览，短内容自然收缩、长内容裁切，无分节折叠、内部 URI 或卡内滚动。整卡为唯一阅读入口，提供键盘操作与焦点环，不另设阅读按钮。Composer 计划门使用紧凑决策列表与常驻修改意见输入，执行所用的模型胶囊与停止按钮在标题行右侧，不重复标题/摘要，不以关闭或跳过隐式批准。
+计划卡、回复中的计划卡与「这版答复未发布」卡共用 transcript 卡片容器（`--transcript-card-surface`、边框与圆角），卡头与其它卡同一网格（图标 · 类型 …… 状态），标题与正文从标题列开始；正文后的「执行引用」是细线下的一条折叠行，不是卡里的第二个框。Working 里一张：阅读字号标题及四行摘要，并显示实际决策状态。回复中的计划卡（已批准）折叠时与之同形，展开后在原位变成全文：卡头左侧是类型、状态与开合箭头，右侧是导出、保存与复制；末尾居中一个 ghost「收起计划」；展开态不再有悬停描边和整卡指针。标题左对齐，正文为连续、有界 Markdown 预览，短内容自然收缩、长内容裁切，无分节折叠、内部 URI 或卡内滚动。整卡为唯一阅读入口，提供键盘操作与焦点环，不另设阅读按钮。Composer 计划门使用紧凑决策列表与常驻修改意见输入，执行所用的模型胶囊与停止按钮在标题行右侧，不重复标题/摘要，不以关闭或跳过隐式批准。
 
 计划阅读器左右严格对齐当前可见Composer的border-box，主内容顶部至少留space-4，像Context Window一样锚定Composer上方并留`--space-2`间距；实色卡片自然收缩，长正文按可用高度滚动，不铺满工作区，不模糊背景。
 

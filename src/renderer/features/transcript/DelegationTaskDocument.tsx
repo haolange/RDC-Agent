@@ -116,7 +116,7 @@ export const DelegationTaskDocument: React.FC<{
       </div>
       {facts.some(([, content]) => !!content) ? (
         <WorkDisclosure
-          variant="secondary-card"
+          variant="fold"
           title={t('chat.subagentFactsGroup')}
           open={factsOpen}
           onToggle={() => toggle('factsOpen')}
@@ -125,7 +125,7 @@ export const DelegationTaskDocument: React.FC<{
         </WorkDisclosure>
       ) : null}
       <WorkDisclosure
-        variant="secondary-card"
+        variant="fold"
         title={t('chat.subagentConstraintsGroup')}
         preview={budget}
         open={constraintsOpen}

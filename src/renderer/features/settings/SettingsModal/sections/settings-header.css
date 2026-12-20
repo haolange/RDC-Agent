@@ -5,9 +5,10 @@
   justify-content: space-between;
   gap: var(--space-4);
   min-height: var(--space-16);
-  padding: var(--space-3) var(--settings-panel-inset);
-  border-bottom: 1px solid var(--token-border-muted);
-  background: var(--token-bg-shell);
+  /* The title opens the page like Antigravity's and Grok's: no bar under it, the page continues below. */
+  padding: var(--space-5) var(--space-4) var(--space-1) var(--settings-panel-inset);
+  border-bottom: 0;
+  background: transparent;
 }
 
 .settings-modal-title {

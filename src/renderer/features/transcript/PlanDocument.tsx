@@ -58,7 +58,7 @@ export const PlanDocumentBody: React.FC<{ document: PlanDocument }> = ({ documen
           <MessageMarkdown content={document.parts.body} />
           {document.parts.appendix ? (
             <Details
-              variant="panel"
+              variant="inline"
               className="plan-document__appendix"
               data-testid="plan-appendix"
               summary={t('chat.planReviewExecutionReferences')}

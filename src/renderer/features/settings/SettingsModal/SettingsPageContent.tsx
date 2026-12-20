@@ -146,6 +146,8 @@ export function SettingsPageContent({
 
       {activeSection === 'models' && (
         <ModelsSettings
+          settings={settings}
+          onAgentModelOps={handleAgentModelOps}
           accountProviders={accountProviders}
           providerCatalog={providerCatalog}
           providerCatalogCategories={providerCatalogCategories}
@@ -194,16 +196,18 @@ export function SettingsPageContent({
 
       {activeSection === 'tools' && (
         <section className="settings-page settings-page-tools" data-settings-search="tools">
-          <header className="settings-section-header">
-            <div className="settings-section-title">{t('settings.mcpServicesTitle')}</div>
-            <p className="settings-section-description">{t('settings.mcpServicesHint')}</p>
-          </header>
-          <McpServicesPanel
-            overview={runtime.overview}
-            scope={resourceScope}
-            onScopeChange={setResourceScope}
-            onChanged={runtime.setOverview}
-          />
+          <div className="settings-block settings-mcp-section">
+            <header className="settings-section-header">
+              <div className="settings-section-title">{t('settings.mcpServicesTitle')}</div>
+              <p className="settings-section-description">{t('settings.mcpServicesHint')}</p>
+            </header>
+            <McpServicesPanel
+              overview={runtime.overview}
+              scope={resourceScope}
+              onScopeChange={setResourceScope}
+              onChanged={runtime.setOverview}
+            />
+          </div>
           <ToolsSettings
             rdcCliDraft={rdcCliDraft}
             codeInterpreterDraft={codeInterpreterDraft}

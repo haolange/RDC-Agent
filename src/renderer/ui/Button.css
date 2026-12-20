@@ -5,9 +5,10 @@
   gap: var(--space-2);
   min-height: var(--btn-height-md);
   padding: var(--btn-padding-md);
-  border: 1px solid var(--token-border-default);
+  /* Filled, borderless face; the transparent border keeps the box and lets forced colors draw a boundary. */
+  border: 1px solid transparent;
   border-radius: var(--btn-radius);
-  background: var(--token-bg-raised);
+  background: var(--btn-secondary-bg);
   color: var(--token-text-primary);
   font-size: var(--btn-font-size);
   font-weight: var(--btn-font-weight);
@@ -23,8 +24,7 @@
 
 .button:hover:not(:disabled),
 .button:focus-visible:not(:disabled) {
-  background: var(--token-bg-raised);
-  border-color: var(--token-border-strong);
+  background: var(--btn-secondary-bg-hover);
 }
 
 .button:focus-visible {
@@ -42,23 +42,15 @@
   cursor: not-allowed;
 }
 
-:where(.button-primary) {
-  --btn-primary-bg: var(--token-bg-raised);
-  --btn-primary-bg-hover: color-mix(in srgb, var(--token-accent-primary) 10%, var(--token-bg-raised));
-  --btn-primary-text: var(--token-accent-primary);
-  --btn-primary-border: var(--token-accent-primary);
-}
-
+/* The one solid accent face on a surface: the action the surface exists for. */
 .button-primary {
   background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-border);
   color: var(--btn-primary-text);
 }
 
 .button-primary:hover:not(:disabled),
 .button-primary:focus-visible:not(:disabled) {
   background: var(--btn-primary-bg-hover);
-  border-color: var(--btn-primary-border);
 }
 
 .button-secondary {
@@ -82,7 +74,6 @@
 
 .button-danger {
   background: color-mix(in srgb, var(--token-status-error) 12%, transparent);
-  border-color: color-mix(in srgb, var(--token-status-error) 30%, transparent);
   color: var(--token-status-error);
 }
 

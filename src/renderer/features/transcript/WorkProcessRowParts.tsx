@@ -8,7 +8,15 @@ import { PlainButton } from '../../ui/PlainButton';
 import { WorkCardHeader } from './WorkCardHeader';
 import { getRowStatusLabel } from './workProcessStatus';
 import { WorkProcessRailIcon } from './WorkProcessRailIcon';
-import { CardBody, FamilyDetail, ToolApprovalCallout, type ToolRowModel } from './WorkProcessToolCardParts';
+import {
+  CardBody,
+  CardInlineSummary,
+  FamilyDetail,
+  ToolApprovalCallout,
+  inlineNeedsFullText,
+  inlineSummaryOf,
+  type ToolRowModel,
+} from './WorkProcessToolCardParts';
 import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { usePlanReader } from './PlanReaderHost';
 import { isTrackActivity } from './workProcessTrack';
@@ -36,9 +44,17 @@ const PlanReadAction: React.FC<{ plan: NonNullable<ToolRowModel['planReview']> }
   );
 };
 
+/** Under a second is the ordinary pace of a step; only a slow, running or failed step keeps its time in view. */
+function isQuickStep(row: ToolRowModel): boolean {
+  if (row.status !== 'complete' || row.startedAt === undefined || row.completedAt === undefined) return false;
+  return row.completedAt - row.startedAt < 1000;
+}
+
 function hasToolDetails(row: ToolRowModel): boolean {
   return (
     row.previewLines.length > 0 ||
+    Boolean(row.bodyLines?.length) ||
+    inlineNeedsFullText(inlineSummaryOf(row)) ||
     Boolean(row.hookDiagnostics?.length) ||
     Boolean(row.commandText) ||
     Boolean(row.pathChip) ||
@@ -88,13 +104,7 @@ export const ToolRow: React.FC<{
       : '';
   const isBackgroundWait = row.toolName === 'background_wait';
   const compact = density === 'compact' || isBackgroundWait;
-  const payloadText = row.bodyText?.trim() ?? '';
-  const hasPayloadSurface =
-    payloadText.length > 160 &&
-    (row.family === 'shell' ||
-      payloadText.startsWith('{') ||
-      payloadText.startsWith('[') ||
-      payloadText.includes('\n'));
+  const inlineSummary = inlineSummaryOf(row);
 
   const toggleExpanded = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -111,7 +121,7 @@ export const ToolRow: React.FC<{
       <WorkProcessRailIcon row={row} />
       <div className="work-process-step-content">
         <div
-          className={`work-process-tool-card status-${row.status}${expanded ? ' is-expanded' : ''}${canExpand ? ' is-expandable' : ''}${compact ? ' is-compact' : ''}${isBackgroundWait ? ' is-background-wait' : ''}${hasPayloadSurface ? ' has-payload' : ''}`}
+          className={`work-process-tool-card status-${row.status}${expanded ? ' is-expanded' : ''}${canExpand ? ' is-expandable' : ''}${compact ? ' is-compact' : ''}${isBackgroundWait ? ' is-background-wait' : ''}`}
           data-testid="work-process-tool-card"
           data-family={row.family}
           data-locate={canExpand || undefined}
@@ -121,7 +131,9 @@ export const ToolRow: React.FC<{
             expanded={canExpand ? expanded : undefined}
             disabled={!canExpand}
             duration={row.duration}
+            quietDuration={isQuickStep(row)}
             title={verbLabel}
+            titleMeta={!isBackgroundWait || expanded ? <CardInlineSummary summary={inlineSummary} /> : null}
             icon={<Icon name={row.icon} className="work-process-icon work-process-tool-card-icon" />}
             titleContent={
               <ActiveSignalText active={isTrackActivity(row)} tone="info">
@@ -173,6 +185,9 @@ export const ToolRow: React.FC<{
             <div className="work-process-tool-card-expand">
               {hasApproval ? <ToolApprovalCallout approval={row.approval!} /> : null}
               {row.planReview ? <PlanReadAction plan={row.planReview} /> : null}
+              {inlineSummary && inlineNeedsFullText(inlineSummary) ? (
+                <p className="work-process-tool-card-caption">{inlineSummary.text}</p>
+              ) : null}
               <FamilyDetail row={row} />
               {row.hookDiagnostics?.length ? (
                 <div className="work-process-tool-hook-details" aria-label={t('chat.workProcessHookDiagnostics')}>

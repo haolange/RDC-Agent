@@ -12,8 +12,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--token-border-subtle);
-  border-radius: var(--radius-md);
+  border: var(--transcript-card-border);
+  border-radius: var(--transcript-card-radius);
+  background: var(--transcript-card-surface);
+  overflow: hidden;
 }
 
 .usage-turn + .usage-turn {

@@ -1,16 +1,18 @@
+/* Model rows sit in the list's container: a hairline between rows; an opened row lifts a step. */
 .settings-model-row {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-md);
-  background: var(--settings-subtle-bg);
+  padding: var(--space-3) var(--space-4);
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
 }
 
+.settings-model-row + .settings-model-row {
+  border-block-start: 1px solid var(--token-border-muted);
+}
+
 .settings-model-row.is-expanded {
-  background: var(--token-surface-sunken);
+  background: var(--surface-group);
 }
 
 .settings-model-columns,
@@ -41,7 +43,7 @@
 }
 
 .settings-model-row-label {
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .settings-model-row.is-disabled .settings-model-row-label,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { resolveHandoffLabel } from '@shared/utils/handoffLabels';
 import { Button } from '../../ui/Button';
+import { Chevron } from '../../ui/Chevron';
 import { useI18n } from '../../i18n';
 import type { PlanReviewHandoffOption } from '@shared/types/planReview';
 import './HandoffActionRow.css';
@@ -31,6 +32,7 @@ export const HandoffActionRow: React.FC<HandoffActionRowProps> = ({
           onClick={() => onSelect(option)}
         >
           <span className="handoff-action-row__label">{resolveHandoffLabel(option, language)}</span>
+          {presentation === 'decisions' ? <Chevron size={14} className="handoff-action-row__arrow" /> : null}
         </Button>
       ))}
     </div>

@@ -1,7 +1,7 @@
 /* Knowledge Center left rail: view navigation + space filters.
  *
- * One shared grid inside the panel body: 12px row inset, 16px icon lane,
- * 12px icon-to-text gap, so every text baseline lands at 40px.
+ * One shared grid inside the panel body: 12px row inset, 18px icon lane,
+ * 12px icon-to-text gap, matching the Settings navigation.
  *
  * Accent appears exactly twice: the current view's icon and the keyboard focus
  * ring. Everything else is grayscale, layered with 1px borders and solid fills. */
@@ -36,8 +36,16 @@
 
 /* ── View navigation: single select, marks the current view ── */
 
+/* The same row as the Settings navigation: 36px, 18px glyph, large radius, rows nearly touching. */
+.knowledge-center-navigation {
+  gap: var(--space-0-5);
+}
+
 .knowledge-center-nav-item.ui-list-row {
   align-items: center;
+  min-height: var(--control-height-lg);
+  padding-block: 0;
+  border-radius: var(--radius-lg);
   color: var(--token-text-secondary);
 }
 
@@ -57,7 +65,7 @@
 }
 
 .knowledge-center-nav-item.ui-list-row.is-selected .ui-list-row-leading {
-  color: var(--token-accent-primary);
+  color: var(--token-text-primary);
 }
 
 /* ── Space filters: multi select, on by default, must stay quiet ── */

@@ -6,6 +6,13 @@
   width: 100%;
 }
 
+/* Tools: the MCP section's title and description stack like every other section header. */
+.settings-page-tools .settings-mcp-section > .settings-section-header {
+  display: grid;
+  justify-content: start;
+  gap: var(--space-1);
+}
+
 .settings-page-general .settings-block {
   min-width: 0;
 }

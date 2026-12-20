@@ -16,7 +16,9 @@
   gap: var(--space-2) var(--space-3);
 }
 
+/* List page head: the group title on the left, the page's actions on the right. */
 .settings-provider-toolbar {
+  justify-content: space-between;
   column-gap: var(--space-4);
 }
 
@@ -31,8 +33,10 @@
 
 .settings-provider-group-title {
   margin: 0;
+  color: var(--token-text-secondary);
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
+  line-height: var(--type-body-line);
 }
 
 .settings-provider-grid {

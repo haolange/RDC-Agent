@@ -58,10 +58,11 @@
   padding-inline: var(--space-3) var(--space-1);
 }
 
+/* The group label reads like a Settings group label: body size, secondary ink, medium weight. */
 .session-section-title {
   margin: 0;
-  font-size: var(--type-meta-size);
-  font-weight: var(--font-semibold);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-medium);
   color: var(--token-text-secondary);
   letter-spacing: var(--tracking-normal);
 }

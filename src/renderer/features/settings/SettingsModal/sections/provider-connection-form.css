@@ -69,7 +69,7 @@
 }
 
 .settings-provider-endpoint-preview {
-  grid-template-columns: minmax(8rem, 0.3fr) minmax(0, 0.7fr);
+  grid-template-columns: minmax(8rem, 30fr) minmax(0, 70fr);
   align-items: center;
   padding: 0;
   border: 0;

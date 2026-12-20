@@ -27,7 +27,7 @@ export const enComposer = {
   'composer.effort.levelOff': 'Off',
   'composer.effort.reasoningUnavailable': '{level} (unavailable)',
   'composer.effort.reasoningUnavailableHint':
-    'The Agent reasoning level is unavailable or unverified for this model. Choose a supported level or update Agent settings.',
+    "This model doesn't support the agent's reasoning level, or it's unconfirmed. Choose another level or change the agent.",
   'composer.effort.reasoningUnverifiedHint': 'This model does not declare adjustable reasoning levels.',
   'composer.effort.reasoningFixedHint': 'This model uses a fixed reasoning level.',
   'composer.effort.reasoningNoLevelsHint': 'This model does not support adjustable reasoning levels.',
@@ -93,12 +93,12 @@ export const enComposer = {
   'composer.permission.full-access': 'Full access',
   'composer.permission.custom': 'Custom',
   'composer.permission.defaultDesc':
-    'Routine tools and reversible replay experiments run after host checks. You decide actions that need extra permission.',
+    'Routine tools and reversible replay experiments run after host checks; extra permission asks you.',
   'composer.permission.auto-reviewDesc':
-    'Routine tools and reversible replay experiments run after host checks. A model assesses local commands or Python when review is needed. Actions requiring your approval ask you.',
+    'Like Default, but a model reviews local commands and Python first; you are asked only when your approval is needed.',
   'composer.permission.full-accessDesc':
-    'Trust local file and command access. Tool ceilings, protected files and explicit approval requirements still apply.',
-  'composer.permission.customDesc': 'Follows the access roots and command rules in Settings › Policy.',
+    'Trusts local files and commands. Tool ceilings, protected files and explicit approvals still apply.',
+  'composer.permission.customDesc': 'Follows the folder and command rules in Settings › Policy.',
   'composer.toolApprovalContext': 'Approval context',
   'composer.toolApprovalEscalated': "Auto-review couldn't confirm: {checks}. Decide whether to run it this once.",
   'composer.toolApprovalSubmitFailed': 'Unable to submit the approval decision.',

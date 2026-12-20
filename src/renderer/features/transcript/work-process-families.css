@@ -37,6 +37,17 @@
   gap: var(--space-2);
   min-width: 0;
 }
+/* Copying a path waits for the pointer or focus on that path, so at rest the opened step shows one copy action (its
+ * diagnostics, in the corner), not two identical icons side by side. Touch screens keep it visible. */
+@media (hover: hover) {
+  .work-process-family-path > .work-process-tool-card-copy {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+  .work-process-family-path:is(:hover, :focus-within) > .work-process-tool-card-copy {
+    opacity: 1;
+  }
+}
 
 .work-process-outcome-title {
   flex: 1 1 auto;

@@ -39,7 +39,7 @@ const ChipRow: React.FC<{ chips?: string[] }> = ({ chips }) => {
   );
 };
 
-const PathRow: React.FC<{ path: string }> = ({ path }) => (
+export const PathRow: React.FC<{ path: string }> = ({ path }) => (
   <div className="work-process-family-path">
     <code className="work-process-tool-card-path" tabIndex={0} data-tooltip={path}>
       {path}
@@ -78,16 +78,10 @@ const InterpreterDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
 };
 
 const MemoryBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
-  const sample = row.bodyText?.trim() || row.previewLines[0] || '';
-  if (!row.chips?.length && !sample) return null;
+  if (!row.chips?.length) return null;
   return (
     <div className="work-process-tool-card-body family-memory">
       <ChipRow chips={row.chips} />
-      {sample ? (
-        <span className="work-process-tool-card-body-text is-summary" tabIndex={0} data-tooltip={sample}>
-          {sample}
-        </span>
-      ) : null}
     </div>
   );
 };
@@ -107,18 +101,6 @@ const MemoryDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   );
 };
 
-const SkillBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
-  const name = row.chips?.join(' · ') || row.target;
-  if (!name) return null;
-  return (
-    <div className="work-process-tool-card-body family-skill">
-      <span className="work-process-tool-card-body-text is-summary" tabIndex={0} data-tooltip={name}>
-        {name}
-      </span>
-    </div>
-  );
-};
-
 const SkillDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   const description = row.previewLines[0] || row.bodyText?.trim() || '';
   const path = row.pathChip?.trim() || '';
@@ -132,16 +114,10 @@ const SkillDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
 };
 
 const McpBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
-  const summary = row.bodyText?.trim() || row.previewLines[0] || '';
-  if (!row.chips?.length && !summary) return null;
+  if (!row.chips?.length) return null;
   return (
     <div className="work-process-tool-card-body family-mcp">
       <ChipRow chips={row.chips} />
-      {summary ? (
-        <span className="work-process-tool-card-body-text is-summary" tabIndex={0} data-tooltip={summary}>
-          {summary}
-        </span>
-      ) : null}
     </div>
   );
 };
@@ -164,11 +140,10 @@ const RuntimeBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
       </div>
     );
   }
-  if (!row.chips?.length && !row.bodyText) return null;
+  if (!row.chips?.length) return null;
   return (
     <div className="work-process-tool-card-body family-runtime">
       <ChipRow chips={row.chips} />
-      {row.bodyText ? <span className="work-process-tool-card-body-text is-summary">{row.bodyText}</span> : null}
     </div>
   );
 };
@@ -198,10 +173,21 @@ const RuntimeDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   );
 };
 
+/**
+ * The words a dedicated family shows on its own line, after the title: the memory it found, the skill it loaded, what
+ * an MCP tool or a runtime step answered. Code, paths and chips stay below as content.
+ */
+export function familyInlineSummary(row: ToolRowModel): string {
+  if (row.family === 'memory') return row.bodyText?.trim() || row.previewLines[0] || '';
+  if (row.family === 'skill') return row.chips?.join(' · ') || row.target;
+  if (row.family === 'mcp') return row.bodyText?.trim() || row.previewLines[0] || '';
+  if (row.family === 'runtime') return row.pathChip?.trim() ? '' : row.bodyText?.trim() || '';
+  return '';
+}
+
 export const FamilyLayerBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   if (row.family === 'interpreter') return <InterpreterBody row={row} />;
   if (row.family === 'memory') return <MemoryBody row={row} />;
-  if (row.family === 'skill') return <SkillBody row={row} />;
   if (row.family === 'mcp') return <McpBody row={row} />;
   if (row.family === 'runtime') return <RuntimeBody row={row} />;
   return null;

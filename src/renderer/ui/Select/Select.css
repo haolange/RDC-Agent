@@ -27,18 +27,18 @@
   flex: 1 1 auto;
 }
 
+/* A select is a filled control like a button (it opens a menu, nobody types in it); no outline. */
 .dropdown-select-trigger.variant-field {
   min-height: var(--control-height-md);
   padding: 0 var(--space-3);
-  border: 1px solid var(--input-border);
-  border-radius: var(--control-radius);
-  background: var(--input-bg);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius-pill);
+  background: var(--control-fill);
 }
 
 .dropdown-select-trigger.variant-field:hover:not(:disabled),
 .dropdown-select.is-open .dropdown-select-trigger.variant-field {
-  border-color: var(--input-border-hover);
-  background: var(--input-bg-hover);
+  background: var(--control-fill-hover);
   box-shadow: none;
 }
 
@@ -141,7 +141,9 @@
   border-radius: inherit;
 }
 
+/* The menu opens flush under its trigger like a native menu, so it carries no pointer tip. */
 .dropdown-select-menu-caret {
+  display: none;
   position: absolute;
   left: var(--dropdown-caret-x);
   z-index: var(--z-local-1);

@@ -152,6 +152,25 @@ describe('tool result presentation by tool type', () => {
       bodyLines: ['a', 'b'],
       previewLines: ['a', 'b'],
     });
+    // Nothing matched: the count is the result; the tool's receipt sentence stays in the expanded output only.
+    expect(
+      present('glob', envelope('(no matches for pattern "**/*.rdc")', { matched: 0 }), { pattern: '**/*.rdc' }),
+    ).toEqual({
+      previewKind: 'generic',
+      bodyText: '0 files',
+      bodyLines: [],
+      previewLines: ['(no matches for pattern "**/*.rdc")'],
+    });
+    expect(
+      present('grep', envelope('(no matches for pattern "pipeline")', { matchedLines: 0, matchedFiles: 0 }), {
+        pattern: 'pipeline',
+      }),
+    ).toEqual({
+      previewKind: 'generic',
+      bodyText: '0 matches · 0 files',
+      bodyLines: [],
+      previewLines: ['(no matches for pattern "pipeline")'],
+    });
     expect(present('web_search', envelope('Search query: x'), { query: 'x' })).toEqual({
       previewKind: 'web',
       previewLines: [],

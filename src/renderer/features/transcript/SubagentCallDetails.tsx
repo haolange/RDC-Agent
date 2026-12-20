@@ -36,7 +36,7 @@ function SentPrompt({
     available: header?.sentPromptAvailable === true,
   });
   return (
-    <WorkDisclosure variant="secondary-card" title={t('chat.subagentSentPrompt')} open={open} onToggle={toggle}>
+    <WorkDisclosure title={t('chat.subagentSentPrompt')} open={open} onToggle={toggle}>
       {content.text ? <pre className="work-process-subagent-sent-prompt">{content.text}</pre> : null}
       {content.loading ? (
         <span role="status" aria-label={t('chat.subagentLoading')}>

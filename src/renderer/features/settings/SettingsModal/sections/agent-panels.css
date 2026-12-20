@@ -8,8 +8,8 @@
 }
 
 .settings-agent-panel.is-open {
-  border-radius: var(--radius-md);
-  background: var(--token-surface-sunken);
+  border-radius: var(--radius-lg);
+  background: var(--surface-group);
 }
 
 .settings-agent-panel-toggle.button {
@@ -19,7 +19,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-2);
+  padding: var(--space-1) var(--space-2);
   white-space: normal;
   border: 0;
   border-radius: var(--radius-md);
@@ -65,7 +65,7 @@
 .settings-agent-panel-title {
   min-width: 0;
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .settings-agent-panel-body {

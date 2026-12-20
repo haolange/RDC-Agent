@@ -122,7 +122,7 @@
   box-shadow: inset 0 -2px 0 var(--token-selection-indicator);
 }
 
-/* Segmented: a sunken track with one raised thumb that slides to the selection. */
+/* Segmented: the filled control track with one lighter thumb that slides to the selection; no outlines. */
 .ui-tabs.is-segmented {
   gap: var(--space-2);
 }
@@ -132,24 +132,24 @@
   align-self: flex-start;
   gap: 0;
   padding: var(--space-0-5);
-  border-radius: var(--radius-md);
-  background: var(--token-surface-sunken);
-  box-shadow: inset 0 0 0 1px var(--token-border-subtle);
+  border-radius: var(--control-radius-pill);
+  background: var(--control-fill);
 }
 
+/* Segments share spare width but never shrink below their label: a clipped option cannot be read. */
 .ui-tabs.is-segmented .ui-tabs-tab {
-  flex: 1;
-  min-width: var(--ui-tabs-min-width, 0);
+  flex: 1 1 auto;
+  min-width: var(--ui-tabs-min-width, max-content);
   min-height: var(--control-height-sm);
 }
 
 .ui-tabs.is-segmented .ui-tabs-indicator,
 .ui-tabs.is-segmented .ui-tabs-list:not(.is-measured) .ui-tabs-tab.is-selected {
-  border-radius: var(--radius-sm);
-  background: var(--token-bg-raised);
+  border-radius: var(--control-radius-pill);
+  background: var(--control-thumb);
   box-shadow:
     var(--token-elevation-1),
-    inset 0 0 0 1px var(--ui-tabs-accent, var(--token-border-default));
+    inset 0 0 0 1px var(--ui-tabs-accent, transparent);
 }
 
 .ui-tabs.is-segmented .ui-tabs-indicator {

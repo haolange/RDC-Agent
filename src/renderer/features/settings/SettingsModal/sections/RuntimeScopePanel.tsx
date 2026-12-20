@@ -48,8 +48,8 @@ export const RuntimeScopePanel: React.FC<{
   renderList?: (context: RuntimeScopeListContext) => React.ReactNode;
   /** Read-only detail for the selected resource when the editor lives in a dialog. */
   renderDetail?: (context: RuntimeScopeDetailContext) => React.ReactNode;
-  /** Description for the empty state below the default hint. */
-  emptyDescriptionExtra?: React.ReactNode;
+  /** Replaces the default one-line note under the empty title. */
+  emptyDescription?: React.ReactNode;
 }> = ({
   overview,
   scope,
@@ -63,7 +63,7 @@ export const RuntimeScopePanel: React.FC<{
   rowDescription,
   renderList,
   renderDetail,
-  emptyDescriptionExtra,
+  emptyDescription,
 }) => {
   const { t } = useI18n();
   const kind = kinds[0];
@@ -144,17 +144,7 @@ export const RuntimeScopePanel: React.FC<{
         emptyVariant={kind === 'skill' || kind === 'hook' ? 'panel' : 'inline'}
         isEmpty={showEmptyScope}
         emptyTitle={t('settings.scopeEmpty', { kind: kindLabel })}
-        emptyDescription={
-          emptyDescriptionExtra ? (
-            <>
-              {t('settings.scopeEmptyHint')}
-              <br />
-              {emptyDescriptionExtra}
-            </>
-          ) : (
-            t('settings.scopeEmptyHint')
-          )
-        }
+        emptyDescription={emptyDescription ?? t('settings.scopeEmptyHint')}
         emptyActions={
           <>
             <Button

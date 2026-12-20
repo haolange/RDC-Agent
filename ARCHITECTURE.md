@@ -32,7 +32,7 @@ RDC-Agent 是通用 agent workbench，并一等公民支持 RenderDoc `.rdc`。�
 
 - **入口**：默认顶层入口为 `general` / `debugger` / `analyzer` / `optimizer`。另有八个默认内部 builtin：`investigator` / `executor` / `researcher` / `reporter` / `verifier` / `structure-analyst` / `shader-analyst` / `pixel-analyst`。
 - **解析**：全部经同一 `builtin < user < project` 整资源解析与 Agents 设置管理；内部 profile 默认不出现在用户入口。历史 ask/plan/edit 及 S0 specialist id 一律拒绝。
-- **模型与方法**：模型与推理档位按目标 Agent 从 Settings → Agents 解析，方法由默认 Skill 装载，二者都不扩大权限。
+- **模型与方法**：模型与推理档位按目标 Agent 从用户设置 `agentModels` 解析（默认值在 Settings → 模型服务「模型分工」，逐 Agent 覆盖在 Settings → Agents），方法由默认 Skill 装载，二者都不扩大权限。
 - **Session rail** 为 `Tasks / Artifacts / Outputs / Context / Capture / Interject`。
 - **交接**：`handoffs` 只驱动建议行和计划门；用户批准并点声明后由 General 就地执行与交付，战略改变由用户切回 Mission。
 - **Knowledge** 使用 markdown-first 六 lane。
@@ -90,7 +90,7 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
 7. **失败有分类**：安全类 fail-closed；完整性 degrade-safe；可用性 recoverable。跨边界的失败是带登记码的 `AppError`，IPC 以错误结果返回，renderer 按码经 `humanizeError` 出文案。分类与错误契约权威见 `docs/contracts/failure-model.md`。
 8. **无 legacy 双轨**：新结构替代旧结构时直接收敛；不保留兼容 shim。持久化格式不带版本号，格式变更即 fail-fast 并点名文件或目录；不做运行时迁移，也不提供转换工具。
 9. **对话模型**：Composer 底栏与 `/model` 选择的是**当前对话模型**，不写回 Settings。
-   - Agent 的模型由 Settings → Agents 决定：用户设置 `agentModels` 保存默认模型与推理档位，加按 Agent 的逐字段覆盖。项目不能指定模型，`.agent.md` 不声明模型。未指定会话模型时，按当前 Agent 解析模型与推理档位。
+   - Agent 的模型由用户设置 `agentModels` 决定：默认模型与推理档位在 Settings → 模型服务的「模型分工」分组，按 Agent 的逐字段覆盖在 Settings → Agents。项目不能指定模型，`.agent.md` 不声明模型。未指定会话模型时，按当前 Agent 解析模型与推理档位。
    - 未 override 是显式可选状态（菜单「按 Agent 配置」与 `/model default`）：有 session 时清除写入 `SessionRecord.modelOverride = null`，无 session 时清 Composer 草稿。Agent route 当前不可执行时禁止清除。
    - `/model` 与底栏共用 EffectiveCatalog + `isAgentToolExecutableModel` 可选集；裸 `default` 先于 `provider:model` 解析，真名叫 `default` 的模型用 canonical `provider:model` 逃生。
    - 有 session 时写入 `SessionRecord.modelOverride`；无 session 时只记 Composer 草稿，首次发送随 `configurationCommit` 进入 `resolveAgentRoutePreflight`，并在 session 落地后粘性保存。
@@ -501,7 +501,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 
 四个默认顶层入口与八个默认内部 builtin 经同一有效快照加载；Settings、Composer 和 Conversation preflight 使用 project-aware 资源解析，资源读取不创建或改写 user seed。user/project 可覆盖合法 ID 或新增合法自定义 ID。
 
-- **冻结内容**：Profile 冻结身份与默认 Skill。模型与推理档位只来自 Settings → Agents（`agentModels.byAgent[id]` 逐字段覆盖 `agentModels.default`）。
+- **冻结内容**：Profile 冻结身份与默认 Skill。模型与推理档位只来自用户设置（`agentModels.byAgent[id]` 逐字段覆盖 `agentModels.default`；前者在 Settings → Agents 编辑，后者在 Settings → 模型服务「模型分工」）。
 - **移走的字段**：`.agent.md` 声明 `model` / `reasoning-level` / handoff `model` 时整份判无效（`AGENT_MANIFEST_FIELD_MOVED`），按优先级回落下层，诊断点名该文件；不提供迁移或转换，用户自行去掉字段，或在 Agents 页删除覆盖。
 - **复制内置**：复制时写入 `based-on: <内置 sourceHash>`；内置变化后显示「内置已更新」，并可对比、恢复内置。
 - **内部 Agent**：默认内部 Agent 经 Settings 配置并按需委派，Task 对必需执行和独立核验作真实准入。
@@ -704,7 +704,7 @@ Session 六卡：
 插话（Interject）取当前会话正在运行的根回合，通过会话事件显示已接收的实际用户输入。输入原话随根回合的 WorkTrace 落盘；右栏结算后归空，历史在同一 Working 中可查。投递沿下一次模型请求，Agent 的回应沿主对话呈现。
 
 - **Tasks** 消费 canonical `taskProjection`，是单一规范列表（`RightPanelViewModel.tasks: TaskRailItem[]`）。
-  - 按创建序排列，已完成项就地保留，与 transcript 同序同态；状态与标题分离，完成不划线，行内不显示序号；执行事实只在悬停与详情呈现。
+  - 按创建序排列，已完成项就地保留，与 transcript 同序同态；每行是会话内 Task 编号的节点（节点的填充就是状态）加标题，节点间竖线串成进度轴；进行中一行加底色与半粗，完成与取消划线；执行事实只在悬停与详情呈现。
   - 每项带 TaskRegistry 状态 `status` 与展示态 `displayState`：未完成、未取消的 Task 当前执行为 `failed` / `interrupted` 时显示为 `failed`；以 `partial` 结算的 Task 作为一等状态直接记为 `partial`（`displayState` 亦为 `partial`，即「部分完成」）；其余等于 `status`。
   - `execution` 只取当前执行记录的事实（`mode`、`dispatch` wait／background、实际 Agent、模型与推理档位），不从文本推断。
 - **Artifacts** 只投影 main-owned `rdc.investigation` Investigation Artifacts（不是 Working Directory 扫描，也不是 `output_register`）。`InvestigationArtifactRow` 携带完整 `contentHash`（renderer 只缩显）。
@@ -726,10 +726,10 @@ main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组
 
 密度与布局：
 
-- Transcript Task 快照默认只显示标题与真实状态，原因按项展开并保留历史定位。
+- Transcript Task 快照每行是状态图形、Task 编号与标题，状态原因与依赖等待直接写在标题下，保留历史定位。
 - Artifacts 只显示 main-owned 最新五项名称，Context 只显示现有顺序的前五项名称；超出时经「查看全部」弹窗访问，不撑长侧栏。
 - 制品整行打开预览；ID、哈希、版本与报告引用只经预览标题栏「⋯ › 复制诊断信息」离开界面。列表与预览沿用共享弹层栈及焦点管理，关闭后焦点回到打开它的行，行已被刷新替换时回到同一制品的新行。
-- 卡外壳在 empty / populated 之间不变；空内容用安静的线框插图，有内容只增高本卡，并在兄弟行间使用内部 hairline。
+- 卡外壳在 empty / populated 之间不变；空内容是与真实行同尺寸的淡色轮廓（Tasks 三个编号节点，资源类图标格加占位条，Capture 一个 16:9 画框），有内容只增高本卡；行间不画 hairline，Tasks 由节点间竖线相连。
 - Dock 在紧凑桌面宽度仍可用，仅在 `RIGHT_RAIL_DRAWER_BREAKPOINT`（920px）及以下或无法保住最小工作面时变为共享 overlay drawer。
 
 静态门禁：`pnpm run check:right-rail`，只认六卡。验收记录见 `docs/product/acceptance-ledger.md`。

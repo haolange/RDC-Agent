@@ -8,18 +8,34 @@
   min-height: var(--control-height-md);
 }
 
+/* As decisions (the plan gate), each way forward is a row like an answer in the ask panel: a quiet frame that firms
+ * up under the pointer, the label in primary ink, an arrow at the end. */
 .handoff-action-row.is-decisions {
   flex-direction: column;
+  gap: var(--space-1);
 }
 .handoff-action-row.is-decisions .handoff-action-row__button {
   width: 100%;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  min-height: var(--space-10);
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--token-border-muted);
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
   text-align: left;
   white-space: normal;
   --btn-radius: var(--radius-md);
-  background: var(--token-bg-panel);
+  background: color-mix(in srgb, var(--token-bg-raised) 48%, transparent);
+}
+.handoff-action-row.is-decisions .handoff-action-row__button:hover:not(:disabled),
+.handoff-action-row.is-decisions .handoff-action-row__button:focus-visible:not(:disabled) {
+  border-color: var(--token-border-strong);
+  background: color-mix(in srgb, var(--token-bg-raised) 72%, transparent);
+}
+.handoff-action-row__arrow {
+  flex-shrink: 0;
+  color: var(--token-text-secondary);
 }
 .handoff-action-row__label {
   min-width: 0;

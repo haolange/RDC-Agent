@@ -18,6 +18,7 @@ import type { RdcContextPanelViewModel, TaskContextPanelViewModel } from '@share
 
 type RailTab = 'tasks' | 'artifacts' | 'outputs' | 'context' | 'capture' | 'steering';
 
+/** Each section is one card, as in Claude's session sidebar: its title (and a count where one exists) over its content. */
 const RailSection: React.FC<{
   id: RailTab;
   title: string;
@@ -27,7 +28,7 @@ const RailSection: React.FC<{
 }> = ({ id, title, populated = false, meta, children }) => (
   <section className={`right-rail-section${populated ? ' is-populated' : ''}`} data-testid={`right-rail-${id}`}>
     <h2 className="right-rail-section-heading">
-      {title}
+      <span>{title}</span>
       {meta ? <span className="right-rail-section-meta">{meta}</span> : null}
     </h2>
     <div className="right-rail-section-content">{children}</div>
@@ -63,12 +64,6 @@ export const SessionRightRail: React.FC = () => {
   const hasTaskContext = Boolean(taskContext?.resources.length);
   const hasCapture = Boolean(taskContext && captureContext && captureContext.availableCaptures.length);
   const taskSessionId = tasks[0]?.sessionId ?? 'no-session';
-  const taskCount = tasks.length
-    ? t('control.rightRail.tasks.count', {
-        done: tasks.filter((task) => task.status === 'completed').length,
-        total: tasks.length,
-      })
-    : undefined;
 
   const tabs = [
     { id: 'tasks', label: t('control.rightRail.tasks.title'), icon: <Icon name="tasks" />, count: tasks.length },
@@ -109,7 +104,14 @@ export const SessionRightRail: React.FC = () => {
           <RailSection
             id="tasks"
             populated={tasks.length > 0}
-            meta={taskCount}
+            meta={
+              tasks.length
+                ? t('control.rightRail.tasks.count', {
+                    done: tasks.filter((task) => task.status === 'completed').length,
+                    total: tasks.length,
+                  })
+                : undefined
+            }
             title={t('control.rightRail.tasks.title')}
           >
             {tasks.length ? (
@@ -177,6 +179,7 @@ export const SessionRightRail: React.FC = () => {
         value={tab}
         onChange={(id) => setTab(id as RailTab)}
         label={t('control.rightRail.inspector')}
+        variant="segmented"
         fullWidth
         collapsible
       >

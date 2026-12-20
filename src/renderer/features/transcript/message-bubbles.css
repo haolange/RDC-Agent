@@ -10,12 +10,13 @@
   position: relative;
 }
 
+/* What you said is a flat neutral fill (Claude, Grok): no lift, no shadow, no tail. */
 .conversation-bubble-user {
-  background: var(--token-surface-raised);
+  background: var(--control-fill);
   color: var(--token-text-primary);
-  border: 1px solid var(--token-border-default);
-  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble-tail) var(--radius-bubble);
-  box-shadow: var(--token-shadow-card), var(--token-elevation-edge);
+  border: 1px solid transparent;
+  border-radius: var(--radius-bubble);
+  box-shadow: none;
 }
 
 .conversation-bubble-user .markdown-body {

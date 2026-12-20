@@ -42,11 +42,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--token-border-default);
-  background: var(--token-bg-shell);
+  background: var(--control-fill);
   color: var(--token-text-primary);
-  font-size: var(--type-title-size);
-  font-weight: var(--font-semibold);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-medium);
 }
 
 /* The nickname reads as text and becomes a field on hover and focus. */
@@ -107,8 +106,19 @@
   color: var(--token-status-error);
 }
 
+/* The chosen picture tile is outlined in ink, like every other selection here; the focus hue stays for focus. */
 .work-process-choice {
-  --ui-tabs-accent: var(--token-border-focus);
+  --ui-tabs-accent: color-mix(in srgb, var(--token-text-primary) 36%, transparent);
+}
+
+/* Picture tiles are tiles, not pills: the track and the chosen tile keep card corners. */
+.work-process-choice.ui-tabs.is-segmented .ui-tabs-list {
+  border-radius: var(--radius-lg);
+}
+
+.work-process-choice.ui-tabs.is-segmented .ui-tabs-indicator,
+.work-process-choice.ui-tabs.is-segmented .ui-tabs-list:not(.is-measured) .ui-tabs-tab.is-selected {
+  border-radius: var(--radius-md);
 }
 
 .work-process-choice .ui-tabs-tab {

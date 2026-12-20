@@ -1,41 +1,41 @@
-.settings-page {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
+/* A section is its title on the page and its rows in one container below it (Antigravity / Grok): a hairline
+ * frame, rounded like the window, rows divided by hairlines. Space separates one section from the next. */
 .settings-block {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-2);
   min-width: 0;
   min-height: 0;
-  padding: var(--space-5);
-  background: var(--settings-card-bg, var(--token-bg-raised));
-  border: 1px solid var(--token-border-card);
-  border-radius: var(--radius-lg);
 }
 
-.settings-block.is-rows {
-  gap: var(--space-2);
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
+/* Group labels sit quietly above their container (Grok): secondary ink, the container carries the structure. */
+.settings-block > .ui-section-header .ui-section-header-title {
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-medium);
+  line-height: var(--type-body-line);
 }
 
-.settings-block.is-rows + .settings-block.is-rows {
-  padding-block-start: var(--space-4);
-  border-block-start: 1px solid var(--token-border-muted);
+.settings-block.is-rows > .settings-block-body {
+  padding-inline: var(--space-4);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
-.settings-block.is-rows > .settings-block-body > .settings-field.is-row {
+.settings-block.is-rows > .settings-block-body > :not(.ui-textarea) {
   padding-block: var(--space-3);
 }
 
-.settings-block.is-rows > .settings-block-body > .settings-field.is-row + .settings-field.is-row {
-  border-block-start: 1px solid var(--token-border-subtle);
+/* A group that is one full-width editor is the editor itself: no frame around a framed field. */
+.settings-block.is-rows > .settings-block-body:has(> .ui-textarea:only-child) {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+}
+
+.settings-block.is-rows > .settings-block-body > * + * {
+  border-block-start: 1px solid var(--token-border-muted);
 }
 
 .settings-field-description {
@@ -82,23 +82,23 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
 }
 
 .settings-field-label {
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
   font-weight: var(--font-normal);
-  line-height: var(--leading-tight);
+  line-height: var(--leading-snug);
 }
 
-/* What a field or section changes: one readable sentence, body size, secondary ink. */
+/* What a field or section changes: one readable sentence, body size, secondary ink, set close under its label. */
 .settings-field-description,
 .settings-section-description {
   margin: 0;
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
+  line-height: var(--leading-snug);
 }
 
 .settings-field-warning {
@@ -145,21 +145,26 @@
 
 .settings-resource-split {
   display: grid;
-  grid-template-columns: minmax(13rem, 0.32fr) minmax(0, 0.68fr);
+  grid-template-columns: minmax(13rem, 32fr) minmax(0, 68fr);
   gap: var(--space-4);
   min-height: 0;
   flex: 1;
 }
 
+/* The list of a list/detail page is one soft tile, the same as the agents list. */
 .settings-resource-list-column {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  align-self: start;
+  max-height: 100%;
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
-  padding-inline-end: var(--space-1);
-  border-inline-end: 1px solid var(--token-border-muted);
+  padding: var(--space-2);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .settings-resource-split.is-detail-only {
@@ -181,7 +186,7 @@
   white-space: pre-line;
 }
 
-@container settings-panel (max-width: 60rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-resource-split {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -192,8 +197,6 @@
   }
 
   .settings-resource-list-column {
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--token-border-muted);
     max-height: 14rem;
   }
 }
@@ -218,9 +221,9 @@
 
 .settings-link {
   width: fit-content;
-  color: var(--token-accent-primary);
+  color: var(--token-text-link);
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .settings-required-field {
@@ -267,18 +270,18 @@
 }
 
 .settings-center-nav-item {
-  min-height: var(--control-height-md);
+  min-height: var(--control-height-lg);
   font-size: var(--type-body-size);
 }
 
 .settings-center-search.ui-search-field {
   width: 100%;
-  min-height: var(--control-height-md);
+  min-height: var(--control-height-lg);
 }
 
 .settings-center-search.ui-search-field .ui-input {
-  height: var(--control-height-md);
-  min-height: var(--control-height-md);
+  height: var(--control-height-lg);
+  min-height: var(--control-height-lg);
   box-sizing: border-box;
 }
 
@@ -377,8 +380,7 @@
   line-height: var(--leading-normal);
 }
 
-.settings-manifest-form-grid,
-.settings-permission-rules .settings-block-body {
+.settings-manifest-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
@@ -438,11 +440,16 @@
 
 .settings-capability-bucket,
 .settings-model-group,
-.settings-provider-oauth-manual-code,
-.settings-center-nav {
+.settings-provider-oauth-manual-code {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.settings-center-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
 }
 
 .settings-agent-identity-grid,

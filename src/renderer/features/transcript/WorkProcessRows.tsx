@@ -12,7 +12,7 @@ import { type WorkProcessRow } from './workProcessTypes';
 import { WorkProcessRailIcon } from './WorkProcessRailIcon';
 import { isActiveWorkProcessStatus } from './workProcessActiveSignal';
 import { ToolRow } from './WorkProcessRowParts';
-import { WorkCardHeader } from './WorkCardHeader';
+import { WorkCardHeader, WorkCardStaticHeader } from './WorkCardHeader';
 import { WorkRowTitle } from './WorkRowTitle';
 import { PlanCard } from './PlanCard';
 import { usePlanReader } from './PlanReaderHost';
@@ -159,26 +159,30 @@ export const UserInputRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'user
       <WorkProcessRailIcon row={row} />
       <div className="work-process-step-content">
         <div className="work-process-user-input" data-testid="work-process-user-input-transcript">
-          <div className="work-process-tool-card-header" data-work-node-heading>
-            {active ? (
-              <ActiveSignalText active tone="interaction" className="work-process-user-input-verb">
-                {headerText}
-              </ActiveSignalText>
-            ) : (
-              <span className="work-process-user-input-verb">{headerText}</span>
-            )}
-            {active ? (
-              <span className="work-process-user-input-progress">
-                {row.answeredCount}/{row.questionCount}
-              </span>
-            ) : null}
-          </div>
+          <WorkCardStaticHeader
+            icon={<Icon name="question" size={14} className="work-process-tool-card-icon" />}
+            title={headerText}
+            titleContent={
+              active ? (
+                <ActiveSignalText active tone="interaction">
+                  {headerText}
+                </ActiveSignalText>
+              ) : undefined
+            }
+            status={
+              active ? (
+                <span className="work-process-user-input-progress">
+                  {row.answeredCount}/{row.questionCount}
+                </span>
+              ) : null
+            }
+          />
           {row.items.length > 0 ? (
             <ol className="work-process-user-input-transcript">
               {row.items.map((item, index) => (
                 <li className="work-process-user-input-transcript-item" key={item.questionId}>
                   <span className="work-process-user-input-transcript-index" aria-hidden="true">
-                    {index + 1}.
+                    {index + 1}
                   </span>
                   <p className="work-process-user-input-transcript-question">{item.prompt}</p>
                   {item.answer ? (
@@ -205,25 +209,12 @@ export const UserInputRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'user
   );
 };
 
+/** A recorded permission decision: the shared card header (shield, what was decided, its state and time) and the
+ * decision's reason under it. */
 export const ApprovalRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'approval' }> }> = ({ row }) => {
   const { t } = useI18n();
   const statusLabel = row.status === 'complete' ? '' : getRowStatusLabel(row.status, t);
-  const summaryLine = (
-    <>
-      <span className="work-process-tool-line">
-        <span className="work-process-tool-verb">{row.verb}</span>
-        <span className="work-process-approval-message">{row.message}</span>
-      </span>
-      <span className="work-process-tool-meta">
-        {row.metaLines.map((line) => (
-          <span key={line}>{line}</span>
-        ))}
-        {row.duration ? <span>{row.duration}</span> : null}
-        {statusLabel ? <span>{statusLabel}</span> : null}
-      </span>
-    </>
-  );
-
+  const meta = [...row.metaLines, statusLabel].filter(Boolean).join(' · ');
   return (
     <li
       className={`work-process-step is-appear status-${row.status} kind-approval`}
@@ -232,9 +223,13 @@ export const ApprovalRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'appro
       <WorkProcessRailIcon row={row} />
       <div className="work-process-step-content">
         <div className="work-process-approval">
-          <div className="work-process-tool-summary work-process-tool-summary-static" data-work-node-heading>
-            {summaryLine}
-          </div>
+          <WorkCardStaticHeader
+            icon={<Icon name="shield" size={14} className="work-process-tool-card-icon" />}
+            title={row.verb}
+            status={meta ? <span>{meta}</span> : null}
+            duration={row.duration || undefined}
+            preview={row.message ? <span className="work-process-approval-message">{row.message}</span> : undefined}
+          />
         </div>
       </div>
     </li>

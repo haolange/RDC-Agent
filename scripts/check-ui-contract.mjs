@@ -24,6 +24,9 @@ const CEILINGS = {
   'smooth-scroll': 0,
   'tooltip-target': 0,
   'bare-button': 0,
+  'selection-bar': 0,
+  'accent-outline-button': 0,
+  'local-button-face': 0,
 };
 
 /** Token and motion definition layers may hold literal values; components may not. */
@@ -443,6 +446,36 @@ function literalColors() {
   return findings;
 }
 
+/**
+ * Selection is one neutral filled block (design-system.md「五条规则」): no pseudo-element may paint the selection
+ * indicator as a bar beside a selected row.
+ */
+function selectionBars() {
+  return allCssRules
+    .filter((rule) => componentCss.includes(rule.file))
+    .filter((rule) => rule.selectors.some((selector) => /::?(?:before|after)\b/.test(selector)))
+    .filter((rule) => /--token-selection-indicator/.test(rule.body))
+    .map((rule) => `${rule.file}:${rule.line} ${rule.selectors.join(', ')}`);
+}
+
+/** Accent is solid on the one primary action; an accent-outlined button is the retired second primary. */
+function accentOutlineButtons() {
+  return allCssRules
+    .filter((rule) => componentCss.includes(rule.file))
+    .filter((rule) => rule.selectors.some((selector) => /\.button\b|\.button-[a-z]/.test(selector)))
+    .filter((rule) => /(?:^|;)\s*(?:border(?:-[a-z-]+)?|box-shadow)\s*:[^;]*--token-accent-primary/.test(rule.body))
+    .map((rule) => `${rule.file}:${rule.line} ${rule.selectors.join(', ')}`);
+}
+
+/** Button faces live in ui/Button.css; features configure them through --btn-* variables, never repaint them. */
+function localButtonFaces() {
+  return allCssRules
+    .filter((rule) => componentCss.includes(rule.file) && !rule.file.endsWith('src/renderer/ui/Button.css'))
+    .filter((rule) => rule.selectors.some((selector) => /\.button-(?:primary|secondary)\b/.test(selector)))
+    .filter((rule) => /(?:^|;)\s*(?:background|border(?:-color)?)\s*:/.test(rule.body))
+    .map((rule) => `${rule.file}:${rule.line} ${rule.selectors.join(', ')}`);
+}
+
 /** Preserved design assets: each must keep its defining hook so a refactor cannot drop it silently. */
 function preservedAssets() {
   const css = files
@@ -465,6 +498,16 @@ function preservedAssets() {
       ) && !files.some((file) => /proximity/iu.test(read(file))),
     ],
     ['Thinking duration label', [...parseLocale('zh-CN').values()].some((value) => value.startsWith('已思考 · '))],
+    [
+      'Working turn track: the rail line and its event nodes, measured per turn',
+      /\.work-process-track::before\s*\{/.test(css) &&
+        /\.work-process-event-anchor\s*\{/.test(css) &&
+        fs.existsSync(path.join(rendererRoot, 'features/transcript/useWorkProcessTrack.ts')),
+    ],
+    [
+      'Composer focus border in the Agent accent',
+      /\.composer-shell:focus-within[^{]*\{[^}]*--composer-mode-accent/.test(css),
+    ],
   ];
   return checks.filter(([, present]) => !present).map(([name]) => name);
 }
@@ -496,6 +539,9 @@ const results = {
   'smooth-scroll': smoothScrolls(),
   'tooltip-target': tooltipTargets(),
   'bare-button': bareButtons(),
+  'selection-bar': selectionBars(),
+  'accent-outline-button': accentOutlineButtons(),
+  'local-button-face': localButtonFaces(),
 };
 
 const verbose = process.argv.includes('--verbose');

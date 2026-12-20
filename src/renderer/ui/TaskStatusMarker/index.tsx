@@ -10,6 +10,11 @@ export interface TaskStatusMarkerProps {
   status: TaskDisplayState;
   label: string;
   size?: TaskStatusMarkerSize;
+  /**
+   * The Task's session number. With it the marker becomes a numbered node: the number sits in a circle whose fill
+   * and ink carry the state, so the number and the state read as one mark.
+   */
+  number?: number;
 }
 
 const glyphs: Record<TaskDisplayState, React.ReactNode> = {
@@ -53,16 +58,27 @@ const glyphs: Record<TaskDisplayState, React.ReactNode> = {
   ),
 };
 
-/** One glyph per Task display state; color comes from the `--token-task-*` family. */
-export const TaskStatusMarker: React.FC<TaskStatusMarkerProps> = ({ status, label, size = 'md' }) => (
+/** One glyph per Task display state, or the Task's number in a state-coloured node; colour comes from `--token-task-*`. */
+export const TaskStatusMarker: React.FC<TaskStatusMarkerProps> = ({ status, label, size = 'md', number }) => (
   <span
-    className={cn('task-status-marker', `is-${status.replace('_', '-')}`, `is-size-${size}`)}
+    className={cn(
+      'task-status-marker',
+      `is-${status.replace('_', '-')}`,
+      `is-size-${size}`,
+      number !== undefined && 'is-numbered',
+    )}
     role="img"
     aria-label={label}
     data-tooltip={label}
   >
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      {glyphs[status]}
-    </svg>
+    {number !== undefined ? (
+      <span className="task-status-marker-number" aria-hidden="true">
+        {number}
+      </span>
+    ) : (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        {glyphs[status]}
+      </svg>
+    )}
   </span>
 );

@@ -2,9 +2,9 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  border: 1px solid var(--token-border-muted);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--token-bg-raised);
+  background: var(--surface-group);
   overflow: hidden;
 }
 

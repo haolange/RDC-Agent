@@ -4,9 +4,9 @@
   gap: var(--space-4);
   min-width: 0;
   padding: var(--space-4);
-  border: 1px solid var(--token-border-card);
-  border-radius: var(--radius-card);
-  background: var(--token-bg-raised);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
 }
 
 .settings-provider-card-identity {
@@ -22,7 +22,7 @@
   width: var(--space-10);
   height: var(--space-10);
   color: var(--token-text-primary);
-  background: var(--token-bg-panel);
+  background: var(--control-fill);
   border-radius: var(--radius-md);
 }
 
@@ -35,7 +35,7 @@
 
 .settings-provider-card-name {
   color: var(--token-text-primary);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .settings-provider-card-actions,

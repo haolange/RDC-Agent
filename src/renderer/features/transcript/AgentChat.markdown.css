@@ -206,6 +206,12 @@
   height: auto;
 }
 
+.markdown-mermaid-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .markdown-mermaid-error {
   margin: 0;
   color: var(--token-status-error);
@@ -260,7 +266,7 @@
   max-height: min(60vh, 480px);
   margin: 0 0 var(--space-3);
   overflow: auto;
-  border: 1px solid var(--token-border-default);
+  border: 1px solid var(--container-border);
   border-radius: var(--radius-card);
 }
 
@@ -277,9 +283,9 @@
   position: sticky;
   top: 0;
   z-index: var(--z-local-1);
-  background: var(--token-bg-raised);
-  color: var(--token-text-primary);
-  font-weight: var(--font-semibold);
+  background: var(--token-bg-panel);
+  color: var(--token-text-secondary);
+  font-weight: var(--font-medium);
 }
 
 .markdown-body th,
@@ -288,7 +294,7 @@
   max-width: 36ch;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--token-border-muted);
-  border-right: 1px solid var(--token-border-muted);
+  line-height: var(--type-body-line);
   text-align: left;
   vertical-align: top;
 }
@@ -296,11 +302,6 @@
 .markdown-body th:first-child,
 .markdown-body td:first-child {
   white-space: nowrap;
-}
-
-.markdown-body th:last-child,
-.markdown-body td:last-child {
-  border-right: 0;
 }
 
 .markdown-body tbody tr:last-child td {
@@ -332,8 +333,19 @@
   margin-bottom: 0;
 }
 
-.conversation-bubble-assistant .markdown-body h3 {
-  margin: var(--space-3) 0 var(--space-1);
+/* An answer's body is reading size, so no heading drops below it: sections and sub-sections share the reading size
+ * in semibold and differ by the space above them; the fifth and sixth levels step back in ink. */
+.conversation-bubble-assistant .markdown-body :is(h2, h3, h4, h5, h6) {
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
+}
+
+.conversation-bubble-assistant .markdown-body h2 {
+  margin: var(--space-6) 0 var(--space-2);
+}
+
+.conversation-bubble-assistant .markdown-body :is(h3, h4) {
+  margin: var(--space-4) 0 var(--space-1);
 }
 
 .conversation-bubble-streaming-empty {

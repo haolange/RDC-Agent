@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CONTEXT_COMPACTION_PERCENT_MAX,
   CONTEXT_COMPACTION_PERCENT_MIN,
@@ -11,8 +11,10 @@ import { useAppSettingsStore } from '../../../../stores/appSettingsStore';
 import { Select } from '../../../../ui/Select';
 import { Tabs } from '../../../../ui/Tabs';
 import { SettingsField, SettingsSection } from '../parts';
-import { CustomPermissionFields } from './CustomPermissionFields';
+import { CustomPermissionPage, CustomPermissionSummary } from './CustomPermissionFields';
+import { useCustomPermissionDraft } from './useCustomPermissionDraft';
 import { RuntimeScopePanel } from './RuntimeScopePanel';
+import type { PermissionRuleGroup } from './customPermissionRules';
 import type { RdcRuntimeOverview } from '@shared/types/rdcRuntime';
 
 const COMPACTION_PERCENT_OPTIONS: number[] = (() => {
@@ -40,6 +42,25 @@ export const PolicySettings: React.FC<{
     deliverablePolicy(state.settings.agentRuntime, 'visual_report'),
   );
   const setDeliverablePolicy = useAppSettingsStore((state) => state.setDeliverablePolicy);
+  const permissionDraft = useCustomPermissionDraft();
+  // A rule group's page replaces the policy page; closing it returns focus to the group's row.
+  const [rulesPage, setRulesPage] = useState<PermissionRuleGroup | null>(null);
+  const [closedRulesPage, setClosedRulesPage] = useState<PermissionRuleGroup | null>(null);
+
+  if (rulesPage) {
+    return (
+      <section className="settings-page settings-page-policy" data-settings-search="policy">
+        <CustomPermissionPage
+          group={rulesPage}
+          draft={permissionDraft}
+          onBack={() => {
+            setClosedRulesPage(rulesPage);
+            setRulesPage(null);
+          }}
+        />
+      </section>
+    );
+  }
 
   return (
     <section className="settings-page settings-page-policy" data-settings-search="policy">
@@ -50,7 +71,7 @@ export const PolicySettings: React.FC<{
         kinds={['policy']}
         onChanged={onChanged}
         editorPresentation="dialog"
-        emptyDescriptionExtra={t('settings.policyEmptyBaseline')}
+        emptyDescription={t('settings.policyEmptyBaseline')}
       />
       <SettingsSection
         variant="rows"
@@ -102,7 +123,14 @@ export const PolicySettings: React.FC<{
           />
         </SettingsField>
       </SettingsSection>
-      <CustomPermissionFields />
+      <CustomPermissionSummary
+        draft={permissionDraft}
+        returnFocus={closedRulesPage}
+        onOpen={(group) => {
+          setClosedRulesPage(null);
+          setRulesPage(group);
+        }}
+      />
     </section>
   );
 };

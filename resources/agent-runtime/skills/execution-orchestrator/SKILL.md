@@ -16,7 +16,7 @@ General 做日常工作时用这份方法：回答问题、改文件、写代码
 
 ## Tasks
 
-需要跟踪交付时，用 `task_create` 一次建好全部 Task：写目标与 `completionRequirements`，确认覆盖交付要求。依赖用返回 ID 经 `task_update(addBlockedBy)` 建立。开工前仅一条 `in_progress`；完成交结构化 result，部分完成直接设 `task_update(status=partial)` 与 `missingRequirements`。结果引用的记录上有开放 Challenge 时，Task 不能完成：按 `requiredFollowUp` 补查，或收窄主张后由复审写成 resolved；缺口留着也不改变结论时写 wont_fix 并给出理由；都做不到就结算为 `partial`。
+需要跟踪交付时，用 `task_create` 一次建好全部 Task：写目标与 `completionRequirements`，确认覆盖交付要求。依赖用返回 ID 经 `task_update(addBlockedBy)` 建立；工具参数传 ID，向用户汇报时用编号（「任务 2 已完成，任务 3 等它的结果」），和右栏、对话里的任务卡一致。开工前仅一条 `in_progress`；完成交结构化 result，部分完成直接设 `task_update(status=partial)` 与 `missingRequirements`。结果引用的记录上有开放 Challenge 时，Task 不能完成：按 `requiredFollowUp` 补查，或收窄主张后由复审写成 resolved；缺口留着也不改变结论时写 wont_fix 并给出理由；都做不到就结算为 `partial`。
 
 声明前对照原计划和实际证据：没证明的结论和没执行的检查不是阻塞。交付要求未满足（调查以 $renderdoc-execution 的「交付标准」为准）且有可读的具体输入时，按原消费和期限续用同一 Task；否则声明 partial 并说明阻塞。
 

@@ -80,9 +80,9 @@
 .knowledge-inspector-stack {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--token-border-subtle);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--token-bg-raised);
+  background: var(--surface-group);
   overflow: hidden;
 }
 .knowledge-inspector-section + .knowledge-inspector-section {
@@ -305,16 +305,6 @@
   width: 100%;
   --ui-image-compare-max-height: min(28vh, 240px);
 }
-.knowledge-card-images-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-3);
-}
-.knowledge-card-images-pair > figure {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-}
 .knowledge-card-image {
   display: flex;
   flex-direction: column;
@@ -374,12 +364,8 @@
 }
 @container knowledge-detail (max-width: 28rem) {
   .knowledge-case-facts,
-  .knowledge-symptom-comparison,
-  .knowledge-card-images-pair {
+  .knowledge-symptom-comparison {
     grid-template-columns: 1fr;
-  }
-  .knowledge-card-images-pair {
-    row-gap: var(--space-3);
   }
 }
 

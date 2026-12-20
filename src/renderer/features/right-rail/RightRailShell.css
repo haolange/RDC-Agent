@@ -7,25 +7,43 @@
   align-items: stretch;
   min-width: 0;
   min-height: 100%;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-4);
   background: var(--token-bg-shell);
   color: var(--token-text-secondary);
 }
 
+/* Each section is one card, as in Claude's session sidebar: a hairline frame with the faintest lift, its title at
+ * title size with a count on the right where one exists, then the content. */
 .right-rail-section {
   flex: 0 0 auto;
   inline-size: 100%;
   box-sizing: border-box;
   min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--container-border);
+  border-radius: var(--radius-xl);
+  background: var(--container-fill);
 }
 
 .right-rail-section-heading {
-  margin: 0 0 var(--space-2);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
   color: var(--token-text-primary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-title-size);
   font-weight: var(--font-semibold);
-  line-height: var(--leading-tight);
+  line-height: var(--type-title-line);
+}
+
+.right-rail-section-meta {
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .right-rail-section-content {
@@ -34,26 +52,29 @@
   min-width: 0;
 }
 
-.right-rail-empty-state.ui-empty-state {
-  align-items: flex-start;
+/* Nothing yet: the outline of the rows to come across the card, then one sentence, left-aligned like Claude's
+ * "Steps will show as the task unfolds." */
+.right-rail-empty-state.ui-empty-state.is-page {
+  align-items: stretch;
   justify-content: flex-start;
   min-height: 0;
   gap: var(--space-3);
-  padding: var(--space-3) 0;
+  padding: 0;
 }
 
 .right-rail-empty-state .ui-empty-state-visual {
   justify-content: flex-start;
-  width: min(100%, calc(var(--space-10) * 3));
+  width: 100%;
+  max-width: 100%;
   margin: 0;
 }
 
-.right-rail-empty-state.ui-empty-state .ui-empty-state-title {
+.right-rail-empty-state.ui-empty-state.is-page .ui-empty-state-title {
   margin: 0;
   color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-reading-size);
   font-weight: var(--font-normal);
-  line-height: var(--leading-normal);
+  line-height: var(--type-reading-line);
   text-align: left;
   text-wrap: pretty;
 }
@@ -71,17 +92,8 @@
   list-style: none;
 }
 
-/* A heading names an icon-only tab. When tab labels fit, only tab-specific metadata needs extra space. */
+/* The card title stays even when tab labels fit: it is the card's own head. */
 .right-rail-tabs {
   flex: 1 1 auto;
   min-height: 0;
-}
-
-.right-rail-tabs:not(.is-icon-only) .right-rail-section-heading:not(:has(.right-rail-section-meta)) {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

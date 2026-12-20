@@ -173,7 +173,7 @@
       "complexity": 44
     },
     "src/renderer/features/transcript/WorkProcessRowParts.tsx": {
-      "complexity": 60
+      "complexity": 57
     },
     "src/renderer/features/transcript/workProcessToolContentShared.ts": {
       "complexity": 45

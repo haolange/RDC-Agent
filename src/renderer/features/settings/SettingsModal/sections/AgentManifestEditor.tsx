@@ -82,11 +82,7 @@ export const AgentManifestEditor: React.FC<AgentManifestEditorProps> = ({
             <div className="settings-agent-editor-name-row">
               <span className="settings-agent-editor-name">{selectedAgent.name}</span>
               {provenanceScope ? (
-                <Badge
-                  tone={provenanceScope === 'builtin' ? 'accent' : 'neutral'}
-                  variant="outline"
-                  data-testid="settings-agent-provenance"
-                >
+                <Badge tone="neutral" variant="outline" data-testid="settings-agent-provenance">
                   {provenanceLabel(provenanceScope, t)}
                 </Badge>
               ) : null}

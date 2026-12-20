@@ -16,8 +16,8 @@
   justify-content: space-between;
   min-height: var(--header-height);
   padding: 0 var(--space-1) 0 var(--space-3);
-  border-bottom: 1px solid var(--token-border-card);
-  background: var(--token-bg-shell);
+  border-bottom: 0;
+  background: var(--token-bg-app);
   -webkit-app-region: drag;
 }
 

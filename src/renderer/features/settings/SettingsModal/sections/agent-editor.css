@@ -25,11 +25,12 @@
   border-bottom: 1px solid var(--token-border-muted);
 }
 
+/* The editor is the detail column of a list/detail page: it sits on the page beside the list's divider. */
 .settings-manifest-editor {
-  border: 1px solid var(--token-border-card);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--token-bg-panel) 88%, var(--token-bg-shell));
-  border-color: var(--token-border-card);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .settings-manifest-editor-actions .button {
@@ -86,7 +87,7 @@
   overflow: auto;
 }
 
-@container settings-panel (max-width: 48rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-manifest-editor,
   .settings-page-agents .settings-manifest-editor,
   .settings-page-agents .settings-manifest-layout {
@@ -114,7 +115,7 @@
   }
 }
 
-@container settings-panel (max-width: 48rem) {
+@container settings-panel (max-width: 44rem) {
   .settings-page-agents .settings-manifest-editor,
   .settings-page-agents .settings-manifest-page,
   .settings-page-agents .settings-manifest-layout {

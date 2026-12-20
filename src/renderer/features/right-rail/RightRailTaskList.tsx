@@ -4,7 +4,6 @@ import { WORK_PROCESS_LOCATE_TASK_EVENT, type WorkProcessTaskLocationRequest } f
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { useModelDisplayLabel } from '../../hooks/useModelDisplayLabel';
 import { Chevron } from '../../ui/Chevron';
-import { ProgressBar } from '../../ui/ProgressBar';
 import { TaskStatusMarker } from '../../ui/TaskStatusMarker';
 import { PlainButton } from '../../ui/PlainButton';
 import type { TaskRailItem } from '@shared/types/trace';
@@ -26,22 +25,6 @@ const focusWorkProcessTask = (taskId: string): void => {
     )
     .at(-1);
   latest?.reveal();
-};
-
-/** The bar is the count: done / total is read on hover and by screen readers, never repeated as text beside it. */
-const TaskProgress: React.FC<{ done: number; total: number }> = ({ done, total }) => {
-  const { t } = useI18n();
-  return (
-    <div className="right-rail-task-progress">
-      <ProgressBar
-        value={done}
-        max={total}
-        tone="done"
-        standalone
-        label={t('control.rightRail.tasks.count', { done, total })}
-      />
-    </div>
-  );
 };
 
 /** Who ran the current execution and how, when that differs from the turn's own direct work: the row's hover text. */
@@ -66,14 +49,18 @@ const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, 
   const facts = useExecutionFacts(task);
   const waiting = task.status === 'pending' && Boolean(task.waitingOn?.length);
   const stateLabel = waiting ? t('chat.taskWaitingDependencies') : t(`chat.workProcessTaskStatus.${task.displayState}`);
+  const name = t('chat.taskNumbered', { number: task.number });
+  const waitingOn = (task.waitingOn ?? []).flatMap((wait) =>
+    wait.number === undefined ? [] : [t('chat.taskNumbered', { number: wait.number })],
+  );
   return (
     <li className={`right-rail-task-row status-${task.displayState}`}>
       <PlainButton
         onClick={() => focusWorkProcessTask(task.id)}
-        aria-label={`${task.title} · ${locateLabel}`}
-        data-tooltip={[task.title, stateLabel, ...facts].join(' · ')}
+        aria-label={`${name} ${task.title} · ${locateLabel}`}
+        data-tooltip={[`${name} ${task.title}`, stateLabel, ...waitingOn, ...facts].join(' · ')}
       >
-        <TaskStatusMarker size="sm" status={task.displayState} label={stateLabel} />
+        <TaskStatusMarker status={task.displayState} label={stateLabel} number={task.number} />
         <span className="right-rail-task-title">{task.title}</span>
       </PlainButton>
     </li>
@@ -89,7 +76,6 @@ export const RightRailTaskList: React.FC<{ tasks: TaskRailItem[]; locateLabel: s
     const visible = foldable && !showCompleted ? tasks.filter((task) => task.status !== 'completed') : tasks;
     return (
       <>
-        <TaskProgress done={done} total={tasks.length} />
         {foldable ? (
           <PlainButton
             className="right-rail-task-fold"

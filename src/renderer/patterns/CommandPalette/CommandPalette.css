@@ -104,7 +104,7 @@
 }
 
 .command-palette-item.is-selected .command-palette-item-icon {
-  color: var(--token-accent-primary);
+  color: var(--token-text-primary);
 }
 
 .command-palette-item-name {

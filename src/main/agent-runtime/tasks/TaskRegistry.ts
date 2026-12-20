@@ -30,6 +30,7 @@ import {
 import { CANCELLING_TASK_TREES, INVALID_RESULT_REFERENCE } from './TaskRegistryCore';
 import { TaskExecutionLedger } from './TaskExecutionLedger';
 import { missingRequirementKeys } from './taskDeliverables';
+import { nextTaskNumber } from './taskProjection';
 import {
   collectDescendants,
   dedupeIds,
@@ -132,6 +133,7 @@ export class TaskRegistry extends TaskExecutionLedger {
     return this.store.withLock('state', async () => {
       const prepared: TaskRecord[] = [];
       const base = Date.now();
+      let number = nextTaskNumber(await this.store.listTasks());
       for (const [index, input] of inputs.entries()) {
         if (!input.subject.trim()) throw new Error('Task subject is required.');
         const createdAt = base + index;
@@ -160,6 +162,7 @@ export class TaskRegistry extends TaskExecutionLedger {
         }
         prepared.push({
           id,
+          number: number++,
           subject: input.subject.trim(),
           description: input.description ?? '',
           status: 'pending',

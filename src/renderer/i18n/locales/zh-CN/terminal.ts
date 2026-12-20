@@ -16,7 +16,7 @@ export const zhTerminal = {
   'terminal.namespace': '来源',
   'terminal.namespaceAll': '全部',
   'terminal.namespaceSystem': '系统',
-  'terminal.namespaceAgent': 'Agent',
+  'terminal.namespaceAgent': '智能体',
   'terminal.namespaceTool': '工具',
   'terminal.namespaceDevice': '设备',
   'terminal.namespaceCapture': '抓帧',

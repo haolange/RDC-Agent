@@ -9,9 +9,10 @@
   height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   padding: 0 var(--space-3);
+  /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
   border-radius: var(--control-radius-pill);
-  border: 1px solid var(--token-border-default);
-  background: var(--token-surface-sunken);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--token-text-primary);
   cursor: pointer;
   transition:
@@ -46,7 +47,7 @@
 
 .composer-agent-pill-label {
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 
 .composer-agent-pill-caret {
@@ -54,4 +55,11 @@
   align-items: center;
   justify-content: center;
   color: var(--token-text-secondary);
+}
+
+/* Footer chips built on ui/Pill rest as ghosts like the rest of the footer: the shared pill outline and fill only
+ * come back with interaction or a state (open, selected, running), whose own rules keep their tones. */
+.composer-footer-bar .ui-pill:not(:hover):not(:focus-visible):not(.is-open):not(.is-selected):not(.is-running) {
+  border-color: transparent;
+  background: transparent;
 }

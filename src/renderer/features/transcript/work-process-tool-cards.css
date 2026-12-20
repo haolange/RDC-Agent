@@ -1,34 +1,26 @@
-/* ── Unified tool card ─────────────────────────────────────── */
+/* ── Working step line ───────────────────────────────────────
+ * A tool step is one line, as in Codex and Claude: glyph · what it did · what came back … status · duration · ›.
+ * No tile and no outline; the hover locate on the title is the only emphasis. What the step opens hangs from the
+ * title as a hairline container, and content that is itself the point of the step (images, web pages, code, an
+ * outcome) hangs from the title too. Task snapshots, subagents and decisions keep the transcript container. */
 .work-process-tool-card {
+  --work-row-indent: calc(var(--transcript-card-icon-size) + var(--space-2));
   width: 100%;
-  overflow: hidden;
-  border: var(--transcript-card-border);
-  border-radius: var(--transcript-card-radius);
-  background: var(--transcript-card-surface);
+  min-width: 0;
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
 }
 
-.work-process-tool-card.status-error {
-  border-color: color-mix(in srgb, var(--token-status-error) 45%, var(--token-border-muted));
+.work-process-tool-card.is-orphan-hook.severity-warning > .work-card-trigger {
+  --work-row-title-tone: var(--token-status-warning);
 }
-
-.work-process-tool-card.is-orphan-hook:not(.is-expanded) .work-process-tool-card-header {
-  border-bottom: 0;
-}
-.work-process-tool-card.is-orphan-hook.severity-warning {
-  border-color: color-mix(in srgb, var(--token-status-warning) 45%, var(--token-border-muted));
-}
-.work-process-tool-card.is-orphan-hook.severity-error {
-  border-color: color-mix(in srgb, var(--token-status-error) 45%, var(--token-border-muted));
+.work-process-tool-card.is-orphan-hook.severity-error > .work-card-trigger {
+  --work-row-title-tone: var(--token-status-error);
 }
 .work-process-orphan-hook-message {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--token-text-secondary);
-}
-.work-process-tool-card.is-orphan-hook .work-process-tool-card-expand {
-  padding-top: var(--space-2);
 }
 
 .work-process-tool-card-header {
@@ -37,16 +29,20 @@
   justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
-  min-height: var(--space-8);
+  min-height: var(--control-height-md);
   margin: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: 0;
-  border-bottom: 1px solid var(--token-border-muted);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: inherit;
+}
+
+.work-process-tool-card > .work-card-trigger > .work-process-tool-card-header {
+  min-height: var(--control-height-sm);
+  padding: 0;
 }
 
 .work-card-trigger {
@@ -61,12 +57,17 @@
   font-size: var(--type-body-size);
   cursor: pointer;
 }
-.work-card-trigger:disabled {
+.work-card-trigger:disabled,
+.work-card-trigger.is-static {
   cursor: default;
 }
 .work-card-trigger:focus-visible {
   outline: 2px solid var(--token-border-focus);
   outline-offset: var(--focus-ring-offset-inset);
+}
+.work-process-tool-card > .work-card-trigger:focus-visible {
+  border-radius: var(--radius-sm);
+  outline-offset: var(--focus-ring-offset);
 }
 .work-card-trigger.has-preview {
   display: flex;
@@ -77,6 +78,10 @@
   width: 100%;
   box-sizing: border-box;
 }
+/* Without a divider the preview reads as the header's body: it hangs from the title instead of floating. */
+.work-card-trigger.has-preview > .work-process-tool-card-header + .work-card-preview {
+  padding-top: 0;
+}
 .work-card-preview {
   display: flex;
   align-items: center;
@@ -85,6 +90,9 @@
   min-width: 0;
   padding: var(--space-2) var(--space-3);
   font-weight: var(--font-normal);
+}
+.work-process-tool-card > .work-card-trigger > .work-card-preview {
+  padding: 0 0 var(--space-1) var(--work-row-indent);
 }
 .work-card-preview-trailing {
   display: block;
@@ -98,6 +106,25 @@
   flex: 1 1 auto;
   gap: var(--space-2);
   min-width: 0;
+}
+
+/* What came back, on the title's line: a count, a lookup's answer, or the command in the code face. It gives way
+ * first when the line is short of room, and the opened step repeats it whole. */
+.work-process-tool-card-title > .work-row-title {
+  flex: 0 1 auto;
+}
+.work-card-inline {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
+}
+.work-card-inline.is-code {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
 }
 
 .work-process-tool-card-icon {
@@ -170,6 +197,26 @@
   font-size: var(--type-meta-size);
 }
 
+/* A line says what happened; how long a quick step took and the way in wait until the pointer or focus reaches it
+ * (Codex, Claude). Slow, running and failed steps keep their time; an opened step keeps its arrow. Opacity keeps the
+ * layout still and the words readable to assistive tech; touch screens keep both in view. */
+@media (hover: hover) {
+  .work-process-tool-card:not(.is-expanded) > .work-card-trigger .work-process-row-caret,
+  .work-process-tool-card > .work-card-trigger .work-card-duration.is-quiet {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+  .work-process-tool-card:is(:hover, :focus-within) > .work-card-trigger .work-process-row-caret,
+  .work-process-tool-card:is(:hover, :focus-within) > .work-card-trigger .work-card-duration.is-quiet {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .work-process-tool-card > .work-card-trigger :is(.work-process-row-caret, .work-card-duration.is-quiet) {
+    transition: none;
+  }
+}
+
 .work-process-tool-status-error {
   color: var(--token-status-error);
 }
@@ -180,6 +227,21 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-2) var(--space-3);
+}
+
+.work-process-tool-card > .work-process-tool-card-body,
+.work-process-tool-card > .work-process-image-summary {
+  padding: var(--space-1) 0 var(--space-1) var(--work-row-indent);
+}
+
+.work-process-tool-card
+  > :is(
+    .work-process-tool-diagnostic,
+    .work-process-tool-recovery,
+    .work-process-tool-hook-attention,
+    .work-process-tool-approval-attention
+  ) {
+  padding-inline: var(--work-row-indent) 0;
 }
 
 .work-process-tool-card-body.family-interpreter,
@@ -193,11 +255,6 @@
   gap: var(--space-2);
 }
 
-.work-process-tool-card-body.family-web .work-process-tool-card-body-text {
-  flex: 0 1 auto;
-  width: 100%;
-}
-
 .work-process-tool-card-body.family-web .work-process-web-pills {
   width: 100%;
 }
@@ -209,227 +266,22 @@
   gap: var(--space-1);
 }
 
-.work-process-tool-card-path,
-.work-process-tool-card-command,
-.work-process-tool-card-body-text {
+/* A path's copy button hugs the path, so it never sits beside the container's corner copy of the diagnostics. */
+.work-process-tool-card-path {
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--token-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-meta-size);
-}
-
-.work-process-tool-card-body-text {
-  font-family: var(--font-sans);
-  font-size: var(--type-body-size);
-  color: var(--token-text-secondary);
-}
-
-.work-process-tool-card-body-text.is-summary {
-  color: var(--token-text-secondary);
-}
-
-.work-process-tool-card-body-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  min-width: 0;
-}
-
-.work-process-tool-card-body-list-item {
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--token-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
 }
 
 .work-process-tool-card-copy {
   flex-shrink: 0;
   min-width: var(--space-6);
   padding-inline: var(--space-2);
-}
-
-.work-process-tool-card-expand {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0 var(--space-3) var(--space-3);
-  border-top: 1px solid var(--token-border-muted);
-}
-
-.work-process-tool-card-detail {
-  min-width: 0;
-  padding-top: var(--space-2);
-}
-
-.work-process-tool-card-preview,
-.work-process-shell-command,
-.work-process-shell-stdout {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--token-bg-app);
-  color: var(--token-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: calc(var(--type-meta-size) * 1.55 * 12);
-  overflow-y: auto;
-}
-
-.work-process-shell-command {
-  margin-bottom: var(--space-1);
-  color: var(--token-text-secondary);
-  background: color-mix(in srgb, var(--token-surface-raised-solid) 70%, transparent);
-  max-height: none;
-}
-
-.work-process-tool-card-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.work-process-tool-card-list-item {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--token-bg-app);
-  color: var(--token-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-  overflow-wrap: anywhere;
-}
-
-.work-process-tool-card-caption {
-  margin: 0 0 var(--space-2);
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--leading-normal);
-}
-
-.markdown-mermaid-fallback {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.work-process-tool-card-expand > .ui-copy-button {
-  align-self: flex-end;
-  margin-top: var(--space-2);
-}
-
-.work-process-tool-detail-heading {
-  display: block;
-  margin-bottom: var(--space-1);
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  font-weight: var(--font-semibold);
-}
-
-.work-process-tool-diagnostic {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  width: fit-content;
-  max-width: 100%;
-  margin: 0;
-  padding: var(--space-1) var(--space-3) var(--space-2);
-  border: 0;
-  background: transparent;
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-  text-align: left;
-  cursor: pointer;
-}
-
-.work-process-tool-diagnostic:hover,
-.work-process-tool-diagnostic.is-open {
-  color: var(--token-text-secondary);
-}
-
-.work-process-tool-diagnostic:focus-visible {
-  outline: 2px solid var(--token-border-focus);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.work-process-tool-diagnostic-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.work-process-tool-diagnostic-action {
-  flex-shrink: 0;
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* The host's recovery of an isolated replay: one sentence, quiet when rebuilt, a warning when it needs someone. */
-.work-process-tool-recovery {
-  margin: 0;
-  padding: var(--space-1) var(--space-3) var(--space-2);
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  overflow-wrap: anywhere;
-}
-.work-process-tool-recovery.is-warning {
-  color: var(--token-status-warning);
-}
-.work-process-tool-hook-attention {
-  padding: var(--space-1) var(--space-3) var(--space-2);
-  color: var(--token-status-warning);
-  font-size: var(--type-meta-size);
-  overflow-wrap: anywhere;
-}
-.work-process-tool-hook-attention.severity-error {
-  color: var(--token-status-error);
-}
-.work-process-tool-hook-details {
-  min-width: 0;
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.work-process-task-snapshot-list,
-.work-process-tool-hook-details ul {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  list-style: none;
-}
-.work-process-tool-hook-details li {
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  overflow-wrap: anywhere;
-}
-.work-process-tool-hook-details li + li {
-  margin-top: var(--space-1);
-}
-.work-process-tool-hook-details li.severity-warning {
-  color: var(--token-status-warning);
-}
-.work-process-tool-hook-details li.severity-error {
-  color: var(--token-status-error);
 }
 
 @media (max-width: 720px) {
@@ -441,8 +293,6 @@
 
 /* Truncated card text whose full value is a tooltip takes keyboard focus, so it shows the same focus ring. */
 .work-process-tool-card-path:focus-visible,
-.work-process-tool-card-body-text:focus-visible,
-.work-process-tool-card-body-list-item:focus-visible,
 .work-process-path-chip:focus-visible,
 .work-process-subagent-identifiers dd > span:focus-visible,
 a.work-process-web-item-title:focus-visible {

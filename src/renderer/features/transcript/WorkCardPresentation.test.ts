@@ -8,7 +8,7 @@ import { ClipboardContext } from '../../lib/clipboard';
 import { WorkCardHeader } from './WorkCardHeader';
 import { WorkDisclosure } from './WorkDisclosure';
 import { DelegationTaskDocument } from './DelegationTaskDocument';
-import { CardBody, FamilyDetail, type ToolRowModel } from './WorkProcessToolCardParts';
+import { CardBody, FamilyDetail, inlineSummaryOf, type ToolRowModel } from './WorkProcessToolCardParts';
 import { ToolRow } from './WorkProcessRowParts';
 import { DiagnosticRow } from './WorkProcessRows';
 import { ScopedWorkDisclosure } from './ScopedWorkDisclosure';
@@ -25,7 +25,7 @@ vi.mock('../../patterns/Markdown/MessageMarkdown', () => ({
   MessageMarkdown: ({ content }: { content: string }) => createElement('p', null, content),
 }));
 
-it('keeps skill identity in the compact body and exposes its copyable path only in details', () => {
+it('keeps skill identity on the step line and exposes its copyable path only in details', () => {
   const row: ToolRowModel = {
     type: 'tool',
     id: 'skill',
@@ -44,7 +44,7 @@ it('keeps skill identity in the compact body and exposes its copyable path only 
   };
   const body = renderToStaticMarkup(createElement(CardBody, { row }));
   const detail = renderToStaticMarkup(createElement(FamilyDetail, { row }));
-  expect(body).toContain('rdc-tool-shell');
+  expect(inlineSummaryOf(row)).toEqual({ text: 'rdc-tool-shell', code: false });
   expect(body).not.toContain('work-process-path-chip');
   expect(body).not.toContain('SKILL.md');
   expect(detail).toContain('/skills/rdc-tool-shell/SKILL.md');
@@ -238,18 +238,12 @@ it('keeps original fields reachable while hiding secondary groups initially and 
   expect(document.querySelector('.work-process-subagent-task-document')?.textContent).toContain('Original output');
   expect(document.querySelector('.work-process-subagent-task-document')?.textContent).not.toContain('Original fact');
   expect(document.querySelectorAll('.work-delegation-document > .work-disclosure')).toHaveLength(2);
-  expect(document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-secondary-card')).toHaveLength(
-    2,
-  );
+  expect(document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold')).toHaveLength(2);
   expect(
-    document.querySelectorAll(
-      '.work-delegation-document > .work-disclosure.variant-secondary-card > .work-disclosure-header',
-    ),
+    document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold > .work-disclosure-header'),
   ).toHaveLength(2);
   expect(
-    document.querySelectorAll(
-      '.work-delegation-document > .work-disclosure.variant-secondary-card > .work-disclosure-body',
-    ),
+    document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold > .work-disclosure-body'),
   ).toHaveLength(2);
 });
 
@@ -270,12 +264,14 @@ it('shows exact duplicate summary/output only once and keeps distinct output', (
     bodyText: 'Completion recorded.',
     bodyLines: ['Completion recorded.'],
   };
-  const render = (value: ToolRowModel) =>
-    new DOMParser().parseFromString(renderToStaticMarkup(createElement(CardBody, { row: value })), 'text/html').body
-      .textContent;
-  expect(render(row)).toBe('Completion recorded.');
-  expect(render({ ...row, bodyLines: ['Completion recorded.', 'Warning retained.'] })).toContain('Warning retained.');
-  expect(render({ ...row, bodyLines: ['Completion recorded!'] })).toContain('Completion recorded!');
+  const detail = (value: ToolRowModel) =>
+    new DOMParser().parseFromString(renderToStaticMarkup(createElement(FamilyDetail, { row: value })), 'text/html').body
+      .textContent ?? '';
+  expect(inlineSummaryOf(row)?.text).toBe('Completion recorded.');
+  expect(renderToStaticMarkup(createElement(CardBody, { row }))).toBe('');
+  expect(detail(row)).not.toContain('Completion recorded.');
+  expect(detail({ ...row, bodyLines: ['Completion recorded.', 'Warning retained.'] })).toContain('Warning retained.');
+  expect(detail({ ...row, bodyLines: ['Completion recorded!'] })).toContain('Completion recorded!');
 });
 
 it('uses one semantic tool card for normal, compact and background wait densities', () => {
@@ -433,7 +429,9 @@ it('keeps one event sequence and wording across process densities without invent
   for (const document of [normal, compact]) {
     expect(document.querySelectorAll('[data-testid="work-process-tool-card"]')).toHaveLength(3);
     expect(document.querySelectorAll('.work-process-tool-card-header')).toHaveLength(4);
-    expect(document.querySelectorAll('.work-process-tool-card-body')).toHaveLength(3);
+    // The search and the command say what came back on their own line; only the outcome keeps a body.
+    expect(document.querySelectorAll('.work-card-inline')).toHaveLength(2);
+    expect(document.querySelectorAll('.work-process-tool-card-body')).toHaveLength(1);
     expect(document.querySelector('[data-testid="work-process-hook-diagnostic-card"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="work-process-hook-diagnostic-card"]')?.textContent).not.toContain(
       'Hook custom-audit: completed',

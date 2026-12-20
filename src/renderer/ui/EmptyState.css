@@ -19,12 +19,13 @@
   text-wrap: balance;
 }
 
+/* Explanations are sentences, so they use body text in secondary ink; 12px stays for timestamps. */
 .ui-empty-state-description {
   margin: 0;
   max-width: 44ch;
   color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
@@ -56,11 +57,17 @@
   font-weight: var(--font-normal);
 }
 
+/* An empty resource is the container its items would fill, holding one sentence and its create action. */
 .ui-empty-state.is-panel {
-  padding: var(--space-6) var(--space-5);
-  border-radius: var(--radius-card);
-  background: var(--token-surface-sunken);
-  box-shadow: inset 0 0 0 1px var(--token-border-subtle);
+  padding: var(--space-8) var(--space-5);
+  border: 1px solid var(--container-border);
+  border-radius: var(--container-radius);
+  background: var(--container-fill);
+}
+
+.ui-empty-state.is-panel .ui-empty-state-title {
+  color: var(--token-text-primary);
+  font-weight: var(--font-medium);
 }
 
 .ui-empty-state.is-page {

@@ -1,6 +1,6 @@
 # Agent Manifest 与模型选择
 
-RDC-Agent 以 `.agent.md` 作为 agent 行为配置的唯一产品入口。Settings UI 读取和写入同一组文件，因此用户可以通过 GUI 或 Markdown 配置 agent。每个 Agent 用哪个模型和推理档位不在 `.agent.md` 里，而在 Settings → Agents（见「模型选择」）。
+RDC-Agent 以 `.agent.md` 作为 agent 行为配置的唯一产品入口。Settings UI 读取和写入同一组文件，因此用户可以通过 GUI 或 Markdown 配置 agent。每个 Agent 用哪个模型和推理档位不在 `.agent.md` 里，而在用户设置：默认值在 Settings → 模型服务的「模型分工」，逐 Agent 覆盖在 Settings → Agents（见「模型选择」）。
 
 ## Manifest 位置
 
@@ -63,7 +63,7 @@ Composer 与 orchestrator 的切换列表来自 `enabled && userInvocable` 为�
 
 ## 模型选择
 
-模型只存用户设置 `~/.rdc-agent/config.json` 的 `agentModels`（必有段，未设置时为空绑定）：`default` 是默认模型与推理档位，`byAgent[agentId]` 可只设模型或只设档位，缺的字段逐项取默认。可选的 `review` 是自动审查使用的模型与档位，同样逐项回落到默认，在 Settings → Agents 的「自动审查模型」一行编辑；它随回合冻结，从不沿用被审回合的模型，见 [`../contracts/permissions.md`](../contracts/permissions.md)「自动审查」。可选的 `closingReview` 是获批调查收尾复核使用的模型与档位，在「收尾复核模型」一行编辑：它从不回落到默认模型；未设置时沿用本次执行的模型与档位，只设档位时用执行的模型按该档位重新规划，设了模型则用该模型（未设档位时取模型默认）。它同样随回合冻结，设了却无法规划时获批执行在准备阶段失败，不借用其它模型，见 [`../contracts/runtime-kernel.md`](../contracts/runtime-kernel.md)「收尾复核」。项目不能指定模型。子执行按目标 Agent 解析，不继承父会话。Settings 改动立即生效于下一次请求。
+模型只存用户设置 `~/.rdc-agent/config.json` 的 `agentModels`（必有段，未设置时为空绑定）：`default` 是默认模型与推理档位，`byAgent[agentId]` 可只设模型或只设档位，缺的字段逐项取默认。可选的 `review` 是自动审查使用的模型与档位，同样逐项回落到默认，在 Settings → 模型服务「模型分工」的「自动审查模型」一行编辑（默认模型与下面的收尾复核模型也在这一组）；它随回合冻结，从不沿用被审回合的模型，见 [`../contracts/permissions.md`](../contracts/permissions.md)「自动审查」。可选的 `closingReview` 是获批调查收尾复核使用的模型与档位，在「收尾复核模型」一行编辑：它从不回落到默认模型；未设置时沿用本次执行的模型与档位，只设档位时用执行的模型按该档位重新规划，设了模型则用该模型（未设档位时取模型默认）。它同样随回合冻结，设了却无法规划时获批执行在准备阶段失败，不借用其它模型，见 [`../contracts/runtime-kernel.md`](../contracts/runtime-kernel.md)「收尾复核」。项目不能指定模型。子执行按目标 Agent 解析，不继承父会话。Settings 改动立即生效于下一次请求。
 
 Composer 和计划面板选择「按 Agent 配置」时，模型与推理档位取自当前 Agent，交接后取自执行 Agent。手调参数仅当前 Agent 有效，重选跟随会重置。明确选择模型时，覆盖和参数保留在会话中，首次发送前使用草稿。都未配置时提示选择模型。
 

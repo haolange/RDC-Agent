@@ -29,6 +29,7 @@ import {
 } from './taskExecutionSchemas';
 import { COMPLETED_TASK_CONTINUATION, TaskRegistry, type TaskRecord, type TaskStatus } from './TaskRegistry';
 import { readTaskBudgetSnapshot, type TaskLiveBudgetSnapshot } from './TaskBudgetSnapshot';
+import { taskNumbers } from './taskProjection';
 import type { CompletionRequirement } from '@shared/types/taskExecution';
 import type { TaskExecutionRequirements } from './taskExecutionSchemas';
 import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
@@ -149,10 +150,14 @@ export function createTaskCreateTool(
       }
       const creationTurnRef = context.getCreationTurnRef?.();
       const created = await registry.createTasks(items.map((item) => ({ ...item, creationTurnRef })));
+      const numbers = await sessionTaskNumbers(registry);
       let text = created
         .map((task) => {
-          const depsText = task.blockedBy.length > 0 ? ` (blockedBy: ${task.blockedBy.join(', ')})` : '';
-          return `Created ${task.id}: ${task.subject}${depsText}`;
+          const depsText =
+            task.blockedBy.length > 0
+              ? ` (blockedBy: ${task.blockedBy.map((id) => taskReference(id, numbers)).join(', ')})`
+              : '';
+          return `Created ${taskReference(task.id, numbers)}: ${task.subject}${depsText}`;
         })
         .join('\n');
       if (created.length > 1)
@@ -385,7 +390,14 @@ async function executeTaskUpdate(
     throw new Error('Status transitions cannot be combined with task definition updates.');
   }
   if (status && !result && !definitionChanged && task.status === status && !params.resumeCancelled) {
-    return textResult(task, [`Task ${task.id} is already ${status}; nothing changed.`], notes, []);
+    const numbers = await sessionTaskNumbers(registry);
+    return textResult(
+      task,
+      [`Task ${taskReference(task.id, numbers)} is already ${status}; nothing changed.`],
+      notes,
+      [],
+      numbers,
+    );
   }
   const updated = await applyStatusUpdate(registry, context, {
     task,
@@ -397,7 +409,14 @@ async function executeTaskUpdate(
     notes,
   });
   const unblocked = status === 'completed' || status === 'partial' ? await registry.getUnblockedTasks(updated.id) : [];
-  return textResult(updated, [`Updated ${updated.id}: ${updated.subject} [${updated.status}]`], notes, unblocked);
+  const numbers = await sessionTaskNumbers(registry);
+  return textResult(
+    updated,
+    [`Updated ${taskReference(updated.id, numbers)}: ${updated.subject} [${updated.status}]`],
+    notes,
+    unblocked,
+    numbers,
+  );
 }
 
 function textResult(
@@ -405,10 +424,13 @@ function textResult(
   lines: string[],
   notes: readonly string[],
   unblocked: readonly TaskRecord[],
+  numbers: ReadonlyMap<string, number>,
 ): AgentToolResult<TaskUpdateDetails> {
   const text = [
     ...lines,
-    ...(unblocked.length > 0 ? [`Unblocked: ${unblocked.map((t) => `${t.id} (${t.subject})`).join(', ')}`] : []),
+    ...(unblocked.length > 0
+      ? [`Unblocked: ${unblocked.map((t) => `${taskReference(t.id, numbers)} (${t.subject})`).join(', ')}`]
+      : []),
     ...notes.map((note) => `Note: ${note}`),
   ];
   return {
@@ -516,7 +538,8 @@ export function createTaskListTool(
           details: { count: 0 },
         } satisfies AgentToolResult<{ count: number }>;
       }
-      const lines = tasks.map(formatTaskLine);
+      const numbers = taskNumbers(allTasks);
+      const lines = tasks.map((task) => formatTaskLine(task, numbers));
       return {
         content: [{ type: 'text', text: lines.join('\n') }],
         details: { count: tasks.length },
@@ -581,7 +604,12 @@ export function createTaskStopTool(
       }
       await registry.cancelTask(taskId, 'Stopped by task owner.');
       return {
-        content: [{ type: 'text', text: `Stopped ${taskId}: ${task.subject}` }],
+        content: [
+          {
+            type: 'text',
+            text: `Stopped ${taskReference(taskId, await sessionTaskNumbers(registry))}: ${task.subject}`,
+          },
+        ],
         details: { id: taskId },
       } satisfies AgentToolResult<{ id: string }>;
     },
@@ -773,13 +801,29 @@ function readEnum<T extends string>(params: object, key: string, allowed: readon
   return value as T;
 }
 
+/**
+ * How a Task is named in tool output: its session number, the name people see ("任务 3"), then the ID the tools take.
+ * A Task outside this session's numbering keeps its ID alone.
+ */
+function taskReference(taskId: string, numbers: ReadonlyMap<string, number>): string {
+  const number = numbers.get(taskId);
+  return number === undefined ? taskId : `#${number} ${taskId}`;
+}
+
+async function sessionTaskNumbers(registry: TaskRegistry): Promise<Map<string, number>> {
+  return taskNumbers((await registry.readConsistentSnapshot()).tasks);
+}
+
 /** 任务行格式化（用于 task_list 输出）。 */
-function formatTaskLine(task: TaskRecord): string {
+function formatTaskLine(task: TaskRecord, numbers: ReadonlyMap<string, number>): string {
   const icon = STATUS_ICON[task.status];
   const owner = task.owner ? ` [${task.owner}]` : '';
-  const deps = task.blockedBy.length > 0 ? ` (blockedBy: ${task.blockedBy.join(', ')})` : '';
+  const deps =
+    task.blockedBy.length > 0
+      ? ` (blockedBy: ${task.blockedBy.map((id) => taskReference(id, numbers)).join(', ')})`
+      : '';
   const reason = task.statusReason ? ` — ${task.statusReason}` : '';
-  return `  ${icon} ${task.id}: ${task.subject} [${task.status}]${owner}${deps}${reason}`;
+  return `  ${icon} ${taskReference(task.id, numbers)}: ${task.subject} [${task.status}]${owner}${deps}${reason}`;
 }
 
 const STATUS_ICON: Record<TaskStatus, string> = {

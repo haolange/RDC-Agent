@@ -125,7 +125,7 @@ export const enErrors = {
   'errors.PERMISSION_REVIEW_INCOMPLETE': "The reviewer didn't reach a decision, so the action wasn't run.",
   'errors.PERMISSION_REVIEW_INVALID': "The reviewer's answer couldn't be read, so the action wasn't run.",
   'errors.PERMISSION_REVIEW_ROUTE_UNAVAILABLE':
-    "The auto-review model in Settings › Agents isn't available, so the action wasn't run.",
+    "The auto-review model in Settings › Model services isn't available, so the action wasn't run.",
   'errors.PERMISSION_REVIEW_SENSITIVE_INPUT':
     "The action contains credentials, so it can't be sent for automatic review.",
   'errors.PERMISSION_REVIEW_TIMEOUT': "The reviewer didn't answer in time, so the action wasn't run.",
@@ -509,7 +509,7 @@ export const enErrors = {
     "The closing review's materials couldn't be read. The investigation is kept and the plan stays open.",
   'errors.CLOSING_REVIEW_PROVIDER_FAILED': 'The request to the closing-review model failed.',
   'errors.CLOSING_REVIEW_ROUTE_UNAVAILABLE':
-    "The closing-review model in Settings › Agents isn't available. The investigation didn't close and the plan stays open.",
+    "The closing-review model in Settings › Model services isn't available. The investigation didn't close and the plan stays open.",
   'errors.CLOSING_REVIEW_TIMEOUT': "The closing-review model didn't answer in time.",
   'errors.CODE_INTERPRETER_DISABLED': 'The code interpreter is off. Turn it on in Settings.',
   'errors.COMPACTION_ROUTE_UNAVAILABLE': 'No model is available for compaction.',

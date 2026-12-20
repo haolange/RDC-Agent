@@ -23,18 +23,15 @@
   list-style: none;
 }
 
+/* Steps are soft tiles. The current one is named by its accent step number and its one solid action, not by a
+ * glowing frame on top. */
 .setup-checklist-step {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--token-border-default);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--token-bg-raised);
-}
-
-.setup-checklist-step[data-state='active'] {
-  border-color: var(--token-border-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--token-accent-primary) 18%, transparent);
+  background: var(--surface-group);
 }
 
 .setup-checklist-step[data-state='pending'] {
@@ -55,10 +52,11 @@
   font-weight: var(--font-semibold);
 }
 
+/* The current step is marked the way the primary action is: inverted ink, no hue. */
 .setup-checklist-step[data-state='active'] .setup-checklist-index {
   border-color: transparent;
-  background: var(--token-accent-primary);
-  color: var(--token-text-on-accent);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .setup-checklist-step[data-state='done'] .setup-checklist-index {

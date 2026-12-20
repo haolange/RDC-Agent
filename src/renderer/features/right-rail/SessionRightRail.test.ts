@@ -48,6 +48,7 @@ describe('session rail projection composition', () => {
               id: 'started',
               sessionId: 'session',
               order: 0,
+              number: 1,
               title: 'Started',
               status: 'cancelled',
               displayState: 'cancelled',
@@ -57,6 +58,7 @@ describe('session rail projection composition', () => {
               id: 'pending',
               sessionId: 'session',
               order: 1,
+              number: 2,
               title: 'Pending',
               status: 'cancelled',
               displayState: 'cancelled',
@@ -66,6 +68,7 @@ describe('session rail projection composition', () => {
               id: 'custom',
               sessionId: 'session',
               order: 2,
+              number: 3,
               title: 'Custom',
               status: 'blocked',
               displayState: 'blocked',
@@ -112,6 +115,7 @@ describe('session rail projection composition', () => {
               id: 'done',
               sessionId: 'session',
               order: 0,
+              number: 1,
               title: 'Complete title retained',
               status: 'completed',
               displayState: 'completed',
@@ -120,6 +124,7 @@ describe('session rail projection composition', () => {
               id: 'live',
               sessionId: 'session',
               order: 1,
+              number: 2,
               title: 'Live',
               status: 'in_progress',
               displayState: 'in_progress',
@@ -128,6 +133,7 @@ describe('session rail projection composition', () => {
               id: 'cancelled',
               sessionId: 'session',
               order: 2,
+              number: 3,
               title: 'Cancelled',
               status: 'cancelled',
               displayState: 'cancelled',
@@ -138,13 +144,18 @@ describe('session rail projection composition', () => {
       act(() => root.render(createElement(SessionRightRail)));
       const progress = host.querySelector('[data-testid="right-rail-tasks"]')!;
       expect(progress.classList.contains('is-populated')).toBe(true);
+      // The card's head carries the count once; below it each step is a numbered node in order.
       expect(progress.querySelector('.right-rail-section-meta')?.textContent).toBe('control.rightRail.tasks.count:1/3');
+      expect([...progress.querySelectorAll('.task-status-marker-number')].map((node) => node.textContent)).toEqual([
+        '1',
+        '2',
+        '3',
+      ]);
       expect(host.querySelectorAll('.right-rail-section.is-populated')).toHaveLength(1);
       expect(progress.textContent).toContain('Complete title retained');
       const title = progress.querySelector<HTMLElement>('.right-rail-task-title')!;
       expect(title.textContent).toBe('Complete title retained');
       expect(title.closest('button')?.dataset.tooltip).toContain('Complete title retained');
-      expect(progress.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
       state.tracePresentation = emptyProjection();
       act(() => root.render(createElement(SessionRightRail)));
       expect(progress.classList.contains('is-populated')).toBe(false);
@@ -184,6 +195,7 @@ describe('session rail projection composition', () => {
               id: 'task',
               sessionId: 'session',
               order: 1,
+              number: 2,
               title: 'A blocked task',
               status: 'blocked',
               displayState: 'blocked',

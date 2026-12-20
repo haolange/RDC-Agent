@@ -18,6 +18,15 @@ import type { ProjectedTaskItem } from './taskProjection';
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
 
+it('numbers Tasks in creation order across calls and never hands a number out twice', async () => {
+  const registry = await createRegistry();
+  const [first, second] = await registry.createTasks([{ subject: 'Open capture' }, { subject: 'Find the draw' }]);
+  const third = await registry.createTask('Explain the result');
+  expect([first?.number, second?.number, third.number]).toEqual([1, 2, 3]);
+  await registry.cancelTask(second!.id, 'Not needed');
+  expect((await registry.createTask('Check the fix')).number).toBe(4);
+});
+
 async function createRegistry(): Promise<TaskRegistry> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
   roots.push(dir);

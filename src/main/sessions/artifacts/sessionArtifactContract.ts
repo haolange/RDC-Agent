@@ -223,6 +223,9 @@ export function extractSessionArtifactUris(value: string): string[] {
   const matches = value.match(/session:\/\/[a-z0-9-]+\/[^\s"'<>]+/gi) ?? [];
   const uris: string[] = [];
   for (const match of matches) {
+    // An elided URI ("session://investigation/records/...json") is a placeholder in prose or a tool's documentation,
+    // never a stored artifact.
+    if (match.includes('...')) continue;
     try {
       parseSessionArtifactUri(match.replace(/[.,;:]+$/, ''));
       uris.push(match.replace(/[.,;:]+$/, ''));

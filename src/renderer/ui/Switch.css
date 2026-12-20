@@ -51,13 +51,13 @@
 }
 
 .ui-switch-input:checked + .ui-switch-track {
-  background: var(--token-accent-primary);
-  border-color: var(--token-accent-primary);
+  background: var(--switch-on-track);
+  border-color: var(--switch-on-track);
 }
 
 .ui-switch-input:checked + .ui-switch-track::after {
   transform: translateX(16px);
-  background: var(--token-control-knob);
+  background: var(--switch-on-knob);
 }
 
 .ui-switch-input:focus-visible + .ui-switch-track {

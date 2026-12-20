@@ -15,11 +15,6 @@ import type { AgentBuiltinDiffState } from './AgentBuiltinDiffDialog';
 import type { AgentOverrideDeleteTarget } from './AgentOverrideDeleteDialog';
 import type { ProjectAgentTrustReview } from './ProjectAgentTrustDialog';
 
-/** Where a failed model write is reported: the default, auto-review or closing-review row, or one Agent's editor. */
-export const DEFAULT_MODEL_TARGET = '';
-export const REVIEW_MODEL_TARGET = ':auto-review';
-export const CLOSING_REVIEW_MODEL_TARGET = ':closing-review';
-
 export interface AgentModelCommands {
   onAgentModelOps: (ops: SettingsPatchOp[]) => Promise<void>;
   onPreviewAgentOverrideFile: (sourcePath: string) => Promise<AgentOverrideFilePreview>;
@@ -29,12 +24,6 @@ export interface AgentModelCommands {
   onTrustProjectAgent: (request: AgentOverrideFileRequest) => Promise<void>;
 }
 
-/** One field of a binding that is not an Agent's; clearing the field sends null. */
-const nullableField = (change: AgentModelFieldChange) =>
-  change.field === 'model'
-    ? { field: 'model' as const, value: change.value ?? null }
-    : { field: 'reasoningLevel' as const, value: change.value ?? null };
-
 const agentFieldOp = (agentId: string, change: AgentModelFieldChange): SettingsPatchOp => {
   if (change.value === undefined) return { op: 'agentModels.clearAgentField', agentId, field: change.field };
   return change.field === 'model'
@@ -43,7 +32,8 @@ const agentFieldOp = (agentId: string, change: AgentModelFieldChange): SettingsP
 };
 
 /**
- * Model settings and override-file dialogs of the Agents page. Each control commits only the field it changed, so
+ * One Agent's model fields and the override-file dialogs of the Agents page (the default routes live on the Models
+ * page, see useDefaultModelControls). Each control commits only the field it changed, so
  * edits made before an earlier save returns never overwrite each other.
  */
 export function useAgentModelControls(commands: AgentModelCommands) {
@@ -58,15 +48,6 @@ export function useAgentModelControls(commands: AgentModelCommands) {
       setModelError({ target, message: errorDetail(error) });
     });
   };
-
-  const setDefaultField = (change: AgentModelFieldChange) =>
-    commit({ op: 'agentModels.setDefault', ...nullableField(change) }, DEFAULT_MODEL_TARGET);
-
-  const setReviewField = (change: AgentModelFieldChange) =>
-    commit({ op: 'agentModels.setReview', ...nullableField(change) }, REVIEW_MODEL_TARGET);
-
-  const setClosingReviewField = (change: AgentModelFieldChange) =>
-    commit({ op: 'agentModels.setClosingReview', ...nullableField(change) }, CLOSING_REVIEW_MODEL_TARGET);
 
   const setAgentField = (agentId: string, change: AgentModelFieldChange) =>
     commit(agentFieldOp(agentId, change), agentId);
@@ -119,9 +100,6 @@ export function useAgentModelControls(commands: AgentModelCommands) {
 
   return {
     modelError,
-    setDefaultField,
-    setReviewField,
-    setClosingReviewField,
     setAgentField,
     builtinDiff,
     showBuiltinDiff,

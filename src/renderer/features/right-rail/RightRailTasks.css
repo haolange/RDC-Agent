@@ -1,19 +1,8 @@
-/* Keep completed/total visible beside the selected Tasks heading. */
-.right-rail-section.is-populated > .right-rail-section-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: 0;
-  line-height: var(--leading-normal);
-}
-.right-rail-task-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-1) var(--space-3);
-}
+/* The task card follows Claude's Progress card, with the Task's number as the mark: each step is a numbered node on
+ * a thin line that joins the plan top to bottom, its title beside it. The node carries the state (outline ahead, solid under way, tinted when done, held up or
+ * failed, dashed when cancelled), so the number is the first thing read and the same "任务 3" the agent says. */
 
+/* ── The numbered list ── */
 .right-rail-task-fold {
   display: inline-flex;
   align-items: center;
@@ -25,7 +14,7 @@
   background: transparent;
   color: var(--token-text-secondary);
   font: inherit;
-  font-size: var(--type-meta-size);
+  font-size: var(--type-body-size);
   cursor: pointer;
 }
 
@@ -39,22 +28,47 @@
 }
 
 .right-rail-section .right-rail-tasks {
-  gap: var(--space-0-5);
+  gap: 0;
+  margin-inline: calc(var(--space-2) * -1);
+}
+
+/* The track: a line from one step's mark down to the next. The list and the empty card's outline share it; each row
+ * says how far its mark sits from the row's top (--track-pad) and left edge (--track-inset). */
+.right-rail-task-row,
+.right-rail-ghost.is-tasks .right-rail-ghost-row {
+  --track-pad: var(--space-2);
+  --track-inset: 0rem;
+  position: relative;
+}
+.right-rail-task-row {
+  --track-inset: var(--space-2);
+}
+
+:is(.right-rail-task-row, .right-rail-ghost.is-tasks .right-rail-ghost-row):not(:last-child)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--track-pad) + var(--list-mark-size));
+  bottom: calc(var(--track-pad) * -1);
+  left: calc(var(--track-inset) + (var(--list-mark-size) - var(--track-line-width)) / 2);
+  width: var(--track-line-width);
+  border-radius: var(--radius-full);
+  background: var(--token-border-default);
+  pointer-events: none;
 }
 
 .right-rail-task-row > button {
   display: grid;
-  grid-template-columns: calc(var(--space-3) + var(--space-0-5)) minmax(0, 1fr);
+  grid-template-columns: var(--list-mark-size) minmax(0, 1fr);
   align-items: start;
-  column-gap: var(--space-2);
+  column-gap: var(--space-3);
   width: 100%;
   min-width: 0;
-  min-height: var(--control-height-md);
-  padding: var(--space-2) var(--space-1);
+  padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--token-text-secondary);
+  color: var(--token-text-primary);
   cursor: pointer;
   font: inherit;
   text-align: left;
@@ -69,38 +83,36 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-.right-rail-task-row .task-status-marker {
-  margin-top: calc((var(--type-body-line) - var(--space-3) - var(--space-0-5)) / 2);
-}
-
-/* Two lines of title: enough to tell tasks apart without truncating them to a fragment. */
+/* Two lines of title: enough to tell steps apart without truncating them to a fragment. */
 .right-rail-task-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
+  color: var(--token-text-primary);
+  font-size: var(--type-reading-size);
+  font-weight: var(--font-medium);
+  line-height: var(--type-reading-line);
   overflow-wrap: anywhere;
+  /* The first line sits level with the node. */
+  padding-top: calc((var(--list-mark-size) - var(--type-reading-line)) / 2);
 }
 
-.right-rail-task-row.status-in_progress .right-rail-task-title,
-.right-rail-task-row.status-failed .right-rail-task-title {
-  color: var(--token-text-primary);
-  font-weight: var(--font-normal);
+/* The step under way is the highlighted one. */
+.right-rail-task-row.status-in_progress > button {
+  background: var(--control-fill);
 }
-/* Finished work stays readable; only cancelled work recedes and is struck through. */
-.right-rail-task-row.status-cancelled .right-rail-task-title {
+.right-rail-task-row.status-in_progress > button:hover {
+  background: var(--control-fill-hover);
+}
+.right-rail-task-row.status-in_progress .right-rail-task-title {
+  font-weight: var(--font-semibold);
+}
+
+/* Done and cancelled steps recede and are struck through; the node tells them apart. */
+.right-rail-task-row:is(.status-completed, .status-cancelled) .right-rail-task-title {
   color: var(--token-text-secondary);
+  font-weight: var(--font-normal);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--token-text-secondary) 60%, transparent);
-}
-
-.right-rail-section-meta {
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  font-weight: var(--font-normal);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }

@@ -94,6 +94,22 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     target: 'models',
   },
   {
+    id: 'default-models',
+    section: 'models',
+    titleKey: 'settings.defaultModelsTitle',
+    keywords: [
+      'default model',
+      'review model',
+      'closing review',
+      'routing',
+      '默认模型',
+      '审查模型',
+      '收尾复核',
+      '分工',
+    ],
+    target: 'default-models',
+  },
+  {
     id: 'agents',
     section: 'agents',
     titleKey: 'settings.agentManifestTitle',

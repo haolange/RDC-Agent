@@ -1,13 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../ui/Icon';
-import { ProductLogo } from '../../../ui/ProductLogo';
-import { useAppSettingsStore } from '../../../stores/appSettingsStore';
 import { IconButton } from '../../../ui/IconButton';
 import { UnsavedChangesDialog } from '../../../ui/UnsavedChangesDialog';
 import { ModalLayer } from '../../../ui/ModalLayer';
 import { useSettingsNavigationStore } from '../../../stores/settingsNavigationStore';
 import { motionScrollBehavior } from '../../../lib/motion';
-import { resolveTheme } from '../../../lib/resolvedTheme';
 import { useSettingsModal } from './useSettingsModal';
 import { ProviderConnectDialog } from './sections/ProviderConnectDialog';
 import { SettingsCenterNav } from './SettingsCenterNav';
@@ -26,8 +23,6 @@ interface SettingsModalProps {
 /** Mounted while closed (drafts survive reopening); memoized so a closed modal does not re-render with App. */
 export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, onClose }) => {
   const modal = useSettingsModal(open, settings);
-  const systemTheme = useAppSettingsStore((state) => state.systemTheme);
-  const theme = resolveTheme(settings.appearance.theme, systemTheme);
   const panelRef = useRef<HTMLDivElement>(null);
   const runtime = useRdcRuntimeOverview(open);
   const [resourceScope, setResourceScope] = useState<'user' | 'project'>('user');
@@ -144,15 +139,7 @@ export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, o
         </>
       }
     >
-      <div className="settings-center-sidebar">
-        <div className="settings-center-brand">
-          <ProductLogo accent={settings.appearance.chromeThemes[theme].accent} />
-          <div className="settings-center-brand-copy">
-            <div className="settings-center-brand-title">RDC-Agent</div>
-            <div className="settings-center-brand-subtitle">{t('settings.title')}</div>
-          </div>
-        </div>
-
+      <nav className="settings-center-sidebar" aria-label={t('settings.title')}>
         <SettingsCenterNav
           sections={sections}
           activeSection={activeSection}
@@ -177,9 +164,9 @@ export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, o
               }),
           }))}
         />
-      </div>
+      </nav>
 
-      <div className="settings-center-content">
+      <div className="settings-center-content" data-section={activeSection}>
         <div className="settings-modal-header">
           <div className="settings-modal-heading">
             <div className="settings-modal-title" id="settings-modal-title">

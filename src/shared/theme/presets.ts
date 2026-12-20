@@ -22,12 +22,33 @@ const chrome = (
   fonts: { ui: null, code: null },
 });
 
+/**
+ * The RDC default: neutral graphite surfaces and ink (as the reference apps — Grok, Claude, Antigravity — use), with
+ * the RDC cyan kept for state marks, focus and links.
+ */
 const RDC_PRESET: ThemePresetDefinition = {
   id: 'rdc',
   label: 'RDC',
-  light: chrome('rdc', '#1b9dcc', '#fafbfd', '#151d27', 45),
-  dark: chrome('rdc', '#33d1ff', '#0f1115', '#f4f6f8', 45),
+  light: chrome('rdc', '#1b9dcc', '#fafafa', '#1a1a1a', 45),
+  dark: chrome('rdc', '#33d1ff', '#141414', '#f0f0f0', 45),
 };
+
+/**
+ * Surface and ink the RDC default shipped with before it turned neutral. A stored RDC chrome that still carries
+ * exactly these (the user never edited them) follows the current default; any edited value is kept as it is.
+ */
+const RETIRED_RDC_DEFAULTS: Record<ThemeVariant, { surface: string; ink: string }> = {
+  light: { surface: '#fafbfd', ink: '#151d27' },
+  dark: { surface: '#0f1115', ink: '#f4f6f8' },
+};
+
+export function followCurrentRdcDefault(chromeConfig: ThemeChromeConfig, variant: ThemeVariant): ThemeChromeConfig {
+  const retired = RETIRED_RDC_DEFAULTS[variant];
+  if (chromeConfig.presetId !== 'rdc') return chromeConfig;
+  if (chromeConfig.surface !== retired.surface || chromeConfig.ink !== retired.ink) return chromeConfig;
+  const current = variant === 'light' ? RDC_PRESET.light : RDC_PRESET.dark;
+  return { ...chromeConfig, surface: current.surface, ink: current.ink };
+}
 
 /** Built-in Appearance presets (Codex-aligned names + RDC product default). */
 export const THEME_PRESET_CATALOG: readonly ThemePresetDefinition[] = [

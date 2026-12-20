@@ -2,7 +2,8 @@
   --btn-radius: var(--radius-sm);
   width: 100%;
   min-width: 0;
-  height: var(--control-height-lg);
+  --btn-padding-md: 0 var(--space-2);
+  height: var(--control-height-md);
   justify-content: flex-start;
   text-align: left;
 }
@@ -44,9 +45,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 var(--space-6);
-  width: var(--space-6);
-  height: var(--space-6);
+  flex: 0 0 var(--space-5);
+  width: var(--space-5);
+  height: var(--space-5);
   color: var(--token-text-secondary);
 }
 

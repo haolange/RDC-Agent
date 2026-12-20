@@ -77,3 +77,43 @@
     transform: rotate(360deg);
   }
 }
+
+/* ── Numbered node: the Task's number in a circle. Ahead: an outline. Under way: the solid active colour with a soft
+ * halo, the one node that stands out. Done, held up or failed: a tint of the state colour with the number in it.
+ * Cancelled: a dashed outline. ── */
+.task-status-marker.is-numbered {
+  --task-node-size: var(--list-mark-size);
+  width: var(--task-node-size);
+  height: var(--task-node-size);
+  border: var(--track-line-width) solid transparent;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--task-status-color) 16%, transparent);
+  color: var(--task-status-color);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+.task-status-marker.is-numbered.is-pending {
+  border-color: var(--token-border-strong);
+  background: transparent;
+  color: var(--token-text-secondary);
+}
+
+.task-status-marker.is-numbered.is-in-progress {
+  background: var(--token-task-active);
+  box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--token-task-active) 18%, transparent);
+  color: var(--token-text-on-accent);
+}
+
+.task-status-marker.is-numbered.is-cancelled {
+  border-style: dashed;
+  border-color: var(--token-task-cancelled);
+  background: transparent;
+}
+
+.task-status-marker-number {
+  min-width: 1ch;
+  text-align: center;
+}

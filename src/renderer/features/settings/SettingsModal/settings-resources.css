@@ -61,7 +61,7 @@
 }
 
 .settings-page-hooks .settings-runtime-detail-grid > div {
-  grid-template-columns: minmax(7rem, 0.25fr) minmax(0, 0.75fr);
+  grid-template-columns: minmax(7rem, 25fr) minmax(0, 75fr);
 }
 
 .settings-page-hooks .settings-runtime-detail-grid :is(dt, dd, code) {
@@ -86,9 +86,9 @@
 .settings-runtime-readonly {
   min-height: var(--control-height-md);
   padding: 0 var(--space-3);
-  border: 1px solid var(--token-border-muted);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--token-bg-raised);
+  background: var(--control-fill);
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
 }
@@ -117,9 +117,9 @@
   gap: var(--space-2);
   margin: var(--space-3) 0 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--token-border-muted);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--token-bg-raised);
+  background: var(--surface-group);
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
 }

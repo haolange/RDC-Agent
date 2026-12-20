@@ -8,14 +8,14 @@ import {
   CLOSING_REVIEW_MODEL_TARGET,
   DEFAULT_MODEL_TARGET,
   REVIEW_MODEL_TARGET,
-  type useAgentModelControls,
-} from './useAgentModelControls';
+  type useDefaultModelControls,
+} from './useDefaultModelControls';
 import type { AppSettings } from '@shared/types/settings';
 import type { AgentModelOption } from '@shared/types/agentManifest';
 
 /**
- * The model routes above the Agent list: three horizontal compact route cards (default, auto-review, and closing
- * review) so the Agent list below keeps full vertical breathing room.
+ * The default model routes on the Models page (default, auto-review, closing review): the rows of one container,
+ * each with its model and reasoning pickers side by side.
  */
 export function AgentDefaultModelSection({
   settings,
@@ -24,16 +24,17 @@ export function AgentDefaultModelSection({
 }: {
   settings: AppSettings;
   modelOptions: AgentModelOption[];
-  models: Pick<
-    ReturnType<typeof useAgentModelControls>,
-    'modelError' | 'setDefaultField' | 'setReviewField' | 'setClosingReviewField'
-  >;
+  models: ReturnType<typeof useDefaultModelControls>;
 }) {
   const closingReview = settings.agentModels.closingReview ?? {};
   const { t } = useI18n();
   const errorFor = (target: string) => (models.modelError?.target === target ? models.modelError.message : null);
   return (
-    <div className="settings-agent-defaults" data-testid="settings-agent-default-model">
+    <div
+      className="settings-agent-defaults"
+      data-testid="settings-agent-default-model"
+      data-settings-search="default-models"
+    >
       <AgentModelRouteRow
         title={t('settings.agentDefaultModelTitle')}
         description={t('settings.agentDefaultModelHint')}

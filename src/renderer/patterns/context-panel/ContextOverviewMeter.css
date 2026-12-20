@@ -1,8 +1,9 @@
+/* A group's name above its cards reads like a Settings group label: quiet, not a second heading under the fold. */
 .context-breakdown-section-title {
   margin: 0 0 var(--space-2);
-  color: var(--token-text-primary);
+  color: var(--token-text-secondary);
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-normal);
 }
 
 .context-breakdown-meter-details {
@@ -39,19 +40,19 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
+/* The three run figures are small cards of the transcript's container: one frame and surface, no shadow. */
 .context-breakdown-meter-card {
   min-width: 0;
-  padding: var(--space-2);
-  background: var(--token-bg-panel);
-  border: 1px solid var(--token-border-card);
-  border-radius: var(--radius-card);
-  box-shadow: var(--token-shadow-card);
+  padding: var(--space-2) var(--space-3);
+  background: var(--transcript-card-surface);
+  border: var(--transcript-card-border);
+  border-radius: var(--transcript-card-radius);
 }
 .context-breakdown-meter-card h4 {
   margin: 0;
   color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-normal);
 }
 .context-breakdown-meter-value {
   display: block;

@@ -2,7 +2,7 @@
 .project-capture-input-copy strong {
   overflow: hidden;
   color: var(--token-text-primary);
-  font-size: var(--type-body-size);
+  font-size: var(--type-reading-size);
   font-weight: var(--font-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -19,14 +19,13 @@
 
 .right-rail-artifact-row {
   display: grid;
-  grid-template-columns: var(--space-6) minmax(0, 1fr);
+  grid-template-columns: var(--list-mark-size) minmax(0, 1fr);
   align-items: start;
   min-width: 0;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
+  column-gap: var(--space-3);
+  padding: var(--space-2) 0;
 }
 
-.right-rail-artifact-row + .right-rail-artifact-row,
 .project-capture-input-row + .project-capture-input-row {
   border-top: 1px solid var(--token-border-subtle);
 }
@@ -53,14 +52,18 @@
   font-weight: var(--font-semibold);
 }
 
+/* An output file reads like Claude's file rows: a 28px tile holding the glyph, the name at reading size. */
 .right-rail-artifact-icon {
   grid-row: 1 / span 2;
-  margin-top: var(--space-1);
+  width: var(--list-mark-size);
+  height: var(--list-mark-size);
+  border-radius: var(--radius-md);
+  background: var(--control-fill);
 }
 
 .right-rail-artifact-icon svg {
-  width: var(--space-5);
-  height: var(--space-5);
+  width: var(--space-4);
+  height: var(--space-4);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;

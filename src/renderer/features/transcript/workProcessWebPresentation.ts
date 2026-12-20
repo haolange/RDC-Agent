@@ -3,6 +3,21 @@ import { toRecord, readNestedValue, stringifyPreview, parsePreview } from './wor
 import { normalizeToolName } from './workProcessToolCatalog';
 import type { WorkProcessRowStatus, WorkProcessWebPage } from './workProcessTypes';
 
+/**
+ * A result's excerpt as plain prose. Search services pass page markdown through (headings, code fences, emphasis,
+ * quotes, link targets); the opened search shows what the page says, not its markup.
+ */
+export const readableExcerpt = (text: string): string =>
+  text
+    .replace(/```[\w+-]*/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(^|\s)#{1,6}\s+/g, '$1')
+    .replace(/(^|\s)>\s+/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export const getDetailsRecord = (
   record: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> | null => {
@@ -60,7 +75,7 @@ export const extractWebToolPresentation = (
       const url = stringifyPreview(result.url);
       if (!url) return [];
       const title = stringifyPreview(result.title) || undefined;
-      const snippet = stringifyPreview(result.snippet) || undefined;
+      const snippet = readableExcerpt(stringifyPreview(result.snippet)) || undefined;
       return [{ url, domain: webHostname(url), title, snippet, state: 'done' as const }];
     });
     return { ...(webQuery ? { webQuery } : {}), ...(webPages.length ? { webPages } : {}) };

@@ -6,8 +6,11 @@
   overflow-x: auto;
 }
 
+/* The execution references fold under a hairline at the end of the plan, as a row of the document, not a box in it. */
 .plan-document__appendix {
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--token-border-muted);
 }
 .plan-document__appendix > summary {
   color: var(--token-text-secondary);

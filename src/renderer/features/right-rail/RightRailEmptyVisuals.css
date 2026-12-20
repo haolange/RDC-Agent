@@ -1,14 +1,58 @@
-.right-rail-empty-visual {
-  display: block;
+/* A card's empty state outlines the rows it will hold, at their real size and the card's full width: a 28px mark
+ * (numbered node or icon tile) and a bar where the name will be, all in the faint control fill. Nothing moves, so it
+ * never reads as loading. */
+.right-rail-ghost {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
   width: 100%;
-  height: calc(var(--control-height-sm) * 2);
-  fill: none;
-  stroke: var(--token-text-disabled);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  min-width: 0;
 }
 
-.right-rail-empty-visual .rr-wireframe-emphasis {
-  stroke: var(--token-text-secondary);
+.right-rail-ghost-row {
+  display: grid;
+  grid-template-columns: var(--list-mark-size) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+/* Name bars of differing length, so the outline reads as a list rather than a table. */
+.right-rail-ghost-bar {
+  width: 72%;
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--control-fill);
+}
+.right-rail-ghost-row:nth-child(2) .right-rail-ghost-bar {
+  width: 52%;
+}
+.right-rail-ghost-row:nth-child(3) .right-rail-ghost-bar {
+  width: 64%;
+}
+
+/* The plan: the rail's numbered nodes, faint, on the list's track (RightRailTasks.css). */
+.right-rail-ghost.is-tasks .task-status-marker {
+  opacity: 0.6;
+}
+
+.right-rail-ghost-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--list-mark-size);
+  height: var(--list-mark-size);
+  border-radius: var(--radius-md);
+  background: var(--control-fill);
+  color: var(--token-text-disabled);
+}
+
+/* The capture preview: a 16:9 frame across the card with the capture glyph in its middle. */
+.right-rail-ghost.is-frame {
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
+  background: var(--control-fill);
+  color: var(--token-text-disabled);
 }

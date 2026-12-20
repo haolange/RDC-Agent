@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
 import { Button } from '../../ui/Button';
 import { Chevron } from '../../ui/Chevron';
+import { Icon } from '../../ui/Icon';
 import { PlainButton } from '../../ui/PlainButton';
 import { usePlanPreviewOverflow } from './usePlanPreviewOverflow';
 import './plan-card.css';
@@ -38,7 +39,10 @@ export const SupersededAnswerCard: React.FC<{ text: string }> = ({ text }) => {
         onClick={() => setExpanded((open) => !open)}
       >
         <span className="plan-card__head">
-          <span>{title}</span>
+          <span className="plan-card__kind">
+            <Icon name="file-text" size={14} className="plan-card__icon" />
+            {title}
+          </span>
           <span className="plan-reply-card__state">
             <Chevron open={expanded} size={12} />
           </span>

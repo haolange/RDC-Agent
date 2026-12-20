@@ -6,9 +6,10 @@
   justify-content: center;
   gap: var(--space-1);
   flex: 0 0 auto;
-  border-radius: var(--control-radius);
-  border: 1px solid var(--token-border-default);
-  background: color-mix(in srgb, var(--token-bg-shell) 82%, transparent);
+  /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
+  border-radius: var(--control-radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--token-text-secondary);
   transition:
     border-color var(--transition-fast),

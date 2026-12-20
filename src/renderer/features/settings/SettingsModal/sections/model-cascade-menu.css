@@ -140,7 +140,7 @@
 
 .settings-model-option-check {
   flex: none;
-  color: var(--token-accent-primary);
+  color: var(--token-text-primary);
 }
 
 @media (max-width: 720px) {

@@ -35,22 +35,22 @@
   /* Focus ring; the theme compiler moves the accent until it reads at 3:1 on every chrome surface. */
   --color-focus-ring: var(--color-accent-500);
   /* Outline of a control recognisable only by it (unchecked checkbox): the strong border moved to 3:1. */
-  --color-control-boundary: 108 112 117;
+  --color-control-boundary: 114 114 114;
 
-  /* Background Scale - layered graphite surfaces */
-  --color-bg-0: 10 11 14;
-  --color-bg-1: 15 17 21;
-  --color-bg-2: 20 23 28;
-  --color-bg-3: 27 31 37;
-  --color-bg-4: 37 42 50;
-  --color-bg-5: 51 58 68;
+  /* Background Scale - neutral graphite surfaces (the compiled default RDC dark chrome; first paint matches it) */
+  --color-bg-0: 13 13 13;
+  --color-bg-1: 20 20 20;
+  --color-bg-2: 29 29 29;
+  --color-bg-3: 39 39 39;
+  --color-bg-4: 53 53 53;
+  --color-bg-5: 72 72 72;
 
   /* Text Colors */
-  --color-text-primary: 244 246 248;
-  --color-text-secondary: 190 196 205;
-  --color-text-tertiary: 137 146 158;
-  --color-text-muted: 95 105 118;
-  --color-text-disabled: 62 68 78;
+  --color-text-primary: 240 240 240;
+  --color-text-secondary: 197 197 197;
+  --color-text-tertiary: 182 182 182;
+  --color-text-muted: 173 173 173;
+  --color-text-disabled: 72 72 72;
   --color-text-on-accent: 12 16 22;
 
   /* Semantic Colors */
@@ -143,8 +143,11 @@
   --type-meta-size: 12px;
   --type-meta-line: 18px;
 
-  /* Weights: 400 and 600 only. */
+  /* Weights: 400 for text, 500 for controls and list titles, 600 only for titles and section headings.
+   * CJK system faces (Microsoft YaHei UI, PingFang SC) have no 500 cut, so medium keeps Chinese at regular and
+   * only firms up Latin; 600 renders CJK as full bold, which is why it is reserved for headings. */
   --font-normal: 400;
+  --font-medium: 500;
   --font-semibold: 600;
 
   /* Focus ring: one outside offset for free-standing controls, one inside offset for rows clipped by a scroller. */
@@ -238,7 +241,6 @@
   --radius-input: var(--radius-md); /* 8px - input */
   --radius-sheet: var(--radius-2xl); /* 18px - sheets and dialogs */
   --radius-bubble: var(--radius-xl);
-  --radius-bubble-tail: var(--radius-md);
 
   /* Layout */
   --header-height: 52px;
@@ -272,21 +274,21 @@
   --color-accent-900: 38 68 84;
   --color-accent-ink: 26 111 142;
   --color-focus-ring: 24 140 181;
-  --color-control-boundary: 127 133 142;
+  --color-control-boundary: 126 131 137;
   --color-text-on-accent: 248 251 255;
 
-  --color-bg-0: 244 246 249;
-  --color-bg-1: 250 251 253;
-  --color-bg-2: 235 239 245;
-  --color-bg-3: 224 230 238;
-  --color-bg-4: 207 216 227;
-  --color-bg-5: 182 194 209;
+  --color-bg-0: 240 241 243;
+  --color-bg-1: 250 250 250;
+  --color-bg-2: 240 240 240;
+  --color-bg-3: 230 230 230;
+  --color-bg-4: 215 215 215;
+  --color-bg-5: 195 195 195;
 
-  --color-text-primary: 21 29 39;
-  --color-text-secondary: 75 87 104;
-  --color-text-tertiary: 105 117 133;
-  --color-text-muted: 132 143 157;
-  --color-text-disabled: 164 173 185;
+  --color-text-primary: 26 26 26;
+  --color-text-secondary: 67 67 67;
+  --color-text-tertiary: 76 76 76;
+  --color-text-muted: 86 86 86;
+  --color-text-disabled: 182 182 182;
 
   /* Compiled for the default light chrome: the dark sky blue reads at 1.7:1 on light surfaces. */
   --color-info: 5 110 156;
@@ -343,10 +345,6 @@
   --token-surface-sunken: rgb(var(--color-bg-2));
   --token-surface-raised: rgb(var(--color-bg-1));
   --token-surface-raised-solid: rgb(var(--color-bg-1));
-  --btn-secondary-bg: var(--token-bg-raised);
-  --btn-secondary-bg-hover: color-mix(in srgb, var(--token-text-primary) 5%, var(--btn-secondary-bg));
-  --input-bg: var(--token-bg-raised);
-  --input-bg-hover: var(--token-bg-raised);
 
   /* Effort 强度渐进指示专用，不得挪作装饰。普通档：低浅 → 高深（不含 Max）。 */
   --token-effort-fill-1: hsl(265 40% 86%);
@@ -418,7 +416,7 @@
   /* ── Interactive element states ── */
   --token-interactive-rest: transparent;
   --token-interactive-hover: rgb(var(--color-bg-3));
-  --token-interactive-active: rgb(var(--color-accent-500) / 0.12);
+  --token-interactive-active: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
   --token-interactive-focus: rgb(var(--color-accent-500) / 0.16);
 
   /* ── Borders ── */
@@ -443,11 +441,18 @@
   --token-control-knob: rgb(255 255 255);
   --token-control-knob-border: rgb(0 0 0 / 0.14);
   --token-control-knob-shadow: 0 1px 2px rgb(0 0 0 / 0.24), 0 2px 6px rgb(0 0 0 / 0.16);
+  /* A switch that is on is the ink inverted, like the primary action (Grok's switches): the on state is read from
+   * the knob's side and the filled track, never from hue, so Settings stays one neutral system. */
+  --switch-on-track: var(--token-text-primary);
+  --switch-on-knob: var(--token-bg-panel);
 
   /* ── Selection ── */
-  --token-selection-bg: rgb(var(--color-accent-500) / 0.12);
-  --token-selection-bg-hover: rgb(var(--color-accent-500) / 0.16);
-  --token-selection-indicator: var(--token-accent-primary);
+  /* Where you are (navigation, list rows, segmented thumbs, underline tabs) is a neutral filled block in primary
+   * ink. The block is a shape, so selection never rests on hue alone; forced colors repaint it as Highlight
+   * (design-base.css). Accent stays for the chosen mark of a choice: radio dot, picked theme tile. */
+  --token-selection-bg: color-mix(in srgb, var(--token-text-primary) 9%, transparent);
+  --token-selection-bg-hover: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
+  --token-selection-indicator: var(--token-text-primary);
 
   /* ── Accent ── */
   --token-accent-primary: rgb(var(--color-accent-ink));
@@ -526,10 +531,24 @@
    *  `*-edge` appends a glassy top highlight; pair it after the shadow. */
   --transcript-card-radius: var(--radius-lg);
   --transcript-card-padding: var(--space-2) var(--space-3);
-  --transcript-card-border: 1px solid var(--token-border-muted);
-  --transcript-card-surface: var(--token-surface-sunken);
+  /* Transcript containers (an opened step, task snapshots, subagents, decisions, plans) are the same hairline
+   * container as a Settings group; Working steps themselves are lines, not cards. */
+  --transcript-card-border: 1px solid var(--container-border);
+  /* The one card surface: a faint lift of the text colour over whatever panel it sits on, so it reads as a raised
+   * tile in dark and light alike. Transcript tiles, settings groups and settings list columns all use it. */
+  --surface-group: color-mix(in srgb, var(--token-text-primary) 4%, transparent);
+  /* The one container for settings groups and managed objects (Antigravity / Grok): a hairline frame with the
+   * faintest lift, rounded like the window. Rows inside are divided by hairlines. */
+  --container-fill: color-mix(in srgb, var(--token-text-primary) 2%, transparent);
+  --container-border: var(--token-border-default);
+  --container-radius: var(--radius-xl);
+  --transcript-card-surface: var(--container-fill);
   --transcript-card-shadow: var(--shadow-panel-hover);
   --transcript-card-icon-size: 14px;
+  /* The leading mark of a list row in the rail (Claude's file rows): an icon tile or a numbered Task node, and the
+   * line that joins step marks into a track. */
+  --list-mark-size: calc(var(--space-6) + var(--space-1));
+  --track-line-width: calc(var(--space-0-5) * 0.75);
 
   /* Elevation: cards rest at 1, floating panels at 2, sheets and dialogs at 3. */
   --token-elevation-1: var(--shadow-sm);
@@ -559,6 +578,13 @@
   --control-radius: var(--radius-md);
   --control-radius-pill: var(--radius-full);
   --control-padding-x: var(--space-3);
+  /* The one control face: buttons, select triggers, segmented tracks and the settings search are a filled,
+   * borderless tint of the ink over whatever surface they sit on. Text inputs keep a quiet boundary on top. */
+  --control-fill: color-mix(in srgb, var(--token-text-primary) 8%, transparent);
+  --control-fill-hover: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
+  --control-fill-active: color-mix(in srgb, var(--token-text-primary) 15%, transparent);
+  /* The selected thumb of a segmented control: one step lighter than the track in dark, paper-white in light. */
+  --control-thumb: color-mix(in srgb, var(--token-text-primary) 16%, var(--token-bg-panel));
   /* Display chips (page pills, source pills): not controls, so one step below sm. */
   --chip-height: 24px;
   --chip-icon-size: 14px;
@@ -567,18 +593,21 @@
   --btn-height-sm: var(--control-height-sm);
   --btn-height-md: var(--control-height-md);
   --btn-height-lg: var(--control-height-lg);
-  --btn-padding-sm: 0 var(--space-2);
-  --btn-padding-md: 0 var(--space-3);
+  --btn-padding-sm: 0 var(--space-3);
+  --btn-padding-md: 0 var(--space-4);
   --btn-padding-lg: 0 var(--space-5);
-  --btn-radius: var(--control-radius);
+  /* Actions and pickers are pills (Antigravity / Grok); text inputs stay rounded rectangles. */
+  --btn-radius: var(--control-radius-pill);
   --btn-font-size: var(--type-body-size);
-  --btn-font-weight: var(--font-semibold);
-  --btn-primary-bg: var(--token-accent-primary);
-  --btn-primary-bg-hover: color-mix(in srgb, var(--token-accent-primary) 88%, var(--token-text-primary));
-  --btn-primary-text: var(--token-text-on-accent);
-  --btn-secondary-bg: var(--token-bg-muted);
-  --btn-secondary-bg-hover: color-mix(in srgb, var(--token-text-primary) 7%, var(--btn-secondary-bg));
-  --btn-secondary-border: var(--token-border-default);
+  --btn-font-weight: var(--font-medium);
+  /* The primary action is the ink inverted (white on dark, near-black on light), as in Grok: one quiet, certain
+   * shape per surface. Accent stays for state marks (focus, links, radio dot) and the Composer's own Send. */
+  --btn-primary-bg: var(--token-text-primary);
+  --btn-primary-bg-hover: color-mix(in srgb, var(--token-text-primary) 86%, var(--token-bg-panel));
+  --btn-primary-text: var(--token-bg-panel);
+  --btn-secondary-bg: var(--control-fill);
+  --btn-secondary-bg-hover: var(--control-fill-hover);
+  --btn-secondary-border: transparent;
   --btn-ghost-bg: transparent;
   --btn-ghost-bg-hover: var(--token-interactive-hover);
 
@@ -586,10 +615,10 @@
   --input-height-sm: var(--control-height-sm);
   --input-height-md: var(--control-height-md);
   --input-height-lg: var(--control-height-lg);
-  --input-bg: var(--token-bg-muted);
-  --input-bg-hover: var(--token-bg-raised);
-  --input-border: var(--token-border-input);
-  --input-border-hover: var(--token-border-strong);
+  --input-bg: var(--control-fill);
+  --input-bg-hover: var(--control-fill-hover);
+  --input-border: var(--token-border-muted);
+  --input-border-hover: var(--token-border-default);
   --input-border-focus: var(--token-border-focus);
   --input-radius: var(--radius-input);
   --input-text: var(--token-text-primary);
@@ -623,7 +652,7 @@
   --badge-height: 20px;
   --badge-radius: var(--radius-full);
   --badge-font-size: var(--type-meta-size);
-  --badge-font-weight: var(--font-semibold);
+  --badge-font-weight: var(--font-medium);
 
   /* ── Layout constants ── */
   --layout-sidebar-left: 256px;
@@ -636,4 +665,9 @@
   :root {
     --modal-workbench-inset: var(--space-0);
   }
+}
+
+/* Light-theme values for semantic tokens defined in the :root block above (same specificity, so they follow it). */
+:root[data-resolved-theme='light'] {
+  --control-thumb: rgb(var(--color-bg-1));
 }

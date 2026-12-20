@@ -148,15 +148,35 @@
     background: var(--token-status-info);
   }
 }
+/* ── The opened card ──
+ * One card with one left edge. The task and its folds sit in the card's padding; the work process, the final reply
+ * and what was sent are full-width section rows divided by hairlines, like a Settings group; copying the diagnostics
+ * is the card's corner action. No box sits inside the card except what a step itself opens. */
 .work-process-subagent-body {
+  --subagent-field-label: calc(var(--space-16) + var(--space-6));
+  --subagent-field-gap: var(--space-4);
   min-width: 0;
 }
 .work-process-subagent-task {
   min-width: 0;
-  padding: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+/* Why a delegation failed sits in the card's padding above the task, not on the card's edge. */
+.work-process-subagent-body > .ui-inline-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
 }
 .work-process-subagent-task > .work-process-subagent-note {
   display: block;
+}
+/* When the task capsule cannot be read, the delegated task text stands where the instruction would: same size, same
+ * ink, not a footnote. */
+.work-process-subagent-task-text {
+  margin: 0;
+  color: var(--token-text-primary);
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
+  overflow-wrap: anywhere;
 }
 .work-process-subagent-final {
   min-width: 0;
@@ -169,6 +189,52 @@
 .work-process-subagent-task .markdown-body > :last-child {
   margin-bottom: 0;
 }
+
+/* The task reads as a two-column list: what each field is on the left (secondary), what it says on the right. The
+ * instruction itself spans both columns above it. */
+.work-delegation-document {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.work-process-subagent-task-document {
+  display: grid;
+  grid-template-columns: var(--subagent-field-label) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--subagent-field-gap);
+  row-gap: var(--space-2);
+  min-width: 0;
+}
+.work-process-subagent-task-document > :not(section) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.work-process-subagent-task-document > section {
+  display: contents;
+  color: var(--token-text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+.work-process-subagent-task-document > section > h4 {
+  margin: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-normal);
+  line-height: var(--type-body-line);
+  overflow-wrap: anywhere;
+}
+.work-process-subagent-task-document > section > :not(h4) {
+  min-width: 0;
+  margin: 0;
+}
+.work-process-subagent-task-document > section > ul {
+  padding-left: var(--space-5);
+}
+.work-process-subagent-task-document > section > ul > li + li {
+  margin-top: var(--space-2);
+}
+
+/* Disclosures shared by the subagent card and tool outcomes. */
 .work-disclosure {
   min-width: 0;
   border-top: 1px solid var(--token-border-card);
@@ -205,7 +271,7 @@
 .work-disclosure-label {
   flex: none;
   color: var(--token-text-primary);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
 }
 .work-disclosure-meta {
   flex: 1;
@@ -230,12 +296,46 @@
   font-size: var(--type-body-size);
   overflow-wrap: anywhere;
 }
-.work-process-subagent-process-body {
-  padding-bottom: var(--space-4);
-}
 .work-disclosure-body .markdown-body {
   min-width: 0;
 }
+
+/* Section rows are the card's parts: the name is the row's anchor in primary ink, what it holds previews after it,
+ * and the opened body continues on the row's own edge. */
+.work-disclosure.variant-section > .work-disclosure-header {
+  --work-row-title-tone: var(--token-text-primary);
+}
+.work-disclosure.variant-section > .work-disclosure-header .work-row-title {
+  font-weight: var(--font-medium);
+}
+.work-disclosure.variant-section > .work-disclosure-body {
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+/* The child process keeps its own turn track, which hangs left of its steps: the start inset is the main Working
+ * body's rail-side inset, so the track and its nodes stay inside the card instead of landing on its border. */
+.work-disclosure.variant-section > .work-process-subagent-process-body {
+  padding: var(--space-1) var(--space-3) var(--space-2) calc(var(--space-3) + var(--space-5));
+}
+
+/* Folds inside the task (facts and references, execution limits) are rows of the task's own list: the name in the
+ * label column, its summary in the value column, a hairline above, no box. Opened, their fields continue in the
+ * value column. */
+.work-disclosure.variant-fold {
+  border-top-color: var(--token-border-muted);
+}
+.work-disclosure.variant-fold > .work-disclosure-header {
+  min-height: var(--control-height-md);
+  padding: var(--space-1) 0;
+  column-gap: var(--subagent-field-gap);
+}
+.work-disclosure.variant-fold > .work-disclosure-header > .work-row-title {
+  flex: 0 0 var(--subagent-field-label);
+}
+.work-disclosure.variant-fold > .work-disclosure-body {
+  padding: 0 0 var(--space-2) calc(var(--subagent-field-label) + var(--subagent-field-gap));
+}
+
+/* Tool outcomes open in place, without a row frame. */
 .work-disclosure.variant-inline > .work-disclosure-header {
   min-height: var(--control-height-lg);
   gap: var(--space-2);
@@ -252,64 +352,38 @@
   padding: var(--space-2) 0 var(--space-3);
   border: 0;
 }
-.work-delegation-document {
+
+/* What was sent is the last section row; the diagnostics copy sits in the card's corner below it. */
+.work-process-subagent-details {
   display: grid;
-  gap: var(--space-2);
   min-width: 0;
+  border-top: 1px solid var(--token-border-card);
 }
-.work-disclosure.variant-secondary-card {
-  overflow: hidden;
-  border: var(--transcript-card-border);
-  border-radius: var(--transcript-card-radius);
-  background: var(--transcript-card-surface);
+.work-process-subagent-details:empty {
+  display: none;
 }
-.work-disclosure.variant-secondary-card > .work-disclosure-header {
-  min-height: var(--space-8);
-  padding: var(--space-2) var(--space-3);
-  gap: var(--space-2);
-  color: var(--token-text-secondary);
+.work-process-subagent-details > .work-disclosure {
+  border-top: 0;
 }
-.work-disclosure.variant-secondary-card > .work-disclosure-header.is-disabled {
-  background: transparent;
+.work-process-subagent-details > :is(.work-process-delegation-diagnostics, .work-process-subagent-identifiers-copy) {
+  justify-self: end;
+  margin: 0 var(--space-2) var(--space-2);
 }
-.work-disclosure.variant-secondary-card.is-open > .work-disclosure-header {
-  border-bottom: 1px solid var(--token-border-muted);
-}
-.work-disclosure.variant-secondary-card > .work-disclosure-header .work-disclosure-label {
-  color: inherit;
-  font-weight: var(--font-normal);
-}
-.work-disclosure.variant-secondary-card > .work-disclosure-body {
-  padding: var(--space-3);
+.work-process-subagent-details
+  > :is(.work-process-delegation-diagnostics, .work-process-subagent-identifiers-copy):first-child {
+  margin-top: var(--space-2);
 }
 .work-process-subagent-sent-prompt {
   margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--token-bg-app);
   color: var(--token-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-meta-size);
   line-height: var(--type-meta-line);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.work-process-subagent-task-document {
-  display: grid;
-  gap: var(--space-3);
-}
-.work-process-subagent-task-document > section > h4 {
-  margin: 0 0 var(--space-1);
-  color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  font-weight: var(--font-normal);
-}
-.work-process-subagent-task-document > section > p {
-  margin: 0;
-}
-.work-process-subagent-task-document > section > ul {
-  margin: 0;
-  padding-left: var(--space-5);
-}
-.work-process-subagent-task-document > section > ul > li + li {
-  margin-top: var(--space-2);
 }
 .work-process-subagent-note {
   color: var(--token-text-secondary);
@@ -331,9 +405,6 @@
   display: grid;
   justify-items: end;
   min-width: 0;
-}
-.work-process-subagent-identifiers-copy {
-  justify-self: end;
 }
 .work-process-row-spacer {
   list-style: none;

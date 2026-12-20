@@ -5,6 +5,7 @@ import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
 import { FailureAlert } from '../../patterns/FailureAlert';
 import { Button } from '../../ui/Button';
 import { Chevron } from '../../ui/Chevron';
+import { Icon } from '../../ui/Icon';
 import { PlainButton } from '../../ui/PlainButton';
 import { planPreview } from './planPreview';
 import { usePlanPreviewOverflow } from './usePlanPreviewOverflow';
@@ -65,8 +66,11 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
           onClick={() => setExpanded((open) => !open)}
         >
           <span className="plan-card__head">
-            <span>{t('chat.planReplyKind')}</span>
-            <span className="plan-reply-card__state">
+            <span className="plan-card__kind">
+              <Icon name="plan-artifact" size={14} className="plan-card__icon" />
+              {t('chat.planReplyKind')}
+            </span>
+            <span className="plan-reply-card__state plan-card__state is-approved">
               {t('chat.planReviewStatusApproved')}
               <Chevron open={expanded} size={12} />
             </span>

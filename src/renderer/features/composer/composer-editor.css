@@ -5,7 +5,7 @@
   padding: var(--space-0-5) var(--space-0-5) 0;
 }
 
-/* Plain input and Markdown share one shell writing surface (72–180). */
+/* Plain input and Markdown share one shell writing surface (56–180). */
 .composer-input-row > .composer-textarea,
 .composer-input-row > .composer-markdown-input {
   flex: 1 1 auto;

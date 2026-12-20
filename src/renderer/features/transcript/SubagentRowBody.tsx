@@ -86,15 +86,6 @@ export function SubagentRowBody({
 
   return (
     <div ref={bodyRef} id={id} className="work-process-subagent-body">
-      {page.error ? (
-        <InlineError
-          detail={page.errorDetail ?? page.error}
-          onRetry={subagentTraceRetriable(page.error) ? retry : undefined}
-          retryLabel={t('chat.subagentRetry')}
-        >
-          {humanizeError(page.error, t, 'chat.subagentTraceUnavailable')}
-        </InlineError>
-      ) : null}
       {header?.status === 'failed' && header.configurationError ? (
         <InlineError
           detail={header.error}
@@ -116,7 +107,7 @@ export function SubagentRowBody({
             <Skeleton shape="line" inline />
           </span>
         ) : null}
-        {!headerLoading && !header && row.task ? <span className="work-process-subagent-note">{row.task}</span> : null}
+        {!headerLoading && !header && row.task ? <p className="work-process-subagent-task-text">{row.task}</p> : null}
         <DelegationBody
           {...delegation}
           kind="task"
@@ -135,6 +126,15 @@ export function SubagentRowBody({
         onToggle={() => toggle('workOpen')}
         bodyClassName="work-process-subagent-process-body"
       >
+        {page.error ? (
+          <InlineError
+            detail={page.errorDetail ?? page.error}
+            onRetry={subagentTraceRetriable(page.error) ? retry : undefined}
+            retryLabel={t('chat.subagentRetry')}
+          >
+            {humanizeError(page.error, t, 'chat.subagentTraceUnavailable')}
+          </InlineError>
+        ) : null}
         {loading || headerLoading ? loadingLines : null}
         {!loading && !headerLoading && !page.error && page.steps.length === 0 ? (
           <span className="work-process-subagent-note">{t('chat.subagentNoActions')}</span>
@@ -169,15 +169,17 @@ export function SubagentRowBody({
           <DelegationBody {...delegation} kind="final" open={finalOpen} available={state.finalAvailable} />
         )}
       </WorkDisclosure>
-      <ScopedWorkDisclosure scope={`${sessionId ?? ''}:${row.id}:details`}>
-        <SubagentCallDetails
-          header={header}
-          sessionId={sessionId}
-          parentToolCallId={row.id}
-          executionId={row.executionId}
-          generation={row.generation}
-        />
-      </ScopedWorkDisclosure>
+      <div className="work-process-subagent-details">
+        <ScopedWorkDisclosure scope={`${sessionId ?? ''}:${row.id}:details`}>
+          <SubagentCallDetails
+            header={header}
+            sessionId={sessionId}
+            parentToolCallId={row.id}
+            executionId={row.executionId}
+            generation={row.generation}
+          />
+        </ScopedWorkDisclosure>
+      </div>
     </div>
   );
 }

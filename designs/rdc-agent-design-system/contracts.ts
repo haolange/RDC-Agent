@@ -121,17 +121,19 @@ export const contracts = {
   'ActiveSignalText / TaskStatusMarker': {
     avoid: '不用于普通 selected、高亮或历史已完成项；不根据动画生成业务状态。',
     states:
-      'active/inactive、工作/思考 tone；pending/in_progress/blocked/completed/cancelled/failed（failed 由 main 从当前执行派生）。',
-    layout: '由轨道放置；禁止父样式覆盖 active 文字遮罩、变量或伪元素层级。',
+      'active/inactive、工作/思考 tone；pending/in_progress/blocked/completed/cancelled/failed（failed 由 main 从当前执行派生）。带 number 时是编号节点：编号写在 --list-mark-size 的圆里，待开始描边、进行中实心强调色带淡光晕、完成/受阻/失败为状态色浅底、取消为虚线圈。',
+    layout:
+      '由轨道放置；禁止父样式覆盖 active 文字遮罩、变量或伪元素层级。编号节点只用于右栏任务列表与其空卡轮廓；对话里的任务卡用状态图形加编号。',
     motion: '冻结现有从左到右 active-signal-shimmer；进行中标记只旋转一段弧线，系统减少动效时静止。',
-    consumers: 'Transcript 工作过程、TaskSnapshotCard、RightRailTaskList。',
+    consumers:
+      'Transcript 工作过程、TaskSnapshotCard、RightRailTaskList（编号节点）、RightRailEmptyVisuals（编号节点轮廓）。',
   },
   ProgressBar: {
     avoid: '不用于总量未知的等待（用 Spinner）；不按时间或动画自行推进；旁边已写出计数时不再重复。',
     states: 'value/max（max 为 0 时是空轨）；active 进行中强调色，done 完成绿；standalone 可聚焦并带悬停提示。',
     layout: '在 flex 父级中占满剩余宽度；高度 --space-1 的全圆角细轨。',
     motion: '宽度随真实计数以 --motion-indicator 过渡；系统减少动效时直接到新值。',
-    consumers: 'RightRailTaskList、Knowledge 导入 / 导出 / 重建索引的任务进度。',
+    consumers: 'Knowledge 导入 / 导出 / 重建索引的任务进度（右栏任务卡改由编号节点与卡头计数表达进度）。',
   },
   ColorField: {
     avoid: '不恢复系统原生取色弹窗。',

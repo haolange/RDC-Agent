@@ -18,7 +18,18 @@ export function TurnSteeringPanel({ sessionId }: { sessionId: string | null }) {
         (message.status === 'draft' || message.status === 'streaming'),
     ),
   );
-  if (!sessionId || !active) return <p>{t('control.rightRail.steering.empty')}</p>;
+  if (!sessionId || !active) {
+    // No turn to steer: the outline of the input that opens while the agent works, then what it is for.
+    return (
+      <div className="turn-steering-idle-state">
+        <span className="turn-steering-ghost" aria-hidden="true">
+          <span className="turn-steering-ghost-field" />
+          <span className="turn-steering-ghost-send" />
+        </span>
+        <p className="turn-steering-idle">{t('control.rightRail.steering.empty')}</p>
+      </div>
+    );
+  }
   return <ActiveTurnInput key={active.turnId} sessionId={sessionId} message={active} />;
 }
 

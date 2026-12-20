@@ -73,11 +73,12 @@
   border-top: 1px solid var(--token-border-muted);
 }
 
+/* Each switch sits right before its own label, so three flags in a row cannot be read against the wrong name. */
 .ui-switch.settings-agent-flag {
   display: flex;
   min-width: 0;
-  flex-direction: row-reverse;
-  justify-content: space-between;
+  flex-direction: row;
+  justify-content: flex-start;
   gap: var(--space-2);
 }
 

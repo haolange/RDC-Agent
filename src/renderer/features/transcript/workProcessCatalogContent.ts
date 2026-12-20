@@ -92,6 +92,22 @@ export function presentRuntimeContextContent(input: ToolContentInput): Unwrapped
   };
 }
 
+/**
+ * With nothing matched the tool's text is its own receipt sentence, not a match: the count already says it, and the
+ * sentence stays in the expanded output only.
+ */
+function collapsedSamples(
+  previewLines: string[],
+  details: ToolContentInput['details'],
+  record: ToolContentInput['record'],
+): string[] | undefined {
+  const count = details?.matched ?? details?.matchedLines ?? record?.matched ?? record?.matchedLines;
+  // An empty list (not undefined) tells the card the samples were decided: nothing to show under the count.
+  if (asFiniteNumber(count) === 0) return [];
+  const lines = previewLines.slice(0, 3);
+  return lines.length > 0 ? lines : undefined;
+}
+
 /** A file search: the matches as lines and how many there are. */
 export function presentFileSearchContent(input: ToolContentInput): UnwrappedToolContent {
   const { t, normalized, record, details, contentText } = input;
@@ -129,7 +145,8 @@ export function presentFileSearchContent(input: ToolContentInput): UnwrappedTool
     if (truncated && bodyText) bodyText += '+';
   }
 
-  const bodyLines = previewLines.slice(0, 3);
+  const samples = collapsedSamples(previewLines, details, record);
+  const bodyLines = samples ?? [];
   if (!bodyText && bodyLines.length > 0) {
     bodyText = bodyLines.length === 1 ? bodyLines[0] : `${compactText(bodyLines[0], 48)} · +${previewLines.length - 1}`;
   }
@@ -137,7 +154,7 @@ export function presentFileSearchContent(input: ToolContentInput): UnwrappedTool
   return {
     previewKind: 'generic',
     bodyText: bodyText || undefined,
-    bodyLines: bodyLines.length > 0 ? bodyLines : undefined,
+    bodyLines: samples,
     previewLines,
   };
 }

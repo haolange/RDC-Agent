@@ -29,10 +29,11 @@
   letter-spacing: var(--tracking-tight);
 }
 
+/* What the percentage measures is a quiet note beside it, not a second heading. */
 .context-breakdown-summary-caption {
   color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-normal);
 }
 
 .context-breakdown-hero-tokens {
@@ -64,26 +65,16 @@
   flex-direction: column;
 }
 
+/* The compaction mark sits on the bar; what it means is one fixed line under the bar's end, not a label that drifts
+ * with the mark. */
 .context-breakdown-scale-label {
-  position: relative;
-  align-self: flex-start;
-  inset-inline-start: var(--context-threshold-left);
-  transform: translateX(calc(-1 * var(--context-threshold-left)));
+  align-self: flex-end;
   max-width: 100%;
-  padding-top: var(--space-2);
+  padding-top: var(--space-1);
   color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
   font-variant-numeric: tabular-nums;
   line-height: var(--type-meta-line);
-}
-
-.context-breakdown-scale-label::before {
-  content: '';
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: var(--context-threshold-left);
-  height: var(--space-1);
-  border-inline-start: 1px solid var(--token-text-secondary);
 }
 
 .context-breakdown-budget {
@@ -124,14 +115,26 @@
 
 /* Breakdown categories, run totals, and cost wait behind the shared Disclosure so collapsed state stays compact. */
 .context-breakdown-disclosure {
-  padding-top: var(--space-3);
+  padding-top: var(--space-1);
   border-top: 1px solid var(--token-border-subtle);
 }
 
-.context-breakdown-details-toggle {
+/* The composition fold is a row of the page like the budget rows above it: its name on the content's left edge, its
+ * chevron at the right end, no fill of its own; the name brightens under the pointer. */
+.context-breakdown-details-toggle.ui-disclosure-trigger {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  min-height: var(--control-height-md);
   margin-inline-start: 0;
+  padding: 0;
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   line-height: var(--type-body-line);
+}
+.context-breakdown-details-toggle.ui-disclosure-trigger:hover {
+  background: transparent;
+}
+.context-breakdown-details-toggle .ui-disclosure-chevron {
+  color: var(--token-text-secondary);
 }
