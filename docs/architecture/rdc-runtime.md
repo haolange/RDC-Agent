@@ -483,4 +483,4 @@ Android 启动沿唯一明确 Loader activity，正常系统授权等待使用�
 
 ### 退出登记回收
 
-OwnedRdcDaemonRegistry 回收前核验登记 owner：其他存活 owner 的资源保留，不 clear/stop 或抢占。只有登记 owner、daemon、worker 全部已退出且原生 endpoint 状态不存在时，才无需 CLI 注销死亡登记；进程核验失败不当作死亡。仍需原生释放时，由登记安装解析完整 Python、CLI 入口和工作目录，不拼接当前设置的另一安装入口；先释放 context，再确认 daemon stop，失败保留登记与具体原因。
+OwnedRdcDaemonRegistry 回收前核验登记 owner：其他存活 owner 的资源保留，不 clear/stop 或抢占。只有登记 owner、daemon、worker 全部已退出且原生 endpoint 状态不存在时，才无需 CLI 注销死亡登记；进程核验失败不当作死亡。仍需原生释放时，由登记安装解析完整 Python、CLI 入口和工作目录，不拼接当前设置的另一安装入口；先释放 context，再确认 daemon stop，失败保留登记与具体原因。登记的 CLI 已不存在，或 `daemon stop` 报告没有存活 daemon 时，按登记的 pid、出生时间与命令行（`rdc_tool.daemon.server` / `rdc_tool.runtime.worker_main` 加 context id）核验后直接终止这两个进程。
