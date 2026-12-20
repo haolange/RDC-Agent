@@ -274,7 +274,7 @@ describe('AgentLoop progress termination', () => {
     expect(JSON.stringify(context.messages)).not.toContain('Current Runtime Permission');
   });
 
-  it('warns of the finite turn budget without persisting guidance or weakening the limit', async () => {
+  it('warns of the finite turn budget in request tails without weakening the limit', async () => {
     const requestContexts: string[] = [];
     const offeredTools: number[] = [];
     let calls = 0;
@@ -319,12 +319,17 @@ describe('AgentLoop progress termination', () => {
     expect(calls).toBe(6);
     expect(requestContexts[0]).not.toContain('<runtime_turn_budget');
     expect(
-      requestContexts.slice(1).map((request) => request.match(/<runtime_turn_budget remaining="(\d)"/)?.[1]),
+      requestContexts
+        .slice(1)
+        .map((request) => [...request.matchAll(/<runtime_turn_budget remaining="(\d)"/g)].at(-1)?.[1]),
     ).toEqual(['5', '4', '3', '2', '1']);
     expect(requestContexts[5]).toContain('No tools are offered');
     expect(requestContexts[4]).toContain('last request with tools');
     expect(offeredTools).toEqual([1, 1, 1, 1, 1, 0]);
-    expect(JSON.stringify(context.messages)).not.toContain('<runtime_turn_budget');
+    // Each note stays where it was sent, as a host-written request tail.
+    const budgetNotes = context.messages.filter((message) => JSON.stringify(message).includes('<runtime_turn_budget'));
+    expect(budgetNotes).toHaveLength(5);
+    expect(budgetNotes.every((message) => message.role === 'user' && message.hostOrigin === 'request-tail')).toBe(true);
   });
 
   it('reserves the final request for a truthful answer after the last tool-capable request', async () => {
@@ -418,7 +423,7 @@ describe('AgentLoop progress termination', () => {
     expect(requestContexts[2]).toContain('owner condition');
     expect(commits).toBe(1);
   });
-  it('injects one ephemeral warning and stops after the third identical tool round', async () => {
+  it('sends one no-progress warning and stops after the third identical tool round', async () => {
     const requestContexts: string[] = [];
     let calls = 0;
     const provider: ProviderStrategy = {
@@ -452,7 +457,8 @@ describe('AgentLoop progress termination', () => {
     expect(requestContexts[0]).not.toContain('<runtime_no_progress>');
     expect(requestContexts[1]).not.toContain('<runtime_no_progress>');
     expect(requestContexts[2]).toContain(RUNTIME_NO_PROGRESS_INSTRUCTION);
-    expect(JSON.stringify(context.messages)).not.toContain('<runtime_no_progress>');
+    const warnings = context.messages.filter((message) => JSON.stringify(message).includes('<runtime_no_progress>'));
+    expect(warnings).toMatchObject([{ role: 'user', hostOrigin: 'request-tail' }]);
   });
 
   it('throws a typed turn-limit error when tool continuation remains pending', async () => {
@@ -603,7 +609,7 @@ it('ends at a host-confirmed tool boundary without another provider request or l
   });
 });
 
-it('continues an incomplete runtime obligation through the request tail without persisting it', async () => {
+it('continues an incomplete runtime obligation through a request tail that stays in the history', async () => {
   const requests: Context[] = [];
   let decisions = 0;
   const response = {
@@ -614,7 +620,7 @@ it('continues an incomplete runtime obligation through the request tail without 
   const provider: ProviderStrategy = {
     api: TEST_MODEL.api,
     stream: (_model, context) => {
-      requests.push(context);
+      requests.push(structuredClone(context));
       return providerStream(response);
     },
   };
@@ -635,7 +641,10 @@ it('continues an incomplete runtime obligation through the request tail without 
   expect(requests).toHaveLength(2);
   expect(requests[1].systemPrompt).toBe(requests[0].systemPrompt);
   expect(JSON.stringify(requests[1].messages.at(-1))).toContain('Approved Task remains incomplete.');
-  expect(JSON.stringify(context.messages)).not.toContain('Approved Task remains incomplete.');
+  const continuations = context.messages.filter((message) =>
+    JSON.stringify(message).includes('Approved Task remains incomplete.'),
+  );
+  expect(continuations).toMatchObject([{ role: 'user', hostOrigin: 'request-tail' }]);
 });
 
 const cleanupTaskDir = async (taskDir: string, sessionId: string) => {

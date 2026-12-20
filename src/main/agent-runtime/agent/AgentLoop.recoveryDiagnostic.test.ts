@@ -146,8 +146,10 @@ describe('AgentLoop recovery diagnostics', () => {
     await producerCompletion;
     expect(attempts).toBe(2);
     expect(observedCallIds).toEqual([[], []]);
-    expect(context.messages.map((message) => message.role)).toEqual(['user', 'assistant']);
-    expect(context.messages[1]).toMatchObject({ content: [{ type: 'text', text: 'recovered' }] });
+    // The final-request budget note was sent once, before the failed attempt, and the retry kept it in place.
+    expect(context.messages.map((message) => message.role)).toEqual(['user', 'user', 'assistant']);
+    expect(context.messages[1]).toMatchObject({ hostOrigin: 'request-tail' });
+    expect(context.messages[2]).toMatchObject({ content: [{ type: 'text', text: 'recovered' }] });
   });
 
   it('emits started and completed diagnostics when retry succeeds', async () => {

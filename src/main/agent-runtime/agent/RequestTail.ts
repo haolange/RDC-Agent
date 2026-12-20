@@ -1,6 +1,6 @@
 /**
- * RequestTail — the request-local tail: host facts that ride as the last message of one provider request, after the
- * stored conversation, so the cached prefix stays intact and none of it enters the history.
+ * RequestTail — host facts for the next provider request, appended as its last message. The message stays where it
+ * was sent, so every later request extends the previous one.
  */
 
 /** The tail's parts in order, without the empty ones; undefined when nothing remains. */

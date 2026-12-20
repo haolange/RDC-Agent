@@ -99,7 +99,7 @@ export interface AgentLoopConfig {
   /** Runtime feedback or pending user input that needs another round, or undefined when the response can end. */
   beforeTerminalResponse?: (message: AssistantMessage) => Promise<RuntimeContinuation | undefined>;
   onLoopBudget?: (remaining: number, limit: number) => void;
-  /** Host status for this request, appended to its request-local tail and never stored in the conversation. */
+  /** Host status for the next request, carried in its tail; the tail stays in place for the rest of the turn. */
   resolveRequestStatus?: () => Promise<string | undefined>;
 }
 
@@ -324,13 +324,12 @@ async function runTurn(run: AgentLoopRun, previous: LoopState): Promise<TurnOutc
   // 5. 调用 LLM 生成助手消息（带错误恢复，内部是独立 transition 子状态机）
   const remainingTurns = maxTurns - state.turn + 1;
   config.onLoopBudget?.(remainingTurns, maxTurns);
-  const ephemeralInstruction = await takeEphemeralInstruction(run, remainingTurns);
+  await appendRequestTail(run, remainingTurns);
   const { message: assistantMessage } = await streamAssistantResponseWithRecovery(
     run.context,
     config,
     run.providerStrategy,
     run.stream,
-    ephemeralInstruction,
     remainingTurns > 1,
   );
   run.newMessages.push(assistantMessage);
@@ -387,13 +386,24 @@ function injectPending(run: AgentLoopRun, messages: UserMessage[]): void {
   }
 }
 
-/** The request-local host facts for this request; the one-shot instructions are consumed here. */
-async function takeEphemeralInstruction(run: AgentLoopRun, remainingTurns: number): Promise<string | undefined> {
+/**
+ * The host facts for the next request become its tail: appended to the turn's messages, where they stay for every
+ * later request of the turn, so each request extends the previous one and its reply (an edit before a replayed thinking
+ * block would invalidate it). The one-shot instructions are consumed here.
+ */
+async function appendRequestTail(run: AgentLoopRun, remainingTurns: number): Promise<void> {
   const oneShot = [run.runtimeContinuationInstruction, run.runtimeNoProgressInstruction];
   run.runtimeNoProgressInstruction = undefined;
   run.runtimeContinuationInstruction = undefined;
   const status = await run.config.resolveRequestStatus?.();
-  return composeRequestTail([...oneShot, status, turnBudgetInstruction(remainingTurns, run.maxTurns)]);
+  const tail = composeRequestTail([...oneShot, status, turnBudgetInstruction(remainingTurns, run.maxTurns)]);
+  if (tail)
+    run.context.messages.push({
+      role: 'user',
+      content: [{ type: 'text', text: tail }],
+      hostOrigin: 'request-tail',
+      timestamp: Date.now(),
+    });
 }
 
 /** A response without tool use ends the loop, unless a runtime-owned obligation asks for one more request. */
@@ -505,7 +515,6 @@ async function streamAssistantResponseWithRecovery(
   config: AgentLoopConfig,
   provider: ProviderStrategy,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  ephemeralInstruction?: string,
   allowToolUse = true,
 ): Promise<{ message: AssistantMessage }> {
   const recovery = config.errorRecovery;
@@ -529,14 +538,7 @@ async function streamAssistantResponseWithRecovery(
 
   for (;;) {
     try {
-      const assistantMessage = await streamAssistantResponse(
-        context,
-        config,
-        provider,
-        stream,
-        ephemeralInstruction,
-        allowToolUse,
-      );
+      const assistantMessage = await streamAssistantResponse(context, config, provider, stream, allowToolUse);
       // 成功时重置断路器
       consecutiveCompactionFailures = 0;
 
@@ -676,14 +678,12 @@ async function streamAssistantResponse(
   config: AgentLoopConfig,
   provider: ProviderStrategy,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  ephemeralInstruction?: string,
   allowToolUse = true,
 ): Promise<AssistantMessage> {
   const { llmContext, streamOptions, pendingMailbox } = await buildProviderRequest(
     context,
     config,
     stream,
-    ephemeralInstruction,
     allowToolUse,
   );
   const requestId = await config.onRequest?.({
@@ -732,27 +732,13 @@ async function buildProviderRequest(
   context: AgentContext,
   config: AgentLoopConfig,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  ephemeralInstruction: string | undefined,
   allowToolUse: boolean,
 ): Promise<ProviderRequest> {
   // 1. 可选的上下文变换（压缩 / 剪裁）
   let messages: AgentMessage[] = context.messages;
   const pendingMailbox = await config.beforeRequestMessages?.();
   if (pendingMailbox?.messages.length) messages = [...messages, ...pendingMailbox.messages];
-  // The compacted window covers durable history only; the request-local tail is appended after it,
-  // so the next request still matches the installed window and the tail never counts as user input.
   if (config.transformContext) messages = await applyTransformContext(messages, config, stream);
-  if (ephemeralInstruction) {
-    messages = [
-      ...messages,
-      {
-        role: 'user',
-        content: [{ type: 'text', text: ephemeralInstruction }],
-        hostOrigin: 'request-tail',
-        timestamp: Date.now(),
-      },
-    ];
-  }
   // 2. 转换为 LLM Message[]
   const llmMessages = config.convertToLlm(messages);
   let resolvedMaxTokens = config.streamOptions.maxTokens;

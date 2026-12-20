@@ -1,5 +1,5 @@
 /**
- * ExecutionStatusTail — what an approved execution's provider requests carry in their request-local tail.
+ * ExecutionStatusTail — what an approved execution's provider requests carry in their request tail.
  *
  * - `<runtime_execution_status>`: facts about the work in hand — Tasks in progress, outputs the approved plan requires
  *   that no completed Task fills yet, whether the capture is at its signed entry position, causal conclusions no
@@ -8,8 +8,8 @@
  *   four and eight times, the next request offers one choice: settle it, or name the reading that would change the
  *   answer and continue.
  *
- * Neither blocks a tool nor enters the conversation, so the cached prefix is untouched. A fact that cannot be read is
- * said as such in the tail; the request itself goes ahead.
+ * Neither blocks a tool; each is said once, when it is new, and stays in the history after it. A fact that cannot be
+ * read is said as such in the tail; the request itself goes ahead.
  */
 
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';

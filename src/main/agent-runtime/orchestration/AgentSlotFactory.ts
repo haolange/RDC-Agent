@@ -11,7 +11,6 @@ import { resolveTurnOutputTokens } from '@shared/utils/contextBudget';
 import { Agent } from '../agent/Agent';
 import { ErrorRecovery } from '../agent/ErrorRecovery';
 import { resolveAgentMaxTurns } from '../agent/ExecutionLimits';
-import { convertAgentMessagesToLlm } from '../agent/ContextManager';
 import { createExecutionContextManager } from '../context/ExecutionContextWindow';
 import { PromptTokenAnchor } from '../context/PromptTokenAnchor';
 import { resolveAgentRouteCapability } from '../capabilities/RouteCapabilityResolver';
@@ -192,7 +191,7 @@ function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
     composition: input.compositionFacts,
   });
   requestSnapshotStore.write(snapshot);
-  input.promptAnchor.recordCommittedRequest(snapshot.id, input.requestContext.messages);
+  input.promptAnchor.recordCommittedRequest(snapshot.id);
   return snapshot;
 }
 
@@ -270,7 +269,6 @@ function createSlotContextRuntime(input: {
   const promptAnchor = new PromptTokenAnchor({
     estimateMessages: (messages) => contextManager.estimateTokens(messages),
     estimateLlmMessages: (messages) => input.tokenizerService.countMessagesTokens(messages, input.modelId),
-    convertToLlm: convertAgentMessagesToLlm,
     estimateOverhead: promptOverheadTokens,
   });
   const routeProvider = settingsService.providerConnections.get(input.providerId);

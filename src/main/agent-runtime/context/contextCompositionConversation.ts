@@ -30,7 +30,7 @@ export type CompositionMessage =
 export interface ConversationDrafts {
   /** The compaction summary, if any, then the turns in order. */
   items: CompositionDraft[];
-  /** The host's request-local facts, which belong to the runtime context. */
+  /** The host's request tails, which belong to the runtime context. */
   requestTail: CompositionDraft[];
 }
 

@@ -70,10 +70,11 @@ export interface UserMessage {
   /** Typed derived context ownership; canonical transcript messages never set this field. */
   derivedContext?: DerivedContextMessageRef;
   /**
-   * A user-role message the host wrote, never the person's own words. Request-local: `request-tail` carries one
-   * request's runtime facts (budget, status, one-shot notes); `tool-images` carries the images of the tool result just
-   * before it. Durable in the journal: `host-prompt` is a prompt the app sent for a control the person used (the plan's
-   * Execute button, a surface request); `recovery` is the loop's own continuation after a truncated response.
+   * A user-role message the host wrote, never the person's own words. Request-local: `tool-images` carries the images
+   * of the tool result just before it. Durable in the journal: `request-tail` carries the runtime facts (budget,
+   * status, one-shot notes) of the request it was first sent with and stays in place after it; `host-prompt` is a
+   * prompt the app sent for a control the person used (the plan's Execute button, a surface request); `recovery` is the
+   * loop's own continuation after a truncated response.
    */
   hostOrigin?: UserMessageHostOrigin;
   timestamp: number;
