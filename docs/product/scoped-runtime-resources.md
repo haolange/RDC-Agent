@@ -115,7 +115,7 @@ Cache 统计范围是当前 Agent Run：`cacheSavedTokens` 为累计 hit，命�
 | `mcp_tools` | 生效的 MCP 工具定义，按服务器分组 |
 | `subagents` | `subagent` 工具定义；可委派的 Agent 名只作说明，不虚构逐目标的 token |
 | `conversation` | 压缩摘要，之后逐轮的用户消息、回答、思考、工具调用与结果、图片 |
-| `deferred_tools` | 未激活的内置与 MCP 工具，只计 schema 估算量，不缩放、不占 free |
+| `deferred_tools` | 未激活的 MCP 工具，只计 schema 估算量，不缩放、不占 free |
 | `free` | prompt 上限减去已用 |
 
 各项按实际请求窗口（请求快照里的 segments、tools 与 messages）由 `composeContext`（`src/main/agent-runtime/context/contextComposition.ts`）计量：有 tokenizer 时用它，否则 chars/4。图片按像素估算（`src/main/runtime/imageTokens.ts`）：每 32×32 像素块计 1 token，单张封顶 1536，读不出尺寸的按封顶计；provider 按分辨率或固定档位计费，与压缩后的字节数无关。请求快照脱敏图片时保留宽高，供回读时计量。Provider 报告了输入 tokens 时，占窗口的叶子按 `实报 / 估算和` 等比缩放，舍入余数给最大叶子，总和与实报严格相等。发送前估算、账本与上下文报告走同一函数，三者同源。会话部分逐条消息计量：每条消息的计量结果按模型与该消息在快照里的 part hash 缓存（`src/main/agent-runtime/context/contextCompositionPieces.ts`），每次组装重新放置节点，节点 id 与逐条现算时相同；同一条历史消息在一轮的多次请求里只计一次。快照的存储格式见 `docs/architecture/rdc-runtime.md` 的「请求快照存储」。

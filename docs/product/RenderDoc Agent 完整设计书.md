@@ -59,6 +59,7 @@
 - 领域字段不写入通用的 Task、Agent Profile 或会话消息；调查记录只引用 Task ID。
 - RenderDoc 能力经外部的 RDC-Tool CLI 提供。模型按需发现操作，不把整份目录展开成工具定义。
 - 回放、租约、身份与回执的合同见 `docs/architecture/rdc-runtime.md`。
+- 第 6 章的 Memory 落在现有记录上，没有单独的 Iteration Memory 记录：已排除的假设及理由由 Claim 的裁决与 Checkpoint 的 rejected 承载，失败路径及重试条件写在压缩摘要里，委派时由 Capsule 的 `negativePaths` 传给子 Agent。6.7「读取时机」中 Compact 之后的一行，由每次请求重述的获批计划段与压缩时宿主直接写入的未决工作（开放 Challenge、Unresolved Frontier）满足。Token 构成与缓存归因由上下文面板和 `scripts/request-cache-profile.mjs` 提供。
 - 第 14 章的三种交付：终答就地交付，其中独占一段的报告链接在聊天里展开成结果卡；Developer Report 是从调查记录生成的技术报告 zip（`src/main/reports/developerReport/`）；Executive Visual Report 是第十种调查记录 `visual_report`，只存绑定，由主进程解析，在调查记录阅读面板的第二页显示并导出 PDF。合同见 `ARCHITECTURE.md` 裁决 E 与「交付物」。
 
 ## 0.3 不做
@@ -1305,7 +1306,7 @@ Challenge 类型包括：
 
 ## 6.7 Mission Checkpoint
 
-声明 `completed`、`budget_paused`，进入 Mission Loop，或 Context Compact 之前，必须写 Mission Checkpoint。
+声明 `completed`、`budget_paused`，或进入 Mission Loop 之前，必须写 Mission Checkpoint。Context Compact 由宿主在上下文将满时自动触发，届时宿主直接读取调查记录，不要求事先写 Checkpoint。
 
 最低内容：
 
@@ -1398,16 +1399,16 @@ Follow-up Recommendations
 - Main Agent Context 即将耗尽；
 - 跨 Session 恢复。
 
-Mission Compact 不应重复压缩已经失真的 Summary，而应从：
+Mission Compact 的权威部分不经摘要转述。每次压缩都从存储重新读取：
 
 - Tasks；
 - Accepted Claims；
 - Evidence；
 - Experiment；
 - Challenges；
-- Artifact Manifest；
+- Artifact Manifest。
 
-重新生成。
+其中 Task 状态、capture 身份、开放 Challenge 与 Unresolved Frontier 由宿主直接写入压缩后的上下文。叙述性摘要在上一份的基础上更新；原始消息归档可按编号读回，摘要与原文不一致时以原文为准。
 
 ---
 
@@ -1452,7 +1453,7 @@ RenderDoc Agent 比 Coding Agent 更容易出现 State Pollution。
 
 > 它在哪一个世界状态下成立？
 
-Context Compiler 在选择信息时必须同时判断：
+选择进入 Context 的信息时，同时判断：
 
 \[
 ContextUtility =
@@ -1514,7 +1515,7 @@ Image
 
 ## 6.13 Context Engineering 的质量指标
 
-系统应持续测量：
+评估长任务时关注以下指标。目前没有运行时统计，靠回放请求快照与调查记录人工核对：
 
 - Critical Information Omission Rate；
 - Stale Context Rate；

@@ -96,6 +96,9 @@ Browser QA / Browser-dev 在未显式指定 `RDC_AGENT_USER_DATA` 且未设置 `
   - 不能重判、只单列计数的：RDC 租约与签名回执、调用预算与回合内存里的准入拒绝记忆、收尾与 Mission 完成检查（依赖获批计划、Task 存储与审查读取）、收尾复核（要调模型）、委派准入。工具执行本身的失败不是裁决，也单列。
   - 每个调用输出一行：调用 id、工具名、记录的错误码、重判结论、是否变化，末尾汇总。不输出参数和结果文本，真实会话可以在本机直接跑。
   - 不给会话目录时跑内置夹具会话；同一个测试文件 `src/main/testing/verdictReplay.test.ts` 随 `pnpm test` 运行。
+- 缓存归因：`node scripts/request-cache-profile.mjs <llm-calls 目录>... [--json <文件>]` 读本机记录的请求快照，按执行范围和请求链（主链、子执行、压缩、两种审核）报告缓存读取、每次请求与上一次第一处不同的位置、组成字节与工具返回占比。
+  - 每行标出它是否紧跟一次压缩（`afterCompaction`）；汇总给出工具列表变化后与压缩后那一次请求未命中缓存的输入量，以及各请求链的请求总耗时（压缩链即压缩耗时）。
+  - 只输出大小、哈希、段名与工具名，不含提示、消息或工具结果文本。`pnpm run check:request-cache-profile` 用合成快照测试它。
 - 可读性：`RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动一个 disposable 实例（切换外观需要写设置），把日志路径交给 `node scripts/qa-readability.mjs <日志> [截图目录]`。
   - 它用这次的一次性 URL 进入，在 Settings › Appearance 切换深色/浅色并断言主题确实生效（未开放写设置时直接失败，不把深色结果记成浅色），对首页、设置与 720px 窄屏逐一检查可见文字小于 12px、文字对比度低于 WCAG AA（正文 4.5:1、大字 3:1）与水平溢出，有问题即非零退出。
   - 两个脚本共用 `scripts/qa-browser-shared.mjs`。

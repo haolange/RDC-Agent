@@ -548,7 +548,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 | 部分 | 来源 | 回合内会变吗 |
 |---|---|---|
-| tools | `RuntimeToolAssembly.ts` 中 `resolveRuntimeTools` 的装配顺序；已激活的 deferred 工具追加在末尾（`deferredTools.ts` 的 `partitionDeferredTools`）；Mission 与带委派 Capsule 的子 Agent 在首个请求前预激活 Investigation 工具（`TurnPreparationService.ts` 的 `preactivateWorkflowTools` 调用） | `tool_search` 激活新工具时变（`ToolExecutorFactory.ts` 的 `activateDeferredTools`）；只剩一次请求时发空工具表（`AgentLoop.ts` 生成请求时传入的 `remainingTurns > 1`） |
+| tools | `RuntimeToolAssembly.ts` 中 `resolveRuntimeTools` 的装配顺序，冻结有效工具集里的内置工具首个请求全部发送；已激活的 MCP 工具追加在末尾（`deferredTools.ts` 的 `partitionDeferredTools`） | MCP 工具激活时变（`ToolExecutorFactory.ts` 的 `activateDeferredTools`）；只剩一次请求时发空工具表（`AgentLoop.ts` 生成请求时传入的 `remainingTurns > 1`）。变化后的请求标出 `toolSetChangedAt`，Anthropic 线协议不再回放此前回复里的 thinking |
 | instructions：core 四份文本、文件工具路由、Agent 正文、项目指令、预载 Skill、Skill 目录、工具能力表 | `PromptPlanBuilder.build` 中 `# Runtime Facts` 之前的各段，回合开始时冻结 | 不变 |
 | instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`RdcTurnBindings.ts` 的 `freezeRdcTurnBinding` | 不变 |
 | instructions：`runtime:permission` | `RuntimePermissionContext.ts` 的 `appendRuntimePermissionContext`，每次请求追加在末尾 | 用户切换权限挡位时变 |

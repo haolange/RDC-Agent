@@ -67,7 +67,7 @@ Scoped Runtime Resolution
 - 能力探测、压缩交接、权限审核与收尾复核这四类不带会话历史、不执行工具的单次请求统一走 `executeAuxiliaryRequest`（`src/main/agent-runtime/prompt/AuxiliaryRequest.ts`），共用请求快照、路由、凭据与缓存规则，请求被取消则不记录完成。压缩不写 prompt cache；探测按路由的真实缓存行为写入；两种审核都经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出严格 JSON 裁决请求，以各自独立的缓存亲和（`<session>#permission-review`、`<session>#closing-review`）写入自己的稳定前缀。权限审核使用 Settings 中的审核模型路由（不沿用回合路由）；收尾复核使用 Settings 中的收尾复核模型，未设置时沿用本次执行的路由。两条路由由 `src/main/agent-runtime/orchestration/ReviewRoutes.ts` 在准备阶段保存模型选择，到实际需要复核时再加载 Provider 目录和解析路由。
 - 压缩与两种审核不提供工具；探测提供一个无副作用的 `capability_check`，由调用方判读回执。
 - 稳定前缀指纹锚定 prompt-cache。
-- 宿主在某次请求时才有的事实拼成一条尾消息（`src/main/agent-runtime/agent/RequestTail.ts`，`hostOrigin: 'request-tail'`），作为宿主消息追加进 `context.messages`，和 `host-prompt`、`recovery` 一样随回合写入 `session-context.jsonl`。之后的每次请求都是上一次请求加回复的纯追加：删掉或改写已发出的尾部会改动 thinking 块之前的历史，Anthropic preserved thinking 的历史校验会让其后的 thinking 失效；回合中途安装的压缩窗口也按含尾部的前缀校验。尾部用 `<runtime_*>` 标签自述来源，不计入用户输入。获批执行的回合另经 `resolveRequestStatus` 接入 `src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`：
+- 宿主在某次请求时才有的事实拼成一条尾消息（`src/main/agent-runtime/agent/RequestTail.ts`，`hostOrigin: 'request-tail'`），作为宿主消息追加进 `context.messages`，和 `host-prompt`、`recovery` 一样随回合写入 `session-context.jsonl`。之后的每次请求都是上一次请求加回复的纯追加：删掉或改写已发出的尾部会改动 thinking 块之前的历史，Anthropic preserved thinking 的历史校验会让其后的 thinking 失效；回合中途安装的压缩窗口也按含尾部的前缀校验。工具列表同属这个前缀：内置工具首个请求全部发送，只有 MCP 工具激活和最后一次不带工具的请求会让它在回合中途变化；变化后的请求经 `Context.toolSetChangedAt` 标出此前最后一条回复，Anthropic 线协议不再回放它及更早回复里的 thinking（从最早处连续去掉），`all-assistant-turns` 路由照常回放。尾部用 `<runtime_*>` 标签自述来源，不计入用户输入。获批执行的回合另经 `resolveRequestStatus` 接入 `src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`：
   - `<runtime_execution_status>` 只陈述事实——进行中的 Task、计划合同里尚未由已完成 Task 交出的 `requiredOutputs` 键、capture 是否在签名入口位置、当前版本未被任何已完成 Verifier 审查读过的因果或反事实 Claim 数、open Challenge 数；列表封顶并写明另有几项。回合首个请求出现，此后只在事实变化时再出现。调查计数只在计入的记录或 Verifier 审查变化时重算；读不到的事实在尾部写明，请求照常发出。
   - `<runtime_task_checkpoint>`：本回合进行中的直接 Task 自开工以来的工具调用数（`policyBudget.toolCalls` 减去执行开工时的快照）首次达到 `estimatedToolCalls` 的 2 倍、4 倍、8 倍时，下一次请求各给一次二选一：按现有证据结算，或写出一个具体读数及它会怎样改变答案再继续。不阻断、不拒绝工具；没有估算的 Task 不提示。
 - Session 重建路径：`conversation.jsonl` + `conversation-branches.json` + `session-context.jsonl`。
@@ -283,7 +283,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 索引保留同操作的非法参数请求和错误返回，`request` 为原记录的结构化 RDC 请求，`argumentsShape` 仅说明 object/array/null/missing 等形状，不宣称参数或权限有效；无 args 不补 null/零值。请求指纹覆盖原记录请求（含 experimentId 与额外字段），相同 callId 的请求变化不会被去重掩盖。非法请求数量不等于执行数量。
 
-Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` / `read_image` / `code_interpreter` / `artifact_read` / `runtime_context` / `rdc_probe`、五个 deferred `knowledge_*`、四个 `investigation_*` 与 core 的 `present_ui`）。`present_ui` 只对会话自身的回合提供：子代理的答复回到父代理，不提供它。
+Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` / `read_image` / `code_interpreter` / `artifact_read` / `runtime_context` / `rdc_probe`、五个 `knowledge_*`、四个 `investigation_*` 与 `present_ui`）。`present_ui` 只对会话自身的回合提供：子代理的答复回到父代理，不提供它。
 
 - Manifest token 经 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 展开（`read` 含 `read_file`+`read_image`+`artifact_read`，`runtimeContext` 展开为 `runtime_context`，`knowledge` 含五个 Knowledge 工具，`investigation` 含四个 Investigation 工具，`interpreter`/`image`/`shell` 为专用 token）；每组工具只有一个 token，表外的名字既不是具体工具 id、`mcp__*` 也不是通配时诊断为未知 token，不静默 fallback。
 
@@ -303,7 +303,7 @@ Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` 
 - 硬链接、符号链接、MIME、文件/会话配额及委派检查保持原拒绝边界，配额仍按真实文件逐项计量；复用只避免新增副本，不追溯释放既有占用。
 - 相同像素仅证明 payload 相同，不证明 replay 连续性、实验阶段或相同来源。
 
-`native-structured` 路由：core schema 常驻；extended / `mcp__*` deferred，经 `tool_search` 等契约路径激活；直接调用一个在授权范围内但尚未激活的 deferred 工具，由这次调用激活它并照常执行，参数不合 schema 时报错附上该工具的参数 schema。计划审阅门 `plan_artifact` 与 Tasks 工具仅在冻结有效工具集允许时预激活。`completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活四个 `investigation_*`，交接声明 `requiredToolIds` 中、且仍在接收方冻结工具集内的工具也会预先激活，使首个请求起工具表即固定。普通回合仍按需发现；天花板、Skill 与 Policy 过滤均在预激活之前执行。
+`native-structured` 路由：冻结有效工具集里的内置工具从首个请求起全部发送，回合内不变；只有 `mcp__*` 工具延迟，经 `tool_search` 等契约路径激活。直接调用一个在授权范围内但尚未激活的 MCP 工具，由这次调用激活它并照常执行，参数不合 schema 时报错附上该工具的参数 schema。交接声明 `requiredToolIds` 中、且仍在接收方冻结工具集内的 MCP 工具预先激活。天花板、Skill 与 Policy 过滤均在预激活之前执行。
 
 `investigation_list` 的 `kind` / `status` 可选；传 `any` 或省略即包含全部对应值，其他允许值作精确过滤。工具目录列出允许值，未知值须明确拒绝，不能把错误输入解释成“本会话无调查产物”。
 
@@ -529,7 +529,7 @@ Compact 使用原始 Journal、Task/执行记录及应用层组装的领域记�
 - 完整原始前缀始终可按 URI/hash 复原，不逐条截去长消息尾部。
 - 保存失败、hash 复核失败或该增量输入仍超过安全界限时保留原 view，禁止静默丢失。
 - 原始图像/测量产物按 URI/hash 保留，摘要须保留来源资格、适用条件和反证的重验条件。送给摘要器的转录把图片就地写成同一段图片引用，归档 `media` 索引按 canonical `#N` 编号。
-- 宿主事实（`CompactionHostFacts`）不经摘要模型直接写入派生上下文：capture 身份、Task 状态、去重的工具失败，以及 Checkpoint 之前最后一次仍欠工作的收尾复核（未通过的依据与要求的动作，或复核未能完成），各带 `ref=#N`；之后被接受的声明使它消失。
+- 宿主事实（`CompactionHostFacts`）不经摘要模型直接写入派生上下文：capture 身份、Task 状态、去重的工具失败、根会话调查记录里的未决工作（最新有效 Checkpoint 的 unresolvedFrontier 与开放 Challenge 的编号、目标和 requiredFollowUp，超出上限写明省略数），以及 Checkpoint 之前最后一次仍欠工作的收尾复核（未通过的依据与要求的动作，或复核未能完成），各带 `ref=#N`；之后被接受的声明使它消失。capture 行、未决工作与收尾复核不参与裁剪，超出预算时先裁 Task、再裁工具失败。
 - 转录按作者标头区分用户本人（`user`）与宿主代发（`host:host-prompt`、`host:recovery`），提示要求只把 `user` 块当用户约束；压缩后置顶用户本人的最新消息，不置顶宿主提示（获批计划由 `runtime:approved-execution-offer` 段每次重述）。
 - `artifact_read` 以 `journalMessage: N` 加 Checkpoint 的 URI/hash 读回原始第 N 条消息：先校验整条引用链，图片以引用呈现，超出一页的文本块标明截断而不静默丢弃。
 

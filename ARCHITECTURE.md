@@ -162,10 +162,9 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 预算值必须是非负整数；`0` 表示禁止对应执行并 fail-closed，即使 Full access 也不能绕过 policy floor。
   - Decision lattice 为 `allow < auto_review < ask_user < deny`；`approvalFloorByTool: user` 无条件 `ask_user`，不被 Permission Mode（含 Auto-review）降级。
 - **Skill 工具面**：`allowedTools = ∩(skill_i) ∩ runtimeAllowlist`（空声明不收窄）；skill 只能收窄、永不扩展 profile 工具集；元工具豁免见 runtime 契约。
-- **Deferred tools**：未激活的 deferred 工具调用返回 `TOOL_NOT_ACTIVATED`，`tool_search` 可激活。
-  - 冻结有效工具集已允许时，计划门与 Tasks 可在 `prepareTurn` 预激活。
-  - `completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活调查记录工具；交接按声明的 `requiredToolIds` 预激活，不按 Agent 身份判断。
-  - 预激活不扩展天花板、Skill 或 Policy 权限。
+- **工具列表**：冻结有效工具集里的内置工具在首个请求全部发送，回合内不变。只有 `mcp__*` 工具延迟：经 `tool_search` 命中，或在授权范围内被直接调用时激活，从下一次请求起发送。
+  - 交接声明的 `requiredToolIds` 中的 MCP 工具在 `prepareTurn` 预激活；预激活不扩展天花板、Skill 或 Policy 权限。
+  - 工具列表在回合中途变化时（MCP 激活，或最后一次不带工具的请求），按请求前缀校验 thinking 的线协议不再回放变化之前的回复里的 thinking，见 runtime 契约。
 - **工具能力真值**：Prompt 只点名 route 最终实际注入的工具。core prompt 只写与工具无关的通用规则；绑定某个工具的用法写在该工具的 description 或 Effective Tools 段；文件 I/O 路由段按冻结工具集里实际有的文件工具生成，一个都没有就不注入。`src/main/testing/investigationSystemContract.test.ts` 对每个 Profile 组装出的 core、路由、Profile 与预载方法文本逐一核对。
   - 只读 route 仅可读 `task_list` / `task_get`；可写 route 仅在其冻结工具集确实包含 mutation 工具时才宣称可写。text-only route 不列出、不模仿，也不反复搜索 Tasks 工具。
   - 可写时 `task_create` 一次批量建全表；开工前仅一条 `in_progress`；完成后立即标 `completed` 再开下一条；`blocked` 必须带 `statusReason`；单步或琐碎工作不建任务。
@@ -537,7 +536,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 - **记录类型**：`WorldState`、`EvidenceRecord`、`EvidencePack`、`ClaimRecord`（Hypothesis 是 `claimKind`，Decision 内嵌）、`ClaimSet`、`ExperimentRecord`、`ChallengeRecord`、`MissionCheckpoint`、`InvestigationReport`、`VisualReport`、`InvestigationArtifactManifest`。
 - **身份与校验**：记录有稳定 id（`claimId` / `experimentId` / `challengeId` / `artifactId`）；`kind` 经闭集 Registry 解析到 `recordType + schema`，且正文通过校验。
-- **访问**：模型经四个 deferred 工具访问：`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`。记录只写 session-owned Session Artifact；Artifacts 卡只投影该 namespace。仓库只用脱敏 fixture。
+- **访问**：模型经四个工具访问：`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`。记录只写 session-owned Session Artifact；Artifacts 卡只投影该 namespace。仓库只用脱敏 fixture。
 - **机器判定的系统不变量**：`S-CTX-01` / `S-STATE-01` / `S-CLAIM-01` / `S-EVIDENCE-01` / `S-CAUSAL-01` / `S-RDC-01`。认识论偏序为 `unknown < inferred < derived < observed`；Confidence 与 Verification 分离。
 - **`ready`**：结构化 `sourceRefs`（`{ artifactId, expectedHash }`）`>= 1`，各 `expectedHash` 与源当前 sha256 匹配，`contentHash` 等于 `contentRef` 正文字节的 sha256；旧版本标 `superseded`。`investigation_write` 对程序已持有的答案代为填写并在结果里逐项列出：省略的 `mission`、ready 写入省略的 `sourceRefs`（正文引用各记录的当前版本）、省略的 `expectedHash`（固定当前 hash）、投影 Claim 的 `compactProvenance` 来源等级；`sourceRefs`、`supersedes`、`worldStateId` 接受记录 ID、artifactId 或内容 URI。写入者有权修订的记录再次写入时成为当前版本的新版本（`revised` 行），无权修订时拒绝并说明改法。模型给出且与事实不符的值仍被拒绝。
 - **`S-CLAIM-01`**：compact / report / view 投影 Claim 必须带 `compactProvenance`；Report 经 `claimIds` / `experimentIds` 引用 Claim 与 Experiment，由 `investigation:read` 在主进程解引用返回，不内嵌副本；已读不到的记录只返回计数，界面明示缺口。
@@ -581,7 +580,7 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
 - **主进程服务**：`KnowledgeQueryService` / `KnowledgeIndexService` / `KnowledgeCompileService` / `KnowledgeCandidateService` / `KnowledgeWriteService`，另有 `KnowledgeImportService`、`KnowledgeExportService`、`KnowledgeReadService`、`KnowledgeTopicService`。
 - **IPC**：Knowledge Center IPC 映射这些服务（含 `knowledge:import` / `knowledge:export`，均为 high-impact）。界面经 `knowledge:card` 读整张卡片；`KnowledgeReadService` 的渐进读取只服务 `knowledge_read` 工具。
 - **长任务**：导入、导出与 `knowledge:index:rebuild` 带 renderer 生成的 `operationId`，主进程按操作节流发出 `knowledge:progress`。`knowledge:cancel` 经 AbortSignal 在两项之间停止，并以 `KNOWLEDGE_OPERATION_CANCELLED` 结束：取消的导入不留部分卡片，取消的导出不留文件或临时文件，取消的重建保留旧索引。
-- **工具与 Skill**：五个 deferred 工具 `knowledge_browse/search/read/compile/candidate_create` 与 canonical `knowledge` token 已注册；`$knowledge-retrieval` / `$knowledge-research` / `$knowledge-distillation`（Researcher 的方法）与 `$knowledge-candidate` 是 builtin Skill；deferred 工具遵守真实 caller 与 skill 交集。
+- **工具与 Skill**：五个工具 `knowledge_browse/search/read/compile/candidate_create` 与 canonical `knowledge` token 已注册；`$knowledge-retrieval` / `$knowledge-research` / `$knowledge-distillation`（Researcher 的方法）与 `$knowledge-candidate` 是 builtin Skill；这些工具遵守真实 caller 与 skill 交集。
 - **六 retrieval lane**（markdown-first）：Identity/Path、Scope/Metadata、Lexical、Structural、Relation/Graph、Temporal/Version。
 - **单一事实源**：`knowledge_*` 由 main-owned `KnowledgeIndexService` 提供；grep/glob/read 只是补充证据；无第二索引或 renderer 事实源。index revision 绑定 content hash。
 - **读根**：`realpath(~/.rdc-agent/knowledge)` 与 `realpath(<projectRoot>/.rdc-agent/knowledge)` 对 `read_file` / `read_image` / `glob` / `grep` 免审批；写入经 `knowledge_*` + human review，`FullAccess` 不绕过。
@@ -647,7 +646,7 @@ Mission runtime allowlist：
 - 任务进度：`task_create` / `task_update` / `task_get` / `task_list` / `task_stop`（`task` token 展开时剔除 `output_register`）
 - 制品：`plan_artifact`（人机门，与 `ask_user` 同构停顿）、`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`
 - Memory 只读：`memory_search` / `memory_read`
-- Skill 发现：`tool_search` / `skills` / `skill_read`
+- Skill 发现：`skills` / `skill_read`
 - Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）。Knowledge 与网页检索交 `researcher`：Mission 不持有 `web` 与 `knowledge_*`，知识库根目录只为持有 Knowledge 工具的回合冻结，文件工具因此也不能免审批读取它。
 - 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）。Mission 只编排，不持有 `rdc_probe`，现场观察经 executor 委派。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
   - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
