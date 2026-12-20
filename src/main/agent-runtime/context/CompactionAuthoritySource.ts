@@ -4,7 +4,7 @@ import { generateShortId } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { TaskRegistry } from '../tasks/TaskRegistry';
-import { collectOpenInvestigationWork } from '../../investigation/openInvestigationWork';
+import { collectOpenInvestigationWork, type OpenInvestigationWork } from '../../investigation/openInvestigationWork';
 import { createSessionTaskStore } from '../tasks/sessionTaskStore';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import {
@@ -133,11 +133,9 @@ export function readCompactionAuthorityJournal(sessionId: string, uri: string, e
   return readJournal(uri, expectedHash);
 }
 
-/** Keep the complete state in the source artifact while bounding what enters the model prompt. */
-function compactAuthorityState(state: AuthorityState, archiveUri: string, stateHash: string): Record<string, unknown> {
-  const active = (status: TaskRecord['status']): boolean =>
-    status === 'pending' || status === 'in_progress' || status === 'blocked';
-  const openWork = collectOpenInvestigationWork(
+/** The work the investigation recorded as still open: the latest checkpoint's frontier and the open Challenges. */
+function openInvestigationWorkOf(state: AuthorityState): OpenInvestigationWork | null {
+  return collectOpenInvestigationWork(
     state.investigation.map((item) => ({
       kind: item.manifest.kind,
       status: item.manifest.status,
@@ -145,6 +143,13 @@ function compactAuthorityState(state: AuthorityState, archiveUri: string, stateH
       record: item.record,
     })),
   );
+}
+
+/** Keep the complete state in the source artifact while bounding what enters the model prompt. */
+function compactAuthorityState(state: AuthorityState, archiveUri: string, stateHash: string): Record<string, unknown> {
+  const active = (status: TaskRecord['status']): boolean =>
+    status === 'pending' || status === 'in_progress' || status === 'blocked';
+  const openWork = openInvestigationWorkOf(state);
   return {
     authorityArchive: archiveUri,
     authorityStateHash: stateHash,
@@ -341,6 +346,7 @@ export async function saveCompactionAuthoritySource(
   stateHash: string;
   tasks: AuthorityState['tasks'];
   artifactRefs: AuthorityState['artifactRefs'];
+  openWork: OpenInvestigationWork | null;
   parts: Array<{ uri: string; hash: string }>;
   journalPrefix?: { uri: string; hash: string; count: number };
 }> {
@@ -431,6 +437,7 @@ export async function saveCompactionAuthoritySource(
     stateHash,
     tasks: fullState.tasks,
     artifactRefs: fullState.artifactRefs,
+    openWork: openInvestigationWorkOf(fullState),
     parts: [...parts, ...media.map(({ uri, hash }) => ({ uri, hash }))],
     journalPrefix,
   };

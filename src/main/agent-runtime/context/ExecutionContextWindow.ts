@@ -279,6 +279,7 @@ export function createExecutionContextWindow(input: {
       );
       const hostFacts = buildCompactionHostFacts({
         tasks: authority.tasks,
+        openWork: authority.openWork,
         capture: input.readCaptureFacts?.() ?? null,
         journalMessages: authority.canonicalJournal,
       });

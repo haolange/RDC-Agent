@@ -99,7 +99,7 @@ describe('CompactionHostFacts', () => {
     expect(facts([rejected, turnComplete(3, { verdict: 'accept', basis: 'Confirmed.' })])).toBe('');
   });
 
-  it('omits failure section when journal contains no tool failures and enforces 20-entry & 2k-token bounds', () => {
+  it('omits failure section when journal contains no tool failures and enforces the entry and token bounds', () => {
     expect(
       buildCompactionHostFacts({
         tasks: [],
@@ -137,5 +137,31 @@ describe('CompactionHostFacts', () => {
     expect(bounded).toContain('| CODE_34 |');
     expect(bounded).toContain('older omitted');
     expect(Math.ceil(bounded.length / 4)).toBeLessThanOrEqual(HOST_FACTS_MAX_TOKENS);
+  });
+
+  it('writes the open investigation work itself and keeps it when tasks are trimmed to fit', () => {
+    const openWork = {
+      frontier: { checkpointId: 'cp-2', text: 'Separate the normal lighting term from the\nvalue amplification.' },
+      challenges: [
+        { challengeId: 'ch-1', target: 'claim c-7', followUp: 'Replay the counterfactual with the term removed.' },
+      ],
+      omittedChallenges: 3,
+    };
+    const facts = buildCompactionHostFacts({ tasks: [], openWork, capture: null, journalMessages: [] });
+    expect(facts).toContain(
+      '- Next check (checkpoint cp-2): Separate the normal lighting term from the value amplification.',
+    );
+    expect(facts).toContain('- Challenge ch-1 | on claim c-7 | Replay the counterfactual with the term removed.');
+    expect(facts).toContain('- 3 more open Challenges; investigation_list kind=challenge lists them');
+
+    const manyTasks: TaskRecord[] = Array.from({ length: 300 }, (_, i) =>
+      makeTask({ id: `t-${i}`, subject: `Subject ${'x'.repeat(70)}`, status: 'completed', updatedAt: i }),
+    );
+    const bounded = buildCompactionHostFacts({ tasks: manyTasks, openWork, capture: null, journalMessages: [] });
+    expect(bounded).toContain('older omitted');
+    expect(bounded).toContain('- Challenge ch-1');
+    expect(bounded).toContain('Next check (checkpoint cp-2)');
+    expect(Math.ceil(bounded.length / 4)).toBeLessThanOrEqual(HOST_FACTS_MAX_TOKENS);
+    expect(buildCompactionHostFacts({ tasks: [], openWork: null, capture: null, journalMessages: [] })).toBe('');
   });
 });

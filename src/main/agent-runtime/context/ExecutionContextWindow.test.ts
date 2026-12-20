@@ -591,7 +591,7 @@ it('hands the summarizer each image as its stored reference, in place', async ()
   );
 });
 
-it('injects host task, capture, and failure facts across repeated compactions with stable journal coordinates', async () => {
+it('injects host task, capture, open-work and failure facts across repeated compactions with stable journal coordinates', async () => {
   const actual = await vi.importActual<typeof import('./StructuredHandoffBuilder')>('./StructuredHandoffBuilder');
   mocks.serialize.mockImplementation(actual.serializeHandoffSourceTranscript);
   mocks.assemble.mockImplementation(actual.assembleDerivedContextView);
@@ -647,6 +647,11 @@ it('injects host task, capture, and failure facts across repeated compactions wi
     stateHash: hashScopedResource('authority'),
     tasks: [task],
     artifactRefs: [],
+    openWork: {
+      frontier: { checkpointId: 'cp-1', text: 'Tell the normal lighting term apart from the value amplification.' },
+      challenges: [{ challengeId: 'ch-4', target: 'claim c-2', followUp: 'Replay with the lighting term removed.' }],
+      omittedChallenges: 0,
+    },
   }));
 
   const window = createExecutionContextWindow({
@@ -710,6 +715,13 @@ it('injects host task, capture, and failure facts across repeated compactions wi
   expect(secondSummary).toContain('RDC_SWITCH_FAILED');
   expect(secondSummary).toContain('RDC_REPLAY_STALLED');
   expect(secondSummary).toContain('task-r5 | Verify black hair | in_progress');
+  // The summarizer never mentions the open Challenge or the next check; the host writes both, every time.
+  for (const summary of [firstSummary, secondSummary]) {
+    expect(summary).toContain('- Challenge ch-4 | on claim c-2 | Replay with the lighting term removed.');
+    expect(summary).toContain(
+      '- Next check (checkpoint cp-1): Tell the normal lighting term apart from the value amplification.',
+    );
+  }
 
   const secondTranscriptCall = mocks.generate.mock.calls[1][0].transcript as string;
   expect(secondTranscriptCall).toContain('prior-derived-context');
