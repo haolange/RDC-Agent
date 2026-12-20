@@ -5,20 +5,16 @@ import type {
   AgentBuiltinComparison,
   AgentManifestDiagnostic,
   AgentManifestDraft,
-  AgentOverrideFilePreview,
   AgentOverrideFileRequest,
   ProjectAgentTrustPreview,
 } from '@shared/types/agentManifest';
 import type { SettingsPatchOp } from '@shared/types/settings';
 import type { AgentModelFieldChange } from './AgentModelBindingFields';
 import type { AgentBuiltinDiffState } from './AgentBuiltinDiffDialog';
-import type { AgentOverrideDeleteTarget } from './AgentOverrideDeleteDialog';
 import type { ProjectAgentTrustReview } from './ProjectAgentTrustDialog';
 
 export interface AgentModelCommands {
   onAgentModelOps: (ops: SettingsPatchOp[]) => Promise<void>;
-  onPreviewAgentOverrideFile: (sourcePath: string) => Promise<AgentOverrideFilePreview>;
-  onDeleteAgentOverrideFile: (request: AgentOverrideFileRequest) => Promise<void>;
   onLoadAgentBuiltinComparison: (draft: AgentManifestDraft) => Promise<AgentBuiltinComparison>;
   onPreviewProjectAgentTrust: (sourcePath: string) => Promise<ProjectAgentTrustPreview>;
   onTrustProjectAgent: (request: AgentOverrideFileRequest) => Promise<void>;
@@ -39,7 +35,6 @@ const agentFieldOp = (agentId: string, change: AgentModelFieldChange): SettingsP
 export function useAgentModelControls(commands: AgentModelCommands) {
   const [modelError, setModelError] = useState<{ target: string; message: string } | null>(null);
   const [builtinDiff, setBuiltinDiff] = useState<AgentBuiltinDiffState | null>(null);
-  const [overrideDelete, setOverrideDelete] = useState<AgentOverrideDeleteTarget | null>(null);
   const [trustReview, setTrustReview] = useState<ProjectAgentTrustReview | null>(null);
 
   const commit = (op: SettingsPatchOp, target: string) => {
@@ -68,21 +63,6 @@ export function useAgentModelControls(commands: AgentModelCommands) {
     );
   };
 
-  const openOverrideDelete = (issue: AgentManifestDiagnostic) => {
-    const same = (current: AgentOverrideDeleteTarget | null) => current?.sourcePath === issue.sourcePath;
-    setOverrideDelete({ agentId: issue.agentId, sourcePath: issue.sourcePath });
-    void commands.onPreviewAgentOverrideFile(issue.sourcePath).then(
-      (preview) => setOverrideDelete((current) => (same(current) ? { ...current!, preview } : current)),
-      (error: unknown) =>
-        setOverrideDelete((current) => (same(current) ? { ...current!, error: errorDetail(error) } : current)),
-    );
-  };
-
-  const confirmOverrideDelete = async (preview: AgentOverrideFilePreview) => {
-    await commands.onDeleteAgentOverrideFile({ sourcePath: preview.sourcePath, sourceHash: preview.sourceHash });
-    setOverrideDelete(null);
-  };
-
   const openTrustReview = (issue: AgentManifestDiagnostic) => {
     const same = (current: ProjectAgentTrustReview | null) => current?.sourcePath === issue.sourcePath;
     setTrustReview({ agentId: issue.agentId, sourcePath: issue.sourcePath });
@@ -104,10 +84,6 @@ export function useAgentModelControls(commands: AgentModelCommands) {
     builtinDiff,
     showBuiltinDiff,
     closeBuiltinDiff: () => setBuiltinDiff(null),
-    overrideDelete,
-    openOverrideDelete,
-    confirmOverrideDelete,
-    closeOverrideDelete: () => setOverrideDelete(null),
     trustReview,
     openTrustReview,
     confirmTrust,

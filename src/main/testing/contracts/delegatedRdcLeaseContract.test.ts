@@ -201,9 +201,8 @@ describe('delegatedRdcLeaseContract: offline child allowlist', () => {
     const stripped = stripRdcLeaseToolsFromAllowlist([
       'read_file',
       'runtime_context',
-      'rdc_context',
       'rdc_probe',
-      'rdc',
+      'rdcProbe',
       'shell',
     ]);
     expect(stripped).toEqual(['read_file', 'runtime_context', 'shell']);

@@ -38,7 +38,7 @@ function main() {
     BUILTIN_AGENT_TOOL_IDS,
     BUILTIN_AGENT_TOOL_TIERS,
     CANONICAL_TOOL_TOKEN_EXPANSIONS,
-    REJECTED_TOOL_TOKENS,
+    diagnoseManifestToolTokens,
   } = require('../src/shared/constants/agentToolTokens.ts');
   const { AGENT_WORKBENCH_TOOL_CATALOG } = require('../src/shared/constants/agentWorkbenchCatalog.ts');
   const {
@@ -109,9 +109,10 @@ function main() {
     Array.isArray(CANONICAL_TOOL_TOKEN_EXPANSIONS.task) && CANONICAL_TOOL_TOKEN_EXPANSIONS.task.includes('task_stop'),
     'CANONICAL_TOOL_TOKEN_EXPANSIONS.task must include task_stop',
   );
-  assert(REJECTED_TOOL_TOKENS.todo, 'REJECTED_TOOL_TOKENS must include todo');
-  assert(REJECTED_TOOL_TOKENS.search_codebase, 'REJECTED_TOOL_TOKENS must include search_codebase');
-  assert(REJECTED_TOOL_TOKENS.bash, 'REJECTED_TOOL_TOKENS must include bash');
+  assert(
+    diagnoseManifestToolTokens(['bash', 'todo']).length === 2,
+    'tokens outside the canonical table, tool ids, mcp__* and wildcards must be diagnosed as unknown',
+  );
   assert(BUILTIN_AGENT_TOOL_IDS.includes('shell'), 'BUILTIN_AGENT_TOOL_IDS must include shell');
   assert(!BUILTIN_AGENT_TOOL_IDS.includes('bash'), 'BUILTIN_AGENT_TOOL_IDS must not include bash');
 

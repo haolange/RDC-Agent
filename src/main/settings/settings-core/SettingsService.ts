@@ -52,7 +52,6 @@ import type {
   AgentDefinitionSaveRequest,
   AgentDefinitionSaveResult,
   AgentManifestDefinition,
-  AgentOverrideFilePreview,
   AgentOverrideFileRequest,
   ProjectAgentTrustPreview,
 } from '@shared/types/agentManifest';
@@ -329,14 +328,6 @@ export class SettingsService {
 
   async saveAgentDefinition(request: AgentDefinitionSaveRequest): Promise<AgentDefinitionSaveResult> {
     return this.agentOps.saveAgentDefinition(request);
-  }
-
-  previewAgentOverrideFile(sourcePath: string): AgentOverrideFilePreview {
-    return this.agentOverrideOps.previewOverrideFile(sourcePath);
-  }
-
-  async deleteAgentOverrideFile(request: AgentOverrideFileRequest): Promise<void> {
-    await this.agentOverrideOps.deleteOverrideFile(request);
   }
 
   previewProjectAgentTrust(sourcePath: string): ProjectAgentTrustPreview {

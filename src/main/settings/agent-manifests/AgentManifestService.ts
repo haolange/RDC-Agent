@@ -20,12 +20,7 @@ import { StampedValue, directoryStamp, fileStamp } from '../../runtime/externalI
 import { writeFileAtomic } from '../../runtime/atomicFile';
 import { narrowerAccessCeiling } from './accessCeiling';
 import { isSafeAgentProfileId } from './agentProfileId';
-import {
-  AGENT_MANIFEST_FIELD_MOVED,
-  parseAgentMarkdownStrict,
-  readAgentFrontmatterId,
-  serializeAgentMarkdown,
-} from './agentManifestParse';
+import { parseAgentMarkdownStrict, serializeAgentMarkdown } from './agentManifestParse';
 import { projectAgentTrust } from './ProjectAgentTrust';
 import type { EffectiveAgentProfile } from './agentRuntimeTypes';
 import type { ScopedResourceCandidate } from '../../runtime/scopedResourceTypes';
@@ -74,14 +69,7 @@ const hashManifestFile = (filePath: string): string => hashManifestContent(fs.re
 
 const reservedAgentIdsForCandidate = (candidate: ScopedResourceCandidate<AgentManifestDefinition>): string[] => {
   const filenameId = idFromFileName(path.basename(candidate.sourcePath));
-  const ids = [filenameId, candidate.id];
-  try {
-    const frontmatterId = readAgentFrontmatterId(fs.readFileSync(candidate.sourcePath, 'utf8'));
-    if (frontmatterId) ids.push(frontmatterId);
-  } catch {
-    // filename / parsed id are enough
-  }
-  return [...new Set(ids.filter((id) => isReservedAgentId(id)))];
+  return [...new Set([filenameId, candidate.id].filter((id) => isReservedAgentId(id)))];
 };
 
 export interface AgentManifestCommit {
@@ -413,11 +401,8 @@ export class AgentManifestService {
     for (const entry of resolved.diagnostics) {
       const candidate = candidates.find((value) => value.sourcePath === entry.sourcePath);
       if (!candidate) throw new AppError('AGENT_DIAGNOSTIC_SOURCE_MISSING');
-      const movedPrefix = `${AGENT_MANIFEST_FIELD_MOVED}: `;
-      const moved = entry.code === 'resource.invalid' && entry.message.startsWith(movedPrefix);
       diagnostics.push({
         ...entry,
-        ...(moved ? { code: AGENT_MANIFEST_FIELD_MOVED, message: entry.message.slice(movedPrefix.length) } : {}),
         scope: candidate.scope,
         agentId: candidate.id,
         sourcePath: candidate.sourcePath,

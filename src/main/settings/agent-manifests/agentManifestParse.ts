@@ -19,8 +19,47 @@ import type {
   HandoffSurface,
 } from '@shared/types/agentManifest';
 
-/** A manifest still declares a field that moved to Settings → Agents; the file is not applied until the field goes. */
-export const AGENT_MANIFEST_FIELD_MOVED = 'AGENT_MANIFEST_FIELD_MOVED';
+/** The frontmatter fields a manifest may declare; any other field invalidates the file. */
+const FRONTMATTER_FIELDS = new Set([
+  'name',
+  'description',
+  'argument-hint',
+  'description-translations',
+  'argument-hint-translations',
+  'target',
+  'based-on',
+  'icon',
+  'accent',
+  'enabled',
+  'user-invocable',
+  'disable-model-invocation',
+  'access-ceiling',
+  'completion-contract',
+  'investigation-writes',
+  'max-turns',
+  'tools',
+  'skills',
+  'mcp-servers',
+  'agents',
+  'handoffs',
+  'metadata',
+]);
+
+/** The fields a handoff may declare; any other field invalidates the file. */
+const HANDOFF_FIELDS = new Set([
+  'label',
+  'labelTranslations',
+  'agent',
+  'prompt',
+  'promptTranslations',
+  'send',
+  'surface',
+  'requiredSkillIds',
+  'requiredToolIds',
+]);
+
+const unknownFields = (record: Record<string, unknown>, known: ReadonlySet<string>): string[] =>
+  Object.keys(record).filter((key) => !known.has(key));
 
 export interface ManifestParseOk {
   ok: true;
@@ -33,16 +72,6 @@ export interface ManifestParseInvalid {
 }
 
 export type ManifestParseResult = ManifestParseOk | ManifestParseInvalid;
-
-export function readAgentFrontmatterId(rawContent: string): string | null {
-  const raw = rawContent.replace(/^\uFEFF/u, '');
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/u.exec(raw);
-  if (!match) return null;
-  const frontmatter = YAML.parse(match[1]) as unknown;
-  if (!frontmatter || typeof frontmatter !== 'object' || Array.isArray(frontmatter)) return null;
-  const id = (frontmatter as { id?: unknown }).id;
-  return typeof id === 'string' && id.trim() ? id.trim() : null;
-}
 
 const readStringArray = (value: unknown): string[] | null => {
   if (value === undefined || value === null) return [];
@@ -98,6 +127,8 @@ const readHandoffsStrict = (value: unknown): AgentHandoffDefinition[] | string =
       return `handoffs[${index}] must be an object.`;
     }
     const candidate = entry as Record<string, unknown>;
+    const unknown = unknownFields(candidate, HANDOFF_FIELDS);
+    if (unknown.length > 0) return `handoffs[${index}] declares unknown field(s): ${unknown.join(', ')}.`;
     const label = typeof candidate.label === 'string' ? candidate.label.trim() : '';
     const agent = typeof candidate.agent === 'string' ? candidate.agent.trim() : '';
     const prompt = typeof candidate.prompt === 'string' ? candidate.prompt.trim() : '';
@@ -107,14 +138,8 @@ const readHandoffsStrict = (value: unknown): AgentHandoffDefinition[] | string =
     if (candidate.send !== undefined && typeof candidate.send !== 'boolean') {
       return `handoffs[${index}].send must be a boolean.`;
     }
-    if (candidate.showContinueOn !== undefined) {
-      return `handoffs[${index}].showContinueOn was removed; declare surface as turn-end, plan-gate, or hidden.`;
-    }
     if (candidate.surface !== undefined && !HANDOFF_SURFACES.includes(candidate.surface as HandoffSurface)) {
       return `handoffs[${index}].surface must be turn-end, plan-gate, or hidden.`;
-    }
-    if (candidate.model !== undefined) {
-      return `${AGENT_MANIFEST_FIELD_MOVED}: handoffs[${index}].model moved to Settings → Agents.`;
     }
     const requiredSkillIds = readStringArray(candidate.requiredSkillIds);
     if (requiredSkillIds === null) {
@@ -162,17 +187,15 @@ export function parseAgentMarkdownStrict(
       return { ok: false, reason: 'Manifest frontmatter must be a YAML object.' };
     }
     const record = frontmatter as Record<string, unknown>;
+    const unknown = unknownFields(record, FRONTMATTER_FIELDS);
+    if (unknown.length > 0) {
+      return { ok: false, reason: `Manifest frontmatter declares unknown field(s): ${unknown.join(', ')}.` };
+    }
     const name = typeof record.name === 'string' && record.name.trim() ? record.name.trim() : fallbackId;
     const tools = readStringArray(record.tools);
     const skills = readStringArray(record.skills);
     const mcpServers = readStringArray(record['mcp-servers']);
     const agents = readStringArray(record.agents);
-    if (record.model !== undefined || record['reasoning-level'] !== undefined) {
-      return {
-        ok: false,
-        reason: `${AGENT_MANIFEST_FIELD_MOVED}: model and reasoning-level are set in Settings → Agents; remove them from this file or delete it.`,
-      };
-    }
     if (
       record['based-on'] !== undefined &&
       (typeof record['based-on'] !== 'string' || !/^[0-9a-f]{64}$/u.test(record['based-on']))
@@ -213,9 +236,6 @@ export function parseAgentMarkdownStrict(
       !AGENT_COMPLETION_CONTRACTS.includes(record['completion-contract'] as AgentCompletionContract)
     ) {
       return { ok: false, reason: 'completion-contract must be final-answer or investigation-report.' };
-    }
-    if (record.showContinueOn !== undefined) {
-      return { ok: false, reason: 'showContinueOn was removed; declare handoff surface instead.' };
     }
     const investigationWrites = readInvestigationWrites(record['investigation-writes']);
     if (typeof investigationWrites === 'string') return { ok: false, reason: investigationWrites };

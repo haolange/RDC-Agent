@@ -218,20 +218,23 @@ async function main() {
     const importPath = path.join(tempRoot, 'custom-imported-agent.agent.md');
     writeCustomManifest(importPath, { name: 'Custom Imported Agent' });
 
-    const movedFieldPath = path.join(agentsPath, 'custom-moved-field-agent.agent.md');
+    const unknownFieldPath = path.join(agentsPath, 'custom-unknown-field-agent.agent.md');
     fs.writeFileSync(
-      movedFieldPath,
+      unknownFieldPath,
       fs.readFileSync(importPath, 'utf8').replace('icon: spark', 'model: [ollama:llama3]\nicon: spark'),
     );
     manifestService.revalidate();
-    const movedFieldSettings = manifestService.getSettings({ agentsPath, instructionsPath });
+    const unknownFieldSettings = manifestService.getSettings({ agentsPath, instructionsPath });
     assert(
-      movedFieldSettings.diagnostics.some(
-        (issue) => issue.code === 'AGENT_MANIFEST_FIELD_MOVED' && issue.sourcePath === movedFieldPath,
+      unknownFieldSettings.diagnostics.some(
+        (issue) =>
+          issue.code === 'resource.invalid' &&
+          issue.sourcePath === unknownFieldPath &&
+          issue.message.includes('unknown field(s): model'),
       ),
-      'A manifest that still declares a model must stay inactive with a diagnostic.',
+      'A manifest that declares a field outside its schema must stay inactive with a diagnostic naming the field.',
     );
-    fs.rmSync(movedFieldPath);
+    fs.rmSync(unknownFieldPath);
     manifestService.revalidate();
     const imported = await manifestService.importFile({ agentsPath, instructionsPath }, importPath);
     assert(imported.id === 'custom-imported-agent', 'Import should accept safe non-built-in .agent.md profiles.');

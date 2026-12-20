@@ -174,7 +174,6 @@ export const AgentsSettings: React.FC<AgentsSettingsProps> = ({
         open={diagnosticsOpen}
         onClose={() => setDiagnosticsOpen(false)}
         diagnostics={diagnostics}
-        onDeleteOverride={models.openOverrideDelete}
         onReviewTrust={models.openTrustReview}
       />
       {missingAgentId ? (

@@ -4,10 +4,12 @@ import { parseAgentMarkdownStrict, serializeAgentMarkdown } from './agentManifes
 const wrap = (frontmatter: string, body = 'instructions') => `---\n${frontmatter}\n---\n\n${body}\n`;
 
 describe('strict agent manifest parse', () => {
-  it('rejects model fields, which moved to Settings, and round trips based-on', () => {
-    for (const field of ['model: [openai:gpt]', 'reasoning-level: high']) {
+  it('rejects fields outside the manifest schema, and round trips based-on', () => {
+    for (const field of ['model: [openai:gpt]', 'reasoning-level: high', 'id: review']) {
       const parsed = parseAgentMarkdownStrict(wrap(`name: Review\n${field}`), 'review.agent.md', 'review', 't', false);
-      expect(parsed.ok || parsed.reason).toMatch(/^AGENT_MANIFEST_FIELD_MOVED: /u);
+      expect(parsed.ok || parsed.reason).toBe(
+        `Manifest frontmatter declares unknown field(s): ${field.slice(0, field.indexOf(':'))}.`,
+      );
     }
     const handoff = parseAgentMarkdownStrict(
       wrap('name: Review\nhandoffs:\n  - {label: Go, agent: general, prompt: Run., model: openai:gpt}'),
@@ -16,7 +18,7 @@ describe('strict agent manifest parse', () => {
       't',
       false,
     );
-    expect(handoff.ok || handoff.reason).toMatch(/^AGENT_MANIFEST_FIELD_MOVED: handoffs\[0\]\.model/u);
+    expect(handoff.ok || handoff.reason).toBe('handoffs[0] declares unknown field(s): model.');
     const basedOn = 'a'.repeat(64);
     const parsed = parseAgentMarkdownStrict(
       wrap(`name: Review\nbased-on: ${basedOn}`),

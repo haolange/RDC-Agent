@@ -193,12 +193,6 @@ export interface AgentOverrideFileRequest {
   sourceHash: string;
 }
 
-/** An override file that still declares fields moved to Settings → Agents, pinned for the user to delete. */
-export interface AgentOverrideFilePreview extends AgentOverrideFileRequest {
-  agentId: string;
-  scope: AgentManifestWriteScope;
-}
-
 /** A project Agent profile awaiting trust, shown in full before the user trusts these exact bytes. */
 export interface ProjectAgentTrustPreview extends AgentOverrideFileRequest {
   agentId: string;
