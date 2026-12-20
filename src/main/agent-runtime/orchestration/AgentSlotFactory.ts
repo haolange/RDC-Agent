@@ -182,6 +182,7 @@ function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
         requestPlan: input.requestOptions.requestPlan,
         tools: input.requestContext.tools ?? [],
         affinityScopeId: input.executionScopeId,
+        delegates: (input.requestContext.tools ?? []).some((tool) => tool.name === 'subagent'),
       }),
     composition: input.compositionFacts,
   });

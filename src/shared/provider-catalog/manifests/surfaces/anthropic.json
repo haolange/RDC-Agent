@@ -149,6 +149,7 @@
             "provider-reported"
           ],
           "ttl": "five-minutes",
+          "delegatingTtl": "one-hour",
           "evidence": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
         }
       }

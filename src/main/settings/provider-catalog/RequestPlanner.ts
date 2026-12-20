@@ -569,6 +569,7 @@ function planContractBehaviour(
       breakpointCarrier: contracts.cache.breakpointCarrier,
       telemetry: [...contracts.cache.telemetry],
       ttl: contracts.cache.ttl,
+      ...(contracts.cache.delegatingTtl ? { delegatingTtl: contracts.cache.delegatingTtl } : {}),
     },
     toolLoopPlan: {
       phase: toolLoopPhase,

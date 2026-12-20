@@ -86,7 +86,20 @@
           "compatibilityGroup": "claude-account:AnthropicMessages",
           "continuation": "exact-execution"
         },
-        "compatibilityGroup": "claude-account:AnthropicMessages"
+        "compatibilityGroup": "claude-account:AnthropicMessages",
+        "cache": {
+          "mode": "automatic-breakpoint",
+          "keyCarrier": "none",
+          "breakpointCarrier": "anthropic-cache-control",
+          "telemetry": [
+            "cache-read-input-tokens",
+            "cache-write-input-tokens",
+            "provider-reported"
+          ],
+          "ttl": "five-minutes",
+          "delegatingTtl": "one-hour",
+          "evidence": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+        }
       },
       "headers": {
         "anthropic-beta": "claude-code-20250219,oauth-2025-04-20",
