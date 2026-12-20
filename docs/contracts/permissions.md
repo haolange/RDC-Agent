@@ -44,7 +44,7 @@ Browser QA 代答 `conversation:answerPlanReview`、`conversation:answerToolAppr
 
 已准入操作继续，包括 tool.execute 内部后续 await、长命令和后台进程。切挡不自动终止，也不撤销已有副作用；Stop/task_stop、会话删除及退出继续走 cancel/join 和进程退出回执。计划批准、ask_user、Knowledge/Memory 专门确认和安全 IPC token 不随挡位自动代答。Full access 不能突破硬拒绝、policy/user floor、Capsule/Profile/Skill、预算或 owning lease。
 
-模型每次实际 Provider 请求前读取主进程权限事实；静态 PromptPlan 不保存易过时的当前挡位，模型流不中断。动态上下文不授权工具，最终执行准入仍为权威。
+模型每次实际 Provider 请求前读取主进程权限事实；静态 PromptPlan 不保存易过时的当前挡位，模型流不中断。挡位作为 `<runtime_permission>` 请求尾部告诉模型：每个 run 的首个请求一次，切挡后追加一次，不改写系统提示（见 `docs/contracts/runtime-kernel.md`）。动态上下文不授权工具，最终执行准入仍为权威。
 
 Work Process 必须展示真实 `Requested approval` / `Approved` / `Denied` / `Auto-reviewed`，不得把策略暂停伪装成普通失败 shell。
 

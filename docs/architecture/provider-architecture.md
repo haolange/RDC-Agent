@@ -320,7 +320,17 @@ Effective Catalog 的模型事实来自三层合并（优先级递增）：
 | `session-id-and-prompt-cache-key` | 执行范围（根会话或委派的子执行），派生为稳定、不透明的 UUID 形状键，与工具集无关 | 请求体 `prompt_cache_key`，同时作为 `session-id` 请求头（`promptCacheWire.promptCacheHeaders`）；ChatGPT 账号路由按 Codex 客户端的做法由该头推导缓存亲和 |
 | 其余 | — | 不发送键；`mode` 为 `none`／`unknown` 时缓存关闭 |
 
-Anthropic 的 `cache_control` 由断点模式决定（automatic 在顶层，explicit 落在 stable system block）。回合内 instructions 与内置工具列表保持冻结：在某次请求时才有的宿主事实（运行时续跑提示、无进展提示、获批执行的现状与 Task 检查点、余量提醒）作为尾消息追加进历史并随回合落盘，之后的请求都是纯追加（见 `docs/contracts/runtime-kernel.md`）。
+每条路由的缓存契约按厂商官方文档声明，依据写在契约的 `evidence`：
+
+| 文档怎么说 | 契约 | 线路 |
+| --- | --- | --- |
+| 重复前缀自动缓存，不需要请求字段 | `mode: implicit-prefix` | 不变，只让快照、账目与缓存分析如实反映 |
+| 需要请求字段，且适配器已实现该字段 | 对应的 `mode`、`keyCarrier`、`breakpointCarrier`、`ttl` | 按编译结果发送 |
+| 没有公开依据，或转售、聚合站没有说明 | `unknown` | 不发送缓存字段 |
+
+`delegatingTtl` 是会等委派工作的执行范围所用的 TTL：本回合实际发送的工具里有 `subagent` 时（General 与三个 Mission），`PromptCacheCompiler` 用它代替 `ttl`。子执行、压缩与审核仍用 `ttl`。父 Agent 等子 Agent 常超过 5 分钟，此时 1 小时缓存是唯一划算的选择；Claude API、Claude 订阅账号与 Vertex 上的 Claude 声明 `delegatingTtl: one-hour`。自动断点与显式断点用同一个 TTL，满足长 TTL 不能排在短 TTL 之后的规则。
+
+Anthropic 的 `cache_control` 由断点模式决定（automatic 在顶层，explicit 落在 stable system block），Claude API 与 Vertex 两种 surface 都发送。回合内 instructions 与内置工具列表保持冻结：在某次请求时才有的宿主事实（运行时续跑提示、无进展提示、获批执行的现状与 Task 检查点、余量提醒）作为尾消息追加进历史并随回合落盘，之后的请求都是纯追加（见 `docs/contracts/runtime-kernel.md`）。
 
 Bedrock 使用 `cachePoint: { type: 'default' }` 标记 stable prefix，只在编译出的缓存计划启用时附加；manifest 的缓存契约为 `unknown` 时不发缓存标记。`partitionSystemPrompt()` 将 PromptPlan segments 按 stable/volatile 分割，stable 前缀锚定缓存断点；不匹配时 fail-closed（`PROMPT_PLAN_CONTEXT_MISMATCH`）。
 
