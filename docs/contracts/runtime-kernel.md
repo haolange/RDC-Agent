@@ -277,7 +277,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 - 索引覆盖该次读取的全部已提交 SessionContextJournal 内结构化 `shell.rdc.operation/args`，去重 toolCallId 并保留来源、experimentId、记录返回错误及可用原结果引用；同 ID 参数冲突或敏感参数拒绝整个索引，不挑选较新记录。
 - coverage 明示请求结构、条目数、锚点请求是否存在、当前 active turn 排除和其他 conversation turn 的 journal 缺口。
 - 可见 conversation history 仅提供覆盖元数据，不充当参数备用来源。
-- 索引独立 URI/hash 受原配额限制，不能等同全原生调用目录；legacy/unstructured shell、其他工具、UI 生命周期调用及未提交中断段不在其覆盖内，返回状态与引用须另外验证。
+- 索引独立 URI/hash 受原配额限制，不能等同全原生调用目录；非结构化 shell、其他工具、UI 生命周期调用及未提交中断段不在其覆盖内，返回状态与引用须另外验证。
 - 索引不判断记录相关性。
 - 审查者只可通过另行授予的精确索引引用读取，不获得 journal 权限。
 
