@@ -24,11 +24,11 @@ describe('isMcpPrefixedToolName', () => {
 describe('preactivateRequiredTools', () => {
   it('activates the MCP tools an approved handoff requires, and only those it can reach', () => {
     const activated = new Set<string>(['mcp__fs__read']);
-    preactivateRequiredTools(
-      [{ name: 'mcp__fs__read' }, { name: 'mcp__fs__list' }, { name: 'task_list' }],
-      activated,
-      ['mcp__fs__list', 'mcp__other__tool', 'task_list'],
-    );
+    preactivateRequiredTools([{ name: 'mcp__fs__read' }, { name: 'mcp__fs__list' }, { name: 'task_list' }], activated, [
+      'mcp__fs__list',
+      'mcp__other__tool',
+      'task_list',
+    ]);
     expect([...activated]).toEqual(['mcp__fs__read', 'mcp__fs__list']);
   });
 });

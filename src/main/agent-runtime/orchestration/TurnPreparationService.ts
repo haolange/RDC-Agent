@@ -295,10 +295,7 @@ export class TurnPreparationService {
       const activatedDeferredTools = this.deps.deferredActivation.resolveActivatedSet(slotKey, toolSignature);
       const requiredToolIds = approvedExecutionOffer?.requiredToolIds ?? [];
       preactivateRequiredTools(runtimeTools.definitions, activatedDeferredTools, requiredToolIds);
-      const { injected, deferred } = partitionDeferredTools(
-        runtimeTools.definitions,
-        activatedDeferredTools,
-      );
+      const { injected, deferred } = partitionDeferredTools(runtimeTools.definitions, activatedDeferredTools);
       const activeToolDefinitions = input.routeCapability.toolCallingMode === 'native-structured' ? injected : [];
       const toolTokens = charsToTokens(JSON.stringify(activeToolDefinitions).length);
       const fixedTokens = promptPlan.totalTokenEstimate + toolTokens;
