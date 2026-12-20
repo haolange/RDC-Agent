@@ -13,7 +13,7 @@ disable-model-invocation: false
 user-invocable: false
 access-ceiling: read-only
 enabled: true
-tools: [artifact_read, read_image, web, skill, tool_search, turn_complete, subagent_report, knowledge_browse, knowledge_search, knowledge_read, knowledge_compile, investigation_schema, investigation_read, investigation_list, investigation_write]
+tools: [artifact_read, read_image, web, skill, turn_complete, subagent_report, knowledge_browse, knowledge_search, knowledge_read, knowledge_compile, investigation_schema, investigation_read, investigation_list, investigation_write]
 investigation-writes: [knowledge_proposal]
 skills:
   - knowledge-retrieval

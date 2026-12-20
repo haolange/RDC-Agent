@@ -115,7 +115,6 @@ const MISSION_REQUIRED_TOOLS = [
   // Declares partial or blocked planning and the report written when the user returns.
   'turn_complete',
   'planArtifact',
-  'tool_search',
   'investigation',
 ];
 
@@ -209,6 +208,11 @@ export function assertParsedProfileContracts(id, definition) {
   );
   assert(definition.target === 'rdc-agent', `${id} target must be rdc-agent`);
   assertIncludesNone(tools, FORBIDDEN_TOOL_TOKENS, `${id} tools`);
+  // Builtin tools are sent from the first request; tool_search only finds the MCP tools a profile can reach.
+  assert(
+    !tools.includes('tool_search') || tools.some((token) => token === 'mcp' || token.startsWith('mcp__')),
+    `${id} declares tool_search but can reach no MCP tool for it to find`,
+  );
   assertParsedHandoffs(handoffs, id);
 
   if (id === 'executor') {

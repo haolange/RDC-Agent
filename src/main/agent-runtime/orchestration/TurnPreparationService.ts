@@ -4,7 +4,7 @@ import { AppError } from '@shared/errors/appError';
  * TurnPreparationService — prepareTurnContext (compaction / cache / effectivePlan freeze).
  */
 
-import { agentAccessCeiling, agentCompletionContract } from '@shared/types/agentManifest';
+import { agentAccessCeiling } from '@shared/types/agentManifest';
 import { charsToTokens } from '@shared/utils/tokens';
 import { resolveCompactionThresholdTokens, resolveEffectiveCompactionPercent } from '@shared/utils/contextBudget';
 import { nowMs } from '@shared/utils/id';
@@ -35,12 +35,7 @@ import { composeContext, summarizeComposition } from '../context/contextComposit
 import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
-import {
-  deferredToolFacts,
-  MISSION_EXECUTION_TOOL_NAMES,
-  partitionDeferredTools,
-  preactivateWorkflowTools,
-} from './deferredTools';
+import { deferredToolFacts, partitionDeferredTools, preactivateRequiredTools } from './deferredTools';
 import { createReviewRoutes } from './ReviewRoutes';
 import {
   countContinuationDecisions,
@@ -298,11 +293,9 @@ export class TurnPreparationService {
       const slotKey = agentSlotKey(executionScopeId, input.agentId);
       const toolSignature = this.deps.tools.createToolSignature(runtimeTools.definitions);
       const activatedDeferredTools = this.deps.deferredActivation.resolveActivatedSet(slotKey, toolSignature);
-      preactivateWorkflowTools(runtimeTools.definitions, activatedDeferredTools, [
-        ...preactivatedInvestigationTools(input.effectiveProfile, input.frozenDelegationCapsule),
-        ...(approvedExecutionOffer?.requiredToolIds ?? []),
-      ]);
-      const { injected, deferredMcp, deferredBuiltin } = partitionDeferredTools(
+      const requiredToolIds = approvedExecutionOffer?.requiredToolIds ?? [];
+      preactivateRequiredTools(runtimeTools.definitions, activatedDeferredTools, requiredToolIds);
+      const { injected, deferred } = partitionDeferredTools(
         runtimeTools.definitions,
         activatedDeferredTools,
       );
@@ -351,7 +344,7 @@ export class TurnPreparationService {
       const breakdown = preparedBreakdown({
         promptPlan,
         activeTools: activeToolDefinitions,
-        deferredTools: [...deferredMcp, ...deferredBuiltin],
+        deferredTools: deferred,
         messages: compactedMessages,
         conversationTokens:
           computation.classification.summaryTokens +
@@ -493,18 +486,6 @@ export class TurnPreparationService {
       throw error;
     }
   }
-}
-
-/**
- * Mission evaluation closes its work in Investigation records, and a delegated child reads and writes the records
- * its capsule hands it. Both get the tools before the first request, so the tool list never changes mid-run and
- * the cached prefix survives the whole execution.
- */
-function preactivatedInvestigationTools(
-  profile: Parameters<typeof agentCompletionContract>[0],
-  capsule: import('./delegationCapsule').DelegationCapsule | undefined,
-): readonly string[] {
-  return agentCompletionContract(profile) === 'investigation-report' || capsule ? MISSION_EXECUTION_TOOL_NAMES : [];
 }
 
 /**

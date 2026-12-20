@@ -10,7 +10,7 @@ import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
 import { ToolValidationError, toolValidator } from '../core/ToolValidator';
 import { reserveDispatchBudget, type TurnHandle } from './TurnCoordinator';
 import { isSkillNarrowingExempt, normalizeToolName } from './RuntimeToolPolicy';
-import { isDeferredToolName } from './deferredTools';
+import { isMcpPrefixedToolName } from './deferredTools';
 import type { ActiveTurnLookup, ToolExecutorRuntimeContext } from './orchestratorTypes';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
@@ -74,7 +74,7 @@ export function errorToolResult(toolCall: ToolCall, text: string): ToolResultMes
 }
 
 /**
- * Runtime allowlist, frozen Skill intersection and policy, in that order. A deferred tool the Agent may use but has not
+ * Runtime allowlist, frozen Skill intersection and policy, in that order. An MCP tool the Agent may use but has not
  * activated is activated by the call itself, as tool_search would have, and the call proceeds.
  */
 export function admitToolCall(
@@ -110,7 +110,7 @@ export function admitToolCall(
   if (plan?.policy && isToolDeniedByPolicy(plan.policy, normalizedName)) {
     return { ok: false, result: denyTool(`POLICY_DENIED: tool "${toolCall.name}" is in deniedTools.`) };
   }
-  if (isDeferredToolName(normalizedName)) {
+  if (isMcpPrefixedToolName(normalizedName)) {
     const activation = deps.activeTurns.getActiveTurn(runtimeContext?.sessionId)?.deferredActivation ?? null;
     const slot = activation ? deps.slots.getSlot(activation.slotKey) : undefined;
     const activatedByFrozenPlan = scope.planActivatedDeferredTools.has(normalizedName);
@@ -165,8 +165,8 @@ export function validateToolArguments(
       error instanceof ToolValidationError
         ? error.message
         : `TOOL_SCHEMA_VIOLATION: ${error instanceof Error ? error.message : String(error)}`;
-    // A deferred tool may be called before its definition was ever shown; the refusal carries it.
-    const schema = isDeferredToolName(normalizeToolName(tool.name))
+    // An MCP tool may be called before its definition was ever shown; the refusal carries it.
+    const schema = isMcpPrefixedToolName(normalizeToolName(tool.name))
       ? `\nParameters of ${tool.name}: ${JSON.stringify(tool.argumentSchema ?? toolToDefinition(tool).parameters).slice(0, 6_000)}`
       : '';
     return { ok: false, result: errorToolResult(toolCall, message + schema) };

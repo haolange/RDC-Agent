@@ -25,7 +25,7 @@ import { configuredRuntimeProvider, encodeAgentModel } from '../providers/Config
 import { resolveEffectiveModel } from '../../settings/provider-catalog/EffectiveModelResolver';
 import { recordResponseReceipt } from '../../settings/provider-catalog/ObservedModelEvidence';
 import { settingsService } from '../../settings/settings-core/SettingsService';
-import { deferredToolFacts, isDeferredToolName } from './deferredTools';
+import { deferredToolFacts, isMcpPrefixedToolName } from './deferredTools';
 import { agentSlotKey, type AgentSlot, type AgentSlotRegistry, type CommittedSlotRequest } from './AgentSlotRegistry';
 import { requireExecutionScopeId } from './executionScope';
 import { turnCoordinator } from './TurnCoordinator';
@@ -130,7 +130,7 @@ function requestCompositionFacts(
   const sentNames = new Set(sent.map((tool) => tool.name));
   return {
     deferredTools: deferredToolFacts(
-      available.filter((tool) => isDeferredToolName(tool.name) && !sentNames.has(tool.name)),
+      available.filter((tool) => isMcpPrefixedToolName(tool.name) && !sentNames.has(tool.name)),
     ),
     delegates: [...delegates],
   };

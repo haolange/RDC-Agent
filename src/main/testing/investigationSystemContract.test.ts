@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_AGENT_TOOL_IDS,
-  BUILTIN_AGENT_TOOL_TIERS,
   CANONICAL_TOOL_TOKEN_EXPANSIONS,
   expandCanonicalToolToken,
 } from '@shared/constants/agentToolTokens';
@@ -309,7 +308,6 @@ describe('investigation system contract', () => {
     const workbench = new Set(AGENT_WORKBENCH_TOOL_CATALOG.map((tool) => tool.id));
     for (const id of CANONICAL_TOOL_TOKEN_EXPANSIONS.investigation) {
       expect(BUILTIN_AGENT_TOOL_IDS.includes(id as (typeof BUILTIN_AGENT_TOOL_IDS)[number])).toBe(true);
-      expect(BUILTIN_AGENT_TOOL_TIERS[id as keyof typeof BUILTIN_AGENT_TOOL_TIERS]).toBe('extended');
       expect(workbench.has(id)).toBe(true);
     }
   });

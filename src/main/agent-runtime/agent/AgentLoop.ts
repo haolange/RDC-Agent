@@ -23,6 +23,7 @@ import { executeToolCalls } from './ToolCallDispatch';
 import { RuntimeContinuationGuard, type RuntimeContinuation } from './RuntimeContinuation';
 import { recoveryStartMessage } from './RecoveryDiagnosticText';
 import { composeRequestTail, turnBudgetInstruction } from './RequestTail';
+import { markToolSetChange, type ToolSetHistory } from './ToolSetChange';
 import type { CompressResult } from './ContextManager';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type {
@@ -226,6 +227,7 @@ interface AgentLoopRun {
   /** Request-local host instructions for the next provider request only; consumed when it is built. */
   runtimeNoProgressInstruction: string | undefined;
   runtimeContinuationInstruction: string | undefined;
+  readonly toolSet: ToolSetHistory;
 }
 
 /** How one turn left the loop: on to the next turn, a normal end, or an abort seen between turns. */
@@ -251,6 +253,7 @@ async function runAgentLoop(
     continuationGuard: new RuntimeContinuationGuard(),
     runtimeNoProgressInstruction: undefined,
     runtimeContinuationInstruction: undefined,
+    toolSet: { sent: undefined, lastReplyBefore: undefined },
   };
 
   const unsubscribeExternalAbort = subscribeExternalAbort(config.signal, stream);
@@ -330,6 +333,7 @@ async function runTurn(run: AgentLoopRun, previous: LoopState): Promise<TurnOutc
     config,
     run.providerStrategy,
     run.stream,
+    run.toolSet,
     remainingTurns > 1,
   );
   run.newMessages.push(assistantMessage);
@@ -515,7 +519,8 @@ async function streamAssistantResponseWithRecovery(
   config: AgentLoopConfig,
   provider: ProviderStrategy,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  allowToolUse = true,
+  toolSet: ToolSetHistory,
+  allowToolUse: boolean,
 ): Promise<{ message: AssistantMessage }> {
   const recovery = config.errorRecovery;
   const CIRCUIT_BREAKER_LIMIT = 3;
@@ -538,7 +543,7 @@ async function streamAssistantResponseWithRecovery(
 
   for (;;) {
     try {
-      const assistantMessage = await streamAssistantResponse(context, config, provider, stream, allowToolUse);
+      const assistantMessage = await streamAssistantResponse(context, config, provider, stream, toolSet, allowToolUse);
       // 成功时重置断路器
       consecutiveCompactionFailures = 0;
 
@@ -678,12 +683,14 @@ async function streamAssistantResponse(
   config: AgentLoopConfig,
   provider: ProviderStrategy,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  allowToolUse = true,
+  toolSet: ToolSetHistory,
+  allowToolUse: boolean,
 ): Promise<AssistantMessage> {
   const { llmContext, streamOptions, pendingMailbox } = await buildProviderRequest(
     context,
     config,
     stream,
+    toolSet,
     allowToolUse,
   );
   const requestId = await config.onRequest?.({
@@ -732,6 +739,7 @@ async function buildProviderRequest(
   context: AgentContext,
   config: AgentLoopConfig,
   stream: EventStream<AgentLoopEvent, Message[]>,
+  toolSet: ToolSetHistory,
   allowToolUse: boolean,
 ): Promise<ProviderRequest> {
   // 1. 可选的上下文变换（压缩 / 剪裁）
@@ -750,12 +758,15 @@ async function buildProviderRequest(
     resolvedMaxTokens = dynamicMaxTokens;
   }
 
-  // 3. 构建 LLM Context（tools 优先读 runtime.current，支持 deferred COW revision）
+  // 3. 构建 LLM Context（tools 优先读 runtime.current，支持 MCP 激活后的 COW revision）
+  const tools = allowToolUse ? (context.runtime?.current.activeTools ?? context.tools ?? []) : [];
+  const toolSetChangedAt = markToolSetChange(toolSet, tools, context.messages, llmMessages);
   let llmContext: Context = {
     systemPrompt: context.systemPrompt,
     systemPromptSegments: context.systemPromptSegments,
     messages: llmMessages,
-    tools: allowToolUse ? (context.runtime?.current.activeTools ?? context.tools) : [],
+    tools,
+    ...(toolSetChangedAt !== undefined ? { toolSetChangedAt } : {}),
   };
 
   // 4. 解析 API key（优先动态获取）

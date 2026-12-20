@@ -45,7 +45,8 @@ describe('AgentManifestService effective builtin snapshot', () => {
     for (const definition of settings.definitions) {
       expect(definition.tools).not.toContain('todo');
       expect(definition.tools).not.toContain('search_codebase');
-      expect(definition.tools).toContain('tool_search');
+      // tool_search finds MCP tools; only a profile that can reach them declares it.
+      expect(definition.tools?.includes('tool_search')).toBe(definition.tools?.includes('mcp') === true);
     }
     const byId = new Map(settings.definitions.map((definition) => [definition.id, definition]));
     expect(byId.get('general')?.tools).toContain('knowledge');

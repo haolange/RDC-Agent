@@ -186,6 +186,12 @@ export interface Context {
   messages: Message[];
   /** 可用工具集合。 */
   tools?: ToolDefinition[];
+  /**
+   * Set when this request's tool list differs from one the running loop sent before: the index in `messages` just
+   * after the last reply produced under an earlier tool list. A wire that checks replayed reasoning against the tools
+   * it was produced with stops replaying the reasoning of those replies.
+   */
+  toolSetChangedAt?: number;
 }
 
 // =====================================================================

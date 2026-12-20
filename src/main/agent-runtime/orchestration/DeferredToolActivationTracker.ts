@@ -1,11 +1,11 @@
 /**
- * DeferredToolActivationTracker — 按 slotKey 持久化 deferred 工具激活集。
+ * DeferredToolActivationTracker — 按 slotKey 持久化已激活的 MCP 工具集。
  *
  * toolSignature（全部可用工具名）变化时重置；turnSignature 变化不重置。
  * 激活后由调用方 COW 更新 Agent runtime revision（见 Agent.setTools / LoopRuntimeState）。
  */
 
-import { isDeferredToolName, partitionDeferredTools } from './deferredTools';
+import { isMcpPrefixedToolName, partitionDeferredTools } from './deferredTools';
 import type { ToolDefinition } from '../core/types';
 
 export interface DeferredActivationRecord {
@@ -46,7 +46,7 @@ export class DeferredToolActivationTracker {
     const available = new Set(input.allDefinitions.map((def) => def.name));
     let changed = false;
     for (const name of input.toolNames) {
-      if (!isDeferredToolName(name) || !available.has(name)) {
+      if (!isMcpPrefixedToolName(name) || !available.has(name)) {
         continue;
       }
       if (!input.activatedSet.has(name)) {

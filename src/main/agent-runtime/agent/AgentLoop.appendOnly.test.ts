@@ -5,7 +5,14 @@ import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import { createContinuationArtifact } from '../reasoning/ContinuationArtifacts';
 import { toAnthropicMessages } from '../providers/AnthropicProvider';
 import { agentLoop, type AgentContext } from './AgentLoop';
-import type { AssistantMessage, AssistantMessageEvent, Context, Model, ToolResultMessage } from '../core/types';
+import type {
+  AssistantMessage,
+  AssistantMessageEvent,
+  Context,
+  Model,
+  ToolDefinition,
+  ToolResultMessage,
+} from '../core/types';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type { ProviderContractBundle } from '@shared/provider-catalog/modelManifestSchema';
 
@@ -174,4 +181,131 @@ it('sends every Anthropic request as the previous request plus its reply, tails 
   expect(wire).toContain('Tasks in progress: 2.');
   expect(wire).toContain('Approved check is still open.');
   expect(wire.match(/Tasks in progress: 0\./g)).toHaveLength(1);
+});
+
+const readFile: ToolDefinition = {
+  name: 'read_file',
+  description: 'Read a file.',
+  parameters: { type: 'object', properties: {} },
+};
+const mcpTool: ToolDefinition = {
+  name: 'mcp__docs__search',
+  description: 'Search the docs server.',
+  parameters: { type: 'object', properties: {} },
+};
+
+it('stops replaying the thinking of replies from before an MCP tool joined the tool list, then appends again', async () => {
+  const requests: Context[] = [];
+  const provider: ProviderStrategy = {
+    api: model.api,
+    stream: (_model, context) => {
+      requests.push(structuredClone(context));
+      return reply(requests.length, requests.length < 4);
+    },
+  };
+  const context: AgentContext = {
+    systemPrompt: 'Investigate.',
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'Find the cause.' }], timestamp: 0 }],
+    runtime: { current: { revision: 0, activeTools: [readFile], activatedDeferredTools: new Set() } },
+  };
+  const executor = {
+    async execute(call: { id: string; name: string }): Promise<ToolResultMessage> {
+      // The second tool round activates an MCP tool, as tool_search or a direct call would.
+      if (call.id === 'call-2')
+        context.runtime!.current = {
+          revision: 1,
+          activeTools: [readFile, mcpTool],
+          activatedDeferredTools: new Set([mcpTool.name]),
+        };
+      return {
+        role: 'toolResult',
+        toolCallId: call.id,
+        toolName: call.name,
+        content: [{ type: 'text', text: `contents of ${call.id}` }],
+        isError: false,
+        timestamp: 0,
+      };
+    },
+  };
+  const { stream } = agentLoop(
+    [],
+    context,
+    { model, convertToLlm: (messages) => messages as never, streamOptions: { requestPlan }, maxTurns: 8 },
+    provider,
+    executor,
+  );
+  for await (const _event of stream) {
+    /* drain */
+  }
+
+  expect(requests).toHaveLength(4);
+  expect(requests.map((request) => request.tools?.map((tool) => tool.name))).toEqual([
+    ['read_file'],
+    ['read_file'],
+    ['read_file', 'mcp__docs__search'],
+    ['read_file', 'mcp__docs__search'],
+  ]);
+  const bodies = requests.map((request) => toAnthropicMessages(request, requestPlan).messages);
+  const wire = bodies.map((body) => JSON.stringify(body));
+  // Before the change every request extends the previous one with its thinking in place.
+  expect(bodies[1].slice(0, bodies[0].length)).toEqual(bodies[0]);
+  expect(wire[1]).toContain('"signature":"sig-1"');
+  // The first request with the new tool list drops the thinking of every earlier reply and changes nothing else.
+  expect(requests[2].toolSetChangedAt).toBeGreaterThan(0);
+  expect(wire[2]).not.toContain('sig-1');
+  expect(wire[2]).not.toContain('sig-2');
+  const withoutThinking = (body: (typeof bodies)[number]) =>
+    body.map((message) => ({
+      ...message,
+      content: Array.isArray(message.content)
+        ? message.content.filter((block) => block.type !== 'thinking' && block.type !== 'redacted_thinking')
+        : message.content,
+    }));
+  expect(withoutThinking(bodies[2]).slice(0, bodies[1].length)).toEqual(withoutThinking(bodies[1]));
+  // From then on the history is append-only again, and thinking produced under the new list is replayed.
+  expect(bodies[3].slice(0, bodies[2].length)).toEqual(bodies[2]);
+  expect(wire[3]).toContain('"signature":"sig-3"');
+});
+
+it('keeps one tool list for a whole run that uses builtin tools only', async () => {
+  const requests: Context[] = [];
+  const provider: ProviderStrategy = {
+    api: model.api,
+    stream: (_model, context) => {
+      requests.push(structuredClone(context));
+      return reply(requests.length, requests.length < 3);
+    },
+  };
+  const context: AgentContext = {
+    systemPrompt: 'Investigate.',
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'Find the cause.' }], timestamp: 0 }],
+    runtime: { current: { revision: 0, activeTools: [readFile], activatedDeferredTools: new Set() } },
+  };
+  const executor = {
+    async execute(call: { id: string; name: string }): Promise<ToolResultMessage> {
+      return {
+        role: 'toolResult',
+        toolCallId: call.id,
+        toolName: call.name,
+        content: [{ type: 'text', text: 'ok' }],
+        isError: false,
+        timestamp: 0,
+      };
+    },
+  };
+  const { stream } = agentLoop(
+    [],
+    context,
+    { model, convertToLlm: (messages) => messages as never, streamOptions: { requestPlan }, maxTurns: 8 },
+    provider,
+    executor,
+  );
+  for await (const _event of stream) {
+    /* drain */
+  }
+
+  expect(requests).toHaveLength(3);
+  expect(new Set(requests.map((request) => JSON.stringify(request.tools))).size).toBe(1);
+  expect(requests.every((request) => request.toolSetChangedAt === undefined)).toBe(true);
+  expect(JSON.stringify(toAnthropicMessages(requests[2], requestPlan).messages)).toContain('"signature":"sig-2"');
 });

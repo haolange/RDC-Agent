@@ -488,7 +488,12 @@ function toAnthropicMessages(
       messages.push({ role: 'user', content: toolResultBlocks });
       continue;
     }
-    messages.push(...convertMessage(message, requestPlan).filter((converted) => converted.content.length > 0));
+    // Anthropic checks replayed thinking against the tools it was produced with; a reply from before a tool list
+    // change has left the tool loop its thinking belongs to (the earliest run of blocks may be dropped, never a middle one).
+    const underCurrentTools = index >= (context.toolSetChangedAt ?? 0);
+    messages.push(
+      ...convertMessage(message, requestPlan, underCurrentTools).filter((converted) => converted.content.length > 0),
+    );
   }
 
   const prompt = partitionSystemPrompt(context);
@@ -525,7 +530,7 @@ function toAnthropicMessages(
   };
 }
 
-function convertMessage(message: Message, requestPlan: RequestPlan): AnthropicMessage[] {
+function convertMessage(message: Message, requestPlan: RequestPlan, underCurrentTools: boolean): AnthropicMessage[] {
   if (message.role === 'user') {
     if (typeof message.content === 'string') {
       const text = message.content.trim();
@@ -555,7 +560,7 @@ function convertMessage(message: Message, requestPlan: RequestPlan): AnthropicMe
           block.text,
           block.continuation,
           requestPlan,
-          message.content.some((candidate) => candidate.type === 'toolCall'),
+          underCurrentTools && message.content.some((candidate) => candidate.type === 'toolCall'),
         );
         if (replayBlock) blocks.push(replayBlock);
       } else if (block.type === 'toolCall') {
