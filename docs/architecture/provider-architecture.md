@@ -330,7 +330,7 @@ Effective Catalog 的模型事实来自三层合并（优先级递增）：
 
 2026-12-20 的普查结果，共 223 条路由：
 
-- 52 条声明了缓存：3 条发 Anthropic 缓存标记（Claude API、Claude 订阅账号、Vertex 上的 Claude）；49 条是自动前缀缓存，其中 15 条同时发送 `prompt_cache_key` 或执行范围键（文档写明它能提高命中）。
+- 52 条声明了缓存：3 条发 Anthropic 缓存标记（Claude API、Claude 订阅账号、Vertex 上的 Claude）；49 条是自动前缀缓存，其中 14 条同时发送 `prompt_cache_key` 或执行范围键（文档写明它能提高命中）。
 - 171 条仍是 `unknown`：117 条的厂商文档站在普查环境里无法访问，54 条的厂商没有公开说明（多为转售、聚合站和套餐入口）。
 - 文档写了、适配器尚未实现的提高命中手段不声明，只在这里记下：Moonshot/Kimi 的 1 小时 `prompt_cache_options.ttl`、DeepInfra 与 Perplexity 的保留期选项、Fireworks 与 Cloudflare Workers AI 的 `x-session-affinity` 请求头、OpenRouter 的 `session_id`。OpenAI GPT-5.6 起默认缓存至少 30 分钟，不需要 `delegatingTtl`。
 
