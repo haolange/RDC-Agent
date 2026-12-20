@@ -10,6 +10,8 @@
  * tool schemas, history by message category) and, against the previous request of the
  * same scope, where the canonical request first differs. The canonical order is the
  * order a provider builds the cached prefix from: tools, then instructions, then input.
+ * A main-chain request that follows a compaction in its scope is marked, so the input a
+ * tool-list change or a compaction left uncached can be told apart from the rest.
  *
  * Output carries sizes, hashes, segment/tool names and record identifiers only; no
  * prompt, message or tool-result text leaves the snapshot.
@@ -360,11 +362,18 @@ export function profileRequests(snapshots) {
     list.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.callIndex - right.callIndex);
     // Each kind is its own request chain: an interleaved review or compaction is not the root's previous request.
     const previousByKind = new Map();
+    let compactionPending = false;
     for (const snapshot of list) {
       const items = canonicalItems(snapshot);
       const usage = snapshot.usage ?? {};
       const kind = scopeKind(snapshot);
       const previous = previousByKind.get(kind);
+      const mainChain = kind === 'root' || kind === 'subagent';
+      const afterCompaction = mainChain && compactionPending;
+      if (mainChain) compactionPending = false;
+      if (kind === 'compaction') compactionPending = true;
+      const started = Date.parse(snapshot.createdAt);
+      const finished = Date.parse(snapshot.completedAt ?? '');
       requests.push({
         scope,
         kind,
@@ -372,6 +381,8 @@ export function profileRequests(snapshots) {
         callIndex: snapshot.callIndex,
         createdAt: snapshot.createdAt,
         completedAt: snapshot.completedAt ?? null,
+        durationMs: Number.isFinite(started) && Number.isFinite(finished) ? finished - started : null,
+        afterCompaction,
         model: snapshot.route?.modelId ?? null,
         cacheEnabled: Boolean(snapshot.cache?.enabled),
         inputTokens: usage.inputTokens ?? null,
@@ -433,6 +444,15 @@ function summarizeGroup(rows) {
       add(toolResultBytesByTool, tool, bytes);
   }
   const shareTotal = Object.values(share).reduce((sum, value) => sum + value, 0);
+  // Input the cache did not cover on the request right after a tool-list change or a compaction.
+  const uncached = (selected) => {
+    const measured = selected.filter((row) => row.inputTokens !== null && row.cacheReadTokens !== null);
+    return {
+      requests: selected.length,
+      tokens: measured.reduce((sum, row) => sum + Math.max(0, row.inputTokens - row.cacheReadTokens), 0),
+    };
+  };
+  const durations = rows.flatMap((row) => (row.durationMs === null ? [] : [row.durationMs]));
   const starts = rows.map((row) => Date.parse(row.createdAt)).filter(Number.isFinite);
   const ends = rows.map((row) => Date.parse(row.completedAt ?? row.createdAt)).filter(Number.isFinite);
   return {
@@ -445,6 +465,9 @@ function summarizeGroup(rows) {
     cacheEnabledRequests: rows.filter((row) => row.cacheEnabled).length,
     firstDifference: differences,
     toolChanges,
+    uncachedAfterToolChange: uncached(compared.filter((row) => row.difference.region === 'tools')),
+    uncachedAfterCompaction: uncached(rows.filter((row) => row.afterCompaction)),
+    busyMs: durations.length ? durations.reduce((sum, value) => sum + value, 0) : null,
     medianCoveredOfPrevious: median(compared.map((row) => row.difference.coveredOfPrevious)),
     stablePrefixButUncached: stableButUncached,
     byteShare: Object.fromEntries(Object.entries(share).map(([key, value]) => [key, ratio(value, shareTotal)])),
@@ -498,6 +521,12 @@ export function renderMarkdown(summary) {
   );
   lines.push(
     `单次请求最多图片：${all.maxImagesInRequest}；首末请求跨度：${all.wallClockMs === null ? 'n/a' : `${Math.round(all.wallClockMs / 1000)}s`}`,
+  );
+  const compaction = summary.byKind.compaction;
+  lines.push(
+    `工具列表变化后的请求：${all.uncachedAfterToolChange.requests} 次，未命中缓存的输入 ${all.uncachedAfterToolChange.tokens} token；` +
+      `压缩后的请求：${all.uncachedAfterCompaction.requests} 次，未命中缓存的输入 ${all.uncachedAfterCompaction.tokens} token；` +
+      `压缩：${compaction?.requests ?? 0} 次，耗时 ${compaction?.busyMs == null ? 'n/a' : `${Math.round(compaction.busyMs / 1000)}s`}`,
   );
   return lines.join('\n');
 }

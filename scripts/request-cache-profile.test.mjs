@@ -251,3 +251,57 @@ test('reports a child execution apart from the root, by the scope id the snapsho
   assert.equal(summary.byKind.root.requests, 1);
   assert.equal(summary.byKind.subagent.requests, 1);
 });
+
+test('attributes uncached input to the request after a tool-list change and after a compaction', () => {
+  const segments = [core];
+  const handoff = (callIndex) => ({
+    ...snapshot(callIndex, {
+      segments: [{ id: 'runtime:compaction', kind: 'runtime-fact', content: 'summarize' }],
+      messages: [{ role: 'user', content: 'transcript', timestamp: 1 }],
+      tools: [],
+      usage: { inputTokens: 4000, cacheReadTokens: 0 },
+    }),
+    turnId: `compaction-handoff-${callIndex}`,
+  });
+  const requests = [
+    snapshot(0, { segments, messages: [user], usage: { inputTokens: 1000, cacheReadTokens: 0 } }),
+    snapshot(1, {
+      segments,
+      messages: [user, call('a'), result('a', 'z')],
+      usage: { inputTokens: 1100, cacheReadTokens: 1000 },
+    }),
+    // An MCP tool joined the list: the whole prefix is read again.
+    snapshot(2, {
+      segments,
+      messages: [user, call('a'), result('a', 'z'), call('b'), result('b', 'y')],
+      tools: [{ name: 'shell' }, { name: 'mcp__docs__search' }],
+      usage: { inputTokens: 1200, cacheReadTokens: 0 },
+    }),
+    handoff(3),
+    snapshot(4, {
+      segments,
+      messages: [{ role: 'user', content: 'summary', timestamp: 5 }, user],
+      tools: [{ name: 'shell' }, { name: 'mcp__docs__search' }],
+      usage: { inputTokens: 600, cacheReadTokens: 100 },
+    }),
+    snapshot(5, {
+      segments,
+      messages: [{ role: 'user', content: 'summary', timestamp: 5 }, user, call('c'), result('c', 'x')],
+      tools: [{ name: 'shell' }, { name: 'mcp__docs__search' }],
+      usage: { inputTokens: 700, cacheReadTokens: 600 },
+    }),
+  ];
+  const { requests: rows, summary } = profileRequests(requests);
+  assert.deepEqual(
+    rows.filter((row) => row.kind === 'root').map((row) => row.afterCompaction),
+    [false, false, false, true, false],
+  );
+  assert.deepEqual(summary.all.uncachedAfterToolChange, { requests: 1, tokens: 1200 });
+  assert.deepEqual(summary.all.uncachedAfterCompaction, { requests: 1, tokens: 500 });
+  assert.equal(summary.byKind.compaction.requests, 1);
+  assert.equal(summary.byKind.compaction.busyMs, 500);
+  const markdown = renderMarkdown(summary);
+  assert.match(markdown, /工具列表变化后的请求：1 次，未命中缓存的输入 1200 token/);
+  assert.match(markdown, /压缩后的请求：1 次，未命中缓存的输入 500 token；压缩：1 次，耗时 1s/);
+  assert.ok(!markdown.includes(SECRET_TEXT));
+});
