@@ -67,7 +67,7 @@ Scoped Runtime Resolution
 - 能力探测、压缩交接、权限审核与收尾复核这四类不带会话历史、不执行工具的单次请求统一走 `executeAuxiliaryRequest`（`src/main/agent-runtime/prompt/AuxiliaryRequest.ts`），共用请求快照、路由、凭据与缓存规则，请求被取消则不记录完成。压缩不写 prompt cache；探测按路由的真实缓存行为写入；两种审核都经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出严格 JSON 裁决请求，以各自独立的缓存亲和（`<session>#permission-review`、`<session>#closing-review`）写入自己的稳定前缀。权限审核使用 Settings 中的审核模型路由（不沿用回合路由）；收尾复核使用 Settings 中的收尾复核模型，未设置时沿用本次执行的路由。两条路由由 `src/main/agent-runtime/orchestration/ReviewRoutes.ts` 在准备阶段保存模型选择，到实际需要复核时再加载 Provider 目录和解析路由。
 - 压缩与两种审核不提供工具；探测提供一个无副作用的 `capability_check`，由调用方判读回执。
 - 稳定前缀指纹锚定 prompt-cache。
-- 只作用于单次请求的宿主事实拼成一条尾消息追加在请求末尾（`src/main/agent-runtime/agent/RequestTail.ts`），不进入 `context.messages`，不破坏前缀缓存。获批执行的回合另经 `resolveRequestStatus` 接入 `src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`：
+- 宿主在某次请求时才有的事实拼成一条尾消息（`src/main/agent-runtime/agent/RequestTail.ts`，`hostOrigin: 'request-tail'`），追加在这次请求的末尾，随后原位留在本回合的 `context.messages` 里，之后的请求都是上一次请求加回复的纯追加：删掉或改写已发出的尾部会改动 thinking 块之前的历史，Anthropic preserved thinking 的历史校验会让其后的 thinking 失效。回合提交 `session-context.jsonl` 时去掉这些尾消息；下一回合物化历史时 `tool-call-turn` 作用域的 thinking 也一并丢弃，两者一致。获批执行的回合另经 `resolveRequestStatus` 接入 `src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`：
   - `<runtime_execution_status>` 只陈述事实——进行中的 Task、计划合同里尚未由已完成 Task 交出的 `requiredOutputs` 键、capture 是否在签名入口位置、当前版本未被任何已完成 Verifier 审查读过的因果或反事实 Claim 数、open Challenge 数；列表封顶并写明另有几项。回合首个请求出现，此后只在事实变化时再出现。调查计数只在计入的记录或 Verifier 审查变化时重算；读不到的事实在尾部写明，请求照常发出。
   - `<runtime_task_checkpoint>`：本回合进行中的直接 Task 自开工以来的工具调用数（`policyBudget.toolCalls` 减去执行开工时的快照）首次达到 `estimatedToolCalls` 的 2 倍、4 倍、8 倍时，下一次请求各给一次二选一：按现有证据结算，或写出一个具体读数及它会怎样改变答案再继续。不阻断、不拒绝工具；没有估算的 Task 不提示。
 - Session 重建路径：`conversation.jsonl` + `conversation-branches.json` + `session-context.jsonl`。
@@ -285,7 +285,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` / `read_image` / `code_interpreter` / `artifact_read` / `runtime_context` / `rdc_probe`、五个 deferred `knowledge_*`、四个 `investigation_*` 与 core 的 `present_ui`）。`present_ui` 只对会话自身的回合提供：子代理的答复回到父代理，不提供它。
 
-- Manifest token 经 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 展开（`read` 含 `read_file`+`read_image`+`artifact_read`，`runtimeContext` 展开为 `runtime_context`，`knowledge` 含五个 Knowledge 工具，`investigation` 含四个 Investigation 工具，`interpreter`/`image`/`shell` 为专用 token）；`REJECTED_TOOL_TOKENS` 拒绝无静默 fallback（含旧 token `bash`、`rdcContext`、`rdc`、`rdc_context`）。
+- Manifest token 经 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 展开（`read` 含 `read_file`+`read_image`+`artifact_read`，`runtimeContext` 展开为 `runtime_context`，`knowledge` 含五个 Knowledge 工具，`investigation` 含四个 Investigation 工具，`interpreter`/`image`/`shell` 为专用 token）；每组工具只有一个 token，表外的名字既不是具体工具 id、`mcp__*` 也不是通配时诊断为未知 token，不静默 fallback。
 
 `read_image` 在 `visionInputMode !== 'native'` 时 `VISION_INPUT_UNSUPPORTED`。
 
@@ -434,7 +434,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 
 `AgentHandoffDefinition` 只是 Copilot 式 UI 声明（label / labelTranslations / agent / prompt / promptTranslations / send / surface / requiredSkillIds / requiredToolIds）。发出的消息按批准或交接时的界面语言从 `prompt` 与 `promptTranslations` 选定并冻结进 execution offer；恢复时冻结文本须仍是声明的某一语言版本，否则不提供续接。
 
-- `showContinueOn` 已删除，出现即解析失败。
+- handoff 只接受上面列出的字段，出现其他字段时整份 manifest 判无效。
 - 人点回合结束的建议行时，主进程 `applyDeclaredHandoff` 校验选项属于当前（或提出 offer 的）profile，触发 `agent.before-handoff` / `agent.after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
 - 计划门的批准不走这条链，而是一次 `PlanApprovalTransaction`（见下）。
 - 不存在 `agent_handoff` 工具，也不存在 `prepared → committed → consumed` 状态机。

@@ -45,7 +45,7 @@ Streaming updates of a message leave main as deltas (`src/shared/conversation/me
 
 Ids of a turn come from its request: `conversationTurnIds(requestId)` (`src/shared/conversation/conversationTurnIds.ts`) names the turn, the user and assistant messages, the model-switch notice and an edit-and-resend's branch. `ConversationTurnStarter` creates them with it and the Composer shows its messages under the same ids before main answers, so main's messages (stream event or send result, whichever arrives first) update them in place; a refused or revoked request removes its messages by `requestId`.
 
-`.agent.md` is the source for instructions, tools, agent handoffs, skills, MCP servers, and invocability; the model and reasoning level come from Settings → Agents (`agentModels`), and a manifest that still declares them is invalid (`AGENT_MANIFEST_FIELD_MOVED`). `plan_artifact` is a human-in-the-loop pause with a live session plan and a frozen approved copy; it is not a Right Rail output.
+`.agent.md` is the source for instructions, tools, agent handoffs, skills, MCP servers, and invocability; the model and reasoning level come from Settings → Agents (`agentModels`). A manifest accepts only its listed frontmatter and handoff fields; any other field makes the whole file invalid. `plan_artifact` is a human-in-the-loop pause with a live session plan and a frozen approved copy; it is not a Right Rail output.
 
 ## RDC Shell Actions
 

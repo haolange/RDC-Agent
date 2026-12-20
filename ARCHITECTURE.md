@@ -102,7 +102,6 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
     - fish/csh/nu 等 fail-closed；全部失败抛 `SHELL_UNAVAILABLE`，不静默降级到 `cmd.exe`。
     - POSIX 非交互走 login `-lc`。Windows 5.1 不改 `[Console]::OutputEncoding`，改用独立 UTF-8 writer，并显式设置 `$PSNativeCommandUseErrorActionPreference = $false`。
     - 每次调用 spawn 新进程，只用 GUID begin/trailer 回读 cwd；只把位于 project root 内的文件系统 cwd 持久化到 session `shell-state.json`，不存 env。
-    - 旧 token `bash` 进入 `REJECTED_TOOL_TOKENS`，无展示别名、无静默映射。
 
 ### Provider 连接与选择响应
 
@@ -167,7 +166,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 冻结有效工具集已允许时，计划门与 Tasks 可在 `prepareTurn` 预激活。
   - `completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活调查记录工具；交接按声明的 `requiredToolIds` 预激活，不按 Agent 身份判断。
   - 预激活不扩展天花板、Skill 或 Policy 权限。
-- **Tasks 能力真值**：Prompt 只描述 route 最终实际注入的工具。
+- **工具能力真值**：Prompt 只点名 route 最终实际注入的工具。core prompt 只写与工具无关的通用规则；绑定某个工具的用法写在该工具的 description 或 Effective Tools 段；文件 I/O 路由段按冻结工具集里实际有的文件工具生成，一个都没有就不注入。`src/main/testing/investigationSystemContract.test.ts` 对每个 Profile 组装出的 core、路由、Profile 与预载方法文本逐一核对。
   - 只读 route 仅可读 `task_list` / `task_get`；可写 route 仅在其冻结工具集确实包含 mutation 工具时才宣称可写。text-only route 不列出、不模仿，也不反复搜索 Tasks 工具。
   - 可写时 `task_create` 一次批量建全表；开工前仅一条 `in_progress`；完成后立即标 `completed` 再开下一条；`blocked` 必须带 `statusReason`；单步或琐碎工作不建任务。
 - **Tool search 无匹配**：返回 `NO_MATCH_IN_EFFECTIVE_TOOL_SET`、`authoritative: true` 与有效工具集 fingerprint；fingerprint 未变化时不重复同一搜索。
@@ -281,8 +280,8 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 压缩触发为 `min(用户 compactionThresholdPercent, policy.contextCompactionPercent)`（policy ≥100 不约束；结果 clamp 50–90，步长 5）。
   - 规划上限走 `resolvePlanningOutputTokens`（声明值 / 拆窗差值 / 窗口本身）。每次 LLM call 的 `max_tokens` = `min(规划上限, window − promptTokens − safety)`；缺省输出上限 = 剩余窗口，不把缺省写成 0。
   - 装不下时先压缩，仍装不下再 `CONTEXT_CANNOT_FIT` fail-closed。
-  - 提示词占用预测（`PromptTokenAnchor`）以上一次 Provider 上报的 `inputTokens`（扣除请求末尾临时 `ephemeralInstruction` 估算后，锚定在持久消息窗口上）加未校准的新增尾部和动态工具增量计算；尚无 Provider 上报（本次运行的首次请求）时回退到本地 `TokenizerService`（gpt-tokenizer）全量估算。压缩安装新窗口时锚点随窗口迁移（`adoptWindow`）：候选窗口的占用 = 摘要与置顶输入的本地估算 + 保留尾部的 Provider 实报增量，是否装得下、压缩卡片上的压缩后占用与之后的预测都用这一个数。
-- **Orchestrator façade**：`AgentOrchestrator.ts` 保持 façade（少于 800 行，ESLint `max-lines`）；turn 准备、tool 装配、executor、turn/subagent runner、prompt-plan、memory UI 等职责外提到协作单元，体量与函数拆分由 `check:architecture` 与 `check:function-budgets` 守护。
+  - 提示词占用预测（`PromptTokenAnchor`）以上一次 Provider 上报的 `inputTokens`（锚定在该请求发出的消息窗口上；请求尾部也在窗口内）加未校准的新增尾部和动态工具增量计算；尚无 Provider 上报（本次运行的首次请求）时回退到本地 `TokenizerService`（gpt-tokenizer）全量估算。压缩安装新窗口时锚点随窗口迁移（`adoptWindow`）：候选窗口的占用 = 摘要与置顶输入的本地估算 + 保留尾部的 Provider 实报增量，是否装得下、压缩卡片上的压缩后占用与之后的预测都用这一个数。
+- **Orchestrator façade**：`AgentOrchestrator.ts` 保持 façade；turn 准备、tool 装配、executor、turn/subagent runner、prompt-plan、memory UI 等职责外提到协作单元。façade 身份由 `check:module-graph` 的 `FACADES` 守护，体量与函数拆分由 main 的 `max-lines`、`check:architecture` 与 `check:function-budgets` 守护。
 
 ### 工作记录与 Tasks
 
@@ -395,11 +394,11 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 
 本地验证命令与完成标准见 `AGENTS.md` §5；UI/工作流验收用 disposable `pnpm run start:agent-browser` 实例，流程见 `AGENTS.md`。
 
-**文件体量**由 ESLint `max-lines` 执行：`AgentOrchestrator.ts` < 800 行，main 单文件 ≤ 900 行，renderer `.tsx` ≤ 300 行，renderer 的 hooks / services / stores 与 feature `use*.ts` ≤ 200 行。
+**文件体量**由 ESLint `max-lines` 执行：main 生产单文件 ≤ 900 行（计空行与注释）；renderer 的 `.tsx` 与 hooks / services / stores / features 下的 `.ts` ≤ 350 行（不计空行与注释）。
 
 **函数体量**由 ESLint `max-lines-per-function` / `complexity` / `max-params` 执行：生产函数不超过 150 行（不计空行与注释）、圈复杂度 40、6 个参数（`scripts/function-budgets.json`）。超出的文件逐个按实测最大值封顶，`check:function-budgets` 保证这些条目只减不增。
 
-**import 环**由 ESLint `import/no-cycle` 执行：生产代码没有文件级的值 import 环（`import type` 不计）。仍在环上的文件列在 `eslint.config.mjs` 的 `IMPORT_CYCLE_PENDING`，`check:import-cycles` 保证清单只减不增。
+**import 环**由 ESLint `import/no-cycle` 执行：生产代码没有文件级的值 import 环（`import type` 不计）。仍在环上的文件列在 `eslint.config.mjs` 的 `IMPORT_CYCLE_PENDING`，`check:lint-ratchets` 保证清单只减不增。
 
 **CI**（`.github/workflows/ci.yml`）：
 
@@ -419,7 +418,7 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 - `check:gates` 串联 hygiene、架构与 façade、行为门禁、各领域 `check:*`、文档引用、设计 token 与 UI 契约等静态门禁，精确清单以 `package.json` 为准。`check:contracts` 等聚焦的 vitest 门禁在 `test:coverage` 内运行。
 - `check:coverage-ratchet` 是固定底线（基线 `scripts/fidelity/coverage-ratchet.json` 与 renderer 的 `scripts/fidelity/coverage-ratchet-renderer.json`），只在大幅回退时失败。
 - `check:module-graph`：`src/` 下每个生产模块都要能从发布入口或构建、脚本、设计系统预览经 import 到达，只被测试引用的放进 `testing/` 或 `fixtures/`；转发层（多数方法原样转给成员的类、每个导出函数都原样转给 import 的模块）被拒绝。
-- main / shared / preload / renderer 的生产代码（口径同 `check:module-graph`）在带 `noUncheckedIndexedAccess` 的类型程序（`src/tsconfig.lint.json`，只供 ESLint 读取）上执行 ESLint `@typescript-eslint/no-unnecessary-condition`：类型已排除的判空、可选链、兜底与分支不保留；`while (true)` 这类字面量常量循环条件允许。main 的 `no-floating-promises` 用同一个类型程序，同一文件不被两个 TS 程序解析。未清理的文件逐项注明原因，列在 `eslint.config.mjs` 的 `UNNECESSARY_CONDITION_PENDING`；清单只减不增，`check:unnecessary-condition` 在列出的文件已干净、不存在或不在规则范围内时失败。
+- main / shared / preload / renderer 的生产代码（口径同 `check:module-graph`）在带 `noUncheckedIndexedAccess` 的类型程序（`src/tsconfig.lint.json`，只供 ESLint 读取）上执行 ESLint `@typescript-eslint/no-unnecessary-condition`：类型已排除的判空、可选链、兜底与分支不保留；`while (true)` 这类字面量常量循环条件允许。main 的 `no-floating-promises` 用同一个类型程序，同一文件不被两个 TS 程序解析。未清理的文件逐项注明原因，列在 `eslint.config.mjs` 的 `UNNECESSARY_CONDITION_PENDING`；清单只减不增，`check:lint-ratchets` 在列出的文件已干净、不存在或不在规则范围内时失败。
 
 **Provider 失败诊断保真**（契约见 [`docs/contracts/failure-model.md`](docs/contracts/failure-model.md)「provider 失败诊断保真」）：
 
@@ -502,7 +501,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 四个默认顶层入口与八个默认内部 builtin 经同一有效快照加载；Settings、Composer 和 Conversation preflight 使用 project-aware 资源解析，资源读取不创建或改写 user seed。user/project 可覆盖合法 ID 或新增合法自定义 ID。
 
 - **冻结内容**：Profile 冻结身份与默认 Skill。模型与推理档位只来自用户设置（`agentModels.byAgent[id]` 逐字段覆盖 `agentModels.default`；前者在 Settings → Agents 编辑，后者在 Settings → 模型服务「模型分工」）。
-- **移走的字段**：`.agent.md` 声明 `model` / `reasoning-level` / handoff `model` 时整份判无效（`AGENT_MANIFEST_FIELD_MOVED`），按优先级回落下层，诊断点名该文件；不提供迁移或转换，用户自行去掉字段，或在 Agents 页删除覆盖。
+- **字段边界**：`.agent.md` 的 frontmatter 与每个 handoff 只接受 `docs/product/agent-manifest-models.md` 列出的字段，模型与推理档位只在用户设置；出现未列出的字段整份判无效，按优先级回落下层，诊断点名该文件。
 - **复制内置**：复制时写入 `based-on: <内置 sourceHash>`；内置变化后显示「内置已更新」，并可对比、恢复内置。
 - **内部 Agent**：默认内部 Agent 经 Settings 配置并按需委派，Task 对必需执行和独立核验作真实准入。
 - **保存**：显式保存使用统一原子替换，sourceHash 为当前 Markdown 原始字节的 SHA256。
@@ -520,7 +519,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 `AgentHandoffDefinition` 是 UI 声明（label / labelTranslations / agent / prompt / promptTranslations / send / surface / requiredSkillIds / requiredToolIds）。
 
-- **surface**：省略等于 `turn-end`；`plan-gate` 只出现在计划门；`hidden` 不出现。旧字段 `showContinueOn` 解析即失败，不静默映射。空 `handoffs` 合法（General 无按钮）。
+- **surface**：省略等于 `turn-end`；`plan-gate` 只出现在计划门；`hidden` 不出现。空 `handoffs` 合法（General 无按钮）。
 - **计划批准**写入 offer（source / target / 冻结 plan.uri+hash / 声明 requiredSkillIds）。计划门的批准与交接由 `PlanApprovalTransaction` 在一次主进程事务内完成（见「Plan 与 generation」）。
 - **声明交接**：人点建议行时，主进程 `applyDeclaredHandoff` 触发 `agent.before-handoff` / `after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
 - **发送**：`send: true` 表示声明交接确认后，显式载荷经同一 Composer 链自动发送；`send: false` 才预填。

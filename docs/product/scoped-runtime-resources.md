@@ -149,6 +149,7 @@ Plan、声明交接、显式预算与领域完成校验见 [runtime-kernel.md](.
 - **验证等级随主张表达**。首句用设计书 7.3 的等级回答用户的问题。直接操作和观察用 Observed，结构重建、差分、回放因果用各自的验证等级。影响下一步决定的边界放在结论之后；推断与未决项分别用 Inferred、Unresolved。
 - **写正向主线，不堆禁令**。说明下一步怎样判断和行动。权限、身份、消费、来源和 schema 已由代码强制的约束，不在方法文本里复述。
 - **一条标准一个出处**。同一条判据只在一个 Skill 里定义，其他 Skill 用 `$skill-id` 引用，不各写一份；生成方和审查方依据同一份定义。
+- **工具用法写在工具上**。只有拥有某个工具的 Agent 才应读到它的用法：绑定某个工具的说明写进该工具的 description，或 PromptPlan 的 Effective Tools 段（例如 Tasks 能力）。`prompts/` 下的 core prompt 每个 Profile 都会读到，只写与工具无关的通用规则。core prompt、Profile 正文与预载方法只点名该 Agent 冻结工具集里实际有的工具，由 `src/main/testing/investigationSystemContract.test.ts` 逐个 Profile 核对。
 - **按 Agent 的提示预算**。长度约束的对象是每个 Agent 组装出的系统提示，不是单个文件：`scripts/fidelity/instruction-budgets.json` 给每个规划、执行和内部 Agent 一个字节上限，`src/main/testing/InstructionCost.offline.test.ts` 组装各 Agent 的 PromptPlan 并断言不超限，同时打印相对基线（默认 HEAD，`RDC_AGENT_OFFLINE_COST_BASE` 可指定）的前后字节。上限内自由增删：新增的句子对应一次真实失败或某个 Mission 的缺口；删除按它是否还改变模型行为判断，不要求等量抵消；句子写完整，不为省字节压成短语。只有某个 Agent 有意承担更多职责时才手工上调它的上限，并在提交说明里写明原因。
 - **继续配一个能核对的交付标准**。停止或继续的条件写成可核对的状态，调查一律引用 `renderdoc-execution` 的「交付标准」一节（收尾复核读同一节），不用相称、最小、有价值这类程度词。
 - **Handoff prompt 是用户声明**。它作为用户消息出现在对话里，只用一句话说明执行哪份计划；执行方法由 `requiredSkillIds` 预载，不在 prompt 里复述。基础 `prompt` 用英文且不含中文，中文版写在 `promptTranslations.zh-CN`，专业名词保留英文。
