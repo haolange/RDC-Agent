@@ -144,7 +144,6 @@ export class OllamaProvider implements ProviderStrategy {
 
     const optionsBlock: Record<string, unknown> = {};
     if (typeof options.temperature === 'number') optionsBlock.temperature = options.temperature;
-    if (typeof options.topP === 'number') optionsBlock.top_p = options.topP;
     if (typeof options.maxTokens === 'number') optionsBlock.num_predict = options.maxTokens;
     applyOllamaThink(body, options.reasoning, options.requestPlan);
     if (Object.keys(optionsBlock).length > 0) body.options = optionsBlock;

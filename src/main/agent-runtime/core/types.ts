@@ -419,7 +419,6 @@ export interface StreamOptions {
   capabilityProbe?: boolean;
   temperature?: number;
   maxTokens?: number;
-  topP?: number;
   reasoning?: ResolvedReasoningSelection;
   /** 路由能力解析出的 reasoning 可见性；summary-events 时请求 provider 侧摘要 thinking。 */
   reasoningVisibility?: ReasoningVisibility;

@@ -623,7 +623,7 @@ describe('Provider Catalog compiler', () => {
         actions: [
           {
             kind: 'request-patch',
-            patch: { temperature: null, top_p: null, max_output_tokens: null },
+            patch: { max_output_tokens: null },
           },
         ],
       });
@@ -633,12 +633,7 @@ describe('Provider Catalog compiler', () => {
           actions: [
             {
               kind: 'request-patch',
-              patch: {
-                temperature: null,
-                top_p: null,
-                max_output_tokens: null,
-                service_tier: 'priority',
-              },
+              patch: { max_output_tokens: null, service_tier: 'priority' },
             },
           ],
         });

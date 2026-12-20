@@ -700,7 +700,6 @@ export function planEffectiveModelRequest(input: {
   modelId: string;
   providers: ProviderLookup;
   controls?: Partial<ConversationTurnControls> & { reasoningLevel?: unknown };
-  requestedTemperature?: number;
   compactionThresholdPercent?: number;
 }): RequestPlanningResult {
   const snapshot = resolveEffectiveCatalog(input.providerId, input.providers, input.modelId);
@@ -730,7 +729,6 @@ export function planEffectiveModelRequest(input: {
     model: selection.model,
     catalogModels: snapshot?.models,
     controls: input.controls,
-    requestedTemperature: input.requestedTemperature,
     compactionThresholdPercent: input.compactionThresholdPercent,
     credentialScopeId: snapshot?.accountId,
   });

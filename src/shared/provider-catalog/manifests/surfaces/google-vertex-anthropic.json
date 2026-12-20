@@ -208,21 +208,6 @@
       "factSourceId": "provider-docs:google-vertex-anthropic:fable52-2026-11-24",
       "executionBindings": [
         {
-          "id": "route:omit-unsupported-sampling",
-          "when": {},
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_k": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        },
-        {
           "id": "fast:anthropic-speed",
           "when": {
             "fast": true
@@ -231,9 +216,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_k": null,
                 "speed": "fast"
               }
             }

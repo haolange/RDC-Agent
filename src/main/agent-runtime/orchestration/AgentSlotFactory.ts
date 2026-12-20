@@ -170,7 +170,6 @@ function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
     controls: {
       temperature: input.requestOptions.temperature,
       maxTokens: input.requestOptions.maxTokens,
-      topP: input.requestOptions.topP,
       reasoningSelection: input.requestOptions.reasoning?.selection,
       contextDiagnostic: input.contextDiagnostic,
       runtimePermissionContext: input.requestContext.systemPromptSegments?.find(

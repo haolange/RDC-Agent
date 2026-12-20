@@ -387,7 +387,6 @@ export function buildResponsesRequestBody(
     body.instructions = prompt.combinedText;
   }
   if (typeof options.temperature === 'number') body.temperature = options.temperature;
-  if (typeof options.topP === 'number') body.top_p = options.topP;
   const reasoningPayload = buildOpenAiResponsesReasoning(options.reasoning, reasoningVisibilityRequest(options));
   if (reasoningPayload.reasoning) {
     body.reasoning = reasoningPayload.reasoning;

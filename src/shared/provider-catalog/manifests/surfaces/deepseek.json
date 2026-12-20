@@ -366,29 +366,7 @@
           }
         }
       },
-      "executionBindings": [
-        {
-          "id": "reasoning:strip-inert-sampling",
-          "when": {
-            "reasoning": [
-              "low",
-              "high",
-              "max"
-            ]
-          },
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "presence_penalty": null,
-                "frequency_penalty": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        }
-      ],
+      "executionBindings": [],
       "factSourceId": "provider-docs:deepseek:2026-09-10",
       "fieldFactSourceIds": {
         "executionBindings": "provider-docs:deepseek:2026-09-22",

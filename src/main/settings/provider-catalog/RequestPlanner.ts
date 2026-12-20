@@ -38,7 +38,6 @@ export interface RequestPlannerInput {
   /** Effective snapshot used to validate hidden internal model targets. */
   catalogModels?: readonly EffectiveModel[];
   controls?: Partial<ConversationTurnControls> & { reasoningLevel?: unknown };
-  requestedTemperature?: number;
   /** User/policy-merged compaction percent. Defaults to 80. */
   compactionThresholdPercent?: number;
   /** Secret-free account/credential scope identifier; only its hash enters RequestPlan. */
@@ -658,11 +657,7 @@ export function planModelRequest(input: RequestPlannerInput): RequestPlanningRes
     fastMode: evaluation.resolved.fast.value,
     reasoningWire,
     temperature:
-      typeof effectiveModel.fixedTemperature === 'number'
-        ? effectiveModel.fixedTemperature
-        : typeof model.fixedTemperature === 'number'
-          ? model.fixedTemperature
-          : input.requestedTemperature,
+      typeof effectiveModel.fixedTemperature === 'number' ? effectiveModel.fixedTemperature : model.fixedTemperature,
   };
   return { ok: true, plan, controls, warnings: state.warnings };
 }

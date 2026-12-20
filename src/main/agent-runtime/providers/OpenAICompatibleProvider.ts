@@ -178,7 +178,6 @@ export class OpenAICompatibleProvider implements ProviderStrategy {
       };
     }
     if (typeof options.temperature === 'number') body.temperature = options.temperature;
-    if (typeof options.topP === 'number') body.top_p = options.topP;
     applyOpenAiCompatibleReasoning(body, options.reasoning);
     const maxTokens = options.maxTokens ?? model.maxTokens;
     if (typeof maxTokens === 'number' && maxTokens > 0) body.max_tokens = maxTokens;

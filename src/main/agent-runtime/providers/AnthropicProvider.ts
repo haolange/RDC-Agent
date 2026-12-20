@@ -234,7 +234,6 @@ export class AnthropicProvider implements ProviderStrategy {
       body.cache_control = anthropicCacheControl(options.promptCache.ttl);
     }
     if (typeof options.temperature === 'number') body.temperature = options.temperature;
-    if (typeof options.topP === 'number') body.top_p = options.topP;
     applyReasoningToAnthropicLikeBody(body, options.reasoning, reasoningVisibilityRequest(options));
     if (context.tools && context.tools.length > 0) {
       body.tools = context.tools.map(toAnthropicTool);

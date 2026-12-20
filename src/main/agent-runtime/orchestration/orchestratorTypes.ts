@@ -82,7 +82,6 @@ export interface AgentProfileTurnOptions extends AgentTurnOptions {
   /** Durable run that owns user-visible outputs from this turn. */
   runId?: string;
   systemPrompt?: string;
-  temperature?: number;
   turnId?: string;
   requestId?: string;
   routeAgentId?: AgentRole;

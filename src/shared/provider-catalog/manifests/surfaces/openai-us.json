@@ -221,21 +221,6 @@
       },
       "executionBindings": [
         {
-          "id": "route:omit-unsupported-sampling",
-          "when": {},
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_logprobs": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        },
-        {
           "id": "fast:service-tier",
           "when": {
             "fast": true
@@ -244,9 +229,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_logprobs": null,
                 "service_tier": "fast"
               }
             }
@@ -348,21 +330,6 @@
       },
       "executionBindings": [
         {
-          "id": "route:omit-unsupported-sampling",
-          "when": {},
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_logprobs": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        },
-        {
           "id": "fast:service-tier",
           "when": {
             "fast": true
@@ -371,9 +338,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_logprobs": null,
                 "service_tier": "fast"
               }
             }

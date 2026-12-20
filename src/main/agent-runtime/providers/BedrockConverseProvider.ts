@@ -89,7 +89,6 @@ interface BedrockToolConfig {
 interface BedrockInferenceConfig {
   maxTokens?: number;
   temperature?: number;
-  topP?: number;
   stopSequences?: string[];
 }
 
@@ -252,9 +251,6 @@ export class BedrockConverseProvider implements ProviderStrategy {
     }
     if (typeof options.temperature === 'number') {
       inferenceConfig.temperature = options.temperature;
-    }
-    if (typeof options.topP === 'number') {
-      inferenceConfig.topP = options.topP;
     }
     if (Object.keys(inferenceConfig).length > 0) {
       request.inferenceConfig = inferenceConfig;
