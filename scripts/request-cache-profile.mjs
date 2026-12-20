@@ -11,7 +11,10 @@
  * same scope, where the canonical request first differs. The canonical order is the
  * order a provider builds the cached prefix from: tools, then instructions, then input.
  * A main-chain request that follows a compaction in its scope is marked, so the input a
- * tool-list change or a compaction left uncached can be told apart from the rest.
+ * tool-list change or a compaction left uncached can be told apart from the rest; a stable
+ * prefix that still missed is split by how long after the previous request it started
+ * (five minutes or more is an expired cache). Across each scope's requests it also counts
+ * tool calls repeated with identical arguments and failed tool results by error code.
  *
  * Output carries sizes, hashes, segment/tool names and record identifiers only; no
  * prompt, message or tool-result text leaves the snapshot.
@@ -342,6 +345,49 @@ function diffClass(diff) {
   return diff.region;
 }
 
+/** A cache entry outlives this gap between request starts only with a TTL longer than the default. */
+const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000;
+/** The first upper-snake code in a tool result, as `src/shared/utils/errorCodeToken.ts` reads one. */
+const ERROR_CODE = /\b([A-Z][A-Z0-9]*_[A-Z0-9_]{1,125})\b/u;
+
+const resultText = (message) =>
+  (typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : (message.content ?? []))
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text ?? '')
+    .join('\n');
+
+/**
+ * The tool calls one scope made across all its recorded requests, each once by call id (calls a compaction later
+ * folded away still count): how many repeat an earlier call with the same name and arguments, and which failed.
+ */
+function scopeToolActivity(snapshots) {
+  const calls = new Map();
+  const results = new Map();
+  for (const snapshot of snapshots) {
+    for (const message of snapshot.messages) {
+      if (message.role === 'assistant' && Array.isArray(message.content))
+        for (const block of message.content)
+          if (block.type === 'toolCall' && block.id && !calls.has(block.id))
+            calls.set(block.id, {
+              tool: block.name,
+              key: `${block.name}\u0000${JSON.stringify(block.arguments ?? {})}`,
+            });
+      if (message.role === 'toolResult' && message.toolCallId && !results.has(message.toolCallId))
+        results.set(message.toolCallId, message);
+    }
+  }
+  const seen = new Set();
+  const repeatedByTool = {};
+  const failures = {};
+  for (const [id, call] of calls) {
+    if (seen.has(call.key)) add(repeatedByTool, call.tool, 1);
+    seen.add(call.key);
+    const result = results.get(id);
+    if (result?.isError) add(failures, `${call.tool} ${ERROR_CODE.exec(resultText(result))?.[1] ?? 'UNCODED'}`, 1);
+  }
+  return { calls: calls.size, repeatedByTool, failures };
+}
+
 const median = (values) => {
   if (!values.length) return null;
   const sorted = [...values].sort((left, right) => left - right);
@@ -358,11 +404,13 @@ export function profileRequests(snapshots) {
     byScope.set(key, [...(byScope.get(key) ?? []), snapshot]);
   }
   const requests = [];
+  const activity = [];
   for (const [scope, list] of byScope) {
     list.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.callIndex - right.callIndex);
     // Each kind is its own request chain: an interleaved review or compaction is not the root's previous request.
     const previousByKind = new Map();
     let compactionPending = false;
+    const startedByKind = new Map();
     for (const snapshot of list) {
       const items = canonicalItems(snapshot);
       const usage = snapshot.usage ?? {};
@@ -374,6 +422,8 @@ export function profileRequests(snapshots) {
       if (kind === 'compaction') compactionPending = true;
       const started = Date.parse(snapshot.createdAt);
       const finished = Date.parse(snapshot.completedAt ?? '');
+      const previousStart = startedByKind.get(kind);
+      startedByKind.set(kind, started);
       requests.push({
         scope,
         kind,
@@ -382,6 +432,7 @@ export function profileRequests(snapshots) {
         createdAt: snapshot.createdAt,
         completedAt: snapshot.completedAt ?? null,
         durationMs: Number.isFinite(started) && Number.isFinite(finished) ? finished - started : null,
+        gapMs: Number.isFinite(started) && Number.isFinite(previousStart) ? started - previousStart : null,
         afterCompaction,
         model: snapshot.route?.modelId ?? null,
         cacheEnabled: Boolean(snapshot.cache?.enabled),
@@ -396,8 +447,10 @@ export function profileRequests(snapshots) {
       });
       previousByKind.set(kind, { items });
     }
+    const mainChain = list.filter((snapshot) => ['root', 'subagent'].includes(scopeKind(snapshot)));
+    if (mainChain.length) activity.push({ kind: scopeKind(mainChain[0]), ...scopeToolActivity(mainChain) });
   }
-  return { requests, summary: summarize(requests) };
+  return { requests, summary: summarize(requests, activity) };
 }
 
 function summarizeGroup(rows) {
@@ -414,13 +467,15 @@ function summarizeGroup(rows) {
   const differences = {};
   for (const row of compared) add(differences, diffClass(row.difference), 1);
   const toolChanges = compared.filter((row) => row.difference.region === 'tools').length;
-  const stableButUncached = compared.filter(
+  const stableButUncachedRows = compared.filter(
     (row) =>
       row.difference.coveredOfPrevious >= 0.9 &&
       row.inputTokens &&
       row.cacheReadTokens !== null &&
       ratio(row.cacheReadTokens, row.inputTokens) < 0.5,
-  ).length;
+  );
+  const stableButUncached = stableButUncachedRows.length;
+  const expired = stableButUncachedRows.filter((row) => row.gapMs !== null && row.gapMs >= DEFAULT_CACHE_TTL_MS);
   const share = {
     instructions: 0,
     tools: 0,
@@ -470,6 +525,7 @@ function summarizeGroup(rows) {
     busyMs: durations.length ? durations.reduce((sum, value) => sum + value, 0) : null,
     medianCoveredOfPrevious: median(compared.map((row) => row.difference.coveredOfPrevious)),
     stablePrefixButUncached: stableButUncached,
+    stablePrefixButUncachedAfterFiveMinutes: expired.length,
     byteShare: Object.fromEntries(Object.entries(share).map(([key, value]) => [key, ratio(value, shareTotal)])),
     topToolResultBytes: Object.entries(toolResultBytesByTool)
       .sort((left, right) => right[1] - left[1])
@@ -483,11 +539,38 @@ function summarizeGroup(rows) {
   };
 }
 
-function summarize(requests) {
+const top = (counts, limit) =>
+  Object.entries(counts)
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .slice(0, limit)
+    .map(([name, count]) => ({ name, count }));
+
+/** Tool calls, repeats and failures summed over the scopes of one kind (or all of them). */
+function summarizeActivity(scopes) {
+  const repeatedByTool = {};
+  const failures = {};
+  for (const scope of scopes) {
+    for (const [tool, count] of Object.entries(scope.repeatedByTool)) add(repeatedByTool, tool, count);
+    for (const [entry, count] of Object.entries(scope.failures)) add(failures, entry, count);
+  }
+  const sum = (counts) => Object.values(counts).reduce((total, count) => total + count, 0);
+  return {
+    calls: scopes.reduce((total, scope) => total + scope.calls, 0),
+    repeatedCalls: sum(repeatedByTool),
+    topRepeated: top(repeatedByTool, 8),
+    failedCalls: sum(failures),
+    topFailures: top(failures, 8),
+  };
+}
+
+function summarize(requests, activity = []) {
   const kinds = {};
   for (const kind of new Set(requests.map((row) => row.kind)))
-    kinds[kind] = summarizeGroup(requests.filter((row) => row.kind === kind));
-  return { all: summarizeGroup(requests), byKind: kinds };
+    kinds[kind] = {
+      ...summarizeGroup(requests.filter((row) => row.kind === kind)),
+      toolActivity: summarizeActivity(activity.filter((scope) => scope.kind === kind)),
+    };
+  return { all: { ...summarizeGroup(requests), toolActivity: summarizeActivity(activity) }, byKind: kinds };
 }
 
 const percent = (value) => (value === null || value === undefined ? 'n/a' : `${(value * 100).toFixed(1)}%`);
@@ -521,6 +604,15 @@ export function renderMarkdown(summary) {
   );
   lines.push(
     `单次请求最多图片：${all.maxImagesInRequest}；首末请求跨度：${all.wallClockMs === null ? 'n/a' : `${Math.round(all.wallClockMs / 1000)}s`}`,
+  );
+  lines.push(
+    `前缀稳定但未命中：${all.stablePrefixButUncached} 次，其中距上一次请求 5 分钟以上（缓存过期）${all.stablePrefixButUncachedAfterFiveMinutes} 次`,
+  );
+  const activity = all.toolActivity;
+  const listed = (entries) => entries.map((entry) => `${entry.name} ${entry.count}`).join('，') || '无';
+  lines.push(
+    `工具调用：${activity.calls} 次；参数完全相同的重复调用 ${activity.repeatedCalls} 次（${listed(activity.topRepeated)}）；` +
+      `失败 ${activity.failedCalls} 次（${listed(activity.topFailures)}）`,
   );
   const compaction = summary.byKind.compaction;
   lines.push(

@@ -305,3 +305,43 @@ test('attributes uncached input to the request after a tool-list change and afte
   assert.match(markdown, /压缩后的请求：1 次，未命中缓存的输入 500 token；压缩：1 次，耗时 1s/);
   assert.ok(!markdown.includes(SECRET_TEXT));
 });
+
+test('splits uncached stable prefixes by the gap before them and counts repeated and failed tool calls', () => {
+  const segments = [core];
+  const failed = { ...result('c', `RDC_REPLAY_STALLED: replay ${SECRET_TEXT} did not answer`), isError: true };
+  const at = (callIndex, createdAt, options) => ({
+    ...snapshot(callIndex, { segments, ...options }),
+    createdAt,
+    completedAt: createdAt,
+  });
+  const requests = [
+    at(0, '2026-11-18T00:00:00.000Z', { messages: [user], usage: { inputTokens: 1000, cacheReadTokens: 0 } }),
+    // Ten minutes later: the same prefix, and nothing of it was read from the cache.
+    at(1, '2026-11-18T00:10:00.000Z', {
+      messages: [user, call('a'), result('a', 'z')],
+      usage: { inputTokens: 1100, cacheReadTokens: 0 },
+    }),
+    // Seconds later: the same prefix missed again, for some other reason.
+    at(2, '2026-11-18T00:10:05.000Z', {
+      messages: [user, call('a'), result('a', 'z'), call('b'), result('b', 'z'), call('c'), failed],
+      usage: { inputTokens: 1300, cacheReadTokens: 0 },
+    }),
+  ];
+  const { summary } = profileRequests(requests);
+  assert.equal(summary.all.stablePrefixButUncached, 2);
+  assert.equal(summary.all.stablePrefixButUncachedAfterFiveMinutes, 1);
+  assert.deepEqual(summary.byKind.root.toolActivity, {
+    calls: 3,
+    repeatedCalls: 2,
+    topRepeated: [{ name: 'shell', count: 2 }],
+    failedCalls: 1,
+    topFailures: [{ name: 'shell RDC_REPLAY_STALLED', count: 1 }],
+  });
+  const markdown = renderMarkdown(summary);
+  assert.match(markdown, /前缀稳定但未命中：2 次，其中距上一次请求 5 分钟以上（缓存过期）1 次/);
+  assert.match(
+    markdown,
+    /工具调用：3 次；参数完全相同的重复调用 2 次（shell 2）；失败 1 次（shell RDC_REPLAY_STALLED 1）/,
+  );
+  assert.ok(!markdown.includes(SECRET_TEXT));
+});
