@@ -451,7 +451,7 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | H7 委派按对象 | 待用户确认（按 `subjectIds` 委派，审查材料按同一张表自动附上；缺材料时入口拒绝并点名，不产生子执行） | 待执行（交接单 E） |
 | H8 交付物键带类型 | 待用户确认（`completionRequirements` 为带 `kind` 的键，evidence 键在 Task 结算时解引用校验；计划合同的 `requiredOutputs` 用同一套键与类型，见 D3；旧 Task 文件与带 Task 附录的旧计划按 `STORAGE_SCHEMA` 拒绝） | 待执行（交接单 E） |
 | H9 两倍估算的软检查点 | 待用户确认（`estimatedToolCalls` 由 General 建 Task 时填写；直接执行达到估算的 2、4、8 倍时，请求尾部各给一次二选一，不阻断） | 待执行（交接单 E，只观察） |
-| H10 请求尾部的现状 | 待用户确认（获批执行的首个请求与现状变化时附 `<runtime_execution_status>`，本回合内原位保留、不写入会话日志；缓存前缀测试与 `check:request-cache-profile` 通过） | 待执行（交接单 E） |
+| H10 请求尾部的现状 | 待用户确认（获批执行的首个请求与现状变化时附 `<runtime_execution_status>`，作为宿主消息随回合写入会话日志，之后的请求纯追加；缓存前缀测试与 `check:request-cache-profile` 通过） | 待执行（交接单 E） |
 | H11 Task 边界折叠上下文 | 阻塞（前置的真实规模压缩验证未通过，不开工） | 待执行（交接单 F） |
 | H12 handoff 只写事实 | 阻塞（同 H11） | 待执行（交接单 F） |
 | R1 恢复失败后隔离 lease 的实机证据 | 无改动 | 待执行（交接单 G） |
