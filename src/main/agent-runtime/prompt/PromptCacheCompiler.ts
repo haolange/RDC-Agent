@@ -9,8 +9,11 @@ export interface PromptCacheCompileInput {
   tools: unknown[];
   /** Execution scope (session or delegated child) whose requests share one cache affinity. */
   affinityScopeId?: string;
-  /** The scope's turn sends `subagent`, so it may wait on delegated work between requests. */
-  delegates?: boolean;
+}
+
+/** A scope whose tools include `subagent` may wait on delegated work between two of its requests. */
+function delegates(tools: readonly unknown[]): boolean {
+  return tools.some((tool) => (tool as { name?: unknown }).name === 'subagent');
 }
 
 /** A stable, opaque UUID-shaped key: the same scope always routes to the same cache. */
@@ -105,7 +108,7 @@ export class PromptCacheCompiler {
       keyCarrier: plan.keyCarrier,
       breakpointCarrier: plan.breakpointCarrier,
       // A parent waiting on a child often goes past the default TTL; the route's longer one keeps its prefix cached.
-      ttl: input.delegates && plan.delegatingTtl ? plan.delegatingTtl : plan.ttl,
+      ttl: plan.delegatingTtl && delegates(input.tools) ? plan.delegatingTtl : plan.ttl,
       prefixFingerprint,
       ...(requestKey ? { requestKey } : {}),
       breakpoint,

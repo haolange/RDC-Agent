@@ -335,7 +335,6 @@ export class TurnPreparationService {
         requestPlan: input.requestPlan,
         tools: activeToolDefinitions,
         affinityScopeId: executionScopeId,
-        delegates: activeToolDefinitions.some((tool) => tool.name === 'subagent'),
       });
       // Preparation measures the complete input. The execution-owned coordinator
       // validates and compacts at the first provider boundary with a transcript sink.

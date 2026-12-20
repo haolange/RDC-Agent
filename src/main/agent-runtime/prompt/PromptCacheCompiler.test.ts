@@ -140,7 +140,7 @@ describe('PromptCacheCompiler', () => {
     expect(cache.requestKey).toBeUndefined();
   });
 
-  it("gives a scope that delegates the route's longer TTL, and every other scope the default", () => {
+  it("gives a scope that can delegate the route's longer TTL, and every other scope the default", () => {
     const anthropic = requestPlan({
       enabled: true,
       mode: 'automatic-breakpoint',
@@ -150,13 +150,14 @@ describe('PromptCacheCompiler', () => {
       ttl: 'five-minutes',
       delegatingTtl: 'one-hour',
     });
-    const compile = (plan: RequestPlan, delegates?: boolean) =>
-      new PromptCacheCompiler().compile({ promptPlan: promptPlan(), requestPlan: plan, tools: [], delegates }).ttl;
-    expect(compile(anthropic, true)).toBe('one-hour');
-    expect(compile(anthropic, false)).toBe('five-minutes');
-    expect(compile(anthropic)).toBe('five-minutes');
+    const subagent = [{ name: 'subagent', description: 'Delegate.', parameters: {} }];
+    const compile = (plan: RequestPlan, tools: unknown[]) =>
+      new PromptCacheCompiler().compile({ promptPlan: promptPlan(), requestPlan: plan, tools }).ttl;
+    expect(compile(anthropic, subagent)).toBe('one-hour');
+    expect(compile(anthropic, [{ name: 'read_file', description: 'Read.', parameters: {} }])).toBe('five-minutes');
+    expect(compile(anthropic, [])).toBe('five-minutes');
     const { delegatingTtl: _none, ...withoutLonger } = anthropic.cachePlan;
-    expect(compile({ ...anthropic, cachePlan: withoutLonger }, true)).toBe('five-minutes');
+    expect(compile({ ...anthropic, cachePlan: withoutLonger }, subagent)).toBe('five-minutes');
   });
 
   it('fails closed for unknown cache semantics', () => {
