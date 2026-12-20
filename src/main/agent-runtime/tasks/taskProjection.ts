@@ -60,12 +60,9 @@ export function orderTasks(records: readonly TaskRecord[]): TaskRecord[] {
   return records.slice().sort((left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id));
 }
 
-/**
- * Every Task's session number. A stored number is the Task's own; a record written before numbers existed takes its
- * creation position, which is what numbering it at creation would have given.
- */
+/** Every Task's session number. */
 export function taskNumbers(records: readonly TaskRecord[]): Map<string, number> {
-  return new Map(orderTasks(records).map((task, index) => [task.id, task.number ?? index + 1] as const));
+  return new Map(records.map((task) => [task.id, task.number] as const));
 }
 
 /** The number the next created Task takes: one past the highest in use, so a number is never handed out twice. */
@@ -98,7 +95,7 @@ export function projectTaskItems(
     const current = task.currentExecutionId ? byExecution.get(task.currentExecutionId) : undefined;
     return {
       order,
-      number: numbers.get(task.id) ?? order + 1,
+      number: task.number,
       taskId: task.id,
       title: task.subject,
       status: task.status,

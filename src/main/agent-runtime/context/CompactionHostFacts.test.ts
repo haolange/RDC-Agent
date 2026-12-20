@@ -4,6 +4,7 @@ import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskRecord } from '../tasks/TaskContracts';
 
 const makeTask = (overrides: Partial<TaskRecord> & { id: string }): TaskRecord => ({
+  number: 1,
   subject: `Task ${overrides.id}`,
   description: 'desc',
   status: 'in_progress',

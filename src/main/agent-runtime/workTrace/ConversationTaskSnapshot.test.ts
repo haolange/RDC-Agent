@@ -8,6 +8,7 @@ const item = (status: ConversationTaskSnapshotItem['status'], statusReason?: str
   status,
   ...(statusReason ? { statusReason } : {}),
   order: 0,
+  number: 1,
 });
 const traceWith = (items: ConversationTaskSnapshotItem[] | null): ConversationWorkTrace => ({
   status: 'running',
@@ -57,6 +58,7 @@ const task = (
   status,
   ...(waitingOn ? { waitingOn: [{ taskId: waitingOn, title: waitingOn, reason: 'unfinished' as const }] } : {}),
   order: Number(taskId.slice(-1)),
+  number: Number(taskId.slice(-1)) + 1,
 });
 const write = (id: string, type: 'task.created' | 'task.updated') => ({ id, type, timestamp: Number(id.slice(1)) });
 const taskCall = (toolName: string, displayOrder: number) => ({

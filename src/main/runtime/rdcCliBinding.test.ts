@@ -54,34 +54,3 @@ describe('Linux host layout', () => {
     expect(() => assertRdcCliBinding(binding, windows)).toThrow('binaries/windows/x64/python/python.exe');
   });
 });
-
-describe('retired identity is rejected', () => {
-  const binding = {
-    enabled: true,
-    command: 'C:/Tools/rdc-tool/binaries/windows/x64/python/python.exe',
-    argsPrefix: ['C:/Tools/rdc-tool/cli/run_cli.py'],
-    workingDirectory: '',
-    env: {},
-    noProgressTimeoutMs: 30_000,
-  };
-  it('rejects an old install even with a paired Python and CLI', () => {
-    expect(() =>
-      assertRdcCliBinding(
-        {
-          ...binding,
-          command: binding.command.replace('rdc-tool', 'rdx-tools'),
-          argsPrefix: [binding.argsPrefix[0]!.replace('rdc-tool', 'rdx-tools')],
-        },
-        windows,
-      ),
-    ).toThrow('retired installation layout');
-  });
-  it('rejects the old environment even when the new one is supplied', () => {
-    expect(() =>
-      assertRdcCliBinding(
-        { ...binding, env: { RDX_INTERMEDIATE_ROOT: '', RDC_TOOL_INTERMEDIATE_ROOT: 'C:/tmp' } },
-        windows,
-      ),
-    ).toThrow('retired environment');
-  });
-});

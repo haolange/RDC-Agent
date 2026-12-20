@@ -32,12 +32,13 @@ const snapshot = (id: string, change?: 'created' | 'updated'): Extract<WorkProce
       title: 'Long pending task with enough text to wrap on a narrow card',
       status: 'pending',
       order: 0,
+      number: 1,
       waitingOn: [{ taskId: 'upstream', title: 'Upstream', reason: 'unfinished' }],
     },
-    { taskId: 'current', title: 'Current', status: 'in_progress', order: 1 },
-    { taskId: 'done', title: 'Done', status: 'completed', order: 2 },
-    { taskId: 'blocked', title: 'Blocked', status: 'blocked', statusReason: 'Waiting for input', order: 3 },
-    { taskId: 'cancelled', title: 'Cancelled', status: 'cancelled', order: 4 },
+    { taskId: 'current', title: 'Current', status: 'in_progress', order: 1, number: 2 },
+    { taskId: 'done', title: 'Done', status: 'completed', order: 2, number: 3 },
+    { taskId: 'blocked', title: 'Blocked', status: 'blocked', statusReason: 'Waiting for input', order: 3, number: 4 },
+    { taskId: 'cancelled', title: 'Cancelled', status: 'cancelled', order: 4, number: 5 },
   ],
 });
 

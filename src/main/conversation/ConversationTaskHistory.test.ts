@@ -42,6 +42,7 @@ it('keeps one immutable Task card per event and deduplicates replay by event ID'
           title: `Task ${order}`,
           status,
           order,
+          number: order + 1,
         })),
       },
     });

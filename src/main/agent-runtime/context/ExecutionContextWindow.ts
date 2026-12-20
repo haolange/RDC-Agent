@@ -170,9 +170,9 @@ async function restoreInstalledWindow(input: {
     if (record.count > input.messages.length) continue;
     const prefix = input.messages.slice(0, record.count);
     if (portableContextHash(prefix) !== record.portableHash) {
-      // A source written before provider refs were removed from the portable
-      // hash can still be checked against its archived journal and retained
-      // tail. Never accept a hash mismatch without this complete comparison.
+      // An ended turn's journal holds image references where the installed window's retained tail held pixels, so
+      // their portable hashes differ. Compare the archived journal and the retained tail by projection instead;
+      // never accept a hash mismatch without this complete comparison.
       const archived = readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
       const tailLength = record.count - archived.length;
       if (

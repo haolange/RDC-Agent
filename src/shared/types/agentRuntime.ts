@@ -131,7 +131,7 @@ interface AgentTaskEventPayload {
   status?: ConversationTaskStatus;
   statusReason?: string;
   /** The session's projected Task list after this change. */
-  snapshot?: ConversationTaskSnapshotItem[];
+  snapshot: ConversationTaskSnapshotItem[];
 }
 
 export interface AgentApprovalEventPayload {

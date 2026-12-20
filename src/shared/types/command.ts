@@ -36,10 +36,7 @@ export interface CommandResult {
   invalidateStores?: Array<'session' | 'project' | 'settings' | 'conversation'>;
 }
 
-/**
- * Structured UI actions emitted by slash commands.
- * Commands no longer use the removed string side-effect channel.
- */
+/** Structured UI actions emitted by slash commands. */
 export type CommandUiAction =
   | { type: 'none' }
   | { type: 'open-settings'; payload?: { section?: string } }

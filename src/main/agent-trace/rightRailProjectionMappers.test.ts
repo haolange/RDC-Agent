@@ -12,6 +12,7 @@ import type { TaskRecord } from '../agent-runtime/tasks/TaskRegistry';
 
 const task = (id: string, status: TaskRecord['status'], createdAt: number, statusReason?: string): TaskRecord => ({
   id,
+  number: createdAt,
   subject: id,
   description: '',
   status,

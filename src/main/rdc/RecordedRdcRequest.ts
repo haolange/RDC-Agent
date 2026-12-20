@@ -306,7 +306,7 @@ function materializeOperationIndex(
     operation,
     anchor,
     warning:
-      'All matching structured shell.rdc requests in this committed session journal snapshot, not a complete native execution inventory. Legacy/unstructured shell, other tools and UI lifecycle calls are excluded. Recorded returns and artifact references require independent outcome verification. Uncommitted/interrupted calls, unmeasured fields and native defaults cannot be reconstructed.',
+      'All matching structured shell.rdc requests in this committed session journal snapshot, not a complete native execution inventory. Unstructured shell, other tools and UI lifecycle calls are excluded. Recorded returns and artifact references require independent outcome verification. Uncommitted/interrupted calls, unmeasured fields and native defaults cannot be reconstructed.',
     coverage: {
       requestShape: 'shell.rdc.operation',
       journalEntryCount: entries.length,
