@@ -90,11 +90,11 @@ Browser QA / Browser-dev 在未显式指定 `RDC_AGENT_USER_DATA` 且未设置 `
     - 证据：报告结论回指的每条 observed 源 Claim 都引用了会话里实际记录的 Evidence（与 `S-EVIDENCE-01` 一致），每条 Evidence 的 artifactRef 都能解析到会话制品且 hash 一致。
   - `--faux` 用脚本化 provider 驱动一次真实的调查回合：agent loop、产品的 `rdc_probe`（原生结果来自套件 `faux.replay` 的录制回放，代替 RDC-Tool CLI）、工具结果制品化与证据固定、调查工具写 Evidence / Claim / Report，最后经终态追加写出会话，再用同一套判分。脚本化模型只从收到的工具结果推出答案。它是受控 fixture，不代替真实模型或真实回放的证据。
   - CI `build` 运行 `--self-test`（判分自检）与 `--faux`；真实模型的评测手动运行，需要模型与可回放的 capture。
-- 裁决回放：`node scripts/replay-verdicts.mjs <会话目录> [--user-data <目录>] [--all-turns] [--json <文件>]` 不调模型，把会话里被拒或失败的工具调用交给当前代码重新判一遍，报告哪些结论变了。
-  - 输入是会话目录的 `session-context.jsonl`：它保存了完整参数、结果文本与 `details`。每个回合按自己的 `agentId`，用当前的内置 manifest、会话项目里的 `.rdc-agent` 覆盖与 Policy，以及 `--user-data` 指向的用户设置（不给就只用内置与项目两层）重新编译运行计划。默认只看最后一个回合。
-  - 能重判的：工具是否存在、是否在冻结工具集内、Policy 拒绝、参数 schema、权限策略的静态判定（项目目录不在本机时记为环境缺失）、RDC 操作名与参数、Mission 收尾就绪（读会话目录里的调查记录）。
-  - 不能重判、只单列计数的：RDC 租约与签名回执、回合内存里的准入拒绝记忆、需要活回合的收尾检查、收尾复核（要调模型）、委派准入。
-  - 每个调用输出一行：调用 id、工具名、记录的错误码、重判结论、是否变化，末尾汇总。不输出参数和结果文本，真实会话可在本机直接跑。
+- 裁决回放：`node scripts/replay-verdicts.mjs <会话目录> [--user-data <目录>] [--project-root <目录>] [--rdc-catalog <tool_catalog.json>] [--all-turns] [--json <文件>]` 不调模型，把会话里出错的工具调用交给当前代码重新判一遍，报告哪些结论变了。
+  - 输入是会话目录的 `session-context.jsonl`，它保存了完整参数、结果文本与 `details`。每个回合按自己的 `agentId` 重新编译工具集、Skill 交集、Policy 和权限设置：来源是当前的内置 manifest、`--user-data` 指向的应用数据（缺省为一个空目录，即只有内置设置），以及 `--project-root`（缺省按会话的 `projectId` 在该应用数据里查）。默认只看最后一个回合。
+  - 能重判的：工具是否存在、是否在冻结工具集内、Skill 收窄、Policy 拒绝、参数 schema、权限策略的静态判定，以及给出 `--rdc-catalog`（RDC-Tool 的 `spec/tool_catalog.json`）时的 RDC 操作名与参数。
+  - 不能重判、只单列计数的：RDC 租约与签名回执、调用预算与回合内存里的准入拒绝记忆、收尾与 Mission 完成检查（依赖获批计划、Task 存储与审查读取）、收尾复核（要调模型）、委派准入。工具执行本身的失败不是裁决，也单列。
+  - 每个调用输出一行：调用 id、工具名、记录的错误码、重判结论、是否变化，末尾汇总。不输出参数和结果文本，真实会话可以在本机直接跑。
   - 不给会话目录时跑内置夹具会话；同一个测试文件 `src/main/testing/verdictReplay.test.ts` 随 `pnpm test` 运行。
 - 可读性：`RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动一个 disposable 实例（切换外观需要写设置），把日志路径交给 `node scripts/qa-readability.mjs <日志> [截图目录]`。
   - 它用这次的一次性 URL 进入，在 Settings › Appearance 切换深色/浅色并断言主题确实生效（未开放写设置时直接失败，不把深色结果记成浅色），对首页、设置与 720px 窄屏逐一检查可见文字小于 12px、文字对比度低于 WCAG AA（正文 4.5:1、大字 3:1）与水平溢出，有问题即非零退出。
