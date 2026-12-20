@@ -28,14 +28,6 @@ import {
 } from './investigationDelegatedWrite';
 import { prepareWrite, type RequestedWrite } from './investigationWritePreparation';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
-
-export const INVESTIGATION_TOOL_IDS = [
-  'investigation_schema',
-  'investigation_read',
-  'investigation_write',
-  'investigation_list',
-] as const;
-
 export interface InvestigationToolDependencies {
   service: InvestigationArtifactService;
   /** The mission this turn works under (approved plan or planning Mission, inherited by delegated children). */

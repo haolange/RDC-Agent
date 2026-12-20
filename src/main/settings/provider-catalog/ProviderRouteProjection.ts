@@ -41,7 +41,3 @@ export function projectModelProtocolOverlays(
       }
     : undefined;
 }
-
-export function isModelRouteLocked(route: CatalogModelRoute): boolean {
-  return route.source === 'model';
-}

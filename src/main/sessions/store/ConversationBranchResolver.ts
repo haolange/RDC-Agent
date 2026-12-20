@@ -4,10 +4,8 @@
  */
 export {
   createDefaultBranchState,
-  findForkForMessage,
   findForkForVisibleUserMessage,
   getConcreteForkBranches,
-  getForkNavigator,
   normalizeBranchId,
   repairConversationBranchState,
   resolveVisibleConversationMessages,

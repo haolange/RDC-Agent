@@ -50,19 +50,6 @@ export function isWithinRoot(target: string, root: string): boolean {
   const rel = path.relative(resolvedRoot, path.resolve(target));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
-
-/** True when any existing ancestor is a symlink, junction, or reparse point. */
-export function pathHasSymlinkOrJunction(target: string): boolean {
-  let current = path.resolve(target);
-  while (fs.existsSync(current)) {
-    if (fs.lstatSync(current).isSymbolicLink()) return true;
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return false;
-}
-
 function sameExistingIdentity(left: string, right: string): boolean {
   try {
     return samePath(realpathExistingAncestor(left), realpathExistingAncestor(right));

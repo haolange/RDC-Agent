@@ -3,7 +3,6 @@ import {
   ProviderCacheContractSchema,
   ProviderReasoningContractSchema,
 } from '@shared/provider-catalog/modelManifestSchema';
-import type { RequestPlan } from '@shared/types/providerCapability';
 import type { PromptSegment, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
 
 /**
@@ -38,12 +37,6 @@ export const PromptSegmentsSchema: ZodType<PromptSegment[]> = z.array(
     tokenEstimate: z.number(),
   }),
 );
-
-/** The frozen RequestPlan was validated when the request was planned; a stored one is checked to be an object. */
-export const RequestPlanPartSchema: ZodType<RequestPlan> = z.custom<RequestPlan>(
-  (value) => typeof value === 'object' && value !== null && !Array.isArray(value),
-);
-
 export const MailboxDeliveriesSchema: ZodType<MailboxDeliveries> = z.array(
   z.object({
     executionId: z.string(),

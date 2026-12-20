@@ -794,8 +794,3 @@ async function initializeServices(): Promise<void> {
     });
   }
 }
-
-// Export the main window reference for IPC usage.
-export function getMainWindow(): BrowserWindow | null {
-  return mainWindow;
-}

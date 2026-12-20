@@ -14,7 +14,6 @@ export const GROK_OAUTH_REQUESTED_SCOPES = [
   'api:access',
 ] as const;
 export const GROK_BUILD_API_BASE_URL = 'https://cli-chat-proxy.grok.com/v1';
-export const XAI_API_BASE_URL = 'https://api.x.ai/v1';
 export const CHATGPT_CATALOG_CLIENT_VERSION = '1.0.0';
 export const NOUS_PORTAL_BASE_URL = 'https://portal.nousresearch.com';
 export const NOUS_INFERENCE_BASE_URL = 'https://inference-api.nousresearch.com/v1';

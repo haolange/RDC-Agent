@@ -561,11 +561,6 @@ export function ingestKnowledge(
     },
   ]);
 }
-
-export function knowledgeImportContentId(bytes: Buffer | string): string {
-  return createHash('sha256').update(bytes).digest('hex').slice(0, 8);
-}
-
 export function hashKnowledgeImportBytes(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }

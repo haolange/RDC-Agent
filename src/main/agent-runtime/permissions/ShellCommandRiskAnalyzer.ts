@@ -80,9 +80,6 @@ export function matchesDeniedCommandPrefix(command: string, prefix: string): boo
   }
   return false;
 }
-
-export const matchesCommandPrefix = matchesDeniedCommandPrefix;
-
 export class ShellCommandRiskAnalyzer {
   /** Analyze shell command risk. Classifier only — not an enforcement boundary. */
   analyze(command: string): ShellAnalysisResult {

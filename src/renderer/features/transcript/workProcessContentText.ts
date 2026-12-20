@@ -96,14 +96,6 @@ export const parsePreview = (value?: string): unknown => {
 
   return text;
 };
-
-export const prettyPrint = (value?: string): string => {
-  const parsed = parsePreview(value);
-  if (parsed === undefined) return '';
-  if (typeof parsed === 'string') return parsed;
-  return JSON.stringify(parsed, null, 2);
-};
-
 export const stringifyPreview = (value: unknown): string => {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string') return value;

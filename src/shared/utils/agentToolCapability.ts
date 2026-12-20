@@ -1,6 +1,6 @@
 import { PROVIDER_ADAPTER_IMPLEMENTATIONS, PROVIDER_ADAPTER_IDS } from '../provider-catalog/implementationRegistry';
 import { isEffectiveModelPickerSelectable } from './effectiveModelPicker';
-import type { CapabilityState, EffectiveAvailability } from '../types/providerCapability';
+import type { CapabilityState } from '../types/providerCapability';
 import type { LlmProviderProtocol } from '../types/settings';
 import type { EffectiveModelPickerCandidate } from './effectiveModelPicker';
 
@@ -55,19 +55,6 @@ export function classifyAgentToolEligibility(model: AgentToolEligibilityCandidat
 export function isAgentToolExecutableModel(model: AgentToolEligibilityCandidate): boolean {
   return isEffectiveModelPickerSelectable(model) && classifyAgentToolEligibility(model) === 'executable';
 }
-
-export function isCatalogVisibleAgentModel(model: EffectiveModelPickerCandidate): boolean {
-  return isEffectiveModelPickerSelectable(model);
-}
-
-export function agentToolEligibilityAvailability(
-  eligibility: AgentToolEligibility,
-): EffectiveAvailability | 'internal' {
-  if (eligibility === 'unavailable') return 'unavailable';
-  if (eligibility === 'internal') return 'internal';
-  return eligibility === 'executable' ? 'available' : 'unknown';
-}
-
 export function describeAgentToolIneligibility(
   eligibility: Exclude<AgentToolEligibility, 'executable'>,
   providerId: string,

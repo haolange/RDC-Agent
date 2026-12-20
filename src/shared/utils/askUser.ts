@@ -3,9 +3,6 @@ import type {
   ConversationAskUserOption,
   ConversationAskUserQuestion,
 } from '../types/conversation';
-
-export const DEFAULT_ASK_USER_PROMPT = 'The agent needs user input before continuing.';
-
 const asRecord = (value: unknown): Record<string, unknown> | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return value as Record<string, unknown>;

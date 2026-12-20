@@ -8,7 +8,6 @@ import {
   type KnowledgeCardRecord,
   type KnowledgeCaseChapters,
   type KnowledgeImageRef,
-  type KnowledgeLifecycle,
   type KnowledgeRelation,
   type KnowledgeScope,
 } from '@shared/types/knowledge';
@@ -250,20 +249,7 @@ export function serializeKnowledgeCard(record: KnowledgeCardRecord): string {
   if (record.images?.length) yamlLines.push(`images: ${JSON.stringify(record.images)}`);
   if (record.missingAssets?.length) yamlLines.push(`missingAssets: ${JSON.stringify(record.missingAssets)}`);
   return `---\n${yamlLines.join('\n')}\n---\n\n${record.body.trim()}\n`;
-}
-
-export function normalizeLifecycle(value: unknown, fallback: KnowledgeLifecycle = 'draft'): KnowledgeLifecycle {
-  const parsed = z.enum(KNOWLEDGE_LIFECYCLES).safeParse(value);
-  return parsed.success ? parsed.data : fallback;
-}
-
-export function isStructuredCard(record: ParsedKnowledgeSource['record']): record is KnowledgeCardRecord {
-  return Boolean(
-    record.type && record.lifecycle && record.cardId && record.spaceId && record.relativePath && record.title,
-  );
-}
-
-/** `sourceStatus=fixed` is historical provenance, never verification. */
+} /** `sourceStatus=fixed` is historical provenance, never verification. */
 export function sourceStatusImpliesVerified(sourceStatus: string | undefined): boolean {
   return sourceStatus != null && sourceStatus !== 'fixed' && sourceStatus === 'verified';
 }
