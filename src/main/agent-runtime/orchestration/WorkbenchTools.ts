@@ -23,7 +23,7 @@ export function createAskUserTool(
     name: 'ask_user',
     label: 'Ask User',
     description:
-      'Help form the user goal, scope, expected result and acceptance criteria, or request information that materially changes the plan. Read available materials first; ask a few progressive questions without requiring a diagnosis. Unknown and optional skip are supported. Answers do not grant approval.',
+      'Help form the user goal, scope, expected result and acceptance criteria, or request information that materially changes the plan. Read available materials first; ask a few progressive, neutral questions without requiring a diagnosis. Unknown, skip and free text are supported. Confirmed answers update the plan and the affected Tasks; keep doing independent work while waiting. Answers grant no approval or permission.',
     parameters: {
       type: 'object',
       required: ['questions'],

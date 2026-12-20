@@ -102,8 +102,8 @@ export class PromptPlanBuilder {
       });
     }
 
-    const fileRouting =
-      'Use read_file / grep / glob / edit_file / write_file for file I/O. Before editing or overwriting an existing file, successfully read_file the same realpath in this session; after restart read again. shell.command file-tool bypass is denied; use dedicated structured execution for host-owned capabilities.';
+    const effectiveTools = input.routeCapability.toolCallingMode === 'native-structured' ? input.tools : [];
+    const fileRouting = buildFileToolRouting(effectiveTools);
     push({
       id: 'core:file-tool-routing',
       kind: 'core-contract',
@@ -185,7 +185,6 @@ export class PromptPlanBuilder {
       });
     }
 
-    const effectiveTools = input.routeCapability.toolCallingMode === 'native-structured' ? input.tools : [];
     const effectiveToolContent = buildEffectiveToolContent(effectiveTools);
     push({
       id: 'runtime:tools',
@@ -367,6 +366,22 @@ export function approvedExecutionOfferFact(offer: ExecutionOffer): string {
   ].join('\n');
 }
 
+const FILE_IO_TOOLS = ['read_file', 'grep', 'glob', 'edit_file', 'write_file'] as const;
+
+/** How file I/O routes through the effective file tools; empty when the turn has none of them. */
+function buildFileToolRouting(tools: readonly string[]): string {
+  const toolSet = new Set(tools);
+  const fileTools = FILE_IO_TOOLS.filter((tool) => toolSet.has(tool));
+  if (fileTools.length === 0) return '';
+  const lines = [`Use ${fileTools.join(' / ')} for file I/O.`];
+  if (toolSet.has('read_file') && (toolSet.has('edit_file') || toolSet.has('write_file')))
+    lines.push(
+      'Before editing or overwriting an existing file, successfully read_file the same realpath in this session; after restart read again.',
+    );
+  if (toolSet.has('shell')) lines.push('File I/O through shell.command is denied.');
+  return lines.join(' ');
+}
+
 function buildEffectiveToolContent(tools: readonly string[]): string {
   const lines = tools.length
     ? ['# Effective Tools', ...tools.map((tool) => `- ${tool}`)]
@@ -386,11 +401,12 @@ function buildEffectiveToolContent(tools: readonly string[]): string {
       'Tasks are writable in this turn. Create, update, inspect, list, or stop Tasks only through the effective task tools shown above.',
       'Create the full multi-step list in one task_create call. Do not create Tasks one by one.',
       'For work you perform directly, task_update(status=in_progress) starts its direct execution. Settle that execution when the work is done; dependencies govern which Tasks may run.',
-      'blocked requires a statusReason. Do not create Tasks for single-step or trivial work.',
+      'Use Tasks only for work whose dependencies or progress are worth tracking; chat, questions, single-step and trivial work need none. Keep Task status truthful; blocked requires a statusReason.',
     );
     if (toolSet.has('task_create') && toolSet.has('task_update'))
       lines.push(
         'For prerequisites among Tasks created in the same batch, use the returned IDs with task_update(addBlockedBy) before starting work or submitting a plan; descriptions alone do not establish dependencies. If a Task independently reviews another, also update its executionRequirements.independentOfTaskIds with the returned source IDs while preserving its mode, profile and required Skills; a prerequisite alone does not bind independence.',
+        "Set executionRequirements.requiredSkillIds only when an explicit contract or the Task's actual preparation needs that method preloaded, and give the reason in the Task description; a useful method is not a hard requirement. The runtime only compares these requirements with the actual preparation: it cannot add methods, reopen a turn or grant authority. When they exceed what the work needs, revise that Task's executionRequirements alone with task_update before work starts.",
       );
     if (toolSet.has('subagent'))
       lines.push(
@@ -403,6 +419,11 @@ function buildEffectiveToolContent(tools: readonly string[]): string {
       '## Tasks capability',
       'Tasks are read-only in this turn. You may inspect Tasks with task_list/task_get, but you cannot create, update, or stop them.',
       'Use a profile whose effective tools include task mutations when Tasks must change.',
+    );
+  }
+  if (mutableTasks || readableTasks) {
+    lines.push(
+      'When you mention a Task to the user, use its number (#3 in tool output is Task 3), never its internal ID.',
     );
   } else {
     lines.push('', '## Tasks capability', 'No Tasks tools are available in this turn.');

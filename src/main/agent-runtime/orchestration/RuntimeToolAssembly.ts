@@ -110,7 +110,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       name: 'plan_artifact',
       label: 'Submit Plan for Review',
       description:
-        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle any direct Task this turn started with its actual result first; approval ends the planning turn. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action, and the executing Agent creates the Tasks the plan needs.',
+        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle any direct Task this turn started with its actual result first; approval ends the planning turn. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action, and the executing Agent creates the Tasks the plan needs. The plan lives here, not in the final answer.',
       parameters: {
         type: 'object',
         required: ['title', 'summary', 'content'],

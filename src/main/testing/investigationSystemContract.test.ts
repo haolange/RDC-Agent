@@ -18,6 +18,7 @@ import {
 } from '@shared/constants/canonicalSkills';
 import { INVESTIGATION_KIND_REGISTRY, INVESTIGATION_NAMESPACE } from '../investigation/investigationKindRegistry';
 import { parseAgentMarkdownStrict } from '../settings/agent-manifests/agentManifestParse';
+import { PromptPlanBuilder } from '../agent-runtime/prompt/PromptPlanBuilder';
 import { stopStandardSection } from '../agent-runtime/orchestration/ClosingReviewMaterials';
 import { epistemicRank, isCausalOrCounterfactualClaim } from '../investigation/investigationInvariants';
 import { InvestigationError } from '../investigation/investigationErrors';
@@ -57,6 +58,55 @@ import {
 } from './investigationTestFixtures';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+/** The core-contract segments (core prompts and file I/O routing) a profile's assembled PromptPlan carries. */
+function assembledCoreContract(
+  profile: Parameters<PromptPlanBuilder['build']>[0]['profile'],
+  tools: string[],
+): { id: string; content: string }[] {
+  const plan = new PromptPlanBuilder().build({
+    profile,
+    scopedInstructions: { sources: [], totalBytes: 0, diagnostics: [] },
+    preloadedSkills: [],
+    skillCatalog: [],
+    tools,
+    workDir: repoRoot,
+    routeCapability: {
+      providerId: 'contract',
+      modelId: 'contract',
+      toolCallingMode: 'native-structured',
+      reasoningVisibility: 'none',
+      reasoningDelivery: 'none',
+      reasoningContract: {
+        semantic: 'raw',
+        source: 'deepseek-reasoning-content',
+        displayLabel: 'Raw reasoning',
+        carrier: 'reasoning-content',
+        artifactFormat: 'deepseek.reasoning-content',
+        artifactVersion: 'v1',
+        compatibilityGroup: 'contract',
+        continuation: 'exact-execution',
+      },
+      supportsStreaming: true,
+      supportsToolResults: true,
+      toolCallingEvidence: 'supported',
+      toolCallingUnverified: false,
+      visionInputMode: 'disabled',
+      structuredOutputMode: 'native',
+    },
+    permissionConstraints: {
+      readableRoots: [],
+      writableRoots: [],
+      allowedCommandPrefixes: [],
+      deniedCommandPrefixes: [],
+    },
+    currentDate: '2026-12-20',
+    timeZone: 'UTC',
+  });
+  return plan.segments
+    .filter((segment) => segment.kind === 'core-contract')
+    .map((segment) => ({ id: segment.id, content: segment.content }));
+}
 
 function readRepo(relative: string): string {
   return readFileSync(path.join(repoRoot, relative), 'utf8');
@@ -111,7 +161,14 @@ describe('investigation system contract', () => {
     const agentsDir = 'resources/agent-runtime/agents';
     const profiles = new Map<
       string,
-      { names: string[]; tools: Set<string>; writes: Set<string> | null; skills: string[]; body: string }
+      {
+        names: string[];
+        tools: Set<string>;
+        writes: Set<string> | null;
+        skills: string[];
+        body: string;
+        coreContract: { id: string; content: string }[];
+      }
     >();
     for (const file of readdirSync(path.join(repoRoot, agentsDir))) {
       const id = file.replace(/\.agent\.md$/, '');
@@ -119,12 +176,14 @@ describe('investigation system contract', () => {
       const parsed = parseAgentMarkdownStrict(text, file, id, 't', true);
       if (!parsed.ok) throw new Error(`${file}: ${parsed.reason}`);
       const definition = parsed.definition;
+      const profileTools = [...new Set((definition.tools ?? []).flatMap(expandCanonicalToolToken))];
       profiles.set(id, {
         names: [id, definition.name].map((name) => name.toLowerCase()),
-        tools: new Set((definition.tools ?? []).flatMap(expandCanonicalToolToken)),
+        tools: new Set(profileTools),
         writes: definition.investigationWrites ? new Set(definition.investigationWrites) : null,
         skills: definition.skills ?? [],
         body: text.replace(/^---[\s\S]*?\n---\n/, ''),
+        coreContract: assembledCoreContract(definition, profileTools),
       });
     }
     const tools = new Set<string>([...BUILTIN_AGENT_TOOL_IDS, ...[...profiles.values()].flatMap((p) => [...p.tools])]);
@@ -158,8 +217,16 @@ describe('investigation system contract', () => {
       check(`${id}.agent.md`, id, profile.body);
       for (const skill of profile.skills)
         check(`${skill}/SKILL.md`, id, readRepo(`resources/agent-runtime/skills/${skill}/SKILL.md`));
+      // Core prompts and the file I/O routing reach every Agent as assembled; they name a tool, quoted or bare, only
+      // when this Agent has it.
+      for (const segment of profile.coreContract)
+        for (const tool of BUILTIN_AGENT_TOOL_IDS)
+          if (!profile.tools.has(tool) && new RegExp(`(?<![A-Za-z0-9_])${tool}(?![A-Za-z0-9_])`).test(segment.content))
+            violations.push(`${segment.id} (read by ${id}) names tool ${tool}`);
     }
     expect(violations).toEqual([]);
+    expect(profiles.get('general')!.coreContract.map((segment) => segment.id)).toContain('core:file-tool-routing');
+    expect(profiles.get('verifier')!.coreContract.map((segment) => segment.id)).not.toContain('core:file-tool-routing');
   });
 
   it('stops a conclusion once no remaining check can overturn it, and leaves the conclusion to General', () => {
