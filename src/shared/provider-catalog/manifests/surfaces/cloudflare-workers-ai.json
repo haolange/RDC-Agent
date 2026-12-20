@@ -67,7 +67,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://developers.cloudflare.com/workers-ai/features/prompt-caching/"
+        }
+      }
     }
   ],
   "discovery": {

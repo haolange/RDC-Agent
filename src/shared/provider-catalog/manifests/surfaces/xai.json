@@ -131,13 +131,13 @@
         },
         "cache": {
           "mode": "implicit-prefix",
-          "keyCarrier": "provider-managed",
+          "keyCarrier": "prompt-cache-key",
           "breakpointCarrier": "provider-managed",
           "telemetry": [
             "cached-input-tokens"
           ],
           "ttl": "provider-managed",
-          "evidence": "https://docs.x.ai/developers/advanced-api-usage/prompt-caching/multi-turn"
+          "evidence": "https://docs.x.ai/developers/advanced-api-usage/prompt-caching"
         }
       }
     }

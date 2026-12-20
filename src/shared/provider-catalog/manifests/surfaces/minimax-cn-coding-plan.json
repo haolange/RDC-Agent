@@ -107,7 +107,17 @@
           "compatibilityGroup": "minimax-cn-coding-plan:AnthropicMessages",
           "continuation": "exact-execution"
         },
-        "compatibilityGroup": "minimax-cn-coding-plan:AnthropicMessages"
+        "compatibilityGroup": "minimax-cn-coding-plan:AnthropicMessages",
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://platform.minimax.io/docs/api-reference/text-prompt-caching"
+        }
       }
     },
     {
@@ -128,7 +138,17 @@
           "compatibilityGroup": "minimax-cn-coding-plan:OpenAICompatibleChatCompletions",
           "continuation": "unknown"
         },
-        "compatibilityGroup": "minimax-cn-coding-plan:OpenAICompatibleChatCompletions"
+        "compatibilityGroup": "minimax-cn-coding-plan:OpenAICompatibleChatCompletions",
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://platform.minimax.io/docs/api-reference/text-prompt-caching"
+        }
       }
     }
   ],

@@ -136,6 +136,16 @@
             }
           },
           "evidence": "https://docs.z.ai/guides/capabilities/thinking-mode"
+        },
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://docs.z.ai/guides/capabilities/cache"
         }
       }
     }

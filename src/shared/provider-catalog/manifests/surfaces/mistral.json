@@ -82,7 +82,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://api.mistral.ai/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "prompt-cache-key",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://docs.mistral.ai/inference/conversations/advanced/prompt-caching.md"
+        }
+      }
     }
   ],
   "discovery": {

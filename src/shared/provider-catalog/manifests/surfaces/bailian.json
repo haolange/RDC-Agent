@@ -64,7 +64,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://help.aliyun.com/zh/model-studio/context-cache"
+        }
+      }
     }
   ],
   "discovery": {

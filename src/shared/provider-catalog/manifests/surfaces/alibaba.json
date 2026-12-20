@@ -96,6 +96,16 @@
             "preserve_thinking": true
           },
           "evidence": "https://help.aliyun.com/en/model-studio/qwen-api-via-openai-chat-completions"
+        },
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://www.alibabacloud.com/help/en/model-studio/context-cache"
         }
       }
     }

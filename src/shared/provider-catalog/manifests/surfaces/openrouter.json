@@ -87,21 +87,57 @@
       "adapterId": "openrouter-chat",
       "baseUrl": "https://openrouter.ai/api/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "prompt-cache-key",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://openrouter.ai/docs/guides/best-practices/prompt-caching"
+        }
+      }
     },
     {
       "id": "OpenAIResponses",
       "protocol": "OpenAIResponses",
       "adapterId": "openai-responses",
       "baseUrl": "https://openrouter.ai/api/v1",
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "prompt-cache-key",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://openrouter.ai/docs/guides/best-practices/prompt-caching"
+        }
+      }
     },
     {
       "id": "AnthropicMessages",
       "protocol": "AnthropicMessages",
       "adapterId": "anthropic-messages",
       "baseUrl": "https://openrouter.ai/api/v1",
-      "protocolOwner": "anthropic"
+      "protocolOwner": "anthropic",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://openrouter.ai/docs/guides/best-practices/prompt-caching"
+        }
+      }
     }
   ],
   "discovery": {
