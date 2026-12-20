@@ -6,7 +6,7 @@ export interface PromptTokenAnchorDeps {
   estimateMessages: (messages: AgentMessage[]) => number;
   /** Estimates converted LLM `Message[]` tokens via the runtime tokenizer. */
   estimateLlmMessages: (messages: Message[]) => number;
-  /** Current local estimate of fixed prompt overhead (system prompt + permission reserve + active tool schemas). */
+  /** Current local estimate of fixed prompt overhead (system prompt + active tool schemas). */
   estimateOverhead: () => number;
 }
 

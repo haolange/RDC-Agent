@@ -1,6 +1,5 @@
 import { AppError } from '@shared/errors/appError';
 import { assertNever } from '@shared/utils/assertNever';
-import { appendRuntimePermissionContext } from '../permissions/RuntimePermissionContext';
 /**
  * AgentLoop — transition 状态机式 Agent 主循环。
  *
@@ -22,7 +21,7 @@ import { AgentLoopTerminationError, LoopProgressGuard, RUNTIME_NO_PROGRESS_INSTR
 import { executeToolCalls } from './ToolCallDispatch';
 import { RuntimeContinuationGuard, type RuntimeContinuation } from './RuntimeContinuation';
 import { recoveryStartMessage } from './RecoveryDiagnosticText';
-import { composeRequestTail, turnBudgetInstruction } from './RequestTail';
+import { composeRequestTail, runtimePermissionTail, turnBudgetInstruction } from './RequestTail';
 import { markToolSetChange, type ToolSetHistory } from './ToolSetChange';
 import type { CompressResult } from './ContextManager';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
@@ -228,6 +227,8 @@ interface AgentLoopRun {
   runtimeNoProgressInstruction: string | undefined;
   runtimeContinuationInstruction: string | undefined;
   readonly toolSet: ToolSetHistory;
+  /** The permission mode and revision the run last told the model, if any. */
+  permissionSent: RuntimePermissionState | undefined;
 }
 
 /** How one turn left the loop: on to the next turn, a normal end, or an abort seen between turns. */
@@ -254,6 +255,7 @@ async function runAgentLoop(
     runtimeNoProgressInstruction: undefined,
     runtimeContinuationInstruction: undefined,
     toolSet: { sent: undefined, lastReplyBefore: undefined },
+    permissionSent: undefined,
   };
 
   const unsubscribeExternalAbort = subscribeExternalAbort(config.signal, stream);
@@ -400,7 +402,12 @@ async function appendRequestTail(run: AgentLoopRun, remainingTurns: number): Pro
   run.runtimeNoProgressInstruction = undefined;
   run.runtimeContinuationInstruction = undefined;
   const status = await run.config.resolveRequestStatus?.();
-  const tail = composeRequestTail([...oneShot, status, turnBudgetInstruction(remainingTurns, run.maxTurns)]);
+  const tail = composeRequestTail([
+    ...oneShot,
+    permissionChange(run),
+    status,
+    turnBudgetInstruction(remainingTurns, run.maxTurns),
+  ]);
   if (tail)
     run.context.messages.push({
       role: 'user',
@@ -408,6 +415,16 @@ async function appendRequestTail(run: AgentLoopRun, remainingTurns: number): Pro
       hostOrigin: 'request-tail',
       timestamp: Date.now(),
     });
+}
+
+/** The permission tail when the mode or revision differs from what this run last said, or the run has said nothing. */
+function permissionChange(run: AgentLoopRun): string | undefined {
+  const state = run.config.resolvePermissionState?.();
+  if (!state) return undefined;
+  const sent = run.permissionSent;
+  if (sent?.mode === state.mode && sent.revision === state.revision) return undefined;
+  run.permissionSent = state;
+  return runtimePermissionTail(state);
 }
 
 /** A response without tool use ends the loop, unless a runtime-owned obligation asks for one more request. */
@@ -761,7 +778,7 @@ async function buildProviderRequest(
   // 3. 构建 LLM Context（tools 优先读 runtime.current，支持 MCP 激活后的 COW revision）
   const tools = allowToolUse ? (context.runtime?.current.activeTools ?? context.tools ?? []) : [];
   const toolSetChangedAt = markToolSetChange(toolSet, tools, context.messages, llmMessages);
-  let llmContext: Context = {
+  const llmContext: Context = {
     systemPrompt: context.systemPrompt,
     systemPromptSegments: context.systemPromptSegments,
     messages: llmMessages,
@@ -781,8 +798,6 @@ async function buildProviderRequest(
     signal: stream.signal,
   };
 
-  if (config.resolvePermissionState)
-    Object.assign(llmContext, appendRuntimePermissionContext(llmContext, config.resolvePermissionState()));
   return { llmContext, streamOptions, pendingMailbox };
 }
 

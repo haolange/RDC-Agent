@@ -309,3 +309,61 @@ it('keeps one tool list for a whole run that uses builtin tools only', async () 
   expect(requests.every((request) => request.toolSetChangedAt === undefined)).toBe(true);
   expect(JSON.stringify(toAnthropicMessages(requests[2], requestPlan).messages)).toContain('"signature":"sig-2"');
 });
+
+it('tells the model a permission switch by appending to the history, never by rewriting the system prompt', async () => {
+  const requests: Context[] = [];
+  let permission = { mode: 'default', revision: 4 };
+  const provider: ProviderStrategy = {
+    api: model.api,
+    stream: (_model, context) => {
+      requests.push(structuredClone(context));
+      return reply(requests.length, requests.length < 4);
+    },
+  };
+  const context: AgentContext = {
+    systemPrompt: 'Investigate.',
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'Find the cause.' }], timestamp: 0 }],
+    runtime: { current: { revision: 0, activeTools: [readFile], activatedDeferredTools: new Set() } },
+  };
+  const executor = {
+    async execute(call: { id: string; name: string }): Promise<ToolResultMessage> {
+      // The user switches to Full access while the second tool round runs.
+      if (call.id === 'call-2') permission = { mode: 'full-access', revision: 5 };
+      return {
+        role: 'toolResult',
+        toolCallId: call.id,
+        toolName: call.name,
+        content: [{ type: 'text', text: 'ok' }],
+        isError: false,
+        timestamp: 0,
+      };
+    },
+  };
+  const { stream } = agentLoop(
+    [],
+    context,
+    {
+      model,
+      convertToLlm: (messages) => messages as never,
+      streamOptions: { requestPlan },
+      maxTurns: 8,
+      resolvePermissionState: () => permission as never,
+    },
+    provider,
+    executor,
+  );
+  for await (const _event of stream) {
+    /* drain */
+  }
+
+  expect(requests).toHaveLength(4);
+  expect(new Set(requests.map((request) => request.systemPrompt))).toEqual(new Set(['Investigate.']));
+  const bodies = requests.map((request) => toAnthropicMessages(request, requestPlan).messages);
+  for (let index = 1; index < bodies.length; index += 1)
+    expect(bodies[index].slice(0, bodies[index - 1].length)).toEqual(bodies[index - 1]);
+  const wire = JSON.stringify(bodies.at(-1));
+  expect(wire.match(/<runtime_permission mode=\\"default\\" revision=\\"4\\">/g)).toHaveLength(1);
+  expect(wire.match(/<runtime_permission mode=\\"full-access\\" revision=\\"5\\">/g)).toHaveLength(1);
+  expect(wire).toContain('"signature":"sig-1"');
+  expect(wire).toContain('"signature":"sig-3"');
+});

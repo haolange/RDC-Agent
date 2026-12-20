@@ -14,7 +14,6 @@ import { resolveAgentMaxTurns } from '../agent/ExecutionLimits';
 import { createExecutionContextManager } from '../context/ExecutionContextWindow';
 import { PromptTokenAnchor } from '../context/PromptTokenAnchor';
 import { resolveAgentRouteCapability } from '../capabilities/RouteCapabilityResolver';
-import { RUNTIME_PERMISSION_TOKEN_RESERVE } from '../permissions/RuntimePermissionContext';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { requestEnvelopeBuilder, requestSnapshotStore } from '../prompt';
@@ -172,9 +171,6 @@ function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
       maxTokens: input.requestOptions.maxTokens,
       reasoningSelection: input.requestOptions.reasoning?.selection,
       contextDiagnostic: input.contextDiagnostic,
-      runtimePermissionContext: input.requestContext.systemPromptSegments?.find(
-        (segment) => segment.id === 'runtime:permission',
-      ),
       runtimePlanFingerprint: input.resolveRuntimeFingerprint?.(),
     },
     reasoning: input.reasoningContract,
@@ -262,9 +258,7 @@ function createSlotContextRuntime(input: {
   getTools: () => ToolDefinition[];
 }) {
   const promptOverheadTokens = (): number =>
-    input.promptPlan.totalTokenEstimate +
-    RUNTIME_PERMISSION_TOKEN_RESERVE +
-    charsToTokens(JSON.stringify(input.getTools()).length);
+    input.promptPlan.totalTokenEstimate + charsToTokens(JSON.stringify(input.getTools()).length);
   const promptAnchor = new PromptTokenAnchor({
     estimateMessages: (messages) => contextManager.estimateTokens(messages),
     estimateLlmMessages: (messages) => input.tokenizerService.countMessagesTokens(messages, input.modelId),

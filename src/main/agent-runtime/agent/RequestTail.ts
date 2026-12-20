@@ -3,6 +3,8 @@
  * was sent, so every later request extends the previous one.
  */
 
+import type { RuntimePermissionState } from '@shared/types/runtimePermission';
+
 /** The tail's parts in order, without the empty ones; undefined when nothing remains. */
 export function composeRequestTail(parts: ReadonlyArray<string | undefined>): string | undefined {
   return parts.filter((part): part is string => Boolean(part)).join('\n\n') || undefined;
@@ -21,4 +23,16 @@ export function turnBudgetInstruction(remainingTurns: number, maxTurns: number):
         '</runtime_turn_budget>',
       ].join('\n')
     : undefined;
+}
+
+/**
+ * The live permission mode, said once at a run's first request and again whenever the user switches it. It rides in
+ * the tail rather than the system prompt, so a switch appends to the history instead of rewriting what was sent.
+ */
+export function runtimePermissionTail(state: RuntimePermissionState): string {
+  return [
+    `<runtime_permission mode="${state.mode}" revision="${state.revision}">`,
+    'The host applies this mode at each future tool admission. Frozen constraints and hard denies remain in force. Already admitted operations continue under their original authorization.',
+    '</runtime_permission>',
+  ].join('\n');
 }

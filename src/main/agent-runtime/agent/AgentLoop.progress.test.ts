@@ -227,22 +227,20 @@ describe('AgentLoop progress termination', () => {
     }
   });
 
-  it('samples live permission context per actual provider request without changing the frozen context or history', async () => {
+  it('samples the live permission per provider request and tells a switch in the tail, not the system prompt', async () => {
     const permissions = new RuntimePermissionStateService();
     permissions.initialize('default');
     const context = createContext();
     context.systemPrompt = 'Frozen prompt';
     context.systemPromptSegments = [];
-    const requestModes: string[] = [];
-    const sourceHashes: string[] = [];
+    const systemPrompts: string[] = [];
+    const lastMessages: string[] = [];
     let calls = 0;
     const provider: ProviderStrategy = {
       api: TEST_MODEL.api,
       stream: (_model, request) => {
-        requestModes.push(request.systemPrompt!);
-        sourceHashes.push(
-          request.systemPromptSegments!.find((segment) => segment.id === 'runtime:permission')!.sourceHash,
-        );
+        systemPrompts.push(request.systemPrompt!);
+        lastMessages.push(JSON.stringify(request.messages.at(-1)));
         if (++calls === 1) {
           permissions.commitMode('full-access');
           return providerStream(toolUseMessage(1));
@@ -264,14 +262,11 @@ describe('AgentLoop progress termination', () => {
       toolExecutor,
     );
     await consume(stream);
-    expect(requestModes).toHaveLength(2);
-    expect(requestModes[0]).toContain('Mode: default');
-    expect(requestModes[1]).toContain('Mode: full-access');
-    expect(requestModes.every((prompt) => prompt.split('# Current Runtime Permission').length === 2)).toBe(true);
-    expect(sourceHashes[0]).not.toBe(sourceHashes[1]);
-    expect(context.systemPrompt).toBe('Frozen prompt');
+    expect(systemPrompts).toEqual(['Frozen prompt', 'Frozen prompt']);
+    expect(lastMessages[0]).toContain('<runtime_permission mode=\\"default\\" revision=\\"1\\">');
+    expect(lastMessages[1]).toContain('<runtime_permission mode=\\"full-access\\" revision=\\"2\\">');
     expect(context.systemPromptSegments).toEqual([]);
-    expect(JSON.stringify(context.messages)).not.toContain('Current Runtime Permission');
+    expect(JSON.stringify(context.messages).match(/<runtime_permission /g)).toHaveLength(2);
   });
 
   it('warns of the finite turn budget in request tails without weakening the limit', async () => {
