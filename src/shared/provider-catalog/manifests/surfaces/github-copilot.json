@@ -62,6 +62,15 @@
       "accountScope": "observed-account"
     },
     {
+      "id": "runtime-observation:github-copilot-cache:2026-12-21",
+      "sourceKind": "runtime-observation",
+      "sourceRevision": "request snapshots: grok-4.7 over Chat Completions reported cached input tokens (2 of 2 root requests)",
+      "observedAt": "2026-12-21",
+      "refreshedAt": "2026-12-21",
+      "surface": "github-copilot",
+      "accountScope": "observed-account"
+    },
+    {
       "id": "provider-docs:github-copilot:tools-2026-08-23",
       "sourceKind": "provider-docs",
       "sourceRevision": "github-copilot-api-tools-2026-08-23",
@@ -142,6 +151,18 @@
         "Copilot-Integration-Id": "vscode-chat",
         "Openai-Intent": "conversation-agent",
         "X-Initiator": "agent"
+      },
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "runtime-observation:github-copilot-cache:2026-12-21"
+        }
       }
     },
     {
