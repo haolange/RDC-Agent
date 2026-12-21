@@ -2,10 +2,12 @@
 /**
  * How one investigation was divided up (docs/architecture/browser-qa-surface.md): from a local session directory, and
  * optionally its llm-calls snapshot directory, the turns and their closing reviews, every delegation capsule's shape,
- * knowledge and web tool calls, the investigation records by kind, failures by error code, and, with the snapshots,
- * compaction requests and the main chain's peak input.
+ * knowledge and web tool calls, the investigation records by kind, failures by error code, approval cards and refused
+ * calls by the mechanism that decided them, how often each scope read the same artifact or record, and, with the
+ * snapshots, compaction requests and the main chain's peak input.
  *
- * Reads only: `session-context.jsonl`, `session-artifacts/investigation/{index.json,records/}` and the snapshots.
+ * Reads only: `session-context.jsonl`, `conversation.jsonl`, `delegations/*.jsonl`,
+ * `session-artifacts/investigation/{index.json,records/}` and the snapshots.
  * Output carries ids, tool and profile names, error codes, counts and byte sizes; no argument, message or tool-result
  * text leaves the session.
  *
@@ -17,6 +19,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { loadSnapshots, scopeKind } from './lib/requestSnapshots.mjs';
+import { failureCode, readApprovals, readDelegatedChildren, refusalOf } from './lib/sessionPermissions.mjs';
 
 const nonBlank = z.string().min(1);
 const looseObject = z.record(z.string(), z.unknown());
@@ -89,8 +92,8 @@ const CAPSULE_FIELDS = [
   'profile',
 ];
 
-/** A code at the very start of a result's text, as `CODE: message`. */
-const LEADING_CODE = /^([A-Z][A-Z0-9]*_[A-Z0-9_]{1,125}):/u;
+/** The argument that names what a read tool reads. */
+const READ_TARGETS = { artifact_read: 'uri', investigation_read: 'artifactId' };
 
 const add = (map, key, value = 1) => {
   map[key] = (map[key] ?? 0) + value;
@@ -136,13 +139,6 @@ const textOf = (message) =>
     .filter((block) => block.type === 'text')
     .map((block) => (typeof block.text === 'string' ? block.text : ''))
     .join('\n');
-
-/** The tool's own `details.code`, else a `CODE:` prefix of the text, else UNCODED. */
-function failureCode(result) {
-  const code = result.details?.code;
-  if (typeof code === 'string' && code) return code;
-  return LEADING_CODE.exec(textOf(result))?.[1] ?? 'UNCODED';
-}
 
 /** Tool calls of a turn with their results, in call order. */
 function callsOf(turn) {
@@ -263,8 +259,8 @@ function readInvestigation(sessionDir) {
   };
 }
 
-/** Tool calls and failures of the subagent scopes in the snapshots, each call once by id. */
-function subagentActivity(snapshots) {
+/** Tool calls of the subagent scopes in the snapshots with their results, each call once by id. */
+function subagentCalls(snapshots, profiles) {
   const calls = new Map();
   const results = new Map();
   for (const snapshot of snapshots) {
@@ -272,19 +268,19 @@ function subagentActivity(snapshots) {
     for (const message of snapshot.messages) {
       if (message.role === 'assistant' && Array.isArray(message.content))
         for (const block of message.content)
-          if (block.type === 'toolCall' && block.id) calls.set(`${scope}\u0000${block.id}`, block.name);
+          if (block.type === 'toolCall' && block.id) calls.set(`${scope}\u0000${block.id}`, { scope, call: block });
       if (message.role === 'toolResult' && message.toolCallId) {
         const key = `${scope}\u0000${message.toolCallId}`;
         if (!results.has(key)) results.set(key, message);
       }
     }
   }
-  const failures = [];
-  for (const [key, name] of calls) {
-    const result = results.get(key);
-    if (result?.isError) failures.push({ scope: 'subagent', tool: name, code: failureCode(result) });
-  }
-  return { toolNames: [...calls.values()], failures };
+  return [...calls].map(([key, { scope, call }]) => ({
+    session: scope,
+    profile: profiles.get(scope) ?? null,
+    call,
+    result: results.get(key) ?? null,
+  }));
 }
 
 function profileSnapshots(snapshots) {
@@ -304,18 +300,63 @@ function profileSnapshots(snapshots) {
   };
 }
 
-function groupFailures(rows) {
-  const counts = new Map();
+/** Rows counted by the values of `keys`, most frequent first. */
+function countBy(rows, keys) {
+  const groups = new Map();
   for (const row of rows) {
-    const key = `${row.scope}\u0000${row.tool}\u0000${row.code}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const values = Object.fromEntries(keys.map((key) => [key, row[key]]));
+    const id = JSON.stringify(values);
+    groups.set(id, { ...values, count: (groups.get(id)?.count ?? 0) + 1 });
   }
-  return [...counts]
-    .map(([key, count]) => {
-      const [scope, tool, code] = key.split('\u0000');
-      return { scope, tool, code, count };
-    })
-    .sort((a, b) => b.count - a.count || a.tool.localeCompare(b.tool) || a.code.localeCompare(b.code));
+  return [...groups.entries()].sort(([a, x], [b, y]) => y.count - x.count || a.localeCompare(b)).map(([, row]) => row);
+}
+
+/** Refused calls, each paired with the card that decided it; a refusal without a card was decided before any card. */
+function profilePermissions(cards, calls) {
+  const carded = new Set(cards.map((card) => card.callId));
+  const refusals = calls.flatMap(({ scope, call, result }) => {
+    const refusal = result?.isError ? refusalOf(result) : null;
+    return refusal ? [{ scope, callId: call.id, tool: call.name, ...refusal, card: carded.has(call.id) }] : [];
+  });
+  return {
+    approvals: {
+      total: cards.length,
+      byStatus: Object.fromEntries(countBy(cards, ['status']).map(({ status, count }) => [status, count])),
+      groups: countBy(cards, ['scope', 'mechanism', 'tool', 'status', 'verdict', 'failedChecks', 'errorCode']),
+      items: cards,
+    },
+    refusals: {
+      total: refusals.length,
+      byMechanism: Object.fromEntries(
+        countBy(refusals, ['mechanism']).map(({ mechanism, count }) => [mechanism, count]),
+      ),
+      groups: countBy(refusals, ['scope', 'mechanism', 'tool', 'code', 'failedChecks', 'card']),
+      items: refusals,
+    },
+  };
+}
+
+/** How often each session scope read each artifact or record, the most repeated first. */
+function profileReads(calls) {
+  const scopes = new Map();
+  for (const { session, scope, call } of calls) {
+    const target = call.arguments?.[READ_TARGETS[call.name]];
+    if (typeof target !== 'string' || !target) continue;
+    if (!scopes.has(session)) scopes.set(session, { session, scope, targets: {} });
+    add(scopes.get(session).targets, target);
+  }
+  return [...scopes.values()].map(({ targets, ...row }) => {
+    const repeated = Object.entries(targets).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+    return {
+      ...row,
+      reads: repeated.reduce((sum, [, count]) => sum + count, 0),
+      targets: repeated.length,
+      mostRepeated: repeated
+        .filter(([, count]) => count > 1)
+        .slice(0, 5)
+        .map(([target, count]) => ({ target, count })),
+    };
+  });
 }
 
 /** Profile one session; `llmCallsDir` is optional. */
@@ -326,12 +367,24 @@ export function profileSession(sessionDir, llmCallsDir) {
   const perTurn = turns.map((turn) => ({ turn, calls: callsOf(turn) }));
   const rootCalls = perTurn.flatMap(({ calls }) => calls);
   const snapshots = llmCallsDir ? loadSnapshots([llmCallsDir]).snapshots : null;
-  const subagent = snapshots
-    ? subagentActivity(snapshots.filter((snapshot) => scopeKind(snapshot) === 'subagent'))
+  const children = readDelegatedChildren(sessionDir);
+  const childCalls = snapshots
+    ? subagentCalls(
+        snapshots.filter((snapshot) => scopeKind(snapshot) === 'subagent'),
+        new Map(children.map((child) => [child.childSessionId, child.profile])),
+      )
     : null;
-  const rootFailures = rootCalls
+  const calls = [
+    ...rootCalls.map(({ call, result }) => ({ session: 'root', scope: 'root', call, result })),
+    ...(childCalls ?? []).map((item) => ({ ...item, scope: item.profile ?? 'subagent' })),
+  ];
+  const failures = calls
     .filter(({ result }) => result?.isError)
-    .map(({ call, result }) => ({ scope: 'root', tool: call.name, code: failureCode(result) }));
+    .map(({ session, call, result }) => ({
+      scope: session === 'root' ? 'root' : 'subagent',
+      tool: call.name,
+      code: failureCode(result),
+    }));
   return {
     sessionDir,
     llmCallsDir: llmCallsDir ?? null,
@@ -339,10 +392,12 @@ export function profileSession(sessionDir, llmCallsDir) {
     delegations: rootCalls.filter(({ call }) => call.name === 'subagent').map(describeDelegation),
     toolCalls: {
       root: countTools(rootCalls.map(({ call }) => call.name)),
-      subagent: subagent ? countTools(subagent.toolNames) : null,
+      subagent: childCalls ? countTools(childCalls.map(({ call }) => call.name)) : null,
     },
     investigation: readInvestigation(sessionDir),
-    failures: groupFailures([...rootFailures, ...(subagent?.failures ?? [])]),
+    failures: countBy(failures, ['scope', 'tool', 'code']),
+    ...profilePermissions(readApprovals(sessionDir, children), calls),
+    reads: profileReads(calls),
     llmCalls: snapshots ? profileSnapshots(snapshots) : null,
   };
 }
@@ -387,6 +442,23 @@ export function renderText(profile) {
   lines.push(
     `失败：${profile.failures.map((row) => `${row.scope} ${row.tool} ${row.code} ${row.count}`).join('，') || '无'}`,
   );
+  lines.push(`审批卡 ${profile.approvals.total}（${list(profile.approvals.byStatus)}）`);
+  for (const row of profile.approvals.groups)
+    lines.push(
+      `- ${row.scope} ${row.mechanism} ${row.tool} ${row.status} ${row.count}` +
+        `${row.failedChecks.length ? ` 未过 ${row.failedChecks.join('、')}` : ''}${row.errorCode ? ` ${row.errorCode}` : ''}`,
+    );
+  lines.push(`被拒调用 ${profile.refusals.total}（${list(profile.refusals.byMechanism)}）`);
+  for (const row of profile.refusals.groups)
+    lines.push(
+      `- ${row.scope} ${row.mechanism} ${row.tool} ${row.code} ${row.count}` +
+        `${row.failedChecks.length ? ` 未过 ${row.failedChecks.join('、')}` : ''}${row.card ? '' : '（未到审批卡）'}`,
+    );
+  for (const row of profile.reads)
+    lines.push(
+      `读取 ${row.scope} ${row.session === 'root' ? '' : row.session.split('::').at(-1)}：${row.reads} 次，${row.targets} 个对象` +
+        `${row.mostRepeated.length ? `，重复最多 ${row.mostRepeated.map((item) => `${item.target} ×${item.count}`).join('，')}` : ''}`,
+    );
   if (profile.llmCalls)
     lines.push(
       `请求 ${profile.llmCalls.requests}（${list(profile.llmCalls.byKind)}）；压缩 ${profile.llmCalls.compactionRequests} 次；` +

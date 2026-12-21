@@ -49,6 +49,79 @@ function turnLine(turnId, status, messages) {
   });
 }
 
+const card = (id, extra) => ({
+  approvalId: `approval-${id}`,
+  status: 'approved',
+  risk: 'medium',
+  reason: SECRET,
+  answer: SECRET,
+  ...extra,
+});
+const step = (id, ...toolCalls) => ({
+  id,
+  kind: 'llm_turn',
+  toolCalls: toolCalls.map(([callId, toolName, approval]) => ({ id: callId, toolName, argsPreview: SECRET, approval })),
+});
+const autoReview = (extra) => ({ reviewer: 'auto_review', reviewMethod: 'model', ...extra });
+
+/** The conversation journal (a whole message, then a block patch) and one delegated child's journal. */
+function writeTraces(dir) {
+  const denied = card('p1', autoReview({ status: 'rejected', verdict: 'deny', failedChecks: ['authorized'] }));
+  const conversation = [
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: SECRET,
+      createdAt: 1,
+      updatedAt: 1,
+      workTrace: {
+        blocks: [
+          step(
+            'b1',
+            ['p2', 'shell', card('p2', { status: 'pending' })],
+            ['p3', 'web_fetch', card('p3', { sessionHost: SECRET })],
+          ),
+        ],
+      },
+    },
+    {
+      op: 'delta',
+      id: 'a1',
+      patch: { status: 'complete' },
+      traceBlocks: {
+        blockIds: ['b1', 'b2'],
+        changedBlocks: [
+          step(
+            'b1',
+            ['p2', 'shell', card('p2', { status: 'rejected' })],
+            ['p3', 'web_fetch', card('p3', { sessionHost: SECRET })],
+          ),
+          // The child's card, mirrored in its parent's trace.
+          step('b2', ['p1', 'shell', denied]),
+        ],
+      },
+      updatedAt: 2,
+    },
+  ];
+  fs.writeFileSync(
+    path.join(dir, 'conversation.jsonl'),
+    `${conversation.map((line) => JSON.stringify(line)).join('\n')}\n`,
+  );
+  const header = { parentToolCallId: 'c1', profile: 'executor', childSessionId: 'sess_a::subagent::s1', task: SECRET };
+  const journal = [
+    { kind: 'start', header },
+    { kind: 'text', id: 'x1', cell: 'args:p1', revision: 1, set: SECRET },
+    { kind: 'shape', id: 'x1', revision: 1, block: step('x1', ['p1', 'shell', { ...denied, status: 'pending' }]) },
+    { kind: 'shape', id: 'x1', revision: 2, block: step('x1', ['p1', 'shell', denied]) },
+    { kind: 'header', header },
+  ];
+  fs.mkdirSync(path.join(dir, 'delegations'));
+  fs.writeFileSync(
+    path.join(dir, 'delegations', 'c1.jsonl'),
+    `${journal.map((line) => JSON.stringify(line)).join('\n')}\n{"kind":"torn`,
+  );
+}
+
 function writeSession(root) {
   const dir = path.join(root, 'session');
   const investigation = path.join(dir, 'session-artifacts', 'investigation');
@@ -78,8 +151,23 @@ function writeSession(root) {
       }),
       result('c7', 'shell', 'failed somehow', { isError: true }),
     ]),
+    turnLine('turn_3', 'complete', [
+      assistant(
+        call('p2', 'shell', { command: SECRET }),
+        call('p4', 'write_file', { path: SECRET }),
+        call('r1', 'artifact_read', { uri: 'session://tool-outputs/ir.json' }),
+        call('r2', 'artifact_read', { uri: 'session://tool-outputs/ir.json', textPointer: '/a' }),
+        call('r3', 'investigation_read', { artifactId: 'claim-1' }),
+      ),
+      result('p2', 'shell', `TOOL_PERMISSION_DENIED: User denied this tool call. ${SECRET}`, { isError: true }),
+      result('p4', 'write_file', 'Policy denied tool "write_file" for general.', { isError: true }),
+      result('r1', 'artifact_read', 'x'),
+      result('r2', 'artifact_read', 'x'),
+      result('r3', 'investigation_read', 'x'),
+    ]),
   ];
   fs.writeFileSync(path.join(dir, 'session-context.jsonl'), `${lines.join('\n')}\n`);
+  writeTraces(dir);
   const entries = [
     ['w1', 'world_state', { kind: 'baseline', validity: 'valid' }],
     ['w2', 'world_state', { kind: 'experiment', validity: 'stale' }],
@@ -158,10 +246,19 @@ function writeSnapshots(root) {
     callIndex: 4,
     messages: [
       user,
-      assistant(call('k1', 'knowledge_read'), call('k2', 'web_search'), call('k3', 'knowledge_read')),
+      assistant(
+        call('k1', 'knowledge_read'),
+        call('k2', 'web_search'),
+        call('k3', 'knowledge_read'),
+        call('p1', 'shell', { command: SECRET }),
+      ),
       result('k1', 'knowledge_read', 'a'),
       result('k2', 'web_search', 'WEB_SEARCH_OFFLINE: no network', { isError: true }),
       result('k3', 'knowledge_read', 'b'),
+      result('p1', 'shell', `The action was not executed. ${SECRET}`, {
+        isError: true,
+        details: { code: 'AUTO_REVIEW_DENIED', failedChecks: [{ check: 'authorized', remedy: 'host-or-user' }] },
+      }),
     ],
     usage: { inputTokens: 1200 },
   });
@@ -189,6 +286,7 @@ test('profiles how a session was divided up, without any argument or message tex
         verdict: 'unavailable',
         errorCode: 'CLOSING_REVIEW_ROUTE_UNAVAILABLE',
       },
+      { turnId: 'turn_3', status: 'complete', disposition: null, verdict: null, errorCode: null },
     ],
   );
 
@@ -248,9 +346,55 @@ test('without llm-calls it reports the session alone', () => {
   assert.equal(profile.toolCalls.subagent, null);
 });
 
+test('groups approval cards and refused calls by the mechanism that decided them, and counts repeated reads', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+  const { approvals, refusals, reads } = profileSession(writeSession(root), writeSnapshots(root));
+
+  assert.deepEqual(
+    approvals.items.map(({ callId, scope, mechanism, status }) => [callId, scope, mechanism, status]),
+    [
+      ['p1', 'executor', 'auto-review-model', 'rejected'],
+      ['p2', 'root', 'user', 'rejected'],
+      ['p3', 'root', 'network-host', 'approved'],
+    ],
+  );
+  assert.deepEqual(approvals.byStatus, { rejected: 2, approved: 1 });
+  assert.deepEqual(
+    refusals.items.map(({ callId, scope, mechanism, code, failedChecks, card: carded }) => ({
+      callId,
+      scope,
+      mechanism,
+      code,
+      failedChecks,
+      carded,
+    })),
+    [
+      { callId: 'p2', scope: 'root', mechanism: 'user', code: 'USER_DENIED', failedChecks: [], carded: true },
+      { callId: 'p4', scope: 'root', mechanism: 'policy', code: 'TOOL_NOT_ALLOWED', failedChecks: [], carded: false },
+      {
+        callId: 'p1',
+        scope: 'executor',
+        mechanism: 'auto-review',
+        code: 'AUTO_REVIEW_DENIED',
+        failedChecks: ['authorized'],
+        carded: true,
+      },
+    ],
+  );
+  assert.deepEqual(reads, [
+    {
+      session: 'root',
+      scope: 'root',
+      reads: 3,
+      targets: 2,
+      mostRepeated: [{ target: 'session://tool-outputs/ir.json', count: 2 }],
+    },
+  ]);
+});
+
 test('a malformed journal line fails naming the file and line', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
   const dir = writeSession(root);
   fs.appendFileSync(path.join(dir, 'session-context.jsonl'), '{not json\n');
-  assert.throws(() => profileSession(dir), /session-context\.jsonl:3/);
+  assert.throws(() => profileSession(dir), /session-context\.jsonl:4/);
 });
