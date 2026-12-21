@@ -283,6 +283,8 @@ export class TurnHandle {
   requiresApprovedGoalClosure = false;
   /** The outputs the approved plan's contract requires; completed needs a completed Task filling each one. */
   requiredOutputs: readonly import('@shared/types/taskExecution').CompletionRequirement[] = [];
+  /** The root conversation's human messages: the intent every delegated turn is reviewed against. */
+  reviewUserMessages: (() => readonly string[]) | null = null;
   /** Verifies a user-override messageId against durable session user messages, returning its text when valid. */
   verifyUserOverrideMessage: ((userMessageId: string) => string | null) | null = null;
   /** Lists eligible human-authored post-approval user messages that may authorize userOverride. */

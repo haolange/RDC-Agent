@@ -21,11 +21,11 @@
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 386,
+      "lines": 364,
       "complexity": 92
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 237,
+      "lines": 235,
       "complexity": 63
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {

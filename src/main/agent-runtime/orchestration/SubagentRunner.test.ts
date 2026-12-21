@@ -580,6 +580,30 @@ describe('SubagentRunner', () => {
     expect(result.details).toMatchObject({ executionId: 'execution-1', generation: 3, status: 'running' });
   });
 
+  it("hands the root's own human-message source to foreground and background children", async () => {
+    const reviewUserMessages = () => ['Why is the hair white?'];
+    const received: unknown[] = [];
+    const runner = wireSubagentRunner({
+      sendProfileMessage: async (_agentId, _content, options) => {
+        received.push(options?.reviewUserMessages);
+        return 'done';
+      },
+      systemPromptForAgent: () => 'fallback',
+      getActiveTurn: () => Object.assign(delegatingTurn(), { reviewUserMessages }),
+    });
+    const start = vi.fn(async () => ({ id: 'execution-1', generation: 1 }) as never);
+    runner.setBackgroundStarter(start);
+    const [tool] = runner.createSubagentTools('debugger', 'sess-1');
+    await tool.execute('tc-fg', testCapsule({ task: 'explore' }) as unknown as Record<string, unknown>);
+    await tool.execute('tc-bg', {
+      ...testCapsule({ task: 'explore' }),
+      taskId: 'task-1',
+      mode: 'background',
+    } as unknown as Record<string, unknown>);
+    expect(received).toEqual([reviewUserMessages]);
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ reviewUserMessages }));
+  });
+
   it('runs a Task-owned child with a fresh local Capsule ledger after parent consumption', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-subagent-local-budget-'));
     const originalUserData = process.env.RDC_AGENT_USER_DATA;

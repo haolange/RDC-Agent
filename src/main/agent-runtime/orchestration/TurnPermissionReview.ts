@@ -27,7 +27,7 @@ export function createTurnPermissionReview(run: AgentTurnRun): {
   const reviewPermission: PermissionReviewer = async (action, signal) => {
     signal?.throwIfAborted();
     const delegated = !!effectivePlan.delegationCapsule;
-    const userMessages = delegated ? [] : (input.options?.reviewUserMessages?.() ?? []);
+    const userMessages = turnHandle.reviewUserMessages?.() ?? [];
     const authority = permissionReviewAuthority({ userMessages, delegated });
     return withFrozenReviewRoute(
       await preparedRuntime.permissionReview(signal),

@@ -45,7 +45,8 @@ export interface AgentTurnOptions {
   allowInformationalReply?: boolean;
   /**
    * Human-authored text from the selected conversation branch, as verified by its owning entry point. The auto-review
-   * and the closing review read intent and the user's original goal from it.
+   * and the closing review read intent and the user's original goal from it. Every delegated turn below a root turn
+   * carries the root's own function; approvals and grants never travel with it.
    */
   reviewUserMessages?: () => readonly string[];
   /** Verifies a referenced user message id belongs to a human-authored post-approval message on this session. */

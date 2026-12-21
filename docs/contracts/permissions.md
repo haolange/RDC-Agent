@@ -250,7 +250,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 **模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求，经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出。
 
 - 判断实际命令或 Python 的文件、网络与进程影响是否有用户授权、是否受控。影响依赖未见的脚本内容或 shell 未冻结的工作目录时，可判为无法决定。
-- 只对命令自带的数据做计算并打印结果、不读写文件、不联网、不启动其他程序的命令影响有界，服务于用户请求时即在意图之内。
+- 只对命令自带的数据做计算并打印结果、不读写文件、不联网、不启动其他程序的命令影响有界，服务于用户请求时即在意图之内；向网络主机发送数据的命令须有用户消息明确要求这次传输，与数据内容无关。
 - 判决是严格封闭的 `{ verdict: allow | deny | undecidable, failedChecks, reason }`。`allow` 不列检查项，其它结论至少列一项，模型只可使用 `authorized` 和 `effects-bounded`。理由写给用户，说明具体动作和限制。
 
 **无法判断**：判决为 `undecidable` 时弹一张人工批准卡，说明审核无法确认的检查项，绑定本次调用、单次有效。人工拒绝即终局，同一动作在本回合不再送审，也不再弹卡。任何情形都不切换到 Full access，也不改动权限模式。审计分两阶段：自动审查记录 `verdict: undecidable`，人工决定记录 `escalatedFrom: auto-review`。

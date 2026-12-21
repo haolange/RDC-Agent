@@ -225,6 +225,15 @@ async function assertDescendantTask(ownerSessionId: string, rootTaskId: string, 
   );
 }
 
+/** What a child takes from the delegating turn besides its ceiling and budgets: project, event sink and user intent. */
+function inheritedFromTurn(turn: TurnHandle) {
+  return {
+    projectId: turn.eventSink?.projectId ?? null,
+    parentOnEvent: turn.eventSink?.onEvent,
+    reviewUserMessages: turn.reviewUserMessages,
+  };
+}
+
 export function createSubagentTools(
   host: SubagentToolHost,
   parentAgentId: AgentRole,
@@ -327,10 +336,9 @@ export function createSubagentTools(
           targetProfile,
           capsule,
           projectRootPath,
-          projectId: turn.eventSink?.projectId ?? null,
           policyBudget: turn.policyBudget,
           subagentBudget: turn.subagentBudget,
-          parentOnEvent: turn.eventSink?.onEvent,
+          ...inheritedFromTurn(turn),
         });
         return {
           content: [{ type: 'text', text: backgroundStartedText(execution.id, capsule, notes) }],
@@ -403,10 +411,9 @@ export function createSubagentTools(
           targetProfile,
           capsule,
           parentSessionId: sessionId ?? null,
-          parentOnEvent: turn.eventSink?.onEvent,
           projectRootPath,
-          projectId: turn.eventSink?.projectId ?? null,
           parentTurn: turn,
+          ...inheritedFromTurn(turn),
           taskId: taskId || undefined,
           executionId: execution?.id,
           taskExecutionGeneration: execution?.generation,

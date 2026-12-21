@@ -207,6 +207,35 @@ async function grantChild(
   };
 }
 
+/** One delegated run, as the subagent tool or the background service starts it. */
+export interface SubagentRunInput {
+  parentAgentId: AgentRole;
+  parentToolCallId: string;
+  targetProfile: AgentRole;
+  capsule: DelegationCapsule;
+  parentSessionId?: string | null;
+  parentOnEvent?: (event: AgentEvent) => void;
+  projectRootPath?: string | null;
+  projectId?: string | null;
+  parentTurn?: TurnHandle | null;
+  /** The delegating turn's frozen ceiling; the child runs with the stricter of it and its own. */
+  parentAccessCeiling: AgentAccessCeiling;
+  detached?: boolean;
+  policyBudget?: TurnHandle['policyBudget'];
+  restoredPolicyBudget?: TurnHandle['policyBudget'];
+  onPolicyBudget?: (budget: TurnHandle['policyBudget']) => void;
+  subagentBudget?: TurnHandle['subagentBudget'];
+  /** The root conversation's human messages, for the child's own auto-review. */
+  reviewUserMessages?: TurnHandle['reviewUserMessages'];
+  signal?: AbortSignal | null;
+  childSessionId?: string;
+  taskId?: string;
+  executionId?: string;
+  taskExecutionGeneration?: number;
+  beforeProviderRequestMessages?: AgentProfileTurnOptions['beforeProviderRequestMessages'];
+  onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
+}
+
 /** What one delegated run returns to the delegating tool. */
 export interface SubagentRunOutcome {
   text: string;
@@ -258,31 +287,7 @@ export class SubagentRunner implements SubagentToolHost {
     this.startBackground = starter;
   }
 
-  async runSubagent(input: {
-    parentAgentId: AgentRole;
-    parentToolCallId: string;
-    targetProfile: AgentRole;
-    capsule: DelegationCapsule;
-    parentSessionId?: string | null;
-    parentOnEvent?: (event: AgentEvent) => void;
-    projectRootPath?: string | null;
-    projectId?: string | null;
-    parentTurn?: TurnHandle | null;
-    /** The delegating turn's frozen ceiling; the child runs with the stricter of it and its own. */
-    parentAccessCeiling: AgentAccessCeiling;
-    detached?: boolean;
-    policyBudget?: TurnHandle['policyBudget'];
-    restoredPolicyBudget?: TurnHandle['policyBudget'];
-    onPolicyBudget?: (budget: TurnHandle['policyBudget']) => void;
-    subagentBudget?: TurnHandle['subagentBudget'];
-    signal?: AbortSignal | null;
-    childSessionId?: string;
-    taskId?: string;
-    executionId?: string;
-    taskExecutionGeneration?: number;
-    beforeProviderRequestMessages?: AgentProfileTurnOptions['beforeProviderRequestMessages'];
-    onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
-  }): Promise<SubagentRunOutcome> {
+  async runSubagent(input: SubagentRunInput): Promise<SubagentRunOutcome> {
     const capsule = input.capsule;
     const rdcDelegation = resolveRdcDelegation(capsule.domainExtensions);
     const task = capsule.task;
@@ -547,6 +552,7 @@ export class SubagentRunner implements SubagentToolHost {
             signal: childAbort.signal,
             policyBudget: childPolicyBudget,
             subagentBudget: childBudget,
+            reviewUserMessages: input.reviewUserMessages ?? undefined,
             // This is the resolved child Agent's frozen route, not a parent-supplied override.
             modelOverride: {
               providerId: definition.compiledRoute!.providerId,

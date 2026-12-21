@@ -289,6 +289,7 @@ export class AgentTurnRunner {
     const { closingCheck, captureRestorationFeedback } = this.installCompletionGuards(run);
     run.slotKey = agentSlotKey(executionScopeId, input.agentId);
     turnHandle.taskPreparation = this.describeTaskPreparation(run);
+    turnHandle.reviewUserMessages = input.options?.reviewUserMessages ?? null;
     turnHandle.verifyUserOverrideMessage = input.options?.verifyUserOverrideMessage ?? null;
     turnHandle.eligibleUserOverrideMessages = input.options?.eligibleUserOverrideMessages ?? null;
     await input.options?.onTaskPreparation?.(turnHandle.taskPreparation);
