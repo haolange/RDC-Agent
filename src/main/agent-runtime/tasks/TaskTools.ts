@@ -326,11 +326,17 @@ async function applyStatusUpdate(
   }
   if (status === 'completed' || status === 'partial' || status === 'blocked') {
     if (!task.currentExecutionId)
-      throw new Error('Task must be started (task_update status=in_progress) before it can be settled.');
+      throw new AppError(
+        'TASK_STATE_INVALID',
+        'Task must be started (task_update status=in_progress) before it can be settled.',
+      );
     const execution = await registry.getExecution(task.currentExecutionId);
-    if (!execution) throw new Error('Current task execution is missing.');
+    if (!execution) throw new AppError('TASK_STATE_INVALID', 'Current task execution is missing.');
     if (execution.mode !== 'direct')
-      throw new Error('Managed subagent and handoff executions are settled by their execution owner.');
+      throw new AppError(
+        'TASK_STATE_INVALID',
+        'Managed subagent and handoff executions are settled by their execution owner.',
+      );
     const effective = result ?? { disposition: status, summary: statusReason ?? `Task ${status}.`, outputs: {} };
     await registry.settleExecution(execution.id, {
       status,
@@ -362,10 +368,13 @@ async function executeTaskUpdate(
       'revise requirements separately before starting or settling work.',
     );
   if (params.resumeCancelled !== undefined && typeof params.resumeCancelled !== 'boolean')
-    throw new Error('resumeCancelled must be boolean.');
+    throw new AppError('TASK_ARGUMENT_INVALID', 'resumeCancelled must be boolean.');
   const resumeCancelled = params.resumeCancelled === true;
   if (resumeCancelled && (status !== 'in_progress' || context.scopeRootTaskId)) {
-    throw new Error('Cancelled Task continuation requires status=in_progress in the owning non-delegated turn.');
+    throw new AppError(
+      'TASK_STATE_INVALID',
+      'Cancelled Task continuation requires status=in_progress in the owning non-delegated turn.',
+    );
   }
   const statusReason = readString(params, 'statusReason', false);
   // Every relation operation updates the reciprocal record. A delegated agent must not use an edge to modify a task
@@ -377,17 +386,21 @@ async function executeTaskUpdate(
   ];
   for (const linkedTaskId of linked) await assertTaskInScope(registry, linkedTaskId, context.scopeRootTaskId, false);
   if (result && status !== 'completed' && status !== 'partial' && status !== 'blocked') {
-    throw new Error(
+    throw new AppError(
+      'TASK_STATE_INVALID',
       'Task result must accompany status=completed, partial, or blocked (or give result alone: status is taken from result.disposition, which cannot be cancelled here; use status=cancelled or task_stop) when settling a direct execution. A settled execution cannot be rewritten; start a new execution of the same Task to continue.',
     );
   }
   const task = await registry.getTask(taskId);
-  if (!task) throw new Error(`Task not found: ${taskId}`);
+  if (!task) throw new AppError('TASK_NOT_FOUND', `Task not found: ${taskId}`);
   const definitionChanged = hasDefinitionUpdates(definition);
   if (status && definitionChanged) {
     if (task.status === 'completed')
-      throw new Error(`Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`);
-    throw new Error('Status transitions cannot be combined with task definition updates.');
+      throw new AppError(
+        'TASK_STATE_INVALID',
+        `Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`,
+      );
+    throw new AppError('TASK_STATE_INVALID', 'Status transitions cannot be combined with task definition updates.');
   }
   if (status && !result && !definitionChanged && task.status === status && !params.resumeCancelled) {
     const numbers = await sessionTaskNumbers(registry);
@@ -646,7 +659,7 @@ function isTaskInScope(taskId: string, rootTaskId: string, tasks: readonly TaskR
 /** 在 abort 信号已触发时抛出错误，供 ToolRegistry 转换成错误结果。 */
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
-    throw new Error('Aborted');
+    throw new DOMException('Aborted', 'AbortError');
   }
 }
 
@@ -658,11 +671,11 @@ function readString(params: object, key: string, required: false): string | unde
 function readString(params: object, key: string, required: boolean): string | undefined {
   const value = (params as Record<string, unknown>)[key];
   if (value === undefined || value === null || value === '') {
-    if (required) throw new Error(`参数 "${key}" 不能为空`);
+    if (required) throw new AppError('TASK_ARGUMENT_INVALID', `参数 "${key}" 不能为空`);
     return undefined;
   }
   if (typeof value !== 'string') {
-    throw new Error(`参数 "${key}" 必须是字符串`);
+    throw new AppError('TASK_ARGUMENT_INVALID', `参数 "${key}" 必须是字符串`);
   }
   return value;
 }
@@ -671,11 +684,11 @@ function readString(params: object, key: string, required: boolean): string | un
 function readTaskItems(params: object): TaskCreateItem[] {
   const value = (params as Record<string, unknown>).tasks;
   if (!Array.isArray(value) || value.length === 0) {
-    throw new Error('参数 "tasks" 必须是非空数组');
+    throw new AppError('TASK_ARGUMENT_INVALID', '参数 "tasks" 必须是非空数组');
   }
   return value.map((item, index) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      throw new Error(`参数 "tasks[${index}]" 必须是对象`);
+      throw new AppError('TASK_ARGUMENT_INVALID', `参数 "tasks[${index}]" 必须是对象`);
     }
     const record = item as Record<string, unknown>;
     const subject = readString(record, 'subject', true);
@@ -723,7 +736,7 @@ function readDefinitionUpdates(params: TaskUpdateParams) {
 function readExecutionRequirementsPatch(value: unknown): Partial<TaskExecutionRequirements> | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('参数 "executionRequirements" 必须是对象');
+    throw new AppError('TASK_ARGUMENT_INVALID', '参数 "executionRequirements" 必须是对象');
   return value as Partial<TaskExecutionRequirements>;
 }
 
@@ -747,14 +760,15 @@ async function withResultHash(
 
 function readCompletionResult(value: unknown, notes: string[]): TaskUpdateParams['result'] {
   if (value === undefined) return undefined;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('参数 "result" 必须是对象');
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new AppError('TASK_ARGUMENT_INVALID', '参数 "result" 必须是对象');
   const record = value as Record<string, unknown>;
   const disposition = readEnum(record, 'disposition', ['completed', 'partial', 'blocked', 'cancelled'] as const);
   const summary = readString(record, 'summary', true);
-  if (!disposition) throw new Error('参数 "result.disposition" 不能为空');
+  if (!disposition) throw new AppError('TASK_ARGUMENT_INVALID', '参数 "result.disposition" 不能为空');
   const outputsValue = record.outputs;
   if (!outputsValue || typeof outputsValue !== 'object' || Array.isArray(outputsValue))
-    throw new Error('参数 "result.outputs" 必须是对象');
+    throw new AppError('TASK_ARGUMENT_INVALID', '参数 "result.outputs" 必须是对象');
   const outputs: Record<string, string> = {};
   for (const [key, item] of Object.entries(outputsValue)) {
     if (Array.isArray(item) && item.every((entry) => typeof entry === 'string')) {
@@ -762,7 +776,8 @@ function readCompletionResult(value: unknown, notes: string[]): TaskUpdateParams
       notes.push(`result.outputs.${key} was a list of strings and was joined with ", ".`);
       continue;
     }
-    if (typeof item !== 'string') throw new Error(`参数 "result.outputs.${key}" 必须是字符串（或字符串数组）`);
+    if (typeof item !== 'string')
+      throw new AppError('TASK_ARGUMENT_INVALID', `参数 "result.outputs.${key}" 必须是字符串（或字符串数组）`);
     outputs[key] = item;
   }
   return {
@@ -779,12 +794,12 @@ function readStringArray(params: object, key: string): string[] | undefined {
   const value = (params as Record<string, unknown>)[key];
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value)) {
-    throw new Error(`参数 "${key}" 必须是字符串数组`);
+    throw new AppError('TASK_ARGUMENT_INVALID', `参数 "${key}" 必须是字符串数组`);
   }
   const out: string[] = [];
   for (const item of value) {
     if (typeof item !== 'string' || item.length === 0) {
-      throw new Error(`参数 "${key}" 中存在非法元素`);
+      throw new AppError('TASK_ARGUMENT_INVALID', `参数 "${key}" 中存在非法元素`);
     }
     out.push(item);
   }
@@ -796,7 +811,7 @@ function readEnum<T extends string>(params: object, key: string, allowed: readon
   const value = (params as Record<string, unknown>)[key];
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string' || !allowed.includes(value as T)) {
-    throw new Error(`参数 "${key}" 必须是以下之一：${allowed.join(', ')}`);
+    throw new AppError('TASK_ARGUMENT_INVALID', `参数 "${key}" 必须是以下之一：${allowed.join(', ')}`);
   }
   return value as T;
 }

@@ -404,7 +404,7 @@ describe('RuntimeToolAssembly', () => {
       load.mockReturnValue(null);
       const hidden = await tool.execute('hidden', { skill_id: 'fixture', reference: 'references/tools.md' });
       expect(hidden.isError).toBe(true);
-      expect(hidden.content[0]).toMatchObject({ text: 'Skill is not configured: fixture' });
+      expect(hidden.details).toMatchObject({ code: 'SKILL_UNAVAILABLE' });
     } finally {
       load.mockRestore();
       fs.unlinkSync(path.join(root, 'references', 'escape'));

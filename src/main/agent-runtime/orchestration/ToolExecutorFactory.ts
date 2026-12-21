@@ -1,7 +1,7 @@
 import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { childScopePrefix, rootScopeId } from '@shared/utils/executionScope';
 import { normalizeAskUserQuestions } from '@shared/utils/askUser';
-import { AppError } from '@shared/errors/appError';
+import { AppError, errorCodeOf } from '@shared/errors/appError';
 import { executeWithPermissionAdmission } from '../permissions/ToolPermissionAdmission';
 import { withProcessExecutionOwner } from '../../runtime/ResourceExecutionLifetime';
 import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
@@ -495,7 +495,7 @@ export class ToolExecutorFactory {
       });
       if (tool.spec.presentation?.deliversNativeFailure && error instanceof RdcNativeFailure && error.deliveryResult)
         return this.deliverNativeFailure(scope, toolCall, error.deliveryResult);
-      return errorToolResult(toolCall, error instanceof Error ? error.message : String(error));
+      return errorToolResult(toolCall, error instanceof Error ? error.message : String(error), errorCodeOf(error));
     }
   }
 

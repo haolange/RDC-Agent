@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AppError } from '@shared/errors/appError';
 import { parseSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
 
 /** Caller-authored delegation data. Capability requests never grant authority. */
@@ -52,18 +53,17 @@ export const DelegationCapsuleSchema = z
 
 export type DelegationCapsule = z.infer<typeof DelegationCapsuleSchema>;
 
-export const DELEGATION_CAPSULE_ERROR = 'DELEGATION_CAPSULE_INVALID';
-
 export const DELEGATION_CAPSULE_MAX_CHARS = 24_000;
 
 export type DelegationCapsuleBudget = DelegationCapsule['budget'];
 
 export function parseDelegationCapsule(input: unknown): DelegationCapsule {
   const parsed = DelegationCapsuleSchema.safeParse(input);
-  if (!parsed.success) throw new Error(`${DELEGATION_CAPSULE_ERROR}: ${parsed.error.message}`);
+  if (!parsed.success) throw new AppError('DELEGATION_CAPSULE_INVALID', parsed.error.message);
   if (JSON.stringify(parsed.data).length > DELEGATION_CAPSULE_MAX_CHARS) {
-    throw new Error(
-      `${DELEGATION_CAPSULE_ERROR}: capsule exceeds ${DELEGATION_CAPSULE_MAX_CHARS} characters; externalize raw material and pass artifact refs.`,
+    throw new AppError(
+      'DELEGATION_CAPSULE_INVALID',
+      `capsule exceeds ${DELEGATION_CAPSULE_MAX_CHARS} characters; externalize raw material and pass artifact refs.`,
     );
   }
   return freezeDelegationCapsule(parsed.data);

@@ -129,13 +129,13 @@ export class TaskRegistry extends TaskExecutionLedger {
     return (await this.createTasks([{ subject, ...options }]))[0]!;
   }
   async createTasks(inputs: ReadonlyArray<{ subject: string } & CreateTaskOptions>): Promise<TaskRecord[]> {
-    if (!inputs.length) throw new Error('At least one task is required.');
+    if (!inputs.length) throw new AppError('TASK_ARGUMENT_INVALID', 'At least one task is required.');
     return this.store.withLock('state', async () => {
       const prepared: TaskRecord[] = [];
       const base = Date.now();
       let number = nextTaskNumber(await this.store.listTasks());
       for (const [index, input] of inputs.entries()) {
-        if (!input.subject.trim()) throw new Error('Task subject is required.');
+        if (!input.subject.trim()) throw new AppError('TASK_ARGUMENT_INVALID', 'Task subject is required.');
         const createdAt = base + index;
         const id = this.id('task', createdAt);
         const blockedBy = dedupeIds(input.blockedBy ?? []);
@@ -151,13 +151,16 @@ export class TaskRegistry extends TaskExecutionLedger {
           await assertIndependentSourceTasks(id, executionRequirements.independentOfTaskIds, this.store);
         if (input.parentTaskId) {
           const parent = await this.store.loadTask(input.parentTaskId);
-          if (!parent) throw new Error(`Parent task not found: ${input.parentTaskId}`);
+          if (!parent) throw new AppError('TASK_NOT_FOUND', `Parent task not found: ${input.parentTaskId}`);
           if (await this.hasUnavailableAncestor(parent.id))
-            throw new Error('Cannot add a child to a terminal or cancelling parent task tree.');
+            throw new AppError(
+              'TASK_STATE_INVALID',
+              'Cannot add a child to a terminal or cancelling parent task tree.',
+            );
           if (parent.currentExecutionId) {
             const parentExecution = await this.store.loadExecution(parent.currentExecutionId);
             if (parentExecution?.status === 'cancelling')
-              throw new Error('Cannot add a child to a terminal or cancelling parent task.');
+              throw new AppError('TASK_STATE_INVALID', 'Cannot add a child to a terminal or cancelling parent task.');
           }
         }
         prepared.push({
@@ -200,7 +203,8 @@ export class TaskRegistry extends TaskExecutionLedger {
   }
   async updateTask(taskId: string, updates: UpdateTaskOptions): Promise<TaskRecord> {
     if (updates.result && updates.status !== 'completed') {
-      throw new Error(
+      throw new AppError(
+        'TASK_STATE_INVALID',
         'Task execution results must be settled by their execution owner; a Task update cannot replace an execution result.',
       );
     }
@@ -209,23 +213,28 @@ export class TaskRegistry extends TaskExecutionLedger {
       const task = await this.requireTask(taskId);
       const next = updates.status ?? task.status;
       if (isTerminalTaskStatus(task.status) && next !== task.status)
-        throw new Error(`Terminal task cannot transition from ${task.status} to ${next}.`);
+        throw new AppError('TASK_STATE_INVALID', `Terminal task cannot transition from ${task.status} to ${next}.`);
       const semanticsChanged = changesDefinition(updates);
       if (isTerminalTaskStatus(task.status) && semanticsChanged) {
         if (task.status === 'completed') {
-          throw new Error(`Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`);
+          throw new AppError(
+            'TASK_STATE_INVALID',
+            `Completed Task definitions cannot change. ${COMPLETED_TASK_CONTINUATION}`,
+          );
         }
-        throw new Error(
+        throw new AppError(
+          'TASK_STATE_INVALID',
           'Cancelled Task definitions cannot change; explicitly resume the same Task only in a later user-requested turn.',
         );
       }
       if ((next === 'blocked' || next === 'partial') && !(updates.statusReason ?? task.statusReason)?.trim())
-        throw new Error(
+        throw new AppError(
+          'TASK_STATE_INVALID',
           `A ${next} Task requires a statusReason: pass statusReason with the obstacle or the remaining gap.`,
         );
       if (next === 'in_progress') await this.assertDependenciesCompleted(taskId);
       if (next === 'in_progress' && task.executionRequired && !task.currentExecutionId)
-        throw new Error('Executable tasks must be started through startExecution.');
+        throw new AppError('TASK_STATE_INVALID', 'Executable tasks must be started through startExecution.');
       if (next === 'pending' || next === 'blocked' || next === 'partial')
         await this.assertExecutionSettled(
           task,
@@ -266,30 +275,33 @@ export class TaskRegistry extends TaskExecutionLedger {
   private async assertExecutionSettled(task: TaskRecord, refusal: string): Promise<void> {
     if (!task.currentExecutionId) return;
     const active = await this.store.loadExecution(task.currentExecutionId);
-    if (active && !isTerminalExecutionStatus(active.status)) throw new Error(refusal);
+    if (active && !isTerminalExecutionStatus(active.status)) throw new AppError('TASK_STATE_INVALID', refusal);
   }
   async startExecution(taskId: string, options: StartTaskExecutionOptions): Promise<TaskExecutionRecord> {
     return this.store.withLock('state', async () => {
       const task = await this.requireTask(taskId);
       if (task.status === 'cancelled' && !options.resumeCancelled)
-        throw new Error(`Task ${task.id} is cancelled. ${CANCELLED_TASK_GUIDANCE}`);
+        throw new AppError('TASK_STATE_INVALID', `Task ${task.id} is cancelled. ${CANCELLED_TASK_GUIDANCE}`);
       const reviewGap = await reviewReexecutionGap(task, options, this.store);
       if (reviewGap) throw new AppError('TASK_EXECUTION_REQUIREMENTS', reviewGap);
       // A completed ancestor reopens while this work runs again; a cancelled or cancelling one stops it.
       if (task.parentTaskId && (await this.hasUnavailableAncestor(task.parentTaskId, true)))
-        throw new Error('Task ancestor is terminal or cancelling.');
-      if (await this.hasCancellingAncestor(taskId)) throw new Error('Task or ancestor cancellation is in progress.');
+        throw new AppError('TASK_STATE_INVALID', 'Task ancestor is terminal or cancelling.');
+      if (await this.hasCancellingAncestor(taskId))
+        throw new AppError('TASK_STATE_INVALID', 'Task or ancestor cancellation is in progress.');
       await this.assertDependenciesCompleted(taskId);
       await assertTaskExecutionStart(task, options, this.store);
       if (options.resumeCancelled) await this.assertCancelledContinuation(task, options);
       if (task.status === 'in_progress')
-        throw new Error(
+        throw new AppError(
+          'TASK_STATE_INVALID',
           'An in-progress task cannot start another execution. To delegate distinct work while this parent stays active, create a child Task with parentTaskId and dispatch that child. To retry the same Task, settle its current execution first (task_update with a status and result, or task_stop to cancel it); a delegated runner starts its own execution.',
         );
       if (task.currentExecutionId) {
         const current = await this.store.loadExecution(task.currentExecutionId);
         if (current && !isTerminalExecutionStatus(current.status))
-          throw new Error(
+          throw new AppError(
+            'TASK_STATE_INVALID',
             `Task already has an active execution: ${current.id}. Settle it first (task_update with a status and result, or task_stop to cancel it); setting pending does not release it.`,
           );
       }
@@ -299,9 +311,9 @@ export class TaskRegistry extends TaskExecutionLedger {
       const rootBudgetId = parent?.rootBudgetId ?? options.rootBudgetId ?? previous.at(-1)?.rootBudgetId;
       if (rootBudgetId) {
         const rootBudget = await this.store.loadRootBudget(rootBudgetId);
-        if (!rootBudget) throw new Error('Root Task budget does not exist.');
+        if (!rootBudget) throw new AppError('TASK_STATE_INVALID', 'Root Task budget does not exist.');
         const exhausted = rootBudgetExhaustion(rootBudget);
-        if (exhausted) throw new Error(exhausted);
+        if (exhausted) throw new AppError('TASK_STATE_INVALID', exhausted);
       }
       const budget = inheritBudget(options.budget, previous.at(-1)?.budget, parent?.budget);
       validateBudget(budget, true);
@@ -344,22 +356,24 @@ export class TaskRegistry extends TaskExecutionLedger {
       this.assertCurrent(task, execution, options.expectedGeneration);
       if (isTerminalExecutionStatus(execution.status)) {
         if (sameSettlement(execution, options)) return execution;
-        throw new Error(
+        throw new AppError(
+          'TASK_STATE_INVALID',
           'Task execution is already settled with a different terminal result. Inspect the Task with task_get; to continue useful work, start a new execution of the same Task with status=in_progress, preserving its consumption and deadline.',
         );
       }
       if (execution.status === 'cancelling' && options.status !== 'cancelled')
-        throw new Error('Task execution cancellation is in progress.');
-      if (!isTerminalExecutionStatus(options.status)) throw new Error('Execution status is not terminal.');
+        throw new AppError('TASK_STATE_INVALID', 'Task execution cancellation is in progress.');
+      if (!isTerminalExecutionStatus(options.status))
+        throw new AppError('TASK_STATE_INVALID', 'Execution status is not terminal.');
       validateResult(options.result, options.status);
       const validateResultRef = this.options.validateResultRef ?? this.store.validateResultRef;
       if (validateResultRef && !(await validateResultRef(task, options.result)))
-        throw new Error(INVALID_RESULT_REFERENCE);
+        throw new AppError('TASK_STATE_INVALID', INVALID_RESULT_REFERENCE);
       const missing = missingRequirementKeys(task.completionRequirements, options.result.outputs);
       if (options.result.disposition === 'completed' && missing.length)
-        throw new Error(`Task result is missing requirements: ${missing.join(', ')}`);
+        throw new AppError('TASK_STATE_INVALID', `Task result is missing requirements: ${missing.join(', ')}`);
       if (options.result.disposition === 'completed' && options.result.missingRequirements?.length) {
-        throw new Error('Completed task result cannot declare missing requirements.');
+        throw new AppError('TASK_STATE_INVALID', 'Completed task result cannot declare missing requirements.');
       }
       if (options.result.disposition === 'completed') {
         await assertTaskExecutionCompletion(task, execution, this.store);
@@ -399,7 +413,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       const task = await this.requireTask(execution.taskId);
       this.assertCurrent(task, execution, expectedGeneration);
       if (isTerminalExecutionStatus(execution.status) || execution.status === 'cancelling')
-        throw new Error('Settled or cancelling execution cannot return to a running state.');
+        throw new AppError('TASK_STATE_INVALID', 'Settled or cancelling execution cannot return to a running state.');
       execution.status = status;
       execution.updatedAt = Date.now();
       await this.store.saveExecution(execution);
@@ -416,7 +430,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       const task = await this.requireTask(execution.taskId);
       this.assertCurrent(task, execution, expectedGeneration);
       if (isTerminalExecutionStatus(execution.status) || execution.status === 'cancelling')
-        throw new Error('Cannot prepare a settled or cancelling execution.');
+        throw new AppError('TASK_STATE_INVALID', 'Cannot prepare a settled or cancelling execution.');
       await assertTaskExecutionPreparation(task, execution.mode, preparation, this.store);
       if (execution.preparation && JSON.stringify(execution.preparation) !== JSON.stringify(preparation))
         throw new AppError('TASK_EXECUTION_REQUIREMENTS', 'execution preparation is immutable.');
@@ -559,7 +573,8 @@ export class TaskRegistry extends TaskExecutionLedger {
     }
   }
   async cancelTask(taskId: string, reason = 'Cancelled by task owner.'): Promise<TaskRecord> {
-    if (CANCELLING_TASK_TREES.has(taskId)) throw new Error('Task cancellation is already in progress.');
+    if (CANCELLING_TASK_TREES.has(taskId))
+      throw new AppError('TASK_STATE_INVALID', 'Task cancellation is already in progress.');
     CANCELLING_TASK_TREES.add(taskId);
     const marked = new Set([taskId]);
     try {
@@ -579,7 +594,7 @@ export class TaskRegistry extends TaskExecutionLedger {
   private async cancelSingleTask(taskId: string, reason: string): Promise<TaskRecord> {
     const intent = await this.store.withLock('state', async () => {
       const task = await this.requireTask(taskId);
-      if (task.status === 'completed') throw new Error('Completed task cannot be cancelled.');
+      if (task.status === 'completed') throw new AppError('TASK_STATE_INVALID', 'Completed task cannot be cancelled.');
       if (task.status === 'cancelled') return { task, execution: undefined };
       if (!task.currentExecutionId) {
         task.status = 'cancelled';
@@ -626,7 +641,10 @@ export class TaskRegistry extends TaskExecutionLedger {
           await this.emitTaskChange('updated', task);
         }
       });
-      throw new Error('Managed execution cancellation requires a registered abort-and-join owner.');
+      throw new AppError(
+        'TASK_STATE_INVALID',
+        'Managed execution cancellation requires a registered abort-and-join owner.',
+      );
     }
     return this.store.withLock('state', async () => {
       const task = await this.requireTask(taskId);
@@ -634,7 +652,7 @@ export class TaskRegistry extends TaskExecutionLedger {
       this.assertCurrent(task, execution, intent.execution!.generation);
       if (execution.status === 'cancelled' && execution.result?.disposition === 'cancelled') return task;
       if (execution.status !== 'cancelling')
-        throw new Error('Task execution changed while cancellation was in progress.');
+        throw new AppError('TASK_STATE_INVALID', 'Task execution changed while cancellation was in progress.');
       execution.status = 'cancelled';
       execution.result = { disposition: 'cancelled', summary: reason, outputs: {} };
       execution.updatedAt = Date.now();
@@ -652,19 +670,19 @@ export class TaskRegistry extends TaskExecutionLedger {
     await this.store.withLock('state', async () => {
       const task = await this.requireTask(id);
       if (task.executionIds.length)
-        throw new Error('Executed tasks retain their durable results and cannot be deleted.');
+        throw new AppError('TASK_STATE_INVALID', 'Executed tasks retain their durable results and cannot be deleted.');
       const related = (await this.store.listTasks()).filter(
         (candidate) =>
           candidate.id !== id &&
           (candidate.blockedBy.includes(id) || candidate.blocks.includes(id) || candidate.parentTaskId === id),
       );
       if (related.some((candidate) => candidate.parentTaskId === id))
-        throw new Error('Cannot delete a task while child tasks still exist.');
+        throw new AppError('TASK_STATE_INVALID', 'Cannot delete a task while child tasks still exist.');
       for (const candidate of related) {
         if (candidate.currentExecutionId) {
           const active = await this.store.loadExecution(candidate.currentExecutionId);
           if (active && !isTerminalExecutionStatus(active.status))
-            throw new Error(`Cannot revise graph for active task: ${candidate.id}`);
+            throw new AppError('TASK_STATE_INVALID', `Cannot revise graph for active task: ${candidate.id}`);
         }
         candidate.blockedBy = candidate.blockedBy.filter((entry) => entry !== id);
         candidate.blocks = candidate.blocks.filter((entry) => entry !== id);

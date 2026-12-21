@@ -49,6 +49,13 @@ export const errorContractRestrictions = [
     message: 'A rethrow inside catch passes { cause } so the original failure stays inspectable.',
   },
 ];
+// Task chain: every failure the model or the store can read is an AppError with a registered code.
+export const taskErrorRestrictions = ["NewExpression[callee.name='Error']", "CallExpression[callee.name='Error']"].map(
+  (selector) => ({
+    selector,
+    message: 'Throw AppError with a registered code (src/shared/errors/errorCodes.ts) instead of a plain Error.',
+  }),
+);
 // Boundary parsing (ARCHITECTURE.md): parsed JSON is validated with a schema, never cast. `as unknown` stays allowed,
 // since it only replaces JSON.parse's `any` with a type that must be narrowed before use.
 const jsonParseCall = "CallExpression[callee.object.name='JSON'][callee.property.name='parse']";
@@ -652,5 +659,25 @@ export default [
     files: ['src/main/**/*.test.ts', 'src/main/testing/**/*.ts', 'src/shared/**/*.test.ts', 'src/preload/**/*.test.ts'],
     ignores: ['src/main/platform/**'],
     rules: { 'no-restricted-syntax': ['error', ...hostPlatformRestrictions, ...sourceTextRestrictions] },
+  },
+  // Last, because a later block's no-restricted-syntax replaces an earlier one's.
+  {
+    files: ['src/main/agent-runtime/tasks/**/*.ts'],
+    ignores: productionCode.ignores,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...new Map(
+          [
+            ...errorContractRestrictions,
+            ...boundaryParseRestrictions,
+            ...inlineHexStyleRestrictions,
+            ...processCodeRestrictions,
+            ...syncStorageRestrictions,
+            ...taskErrorRestrictions,
+          ].map((restriction) => [restriction.selector, restriction]),
+        ).values(),
+      ],
+    },
   },
 ];

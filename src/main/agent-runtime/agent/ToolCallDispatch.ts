@@ -4,6 +4,7 @@
  * not started still ends with its reason, so the work trace shows why instead of leaving it pending.
  */
 
+import { errorCodeOf } from '@shared/errors/appError';
 import { executeConcurrentToolGroups } from './ConcurrentToolScheduler';
 import type { ToolExecutor } from './AgentLoop';
 import type { EventStream } from '../core/EventStream';
@@ -90,7 +91,8 @@ export async function executeToolCalls(
         );
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        result = createToolCallFailure(toolCall, `Error: ${message}`);
+        const code = errorCodeOf(err);
+        result = createToolCallFailure(toolCall, `Error: ${message}`, code ? { code } : undefined);
       }
     } else {
       result = createToolCallFailure(toolCall, `Tool "${toolCall.name}" not available (no executor configured)`);

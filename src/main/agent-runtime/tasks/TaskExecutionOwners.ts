@@ -1,10 +1,12 @@
+import { AppError } from '@shared/errors/appError';
 import type { TaskExecutionRecord } from './TaskContracts';
 
 type CancellationOwner = (execution: TaskExecutionRecord) => Promise<void>;
 const owners = new Map<string, CancellationOwner>();
 
 export function registerTaskExecutionCancellationOwner(executionId: string, owner: CancellationOwner): () => void {
-  if (owners.has(executionId)) throw new Error(`Task execution already has a cancellation owner: ${executionId}`);
+  if (owners.has(executionId))
+    throw new AppError('TASK_STATE_INVALID', `Task execution already has a cancellation owner: ${executionId}`);
   owners.set(executionId, owner);
   return () => {
     if (owners.get(executionId) === owner) owners.delete(executionId);

@@ -376,18 +376,18 @@ export function createSkillReadTool(
       const skillKey = typeof args.skill_id === 'string' ? args.skill_id.trim() : '';
       if (!skillKey) {
         return {
-          content: [{ type: 'text', text: 'skill_id is required.' }],
+          content: [{ type: 'text', text: 'TOOL_ARGUMENTS_INVALID: skill_id is required.' }],
           isError: true,
-          details: { skillId: '', agentId },
+          details: { code: 'TOOL_ARGUMENTS_INVALID', skillId: '', agentId },
         };
       }
 
       const skill = agentRuntimeConfigService.loadSkill(skillKey, context?.projectRootPath ?? undefined, agentId);
       if (!skill) {
         return {
-          content: [{ type: 'text', text: `Skill is not configured: ${skillKey}` }],
+          content: [{ type: 'text', text: `SKILL_UNAVAILABLE: Skill is not configured: ${skillKey}` }],
           isError: true,
-          details: { skillId: skillKey, agentId },
+          details: { code: 'SKILL_UNAVAILABLE', skillId: skillKey, agentId },
         };
       }
 

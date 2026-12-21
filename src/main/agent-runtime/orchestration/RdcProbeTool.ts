@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { RDC_PROBE_ACTIONS } from '@shared/constants/rdcProbe';
 import { ownsReplayLifecycle } from '@shared/types/agentManifest';
 import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
-import { AppError } from '@shared/errors/appError';
+import { AppError, errorCodeOf } from '@shared/errors/appError';
 import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
 import { parseRdcNativeResult, RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
 import { assertRdcLeaseBinding } from '../../rdc/RdcOperationPolicy';
@@ -169,7 +169,8 @@ export const RDC_PROBE_TOOL_SPEC: AgentToolSpec = {
 
 function fail(error: unknown): AgentToolResult<Record<string, unknown>> {
   const message = error instanceof Error ? error.message : String(error);
-  return { content: [{ type: 'text', text: message }], isError: true, details: { code: message.split(':')[0] } };
+  const code = errorCodeOf(error);
+  return { content: [{ type: 'text', text: message }], isError: true, ...(code ? { details: { code } } : {}) };
 }
 
 function textResult(payload: Record<string, unknown>): AgentToolResult<Record<string, unknown>> {

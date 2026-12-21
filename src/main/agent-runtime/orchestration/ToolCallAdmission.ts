@@ -17,6 +17,7 @@ import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { AgentTool } from '../agent/AgentTool';
 import type { ToolCallContent, ToolResultMessage } from '../core/types';
 import type { ToolCall } from '@shared/types/tool';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { AgentRole } from '@shared/types/agent';
 
 /** The runtime allowlist checks a call passes before permission review (RuntimeToolAssembly). */
@@ -62,13 +63,14 @@ export type DenyTool = (reason?: string, details?: object) => Promise<ToolResult
 export type AdmissionGate<T> =
   { ok: true; value: T } | { ok: false; result: ToolResultMessage | Promise<ToolResultMessage> };
 
-export function errorToolResult(toolCall: ToolCall, text: string): ToolResultMessage {
+export function errorToolResult(toolCall: ToolCall, text: string, code?: ErrorCode): ToolResultMessage {
   return {
     role: 'toolResult',
     toolCallId: toolCall.id,
     toolName: toolCall.name,
     content: [{ type: 'text', text }],
     isError: true,
+    ...(code ? { details: { code } } : {}),
     timestamp: Date.now(),
   };
 }

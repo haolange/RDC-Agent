@@ -210,7 +210,8 @@ export class FileTaskStore implements TaskStore {
     for (const execution of changes.executions ?? []) state.executions[execution.id] = clone(execution);
     for (const message of changes.messages ?? []) {
       const entries = state.messages[message.executionId] ?? [];
-      if (entries.some((entry) => entry.id === message.id)) throw new Error(`Duplicate task message: ${message.id}`);
+      if (entries.some((entry) => entry.id === message.id))
+        throw new AppError('TASK_STATE_INVALID', `Duplicate task message: ${message.id}`);
       state.messages[message.executionId] = [...entries, clone(message)];
     }
     for (const budget of changes.rootBudgets ?? []) state.rootBudgets[budget.id] = clone(budget);
@@ -380,18 +381,19 @@ function validateState(state: TaskStateDocument): void {
       budget.toolCalls > budget.maxToolCalls ||
       budget.subagents > budget.maxSubagents
     ) {
-      throw new Error(`Malformed root Task budget: ${id}.`);
+      throw new AppError('STORAGE_CORRUPT', `Malformed root Task budget: ${id}.`);
     }
   }
   for (const [id, task] of Object.entries(state.tasks)) {
     if (task.executionRequirements !== undefined) {
       TaskExecutionRequirementsSchema.parse(task.executionRequirements);
-      if (task.executionRequired !== true) throw new Error(`Malformed constrained task without execution: ${id}.`);
+      if (task.executionRequired !== true)
+        throw new AppError('STORAGE_CORRUPT', `Malformed constrained task without execution: ${id}.`);
       if (
         !Array.isArray(task.executionRequirements.requiredSkillIds) ||
         !Array.isArray(task.executionRequirements.independentOfTaskIds)
       )
-        throw new Error(`Malformed canonical task requirements: ${id}.`);
+        throw new AppError('STORAGE_CORRUPT', `Malformed canonical task requirements: ${id}.`);
     }
     if (
       task.id !== id ||
@@ -408,47 +410,50 @@ function validateState(state: TaskStateDocument): void {
         (typeof task.creationTurnRef !== 'string' || !task.creationTurnRef.trim())) ||
       !['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled'].includes(task.status)
     ) {
-      throw new Error(`Malformed canonical task record: ${id}.`);
+      throw new AppError('STORAGE_CORRUPT', `Malformed canonical task record: ${id}.`);
     }
     if (task.parentTaskId && !state.tasks[task.parentTaskId])
-      throw new Error(`Task ${id} references missing parent ${task.parentTaskId}.`);
+      throw new AppError('STORAGE_CORRUPT', `Task ${id} references missing parent ${task.parentTaskId}.`);
     for (const dependency of task.blockedBy) {
-      if (!state.tasks[dependency]) throw new Error(`Task ${id} references missing dependency ${dependency}.`);
+      if (!state.tasks[dependency])
+        throw new AppError('STORAGE_CORRUPT', `Task ${id} references missing dependency ${dependency}.`);
       if (!state.tasks[dependency]!.blocks.includes(id))
-        throw new Error(`Task dependency links are not reciprocal: ${dependency} -> ${id}.`);
+        throw new AppError('STORAGE_CORRUPT', `Task dependency links are not reciprocal: ${dependency} -> ${id}.`);
     }
     for (const blocked of task.blocks) {
       if (!state.tasks[blocked]?.blockedBy.includes(id))
-        throw new Error(`Task dependency links are not reciprocal: ${id} -> ${blocked}.`);
+        throw new AppError('STORAGE_CORRUPT', `Task dependency links are not reciprocal: ${id} -> ${blocked}.`);
     }
     for (const executionId of task.executionIds)
-      if (!state.executions[executionId]) throw new Error(`Task ${id} references missing execution ${executionId}.`);
+      if (!state.executions[executionId])
+        throw new AppError('STORAGE_CORRUPT', `Task ${id} references missing execution ${executionId}.`);
     if (task.currentExecutionId && state.executions[task.currentExecutionId]?.taskId !== id)
-      throw new Error(`Task ${id} references an invalid current execution.`);
+      throw new AppError('STORAGE_CORRUPT', `Task ${id} references an invalid current execution.`);
   }
   for (const [id, execution] of Object.entries(state.executions)) {
     if (execution.preparation !== undefined) TaskExecutionPreparationSchema.parse(execution.preparation);
     if (execution.runtimeEpochs !== undefined) {
       if (!Array.isArray(execution.runtimeEpochs) || !execution.preparation)
-        throw new Error(`Malformed runtime epochs: ${id}.`);
+        throw new AppError('STORAGE_CORRUPT', `Malformed runtime epochs: ${id}.`);
       let previous = execution.preparation.runtimeFingerprint;
       for (const epoch of execution.runtimeEpochs) {
         TaskRuntimeEpochSchema.parse(epoch);
         if (epoch.previousFingerprint !== previous || epoch.runtimeFingerprint === previous)
-          throw new Error(`Broken runtime epoch chain: ${id}.`);
+          throw new AppError('STORAGE_CORRUPT', `Broken runtime epoch chain: ${id}.`);
         previous = epoch.runtimeFingerprint;
       }
     }
     if (execution.independentSources !== undefined) {
-      if (!Array.isArray(execution.independentSources)) throw new Error(`Malformed independent source binding: ${id}.`);
+      if (!Array.isArray(execution.independentSources))
+        throw new AppError('STORAGE_CORRUPT', `Malformed independent source binding: ${id}.`);
       execution.independentSources.forEach((source) => TaskIndependentSourceSchema.parse(source));
     }
     const owner = state.tasks[execution.taskId];
     if (execution.id !== id || !owner || !owner.executionIds.includes(id) || !wellFormedExecution(execution)) {
-      throw new Error(`Malformed canonical task execution: ${id}.`);
+      throw new AppError('STORAGE_CORRUPT', `Malformed canonical task execution: ${id}.`);
     }
     if (execution.rootBudgetId && !state.rootBudgets[execution.rootBudgetId]) {
-      throw new Error(`Execution references missing root budget: ${id}.`);
+      throw new AppError('STORAGE_CORRUPT', `Execution references missing root budget: ${id}.`);
     }
     const expectedDisposition =
       execution.status === 'completed'
@@ -464,15 +469,15 @@ function validateState(state: TaskStateDocument): void {
       (expectedDisposition && execution.result?.disposition !== expectedDisposition) ||
       (!expectedDisposition && execution.result !== undefined)
     )
-      throw new Error(`Execution status/result contradiction: ${id}.`);
+      throw new AppError('STORAGE_CORRUPT', `Execution status/result contradiction: ${id}.`);
     if (execution.result && Boolean(execution.result.resultRef) !== Boolean(execution.result.resultHash)) {
-      throw new Error(`Execution result reference/hash contradiction: ${id}.`);
+      throw new AppError('STORAGE_CORRUPT', `Execution result reference/hash contradiction: ${id}.`);
     }
   }
   for (const [executionId, messages] of Object.entries(state.messages)) {
     const execution = state.executions[executionId];
     if (!execution || !Array.isArray(messages))
-      throw new Error(`Messages reference missing execution: ${executionId}.`);
+      throw new AppError('STORAGE_CORRUPT', `Messages reference missing execution: ${executionId}.`);
     const sequences = new Set<number>();
     for (const message of messages) {
       if (
@@ -488,7 +493,7 @@ function validateState(state: TaskStateDocument): void {
         !message.body.trim() ||
         sequences.has(message.sequence)
       )
-        throw new Error(`Malformed task execution message: ${message.id}.`);
+        throw new AppError('STORAGE_CORRUPT', `Malformed task execution message: ${message.id}.`);
       sequences.add(message.sequence);
     }
   }

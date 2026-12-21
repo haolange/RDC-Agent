@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppError } from '@shared/errors/appError';
 import { parseInvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import * as investigationPlanning from '../../rdc/prepareInvestigationPlan';
 
@@ -1001,6 +1002,42 @@ describe('ToolExecutorFactory', () => {
       pin.mockRestore();
     }
   });
+  it('puts the registered code of a thrown AppError into the tool result details', async () => {
+    const execute = vi.fn(async () => {
+      throw new AppError('TASK_STATE_INVALID', 'not allowed now');
+    });
+    const toolMap = new Map([
+      [
+        'shell',
+        {
+          name: 'shell',
+          description: 'shell',
+          parameters: shellTool.parameters,
+          spec: shellTool.spec,
+          validateArgs: shellTool.validateArgs,
+          execute,
+        },
+      ],
+    ]);
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    const result = await preparedExecutor(factory, 'general', ['shell'], 'coded-throw', {
+      effectivePlan: {
+        routeCapability: TEST_ROUTE_CAPABILITY,
+        toolAllowlist: ['shell'],
+        skillIntersection: null,
+        activatedDeferredTools: [],
+      } as never,
+    }).execute({ type: 'toolCall', id: 'coded', name: 'shell', arguments: { command: 'echo x' } });
+    expect(result.isError).toBe(true);
+    expect(result.details).toEqual({ code: 'TASK_STATE_INVALID' });
+  });
+
   it('keeps ordinary small shell stdout inline without adding catalog evidence', async () => {
     const original = { content: [{ type: 'text' as const, text: 'bounded output' }], details: { exitCode: 0 } };
     const execute = vi.fn(async () => original);
@@ -1133,7 +1170,7 @@ describe('ToolExecutorFactory', () => {
         );
       } else {
         expect(pin).not.toHaveBeenCalled();
-        expect(result.details).toBeUndefined();
+        expect(result.details).not.toEqual(original.details);
       }
     } finally {
       pin.mockRestore();

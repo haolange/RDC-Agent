@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DELEGATION_CAPSULE_ERROR, parseDelegationCapsule } from '../orchestration/delegationCapsule';
+import { parseDelegationCapsule } from '../orchestration/delegationCapsule';
 import { investigationMethodCapsule } from '../../testing/fixtures/investigationMethodCases';
 import {
   applyDelegationCapsuleToPromptPlan,
@@ -57,7 +57,9 @@ describe('DelegationCapsule', () => {
   });
 
   it('fails closed when required fields are missing or empty', () => {
-    expect(() => parseDelegationCapsule({ task: 'only task' })).toThrow(DELEGATION_CAPSULE_ERROR);
+    expect(() => parseDelegationCapsule({ task: 'only task' })).toThrow(
+      expect.objectContaining({ code: 'DELEGATION_CAPSULE_INVALID' }),
+    );
     expect(() => parseDelegationCapsule(validCapsule({ goal: '   ' }))).toThrow(/goal/);
     expect(() =>
       parseDelegationCapsule({
