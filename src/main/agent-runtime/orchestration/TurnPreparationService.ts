@@ -36,7 +36,7 @@ import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
 import { deferredToolFacts, partitionDeferredTools, preactivateRequiredTools } from './deferredTools';
-import { assertClosingReviewRouteReady, createReviewRoutes } from './ReviewRoutes';
+import { assertClosingReviewRouteReady, createReviewRoutes, type ReviewTurnRoute } from './ReviewRoutes';
 import {
   countContinuationDecisions,
   type FrozenAttachmentManifestEntry,
@@ -44,6 +44,7 @@ import {
   type PreparedAgentTurnContext,
   type RuntimeToolResolver,
 } from './orchestratorTypes';
+import type { AgentModelSettings } from '@shared/types/settings';
 import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { EffectiveAgentProfile } from '../../settings/agent-manifests/agentRuntimeTypes';
@@ -445,9 +446,6 @@ export class TurnPreparationService {
         },
         preparedAt: nowMs(),
       };
-      const reviewRoutes = createReviewRoutes(turnSettings.agentModels, input, !!approvedExecution);
-      if (reviewRoutes.closingReview && !input.frozenDelegationCapsule)
-        await assertClosingReviewRouteReady(reviewRoutes.closingReview, input.providerId, input.signal);
       return {
         summary,
         selectedModelId: input.selectedModelId,
@@ -475,7 +473,7 @@ export class TurnPreparationService {
           mcpConnectionErrors,
           mcpLease,
           credentialHandle: input.credentialHandle,
-          ...reviewRoutes,
+          ...(await readyReviewRoutes(turnSettings.agentModels, input, !!approvedExecution)),
           promptCache,
           effectivePlan,
           approvedExecution,
@@ -486,6 +484,21 @@ export class TurnPreparationService {
       throw error;
     }
   }
+}
+
+/**
+ * The turn's review routes. An approved execution's own closing review must be able to run before the turn commits;
+ * a delegated child closes on its own contract and is not reviewed.
+ */
+async function readyReviewRoutes(
+  agentModels: AgentModelSettings,
+  input: ReviewTurnRoute & { frozenDelegationCapsule?: unknown; signal?: AbortSignal },
+  approved: boolean,
+) {
+  const routes = createReviewRoutes(agentModels, input, approved);
+  if (routes.closingReview && !input.frozenDelegationCapsule)
+    await assertClosingReviewRouteReady(routes.closingReview, input.providerId, input.signal);
+  return routes;
 }
 
 /**

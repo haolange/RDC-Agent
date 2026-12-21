@@ -16,7 +16,7 @@ import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
 import { RECORD_ID_POLICIES, VISUAL_REPORT_EXAMPLE } from './investigationWriteGuides';
-import { replayHostFacts, withHostWorldStateFacts, type ReplayHostFacts } from './worldStateHostFacts';
+import { replayHostFacts, withHostWorldStateFacts } from './worldStateHostFacts';
 import { recordKeyOf } from './investigationRecordKeys';
 import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
 import {
@@ -28,6 +28,7 @@ import {
   writeAsDelegate,
 } from './investigationDelegatedWrite';
 import { prepareWrite, type RequestedWrite } from './investigationWritePreparation';
+import type { RdcLeaseIdentity } from '../rdc/RdcTurnBindings';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
 export interface InvestigationToolDependencies {
   service: InvestigationArtifactService;
@@ -256,10 +257,13 @@ function writeInvestigationRecord(
   sessionId: string | null | undefined,
   args: Record<string, unknown>,
   turnMission: InvestigationMission | null,
-  replay: ReplayHostFacts | null,
+  replay: RdcLeaseIdentity | null,
 ): { result: ReturnType<InvestigationArtifactService['writeRecord']>; notes: string[] } {
   let requested = requestedWrite(args);
-  const host = requested.kind === 'world_state' && replay ? withHostWorldStateFacts(requested.record, replay) : null;
+  const host =
+    requested.kind === 'world_state' && replay
+      ? withHostWorldStateFacts(requested.record, replayHostFacts(replay))
+      : null;
   if (host) requested = { ...requested, record: host.record };
   const owner = delegatedArtifactOwner(sessionId);
   if (!sessionId?.trim())
@@ -355,13 +359,12 @@ function createInvestigationWriteTool(
     },
     async execute(_id, args, _signal, _onUpdate, context) {
       try {
-        const identity = context?.rdcBinding?.identity;
         const { result, notes } = writeInvestigationRecord(
           deps.service,
           sessionId,
           args,
           deps.turnMission?.() ?? null,
-          identity ? replayHostFacts(identity) : null,
+          context?.rdcBinding?.identity ?? null,
         );
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         const resolved = (result.echo ?? []).map(

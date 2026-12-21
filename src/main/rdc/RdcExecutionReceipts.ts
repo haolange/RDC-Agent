@@ -205,6 +205,20 @@ export interface RdcReplayState {
   unreadableReceipts?: number;
 }
 
+/** The signed interventions a replay has seen, read in one pass: how many are in effect, and whether any was signed. */
+export function replayInterventionHistory(
+  store: Pick<RdcExecutionReceipts, 'listEach'>,
+  identity: RdcLeaseIdentity,
+): { active: number; signed: boolean; unreadableReceipts: number } {
+  const entries = store.listEach(replayIncarnation(identity).sessionId);
+  const receipts = entries.flatMap((entry) => ('error' in entry ? [] : [entry.receipt])).filter(onReplay(identity));
+  return {
+    active: outstandingInterventions(receipts).length,
+    signed: receipts.some((receipt) => receipt.evidence.kind === 'intervention'),
+    unreadableReceipts: entries.filter((entry) => 'error' in entry).length,
+  };
+}
+
 /**
  * What the host knows about a replay's signed replacements at the start of a call, stamped onto every RDC output so a
  * reader can tell which experiment phase a reading belongs to. An unverifiable receipt is counted, not trusted.

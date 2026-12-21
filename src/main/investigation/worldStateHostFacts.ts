@@ -1,4 +1,4 @@
-import { rdcExecutionReceipts, receiptsForReplay, replayStateAt } from '../rdc/RdcExecutionReceipts';
+import { rdcExecutionReceipts, replayInterventionHistory } from '../rdc/RdcExecutionReceipts';
 import { InvestigationError } from './investigationErrors';
 import type { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
 import type { RdcLeaseIdentity } from '../rdc/RdcTurnBindings';
@@ -15,14 +15,13 @@ export interface ReplayHostFacts {
 
 export function replayHostFacts(
   identity: RdcLeaseIdentity,
-  store: Pick<RdcExecutionReceipts, 'list' | 'listEach'> = rdcExecutionReceipts,
+  store: Pick<RdcExecutionReceipts, 'listEach'> = rdcExecutionReceipts,
 ): ReplayHostFacts {
-  const state = replayStateAt(store, identity);
-  const signed = receiptsForReplay(store, identity).some((receipt) => receipt.evidence.kind === 'intervention');
+  const history = replayInterventionHistory(store, identity);
   return {
-    readable: !state.unreadableReceipts,
-    activeInterventions: state.activeReplacements.length,
-    rolledBack: signed && state.activeReplacements.length === 0,
+    readable: history.unreadableReceipts === 0,
+    activeInterventions: history.active,
+    rolledBack: history.signed && history.active === 0,
   };
 }
 
