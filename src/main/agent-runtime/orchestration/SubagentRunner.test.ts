@@ -72,6 +72,18 @@ vi.mock('../../settings/agent-manifests/AgentManifestService', () => ({
         compiledRoute: { agentId: 'debugger', providerId: 'openai', modelId: 'gpt-5.6-sol' },
       },
       {
+        id: 'analyzer',
+        enabled: true,
+        instructions: 'Analyzer profile instructions',
+        tools: [],
+        skills: [],
+        mcpServers: [],
+        handoffs: [],
+        agents: ['general'],
+        completionContract: 'investigation-report',
+        compiledRoute: { agentId: 'analyzer', providerId: 'openai', modelId: 'gpt-5.6-sol' },
+      },
+      {
         id: 'general',
         enabled: true,
         instructions: 'General profile instructions',
@@ -693,6 +705,31 @@ describe('SubagentRunner', () => {
     ).rejects.toThrow(
       /SUBAGENT_DELEGATE_DENIED.*ask is not an Agent this turn may delegate to\. It may delegate to: debugger, general\./,
     );
+  });
+
+  it('never delegates to a Mission, including a Mission that omits profile and would run as itself', async () => {
+    const runner = wireSubagentRunner({
+      sendProfileMessage: async () => 'child done',
+      systemPromptForAgent: () => 'fallback',
+      getActiveTurn: () =>
+        ({
+          ...delegatingTurn(),
+          runtimePlan: { profileDelegates: ['general', 'analyzer'], accessCeiling: 'full' },
+        }) as unknown as TurnHandle,
+    });
+    const [missionTool] = runner.createSubagentTools('analyzer', 'sess-1');
+    await expect(
+      missionTool.execute('tc-self', testCapsule({ task: 'plan more' }) as unknown as Record<string, unknown>),
+    ).rejects.toThrow(
+      /SUBAGENT_DELEGATE_DENIED.*analyzer is not an Agent this turn may delegate to\. It may delegate to: general\./,
+    );
+    const [generalTool] = runner.createSubagentTools('general', 'sess-1');
+    await expect(
+      generalTool.execute(
+        'tc-mission',
+        testCapsule({ task: 'plan more', profile: 'analyzer' }) as unknown as Record<string, unknown>,
+      ),
+    ).rejects.toThrow(/SUBAGENT_DELEGATE_DENIED.*It may delegate to: general\./);
   });
 
   it.each([{ model: 'openai:gpt-5.6-sol' }, { reasoningLevel: 'low' }])(

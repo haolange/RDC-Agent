@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { generateEventId } from '@shared/utils/id';
 import { DELEGATION_CAPSULE_JSON_SCHEMA } from '@shared/types/delegationCapsule';
 import { AppError } from '@shared/errors/appError';
+import { agentManifestService } from '../../settings/agent-manifests/AgentManifestService';
+import { appPathService } from '../../runtime/AppPathService';
 import { delegationCapsuleArtifactRefs } from '../prompt/DelegationCapsuleCompiler';
 import {
   TaskRegistry,
@@ -95,9 +97,27 @@ async function settleWaitedExecution(
 const delegationFailed = (result: { status: string }, produced: TaskCompletionResult, settled: TaskCompletionResult) =>
   result.status !== 'complete' || settled.disposition !== produced.disposition;
 
+/**
+ * The Agents this turn may delegate to: itself and its frozen delegates, never a Mission. A Mission plans and closes
+ * on its report contract, which a delegated child can neither write nor meet.
+ */
+function delegationTargets(
+  parent: string,
+  delegates: readonly string[] = [],
+  projectRootPath: string | null = null,
+): string[] {
+  const missions = new Set(
+    agentManifestService
+      .getEffectiveProfiles(appPathService.getRuntimePaths(), projectRootPath ?? undefined)
+      .filter((profile) => profile.completionContract === 'investigation-report')
+      .map((profile) => profile.id),
+  );
+  return [parent, ...delegates.filter((id) => id !== parent)].filter((id) => !missions.has(id));
+}
+
 /** A refused delegation target, with the Agents this turn can delegate to instead. */
-const delegateDeniedText = (target: string, parent: string, delegates: readonly string[]) =>
-  `${target} is not an Agent this turn may delegate to. It may delegate to: ${[parent, ...delegates.filter((id) => id !== parent)].join(', ')}. Work that needs another Agent goes to one of these, or into the plan for the phase that has that Agent.`;
+const delegateDeniedText = (target: string, allowed: readonly string[]) =>
+  `${target} is not an Agent this turn may delegate to. It may delegate to: ${allowed.join(', ')}. Work that needs another Agent goes to one of these, or into the plan for the phase that has that Agent.`;
 
 const backgroundStartedText = (executionId: string, capsule: DelegationCapsule, notes: readonly string[]) =>
   [`Background subagent started: ${executionId}`, ...notes, ...delegationAdmissionNotes(capsule)].join('\n');
@@ -220,7 +240,7 @@ export function createSubagentTools(
     name: 'subagent',
     label: 'Subagent',
     description:
-      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Task with a required profile and methods supplies them when the Capsule omits profile or requiredSkillIds (the result says so); naming a different profile is refused. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
+      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Mission (Debugger, Analyzer, Optimizer) is never a target, so a Mission always names the Agent it delegates to. A Task with a required profile and methods supplies them when the Capsule omits profile or requiredSkillIds (the result says so); naming a different profile is refused. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
     parameters: {
       ...DELEGATION_CAPSULE_JSON_SCHEMA,
       properties: {
@@ -277,14 +297,6 @@ export function createSubagentTools(
       capsule = defaults.capsule;
       const notes = defaults.notes;
       const targetProfile = (capsule.profile?.trim() || parentAgentId) as AgentRole;
-      const delegates = turn?.runtimePlan?.profileDelegates ?? [];
-      const authorized =
-        delegates.length === 0
-          ? targetProfile === parentAgentId
-          : targetProfile === parentAgentId || delegates.includes(targetProfile);
-      if (!authorized) {
-        throw new AppError('SUBAGENT_DELEGATE_DENIED', delegateDeniedText(targetProfile, parentAgentId, delegates));
-      }
       const parentAccessCeiling = turn?.runtimePlan?.accessCeiling;
       if (!parentAccessCeiling) {
         throw new AppError(
@@ -292,10 +304,14 @@ export function createSubagentTools(
           "delegation needs the delegating turn's frozen runtime plan.",
         );
       }
+      const projectRootPath = turn.eventSink?.projectRootPath ?? null;
+      const allowed = delegationTargets(parentAgentId, turn.runtimePlan?.profileDelegates, projectRootPath);
+      if (!allowed.includes(targetProfile)) {
+        throw new AppError('SUBAGENT_DELEGATE_DENIED', delegateDeniedText(targetProfile, allowed));
+      }
       const effectiveParentExecutionId = delegationParentExecutionId(inheritedScope, parentExecutionId, notes);
       if (taskId && inheritedScope)
         await assertDescendantTask(inheritedScope.ownerSessionId, inheritedScope.rootTaskId, taskId);
-      const projectRootPath = turn.eventSink?.projectRootPath ?? null;
       capsule = await admitDelegationSubjects({ ownerSessionId, taskId, capsule, targetProfile, projectRootPath });
       if (mode === 'background') {
         const denial = backgroundRequirementDenial(taskId, ownerSessionId, startBackground !== undefined);

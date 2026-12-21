@@ -73,7 +73,7 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
     profile: {
       ...stringSchema,
       description:
-        'Agent identity ID, e.g. general; omit to use the calling identity. Model and reasoning come from that Agent configuration.',
+        'Agent identity ID, e.g. general; omit to use the calling identity, which a Mission cannot do. Model and reasoning come from that Agent configuration.',
     },
   }),
   // The list fields are optional: omitted means empty.

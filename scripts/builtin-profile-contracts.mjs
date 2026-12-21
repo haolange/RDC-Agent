@@ -266,7 +266,10 @@ export function assertParsedProfileContracts(id, definition) {
     assertIncludesAll(tools, GENERAL_REQUIRED_TOOLS, 'General tools');
     assert(skills.includes('execution-orchestrator'), 'General must arm execution-orchestrator');
     assert(definition.maxTurns === undefined, 'General must not impose a default max-turns ceiling');
-    assertIncludesAll(agents, ['debugger', 'analyzer', 'optimizer'], 'General agents');
+    assert(
+      !agents.some((agent) => ['debugger', 'analyzer', 'optimizer'].includes(agent)),
+      'General agents must not list a Mission: a Mission plans and closes on its report contract, never as a delegated child',
+    );
     assert(handoffs.length === 0, 'General handoffs must be empty');
     assert(definition.accessCeiling === undefined, 'General omits access-ceiling and therefore keeps the full ceiling');
     assert(

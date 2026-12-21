@@ -17,9 +17,6 @@ skills:
   - execution-orchestrator
 mcp-servers: []
 agents:
-  - debugger
-  - analyzer
-  - optimizer
   - investigator
   - executor
   - verifier

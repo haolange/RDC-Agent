@@ -1787,9 +1787,6 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "maxWallTimeMs": 9007199254740991,
     },
     "profileDelegates": [
-      "debugger",
-      "analyzer",
-      "optimizer",
       "investigator",
       "executor",
       "verifier",
@@ -1803,7 +1800,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f08c7390a4078a7ce4dc4cda1c6c4c338b14143bc5c778f0a7c5d10cc2ccc1e1",
+      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2019,9 +2016,6 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "maxWallTimeMs": 9007199254740991,
     },
     "profileDelegates": [
-      "debugger",
-      "analyzer",
-      "optimizer",
       "investigator",
       "executor",
       "verifier",
@@ -2035,7 +2029,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f08c7390a4078a7ce4dc4cda1c6c4c338b14143bc5c778f0a7c5d10cc2ccc1e1",
+      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2250,9 +2244,6 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "maxWallTimeMs": 9007199254740991,
     },
     "profileDelegates": [
-      "debugger",
-      "analyzer",
-      "optimizer",
       "investigator",
       "executor",
       "verifier",
@@ -2266,7 +2257,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f08c7390a4078a7ce4dc4cda1c6c4c338b14143bc5c778f0a7c5d10cc2ccc1e1",
+      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2481,9 +2472,6 @@ exports[`turn preparation characterization > general · session 1`] = `
       "maxWallTimeMs": 9007199254740991,
     },
     "profileDelegates": [
-      "debugger",
-      "analyzer",
-      "optimizer",
       "investigator",
       "executor",
       "verifier",
@@ -2497,7 +2485,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f08c7390a4078a7ce4dc4cda1c6c4c338b14143bc5c778f0a7c5d10cc2ccc1e1",
+      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2716,9 +2704,6 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "maxWallTimeMs": 9007199254740991,
     },
     "profileDelegates": [
-      "debugger",
-      "analyzer",
-      "optimizer",
       "investigator",
       "executor",
       "verifier",
@@ -2732,7 +2717,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "f08c7390a4078a7ce4dc4cda1c6c4c338b14143bc5c778f0a7c5d10cc2ccc1e1",
+      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
     },
     "profileSkills": [
       "execution-orchestrator",
