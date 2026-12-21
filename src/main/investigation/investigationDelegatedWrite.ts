@@ -9,11 +9,13 @@ import {
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import type { ChallengeRecord, ExperimentRecord, ExperimentStatus } from '@shared/types/renderdocInvestigation';
 import type {
-  InvestigationArtifactService,
   InvestigationIndexEntry,
   InvestigationReadResult,
   InvestigationWriteInput,
+  InvestigationWriteResult,
 } from './InvestigationArtifactService';
+import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 import type { DelegateLimits, RequestedWrite } from './investigationWritePreparation';
 
 /** The statuses that close an Experiment design; the runner that signed it chooses among them. */
@@ -41,8 +43,7 @@ function settlesParentDesign(previous: InvestigationReadResult, input: Investiga
  * current open version and keeps what the Challenge disputes, so the closing write cannot reword the record it closes.
  */
 export function settleDelegatedChallenge(
-  service: InvestigationArtifactService,
-  owner: string,
+  snapshot: InvestigationSnapshot,
   sessionId: string,
   input: RequestedWrite,
 ): RequestedWrite | null {
@@ -50,9 +51,9 @@ export function settleDelegatedChallenge(
   const closing = (input.record ?? {}) as Partial<Record<keyof ChallengeRecord, unknown>>;
   if ((closing.status !== 'resolved' && closing.status !== 'wont_fix') || typeof closing.challengeId !== 'string')
     return null;
-  const entry = service.currentRecordVersion(owner, 'challenge', closing.challengeId);
+  const entry = snapshot.currentRecordVersion('challenge', closing.challengeId);
   if (!entry) return null;
-  const open = service.readRecord(owner, entry.artifactId);
+  const open = snapshot.record(entry.artifactId);
   const disputed = open.record as ChallengeRecord;
   const granted = delegatedArtifactReferences(sessionId)?.some((ref) => ref.uri === open.contentUri) === true;
   if (disputed.status !== 'open' || !granted) return null;
@@ -73,18 +74,13 @@ export const SETTLED_CHALLENGE_NOTE =
  * it was granted, replacing only what it wrote (or inherited from its Task's earlier runs), apart from the two
  * settlements above. `settled` marks the Challenge settlement already applied to the write.
  */
-export function delegateLimits(
-  service: InvestigationArtifactService,
-  owner: string,
-  sessionId: string,
-  settled: boolean,
-): DelegateLimits {
+export function delegateLimits(snapshot: InvestigationSnapshot, sessionId: string, settled: boolean): DelegateLimits {
   const granted = new Set((delegatedArtifactReferences(sessionId) ?? []).map((ref) => ref.uri));
   return {
     mayRevise: (head, input) =>
       settled ||
       mayWriteDelegatedArtifact(sessionId, head.contentUri) ||
-      settlesParentDesign(service.readRecord(owner, head.artifactId), input),
+      settlesParentDesign(snapshot.record(head.artifactId), input),
     refusal: () => delegatedWriteDenied(),
     mayCite: (entry) => granted.has(entry.contentUri),
   };
@@ -92,13 +88,12 @@ export function delegateLimits(
 
 /** Every source a delegated write cites is one its delegation granted. */
 export function admitDelegatedSources(
-  service: InvestigationArtifactService,
-  owner: string,
+  snapshot: InvestigationSnapshot,
   sessionId: string,
   input: InvestigationWriteInput,
 ): void {
   for (const ref of input.sourceRefs ?? []) {
-    const source = service.readRecord(owner, ref.artifactId, ref.expectedHash);
+    const source = snapshot.record(ref.artifactId, ref.expectedHash);
     resolveDelegatedArtifactRead(sessionId, source.contentUri, source.contentHash);
   }
 }
@@ -108,17 +103,16 @@ export function admitDelegatedSources(
  * it, else the newest version the delegation granted. An artifactId names one version exactly.
  */
 export function grantedVersion(
-  service: InvestigationArtifactService,
-  owner: string,
+  snapshot: InvestigationSnapshot,
   sessionId: string,
   ref: string,
   expectedHash?: string,
 ): InvestigationIndexEntry {
-  const current = service.resolveRecordRef(owner, ref, expectedHash);
+  const current = snapshot.resolveRecordRef(ref, expectedHash);
   const granted = new Set((delegatedArtifactReferences(sessionId) ?? []).map((item) => item.uri));
   if (current.artifactId === ref || current.contentUri === ref || granted.has(current.contentUri)) return current;
   return (
-    service.recordVersions(owner, current.kind, current.recordKey).findLast((entry) => granted.has(entry.contentUri)) ??
+    snapshot.recordVersions(current.kind, current.recordKey).findLast((entry) => granted.has(entry.contentUri)) ??
     current
   );
 }
@@ -127,19 +121,20 @@ export function grantedVersion(
  * A delegated child that reuses a record id held by a record it did not write cannot revise it, so the duplicate-id
  * refusal says what it can do instead. A clash with its own record names that record, as for any writer.
  */
-export function writeAsDelegate(
+export async function writeAsDelegate(
   service: InvestigationArtifactService,
   owner: string,
   sessionId: string,
-  input: InvestigationWriteInput,
-) {
+  prepare: (snapshot: InvestigationSnapshot) => InvestigationWriteInput,
+): Promise<InvestigationWriteResult> {
+  let snapshot: InvestigationSnapshot | undefined;
   try {
-    return service.writeRecord(owner, input);
+    return await service.writeRecord(owner, (current) => prepare((snapshot = current)));
   } catch (error) {
     const mapped = toInvestigationError(error);
     const clash = mapped.details;
     if (mapped.code !== 'INVESTIGATION_DUPLICATE_ID' || typeof clash?.artifactId !== 'string') throw mapped;
-    const holder = service.indexEntry(owner, clash.artifactId);
+    const holder = snapshot?.indexEntry(clash.artifactId);
     if (!holder || delegatedOutputs(sessionId).includes(holder.contentUri)) throw mapped;
     throw new InvestigationError(
       'INVESTIGATION_DUPLICATE_ID',

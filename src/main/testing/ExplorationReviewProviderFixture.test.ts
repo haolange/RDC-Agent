@@ -123,8 +123,8 @@ it(
     const raw = resolver.write(SESSION_ID, 'session://tool-outputs/scout-source.txt', Buffer.from(rawText), {
       mimeType: 'text/plain',
     });
-    writeDraft(service, 'world_state', baselineWorld());
-    const claim = writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
+    await writeDraft(service, 'world_state', baselineWorld());
+    const claim = await writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
     const image = resolver.write(
       SESSION_ID,
       'session://tool-outputs/before.png',
@@ -401,15 +401,11 @@ it(
         ],
         [{ role: 'user', content: privateNarrative, timestamp: Date.now() }],
       );
+      const checkpoint = (await service.snapshot(SESSION_ID)).list().find((item) => item.kind === 'checkpoint')!;
       await runLoop(
         'mission-evaluation',
         [artifactReadTool as unknown as AgentTool],
-        [
-          () => ({
-            name: 'artifact_read',
-            args: { uri: service.list(SESSION_ID).find((item) => item.kind === 'checkpoint')!.contentUri },
-          }),
-        ],
+        [() => ({ name: 'artifact_read', args: { uri: checkpoint.contentUri } })],
         [
           {
             role: 'user',
@@ -469,7 +465,7 @@ it(
         expect(restored.hash).toBe(projection.resultHash);
         expect(restored.text).toContain('Driver Y');
       }
-      expect(service.list(SESSION_ID).some((item) => item.kind === 'challenge')).toBe(true);
+      expect((await service.snapshot(SESSION_ID)).list().some((item) => item.kind === 'challenge')).toBe(true);
       expect(resolver.read(SESSION_ID, raw.uri, { expectedHash: raw.hash }).text).toBe(rawText);
       parentHandle.close();
     } finally {

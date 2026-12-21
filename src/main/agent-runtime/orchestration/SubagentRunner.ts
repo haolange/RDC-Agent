@@ -70,6 +70,7 @@ import { createSubagentTools, type SubagentToolHost } from './SubagentTool';
 import { preloadReviewMaterial } from './ReviewMaterialPreload';
 import { isReviewDelegation } from './DelegationMaterials';
 import { observedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
+import type { InvestigationSnapshot } from '../../investigation/InvestigationSnapshot';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
 import type { ActiveTurnLookup, AgentProfileTurnOptions } from './orchestratorTypes';
@@ -95,10 +96,10 @@ export interface SystemPromptSource {
  * delegation is refused by name. A tool image cited without the receipt that produced it brings that receipt; only an
  * image no receipt lists is refused, before anything is granted.
  */
-function grantedRefsWithClosure(
+async function grantedRefsWithClosure(
   parentSessionId: string,
   requestedRefs: string[],
-): { refs: string[]; note: string; notGranted: string[]; closed: boolean } {
+): Promise<{ refs: string[]; note: string; notGranted: string[]; closed: boolean }> {
   const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
   const parentGrant = delegatedArtifactReferences(parentSessionId);
   const parentRefs = parentGrant ? new Set(parentGrant.map((ref) => ref.uri)) : null;
@@ -113,8 +114,7 @@ function grantedRefsWithClosure(
   let closure: ReviewEvidenceClosure;
   try {
     closure = reviewEvidenceClosure(
-      investigationArtifactService,
-      owner,
+      await investigationArtifactService.snapshot(owner),
       explicitRefs,
       (uri) => !parentRefs || parentRefs.has(uri),
       (uri) => toolReceiptImageRefs(sessionArtifactResolver, owner, uri).map((image) => image.uri),
@@ -152,9 +152,9 @@ async function writtenByEarlierExecutions(parentSessionId: string, taskId: strin
 }
 
 /** Whether a record URI is still the newest version of its record. */
-function isCurrentRecord(owner: string, uri: string): boolean {
-  const entry = investigationArtifactService.findRecordRef(owner, uri);
-  return entry !== null && investigationArtifactService.currentVersion(owner, entry).artifactId === entry.artifactId;
+function isCurrentRecord(snapshot: InvestigationSnapshot, uri: string): boolean {
+  const entry = snapshot.findRecordRef(uri);
+  return entry !== null && snapshot.currentVersion(entry).artifactId === entry.artifactId;
 }
 
 /** What a child was granted, and once released, the outputs it wrote while it ran. */
@@ -181,16 +181,18 @@ async function grantChild(
   target: { investigationWrites?: readonly string[]; skills: readonly string[] },
   ownedTask: TaskRecord | null,
 ): Promise<ChildGrant> {
-  const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
+  const granted = await grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
   const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
   const writtenBefore = ownedTask ? await writtenByEarlierExecutions(parentSessionId, ownedTask.id) : [];
+  const others = writtenBefore.filter((uri) => !granted.refs.includes(uri));
+  const records = others.length ? await investigationArtifactService.snapshot(owner) : null;
   const release = grantDelegatedArtifactAccess(
     childSessionId,
     parentSessionId,
     granted.refs,
     target.investigationWrites ?? [],
     undefined,
-    writtenBefore.filter((uri) => granted.refs.includes(uri) || isCurrentRecord(owner, uri)),
+    writtenBefore.filter((uri) => !records || granted.refs.includes(uri) || isCurrentRecord(records, uri)),
   );
   const review =
     !!ownedTask?.executionRequirements?.independentOfTaskIds.length || isReviewDelegation(capsule, target.skills);
@@ -203,7 +205,7 @@ async function grantChild(
     note:
       granted.note +
       // Without the closure the records themselves were unreadable, and the note says so.
-      (review && granted.closed ? preloadReviewMaterial(childSessionId, owner) : ''),
+      (review && granted.closed ? await preloadReviewMaterial(childSessionId, owner) : ''),
     notGranted: granted.notGranted,
     outputs,
   };

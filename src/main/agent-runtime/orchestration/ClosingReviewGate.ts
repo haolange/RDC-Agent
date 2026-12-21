@@ -319,7 +319,6 @@ async function reviewOnce(
     completedGaps,
     previousVerdicts: context.previous.map(({ key: _key, ...rest }) => rest),
     budgetTokens,
-    sources: context.sources,
   });
   return context.runReview({ route, agreement, materials, signal });
 }

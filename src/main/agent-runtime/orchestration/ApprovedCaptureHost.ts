@@ -103,7 +103,7 @@ export function createApprovedCaptureHost(input: {
       ) {
         throw new AppError('RDC_SWITCH_CHILD_ACTIVE', 'join delegated executions before changing capture.');
       }
-      const open = openExperiments(input.sessionId);
+      const open = await openExperiments(input.sessionId);
       // Recovery cannot wait for the model to close them: they are interrupted by the replay process itself.
       if (open.length && mode !== 'recovery')
         throw new AppError(
@@ -261,11 +261,14 @@ export function createApprovedCaptureHost(input: {
 }
 
 /** Experiments the model left running or polluted on the current replay. */
-function openExperiments(sessionId: string): Array<{ experimentId: string; status: 'running' | 'polluted' }> {
-  return investigationArtifactService
-    .list(sessionId, { kind: 'experiment' })
+async function openExperiments(
+  sessionId: string,
+): Promise<Array<{ experimentId: string; status: 'running' | 'polluted' }>> {
+  const snapshot = await investigationArtifactService.snapshot(sessionId);
+  return snapshot
+    .list({ kind: 'experiment' })
     .filter((value) => value.status === 'ready' || value.status === 'draft')
-    .map((entry) => investigationArtifactService.readRecord(sessionId, entry.artifactId).record as ExperimentRecord)
+    .map((entry) => snapshot.record(entry.artifactId).record as ExperimentRecord)
     .filter(
       (record): record is ExperimentRecord & { status: 'running' | 'polluted' } =>
         record.status === 'running' || record.status === 'polluted',

@@ -42,7 +42,7 @@ export class RightRailProjectionService {
       Promise.resolve()
         .then(() => requestSnapshotStore.listPromptSegments(sessionId))
         .catch(() => []),
-      Promise.resolve().then(() => mapRightRailInvestigationArtifacts(sessionId)),
+      mapRightRailInvestigationArtifacts(sessionId),
     ]);
     const project = projectWorkspaceStore.getProjectById(session.projectId);
     const openedCapture = rdcSessionService.snapshotOpenedCaptureForSession({

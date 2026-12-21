@@ -13,7 +13,7 @@ import {
   mapRightRailInvestigationArtifacts,
   listInvestigationArtifacts,
   type InvestigationArtifactsSource,
-  type InvestigationListSnapshot,
+  type InvestigationArtifactsView,
 } from './rightRailInvestigationArtifacts';
 import { mapRightRailOutputs } from './rightRailProjectionMappers';
 import type { InvestigationIndexEntry } from '../investigation/investigationRecordKeys';
@@ -58,21 +58,24 @@ const manifestOf = (
 const sourceOf = (
   entries: InvestigationIndexEntry[],
   manifests: Array<[string, InvestigationArtifactManifest | null]> = [],
-  listImpl?: () => InvestigationListSnapshot,
+  view: Partial<InvestigationArtifactsView> = {},
 ): InvestigationArtifactsSource => ({
-  listForProjection: listImpl ?? (() => ({ artifacts: entries, storeDegraded: false })),
-  listManifests: () => new Map(manifests),
-  readRecord: () => {
-    throw new Error('No record body was supplied to this projection fixture.');
-  },
+  snapshot: async () => ({
+    projection: () => ({ artifacts: entries, storeDegraded: false }),
+    manifests: () => new Map(manifests),
+    record: () => {
+      throw new Error('No record body was supplied to this projection fixture.');
+    },
+    ...view,
+  }),
 });
 
 describe('mapRightRailInvestigationArtifacts', () => {
-  it('keeps createdAt order and artifactId tie-break', () => {
+  it('keeps createdAt order and artifactId tie-break', async () => {
     const late = entry('b-late', '2026-01-02T00:00:00.000Z');
     const earlyB = entry('b-early', '2026-01-01T00:00:00.000Z');
     const earlyA = entry('a-early', '2026-01-01T00:00:00.000Z');
-    const result = mapRightRailInvestigationArtifacts(
+    const result = await mapRightRailInvestigationArtifacts(
       'session-a',
       sourceOf(
         [late, earlyB, earlyA],
@@ -87,10 +90,10 @@ describe('mapRightRailInvestigationArtifacts', () => {
     expect(result.rows.every((row) => row.contentHashShort === 'sha256:aaaaaaaaaaaa')).toBe(true);
   });
 
-  it('counts superseded ids and keeps them out of rows', () => {
+  it('counts superseded ids and keeps them out of rows', async () => {
     const old = entry('old', '2026-01-01T00:00:00.000Z', { status: 'superseded' });
     const next = entry('next', '2026-01-02T00:00:00.000Z', { supersedes: 'old' });
-    const result = mapRightRailInvestigationArtifacts(
+    const result = await mapRightRailInvestigationArtifacts(
       'session-a',
       sourceOf(
         [old, next],
@@ -104,7 +107,7 @@ describe('mapRightRailInvestigationArtifacts', () => {
     expect(result.totalCount).toBe(1);
   });
 
-  it('projects newest five and pages beyond fifty without dropping or repeating ties', () => {
+  it('projects newest five and pages beyond fifty without dropping or repeating ties', async () => {
     const entries = Array.from({ length: 57 }, (_, index) =>
       entry(`art-${String(index).padStart(3, '0')}`, '2026-01-01T00:00:00.000Z'),
     );
@@ -112,25 +115,25 @@ describe('mapRightRailInvestigationArtifacts', () => {
       entries,
       entries.map((item) => [item.artifactId, manifestOf(item.artifactId)]),
     );
-    const result = mapRightRailInvestigationArtifacts('session-a', source);
+    const result = await mapRightRailInvestigationArtifacts('session-a', source);
     expect(result.totalCount).toBe(57);
     expect(result.rows.map((row) => row.artifactId)).toEqual(['art-056', 'art-055', 'art-054', 'art-053', 'art-052']);
-    const first = listInvestigationArtifacts('session-a', undefined, source);
+    const first = await listInvestigationArtifacts('session-a', undefined, source);
     expect(first.rows).toHaveLength(50);
     expect(first.nextCursor).toEqual({ createdAt: entries[0].createdAt, artifactId: 'art-007' });
-    const second = listInvestigationArtifacts('session-a', first.nextCursor, source);
+    const second = await listInvestigationArtifacts('session-a', first.nextCursor, source);
     expect(second.rows).toHaveLength(7);
     expect(second.nextCursor).toBeUndefined();
     expect(new Set([...first.rows, ...second.rows].map((row) => row.artifactId)).size).toBe(57);
     expect(second.rows.at(-1)?.artifactId).toBe('art-000');
   });
 
-  it('changes the graph revision when a record outside the visible five changes', () => {
+  it('changes the graph revision when a record outside the visible five changes', async () => {
     const older = entry('older', '2026-01-01T00:00:00.000Z');
     const newest = Array.from({ length: 5 }, (_, index) => entry(`new-${index}`, '2026-01-02T00:00:00.000Z'));
-    const project = (version: InvestigationIndexEntry) => {
+    const project = async (version: InvestigationIndexEntry) => {
       const entries = [version, ...newest];
-      return mapRightRailInvestigationArtifacts(
+      return await mapRightRailInvestigationArtifacts(
         'session-a',
         sourceOf(
           entries,
@@ -141,14 +144,14 @@ describe('mapRightRailInvestigationArtifacts', () => {
         ),
       );
     };
-    const before = project(older);
-    const after = project({ ...older, status: 'stale' });
+    const before = await project(older);
+    const after = await project({ ...older, status: 'stale' });
     expect(after.rows).toEqual(before.rows);
     expect(after.totalCount).toBe(before.totalCount);
     expect(after.surfaceRevisions?.graph).not.toBe(before.surfaceRevisions?.graph);
   });
 
-  it('tracks a visual report outside the visible five by the version it actually lays out', () => {
+  it('tracks a visual report outside the visible five by the version it actually lays out', async () => {
     const createdAt = '2026-01-01T00:00:00.000Z';
     const report = entry('report', createdAt, { kind: 'report', recordType: 'InvestigationReport' });
     const other = entry('other', createdAt, { kind: 'report', recordType: 'InvestigationReport' });
@@ -156,7 +159,7 @@ describe('mapRightRailInvestigationArtifacts', () => {
     const newest = Array.from({ length: 5 }, (_, index) => entry(`new-${index}`, '2026-01-02T00:00:00.000Z'));
     const bound = { artifactId: report.artifactId, expectedHash: report.contentHash };
     const sources = [bound, { artifactId: other.artifactId, expectedHash: other.contentHash }];
-    const project = (version: InvestigationIndexEntry) => {
+    const project = async (version: InvestigationIndexEntry) => {
       const entries = [report, other, version, ...newest];
       const manifests: Array<[string, InvestigationArtifactManifest]> = entries.map(
         ({ artifactId, kind, contentHash }) => [
@@ -164,25 +167,23 @@ describe('mapRightRailInvestigationArtifacts', () => {
           manifestOf(artifactId, { kind, contentHash, sourceRefs: artifactId === version.artifactId ? sources : [] }),
         ],
       );
-      return mapRightRailInvestigationArtifacts('session-a', {
-        ...sourceOf(entries, manifests),
-        readRecord: (_sessionId, artifactId, expectedHash) => {
-          expect(artifactId).toBe(version.artifactId);
-          expect(expectedHash).toBe(version.contentHash);
-          return {
-            record: {
-              title: 'Visual report',
-              mission: 'debugger',
-              report: bound,
-              surface: { root: 'heading', components: [{ id: 'heading', type: 'heading', text: 'Report' }] },
-            },
-          };
-        },
-      });
+      const record: InvestigationArtifactsView['record'] = (artifactId, expectedHash) => {
+        expect(artifactId).toBe(version.artifactId);
+        expect(expectedHash).toBe(version.contentHash);
+        return {
+          record: {
+            title: 'Visual report',
+            mission: 'debugger',
+            report: bound,
+            surface: { root: 'heading', components: [{ id: 'heading', type: 'heading', text: 'Report' }] },
+          },
+        };
+      };
+      return await mapRightRailInvestigationArtifacts('session-a', sourceOf(entries, manifests, { record }));
     };
     const reportVersion = `${report.artifactId}#${report.contentHash.slice('sha256:'.length)}`;
-    const before = project(visual);
-    const after = project({ ...visual, contentHash: `sha256:${'b'.repeat(64)}` });
+    const before = await project(visual);
+    const after = await project({ ...visual, contentHash: `sha256:${'b'.repeat(64)}` });
     expect(after.rows).toEqual(before.rows);
     expect(after.surfaceRevisions?.graph).toBe(before.surfaceRevisions?.graph);
     expect(Object.keys(after.surfaceRevisions?.visualByReportVersion ?? {})).toEqual([reportVersion]);
@@ -191,10 +192,10 @@ describe('mapRightRailInvestigationArtifacts', () => {
     );
   });
 
-  it('marks a missing or mismatched manifest as degraded instead of dropping the row', () => {
+  it('marks a missing or mismatched manifest as degraded instead of dropping the row', async () => {
     const missing = entry('missing', '2026-01-01T00:00:00.000Z');
     const drifted = entry('drifted', '2026-01-02T00:00:00.000Z');
-    const result = mapRightRailInvestigationArtifacts(
+    const result = await mapRightRailInvestigationArtifacts(
       'session-a',
       sourceOf(
         [missing, drifted],
@@ -226,15 +227,17 @@ describe('mapRightRailInvestigationArtifacts', () => {
     expect(result.rows[1]?.contentHashShort).toBe('sha256:aaaaaaaaaaaa');
   });
 
-  it('keeps a valid row when a sibling manifest is drifted', () => {
+  it('keeps a valid row when a sibling manifest is drifted', async () => {
     const { resolver, service } = createInvestigationHarness();
-    const good = writeDraft(service, 'world_state', baselineWorld('ws-good'), { title: 'good world' });
-    const bad = writeDraft(service, 'world_state', baselineWorld('ws-bad'), { title: 'bad world' });
+    const good = await writeDraft(service, 'world_state', baselineWorld('ws-good'), { title: 'good world' });
+    const bad = await writeDraft(service, 'world_state', baselineWorld('ws-bad'), { title: 'bad world' });
     overwriteInvestigationManifest(resolver, bad.manifest.artifactId, {
       contentHash: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
     });
-    expect(() => service.list(SESSION_ID)).toThrow(/INVESTIGATION_INDEX_CORRUPT|INVESTIGATION_HASH_MISMATCH/);
-    const result = mapRightRailInvestigationArtifacts(SESSION_ID, service);
+    await expect(async () => (await service.snapshot(SESSION_ID)).list()).rejects.toThrow(
+      /INVESTIGATION_INDEX_CORRUPT|INVESTIGATION_HASH_MISMATCH/,
+    );
+    const result = await mapRightRailInvestigationArtifacts(SESSION_ID, service);
     expect(result.rows).toHaveLength(2);
     expect(result.rows.find((row) => row.artifactId === good.manifest.artifactId)).toMatchObject({
       degraded: false,
@@ -246,35 +249,39 @@ describe('mapRightRailInvestigationArtifacts', () => {
     });
   });
 
-  it('empties the card only when the investigation index itself is unavailable', () => {
+  it('empties the card only when the investigation index itself is unavailable', async () => {
     const { sessionPath, service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('ws-idx'));
+    await writeDraft(service, 'world_state', baselineWorld('ws-idx'));
     writeFileSync(
       path.join(sessionPath, SESSION_ARTIFACT_ROOT_DIR, 'investigation', 'index.json'),
       '{not-json',
       'utf8',
     );
-    expect(() => service.list(SESSION_ID)).toThrow(/INVESTIGATION_INDEX_CORRUPT/);
-    expect(mapRightRailInvestigationArtifacts(SESSION_ID, service)).toEqual({
+    await expect(async () => (await service.snapshot(SESSION_ID)).list()).rejects.toThrow(
+      /INVESTIGATION_INDEX_CORRUPT/,
+    );
+    expect(await mapRightRailInvestigationArtifacts(SESSION_ID, service)).toEqual({
       rows: [],
       totalCount: 0,
       storeDegraded: true,
     });
   });
 
-  it('returns an honest empty view model when the index itself is unavailable', () => {
-    const result = mapRightRailInvestigationArtifacts(
+  it('returns an honest empty view model when the index itself is unavailable', async () => {
+    const result = await mapRightRailInvestigationArtifacts(
       'session-a',
-      sourceOf([], [], () => {
-        throw new Error('INVESTIGATION_INDEX_CORRUPT');
+      sourceOf([], [], {
+        projection: () => {
+          throw new Error('INVESTIGATION_INDEX_CORRUPT');
+        },
       }),
     );
     expect(result).toEqual({ rows: [], totalCount: 0, storeDegraded: true });
   });
 
-  it('does not invent a debugger mission when the manifest is missing', () => {
+  it('does not invent a debugger mission when the manifest is missing', async () => {
     const orphan = entry('orphan', '2026-01-01T00:00:00.000Z');
-    const result = mapRightRailInvestigationArtifacts('session-a', sourceOf([orphan], []));
+    const result = await mapRightRailInvestigationArtifacts('session-a', sourceOf([orphan], []));
     expect(result.rows[0]).toMatchObject({
       artifactId: 'orphan',
       mission: 'unknown',
@@ -283,8 +290,8 @@ describe('mapRightRailInvestigationArtifacts', () => {
     });
   });
 
-  it('does not mix output_register files into investigation rows', () => {
-    const investigation = mapRightRailInvestigationArtifacts(
+  it('does not mix output_register files into investigation rows', async () => {
+    const investigation = await mapRightRailInvestigationArtifacts(
       'session-a',
       sourceOf([entry('inv-1', '2026-01-01T00:00:00.000Z')], [['inv-1', manifestOf('inv-1')]]),
     );
@@ -315,11 +322,13 @@ describe('mapRightRailInvestigationArtifacts', () => {
   });
 });
 
-it('does not report a failed filesystem read as an empty successful page', () => {
-  const source = sourceOf([], [], () => {
-    throw new Error('EACCES');
-  });
-  expect(listInvestigationArtifacts('session-a', undefined, source)).toEqual({
+it('does not report a failed filesystem read as an empty successful page', async () => {
+  const source: InvestigationArtifactsSource = {
+    snapshot: async () => {
+      throw new Error('EACCES');
+    },
+  };
+  expect(await listInvestigationArtifacts('session-a', undefined, source)).toEqual({
     rows: [],
     totalCount: 0,
     storeDegraded: true,

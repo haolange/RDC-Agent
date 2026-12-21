@@ -9,6 +9,16 @@ export function pathIdentity(filePath: string): string {
   return stat ? statToken(stat) : 'missing';
 }
 
+/** `pathIdentity`, asked without blocking the event loop. */
+export async function readPathIdentity(filePath: string): Promise<string> {
+  try {
+    return statToken(await fs.promises.lstat(filePath));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
+    throw error;
+  }
+}
+
 /** Beyond this many remembered files the memo starts over; a lookup that misses simply checks again. */
 const MAX_REMEMBERED_FILES = 4096;
 
@@ -23,8 +33,28 @@ export class FileIdentityMemo<T> {
     const known = this.entries.get(key);
     if (known && pathIdentity(known.filePath) === known.identity) return known.value;
     const { filePath, value } = check();
-    if (this.entries.size >= MAX_REMEMBERED_FILES) this.entries.clear();
-    this.entries.set(key, { filePath, identity: pathIdentity(filePath), value });
+    this.remember(key, { filePath, identity: pathIdentity(filePath), value });
     return value;
+  }
+
+  /**
+   * Checks the file off the event loop when nothing valid is remembered, so a later `get` answers from memory. True
+   * when what is remembered changed; a check that fails is left for `get` to repeat and throw.
+   */
+  async warm(key: string, check: () => Promise<{ filePath: string; identity: string; value: T }>): Promise<boolean> {
+    const known = this.entries.get(key);
+    if (known && (await readPathIdentity(known.filePath)) === known.identity) return false;
+    this.entries.delete(key);
+    try {
+      this.remember(key, await check());
+      return true;
+    } catch {
+      return known !== undefined;
+    }
+  }
+
+  private remember(key: string, entry: { filePath: string; identity: string; value: T }): void {
+    if (this.entries.size >= MAX_REMEMBERED_FILES) this.entries.clear();
+    this.entries.set(key, entry);
   }
 }

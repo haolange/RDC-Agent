@@ -25,16 +25,16 @@ export const REVIEW_PRELOAD_TOTAL_BYTES = 128_000;
  * be. Items past the size limits are listed by URI and count only once the reviewer reads them. The raw lines those
  * Claims cite follow as excerpts; an excerpt is not a read of its whole artifact, so none is recorded.
  */
-export function preloadReviewMaterial(
+export async function preloadReviewMaterial(
   childSessionId: string,
   ownerSessionId: string,
   deps: { service: InvestigationArtifactService; resolver: SessionArtifactResolver } = {
     service: investigationArtifactService,
     resolver: sessionArtifactResolver,
   },
-): string {
+): Promise<string> {
   const granted = new Map((delegatedArtifactReferences(childSessionId) ?? []).map((ref) => [ref.uri, ref.hash]));
-  const material = reviewRequiredMaterial(deps.service, ownerSessionId, [...granted.keys()]);
+  const material = reviewRequiredMaterial(await deps.service.snapshot(ownerSessionId), [...granted.keys()]);
   if (!material.uris.length) return '';
   const blocks: string[] = [];
   const listed: string[] = [];

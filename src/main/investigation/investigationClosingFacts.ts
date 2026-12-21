@@ -9,7 +9,7 @@ import {
   type InvestigationReport,
   type MissionCheckpoint,
 } from '@shared/types/renderdocInvestigation';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 const clip = (text: string | undefined, max: number): string | undefined =>
   text === undefined ? undefined : text.length > max ? `${text.slice(0, max)}…[clipped]` : text;
@@ -83,12 +83,9 @@ export interface InvestigationClosingFacts {
 
 const isActive = (status: string) => status === 'ready' || status === 'draft';
 
-export function collectInvestigationClosingFacts(
-  service: InvestigationArtifactService,
-  sessionId: string,
-): InvestigationClosingFacts {
-  const reads = service
-    .readGraphRecords(sessionId)
+export function collectInvestigationClosingFacts(snapshot: InvestigationSnapshot): InvestigationClosingFacts {
+  const reads = snapshot
+    .graphRecords()
     .sort((left, right) => right.manifest.createdAt.localeCompare(left.manifest.createdAt));
   const counts: Record<string, number> = {};
   for (const { manifest } of reads)
@@ -100,8 +97,8 @@ export function collectInvestigationClosingFacts(
   const pending = experiments.filter(({ record }) => record.status === 'designed' || record.status === 'running');
   const intervened = new Set(
     pending.length
-      ? service
-          .signedExperimentCalls(sessionId, new Set(pending.map(({ record }) => record.experimentId)))
+      ? snapshot
+          .signedExperimentCalls(new Set(pending.map(({ record }) => record.experimentId)))
           .filter(({ kind }) => kind === 'intervention')
           .map(({ experimentId }) => experimentId)
       : [],

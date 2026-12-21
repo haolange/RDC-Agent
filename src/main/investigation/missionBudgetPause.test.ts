@@ -8,11 +8,11 @@ import {
 } from '../testing/investigationTestFixtures';
 import { enforceMissionTurnCompletion, enforceMissionTurnReadiness } from './missionCompletionContract';
 
-it('requires current budget evidence and the exact Mission checkpoint for a General budget pause', () => {
+it('requires current budget evidence and the exact Mission checkpoint for a General budget pause', async () => {
   const { service, sessionPath, sessionId } = createInvestigationHarness();
   try {
-    writeDraft(service, 'world_state', baselineWorld('budget-world'));
-    const checkpoint = writeDraft(service, 'checkpoint', {
+    await writeDraft(service, 'world_state', baselineWorld('budget-world'));
+    const checkpoint = await writeDraft(service, 'checkpoint', {
       ...sampleCheckpoint({ currentWorldStateId: 'budget-world' }),
       unresolvedFrontier: 'Measure the remaining pass.',
     });
@@ -26,29 +26,36 @@ it('requires current budget evidence and the exact Mission checkpoint for a Gene
       service,
     };
     const ref = { uri: checkpoint.contentUri, hash: checkpoint.contentHash };
-    expect(() => enforceMissionTurnCompletion({ ...base, evidenceRefs: [ref] })).toThrow('current root limit');
-    expect(() => enforceMissionTurnReadiness({ ...base, evidenceRefs: [ref] })).toThrow('current root limit');
-    expect(() =>
-      enforceMissionTurnCompletion({
-        ...base,
-        evidenceRefs: [{ ...ref, hash: '0'.repeat(64) }],
-        budgetEvidence: { kind: 'provider-turns', remaining: 2, limit: 10 },
-      }),
-    ).toThrow('checkpoint');
-    expect(() =>
-      enforceMissionTurnCompletion({
-        ...base,
-        evidenceRefs: [ref],
-        budgetEvidence: { kind: 'provider-turns', remaining: 2, limit: 10 },
-      }),
-    ).not.toThrow();
-    expect(() =>
-      enforceMissionTurnReadiness({
-        ...base,
-        evidenceRefs: [ref],
-        budgetEvidence: { kind: 'tool-calls', consumed: 3, limit: 3 },
-      }),
-    ).not.toThrow();
+    await expect(async () => await enforceMissionTurnCompletion({ ...base, evidenceRefs: [ref] })).rejects.toThrow(
+      'current root limit',
+    );
+    await expect(async () => await enforceMissionTurnReadiness({ ...base, evidenceRefs: [ref] })).rejects.toThrow(
+      'current root limit',
+    );
+    await expect(
+      async () =>
+        await enforceMissionTurnCompletion({
+          ...base,
+          evidenceRefs: [{ ...ref, hash: '0'.repeat(64) }],
+          budgetEvidence: { kind: 'provider-turns', remaining: 2, limit: 10 },
+        }),
+    ).rejects.toThrow('checkpoint');
+    await expect(
+      (async () =>
+        await enforceMissionTurnCompletion({
+          ...base,
+          evidenceRefs: [ref],
+          budgetEvidence: { kind: 'provider-turns', remaining: 2, limit: 10 },
+        }))(),
+    ).resolves.not.toThrow();
+    await expect(
+      (async () =>
+        await enforceMissionTurnReadiness({
+          ...base,
+          evidenceRefs: [ref],
+          budgetEvidence: { kind: 'tool-calls', consumed: 3, limit: 3 },
+        }))(),
+    ).resolves.not.toThrow();
   } finally {
     rmSync(sessionPath, { recursive: true, force: true });
   }

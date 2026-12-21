@@ -12,11 +12,11 @@ import {
 } from '../testing/investigationTestFixtures';
 import { openSignedExperiments } from './signedExperimentClosure';
 
-function designedRun() {
+async function designedRun() {
   const harness = createInvestigationHarness();
   const { resolver, service, sessionId } = harness;
-  writeDraft(service, 'world_state', baselineWorld('run-base'));
-  writeDraft(service, 'claim', hypothesisClaim('run-base'));
+  await writeDraft(service, 'world_state', baselineWorld('run-base'));
+  await writeDraft(service, 'claim', hypothesisClaim('run-base'));
   const {
     variantWorldStateId: _variant,
     restoredWorldStateId: _restored,
@@ -32,30 +32,30 @@ function designedRun() {
     executed: false,
     baselineRestored: false,
   });
-  const design = writeDraft(service, 'experiment', plan);
+  const design = await writeDraft(service, 'experiment', plan);
   const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
   const refs = seedExecutionEvidence(receipts, sessionId, 'signed-run');
   return { ...harness, design, receipts, refs };
 }
 
 describe('experiments a delegated child signed', () => {
-  it('names a signed experiment still designed, and none once it is closed', () => {
-    const { service, sessionId, resolver, design, receipts, refs } = designedRun();
+  it('names a signed experiment still designed, and none once it is closed', async () => {
+    const { service, sessionId, resolver, design, receipts, refs } = await designedRun();
     const release = grantDelegatedArtifactAccess('executor-signer', sessionId, [], ['experiment'], resolver);
     try {
       for (const ref of Object.values(refs))
         grantDelegatedOutput('executor-signer', ref.uri, ref.expectedHash.replace(/^sha256:/, ''));
-      expect(openSignedExperiments('executor-signer', sessionId, { service, receipts })).toEqual([
+      expect(await openSignedExperiments('executor-signer', sessionId, { service, receipts })).toEqual([
         { experimentId: 'signed-run', status: 'designed' },
       ]);
 
-      for (const id of ['run-variant', 'run-restored']) writeDraft(service, 'world_state', baselineWorld(id));
-      writeDraft(
+      for (const id of ['run-variant', 'run-restored']) await writeDraft(service, 'world_state', baselineWorld(id));
+      await writeDraft(
         service,
         'evidence',
         evidenceOf('run-restored', { uri: refs.restored.uri, hash: refs.restored.expectedHash }, 'ev-signed-run'),
       );
-      writeDraft(
+      await writeDraft(
         service,
         'experiment',
         {
@@ -72,24 +72,24 @@ describe('experiments a delegated child signed', () => {
         },
         { supersedes: design.manifest.artifactId },
       );
-      expect(openSignedExperiments('executor-signer', sessionId, { service, receipts })).toEqual([]);
+      expect(await openSignedExperiments('executor-signer', sessionId, { service, receipts })).toEqual([]);
     } finally {
       release();
     }
   });
 
-  it('names a signed experiment that has no record, and ignores receipts the child did not sign', () => {
-    const { service, sessionId, resolver, receipts } = designedRun();
+  it('names a signed experiment that has no record, and ignores receipts the child did not sign', async () => {
+    const { service, sessionId, resolver, receipts } = await designedRun();
     const unrecorded = seedExecutionEvidence(receipts, sessionId, 'unrecorded-run');
     const release = grantDelegatedArtifactAccess('executor-unrecorded', sessionId, [], ['experiment'], resolver);
     try {
-      expect(openSignedExperiments('executor-unrecorded', sessionId, { service, receipts })).toEqual([]);
+      expect(await openSignedExperiments('executor-unrecorded', sessionId, { service, receipts })).toEqual([]);
       grantDelegatedOutput(
         'executor-unrecorded',
         unrecorded.baseline.uri,
         unrecorded.baseline.expectedHash.replace(/^sha256:/, ''),
       );
-      expect(openSignedExperiments('executor-unrecorded', sessionId, { service, receipts })).toEqual([
+      expect(await openSignedExperiments('executor-unrecorded', sessionId, { service, receipts })).toEqual([
         { experimentId: 'unrecorded-run', status: null },
       ]);
     } finally {

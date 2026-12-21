@@ -109,7 +109,7 @@
       "lines": 198
     },
     "src/main/sessions/artifacts/SessionArtifactResolver.ts": {
-      "complexity": 55
+      "complexity": 44
     },
     "src/main/sessions/store/ConversationTerminalAppend.ts": {
       "params": 7

@@ -58,7 +58,7 @@ describe('native execution evidence', () => {
       ),
     ).not.toThrow();
   });
-  it('binds a reviewed image to the bytes measured during that experiment phase', () => {
+  it('binds a reviewed image to the bytes measured during that experiment phase', async () => {
     const { resolver, service } = createInvestigationHarness();
     const writeImage = (name: string, base64: string) =>
       resolver.write(SESSION_ID, `session://tool-outputs/${name}.png`, Buffer.from(base64, 'base64'), {
@@ -85,8 +85,10 @@ describe('native execution evidence', () => {
         };
       },
     );
-    expect(service.matchesMeasuredImage(SESSION_ID, refs.baseline, baseline.uri, baseline.hash)).toBe(true);
-    expect(service.matchesMeasuredImage(SESSION_ID, refs.baseline, other.uri, other.hash)).toBe(false);
+    expect((await service.snapshot(SESSION_ID)).matchesMeasuredImage(refs.baseline, baseline.uri, baseline.hash)).toBe(
+      true,
+    );
+    expect((await service.snapshot(SESSION_ID)).matchesMeasuredImage(refs.baseline, other.uri, other.hash)).toBe(false);
   });
   it('accepts distinct image output paths while requiring identical sampling arguments', () => {
     const { store, experiment } = harness();

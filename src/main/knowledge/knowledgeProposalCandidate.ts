@@ -5,13 +5,13 @@ import {
   type KnowledgeProposalItem,
 } from '@shared/types/renderdocInvestigation';
 import { InvestigationError } from '../investigation/investigationErrors';
-import type { InvestigationArtifactService } from '../investigation/InvestigationArtifactService';
+import type { InvestigationSnapshot } from '../investigation/InvestigationSnapshot';
 import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import type { KnowledgeCardRecord } from '@shared/types/knowledge';
 
 /** What turning a proposal into Candidates reads: the proposal, its sources and the current versions of its cards. */
 export interface ProposalCandidateSources {
-  investigation: Pick<InvestigationArtifactService, 'readRecord'>;
+  investigation: { snapshot(sessionId: string): Promise<Pick<InvestigationSnapshot, 'record'>> };
   artifacts: Pick<SessionArtifactResolver, 'read'>;
   cardVersions(cardIds: readonly string[]): Promise<Map<string, string | null>>;
 }
@@ -113,7 +113,8 @@ export async function proposalCandidates(
   sessionId: string,
   ref: ProposalRef,
 ): Promise<ProposalItemOutcome[]> {
-  const read = sources.investigation.readRecord(sessionId, ref.artifactId, ref.expectedHash);
+  const snapshot = await sources.investigation.snapshot(sessionId);
+  const read = snapshot.record(ref.artifactId, ref.expectedHash);
   if (read.manifest.kind !== 'knowledge_proposal')
     throw new InvestigationError('INVESTIGATION_SCHEMA_INVALID', `${ref.artifactId} is a ${read.manifest.kind}`);
   const { items } = read.record as KnowledgeProposal;

@@ -10,25 +10,30 @@ import {
 import { openChallengesForCitedRecords } from './challengeEligibility';
 
 describe('openChallengesForCitedRecords', () => {
-  it('finds open Challenges against the records a result cites, and none elsewhere', () => {
+  it('finds open Challenges against the records a result cites, and none elsewhere', async () => {
     const { service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
-    const cited = writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-cited'));
-    const other = writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-other'));
-    writeDraft(
+    await writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
+    const cited = await writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-cited'));
+    const other = await writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-other'));
+    await writeDraft(
       service,
       'challenge',
       sampleChallenge({ challengeId: 'cited-challenge', targetId: (cited.record as { claimId: string }).claimId }),
     );
-    writeDraft(
+    await writeDraft(
       service,
       'challenge',
       sampleChallenge({ challengeId: 'other-challenge', targetId: (other.record as { claimId: string }).claimId }),
     );
 
     expect(
-      openChallengesForCitedRecords(service, SESSION_ID, [cited.contentUri, 'session://outputs/receipt.json']),
+      openChallengesForCitedRecords(await service.snapshot(SESSION_ID), [
+        cited.contentUri,
+        'session://outputs/receipt.json',
+      ]),
     ).toEqual([{ challengeId: 'cited-challenge', followUp: expect.any(String) }]);
-    expect(openChallengesForCitedRecords(service, SESSION_ID, ['session://outputs/receipt.json'])).toEqual([]);
+    expect(
+      openChallengesForCitedRecords(await service.snapshot(SESSION_ID), ['session://outputs/receipt.json']),
+    ).toEqual([]);
   });
 });

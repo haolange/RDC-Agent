@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { REVIEW_CLOSURE_MAX_ADDED_REFS, reviewEvidenceClosure } from './reviewEvidenceClosure';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 const uri = (name: string) => `session://investigation/${name}.json`;
-function service(
+function snapshotOf(
   records: Array<{ name: string; kind: string; status?: string; record: unknown }>,
-): InvestigationArtifactService {
+): InvestigationSnapshot {
   return {
-    readGraphRecords: () =>
+    graphRecords: () =>
       records.map((item) => ({
         contentUri: uri(item.name),
         contentHash: 'h',
@@ -84,8 +84,8 @@ describe('review evidence closure', () => {
     },
   ];
 
-  it('follows granted records to the active records and raw artifacts they depend on', () => {
-    const closure = reviewEvidenceClosure(service(records), 'owner', [uri('ch-1')]);
+  it('follows granted records to the active records and raw artifacts they depend on', async () => {
+    const closure = reviewEvidenceClosure(snapshotOf(records), [uri('ch-1')]);
     expect(new Set(closure.refs)).toEqual(
       new Set([
         uri('ch-1'),
@@ -106,7 +106,7 @@ describe('review evidence closure', () => {
     expect(closure.refs).not.toContain('session://tool-outputs/old.json');
   });
 
-  it('includes evidence and its artifacts when it shares a claim world state without a claim link', () => {
+  it('includes evidence and its artifacts when it shares a claim world state without a claim link', async () => {
     const earlierEvidence = {
       name: 'ev-earlier',
       kind: 'evidence',
@@ -117,15 +117,14 @@ describe('review evidence closure', () => {
         artifactRefs: [{ uri: 'session://tool-outputs/earlier.json', expectedHash: 'f' }],
       },
     };
-    const closure = reviewEvidenceClosure(service([...records, earlierEvidence]), 'owner', [uri('claim-anchor')]);
+    const closure = reviewEvidenceClosure(snapshotOf([...records, earlierEvidence]), [uri('claim-anchor')]);
     expect(closure.refs).toContain(uri('ev-earlier'));
     expect(closure.refs).toContain('session://tool-outputs/earlier.json');
   });
 
-  it('reports dependencies a nested parent cannot grant instead of granting them', () => {
+  it('reports dependencies a nested parent cannot grant instead of granting them', async () => {
     const closure = reviewEvidenceClosure(
-      service(records),
-      'owner',
+      snapshotOf(records),
       [uri('claim-anchor')],
       (ref) => !ref.endsWith('history.json'),
     );
@@ -133,28 +132,27 @@ describe('review evidence closure', () => {
     expect(closure.omitted).toEqual([{ uri: 'session://tool-outputs/history.json', reason: 'outside-parent-grant' }]);
   });
 
-  it('brings the open Challenges against a reviewed claim, so a later review can resolve them', () => {
+  it('brings the open Challenges against a reviewed claim, so a later review can resolve them', async () => {
     const against = (name: string, status: string) => ({
       name,
       kind: 'challenge',
       record: { challengeId: name, status, targetRef: { type: 'claim', id: 'anchor' } },
     });
     const closure = reviewEvidenceClosure(
-      service([...records, against('ch-open', 'open'), against('ch-done', 'resolved')]),
-      'owner',
+      snapshotOf([...records, against('ch-open', 'open'), against('ch-done', 'resolved')]),
       [uri('claim-anchor')],
     );
     expect(closure.refs).toContain(uri('ch-open'));
     expect(closure.refs).not.toContain(uri('ch-done'));
   });
 
-  it('grants evidence named by the claim even when recorded in a different world state', () => {
+  it('grants evidence named by the claim even when recorded in a different world state', async () => {
     const source = { name: 'source', kind: 'claim', record: claim('source', { evidenceIds: ['ev-verify'] }) };
-    const closure = reviewEvidenceClosure(service([...records, source]), 'owner', [uri('source')]);
+    const closure = reviewEvidenceClosure(snapshotOf([...records, source]), [uri('source')]);
     expect(closure.refs).toContain('session://tool-outputs/restored.png');
   });
 
-  it('expands a granted or followed tool receipt to the images it lists, within the parent grant', () => {
+  it('expands a granted or followed tool receipt to the images it lists, within the parent grant', async () => {
     const listed: Record<string, string[]> = {
       'session://tool-outputs/history.json': [
         'session://tool-outputs/image-crop.png',
@@ -163,8 +161,7 @@ describe('review evidence closure', () => {
       'session://tool-outputs/direct.json': ['session://tool-outputs/image-direct.png'],
     };
     const closure = reviewEvidenceClosure(
-      service(records),
-      'owner',
+      snapshotOf(records),
       [uri('claim-anchor'), 'session://tool-outputs/direct.json'],
       (candidate) => candidate !== 'session://tool-outputs/image-source.png',
       (candidate) => listed[candidate] ?? [],
@@ -176,7 +173,7 @@ describe('review evidence closure', () => {
     ]);
   });
 
-  it("grants an experiment's whole material set beyond the limit, raw phase readings included", () => {
+  it("grants an experiment's whole material set beyond the limit, raw phase readings included", async () => {
     const phase = (name: string, worldStateId: string) => ({
       name,
       kind: 'evidence',
@@ -218,7 +215,7 @@ describe('review evidence closure', () => {
       phase('ev-variant', 'ws-variant'),
       phase('ev-back', 'ws-back'),
     ];
-    const closure = reviewEvidenceClosure(service(graph), 'owner', [uri('causal')], undefined, (candidate) =>
+    const closure = reviewEvidenceClosure(snapshotOf(graph), [uri('causal')], undefined, (candidate) =>
       candidate === 'session://tool-outputs/r-phase.json' ? ['session://tool-outputs/variant.png'] : [],
     );
     for (const required of [
@@ -235,10 +232,9 @@ describe('review evidence closure', () => {
     expect(closure.missing).toEqual([]);
   });
 
-  it('names experiment material a nested parent cannot grant', () => {
+  it('names experiment material a nested parent cannot grant', async () => {
     const closure = reviewEvidenceClosure(
-      service(records),
-      'owner',
+      snapshotOf(records),
       [uri('claim-cause')],
       (ref) => ref !== 'session://tool-outputs/r-variant.json',
     );

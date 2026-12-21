@@ -11,7 +11,7 @@ import type {
   InvestigationRecord,
   InvestigationReport,
 } from '@shared/types/renderdocInvestigation';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 export const REVIEW_CLOSURE_MAX_ADDED_REFS = 64;
 
@@ -42,7 +42,7 @@ interface GraphIndex {
 }
 
 /** The owner's active records, indexed by the ids other records use to reference them. */
-function indexGraph(service: InvestigationArtifactService, ownerSessionId: string): GraphIndex {
+function indexGraph(snapshot: InvestigationSnapshot): GraphIndex {
   const byId: GraphIndex = {
     nodes: new Map<string, Node>(),
     claim: new Map<string, string[]>(),
@@ -54,7 +54,7 @@ function indexGraph(service: InvestigationArtifactService, ownerSessionId: strin
     openChallengesFor: new Map<string, string[]>(),
   };
   const push = <K>(map: Map<K, string[]>, key: K, uri: string) => map.set(key, [...(map.get(key) ?? []), uri]);
-  for (const read of service.readGraphRecords(ownerSessionId)) {
+  for (const read of snapshot.graphRecords()) {
     if (read.manifest.status !== 'ready' && read.manifest.status !== 'draft') continue;
     const { contentUri: uri, record } = read;
     byId.nodes.set(uri, { uri, kind: read.manifest.kind, record });
@@ -96,13 +96,12 @@ function indexGraph(service: InvestigationArtifactService, ownerSessionId: strin
  * verification. Required material outside the parent's grant is reported in `missing`.
  */
 export function reviewEvidenceClosure(
-  service: InvestigationArtifactService,
-  ownerSessionId: string,
+  snapshot: InvestigationSnapshot,
   granted: readonly string[],
   canGrant: (uri: string) => boolean = () => true,
   expand: (uri: string) => readonly string[] = () => [],
 ): ReviewEvidenceClosure {
-  const byId = indexGraph(service, ownerSessionId);
+  const byId = indexGraph(snapshot);
   const nodes = byId.nodes;
   const result: string[] = [...new Set(granted)];
   const state = new Map<string, 'granted' | 'limit' | 'outside'>(result.map((uri) => [uri, 'granted']));
@@ -238,12 +237,8 @@ export interface ReviewMaterial {
  * records cite are left for the reviewer to read as needed; the closing check does not require them. The lines a Claim
  * cites come with it, each once.
  */
-export function reviewRequiredMaterial(
-  service: InvestigationArtifactService,
-  ownerSessionId: string,
-  granted: readonly string[],
-): ReviewMaterial {
-  const nodes = indexGraph(service, ownerSessionId).nodes;
+export function reviewRequiredMaterial(snapshot: InvestigationSnapshot, granted: readonly string[]): ReviewMaterial {
+  const nodes = indexGraph(snapshot).nodes;
   const grantedSet = new Set(granted);
   const records = granted.filter((uri) => REVIEW_RECORD_KINDS.has(nodes.get(uri)?.kind ?? ''));
   const rank = (uri: string) =>

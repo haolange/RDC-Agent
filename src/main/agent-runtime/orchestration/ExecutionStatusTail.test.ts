@@ -53,16 +53,16 @@ const startDirect = (taskId: string) =>
   });
 
 /** A causal conclusion on a recorded experiment that no Verifier review has read. */
-function seedUnreviewedCausalClaim() {
+async function seedUnreviewedCausalClaim() {
   const { resolver, service } = createInvestigationHarness();
   state.service = service;
   const note = seedNote(resolver);
-  writeDraft(service, 'world_state', baselineWorld('ws-a'));
-  writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
-  writeDraft(service, 'world_state', baselineWorld('ws-c'));
-  const hypothesis = writeDraft(service, 'claim', hypothesisClaim('ws-a'));
-  writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
-  writeDraft(
+  await writeDraft(service, 'world_state', baselineWorld('ws-a'));
+  await writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
+  await writeDraft(service, 'world_state', baselineWorld('ws-c'));
+  const hypothesis = await writeDraft(service, 'claim', hypothesisClaim('ws-a'));
+  await writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
+  await writeDraft(
     service,
     'experiment',
     recordedExperiment({
@@ -73,7 +73,7 @@ function seedUnreviewedCausalClaim() {
       verifyEvidenceIds: ['ev-verify'],
     }),
   );
-  writeDraft(service, 'claim', {
+  await writeDraft(service, 'claim', {
     ...hypothesisClaim('ws-a', 'claim-causal'),
     claimKind: 'causal_conclusion',
     experimentId: 'exp-1',
@@ -84,7 +84,7 @@ function seedUnreviewedCausalClaim() {
 
 describe('approved execution status tail', () => {
   it('states the work in hand on the first request and again only when it changes', async () => {
-    seedUnreviewedCausalClaim();
+    await seedUnreviewedCausalClaim();
     turn.requiredOutputs = [{ key: 'root_cause', kind: 'text' }];
     const [task] = await registry().createTasks([{ subject: 'Find the root cause' }]);
     const execution = await startDirect(task!.id);

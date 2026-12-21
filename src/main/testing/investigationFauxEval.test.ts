@@ -408,7 +408,7 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     'rdc_probe',
     ...Array.from({ length: 6 }, () => 'investigation_write'),
   ]);
-  expect(harness.service.list(SESSION_ID).map((item) => item.kind)).toEqual(
+  expect((await harness.service.snapshot(SESSION_ID)).list().map((item) => item.kind)).toEqual(
     expect.arrayContaining(['world_state', 'evidence', 'claim', 'report']),
   );
   const out = process.env.RDC_EVAL_FAUX_OUT;

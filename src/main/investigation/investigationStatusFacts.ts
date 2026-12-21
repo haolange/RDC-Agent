@@ -7,7 +7,7 @@
 import { hashesEqual } from './investigationHash';
 import { isCausalOrCounterfactualClaim } from './investigationInvariants';
 import { collectOpenInvestigationWork, type OpenInvestigationRecord } from './openInvestigationWork';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 import type { InvestigationIndexEntry } from './investigationRecordKeys';
 import type { ClaimRecord, ClaimSet } from '@shared/types/renderdocInvestigation';
 
@@ -30,8 +30,7 @@ export function statusRecordEntries(entries: readonly InvestigationIndexEntry[])
 }
 
 export function collectInvestigationStatusFacts(
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   entries: readonly InvestigationIndexEntry[],
   reviews: VerifierReads,
 ): InvestigationStatusFacts {
@@ -41,7 +40,7 @@ export function collectInvestigationStatusFacts(
   const challenges: OpenInvestigationRecord[] = [];
   let unreviewedCausalClaims = 0;
   for (const entry of entries) {
-    const { record } = service.readRecord(sessionId, entry.artifactId);
+    const { record } = snapshot.record(entry.artifactId);
     if (entry.kind === 'challenge') {
       challenges.push({ kind: entry.kind, status: entry.status, createdAt: entry.createdAt, record });
       continue;

@@ -111,13 +111,14 @@ export function createExecutionStatusTail(input: {
   /** Recounted only when the counted records or the Verifier reviews change. */
   const investigationLines = async (): Promise<string[]> => {
     try {
-      const { artifacts, storeDegraded } = investigationArtifactService.listForProjection(sessionId);
+      const snapshot = await investigationArtifactService.snapshot(sessionId);
+      const { artifacts, storeDegraded } = snapshot.projection();
       if (storeDegraded) return ['Investigation counts unavailable: the investigation store could not be read.'];
       const entries = statusRecordEntries(artifacts);
       const reviews = await registry.independentReviewReads(input.independentReviewProfileId);
       const key = JSON.stringify([entries.map((entry) => [entry.artifactId, entry.contentHash]), reviews]);
       if (investigationCache?.key === key) return investigationCache.lines;
-      const facts = collectInvestigationStatusFacts(investigationArtifactService, sessionId, entries, reviews);
+      const facts = collectInvestigationStatusFacts(snapshot, entries, reviews);
       const lines = [
         `Causal or counterfactual Claims no completed Verifier review has read in their current version: ${facts.unreviewedCausalClaims}.`,
         `Open Challenges: ${facts.openChallenges}.`,

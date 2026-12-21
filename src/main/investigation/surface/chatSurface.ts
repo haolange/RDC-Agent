@@ -42,15 +42,16 @@ export class ChatSurfaceRejected extends Error {
 
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-function closureOf(deps: ChatSurfaceDeps, sessionId: string): BindingClosure {
+async function closureOf(deps: ChatSurfaceDeps, sessionId: string): Promise<BindingClosure> {
+  const snapshot = await deps.service.snapshot(sessionId);
   return sessionClosure(
     sessionId,
     {
       resolver: deps.resolver,
       receipts: deps.receipts,
-      currentEvidence: () => deps.service.currentEvidence(sessionId),
+      currentEvidence: () => snapshot.currentEvidence(),
     },
-    deps.service.createLookup(sessionId),
+    snapshot.lookup(),
   );
 }
 
@@ -95,11 +96,11 @@ function toolOutputHash(deps: ChatSurfaceDeps, sessionId: string, uri: string): 
  * against the session's current records and tool results, all problems reported at once. Tool results are pinned to
  * their bytes, and the stored spec is content-addressed, so the link names exactly what was checked.
  */
-export function writeChatSurface(
+export async function writeChatSurface(
   sessionId: string,
   input: unknown,
   deps: ChatSurfaceDeps = DEFAULT_DEPS,
-): { link: string; echo: SurfaceResolution['echo'] } {
+): Promise<{ link: string; echo: SurfaceResolution['echo'] }> {
   if (delegatedArtifactOwner(sessionId))
     throw new AppError('INVESTIGATION_SESSION_DENIED', 'a chat surface belongs to the conversation’s own answer');
   const parsed = CHAT_SURFACE.safeParse(input);
@@ -107,7 +108,7 @@ export function writeChatSurface(
   const spec: SurfaceSpec = CHAT_SURFACE.parse(
     pinToolOutputs(parsed.data, (uri) => toolOutputHash(deps, sessionId, uri)),
   );
-  const { failures, echo } = resolveSurface('chat', spec, { closure: closureOf(deps, sessionId), report: null });
+  const { failures, echo } = resolveSurface('chat', spec, { closure: await closureOf(deps, sessionId), report: null });
   if (failures.length) throw new ChatSurfaceRejected(failures);
   const bytes = Buffer.from(JSON.stringify(spec), 'utf8');
   const hash = sha256(bytes);
@@ -122,11 +123,11 @@ export function writeChatSurface(
  * A chat surface as the answer shows it, resolved again on every read: bytes that changed since the answer named
  * them do not read, and a component whose record or tool result no longer binds stands unreadable on its own.
  */
-export function readChatSurface(
+export async function readChatSurface(
   sessionId: string,
   link: string,
   deps: ChatSurfaceDeps = DEFAULT_DEPS,
-): ChatSurfaceReadResult {
+): Promise<ChatSurfaceReadResult> {
   const target = parseSurfaceLink(link);
   if (!target)
     return { ok: false, status: 'error', errorCode: 'ARTIFACT_URI_INVALID', error: `${link} is not a surface` };
@@ -140,6 +141,6 @@ export function readChatSurface(
       error: `${uri} no longer has the bytes the answer names`,
     };
   const spec = CHAT_SURFACE.parse(JSON.parse(bytes.toString('utf8')));
-  const { view } = resolveSurface('chat', spec, { closure: closureOf(deps, sessionId), report: null });
+  const { view } = resolveSurface('chat', spec, { closure: await closureOf(deps, sessionId), report: null });
   return { ok: true, surface: view };
 }

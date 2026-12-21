@@ -12,6 +12,7 @@ import type {
   InvestigationArtifactManifest,
 } from '@shared/types/renderdocInvestigation';
 import type { FigureSources } from './figures/investigationFigures';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 export interface RendererReadDeps {
   service: InvestigationArtifactService;
@@ -30,25 +31,25 @@ const DEFAULT_DEPS: RendererReadDeps = {
  * from the record and its receipts. Store and integrity failures throw for the caller's error mapping; a related
  * record or receipt that no longer verifies is counted or marked inside the result instead.
  */
-export function readInvestigationForRenderer(
+export async function readInvestigationForRenderer(
   sessionId: string,
   artifactId: string,
   expectedHash: string,
   deps: RendererReadDeps = DEFAULT_DEPS,
-): InvestigationReadIpcResult {
-  const { service } = deps;
-  const result = service.readRecord(sessionId, artifactId, expectedHash);
+): Promise<InvestigationReadIpcResult> {
+  const snapshot = await deps.service.snapshot(sessionId);
+  const result = snapshot.record(artifactId, expectedHash);
   const resolvedReport =
     result.manifest.kind === 'report'
-      ? resolveReport(service.createLookup(sessionId), result.record as InvestigationReport)
+      ? resolveReport(snapshot.lookup(), result.record as InvestigationReport)
       : undefined;
   const sources: FigureSources = {
     resolver: deps.resolver,
     receipts: deps.receipts,
-    currentEvidence: () => service.currentEvidence(sessionId),
+    currentEvidence: () => snapshot.currentEvidence(),
   };
   const figures = figuresForRecord(sources, sessionId, result.manifest.kind, result.record, resolvedReport);
-  const visualReport = visualReportFor(deps, sources, sessionId, result);
+  const visualReport = visualReportFor(snapshot, sources, result);
   return {
     ok: true,
     status: 'ready',
@@ -63,20 +64,18 @@ export function readInvestigationForRenderer(
 
 /** A visual report's own view, or the latest ready one laid out on this exact report version. */
 function visualReportFor(
-  deps: RendererReadDeps,
+  snapshot: InvestigationSnapshot,
   sources: FigureSources,
-  sessionId: string,
   result: { manifest: InvestigationArtifactManifest; record: InvestigationRecord; contentHash: string },
 ): VisualReportView | undefined {
   const { kind, artifactId } = result.manifest;
   if (kind !== 'report' && kind !== 'visual_report') return undefined;
-  const { service } = deps;
   const context: VisualReportReadContext = {
-    sessionId,
+    sessionId: snapshot.sessionId,
     sources,
-    lookup: service.createLookup(sessionId),
-    entries: service.listForProjection(sessionId).artifacts,
-    readRecord: (id, expectedHash) => service.readRecord(sessionId, id, expectedHash),
+    lookup: snapshot.lookup(),
+    entries: snapshot.projection().artifacts,
+    readRecord: (id, expectedHash) => snapshot.record(id, expectedHash),
   };
   const artifact = { artifactId, contentHash: result.contentHash };
   return kind === 'report'

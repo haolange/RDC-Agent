@@ -18,8 +18,8 @@ import { collectInvestigationClosingFacts } from './investigationClosingFacts';
 describe('delegated investigation writes', () => {
   it('recovers only the open experiment’s signed calls for the owner without granting them to its reviewer', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('base'));
-    writeDraft(service, 'claim', hypothesisClaim('base'));
+    await writeDraft(service, 'world_state', baselineWorld('base'));
+    await writeDraft(service, 'claim', hypothesisClaim('base'));
     const design = recordedExperiment({
       experimentId: 'trial',
       hypothesisClaimId: 'claim-hyp',
@@ -31,20 +31,21 @@ describe('delegated investigation writes', () => {
       executed: false,
       baselineRestored: false,
     });
-    const artifact = service.writeRecord(sessionId, {
+    const artifact = await service.writeRecord(sessionId, () => ({
       kind: 'experiment',
       mission: 'debugger',
       status: 'draft',
       title: 'Trial',
       summary: 'Planned comparison',
       record: design,
-    });
+    }));
     const store = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
     seedExecutionEvidence(store, sessionId, 'another-trial');
-    const openIntervention = () =>
-      collectInvestigationClosingFacts(service, sessionId).experiments.find((item) => item.experimentId === 'trial')
-        ?.signedInterventionOpen;
-    expect(openIntervention()).toBe(false);
+    const openIntervention = async () =>
+      collectInvestigationClosingFacts(await service.snapshot(sessionId)).experiments.find(
+        (item) => item.experimentId === 'trial',
+      )?.signedInterventionOpen;
+    expect(await openIntervention()).toBe(false);
     const refs = seedExecutionEvidence(store, sessionId, design.experimentId);
     const read = (id: string) =>
       createInvestigationTools(id, { service })
@@ -55,7 +56,7 @@ describe('delegated investigation writes', () => {
       record: { status: 'designed' },
       signedCalls: Object.values(refs).map((ref) => ({ experimentId: 'trial', ref })),
     });
-    expect(openIntervention()).toBe(true);
+    expect(await openIntervention()).toBe(true);
     const release = grantDelegatedArtifactAccess('trial-review', sessionId, [artifact.contentUri], [], resolver);
     try {
       const delegated = await read('trial-review');
@@ -67,8 +68,8 @@ describe('delegated investigation writes', () => {
   });
   it('exposes authoritative version metadata without granting the predecessor or permitting a false hash', async () => {
     const { service, resolver, sessionId } = createInvestigationHarness();
-    const first = writeDraft(service, 'world_state', baselineWorld('versioned-world'));
-    const revised = writeDraft(service, 'world_state', baselineWorld('versioned-world'), {
+    const first = await writeDraft(service, 'world_state', baselineWorld('versioned-world'));
+    const revised = await writeDraft(service, 'world_state', baselineWorld('versioned-world'), {
       supersedes: first.manifest.artifactId,
     });
     const release = grantDelegatedArtifactAccess('version-reader', sessionId, [revised.contentUri], [], resolver);
@@ -109,7 +110,7 @@ describe('delegated investigation writes', () => {
           })
         ).isError,
       ).toBe(true);
-      expect(service.readRecord(sessionId, first.manifest.artifactId).manifest.status).toBe('superseded');
+      expect((await service.snapshot(sessionId)).record(first.manifest.artifactId).manifest.status).toBe('superseded');
     } finally {
       release();
     }
@@ -120,9 +121,9 @@ describe('delegated investigation writes', () => {
   });
   it('persists an open ready Challenge using exact granted Investigation provenance and rejects empty, false, or ungranted sources', async () => {
     const { service, resolver, sessionId, sessionPath } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('review-world'));
-    const claim = writeDraft(service, 'claim', observedClaim('review-world', 'review-claim'));
-    const unrelated = writeDraft(service, 'claim', observedClaim('review-world', 'other-claim'));
+    await writeDraft(service, 'world_state', baselineWorld('review-world'));
+    const claim = await writeDraft(service, 'claim', observedClaim('review-world', 'review-claim'));
+    const unrelated = await writeDraft(service, 'claim', observedClaim('review-world', 'other-claim'));
     const release = grantDelegatedArtifactAccess(
       'review-child',
       sessionId,
@@ -179,9 +180,11 @@ describe('delegated investigation writes', () => {
         sourceRefs: [{ artifactId: claim.manifest.artifactId, expectedHash: claim.contentHash }],
       });
       expect(result.isError).not.toBe(true);
-      const challenges = service.list(sessionId, { kind: 'challenge', status: 'ready' });
+      const challenges = (await service.snapshot(sessionId)).list({ kind: 'challenge', status: 'ready' });
       expect(challenges).toHaveLength(1);
-      const persisted = reopenInvestigationHarness(sessionPath).service.readRecord(sessionId, challenges[0].artifactId);
+      const persisted = (await reopenInvestigationHarness(sessionPath).service.snapshot(sessionId)).record(
+        challenges[0].artifactId,
+      );
       expect(persisted.manifest).toMatchObject({
         status: 'ready',
         sourceRefs: [{ artifactId: claim.manifest.artifactId, expectedHash: claim.contentHash }],
@@ -194,8 +197,8 @@ describe('delegated investigation writes', () => {
 
   it('records a knowledge proposal only under its granted kind, resting each item on a source the session can read', async () => {
     const { service, resolver, sessionId, sessionPath } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('distill-world'));
-    const claim = writeDraft(service, 'claim', observedClaim('distill-world', 'distill-claim'));
+    await writeDraft(service, 'world_state', baselineWorld('distill-world'));
+    const claim = await writeDraft(service, 'claim', observedClaim('distill-world', 'distill-claim'));
     const item = {
       action: 'add',
       type: 'pattern',
@@ -266,8 +269,10 @@ describe('delegated investigation writes', () => {
     } finally {
       release();
     }
-    const [proposal] = service.list(sessionId, { kind: 'knowledge_proposal' });
-    const persisted = reopenInvestigationHarness(sessionPath).service.readRecord(sessionId, proposal.artifactId);
+    const [proposal] = (await service.snapshot(sessionId)).list({ kind: 'knowledge_proposal' });
+    const persisted = (await reopenInvestigationHarness(sessionPath).service.snapshot(sessionId)).record(
+      proposal.artifactId,
+    );
     expect(persisted.manifest).toMatchObject({
       kind: 'knowledge_proposal',
       status: 'ready',
@@ -278,8 +283,10 @@ describe('delegated investigation writes', () => {
 
   it('requires the exact parent content URI for a child to list and read a cited record', async () => {
     const { service, resolver, sessionId } = createInvestigationHarness();
-    const cited = writeDraft(service, 'world_state', baselineWorld('cited-world'), { mission: 'debugger' });
-    const unrelated = writeDraft(service, 'world_state', baselineWorld('unrelated-world'), { mission: 'debugger' });
+    const cited = await writeDraft(service, 'world_state', baselineWorld('cited-world'), { mission: 'debugger' });
+    const unrelated = await writeDraft(service, 'world_state', baselineWorld('unrelated-world'), {
+      mission: 'debugger',
+    });
     const deniedRelease = grantDelegatedArtifactAccess('child-with-id-only', sessionId, [], [], resolver);
     try {
       const tools = createInvestigationTools('child-with-id-only', { service });
@@ -320,17 +327,17 @@ describe('delegated investigation writes', () => {
 
   it('resolves a record id a child names to the version its delegation granted', async () => {
     const { service, resolver, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('named-world'));
-    const first = writeDraft(service, 'claim', hypothesisClaim('named-world'));
+    await writeDraft(service, 'world_state', baselineWorld('named-world'));
+    const first = await writeDraft(service, 'claim', hypothesisClaim('named-world'));
     const release = grantDelegatedArtifactAccess('named-child', sessionId, [first.contentUri], [], resolver);
-    const second = service.writeRecord(sessionId, {
+    const second = await service.writeRecord(sessionId, () => ({
       kind: 'claim',
       mission: 'debugger',
       title: 'narrowed',
       summary: 'narrowed',
       record: { ...hypothesisClaim('named-world'), statement: 'The narrowed pixel error is caused by the shader.' },
       supersedes: first.manifest.artifactId,
-    });
+    }));
     try {
       const read = createInvestigationTools('named-child', { service }).find(
         (tool) => tool.name === 'investigation_read',
@@ -349,8 +356,8 @@ describe('delegated investigation writes', () => {
 
   it('lets the executor that signed an experiment record its measured states and close it without a parent design', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('measured-base'));
-    writeDraft(service, 'claim', hypothesisClaim('measured-base'));
+    await writeDraft(service, 'world_state', baselineWorld('measured-base'));
+    await writeDraft(service, 'claim', hypothesisClaim('measured-base'));
     const refs = seedExecutionEvidence(new RdcExecutionReceipts(resolver, () => 'test-receipt-key'), sessionId, 'ran');
     const release = grantDelegatedArtifactAccess(
       'executor-child',
@@ -389,13 +396,13 @@ describe('delegated investigation writes', () => {
     } finally {
       release();
     }
-    expect(service.list(sessionId, { kind: 'experiment' })).toHaveLength(1);
+    expect((await service.snapshot(sessionId)).list({ kind: 'experiment' })).toHaveLength(1);
   });
 
   it("lets the executor close its parent's design of the same experiment, and replace no other parent record", async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('design-base'));
-    const hypothesis = writeDraft(service, 'claim', hypothesisClaim('design-base'));
+    await writeDraft(service, 'world_state', baselineWorld('design-base'));
+    const hypothesis = await writeDraft(service, 'claim', hypothesisClaim('design-base'));
     const {
       variantWorldStateId: _variant,
       restoredWorldStateId: _restored,
@@ -411,7 +418,7 @@ describe('delegated investigation writes', () => {
       executed: false,
       baselineRestored: false,
     });
-    const design = writeDraft(service, 'experiment', plan);
+    const design = await writeDraft(service, 'experiment', plan);
     const refs = seedExecutionEvidence(
       new RdcExecutionReceipts(resolver, () => 'test-receipt-key'),
       sessionId,
@@ -462,18 +469,20 @@ describe('delegated investigation writes', () => {
     } finally {
       release();
     }
-    expect(service.createLookup(sessionId).getExperiment('designed-run')).toMatchObject({ status: 'rolled_back' });
+    expect((await service.snapshot(sessionId)).lookup().getExperiment('designed-run')).toMatchObject({
+      status: 'rolled_back',
+    });
   });
 
   it('lets a review settle any open Challenge its grant contains, keeping what it disputes', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('review-base'));
-    writeDraft(service, 'claim', hypothesisClaim('review-base'));
+    await writeDraft(service, 'world_state', baselineWorld('review-base'));
+    await writeDraft(service, 'claim', hypothesisClaim('review-base'));
     const open = sampleChallenge({ targetId: 'claim-hyp' });
-    const earlier = writeDraft(service, 'challenge', open);
-    const other = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-delivered' });
-    const kept = writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-kept' });
-    writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-outside' });
+    const earlier = await writeDraft(service, 'challenge', open);
+    const other = await writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-delivered' });
+    const kept = await writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-kept' });
+    await writeDraft(service, 'challenge', { ...open, challengeId: 'challenge-outside' });
     const release = grantDelegatedArtifactAccess(
       'later-review',
       sessionId,
@@ -529,20 +538,22 @@ describe('delegated investigation writes', () => {
     } finally {
       release();
     }
-    const current = service.currentRecordVersion(sessionId, 'challenge', open.challengeId)!;
-    expect(service.readRecord(sessionId, current.artifactId).record).toMatchObject({
+    const current = (await service.snapshot(sessionId)).currentRecordVersion('challenge', open.challengeId)!;
+    expect((await service.snapshot(sessionId)).record(current.artifactId).record).toMatchObject({
       status: 'resolved',
       statement: open.statement,
     });
-    expect(collectInvestigationClosingFacts(service, sessionId).openChallenges.map((item) => item.challengeId)).toEqual(
-      ['challenge-outside'],
-    );
+    expect(
+      collectInvestigationClosingFacts(await service.snapshot(sessionId)).openChallenges.map(
+        (item) => item.challengeId,
+      ),
+    ).toEqual(['challenge-outside']);
   });
 
   it("tells a child that reuses a parent's record id what it can do instead", async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('reuse-base'));
-    const parentClaim = writeDraft(service, 'claim', hypothesisClaim('reuse-base'));
+    await writeDraft(service, 'world_state', baselineWorld('reuse-base'));
+    const parentClaim = await writeDraft(service, 'claim', hypothesisClaim('reuse-base'));
     const release = grantDelegatedArtifactAccess('reuser', sessionId, [parentClaim.contentUri], ['claim'], resolver);
     const write = createInvestigationTools('reuser', { service }).find((tool) => tool.name === 'investigation_write')!;
     try {
@@ -560,10 +571,10 @@ describe('delegated investigation writes', () => {
     }
   });
 
-  it('designs an experiment on its baseline alone and requires the measured states once it closes', () => {
+  it('designs an experiment on its baseline alone and requires the measured states once it closes', async () => {
     const { service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('plan-base'));
-    writeDraft(service, 'claim', hypothesisClaim('plan-base'));
+    await writeDraft(service, 'world_state', baselineWorld('plan-base'));
+    await writeDraft(service, 'claim', hypothesisClaim('plan-base'));
     const {
       variantWorldStateId: _variant,
       restoredWorldStateId: _restored,
@@ -579,15 +590,15 @@ describe('delegated investigation writes', () => {
       executed: false,
       baselineRestored: false,
     });
-    expect(writeDraft(service, 'experiment', design).manifest.kind).toBe('experiment');
-    expect(() => writeDraft(service, 'experiment', { ...design, experimentId: 'closed', status: 'recorded' })).toThrow(
-      /variantWorldStateId/,
-    );
+    expect((await writeDraft(service, 'experiment', design)).manifest.kind).toBe('experiment');
+    await expect(
+      async () => await writeDraft(service, 'experiment', { ...design, experimentId: 'closed', status: 'recorded' }),
+    ).rejects.toThrow(/variantWorldStateId/);
   });
 
   it('creates durable root-owned output with a new explicit id but cannot supersede a read-granted parent record', async () => {
     const { service, resolver, sessionId, sessionPath } = createInvestigationHarness();
-    const parent = writeDraft(service, 'world_state', baselineWorld('parent-world'), { mission: 'debugger' });
+    const parent = await writeDraft(service, 'world_state', baselineWorld('parent-world'), { mission: 'debugger' });
     const release = grantDelegatedArtifactAccess('child', sessionId, [parent.contentUri], ['world_state'], resolver);
     const write = createInvestigationTools('child', { service }).find((tool) => tool.name === 'investigation_write')!;
     try {
@@ -600,7 +611,9 @@ describe('delegated investigation writes', () => {
         supersedes: parent.manifest.artifactId,
       });
       expect(blocked.isError).toBe(true);
-      expect(service.readRecord(sessionId, parent.manifest.artifactId).manifest.status).not.toBe('superseded');
+      expect((await service.snapshot(sessionId)).record(parent.manifest.artifactId).manifest.status).not.toBe(
+        'superseded',
+      );
       const created = await write.execute('create', {
         kind: 'world_state',
         mission: 'debugger',
@@ -610,21 +623,25 @@ describe('delegated investigation writes', () => {
         artifactId: 'child-output',
       });
       expect(created.isError).not.toBe(true);
-      expect(service.readRecord(sessionId, 'child-output').record).toMatchObject({ worldStateId: 'child-world' });
+      expect((await service.snapshot(sessionId)).record('child-output').record).toMatchObject({
+        worldStateId: 'child-world',
+      });
     } finally {
       release();
     }
     const reopened = reopenInvestigationHarness(sessionPath);
-    expect(reopened.service.readRecord(sessionId, 'child-output').record).toMatchObject({
+    expect((await reopened.service.snapshot(sessionId)).record('child-output').record).toMatchObject({
       worldStateId: 'child-world',
     });
-    expect(() => reopened.service.readRecord('unrelated-session', 'child-output')).toThrow();
+    await expect(async () =>
+      (await reopened.service.snapshot('unrelated-session')).record('child-output'),
+    ).rejects.toThrow();
   });
 
   it('lets a delegated reviewer write only the kinds its profile grants, narrowed again by each nested delegation', async () => {
     const { service, resolver, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('kind-world'));
-    const claim = writeDraft(service, 'claim', observedClaim('kind-world', 'kind-claim'));
+    await writeDraft(service, 'world_state', baselineWorld('kind-world'));
+    const claim = await writeDraft(service, 'claim', observedClaim('kind-world', 'kind-claim'));
     const releaseReviewer = grantDelegatedArtifactAccess(
       'kind-reviewer',
       sessionId,
@@ -657,7 +674,7 @@ describe('delegated investigation writes', () => {
         (tool) => tool.name === 'investigation_write',
       )!;
       expect((await rootWrite.execute('root', rerate)).isError).not.toBe(true);
-      expect(service.list(sessionId, { kind: 'claim' })).toHaveLength(2);
+      expect((await service.snapshot(sessionId)).list({ kind: 'claim' })).toHaveLength(2);
     } finally {
       releaseNested();
       releaseReviewer();
@@ -666,9 +683,9 @@ describe('delegated investigation writes', () => {
 
   it('lets a child revise what it wrote or inherited, names the clash otherwise, and lets an executor close a design in any terminal status', async () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('own-base'));
-    const parentClaim = writeDraft(service, 'claim', hypothesisClaim('own-base', 'claim-parent'));
-    const inherited = writeDraft(service, 'claim', hypothesisClaim('own-base', 'claim-inherited'));
+    await writeDraft(service, 'world_state', baselineWorld('own-base'));
+    const parentClaim = await writeDraft(service, 'claim', hypothesisClaim('own-base', 'claim-parent'));
+    const inherited = await writeDraft(service, 'claim', hypothesisClaim('own-base', 'claim-inherited'));
     const release = grantDelegatedArtifactAccess(
       'reviser',
       sessionId,
@@ -710,7 +727,7 @@ describe('delegated investigation writes', () => {
     } finally {
       release();
     }
-    expect(service.currentRecordVersion(sessionId, 'claim', 'claim-parent')?.artifactId).toBe(
+    expect((await service.snapshot(sessionId)).currentRecordVersion('claim', 'claim-parent')?.artifactId).toBe(
       parentClaim.manifest.artifactId,
     );
 
@@ -732,7 +749,7 @@ describe('delegated investigation writes', () => {
         executed: false,
         baselineRestored: false,
       });
-      writeDraft(service, 'experiment', plan);
+      await writeDraft(service, 'experiment', plan);
       const executorRelease = grantDelegatedArtifactAccess(
         'executor-' + status,
         sessionId,
@@ -755,7 +772,7 @@ describe('delegated investigation writes', () => {
       } finally {
         executorRelease();
       }
-      expect(service.createLookup(sessionId).getExperiment(experimentId)).toMatchObject({ status });
+      expect((await service.snapshot(sessionId)).lookup().getExperiment(experimentId)).toMatchObject({ status });
     }
   });
 });

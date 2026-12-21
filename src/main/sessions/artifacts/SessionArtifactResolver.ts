@@ -7,10 +7,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { generateShortId } from '@shared/utils/id';
 import { normalizeSha256, sha256Hex } from '../../runtime/contentHash';
+import { statToken } from '../../runtime/fileIdentity';
 import { StorageIo } from '../../runtime/StorageIo';
 import { sessionRecordStore } from '../store/sessionStores';
 import { renameWithRetrySync } from '../../platform/fileRename';
-import { parseSessionArtifactUri, SessionArtifactError } from './sessionArtifactContract';
+import { artifactHashMismatch, parseSessionArtifactUri, SessionArtifactError } from './sessionArtifactContract';
 import { SESSION_ARTIFACT_CATEGORIES } from './sessionArtifactContract';
 import {
   ARTIFACT_READ_MAX_OUTPUT_BYTES,
@@ -121,6 +122,15 @@ export interface SessionArtifactReadResult {
   next?: { offset: number; column: number };
   owner?: string;
   source?: SessionArtifactSourceRef;
+}
+
+/** A whole artifact as `load` returns it. */
+export interface SessionArtifactLoad {
+  absolutePath: string;
+  identity: string;
+  bytes: Buffer;
+  hash: string;
+  mimeType: string;
 }
 
 export interface SessionArtifactWriteResult {
@@ -426,36 +436,13 @@ export class SessionArtifactResolver {
     if (!fs.existsSync(resolved.absolutePath)) {
       throw new SessionArtifactError('ARTIFACT_NOT_FOUND', resolved.uri);
     }
-    const stat = fs.lstatSync(resolved.absolutePath);
-    if (stat.isSymbolicLink()) {
-      throw new SessionArtifactError('ARTIFACT_SYMLINK_REJECTED', resolved.absolutePath);
-    }
-    if (!stat.isFile()) {
-      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', 'target is not a regular file.');
-    }
-    assertNoHardlinkFile(resolved.absolutePath, stat);
-    const fileLimit = MIME_BY_EXTENSION[path.extname(resolved.relativePath).toLowerCase()]?.startsWith('image/')
-      ? this.maxImageBytes
-      : this.maxFileBytes;
-    if (stat.size > fileLimit) {
-      throw new SessionArtifactError('ARTIFACT_TOO_LARGE', `${stat.size} bytes exceeds ${fileLimit} bytes.`);
-    }
+    this.assertReadableFile(resolved, fs.lstatSync(resolved.absolutePath));
     const bytes = fs.readFileSync(resolved.absolutePath);
-    const fileMimeType = this.assertAllowedBytes(resolved.relativePath, bytes);
-    const fileHash = sha256Hex(bytes);
-    const record = extractEnvelopeMeta(bytes, fileMimeType);
-    const hash = record.hash ?? fileHash;
-    const mimeType = record.mimeType ?? fileMimeType;
-    const byteLength = record.bytes ?? bytes.length;
-    if (options?.expectedHash) {
-      const expected = normalizeSha256(options.expectedHash);
-      if (expected !== hash && expected !== fileHash) {
-        throw new SessionArtifactError(
-          'ARTIFACT_HASH_MISMATCH',
-          `sha256 does not match expectedHash; the current sha256 is ${hash}. Read again with it, or without expectedHash.`,
-        );
-      }
-    }
+    const { fileMimeType, hash, mimeType, byteLength, record } = this.admitBytes(
+      resolved.relativePath,
+      bytes,
+      options?.expectedHash,
+    );
     if (options?.textPointer !== undefined && fileMimeType !== 'application/json') {
       throw new SessionArtifactError(
         'ARTIFACT_MIME_DENIED',
@@ -554,6 +541,64 @@ export class SessionArtifactResolver {
       ...(next ? { next } : {}),
       owner: record.owner,
       source: record.source,
+    };
+  }
+
+  /**
+   * A whole artifact with the checks of `read`, its bytes fetched without blocking the event loop. `identity` is the
+   * file's before the read, so a change made meanwhile shows as a different file next time.
+   */
+  async load(
+    sessionId: string | null | undefined,
+    uri: string,
+    options?: { expectedHash?: string },
+  ): Promise<SessionArtifactLoad> {
+    const resolved = this.resolve(sessionId, uri);
+    let stat: fs.Stats;
+    try {
+      stat = await fs.promises.lstat(resolved.absolutePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', resolved.uri);
+    }
+    this.assertReadableFile(resolved, stat);
+    const bytes = await fs.promises.readFile(resolved.absolutePath);
+    const { hash, mimeType } = this.admitBytes(resolved.relativePath, bytes, options?.expectedHash);
+    return { absolutePath: resolved.absolutePath, identity: statToken(stat), bytes, hash, mimeType };
+  }
+
+  private assertReadableFile(resolved: SessionArtifactResolved, stat: fs.Stats): void {
+    if (stat.isSymbolicLink()) {
+      throw new SessionArtifactError('ARTIFACT_SYMLINK_REJECTED', resolved.absolutePath);
+    }
+    if (!stat.isFile()) {
+      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', 'target is not a regular file.');
+    }
+    assertNoHardlinkFile(resolved.absolutePath, stat);
+    const fileLimit = MIME_BY_EXTENSION[path.extname(resolved.relativePath).toLowerCase()]?.startsWith('image/')
+      ? this.maxImageBytes
+      : this.maxFileBytes;
+    if (stat.size > fileLimit) {
+      throw new SessionArtifactError('ARTIFACT_TOO_LARGE', `${stat.size} bytes exceeds ${fileLimit} bytes.`);
+    }
+  }
+
+  /** What the bytes are: their type, the hash they are cited by and, for a tool result, its envelope. */
+  private admitBytes(relativePath: string, bytes: Buffer, expectedHash: string | undefined) {
+    const fileMimeType = this.assertAllowedBytes(relativePath, bytes);
+    const fileHash = sha256Hex(bytes);
+    const record = extractEnvelopeMeta(bytes, fileMimeType);
+    const hash = record.hash ?? fileHash;
+    if (expectedHash) {
+      const expected = normalizeSha256(expectedHash);
+      if (expected !== hash && expected !== fileHash) throw artifactHashMismatch(hash);
+    }
+    return {
+      fileMimeType,
+      hash,
+      mimeType: record.mimeType ?? fileMimeType,
+      byteLength: record.bytes ?? bytes.length,
+      record,
     };
   }
 

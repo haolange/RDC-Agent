@@ -265,7 +265,7 @@ describe('investigation system contract', () => {
     expect(orchestrator).not.toMatch(/归入对应阶段/);
   });
 
-  it('investigation.contract.schema.namespace-fields', () => {
+  it('investigation.contract.schema.namespace-fields', async () => {
     expect.hasAssertions();
     expect(INVESTIGATION_NAMESPACE).toBe('rdc.investigation');
     const source = readRepo('src/shared/types/renderdocInvestigation.ts');
@@ -290,10 +290,12 @@ describe('investigation system contract', () => {
       'knowledge_proposal',
     ]);
     const { service } = createInvestigationHarness();
-    const written = writeDraft(service, 'world_state', baselineWorld());
+    const written = await writeDraft(service, 'world_state', baselineWorld());
     expect(written.manifest.recordType).toBe('WorldState');
     expect(written.record).toMatchObject({ worldStateId: 'ws-baseline' });
-    expect(() => writeDraft(service, 'not_a_kind', { worldStateId: 'x' })).toThrow(InvestigationError);
+    await expect(async () => await writeDraft(service, 'not_a_kind', { worldStateId: 'x' })).rejects.toThrow(
+      InvestigationError,
+    );
     const tools = createInvestigationTools(SESSION_ID, { service });
     expect(tools.map((tool) => tool.name)).toEqual([
       'investigation_schema',
@@ -314,11 +316,11 @@ describe('investigation system contract', () => {
     }
   });
 
-  it('investigation.contract.ready.source-hash-schema', () => {
+  it('investigation.contract.ready.source-hash-schema', async () => {
     expect.hasAssertions();
     const { service } = createInvestigationHarness();
-    const source = writeDraft(service, 'world_state', baselineWorld());
-    const ready = service.writeRecord(SESSION_ID, {
+    const source = await writeDraft(service, 'world_state', baselineWorld());
+    const ready = await service.writeRecord(SESSION_ID, () => ({
       kind: 'world_state',
       mission: 'debugger',
       title: 'Ready baseline',
@@ -326,64 +328,70 @@ describe('investigation system contract', () => {
       record: baselineWorld('ws-ready'),
       sourceRefs: [{ artifactId: source.manifest.artifactId, expectedHash: source.contentHash }],
       status: 'ready',
-    });
+    }));
     expect(ready.manifest.status).toBe('ready');
     expect(ready.manifest.sourceRefs).toHaveLength(1);
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'world_state',
-        mission: 'debugger',
-        title: 'No sources',
-        summary: 'ready without sourceRefs',
-        record: baselineWorld('ws-nosrc'),
-        sourceRefs: [],
-        status: 'ready',
-      }),
-    ).toThrow(/INVESTIGATION_READY_DENIED/);
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'world_state',
-        mission: 'debugger',
-        title: 'Bad hash',
-        summary: 'ready with wrong source hash',
-        record: baselineWorld('ws-badhash'),
-        sourceRefs: [
-          { artifactId: source.manifest.artifactId, expectedHash: 'sha256:deadbeefdeadbeefdeadbeefdeadbeef' },
-        ],
-        status: 'ready',
-      }),
-    ).toThrow(/INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|INVESTIGATION_READY_DENIED/);
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'claim',
-        mission: 'debugger',
-        title: 'Invalid body',
-        summary: 'cannot be ready',
-        record: { claimId: 'broken' },
-        sourceRefs: [{ artifactId: source.manifest.artifactId, expectedHash: source.contentHash }],
-        status: 'ready',
-      }),
-    ).toThrow(/INVESTIGATION_SCHEMA_INVALID/);
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'ghost',
-        mission: 'debugger',
-        title: 'Unknown kind',
-        summary: 'unregistered',
-        record: baselineWorld(),
-        status: 'ready',
-      }),
-    ).toThrow(/INVESTIGATION_KIND_UNKNOWN/);
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'world_state',
+          mission: 'debugger',
+          title: 'No sources',
+          summary: 'ready without sourceRefs',
+          record: baselineWorld('ws-nosrc'),
+          sourceRefs: [],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/INVESTIGATION_READY_DENIED/);
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'world_state',
+          mission: 'debugger',
+          title: 'Bad hash',
+          summary: 'ready with wrong source hash',
+          record: baselineWorld('ws-badhash'),
+          sourceRefs: [
+            { artifactId: source.manifest.artifactId, expectedHash: 'sha256:deadbeefdeadbeefdeadbeefdeadbeef' },
+          ],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|INVESTIGATION_READY_DENIED/);
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'claim',
+          mission: 'debugger',
+          title: 'Invalid body',
+          summary: 'cannot be ready',
+          record: { claimId: 'broken' },
+          sourceRefs: [{ artifactId: source.manifest.artifactId, expectedHash: source.contentHash }],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/INVESTIGATION_SCHEMA_INVALID/);
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'ghost',
+          mission: 'debugger',
+          title: 'Unknown kind',
+          summary: 'unregistered',
+          record: baselineWorld(),
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/INVESTIGATION_KIND_UNKNOWN/);
     const { resolver, service: planted } = createInvestigationHarness();
-    const disk = writeDraft(planted, 'world_state', baselineWorld('ws-planted-ready'));
+    const disk = await writeDraft(planted, 'world_state', baselineWorld('ws-planted-ready'));
     forceReadyEmptySourceRefs(resolver, disk.manifest.artifactId);
-    expect(() => planted.readRecord(SESSION_ID, disk.manifest.artifactId)).toThrow(
+    await expect(async () => (await planted.snapshot(SESSION_ID)).record(disk.manifest.artifactId)).rejects.toThrow(
       /INVESTIGATION_READY_DENIED|INVESTIGATION_INDEX_CORRUPT/,
     );
-    expect(() => planted.list(SESSION_ID)).toThrow(/INVESTIGATION_READY_DENIED|INVESTIGATION_INDEX_CORRUPT/);
+    await expect(async () => (await planted.snapshot(SESSION_ID)).list()).rejects.toThrow(
+      /INVESTIGATION_READY_DENIED|INVESTIGATION_INDEX_CORRUPT/,
+    );
   });
 
-  it('investigation.contract.epistemic.order', () => {
+  it('investigation.contract.epistemic.order', async () => {
     expect.hasAssertions();
     expect(epistemicRank('unknown')).toBe(0);
     expect(epistemicRank('inferred')).toBe(1);
@@ -391,8 +399,8 @@ describe('investigation system contract', () => {
     expect(epistemicRank('observed')).toBe(3);
     expect(epistemicRank('unknown') < epistemicRank('inferred')).toBe(true);
     const { resolver, service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld());
-    const sourceClaim = writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
+    await writeDraft(service, 'world_state', baselineWorld());
+    const sourceClaim = await writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
     const source = sourceClaim.record as ClaimRecord;
     const upgraded: ClaimRecord = {
       ...source,
@@ -407,7 +415,9 @@ describe('investigation system contract', () => {
         },
       ],
     };
-    expect(() => writeDraft(service, 'claim', upgraded)).toThrow(/S-CLAIM-01|INVESTIGATION_INVARIANT_VIOLATION/);
+    await expect(async () => await writeDraft(service, 'claim', upgraded)).rejects.toThrow(
+      /S-CLAIM-01|INVESTIGATION_INVARIANT_VIOLATION/,
+    );
     const legal: ClaimRecord = {
       ...source,
       claimId: 'claim-compact',
@@ -421,16 +431,16 @@ describe('investigation system contract', () => {
         },
       ],
     };
-    const projected = writeDraft(service, 'claim', legal);
+    const projected = await writeDraft(service, 'claim', legal);
     expect((projected.record as ClaimRecord).epistemic).toBe('inferred');
     expect(resolver.read(SESSION_ID, projected.contentUri).text).toContain('claim-compact');
   });
 
-  it('investigation.contract.s-claim.positive-negative', () => {
+  it('investigation.contract.s-claim.positive-negative', async () => {
     expect.hasAssertions();
     const { service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld());
-    const sourceClaim = writeDraft(service, 'claim', observedClaim('ws-baseline'));
+    await writeDraft(service, 'world_state', baselineWorld());
+    const sourceClaim = await writeDraft(service, 'claim', observedClaim('ws-baseline'));
     const source = sourceClaim.record as ClaimRecord;
     const positive: ClaimRecord = {
       ...source,
@@ -445,14 +455,16 @@ describe('investigation system contract', () => {
         },
       ],
     };
-    expect(writeDraft(service, 'claim', positive).manifest.kind).toBe('claim');
+    expect((await writeDraft(service, 'claim', positive)).manifest.kind).toBe('claim');
     const missingProvenance: ClaimRecord = {
       ...source,
       claimId: 'claim-missing',
       projectionKind: 'report',
       compactProvenance: null,
     };
-    expect(() => writeDraft(service, 'claim', missingProvenance)).toThrow(/S-CLAIM-01|compactProvenance/);
+    await expect(async () => await writeDraft(service, 'claim', missingProvenance)).rejects.toThrow(
+      /S-CLAIM-01|compactProvenance/,
+    );
     const mismatch: ClaimRecord = {
       ...source,
       claimId: 'claim-mismatch',
@@ -465,7 +477,9 @@ describe('investigation system contract', () => {
         },
       ],
     };
-    expect(() => writeDraft(service, 'claim', mismatch)).toThrow(/S-CLAIM-01|INVESTIGATION_INVARIANT_VIOLATION/);
+    await expect(async () => await writeDraft(service, 'claim', mismatch)).rejects.toThrow(
+      /S-CLAIM-01|INVESTIGATION_INVARIANT_VIOLATION/,
+    );
     const missingSource: ClaimRecord = {
       ...source,
       claimId: 'claim-ghost',
@@ -478,39 +492,42 @@ describe('investigation system contract', () => {
         },
       ],
     };
-    expect(() => writeDraft(service, 'claim', missingSource)).toThrow(/S-CLAIM-01|INVESTIGATION_INVARIANT_VIOLATION/);
+    await expect(async () => await writeDraft(service, 'claim', missingSource)).rejects.toThrow(
+      /S-CLAIM-01|INVESTIGATION_INVARIANT_VIOLATION/,
+    );
     const reportClaim: ClaimRecord = {
       ...source,
       claimId: 'claim-in-report',
       projectionKind: 'report',
       compactProvenance: [],
     };
-    expect(() => writeDraft(service, 'claim', reportClaim)).toThrow(
+    await expect(async () => await writeDraft(service, 'claim', reportClaim)).rejects.toThrow(
       /S-CLAIM-01|compactProvenance|INVESTIGATION_INVARIANT_VIOLATION|INVESTIGATION_SCHEMA_INVALID/,
     );
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'report',
-        mission: 'debugger',
-        title: 'Unresolved claim in ready report',
-        summary: 'ready report requires resolvable claims',
-        record: sampleReport({ claimIds: ['claim-does-not-exist'] }),
-        sourceRefs: [{ artifactId: sourceClaim.manifest.artifactId, expectedHash: sourceClaim.contentHash }],
-        status: 'ready',
-      }),
-    ).toThrow(/INVESTIGATION_REF_UNRESOLVED|S-CLAIM-01/);
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'report',
+          mission: 'debugger',
+          title: 'Unresolved claim in ready report',
+          summary: 'ready report requires resolvable claims',
+          record: sampleReport({ claimIds: ['claim-does-not-exist'] }),
+          sourceRefs: [{ artifactId: sourceClaim.manifest.artifactId, expectedHash: sourceClaim.contentHash }],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/INVESTIGATION_REF_UNRESOLVED|S-CLAIM-01/);
   });
 
-  it('investigation.contract.s-causal.positive-negative', { timeout: 15_000 }, () => {
+  it('investigation.contract.s-causal.positive-negative', { timeout: 15_000 }, async () => {
     expect.hasAssertions();
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
-    writeDraft(service, 'world_state', baselineWorld('ws-a'));
-    writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
-    writeDraft(service, 'world_state', baselineWorld('ws-c'));
-    const hyp = writeDraft(service, 'claim', hypothesisClaim('ws-a'));
-    const verify = writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
-    writeDraft(
+    await writeDraft(service, 'world_state', baselineWorld('ws-a'));
+    await writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
+    await writeDraft(service, 'world_state', baselineWorld('ws-c'));
+    const hyp = await writeDraft(service, 'claim', hypothesisClaim('ws-a'));
+    const verify = await writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
+    await writeDraft(
       service,
       'experiment',
       recordedExperiment({
@@ -531,57 +548,60 @@ describe('investigation system contract', () => {
       verification: 'replay_counterfactual',
     };
     expect(isCausalOrCounterfactualClaim(causal)).toBe(true);
-    expect(writeDraft(service, 'claim', causal).record).toMatchObject({ experimentId: 'exp-1' });
-    expect(() =>
-      writeDraft(service, 'claim', {
-        ...causal,
-        claimId: 'claim-none',
-        experimentId:
-          (writeDraft(
-            service,
-            'experiment',
-            recordedExperiment({
-              experimentId: 'exp-none',
-              hypothesisClaimId: (hyp.record as ClaimRecord).claimId,
-              baselineWorldStateId: 'ws-a',
-              variantWorldStateId: 'ws-b',
-              restoredWorldStateId: 'ws-c',
-              verifyEvidenceIds: ['ev-verify'],
-              interventionType: 'none',
-            }),
-          ),
-          'exp-none'),
-      }),
-    ).toThrow(/S-CAUSAL-01/);
-    expect(() =>
-      writeDraft(service, 'claim', {
-        ...causal,
-        claimId: 'claim-unresolved',
-        experimentId: 'exp-missing',
-      }),
-    ).toThrow(/S-CAUSAL-01|INVESTIGATION_REF_UNRESOLVED/);
-    expect(() =>
-      writeDraft(service, 'claim', {
-        ...causal,
-        claimId: 'claim-norestore',
-        experimentId:
-          (writeDraft(
-            service,
-            'experiment',
-            recordedExperiment({
-              experimentId: 'exp-norestore',
-              hypothesisClaimId: (hyp.record as ClaimRecord).claimId,
-              baselineWorldStateId: 'ws-a',
-              variantWorldStateId: 'ws-b',
-              restoredWorldStateId: 'ws-c',
-              verifyEvidenceIds: ['ev-verify'],
-              baselineRestored: false,
-            }),
-          ),
-          'exp-norestore'),
-      }),
-    ).toThrow(/S-CAUSAL-01|S-RDC-01/);
-    const forged = writeDraft(
+    expect((await writeDraft(service, 'claim', causal)).record).toMatchObject({ experimentId: 'exp-1' });
+    await expect(
+      async () =>
+        await writeDraft(service, 'claim', {
+          ...causal,
+          claimId: 'claim-none',
+          experimentId:
+            (await writeDraft(
+              service,
+              'experiment',
+              recordedExperiment({
+                experimentId: 'exp-none',
+                hypothesisClaimId: (hyp.record as ClaimRecord).claimId,
+                baselineWorldStateId: 'ws-a',
+                variantWorldStateId: 'ws-b',
+                restoredWorldStateId: 'ws-c',
+                verifyEvidenceIds: ['ev-verify'],
+                interventionType: 'none',
+              }),
+            ),
+            'exp-none'),
+        }),
+    ).rejects.toThrow(/S-CAUSAL-01/);
+    await expect(
+      async () =>
+        await writeDraft(service, 'claim', {
+          ...causal,
+          claimId: 'claim-unresolved',
+          experimentId: 'exp-missing',
+        }),
+    ).rejects.toThrow(/S-CAUSAL-01|INVESTIGATION_REF_UNRESOLVED/);
+    await expect(
+      async () =>
+        await writeDraft(service, 'claim', {
+          ...causal,
+          claimId: 'claim-norestore',
+          experimentId:
+            (await writeDraft(
+              service,
+              'experiment',
+              recordedExperiment({
+                experimentId: 'exp-norestore',
+                hypothesisClaimId: (hyp.record as ClaimRecord).claimId,
+                baselineWorldStateId: 'ws-a',
+                variantWorldStateId: 'ws-b',
+                restoredWorldStateId: 'ws-c',
+                verifyEvidenceIds: ['ev-verify'],
+                baselineRestored: false,
+              }),
+            ),
+            'exp-norestore'),
+        }),
+    ).rejects.toThrow(/S-CAUSAL-01|S-RDC-01/);
+    const forged = await writeDraft(
       service,
       'experiment',
       recordedExperiment({
@@ -606,24 +626,25 @@ describe('investigation system contract', () => {
         interventionType: 'none',
       }),
     );
-    expect(() => service.createLookup(SESSION_ID).getExperiment('exp-forged-hash')).toThrow(
-      /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_INDEX_CORRUPT/,
-    );
-    expect(() =>
-      writeDraft(service, 'claim', {
-        ...causal,
-        claimId: 'claim-forged-hash',
-        experimentId: 'exp-forged-hash',
-      }),
-    ).toThrow(/INVESTIGATION_HASH_MISMATCH|INVESTIGATION_INDEX_CORRUPT|S-CAUSAL-01/);
+    await expect(async () =>
+      (await service.snapshot(SESSION_ID)).lookup().getExperiment('exp-forged-hash'),
+    ).rejects.toThrow(/INVESTIGATION_HASH_MISMATCH|INVESTIGATION_INDEX_CORRUPT/);
+    await expect(
+      async () =>
+        await writeDraft(service, 'claim', {
+          ...causal,
+          claimId: 'claim-forged-hash',
+          experimentId: 'exp-forged-hash',
+        }),
+    ).rejects.toThrow(/INVESTIGATION_HASH_MISMATCH|INVESTIGATION_INDEX_CORRUPT|S-CAUSAL-01/);
     const driftCase = createInvestigationHarness();
     const driftNote = seedNote(driftCase.resolver);
-    writeDraft(driftCase.service, 'world_state', baselineWorld('ws-a'));
-    writeDraft(driftCase.service, 'world_state', exclusiveWorld('ws-b'));
-    writeDraft(driftCase.service, 'world_state', baselineWorld('ws-c'));
-    writeDraft(driftCase.service, 'claim', hypothesisClaim('ws-a'));
-    writeDraft(driftCase.service, 'evidence', evidenceOf('ws-c', driftNote, 'ev-verify'));
-    writeDraft(
+    await writeDraft(driftCase.service, 'world_state', baselineWorld('ws-a'));
+    await writeDraft(driftCase.service, 'world_state', exclusiveWorld('ws-b'));
+    await writeDraft(driftCase.service, 'world_state', baselineWorld('ws-c'));
+    await writeDraft(driftCase.service, 'claim', hypothesisClaim('ws-a'));
+    await writeDraft(driftCase.service, 'evidence', evidenceOf('ws-c', driftNote, 'ev-verify'));
+    await writeDraft(
       driftCase.service,
       'experiment',
       recordedExperiment({
@@ -634,7 +655,7 @@ describe('investigation system contract', () => {
         verifyEvidenceIds: ['ev-verify'],
       }),
     );
-    const liveCausal = writeDraft(driftCase.service, 'claim', {
+    const liveCausal = await writeDraft(driftCase.service, 'claim', {
       ...causal,
       claimId: 'claim-verify-drift',
     });
@@ -642,37 +663,47 @@ describe('investigation system contract', () => {
       mimeType: 'application/json',
     });
     const drifted = /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|S-CAUSAL-01|S-RDC-01/;
-    expect(() => driftCase.service.readRecord(SESSION_ID, liveCausal.manifest.artifactId)).toThrow(drifted);
-    expect(() => driftCase.service.createLookup(SESSION_ID).getExperiment('exp-1')).toThrow(drifted);
-    expect(() => driftCase.service.createLookup(SESSION_ID).getClaim('claim-verify-drift')).toThrow(drifted);
+    await expect(async () =>
+      (await driftCase.service.snapshot(SESSION_ID)).record(liveCausal.manifest.artifactId),
+    ).rejects.toThrow(drifted);
+    await expect(async () =>
+      (await driftCase.service.snapshot(SESSION_ID)).lookup().getExperiment('exp-1'),
+    ).rejects.toThrow(drifted);
+    await expect(async () =>
+      (await driftCase.service.snapshot(SESSION_ID)).lookup().getClaim('claim-verify-drift'),
+    ).rejects.toThrow(drifted);
   });
 
-  it('investigation.contract.s-ctx.read-invariants', () => {
+  it('investigation.contract.s-ctx.read-invariants', async () => {
     expect.hasAssertions();
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
-    writeDraft(service, 'world_state', baselineWorld('ws-sctx'));
-    const evidence = writeDraft(service, 'evidence', evidenceOf('ws-sctx', note, 'ev-sctx'));
-    expect(service.readRecord(SESSION_ID, evidence.manifest.artifactId).record).toMatchObject({
+    await writeDraft(service, 'world_state', baselineWorld('ws-sctx'));
+    const evidence = await writeDraft(service, 'evidence', evidenceOf('ws-sctx', note, 'ev-sctx'));
+    expect((await service.snapshot(SESSION_ID)).record(evidence.manifest.artifactId).record).toMatchObject({
       evidenceId: 'ev-sctx',
       artifactRefs: [{ uri: note.uri, expectedHash: note.hash }],
     });
     resolver.write(SESSION_ID, note.uri, '{"note":"mutated-after-write"}\n', { mimeType: 'application/json' });
     const closed = /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|S-CTX-01/;
-    expect(() => service.readRecord(SESSION_ID, evidence.manifest.artifactId)).toThrow(closed);
-    expect(() => service.list(SESSION_ID, { kind: 'evidence' })).toThrow(closed);
-    expect(() => service.createLookup(SESSION_ID).getEvidence('ev-sctx')).toThrow(closed);
+    await expect(async () => (await service.snapshot(SESSION_ID)).record(evidence.manifest.artifactId)).rejects.toThrow(
+      closed,
+    );
+    await expect(async () => (await service.snapshot(SESSION_ID)).list({ kind: 'evidence' })).rejects.toThrow(closed);
+    await expect(async () => (await service.snapshot(SESSION_ID)).lookup().getEvidence('ev-sctx')).rejects.toThrow(
+      closed,
+    );
   });
 
-  it('investigation.contract.s-causal.ready-denied-without-experiment', () => {
+  it('investigation.contract.s-causal.ready-denied-without-experiment', async () => {
     expect.hasAssertions();
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
-    const world = writeDraft(service, 'world_state', baselineWorld('ws-a'));
-    writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
-    writeDraft(service, 'world_state', baselineWorld('ws-c'));
-    writeDraft(service, 'claim', hypothesisClaim('ws-a'));
-    writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
+    const world = await writeDraft(service, 'world_state', baselineWorld('ws-a'));
+    await writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
+    await writeDraft(service, 'world_state', baselineWorld('ws-c'));
+    await writeDraft(service, 'claim', hypothesisClaim('ws-a'));
+    await writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
     const missingExperiment: ClaimRecord = {
       ...hypothesisClaim('ws-a', 'claim-causal-ready'),
       claimKind: 'causal_conclusion',
@@ -681,18 +712,19 @@ describe('investigation system contract', () => {
       epistemic: 'derived',
       verification: 'replay_counterfactual',
     };
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'claim',
-        mission: 'debugger',
-        title: 'Causal without experiment',
-        summary: 'must not become ready',
-        record: missingExperiment,
-        sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
-        status: 'ready',
-      }),
-    ).toThrow(/S-CAUSAL-01|experimentId|INVESTIGATION_SCHEMA_INVALID|INVESTIGATION_READY_DENIED/);
-    writeDraft(
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'claim',
+          mission: 'debugger',
+          title: 'Causal without experiment',
+          summary: 'must not become ready',
+          record: missingExperiment,
+          sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/S-CAUSAL-01|experimentId|INVESTIGATION_SCHEMA_INVALID|INVESTIGATION_READY_DENIED/);
+    await writeDraft(
       service,
       'experiment',
       recordedExperiment({
@@ -710,25 +742,26 @@ describe('investigation system contract', () => {
       claimId: 'claim-designed-exp',
       experimentId: 'exp-designed',
     };
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'claim',
-        mission: 'debugger',
-        title: 'Causal on designed experiment',
-        summary: 'must not become ready',
-        record: designed,
-        sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
-        status: 'ready',
-      }),
-    ).toThrow(/S-CAUSAL-01|INVESTIGATION_READY_DENIED|INVESTIGATION_INVARIANT_VIOLATION/);
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'claim',
+          mission: 'debugger',
+          title: 'Causal on designed experiment',
+          summary: 'must not become ready',
+          record: designed,
+          sourceRefs: [{ artifactId: world.manifest.artifactId, expectedHash: world.contentHash }],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/S-CAUSAL-01|INVESTIGATION_READY_DENIED|INVESTIGATION_INVARIANT_VIOLATION/);
   });
 
-  it('investigation.contract.skeptic.challenge-shape', () => {
+  it('investigation.contract.skeptic.challenge-shape', async () => {
     expect.hasAssertions();
     const { service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld());
-    const hyp = writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
-    const written = writeDraft(
+    await writeDraft(service, 'world_state', baselineWorld());
+    const hyp = await writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
+    const written = await writeDraft(
       service,
       'challenge',
       sampleChallenge({
@@ -744,34 +777,38 @@ describe('investigation system contract', () => {
       requiredFollowUp: 'Sample the first diverging event color.',
       status: 'open',
     });
-    expect(() =>
-      writeDraft(
-        service,
-        'challenge',
-        sampleChallenge({
-          challengeId: 'ch-ghost',
-          targetId: 'claim-does-not-exist',
-        }),
-      ),
-    ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
-    expect(() =>
-      writeDraft(
-        service,
-        'challenge',
-        sampleChallenge({
-          challengeId: 'ch-resolved-gap',
-          targetId: (hyp.record as ClaimRecord).claimId,
-          status: 'resolved',
-        }),
-      ),
-    ).toThrow(/resolutionClaimId|INVESTIGATION_SCHEMA_INVALID/);
+    await expect(
+      async () =>
+        await writeDraft(
+          service,
+          'challenge',
+          sampleChallenge({
+            challengeId: 'ch-ghost',
+            targetId: 'claim-does-not-exist',
+          }),
+        ),
+    ).rejects.toThrow(/INVESTIGATION_REF_UNRESOLVED/);
+    await expect(
+      async () =>
+        await writeDraft(
+          service,
+          'challenge',
+          sampleChallenge({
+            challengeId: 'ch-resolved-gap',
+            targetId: (hyp.record as ClaimRecord).claimId,
+            status: 'resolved',
+          }),
+        ),
+    ).rejects.toThrow(/resolutionClaimId|INVESTIGATION_SCHEMA_INVALID/);
     // An open gap that names nothing it would change is a note, and a gap left as it is says why.
     const { impact: _impact, ...withoutImpact } = sampleChallenge({
       challengeId: 'ch-note',
       targetId: (hyp.record as ClaimRecord).claimId,
     });
-    expect(() => writeDraft(service, 'challenge', withoutImpact)).toThrow(/impact/);
-    expect(() => writeDraft(service, 'challenge', { ...withoutImpact, impact: {} })).toThrow(/impact/);
+    await expect(async () => await writeDraft(service, 'challenge', withoutImpact)).rejects.toThrow(/impact/);
+    await expect(async () => await writeDraft(service, 'challenge', { ...withoutImpact, impact: {} })).rejects.toThrow(
+      /impact/,
+    );
     // Either consequence alone qualifies: an Analyzer gap overturns a relation, an Optimizer gap redirects the user.
     for (const mission of ['analyzer', 'optimizer'] as const) {
       const challenge = sampleChallenge({
@@ -780,30 +817,30 @@ describe('investigation system contract', () => {
         targetId: (hyp.record as ClaimRecord).claimId,
       });
       expect(Object.keys(challenge.impact ?? {})).toHaveLength(1);
-      expect(() => writeDraft(service, 'challenge', challenge)).not.toThrow();
+      await expect((async () => await writeDraft(service, 'challenge', challenge))()).resolves.not.toThrow();
     }
     const { resolutionNote: _note, ...withoutNote } = sampleChallenge({
       challengeId: 'ch-left',
       targetId: (hyp.record as ClaimRecord).claimId,
       status: 'wont_fix',
     });
-    expect(() => writeDraft(service, 'challenge', withoutNote)).toThrow(/resolutionNote/);
+    await expect(async () => await writeDraft(service, 'challenge', withoutNote)).rejects.toThrow(/resolutionNote/);
     const source = readRepo('resources/agent-runtime/skills/skeptic-review/SKILL.md');
     expect(source).toMatch(/ChallengeRecord/);
     expect(source).toMatch(/requiredFollowUp/);
     expect(source).toMatch(/task_create/);
   });
 
-  it('investigation.contract.checkpoint.ids-resolvable', () => {
+  it('investigation.contract.checkpoint.ids-resolvable', async () => {
     expect.hasAssertions();
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
-    const world = writeDraft(service, 'world_state', baselineWorld('ws-a'));
-    writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
-    writeDraft(service, 'world_state', baselineWorld('ws-c'));
-    const hyp = writeDraft(service, 'claim', hypothesisClaim('ws-a'));
-    writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
-    const experiment = writeDraft(
+    const world = await writeDraft(service, 'world_state', baselineWorld('ws-a'));
+    await writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
+    await writeDraft(service, 'world_state', baselineWorld('ws-c'));
+    const hyp = await writeDraft(service, 'claim', hypothesisClaim('ws-a'));
+    await writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
+    const experiment = await writeDraft(
       service,
       'experiment',
       recordedExperiment({
@@ -814,14 +851,14 @@ describe('investigation system contract', () => {
         verifyEvidenceIds: ['ev-verify'],
       }),
     );
-    const challenge = writeDraft(
+    const challenge = await writeDraft(
       service,
       'challenge',
       sampleChallenge({
         targetId: (hyp.record as ClaimRecord).claimId,
       }),
     );
-    const checkpoint = writeDraft(
+    const checkpoint = await writeDraft(
       service,
       'checkpoint',
       sampleCheckpoint({
@@ -842,18 +879,19 @@ describe('investigation system contract', () => {
       currentWorldStateId: 'ws-a',
       completedExperiments: ['exp-1'],
     });
-    expect(() =>
-      writeDraft(
-        service,
-        'checkpoint',
-        sampleCheckpoint({
-          checkpointId: 'cp-ghost-exp',
-          completedExperiments: ['exp-missing'],
-          currentWorldStateId: 'ws-a',
-          criticalArtifactRefs: [world.manifest.artifactId],
-        }),
-      ),
-    ).toThrow(/INVESTIGATION_REF_UNRESOLVED/);
+    await expect(
+      async () =>
+        await writeDraft(
+          service,
+          'checkpoint',
+          sampleCheckpoint({
+            checkpointId: 'cp-ghost-exp',
+            completedExperiments: ['exp-missing'],
+            currentWorldStateId: 'ws-a',
+            criticalArtifactRefs: [world.manifest.artifactId],
+          }),
+        ),
+    ).rejects.toThrow(/INVESTIGATION_REF_UNRESOLVED/);
     const method = readRepo('resources/agent-runtime/skills/debugger-causal-method/SKILL.md');
     expect(method).toMatch(/First Bad Event/);
     expect(method).toMatch(/Hypothesis Matrix/);
@@ -865,45 +903,47 @@ describe('investigation system contract', () => {
     expect(execution).toMatch(/executionEvidence/);
   });
 
-  it('investigation.contract.s-rdc.positive-negative', () => {
+  it('investigation.contract.s-rdc.positive-negative', async () => {
     expect.hasAssertions();
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
-    const base = writeDraft(service, 'world_state', baselineWorld('ws-base'));
+    const base = await writeDraft(service, 'world_state', baselineWorld('ws-base'));
     // Writing a mutated WorldState preserves its recorded validity without silent write-time pollution or closure ID rotation.
-    const variant = writeDraft(service, 'world_state', exclusiveWorld('ws-var', true));
+    const variant = await writeDraft(service, 'world_state', exclusiveWorld('ws-var', true));
     expect(variant.record).toMatchObject({ validity: 'valid' });
-    const variantEvidence = writeDraft(service, 'evidence', evidenceOf('ws-var', note, 'ev-var'));
+    const variantEvidence = await writeDraft(service, 'evidence', evidenceOf('ws-var', note, 'ev-var'));
     expect(variantEvidence.record).toMatchObject({ stale: false });
-    const variantClaim = writeDraft(service, 'claim', observedClaim('ws-var', 'claim-var', ['ev-var']));
-    writeDraft(service, 'world_state', baselineWorld('ws-restored'));
-    writeDraft(service, 'claim', hypothesisClaim('ws-base'));
-    writeDraft(service, 'evidence', evidenceOf('ws-restored', note, 'ev-rdc'));
-    expect(() =>
-      writeDraft(
-        service,
-        'experiment',
-        recordedExperiment({
-          experimentId: 'exp-fake-ev',
-          hypothesisClaimId: 'claim-hyp',
-          baselineWorldStateId: 'ws-base',
-          variantWorldStateId: 'ws-var',
-          restoredWorldStateId: 'ws-restored',
-          verifyEvidenceIds: ['ev-does-not-exist'],
-        }),
-      ),
-    ).toThrow(/INVESTIGATION_REF_UNRESOLVED|S-RDC-01/);
+    const variantClaim = await writeDraft(service, 'claim', observedClaim('ws-var', 'claim-var', ['ev-var']));
+    await writeDraft(service, 'world_state', baselineWorld('ws-restored'));
+    await writeDraft(service, 'claim', hypothesisClaim('ws-base'));
+    await writeDraft(service, 'evidence', evidenceOf('ws-restored', note, 'ev-rdc'));
+    await expect(
+      async () =>
+        await writeDraft(
+          service,
+          'experiment',
+          recordedExperiment({
+            experimentId: 'exp-fake-ev',
+            hypothesisClaimId: 'claim-hyp',
+            baselineWorldStateId: 'ws-base',
+            variantWorldStateId: 'ws-var',
+            restoredWorldStateId: 'ws-restored',
+            verifyEvidenceIds: ['ev-does-not-exist'],
+          }),
+        ),
+    ).rejects.toThrow(/INVESTIGATION_REF_UNRESOLVED|S-RDC-01/);
     // A ready report relying on a mutated WorldState without a closed isolated experiment fails S-RDC-01 fail-fast.
-    expect(() =>
-      writeReadyReport(service, {
-        mission: 'debugger',
-        source: variantClaim,
-        claimIds: ['claim-var'],
-        evidenceIds: ['ev-var'],
-      }),
-    ).toThrow(/S-RDC-01/);
+    await expect(
+      async () =>
+        await writeReadyReport(service, {
+          mission: 'debugger',
+          source: variantClaim,
+          claimIds: ['claim-var'],
+          evidenceIds: ['ev-var'],
+        }),
+    ).rejects.toThrow(/S-RDC-01/);
     // Closing the experiment with verified rollback satisfies S-RDC-01 without generating shadow supersede copies.
-    writeDraft(
+    await writeDraft(
       service,
       'experiment',
       recordedExperiment({
@@ -916,24 +956,27 @@ describe('investigation system contract', () => {
       }),
     );
     expect(
-      writeReadyReport(service, {
-        mission: 'debugger',
-        source: variantClaim,
-        claimIds: ['claim-var'],
-        evidenceIds: ['ev-var'],
-        experimentIds: ['exp-closed'],
-      }).manifest.status,
+      (
+        await writeReadyReport(service, {
+          mission: 'debugger',
+          source: variantClaim,
+          claimIds: ['claim-var'],
+          evidenceIds: ['ev-var'],
+          experimentIds: ['exp-closed'],
+        })
+      ).manifest.status,
     ).toBe('ready');
     // Explicitly recording a polluted WorldState prevents ready report completion.
-    writeDraft(service, 'world_state', { ...exclusiveWorld('ws-dirty', true), validity: 'polluted' });
-    const dirtyClaim = writeDraft(service, 'claim', hypothesisClaim('ws-dirty', 'claim-dirty'));
-    expect(() =>
-      writeReadyReport(service, {
-        mission: 'debugger',
-        source: dirtyClaim,
-        claimIds: ['claim-dirty'],
-      }),
-    ).toThrow(/S-RDC-01/);
+    await writeDraft(service, 'world_state', { ...exclusiveWorld('ws-dirty', true), validity: 'polluted' });
+    const dirtyClaim = await writeDraft(service, 'claim', hypothesisClaim('ws-dirty', 'claim-dirty'));
+    await expect(
+      async () =>
+        await writeReadyReport(service, {
+          mission: 'debugger',
+          source: dirtyClaim,
+          claimIds: ['claim-dirty'],
+        }),
+    ).rejects.toThrow(/S-RDC-01/);
     expect(base.manifest.kind).toBe('world_state');
   });
 
@@ -962,7 +1005,7 @@ describe('investigation system contract', () => {
     expect(rail).toMatch(/id="tasks"[\s\S]*id="artifacts"[\s\S]*id="outputs"[\s\S]*id="context"[\s\S]*id="capture"/);
   });
 
-  it('investigation.contract.analyzer.claimkind-layer', () => {
+  it('investigation.contract.analyzer.claimkind-layer', async () => {
     expect.hasAssertions();
     const fixture = JSON.parse(readRepo('src/main/investigation/__fixtures__/analyzer-architecture-oracle.json')) as {
       oracle: {
@@ -989,7 +1032,7 @@ describe('investigation system contract', () => {
       'authoring-upgraded-to-observed',
     ]);
     const { service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld(), { mission: 'analyzer' });
+    await writeDraft(service, 'world_state', baselineWorld(), { mission: 'analyzer' });
     for (const entry of fixture.oracle.legal) {
       const base =
         entry.claimKind === 'observed_fact'
@@ -997,7 +1040,7 @@ describe('investigation system contract', () => {
           : entry.claimKind === 'derived_structure'
             ? derivedStructureClaim('ws-baseline', entry.id)
             : hypothesisClaim('ws-baseline', entry.id);
-      const written = writeDraft(
+      const written = await writeDraft(
         service,
         'claim',
         {
@@ -1012,91 +1055,93 @@ describe('investigation system contract', () => {
       expect(written.record).toMatchObject({ claimKind: entry.claimKind, epistemic: entry.epistemic });
     }
     for (const entry of fixture.oracle.illegal) {
-      expect(() =>
-        writeDraft(
-          service,
-          'claim',
-          {
-            ...observedClaim('ws-baseline', entry.id),
-            claimKind: entry.claimKind,
-            epistemic: entry.epistemic,
-            verification: entry.verification,
-            statement: entry.reason,
-          },
-          { mission: 'analyzer' },
-        ),
-      ).toThrow(/ANALYZER-LAYER|claimKind|layer/);
+      await expect(
+        async () =>
+          await writeDraft(
+            service,
+            'claim',
+            {
+              ...observedClaim('ws-baseline', entry.id),
+              claimKind: entry.claimKind,
+              epistemic: entry.epistemic,
+              verification: entry.verification,
+              statement: entry.reason,
+            },
+            { mission: 'analyzer' },
+          ),
+      ).rejects.toThrow(/ANALYZER-LAYER|claimKind|layer/);
     }
-    const authoring = writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-authoring-src'), {
+    const authoring = await writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-authoring-src'), {
       mission: 'analyzer',
     });
     const authoringRecord = authoring.record as ClaimRecord;
-    expect(() =>
-      writeDraft(
-        service,
-        'claim',
-        {
-          ...observedClaim('ws-baseline', 'claim-proj-authoring-as-observed'),
-          projectionKind: 'report',
-          compactProvenance: [
-            {
-              sourceClaimId: authoringRecord.claimId,
-              sourceEpistemicStatus: authoringRecord.epistemic,
-              sourceVerificationLevel: authoringRecord.verification,
-            },
-          ],
-        },
-        { mission: 'analyzer' },
-      ),
-    ).toThrow(/ANALYZER-LAYER|claimKind|layer|S-CLAIM-01/);
-    expect(() =>
-      writeDraft(
-        service,
-        'claim',
-        {
-          ...hypothesisClaim('ws-baseline', 'claim-proj-skip-layer'),
-          claimKind: 'semantic_inference',
-          epistemic: 'observed',
-          verification: 'observed',
-          projectionKind: 'compact',
-          compactProvenance: [
-            {
-              sourceClaimId: authoringRecord.claimId,
-              sourceEpistemicStatus: authoringRecord.epistemic,
-              sourceVerificationLevel: authoringRecord.verification,
-            },
-          ],
-        },
-        { mission: 'analyzer' },
-      ),
-    ).toThrow(/ANALYZER-LAYER|claimKind|layer|S-CLAIM-01/);
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
+    await expect(
+      async () =>
+        await writeDraft(
+          service,
+          'claim',
+          {
+            ...observedClaim('ws-baseline', 'claim-proj-authoring-as-observed'),
+            projectionKind: 'report',
+            compactProvenance: [
+              {
+                sourceClaimId: authoringRecord.claimId,
+                sourceEpistemicStatus: authoringRecord.epistemic,
+                sourceVerificationLevel: authoringRecord.verification,
+              },
+            ],
+          },
+          { mission: 'analyzer' },
+        ),
+    ).rejects.toThrow(/ANALYZER-LAYER|claimKind|layer|S-CLAIM-01/);
+    await expect(
+      async () =>
+        await writeDraft(
+          service,
+          'claim',
+          {
+            ...hypothesisClaim('ws-baseline', 'claim-proj-skip-layer'),
+            claimKind: 'semantic_inference',
+            epistemic: 'observed',
+            verification: 'observed',
+            projectionKind: 'compact',
+            compactProvenance: [
+              {
+                sourceClaimId: authoringRecord.claimId,
+                sourceEpistemicStatus: authoringRecord.epistemic,
+                sourceVerificationLevel: authoringRecord.verification,
+              },
+            ],
+          },
+          { mission: 'analyzer' },
+        ),
+    ).rejects.toThrow(/ANALYZER-LAYER|claimKind|layer|S-CLAIM-01/);
+    await expect(async () => {
+      const misprojected = await writeDraft(service, 'claim', {
+        ...observedClaim('ws-baseline', 'claim-report-authoring-as-observed'),
+        projectionKind: 'report',
+        compactProvenance: [
+          {
+            sourceClaimId: authoringRecord.claimId,
+            sourceEpistemicStatus: authoringRecord.epistemic,
+            sourceVerificationLevel: authoringRecord.verification,
+          },
+        ],
+      });
+      await service.writeRecord(SESSION_ID, () => ({
         kind: 'report',
         mission: 'analyzer',
         title: 'Illegal authoring projection',
         summary: 'report path must carry Analyzer mission context',
         record: sampleReport({
           mission: 'analyzer',
-          claimIds: [
-            writeDraft(service, 'claim', {
-              ...observedClaim('ws-baseline', 'claim-report-authoring-as-observed'),
-              projectionKind: 'report',
-              compactProvenance: [
-                {
-                  sourceClaimId: authoringRecord.claimId,
-                  sourceEpistemicStatus: authoringRecord.epistemic,
-                  sourceVerificationLevel: authoringRecord.verification,
-                },
-              ],
-            }).manifest.artifactId,
-          ],
+          claimIds: [misprojected.manifest.artifactId],
           reportContract: sampleReportContract([authoring.manifest.artifactId]),
         }),
         sourceRefs: [{ artifactId: authoring.manifest.artifactId, expectedHash: authoring.contentHash }],
         status: 'ready',
-      }),
-    ).toThrow(/ANALYZER-LAYER|claimKind|layer|S-CLAIM-01/);
+      }));
+    }).rejects.toThrow(/ANALYZER-LAYER|claimKind|layer|S-CLAIM-01/);
     const method = readRepo('resources/agent-runtime/skills/analyzer-architecture-method/SKILL.md');
     expect(method).toMatch(/Observed/);
     expect(method).toMatch(/Reconstructed/);
@@ -1107,7 +1152,7 @@ describe('investigation system contract', () => {
     expect(coordinator).toContain('Observed / Reconstructed / Authoring');
   });
 
-  it('investigation.contract.optimizer.rollback-close', () => {
+  it('investigation.contract.optimizer.rollback-close', async () => {
     expect.hasAssertions();
     const fixture = JSON.parse(readRepo('src/main/investigation/__fixtures__/optimizer-experiment-oracle.json')) as {
       oracle: {
@@ -1135,17 +1180,17 @@ describe('investigation system contract', () => {
     ]);
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
-    writeDraft(service, 'world_state', baselineWorld('ws-base'), { mission: 'optimizer' });
-    writeDraft(service, 'world_state', exclusiveWorld('ws-var'), { mission: 'optimizer' });
-    writeDraft(service, 'world_state', baselineWorld('ws-restored'), { mission: 'optimizer' });
-    writeDraft(service, 'claim', hypothesisClaim('ws-base', 'claim-opt'), { mission: 'optimizer' });
-    writeDraft(
+    await writeDraft(service, 'world_state', baselineWorld('ws-base'), { mission: 'optimizer' });
+    await writeDraft(service, 'world_state', exclusiveWorld('ws-var'), { mission: 'optimizer' });
+    await writeDraft(service, 'world_state', baselineWorld('ws-restored'), { mission: 'optimizer' });
+    await writeDraft(service, 'claim', hypothesisClaim('ws-base', 'claim-opt'), { mission: 'optimizer' });
+    await writeDraft(
       service,
       'evidence',
       { ...evidenceOf('ws-restored', note, 'ev-verify'), mission: 'optimizer' },
       { mission: 'optimizer' },
     );
-    const legal = writeDraft(
+    const legal = await writeDraft(
       service,
       'experiment',
       recordedExperiment({
@@ -1164,79 +1209,83 @@ describe('investigation system contract', () => {
     );
     expect(legal.record).toMatchObject({ status: 'recorded', experimentId: 'exp-opt-legal' });
     for (const entry of fixture.oracle.closeIllegal) {
-      expect(() =>
-        writeDraft(
+      await expect(
+        async () =>
+          await writeDraft(
+            service,
+            'experiment',
+            recordedExperiment({
+              experimentId: entry.id,
+              hypothesisClaimId: 'claim-opt',
+              baselineWorldStateId: 'ws-base',
+              variantWorldStateId: 'ws-var',
+              restoredWorldStateId: 'ws-restored',
+              verifyEvidenceIds: entry.verifyEvidenceIds,
+              interventionType: entry.interventionType,
+              status: entry.status,
+              executed: entry.executed,
+              baselineRestored: entry.baselineRestored,
+            }),
+            { mission: 'optimizer' },
+          ),
+      ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
+    }
+    await expect(
+      async () =>
+        await writeDraft(
           service,
           'experiment',
           recordedExperiment({
-            experimentId: entry.id,
+            experimentId: 'exp-disguised-debugger',
             hypothesisClaimId: 'claim-opt',
             baselineWorldStateId: 'ws-base',
             variantWorldStateId: 'ws-var',
             restoredWorldStateId: 'ws-restored',
-            verifyEvidenceIds: entry.verifyEvidenceIds,
-            interventionType: entry.interventionType,
-            status: entry.status,
-            executed: entry.executed,
-            baselineRestored: entry.baselineRestored,
+            verifyEvidenceIds: [],
+            executed: false,
+            baselineRestored: false,
+            actionClass: 'C',
           }),
-          { mission: 'optimizer' },
+          { mission: 'debugger' },
         ),
-      ).toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
-    }
-    expect(() =>
-      writeDraft(
-        service,
-        'experiment',
-        recordedExperiment({
-          experimentId: 'exp-disguised-debugger',
-          hypothesisClaimId: 'claim-opt',
-          baselineWorldStateId: 'ws-base',
-          variantWorldStateId: 'ws-var',
-          restoredWorldStateId: 'ws-restored',
-          verifyEvidenceIds: [],
-          executed: false,
-          baselineRestored: false,
-          actionClass: 'C',
-        }),
-        { mission: 'debugger' },
-      ),
-    ).toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
-    expect(() =>
-      writeDraft(
-        service,
-        'experiment',
-        recordedExperiment({
-          experimentId: 'exp-debugger-no-rollback',
-          hypothesisClaimId: 'claim-opt',
-          baselineWorldStateId: 'ws-base',
-          variantWorldStateId: 'ws-var',
-          restoredWorldStateId: 'ws-restored',
-          verifyEvidenceIds: [],
-          executed: false,
-          baselineRestored: false,
-        }),
-        { mission: 'debugger' },
-      ),
-    ).toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
-    const legalSource = service.createLookup(SESSION_ID).getClaim('claim-opt');
+    ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
+    await expect(
+      async () =>
+        await writeDraft(
+          service,
+          'experiment',
+          recordedExperiment({
+            experimentId: 'exp-debugger-no-rollback',
+            hypothesisClaimId: 'claim-opt',
+            baselineWorldStateId: 'ws-base',
+            variantWorldStateId: 'ws-var',
+            restoredWorldStateId: 'ws-restored',
+            verifyEvidenceIds: [],
+            executed: false,
+            baselineRestored: false,
+          }),
+          { mission: 'debugger' },
+        ),
+    ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
+    const legalSource = (await service.snapshot(SESSION_ID)).lookup().getClaim('claim-opt');
     expect(legalSource).toBeTruthy();
     if (!legalSource) throw new Error('expected optimizer hypothesis');
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'report',
-        mission: 'optimizer',
-        title: 'Empty claims fake artifacts',
-        summary: 'must not become ready',
-        record: sampleReport({
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'report',
           mission: 'optimizer',
-          claimIds: [],
-          reportContract: sampleReportContract(['artifact-does-not-exist']),
-        }),
-        sourceRefs: [{ artifactId: legal.manifest.artifactId, expectedHash: legal.contentHash }],
-        status: 'ready',
-      }),
-    ).toThrow(/S-CLAIM-01|INVESTIGATION_REF_UNRESOLVED|artifact|claimIds/);
+          title: 'Empty claims fake artifacts',
+          summary: 'must not become ready',
+          record: sampleReport({
+            mission: 'optimizer',
+            claimIds: [],
+            reportContract: sampleReportContract(['artifact-does-not-exist']),
+          }),
+          sourceRefs: [{ artifactId: legal.manifest.artifactId, expectedHash: legal.contentHash }],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/S-CLAIM-01|INVESTIGATION_REF_UNRESOLVED|artifact|claimIds/);
     plantInvestigationRecord(resolver, {
       artifactId: 'art-exp-disguised-plant',
       kind: 'experiment',
@@ -1253,22 +1302,23 @@ describe('investigation system contract', () => {
         baselineRestored: false,
       }),
     });
-    expect(() =>
-      service.writeRecord(SESSION_ID, {
-        kind: 'report',
-        mission: 'optimizer',
-        title: 'Cite disguised experiment',
-        summary: 'masqueraded debugger experiment is not qualifying',
-        record: sampleReport({
+    await expect(
+      async () =>
+        await service.writeRecord(SESSION_ID, () => ({
+          kind: 'report',
           mission: 'optimizer',
-          claimIds: [legalSource.claimId],
-          experimentIds: ['exp-planted-no-rollback'],
-          reportContract: sampleReportContract([legal.manifest.artifactId]),
-        }),
-        sourceRefs: [{ artifactId: legal.manifest.artifactId, expectedHash: legal.contentHash }],
-        status: 'ready',
-      }),
-    ).toThrow(/S-RDC-01|S-CAUSAL-01|rollback|INVESTIGATION_REF_UNRESOLVED|INVESTIGATION_INVARIANT/);
+          title: 'Cite disguised experiment',
+          summary: 'masqueraded debugger experiment is not qualifying',
+          record: sampleReport({
+            mission: 'optimizer',
+            claimIds: [legalSource.claimId],
+            experimentIds: ['exp-planted-no-rollback'],
+            reportContract: sampleReportContract([legal.manifest.artifactId]),
+          }),
+          sourceRefs: [{ artifactId: legal.manifest.artifactId, expectedHash: legal.contentHash }],
+          status: 'ready',
+        })),
+    ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|INVESTIGATION_REF_UNRESOLVED|INVESTIGATION_INVARIANT/);
     const coordinator = readRepo('resources/agent-runtime/skills/optimizer-coordinator/SKILL.md');
     expect(coordinator).toMatch(/\$optimization-experiment/);
     expect(coordinator).toMatch(/A-B-A/);
@@ -1280,10 +1330,10 @@ describe('investigation system contract', () => {
     expect(report).toMatch(/candidateStatus/);
   });
 
-  it('investigation.contract.txn.atomic-recover', () => {
+  it('investigation.contract.txn.atomic-recover', async () => {
     expect.hasAssertions();
     const { sessionPath } = createInvestigationHarness();
-    const world = writeDraft(
+    const world = await writeDraft(
       reopenInvestigationHarness(sessionPath).service,
       'world_state',
       baselineWorld('ws-txn-contract'),
@@ -1293,37 +1343,43 @@ describe('investigation system contract', () => {
         if (boundary === 'temp:content') throw new Error('fault:temp-content');
       },
     });
-    expect(() =>
-      crashing.service.writeRecord(SESSION_ID, {
-        kind: 'world_state',
-        mission: 'debugger',
-        title: 'v2',
-        summary: 'must roll back',
-        record: baselineWorld('ws-txn-contract'),
-        supersedes: world.manifest.artifactId,
-      }),
-    ).toThrow(/fault:temp-content|INVESTIGATION_/);
+    await expect(
+      async () =>
+        await crashing.service.writeRecord(SESSION_ID, () => ({
+          kind: 'world_state',
+          mission: 'debugger',
+          title: 'v2',
+          summary: 'must roll back',
+          record: baselineWorld('ws-txn-contract'),
+          supersedes: world.manifest.artifactId,
+        })),
+    ).rejects.toThrow(/fault:temp-content|INVESTIGATION_/);
     const afterRollback = reopenInvestigationHarness(sessionPath);
-    expect(afterRollback.service.list(SESSION_ID)).toHaveLength(1);
-    expect(afterRollback.service.readRecord(SESSION_ID, world.manifest.artifactId).manifest.status).toBe('draft');
+    expect((await afterRollback.service.snapshot(SESSION_ID)).list()).toHaveLength(1);
+    expect((await afterRollback.service.snapshot(SESSION_ID)).record(world.manifest.artifactId).manifest.status).toBe(
+      'draft',
+    );
     const committed = reopenInvestigationHarness(sessionPath, {
       onPersistBoundary: (boundary) => {
         if (boundary === 'replace:index') throw new Error('fault:replace-index');
       },
     });
-    expect(() =>
-      committed.service.writeRecord(SESSION_ID, {
-        kind: 'world_state',
-        mission: 'debugger',
-        title: 'v2',
-        summary: 'must roll forward',
-        record: baselineWorld('ws-txn-contract'),
-        supersedes: world.manifest.artifactId,
-      }),
-    ).toThrow(/fault:replace-index|INVESTIGATION_/);
+    await expect(
+      async () =>
+        await committed.service.writeRecord(SESSION_ID, () => ({
+          kind: 'world_state',
+          mission: 'debugger',
+          title: 'v2',
+          summary: 'must roll forward',
+          record: baselineWorld('ws-txn-contract'),
+          supersedes: world.manifest.artifactId,
+        })),
+    ).rejects.toThrow(/fault:replace-index|INVESTIGATION_/);
     const afterForward = reopenInvestigationHarness(sessionPath);
-    expect(afterForward.service.readRecord(SESSION_ID, world.manifest.artifactId).manifest.status).toBe('superseded');
-    expect(afterForward.service.list(SESSION_ID)).toHaveLength(2);
+    expect((await afterForward.service.snapshot(SESSION_ID)).record(world.manifest.artifactId).manifest.status).toBe(
+      'superseded',
+    );
+    expect((await afterForward.service.snapshot(SESSION_ID)).list()).toHaveLength(2);
     const serviceSource = readRepo('src/main/investigation/InvestigationArtifactService.ts');
     expect(serviceSource).toMatch(/commitInvestigationTxn/);
     expect(serviceSource).toMatch(/recoverInvestigationTxn/);
@@ -1334,30 +1390,34 @@ describe('investigation system contract', () => {
     expect(txnSource).toMatch(/recoverInvestigationTxn/);
   });
 
-  it('investigation.contract.txn.degraded-not-empty', () => {
+  it('investigation.contract.txn.degraded-not-empty', async () => {
     expect.hasAssertions();
     const { sessionPath, service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('ws-deg-contract'));
-    expect(service.list(SESSION_ID)).not.toEqual([]);
+    await writeDraft(service, 'world_state', baselineWorld('ws-deg-contract'));
+    expect((await service.snapshot(SESSION_ID)).list()).not.toEqual([]);
     const root = path.join(sessionPath, INVESTIGATION_TXN_DIR);
     mkdirSync(root, { recursive: true });
     writeFileSync(path.join(root, INVESTIGATION_TXN_COMMIT), '{not-json', 'utf8');
     writeFileSync(path.join(root, INVESTIGATION_TXN_JOURNAL), '{also-bad', 'utf8');
     const restarted = reopenInvestigationHarness(sessionPath);
-    expect(() => restarted.service.list(SESSION_ID)).toThrow(/INVESTIGATION_DEGRADED/);
-    expect(restarted.service.listForProjection(SESSION_ID)).toEqual({ artifacts: [], storeDegraded: true });
+    await expect(async () => (await restarted.service.snapshot(SESSION_ID)).list()).rejects.toThrow(
+      /INVESTIGATION_DEGRADED/,
+    );
+    expect((await restarted.service.snapshot(SESSION_ID)).projection()).toEqual({ artifacts: [], storeDegraded: true });
     unlinkSync(path.join(root, INVESTIGATION_TXN_COMMIT));
     writeFileSync(path.join(root, INVESTIGATION_TXN_JOURNAL), '{not-json', 'utf8');
     const journalOnly = reopenInvestigationHarness(sessionPath);
-    expect(() => journalOnly.service.list(SESSION_ID)).toThrow(/INVESTIGATION_DEGRADED/);
-    expect(journalOnly.service.listForProjection(SESSION_ID).storeDegraded).toBe(true);
-    expect(journalOnly.service.listForProjection(SESSION_ID).artifacts).toEqual([]);
+    await expect(async () => (await journalOnly.service.snapshot(SESSION_ID)).list()).rejects.toThrow(
+      /INVESTIGATION_DEGRADED/,
+    );
+    expect((await journalOnly.service.snapshot(SESSION_ID)).projection().storeDegraded).toBe(true);
+    expect((await journalOnly.service.snapshot(SESSION_ID)).projection().artifacts).toEqual([]);
     const rail = readRepo('src/renderer/features/right-rail/SessionRightRail.tsx');
     expect(rail).toMatch(/storeDegraded\s*\?\s*t\('control\.rightRail\.artifacts\.storeDegraded'\)/);
     expect(rail).toMatch(/control\.rightRail\.artifacts\.empty/);
     let listed: unknown = 'empty-disguise';
     try {
-      listed = journalOnly.service.list(SESSION_ID);
+      listed = (await journalOnly.service.snapshot(SESSION_ID)).list();
     } catch (error) {
       expect(error).toBeInstanceOf(InvestigationError);
       expect((error as InvestigationError).code).toBe('INVESTIGATION_DEGRADED');
@@ -1371,7 +1431,7 @@ describe('investigation system contract', () => {
     }
   });
 
-  it('investigation.contract.mission.completion', () => {
+  it('investigation.contract.mission.completion', async () => {
     expect.hasAssertions();
     expect(MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS).toHaveLength(26);
     expect(GENERAL_SKILL_IDS).toHaveLength(10);
@@ -1384,7 +1444,7 @@ describe('investigation system contract', () => {
     expect(readRepo('src/main/agent-runtime/interactions/applyDeclaredHandoff.ts')).toMatch(/applyDeclaredHandoff/);
     expect(readRepo('src/main/sessions/run/ExecutionOfferStore.ts')).toMatch(/execution-offer\.json/);
     expect(
-      enforceMissionTurnCompletion({
+      await enforceMissionTurnCompletion({
         profileId: 'general',
         sessionId: SESSION_ID,
         finalAnswerText: 'done',
@@ -1392,8 +1452,8 @@ describe('investigation system contract', () => {
     ).toBeUndefined();
     for (const mission of ['debugger', 'analyzer', 'optimizer'] as const) {
       const { service } = createInvestigationHarness();
-      writeDraft(service, 'world_state', baselineWorld(), { mission });
-      writeDraft(
+      await writeDraft(service, 'world_state', baselineWorld(), { mission });
+      await writeDraft(
         service,
         'checkpoint',
         sampleCheckpoint({
@@ -1402,35 +1462,37 @@ describe('investigation system contract', () => {
         }),
         { mission },
       );
-      expect(() =>
-        assertMissionTurnCompletion({
-          profileId: mission,
-          completionContract: 'investigation-report',
-          investigationMission: mission,
-          sessionId: SESSION_ID,
-          finalAnswerText: 'output_register report.md',
-          service,
-        }),
-      ).toThrow(MissionCompletionError);
+      await expect(
+        async () =>
+          await assertMissionTurnCompletion({
+            profileId: mission,
+            completionContract: 'investigation-report',
+            investigationMission: mission,
+            sessionId: SESSION_ID,
+            finalAnswerText: 'output_register report.md',
+            service,
+          }),
+      ).rejects.toThrow(MissionCompletionError);
       const empty = createInvestigationHarness();
-      writeDraft(empty.service, 'world_state', baselineWorld(), { mission });
-      expect(() =>
-        assertMissionTurnCompletion({
-          profileId: mission,
-          completionContract: 'investigation-report',
-          investigationMission: mission,
-          sessionId: SESSION_ID,
-          finalAnswerText: 'final without checkpoint',
-          service: empty.service,
-        }),
-      ).toThrow(/missing_checkpoint|missing_report|MISSION_COMPLETION_DENIED/);
+      await writeDraft(empty.service, 'world_state', baselineWorld(), { mission });
+      await expect(
+        async () =>
+          await assertMissionTurnCompletion({
+            profileId: mission,
+            completionContract: 'investigation-report',
+            investigationMission: mission,
+            sessionId: SESSION_ID,
+            finalAnswerText: 'final without checkpoint',
+            service: empty.service,
+          }),
+      ).rejects.toThrow(/missing_checkpoint|missing_report|MISSION_COMPLETION_DENIED/);
     }
     expect(isAllowedMissionCompletionStatus('verified')).toBe(true);
     expect(isAllowedMissionCompletionStatus('Pending')).toBe(false);
     expect(isAllowedMissionCompletionStatus('Partially')).toBe(false);
     const { resolver, service } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld(), { mission: 'analyzer' });
-    writeDraft(
+    await writeDraft(service, 'world_state', baselineWorld(), { mission: 'analyzer' });
+    await writeDraft(
       service,
       'checkpoint',
       sampleCheckpoint({
@@ -1439,32 +1501,35 @@ describe('investigation system contract', () => {
       }),
       { mission: 'analyzer' },
     );
-    const ev = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission: 'analyzer' });
-    const observed = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-one-layer'), {
+    const ev = await writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
       mission: 'analyzer',
     });
-    const report = writeReadyReport(service, {
+    const observed = await writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-one-layer'), {
+      mission: 'analyzer',
+    });
+    const report = await writeReadyReport(service, {
       mission: 'analyzer',
       source: observed,
       claimIds: ['claim-one-layer'],
     });
-    expect(() =>
-      assertMissionTurnCompletion({
-        profileId: 'analyzer',
-        completionContract: 'investigation-report',
-        investigationMission: 'analyzer',
-        sessionId: SESSION_ID,
-        finalAnswerText: `${report.manifest.artifactId} ${report.contentHash}`,
-        evidenceRefs: [{ uri: report.contentUri, hash: report.contentHash }],
-        independentReviews: [
-          [
-            { uri: observed.contentUri, hash: observed.contentHash },
-            { uri: ev.contentUri, hash: ev.contentHash },
+    await expect(
+      (async () =>
+        await assertMissionTurnCompletion({
+          profileId: 'analyzer',
+          completionContract: 'investigation-report',
+          investigationMission: 'analyzer',
+          sessionId: SESSION_ID,
+          finalAnswerText: `${report.manifest.artifactId} ${report.contentHash}`,
+          evidenceRefs: [{ uri: report.contentUri, hash: report.contentHash }],
+          independentReviews: [
+            [
+              { uri: observed.contentUri, hash: observed.contentHash },
+              { uri: ev.contentUri, hash: ev.contentHash },
+            ],
           ],
-        ],
-        service,
-      }),
-    ).not.toThrow();
+          service,
+        }))(),
+    ).resolves.not.toThrow();
     expect(
       isSkillVisibleToProfile('debugger', 'rdc-tool-shell', ['general', 'debugger', 'analyzer', 'optimizer']),
     ).toBe(true);

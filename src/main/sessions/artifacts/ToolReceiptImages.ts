@@ -38,21 +38,33 @@ export function toolReceiptImageRefs(
   uri: string,
 ): Array<{ uri: string; hash: string }> {
   if (!TOOL_RECEIPT_URI.test(uri)) return [];
-  let listed = receiptImageLists.get(resolver);
-  if (!listed) receiptImageLists.set(resolver, (listed = new FileIdentityMemo()));
-  return listed.get(`${owner}\n${uri}`, () => {
+  return receiptMemo(resolver).get(`${owner}\n${uri}`, () => {
     resolver.read(owner, uri, { limit: 1 });
     const filePath = resolver.resolve(owner, uri).absolutePath;
-    const { value } = decodeArtifactJson(fs.readFileSync(filePath), []);
-    if (!isSessionArtifactizedEnvelope(value)) return { filePath, value: [] };
-    const blocks: unknown[] = [...(Array.isArray(value.content) ? value.content : []), ...(value.evidenceImages ?? [])];
-    return {
-      filePath,
-      value: blocks.flatMap((block) => {
-        const image = StoredToolImageRefSchema.safeParse(block);
-        return image.success ? [{ uri: image.data.ref, hash: image.data.hash }] : [];
-      }),
-    };
+    return { filePath, value: listedImages(fs.readFileSync(filePath)) };
+  });
+}
+
+/** Reads a receipt's image list off the event loop, so `toolReceiptImageRefs` answers from memory. */
+export async function warmToolReceiptImageRefs(
+  resolver: SessionArtifactResolver,
+  owner: string,
+  uri: string,
+): Promise<void> {
+  if (!TOOL_RECEIPT_URI.test(uri)) return;
+  await receiptMemo(resolver).warm(`${owner}\n${uri}`, async () => {
+    const { absolutePath, identity, bytes } = await resolver.load(owner, uri);
+    return { filePath: absolutePath, identity, value: listedImages(bytes) };
+  });
+}
+
+function listedImages(bytes: Buffer): Array<{ uri: string; hash: string }> {
+  const { value } = decodeArtifactJson(bytes, []);
+  if (!isSessionArtifactizedEnvelope(value)) return [];
+  const blocks: unknown[] = [...(Array.isArray(value.content) ? value.content : []), ...(value.evidenceImages ?? [])];
+  return blocks.flatMap((block) => {
+    const image = StoredToolImageRefSchema.safeParse(block);
+    return image.success ? [{ uri: image.data.ref, hash: image.data.hash }] : [];
   });
 }
 
@@ -61,6 +73,12 @@ const receiptImageLists = new WeakMap<
   SessionArtifactResolver,
   FileIdentityMemo<Array<{ uri: string; hash: string }>>
 >();
+
+function receiptMemo(resolver: SessionArtifactResolver) {
+  let listed = receiptImageLists.get(resolver);
+  if (!listed) receiptImageLists.set(resolver, (listed = new FileIdentityMemo()));
+  return listed;
+}
 
 /**
  * A tool image is cited through the receipt that produced it: the receipt carries the call's provenance and brings a

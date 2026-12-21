@@ -45,7 +45,7 @@ function toolResult(text: unknown, images: Array<{ uri: string; hash: string; by
   });
 }
 
-function setup() {
+async function setup() {
   const { resolver, service } = createInvestigationHarness();
   const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
   const images = PNG.map((base64, index) => {
@@ -75,14 +75,14 @@ function setup() {
     mimeType: 'application/json',
   });
   for (const id of ['ws-baseline', 'ws-variant', 'ws-restored'])
-    writeDraft(service, 'world_state', id === 'ws-baseline' ? baselineWorld(id) : exclusiveWorld(id));
-  const evidence = writeDraft(
+    await writeDraft(service, 'world_state', id === 'ws-baseline' ? baselineWorld(id) : exclusiveWorld(id));
+  const evidence = await writeDraft(
     service,
     'evidence',
     evidenceOf('ws-baseline', { uri: RESULT_URI, hash: `sha256:${written.hash}` }),
   );
-  writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
-  writeDraft(
+  await writeDraft(service, 'claim', hypothesisClaim('ws-baseline'));
+  await writeDraft(
     service,
     'experiment',
     recordedExperiment({
@@ -93,8 +93,8 @@ function setup() {
       verifyEvidenceIds: ['ev-1'],
     }),
   );
-  const claim = writeDraft(service, 'claim', observedClaim('ws-baseline'));
-  const report = writeReadyReport(service, {
+  const claim = await writeDraft(service, 'claim', observedClaim('ws-baseline'));
+  const report = await writeReadyReport(service, {
     mission: 'debugger',
     source: claim,
     claimIds: ['claim-obs'],
@@ -112,8 +112,8 @@ function setup() {
     },
     ...extra,
   });
-  const write = (body: VisualReportRecord, status: 'draft' | 'ready' = 'ready') =>
-    service.writeRecord(SESSION_ID, {
+  const write = async (body: VisualReportRecord, status: 'draft' | 'ready' = 'ready') =>
+    await service.writeRecord(SESSION_ID, () => ({
       kind: 'visual_report',
       mission: 'debugger',
       title: body.title,
@@ -121,9 +121,9 @@ function setup() {
       record: body,
       sourceRefs: [reportRef],
       status,
-    });
-  const read = (artifactId: string, expectedHash?: string) =>
-    readInvestigationForRenderer(SESSION_ID, artifactId, expectedHash ?? '', { service, resolver, receipts });
+    }));
+  const read = async (artifactId: string, expectedHash?: string) =>
+    await readInvestigationForRenderer(SESSION_ID, artifactId, expectedHash ?? '', { service, resolver, receipts });
   const deps = { service, resolver, receipts };
   return { resolver, service, images, evidence, report, reportRef, record, write, read, deps, written };
 }
@@ -155,16 +155,16 @@ const gpuStat: SurfaceComponent = {
 };
 
 describe('visual report surfaces', () => {
-  it('counts as the visual report deliverable for the report version it lays out', () => {
-    const { report, record, write, service } = setup();
-    expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toHaveLength(1);
-    write(record([gpuStat]));
-    expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toEqual([]);
+  it('counts as the visual report deliverable for the report version it lays out', async () => {
+    const { report, record, write, service } = await setup();
+    expect(missingDeliverables(['visual_report'], await service.snapshot(SESSION_ID), report)).toHaveLength(1);
+    await write(record([gpuStat]));
+    expect(missingDeliverables(['visual_report'], await service.snapshot(SESSION_ID), report)).toEqual([]);
   });
 
-  it('fails only its own read when its body is in an earlier format', () => {
-    const { resolver, report, reportRef, record, write, service } = setup();
-    const { artifactId } = write(record([gpuStat])).manifest;
+  it('fails only its own read when its body is in an earlier format', async () => {
+    const { resolver, report, reportRef, record, write, service } = await setup();
+    const { artifactId } = (await write(record([gpuStat]))).manifest;
     replaceInvestigationRecordBody(resolver, artifactId, {
       title: 'Earlier layout',
       mission: 'debugger',
@@ -172,14 +172,14 @@ describe('visual report surfaces', () => {
       lead: [],
       sections: [],
     });
-    expect(service.list(SESSION_ID).map((entry) => entry.artifactId)).toContain(artifactId);
-    expect(service.readGraphRecords(SESSION_ID).map((read) => read.manifest.artifactId)).toContain(
+    expect((await service.snapshot(SESSION_ID)).list().map((entry) => entry.artifactId)).toContain(artifactId);
+    expect((await service.snapshot(SESSION_ID)).graphRecords().map((read) => read.manifest.artifactId)).toContain(
       report.manifest.artifactId,
     );
-    expect(() => service.readRecord(SESSION_ID, artifactId)).toThrow(
+    await expect(async () => (await service.snapshot(SESSION_ID)).record(artifactId)).rejects.toThrow(
       new RegExp(`INVESTIGATION_SCHEMA_INVALID: ${artifactId} \\(visual_report\\)`),
     );
-    expect(missingDeliverables(['visual_report'], service, SESSION_ID, report)).toHaveLength(1);
+    expect(missingDeliverables(['visual_report'], await service.snapshot(SESSION_ID), report)).toHaveLength(1);
   });
 
   const stack = (id: string, children: string[]): SurfaceComponent => ({ id, type: 'stack', children });
@@ -248,17 +248,17 @@ describe('visual report surfaces', () => {
       }),
       /stack, row, grid/,
     ],
-  ])('rejects %s before resolving anything', (_name, change, message) => {
-    const { record, write } = setup();
+  ])('rejects %s before resolving anything', async (_name, change, message) => {
+    const { record, write } = await setup();
     const base = record([gpuStat]).surface.components;
-    expect(() => write({ ...record([gpuStat]), ...change(base) })).toThrow(
+    await expect(async () => await write({ ...record([gpuStat]), ...change(base) })).rejects.toThrow(
       expect.objectContaining({ code: 'INVESTIGATION_SCHEMA_INVALID', message: expect.stringMatching(message) }),
     );
   });
 
-  it('resolves every binding from the records at write time and echoes what each component pointed at', () => {
-    const { images, record, write } = setup();
-    const result = write(
+  it('resolves every binding from the records at write time and echoes what each component pointed at', async () => {
+    const { images, record, write } = await setup();
+    const result = await write(
       record(
         [
           { id: 'shadow', type: 'stat', label: 'Shadow draw', value: variantMedian, format: 'milliseconds' },
@@ -334,33 +334,39 @@ describe('visual report surfaces', () => {
     ]);
   });
 
-  it('rejects a draft, a stale report version, and lists every failing binding by its component at once', () => {
-    const { images, record, write } = setup();
-    expect(() => write(record([gpuStat]), 'draft')).toThrow(/no draft stage/);
-    expect(() =>
-      write(
-        record([
-          { id: 'missing', type: 'stat', label: 'Missing', value: { ...gpuTime, pointer: '/result/frame/cpu_ms' } },
-          { id: 'elsewhere', type: 'stat', label: 'Elsewhere', value: { ...gpuTime, evidenceId: 'ev-elsewhere' } },
-          { id: 'shot', type: 'image', caption: 'Shot', image: { uri: images[0]!.uri, expectedHash: 'f'.repeat(64) } },
-          { id: 'bytes', type: 'stat', label: 'Seconds as bytes', value: variantMedian, format: 'bytes' },
-          {
-            id: 'chain',
-            type: 'evidenceChain',
-            title: 'Why',
-            items: [{ claimId: 'claim-obs' }, { claimId: 'claim-elsewhere' }],
-          },
-          {
-            id: 'colour',
-            type: 'pixelSamples',
-            title: 'Colour',
-            columns: ['Now'],
-            rows: [{ label: 'GPU', cells: [{ ...pixel(''), pointer: '/result/frame' }] }],
-          },
-          { id: 'usage', type: 'actions', items: [{ label: 'Usage', action: { type: 'openUsageReport' } }] },
-        ]),
-      ),
-    ).toThrow(
+  it('rejects a draft, a stale report version, and lists every failing binding by its component at once', async () => {
+    const { images, record, write } = await setup();
+    await expect(async () => await write(record([gpuStat]), 'draft')).rejects.toThrow(/no draft stage/);
+    await expect(
+      async () =>
+        await write(
+          record([
+            { id: 'missing', type: 'stat', label: 'Missing', value: { ...gpuTime, pointer: '/result/frame/cpu_ms' } },
+            { id: 'elsewhere', type: 'stat', label: 'Elsewhere', value: { ...gpuTime, evidenceId: 'ev-elsewhere' } },
+            {
+              id: 'shot',
+              type: 'image',
+              caption: 'Shot',
+              image: { uri: images[0]!.uri, expectedHash: 'f'.repeat(64) },
+            },
+            { id: 'bytes', type: 'stat', label: 'Seconds as bytes', value: variantMedian, format: 'bytes' },
+            {
+              id: 'chain',
+              type: 'evidenceChain',
+              title: 'Why',
+              items: [{ claimId: 'claim-obs' }, { claimId: 'claim-elsewhere' }],
+            },
+            {
+              id: 'colour',
+              type: 'pixelSamples',
+              title: 'Colour',
+              columns: ['Now'],
+              rows: [{ label: 'GPU', cells: [{ ...pixel(''), pointer: '/result/frame' }] }],
+            },
+            { id: 'usage', type: 'actions', items: [{ label: 'Usage', action: { type: 'openUsageReport' } }] },
+          ]),
+        ),
+    ).rejects.toThrow(
       expect.objectContaining({
         code: 'INVESTIGATION_REF_UNRESOLVED',
         message: expect.stringMatching(
@@ -370,9 +376,9 @@ describe('visual report surfaces', () => {
     );
   });
 
-  it('draws the components that still resolve when cited evidence is revised, and marks a superseded report', () => {
-    const { resolver, service, evidence, record, write, read, report, reportRef } = setup();
-    const visual = write(
+  it('draws the components that still resolve when cited evidence is revised, and marks a superseded report', async () => {
+    const { resolver, service, evidence, record, write, read, report, reportRef } = await setup();
+    const visual = await write(
       record(
         [
           { id: 'shadow', type: 'stat', label: 'Shadow draw', value: variantMedian },
@@ -387,7 +393,7 @@ describe('visual report surfaces', () => {
         { highlights: ['shadow'] },
       ),
     );
-    const fromReport = read(report.manifest.artifactId, report.contentHash);
+    const fromReport = await read(report.manifest.artifactId, report.contentHash);
     expect(fromReport.ok && fromReport.visualReport).toMatchObject({
       artifactId: visual.manifest.artifactId,
       reportCurrent: true,
@@ -410,16 +416,16 @@ describe('visual report surfaces', () => {
     });
 
     // The revised evidence no longer cites the result the GPU stat points into; the report itself still reads.
-    writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
+    await writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
       supersedes: evidence.manifest.artifactId,
     });
-    const own = read(visual.manifest.artifactId);
+    const own = await read(visual.manifest.artifactId);
     expect(own.ok && own.visualReport?.surface.nodes).toMatchObject({
       shadow: { type: 'stat' },
       gpu: { type: 'unreadable' },
     });
 
-    service.writeRecord(SESSION_ID, {
+    await service.writeRecord(SESSION_ID, () => ({
       kind: 'report',
       mission: 'debugger',
       title: 'Revised',
@@ -428,14 +434,14 @@ describe('visual report surfaces', () => {
       sourceRefs: report.manifest.sourceRefs,
       supersedes: reportRef.artifactId,
       status: 'ready',
-    });
-    const superseded = read(visual.manifest.artifactId);
+    }));
+    const superseded = await read(visual.manifest.artifactId);
     expect(superseded.ok && superseded.visualReport?.reportCurrent).toBe(false);
   });
 
-  it('lays out tabs and collapsibles as written and resolves the value table against its baseline', () => {
-    const { record, write, read } = setup();
-    const visual = write(
+  it('lays out tabs and collapsibles as written and resolves the value table against its baseline', async () => {
+    const { record, write, read } = await setup();
+    const visual = await write(
       record([], {
         surface: {
           root: 'page',
@@ -465,7 +471,7 @@ describe('visual report surfaces', () => {
         },
       }),
     );
-    const own = read(visual.manifest.artifactId);
+    const own = await read(visual.manifest.artifactId);
     expect(own.ok && own.visualReport?.surface.nodes).toMatchObject({
       page: { type: 'tabs', style: 'segmented' },
       more: { type: 'collapsible', open: false },
@@ -473,15 +479,15 @@ describe('visual report surfaces', () => {
     });
   });
 
-  it('resolves RDC components from the cited records: graph basis, lifetime accesses, timing order, capture alignment', () => {
-    const { record, write, read, service } = setup();
+  it('resolves RDC components from the cited records: graph basis, lifetime accesses, timing order, capture alignment', async () => {
+    const { record, write, read, service } = await setup();
     const pointer = (path: string) => ({ evidenceId: 'ev-1', artifact: RESULT_URI, pointer: path });
-    writeDraft(service, 'world_state', { ...baselineWorld('ws-other'), captureRef: 'captures/other.rdc' });
+    await writeDraft(service, 'world_state', { ...baselineWorld('ws-other'), captureRef: 'captures/other.rdc' });
     const captures = [
       { label: 'Sample', worldStateId: 'ws-baseline' },
       { label: 'Other', worldStateId: 'ws-other' },
     ];
-    const visual = write(
+    const visual = await write(
       record([
         { id: 'claim', type: 'claim', claimId: 'claim-obs' },
         {
@@ -529,7 +535,7 @@ describe('visual report surfaces', () => {
         },
       ]),
     );
-    const own = read(visual.manifest.artifactId);
+    const own = await read(visual.manifest.artifactId);
     const nodes = own.ok ? own.visualReport!.surface.nodes : {};
     expect(['claim', 'graph', 'lifetime', 'timing', 'shader', 'align'].map((id) => nodes[id])).toEqual([
       expect.objectContaining({ type: 'claim', claim: expect.objectContaining({ claimId: 'claim-obs' }) }),
@@ -564,36 +570,37 @@ describe('visual report surfaces', () => {
       }),
     ]);
 
-    expect(() =>
-      write(
-        record([
-          {
-            id: 'graph',
-            type: 'passGraph',
-            title: 'Graph',
-            nodes: [
-              { id: 'a', label: 'A', cites: { claimId: 'claim-obs' } },
-              { id: 'c', label: 'C', cites: { claimId: 'claim-obs' } },
-            ],
-            edges: [{ from: 'a', to: 'b', cites: { evidenceId: 'ev-1' } }],
-          },
-          {
-            id: 'shader',
-            type: 'shaderDiff',
-            title: 'Same',
-            before: pointer('/result/shader/before'),
-            after: pointer('/result/shader/before'),
-          },
-          {
-            id: 'align',
-            type: 'captureAlignment',
-            title: 'Other capture',
-            captures,
-            rows: [{ axis: 'Present color', cells: [null, { claimId: 'claim-obs' }] }],
-          },
-        ]),
-      ),
-    ).toThrow(
+    await expect(
+      async () =>
+        await write(
+          record([
+            {
+              id: 'graph',
+              type: 'passGraph',
+              title: 'Graph',
+              nodes: [
+                { id: 'a', label: 'A', cites: { claimId: 'claim-obs' } },
+                { id: 'c', label: 'C', cites: { claimId: 'claim-obs' } },
+              ],
+              edges: [{ from: 'a', to: 'b', cites: { evidenceId: 'ev-1' } }],
+            },
+            {
+              id: 'shader',
+              type: 'shaderDiff',
+              title: 'Same',
+              before: pointer('/result/shader/before'),
+              after: pointer('/result/shader/before'),
+            },
+            {
+              id: 'align',
+              type: 'captureAlignment',
+              title: 'Other capture',
+              captures,
+              rows: [{ axis: 'Present color', cells: [null, { claimId: 'claim-obs' }] }],
+            },
+          ]),
+        ),
+    ).rejects.toThrow(
       expect.objectContaining({
         message: expect.stringMatching(
           /components\/graph: edge 0 joins "a" → "b"[\s\S]*components\/shader: before and after are the same text[\s\S]*components\/align: rows\/0\/cells\/1: claim claim-obs is about captures\/sample.rdc, not Other/,
@@ -602,8 +609,8 @@ describe('visual report surfaces', () => {
     );
   });
 
-  it('points only through own properties with RFC 6901 escapes and refuses a result truncated when recorded', () => {
-    const { resolver } = setup();
+  it('points only through own properties with RFC 6901 escapes and refuses a result truncated when recorded', async () => {
+    const { resolver } = await setup();
     expect(selectPointer({ 'a/b': { '~x': [5, 6] } }, '/a~1b/~0x/1')).toBe(6);
     expect(() => selectPointer({ list: [1] }, '/list/length')).toThrow(/does not exist/);
     expect(() => selectPointer({}, '/constructor')).toThrow(/does not exist/);
@@ -630,9 +637,9 @@ const chat = (components: SurfaceComponent[]) => ({
   components: [{ id: 'answer', type: 'stack', children: components.map((component) => component.id) }, ...components],
 });
 
-const rejection = (write: () => unknown): readonly string[] => {
+const rejection = async (write: () => Promise<unknown>): Promise<readonly string[]> => {
   try {
-    write();
+    await write();
   } catch (error) {
     if (error instanceof ChatSurfaceRejected) return error.problems;
     throw error;
@@ -643,30 +650,31 @@ const rejection = (write: () => unknown): readonly string[] => {
 const gpuResult = { from: 'toolOutput', toolOutput: RESULT_URI, pointer: '/result/frame/gpu_ms' } as const;
 
 describe('chat surfaces', () => {
-  it('round-trips a workspace usage action in a chat surface', () => {
-    const { deps } = setup();
+  it('round-trips a workspace usage action in a chat surface', async () => {
+    const { deps } = await setup();
     const usage = {
       id: 'usage',
       type: 'actions',
       items: [{ label: 'Usage', action: { type: 'openUsageReport' } }],
     } satisfies SurfaceComponent;
-    const { link } = writeChatSurface(SESSION_ID, chat([usage]), deps);
-    const read = readChatSurface(SESSION_ID, link, deps);
+    const { link } = await writeChatSurface(SESSION_ID, chat([usage]), deps);
+    const read = await readChatSurface(SESSION_ID, link, deps);
     if (!read.ok) throw new Error(read.error);
     expect(read.surface.nodes.usage).toEqual({ type: 'actions', items: usage.items });
   });
 
-  it('rejects every component outside the chat catalog in one pass', () => {
-    const { deps } = setup();
-    const problems = rejection(() =>
-      writeChatSurface(
-        SESSION_ID,
-        chat([
-          { id: 'flow', type: 'diagram', title: 'Flow', mermaid: 'graph TD; a-->b' },
-          { id: 'title', type: 'heading', text: 'Title' },
-        ]),
-        deps,
-      ),
+  it('rejects every component outside the chat catalog in one pass', async () => {
+    const { deps } = await setup();
+    const problems = await rejection(
+      async () =>
+        await writeChatSurface(
+          SESSION_ID,
+          chat([
+            { id: 'flow', type: 'diagram', title: 'Flow', mermaid: 'graph TD; a-->b' },
+            { id: 'title', type: 'heading', text: 'Title' },
+          ]),
+          deps,
+        ),
     );
     expect(problems).toEqual([
       expect.stringMatching(/^components\/1\/type: a chat surface holds these component types: .*stat/),
@@ -674,17 +682,18 @@ describe('chat surfaces', () => {
     ]);
   });
 
-  it('reports every binding that does not resolve and stores nothing', () => {
-    const { deps, resolver } = setup();
-    const problems = rejection(() =>
-      writeChatSurface(
-        SESSION_ID,
-        chat([
-          { id: 'gone', type: 'stat', label: 'Gone', value: { ...gpuTime, evidenceId: 'ev-gone' } },
-          { id: 'missing', type: 'stat', label: 'Missing', value: { ...gpuResult, pointer: '/result/nothing' } },
-        ]),
-        deps,
-      ),
+  it('reports every binding that does not resolve and stores nothing', async () => {
+    const { deps, resolver } = await setup();
+    const problems = await rejection(
+      async () =>
+        await writeChatSurface(
+          SESSION_ID,
+          chat([
+            { id: 'gone', type: 'stat', label: 'Gone', value: { ...gpuTime, evidenceId: 'ev-gone' } },
+            { id: 'missing', type: 'stat', label: 'Missing', value: { ...gpuResult, pointer: '/result/nothing' } },
+          ]),
+          deps,
+        ),
     );
     expect(problems).toEqual([
       expect.stringMatching(/components\/gone.*evidence ev-gone is not part of the session/),
@@ -693,9 +702,9 @@ describe('chat surfaces', () => {
     expect(resolver.list(SESSION_ID, 'surfaces')).toEqual([]);
   });
 
-  it('stores the checked spec content-addressed, each tool result pinned to its bytes', () => {
-    const { deps, resolver, written } = setup();
-    const { link, echo } = writeChatSurface(
+  it('stores the checked spec content-addressed, each tool result pinned to its bytes', async () => {
+    const { deps, resolver, written } = await setup();
+    const { link, echo } = await writeChatSurface(
       SESSION_ID,
       chat([{ id: 'gpu', type: 'stat', label: 'GPU frame', value: gpuResult, format: 'milliseconds' }]),
       deps,
@@ -709,16 +718,19 @@ describe('chat surfaces', () => {
     expect(echo).toEqual([expect.objectContaining({ path: 'components/gpu', value: '4.25 milliseconds' })]);
   });
 
-  it('binds a visual report to tool results only through the Evidence it cites', () => {
-    const { record, write } = setup();
-    expect(() =>
-      write(record([{ id: 'gpu', type: 'stat', label: 'GPU frame', value: gpuResult, format: 'milliseconds' }])),
-    ).toThrow(/the report binds tool results through the Evidence records it cites/);
+  it('binds a visual report to tool results only through the Evidence it cites', async () => {
+    const { record, write } = await setup();
+    await expect(
+      async () =>
+        await write(
+          record([{ id: 'gpu', type: 'stat', label: 'GPU frame', value: gpuResult, format: 'milliseconds' }]),
+        ),
+    ).rejects.toThrow(/the report binds tool results through the Evidence records it cites/);
   });
 
-  it('reads again against the session: changed bytes do not read, and a superseded Evidence fails only its node', () => {
-    const { deps, resolver, service, evidence } = setup();
-    const { link } = writeChatSurface(
+  it('reads again against the session: changed bytes do not read, and a superseded Evidence fails only its node', async () => {
+    const { deps, resolver, service, evidence } = await setup();
+    const { link } = await writeChatSurface(
       SESSION_ID,
       chat([
         { id: 'cited', type: 'stat', label: 'Cited', value: gpuTime },
@@ -729,13 +741,13 @@ describe('chat surfaces', () => {
     const other = resolver.write(SESSION_ID, 'session://tool-outputs/rdc-call-2.json', toolResult({ result: 1 }, []), {
       mimeType: 'application/json',
     });
-    writeDraft(
+    await writeDraft(
       service,
       'evidence',
       evidenceOf('ws-baseline', { uri: 'session://tool-outputs/rdc-call-2.json', hash: `sha256:${other.hash}` }),
       { supersedes: evidence.manifest.artifactId },
     );
-    const read = readChatSurface(SESSION_ID, link, deps);
+    const read = await readChatSurface(SESSION_ID, link, deps);
     if (!read.ok) throw new Error(read.error);
     expect(read.surface.nodes.cited).toMatchObject({ type: 'unreadable' });
     expect(read.surface.nodes.direct).toMatchObject({ type: 'stat' });
@@ -744,6 +756,6 @@ describe('chat surfaces', () => {
     resolver.write(SESSION_ID, `session://surfaces/${target.name}.json`, Buffer.from('{}'), {
       mimeType: 'application/json',
     });
-    expect(readChatSurface(SESSION_ID, link, deps)).toMatchObject({ ok: false, status: 'hash-mismatch' });
+    expect(await readChatSurface(SESSION_ID, link, deps)).toMatchObject({ ok: false, status: 'hash-mismatch' });
   });
 });

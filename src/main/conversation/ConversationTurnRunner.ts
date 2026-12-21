@@ -260,18 +260,25 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   async runAgentTurn(): Promise<boolean> {
     try {
       await this.sendPreparedTurn();
-      this.acceptCompletionReceipt();
+      await this.acceptCompletionReceipt();
     } catch (error) {
       // A user stop, policy timeout or parent abort can reject the provider call.
       // The terminal stop commit owns the visible message and trace in that case.
-      if (this.abortController.signal.aborted) return false;
+      if (this.stopRequested()) return false;
       if (this.terminalContext?.status === 'stopped') {
         this.runWasCancelled = true;
         return false;
       }
-      this.recordTurnFailure(error);
+      const savedReport = await this.savedReportLinkLine();
+      // A stop during that read owns the terminal state.
+      if (this.stopRequested()) return false;
+      this.recordTurnFailure(error, savedReport);
     }
     return !(this.abortController.signal.aborted || this.runWasCancelled);
+  }
+
+  private stopRequested(): boolean {
+    return this.abortController.signal.aborted;
   }
 
   private async sendPreparedTurn(): Promise<void> {
@@ -335,7 +342,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
   }
 
   /** The owning Agent turn must confirm completion with a receipt for this turn and the same runtime epochs. */
-  private acceptCompletionReceipt(): void {
+  private async acceptCompletionReceipt(): Promise<void> {
     const receipt = this.terminalContext?.completionReceipt;
     if (this.terminalContext?.status !== 'complete' || !receipt || receipt.turnId !== this.assistantMessage.turnId) {
       throw new AppError('TURN_COMPLETION_RECEIPT_INVALID', 'the owning Agent turn did not confirm completion.');
@@ -350,7 +357,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     this.canonicalOutput = { finalAnswerText: receipt.finalAnswerText };
     if (!this.approvedPlanExit) requireCanonicalFinalAnswer(this.canonicalOutput);
     const delivered = receipt.deliveredReport;
-    const reportLink = delivered ? reportLinkLine(delivered.uri, delivered.hash) : this.savedReportLinkLine();
+    const reportLink = delivered ? reportLinkLine(delivered.uri, delivered.hash) : await this.savedReportLinkLine();
     if (reportLink) this.canonicalOutput = { finalAnswerText: `${receipt.finalAnswerText.trimEnd()}${reportLink}` };
   }
 
@@ -358,12 +365,13 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
    * An approved execution that ends without a delivered report (stopped, paused at the closing review, or failed) still
    * shows the latest report it saved, draft included, so the work done so far is one click away.
    */
-  private savedReportLinkLine(): string {
+  private async savedReportLinkLine(): Promise<string> {
     if (!this.sessionId || !this.input.preparedTurn.runtime.approvedExecution) return '';
     const since = this.input.userMessage.createdAt;
     try {
-      const report = investigationArtifactService
-        .list(this.sessionId, { kind: 'report' })
+      const snapshot = await investigationArtifactService.snapshot(this.sessionId);
+      const report = snapshot
+        .list({ kind: 'report' })
         .filter(
           (entry) => (entry.status === 'ready' || entry.status === 'draft') && Date.parse(entry.createdAt) >= since,
         )
@@ -376,7 +384,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     }
   }
 
-  private recordTurnFailure(error: unknown): void {
+  private recordTurnFailure(error: unknown, savedReport: string): void {
     const llmDiagnostic = createTurnFailedDiagnostic(this.input.routePreflight, error);
     this.llmDiagnostic = llmDiagnostic;
     this.errorViewModel = {
@@ -384,7 +392,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       message: llmDiagnostic.userMessage,
       technicalMessage: llmDiagnostic.technicalMessage,
     };
-    this.visibleResponse = llmDiagnostic.userMessage + this.savedReportLinkLine();
+    this.visibleResponse = llmDiagnostic.userMessage + savedReport;
     this.currentLoopText = this.visibleResponse;
     recordLlmDiagnostic(this.input.context, llmDiagnostic);
     // The failure text is the message body (with the error tag); Working keeps only the steps that ran.
@@ -491,7 +499,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     const cancelled = this.abortController.signal.aborted || this.runWasCancelled;
     if (cancelled && !this.conversationPersistenceError && this.assistantMessage.status === 'streaming') {
       try {
-        this.commitStoppedMessage();
+        this.commitStoppedMessage(await this.savedReportLinkLine());
       } catch (error) {
         console.error('[ConversationService] terminal stop commit failed:', error);
       }
@@ -748,7 +756,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     );
   }
 
-  private commitStoppedMessage(): void {
+  private commitStoppedMessage(savedReport: string): void {
     agentUserInputRequestService.cancelTurn(this.assistantMessage.turnId);
     agentPlanReviewRequestService.cancelTurn(this.assistantMessage.turnId);
     agentToolApprovalRequestService.cancelTurn(this.assistantMessage.turnId);
@@ -760,7 +768,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
     this.commitTerminalAssistantMessage('message_completed', {
       status: 'stopped',
       stopCause: this.resolvedStopCause(),
-      content: this.assistantMessage.content + this.savedReportLinkLine(),
+      content: this.assistantMessage.content + savedReport,
       workTrace: finalizeTrace(stoppedTrace, 'stopped'),
     });
   }

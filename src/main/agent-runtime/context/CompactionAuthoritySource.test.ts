@@ -25,7 +25,9 @@ vi.mock('../tasks/sessionTaskStore', () => ({
 }));
 vi.mock('../../investigation/InvestigationArtifactService', () => ({
   investigationArtifactService: {
-    readGraphRecords: () => authority.investigation.map((item) => ({ ...item, manifest: item.manifest })),
+    snapshot: async () => ({
+      graphRecords: () => authority.investigation.map((item) => ({ ...item, manifest: item.manifest })),
+    }),
   },
 }));
 import { registerDelegatedTaskScope } from '../tasks/DelegatedTaskScopes';

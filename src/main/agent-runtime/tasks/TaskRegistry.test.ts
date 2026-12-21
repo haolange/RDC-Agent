@@ -146,10 +146,10 @@ it('settles an evidence deliverable only when its value names a current investig
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
   roots.push(dir);
   const { service } = createInvestigationHarness();
-  writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
-  writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-shadow'));
+  await writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
+  await writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-shadow'));
   const registry = new TaskRegistry(dir, {
-    unresolvedEvidenceRecords: async (recordIds) => unresolvedSubjects(service, SESSION_ID, recordIds),
+    unresolvedEvidenceRecords: async (recordIds) => unresolvedSubjects(await service.snapshot(SESSION_ID), recordIds),
   });
   const [task] = await registry.createTasks([
     { subject: 'Locate the shadow fault', completionRequirements: [{ key: 'root_cause', kind: 'evidence' }] },
@@ -175,10 +175,10 @@ it('fills each required output from whichever completed Task holds it, naming ea
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
   roots.push(dir);
   const { service } = createInvestigationHarness();
-  writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
-  writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-shadow'));
+  await writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
+  await writeDraft(service, 'claim', hypothesisClaim('ws-baseline', 'claim-shadow'));
   const registry = new TaskRegistry(dir, {
-    unresolvedEvidenceRecords: async (recordIds) => unresolvedSubjects(service, SESSION_ID, recordIds),
+    unresolvedEvidenceRecords: async (recordIds) => unresolvedSubjects(await service.snapshot(SESSION_ID), recordIds),
   });
   const required = [
     { key: 'root_cause', kind: 'evidence' },

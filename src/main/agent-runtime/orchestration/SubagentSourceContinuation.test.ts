@@ -47,7 +47,7 @@ import {
   grantDelegatedOutput,
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
-import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
+import { InvestigationSnapshot } from '../../investigation/InvestigationSnapshot';
 import { REVIEW_CLOSURE_MAX_ADDED_REFS } from '../../investigation/reviewEvidenceClosure';
 import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
 import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
@@ -454,7 +454,7 @@ it('grants every delegation the evidence its granted records depend on', async (
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-closure-'));
   const originalUserData = process.env.RDC_AGENT_USER_DATA;
   process.env.RDC_AGENT_USER_DATA = root;
-  const readAll = vi.spyOn(investigationArtifactService, 'readGraphRecords');
+  const readAll = vi.spyOn(InvestigationSnapshot.prototype, 'graphRecords');
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);
@@ -542,7 +542,7 @@ it('tells the parent which dependencies the grant left out', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-omitted-'));
   const originalUserData = process.env.RDC_AGENT_USER_DATA;
   process.env.RDC_AGENT_USER_DATA = root;
-  const readAll = vi.spyOn(investigationArtifactService, 'readGraphRecords');
+  const readAll = vi.spyOn(InvestigationSnapshot.prototype, 'graphRecords');
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);

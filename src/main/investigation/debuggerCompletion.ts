@@ -8,7 +8,7 @@ import {
 import { hashesEqual } from './investigationHash';
 import { isCausalOrCounterfactualClaim, type InvestigationLookup } from './investigationInvariants';
 import type { CompletionArtifactRef } from '../sessions/run/executionOffer';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 type IndependentReads = readonly (readonly CompletionArtifactRef[])[];
 type MergedReads = Map<string, Set<string>>;
@@ -50,8 +50,7 @@ function causalSourceEntries(
   claim: ClaimRecord,
   expId: string,
   lookup: InvestigationLookup,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
 ) {
   const sourceIds = claim.compactProvenance?.length
     ? claim.compactProvenance.map((entry) => entry.sourceClaimId)
@@ -65,7 +64,7 @@ function causalSourceEntries(
       source.verification !== 'replay_counterfactual'
     )
       return [];
-    const version = service.currentRecordVersion(sessionId, 'claim', sourceClaimId);
+    const version = snapshot.currentRecordVersion('claim', sourceClaimId);
     return version ? [version] : [];
   });
 }
@@ -74,8 +73,7 @@ function missingExperimentReads(
   seen: MergedReads,
   entry: { contentUri: string; contentHash: string },
   exp: ExperimentRecord,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
 ): string[] {
   const missing: string[] = [];
   if (!hasReadHash(seen, entry.contentUri, entry.contentHash)) {
@@ -100,7 +98,7 @@ function missingExperimentReads(
       after &&
       before !== after &&
       beforeHashes &&
-      [...beforeHashes].some((hash) => service.matchesMeasuredImage(sessionId, baseline, before, hash)),
+      [...beforeHashes].some((hash) => snapshot.matchesMeasuredImage(baseline, before, hash)),
     );
   const variantCovered =
     hasReadHash(seen, variant.uri, variant.expectedHash) ||
@@ -109,7 +107,7 @@ function missingExperimentReads(
       after &&
       before !== after &&
       afterHashes &&
-      [...afterHashes].some((hash) => service.matchesMeasuredImage(sessionId, variant, after, hash)),
+      [...afterHashes].some((hash) => snapshot.matchesMeasuredImage(variant, after, hash)),
     );
   if (!beforeCovered) missing.push(`experiment ${exp.experimentId} baseline (${baseline.uri})`);
   if (!variantCovered) missing.push(`experiment ${exp.experimentId} variant (${variant.uri})`);
@@ -120,13 +118,12 @@ function missingClaimReads(
   claim: ClaimRecord,
   seen: MergedReads,
   lookup: InvestigationLookup,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
 ): string[] {
   const missing: string[] = [];
   if (claim.compactProvenance?.length) {
     const sources = claim.compactProvenance.flatMap(({ sourceClaimId }) => {
-      const version = service.currentRecordVersion(sessionId, 'claim', sourceClaimId);
+      const version = snapshot.currentRecordVersion('claim', sourceClaimId);
       const record = lookup.getClaim(sourceClaimId);
       return version && record ? [{ version, record }] : [];
     });
@@ -140,7 +137,7 @@ function missingClaimReads(
     for (const { record } of sources) {
       if (record.epistemic !== 'observed') continue;
       for (const evId of record.evidenceIds ?? []) {
-        const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
+        const ev = snapshot.currentRecordVersion('evidence', evId);
         if (!ev || !hasReadHash(seen, ev.contentUri, ev.contentHash)) {
           missing.push(`evidence ${evId} (${ev?.contentUri ?? 'missing'})`);
         }
@@ -148,13 +145,13 @@ function missingClaimReads(
     }
     return missing;
   }
-  const version = service.currentRecordVersion(sessionId, 'claim', claim.claimId);
+  const version = snapshot.currentRecordVersion('claim', claim.claimId);
   if (!version || !hasReadHash(seen, version.contentUri, version.contentHash)) {
     missing.push(`claim ${claim.claimId} (${version?.contentUri ?? 'missing'})`);
   }
   if (claim.epistemic === 'observed') {
     for (const evId of claim.evidenceIds ?? []) {
-      const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
+      const ev = snapshot.currentRecordVersion('evidence', evId);
       if (!ev || !hasReadHash(seen, ev.contentUri, ev.contentHash)) {
         missing.push(`evidence ${evId} (${ev?.contentUri ?? 'missing'})`);
       }
@@ -166,14 +163,13 @@ function missingClaimReads(
 function causalMethodGap(
   causes: ClaimRecord[],
   report: InvestigationReport,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   lookup: InvestigationLookup,
 ) {
   const checked: Array<{
     exp: ExperimentRecord;
-    entry: NonNullable<ReturnType<InvestigationArtifactService['currentRecordVersion']>>;
-    sourceEntries: NonNullable<ReturnType<InvestigationArtifactService['currentRecordVersion']>>[];
+    entry: NonNullable<ReturnType<InvestigationSnapshot['currentRecordVersion']>>;
+    sourceEntries: NonNullable<ReturnType<InvestigationSnapshot['currentRecordVersion']>>[];
   }> = [];
   for (const claim of causes) {
     const gap =
@@ -185,10 +181,10 @@ function causalMethodGap(
             ? `The report cites causal Claim ${claim.claimId} but not its experiment ${claim.experimentId}; add it to report.experimentIds.`
             : undefined;
     if (gap || !claim.experimentId) return { gap: gap ?? '', checked: [] };
-    const entry = service.currentRecordVersion(sessionId, 'experiment', claim.experimentId);
+    const entry = snapshot.currentRecordVersion('experiment', claim.experimentId);
     if (!entry)
       return { gap: `The current ${report.mission} experiment ${claim.experimentId} is missing.`, checked: [] };
-    const experiment = service.readRecord(sessionId, entry.artifactId);
+    const experiment = snapshot.record(entry.artifactId);
     if (experiment.manifest.mission !== report.mission)
       return { gap: `Experiment ${claim.experimentId} belongs to a different Mission.`, checked: [] };
     const exp = experiment.record as ExperimentRecord;
@@ -197,7 +193,7 @@ function causalMethodGap(
         gap: `Experiment ${exp.experimentId} must support the conclusion with signed execution evidence.`,
         checked: [],
       };
-    const sourceEntries = causalSourceEntries(claim, exp.experimentId, lookup, service, sessionId);
+    const sourceEntries = causalSourceEntries(claim, exp.experimentId, lookup, snapshot);
     if (!sourceEntries.length)
       return { gap: `Cite a current causal source Claim verified by experiment ${exp.experimentId}.`, checked: [] };
     checked.push({ exp, entry, sourceEntries });
@@ -215,27 +211,26 @@ const NO_COUNTED_REVIEW =
 /** Check that at least one independent verifier read the report's cited Claims, Evidence, and Experiments. */
 export function verifyIndependentReportReads(
   report: InvestigationReport,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   reviews: IndependentReads,
 ): string | undefined {
-  const lookup = service.createLookup(sessionId);
+  const lookup = snapshot.lookup();
   const claims = resolveReportClaims(report, lookup);
   const causes = claims.filter(isCausalOrCounterfactualClaim);
   const seen = collectMergedReads(reviews);
 
-  const { gap, checked } = causalMethodGap(causes, report, service, sessionId, lookup);
+  const { gap, checked } = causalMethodGap(causes, report, snapshot, lookup);
   if (gap) return gap;
 
   const extraExperiments: Array<{
     exp: ExperimentRecord;
-    entry: NonNullable<ReturnType<InvestigationArtifactService['currentRecordVersion']>>;
+    entry: NonNullable<ReturnType<InvestigationSnapshot['currentRecordVersion']>>;
   }> = [];
   for (const expId of report.experimentIds) {
     if (checked.some((item) => item.exp.experimentId === expId)) continue;
-    const entry = service.currentRecordVersion(sessionId, 'experiment', expId);
+    const entry = snapshot.currentRecordVersion('experiment', expId);
     if (!entry) return `The current experiment ${expId} is missing.`;
-    const exp = service.readRecord(sessionId, entry.artifactId).record as ExperimentRecord;
+    const exp = snapshot.record(entry.artifactId).record as ExperimentRecord;
     if (!exp.executionEvidence) {
       return `Experiment ${exp.experimentId} must support the conclusion with signed execution evidence.`;
     }
@@ -249,17 +244,17 @@ export function verifyIndependentReportReads(
     if (!item.sourceEntries.some((source) => hasReadHash(seen, source.contentUri, source.contentHash))) {
       missing.push(...item.sourceEntries.map((source) => `source claim (${source.contentUri})`));
     }
-    missing.push(...missingExperimentReads(seen, item.entry, item.exp, service, sessionId));
+    missing.push(...missingExperimentReads(seen, item.entry, item.exp, snapshot));
   }
   for (const item of extraExperiments) {
-    missing.push(...missingExperimentReads(seen, item.entry, item.exp, service, sessionId));
+    missing.push(...missingExperimentReads(seen, item.entry, item.exp, snapshot));
   }
   for (const claim of claims) {
-    missing.push(...missingClaimReads(claim, seen, lookup, service, sessionId));
+    missing.push(...missingClaimReads(claim, seen, lookup, snapshot));
   }
   if (report.experimentIds.length === 0) {
     for (const evId of report.evidenceIds) {
-      const ev = service.currentRecordVersion(sessionId, 'evidence', evId);
+      const ev = snapshot.currentRecordVersion('evidence', evId);
       if (!ev || !hasReadHash(seen, ev.contentUri, ev.contentHash)) {
         missing.push(`evidence ${evId} (${ev?.contentUri ?? 'missing'})`);
       }
@@ -303,12 +298,11 @@ function hasObservedEvidenceBacking(
 /** Bind the conclusion the report actually makes to the experiment and the evidence an independent execution read. */
 export function debuggerCompletionGap(
   report: InvestigationReport,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   reviews: IndependentReads,
   verificationTarget?: InvestigationVerificationTarget,
 ): string | undefined {
-  const lookup = service.createLookup(sessionId);
+  const lookup = snapshot.lookup();
   const claims = resolveReportClaims(report, lookup);
   const causes = claims.filter(isCausalOrCounterfactualClaim);
   const effectiveTarget = verificationTarget ?? defaultVerificationTarget('debugger');
@@ -320,5 +314,5 @@ export function debuggerCompletionGap(
       return 'Debugger observed-evidence completion requires at least one resolvable claim backed by non-stale observed evidence.';
     }
   }
-  return verifyIndependentReportReads(report, service, sessionId, reviews);
+  return verifyIndependentReportReads(report, snapshot, reviews);
 }

@@ -8,7 +8,7 @@ import type { FigureSources } from '../figures/investigationFigures';
 import type { InvestigationLookup } from '../investigationInvariants';
 import type { InvestigationIndexEntry } from '../investigationRecordKeys';
 
-/** The store as a reader sees it: the verified lookup and reads by exact version, each with its own repair. */
+/** The store as a reader sees it: the verified lookup and reads by exact version. */
 export interface VisualReportReadContext {
   sessionId: string;
   sources: FigureSources;

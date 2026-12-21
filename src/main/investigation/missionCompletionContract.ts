@@ -6,7 +6,7 @@ import {
 import { AppError } from '@shared/errors/appError';
 import { type TurnCompletionInput } from '../agent-runtime/agent/TurnCompletionValidator';
 import { allowsBudgetPause } from './missionBudgetPause';
-import { InvestigationArtifactService, investigationArtifactService } from './InvestigationArtifactService';
+import { type InvestigationArtifactService, investigationArtifactService } from './InvestigationArtifactService';
 import { InvestigationError } from './investigationErrors';
 import { hashesEqual } from './investigationHash';
 import { assertOptimizerExperimentClose, assertReportContractPresent } from './investigationInvariants';
@@ -15,6 +15,7 @@ import { debuggerCompletionGap, verifyIndependentReportReads } from './debuggerC
 import { findPartialInvestigationResults } from './partialInvestigationResults';
 import { missingDeliverables } from './missionDeliverables';
 import type { InvestigationReadResult } from './investigationArtifactWrite';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 import type { CompletionArtifactRef } from '../sessions/run/executionOffer';
 
 export const MISSION_COMPLETION_DENIED = 'MISSION_COMPLETION_DENIED';
@@ -89,22 +90,35 @@ function declaredMission(input: MissionReadinessInput): InvestigationMission | n
   return null;
 }
 
-export function enforceMissionTurnCompletion(input: MissionCompletionInput): CompletionArtifactRef | void {
+/** The session's records as this check reads them, once for all it asks; null when the turn owns no store. */
+async function openStore(input: MissionReadinessInput): Promise<InvestigationSnapshot | null> {
+  if (!input.sessionId?.trim()) return null;
+  try {
+    return await (input.service ?? investigationArtifactService).snapshot(input.sessionId.trim());
+  } catch (error) {
+    if (error instanceof InvestigationError && error.code === 'INVESTIGATION_SESSION_DENIED') return null;
+    throw error;
+  }
+}
+
+export async function enforceMissionTurnCompletion(
+  input: MissionCompletionInput,
+): Promise<CompletionArtifactRef | void> {
   const mission = declaredMission(input);
   if (!mission) return;
   if (!input.disposition) return;
   if (deliversPartialReport(input)) return asCompletionDenial(() => partialReportRef(input, mission));
   if (input.disposition === 'blocked') return;
   if (input.disposition === 'budget_paused') {
-    assertBudgetPauseAllowed(input);
+    assertBudgetPauseAllowed(input, await openStore(input));
     return;
   }
-  const report = asCompletionDenial(() => assertMissionTurnCompletion(input));
+  const report = await asCompletionDenial(() => assertMissionTurnCompletion(input));
   return { uri: report.reportContentUri, hash: report.reportContentHash };
 }
 
-function assertBudgetPauseAllowed(input: MissionReadinessInput): void {
-  if (allowsBudgetPause({ ...input, finalAnswerText: '' }, input.service ?? investigationArtifactService)) return;
+function assertBudgetPauseAllowed(input: MissionReadinessInput, snapshot: InvestigationSnapshot | null): void {
+  if (snapshot && allowsBudgetPause({ ...input, finalAnswerText: '' }, snapshot)) return;
   throw new MissionCompletionError(
     'budget_evidence',
     'budget pause requires a current root limit and a referenced current checkpoint with unresolved work.',
@@ -115,9 +129,9 @@ function assertBudgetPauseAllowed(input: MissionReadinessInput): void {
  * A record that breaks an investigation invariant when it is read back is a reason the mission cannot complete yet,
  * which the model can repair; it is not a failure of the turn.
  */
-function asCompletionDenial<T>(check: () => T): T {
+async function asCompletionDenial<T>(check: () => Promise<T>): Promise<T> {
   try {
-    return check();
+    return await check();
   } catch (error) {
     if (error instanceof InvestigationError)
       throw new MissionCompletionError('record_invalid', error.message, { code: error.code });
@@ -126,23 +140,23 @@ function asCompletionDenial<T>(check: () => T): T {
 }
 
 /** Check the declared report before completion and check it again at the terminal boundary. */
-export function enforceMissionTurnReadiness(input: MissionReadinessInput): void {
+export async function enforceMissionTurnReadiness(input: MissionReadinessInput): Promise<void> {
   const declared = declaredMission(input);
   if (!declared) return;
   if (deliversPartialReport(input)) {
-    asCompletionDenial(() => partialReportRef(input, declared));
+    await asCompletionDenial(() => partialReportRef(input, declared));
     return;
   }
   if (input.disposition === 'budget_paused') {
-    assertBudgetPauseAllowed(input);
+    assertBudgetPauseAllowed(input, await openStore(input));
     return;
   }
   if (input.disposition !== 'completed') return;
-  asCompletionDenial(() => {
-    const { mission, sessionId, service, readyReports } = requireMissionCompletionArtifacts(input);
+  await asCompletionDenial(async () => {
+    const { mission, snapshot, readyReports } = requireMissionCompletionArtifacts(input, await openStore(input));
     const report = requireReferencedReport(input, mission, readyReports);
-    assertReportEligible(report, mission, service, sessionId, input.independentReviews, input.verificationTarget);
-    assertDeliverablesWritten(input, report, service, sessionId);
+    assertReportEligible(report, mission, snapshot, input.independentReviews, input.verificationTarget);
+    assertDeliverablesWritten(input, report, snapshot);
   });
 }
 
@@ -150,10 +164,9 @@ export function enforceMissionTurnReadiness(input: MissionReadinessInput): void 
 function assertDeliverablesWritten(
   input: MissionReadinessInput,
   report: InvestigationReadResult,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
 ): void {
-  const gaps = missingDeliverables(input.deliverables ?? [], service, sessionId, report);
+  const gaps = missingDeliverables(input.deliverables ?? [], snapshot, report);
   if (!gaps.length) return;
   throw new MissionCompletionError(
     'missing_deliverable',
@@ -162,10 +175,12 @@ function assertDeliverablesWritten(
   );
 }
 
-function requireMissionCompletionArtifacts(input: MissionReadinessInput): {
+function requireMissionCompletionArtifacts(
+  input: MissionReadinessInput,
+  snapshot: InvestigationSnapshot | null,
+): {
   mission: InvestigationMission;
-  sessionId: string;
-  service: InvestigationArtifactService;
+  snapshot: InvestigationSnapshot;
   checkpoint: InvestigationReadResult;
   readyReports: InvestigationReadResult[];
 } {
@@ -176,25 +191,13 @@ function requireMissionCompletionArtifacts(input: MissionReadinessInput): {
       `profile ${input.profileId} is not under an investigation-report contract`,
     );
   }
-  const sessionId = input.sessionId?.trim();
-  if (!sessionId) {
+  if (!input.sessionId?.trim()) {
     throw new MissionCompletionError(
       'missing_report',
       'Mission completion requires a session-owned investigation store',
     );
   }
-  const service = input.service ?? investigationArtifactService;
-
-  let checkpoint: InvestigationReadResult | null;
-  try {
-    checkpoint = resolveMissionCheckpoint(service, sessionId, mission);
-  } catch (error) {
-    if (error instanceof InvestigationError && error.code === 'INVESTIGATION_SESSION_DENIED') {
-      checkpoint = null;
-    } else {
-      throw error;
-    }
-  }
+  const checkpoint = snapshot && resolveMissionCheckpoint(snapshot, mission);
   if (!checkpoint) {
     throw new MissionCompletionError(
       'missing_checkpoint',
@@ -203,16 +206,7 @@ function requireMissionCompletionArtifacts(input: MissionReadinessInput): {
     );
   }
 
-  let readyReports: InvestigationReadResult[];
-  try {
-    readyReports = listReadyMissionReports(service, sessionId, mission);
-  } catch (error) {
-    if (error instanceof InvestigationError && error.code === 'INVESTIGATION_SESSION_DENIED') {
-      readyReports = [];
-    } else {
-      throw error;
-    }
-  }
+  const readyReports = listReadyMissionReports(snapshot, mission);
   if (readyReports.length < 1) {
     throw new MissionCompletionError(
       'missing_report',
@@ -221,17 +215,20 @@ function requireMissionCompletionArtifacts(input: MissionReadinessInput): {
     );
   }
 
-  return { mission, sessionId, service, checkpoint, readyReports };
+  return { mission, snapshot, checkpoint, readyReports };
 }
 
-export function assertMissionTurnCompletion(input: MissionCompletionInput): MissionCompletionReceipt {
-  const { mission, sessionId, service, checkpoint, readyReports } = requireMissionCompletionArtifacts(input);
+export async function assertMissionTurnCompletion(input: MissionCompletionInput): Promise<MissionCompletionReceipt> {
+  const { mission, snapshot, checkpoint, readyReports } = requireMissionCompletionArtifacts(
+    input,
+    await openStore(input),
+  );
   if (!input.finalAnswerText.trim()) {
     throw new MissionCompletionError('missing_final_answer', 'Mission completion requires a canonical final answer.');
   }
   const report = requireReferencedReport(input, mission, readyReports);
-  assertReportEligible(report, mission, service, sessionId, input.independentReviews, input.verificationTarget);
-  assertDeliverablesWritten(input, report, service, sessionId);
+  assertReportEligible(report, mission, snapshot, input.independentReviews, input.verificationTarget);
+  assertDeliverablesWritten(input, report, snapshot);
 
   return {
     checkpointId: (checkpoint.record as MissionCheckpoint).checkpointId,
@@ -267,14 +264,14 @@ function assertReportWaivers(
   }
 }
 
-function partialReportRef(input: MissionReadinessInput, mission: InvestigationMission): CompletionArtifactRef | void {
-  if (!input.sessionId || (input.investigationStartedAt === undefined && !input.evidenceRefs?.length)) return;
-  const results = findPartialInvestigationResults(
-    input.service ?? investigationArtifactService,
-    input.sessionId,
-    mission,
-    input,
-  );
+async function partialReportRef(
+  input: MissionReadinessInput,
+  mission: InvestigationMission,
+): Promise<CompletionArtifactRef | void> {
+  if (input.investigationStartedAt === undefined && !input.evidenceRefs?.length) return;
+  const snapshot = await openStore(input);
+  if (!snapshot) return;
+  const results = findPartialInvestigationResults(snapshot, mission, input);
   if (!results && !input.userOverride?.waivedChecks?.length) return;
   if (!results?.length)
     throw new MissionCompletionError(
@@ -319,8 +316,7 @@ function requireReferencedReport(
 function assertReportEligible(
   report: InvestigationReadResult,
   mission: InvestigationMission,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   independentReviews: MissionCompletionInput['independentReviews'],
   verificationTarget: MissionCompletionInput['verificationTarget'],
 ): void {
@@ -333,7 +329,7 @@ function assertReportEligible(
 
   const body = report.record as InvestigationReport;
   try {
-    assertReportContractPresent(body, service.createLookup(sessionId), { mission });
+    assertReportContractPresent(body, snapshot.lookup(), { mission });
   } catch (error) {
     if (
       !(error instanceof InvestigationError) ||
@@ -357,13 +353,13 @@ function assertReportEligible(
     );
   }
 
-  assertMissionMethodSurface(mission, body, service, sessionId);
+  assertMissionMethodSurface(mission, body, snapshot);
   const gap =
     mission === 'debugger'
-      ? debuggerCompletionGap(body, service, sessionId, independentReviews ?? [], verificationTarget)
-      : verifyIndependentReportReads(body, service, sessionId, independentReviews ?? []);
+      ? debuggerCompletionGap(body, snapshot, independentReviews ?? [], verificationTarget)
+      : verifyIndependentReportReads(body, snapshot, independentReviews ?? []);
   if (gap) throw new MissionCompletionError('mission_method', gap);
-  const openChallenges = openReportChallenges(service, sessionId, body);
+  const openChallenges = openReportChallenges(snapshot, body);
   if (openChallenges.length) {
     throw new MissionCompletionError(
       'open_challenge',
@@ -374,16 +370,15 @@ function assertReportEligible(
 }
 
 function resolveMissionCheckpoint(
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   mission: InvestigationMission,
 ): InvestigationReadResult | null {
-  const entries = service.list(sessionId, { kind: 'checkpoint' });
+  const entries = snapshot.list({ kind: 'checkpoint' });
   const resolved: InvestigationReadResult[] = [];
   for (const entry of entries) {
     if (entry.status !== 'ready' && entry.status !== 'draft') continue;
     try {
-      const result = service.readRecord(sessionId, entry.artifactId);
+      const result = snapshot.record(entry.artifactId);
       if (result.manifest.status !== 'ready' && result.manifest.status !== 'draft') continue;
       if (result.manifest.mission !== mission) continue;
       const record = result.record as MissionCheckpoint;
@@ -398,14 +393,13 @@ function resolveMissionCheckpoint(
 }
 
 function listReadyMissionReports(
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   mission: InvestigationMission,
 ): InvestigationReadResult[] {
-  const entries = service.list(sessionId, { kind: 'report', status: 'ready' });
+  const entries = snapshot.list({ kind: 'report', status: 'ready' });
   const resolved: InvestigationReadResult[] = [];
   for (const entry of entries) {
-    const result = service.readRecord(sessionId, entry.artifactId);
+    const result = snapshot.record(entry.artifactId);
     if (result.manifest.mission !== mission) continue;
     if (result.manifest.kind !== 'report' || result.manifest.status !== 'ready') continue;
     resolved.push(result);
@@ -416,12 +410,11 @@ function listReadyMissionReports(
 function assertMissionMethodSurface(
   mission: InvestigationMission,
   report: InvestigationReport,
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
 ): void {
   for (const id of report.experimentIds) {
-    const experiment = service.createLookup(sessionId).getExperiment(id);
-    if (experiment) service.assertExecutionEvidence(sessionId, experiment);
+    const experiment = snapshot.lookup().getExperiment(id);
+    if (experiment) snapshot.assertExecutionEvidence(experiment);
   }
   if (mission === 'optimizer') {
     if (report.experimentIds.length < 1) {
@@ -430,7 +423,7 @@ function assertMissionMethodSurface(
         'Optimizer completion requires a falsifiable A-B-A experiment with rollback',
       );
     }
-    const lookup = service.createLookup(sessionId);
+    const lookup = snapshot.lookup();
     for (const experimentId of report.experimentIds) {
       const experiment = lookup.getExperiment(experimentId);
       if (!experiment) {

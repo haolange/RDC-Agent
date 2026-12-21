@@ -350,7 +350,7 @@ export function writeDraft(
         executionEvidence: seedExecutionEvidence(receiptStores.get(service)!, SESSION_ID, experiment.experimentId),
       };
   }
-  return service.writeRecord(SESSION_ID, {
+  return service.writeRecord(SESSION_ID, () => ({
     kind,
     mission: extras.mission ?? 'debugger',
     title: extras.title ?? kind,
@@ -361,7 +361,7 @@ export function writeDraft(
     supersedes: extras.supersedes,
     sourceRefs: extras.sourceRefs,
     status: extras.status ?? 'draft',
-  });
+  }));
 }
 
 export function plantInvestigationRecord(
@@ -531,7 +531,7 @@ export function writeReadyReport(
   },
 ) {
   const sourceId = input.source.manifest.artifactId;
-  return service.writeRecord(SESSION_ID, {
+  return service.writeRecord(SESSION_ID, () => ({
     kind: 'report',
     mission: input.mission,
     title: `${input.mission} report`,
@@ -545,5 +545,5 @@ export function writeReadyReport(
     }),
     sourceRefs: [{ artifactId: sourceId, expectedHash: input.source.contentHash }],
     status: 'ready',
-  });
+  }));
 }

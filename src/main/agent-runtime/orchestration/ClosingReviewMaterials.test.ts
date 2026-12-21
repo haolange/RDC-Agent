@@ -60,21 +60,21 @@ function writeImage(resolver: ReturnType<typeof createInvestigationHarness>['res
   return { uri, hash: formatInvestigationContentHash(written.hash) };
 }
 
-function scenario(withOriginal: boolean) {
+async function scenario(withOriginal: boolean) {
   const harness = createInvestigationHarness('rdc-closing-');
   const { resolver, service } = harness;
-  writeDraft(service, 'world_state', baselineWorld('ws'));
+  await writeDraft(service, 'world_state', baselineWorld('ws'));
   const crop = writeImage(resolver, 'crop.json', '{"png":"crop"}');
-  writeDraft(service, 'evidence', evidenceOf('ws', crop, 'ev-crop'));
+  await writeDraft(service, 'evidence', evidenceOf('ws', crop, 'ev-crop'));
   const original = withOriginal ? writeImage(resolver, 'original.json', '{"png":"original"}') : null;
   const receipt = withOriginal ? writeImage(resolver, 'read-receipt.json', '{"rect":[1,0,1,1]}') : null;
   if (original && receipt) {
-    writeDraft(service, 'evidence', {
+    await writeDraft(service, 'evidence', {
       ...evidenceOf('ws', original, 'ev-original'),
       artifactRefs: [original, receipt].map((ref) => ({ uri: ref.uri, expectedHash: ref.hash })),
     });
   }
-  writeDraft(service, 'checkpoint', {
+  await writeDraft(service, 'checkpoint', {
     ...sampleCheckpoint({ currentWorldStateId: 'ws' }),
     unresolvedFrontier: 'Crop source.',
   });
@@ -181,7 +181,7 @@ const partial = (summary: string): TurnCompletionDeclaration => ({
   },
 });
 
-async function materialsFor(state: ReturnType<typeof scenario>, budgetTokens = 64_000) {
+async function materialsFor(state: Awaited<ReturnType<typeof scenario>>, budgetTokens = 64_000) {
   const agreement = readClosingAgreement(state.subject, state.sources);
   const index = await readClosingWorkIndex(state.subject, 0, state.sources);
   return {
@@ -202,7 +202,7 @@ const key = (ref: { uri: string; hash: string }) => `${ref.uri}#${ref.hash.repla
 
 describe('closing review materials', () => {
   it('carries the built-in method’s stop standard in the agreement, and refuses a method without one', async () => {
-    const state = scenario(true);
+    const state = await scenario(true);
     const { agreement } = await materialsFor(state);
     expect(STOP_STANDARD.startsWith('## 交付标准')).toBe(true);
     expect(STOP_STANDARD).not.toContain('\n## ');
@@ -213,7 +213,7 @@ describe('closing review materials', () => {
   });
 
   it('carries the full plan, the user words and every exact reference the archive holds (case A)', async () => {
-    const state = scenario(true);
+    const state = await scenario(true);
     const { agreement, materials } = await materialsFor(state);
     expect(agreement.content).toContain('Only read the attached archive.');
     expect(agreement.content).toContain('Which overlay the marked region was cropped from.');
@@ -229,17 +229,17 @@ describe('closing review materials', () => {
   });
 
   it('offers no source reference when the archive holds only the crop (case B)', async () => {
-    const state = scenario(false);
+    const state = await scenario(false);
     const { materials } = await materialsFor(state);
     expect([...materials.refs].filter((ref) => ref.includes('/archive/'))).toEqual([key(state.crop)]);
   });
 
   it('sends only the open Challenges against what the declaration cites, with what each would change', async () => {
-    const state = scenario(false);
-    const cited = writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-cited'));
-    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-aside'));
-    writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-cited', targetId: 'claim-cited' }));
-    writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-aside', targetId: 'claim-aside' }));
+    const state = await scenario(false);
+    const cited = await writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-cited'));
+    await writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-aside'));
+    await writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-cited', targetId: 'claim-cited' }));
+    await writeDraft(state.service, 'challenge', sampleChallenge({ challengeId: 'ch-aside', targetId: 'claim-aside' }));
     const agreement = readClosingAgreement(state.subject, state.sources);
     const index = await readClosingWorkIndex(state.subject, 0, state.sources);
     const materials = buildClosingReviewMaterials({
@@ -252,7 +252,6 @@ describe('closing review materials', () => {
       },
       previousVerdicts: [],
       budgetTokens: 64_000,
-      sources: state.sources,
     });
     const parsed = JSON.parse(materials.content);
     const sent = parsed.records.openChallenges as Array<{ challengeId: string; impact: unknown }>;
@@ -262,15 +261,15 @@ describe('closing review materials', () => {
   });
 
   it('sends every open Challenge when the declaration cites no investigation record', async () => {
-    const state = scenario(false);
-    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-relation'));
-    writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-saving'));
-    writeDraft(
+    const state = await scenario(false);
+    await writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-relation'));
+    await writeDraft(state.service, 'claim', hypothesisClaim('ws', 'claim-saving'));
+    await writeDraft(
       state.service,
       'challenge',
       sampleChallenge({ challengeId: 'ch-relation', mission: 'analyzer', targetId: 'claim-relation' }),
     );
-    writeDraft(
+    await writeDraft(
       state.service,
       'challenge',
       sampleChallenge({ challengeId: 'ch-saving', mission: 'optimizer', targetId: 'claim-saving' }),
@@ -282,7 +281,6 @@ describe('closing review materials', () => {
       declaration: partial('Delivered without citing a record.'),
       previousVerdicts: [],
       budgetTokens: 64_000,
-      sources: state.sources,
     });
     const parsed = JSON.parse(materials.content);
     const sent = parsed.records.openChallenges as Array<{ challengeId: string; impact: Record<string, string> }>;
@@ -292,9 +290,9 @@ describe('closing review materials', () => {
   });
 
   it('keeps the work key across rewording and report rewrites but changes it with new facts', async () => {
-    const state = scenario(true);
+    const state = await scenario(true);
     const first = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
-    writeDraft(state.service, 'report', {
+    await writeDraft(state.service, 'report', {
       title: 'Draft',
       mission: 'debugger',
       summary: 'x',
@@ -376,7 +374,7 @@ describe('closing review materials', () => {
   });
 
   it('keeps the work key when a report-only delegate writes the report, and changes it for any other delegate', async () => {
-    const state = scenario(true);
+    const state = await scenario(true);
     const delegation = (toolCallId: string, profile: string, timestamp: number): ToolResultMessage => ({
       role: 'toolResult',
       toolCallId,
@@ -388,7 +386,7 @@ describe('closing review materials', () => {
     });
     const accepted = closingWorkKey(await readClosingWorkIndex(state.subject, 0, state.sources), 'partial');
     state.messages.push(delegation('call-report', 'reporter', 1));
-    writeDraft(state.service, 'report', {
+    await writeDraft(state.service, 'report', {
       title: 'Final',
       mission: 'debugger',
       summary: 'x',
@@ -413,7 +411,7 @@ describe('closing review materials', () => {
   });
 
   it('counts records, receipts, Task results and user messages as progress, and not reads, probes or reports', async () => {
-    const state = scenario(true);
+    const state = await scenario(true);
     const progress = async () => closingProgressKey(await readClosingWorkIndex(state.subject, 0, state.sources));
     const start = await progress();
     state.messages.push({
@@ -424,7 +422,7 @@ describe('closing review materials', () => {
       isError: false,
       timestamp: 1,
     });
-    writeDraft(state.service, 'report', {
+    await writeDraft(state.service, 'report', {
       title: 'Draft',
       mission: 'debugger',
       summary: 'x',
@@ -433,7 +431,7 @@ describe('closing review materials', () => {
       experimentIds: [],
     });
     expect(await progress()).toBe(start);
-    writeDraft(state.service, 'world_state', baselineWorld('ws-progress'));
+    await writeDraft(state.service, 'world_state', baselineWorld('ws-progress'));
     const afterRecord = await progress();
     expect(afterRecord).not.toBe(start);
     state.executions[0] = { ...state.executions[0]!, status: 'completed' };
@@ -445,7 +443,7 @@ describe('closing review materials', () => {
   });
 
   it('names what the budget left out and fails rather than pass when the mandatory part cannot fit', async () => {
-    const state = scenario(true);
+    const state = await scenario(true);
     const { agreement, index, materials } = await materialsFor(state);
     const tight = buildClosingReviewMaterials({
       subject: state.subject,
@@ -474,7 +472,7 @@ describe('closing review materials', () => {
   });
 
   it('carries structured programChecklist status and invalidates closingWorkKey when userOverride/waivedChecks change', async () => {
-    const state = scenario(true);
+    const state = await scenario(true);
     const agreement = readClosingAgreement(state.subject, state.sources);
     const index = await readClosingWorkIndex(state.subject, 0, state.sources);
     const baseDecl = partial('User requested early stop');

@@ -36,7 +36,7 @@ export function createPresentUiTool(sessionId?: string | null): AgentTool {
     async execute(_id, args) {
       if (!sessionId) return failure('present_ui needs the conversation’s session');
       try {
-        const { link, echo } = writeChatSurface(sessionId, args.surface);
+        const { link, echo } = await writeChatSurface(sessionId, args.surface);
         const resolved = echo.map((line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`);
         return {
           content: [

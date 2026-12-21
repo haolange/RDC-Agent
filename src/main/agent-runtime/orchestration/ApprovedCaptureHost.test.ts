@@ -67,7 +67,7 @@ vi.mock('../../rdc/RdcLifecycleReceipts', () => ({
   rdcLifecycleReceipts: { prepare: vi.fn(), write: vi.fn(), pending: vi.fn(), recoveryAttempts: mock.attempts },
 }));
 vi.mock('../../investigation/InvestigationArtifactService', () => ({
-  investigationArtifactService: { list: mock.entries, readRecord: mock.readRecord },
+  investigationArtifactService: { snapshot: async () => ({ list: mock.entries, record: mock.readRecord }) },
 }));
 vi.mock('./DirectTaskTurnLifecycle', () => ({ listActiveDelegations: mock.active }));
 

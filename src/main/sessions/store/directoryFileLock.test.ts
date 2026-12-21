@@ -32,6 +32,19 @@ it('does not remove a lock whose owner record names no pid', async () => {
   expect(existsSync(lockPath)).toBe(true);
 });
 
+it('runs the operation once and hands back its own EEXIST instead of taking it for a held lock', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-operation-'));
+  roots.push(root);
+  let runs = 0;
+  const operation = () => {
+    runs += 1;
+    throw Object.assign(new Error('EEXIST: the file is there'), { code: 'EEXIST' });
+  };
+  expect(() => withDirectoryFileLockSync(root, { lockFileName: '.lock', maxAttempts: 3 }, operation)).toThrow('EEXIST');
+  expect(runs).toBe(1);
+  expect(existsSync(path.join(root, '.lock'))).toBe(false);
+});
+
 it('does not remove an initializing lock in the synchronous path', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-initializing-sync-'));
   roots.push(root);

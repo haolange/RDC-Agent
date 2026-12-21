@@ -24,7 +24,9 @@ vi.mock('../agent-runtime/attachments/ConversationAttachmentMaterializer', () =>
 }));
 vi.mock('../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi.fn() } }));
 const investigations = vi.hoisted(() => ({ list: vi.fn((): unknown[] => []) }));
-vi.mock('../investigation/InvestigationArtifactService', () => ({ investigationArtifactService: investigations }));
+vi.mock('../investigation/InvestigationArtifactService', () => ({
+  investigationArtifactService: { snapshot: async () => investigations },
+}));
 const ledger = vi.hoisted(() => ({ record: vi.fn((_event: unknown) => true) }));
 vi.mock('../runtime/LifecycleLedger', () => ({ lifecycleLedger: ledger }));
 vi.mock('./approvedPlanExit', () => ({

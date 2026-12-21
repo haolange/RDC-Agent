@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, openSync, closeSync, writeFileSync, unlinkSync, readFileSync } from 'node:fs';
+import { mkdirSync, openSync, closeSync, writeFileSync, unlinkSync, readFileSync } from 'node:fs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z, type ZodType } from 'zod';
@@ -210,18 +210,11 @@ export function releaseDirectoryFileLockSync(lockPath: string): void {
   }
 }
 
-export function withDirectoryFileLockSync<T>(
-  directory: string,
-  options: DirectoryFileLockOptions,
-  operation: () => T,
-): T {
-  if (!existsSync(directory)) {
-    mkdirSync(directory, { recursive: true });
-  }
+function acquireDirectoryFileLockSync(directory: string, options: DirectoryFileLockOptions): string {
+  mkdirSync(directory, { recursive: true });
   const lockPath = path.join(directory, options.lockFileName);
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_LOCK_ATTEMPTS;
   const ownerRecord = lockOwnerRecord();
-  const timeoutCode = options.timeoutCode ?? 'DIRECTORY_LOCK_TIMEOUT';
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       const fd = openSync(lockPath, 'wx');
@@ -230,29 +223,26 @@ export function withDirectoryFileLockSync<T>(
       } finally {
         closeSync(fd);
       }
-      let result: T | undefined;
-      let operationError: unknown;
-      let releaseError: unknown;
-      try {
-        result = operation();
-      } catch (error) {
-        operationError = error;
-      } finally {
-        try {
-          releaseDirectoryFileLockSync(lockPath);
-        } catch (error) {
-          releaseError = error;
-        }
-      }
-      if (operationError) throw operationError;
-      if (releaseError) throw releaseError;
-      return result as T;
+      return lockPath;
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== 'EEXIST') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       recoverStaleLockSync(lockPath);
       sleepSync(15 * (attempt + 1));
     }
   }
-  throw timeoutError(lockPath, timeoutCode);
+  throw timeoutError(lockPath, options.timeoutCode ?? 'DIRECTORY_LOCK_TIMEOUT');
+}
+
+/** Runs `operation` once under the lock; its own failures, an EEXIST included, are its caller's and never retried. */
+export function withDirectoryFileLockSync<T>(
+  directory: string,
+  options: DirectoryFileLockOptions,
+  operation: () => T,
+): T {
+  const lockPath = acquireDirectoryFileLockSync(directory, options);
+  try {
+    return operation();
+  } finally {
+    releaseDirectoryFileLockSync(lockPath);
+  }
 }

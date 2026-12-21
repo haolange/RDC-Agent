@@ -29,12 +29,12 @@ const execution = {
 it('exports a ready report as a zip whose report.md is composed from the session records', async () => {
   const { resolver, service } = createInvestigationHarness();
   const mission = { mission: 'analyzer' } as const;
-  writeDraft(service, 'world_state', baselineWorld('ws-baseline'), mission);
-  writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), mission);
-  writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), mission);
-  const claim = writeDraft(service, 'claim', observedClaim('ws-baseline'), mission);
-  writeDraft(service, 'challenge', sampleChallenge({ targetId: 'claim-obs' }), mission);
-  const report = writeReadyReport(service, { mission: 'analyzer', source: claim, claimIds: ['claim-obs'] });
+  await writeDraft(service, 'world_state', baselineWorld('ws-baseline'), mission);
+  await writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), mission);
+  await writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), mission);
+  const claim = await writeDraft(service, 'claim', observedClaim('ws-baseline'), mission);
+  await writeDraft(service, 'challenge', sampleChallenge({ targetId: 'claim-obs' }), mission);
+  const report = await writeReadyReport(service, { mission: 'analyzer', source: claim, claimIds: ['claim-obs'] });
 
   const built = await buildDeveloperReport(
     {

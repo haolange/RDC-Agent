@@ -874,15 +874,17 @@ it('accepts a normal final answer when the declaration binds the exact report', 
   const { resolver, service, sessionPath } = createInvestigationHarness('rdc-final-reference-');
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });
   try {
-    writeDraft(service, 'world_state', baselineWorld('ws-baseline'), { mission: 'analyzer' });
-    writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), {
+    await writeDraft(service, 'world_state', baselineWorld('ws-baseline'), { mission: 'analyzer' });
+    await writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), {
       mission: 'analyzer',
     });
-    const evidence = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
+    const evidence = await writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
       mission: 'analyzer',
     });
-    const source = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-retry'), { mission: 'analyzer' });
-    const report = writeReadyReport(service, {
+    const source = await writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-retry'), {
+      mission: 'analyzer',
+    });
+    const report = await writeReadyReport(service, {
       mission: 'analyzer',
       source,
       claimIds: ['claim-retry'],
@@ -922,8 +924,8 @@ it('accepts a normal final answer when the declaration binds the exact report', 
         convertToLlm: (messages) => messages as Message[],
         streamOptions: { requestPlan: TEST_REQUEST_PLAN },
         beforeTerminalResponse: (message) =>
-          closingCheck(() => {
-            assertMissionTurnCompletion({
+          closingCheck(async () => {
+            await assertMissionTurnCompletion({
               profileId: 'general',
               completionContract: 'investigation-report',
               investigationMission: 'analyzer',

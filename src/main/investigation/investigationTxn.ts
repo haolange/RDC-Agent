@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { generateEventId } from '@shared/utils/id';
 import { StorageIo } from '../runtime/StorageIo';
-import { withDirectoryFileLockSync } from '../sessions/store/directoryFileLock';
+import { withDirectoryFileLock } from '../sessions/store/directoryFileLock';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { hashesEqual, sha256Prefixed } from './investigationHash';
 
@@ -97,13 +97,13 @@ export function hasInvestigationTxnResidue(sessionPath: string): boolean {
   }
 }
 
-export function withInvestigationTxnLock<T>(
+export async function withInvestigationTxnLock<T>(
   sessionPath: string,
-  operation: () => T,
+  operation: () => Promise<T>,
   options?: { maxAttempts?: number },
-): T {
+): Promise<T> {
   try {
-    return withDirectoryFileLockSync(
+    return await withDirectoryFileLock(
       investigationTxnRoot(sessionPath),
       {
         lockFileName: INVESTIGATION_TXN_LOCK,

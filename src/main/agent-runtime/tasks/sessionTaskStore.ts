@@ -89,12 +89,12 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
       if (!uris.length) return [];
       const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');
       const { openChallengesForCitedRecords } = await import('../../investigation/challengeEligibility');
-      return openChallengesForCitedRecords(investigationArtifactService, sessionId, uris);
+      return openChallengesForCitedRecords(await investigationArtifactService.snapshot(sessionId), uris);
     },
     unresolvedEvidenceRecords: async (recordIds) => {
       const { investigationArtifactService } = await import('../../investigation/InvestigationArtifactService');
       const { unresolvedSubjects } = await import('../../investigation/investigationSubjects');
-      return unresolvedSubjects(investigationArtifactService, sessionId, recordIds);
+      return unresolvedSubjects(await investigationArtifactService.snapshot(sessionId), recordIds);
     },
   });
 }
