@@ -28,8 +28,9 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 
 形状：一条合格的 Experiment，加一条 `causal_conclusion`（或 `declaresCounterfactual: true`）的 Claim。
 
-1. 围绕 `hypothesisClaimId` 在 `changedVariables` 记录实际改变的变量、目标与对照。同时改变多个变量是分组定位：结果记为观察，不写因果 Claim、不委派 Verifier，继续缩到单个变量。正常输出也受影响时，交代副作用。
-2. 在同一回放对齐基线、干预、变体、撤销和恢复五份签名回执。按所问结果比较原始图像或读数。已有证据指向并行改动、重装配或采样差异时，选能分辨它的现场记录或对照。
-3. 撤销并按原条件复测后，执行者按 $artifact-provenance 把实验写成 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
-4. 比较预测与结果。只改变这一个变量时症状随之改变、撤销后复原，且对照支持这一解释，才由 General 写因果 Claim 并送独立核验，写法是“这项干预使本回放的目标发生了什么变化”。`rootCause` 写到已验证的触发、位置、机制和范围，未知项标明。
-5. 单变量实验成立后，同一轮请 Verifier 独立核验因果主张，并请预载对应方法的 analyst 解释机制（编排见 $renderdoc-execution）。机制检查能否定或改写因果结论时列成 Task；不能的写进下一步，取舍见 $renderdoc-execution「交付标准」。项目源码、设备内部行为等更深层判断各用自身的证据。
+1. 先取参照，再改值：为怀疑出错的值或运算取一个独立参照（来源见 $renderdoc-execution「交付标准」），比较后把不符写成 Evidence，变体取参照的值。取不到参照时结论写成定位，下一步写明取哪种参照。
+2. 围绕 `hypothesisClaimId` 在 `changedVariables` 记录实际改变的变量、目标与对照。同时改变多个变量是分组定位：结果记为观察，不写因果 Claim、不委派 Verifier，继续缩到单个变量。正常输出也受影响时，交代副作用。
+3. 在同一回放对齐基线、干预、变体、撤销和恢复五份签名回执。按所问结果比较原始图像或读数。已有证据指向并行改动、重装配或采样差异时，选能分辨它的现场记录或对照。
+4. 撤销并按原条件复测后，执行者按 $artifact-provenance 把实验写成 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
+5. 比较预测与结果。只把这一个变量换成参照时症状随之改变、撤销后复原，且对照支持这一解释，才由 General 写因果 Claim 并送独立核验，写法是“这项干预使本回放的目标发生了什么变化”。`rootCause` 写到已验证的触发、位置、机制和范围，未知项标明。
+6. 单变量实验成立后，同一轮请 Verifier 独立核验因果主张，并请预载对应方法的 analyst 解释机制（编排见 $renderdoc-execution）。机制检查能否定或改写因果结论时列成 Task；不能的写进下一步，取舍见 $renderdoc-execution「交付标准」。项目源码、设备内部行为等更深层判断各用自身的证据。

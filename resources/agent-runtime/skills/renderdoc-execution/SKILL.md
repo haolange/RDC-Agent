@@ -25,7 +25,7 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 结论达到下列状态之一，这条结论就不再追加检查：
 
 - **观察事实**：Evidence 已写入，挂有原始调用回执。
-- **因果结论**（Debugger）：单变量干预的 A-B-A 成立且五份签名回执齐全，被改变的变量就是出错的值、状态或运算；独立核验已通过；结论上没有 open Challenge。拿掉一整项贡献使症状消失，只说明错误在这一项里，还不是原因：读出这一项用到的常量、缓冲、纹理和中间值，找出与来源数据或合理范围不符的那个，再对它做 A-B-A。
+- **因果结论**（Debugger）：出错的值、状态或运算已找到，它与一个独立得到的参照不符；单变量干预把它换成参照，A-B-A 成立且五份签名回执齐全；独立核验已通过；结论上没有 open Challenge。参照取自其中一种：同一算式提高精度或换一种实现重算；从原始字节重新解出；参照设备、参照帧或同类正常对象上的同一个量；格式与接口约定、资产里的设定值、物理上的合理范围。数值离群，或拿掉、缩小一项贡献、换成诊断值后症状改变，只说明错误在这一项里，属于定位：读出这一项用到的常量、缓冲、纹理和中间值，逐个与参照比较，找出不符的那个，再对它做 A-B-A。
 - **结构结论**（Analyzer）：用户所问的每条主要关系都有 Observed 或 Reconstructed 的 Claim；独立核验已通过；Unknown Frontier 已列出。
 - **优化结论**（Optimizer）：A-B-A 成立且五份签名回执齐全；收益高于基线噪声，画质代价已对照；独立核验已通过。
 - **整个调查**：用户问题的每一部分都有结论或写明的未知项；计划合同的每项交付都已填写；没有 open Challenge；现场已恢复。
@@ -35,7 +35,7 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 - 能的，交付前做完：同途径空对照、撤销后复测、对照区读数、与结论冲突的已有观察。
 - 不能的，写进下一步并标 `not_required`：尚未检验的其他解释；出错的值或运算确立之后，驱动、引擎或资产为什么产生它；换设备或在用户工程里的验证。
 - 用户对原因的说法同样按这个问题取舍，终答按 $report-composition 交代它的结果。
-- 还没有结论达到上述状态时继续区分或拆解；需要的检查现在做不了，就交付已核验的定位和读数，声明 partial。
+- 还没有结论达到上述状态时继续区分或拆解；需要的检查现在做不了，就交付已核验的定位和读数，声明 partial；缺的是参照时，下一步写明取哪种参照、怎样取。
 
 ## 续跑与循环
 
@@ -55,7 +55,7 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 
 ## 委派与独立审查
 
-现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。还没有解释被支持、现有证据又区分不开时交给 Investigator 设计下一项检查；结论由 General 写，不交给它代写或改写。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
+现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。交 A-B-A 之前，General 先写好假设 Claim 和 `designed` 的 Experiment：唯一改变的变量、变体取的值及其来源（写进 `intervention.payload`）、预测；把 Experiment 的 ID 放进 `subjectIds`，Investigator 写的设计同样点名交付。还没有基线 WorldState 时，把假设 Claim 的 ID 放进 `subjectIds`，在委派里写明变量、变体的值和预测，由 executor 取基线后写下设计。还没有解释被支持、现有证据又区分不开时交给 Investigator 设计下一项检查；结论由 General 写，不交给它代写或改写。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
 
 派内部 Agent 时把对应 Task 的 `taskId` 传入 `subagent`。独立审查只针对已结算的来源；大 Task 还在调查时，先结算已得定位材料再续办。
 
