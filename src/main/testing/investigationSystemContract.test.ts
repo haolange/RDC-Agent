@@ -251,7 +251,9 @@ describe('investigation system contract', () => {
   it('keeps execution quotas with the Harness and plan phase figures as adjustable estimates', () => {
     const method = readRepo('resources/agent-runtime/skills/investigation-planning/SKILL.md');
     expect(method).toContain('已打开 capture 时，提交计划前合并委派 executor 做首批只读观察');
-    expect(method).toContain('知识和网页检索委派 researcher，与首批 executor 只读观察同一条消息并行发出');
+    expect(method).toContain('委派 researcher 按对象和症状查知识库，与首批 executor 只读观察同一条消息并行发出');
+    expect(method).toContain('researcher 结束后再提交计划');
+    expect(method).toContain('knowledgeRetrieval');
     expect(method).toContain('额度权威在 Harness');
     expect(method).toContain('用户明确规定的限制');
     expect(method).toContain('不自编阶段配额');

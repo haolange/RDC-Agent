@@ -9,6 +9,7 @@ import * as investigationPlanning from '../../rdc/prepareInvestigationPlan';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { agentPlanReviewRequestService } from '../interactions/AgentPlanReviewRequestService';
 import { planReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
+import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { TaskRegistry } from '../tasks';
 import {
@@ -69,7 +70,10 @@ vi.mock('electron', () => ({
 vi.mock('../../settings/settings-core/SettingsService', () => ({
   settingsService: {
     agentDefinitions: () => [{ id: 'ask', enabled: true, skills: [] }],
-    snapshot: () => ({ revision: 1, user: { agentRuntime: { permissions: { mode: 'default' } } } }),
+    snapshot: () => ({
+      revision: 1,
+      user: { agentRuntime: { permissions: { mode: 'default' } }, appearance: { language: 'zh-CN' } },
+    }),
   },
 }));
 vi.mock('../../settings/agent-manifests/AgentRuntimeConfigService', () => ({
@@ -2466,6 +2470,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           completionContract: 'investigation-report',
           investigationMission: 'debugger',
           projectId: 'project',
+          profileDelegates: [],
           profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
         },
       } as never;
@@ -2481,6 +2486,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             captureScope,
             verificationTarget: 'observed_evidence',
             requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            knowledgeRetrieval: 'No case in the knowledge base matches this symptom on this device.',
           },
         },
         agentId: 'debugger',
@@ -2511,6 +2517,68 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
     }
   });
 
+  it('requires an investigation plan to record its knowledge retrieval after a researcher run has ended', async () => {
+    const write = vi
+      .spyOn(planArtifactWriter, 'writeLivePlan')
+      .mockReturnValue({ uri: 'session://plans/plan.md', hash: 'a'.repeat(64) } as never);
+    const begin = vi
+      .spyOn(planReviewStateStore, 'beginRevision')
+      .mockReturnValue({ planId: 'plan', revision: 1 } as never);
+    const ended = vi.spyOn(delegationTraceStore, 'endedDelegationProfiles').mockReturnValue(new Set());
+    const submit = (extra: Record<string, unknown>) =>
+      createFactory().executePlanArtifactTool({
+        toolCall: {
+          id: 'plan-call',
+          type: 'toolCall',
+          name: 'plan_artifact',
+          arguments: {
+            title: 'Plan',
+            summary: ['Investigate'],
+            content: 'Explain the frame.\n\n## Execution references\n\n- anchor event 3029',
+            requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            ...extra,
+          },
+        },
+        agentId: 'debugger',
+        runtimeContext: {
+          sessionId: 'sess',
+          turnId: 'turn',
+          eventContext: { sessionId: 'sess', turnId: 'turn' },
+          effectivePlan: {
+            routeCapability: TEST_ROUTE_CAPABILITY,
+            completionContract: 'investigation-report',
+            investigationMission: 'debugger',
+            investigationDeliverables: [],
+            profileDelegates: ['general', 'researcher', 'executor'],
+            profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
+          },
+        } as never,
+      });
+    try {
+      const missing = await submit({});
+      expect(missing.isError).toBe(true);
+      expect(missing.details).toEqual({ code: 'PLAN_KNOWLEDGE_RETRIEVAL_MISSING' });
+
+      const notSearched = await submit({ knowledgeRetrieval: 'Two matching cases.' });
+      expect(notSearched.details).toEqual({ code: 'PLAN_KNOWLEDGE_RETRIEVAL_MISSING' });
+      expect(JSON.stringify(notSearched.content)).toContain('researcher');
+      expect(write).not.toHaveBeenCalled();
+
+      ended.mockReturnValue(new Set(['researcher']));
+      const accepted = await submit({ knowledgeRetrieval: 'The search failed; no case could be read.' });
+      expect(accepted.isError, JSON.stringify(accepted.content)).toBe(false);
+      const markdown = write.mock.calls.at(-1)![1];
+      expect(markdown).toMatch(
+        /## (历史知识|Knowledge)\n\nThe search failed; no case could be read\.\n\n## Execution references/u,
+      );
+    } finally {
+      write.mockRestore();
+      begin.mockRestore();
+      ended.mockRestore();
+      vi.mocked(agentPlanReviewRequestService.request).mockClear();
+    }
+  });
+
   it('freezes the deliverables a Mission declares or the settings require into the reviewed plan', async () => {
     const write = vi
       .spyOn(planArtifactWriter, 'writeLivePlan')
@@ -2529,6 +2597,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             summary: ['Investigate'],
             content: 'Explain the frame.',
             requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            knowledgeRetrieval: 'No case in the knowledge base matches this frame.',
             ...extra,
           },
         },
@@ -2542,6 +2611,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             completionContract: 'investigation-report',
             investigationMission: 'analyzer',
             investigationDeliverables,
+            profileDelegates: [],
             profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
           },
         } as never,

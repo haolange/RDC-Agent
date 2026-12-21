@@ -20,7 +20,7 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 
 形状：一个 ClaimSet（`kind: claim_set`），成员是相互竞争的 `hypothesis` Claim。ClaimSet 由 General 汇总写出；被委派的 analyst 写成员 Claim。
 
-1. 读计划的 Knowledge 检索；未做或条件过窄就拆成对象、症状和机制来查。把线索转成可检验的特征，列出已匹配、不符及未知的适用条件。
+1. 读计划里的知识检索一节；检索条件过窄就拆成对象、症状和机制再查。把线索转成可检验的特征，列出已匹配、不符及未知的适用条件。
 2. 解释用 `claimKind: hypothesis`、`epistemic: inferred`、`experimentId: null`、非空 `scope`，连接 `supports`／`contradicts`。保留有依据且可区分的解释，其他已排除时一个就够。
 3. 把区分检查列为 Task，写出支持与削弱各预测的读数。干预或追踪不可用时，查各路径的必要绑定和参数；前提关闭可排除该路径，开启只能保留。读数相同就保留不确定。
 

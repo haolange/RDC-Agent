@@ -103,6 +103,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       verificationTarget?: unknown;
       deliverables?: unknown;
       requiredOutputs?: unknown;
+      knowledgeRetrieval?: string;
     },
     { sessionId: string | null }
   > {
@@ -123,7 +124,11 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             maxItems: 4,
             description: 'One to four concise summary lines. Do not put the full plan here.',
           },
-          content: { type: 'string', description: 'Markdown plan body. Use ## headings for sections.' },
+          content: {
+            type: 'string',
+            description:
+              'Markdown plan body for the person reviewing it. Use ## headings for sections. The title, summary and body name passes, textures, draws and event numbers; session:// URIs, record, Task and call IDs, UUIDs and long hex hashes are refused there and go in requiredOutputs, captureScope or a final "## Execution references" section. The host appends the investigation execution contract; do not write it.',
+          },
           captureScope: {
             type: 'object',
             additionalProperties: false,
@@ -149,12 +154,19 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             description:
               'What an investigation plan hands over beside its report. List visual_report when the user asks for a visual report; the user settings may add it. The investigation cannot complete without each approved deliverable.',
           },
+          knowledgeRetrieval: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 4000,
+            description:
+              'Required for an investigation plan, after a researcher run has ended: what was searched (the knowledge base, and the web if researcher went there), which cases matched and how far each applies to this capture, and how that sets the first check. Say so when nothing matched or the search failed. Written for the person reviewing the plan; the host shows it as its own section.',
+          },
           requiredOutputs: {
             type: 'array',
             minItems: 1,
             maxItems: 32,
             description:
-              'Required for an investigation plan: what the investigation owes, frozen with the approval. One entry per verifiable answer to the user. Whichever Tasks General creates during execution fill these keys in a completed result; completed requires every key. kind text: the value is the answer itself. kind evidence: the value lists the IDs of the current Claim, Evidence or Experiment records that support it.',
+              'Required for an investigation plan: what the investigation owes, frozen with the approval. One entry per verifiable answer to the user. Whichever Tasks General creates during execution fill these keys in a completed result; completed requires every key. kind text: the value is the answer itself. kind evidence: the value lists the IDs of the current Claim, Evidence or Experiment records that support it. Keys are distinct.',
             items: {
               type: 'object',
               additionalProperties: false,
