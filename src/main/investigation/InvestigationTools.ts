@@ -16,6 +16,7 @@ import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
 import { RECORD_ID_POLICIES, VISUAL_REPORT_EXAMPLE } from './investigationWriteGuides';
+import { replayHostFacts, withHostWorldStateFacts, type ReplayHostFacts } from './worldStateHostFacts';
 import { recordKeyOf } from './investigationRecordKeys';
 import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
 import {
@@ -255,14 +256,20 @@ function writeInvestigationRecord(
   sessionId: string | null | undefined,
   args: Record<string, unknown>,
   turnMission: InvestigationMission | null,
+  replay: ReplayHostFacts | null,
 ): { result: ReturnType<InvestigationArtifactService['writeRecord']>; notes: string[] } {
   let requested = requestedWrite(args);
+  const host = requested.kind === 'world_state' && replay ? withHostWorldStateFacts(requested.record, replay) : null;
+  if (host) requested = { ...requested, record: host.record };
   const owner = delegatedArtifactOwner(sessionId);
   if (!sessionId?.trim())
     throw new InvestigationError('INVESTIGATION_SESSION_DENIED', 'an owning session is required.');
   if (!owner) {
     const prepared = prepareWrite(service, sessionId, requested, null, turnMission);
-    return { result: service.writeRecord(sessionId, prepared.input), notes: prepared.notes };
+    return {
+      result: service.writeRecord(sessionId, prepared.input),
+      notes: [...(host?.notes ?? []), ...prepared.notes],
+    };
   }
   assertDelegatedRecordKind(sessionId, requested.kind);
   const settled = settleDelegatedChallenge(service, owner, sessionId, requested);
@@ -277,7 +284,8 @@ function writeInvestigationRecord(
   admitDelegatedSources(service, owner, sessionId, prepared.input);
   const result = writeAsDelegate(service, owner, sessionId, prepared.input);
   grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
-  return { result, notes: settled ? [...prepared.notes, SETTLED_CHALLENGE_NOTE.trim()] : prepared.notes };
+  const notes = [...(host?.notes ?? []), ...prepared.notes];
+  return { result, notes: settled ? [...notes, SETTLED_CHALLENGE_NOTE.trim()] : notes };
 }
 
 function createInvestigationWriteTool(
@@ -345,9 +353,16 @@ function createInvestigationWriteTool(
       category: 'system',
       requiresApproval: false,
     },
-    async execute(_id, args) {
+    async execute(_id, args, _signal, _onUpdate, context) {
       try {
-        const { result, notes } = writeInvestigationRecord(deps.service, sessionId, args, deps.turnMission?.() ?? null);
+        const identity = context?.rdcBinding?.identity;
+        const { result, notes } = writeInvestigationRecord(
+          deps.service,
+          sessionId,
+          args,
+          deps.turnMission?.() ?? null,
+          identity ? replayHostFacts(identity) : null,
+        );
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         const resolved = (result.echo ?? []).map(
           (line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`,
