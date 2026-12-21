@@ -1,11 +1,14 @@
+import { citationLabel, claimsOf } from './claimCitations';
 import { experimentWorldStateIds } from './investigationInvariants';
 import type {
   ChallengeRecord,
+  ClaimCitation,
   ClaimRecord,
   ClaimSet,
   EvidencePack,
   EvidenceRecord,
   ExperimentRecord,
+  InvestigationRecord,
   InvestigationReport,
 } from '@shared/types/renderdocInvestigation';
 import type { InvestigationArtifactService } from './InvestigationArtifactService';
@@ -223,16 +226,23 @@ export function reviewEvidenceClosure(
 /** The record kinds a closing check requires a reviewer to have read, plus the Challenges it may settle. */
 const REVIEW_RECORD_KINDS = new Set(['experiment', 'claim', 'claim_set', 'evidence', 'evidence_pack', 'challenge']);
 
+/** What a review reads first: the records it must read, and the raw lines the Claims among them cite. */
+export interface ReviewMaterial {
+  uris: string[];
+  citations: ClaimCitation[];
+}
+
 /**
  * Of the granted refs, what an independent review must read for the closing check: the Experiments with their signed
  * execution receipts, the Claims and Evidence, and the open Challenges, in that order. Tool outputs and images the
- * records cite are left for the reviewer to read as needed; the closing check does not require them.
+ * records cite are left for the reviewer to read as needed; the closing check does not require them. The lines a Claim
+ * cites come with it, each once.
  */
 export function reviewRequiredMaterial(
   service: InvestigationArtifactService,
   ownerSessionId: string,
   granted: readonly string[],
-): string[] {
+): ReviewMaterial {
   const nodes = indexGraph(service, ownerSessionId).nodes;
   const grantedSet = new Set(granted);
   const records = granted.filter((uri) => REVIEW_RECORD_KINDS.has(nodes.get(uri)?.kind ?? ''));
@@ -246,5 +256,12 @@ export function reviewRequiredMaterial(
     for (const ref of Object.values((node.record as ExperimentRecord).executionEvidence ?? {}))
       if (grantedSet.has(ref.uri) && !ordered.includes(ref.uri)) ordered.push(ref.uri);
   }
-  return ordered;
+  const citations = new Map<string, ClaimCitation>();
+  for (const uri of ordered) {
+    const node = nodes.get(uri);
+    if (node?.kind !== 'claim' && node?.kind !== 'claim_set') continue;
+    for (const claim of claimsOf(node.kind, node.record as InvestigationRecord))
+      for (const citation of claim.citations ?? []) citations.set(citationLabel(citation), citation);
+  }
+  return { uris: ordered, citations: [...citations.values()] };
 }

@@ -10,7 +10,7 @@ description: Enforce ready provenance and cite investigation artifacts only by i
 ## 按依赖顺序写
 
 1. 原始工具输出可以先采集。写 Evidence 前要有与实际观察状态相符的 WorldState，Evidence 绑定它；draft 也一样要能解析。WorldState 可以如实留下未知或未测量的字段，不为凑必填项编造安全性、排他性、读数或零值，也不把新观察挂到无关的旧 WorldState 上。`kind` 与 `validity` 写 `unknown` 即可：宿主按本回放的签名回执填成 baseline、restored_baseline 或 experiment 与 valid，与回执矛盾的写法会被拒绝。
-2. Evidence 先于派生的 Claim。
+2. Evidence 先于派生的 Claim。Claim 依据的是长文本里的某几行（反汇编、IR、补丁、长 JSON）时，把这几行写进 `citations`：复核会随 Claim 收到它们；写入结果回显首尾两行，对不上就改正行号。
 3. Experiment 引用的 hypothesis Claim 和基线 WorldState 要先持久化。签回执的一方复测后写 variant／restored 的实测 WorldState，再把 Experiment 连同五份回执写成 `recorded` 或 `rolled_back`；不写占位状态或前向引用。
 4. 能解析的引用不等于状态等价，也不足以让记录 ready。
 5. Claim 的陈述只写关于 capture 的事实、范围和验证等级。谁读过哪些材料、授权到哪里由运行时记录，不写进陈述。

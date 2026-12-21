@@ -68,6 +68,7 @@ import { deriveChildPolicyBudget, flushPolicyBudgetObservers } from './Delegatio
 import { DelegationConfigurationError } from './DelegationConfigurationError';
 import { createSubagentTools, type SubagentToolHost } from './SubagentTool';
 import { preloadReviewMaterial } from './ReviewMaterialPreload';
+import { isReviewDelegation } from './DelegationMaterials';
 import { observedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
@@ -97,7 +98,7 @@ export interface SystemPromptSource {
 function grantedRefsWithClosure(
   parentSessionId: string,
   requestedRefs: string[],
-): { refs: string[]; note: string; notGranted: string[] } {
+): { refs: string[]; note: string; notGranted: string[]; closed: boolean } {
   const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
   const parentGrant = delegatedArtifactReferences(parentSessionId);
   const parentRefs = parentGrant ? new Set(parentGrant.map((ref) => ref.uri)) : null;
@@ -120,7 +121,7 @@ function grantedRefsWithClosure(
     );
   } catch (error) {
     const reason = `Runtime evidence closure unavailable: ${error instanceof Error ? error.message : String(error)}. Only the explicitly granted references are readable.`;
-    return { refs: explicitRefs, note: `${receiptNote}${reason}\n`, notGranted: [reason] };
+    return { refs: explicitRefs, note: `${receiptNote}${reason}\n`, notGranted: [reason], closed: false };
   }
   if (closure.missing.length)
     throw new AppError(
@@ -135,7 +136,7 @@ function grantedRefsWithClosure(
         (notGranted.length ? ` Not granted: ${notGranted.join(', ')}.` : '') +
         '\n'
       : '';
-  return { refs: closure.refs, note: receiptNote + closureNote, notGranted };
+  return { refs: closure.refs, note: receiptNote + closureNote, notGranted, closed: true };
 }
 
 /**
@@ -170,14 +171,14 @@ function emptyChildGrant(): ChildGrant {
 }
 
 /**
- * Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. An
- * independent review also gets the records its closing check requires, already read.
+ * Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. A
+ * review also gets the records it judges, already read, and the lines their Claims cite.
  */
 async function grantChild(
   childSessionId: string,
   parentSessionId: string,
   capsule: DelegationCapsule,
-  writeKinds: readonly string[] | undefined,
+  target: { investigationWrites?: readonly string[]; skills: readonly string[] },
   ownedTask: TaskRecord | null,
 ): Promise<ChildGrant> {
   const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
@@ -187,10 +188,12 @@ async function grantChild(
     childSessionId,
     parentSessionId,
     granted.refs,
-    writeKinds ?? [],
+    target.investigationWrites ?? [],
     undefined,
     writtenBefore.filter((uri) => granted.refs.includes(uri) || isCurrentRecord(owner, uri)),
   );
+  const review =
+    !!ownedTask?.executionRequirements?.independentOfTaskIds.length || isReviewDelegation(capsule, target.skills);
   const outputs: string[] = [];
   return {
     release: () => {
@@ -199,9 +202,8 @@ async function grantChild(
     },
     note:
       granted.note +
-      (ownedTask?.executionRequirements?.independentOfTaskIds.length
-        ? preloadReviewMaterial(childSessionId, delegatedArtifactOwner(parentSessionId) ?? parentSessionId)
-        : ''),
+      // Without the closure the records themselves were unreadable, and the note says so.
+      (review && granted.closed ? preloadReviewMaterial(childSessionId, owner) : ''),
     notGranted: granted.notGranted,
     outputs,
   };
@@ -481,8 +483,7 @@ export class SubagentRunner implements SubagentToolHost {
           : null;
       if (input.parentSessionId) {
         try {
-          const writes = definition.investigationWrites;
-          childGrant = await grantChild(subagentSessionId, input.parentSessionId, frozenCapsule, writes, ownedTask);
+          childGrant = await grantChild(subagentSessionId, input.parentSessionId, frozenCapsule, definition, ownedTask);
         } catch (error) {
           if (error instanceof SessionArtifactError) {
             sourceFailure = { code: error.code, message: error.message };

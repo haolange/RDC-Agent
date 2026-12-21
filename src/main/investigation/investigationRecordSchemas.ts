@@ -185,6 +185,19 @@ const projectionKindHelp =
 const compactProvenanceHelp =
   'Optional for an original Claim (omit or null); a projection requires a non-empty array of entries naming a source Claim by sourceClaimId. sourceEpistemicStatus and sourceVerificationLevel may be omitted: the program fills them from the source Claim, and a value you give must match it.';
 
+const CITATION_MAX_LINES = 200;
+const ClaimCitationSchema = z
+  .object({
+    uri: nonEmpty,
+    textPointer: z.string().max(256).optional(),
+    lineStart: z.number().int().min(1),
+    lineEnd: z.number().int().min(1),
+  })
+  .strict()
+  .refine(({ lineStart, lineEnd }) => lineEnd >= lineStart && lineEnd - lineStart < CITATION_MAX_LINES, {
+    message: `lineEnd is lineStart or later, at most ${CITATION_MAX_LINES} lines in all`,
+  });
+
 const ClaimRecordShape = z
   .object({
     claimId: nonEmpty,
@@ -201,6 +214,13 @@ const ClaimRecordShape = z
       .optional()
       .describe(
         'EvidenceRecord.evidenceId values (or EvidencePack item IDs) this claim rests on. An observed claim that is not a projection must cite at least one.',
+      ),
+    citations: z
+      .array(ClaimCitationSchema)
+      .max(8)
+      .optional()
+      .describe(
+        `Optional. The lines of long raw text (disassembly, IR, a patch, a large JSON result) this claim rests on; a reviewer receives them with the claim. uri is an artifactRefs URI of an Evidence in evidenceIds; textPointer and the inclusive lineStart and lineEnd are the ones artifact_read showed (a search match names its line), at most ${CITATION_MAX_LINES} lines each. The write result returns the first and last cited line to check.`,
       ),
     supports: z.array(nonEmpty).optional(),
     contradicts: z.array(nonEmpty).optional(),

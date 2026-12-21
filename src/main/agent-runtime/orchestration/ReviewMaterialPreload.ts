@@ -3,6 +3,7 @@ import {
   type InvestigationArtifactService,
 } from '../../investigation/InvestigationArtifactService';
 import { reviewRequiredMaterial } from '../../investigation/reviewEvidenceClosure';
+import { CITED_EXCERPT_BYTES, citationLabel, readCitedLines } from '../../investigation/claimCitations';
 import {
   sessionArtifactResolver,
   type SessionArtifactResolver,
@@ -21,7 +22,8 @@ export const REVIEW_PRELOAD_TOTAL_BYTES = 128_000;
  * An independent review needs the current text of what the closing check requires it to have read: the cited Claims,
  * Evidence, Experiments with their signed receipts, and the open Challenges. The runtime puts that text into the
  * reviewer's first message and records each item as read, as a read through investigation_read or artifact_read would
- * be. Items past the size limits are listed by URI and count only once the reviewer reads them.
+ * be. Items past the size limits are listed by URI and count only once the reviewer reads them. The raw lines those
+ * Claims cite follow as excerpts; an excerpt is not a read of its whole artifact, so none is recorded.
  */
 export function preloadReviewMaterial(
   childSessionId: string,
@@ -33,11 +35,11 @@ export function preloadReviewMaterial(
 ): string {
   const granted = new Map((delegatedArtifactReferences(childSessionId) ?? []).map((ref) => [ref.uri, ref.hash]));
   const material = reviewRequiredMaterial(deps.service, ownerSessionId, [...granted.keys()]);
-  if (!material.length) return '';
+  if (!material.uris.length) return '';
   const blocks: string[] = [];
   const listed: string[] = [];
   let total = 0;
-  for (const uri of material) {
+  for (const uri of material.uris) {
     const result = deps.resolver.read(ownerSessionId, uri, {
       maxBytes: REVIEW_PRELOAD_ITEM_BYTES,
       expectedHash: granted.get(uri),
@@ -52,11 +54,24 @@ export function preloadReviewMaterial(
     blocks.push(`--- ${uri} sha256=${result.hash}\n${text}`);
     recordDelegatedContentRead(childSessionId, uri, result.hash);
   }
+  const excerpts: string[] = [];
+  for (const citation of material.citations) {
+    const hash = granted.get(citation.uri);
+    if (!hash || total >= REVIEW_PRELOAD_TOTAL_BYTES) continue;
+    const read = readCitedLines(deps.resolver, ownerSessionId, citation, hash, CITED_EXCERPT_BYTES);
+    const text = read.text ?? '';
+    total += Buffer.byteLength(text, 'utf8');
+    const cut = read.next && read.next.offset <= citation.lineEnd ? `; cut at line ${read.next.offset}` : '';
+    excerpts.push(`--- ${citationLabel(citation)} sha256=${read.hash}${cut}\n${text}`);
+  }
   const included = blocks.length
     ? `Review material, current versions, already counted as read (${blocks.length}):\n${blocks.join('\n')}\n--- end of review material\n`
     : '';
   const rest = listed.length
     ? `Review material not included for size; read each before judging it:\n${listed.join('\n')}\n`
     : '';
-  return included + rest;
+  const cited = excerpts.length
+    ? `Raw lines the claims cite, excerpts of larger artifacts (${excerpts.length}):\n${excerpts.join('\n')}\n--- end of cited lines\n`
+    : '';
+  return included + cited + rest;
 }

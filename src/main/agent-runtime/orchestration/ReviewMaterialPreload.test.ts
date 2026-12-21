@@ -4,6 +4,7 @@ import { hashesEqual } from '../../investigation/investigationHash';
 import {
   baselineWorld,
   createInvestigationHarness,
+  evidenceOf,
   hypothesisClaim,
   recordedExperiment,
   writeDraft,
@@ -68,6 +69,37 @@ describe('review material preload', () => {
       const text = preloadReviewMaterial('review-large', sessionId, { service, resolver });
       expect(text).toContain(`read each before judging it:\n${claim.contentUri}`);
       expect(delegatedContentReads('review-large')).toEqual([]);
+    } finally {
+      release();
+    }
+  });
+
+  it('gives the reviewer the raw lines a claim cites without counting their artifact as read', () => {
+    const { resolver, service, sessionId } = createInvestigationHarness();
+    const listing = resolver.write(
+      sessionId,
+      'session://tool-outputs/ir.txt',
+      Array.from({ length: 300 }, (_, index) => `%${index + 1} = OpFMul`).join('\n'),
+    );
+    writeDraft(service, 'world_state', baselineWorld('base'));
+    writeDraft(service, 'evidence', evidenceOf('base', listing, 'ev-ir'));
+    const claim = writeDraft(service, 'claim', {
+      ...hypothesisClaim('base'),
+      evidenceIds: ['ev-ir'],
+      citations: [{ uri: listing.uri, lineStart: 120, lineEnd: 122 }],
+    });
+    const release = grantDelegatedArtifactAccess(
+      'review-cited',
+      sessionId,
+      [claim.contentUri, listing.uri],
+      [],
+      resolver,
+    );
+    try {
+      const text = preloadReviewMaterial('review-cited', sessionId, { service, resolver });
+      expect(text).toContain(`${listing.uri} lines 120-122 sha256=${listing.hash}\n%120 = OpFMul\n%121 = OpFMul\n%122`);
+      expect(text).not.toContain('%123 =');
+      expect(delegatedContentReads('review-cited').map((read) => read.uri)).toEqual([claim.contentUri]);
     } finally {
       release();
     }

@@ -505,26 +505,31 @@ it('grants every delegation the evidence its granted records depend on', async (
       systemPromptForAgent: () => 'Review',
       getActiveTurn: () => delegatingTurn(),
     });
-    await runner.createSubagentTools('general', sessionId)[0]!.execute('review-closure', {
-      goal: 'Review findings',
-      task: 'Review',
-      scope: 'fixture',
-      acceptedFacts: [],
-      hypotheses: [],
-      challengeRefs: [],
-      negativePaths: [],
-      inputArtifactRefs: [source.uri, claim.uri],
-      requiredSkillIds: [],
-      stopConditions: [],
-      outputRequirements: 'Review',
-      budget: {},
-      profile: 'general',
-      mode: 'wait',
-    } as never);
+    const delegate = (callId: string, requiredSkillIds: string[]) =>
+      runner.createSubagentTools('general', sessionId)[0]!.execute(callId, {
+        goal: 'Review findings',
+        task: 'Review',
+        scope: 'fixture',
+        acceptedFacts: [],
+        hypotheses: [],
+        challengeRefs: [],
+        negativePaths: [],
+        inputArtifactRefs: [source.uri, claim.uri],
+        requiredSkillIds,
+        stopConditions: [],
+        outputRequirements: 'Review',
+        budget: {},
+        profile: 'general',
+        mode: 'wait',
+      } as never);
+    await delegate('closure', []);
     expect(granted.map((ref) => ref.uri)).toEqual([source.uri, claim.uri, evidence.uri, raw.uri]);
-    expect(sendProfileMessage.mock.calls[0]![1]).toContain(
-      'Runtime evidence closure: 2 dependent record or raw artifact reference(s) were added',
-    );
+    // A review, by its method alone, also starts with the records it judges.
+    await delegate('review', ['skeptic-review']);
+    const [plain, review] = sendProfileMessage.mock.calls.map((sent) => sent[1]);
+    expect(plain).toContain('Runtime evidence closure: 2 dependent record or raw artifact reference(s) were added');
+    expect(plain).not.toContain('Review material');
+    expect(review).toContain('Review material, current versions, already counted as read (2)');
   } finally {
     readAll.mockRestore();
     if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;

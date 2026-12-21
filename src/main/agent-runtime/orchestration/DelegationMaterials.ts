@@ -70,12 +70,14 @@ function materialReader(ownerSessionId: string): ReviewMaterialReader {
 }
 
 /** A review: the capsule requires skeptic-review, or the target Agent preloads it. */
+export const isReviewDelegation = (capsule: DelegationCapsule, targetSkills: readonly string[]): boolean =>
+  capsule.requiredSkillIds.includes(REVIEW_SKILL_ID) || targetSkills.includes(REVIEW_SKILL_ID);
+
 function isReview(capsule: DelegationCapsule, targetProfile: string, projectRootPath: string | null): boolean {
-  if (capsule.requiredSkillIds.includes(REVIEW_SKILL_ID)) return true;
   const profile = agentManifestService
     .getEffectiveProfiles(appPathService.getRuntimePaths(), projectRootPath ?? undefined)
     .find((entry) => entry.id === targetProfile && entry.enabled);
-  return profile?.skills.includes(REVIEW_SKILL_ID) === true;
+  return isReviewDelegation(capsule, profile?.skills ?? []);
 }
 
 /**

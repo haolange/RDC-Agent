@@ -47,6 +47,7 @@ import {
   type InvestigationLookup,
 } from './investigationInvariants';
 import { requireInvestigationKind } from './investigationKindRegistry';
+import { assertClaimCitations, claimsOf } from './claimCitations';
 import {
   assertInvestigationIndexIntegrity,
   assertReadySourcesUnchanged,
@@ -194,7 +195,7 @@ export class InvestigationArtifactService {
     const echo =
       kindEntry.kind === 'visual_report'
         ? this.visualReportEcho(sessionId, parsed as VisualReportRecord, input, lookup)
-        : undefined;
+        : assertClaimCitations(this.resolver, sessionId, claimsOf(kindEntry.kind, parsed), lookup);
     const artifactId = input.artifactId?.trim() || generateEventId('invart');
     const supersedes = input.supersedes?.trim() || undefined;
     this.assertUniqueIds(sessionId, {
@@ -298,7 +299,7 @@ export class InvestigationArtifactService {
       contentHash: manifest.contentHash,
       record: parsed,
       supersededArtifactId,
-      ...(echo ? { echo } : {}),
+      ...(echo.length ? { echo } : {}),
     };
   }
 

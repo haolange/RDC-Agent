@@ -12,7 +12,7 @@ Debugger、Analyzer、Optimizer 的待审主张走同样的独立核验，裁决
 
 ## 怎样审
 
-1. 读当前 Claim 或 ClaimSet、Evidence、Experiment。按实际 Claim 核验所据的原始测量或图像及对应实验的五份签名回执。
+1. 读当前 Claim 或 ClaimSet、Evidence、Experiment。按实际 Claim 核验所据的原始测量或图像及对应实验的五份签名回执。首条消息里的摘录就是 Claim 引用的原始行，先据此判断；主张超出这几行或与之不符时，从该行号读周围。
 2. 逐条给出已核验的最强表述。分别审实际操作与观察、可归于该操作的效果、解释效果的机制；实验类主张按下文「可逆实验」的判据审。
 3. 写 Challenge 时点明哪条主张受影响、哪项事实与其冲突或哪项必要证据缺失，以及怎样区分。缩小主张即可成立时，直接给出可采纳的范围。
 4. 补充核查有助于下一步决定时，在 `unresolved` 标 `blocker: not_required`，写清触发它的证据。

@@ -573,7 +573,7 @@ Mission profile（`completion-contract: investigation-report`）不是 `subagent
 独立审查的覆盖按内容计（`TaskRegistryCore.independentReviewReads`、`src/main/investigation/debuggerCompletion.ts`）：
 
 - 委派审查（声明 `independentOfTaskIds` 的审查 Task，或目标 Agent 预载 `skeptic-review` 并按 `subjectIds` 点名主体）时，主进程把授予范围内收尾检查要求读过的记录（Experiment 及其签名回执、Claim、Evidence、开放的 Challenge）的当前正文放进子执行的首条消息，并按实际读取记入（`src/main/agent-runtime/orchestration/ReviewMaterialPreload.ts`）；单条或总量超过上限的只列出 URI，由审查者自行读取后才计入。
-- Evidence 的 `artifactRefs` 可带 `cite`（文本指针与起止行），写入时按该引用的 hash 核对这段行存在，不存在即拒绝。预载时被引用的那一段原始输出作为摘录随首条消息给出（每段 4 KB 为限，计入同一总量上限），摘录前后标明 URI、hash 与行号；摘录不计为整份已读，主张超出这段时审查者再读周围。
+- Claim 可带 `citations`（`src/main/investigation/claimCitations.ts`）：它依据的原始文本行，由 URI、可选的文本指针与起止行组成，行号与 `artifact_read` 显示的一致。URI 须是该 Claim 所引 Evidence 的原始制品，hash 由 Evidence 固定；写入时核对这些行存在，不存在即拒绝，并在结果里回显首尾两行供写入者核对。委派审查时，被引用的行作为摘录随首条消息给出（每段 4 KB 为限，计入同一总量上限，标明 URI、行号与 hash）；摘录不计为整份已读，主张超出这几行时审查者再读周围。
 - 收尾时汇总该审查 Profile 所有已结算（completed 或 partial）审查执行的读取，其中至少一次为 completed；报告引用的每条记录以当前版本 hash 比对。记录未变，早先的读取继续有效；记录改了，只有改过的那几条需要补审，缺口列出全部 URI，并指明带上它们再派同一个审查 Task。
 - 收尾检查连续未过的停滞按"检查项 + 点名内容"计：点名的记录变了算有进展。
 
