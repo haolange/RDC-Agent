@@ -2777,7 +2777,8 @@ First Bad Event 是写入目标区域的 Event 中，最早一个使被观察量
 - First Bad Event 已定位；
 - Root Cause 给出回放内成立的原因与作用范围，其余层次按 7.4 标记；
 - 现有材料中能改变该归因的竞争解释已区分；
-- 至少一个 Counterfactual 使所问症状随预测改变，撤销后按同一条件复测回到 baseline；
+- 被认定出错的值或运算与一个独立得到的参照不符，参照来源见 `renderdoc-execution` 的「交付标准」；
+- 至少一个 Counterfactual 把该值换成参照值，使所问症状随预测改变，撤销后按同一条件复测回到 baseline；
 - Scope 明确；
 - Verifier 读过当前版本的原始证据，没有开放的 Challenge。
 
@@ -2787,7 +2788,8 @@ First Bad Event 是写入目标区域的 Event 中，最早一个使被观察量
 
 - 已定位错误范围，有强 Hypothesis，但 Backend 不支持充分的 Counterfactual；
 - 或现有 Evidence 仍无法区分会改变答案的机制；
-- 或锚点仍是"仅候选"。
+- 或锚点仍是"仅候选"；
+- 或只有离群值、减掉一项或换成诊断值后的变化，这些只算定位，下一步写明该取哪种参照。
 
 逐项给出未决工作和恢复条件（见 5.7）。
 

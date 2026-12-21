@@ -103,7 +103,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - 非法 payload fail-closed。
 - `approvalToken` 单次消费（`IpcApprovalTokenService`）。
 - 契约测试：`IpcPayloadGuard.test.ts`。
-- Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内完整 record，超限 fail-closed；报告另带 `resolvedReport`，报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`；不接受 URI / 绝对路径 / generic artifact。
+- Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部打开一份快照（`InvestigationArtifactService.snapshot`）读取该记录；只返回既有 max-bytes 内完整 record，超限 fail-closed；报告另带 `resolvedReport`，报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`；不接受 URI / 绝对路径 / generic artifact。
 - 聊天界面经 IPC `investigation:readSurface({ sessionId, link })` 读取：分类 `read`；同一 owner gate；`link` 只接受 `session://surfaces/<16 hex>.json#sha256:<64 hex>`；主进程核对字节 hash 后重新解析绑定，不接受其他 URI。
 - 见 `ARCHITECTURE.md` 裁决 B / E。
 - 产品级 Browser QA 的现场证据见 [`docs/product/acceptance-ledger.md`](../product/acceptance-ledger.md)。
@@ -250,13 +250,14 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 **模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求，经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出。
 
 - 判断实际命令或 Python 的文件、网络与进程影响是否有用户授权、是否受控。影响依赖未见的脚本内容或 shell 未冻结的工作目录时，可判为无法决定。
+- 只对命令自带的数据做计算并打印结果、不读写文件、不联网、不启动其他程序的命令影响有界，服务于用户请求时即在意图之内。
 - 判决是严格封闭的 `{ verdict: allow | deny | undecidable, failedChecks, reason }`。`allow` 不列检查项，其它结论至少列一项，模型只可使用 `authorized` 和 `effects-bounded`。理由写给用户，说明具体动作和限制。
 
 **无法判断**：判决为 `undecidable` 时弹一张人工批准卡，说明审核无法确认的检查项，绑定本次调用、单次有效。人工拒绝即终局，同一动作在本回合不再送审，也不再弹卡。任何情形都不切换到 Full access，也不改动权限模式。审计分两阶段：自动审查记录 `verdict: undecidable`，人工决定记录 `escalatedFrom: auto-review`。
 
 **审核模型与路由**：模型取 Settings → 模型服务「模型分工」里的「自动审查模型」（`agentModels.review`），逐字段回落到默认模型，见 [`../product/agent-manifest-models.md`](../product/agent-manifest-models.md)。模型选择随回合固定，规则未能决定且需要模型时才加载目录、解析并冻结 RequestPlan 与推理合同（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`，与收尾复核共用路由与凭据租用）；每次审核按该路由的 provider 单独租用凭据并在请求结束后释放，与回合同一 provider 时复用回合凭据。路由不可用或凭据租用失败以 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE` 拒绝，从不回落到回合模型。
 
-**输入与缓存**：规则与当前会话分支中有明确来源的真实用户消息构成稳定前缀，包含已送达的插话，随后是实际命令或 Python 和已知的工作区边界。计划交接、报表或生成界面组装的请求、模型文本、原生结果及调查材料不进入审核。子执行不继承父级消息授权。用户文案脱敏，待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
+**输入与缓存**：规则与当前会话分支中有明确来源的真实用户消息构成稳定前缀，包含已送达的插话，随后是实际命令或 Python 和已知的工作区边界。计划交接、报表或生成界面组装的请求、模型文本、原生结果及调查材料不进入审核。子执行（含多级委派）送审时带根会话的同一组用户消息判断意图，并标明动作来自替用户请求工作的子 Agent；委派任务文本、父级的批准、允许规则与网站授权不随委派传递。用户文案脱敏，待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
 
 每个待审批调用最多一次模型审核，30 秒上限；输入最多 32768 估算 tokens，并服从审核路由的更紧输入预算及扣除 1024 输出预留后的窗口；输出最多 1024 tokens。超限、缺路由、服务失败、非法响应、超时、取消或过期 generation 均拒绝并保留原因；不重试、不静默 fallback、不自动重启 Turn。明确的 user policy floor 仍人工审批，deny 仍不可覆写。
 
