@@ -345,3 +345,15 @@ test('splits uncached stable prefixes by the gap before them and counts repeated
   );
   assert.ok(!markdown.includes(SECRET_TEXT));
 });
+
+test('groups a failed tool result by its details.code before any code in its text', () => {
+  const failed = {
+    ...result('a', `RDC_TEXT_CODE: ${SECRET_TEXT}`),
+    isError: true,
+    details: { code: 'TOOL_DETAILS_CODE' },
+  };
+  const { summary } = profileRequests([
+    snapshot(0, { segments: [core], messages: [user, call('a'), failed], usage: {} }),
+  ]);
+  assert.deepEqual(summary.all.toolActivity.topFailures, [{ name: 'shell TOOL_DETAILS_CODE', count: 1 }]);
+});

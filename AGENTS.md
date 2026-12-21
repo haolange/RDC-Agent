@@ -151,7 +151,7 @@
 | 类型、lint 与格式 | `typecheck`、`lint`（含 `check:format`）、`check:format`、`format` |
 | 门禁总线 | `check:gates` |
 | `check:gates` 串联的仓库与架构门禁 | `check:readme-version`、`check:format`、`check:bundle-deps`、`check:indexed-access`、`check:lint-ratchets`、`check:module-graph`、`check:function-budgets`、`check:repository-hygiene`、`check:architecture`、`check:qa-ids`、`check:legacy-residue`、`check:acceptance-ledger`、`check:release-config`、`check:identity`、`check:secrets` |
-| `check:gates` 串联的领域与 UI 门禁 | `check:work-process-tool-coverage`、`check:agent-runtime`、`check:tool-system`、`check:session-projection`、`check:right-rail`、`check:knowledge-system`、`check:investigation-system`、`check:provider-system`、`check:design-tokens`、`check:ui-contract`、`check:renderer-structure`、`check:rdc-tool-guides` |
+| `check:gates` 串联的领域与 UI 门禁 | `check:work-process-tool-coverage`、`check:agent-runtime`、`check:tool-system`、`check:session-projection`、`check:right-rail`、`check:knowledge-system`、`check:investigation-system`、`check:provider-system`、`check:design-tokens`、`check:ui-contract`、`check:renderer-structure`、`check:rdc-tool-guides`、`check:session-profile` |
 | 行为门禁（`behaviorChecks.test.ts` 的子集） | `check:work-process`、`check:conversation-branch`、`check:reasoning-delivery`、`check:browser-capability`、`check:settings-agents`、`check:i18n`、`check:appearance`、`check:host-platform` |
 | 聚焦 vitest（随 `test` / `test:coverage` 运行） | `check:contracts`、`check:scoped-resources`、`check:project-instructions`、`check:prompt-plan-snapshot`、`check:skills`、`check:hooks`、`check:memory-policy`、`check:provider-catalog` |
 | CI `build` 单独运行 | `check:coverage-ratchet`、`check:git-diff`、`check:request-cache-profile`、`check:agent-tool-capability` |
