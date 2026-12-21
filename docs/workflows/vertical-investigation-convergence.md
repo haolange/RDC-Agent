@@ -183,6 +183,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 - Android 回放在默认配置下打开 capture 时出现过原生崩溃。当时在设备上保存原配置后把 RenderDoc 的 `SingleThreadedCompilation` 设为 true，发白案例得以打开并呈现。这是可逆的规避手段：使用前保存原配置，结束后恢复，并记入该轮记录。
 - Android 上对上游资源做 Pixel History 时出现过远程连接丢失，回放现场被隔离。
 - 发黑案例在 Adreno 上出现过管线创建阶段的崩溃，以及首帧观察时远程连接丢失。
+- 12-21 发白案例在 Android 上出现 `VK_ERROR_DEVICE_LOST`，受控恢复以 `RDC_RECOVERY_IDENTITY_UNVERIFIED` 拒绝，现场随后隔离（见 K9）。再遇到时从「复制详情」取恢复失败的原因。
 
 ## 7. 不做的事
 
@@ -547,14 +548,15 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | 项 | 云端 | 本机 |
 |---|---|---|
 | K1 收尾复核路由开工前核验 | 待用户确认（批准计划与获批执行准备时解析复核路由并租用一次凭据，失败以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合；详情写明复核模型与失败的一步） | 待执行（交接单 I） |
-| K2 Mission 不是委派目标 | 待用户确认（`completion-contract: investigation-report` 的 profile 不能作为 `subagent` 目标，省略 `profile` 回落到 Mission 自己时同样拒绝；12-21 Gemini 运行里子 debugger 连续 7 次收不了尾） | 待执行（交接单 I） |
-| K3 工具失败带登记码 | 待用户确认（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 待执行（交接单 I） |
+| K2 Mission 不是委派目标 | 待用户确认（`completion-contract: investigation-report` 的 profile 不能作为 `subagent` 目标，省略 `profile` 回落到 Mission 自己时同样拒绝，拒绝信息列出可委派对象；General 的 `agents` 去掉三个 Mission，内置 profile 合同断言不再列入；12-21 Gemini 运行里子 debugger 连续 7 次收不了尾） | 待执行（交接单 I） |
+| K3 工具失败带登记码 | 待用户确认（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，任务文件损坏用 `STORAGE_CORRUPT`，ESLint 拒绝该目录的裸 `Error`；委派胶囊用 `DELEGATION_CAPSULE_INVALID`，`skill_read` 与 `plan_artifact` 的失败带码，`rdc_probe` 不再从文本猜码；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 待执行（交接单 I） |
 | K4 计划规则写进工具说明 | 待用户确认（`plan_artifact` 的正文说明写明内部引用放哪里，`requiredOutputs` 的约束写进参数 schema；12-21 被拒 5 次） | 待执行（交接单 I） |
-| K5 计划记录知识检索 | 待用户确认（调查计划必填 `knowledgeRetrieval` 并渲染为「历史知识」一节；委派名单含 researcher 的 Mission 提交前须有一次 researcher 子执行结束，成败不限；补不补网页检索由 researcher 判断；12-21 GPT 三次规划都没派 researcher，同一方法下 Grok 第一步就派了） | 待执行（交接单 I） |
-| K6 WorldState 由宿主事实判定 | 待用户确认（写 `world_state` 时宿主按签名回执填 `unknown` 的 kind 与 validity，与事实矛盾的声明拒绝；12-21 写下的 WorldState 全是 unknown） | 待执行（交接单 I） |
+| K5 计划记录知识检索 | 待用户确认（调查计划必填 `knowledgeRetrieval`，按界面语言渲染为「历史知识」或「Knowledge」一节，放在执行引用之前并同样不许出现内部引用；委派名单含 researcher 的 Mission 提交前须有一次 researcher 子执行结束，成败不限，以会话 `delegations/` 里的委派记录为准；补不补网页检索由 researcher 判断；规划与 Debugger 方法文本同步；12-21 GPT 三次规划都没派 researcher，同一方法下 Grok 第一步就派了） | 待执行（交接单 I） |
+| K6 WorldState 由宿主事实判定 | 待用户确认（写入者持有回放时，`world_state` 按该回放的签名回执判定：没有生效干预为 baseline，干预全部撤销过为 restored_baseline，有生效干预为 experiment；`unknown` 由宿主填上并在结果列出，与有无生效干预矛盾的写法以 `INVESTIGATION_WORLD_STATE_CONFLICT` 拒绝，回执有读不了的则保持原样；12-21 写下的 WorldState 全是 unknown） | 待执行（交接单 I） |
 | K7 Copilot 缓存契约 | 待用户确认（GitHub Copilot 的 Chat Completions 路由按运行观察声明自动前缀缓存，另两条路由保持未知） | 无需 |
 | K8 会话统计脚本 | 待用户确认（`scripts/session-profile.mjs`：分工、委派胶囊、知识与网页调用、记录分布、按码失败、压缩与峰值；只输出 ID 与计数） | 待执行（交接单 I） |
-| K9 设备丢失后的恢复 | 待用户确认（12-21 B 运行 `VK_ERROR_DEVICE_LOST` 后恢复报 `RDC_RECOVERY_IDENTITY_UNVERIFIED`，按源码核对） | 待执行（交接单 I，遇到时记录） |
+| K9 设备丢失后的恢复 | 已核对（12-21 B 运行 `VK_ERROR_DEVICE_LOST` 后恢复报 `RDC_RECOVERY_IDENTITY_UNVERIFIED`，随后 3 次 `RDC_CONTEXT_QUARANTINED`。源码里抛这个码的都是身份核验失败即隔离的分支：重建时回放没记下输入或设备、故障租约已不在、当前状态与最后一次核验的入口不一致。回传数据不含错误详情，分不出走的是哪一条，未见代码缺陷，记入第 6 节） | 待执行（交接单 I，遇到时取复制详情） |
+| K10 调查工具说明的残留 | 待用户确认（`investigation_schema` 不再叫模型用 `tool_search` 激活读写工具，内置工具一开始就全部发送，多数 Agent 已没有 `tool_search`） | 无需 |
 
 分析文档里其余各项按同一批实测处理，不改代码：
 
@@ -926,6 +928,6 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 模型行为只记录，不判通过：是否派 analyst、investigator、verifier，researcher 是否查网页，结论对不对，耗时与 token。
 
-**失败时停在哪里**：只有应用无法启动、数据副本损坏、模型认证换同家型号后仍持续失败、capture 打不开或设备连不上时停下报告。确定项不满足时记下调用 id 和错误码，继续跑完。回放故障按 3.6；遇到设备丢失时记下恢复的错误码（K9）。
+**失败时停在哪里**：只有应用无法启动、数据副本损坏、模型认证换同家型号后仍持续失败、capture 打不开或设备连不上时停下报告。确定项不满足时记下调用 id 和错误码，继续跑完。回放故障按 3.6；遇到设备丢失时记下恢复的错误码和「复制详情」里的原因（K9）。
 
 **清理**：保留会话、三个 JSON 和数据副本；只删除步骤 1 的测试会话。
