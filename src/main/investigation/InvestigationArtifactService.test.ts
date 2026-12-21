@@ -490,12 +490,16 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     ).schema;
     expect(packSchema.properties.items.items.properties.contentHashes).toBeUndefined();
     expect((evidence.details as { recordIdPolicy: string }).recordIdPolicy).toContain('artifactRefs URI');
-    expect((world.details as { nextStep: string }).nextStep).toContain('tool_search query=investigation_read');
+    expect((world.details as { nextStep: string }).nextStep).toContain(
+      'investigation_read retrieves an existing record',
+    );
+    expect((world.details as { nextStep: string }).nextStep).not.toContain('tool_search');
+    expect((world.details as { recordIdPolicy: string }).recordIdPolicy).toContain('write unknown and the host fills');
     expect((claimSet.details as { recordIdPolicy: string }).recordIdPolicy).toContain('define ClaimRecords');
     const schemaContent = world.content[0];
     expect(schemaContent?.type).toBe('text');
     if (schemaContent?.type !== 'text') throw new Error('investigation_schema did not return text');
-    expect(JSON.parse(schemaContent.text).nextStep).toContain('tool_search query=investigation_list');
+    expect(JSON.parse(schemaContent.text).nextStep).toContain('investigation_list enumerates records');
     const claimSetContent = claimSet.content[0];
     expect(claimSetContent?.type).toBe('text');
     if (claimSetContent?.type !== 'text') throw new Error('claim_set schema did not return text');

@@ -109,7 +109,7 @@ function createInvestigationSchemaTool(): AgentTool {
     name: 'investigation_schema',
     label: 'Read Investigation Schema',
     description:
-      'Read the authoritative rdc.investigation input shape for one kind. This does not read records; use tool_search to activate investigation_read or investigation_list for existing records, or investigation_write to save one.',
+      'Read the authoritative rdc.investigation input shape for one kind. This does not read records: investigation_read and investigation_list read existing records, and investigation_write saves one.',
     parameters: {
       type: 'object',
       required: ['kind'],
@@ -134,7 +134,7 @@ function createInvestigationSchemaTool(): AgentTool {
         );
       const recordSchema = getInvestigationRecordJsonSchema(entry.recordType);
       const nextStep =
-        'Schema only. To retrieve an existing record, use tool_search query=investigation_read; to enumerate records, use tool_search query=investigation_list; to save a record, use tool_search query=investigation_write. Repeating this call does not retrieve record content.';
+        'Schema only. investigation_read retrieves an existing record, investigation_list enumerates records and investigation_write saves one. Repeating this call does not retrieve record content.';
       const recordIdPolicy = RECORD_ID_POLICIES[entry.kind];
       const example = entry.kind === 'visual_report' ? VISUAL_REPORT_EXAMPLE : undefined;
       const body = { kind: entry.kind, recordType: entry.recordType, nextStep, recordIdPolicy, example };
