@@ -64,7 +64,7 @@ Scoped Runtime Resolution
 `PromptPlan` 每段含 id、kind、scope、source path/hash、precedence、content、token estimate、`stable|volatile`。
 
 - 会话回合与 profile/子执行回合都经同一 `buildTurnPromptPlan`（`src/main/agent-runtime/orchestration/TurnPromptPlan.ts`）解析分层指令、预载 skill 并按 skill 收窄工具；调用方只负责解析 profile 与冻结事实。
-- 能力探测、压缩交接、权限审核与收尾复核这四类不带会话历史、不执行工具的单次请求统一走 `executeAuxiliaryRequest`（`src/main/agent-runtime/prompt/AuxiliaryRequest.ts`），共用请求快照、路由、凭据与缓存规则，请求被取消则不记录完成。压缩不写 prompt cache；探测按路由的真实缓存行为写入；两种审核都经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出严格 JSON 裁决请求，以各自独立的缓存亲和（`<session>#permission-review`、`<session>#closing-review`）写入自己的稳定前缀。权限审核使用 Settings 中的审核模型路由（不沿用回合路由）；收尾复核使用 Settings 中的收尾复核模型，未设置时沿用本次执行的路由。两条路由由 `src/main/agent-runtime/orchestration/ReviewRoutes.ts` 在准备阶段保存模型选择，到实际需要复核时再加载 Provider 目录和解析路由。
+- 能力探测、压缩交接、权限审核与收尾复核这四类不带会话历史、不执行工具的单次请求统一走 `executeAuxiliaryRequest`（`src/main/agent-runtime/prompt/AuxiliaryRequest.ts`），共用请求快照、路由、凭据与缓存规则，请求被取消则不记录完成。压缩不写 prompt cache；探测按路由的真实缓存行为写入；两种审核都经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出严格 JSON 裁决请求，以各自独立的缓存亲和（`<session>#permission-review`、`<session>#closing-review`）写入自己的稳定前缀。权限审核使用 Settings 中的审核模型路由（不沿用回合路由）；收尾复核使用 Settings 中的收尾复核模型，未设置时沿用本次执行的路由。两条路由由 `src/main/agent-runtime/orchestration/ReviewRoutes.ts` 在准备阶段保存模型选择，到实际需要复核时再加载 Provider 目录和解析路由；收尾复核路由另在批准计划与获批执行开工前各核验一次（见「收尾复核」）。
 - 压缩与两种审核不提供工具；探测提供一个无副作用的 `capability_check`，由调用方判读回执。
 - 稳定前缀指纹锚定 prompt-cache。
 - 宿主在某次请求时才有的事实拼成一条尾消息（`src/main/agent-runtime/agent/RequestTail.ts`，`hostOrigin: 'request-tail'`），作为宿主消息追加进 `context.messages`，和 `host-prompt`、`recovery` 一样随回合写入 `session-context.jsonl`。之后的每次请求都是上一次请求加回复的纯追加：删掉或改写已发出的尾部会改动 thinking 块之前的历史，Anthropic preserved thinking 的历史校验会让其后的 thinking 失效；回合中途安装的压缩窗口也按含尾部的前缀校验。工具列表同属这个前缀：内置工具首个请求全部发送，只有 MCP 工具激活和最后一次不带工具的请求会让它在回合中途变化；变化后的请求经 `Context.toolSetChangedAt` 标出此前最后一条回复，Anthropic 线协议不再回放它及更早回复里的 thinking（从最早处连续去掉），`all-assistant-turns` 路由照常回放。尾部用 `<runtime_*>` 标签自述来源，不计入用户输入。获批执行的回合另经 `resolveRequestStatus` 接入 `src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`：
@@ -208,7 +208,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 - **迟到与换代**：复核期间回合中止、换代或交接，裁决作废并按取消处理；接受前再核对批准的计划未变（`APPROVED_PLAN_CHANGED`）。
 - **预算**：复核计入本次执行的用量与期限，不跳过。退回发生在请求预算窗口内时，工具结果附宿主说明：剩余请求不够执行动作时写 Checkpoint 并以 `budget_paused` 收尾；只剩不带工具的最后一次请求时，如实说明本回合将在限额处停下、计划保持开启。
 - **回合末检查**（`createApprovedGoalClosingCheck`）：已接受的声明在其后工作状态变化时作废（`# Closing Review Required`）；没有生效声明而上一次被退回时，复述依据与动作（`# Closing Review Pending`）；其余照旧检查活跃委派、未结算的获批 Task、缺失声明与最终领域合同。模型跳过工具直接写总结同样被送回，重复送回同一义务按无进展终止。
-- **失败与结束**：超时、无效或不完整的回复与暂时性 Provider 故障由宿主自动重试，一个周期最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（有上限），不超过回合剩余时长，取消立即停止。一个周期用尽时宿主在同一次 `turn_complete` 内再跑一个周期，不要求模型重新申报；再用尽，或遇到路由不可用、材料读不到、Provider 拒绝这类重试无法改变的失败，`ToolExecutor.shouldEndTurnAfterToolResult` 结束本回合（材料超出复核上下文 `CLOSING_REVIEW_CONTEXT_LIMIT` 是模型能改变的：首次告知声明太长、更短的声明可能通过，并保留回合；再次超限才结束本回合），`AgentTurnRunner` 抛出该 `CLOSING_REVIEW_*` 错误，诊断为 `CONVERSATION_CLOSING_REVIEW_FAILED`。成果保留，不写 `approvedExecutionCompletion`，计划保持开启。配置的收尾复核模型无法使用时，声明在请求复核时以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 失败，已取得的成果保留。用户通过对话或当前回合的「插话」提出按现状交付。
+- **失败与结束**：超时、无效或不完整的回复与暂时性 Provider 故障由宿主自动重试，一个周期最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（有上限），不超过回合剩余时长，取消立即停止。一个周期用尽时宿主在同一次 `turn_complete` 内再跑一个周期，不要求模型重新申报；再用尽，或遇到路由不可用、材料读不到、Provider 拒绝这类重试无法改变的失败，`ToolExecutor.shouldEndTurnAfterToolResult` 结束本回合（材料超出复核上下文 `CLOSING_REVIEW_CONTEXT_LIMIT` 是模型能改变的：首次告知声明太长、更短的声明可能通过，并保留回合；再次超限才结束本回合），`AgentTurnRunner` 抛出该 `CLOSING_REVIEW_*` 错误，诊断为 `CONVERSATION_CLOSING_REVIEW_FAILED`。成果保留，不写 `approvedExecutionCompletion`，计划保持开启。收尾复核模型在开工前核验：批准调查计划时（`src/main/agent-runtime/interactions/PlanApprovalTransaction.ts`）与获批执行回合准备时，宿主解析收尾复核路由并租用、释放一次凭据（账号路由即确认登录有效）；解析不出或凭据不可用时以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合，详情写明复核模型与失败的一步。执行途中凭据失效时，声明在请求复核时以同一个码失败，已取得的成果保留。用户通过对话或当前回合的「插话」提出按现状交付。
 - **记录**：申报内容是 `turn_complete` 的参数，裁决（`verdict`、`basis`、动作说明、`reused`、`errorCode`）写入同一工具结果的 `details.closingReview`，随工作过程持久化，重开会话仍在；每次复核请求另有 `closingReview` 控制位的请求快照。
 
 被回合末检查送回的那次回复不是本回合的回复。主进程不改写它的数据；渲染层按 `src/shared/conversation/loopItems.ts` 的同一条规则识别被取代的作答 loop，在工作过程里把它折叠成一张"这版答复未发布"卡片，旧会话同样如此，终答只有最后一次作答。
@@ -551,6 +551,8 @@ RDC delegated lease 暂停父控制权，父级 rebind/clear/close 必须先 joi
 
 Task 可声明严格类型的 `executionRequirements`（`mode: direct|subagent`、`profileId`、`requiredSkillIds`、`independentOfTaskIds`）。`task_update` 只需带要改的字段，程序把它合并进 Task 现有要求后整体校验；Task 带要求的委派（`subagent` 加 `taskId`）省略 `profile` 或 `requiredSkillIds` 时取自 Task 并在结果里写明，明确写了不同的 `profile` 仍拒绝并说明应改成什么。
 
+Mission profile（`completion-contract: investigation-report`）不是 `subagent` 的目标：它只规划，按 Mission 报告合同收尾，作为子执行既写不了报告也收不了尾。省略 `profile` 时目标是调用方自己，调用方是 Mission 时同样拒绝；`SUBAGENT_DELEGATE_DENIED` 列出可委派的对象。
+
 - 准备记录实际 Profile 来源/hash、Skill、模型/推理与被审成果版本；独立审查须读取获授的当前成果。
 - 省略要求不代表历史记录已证明独立性。
 - 调查计划保留用户目标、调查方法、用户明确限制及现场引用。执行 Agent 对照原话和回执遵守限制。每个原生工具的许可取自实际调用时的 Tool Policy，见[权限合同](permissions.md)。
@@ -589,6 +591,7 @@ Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结
 - 普通方法经 descriptor 发现、首次使用前 `skill_read`，不要求预载；只有明确合同或实际准备需要才声明必须预载的方法，并在 Task 描述说明必要性。
 - Runtime 不理解领域语义，也不根据方法名称或 allowed-tools 判定重要性。
 - 计划提交、批准和声明交接对照目标 profile：目标须有 `artifact_read`，调查计划另须有 `task_create`、`task_update` 与 `subagent`；子执行方法留在自身 Capsule。
+- 调查计划带 `knowledgeRetrieval`：查了什么（知识库，以及 researcher 是否补了网页检索）、命中什么、适用程度，没命中或检索失败也如实写；宿主把它渲染为计划正文的「历史知识」一节。Mission 的委派名单含 researcher 时，提交调查计划前本次规划会话里须有一次 researcher 子执行已经结束（成功与否不限），否则以 `PLAN_KNOWLEDGE_RETRIEVAL_MISSING` 拒绝。要不要补网页检索由 researcher 按自己的方法判断。
 - prepareTurn 比较真实 PromptPlan、来源 hash 和工具交集，不自动补载或重启；不相容应经现有显式准备入口，或在开工前用 `task_update` 单独修订该 Task 的 `executionRequirements`，保留消费与期限。
 - 批准前检查不代表未来准备证明，普通 General 不因此新增计划门。
 

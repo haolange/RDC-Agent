@@ -452,8 +452,8 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | H8 交付物键带类型 | 待用户确认（`completionRequirements` 为带 `kind` 的键，evidence 键在 Task 结算时解引用校验；计划合同的 `requiredOutputs` 用同一套键与类型，见 D3；旧 Task 文件与带 Task 附录的旧计划按 `STORAGE_SCHEMA` 拒绝） | 待执行（交接单 E） |
 | H9 两倍估算的软检查点 | 待用户确认（`estimatedToolCalls` 由 General 建 Task 时填写；直接执行达到估算的 2、4、8 倍时，请求尾部各给一次二选一，不阻断） | 待执行（交接单 E，只观察） |
 | H10 请求尾部的现状 | 待用户确认（获批执行的首个请求与现状变化时附 `<runtime_execution_status>`，作为宿主消息随回合写入会话日志，之后的请求纯追加；缓存前缀测试与 `check:request-cache-profile` 通过） | 待执行（交接单 E） |
-| H11 Task 边界折叠上下文 | 阻塞（前置的真实规模压缩验证未通过，不开工） | 待执行（交接单 F） |
-| H12 handoff 只写事实 | 阻塞（同 H11） | 待执行（交接单 F） |
+| H11 Task 边界折叠上下文 | 阻塞（前置的真实规模压缩验证未通过，不开工；12-21 五次 WhiteHair 实测压缩 0 次，主链输入峰值 5–6.7 万 token，本机可用模型的阈值下限最低 13.6 万） | 待执行（交接单 F） |
+| H12 handoff 只写事实 | 阻塞（同 H11，实测同上） | 待执行（交接单 F） |
 | R1 恢复失败后隔离 lease 的实机证据 | 无改动 | 待执行（交接单 G） |
 
 Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测、门禁与受控样本；需要本机 GPU、Android 和真实回放的步骤见交接单 H。
@@ -541,6 +541,36 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | J5 子执行收口实验 | 待用户确认（委派子执行无论申报哪种 disposition，签过阶段回执、记录仍未写或仍是 designed／running 的实验都列为结案缺口，要求写成 recorded／rolled_back 或 failed／aborted；第六次 Executor 跑完三项实验未收口，写报告时才被 S-RDC-01 拦下） | 待执行 |
 | J6 收尾检查第二步 | 待用户确认（全量检查解析过的记录正文随快照复用；证据引用的截图与回执按文件身份复用校验，文件一变就重验。Linux 同规模合成会话：结案检查 0.70 → 0.24 秒，文件读取 1,024 → 235 次，哈希 95 MB → 0.2 MB；剩余读取主要是每次调用加锁与显式单条读取） | 待执行 |
 | J7 发布输出免审批 | 待用户确认（`output_register` 只把项目内已完成的文件复制进本次运行的输出区；是否需要审批改按工具自己声明的效果判断，声明只写会话状态的不再因访问分类要求授权。访问分类仍是 `mutate`，只读 Agent 和 Mission 照旧不能用它。第六次复测 2 张输出审批卡即来自这里） | 待执行 |
+
+12-21 本机上下文采集（5 次 WhiteHair：GPT、Gemini、Grok，323 次请求，见[验收账本](../product/acceptance-ledger.md)）给 Context Engineering 分析文档的剩余项定了处理，也暴露了下面九项。8 次收尾全部以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 失败（复核模型设为 grok-account，该账号在数据副本里不可用），这一轮没有拿到任何复核裁决；按设计，completed、partial、blocked 都由收尾复核判断，所以 partial 不另加程序检查，只修复核的可用性。
+
+| 项 | 云端 | 本机 |
+|---|---|---|
+| K1 收尾复核路由开工前核验 | 待用户确认（批准计划与获批执行准备时解析复核路由并租用一次凭据，失败以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合；详情写明复核模型与失败的一步） | 待执行（交接单 I） |
+| K2 Mission 不是委派目标 | 待用户确认（`completion-contract: investigation-report` 的 profile 不能作为 `subagent` 目标，省略 `profile` 回落到 Mission 自己时同样拒绝；12-21 Gemini 运行里子 debugger 连续 7 次收不了尾） | 待执行（交接单 I） |
+| K3 工具失败带登记码 | 待用户确认（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 待执行（交接单 I） |
+| K4 计划规则写进工具说明 | 待用户确认（`plan_artifact` 的正文说明写明内部引用放哪里，`requiredOutputs` 的约束写进参数 schema；12-21 被拒 5 次） | 待执行（交接单 I） |
+| K5 计划记录知识检索 | 待用户确认（调查计划必填 `knowledgeRetrieval` 并渲染为「历史知识」一节；委派名单含 researcher 的 Mission 提交前须有一次 researcher 子执行结束，成败不限；补不补网页检索由 researcher 判断；12-21 GPT 三次规划都没派 researcher，同一方法下 Grok 第一步就派了） | 待执行（交接单 I） |
+| K6 WorldState 由宿主事实判定 | 待用户确认（写 `world_state` 时宿主按签名回执填 `unknown` 的 kind 与 validity，与事实矛盾的声明拒绝；12-21 写下的 WorldState 全是 unknown） | 待执行（交接单 I） |
+| K7 Copilot 缓存契约 | 待用户确认（GitHub Copilot 的 Chat Completions 路由按运行观察声明自动前缀缓存，另两条路由保持未知） | 无需 |
+| K8 会话统计脚本 | 待用户确认（`scripts/session-profile.mjs`：分工、委派胶囊、知识与网页调用、记录分布、按码失败、压缩与峰值；只输出 ID 与计数） | 待执行（交接单 I） |
+| K9 设备丢失后的恢复 | 待用户确认（12-21 B 运行 `VK_ERROR_DEVICE_LOST` 后恢复报 `RDC_RECOVERY_IDENTITY_UNVERIFIED`，按源码核对） | 待执行（交接单 I，遇到时记录） |
+
+分析文档里其余各项按同一批实测处理，不改代码：
+
+| 文档项 | 实测（12-21） | 处理 |
+|---|---|---|
+| 重复注入 | 委派胶囊里「反事实」「根因」各出现 0–2 次 | 不做 |
+| 跨 Mission 历史 | Optimizer 首个请求的历史几乎都来自前两个阶段，但大多走缓存；三个阶段结束时 open Challenge 都是 0 | 不做 |
+| Provider 原生延迟工具 | 只在 Mission 与 General 切换时换工具表，未命中占总输入 1.6% | 不做 |
+| Skill 拆分与目录稳定 | 最大的 SKILL.md 9KB；同一阶段内指令段没有变化 | 不做 |
+| Executor 共用前缀 | 首个请求约 1.1 万 token 只命中 0–4.6K，之后的请求命中 91% 以上 | 不做（约 1%） |
+| 缓存过期、长 TTL 与保温请求 | 间隔 5 分钟以上的未命中 0 次 | 不做 |
+| 工具结果精简 | 主链工具返回里 `artifact_read` 占 43–56%，已有分页与转存 | 不做 |
+| 委派返回大小 | 0.1–3.3KB | 不做 |
+| Verifier 约束 | 本轮没有复核样本 | 维持放弃 |
+| 重查条件 | 没有被否决的 Claim；胶囊已有 `applicableWhen` 与 `recheckWhen` | 不做 |
+| 连续压缩、近期消息保护 | 压缩 0 次（见 H11、H12） | 保持阻塞 |
 
 ### 10.2 一次请求怎样组装
 
@@ -790,6 +820,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 - 交接单 E 的隔离 userData 原样保留。该会话最后一次请求的上下文占用高于 50%（右栏 Context 显示的比例，12-05 那次是 64%）。50% 是压缩阈值的下限；不满足时停下，等下一次更长的真机调查按交接单 E 留样。
 - 把整份隔离 userData 复制到 `.local/compaction-check/user-data/`，之后只在副本上操作，原件不动。启动时用 `RDC_AGENT_USER_DATA` 指向副本。
+- 12-21 的五次实测（ChatGPT 账号 272K、经 GitHub Copilot 的 Grok 预算 200K、Gemini 1M）里，WhiteHair 跑完 Debug、Analyze、Optimize 三个阶段，主链输入峰值也只有 5–6.7 万 token，压缩 0 次；在这些模型上本条件达不到，需要更长的调查或窗口更小的模型。
 
 **步骤**
 
@@ -862,3 +893,39 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 **失败时停在哪里**：只在以下情况停下：应用崩溃或卡死；父会话在 Executor 结束后仍被锁；委派返回 "unsupported domain capability request"；出现隔离提示且 `capture_recover` 失败。记下最后三个工具调用的返回原文与 Capture 面板截图后报告。其余情况记下后继续。
 
 **清理**：账本记录提交后删除本交接单的隔离 userData。
+
+### 11.9 交接单 I：上下文收敛复测
+
+复测 K1–K9 在真实模型和回放上的结果。需要本机 GPU、Android 设备、ChatGPT 账号和 RDC-Tool 安装。只记录，不修复；会话保留，作为以后的回归基线。
+
+**条件**
+
+- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交。复制一份用户数据，启动时用 `RDC_AGENT_USER_DATA` 指向副本，原件不动。
+- Settings 里的收尾复核模型选一个本机已登录、能用的路由，先在模型服务里确认该账号登录有效。12-21 的 8 次收尾失败来自复核模型 grok-account 在副本里不可用。
+- 用户知识库保留 WhiteHair 的正确条目和对照条目，提问时不提知识库。
+- 模型用 GPT-6 Luna medium；不可用时换最近的 GPT 并记下。
+
+**步骤**
+
+1. 负向检查：把收尾复核模型临时改成一个未登录的账号路由，提交一个小调查计划并点批准。记下是否在批准时就被拒、错误码、复制详情里写的复核模型。改回可用的复核模型，删掉这个测试会话。
+2. 新建会话，选 Debugger、WhiteHair.rdc 和 Android 设备，只描述现象：「这个 capture 里，头发区域看起来发白，亮得不自然，像有光从后面漏出来。帮我查查原因。」
+3. 规划期只记录：计划里有没有「历史知识」一节，有没有委派 researcher，researcher 有没有查网页，是否出现过 `PLAN_KNOWLEDGE_RETRIEVAL_MISSING`。
+4. 批准计划，执行到收尾。记下收尾复核给出的裁决（接受或退回）和申报的处置。
+5. 运行三个脚本：`node scripts/session-profile.mjs <会话目录> <llm-calls 目录> --json session.json`，`node scripts/request-cache-profile.mjs <llm-calls 目录> --json cache.json`，`node scripts/replay-verdicts.mjs <会话目录> --all-turns --json replay.json`。
+6. 在验收账本顶部写一条，不超过 10 行：会话、五个确定项的结果、只记录项、人工介入。更新 10.1 中 K 表的本机列，提交并推送。
+
+**要取回的数据**：一条账本记录和三个 JSON。
+
+**怎样判断通过**：五个确定项全部成立。
+
+1. 步骤 1 在批准时被拒，报 `CLOSING_REVIEW_ROUTE_UNAVAILABLE`，详情写明复核模型。
+2. 步骤 4 的收尾复核给出了裁决，接受或退回都算。
+3. `session.json` 里没有以 debugger、analyzer 或 optimizer 为目标的委派，失败都带登记码。
+4. 只读观察写下的 WorldState 不是 `unknown`；回执显示有生效替换时，不是 baseline。
+5. 计划带「历史知识」一节，规划期至少有一次 researcher 委派。
+
+模型行为只记录，不判通过：是否派 analyst、investigator、verifier，researcher 是否查网页，结论对不对，耗时与 token。
+
+**失败时停在哪里**：只有应用无法启动、数据副本损坏、模型认证换同家型号后仍持续失败、capture 打不开或设备连不上时停下报告。确定项不满足时记下调用 id 和错误码，继续跑完。回放故障按 3.6；遇到设备丢失时记下恢复的错误码（K9）。
+
+**清理**：保留会话、三个 JSON 和数据副本；只删除步骤 1 的测试会话。

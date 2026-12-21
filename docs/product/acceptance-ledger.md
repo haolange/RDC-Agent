@@ -1,5 +1,15 @@
 # Acceptance Ledger
 
+## 2026-12-21：WhiteHair 上下文采集（五次运行）
+
+- 提交：`a1b137385`
+- 证据：`.local/context-collection-2026-12-21/WhiteHair-context.zip`、`.local/context-collection-2026-12-21/report.md`（本机）
+- 本地 agent 扮演用户，Android 与 WhiteHair.rdc，数据副本。A：GPT-6 Luna 同会话依次 Debug、Analyze、Optimize；B、B2：同上，压缩阈值 50%；C、D：Gemini 4 Hydrogen、经 GitHub Copilot 的 Grok 4.7，只跑规划前半。共 323 次请求。
+- 压缩 0 次，主链输入峰值 5–6.7 万 token。缓存命中：GPT 91–93%，Gemini 66%，Grok 50%；间隔 5 分钟以上的未命中 0 次。
+- 8 次收尾全部 `CLOSING_REVIEW_ROUTE_UNAVAILABLE`（复核模型 grok-account 在副本里不可用），三个 GPT 运行都以 partial 结束、根因未定。GPT 三次规划没有委派 researcher，17 次执行期委派全部给 Executor；A 没有写调查记录，B、B2 的 WorldState 全是 unknown。
+- Gemini 运行里 Debugger 省略 profile，子 debugger 连续 7 次收尾被拒；`task_update` 在 A、B 各有 3 次无码失败。29 次失败调用用当前代码重判全部不变。
+- 人工介入：无，本地 agent 按脚本操作；测试会话事后已删除，不能作回归基线。后续见收敛文档 10.1 的 K 表与交接单 I。
+
 ## 2026-12-12：Composer 跟随 Agent 与计划跨模型执行
 
 - 提交：`3e1eea79a40ff0817d6a54cdcde45ace3d089e45`（本轮工作区修改的基线）
