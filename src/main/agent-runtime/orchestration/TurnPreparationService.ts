@@ -36,7 +36,7 @@ import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
 import { deferredToolFacts, partitionDeferredTools, preactivateRequiredTools } from './deferredTools';
-import { createReviewRoutes } from './ReviewRoutes';
+import { assertClosingReviewRouteReady, createReviewRoutes } from './ReviewRoutes';
 import {
   countContinuationDecisions,
   type FrozenAttachmentManifestEntry,
@@ -445,6 +445,9 @@ export class TurnPreparationService {
         },
         preparedAt: nowMs(),
       };
+      const reviewRoutes = createReviewRoutes(turnSettings.agentModels, input, !!approvedExecution);
+      if (reviewRoutes.closingReview && !input.frozenDelegationCapsule)
+        await assertClosingReviewRouteReady(reviewRoutes.closingReview, input.providerId, input.signal);
       return {
         summary,
         selectedModelId: input.selectedModelId,
@@ -472,7 +475,7 @@ export class TurnPreparationService {
           mcpConnectionErrors,
           mcpLease,
           credentialHandle: input.credentialHandle,
-          ...createReviewRoutes(turnSettings.agentModels, input, !!approvedExecution),
+          ...reviewRoutes,
           promptCache,
           effectivePlan,
           approvedExecution,

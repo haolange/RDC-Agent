@@ -1,4 +1,5 @@
 import { addAbortListener } from 'node:events';
+import { AppError } from '@shared/errors/appError';
 import {
   resolveClosingReviewModel,
   resolvePermissionReviewModel,
@@ -178,6 +179,20 @@ function loadReviewRoute(
   };
 }
 
+/** The closing review of an approved execution on this turn route; its provider catalog loads when it is needed. */
+export function createClosingReviewRoute(
+  agentModels: AgentModelSettings,
+  turn: ReviewTurnRoute,
+  providers: ProviderLookup = settingsService.providerConnections,
+  deps: ReviewRouteWarmDeps = {},
+): ReviewRouteLoader {
+  const settings = structuredClone(agentModels);
+  const closing = resolveClosingReviewModel(settings);
+  return loadReviewRoute(closing.kind === 'model' ? closing.route : null, providers, deps, () =>
+    freezeClosingReviewRoute(settings, providers, turn),
+  );
+}
+
 /** The configured choices belong to the turn. A provider catalog loads when its review is needed. */
 export function createReviewRoutes(
   agentModels: AgentModelSettings,
@@ -187,14 +202,9 @@ export function createReviewRoutes(
   deps: ReviewRouteWarmDeps = {},
 ): { permissionReview: ReviewRouteLoader; closingReview: ReviewRouteLoader | null } {
   const settings = structuredClone(agentModels);
-  const closing = approved ? resolveClosingReviewModel(settings) : null;
   const permission = resolvePermissionReviewModel(settings);
   return {
-    closingReview: closing
-      ? loadReviewRoute(closing.kind === 'model' ? closing.route : null, providers, deps, () =>
-          freezeClosingReviewRoute(settings, providers, turn),
-        )
-      : null,
+    closingReview: approved ? createClosingReviewRoute(settings, turn, providers, deps) : null,
     permissionReview: loadReviewRoute(permission.route, providers, deps, () =>
       freezePermissionReviewRoute(settings, providers, turn.projectRootPath),
     ),
@@ -227,4 +237,28 @@ export async function withFrozenReviewRoute<T>(
   } finally {
     releaseProviderRuntimeCredentials(handle);
   }
+}
+
+/**
+ * Before an approved execution does any work (plan approval, preparation of the approved turn): its closing review
+ * can be planned and, on a provider other than the execution's, a credential can be leased now. Each review still
+ * leases its own credential, so a sign-in that lapses mid-run fails at that review.
+ */
+export async function assertClosingReviewRouteReady(
+  loadRoute: ReviewRouteLoader,
+  executionProviderId: string,
+  signal?: AbortSignal,
+  lease?: (providerId: string) => Promise<string>,
+): Promise<void> {
+  const route = await loadRoute(signal);
+  const model =
+    route.status === 'ready' ? `${route.requestPlan.providerId}/${route.requestPlan.effectiveModelId}` : null;
+  await withFrozenReviewRoute(
+    route,
+    { providerId: executionProviderId, credentialHandle: '' },
+    (reason) =>
+      new AppError('CLOSING_REVIEW_ROUTE_UNAVAILABLE', model ? `closing-review model ${model}: ${reason}` : reason),
+    async () => undefined,
+    lease,
+  );
 }
