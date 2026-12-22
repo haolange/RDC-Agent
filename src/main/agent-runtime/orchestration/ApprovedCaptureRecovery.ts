@@ -14,19 +14,29 @@ import { ownsRdcContextDaemon, rdcContextProcessesExited } from '../../rdc/Owned
 import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
 import type { RdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import type { RecoveryFacts } from './ApprovedCaptureHostContract';
+import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
 
-/** The session-level recovery members of the capture host: the quarantined lease, the fault, the host's recovery. */
+/** The session-level recovery members of the capture host: the unresolved entry, the fault, the host's recovery. */
 export function sessionRecoveryHost(scope: { sessionId: string; projectId: string }, turnId: string) {
   return {
+    pendingRecord(lease?: { contextId: string; leaseVersion: number }) {
+      return rdcLifecycleReceipts.pending(
+        scope.sessionId,
+        scope.projectId,
+        ({ original }) =>
+          !lease ||
+          (original?.native.contextId === lease.contextId && original.native.leaseVersion === lease.leaseVersion),
+      );
+    },
     quarantinedContext() {
       const lease = quarantinedRdcContextLease(scope);
       return lease ? { contextId: lease.contextId, leaseVersion: lease.version } : null;
     },
     sessionFaulted: () => sessionCaptureFaulted(scope),
-    async recoverSession() {
-      await recoverSessionCapture(scope, { kind: 'turn', turnId });
+    async recoverSession(baseline: InvestigationContentRef | null) {
+      await recoverSessionCapture(scope, { kind: 'turn', turnId, baseline });
     },
     bindingCurrent(binding: RdcTurnBinding) {
       const lease = getRdcContextLease(scope.sessionId);

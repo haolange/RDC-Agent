@@ -52,8 +52,6 @@ import type { AgentEventBridgeContext } from '../AgentEventBridge';
 
 const HARD_CAPTURE_INTEGRITY_CODES: ReadonlySet<string> = new Set([
   'RDC_CAPTURE_SCOPE_INVALID',
-  'RDC_RECOVERY_SCOPE_INVALID',
-  'RDC_CAPTURE_HASH_MISMATCH',
   'PLAN_REVIEW_SCOPE_CHANGED',
 ]);
 

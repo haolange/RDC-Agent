@@ -85,27 +85,18 @@ export class ApprovedCaptureController {
   ) {}
 
   /**
-   * Before the model starts: a faulted replay or an unresolved baseline left by any earlier turn is recovered by the
-   * host first, then the user's original position is observed and signed as this turn's baseline. A recovery that
+   * Before live work: a faulted replay or the unresolved baseline this turn answers for is recovered by the host
+   * first, then the user's original position is observed and signed as this turn's baseline. A recovery that
    * rebuilt the replay moves the turn to it first (see `adoptRecoveredReplay`). A recovery that fails ends the turn
    * here, before any tool runs against a replay that cannot be used.
    */
   async initialize(): Promise<void> {
     this.input.host.assertPlan();
     const quarantined = this.input.host.quarantinedContext();
-    const record = this.input.host.pendingRecord();
-    if (record && !this.input.captureScope) {
-      const entry = record.baseline.original?.native;
-      const identity = this.current().binding.identity;
-      if (!entry || !identity || entry.contextId !== identity.contextId || entry.leaseVersion !== identity.version)
-        throw new AppError(
-          'RDC_RECOVERY_SCOPE_INVALID',
-          'the pending entry belongs to another replay; use Capture recovery.',
-        );
-    }
+    const record = this.unresolvedEntry();
     if (quarantined && record && this.continuesChain(record, quarantined)) return this.adoptPendingRecovery(record);
     if (record || this.input.host.sessionFaulted()) {
-      await this.input.host.recoverSession();
+      await this.input.host.recoverSession(record?.ref ?? null);
       if (!this.input.host.bindingCurrent(this.current().binding)) return this.adoptRecoveredReplay(record);
     }
     this.original = await this.input.host.snapshot(this.current().binding, this.input.turn.signal);
@@ -119,6 +110,17 @@ export class ApprovedCaptureController {
       event: 'baseline',
       original: this.original,
     });
+  }
+
+  /**
+   * The entry this turn restores before it works. An approved capture scope answers for whatever the session left
+   * unresolved. Without one the turn answers only for the replay that is open: an entry on another replay neither
+   * stops it nor is restored by it, and stays with the person in Capture.
+   */
+  private unresolvedEntry(): PendingRecord | null {
+    if (this.input.captureScope) return this.input.host.pendingRecord();
+    const identity = this.current().binding.identity;
+    return identity && this.input.host.pendingRecord({ contextId: identity.contextId, leaseVersion: identity.version });
   }
 
   /**
@@ -454,7 +456,7 @@ export class ApprovedCaptureController {
     const from = this.lastVerified;
     let signed: { base: ReceiptBase; intent: InvestigationContentRef } | undefined;
     try {
-      await this.input.host.recoverSession();
+      await this.input.host.recoverSession(this.baseline);
       const original = this.original ?? null;
       const receipt = await this.signRecoveredReplay({
         previous,
@@ -550,15 +552,6 @@ export class ApprovedCaptureController {
         runtimeFingerprint: next.plan.fingerprint,
       };
     this.input.turn.runtimeEpochs.push(epoch);
-  }
-
-  /** The admission decision a recovery would take now; read-only, nothing is signed or changed. */
-  async classifyFault(signal?: AbortSignal): Promise<RdcRecoveryClassification> {
-    this.assertReady();
-    this.input.host.assertPlan();
-    const from = this.verified();
-    if (!from) throw new AppError('RDC_RECOVERY_SCOPE_INVALID', 'no verified approved capture is available.');
-    return (await this.input.host.inspectRecovery(from, this.current().binding, signal)).classification;
   }
 
   /** Join the faulted child before acquiring the shared unsafe-effects lock. */

@@ -92,7 +92,6 @@ export function createApprovedCaptureHost(input: {
   };
   return {
     assertPlan,
-    pendingRecord: () => rdcLifecycleReceipts.pending(input.sessionId, input.projectId),
     ...sessionRecoveryHost(scope, input.turn.turnId),
     prepareReceipts: () => rdcLifecycleReceipts.prepare(),
     async quiescent(mode) {

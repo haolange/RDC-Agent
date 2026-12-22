@@ -33,6 +33,28 @@ it('persists a main-signed lifecycle intent and rejects altered or foreign recei
   }
 });
 
+const lifecyclePoint = (contextId: string) => ({
+  inputId: 'input',
+  contentSha256: 'b'.repeat(64),
+  deviceId: 'device',
+  target: null,
+  isFinalOutput: false,
+  native: {
+    contextId,
+    leaseVersion: 1,
+    replaySessionId: 'replay',
+    captureFileId: 'capture',
+    eventId: 10,
+    replacementCount: 0,
+    replacementFingerprint: 'c'.repeat(64),
+    processIdentity: {
+      status: 'available' as const,
+      daemon: { pid: 10, start_generation: 'windows-filetime:1' },
+      worker: { pid: 11, start_generation: 'windows-filetime:2' },
+    },
+  },
+});
+
 it('finds an unresolved signed baseline after restart and closes only the matching restored position', () => {
   const { resolver, sessionPath } = createInvestigationHarness();
   const receipts = new RdcLifecycleReceipts(resolver, () => 'test-key');
@@ -45,27 +67,7 @@ it('finds an unresolved signed baseline after restart and closes only the matchi
     planHash: 'a'.repeat(64),
     recordedAt: 1,
   };
-  const original = {
-    inputId: 'input',
-    contentSha256: 'b'.repeat(64),
-    deviceId: 'device',
-    target: null,
-    isFinalOutput: false,
-    native: {
-      contextId: 'old',
-      leaseVersion: 1,
-      replaySessionId: 'replay',
-      captureFileId: 'capture',
-      eventId: 10,
-      replacementCount: 0,
-      replacementFingerprint: 'c'.repeat(64),
-      processIdentity: {
-        status: 'available' as const,
-        daemon: { pid: 10, start_generation: 'windows-filetime:1' },
-        worker: { pid: 11, start_generation: 'windows-filetime:2' },
-      },
-    },
-  };
+  const original = lifecyclePoint('old');
   try {
     const baseline = receipts.write({ ...base, event: 'baseline', original });
     expect(new RdcLifecycleReceipts(resolver, () => 'test-key').pending(SESSION_ID, 'p')).toMatchObject({
@@ -93,6 +95,35 @@ it('finds an unresolved signed baseline after restart and closes only the matchi
     expect(() => new RdcLifecycleReceipts(resolver, () => 'wrong-key').pending(SESSION_ID, 'p')).toThrow(
       'signature mismatch',
     );
+  } finally {
+    rmSync(sessionPath, { recursive: true, force: true });
+  }
+});
+
+it('finds the earliest unresolved baseline among those the caller answers for', () => {
+  const { resolver, sessionPath } = createInvestigationHarness();
+  const receipts = new RdcLifecycleReceipts(resolver, () => 'test-key');
+  const sign = (operationId: string, recordedAt: number, contextId: string | null) =>
+    receipts.write({
+      sessionId: SESSION_ID,
+      projectId: 'p',
+      turnId: operationId,
+      operationId,
+      planUri: null,
+      planHash: null,
+      recordedAt,
+      event: 'baseline',
+      original: contextId === null ? null : lifecyclePoint(contextId),
+    });
+  try {
+    const before = sign('before-restart', 1, 'context-1');
+    const without = sign('no-replay-open', 2, null);
+    const open = sign('interrupted', 3, 'context-2');
+    expect(receipts.pending(SESSION_ID, 'p')).toMatchObject({ ref: before, count: 3 });
+    const onOpen = receipts.pending(SESSION_ID, 'p', (entry) => entry.original?.native.contextId === 'context-2');
+    expect(onOpen).toMatchObject({ ref: open, count: 1, latest: { native: { contextId: 'context-2' } } });
+    expect(receipts.pending(SESSION_ID, 'p', (_entry, ref) => ref.uri === without.uri)).toMatchObject({ ref: without });
+    expect(receipts.pending(SESSION_ID, 'p', () => false)).toBeNull();
   } finally {
     rmSync(sessionPath, { recursive: true, force: true });
   }

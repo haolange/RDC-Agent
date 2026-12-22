@@ -148,8 +148,10 @@ beforeEach(() => {
   lease = null;
   opened = null;
   unresolved = true;
-  mock.pending.mockImplementation(() =>
-    unresolved ? { baseline, ref, count: 1, identities: [{ contextId: 'old', processIdentity, stopped: true }] } : null,
+  mock.pending.mockImplementation((_session, _project, accepts = () => true) =>
+    unresolved && accepts(baseline, ref)
+      ? { baseline, ref, count: 1, identities: [{ contextId: 'old', processIdentity, stopped: true }] }
+      : null,
   );
   mock.write.mockImplementation(() => {
     unresolved = false;
@@ -337,13 +339,13 @@ it('rebuilds a quarantined replay with no signed baseline for the owning turn be
   });
   mock.status.mockResolvedValueOnce(stuckContextStatus());
   // The turn recovers under its own lock; nothing else may hold the session meanwhile.
-  await expect(recoverSessionCapture(scope, { kind: 'turn', turnId: 'turn-1' })).rejects.toThrow(
+  await expect(recoverSessionCapture(scope, { kind: 'turn', turnId: 'turn-1', baseline: null })).rejects.toThrow(
     'RDC_RECOVERY_OWNER_INVALID',
   );
   setRdcInteractionLock('s', 'turn-1', true);
   try {
     mock.status.mockResolvedValueOnce(stuckContextStatus());
-    const result = await recoverSessionCapture(scope, { kind: 'turn', turnId: 'turn-1' });
+    const result = await recoverSessionCapture(scope, { kind: 'turn', turnId: 'turn-1', baseline: null });
     expect(result).toMatchObject({ phase: 'ready', contextId: 'new', inputId: 'a' });
     expect(mock.clear).toHaveBeenCalledOnce();
     expect(mock.open).toHaveBeenCalledOnce();
@@ -352,7 +354,35 @@ it('rebuilds a quarantined replay with no signed baseline for the owning turn be
   } finally {
     setRdcInteractionLock('s', 'turn-1', false);
   }
-  await expect(recoverSessionCapture(scope, { kind: 'turn', turnId: 'turn-1' })).rejects.toThrow(
+  await expect(recoverSessionCapture(scope, { kind: 'turn', turnId: 'turn-1', baseline: null })).rejects.toThrow(
     'RDC_RECOVERY_NOT_REQUIRED',
   );
+});
+
+it('gives a turn exactly the recovery it names while an older entry stays for the person', async () => {
+  const asTurn = (entry: typeof ref | null) => ({ kind: 'turn', turnId: 'turn-1', baseline: entry }) as const;
+  setRdcInteractionLock('s', 'turn-1', true);
+  try {
+    // Nothing is faulted, so a turn that does not answer for the entry has nothing to recover.
+    await expect(recoverSessionCapture(scope, asTurn(null))).rejects.toThrow('RDC_RECOVERY_NOT_REQUIRED');
+    state = {
+      ...state,
+      phase: 'error',
+      contextId: 'current',
+      inputId: 'a',
+      captureHash: 'a'.repeat(64),
+      replayDeviceId: 'local',
+    };
+    opened = { contextId: 'current', inputId: 'a' };
+    await recoverSessionCapture(scope, asTurn(null));
+    expect(mock.open).toHaveBeenCalledOnce();
+    expect(mock.restore).not.toHaveBeenCalled();
+    expect(mock.write).not.toHaveBeenCalled();
+    expect(captureRecoveryStatus(scope)).toMatchObject({ kind: 'restore', original: { eventId: 42 } });
+
+    await recoverSessionCapture(scope, asTurn(ref));
+    expect(mock.write).toHaveBeenCalledWith(expect.objectContaining({ event: 'resolved', baseline: ref }));
+  } finally {
+    setRdcInteractionLock('s', 'turn-1', false);
+  }
 });

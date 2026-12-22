@@ -139,6 +139,8 @@ const receiptSchema = z
   ])
   .refine((receipt) => (receipt.planUri === null) === (receipt.planHash === null), 'Plan URI and hash must be paired.');
 export type RdcLifecycleReceipt = z.infer<typeof receiptSchema>;
+/** The signed user position a turn started from. */
+export type RdcLifecycleBaseline = Extract<RdcLifecycleReceipt, { event: 'baseline' }>;
 export type RdcLifecyclePoint = z.infer<typeof point>;
 
 /** A replay restart may change native IDs; the saved user position must still match. */
@@ -249,13 +251,18 @@ export class RdcLifecycleReceipts {
       .filter((item) => item.value.projectId === projectId);
   }
 
-  /** Reconstruct unresolved user positions from signed session artifacts, without resuming execution. */
+  /**
+   * The earliest unresolved user position, reconstructed from signed session artifacts without resuming execution.
+   * `accepts` narrows it to the entries the caller answers for; the others stay unresolved.
+   */
   pending(
     sessionId: string,
     projectId: string,
+    accepts: (baseline: RdcLifecycleBaseline, ref: InvestigationContentRef) => boolean = () => true,
   ): {
-    baseline: Extract<RdcLifecycleReceipt, { event: 'baseline' }>;
+    baseline: RdcLifecycleBaseline;
     ref: InvestigationContentRef;
+    /** How many accepted entries are unresolved. */
     count: number;
     identities: Array<{ contextId: string; processIdentity: RdcProcessIdentity; stopped: boolean }>;
     /** The most recent position main observed and signed in this chain. */
@@ -263,8 +270,7 @@ export class RdcLifecycleReceipts {
   } | null {
     const values = this.readAll(sessionId, projectId);
     const baselines = values.filter(
-      (item): item is typeof item & { value: Extract<RdcLifecycleReceipt, { event: 'baseline' }> } =>
-        item.value.event === 'baseline',
+      (item): item is typeof item & { value: RdcLifecycleBaseline } => item.value.event === 'baseline',
     );
     const resolved = values.filter(
       (item): item is typeof item & { value: Extract<RdcLifecycleReceipt, { event: 'resolved' }> } =>
@@ -286,6 +292,7 @@ export class RdcLifecycleReceipts {
             );
           }),
       )
+      .filter((item) => accepts(item.value, item.ref))
       .sort(
         (a, b) => a.value.recordedAt - b.value.recordedAt || a.value.operationId.localeCompare(b.value.operationId),
       );

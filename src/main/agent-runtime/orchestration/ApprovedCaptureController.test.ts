@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bindRdcTurn, freezeRdcTurnBinding, getRdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
 import { noteRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import { RdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
@@ -51,11 +51,12 @@ function point(inputId: string, eventId: number): RdcLifecyclePoint {
 function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture') {
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
   turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
-  const firstBinding = freezeRdcTurnBinding(cli, [], null);
-  bindRdcTurn(turn.runtimePlan, firstBinding);
   let current: RdcLifecyclePoint | null = point('a', 42);
-  // The owning lease the binding froze; a test that models a rebuilt replay moves it with `rebind`.
-  let lease: RdcLeaseIdentity | null = null;
+  // The owning lease the binding froze; a test that models a rebuilt replay moves it with `rebind`. A turn without a
+  // plan is given a controller only over a replay it owns.
+  let lease: RdcLeaseIdentity | null = entry === 'direct' ? leaseOf(current) : null;
+  const firstBinding = freezeRdcTurnBinding(cli, [], lease);
+  bindRdcTurn(turn.runtimePlan, firstBinding);
   let quarantined: { contextId: string; leaseVersion: number } | null = null;
   let sequence = 1;
   const receipts: RdcLifecycleReceipt[] = [];
@@ -337,7 +338,11 @@ it('restores the signed entry through session recovery after a failed switch clo
   });
 
   expect(await f.controller.restore()).toMatchObject({ changed: true });
-  expect(f.host.recoverSession).toHaveBeenCalledOnce();
+  // This turn's own signed entry, whatever older one the session still holds.
+  expect(f.host.recoverSession).toHaveBeenCalledExactlyOnceWith({
+    uri: 'session://tool-outputs/1.json',
+    expectedHash: `sha256:${'a'.repeat(64)}`,
+  });
   expect(f.host.open).toHaveBeenCalledOnce();
   expect(f.turn.runtimeEpochs).toHaveLength(1);
   expect(f.receipts.slice(-3)).toMatchObject([
@@ -545,7 +550,7 @@ it('has the host recover an earlier plan position or a faulted replay before sig
   const f = fixture();
   vi.mocked(f.host.pendingRecord).mockReturnValueOnce(pendingRecord('session://plans/other.md'));
   await f.controller.initialize();
-  expect(f.host.recoverSession).toHaveBeenCalledOnce();
+  expect(f.host.recoverSession).toHaveBeenCalledExactlyOnceWith(pendingRecord().ref);
   // Restoring the earlier position on the same replay keeps the frozen binding: no new runtime identity.
   expect(f.host.reprepare).not.toHaveBeenCalled();
   expect(f.receipts.map((value) => value.event)).toEqual(['baseline']);
@@ -560,6 +565,12 @@ it('has the host recover an earlier plan position or a faulted replay before sig
   expect(faulted.receipts).toHaveLength(0);
   expect(() => faulted.controller.assertLiveAccess()).toThrow('RDC_INITIAL_STATE_UNVERIFIED');
 });
+
+const onLease =
+  (lease?: { contextId: string; leaseVersion: number }) =>
+  (entry: { original: RdcLifecyclePoint | null }): boolean =>
+    !lease ||
+    (entry.original?.native.contextId === lease.contextId && entry.original.native.leaseVersion === lease.leaseVersion);
 
 function pendingRecord(planUri = 'session://plans/p.md') {
   const original = point('a', 42);
@@ -669,6 +680,65 @@ it('leaves a replay rebuilt at the start of a turn without an approved plan to t
   await expect(f.controller.initialize()).rejects.toThrow('RDC_REPLAY_REBUILT_NEXT_TURN');
   expect(f.host.reprepare).not.toHaveBeenCalled();
   expect(f.receipts).toHaveLength(0);
+});
+
+describe('a turn without a capture scope beside an entry an earlier turn left on another replay', () => {
+  it('works on the open replay and leaves that entry for the person to restore', async () => {
+    const f = fixture('direct');
+    const { resolver, sessionPath } = createInvestigationHarness('rdc-older-entry-', { sessionId: 's' });
+    const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+    const older = point('b', 42);
+    older.native.contextId = 'context-before-restart';
+    const unresolved = receipts.write({
+      ...pendingRecord().baseline,
+      planUri: null,
+      planHash: null,
+      original: older,
+    });
+    f.host.writeReceipt = (receipt) => receipts.write(receipt);
+    f.host.pendingRecord = (lease) => receipts.pending('s', 'p', onLease(lease));
+    try {
+      await f.controller.initialize();
+      expect(() => f.controller.assertLiveAccess()).not.toThrow();
+      expect(f.controller.readiness()).toEqual({ state: 'ready' });
+      expect(f.host.recoverSession).not.toHaveBeenCalled();
+
+      // The turn closes its own entry; the older one is still there for Capture to offer.
+      expect(await f.controller.recordTerminalRestoration()).toBe(true);
+      expect(receipts.pending('s', 'p')).toMatchObject({ ref: unresolved, count: 1 });
+
+      // An entry on the replay that is open is still restored first, though an older one is unresolved.
+      const interrupted = receipts.write({
+        ...pendingRecord().baseline,
+        planUri: null,
+        planHash: null,
+        operationId: 'interrupted',
+        recordedAt: Date.now(),
+      });
+      const next = fixture('direct');
+      next.host.pendingRecord = f.host.pendingRecord;
+      await next.controller.initialize();
+      expect(next.host.recoverSession).toHaveBeenCalledExactlyOnceWith(interrupted);
+    } finally {
+      rmSync(sessionPath, { recursive: true, force: true });
+    }
+  });
+
+  it('rebuilds the open replay when that one is faulted, not the one the entry names', async () => {
+    const f = fixture('direct');
+    const older = pendingRecord();
+    older.baseline.original.native.contextId = 'context-before-restart';
+    f.host.pendingRecord = (lease) => (onLease(lease)(older.baseline) ? older : null);
+    vi.mocked(f.host.sessionFaulted).mockReturnValueOnce(true);
+    const rebuilt = point('a', 42);
+    rebuilt.native.contextId = 'context-a-rebuilt';
+    vi.mocked(f.host.recoverSession).mockImplementationOnce(async () => {
+      f.setCurrent(rebuilt);
+      f.rebind(rebuilt);
+    });
+    await expect(f.controller.initialize()).rejects.toThrow('RDC_REPLAY_REBUILT_NEXT_TURN');
+    expect(f.host.recoverSession).toHaveBeenCalledExactlyOnceWith(null);
+  });
 });
 
 it('lets a quarantined lease recover first, then restores the entry position on the new lease', async () => {
