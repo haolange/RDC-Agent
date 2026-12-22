@@ -9,7 +9,6 @@ import {
   enforceMissionTurnReadiness,
 } from '../../investigation/missionCompletionContract';
 import { INDEPENDENT_REVIEW_PROFILE_ID } from '../../sessions/run/investigationPlanContract';
-import { tokenizerService } from '../core/TokenizerService';
 import { scopedMemoryStores } from '../memory/MemoryStore';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { AgentOrchestrator } from './AgentOrchestrator';
@@ -72,7 +71,6 @@ export function createAgentOrchestrator(): AgentOrchestrator {
     validateCompletionReadiness: async (input) => enforceMissionTurnReadiness(await withCurrentReviews(input)),
     slots,
     deferredActivation,
-    tokenizerService,
     tools,
     toolExecutors,
   });

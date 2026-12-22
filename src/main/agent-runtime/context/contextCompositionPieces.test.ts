@@ -23,7 +23,6 @@ const messages: unknown[] = [
 function request(read: (message: unknown) => unknown, reportedInputTokens?: number): CompositionRequest {
   return {
     id: 'llm-call-1',
-    modelId: 'gpt-test',
     segments: [],
     tools: [{ name: 'read_file', description: 'Read a file.', parameters: { type: 'object' } }],
     messages: messages.map((message) => ({ hash: encodePart(message).hash, read: () => read(message) })),

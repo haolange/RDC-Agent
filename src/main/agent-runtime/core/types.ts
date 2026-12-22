@@ -143,6 +143,7 @@ export type StopReason = 'stop' | 'length' | 'toolUse' | 'error' | 'aborted' | '
 /** 一次推理的 token 使用与可选成本。 */
 export interface Usage {
   inputTokens: number;
+  /** Everything the model produced, its reasoning included, whichever way the wire reports it. */
   outputTokens: number;
   totalTokens: number;
   /** Provider-confirmed service speed for this request. */
@@ -163,7 +164,7 @@ export interface Usage {
    * Omitted when the provider reported no cache telemetry.
    */
   cacheMissTokens?: number;
-  /** Provider 上报的 reasoning tokens；未提供时缺省。 */
+  /** Provider 上报的 reasoning tokens，`outputTokens` 的一部分；未提供时缺省。 */
   reasoningTokens?: number;
   /** 可选成本信息（单位：美元）。 */
   cost?: {

@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ContextManager, convertAgentMessagesToLlm } from '../agent/ContextManager';
+import { tokenizerService } from '../core/TokenizerService';
 import { PromptTokenAnchor } from './PromptTokenAnchor';
 import { RecoverableContextWindow } from './RecoverableContextWindow';
-import type { AgentMessage, AssistantMessage, Message, ToolResultMessage, UserMessage } from '../core/types';
+import type {
+  AgentMessage,
+  AssistantMessage,
+  Message,
+  ProviderContinuationArtifact,
+  ToolResultMessage,
+  UserMessage,
+} from '../core/types';
 
 const user = (content: string): UserMessage => ({ role: 'user', content, timestamp: 1 });
 
@@ -281,5 +289,107 @@ describe('PromptTokenAnchor', () => {
     expect(anchor.estimateTailTokens(step2, 2)).toBe(2_000);
     // Unobserved split index before earliest observed boundary falls back to local estimation: 3 * 3,000 = 9,000.
     expect(anchor.estimateTailTokens(step2, 1)).toBe(9_000);
+  });
+
+  it('compacts near the real threshold when each step carries long encrypted reasoning, and keeps several steps', async () => {
+    const threshold = 40_000;
+    const overhead = 5_000;
+    const outputTokens = 2_000;
+    /** Ten reasoning items a step, each stored with its ciphertext twice and the host's identity fields. */
+    const reasoning = (step: number): AssistantMessage['content'] =>
+      Array.from({ length: 10 }, (_, item) => {
+        const encrypted = `${step}-${item}-`.padEnd(1_100, 'gAAAAABx');
+        return {
+          type: 'thinking',
+          text: '',
+          kind: 'opaque',
+          source: 'unknown',
+          visibility: 'hidden',
+          continuation: {
+            origin: { contractHash: 'c'.repeat(1_500) },
+            encryptedContent: encrypted,
+            raw: { type: 'reasoning', summary: [], encrypted_content: encrypted },
+          } as unknown as ProviderContinuationArtifact,
+        };
+      });
+    const step = (index: number): AgentMessage[] => [
+      {
+        ...assistant(''),
+        content: [...reasoning(index), { type: 'toolCall', id: `c${index}`, name: 'rdc_probe', arguments: { index } }],
+        usage: { inputTokens: 0, outputTokens, totalTokens: outputTokens },
+        stopReason: 'toolUse',
+      },
+      {
+        role: 'toolResult',
+        toolCallId: `c${index}`,
+        toolName: 'rdc_probe',
+        content: [{ type: 'text', text: `event ${index}: blend enabled` }],
+        isError: false,
+        timestamp: 3,
+      },
+    ];
+    /** What the provider charges: a reply at the size it reported, everything else by the tokenizer. */
+    const charged = (window: AgentMessage[]) =>
+      overhead +
+      window.reduce(
+        (sum, message) =>
+          sum +
+          (message.role === 'assistant'
+            ? (message as AssistantMessage).usage.outputTokens
+            : tokenizerService.countMessagesTokens([message as Message])),
+        0,
+      );
+
+    const reports: Array<{ tokensBefore?: number; tokensAfter?: number }> = [];
+    let manager!: ContextManager;
+    const anchor = new PromptTokenAnchor({
+      estimateMessages: (messages) => manager.estimateTokens(messages),
+      estimateLlmMessages: (messages) => tokenizerService.countMessagesTokens(messages),
+      estimateOverhead: () => overhead,
+    });
+    const window = new RecoverableContextWindow({
+      tokenLimit: threshold,
+      estimate: (messages) => manager.estimateTokens(messages),
+      measureOccupancy: (messages) => anchor.predictWindowPromptTokens(messages),
+      triggerLimit: threshold,
+      tailTokens: (messages, start) => anchor.estimateTailTokens(messages, start),
+      adoptOccupancy: (messages, tokens) => anchor.adoptWindow(messages, tokens),
+      save: async () => ({ uri: 'session://tool-outputs/src.json', hash: 'h1', context: '{}' }),
+      generate: async () => ({
+        ...user('compacted handoff'),
+        derivedContext: { viewId: 'v1', handoffId: 'h1', sourceHash: 's1' },
+      }),
+      verify: async () => {},
+    });
+    manager = new ContextManager({
+      contextTokenLimit: threshold,
+      measureOccupancy: (messages) => anchor.predictWindowPromptTokens(messages),
+      triggerLimit: threshold,
+      compact: (messages, signal, onProgress) => window.prepare(messages, signal, onProgress),
+    });
+
+    const history: AgentMessage[] = [user('头发高光过曝，找出根因')];
+    let compactions = 0;
+    let before = 0;
+    for (let index = 1; index <= 60; index += 1) {
+      const result = await manager.compress(history, undefined, (progress) => {
+        if (progress.status === 'complete') reports.push(progress);
+      });
+      anchor.recordTransformResult(result.messages);
+      if (result.summary) {
+        compactions += 1;
+        const { tokensBefore = 0, tokensAfter = 0 } = reports.at(-1) ?? {};
+        // The step that crossed the line is the only one the provider has not reported yet.
+        expect(before + outputTokens).toBeGreaterThan(threshold * 0.95);
+        expect(Math.abs(tokensBefore / threshold - 1)).toBeLessThan(0.05);
+        expect(Math.abs(tokensAfter / charged(result.messages) - 1)).toBeLessThan(0.05);
+        expect(result.messages.filter((message) => message.role === 'assistant').length).toBeGreaterThanOrEqual(4);
+      }
+      anchor.recordCommittedRequest(`req-${index}`);
+      before = charged(result.messages);
+      anchor.observeResponseUsage(`req-${index}`, before);
+      history.push(...step(index));
+    }
+    expect(compactions).toBeGreaterThanOrEqual(3);
   });
 });

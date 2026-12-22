@@ -1,10 +1,8 @@
 import { ContextManager } from '../agent/ContextManager';
-import { tokenizerService } from '../core/TokenizerService';
 import type { AgentMessage, Message } from '../core/types';
 
 export interface TurnPreparationComputationInput {
   messages: AgentMessage[];
-  modelId: string;
   messageBudget: number;
   imageTokenAdjustment: number;
   signal?: AbortSignal;
@@ -25,11 +23,7 @@ export interface TurnPreparationComputationResult {
 export async function computeTurnPreparation(
   input: TurnPreparationComputationInput,
 ): Promise<TurnPreparationComputationResult> {
-  const contextManager = new ContextManager({
-    modelId: input.modelId,
-    contextTokenLimit: input.messageBudget,
-    tokenizer: tokenizerService,
-  });
+  const contextManager = new ContextManager({ contextTokenLimit: input.messageBudget });
   const beforeConversationTokens = contextManager.estimateTokens(input.messages) + input.imageTokenAdjustment;
   input.signal?.throwIfAborted();
   // No model call or window installation in the preparation worker.

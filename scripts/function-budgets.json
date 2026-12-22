@@ -6,7 +6,7 @@
   },
   "exceptions": {
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
-      "lines": 159
+      "lines": 158
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
       "lines": 211
@@ -32,7 +32,7 @@
       "complexity": 52
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 319
+      "lines": 318
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 215

@@ -4,6 +4,7 @@ vi.mock('./CompactionHandoffRuntime', () => ({ executeCompactionHandoff: execute
 vi.mock('../prompt/AuxiliaryRequest', () => ({
   assistantMessageText: () => '## Goal\nPreserve normal highlights\n## Critical Context\nIBL remains unverified.',
 }));
+import { encode } from 'gpt-tokenizer';
 import { generateCompactionSections } from './CompactionHandoffService';
 import type { CompactionHandoffExecution } from './CompactionHandoffRuntime';
 const execution = {
@@ -35,12 +36,19 @@ it('gives the handoff the output limit of an ordinary reply, bounded by the room
     return execute.mock.lastCall?.[0].maxTokens as number;
   };
   expect(await limitFor(128_000, 'short')).toBe(128_000);
-  const crowded = await limitFor(128_000, 'evidence '.repeat(60_000));
+  const crowded = await limitFor(128_000, 'evidence '.repeat(130_000));
   expect(crowded).toBeGreaterThan(8192);
   expect(crowded).toBeLessThan(80_000);
 });
+it('counts a Chinese transcript by the tokenizer, so its reply still fits beside it', async () => {
+  const transcript = Array.from({ length: 4_000 }, (_, i) => `第${i}步：头发高光过曝，根因还没有确认。`).join('\n');
+  const plan = { ...execution.plan, contextWindowTokens: 200_000, maxOutputTokens: 190_000 };
+  await generateCompactionSections({ ...execution, transcript, plan });
+  const maxTokens = execute.mock.lastCall?.[0].maxTokens as number;
+  expect(maxTokens + encode(transcript).length).toBeLessThanOrEqual(plan.contextWindowTokens);
+});
 it('rejects oversized original sources without trimming or making a provider call', async () => {
-  await expect(generateCompactionSections({ ...execution, transcript: 'x'.repeat(500000) })).rejects.toThrow(
+  await expect(generateCompactionSections({ ...execution, transcript: 'evidence '.repeat(60_000) })).rejects.toThrow(
     'COMPACTION_SOURCE_TOO_LARGE',
   );
   expect(execute).not.toHaveBeenCalled();

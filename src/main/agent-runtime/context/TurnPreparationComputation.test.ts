@@ -12,7 +12,6 @@ describe('turn preparation worker computation', () => {
     const original = structuredClone(messages);
     const result = await computeTurnPreparation({
       messages,
-      modelId: 'model',
       messageBudget: 80,
       imageTokenAdjustment: 0,
     });
@@ -30,7 +29,6 @@ describe('turn preparation worker computation', () => {
       pool.run(
         {
           messages: [user('current prompt', 1)],
-          modelId: 'model',
           messageBudget: 1_000,
           imageTokenAdjustment: 0,
         },

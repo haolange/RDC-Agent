@@ -106,6 +106,7 @@ const GEMINI_USAGE_FIELDS: UsageFieldMap<NonNullable<GeminiStreamChunk['usageMet
   inputTokens: (usage) => usage.promptTokenCount,
   outputTokens: (usage) => usage.candidatesTokenCount,
   totalTokens: (usage) => usage.totalTokenCount,
+  reasoningTokens: (usage) => usage.thoughtsTokenCount,
 };
 
 export interface GeminiProviderOptions {

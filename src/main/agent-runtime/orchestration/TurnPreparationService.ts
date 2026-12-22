@@ -318,7 +318,6 @@ export class TurnPreparationService {
       const computation = await turnPreparationWorkerPool.run(
         {
           messages,
-          modelId: input.requestPlan.effectiveModelId,
           messageBudget,
           imageTokenAdjustment: input.imageTokenAdjustment,
         },

@@ -1,15 +1,16 @@
 /**
  * TokenizerService — 基于 gpt-tokenizer 的真实 Token 计数服务。
  *
- * 包装 gpt-tokenizer 的 `encode`，按文本缓存计数；没有模型或编码失败时回退到字符估算。
+ * 包装 gpt-tokenizer 的 `encode`，按文本缓存计数；编码失败时回退到字符估算。
  *
- * countMessagesTokens 覆盖全部计费内容块：text、image（尺寸估算）、
- * toolCall（名称 + JSON 参数）、thinking（可读文本或 opaque continuation payload）。
+ * countMessagesTokens 按下一次请求真正发送的内容计数（规则见 docs/contracts/runtime-kernel.md）：text、image（尺寸估算）、
+ * toolCall（名称 + JSON 参数）与会送回的推理。带推理制品且有实报输出的回复，整条按实报计。
  * Opaque continuation 只按字节计量，绝不解读或升格为可读 thinking。
  */
 
 import { encode } from 'gpt-tokenizer';
 import { estimateBase64ImageTokens } from '../../runtime/imageTokens';
+import type { ProviderContinuationArtifact } from './types';
 
 /** 字符估算：4 characters ≈ 1 token（回退方案）。 */
 const CHAR_PER_TOKEN = 4;
@@ -19,6 +20,29 @@ const CACHE_MIN_CHARS = 256;
 /** The cache keeps its keys alive, so it is bounded by the characters it holds rather than by entry count. */
 const CACHE_MAX_CHARS = 16_000_000;
 const CACHE_MAX_TEXT_CHARS = CACHE_MAX_CHARS / 8;
+
+type ContentBlock = Record<string, unknown>;
+
+/** A message as it is counted: a conversation message, or any part of one with the same fields. */
+export interface CountedMessage {
+  role: string;
+  content?: unknown;
+  usage?: { outputTokens?: number };
+}
+
+const opaqueTokens = (payload: string): number => Math.ceil(payload.length / CHAR_PER_TOKEN);
+
+const isReplayedReasoning = (block: ContentBlock): boolean => block.type === 'thinking' && Boolean(block.continuation);
+
+/**
+ * A reply whose reasoning goes back with it, at the size its provider reported: the provider charges the reasoning it
+ * gets back as it charged producing it, and the stored ciphertext's length says little about that.
+ */
+function reportedReplyTokens(message: CountedMessage): number | undefined {
+  const reported = message.usage?.outputTokens;
+  if (message.role !== 'assistant' || !reported || !Array.isArray(message.content)) return undefined;
+  return (message.content as ContentBlock[]).some(isReplayedReasoning) ? reported : undefined;
+}
 
 export class TokenizerService {
   /**
@@ -31,18 +55,16 @@ export class TokenizerService {
 
   /**
    * 计算文本的 token 数。
-   * 有模型时用 gpt-tokenizer 精确计数（按文本缓存），否则或编码失败时回退到字符估算。
+   * 用 gpt-tokenizer 精确计数（按文本缓存），编码失败时回退到字符估算。
    */
-  countTokens(text: string, modelId?: string): number {
+  countTokens(text: string): number {
     if (!text) return 0;
-    if (modelId) {
-      try {
-        return this.encodedLength(text);
-      } catch {
-        // gpt-tokenizer rejects texts that contain special tokens; those are estimated.
-      }
+    try {
+      return this.encodedLength(text);
+    } catch {
+      // gpt-tokenizer rejects texts that contain special tokens; those are estimated.
+      return Math.ceil(text.length / CHAR_PER_TOKEN);
     }
-    return Math.ceil(text.length / CHAR_PER_TOKEN);
   }
 
   private encodedLength(text: string): number {
@@ -64,21 +86,23 @@ export class TokenizerService {
     return count;
   }
 
-  /**
-   * 计算多条消息的总 token 数（含消息格式开销）。
-   * 覆盖 text / image / toolCall / thinking(continuation) 四类内容块。
-   */
-  countMessagesTokens(messages: Array<{ role: string; content?: unknown }>, modelId?: string): number {
+  /** 计算多条消息的总 token 数（含消息格式开销；实报的回复已包含它）。 */
+  countMessagesTokens(messages: readonly CountedMessage[]): number {
     let total = 0;
     for (const msg of messages) {
+      const reported = reportedReplyTokens(msg);
+      if (reported !== undefined) {
+        total += reported;
+        continue;
+      }
       // 每条消息约 4 token 的格式开销
       total += 4;
       const content = msg.content;
       if (typeof content === 'string') {
-        total += this.countTokens(content, modelId);
+        total += this.countTokens(content);
       } else if (Array.isArray(content)) {
-        for (const block of content as Array<Record<string, unknown>>) {
-          total += this.countBlockTokens(block, modelId);
+        for (const block of content as ContentBlock[]) {
+          total += this.countBlockTokens(block);
         }
       }
     }
@@ -87,9 +111,9 @@ export class TokenizerService {
     return total;
   }
 
-  private countBlockTokens(block: Record<string, unknown>, modelId?: string): number {
+  private countBlockTokens(block: ContentBlock): number {
     if (block.type === 'text' && typeof block.text === 'string') {
-      return this.countTokens(block.text, modelId);
+      return this.countTokens(block.text);
     }
     if (block.type === 'image' && typeof block.data === 'string' && typeof block.mimeType === 'string') {
       return estimateBase64ImageTokens(block.mimeType, block.data);
@@ -102,23 +126,22 @@ export class TokenizerService {
       } catch {
         argsText = '';
       }
-      return this.countTokens(name + argsText, modelId);
+      return this.countTokens(name + argsText);
     }
-    if (block.type === 'thinking') {
-      // Opaque continuation payload 按序列化字节计量（回放时它占请求体）；
-      // 无 continuation 时按可读文本计量。
-      if (block.continuation !== undefined && block.continuation !== null) {
-        try {
-          return Math.ceil(JSON.stringify(block.continuation).length / CHAR_PER_TOKEN);
-        } catch {
-          return 0;
-        }
-      }
-      if (typeof block.text === 'string') {
-        return this.countTokens(block.text, modelId);
-      }
-    }
-    return 0;
+    // Reasoning without a continuation is never sent back.
+    return isReplayedReasoning(block) ? this.replayedReasoningTokens(block) : 0;
+  }
+
+  /** The one form a provider gets its reasoning back in; the artifact's identity and integrity fields are never sent. */
+  private replayedReasoningTokens(block: ContentBlock): number {
+    const { raw, reasoningContent, signature, thoughtSignature, encryptedContent, redactedContent, opaqueState } =
+      block.continuation as Partial<ProviderContinuationArtifact>;
+    if (raw) return opaqueTokens(JSON.stringify(raw));
+    if (reasoningContent) return this.countTokens(reasoningContent);
+    const signed = signature ?? thoughtSignature;
+    // A signature is sent with the text it signs.
+    if (signed) return this.countTokens(typeof block.text === 'string' ? block.text : '') + opaqueTokens(signed);
+    return opaqueTokens(encryptedContent ?? redactedContent ?? opaqueState ?? '');
   }
 }
 

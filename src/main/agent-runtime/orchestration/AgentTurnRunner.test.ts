@@ -19,7 +19,6 @@ vi.mock('../../settings/settings-core/SettingsService', () => ({
 }));
 
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
-import { TokenizerService } from '../core/TokenizerService';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import { AgentTurnRunner } from './AgentTurnRunner';
 import { isSuccessfulProviderResponse } from './AgentSlotFactory';
@@ -42,7 +41,6 @@ function createRunner(): AgentTurnRunner {
     deferredActivation: {
       resolveActivatedSet: () => new Set<string>(),
     } as unknown as DeferredToolActivationTracker,
-    tokenizerService: new TokenizerService(),
     tools: {
       resolveRuntimeTools: () => ({ toolMap: new Map(), definitions: [], deferredDefinitions: [] }),
       createToolSignature: () => '',

@@ -10,7 +10,6 @@ import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { generateEventId, nowMs } from '@shared/utils/id';
 import { delegatedArtifactReferences } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { providerFirstByteTimeoutMs } from '../providers/internal/streamWatchdog';
-import { TokenizerService } from '../core/TokenizerService';
 import { isExplicitStructuredToolCallingRejection } from '../capabilities/RouteCapabilityResolver';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
@@ -99,7 +98,6 @@ export interface AgentTurnRunnerDeps {
   validateCompletionReadiness: TurnCompletionReadinessValidator;
   slots: AgentSlotRegistry;
   deferredActivation: DeferredToolActivationTracker;
-  tokenizerService: TokenizerService;
   tools: RuntimeToolResolver;
   toolExecutors: TurnToolExecutors;
 }

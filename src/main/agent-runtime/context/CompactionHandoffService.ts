@@ -1,7 +1,7 @@
 import { AppError } from '@shared/errors/appError';
 import { resolveTurnOutputTokens } from '@shared/utils/contextBudget';
 import { assistantMessageText } from '../prompt/AuxiliaryRequest';
-import { ContextManager } from '../agent/ContextManager';
+import { tokenizerService } from '../core/TokenizerService';
 import { executeCompactionHandoff, type CompactionHandoffExecution } from './CompactionHandoffRuntime';
 import { parseModelHandoffSections } from './StructuredHandoffBuilder';
 
@@ -11,8 +11,7 @@ const MIN_OUTPUT_ROOM_TOKENS = 8192;
 /** Frozen route, credentials and cancellation are owned by the calling execution. */
 export async function generateCompactionSections(input: CompactionHandoffExecution) {
   input.signal?.throwIfAborted();
-  const estimator = new ContextManager({ contextTokenLimit: input.plan.contextWindowTokens });
-  const promptTokens = estimator.estimateTokens([{ role: 'user', content: input.transcript, timestamp: 0 }]);
+  const promptTokens = tokenizerService.countMessagesTokens([{ role: 'user', content: input.transcript }]);
   // The same limit as an ordinary reply: a reasoning model's thinking is charged to it before the handoff's text.
   const maxTokens = resolveTurnOutputTokens({
     contextWindowTokens: input.plan.contextWindowTokens,
