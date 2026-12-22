@@ -547,14 +547,14 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| K1 收尾复核路由开工前核验 | 待用户确认（批准计划与获批执行准备时解析复核路由并租用一次凭据，失败以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合；详情写明复核模型与失败的一步） | 待用户确认（12-22 未登录 Grok 时批准即拒，审计码 CLOSING_REVIEW_ROUTE_UNAVAILABLE。正式批准后复核 6 次 CLOSING_REVIEW_INVALID，原因见 O1） |
-| K2 Mission 不是委派目标 | 待用户确认（`completion-contract: investigation-report` 的 profile 不能作为 `subagent` 目标，省略 `profile` 回落到 Mission 自己时同样拒绝，拒绝信息列出可委派对象；General 的 `agents` 去掉三个 Mission，内置 profile 合同断言不再列入；12-21 Gemini 运行里子 debugger 连续 7 次收不了尾） | 执行中（WhiteHair 仅派 executor、researcher，BlackHair 暂缓） |
-| K3 工具失败带登记码 | 待用户确认（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，任务文件损坏用 `STORAGE_CORRUPT`，ESLint 拒绝该目录的裸 `Error`；委派胶囊用 `DELEGATION_CAPSULE_INVALID`，`skill_read` 与 `plan_artifact` 的失败带码，`rdc_probe` 不再从文本猜码；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 执行中（WhiteHair 5 次失败、0 次拒绝，UNCODED 0 次） |
+| K1 收尾复核路由开工前核验 | 待用户确认（批准计划与获批执行准备时解析复核路由并租用一次凭据，失败以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合；详情写明复核模型与失败的一步） | 待用户确认（12-22 未登录 Grok 时批准即拒，CLOSING_REVIEW_ROUTE_UNAVAILABLE。原会话续测 Sol 三次均给出裁决） |
+| K2 Mission 不是委派目标 | 待用户确认（`completion-contract: investigation-report` 的 profile 不能作为 `subagent` 目标，省略 `profile` 回落到 Mission 自己时同样拒绝，拒绝信息列出可委派对象；General 的 `agents` 去掉三个 Mission，内置 profile 合同断言不再列入；12-21 Gemini 运行里子 debugger 连续 7 次收不了尾） | 执行中（续测仅派 executor、shader-analyst、reporter、verifier，BlackHair 暂缓） |
+| K3 工具失败带登记码 | 待用户确认（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，任务文件损坏用 `STORAGE_CORRUPT`，ESLint 拒绝该目录的裸 `Error`；委派胶囊用 `DELEGATION_CAPSULE_INVALID`，`skill_read` 与 `plan_artifact` 的失败带码，`rdc_probe` 不再从文本猜码；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 执行中（新增工具失败 82 次，含预算拒绝 45 次，UNCODED 0 次） |
 | K4 计划规则写进工具说明 | 待用户确认（`plan_artifact` 的正文说明写明内部引用放哪里，`requiredOutputs` 的约束写进参数 schema；12-21 被拒 5 次） | 执行中（计划先后报 PLAN_INVESTIGATION_INVALID、PLAN_BODY_INTERNAL_REFERENCE，第三次提交成功） |
 | K5 计划记录知识检索 | 待用户确认（调查计划必填 `knowledgeRetrieval`，按界面语言渲染为「历史知识」或「Knowledge」一节，放在执行引用之前并同样不许出现内部引用；委派名单含 researcher 的 Mission 提交前须有一次 researcher 子执行结束，成败不限，以会话 `delegations/` 里的委派记录为准；补不补网页检索由 researcher 判断；规划与 Debugger 方法文本同步；12-21 GPT 三次规划都没派 researcher，同一方法下 Grok 第一步就派了） | 执行中（归档计划含「历史知识」，规划派 researcher，未查网页。小检查两次 PLAN_KNOWLEDGE_RETRIEVAL_MISSING） |
-| K6 WorldState 由宿主事实判定 | 待用户确认（写入者持有回放时，`world_state` 按该回放的签名回执判定：没有生效干预为 baseline，干预全部撤销过为 restored_baseline，有生效干预为 experiment；`unknown` 由宿主填上并在结果列出，与有无生效干预矛盾的写法以 `INVESTIGATION_WORLD_STATE_CONFLICT` 拒绝，回执有读不了的则保持原样；12-21 写下的 WorldState 全是 unknown） | 待执行（WhiteHair 只读观察未写 WorldState） |
+| K6 WorldState 由宿主事实判定 | 待用户确认（写入者持有回放时，`world_state` 按该回放的签名回执判定：没有生效干预为 baseline，干预全部撤销过为 restored_baseline，有生效干预为 experiment；`unknown` 由宿主填上并在结果列出，与有无生效干预矛盾的写法以 `INVESTIGATION_WORLD_STATE_CONFLICT` 拒绝，回执有读不了的则保持原样；12-21 写下的 WorldState 全是 unknown） | 待用户确认（只读观察 7 条 WorldState 均为 baseline、valid，含 1 个被替换版本） |
 | K7 Copilot 缓存契约 | 待用户确认（GitHub Copilot 的 Chat Completions 路由按运行观察声明自动前缀缓存，另两条路由保持未知） | 无需 |
-| K8 会话统计脚本 | 待用户确认（`scripts/session-profile.mjs`：分工、委派胶囊、知识与网页调用、记录分布、按码失败、压缩与峰值；只输出 ID 与计数） | 执行中（WhiteHair 三份 JSON 已生成，BlackHair 暂缓） |
+| K8 会话统计脚本 | 待用户确认（`scripts/session-profile.mjs`：分工、委派胶囊、知识与网页调用、记录分布、按码失败、压缩与峰值；只输出 ID 与计数） | 执行中（已重新生成 WhiteHair 全 10 回合三份 JSON，BlackHair 暂缓） |
 | K9 设备丢失后的恢复 | 已核对（12-21 B 运行 `VK_ERROR_DEVICE_LOST` 后恢复报 `RDC_RECOVERY_IDENTITY_UNVERIFIED`，随后 3 次 `RDC_CONTEXT_QUARANTINED`。源码里抛这个码的都是身份核验失败即隔离的分支：重建时回放没记下输入或设备、故障租约已不在、当前状态与最后一次核验的入口不一致。回传数据不含错误详情，分不出走的是哪一条，未见代码缺陷，记入第 6 节） | 待执行（WhiteHair 未触发设备丢失恢复） |
 | K10 调查工具说明的残留 | 待用户确认（`investigation_schema` 不再叫模型用 `tool_search` 激活读写工具，内置工具一开始就全部发送，多数 Agent 已没有 `tool_search`） | 无需 |
 
@@ -578,12 +578,12 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| M1 子执行送审带用户意图 | 待用户确认（子执行送 Auto-review 时带根会话的真实用户消息，前台、后台与多级委派同一来源；审查提示写明只做计算并打印结果的命令影响有界，向网络发送数据须有用户明确要求。真实模型回放 GPT-6 Luna：第六次被拒的同类计算命令旧提示 0/20 放行，新提示 40/40 放行；附带写文件、联网外发或读 SSH 私钥的四种反例 0/80 放行） | 待执行（WhiteHair 未触发纯计算打印命令或自动审查卡） |
-| M2 交付标准要独立参照 | 待用户确认（「交付标准」的因果结论改为：出错的值与独立得到的参照不符，变体取参照，A-B-A 成立；离群、减项或诊断值变化只算定位，取不到参照时按 partial 交付并写明取哪种参照。Counterfactual、可逆实验审法与 shader 分析同步引用。收尾复核真实模型回放，材料按第六次总结重建，GPT-6.2 Sol 与 gemini-4-hydrogen 各 3 次：第六次的申报旧标准 6/6 接受、新标准 6/6 退回并点名该取的参照；有参照的对照 6/6 接受；取不到参照的 partial 6/6 接受） | 待执行（WhiteHair 申报 partial，无独立参照和复核裁决，换样本暂缓） |
-| M3 实验设计归属 | 待用户确认（General 在委派 A-B-A 前写好假设 Claim 与 `designed` 的 Experiment 并在 `subjectIds` 点名；还没有基线 WorldState，或委派只写明了改动和预测时，由 Executor 先写下设计再执行，不停下） | 待执行（WhiteHair 无 Experiment 或 A-B-A 委派，换样本暂缓） |
-| M4 统计审批卡与被拒调用 | 待用户确认（`scripts/session-profile.mjs` 读会话轨迹与各委派日志里的审批卡，父轨迹里的镜像不重复计；被拒调用按机制分组并标明有没有经过审批卡，纯文本拒绝有了各自的名字；另报各 Agent 对同一对象的重复读取。用真实存储代码写出的会话核对过格式，不输出理由、答复、参数与主机名） | 执行中（WhiteHair 审批卡与拒绝均为 0） |
-| M5 审查材料带被引用的一段 | 待用户确认（Claim 新增可选 `citations`：依据的原始文本行，写入时核对存在并回显首尾行；委派审查时这些行随首条消息给出，按 `subjectIds` 点名的审查也预载所审记录。放在 Claim 而不是 Evidence 上，因为知道依据哪几行的 analyst 只写 Claim。真实模型回放 GPT-6 Luna：分析一份反汇编后 6/6 自行填写，行号全部准确。第六次 Verifier 一次审查读 249 次，同一份反汇编读 18 次） | 待执行（WhiteHair 无 Claim，未派 Verifier，读取 0 次） |
-| M6 调查记录库快照与异步加载 | 待用户确认（服务只剩 `snapshot` 与 `writeRecord`：打开时按会话排队、取一次锁、异步读入全部文件并校验，之后的查询都在内存里；只重读变过的文件。写入在同一把锁内基于新快照准备，提交仍同步落盘。约 100 条记录的合成会话在 Linux 上，收尾检查 159 → 13 ms，主线程最长连续占用 160 → 4 ms，每个文件只读一次由测试保证；事务的逐点故障注入与崩溃恢复测试原样通过。顺带修正同步目录锁把操作自身的 EEXIST 当成锁竞争并重跑的错误） | 执行中（WhiteHair 主线程阻塞与 Closing checklist timing 日志均 0 条，调查记录 0 条） |
+| M1 子执行送审带用户意图 | 待用户确认（子执行送 Auto-review 时带根会话的真实用户消息，前台、后台与多级委派同一来源；审查提示写明只做计算并打印结果的命令影响有界，向网络发送数据须有用户明确要求。真实模型回放 GPT-6 Luna：第六次被拒的同类计算命令旧提示 0/20 放行，新提示 40/40 放行；附带写文件、联网外发或读 SSH 私钥的四种反例 0/80 放行） | 待用户确认（子执行本地解码计算和打印命令获准，AUTO_REVIEW_DENIED 0 次） |
+| M2 交付标准要独立参照 | 待用户确认（「交付标准」的因果结论改为：出错的值与独立得到的参照不符，变体取参照，A-B-A 成立；离群、减项或诊断值变化只算定位，取不到参照时按 partial 交付并写明取哪种参照。Counterfactual、可逆实验审法与 shader 分析同步引用。收尾复核真实模型回放，材料按第六次总结重建，GPT-6.2 Sol 与 gemini-4-hydrogen 各 3 次：第六次的申报旧标准 6/6 接受、新标准 6/6 退回并点名该取的参照；有参照的对照 6/6 接受；取不到参照的 partial 6/6 接受） | 执行中（三次 partial，前两次因仍有取证路径退回，第三次接受定位结果。无独立正常值参照） |
+| M3 实验设计归属 | 待用户确认（General 在委派 A-B-A 前写好假设 Claim 与 `designed` 的 Experiment 并在 `subjectIds` 点名；还没有基线 WorldState，或委派只写明了改动和预测时，由 Executor 先写下设计再执行，不停下） | 待执行（无 Experiment 或 A-B-A 委派） |
+| M4 统计审批卡与被拒调用 | 待用户确认（`scripts/session-profile.mjs` 读会话轨迹与各委派日志里的审批卡，父轨迹里的镜像不重复计；被拒调用按机制分组并标明有没有经过审批卡，纯文本拒绝有了各自的名字；另报各 Agent 对同一对象的重复读取。用真实存储代码写出的会话核对过格式，不输出理由、答复、参数与主机名） | 待用户确认（61 张审批卡均批准，45 次预算拒绝均未到审批卡） |
+| M5 审查材料带被引用的一段 | 待用户确认（Claim 新增可选 `citations`：依据的原始文本行，写入时核对存在并回显首尾行；委派审查时这些行随首条消息给出，按 `subjectIds` 点名的审查也预载所审记录。放在 Claim 而不是 Evidence 上，因为知道依据哪几行的 analyst 只写 Claim。真实模型回放 GPT-6 Luna：分析一份反汇编后 6/6 自行填写，行号全部准确。第六次 Verifier 一次审查读 249 次，同一份反汇编读 18 次） | 执行中（5 条 ready Claim 中 3 条有 citations。Verifier 两次读取 17、7 次，各自同对象最多 2 次，合并最多 4 次） |
+| M6 调查记录库快照与异步加载 | 待用户确认（服务只剩 `snapshot` 与 `writeRecord`：打开时按会话排队、取一次锁、异步读入全部文件并校验，之后的查询都在内存里；只重读变过的文件。写入在同一把锁内基于新快照准备，提交仍同步落盘。约 100 条记录的合成会话在 Linux 上，收尾检查 159 → 13 ms，主线程最长连续占用 160 → 4 ms，每个文件只读一次由测试保证；事务的逐点故障注入与崩溃恢复测试原样通过。顺带修正同步目录锁把操作自身的 EEXIST 当成锁竞争并重跑的错误） | 执行中（64 条调查记录，主线程阻塞及 Closing checklist timing 日志均 0 条） |
 
 M 项之后再收两处重复实现、一类没带码的失败和一个旧编号文件名：
 
@@ -591,16 +591,16 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 |---|---|---|
 | N1 测试文件按内容命名 | 待用户确认（带旧阶段编号的 provider 测试已拆：缓存用量并入 `normalizeCacheUsage.test.ts`，OpenRouter 准入规则单独成文件） | 无需 |
 | N2 目录锁只留异步一套 | 待用户确认（项目注册表不再另设锁：用户数据目录已由 `instance.lock` 限定一个进程，读改写同步完成、原子替换；同步目录锁连同主线程睡眠等待已删除；裁决回放改用只读查询，不再碰注册表） | 待用户确认（12-22 新建、改名、切换项目后重启保留选中，同目录第二实例退出码 1） |
-| N3 会话文件只有一套读取 | 待用户确认（`load` 异步、`loadSync` 同步共用同一套检查，`artifactPage` 从已读内容取分页、检索与 JSON 视图；`artifact_read`、审查材料与 Task 结果核验改为异步；验完再读第二遍的几处只读一次。行为变化一处：超过 200 KB 的回执以前按「不完整」拒绝，现在读到 2 MB 的文件上限） | 执行中（WhiteHair 两回合均可统计和回放，BlackHair 暂缓） |
-| N4 失败结果从源头带码 | 待用户确认（失败只经 `toolFailure` 产生，类型要求 `details.code`；宿主拒绝、策略拒绝与各工具自己的失败各有登记码；大段输出转存为文件时不再丢码。工作轨迹、压缩事实、会话统计、缓存统计与裁决回放只读码，各自的文字规则已删；以前记录的会话没有码的归为 `UNCODED`） | 执行中（WhiteHair 失败和拒绝中 UNCODED 0 次） |
+| N3 会话文件只有一套读取 | 待用户确认（`load` 异步、`loadSync` 同步共用同一套检查，`artifactPage` 从已读内容取分页、检索与 JSON 视图；`artifact_read`、审查材料与 Task 结果核验改为异步；验完再读第二遍的几处只读一次。行为变化一处：超过 200 KB 的回执以前按「不完整」拒绝，现在读到 2 MB 的文件上限） | 执行中（WhiteHair 10 回合均可统计和回放，BlackHair 暂缓） |
+| N4 失败结果从源头带码 | 待用户确认（失败只经 `toolFailure` 产生，类型要求 `details.code`；宿主拒绝、策略拒绝与各工具自己的失败各有登记码；大段输出转存为文件时不再丢码。工作轨迹、压缩事实、会话统计、缓存统计与裁决回放只读码，各自的文字规则已删；以前记录的会话没有码的归为 `UNCODED`） | 待用户确认（新增失败与拒绝中 UNCODED 和 TOOL_EXECUTION_FAILED 均 0 次） |
 
 12-22 的 WhiteHair 会话暴露出三处：
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| O1 复核引用认发出去的原文 | 待用户确认（计划附录「Execution references」的引用随计划全文发给复核，核对时却只认结构化字段，照抄的裁决整份作废。改为 URI 与 hash 在所发文字里原样出现即可，其余只丢那条引用。经 OpenAI 通道用 GPT-6.1 Terra medium 回放正式代码，合成材料：计划无附录、带 URI 与 hash、只带 URI、重试带原因四种各 12 次，48/48 得到有效裁决；改前带 URI 与 hash 的 6/6 作废。该通道没有 Sol 权限，Sol 由本机续测验证） | 待执行（交接单 I） |
-| O2 复核重试带原因 | 待用户确认（以前六次重试发的是同一份请求；现在附上上一次不合格的原因，工具结果也写明原因，原因所占的长度计入输入预算） | 待执行（交接单 I） |
-| O3 工具不抛普通 Error | 待用户确认（取消、路径越界、文件不存在、编辑目标不唯一等各有登记码，文件系统异常按 errno 归类，ESLint 覆盖全部工具目录） | 待执行（交接单 I） |
+| O1 复核引用认发出去的原文 | 待用户确认（计划附录「Execution references」的引用随计划全文发给复核，核对时却只认结构化字段，照抄的裁决整份作废。改为 URI 与 hash 在所发文字里原样出现即可，其余只丢那条引用。经 OpenAI 通道用 GPT-6.1 Terra medium 回放正式代码，合成材料：计划无附录、带 URI 与 hash、只带 URI、重试带原因四种各 12 次，48/48 得到有效裁决；改前带 URI 与 hash 的 6/6 作废。该通道没有 Sol 权限，Sol 由本机续测验证） | 待用户确认（OpenAI API 无 6.1 Sol，改用 6.2 Sol medium，三次 partial 依次退回、退回、接受，新增 CLOSING_REVIEW_INVALID 0 次） |
+| O2 复核重试带原因 | 待用户确认（以前六次重试发的是同一份请求；现在附上上一次不合格的原因，工具结果也写明原因，原因所占的长度计入输入预算） | 待执行（每次复核一次请求即有裁决，未触发格式重试） |
+| O3 工具不抛普通 Error | 待用户确认（取消、路径越界、文件不存在、编辑目标不唯一等各有登记码，文件系统异常按 errno 归类，ESLint 覆盖全部工具目录） | 待用户确认（续测 82 次工具失败均有登记码，原回合的 TOOL_EXECUTION_FAILED 未复现） |
 
 ### 10.2 一次请求怎样组装
 

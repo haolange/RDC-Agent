@@ -1,5 +1,15 @@
 # Acceptance Ledger
 
+## 2026-12-22：交接单 I，WhiteHair Android 原会话续测
+
+- 提交：`c60aaffa2`（RDC-Tool `8fe58f7`）。`sess_214766bedcac`，OpenAI API Luna 1.2M medium、Max 关，自动审查 Luna high，6.1 Sol 不可用，复核改用 6.2 Sol medium，子代理 Terra medium。
+- 证据：`.local/I1222/resume/WhiteHair.zip`、`.local/I1222/resume/delta.json`、`.local/I1222/resume/continue.log`、`.local/I1222/resume/resource-diff.json`。
+- 三项通过。三次 partial 均获裁决，无 CLOSING_REVIEW_INVALID。新增工具失败 82 次（含预算拒绝 45 次），UNCODED、TOOL_EXECUTION_FAILED 均 0 次。只读 WorldState 7 条均 baseline、valid。
+- 首次退回要求读顶点缓冲、核对采样与暗点并独立复审。再次退回要求跳过不支持的像素历史，比对早期写入前后亮暗区域和绘制覆盖。第三次接受部分交付。
+- 原图从 EID 1242 黑色到 1248 出现亮暗发丝，叠加图覆盖头发，未证实片元写入和发白原因。无独立正常值参照、Experiment 或 A-B-A。5 条就绪 Claim 中 3 条有引用。
+- 派 Executor、Shader Analyst、Reporter、Verifier，未派 Investigator。Verifier 读 24 次，同对象单次委派最多 2 次，合计最多 4 次。计算打印未被拒。主线程阻塞和 Closing checklist timing 日志均 0 条。
+- 人工仅发「继续」，7 次压缩输出达上限中断后续跑，新增 8 回合共 6182.722 秒、662 请求，输入 38,716,076、输出 487,341 token。保留会话与副本，用户资源新增 22、改动 2、删除 0，未还原。
+
 ## 2026-12-22：交接单 I，WhiteHair Android 单例复测
 
 - 提交：`db9650848`（RDC-Tool `8fe58f7`）。副本会话 `sess_214766bedcac`，BlackHair 按用户要求暂缓。
