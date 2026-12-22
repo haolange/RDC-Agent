@@ -316,12 +316,12 @@ describe('SubagentBudget', () => {
     expect(budget.toolCalls).toBe(2);
     expect(budget.subagents).toBe(1);
     expect(budget.reservedSubagentSlots).toBe(1);
-    expect(reserveDispatchBudget(budget, { toolCalls: 1, subagents: 0 })).toEqual({
+    expect(reserveDispatchBudget(budget, { toolCalls: 1, subagents: 0 })).toMatchObject({
       ok: false,
       limit: 'maxToolCalls',
     });
     expect(budget.toolCalls).toBe(2);
-    expect(reserveDispatchBudget(budget, { toolCalls: 0, subagents: 1 })).toEqual({
+    expect(reserveDispatchBudget(budget, { toolCalls: 0, subagents: 1 })).toMatchObject({
       ok: false,
       limit: 'maxSubagents',
     });

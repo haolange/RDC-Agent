@@ -1,3 +1,4 @@
+import { AppError } from '@shared/errors/appError';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import {
   AgentRecoveryAbortError,
@@ -126,11 +127,7 @@ export function createTurnFailedDiagnostic(
       technicalMessage: redactTechnicalMessage(compactionFailure),
     });
   }
-  const compactionCode =
-    compactionFailure instanceof Error && compactionFailure.name === 'Error'
-      ? compactionFailure.message.match(/^(COMPACTION_[A-Z_]+):/u)?.[1]
-      : undefined;
-  if (compactionCode) {
+  if (isCompactionFailure(compactionFailure)) {
     return createConversationDiagnostic({
       agentId: route.agentId,
       code: 'CONVERSATION_CONTEXT_COMPACTION_FAILED',
@@ -186,6 +183,16 @@ export function createTurnFailedDiagnostic(
     modelId: route.modelId,
     technicalMessage: formatLlmFailureTechnicalMessage(failure),
   });
+}
+
+/** A context checkpoint the host could not build or fit; the provider route is not at fault. */
+function isCompactionFailure(error: unknown): boolean {
+  return (
+    error instanceof AppError &&
+    (error.code.startsWith('COMPACTION_') ||
+      error.code === 'CONTEXT_CANNOT_FIT' ||
+      error.code === 'CONTEXT_COMPACTION_BUSY')
+  );
 }
 
 function isStreamProtocolTurnFailure(error: unknown): boolean {

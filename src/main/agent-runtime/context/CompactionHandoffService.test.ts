@@ -10,7 +10,7 @@ const execution = {
   sessionId: 'session',
   provider: { id: 'frozen' },
   model: { modelId: 'frozen-model' },
-  plan: { contextWindowTokens: 32768 },
+  plan: { contextWindowTokens: 32768, maxOutputTokens: 16_000 },
   credentialHandle: 'opaque',
   transcript: 'original',
 } as CompactionHandoffExecution;
@@ -21,9 +21,23 @@ beforeEach(() => {
 it('uses the exact frozen route, credentials and signal and returns provider usage', async () => {
   const signal = new AbortController().signal;
   const result = await generateCompactionSections({ ...execution, signal });
-  expect(execute).toHaveBeenCalledWith({ ...execution, signal });
+  expect(execute).toHaveBeenCalledWith({ ...execution, signal, maxTokens: 16_000 });
   expect(result.usage).toEqual({ inputTokens: 123, outputTokens: 45 });
   expect(result.criticalContext).toContain('IBL remains unverified.');
+});
+it('gives the handoff the output limit of an ordinary reply, bounded by the room beside the transcript', async () => {
+  const limitFor = async (maxOutputTokens: number, transcript: string) => {
+    await generateCompactionSections({
+      ...execution,
+      transcript,
+      plan: { ...execution.plan, contextWindowTokens: 200_000, maxOutputTokens },
+    });
+    return execute.mock.lastCall?.[0].maxTokens as number;
+  };
+  expect(await limitFor(128_000, 'short')).toBe(128_000);
+  const crowded = await limitFor(128_000, 'evidence '.repeat(60_000));
+  expect(crowded).toBeGreaterThan(8192);
+  expect(crowded).toBeLessThan(80_000);
 });
 it('rejects oversized original sources without trimming or making a provider call', async () => {
   await expect(generateCompactionSections({ ...execution, transcript: 'x'.repeat(500000) })).rejects.toThrow(

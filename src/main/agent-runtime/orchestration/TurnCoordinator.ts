@@ -1,5 +1,5 @@
 import { AppError } from '@shared/errors/appError';
-import { policyBudgetChain } from './DelegationBudget';
+import { policyBudgetChain, tightestToolLedger, toolCallsLeft } from './DelegationBudget';
 import type { UnresolvedItem } from '@shared/types/unresolvedWork';
 /**
  * TurnCoordinator — per-session turn handles; eliminates turn-global mutable state.
@@ -15,6 +15,7 @@ import type { CaptureRestoreFailureEntry } from './ApprovedCaptureController';
 import type { AgentEvent } from '@shared/types/agentRuntime';
 import type { AgentRole } from '@shared/types/agent';
 import type { ToolDefinition } from '../core/types';
+import type { ConcurrentDispatchReserveResult } from '../agent/ConcurrentToolScheduler';
 import type { CompiledPolicy } from '../permissions/PolicyCompiler';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { CompletionReadinessGaps } from './TurnCompletionChecklist';
@@ -123,20 +124,41 @@ export function createPolicyBudgetState(
   };
 }
 
+const refuseDispatch = (limit: string, state: string): ConcurrentDispatchReserveResult => ({
+  ok: false,
+  limit,
+  reason: `${limit}: ${state} Nothing in this group was started.`,
+});
+
+/** Counted on the tightest ledger, so a group cut to what is left is admitted by every other one. */
+function refuseToolCalls(policy: PolicyBudgetState, needed: number): ConcurrentDispatchReserveResult {
+  const ledger = tightestToolLedger(policy);
+  const left = toolCallsLeft(ledger);
+  const max = ledger.maxToolCalls;
+  return refuseDispatch(
+    'maxToolCalls',
+    left > 0
+      ? `${left} of ${max} tool calls left, this group needs ${needed}. Send at most ${left}, saving findings first.`
+      : `all ${max} tool calls are used. Give the result now; turn_complete, where offered, is not charged.`,
+  );
+}
+
 export function reserveDispatchBudget(
   policy: PolicyBudgetState | undefined,
   cost: { toolCalls: number; subagents: number },
-): { ok: true } | { ok: false; limit: string } {
+): ConcurrentDispatchReserveResult {
   if (!policy) return { ok: true };
   const chain = policyBudgetChain(policy);
   // Check every ceiling before mutating any ledger; same-turn reservations are atomic.
   for (const budget of chain) {
-    if (Date.now() - budget.wallStartedAt >= budget.maxWallTimeMs) return { ok: false, limit: 'maxWallTimeMs' };
+    if (Date.now() - budget.wallStartedAt >= budget.maxWallTimeMs)
+      return refuseDispatch('maxWallTimeMs', 'the time limit has passed.');
     if (cost.toolCalls > 0 && budget.toolCalls + cost.toolCalls > budget.maxToolCalls) {
-      return { ok: false, limit: 'maxToolCalls' };
+      return refuseToolCalls(policy, cost.toolCalls);
     }
     if (cost.subagents > 0 && budget.subagents + cost.subagents > budget.maxSubagents) {
-      return { ok: false, limit: 'maxSubagents' };
+      const left = Math.max(0, Math.min(...chain.map((ledger) => ledger.maxSubagents - ledger.subagents)));
+      return refuseDispatch('maxSubagents', `${left} delegations left, this group needs ${cost.subagents}.`);
     }
   }
   for (const budget of chain) {

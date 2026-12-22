@@ -1752,6 +1752,7 @@ describe('ToolExecutorFactory', () => {
     });
     expect(first.isError).not.toBe(true);
     expect(second).toMatchObject({ isError: true, details: { code: 'POLICY_LIMIT_EXCEEDED', limit: 'maxToolCalls' } });
+    expect(JSON.stringify(second.content)).toContain('all 1 tool calls are used');
     expect(completeAtLimit.isError).not.toBe(true);
     expect(execute).toHaveBeenCalledOnce();
     expect(turnCompleteExecute).toHaveBeenCalledOnce();
@@ -2031,7 +2032,7 @@ describe('ToolExecutorFactory', () => {
         { id: 'g1', name: 'read_file', arguments: {} },
         { id: 'g2', name: 'read_file', arguments: {} },
       ]),
-    ).toEqual({ ok: false, limit: 'maxToolCalls' });
+    ).toMatchObject({ ok: false, limit: 'maxToolCalls' });
     expect(budget.toolCalls).toBe(0);
     expect(read.execute).not.toHaveBeenCalled();
   });

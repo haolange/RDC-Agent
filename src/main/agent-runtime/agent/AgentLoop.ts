@@ -24,6 +24,7 @@ import { recoveryStartMessage } from './RecoveryDiagnosticText';
 import { composeRequestTail, runtimePermissionTail, turnBudgetInstruction } from './RequestTail';
 import { markToolSetChange, type ToolSetHistory } from './ToolSetChange';
 import type { CompressResult } from './ContextManager';
+import type { ConcurrentDispatchReserveResult } from './ConcurrentToolScheduler';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type {
   AgentLoopEvent,
@@ -145,7 +146,7 @@ export interface ToolExecutor {
   /** A call that changes nothing; it still runs after another call of the same message failed. */
   isReadOnlyCall?(toolCall: ToolCall): boolean;
   /** Atomically reserve shared budget for a dispatch group. Failure means the group does not start. */
-  reserveDispatchBudget?(toolCalls: ToolCall[]): { ok: true } | { ok: false; limit: string };
+  reserveDispatchBudget?(toolCalls: ToolCall[]): ConcurrentDispatchReserveResult;
 }
 
 // =====================================================================

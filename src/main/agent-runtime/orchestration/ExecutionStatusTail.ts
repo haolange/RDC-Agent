@@ -14,12 +14,13 @@
 
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { collectInvestigationStatusFacts, statusRecordEntries } from '../../investigation/investigationStatusFacts';
-import { composeRequestTail } from '../agent/RequestTail';
+import { composeRequestTail, toolBudgetInstruction } from '../agent/RequestTail';
 import { TaskRegistry, taskStoreForExecutionScope } from '../tasks';
 import { requiredOutputFills } from '../tasks/taskDeliverables';
 import { isTerminalExecutionStatus } from '../tasks/taskRegistryRules';
+import { tightestToolLedger, toolCallsLeft } from './DelegationBudget';
 import type { TaskExecutionRecord, TaskRecord } from '../tasks';
-import type { TurnHandle } from './TurnCoordinator';
+import type { PolicyBudgetState, TurnHandle } from './TurnCoordinator';
 
 const LISTED_ITEMS = 4;
 const SUBJECT_CHARS = 60;
@@ -152,5 +153,17 @@ export function createExecutionStatusTail(input: {
     const changed = status !== lastStatus;
     lastStatus = status;
     return composeRequestTail([changed ? status : undefined, ...checkpoints]);
+  };
+}
+
+/** The request status of any turn: its execution status, if it has one, and the tool-call balance near the limit. */
+export function withToolBudget(
+  policyBudget: PolicyBudgetState,
+  executionStatus?: () => Promise<string | undefined>,
+): () => Promise<string | undefined> {
+  return async () => {
+    const status = await executionStatus?.();
+    const ledger = tightestToolLedger(policyBudget);
+    return composeRequestTail([status, toolBudgetInstruction(toolCallsLeft(ledger), ledger.maxToolCalls)]);
   };
 }

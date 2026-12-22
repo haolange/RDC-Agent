@@ -17,6 +17,7 @@ import { agentUserInputRequestService } from '../interactions/AgentUserInputRequ
 import { authorizeToolPermission, ToolPermissionDenied } from '../permissions/ToolPermissionAuthorization';
 import { hookEngine } from '../../hooks/HookEngine';
 import { appPathService } from '../../runtime/AppPathService';
+import { policyLimitToolResult } from '../agent/ToolCallDispatch';
 import { countSubagentDispatches, isConcurrencySafeSpec, resourceClaimOf } from '../agent/toolConcurrency';
 import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { delegatedArtifactOwner } from '../../sessions/artifacts/DelegatedArtifactAccess';
@@ -231,8 +232,8 @@ export class ToolExecutorFactory {
     );
     if (!admitted.ok) return admitted.result;
     const tool = admitted.value;
-    const exhaustedLimit = reserveCallBudget(scope, toolCall, tool);
-    if (exhaustedLimit) return this.createPolicyLimitToolResult(toolCall, agentId, exhaustedLimit);
+    const reserved = reserveCallBudget(scope, toolCall, tool);
+    if (!reserved.ok) return policyLimitToolResult(toolCall, reserved);
     await flushPolicyBudgetObservers(runtimeContext?.policyBudget);
     const validated = validateToolArguments(tool, toolCall);
     if (!validated.ok) return validated.result;
@@ -376,7 +377,7 @@ export class ToolExecutorFactory {
     if (signal?.aborted) return denyTool('TOOL_CANCELLED', 'Tool call cancelled before execution.');
     if (policyBudget) {
       const current = reserveDispatchBudget(policyBudget, { toolCalls: 0, subagents: 0 });
-      if (!current.ok) return this.createPolicyLimitToolResult(toolCall, agentId, current.limit);
+      if (!current.ok) return policyLimitToolResult(toolCall, current);
     }
     try {
       let executionAnnounced = false;
@@ -659,17 +660,6 @@ export class ToolExecutorFactory {
     } catch (error) {
       return toolResultMessage(toolCall, toolFailureOf(error));
     }
-  }
-
-  createPolicyLimitToolResult(toolCall: ToolCall, agentId: AgentRole, limit: string): ToolResultMessage {
-    return toolResultMessage(
-      toolCall,
-      toolFailure(
-        'POLICY_LIMIT_EXCEEDED',
-        `POLICY_LIMIT_EXCEEDED: ${limit} for ${agentId}; tool execution was not started.`,
-        { limit },
-      ),
-    );
   }
 
   createApprovalRequiredToolResult(toolCall: ToolCallContent, agentId: AgentRole, reason: string): ToolResultMessage {

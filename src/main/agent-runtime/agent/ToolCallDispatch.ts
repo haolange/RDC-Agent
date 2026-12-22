@@ -5,7 +5,7 @@
  */
 
 import { toolErrorCode, toolFailure, toolResultMessage } from '../../runtime/toolFailure';
-import { executeConcurrentToolGroups } from './ConcurrentToolScheduler';
+import { executeConcurrentToolGroups, type ConcurrentDispatchReservationFailure } from './ConcurrentToolScheduler';
 import type { ToolExecutor } from './AgentLoop';
 import type { EventStream } from '../core/EventStream';
 import type { AgentLoopEvent, AssistantMessage, Message, ToolCallContent, ToolResultMessage } from '../core/types';
@@ -14,6 +14,17 @@ import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 /** 内层循环工具执行结果。 */
 export interface ExecuteToolCallsResult {
   results: ToolResultMessage[];
+}
+
+/** The result of a call refused because a turn or delegation limit has no room for it. */
+export function policyLimitToolResult(
+  toolCall: { id: string; name: string },
+  refusal: ConcurrentDispatchReservationFailure,
+): ToolResultMessage {
+  return toolResultMessage(
+    toolCall,
+    toolFailure('POLICY_LIMIT_EXCEEDED', `POLICY_LIMIT_EXCEEDED: ${refusal.reason}`, { limit: refusal.limit }),
+  );
 }
 
 /**
@@ -99,15 +110,7 @@ export async function executeToolCalls(
     isSafe: (toolCall) => toolExecutor?.isConcurrencySafe?.(toolCall) === true,
     reserve: (group) => toolExecutor?.reserveDispatchBudget?.([...group]) ?? { ok: true },
     executeOne,
-    createBudgetFailure: (toolCall, _index, limit) =>
-      endWithoutStart(
-        toolResultMessage(
-          toolCall,
-          toolFailure('POLICY_LIMIT_EXCEEDED', `POLICY_LIMIT_EXCEEDED: ${limit}; tool execution was not started.`, {
-            limit,
-          }),
-        ),
-      ),
+    createBudgetFailure: (toolCall, _index, refusal) => endWithoutStart(policyLimitToolResult(toolCall, refusal)),
     createNotStarted: (toolCall, _index, reason) =>
       endWithoutStart(
         toolResultMessage(

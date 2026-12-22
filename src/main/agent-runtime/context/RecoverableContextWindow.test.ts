@@ -164,6 +164,14 @@ describe('recoverable model window', () => {
     expect(s.installed).not.toHaveBeenCalled();
     expect(s.generate).toHaveBeenCalledTimes(1);
   });
+  it('compacts the same unchanged input again after a passing provider failure', async () => {
+    const s = setup();
+    s.generate.mockRejectedValueOnce(Object.assign(new Error('fetch failed'), { code: 'ECONNRESET' }));
+    await expect(s.window.prepare(history())).rejects.toThrow('fetch failed');
+    await s.window.prepare(history());
+    expect(s.generate).toHaveBeenCalledTimes(2);
+    expect(s.installed).toHaveBeenCalledOnce();
+  });
   it('does not invoke generation after failed source persistence', async () => {
     const s = setup();
     s.save.mockRejectedValue(new Error('disk full'));

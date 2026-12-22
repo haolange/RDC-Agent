@@ -371,7 +371,7 @@ export class SubagentRunner implements SubagentToolHost {
         throw new AppError('POLICY_LIMIT_EXCEEDED', `maxSubagents ${policyBudget.maxSubagents}.`);
       }
       const reserved = reserveDispatchBudget(policyBudget, { toolCalls: 0, subagents: 1 });
-      if (!reserved.ok) throw new AppError('POLICY_LIMIT_EXCEEDED', `${reserved.limit}.`);
+      if (!reserved.ok) throw new AppError('POLICY_LIMIT_EXCEEDED', reserved.reason);
       await flushPolicyBudgetObservers(policyBudget);
       consumeReservedSubagentSlot(policyBudget);
     }

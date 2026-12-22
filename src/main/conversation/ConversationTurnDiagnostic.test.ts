@@ -150,8 +150,12 @@ describe('conversation turn failure classification', () => {
     expect(diagnostic.technicalMessage).toBe('provider HTTP n/a · attempts 1/1 · read ECONNRESET');
   });
 
-  it('reports a failed local compaction checkpoint without blaming the provider', () => {
-    const original = new Error('COMPACTION_AUTHORITY_TOO_LARGE: authoritative state exceeds the bounded input.');
+  it.each([
+    ['COMPACTION_AUTHORITY_TOO_LARGE', 'authoritative state exceeds the bounded input.'],
+    ['COMPACTION_INCOMPLETE', 'provider ended with length; original context retained.'],
+    ['CONTEXT_CANNOT_FIT', 'candidate does not provide a usable window; original history retained.'],
+  ] as const)('reports a failed compaction (%s) without blaming the provider', (code, detail) => {
+    const original = new AppError(code, detail);
     const abort = new AgentRecoveryAbortError('[Recovery abort] unrecoverable error', {
       cause: original,
       category: 'unknown',
@@ -164,7 +168,7 @@ describe('conversation turn failure classification', () => {
     expect(diagnostic.userMessage).toContain('上下文检查点没有建立');
     expect(diagnostic.userMessage).toContain('原始会话和调查证据都保留着');
     expect(diagnostic.userMessage).not.toContain('服务商');
-    expect(diagnostic.technicalMessage).toContain('COMPACTION_AUTHORITY_TOO_LARGE');
+    expect(diagnostic.technicalMessage).toContain(code);
   });
 
   it('reports a local artifact quota failure without blaming the model route', () => {

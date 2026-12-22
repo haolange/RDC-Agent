@@ -3,6 +3,7 @@ import { AppError } from '@shared/errors/appError';
 import { CLOSING_REVIEW_ACTION_KINDS } from '@shared/types/closingReview';
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
 import { runtimeLogService } from '../../runtime/RuntimeLogService';
+import { TRANSIENT_CATEGORIES } from '../agent/ErrorClassification';
 import { classifyRecoveryCategory, MAX_RETRY_AFTER_MS, readRetryAfterMs } from '../agent/ErrorRecovery';
 import { requestStrictVerdict, type VerdictFailureKind } from '../prompt/VerdictRequest';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -150,7 +151,6 @@ const FINAL_CODES: ReadonlySet<string> = new Set([
   'CLOSING_REVIEW_CONTEXT_LIMIT',
   'CLOSING_REVIEW_MATERIALS_UNAVAILABLE',
 ]);
-const TRANSIENT_PROVIDER = new Set(['rate_limit', 'overloaded', 'network_error', 'server_error', 'empty_stream']);
 
 /** A registered closing-review failure, or cancellation, which is never retried or counted. */
 export function classifyClosingReviewFailure(
@@ -169,7 +169,7 @@ export function classifyClosingReviewFailure(
     return { error: new AppError('CLOSING_REVIEW_CONTEXT_LIMIT', cause.message, { cause }), retryable: false };
   return {
     error: new AppError('CLOSING_REVIEW_PROVIDER_FAILED', `${category}: ${cause.message}`, { cause }),
-    retryable: TRANSIENT_PROVIDER.has(category),
+    retryable: TRANSIENT_CATEGORIES.has(category),
   };
 }
 

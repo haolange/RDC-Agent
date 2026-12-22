@@ -20,7 +20,7 @@ export function applyExecutionLimitFacts(
       'Each ordinary provider loop, including a no-tool final response, consumes this ceiling. It is not a remaining balance or a tool-call budget.',
       'An explicit ceiling is a safety stop, not a planning budget: do not allocate phase quotas against it. The runtime announces the remaining requests when the limit is near.',
       'Auxiliary provider requests such as context compaction must be accounted for separately; this ceiling grants no auxiliary allowance.',
-      'A plan cannot raise this ceiling. Task, Capsule, cancellation, wall-time and provider limits may stop execution earlier; never infer their remaining balances from this fact. Read actual Task and Capsule consumption through task_get.',
+      'A plan cannot raise this ceiling. Task, Capsule, cancellation, wall-time and provider limits may stop execution earlier; never infer their remaining balances from this fact. The runtime announces the remaining tool calls when a tool-call limit is near.',
     ].join('\n'),
   });
 }

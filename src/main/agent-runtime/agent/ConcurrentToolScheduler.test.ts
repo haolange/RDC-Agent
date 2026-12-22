@@ -39,7 +39,7 @@ describe('executeConcurrentToolGroups', () => {
         });
         return { id: item.id, text: item.id };
       },
-      createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+      createBudgetFailure: (item, _index, { limit }) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
     });
     await bothStarted;
@@ -62,7 +62,7 @@ describe('executeConcurrentToolGroups', () => {
         order.push(`end:${item.id}`);
         return { id: item.id, text: item.id };
       },
-      createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+      createBudgetFailure: (item, _index, { limit }) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
     });
     expect(order.indexOf('end:a')).toBeLessThan(order.indexOf('start:b'));
@@ -74,12 +74,12 @@ describe('executeConcurrentToolGroups', () => {
     const results = await executeConcurrentToolGroups<Call, Result>({
       calls: [call('a', 'read_file', true), call('b', 'grep', true), call('c', 'glob', true)],
       isSafe: () => true,
-      reserve: () => ({ ok: false, limit: 'maxToolCalls' }),
+      reserve: () => ({ ok: false, limit: 'maxToolCalls', reason: 'maxToolCalls: none left.' }),
       executeOne: async (item) => {
         started.push(item.id);
         return { id: item.id, text: 'ran' };
       },
-      createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+      createBudgetFailure: (item, _index, { limit }) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
     });
     expect(started).toEqual([]);
@@ -99,7 +99,7 @@ describe('executeConcurrentToolGroups', () => {
         }
         return { id: item.id, text: 'ok' };
       },
-      createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+      createBudgetFailure: (item, _index, { limit }) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
       blocksLaterCalls: (_item, _index, result) => result.isError === true,
     });
@@ -119,7 +119,7 @@ describe('executeConcurrentToolGroups', () => {
           started.push(item.id);
           return { id: item.id, text: item.id === 'a' ? 'fail' : 'ok', isError: item.id === 'a' };
         },
-        createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+        createBudgetFailure: (item, _index, { limit }) => ({ id: item.id, text: limit, isError: true }),
         createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
         blocksLaterCalls: (_item, _index, result) => blocks && result.isError === true,
         runsAfterFailure: (item) => item.name === 'read_file',
@@ -145,7 +145,7 @@ describe('executeConcurrentToolGroups', () => {
         started.push(item.id);
         return { id: item.id, text: 'ok' };
       },
-      createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+      createBudgetFailure: (item, _index, { limit }) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
       runsAfterFailure: () => true,
       shouldStopAfterResult: (result) => result.id === 'a',
@@ -182,7 +182,7 @@ describe('executeConcurrentToolGroups', () => {
         }
         return { id: item.id, text: 'c' };
       },
-      createBudgetFailure: (item, _index, limit) => ({ id: item.id, text: limit, isError: true }),
+      createBudgetFailure: (item, _index, { limit }) => ({ id: item.id, text: limit, isError: true }),
       createNotStarted: (item, _index, reason) => ({ id: item.id, text: reason, isError: true }),
       signal: controller.signal,
     });

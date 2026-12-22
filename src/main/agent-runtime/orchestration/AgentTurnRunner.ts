@@ -34,7 +34,7 @@ import {
 import { createTurnClosingReview } from './TurnClosingReview';
 import { cancelTurnInteractionRequests } from './cancelTurnInteractionRequests';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
-import { createExecutionStatusTail } from './ExecutionStatusTail';
+import { createExecutionStatusTail, withToolBudget } from './ExecutionStatusTail';
 import { createOrReuseAgentSlot, type AgentSlotRequest } from './AgentSlotFactory';
 import { ApprovedCaptureController } from './ApprovedCaptureController';
 import { createApprovedCaptureHost } from './ApprovedCaptureHost';
@@ -357,8 +357,10 @@ export class AgentTurnRunner {
       onLoopBudget: (remaining, limit) => {
         turnHandle.providerLoopBudget = { remaining, limit };
       },
-      resolveRequestStatus: preparedRuntime.approvedExecution
-        ? createExecutionStatusTail({
+      resolveRequestStatus: withToolBudget(
+        turnHandle.policyBudget,
+        preparedRuntime.approvedExecution
+          ? createExecutionStatusTail({
             sessionId: executionScopeId,
             turnHandle,
             independentReviewProfileId:
@@ -366,7 +368,8 @@ export class AgentTurnRunner {
               INDEPENDENT_REVIEW_PROFILE_ID,
             userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
           })
-        : undefined,
+          : undefined,
+      ),
       resolveRuntimeFingerprint: () => turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
       beforeTerminalResponse: async (message) => {
         if (input.options?.beforeAcceptingReply?.(false) === false) return { kind: 'user_input' };

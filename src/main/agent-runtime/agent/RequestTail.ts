@@ -25,6 +25,21 @@ export function turnBudgetInstruction(remainingTurns: number, maxTurns: number):
     : undefined;
 }
 
+const TOOL_BUDGET_NOTICE_CALLS = 5;
+
+/** The tool-call budget near its limit, so findings are saved while a call for it is left. */
+export function toolBudgetInstruction(remaining: number, limit: number): string | undefined {
+  return remaining <= TOOL_BUDGET_NOTICE_CALLS
+    ? [
+        `<runtime_tool_budget remaining="${remaining}" limit="${limit}">`,
+        remaining > 0
+          ? 'Few tool calls are left. Save findings that exist only in this conversation before reading anything else. turn_complete, where offered, is not charged.'
+          : 'Every tool call is used. Give the result now and mark what is unfinished. turn_complete, where offered, is not charged.',
+        '</runtime_tool_budget>',
+      ].join('\n')
+    : undefined;
+}
+
 /**
  * The live permission mode, said once at a run's first request and again whenever the user switches it. It rides in
  * the tail rather than the system prompt, so a switch appends to the history instead of rewriting what was sent.

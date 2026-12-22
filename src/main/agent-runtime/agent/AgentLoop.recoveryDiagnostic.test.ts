@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { EventStream } from '../core/EventStream';
 import { ProviderEmptyStreamError, ProviderHttpError, ProviderTimeoutError } from '../providers/internal/http';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
+import { RecoverableContextWindow } from '../context/RecoverableContextWindow';
 import { agentLoop, type AgentContext } from './AgentLoop';
 import { AgentRecoveryAbortError, ErrorRecovery } from './ErrorRecovery';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type {
   AgentLoopEvent,
+  AgentMessage,
   AssistantMessage,
   AssistantMessageEvent,
   Message,
@@ -150,6 +152,62 @@ describe('AgentLoop recovery diagnostics', () => {
     expect(context.messages.map((message) => message.role)).toEqual(['user', 'user', 'assistant']);
     expect(context.messages[1]).toMatchObject({ hostOrigin: 'request-tail' });
     expect(context.messages[2]).toMatchObject({ content: [{ type: 'text', text: 'recovered' }] });
+  });
+
+  it('compacts again in the same turn after a passing provider failure during compaction', async () => {
+    const estimate = (messages: AgentMessage[]) => messages.reduce((sum, item) => sum + JSON.stringify(item).length, 0);
+    const generate = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error('fetch failed'), { code: 'ECONNRESET' }))
+      .mockResolvedValue({
+        role: 'user',
+        content: 'handoff',
+        timestamp: 0,
+        derivedContext: { viewId: 'view', handoffId: 'handoff', sourceHash: 'hash' },
+      });
+    const window = new RecoverableContextWindow({
+      tokenLimit: 1500,
+      estimate,
+      save: async () => ({ uri: 'session://tool-outputs/source.json', hash: 'hash', context: '{}' }),
+      generate,
+      verify: async () => {},
+    });
+    const history: Message[] = [
+      { role: 'user', content: 'x'.repeat(4000), timestamp: 0 },
+      makeAssistantMessage('read'),
+      { role: 'user', content: 'continue', timestamp: 0 },
+    ];
+    const recovery = new ErrorRecovery({ primaryModel: TEST_MODEL, maxRetries: 1 });
+    vi.spyOn(recovery, 'getRetryDelay').mockReturnValue(0);
+    const context: AgentContext = { messages: history };
+    const requests: Message[][] = [];
+    const { stream, producerCompletion } = agentLoop(
+      [],
+      context,
+      {
+        model: TEST_MODEL,
+        convertToLlm: (messages) => messages as Message[],
+        transformContext: (messages, signal, onProgress) => window.prepare(messages, signal, onProgress),
+        errorRecovery: recovery,
+        maxTurns: 20,
+        streamOptions: { requestPlan: TEST_REQUEST_PLAN },
+      },
+      {
+        api: 'openai-completions',
+        stream: (_model, requestContext) => {
+          requests.push(requestContext.messages);
+          return makeProviderStream(async () => makeAssistantMessage('answered'));
+        },
+      },
+    );
+    for await (const _event of stream) {
+      // Drain the turn.
+    }
+    await producerCompletion;
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(requests).toHaveLength(1);
+    expect(JSON.stringify(requests[0])).toContain('handoff');
+    expect(context.messages.at(-1)).toMatchObject({ content: [{ type: 'text', text: 'answered' }] });
   });
 
   it('emits started and completed diagnostics when retry succeeds', async () => {

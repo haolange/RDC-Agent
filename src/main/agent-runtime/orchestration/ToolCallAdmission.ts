@@ -16,6 +16,7 @@ import type { ActiveTurnLookup, ToolExecutorRuntimeContext } from './orchestrato
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { AgentTool } from '../agent/AgentTool';
+import type { ConcurrentDispatchReserveResult } from '../agent/ConcurrentToolScheduler';
 import type { ToolCallContent, ToolResultMessage } from '../core/types';
 import type { ToolCall } from '@shared/types/tool';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -128,18 +129,21 @@ export function admitToolCall(
   return { ok: true, value: tool };
 }
 
-/** A call not reserved with its group reserves itself; returns the exhausted limit, if any. */
-export function reserveCallBudget(scope: ToolExecutorScope, toolCall: ToolCall, tool?: AgentTool): string | null {
+/** A call not reserved with its group reserves itself. */
+export function reserveCallBudget(
+  scope: ToolExecutorScope,
+  toolCall: ToolCall,
+  tool?: AgentTool,
+): ConcurrentDispatchReserveResult {
   const policyBudget = scope.runtimeContext?.policyBudget;
   const alreadyReserved = scope.reservedCallIds.delete(toolCall.id);
   if (policyBudget && !alreadyReserved) {
-    const reserved = reserveDispatchBudget(policyBudget, {
+    return reserveDispatchBudget(policyBudget, {
       toolCalls: tool?.spec.exemptFromToolCallBudget ? 0 : 1,
       subagents: 0,
     });
-    if (!reserved.ok) return reserved.limit;
   }
-  return null;
+  return { ok: true };
 }
 
 export function validateToolArguments(

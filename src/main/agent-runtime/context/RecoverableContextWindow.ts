@@ -1,5 +1,7 @@
 import { AppError } from '@shared/errors/appError';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
+import { TRANSIENT_CATEGORIES } from '../agent/ErrorClassification';
+import { classifyRecoveryCategory } from '../agent/ErrorRecovery';
 import type { AgentMessage } from '../core/types';
 import type { CompressResult } from '../agent/ContextManager';
 
@@ -309,7 +311,8 @@ export class RecoverableContextWindow {
       );
     } catch (error) {
       this.installed = previous;
-      this.failedSource = sourceHash;
+      // A passing provider failure says nothing about the content, so the turn's recovery may ask again.
+      if (!TRANSIENT_CATEGORIES.has(classifyRecoveryCategory(error as Error))) this.failedSource = sourceHash;
       onProgress?.({
         compactionId,
         status: 'error',

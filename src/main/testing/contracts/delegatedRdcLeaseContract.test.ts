@@ -136,7 +136,7 @@ describe('delegatedRdcLeaseContract: leftover work after cancel', () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
         return { id: call.id, text: 'done' };
       },
-      createBudgetFailure: (call, _index, limit) => ({ id: call.id, text: limit, isError: true }),
+      createBudgetFailure: (call, _index, { limit }) => ({ id: call.id, text: limit, isError: true }),
       createNotStarted: (call, _index, reason) => ({ id: call.id, text: reason, isError: true }),
       signal: controller.signal,
     });
@@ -154,12 +154,12 @@ describe('delegatedRdcLeaseContract: over-budget dispatch', () => {
     const results = await executeConcurrentToolGroups({
       calls: [{ id: 'a' }, { id: 'b' }],
       isSafe: () => true,
-      reserve: () => ({ ok: false, limit: 'maxToolCalls' }),
+      reserve: () => ({ ok: false, limit: 'maxToolCalls', reason: 'maxToolCalls: none left.' }),
       executeOne: async (call) => {
         started.push(call.id);
         return { id: call.id, text: 'ran' };
       },
-      createBudgetFailure: (call, _index, limit) => ({ id: call.id, text: limit, isError: true }),
+      createBudgetFailure: (call, _index, { limit }) => ({ id: call.id, text: limit, isError: true }),
       createNotStarted: (call, _index, reason) => ({ id: call.id, text: reason, isError: true }),
     });
     expect(started).toEqual([]);
@@ -179,7 +179,7 @@ describe('delegatedRdcLeaseContract: stable order', () => {
         }
         return { id: call.id, text: call.id };
       },
-      createBudgetFailure: (call, _index, limit) => ({ id: call.id, text: limit, isError: true }),
+      createBudgetFailure: (call, _index, { limit }) => ({ id: call.id, text: limit, isError: true }),
       createNotStarted: (call, _index, reason) => ({ id: call.id, text: reason, isError: true }),
     });
     expect(results.map((entry) => entry.id)).toEqual(['second', 'first']);
