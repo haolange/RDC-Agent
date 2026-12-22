@@ -1,5 +1,14 @@
 # Acceptance Ledger
 
+## 2026-12-22：交接单 I，WhiteHair Android 单例复测
+
+- 提交：`db9650848`（RDC-Tool `8fe58f7`）。副本会话 `sess_214766bedcac`，BlackHair 按用户要求暂缓。
+- 证据：`.local/I1222/session-WhiteHair.json`、`.local/I1222/cache-WhiteHair.json`、`.local/I1222/replay-WhiteHair.json`、`.local/I1222/gate.json`、`.local/I1222/duplicate.log`、`.local/I1222/white.log`、`.local/I1222/resource-diff.json`（本机）。
+- 新增、改名、切换及重启选中生效，第二实例被拒。未登录 Grok 4.7 时批准即报 `CLOSING_REVIEW_ROUTE_UNAVAILABLE`。正式申报 partial，Terra 复核 1 轮、6 次请求，`CLOSING_REVIEW_INVALID`，无裁决。
+- 仅委派 Executor 两次、Researcher 一次，5 次工具失败均有码，拒绝 0。计划有历史知识，WorldState 0 条，纯计算命令未触发。Closing checklist timing 和主线程阻塞告警均为 0。
+- 只定位到候选亮点，未定因。独立参照、实验设计、Claim 与 Verifier 读取均无。规划查知识库，未查网页。439.716 秒，46 次请求，输入 1,068,914、输出 19,634 token。
+- 人工选择 darwin、WhiteHair、Luna medium 和自动审查，批准原计划。复核从不可用的 Grok、验证不稳定的 Hydrogen 换到 Terra，结束后改为 Sol，未重跑。临时项目与会话已删，用户资源仅比对。
+
 ## 2026-12-21：WhiteHair 上下文采集（五次运行）
 
 - 提交：`a1b137385`
