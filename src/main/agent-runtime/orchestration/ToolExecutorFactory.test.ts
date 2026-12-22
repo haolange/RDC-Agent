@@ -34,6 +34,7 @@ import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOpera
 import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
 import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { readArtifactPage } from '../../testing/readArtifactPage';
+import { toolFailure } from '../../runtime/toolFailure';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
@@ -41,7 +42,7 @@ import { createPolicyBudgetState, type TurnHandle } from './TurnCoordinator';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
-import type { AgentToolSpec } from '../agent/AgentTool';
+import type { AgentToolResult, AgentToolSpec } from '../agent/AgentTool';
 
 /** Fakes that stand in for no particular tool declare the default class; others declare the production spec. */
 const EXCLUSIVE_SPEC = {
@@ -1188,11 +1189,9 @@ describe('ToolExecutorFactory', () => {
     }
   });
   it.each([false, true])('pins interpreter output even below threshold (error=%s)', async (isError) => {
-    const original = {
-      content: [{ type: 'text' as const, text: 'small actual output' }],
-      isError,
-      details: { command: 'python', exitCode: isError ? 7 : 0, exitReason: 'exit' },
-    };
+    const content = [{ type: 'text' as const, text: 'small actual output' }];
+    const details = { command: 'python', exitCode: isError ? 7 : 0, exitReason: 'exit' };
+    const original = isError ? toolFailure('CODE_INTERPRETER_FAILED', content, details) : { content, details };
     const pin = vi.spyOn(toolResultArtifacts, 'artifactizeToolResult').mockImplementation((input) => input.result);
     try {
       const toolMap = new Map([
@@ -1203,7 +1202,7 @@ describe('ToolExecutorFactory', () => {
             description: 'interpreter',
             parameters: { type: 'object', properties: {} },
             spec: codeInterpreterTool.spec,
-            execute: vi.fn(async () => original),
+            execute: vi.fn(async (): Promise<AgentToolResult> => original),
           },
         ],
       ]);
@@ -1489,6 +1488,7 @@ describe('ToolExecutorFactory', () => {
     expect(result).toMatchObject({
       toolCallId: 'tc-1',
       isError: true,
+      details: { code: 'TOOL_NOT_ALLOWED' },
     });
   });
 
@@ -1535,7 +1535,7 @@ describe('ToolExecutorFactory', () => {
       arguments: {},
     });
     expect(result.isError).toBe(true);
-    expect(JSON.stringify(result)).toMatch(/POLICY_DENIED|denied/i);
+    expect(result.details).toEqual({ code: 'POLICY_DENIED' });
     expect(hookTrigger).toHaveBeenCalledWith(
       'permission.denied',
       expect.objectContaining({
@@ -1588,7 +1588,7 @@ describe('ToolExecutorFactory', () => {
       name: 'shell',
       arguments: {},
     });
-    expect(result.isError).toBe(true);
+    expect(result).toMatchObject({ isError: true, details: { code: 'SKILL_TOOL_DENIED' } });
   });
 
   it('activates an allowed deferred tool on its first direct call and runs it', async () => {
@@ -1881,7 +1881,7 @@ describe('ToolExecutorFactory', () => {
       arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
     });
     expect(execute).not.toHaveBeenCalled();
-    expect(result.isError).toBe(true);
+    expect(result).toMatchObject({ isError: true, details: { code: 'ORCHESTRATOR_REPLAY_DENIED' } });
     expect(JSON.stringify(result.content)).toContain('profile executor');
   });
 
@@ -2072,7 +2072,7 @@ describe('ToolExecutorFactory', () => {
       name: 'shell',
       arguments: { command: 'echo bypass' },
     });
-    expect(result.isError).toBe(true);
+    expect(result).toMatchObject({ isError: true, details: { code: 'TOOL_NOT_ALLOWED' } });
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -2682,7 +2682,9 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           runtimeContext: context,
         });
         expect(result.isError).toBe(true);
-        expect(result.details).toEqual(name === 'AbortError' ? { reason: 'abort' } : undefined);
+        expect(result.details).toEqual(
+          name === 'AbortError' ? { code: 'TOOL_CANCELLED', reason: 'abort' } : { code: 'TOOL_EXECUTION_FAILED' },
+        );
       }
     } finally {
       write.mockRestore();

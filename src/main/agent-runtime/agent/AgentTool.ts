@@ -1,4 +1,5 @@
 import { toolAccessOf } from '@shared/constants/toolAccess';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { RdcOutputIdentity } from '../../rdc/rdcOutputIdentity';
 import type { RdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import type { ImageContent, JsonSchema, TextContent, ToolDefinition } from '../core/types';
@@ -153,16 +154,27 @@ export interface AgentToolEffects {
   readonly network?: { readonly url?: string };
 }
 
-export interface AgentToolResult<TDetails = unknown> {
+interface ToolResultContent {
   content: (TextContent | ImageContent)[];
-  isError?: boolean;
-  details?: TDetails;
   /**
    * Pixels stored as evidence beside the result receipt but never shown to the model, such as the source image of a
    * region read. Artifactization consumes them; they never reach a provider request.
    */
   evidenceImages?: ImageContent[];
 }
+
+export interface AgentToolSuccess<TDetails = unknown> extends ToolResultContent {
+  isError?: false;
+  details?: TDetails;
+}
+
+/** A failed result names its registered code; `toolFailure` builds it. */
+export interface AgentToolFailure extends ToolResultContent {
+  isError: true;
+  details: { readonly [key: string]: unknown; readonly code: ErrorCode };
+}
+
+export type AgentToolResult<TDetails = unknown> = AgentToolSuccess<TDetails> | AgentToolFailure;
 
 export interface AgentTool<TParams extends object = Record<string, unknown>, TDetails = unknown> {
   readonly name: string;

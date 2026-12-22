@@ -1,7 +1,6 @@
+import { toolFailure } from '../../runtime/toolFailure';
 import { writeChatSurface, ChatSurfaceRejected } from './chatSurface';
-import type { AgentTool, AgentToolResult } from '../../agent-runtime/agent/AgentTool';
-
-const failure = (text: string): AgentToolResult => ({ content: [{ type: 'text', text }], isError: true });
+import type { AgentTool } from '../../agent-runtime/agent/AgentTool';
 
 /**
  * `present_ui`: a small interface in the final answer, composed from the chat catalog and bound to the session's
@@ -34,7 +33,7 @@ export function createPresentUiTool(sessionId?: string | null): AgentTool {
       requiresApproval: false,
     },
     async execute(_id, args) {
-      if (!sessionId) return failure('present_ui needs the conversation’s session');
+      if (!sessionId) return toolFailure('TOOL_CONTEXT_MISSING', 'present_ui needs the conversation’s session');
       try {
         const { link, echo } = await writeChatSurface(sessionId, args.surface);
         const resolved = echo.map((line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`);
@@ -48,7 +47,8 @@ export function createPresentUiTool(sessionId?: string | null): AgentTool {
           details: { ok: true, link },
         };
       } catch (error) {
-        if (error instanceof ChatSurfaceRejected) return failure(`surface rejected:\n${error.problems.join('\n')}`);
+        if (error instanceof ChatSurfaceRejected)
+          return toolFailure('CHAT_SURFACE_REJECTED', `surface rejected:\n${error.problems.join('\n')}`);
         throw error;
       }
     },

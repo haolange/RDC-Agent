@@ -33,7 +33,7 @@ describe('dedicated file routing', () => {
       'pwsh -Command "' + name + ' input"',
       'git status && ' + name + ' input',
     ]) {
-      expect(matchShellFileToolBypass(command, 'pwsh', tools)).toContain('SHELL_FILE_TOOL_BYPASS');
+      expect(matchShellFileToolBypass(command, 'pwsh', tools)).toMatchObject({ code: 'SHELL_FILE_TOOL_BYPASS' });
     }
     expect(matchShellFileToolBypass('echo "' + name + ' input"', 'pwsh', tools)).toBeNull();
   });
@@ -53,7 +53,7 @@ describe('dedicated file routing', () => {
     'find .',
     'g`c f',
   ])('rejects %s', (command) => {
-    expect(matchShellFileToolBypass(command, 'pwsh', tools)).toContain('SHELL_FILE_TOOL_BYPASS');
+    expect(matchShellFileToolBypass(command, 'pwsh', tools)).toMatchObject({ code: 'SHELL_FILE_TOOL_BYPASS' });
   });
   it.each([
     'rdc-tool call rd.x',
@@ -67,7 +67,7 @@ describe('dedicated file routing', () => {
     'python -m rdc_tool.cli version',
     'powershell -File C:\\Tools\\scripts\\rdc_bat_launcher.ps1 version',
   ])('rejects native command bypass %s', (command) => {
-    expect(matchShellFileToolBypass(command, 'pwsh', [])).toContain('RDC_VIA_COMMAND_DENIED');
+    expect(matchShellFileToolBypass(command, 'pwsh', [])).toMatchObject({ code: 'RDC_VIA_COMMAND_DENIED' });
   });
   it.each([
     'echo "rg x; cat f"',

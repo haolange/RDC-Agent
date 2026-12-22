@@ -12,6 +12,7 @@ import {
   grantDelegatedOutput,
   assertDelegatedRecordKind,
 } from '../sessions/artifacts/DelegatedArtifactAccess';
+import { toolFailure } from '../runtime/toolFailure';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
@@ -44,8 +45,8 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function textResult<TDetails>(text: string, details: TDetails, isError = false): AgentToolResult<TDetails> {
-  return { content: [{ type: 'text', text }], isError, details };
+function textResult<TDetails>(text: string, details: TDetails): AgentToolResult<TDetails> {
+  return { content: [{ type: 'text', text }], isError: false, details };
 }
 
 /**
@@ -61,16 +62,11 @@ function groupLocalizationNote(record: InvestigationRecord): string {
 
 function errorResult(error: unknown): AgentToolResult<Record<string, unknown>> {
   const mapped = toInvestigationError(error);
-  return textResult(
-    mapped.message,
-    {
-      ok: false,
-      code: mapped.code,
-      invariantId: mapped.invariantId,
-      details: mapped.details,
-    },
-    true,
-  );
+  return toolFailure(mapped.code, mapped.message, {
+    ok: false,
+    invariantId: mapped.invariantId,
+    details: mapped.details,
+  });
 }
 
 function parseWriteStatus(value: unknown): 'draft' | 'ready' {

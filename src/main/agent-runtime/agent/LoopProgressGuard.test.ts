@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import { createToolRoundFingerprint, LoopProgressGuard } from './LoopProgressGuard';
 import type { AssistantMessage, ToolDefinition, ToolResultMessage } from '../core/types';
 
@@ -16,17 +17,16 @@ function toolRound(args: Record<string, unknown> = {}): AssistantMessage {
 
 function result(
   text = 'No tasks.',
-  options: { isError?: boolean; details?: unknown; timestamp?: number } = {},
+  options: { isError?: boolean; details?: object; timestamp?: number } = {},
 ): ToolResultMessage {
-  return {
-    role: 'toolResult',
-    toolCallId: `call-${Math.random()}`,
-    toolName: 'task_list',
-    content: [{ type: 'text', text }],
-    isError: options.isError ?? false,
-    details: options.details,
-    timestamp: options.timestamp ?? Date.now(),
-  };
+  const call = { id: `call-${Math.random()}`, name: 'task_list' };
+  const message = toolResultMessage(
+    call,
+    options.isError
+      ? toolFailure('TOOL_EXECUTION_FAILED', text, options.details)
+      : { content: [{ type: 'text', text }], details: options.details },
+  );
+  return { ...message, timestamp: options.timestamp ?? message.timestamp };
 }
 
 describe('LoopProgressGuard', () => {

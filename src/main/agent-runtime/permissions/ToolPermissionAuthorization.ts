@@ -15,6 +15,7 @@ import {
 import { routeAdmissionRequest, type TurnAdmission } from './PermissionAdmission';
 import { grantNetworkHost, grantedNetworkHosts } from './NetworkHostGrants';
 import { isToolDeniedByPolicy } from './PolicyCompiler';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 import type { PermissionReviewer } from './PermissionReviewRuntime';
 
@@ -28,13 +29,14 @@ interface AdmissionDenial {
   errorCode?: string;
 }
 
+/** A call that may not run; its code says who refused it: policy, a host rule, the reviewer, a hook or the user. */
 export class ToolPermissionDenied extends AppError {
   constructor(
-    message: string,
-    readonly requiresApproval = false,
+    code: ErrorCode,
+    reason: string,
     readonly details?: AdmissionDenial,
   ) {
-    super('TOOL_PERMISSION_DENIED', message);
+    super(code, reason);
     this.name = 'ToolPermissionDenied';
   }
 }
@@ -55,7 +57,7 @@ function admissionDenial(
     reason: outcome.reason,
     ...(outcome.errorCode ? { errorCode: outcome.errorCode } : {}),
   };
-  return new ToolPermissionDenied(`The action was not executed.\n${JSON.stringify(details)}`, false, details);
+  return new ToolPermissionDenied(code, `The action was not executed.\n${JSON.stringify(details)}`, details);
 }
 
 export interface ToolPermissionAuthorizationInput {
@@ -111,13 +113,18 @@ export async function authorizeToolPermission(
     });
   if (decision.action === 'deny') {
     if (decision.argumentError) throw decision.argumentError;
-    recordPolicyDecision(false);
-    throw new ToolPermissionDenied(decision.reason ?? 'Policy denied this tool call.');
+    const denial = new ToolPermissionDenied(
+      decision.code ?? 'TOOL_PERMISSION_DENIED',
+      decision.reason ?? 'Policy denied this tool call.',
+    );
+    recordPolicyDecision(false, denial.message);
+    throw denial;
   }
   if (decision.requiresHostChecks) {
     const check = () => {
       const { route } = assess();
-      if (route.route !== 'rule') throw new ToolPermissionDenied('Required host checks did not decide the operation.');
+      if (route.route !== 'rule')
+        throw new ToolPermissionDenied('TOOL_PERMISSION_DENIED', 'Required host checks did not decide the operation.');
       if (route.verdict.verdict === 'deny') {
         recordPolicyDecision(false, route.verdict.reason);
         throw admissionDenial('TOOL_PERMISSION_DENIED', decision.risk, { ...route.verdict, reviewMethod: 'rule' });
@@ -133,7 +140,10 @@ export async function authorizeToolPermission(
   if (decision.action === 'allow') recordPolicyDecision(true);
   if (decision.action === 'ask_user') {
     if (!approval)
-      throw new ToolPermissionDenied(decision.reason ?? 'Tool approval requires an active conversation turn.', true);
+      throw new ToolPermissionDenied(
+        'APPROVAL_REQUIRED',
+        decision.reason ?? 'Tool approval requires an active conversation turn.',
+      );
     const reason = decision.reason ?? 'Tool requires approval.';
     const approved = await agentToolApprovalRequestService.request({
       ...approval,
@@ -143,11 +153,12 @@ export async function authorizeToolPermission(
       signal,
       ...(decision.sessionHost ? { sessionHost: decision.sessionHost } : {}),
     });
-    if (!approved) throw new ToolPermissionDenied(`User denied this tool call. ${reason}`);
+    if (!approved) throw new ToolPermissionDenied('USER_DENIED', `User denied this tool call. ${reason}`);
     if (decision.sessionHost && approval.sessionId) grantNetworkHost(approval.sessionId, decision.sessionHost);
   }
   if (decision.action === 'auto_review') {
-    if (!approval) throw new ToolPermissionDenied('Auto-review requires an active conversation turn.');
+    if (!approval)
+      throw new ToolPermissionDenied('TOOL_PERMISSION_DENIED', 'Auto-review requires an active conversation turn.');
     const { route, settle } = assess();
     const verdict = await agentToolApprovalRequestService.autoReview({
       ...approval,
@@ -184,7 +195,7 @@ export async function authorizeToolPermission(
           { verdict: 'deny', failedChecks: verdict.failedChecks, reason: 'The user denied this action.' },
           { byUser: true },
         );
-        throw new ToolPermissionDenied(`User denied this tool call. ${verdict.reason}`);
+        throw new ToolPermissionDenied('USER_DENIED', `User denied this tool call. ${verdict.reason}`);
       }
       settle?.({ verdict: 'allow', failedChecks: [], reason: 'The user approved this action once.' });
     } else {

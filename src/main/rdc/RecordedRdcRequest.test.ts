@@ -114,6 +114,7 @@ describe('recorded RDC requests', () => {
       timestamp: 124,
       content: [],
       details: {
+        code: 'RDC_NATIVE_FAILURE',
         ref: 'session://tool-outputs/private.json',
         hash,
         owner: 'other',
@@ -213,6 +214,7 @@ describe('recorded RDC requests', () => {
         isError: true,
         timestamp: 124,
         content: [],
+        details: { code: 'TOOL_ARGUMENTS_INVALID' },
       });
       readEntries.mockReturnValue([e]);
       await materializeRecordedRdcRequest(

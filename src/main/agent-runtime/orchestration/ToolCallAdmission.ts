@@ -8,6 +8,7 @@
 import { toolToDefinition } from '../agent/AgentTool';
 import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
 import { ToolValidationError, toolValidator } from '../core/ToolValidator';
+import { toolErrorCode, toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import { reserveDispatchBudget, type TurnHandle } from './TurnCoordinator';
 import { isSkillNarrowingExempt, normalizeToolName } from './RuntimeToolPolicy';
 import { isMcpPrefixedToolName } from './deferredTools';
@@ -59,20 +60,14 @@ export interface ValidatedToolCall {
   args: Record<string, unknown>;
 }
 
-export type DenyTool = (reason?: string, details?: object) => Promise<ToolResultMessage>;
+export type DenyTool = (code: ErrorCode, reason: string, details?: object) => Promise<ToolResultMessage>;
 export type AdmissionGate<T> =
   { ok: true; value: T } | { ok: false; result: ToolResultMessage | Promise<ToolResultMessage> };
 
-export function errorToolResult(toolCall: ToolCall, text: string, code?: ErrorCode): ToolResultMessage {
-  return {
-    role: 'toolResult',
-    toolCallId: toolCall.id,
-    toolName: toolCall.name,
-    content: [{ type: 'text', text }],
-    isError: true,
-    ...(code ? { details: { code } } : {}),
-    timestamp: Date.now(),
-  };
+/** Why a call was refused before it ran: the code that names it and the sentence the model reads. */
+export interface CallDenial {
+  code: ErrorCode;
+  reason: string;
 }
 
 /**
@@ -88,6 +83,7 @@ export function admitToolCall(
 ): AdmissionGate<AgentTool> {
   const { agentId, plan, runtimeContext } = scope;
   const normalizedName = normalizeToolName(toolCall.name);
+  const notAllowed = () => denyTool('TOOL_NOT_ALLOWED', `Policy denied tool "${toolCall.name}" for ${agentId}.`);
   if (
     !deps.toolPolicy.isAllowedForRuntime(
       agentId,
@@ -97,7 +93,7 @@ export function admitToolCall(
     ) ||
     !scope.tools.has(normalizedName)
   ) {
-    return { ok: false, result: denyTool() };
+    return { ok: false, result: notAllowed() };
   }
   if (
     scope.activeSkillAllowlist !== null &&
@@ -106,11 +102,17 @@ export function admitToolCall(
   ) {
     return {
       ok: false,
-      result: denyTool(`Tool "${toolCall.name}" is outside the allowed-tools set declared by the active skill.`),
+      result: denyTool(
+        'SKILL_TOOL_DENIED',
+        `Tool "${toolCall.name}" is outside the allowed-tools set declared by the active skill.`,
+      ),
     };
   }
   if (plan?.policy && isToolDeniedByPolicy(plan.policy, normalizedName)) {
-    return { ok: false, result: denyTool(`POLICY_DENIED: tool "${toolCall.name}" is in deniedTools.`) };
+    return {
+      ok: false,
+      result: denyTool('POLICY_DENIED', `POLICY_DENIED: tool "${toolCall.name}" is in deniedTools.`),
+    };
   }
   if (isMcpPrefixedToolName(normalizedName)) {
     const activation = deps.activeTurns.getActiveTurn(runtimeContext?.sessionId)?.deferredActivation ?? null;
@@ -121,7 +123,7 @@ export function admitToolCall(
   }
   const tool = scope.tools.get(normalizedName);
   if (!tool) {
-    return { ok: false, result: denyTool() };
+    return { ok: false, result: notAllowed() };
   }
   return { ok: true, value: tool };
 }
@@ -147,9 +149,12 @@ export function validateToolArguments(
   if (toolCall.invalidArguments !== undefined) {
     return {
       ok: false,
-      result: errorToolResult(
+      result: toolResultMessage(
         toolCall,
-        `TOOL_ARGUMENTS_INVALID: the arguments were not a JSON object. Received: ${toolCall.invalidArguments.slice(0, 200)}`,
+        toolFailure(
+          'TOOL_ARGUMENTS_INVALID',
+          `TOOL_ARGUMENTS_INVALID: the arguments were not a JSON object. Received: ${toolCall.invalidArguments.slice(0, 200)}`,
+        ),
       ),
     };
   }
@@ -171,7 +176,10 @@ export function validateToolArguments(
     const schema = isMcpPrefixedToolName(normalizeToolName(tool.name))
       ? `\nParameters of ${tool.name}: ${JSON.stringify(tool.argumentSchema ?? toolToDefinition(tool).parameters).slice(0, 6_000)}`
       : '';
-    return { ok: false, result: errorToolResult(toolCall, message + schema) };
+    return {
+      ok: false,
+      result: toolResultMessage(toolCall, toolFailure('TOOL_SCHEMA_VIOLATION', message + schema)),
+    };
   }
 }
 
@@ -187,25 +195,27 @@ export const ORCHESTRATOR_REPLAY_DENIAL =
 export function orchestratorReplayDenial(
   call: ValidatedToolCall,
   plan: EffectiveRuntimePlan | null | undefined,
-): string | null {
+): CallDenial | null {
   const capture = call.tool.spec.capture;
   if (!plan?.orchestratorOnly || !capture) return null;
   const nativeOperation = capture.nativeOperation?.(call.args) === true;
   const replayQuery = capture.live(call.args) && !capture.replayLifecycle?.(call.args);
-  return nativeOperation || replayQuery ? ORCHESTRATOR_REPLAY_DENIAL : null;
+  return nativeOperation || replayQuery
+    ? { code: 'ORCHESTRATOR_REPLAY_DENIED', reason: ORCHESTRATOR_REPLAY_DENIAL }
+    : null;
 }
 
 export async function captureAccessDenial(
   call: ValidatedToolCall,
   activeTurn: TurnHandle | null,
-): Promise<string | null> {
+): Promise<CallDenial | null> {
   const capture = call.tool.spec.capture;
   if (!activeTurn || !capture?.live(call.args)) return null;
   try {
     await activeTurn.prepareCaptureControl?.();
     activeTurn.captureControl?.assertLiveAccess(capture.recovers?.(call.args) === true);
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return { code: toolErrorCode(error), reason: error instanceof Error ? error.message : String(error) };
   }
   return null;
 }

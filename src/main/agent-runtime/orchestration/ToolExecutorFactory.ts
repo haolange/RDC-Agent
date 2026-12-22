@@ -1,7 +1,7 @@
 import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { childScopePrefix, rootScopeId } from '@shared/utils/executionScope';
 import { normalizeAskUserQuestions } from '@shared/utils/askUser';
-import { AppError, errorCodeOf } from '@shared/errors/appError';
+import { AppError } from '@shared/errors/appError';
 import { executeWithPermissionAdmission } from '../permissions/ToolPermissionAdmission';
 import { withProcessExecutionOwner } from '../../runtime/ResourceExecutionLifetime';
 import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
@@ -25,6 +25,7 @@ import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
 import { suspendRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
+import { toolFailure, toolFailureOf, toolResultMessage } from '../../runtime/toolFailure';
 import { reserveDispatchBudget } from './TurnCoordinator';
 import { normalizeToolName } from './RuntimeToolPolicy';
 import { extractDeferredToolNamesFromToolSearchDetails, isMcpPrefixedToolName } from './deferredTools';
@@ -36,7 +37,6 @@ import {
   admitToolCall,
   captureAccessDenial,
   orchestratorReplayDenial,
-  errorToolResult,
   reserveCallBudget,
   validateToolArguments,
   type DenyTool,
@@ -44,6 +44,7 @@ import {
   type ToolExecutorScope,
   type ValidatedToolCall,
 } from './ToolCallAdmission';
+import { ASK_USER_QUESTIONS_REQUIRED } from './WorkbenchTools';
 import type { ApprovedCaptureController } from './ApprovedCaptureController';
 import type { RuntimeToolResolver, ToolExecutorRuntimeContext } from './orchestratorTypes';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
@@ -216,8 +217,15 @@ export class ToolExecutorFactory {
     onExecutionStart?: (permissionState?: RuntimePermissionState) => void,
   ): Promise<ToolResultMessage> {
     const { agentId, runtimeContext, sessionId } = scope;
-    const denyTool: DenyTool = (reason, details) =>
-      this.createPolicyDeniedToolResult(toolCall, agentId, reason, runtimeContext, details);
+    // A refusal reaches the `permission.denied` hooks before the model reads it.
+    const denyTool: DenyTool = async (code, reason, details) => {
+      await this.triggerRuntimeHooks('permission.denied', agentId, runtimeContext, {
+        toolName: toolCall.name,
+        toolCallId: toolCall.id,
+        reason,
+      });
+      return toolResultMessage(toolCall, toolFailure(code, reason, details));
+    };
     const admitted = admitToolCall(this.deps, scope, toolCall, denyTool, (names) =>
       this.activateDeferredTools(names, runtimeContext?.sessionId),
     );
@@ -231,9 +239,9 @@ export class ToolExecutorFactory {
     const call: ValidatedToolCall = { toolCall, tool, args: validated.value };
     const activeTurn = this.deps.activeTurns.getActiveTurn(runtimeContext?.sessionId ?? sessionId);
     const orchestratorDenial = orchestratorReplayDenial(call, scope.plan);
-    if (orchestratorDenial) return denyTool(orchestratorDenial);
+    if (orchestratorDenial) return denyTool(orchestratorDenial.code, orchestratorDenial.reason);
     const captureDenial = await captureAccessDenial(call, activeTurn);
-    if (captureDenial) return denyTool(captureDenial);
+    if (captureDenial) return denyTool(captureDenial.code, captureDenial.reason);
     if (tool.spec.interaction === 'user-input') {
       return this.executeAskUserTool(
         { ...toolCall, arguments: call.args },
@@ -276,11 +284,17 @@ export class ToolExecutorFactory {
       runExclusive: (operation) => toolResourceArbiter.runExclusive(resourceKey, signal, operation),
       signal,
     });
-    return {
-      ...message,
-      content: [...message.content, { type: 'text', text: JSON.stringify({ runtimeRecovery }) }],
-      details: { ...(message.details as Record<string, unknown> | undefined), runtimeRecovery },
-    };
+    const content: ToolResultMessage['content'] = [
+      ...message.content,
+      { type: 'text', text: JSON.stringify({ runtimeRecovery }) },
+    ];
+    return message.isError
+      ? { ...message, content, details: { ...message.details, runtimeRecovery } }
+      : {
+          ...message,
+          content,
+          details: { ...(message.details as Record<string, unknown> | undefined), runtimeRecovery },
+        };
   }
 
   private buildExecutionContext(
@@ -327,6 +341,7 @@ export class ToolExecutorFactory {
     );
     if (!beforeHooks.allowed) {
       throw new ToolPermissionDenied(
+        'HOOK_DENIED',
         `A blocking lifecycle hook denied this tool call: ${beforeHooks.reason ?? 'reason unavailable'}`,
       );
     }
@@ -358,7 +373,7 @@ export class ToolExecutorFactory {
     const toolContext = this.buildExecutionContext(scope, tool, executorSessionId);
     const policyBudget = runtimeContext?.policyBudget;
     const permissionConstraints = plan?.permissionConstraints;
-    if (signal?.aborted) return denyTool('Tool call cancelled before execution.');
+    if (signal?.aborted) return denyTool('TOOL_CANCELLED', 'Tool call cancelled before execution.');
     if (policyBudget) {
       const current = reserveDispatchBudget(policyBudget, { toolCalls: 0, subagents: 0 });
       if (!current.ok) return this.createPolicyLimitToolResult(toolCall, agentId, current.limit);
@@ -372,7 +387,7 @@ export class ToolExecutorFactory {
         }
       };
       if (!permissionConstraints)
-        return denyTool('PERMISSION_CONSTRAINTS_MISSING: a prepared runtime plan is required.');
+        throw new ToolPermissionDenied('PERMISSION_CONSTRAINTS_MISSING', 'a prepared runtime plan is required.');
       const injectKnowledgeRoots = tool.spec.knowledgeRoots === 'read-access';
       const executeEffect = (permissionDecision: AgentPermissionDecision, permissionState: RuntimePermissionState) =>
         withProcessExecutionOwner(runtimeContext?.sessionId ?? sessionId, () =>
@@ -482,12 +497,12 @@ export class ToolExecutorFactory {
       }
       // skill_read is discovery only. Armed-skill ∩ is frozen on prepareTurn
       // from profile.skills / composer $skill / /skills — not from a read.
-      return this.agentToolResultToMessage(toolCall, this.presentToolResult(scope, call, result));
+      return toolResultMessage(toolCall, this.presentToolResult(scope, call, result));
     } catch (error) {
       if (error instanceof ToolPermissionDenied)
-        return error.requiresApproval
+        return error.code === 'APPROVAL_REQUIRED'
           ? this.createApprovalRequiredToolResult(toolCall, agentId, error.message)
-          : denyTool(error.message, error.details);
+          : denyTool(error.code, error.message, error.details);
       await this.triggerRuntimeHooks('tool.on-error', agentId, runtimeContext, {
         toolName: toolCall.name,
         toolCallId: toolCall.id,
@@ -495,7 +510,7 @@ export class ToolExecutorFactory {
       });
       if (tool.spec.presentation?.deliversNativeFailure && error instanceof RdcNativeFailure && error.deliveryResult)
         return this.deliverNativeFailure(scope, toolCall, error.deliveryResult);
-      return errorToolResult(toolCall, error instanceof Error ? error.message : String(error), errorCodeOf(error));
+      return toolResultMessage(toolCall, toolFailureOf(error));
     }
   }
 
@@ -505,7 +520,7 @@ export class ToolExecutorFactory {
     toolCall: ToolCallContent,
     delivered: AgentToolResult,
   ): ToolResultMessage {
-    return this.agentToolResultToMessage(
+    return toolResultMessage(
       toolCall,
       artifactizeToolResult({
         sessionId: scope.runtimeContext?.sessionId ?? scope.sessionId,
@@ -608,17 +623,15 @@ export class ToolExecutorFactory {
     signal?: AbortSignal,
     onExecutionStart?: () => void,
   ): Promise<ToolResultMessage> {
+    const questions = normalizeAskUserQuestions(toolCall.arguments);
+    if (questions.length === 0)
+      return toolResultMessage(toolCall, toolFailure('TOOL_ARGUMENTS_INVALID', ASK_USER_QUESTIONS_REQUIRED));
+    if (!runtimeContext?.eventContext || !runtimeContext.turnId)
+      return toolResultMessage(
+        toolCall,
+        toolFailure('TOOL_CONTEXT_MISSING', 'ask_user requires an active conversation interaction bridge.'),
+      );
     try {
-      const args = toolCall.arguments;
-      const questions = normalizeAskUserQuestions(args);
-      if (questions.length === 0) {
-        throw new Error('ask_user requires at least one canonical questions[] entry with a prompt.');
-      }
-
-      if (!runtimeContext?.eventContext || !runtimeContext.turnId) {
-        throw new Error('ask_user requires an active conversation interaction bridge.');
-      }
-
       onExecutionStart?.();
       // Only a session with no open capture hands the Capture panel to the user, so they can open one; an open
       // replay stays locked because the turn's frozen binding and signed entry position depend on it.
@@ -642,94 +655,30 @@ export class ToolExecutorFactory {
           if (!signal?.aborted) resumeReplayLock();
         });
 
-      return {
-        role: 'toolResult',
-        toolCallId: toolCall.id,
-        toolName: toolCall.name,
-        content: [{ type: 'text', text: answer }],
-        isError: false,
-        timestamp: Date.now(),
-      };
+      return toolResultMessage(toolCall, { content: [{ type: 'text', text: answer }] });
     } catch (error) {
-      return {
-        role: 'toolResult',
-        toolCallId: toolCall.id,
-        toolName: toolCall.name,
-        content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
-        isError: true,
-        timestamp: Date.now(),
-      };
+      return toolResultMessage(toolCall, toolFailureOf(error));
     }
   }
 
   createPolicyLimitToolResult(toolCall: ToolCall, agentId: AgentRole, limit: string): ToolResultMessage {
-    return {
-      role: 'toolResult',
-      toolCallId: toolCall.id,
-      toolName: toolCall.name,
-      content: [
-        { type: 'text', text: `POLICY_LIMIT_EXCEEDED: ${limit} for ${agentId}; tool execution was not started.` },
-      ],
-      isError: true,
-      details: { code: 'POLICY_LIMIT_EXCEEDED', limit },
-      timestamp: Date.now(),
-    };
-  }
-
-  async createPolicyDeniedToolResult(
-    toolCall: ToolCallContent,
-    agentId: AgentRole,
-    reason?: string,
-    runtimeContext?: ToolExecutorRuntimeContext,
-    details?: object,
-  ): Promise<ToolResultMessage> {
-    const message = reason || `Policy denied tool "${toolCall.name}" for ${agentId}.`;
-    await this.triggerRuntimeHooks('permission.denied', agentId, runtimeContext, {
-      toolName: toolCall.name,
-      toolCallId: toolCall.id,
-      reason: message,
-    });
-    return {
-      role: 'toolResult',
-      toolCallId: toolCall.id,
-      toolName: toolCall.name,
-      content: [
-        {
-          type: 'text',
-          text: message,
-        },
-      ],
-      isError: true,
-      ...(details ? { details } : {}),
-      timestamp: Date.now(),
-    };
+    return toolResultMessage(
+      toolCall,
+      toolFailure(
+        'POLICY_LIMIT_EXCEEDED',
+        `POLICY_LIMIT_EXCEEDED: ${limit} for ${agentId}; tool execution was not started.`,
+        { limit },
+      ),
+    );
   }
 
   createApprovalRequiredToolResult(toolCall: ToolCallContent, agentId: AgentRole, reason: string): ToolResultMessage {
-    return {
-      role: 'toolResult',
-      toolCallId: toolCall.id,
-      toolName: toolCall.name,
-      content: [
-        {
-          type: 'text',
-          text: `Approval required for tool "${toolCall.name}" before it can run for ${agentId}. ${reason} No changes were made.`,
-        },
-      ],
-      isError: true,
-      timestamp: Date.now(),
-    };
-  }
-
-  agentToolResultToMessage(toolCall: ToolCallContent, result: AgentToolResult): ToolResultMessage {
-    return {
-      role: 'toolResult',
-      toolCallId: toolCall.id,
-      toolName: toolCall.name,
-      content: result.content,
-      isError: result.isError === true,
-      details: result.details,
-      timestamp: Date.now(),
-    };
+    return toolResultMessage(
+      toolCall,
+      toolFailure(
+        'APPROVAL_REQUIRED',
+        `Approval required for tool "${toolCall.name}" before it can run for ${agentId}. ${reason} No changes were made.`,
+      ),
+    );
   }
 }

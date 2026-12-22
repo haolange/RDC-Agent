@@ -22,6 +22,7 @@ import {
   describeMultilineFields,
   type ArtifactJsonTextView,
 } from '../../../sessions/artifacts/SessionArtifactJsonInspection';
+import { toolFailure, toolFailureOf } from '../../../runtime/toolFailure';
 import { ARTIFACT_SEARCH_MAX_FILES, multiArtifactSearch, planSearch } from './artifactMultiSearch';
 import { cropImageRegion, IMAGE_REGION_PARAMETER, imageRegionReceipt, type ImageRegion } from './imageRegion';
 import { readArchivedJournalMessage } from './archivedJournalMessage';
@@ -246,19 +247,11 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
   async execute(_toolCallId, params, signal, _onUpdate, context) {
     if (signal?.aborted) throw new Error('Aborted');
     if (!context?.sessionId) {
-      return {
-        content: [{ type: 'text', text: 'ARTIFACT_SESSION_DENIED: artifact_read requires an active owning session.' }],
-        isError: true,
-        details: {
-          uri: params.uri,
-          mimeType: '',
-          hash: '',
-          bytes: 0,
-          truncated: false,
-          offset: 1,
-          limit: ARTIFACT_READ_MAX_OUTPUT_LINES,
-        },
-      };
+      return toolFailure(
+        'ARTIFACT_SESSION_DENIED',
+        'ARTIFACT_SESSION_DENIED: artifact_read requires an active owning session.',
+        { uri: params.uri },
+      );
     }
     try {
       if (params.journalMessage !== undefined)
@@ -364,21 +357,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         },
       };
     } catch (error) {
-      const code = error instanceof AppError ? error.code : 'ARTIFACT_SESSION_DENIED';
-      const message = error instanceof Error ? error.message : String(error);
-      return {
-        content: [{ type: 'text', text: message.startsWith(code) ? message : `${code}: ${message}` }],
-        isError: true,
-        details: {
-          uri: params.uri,
-          mimeType: '',
-          hash: '',
-          bytes: 0,
-          truncated: false,
-          offset: 1,
-          limit: ARTIFACT_READ_MAX_OUTPUT_LINES,
-        },
-      };
+      return toolFailureOf(error, { uri: params.uri });
     }
   },
 };

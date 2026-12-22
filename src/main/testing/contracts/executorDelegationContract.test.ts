@@ -330,8 +330,11 @@ describe('Executor delegation on a controlled RDC sample', () => {
         context,
       );
       expect(controls).toMatchObject({ replayIsolation: { available: true, turnId: 'executor-turn' } });
-      const run = (operation: string, args: Record<string, unknown>, call: string) =>
-        executeRdcShell({ operation, args, experimentId: 'experiment' }, call, undefined, context);
+      const run = async (operation: string, args: Record<string, unknown>, call: string) => {
+        const result = await executeRdcShell({ operation, args, experimentId: 'experiment' }, call, undefined, context);
+        if (result.isError) throw new Error(result.details.code);
+        return result;
+      };
       const baseline = await run('rd.perf.get_event_durations', {}, 'baseline');
       expect(baseline.details!.replayState).toEqual({ activeReplacements: [] });
       const change = await run('rd.shader.replace_constant', { expected_source_hash: SOURCE_HASH }, 'intervention');

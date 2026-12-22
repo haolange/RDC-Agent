@@ -145,7 +145,7 @@ describe('ArtifactReadTool', () => {
       context,
     );
     expect(recordedRequest).toHaveBeenCalledWith(context, uri, 'a'.repeat(64), undefined, true);
-    expect(result.details?.recordedRequest?.qualification).toBe('recorded-operation-index-only');
+    expect(result.details).toMatchObject({ recordedRequest: { qualification: 'recorded-operation-index-only' } });
     read.mockClear();
     recordedRequest.mockClear();
     const mixed = await artifactReadTool.execute(

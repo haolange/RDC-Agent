@@ -12,6 +12,7 @@ import {
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { readArtifactPage } from '../../testing/readArtifactPage';
+import { toolFailure } from '../../runtime/toolFailure';
 import { artifactizeToolResult } from './ToolResultArtifactizer';
 
 const roots: string[] = [];
@@ -248,22 +249,20 @@ describe('ToolResultArtifactizer', () => {
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = resolverFor(root);
     const code = 'print("original source")\n';
-    const original = {
-      isError: exitCode !== 0,
-      content: [{ type: 'text' as const, text: 'unabridged actual output\n' }],
-      details: {
-        exitCode,
-        exitReason: 'exit',
-        truncated: false,
-        invocation: {
-          kind: 'configured-local-interpreter-execution',
-          language: 'python',
-          code,
-          codeSha256: crypto.createHash('sha256').update(code).digest('hex'),
-          argsPrefix: [],
-        },
+    const content = [{ type: 'text' as const, text: 'unabridged actual output\n' }];
+    const details = {
+      exitCode,
+      exitReason: 'exit',
+      truncated: false,
+      invocation: {
+        kind: 'configured-local-interpreter-execution',
+        language: 'python',
+        code,
+        codeSha256: crypto.createHash('sha256').update(code).digest('hex'),
+        argsPrefix: [],
       },
     };
+    const original = exitCode === 0 ? { content, details } : toolFailure('CODE_INTERPRETER_FAILED', content, details);
     const pinned = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'cpu-call',
@@ -272,7 +271,7 @@ describe('ToolResultArtifactizer', () => {
       resolver,
       pinBelowThreshold: true,
     });
-    expect(pinned.isError).toBe(exitCode !== 0);
+    expect(pinned.isError === true).toBe(exitCode !== 0);
     const ref = (pinned.details as { evidenceArtifact: { ref: string; hash: string } }).evidenceArtifact;
     const release = grantDelegatedArtifactAccess('cpu-review', 'sess-1', [ref.ref], [], resolver);
     try {
@@ -343,11 +342,9 @@ describe('ToolResultArtifactizer', () => {
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = new SessionArtifactResolver({ resolveSessionPath: () => sessionPath, maxSessionBytes: 10 });
-    const original = {
-      isError: true,
-      content: [{ type: 'text' as const, text: 'secret-payload'.repeat(5000) }],
-      details: { receipt: { uri: 'session://investigation/receipts/independent.json', hash: 'a'.repeat(64) } },
-    };
+    const original = toolFailure('RDC_NATIVE_FAILURE', 'secret-payload'.repeat(5000), {
+      receipt: { uri: 'session://investigation/receipts/independent.json', hash: 'a'.repeat(64) },
+    });
     const result = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'large',
@@ -464,12 +461,10 @@ describe('ToolResultArtifactizer', () => {
     const resolver = resolverFor(root);
     const release = grantDelegatedArtifactAccess('child-one', 'sess-1', [], [], resolver);
     try {
-      const original = {
-        isError: true,
-        content: [
-          { type: 'text' as const, text: 'z'.repeat(100000) + 'CRITICAL: same driver only; recheck on change' },
-        ],
-      };
+      const original = toolFailure(
+        'SUBAGENT_FAILED',
+        'z'.repeat(100000) + 'CRITICAL: same driver only; recheck on change',
+      );
       const output = artifactizeToolResult({
         sessionId: 'child-one',
         toolCallId: 'same-call',
@@ -478,7 +473,8 @@ describe('ToolResultArtifactizer', () => {
         resolver,
       });
       expect(output.isError).toBe(true);
-      const details = output.details as { ref: string; hash: string };
+      const details = output.details as { code: string; ref: string; hash: string };
+      expect(details.code).toBe('SUBAGENT_FAILED');
       const scope = resolveDelegatedArtifactRead('child-one', details.ref, details.hash);
       expect(scope.sessionId).toBe('sess-1');
       let lines: string[] = [];

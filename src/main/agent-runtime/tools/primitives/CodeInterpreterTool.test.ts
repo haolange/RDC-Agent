@@ -113,7 +113,7 @@ describe('CodeInterpreterTool', () => {
       projectId: 'p1',
       sessionId: 's1',
     });
-    artifactDirs.push(result.details!.artifactsDir);
+    artifactDirs.push(String(result.details!.artifactsDir));
 
     expect(spawn).toHaveBeenCalledWith(
       'shell',
@@ -154,7 +154,7 @@ describe('CodeInterpreterTool', () => {
       projectId: 'p1',
       sessionId: 's1',
     });
-    artifactDirs.push(result.details!.artifactsDir);
+    artifactDirs.push(String(result.details!.artifactsDir));
     expect(result.isError).toBe(true);
     expect(result.content[0]).toEqual({ type: 'text', text: 'actual failure' });
     expect(result.details).toMatchObject({

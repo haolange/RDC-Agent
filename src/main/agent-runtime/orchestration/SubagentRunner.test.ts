@@ -219,7 +219,7 @@ describe('SubagentRunner', () => {
           // The parent is told what the Task was actually settled with.
           expect(toolResult.isError).toBe(true);
           expect(JSON.stringify(toolResult.content)).toContain('partial');
-        } else expect(toolResult.isError).toBe(state !== 'prepared');
+        } else expect(toolResult.isError === true).toBe(state !== 'prepared');
         const settled = { prepared: 'completed', 'missing-proof': 'partial' } as Record<string, string>;
         expect((await registry.getTask(task.id))?.status).toBe(settled[state] ?? 'blocked');
         const execution = (await registry.listExecutions(task.id))[0];
@@ -479,7 +479,7 @@ describe('SubagentRunner', () => {
         taskId: task.id,
         profile: 'general',
       } as unknown as Record<string, unknown>);
-      expect(result.details).toMatchObject({ errorCode: 'POLICY_LIMIT_EXCEEDED' });
+      expect(result.details).toMatchObject({ code: 'POLICY_LIMIT_EXCEEDED' });
       const [execution] = await registry.listExecutions(task.id);
       expect(execution).toMatchObject({
         status: 'blocked',

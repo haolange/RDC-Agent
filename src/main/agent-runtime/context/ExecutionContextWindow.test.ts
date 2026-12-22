@@ -611,15 +611,19 @@ it('injects host task, capture, open-work and failure facts across repeated comp
     toolName: 'rdc_probe',
     content: [{ type: 'text' as const, text: 'failed to switch capture' }],
     isError: true,
-    details: { runtimeRecovery: { status: 'blocked', code: 'RDC_SWITCH_FAILED', exit: 'ask-user' } },
+    details: {
+      code: 'RDC_NATIVE_FAILURE',
+      runtimeRecovery: { status: 'blocked', code: 'RDC_SWITCH_FAILED', exit: 'ask-user' },
+    },
     timestamp: 2,
   };
   const errB = {
     role: 'toolResult' as const,
     toolCallId: 'c2',
     toolName: 'shell',
-    content: [{ type: 'text' as const, text: 'command hit RDC_REPLAY_STALLED' }],
+    content: [{ type: 'text' as const, text: 'the replay stopped answering' }],
     isError: true,
+    details: { code: 'RDC_REPLAY_STALLED' },
     timestamp: 3,
   };
   const stubSections = {

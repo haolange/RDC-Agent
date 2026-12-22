@@ -60,8 +60,7 @@ export function subagentResultErrorCode(row: SubagentWorkRow): string {
   if (!preview || typeof preview !== 'object') return '';
   const record = preview as Record<string, unknown>;
   return (
-    readNestedString(record, ['data', 'details', 'errorCode']) ||
-    readNestedString(record, ['error', 'details', 'errorCode'])
+    readNestedString(record, ['data', 'details', 'code']) || readNestedString(record, ['error', 'details', 'code'])
   );
 }
 

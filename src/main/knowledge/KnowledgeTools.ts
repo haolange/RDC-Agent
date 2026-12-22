@@ -17,6 +17,7 @@ import { KnowledgeRelationSchema, KnowledgeScopeSchema } from '@shared/types/kno
 import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { samePath } from '../platform/paths';
 import { sessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import { toolFailure, toolFailureOf } from '../runtime/toolFailure';
 import { knowledgeCandidateService, type KnowledgeCandidateService } from './KnowledgeCandidateService';
 import { knowledgeCompileService, type KnowledgeCompileService } from './KnowledgeCompileService';
 import { knowledgeQueryProperties, toKnowledgeQueryRequest } from './KnowledgeToolQuery';
@@ -38,12 +39,8 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function textResult<TDetails>(text: string, details: TDetails, isError = false): AgentToolResult<TDetails> {
-  return { content: [{ type: 'text', text }], isError, details };
-}
-
-function errorResult(message: string, details: Record<string, unknown> = {}): AgentToolResult<Record<string, unknown>> {
-  return textResult(message, { ...details, ok: false }, true);
+function textResult<TDetails>(text: string, details: TDetails): AgentToolResult<TDetails> {
+  return { content: [{ type: 'text', text }], isError: false, details };
 }
 
 function defaultDependencies(): KnowledgeToolDependencies {
@@ -267,10 +264,15 @@ function createKnowledgeReadTool(deps: KnowledgeToolDependencies): AgentTool {
     async execute(_id, args, _signal, _onUpdate, context) {
       const spaceId = asString(args.spaceId);
       const relativePath = asString(args.relativePath);
-      if (!spaceId || !relativePath) return errorResult('spaceId and relativePath are required.');
+      if (!spaceId || !relativePath)
+        return toolFailure('TOOL_ARGUMENTS_INVALID', 'spaceId and relativePath are required.');
       const space = deps.query.listSpaces().find((candidate) => candidate.spaceId === spaceId);
       const card = await deps.query.getCard(spaceId, relativePath);
-      if (!card) return errorResult(`Knowledge card not found: ${spaceId}:${relativePath}`, { spaceId, relativePath });
+      if (!card)
+        return toolFailure('KNOWLEDGE_CARD_NOT_FOUND', `Knowledge card not found: ${spaceId}:${relativePath}`, {
+          spaceId,
+          relativePath,
+        });
       let selected: ReturnType<typeof projectKnowledgeRead>;
       try {
         selected = projectKnowledgeRead(card, {
@@ -280,7 +282,7 @@ function createKnowledgeReadTool(deps: KnowledgeToolDependencies): AgentTool {
           mode: typeof args.mode === 'string' ? args.mode : 'full',
         } as KnowledgeReadRequest);
       } catch (error) {
-        return errorResult(error instanceof Error ? error.message : String(error));
+        return toolFailureOf(error);
       }
       const headings = selected.headings.map(
         (heading) => `- ${heading.title} (line ${heading.line}, level ${heading.level})`,
@@ -436,7 +438,9 @@ async function createProposalCandidates(
       ? 'The created Candidates await review in Knowledge Center; nothing was written to a Knowledge space.'
       : 'No Candidate was created.',
   ];
-  return textResult(lines.join('\n'), { ok: created.length > 0, created, refused }, created.length === 0);
+  return created.length
+    ? textResult(lines.join('\n'), { ok: true, created, refused })
+    : toolFailure('KNOWLEDGE_CANDIDATE_REFUSED', lines.join('\n'), { created, refused });
 }
 
 function createKnowledgeCandidateCreateTool(
@@ -495,18 +499,24 @@ function createKnowledgeCandidateCreateTool(
     },
     async execute(_id, args, _signal, _update, context) {
       const resolvedSessionId = asString(context?.sessionId) || asString(sessionId);
-      if (!resolvedSessionId) return errorResult('An active session is required to create a Knowledge Candidate.');
+      if (!resolvedSessionId)
+        return toolFailure('TOOL_CONTEXT_MISSING', 'An active session is required to create a Knowledge Candidate.');
       if (args.explicitUserIntent !== true) {
-        return errorResult('KNOWLEDGE_CANDIDATE_REQUIRES_INTENT: Session Candidate requires explicit user intent.');
+        return toolFailure(
+          'KNOWLEDGE_CANDIDATE_REQUIRES_INTENT',
+          'KNOWLEDGE_CANDIDATE_REQUIRES_INTENT: Session Candidate requires explicit user intent.',
+        );
       }
       try {
         if (args.proposal !== undefined) {
           const parsed = ProposalCandidateSchema.safeParse(args);
-          if (!parsed.success) return errorResult(`Invalid proposal request: ${z.prettifyError(parsed.error)}`);
+          if (!parsed.success)
+            return toolFailure('TOOL_ARGUMENTS_INVALID', `Invalid proposal request: ${z.prettifyError(parsed.error)}`);
           return await createProposalCandidates(deps, resolvedSessionId, parsed.data);
         }
         const parsed = StatedCandidateSchema.safeParse(args);
-        if (!parsed.success) return errorResult(`Invalid Knowledge Candidate: ${z.prettifyError(parsed.error)}`);
+        if (!parsed.success)
+          return toolFailure('TOOL_ARGUMENTS_INVALID', `Invalid Knowledge Candidate: ${z.prettifyError(parsed.error)}`);
         const { title, type, body, scope, relations, relativePath, spaceId = 'user' } = parsed.data;
         const created = await storeCandidate(deps, resolvedSessionId, spaceId, relativePath ?? slugPath(title), {
           type,
@@ -516,10 +526,11 @@ function createKnowledgeCandidateCreateTool(
           body,
         });
         if (created.card.lifecycle === 'verified' || created.card.lifecycle === 'promoted') {
-          return errorResult('Knowledge Candidate must not persist as verified or promoted.', {
-            candidateId: created.candidateId,
-            lifecycle: created.card.lifecycle,
-          });
+          return toolFailure(
+            'KNOWLEDGE_LIFECYCLE_INVALID',
+            'Knowledge Candidate must not persist as verified or promoted.',
+            { candidateId: created.candidateId, lifecycle: created.card.lifecycle },
+          );
         }
         return textResult(
           `Session candidate ${created.candidateId} created as lifecycle=${created.card.lifecycle}. Persistent write still requires human confirmation.`,
@@ -533,7 +544,7 @@ function createKnowledgeCandidateCreateTool(
           },
         );
       } catch (error) {
-        return errorResult(error instanceof Error ? error.message : String(error));
+        return toolFailureOf(error);
       }
     },
   };

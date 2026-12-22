@@ -308,7 +308,11 @@ test('attributes uncached input to the request after a tool-list change and afte
 
 test('splits uncached stable prefixes by the gap before them and counts repeated and failed tool calls', () => {
   const segments = [core];
-  const failed = { ...result('c', `RDC_REPLAY_STALLED: replay ${SECRET_TEXT} did not answer`), isError: true };
+  const failed = {
+    ...result('c', `replay ${SECRET_TEXT} did not answer`),
+    isError: true,
+    details: { code: 'RDC_REPLAY_STALLED' },
+  };
   const at = (callIndex, createdAt, options) => ({
     ...snapshot(callIndex, { segments, ...options }),
     createdAt,
@@ -346,14 +350,12 @@ test('splits uncached stable prefixes by the gap before them and counts repeated
   assert.ok(!markdown.includes(SECRET_TEXT));
 });
 
-test('groups a failed tool result by its details.code before any code in its text', () => {
-  const failed = {
-    ...result('a', `RDC_TEXT_CODE: ${SECRET_TEXT}`),
-    isError: true,
-    details: { code: 'TOOL_DETAILS_CODE' },
-  };
-  const { summary } = profileRequests([
-    snapshot(0, { segments: [core], messages: [user, call('a'), failed], usage: {} }),
+test('groups a failed tool result by its details.code, never by a code in its text', () => {
+  const failed = (id, details) => ({ ...result(id, `RDC_TEXT_CODE: ${SECRET_TEXT}`), isError: true, details });
+  const messages = [user, call('a'), failed('a', { code: 'TOOL_DETAILS_CODE' }), call('b'), failed('b')];
+  const { summary } = profileRequests([snapshot(0, { segments: [core], messages, usage: {} })]);
+  assert.deepEqual(summary.all.toolActivity.topFailures, [
+    { name: 'shell TOOL_DETAILS_CODE', count: 1 },
+    { name: 'shell UNCODED', count: 1 },
   ]);
-  assert.deepEqual(summary.all.toolActivity.topFailures, [{ name: 'shell TOOL_DETAILS_CODE', count: 1 }]);
 });

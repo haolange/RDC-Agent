@@ -45,8 +45,9 @@ describe('OutputRegistrationTool', () => {
     });
 
     expect(result.isError).not.toBe(true);
-    expect(result.details?.path).toContain(path.join('.state', 'run', 'artifacts'));
-    expect(fs.readFileSync(result.details!.path, 'utf8')).toBe('# report');
+    const registered = String(result.details?.path);
+    expect(registered).toContain(path.join('.state', 'run', 'artifacts'));
+    expect(fs.readFileSync(registered, 'utf8')).toBe('# report');
     expect(mocks.register).toHaveBeenCalledWith(
       'session-a',
       'run-a',

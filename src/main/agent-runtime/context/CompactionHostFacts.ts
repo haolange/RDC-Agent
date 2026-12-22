@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { charsToTokens } from '@shared/utils/tokens';
-import { extractFirstErrorCodeToken } from '@shared/utils/errorCodeToken';
 import { CLOSING_REVIEW_ACTION_KINDS, CLOSING_REVIEW_VERDICTS } from '@shared/types/closingReview';
+import { recordedFailureCode } from '../../runtime/toolFailure';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskRecord } from '../tasks/TaskContracts';
@@ -70,21 +70,13 @@ function truncateSingleLine(text: string, maxChars: number): string {
   return `${single.slice(0, Math.max(0, maxChars - 3))}...`;
 }
 
-function readToolResultText(message: ToolResultMessage): string {
-  return message.content
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text)
-    .join('\n');
-}
-
 function extractToolFailure(message: ToolResultMessage): { code: string; exit: string } | null {
   const parsed = ToolResultDetailsRecoverySchema.safeParse(message.details);
   if (parsed.success && parsed.data.runtimeRecovery.status === 'blocked') {
     return { code: parsed.data.runtimeRecovery.code, exit: parsed.data.runtimeRecovery.exit };
   }
-  if (!message.isError) return null;
-  const token = extractFirstErrorCodeToken(readToolResultText(message));
-  return { code: token ?? 'UNCODED', exit: '-' };
+  const code = recordedFailureCode(message);
+  return code === null ? null : { code, exit: '-' };
 }
 
 function isToolResultMessage(message: AgentMessage): message is ToolResultMessage {

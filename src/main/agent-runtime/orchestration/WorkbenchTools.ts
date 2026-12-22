@@ -9,12 +9,16 @@ import { AppError } from '@shared/errors/appError';
 import { normalizeAskUserQuestions } from '@shared/utils/askUser';
 import { readFileTool } from '../tools/primitives/ReadFileTool';
 import { agentRuntimeConfigService } from '../../settings/agent-manifests/AgentRuntimeConfigService';
+import { toolFailure } from '../../runtime/toolFailure';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
 import type { ScopedMemoryStores } from '../memory/MemoryStore';
 import type { AgentTool } from '../agent/AgentTool';
 import type { ConversationAskUserQuestion } from '@shared/types/conversation';
 import type { MCPServerStatusSummary } from '@shared/types/mcp';
 import type { AgentRole } from '@shared/types/agent';
+
+/** What an ask_user call without a usable question is told, here and in the bridge that answers it. */
+export const ASK_USER_QUESTIONS_REQUIRED = 'ask_user requires at least one canonical questions[] entry with a prompt.';
 
 export function createAskUserTool(
   agentId: AgentRole,
@@ -89,19 +93,12 @@ export function createAskUserTool(
     },
     async execute(_toolCallId, args) {
       const questions = normalizeAskUserQuestions(args);
-      return {
-        content: [
-          {
-            type: 'text',
-            text:
-              questions.length > 0
-                ? 'ask_user requires the conversation interaction bridge.'
-                : 'ask_user requires at least one canonical questions[] entry with a prompt.',
-          },
-        ],
-        isError: true,
-        details: { agentId, questions },
-      };
+      return questions.length > 0
+        ? toolFailure('TOOL_CONTEXT_MISSING', 'ask_user requires the conversation interaction bridge.', {
+            agentId,
+            questions,
+          })
+        : toolFailure('TOOL_ARGUMENTS_INVALID', ASK_USER_QUESTIONS_REQUIRED, { agentId, questions });
     },
   };
 }
@@ -230,18 +227,18 @@ export function createMemoryWriteTool(memory: ScopedMemoryStores): AgentTool<
     spec: { isReadOnly: false, concurrency: 'exclusive', isDestructive: false, sideEffect: 'filesystem' },
     async execute(_toolCallId, args, _signal, _update, context) {
       if (args.approved !== true) {
-        return {
-          content: [{ type: 'text', text: 'Memory write requires explicit user approval.' }],
-          isError: true,
-          details: { scope: args.scope, name: args.name, created: false },
-        };
+        return toolFailure('MEMORY_APPROVAL_REQUIRED', 'Memory write requires explicit user approval.', {
+          scope: args.scope,
+          name: args.name,
+          created: false,
+        });
       }
       if (!validTypes.has(args.type)) {
-        return {
-          content: [{ type: 'text', text: `Memory type must be one of ${[...validTypes].join(', ')}.` }],
-          isError: true,
-          details: { scope: args.scope, name: args.name, created: false },
-        };
+        return toolFailure('TOOL_ARGUMENTS_INVALID', `Memory type must be one of ${[...validTypes].join(', ')}.`, {
+          scope: args.scope,
+          name: args.name,
+          created: false,
+        });
       }
       const type = args.type as 'user' | 'feedback' | 'project' | 'reference';
       const record = await resolveStore(args.scope, context?.projectRootPath).writeMemory({
@@ -284,11 +281,11 @@ export function createMemoryDeleteTool(
     spec: { isReadOnly: false, concurrency: 'exclusive', isDestructive: true, sideEffect: 'filesystem' },
     async execute(_toolCallId, args, _signal, _update, context) {
       if (args.confirmed !== true) {
-        return {
-          content: [{ type: 'text', text: 'Memory deletion requires explicit confirmation.' }],
-          isError: true,
-          details: { scope: args.scope, name: args.name, deleted: false },
-        };
+        return toolFailure('MEMORY_APPROVAL_REQUIRED', 'Memory deletion requires explicit confirmation.', {
+          scope: args.scope,
+          name: args.name,
+          deleted: false,
+        });
       }
       const deleted = await resolveStore(args.scope, context?.projectRootPath).deleteMemory(args.name.trim());
       return {
@@ -375,20 +372,18 @@ export function createSkillReadTool(
     async execute(_toolCallId, args, signal, _onUpdate, context) {
       const skillKey = typeof args.skill_id === 'string' ? args.skill_id.trim() : '';
       if (!skillKey) {
-        return {
-          content: [{ type: 'text', text: 'TOOL_ARGUMENTS_INVALID: skill_id is required.' }],
-          isError: true,
-          details: { code: 'TOOL_ARGUMENTS_INVALID', skillId: '', agentId },
-        };
+        return toolFailure('TOOL_ARGUMENTS_INVALID', 'TOOL_ARGUMENTS_INVALID: skill_id is required.', {
+          skillId: '',
+          agentId,
+        });
       }
 
       const skill = agentRuntimeConfigService.loadSkill(skillKey, context?.projectRootPath ?? undefined, agentId);
       if (!skill) {
-        return {
-          content: [{ type: 'text', text: `SKILL_UNAVAILABLE: Skill is not configured: ${skillKey}` }],
-          isError: true,
-          details: { code: 'SKILL_UNAVAILABLE', skillId: skillKey, agentId },
-        };
+        return toolFailure('SKILL_UNAVAILABLE', `SKILL_UNAVAILABLE: Skill is not configured: ${skillKey}`, {
+          skillId: skillKey,
+          agentId,
+        });
       }
 
       if (args.reference !== undefined) {

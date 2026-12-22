@@ -12,6 +12,7 @@ import { completeRollbackRequest } from './RdcRollbackResolution';
 import { rdcExistingOutputFiles } from './rdcOutputFiles';
 import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from './RdcExecutionReceipts';
 import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type {
   AgentPermissionDecision,
@@ -48,16 +49,18 @@ function restoresOwnChange(
   return !!change && revertsIntervention(definition, change as RdcOperationDefinition);
 }
 
-function denied(reason: string): AgentPermissionDecision {
-  return { action: 'deny', reason, risk: 'high', temporaryPathRoots: [] };
+function denied(code: ErrorCode, reason: string): AgentPermissionDecision {
+  return { action: 'deny', code, reason, risk: 'high', temporaryPathRoots: [] };
 }
 
 /** A failure of the call's own text (an unknown operation, a malformed payload) is an argument error, not a denial. */
 function refusal(error: unknown): AgentPermissionDecision {
-  const message = error instanceof Error ? error.message : String(error);
-  return error instanceof AppError && (error.code === 'TOOL_ARGUMENTS_INVALID' || error.code === 'SHELL_INPUT_INVALID')
-    ? { ...denied(message), argumentError: error }
-    : denied(message);
+  if (!(error instanceof AppError))
+    return denied('TOOL_PERMISSION_DENIED', error instanceof Error ? error.message : String(error));
+  const decision = denied(error.code, error.detail);
+  return error.code === 'TOOL_ARGUMENTS_INVALID' || error.code === 'SHELL_INPUT_INVALID'
+    ? { ...decision, argumentError: error }
+    : decision;
 }
 
 export function evaluateRdcShellBaseline(
@@ -70,11 +73,11 @@ export function evaluateRdcShellBaseline(
   try {
     rdcRequest = parseShellRdcInput(input.toolCall.arguments);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return {
-      ...denied(message),
-      argumentError: error instanceof AppError ? error : new AppError('SHELL_INPUT_INVALID', message),
-    };
+    const argumentError =
+      error instanceof AppError
+        ? error
+        : new AppError('SHELL_INPUT_INVALID', error instanceof Error ? error.message : String(error));
+    return { ...denied(argumentError.code, argumentError.detail), argumentError };
   }
   if (!rdcRequest) return refusal(new AppError('SHELL_INPUT_INVALID', 'shell.rdc payload is missing.'));
   const operation =
@@ -82,10 +85,10 @@ export function evaluateRdcShellBaseline(
   const blocked = checkDenial(operation);
   if (blocked) return blocked;
   if (ceiling !== 'full')
-    return { ...denied('RDC_EXECUTION_DENIED: native RDC execution requires a full access ceiling.'), operation };
+    return { ...denied('RDC_EXECUTION_DENIED', 'native RDC execution requires a full access ceiling.'), operation };
   if ('discovery' in rdcRequest) {
     if (!input.executionContext)
-      return { ...denied('RDC_EXECUTION_DENIED: frozen catalog binding is missing.'), operation };
+      return { ...denied('RDC_EXECUTION_DENIED', 'frozen catalog binding is missing.'), operation };
     try {
       assertRdcBindingOwnership(input.executionContext);
       assertRdcDiscovery(rdcRequest.discovery, rdcCatalogView(input.executionContext.rdcBinding!));
@@ -99,7 +102,7 @@ export function evaluateRdcShellBaseline(
     };
   }
   if (!input.executionContext)
-    return { ...denied('RDC_EXECUTION_DENIED: native execution context is missing.'), operation };
+    return { ...denied('RDC_EXECUTION_DENIED', 'native execution context is missing.'), operation };
   try {
     const lease = assertRdcBindingOwnership(input.executionContext);
     const completed = completeRollbackRequest(rdcRequest, input.executionContext).request;
@@ -119,7 +122,13 @@ export function evaluateRdcShellBaseline(
       completed.experimentId,
     );
     if (admitted.definition.evidence_kind === 'rollback' && !restoresReplacement)
-      return { ...denied('Rollback needs the outstanding signed change on this replay and experiment.'), operation };
+      return {
+        ...denied(
+          'RDC_EXECUTION_DENIED',
+          'Rollback needs the outstanding signed change on this replay and experiment.',
+        ),
+        operation,
+      };
     const risk = rdcToolRisk(admitted.definition);
     const intervention = admitted.definition.evidence_kind === 'intervention';
     const routine = intervention || risk === 'low';

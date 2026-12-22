@@ -38,12 +38,12 @@ const call = (id: string, name: string, args: Record<string, unknown>) => ({
   name,
   arguments: args,
 });
-const errorResult = (toolCallId: string, toolName: string, text: string, details?: object) => ({
+const errorResult = (toolCallId: string, toolName: string, code: string, text: string) => ({
   role: 'toolResult',
   toolCallId,
   toolName,
   content: [{ type: 'text', text }],
-  ...(details ? { details } : {}),
+  details: { code },
   isError: true,
   timestamp: 1,
 });
@@ -101,9 +101,9 @@ beforeAll(() => {
       call('c3', 'glob', { pattern: '*.md' }),
     ],
     [
-      errorResult('c1', 'write_file', 'Policy denied tool "write_file" for analyzer.'),
-      errorResult('c2', 'read_file', 'TOOL_SCHEMA_VIOLATION: path is required'),
-      errorResult('c3', 'glob', 'POLICY_DENIED: tool "glob" is in deniedTools.'),
+      errorResult('c1', 'write_file', 'TOOL_NOT_ALLOWED', 'write_file is not in the Agent tool set.'),
+      errorResult('c2', 'read_file', 'TOOL_SCHEMA_VIOLATION', 'path is required'),
+      errorResult('c3', 'glob', 'POLICY_DENIED', 'glob is in deniedTools.'),
     ],
   );
   const execution = turn(
@@ -115,9 +115,9 @@ beforeAll(() => {
       call('c6', 'read_file', { path: 'missing.txt' }),
     ],
     [
-      errorResult('c4', 'rdc_probe', 'TOOL_ARGUMENTS_INVALID: unknown operation rd.event.find_nothing'),
-      errorResult('c5', 'turn_complete', 'MISSION_COMPLETION_DENIED: missing_report'),
-      errorResult('c6', 'read_file', 'ENOENT: no such file'),
+      errorResult('c4', 'rdc_probe', 'TOOL_ARGUMENTS_INVALID', 'unknown operation rd.event.find_nothing'),
+      errorResult('c5', 'turn_complete', 'MISSION_COMPLETION_DENIED', 'missing_report'),
+      errorResult('c6', 'read_file', 'TOOL_EXECUTION_FAILED', 'ENOENT: no such file'),
     ],
   );
   fs.writeFileSync(

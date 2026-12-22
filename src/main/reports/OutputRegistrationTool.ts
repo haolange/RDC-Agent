@@ -6,6 +6,7 @@ import { assertFileReadBoundary } from '../runtime/FileOperationBoundary';
 import { inferAttachmentMimeType } from '../runtime/attachmentClassify';
 import { sha256Hex } from '../runtime/contentHash';
 import { safeResolvePath } from '../runtime/toolFiles';
+import { toolFailure } from '../runtime/toolFailure';
 import { artifactStore } from './ArtifactStore';
 import type { ArtifactKind, ArtifactRecord } from './artifactRecord';
 import type { AgentTool } from '../agent-runtime/agent/AgentTool';
@@ -77,10 +78,10 @@ export function createOutputRegistrationTool(
       const runId = context.runId;
       const projectRootPath = context.projectRootPath;
       if (!sessionId || !runId || !projectRootPath) {
-        return {
-          content: [{ type: 'text', text: 'A live session, run, and project are required to publish an output.' }],
-          isError: true,
-        };
+        return toolFailure(
+          'TOOL_CONTEXT_MISSING',
+          'A live session, run, and project are required to publish an output.',
+        );
       }
 
       const requestedPath = readRequiredString(params.path, 'path');
@@ -91,23 +92,20 @@ export function createOutputRegistrationTool(
         sourcePath = safeResolvePath(requestedPath, root);
         assertFileReadBoundary(sourcePath);
       } catch {
-        return {
-          content: [{ type: 'text', text: 'Only regular files inside the active project can be published.' }],
-          isError: true,
-        };
+        return toolFailure('OUTPUT_FILE_INVALID', 'Only regular files inside the active project can be published.');
       }
       if (isProjectInput(root, sourcePath)) {
-        return { content: [{ type: 'text', text: 'Project inputs cannot be published as outputs.' }], isError: true };
+        return toolFailure('OUTPUT_FILE_INVALID', 'Project inputs cannot be published as outputs.');
       }
 
       let stat: fs.Stats;
       try {
         stat = fs.statSync(sourcePath);
       } catch {
-        return { content: [{ type: 'text', text: `Output file does not exist: ${requestedPath}` }], isError: true };
+        return toolFailure('OUTPUT_FILE_INVALID', `Output file does not exist: ${requestedPath}`);
       }
       if (!stat.isFile()) {
-        return { content: [{ type: 'text', text: 'Only regular files can be published as outputs.' }], isError: true };
+        return toolFailure('OUTPUT_FILE_INVALID', 'Only regular files can be published as outputs.');
       }
 
       const artifactId = generateEventId('output');

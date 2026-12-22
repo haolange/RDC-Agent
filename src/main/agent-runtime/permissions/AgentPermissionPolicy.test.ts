@@ -630,7 +630,7 @@ describe('AgentPermissionPolicyService hard deny and path extract', () => {
       compiledPolicy,
     });
     expect(decision.action).toBe('deny');
-    expect(decision.reason).toMatch(/deniedTools|denied/i);
+    expect(decision.code).toBe('POLICY_DENIED');
   });
 });
 
@@ -808,7 +808,7 @@ describe('AgentPermissionPolicyService shell risk classifier', () => {
       projectRootPath: workspaceRoot,
     });
     expect(decision.action).toBe('deny');
-    expect(decision.reason).toMatch(/ACCESS_CEILING_DENIED/);
+    expect(decision.code).toBe('ACCESS_CEILING_DENIED');
   });
 
   it('hard-denies mkfs via shellHardDeny even in full-access', () => {
@@ -1242,7 +1242,7 @@ describe('file routing across permission modes', () => {
       const storeOutput = path.join(root, 'rdc-tool-intermediate', 'artifacts', 'ff', 'ff', 'f'.repeat(64));
       expect(evaluate({ source: file, out: storeOutput })).toMatchObject({
         action: 'deny',
-        reason: expect.stringContaining('FILE_WRITE_PROTECTED'),
+        code: 'FILE_WRITE_PROTECTED',
       });
     } finally {
       vi.restoreAllMocks();
@@ -1455,9 +1455,7 @@ describe('file routing across permission modes', () => {
           }),
         });
         expect(decision.action).toBe('deny');
-        expect(decision.reason).toContain(
-          command.startsWith('rdc') ? 'RDC_VIA_COMMAND_DENIED' : 'SHELL_FILE_TOOL_BYPASS',
-        );
+        expect(decision.code).toBe(command.startsWith('rdc') ? 'RDC_VIA_COMMAND_DENIED' : 'SHELL_FILE_TOOL_BYPASS');
       }
     },
   );
@@ -1491,7 +1489,7 @@ describe('AgentPermissionPolicyService declared effects', () => {
         toolCall: call('move_file', { source: 'frame.rdc', destination: 'frame-old.rdc' }),
         projectRootPath: workspaceRoot,
       });
-      expect(decision).toMatchObject({ action: 'deny', reason: expect.stringContaining('FILE_WRITE_PROTECTED') });
+      expect(decision).toMatchObject({ action: 'deny', code: 'FILE_WRITE_PROTECTED' });
     }
   });
 
@@ -1513,7 +1511,7 @@ describe('AgentPermissionPolicyService declared effects', () => {
         toolCall: call('write_file', { path: target, content: '{}' }),
         projectRootPath: workspaceRoot,
       });
-      expect(decision).toMatchObject({ action: 'deny', reason: expect.stringContaining('FILE_WRITE_PROTECTED') });
+      expect(decision).toMatchObject({ action: 'deny', code: 'FILE_WRITE_PROTECTED' });
     }
   });
 

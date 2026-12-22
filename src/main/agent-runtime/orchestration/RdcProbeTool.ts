@@ -2,13 +2,14 @@ import { z } from 'zod';
 import { RDC_PROBE_ACTIONS } from '@shared/constants/rdcProbe';
 import { ownsReplayLifecycle } from '@shared/types/agentManifest';
 import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
-import { AppError, errorCodeOf } from '@shared/errors/appError';
+import { AppError } from '@shared/errors/appError';
 import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
 import { parseRdcNativeResult, RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
 import { assertRdcLeaseBinding } from '../../rdc/RdcOperationPolicy';
 import { assertRdcContextLeaseOwnership } from '../../rdc/RdcRuntimeContextRegistry';
 import { registerRdcReplayFailure } from '../../rdc/RdcReplayFailure';
 import { RDC_DISCOVERY_PARAMETER, RdcDiscoverySchema } from '../../rdc/RdcShellInput';
+import { toolFailureOf } from '../../runtime/toolFailure';
 import { observeRdcOperation } from './RdcObservation';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { JsonSchema } from '../core/types';
@@ -166,12 +167,6 @@ export const RDC_PROBE_TOOL_SPEC: AgentToolSpec = {
   // A successful observation keeps its URI/hash so it can be delegated as evidence.
   presentation: { pinEvidence: (args) => args.action === 'probe', deliversNativeFailure: true },
 };
-
-function fail(error: unknown): AgentToolResult<Record<string, unknown>> {
-  const message = error instanceof Error ? error.message : String(error);
-  const code = errorCodeOf(error);
-  return { content: [{ type: 'text', text: message }], isError: true, ...(code ? { details: { code } } : {}) };
-}
 
 function textResult(payload: Record<string, unknown>): AgentToolResult<Record<string, unknown>> {
   return { content: [{ type: 'text', text: JSON.stringify(payload) }], details: payload };
@@ -336,7 +331,7 @@ export function createRdcProbeTool(
       } catch (error) {
         // A qualified native failure reaches the model as the evidence main verified, not as bare text.
         if (error instanceof RdcNativeFailure && error.deliveryResult) throw error;
-        return fail(error);
+        return toolFailureOf(error);
       }
     },
   };

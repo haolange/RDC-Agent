@@ -23,6 +23,7 @@ import { createApprovedGoalClosingCheck } from '../orchestration/AgentTurnComple
 import { createTurnCompletionTool } from '../orchestration/TurnControlTools';
 import { TurnHandle } from '../orchestration/TurnCoordinator';
 import { FileTaskStore, TaskRegistry, resolveSessionTasksDir } from '../tasks';
+import { toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import { agentLoop, type AgentContext, type ToolExecutor } from './AgentLoop';
 import { AgentLoopTerminationError, RUNTIME_NO_PROGRESS_INSTRUCTION } from './LoopProgressGuard';
 import type {
@@ -193,7 +194,7 @@ describe('AgentLoop progress termination', () => {
           onStart?.();
           now += 25;
         }
-        return { ...(await toolExecutor.execute(call)), isError: !admitted };
+        return admitted ? toolExecutor.execute(call) : toolResultMessage(call, toolFailure('USER_DENIED', 'denied'));
       },
     };
     try {
@@ -703,16 +704,7 @@ const declaringExecutor = (
         await onOther?.(call.name);
         return toolExecutor.execute(call as never);
       }
-      const result = await tool.execute(call.id, declarations.shift()! as never);
-      return {
-        role: 'toolResult' as const,
-        toolCallId: call.id,
-        toolName: call.name,
-        isError: false,
-        timestamp: Date.now(),
-        content: result.content as ToolResultMessage['content'],
-        details: result.details,
-      };
+      return toolResultMessage(call, await tool.execute(call.id, declarations.shift()! as never));
     },
   };
 };

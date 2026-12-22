@@ -751,7 +751,10 @@ describe('Work Process behavioral presentation contracts', () => {
                 toolName: 'web_search',
                 status: 'running',
                 argsPreview: JSON.stringify({ query: 'latest Claude news' }),
-                resultPreview: JSON.stringify({ ok: false, error: { message: 'approval required' } }),
+                resultPreview: JSON.stringify({
+                  ok: false,
+                  error: { message: 'approval required', details: { code: 'APPROVAL_REQUIRED' } },
+                }),
                 approval: {
                   approvalId: 'tool-approval-tool-1',
                   status: 'pending',

@@ -4,7 +4,7 @@
  * plan and wait for the user's review. Every failure becomes an error tool result for the model.
  */
 
-import { AppError, errorCodeOf } from '@shared/errors/appError';
+import { AppError } from '@shared/errors/appError';
 import {
   INVESTIGATION_DELIVERABLES,
   INVESTIGATION_VERIFICATION_TARGETS,
@@ -22,6 +22,7 @@ import { RequiredOutputsSchema, type RequiredOutput } from '../../sessions/run/i
 import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { settingsService } from '../../settings/settings-core/SettingsService';
+import { toolFailureOf, toolResultMessage } from '../../runtime/toolFailure';
 import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import type { AgentRole } from '@shared/types/agent';
 import type { ToolCallContent, ToolResultMessage } from '../core/types';
@@ -64,17 +65,8 @@ export async function executePlanArtifact(call: PlanArtifactCall): Promise<ToolR
     const knowledge = planKnowledgeRetrieval(submission);
     return await submitPlanForReview(call, submission, turnHandle, investigation, knowledge);
   } catch (error) {
-    const code = errorCodeOf(error);
-    return {
-      role: 'toolResult',
-      toolCallId: call.toolCall.id,
-      toolName: call.toolCall.name,
-      content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
-      isError: true,
-      details:
-        error instanceof Error && error.name === 'AbortError' ? { reason: 'abort' } : code ? { code } : undefined,
-      timestamp: Date.now(),
-    };
+    const cancelled = error instanceof Error && error.name === 'AbortError';
+    return toolResultMessage(call.toolCall, toolFailureOf(error, cancelled ? { reason: 'abort' } : undefined));
   }
 }
 

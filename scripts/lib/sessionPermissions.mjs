@@ -157,26 +157,16 @@ export function readApprovals(sessionDir, children) {
   return [...cards.values()];
 }
 
-/** A code at the very start of a result's text, as `CODE: message`. */
-const LEADING_CODE = /^([A-Z][A-Z0-9]*_[A-Z0-9_]{1,125}):/u;
-
-/** Refusals the host words without a code of their own; the names are this report's. */
-const WORDED_REFUSALS = [
-  [/^(?:TOOL_PERMISSION_DENIED: )?User denied this tool call/u, 'USER_DENIED'],
-  [/^Policy denied tool "/u, 'TOOL_NOT_ALLOWED'],
-  [/is outside the allowed-tools set declared by the active skill/u, 'SKILL_TOOL_DENIED'],
-  [/^During approved Mission execution General orchestrates only/u, 'ORCHESTRATOR_REPLAY_DENIED'],
-  [/^Approval required for tool "/u, 'APPROVAL_REQUIRED'],
-  [/^Tool call cancelled before execution/u, 'TOOL_CANCELLED'],
-];
-
-const REFUSAL_MECHANISMS = {
+/** What refuses a call before it runs, by the registered code its result carries. */
+export const REFUSAL_MECHANISMS = {
   policy: ['TOOL_NOT_ALLOWED', 'SKILL_TOOL_DENIED', 'POLICY_DENIED', 'HOOK_DENIED', 'SUBAGENT_DELEGATE_DENIED'],
   'access-ceiling': ['ACCESS_CEILING_DENIED'],
   'host-rule': [
     'TOOL_PERMISSION_DENIED',
     'RDC_EXECUTION_DENIED',
     'RDC_PERMISSION_UNREGISTERED',
+    'RDC_VIA_COMMAND_DENIED',
+    'SHELL_FILE_TOOL_BYPASS',
     'PERMISSION_CONSTRAINTS_MISSING',
     'PERMISSION_ADMISSION_STALE',
     'FILE_WRITE_PROTECTED',
@@ -190,20 +180,10 @@ const MECHANISM_OF = new Map(
   Object.entries(REFUSAL_MECHANISMS).flatMap(([mechanism, codes]) => codes.map((code) => [code, mechanism])),
 );
 
-const textOf = (result) =>
-  result.content
-    .filter((block) => block.type === 'text')
-    .map((block) => (typeof block.text === 'string' ? block.text : ''))
-    .join('\n');
-
-/** The worded refusal, the tool's own `details.code`, a `CODE:` prefix of the text, else UNCODED. */
+/** The code a failed result carries. A session recorded before results carried one reads as UNCODED. */
 export function failureCode(result) {
-  const text = textOf(result);
-  const worded = WORDED_REFUSALS.find(([pattern]) => pattern.test(text))?.[1];
-  if (worded) return worded;
   const code = result.details?.code;
-  if (typeof code === 'string' && code) return code;
-  return LEADING_CODE.exec(text)?.[1] ?? 'UNCODED';
+  return typeof code === 'string' && code ? code : 'UNCODED';
 }
 
 /** The mechanism that refused a call before it ran, with the host checks it named; null when the tool itself failed. */

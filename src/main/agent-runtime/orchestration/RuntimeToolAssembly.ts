@@ -14,6 +14,7 @@ import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTo
 import { createKnowledgeTools } from '../../knowledge/KnowledgeTools';
 import { createInvestigationTools } from '../../investigation/InvestigationTools';
 import { createPresentUiTool } from '../../investigation/surface/PresentUiTool';
+import { toolFailure } from '../../runtime/toolFailure';
 import { expandCanonicalToolToken, isToolAllowedByFrozenAllowlist, normalizeToolName } from './RuntimeToolPolicy';
 import { createRdcProbeTool } from './RdcProbeTool';
 import { createTaskRuntimeTools as assembleTaskRuntimeTools } from './TaskRuntimeTools';
@@ -196,16 +197,11 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
         interaction: 'plan-review',
       },
       async execute() {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: 'plan_artifact must be executed by the conversation plan review bridge.',
-            },
-          ],
-          isError: true,
-          details: { sessionId: sessionId ?? null },
-        };
+        return toolFailure(
+          'TOOL_CONTEXT_MISSING',
+          'plan_artifact must be executed by the conversation plan review bridge.',
+          { sessionId: sessionId ?? null },
+        );
       },
     };
   }

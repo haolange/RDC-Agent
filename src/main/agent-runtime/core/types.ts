@@ -107,7 +107,7 @@ export interface AssistantMessage {
 }
 
 /** 工具调用结果消息。 */
-export interface ToolResultMessage {
+interface ToolResultMessageBase {
   role: 'toolResult';
   /** 对应 `ToolCallContent.id`。 */
   toolCallId: string;
@@ -115,13 +115,16 @@ export interface ToolResultMessage {
   toolName: string;
   /** 工具返回的内容块（文本或图像）。 */
   content: (TextContent | ImageContent)[];
-  /** 是否为错误结果。 */
-  isError: boolean;
-  /** Tool-specific structured details for transcript summaries. */
-  details?: unknown;
   /** Unix 毫秒时间戳。 */
   timestamp: number;
 }
+
+/** A failed result names its code in `details`; what a tool adds there is for transcript summaries. */
+export type ToolResultMessage = ToolResultMessageBase &
+  (
+    | { isError: false; details?: unknown }
+    | { isError: true; details: { readonly [key: string]: unknown; readonly code: string } }
+  );
 
 /** Runtime 上下文中流转的消息联合类型。 */
 export type Message = UserMessage | AssistantMessage | ToolResultMessage;

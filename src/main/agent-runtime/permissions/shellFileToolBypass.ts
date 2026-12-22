@@ -73,13 +73,19 @@ function tokenize(command: string, powershell: boolean, cmd: boolean): Token[] {
   return tokens;
 }
 
+/** A shell command that does a dedicated tool's work, and the tool to use for it. */
+interface ShellToolBypass {
+  code: 'SHELL_FILE_TOOL_BYPASS' | 'RDC_VIA_COMMAND_DENIED';
+  reason: string;
+}
+
 export function matchShellFileToolBypass(
   command: string,
   shellKind: ShellKind | 'cmd',
   effectiveToolNames: readonly string[],
   depth = 0,
-): string | null {
-  if (depth > 8) return 'SHELL_FILE_TOOL_BYPASS: nested command depth cannot be verified.';
+): ShellToolBypass | null {
+  if (depth > 8) return { code: 'SHELL_FILE_TOOL_BYPASS', reason: 'nested command depth cannot be verified.' };
   const powershell = shellKind === 'pwsh' || shellKind === 'windows-powershell';
   const tokens = tokenize(command, powershell, shellKind === 'cmd');
   let start = 0,
@@ -112,11 +118,14 @@ export function matchShellFileToolBypass(
               args.some((arg, index) => arg === '-m' && args[index + 1] === 'rdc_tool.cli'))) ||
           (['pwsh', 'powershell'].includes(name) && args.some((arg) => /(?:^|[/\\])rdc_bat_launcher\.ps1$/i.test(arg)))
         ) {
-          return 'RDC_VIA_COMMAND_DENIED: use shell.rdc with the frozen installation and owning lease.';
+          return {
+            code: 'RDC_VIA_COMMAND_DENIED',
+            reason: 'use shell.rdc with the frozen installation and owning lease.',
+          };
         }
         const target = FILE_COMMANDS[name];
         if (target && effectiveToolNames.includes(target))
-          return `SHELL_FILE_TOOL_BYPASS: use ${target} instead of ${name}.`;
+          return { code: 'SHELL_FILE_TOOL_BYPASS', reason: `use ${target} instead of ${name}.` };
         if (['pwsh', 'powershell', 'cmd', 'sh', 'bash', 'zsh'].includes(name)) {
           const flag = args.findIndex((arg) => /^(?:-c|-command|\/c|\/k|-lc)$/i.test(arg));
           if (flag >= 0) {

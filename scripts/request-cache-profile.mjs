@@ -27,6 +27,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { loadSnapshots, scopeKind } from './lib/requestSnapshots.mjs';
+import { failureCode } from './lib/sessionPermissions.mjs';
 
 export { loadSnapshots };
 
@@ -214,20 +215,6 @@ function diffClass(diff) {
 
 /** A cache entry outlives this gap between request starts only with a TTL longer than the default. */
 const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000;
-/** The first upper-snake code in a tool result, as `src/shared/utils/errorCodeToken.ts` reads one. */
-const ERROR_CODE = /\b([A-Z][A-Z0-9]*_[A-Z0-9_]{1,125})\b/u;
-
-const resultText = (message) =>
-  (typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : (message.content ?? []))
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text ?? '')
-    .join('\n');
-
-/** A failed result's code: the tool's own `details.code`, else the first code in its text. */
-const failureCode = (result) =>
-  typeof result.details?.code === 'string'
-    ? result.details.code
-    : (ERROR_CODE.exec(resultText(result))?.[1] ?? 'UNCODED');
 
 /**
  * The tool calls one scope made across all its recorded requests, each once by call id (calls a compaction later

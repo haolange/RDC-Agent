@@ -16,6 +16,7 @@ import { settingsService } from '../settings/settings-core/SettingsService';
 import { appPathService } from '../runtime/AppPathService';
 import { lookupProjectById } from '../settings/settings-core/projectRegistryLookup';
 import { toolToDefinition } from '../agent-runtime/agent/AgentTool';
+import { recordedFailureCode } from '../runtime/toolFailure';
 import { toolValidator } from '../agent-runtime/core/ToolValidator';
 import { scopedMemoryStores } from '../agent-runtime/memory/MemoryStore';
 import { compileEffectivePolicy, isToolDeniedByPolicy } from '../agent-runtime/permissions/PolicyCompiler';
@@ -91,12 +92,22 @@ const VERDICT_CODES = new Set([
   'FILE_WRITE_PROTECTED',
   'TOOL_PERMISSION_DENIED',
   'AUTO_REVIEW_DENIED',
+  'USER_DENIED',
+  'APPROVAL_REQUIRED',
+  'SHELL_FILE_TOOL_BYPASS',
+  'RDC_VIA_COMMAND_DENIED',
   'RDC_PERMISSION_UNREGISTERED',
   'PERMISSION_CONSTRAINTS_MISSING',
 ]);
 
+/** Denials given on a call the host itself only asks about: they stand while the call still needs an answer. */
+const ANSWERED_DENIALS = new Set(['TOOL_PERMISSION_DENIED', 'AUTO_REVIEW_DENIED', 'USER_DENIED', 'APPROVAL_REQUIRED']);
+
 /** Host decisions that depend on state a session directory does not hold: leases, receipts, budgets, live turns. */
 const NOT_REPLAYABLE_PREFIXES = [
+  'ORCHESTRATOR_REPLAY_DENIED',
+  'HOOK_DENIED',
+  'TOOL_CANCELLED',
   'RDC_EXECUTION_DENIED',
   'RDC_CONTEXT_QUARANTINED',
   'RDC_RESTORE_UNCONFIRMED',
@@ -112,25 +123,6 @@ const NOT_REPLAYABLE_PREFIXES = [
   'DELEGATION_',
   'BACKGROUND_REQUIRES_TASK',
 ];
-
-/** The code a recorded error result carries: its details code, a `CODE:` prefix, or the admission refusal text. */
-export function recordedErrorCode(result: ToolResultMessage): string {
-  const details = result.details as { code?: unknown } | undefined;
-  if (typeof details?.code === 'string') return details.code;
-  const text = result.content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
-  if (/^Policy denied tool "/u.test(text)) return 'TOOL_NOT_ALLOWED';
-  if (/is outside the allowed-tools set declared by the active skill/u.test(text)) return 'SKILL_TOOL_DENIED';
-  const denial = /^The action was not executed\.\n(\{[\s\S]*\})$/u.exec(text);
-  if (denial) {
-    try {
-      const parsed = JSON.parse(denial[1]!) as { code?: unknown };
-      if (typeof parsed.code === 'string') return parsed.code;
-    } catch {
-      return 'TOOL_PERMISSION_DENIED';
-    }
-  }
-  return errorCodeOf(text) ?? /^([A-Z][A-Z0-9_]{2,}):/u.exec(text)?.[1] ?? 'EXECUTION_ERROR';
-}
 
 const recordedKindOf = (code: string): ReplayRow['recordedKind'] =>
   VERDICT_CODES.has(code)
@@ -157,14 +149,15 @@ export function readRecordedCalls(sessionDir: string, allTurns: boolean): { call
       for (const block of message.content) {
         if (block.type !== 'toolCall') continue;
         const result = results.get(block.id);
-        if (!result?.isError) continue;
+        const code = result && recordedFailureCode(result);
+        if (!code) continue;
         calls.push({
           turnId: entry.turnId,
           agentId: entry.agentId,
           callId: block.id,
           toolName: block.name,
           arguments: block.arguments,
-          code: recordedErrorCode(result),
+          code,
         });
       }
     }
@@ -316,8 +309,7 @@ function permissionVerdict(
       effectiveToolNames: [...scope.tools.keys()],
     });
     if (decision.action === 'allow') return { outcome: 'allowed' };
-    if (decision.action === 'deny')
-      return denied(/^([A-Z][A-Z0-9_]{2,}):/u.exec(decision.reason ?? '')?.[1] ?? 'TOOL_PERMISSION_DENIED');
+    if (decision.action === 'deny') return denied(decision.code ?? 'TOOL_PERMISSION_DENIED');
     return { outcome: 'needs-approval', code: decision.action };
   } catch (error) {
     return { outcome: 'environment-missing', code: errorCodeOf(error) ?? 'PERMISSION_EVALUATION' };
@@ -329,8 +321,7 @@ function permissionVerdict(
  * while the call still needs approval; it changed once the host allows or refuses it on its own.
  */
 function compare(recorded: string, replay: ReplayVerdict): boolean {
-  if (recorded === 'TOOL_PERMISSION_DENIED' || recorded === 'AUTO_REVIEW_DENIED')
-    return replay.outcome !== 'needs-approval';
+  if (replay.outcome === 'needs-approval') return !ANSWERED_DENIALS.has(recorded);
   return replay.outcome !== 'denied' || replay.code !== recorded;
 }
 

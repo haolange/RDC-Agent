@@ -125,7 +125,7 @@ it.each(['wait', 'background'] as const)(
         });
       } else {
         expect(response.isError).toBe(true);
-        expect(response.details).toMatchObject({ errorCode: 'ARTIFACT_NOT_FOUND' });
+        expect(response.details).toMatchObject({ code: 'ARTIFACT_NOT_FOUND' });
         result = JSON.parse((response.content[0] as { text: string }).text);
       }
       expect(result).toMatchObject({
@@ -176,7 +176,7 @@ it('returns a tool image cited without its read to the parent with the way to co
       mode: 'wait',
     });
     expect(response.isError).toBe(true);
-    expect(response.details).toMatchObject({ errorCode: 'ARTIFACT_IMAGE_RECEIPT_MISSING' });
+    expect(response.details).toMatchObject({ code: 'ARTIFACT_IMAGE_RECEIPT_MISSING' });
     expect(JSON.parse((response.content[0] as { text: string }).text)).toMatchObject({
       error: 'ARTIFACT_IMAGE_RECEIPT_MISSING',
       summary: expect.stringContaining("Cite the read's Evidence ref"),

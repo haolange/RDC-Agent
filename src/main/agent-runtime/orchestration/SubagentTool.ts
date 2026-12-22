@@ -13,6 +13,7 @@ import {
   type TaskExecutionRecord,
   getDelegatedTaskScope,
 } from '../tasks';
+import { toolFailure } from '../../runtime/toolFailure';
 import { freezeDelegationCapsule, parseDelegationCapsule } from './delegationCapsule';
 import { admitDelegationSubjects, delegationAdmissionNotes } from './DelegationMaterials';
 import { projectSubagentResult } from './SubagentResultEnvelope';
@@ -23,11 +24,12 @@ import {
   persistAndNormalizeSubagentOutcome,
   settleSubagentTaskExecution,
 } from './TaskSubagentExecution';
+import type { DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { TurnHandle } from './TurnCoordinator';
 import type { ActiveTurnLookup } from './orchestratorTypes';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
-import type { AgentTool } from '../agent/AgentTool';
+import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
 import type { AgentRole } from '@shared/types/agent';
 import type { SubagentRunner } from './SubagentRunner';
 
@@ -92,10 +94,6 @@ async function settleWaitedExecution(
     rethrowOnError: true,
   });
 }
-
-/** A delegation failed when the child did not complete, or completed work the Task could not take as completed. */
-const delegationFailed = (result: { status: string }, produced: TaskCompletionResult, settled: TaskCompletionResult) =>
-  result.status !== 'complete' || settled.disposition !== produced.disposition;
 
 /**
  * The Agents this turn may delegate to: itself and its frozen delegates, never a Mission. A Mission plans and closes
@@ -189,15 +187,31 @@ function backgroundRequirementDenial(
   return null;
 }
 
-/** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
-function delegationErrorCode(
-  result: { status: string; sourceFailure?: { code: string } },
-  envelopeError: string | undefined,
-): string | undefined {
-  if (envelopeError === 'POLICY_LIMIT_EXCEEDED: maxWallTimeMs') return 'POLICY_LIMIT_EXCEEDED';
-  if (result.status === 'cancelled') return 'SUBAGENT_CANCELLED';
-  if (result.status === 'failed') return result.sourceFailure?.code ?? 'SUBAGENT_FAILED';
-  return undefined;
+interface DelegationDetails {
+  subagentId: string;
+  profile: string;
+  status: string;
+  executionId?: string;
+  generation?: number;
+}
+
+/**
+ * A finished delegation as the parent reads it. It failed when the child did not complete, or completed work the Task
+ * could not take as completed; a refused delegation reference keeps its own code, so the parent can tell a correctable
+ * source from a child failure.
+ */
+function delegationResult(
+  text: string,
+  details: DelegationDetails,
+  outcome: { sourceFailure?: DelegationSourceFailure; produced: TaskCompletionResult; settled: TaskCompletionResult },
+): AgentToolResult<DelegationDetails> {
+  const { sourceFailure, produced, settled } = outcome;
+  if (details.status === 'complete' && settled.disposition === produced.disposition)
+    return { content: [{ type: 'text', text }], details };
+  if (settled.error === 'POLICY_LIMIT_EXCEEDED: maxWallTimeMs')
+    return toolFailure('POLICY_LIMIT_EXCEEDED', text, details);
+  const code = details.status === 'cancelled' ? 'SUBAGENT_CANCELLED' : (sourceFailure?.code ?? 'SUBAGENT_FAILED');
+  return toolFailure(code, text, details);
 }
 
 const collectsUnder = (id: string, rootTaskId: string, tasks: readonly { id: string; parentTaskId?: string }[]) => {
@@ -242,10 +256,7 @@ export function createSubagentTools(
 ): AgentTool[] {
   const { activeTurns, startBackground } = host;
   const capturedTurn = turnHandle ?? activeTurns.getActiveTurn(sessionId);
-  const runSubagentTool: AgentTool<
-    Record<string, unknown>,
-    { subagentId: string; profile: string; status: string; executionId?: string; generation?: number }
-  > = {
+  const runSubagentTool: AgentTool<Record<string, unknown>, DelegationDetails> = {
     name: 'subagent',
     label: 'Subagent',
     description:
@@ -287,16 +298,11 @@ export function createSubagentTools(
         capsule = parseDelegationCapsule(capsuleArgs);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        return {
-          content: [{ type: 'text', text: message }],
-          isError: true,
-          details: {
-            subagentId: '',
-            errorCode: 'DELEGATION_CAPSULE_INVALID',
-            profile: parentAgentId,
-            status: 'failed',
-          },
-        };
+        return toolFailure('DELEGATION_CAPSULE_INVALID', message, {
+          subagentId: '',
+          profile: parentAgentId,
+          status: 'failed',
+        });
       }
       const turn = capturedTurn ?? activeTurns.getActiveTurn(sessionId);
       const resolvedSessionId = sessionId ?? turn?.eventSink?.sessionId ?? null;
@@ -454,18 +460,17 @@ export function createSubagentTools(
         unregisterOwner?.();
         sourceSignal.removeEventListener('abort', forwardAbort);
       }
-      return {
-        content: [{ type: 'text', text: subagentResultText(envelope, result, capsule, notes) }],
-        isError: delegationFailed(result, produced, envelope),
-        details: {
+      return delegationResult(
+        subagentResultText(envelope, result, capsule, notes),
+        {
           subagentId: result.subagentId,
           profile: targetProfile,
           status: result.status,
           executionId: execution?.id,
           generation: execution?.generation,
-          errorCode: delegationErrorCode(result, envelope.error),
         },
-      };
+        { sourceFailure: result.sourceFailure, produced, settled: envelope },
+      );
     },
   };
 

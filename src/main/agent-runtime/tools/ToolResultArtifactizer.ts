@@ -19,8 +19,10 @@ import {
 } from '../../sessions/artifacts/SessionArtifactResolver';
 import { grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { StoredToolImageRefSchema } from '../../sessions/artifacts/ToolReceiptImages';
+import { rewriteToolResult, toolFailure } from '../../runtime/toolFailure';
 import { ToolResultSummarizer } from './ToolResultSummarizer';
 import { STORABLE_IMAGE_EXTENSION, storeToolImage, toolArtifactNamespace } from './ToolImageArtifact';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { SessionArtifactizedEnvelope, StoredToolImageRef } from '../../sessions/artifacts/sessionArtifactContract';
 import type { AgentToolResult } from '../agent/AgentTool';
 import type { ImageContent } from '../core/types';
@@ -93,17 +95,13 @@ function serializeEnvelope(
   };
 }
 
-function failClosed(code: string, message: string): AgentToolResult {
-  return {
-    content: [{ type: 'text', text: message.startsWith(code) ? message : `${code}: ${message}` }],
-    isError: true,
-    details: { code, artifactized: false },
-  };
+function failClosed(code: ErrorCode, message: string): AgentToolResult {
+  return toolFailure(code, message.startsWith(code) ? message : `${code}: ${message}`, { artifactized: false });
 }
 
 function persistenceFailure(
   input: ArtifactizeToolResultInput,
-  code: string,
+  code: ErrorCode,
   message: string,
   serialized: string,
 ): AgentToolResult {
@@ -113,9 +111,9 @@ function persistenceFailure(
   const detailsInline = Buffer.byteLength(JSON.stringify(input.result.details ?? null), 'utf8') <= 8 * 1024;
   const summary = summarizer.trySummarize(input.toolName, input.result, 400);
   const diagnostic = `${code}: ${message}\nTool execution already returned ${input.result.isError === true ? 'an error' : 'successfully'}; artifact persistence failed. Do not repeat the operation solely because of this persistence error. This offload created no tool-result artifact reference. Verify any separately returned execution receipt independently.`;
-  return {
-    isError: true,
-    content: [
+  return toolFailure(
+    code,
+    [
       { type: 'text', text: diagnostic },
       ...(inline
         ? input.result.content
@@ -126,13 +124,12 @@ function persistenceFailure(
             },
           ]),
     ],
-    details: {
-      code,
+    {
       artifactized: false,
       executionResult: { isError: input.result.isError === true, inline, detailsInline },
       ...(detailsInline ? { originalDetails: input.result.details ?? null } : {}),
     },
-  };
+  );
 }
 
 interface StoredResultImages {
@@ -267,13 +264,13 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
     grantDelegatedOutput(sessionId, written.uri, written.hash);
     const evidenceText = imageEvidenceText(images);
     if (belowThreshold) {
-      return {
-        ...result,
-        content: [
+      return rewriteToolResult(
+        result,
+        [
           ...result.content,
           { type: 'text', text: `Evidence ref: ${written.uri}\nhash: ${written.hash}${evidenceText}` },
         ],
-        details: {
+        {
           ...(typeof result.details === 'object' && result.details !== null ? result.details : {}),
           evidenceArtifact: {
             ref: written.uri,
@@ -283,7 +280,7 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
             source: record.source,
           },
         },
-      };
+      );
     }
     const summary =
       summarizer.trySummarize(input.toolName, result, 400) ?? `[${input.toolName}] ${record.size} bytes stored`;
@@ -303,16 +300,16 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
     // model never receives pixels.
     const imageBlocks = result.content.filter((block) => block.type === 'image' && Boolean(block.data));
     const display = toolResultDisplay(input.toolName, result.details);
-    return {
-      isError: result.isError,
-      content: [
+    return rewriteToolResult(
+      result,
+      [
         {
           type: 'text',
           text: `${summary}\nref: ${written.uri}\nhash: ${written.hash}${textReadHint}${evidenceText}`,
         },
         ...imageBlocks,
       ],
-      details: {
+      {
         artifactized: true,
         ...(result.details &&
         typeof result.details === 'object' &&
@@ -330,7 +327,7 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
         source: record.source,
         ...(display ? { display } : {}),
       },
-    };
+    );
   } catch (error) {
     if (!manifestWritten) removeIncompleteImageArtifacts(resolver, ownerSessionId, images.created);
     if (error instanceof SessionArtifactError) {

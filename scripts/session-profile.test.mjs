@@ -136,10 +136,10 @@ function writeSession(root) {
         call('c5', 'shell', {}),
       ),
       result('c1', 'subagent', `done ${SECRET}`, { details: { profile: 'rdc-analyst' } }),
-      result('c2', 'subagent', `DELEGATION_CAPSULE_INVALID: ${SECRET}`, { isError: true }),
+      result('c2', 'subagent', `refused ${SECRET}`, { isError: true, details: { code: 'DELEGATION_CAPSULE_INVALID' } }),
       result('c3', 'knowledge_search', 'hits'),
       result('c4', 'web_fetch', 'x', { isError: true, details: { code: 'WEB_FETCH_BLOCKED' } }),
-      result('c5', 'shell', 'RDC_REPLAY_STALLED: replay stuck', { isError: true }),
+      result('c5', 'shell', 'replay stuck', { isError: true, details: { code: 'RDC_REPLAY_STALLED' } }),
     ]),
     turnLine('turn_2', 'complete', [
       assistant(call('c6', 'turn_complete', { disposition: 'completed' }), call('c7', 'shell', {})),
@@ -149,7 +149,8 @@ function writeSession(root) {
           closingReview: { verdict: 'unavailable', reused: false, errorCode: 'CLOSING_REVIEW_ROUTE_UNAVAILABLE' },
         },
       }),
-      result('c7', 'shell', 'failed somehow', { isError: true }),
+      // Recorded before results carried a code: the wording names one, and the profile does not read it.
+      result('c7', 'shell', 'RDC_REPLAY_STALLED: replay stuck', { isError: true }),
     ]),
     turnLine('turn_3', 'complete', [
       assistant(
@@ -159,8 +160,8 @@ function writeSession(root) {
         call('r2', 'artifact_read', { uri: 'session://tool-outputs/ir.json', textPointer: '/a' }),
         call('r3', 'investigation_read', { artifactId: 'claim-1' }),
       ),
-      result('p2', 'shell', `TOOL_PERMISSION_DENIED: User denied this tool call. ${SECRET}`, { isError: true }),
-      result('p4', 'write_file', 'Policy denied tool "write_file" for general.', { isError: true }),
+      result('p2', 'shell', `refused. ${SECRET}`, { isError: true, details: { code: 'USER_DENIED' } }),
+      result('p4', 'write_file', 'refused.', { isError: true, details: { code: 'TOOL_NOT_ALLOWED' } }),
       result('r1', 'artifact_read', 'x'),
       result('r2', 'artifact_read', 'x'),
       result('r3', 'investigation_read', 'x'),
@@ -253,7 +254,7 @@ function writeSnapshots(root) {
         call('p1', 'shell', { command: SECRET }),
       ),
       result('k1', 'knowledge_read', 'a'),
-      result('k2', 'web_search', 'WEB_SEARCH_OFFLINE: no network', { isError: true }),
+      result('k2', 'web_search', 'no network', { isError: true, details: { code: 'WEB_SEARCH_OFFLINE' } }),
       result('k3', 'knowledge_read', 'b'),
       result('p1', 'shell', `The action was not executed. ${SECRET}`, {
         isError: true,
@@ -301,7 +302,7 @@ test('profiles how a session was divided up, without any argument or message tex
   assert.deepEqual(first.acceptedFacts, { count: 2, withQualification: 1 });
   assert.deepEqual(first.result, { bytes: `done ${SECRET}`.length, isError: false });
   assert.deepEqual(second.result, {
-    bytes: `DELEGATION_CAPSULE_INVALID: ${SECRET}`.length,
+    bytes: `refused ${SECRET}`.length,
     isError: true,
     code: 'DELEGATION_CAPSULE_INVALID',
   });

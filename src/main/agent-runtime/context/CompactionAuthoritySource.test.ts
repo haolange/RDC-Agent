@@ -72,7 +72,7 @@ describe('authoritative compaction checkpoint', () => {
           toolName: 'shell',
           toolCallId: 'inspect',
           timestamp: 2,
-          isError: false,
+          isError: false as const,
           content: [{ type: 'text' as const, text: 'sample value 0.4' }],
         },
       ];
