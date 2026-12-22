@@ -930,7 +930,7 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 
 **条件**
 
-- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。先把 `.local/I1222/data` 复制一份留底，再以 `RDC_AGENT_USER_DATA` 指向原来那份启动。
+- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。找到上次测试用的数据副本（里面有会话 `sess_214766bedcac` 的那份），先复制一份留底，再以 `RDC_AGENT_USER_DATA` 指向原来那份启动。
 - `~/.rdc-agent`（知识库、模型服务等用户资源）不归这个变量管，应用直接读写。开始前备份一份，结束后只比对并记下变化，不自动还原。
 - 用 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动 `pnpm run start:agent-browser`；没有它，批准计划、回答审批和修改设置都会返回 403。
 - 权限模式选 Auto-review。收尾复核模型用 GPT-6.1 Sol medium，其余沿用上次；不可用时换最近的 GPT 并记下。开始前确认自动审查模型和收尾复核模型都能用。
