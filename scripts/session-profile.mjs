@@ -3,8 +3,9 @@
  * How one investigation was divided up (docs/architecture/browser-qa-surface.md): from a local session directory, and
  * optionally its llm-calls snapshot directory, the turns and their closing reviews, every delegation capsule's shape,
  * knowledge and web tool calls, the investigation records by kind, failures by error code, approval cards and refused
- * calls by the mechanism that decided them, how often each scope read the same artifact or record, and, with the
- * snapshots, compaction requests and the main chain's peak input.
+ * calls by the mechanism that decided them, how often each scope read the same artifact or record, every compaction
+ * card's token counts, and, with the snapshots, what the provider reported around each compaction and the main chain's
+ * peak input.
  *
  * Reads only: `session-context.jsonl`, `conversation.jsonl`, `delegations/*.jsonl`,
  * `session-artifacts/investigation/{index.json,records/}` and the snapshots.
@@ -19,6 +20,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { loadSnapshots, scopeKind } from './lib/requestSnapshots.mjs';
+import { profileCompactions } from './lib/sessionCompactions.mjs';
 import { failureCode, readApprovals, readDelegatedChildren, refusalOf } from './lib/sessionPermissions.mjs';
 
 const nonBlank = z.string().min(1);
@@ -398,6 +400,7 @@ export function profileSession(sessionDir, llmCallsDir) {
     failures: countBy(failures, ['scope', 'tool', 'code']),
     ...profilePermissions(readApprovals(sessionDir, children), calls),
     reads: profileReads(calls),
+    compactions: profileCompactions(sessionDir, snapshots, new Set(turns.map((turn) => turn.turnId))),
     llmCalls: snapshots ? profileSnapshots(snapshots) : null,
   };
 }
@@ -406,6 +409,26 @@ const list = (counts) =>
   Object.entries(counts)
     .map(([key, count]) => `${key} ${count}`)
     .join('，') || '无';
+
+const tokens = (value) => value ?? '无';
+
+/** The compaction comparison as one Markdown table, so a report can carry it as printed. */
+function renderCompactions(compactions) {
+  const lines = [`压缩对照 ${compactions.length}`];
+  if (compactions.length === 0) return lines;
+  lines.push(
+    '| 压缩结束（UTC） | 状态 | 卡片压缩前 | 前一次主链请求实报（输入 + 输出） | 卡片压缩后 | 后一次主链请求实报输入 | 偏差 |',
+    '|---|---|---|---|---|---|---|',
+  );
+  for (const { settledAt, status, card, requestBefore, requestAfter, deviationPercent } of compactions)
+    lines.push(
+      `| ${settledAt} | ${status} | ${tokens(card.tokensBefore)} | ` +
+        `${requestBefore ? `${tokens(requestBefore.inputTokens)} + ${tokens(requestBefore.outputTokens)}` : '无'} | ` +
+        `${tokens(card.tokensAfter)} | ${tokens(requestAfter?.inputTokens)} | ` +
+        `${deviationPercent === null ? '无' : `${deviationPercent > 0 ? '+' : ''}${deviationPercent}%`} |`,
+    );
+  return lines;
+}
 
 export function renderText(profile) {
   const lines = [`会话 ${profile.sessionDir}`, `回合 ${profile.turns.length}`];
@@ -459,6 +482,7 @@ export function renderText(profile) {
       `读取 ${row.scope} ${row.session === 'root' ? '' : row.session.split('::').at(-1)}：${row.reads} 次，${row.targets} 个对象` +
         `${row.mostRepeated.length ? `，重复最多 ${row.mostRepeated.map((item) => `${item.target} ×${item.count}`).join('，')}` : ''}`,
     );
+  lines.push(...renderCompactions(profile.compactions));
   if (profile.llmCalls)
     lines.push(
       `请求 ${profile.llmCalls.requests}（${list(profile.llmCalls.byKind)}）；压缩 ${profile.llmCalls.compactionRequests} 次；` +

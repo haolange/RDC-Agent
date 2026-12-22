@@ -81,7 +81,7 @@ function isJson(text) {
 }
 
 /** Each message's blocks as the conversation store rebuilds them: whole messages, then deltas and block patches. */
-function conversationBlocks(sessionDir) {
+export function conversationBlocks(sessionDir) {
   const file = path.join(sessionDir, 'conversation.jsonl');
   if (!fs.existsSync(file)) return [];
   const messages = new Map();

@@ -340,6 +340,84 @@ test('profiles how a session was divided up, without any argument or message tex
   assert.ok(!renderText(profile).includes(SECRET));
 });
 
+/** Appends one assistant message whose trace holds the given compaction cards. */
+function writeCompactions(dir, cards) {
+  const blocks = cards.map(({ id, status = 'complete', at, before, after }) => ({
+    id: `compaction-${id}`,
+    kind: 'compaction',
+    status,
+    summary: SECRET,
+    startedAt: at - 1,
+    ...(status === 'running' ? {} : { completedAt: at }),
+    compactionStats: { provenance: 'auto', tokensBefore: before, tokensAfter: after },
+    toolCalls: [],
+  }));
+  const message = { id: 'a2', role: 'assistant', content: SECRET, createdAt: 3, updatedAt: 3, workTrace: { blocks } };
+  fs.appendFileSync(path.join(dir, 'conversation.jsonl'), `${JSON.stringify(message)}\n`);
+}
+
+test('sets each compaction card beside what the main chain reported around it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+  const session = writeSession(root);
+  const calls = path.join(root, 'llm-calls');
+  const start = Date.parse('2026-11-18T00:00:00.000Z');
+  const messages = [{ role: 'user', content: SECRET, timestamp: 0 }];
+  const send = (scope, turnId, callIndex, inputTokens, outputTokens) =>
+    writeSnapshot(calls, {
+      scope,
+      turnId,
+      callIndex,
+      messages,
+      ...(inputTokens === undefined ? {} : { usage: { inputTokens, outputTokens } }),
+    });
+  send('sess_a', 'turn_1', 1, 180_000, 4_000);
+  send('sess_a', 'compaction-handoff-1', 2, 150_000, 3_000);
+  // Sent between the compaction and the next main-chain request, by a child and by another session.
+  send('sess_a::subagent::s1', 'turn_1', 3, 9_000, 10);
+  send('sess_b', 'turn_x', 4, 7_000, 10);
+  // The first request after the compaction failed without a report; its retry is the one to compare to.
+  send('sess_a', 'turn_1', 5);
+  send('sess_a', 'turn_1', 6, 25_000, 500);
+  send('sess_a', 'turn_2', 8, 200_000, 100);
+  writeCompactions(session, [
+    { id: 'late', at: start + 9_000, before: 201_000, after: 60_000 },
+    { id: 'failed', status: 'error', at: start + 7_000, before: 190_000 },
+    { id: 'first', at: start + 2_500, before: 240_000, after: 30_000 },
+    { id: 'open', status: 'running', at: start + 9_500, before: 1 },
+  ]);
+
+  const profile = profileSession(session, calls);
+  assert.deepEqual(
+    profile.compactions.map(({ id, status, card: { tokensAfter }, requestBefore, requestAfter, deviationPercent }) => [
+      id,
+      status,
+      tokensAfter,
+      requestBefore?.inputTokens ?? null,
+      requestAfter?.inputTokens ?? null,
+      deviationPercent,
+    ]),
+    [
+      ['compaction-first', 'complete', 30_000, 180_000, 25_000, 20],
+      ['compaction-failed', 'error', null, 25_000, 200_000, null],
+      // The session ended before another request, so there is nothing to compare to.
+      ['compaction-late', 'complete', 60_000, 200_000, null, null],
+    ],
+  );
+  const text = renderText(profile);
+  assert.match(text, /\| complete \| 240000 \| 180000 \+ 4000 \| 30000 \| 25000 \| \+20% \|/u);
+  assert.ok(!text.includes(SECRET) && !JSON.stringify(profile).includes(SECRET));
+
+  // Without snapshots the cards still show; there is no report to set beside them.
+  assert.deepEqual(
+    profileSession(session).compactions.map(({ requestAfter, deviationPercent }) => [requestAfter, deviationPercent]),
+    [
+      [null, null],
+      [null, null],
+      [null, null],
+    ],
+  );
+});
+
 test('without llm-calls it reports the session alone', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
   const profile = profileSession(writeSession(root));
