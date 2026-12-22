@@ -467,7 +467,7 @@ export function createTaskGetTool(
     name: 'task_get',
     label: 'Get Task',
     description:
-      'Get Task fields, budgetSnapshot (execution/root tool and time counters, live policy capacity and subagent admission), and requestUsage (committed model request attempts by turn in the calling execution scope and its descendants, including auxiliary, failed and retried requests). Request counts are local attempt accounting, not provider billing or remaining quota. Null means unavailable. This read does not reserve resources or grant permissions; delegated work still needs an accepted Capsule allocation.',
+      'Get Task fields, budgetSnapshot (execution/root tool and time counters, live policy capacity and subagent admission), and requestUsage (committed model request attempts of the calling execution, of its descendants and in total, including auxiliary, failed and retried requests). Request counts are local attempt accounting, not provider billing or remaining quota. Null means unavailable. This read does not reserve resources or grant permissions; delegated work still needs an accepted Capsule allocation.',
     pollable: true,
     parameters: {
       type: 'object',

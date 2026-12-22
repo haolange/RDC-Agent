@@ -39,8 +39,7 @@ describe('task_get budget observation', () => {
       isReservation: false as const,
       source: 'committed-request-snapshots' as const,
       scopeId: 'session-a',
-      committedRequests: 4,
-      scopes: [],
+      committedRequests: { own: 3, descendants: 1, total: 4 },
     };
     const readRequestUsage = vi.fn(() => usage);
     const result = body(await createTaskGetTool(registry, { readRequestUsage }).execute('read', { taskId: task!.id }));

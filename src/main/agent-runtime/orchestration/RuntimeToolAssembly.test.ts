@@ -1451,8 +1451,7 @@ describe('RuntimeToolAssembly', () => {
       isReservation: false,
       source: 'committed-request-snapshots',
       scopeId: childSessionId,
-      committedRequests: 2,
-      scopes: [],
+      committedRequests: { own: 2, descendants: 0, total: 2 },
     });
     try {
       const tools = createAssembly().createTaskRuntimeTools(childSessionId);
@@ -1464,7 +1463,7 @@ describe('RuntimeToolAssembly', () => {
       const observed = await get.execute('read-child', { taskId: childId });
       expect(observed.content[0]).toMatchObject({
         type: 'text',
-        text: expect.stringContaining('"committedRequests": 2'),
+        text: expect.stringContaining('"own": 2'),
       });
       expect(usage).toHaveBeenCalledExactlyOnceWith(childSessionId);
       await expect(get.execute('read-root', { taskId: root.id })).rejects.toThrow(/TASK_SCOPE_DENIED/);
