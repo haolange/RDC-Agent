@@ -547,7 +547,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| K1 收尾复核路由开工前核验 | 待用户确认（批准计划与获批执行准备时解析复核路由并租用一次凭据，失败以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合；详情写明复核模型与失败的一步） | 待用户确认（12-22 未登录 Grok 时批准即拒，审计码 CLOSING_REVIEW_ROUTE_UNAVAILABLE。正式批准后 Terra 裁决格式无效，CLOSING_REVIEW_INVALID） |
+| K1 收尾复核路由开工前核验 | 待用户确认（批准计划与获批执行准备时解析复核路由并租用一次凭据，失败以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合；详情写明复核模型与失败的一步） | 待用户确认（12-22 未登录 Grok 时批准即拒，审计码 CLOSING_REVIEW_ROUTE_UNAVAILABLE。正式批准后复核 6 次 CLOSING_REVIEW_INVALID，原因见 O1） |
 | K2 Mission 不是委派目标 | 待用户确认（`completion-contract: investigation-report` 的 profile 不能作为 `subagent` 目标，省略 `profile` 回落到 Mission 自己时同样拒绝，拒绝信息列出可委派对象；General 的 `agents` 去掉三个 Mission，内置 profile 合同断言不再列入；12-21 Gemini 运行里子 debugger 连续 7 次收不了尾） | 执行中（WhiteHair 仅派 executor、researcher，BlackHair 暂缓） |
 | K3 工具失败带登记码 | 待用户确认（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，任务文件损坏用 `STORAGE_CORRUPT`，ESLint 拒绝该目录的裸 `Error`；委派胶囊用 `DELEGATION_CAPSULE_INVALID`，`skill_read` 与 `plan_artifact` 的失败带码，`rdc_probe` 不再从文本猜码；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 执行中（WhiteHair 5 次失败、0 次拒绝，UNCODED 0 次） |
 | K4 计划规则写进工具说明 | 待用户确认（`plan_artifact` 的正文说明写明内部引用放哪里，`requiredOutputs` 的约束写进参数 schema；12-21 被拒 5 次） | 执行中（计划先后报 PLAN_INVESTIGATION_INVALID、PLAN_BODY_INTERNAL_REFERENCE，第三次提交成功） |
@@ -593,6 +593,14 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 | N2 目录锁只留异步一套 | 待用户确认（项目注册表不再另设锁：用户数据目录已由 `instance.lock` 限定一个进程，读改写同步完成、原子替换；同步目录锁连同主线程睡眠等待已删除；裁决回放改用只读查询，不再碰注册表） | 待用户确认（12-22 新建、改名、切换项目后重启保留选中，同目录第二实例退出码 1） |
 | N3 会话文件只有一套读取 | 待用户确认（`load` 异步、`loadSync` 同步共用同一套检查，`artifactPage` 从已读内容取分页、检索与 JSON 视图；`artifact_read`、审查材料与 Task 结果核验改为异步；验完再读第二遍的几处只读一次。行为变化一处：超过 200 KB 的回执以前按「不完整」拒绝，现在读到 2 MB 的文件上限） | 执行中（WhiteHair 两回合均可统计和回放，BlackHair 暂缓） |
 | N4 失败结果从源头带码 | 待用户确认（失败只经 `toolFailure` 产生，类型要求 `details.code`；宿主拒绝、策略拒绝与各工具自己的失败各有登记码；大段输出转存为文件时不再丢码。工作轨迹、压缩事实、会话统计、缓存统计与裁决回放只读码，各自的文字规则已删；以前记录的会话没有码的归为 `UNCODED`） | 执行中（WhiteHair 失败和拒绝中 UNCODED 0 次） |
+
+12-22 的 WhiteHair 会话暴露出三处：
+
+| 项 | 云端 | 本机 |
+|---|---|---|
+| O1 复核引用认发出去的原文 | 执行中（计划附录「Execution references」的引用随计划全文发给复核，核对时却只认结构化字段，照抄的裁决整份作废。改为 URI 与 hash 在所发文字里原样出现即可，其余只丢那条引用） | 待执行（交接单 I） |
+| O2 复核重试带原因 | 执行中（以前六次重试发的是同一份请求；现在附上上一次不合格的原因，工具结果也写明原因） | 待执行（交接单 I） |
+| O3 工具不抛普通 Error | 执行中（取消、路径越界、文件不存在、编辑目标不唯一等各有登记码，文件系统异常按 errno 归类，ESLint 覆盖全部工具目录） | 待执行（交接单 I） |
 
 ### 10.2 一次请求怎样组装
 
@@ -916,48 +924,41 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 
 **清理**：账本记录提交后删除本交接单的隔离 userData。
 
-### 11.9 交接单 I：上下文、审查与失败码复测
+### 11.9 交接单 I：在原会话上续测收尾复核
 
-复测 K、M、N 三组改动在真实模型和回放上的结果。需要本机 GPU、Android 设备、ChatGPT 账号和 RDC-Tool 安装。只记录，不修复；会话保留，作为以后的回归基线。
+12-22 已完成项目操作、单实例和复核路由三项检查。WhiteHair 会话 `sess_214766bedcac` 停在收尾复核，计划仍开着，从那里继续。需要本机 GPU、Android 设备、ChatGPT 账号和 RDC-Tool 安装。只记录，不修复；会话保留，作为以后的回归基线。
 
 **条件**
 
-- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。复制一份应用数据（Windows 是 `%APPDATA%\rdc-agent`），启动时用 `RDC_AGENT_USER_DATA` 指向副本，原件不动。
-- `~/.rdc-agent`（知识库、模型服务等用户资源）不归这个变量管，应用仍直接读写。开始前备份一份，结束后只比对并记下变化，不自动还原。
+- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。先把 `.local/I1222/data` 复制一份留底，再以 `RDC_AGENT_USER_DATA` 指向原来那份启动。
+- `~/.rdc-agent`（知识库、模型服务等用户资源）不归这个变量管，应用直接读写。开始前备份一份，结束后只比对并记下变化，不自动还原。
 - 用 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动 `pnpm run start:agent-browser`；没有它，批准计划、回答审批和修改设置都会返回 403。
-- 权限模式选 Auto-review。自动审查模型和收尾复核模型都选本机已登录的路由，开始前各在模型服务里确认能用。12-21 的 8 次收尾全部失败，原因是复核模型 grok-account 在副本里不可用。
-- 用户知识库保留 WhiteHair 的正确条目和对照条目，提问时不提知识库。
-- 模型用 GPT-6 Luna medium；不可用时换最近的 GPT 并记下。
+- 权限模式选 Auto-review。收尾复核模型用 GPT-6.1 Sol medium，其余沿用上次；不可用时换最近的 GPT 并记下。开始前确认自动审查模型和收尾复核模型都能用。
 
 **步骤**
 
-1. 小检查：打开项目列表，新建、改名、切换项目各一次；同一份数据再启动一个实例，应当被拒绝。把收尾复核模型临时改成一个未登录的账号路由，提交一个小调查计划并点批准，记下是否在批准时被拒、错误码和复制详情里写的复核模型。改回可用的复核模型，删掉这个测试会话。
-2. 会话一：选 Debugger、WhiteHair.rdc 和 Android 设备，只描述现象：「这个 capture 里，头发区域看起来发白，亮得不自然，像有光从后面漏出来。帮我查查原因。」批准计划，执行到收尾。
-3. 会话二：新建会话，换一个 WhiteHair 以外、已知答案的 capture（默认 BlackHair），只描述现象，执行到收尾。不提会话一的结论。
-4. 对两个会话各运行 `node scripts/session-profile.mjs <会话目录> <llm-calls 目录> --json session-<名>.json`、`node scripts/request-cache-profile.mjs <llm-calls 目录> --json cache-<名>.json`、`node scripts/replay-verdicts.mjs <会话目录> --all-turns --json replay-<名>.json`。
-5. 在验收账本顶部写一条，不超过 10 行：两个会话、确定项的结果、只记录项、人工介入。更新 10.1 中 K、M、N 三张表的本机列，提交并推送。
+1. 接好设备，打开 WhiteHair.rdc 和会话 `sess_214766bedcac`，对 General 说「继续」，跑到收尾。复核退回属于正常，让 General 接着查。
+2. 运行 `node scripts/session-profile.mjs <会话目录> <llm-calls 目录> --json session-<名>.json`、`node scripts/request-cache-profile.mjs <llm-calls 目录> --json cache-<名>.json`、`node scripts/replay-verdicts.mjs <会话目录> --all-turns --json replay-<名>.json`。
+3. 在验收账本顶部写一条，不超过 10 行：确定项的结果、只记录项、人工介入。更新 10.1 中 K、M、N、O 四张表的本机列，提交并推送。
 
-**要取回的数据**：一条账本记录和六个 JSON；两次收尾复核的裁决与申报处置。
+换样本的第二个会话（默认 BlackHair，只描述现象，不提 WhiteHair 的结论）按用户要求暂缓，恢复时按同样的步骤新建会话执行。
 
-**怎样判断通过**：八个确定项全部成立。
+**要取回的数据**：一条账本记录和三个 JSON；每次收尾复核的裁决、退回要求与申报处置。
 
-1. 项目列表的新建、改名、切换都生效，重启后仍在；第二个实例被拒绝。
-2. 步骤 1 在批准时被拒，报 `CLOSING_REVIEW_ROUTE_UNAVAILABLE`，详情写明复核模型。
-3. 两个会话的收尾复核都给出了裁决，接受或退回都算。
-4. 没有以 debugger、analyzer 或 optimizer 为目标的委派。
-5. `session-*.json` 的失败与 `refusals` 里没有 `UNCODED`。
-6. 计划带「历史知识」一节；只读观察写下的 WorldState 不是 `unknown`。
-7. Executor 只做计算、只打印结果的本地命令没有 `AUTO_REVIEW_DENIED`；没有出现这类命令就写「未触发」。
-8. 运行日志里没有「Closing checklist timing」；有就记下它列出的各步耗时（第六次最长 9.9 秒）。
+**怎样判断通过**：三个确定项全部成立。
+
+1. 收尾复核给出了裁决，接受或退回都算；回合没有因 `CLOSING_REVIEW_INVALID` 结束。
+2. 新回合的失败与 `refusals` 里没有 `UNCODED`。
+3. 只读观察写下的 WorldState 不是 `unknown`；没有写就填「未触发」。
 
 模型行为只记录，不判通过：
 
 - 结论对不对；申报 `completed` 时，出错的值是不是与一个写明来源的参照不符，实验变体取的是不是参照值；复核有没有因缺参照退回。
 - 交给 Executor 的 A-B-A 有没有点名 designed Experiment，Executor 有没有因缺设计停下；Claim 有没有填 `citations`。
-- Verifier 的总读取次数和对同一对象的最多读取次数（第六次为 249 与 18，目标是同一对象不超过 2）。
-- 是否派 analyst、investigator、verifier；规划期有没有派 researcher、是否查网页；是否出现过 `PLAN_KNOWLEDGE_RETRIEVAL_MISSING`。
-- 运行日志里 `blocked the main thread for` 的条数、最长一条与它写的操作名；耗时与 token。
+- 是否派 analyst、investigator、verifier；Verifier 的总读取次数和对同一对象的最多读取次数（第六次为 249 与 18，目标是同一对象不超过 2）。
+- 只做计算、只打印结果的本地命令有没有 `AUTO_REVIEW_DENIED`；仍为 `TOOL_EXECUTION_FAILED` 的调用 id。
+- 运行日志里 `blocked the main thread for` 与「Closing checklist timing」的条数、最长一条；耗时与 token。
 
-**失败时停在哪里**：只有应用无法启动、数据副本损坏、模型认证换同家型号后仍持续失败、capture 打不开或设备连不上时停下报告。确定项不满足时记下调用 id 和错误码，继续跑完。回放故障按 3.6；遇到设备丢失时记下恢复的错误码和「复制详情」里的原因（K9）。
+**失败时停在哪里**：只有应用无法启动、数据损坏、模型认证换同家型号后仍持续失败、capture 打不开或设备连不上时停下报告。确定项不满足时记下调用 id 和错误码，继续跑完。回放故障按 3.6；遇到设备丢失时记下恢复的错误码和「复制详情」里的原因（K9）。
 
-**清理**：保留两个会话、六个 JSON 和数据副本；只删除步骤 1 的测试会话与测试项目。
+**清理**：保留会话、JSON 和数据副本。
