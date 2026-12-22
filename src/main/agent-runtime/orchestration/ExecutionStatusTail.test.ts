@@ -152,7 +152,9 @@ describe('tool-call balance in the request tail', () => {
     budget.toolCalls = 14;
     expect(await tail()).toBeUndefined();
     budget.toolCalls = 15;
-    expect(await tail()).toMatch(/<runtime_tool_budget remaining="5" limit="20">\nFew tool calls are left\. Save findings/u);
+    expect(await tail()).toMatch(
+      /<runtime_tool_budget remaining="5" limit="20">\nFew tool calls are left\. Save findings/u,
+    );
     budget.toolCalls = 20;
     expect(await tail()).toContain('Every tool call is used. Give the result now');
   });

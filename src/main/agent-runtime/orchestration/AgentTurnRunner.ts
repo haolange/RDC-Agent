@@ -361,13 +361,13 @@ export class AgentTurnRunner {
         turnHandle.policyBudget,
         preparedRuntime.approvedExecution
           ? createExecutionStatusTail({
-            sessionId: executionScopeId,
-            turnHandle,
-            independentReviewProfileId:
-              preparedRuntime.approvedExecution.investigation?.independentReview.profileId ??
-              INDEPENDENT_REVIEW_PROFILE_ID,
-            userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
-          })
+              sessionId: executionScopeId,
+              turnHandle,
+              independentReviewProfileId:
+                preparedRuntime.approvedExecution.investigation?.independentReview.profileId ??
+                INDEPENDENT_REVIEW_PROFILE_ID,
+              userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
+            })
           : undefined,
       ),
       resolveRuntimeFingerprint: () => turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,

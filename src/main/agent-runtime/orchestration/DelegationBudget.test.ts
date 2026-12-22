@@ -32,10 +32,16 @@ describe('delegated local budget with shared accounting', () => {
     const parent = root();
     const child = deriveChildPolicyBudget(parent, { maxToolCalls: 1, maxWallTimeMs: 1000, maxSubagents: 0 });
     expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toEqual({ ok: true });
-    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toMatchObject({ ok: false, limit: 'maxToolCalls' });
+    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toMatchObject({
+      ok: false,
+      limit: 'maxToolCalls',
+    });
     expect(parent.toolCalls).toBe(1);
     expect(parent.maxToolCalls).toBe(100);
-    expect(reserveDispatchBudget(child, { toolCalls: 0, subagents: 1 })).toMatchObject({ ok: false, limit: 'maxSubagents' });
+    expect(reserveDispatchBudget(child, { toolCalls: 0, subagents: 1 })).toMatchObject({
+      ok: false,
+      limit: 'maxSubagents',
+    });
     expect(parent.subagents).toBe(0);
   });
   it('reserves across siblings and nested children atomically without double charging prepaid slots', () => {
@@ -48,7 +54,10 @@ describe('delegated local budget with shared accounting', () => {
     expect(consumeReservedSubagentSlot(parent)).toBe(false);
     const nested = deriveChildPolicyBudget(a, { maxToolCalls: 1, maxWallTimeMs: 1000 });
     expect(reserveDispatchBudget(nested, { toolCalls: 1, subagents: 0 }).ok).toBe(true);
-    expect(reserveDispatchBudget(b, { toolCalls: 1, subagents: 0 })).toMatchObject({ ok: false, limit: 'maxToolCalls' });
+    expect(reserveDispatchBudget(b, { toolCalls: 1, subagents: 0 })).toMatchObject({
+      ok: false,
+      limit: 'maxToolCalls',
+    });
     expect(parent.toolCalls).toBe(2);
     expect(a.toolCalls).toBe(2);
     expect(b.toolCalls).toBe(0);
@@ -60,7 +69,10 @@ describe('delegated local budget with shared accounting', () => {
     parent.wallStartedAt -= 12000;
     const child = deriveChildPolicyBudget(parent, { maxToolCalls: 8, maxWallTimeMs: 30000 });
     expect(child.wallStartedAt + child.maxWallTimeMs).toBe(parent.wallStartedAt + parent.maxWallTimeMs);
-    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toMatchObject({ ok: false, limit: 'maxWallTimeMs' });
+    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toMatchObject({
+      ok: false,
+      limit: 'maxWallTimeMs',
+    });
   });
 });
 
