@@ -922,7 +922,9 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 
 **条件**
 
-- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。复制一份用户数据，启动时用 `RDC_AGENT_USER_DATA` 指向副本，原件不动。
+- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。复制一份应用数据（Windows 是 `%APPDATA%\rdc-agent`），启动时用 `RDC_AGENT_USER_DATA` 指向副本，原件不动。
+- `~/.rdc-agent`（知识库、模型服务等用户资源）不归这个变量管，应用仍直接读写。开始前备份一份，结束后只比对并记下变化，不自动还原。
+- 用 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动 `pnpm run start:agent-browser`；没有它，批准计划、回答审批和修改设置都会返回 403。
 - 权限模式选 Auto-review。自动审查模型和收尾复核模型都选本机已登录的路由，开始前各在模型服务里确认能用。12-21 的 8 次收尾全部失败，原因是复核模型 grok-account 在副本里不可用。
 - 用户知识库保留 WhiteHair 的正确条目和对照条目，提问时不提知识库。
 - 模型用 GPT-6 Luna medium；不可用时换最近的 GPT 并记下。
