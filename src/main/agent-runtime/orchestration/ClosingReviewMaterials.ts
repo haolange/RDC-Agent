@@ -179,10 +179,7 @@ export function stopStandardSection(instructions: string): string {
 /** The approved agreement: stable for the whole execution, so it is cached ahead of the volatile materials. */
 export interface ClosingAgreement {
   content: string;
-  refs: Set<string>;
 }
-
-const refKey = (uri: string, hash: string) => `${uri}#${bareInvestigationHash(hash)}`;
 
 export function readClosingAgreement(
   subject: ClosingReviewSubject,
@@ -198,10 +195,7 @@ export function readClosingAgreement(
     approvedAt: offer.approvedAt,
     ...(subject.stopStandard ? { stopStandard: subject.stopStandard } : {}),
   }).value;
-  return {
-    content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}`,
-    refs: new Set([refKey(offer.plan.uri, offer.plan.hash)]),
-  };
+  return { content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}` };
 }
 
 /** The work state a verdict was given for, read from durable records and this turn's tool results. */
@@ -374,23 +368,9 @@ interface Omission {
   reason: 'input budget';
 }
 
-/** What one review request carries after the agreement: its JSON, and every exact reference it contains. */
+/** What one review request carries after the agreement, as JSON. */
 export interface ClosingReviewMaterials {
   content: string;
-  refs: Set<string>;
-}
-
-function collectRefs(value: unknown, refs: Set<string>): void {
-  if (Array.isArray(value)) {
-    for (const item of value) collectRefs(item, refs);
-    return;
-  }
-  if (!value || typeof value !== 'object') return;
-  const record = value as Record<string, unknown>;
-  if (typeof record.uri === 'string' && typeof record.hash === 'string') refs.add(refKey(record.uri, record.hash));
-  if (typeof record.contentUri === 'string' && typeof record.contentHash === 'string')
-    refs.add(refKey(record.contentUri, record.contentHash));
-  for (const child of Object.values(record)) collectRefs(child, refs);
 }
 
 const tokensOf = (value: unknown) => charsToTokens(JSON.stringify(value).length);
@@ -520,7 +500,5 @@ export function buildClosingReviewMaterials(input: {
       omitted.push({ section, sent: sent.length, omitted: items.length - sent.length, reason: 'input budget' });
   }
   const materials = redactSecretsDeep({ ...mandatory, records: packed, omitted }).value;
-  const refs = new Set(input.agreement.refs);
-  collectRefs(materials, refs);
-  return { content: JSON.stringify(materials), refs };
+  return { content: JSON.stringify(materials) };
 }

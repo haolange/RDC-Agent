@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
 import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
 import { formatInvestigationContentHash } from '../../investigation/investigationHash';
 import {
@@ -198,8 +199,6 @@ async function materialsFor(state: Awaited<ReturnType<typeof scenario>>, budgetT
   };
 }
 
-const key = (ref: { uri: string; hash: string }) => `${ref.uri}#${ref.hash.replace(/^sha256:/, '')}`;
-
 describe('closing review materials', () => {
   it('carries the built-in method’s stop standard in the agreement, and refuses a method without one', async () => {
     const state = await scenario(true);
@@ -217,7 +216,10 @@ describe('closing review materials', () => {
     const { agreement, materials } = await materialsFor(state);
     expect(agreement.content).toContain('Only read the attached archive.');
     expect(agreement.content).toContain('Which overlay the marked region was cropped from.');
-    for (const ref of [state.crop, state.original!, state.receipt!]) expect(materials.refs).toContain(key(ref));
+    for (const ref of [state.crop, state.original!, state.receipt!]) {
+      expect(materials.content).toContain(ref.uri);
+      expect(materials.content).toContain(bareInvestigationHash(ref.hash));
+    }
     const parsed = JSON.parse(materials.content);
     expect(parsed.requiredOutputs).toEqual([{ key: 'provenance', filledBy: [] }]);
     expect(parsed.records.tasks[0].executions[0]).toMatchObject({
@@ -231,7 +233,7 @@ describe('closing review materials', () => {
   it('offers no source reference when the archive holds only the crop (case B)', async () => {
     const state = await scenario(false);
     const { materials } = await materialsFor(state);
-    expect([...materials.refs].filter((ref) => ref.includes('/archive/'))).toEqual([key(state.crop)]);
+    expect(new Set(materials.content.match(/session:[^"]*\/archive\/[^"]*/g))).toEqual(new Set([state.crop.uri]));
   });
 
   it('sends only the open Challenges against what the declaration cites, with what each would change', async () => {

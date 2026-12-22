@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 const verdictRequest = vi.hoisted(() => ({ requestStrictVerdict: vi.fn() }));
 vi.mock('../prompt/VerdictRequest', () => verdictRequest);
+const log = vi.hoisted(() => vi.fn());
+vi.mock('../../runtime/RuntimeLogService', () => ({ runtimeLogService: { log } }));
 
 import { AppError } from '@shared/errors/appError';
 import {
@@ -66,20 +68,38 @@ describe('closing review verdict', () => {
     expect(parsed.action?.refs[0]?.hash).toBe(HASH);
   });
 
-  it('treats an action naming references the materials never sent as an invalid reply', async () => {
+  it('keeps every reference copied from what was sent, the plan appendix included, and only leaves out the rest', async () => {
+    const appendix = `## Execution references\n- 着色器反汇编：session://artifacts/tool-outputs/ps.txt (SHA-256 ${'C'.repeat(64)})`;
     const input = {
       sessionId: 'session',
       route: { status: 'ready', requestPlan: {}, reasoning: {} } as never,
       credentialHandle: 'lease',
-      agreement: 'agreement',
-      materials: '{}',
-      refs: new Set([`session://investigation/archive/original.json#${HASH}`]),
+      agreement: JSON.stringify({ plan: { markdown: appendix } }),
+      materials: JSON.stringify({
+        evidenceRefs: [{ uri: 'session://investigation/archive/original.json', hash: HASH }],
+      }),
       signal: new AbortController().signal,
     };
-    verdictRequest.requestStrictVerdict.mockResolvedValueOnce(reject('session://investigation/archive/original.json'));
-    await expect(requestClosingReview(input)).resolves.toMatchObject({ verdict: 'reject' });
-    verdictRequest.requestStrictVerdict.mockResolvedValueOnce(reject('session://investigation/invented.json'));
-    await expect(requestClosingReview(input)).rejects.toMatchObject({ code: 'CLOSING_REVIEW_INVALID' });
+    const sent = [
+      { uri: 'session://artifacts/tool-outputs/ps.txt', hash: 'c'.repeat(64) },
+      { uri: 'session://investigation/archive/original.json', hash: HASH },
+    ];
+    const unsent = [
+      { uri: 'session://investigation/invented.json', hash: HASH },
+      { uri: 'session://artifacts/tool-outputs/ps.txt', hash: '' },
+      { uri: 'session://artifacts/tool-outputs/ps.txt', hash: 'd'.repeat(64) },
+    ];
+    const verdict = reject('session://a');
+    const reply = ClosingReviewVerdictSchema.parse({
+      ...verdict,
+      action: { ...verdict.action, refs: [...sent, ...unsent] },
+    });
+    verdictRequest.requestStrictVerdict.mockResolvedValueOnce(reply);
+    await expect(requestClosingReview(input)).resolves.toEqual({
+      ...verdict,
+      action: { ...verdict.action, refs: sent },
+    });
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ summary: expect.stringContaining('3 reference(s)') }));
   });
 });
 
@@ -105,12 +125,17 @@ describe('closing review cycle', () => {
     expect(pauses).toEqual([1000, 2000]);
   });
 
-  it('returns the first verdict a retry produces', async () => {
-    let calls = 0;
+  it('returns the first verdict a retry produces, telling each retry why the last reply was refused', async () => {
+    const told: Array<string | undefined> = [];
+    const failures = [
+      new AppError('CLOSING_REVIEW_INVALID', 'not json'),
+      new AppError('CLOSING_REVIEW_TIMEOUT', 'slow'),
+    ];
     const verdict = await runClosingReviewCycle({
-      attempt: async () => {
-        calls += 1;
-        if (calls < 3) throw new AppError('CLOSING_REVIEW_INVALID', 'not json');
+      attempt: async (correction) => {
+        told.push(correction);
+        const failure = failures.shift();
+        if (failure) throw failure;
         return 'verdict';
       },
       signal: signal(),
@@ -118,7 +143,7 @@ describe('closing review cycle', () => {
       sleep: async () => undefined,
     });
     expect(verdict).toBe('verdict');
-    expect(calls).toBe(3);
+    expect(told).toEqual([undefined, 'not json', undefined]);
   });
 
   it('stops at once on a failure a retry cannot change, and when the wall clock cannot afford the pause', async () => {

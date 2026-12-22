@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 const work = vi.hoisted(() => ({ key: 'state-1', progress: undefined as string | undefined }));
 vi.mock('./ClosingReviewMaterials', () => ({
   closingReviewSources: {},
-  readClosingAgreement: () => ({ content: 'agreement', planMarkdown: '', refs: new Set<string>() }),
+  readClosingAgreement: () => ({ content: 'agreement' }),
   readClosingWorkIndex: async () => ({ userMessages: [] }),
   closingWorkKey: (_index: unknown, target: string | { disposition: string }) =>
     `${typeof target === 'string' ? target : target.disposition}:${work.key}`,
   closingProgressKey: () => work.progress ?? work.key,
-  buildClosingReviewMaterials: () => ({ content: '{}', refs: new Set<string>() }),
+  buildClosingReviewMaterials: () => ({ content: '{}' }),
 }));
 
 import { AppError } from '@shared/errors/appError';
@@ -242,6 +242,15 @@ describe('closing review gate', () => {
     expect(failing).toHaveBeenCalledTimes(2);
     expect(decision.text).toContain('The turn stops now');
     expect(gate.terminalFailure).toMatchObject({ toolCallId: 'call-2', error: { code: 'CLOSING_REVIEW_TIMEOUT' } });
+  });
+
+  it('tells the second cycle why the first one was refused, and the turn why the review could not finish', async () => {
+    work.key = 'refused';
+    const refused = new ClosingReviewCycleError(new AppError('CLOSING_REVIEW_INVALID', 'basis is too long'), true, 3);
+    const runner = vi.fn<ClosingReviewRunner>().mockRejectedValue(refused);
+    const decision = await gateWith(runner).decide(partial, 'call', signal());
+    expect(runner.mock.calls.map(([input]) => input.correction)).toEqual([undefined, 'basis is too long']);
+    expect(decision.text).toContain('CLOSING_REVIEW_INVALID: basis is too long');
   });
 
   it('ends the turn at once on a failure a retry cannot change', async () => {

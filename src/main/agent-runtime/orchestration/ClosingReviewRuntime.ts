@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { CLOSING_REVIEW_ACTION_KINDS } from '@shared/types/closingReview';
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
+import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import { classifyRecoveryCategory, MAX_RETRY_AFTER_MS, readRetryAfterMs } from '../agent/ErrorRecovery';
 import { requestStrictVerdict, type VerdictFailureKind } from '../prompt/VerdictRequest';
 import type { ErrorCode } from '@shared/errors/errorCodes';
@@ -42,11 +43,11 @@ export const ClosingReviewVerdictSchema = z
         refs: z
           .array(
             z.strictObject({
-              uri: z.string().trim().min(1).max(512),
+              uri: z.string().trim().max(512),
               hash: z
                 .string()
                 .trim()
-                .regex(/^(?:sha256:)?[a-f0-9]{64}$/i)
+                .max(128)
                 .transform((hash) => bareInvestigationHash(hash)),
             }),
           )
@@ -61,6 +62,7 @@ export const ClosingReviewVerdictSchema = z
     message: 'accept carries no action; reject carries exactly one.',
   });
 export type ClosingReviewVerdict = z.infer<typeof ClosingReviewVerdictSchema>;
+type ClosingReviewReference = NonNullable<ClosingReviewVerdict['action']>['refs'][number];
 
 const FAILURE_CODES: Record<VerdictFailureKind, ErrorCode> = {
   invalid: 'CLOSING_REVIEW_INVALID',
@@ -75,14 +77,25 @@ export const CLOSING_REVIEW_MAX_TOKENS = 16_384;
 export const CLOSING_REVIEW_INPUT_CAP_TOKENS = 64_000;
 const ATTEMPT_TIMEOUT_MS = 90_000;
 
-/** One closing-review request. A reply whose references were not sent in the materials is invalid, never a verdict. */
+const FULL_HASH = /^[a-f0-9]{64}$/;
+
+/** The references the review copied from what it was sent, the plan's own text included; any other is left out. */
+function sentReferences(refs: ClosingReviewReference[], sent: string): ClosingReviewReference[] {
+  const hashes = sent.toLowerCase();
+  return refs.filter(
+    (ref) => ref.uri && FULL_HASH.test(ref.hash) && sent.includes(ref.uri) && hashes.includes(ref.hash),
+  );
+}
+
+/** One closing-review request. References point the investigator at records; the verdict stands without them. */
 export async function requestClosingReview(input: {
   sessionId: string;
   route: ReadyReviewRoute;
   credentialHandle: string;
   agreement: string;
   materials: string;
-  refs: ReadonlySet<string>;
+  /** Why the previous attempt's reply was refused. */
+  correction?: string;
   signal: AbortSignal;
 }): Promise<ClosingReviewVerdict> {
   const verdict = await requestStrictVerdict({
@@ -100,6 +113,7 @@ export async function requestClosingReview(input: {
       },
     ],
     userContent: input.materials,
+    ...(input.correction ? { correction: input.correction } : {}),
     schema: ClosingReviewVerdictSchema,
     maxTokens: CLOSING_REVIEW_MAX_TOKENS,
     timeoutMs: ATTEMPT_TIMEOUT_MS,
@@ -107,11 +121,19 @@ export async function requestClosingReview(input: {
     fail: reviewFailure,
     signal: input.signal,
   });
-  const unknown = (verdict.action?.refs ?? []).filter(
-    (ref) => !input.refs.has(`${ref.uri}#${bareInvestigationHash(ref.hash)}`),
-  );
-  if (unknown.length) throw reviewFailure('invalid', 'the action names references that were not in the materials.');
-  return verdict;
+  if (!verdict.action) return verdict;
+  const refs = sentReferences(verdict.action.refs, `${input.agreement}\n${input.materials}`);
+  const dropped = verdict.action.refs.length - refs.length;
+  if (dropped)
+    runtimeLogService.log({
+      scope: 'session',
+      namespace: 'agent',
+      severity: 'warning',
+      title: 'Closing review references left out',
+      summary: `${dropped} reference(s) in the closing review's action were not in what it was sent.`,
+      sessionId: input.sessionId,
+    });
+  return { ...verdict, action: { ...verdict.action, refs } };
 }
 
 /** A turn that ended because its closing review could not finish, at preparation or at a declaration. */
@@ -151,6 +173,10 @@ export function classifyClosingReviewFailure(
   };
 }
 
+/** What the next attempt is told: why the last reply was refused; other failures have nothing to correct. */
+export const closingReviewCorrection = (failure: AppError): string | undefined =>
+  failure.code === 'CLOSING_REVIEW_INVALID' ? failure.detail : undefined;
+
 /** Retries are spent: a review cycle ended without a verdict. `exhausted` tells a spent cycle from a final failure. */
 export class ClosingReviewCycleError extends Error {
   constructor(
@@ -180,20 +206,23 @@ const abortableSleep = (ms: number, signal: AbortSignal) =>
   });
 
 /**
- * One review cycle: up to six attempts, retrying timeouts, malformed verdicts and transient provider failures after a
- * growing pause (or the provider's own requested delay, capped). It stops early when the turn's wall clock cannot
+ * One review cycle: up to `CLOSING_REVIEW_ATTEMPTS` attempts, retrying timeouts, malformed verdicts (told why the last
+ * reply was refused) and transient provider failures after a growing pause (or the provider's own requested delay, capped). It stops early when the turn's wall clock cannot
  * afford the next pause, stops at once on a failure that a retry cannot change, and lets cancellation through.
  */
 export async function runClosingReviewCycle<T>(input: {
-  attempt: (attempt: number) => Promise<T>;
+  attempt: (correction: string | undefined) => Promise<T>;
+  /** Carried over from an earlier cycle for the same declaration. */
+  correction?: string;
   signal: AbortSignal;
   wallMsLeft: () => number | null;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }): Promise<T> {
   const sleep = input.sleep ?? abortableSleep;
+  let { correction } = input;
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await input.attempt(attempt);
+      return await input.attempt(correction);
     } catch (error) {
       const classified = classifyClosingReviewFailure(error, input.signal);
       if (classified === 'cancelled')
@@ -203,6 +232,7 @@ export async function runClosingReviewCycle<T>(input: {
       const wallMsLeft = input.wallMsLeft();
       if (attempt >= CLOSING_REVIEW_ATTEMPTS || (wallMsLeft !== null && wallMsLeft <= pause))
         throw new ClosingReviewCycleError(classified.error, true, attempt);
+      correction = closingReviewCorrection(classified.error);
       await sleep(pause, input.signal);
     }
   }
