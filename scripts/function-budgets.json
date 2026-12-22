@@ -25,7 +25,7 @@
       "complexity": 92
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 235,
+      "lines": 226,
       "complexity": 57
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
@@ -103,13 +103,10 @@
       "params": 7
     },
     "src/main/rdc/RecordedRdcRequest.ts": {
-      "complexity": 48
+      "complexity": 42
     },
     "src/main/runtime/ProcessSupervisor.ts": {
       "lines": 198
-    },
-    "src/main/sessions/artifacts/SessionArtifactResolver.ts": {
-      "complexity": 44
     },
     "src/main/sessions/store/ConversationTerminalAppend.ts": {
       "params": 7

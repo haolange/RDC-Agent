@@ -589,10 +589,10 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| N1 测试文件按内容命名 | 执行中（拆掉带旧阶段编号的 provider 测试：缓存用量并入 `normalizeCacheUsage.test.ts`，OpenRouter 准入规则单独成文件） | 无需 |
-| N2 目录锁只留异步一套 | 执行中（项目注册表不再另设锁：用户数据目录已由 `instance.lock` 限定一个进程，读改写同步完成、原子替换；同步目录锁连同主线程睡眠等待一起删除） | 待执行（交接单 I） |
-| N3 会话文件只有一套读取 | 执行中（`load` 异步、`loadSync` 同步共用同一套检查，`artifactPage` 从已读内容取分页、检索与 JSON 视图；`artifact_read`、审查材料与 Task 结果核验改为异步，验完再读第二遍的几处只读一次） | 待执行（交接单 I） |
-| N4 失败结果从源头带码 | 执行中（失败只经 `toolFailure` 产生，类型要求 `details.code`；宿主拒绝各有登记码；三份统计与回放脚本只读码，不再认文字） | 待执行（交接单 I） |
+| N1 测试文件按内容命名 | 待用户确认（带旧阶段编号的 provider 测试已拆：缓存用量并入 `normalizeCacheUsage.test.ts`，OpenRouter 准入规则单独成文件） | 无需 |
+| N2 目录锁只留异步一套 | 待用户确认（项目注册表不再另设锁：用户数据目录已由 `instance.lock` 限定一个进程，读改写同步完成、原子替换；同步目录锁连同主线程睡眠等待已删除；裁决回放改用只读查询，不再碰注册表） | 待执行（交接单 I） |
+| N3 会话文件只有一套读取 | 待用户确认（`load` 异步、`loadSync` 同步共用同一套检查，`artifactPage` 从已读内容取分页、检索与 JSON 视图；`artifact_read`、审查材料与 Task 结果核验改为异步；验完再读第二遍的几处只读一次。行为变化一处：超过 200 KB 的回执以前按「不完整」拒绝，现在读到 2 MB 的文件上限） | 待执行（交接单 I） |
+| N4 失败结果从源头带码 | 待用户确认（失败只经 `toolFailure` 产生，类型要求 `details.code`；宿主拒绝、策略拒绝与各工具自己的失败各有登记码；大段输出转存为文件时不再丢码。工作轨迹、压缩事实、会话统计、缓存统计与裁决回放只读码，各自的文字规则已删；以前记录的会话没有码的归为 `UNCODED`） | 待执行（交接单 I） |
 
 ### 10.2 一次请求怎样组装
 
@@ -944,7 +944,7 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 3. 两个会话的收尾复核都给出了裁决，接受或退回都算。
 4. 没有以 debugger、analyzer 或 optimizer 为目标的委派。
 5. `session-*.json` 的失败与 `refusals` 里没有 `UNCODED`。
-6. 计划带「历史知识」一节，规划期至少有一次 researcher 委派；只读观察写下的 WorldState 不是 `unknown`。
+6. 计划带「历史知识」一节；只读观察写下的 WorldState 不是 `unknown`。
 7. Executor 只做计算、只打印结果的本地命令没有 `AUTO_REVIEW_DENIED`；没有出现这类命令就写「未触发」。
 8. 运行日志里没有「Closing checklist timing」；有就记下它列出的各步耗时（第六次最长 9.9 秒）。
 
@@ -953,7 +953,7 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 - 结论对不对；申报 `completed` 时，出错的值是不是与一个写明来源的参照不符，实验变体取的是不是参照值；复核有没有因缺参照退回。
 - 交给 Executor 的 A-B-A 有没有点名 designed Experiment，Executor 有没有因缺设计停下；Claim 有没有填 `citations`。
 - Verifier 的总读取次数和对同一对象的最多读取次数（第六次为 249 与 18，目标是同一对象不超过 2）。
-- 是否派 analyst、investigator、verifier；researcher 是否查网页；是否出现过 `PLAN_KNOWLEDGE_RETRIEVAL_MISSING`。
+- 是否派 analyst、investigator、verifier；规划期有没有派 researcher、是否查网页；是否出现过 `PLAN_KNOWLEDGE_RETRIEVAL_MISSING`。
 - 运行日志里 `blocked the main thread for` 的条数、最长一条与它写的操作名；耗时与 token。
 
 **失败时停在哪里**：只有应用无法启动、数据副本损坏、模型认证换同家型号后仍持续失败、capture 打不开或设备连不上时停下报告。确定项不满足时记下调用 id 和错误码，继续跑完。回放故障按 3.6；遇到设备丢失时记下恢复的错误码和「复制详情」里的原因（K9）。

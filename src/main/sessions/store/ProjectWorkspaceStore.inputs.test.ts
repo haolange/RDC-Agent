@@ -196,6 +196,7 @@ describe('Project input complete scans', () => {
     const registryPath = path.join(dir, 'registry.json');
     const store = new ProjectWorkspaceStore(new StorageIo());
     Reflect.set(store, 'registryPath', registryPath);
+    Reflect.set(store, 'projectsRootPath', path.join(dir, 'projects'));
     Reflect.set(store, 'links', { sessions: { forgetSessionLocations: () => undefined } });
     const second = { ...project, projectId: 'second' };
     store.writeRegistry({ projects: [project, second] });
@@ -210,5 +211,6 @@ describe('Project input complete scans', () => {
     await fs.writeFile(registryPath, '{"projects": "lost"}');
     expect(() => store.touchProject('project', 'session-c', 30)).toThrow('STORAGE_CORRUPT');
     expect(await fs.readFile(registryPath, 'utf8')).toBe('{"projects": "lost"}');
+    await flushLatestWrites();
   });
 });
