@@ -240,9 +240,10 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 存储路径独立去重；消息与编辑重发保留原附件名；既有会话按持久化记录读取。
   - 系统应用打开的是已核验文档的一份独立副本：用户在外部保存时，冻结的历史路径和哈希仍指向原件。原件读取与模型 inline 预算各有独立边界；历史用户标注沿用已持久化的语义。
 - **session:// Artifact**：URI `session://<plans|investigation|tool-outputs|surfaces>/<relative-path>` 只解析到 owning session 的 `<sessionPath>/session-artifacts/<category>/`。
-  - 配额：文本单文件 2 MiB、原始图片 32 MiB；resolver 返回窗 200 KiB / 2000 行；模型侧 `artifact_read` 每页至多 16 KiB；自动卸货阈值 32 KiB（序列化后）；session 合计 512 MiB；tool-outputs 最多 2048 个文件。
+  - 配额：文本单文件 2 MiB、原始图片 32 MiB；`artifactPage` 返回窗 200 KiB / 2000 行；模型侧 `artifact_read` 每页至多 16 KiB；自动卸货阈值 32 KiB（序列化后）；session 合计 512 MiB；tool-outputs 最多 2048 个文件。
   - 写入：先对 incomingBytes（覆盖只计 delta）做 session 级 reservation，再 temp write / hash / atomic commit；失败时回滚 reservation 并删除 temp。
-  - 按磁盘 reconcile（丢弃未提交 reservation、清掉 `.tmp`）幂等执行于：启动 `initializeWorkspace`、session 打开/加载（`readSession` / `setCurrentSessionId`），以及 resolver 首次 read/write/list。
+  - 按磁盘 reconcile（丢弃未提交 reservation、清掉 `.tmp`）幂等执行于：启动 `initializeWorkspace`、session 打开/加载（`readSession` / `setCurrentSessionId`），以及 resolver 首次 load/write/list。
+  - 读取只有一套检查（归属、路径、链接、大小、MIME、hash），两个入口只差取字节的方式：`load` 异步，能等待的调用方都用它；`loadSync` 同步，只留给必须在一步内完成的调用方（签名回执、权限准入、提交前校验）。分页、检索与 JSON 视图由纯函数 `artifactPage` 从已读内容里取，不再读文件。
   - `artifact_read` 遇到卸货 envelope 时返回 payload 的 hash/size/mime 与 owner/source，不以 envelope 文件自身的 hash 作为工具结果。
   - MIME 白名单：text/plain、text/markdown、application/json、text/csv、text/yaml、image/png|jpeg|gif|webp；硬拒 SVG / 可执行文件 / `.rdc`。
   - 成功的 `rdc_probe` 只读查询即使低于卸货阈值，也保留实际返回内容及截断状态的证据引用；委派仍需逐项授权。
@@ -269,7 +270,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 读取区分不存在与损坏：损坏每次读都报 `STORAGE_CORRUPT` 且不读成空。持久化格式不带版本号，其他格式写下的文件同样按严格 schema 失败、点名文件并保留原件，不迁移、不转换。
   - Run 只读 run.json，run.yaml 是写入投影；attachments.json 是不带格式版本的严格对象，用量账本 usage-ledger.jsonl 只追加，每行一次 provider 调用的严格记录（按上下文分类计量，并以 `request` 指向那次调用的请求快照），坏行让整本读取点名该文件失败。仅有 YAML 的 Run 报 `STORAGE_SCHEMA`，不自动迁移、改写或隔离原件。
   - Settings 只接受当前格式的严格文档（见「Settings 持久化」）：不符合的文件（包括其他格式写下的）报 `STORAGE_CORRUPT` 并保留原文件，启动时提示删除整个数据目录与设置文件后重启。
-  - 目录锁对活 pid 永不回收。owner 无法读取时可能仍在初始化，等待并在超时后报错；只自动回收可识别的死 pid 锁。跨进程回收以独占标记串行化，取得标记后重新读取 owner；标记本身不能安全确认失主时等待并超时，不抢占。
+  - 目录锁只有异步一套，给会被多个进程同时打开的目录用（Memory、知识库、调查事务）；用户数据目录本身由 `instance.lock` 限定为一个进程，项目注册表不另设锁。目录锁对活 pid 永不回收。owner 无法读取时可能仍在初始化，等待并在超时后报错；只自动回收可识别的死 pid 锁。跨进程回收以独占标记串行化，取得标记后重新读取 owner；标记本身不能安全确认失主时等待并超时，不抢占。
 - **结构化压缩**：仅自动压缩；产品不提供按钮、菜单、`/compact` 或 `/summary`。
   - 会话准备和执行途中复用 `PromptPlan → RequestEnvelope → adapter` 的单轮、无工具 model-generated `StructuredHandoff`（`derivation: 'model-generated'`）。
   - LLM 失败显式报错（Availability recoverable），不静默回退到确定性抽取。低于压缩线时原样继续，不生成压缩工作块。
