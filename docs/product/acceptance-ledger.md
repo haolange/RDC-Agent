@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-23：WhiteHair 压缩预估补验（G）
+
+- 提交：`1ea591cef`（RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`，Android darwin、Auto-review、OpenAI API Luna medium、Max 关。
+- 证据：`.local/I1222/G/WhiteHair-G.zip`、`.local/I1222/G/result.json`、`.local/I1222/G/resource-diff.json`（本机）。
+- 启动前离线统计 F，800 次请求、12 行压缩对照。G 共 801 次请求，12 行与 F 一致。新增压缩 0 次，偏差判定未触发，H11、H12 保持阻塞。
+- 将阈值从 80% 调到 50%，仅发一次「继续」。Luna 返回 `credit_balance_exhausted`（You have no credits remaining.），按约定停下，未换模型或重试。阈值恢复 80%，配置文件与备份一致。
+- 新增 1 回合耗时 4.423 秒，1 次请求无 token 实报，预算拒绝 0 次，正式复核 0 次，无新增结论、依据、独立参照或可逆实验。会话与备份保留。
+
 ## 2026-12-22：交接单 F，WhiteHair 原会话真实规模压缩
 
 - 提交：`21232f404`（RDC-Tool `8fe58f7`）。Android、Auto-review、OpenAI API Luna medium、Max 关，续测 `sess_214766bedcac`。
