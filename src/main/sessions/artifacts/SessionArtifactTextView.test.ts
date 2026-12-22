@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { StorageIo } from '../../runtime/StorageIo';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { SessionArtifactResolver } from './SessionArtifactResolver';
 import { resetSessionArtifactQuotaLedger } from './SessionArtifactQuota';
 
@@ -51,7 +52,7 @@ describe('hash-bound artifact text views and searches', () => {
     const content = JSON.stringify(toolResult([{ type: 'text', text: source }], true));
     const file = JSON.stringify({ encoding: 'json-chunks', chunks: [content.slice(0, 23), content.slice(23)] });
     const saved = resolver.write('owner', 'session://tool-outputs/result.json', file);
-    const first = resolver.read('owner', saved.uri, {
+    const first = readArtifactPage(resolver, 'owner', saved.uri, {
       expectedHash: saved.hash,
       search: 'needle',
       limit: 1,
@@ -68,7 +69,7 @@ describe('hash-bound artifact text views and searches', () => {
     expect(first.textView?.layers[0].sha256).toBe(sha(file));
     expect(first.search).toMatchObject({ totalMatches: 2, returnedMatches: 1 });
     expect(first.next).toBeDefined();
-    const next = resolver.read('owner', saved.uri, {
+    const next = readArtifactPage(resolver, 'owner', saved.uri, {
       expectedHash: saved.hash,
       search: 'needle',
       limit: 1,
@@ -77,20 +78,20 @@ describe('hash-bound artifact text views and searches', () => {
     });
     expect(next.search).toMatchObject({ totalMatches: 2, returnedMatches: 1 });
     expect(next.next).toBeUndefined();
-    const quoted = resolver.read('owner', saved.uri, {
+    const quoted = readArtifactPage(resolver, 'owner', saved.uri, {
       expectedHash: saved.hash,
       search: '"truncated":false',
       decodeJson: true,
     });
     expect(quoted.search?.totalMatches).toBe(1);
     expect(quoted.textView?.sourceResultTruncated).toBe(true);
-    expect(() => resolver.read('other', saved.uri, { expectedHash: saved.hash, search: 'needle' })).toThrow(
-      'ARTIFACT_SESSION_DENIED',
-    );
-    expect(() => resolver.read('owner', saved.uri, { expectedHash: '0'.repeat(64), search: 'needle' })).toThrow(
-      'ARTIFACT_HASH_MISMATCH',
-    );
-    const unpinned = resolver.read('owner', saved.uri, { search: 'needle', decodeJson: true });
+    expect(() =>
+      readArtifactPage(resolver, 'other', saved.uri, { expectedHash: saved.hash, search: 'needle' }),
+    ).toThrow('ARTIFACT_SESSION_DENIED');
+    expect(() =>
+      readArtifactPage(resolver, 'owner', saved.uri, { expectedHash: '0'.repeat(64), search: 'needle' }),
+    ).toThrow('ARTIFACT_HASH_MISMATCH');
+    const unpinned = readArtifactPage(resolver, 'owner', saved.uri, { search: 'needle', decodeJson: true });
     expect(unpinned.search?.totalMatches).toBe(2);
     expect(unpinned.textView?.sha256).toBe(sha(source));
   });
@@ -110,10 +111,14 @@ describe('hash-bound artifact text views and searches', () => {
         ),
       ),
     );
-    const whole = resolver.read('owner', multi.uri, { expectedHash: multi.hash, search: 'needle', decodeJson: true });
+    const whole = readArtifactPage(resolver, 'owner', multi.uri, {
+      expectedHash: multi.hash,
+      search: 'needle',
+      decodeJson: true,
+    });
     expect(whole.textView?.pointer).toBe('');
     expect(whole.search?.totalMatches).toBe(2);
-    const selected = resolver.read('owner', multi.uri, {
+    const selected = readArtifactPage(resolver, 'owner', multi.uri, {
       expectedHash: multi.hash,
       textPointer: '/content/1/text',
       search: 'needle',
@@ -125,7 +130,7 @@ describe('hash-bound artifact text views and searches', () => {
     });
     expect(selected.search?.totalMatches).toBe(1);
     const plain = resolver.write('owner', 'session://tool-outputs/plain.json', '{"value":"needle"}');
-    const result = resolver.read('owner', plain.uri, { expectedHash: plain.hash, search: 'needle' });
+    const result = readArtifactPage(resolver, 'owner', plain.uri, { expectedHash: plain.hash, search: 'needle' });
     expect(result.search?.totalMatches).toBe(1);
     expect(result.textView).toBeUndefined();
   });
@@ -134,7 +139,7 @@ describe('hash-bound artifact text views and searches', () => {
     const { resolver, uri, write } = fixture();
     const source = 'prefix a.*b\n' + 'unrelated text\n'.repeat(4000) + 'suffix a.*b\n';
     const saved = write(source);
-    const result = resolver.read('owner', uri, {
+    const result = readArtifactPage(resolver, 'owner', uri, {
       expectedHash: saved.hash,
       textPointer: '/payload',
       search: 'a.*b',
@@ -156,7 +161,7 @@ describe('hash-bound artifact text views and searches', () => {
     expect(body.matches.map((match: { line: number }) => match.line)).toEqual([1, 4002]);
     expect(result.truncated).toBe(false);
     expect(result.next).toBeUndefined();
-    expect(resolver.read('owner', uri, { expectedHash: saved.hash }).text).not.toBe(source);
+    expect(readArtifactPage(resolver, 'owner', uri, { expectedHash: saved.hash }).text).not.toBe(source);
     expect(result.textView?.pointer).toBe('/content/0/text/payload');
   });
 
@@ -167,7 +172,7 @@ describe('hash-bound artifact text views and searches', () => {
     let cursor = { offset: 1, column: 0 };
     let reconstructed = '';
     for (let count = 0; count < 100; count++) {
-      const result = resolver.read('owner', uri, {
+      const result = readArtifactPage(resolver, 'owner', uri, {
         expectedHash: saved.hash,
         textPointer: '/payload',
         maxBytes: 11,
@@ -190,7 +195,7 @@ describe('hash-bound artifact text views and searches', () => {
     let cursor = { offset: 1, column: 0 };
     const positions: number[] = [];
     for (let count = 0; count < 1000; count++) {
-      const result = resolver.read('owner', uri, {
+      const result = readArtifactPage(resolver, 'owner', uri, {
         expectedHash: saved.hash,
         textPointer: '/payload',
         search: 'needle',
@@ -220,7 +225,7 @@ describe('hash-bound artifact text views and searches', () => {
       'session://tool-outputs/history.json',
       JSON.stringify(toolResult([{ type: 'text', text: source }], false)),
     );
-    const result = resolver.read('owner', saved.uri, {
+    const result = readArtifactPage(resolver, 'owner', saved.uri, {
       expectedHash: saved.hash,
       search: '"event_id": 17',
       decodeJson: true,
@@ -237,21 +242,23 @@ describe('hash-bound artifact text views and searches', () => {
   it('keeps owner/hash/MIME/pointer validation ahead of derived access without requiring a hash', () => {
     const { resolver, uri, write } = fixture();
     const saved = write('text');
-    expect(() => resolver.read('other', uri, { expectedHash: saved.hash, search: 'text' })).toThrow(
+    expect(() => readArtifactPage(resolver, 'other', uri, { expectedHash: saved.hash, search: 'text' })).toThrow(
       'ARTIFACT_SESSION_DENIED',
     );
-    expect(resolver.read('owner', uri, { search: 'text' }).search?.totalMatches).toBeGreaterThan(0);
-    expect(resolver.read('owner', uri, { textPointer: '/payload' }).textView?.pointer).toBe('/content/0/text/payload');
-    expect(() => resolver.read('owner', uri, { expectedHash: '0'.repeat(64), search: 'text' })).toThrow(
+    expect(readArtifactPage(resolver, 'owner', uri, { search: 'text' }).search?.totalMatches).toBeGreaterThan(0);
+    expect(readArtifactPage(resolver, 'owner', uri, { textPointer: '/payload' }).textView?.pointer).toBe(
+      '/content/0/text/payload',
+    );
+    expect(() => readArtifactPage(resolver, 'owner', uri, { expectedHash: '0'.repeat(64), search: 'text' })).toThrow(
       'ARTIFACT_HASH_MISMATCH',
     );
     for (const pointer of ['/constructor', '/missing']) {
-      expect(() => resolver.read('owner', uri, { expectedHash: saved.hash, textPointer: pointer })).toThrow(
-        'ARTIFACT_JSON_POINTER_INVALID',
-      );
+      expect(() =>
+        readArtifactPage(resolver, 'owner', uri, { expectedHash: saved.hash, textPointer: pointer }),
+      ).toThrow('ARTIFACT_JSON_POINTER_INVALID');
     }
     const plain = resolver.write('owner', 'session://tool-outputs/plain.txt', 'safe');
-    expect(() => resolver.read('owner', plain.uri, { expectedHash: plain.hash, textPointer: '' })).toThrow(
+    expect(() => readArtifactPage(resolver, 'owner', plain.uri, { expectedHash: plain.hash, textPointer: '' })).toThrow(
       'ARTIFACT_MIME_DENIED',
     );
   });
@@ -260,7 +267,7 @@ describe('hash-bound artifact text views and searches', () => {
     const { resolver, uri, write } = fixture();
     const source = 'throw new Error("data only");\n';
     const saved = write(source);
-    const result = resolver.read('owner', uri, {
+    const result = readArtifactPage(resolver, 'owner', uri, {
       expectedHash: saved.hash,
       textPointer: '/payload',
       search: 'absent',
@@ -269,19 +276,27 @@ describe('hash-bound artifact text views and searches', () => {
     expect(result.truncated).toBe(false);
     expect(result.next).toBeUndefined();
     for (const search of ['', '\n', 'x'.repeat(257)]) {
-      expect(() => resolver.read('owner', uri, { expectedHash: saved.hash, search })).toThrow('ARTIFACT_URI_INVALID');
+      expect(() => readArtifactPage(resolver, 'owner', uri, { expectedHash: saved.hash, search })).toThrow(
+        'ARTIFACT_URI_INVALID',
+      );
     }
-    expect(resolver.read('owner', uri, { expectedHash: saved.hash, textPointer: '/payload' }).text).toBe(source);
+    expect(readArtifactPage(resolver, 'owner', uri, { expectedHash: saved.hash, textPointer: '/payload' }).text).toBe(
+      source,
+    );
   });
 
   it('searches ordinary text and preserves explicit producer truncation for decoded data', () => {
     const { resolver } = fixture();
     const plain = resolver.write('owner', 'session://tool-outputs/log.txt', 'needle\r\nNEEDLE\r\nneedle');
-    const found = resolver.read('owner', plain.uri, { expectedHash: plain.hash, search: 'needle' });
+    const found = readArtifactPage(resolver, 'owner', plain.uri, { expectedHash: plain.hash, search: 'needle' });
     expect(found.search?.totalMatches).toBe(2);
     expect(found.textView).toBeUndefined();
     // A page too small for a match still returns that match, with its context shortened.
-    const tight = resolver.read('owner', plain.uri, { expectedHash: plain.hash, search: 'needle', maxBytes: 4 });
+    const tight = readArtifactPage(resolver, 'owner', plain.uri, {
+      expectedHash: plain.hash,
+      search: 'needle',
+      maxBytes: 4,
+    });
     expect(tight.search).toMatchObject({ totalMatches: 2, returnedMatches: 1 });
     expect(tight.text).toContain('needle');
     const truncated = resolver.write(
@@ -298,7 +313,10 @@ describe('hash-bound artifact text views and searches', () => {
         payloadText: 'recorded excerpt',
       }),
     );
-    const view = resolver.read('owner', truncated.uri, { expectedHash: truncated.hash, textPointer: '/payloadText' });
+    const view = readArtifactPage(resolver, 'owner', truncated.uri, {
+      expectedHash: truncated.hash,
+      textPointer: '/payloadText',
+    });
     expect(view.textView?.sourceResultTruncated).toBe(true);
     const imageEnvelope = resolver.write(
       'owner',
@@ -315,18 +333,21 @@ describe('hash-bound artifact text views and searches', () => {
       }),
     );
     expect(() =>
-      resolver.read('owner', imageEnvelope.uri, { expectedHash: imageEnvelope.hash, textPointer: '/caption' }),
+      readArtifactPage(resolver, 'owner', imageEnvelope.uri, {
+        expectedHash: imageEnvelope.hash,
+        textPointer: '/caption',
+      }),
     ).toThrow('ARTIFACT_MIME_DENIED');
     expect(() =>
-      resolver.read('owner', imageEnvelope.uri, { expectedHash: imageEnvelope.hash, search: 'data' }),
+      readArtifactPage(resolver, 'owner', imageEnvelope.uri, { expectedHash: imageEnvelope.hash, search: 'data' }),
     ).toThrow('ARTIFACT_MIME_DENIED');
     const malformed = resolver.write(
       'owner',
       'session://tool-outputs/unicode.json',
       JSON.stringify({ text: '\ud800' }),
     );
-    expect(() => resolver.read('owner', malformed.uri, { expectedHash: malformed.hash, textPointer: '/text' })).toThrow(
-      'ARTIFACT_JSON_INVALID',
-    );
+    expect(() =>
+      readArtifactPage(resolver, 'owner', malformed.uri, { expectedHash: malformed.hash, textPointer: '/text' }),
+    ).toThrow('ARTIFACT_JSON_INVALID');
   });
 });

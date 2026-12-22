@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { rmSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createInvestigationHarness, SESSION_ID } from '../testing/investigationTestFixtures';
 import { RdcLifecycleReceipts, type RdcLifecycleReceipt } from './RdcLifecycleReceipts';
 
@@ -166,7 +166,11 @@ it('counts signed recovery attempts per turn, input, content and device across s
     const { recovery: _recovery, ...plain } = intent('op-4') as Extract<RdcLifecycleReceipt, { event: 'intent' }>;
     receipts.write(plain);
     const reread = new RdcLifecycleReceipts(resolver, () => 'test-key');
+    const read = vi.spyOn(resolver, 'loadSync');
     expect(reread.recoveryAttempts(SESSION_ID, 'p', destination, 't1')).toEqual({ attempts: 1, failed: 1 });
+    // Five receipts, each read once.
+    expect(new Set(read.mock.calls.map((call) => call[1])).size).toBe(5);
+    expect(read).toHaveBeenCalledTimes(5);
     // A new turn starts its own budget; another device and a plain intent are not recoveries of this destination.
     expect(reread.recoveryAttempts(SESSION_ID, 'p', destination, 't2')).toEqual({ attempts: 1, failed: 0 });
   } finally {

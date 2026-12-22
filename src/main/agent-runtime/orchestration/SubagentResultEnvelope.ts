@@ -43,7 +43,7 @@ export function persistSubagentResult(
   sessionId: string,
   executionId: string,
   value: unknown,
-  resolver: Pick<SessionArtifactResolver, 'write' | 'read'> = sessionArtifactResolver,
+  resolver: Pick<SessionArtifactResolver, 'write'> = sessionArtifactResolver,
 ): PersistedSubagentResult {
   const serialized = JSON.stringify(value);
   const chunks = Array.from({ length: Math.ceil(serialized.length / 4_000) }, (_, index) =>
@@ -59,9 +59,6 @@ export function persistSubagentResult(
     ),
     { mimeType: 'application/json' },
   );
-  const verified = resolver.read(sessionId, saved.uri, { expectedHash: saved.hash, limit: 1 });
-  if (verified.hash !== saved.hash)
-    throw new AppError('SUBAGENT_RESULT_VERIFY_FAILED', 'persisted result hash differs on readback.');
   return { uri: saved.uri, hash: saved.hash };
 }
 export function normalizeSubagentResult(

@@ -19,6 +19,13 @@ export async function readPathIdentity(filePath: string): Promise<string> {
   }
 }
 
+/** One checked file: what it was before it was read, and what the check found. */
+export interface CheckedFile<T> {
+  filePath: string;
+  identity: string;
+  value: T;
+}
+
 /** Beyond this many remembered files the memo starts over; a lookup that misses simply checks again. */
 const MAX_REMEMBERED_FILES = 4096;
 
@@ -27,21 +34,21 @@ const MAX_REMEMBERED_FILES = 4096;
  * checked again; a check that throws is not kept.
  */
 export class FileIdentityMemo<T> {
-  private readonly entries = new Map<string, { filePath: string; identity: string; value: T }>();
+  private readonly entries = new Map<string, CheckedFile<T>>();
 
-  get(key: string, check: () => { filePath: string; value: T }): T {
+  get(key: string, check: () => CheckedFile<T>): T {
     const known = this.entries.get(key);
     if (known && pathIdentity(known.filePath) === known.identity) return known.value;
-    const { filePath, value } = check();
-    this.remember(key, { filePath, identity: pathIdentity(filePath), value });
-    return value;
+    const checked = check();
+    this.remember(key, checked);
+    return checked.value;
   }
 
   /**
    * Checks the file off the event loop when nothing valid is remembered, so a later `get` answers from memory. True
    * when what is remembered changed; a check that fails is left for `get` to repeat and throw.
    */
-  async warm(key: string, check: () => Promise<{ filePath: string; identity: string; value: T }>): Promise<boolean> {
+  async warm(key: string, check: () => Promise<CheckedFile<T>>): Promise<boolean> {
     const known = this.entries.get(key);
     if (known && (await readPathIdentity(known.filePath)) === known.identity) return false;
     this.entries.delete(key);
@@ -53,7 +60,7 @@ export class FileIdentityMemo<T> {
     }
   }
 
-  private remember(key: string, entry: { filePath: string; identity: string; value: T }): void {
+  private remember(key: string, entry: CheckedFile<T>): void {
     if (this.entries.size >= MAX_REMEMBERED_FILES) this.entries.clear();
     this.entries.set(key, entry);
   }

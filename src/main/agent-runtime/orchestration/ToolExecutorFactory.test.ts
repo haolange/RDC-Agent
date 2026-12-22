@@ -33,6 +33,7 @@ import { directoryLinkType } from '../../platform/paths';
 import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
 import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
@@ -554,7 +555,7 @@ describe('ToolExecutorFactory', () => {
       const release = grantDelegatedArtifactAccess('audit-reviewer', 'audit-owner', [evidence!.ref], [], resolver);
       try {
         const grant = resolveDelegatedArtifactRead('audit-reviewer', evidence!.ref, evidence!.hash);
-        const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
+        const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
         const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
         expect(envelope.source).toEqual({ toolName: 'read_file', toolCallId: 'audit-small' });
         expect(envelope.details).toEqual(original.details);
@@ -565,7 +566,7 @@ describe('ToolExecutorFactory', () => {
       }
       const ungranted = resolveDelegatedArtifactRead('ungranted-reviewer', evidence!.ref, evidence!.hash);
       expect(() =>
-        resolver.read(ungranted.sessionId, evidence!.ref, { expectedHash: ungranted.expectedHash }),
+        readArtifactPage(resolver, ungranted.sessionId, evidence!.ref, { expectedHash: ungranted.expectedHash }),
       ).toThrow();
     } finally {
       pin.mockRestore();
@@ -636,7 +637,7 @@ describe('ToolExecutorFactory', () => {
         const release = grantDelegatedArtifactAccess('probe-reviewer', 'probe-owner', [evidence!.ref], [], resolver);
         try {
           const grant = resolveDelegatedArtifactRead('probe-reviewer', evidence!.ref, evidence!.hash);
-          const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
+          const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
           expect(envelope.source).toEqual({ toolName: 'rdc_probe', toolCallId: 'context-query' });
           expect(envelope.content).toEqual(original.content);
@@ -646,7 +647,9 @@ describe('ToolExecutorFactory', () => {
           release();
         }
         const foreign = resolveDelegatedArtifactRead('foreign-probe-reader', evidence!.ref, evidence!.hash);
-        expect(() => resolver.read(foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash })).toThrow();
+        expect(() =>
+          readArtifactPage(resolver, foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash }),
+        ).toThrow();
       } finally {
         pin.mockRestore();
         fs.rmSync(root, { recursive: true, force: true });
@@ -800,7 +803,7 @@ describe('ToolExecutorFactory', () => {
         );
         try {
           const grant = resolveDelegatedArtifactRead('catalog-reviewer', evidence!.ref, evidence!.hash);
-          const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
+          const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
           expect(envelope.source).toEqual({ toolName: 'shell', toolCallId: `catalog-${kind}` });
           expect(envelope.content).toEqual(original.content);
@@ -810,7 +813,9 @@ describe('ToolExecutorFactory', () => {
           release();
         }
         const foreign = resolveDelegatedArtifactRead('foreign-catalog-reader', evidence!.ref, evidence!.hash);
-        expect(() => resolver.read(foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash })).toThrow();
+        expect(() =>
+          readArtifactPage(resolver, foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash }),
+        ).toThrow();
       } finally {
         pin.mockRestore();
         fs.rmSync(root, { recursive: true, force: true });
@@ -880,7 +885,9 @@ describe('ToolExecutorFactory', () => {
         originalDetails: original.details,
       });
       expect(result.details).not.toHaveProperty('evidenceArtifact');
-      expect(resolver.read('catalog-full', history.uri, { expectedHash: history.hash }).hash).toBe(history.hash);
+      expect(readArtifactPage(resolver, 'catalog-full', history.uri, { expectedHash: history.hash }).hash).toBe(
+        history.hash,
+      );
       expect(fs.existsSync(path.join(root, 'session-artifacts', 'tool-outputs', 'catalog-overflow.json'))).toBe(false);
     } finally {
       pin.mockRestore();

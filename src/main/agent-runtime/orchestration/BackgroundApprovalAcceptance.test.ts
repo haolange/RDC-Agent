@@ -32,7 +32,7 @@ vi.mock('../../sessions/artifacts/SessionArtifactResolver', () => ({
       artifacts.contents.push(String(content));
       return { uri, hash: 'a'.repeat(64) };
     },
-    read: () => ({ hash: 'a'.repeat(64) }),
+    loadSync: () => ({ hash: 'a'.repeat(64) }),
   },
 }));
 import { grantDelegatedArtifactAccess } from '../../sessions/artifacts/DelegatedArtifactAccess';

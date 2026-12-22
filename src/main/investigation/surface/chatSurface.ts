@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import * as fs from 'fs';
 import { ZodError } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
@@ -10,7 +9,11 @@ import {
   sessionArtifactResolver,
   type SessionArtifactResolver,
 } from '../../sessions/artifacts/SessionArtifactResolver';
-import { formatSessionArtifactUri, parseSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
+import {
+  formatSessionArtifactUri,
+  parseSessionArtifactUri,
+  SessionArtifactError,
+} from '../../sessions/artifacts/sessionArtifactContract';
 import { investigationArtifactService, type InvestigationArtifactService } from '../InvestigationArtifactService';
 import { sessionClosure, type BindingClosure } from './bindingClosure';
 import { resolveSurface, type SurfaceResolution } from './resolveSurface';
@@ -69,22 +72,22 @@ function issueLines(issues: ZodError['issues'], prefix: readonly PropertyKey[] =
 }
 
 /** The session's own tool results a spec points into, each pinned to the bytes it has now. */
-function pinToolOutputs(value: unknown, hashOf: (uri: string) => string | null): unknown {
-  if (Array.isArray(value)) return value.map((item) => pinToolOutputs(item, hashOf));
+async function pinToolOutputs(value: unknown, hashOf: (uri: string) => Promise<string | null>): Promise<unknown> {
+  if (Array.isArray(value)) return Promise.all(value.map((item) => pinToolOutputs(item, hashOf)));
   if (!value || typeof value !== 'object') return value;
   const pinned: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) pinned[key] = pinToolOutputs(item, hashOf);
+  for (const [key, item] of Object.entries(value)) pinned[key] = await pinToolOutputs(item, hashOf);
   if (typeof pinned.toolOutput === 'string' && pinned.expectedHash === undefined) {
-    const hash = hashOf(pinned.toolOutput);
+    const hash = await hashOf(pinned.toolOutput);
     if (hash) pinned.expectedHash = `sha256:${hash}`;
   }
   return pinned;
 }
 
-function toolOutputHash(deps: ChatSurfaceDeps, sessionId: string, uri: string): string | null {
+async function toolOutputHash(deps: ChatSurfaceDeps, sessionId: string, uri: string): Promise<string | null> {
   try {
     if (parseSessionArtifactUri(uri).category !== 'tool-outputs') return null;
-    return sha256(fs.readFileSync(deps.resolver.resolve(sessionId, uri).absolutePath));
+    return (await deps.resolver.load(sessionId, uri)).fileHash;
   } catch {
     // A URI that does not read stays unpinned; the component that binds it names the failure.
     return null;
@@ -106,7 +109,7 @@ export async function writeChatSurface(
   const parsed = CHAT_SURFACE.safeParse(input);
   if (!parsed.success) throw new ChatSurfaceRejected(issueLines(parsed.error.issues));
   const spec: SurfaceSpec = CHAT_SURFACE.parse(
-    pinToolOutputs(parsed.data, (uri) => toolOutputHash(deps, sessionId, uri)),
+    await pinToolOutputs(parsed.data, (uri) => toolOutputHash(deps, sessionId, uri)),
   );
   const { failures, echo } = resolveSurface('chat', spec, { closure: await closureOf(deps, sessionId), report: null });
   if (failures.length) throw new ChatSurfaceRejected(failures);
@@ -132,14 +135,19 @@ export async function readChatSurface(
   if (!target)
     return { ok: false, status: 'error', errorCode: 'ARTIFACT_URI_INVALID', error: `${link} is not a surface` };
   const uri = formatSessionArtifactUri('surfaces', `${target.name}.json`);
-  const bytes = fs.readFileSync(deps.resolver.resolve(sessionId, uri).absolutePath);
-  if (sha256(bytes) !== bareInvestigationHash(target.contentHash))
+  let bytes: Buffer;
+  try {
+    const expectedHash = bareInvestigationHash(target.contentHash);
+    bytes = (await deps.resolver.load(sessionId, uri, { expectedHash })).bytes;
+  } catch (error) {
+    if (!(error instanceof SessionArtifactError) || error.code !== 'ARTIFACT_HASH_MISMATCH') throw error;
     return {
       ok: false,
       status: 'hash-mismatch',
       errorCode: 'ARTIFACT_HASH_MISMATCH',
       error: `${uri} no longer has the bytes the answer names`,
     };
+  }
   const spec = CHAT_SURFACE.parse(JSON.parse(bytes.toString('utf8')));
   const { view } = resolveSurface('chat', spec, { closure: await closureOf(deps, sessionId), report: null });
   return { ok: true, surface: view };

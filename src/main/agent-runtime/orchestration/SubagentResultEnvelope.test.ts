@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { grantDelegatedArtifactAccess, grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import {
   observedDeclaration,
   persistSubagentResult,
@@ -50,7 +51,7 @@ it('persists and pages the complete result while the parent receives qualified b
   const ref = persistSubagentResult('owner', 'execution-1', complete, resolver);
   const pieces: string[] = [];
   for (let offset = 1; ; offset += 2) {
-    const read = resolver.read('owner', ref.uri, { expectedHash: ref.hash, offset, limit: 2 });
+    const read = readArtifactPage(resolver, 'owner', ref.uri, { expectedHash: ref.hash, offset, limit: 2 });
     pieces.push(read.text!);
     if (!read.truncated) break;
   }
@@ -131,13 +132,12 @@ it('distinguishes a wall-time limit from an explicit subagent cancellation', () 
     resultRef: artifact.uri,
   });
 });
-it('does not release a result reference on failed save or readback verification', () => {
-  const read = vi.fn(() => ({ hash: 'b'.repeat(64) }));
-  const resolver = { write: vi.fn(() => ({ uri: 'session://tool-outputs/x.json', hash: 'a'.repeat(64) })), read };
-  expect(() => persistSubagentResult('owner', 'x', {}, resolver as never)).toThrow('VERIFY_FAILED');
-  resolver.write.mockImplementation(() => {
-    throw new Error('disk full');
-  });
+it('does not release a result reference on a failed save', () => {
+  const resolver = {
+    write: vi.fn(() => {
+      throw new Error('disk full');
+    }),
+  };
   expect(() => persistSubagentResult('owner', 'x', {}, resolver as never)).toThrow('disk full');
 });
 
@@ -152,7 +152,7 @@ it('returns a refused experiment grant by its own code and names what is missing
 
 it("records the investigation records a Task's child wrote so a later execution may revise them", () => {
   const release = grantDelegatedArtifactAccess('writer-child', 'writer-parent', [], ['claim'], {
-    read: () => ({ hash: 'a'.repeat(64) }) as never,
+    loadSync: () => ({ hash: 'a'.repeat(64) }) as never,
   });
   try {
     grantDelegatedOutput('writer-child', 'session://investigation/records/invart-1.json', 'b'.repeat(64));

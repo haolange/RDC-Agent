@@ -10,6 +10,7 @@ import {
   evidenceOf,
   writeDraft,
 } from '../testing/investigationTestFixtures';
+import { readArtifactPage } from '../testing/readArtifactPage';
 import type { EvidenceRecord } from '@shared/types/renderdocInvestigation';
 
 const dirs: string[] = [];
@@ -40,7 +41,7 @@ async function imageReceipt() {
 it('adds the tool result that produced a cited image to the Evidence it writes', async () => {
   const { service, resolver, receipt, image } = await imageReceipt();
   const written = await writeDraft(service, 'evidence', evidenceOf('ws-a', image, 'ev-image'));
-  const receiptHash = resolver.read(SESSION_ID, receipt, { limit: 1 }).hash;
+  const receiptHash = readArtifactPage(resolver, SESSION_ID, receipt, { limit: 1 }).hash;
   expect((written.record as EvidenceRecord).artifactRefs).toEqual([
     { uri: image.uri, expectedHash: image.hash },
     { uri: receipt, expectedHash: receiptHash },

@@ -3,7 +3,7 @@ import { z, type ZodType } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import {
   sessionArtifactResolver,
-  type SessionArtifactReadResult,
+  type SessionArtifactLoad,
   type SessionArtifactResolver,
 } from '../sessions/artifacts/SessionArtifactResolver';
 import { secretStorageService } from '../settings/settings-core/SecretStorageService';
@@ -129,7 +129,7 @@ export class RdcExecutionReceipts {
     return { uri: written.uri, expectedHash: 'sha256:' + written.hash };
   }
   read(sessionId: string, ref: InvestigationContentRef): RdcExecutionReceipt {
-    return this.verify(sessionId, this.resolver.read(sessionId, ref.uri, { expectedHash: normalizeHash(ref) }));
+    return this.verify(sessionId, this.resolver.loadSync(sessionId, ref.uri, { expectedHash: normalizeHash(ref) }));
   }
   /**
    * Every receipt this session holds, each verified by its signature, ownership and digests. The signature is the
@@ -154,18 +154,17 @@ export class RdcExecutionReceipts {
       .filter((uri) => uri.startsWith(RECEIPT_URI_PREFIX))
       .map((uri) => {
         try {
-          const read = this.resolver.read(sessionId, uri);
-          return { receipt: this.verify(sessionId, read), ref: { uri, expectedHash: 'sha256:' + read.hash } };
+          const artifact = this.resolver.loadSync(sessionId, uri);
+          return { receipt: this.verify(sessionId, artifact), ref: { uri, expectedHash: 'sha256:' + artifact.hash } };
         } catch (error) {
           return { uri, error };
         }
       });
   }
-  private verify(sessionId: string, read: SessionArtifactReadResult): RdcExecutionReceipt {
-    if (read.category !== 'tool-outputs' || read.truncated || !read.text)
-      throw new AppError('RDC_RECEIPT_INVALID', 'incomplete receipt');
+  private verify(sessionId: string, artifact: SessionArtifactLoad): RdcExecutionReceipt {
+    if (artifact.category !== 'tool-outputs') throw new AppError('RDC_RECEIPT_INVALID', 'not a tool-output receipt');
     const parsed = RdcExecutionReceiptSchema.safeParse(
-      openSignedRdcReceipt(read.text, this.key, 'RDC_RECEIPT_INVALID'),
+      openSignedRdcReceipt(artifact.bytes.toString('utf8'), this.key, 'RDC_RECEIPT_INVALID'),
     );
     if (!parsed.success)
       throw new AppError('RDC_RECEIPT_INVALID', `malformed receipt: ${z.prettifyError(parsed.error)}`);

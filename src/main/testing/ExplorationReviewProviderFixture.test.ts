@@ -25,6 +25,7 @@ import {
 } from './investigationTestFixtures';
 import { createTestRequestPlan } from './createTestRequestPlan';
 import { wireSubagentRunner } from './subagentRunnerDoubles';
+import { readArtifactPage } from './readArtifactPage';
 import type { DelegationCapsule } from '../agent-runtime/orchestration/delegationCapsule';
 import type { AgentManifestDefinition } from '@shared/types/agentManifest';
 import type { AgentTool } from '../agent-runtime/agent/AgentTool';
@@ -113,7 +114,8 @@ it(
     );
     vi.spyOn(settingsService.providerConnections, 'get').mockReturnValue(undefined);
     vi.spyOn(agentManifestService, 'getEffectiveProfiles').mockReturnValue(profiles as never);
-    vi.spyOn(sessionArtifactResolver, 'read').mockImplementation(resolver.read.bind(resolver));
+    vi.spyOn(sessionArtifactResolver, 'load').mockImplementation(resolver.load.bind(resolver));
+    vi.spyOn(sessionArtifactResolver, 'loadSync').mockImplementation(resolver.loadSync.bind(resolver));
     vi.spyOn(sessionArtifactResolver, 'write').mockImplementation(resolver.write.bind(resolver));
     const rawText = Array.from(
       { length: 200 },
@@ -461,12 +463,14 @@ it(
         const projection = JSON.parse(block.text) as { resultRef: string; resultHash: string };
         expect(projection.resultRef).toMatch(/^session:\/\//);
         expect(projection.resultHash).toMatch(/^[a-f0-9]{64}$/);
-        const restored = resolver.read(SESSION_ID, projection.resultRef, { expectedHash: projection.resultHash });
+        const restored = readArtifactPage(resolver, SESSION_ID, projection.resultRef, {
+          expectedHash: projection.resultHash,
+        });
         expect(restored.hash).toBe(projection.resultHash);
         expect(restored.text).toContain('Driver Y');
       }
       expect((await service.snapshot(SESSION_ID)).list().some((item) => item.kind === 'challenge')).toBe(true);
-      expect(resolver.read(SESSION_ID, raw.uri, { expectedHash: raw.hash }).text).toBe(rawText);
+      expect(readArtifactPage(resolver, SESSION_ID, raw.uri, { expectedHash: raw.hash }).text).toBe(rawText);
       parentHandle.close();
     } finally {
       vi.restoreAllMocks();

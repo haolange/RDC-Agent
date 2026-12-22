@@ -1,4 +1,5 @@
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
+import { artifactPage, type SessionArtifactPage } from '../sessions/artifacts/sessionArtifactPage';
 import { InvestigationError } from './investigationErrors';
 import type {
   ClaimCitation,
@@ -9,7 +10,7 @@ import type {
 } from '@shared/types/renderdocInvestigation';
 import type { SurfaceEchoLine } from '@shared/types/surfaceSpec';
 import type { InvestigationLookup } from './investigationInvariants';
-import type { SessionArtifactReadResult, SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import type { SessionArtifactLoad, SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 
 /** A reviewer receives each cited excerpt up to this many bytes. */
 export const CITED_EXCERPT_BYTES = 4_096;
@@ -20,15 +21,12 @@ export const citationLabel = (citation: ClaimCitation): string =>
   `${citation.uri}${citation.textPointer ? ` ${citation.textPointer}` : ''} lines ${citation.lineStart}-${citation.lineEnd}`;
 
 /** The cited lines, in the view artifact_read shows: JSON decoded, started at the pointer. */
-export function readCitedLines(
-  resolver: SessionArtifactResolver,
-  sessionId: string,
+export function citedLines(
+  artifact: SessionArtifactLoad,
   citation: ClaimCitation,
-  expectedHash: string,
   maxBytes: number,
-): SessionArtifactReadResult {
-  return resolver.read(sessionId, citation.uri, {
-    expectedHash,
+): SessionArtifactPage {
+  return artifactPage(artifact, {
     decodeJson: true,
     ...(citation.textPointer === undefined ? {} : { textPointer: citation.textPointer }),
     offset: citation.lineStart,
@@ -74,9 +72,10 @@ export function assertClaimCitations(
       const label = citationLabel(citation);
       const hash = hashes.get(citation.uri);
       if (!hash) throw refuse(claim, `${label}: the uri is not in artifactRefs of any Evidence its evidenceIds name.`);
-      let read: SessionArtifactReadResult;
+      let read: SessionArtifactPage;
       try {
-        read = readCitedLines(resolver, sessionId, citation, hash, Number.MAX_SAFE_INTEGER);
+        const artifact = resolver.loadSync(sessionId, citation.uri, { expectedHash: hash });
+        read = citedLines(artifact, citation, Number.MAX_SAFE_INTEGER);
       } catch (error) {
         if (!(error instanceof SessionArtifactError)) throw error;
         throw refuse(claim, `${label}: ${error.message}`);

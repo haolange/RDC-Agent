@@ -1,7 +1,11 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
-import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import {
+  sessionArtifactResolver,
+  type SessionArtifactLoad,
+  type SessionArtifactResolver,
+} from '../sessions/artifacts/SessionArtifactResolver';
 import { secretStorageService } from '../settings/settings-core/SecretStorageService';
 import { openSignedRdcReceipt } from './RdcExecutionReceipts';
 import { RdcProcessIdentitySchema, type RdcProcessIdentity } from './RdcProcessIdentity';
@@ -186,11 +190,17 @@ export class RdcLifecycleReceipts {
   }
   read(sessionId: string, ref: InvestigationContentRef): RdcLifecycleReceipt {
     reference.parse(ref);
-    const source = this.resolver.read(sessionId, ref.uri, { expectedHash: ref.expectedHash.slice(7) });
-    if (source.category !== 'tool-outputs' || source.truncated || !source.text)
-      throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', 'incomplete receipt.');
+    return this.verify(
+      sessionId,
+      this.resolver.loadSync(sessionId, ref.uri, { expectedHash: ref.expectedHash.slice(7) }),
+    );
+  }
+
+  private verify(sessionId: string, artifact: SessionArtifactLoad): RdcLifecycleReceipt {
+    if (artifact.category !== 'tool-outputs')
+      throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', 'not a tool-output receipt.');
     const parsed = receiptSchema.safeParse(
-      openSignedRdcReceipt(source.text, this.key, 'RDC_LIFECYCLE_RECEIPT_INVALID'),
+      openSignedRdcReceipt(artifact.bytes.toString('utf8'), this.key, 'RDC_LIFECYCLE_RECEIPT_INVALID'),
     );
     if (!parsed.success)
       throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', `malformed receipt: ${z.prettifyError(parsed.error)}`);
@@ -233,10 +243,8 @@ export class RdcLifecycleReceipts {
       .list(sessionId, 'tool-outputs')
       .filter((uri) => /^session:\/\/tool-outputs\/rdc-lifecycle-[0-9a-f-]+\.json$/iu.test(uri))
       .map((uri) => {
-        const source = this.resolver.read(sessionId, uri);
-        if (source.truncated) throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', 'incomplete receipt.');
-        const ref = { uri, expectedHash: `sha256:${source.hash}` };
-        return { ref, value: this.read(sessionId, ref) };
+        const artifact = this.resolver.loadSync(sessionId, uri);
+        return { ref: { uri, expectedHash: `sha256:${artifact.hash}` }, value: this.verify(sessionId, artifact) };
       })
       .filter((item) => item.value.projectId === projectId);
   }

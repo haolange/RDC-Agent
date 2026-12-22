@@ -38,7 +38,7 @@ describe('investigation snapshot', () => {
     }
     await writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws' }));
     const cold = new (service.constructor as new (deps: object) => typeof service)({ resolver });
-    const read = vi.spyOn(resolver, 'read');
+    const read = vi.spyOn(resolver, 'loadSync');
     const loaded = await loadedBy(resolver, async () => {
       const snapshot = await cold.snapshot(SESSION_ID);
       collectInvestigationClosingFacts(snapshot);

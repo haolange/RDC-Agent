@@ -23,7 +23,7 @@ export function grantDelegatedArtifactAccess(
   parentSessionId: string,
   refs: readonly string[],
   writeKinds: readonly string[],
-  resolver: Pick<SessionArtifactResolver, 'read'> = sessionArtifactResolver,
+  resolver: Pick<SessionArtifactResolver, 'loadSync'> = sessionArtifactResolver,
   inheritedOutputs: readonly string[] = [],
 ): () => void {
   if (!childSessionId || !parentSessionId || childSessionId === parentSessionId || grants.has(childSessionId))
@@ -34,17 +34,14 @@ export function grantDelegatedArtifactAccess(
   for (const uri of refs) {
     if (parent && !parent.refs.has(uri))
       throw new SessionArtifactError('ARTIFACT_SESSION_DENIED', 'nested delegation exceeds granted refs');
-    const artifact = resolver.read(ownerSessionId, uri, { limit: 1, expectedHash: parent?.refs.get(uri) });
+    const artifact = resolver.loadSync(ownerSessionId, uri, { expectedHash: parent?.refs.get(uri) });
     allowed.set(uri, artifact.hash);
   }
   const kinds = new Set(parent ? writeKinds.filter((kind) => parent.writeKinds.has(kind)) : writeKinds);
   const outputs = new Set<string>();
   for (const uri of inheritedOutputs) {
     if (parent && !parent.refs.has(uri)) continue;
-    allowed.set(
-      uri,
-      allowed.get(uri) ?? parent?.refs.get(uri) ?? resolver.read(ownerSessionId, uri, { limit: 1 }).hash,
-    );
+    allowed.set(uri, allowed.get(uri) ?? parent?.refs.get(uri) ?? resolver.loadSync(ownerSessionId, uri).hash);
     outputs.add(uri);
   }
   const grant: Grant = { ownerSessionId, refs: allowed, outputs, reads: new Map(), writeKinds: kinds };

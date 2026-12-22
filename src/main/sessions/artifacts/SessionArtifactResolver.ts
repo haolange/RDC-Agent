@@ -14,8 +14,6 @@ import { renameWithRetrySync } from '../../platform/fileRename';
 import { artifactHashMismatch, parseSessionArtifactUri, SessionArtifactError } from './sessionArtifactContract';
 import { SESSION_ARTIFACT_CATEGORIES } from './sessionArtifactContract';
 import {
-  ARTIFACT_READ_MAX_OUTPUT_BYTES,
-  ARTIFACT_READ_MAX_OUTPUT_LINES,
   formatSessionArtifactUri,
   isSessionArtifactizedEnvelope,
   SESSION_ARTIFACT_ALLOWED_MIME_SET,
@@ -25,13 +23,6 @@ import {
   SESSION_ARTIFACT_MAX_TOOL_OUTPUT_FILES,
   SESSION_ARTIFACT_ROOT_DIR,
 } from './sessionArtifactContract';
-import {
-  readArtifactJsonView,
-  searchedMultilineFields,
-  type ArtifactJsonTextView,
-  type ArtifactMultilineField,
-} from './SessionArtifactJsonInspection';
-import { selectArtifactSearch, type ArtifactSearchGroup, type ArtifactTextSearch } from './SessionArtifactTextSearch';
 import {
   getSessionArtifactQuotaSnapshot,
   isSessionArtifactTempFile,
@@ -99,38 +90,29 @@ export interface SessionArtifactResolved {
   artifactsRoot: string;
 }
 
-export interface SessionArtifactReadResult {
-  textView?: ArtifactJsonTextView;
-  search?: ArtifactTextSearch;
-  /** Set instead of `search` when several literals were searched: the matches of each. */
-  searchGroups?: ArtifactSearchGroup[];
-  /** Multi-line strings of a JSON view that hold a searched literal, which the view shows as one escaped line. */
-  multilineFields?: ArtifactMultilineField[];
-  /** Opt-in native vision payload; absent from ordinary IPC reads. */
-  imageData?: string;
+/** A whole artifact that passed every read check; `artifactPage` shows a page, search or JSON view of it. */
+export interface SessionArtifactLoad {
   uri: string;
   category: SessionArtifactCategory;
   relativePath: string;
-  mimeType: string;
+  absolutePath: string;
+  /** The file's identity before the read, so a change made meanwhile shows as a different file next time. */
+  identity: string;
+  bytes: Buffer;
+  /** The hash the artifact is cited by: a tool-result envelope's payload hash, else the file's own. */
   hash: string;
-  bytes: number;
-  text?: string;
-  truncated: boolean;
-  offset: number;
-  limit: number;
-  totalLines?: number;
-  next?: { offset: number; column: number };
+  /** The hash of exactly these bytes, for a reader that pins a file rather than what it declares. */
+  fileHash: string;
+  /** The cited content's type and length: an envelope's payload, else the file itself. */
+  mimeType: string;
+  size: number;
+  fileMimeType: string;
   owner?: string;
   source?: SessionArtifactSourceRef;
 }
 
-/** A whole artifact as `load` returns it. */
-export interface SessionArtifactLoad {
-  absolutePath: string;
-  identity: string;
-  bytes: Buffer;
-  hash: string;
-  mimeType: string;
+interface SessionArtifactLoadOptions {
+  expectedHash?: string;
 }
 
 export interface SessionArtifactWriteResult {
@@ -320,6 +302,12 @@ function extractEnvelopeMeta(
   }
 }
 
+/** A file that is not there reads as no stat; any other failure is the caller's. */
+function missingFile(error: NodeJS.ErrnoException): undefined {
+  if (error.code !== 'ENOENT') throw error;
+  return undefined;
+}
+
 export class SessionArtifactResolver {
   private readonly resolveSessionPath: (sessionId: string) => string | null;
   private readonly io: StorageIo;
@@ -412,162 +400,34 @@ export class SessionArtifactResolver {
     };
   }
 
-  read(
-    sessionId: string | null | undefined,
-    uri: string,
-    options?: {
-      offset?: number;
-      column?: number;
-      limit?: number;
-      maxBytes?: number;
-      expectedHash?: string;
-      includeImageData?: boolean;
-      /** Show a JSON artifact as a reader sees it: chunks joined and embedded JSON decoded (readArtifactJsonView). */
-      decodeJson?: boolean;
-      /** With decodeJson: start the view at this RFC 6901 pointer. */
-      textPointer?: string;
-      /** One literal pages by cursor; several return their groups of matches without a cursor. */
-      search?: string | readonly string[];
-      /** Lines of context around each searched match. */
-      contextLines?: number;
-    },
-  ): SessionArtifactReadResult {
-    const resolved = this.resolve(sessionId, uri);
-    if (!fs.existsSync(resolved.absolutePath)) {
-      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', resolved.uri);
-    }
-    this.assertReadableFile(resolved, fs.lstatSync(resolved.absolutePath));
-    const bytes = fs.readFileSync(resolved.absolutePath);
-    const { fileMimeType, hash, mimeType, byteLength, record } = this.admitBytes(
-      resolved.relativePath,
-      bytes,
-      options?.expectedHash,
-    );
-    if (options?.textPointer !== undefined && fileMimeType !== 'application/json') {
-      throw new SessionArtifactError(
-        'ARTIFACT_MIME_DENIED',
-        'textPointer selects inside a JSON artifact. Omit it for images or plain text.',
-      );
-    }
-    if ((options?.search !== undefined || options?.textPointer !== undefined) && mimeType.startsWith('image/')) {
-      throw new SessionArtifactError('ARTIFACT_MIME_DENIED', 'Text selection and search do not read image pixels.');
-    }
-    const view =
-      (options?.decodeJson || options?.textPointer !== undefined) && fileMimeType === 'application/json'
-        ? readArtifactJsonView(bytes, options.textPointer)
-        : undefined;
-    const offset = Math.max(1, Math.floor(options?.offset ?? 1));
-    const limit = Math.max(
-      1,
-      Math.min(ARTIFACT_READ_MAX_OUTPUT_LINES, Math.floor(options?.limit ?? ARTIFACT_READ_MAX_OUTPUT_LINES)),
-    );
-    if (mimeType.startsWith('image/')) {
-      return {
-        ...(options?.includeImageData ? { imageData: bytes.toString('base64') } : {}),
-        uri: resolved.uri,
-        category: resolved.category,
-        relativePath: resolved.relativePath,
-        mimeType,
-        hash,
-        bytes: byteLength,
-        truncated: false,
-        offset: 1,
-        limit,
-        owner: record.owner,
-        source: record.source,
-      };
-    }
-    const text = view?.text ?? bytes.toString('utf8').replace(/\r\n/g, '\n');
-    const lines = text.split('\n');
-    const column = Math.max(0, Math.floor(options?.column ?? 0));
-    const firstLine = lines[offset - 1] ?? '';
-    if (column > firstLine.length || (column > 0 && /[\uDC00-\uDFFF]/.test(firstLine[column] ?? ''))) {
-      throw new SessionArtifactError('ARTIFACT_URI_INVALID', 'Invalid paging column; use the exact returned cursor.');
-    }
-    const maxBytes = Math.max(
-      4,
-      Math.min(ARTIFACT_READ_MAX_OUTPUT_BYTES, options?.maxBytes ?? ARTIFACT_READ_MAX_OUTPUT_BYTES),
-    );
-    if (options?.search !== undefined) {
-      const found = selectArtifactSearch(text, options.search, options, {
-        cursor: { offset, column },
-        limit,
-        maxBytes,
-      });
-      return {
-        uri: resolved.uri,
-        category: resolved.category,
-        relativePath: resolved.relativePath,
-        mimeType,
-        hash,
-        bytes: byteLength,
-        ...found,
-        ...(view ? { textView: view.view } : {}),
-        ...searchedMultilineFields(view, options.search),
-        truncated: found.next !== undefined,
-        offset,
-        limit,
-        totalLines: lines.length,
-        owner: record.owner,
-        source: record.source,
-      };
-    }
-    const window = lines.slice(offset - 1, offset - 1 + limit);
-    if (window.length) window[0] = window[0].slice(column);
-    const hasLaterLines = offset - 1 + window.length < lines.length;
-    const selected = window.join('\n') + (hasLaterLines ? '\n' : '');
-    const rendered = this.sliceUtf8(selected, maxBytes);
-    const truncated = hasLaterLines || rendered.length < selected.length;
-    const consumed = rendered.split('\n');
-    const next = truncated
-      ? {
-          offset: offset + consumed.length - 1,
-          column: consumed.length === 1 ? column + rendered.length : consumed[consumed.length - 1].length,
-        }
-      : undefined;
-    return {
-      uri: resolved.uri,
-      category: resolved.category,
-      relativePath: resolved.relativePath,
-      mimeType,
-      hash,
-      bytes: byteLength,
-      text: rendered,
-      ...(view ? { textView: view.view } : {}),
-      truncated,
-      offset,
-      limit,
-      totalLines: lines.length,
-      ...(next ? { next } : {}),
-      owner: record.owner,
-      source: record.source,
-    };
-  }
-
-  /**
-   * A whole artifact with the checks of `read`, its bytes fetched without blocking the event loop. `identity` is the
-   * file's before the read, so a change made meanwhile shows as a different file next time.
-   */
+  /** A whole artifact, its bytes fetched without blocking the event loop. */
   async load(
     sessionId: string | null | undefined,
     uri: string,
-    options?: { expectedHash?: string },
+    options?: SessionArtifactLoadOptions,
   ): Promise<SessionArtifactLoad> {
     const resolved = this.resolve(sessionId, uri);
-    let stat: fs.Stats;
-    try {
-      stat = await fs.promises.lstat(resolved.absolutePath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', resolved.uri);
-    }
-    this.assertReadableFile(resolved, stat);
-    const bytes = await fs.promises.readFile(resolved.absolutePath);
-    const { hash, mimeType } = this.admitBytes(resolved.relativePath, bytes, options?.expectedHash);
-    return { absolutePath: resolved.absolutePath, identity: statToken(stat), bytes, hash, mimeType };
+    const stat = await fs.promises.lstat(resolved.absolutePath).catch(missingFile);
+    const identity = this.admitFile(resolved, stat);
+    return this.admitBytes(resolved, identity, await fs.promises.readFile(resolved.absolutePath), options);
   }
 
-  private assertReadableFile(resolved: SessionArtifactResolved, stat: fs.Stats): void {
+  /** `load` for a step that must finish in one go: a signed receipt, a permission check, a check before a commit. */
+  loadSync(
+    sessionId: string | null | undefined,
+    uri: string,
+    options?: SessionArtifactLoadOptions,
+  ): SessionArtifactLoad {
+    const resolved = this.resolve(sessionId, uri);
+    const identity = this.admitFile(resolved, fs.lstatSync(resolved.absolutePath, { throwIfNoEntry: false }));
+    return this.admitBytes(resolved, identity, fs.readFileSync(resolved.absolutePath), options);
+  }
+
+  /** Refuses a file that may not be read and returns the identity it has now. */
+  private admitFile(resolved: SessionArtifactResolved, stat: fs.Stats | undefined): string {
+    if (!stat) {
+      throw new SessionArtifactError('ARTIFACT_NOT_FOUND', resolved.uri);
+    }
     if (stat.isSymbolicLink()) {
       throw new SessionArtifactError('ARTIFACT_SYMLINK_REJECTED', resolved.absolutePath);
     }
@@ -581,11 +441,17 @@ export class SessionArtifactResolver {
     if (stat.size > fileLimit) {
       throw new SessionArtifactError('ARTIFACT_TOO_LARGE', `${stat.size} bytes exceeds ${fileLimit} bytes.`);
     }
+    return statToken(stat);
   }
 
-  /** What the bytes are: their type, the hash they are cited by and, for a tool result, its envelope. */
-  private admitBytes(relativePath: string, bytes: Buffer, expectedHash: string | undefined) {
-    const fileMimeType = this.assertAllowedBytes(relativePath, bytes);
+  /** Refuses bytes of a denied type or other than the cited ones, and describes what they are. */
+  private admitBytes(
+    resolved: SessionArtifactResolved,
+    identity: string,
+    bytes: Buffer,
+    { expectedHash }: SessionArtifactLoadOptions = {},
+  ): SessionArtifactLoad {
+    const fileMimeType = this.assertAllowedBytes(resolved.relativePath, bytes);
     const fileHash = sha256Hex(bytes);
     const record = extractEnvelopeMeta(bytes, fileMimeType);
     const hash = record.hash ?? fileHash;
@@ -594,11 +460,19 @@ export class SessionArtifactResolver {
       if (expected !== hash && expected !== fileHash) throw artifactHashMismatch(hash);
     }
     return {
-      fileMimeType,
+      uri: resolved.uri,
+      category: resolved.category,
+      relativePath: resolved.relativePath,
+      absolutePath: resolved.absolutePath,
+      identity,
+      bytes,
       hash,
+      fileHash,
       mimeType: record.mimeType ?? fileMimeType,
-      byteLength: record.bytes ?? bytes.length,
-      record,
+      size: record.bytes ?? bytes.length,
+      fileMimeType,
+      owner: record.owner,
+      source: record.source,
     };
   }
 
@@ -658,7 +532,9 @@ export class SessionArtifactResolver {
       tempPath = null;
       assertNoSymlinkPath(resolved.absolutePath);
       assertNoHardlinkFile(resolved.absolutePath);
-      const written = fs.readFileSync(resolved.absolutePath);
+      if (!fs.readFileSync(resolved.absolutePath).equals(bytes)) {
+        throw new SessionArtifactError('ARTIFACT_WRITE_FAILED', 'committed bytes differ from the ones written.');
+      }
       releaseSessionArtifactReservation(reservation);
       reservation = null;
       return {
@@ -667,7 +543,7 @@ export class SessionArtifactResolver {
         relativePath: resolved.relativePath,
         mimeType,
         hash,
-        bytes: written.length,
+        bytes: bytes.length,
       };
     } catch (error) {
       if (tempPath && fs.existsSync(tempPath)) {
@@ -830,14 +706,6 @@ export class SessionArtifactResolver {
 
   private atomicRename(from: string, to: string): void {
     renameWithRetrySync(from, to);
-  }
-
-  private sliceUtf8(text: string, maxBytes: number): string {
-    const buf = Buffer.from(text, 'utf8');
-    if (buf.byteLength <= maxBytes) return text;
-    let end = maxBytes;
-    while (end > 0 && (buf[end] & 0xc0) === 0x80) end -= 1;
-    return buf.subarray(0, end).toString('utf8');
   }
 }
 

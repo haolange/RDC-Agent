@@ -1,9 +1,7 @@
-import { createHash } from 'node:crypto';
-import * as fs from 'fs';
 import { bareInvestigationHash, type InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import { decodeArtifactJson } from '../../sessions/artifacts/SessionArtifactJsonInspection';
 import { isSessionArtifactizedEnvelope } from '../../sessions/artifacts/sessionArtifactContract';
-import type { SessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
+import type { SessionArtifactLoad, SessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 
 /** A binding that does not resolve; the caller names the block it belongs to. */
 export class BindingError extends Error {
@@ -54,15 +52,14 @@ export function toolResultDocument(
   const expected = bareInvestigationHash(ref.expectedHash);
   const key = `${owner}|${ref.uri}|${expected}`;
   if (documents.has(key)) return documents.get(key);
-  let bytes: Buffer;
+  let artifact: SessionArtifactLoad;
   try {
-    bytes = fs.readFileSync(resolver.resolve(owner, ref.uri).absolutePath);
+    artifact = resolver.loadSync(owner, ref.uri);
   } catch (error) {
     throw new BindingError(`${ref.uri} cannot be read: ${(error as Error).message}`);
   }
-  if (createHash('sha256').update(bytes).digest('hex') !== expected)
-    throw new BindingError(`${ref.uri} no longer has the bytes the evidence cites`);
-  const document = decodeToolResult(bytes, ref.uri);
+  if (artifact.fileHash !== expected) throw new BindingError(`${ref.uri} no longer has the bytes the evidence cites`);
+  const document = decodeToolResult(artifact.bytes, ref.uri);
   documents.set(key, document);
   if (documents.size > DOCUMENT_LIMIT) documents.delete(documents.keys().next().value!);
   return document;

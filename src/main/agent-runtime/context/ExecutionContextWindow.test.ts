@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   serialize: vi.fn(),
   message: vi.fn(),
   write: vi.fn(),
-  read: vi.fn(),
+  load: vi.fn(),
   list: vi.fn(),
   resolve: vi.fn(),
   journal: vi.fn(),
@@ -46,7 +46,7 @@ vi.mock('../../sessions/artifacts/DelegatedArtifactAccess', () => ({
   grantDelegatedOutput: vi.fn(),
 }));
 vi.mock('../../sessions/artifacts/SessionArtifactResolver', () => ({
-  sessionArtifactResolver: { write: mocks.write, read: mocks.read, list: mocks.list, resolve: mocks.resolve },
+  sessionArtifactResolver: { write: mocks.write, load: mocks.load, list: mocks.list, resolve: mocks.resolve },
 }));
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import { createExecutionContextWindow } from './ExecutionContextWindow';
@@ -194,7 +194,6 @@ it('keeps large retained vision bytes in verified sidecars and restores the exac
       throw new Error('ARTIFACT_TOO_LARGE');
     return { uri: _uri, hash: crypto.createHash('sha256').update(bytes).digest('hex') };
   });
-  mocks.read.mockReturnValue({ hash: 'source-hash' });
   const live = await make().prepare(input);
   expect(
     live.messages.some(
@@ -215,28 +214,24 @@ it('keeps large retained vision bytes in verified sidecars and restores the exac
     fs.writeFileSync(file, String(saved[2]));
     mocks.list.mockReturnValue([saved[1]]);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockImplementation((_owner, uri, options) =>
-      uri === record.media[0].uri
-        ? { hash: record.media[0].hash, mimeType: 'image/png', imageData: options.includeImageData ? data : undefined }
-        : { hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') },
-    );
+    const media = { hash: record.media[0].hash, mimeType: 'image/png', bytes: Buffer.from(data, 'base64') };
+    const loads = (image: () => typeof media) =>
+      mocks.load.mockImplementation(async (_owner, uri) =>
+        uri === record.media[0].uri ? image() : { bytes: fs.readFileSync(file) },
+      );
+    loads(() => media);
     mocks.journal.mockImplementation((_session, select) => [{ executionIdentity: ROUTE_IDENTITY }].filter(select));
     const restored = await make().prepare(input);
     expect(restored.messages).toEqual(live.messages);
-    expect(mocks.read).toHaveBeenCalledWith('owner', record.media[0].uri, {
-      expectedHash: record.media[0].hash,
-      includeImageData: true,
-    });
-    mocks.read.mockImplementation((_owner, uri) => {
-      if (uri === record.media[0].uri) throw new Error('ARTIFACT_HASH_MISMATCH');
-      return { hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') };
+    expect(mocks.load.mock.calls).toEqual([
+      ['owner', saved[1]],
+      ['owner', record.media[0].uri, { expectedHash: record.media[0].hash }],
+    ]);
+    loads(() => {
+      throw new Error('ARTIFACT_HASH_MISMATCH');
     });
     await expect(make().prepare(input)).rejects.toThrow('ARTIFACT_HASH_MISMATCH');
-    mocks.read.mockImplementation((_owner, uri) =>
-      uri === record.media[0].uri
-        ? { hash: record.media[0].hash, mimeType: 'application/json', imageData: data }
-        : { hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') },
-    );
+    loads(() => ({ ...media, mimeType: 'application/json' }));
     await expect(make().prepare(input)).rejects.toThrow('retained media is not the declared image');
     record.media[0].blockIndex = 999;
     fs.writeFileSync(file, JSON.stringify(record));
@@ -378,10 +373,9 @@ it('restores portable data across model and effort switches only with verified s
   try {
     const file = path.join(directory, 'window.json');
     fs.writeFileSync(file, String(saved![2]), 'utf8');
-    const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     mocks.list.mockReturnValue([uri]);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockImplementation((_owner, requested) => ({ hash: requested === uri ? hash : 'source-hash' }));
+    mocks.load.mockImplementation(async () => ({ bytes: fs.readFileSync(file) }));
     mocks.journal.mockImplementation((_session, select) =>
       [
         {
@@ -504,10 +498,9 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
   try {
     const file = path.join(directory, 'window.json');
     fs.writeFileSync(file, JSON.stringify(record), 'utf8');
-    const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     mocks.list.mockReturnValue(['session://tool-outputs/old-window-state.json']);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockReturnValue({ hash });
+    mocks.load.mockImplementation(async () => ({ bytes: fs.readFileSync(file) }));
     mocks.journal.mockImplementation((_session, select) =>
       [
         {
@@ -556,7 +549,7 @@ it('rejects an installed view of this route that is not the record this module w
     );
     mocks.list.mockReturnValue(['session://tool-outputs/source-window-state.json']);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockReturnValue({ hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') });
+    mocks.load.mockImplementation(async () => ({ bytes: fs.readFileSync(file) }));
     const window = createExecutionContextWindow({
       sessionId: 'child',
       provider: { id: 'provider' } as never,

@@ -50,6 +50,7 @@ import {
 import { InvestigationSnapshot } from '../../investigation/InvestigationSnapshot';
 import { REVIEW_CLOSURE_MAX_ADDED_REFS } from '../../investigation/reviewEvidenceClosure';
 import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
 import { createBackgroundSubagentService } from './BackgroundSubagentService';
 import type { AgentProfileTurnOptions } from './orchestratorTypes';
@@ -321,7 +322,9 @@ it.each([
           if (hasRaw) {
             const permitted = resolveDelegatedArtifactRead(child, raw.uri, raw.hash);
             expect(
-              sessionArtifactResolver.read(permitted.sessionId, raw.uri, { expectedHash: permitted.expectedHash }).text,
+              readArtifactPage(sessionArtifactResolver, permitted.sessionId, raw.uri, {
+                expectedHash: permitted.expectedHash,
+              }).text,
             ).toBe('{"samples":[3,5,7]}');
           } else {
             expect(() => resolveDelegatedArtifactRead(child, raw.uri, raw.hash)).toThrow('frozen delegation grant');

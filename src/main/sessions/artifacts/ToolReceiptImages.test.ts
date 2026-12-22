@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, expect, it } from 'vitest';
 import { artifactizeToolResult } from '../../agent-runtime/tools/ToolResultArtifactizer';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { SessionArtifactResolver } from './SessionArtifactResolver';
 import { resetSessionArtifactQuotaLedger } from './SessionArtifactQuota';
 import { assertImageRefsReceipted, missingImageReceipts, toolReceiptImageRefs } from './ToolReceiptImages';
@@ -52,7 +53,7 @@ it("lists a region read's cropped view and its source, and refuses either image 
 it('names the receipt that lists an image cited alone, and nothing for a cited receipt or an unlisted image', () => {
   const { resolver, receipt, images } = regionRead();
   expect(missingImageReceipts(resolver, 'one', [images[0]!, images[1]!])).toEqual([
-    { uri: receipt, hash: resolver.read('one', receipt, { limit: 1 }).hash },
+    { uri: receipt, hash: readArtifactPage(resolver, 'one', receipt, { limit: 1 }).hash },
   ]);
   expect(missingImageReceipts(resolver, 'one', [receipt, images[0]!])).toEqual([]);
   const unlisted = `session://tool-outputs/image-${'0'.repeat(64)}.png`;

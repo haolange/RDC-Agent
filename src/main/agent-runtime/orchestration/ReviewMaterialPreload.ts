@@ -3,7 +3,8 @@ import {
   type InvestigationArtifactService,
 } from '../../investigation/InvestigationArtifactService';
 import { reviewRequiredMaterial } from '../../investigation/reviewEvidenceClosure';
-import { CITED_EXCERPT_BYTES, citationLabel, readCitedLines } from '../../investigation/claimCitations';
+import { CITED_EXCERPT_BYTES, citationLabel, citedLines } from '../../investigation/claimCitations';
+import { artifactPage } from '../../sessions/artifacts/sessionArtifactPage';
 import {
   sessionArtifactResolver,
   type SessionArtifactResolver,
@@ -40,11 +41,8 @@ export async function preloadReviewMaterial(
   const listed: string[] = [];
   let total = 0;
   for (const uri of material.uris) {
-    const result = deps.resolver.read(ownerSessionId, uri, {
-      maxBytes: REVIEW_PRELOAD_ITEM_BYTES,
-      expectedHash: granted.get(uri),
-      decodeJson: true,
-    });
+    const artifact = await deps.resolver.load(ownerSessionId, uri, { expectedHash: granted.get(uri) });
+    const result = artifactPage(artifact, { maxBytes: REVIEW_PRELOAD_ITEM_BYTES, decodeJson: true });
     const text = result.text ?? '';
     if (!text || result.next || result.truncated || total + result.bytes > REVIEW_PRELOAD_TOTAL_BYTES) {
       listed.push(uri);
@@ -58,7 +56,8 @@ export async function preloadReviewMaterial(
   for (const citation of material.citations) {
     const hash = granted.get(citation.uri);
     if (!hash || total >= REVIEW_PRELOAD_TOTAL_BYTES) continue;
-    const read = readCitedLines(deps.resolver, ownerSessionId, citation, hash, CITED_EXCERPT_BYTES);
+    const artifact = await deps.resolver.load(ownerSessionId, citation.uri, { expectedHash: hash });
+    const read = citedLines(artifact, citation, CITED_EXCERPT_BYTES);
     const text = read.text ?? '';
     total += Buffer.byteLength(text, 'utf8');
     const cut = read.next && read.next.offset <= citation.lineEnd ? `; cut at line ${read.next.offset}` : '';

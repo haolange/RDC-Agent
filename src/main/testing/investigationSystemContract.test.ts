@@ -55,6 +55,7 @@ import {
   writeDraft,
   writeReadyReport,
 } from './investigationTestFixtures';
+import { readArtifactPage } from './readArtifactPage';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -433,7 +434,7 @@ describe('investigation system contract', () => {
     };
     const projected = await writeDraft(service, 'claim', legal);
     expect((projected.record as ClaimRecord).epistemic).toBe('inferred');
-    expect(resolver.read(SESSION_ID, projected.contentUri).text).toContain('claim-compact');
+    expect(readArtifactPage(resolver, SESSION_ID, projected.contentUri).text).toContain('claim-compact');
   });
 
   it('investigation.contract.s-claim.positive-negative', async () => {

@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto';
 import { allowsNativeRdcExecution } from '@shared/constants/toolAccess';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
-import {
-  SESSION_ARTIFACT_MAX_FILE_BYTES,
-  isSessionArtifactizedEnvelope,
-} from '../sessions/artifacts/sessionArtifactContract';
+import { isSessionArtifactizedEnvelope } from '../sessions/artifacts/sessionArtifactContract';
 import { delegatedArtifactOwner } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { conversationHistoryStore, sessionContextStore } from '../sessions/store/sessionStores';
@@ -19,7 +16,7 @@ interface RecordedTurnJournal {
   readEntries(sessionId: string): SessionContextTurnEntry[];
 }
 interface RecordedRdcDeps {
-  resolver: Pick<SessionArtifactResolver, 'read' | 'write'>;
+  resolver: Pick<SessionArtifactResolver, 'load' | 'write'>;
   journal: RecordedTurnJournal;
   history?: Pick<typeof conversationHistoryStore, 'readConversationHistory'>;
 }
@@ -41,7 +38,7 @@ function experimentField(request: Record<string, unknown>): { experimentId?: str
 }
 
 /** Own-session recorded requests are provenance, not proof of native execution/defaults. */
-export function materializeRecordedRdcRequest(
+export async function materializeRecordedRdcRequest(
   context: ToolExecutionContext,
   uri: string,
   expectedHash: string | undefined,
@@ -51,7 +48,7 @@ export function materializeRecordedRdcRequest(
     history: conversationHistoryStore,
   },
   operationIndex = false,
-): { uri: string; hash: string; qualification: RecordedRequestQualification } {
+): Promise<{ uri: string; hash: string; qualification: RecordedRequestQualification }> {
   const sessionId = context.sessionId;
   if (
     !sessionId ||
@@ -70,25 +67,9 @@ export function materializeRecordedRdcRequest(
       'Recorded request lookup requires the original output hash.',
     );
   if (!uri.startsWith('session://tool-outputs/')) fail('Only a native RDC tool-output reference is eligible.');
-  let text = '';
-  let cursor: { offset: number; column: number } = { offset: 1, column: 0 };
-  let sourceHash = '';
-  for (let pages = 0; ; pages += 1) {
-    if (pages >= 256) fail('Output pagination exceeded the bounded lookup limit.');
-    const page = deps.resolver.read(sessionId, uri, { ...cursor, expectedHash });
-    if (page.mimeType !== 'application/json' || page.bytes > SESSION_ARTIFACT_MAX_FILE_BYTES)
-      fail('Output is not a bounded JSON artifact.');
-    sourceHash = page.hash;
-    text += page.text ?? '';
-    if (Buffer.byteLength(text) > SESSION_ARTIFACT_MAX_FILE_BYTES) fail('Output exceeds the bounded lookup size.');
-    if (!page.next) {
-      if (page.truncated) fail('Incomplete output pagination.');
-      break;
-    }
-    if (page.next.offset === cursor.offset && page.next.column === cursor.column)
-      fail('Output pagination did not advance.');
-    cursor = page.next;
-  }
+  const artifact = await deps.resolver.load(sessionId, uri, { expectedHash });
+  if (artifact.mimeType !== 'application/json') fail('Output is not a JSON artifact.');
+  const text = artifact.bytes.toString('utf8');
   let envelope: unknown;
   try {
     envelope = JSON.parse(text);
@@ -135,7 +116,7 @@ export function materializeRecordedRdcRequest(
     return materializeOperationIndex(
       sessionId,
       String(operation),
-      { uri, hash: sourceHash, toolCallId: output.source.toolCallId },
+      { uri, hash: artifact.hash, toolCallId: output.source.toolCallId },
       deps,
       context.turnId,
     );
@@ -182,7 +163,7 @@ export function materializeRecordedRdcRequest(
     qualification: 'recorded-model-request-only',
     warning:
       'Requested arguments from the durable session journal. Not native execution/default resolution, a signed experiment receipt, or current replay evidence.',
-    outcome: { uri, hash: sourceHash, source: output.source, rdcExecutionIdentity: identity },
+    outcome: { uri, hash: artifact.hash, source: output.source, rdcExecutionIdentity: identity },
     request: candidates[0].request,
     requestFingerprint: fingerprint,
     sources: candidates.map(({ request: _request, ...source }) => source),

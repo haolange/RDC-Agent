@@ -9,6 +9,7 @@ import {
   SESSION_ID,
   writeDraft,
 } from '../testing/investigationTestFixtures';
+import { readArtifactPage } from '../testing/readArtifactPage';
 
 async function withHarness(run: (harness: ReturnType<typeof createInvestigationHarness>) => Promise<void>) {
   const harness = createInvestigationHarness('rdc-inv-whole-');
@@ -33,7 +34,7 @@ describe('investigation files beyond one output page', () => {
       // Legal JSON whitespace crosses the output window without changing index semantics or the file quota.
       appendFileSync(target, ' '.repeat(ARTIFACT_READ_MAX_OUTPUT_BYTES));
       expect(() => JSON.parse(readFileSync(target, 'utf8'))).not.toThrow();
-      expect(resolver.read(SESSION_ID, indexUri).truncated).toBe(true);
+      expect(readArtifactPage(resolver, SESSION_ID, indexUri).truncated).toBe(true);
       expect((await service.snapshot(SESSION_ID)).list().map((item) => item.artifactId)).toEqual([
         first.manifest.artifactId,
       ]);

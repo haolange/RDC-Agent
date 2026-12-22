@@ -59,7 +59,7 @@ function materialReader(snapshot: InvestigationSnapshot): ReviewMaterialReader {
     },
     artifactReadable: (uri, expectedHash) => {
       try {
-        sessionArtifactResolver.read(snapshot.sessionId, uri, { expectedHash, limit: 1 });
+        sessionArtifactResolver.loadSync(snapshot.sessionId, uri, { expectedHash });
         return true;
       } catch {
         return false;

@@ -26,6 +26,7 @@ import {
   writeDraft,
   writeReadyReport,
 } from '../testing/investigationTestFixtures';
+import { readArtifactPage } from '../testing/readArtifactPage';
 import { formatInvestigationContentHash } from './investigationHash';
 import { InvestigationError } from './investigationErrors';
 import { serializeInvestigationJson, sha256Prefixed } from './investigationHash';
@@ -274,7 +275,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
       supersedes: world.manifest.artifactId,
     });
     const indexUri = 'session://investigation/index.json';
-    const index = JSON.parse(resolver.read(SESSION_ID, indexUri).text ?? '{}') as {
+    const index = JSON.parse(readArtifactPage(resolver, SESSION_ID, indexUri).text ?? '{}') as {
       artifacts: Array<{ artifactId: string; status: string; supersedes?: string }>;
     };
     index.artifacts.find((item) => item.artifactId === world.manifest.artifactId)!.status = 'superseded';

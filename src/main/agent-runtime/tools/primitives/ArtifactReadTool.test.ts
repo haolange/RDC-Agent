@@ -10,8 +10,15 @@ vi.mock('./archivedJournalMessage', () => ({ readArchivedJournalMessage: archive
 vi.mock('electron', () => ({ nativeImage: { createFromBuffer: decodeImage } }));
 vi.mock('../../../rdc/RecordedRdcRequest', () => ({ materializeRecordedRdcRequest: recordedRequest }));
 
+// A page read is the checked load and then the page over it; `read` stands for both, asked of the loaded artifact.
 vi.mock('../../../sessions/artifacts/SessionArtifactResolver', () => ({
-  sessionArtifactResolver: { read },
+  sessionArtifactResolver: {
+    load: async (sessionId: string, uri: string, options: object) => ({ sessionId, uri, ...options }),
+  },
+}));
+vi.mock('../../../sessions/artifacts/sessionArtifactPage', () => ({
+  artifactPage: (loaded: { sessionId: string; uri: string; expectedHash?: string }, options: object) =>
+    read(loaded.sessionId, loaded.uri, { ...options, expectedHash: loaded.expectedHash }),
 }));
 
 import { SessionArtifactError } from '../../../sessions/artifacts/sessionArtifactContract';
@@ -42,7 +49,7 @@ describe('ArtifactReadTool', () => {
       textView,
       search: { query: 'needle', totalMatches: 0, returnedMatches: 0 },
     });
-    const release = grantDelegatedArtifactAccess('child-text', 'parent-text', [uri], [], { read });
+    const release = grantDelegatedArtifactAccess('child-text', 'parent-text', [uri], [], { loadSync: read });
     read.mockClear();
     const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-text' };
     try {
@@ -216,7 +223,7 @@ describe('ArtifactReadTool', () => {
       offset: 1,
       limit: 1,
     });
-    const release = grantDelegatedArtifactAccess('child-inspect', 'parent-inspect', [uri], [], { read });
+    const release = grantDelegatedArtifactAccess('child-inspect', 'parent-inspect', [uri], [], { loadSync: read });
     read.mockClear();
     const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-inspect' };
     try {
@@ -298,7 +305,7 @@ describe('ArtifactReadTool', () => {
       multilineFields: [{ pointer: '/content/0/text/result/data/disassembly', queries: [literals[1]] }],
     }));
     const release = grantDelegatedArtifactAccess('child-dozen', 'parent-dozen', [uri], [], {
-      read: () => ({ hash }) as never,
+      loadSync: () => ({ hash }) as never,
     });
     const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-dozen' };
     try {
@@ -339,7 +346,7 @@ describe('ArtifactReadTool', () => {
       searchGroups: uri === granted ? [group('0.828125', 1), group('zzz', 0)] : [group('0.828125', 0), group('zzz', 0)],
     }));
     const release = grantDelegatedArtifactAccess('child-multi', 'parent-multi', [granted, second], [], {
-      read: () => ({ hash }) as never,
+      loadSync: () => ({ hash }) as never,
     });
     const context = { workspaceRoot: 'D:/ws', projectRootPath: 'D:/ws', projectId: 'p', sessionId: 'child-multi' };
     try {
@@ -563,7 +570,7 @@ describe('ArtifactReadTool', () => {
       [uri, 'session://tool-outputs/notes.txt'],
       [],
       {
-        read: () => ({ hash: 'f'.repeat(64) }) as never,
+        loadSync: () => ({ hash: 'f'.repeat(64) }) as never,
       },
     );
     try {

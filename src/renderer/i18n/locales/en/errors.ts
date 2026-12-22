@@ -217,7 +217,6 @@ export const enErrors = {
   'errors.COMPACTION_SOURCE_TOO_LARGE': 'The material is too large to compact safely. The existing context was kept.',
   'errors.CONTEXT_CANNOT_FIT':
     "The conversation no longer fits the model's context window. Compact it or start a new conversation.",
-  'errors.CONTEXT_WINDOW_CHANGED': 'The context changed while it was being read. Try again.',
   'errors.CONTEXT_WINDOW_INVALID': 'The saved context is damaged.',
   'errors.DECLARED_HANDOFF_NOT_FOUND': "That next step isn't one the plan offers.",
   'errors.DELEGATION_CAPSULE_INVALID': "The sub-agent request isn't valid.",
@@ -474,7 +473,6 @@ export const enErrors = {
   'errors.SUBAGENT_PARENT_PLAN_REQUIRED': "Delegating needs the current turn's prepared plan.",
   'errors.SUBAGENT_REPORT_INVALID': "The sub-agent's report isn't valid.",
   'errors.SUBAGENT_RESULT_REFERENCE_REQUIRED': 'The sub-agent result needs a saved reference.',
-  'errors.SUBAGENT_RESULT_VERIFY_FAILED': "The sub-agent result couldn't be saved reliably.",
   'errors.TASK_ARGUMENT_INVALID': "A Task field isn't valid.",
   'errors.TASK_BUDGET_EXECUTION_MISMATCH': "The Task's budget doesn't match its run.",
   'errors.TASK_BUDGET_ROOT_ID_MISMATCH': "The Task's budget record doesn't match.",

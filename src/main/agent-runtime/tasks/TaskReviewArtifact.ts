@@ -13,11 +13,11 @@ interface RecordStore {
 export async function currentTaskReviewArtifactHash(
   sessionId: string,
   uri: string,
-  resolver: Pick<SessionArtifactResolver, 'read'>,
+  resolver: Pick<SessionArtifactResolver, 'load'>,
   investigation: RecordStore,
 ): Promise<string | null> {
   try {
-    const hash = resolver.read(sessionId, uri, { limit: 1 }).hash;
+    const { hash } = await resolver.load(sessionId, uri);
     if (!uri.startsWith('session://investigation/records/')) return hash;
     const snapshot = await investigation.snapshot(sessionId);
     const entry = snapshot.list().find((item) => item.contentUri === uri);

@@ -72,9 +72,8 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
       if (!result.resultHash) return false;
       try {
         const { sessionArtifactResolver } = await import('../../sessions/artifacts/SessionArtifactResolver');
-        const verified = sessionArtifactResolver.read(sessionId, result.resultRef, {
+        const verified = await sessionArtifactResolver.load(sessionId, result.resultRef, {
           expectedHash: result.resultHash,
-          limit: 1,
         });
         return verified.hash === result.resultHash;
       } catch {

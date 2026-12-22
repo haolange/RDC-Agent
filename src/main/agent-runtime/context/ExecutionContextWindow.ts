@@ -1,5 +1,4 @@
 import fs from 'fs';
-import crypto from 'crypto';
 import { z } from 'zod';
 import { isSubagentScopeId } from '@shared/utils/executionScope';
 import { AppError } from '@shared/errors/appError';
@@ -77,7 +76,11 @@ function parseWindowState(bytes: Buffer): unknown {
     throw new AppError('CONTEXT_WINDOW_INVALID', 'persisted view is not JSON.', { cause: error });
   }
 }
-function restoreWindowMedia(owner: string, window: AgentMessage[], media: WindowMedia[]): AgentMessage[] {
+async function restoreWindowMedia(
+  owner: string,
+  window: AgentMessage[],
+  media: WindowMedia[],
+): Promise<AgentMessage[]> {
   const restored = structuredClone(window);
   const seen = new Set<string>();
   for (const entry of media) {
@@ -92,12 +95,16 @@ function restoreWindowMedia(owner: string, window: AgentMessage[], media: Window
     ) {
       throw new AppError('CONTEXT_WINDOW_INVALID', 'malformed retained media reference.');
     }
-    const image = sessionArtifactResolver.read(owner, entry.uri, { expectedHash: entry.hash, includeImageData: true });
-    if (!image.imageData || image.mimeType !== entry.mimeType || !image.mimeType.startsWith('image/')) {
+    const image = await sessionArtifactResolver.load(owner, entry.uri, { expectedHash: entry.hash });
+    if (image.mimeType !== entry.mimeType || !image.mimeType.startsWith('image/')) {
       throw new AppError('CONTEXT_WINDOW_INVALID', 'retained media is not the declared image.');
     }
     if (Array.isArray(message.content))
-      message.content[entry.blockIndex] = { type: 'image', data: image.imageData, mimeType: image.mimeType };
+      message.content[entry.blockIndex] = {
+        type: 'image',
+        data: image.bytes.toString('base64'),
+        mimeType: image.mimeType,
+      };
     seen.add(key);
   }
   return restored;
@@ -147,11 +154,7 @@ async function restoreInstalledWindow(input: {
     }))
     .sort((left, right) => right.modified - left.modified);
   for (const { uri } of candidates) {
-    const checked = sessionArtifactResolver.read(input.owner, uri, { limit: 1 });
-    const bytes = fs.readFileSync(sessionArtifactResolver.resolve(input.owner, uri).absolutePath);
-    if (crypto.createHash('sha256').update(bytes).digest('hex') !== checked.hash)
-      throw new AppError('CONTEXT_WINDOW_CHANGED', 'persisted view changed during read.');
-    const value = parseWindowState(bytes);
+    const value = parseWindowState((await sessionArtifactResolver.load(input.owner, uri)).bytes);
     const installedBy = WindowStateOwnerSchema.safeParse(value);
     if (!installedBy.success || installedBy.data.sessionId !== input.sessionId) continue;
     // The persisted fingerprint names the exact execution that installed
@@ -165,7 +168,9 @@ async function restoreInstalledWindow(input: {
       throw new AppError('CONTEXT_WINDOW_INVALID', `persisted view is incomplete: ${z.prettifyError(stored.error)}`);
     const record = {
       ...stored.data,
-      window: portableContextMessages(restoreWindowMedia(input.owner, stored.data.window, stored.data.media ?? [])),
+      window: portableContextMessages(
+        await restoreWindowMedia(input.owner, stored.data.window, stored.data.media ?? []),
+      ),
     };
     if (record.count > input.messages.length) continue;
     const prefix = input.messages.slice(0, record.count);
@@ -173,7 +178,7 @@ async function restoreInstalledWindow(input: {
       // An ended turn's journal holds image references where the installed window's retained tail held pixels, so
       // their portable hashes differ. Compare the archived journal and the retained tail by projection instead;
       // never accept a hash mismatch without this complete comparison.
-      const archived = readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
+      const archived = await readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
       const tailLength = record.count - archived.length;
       if (
         tailLength < 0 ||
@@ -188,7 +193,7 @@ async function restoreInstalledWindow(input: {
           )
       )
         continue;
-    } else readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
+    } else await readCompactionAuthorityJournal(input.sessionId, record.source, record.sourceHash);
     const tailLength = Math.max(0, record.window.length - 1);
     const tailStart = record.count - tailLength;
     const pinnedOffset =
@@ -295,7 +300,7 @@ export function createExecutionContextWindow(input: {
     verify: async (checkpoint) => {
       const source = sources.get(checkpoint.uri);
       if (!source) throw new AppError('COMPACTION_SOURCE_MISSING');
-      verifyCompactionAuthoritySource(input.sessionId, source);
+      await verifyCompactionAuthoritySource(input.sessionId, source);
       if (hashScopedResource(await readCompactionAuthorityState(input.sessionId)) !== source.stateHash) {
         throw new AppError(
           'COMPACTION_SOURCE_CHANGED',
@@ -312,7 +317,6 @@ export function createExecutionContextWindow(input: {
         JSON.stringify({ source: checkpoint.uri, sourceHash: checkpoint.hash, message }),
         { mimeType: 'application/json' },
       );
-      sessionArtifactResolver.read(owner, uri, { expectedHash: written.hash, limit: 1 });
       grantDelegatedOutput(input.sessionId, uri, written.hash);
       sources.clear();
     },
@@ -343,7 +347,6 @@ export function createExecutionContextWindow(input: {
         }),
         { mimeType: 'application/json' },
       );
-      sessionArtifactResolver.read(owner, uri, { expectedHash: written.hash, limit: 1 });
       grantDelegatedOutput(input.sessionId, uri, written.hash);
     },
   });

@@ -12,7 +12,7 @@ import {
   type InvestigationReport,
   type KnowledgeProposal,
 } from '@shared/types/renderdocInvestigation';
-import { FileIdentityMemo } from '../runtime/fileIdentityMemo';
+import { FileIdentityMemo, type CheckedFile } from '../runtime/fileIdentityMemo';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
 import {
   assertImageRefsReceipted,
@@ -39,9 +39,15 @@ import {
 } from './investigationInvariants';
 import { inferWorldStateId, isWorldStateBoundKind } from './investigationRecordKeys';
 import { worldStateBindError, worldStateResolvable } from './investigationArtifactWrite';
-import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import type { SessionArtifactLoad, SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 
 const contentKey = (sessionId: string, uri: string, expected: string) => `${sessionId}\n${uri}\n${expected}`;
+
+const checkedType = ({ absolutePath, identity, mimeType }: SessionArtifactLoad): CheckedFile<string> => ({
+  filePath: absolutePath,
+  identity,
+  value: mimeType,
+});
 
 /** The raw artifacts a record cites by hash, one list per Evidence or proposal item. */
 function citedArtifacts(record: InvestigationRecord): InvestigationContentRef[][] {
@@ -160,12 +166,9 @@ export class InvestigationRecordChecks {
     }
     const changed: string[] = [];
     await eachAtOnce([...cited], async ([key, { uri, expected }]) => {
-      const moved = await this.contentChecks.warm(key, async () => {
-        const { absolutePath, identity, mimeType } = await this.resolver.load(sessionId, uri, {
-          expectedHash: expected,
-        });
-        return { filePath: absolutePath, identity, value: mimeType };
-      });
+      const moved = await this.contentChecks.warm(key, async () =>
+        checkedType(await this.resolver.load(sessionId, uri, { expectedHash: expected })),
+      );
       if (moved) changed.push(uri);
     });
     await eachAtOnce([...receipts], (uri) => warmToolReceiptImageRefs(this.resolver, sessionId, uri));
@@ -175,10 +178,9 @@ export class InvestigationRecordChecks {
   assertContentRef(sessionId: string, uri: string, expectedHash: string): string {
     const expected = expectedHash.replace(/^sha256:/i, '');
     try {
-      return this.contentChecks.get(contentKey(sessionId, uri, expected), () => ({
-        value: this.resolver.read(sessionId, uri, { expectedHash: expected }).mimeType,
-        filePath: this.resolver.resolve(sessionId, uri).absolutePath,
-      }));
+      return this.contentChecks.get(contentKey(sessionId, uri, expected), () =>
+        checkedType(this.resolver.loadSync(sessionId, uri, { expectedHash: expected })),
+      );
     } catch (error) {
       if (error instanceof InvestigationError) throw error;
       if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_HASH_MISMATCH') {
