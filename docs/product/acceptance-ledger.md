@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-23：WhiteHair 压缩预估补验（ChatGPT OAuth）
+
+- 提交：`199f08f06`（与 `1ea591cef` 仅两份文档不同，RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`、darwin、Auto-review、ChatGPT Account Luna medium，Max 关。
+- 证据：`.local/I1222/G-OAuth/WhiteHair-G.zip`、`.local/I1222/G-OAuth/result.json`、`.local/I1222/G-OAuth/resource-diff.json`。
+- 新压缩偏差验收未通过。离线表 12 行，续测新增两行 error，卡片压缩前 781,420、781,474，均无压缩后估值、后续主链实报和偏差。H11、H12 保持阻塞。
+- 两次均报 `COMPACTION_SOURCE_TOO_LARGE: original evidence exceeds the safe compaction budget.`。阈值 80% 调至 50%，发「继续」，首次失败后仅重试一次，第二次失败停下并恢复 80%，保留 OAuth 配置。
+- 两回合共 13.196 秒，新增请求快照、用量记录、预算拒绝、正式复核均为 0。无新增结论、依据、独立参照或可逆实验。会话及备份保留。
+
 ## 2026-12-23：WhiteHair 压缩预估补验（G）
 
 - 提交：`1ea591cef`（RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`，Android darwin、Auto-review、OpenAI API Luna medium、Max 关。
