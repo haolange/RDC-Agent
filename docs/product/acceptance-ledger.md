@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-23：WhiteHair 跨 Provider 续测（S1、S3、S4）
+
+- 提交：`7509c2e29`（RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`，darwin，Auto-review，阈值 80%。未点恢复原位置，General 临时从 ChatGPT Account Sol high 切到 Google AI Studio Gemini 4 Hydrogen，结束后恢复按智能体配置及 Max。
+- 证据：`.local/I1222/S/WhiteHair-S.zip`、`.local/I1222/S/result.json`、`.local/I1222/S/resource-diff.json`。
+- S1 通过，首个主链请求实报输入 299,936 token，新增压缩 0 次。S3 通过，General 自行读取事件 3029，未出现 `RDC_RECOVERY_SCOPE_INVALID`。S4 未触发，`task_get` 调用 0 次。
+- 单独移除 EID 1248 片元着色器 %493 的 RelaxedPrecision 后发丝变暗，回滚复原，同路径空对照无变化。缺独立全精度或美术预期参照，未证实底层机制。Verifier 复审后按现状交付（partial），正式收尾复核 0 轮，设备断连 0 次。
+- 新回合耗时 41 分 36.958 秒，175 份请求快照中 174 份有用量，实报输入 25,344,303、输出 139,124 token。
+
 ## 2026-12-23：WhiteHair 按智能体配置续测（ChatGPT OAuth Sol high，Max 开）
 
 - 提交：`75ef792b1`（与 `1ea591cef` 仅两份文档不同，RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`、darwin、Auto-review，General 继承 GPT-6.2 Sol high，无会话覆盖。
