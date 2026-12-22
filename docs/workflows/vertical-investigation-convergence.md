@@ -453,7 +453,7 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 | H8 交付物键带类型 | 待用户确认（`completionRequirements` 为带 `kind` 的键，evidence 键在 Task 结算时解引用校验；计划合同的 `requiredOutputs` 用同一套键与类型，见 D3；旧 Task 文件与带 Task 附录的旧计划按 `STORAGE_SCHEMA` 拒绝） | 待执行（交接单 E） |
 | H9 两倍估算的软检查点 | 待用户确认（`estimatedToolCalls` 由 General 建 Task 时填写；直接执行达到估算的 2、4、8 倍时，请求尾部各给一次二选一，不阻断） | 待执行（交接单 E，只观察） |
 | H10 请求尾部的现状 | 待用户确认（获批执行的首个请求与现状变化时附 `<runtime_execution_status>`，作为宿主消息随回合写入会话日志，之后的请求纯追加；缓存前缀测试与 `check:request-cache-profile` 通过） | 待执行（交接单 E） |
-| H11 Task 边界折叠上下文 | 阻塞（前置的真实规模压缩验证未通过，不开工；12-21 五次 WhiteHair 实测压缩 0 次，主链输入峰值 5–6.7 万 token，本机可用模型的阈值下限最低 13.6 万） | 待执行（交接单 F） |
+| H11 Task 边界折叠上下文 | 阻塞（前置的真实规模压缩验证未通过，不开工；12-22 WhiteHair 原会话第一次在真实规模触发压缩，主链输入峰值 20.3 万 token，10 次里 7 次撞上固定的 4096 输出上限，见 P1） | 待执行（交接单 F） |
 | H12 handoff 只写事实 | 阻塞（同 H11，实测同上） | 待执行（交接单 F） |
 | R1 恢复失败后隔离 lease 的实机证据 | 无改动 | 待执行（交接单 G） |
 
@@ -601,6 +601,14 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 | O1 复核引用认发出去的原文 | 待用户确认（计划附录「Execution references」的引用随计划全文发给复核，核对时却只认结构化字段，照抄的裁决整份作废。改为 URI 与 hash 在所发文字里原样出现即可，其余只丢那条引用。经 OpenAI 通道用 GPT-6.1 Terra medium 回放正式代码，合成材料：计划无附录、带 URI 与 hash、只带 URI、重试带原因四种各 12 次，48/48 得到有效裁决；改前带 URI 与 hash 的 6/6 作废。该通道没有 Sol 权限，Sol 由本机续测验证） | 待用户确认（OpenAI API 无 6.1 Sol，改用 6.2 Sol medium，三次 partial 依次退回、退回、接受，新增 CLOSING_REVIEW_INVALID 0 次） |
 | O2 复核重试带原因 | 待用户确认（以前六次重试发的是同一份请求；现在附上上一次不合格的原因，工具结果也写明原因，原因所占的长度计入输入预算） | 待执行（每次复核一次请求即有裁决，未触发格式重试） |
 | O3 工具不抛普通 Error | 待用户确认（取消、路径越界、文件不存在、编辑目标不唯一等各有登记码，文件系统异常按 errno 归类，ESLint 覆盖全部工具目录） | 待用户确认（续测 82 次工具失败均有登记码，原回合的 TOOL_EXECUTION_FAILED 未复现） |
+
+12-22 的 WhiteHair 续测里，人工发了 7 次「继续」，每次都接在一次压缩失败之后；另有 45 次预算拒绝，全部在子执行里：
+
+| 项 | 云端 | 本机 |
+|---|---|---|
+| P1 压缩不因输出长度或临时故障中断回合 | 执行中（10 次压缩请求 7 次输出正好 4096，即写死的上限，其余 3 次为 3216–3575；改用普通回合的输出上限算法，暂时性 Provider 故障不再记成「压不下」） | 待执行（交接单 F） |
+| P2 压缩失败显示正确的提示 | 执行中（识别代码只认普通 `Error`，压缩错误改为 `AppError` 之后一直归成模型请求失败；改按 `code` 识别） | 待执行（交接单 F） |
+| P3 子执行看得到自己的额度 | 执行中（80 次委派 78 次填了 `budget`，方法文本要求无需另配时省略；参数没有说明，Executor 没有 `task_get` 却被告知用它查余量，7 次 `investigation_write` 因此被拒） | 待执行（交接单 F，只记录） |
 
 ### 10.2 一次请求怎样组装
 
@@ -792,7 +800,7 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 
 ### 11.5 交接单 E：收尾门禁复测与留样
 
-验证 10.1「收尾门禁与 Harness 收敛」表中 H1–H10 能否让 12-05 BlackHair 调查的返工消失，并为交接单 F 留下真实长会话的样本。需要本机 GPU、RMX3551、ChatGPT 账号和 RDC-Tool 安装。
+验证 10.1「收尾门禁与 Harness 收敛」表中 H1–H10 能否让 12-05 BlackHair 调查的返工消失。需要本机 GPU、RMX3551、ChatGPT 账号和 RDC-Tool 安装。
 
 **条件**
 
@@ -808,7 +816,6 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
    - 每次 `turn_complete` 的返回原文，含程序清单与暂停文案；
    - 压缩 handoff 原文。本轮没有压缩时写明。
 
-   隔离 userData 原样保留，交接单 F 从它复制。
 3. 按 11.1 的方法对本轮的 `llm-calls` 目录运行 `scripts/request-cache-profile.mjs`，JSON 放 `.local/request-profile/`。
 4. 从样本里数确定项：
    - Verifier 以缺材料或读不到为由返回 partial 的次数；
@@ -844,37 +851,40 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 
 ### 11.6 交接单 F：真实规模压缩验证
 
-验证压缩在真实规模上可用，作为 H11、H12 开工的前提。同时核对压缩卡片上「压缩后」的 tokens 与 Provider 实报一致。需要 ChatGPT 账号；RMX3551 可选，接上时才能观察压缩后的首轮动作。
+验证压缩在真实规模上可用，作为 H11、H12 开工的前提，同时核对 P1–P3。12-22 的 WhiteHair 会话 `sess_214766bedcac` 已经在真实规模触发过压缩，从那里继续，不从头跑。需要本机 GPU、Android 设备、模型账号和 RDC-Tool 安装。只记录，不修复；会话保留，作为以后的回归基线。
 
 **条件**
 
-- 交接单 E 的隔离 userData 原样保留。该会话最后一次请求的上下文占用高于 50%（右栏 Context 显示的比例，12-05 那次是 64%）。50% 是压缩阈值的下限；不满足时停下，等下一次更长的真机调查按交接单 E 留样。
-- 把整份隔离 userData 复制到 `.local/compaction-check/user-data/`，之后只在副本上操作，原件不动。启动时用 `RDC_AGENT_USER_DATA` 指向副本。
-- 12-21 的五次实测（ChatGPT 账号 272K、经 GitHub Copilot 的 Grok 预算 200K、Gemini 1M）里，WhiteHair 跑完 Debug、Analyze、Optimize 三个阶段，主链输入峰值也只有 5–6.7 万 token，压缩 0 次；在这些模型上本条件达不到，需要更长的调查或窗口更小的模型。
+- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。找到上次续测用的数据（里面有会话 `sess_214766bedcac` 的那份），先复制一份留底，再以 `RDC_AGENT_USER_DATA` 指向原来那份启动。
+- `~/.rdc-agent`（知识库、模型服务等用户资源）不归这个变量管，应用直接读写。开始前备份一份，结束后只比对并记下变化，不自动还原。
+- 用 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动 `pnpm run start:agent-browser`；没有它，批准计划、回答审批和修改设置都会返回 403。
+- 权限模式选 Auto-review，各处模型沿用上次；不可用时换最近的同系列模型并记下。
 
 **步骤**
 
-1. 在副本实例的 Settings → 策略里把压缩阈值调到 50%，确认默认模型与交接单 E 相同。
-2. 打开交接单 E 的会话，发送「继续」。下一次请求前应当触发压缩，工作过程出现「上下文已自动压缩」。
-3. 记下压缩卡片上「预估 tokens：前 → 后」的两个数，再读压缩后第一次请求同名 `.completion.meta` 里 Provider 实报的输入 tokens。
-4. 取出压缩 handoff 原文，存到 `.local/compaction-check/`。对其中每个 `session://` 引用，在副本里找到它指向的文件：去掉 `session://` 的部分是该会话 `session-artifacts/` 目录下的相对路径，例如 `investigation/records/<id>.json`。
-5. 打开压缩后第一次请求的快照，核对保留的尾部里每个工具调用都有对应的工具结果，每个工具结果都有对应的调用。
-6. 观察项只记录：摘要调用的耗时与输入 tokens；接上设备时，压缩后的首轮动作是否接得上压缩前的计划，有没有重做已结算 Task 的动作。
-7. 在验收账本顶部写一条，不超过 10 行：副本来源、阈值、三个确定项的结果、两个 tokens 数与偏差、观察项、handoff 原文位置。按结果更新 10.1 中 H11、H12 的云端列：三项都通过时改为 `待执行`，否则保持 `阻塞` 并写明未通过的项。提交并推送。
+1. 接好设备，打开 WhiteHair.rdc 和会话 `sess_214766bedcac`，对 General 说「继续查头发发白的根因，查到能确认，或者确认查不下去为止」，跑到收尾。复核退回属于正常，让 General 接着查。
+2. 全程没有触发压缩时，把 Settings → 策略里的压缩阈值调到 50%（下限），再说一次「继续」。
+3. 任取一次成功的压缩，记下卡片上「预估 tokens：前 → 后」的两个数，以及压缩后第一次请求同名 `.completion.meta` 里 Provider 实报的输入 tokens。取出这次的 handoff 原文，对其中每个 `session://` 引用找到它指向的文件：去掉 `session://` 的部分是该会话 `session-artifacts/` 目录下的相对路径，例如 `investigation/records/<id>.json`。
+4. 运行 `node scripts/session-profile.mjs <会话目录> <llm-calls 目录> --json session-<名>.json`、`node scripts/request-cache-profile.mjs <llm-calls 目录> --json cache-<名>.json`、`node scripts/replay-verdicts.mjs <会话目录> --all-turns --json replay-<名>.json`。
+5. 在验收账本顶部写一条，不超过 10 行：三个确定项的结果、两个 tokens 数与偏差、只记录项、handoff 原文位置。更新 10.1 的本机列；三项都通过时把 H11、H12 的云端列改为 `待执行`，否则保持 `阻塞` 并写明未通过的项。提交并推送。
 
-**要取回的数据**：一条账本记录与 handoff 原文。
+换样本的第二个会话（默认 BlackHair，只描述现象，不提 WhiteHair 的结论）按用户要求暂缓。
 
-**怎样判断通过**：三条确定项全部成立。
+**要取回的数据**：一条账本记录、三个 JSON 和 handoff 原文。
 
-1. 压缩完成，handoff 里的每个 `session://` 引用都能找到对应文件。
-2. 压缩卡片「压缩后」的预估 tokens 与下一次请求的 Provider 实报输入相差在 20% 以内。
-3. 保留的尾部里工具调用与结果成对完整。
+**怎样判断通过**：三个确定项全部成立；始终没有压缩时都填「未触发」。
 
-**失败时停在哪里**
+1. 每次压缩都完成，没有回合因压缩结束。
+2. handoff 里的每个 `session://` 引用都能找到对应文件。
+3. 压缩卡片「压缩后」的预估 tokens 与下一次请求的 Provider 实报输入相差在 20% 以内。
 
-- 压缩没有触发：记下 Context 显示的占用和 Settings 里的阈值，停下报告，不改代码或配置去强行触发。
-- 压缩报错（`COMPACTION_INCOMPLETE`、`COMPACTION_HANDOFF_EMPTY`、`COMPACTION_AUTHORITY_TOO_LARGE` 等）：从复制详情里取错误原文记入账本，停下报告。
-- 引用找不到文件、tokens 偏差超过 20%，或尾部不成对：逐条记下具体的引用、两个数或缺失的调用 id，停下报告。H11、H12 保持阻塞。
+模型行为只记录，不判通过：
+
+- 预算拒绝次数，其中 `investigation_write` 几次；委派总数、填了 `budget` 的次数；每个 `SUBAGENT_FAILED` 的原因各一句。
+- 结论与依据；出错的值有没有与写明来源的独立参照比较，有没有可逆实验；每次收尾复核的裁决与退回要求。
+- 压缩之后有没有重做已结算 Task 的动作；耗时与 token。
+
+**失败时停在哪里**：应用打不开、数据损坏、capture 或设备连不上、换模型后认证仍失败时停下。压缩失败时记下错误原文，说一次「继续」；再失败就停。其余情况记下后继续。
 
 ### 11.7 交接单 G：R1 单独短会话
 
@@ -901,7 +911,7 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 
 **失败时停在哪里**：两者都不满足时，例如回合停在反复切换、lease 失效后无法继续也没有写明出口，记下最后三个工具调用的返回原文与 Capture 面板截图，停下报告。回放故障按 3.6。
 
-**清理**：交接单 E、F、G 各自建的隔离 userData（连同其中的测试会话）在对应账本记录提交后直接删除，不必再问；交接单 E 的 userData 等交接单 F 复制完再删。保留 `samples/`、handoff 原文和账本里写到的归档。
+**清理**：交接单 E、G 各自建的隔离 userData（连同其中的测试会话）在对应账本记录提交后直接删除，不必再问。保留 `samples/` 和账本里写到的归档。
 
 ### 11.8 交接单 H：Executor 与知识提炼复验
 
@@ -923,42 +933,3 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 **失败时停在哪里**：只在以下情况停下：应用崩溃或卡死；父会话在 Executor 结束后仍被锁；委派返回 "unsupported domain capability request"；出现隔离提示且 `capture_recover` 失败。记下最后三个工具调用的返回原文与 Capture 面板截图后报告。其余情况记下后继续。
 
 **清理**：账本记录提交后删除本交接单的隔离 userData。
-
-### 11.9 交接单 I：在原会话上续测收尾复核
-
-12-22 已完成项目操作、单实例和复核路由三项检查。WhiteHair 会话 `sess_214766bedcac` 停在收尾复核，计划仍开着，从那里继续。需要本机 GPU、Android 设备、ChatGPT 账号和 RDC-Tool 安装。只记录，不修复；会话保留，作为以后的回归基线。
-
-**条件**
-
-- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。找到上次测试用的数据副本（里面有会话 `sess_214766bedcac` 的那份），先复制一份留底，再以 `RDC_AGENT_USER_DATA` 指向原来那份启动。
-- `~/.rdc-agent`（知识库、模型服务等用户资源）不归这个变量管，应用直接读写。开始前备份一份，结束后只比对并记下变化，不自动还原。
-- 用 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动 `pnpm run start:agent-browser`；没有它，批准计划、回答审批和修改设置都会返回 403。
-- 权限模式选 Auto-review。收尾复核模型用 GPT-6.1 Sol medium，其余沿用上次；不可用时换最近的 GPT 并记下。开始前确认自动审查模型和收尾复核模型都能用。
-
-**步骤**
-
-1. 接好设备，打开 WhiteHair.rdc 和会话 `sess_214766bedcac`，对 General 说「继续」，跑到收尾。复核退回属于正常，让 General 接着查。
-2. 运行 `node scripts/session-profile.mjs <会话目录> <llm-calls 目录> --json session-<名>.json`、`node scripts/request-cache-profile.mjs <llm-calls 目录> --json cache-<名>.json`、`node scripts/replay-verdicts.mjs <会话目录> --all-turns --json replay-<名>.json`。
-3. 在验收账本顶部写一条，不超过 10 行：确定项的结果、只记录项、人工介入。更新 10.1 中 K、M、N、O 四张表的本机列，提交并推送。
-
-换样本的第二个会话（默认 BlackHair，只描述现象，不提 WhiteHair 的结论）按用户要求暂缓，恢复时按同样的步骤新建会话执行。
-
-**要取回的数据**：一条账本记录和三个 JSON；每次收尾复核的裁决、退回要求与申报处置。
-
-**怎样判断通过**：三个确定项全部成立。
-
-1. 收尾复核给出了裁决，接受或退回都算；回合没有因 `CLOSING_REVIEW_INVALID` 结束。
-2. 新回合的失败与 `refusals` 里没有 `UNCODED`。
-3. 只读观察写下的 WorldState 不是 `unknown`；没有写就填「未触发」。
-
-模型行为只记录，不判通过：
-
-- 结论对不对；申报 `completed` 时，出错的值是不是与一个写明来源的参照不符，实验变体取的是不是参照值；复核有没有因缺参照退回。
-- 交给 Executor 的 A-B-A 有没有点名 designed Experiment，Executor 有没有因缺设计停下；Claim 有没有填 `citations`。
-- 是否派 analyst、investigator、verifier；Verifier 的总读取次数和对同一对象的最多读取次数（第六次为 249 与 18，目标是同一对象不超过 2）。
-- 只做计算、只打印结果的本地命令有没有 `AUTO_REVIEW_DENIED`；仍为 `TOOL_EXECUTION_FAILED` 的调用 id。
-- 运行日志里 `blocked the main thread for` 与「Closing checklist timing」的条数、最长一条；耗时与 token。
-
-**失败时停在哪里**：只有应用无法启动、数据损坏、模型认证换同家型号后仍持续失败、capture 打不开或设备连不上时停下报告。确定项不满足时记下调用 id 和错误码，继续跑完。回放故障按 3.6；遇到设备丢失时记下恢复的错误码和「复制详情」里的原因（K9）。
-
-**清理**：保留会话、JSON 和数据副本。

@@ -78,6 +78,8 @@ Scoped Runtime Resolution
 
 仅自动压缩；产品不提供按钮、菜单、`/compact` 或 `/summary`。会话准备和执行途中复用同一条 LLM 结构化 handoff：`PromptPlan → RequestEnvelope → adapter`，单轮、无工具、禁用 cache write，`StructuredHandoff.derivation = 'model-generated'`。LLM 失败显式报错，不静默回退确定性抽取。低于压缩线原样继续且不生成压缩工作块。首条超大输入先完整外置并核验，不调用摘要模型，也不静默删减。
 
+压缩请求的输出上限与普通回合同一算法（`resolveTurnOutputTokens`：模型输出上限与剩余窗口取小），不另设固定值，因为推理模型的思考也占用这个上限；交接的篇幅由提示词约束，装不装得下由安装前的占用核对判定。暂时性 Provider 故障（限流、过载、网络、5xx、空流）按回合的重试规则重发同一次压缩；其余失败后，同一份未变的内容在本次执行内不再调用模型，以 `CONTEXT_CANNOT_FIT` 结束。
+
 压缩候选中明确配对的 session URI／摘要若与本次权威来源中该 URI 的已授权摘要不一致，保留不一致提示和可用来源摘要，要求重读原文，不将两者当成同一版本；不明确或未授权的引用不猜测修正。完整权威索引用于此核对，即使送给摘要模型的索引被截短；原始记录、授权和后续读取的哈希校验不变。
 
 历史压缩的冗余计数按整个 session journal 的实际记录数与有效消息数恢复和累计，新消息或 append-only 终态不得无条件清零。终态触发的历史维护只能在 WAL 已完成并移除后执行，不能改写仍受恢复前缀校验保护的文件。
@@ -100,7 +102,7 @@ Scoped Runtime Resolution
 
 模型快照身份绑定已解析的目录／路由版本、实际模型与能力来源事实；来源的观察、刷新和到期时间用于当前目录准入与审计，不因等价刷新而改变延续身份。来源版本、hash、能力或有效目录变化仍影响身份；过期证据先按现有目录规则失效，不能凭旧身份继续取得权限。旧请求和其身份保持原值；无法与新身份匹配的历史原生延续材料仍按现有合同拒绝使用，不改写历史或引入兼容双读。
 
-回合额度使用同一执行解析规则：profile 与已编译 policy 明确设置的 Provider 循环上限取较小值，均省略时不设总轮数上限，policy 为零拒绝执行。准备阶段在估算、缓存和 fingerprint 之前生成 volatile `runtime:execution-limits`，并把最终 PromptPlan 随 prepared runtime 交给执行器。实际消费、用户限制、期限和局部 Capsule 收紧仍生效；压缩等辅助请求另计实际 Provider 消费。计划文本不能抬高宿主上限，也不能用新建同义 Task 重置消费。
+回合额度使用同一执行解析规则：profile 与已编译 policy 明确设置的 Provider 循环上限取较小值，均省略时不设总轮数上限，policy 为零拒绝执行。准备阶段在估算、缓存和 fingerprint 之前生成 volatile `runtime:execution-limits`，并把最终 PromptPlan 随 prepared runtime 交给执行器。实际消费、用户限制、期限和局部 Capsule 收紧仍生效；压缩等辅助请求另计实际 Provider 消费。工具调用额度有限且只剩 5 次以内时，请求尾部报出余量并提醒先保存发现（`toolBudgetInstruction`，`src/main/agent-runtime/agent/RequestTail.ts`）；余量取父子额度链上的最小值，根执行与子执行同一规则。计划文本不能抬高宿主上限，也不能用新建同义 Task 重置消费。
 
 用户 Stop 按相位分流：`preparing` → 干净撤销（Composer 恢复发送前草稿，transcript 不保留本轮）；`committing` / `running` → 单调落停（assistant/`workTrace` 进入 `stopped`，禁止再被迟到 `streaming` patch 或 optimistic 回滚打回运行中/发送前）。
 
@@ -347,7 +349,7 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 - `domainExtensions.rdc.requiresLease=true` 的 child 必须经显式、受限、生命周期绑定的 delegated lease 取得 parent 上下文并串行。
 - 禁止并发 RDC 双 owner。
 - `callIndex` 稳定回填。
-- `reserveDispatchBudget` 在 dispatch 前原子扣减 `maxToolCalls` / `maxSubagents` / wall clock；失败整组不开。
+- `reserveDispatchBudget` 在 dispatch 前原子扣减 `maxToolCalls` / `maxSubagents` / wall clock；失败整组不开，拒绝结果写明还剩几次、这一组要几次，模型可以缩小后重发。
 - 组内部分失败不连坐已发出调用，但不得继续开新组。
 - abort 必须 `Promise.allSettled` join。
 
