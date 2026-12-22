@@ -142,6 +142,6 @@ describe('grepTool', () => {
       context,
     );
     setTimeout(() => controller.abort(), 50);
-    await expect(outcome).rejects.toThrow(/Aborted/);
+    await expect(outcome).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

@@ -211,14 +211,13 @@ async function imageReadRefs(
   return Promise.all(
     images.map(async (image) => {
       if (!permitted || !root) return { ...image, readError: 'KNOWLEDGE_IMAGE_READ_SCOPE_UNAVAILABLE' };
+      const unavailable = { ...image, readError: 'KNOWLEDGE_IMAGE_PATH_UNAVAILABLE' };
+      if (path.isAbsolute(image.relativePath) || /^[a-z]:[\\/]/i.test(image.relativePath)) return unavailable;
       try {
-        if (path.isAbsolute(image.relativePath) || /^[a-z]:[\\/]/i.test(image.relativePath))
-          throw new Error('Absolute declaration');
         const target = await resolveWithinRoot(root, image.relativePath);
-        if (!isPathInside(root, target)) throw new Error('Escaped frozen root');
-        return { ...image, readImageArgs: { path: target } };
+        return isPathInside(root, target) ? { ...image, readImageArgs: { path: target } } : unavailable;
       } catch {
-        return { ...image, readError: 'KNOWLEDGE_IMAGE_PATH_UNAVAILABLE' };
+        return unavailable;
       }
     }),
   );

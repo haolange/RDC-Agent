@@ -1,5 +1,6 @@
 import path from 'path';
 import { randomUUID } from 'crypto';
+import { AppError } from '@shared/errors/appError';
 import { currentHost } from '../../../platform/host';
 import { defaultShellLocale } from '../../../platform/shell';
 import type { ShellKind } from '../../../runtime/ShellResolver';
@@ -45,7 +46,7 @@ export function wrapShellCommand(
     return wrapPowerShellCommand(command, marker);
   }
   if (!options.scriptPath || !options.spawnCwd) {
-    throw new Error('POSIX shell wrapper requires scriptPath and spawnCwd');
+    throw new AppError('TOOL_EXECUTION_FAILED', 'POSIX shell wrapper requires scriptPath and spawnCwd');
   }
   return wrapPosixCommand(options.scriptPath, marker, options.spawnCwd);
 }

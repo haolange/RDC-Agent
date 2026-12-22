@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { AppError } from '@shared/errors/appError';
 import { effectiveWebSearchServices, webSearchSecretRef } from '@shared/web-search/webSearchSettings';
 import { WEB_MAX_SOURCE_BYTES } from '../../../runtime/toolLimits';
 import { settingsService } from '../../../settings/settings-core/SettingsService';
@@ -126,7 +127,7 @@ export const webSearchTool: AgentTool<WebSearchParams, WebSearchDetails> = {
   async execute(_toolCallId, params, signal) {
     const query = params.query.trim();
     if (!query) {
-      throw new Error('Search query cannot be empty.');
+      throw new AppError('TOOL_ARGUMENTS_INVALID', 'Search query cannot be empty.');
     }
     return searchWeb(query, signal);
   },
@@ -154,9 +155,13 @@ async function fetchPublicText(
     'text/plain,text/markdown,text/html,application/json;q=0.9,*/*;q=0.5',
     WEB_MAX_SOURCE_BYTES,
   );
-  if (response.truncated) throw new Error(`Web source exceeds the ${WEB_MAX_SOURCE_BYTES} byte source limit.`);
+  if (response.truncated)
+    throw new AppError('WEB_SOURCE_UNREADABLE', `Web source exceeds the ${WEB_MAX_SOURCE_BYTES} byte source limit.`);
   if (createHash('sha256').update(response.text, 'utf8').digest('hex') !== response.bodyHash) {
-    throw new Error('Web source is not valid UTF-8; replacement text is not original source evidence.');
+    throw new AppError(
+      'WEB_SOURCE_UNREADABLE',
+      'Web source is not valid UTF-8; replacement text is not original source evidence.',
+    );
   }
   const selected = readWebTextPage(response.text, response.bodyHash, cursor);
   const title = extractHtmlTitle(response.text);

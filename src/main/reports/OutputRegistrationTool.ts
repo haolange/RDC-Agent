@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { AppError } from '@shared/errors/appError';
 import { generateEventId, nowIso } from '@shared/utils/id';
 import { runScopedStore } from '../sessions/store/RunScopedStore';
 import { assertFileReadBoundary } from '../runtime/FileOperationBoundary';
@@ -36,7 +37,8 @@ const isProjectInput = (projectRootPath: string, sourcePath: string): boolean =>
 };
 
 const readRequiredString = (value: unknown, label: string): string => {
-  if (typeof value !== 'string' || value.trim().length === 0) throw new Error(`${label} is required.`);
+  if (typeof value !== 'string' || value.trim().length === 0)
+    throw new AppError('TOOL_ARGUMENTS_INVALID', `${label} is required.`);
   return value.trim();
 };
 
@@ -73,7 +75,7 @@ export function createOutputRegistrationTool(
       requiresApproval: false,
     },
     async execute(_toolCallId, params, signal) {
-      if (signal?.aborted) throw new Error('Output publication cancelled.');
+      signal?.throwIfAborted();
       const sessionId = context.sessionId;
       const runId = context.runId;
       const projectRootPath = context.projectRootPath;
@@ -114,16 +116,16 @@ export function createOutputRegistrationTool(
       const artifactsDir = path.resolve(runRoot, 'artifacts');
       fs.mkdirSync(artifactsDir, { recursive: true });
       if (fs.lstatSync(artifactsDir).isSymbolicLink()) {
-        throw new Error('Artifact directory must not be a symbolic link.');
+        throw new AppError('SYMLINK_PATH_REJECTED', 'Artifact directory must not be a symbolic link.');
       }
       const realRunRoot = fs.realpathSync.native(runRoot);
       const realArtifactsDir = fs.realpathSync.native(artifactsDir);
       if (realArtifactsDir !== realRunRoot && !isInside(realRunRoot, realArtifactsDir)) {
-        throw new Error('Artifact directory escaped owning run root.');
+        throw new AppError('ARTIFACT_PATH_ESCAPE', 'Artifact directory escaped owning run root.');
       }
       const targetPath = path.resolve(artifactsDir, outputName);
       if (!isInside(artifactsDir, targetPath)) {
-        throw new Error('Output destination escaped artifact directory.');
+        throw new AppError('ARTIFACT_PATH_ESCAPE', 'Output destination escaped artifact directory.');
       }
       const bytes = fs.readFileSync(sourcePath);
       const sha256 = sha256Hex(bytes);

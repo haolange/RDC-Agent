@@ -1,5 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { AppError } from '@shared/errors/appError';
 import { assertFileReadBoundary, fileReadProtection } from '../../../runtime/FileOperationBoundary';
 import { getWorkspaceRoot, safeResolvePath, truncateOutput } from '../../../runtime/toolFiles';
 import {
@@ -78,7 +79,7 @@ export const grepTool: AgentTool<GrepParams, GrepDetails> = {
   effects: { reads: ['cwd', 'path'] },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     const workspaceRoot = getWorkspaceRoot(context);
     const root = params.path ? safeResolvePath(params.path, workspaceRoot, context) : workspaceRoot;
     assertFileReadBoundary(root);
@@ -94,7 +95,7 @@ export const grepTool: AgentTool<GrepParams, GrepDetails> = {
     } else if (stat.isDirectory()) {
       await walkAndSearch(root, workspaceRoot, regex, matches, matchedFiles, maxMatches, output, signal);
     } else {
-      throw new Error(`Unsupported path type: ${root}`);
+      throw new AppError('FILE_NOT_REGULAR', `Unsupported path type: ${root}`);
     }
 
     const rawText = matches.length > 0 ? matches.join('\n') : `(no matches for pattern "${params.pattern}")`;
@@ -117,7 +118,7 @@ export const grepTool: AgentTool<GrepParams, GrepDetails> = {
 
 function compilePattern(pattern: string, caseSensitive: boolean): RegExp {
   if (!pattern || !pattern.trim()) {
-    throw new Error('pattern cannot be empty');
+    throw new AppError('TOOL_ARGUMENTS_INVALID', 'pattern cannot be empty');
   }
   try {
     return new RegExp(pattern, caseSensitive ? 'g' : 'gi');
@@ -146,7 +147,7 @@ async function walkAndSearch(
   output: GrepScan,
   signal?: AbortSignal,
 ): Promise<void> {
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const entries = await fs.readdir(current, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     if (matches.length >= maxMatches) return;
@@ -172,7 +173,7 @@ async function searchFile(
   output: GrepScan,
   signal?: AbortSignal,
 ): Promise<void> {
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   if (matches.length >= maxMatches) return;
   const stat = await fs.stat(absolute).catch(() => null);
   if (!stat || !stat.isFile() || stat.size > GREP_MAX_FILE_BYTES) return;
@@ -183,7 +184,7 @@ async function searchFile(
   const lines = text.split(/\r?\n/);
   if (lines.some((line) => line.length > GREP_MAX_LINE_CHARS)) {
     const found = await searchLongLines(lines, regex, maxMatches - matches.length, signal);
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     for (const hit of found) {
       const preview = clippedPreview(lines[hit.lineIndex], hit.matchIndex, hit.matchLength);
       output.clippedLine ||= preview.clipped;
@@ -195,7 +196,7 @@ async function searchFile(
   const deadline = Date.now() + GREP_REGEX_TIMEOUT_MS;
   for (let index = 0; index < lines.length && matches.length < maxMatches; index += 1) {
     if (Date.now() > deadline) {
-      throw new Error(`grep pattern timed out after ${GREP_REGEX_TIMEOUT_MS}ms`);
+      throw new AppError('TOOL_TIMEOUT', `grep pattern timed out after ${GREP_REGEX_TIMEOUT_MS}ms`);
     }
     regex.lastIndex = 0;
     if (regex.test(lines[index])) {
@@ -214,10 +215,4 @@ function clippedPreview(line: string, matchIndex: number, matchLength: number): 
   if (end < line.length && /[\uD800-\uDBFF]/u.test(line[end - 1])) end -= 1;
   const text = `${start > 0 ? '…' : ''}${line.slice(start, end)}${end < line.length ? '…' : ''}`;
   return { text: `${text} [line preview clipped; full line searched]`, clipped: true };
-}
-
-function throwIfAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    throw new Error('Aborted');
-  }
 }

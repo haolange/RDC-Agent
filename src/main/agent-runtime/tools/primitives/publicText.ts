@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { AppError } from '@shared/errors/appError';
 import { fetchPublic, PublicRequestFailedError, type PublicFetchOptions } from '../../../runtime/net/publicEgress';
 import { WEB_MAX_REDIRECTS, WEB_MAX_RESPONSE_BYTES, WEB_MAX_SOURCE_BYTES } from '../../../runtime/toolLimits';
 
@@ -35,7 +36,10 @@ export async function requestPublicText(
       signal,
     });
   } catch (error) {
-    if (error instanceof PublicRequestFailedError) throw createNetworkError(error.url, error.cause);
+    if (error instanceof PublicRequestFailedError) {
+      signal?.throwIfAborted();
+      throw createNetworkError(error.url, error.cause);
+    }
     throw error;
   }
   const { response, finalUrl } = fetched;
@@ -100,7 +104,7 @@ async function readResponseBodyLimited(
   };
 }
 
-function createNetworkError(url: string, error: unknown): Error {
+function createNetworkError(url: string, error: unknown): AppError {
   const host = safeHost(url);
   const record = error && typeof error === 'object' ? (error as Record<string, unknown>) : {};
   const cause = record.cause && typeof record.cause === 'object' ? (record.cause as Record<string, unknown>) : {};
@@ -108,13 +112,15 @@ function createNetworkError(url: string, error: unknown): Error {
   const causeMessage = typeof cause.message === 'string' ? cause.message : '';
   const errorName = typeof record.name === 'string' ? record.name : '';
   const errorMessage = typeof record.message === 'string' ? record.message : String(error);
-  const isAbort = errorName === 'AbortError' || /abort|timed out/i.test(`${causeMessage} ${errorMessage}`);
-  const reason = isAbort
-    ? `request timed out after ${WEB_REQUEST_TIMEOUT_MS}ms or was aborted`
+  const timedOut = errorName === 'AbortError' || /abort|timed out/i.test(`${causeMessage} ${errorMessage}`);
+  const reason = timedOut
+    ? `request timed out after ${WEB_REQUEST_TIMEOUT_MS}ms`
     : [causeCode, causeMessage || errorMessage].filter(Boolean).join(' - ');
-  const next = new Error(`Network request failed for ${host}: ${reason || 'unknown network error'}`);
-  (next as Error & { cause?: unknown }).cause = error;
-  return next;
+  return new AppError(
+    timedOut ? 'TOOL_TIMEOUT' : 'PUBLIC_REQUEST_FAILED',
+    `Network request failed for ${host}: ${reason || 'unknown network error'}`,
+    { cause: error },
+  );
 }
 
 export function safeHost(rawUrl: string): string {

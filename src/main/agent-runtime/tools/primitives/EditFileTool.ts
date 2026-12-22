@@ -7,6 +7,7 @@
  */
 
 import * as fs from 'fs/promises';
+import { AppError } from '@shared/errors/appError';
 import { assertFileWriteBoundary } from '../../../runtime/FileOperationBoundary';
 import {
   assertTextReadable,
@@ -67,15 +68,13 @@ export const editFileTool: AgentTool<EditFileParams, EditFileDetails> = {
   effects: { writes: ['path'] },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+    signal?.throwIfAborted();
 
     if (params.old_text.length === 0) {
-      throw new Error('old_text 不能为空');
+      throw new AppError('TOOL_ARGUMENTS_INVALID', 'old_text 不能为空');
     }
     if (params.old_text === params.new_text) {
-      throw new Error('old_text 与 new_text 相同，无需编辑');
+      throw new AppError('TOOL_ARGUMENTS_INVALID', 'old_text 与 new_text 相同，无需编辑');
     }
 
     const workspaceRoot = requireMutationWorkspaceRoot(context);
@@ -84,17 +83,15 @@ export const editFileTool: AgentTool<EditFileParams, EditFileDetails> = {
     assertTextReadable(absolute, { maxBytes: TEXT_FILE_MAX_BYTES });
 
     const original = await fs.readFile(absolute, 'utf8');
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+    signal?.throwIfAborted();
 
     const firstIdx = original.indexOf(params.old_text);
     if (firstIdx < 0) {
-      throw new Error('old_text 未在文件中找到');
+      throw new AppError('EDIT_TARGET_NOT_FOUND', 'old_text 未在文件中找到');
     }
     const secondIdx = original.indexOf(params.old_text, firstIdx + params.old_text.length);
     if (secondIdx >= 0) {
-      throw new Error('old_text 在文件中出现多次，请提供更精确的上下文');
+      throw new AppError('EDIT_TARGET_AMBIGUOUS', 'old_text 在文件中出现多次，请提供更精确的上下文');
     }
 
     const updated = original.slice(0, firstIdx) + params.new_text + original.slice(firstIdx + params.old_text.length);

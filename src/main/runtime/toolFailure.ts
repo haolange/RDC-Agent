@@ -22,12 +22,35 @@ export function toolFailure(
   };
 }
 
-/** The code of a thrown failure: its own, a cancellation, or the general execution failure. */
+/** What each file-system errno means to the caller. A read or write on an open file names no path, only the errno. */
+const FILE_ERRNO_CODES: Readonly<Record<string, ErrorCode>> = {
+  ENOENT: 'FILE_NOT_FOUND',
+  ENOTDIR: 'FILE_NOT_FOUND',
+  EEXIST: 'FILE_ALREADY_EXISTS',
+  EISDIR: 'FILE_NOT_REGULAR',
+  EACCES: 'FILE_ACCESS_FAILED',
+  EBUSY: 'FILE_ACCESS_FAILED',
+  EIO: 'FILE_ACCESS_FAILED',
+  EMFILE: 'FILE_ACCESS_FAILED',
+  ENFILE: 'FILE_ACCESS_FAILED',
+  ENOSPC: 'FILE_ACCESS_FAILED',
+  EPERM: 'FILE_ACCESS_FAILED',
+  EROFS: 'FILE_ACCESS_FAILED',
+};
+
+/** The code of a Node system error: a program that could not start, or a file operation. */
+function systemErrorCode(error: NodeJS.ErrnoException): ErrorCode | undefined {
+  if (error.syscall?.startsWith('spawn')) return 'PROCESS_START_FAILED';
+  return error.code === undefined ? undefined : FILE_ERRNO_CODES[error.code];
+}
+
+/** The code of a thrown failure: its own, a cancellation, a system error's, or the general execution failure. */
 export function toolErrorCode(error: unknown): ErrorCode {
-  return (
-    errorCodeOf(error) ??
-    (error instanceof Error && error.name === 'AbortError' ? 'TOOL_CANCELLED' : 'TOOL_EXECUTION_FAILED')
-  );
+  const own = errorCodeOf(error);
+  if (own) return own;
+  if (!(error instanceof Error)) return 'TOOL_EXECUTION_FAILED';
+  if (error.name === 'AbortError') return 'TOOL_CANCELLED';
+  return systemErrorCode(error) ?? 'TOOL_EXECUTION_FAILED';
 }
 
 /** The same outcome presented with other content and details; a failure keeps its code. */

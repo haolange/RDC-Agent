@@ -49,8 +49,8 @@ export const errorContractRestrictions = [
     message: 'A rethrow inside catch passes { cause } so the original failure stays inspectable.',
   },
 ];
-// Task chain: every failure the model or the store can read is an AppError with a registered code.
-export const taskErrorRestrictions = ["NewExpression[callee.name='Error']", "CallExpression[callee.name='Error']"].map(
+// Task chain and tools: every failure the model or the store can read is an AppError with a registered code.
+export const plainErrorRestrictions = ["NewExpression[callee.name='Error']", "CallExpression[callee.name='Error']"].map(
   (selector) => ({
     selector,
     message: 'Throw AppError with a registered code (src/shared/errors/errorCodes.ts) instead of a plain Error.',
@@ -662,7 +662,13 @@ export default [
   },
   // Last, because a later block's no-restricted-syntax replaces an earlier one's.
   {
-    files: ['src/main/agent-runtime/tasks/**/*.ts'],
+    files: [
+      'src/main/agent-runtime/tasks/**/*.ts',
+      'src/main/agent-runtime/tools/**/*.ts',
+      'src/main/runtime/toolFiles.ts',
+      'src/main/reports/OutputRegistrationTool.ts',
+      'src/main/knowledge/KnowledgeTools.ts',
+    ],
     ignores: productionCode.ignores,
     rules: {
       'no-restricted-syntax': [
@@ -674,7 +680,7 @@ export default [
             ...inlineHexStyleRestrictions,
             ...processCodeRestrictions,
             ...syncStorageRestrictions,
-            ...taskErrorRestrictions,
+            ...plainErrorRestrictions,
           ].map((restriction) => [restriction.selector, restriction]),
         ).values(),
       ],

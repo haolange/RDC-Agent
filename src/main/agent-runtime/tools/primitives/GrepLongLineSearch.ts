@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { AppError } from '@shared/errors/appError';
 import { lifecycleLedger } from '../../../runtime/LifecycleLedger';
 import { GREP_REGEX_TIMEOUT_MS } from '../../../runtime/toolLimits';
 import type { GrepWorkerMatch, GrepWorkerRequest, GrepWorkerResponse } from '../../../workers/grepRegexWorker';
@@ -14,7 +15,7 @@ export function searchLongLines(
   limit: number,
   signal?: AbortSignal,
 ): Promise<GrepWorkerMatch[]> {
-  if (signal?.aborted) return Promise.reject(new Error('Aborted'));
+  if (signal?.aborted) return Promise.reject(signal.reason);
   // The bundle ships the compiled worker beside this module; from source, Node strips the worker's types.
   const bundledWorker = path.join(__dirname, 'grepRegexWorker.js');
   const runsFromBundle = fs.existsSync(bundledWorker);
@@ -25,10 +26,10 @@ export function searchLongLines(
     let settled = false;
     let executionTimer: NodeJS.Timeout | undefined;
     const startupTimer = setTimeout(
-      () => finish(new Error('grep worker startup timed out')),
+      () => finish(new AppError('TOOL_TIMEOUT', 'grep worker startup timed out')),
       WORKER_STARTUP_TIMEOUT_MS,
     );
-    const abort = () => finish(new Error('Aborted'));
+    const abort = () => finish(signal?.reason);
     const finish = (error?: Error, matches?: GrepWorkerMatch[]) => {
       if (settled) return;
       settled = true;
@@ -46,7 +47,7 @@ export function searchLongLines(
       if (message.type === 'ready') {
         clearTimeout(startupTimer);
         executionTimer = setTimeout(
-          () => finish(new Error(`grep pattern timed out after ${GREP_REGEX_TIMEOUT_MS}ms`)),
+          () => finish(new AppError('TOOL_TIMEOUT', `grep pattern timed out after ${GREP_REGEX_TIMEOUT_MS}ms`)),
           GREP_REGEX_TIMEOUT_MS,
         );
         worker.postMessage(request);
@@ -65,7 +66,7 @@ export function searchLongLines(
     worker.once('exit', (code) => {
       if (settled) return;
       lifecycleLedger.record({ kind: 'worker_thread_exited', worker: 'grep-regex', reason: 'exit', exitCode: code });
-      finish(new Error(`grep worker exited with code ${code}`));
+      finish(new AppError('TOOL_EXECUTION_FAILED', `grep worker exited with code ${code}`));
     });
   });
 }

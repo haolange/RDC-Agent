@@ -398,7 +398,7 @@ describe('RuntimeToolAssembly', () => {
       abort.abort();
       await expect(
         tool.execute('cancelled', { skill_id: 'fixture', reference: 'references/binary.md' }, abort.signal),
-      ).rejects.toThrow('Aborted');
+      ).rejects.toMatchObject({ name: 'AbortError' });
       const body = await tool.execute('body', { skill_id: 'fixture' });
       expect(body.content).toEqual([{ type: 'text', text: '# fixture' }]);
       load.mockReturnValue(null);

@@ -82,14 +82,20 @@ async function runGit(cwd: string, args: string[], signal?: AbortSignal): Promis
     });
     return { stdout: result.stdout, stderr: result.stderr };
   } catch (error) {
-    const err = error as Error & { stdout?: string | Buffer; stderr?: string | Buffer; killed?: boolean };
+    signal?.throwIfAborted();
+    const err = error as NodeJS.ErrnoException & {
+      stdout?: string | Buffer;
+      stderr?: string | Buffer;
+      killed?: boolean;
+    };
+    if (err.syscall?.startsWith('spawn')) throw error;
     if (err.killed || /timed out/i.test(err.message)) {
-      throw new Error(`git command timed out after ${GIT_TIMEOUT_MS}ms`, { cause: error });
+      throw new AppError('TOOL_TIMEOUT', `git command timed out after ${GIT_TIMEOUT_MS}ms`, { cause: error });
     }
     const output = [String(err.stdout ?? '').trim(), String(err.stderr ?? '').trim(), err.message]
       .filter(Boolean)
       .join('\n');
-    throw new Error(output, { cause: error });
+    throw new AppError('GIT_COMMAND_FAILED', output, { cause: error });
   }
 }
 
@@ -99,7 +105,7 @@ async function resolveGitRoot(workspaceRoot: string, signal?: AbortSignal): Prom
   // Accept equal roots, workspace-inside-repo, or repo-inside-workspace; reject unrelated trees.
   const related = isWithinRoot(gitRoot, workspaceRoot) || isWithinRoot(workspaceRoot, gitRoot);
   if (!related) {
-    throw new Error(`Git root ${gitRoot} is outside workspace ${workspaceRoot}`);
+    throw new AppError('FILE_PATH_OUTSIDE_WORKSPACE', `Git root ${gitRoot} is outside workspace ${workspaceRoot}`);
   }
   return gitRoot;
 }
@@ -107,10 +113,10 @@ async function resolveGitRoot(workspaceRoot: string, signal?: AbortSignal): Prom
 function validateGitPath(input: string): string {
   const value = input.trim().replace(/\\/g, '/');
   if (!value || value.includes('\0') || value.startsWith('/') || /^[A-Za-z]:/.test(value)) {
-    throw new Error(`Invalid git path: ${input}`);
+    throw new AppError('TOOL_ARGUMENTS_INVALID', `Invalid git path: ${input}`);
   }
   if (value.split('/').includes('..')) {
-    throw new Error(`Invalid git path: ${input}`);
+    throw new AppError('TOOL_ARGUMENTS_INVALID', `Invalid git path: ${input}`);
   }
   return value;
 }
@@ -313,7 +319,7 @@ export const gitCommitTool: AgentTool<GitCommitParams, GitDetails> = {
   async execute(_toolCallId, params, signal, _onUpdate, context) {
     const message = params.message.trim();
     if (!message) {
-      throw new Error('Commit message is required.');
+      throw new AppError('TOOL_ARGUMENTS_INVALID', 'Commit message is required.');
     }
     const root = requireMutationWorkspaceRoot(context);
     return executeGit(['commit', '-m', message], root, signal);

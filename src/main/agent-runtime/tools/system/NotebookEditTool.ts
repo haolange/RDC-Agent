@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { z } from 'zod';
+import { AppError } from '@shared/errors/appError';
 import { assertFileReadBoundary } from '../../../runtime/FileOperationBoundary';
 import {
   assertFileSizeCap,
@@ -57,12 +58,12 @@ export const notebookEditTool: AgentTool<NotebookEditParams, NotebookEditDetails
   effects: { writes: ['notebook_path'] },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) throw new Error('Aborted');
+    signal?.throwIfAborted();
     const workspaceRoot = requireMutationWorkspaceRoot(context);
     const absolute = safeResolvePath(params.notebook_path, workspaceRoot, context);
     assertFileReadBoundary(absolute);
     if (path.extname(absolute).toLowerCase() !== '.ipynb') {
-      throw new Error(`notebook_edit requires a .ipynb file: ${absolute}`);
+      throw new AppError('TOOL_ARGUMENTS_INVALID', `notebook_edit requires a .ipynb file: ${absolute}`);
     }
     assertFileSizeCap(absolute, NOTEBOOK_MAX_BYTES, 'Notebook');
     assertTextReadable(absolute, { maxBytes: NOTEBOOK_MAX_BYTES });
@@ -72,16 +73,16 @@ export const notebookEditTool: AgentTool<NotebookEditParams, NotebookEditDetails
     try {
       value = JSON.parse(raw);
     } catch (error) {
-      throw new Error('Invalid notebook: not JSON', { cause: error });
+      throw new AppError('NOTEBOOK_INVALID', 'Invalid notebook: not JSON', { cause: error });
     }
     const parsed = NotebookSchema.safeParse(value);
     if (!parsed.success) {
-      throw new Error(`Invalid notebook: ${z.prettifyError(parsed.error)}`);
+      throw new AppError('NOTEBOOK_INVALID', `Invalid notebook: ${z.prettifyError(parsed.error)}`);
     }
     const notebook = parsed.data;
     const idx = params.cell_index;
     if (idx < 0 || idx >= notebook.cells.length) {
-      throw new Error(`Cell index ${idx} out of range (0..${notebook.cells.length - 1})`);
+      throw new AppError('EDIT_TARGET_NOT_FOUND', `Cell index ${idx} out of range (0..${notebook.cells.length - 1})`);
     }
     const cell = notebook.cells[idx];
     const oldSource = Array.isArray(cell.source) ? cell.source.join('') : cell.source;

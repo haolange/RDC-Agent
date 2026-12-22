@@ -245,7 +245,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
   permissionHint: 'readonly',
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) throw new Error('Aborted');
+    signal?.throwIfAborted();
     if (!context?.sessionId) {
       return toolFailure(
         'ARTIFACT_SESSION_DENIED',
