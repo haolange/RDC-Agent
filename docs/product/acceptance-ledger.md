@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-23：WhiteHair 按智能体配置续测（ChatGPT OAuth Sol high，Max 开）
+
+- 提交：`75ef792b1`（与 `1ea591cef` 仅两份文档不同，RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`、darwin、Auto-review，General 继承 GPT-6.2 Sol high，无会话覆盖。
+- 证据：`.local/I1222/G-Sol-Max/WhiteHair-G.zip`、`.local/I1222/G-Sol-Max/result.json`、`.local/I1222/G-Sol-Max/resource-diff.json`。
+- 新压缩偏差验收通过。离线 16 行保持一致，新增 1 次完成，卡片 781,672 → 132,416 token，下一次主链实报输入 129,078，偏差 +2.59%。
+- 阈值从 80% 调至 50%，打开 Max，发送一次「继续」。结束后恢复 80%，保留 Max 和会话。耗时 27 分 12.785 秒，150 次请求，输入 13,323,084、输出 66,016 token，预算拒绝 0 次。
+- EID 1248 写入发丝亮色，原始字节重算仅提供候选参照，未完成可逆实验。深度历史查询报 `RemoteServerConnectionLost (26)`，恢复报 `RDC_RECOVERY_SCOPE_INVALID`。General 以 blocked 收尾，未确认根因，正式复核 0 轮。
+
 ## 2026-12-23：WhiteHair 按智能体配置续测（ChatGPT OAuth Sol high）
 
 - 提交：`16caca444`（与 `1ea591cef` 仅两份文档不同，RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`、darwin、Auto-review。取消 Luna 覆盖，General 继承 GPT-6.2 Sol high，Max 关。
