@@ -1,5 +1,15 @@
 # Acceptance Ledger
 
+## 2026-12-22：交接单 F，WhiteHair 原会话真实规模压缩
+
+- 提交：`21232f404`（RDC-Tool `8fe58f7`）。Android、Auto-review、OpenAI API Luna medium、Max 关，续测 `sess_214766bedcac`。
+- 证据：`.local/I1222/H11/WhiteHair-F.zip`、`.local/I1222/H11/handoff.txt`、`.local/I1222/H11/verification.json`、`.local/I1222/H11/delta.json`（本机）。
+- 第 1、2 项通过。两次压缩均完成，无回合因压缩中断。首次交接的 15 处引用对应 14 个文件，全部存在。第 3 项未通过，卡片 240,606 → 84,439，下一请求实报输入 25,606，预估高出 229.76%。
+- 预算拒绝 0 次，其中 investigation_write 0 次。4 次 Verifier 委派均未填 budget，无首次填写原话。SUBAGENT_FAILED 0 次。压缩后未重做已结算任务的现场取样，主链仅两次恢复回放。
+- 5×5 区域在 EID 1242 全零、1248 全正。Verifier 接受本次读数，旧回放叠加图单列。未确认目标发丝及发白根因，无独立正常值参照或可逆实验。
+- partial 预检通过，正式裁决 0 次。Luna 额度耗尽，人工切 Terra、Sol 各说一次「继续」，均报无余额，选择器已切回 Luna。未调阈值。
+- 新增 3 回合共 1,102.803 秒，92 次请求中 88 次有用量，输入 9,074,670、输出 113,300 token。会话及备份保留，用户资源新增 16、修改 1、删除 0，未还原。
+
 ## 2026-12-22：交接单 I，WhiteHair Android 原会话续测
 
 - 提交：`c60aaffa2`（RDC-Tool `8fe58f7`）。`sess_214766bedcac`，OpenAI API Luna 1.2M medium、Max 关，自动审查 Luna high，6.1 Sol 不可用，复核改用 6.2 Sol medium，子代理 Terra medium。
