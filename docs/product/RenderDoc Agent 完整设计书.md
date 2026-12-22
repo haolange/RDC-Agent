@@ -1378,7 +1378,7 @@ Context 只保留：
 
 ### Level 2：Task / Episode Compact
 
-一个 Task 完成后，将大量 Action 压缩为：
+由子执行隔离实现，不在主链中途折叠。现场查询与分析在子执行自己的 Context 里完成，父级只收到结果和引用；原始轨迹留在子执行里，按引用读回。一个 Task 交回父级的内容包括：
 
 ```text
 Task Outcome
@@ -1389,6 +1389,8 @@ Unresolved Questions
 State Side Effects
 Follow-up Recommendations
 ```
+
+主链上不在每个 Task 结算时重写历史：重写会让其后的缓存前缀全部失效，代价高于省下的 Token。主链只在占用达到阈值时按 Level 3 压缩。
 
 ### Level 3：Mission Compact
 

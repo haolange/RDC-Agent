@@ -274,7 +274,8 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 - **结构化压缩**：仅自动压缩；产品不提供按钮、菜单、`/compact` 或 `/summary`。
   - 会话准备和执行途中复用 `PromptPlan → RequestEnvelope → adapter` 的单轮、无工具 model-generated `StructuredHandoff`（`derivation: 'model-generated'`）。
   - LLM 失败显式报错（Availability recoverable），不静默回退到确定性抽取。低于压缩线时原样继续，不生成压缩工作块。
-  - 输出上限与普通回合同一算法；暂时性 Provider 故障按回合的重试规则重发。
+  - 输出上限与普通回合同一算法；暂时性 Provider 故障按回合的重试规则重发。待压缩内容超过压缩模型窗口时分段压缩，前一段的交接并入后一段。
+  - 已安装的压缩窗口跨回合持久化，换模型、账号或 Provider 后继续使用；核验的是会话归属、原始 Journal 前缀与归档 hash。
   - 来源随消息走：宿主代发的用户角色消息带 `hostOrigin`（`host-prompt` 为用户点按钮后宿主发出的提示，如计划的「执行」；`recovery` 为输出截断后的续写）。模型看到一行宿主前缀，摘要器看到 `host:*` 标头，压缩后置顶的是用户本人的最新消息。权限判断仍只认会话记录的 `inputSource`。
 - **上下文构成**：每次模型调用的请求快照记下实际发出的 segments、生效工具、消息与 `composition`（未激活的延迟工具、可委派的 Agent）。`composeContext` 是唯一的计量函数：发送前估算、账本分类和上下文报告都由它算出，有 provider 实报输入时按实报校准。报告经 `workflow:getContextComposition` 从快照即时组装，全文经 `workflow:getContextNodeText` 分页读取，均按根会话所有权门控，不另落盘。快照按内容寻址：每次请求只写一份 manifest 与新出现的 part（消息、segments、tools 等），每条消息的计量按 part hash 缓存，发送时与回读时共用；旧格式的整份快照报 `STORAGE_SCHEMA`。快照不自动删除，「设置 › 常规」显示总占用并可在无运行中工作时清理。格式见 [`docs/architecture/rdc-runtime.md`](docs/architecture/rdc-runtime.md) 的「请求快照存储」。分类与界面见 [`docs/product/scoped-runtime-resources.md`](docs/product/scoped-runtime-resources.md) 与 [`docs/ui/workbench-and-transcript.md`](docs/ui/workbench-and-transcript.md)。
 - **上下文预算**：`contextTierPromptCap` = `maxPromptTokens ?? maxTotalTokens`，不扣模型输出上限。

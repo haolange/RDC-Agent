@@ -533,21 +533,22 @@ Compact 使用原始 Journal、Task/执行记录及应用层组装的领域记�
 - 根会话的压缩输入除记录索引外，另带调查自己记录的未决工作内容：最新有效 Checkpoint 的 unresolvedFrontier 与开放 Challenge 的目标和 requiredFollowUp（有界），索引被裁剪时也保留。
 - 压缩提示要求区分获批计划中未执行的义务与实际工作；摘要无法完整保留时须引用原计划并标示需要重读。
 - 获批执行在安装派生 Checkpoint 后，应按冻结 URI/hash 重读计划并与 Task、证据状态对照，不把摘要遗漏当成完成。
-- 压缩前保存可按行读取的分块 JSON 权威 Checkpoint；模型看到有界权威记录，以及首次的原始文本或经来源与路由核验的已安装窗口加新增原始文本。
+- 压缩前保存可按行读取的分块 JSON 权威 Checkpoint；模型看到有界权威记录，以及首次的原始文本，或经来源核验的已安装窗口加新增原始文本。已有已安装窗口时，压缩输入与保留的尾部都不越过它已经概括的部分，不退回整份原始 Journal。
 - 权威索引本身超出模型输入上限时，模型只接收明确标注总数、收录数和遗漏数的部分索引；完整 Task、执行、产物和调查记录仍在带 URI/hash 的权威 Checkpoint 中，需要依赖遗漏项时须读取原件。
 - 已校验的旧 Checkpoint 若与当前 Journal 前缀一致，新 Checkpoint 只存新增原文及旧源 URI/hash/count；读取或恢复时校验完整引用链，未匹配时保留完整原文分块。
 - 完整原始前缀始终可按 URI/hash 复原，不逐条截去长消息尾部。
-- 保存失败、hash 复核失败或该增量输入仍超过安全界限时保留原 view，禁止静默丢失。
+- 压缩输入放不进压缩模型的窗口时按消息边界分段（助手消息与它的工具结果不拆开，除非这一组自己就放不下），每段一次请求，前一段的交接作为后一段的既有派生上下文，最后一段的交接才安装；放得下时仍是一次请求。
+- 保存失败、hash 复核失败、任一段失败或单条消息自己就超过窗口（`COMPACTION_SOURCE_TOO_LARGE`）时保留原 view，禁止静默丢失。
 - 原始图像/测量产物按 URI/hash 保留，摘要须保留来源资格、适用条件和反证的重验条件。送给摘要器的转录把图片就地写成同一段图片引用，归档 `media` 索引按 canonical `#N` 编号。
 - 宿主事实（`CompactionHostFacts`）不经摘要模型直接写入派生上下文：capture 身份、Task 状态、去重的工具失败、根会话调查记录里的未决工作（最新有效 Checkpoint 的 unresolvedFrontier 与开放 Challenge 的编号、目标和 requiredFollowUp，超出上限写明省略数），以及 Checkpoint 之前最后一次仍欠工作的收尾复核（未通过的依据与要求的动作，或复核未能完成），各带 `ref=#N`；之后被接受的声明使它消失。capture 行、未决工作与收尾复核不参与裁剪，超出预算时先裁 Task、再裁工具失败。
 - 转录按作者标头区分用户本人（`user`）与宿主代发（`host:host-prompt`、`host:recovery`），提示要求只把 `user` 块当用户约束；压缩后置顶用户本人的最新消息，不置顶宿主提示（获批计划由 `runtime:approved-execution-offer` 段每次重述）。
 - `artifact_read` 以 `journalMessage: N` 加 Checkpoint 的 URI/hash 读回原始第 N 条消息：先校验整条引用链，图片以引用呈现，超出一页的文本块标明截断而不静默丢弃。
 
-跨回合复用的压缩窗口必须通过原始 Journal 前缀、归档 hash 和已提交的来源执行身份核验，并与当前认证路由匹配（Provider、credential scope、endpoint、协议、binding、contract 不变）。
+跨回合复用的压缩窗口必须属于本会话，并通过原始 Journal 前缀与归档 hash 链核验。没有提交进 Journal 的执行留下的窗口对不上前缀，不会被采用。
 
-- 同一路由内仅模型、推理档位或聚合 Catalog revision 改变，不使已验证的可移植文本/图片失效；恢复时再次剥离旧 thinking、Provider response 与 output block 引用，当前 PromptPlan、工具目录和权限约束仍重新冻结；挡位 mode/revision 由主进程动态提供。
-- 不匹配的认证/路由或未知来源执行仍拒绝复用，不能通过重放全历史绕过来源验证。
-- 稳定 hash 使用有界增量序列化，保持原规范化字节与历史 hash；执行身份查询逐行扫描但不额外保留消息正文，不能为降低内存跳过坏行或来源校验。
+- 换模型、推理档位、账号、Provider 或 endpoint 都不使已核验的窗口失效：窗口只含会话自己的文本与图片，不采用时发给新路由的是同一会话更长的原始历史。恢复时再次剥离旧 thinking、Provider response 与 output block 引用，当前 PromptPlan、工具目录和权限约束仍重新冻结；挡位 mode/revision 由主进程动态提供。
+- 当前模型不接受图片输入时，窗口里的图片保留为文字引用，不还原像素。
+- 稳定 hash 使用有界增量序列化，保持原规范化字节与历史 hash，不能为降低内存跳过来源校验。
 
 压缩归档与已安装窗口保留的原生图片使用与 journal 相同的图片引用（同一像素得到同一段引用文本，因此归档投影与已含引用的 journal 前缀可直接比对）和 URI/hash 索引，不把 base64 再塞进受 2 MiB 文本上限约束的窗口 JSON。跨执行恢复须核对图片归属、hash、MIME 与消息/块位置，再恢复原始 vision bytes；缺失、篡改或位置冲突 fail-closed，不能静默替换为纯文本摘要。此类本地制品错误属于 Context 失败，不提示用户检查 Provider 账号或额度。
 
@@ -671,7 +672,7 @@ TaskRootBudget 是同一 TaskStore 中的持久预算记录，以 execution.root
 - 执行快照的旧计数不当作 live 余量，读取所得数据也不是 Provider 配额证明或未来资源预留（`isReservation=false`）；并发执行可随后消耗资源，派发仍走既有原子预留与 Capsule 校验。
 - 查询调用本身继续由正常工具调度记账。
 
-`task_get.requestUsage` 只读投影当前调用执行 scope 及其后代的已提交模型请求快照数，按 scope/turn 列出，包含失败、重试与辅助压缩请求；未启动 Task 也可核对既有规划消费。
+`task_get.requestUsage` 只读投影当前调用执行 scope 及其后代的已提交模型请求快照数，给出本执行、后代与合计三个数，包含失败、重试与辅助压缩请求；大小不随会话增长。未启动 Task 也可核对既有规划消费。
 
 - 子执行不能读取父级或兄弟的请求计数。
 - 投影仅扫描现有快照目录与提交文件名（跳过存放快照 part 的 `.blobs`），不读取 transcript、凭据或推理正文，不建立第二份账本或迁移历史。
