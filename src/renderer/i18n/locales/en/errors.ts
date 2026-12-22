@@ -214,7 +214,8 @@ export const enErrors = {
   'errors.COMPACTION_MEDIA_UNSUPPORTED': "An image in the context can't be archived. The existing context was kept.",
   'errors.COMPACTION_SOURCE_CHANGED': 'The conversation changed while compacting. The existing context was kept.',
   'errors.COMPACTION_SOURCE_MISSING': 'The material to compact is missing. The existing context was kept.',
-  'errors.COMPACTION_SOURCE_TOO_LARGE': 'The material is too large to compact safely. The existing context was kept.',
+  'errors.COMPACTION_SOURCE_TOO_LARGE':
+    'One message is larger than the compaction model can read. The existing context was kept. Switch to a model with a larger window, or start a new conversation.',
   'errors.CONTEXT_CANNOT_FIT':
     "The conversation no longer fits the model's context window. Compact it or start a new conversation.",
   'errors.CONTEXT_WINDOW_INVALID': 'The saved context is damaged.',

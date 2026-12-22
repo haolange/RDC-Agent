@@ -109,7 +109,7 @@
 | Session shell-state.json | Integrity | 写入 `{ state: { cwd } }`；只存 cwd 不存 env；其他格式写下的文件、无法解析或结构不合法时读报 `STORAGE_CORRUPT`（旁存损坏副本，原件留在原处） |
 | 非法历史 `workTrace` → null | Integrity | 读边界丢弃 |
 | Context 无法装入 → `CONTEXT_CANNOT_FIT` | Integrity | hard degrade 后仍失败则报错 |
-| 自动压缩失败（`COMPACTION_*`、`CONTEXT_CANNOT_FIT`） | 随错误码 | 保留原始内容并结束本回合，`CONVERSATION_CONTEXT_COMPACTION_FAILED`；按 `AppError.code` 识别，不从文字猜，不得误报为模型请求失败；其中的暂时性 Provider 故障先按下文 ErrorRecovery 重试，耗尽后仍按 Provider 故障报告；内容超过压缩模型窗口时先分段压缩，只有单条消息自己就放不下才报 `COMPACTION_SOURCE_TOO_LARGE`，提示写明换窗口更大的模型或新建对话 |
+| 自动压缩失败（`COMPACTION_*`、`CONTEXT_CANNOT_FIT`） | 随错误码 | 保留原始内容并结束本回合，`CONVERSATION_CONTEXT_COMPACTION_FAILED`；按 `AppError.code` 识别，不从文字猜，不得误报为模型请求失败；其中的暂时性 Provider 故障先按下文 ErrorRecovery 重试，耗尽后仍按 Provider 故障报告；内容超过压缩模型的窗口或输入上限时先分段压缩，只有单条消息或宿主状态自己就放不下才报 `COMPACTION_SOURCE_TOO_LARGE`，提示写明换窗口更大的模型或新建对话 |
 | 配置文件单文件 invalid + diagnostics | Integrity | 逐文件隔离，不拖垮列表 |
 | Provider stream buffer 超限 | Integrity | 8MiB fail-closed 截断会话步 |
 | 用户 Stop / abortAndJoin | Availability | join producers；丢弃迟到 event |
@@ -157,7 +157,7 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 | `rate_limit` / `network_error` / `server_error` | 均最多 **3** 次重试（`DEFAULT_MAX_RETRIES`），耗尽后 abort；`server_error` 为真实 HTTP 5xx。等待取 `max(指数退避, 服务端 Retry-After)`；服务端要求超过 **60s**（`MAX_RETRY_AFTER_MS`）时直接 abort 并写明要求的等待 |
 | `network_error`（`ProviderTimeoutError` 且 `afterContent`） | 不重试，直接 abort；`maxAttempts` 为 1 |
 | `overloaded` | HTTP **503/529**，或文案含 `at capacity` / `high demand` / `overloaded` / `service unavailable`；最多 **3** 次重试（`DEFAULT_MAX_RETRIES`）；连续 **3** 次（`OVERLOAD_SWITCH_THRESHOLD`）命中且存在不同的 fallback model 时 `switch_model` 并清零计数；无 fallback 则重试耗尽后 abort |
-| `prompt_too_long` | 先做一次 reactive compact；仍超长则 abort |
+| `prompt_too_long` | 先做一次 reactive compact；仍超长则 abort。压缩请求自己遇到它时把该段减半再发 |
 | `max_tokens` | 输出上限决策：先 reactive compact（未尝试时），再 `continue_prompt` 最多 **2** 次（`DEFAULT_MAX_RECOVERY_RETRIES`），耗尽后 abort |
 | `unknown` | 立即 abort |
 | `auth_error` | **401/403**；立即 abort |

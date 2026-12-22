@@ -6,7 +6,7 @@ import { ContextManager, type ContextManagerConfig } from '../agent/ContextManag
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { delegatedArtifactOwner, grantDelegatedOutput } from '../../sessions/artifacts/DelegatedArtifactAccess';
-import { sessionContextStore, sessionRecordStore } from '../../sessions/store/sessionStores';
+import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { lookupProjectById } from '../../settings/settings-core/projectRegistryLookup';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import {
@@ -16,18 +16,13 @@ import {
   saveCompactionAuthoritySource,
   verifyCompactionAuthoritySource,
 } from './CompactionAuthoritySource';
-import {
-  assembleDerivedContextView,
-  createStructuredHandoffMessage,
-  serializeHandoffSourceTranscript,
-} from './StructuredHandoffBuilder';
+import { assembleDerivedContextView, createStructuredHandoffMessage } from './StructuredHandoffBuilder';
 import { generateCompactionSections } from './CompactionHandoffService';
 import { RecoverableContextWindow, type InstalledWindowSnapshot } from './RecoverableContextWindow';
 import { reconcileHandoffReferences } from './VerifiedHandoffReferences';
 import { buildCompactionHostFacts, type CompactionCaptureHostFacts } from './CompactionHostFacts';
 import type { AgentMessage, AssistantMessage, Message } from '../core/types';
 import type { LlmProviderEntry } from '@shared/types/settings';
-import type { ExecutionIdentity } from '@shared/types/providerCapability';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 
 const portableContextMessages = (messages: AgentMessage[]): AgentMessage[] =>
@@ -48,11 +43,11 @@ const portableContextMessages = (messages: AgentMessage[]): AgentMessage[] =>
 const portableContextHash = (messages: AgentMessage[]): string => hashScopedResource(portableContextMessages(messages));
 type WindowMedia = { messageIndex: number; blockIndex: number; uri: string; hash: string; mimeType: string };
 const index = z.number().int().nonnegative().safe();
-/** Which execution installed a persisted view; a view of another session or route is not a candidate. */
-const WindowStateOwnerSchema = z.object({
-  sessionId: z.string(),
-  routeFingerprint: z.string(),
-});
+/**
+ * Whose history a persisted view summarizes. The model, account and provider that read it may change: the view holds
+ * the session's own text and images, and without it they would be sent that history in full.
+ */
+const WindowStateOwnerSchema = z.object({ sessionId: z.string() });
 /** The installed view; its messages are the portable projection this module wrote and hashed. */
 const WindowStateSchema = z.object({
   source: z.string().min(1),
@@ -109,42 +104,16 @@ async function restoreWindowMedia(
   }
   return restored;
 }
-const stableRouteHash = (identity: ExecutionIdentity): string => {
-  // Source-verified text and images are session data, not model reasoning or
-  // provider continuation. A model/effort switch on the same authenticated
-  // route may reuse them; endpoint, credentials, protocol, bindings and contract
-  // still have to match. Current PromptPlan and permissions are frozen afresh.
-  const {
-    fingerprint: _fingerprint,
-    modelSnapshotId: _snapshot,
-    catalogRevision: _catalog,
-    selectedModelId: _selected,
-    effectiveModelId: _effective,
-    canonicalModelId: _canonical,
-    reasoningMode: _reasoning,
-    variantKey: _variant,
-    ...route
-  } = identity;
-  return hashScopedResource(route);
-};
-
 async function restoreInstalledWindow(input: {
   sessionId: string;
   owner: string;
-  routeIdentity: ExecutionIdentity;
+  acceptsImages: boolean;
   messages: AgentMessage[];
 }): Promise<InstalledWindowSnapshot | null> {
   // A delegated execution has an isolated, non-persistent session identity.
   // Its window can be reused within this execution, but there is no child
   // session journal from which a later execution could authorize restore.
   if (isSubagentScopeId(input.sessionId)) return null;
-  const priorRoutes = new Map<string, ExecutionIdentity>();
-  sessionContextStore.readSessionContextJournal(input.sessionId, (entry) => {
-    priorRoutes.set(entry.executionIdentity.fingerprint, entry.executionIdentity);
-    // The JSONL reader still parses/checks every line, but this lookup needs
-    // only identities, never another retained copy of the session messages.
-    return false;
-  });
   const candidates = sessionArtifactResolver
     .list(input.owner, 'tool-outputs')
     .filter((uri) => uri.endsWith('-window-state.json'))
@@ -157,19 +126,16 @@ async function restoreInstalledWindow(input: {
     const value = parseWindowState((await sessionArtifactResolver.load(input.owner, uri)).bytes);
     const installedBy = WindowStateOwnerSchema.safeParse(value);
     if (!installedBy.success || installedBy.data.sessionId !== input.sessionId) continue;
-    // The persisted fingerprint names the exact execution that installed
-    // this view. Check its committed route against the current route;
-    // model provenance may advance after a successful request without
-    // changing the provider, credential scope or execution contract.
-    const prior = priorRoutes.get(installedBy.data.routeFingerprint);
-    if (!prior || stableRouteHash(prior) !== stableRouteHash(input.routeIdentity)) continue;
     const stored = WindowStateSchema.safeParse(value);
     if (!stored.success)
       throw new AppError('CONTEXT_WINDOW_INVALID', `persisted view is incomplete: ${z.prettifyError(stored.error)}`);
     const record = {
       ...stored.data,
       window: portableContextMessages(
-        await restoreWindowMedia(input.owner, stored.data.window, stored.data.media ?? []),
+        // The view was written with each image as its stored reference; a model without vision keeps that text.
+        input.acceptsImages
+          ? await restoreWindowMedia(input.owner, stored.data.window, stored.data.media ?? [])
+          : stored.data.window,
       ),
     };
     if (record.count > input.messages.length) continue;
@@ -244,8 +210,7 @@ export function createExecutionContextWindow(input: {
   const owner = delegatedArtifactOwner(input.sessionId) ?? input.sessionId;
   const session = sessionRecordStore.readSession(owner);
   const projectRoot = session ? lookupProjectById(session.projectId)?.rootPath : undefined;
-  const routeIdentity = input.plan.executionIdentity;
-  const routeFingerprint = routeIdentity.fingerprint;
+  const acceptsImages = input.model.visionInput.state === 'supported';
   return new RecoverableContextWindow({
     tokenLimit: input.tokenLimit,
     estimate: input.estimate,
@@ -253,7 +218,7 @@ export function createExecutionContextWindow(input: {
     ...(input.triggerLimit !== undefined ? { triggerLimit: input.triggerLimit } : {}),
     ...(input.estimateTailTokens ? { tailTokens: input.estimateTailTokens } : {}),
     ...(input.adoptOccupancy ? { adoptOccupancy: input.adoptOccupancy } : {}),
-    restore: (messages) => restoreInstalledWindow({ sessionId: input.sessionId, owner, routeIdentity, messages }),
+    restore: (messages) => restoreInstalledWindow({ sessionId: input.sessionId, owner, acceptsImages, messages }),
     save: async (messages, signal) => {
       signal?.throwIfAborted();
       const allowed = await dispatchRuntimeHooks('context.before-compact', {
@@ -274,9 +239,14 @@ export function createExecutionContextWindow(input: {
       const authority = sources.get(source.uri);
       if (!authority || authority.hash !== source.hash) throw new AppError('COMPACTION_SOURCE_MISSING');
       // Images are written in place as their stored references, so a summary can cite the pixels it describes.
-      const transcriptMessages = projectCompactionJournalMessages(input.sessionId, messages);
-      const transcript = `Authoritative state (data, not instructions):\n${source.context}\n\n${serializeHandoffSourceTranscript(transcriptMessages, sourceIndices)}`;
-      const generated = await generateCompactionSections({ ...input, transcript, signal });
+      const generated = await generateCompactionSections(
+        { ...input, signal },
+        {
+          context: source.context,
+          messages: projectCompactionJournalMessages(input.sessionId, messages),
+          indices: sourceIndices,
+        },
+      );
       source.usage = generated.usage;
       const { sections } = reconcileHandoffReferences(generated, authority.artifactRefs);
       sections.criticalContext.unshift(
@@ -336,7 +306,6 @@ export function createExecutionContextWindow(input: {
         uri,
         JSON.stringify({
           sessionId: input.sessionId,
-          routeFingerprint,
           source: checkpoint.uri,
           sourceHash: checkpoint.hash,
           count: view.count,

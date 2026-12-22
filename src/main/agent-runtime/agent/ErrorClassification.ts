@@ -40,7 +40,8 @@ const TEXT_RULES: readonly TextRule[] = [
   {
     category: 'prompt_too_long',
     matches: (raw) =>
-      includesAny(raw, ['context_length_exceeded', 'context length', 'maximum context length']) ||
+      includesAny(raw, ['context_length_exceeded', 'context length', 'exceeds the context window']) ||
+      raw.includes('input token count exceeds') ||
       (raw.includes('prompt') && raw.includes('long')) ||
       (raw.includes('input') && raw.includes('too') && raw.includes('long')),
   },

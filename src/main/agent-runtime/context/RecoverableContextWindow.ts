@@ -15,10 +15,13 @@ export interface ContextCheckpoint {
   usage?: { inputTokens: number; outputTokens: number };
 }
 export interface InstalledWindowSnapshot {
+  /** How many history messages the view stands for. */
   count: number;
   hash: string;
+  /** The summary, the pinned user input when it is older than the tail, then the retained tail. */
   window: AgentMessage[];
-  windowIndices?: Array<number | null>;
+  /** Each view message's place in the history; null for the summary. */
+  windowIndices: Array<number | null>;
 }
 
 export interface RecoverableContextWindowOptions {
@@ -47,27 +50,16 @@ export interface RecoverableContextWindowOptions {
   ) => Promise<void>;
 }
 
-function resolveHandoffIndices(
-  previous: InstalledWindowSnapshot | undefined,
-  previousMatches: boolean,
-  source: AgentMessage[],
-  end: number,
-): Array<number | null> {
-  if (!previousMatches || !previous || previous.count > end) {
-    return source.map((_, index) => index);
-  }
-  const priorIndices =
-    previous.windowIndices?.length === previous.window.length
-      ? previous.windowIndices
-      : previous.window.map((msg, idx) => (idx === 0 && msg.role === 'user' && msg.derivedContext ? null : idx));
-  const appendedIndices = source.slice(previous.count).map((_, offset) => previous.count + offset);
-  return [...priorIndices, ...appendedIndices];
+/** The first history message the view still holds as it was; what came before survives only in its summary. */
+function retainedFrom(view: InstalledWindowSnapshot): number {
+  let start = view.count;
+  for (let i = view.windowIndices.length - 1; i >= 0 && view.windowIndices[i] === start - 1; i -= 1) start -= 1;
+  return start;
 }
 
-/** Where canonical index `start` sits in the model window; -1 inside the part an installed view summarized. */
-function windowIndexOf(previous: InstalledWindowSnapshot | undefined, start: number): number {
-  if (!previous) return start;
-  return start >= previous.count ? previous.window.length + (start - previous.count) : -1;
+/** Where history message `start`, at or after `retainedFrom`, sits in the view followed by the messages after it. */
+function windowIndexOf(view: InstalledWindowSnapshot | undefined, start: number): number {
+  return view ? view.window.length + (start - view.count) : start;
 }
 
 function previousUnitStart(messages: readonly AgentMessage[], end: number): number {
@@ -78,6 +70,8 @@ function previousUnitStart(messages: readonly AgentMessage[], end: number): numb
 
 function selectRetainedTailStart(input: {
   messages: AgentMessage[];
+  /** The earliest message still at hand in its original form. */
+  floor: number;
   tailBudget: number;
   measureTail: (start: number) => number;
 }): {
@@ -86,11 +80,11 @@ function selectRetainedTailStart(input: {
   lastUser: number;
   externalizeInput: boolean;
 } {
-  const { messages, tailBudget, measureTail } = input;
+  const { messages, floor, tailBudget, measureTail } = input;
   const externalizeInput = messages.length === 1 && messages[0]?.role === 'user';
   if (externalizeInput) return { end: 1, minimalEnd: 1, lastUser: -1, externalizeInput: true };
 
-  const minimalEnd = previousUnitStart(messages, messages.length);
+  const minimalEnd = Math.max(floor, previousUnitStart(messages, messages.length));
   if (minimalEnd === 0) {
     throw new AppError('CONTEXT_CANNOT_FIT', 'current tool group exceeds the request budget; nothing was removed.');
   }
@@ -98,7 +92,7 @@ function selectRetainedTailStart(input: {
   let end = minimalEnd;
   while (end > 1) {
     const prev = previousUnitStart(messages, end);
-    if (prev <= 0 || measureTail(prev) > tailBudget) break;
+    if (prev < Math.max(floor, 1) || measureTail(prev) > tailBudget) break;
     end = prev;
   }
 
@@ -225,16 +219,20 @@ export class RecoverableContextWindow {
 
     // Retain up to 25% of trigger budget in raw recent messages without splitting tool groups, plus the latest user input.
     const tailBudget = Math.max(0, Math.floor(this.triggerLimit * COMPACTION_RETAIN_TAIL_RATIO));
-    const countedTail = (start: number): number | undefined => {
-      const windowIndex = windowIndexOf(matchedPrevious, start);
-      return windowIndex >= 0 ? this.options.tailTokens?.(window, windowIndex) : undefined;
-    };
+    const countedTail = (start: number): number | undefined =>
+      this.options.tailTokens?.(window, windowIndexOf(matchedPrevious, start));
     const measureTail = (start: number): number => countedTail(start) ?? this.options.estimate(messages.slice(start));
     const { end, minimalEnd, lastUser, externalizeInput } = selectRetainedTailStart({
       messages,
+      floor: matchedPrevious ? retainedFrom(matchedPrevious) : 0,
       tailBudget,
       measureTail,
     });
+    const addedFrom = matchedPrevious?.count ?? 0;
+    const windowIndices = [
+      ...(matchedPrevious?.windowIndices ?? []),
+      ...Array.from({ length: messages.length - addedFrom }, (_, offset) => addedFrom + offset),
+    ];
     const splitCandidates = end < minimalEnd ? [end, minimalEnd] : [end];
     this.pending = true;
     const compactionId = `compact-${sourceHash.slice(0, 24)}`;
@@ -246,11 +244,8 @@ export class RecoverableContextWindow {
         const source = structuredClone(messages.slice(0, currentEnd));
         const checkpoint = await this.options.save(source, signal);
         signal?.throwIfAborted();
-        const handoffInput =
-          matchedPrevious && matchedPrevious.count <= currentEnd
-            ? [...matchedPrevious.window, ...source.slice(matchedPrevious.count)]
-            : source;
-        const handoffIndices = resolveHandoffIndices(matchedPrevious, Boolean(matchedPrevious), source, currentEnd);
+        // Always what the model was reading, never the history an installed view already stands for.
+        const windowEnd = windowIndexOf(matchedPrevious, currentEnd);
         const message: AgentMessage = externalizeInput
           ? {
               role: 'user',
@@ -258,7 +253,12 @@ export class RecoverableContextWindow {
               content: `The complete current user input exceeds this request budget and has been saved without truncation at ${checkpoint.uri} sha256:${checkpoint.hash}. Read the original input through artifact_read before making decisions or acting. Follow its reconstruction and paging instructions. No part of the input has been visually inspected merely because this reference exists. If the original cannot be read with the current tools, ask for a focused scope and keep the task blocked. This reference grants no additional permission.`,
               derivedContext: { viewId: compactionId, handoffId: compactionId, sourceHash: checkpoint.hash },
             }
-          : await this.options.generate(handoffInput, checkpoint, signal, handoffIndices);
+          : await this.options.generate(
+              window.slice(0, windowEnd),
+              checkpoint,
+              signal,
+              windowIndices.slice(0, windowEnd),
+            );
         signal?.throwIfAborted();
         await this.options.verify(checkpoint);
         signal?.throwIfAborted();

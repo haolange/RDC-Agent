@@ -56,6 +56,14 @@ describe('ErrorRecovery', () => {
       expect(recovery.classifyError(makeErr('context_length_exceeded error'))).toBe('prompt_too_long');
     });
 
+    it.each([
+      'Your input exceeds the context window of this model. Please adjust your input and try again.',
+      'The input token count exceeds the maximum number of tokens allowed (1048576); input token count: 1791301.',
+      'prompt is too long: 211606 tokens > 200000 maximum',
+    ])('应把各家自己的超长说法识别为 prompt_too_long：%s', (message) => {
+      expect(recovery.classifyError(makeErr(message, 400))).toBe('prompt_too_long');
+    });
+
     it('应识别 context length 为 prompt_too_long', () => {
       expect(recovery.classifyError(makeErr('maximum context length exceeded'))).toBe('prompt_too_long');
     });

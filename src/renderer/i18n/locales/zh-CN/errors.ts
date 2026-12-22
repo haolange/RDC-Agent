@@ -193,7 +193,8 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.COMPACTION_MEDIA_UNSUPPORTED': '上下文中有图片无法归档，已保留原有上下文。',
   'errors.COMPACTION_SOURCE_CHANGED': '压缩期间对话发生了变化，已保留原有上下文。',
   'errors.COMPACTION_SOURCE_MISSING': '待压缩的内容缺失，已保留原有上下文。',
-  'errors.COMPACTION_SOURCE_TOO_LARGE': '内容过大，无法安全压缩，已保留原有上下文。',
+  'errors.COMPACTION_SOURCE_TOO_LARGE':
+    '有一条内容超过当前压缩模型的上下文窗口，原有上下文已保留。请换用窗口更大的模型，或新建对话。',
   'errors.CONTEXT_CANNOT_FIT': '对话已超出模型的上下文窗口，请压缩或新建对话。',
   'errors.CONTEXT_WINDOW_INVALID': '已保存的上下文已损坏。',
   'errors.DECLARED_HANDOFF_NOT_FOUND': '该下一步不在计划提供的选项中。',

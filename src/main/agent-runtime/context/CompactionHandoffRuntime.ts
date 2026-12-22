@@ -10,18 +10,19 @@ import type { LlmProviderEntry } from '@shared/types/settings';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 import type { AssistantMessage } from '../core/types';
 
-export interface CompactionHandoffExecution {
+/** The frozen route, credentials and cancellation one execution compacts under. */
+export interface CompactionHandoffRoute {
   sessionId: string;
   provider: LlmProviderEntry;
   model: EffectiveModel;
   plan: RequestPlan;
   credentialHandle: string;
-  transcript: string;
   signal?: AbortSignal;
 }
 
-/** The execution with its output limit resolved from the transcript's size. */
-export interface CompactionHandoffRequest extends CompactionHandoffExecution {
+/** One transcript on that route, with its output limit resolved from the transcript's size. */
+export interface CompactionHandoffRequest extends CompactionHandoffRoute {
+  transcript: string;
   maxTokens: number;
 }
 

@@ -128,6 +128,38 @@ describe('recoverable model window', () => {
     expect(handoffInput).not.toContainEqual(messages[6]);
     expect(handoffInput.length).toBeLessThan(s.saved[1].length);
   });
+  it('compacts from the installed view when the retained tail alone would reach back past it', async () => {
+    // A lower threshold (a smaller model, or the setting itself) finds the view too large though little was added.
+    let tokenLimit = 6_000;
+    const s = setup();
+    const window = new RecoverableContextWindow({ ...s, tokenLimit: () => tokenLimit, estimate });
+    const messages: AgentMessage[] = [
+      user('Preserve normal highlights; unknown cause'),
+      ...Array.from({ length: 80 }, (_, i) => assistant(`${i}: ${'evidence '.repeat(10)}`)),
+    ];
+    const first = await window.prepare(messages);
+    const keptAt = messages.indexOf(first.messages[2]!);
+    expect(keptAt).toBeGreaterThan(60);
+
+    tokenLimit = 1_500;
+    s.generate.mockClear();
+    const next = [...messages, assistant('one short step')];
+    const second = await window.prepare(next);
+    const [handoffInput, , , indices] = s.generate.mock.calls[0]! as unknown as [
+      AgentMessage[],
+      unknown,
+      unknown,
+      Array<number | null>,
+    ];
+    expect(handoffInput[0]).toMatchObject({ derivedContext: expect.any(Object) });
+    expect(handoffInput).not.toContainEqual(messages[5]);
+    expect(indices[0]).toBeNull();
+    expect(handoffInput.slice(1)).toEqual(indices.slice(1).map((index) => next[index!]));
+    // The archive covers the history up to the retained tail, so the view can be verified against it later.
+    const tail = second.messages.slice(2);
+    expect(s.saved.at(-1)).toEqual(next.slice(0, next.length - tail.length));
+    expect(tail).toEqual(next.slice(-tail.length));
+  });
   it('invalidates a cached prefix when a user correction replaces old input', async () => {
     const s = setup();
     const messages = history();
