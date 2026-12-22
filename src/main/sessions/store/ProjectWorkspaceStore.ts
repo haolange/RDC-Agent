@@ -9,7 +9,6 @@ import { hashCaptureFile } from '../../runtime/captureContentHash';
 import { safePath } from '../../runtime/replayFileSafety';
 import { createExternalCaptureReference, verifyExternalCaptureReference } from '../../runtime/ExternalCaptureReference';
 import { ProjectRegistrySchema, SelectionStateSchema } from '../../runtime/projectRegistrySchema';
-import { withDirectoryFileLockSync } from './directoryFileLock';
 import type { ProjectRegistry, SelectionState } from './storageTypes';
 import type { ProjectInputRecord, ProjectRecord, SessionRecord } from '@shared/types/session';
 import type { StorageIo } from '../../runtime/StorageIo';
@@ -398,67 +397,32 @@ export class ProjectWorkspaceStore {
     ) {
       return structuredClone(this.registryCache.registry);
     }
-    return this.withRegistryLock(() => {
-      const lockedStat = statFileIfExists(this.registryPath);
-      if (
-        lockedStat &&
-        this.registryCache &&
-        this.registryCache.filePath === this.registryPath &&
-        this.registryCache.mtimeMs === lockedStat.mtimeMs &&
-        this.registryCache.size === lockedStat.size
-      ) {
-        return structuredClone(this.registryCache.registry);
-      }
-      const loaded = this.io.readJson(this.registryPath, ProjectRegistrySchema);
-      if (!loaded) {
-        const empty: ProjectRegistry = { projects: [] };
-        this.persistRegistryUnlocked(empty);
-        return empty;
-      }
-
-      const registry: ProjectRegistry = { projects: loaded.projects };
-      const normalizedProjects = registry.projects.map((project) => this.normalizeProjectRecord(project));
-      const changed = JSON.stringify(normalizedProjects) !== JSON.stringify(registry.projects);
-      registry.projects = normalizedProjects;
-      if (changed) {
-        this.persistRegistryUnlocked(registry);
-      } else if (lockedStat) {
-        this.registryCache = {
-          filePath: this.registryPath,
-          mtimeMs: lockedStat.mtimeMs,
-          size: lockedStat.size,
-          registry: deepFreeze(structuredClone(registry)),
-        };
-      }
-      return registry;
-    });
-  }
-
-  writeRegistry(registry: ProjectRegistry): void {
-    this.withRegistryLock(() => this.persistRegistryUnlocked(registry));
-  }
-
-  private withRegistryLock<T>(operation: () => T): T {
-    return withDirectoryFileLockSync(
-      path.dirname(this.registryPath),
-      {
-        lockFileName: '.registry.lock',
-        timeoutCode: 'PROJECT_REGISTRY_LOCK_TIMEOUT',
-      },
-      operation,
-    );
-  }
-
-  private loadRegistryUnlocked(): ProjectRegistry {
     const loaded = this.io.readJson(this.registryPath, ProjectRegistrySchema);
     if (!loaded) {
-      return { projects: [] };
+      const empty: ProjectRegistry = { projects: [] };
+      this.writeRegistry(empty);
+      return empty;
     }
-    return { projects: loaded.projects.map((project) => this.normalizeProjectRecord(project)) };
+
+    const registry: ProjectRegistry = { projects: loaded.projects };
+    const normalizedProjects = registry.projects.map((project) => this.normalizeProjectRecord(project));
+    const changed = JSON.stringify(normalizedProjects) !== JSON.stringify(registry.projects);
+    registry.projects = normalizedProjects;
+    if (changed) {
+      this.writeRegistry(registry);
+    } else if (stat) {
+      this.registryCache = {
+        filePath: this.registryPath,
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+        registry: deepFreeze(structuredClone(registry)),
+      };
+    }
+    return registry;
   }
 
   /** The only registry write; session locations found from the previous registry are dropped with it. */
-  private persistRegistryUnlocked(registry: ProjectRegistry): void {
+  writeRegistry(registry: ProjectRegistry): void {
     this.links.sessions.forgetSessionLocations();
     this.io.writeJsonAtomic(this.registryPath, registry);
     const stat = statFileIfExists(this.registryPath);
@@ -472,13 +436,15 @@ export class ProjectWorkspaceStore {
       : null;
   }
 
+  /**
+   * One read, change and write of the registry. It holds no lock: `instance.lock` keeps the user data directory to one
+   * process, and nothing here awaits, so no other caller runs in between. The mutator must stay synchronous.
+   */
   private mutateRegistry(mutator: (registry: ProjectRegistry) => void): ProjectRegistry {
-    return this.withRegistryLock(() => {
-      const registry = this.loadRegistryUnlocked();
-      mutator(registry);
-      this.persistRegistryUnlocked(registry);
-      return registry;
-    });
+    const registry = this.readRegistry();
+    mutator(registry);
+    this.writeRegistry(registry);
+    return registry;
   }
 
   readSelection(): SelectionState {

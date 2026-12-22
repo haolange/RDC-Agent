@@ -1,0 +1,14 @@
+{
+  "projectId": "second",
+  "name": "project",
+  "rootPath": "/tmp/rdc-agent-vitest-cVOjKw/temp/rdc-input-scan-D6utQx",
+  "inputsPath": "/tmp/rdc-agent-vitest-cVOjKw/temp/rdc-input-scan-D6utQx/.rdc-agent/inputs",
+  "resourcePath": "/tmp/rdc-agent-vitest-cVOjKw/temp/rdc-input-scan-D6utQx/.rdc-agent",
+  "knowledgePath": "/tmp/rdc-agent-vitest-cVOjKw/temp/rdc-input-scan-D6utQx/.rdc-agent/knowledge",
+  "slug": "project",
+  "inputsUpdatedAt": 1,
+  "createdAt": 1,
+  "updatedAt": 20,
+  "inputs": [],
+  "lastSessionId": "session-b"
+}

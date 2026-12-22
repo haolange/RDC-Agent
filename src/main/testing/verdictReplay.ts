@@ -14,7 +14,7 @@ import { agentManifestService } from '../settings/agent-manifests/AgentManifestS
 import { agentRuntimeConfigService } from '../settings/agent-manifests/AgentRuntimeConfigService';
 import { settingsService } from '../settings/settings-core/SettingsService';
 import { appPathService } from '../runtime/AppPathService';
-import { projectWorkspaceStore } from '../sessions/store/sessionStores';
+import { lookupProjectById } from '../settings/settings-core/projectRegistryLookup';
 import { toolToDefinition } from '../agent-runtime/agent/AgentTool';
 import { toolValidator } from '../agent-runtime/core/ToolValidator';
 import { scopedMemoryStores } from '../agent-runtime/memory/MemoryStore';
@@ -204,8 +204,7 @@ export function createReplayEnvironment(input: {
   const session = JSON.parse(fs.readFileSync(path.join(input.sessionDir, 'session.json'), 'utf8')) as {
     projectId?: unknown;
   };
-  const registered =
-    typeof session.projectId === 'string' ? projectWorkspaceStore.getProjectById(session.projectId)?.rootPath : null;
+  const registered = typeof session.projectId === 'string' ? lookupProjectById(session.projectId)?.rootPath : null;
   const projectRoot = input.projectRoot ?? registered ?? null;
   const assembly = createToolAssembly();
   const profiles = agentManifestService.getEffectiveProfiles(
