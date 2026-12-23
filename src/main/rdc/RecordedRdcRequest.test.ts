@@ -7,6 +7,7 @@ import { resolveDelegatedArtifactRead } from '../sessions/artifacts/DelegatedArt
 import { grantDelegatedArtifactAccess } from '../sessions/artifacts/DelegatedArtifactAccess';
 vi.mock('../sessions/store/sessionStores', () => ({}));
 vi.mock('../agent-runtime/context/SessionContextJournal', () => ({ sessionContextJournal: {} }));
+import { readArtifactPage } from '../testing/readArtifactPage';
 import { materializeRecordedRdcRequest } from './RecordedRdcRequest';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type { SessionContextTurnEntry } from '../agent-runtime/context/SessionContextJournal';
@@ -71,24 +72,24 @@ const envelope = () => ({
   ],
 });
 const read = vi.fn();
+/** The loaded output artifact the resolver hands over, holding this JSON. */
+const loaded = (value: unknown) => ({
+  uri,
+  hash,
+  mimeType: 'application/json',
+  bytes: Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)),
+});
 const write = vi.fn();
 const readEntries = vi.fn();
-const deps = { resolver: { read, write }, journal: { readEntries } };
+const deps = { resolver: { load: read, write }, journal: { readEntries } };
 beforeEach(() => {
   vi.clearAllMocks();
-  read.mockReturnValue({
-    uri,
-    hash,
-    mimeType: 'application/json',
-    bytes: 100,
-    text: JSON.stringify(envelope()),
-    truncated: false,
-  });
+  read.mockReturnValue(loaded(envelope()));
   write.mockImplementation((_session, target) => ({ uri: target, hash: 'b'.repeat(64) }));
   readEntries.mockReturnValue([entry()]);
 });
 describe('recorded RDC requests', () => {
-  it('indexes only the anchor operation, deduplicates replayed calls and exposes missing journal turns without declaring native coverage', () => {
+  it('indexes only the anchor operation, deduplicates replayed calls and exposes missing journal turns without declaring native coverage', async () => {
     const first = entry();
     first.messages.push({
       role: 'toolResult',
@@ -113,6 +114,7 @@ describe('recorded RDC requests', () => {
       timestamp: 124,
       content: [],
       details: {
+        code: 'RDC_NATIVE_FAILURE',
         ref: 'session://tool-outputs/private.json',
         hash,
         owner: 'other',
@@ -130,7 +132,7 @@ describe('recorded RDC requests', () => {
         .fn()
         .mockReturnValue([{ turnId: 'turn' }, { turnId: 'second' }, { turnId: 'interrupted' }, { turnId: 'active' }]),
     };
-    const result = materializeRecordedRdcRequest(
+    const result = await materializeRecordedRdcRequest(
       { ...context, turnId: 'active' },
       uri,
       hash,
@@ -167,7 +169,7 @@ describe('recorded RDC requests', () => {
     'experiment-conflict',
     'operation-conflict',
     'tool-conflict',
-  ])('fails closed for an operation index with %s', (mode) => {
+  ])('fails closed for an operation index with %s', async (mode) => {
     if (mode === 'conflict') readEntries.mockReturnValue([entry(), entry({ shader_debug_id: 'different' })]);
     if (mode === 'operation-conflict' || mode === 'tool-conflict') {
       const other = entry();
@@ -190,14 +192,14 @@ describe('recorded RDC requests', () => {
     }
     const history =
       mode === 'coverage-unavailable' ? undefined : { readConversationHistory: vi.fn().mockReturnValue([]) };
-    expect(() => materializeRecordedRdcRequest(context, uri, hash, { ...deps, history }, true)).toThrow(
+    await expect(materializeRecordedRdcRequest(context, uri, hash, { ...deps, history }, true)).rejects.toThrow(
       /ARTIFACT_REQUEST_(UNAVAILABLE|CONFLICT)/,
     );
     expect(write).not.toHaveBeenCalled();
   });
   it.each(['missing', 'null', 'array', 'string'])(
     'preserves %s args and failed returns as recorded requests without claiming valid native invocation',
-    (shape) => {
+    async (shape) => {
       const e = entry();
       const request = {
         operation,
@@ -212,9 +214,10 @@ describe('recorded RDC requests', () => {
         isError: true,
         timestamp: 124,
         content: [],
+        details: { code: 'TOOL_ARGUMENTS_INVALID' },
       });
       readEntries.mockReturnValue([e]);
-      materializeRecordedRdcRequest(
+      await materializeRecordedRdcRequest(
         context,
         uri,
         hash,
@@ -225,7 +228,7 @@ describe('recorded RDC requests', () => {
       expect(row).toMatchObject({ request, argumentsShape: shape, recordedReturns: [{ isError: true }] });
     },
   );
-  it('keeps a real index hash-bound, separate from its anchor and outside any old child grant', () => {
+  it('keeps a real index hash-bound, separate from its anchor and outside any old child grant', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-recorded-index-'));
     try {
       fs.writeFileSync(path.join(root, 'session.json'), '{}');
@@ -237,61 +240,63 @@ describe('recorded RDC requests', () => {
         journal: { readEntries },
         history: { readConversationHistory: vi.fn().mockReturnValue([]) },
       };
-      const index = materializeRecordedRdcRequest(context, uri, saved.hash, indexDeps, true);
+      const index = await materializeRecordedRdcRequest(context, uri, saved.hash, indexDeps, true);
       expect(
-        JSON.parse(resolver.read('parent', index.uri, { expectedHash: index.hash }).text!).coverage
+        JSON.parse(readArtifactPage(resolver, 'parent', index.uri, { expectedHash: index.hash }).text!).coverage
           .matchingUniqueToolCallCount,
       ).toBe(1);
-      expect(resolver.read('parent', uri, { expectedHash: saved.hash }).text).toBe(original);
+      expect(readArtifactPage(resolver, 'parent', uri, { expectedHash: saved.hash }).text).toBe(original);
       const release = grantDelegatedArtifactAccess('index-child', 'parent', [uri], [], resolver);
       try {
         expect(() => resolveDelegatedArtifactRead('index-child', index.uri)).toThrow('ARTIFACT_SESSION_DENIED');
-        expect(() =>
+        await expect(
           materializeRecordedRdcRequest({ ...context, sessionId: 'index-child' }, uri, saved.hash, indexDeps, true),
-        ).toThrow('ARTIFACT_SESSION_DENIED');
+        ).rejects.toThrow('ARTIFACT_SESSION_DENIED');
       } finally {
         release();
       }
-      expect(() =>
+      await expect(
         materializeRecordedRdcRequest({ ...context, excludeRdcLeaseTools: true }, uri, saved.hash, indexDeps, true),
-      ).toThrow('ARTIFACT_SESSION_DENIED');
-      expect(() => materializeRecordedRdcRequest(context, uri, '0'.repeat(64), indexDeps, true)).toThrow(
+      ).rejects.toThrow('ARTIFACT_SESSION_DENIED');
+      await expect(materializeRecordedRdcRequest(context, uri, '0'.repeat(64), indexDeps, true)).rejects.toThrow(
         'ARTIFACT_HASH_MISMATCH',
       );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
-  it('preserves recorded experiment linkage and rejects invalid experiment ids instead of merging them', () => {
+  it('preserves recorded experiment linkage and rejects invalid experiment ids instead of merging them', async () => {
     const e = entry();
     if (e.messages[0].role === 'assistant' && e.messages[0].content[0].type === 'toolCall')
       e.messages[0].content[0].arguments = { rdc: { operation, args: {}, experimentId: 'experiment' } };
     readEntries.mockReturnValue([e]);
-    materializeRecordedRdcRequest(context, uri, hash, deps);
+    await materializeRecordedRdcRequest(context, uri, hash, deps);
     expect(JSON.parse(write.mock.calls[0][2]).request.experimentId).toBe('experiment');
     if (e.messages[0].role === 'assistant' && e.messages[0].content[0].type === 'toolCall')
       e.messages[0].content[0].arguments = { rdc: { operation, args: {}, experimentId: 123 } };
-    expect(() => materializeRecordedRdcRequest(context, uri, hash, deps)).toThrow('ARTIFACT_REQUEST_UNAVAILABLE');
+    await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow(
+      'ARTIFACT_REQUEST_UNAVAILABLE',
+    );
   });
-  it('binds real artifact bytes, preserves the original, and requires an explicit grant to read the new witness', () => {
+  it('binds real artifact bytes, preserves the original, and requires an explicit grant to read the new witness', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-recorded-request-'));
     try {
       fs.writeFileSync(path.join(root, 'session.json'), '{}');
       const resolver = new SessionArtifactResolver({ resolveSessionPath: (id) => (id === 'parent' ? root : null) });
       const original = JSON.stringify({ encoding: 'json-chunks', chunks: [JSON.stringify(envelope())] });
       const saved = resolver.write('parent', uri, original);
-      const witness = materializeRecordedRdcRequest(context, uri, `sha256:${saved.hash}`, {
+      const witness = await materializeRecordedRdcRequest(context, uri, `sha256:${saved.hash}`, {
         resolver,
         journal: { readEntries },
       });
-      expect(resolver.read('parent', uri, { expectedHash: saved.hash }).text).toBe(original);
+      expect(readArtifactPage(resolver, 'parent', uri, { expectedHash: saved.hash }).text).toBe(original);
       expect(
-        JSON.parse(resolver.read('parent', witness.uri, { expectedHash: witness.hash }).text!).request.args
+        JSON.parse(readArtifactPage(resolver, 'parent', witness.uri, { expectedHash: witness.hash }).text!).request.args
           .shader_debug_id,
       ).toBe('handle');
-      expect(() =>
+      await expect(
         materializeRecordedRdcRequest(context, uri, '0'.repeat(64), { resolver, journal: { readEntries } }),
-      ).toThrow('ARTIFACT_HASH_MISMATCH');
+      ).rejects.toThrow('ARTIFACT_HASH_MISMATCH');
       const releaseOriginal = grantDelegatedArtifactAccess('audit-child', 'parent', [uri], [], resolver);
       try {
         expect(() => resolveDelegatedArtifactRead('audit-child', witness.uri)).toThrow('ARTIFACT_SESSION_DENIED');
@@ -301,15 +306,15 @@ describe('recorded RDC requests', () => {
       const releaseWitness = grantDelegatedArtifactAccess('audit-child', 'parent', [witness.uri], [], resolver);
       try {
         const scope = resolveDelegatedArtifactRead('audit-child', witness.uri);
-        expect(resolver.read(scope.sessionId, witness.uri, { expectedHash: scope.expectedHash }).hash).toBe(
-          witness.hash,
-        );
-        expect(() =>
+        expect(
+          readArtifactPage(resolver, scope.sessionId, witness.uri, { expectedHash: scope.expectedHash }).hash,
+        ).toBe(witness.hash);
+        await expect(
           materializeRecordedRdcRequest({ ...context, sessionId: 'audit-child' }, uri, saved.hash, {
             resolver,
             journal: { readEntries },
           }),
-        ).toThrow('ARTIFACT_SESSION_DENIED');
+        ).rejects.toThrow('ARTIFACT_SESSION_DENIED');
       } finally {
         releaseWitness();
       }
@@ -317,8 +322,8 @@ describe('recorded RDC requests', () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
-  it('writes separate qualified provenance without changing the native result, preserving exact args and source identity', () => {
-    const result = materializeRecordedRdcRequest(context, uri, hash, deps);
+  it('writes separate qualified provenance without changing the native result, preserving exact args and source identity', async () => {
+    const result = await materializeRecordedRdcRequest(context, uri, hash, deps);
     expect(read).toHaveBeenCalledWith('parent', uri, expect.objectContaining({ expectedHash: hash }));
     expect(result.qualification).toBe('recorded-model-request-only');
     const witness = JSON.parse(write.mock.calls[0][2]);
@@ -330,42 +335,26 @@ describe('recorded RDC requests', () => {
     expect(write.mock.calls[0][1]).not.toBe(uri);
     expect(witness.warning).toContain('Not native execution');
   });
-  it('reads hash-frozen split json-chunks and deduplicates replayed identical requests without losing their sources', () => {
-    const text = JSON.stringify({ encoding: 'json-chunks', chunks: [JSON.stringify(envelope())] });
-    read
-      .mockReturnValueOnce({
-        uri,
-        hash,
-        mimeType: 'application/json',
-        bytes: text.length,
-        text: text.slice(0, 50),
-        truncated: true,
-        next: { offset: 1, column: 50 },
-      })
-      .mockReturnValueOnce({
-        uri,
-        hash,
-        mimeType: 'application/json',
-        bytes: text.length,
-        text: text.slice(50),
-        truncated: false,
-      });
+  it('reads a chunked envelope once and deduplicates replayed identical requests without losing their sources', async () => {
+    read.mockReturnValue(loaded({ encoding: 'json-chunks', chunks: [JSON.stringify(envelope())] }));
     readEntries.mockReturnValue([entry(), { ...entry(), turnId: 'later-turn' }]);
-    materializeRecordedRdcRequest(context, uri, hash, deps);
-    expect(read.mock.calls[1][2]).toMatchObject({ expectedHash: hash, offset: 1, column: 50 });
+    await materializeRecordedRdcRequest(context, uri, hash, deps);
+    expect(read.mock.calls).toEqual([['parent', uri, { expectedHash: hash }]]);
     expect(JSON.parse(write.mock.calls[0][2]).sources).toHaveLength(2);
   });
-  it('does not reconstruct an uncommitted request, but can attest it after the journal contains it', () => {
+  it('does not reconstruct an uncommitted request, but can attest it after the journal contains it', async () => {
     readEntries.mockReturnValueOnce([]).mockReturnValueOnce([entry()]);
-    expect(() => materializeRecordedRdcRequest(context, uri, hash, deps)).toThrow(
+    await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow(
       'active-turn requests are not committed until the turn ends',
     );
     expect(write).not.toHaveBeenCalled();
-    expect(materializeRecordedRdcRequest(context, uri, hash, deps).qualification).toBe('recorded-model-request-only');
+    expect((await materializeRecordedRdcRequest(context, uri, hash, deps)).qualification).toBe(
+      'recorded-model-request-only',
+    );
   });
-  it.each(['missing', 'conflict', 'operation', 'sensitive', 'owner', 'non-native', 'invalid-json', 'stuck-page'])(
+  it.each(['missing', 'conflict', 'operation', 'sensitive', 'owner', 'non-native', 'invalid-json', 'not-json'])(
     'rejects %s without publishing a witness',
-    (mode) => {
+    async (mode) => {
       if (mode === 'missing') readEntries.mockReturnValue([]);
       if (mode === 'conflict') readEntries.mockReturnValue([entry(), entry({ shader_debug_id: 'different' })]);
       if (mode === 'operation') {
@@ -376,54 +365,34 @@ describe('recorded RDC requests', () => {
         readEntries.mockReturnValue([e]);
       }
       if (mode === 'sensitive') readEntries.mockReturnValue([entry({ nested: { api_key: 'never disclose' } })]);
-      if (mode === 'owner')
-        read.mockReturnValue({
-          uri,
-          hash,
-          mimeType: 'application/json',
-          bytes: 100,
-          text: JSON.stringify({ ...envelope(), owner: 'other' }),
-        });
+      if (mode === 'owner') read.mockReturnValue(loaded({ ...envelope(), owner: 'other' }));
       if (mode === 'non-native')
-        read.mockReturnValue({
-          uri,
-          hash,
-          mimeType: 'application/json',
-          bytes: 100,
-          text: JSON.stringify({ ...envelope(), details: { operation: 'shell.command' } }),
-        });
-      if (mode === 'invalid-json')
-        read.mockReturnValue({ uri, hash, mimeType: 'application/json', bytes: 1, text: '{' });
-      if (mode === 'stuck-page')
-        read.mockReturnValue({
-          uri,
-          hash,
-          mimeType: 'application/json',
-          bytes: 1,
-          text: '',
-          next: { offset: 1, column: 0 },
-        });
-      expect(() => materializeRecordedRdcRequest(context, uri, hash, deps)).toThrow(
+        read.mockReturnValue(loaded({ ...envelope(), details: { operation: 'shell.command' } }));
+      if (mode === 'invalid-json') read.mockReturnValue(loaded('{'));
+      if (mode === 'not-json') read.mockReturnValue({ ...loaded('text'), mimeType: 'text/plain' });
+      await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow(
         /ARTIFACT_REQUEST_(UNAVAILABLE|CONFLICT)/,
       );
       expect(write).not.toHaveBeenCalled();
     },
   );
-  it('propagates hash mismatch and rejects unbound lookup before journal access', () => {
-    expect(() => materializeRecordedRdcRequest(context, uri, undefined, deps)).toThrow('ARTIFACT_HASH_REQUIRED');
+  it('propagates hash mismatch and rejects unbound lookup before journal access', async () => {
+    await expect(materializeRecordedRdcRequest(context, uri, undefined, deps)).rejects.toThrow(
+      'ARTIFACT_HASH_REQUIRED',
+    );
     read.mockImplementation(() => {
       throw new Error('ARTIFACT_HASH_MISMATCH');
     });
-    expect(() => materializeRecordedRdcRequest(context, uri, hash, deps)).toThrow('ARTIFACT_HASH_MISMATCH');
+    await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow('ARTIFACT_HASH_MISMATCH');
     expect(readEntries).not.toHaveBeenCalled();
   });
-  it('denies a read-only ceiling and all children including a General child with an exact output grant', () => {
-    expect(() => materializeRecordedRdcRequest({ ...context, accessCeiling: 'read-only' }, uri, hash, deps)).toThrow(
-      'ARTIFACT_SESSION_DENIED',
-    );
-    const release = grantDelegatedArtifactAccess('child', 'parent', [uri], [], { read });
+  it('denies a read-only ceiling and all children including a General child with an exact output grant', async () => {
+    await expect(
+      materializeRecordedRdcRequest({ ...context, accessCeiling: 'read-only' }, uri, hash, deps),
+    ).rejects.toThrow('ARTIFACT_SESSION_DENIED');
+    const release = grantDelegatedArtifactAccess('child', 'parent', [uri], [], { loadSync: () => ({ hash }) as never });
     try {
-      expect(() => materializeRecordedRdcRequest({ ...context, sessionId: 'child' }, uri, hash, deps)).toThrow(
+      await expect(materializeRecordedRdcRequest({ ...context, sessionId: 'child' }, uri, hash, deps)).rejects.toThrow(
         'ARTIFACT_SESSION_DENIED',
       );
     } finally {
@@ -431,16 +400,11 @@ describe('recorded RDC requests', () => {
     }
     expect(readEntries).not.toHaveBeenCalled();
   });
-  it('points a read-only observation back to the invocation its output already carries', () => {
-    read.mockReturnValue({
-      uri,
-      hash,
-      mimeType: 'application/json',
-      bytes: 100,
-      text: JSON.stringify({ ...envelope(), source: { toolName: 'rdc_probe', toolCallId: 'call' } }),
-      truncated: false,
-    });
-    expect(() => materializeRecordedRdcRequest(context, uri, hash, deps)).toThrow(/invocation field already holds/);
+  it('points a read-only observation back to the invocation its output already carries', async () => {
+    read.mockReturnValue(loaded({ ...envelope(), source: { toolName: 'rdc_probe', toolCallId: 'call' } }));
+    await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow(
+      /invocation field already holds/,
+    );
     expect(readEntries).not.toHaveBeenCalled();
   });
 });

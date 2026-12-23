@@ -73,7 +73,7 @@ function deepSeekPlan(): RequestPlan {
     routeRevision: 'deepseek-responses-2026-07-31',
     selectedModelId: 'deepseek-v4-flash',
     effectiveModelId: 'deepseek-v4-flash',
-    appliedBindingIds: ['reasoning:strip-inert-sampling'],
+    appliedBindingIds: [],
     route: {
       protocol: 'OpenAIResponses',
       baseUrl: 'https://api.deepseek.com',
@@ -88,12 +88,7 @@ function deepSeekPlan(): RequestPlan {
       reuseProviderState: false,
     },
     headers: {},
-    bodyPatch: {
-      temperature: null,
-      top_p: null,
-      presence_penalty: null,
-      frequency_penalty: null,
-    },
+    bodyPatch: {},
     contextBudgetTokens: 1_000_000,
     contextMode: 'one-million',
     contextWindowTokens: 1_000_000,
@@ -221,8 +216,6 @@ describe('OpenAIResponsesProvider DeepSeek dialect', () => {
       .stream(model, context, {
         requestPlan,
         reasoning: { selection: 'high', control: reasoningControl },
-        temperature: 1,
-        topP: 0.95,
       })
       .result();
 

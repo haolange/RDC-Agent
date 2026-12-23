@@ -39,8 +39,8 @@ export function storeToolImage(
   const uri = formatSessionArtifactUri('tool-outputs', `${target.namespace}${target.kind}-${hash}.${image.extension}`);
   if (fs.existsSync(resolver.resolve(target.owner, uri).absolutePath)) {
     // A conflicting content-addressed file is corruption, not permission to overwrite it.
-    const existing = resolver.read(target.owner, uri, { expectedHash: hash });
-    if (existing.bytes !== image.bytes.length || existing.mimeType !== image.mimeType) {
+    const existing = resolver.loadSync(target.owner, uri, { expectedHash: hash });
+    if (existing.size !== image.bytes.length || existing.mimeType !== image.mimeType) {
       throw new SessionArtifactError('ARTIFACT_HASH_MISMATCH', 'stored image metadata does not match its pixels.');
     }
     return { uri, hash, created: false };

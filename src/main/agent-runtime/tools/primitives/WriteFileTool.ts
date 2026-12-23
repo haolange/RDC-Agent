@@ -8,6 +8,7 @@
 
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { AppError } from '@shared/errors/appError';
 import { assertFileWriteBoundary } from '../../../runtime/FileOperationBoundary';
 import {
   isPathExisting,
@@ -62,14 +63,15 @@ export const writeFileTool: AgentTool<WriteFileParams, WriteFileDetails> = {
   effects: { writes: ['path'] },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+    signal?.throwIfAborted();
 
     const content = typeof params.content === 'string' ? params.content : '';
     const bytesWritten = Buffer.byteLength(content, 'utf8');
     if (bytesWritten > WRITE_FILE_MAX_CONTENT_BYTES) {
-      throw new Error(`write_file content exceeds limit (${bytesWritten} > ${WRITE_FILE_MAX_CONTENT_BYTES} bytes)`);
+      throw new AppError(
+        'FILE_TOO_LARGE',
+        `write_file content exceeds limit (${bytesWritten} > ${WRITE_FILE_MAX_CONTENT_BYTES} bytes)`,
+      );
     }
 
     const workspaceRoot = requireMutationWorkspaceRoot(context);
@@ -80,16 +82,14 @@ export const writeFileTool: AgentTool<WriteFileParams, WriteFileDetails> = {
     if (isPathExisting(absolute)) {
       const stat = await fs.stat(absolute);
       if (stat.isDirectory()) {
-        throw new Error(`Refusing to write to directory path: ${absolute}`);
+        throw new AppError('FILE_NOT_REGULAR', `Refusing to write to directory path: ${absolute}`);
       }
     }
 
     const existed = isPathExisting(absolute);
     if (existed) requireSuccessfulFileRead(absolute, context);
     await fs.mkdir(dir, { recursive: true });
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+    signal?.throwIfAborted();
     await writeTextFileNoFollow(absolute, content);
 
     const created = !existed;

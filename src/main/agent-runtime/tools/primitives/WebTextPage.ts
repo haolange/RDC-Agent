@@ -1,3 +1,4 @@
+import { AppError } from '@shared/errors/appError';
 import { WEB_MAX_RESPONSE_BYTES, WEB_MAX_SOURCE_BYTES } from '../../../runtime/toolLimits';
 
 export interface WebTextCursor {
@@ -8,27 +9,36 @@ export interface WebTextCursor {
 export function validateWebTextCursor(params: WebTextCursor) {
   const offset = params.offset ?? 0;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > WEB_MAX_SOURCE_BYTES) {
-    throw new Error('Web text offset must be a nonnegative integer within the source bound.');
+    throw new AppError(
+      'TOOL_ARGUMENTS_INVALID',
+      'Web text offset must be a nonnegative integer within the source bound.',
+    );
   }
   if (
     (offset > 0 && !params.expectedSourceHash) ||
     (params.expectedSourceHash !== undefined && !/^[a-f0-9]{64}$/i.test(params.expectedSourceHash))
   ) {
-    throw new Error('A valid complete source hash is required for continuation.');
+    throw new AppError('TOOL_ARGUMENTS_INVALID', 'A valid complete source hash is required for continuation.');
   }
   return { offset, expectedSourceHash: params.expectedSourceHash?.toLowerCase() };
 }
 
 export function readWebTextPage(text: string, sourceHash: string, cursor: ReturnType<typeof validateWebTextCursor>) {
   if (cursor.expectedSourceHash !== undefined && cursor.expectedSourceHash !== sourceHash) {
-    throw new Error('Web source hash mismatch; pages cannot be joined across changed responses.');
+    throw new AppError(
+      'WEB_SOURCE_CHANGED',
+      'Web source hash mismatch; pages cannot be joined across changed responses.',
+    );
   }
   const { offset } = cursor;
   if (
     offset > text.length ||
     (offset > 0 && /[\uDC00-\uDFFF]/.test(text[offset] ?? '') && /[\uD800-\uDBFF]/.test(text[offset - 1]))
   ) {
-    throw new Error('Web text offset is past the source or splits a Unicode surrogate pair.');
+    throw new AppError(
+      'TOOL_ARGUMENTS_INVALID',
+      'Web text offset is past the source or splits a Unicode surrogate pair.',
+    );
   }
   const remaining = Buffer.from(text.slice(offset), 'utf8');
   let bytes = Math.min(remaining.length, WEB_MAX_RESPONSE_BYTES);

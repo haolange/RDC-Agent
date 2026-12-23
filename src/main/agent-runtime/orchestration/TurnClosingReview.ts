@@ -98,11 +98,12 @@ export function createTurnClosingReview(run: AgentTurnRun): ClosingReviewGate | 
     loadRoute,
     isCurrent: () => turnHandle.isLive(generation) && !turnHandle.isAborted && turnHandle.pendingHandoff === null,
     assertExecutionCurrent: () => assertApprovedExecutionCurrent(executionScopeId, input.agentId, approved.offer),
-    runReview: ({ route, agreement, materials, signal }) =>
+    runReview: ({ route, agreement, materials, correction: carried, signal }) =>
       runClosingReviewCycle({
         signal,
+        ...(carried ? { correction: carried } : {}),
         wallMsLeft: () => subject.budget().wallMsLeft,
-        attempt: () =>
+        attempt: (correction) =>
           withFrozenReviewRoute(
             route,
             { providerId: requestPlan.providerId, credentialHandle: preparedRuntime.credentialHandle },
@@ -114,7 +115,7 @@ export function createTurnClosingReview(run: AgentTurnRun): ClosingReviewGate | 
                 credentialHandle,
                 agreement: agreement.content,
                 materials: materials.content,
-                refs: materials.refs,
+                ...(correction ? { correction } : {}),
                 signal,
               }),
           ),

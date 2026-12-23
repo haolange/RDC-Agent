@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { executeCompactionHandoff } from './CompactionHandoffRuntime';
 import type { AssistantMessage } from '../core/types';
-import type { CompactionHandoffExecution } from './CompactionHandoffRuntime';
+import type { CompactionHandoffRequest } from './CompactionHandoffRuntime';
 
 const mock = vi.hoisted(() => ({ stream: vi.fn(), write: vi.fn(), complete: vi.fn() }));
 vi.mock('../providers/ConfiguredRuntimeProvider', () => ({
@@ -41,7 +41,8 @@ const input = {
   },
   credentialHandle: 'opaque',
   transcript: 'Original user correction: preserve highlights; hypothesis unverified.',
-} as unknown as CompactionHandoffExecution;
+  maxTokens: 24_000,
+} as unknown as CompactionHandoffRequest;
 const message = (stopReason: AssistantMessage['stopReason']): AssistantMessage => ({
   role: 'assistant',
   content: [{ type: 'text', text: 'Partial generated state' }],
@@ -87,7 +88,7 @@ it('uses no tools, preserves the frozen cancellation and route, and records meas
       requestPlan: input.plan,
       credentialHandle: 'opaque',
       signal,
-      maxTokens: 4096,
+      maxTokens: 24_000,
       promptCache: expect.objectContaining({ enabled: false }),
     }),
   );

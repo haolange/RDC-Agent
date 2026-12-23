@@ -81,7 +81,7 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
   effects: { reads: ['path'] },
 
   async execute(toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) throw new Error('Aborted');
+    signal?.throwIfAborted();
     if (context?.visionInputMode !== 'native') {
       throw new AppError('VISION_INPUT_UNSUPPORTED', 'the selected model route does not accept image attachments.');
     }
@@ -92,7 +92,7 @@ export const readImageTool: AgentTool<ReadImageParams, ReadImageDetails> = {
     const mimeType = extension ? (MIME_BY_EXT[extension] ?? 'application/octet-stream') : null;
     const checked = await assertSafeImageAttachment(absolute, mimeType, fileName);
     const sourceBytes = await fs.readFile(absolute);
-    if (signal?.aborted) throw new Error('Aborted');
+    signal?.throwIfAborted();
     // The model sees a resized copy, so it cannot measure the source: each read states the size a region is placed in.
     const sourceSize = readImageDimensions(checked.mimeType, sourceBytes);
     let bytes: Buffer = sourceBytes;

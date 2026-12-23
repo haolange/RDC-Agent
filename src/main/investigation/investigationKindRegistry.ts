@@ -46,11 +46,6 @@ export function requireInvestigationKind(kind: string): InvestigationKindRegistr
   }
   return resolved;
 }
-
-export function isInvestigationArtifactKind(value: string): value is InvestigationArtifactKind {
-  return resolveInvestigationKind(value) != null;
-}
-
 export function isGraphKind(kind: InvestigationArtifactKind): boolean {
   return requireInvestigationKind(kind).graph;
 }

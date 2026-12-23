@@ -60,8 +60,8 @@ export interface ConversationTaskSnapshotItem {
   statusReason?: string;
   waitingOn?: TaskDependencyWait[];
   order: number;
-  /** The Task's session number; absent on snapshots recorded before numbers existed (then `order + 1`). */
-  number?: number;
+  /** The Task's session number. */
+  number: number;
 }
 
 interface ConversationTaskSnapshot {

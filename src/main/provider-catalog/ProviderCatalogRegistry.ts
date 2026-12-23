@@ -304,7 +304,3 @@ export function createProviderEntryFromCatalog(id: string): LlmProviderEntry {
     capabilities: surface.capabilities ? [...surface.capabilities] : undefined,
   };
 }
-
-export function createProviderEntriesFromCatalog(): LlmProviderEntry[] {
-  return listProviderSummaries().map((surface) => createProviderEntryFromCatalog(surface.id));
-}

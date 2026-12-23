@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
 import { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { artifactizeToolResult } from '../agent-runtime/tools/ToolResultArtifactizer';
+import { readArtifactPage } from '../testing/readArtifactPage';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
 import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
 import * as RdcOperationPolicy from './RdcOperationPolicy';
@@ -323,7 +324,7 @@ describe('structured RDC shell', () => {
       expect(result.isError).toBe(true);
       expect(result.content[0]).toMatchObject({ text: expect.stringContaining('artifact_read') });
       const ref = result.details as { ref: string; hash: string };
-      const stored = JSON.parse(resolver.read('session', ref.ref, { expectedHash: ref.hash }).text!);
+      const stored = JSON.parse(readArtifactPage(resolver, 'session', ref.ref, { expectedHash: ref.hash }).text!);
       const envelope = JSON.parse(stored.chunks.join(''));
       expect(JSON.parse(envelope.content[0].text).nativeFailure.details).toEqual(largeDetails);
     } finally {

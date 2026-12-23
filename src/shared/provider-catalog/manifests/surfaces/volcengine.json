@@ -62,7 +62,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "prompt-cache-key",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://docs.volcengine.com/docs/82379/1398933"
+        }
+      }
     }
   ],
   "discovery": {

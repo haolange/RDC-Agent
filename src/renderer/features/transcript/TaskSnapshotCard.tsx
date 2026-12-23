@@ -34,7 +34,7 @@ export const TaskSnapshotCard: React.FC<{
   // A snapshot recorded before Tasks had numbers falls back to its creation position, which is the same number.
   const numberOf = (taskId: string): number | undefined => {
     const item = row.items.find((candidate) => candidate.taskId === taskId);
-    return item ? (item.number ?? item.order + 1) : undefined;
+    return item?.number;
   };
   const waitText = (wait: NonNullable<(typeof row.items)[number]['waitingOn']>[number]) => {
     const title = wait.title ?? t('chat.taskUntitled');
@@ -67,7 +67,7 @@ export const TaskSnapshotCard: React.FC<{
             <ul
               id={listId}
               className="work-process-task-snapshot-list"
-              data-number-digits={String(Math.max(...row.items.map((item) => item.number ?? item.order + 1))).length}
+              data-number-digits={String(Math.max(...row.items.map((item) => item.number))).length}
             >
               {row.items.map((item) => (
                 <li
@@ -88,7 +88,7 @@ export const TaskSnapshotCard: React.FC<{
                     />
                   </span>
                   <span className="work-process-task-snapshot-number" aria-hidden="true">
-                    {item.number ?? item.order + 1}
+                    {item.number}
                   </span>
                   <div className="work-process-task-snapshot-copy">
                     <span className="work-process-task-snapshot-title">

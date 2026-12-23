@@ -50,7 +50,6 @@ function compose(
   const reported = manifest.usage && !manifest.usage.estimated ? manifest.usage.inputTokens : undefined;
   return composeRequest({
     id: manifest.id,
-    modelId: manifest.route.modelId,
     segments,
     tools: stored.part(manifest.tools, ToolsPartSchema),
     messages: manifest.messages.map((hash) => ({ hash, read: () => stored.part(hash, PartValueSchema) })),

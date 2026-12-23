@@ -252,6 +252,49 @@ describe('provider prompt cache wire', () => {
     });
   });
 
+  it('sends the same Anthropic cache markers on Vertex', async () => {
+    let capturedBody: Record<string, unknown> | undefined;
+    vi.stubGlobal('fetch', async (_url: string | URL | Request, init?: RequestInit) => {
+      capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(
+        [
+          'event: message_start',
+          'data: {"type":"message_start","message":{"id":"msg-1","usage":{"input_tokens":20,"output_tokens":0}}}',
+          '',
+          'event: content_block_start',
+          'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}',
+          '',
+          'event: content_block_delta',
+          'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"OK"}}',
+          '',
+          'event: content_block_stop',
+          'data: {"type":"content_block_stop","index":0}',
+          '',
+          'event: message_delta',
+          'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}',
+          '',
+          'event: message_stop',
+          'data: {"type":"message_stop"}',
+          '',
+        ].join('\n'),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    });
+    const provider = new AnthropicProvider({ apiKey: 'token', baseUrl: 'https://vertex.test/v1', surface: 'vertex' });
+    const stream = provider.stream({ ...model, api: 'anthropic-messages' }, context, {
+      requestPlan: plan('AnthropicMessages', 'anthropic-messages'),
+      promptCache: anthropicCache,
+    } as StreamOptions);
+    for await (const _event of stream) {
+      // drain stream for side effects on capturedBody
+    }
+    expect(capturedBody?.cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+    expect((capturedBody?.system as Array<Record<string, unknown>>)[0]?.cache_control).toEqual({
+      type: 'ephemeral',
+      ttl: '1h',
+    });
+  });
+
   it('places a Bedrock cache point only when the compiled cache plan is enabled', async () => {
     const bodies: Array<Record<string, unknown>> = [];
     vi.stubGlobal('fetch', async (_url: string | URL | Request, init?: RequestInit) => {

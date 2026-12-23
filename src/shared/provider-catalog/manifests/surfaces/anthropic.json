@@ -149,6 +149,7 @@
             "provider-reported"
           ],
           "ttl": "five-minutes",
+          "delegatingTtl": "one-hour",
           "evidence": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
         }
       }
@@ -245,21 +246,6 @@
       },
       "executionBindings": [
         {
-          "id": "route:omit-unsupported-sampling",
-          "when": {},
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_k": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        },
-        {
           "id": "fast:anthropic-speed",
           "when": {
             "fast": true
@@ -268,9 +254,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
-                "top_k": null,
                 "speed": "fast"
               }
             }

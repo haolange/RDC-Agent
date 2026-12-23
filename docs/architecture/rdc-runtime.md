@@ -354,11 +354,12 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - `runtime_context` 对同一 session/project 的隔离身份返回明确的受控恢复状态，不将仍打开的 capture 误报为未打开，也不向其他 scope 泄露保留的 lease。
 - 新 turn 不解除隔离，也不将隔离误报为需要重新准备的 CLI 绑定变化：`prepareTurn` 把本会话被隔离的 lease 身份冻结进 binding（其余原生路径照旧拒绝它），获批同一计划的新 turn 在 `ApprovedCaptureController.initialize` 中接续上一 turn 未闭合的签名 baseline（仍是用户的原始位置），以该 lease 上最近一次签名位置为 `lastVerified`，进入待恢复状态：只放行 `capture_recover`，其他现场操作返回 `RDC_CONTEXT_QUARANTINED`；恢复成功后正常工作，终态 `resolved` 以原 baseline 的 turn 签署。
 - 其余情形由宿主在模型开跑之前自愈（`ApprovedCaptureController.initialize` 调用 `RdcCaptureRecovery.recoverSessionCapture`，以本回合持有的交互锁执行）：
-  - 任何计划留下的未闭合 baseline，恢复到它签名的原始位置并写 `resolved`；
+  - 冻结了 `captureScope` 的回合：任何计划留下的未闭合 baseline，恢复到它签名的原始位置并写 `resolved`；
+  - 没有 `captureScope` 的回合只管当前打开的回放：未闭合 baseline 属于当前 lease 时同样恢复；属于另一份回放（例如重启应用后重新打开）时不拦截现场访问、也不由宿主恢复，记录保留，用户仍可在 Capture 面板「恢复原位置」。当前回放自己被隔离或出错时，重建的是当前这份，不打开旧记录指向的那份；
   - 没有 baseline、但 lease 被隔离或打开的回放进入 error 阶段时，按身份链判定后，在同一输入和设备上以新 context 重建；
   - 恢复后 lease 仍是本回合冻结的绑定（原地恢复位置）时，直接观察入口位置，签本回合的 baseline；
   - 恢复换了 lease（重建或重开）时，获批执行先重新准备，用新绑定观察，签 `intent` 与 `transition`（恢复的是未闭合 baseline 时 `restored: true`，重建为 `false`）记录 runtime epoch，再签 baseline；没有获批计划的回合不能记 epoch，本回合的现场访问以 `RDC_REPLAY_REBUILT_NEXT_TURN` 拒绝，下一回合冻结新绑定后可用。
-- 回合开始前触发硬性作用域或完整性违规（如 `RDC_RECOVERY_SCOPE_INVALID` / `RDC_CAPTURE_SCOPE_INVALID`）时仍以 `RdcRecoveryBlockedError`（`CONVERSATION_RDC_RECOVERY_BLOCKED`）fail-closed 停止；设备或回放离线等可用性失败改为通过 `ApprovedCaptureController.recordStartupUnavailable` 记入受阻运行态并向模型注入只读离线提示，不阻断模型回应用户或读取既有本地证据。
+- 回合开始前触发硬性作用域或完整性违规（如 `RDC_CAPTURE_SCOPE_INVALID`）时仍以 `RdcRecoveryBlockedError`（`CONVERSATION_RDC_RECOVERY_BLOCKED`）fail-closed 停止；设备或回放离线等可用性失败改为通过 `ApprovedCaptureController.recordStartupUnavailable` 记入受阻运行态并向模型注入只读离线提示，不阻断模型回应用户或读取既有本地证据。
 - turn 内 lease 被隔离后，`capture_restore` 先要求 `capture_recover`；恢复成功后 restore 在新 lease 上运行，二者不再互相阻塞。
 - 获批切换失败而 lease 未被隔离时（例如旧 context 已释放、目标打开失败，没有可核验的现场），`capture_restore` 在回合锁下走与 Capture 恢复相同的会话恢复：恢复本回合签名的入口并写 `resolved`，回合随后重新准备、签发 `intent` 与 `transition`（`restored: true`）以记录 runtime epoch，再签新的 `baseline`；恢复链路中途失败则经 `quarantineChanged` 隔离 lease，不留半提交状态。
 - 失败没有取得可信恢复证明时仍 fail-closed；恢复通过应用生命周期重新建立 owning capture/replay/context 身份。
@@ -483,4 +484,4 @@ Android 启动沿唯一明确 Loader activity，正常系统授权等待使用�
 
 ### 退出登记回收
 
-OwnedRdcDaemonRegistry 回收前核验登记 owner：其他存活 owner 的资源保留，不 clear/stop 或抢占。只有登记 owner、daemon、worker 全部已退出且原生 endpoint 状态不存在时，才无需 CLI 注销死亡登记；进程核验失败不当作死亡。仍需原生释放时，由登记安装解析完整 Python、CLI 入口和工作目录，不拼接当前设置的另一安装入口；先释放 context，再确认 daemon stop，失败保留登记与具体原因。
+OwnedRdcDaemonRegistry 回收前核验登记 owner：其他存活 owner 的资源保留，不 clear/stop 或抢占。只有登记 owner、daemon、worker 全部已退出且原生 endpoint 状态不存在时，才无需 CLI 注销死亡登记；进程核验失败不当作死亡。仍需原生释放时，由登记安装解析完整 Python、CLI 入口和工作目录，不拼接当前设置的另一安装入口；先释放 context，再确认 daemon stop，失败保留登记与具体原因。登记的 CLI 已不存在，或 `daemon stop` 报告没有存活 daemon 时，按登记的 pid、出生时间与命令行（`rdc_tool.daemon.server` / `rdc_tool.runtime.worker_main` 加 context id）核验后直接终止这两个进程。

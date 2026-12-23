@@ -90,6 +90,20 @@ Browser QA / Browser-dev 在未显式指定 `RDC_AGENT_USER_DATA` 且未设置 `
     - 证据：报告结论回指的每条 observed 源 Claim 都引用了会话里实际记录的 Evidence（与 `S-EVIDENCE-01` 一致），每条 Evidence 的 artifactRef 都能解析到会话制品且 hash 一致。
   - `--faux` 用脚本化 provider 驱动一次真实的调查回合：agent loop、产品的 `rdc_probe`（原生结果来自套件 `faux.replay` 的录制回放，代替 RDC-Tool CLI）、工具结果制品化与证据固定、调查工具写 Evidence / Claim / Report，最后经终态追加写出会话，再用同一套判分。脚本化模型只从收到的工具结果推出答案。它是受控 fixture，不代替真实模型或真实回放的证据。
   - CI `build` 运行 `--self-test`（判分自检）与 `--faux`；真实模型的评测手动运行，需要模型与可回放的 capture。
+- 裁决回放：`node scripts/replay-verdicts.mjs <会话目录> [--user-data <目录>] [--project-root <目录>] [--rdc-catalog <tool_catalog.json>] [--all-turns] [--json <文件>]` 不调模型，把会话里出错的工具调用交给当前代码重新判一遍，报告哪些结论变了。
+  - 输入是会话目录的 `session-context.jsonl`，它保存了完整参数、结果文本与 `details`。每个回合按自己的 `agentId` 重新编译工具集、Skill 交集、Policy 和权限设置：来源是当前的内置 manifest、`--user-data` 指向的应用数据（缺省为一个空目录，即只有内置设置），以及 `--project-root`（缺省按会话的 `projectId` 在该应用数据里查）。默认只看最后一个回合。
+  - 能重判的：工具是否存在、是否在冻结工具集内、Skill 收窄、Policy 拒绝、参数 schema、权限策略的静态判定，以及给出 `--rdc-catalog`（RDC-Tool 的 `spec/tool_catalog.json`）时的 RDC 操作名与参数。
+  - 不能重判、只单列计数的：RDC 租约与签名回执、调用预算与回合内存里的准入拒绝记忆、收尾与 Mission 完成检查（依赖获批计划、Task 存储与审查读取）、收尾复核（要调模型）、委派准入。工具执行本身的失败不是裁决，也单列。
+  - 记录的错误码只取结果的 `details.code`；没有码的旧记录按无码列出，不猜原因。
+  - 每个调用输出一行：调用 id、工具名、记录的错误码、重判结论、是否变化，末尾汇总。不输出参数和结果文本，真实会话可以在本机直接跑。
+  - 不给会话目录时跑内置夹具会话；同一个测试文件 `src/main/testing/verdictReplay.test.ts` 随 `pnpm test` 运行。
+- 缓存归因：`node scripts/request-cache-profile.mjs <llm-calls 目录>... [--json <文件>]` 读本机记录的请求快照，按执行范围和请求链（主链、子执行、压缩、两种审核）报告缓存读取、每次请求与上一次第一处不同的位置、组成字节与工具返回占比。
+  - 每行标出它是否紧跟一次压缩（`afterCompaction`）；汇总给出工具列表变化后与压缩后那一次请求未命中缓存的输入量，以及各请求链的请求总耗时（压缩链即压缩耗时）。
+  - 「前缀稳定但未命中」按与上一次同链请求的开始间隔分成 5 分钟以上与以下：前者是缓存过期，后者是别的原因。
+  - 按执行范围统计工具名与参数完全相同的重复调用（按调用 id 去重，压缩前的调用也算），以及按工具与错误码统计的失败，各列前几名；只输出名字、错误码与计数。
+  - 只输出大小、哈希、段名与工具名，不含提示、消息或工具结果文本。`pnpm run check:request-cache-profile` 用合成快照测试它。
+- 会话统计：`node scripts/session-profile.mjs <会话目录> [<llm-calls 目录>] [--json <文件>]` 回答一次调查怎样分工：各回合的 Agent、状态、申报处置与收尾复核结果；每次委派的目标 profile、胶囊各字段是否填写与字数、`negativePaths` 的适用与重查条件填写数、返回体字节；知识与网页工具调用次数；调查记录按种类的条数与 WorldState 的 kind、validity 分布；按错误码的失败数；审批卡（`conversation.jsonl` 工作轨迹里的 `approval`）按状态计数并按机制分组：自动审查升级给人、自动审查（规则或模型）、网络主机、人工卡；被拒调用按 `details.code` 分组到机制（策略与 skill 收窄、访问上限、宿主规则及其失败检查项、自动审查、用户、预算、capture 与编排者），并按 `toolCallId` 与卡片对上；没有码的失败单列为 `UNCODED`；各 Agent 对同一 URI 的读取次数（`investigation_read` 与 `artifact_read`，列出重复读取最多的几项）；压缩对照表（每次压缩一行：卡片的前后两个数、压缩前后各一次主链请求的实报 token、卡片「压缩后」与后一次实报输入的偏差；没有 llm-calls 目录时只有卡片数）；给出 llm-calls 目录时另报压缩次数与主链输入峰值。
+  - 只输出 ID、名字、错误码、计数与字节数，不含参数、消息或结果文本，真实会话可以在本机直接跑。`pnpm run check:session-profile` 用合成会话测试它。
 - 可读性：`RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动一个 disposable 实例（切换外观需要写设置），把日志路径交给 `node scripts/qa-readability.mjs <日志> [截图目录]`。
   - 它用这次的一次性 URL 进入，在 Settings › Appearance 切换深色/浅色并断言主题确实生效（未开放写设置时直接失败，不把深色结果记成浅色），对首页、设置与 720px 窄屏逐一检查可见文字小于 12px、文字对比度低于 WCAG AA（正文 4.5:1、大字 3:1）与水平溢出，有问题即非零退出。
   - 两个脚本共用 `scripts/qa-browser-shared.mjs`。

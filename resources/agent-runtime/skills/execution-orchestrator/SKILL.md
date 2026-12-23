@@ -38,7 +38,7 @@ General 做日常工作时用这份方法：回答问题、改文件、写代码
 - 由子执行承担的 Task，执行状态由子执行启动和结算；派发前不要用 `task_update(status=in_progress)` 占住它。父级自己做的工作才启动 direct execution。
 - `mode: background` 用于父回复结束后仍要继续的工作，必须带该 Task 的 `taskId`；`mode: wait` 用于在当前执行里等待隔离工作。等待用 `background_wait`／`background_join`，不循环轮询；`background_result` 的参数是 executionId，不是结果制品名；`background_cancel` 和 `task_stop` 经取消与 join 收口，退出未确认时如实报告。
 - 后台 Task 还在跑时，不把父回复结束说成任务完成；重启后中断的执行要显式重新准备并启动新实例。
-- 还没有 `subagent` 的工具定义时，用 `tool_search` 按确切名称找；一次 schema 拒绝只说明那次参数错了。
+- `subagent` 被 schema 拒绝一次，只说明那次参数错了。
 
 ## 预算与消费
 

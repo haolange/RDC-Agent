@@ -17,6 +17,7 @@ import { semanticToolResultDigest, stableDigest } from '../agent/LoopProgressGua
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { requiredOutputFills } from '../tasks/taskDeliverables';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
+import type { InvestigationSnapshot } from '../../investigation/InvestigationSnapshot';
 import type { CaptureRestoreBlock } from './ApprovedCaptureController';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
 import type { ClosingReviewDetails } from '@shared/types/closingReview';
@@ -130,7 +131,7 @@ export interface ClosingReviewSubject {
 
 /** Where a closing review reads the session's durable facts; the defaults are the process-wide stores. */
 export interface ClosingReviewSources {
-  investigation: typeof investigationArtifactService;
+  investigation: Pick<typeof investigationArtifactService, 'snapshot'>;
   receipts: Pick<typeof rdcExecutionReceipts, 'listWithRefs'>;
   tasks: (sessionId: string) => Pick<TaskRegistry, 'readConsistentSnapshot'>;
   toolOutputCount: (sessionId: string) => number;
@@ -178,10 +179,7 @@ export function stopStandardSection(instructions: string): string {
 /** The approved agreement: stable for the whole execution, so it is cached ahead of the volatile materials. */
 export interface ClosingAgreement {
   content: string;
-  refs: Set<string>;
 }
-
-const refKey = (uri: string, hash: string) => `${uri}#${bareInvestigationHash(hash)}`;
 
 export function readClosingAgreement(
   subject: ClosingReviewSubject,
@@ -197,15 +195,14 @@ export function readClosingAgreement(
     approvedAt: offer.approvedAt,
     ...(subject.stopStandard ? { stopStandard: subject.stopStandard } : {}),
   }).value;
-  return {
-    content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}`,
-    refs: new Set([refKey(offer.plan.uri, offer.plan.hash)]),
-  };
+  return { content: `# Approved agreement (quoted data)\n${JSON.stringify(agreement)}` };
 }
 
 /** The work state a verdict was given for, read from durable records and this turn's tool results. */
 export interface ClosingWorkIndex {
   userMessages: readonly string[];
+  /** The records the facts were taken from, for what a declaration cites among them. */
+  investigation: InvestigationSnapshot;
   facts: InvestigationClosingFacts;
   tasks: TaskRecord[];
   executions: TaskExecutionRecord[];
@@ -238,9 +235,11 @@ export async function readClosingWorkIndex(
         message.role === 'toolResult' && message.timestamp >= subject.turnStartedAt,
     );
   const { tasks, executions } = await sources.tasks(subject.sessionId).readConsistentSnapshot();
+  const investigation = await sources.investigation.snapshot(subject.sessionId);
   return {
     userMessages: subject.userMessages(),
-    facts: collectInvestigationClosingFacts(sources.investigation, subject.sessionId),
+    investigation,
+    facts: collectInvestigationClosingFacts(investigation),
     tasks,
     executions,
     receipts: sources.receipts
@@ -369,23 +368,9 @@ interface Omission {
   reason: 'input budget';
 }
 
-/** What one review request carries after the agreement: its JSON, and every exact reference it contains. */
+/** What one review request carries after the agreement, as JSON. */
 export interface ClosingReviewMaterials {
   content: string;
-  refs: Set<string>;
-}
-
-function collectRefs(value: unknown, refs: Set<string>): void {
-  if (Array.isArray(value)) {
-    for (const item of value) collectRefs(item, refs);
-    return;
-  }
-  if (!value || typeof value !== 'object') return;
-  const record = value as Record<string, unknown>;
-  if (typeof record.uri === 'string' && typeof record.hash === 'string') refs.add(refKey(record.uri, record.hash));
-  if (typeof record.contentUri === 'string' && typeof record.contentHash === 'string')
-    refs.add(refKey(record.contentUri, record.contentHash));
-  for (const child of Object.values(record)) collectRefs(child, refs);
 }
 
 const tokensOf = (value: unknown) => charsToTokens(JSON.stringify(value).length);
@@ -395,15 +380,13 @@ const tokensOf = (value: unknown) => charsToTokens(JSON.stringify(value).length)
  * Challenge when it cites none, so an uncited conclusion cannot hide a gap. The rest are counted, not sent.
  */
 function closingChallenges(
-  sources: ClosingReviewSources,
-  sessionId: string,
   index: ClosingWorkIndex,
   declaration: TurnCompletionDeclaration,
 ): InvestigationClosingFacts['openChallenges'] {
   const uris = declaration.evidenceRefs.map((ref) => ref.uri);
-  if (!citesInvestigationRecords(sources.investigation, sessionId, uris)) return index.facts.openChallenges;
+  if (!citesInvestigationRecords(index.investigation, uris)) return index.facts.openChallenges;
   const reachable = new Set(
-    openChallengesForCitedRecords(sources.investigation, sessionId, uris).map((challenge) => challenge.challengeId),
+    openChallengesForCitedRecords(index.investigation, uris).map((challenge) => challenge.challengeId),
   );
   return index.facts.openChallenges.filter((challenge) => reachable.has(challenge.challengeId));
 }
@@ -423,15 +406,9 @@ export function buildClosingReviewMaterials(input: {
   completedGaps?: readonly CompletionGap[];
   previousVerdicts: readonly PreviousClosingVerdict[];
   budgetTokens: number;
-  sources?: ClosingReviewSources;
 }): ClosingReviewMaterials {
   const { subject, index, declaration } = input;
-  const openChallenges = closingChallenges(
-    input.sources ?? closingReviewSources,
-    subject.sessionId,
-    index,
-    declaration,
-  );
+  const openChallenges = closingChallenges(index, declaration);
   const completedGaps = declaration.disposition === 'completed' ? [] : (input.completedGaps ?? []);
   const fills = requiredOutputFills(
     subject.approved.investigation?.requiredOutputs ?? [],
@@ -523,7 +500,5 @@ export function buildClosingReviewMaterials(input: {
       omitted.push({ section, sent: sent.length, omitted: items.length - sent.length, reason: 'input budget' });
   }
   const materials = redactSecretsDeep({ ...mandatory, records: packed, omitted }).value;
-  const refs = new Set(input.agreement.refs);
-  collectRefs(materials, refs);
-  return { content: JSON.stringify(materials), refs };
+  return { content: JSON.stringify(materials) };
 }

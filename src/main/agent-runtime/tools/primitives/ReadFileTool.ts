@@ -103,9 +103,7 @@ export const readFileTool: AgentTool<ReadFileParams, ReadFileDetails | FileAudit
   effects: { reads: ['path', 'compareWith.path'] },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+    signal?.throwIfAborted();
 
     // Audit options mean an audit read whether or not mode says so.
     const audit =
@@ -127,9 +125,7 @@ export const readFileTool: AgentTool<ReadFileParams, ReadFileDetails | FileAudit
     const limit = Math.max(1, Math.min(READ_FILE_MAX_LIMIT, Math.floor(params.limit ?? READ_FILE_DEFAULT_LIMIT)));
 
     const { lines, totalLines, hitEof, bytes, sha256 } = await readLineWindow(absolute, offset, limit, signal);
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+    signal?.throwIfAborted();
 
     const startIdx = offset - 1;
     const numbered = lines.map((line, i) => `${String(startIdx + i + 1).padStart(6, ' ')}→${line}`).join('\n');
@@ -176,9 +172,7 @@ async function readLineWindow(
 
   try {
     for await (const line of rl) {
-      if (signal?.aborted) {
-        throw new Error('Aborted');
-      }
+      signal?.throwIfAborted();
       lineNo += 1;
       if (lineNo < offset) continue;
       if (lines.length < limit) {

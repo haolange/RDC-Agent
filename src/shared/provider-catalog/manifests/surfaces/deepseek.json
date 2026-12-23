@@ -198,6 +198,16 @@
           "artifactScope": "all-assistant-turns",
           "ordering": "assistant-tool-result",
           "evidence": "https://api-docs.deepseek.com/guides/thinking_mode/"
+        },
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://api-docs.deepseek.com/guides/kv_cache"
         }
       }
     },
@@ -230,6 +240,16 @@
           "artifactScope": "all-assistant-turns",
           "ordering": "strict-block-order",
           "evidence": "https://api-docs.deepseek.com/guides/thinking_mode/"
+        },
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://api-docs.deepseek.com/guides/anthropic_api"
         }
       }
     }
@@ -366,29 +386,7 @@
           }
         }
       },
-      "executionBindings": [
-        {
-          "id": "reasoning:strip-inert-sampling",
-          "when": {
-            "reasoning": [
-              "low",
-              "high",
-              "max"
-            ]
-          },
-          "actions": [
-            {
-              "kind": "request-patch",
-              "patch": {
-                "temperature": null,
-                "presence_penalty": null,
-                "frequency_penalty": null
-              }
-            }
-          ],
-          "entitlement": "granted"
-        }
-      ],
+      "executionBindings": [],
       "factSourceId": "provider-docs:deepseek:2026-09-10",
       "fieldFactSourceIds": {
         "executionBindings": "provider-docs:deepseek:2026-09-22",

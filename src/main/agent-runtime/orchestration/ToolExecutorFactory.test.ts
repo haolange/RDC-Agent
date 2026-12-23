@@ -2,12 +2,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppError } from '@shared/errors/appError';
 import { parseInvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import * as investigationPlanning from '../../rdc/prepareInvestigationPlan';
 
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { agentPlanReviewRequestService } from '../interactions/AgentPlanReviewRequestService';
 import { planReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
+import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { TaskRegistry } from '../tasks';
 import {
@@ -31,6 +33,8 @@ import { directoryLinkType } from '../../platform/paths';
 import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
 import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
+import { readArtifactPage } from '../../testing/readArtifactPage';
+import { toolFailure } from '../../runtime/toolFailure';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
@@ -38,7 +42,7 @@ import { createPolicyBudgetState, type TurnHandle } from './TurnCoordinator';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
-import type { AgentToolSpec } from '../agent/AgentTool';
+import type { AgentToolResult, AgentToolSpec } from '../agent/AgentTool';
 
 /** Fakes that stand in for no particular tool declare the default class; others declare the production spec. */
 const EXCLUSIVE_SPEC = {
@@ -68,7 +72,10 @@ vi.mock('electron', () => ({
 vi.mock('../../settings/settings-core/SettingsService', () => ({
   settingsService: {
     agentDefinitions: () => [{ id: 'ask', enabled: true, skills: [] }],
-    snapshot: () => ({ revision: 1, user: { agentRuntime: { permissions: { mode: 'default' } } } }),
+    snapshot: () => ({
+      revision: 1,
+      user: { agentRuntime: { permissions: { mode: 'default' } }, appearance: { language: 'zh-CN' } },
+    }),
   },
 }));
 vi.mock('../../settings/agent-manifests/AgentRuntimeConfigService', () => ({
@@ -549,7 +556,7 @@ describe('ToolExecutorFactory', () => {
       const release = grantDelegatedArtifactAccess('audit-reviewer', 'audit-owner', [evidence!.ref], [], resolver);
       try {
         const grant = resolveDelegatedArtifactRead('audit-reviewer', evidence!.ref, evidence!.hash);
-        const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
+        const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
         const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
         expect(envelope.source).toEqual({ toolName: 'read_file', toolCallId: 'audit-small' });
         expect(envelope.details).toEqual(original.details);
@@ -560,7 +567,7 @@ describe('ToolExecutorFactory', () => {
       }
       const ungranted = resolveDelegatedArtifactRead('ungranted-reviewer', evidence!.ref, evidence!.hash);
       expect(() =>
-        resolver.read(ungranted.sessionId, evidence!.ref, { expectedHash: ungranted.expectedHash }),
+        readArtifactPage(resolver, ungranted.sessionId, evidence!.ref, { expectedHash: ungranted.expectedHash }),
       ).toThrow();
     } finally {
       pin.mockRestore();
@@ -631,7 +638,7 @@ describe('ToolExecutorFactory', () => {
         const release = grantDelegatedArtifactAccess('probe-reviewer', 'probe-owner', [evidence!.ref], [], resolver);
         try {
           const grant = resolveDelegatedArtifactRead('probe-reviewer', evidence!.ref, evidence!.hash);
-          const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
+          const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
           expect(envelope.source).toEqual({ toolName: 'rdc_probe', toolCallId: 'context-query' });
           expect(envelope.content).toEqual(original.content);
@@ -641,7 +648,9 @@ describe('ToolExecutorFactory', () => {
           release();
         }
         const foreign = resolveDelegatedArtifactRead('foreign-probe-reader', evidence!.ref, evidence!.hash);
-        expect(() => resolver.read(foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash })).toThrow();
+        expect(() =>
+          readArtifactPage(resolver, foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash }),
+        ).toThrow();
       } finally {
         pin.mockRestore();
         fs.rmSync(root, { recursive: true, force: true });
@@ -795,7 +804,7 @@ describe('ToolExecutorFactory', () => {
         );
         try {
           const grant = resolveDelegatedArtifactRead('catalog-reviewer', evidence!.ref, evidence!.hash);
-          const read = resolver.read(grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
+          const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
           expect(envelope.source).toEqual({ toolName: 'shell', toolCallId: `catalog-${kind}` });
           expect(envelope.content).toEqual(original.content);
@@ -805,7 +814,9 @@ describe('ToolExecutorFactory', () => {
           release();
         }
         const foreign = resolveDelegatedArtifactRead('foreign-catalog-reader', evidence!.ref, evidence!.hash);
-        expect(() => resolver.read(foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash })).toThrow();
+        expect(() =>
+          readArtifactPage(resolver, foreign.sessionId, evidence!.ref, { expectedHash: foreign.expectedHash }),
+        ).toThrow();
       } finally {
         pin.mockRestore();
         fs.rmSync(root, { recursive: true, force: true });
@@ -875,7 +886,9 @@ describe('ToolExecutorFactory', () => {
         originalDetails: original.details,
       });
       expect(result.details).not.toHaveProperty('evidenceArtifact');
-      expect(resolver.read('catalog-full', history.uri, { expectedHash: history.hash }).hash).toBe(history.hash);
+      expect(readArtifactPage(resolver, 'catalog-full', history.uri, { expectedHash: history.hash }).hash).toBe(
+        history.hash,
+      );
       expect(fs.existsSync(path.join(root, 'session-artifacts', 'tool-outputs', 'catalog-overflow.json'))).toBe(false);
     } finally {
       pin.mockRestore();
@@ -1001,6 +1014,42 @@ describe('ToolExecutorFactory', () => {
       pin.mockRestore();
     }
   });
+  it('puts the registered code of a thrown AppError into the tool result details', async () => {
+    const execute = vi.fn(async () => {
+      throw new AppError('TASK_STATE_INVALID', 'not allowed now');
+    });
+    const toolMap = new Map([
+      [
+        'shell',
+        {
+          name: 'shell',
+          description: 'shell',
+          parameters: shellTool.parameters,
+          spec: shellTool.spec,
+          validateArgs: shellTool.validateArgs,
+          execute,
+        },
+      ],
+    ]);
+    const factory = new ToolExecutorFactory({
+      slots: { getSlot: () => null } as unknown as AgentSlotRegistry,
+      deferredActivation: { activate: vi.fn() } as unknown as DeferredToolActivationTracker,
+      activeTurns: { getActiveTurn: () => null },
+      tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    const result = await preparedExecutor(factory, 'general', ['shell'], 'coded-throw', {
+      effectivePlan: {
+        routeCapability: TEST_ROUTE_CAPABILITY,
+        toolAllowlist: ['shell'],
+        skillIntersection: null,
+        activatedDeferredTools: [],
+      } as never,
+    }).execute({ type: 'toolCall', id: 'coded', name: 'shell', arguments: { command: 'echo x' } });
+    expect(result.isError).toBe(true);
+    expect(result.details).toEqual({ code: 'TASK_STATE_INVALID' });
+  });
+
   it('keeps ordinary small shell stdout inline without adding catalog evidence', async () => {
     const original = { content: [{ type: 'text' as const, text: 'bounded output' }], details: { exitCode: 0 } };
     const execute = vi.fn(async () => original);
@@ -1133,18 +1182,16 @@ describe('ToolExecutorFactory', () => {
         );
       } else {
         expect(pin).not.toHaveBeenCalled();
-        expect(result.details).toBeUndefined();
+        expect(result.details).not.toEqual(original.details);
       }
     } finally {
       pin.mockRestore();
     }
   });
   it.each([false, true])('pins interpreter output even below threshold (error=%s)', async (isError) => {
-    const original = {
-      content: [{ type: 'text' as const, text: 'small actual output' }],
-      isError,
-      details: { command: 'python', exitCode: isError ? 7 : 0, exitReason: 'exit' },
-    };
+    const content = [{ type: 'text' as const, text: 'small actual output' }];
+    const details = { command: 'python', exitCode: isError ? 7 : 0, exitReason: 'exit' };
+    const original = isError ? toolFailure('CODE_INTERPRETER_FAILED', content, details) : { content, details };
     const pin = vi.spyOn(toolResultArtifacts, 'artifactizeToolResult').mockImplementation((input) => input.result);
     try {
       const toolMap = new Map([
@@ -1155,7 +1202,7 @@ describe('ToolExecutorFactory', () => {
             description: 'interpreter',
             parameters: { type: 'object', properties: {} },
             spec: codeInterpreterTool.spec,
-            execute: vi.fn(async () => original),
+            execute: vi.fn(async (): Promise<AgentToolResult> => original),
           },
         ],
       ]);
@@ -1441,6 +1488,7 @@ describe('ToolExecutorFactory', () => {
     expect(result).toMatchObject({
       toolCallId: 'tc-1',
       isError: true,
+      details: { code: 'TOOL_NOT_ALLOWED' },
     });
   });
 
@@ -1487,7 +1535,7 @@ describe('ToolExecutorFactory', () => {
       arguments: {},
     });
     expect(result.isError).toBe(true);
-    expect(JSON.stringify(result)).toMatch(/POLICY_DENIED|denied/i);
+    expect(result.details).toEqual({ code: 'POLICY_DENIED' });
     expect(hookTrigger).toHaveBeenCalledWith(
       'permission.denied',
       expect.objectContaining({
@@ -1540,7 +1588,7 @@ describe('ToolExecutorFactory', () => {
       name: 'shell',
       arguments: {},
     });
-    expect(result.isError).toBe(true);
+    expect(result).toMatchObject({ isError: true, details: { code: 'SKILL_TOOL_DENIED' } });
   });
 
   it('activates an allowed deferred tool on its first direct call and runs it', async () => {
@@ -1704,6 +1752,7 @@ describe('ToolExecutorFactory', () => {
     });
     expect(first.isError).not.toBe(true);
     expect(second).toMatchObject({ isError: true, details: { code: 'POLICY_LIMIT_EXCEEDED', limit: 'maxToolCalls' } });
+    expect(JSON.stringify(second.content)).toContain('all 1 tool calls are used');
     expect(completeAtLimit.isError).not.toBe(true);
     expect(execute).toHaveBeenCalledOnce();
     expect(turnCompleteExecute).toHaveBeenCalledOnce();
@@ -1833,7 +1882,7 @@ describe('ToolExecutorFactory', () => {
       arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
     });
     expect(execute).not.toHaveBeenCalled();
-    expect(result.isError).toBe(true);
+    expect(result).toMatchObject({ isError: true, details: { code: 'ORCHESTRATOR_REPLAY_DENIED' } });
     expect(JSON.stringify(result.content)).toContain('profile executor');
   });
 
@@ -1983,7 +2032,7 @@ describe('ToolExecutorFactory', () => {
         { id: 'g1', name: 'read_file', arguments: {} },
         { id: 'g2', name: 'read_file', arguments: {} },
       ]),
-    ).toEqual({ ok: false, limit: 'maxToolCalls' });
+    ).toMatchObject({ ok: false, limit: 'maxToolCalls' });
     expect(budget.toolCalls).toBe(0);
     expect(read.execute).not.toHaveBeenCalled();
   });
@@ -2024,7 +2073,7 @@ describe('ToolExecutorFactory', () => {
       name: 'shell',
       arguments: { command: 'echo bypass' },
     });
-    expect(result.isError).toBe(true);
+    expect(result).toMatchObject({ isError: true, details: { code: 'TOOL_NOT_ALLOWED' } });
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -2429,6 +2478,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           completionContract: 'investigation-report',
           investigationMission: 'debugger',
           projectId: 'project',
+          profileDelegates: [],
           profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
         },
       } as never;
@@ -2444,6 +2494,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             captureScope,
             verificationTarget: 'observed_evidence',
             requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            knowledgeRetrieval: 'No case in the knowledge base matches this symptom on this device.',
           },
         },
         agentId: 'debugger',
@@ -2474,6 +2525,68 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
     }
   });
 
+  it('requires an investigation plan to record its knowledge retrieval after a researcher run has ended', async () => {
+    const write = vi
+      .spyOn(planArtifactWriter, 'writeLivePlan')
+      .mockReturnValue({ uri: 'session://plans/plan.md', hash: 'a'.repeat(64) } as never);
+    const begin = vi
+      .spyOn(planReviewStateStore, 'beginRevision')
+      .mockReturnValue({ planId: 'plan', revision: 1 } as never);
+    const ended = vi.spyOn(delegationTraceStore, 'endedDelegationProfiles').mockReturnValue(new Set());
+    const submit = (extra: Record<string, unknown>) =>
+      createFactory().executePlanArtifactTool({
+        toolCall: {
+          id: 'plan-call',
+          type: 'toolCall',
+          name: 'plan_artifact',
+          arguments: {
+            title: 'Plan',
+            summary: ['Investigate'],
+            content: 'Explain the frame.\n\n## Execution references\n\n- anchor event 3029',
+            requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            ...extra,
+          },
+        },
+        agentId: 'debugger',
+        runtimeContext: {
+          sessionId: 'sess',
+          turnId: 'turn',
+          eventContext: { sessionId: 'sess', turnId: 'turn' },
+          effectivePlan: {
+            routeCapability: TEST_ROUTE_CAPABILITY,
+            completionContract: 'investigation-report',
+            investigationMission: 'debugger',
+            investigationDeliverables: [],
+            profileDelegates: ['general', 'researcher', 'executor'],
+            profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
+          },
+        } as never,
+      });
+    try {
+      const missing = await submit({});
+      expect(missing.isError).toBe(true);
+      expect(missing.details).toEqual({ code: 'PLAN_KNOWLEDGE_RETRIEVAL_MISSING' });
+
+      const notSearched = await submit({ knowledgeRetrieval: 'Two matching cases.' });
+      expect(notSearched.details).toEqual({ code: 'PLAN_KNOWLEDGE_RETRIEVAL_MISSING' });
+      expect(JSON.stringify(notSearched.content)).toContain('researcher');
+      expect(write).not.toHaveBeenCalled();
+
+      ended.mockReturnValue(new Set(['researcher']));
+      const accepted = await submit({ knowledgeRetrieval: 'The search failed; no case could be read.' });
+      expect(accepted.isError, JSON.stringify(accepted.content)).toBe(false);
+      const markdown = write.mock.calls.at(-1)![1];
+      expect(markdown).toMatch(
+        /## (历史知识|Knowledge)\n\nThe search failed; no case could be read\.\n\n## Execution references/u,
+      );
+    } finally {
+      write.mockRestore();
+      begin.mockRestore();
+      ended.mockRestore();
+      vi.mocked(agentPlanReviewRequestService.request).mockClear();
+    }
+  });
+
   it('freezes the deliverables a Mission declares or the settings require into the reviewed plan', async () => {
     const write = vi
       .spyOn(planArtifactWriter, 'writeLivePlan')
@@ -2492,6 +2605,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             summary: ['Investigate'],
             content: 'Explain the frame.',
             requiredOutputs: CONTRACT_OBLIGATIONS.requiredOutputs,
+            knowledgeRetrieval: 'No case in the knowledge base matches this frame.',
             ...extra,
           },
         },
@@ -2505,6 +2619,7 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
             completionContract: 'investigation-report',
             investigationMission: 'analyzer',
             investigationDeliverables,
+            profileDelegates: [],
             profileHandoffs: [{ agent: 'general', label: 'Execute', surface: 'plan-gate' }],
           },
         } as never,
@@ -2568,7 +2683,9 @@ describe('ToolExecutorFactory plan_artifact gate', () => {
           runtimeContext: context,
         });
         expect(result.isError).toBe(true);
-        expect(result.details).toEqual(name === 'AbortError' ? { reason: 'abort' } : undefined);
+        expect(result.details).toEqual(
+          name === 'AbortError' ? { code: 'TOOL_CANCELLED', reason: 'abort' } : { code: 'TOOL_EXECUTION_FAILED' },
+        );
       }
     } finally {
       write.mockRestore();

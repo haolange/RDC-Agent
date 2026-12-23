@@ -10,7 +10,6 @@ import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { generateEventId, nowMs } from '@shared/utils/id';
 import { delegatedArtifactReferences } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { providerFirstByteTimeoutMs } from '../providers/internal/streamWatchdog';
-import { TokenizerService } from '../core/TokenizerService';
 import { isExplicitStructuredToolCallingRejection } from '../capabilities/RouteCapabilityResolver';
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
@@ -34,7 +33,7 @@ import {
 import { createTurnClosingReview } from './TurnClosingReview';
 import { cancelTurnInteractionRequests } from './cancelTurnInteractionRequests';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
-import { createExecutionStatusTail } from './ExecutionStatusTail';
+import { createExecutionStatusTail, withToolBudget } from './ExecutionStatusTail';
 import { createOrReuseAgentSlot, type AgentSlotRequest } from './AgentSlotFactory';
 import { ApprovedCaptureController } from './ApprovedCaptureController';
 import { createApprovedCaptureHost } from './ApprovedCaptureHost';
@@ -53,8 +52,6 @@ import type { AgentEventBridgeContext } from '../AgentEventBridge';
 
 const HARD_CAPTURE_INTEGRITY_CODES: ReadonlySet<string> = new Set([
   'RDC_CAPTURE_SCOPE_INVALID',
-  'RDC_RECOVERY_SCOPE_INVALID',
-  'RDC_CAPTURE_HASH_MISMATCH',
   'PLAN_REVIEW_SCOPE_CHANGED',
 ]);
 
@@ -99,7 +96,6 @@ export interface AgentTurnRunnerDeps {
   validateCompletionReadiness: TurnCompletionReadinessValidator;
   slots: AgentSlotRegistry;
   deferredActivation: DeferredToolActivationTracker;
-  tokenizerService: TokenizerService;
   tools: RuntimeToolResolver;
   toolExecutors: TurnToolExecutors;
 }
@@ -289,6 +285,7 @@ export class AgentTurnRunner {
     const { closingCheck, captureRestorationFeedback } = this.installCompletionGuards(run);
     run.slotKey = agentSlotKey(executionScopeId, input.agentId);
     turnHandle.taskPreparation = this.describeTaskPreparation(run);
+    turnHandle.reviewUserMessages = input.options?.reviewUserMessages ?? null;
     turnHandle.verifyUserOverrideMessage = input.options?.verifyUserOverrideMessage ?? null;
     turnHandle.eligibleUserOverrideMessages = input.options?.eligibleUserOverrideMessages ?? null;
     await input.options?.onTaskPreparation?.(turnHandle.taskPreparation);
@@ -356,16 +353,19 @@ export class AgentTurnRunner {
       onLoopBudget: (remaining, limit) => {
         turnHandle.providerLoopBudget = { remaining, limit };
       },
-      resolveRequestStatus: preparedRuntime.approvedExecution
-        ? createExecutionStatusTail({
-            sessionId: executionScopeId,
-            turnHandle,
-            independentReviewProfileId:
-              preparedRuntime.approvedExecution.investigation?.independentReview.profileId ??
-              INDEPENDENT_REVIEW_PROFILE_ID,
-            userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
-          })
-        : undefined,
+      resolveRequestStatus: withToolBudget(
+        turnHandle.policyBudget,
+        preparedRuntime.approvedExecution
+          ? createExecutionStatusTail({
+              sessionId: executionScopeId,
+              turnHandle,
+              independentReviewProfileId:
+                preparedRuntime.approvedExecution.investigation?.independentReview.profileId ??
+                INDEPENDENT_REVIEW_PROFILE_ID,
+              userMessages: () => input.options?.eligibleUserOverrideMessages?.(true) ?? [],
+            })
+          : undefined,
+      ),
       resolveRuntimeFingerprint: () => turnHandle.runtimePlan?.fingerprint ?? effectivePlan.fingerprint,
       beforeTerminalResponse: async (message) => {
         if (input.options?.beforeAcceptingReply?.(false) === false) return { kind: 'user_input' };

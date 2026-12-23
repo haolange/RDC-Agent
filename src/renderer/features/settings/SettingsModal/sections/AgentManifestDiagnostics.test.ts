@@ -49,7 +49,6 @@ it.each(['en', 'zh-CN'] as const)(
             open: true,
             onClose,
             diagnostics,
-            onDeleteOverride: vi.fn(),
             onReviewTrust: vi.fn(),
           }),
         ),
@@ -82,45 +81,6 @@ it.each(['en', 'zh-CN'] as const)(
   },
 );
 
-it('offers delete only for an override that still declares model fields', async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  const moved: AgentManifestDiagnostic = {
-    code: 'AGENT_MANIFEST_FIELD_MOVED',
-    severity: 'error',
-    scope: 'user',
-    agentId: 'general',
-    sourcePath: 'C:/user/agents/general.agent.md',
-    message: 'model and reasoning-level are set in Settings → Agents.',
-  };
-  const onDeleteOverride = vi.fn();
-  locale.language = 'en';
-  try {
-    await act(async () =>
-      root.render(
-        createElement(AgentManifestDiagnostics, {
-          open: true,
-          onClose: vi.fn(),
-          diagnostics: [moved, issues[1]],
-          onDeleteOverride,
-          onReviewTrust: vi.fn(),
-        }),
-      ),
-    );
-    expect(document.querySelectorAll('[data-testid="settings-agent-diagnostic-delete"]')).toHaveLength(1);
-    await act(async () =>
-      document.querySelector<HTMLButtonElement>('[data-testid="settings-agent-diagnostic-delete"]')!.click(),
-    );
-    expect(onDeleteOverride).toHaveBeenCalledWith(moved);
-  } finally {
-    await act(async () => root.unmount());
-    host.remove();
-    vi.unstubAllGlobals();
-  }
-});
-
 it('offers trust review only for a project profile that has not been trusted', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const host = document.createElement('div');
@@ -143,7 +103,6 @@ it('offers trust review only for a project profile that has not been trusted', a
           open: true,
           onClose: vi.fn(),
           diagnostics: [untrusted, issues[1]],
-          onDeleteOverride: vi.fn(),
           onReviewTrust,
         }),
       ),

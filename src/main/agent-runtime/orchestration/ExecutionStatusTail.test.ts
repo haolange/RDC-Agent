@@ -27,8 +27,9 @@ import {
   writeDraft,
 } from '../../testing/investigationTestFixtures';
 import { FileTaskStore, TaskRegistry } from '../tasks';
-import { createExecutionStatusTail } from './ExecutionStatusTail';
-import { TurnHandle } from './TurnCoordinator';
+import { deriveChildPolicyBudget } from './DelegationBudget';
+import { createExecutionStatusTail, withToolBudget } from './ExecutionStatusTail';
+import { createPolicyBudgetState, TurnHandle } from './TurnCoordinator';
 import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
 
 let root = '';
@@ -53,16 +54,16 @@ const startDirect = (taskId: string) =>
   });
 
 /** A causal conclusion on a recorded experiment that no Verifier review has read. */
-function seedUnreviewedCausalClaim() {
+async function seedUnreviewedCausalClaim() {
   const { resolver, service } = createInvestigationHarness();
   state.service = service;
   const note = seedNote(resolver);
-  writeDraft(service, 'world_state', baselineWorld('ws-a'));
-  writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
-  writeDraft(service, 'world_state', baselineWorld('ws-c'));
-  const hypothesis = writeDraft(service, 'claim', hypothesisClaim('ws-a'));
-  writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
-  writeDraft(
+  await writeDraft(service, 'world_state', baselineWorld('ws-a'));
+  await writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
+  await writeDraft(service, 'world_state', baselineWorld('ws-c'));
+  const hypothesis = await writeDraft(service, 'claim', hypothesisClaim('ws-a'));
+  await writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
+  await writeDraft(
     service,
     'experiment',
     recordedExperiment({
@@ -73,7 +74,7 @@ function seedUnreviewedCausalClaim() {
       verifyEvidenceIds: ['ev-verify'],
     }),
   );
-  writeDraft(service, 'claim', {
+  await writeDraft(service, 'claim', {
     ...hypothesisClaim('ws-a', 'claim-causal'),
     claimKind: 'causal_conclusion',
     experimentId: 'exp-1',
@@ -84,7 +85,7 @@ function seedUnreviewedCausalClaim() {
 
 describe('approved execution status tail', () => {
   it('states the work in hand on the first request and again only when it changes', async () => {
-    seedUnreviewedCausalClaim();
+    await seedUnreviewedCausalClaim();
     turn.requiredOutputs = [{ key: 'root_cause', kind: 'text' }];
     const [task] = await registry().createTasks([{ subject: 'Find the root cause' }]);
     const execution = await startDirect(task!.id);
@@ -138,5 +139,32 @@ describe('approved execution status tail', () => {
     expect(await at(20)).toContain('4× its estimate of 5');
     expect(await at(39)).not.toContain('<runtime_task_checkpoint');
     expect(twice).not.toContain(`task="${open!.id}"`);
+  });
+});
+
+describe('tool-call balance in the request tail', () => {
+  const ledger = (maxToolCalls: number) =>
+    createPolicyBudgetState({ maxToolCalls, maxSubagents: 1, maxChildDepth: 2, maxWallTimeMs: 60_000 });
+
+  it('stays silent until five calls are left, then says to save findings and finally to answer', async () => {
+    const budget = ledger(20);
+    const tail = withToolBudget(budget);
+    budget.toolCalls = 14;
+    expect(await tail()).toBeUndefined();
+    budget.toolCalls = 15;
+    expect(await tail()).toMatch(
+      /<runtime_tool_budget remaining="5" limit="20">\nFew tool calls are left\. Save findings/u,
+    );
+    budget.toolCalls = 20;
+    expect(await tail()).toContain('Every tool call is used. Give the result now');
+  });
+
+  it('tells a child about the ancestor that runs out first, after its execution status', async () => {
+    const parent = ledger(30);
+    const child = deriveChildPolicyBudget(parent, { maxToolCalls: 12 });
+    const tail = withToolBudget(child, async () => 'execution status');
+    expect(await tail()).toBe('execution status');
+    parent.toolCalls = 28;
+    expect(await tail()).toMatch(/^execution status\n\n<runtime_tool_budget remaining="2" limit="30">/u);
   });
 });

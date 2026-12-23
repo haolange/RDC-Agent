@@ -10,20 +10,17 @@ const mocks = vi.hoisted(() => ({
   state: vi.fn(),
   generate: vi.fn(),
   assemble: vi.fn(),
-  serialize: vi.fn(),
   message: vi.fn(),
   write: vi.fn(),
-  read: vi.fn(),
+  load: vi.fn(),
   list: vi.fn(),
   resolve: vi.fn(),
-  journal: vi.fn(),
   archive: vi.fn(),
   project: vi.fn(),
 }));
 vi.mock('../../hooks/runtimeHookDispatch', () => ({ dispatchRuntimeHooks: mocks.hook }));
 vi.mock('../../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession: () => ({ projectId: 'project' }) },
-  sessionContextStore: { readSessionContextJournal: mocks.journal },
 }));
 vi.mock('../../settings/settings-core/projectRegistryLookup', () => ({
   lookupProjectById: () => ({ rootPath: 'project-root' }),
@@ -37,7 +34,6 @@ vi.mock('./CompactionAuthoritySource', () => ({
 }));
 vi.mock('./CompactionHandoffService', () => ({ generateCompactionSections: mocks.generate }));
 vi.mock('./StructuredHandoffBuilder', () => ({
-  serializeHandoffSourceTranscript: mocks.serialize,
   assembleDerivedContextView: mocks.assemble,
   createStructuredHandoffMessage: mocks.message,
 }));
@@ -46,7 +42,7 @@ vi.mock('../../sessions/artifacts/DelegatedArtifactAccess', () => ({
   grantDelegatedOutput: vi.fn(),
 }));
 vi.mock('../../sessions/artifacts/SessionArtifactResolver', () => ({
-  sessionArtifactResolver: { write: mocks.write, read: mocks.read, list: mocks.list, resolve: mocks.resolve },
+  sessionArtifactResolver: { write: mocks.write, load: mocks.load, list: mocks.list, resolve: mocks.resolve },
 }));
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import { createExecutionContextWindow } from './ExecutionContextWindow';
@@ -56,38 +52,18 @@ const messages: AgentMessage[] = Array.from({ length: 12 }, (_, i) => ({
   content: `source ${i}: ` + 'x'.repeat(100),
   timestamp: i,
 }));
-/** A built RequestPlan always names the execution identity it runs under. */
-const ROUTE_IDENTITY = {
-  providerId: 'provider',
-  effectiveModelId: 'model',
-  modelSnapshotId: 'snapshot-a',
-  routeRevision: 'route-a',
-  catalogRevision: 'catalog-a',
-  fingerprint: 'provider-snapshot-a-route-a',
-};
-const ROUTE_PLAN = { executionIdentity: ROUTE_IDENTITY } as never;
-const create = (
-  providerId = 'provider',
-  snapshotId = 'snapshot-a',
-  routeRevision = 'route-a',
-  catalogRevision = 'catalog-a',
-  identityPatch: Record<string, unknown> = {},
-) =>
+const VISION_MODEL = { modelId: 'model', visionInput: { state: 'supported' } } as never;
+const TEXT_MODEL = { modelId: 'text-model', visionInput: { state: 'unsupported' } } as never;
+const planOf = (providerId: string, credentialScopeHash: string) =>
+  ({
+    executionIdentity: { providerId, credentialScopeHash, fingerprint: `${providerId}-${credentialScopeHash}` },
+  }) as never;
+const create = (providerId = 'provider', credentialScopeHash = 'account-a', model = VISION_MODEL) =>
   createExecutionContextWindow({
     sessionId: 'child',
     provider: { id: providerId } as never,
-    model: { modelId: 'model' } as never,
-    plan: {
-      executionIdentity: {
-        providerId,
-        effectiveModelId: 'model',
-        modelSnapshotId: snapshotId,
-        routeRevision,
-        catalogRevision,
-        fingerprint: `${providerId}-${snapshotId}-${routeRevision}`,
-        ...identityPatch,
-      },
-    } as never,
+    model,
+    plan: planOf(providerId, credentialScopeHash),
     credentialHandle: 'opaque',
     tokenLimit: 650,
     estimate: (values) => values.reduce((n, value) => n + JSON.stringify(value.content).length, 0),
@@ -115,57 +91,27 @@ beforeEach(() => {
     usage: { inputTokens: 500, outputTokens: 30 },
   });
   mocks.assemble.mockReturnValue({});
-  mocks.serialize.mockReturnValue('originals');
   mocks.message.mockReturnValue({ role: 'user', content: 'retained state', timestamp: 1 });
   mocks.write.mockReturnValue({ hash: 'window-hash' });
   mocks.list.mockReturnValue([]);
   // No receipted tool image exists unless a test writes one.
   mocks.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'rdc-absent-artifact') });
-  mocks.journal.mockReturnValue([]);
   mocks.archive.mockReturnValue([]);
   mocks.project.mockImplementation((_session: string, values: AgentMessage[]) => values);
 });
-it('collects route identities without retaining journal message payloads', async () => {
-  mocks.journal.mockImplementation((_session, select) => {
-    expect(typeof select).toBe('function');
-    expect(
-      select({
-        executionIdentity: { fingerprint: 'old-route' },
-        get messages() {
-          throw new Error('Route lookup must not access message payloads');
-        },
-      }),
-    ).toBe(false);
-    return [];
-  });
-  await create().prepare([{ role: 'user', content: 'small input', timestamp: 1 }]);
-  expect(mocks.journal).toHaveBeenCalledTimes(1);
-});
-it('starts an isolated delegated execution without reading a nonexistent child journal or parent window', async () => {
-  mocks.journal.mockImplementation(() => {
-    throw new Error('Session not found for context journal');
-  });
+it('starts an isolated delegated execution without reading the parent window', async () => {
   mocks.list.mockReturnValue(['session://tool-outputs/parent-window-state.json']);
   const window = createExecutionContextWindow({
     sessionId: 'owner::subagent::execution-1',
     provider: { id: 'provider' } as never,
-    model: { modelId: 'model' } as never,
-    plan: {
-      executionIdentity: {
-        providerId: 'provider',
-        effectiveModelId: 'model',
-        modelSnapshotId: 'snapshot-a',
-        routeRevision: 'route-a',
-        fingerprint: 'provider-snapshot-a-route-a',
-      },
-    } as never,
+    model: VISION_MODEL,
+    plan: planOf('provider', 'account-a'),
     credentialHandle: 'opaque',
     tokenLimit: 650,
     estimate: (values) => values.reduce((n, value) => n + JSON.stringify(value.content).length, 0),
   });
   const result = await window.prepare([{ role: 'user', content: 'isolated input', timestamp: 1 }]);
   expect(result.messages).toEqual([{ role: 'user', content: 'isolated input', timestamp: 1 }]);
-  expect(mocks.journal).not.toHaveBeenCalled();
   expect(mocks.list).not.toHaveBeenCalled();
 });
 it('keeps large retained vision bytes in verified sidecars and restores the exact image across executions', async () => {
@@ -174,12 +120,12 @@ it('keeps large retained vision bytes in verified sidecars and restores the exac
   const data = Buffer.alloc(2_639_085, 7).toString('base64');
   const input = structuredClone(messages);
   input[10] = { role: 'user', content: [{ type: 'image', data, mimeType: 'image/png' }], timestamp: 10 };
-  const make = () =>
+  const make = (model = VISION_MODEL) =>
     createExecutionContextWindow({
       sessionId: 'child',
       provider: { id: 'provider' } as never,
-      model: { modelId: 'model' } as never,
-      plan: ROUTE_PLAN,
+      model,
+      plan: planOf('provider', 'account-a'),
       credentialHandle: 'opaque',
       tokenLimit: 900,
       estimate: (values) =>
@@ -194,7 +140,6 @@ it('keeps large retained vision bytes in verified sidecars and restores the exac
       throw new Error('ARTIFACT_TOO_LARGE');
     return { uri: _uri, hash: crypto.createHash('sha256').update(bytes).digest('hex') };
   });
-  mocks.read.mockReturnValue({ hash: 'source-hash' });
   const live = await make().prepare(input);
   expect(
     live.messages.some(
@@ -215,28 +160,30 @@ it('keeps large retained vision bytes in verified sidecars and restores the exac
     fs.writeFileSync(file, String(saved[2]));
     mocks.list.mockReturnValue([saved[1]]);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockImplementation((_owner, uri, options) =>
-      uri === record.media[0].uri
-        ? { hash: record.media[0].hash, mimeType: 'image/png', imageData: options.includeImageData ? data : undefined }
-        : { hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') },
-    );
-    mocks.journal.mockImplementation((_session, select) => [{ executionIdentity: ROUTE_IDENTITY }].filter(select));
+    const media = { hash: record.media[0].hash, mimeType: 'image/png', bytes: Buffer.from(data, 'base64') };
+    const loads = (image: () => typeof media) =>
+      mocks.load.mockImplementation(async (_owner, uri) =>
+        uri === record.media[0].uri ? image() : { bytes: fs.readFileSync(file) },
+      );
+    loads(() => media);
     const restored = await make().prepare(input);
     expect(restored.messages).toEqual(live.messages);
-    expect(mocks.read).toHaveBeenCalledWith('owner', record.media[0].uri, {
-      expectedHash: record.media[0].hash,
-      includeImageData: true,
-    });
-    mocks.read.mockImplementation((_owner, uri) => {
-      if (uri === record.media[0].uri) throw new Error('ARTIFACT_HASH_MISMATCH');
-      return { hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') };
+    expect(mocks.load.mock.calls).toEqual([
+      ['owner', saved[1]],
+      ['owner', record.media[0].uri, { expectedHash: record.media[0].hash }],
+    ]);
+
+    // A model without vision keeps the written reference; the pixels are not even read.
+    mocks.load.mockClear();
+    const asText = await make(TEXT_MODEL).prepare(input);
+    expect(mocks.load.mock.calls).toEqual([['owner', saved[1]]]);
+    expect(JSON.stringify(asText.messages)).toContain(record.media[0].uri);
+    expect(JSON.stringify(asText.messages)).not.toContain('"type":"image"');
+    loads(() => {
+      throw new Error('ARTIFACT_HASH_MISMATCH');
     });
     await expect(make().prepare(input)).rejects.toThrow('ARTIFACT_HASH_MISMATCH');
-    mocks.read.mockImplementation((_owner, uri) =>
-      uri === record.media[0].uri
-        ? { hash: record.media[0].hash, mimeType: 'application/json', imageData: data }
-        : { hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') },
-    );
+    loads(() => ({ ...media, mimeType: 'application/json' }));
     await expect(make().prepare(input)).rejects.toThrow('retained media is not the declared image');
     record.media[0].blockIndex = 999;
     fs.writeFileSync(file, JSON.stringify(record));
@@ -329,8 +276,8 @@ it('installs and persists the corrected reference in the actual derived handoff'
   const window = createExecutionContextWindow({
     sessionId: 'child',
     provider: { id: 'provider' } as never,
-    model: { modelId: 'model' } as never,
-    plan: ROUTE_PLAN,
+    model: VISION_MODEL,
+    plan: planOf('provider', 'account-a'),
     credentialHandle: 'opaque',
     tokenLimit: 1_000,
     estimate: (values) => values.reduce((n, value) => n + JSON.stringify(value.content).length, 0),
@@ -349,7 +296,7 @@ it('discards the candidate if authoritative execution state changes during gener
   expect(mocks.write).not.toHaveBeenCalled();
   expect(mocks.hook).toHaveBeenCalledTimes(1);
 });
-it('restores portable data across model and effort switches only with verified source and authenticated route', async () => {
+it('keeps an installed view across model, account and provider switches while its source verifies', async () => {
   const withThinking = structuredClone(messages);
   withThinking[10] = {
     role: 'assistant',
@@ -378,24 +325,9 @@ it('restores portable data across model and effort switches only with verified s
   try {
     const file = path.join(directory, 'window.json');
     fs.writeFileSync(file, String(saved![2]), 'utf8');
-    const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     mocks.list.mockReturnValue([uri]);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockImplementation((_owner, requested) => ({ hash: requested === uri ? hash : 'source-hash' }));
-    mocks.journal.mockImplementation((_session, select) =>
-      [
-        {
-          executionIdentity: {
-            providerId: 'provider',
-            effectiveModelId: 'model',
-            modelSnapshotId: 'snapshot-a',
-            routeRevision: 'route-a',
-            catalogRevision: 'catalog-a',
-            fingerprint: 'provider-snapshot-a-route-a',
-          },
-        },
-      ].filter(select),
-    );
+    mocks.load.mockImplementation(async () => ({ bytes: fs.readFileSync(file) }));
     mocks.generate.mockClear();
     const materialized = structuredClone(withThinking);
     const assistant = materialized[10] as AssistantMessage;
@@ -406,47 +338,31 @@ it('restores portable data across model and effort switches only with verified s
         const { providerOutputRef: _ref, ...portable } = block;
         return portable;
       });
-    const next = await create('provider', 'snapshot-b').prepare([
-      ...materialized,
-      { role: 'user', content: 'next task', timestamp: 20 },
-    ]);
-    expect(next.summary).toBeUndefined();
-    expect(mocks.generate).not.toHaveBeenCalled();
-    expect(next.messages.at(-1)?.content).toBe('next task');
-    const refreshedCatalog = await create('provider', 'snapshot-b', 'route-a', 'catalog-b').prepare([
-      ...materialized,
-      { role: 'user', content: 'next task', timestamp: 20 },
-    ]);
-    expect(refreshedCatalog.summary).toBeUndefined();
-    expect(mocks.generate).not.toHaveBeenCalled();
-    const switched = await create('provider', 'snapshot-b', 'route-a', 'catalog-b', {
-      selectedModelId: 'new-model',
-      effectiveModelId: 'new-model',
-      canonicalModelId: 'new-model',
-      reasoningMode: 'low',
-      variantKey: 'new-model-low',
-    }).prepare([...materialized, { role: 'user', content: 'continue with selected model', timestamp: 21 }]);
-    expect(mocks.generate).not.toHaveBeenCalled();
-    expect(switched.messages.at(-1)?.content).toBe('continue with selected model');
-    expect(JSON.stringify(switched.messages)).not.toContain('ephemeral reasoning');
-    expect(JSON.stringify(switched.messages)).not.toContain('providerOutputRef');
-    const changed = structuredClone(materialized);
-    changed[0] = { role: 'user', content: 'revised original', timestamp: 0 };
-    await create().prepare(changed);
-    expect(mocks.generate).toHaveBeenCalledTimes(1);
-    await create('another-provider').prepare(materialized);
-    expect(mocks.generate).toHaveBeenCalledTimes(2);
-    await create('provider', 'snapshot-b', 'route-b').prepare(materialized);
-    expect(mocks.generate).toHaveBeenCalledTimes(3);
-    for (const field of ['credentialScopeHash', 'endpointHash', 'protocolFamily', 'contractHash', 'bindingIds']) {
-      await create('provider', 'snapshot-b', 'route-a', 'catalog-b', {
-        [field]: field === 'bindingIds' ? ['changed-binding'] : 'changed',
-      }).prepare(materialized);
+    const routes = [create(), create('provider', 'account-b'), create('another-provider', 'account-c', TEXT_MODEL)];
+    for (const window of routes) {
+      const next = await window.prepare([...materialized, { role: 'user', content: 'next task', timestamp: 20 }]);
+      expect(next.summary).toBeUndefined();
+      expect(next.messages[0]?.content).toBe('retained state');
+      expect(next.messages.at(-1)?.content).toBe('next task');
+      expect(next.messages.length).toBeLessThan(materialized.length);
+      expect(JSON.stringify(next.messages)).not.toContain('ephemeral reasoning');
+      expect(JSON.stringify(next.messages)).not.toContain('providerOutputRef');
     }
-    expect(mocks.generate).toHaveBeenCalledTimes(8);
-    mocks.journal.mockReturnValue([]);
-    await create('provider', 'snapshot-b').prepare(materialized);
-    expect(mocks.generate).toHaveBeenCalledTimes(9);
+    expect(mocks.generate).not.toHaveBeenCalled();
+
+    // The history itself is what a view answers to: a revised message leaves it without a source.
+    const revised = structuredClone(materialized);
+    revised[0] = { role: 'user', content: 'revised original', timestamp: 0 };
+    await create().prepare(revised);
+    expect(mocks.generate).toHaveBeenCalledTimes(1);
+
+    // So does a view that another session installed, or an archive that no longer matches its hash.
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(String(saved![2])), sessionId: 'other' }), 'utf8');
+    await create().prepare(materialized);
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+    fs.writeFileSync(file, String(saved![2]), 'utf8');
+    mocks.archive.mockRejectedValue(new Error('ARTIFACT_HASH_MISMATCH'));
+    await expect(create().prepare(materialized)).rejects.toThrow('ARTIFACT_HASH_MISMATCH');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -492,7 +408,6 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
   mocks.archive.mockReturnValue(portable(old.slice(0, 8)));
   const record = {
     sessionId: 'child',
-    routeFingerprint: 'provider-snapshot-a-route-a',
     source: 'session://tool-outputs/source.json',
     sourceHash: 'source-hash',
     count: old.length,
@@ -504,24 +419,9 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
   try {
     const file = path.join(directory, 'window.json');
     fs.writeFileSync(file, JSON.stringify(record), 'utf8');
-    const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     mocks.list.mockReturnValue(['session://tool-outputs/old-window-state.json']);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockReturnValue({ hash });
-    mocks.journal.mockImplementation((_session, select) =>
-      [
-        {
-          executionIdentity: {
-            providerId: 'provider',
-            effectiveModelId: 'model',
-            modelSnapshotId: 'snapshot-a',
-            routeRevision: 'route-a',
-            catalogRevision: 'catalog-a',
-            fingerprint: 'provider-snapshot-a-route-a',
-          },
-        },
-      ].filter(select),
-    );
+    mocks.load.mockImplementation(async () => ({ bytes: fs.readFileSync(file) }));
     const nextInput = [...current, { role: 'user' as const, content: 'continue', timestamp: 20 }];
     const restored = await create().prepare(nextInput);
     expect(restored.summary).toBeUndefined();
@@ -537,7 +437,7 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
-it('rejects an installed view of this route that is not the record this module wrote', async () => {
+it('rejects an installed view of this session that is not the record this module wrote', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-window-state-'));
   try {
     const file = path.join(directory, 'window-state.json');
@@ -545,7 +445,6 @@ it('rejects an installed view of this route that is not the record this module w
       file,
       JSON.stringify({
         sessionId: 'child',
-        routeFingerprint: ROUTE_IDENTITY.fingerprint,
         source: 'session://tool-outputs/source.json',
         sourceHash: 'source-hash',
         count: 'all',
@@ -556,17 +455,16 @@ it('rejects an installed view of this route that is not the record this module w
     );
     mocks.list.mockReturnValue(['session://tool-outputs/source-window-state.json']);
     mocks.resolve.mockReturnValue({ absolutePath: file });
-    mocks.read.mockReturnValue({ hash: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') });
+    mocks.load.mockImplementation(async () => ({ bytes: fs.readFileSync(file) }));
     const window = createExecutionContextWindow({
       sessionId: 'child',
       provider: { id: 'provider' } as never,
-      model: { modelId: 'model' } as never,
-      plan: ROUTE_PLAN,
+      model: VISION_MODEL,
+      plan: planOf('provider', 'account-a'),
       credentialHandle: 'opaque',
       tokenLimit: 900,
       estimate: (values) => values.length,
     });
-    mocks.journal.mockImplementation((_session, select) => [{ executionIdentity: ROUTE_IDENTITY }].filter(select));
     await expect(window.prepare([{ role: 'user', content: 'small input', timestamp: 1 }])).rejects.toMatchObject({
       code: 'CONTEXT_WINDOW_INVALID',
     });
@@ -586,14 +484,13 @@ it('hands the summarizer each image as its stored reference, in place', async ()
     ),
   );
   await create().prepare(input);
-  expect(mocks.serialize.mock.calls[0]![0]).toContainEqual(
+  expect(mocks.generate.mock.calls[0]![1].messages).toContainEqual(
     expect.objectContaining({ content: 'Image: session://tool-outputs/media-x.png sha256:x', timestamp: 3 }),
   );
 });
 
-it('injects host task, capture, and failure facts across repeated compactions with stable journal coordinates', async () => {
+it('injects host task, capture, open-work and failure facts across repeated compactions with stable journal coordinates', async () => {
   const actual = await vi.importActual<typeof import('./StructuredHandoffBuilder')>('./StructuredHandoffBuilder');
-  mocks.serialize.mockImplementation(actual.serializeHandoffSourceTranscript);
   mocks.assemble.mockImplementation(actual.assembleDerivedContextView);
   mocks.message.mockImplementation(actual.createStructuredHandoffMessage);
 
@@ -618,15 +515,19 @@ it('injects host task, capture, and failure facts across repeated compactions wi
     toolName: 'rdc_probe',
     content: [{ type: 'text' as const, text: 'failed to switch capture' }],
     isError: true,
-    details: { runtimeRecovery: { status: 'blocked', code: 'RDC_SWITCH_FAILED', exit: 'ask-user' } },
+    details: {
+      code: 'RDC_NATIVE_FAILURE',
+      runtimeRecovery: { status: 'blocked', code: 'RDC_SWITCH_FAILED', exit: 'ask-user' },
+    },
     timestamp: 2,
   };
   const errB = {
     role: 'toolResult' as const,
     toolCallId: 'c2',
     toolName: 'shell',
-    content: [{ type: 'text' as const, text: 'command hit RDC_REPLAY_STALLED' }],
+    content: [{ type: 'text' as const, text: 'the replay stopped answering' }],
     isError: true,
+    details: { code: 'RDC_REPLAY_STALLED' },
     timestamp: 3,
   };
   const stubSections = {
@@ -647,13 +548,18 @@ it('injects host task, capture, and failure facts across repeated compactions wi
     stateHash: hashScopedResource('authority'),
     tasks: [task],
     artifactRefs: [],
+    openWork: {
+      frontier: { checkpointId: 'cp-1', text: 'Tell the normal lighting term apart from the value amplification.' },
+      challenges: [{ challengeId: 'ch-4', target: 'claim c-2', followUp: 'Replay with the lighting term removed.' }],
+      omittedChallenges: 0,
+    },
   }));
 
   const window = createExecutionContextWindow({
     sessionId: 'child',
     provider: { id: 'provider' } as never,
-    model: { modelId: 'model' } as never,
-    plan: ROUTE_PLAN,
+    model: VISION_MODEL,
+    plan: planOf('provider', 'account-a'),
     credentialHandle: 'opaque',
     tokenLimit: 1_500,
     estimate: (values) => values.reduce((n, value) => n + JSON.stringify(value.content).length, 0),
@@ -710,9 +616,18 @@ it('injects host task, capture, and failure facts across repeated compactions wi
   expect(secondSummary).toContain('RDC_SWITCH_FAILED');
   expect(secondSummary).toContain('RDC_REPLAY_STALLED');
   expect(secondSummary).toContain('task-r5 | Verify black hair | in_progress');
+  // The summarizer never mentions the open Challenge or the next check; the host writes both, every time.
+  for (const summary of [firstSummary, secondSummary]) {
+    expect(summary).toContain('- Challenge ch-4 | on claim c-2 | Replay with the lighting term removed.');
+    expect(summary).toContain(
+      '- Next check (checkpoint cp-1): Tell the normal lighting term apart from the value amplification.',
+    );
+  }
 
-  const secondTranscriptCall = mocks.generate.mock.calls[1][0].transcript as string;
-  expect(secondTranscriptCall).toContain('prior-derived-context');
-  expect(secondTranscriptCall).toContain('#15 ');
-  expect(secondTranscriptCall).not.toContain('#0 timestamp:10');
+  const secondSource = mocks.generate.mock.calls[1][1] as { messages: AgentMessage[]; indices: Array<number | null> };
+  expect(secondSource.messages[0]).toEqual(first.messages[0]);
+  expect(secondSource.indices[0]).toBeNull();
+  expect(secondSource.indices).toContain(15);
+  expect(secondSource.indices.slice(1).map((index) => batch2[index!])).toEqual(secondSource.messages.slice(1));
+  expect(secondSource.messages).not.toContainEqual(errA);
 });

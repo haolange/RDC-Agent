@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { resetSessionArtifactQuotaLedger } from '../../sessions/artifacts/SessionArtifactQuota';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { artifactizeToolResult } from '../tools/ToolResultArtifactizer';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { externalizeContextImages, imageReferenceText } from './ContextImageReferences';
 import type { Message } from '../core/types';
 
@@ -84,7 +85,7 @@ it("turns an ended turn's images into stored references, naming a receipted tool
       text: imageReferenceText(`session://tool-outputs/image-${sha(toolPixels)}.png`, sha(toolPixels)),
     },
   ]);
-  expect(sessionArtifactResolver.read('one', mediaUri, { expectedHash: sha(attachment) }).bytes).toBe(
+  expect(readArtifactPage(sessionArtifactResolver, 'one', mediaUri, { expectedHash: sha(attachment) }).bytes).toBe(
     attachment.length,
   );
   expect(externalizeContextImages('one', messages)).toEqual(journal);

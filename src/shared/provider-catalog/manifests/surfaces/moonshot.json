@@ -111,7 +111,17 @@
             "opaque": "anthropic-redacted-thinking"
           }
         },
-        "compatibilityGroup": "moonshot:AnthropicMessages"
+        "compatibilityGroup": "moonshot:AnthropicMessages",
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "five-minutes",
+          "evidence": "https://platform.kimi.ai/docs/guide/context-caching.md"
+        }
       }
     },
     {
@@ -140,6 +150,16 @@
           "artifactPolicy": "preserve-reasoning-content",
           "artifactScope": "all-assistant-turns",
           "ordering": "assistant-tool-result"
+        },
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "five-minutes",
+          "evidence": "https://platform.kimi.ai/docs/guide/context-caching.md"
         }
       }
     }

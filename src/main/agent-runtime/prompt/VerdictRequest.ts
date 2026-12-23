@@ -27,6 +27,8 @@ export interface StrictVerdictRequest<T> {
   /** Stable system segments, cached ahead of the volatile user content under the purpose's own affinity. */
   stable: readonly VerdictSegment[];
   userContent: string;
+  /** Why the previous reply was refused; it follows the user content, so a retry never repeats a failed request. */
+  correction?: string;
   schema: z.ZodType<T>;
   maxTokens: number;
   timeoutMs: number;
@@ -41,13 +43,22 @@ export function verdictInputBudget(plan: RequestPlan, capTokens: number, maxToke
   return Math.min(capTokens, plan.contextBudgetTokens, plan.contextWindowTokens - maxTokens);
 }
 
-/** One strict JSON verdict, or the request's own failure. */
+/** The most a correction adds to a request; a caller that fills the input budget leaves this much of it free. */
+export const VERDICT_CORRECTION_MAX_CHARS = 1200;
+
+function correctionNote(reason: string): string {
+  const head = '\n\n# Previous reply refused\n';
+  const tail = '\nReply again with ONLY one corrected JSON object.';
+  return `${head}${reason.slice(0, VERDICT_CORRECTION_MAX_CHARS - head.length - tail.length)}${tail}`;
+}
+
 function unwrapSingleJsonFence(text: string): string {
   const trimmed = text.trim();
   const match = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(trimmed);
   return match ? match[1] : trimmed;
 }
 
+/** One strict JSON verdict, or the request's own failure. */
 export function parseStrictVerdict<T>(text: string, schema: z.ZodType<T>, fail: StrictVerdictRequest<T>['fail']): T {
   let value: unknown;
   try {
@@ -100,7 +111,10 @@ function verdictPromptPlan(stable: readonly VerdictSegment[], userContent: strin
  */
 export async function requestStrictVerdict<T>(request: StrictVerdictRequest<T>): Promise<T> {
   request.signal?.throwIfAborted();
-  const promptPlan = verdictPromptPlan(request.stable, request.userContent);
+  const userContent = request.correction
+    ? `${request.userContent}${correctionNote(request.correction)}`
+    : request.userContent;
+  const promptPlan = verdictPromptPlan(request.stable, userContent);
   const requiredTokens = promptPlan.totalTokenEstimate;
   const inputBudget = verdictInputBudget(request.plan, request.inputCapTokens, request.maxTokens);
   if (!Number.isFinite(inputBudget) || inputBudget <= 0 || requiredTokens > inputBudget) {
@@ -116,7 +130,7 @@ export async function requestStrictVerdict<T>(request: StrictVerdictRequest<T>):
       modelId: request.plan.effectiveModelId,
       credentialHandle: request.credentialHandle,
       promptPlan,
-      userContent: request.userContent,
+      userContent,
       tools: [],
       maxTokens: request.maxTokens,
       reasoning: request.reasoning,

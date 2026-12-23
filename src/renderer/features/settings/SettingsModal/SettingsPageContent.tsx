@@ -43,8 +43,6 @@ type PageState = Pick<
   | 'agentManifestSaveMessage'
   | 'agentManifestSaveBlocked'
   | 'handleAgentModelOps'
-  | 'previewAgentOverrideFile'
-  | 'handleDeleteAgentOverrideFile'
   | 'loadAgentBuiltinComparison'
   | 'previewProjectAgentTrust'
   | 'handleTrustProjectAgent'
@@ -104,8 +102,6 @@ export function SettingsPageContent({
     agentManifestSaveMessage,
     agentManifestSaveBlocked,
     handleAgentModelOps,
-    previewAgentOverrideFile,
-    handleDeleteAgentOverrideFile,
     previewProjectAgentTrust,
     handleTrustProjectAgent,
     loadAgentBuiltinComparison,
@@ -185,8 +181,6 @@ export function SettingsPageContent({
             agentManifestSaveMessage={agentManifestSaveMessage}
             agentManifestSaveBlocked={agentManifestSaveBlocked}
             onAgentModelOps={handleAgentModelOps}
-            onPreviewAgentOverrideFile={previewAgentOverrideFile}
-            onDeleteAgentOverrideFile={handleDeleteAgentOverrideFile}
             onPreviewProjectAgentTrust={previewProjectAgentTrust}
             onTrustProjectAgent={handleTrustProjectAgent}
             onLoadAgentBuiltinComparison={loadAgentBuiltinComparison}

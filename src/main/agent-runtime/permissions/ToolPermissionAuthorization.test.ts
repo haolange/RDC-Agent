@@ -39,6 +39,28 @@ describe('tool permission authorization', () => {
     );
   });
 
+  it('refuses with the code that says who refused: the policy itself, or a call no turn can ask the user about', async () => {
+    evaluate.mockReturnValue({
+      action: 'deny',
+      code: 'FILE_WRITE_PROTECTED',
+      reason: 'captures are never written.',
+      risk: 'high',
+      temporaryPathRoots: [],
+    });
+    await expect(authorizeToolPermission(input, state, new AbortController().signal)).rejects.toMatchObject({
+      code: 'FILE_WRITE_PROTECTED',
+      message: 'FILE_WRITE_PROTECTED: captures are never written.',
+    });
+    expect(audit.record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ approved: false, reason: 'FILE_WRITE_PROTECTED: captures are never written.' }),
+    );
+
+    evaluate.mockReturnValue({ action: 'ask_user', risk: 'medium', temporaryPathRoots: [] });
+    await expect(authorizeToolPermission(input, state, new AbortController().signal)).rejects.toMatchObject({
+      code: 'APPROVAL_REQUIRED',
+    });
+  });
+
   it('lets the session reach a host once the user approves it, and only after approval', async () => {
     const fetch = {
       decision: {
@@ -51,9 +73,9 @@ describe('tool permission authorization', () => {
     evaluate.mockReturnValue({ action: 'ask_user', risk: 'medium', temporaryPathRoots: [], sessionHost: 'a.test' });
 
     approvals.request.mockResolvedValueOnce(false);
-    await expect(authorizeToolPermission(fetch, state, new AbortController().signal)).rejects.toThrow(
-      'User denied this tool call',
-    );
+    await expect(authorizeToolPermission(fetch, state, new AbortController().signal)).rejects.toMatchObject({
+      code: 'USER_DENIED',
+    });
     expect(grantedNetworkHosts('session-hosts').has('a.test')).toBe(false);
 
     approvals.request.mockResolvedValueOnce(true);

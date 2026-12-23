@@ -61,6 +61,12 @@ export class SessionArtifactError extends AppError {
   }
 }
 
+export const artifactHashMismatch = (currentHash: string): SessionArtifactError =>
+  new SessionArtifactError(
+    'ARTIFACT_HASH_MISMATCH',
+    `sha256 does not match expectedHash; the current sha256 is ${currentHash}. Read again with it, or without expectedHash.`,
+  );
+
 export interface ParsedSessionArtifactUri {
   category: SessionArtifactCategory;
   relativePath: string;

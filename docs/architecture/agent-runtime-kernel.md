@@ -43,13 +43,15 @@ Runtime tool requests are assembled by `RuntimeToolAssembly` (tool declarations 
 
 General agent tools are mediated by `AgentPermissionPolicy` before execution. The policy combines profile allowlists, permission mode, workspace root, configured readable/writable roots, command allow/deny lists, and tool metadata. Routine workspace inspection can run in `Default`; external files, mutation, network, destructive shell, and unrecognized commands emit approval or auto-review events. Temporary external path access is granted only for the approved tool call and is not a renderer-side bypass.
 
-## Deferred Tool Loading（core/extended 分层）
+## 工具列表与 MCP 延迟加载
 
-`native-structured` 路由按 tier 注入工具 schema：`BUILTIN_AGENT_TOOL_TIERS` 中的 core builtin 每请求常驻注入且顺序稳定（保 prompt cache 前缀）；extended builtin 与 `mcp__*` 工具默认 deferred——保留在执行器 `toolMap` 中可执行，但不进入 provider tools 列表，发现入口为 `tool_search`（只搜索 allowlist + runtime policy 过滤后的工具集）与 `mcp` catalog 工具。
+`native-structured` 路由在回合的首个请求发送冻结有效工具集里的全部内置工具，顺序稳定，回合内不变。工具列表位于请求最前面，中途增删会让整段 prompt cache 失效，并让 Anthropic 按请求前缀校验的 thinking 失效，所以内置工具不做延迟。
 
-- `tool_search` 命中激活 deferred 工具；直接调用一个授权范围内、尚未激活的 deferred 工具时由这次调用激活并执行，授权范围外的照旧拒绝。
-- Tasks 是显式例外：冻结计划预激活其已获准的 Tasks 工具；是否可写只看 effective manifest ∩ skill ∩ policy，不再按 Ask/Plan/Edit 角色硬编码。
-- 激活集按 `session::agent` + 全量工具签名保存在 orchestrator（`partitionDeferredTools`，`src/main/agent-runtime/orchestration/deferredTools.ts`），激活后经 `activateDeferredTools` 以 copy-on-write 更新运行时工具集，激活 schema 按激活顺序追加在 core 前缀之后，同 turn 内下一次 LLM 调用即携带；全量工具集合变化时激活集重置。
+只有 `mcp__*` 工具默认延迟：保留在执行器 `toolMap` 中可执行，但不进入 provider tools 列表。发现入口为 `tool_search`（只搜索 allowlist + runtime policy 过滤后的工具集）与 `mcp` catalog 工具。
+
+- `tool_search` 命中激活 MCP 工具；直接调用一个授权范围内、尚未激活的 MCP 工具时由这次调用激活并执行，授权范围外的照旧拒绝。交接声明的 `requiredToolIds` 中的 MCP 工具在准备阶段预激活。
+- 激活集按 `session::agent` + 全量工具签名保存在 orchestrator（`partitionDeferredTools`，`src/main/agent-runtime/orchestration/deferredTools.ts`），激活后经 `activateDeferredTools` 以 copy-on-write 更新运行时工具集，激活 schema 按激活顺序追加在内置工具之后，同 turn 内下一次 LLM 调用即携带，之后的回合从首个请求起携带；全量工具集合变化时激活集重置。
+- 回合中途工具列表变化时，`AgentLoop` 在这次请求的 `Context.toolSetChangedAt` 标出变化之前最后一条回复的位置；Anthropic 线协议不再回放这条及更早回复里的 thinking（从最早处连续去掉，是 preserved thinking 校验允许的形式）。声明 `all-assistant-turns` 的线协议照常回放。
 - `RequestEnvelopeSnapshot.tools` 始终反映实际发送集；未激活的工具记在快照的 `composition.deferredTools`，context breakdown 以 `deferred_tools` 报告它们的估算量。
 - 契约由 `pnpm run check:tool-system` 静态校验。
 

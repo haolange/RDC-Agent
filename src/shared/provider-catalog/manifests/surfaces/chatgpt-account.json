@@ -290,8 +290,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -307,8 +305,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }
@@ -410,8 +406,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -427,8 +421,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }
@@ -533,8 +525,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -550,8 +540,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }
@@ -660,8 +648,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -677,8 +663,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }
@@ -789,8 +773,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -806,8 +788,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }
@@ -919,8 +899,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -936,8 +914,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }
@@ -1047,8 +1023,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -1064,8 +1038,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }
@@ -1175,8 +1147,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null
               }
             }
@@ -1192,8 +1162,6 @@
             {
               "kind": "request-patch",
               "patch": {
-                "temperature": null,
-                "top_p": null,
                 "max_output_tokens": null,
                 "service_tier": "priority"
               }

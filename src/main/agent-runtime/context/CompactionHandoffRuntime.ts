@@ -10,16 +10,20 @@ import type { LlmProviderEntry } from '@shared/types/settings';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 import type { AssistantMessage } from '../core/types';
 
-const COMPACTION_MAX_OUTPUT_TOKENS = 4096;
-
-export interface CompactionHandoffExecution {
+/** The frozen route, credentials and cancellation one execution compacts under. */
+export interface CompactionHandoffRoute {
   sessionId: string;
   provider: LlmProviderEntry;
   model: EffectiveModel;
   plan: RequestPlan;
   credentialHandle: string;
-  transcript: string;
   signal?: AbortSignal;
+}
+
+/** One transcript on that route, with its output limit resolved from the transcript's size. */
+export interface CompactionHandoffRequest extends CompactionHandoffRoute {
+  transcript: string;
+  maxTokens: number;
 }
 
 export function buildCompactionPromptPlan(transcript: string): PromptPlan {
@@ -53,7 +57,7 @@ export function buildCompactionPromptPlan(transcript: string): PromptPlan {
 }
 
 /** One compaction call without tools through PromptPlan → RequestEnvelope → adapter. */
-export async function executeCompactionHandoff(input: CompactionHandoffExecution): Promise<AssistantMessage> {
+export async function executeCompactionHandoff(input: CompactionHandoffRequest): Promise<AssistantMessage> {
   const message = await executeAuxiliaryRequest({
     purpose: 'compaction-handoff',
     sessionId: input.sessionId,
@@ -63,7 +67,7 @@ export async function executeCompactionHandoff(input: CompactionHandoffExecution
     promptPlan: buildCompactionPromptPlan(input.transcript),
     userContent: `Transcript to compact:\n\n${input.transcript}`,
     tools: [],
-    maxTokens: COMPACTION_MAX_OUTPUT_TOKENS,
+    maxTokens: input.maxTokens,
     reasoning: resolveAgentRouteCapability(input.provider, input.model.modelId, input.model, input.plan)
       .reasoningContract,
     writesPromptCache: false,

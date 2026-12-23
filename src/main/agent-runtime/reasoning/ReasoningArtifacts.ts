@@ -1,4 +1,4 @@
-import { normalizeContinuationArtifact, toContinuationMetadata } from './ContinuationArtifacts';
+import { toContinuationMetadata } from './ContinuationArtifacts';
 import type { ThinkingArtifact as SharedThinkingArtifact } from '@shared/types/reasoning';
 import type {
   ProviderContinuationArtifact,
@@ -32,15 +32,6 @@ export function createThinkingContent(input: ThinkingContentInput = {}): Thinkin
     ...(input.continuation ? { continuation: input.continuation } : {}),
   };
 }
-
-export function withThinkingText(thinking: ThinkingContent, text: string): ThinkingContent {
-  const nextText = text.trim();
-  return {
-    ...thinking,
-    ...(nextText ? { text: nextText } : { text: undefined }),
-  };
-}
-
 export function appendThinkingText(thinking: ThinkingContent, delta: string): ThinkingContent {
   if (!delta) return thinking;
   const text = (thinking.text ?? '') + delta;
@@ -64,22 +55,6 @@ export function mergeThinkingContent(thinking: ThinkingContent, patch: ThinkingC
 export function getThinkingText(thinking: Pick<ThinkingContent, 'text'> | null | undefined): string {
   return thinking?.text?.trim() ?? '';
 }
-
-export function normalizeThinkingContent(value: unknown): ThinkingContent | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  if (record.type !== 'thinking') return null;
-  const text =
-    typeof record.text === 'string' ? record.text : typeof record.thinking === 'string' ? record.thinking : undefined;
-  return createThinkingContent({
-    text,
-    kind: isThinkingKind(record.kind) ? record.kind : undefined,
-    source: isThinkingSource(record.source) ? record.source : undefined,
-    visibility: isThinkingVisibility(record.visibility) ? record.visibility : undefined,
-    continuation: normalizeContinuationArtifact(record.continuation),
-  });
-}
-
 export function toSharedThinkingArtifact(thinking: ThinkingContent): SharedThinkingArtifact {
   return {
     text: thinking.text,
@@ -96,27 +71,3 @@ function defaultVisibility(kind: ThinkingArtifactKind): ThinkingArtifactVisibili
   if (kind === 'opaque') return 'hidden';
   return DEFAULT_VISIBILITY;
 }
-
-const isThinkingKind = (value: unknown): value is ThinkingArtifactKind =>
-  value === 'summary' || value === 'raw' || value === 'opaque' || value === 'unknown';
-
-const isThinkingVisibility = (value: unknown): value is ThinkingArtifactVisibility =>
-  value === 'summary' || value === 'raw-collapsed' || value === 'hidden';
-
-const isThinkingSource = (value: unknown): value is ThinkingArtifactSource =>
-  value === 'openai-responses-summary' ||
-  value === 'openai-responses-encrypted' ||
-  value === 'xai-responses-summary' ||
-  value === 'xai-responses-encrypted' ||
-  value === 'anthropic-thinking' ||
-  value === 'anthropic-redacted-thinking' ||
-  value === 'openai-compatible-raw' ||
-  value === 'openrouter-raw' ||
-  value === 'deepseek-raw' ||
-  value === 'kimi-raw' ||
-  value === 'glm-raw' ||
-  value === 'qwen-raw' ||
-  value === 'gemini-summary' ||
-  value === 'gemini-thought-signature' ||
-  value === 'ollama-raw' ||
-  value === 'unknown';

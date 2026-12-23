@@ -5,12 +5,14 @@ import {
   resolveDelegatedArtifactRead,
 } from '../../../sessions/artifacts/DelegatedArtifactAccess';
 import { describeMultilineFields } from '../../../sessions/artifacts/SessionArtifactJsonInspection';
+import { artifactPage, type SessionArtifactPage } from '../../../sessions/artifacts/sessionArtifactPage';
 import { sessionArtifactResolver } from '../../../sessions/artifacts/SessionArtifactResolver';
 import {
   ARTIFACT_SEARCH_MAX_CONTEXT_LINES,
   ARTIFACT_SEARCH_MAX_LITERALS,
   formatArtifactSearchReport,
   type ArtifactSearchFileResult,
+  type ArtifactSearchGroup,
   type ArtifactTextSearch,
 } from '../../../sessions/artifacts/SessionArtifactTextSearch';
 
@@ -90,25 +92,26 @@ function assertSearchOptions(params: ArtifactSearchParams, literals: readonly st
  * Search several literals over one or several artifacts. Every file is read through the same delegated grant check as
  * a single read; content reads are recorded only once the whole report exists.
  */
-export function multiArtifactSearch(
+export async function multiArtifactSearch(
   sessionId: string,
   params: ArtifactSearchParams,
   literals: readonly string[],
-): MultiSearchOutput {
+): Promise<MultiSearchOutput> {
   const uris = [params.uri, ...(params.refs ?? [])];
-  const results = uris.map((uri, index) => {
+  const results: Array<{ read: SessionArtifactPage; groups: ArtifactSearchGroup[] }> = [];
+  for (const [index, uri] of uris.entries()) {
     try {
       const scope = resolveDelegatedArtifactRead(sessionId, uri, index === 0 ? params.expectedHash : undefined);
-      const read = sessionArtifactResolver.read(scope.sessionId, uri, {
+      const artifact = await sessionArtifactResolver.load(scope.sessionId, uri, { expectedHash: scope.expectedHash });
+      const read = artifactPage(artifact, {
         maxBytes: ARTIFACT_TOOL_PAGE_BYTES,
         limit: params.limit,
-        expectedHash: scope.expectedHash,
         decodeJson: true,
         search: literals,
         ...(params.contextLines === undefined ? {} : { contextLines: params.contextLines }),
         ...(params.textPointer === undefined ? {} : { textPointer: params.textPointer }),
       });
-      return { read, groups: read.searchGroups ?? [] };
+      results.push({ read, groups: read.searchGroups ?? [] });
     } catch (error) {
       if (uris.length === 1 || !(error instanceof AppError)) throw error;
       throw new AppError(error.code, `${uri}: ${error.message.slice(error.code.length + 2)}`, {
@@ -116,7 +119,7 @@ export function multiArtifactSearch(
         cause: error,
       });
     }
-  });
+  }
   const files: ArtifactSearchFileResult[] = results.map(({ read, groups }) => ({
     uri: read.uri,
     hash: read.hash,

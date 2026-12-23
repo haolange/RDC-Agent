@@ -27,13 +27,18 @@ vi.mock('../settings/settings-core/SettingsService', () => ({
   settingsService: { snapshot: () => ({ user: { appearance: { language: 'en' } } }) },
 }));
 vi.mock('../investigation/InvestigationArtifactService', () => ({
-  investigationArtifactService: { readRecord },
+  investigationArtifactService: {
+    snapshot: async (sessionId: string) => ({
+      sessionId,
+      record: (artifactId: string, expectedHash: string) => readRecord(sessionId, artifactId, expectedHash),
+    }),
+  },
 }));
 vi.mock('../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession },
 }));
 vi.mock('../agent-trace/rightRailInvestigationArtifacts', () => ({
-  listInvestigationArtifacts: vi.fn(() => ({ rows: [], totalCount: 0, storeDegraded: false })),
+  listInvestigationArtifacts: vi.fn(async () => ({ rows: [], totalCount: 0, storeDegraded: false })),
 }));
 
 const HASH = 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -211,24 +216,24 @@ describe('investigation:list ownership and payload', () => {
     } as never);
     return handle.mock.calls.find((call) => call[0] === 'investigation:list')![1]({}, request);
   };
-  it('passes only an authorized fixed-size cursor request to main selection', () => {
+  it('passes only an authorized fixed-size cursor request to main selection', async () => {
     const cursor = { createdAt: '2026-01-01T00:00:00.000Z', artifactId: 'invart-1' };
-    expect(run({ ...scope, cursor })).toEqual({ rows: [], totalCount: 0, storeDegraded: false });
+    expect(await run({ ...scope, cursor })).toEqual({ rows: [], totalCount: 0, storeDegraded: false });
     expect(listInvestigationArtifacts).toHaveBeenLastCalledWith(scope.sessionId, cursor);
   });
   it.each([
     { ...scope, sessionId: 'other' },
     { ...scope, projectId: 'other' },
-  ])('rejects foreign scope before listing', (request) => {
+  ])('rejects foreign scope before listing', async (request) => {
     vi.mocked(listInvestigationArtifacts).mockClear();
-    expect(() => run(request)).toThrow('INVESTIGATION_SESSION_DENIED');
+    await expect(run(request)).rejects.toThrow('INVESTIGATION_SESSION_DENIED');
     expect(listInvestigationArtifacts).not.toHaveBeenCalled();
   });
   it.each([
     { ...scope, limit: 999 },
     { ...scope, cursor: { createdAt: 'bad', artifactId: '../x' } },
-  ])('rejects malformed or adjustable paging', (request) => {
-    expect(() => run(request)).toThrow(IpcValidationError);
+  ])('rejects malformed or adjustable paging', async (request) => {
+    await expect(run(request)).rejects.toThrow(IpcValidationError);
   });
 });
 

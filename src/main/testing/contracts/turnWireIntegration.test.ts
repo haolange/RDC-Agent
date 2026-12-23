@@ -7,6 +7,7 @@ import { agentLoop, type ToolExecutor } from '../../agent-runtime/agent/AgentLoo
 import { AgentToolApprovalRequestService } from '../../agent-runtime/permissions/AgentToolApprovalRequestService';
 import { OllamaProvider } from '../../agent-runtime/providers/OllamaProvider';
 import { createTestRequestPlan } from '../createTestRequestPlan';
+import { toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import type { AddressInfo } from 'node:net';
 import type {
   AgentLoopEvent,
@@ -186,15 +187,12 @@ describe('one turn across the wire, loop, approval and final answer', () => {
           },
         });
         if (granted) effects.push(`${String(call.arguments.path)}:${String(call.arguments.content)}`);
-        const text = granted ? 'wrote notes.md' : 'denied by the user';
-        return {
-          role: 'toolResult',
-          toolCallId: call.id,
-          toolName: call.name,
-          content: [{ type: 'text', text }],
-          isError: !granted,
-          timestamp: Date.now(),
-        };
+        return toolResultMessage(
+          call,
+          granted
+            ? { content: [{ type: 'text', text: 'wrote notes.md' }] }
+            : toolFailure('USER_DENIED', 'denied by the user'),
+        );
       },
     };
 

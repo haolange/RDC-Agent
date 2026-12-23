@@ -112,16 +112,21 @@ describe('PromptPlanBuilder', () => {
     expect(plan.systemPrompt).toContain('Effective Tools\n- read_file');
     expect(plan.systemPrompt).toContain('Declared handoffs (main-resolved profile metadata): []');
     expect(plan.systemPrompt).toContain('Methods used as knowledge remain discoverable and readable with skill_read');
-    expect(plan.segments.find((segment) => segment.id === 'core:file-tool-routing')?.content).toContain(
-      'same realpath in this session',
+    // Only the file tools the turn has are named; read-before-write needs a write tool, the shell note needs shell.
+    expect(plan.segments.find((segment) => segment.id === 'core:file-tool-routing')?.content).toBe(
+      'Use read_file for file I/O.',
     );
-    expect(plan.systemPrompt).toContain('after restart read again');
+    const writer = new PromptPlanBuilder().build({ ...input, tools: ['read_file', 'edit_file', 'shell'] });
+    expect(writer.segments.find((segment) => segment.id === 'core:file-tool-routing')?.content).toBe(
+      'Use read_file / edit_file for file I/O. Before editing or overwriting an existing file, successfully read_file the same realpath in this session; after restart read again. File I/O through shell.command is denied.',
+    );
+    const toolless = new PromptPlanBuilder().build({ ...input, tools: ['runtime_context'] });
+    expect(toolless.segments.some((segment) => segment.id === 'core:file-tool-routing')).toBe(false);
     expect(plan.systemPrompt).not.toContain('MEMORY.md');
     expect(plan.systemPrompt).not.toContain('Read and write files in the workspace');
     // 空 skill catalog 时省略 skill-catalog 段。
     expect(plan.segments.some((segment) => segment.kind === 'skill-catalog')).toBe(false);
     expect(plan.systemPrompt).not.toContain('# Available Skills');
-    expect(plan.systemPrompt).toContain('如实更新 Task 状态');
     expect(plan.systemPrompt).toContain('No Tasks tools are available in this turn.');
     expect(plan.systemPrompt).toContain(`Host OS: ${currentHost().platform}`);
     expect(plan.systemPrompt).toContain('Shell: unavailable');
@@ -348,6 +353,8 @@ describe('PromptPlanBuilder', () => {
     expect(plan.systemPrompt).toContain('use the returned IDs with task_update(addBlockedBy)');
     expect(plan.systemPrompt).toContain('independentOfTaskIds');
     expect(plan.systemPrompt).toContain('For work you perform directly');
+    expect(plan.systemPrompt).toContain('Set executionRequirements.requiredSkillIds only when');
+    expect(plan.systemPrompt).toContain('use its number (#3 in tool output is Task 3)');
     expect(plan.systemPrompt).not.toContain('mark exactly one task in_progress');
     expect(plan.systemPrompt.includes('For Task-owned subagent work in either mode=wait or mode=background')).toBe(
       includeSubagent,

@@ -21,26 +21,26 @@
 //                sends it back (it shows folded as an unpublished reply), then the flow continues as above
 //     qa:markdown an answer exercising the Markdown renderer: headings, callout, table, titled and long code, Mermaid,
 //                footnote, a project image (docs/frame.png, written by the walkthrough) and a project document link
-//     qa:subagent thinking → tool_search loads `subagent` → one waited delegation to Verifier → answer; the child
+//     qa:subagent thinking → one waited delegation to Verifier → answer; the child
 //                 (recognised by the delegated task text) declares a completed result through turn_complete
-//     qa:report   (a vision model, project images docs/before.png and docs/after.png) read_image both → tool_search
-//                 loads investigation_write → a draft WorldState, ready Evidence citing both reads, a ready observed
+//     qa:report   (a vision model, project images docs/before.png and docs/after.png) read_image both → a draft
+//                 WorldState, ready Evidence citing both reads, a ready observed
 //                 Claim, a draft Experiment comparing the two images, a ready Report → an answer whose closing
 //                 paragraph is the report's link, so the transcript shows the result card
-//     visual report  the result card's fixed "create a visual report" message (any language) → tool_search → one
-//                 ready visual_report bound to the linked report: an image comparison (the card's highlight), a
+//     visual report  the result card's fixed "create a visual report" message (any language) → one ready
+//                 visual_report bound to the linked report: an image comparison (the card's highlight), a
 //                 callout carrying the claim's level, tabs with the claim, prose, badges and a schematic, and an ask
 //                 and an export action → a short answer
 //     qa:ui       (after qa:report, same session) runtime_context, then present_ui with a chat surface: the image
 //                 comparison, a callout carrying the claim's level, this turn's context bound to the runtime_context
 //                 result, the evidence chain folded away, and ask / usage report actions → an answer whose middle
 //                 paragraph is the surface link, so the surface appears while the answer still streams
-//     qa:distill  (after qa:report, same session) tool_search loads `subagent` → one waited delegation to Researcher
+//     qa:distill  (after qa:report, same session) one waited delegation to Researcher
 //                 with $knowledge-distillation on qa:report's claim; the child lists the claim, writes one ready
 //                 knowledge_proposal citing it and declares → present_ui with the 「创建知识候选」 ask carrying the
 //                 proposal link → an answer around the surface link
-//     $knowledge-candidate  the ask's message: tool_search loads knowledge_candidate_create, which creates the
-//                 Candidate from the linked proposal → a short answer pointing to Knowledge Center
+//     $knowledge-candidate  the ask's message: knowledge_candidate_create creates the Candidate from the linked
+//                 proposal → a short answer pointing to Knowledge Center
 //   An approved plan's execution turn (default scenario with `turn_complete` offered) declares an honest
 //   blocked outcome after its `glob`: the workspace has no capture, so the frozen goal cannot finish here.
 //   Runtime follow-up prompts ("# Incomplete Approved Obligation", "# Closing Review Pending") continue
@@ -342,7 +342,7 @@ function reportRecords(reads, written) {
   return null;
 }
 
-/** qa:report: read both images, load the record tools, write the records one by one, then answer with the link. */
+/** qa:report: read both images, write the records one by one, then answer with the link. */
 function reportScenario(state, tools) {
   const reads = imageReads(state.toolResults);
   if (state.step === 0 && tools.has('read_image'))
@@ -353,8 +353,6 @@ function reportScenario(state, tools) {
         ['read_image', { path: 'docs/after.png' }],
       ]),
     ];
-  if (!tools.has('investigation_write') && tools.has('tool_search'))
-    return [toolCalls([['tool_search', { query: 'investigation_write' }]])];
   if (reads.length < 2) return text([`两张画面没有读成：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
   const written = writtenRecords(state.toolResults);
   const next = tools.has('investigation_write') ? reportRecords(reads, written) : null;
@@ -370,8 +368,6 @@ function reportScenario(state, tools) {
 
 /** The result card's request: one ready visual report bound to the linked report version. */
 function visualReportScenario(state, tools, prompt, history) {
-  if (!tools.has('investigation_write') && tools.has('tool_search'))
-    return [toolCalls([['tool_search', { query: 'investigation_write' }]])];
   const link = prompt.match(RECORD_LINK);
   const reads = imageReads(
     history.filter((entry) => entry.role === 'tool').map((entry) => String(entry.content ?? '')),
@@ -693,16 +689,14 @@ function distillChild(state, tools) {
         ],
       ]),
     ];
-  if (state.step === 0 && !tools.has('investigation_list') && tools.has('tool_search'))
-    return [
-      ...thinking(['先找到这次调查的结论记录，', '再判断哪些值得沉淀。']),
-      toolCalls([['tool_search', { query: 'investigation_list investigation_write' }]]),
-    ];
   const listed = state.toolResults.some((result) => /^artifacts\t|^No Investigation artifacts/.test(result));
   if (!listed && tools.has('investigation_list'))
-    return [toolCalls([['investigation_list', { kind: 'claim', status: 'ready' }]])];
+    return [
+      ...thinking(['先找到这次调查的结论记录，', '再判断哪些值得沉淀。']),
+      toolCalls([['investigation_list', { kind: 'claim', status: 'ready' }]]),
+    ];
   const claim = listedRecord(state.toolResults, 'claim');
-  const attempted = state.toolResults.length > (tools.has('tool_search') ? 2 : 1);
+  const attempted = state.toolResults.length > 1;
   if (claim && !attempted && tools.has('investigation_write')) return [toolCalls([proposalWrite(claim)])];
   return text([`没有写成提炼建议：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
 }
@@ -743,24 +737,21 @@ function distillScenario(state, tools) {
   if (proposal && !called('present_ui') && tools.has('present_ui'))
     return [toolCalls([['present_ui', { surface: proposalSurface(proposal[1]) }]])];
   if (proposal || called('subagent')) return text([`提炼没有完成：${state.toolResults.at(-1) ?? '没有可用的工具。'}`]);
-  if (!tools.has('subagent') && tools.has('tool_search'))
+  if (tools.has('subagent'))
     return [
       ...thinking(['调查已经收敛，', '让 Researcher 把可复用的部分整理成提炼建议。']),
-      toolCalls([['tool_search', { query: 'subagent' }]]),
+      toolCalls([['subagent', DISTILL_DELEGATION]]),
     ];
-  if (tools.has('subagent')) return [toolCalls([['subagent', DISTILL_DELEGATION]])];
   return text(['委派工具不可用，没有提炼。']);
 }
 
-/** The 「创建知识候选」 ask: load the candidate tool, create the Candidate from the linked proposal, then answer. */
+/** The 「创建知识候选」 ask: create the Candidate from the linked proposal, then answer. */
 function candidateScenario(state, tools) {
   const link = state.prompt.match(RECORD_LINK);
   const created = state.toolResults.find((result) => /^created\t/m.test(result));
   if (created) return text(['已创建知识候选，它在知识中心等待审核。']);
-  if (state.toolResults.length >= 2 || !link)
+  if (state.toolResults.length >= 1 || !link)
     return text([`没有创建知识候选：${state.toolResults.at(-1) ?? '没有找到提炼建议的链接。'}`]);
-  if (!tools.has('knowledge_candidate_create') && tools.has('tool_search'))
-    return [toolCalls([['tool_search', { query: 'knowledge_candidate_create' }]])];
   if (!tools.has('knowledge_candidate_create')) return text(['创建知识候选的工具不可用。']);
   return [
     toolCalls([
@@ -985,9 +976,6 @@ function chatChunks(body) {
     if (state.toolResults.some((result) => result.startsWith('Q1: Which capture'))) {
       return text(['Both answers were received.']);
     }
-    if (!tools.has('ask_user') && tools.has('tool_search') && state.step === 0) {
-      return [toolCalls([['tool_search', { query: 'ask_user' }]])];
-    }
     if (!tools.has('ask_user')) return text(['The question tool is unavailable.']);
     return [
       toolCalls([
@@ -1020,15 +1008,10 @@ function chatChunks(body) {
   if (state.scenario === 'qa:distill-child') return distillChild(state, tools);
   if (state.scenario === 'qa:candidate') return candidateScenario(state, tools);
   if (state.scenario === 'qa:subagent') {
-    // subagent is a deferred tool: load it through tool_search first, then delegate once and answer.
-    const delegated = state.toolResults.length >= 2;
-    if (!delegated && !tools.has('subagent') && tools.has('tool_search')) {
-      return [
-        ...thinking(['这件事交给 Verifier 去核对，', '我等它的结论。']),
-        toolCalls([['tool_search', { query: 'subagent' }]]),
-      ];
-    }
-    if (!delegated && tools.has('subagent')) return [toolCalls([['subagent', DELEGATION]])];
+    // Delegate once, then answer.
+    const delegated = state.toolResults.length >= 1;
+    if (!delegated && tools.has('subagent'))
+      return [...thinking(['这件事交给 Verifier 去核对，', '我等它的结论。']), toolCalls([['subagent', DELEGATION]])];
     return text(['Verifier 核对完了：工作区里没有 capture，需要先导入再继续。']);
   }
   if (state.scenario === 'qa:subagent-child') {

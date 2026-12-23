@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EventStream } from '../core/EventStream';
+import { toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import { executeToolCalls } from './ToolCallDispatch';
 import type { ToolExecutor } from './AgentLoop';
 import type { AgentLoopEvent, AssistantMessage, Message, ToolCallContent, ToolResultMessage } from '../core/types';
@@ -18,14 +19,10 @@ function message(calls: ToolCallContent[]): AssistantMessage {
 }
 
 function result(toolCall: ToolCallContent, isError: boolean): ToolResultMessage {
-  return {
-    role: 'toolResult',
-    toolCallId: toolCall.id,
-    toolName: toolCall.name,
-    content: [{ type: 'text', text: isError ? 'failed' : 'ok' }],
-    isError,
-    timestamp: 0,
-  };
+  return toolResultMessage(
+    toolCall,
+    isError ? toolFailure('SUBAGENT_FAILED', 'failed') : { content: [{ type: 'text', text: 'ok' }] },
+  );
 }
 
 /** `subagent` fails; `refused` decides whether it failed before it started (refused at admission) or while running. */

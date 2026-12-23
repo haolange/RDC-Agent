@@ -203,7 +203,7 @@ describe('GoogleInteractionsProvider', () => {
     expect(message.stopReason).toBe('toolUse');
     expect(message.usage).toMatchObject({
       inputTokens: 11,
-      outputTokens: 7,
+      outputTokens: 10,
       totalTokens: 21,
       reasoningTokens: 3,
       cacheReadTokens: 5,

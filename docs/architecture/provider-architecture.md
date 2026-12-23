@@ -7,7 +7,7 @@
 - 事实只来自严格 JSON manifest；TypeScript 只实现 Schema、编译器、Registry、Resolver、Planner、Adapter、认证和 Discovery 行为。
 - 唯一链路是“声明 → 构建期编译 → 运行时解析”。禁止 TS 数据 preset、factory 推导、renderer 静态表或按名称猜测形成第二真值。
 - `EffectiveModel` 是能力真值；`RequestPlan` 是一次请求的冻结执行真值。Adapter 不得重算 Fast、Max、1M、route、temperature 或 context budget。
-- Conversation/Agent 调用不得注入隐藏的默认 temperature；只有 manifest/route 明确固定的值或调用方显式选择才进入 RequestPlan，否则省略并交由 Provider 管理。
+- 采样参数只有一个来源：manifest 为模型固定的 `fixedTemperature` 写入 RequestPlan 的 temperature，其余情况一律省略，交由 Provider 管理。Agent 与调用方没有 temperature、`top_p`、`top_k` 设置。
 - 认证秘密不进入 manifest、`EffectiveModel`、`RequestPlan`、IPC、renderer、会话、journal 或 Trace。
 - 未证实字段保持 `unknown`（Composer UI 呈现为灰掉的 `Disabled` / `禁用`，不发明档位；Settings 的能力摘要与默认档明确显示“未知”，不显示为关闭）；不得补写 256K、按后缀关联 variant，或按 provider 名、上游 SDK 包元数据、endpoint hostname 推断分类与协议。
 - 当前账号 discovery、policy 和 entitlement 只能收窄账号可用性，不能把 manifest 中已证实的结构能力改成全局不支持。
@@ -320,7 +320,25 @@ Effective Catalog 的模型事实来自三层合并（优先级递增）：
 | `session-id-and-prompt-cache-key` | 执行范围（根会话或委派的子执行），派生为稳定、不透明的 UUID 形状键，与工具集无关 | 请求体 `prompt_cache_key`，同时作为 `session-id` 请求头（`promptCacheWire.promptCacheHeaders`）；ChatGPT 账号路由按 Codex 客户端的做法由该头推导缓存亲和 |
 | 其余 | — | 不发送键；`mode` 为 `none`／`unknown` 时缓存关闭 |
 
-Anthropic 的 `cache_control` 由断点模式决定（automatic 在顶层，explicit 落在 stable system block）。回合内 instructions 保持冻结：只作用于单次请求的宿主事实（运行时续跑提示、无进展提示、获批执行的现状与 Task 检查点、余量提醒）作为不落盘的尾消息追加在请求末尾，压缩窗口只覆盖持久历史。
+每条路由的缓存契约按厂商官方文档声明，依据写在契约的 `evidence`：
+
+| 文档怎么说 | 契约 | 线路 |
+| --- | --- | --- |
+| 重复前缀自动缓存，不需要请求字段 | `mode: implicit-prefix` | 不变，只让快照、账目与缓存分析如实反映 |
+| 需要请求字段，且适配器已实现该字段 | 对应的 `mode`、`keyCarrier`、`breakpointCarrier`、`ttl` | 按编译结果发送 |
+| 没有公开依据，或转售、聚合站没有说明 | `unknown` | 不发送缓存字段 |
+| 没有厂商文档，但真实请求的用量里报告了缓存读取 | `mode: implicit-prefix`，`evidence` 写运行观察（模型与日期） | 不变；只声明实测过的那条路由 |
+
+2026-12-20 的普查结果，共 223 条路由：
+
+- 52 条声明了缓存：3 条发 Anthropic 缓存标记（Claude API、Claude 订阅账号、Vertex 上的 Claude）；49 条是自动前缀缓存，其中 14 条同时发送 `prompt_cache_key` 或执行范围键（文档写明它能提高命中）。
+- 2026-12-21 的本机实测另补 1 条：GitHub Copilot 的 Chat Completions 路由（grok-4.7）报告了缓存读取，按运行观察声明为自动前缀缓存；Copilot 另两条路由未实测，保持 `unknown`。同一轮实测中 ChatGPT 账号、Google AI Studio 的命中率分别为 91–93% 与 66%，间隔 5 分钟以上的未命中为 0。
+- 170 条仍是 `unknown`：117 条的厂商文档站在普查环境里无法访问，54 条的厂商没有公开说明（多为转售、聚合站和套餐入口）。
+- 文档写了、适配器尚未实现的提高命中手段不声明，只在这里记下：Moonshot/Kimi 的 1 小时 `prompt_cache_options.ttl`、DeepInfra 与 Perplexity 的保留期选项、Fireworks 与 Cloudflare Workers AI 的 `x-session-affinity` 请求头、OpenRouter 的 `session_id`。OpenAI GPT-5.6 起默认缓存至少 30 分钟，不需要 `delegatingTtl`。
+
+`delegatingTtl` 是会等委派工作的执行范围所用的 TTL：执行范围发送的工具里有 `subagent` 时（General 与三个 Mission），`PromptCacheCompiler` 用它代替 `ttl`。子执行、压缩与审核仍用 `ttl`。父 Agent 等子 Agent 常超过 5 分钟，此时 1 小时缓存是唯一划算的选择；Claude API、Claude 订阅账号与 Vertex 上的 Claude 声明 `delegatingTtl: one-hour`。自动断点与显式断点用同一个 TTL，满足长 TTL 不能排在短 TTL 之后的规则。
+
+Anthropic 的 `cache_control` 由断点模式决定（automatic 在顶层，explicit 落在 stable system block），Claude API 与 Vertex 两种 surface 都发送。回合内 instructions 与内置工具列表保持冻结：在某次请求时才有的宿主事实（运行时续跑提示、无进展提示、获批执行的现状与 Task 检查点、余量提醒）作为尾消息追加进历史并随回合落盘，之后的请求都是纯追加（见 `docs/contracts/runtime-kernel.md`）。
 
 Bedrock 使用 `cachePoint: { type: 'default' }` 标记 stable prefix，只在编译出的缓存计划启用时附加；manifest 的缓存契约为 `unknown` 时不发缓存标记。`partitionSystemPrompt()` 将 PromptPlan segments 按 stable/volatile 分割，stable 前缀锚定缓存断点；不匹配时 fail-closed（`PROMPT_PLAN_CONTEXT_MISMATCH`）。
 

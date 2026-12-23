@@ -17,6 +17,7 @@ import { AppError } from '@shared/errors/appError';
  */
 
 import { processSupervisor, type SupervisedProcess } from '../../runtime/ProcessSupervisor';
+import { toolFailure } from '../../runtime/toolFailure';
 import { type AgentTool, type AgentToolResult, type AgentToolSpec } from './AgentTool';
 import { postJsonRpc, postStreamableJsonRpc, StdioRpcClient } from './mcpRpcTransport';
 import { buildMcpPrefixedName, parseMcpPrefixedName } from './mcpToolNames';
@@ -466,10 +467,7 @@ export class MCPManager {
     signal?: AbortSignal,
   ): Promise<AgentToolResult> {
     if (signal?.aborted) {
-      return {
-        content: [{ type: 'text', text: 'MCP execute aborted' }],
-        isError: true,
-      };
+      return toolFailure('TOOL_CANCELLED', 'MCP execute aborted');
     }
 
     const mapped = this.discoveredTools.get(prefixedName);
@@ -478,39 +476,18 @@ export class MCPManager {
     if (!tool || !conn) {
       const parsed = this.parsePrefixedName(prefixedName);
       if (!parsed) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Invalid MCP tool name: ${prefixedName}`,
-            },
-          ],
-          isError: true,
-        };
+        return toolFailure('MCP_TOOL_UNAVAILABLE', `Invalid MCP tool name: ${prefixedName}`);
       }
       conn = this.findConnectionByServer(parsed.serverId);
       if (!conn) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `MCP server "${parsed.serverId}" not connected`,
-            },
-          ],
-          isError: true,
-        };
+        return toolFailure('MCP_TOOL_UNAVAILABLE', `MCP server "${parsed.serverId}" not connected`);
       }
       tool = conn.tools.find((t) => t.prefixedName === prefixedName);
       if (!tool) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `MCP tool "${prefixedName}" not found on server "${parsed.serverId}"`,
-            },
-          ],
-          isError: true,
-        };
+        return toolFailure(
+          'MCP_TOOL_UNAVAILABLE',
+          `MCP tool "${prefixedName}" not found on server "${parsed.serverId}"`,
+        );
       }
     }
 
@@ -547,10 +524,8 @@ export class MCPManager {
       return this.normalizeToolResult(result);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return {
-        content: [{ type: 'text', text: `MCP execute error: ${message}` }],
-        isError: true,
-      };
+      const cancelled = err instanceof Error && err.name === 'AbortError';
+      return toolFailure(cancelled ? 'TOOL_CANCELLED' : 'MCP_CALL_FAILED', `MCP execute error: ${message}`);
     }
   }
 
@@ -628,7 +603,6 @@ export class MCPManager {
       };
     }
     const obj = raw as Record<string, unknown>;
-    const isError = obj.isError === true;
     const content: (TextContent | ImageContent)[] = [];
     if (Array.isArray(obj.content)) {
       for (const block of obj.content) {
@@ -651,6 +625,6 @@ export class MCPManager {
     if (content.length === 0) {
       content.push({ type: 'text', text: JSON.stringify(obj) });
     }
-    return { content, isError };
+    return obj.isError === true ? toolFailure('MCP_TOOL_FAILED', content) : { content, isError: false };
   }
 }

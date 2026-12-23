@@ -5,14 +5,14 @@ import {
   type KnowledgeProposalItem,
 } from '@shared/types/renderdocInvestigation';
 import { InvestigationError } from '../investigation/investigationErrors';
-import type { InvestigationArtifactService } from '../investigation/InvestigationArtifactService';
+import type { InvestigationSnapshot } from '../investigation/InvestigationSnapshot';
 import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import type { KnowledgeCardRecord } from '@shared/types/knowledge';
 
 /** What turning a proposal into Candidates reads: the proposal, its sources and the current versions of its cards. */
 export interface ProposalCandidateSources {
-  investigation: Pick<InvestigationArtifactService, 'readRecord'>;
-  artifacts: Pick<SessionArtifactResolver, 'read'>;
+  investigation: { snapshot(sessionId: string): Promise<Pick<InvestigationSnapshot, 'record'>> };
+  artifacts: Pick<SessionArtifactResolver, 'load'>;
   cardVersions(cardIds: readonly string[]): Promise<Map<string, string | null>>;
 }
 
@@ -32,10 +32,14 @@ export type ProposalItemOutcome =
     }
   | { number: number; title: string; gap: string };
 
-function sourceGap(sources: ProposalCandidateSources, sessionId: string, item: KnowledgeProposalItem): string | null {
+async function sourceGap(
+  sources: ProposalCandidateSources,
+  sessionId: string,
+  item: KnowledgeProposalItem,
+): Promise<string | null> {
   for (const ref of item.sourceRefs) {
     try {
-      sources.artifacts.read(sessionId, ref.uri, { expectedHash: bareInvestigationHash(ref.expectedHash), limit: 1 });
+      await sources.artifacts.load(sessionId, ref.uri, { expectedHash: bareInvestigationHash(ref.expectedHash) });
     } catch {
       return `source ${ref.uri} no longer reads at the version the proposal cites`;
     }
@@ -113,7 +117,8 @@ export async function proposalCandidates(
   sessionId: string,
   ref: ProposalRef,
 ): Promise<ProposalItemOutcome[]> {
-  const read = sources.investigation.readRecord(sessionId, ref.artifactId, ref.expectedHash);
+  const snapshot = await sources.investigation.snapshot(sessionId);
+  const read = snapshot.record(ref.artifactId, ref.expectedHash);
   if (read.manifest.kind !== 'knowledge_proposal')
     throw new InvestigationError('INVESTIGATION_SCHEMA_INVALID', `${ref.artifactId} is a ${read.manifest.kind}`);
   const { items } = read.record as KnowledgeProposal;
@@ -127,10 +132,14 @@ export async function proposalCandidates(
   const chosen = numbers.map((number) => ({ number, item: items[number - 1]! }));
   const versions = await sources.cardVersions(chosen.flatMap(({ item }) => item.relatedCards.map((c) => c.cardId)));
   const proposal = { title: read.manifest.title, link: investigationRecordLink(read.contentUri, read.contentHash) };
-  return chosen.map(({ number, item }) => {
-    const gap = sourceGap(sources, sessionId, item) ?? cardGap(item, versions);
-    if (gap) return { number, title: item.title, gap };
-    return {
+  const outcomes: ProposalItemOutcome[] = [];
+  for (const { number, item } of chosen) {
+    const gap = (await sourceGap(sources, sessionId, item)) ?? cardGap(item, versions);
+    if (gap) {
+      outcomes.push({ number, title: item.title, gap });
+      continue;
+    }
+    outcomes.push({
       number,
       title: item.title,
       card: {
@@ -140,6 +149,7 @@ export async function proposalCandidates(
         relations: item.relatedCards.map((card) => ({ kind: card.relation, targetCardId: card.cardId })),
         body: proposalCardBody(item, proposal),
       },
-    };
-  });
+    });
+  }
+  return outcomes;
 }

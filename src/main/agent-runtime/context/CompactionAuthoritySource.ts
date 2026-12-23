@@ -4,7 +4,7 @@ import { generateShortId } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { TaskRegistry } from '../tasks/TaskRegistry';
-import { collectOpenInvestigationWork } from '../../investigation/openInvestigationWork';
+import { collectOpenInvestigationWork, type OpenInvestigationWork } from '../../investigation/openInvestigationWork';
 import { createSessionTaskStore } from '../tasks/sessionTaskStore';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import {
@@ -96,48 +96,65 @@ export function projectCompactionJournalMessages(
   });
 }
 
-/** Recover the original source only after every manifest, part and media hash is checked. */
-export function readCompactionAuthorityJournal(sessionId: string, uri: string, expectedHash: string): AgentMessage[] {
-  const owner = delegatedArtifactOwner(sessionId) ?? sessionId;
-  const readJson = (target: string, hash: string): unknown => {
-    sessionArtifactResolver.read(owner, target, { expectedHash: hash, limit: 1 });
-    return JSON.parse(fs.readFileSync(sessionArtifactResolver.resolve(owner, target).absolutePath, 'utf8'));
-  };
-  const visited = new Set<string>();
-  const readJournal = (sourceUri: string, sourceHash: string): AgentMessage[] => {
-    if (visited.size >= 512 || visited.has(sourceUri))
-      throw new AppError('CONTEXT_WINDOW_INVALID', 'source chain is cyclic or too deep.');
-    visited.add(sourceUri);
-    const envelope = parseSourcePart(SourceEnvelopeSchema, readJson(sourceUri, sourceHash), 'envelope');
-    const chunks =
-      envelope.encoding === 'json-chunks'
-        ? envelope.chunks
-        : envelope.parts.flatMap(
-            (part) => parseSourcePart(SourcePartSchema, readJson(part.uri, part.hash), 'part').chunks,
-          );
-    let archived: unknown;
-    try {
-      archived = JSON.parse(chunks.join(''));
-    } catch (error) {
-      throw new AppError('CONTEXT_WINDOW_INVALID', 'archived journal is not JSON.', { cause: error });
-    }
-    const source = parseSourcePart(ArchivedSourceSchema, archived, 'journal');
-    for (const entry of source.media)
-      sessionArtifactResolver.read(owner, entry.uri, { expectedHash: entry.hash, limit: 1 });
-    if (!source.journalPrefix) return source.journalMessages;
-    const prefix = source.journalPrefix;
-    const prior = readJournal(prefix.uri, prefix.hash);
-    if (prior.length !== prefix.count) throw new AppError('CONTEXT_WINDOW_INVALID', 'source prefix count changed.');
-    return [...prior, ...source.journalMessages];
-  };
-  return readJournal(uri, expectedHash);
+async function readParts(owner: string, parts: Array<{ uri: string; hash: string }>): Promise<string[]> {
+  const chunks: string[] = [];
+  for (const { uri, hash } of parts) {
+    const part = await sessionArtifactResolver.load(owner, uri, { expectedHash: hash });
+    chunks.push(...parseSourcePart(SourcePartSchema, JSON.parse(part.bytes.toString('utf8')), 'part').chunks);
+  }
+  return chunks;
 }
 
-/** Keep the complete state in the source artifact while bounding what enters the model prompt. */
-function compactAuthorityState(state: AuthorityState, archiveUri: string, stateHash: string): Record<string, unknown> {
-  const active = (status: TaskRecord['status']): boolean =>
-    status === 'pending' || status === 'in_progress' || status === 'blocked';
-  const openWork = collectOpenInvestigationWork(
+/** One checkpoint's whole journal, its earlier segments included, and the hash the checkpoint is cited by. */
+async function readJournalChain(
+  owner: string,
+  uri: string,
+  expectedHash?: string,
+  visited = new Set<string>(),
+): Promise<{ hash: string; messages: AgentMessage[] }> {
+  if (visited.size >= 512 || visited.has(uri))
+    throw new AppError('CONTEXT_WINDOW_INVALID', 'source chain is cyclic or too deep.');
+  visited.add(uri);
+  const saved = await sessionArtifactResolver.load(owner, uri, { expectedHash });
+  const envelope = parseSourcePart(SourceEnvelopeSchema, JSON.parse(saved.bytes.toString('utf8')), 'envelope');
+  const chunks = envelope.encoding === 'json-chunks' ? envelope.chunks : await readParts(owner, envelope.parts);
+  let archived: unknown;
+  try {
+    archived = JSON.parse(chunks.join(''));
+  } catch (error) {
+    throw new AppError('CONTEXT_WINDOW_INVALID', 'archived journal is not JSON.', { cause: error });
+  }
+  const source = parseSourcePart(ArchivedSourceSchema, archived, 'journal');
+  for (const entry of source.media) await sessionArtifactResolver.load(owner, entry.uri, { expectedHash: entry.hash });
+  if (!source.journalPrefix) return { hash: saved.hash, messages: source.journalMessages };
+  const prior = await readPrefix(owner, source.journalPrefix, visited);
+  return { hash: saved.hash, messages: [...prior, ...source.journalMessages] };
+}
+
+/** The earlier segment a checkpoint continues, holding exactly the messages it was linked with. */
+async function readPrefix(
+  owner: string,
+  prefix: { uri: string; hash: string; count: number },
+  visited?: Set<string>,
+): Promise<AgentMessage[]> {
+  const { messages } = await readJournalChain(owner, prefix.uri, prefix.hash, visited);
+  if (messages.length !== prefix.count) throw new AppError('CONTEXT_WINDOW_INVALID', 'source prefix count changed.');
+  return messages;
+}
+
+/** Recover the original source only after every manifest, part and media hash is checked. */
+export async function readCompactionAuthorityJournal(
+  sessionId: string,
+  uri: string,
+  expectedHash: string,
+): Promise<AgentMessage[]> {
+  const owner = delegatedArtifactOwner(sessionId) ?? sessionId;
+  return (await readJournalChain(owner, uri, expectedHash)).messages;
+}
+
+/** The work the investigation recorded as still open: the latest checkpoint's frontier and the open Challenges. */
+function openInvestigationWorkOf(state: AuthorityState): OpenInvestigationWork | null {
+  return collectOpenInvestigationWork(
     state.investigation.map((item) => ({
       kind: item.manifest.kind,
       status: item.manifest.status,
@@ -145,6 +162,13 @@ function compactAuthorityState(state: AuthorityState, archiveUri: string, stateH
       record: item.record,
     })),
   );
+}
+
+/** Keep the complete state in the source artifact while bounding what enters the model prompt. */
+function compactAuthorityState(state: AuthorityState, archiveUri: string, stateHash: string): Record<string, unknown> {
+  const active = (status: TaskRecord['status']): boolean =>
+    status === 'pending' || status === 'in_progress' || status === 'blocked';
+  const openWork = openInvestigationWorkOf(state);
   return {
     authorityArchive: archiveUri,
     authorityStateHash: stateHash,
@@ -292,6 +316,16 @@ function boundAuthorityContext(
   }
 }
 /** App composition assembles domain records; the generic compactor does not invent investigation steps. */
+/** Every artifact the session holds, by the hash it has now. */
+async function ownedArtifactReferences(owner: string): Promise<Array<{ uri: string; hash: string }>> {
+  const references: Array<{ uri: string; hash: string }> = [];
+  for (const uri of sessionArtifactResolver.list(owner)) {
+    if (uri.includes('/compaction-authority/')) continue;
+    references.push({ uri, hash: (await sessionArtifactResolver.load(owner, uri)).hash });
+  }
+  return references;
+}
+
 async function collectCompactionAuthorityState(sessionId: string): Promise<AuthorityState> {
   const owner = delegatedArtifactOwner(sessionId) ?? sessionId;
   const scope = getDelegatedTaskScope(sessionId);
@@ -310,19 +344,12 @@ async function collectCompactionAuthorityState(sessionId: string): Promise<Autho
   }
   const taskRecords = snapshot.tasks.filter((task) => included.has(task.id));
   const executions = snapshot.executions.filter((execution) => included.has(execution.taskId));
-  const artifactRefs = (
-    delegatedArtifactReferences(sessionId) ??
-    sessionArtifactResolver
-      .list(owner)
-      .filter((uri) => !uri.includes('/compaction-authority/'))
-      .map((uri) => {
-        const read = sessionArtifactResolver.read(owner, uri, { limit: 1 });
-        return { uri, hash: read.hash };
-      })
-  ).filter((ref) => !ref.uri.includes('/compaction-authority/'));
+  const artifactRefs = (delegatedArtifactReferences(sessionId) ?? (await ownedArtifactReferences(owner))).filter(
+    (ref) => !ref.uri.includes('/compaction-authority/'),
+  );
   const investigation = scope
     ? []
-    : investigationArtifactService.readGraphRecords(owner).map((read) => {
+    : (await investigationArtifactService.snapshot(owner)).graphRecords().map((read) => {
         return { manifest: read.manifest, record: read.record, uri: read.contentUri, hash: read.contentHash };
       });
   return { tasks: taskRecords, executions, artifactRefs, investigation };
@@ -341,6 +368,7 @@ export async function saveCompactionAuthoritySource(
   stateHash: string;
   tasks: AuthorityState['tasks'];
   artifactRefs: AuthorityState['artifactRefs'];
+  openWork: OpenInvestigationWork | null;
   parts: Array<{ uri: string; hash: string }>;
   journalPrefix?: { uri: string; hash: string; count: number };
 }> {
@@ -361,12 +389,11 @@ export async function saveCompactionAuthoritySource(
     .sort((left, right) => right.modified - left.modified);
   let journalPrefix: { uri: string; hash: string; count: number } | undefined;
   for (const candidate of priorCandidates) {
-    const checked = sessionArtifactResolver.read(owner, candidate.uri, { limit: 1 });
-    const prior = readCompactionAuthorityJournal(sessionId, candidate.uri, checked.hash);
+    const { hash, messages: prior } = await readJournalChain(owner, candidate.uri);
     if (prior.length > journalMessages.length) continue;
     const currentPrefix = projectCompactionJournalMessages(sessionId, journalMessages.slice(0, prior.length));
     if (hashScopedResource(currentPrefix) !== hashScopedResource(prior)) continue;
-    journalPrefix = { uri: candidate.uri, hash: checked.hash, count: prior.length };
+    journalPrefix = { uri: candidate.uri, hash, count: prior.length };
     break;
   }
   const media: ArchivedMedia[] = [];
@@ -401,7 +428,6 @@ export async function saveCompactionAuthoritySource(
   let size = 0;
   const write = (target: string, content: string) => {
     const saved = sessionArtifactResolver.write(owner, target, content, { mimeType: 'application/json' });
-    sessionArtifactResolver.read(owner, target, { expectedHash: saved.hash, limit: 1 });
     grantDelegatedOutput(sessionId, target, saved.hash);
     return { uri: target, hash: saved.hash };
   };
@@ -431,11 +457,13 @@ export async function saveCompactionAuthoritySource(
     stateHash,
     tasks: fullState.tasks,
     artifactRefs: fullState.artifactRefs,
+    openWork: openInvestigationWorkOf(fullState),
     parts: [...parts, ...media.map(({ uri, hash }) => ({ uri, hash }))],
     journalPrefix,
   };
 }
-export function verifyCompactionAuthoritySource(
+/** Checks a source just written: its own files by hash, then the earlier segments it links to. */
+export async function verifyCompactionAuthoritySource(
   sessionId: string,
   ref: {
     uri: string;
@@ -443,9 +471,9 @@ export function verifyCompactionAuthoritySource(
     parts?: Array<{ uri: string; hash: string }>;
     journalPrefix?: { uri: string; hash: string; count: number };
   },
-): void {
+): Promise<void> {
   const owner = delegatedArtifactOwner(sessionId) ?? sessionId;
   for (const entry of [ref, ...(ref.parts ?? [])])
-    sessionArtifactResolver.read(owner, entry.uri, { expectedHash: entry.hash, limit: 1 });
-  if (ref.journalPrefix) readCompactionAuthorityJournal(sessionId, ref.uri, ref.hash);
+    await sessionArtifactResolver.load(owner, entry.uri, { expectedHash: entry.hash });
+  if (ref.journalPrefix) await readPrefix(owner, ref.journalPrefix);
 }

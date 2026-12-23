@@ -584,3 +584,32 @@ it('refuses a head that still carries a format version instead of reading it as 
     }),
   ).toThrow(expect.objectContaining({ code: 'STORAGE_CORRUPT' }));
 });
+
+it('lists the profiles of delegations that ended, however they ended, and not those still running', async () => {
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-ended-'));
+  const begin = (callId: string, profile: string) =>
+    delegationTraceStore.start('owner', {
+      parentToolCallId: callId,
+      task: `${profile} work`,
+      profile,
+      mode: 'wait',
+      childSessionId: `${callId}-child`,
+      invocation: '{}',
+      status: 'running',
+      startedAt: 1,
+    });
+  expect(delegationTraceStore.endedDelegationProfiles('owner')).toEqual(new Set());
+  begin('researcher-call', 'researcher');
+  begin('executor-call', 'executor');
+  expect(delegationTraceStore.endedDelegationProfiles('owner')).toEqual(new Set());
+  delegationTraceStore.finish(
+    'owner',
+    'researcher-call',
+    'researcher-call-child\u0000\u0000',
+    'failed',
+    'search failed',
+  );
+  await flushLatestWrites();
+  expect(delegationTraceStore.endedDelegationProfiles('owner')).toEqual(new Set(['researcher']));
+  expect(delegationTraceStore.endedDelegationProfiles('missing')).toEqual(new Set());
+});

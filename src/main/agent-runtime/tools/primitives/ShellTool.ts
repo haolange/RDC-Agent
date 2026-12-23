@@ -9,12 +9,13 @@ import { RDC_DISCOVERY_OPERATION_IDS } from '@shared/constants/rdcDiscoveryOpera
 import { parseShellRdcInput, RDC_DISCOVERY_PARAMETER, type RdcShellInput } from '../../../rdc/RdcShellInput';
 import { executeRdcShell } from '../../../rdc/executeRdcShell';
 import { createRdcProgressReporter } from '../../../rdc/RdcOperationProgress';
-import { processSupervisor } from '../../../runtime/ProcessSupervisor';
+import { processSupervisor, type ProcessExitReason } from '../../../runtime/ProcessSupervisor';
 import { shellResolver, type ShellKind } from '../../../runtime/ShellResolver';
 import { describeResolvedShell, resolveConfiguredShell } from '../../../tools/resolveConfiguredShell';
 import { sessionContextStore } from '../../../sessions/store/sessionStores';
 import { SHELL_DEFAULT_TIMEOUT_MS, SHELL_MAX_OUTPUT_BYTES, SHELL_MAX_TIMEOUT_MS } from '../../../runtime/toolLimits';
 import { requireMutationWorkspaceRoot, truncateOutput } from '../../../runtime/toolFiles';
+import { processFailureCode, toolFailure } from '../../../runtime/toolFailure';
 import {
   buildAgentShellEnv,
   createShellTrailerMarker,
@@ -315,19 +316,19 @@ async function executeShellCommand(
     const exitCode = resolveReportedExitCode(parsed.trailer?.exit, info.code);
     const failed = info.reason !== 'exit' || exitCode !== 0 || diagnostics.length > 0;
     const truncated = Buffer.byteLength(body, 'utf8') > SHELL_MAX_OUTPUT_BYTES || outputCapped;
-    return {
-      content: [{ type: 'text', text: truncateOutput(body, SHELL_MAX_OUTPUT_BYTES) }],
-      isError: failed,
-      details: {
-        command,
-        reason: info.reason,
-        exitCode,
-        signal: info.signal,
-        durationMs: Date.now() - startedAt,
-        truncated,
-        cwd,
-      },
+    const text = truncateOutput(body, SHELL_MAX_OUTPUT_BYTES);
+    const details: ShellDetails = {
+      command,
+      reason: info.reason,
+      exitCode,
+      signal: info.signal,
+      durationMs: Date.now() - startedAt,
+      truncated,
+      cwd,
     };
+    return failed
+      ? toolFailure(processFailureCode(info.reason, 'SHELL_COMMAND_FAILED'), text, details)
+      : { content: [{ type: 'text', text }], details };
   } finally {
     if (tempDir) {
       await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
@@ -351,23 +352,24 @@ function combineOutput(stdout: string, stderr: string): string {
 
 function errorResult(
   command: string,
-  reason: string,
+  reason: ProcessExitReason,
   text: string,
   startedAt: number,
   cwd: string,
   exitCode: number | null,
 ): AgentToolResult<ShellDetails> {
-  return {
-    content: [{ type: 'text', text: truncateOutput(text, SHELL_MAX_OUTPUT_BYTES) }],
-    isError: true,
-    details: {
-      command,
-      reason,
-      exitCode,
-      signal: null,
-      durationMs: Date.now() - startedAt,
-      truncated: Buffer.byteLength(text, 'utf8') > SHELL_MAX_OUTPUT_BYTES,
-      cwd,
-    },
+  const details: ShellDetails = {
+    command,
+    reason,
+    exitCode,
+    signal: null,
+    durationMs: Date.now() - startedAt,
+    truncated: Buffer.byteLength(text, 'utf8') > SHELL_MAX_OUTPUT_BYTES,
+    cwd,
   };
+  return toolFailure(
+    processFailureCode(reason, 'SHELL_COMMAND_FAILED'),
+    truncateOutput(text, SHELL_MAX_OUTPUT_BYTES),
+    details,
+  );
 }

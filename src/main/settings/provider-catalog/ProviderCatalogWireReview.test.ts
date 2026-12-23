@@ -38,7 +38,7 @@ function effective(providerId: string, modelId: string, protocol?: LlmProviderPr
 }
 
 function wire(plan: RequestPlan): Record<string, unknown> {
-  const body: Record<string, unknown> = { model: plan.effectiveModelId, top_p: 0.97, temperature: 0.6 };
+  const body: Record<string, unknown> = { model: plan.effectiveModelId };
   applyAnthropicReasoning(body, plan.reasoningWire, null);
   applyOpenAiCompatibleReasoning(body, plan.reasoningWire);
   Object.assign(body, buildOpenAiResponsesReasoning(plan.reasoningWire, null));
@@ -48,15 +48,13 @@ function wire(plan: RequestPlan): Record<string, unknown> {
 describe('reviewed provider catalog request paths', () => {
   for (const modelId of ['deepseek-flash']) {
     for (const protocol of ['OpenAIResponses', 'OpenAICompatibleChatCompletions', 'AnthropicMessages'] as const) {
-      it(`${modelId} preserves sampling and maps on/off through ${protocol}`, () => {
+      it(`${modelId} maps on/off through ${protocol}`, () => {
         const model = effective('deepseek', modelId, protocol);
         for (const level of ['off', 'low', 'high', 'max'] as const) {
           const result = planModelRequest({ model, controls: { reasoningLevel: level } });
           expect(result.ok).toBe(true);
           if (!result.ok) throw new Error(result.message);
           const body = wire(result.plan);
-          expect(body.top_p).toBe(0.97);
-          if (level !== 'off') expect(body).not.toHaveProperty('temperature');
           if (protocol === 'OpenAIResponses') {
             expect(body.reasoning).toEqual({ effort: level === 'off' ? 'none' : level });
             expect(result.plan.executionIdentity.stateMode).toBe('local-stateless');
@@ -131,7 +129,6 @@ describe('reviewed provider catalog request paths', () => {
       expect(result.ok).toBe(true);
       if (!result.ok) throw new Error(result.message);
       expect(wire(result.plan)).toMatchObject({ model: 'gpt-6.1-sol', reasoning: { effort: level } });
-      expect(wire(result.plan)).not.toHaveProperty('temperature');
       expect(wire(result.plan)).not.toHaveProperty('service_tier');
     }
     const fast = planModelRequest({ model, controls: { reasoningLevel: 'low', fastModel: true } });
@@ -156,8 +153,6 @@ describe('reviewed provider catalog request paths', () => {
       reasoning: { effort: 'xhigh' },
       service_tier: 'fast',
     });
-    expect(wire(result.plan)).not.toHaveProperty('temperature');
-    expect(wire(result.plan)).not.toHaveProperty('top_p');
   });
 
   it('binds Claude Opus 5.5 Fast to Anthropic API only', () => {
@@ -193,8 +188,6 @@ describe('reviewed provider catalog request paths', () => {
       output_config: { effort: 'high' },
       speed: 'fast',
     });
-    expect(wire(result.plan)).not.toHaveProperty('temperature');
-    expect(wire(result.plan)).not.toHaveProperty('top_p');
     expect(result.plan.headers['anthropic-beta'] ?? '').not.toContain('fast-mode-2026-02-01');
   });
 

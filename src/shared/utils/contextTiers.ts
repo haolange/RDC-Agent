@@ -1,4 +1,4 @@
-import type { ControlDefinition, ContextTier, EffectiveModel } from '../types/providerCapability';
+import type { ContextTier, EffectiveModel } from '../types/providerCapability';
 
 export interface ContextTierChoices {
   normalTier?: ContextTier;
@@ -134,8 +134,4 @@ export function resolveContextTierChoices(model: {
     maxTier,
     maxTierUnverified: maxTier?.entitlement === 'unknown',
   };
-}
-
-export function getMaxContextControl(model: Pick<EffectiveModel, 'controls'>): ControlDefinition {
-  return model.controls.maxContext;
 }

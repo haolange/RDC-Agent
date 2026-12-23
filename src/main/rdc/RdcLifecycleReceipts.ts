@@ -1,7 +1,11 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
-import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import {
+  sessionArtifactResolver,
+  type SessionArtifactLoad,
+  type SessionArtifactResolver,
+} from '../sessions/artifacts/SessionArtifactResolver';
 import { secretStorageService } from '../settings/settings-core/SecretStorageService';
 import { openSignedRdcReceipt } from './RdcExecutionReceipts';
 import { RdcProcessIdentitySchema, type RdcProcessIdentity } from './RdcProcessIdentity';
@@ -135,6 +139,8 @@ const receiptSchema = z
   ])
   .refine((receipt) => (receipt.planUri === null) === (receipt.planHash === null), 'Plan URI and hash must be paired.');
 export type RdcLifecycleReceipt = z.infer<typeof receiptSchema>;
+/** The signed user position a turn started from. */
+export type RdcLifecycleBaseline = Extract<RdcLifecycleReceipt, { event: 'baseline' }>;
 export type RdcLifecyclePoint = z.infer<typeof point>;
 
 /** A replay restart may change native IDs; the saved user position must still match. */
@@ -186,11 +192,17 @@ export class RdcLifecycleReceipts {
   }
   read(sessionId: string, ref: InvestigationContentRef): RdcLifecycleReceipt {
     reference.parse(ref);
-    const source = this.resolver.read(sessionId, ref.uri, { expectedHash: ref.expectedHash.slice(7) });
-    if (source.category !== 'tool-outputs' || source.truncated || !source.text)
-      throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', 'incomplete receipt.');
+    return this.verify(
+      sessionId,
+      this.resolver.loadSync(sessionId, ref.uri, { expectedHash: ref.expectedHash.slice(7) }),
+    );
+  }
+
+  private verify(sessionId: string, artifact: SessionArtifactLoad): RdcLifecycleReceipt {
+    if (artifact.category !== 'tool-outputs')
+      throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', 'not a tool-output receipt.');
     const parsed = receiptSchema.safeParse(
-      openSignedRdcReceipt(source.text, this.key, 'RDC_LIFECYCLE_RECEIPT_INVALID'),
+      openSignedRdcReceipt(artifact.bytes.toString('utf8'), this.key, 'RDC_LIFECYCLE_RECEIPT_INVALID'),
     );
     if (!parsed.success)
       throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', `malformed receipt: ${z.prettifyError(parsed.error)}`);
@@ -233,21 +245,24 @@ export class RdcLifecycleReceipts {
       .list(sessionId, 'tool-outputs')
       .filter((uri) => /^session:\/\/tool-outputs\/rdc-lifecycle-[0-9a-f-]+\.json$/iu.test(uri))
       .map((uri) => {
-        const source = this.resolver.read(sessionId, uri);
-        if (source.truncated) throw new AppError('RDC_LIFECYCLE_RECEIPT_INVALID', 'incomplete receipt.');
-        const ref = { uri, expectedHash: `sha256:${source.hash}` };
-        return { ref, value: this.read(sessionId, ref) };
+        const artifact = this.resolver.loadSync(sessionId, uri);
+        return { ref: { uri, expectedHash: `sha256:${artifact.hash}` }, value: this.verify(sessionId, artifact) };
       })
       .filter((item) => item.value.projectId === projectId);
   }
 
-  /** Reconstruct unresolved user positions from signed session artifacts, without resuming execution. */
+  /**
+   * The earliest unresolved user position, reconstructed from signed session artifacts without resuming execution.
+   * `accepts` narrows it to the entries the caller answers for; the others stay unresolved.
+   */
   pending(
     sessionId: string,
     projectId: string,
+    accepts: (baseline: RdcLifecycleBaseline, ref: InvestigationContentRef) => boolean = () => true,
   ): {
-    baseline: Extract<RdcLifecycleReceipt, { event: 'baseline' }>;
+    baseline: RdcLifecycleBaseline;
     ref: InvestigationContentRef;
+    /** How many accepted entries are unresolved. */
     count: number;
     identities: Array<{ contextId: string; processIdentity: RdcProcessIdentity; stopped: boolean }>;
     /** The most recent position main observed and signed in this chain. */
@@ -255,8 +270,7 @@ export class RdcLifecycleReceipts {
   } | null {
     const values = this.readAll(sessionId, projectId);
     const baselines = values.filter(
-      (item): item is typeof item & { value: Extract<RdcLifecycleReceipt, { event: 'baseline' }> } =>
-        item.value.event === 'baseline',
+      (item): item is typeof item & { value: RdcLifecycleBaseline } => item.value.event === 'baseline',
     );
     const resolved = values.filter(
       (item): item is typeof item & { value: Extract<RdcLifecycleReceipt, { event: 'resolved' }> } =>
@@ -278,6 +292,7 @@ export class RdcLifecycleReceipts {
             );
           }),
       )
+      .filter((item) => accepts(item.value, item.ref))
       .sort(
         (a, b) => a.value.recordedAt - b.value.recordedAt || a.value.operationId.localeCompare(b.value.operationId),
       );

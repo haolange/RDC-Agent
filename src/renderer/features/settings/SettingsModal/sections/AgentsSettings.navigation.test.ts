@@ -51,8 +51,6 @@ it('waits for drafts, opens the target scope once, and reports a missing target 
         canProject: true,
         currentProjectId: 'project-a',
         onAgentModelOps: vi.fn(async () => undefined),
-        onPreviewAgentOverrideFile: vi.fn(),
-        onDeleteAgentOverrideFile: vi.fn(),
         onLoadAgentBuiltinComparison: vi.fn(),
         onPreviewProjectAgentTrust: vi.fn(),
         onTrustProjectAgent: vi.fn(),

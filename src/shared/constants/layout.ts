@@ -4,8 +4,6 @@ export const LEFT_SIDEBAR_COLLAPSED_WIDTH = 0;
 
 /** The inspector reads at the proportions of Claude's session sidebar: about a quarter of a default window. */
 export const RIGHT_PANEL_DEFAULT_WIDTH = 352;
-/** The default before the inspector widened; a stored width still exactly at it follows the current default. */
-export const RETIRED_RIGHT_PANEL_DEFAULT_WIDTH = 312;
 export const RIGHT_PANEL_MIN_WIDTH = 280;
 export const RIGHT_PANEL_COLLAPSED_WIDTH = 0;
 
@@ -27,11 +25,6 @@ export const APP_MIN_WINDOW_HEIGHT = 640;
  * Right rail may auto-collapse / enter drawer before this floor is reached.
  */
 export const APP_MIN_WINDOW_WIDTH = LEFT_SIDEBAR_MIN_WIDTH + APP_MIN_MAIN_WIDTH + APP_RESIZE_HANDLE_WIDTH;
-
-/** Minimum width when both sidebars remain expanded at their layout mins. */
-export const APP_FULL_CHROME_MIN_WIDTH =
-  APP_MIN_MAIN_WIDTH + LEFT_SIDEBAR_MIN_WIDTH + RIGHT_PANEL_MIN_WIDTH + APP_RESIZE_HANDLE_WIDTH * 2;
-
 /** Single product max for page-shell / Local / composer / transcript outer rail. */
 export const WORKBENCH_CHAT_RAIL_MAX_WIDTH = 'min(990px, 77%)';
 

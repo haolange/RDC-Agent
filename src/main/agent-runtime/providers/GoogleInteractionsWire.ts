@@ -28,7 +28,6 @@ export function buildGoogleInteractionsRequest(
 
   const generationConfig: Record<string, unknown> = {};
   if (typeof options.temperature === 'number') generationConfig.temperature = options.temperature;
-  if (typeof options.topP === 'number') generationConfig.top_p = options.topP;
   const maxTokens = options.maxTokens ?? model.maxTokens;
   if (typeof maxTokens === 'number' && maxTokens > 0) {
     generationConfig.max_output_tokens = maxTokens;

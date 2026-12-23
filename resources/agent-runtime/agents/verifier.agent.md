@@ -18,7 +18,6 @@ investigation-writes:
 tools:
   - artifact_read
   - skill
-  - tool_search
   - turn_complete
   - subagent_report
   - investigation_schema

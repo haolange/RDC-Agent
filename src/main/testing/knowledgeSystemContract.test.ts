@@ -4,11 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  BUILTIN_AGENT_TOOL_IDS,
-  BUILTIN_AGENT_TOOL_TIERS,
-  CANONICAL_TOOL_TOKEN_EXPANSIONS,
-} from '@shared/constants/agentToolTokens';
+import { BUILTIN_AGENT_TOOL_IDS, CANONICAL_TOOL_TOKEN_EXPANSIONS } from '@shared/constants/agentToolTokens';
 import { AGENT_WORKBENCH_TOOL_CATALOG } from '@shared/constants/agentWorkbenchCatalog';
 import { createKnowledgeTools } from '../knowledge/KnowledgeTools';
 import { createDisposableCandidateService } from '../knowledge/KnowledgeCandidateService';
@@ -17,10 +13,10 @@ import { sourceStatusImpliesVerified } from '../knowledge/knowledgeCardSchema';
 import { KNOWLEDGE_STATE_FILE } from '../knowledge/knowledgeStateSchema';
 import { KnowledgeWriteService } from '../knowledge/KnowledgeWriteService';
 import { combineActiveSkillAllowlists } from '../agent-runtime/orchestration/RuntimeToolPolicy';
-import { isDeferredToolName, partitionDeferredTools } from '../agent-runtime/orchestration/deferredTools';
+import { partitionDeferredTools } from '../agent-runtime/orchestration/deferredTools';
 import type { KnowledgeCardRecord, KnowledgeSpace } from '@shared/types/knowledge';
 
-const FIVE_DEFERRED = [
+const KNOWLEDGE_TOOLS = [
   'knowledge_browse',
   'knowledge_search',
   'knowledge_read',
@@ -80,23 +76,22 @@ afterEach(() => {
 });
 
 describe('knowledge system contract', () => {
-  it('knowledge.contract.tools.registered-permission-deferred', () => {
+  it('knowledge.contract.tools.registered-permission-sent', () => {
     expect.hasAssertions();
     const builtin = BUILTIN_AGENT_TOOL_IDS as readonly string[];
-    expect(CANONICAL_TOOL_TOKEN_EXPANSIONS.knowledge).toEqual([...FIVE_DEFERRED]);
+    expect(CANONICAL_TOOL_TOKEN_EXPANSIONS.knowledge).toEqual([...KNOWLEDGE_TOOLS]);
     const workbenchIds = new Set(AGENT_WORKBENCH_TOOL_CATALOG.map((tool) => tool.id));
     const tools = createKnowledgeTools('session-contract');
-    expect(tools.map((tool) => tool.name)).toEqual([...FIVE_DEFERRED]);
-    const deferred = partitionDeferredTools(
-      FIVE_DEFERRED.map((name) => ({ name })),
+    expect(tools.map((tool) => tool.name)).toEqual([...KNOWLEDGE_TOOLS]);
+    // Builtin tools go out with the first request; the tool list never changes for them mid-turn.
+    const partition = partitionDeferredTools(
+      KNOWLEDGE_TOOLS.map((name) => ({ name })),
       new Set(),
     );
-    expect(deferred.injected).toEqual([]);
-    expect(deferred.deferredBuiltin.map((tool) => tool.name)).toEqual([...FIVE_DEFERRED]);
-    for (const id of FIVE_DEFERRED) {
+    expect(partition.deferred).toEqual([]);
+    expect(partition.injected.map((tool) => tool.name)).toEqual([...KNOWLEDGE_TOOLS]);
+    for (const id of KNOWLEDGE_TOOLS) {
       expect(builtin.includes(id)).toBe(true);
-      expect(BUILTIN_AGENT_TOOL_TIERS[id as keyof typeof BUILTIN_AGENT_TOOL_TIERS]).toBe('extended');
-      expect(isDeferredToolName(id)).toBe(true);
       expect(workbenchIds.has(id)).toBe(true);
       const tool = tools.find((entry) => entry.name === id);
       expect(tool?.spec?.isReadOnly).toBe(id !== 'knowledge_candidate_create');
@@ -202,10 +197,9 @@ describe('knowledge system contract', () => {
     );
 
     const researcherRuntime = [
-      ...FIVE_DEFERRED.filter((name) => name !== 'knowledge_candidate_create'),
+      ...KNOWLEDGE_TOOLS.filter((name) => name !== 'knowledge_candidate_create'),
       'skills',
       'skill_read',
-      'tool_search',
       'web_search',
       'web_fetch',
       'investigation_write',
@@ -216,7 +210,7 @@ describe('knowledge system contract', () => {
         researcherSkills.map((skill) => skillAllowedTools(skill)),
       ),
     ).toBeNull();
-    const generalRuntime = [...FIVE_DEFERRED, 'skills', 'skill_read', 'ask_user', 'tool_search', 'artifact_read'];
+    const generalRuntime = [...KNOWLEDGE_TOOLS, 'skills', 'skill_read', 'ask_user', 'tool_search', 'artifact_read'];
     expect(
       combineActiveSkillAllowlists(
         generalRuntime,

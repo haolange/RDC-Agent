@@ -7,7 +7,7 @@ import type {
   ExperimentRecord,
   InvestigationReport,
 } from '@shared/types/renderdocInvestigation';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 /** The records a conclusion stands on: its claims (with any embedded copies), evidence and experiments. */
 interface ChallengeSeeds {
@@ -26,12 +26,8 @@ export interface OpenChallenge {
  * Open Challenges against the seeds or anything they rest on: a claim's compacted sources, an experiment's hypothesis
  * and the evidence that verified its rollback. A Challenge elsewhere in the session does not dispute this conclusion.
  */
-function openChallengesAgainst(
-  service: InvestigationArtifactService,
-  sessionId: string,
-  seeds: ChallengeSeeds,
-): OpenChallenge[] {
-  const lookup = service.createLookup(sessionId);
+function openChallengesAgainst(snapshot: InvestigationSnapshot, seeds: ChallengeSeeds): OpenChallenge[] {
+  const lookup = snapshot.lookup();
   const claims = new Set<string>();
   const evidence = new Set(seeds.evidenceIds);
   const experiments = new Set(seeds.experimentIds);
@@ -58,9 +54,9 @@ function openChallengesAgainst(
     }
   }
   const open: OpenChallenge[] = [];
-  for (const entry of service.list(sessionId, { kind: 'challenge' })) {
+  for (const entry of snapshot.list({ kind: 'challenge' })) {
     if (entry.status !== 'ready' && entry.status !== 'draft') continue;
-    const read = service.readRecord(sessionId, entry.artifactId);
+    const read = snapshot.record(entry.artifactId);
     if (read.manifest.status !== 'ready' && read.manifest.status !== 'draft') continue;
     const challenge = read.record as ChallengeRecord;
     const relevant =
@@ -72,12 +68,8 @@ function openChallengesAgainst(
 }
 
 /** Only challenges against the report's actual claims, source claims, evidence or experiments affect this report. */
-export function openReportChallenges(
-  service: InvestigationArtifactService,
-  sessionId: string,
-  report: InvestigationReport,
-): string[] {
-  return openChallengesAgainst(service, sessionId, {
+export function openReportChallenges(snapshot: InvestigationSnapshot, report: InvestigationReport): string[] {
+  return openChallengesAgainst(snapshot, {
     claims: [],
     claimIds: report.claimIds,
     evidenceIds: report.evidenceIds,
@@ -85,21 +77,17 @@ export function openReportChallenges(
   }).map((challenge) => challenge.challengeId);
 }
 
-function citedRecordEntries(service: InvestigationArtifactService, sessionId: string, uris: readonly string[]) {
+function citedRecordEntries(snapshot: InvestigationSnapshot, uris: readonly string[]) {
   if (!uris.length) return [];
   const cited = new Set(uris);
-  return service
-    .list(sessionId)
+  return snapshot
+    .list()
     .filter((entry) => cited.has(entry.contentUri) && (entry.status === 'ready' || entry.status === 'draft'));
 }
 
 /** Whether any of the URIs names a current investigation record, so the Challenges it can reach are defined. */
-export function citesInvestigationRecords(
-  service: InvestigationArtifactService,
-  sessionId: string,
-  uris: readonly string[],
-): boolean {
-  return citedRecordEntries(service, sessionId, uris).length > 0;
+export function citesInvestigationRecords(snapshot: InvestigationSnapshot, uris: readonly string[]): boolean {
+  return citedRecordEntries(snapshot, uris).length > 0;
 }
 
 /**
@@ -107,11 +95,10 @@ export function citesInvestigationRecords(
  * references). URIs that name no current investigation record cite nothing a Challenge can target.
  */
 export function openChallengesForCitedRecords(
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   uris: readonly string[],
 ): OpenChallenge[] {
-  const entries = citedRecordEntries(service, sessionId, uris);
+  const entries = citedRecordEntries(snapshot, uris);
   if (!entries.length) return [];
   const seeds = {
     claims: [] as ClaimRecord[],
@@ -120,7 +107,7 @@ export function openChallengesForCitedRecords(
     experimentIds: [] as string[],
   };
   for (const entry of entries) {
-    const record = service.readRecord(sessionId, entry.artifactId).record;
+    const record = snapshot.record(entry.artifactId).record;
     switch (entry.kind) {
       case 'report': {
         const report = record as InvestigationReport;
@@ -148,5 +135,5 @@ export function openChallengesForCitedRecords(
         break;
     }
   }
-  return openChallengesAgainst(service, sessionId, seeds);
+  return openChallengesAgainst(snapshot, seeds);
 }

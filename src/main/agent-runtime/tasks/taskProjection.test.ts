@@ -5,6 +5,7 @@ import type { TaskExecutionRecord } from './TaskContracts';
 
 const task = (id: string, status: TaskStatus, createdAt: number, extras: Partial<TaskRecord> = {}): TaskRecord => ({
   id,
+  number: extras.number ?? createdAt,
   subject: extras.subject ?? id,
   description: '',
   status,
@@ -43,16 +44,14 @@ describe('taskProjection', () => {
     expect(projectTaskItems(ordered).map((entry) => entry.order)).toEqual([0, 1, 2]);
   });
 
-  it('numbers Tasks by their stored number, and records from before numbers by creation position', () => {
-    const legacy = [task('old_a', 'completed', 10), task('old_b', 'pending', 20)];
-    const numbered = { ...task('new_c', 'pending', 30), number: 3 };
-    expect([...taskNumbers([numbered, ...legacy]).entries()]).toEqual([
-      ['old_a', 1],
-      ['old_b', 2],
-      ['new_c', 3],
+  it('numbers Tasks by their stored number and hands out one past the highest', () => {
+    const records = [task('a', 'completed', 10, { number: 1 }), task('c', 'pending', 30, { number: 3 })];
+    expect([...taskNumbers(records).entries()]).toEqual([
+      ['a', 1],
+      ['c', 3],
     ]);
-    expect(projectTaskItems([...legacy, numbered]).map((entry) => entry.number)).toEqual([1, 2, 3]);
-    expect(nextTaskNumber([...legacy, numbered])).toBe(4);
+    expect(projectTaskItems(records).map((entry) => entry.number)).toEqual([1, 3]);
+    expect(nextTaskNumber(records)).toBe(4);
     expect(nextTaskNumber([])).toBe(1);
   });
 

@@ -115,7 +115,7 @@ Cache 统计范围是当前 Agent Run：`cacheSavedTokens` 为累计 hit，命�
 | `mcp_tools` | 生效的 MCP 工具定义，按服务器分组 |
 | `subagents` | `subagent` 工具定义；可委派的 Agent 名只作说明，不虚构逐目标的 token |
 | `conversation` | 压缩摘要，之后逐轮的用户消息、回答、思考、工具调用与结果、图片 |
-| `deferred_tools` | 未激活的内置与 MCP 工具，只计 schema 估算量，不缩放、不占 free |
+| `deferred_tools` | 未激活的 MCP 工具，只计 schema 估算量，不缩放、不占 free |
 | `free` | prompt 上限减去已用 |
 
 各项按实际请求窗口（请求快照里的 segments、tools 与 messages）由 `composeContext`（`src/main/agent-runtime/context/contextComposition.ts`）计量：有 tokenizer 时用它，否则 chars/4。图片按像素估算（`src/main/runtime/imageTokens.ts`）：每 32×32 像素块计 1 token，单张封顶 1536，读不出尺寸的按封顶计；provider 按分辨率或固定档位计费，与压缩后的字节数无关。请求快照脱敏图片时保留宽高，供回读时计量。Provider 报告了输入 tokens 时，占窗口的叶子按 `实报 / 估算和` 等比缩放，舍入余数给最大叶子，总和与实报严格相等。发送前估算、账本与上下文报告走同一函数，三者同源。会话部分逐条消息计量：每条消息的计量结果按模型与该消息在快照里的 part hash 缓存（`src/main/agent-runtime/context/contextCompositionPieces.ts`），每次组装重新放置节点，节点 id 与逐条现算时相同；同一条历史消息在一轮的多次请求里只计一次。快照的存储格式见 `docs/architecture/rdc-runtime.md` 的「请求快照存储」。
@@ -149,6 +149,7 @@ Plan、声明交接、显式预算与领域完成校验见 [runtime-kernel.md](.
 - **验证等级随主张表达**。首句用设计书 7.3 的等级回答用户的问题。直接操作和观察用 Observed，结构重建、差分、回放因果用各自的验证等级。影响下一步决定的边界放在结论之后；推断与未决项分别用 Inferred、Unresolved。
 - **写正向主线，不堆禁令**。说明下一步怎样判断和行动。权限、身份、消费、来源和 schema 已由代码强制的约束，不在方法文本里复述。
 - **一条标准一个出处**。同一条判据只在一个 Skill 里定义，其他 Skill 用 `$skill-id` 引用，不各写一份；生成方和审查方依据同一份定义。
+- **工具用法写在工具上**。只有拥有某个工具的 Agent 才应读到它的用法：绑定某个工具的说明写进该工具的 description，或 PromptPlan 的 Effective Tools 段（例如 Tasks 能力）。`prompts/` 下的 core prompt 每个 Profile 都会读到，只写与工具无关的通用规则。core prompt、Profile 正文与预载方法只点名该 Agent 冻结工具集里实际有的工具，由 `src/main/testing/investigationSystemContract.test.ts` 逐个 Profile 核对。
 - **按 Agent 的提示预算**。长度约束的对象是每个 Agent 组装出的系统提示，不是单个文件：`scripts/fidelity/instruction-budgets.json` 给每个规划、执行和内部 Agent 一个字节上限，`src/main/testing/InstructionCost.offline.test.ts` 组装各 Agent 的 PromptPlan 并断言不超限，同时打印相对基线（默认 HEAD，`RDC_AGENT_OFFLINE_COST_BASE` 可指定）的前后字节。上限内自由增删：新增的句子对应一次真实失败或某个 Mission 的缺口；删除按它是否还改变模型行为判断，不要求等量抵消；句子写完整，不为省字节压成短语。只有某个 Agent 有意承担更多职责时才手工上调它的上限，并在提交说明里写明原因。
 - **继续配一个能核对的交付标准**。停止或继续的条件写成可核对的状态，调查一律引用 `renderdoc-execution` 的「交付标准」一节（收尾复核读同一节），不用相称、最小、有价值这类程度词。
 - **Handoff prompt 是用户声明**。它作为用户消息出现在对话里，只用一句话说明执行哪份计划；执行方法由 `requiredSkillIds` 预载，不在 prompt 里复述。基础 `prompt` 用英文且不含中文，中文版写在 `promptTranslations.zh-CN`，专业名词保留英文。

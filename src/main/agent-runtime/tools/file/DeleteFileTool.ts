@@ -39,7 +39,7 @@ export const deleteFileTool: AgentTool<DeleteFileParams, DeleteFileDetails> = {
   effects: { writes: ['path'] },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) throw new Error('Aborted');
+    signal?.throwIfAborted();
     const workspaceRoot = requireMutationWorkspaceRoot(context);
     const absolute = safeResolvePath(params.path, workspaceRoot, context);
     assertNotSensitiveDeletePath(absolute, workspaceRoot);

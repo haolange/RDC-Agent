@@ -10,6 +10,7 @@ import { recordToolImagePreview } from '../../attachments/ToolImagePreviewStore'
 import { detectImageMagicMime } from '../../attachments/ConversationAttachmentMaterializer';
 import { SHELL_MAX_OUTPUT_BYTES } from '../../../runtime/toolLimits';
 import { requireMutationWorkspaceRoot, truncateOutput } from '../../../runtime/toolFiles';
+import { processFailureCode, toolFailure } from '../../../runtime/toolFailure';
 import type { AgentTool } from '../../agent/AgentTool';
 
 interface InterpreterParams {
@@ -138,28 +139,27 @@ export const codeInterpreterTool: AgentTool<InterpreterParams, InterpreterDetail
         content.push({ type: 'image', data: bytes.toString('base64'), mimeType: preview.mimeType });
       }
     }
-    return {
-      content,
-      isError: failed,
-      details: {
-        command,
+    const details: InterpreterDetails = {
+      command,
+      language: 'python',
+      exitCode: info.code,
+      exitReason: info.reason,
+      invocation: {
+        kind: 'configured-local-interpreter-execution',
         language: 'python',
-        exitCode: info.code,
-        exitReason: info.reason,
-        invocation: {
-          kind: 'configured-local-interpreter-execution',
-          language: 'python',
-          code,
-          codeSha256: createHash('sha256').update(code, 'utf8').digest('hex'),
-          argsPrefix,
-        },
-        durationMs: Date.now() - startedAt,
-        truncated: Buffer.byteLength(combined, 'utf8') > SHELL_MAX_OUTPUT_BYTES,
-        cwd,
-        artifactsDir,
-        imagePreviews,
+        code,
+        codeSha256: createHash('sha256').update(code, 'utf8').digest('hex'),
+        argsPrefix,
       },
+      durationMs: Date.now() - startedAt,
+      truncated: Buffer.byteLength(combined, 'utf8') > SHELL_MAX_OUTPUT_BYTES,
+      cwd,
+      artifactsDir,
+      imagePreviews,
     };
+    return failed
+      ? toolFailure(processFailureCode(info.reason, 'CODE_INTERPRETER_FAILED'), content, details)
+      : { content, details };
   },
 };
 

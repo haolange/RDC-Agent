@@ -1,4 +1,5 @@
 import { AppError } from '@shared/errors/appError';
+import { toolFailure } from '../runtime/toolFailure';
 import { assertRdcContextLeaseOwnership, registerRdcFault, type RdcContextLease } from './RdcRuntimeContextRegistry';
 import { rdcCliInvokerService } from './RdcCliInvokerService';
 import {
@@ -121,7 +122,7 @@ function qualifiedNativeFailure(
     rdcExecutionIdentity: input.replayIdentity,
     invocation: input.invocation,
   };
-  return { isError: true, content: [{ type: 'text', text: JSON.stringify(details) }], details };
+  return toolFailure('RDC_NATIVE_FAILURE', JSON.stringify(details), details);
 }
 
 /** Record, for the UI observing the owning session, where the operation left the replay. */

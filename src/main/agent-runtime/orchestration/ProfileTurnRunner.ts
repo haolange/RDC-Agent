@@ -259,7 +259,6 @@ export class ProfileTurnRunner {
         (modelOverride ? modelOverride.modelId : route?.modelId) ??
         fallbackConfig.modelName,
       systemPrompt: request.systemPrompt || effectiveProfile?.instructions || fallbackConfig.systemPrompt,
-      temperature: request.temperature ?? fallbackConfig.temperature,
     };
   }
 
@@ -367,7 +366,6 @@ export class ProfileTurnRunner {
           ? { reasoningLevel: request.reasoning.selection === 'unknown' ? 'off' : request.reasoning.selection }
           : {}),
       },
-      requestedTemperature: config.temperature,
       compactionThresholdPercent: resolveCompactionPercentForProject(request.projectRootPath ?? null),
     });
     if (!planning.ok) {

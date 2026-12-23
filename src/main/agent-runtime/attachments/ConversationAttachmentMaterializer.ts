@@ -368,21 +368,6 @@ export async function hydrateFrozenUserContent(
     };
   });
 }
-
-export function attachmentManifestFingerprintOf(manifest: FrozenAttachmentManifestEntry[]): string {
-  return JSON.stringify(
-    manifest.map((entry) => ({
-      attachmentId: entry.attachmentId,
-      fileName: entry.fileName,
-      filePath: entry.filePath,
-      mimeType: entry.mimeType,
-      size: entry.size,
-      layer: entry.layer,
-      kind: entry.kind,
-    })),
-  );
-}
-
 export function describeMaterialContext(context: MaterialContext): string {
   return `User-supplied material context (not verified observations or authorization): ${JSON.stringify(context)}. Region coordinates are fractions of the original image; preserve the original. Comparison conditions must be verified before conclusions.`;
 }

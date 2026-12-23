@@ -29,7 +29,11 @@ describe('orchestratorReplayDenial', () => {
       call(shellTool as unknown as AgentTool, { rdc: { operation: 'pixel_history', args: {} } }),
       call(shellTool as unknown as AgentTool, { rdc: { discovery: true } }),
     ];
-    for (const item of denied) expect(orchestratorReplayDenial(item, plan(true))).toBe(ORCHESTRATOR_REPLAY_DENIAL);
+    for (const item of denied)
+      expect(orchestratorReplayDenial(item, plan(true))).toEqual({
+        code: 'ORCHESTRATOR_REPLAY_DENIED',
+        reason: ORCHESTRATOR_REPLAY_DENIAL,
+      });
   });
 
   it('keeps capture lifecycle, offline probes, catalog queries and host commands with General', () => {

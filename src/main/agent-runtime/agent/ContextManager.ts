@@ -1,23 +1,10 @@
 import { AppError } from '@shared/errors/appError';
 /** Request budgeting and model-window conversion; canonical history is never truncated. */
-import { charsToTokens } from '@shared/utils/tokens';
-import { estimateBase64ImageTokens } from '../../runtime/imageTokens';
-import { TokenizerService } from '../core/TokenizerService';
-import type {
-  AgentMessage,
-  AssistantMessage,
-  ImageContent,
-  Message,
-  ProviderContinuationArtifact,
-  TextContent,
-  ToolResultMessage,
-  UserMessage,
-} from '../core/types';
+import { tokenizerService } from '../core/TokenizerService';
+import type { AgentMessage, ImageContent, Message, TextContent, UserMessage } from '../core/types';
 
 export interface ContextManagerConfig {
   contextTokenLimit: number;
-  tokenizer?: TokenizerService;
-  modelId?: string;
   measureOccupancy?: (messages: AgentMessage[]) => number;
   triggerLimit?: number;
   compact?: (
@@ -99,94 +86,14 @@ export class ContextManager {
     };
   }
 
-  /** 估算消息 token 数（优先使用真实 tokenizer）。 */
+  /** The tokens the conversation messages take in the next request; host-only messages are never sent. */
   estimateTokens(messages: AgentMessage[]): number {
-    const tokenizer = this.config.tokenizer;
-    const modelId = this.config.modelId;
-
-    if (tokenizer) {
-      // 转换为 LLM Message 格式后使用真实 tokenizer 计数
-      const llmMessages = messages
-        .filter((m) => m.role === 'user' || m.role === 'assistant' || m.role === 'toolResult')
-        .map((m) => ({
-          role: m.role,
-          content: 'content' in m ? (m as { content: unknown }).content : undefined,
-        }));
-      return tokenizer.countMessagesTokens(llmMessages, modelId);
-    }
-
-    // 回退：字符估算
-    let chars = 0;
-    for (const msg of messages) {
-      chars += this.estimateMessageChars(msg);
-    }
-    return charsToTokens(chars);
-  }
-
-  private estimateMessageChars(msg: AgentMessage): number {
-    if (msg.role === 'user') {
-      return this.userContentChars((msg as UserMessage).content);
-    }
-    if (msg.role === 'assistant') {
-      return this.assistantContentChars(msg as AssistantMessage);
-    }
-    if (msg.role === 'toolResult') {
-      return this.toolResultSize(msg as ToolResultMessage);
-    }
-    // CustomAgentMessage
-    try {
-      return JSON.stringify(msg).length;
-    } catch {
-      return 0;
-    }
-  }
-
-  private userContentChars(content: string | (TextContent | ImageContent)[]): number {
-    if (typeof content === 'string') {
-      return content.length;
-    }
-    let total = 0;
-    for (const block of content) {
-      if (block.type === 'text') {
-        total += block.text.length;
-      } else {
-        total += estimateBase64ImageTokens(block.mimeType, block.data) * 4;
-      }
-    }
-    return total;
-  }
-
-  private assistantContentChars(msg: AssistantMessage): number {
-    let total = 0;
-    for (const block of msg.content) {
-      if (block.type === 'text') {
-        total += block.text.length;
-      } else if (block.type === 'thinking') {
-        if (block.continuation) total += this.providerArtifactChars(block.continuation);
-        else if (block.text) total += block.text.length;
-      } else {
-        total += JSON.stringify(block.arguments).length + block.name.length;
-      }
-    }
-    return total;
-  }
-
-  private providerArtifactChars(artifact: ProviderContinuationArtifact): number {
-    return JSON.stringify(artifact).length;
-  }
-
-  private toolResultSize(msg: ToolResultMessage): number {
-    let total = 0;
-    for (const block of msg.content) {
-      if (block.type === 'text') {
-        total += block.text.length;
-      } else {
-        total += estimateBase64ImageTokens(block.mimeType, block.data) * 4;
-      }
-    }
-    return total;
+    return tokenizerService.countMessagesTokens(messages.filter(isConversationMessage));
   }
 }
+
+const isConversationMessage = (message: AgentMessage): message is Message =>
+  message.role === 'user' || message.role === 'assistant' || message.role === 'toolResult';
 
 /** The line that tells the model a durable user-role message was written by the host, not typed by the person. */
 const HOST_AUTHORED_LABEL: Partial<Record<NonNullable<UserMessage['hostOrigin']>, string>> = {
@@ -207,9 +114,7 @@ function labelHostAuthored(message: UserMessage): UserMessage {
 
 export function convertAgentMessagesToLlm(messages: AgentMessage[]): Message[] {
   const next: Message[] = [];
-  for (const message of messages.filter(
-    (value): value is Message => value.role === 'user' || value.role === 'assistant' || value.role === 'toolResult',
-  )) {
+  for (const message of messages.filter(isConversationMessage)) {
     if (message.role === 'user') {
       next.push(labelHostAuthored(message));
       continue;

@@ -161,11 +161,15 @@ function parseHead(value: unknown): DelegationTraceHeader {
  * persist landed after the head was last written. Null when there is no record.
  */
 function storedHeader(target: string, callId: string): DelegationTraceHeader | null {
-  const head = readValidatedSync(headLocation(target), parseJsonWith(parseHead));
-  const tail = readJournalTailHeader(target);
-  const header = head && (!tail || head.revision >= tail.revision) ? head : tail;
+  const header = newestStoredHeader(target);
   if (header && header.parentToolCallId !== callId) throw new AppError('DELEGATION_TRACE_ID_MISMATCH');
   return header;
+}
+
+function newestStoredHeader(target: string): DelegationTraceHeader | null {
+  const head = readValidatedSync(headLocation(target), parseJsonWith(parseHead));
+  const tail = readJournalTailHeader(target);
+  return head && (!tail || head.revision >= tail.revision) ? head : tail;
 }
 
 /** A record left running by an earlier process reads as interrupted. */
@@ -623,6 +627,19 @@ async function readBodyPage(file: string, offset: number): Promise<DelegationCon
 }
 
 export const delegationTraceStore = {
+  /** The profiles of this session's delegations that have ended, however they ended (complete, failed, cancelled). */
+  endedDelegationProfiles(sessionId: string): Set<string> {
+    const location = sessionRecordStore.findSessionLocation(sessionId);
+    const directory = location ? path.join(location.sessionPath, 'delegations') : null;
+    const ended = new Set<string>();
+    if (!directory || !fs.existsSync(directory)) return ended;
+    for (const name of fs.readdirSync(directory)) {
+      if (!name.endsWith('.jsonl')) continue;
+      const stored = newestStoredHeader(path.join(directory, name));
+      if (stored && currentHeader(sessionId, stored).status !== 'running') ended.add(stored.profile);
+    }
+    return ended;
+  },
   start(sessionId: string, input: StartInput): void {
     const ownerKey = key(sessionId, input.parentToolCallId);
     const running = active.get(ownerKey);

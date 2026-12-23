@@ -1,6 +1,5 @@
 import { AppError } from '@shared/errors/appError';
 import { assertNever } from '@shared/utils/assertNever';
-import { appendRuntimePermissionContext } from '../permissions/RuntimePermissionContext';
 /**
  * AgentLoop — transition 状态机式 Agent 主循环。
  *
@@ -22,8 +21,10 @@ import { AgentLoopTerminationError, LoopProgressGuard, RUNTIME_NO_PROGRESS_INSTR
 import { executeToolCalls } from './ToolCallDispatch';
 import { RuntimeContinuationGuard, type RuntimeContinuation } from './RuntimeContinuation';
 import { recoveryStartMessage } from './RecoveryDiagnosticText';
-import { composeRequestTail, turnBudgetInstruction } from './RequestTail';
+import { composeRequestTail, runtimePermissionTail, turnBudgetInstruction } from './RequestTail';
+import { markToolSetChange, type ToolSetHistory } from './ToolSetChange';
 import type { CompressResult } from './ContextManager';
+import type { ConcurrentDispatchReserveResult } from './ConcurrentToolScheduler';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
 import type {
   AgentLoopEvent,
@@ -99,7 +100,7 @@ export interface AgentLoopConfig {
   /** Runtime feedback or pending user input that needs another round, or undefined when the response can end. */
   beforeTerminalResponse?: (message: AssistantMessage) => Promise<RuntimeContinuation | undefined>;
   onLoopBudget?: (remaining: number, limit: number) => void;
-  /** Host status for this request, appended to its request-local tail and never stored in the conversation. */
+  /** Host status for the next request, carried in its tail; the tail stays in place for the rest of the turn. */
   resolveRequestStatus?: () => Promise<string | undefined>;
 }
 
@@ -145,7 +146,7 @@ export interface ToolExecutor {
   /** A call that changes nothing; it still runs after another call of the same message failed. */
   isReadOnlyCall?(toolCall: ToolCall): boolean;
   /** Atomically reserve shared budget for a dispatch group. Failure means the group does not start. */
-  reserveDispatchBudget?(toolCalls: ToolCall[]): { ok: true } | { ok: false; limit: string };
+  reserveDispatchBudget?(toolCalls: ToolCall[]): ConcurrentDispatchReserveResult;
 }
 
 // =====================================================================
@@ -226,6 +227,9 @@ interface AgentLoopRun {
   /** Request-local host instructions for the next provider request only; consumed when it is built. */
   runtimeNoProgressInstruction: string | undefined;
   runtimeContinuationInstruction: string | undefined;
+  readonly toolSet: ToolSetHistory;
+  /** The permission mode and revision the run last told the model, if any. */
+  permissionSent: RuntimePermissionState | undefined;
 }
 
 /** How one turn left the loop: on to the next turn, a normal end, or an abort seen between turns. */
@@ -251,6 +255,8 @@ async function runAgentLoop(
     continuationGuard: new RuntimeContinuationGuard(),
     runtimeNoProgressInstruction: undefined,
     runtimeContinuationInstruction: undefined,
+    toolSet: { sent: undefined, lastReplyBefore: undefined },
+    permissionSent: undefined,
   };
 
   const unsubscribeExternalAbort = subscribeExternalAbort(config.signal, stream);
@@ -324,13 +330,13 @@ async function runTurn(run: AgentLoopRun, previous: LoopState): Promise<TurnOutc
   // 5. 调用 LLM 生成助手消息（带错误恢复，内部是独立 transition 子状态机）
   const remainingTurns = maxTurns - state.turn + 1;
   config.onLoopBudget?.(remainingTurns, maxTurns);
-  const ephemeralInstruction = await takeEphemeralInstruction(run, remainingTurns);
+  await appendRequestTail(run, remainingTurns);
   const { message: assistantMessage } = await streamAssistantResponseWithRecovery(
     run.context,
     config,
     run.providerStrategy,
     run.stream,
-    ephemeralInstruction,
+    run.toolSet,
     remainingTurns > 1,
   );
   run.newMessages.push(assistantMessage);
@@ -387,13 +393,39 @@ function injectPending(run: AgentLoopRun, messages: UserMessage[]): void {
   }
 }
 
-/** The request-local host facts for this request; the one-shot instructions are consumed here. */
-async function takeEphemeralInstruction(run: AgentLoopRun, remainingTurns: number): Promise<string | undefined> {
+/**
+ * The host facts for the next request become its tail: appended to the turn's messages, where they stay for every
+ * later request of the turn, so each request extends the previous one and its reply (an edit before a replayed thinking
+ * block would invalidate it). The one-shot instructions are consumed here.
+ */
+async function appendRequestTail(run: AgentLoopRun, remainingTurns: number): Promise<void> {
   const oneShot = [run.runtimeContinuationInstruction, run.runtimeNoProgressInstruction];
   run.runtimeNoProgressInstruction = undefined;
   run.runtimeContinuationInstruction = undefined;
   const status = await run.config.resolveRequestStatus?.();
-  return composeRequestTail([...oneShot, status, turnBudgetInstruction(remainingTurns, run.maxTurns)]);
+  const tail = composeRequestTail([
+    ...oneShot,
+    permissionChange(run),
+    status,
+    turnBudgetInstruction(remainingTurns, run.maxTurns),
+  ]);
+  if (tail)
+    run.context.messages.push({
+      role: 'user',
+      content: [{ type: 'text', text: tail }],
+      hostOrigin: 'request-tail',
+      timestamp: Date.now(),
+    });
+}
+
+/** The permission tail when the mode or revision differs from what this run last said, or the run has said nothing. */
+function permissionChange(run: AgentLoopRun): string | undefined {
+  const state = run.config.resolvePermissionState?.();
+  if (!state) return undefined;
+  const sent = run.permissionSent;
+  if (sent?.mode === state.mode && sent.revision === state.revision) return undefined;
+  run.permissionSent = state;
+  return runtimePermissionTail(state);
 }
 
 /** A response without tool use ends the loop, unless a runtime-owned obligation asks for one more request. */
@@ -505,8 +537,8 @@ async function streamAssistantResponseWithRecovery(
   config: AgentLoopConfig,
   provider: ProviderStrategy,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  ephemeralInstruction?: string,
-  allowToolUse = true,
+  toolSet: ToolSetHistory,
+  allowToolUse: boolean,
 ): Promise<{ message: AssistantMessage }> {
   const recovery = config.errorRecovery;
   const CIRCUIT_BREAKER_LIMIT = 3;
@@ -529,14 +561,7 @@ async function streamAssistantResponseWithRecovery(
 
   for (;;) {
     try {
-      const assistantMessage = await streamAssistantResponse(
-        context,
-        config,
-        provider,
-        stream,
-        ephemeralInstruction,
-        allowToolUse,
-      );
+      const assistantMessage = await streamAssistantResponse(context, config, provider, stream, toolSet, allowToolUse);
       // 成功时重置断路器
       consecutiveCompactionFailures = 0;
 
@@ -676,14 +701,14 @@ async function streamAssistantResponse(
   config: AgentLoopConfig,
   provider: ProviderStrategy,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  ephemeralInstruction?: string,
-  allowToolUse = true,
+  toolSet: ToolSetHistory,
+  allowToolUse: boolean,
 ): Promise<AssistantMessage> {
   const { llmContext, streamOptions, pendingMailbox } = await buildProviderRequest(
     context,
     config,
     stream,
-    ephemeralInstruction,
+    toolSet,
     allowToolUse,
   );
   const requestId = await config.onRequest?.({
@@ -732,27 +757,14 @@ async function buildProviderRequest(
   context: AgentContext,
   config: AgentLoopConfig,
   stream: EventStream<AgentLoopEvent, Message[]>,
-  ephemeralInstruction: string | undefined,
+  toolSet: ToolSetHistory,
   allowToolUse: boolean,
 ): Promise<ProviderRequest> {
   // 1. 可选的上下文变换（压缩 / 剪裁）
   let messages: AgentMessage[] = context.messages;
   const pendingMailbox = await config.beforeRequestMessages?.();
   if (pendingMailbox?.messages.length) messages = [...messages, ...pendingMailbox.messages];
-  // The compacted window covers durable history only; the request-local tail is appended after it,
-  // so the next request still matches the installed window and the tail never counts as user input.
   if (config.transformContext) messages = await applyTransformContext(messages, config, stream);
-  if (ephemeralInstruction) {
-    messages = [
-      ...messages,
-      {
-        role: 'user',
-        content: [{ type: 'text', text: ephemeralInstruction }],
-        hostOrigin: 'request-tail',
-        timestamp: Date.now(),
-      },
-    ];
-  }
   // 2. 转换为 LLM Message[]
   const llmMessages = config.convertToLlm(messages);
   let resolvedMaxTokens = config.streamOptions.maxTokens;
@@ -764,12 +776,15 @@ async function buildProviderRequest(
     resolvedMaxTokens = dynamicMaxTokens;
   }
 
-  // 3. 构建 LLM Context（tools 优先读 runtime.current，支持 deferred COW revision）
-  let llmContext: Context = {
+  // 3. 构建 LLM Context（tools 优先读 runtime.current，支持 MCP 激活后的 COW revision）
+  const tools = allowToolUse ? (context.runtime?.current.activeTools ?? context.tools ?? []) : [];
+  const toolSetChangedAt = markToolSetChange(toolSet, tools, context.messages, llmMessages);
+  const llmContext: Context = {
     systemPrompt: context.systemPrompt,
     systemPromptSegments: context.systemPromptSegments,
     messages: llmMessages,
-    tools: allowToolUse ? (context.runtime?.current.activeTools ?? context.tools) : [],
+    tools,
+    ...(toolSetChangedAt !== undefined ? { toolSetChangedAt } : {}),
   };
 
   // 4. 解析 API key（优先动态获取）
@@ -784,8 +799,6 @@ async function buildProviderRequest(
     signal: stream.signal,
   };
 
-  if (config.resolvePermissionState)
-    Object.assign(llmContext, appendRuntimePermissionContext(llmContext, config.resolvePermissionState()));
   return { llmContext, streamOptions, pendingMailbox };
 }
 

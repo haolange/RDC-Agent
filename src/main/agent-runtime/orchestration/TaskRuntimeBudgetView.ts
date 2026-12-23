@@ -1,4 +1,4 @@
-import { policyBudgetChain } from './DelegationBudget';
+import { policyBudgetChain, tightestToolLedger, toolCallsLeft } from './DelegationBudget';
 import { getBoundTaskRootBudgetId } from './TaskRootBudget';
 import { assertSubagentBudgetAllowsChild, type TurnHandle } from './TurnCoordinator';
 import type { TaskLiveBudgetSnapshot } from '../tasks/TaskBudgetSnapshot';
@@ -28,7 +28,7 @@ export function readLiveTaskBudget(turn: TurnHandle | null, rootBudgetId: string
       deadlineAt: budget.wallStartedAt + budget.maxWallTimeMs,
     })),
     remainingPolicy: {
-      toolCalls: Math.max(0, Math.min(...chain.map((budget) => budget.maxToolCalls - budget.toolCalls))),
+      toolCalls: toolCallsLeft(tightestToolLedger(turn.policyBudget)),
       subagents: Math.max(0, Math.min(...chain.map((budget) => budget.maxSubagents - budget.subagents))),
       wallTimeMs: Math.max(0, Math.min(...chain.map((budget) => budget.wallStartedAt + budget.maxWallTimeMs - now))),
     },

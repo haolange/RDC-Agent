@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { acquireDirectoryFileLock, withDirectoryFileLockSync } from './directoryFileLock';
+import { acquireDirectoryFileLock, withDirectoryFileLock } from './directoryFileLock';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -32,15 +32,19 @@ it('does not remove a lock whose owner record names no pid', async () => {
   expect(existsSync(lockPath)).toBe(true);
 });
 
-it('does not remove an initializing lock in the synchronous path', () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-initializing-sync-'));
+it('runs the operation once and hands back its own EEXIST instead of taking it for a held lock', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-operation-'));
   roots.push(root);
-  const lockPath = path.join(root, '.lock');
-  writeFileSync(lockPath, '');
-  expect(() => withDirectoryFileLockSync(root, { lockFileName: '.lock', maxAttempts: 2 }, () => {})).toThrow(
-    'DIRECTORY_LOCK_TIMEOUT',
+  let runs = 0;
+  const operation = async () => {
+    runs += 1;
+    throw Object.assign(new Error('EEXIST: the file is there'), { code: 'EEXIST' });
+  };
+  await expect(withDirectoryFileLock(root, { lockFileName: '.lock', maxAttempts: 3 }, operation)).rejects.toThrow(
+    'EEXIST',
   );
-  expect(existsSync(lockPath)).toBe(true);
+  expect(runs).toBe(1);
+  expect(existsSync(path.join(root, '.lock'))).toBe(false);
 });
 
 it('does not steal an existing recovery marker', async () => {
@@ -53,15 +57,12 @@ it('does not steal an existing recovery marker', async () => {
   await expect(acquireDirectoryFileLock(root, { lockFileName: '.lock', maxAttempts: 2 })).rejects.toThrow(
     'DIRECTORY_LOCK_TIMEOUT',
   );
-  expect(() => withDirectoryFileLockSync(root, { lockFileName: '.lock', maxAttempts: 2 }, () => {})).toThrow(
-    'DIRECTORY_LOCK_TIMEOUT',
-  );
   expect(existsSync(path.join(root, '.lock.recovery'))).toBe(true);
 });
 
 // Either contender may win once the dead owner's lock is gone; the contract is that one recovers it and the
 // holders never overlap, so each process checks the lock records itself for as long as it holds it.
-it('serializes asynchronous and synchronous dead-owner recovery across processes', { timeout: 15_000 }, async () => {
+it('serializes dead-owner recovery across processes', { timeout: 15_000 }, async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-recovery-race-'));
   roots.push(root);
   const dead = spawnSync(process.execPath, ['-e', '']);
@@ -86,7 +87,7 @@ if(role==='A') {
     return unlink.call(this,p);
   };
 }
-const { acquireDirectoryFileLock, releaseDirectoryFileLock, withDirectoryFileLockSync } = require(process.env.LOCK_TEST_MODULE);
+const { acquireDirectoryFileLock, releaseDirectoryFileLock, withDirectoryFileLock } = require(process.env.LOCK_TEST_MODULE);
 (async()=>{
   if(role==='A') {
     const held=await acquireDirectoryFileLock(dir,{lockFileName:'.lock',maxAttempts:30});
@@ -97,7 +98,7 @@ const { acquireDirectoryFileLock, releaseDirectoryFileLock, withDirectoryFileLoc
     await releaseDirectoryFileLock(held.lockPath);
   } else {
     fs.writeFileSync(marker('b-started'),'');
-    withDirectoryFileLockSync(dir,{lockFileName:'.lock',maxAttempts:30},()=>{ checkOwner(); fs.writeFileSync(marker('b-acquired'),''); });
+    await withDirectoryFileLock(dir,{lockFileName:'.lock',maxAttempts:30},async()=>{ checkOwner(); fs.writeFileSync(marker('b-acquired'),''); });
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});
 `,

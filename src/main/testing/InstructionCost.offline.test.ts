@@ -20,18 +20,12 @@ const headSources = new Map<string, string>();
 let headSkillFiles: string[] | undefined;
 let baselineHead: string;
 function source(file: string, version: 'before' | 'after'): string {
-  const raw =
-    version === 'after'
-      ? readFileSync(file, 'utf8')
-      : (headSources.get(file) ??
+  return version === 'after'
+    ? readFileSync(file, 'utf8')
+    : (headSources.get(file) ??
         headSources
           .set(file, execFileSync('git', ['show', baselineHead + ':' + file], { encoding: 'utf8' }))
           .get(file)!);
-  return version === 'before'
-    ? raw
-        .replace(/\brdcContext\b/g, 'runtimeContext')
-        .replace(/\n([ \t]*)showContinueOn:\s*true\s*\n/g, '\n$1surface: plan-gate\n')
-    : raw;
 }
 function plan(version: 'before' | 'after', id: string, extra: (version: 'before' | 'after') => string[] = () => []) {
   const profileFile = 'resources/agent-runtime/agents/' + id + '.agent.md';

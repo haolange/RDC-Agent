@@ -136,6 +136,7 @@ it('keeps child text identities, task snapshots and tools in first-visible order
         taskId: 'task',
         title: 'Inspect',
         status: 'pending',
+        snapshot: [{ taskId: 'task', title: 'Inspect', status: 'pending', order: 0, number: 1 }],
       },
       2,
     ),

@@ -99,7 +99,7 @@ function surfaceFailure(error: unknown): ChatSurfaceReadResult {
 }
 
 export function registerInvestigationHandlers(context: WorkbenchIpcContext): void {
-  ipcMain.handle('investigation:list', (_event, ...rawArgs: unknown[]) => {
+  ipcMain.handle('investigation:list', async (_event, ...rawArgs: unknown[]) => {
     const [request] = parseIpcArgs(InvestigationListArgsSchema, rawArgs, {
       label: 'investigation:list',
       maxBytes: 4096,
@@ -117,12 +117,12 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
     const denied = assertActiveInvestigationOwner(context.state, request.sessionId);
     if (denied) return denied;
     try {
-      return readInvestigationForRenderer(request.sessionId, request.artifactId, request.expectedHash);
+      return await readInvestigationForRenderer(request.sessionId, request.artifactId, request.expectedHash);
     } catch (error) {
       return mapInvestigationReadError(error);
     }
   });
-  ipcMain.handle('investigation:readSurface', (_event, ...rawArgs: unknown[]): ChatSurfaceReadResult => {
+  ipcMain.handle('investigation:readSurface', async (_event, ...rawArgs: unknown[]): Promise<ChatSurfaceReadResult> => {
     const [request] = parseIpcArgs(ChatSurfaceArgsSchema, rawArgs, {
       label: 'investigation:readSurface',
       maxBytes: 1024,
@@ -130,7 +130,7 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
     const denial = activeOwnerDenial(context.state, request.sessionId);
     if (denial) return { ok: false, status: 'error', errorCode: 'INVESTIGATION_SESSION_DENIED', error: denial };
     try {
-      return readChatSurface(request.sessionId, request.link);
+      return await readChatSurface(request.sessionId, request.link);
     } catch (error) {
       return surfaceFailure(error);
     }
@@ -169,11 +169,8 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
     });
     if (assertActiveInvestigationOwner(context.state, request.sessionId))
       throw new AppError('INVESTIGATION_SESSION_DENIED');
-    const { manifest, record } = investigationArtifactService.readRecord(
-      request.sessionId,
-      request.artifactId,
-      request.expectedHash,
-    );
+    const snapshot = await investigationArtifactService.snapshot(request.sessionId);
+    const { manifest, record } = snapshot.record(request.artifactId, request.expectedHash);
     if (manifest.kind !== 'visual_report')
       throw new AppError('INVESTIGATION_EXPORT_KIND_MISMATCH', `${request.artifactId} is a ${manifest.kind}`);
     // The renderer has laid the report out as its print surface and waits on this call; the page prints first, so

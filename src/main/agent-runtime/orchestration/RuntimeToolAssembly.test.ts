@@ -398,13 +398,13 @@ describe('RuntimeToolAssembly', () => {
       abort.abort();
       await expect(
         tool.execute('cancelled', { skill_id: 'fixture', reference: 'references/binary.md' }, abort.signal),
-      ).rejects.toThrow('Aborted');
+      ).rejects.toMatchObject({ name: 'AbortError' });
       const body = await tool.execute('body', { skill_id: 'fixture' });
       expect(body.content).toEqual([{ type: 'text', text: '# fixture' }]);
       load.mockReturnValue(null);
       const hidden = await tool.execute('hidden', { skill_id: 'fixture', reference: 'references/tools.md' });
       expect(hidden.isError).toBe(true);
-      expect(hidden.content[0]).toMatchObject({ text: 'Skill is not configured: fixture' });
+      expect(hidden.details).toMatchObject({ code: 'SKILL_UNAVAILABLE' });
     } finally {
       load.mockRestore();
       fs.unlinkSync(path.join(root, 'references', 'escape'));
@@ -666,15 +666,17 @@ describe('RuntimeToolAssembly', () => {
     const { resolver, service, sessionPath } = createInvestigationHarness();
     try {
       const mission = 'analyzer';
-      writeDraft(service, 'world_state', baselineWorld('ws-baseline'), { mission });
-      writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), {
+      await writeDraft(service, 'world_state', baselineWorld('ws-baseline'), { mission });
+      await writeDraft(service, 'checkpoint', sampleCheckpoint({ currentWorldStateId: 'ws-baseline' }), {
         mission,
       });
-      const evidence = writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), { mission });
-      const source = writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-assembly'), {
+      const evidence = await writeDraft(service, 'evidence', evidenceOf('ws-baseline', seedNote(resolver)), {
         mission,
       });
-      const report = writeReadyReport(service, {
+      const source = await writeDraft(service, 'claim', observedClaim('ws-baseline', 'claim-assembly'), {
+        mission,
+      });
+      const report = await writeReadyReport(service, {
         mission,
         source,
         claimIds: ['claim-assembly'],
@@ -685,7 +687,7 @@ describe('RuntimeToolAssembly', () => {
           { uri: evidence.contentUri, hash: evidence.contentHash },
         ],
       ];
-      const challenge = writeDraft(
+      const challenge = await writeDraft(
         service,
         'challenge',
         sampleChallenge({ challengeId: 'challenge-assembly', targetId: 'claim-assembly' }),
@@ -694,7 +696,7 @@ describe('RuntimeToolAssembly', () => {
       const turn = new TurnHandle({ sessionKey: SESSION_ID, turnId: 'turn-assembly', generation: 1 });
       turn.completionReadinessGaps = async (declaration) => {
         try {
-          enforceMissionTurnReadiness({
+          await enforceMissionTurnReadiness({
             profileId: 'general',
             completionContract: 'investigation-report',
             investigationMission: mission,
@@ -722,7 +724,7 @@ describe('RuntimeToolAssembly', () => {
       expect(turn.completionDeclaration).toBeNull();
       await tool.execute('partial', { disposition: 'partial' });
       expect(turn.completionDeclaration?.disposition).toBe('partial');
-      writeDraft(
+      await writeDraft(
         service,
         'challenge',
         sampleChallenge({
@@ -738,16 +740,18 @@ describe('RuntimeToolAssembly', () => {
         evidenceRefs: [{ uri: report.contentUri, hash: report.contentHash }],
       });
       expect(
-        assertMissionTurnCompletion({
-          profileId: 'general',
-          completionContract: 'investigation-report',
-          investigationMission: mission,
-          sessionId: SESSION_ID,
-          finalAnswerText: 'See the report.',
-          evidenceRefs: turn.completionDeclaration?.evidenceRefs,
-          independentReviews,
-          service,
-        }).reportArtifactId,
+        (
+          await assertMissionTurnCompletion({
+            profileId: 'general',
+            completionContract: 'investigation-report',
+            investigationMission: mission,
+            sessionId: SESSION_ID,
+            finalAnswerText: 'See the report.',
+            evidenceRefs: turn.completionDeclaration?.evidenceRefs,
+            independentReviews,
+            service,
+          })
+        ).reportArtifactId,
       ).toBe(report.manifest.artifactId);
     } finally {
       const tempRoot = fs.realpathSync(os.tmpdir());
@@ -1447,8 +1451,7 @@ describe('RuntimeToolAssembly', () => {
       isReservation: false,
       source: 'committed-request-snapshots',
       scopeId: childSessionId,
-      committedRequests: 2,
-      scopes: [],
+      committedRequests: { own: 2, descendants: 0, total: 2 },
     });
     try {
       const tools = createAssembly().createTaskRuntimeTools(childSessionId);
@@ -1460,7 +1463,7 @@ describe('RuntimeToolAssembly', () => {
       const observed = await get.execute('read-child', { taskId: childId });
       expect(observed.content[0]).toMatchObject({
         type: 'text',
-        text: expect.stringContaining('"committedRequests": 2'),
+        text: expect.stringContaining('"own": 2'),
       });
       expect(usage).toHaveBeenCalledExactlyOnceWith(childSessionId);
       await expect(get.execute('read-root', { taskId: root.id })).rejects.toThrow(/TASK_SCOPE_DENIED/);

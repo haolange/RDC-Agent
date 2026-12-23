@@ -37,12 +37,12 @@ function fitToPage(message: AgentMessage): { message: AgentMessage; truncated: b
  * index cite. The whole chain of checkpoint segments is verified by hash before any message is returned; images in it
  * are already references that `artifact_read` opens by URI and hash.
  */
-export function readArchivedJournalMessage(
+export async function readArchivedJournalMessage(
   sessionId: string,
   uri: string,
   expectedHash: string | undefined,
   index: number,
-): ArchivedJournalMessage {
+): Promise<ArchivedJournalMessage> {
   if (!COMPACTION_AUTHORITY_URI.test(uri))
     throw new SessionArtifactError(
       'ARTIFACT_REQUEST_UNAVAILABLE',
@@ -50,7 +50,7 @@ export function readArchivedJournalMessage(
     );
   if (!expectedHash)
     throw new SessionArtifactError('ARTIFACT_HASH_REQUIRED', 'journalMessage requires the checkpoint expectedHash.');
-  const journal = readCompactionAuthorityJournal(sessionId, uri, expectedHash.replace(/^sha256:/u, ''));
+  const journal = await readCompactionAuthorityJournal(sessionId, uri, expectedHash.replace(/^sha256:/u, ''));
   const message = journal[index];
   if (!message)
     throw new SessionArtifactError(

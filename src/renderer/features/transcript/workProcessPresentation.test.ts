@@ -376,7 +376,7 @@ describe('buildWorkProcessPresentation', () => {
             taskSnapshot: {
               completed: 0,
               total: 1,
-              items: [{ taskId: 'task-1', title: 'Inspect capture', status: 'pending', order: 0 }],
+              items: [{ taskId: 'task-1', title: 'Inspect capture', status: 'pending', order: 0, number: 1 }],
             },
             toolCalls: [],
             startedAt: now + 10,
@@ -407,7 +407,14 @@ describe('buildWorkProcessPresentation', () => {
               completed: 0,
               total: 1,
               items: [
-                { taskId: 'task-1', title: 'Wait for QA', status: 'blocked', statusReason: 'QA waiting', order: 0 },
+                {
+                  taskId: 'task-1',
+                  title: 'Wait for QA',
+                  status: 'blocked',
+                  statusReason: 'QA waiting',
+                  order: 0,
+                  number: 1,
+                },
               ],
             },
             toolCalls: [],
@@ -427,6 +434,7 @@ describe('buildWorkProcessPresentation', () => {
         status: 'blocked',
         statusReason: 'QA waiting',
         order: 0,
+        number: 1,
       }),
     ]);
   });
@@ -1879,9 +1887,9 @@ describe('buildWorkProcessPresentation', () => {
               completed: 2,
               total: 3,
               items: [
-                { taskId: 'task-a', title: 'Inspect capture', status: 'completed', order: 0 },
-                { taskId: 'task-b', title: 'Write notes', status: 'completed', order: 1 },
-                { taskId: 'task-c', title: 'Publish output', status: 'pending', order: 2 },
+                { taskId: 'task-a', title: 'Inspect capture', status: 'completed', order: 0, number: 1 },
+                { taskId: 'task-b', title: 'Write notes', status: 'completed', order: 1, number: 2 },
+                { taskId: 'task-c', title: 'Publish output', status: 'pending', order: 2, number: 3 },
               ],
             },
             toolCalls: [],
@@ -1919,7 +1927,7 @@ describe('buildWorkProcessPresentation', () => {
               change: 'created',
               completed: 0,
               total: 1,
-              items: [{ taskId: 'task-a', title: 'One', status: 'pending', order: 0 }],
+              items: [{ taskId: 'task-a', title: 'One', status: 'pending', order: 0, number: 1 }],
             },
             toolCalls: [],
             startedAt: now,
@@ -1954,7 +1962,7 @@ describe('buildWorkProcessPresentation', () => {
               change: 'updated',
               completed: 1,
               total: 1,
-              items: [{ taskId: 'task-a', title: 'One', status: 'completed', order: 0 }],
+              items: [{ taskId: 'task-a', title: 'One', status: 'completed', order: 0, number: 1 }],
             },
             toolCalls: [],
             startedAt: now + 30,

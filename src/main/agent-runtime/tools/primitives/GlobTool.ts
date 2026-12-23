@@ -77,9 +77,7 @@ export const globTool: AgentTool<GlobParams, GlobDetails> = {
   effects: { reads: ['cwd', 'path'], readPattern: 'pattern' },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+    signal?.throwIfAborted();
 
     const workspaceRoot = getWorkspaceRoot(context);
     const externalPattern = params.cwd ? null : splitExternalPattern(params.pattern);
@@ -97,9 +95,7 @@ export const globTool: AgentTool<GlobParams, GlobDetails> = {
     let truncated = false as boolean;
 
     await walk(baseDir, baseDir, async (relPath) => {
-      if (signal?.aborted) {
-        throw new Error('Aborted');
-      }
+      signal?.throwIfAborted();
       const normalized = relPath.split(path.sep).join('/');
       if (regex.test(normalized)) {
         if (matches.length >= MAX_RESULTS) {

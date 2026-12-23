@@ -10,7 +10,7 @@ vi.mock('../../runtime/LifecycleLedger', () => ({
   lifecycleLedger: { record: (event: LifecycleEvent) => recorded.push(event) > 0 },
 }));
 
-const input = { messages: [], modelId: 'model', messageBudget: 1_000, imageTokenAdjustment: 0 };
+const input = { messages: [], messageBudget: 1_000, imageTokenAdjustment: 0 };
 
 describe('turn preparation worker pool faults', () => {
   let root = '';

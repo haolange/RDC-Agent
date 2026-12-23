@@ -10,6 +10,11 @@
  * tool schemas, history by message category) and, against the previous request of the
  * same scope, where the canonical request first differs. The canonical order is the
  * order a provider builds the cached prefix from: tools, then instructions, then input.
+ * A main-chain request that follows a compaction in its scope is marked, so the input a
+ * tool-list change or a compaction left uncached can be told apart from the rest; a stable
+ * prefix that still missed is split by how long after the previous request it started
+ * (five minutes or more is an expired cache). Across each scope's requests it also counts
+ * tool calls repeated with identical arguments and failed tool results by error code.
  *
  * Output carries sizes, hashes, segment/tool names and record identifiers only; no
  * prompt, message or tool-result text leaves the snapshot.
@@ -21,137 +26,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
+import { loadSnapshots, scopeKind } from './lib/requestSnapshots.mjs';
+import { failureCode } from './lib/sessionPermissions.mjs';
+
+export { loadSnapshots };
 
 const utf8Bytes = (text) => Buffer.byteLength(text, 'utf8');
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
 const estimateTokens = (text) => Math.ceil(text.length / 4);
-
-const PART_REF = /^[0-9a-f]{64}$/u;
-/** Directories of a request store that hold no manifests: the parts, and a clear that has not finished. */
-const SKIPPED_DIRECTORIES = new Set(['.blobs', '.cleared']);
-
-function isSnapshot(value) {
-  return Boolean(value) && typeof value === 'object' && 'promptPlan' in value && 'messages' in value;
-}
-
-const isRef = (value) => typeof value === 'string' && PART_REF.test(value);
-
-/** A manifest names every part by hash; a request stored whole, in the earlier format, is malformed. */
-function assertSnapshot(value, file) {
-  const plan = value.promptPlan;
-  if (
-    !plan ||
-    !isRef(plan.segments) ||
-    !isRef(plan.systemPrompt) ||
-    !Array.isArray(value.messages) ||
-    !value.messages.every(isRef) ||
-    !isRef(value.tools) ||
-    !isRef(value.requestPlan) ||
-    !isRef(value.controls) ||
-    typeof value.callIndex !== 'number' ||
-    typeof value.createdAt !== 'string'
-  ) {
-    throw new Error(`Malformed request snapshot: ${file}`);
-  }
-}
-
-function listJsonFiles(root) {
-  const files = [];
-  const visit = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (!SKIPPED_DIRECTORIES.has(entry.name)) visit(full);
-      } else if (entry.isFile() && entry.name.endsWith('.json')) files.push(full);
-    }
-  };
-  visit(root);
-  return files;
-}
-
-/** Reads parts by file, once each: a scope's requests share most of them. */
-function partReader() {
-  const parts = new Map();
-  return (scopeDir, hash) => {
-    const file = path.join(scopeDir, '.blobs', `${hash}.json`);
-    if (parts.has(file)) return parts.get(file);
-    const source = fs.readFileSync(file, 'utf8');
-    if (crypto.createHash('sha256').update(source).digest('hex') !== hash) {
-      throw new Error(`Request part does not hold the content its name records: ${file}`);
-    }
-    const value = JSON.parse(source);
-    parts.set(file, value);
-    return value;
-  };
-}
-
-/** The request a manifest describes, its parts read from its scope's `.blobs`. */
-function resolveSnapshot(manifest, file, readPart) {
-  const scopeDir = path.dirname(path.dirname(file));
-  const part = (hash) => readPart(scopeDir, hash);
-  return {
-    ...manifest,
-    requestPlan: part(manifest.requestPlan),
-    promptPlan: {
-      ...manifest.promptPlan,
-      segments: part(manifest.promptPlan.segments),
-      systemPrompt: part(manifest.promptPlan.systemPrompt),
-    },
-    messages: manifest.messages.map(part),
-    tools: part(manifest.tools),
-    controls: part(manifest.controls),
-  };
-}
-
-const completionFields = z.object({
-  completedAt: z.string(),
-  usage: z
-    .object({
-      inputTokens: z.number().optional(),
-      cacheReadTokens: z.number().optional(),
-      outputTokens: z.number().optional(),
-    })
-    .optional(),
-});
-
-function readCompletion(snapshotFile) {
-  const file = snapshotFile.replace(/\.json$/u, '.completion.meta');
-  let source;
-  try {
-    source = fs.readFileSync(file, 'utf8');
-  } catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }
-  try {
-    return completionFields.parse(JSON.parse(source));
-  } catch {
-    throw new Error(`Malformed request completion: ${file}`);
-  }
-}
-
-/** Read every request under the given roots, with its parts; other JSON files are counted, not parsed further. */
-export function loadSnapshots(roots) {
-  const snapshots = [];
-  let ignoredFiles = 0;
-  const readPart = partReader();
-  for (const root of roots) {
-    if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error(`Not a directory: ${root}`);
-    for (const file of listJsonFiles(root)) {
-      const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (!isSnapshot(value)) {
-        ignoredFiles += 1;
-        continue;
-      }
-      assertSnapshot(value, file);
-      const snapshot = resolveSnapshot(value, file, readPart);
-      const completion = readCompletion(file);
-      snapshots.push(completion ? { ...snapshot, ...completion } : snapshot);
-    }
-  }
-  return { snapshots, ignoredFiles };
-}
 
 function redactionHashes(snapshot) {
   const hashes = new Map();
@@ -324,20 +206,46 @@ export function firstDifference(previousItems, currentItems) {
   };
 }
 
-function scopeKind(snapshot) {
-  const turn = String(snapshot.turnId ?? '');
-  if (turn.startsWith('compaction-handoff')) return 'compaction';
-  if (turn.startsWith('permission-review')) return 'permission-review';
-  if (turn.startsWith('closing-review')) return 'closing-review';
-  // The snapshot keeps the execution scope id (`src/shared/utils/executionScope.ts`); only its folder name is escaped.
-  return String(snapshot.sessionId ?? '').includes('::subagent::') ? 'subagent' : 'root';
-}
-
 function diffClass(diff) {
   if (diff.region === 'none') return 'append-only';
   if (diff.region === 'input') return diff.fromEnd <= 1 ? 'input:previous-tail' : 'input:earlier-history';
   if (diff.region === 'instructions') return `instructions:${diff.label}`;
   return diff.region;
+}
+
+/** A cache entry outlives this gap between request starts only with a TTL longer than the default. */
+const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * The tool calls one scope made across all its recorded requests, each once by call id (calls a compaction later
+ * folded away still count): how many repeat an earlier call with the same name and arguments, and which failed.
+ */
+function scopeToolActivity(snapshots) {
+  const calls = new Map();
+  const results = new Map();
+  for (const snapshot of snapshots) {
+    for (const message of snapshot.messages) {
+      if (message.role === 'assistant' && Array.isArray(message.content))
+        for (const block of message.content)
+          if (block.type === 'toolCall' && block.id && !calls.has(block.id))
+            calls.set(block.id, {
+              tool: block.name,
+              key: `${block.name}\u0000${JSON.stringify(block.arguments ?? {})}`,
+            });
+      if (message.role === 'toolResult' && message.toolCallId && !results.has(message.toolCallId))
+        results.set(message.toolCallId, message);
+    }
+  }
+  const seen = new Set();
+  const repeatedByTool = {};
+  const failures = {};
+  for (const [id, call] of calls) {
+    if (seen.has(call.key)) add(repeatedByTool, call.tool, 1);
+    seen.add(call.key);
+    const result = results.get(id);
+    if (result?.isError) add(failures, `${call.tool} ${failureCode(result)}`, 1);
+  }
+  return { calls: calls.size, repeatedByTool, failures };
 }
 
 const median = (values) => {
@@ -356,15 +264,26 @@ export function profileRequests(snapshots) {
     byScope.set(key, [...(byScope.get(key) ?? []), snapshot]);
   }
   const requests = [];
+  const activity = [];
   for (const [scope, list] of byScope) {
     list.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.callIndex - right.callIndex);
     // Each kind is its own request chain: an interleaved review or compaction is not the root's previous request.
     const previousByKind = new Map();
+    let compactionPending = false;
+    const startedByKind = new Map();
     for (const snapshot of list) {
       const items = canonicalItems(snapshot);
       const usage = snapshot.usage ?? {};
       const kind = scopeKind(snapshot);
       const previous = previousByKind.get(kind);
+      const mainChain = kind === 'root' || kind === 'subagent';
+      const afterCompaction = mainChain && compactionPending;
+      if (mainChain) compactionPending = false;
+      if (kind === 'compaction') compactionPending = true;
+      const started = Date.parse(snapshot.createdAt);
+      const finished = Date.parse(snapshot.completedAt ?? '');
+      const previousStart = startedByKind.get(kind);
+      startedByKind.set(kind, started);
       requests.push({
         scope,
         kind,
@@ -372,6 +291,9 @@ export function profileRequests(snapshots) {
         callIndex: snapshot.callIndex,
         createdAt: snapshot.createdAt,
         completedAt: snapshot.completedAt ?? null,
+        durationMs: Number.isFinite(started) && Number.isFinite(finished) ? finished - started : null,
+        gapMs: Number.isFinite(started) && Number.isFinite(previousStart) ? started - previousStart : null,
+        afterCompaction,
         model: snapshot.route?.modelId ?? null,
         cacheEnabled: Boolean(snapshot.cache?.enabled),
         inputTokens: usage.inputTokens ?? null,
@@ -385,8 +307,10 @@ export function profileRequests(snapshots) {
       });
       previousByKind.set(kind, { items });
     }
+    const mainChain = list.filter((snapshot) => ['root', 'subagent'].includes(scopeKind(snapshot)));
+    if (mainChain.length) activity.push({ kind: scopeKind(mainChain[0]), ...scopeToolActivity(mainChain) });
   }
-  return { requests, summary: summarize(requests) };
+  return { requests, summary: summarize(requests, activity) };
 }
 
 function summarizeGroup(rows) {
@@ -403,13 +327,15 @@ function summarizeGroup(rows) {
   const differences = {};
   for (const row of compared) add(differences, diffClass(row.difference), 1);
   const toolChanges = compared.filter((row) => row.difference.region === 'tools').length;
-  const stableButUncached = compared.filter(
+  const stableButUncachedRows = compared.filter(
     (row) =>
       row.difference.coveredOfPrevious >= 0.9 &&
       row.inputTokens &&
       row.cacheReadTokens !== null &&
       ratio(row.cacheReadTokens, row.inputTokens) < 0.5,
-  ).length;
+  );
+  const stableButUncached = stableButUncachedRows.length;
+  const expired = stableButUncachedRows.filter((row) => row.gapMs !== null && row.gapMs >= DEFAULT_CACHE_TTL_MS);
   const share = {
     instructions: 0,
     tools: 0,
@@ -433,6 +359,15 @@ function summarizeGroup(rows) {
       add(toolResultBytesByTool, tool, bytes);
   }
   const shareTotal = Object.values(share).reduce((sum, value) => sum + value, 0);
+  // Input the cache did not cover on the request right after a tool-list change or a compaction.
+  const uncached = (selected) => {
+    const measured = selected.filter((row) => row.inputTokens !== null && row.cacheReadTokens !== null);
+    return {
+      requests: selected.length,
+      tokens: measured.reduce((sum, row) => sum + Math.max(0, row.inputTokens - row.cacheReadTokens), 0),
+    };
+  };
+  const durations = rows.flatMap((row) => (row.durationMs === null ? [] : [row.durationMs]));
   const starts = rows.map((row) => Date.parse(row.createdAt)).filter(Number.isFinite);
   const ends = rows.map((row) => Date.parse(row.completedAt ?? row.createdAt)).filter(Number.isFinite);
   return {
@@ -445,8 +380,12 @@ function summarizeGroup(rows) {
     cacheEnabledRequests: rows.filter((row) => row.cacheEnabled).length,
     firstDifference: differences,
     toolChanges,
+    uncachedAfterToolChange: uncached(compared.filter((row) => row.difference.region === 'tools')),
+    uncachedAfterCompaction: uncached(rows.filter((row) => row.afterCompaction)),
+    busyMs: durations.length ? durations.reduce((sum, value) => sum + value, 0) : null,
     medianCoveredOfPrevious: median(compared.map((row) => row.difference.coveredOfPrevious)),
     stablePrefixButUncached: stableButUncached,
+    stablePrefixButUncachedAfterFiveMinutes: expired.length,
     byteShare: Object.fromEntries(Object.entries(share).map(([key, value]) => [key, ratio(value, shareTotal)])),
     topToolResultBytes: Object.entries(toolResultBytesByTool)
       .sort((left, right) => right[1] - left[1])
@@ -460,11 +399,38 @@ function summarizeGroup(rows) {
   };
 }
 
-function summarize(requests) {
+const top = (counts, limit) =>
+  Object.entries(counts)
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .slice(0, limit)
+    .map(([name, count]) => ({ name, count }));
+
+/** Tool calls, repeats and failures summed over the scopes of one kind (or all of them). */
+function summarizeActivity(scopes) {
+  const repeatedByTool = {};
+  const failures = {};
+  for (const scope of scopes) {
+    for (const [tool, count] of Object.entries(scope.repeatedByTool)) add(repeatedByTool, tool, count);
+    for (const [entry, count] of Object.entries(scope.failures)) add(failures, entry, count);
+  }
+  const sum = (counts) => Object.values(counts).reduce((total, count) => total + count, 0);
+  return {
+    calls: scopes.reduce((total, scope) => total + scope.calls, 0),
+    repeatedCalls: sum(repeatedByTool),
+    topRepeated: top(repeatedByTool, 8),
+    failedCalls: sum(failures),
+    topFailures: top(failures, 8),
+  };
+}
+
+function summarize(requests, activity = []) {
   const kinds = {};
   for (const kind of new Set(requests.map((row) => row.kind)))
-    kinds[kind] = summarizeGroup(requests.filter((row) => row.kind === kind));
-  return { all: summarizeGroup(requests), byKind: kinds };
+    kinds[kind] = {
+      ...summarizeGroup(requests.filter((row) => row.kind === kind)),
+      toolActivity: summarizeActivity(activity.filter((scope) => scope.kind === kind)),
+    };
+  return { all: { ...summarizeGroup(requests), toolActivity: summarizeActivity(activity) }, byKind: kinds };
 }
 
 const percent = (value) => (value === null || value === undefined ? 'n/a' : `${(value * 100).toFixed(1)}%`);
@@ -498,6 +464,21 @@ export function renderMarkdown(summary) {
   );
   lines.push(
     `单次请求最多图片：${all.maxImagesInRequest}；首末请求跨度：${all.wallClockMs === null ? 'n/a' : `${Math.round(all.wallClockMs / 1000)}s`}`,
+  );
+  lines.push(
+    `前缀稳定但未命中：${all.stablePrefixButUncached} 次，其中距上一次请求 5 分钟以上（缓存过期）${all.stablePrefixButUncachedAfterFiveMinutes} 次`,
+  );
+  const activity = all.toolActivity;
+  const listed = (entries) => entries.map((entry) => `${entry.name} ${entry.count}`).join('，') || '无';
+  lines.push(
+    `工具调用：${activity.calls} 次；参数完全相同的重复调用 ${activity.repeatedCalls} 次（${listed(activity.topRepeated)}）；` +
+      `失败 ${activity.failedCalls} 次（${listed(activity.topFailures)}）`,
+  );
+  const compaction = summary.byKind.compaction;
+  lines.push(
+    `工具列表变化后的请求：${all.uncachedAfterToolChange.requests} 次，未命中缓存的输入 ${all.uncachedAfterToolChange.tokens} token；` +
+      `压缩后的请求：${all.uncachedAfterCompaction.requests} 次，未命中缓存的输入 ${all.uncachedAfterCompaction.tokens} token；` +
+      `压缩：${compaction?.requests ?? 0} 次，耗时 ${compaction?.busyMs == null ? 'n/a' : `${Math.round(compaction.busyMs / 1000)}s`}`,
   );
   return lines.join('\n');
 }

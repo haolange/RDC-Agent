@@ -49,6 +49,13 @@ export const errorContractRestrictions = [
     message: 'A rethrow inside catch passes { cause } so the original failure stays inspectable.',
   },
 ];
+// Task chain and tools: every failure the model or the store can read is an AppError with a registered code.
+export const plainErrorRestrictions = ["NewExpression[callee.name='Error']", "CallExpression[callee.name='Error']"].map(
+  (selector) => ({
+    selector,
+    message: 'Throw AppError with a registered code (src/shared/errors/errorCodes.ts) instead of a plain Error.',
+  }),
+);
 // Boundary parsing (ARCHITECTURE.md): parsed JSON is validated with a schema, never cast. `as unknown` stays allowed,
 // since it only replaces JSON.parse's `any` with a type that must be narrowed before use.
 const jsonParseCall = "CallExpression[callee.object.name='JSON'][callee.property.name='parse']";
@@ -72,7 +79,7 @@ export const storageRestrictions = [
 // main thread, and on Windows its rename retry waits there too. It stays where the caller needs the bytes durable
 // before its next step (a commit, an approval, a secret, a record read back at once). A cache its owner can rebuild is
 // written with writeFileAtomicLatest, and other writes go through writeFileAtomic. SYNC_STORAGE_CALLERS names each
-// production file that still writes synchronously and why; scripts/check-sync-storage.mjs fails while a listed file
+// production file that still writes synchronously and why; scripts/check-lint-ratchets.mjs fails while a listed file
 // no longer does, is gone, or falls outside the rule.
 const syncStorageMessage =
   'Synchronous storage write outside SYNC_STORAGE_CALLERS: use writeFileAtomicLatest for a cache its owner rebuilds, ' +
@@ -308,7 +315,7 @@ const mainTestFiles = ['src/main/**/*.test.ts', 'src/main/testing/**'];
 // No file-level import cycle in production code (ARCHITECTURE.md Verification Gate): import/no-cycle follows value
 // imports (type-only imports carry no runtime edge) through relative paths and the tsconfig aliases, resolved by
 // scripts/lib/eslint-import-resolver.cjs. IMPORT_CYCLE_PENDING names the files still on a cycle and why; the list only
-// shrinks, and scripts/check-import-cycles.mjs fails while a listed file is off every cycle, gone or outside the rule.
+// shrinks, and scripts/check-lint-ratchets.mjs fails while a listed file is off every cycle, gone or outside the rule.
 export const importCycleLint = {
   ...productionCode,
   settings: {
@@ -332,7 +339,7 @@ const typedLintProgram = {
 // Inside the boundaries the types are the contract (ARCHITECTURE.md Verification Gate): production code in every
 // process runs no-unnecessary-condition, so a null check, optional chain, fallback or branch the types already rule out
 // is an error. UNNECESSARY_CONDITION_PENDING names the files still exempt and why; the list only shrinks, and
-// scripts/check-unnecessary-condition.mjs fails while a listed file is clean, gone or outside the rule.
+// scripts/check-lint-ratchets.mjs fails while a listed file is clean, gone or outside the rule.
 export const typedLint = {
   ...productionCode,
   languageOptions: typedLintProgram,
@@ -652,5 +659,31 @@ export default [
     files: ['src/main/**/*.test.ts', 'src/main/testing/**/*.ts', 'src/shared/**/*.test.ts', 'src/preload/**/*.test.ts'],
     ignores: ['src/main/platform/**'],
     rules: { 'no-restricted-syntax': ['error', ...hostPlatformRestrictions, ...sourceTextRestrictions] },
+  },
+  // Last, because a later block's no-restricted-syntax replaces an earlier one's.
+  {
+    files: [
+      'src/main/agent-runtime/tasks/**/*.ts',
+      'src/main/agent-runtime/tools/**/*.ts',
+      'src/main/runtime/toolFiles.ts',
+      'src/main/reports/OutputRegistrationTool.ts',
+      'src/main/knowledge/KnowledgeTools.ts',
+    ],
+    ignores: productionCode.ignores,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...new Map(
+          [
+            ...errorContractRestrictions,
+            ...boundaryParseRestrictions,
+            ...inlineHexStyleRestrictions,
+            ...processCodeRestrictions,
+            ...syncStorageRestrictions,
+            ...plainErrorRestrictions,
+          ].map((restriction) => [restriction.selector, restriction]),
+        ).values(),
+      ],
+    },
   },
 ];

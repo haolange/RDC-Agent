@@ -9,6 +9,7 @@ import {
   resolveDelegatedArtifactRead,
   recordDelegatedContentRead,
 } from '../../../sessions/artifacts/DelegatedArtifactAccess';
+import { artifactPage } from '../../../sessions/artifacts/sessionArtifactPage';
 import { sessionArtifactResolver } from '../../../sessions/artifacts/SessionArtifactResolver';
 import {
   ARTIFACT_SEARCH_MAX_CONTEXT_LINES,
@@ -21,6 +22,7 @@ import {
   describeMultilineFields,
   type ArtifactJsonTextView,
 } from '../../../sessions/artifacts/SessionArtifactJsonInspection';
+import { toolFailure, toolFailureOf } from '../../../runtime/toolFailure';
 import { ARTIFACT_SEARCH_MAX_FILES, multiArtifactSearch, planSearch } from './artifactMultiSearch';
 import { cropImageRegion, IMAGE_REGION_PARAMETER, imageRegionReceipt, type ImageRegion } from './imageRegion';
 import { readArchivedJournalMessage } from './archivedJournalMessage';
@@ -90,10 +92,10 @@ function artifactImage(
 }
 
 /** One original message of a compaction checkpoint, by the canonical #N its summary and host facts cite. */
-function journalMessageRead(
+async function journalMessageRead(
   sessionId: string,
   params: ArtifactReadParams & { journalMessage: number },
-): { content: Array<{ type: 'text'; text: string }>; details: ArtifactReadDetails } {
+): Promise<{ content: Array<{ type: 'text'; text: string }>; details: ArtifactReadDetails }> {
   const { journalMessage, uri, expectedHash, ...selectors } = params;
   if (Object.keys(selectors).length > 0)
     throw new SessionArtifactError(
@@ -101,7 +103,7 @@ function journalMessageRead(
       'journalMessage takes only uri and expectedHash; omit paging, selectors, search, region and recorded-request options.',
     );
   const scope = resolveDelegatedArtifactRead(sessionId, uri, expectedHash);
-  const read = readArchivedJournalMessage(sessionId, uri, scope.expectedHash, journalMessage);
+  const read = await readArchivedJournalMessage(sessionId, uri, scope.expectedHash, journalMessage);
   const hash = (scope.expectedHash ?? '').replace(/^sha256:/u, '');
   const header = [
     uri,
@@ -127,12 +129,12 @@ function journalMessageRead(
 }
 
 /** A search over several literals or files: one grouped report, no cursor. */
-function multiSearchResult(
+async function multiSearchResult(
   sessionId: string,
   params: ArtifactReadParams,
   literals: readonly string[],
-): { content: Array<{ type: 'text'; text: string }>; details: ArtifactReadDetails } {
-  const out = multiArtifactSearch(sessionId, params, literals);
+): Promise<{ content: Array<{ type: 'text'; text: string }>; details: ArtifactReadDetails }> {
+  const out = await multiArtifactSearch(sessionId, params, literals);
   return {
     content: [{ type: 'text', text: `${out.header}\n\n${out.body}` }],
     details: {
@@ -243,39 +245,33 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
   permissionHint: 'readonly',
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) throw new Error('Aborted');
+    signal?.throwIfAborted();
     if (!context?.sessionId) {
-      return {
-        content: [{ type: 'text', text: 'ARTIFACT_SESSION_DENIED: artifact_read requires an active owning session.' }],
-        isError: true,
-        details: {
-          uri: params.uri,
-          mimeType: '',
-          hash: '',
-          bytes: 0,
-          truncated: false,
-          offset: 1,
-          limit: ARTIFACT_READ_MAX_OUTPUT_LINES,
-        },
-      };
+      return toolFailure(
+        'ARTIFACT_SESSION_DENIED',
+        'ARTIFACT_SESSION_DENIED: artifact_read requires an active owning session.',
+        { uri: params.uri },
+      );
     }
     try {
       if (params.journalMessage !== undefined)
-        return journalMessageRead(context.sessionId, { ...params, journalMessage: params.journalMessage });
+        return await journalMessageRead(context.sessionId, { ...params, journalMessage: params.journalMessage });
       if (params.includeRecordedRequest === true && params.includeRecordedOperationIndex === true)
         throw new SessionArtifactError(
           'ARTIFACT_REQUEST_UNAVAILABLE',
           'Choose either one recorded request or the operation index, not both.',
         );
       const plan = planSearch(params);
-      if (plan.grouped) return multiSearchResult(context.sessionId, params, plan.grouped);
+      if (plan.grouped) return await multiSearchResult(context.sessionId, params, plan.grouped);
       const scope = resolveDelegatedArtifactRead(context.sessionId, params.uri, params.expectedHash);
-      const result = sessionArtifactResolver.read(scope.sessionId, params.uri, {
+      const artifact = await sessionArtifactResolver.load(scope.sessionId, params.uri, {
+        expectedHash: scope.expectedHash,
+      });
+      const result = artifactPage(artifact, {
         offset: params.offset,
         column: params.column,
         maxBytes: ARTIFACT_TOOL_PAGE_BYTES,
         limit: params.limit,
-        expectedHash: scope.expectedHash,
         decodeJson: true,
         ...(params.textPointer === undefined ? {} : { textPointer: params.textPointer }),
         ...(plan.single === undefined ? {} : { search: plan.single }),
@@ -305,9 +301,9 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       const body = result.text ?? '';
       const recordedRequest =
         params.includeRecordedOperationIndex === true
-          ? materializeRecordedRdcRequest(context, params.uri, scope.expectedHash, undefined, true)
+          ? await materializeRecordedRdcRequest(context, params.uri, scope.expectedHash, undefined, true)
           : params.includeRecordedRequest === true
-            ? materializeRecordedRdcRequest(context, params.uri, scope.expectedHash)
+            ? await materializeRecordedRdcRequest(context, params.uri, scope.expectedHash)
             : undefined;
       if (result.imageData || (body && (!result.search || result.search.returnedMatches > 0)))
         recordDelegatedContentRead(context.sessionId, result.uri, result.hash);
@@ -361,21 +357,7 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
         },
       };
     } catch (error) {
-      const code = error instanceof AppError ? error.code : 'ARTIFACT_SESSION_DENIED';
-      const message = error instanceof Error ? error.message : String(error);
-      return {
-        content: [{ type: 'text', text: message.startsWith(code) ? message : `${code}: ${message}` }],
-        isError: true,
-        details: {
-          uri: params.uri,
-          mimeType: '',
-          hash: '',
-          bytes: 0,
-          truncated: false,
-          offset: 1,
-          limit: ARTIFACT_READ_MAX_OUTPUT_LINES,
-        },
-      };
+      return toolFailureOf(error, { uri: params.uri });
     }
   },
 };

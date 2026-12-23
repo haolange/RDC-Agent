@@ -101,25 +101,39 @@ describe('RequestSnapshotStore', () => {
       const usage = store.readUsage('session-a');
       expect(usage).toMatchObject({
         scopeId: 'session-a',
-        committedRequests: 5,
+        committedRequests: { own: 3, descendants: 2, total: 5 },
         isReservation: false,
         source: 'committed-request-snapshots',
       });
-      expect(usage.scopes).toHaveLength(3);
-      expect(usage.scopes.find((scope) => scope.scopeKey === 'session-a')?.turns).toEqual([
-        { turnId: 'compaction-handoff-one', committedRequests: 1 },
-        { turnId: 'turn-1', committedRequests: 2 },
-      ]);
-      expect(store.readUsage('session-a::subagent::one').committedRequests).toBe(2);
-      expect(store.readUsage('session-a::subagent::one').scopes).toHaveLength(2);
-      expect(store.readUsage('absent').committedRequests).toBe(0);
+      expect(store.readUsage('session-a::subagent::one').committedRequests).toEqual({
+        own: 1,
+        descendants: 1,
+        total: 2,
+      });
+      expect(store.readUsage('absent').committedRequests).toEqual({ own: 0, descendants: 0, total: 0 });
       expect(read).not.toHaveBeenCalled();
     } finally {
       read.mockRestore();
     }
     store.complete('snap-1', 'session-a', 'turn-1', { inputTokens: 1, outputTokens: 1 });
-    expect(store.readUsage('session-a').committedRequests).toBe(5);
-    expect(new RequestSnapshotStore(rootPath).readUsage('session-a').committedRequests).toBe(5);
+    expect(store.readUsage('session-a').committedRequests.total).toBe(5);
+    expect(new RequestSnapshotStore(rootPath).readUsage('session-a').committedRequests.total).toBe(5);
+  });
+
+  it('answers in the same few numbers however many executions and turns the session has made', () => {
+    const commit = (scope: string, turn: string) => {
+      const dir = path.join(rootPath, scope, turn);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, '001-request.json'), '{}');
+    };
+    commit('session-a', 'turn-0');
+    const before = JSON.stringify(store.readUsage('session-a'), null, 2);
+    for (let turn = 1; turn < 120; turn++) commit('session-a', `turn-${turn}`);
+    for (let child = 0; child < 80; child++) commit(`session-a--subagent--${child}`, 'child-turn');
+    const after = store.readUsage('session-a');
+    expect(after.committedRequests).toEqual({ own: 120, descendants: 80, total: 200 });
+    // Only the digits of the counts may differ.
+    expect(JSON.stringify(after, null, 2).length - before.length).toBeLessThan(10);
   });
 
   it('fails closed on an unreadable request inventory instead of returning zero attempts', () => {
@@ -166,7 +180,7 @@ describe('RequestSnapshotStore', () => {
 
   it('reports no committed attempts when no request store exists without creating it', () => {
     const missing = path.join(rootPath, 'not-created');
-    expect(new RequestSnapshotStore(missing).readUsage('session-a').committedRequests).toBe(0);
+    expect(new RequestSnapshotStore(missing).readUsage('session-a').committedRequests.total).toBe(0);
     expect(fs.existsSync(missing)).toBe(false);
   });
 

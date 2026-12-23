@@ -73,7 +73,8 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const approval = createToolApprovalPresentation(call.approval, t);
   const rawResult = call.error || call.resultPreview;
   const parsedResult = parsePreview(rawResult);
-  const suppressApprovalPreview = Boolean(approval) && isApprovalRequiredPreview(parsedResult, rawResult);
+  // The approval card states what is asked; the refusal the call returned meanwhile adds nothing to it.
+  const suppressApprovalPreview = Boolean(approval) && isApprovalRequiredResult(parsedResult);
   const status = deriveToolStatus(call, parsedResult);
   // A failure's own text belongs in the caption below the header and the copied receipt.
   const unwrapped =
@@ -312,14 +313,6 @@ const isGenericDecisionText = (value: string): boolean => /^(approved once|user 
 const isToolApprovalRejected = (approval: ConversationToolApproval | undefined): boolean =>
   approval?.status === 'rejected';
 
-const isApprovalRequiredPreview = (parsedResult: unknown, raw?: string): boolean => {
-  const record = toRecord(parsedResult);
-  const errorMessage = record
-    ? readNestedString(record, ['error', 'message']) || readNestedString(record, ['message'])
-    : '';
-  return /approval required|requires approval/i.test(`${errorMessage} ${raw ?? ''}`);
-};
-
 const deriveToolStatus = (call: ConversationToolCall, parsedResult: unknown): WorkProcessRowStatus => {
   if (call.status !== 'complete' && call.status !== 'error') {
     if (
@@ -332,7 +325,7 @@ const deriveToolStatus = (call: ConversationToolCall, parsedResult: unknown): Wo
   }
   if (call.status === 'error' || call.error) return 'error';
   if (call.status !== 'complete') return call.status;
-  if (resultIndicatesFailure(parsedResult, call.resultPreview)) return 'error';
+  if (resultIndicatesFailure(parsedResult)) return 'error';
   return call.status;
 };
 
@@ -351,16 +344,17 @@ export const getToolVerb = (
   return status === 'error' ? toolDisplayName(toolName, t) : t(display.completeVerb);
 };
 
-const resultIndicatesFailure = (parsedResult: unknown, raw?: string): boolean => {
+const isApprovalRequiredResult = (parsedResult: unknown): boolean => {
   const record = toRecord(parsedResult);
-  if (record) {
-    if (record.ok === false) return true;
-    const status = String(record.status ?? readNestedValue(record, ['data', 'status']) ?? '').toLowerCase();
-    if (status === 'error' || status === 'failed') return true;
-    const errorMessage = readNestedString(record, ['error', 'message']) || readNestedString(record, ['message']);
-    if (/approval required|no changes were made/i.test(errorMessage)) return true;
-  }
-  return /approval required|no changes were made/i.test(raw ?? '');
+  return record !== null && readNestedString(record, ['error', 'details', 'code']) === 'APPROVAL_REQUIRED';
+};
+
+const resultIndicatesFailure = (parsedResult: unknown): boolean => {
+  const record = toRecord(parsedResult);
+  if (!record) return false;
+  if (record.ok === false) return true;
+  const status = String(record.status ?? readNestedValue(record, ['data', 'status']) ?? '').toLowerCase();
+  return status === 'error' || status === 'failed';
 };
 
 const ARTIFACT_KINDS = ['tool-outputs', 'plans', 'investigation', 'surfaces', 'outputs'] as const;

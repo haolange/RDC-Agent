@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir(), getAppPath: () => process.cwd() } }));
 import { AgentManifestService } from './AgentManifestService';
-import { AGENT_MANIFEST_FIELD_MOVED } from './agentManifestParse';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -88,41 +87,34 @@ it('records the builtin a copy was taken from and reports when the builtin moved
   expect(service.readBuiltinComparison(paths, 'general').overrideContent).toContain('Extra.');
 });
 
-it('keeps an override that still declares a model inactive and migrates it without touching the body', () => {
+it('keeps an override with unknown fields inactive and names the fields in its diagnostic', () => {
   const paths = workspace();
   fs.mkdirSync(paths.agentsPath, { recursive: true });
   const file = path.join(paths.agentsPath, 'general.agent.md');
-  const legacy = [
-    '---',
-    'name: General',
-    'tools: [read, search]',
-    'model:',
-    '  - chatgpt-account:gpt-6.1-sol',
-    'reasoning-level: high',
-    '# reviewed handoffs',
-    'handoffs:',
-    '  - label: Verify',
-    '    agent: verifier',
-    '    prompt: Check it.',
-    '    model: openai:gpt-small',
-    '---',
-    'Body stays as written.',
-    '',
-  ].join('\n');
-  fs.writeFileSync(file, legacy);
+  fs.writeFileSync(
+    file,
+    [
+      '---',
+      'name: General',
+      'tools: [read, search]',
+      'model: openai:gpt-small',
+      'reasoning-level: high',
+      '---',
+      'Body.',
+      '',
+    ].join('\n'),
+  );
   const service = new AgentManifestService();
   const snapshot = service.resolveEffectiveSnapshot(paths);
   expect(snapshot.profiles.find((profile) => profile.id === 'general')?.provenance.scope).toBe('builtin');
   expect(snapshot.diagnostics).toContainEqual(
-    expect.objectContaining({ code: AGENT_MANIFEST_FIELD_MOVED, agentId: 'general', scope: 'user' }),
+    expect.objectContaining({
+      code: 'resource.invalid',
+      agentId: 'general',
+      scope: 'user',
+      message: expect.stringContaining('unknown field(s): model, reasoning-level'),
+    }),
   );
-  expect(service.resolveDiagnosedOverride(paths, file, AGENT_MANIFEST_FIELD_MOVED)).toMatchObject({
-    agentId: 'general',
-    scope: 'user',
-  });
-  expect(() =>
-    service.resolveDiagnosedOverride(paths, path.join(paths.agentsPath, 'other.agent.md'), AGENT_MANIFEST_FIELD_MOVED),
-  ).toThrow('AGENT_OVERRIDE_NOT_DIAGNOSED');
 });
 
 it('rejects atomic replacement failure and preserves the previously committed bytes', async () => {

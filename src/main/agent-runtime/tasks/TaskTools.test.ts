@@ -205,6 +205,20 @@ describe('TaskTools', () => {
     await expect(registry.getTask(childTaskId)).resolves.toMatchObject({ parentTaskId });
   });
 
+  it('rejects a Task rule violation with a registered code', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    roots.push(dir);
+    const registry = new TaskRegistry(dir);
+    const task = await registry.createTask('Rule violation');
+    const update = createTaskTools(registry).find((tool) => tool.name === 'task_update')!;
+    await expect(update.execute('unstarted', { taskId: task.id, status: 'completed' })).rejects.toMatchObject({
+      code: 'TASK_STATE_INVALID',
+    });
+    await expect(update.execute('missing', { taskId: 'no-such-task', status: 'in_progress' })).rejects.toMatchObject({
+      code: 'TASK_NOT_FOUND',
+    });
+  });
+
   it('requires an explicit continuation flag and a later host turn to resume the same cancelled goal', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
     roots.push(dir);

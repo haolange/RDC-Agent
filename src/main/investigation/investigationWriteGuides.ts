@@ -8,6 +8,8 @@ export const RECORD_ID_POLICIES: Partial<Record<InvestigationArtifactKind, strin
   report:
     'A report cites existing ClaimRecord IDs in claimIds (including members of a current ClaimSet). Read the source Claim or ClaimSet first and reference each claimId directly.',
   evidence: 'Write each artifactRefs URI and its verified expectedHash once from the source artifact read.',
+  world_state:
+    'kind and validity follow the signed receipts on your replay: write unknown and the host fills baseline, restored_baseline or experiment, with valid; a kind the receipts contradict is refused with the host state. Fields you could not read stay unknown or not_measured.',
   evidence_pack: 'Write each artifactRefs URI and its verified expectedHash once from the source artifact read.',
   knowledge_proposal:
     'Each item cites in sourceRefs the session:// URI and expectedHash of every record or tool result it rests on, as this session read it, and names existing cards in relatedCards with the contentHash knowledge_search or knowledge_read returned. Write it status=ready, with sourceRefs naming the investigation records it distils.',

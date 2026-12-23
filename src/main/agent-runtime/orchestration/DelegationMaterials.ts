@@ -17,6 +17,7 @@ import { TaskRegistry, createSessionTaskStore, type TaskStore } from '../tasks';
 import { readIndependentTaskSources } from '../tasks/TaskExecutionRequirements';
 import { evidenceOutputs } from '../tasks/taskDeliverables';
 import { freezeDelegationCapsule, type DelegationCapsule } from './delegationCapsule';
+import type { InvestigationSnapshot } from '../../investigation/InvestigationSnapshot';
 import type { InvestigationSubject, UnresolvedSubject } from '../../investigation/investigationSubjects';
 
 /** The skill whose review a delegation's subjects must be ready for. */
@@ -24,12 +25,12 @@ export const REVIEW_SKILL_ID = 'skeptic-review';
 
 /** A Task names the records its settled evidence deliverables list; a record ID names itself. */
 async function resolveSubject(
-  ownerSessionId: string,
+  snapshot: InvestigationSnapshot,
   registry: TaskRegistry,
   subjectId: string,
 ): Promise<Array<InvestigationSubject | UnresolvedSubject>> {
   const task = await registry.getTask(subjectId);
-  if (!task) return [resolveInvestigationSubject(investigationArtifactService, ownerSessionId, subjectId)];
+  if (!task) return [resolveInvestigationSubject(snapshot, subjectId)];
   const execution = task.currentExecutionId ? await registry.getExecution(task.currentExecutionId) : null;
   const recordIds = evidenceOutputs(task.completionRequirements, execution?.result?.outputs ?? {}).flatMap(
     (output) => output.recordIds,
@@ -42,17 +43,15 @@ async function resolveSubject(
         ...(execution?.result?.resultRef ? { grantUri: execution.result.resultRef } : {}),
       },
     ];
-  return recordIds.map((recordId) =>
-    resolveInvestigationSubject(investigationArtifactService, ownerSessionId, recordId),
-  );
+  return recordIds.map((recordId) => resolveInvestigationSubject(snapshot, recordId));
 }
 
-function materialReader(ownerSessionId: string): ReviewMaterialReader {
+function materialReader(snapshot: InvestigationSnapshot): ReviewMaterialReader {
   return {
-    lookup: investigationArtifactService.createLookup(ownerSessionId),
+    lookup: snapshot.lookup(),
     executionEvidenceProblem: (experiment) => {
       try {
-        investigationArtifactService.assertExecutionEvidence(ownerSessionId, experiment);
+        snapshot.assertExecutionEvidence(experiment);
         return null;
       } catch (error) {
         return error instanceof Error ? error.message : String(error);
@@ -60,7 +59,7 @@ function materialReader(ownerSessionId: string): ReviewMaterialReader {
     },
     artifactReadable: (uri, expectedHash) => {
       try {
-        sessionArtifactResolver.read(ownerSessionId, uri, { expectedHash, limit: 1 });
+        sessionArtifactResolver.loadSync(snapshot.sessionId, uri, { expectedHash });
         return true;
       } catch {
         return false;
@@ -70,12 +69,14 @@ function materialReader(ownerSessionId: string): ReviewMaterialReader {
 }
 
 /** A review: the capsule requires skeptic-review, or the target Agent preloads it. */
+export const isReviewDelegation = (capsule: DelegationCapsule, targetSkills: readonly string[]): boolean =>
+  capsule.requiredSkillIds.includes(REVIEW_SKILL_ID) || targetSkills.includes(REVIEW_SKILL_ID);
+
 function isReview(capsule: DelegationCapsule, targetProfile: string, projectRootPath: string | null): boolean {
-  if (capsule.requiredSkillIds.includes(REVIEW_SKILL_ID)) return true;
   const profile = agentManifestService
     .getEffectiveProfiles(appPathService.getRuntimePaths(), projectRootPath ?? undefined)
     .find((entry) => entry.id === targetProfile && entry.enabled);
-  return profile?.skills.includes(REVIEW_SKILL_ID) === true;
+  return isReviewDelegation(capsule, profile?.skills ?? []);
 }
 
 /**
@@ -95,7 +96,10 @@ async function independentSourceRefs(
     for (const source of sources) {
       const result = (await store.loadExecution(source.executionId))?.result;
       for (const open of (result && (await store.openChallengesForResult?.(result))) || []) {
-        const entry = investigationArtifactService.currentRecordVersion(ownerSessionId, 'challenge', open.challengeId);
+        const entry = (await investigationArtifactService.snapshot(ownerSessionId)).currentRecordVersion(
+          'challenge',
+          open.challengeId,
+        );
         if (entry) challenges.push(entry.contentUri);
       }
     }
@@ -160,9 +164,8 @@ async function admitSubjectRecords(input: {
   if (!ownerSessionId || !store)
     throw new AppError('DELEGATION_SUBJECT_UNRESOLVED', 'subjects are investigation records of a parent session.');
   const registry = new TaskRegistry(store);
-  const resolved = (
-    await Promise.all(capsule.subjectIds.map((id) => resolveSubject(ownerSessionId, registry, id)))
-  ).flat();
+  const snapshot = await investigationArtifactService.snapshot(ownerSessionId);
+  const resolved = (await Promise.all(capsule.subjectIds.map((id) => resolveSubject(snapshot, registry, id)))).flat();
   // A record that is not a subject (a Claim set, an evidence pack, a report) or a Task without evidence deliverables is
   // granted as an input: the closure brings what it holds, and the parent is told.
   const asInputs = resolved.filter(isUnresolvedSubject).filter((item) => item.grantUri);
@@ -174,7 +177,7 @@ async function admitSubjectRecords(input: {
     );
   const subjects = resolved.filter((item): item is InvestigationSubject => !isUnresolvedSubject(item));
   if (isReview(capsule, input.targetProfile, input.projectRootPath)) {
-    const reader = materialReader(ownerSessionId);
+    const reader = materialReader(snapshot);
     const missing = subjects.flatMap((subject) => {
       const gaps = reviewMaterialGaps(reader, subject);
       return gaps.length

@@ -4,7 +4,8 @@
  * not started still ends with its reason, so the work trace shows why instead of leaving it pending.
  */
 
-import { executeConcurrentToolGroups } from './ConcurrentToolScheduler';
+import { toolErrorCode, toolFailure, toolResultMessage } from '../../runtime/toolFailure';
+import { executeConcurrentToolGroups, type ConcurrentDispatchReservationFailure } from './ConcurrentToolScheduler';
 import type { ToolExecutor } from './AgentLoop';
 import type { EventStream } from '../core/EventStream';
 import type { AgentLoopEvent, AssistantMessage, Message, ToolCallContent, ToolResultMessage } from '../core/types';
@@ -15,20 +16,15 @@ export interface ExecuteToolCallsResult {
   results: ToolResultMessage[];
 }
 
-function createToolCallFailure(
-  toolCall: ToolCallContent,
-  text: string,
-  details?: Record<string, unknown>,
+/** The result of a call refused because a turn or delegation limit has no room for it. */
+export function policyLimitToolResult(
+  toolCall: { id: string; name: string },
+  refusal: ConcurrentDispatchReservationFailure,
 ): ToolResultMessage {
-  return {
-    role: 'toolResult',
-    toolCallId: toolCall.id,
-    toolName: toolCall.name,
-    content: [{ type: 'text', text }],
-    isError: true,
-    ...(details ? { details } : {}),
-    timestamp: Date.now(),
-  };
+  return toolResultMessage(
+    toolCall,
+    toolFailure('POLICY_LIMIT_EXCEEDED', `POLICY_LIMIT_EXCEEDED: ${refusal.reason}`, { limit: refusal.limit }),
+  );
 }
 
 /**
@@ -90,10 +86,13 @@ export async function executeToolCalls(
         );
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        result = createToolCallFailure(toolCall, `Error: ${message}`);
+        result = toolResultMessage(toolCall, toolFailure(toolErrorCode(err), `Error: ${message}`));
       }
     } else {
-      result = createToolCallFailure(toolCall, `Tool "${toolCall.name}" not available (no executor configured)`);
+      result = toolResultMessage(
+        toolCall,
+        toolFailure('TOOL_CONTEXT_MISSING', `Tool "${toolCall.name}" not available (no executor configured)`),
+      );
     }
 
     stream.push({
@@ -111,19 +110,13 @@ export async function executeToolCalls(
     isSafe: (toolCall) => toolExecutor?.isConcurrencySafe?.(toolCall) === true,
     reserve: (group) => toolExecutor?.reserveDispatchBudget?.([...group]) ?? { ok: true },
     executeOne,
-    createBudgetFailure: (toolCall, _index, limit) =>
-      endWithoutStart(
-        createToolCallFailure(toolCall, `POLICY_LIMIT_EXCEEDED: ${limit}; tool execution was not started.`, {
-          code: 'POLICY_LIMIT_EXCEEDED',
-          limit,
-        }),
-      ),
+    createBudgetFailure: (toolCall, _index, refusal) => endWithoutStart(policyLimitToolResult(toolCall, refusal)),
     createNotStarted: (toolCall, _index, reason) =>
       endWithoutStart(
-        createToolCallFailure(toolCall, `TOOL_GROUP_NOT_STARTED: ${reason}`, {
-          code: 'TOOL_GROUP_NOT_STARTED',
-          reason,
-        }),
+        toolResultMessage(
+          toolCall,
+          toolFailure('TOOL_GROUP_NOT_STARTED', `TOOL_GROUP_NOT_STARTED: ${reason}`, { reason }),
+        ),
       ),
     // Refused before it started (schema, permission, an unknown name) or read-only: it changed nothing.
     blocksLaterCalls: (toolCall, _index, result) =>

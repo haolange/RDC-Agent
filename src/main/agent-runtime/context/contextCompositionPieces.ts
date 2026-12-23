@@ -63,7 +63,6 @@ const ToolsSchema: ZodType<CompositionTool[]> = z.array(
 /** One request as the composition reads it: its messages named by their content's hash, read only when not yet composed. */
 export interface CompositionRequest {
   id: string;
-  modelId: string;
   segments: readonly PromptSegment[];
   tools: unknown;
   messages: readonly { hash: string; read: () => unknown }[];
@@ -94,26 +93,24 @@ function damaged(request: CompositionRequest): AppError {
 }
 
 /**
- * A message's piece, kept by its content's hash and the model it was counted for; the message is read and validated
- * only when its piece is not kept.
+ * A message's piece, kept by its content's hash; the message is read and validated only when its piece is not kept.
  */
 function pieceOf(
   request: CompositionRequest,
   message: CompositionRequest['messages'][number],
   countText: (text: string) => number,
 ): MessagePiece {
-  const key = `${request.modelId}\n${message.hash}`;
-  const kept = pieces.get(key);
+  const kept = pieces.get(message.hash);
   if (kept) {
-    pieces.delete(key);
-    pieces.set(key, kept);
+    pieces.delete(message.hash);
+    pieces.set(message.hash, kept);
     return kept.piece;
   }
   const parsed = MessageSchema.safeParse(message.read());
   if (!parsed.success) throw damaged(request);
   const piece = messagePiece(parsed.data, countText);
   const chars = draftChars(pieceDrafts(piece));
-  pieces.set(key, { piece, chars });
+  pieces.set(message.hash, { piece, chars });
   piecesChars += chars;
   for (const [oldest, entry] of pieces) {
     if (piecesChars <= PIECES_MAX_CHARS) break;
@@ -124,11 +121,11 @@ function pieceOf(
 }
 
 /**
- * What one request carried, item by item, counted with the model's tokenizer. A request whose messages or tools this
+ * What one request carried, item by item, counted with the shared tokenizer. A request whose messages or tools this
  * reader cannot interpret is reported as damaged, naming the request, rather than composed from part of it.
  */
 export function composeRequest(request: CompositionRequest): ComposedContext {
-  const countText = (text: string) => tokenizerService.countTokens(text, request.modelId);
+  const countText = (text: string) => tokenizerService.countTokens(text);
   const tools = ToolsSchema.safeParse(request.tools);
   if (!tools.success) throw damaged(request);
   return composeContext({
@@ -145,7 +142,6 @@ export function composeRequest(request: CompositionRequest): ComposedContext {
 export function snapshotCompositionRequest(snapshot: RequestEnvelopeSnapshot): CompositionRequest {
   return {
     id: snapshot.id,
-    modelId: snapshot.route.modelId,
     segments: snapshot.promptPlan.segments,
     tools: snapshot.tools,
     messages: snapshot.messages.map((message) => ({ hash: encodePart(message).hash, read: () => message })),

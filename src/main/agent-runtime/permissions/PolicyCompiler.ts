@@ -7,7 +7,6 @@ import { appPathService } from '../../runtime/AppPathService';
 import { hashScopedResource, scopedResourceResolver } from '../../runtime/ScopedResourceResolver';
 import type { RestrictivePolicy } from '../../runtime/scopedResourceTypes';
 
-const APPROVAL_STRENGTH = { none: 0, destructive: 1, mutation: 2, all: 3 } as const;
 const FLOOR_STRENGTH = { none: 0, auto_review: 1, user: 2 } as const;
 
 const DEFAULT_LIMITS = {
@@ -233,13 +232,6 @@ export function compilePolicySources(sources: readonly PolicySource[]): Compiled
   const fingerprint = createHash('sha256').update(hashScopedResource(merged)).digest('hex').slice(0, 16);
   return compileRestrictivePolicy(merged, fingerprint);
 }
-
-export function emptyCompiledPolicy(): CompiledPolicy {
-  return compileRestrictivePolicy(EMPTY_POLICY, 'empty');
-}
-
-export const APPROVAL_STRENGTH_TABLE = APPROVAL_STRENGTH;
-
 export type PolicyApprovalFloor = 'none' | 'auto_review' | 'user';
 
 /**

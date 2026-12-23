@@ -10,6 +10,7 @@ import {
   grantDelegatedArtifactAccess,
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { artifactizeToolResult } from './ToolResultArtifactizer';
 import { storeToolImage } from './ToolImageArtifact';
 
@@ -51,7 +52,7 @@ function offload(resolver: SessionArtifactResolver, call: string, sessionId = 'o
   });
 }
 function manifest(resolver: SessionArtifactResolver, uri: string) {
-  const read = resolver.read('one', uri);
+  const read = readArtifactPage(resolver, 'one', uri);
   return JSON.parse(JSON.parse(read.text!).chunks.join(''));
 }
 
@@ -120,7 +121,7 @@ describe('tool image reuse', () => {
     });
     expect(offload(constrained, 'cannot-fit').isError).toBe(true);
     expect(constrained.list('one', 'tool-outputs')).toEqual([old.uri]);
-    expect(constrained.read('one', old.uri, { expectedHash: old.hash }).hash).toBe(old.hash);
+    expect(readArtifactPage(constrained, 'one', old.uri, { expectedHash: old.hash }).hash).toBe(old.hash);
   });
 
   it('rejects corrupted content-addressed files rather than overwriting or trusting their name', () => {

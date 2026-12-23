@@ -81,7 +81,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://api.cerebras.ai/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "prompt-cache-key",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "five-minutes",
+          "evidence": "https://inference-docs.cerebras.ai/capabilities/prompt-caching"
+        }
+      }
     }
   ],
   "discovery": {

@@ -50,19 +50,6 @@ export function isWithinRoot(target: string, root: string): boolean {
   const rel = path.relative(resolvedRoot, path.resolve(target));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
-
-/** True when any existing ancestor is a symlink, junction, or reparse point. */
-export function pathHasSymlinkOrJunction(target: string): boolean {
-  let current = path.resolve(target);
-  while (fs.existsSync(current)) {
-    if (fs.lstatSync(current).isSymbolicLink()) return true;
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return false;
-}
-
 function sameExistingIdentity(left: string, right: string): boolean {
   try {
     return samePath(realpathExistingAncestor(left), realpathExistingAncestor(right));
@@ -125,7 +112,7 @@ function assertInsideAllowedRoots(
   if (rdcArtifactStoreHash(target)) return;
   const temporaryRoots = context?.temporaryAllowedPathRoots ?? [];
   if (temporaryRoots.some((root) => isWithinRootAllowingAliases(target, root))) return;
-  throw new Error(`路径 "${input}" 超出 workspace (${workspaceRoot})`);
+  throw new AppError('FILE_PATH_OUTSIDE_WORKSPACE', `路径 "${input}" 超出 workspace (${workspaceRoot})`);
 }
 
 function assertNoSymlinkPath(target: string): void {
@@ -211,7 +198,7 @@ function realpathExistingAncestor(target: string): string {
  */
 export function safeResolvePath(input: string, root?: string, context?: ToolExecutionContext): string {
   if (typeof input !== 'string' || input.length === 0) {
-    throw new Error('路径不能为空');
+    throw new AppError('TOOL_ARGUMENTS_INVALID', '路径不能为空');
   }
   const workspaceRoot = root ?? getWorkspaceRoot(context);
   const expandedInput = expandHomePath(input);
@@ -242,12 +229,12 @@ export function abortPromise(signal?: AbortSignal): {
   const promise = new Promise<never>((_, reject) => {
     if (!signal) return;
     if (signal.aborted) {
-      reject(new Error('Aborted'));
+      reject(signal.reason);
       return;
     }
     onAbort = (): void => {
       dispose();
-      reject(new Error('Aborted'));
+      reject(signal.reason);
     };
     signal.addEventListener('abort', onAbort, { once: true });
   });
@@ -318,10 +305,13 @@ export function formatBinaryRejectMessage(absolutePath: string, reason: string):
 export function assertFileSizeCap(absolutePath: string, maxBytes: number, label = 'File'): void {
   const stat = fs.statSync(absolutePath);
   if (!stat.isFile()) {
-    throw new Error(`${label} is not a regular file: ${absolutePath}`);
+    throw new AppError('FILE_NOT_REGULAR', `${label} is not a regular file: ${absolutePath}`);
   }
   if (stat.size > maxBytes) {
-    throw new Error(`${label} exceeds size limit (${stat.size} bytes > ${maxBytes} bytes): ${absolutePath}`);
+    throw new AppError(
+      'FILE_TOO_LARGE',
+      `${label} exceeds size limit (${stat.size} bytes > ${maxBytes} bytes): ${absolutePath}`,
+    );
   }
 }
 
@@ -354,7 +344,7 @@ function sampleLooksBinary(sample: Buffer): string | null {
 export function assertTextReadable(absolutePath: string, options?: { maxBytes?: number }): void {
   const ext = path.extname(absolutePath).toLowerCase();
   if (ext === '.rdc') {
-    throw new Error(formatBinaryRejectMessage(absolutePath, 'RenderDoc capture extension'));
+    throw new AppError('FILE_NOT_TEXT', formatBinaryRejectMessage(absolutePath, 'RenderDoc capture extension'));
   }
   const maxBytes = options?.maxBytes ?? TEXT_FILE_MAX_BYTES;
   assertFileSizeCap(absolutePath, maxBytes, 'Text file');
@@ -365,7 +355,7 @@ export function assertTextReadable(absolutePath: string, options?: { maxBytes?: 
     const bytesRead = fs.readSync(fd, sample, 0, BINARY_SAMPLE_BYTES, 0);
     const reason = sampleLooksBinary(sample.subarray(0, bytesRead));
     if (reason) {
-      throw new Error(formatBinaryRejectMessage(absolutePath, reason));
+      throw new AppError('FILE_NOT_TEXT', formatBinaryRejectMessage(absolutePath, reason));
     }
   } finally {
     fs.closeSync(fd);
@@ -377,7 +367,7 @@ export function assertNotSensitiveDeletePath(absolutePath: string, workspaceRoot
   const rel = path.relative(workspaceRoot, absolutePath).split(path.sep).join('/');
   const parts = rel.split('/').filter(Boolean);
   if (parts[0] === '.git' || parts.includes('.git')) {
-    throw new Error(`Refusing to delete path under .git: ${absolutePath}`);
+    throw new AppError('FILE_WRITE_PROTECTED', `Refusing to delete path under .git: ${absolutePath}`);
   }
 }
 

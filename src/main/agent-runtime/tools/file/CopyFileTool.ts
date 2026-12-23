@@ -1,5 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { AppError } from '@shared/errors/appError';
 import { assertFileReadBoundary } from '../../../runtime/FileOperationBoundary';
 import {
   assertFileSizeCap,
@@ -52,7 +53,7 @@ export const copyFileTool: AgentTool<CopyFileParams, CopyFileDetails> = {
   effects: { reads: ['source'], writes: ['destination'] },
 
   async execute(_toolCallId, params, signal, _onUpdate, context) {
-    if (signal?.aborted) throw new Error('Aborted');
+    signal?.throwIfAborted();
     const workspaceRoot = requireMutationWorkspaceRoot(context);
     const src = safeResolvePath(params.source, workspaceRoot, context);
     assertFileReadBoundary(src);
@@ -62,7 +63,7 @@ export const copyFileTool: AgentTool<CopyFileParams, CopyFileDetails> = {
     await fs.mkdir(destDir, { recursive: true });
     const destExists = isPathExisting(dest);
     if (destExists && params.overwrite !== true) {
-      throw new Error(`Destination already exists (pass overwrite=true to replace): ${dest}`);
+      throw new AppError('FILE_ALREADY_EXISTS', `Destination already exists (pass overwrite=true to replace): ${dest}`);
     }
     await fs.copyFile(src, dest);
     const stat = await fs.stat(src);

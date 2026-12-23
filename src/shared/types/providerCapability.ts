@@ -228,6 +228,7 @@ export interface CachePlan {
   breakpointCarrier: ProviderContractBundle['cache']['breakpointCarrier'];
   telemetry: ProviderContractBundle['cache']['telemetry'];
   ttl: ProviderContractBundle['cache']['ttl'];
+  delegatingTtl?: ProviderContractBundle['cache']['delegatingTtl'];
 }
 
 interface ToolLoopPlan {

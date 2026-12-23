@@ -11,11 +11,7 @@ import { TaskDialog } from '../../../../ui/TaskDialog';
 import { useI18n } from '../../../../i18n';
 import './AgentManifestDiagnostics.css';
 
-/** Main reports an override that still declares model fields with this code; the user deletes or edits it. */
-const FIELD_MOVED = 'AGENT_MANIFEST_FIELD_MOVED';
-
 const issueSummaryKey = (code: string) => {
-  if (code === FIELD_MOVED) return 'settings.agentDiagnosticsFieldMoved';
   if (code === AGENT_PROJECT_UNTRUSTED) return 'settings.agentDiagnosticsUntrusted';
   if (code === AGENT_PROJECT_CEILING_NARROWED) return 'settings.agentDiagnosticsCeilingNarrowed';
   return 'settings.agentDiagnosticsInvalid';
@@ -25,13 +21,11 @@ export function AgentManifestDiagnostics({
   open,
   onClose,
   diagnostics,
-  onDeleteOverride,
   onReviewTrust,
 }: {
   open: boolean;
   onClose: () => void;
   diagnostics: AgentManifestDiagnostic[];
-  onDeleteOverride: (issue: AgentManifestDiagnostic) => void;
   onReviewTrust: (issue: AgentManifestDiagnostic) => void;
 }) {
   const { t } = useI18n();
@@ -110,18 +104,6 @@ export function AgentManifestDiagnostics({
               </div>
               <p className="agent-diagnostics-path">{issue.sourcePath}</p>
               <p>{t(issueSummaryKey(issue.code))}</p>
-              {issue.code === FIELD_MOVED ? (
-                <div className="agent-diagnostics-actions">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onDeleteOverride(issue)}
-                    data-testid="settings-agent-diagnostic-delete"
-                  >
-                    {t('settings.agentOverrideDeleteOpen')}
-                  </Button>
-                </div>
-              ) : null}
               {issue.code === AGENT_PROJECT_UNTRUSTED ? (
                 <div className="agent-diagnostics-actions">
                   <Button

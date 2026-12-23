@@ -53,6 +53,7 @@ export interface BackgroundSubagentStart {
   projectId?: string | null;
   policyBudget?: PolicyBudgetState;
   subagentBudget?: SubagentBudgetState;
+  reviewUserMessages?: TurnHandle['reviewUserMessages'];
   parentOnEvent?: (event: import('@shared/types/agentRuntime').AgentEvent) => void;
 }
 
@@ -695,6 +696,7 @@ export function createBackgroundSubagentService(
         policyBudget: input.policyBudget,
         restoredPolicyBudget: input.restoredPolicyBudget,
         subagentBudget: input.subagentBudget,
+        reviewUserMessages: input.reviewUserMessages,
       }),
     dependencies?.createRegistry,
     dependencies?.persistResult,

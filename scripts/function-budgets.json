@@ -6,10 +6,10 @@
   },
   "exceptions": {
     "src/main/agent-runtime/orchestration/AgentSlotFactory.ts": {
-      "lines": 159
+      "lines": 158
     },
     "src/main/agent-runtime/orchestration/ApprovedCaptureHost.ts": {
-      "lines": 211
+      "lines": 210
     },
     "src/main/agent-runtime/orchestration/BackgroundSubagentService.ts": {
       "lines": 252
@@ -21,21 +21,21 @@
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 386,
+      "lines": 363,
       "complexity": 92
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
-      "lines": 241,
-      "complexity": 67
+      "lines": 226,
+      "complexity": 57
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
       "complexity": 52
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 324
+      "lines": 318
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
-      "lines": 216
+      "lines": 215
     },
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
       "lines": 239,
@@ -103,13 +103,10 @@
       "params": 7
     },
     "src/main/rdc/RecordedRdcRequest.ts": {
-      "complexity": 48
+      "complexity": 42
     },
     "src/main/runtime/ProcessSupervisor.ts": {
       "lines": 198
-    },
-    "src/main/sessions/artifacts/SessionArtifactResolver.ts": {
-      "complexity": 55
     },
     "src/main/sessions/store/ConversationTerminalAppend.ts": {
       "params": 7
@@ -118,7 +115,7 @@
       "complexity": 51
     },
     "src/main/settings/agent-manifests/agentManifestParse.ts": {
-      "complexity": 47
+      "complexity": 45
     },
     "src/main/settings/provider-auth/ProviderAccountAuthService.ts": {
       "complexity": 53
@@ -164,7 +161,7 @@
       "complexity": 53
     },
     "src/renderer/features/settings/SettingsModal/settingsModalActions.ts": {
-      "lines": 169
+      "lines": 162
     },
     "src/renderer/features/transcript/workProcessCatalogContent.ts": {
       "complexity": 47

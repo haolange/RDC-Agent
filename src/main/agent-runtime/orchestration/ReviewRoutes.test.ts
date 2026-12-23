@@ -29,6 +29,8 @@ vi.mock('../context/compactionPercent', () => ({ resolveCompactionPercentForProj
 
 import { AppError } from '@shared/errors/appError';
 import {
+  assertClosingReviewRouteReady,
+  createClosingReviewRoute,
   createReviewRoutes,
   withFrozenReviewRoute,
   type FrozenReviewRoute,
@@ -121,6 +123,50 @@ describe('review routes', () => {
       reason: expect.stringContaining('top/gone'),
     });
     expect(createReviewRoutes(models({ model: 'top:gone' }), turnRoute, false, providers).closingReview).toBeNull();
+  });
+
+  it('checks before work starts that the closing review can plan and lease, naming the model when it cannot', async () => {
+    await expect(
+      assertClosingReviewRouteReady(
+        createClosingReviewRoute(models({ model: 'top:gone' }), turnRoute, providers),
+        'turn-provider',
+      ),
+    ).rejects.toMatchObject({ code: 'CLOSING_REVIEW_ROUTE_UNAVAILABLE', message: expect.stringContaining('top/gone') });
+
+    const signedOut = vi.fn(async () => {
+      throw new Error('account sign-in expired');
+    });
+    await expect(
+      assertClosingReviewRouteReady(
+        createClosingReviewRoute(models({ model: 'top:best' }), turnRoute, providers),
+        'turn-provider',
+        undefined,
+        signedOut,
+      ),
+    ).rejects.toMatchObject({
+      code: 'CLOSING_REVIEW_ROUTE_UNAVAILABLE',
+      message: expect.stringMatching(/closing-review model top\/best: .*account sign-in expired/u),
+    });
+
+    release.mockClear();
+    const leased = vi.fn(async () => 'review-lease');
+    await assertClosingReviewRouteReady(
+      createClosingReviewRoute(models({ model: 'top:best' }), turnRoute, providers),
+      'turn-provider',
+      undefined,
+      leased,
+    );
+    expect(leased).toHaveBeenCalledWith('top');
+    expect(release).toHaveBeenCalledWith('review-lease');
+
+    const sameProvider = vi.fn(async () => 'unused');
+    await assertClosingReviewRouteReady(
+      createClosingReviewRoute(models(), turnRoute, providers),
+      'turn-provider',
+      undefined,
+      sameProvider,
+    );
+    expect(sameProvider).not.toHaveBeenCalled();
   });
 
   it('warms a bound closing route and loads a permission model only when review requires one', async () => {

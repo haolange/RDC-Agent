@@ -2,7 +2,7 @@
  * ContextManager 单元测试。
  */
 import { describe, it, expect } from 'vitest';
-import { TokenizerService } from '../core/TokenizerService';
+import { tokenizerService } from '../core/TokenizerService';
 import { ContextManager } from './ContextManager';
 import type {
   AgentMessage,
@@ -128,55 +128,32 @@ describe('ContextManager', () => {
   });
 
   describe('estimateTokens', () => {
-    it('应基于 4 字符 ≈ 1 token 估算', () => {
+    it('counts conversation messages with the shared tokenizer and skips host-only ones', () => {
       const cm = createContextManager();
-      const msgs: AgentMessage[] = [user('hello world!')]; // 12 chars
-      const tokens = cm.estimateTokens(msgs);
-      expect(tokens).toBe(Math.ceil(12 / 4)); // 3
+      const messages: AgentMessage[] = [user('头发高光过曝'), assistant('先看混合状态')];
+      const hostOnly = { role: 'custom' as AgentMessage['role'] } as AgentMessage;
+      expect(cm.estimateTokens([...messages, hostOnly])).toBe(
+        tokenizerService.countMessagesTokens([
+          { role: 'user', content: '头发高光过曝' },
+          { role: 'assistant', content: [{ type: 'text', text: '先看混合状态' }] },
+        ]),
+      );
     });
 
     it('estimates an image block by its pixels, not its encoded length', () => {
-      const cm = createContextManager();
-      expect(
-        cm.estimateTokens([
-          {
-            role: 'user',
-            content: [{ type: 'image', data: pngBase64(1024, 768, 2_000_000), mimeType: 'image/png' }],
-            timestamp: Date.now(),
-          },
-        ]),
-      ).toBe(768);
-    });
-
-    it('应累加多条消息的 token', () => {
-      const cm = createContextManager();
-      const msgs: AgentMessage[] = [
-        user('aaaa'), // 4 chars = 1 token
-        assistant('bbbbbbbb'), // 8 chars = 2 tokens
-      ];
-      const tokens = cm.estimateTokens(msgs);
-      expect(tokens).toBe(3);
-    });
-  });
-
-  describe('estimateTokens — 注入真实 tokenizer', () => {
-    const tokenizer = new TokenizerService();
-
-    function tokenizedManager(): ContextManager {
-      return createContextManager({ tokenizer, modelId: 'gpt-test' });
-    }
-
-    it('注入 tokenizer 后使用真实计数而非字符估算', () => {
-      const cm = tokenizedManager();
-      const text = 'The quick brown fox jumps over the lazy dog.';
-      const expected = tokenizer.countMessagesTokens([{ role: 'user', content: text }], 'gpt-test');
-      expect(cm.estimateTokens([user(text)])).toBe(expected);
-      // 真实计数含消息格式开销，与纯字符估算（len/4）不同
-      expect(expected).not.toBe(Math.ceil(text.length / 4));
+      const tokens = createContextManager().estimateTokens([
+        {
+          role: 'user',
+          content: [{ type: 'image', data: pngBase64(1024, 768, 2_000_000), mimeType: 'image/png' }],
+          timestamp: Date.now(),
+        },
+      ]);
+      expect(tokens).toBeGreaterThanOrEqual(768);
+      expect(tokens).toBeLessThan(768 + 16);
     });
 
     it('toolCall arguments 计入 token 数', () => {
-      const cm = tokenizedManager();
+      const cm = createContextManager();
       const base: AssistantMessage = assistant('run');
       const withCall: AssistantMessage = {
         ...base,
@@ -193,42 +170,23 @@ describe('ContextManager', () => {
       expect(cm.estimateTokens([withCall])).toBeGreaterThan(cm.estimateTokens([base]) + 50);
     });
 
-    it('thinking continuation payload 按序列化字节计量', () => {
-      const cm = tokenizedManager();
-      const base: AssistantMessage = assistant('done');
-      const withContinuation: AssistantMessage = {
-        ...base,
+    it('passes the reported output of a reply whose reasoning is replayed', () => {
+      const cm = createContextManager();
+      const reply: AssistantMessage = {
+        ...assistant('done'),
         content: [
-          ...base.content,
           {
             type: 'thinking',
             text: '',
             kind: 'opaque',
             source: 'unknown',
             visibility: 'hidden',
-            continuation: {
-              type: 'test.opaque',
-              format: 'opaque',
-              signature: 'c'.repeat(4000),
-            } as unknown as ProviderContinuationArtifact,
+            continuation: { signature: 'c'.repeat(40_000) } as unknown as ProviderContinuationArtifact,
           },
         ],
+        usage: { inputTokens: 1_000, outputTokens: 300, totalTokens: 1_300 },
       };
-      expect(cm.estimateTokens([withContinuation])).toBeGreaterThan(cm.estimateTokens([base]) + 900);
-    });
-
-    it('图像块经 tokenizer 路径同样按像素估算', () => {
-      const cm = tokenizedManager();
-      const tokens = cm.estimateTokens([
-        {
-          role: 'user',
-          content: [{ type: 'image', data: pngBase64(1024, 768, 2_000_000), mimeType: 'image/png' }],
-          timestamp: Date.now(),
-        },
-      ]);
-      // 768 图像 token + 少量消息格式开销
-      expect(tokens).toBeGreaterThanOrEqual(768);
-      expect(tokens).toBeLessThan(768 + 16);
+      expect(cm.estimateTokens([reply]) - cm.estimateTokens([])).toBe(300);
     });
   });
 

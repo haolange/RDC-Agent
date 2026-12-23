@@ -264,10 +264,10 @@ async function delegatedOutputGaps(
  * A delegated child closes, in any disposition, every experiment it signed phase receipts for: it ran them and holds
  * their readings. Closing a design its parent wrote is open to it under the same experimentId.
  */
-function signedExperimentGaps(sessionId: string): CompletionGap[] {
+async function signedExperimentGaps(sessionId: string): Promise<CompletionGap[]> {
   const scope = getDelegatedTaskScope(sessionId);
   if (!scope) return [];
-  return openSignedExperiments(sessionId, scope.ownerSessionId).map(({ experimentId, status }) => ({
+  return (await openSignedExperiments(sessionId, scope.ownerSessionId)).map(({ experimentId, status }) => ({
     id: `experiment:${experimentId}`,
     code: 'TURN_COMPLETION_INVALID',
     reason: `this execution signed phase receipts for experiment ${JSON.stringify(experimentId)}, and its record is ${status === null ? 'not written' : `still ${status}`}.`,

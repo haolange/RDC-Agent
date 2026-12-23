@@ -147,16 +147,6 @@ function collectBranchPath(
   const suffix = collectBranchPath(activeBranch.branchId, allMessages, forks, turnEnd);
   return [...beforeFork, ...turnMessages, ...suffix];
 }
-
-export function findForkForMessage(branchState: ConversationBranchState, messageId: string): ConversationFork | null {
-  return (
-    branchState.forks.find(
-      (fork) =>
-        fork.anchorMessageId === messageId || fork.branches.some((branch) => branch.anchorUserMessageId === messageId),
-    ) ?? null
-  );
-}
-
 /** Branches that already have a concrete user anchor (exclude empty pending shells). */
 export function getConcreteForkBranches(fork: ConversationFork): ConversationBranch[] {
   return fork.branches.filter((branch) => Boolean(branch.anchorUserMessageId.trim()));
@@ -182,25 +172,6 @@ export function findForkForVisibleUserMessage(
     ) ?? null
   );
 }
-
-export function getForkNavigator(
-  branchState: ConversationBranchState,
-  forkId: string,
-): { variantIndex: number; variantCount: number; canPrev: boolean; canNext: boolean } | null {
-  const fork = branchState.forks.find((entry) => entry.forkId === forkId);
-  if (!fork) return null;
-  const concreteBranches = getConcreteForkBranches(fork);
-  if (concreteBranches.length <= 1) return null;
-  const activeIndex = concreteBranches.findIndex((branch) => branch.branchId === fork.activeBranchId);
-  const variantIndex = activeIndex >= 0 ? activeIndex : 0;
-  return {
-    variantIndex,
-    variantCount: concreteBranches.length,
-    canPrev: variantIndex > 0,
-    canNext: variantIndex < concreteBranches.length - 1,
-  };
-}
-
 /**
  * Only show the navigator on the currently visible fork-anchor user message
  * (the active variant's user bubble), never on unrelated prompts.

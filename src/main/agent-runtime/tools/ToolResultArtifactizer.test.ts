@@ -11,6 +11,8 @@ import {
   grantDelegatedArtifactAccess,
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import { readArtifactPage } from '../../testing/readArtifactPage';
+import { toolFailure } from '../../runtime/toolFailure';
 import { artifactizeToolResult } from './ToolResultArtifactizer';
 
 const roots: string[] = [];
@@ -118,17 +120,17 @@ describe('ToolResultArtifactizer', () => {
     let restored = '';
     let cursor = { offset: 1, column: 0 };
     for (;;) {
-      const page = resolver.read('sess-1', selection.uri, { ...selection, ...cursor });
+      const page = readArtifactPage(resolver, 'sess-1', selection.uri, { ...selection, ...cursor });
       restored += page.text;
       if (!page.next) break;
       cursor = page.next;
     }
     expect(restored).toBe(sourcePage);
     expect((text as { text: string }).text).toContain('not omitted source-file ranges or domain validation');
-    expect(() => resolver.read('sess-1', selection.uri, { ...selection, expectedHash: '0'.repeat(64) })).toThrow(
-      'ARTIFACT_HASH_MISMATCH',
-    );
-    expect(() => resolver.read('other-session', selection.uri, selection)).toThrow();
+    expect(() =>
+      readArtifactPage(resolver, 'sess-1', selection.uri, { ...selection, expectedHash: '0'.repeat(64) }),
+    ).toThrow('ARTIFACT_HASH_MISMATCH');
+    expect(() => readArtifactPage(resolver, 'other-session', selection.uri, selection)).toThrow();
     const stored = JSON.parse(fs.readFileSync(resolver.resolve('sess-1', selection.uri).absolutePath, 'utf8'));
     expect(JSON.parse(stored.chunks.join('')).details).toEqual(original.details);
   });
@@ -233,7 +235,7 @@ describe('ToolResultArtifactizer', () => {
     expect(pinned.ref).toBe('session://tool-outputs/tc-native.json');
     expect(pinned).toMatchObject({ owner: 'sess-1', ownerScope: 'product-session' });
     expect(result.content[1]).toEqual({ type: 'text', text: `Evidence ref: ${pinned.ref}\nhash: ${pinned.hash}` });
-    const read = resolver.read('sess-1', pinned.ref, { expectedHash: pinned.hash });
+    const read = readArtifactPage(resolver, 'sess-1', pinned.ref, { expectedHash: pinned.hash });
     const stored = JSON.parse(
       fs.readFileSync(path.join(sessionPath, 'session-artifacts', 'tool-outputs', 'tc-native.json'), 'utf8'),
     ) as { chunks: string[] };
@@ -247,22 +249,20 @@ describe('ToolResultArtifactizer', () => {
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = resolverFor(root);
     const code = 'print("original source")\n';
-    const original = {
-      isError: exitCode !== 0,
-      content: [{ type: 'text' as const, text: 'unabridged actual output\n' }],
-      details: {
-        exitCode,
-        exitReason: 'exit',
-        truncated: false,
-        invocation: {
-          kind: 'configured-local-interpreter-execution',
-          language: 'python',
-          code,
-          codeSha256: crypto.createHash('sha256').update(code).digest('hex'),
-          argsPrefix: [],
-        },
+    const content = [{ type: 'text' as const, text: 'unabridged actual output\n' }];
+    const details = {
+      exitCode,
+      exitReason: 'exit',
+      truncated: false,
+      invocation: {
+        kind: 'configured-local-interpreter-execution',
+        language: 'python',
+        code,
+        codeSha256: crypto.createHash('sha256').update(code).digest('hex'),
+        argsPrefix: [],
       },
     };
+    const original = exitCode === 0 ? { content, details } : toolFailure('CODE_INTERPRETER_FAILED', content, details);
     const pinned = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'cpu-call',
@@ -271,12 +271,12 @@ describe('ToolResultArtifactizer', () => {
       resolver,
       pinBelowThreshold: true,
     });
-    expect(pinned.isError).toBe(exitCode !== 0);
+    expect(pinned.isError === true).toBe(exitCode !== 0);
     const ref = (pinned.details as { evidenceArtifact: { ref: string; hash: string } }).evidenceArtifact;
     const release = grantDelegatedArtifactAccess('cpu-review', 'sess-1', [ref.ref], [], resolver);
     try {
       const grant = resolveDelegatedArtifactRead('cpu-review', ref.ref, ref.hash);
-      const read = resolver.read(grant.sessionId, ref.ref, { expectedHash: grant.expectedHash });
+      const read = readArtifactPage(resolver, grant.sessionId, ref.ref, { expectedHash: grant.expectedHash });
       const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
       expect(envelope.source).toEqual({ toolName: 'code_interpreter', toolCallId: 'cpu-call' });
       expect(envelope.content).toEqual(original.content);
@@ -333,7 +333,7 @@ describe('ToolResultArtifactizer', () => {
       executionResult: { isError: false, inline: true, detailsInline: true },
       originalDetails: original.details,
     });
-    expect(resolver.read('sess-1', old.uri, { expectedHash: old.hash }).hash).toBe(old.hash);
+    expect(readArtifactPage(resolver, 'sess-1', old.uri, { expectedHash: old.hash }).hash).toBe(old.hash);
     expect(fs.existsSync(path.join(sessionPath, 'session-artifacts', 'tool-outputs', 'cleanup.json'))).toBe(false);
   });
 
@@ -342,11 +342,9 @@ describe('ToolResultArtifactizer', () => {
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = new SessionArtifactResolver({ resolveSessionPath: () => sessionPath, maxSessionBytes: 10 });
-    const original = {
-      isError: true,
-      content: [{ type: 'text' as const, text: 'secret-payload'.repeat(5000) }],
-      details: { receipt: { uri: 'session://investigation/receipts/independent.json', hash: 'a'.repeat(64) } },
-    };
+    const original = toolFailure('RDC_NATIVE_FAILURE', 'secret-payload'.repeat(5000), {
+      receipt: { uri: 'session://investigation/receipts/independent.json', hash: 'a'.repeat(64) },
+    });
     const result = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'large',
@@ -434,7 +432,7 @@ describe('ToolResultArtifactizer', () => {
     expect(envelope.hash).not.toBe(envelopeFileHash);
     expect(String((result.details as { hash: string }).hash)).toBe(envelopeFileHash);
     expect((result.details as { bytes: number }).bytes).toBe(envelope.size);
-    const read = resolverFor(sessionPath).read('sess-1', 'session://tool-outputs/tc-big.json');
+    const read = readArtifactPage(resolverFor(sessionPath), 'sess-1', 'session://tool-outputs/tc-big.json');
     expect(read.owner).toBeUndefined();
     expect(read.source).toBeUndefined();
     expect(read.hash).toBe(envelopeFileHash);
@@ -463,12 +461,10 @@ describe('ToolResultArtifactizer', () => {
     const resolver = resolverFor(root);
     const release = grantDelegatedArtifactAccess('child-one', 'sess-1', [], [], resolver);
     try {
-      const original = {
-        isError: true,
-        content: [
-          { type: 'text' as const, text: 'z'.repeat(100000) + 'CRITICAL: same driver only; recheck on change' },
-        ],
-      };
+      const original = toolFailure(
+        'SUBAGENT_FAILED',
+        'z'.repeat(100000) + 'CRITICAL: same driver only; recheck on change',
+      );
       const output = artifactizeToolResult({
         sessionId: 'child-one',
         toolCallId: 'same-call',
@@ -477,12 +473,17 @@ describe('ToolResultArtifactizer', () => {
         resolver,
       });
       expect(output.isError).toBe(true);
-      const details = output.details as { ref: string; hash: string };
+      const details = output.details as { code: string; ref: string; hash: string };
+      expect(details.code).toBe('SUBAGENT_FAILED');
       const scope = resolveDelegatedArtifactRead('child-one', details.ref, details.hash);
       expect(scope.sessionId).toBe('sess-1');
       let lines: string[] = [];
       for (let offset = 1; ; offset += 2) {
-        const page = resolver.read(scope.sessionId, details.ref, { expectedHash: details.hash, offset, limit: 2 });
+        const page = readArtifactPage(resolver, scope.sessionId, details.ref, {
+          expectedHash: details.hash,
+          offset,
+          limit: 2,
+        });
         lines = [...lines, page.text!];
         if (!page.truncated) break;
       }
@@ -533,7 +534,7 @@ describe('ToolResultArtifactizer', () => {
       expect(envelope.content[1]).toMatchObject({
         ref: `session://tool-outputs/image-${crypto.createHash('sha256').update(Buffer.from(image.data, 'base64')).digest('hex')}.png`,
       });
-      const read = resolver.read('sess-1', envelope.content[1].ref!, {
+      const read = readArtifactPage(resolver, 'sess-1', envelope.content[1].ref!, {
         expectedHash: envelope.content[1].hash,
         includeImageData: true,
       });
@@ -562,8 +563,10 @@ describe('ToolResultArtifactizer', () => {
       try {
         const access = resolveDelegatedArtifactRead('image-reviewer', imageRef, imageHash);
         expect(
-          resolver.read(access.sessionId, imageRef, { expectedHash: access.expectedHash, includeImageData: true })
-            .imageData,
+          readArtifactPage(resolver, access.sessionId, imageRef, {
+            expectedHash: access.expectedHash,
+            includeImageData: true,
+          }).imageData,
         ).toBe(image.data);
         expect(() => resolveDelegatedArtifactRead('image-reviewer', imageRef, '0'.repeat(64))).toThrow(
           'ARTIFACT_HASH_MISMATCH',
@@ -606,7 +609,8 @@ describe('ToolResultArtifactizer', () => {
       bytes: Buffer.from(image.data, 'base64').length,
     });
     expect(
-      resolver.read('sess-1', storedImage.ref!, { expectedHash: storedImage.hash, includeImageData: true }).imageData,
+      readArtifactPage(resolver, 'sess-1', storedImage.ref!, { expectedHash: storedImage.hash, includeImageData: true })
+        .imageData,
     ).toBe(image.data);
   });
 

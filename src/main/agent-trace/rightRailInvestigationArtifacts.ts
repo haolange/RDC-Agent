@@ -28,15 +28,15 @@ const PAGE_SIZE = 50;
 const knownMission = (value: string | undefined): InvestigationMission | 'unknown' =>
   value && (INVESTIGATION_MISSIONS as readonly string[]).includes(value) ? (value as InvestigationMission) : 'unknown';
 
-export interface InvestigationListSnapshot {
-  artifacts: InvestigationIndexEntry[];
-  storeDegraded: boolean;
+/** What the rail reads of a session's records. */
+export interface InvestigationArtifactsView {
+  projection(): { artifacts: InvestigationIndexEntry[]; storeDegraded: boolean };
+  manifests(): Map<string, InvestigationArtifactManifest | null>;
+  record(artifactId: string, expectedHash: string): { record: InvestigationRecord };
 }
 
 export interface InvestigationArtifactsSource {
-  listForProjection(sessionId: string): InvestigationListSnapshot;
-  listManifests(sessionId: string): Map<string, InvestigationArtifactManifest | null>;
-  readRecord(sessionId: string, artifactId: string, expectedHash: string): { record: InvestigationRecord };
+  snapshot(sessionId: string): Promise<InvestigationArtifactsView>;
 }
 
 const emptyArtifacts = (storeDegraded = false): InvestigationArtifactsPanelViewModel => ({
@@ -115,14 +115,15 @@ function artifactPage(
   };
 }
 
-export function listInvestigationArtifacts(
+export async function listInvestigationArtifacts(
   sessionId: string,
   cursor?: InvestigationListCursor,
   source: InvestigationArtifactsSource = investigationArtifactService,
-): InvestigationListPage {
+): Promise<InvestigationListPage> {
   try {
-    const { artifacts, storeDegraded } = source.listForProjection(sessionId);
-    return storeDegraded ? emptyArtifacts(true) : artifactPage(artifacts, source.listManifests(sessionId), cursor);
+    const snapshot = await source.snapshot(sessionId);
+    const { artifacts, storeDegraded } = snapshot.projection();
+    return storeDegraded ? emptyArtifacts(true) : artifactPage(artifacts, snapshot.manifests(), cursor);
   } catch {
     return emptyArtifacts(true);
   }
@@ -130,14 +131,13 @@ export function listInvestigationArtifacts(
 
 /** A ready visual report declares its target among its verified manifest sources. Read its body only to disambiguate. */
 function boundReportSource(
-  sessionId: string,
+  snapshot: InvestigationArtifactsView,
   entry: InvestigationIndexEntry,
   candidates: ArtifactSourceRef[],
-  source: InvestigationArtifactsSource,
 ): ArtifactSourceRef | undefined {
   if (candidates.length < 2) return candidates[0];
   try {
-    const { record } = source.readRecord(sessionId, entry.artifactId, entry.contentHash);
+    const { record } = snapshot.record(entry.artifactId, entry.contentHash);
     const { artifactId, expectedHash } = (record as VisualReportRecord).report;
     return candidates.find((ref) => ref.artifactId === artifactId && hashesEqual(ref.expectedHash, expectedHash));
   } catch (error) {
@@ -147,10 +147,9 @@ function boundReportSource(
 }
 
 function investigationSurfaceRevisions(
-  sessionId: string,
+  snapshot: InvestigationArtifactsView,
   entries: InvestigationIndexEntry[],
   manifests: Map<string, InvestigationArtifactManifest | null>,
-  source: InvestigationArtifactsSource,
 ): NonNullable<InvestigationArtifactsPanelViewModel['surfaceRevisions']> {
   const graph = graphEntries(entries).map((entry) => {
     const manifest = manifests.get(entry.artifactId);
@@ -173,7 +172,7 @@ function investigationSurfaceRevisions(
       const report = reports.get(ref.artifactId);
       return report && hashesEqual(report.contentHash, ref.expectedHash);
     });
-    const bound = boundReportSource(sessionId, entry, candidates, source);
+    const bound = boundReportSource(snapshot, entry, candidates);
     if (!bound) continue;
     const version = `${bound.artifactId}#${bareInvestigationHash(bound.expectedHash)}`;
     const visualVersion: [string, string] = [entry.artifactId, entry.contentHash];
@@ -189,20 +188,21 @@ function investigationSurfaceRevisions(
   };
 }
 
-export function mapRightRailInvestigationArtifacts(
+export async function mapRightRailInvestigationArtifacts(
   sessionId: string,
   source: InvestigationArtifactsSource = investigationArtifactService,
-): InvestigationArtifactsPanelViewModel {
+): Promise<InvestigationArtifactsPanelViewModel> {
   try {
-    const { artifacts, storeDegraded } = source.listForProjection(sessionId);
+    const snapshot = await source.snapshot(sessionId);
+    const { artifacts, storeDegraded } = snapshot.projection();
     if (storeDegraded) return emptyArtifacts(true);
-    const manifests = source.listManifests(sessionId);
+    const manifests = snapshot.manifests();
     const page = artifactPage(artifacts, manifests);
     return {
       rows: page.rows.slice(0, 5),
       totalCount: page.totalCount,
       storeDegraded: false,
-      surfaceRevisions: investigationSurfaceRevisions(sessionId, artifacts, manifests, source),
+      surfaceRevisions: investigationSurfaceRevisions(snapshot, artifacts, manifests),
     };
   } catch {
     return emptyArtifacts(true);

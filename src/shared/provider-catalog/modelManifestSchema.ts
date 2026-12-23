@@ -251,6 +251,11 @@ export const ProviderCacheContractSchema = z
       'provider-managed',
       'unknown',
     ]),
+    /**
+     * The longer TTL the route accepts, used by an execution scope that waits on delegated work between requests (its
+     * turn sends `subagent`). Absent: such a scope uses `ttl` too.
+     */
+    delegatingTtl: z.enum(['thirty-minutes', 'one-hour', 'twenty-four-hours']).optional(),
     evidence: z.string().min(1).optional(),
   })
   .strict();

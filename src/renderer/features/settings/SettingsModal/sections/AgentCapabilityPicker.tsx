@@ -21,8 +21,6 @@ const BUILTIN_TOOL_OPTIONS = [
   'edit',
   'file-manage',
   'askUser',
-  'agent',
-  'handoff',
   'task',
   'memory',
   'memory-write',
@@ -41,7 +39,7 @@ const TOOL_SUBGROUPS: Array<{ id: 'read' | 'execute' | 'collaborate'; tools: rea
     tools: ['read', 'search', 'web', 'git', 'runtimeContext', 'tool_search', 'memory', 'skill', 'mcp', 'planArtifact'],
   },
   { id: 'execute', tools: ['shell', 'interpreter', 'write', 'edit', 'file-manage', 'memory-write'] },
-  { id: 'collaborate', tools: ['agent', 'subagent', 'handoff', 'task', 'askUser'] },
+  { id: 'collaborate', tools: ['subagent', 'task', 'askUser'] },
 ];
 
 const uniqueOptions = (...groups: string[][]): string[] =>

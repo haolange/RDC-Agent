@@ -102,7 +102,6 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
     - fish/csh/nu 等 fail-closed；全部失败抛 `SHELL_UNAVAILABLE`，不静默降级到 `cmd.exe`。
     - POSIX 非交互走 login `-lc`。Windows 5.1 不改 `[Console]::OutputEncoding`，改用独立 UTF-8 writer，并显式设置 `$PSNativeCommandUseErrorActionPreference = $false`。
     - 每次调用 spawn 新进程，只用 GUID begin/trailer 回读 cwd；只把位于 project root 内的文件系统 cwd 持久化到 session `shell-state.json`，不存 env。
-    - 旧 token `bash` 进入 `REJECTED_TOOL_TOKENS`，无展示别名、无静默映射。
 
 ### Provider 连接与选择响应
 
@@ -163,11 +162,10 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 预算值必须是非负整数；`0` 表示禁止对应执行并 fail-closed，即使 Full access 也不能绕过 policy floor。
   - Decision lattice 为 `allow < auto_review < ask_user < deny`；`approvalFloorByTool: user` 无条件 `ask_user`，不被 Permission Mode（含 Auto-review）降级。
 - **Skill 工具面**：`allowedTools = ∩(skill_i) ∩ runtimeAllowlist`（空声明不收窄）；skill 只能收窄、永不扩展 profile 工具集；元工具豁免见 runtime 契约。
-- **Deferred tools**：未激活的 deferred 工具调用返回 `TOOL_NOT_ACTIVATED`，`tool_search` 可激活。
-  - 冻结有效工具集已允许时，计划门与 Tasks 可在 `prepareTurn` 预激活。
-  - `completion-contract: investigation-report` 的回合与带委派 Capsule 的子 Agent 回合预激活调查记录工具；交接按声明的 `requiredToolIds` 预激活，不按 Agent 身份判断。
-  - 预激活不扩展天花板、Skill 或 Policy 权限。
-- **Tasks 能力真值**：Prompt 只描述 route 最终实际注入的工具。
+- **工具列表**：冻结有效工具集里的内置工具在首个请求全部发送，回合内不变。只有 `mcp__*` 工具延迟：经 `tool_search` 命中，或在授权范围内被直接调用时激活，从下一次请求起发送。
+  - 交接声明的 `requiredToolIds` 中的 MCP 工具在 `prepareTurn` 预激活；预激活不扩展天花板、Skill 或 Policy 权限。
+  - 工具列表在回合中途变化时（MCP 激活，或最后一次不带工具的请求），按请求前缀校验 thinking 的线协议不再回放变化之前的回复里的 thinking，见 runtime 契约。
+- **工具能力真值**：Prompt 只点名 route 最终实际注入的工具。core prompt 只写与工具无关的通用规则；绑定某个工具的用法写在该工具的 description 或 Effective Tools 段；文件 I/O 路由段按冻结工具集里实际有的文件工具生成，一个都没有就不注入。`src/main/testing/investigationSystemContract.test.ts` 对每个 Profile 组装出的 core、路由、Profile 与预载方法文本逐一核对。
   - 只读 route 仅可读 `task_list` / `task_get`；可写 route 仅在其冻结工具集确实包含 mutation 工具时才宣称可写。text-only route 不列出、不模仿，也不反复搜索 Tasks 工具。
   - 可写时 `task_create` 一次批量建全表；开工前仅一条 `in_progress`；完成后立即标 `completed` 再开下一条；`blocked` 必须带 `statusReason`；单步或琐碎工作不建任务。
 - **Tool search 无匹配**：返回 `NO_MATCH_IN_EFFECTIVE_TOOL_SET`、`authoritative: true` 与有效工具集 fingerprint；fingerprint 未变化时不重复同一搜索。
@@ -242,9 +240,10 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 存储路径独立去重；消息与编辑重发保留原附件名；既有会话按持久化记录读取。
   - 系统应用打开的是已核验文档的一份独立副本：用户在外部保存时，冻结的历史路径和哈希仍指向原件。原件读取与模型 inline 预算各有独立边界；历史用户标注沿用已持久化的语义。
 - **session:// Artifact**：URI `session://<plans|investigation|tool-outputs|surfaces>/<relative-path>` 只解析到 owning session 的 `<sessionPath>/session-artifacts/<category>/`。
-  - 配额：文本单文件 2 MiB、原始图片 32 MiB；resolver 返回窗 200 KiB / 2000 行；模型侧 `artifact_read` 每页至多 16 KiB；自动卸货阈值 32 KiB（序列化后）；session 合计 512 MiB；tool-outputs 最多 2048 个文件。
+  - 配额：文本单文件 2 MiB、原始图片 32 MiB；`artifactPage` 返回窗 200 KiB / 2000 行；模型侧 `artifact_read` 每页至多 16 KiB；自动卸货阈值 32 KiB（序列化后）；session 合计 512 MiB；tool-outputs 最多 2048 个文件。
   - 写入：先对 incomingBytes（覆盖只计 delta）做 session 级 reservation，再 temp write / hash / atomic commit；失败时回滚 reservation 并删除 temp。
-  - 按磁盘 reconcile（丢弃未提交 reservation、清掉 `.tmp`）幂等执行于：启动 `initializeWorkspace`、session 打开/加载（`readSession` / `setCurrentSessionId`），以及 resolver 首次 read/write/list。
+  - 按磁盘 reconcile（丢弃未提交 reservation、清掉 `.tmp`）幂等执行于：启动 `initializeWorkspace`、session 打开/加载（`readSession` / `setCurrentSessionId`），以及 resolver 首次 load/write/list。
+  - 读取只有一套检查（归属、路径、链接、大小、MIME、hash），两个入口只差取字节的方式：`load` 异步，能等待的调用方都用它；`loadSync` 同步，只留给必须在一步内完成的调用方（签名回执、权限准入、提交前校验）。分页、检索与 JSON 视图由纯函数 `artifactPage` 从已读内容里取，不再读文件。
   - `artifact_read` 遇到卸货 envelope 时返回 payload 的 hash/size/mime 与 owner/source，不以 envelope 文件自身的 hash 作为工具结果。
   - MIME 白名单：text/plain、text/markdown、application/json、text/csv、text/yaml、image/png|jpeg|gif|webp；硬拒 SVG / 可执行文件 / `.rdc`。
   - 成功的 `rdc_probe` 只读查询即使低于卸货阈值，也保留实际返回内容及截断状态的证据引用；委派仍需逐项授权。
@@ -271,18 +270,20 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 读取区分不存在与损坏：损坏每次读都报 `STORAGE_CORRUPT` 且不读成空。持久化格式不带版本号，其他格式写下的文件同样按严格 schema 失败、点名文件并保留原件，不迁移、不转换。
   - Run 只读 run.json，run.yaml 是写入投影；attachments.json 是不带格式版本的严格对象，用量账本 usage-ledger.jsonl 只追加，每行一次 provider 调用的严格记录（按上下文分类计量，并以 `request` 指向那次调用的请求快照），坏行让整本读取点名该文件失败。仅有 YAML 的 Run 报 `STORAGE_SCHEMA`，不自动迁移、改写或隔离原件。
   - Settings 只接受当前格式的严格文档（见「Settings 持久化」）：不符合的文件（包括其他格式写下的）报 `STORAGE_CORRUPT` 并保留原文件，启动时提示删除整个数据目录与设置文件后重启。
-  - 目录锁对活 pid 永不回收。owner 无法读取时可能仍在初始化，等待并在超时后报错；只自动回收可识别的死 pid 锁。跨进程回收以独占标记串行化，取得标记后重新读取 owner；标记本身不能安全确认失主时等待并超时，不抢占。
+  - 目录锁只有异步一套，给会被多个进程同时打开的目录用（Memory、知识库、调查事务）；用户数据目录本身由 `instance.lock` 限定为一个进程，项目注册表不另设锁。目录锁对活 pid 永不回收。owner 无法读取时可能仍在初始化，等待并在超时后报错；只自动回收可识别的死 pid 锁。跨进程回收以独占标记串行化，取得标记后重新读取 owner；标记本身不能安全确认失主时等待并超时，不抢占。
 - **结构化压缩**：仅自动压缩；产品不提供按钮、菜单、`/compact` 或 `/summary`。
   - 会话准备和执行途中复用 `PromptPlan → RequestEnvelope → adapter` 的单轮、无工具 model-generated `StructuredHandoff`（`derivation: 'model-generated'`）。
   - LLM 失败显式报错（Availability recoverable），不静默回退到确定性抽取。低于压缩线时原样继续，不生成压缩工作块。
+  - 输出上限与普通回合同一算法；暂时性 Provider 故障按回合的重试规则重发。待压缩内容超过压缩模型窗口时分段压缩，前一段的交接并入后一段。
+  - 已安装的压缩窗口跨回合持久化，换模型、账号或 Provider 后继续使用；核验的是会话归属、原始 Journal 前缀与归档 hash。
   - 来源随消息走：宿主代发的用户角色消息带 `hostOrigin`（`host-prompt` 为用户点按钮后宿主发出的提示，如计划的「执行」；`recovery` 为输出截断后的续写）。模型看到一行宿主前缀，摘要器看到 `host:*` 标头，压缩后置顶的是用户本人的最新消息。权限判断仍只认会话记录的 `inputSource`。
 - **上下文构成**：每次模型调用的请求快照记下实际发出的 segments、生效工具、消息与 `composition`（未激活的延迟工具、可委派的 Agent）。`composeContext` 是唯一的计量函数：发送前估算、账本分类和上下文报告都由它算出，有 provider 实报输入时按实报校准。报告经 `workflow:getContextComposition` 从快照即时组装，全文经 `workflow:getContextNodeText` 分页读取，均按根会话所有权门控，不另落盘。快照按内容寻址：每次请求只写一份 manifest 与新出现的 part（消息、segments、tools 等），每条消息的计量按 part hash 缓存，发送时与回读时共用；旧格式的整份快照报 `STORAGE_SCHEMA`。快照不自动删除，「设置 › 常规」显示总占用并可在无运行中工作时清理。格式见 [`docs/architecture/rdc-runtime.md`](docs/architecture/rdc-runtime.md) 的「请求快照存储」。分类与界面见 [`docs/product/scoped-runtime-resources.md`](docs/product/scoped-runtime-resources.md) 与 [`docs/ui/workbench-and-transcript.md`](docs/ui/workbench-and-transcript.md)。
 - **上下文预算**：`contextTierPromptCap` = `maxPromptTokens ?? maxTotalTokens`，不扣模型输出上限。
   - 压缩触发为 `min(用户 compactionThresholdPercent, policy.contextCompactionPercent)`（policy ≥100 不约束；结果 clamp 50–90，步长 5）。
   - 规划上限走 `resolvePlanningOutputTokens`（声明值 / 拆窗差值 / 窗口本身）。每次 LLM call 的 `max_tokens` = `min(规划上限, window − promptTokens − safety)`；缺省输出上限 = 剩余窗口，不把缺省写成 0。
   - 装不下时先压缩，仍装不下再 `CONTEXT_CANNOT_FIT` fail-closed。
-  - 提示词占用预测（`PromptTokenAnchor`）以上一次 Provider 上报的 `inputTokens`（扣除请求末尾临时 `ephemeralInstruction` 估算后，锚定在持久消息窗口上）加未校准的新增尾部和动态工具增量计算；尚无 Provider 上报（本次运行的首次请求）时回退到本地 `TokenizerService`（gpt-tokenizer）全量估算。压缩安装新窗口时锚点随窗口迁移（`adoptWindow`）：候选窗口的占用 = 摘要与置顶输入的本地估算 + 保留尾部的 Provider 实报增量，是否装得下、压缩卡片上的压缩后占用与之后的预测都用这一个数。
-- **Orchestrator façade**：`AgentOrchestrator.ts` 保持 façade（少于 800 行，ESLint `max-lines`）；turn 准备、tool 装配、executor、turn/subagent runner、prompt-plan、memory UI 等职责外提到协作单元，体量与函数拆分由 `check:architecture` 与 `check:function-budgets` 守护。
+  - 提示词占用预测（`PromptTokenAnchor`）以上一次 Provider 上报的 `inputTokens`（锚定在该请求发出的消息窗口上）加新增尾部的本地计数和动态工具增量计算；尚无 Provider 上报（本次运行的首次请求）时回退到本地全量计数。本地计数只有 `TokenizerService`（gpt-tokenizer）一套规则；带有要送回的推理的回复按 Provider 实报的输出 token 计，不按推理存档的长度计，规则见 [`docs/contracts/runtime-kernel.md`](docs/contracts/runtime-kernel.md)。压缩安装新窗口时锚点随窗口迁移（`adoptWindow`）：候选窗口的占用 = 摘要与置顶输入的本地估算 + 保留尾部的 Provider 实报增量，是否装得下、压缩卡片上的压缩后占用与之后的预测都用这一个数。
+- **Orchestrator façade**：`AgentOrchestrator.ts` 保持 façade；turn 准备、tool 装配、executor、turn/subagent runner、prompt-plan、memory UI 等职责外提到协作单元。façade 身份由 `check:module-graph` 的 `FACADES` 守护，体量与函数拆分由 main 的 `max-lines`、`check:architecture` 与 `check:function-budgets` 守护。
 
 ### 工作记录与 Tasks
 
@@ -395,11 +396,11 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 
 本地验证命令与完成标准见 `AGENTS.md` §5；UI/工作流验收用 disposable `pnpm run start:agent-browser` 实例，流程见 `AGENTS.md`。
 
-**文件体量**由 ESLint `max-lines` 执行：`AgentOrchestrator.ts` < 800 行，main 单文件 ≤ 900 行，renderer `.tsx` ≤ 300 行，renderer 的 hooks / services / stores 与 feature `use*.ts` ≤ 200 行。
+**文件体量**由 ESLint `max-lines` 执行：main 生产单文件 ≤ 900 行（计空行与注释）；renderer 的 `.tsx` 与 hooks / services / stores / features 下的 `.ts` ≤ 350 行（不计空行与注释）。
 
 **函数体量**由 ESLint `max-lines-per-function` / `complexity` / `max-params` 执行：生产函数不超过 150 行（不计空行与注释）、圈复杂度 40、6 个参数（`scripts/function-budgets.json`）。超出的文件逐个按实测最大值封顶，`check:function-budgets` 保证这些条目只减不增。
 
-**import 环**由 ESLint `import/no-cycle` 执行：生产代码没有文件级的值 import 环（`import type` 不计）。仍在环上的文件列在 `eslint.config.mjs` 的 `IMPORT_CYCLE_PENDING`，`check:import-cycles` 保证清单只减不增。
+**import 环**由 ESLint `import/no-cycle` 执行：生产代码没有文件级的值 import 环（`import type` 不计）。仍在环上的文件列在 `eslint.config.mjs` 的 `IMPORT_CYCLE_PENDING`，`check:lint-ratchets` 保证清单只减不增。
 
 **CI**（`.github/workflows/ci.yml`）：
 
@@ -419,7 +420,7 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 - `check:gates` 串联 hygiene、架构与 façade、行为门禁、各领域 `check:*`、文档引用、设计 token 与 UI 契约等静态门禁，精确清单以 `package.json` 为准。`check:contracts` 等聚焦的 vitest 门禁在 `test:coverage` 内运行。
 - `check:coverage-ratchet` 是固定底线（基线 `scripts/fidelity/coverage-ratchet.json` 与 renderer 的 `scripts/fidelity/coverage-ratchet-renderer.json`），只在大幅回退时失败。
 - `check:module-graph`：`src/` 下每个生产模块都要能从发布入口或构建、脚本、设计系统预览经 import 到达，只被测试引用的放进 `testing/` 或 `fixtures/`；转发层（多数方法原样转给成员的类、每个导出函数都原样转给 import 的模块）被拒绝。
-- main / shared / preload / renderer 的生产代码（口径同 `check:module-graph`）在带 `noUncheckedIndexedAccess` 的类型程序（`src/tsconfig.lint.json`，只供 ESLint 读取）上执行 ESLint `@typescript-eslint/no-unnecessary-condition`：类型已排除的判空、可选链、兜底与分支不保留；`while (true)` 这类字面量常量循环条件允许。main 的 `no-floating-promises` 用同一个类型程序，同一文件不被两个 TS 程序解析。未清理的文件逐项注明原因，列在 `eslint.config.mjs` 的 `UNNECESSARY_CONDITION_PENDING`；清单只减不增，`check:unnecessary-condition` 在列出的文件已干净、不存在或不在规则范围内时失败。
+- main / shared / preload / renderer 的生产代码（口径同 `check:module-graph`）在带 `noUncheckedIndexedAccess` 的类型程序（`src/tsconfig.lint.json`，只供 ESLint 读取）上执行 ESLint `@typescript-eslint/no-unnecessary-condition`：类型已排除的判空、可选链、兜底与分支不保留；`while (true)` 这类字面量常量循环条件允许。main 的 `no-floating-promises` 用同一个类型程序，同一文件不被两个 TS 程序解析。未清理的文件逐项注明原因，列在 `eslint.config.mjs` 的 `UNNECESSARY_CONDITION_PENDING`；清单只减不增，`check:lint-ratchets` 在列出的文件已干净、不存在或不在规则范围内时失败。
 
 **Provider 失败诊断保真**（契约见 [`docs/contracts/failure-model.md`](docs/contracts/failure-model.md)「provider 失败诊断保真」）：
 
@@ -502,7 +503,7 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 四个默认顶层入口与八个默认内部 builtin 经同一有效快照加载；Settings、Composer 和 Conversation preflight 使用 project-aware 资源解析，资源读取不创建或改写 user seed。user/project 可覆盖合法 ID 或新增合法自定义 ID。
 
 - **冻结内容**：Profile 冻结身份与默认 Skill。模型与推理档位只来自用户设置（`agentModels.byAgent[id]` 逐字段覆盖 `agentModels.default`；前者在 Settings → Agents 编辑，后者在 Settings → 模型服务「模型分工」）。
-- **移走的字段**：`.agent.md` 声明 `model` / `reasoning-level` / handoff `model` 时整份判无效（`AGENT_MANIFEST_FIELD_MOVED`），按优先级回落下层，诊断点名该文件；不提供迁移或转换，用户自行去掉字段，或在 Agents 页删除覆盖。
+- **字段边界**：`.agent.md` 的 frontmatter 与每个 handoff 只接受 `docs/product/agent-manifest-models.md` 列出的字段，模型与推理档位只在用户设置；出现未列出的字段整份判无效，按优先级回落下层，诊断点名该文件。
 - **复制内置**：复制时写入 `based-on: <内置 sourceHash>`；内置变化后显示「内置已更新」，并可对比、恢复内置。
 - **内部 Agent**：默认内部 Agent 经 Settings 配置并按需委派，Task 对必需执行和独立核验作真实准入。
 - **保存**：显式保存使用统一原子替换，sourceHash 为当前 Markdown 原始字节的 SHA256。
@@ -520,7 +521,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 `AgentHandoffDefinition` 是 UI 声明（label / labelTranslations / agent / prompt / promptTranslations / send / surface / requiredSkillIds / requiredToolIds）。
 
-- **surface**：省略等于 `turn-end`；`plan-gate` 只出现在计划门；`hidden` 不出现。旧字段 `showContinueOn` 解析即失败，不静默映射。空 `handoffs` 合法（General 无按钮）。
+- **surface**：省略等于 `turn-end`；`plan-gate` 只出现在计划门；`hidden` 不出现。空 `handoffs` 合法（General 无按钮）。
 - **计划批准**写入 offer（source / target / 冻结 plan.uri+hash / 声明 requiredSkillIds）。计划门的批准与交接由 `PlanApprovalTransaction` 在一次主进程事务内完成（见「Plan 与 generation」）。
 - **声明交接**：人点建议行时，主进程 `applyDeclaredHandoff` 触发 `agent.before-handoff` / `after-handoff`，写入 `<sessionPath>/execution-offer.json`，并 persist `session.agentId`。
 - **发送**：`send: true` 表示声明交接确认后，显式载荷经同一 Composer 链自动发送；`send: false` 才预填。
@@ -538,7 +539,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 
 - **记录类型**：`WorldState`、`EvidenceRecord`、`EvidencePack`、`ClaimRecord`（Hypothesis 是 `claimKind`，Decision 内嵌）、`ClaimSet`、`ExperimentRecord`、`ChallengeRecord`、`MissionCheckpoint`、`InvestigationReport`、`VisualReport`、`InvestigationArtifactManifest`。
 - **身份与校验**：记录有稳定 id（`claimId` / `experimentId` / `challengeId` / `artifactId`）；`kind` 经闭集 Registry 解析到 `recordType + schema`，且正文通过校验。
-- **访问**：模型经四个 deferred 工具访问：`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`。记录只写 session-owned Session Artifact；Artifacts 卡只投影该 namespace。仓库只用脱敏 fixture。
+- **访问**：模型经四个工具访问：`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`。记录只写 session-owned Session Artifact；Artifacts 卡只投影该 namespace。仓库只用脱敏 fixture。
 - **机器判定的系统不变量**：`S-CTX-01` / `S-STATE-01` / `S-CLAIM-01` / `S-EVIDENCE-01` / `S-CAUSAL-01` / `S-RDC-01`。认识论偏序为 `unknown < inferred < derived < observed`；Confidence 与 Verification 分离。
 - **`ready`**：结构化 `sourceRefs`（`{ artifactId, expectedHash }`）`>= 1`，各 `expectedHash` 与源当前 sha256 匹配，`contentHash` 等于 `contentRef` 正文字节的 sha256；旧版本标 `superseded`。`investigation_write` 对程序已持有的答案代为填写并在结果里逐项列出：省略的 `mission`、ready 写入省略的 `sourceRefs`（正文引用各记录的当前版本）、省略的 `expectedHash`（固定当前 hash）、投影 Claim 的 `compactProvenance` 来源等级；`sourceRefs`、`supersedes`、`worldStateId` 接受记录 ID、artifactId 或内容 URI。写入者有权修订的记录再次写入时成为当前版本的新版本（`revised` 行），无权修订时拒绝并说明改法。模型给出且与事实不符的值仍被拒绝。
 - **`S-CLAIM-01`**：compact / report / view 投影 Claim 必须带 `compactProvenance`；Report 经 `claimIds` / `experimentIds` 引用 Claim 与 Experiment，由 `investigation:read` 在主进程解引用返回，不内嵌副本；已读不到的记录只返回计数，界面明示缺口。
@@ -547,8 +548,9 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 - **`S-RDC-01`**：mutate 必有收口的 Experiment（`recorded` / `rolled_back`，即五份阶段回执已验签，属于同一 owning lease、进程与交互锁）与 rollback / restored 验证，否则 `polluted` / `stale`；WorldState 不记录 Agent 自报的排他标记。写入时判定一次；实验以已核验的执行证据收口（`recorded` / `rolled_back`）时在同一事务内重判，隔离成立则经 `supersedes` 给 WorldState 与随之 stale 的 Evidence 写新版本，历史版本保留。
 - **领域边界**：Analyzer `claimKind` 不越 Observed / Reconstructed / Authoring 层；Optimizer 无 rollback 的 mutate 不得关闭。
 - **事务**：record / manifest / index / supersede / stale-propagation 经 journal / temp-set / commit marker / atomic replace 同一事务；启动恢复只见完整旧版或完整新版；损坏/部分事务显式 `degraded`，不伪装 empty。
+- **打开与读写**：服务只有两个入口。`snapshot` 打开会话的不可变快照：本进程按会话排队，取目录锁，先做事务恢复，再异步读取索引、manifest 与正文并按 hash 校验，打开时一次完成 supersede 修复与 ready→stale 刷新（有变更即在同一把锁内提交并重载）；之后的查询（记录、版本、引用解析、记录图、投影、lookup）都在内存里完成。`writeRecord` 在同一排队与锁内基于新打开的快照校验后提交，提交同步落盘。一次收尾检查、一次工具调用、一次 IPC 读取各打开一份快照，快照不跨写入持有。
 - **读取**：renderer 读取正文的唯一通道是 `investigation:read`；投影携带完整 `contentHash`。图像经 `conversation:resolveMedia` 带记录登记的 `expectedHash` 读取，字节已变则返回 `MEDIA_HASH_MISMATCH`，界面显示「证据不可读」。
-- **视觉报告（`visual_report` / `VisualReport`）**：一版 ready 报告的 Canvas surface，记录里只有绑定，没有数值。正文是一棵组件树：`surface.components` 平铺，各带 `id`，`root` 指向根，布局组件（stack、row、grid、card、tabs、collapsible）按 `children` 或 `tabs[].child` 引用子组件；组件目录、canvas 白名单与限额在 `src/main/investigation/surface/surfaceSpecSchema.ts`，`surfaceTreeIssues` 一次报全树的缺陷（root 或子组件不存在、组件被引用不止一次、不可达或成环、深过 6 层、`text` 的 `{name}` 占位与 `values` 不一致）。`highlights` 列出至多 3 个 stat / imageCompare / chart 组件，供结果卡显示。它不是记录图的节点（Kind Registry 的 `graph: false`）：索引校验、列表、`readGraphRecords` 与读修复都不解析它的正文，只有读这一条时才解析；正文不合当前 schema 时只有这一条读出点名它的 `INVESTIGATION_SCHEMA_INVALID`，其余记录、完成门与技术报告照常。数字绑定闭包内已收口实验的测量（五份回执已验签、某相某统计量，可按 Draw 与 counter 收窄，派生只一层：差、比、百分比变化）或证据引用的工具结果（结果 JSON 文本加 RFC 6901 指针）；表格与图表行同样取自证据指针；图像须是闭包内实验或证据登记过的图，按 hash 绑定。`src/main/investigation/surface/resolveSurface.ts` 是唯一的解析器：写入模式一次报全所有失败的组件（`components/<id>: reason`）并把解析出的值逐行回显给模型，读取模式逐组件解析，失败的组件标「不可读」而其余照常。被引工具结果字节已变时整份视觉报告不可读（`S-CTX-01`）；证据被新版本取代只让引用它的组件不可读。读取另算 `reportCurrent`：绑定的报告版本是否仍是会话当前版本。动作是闭集：`ask` 带一句追问，由工作台 Composer 作为下一条用户消息发出；`exportDeveloperReport` 由主进程解析成绑定的报告版本。除通用组件外另有调查组件，同样只存绑定：论断、实验（取闭包内的记录与主进程派生的 figure）、像素证据（图像区域加读数行）、Pass 图（节点与边各引一条闭包内论断或证据，主进程按被引记录定线型：观察所得的论断或证据为实线，重建或推断为虚线）、资源生命周期（证据指针指向的使用行，事件 id 加读写标志；父对象自称 `truncated` / `partial` 时标「不完整」）、GPU 耗时（已收口实验的测量或带时间格式的行，按耗时降序）、Shader 差异（两处证据指针指向的文本，须不同）、跨 capture 对齐（每列一个 world state，每格论断的 world state 须属于该列的 capture）、像素采样（每格一个证据指针，指向 `[r, g, b]` 或 `[r, g, b, a]` 数组，与该行首格相同标「不变」）、证据链（闭包内的论断与证据，按论证顺序）。
+- **视觉报告（`visual_report` / `VisualReport`）**：一版 ready 报告的 Canvas surface，记录里只有绑定，没有数值。正文是一棵组件树：`surface.components` 平铺，各带 `id`，`root` 指向根，布局组件（stack、row、grid、card、tabs、collapsible）按 `children` 或 `tabs[].child` 引用子组件；组件目录、canvas 白名单与限额在 `src/main/investigation/surface/surfaceSpecSchema.ts`，`surfaceTreeIssues` 一次报全树的缺陷（root 或子组件不存在、组件被引用不止一次、不可达或成环、深过 6 层、`text` 的 `{name}` 占位与 `values` 不一致）。`highlights` 列出至多 3 个 stat / imageCompare / chart 组件，供结果卡显示。它不是记录图的节点（Kind Registry 的 `graph: false`）：索引校验、列表、记录图与读修复都不解析它的正文，只有读这一条时才解析；正文不合当前 schema 时只有这一条读出点名它的 `INVESTIGATION_SCHEMA_INVALID`，其余记录、完成门与技术报告照常。数字绑定闭包内已收口实验的测量（五份回执已验签、某相某统计量，可按 Draw 与 counter 收窄，派生只一层：差、比、百分比变化）或证据引用的工具结果（结果 JSON 文本加 RFC 6901 指针）；表格与图表行同样取自证据指针；图像须是闭包内实验或证据登记过的图，按 hash 绑定。`src/main/investigation/surface/resolveSurface.ts` 是唯一的解析器：写入模式一次报全所有失败的组件（`components/<id>: reason`）并把解析出的值逐行回显给模型，读取模式逐组件解析，失败的组件标「不可读」而其余照常。被引工具结果字节已变时整份视觉报告不可读（`S-CTX-01`）；证据被新版本取代只让引用它的组件不可读。读取另算 `reportCurrent`：绑定的报告版本是否仍是会话当前版本。动作是闭集：`ask` 带一句追问，由工作台 Composer 作为下一条用户消息发出；`exportDeveloperReport` 由主进程解析成绑定的报告版本。除通用组件外另有调查组件，同样只存绑定：论断、实验（取闭包内的记录与主进程派生的 figure）、像素证据（图像区域加读数行）、Pass 图（节点与边各引一条闭包内论断或证据，主进程按被引记录定线型：观察所得的论断或证据为实线，重建或推断为虚线）、资源生命周期（证据指针指向的使用行，事件 id 加读写标志；父对象自称 `truncated` / `partial` 时标「不完整」）、GPU 耗时（已收口实验的测量或带时间格式的行，按耗时降序）、Shader 差异（两处证据指针指向的文本，须不同）、跨 capture 对齐（每列一个 world state，每格论断的 world state 须属于该列的 capture）、像素采样（每格一个证据指针，指向 `[r, g, b]` 或 `[r, g, b, a]` 数组，与该行首格相同标「不变」）、证据链（闭包内的论断与证据，按论证顺序）。
 - **聊天界面（chat surface）**：General 用 `present_ui` 在终答里放一个小界面，组件树与视觉报告同一格式，按 chat 白名单校验：不含 heading、diagram、experiment、passGraph、resourceLifetime、shaderDiff、captureAlignment，至多 24 个组件、嵌套 4 层，动作只有 `ask`。绑定闭包是会话当前的全部记录、本会话工具回执列出的图像和会话自己的工具结果：组件可直接写 `toolOutput`（`session://tool-outputs/...`）加 JSON 指针，主进程写入时补上该结果当时字节的 `expectedHash`；视觉报告的闭包拒绝这种绑定，只经它引用的 Evidence 取工具结果。写入一次报全 schema 与绑定的全部失败并回显解析出的值，通过后把规范化的 spec 按内容寻址写成 `session://surfaces/<sha256 前 16 位>.json`，返回带 `#sha256:<64 hex>` 的链接，模型把链接单独成段写进终答（`src/main/investigation/surface/chatSurface.ts`）。子代理的答复只回到父代理，不提供这个工具；委派 scope 调用时返回 `INVESTIGATION_SESSION_DENIED`。读取时重新解析：字节已变则整份不显示，某条记录不再可绑定只让对应组件不可读。
 - **写入时的图像证据**：新写入的 Experiment 的 `visualValidation.before / after / diff` 必须是本会话被某份工具回执列出的图像 URI（`experimentVisualValidation.ts`，与 `assertExecutionEvidence` 同在写入事务里）；读取不过这道检查，旧记录照常可读。
 - **方法与 Hook**：Agent 在 `.agent.md` 声明的默认 Skill 随准备实际预装，其他方法按需加载。三条 Mission 方法与 `skeptic-review` / `report-composition` / `execution-orchestrator` / `debugger-coordinator` / `investigation-planning` Skill 对接宿主领域校验与 Delegation Capsule 纪律；默认不再附带内置子进程 Hook（用户或项目仍可声明自定义 Hook）。
@@ -582,7 +584,7 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
 - **主进程服务**：`KnowledgeQueryService` / `KnowledgeIndexService` / `KnowledgeCompileService` / `KnowledgeCandidateService` / `KnowledgeWriteService`，另有 `KnowledgeImportService`、`KnowledgeExportService`、`KnowledgeReadService`、`KnowledgeTopicService`。
 - **IPC**：Knowledge Center IPC 映射这些服务（含 `knowledge:import` / `knowledge:export`，均为 high-impact）。界面经 `knowledge:card` 读整张卡片；`KnowledgeReadService` 的渐进读取只服务 `knowledge_read` 工具。
 - **长任务**：导入、导出与 `knowledge:index:rebuild` 带 renderer 生成的 `operationId`，主进程按操作节流发出 `knowledge:progress`。`knowledge:cancel` 经 AbortSignal 在两项之间停止，并以 `KNOWLEDGE_OPERATION_CANCELLED` 结束：取消的导入不留部分卡片，取消的导出不留文件或临时文件，取消的重建保留旧索引。
-- **工具与 Skill**：五个 deferred 工具 `knowledge_browse/search/read/compile/candidate_create` 与 canonical `knowledge` token 已注册；`$knowledge-retrieval` / `$knowledge-research` / `$knowledge-distillation`（Researcher 的方法）与 `$knowledge-candidate` 是 builtin Skill；deferred 工具遵守真实 caller 与 skill 交集。
+- **工具与 Skill**：五个工具 `knowledge_browse/search/read/compile/candidate_create` 与 canonical `knowledge` token 已注册；`$knowledge-retrieval` / `$knowledge-research` / `$knowledge-distillation`（Researcher 的方法）与 `$knowledge-candidate` 是 builtin Skill；这些工具遵守真实 caller 与 skill 交集。
 - **六 retrieval lane**（markdown-first）：Identity/Path、Scope/Metadata、Lexical、Structural、Relation/Graph、Temporal/Version。
 - **单一事实源**：`knowledge_*` 由 main-owned `KnowledgeIndexService` 提供；grep/glob/read 只是补充证据；无第二索引或 renderer 事实源。index revision 绑定 content hash。
 - **读根**：`realpath(~/.rdc-agent/knowledge)` 与 `realpath(<projectRoot>/.rdc-agent/knowledge)` 对 `read_file` / `read_image` / `glob` / `grep` 免审批；写入经 `knowledge_*` + human review，`FullAccess` 不绕过。
@@ -648,7 +650,7 @@ Mission runtime allowlist：
 - 任务进度：`task_create` / `task_update` / `task_get` / `task_list` / `task_stop`（`task` token 展开时剔除 `output_register`）
 - 制品：`plan_artifact`（人机门，与 `ask_user` 同构停顿）、`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`
 - Memory 只读：`memory_search` / `memory_read`
-- Skill 发现：`tool_search` / `skills` / `skill_read`
+- Skill 发现：`skills` / `skill_read`
 - Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）。Knowledge 与网页检索交 `researcher`：Mission 不持有 `web` 与 `knowledge_*`，知识库根目录只为持有 Knowledge 工具的回合冻结，文件工具因此也不能免审批读取它。
 - 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）。Mission 只编排，不持有 `rdc_probe`，现场观察经 executor 委派。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
   - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
@@ -712,7 +714,7 @@ Session 六卡：
 - **Context** 只含被冻结 Prompt 段或成功 tool result 证明的具体任务资源。
 - **Capture** 在 session 中始终可见：诚实空态或 owner-session 操作面，保留 scoped `.rdc` 选择、Replay Device、open / close / 单一实际 EID 回放轨道 / refresh；技术标识只经「复制诊断信息」离开界面。
 
-Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部唯一调用 `InvestigationArtifactService.readRecord`；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；视觉报告另带逐组件解析好的 `visualReport`，报告则带绑定恰为这一版的最新 ready 视觉报告；不接受 URI / 绝对路径 / generic artifact。界面在工作台唯一的调查记录阅读面板里显示它：报告分「审阅」与「视觉报告」两页，聊天结果卡显示视觉报告的 highlights。
+Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部打开一份快照（`InvestigationArtifactService.snapshot`）读取该记录；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；视觉报告另带逐组件解析好的 `visualReport`，报告则带绑定恰为这一版的最新 ready 视觉报告；不接受 URI / 绝对路径 / generic artifact。界面在工作台唯一的调查记录阅读面板里显示它：报告分「审阅」与「视觉报告」两页，聊天结果卡显示视觉报告的 highlights。
 
 Renderer 读取聊天界面走 IPC `investigation:readSurface({ sessionId, link })`：分类 `read`；同一所有权门；`link` 须是 surface 链接；主进程核对字节 hash（不符返回 `hash-mismatch`），按 chat 白名单重新校验 spec 并逐组件解析绑定，返回 `SurfaceView`。终答里独占一段的 surface 链接在所在块完成时（答复结束，或其后已有新块）显示为该界面，流式输出期间即可出现；句中的 surface 链接只显示链接文字。
 

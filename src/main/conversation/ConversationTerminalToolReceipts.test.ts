@@ -29,16 +29,17 @@ const trace = (): ConversationWorkTrace => ({
     },
   ],
 });
-const receipt = (patch: Partial<ToolResultMessage> = {}): ToolResultMessage => ({
-  role: 'toolResult',
-  toolCallId: 'call-a',
-  toolName: 'shell',
-  timestamp: 150,
-  isError: true,
-  content: [{ type: 'text', text: '[aborted]\nworking directory was not updated.' }],
-  details: { reason: 'abort', exitCode: 1, durationMs: 40, truncated: false },
-  ...patch,
-});
+const receipt = (patch: object = {}) =>
+  ({
+    role: 'toolResult',
+    toolCallId: 'call-a',
+    toolName: 'shell',
+    timestamp: 150,
+    isError: true,
+    content: [{ type: 'text', text: '[aborted]\nworking directory was not updated.' }],
+    details: { code: 'TOOL_CANCELLED', reason: 'abort', exitCode: 1, durationMs: 40, truncated: false },
+    ...patch,
+  }) as ToolResultMessage;
 
 describe('stopped turn canonical tool receipts', () => {
   it('retains the actual abort receipt instead of the no-receipt placeholder', () => {

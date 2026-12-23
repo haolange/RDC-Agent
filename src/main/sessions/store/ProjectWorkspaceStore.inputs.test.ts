@@ -188,4 +188,29 @@ describe('Project input complete scans', () => {
       fsSync.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('applies registry changes one after another and leaves a corrupt registry as it found it', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'project-registry-'));
+    roots.push(dir);
+    const { project } = await setup();
+    const registryPath = path.join(dir, 'registry.json');
+    const store = new ProjectWorkspaceStore(new StorageIo());
+    Reflect.set(store, 'registryPath', registryPath);
+    Reflect.set(store, 'projectsRootPath', path.join(dir, 'projects'));
+    Reflect.set(store, 'links', { sessions: { forgetSessionLocations: () => undefined } });
+    const second = { ...project, projectId: 'second' };
+    store.writeRegistry({ projects: [project, second] });
+    store.touchProject('project', 'session-a', 10);
+    store.touchProject('second', 'session-b', 20);
+    const saved = JSON.parse(await fs.readFile(registryPath, 'utf8')) as { projects: ProjectRecord[] };
+    expect(saved.projects.map((entry) => [entry.lastSessionId, entry.updatedAt])).toEqual([
+      ['session-a', 10],
+      ['session-b', 20],
+    ]);
+
+    await fs.writeFile(registryPath, '{"projects": "lost"}');
+    expect(() => store.touchProject('project', 'session-c', 30)).toThrow('STORAGE_CORRUPT');
+    expect(await fs.readFile(registryPath, 'utf8')).toBe('{"projects": "lost"}');
+    await flushLatestWrites();
+  });
 });

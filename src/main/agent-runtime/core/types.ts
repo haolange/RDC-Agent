@@ -70,10 +70,11 @@ export interface UserMessage {
   /** Typed derived context ownership; canonical transcript messages never set this field. */
   derivedContext?: DerivedContextMessageRef;
   /**
-   * A user-role message the host wrote, never the person's own words. Request-local: `request-tail` carries one
-   * request's runtime facts (budget, status, one-shot notes); `tool-images` carries the images of the tool result just
-   * before it. Durable in the journal: `host-prompt` is a prompt the app sent for a control the person used (the plan's
-   * Execute button, a surface request); `recovery` is the loop's own continuation after a truncated response.
+   * A user-role message the host wrote, never the person's own words. Request-local: `tool-images` carries the images
+   * of the tool result just before it. Durable in the journal: `request-tail` carries the runtime facts (budget,
+   * status, one-shot notes) of the request it was first sent with and stays in place after it; `host-prompt` is a
+   * prompt the app sent for a control the person used (the plan's Execute button, a surface request); `recovery` is the
+   * loop's own continuation after a truncated response.
    */
   hostOrigin?: UserMessageHostOrigin;
   timestamp: number;
@@ -106,7 +107,7 @@ export interface AssistantMessage {
 }
 
 /** 工具调用结果消息。 */
-export interface ToolResultMessage {
+interface ToolResultMessageBase {
   role: 'toolResult';
   /** 对应 `ToolCallContent.id`。 */
   toolCallId: string;
@@ -114,13 +115,16 @@ export interface ToolResultMessage {
   toolName: string;
   /** 工具返回的内容块（文本或图像）。 */
   content: (TextContent | ImageContent)[];
-  /** 是否为错误结果。 */
-  isError: boolean;
-  /** Tool-specific structured details for transcript summaries. */
-  details?: unknown;
   /** Unix 毫秒时间戳。 */
   timestamp: number;
 }
+
+/** A failed result names its code in `details`; what a tool adds there is for transcript summaries. */
+export type ToolResultMessage = ToolResultMessageBase &
+  (
+    | { isError: false; details?: unknown }
+    | { isError: true; details: { readonly [key: string]: unknown; readonly code: string } }
+  );
 
 /** Runtime 上下文中流转的消息联合类型。 */
 export type Message = UserMessage | AssistantMessage | ToolResultMessage;
@@ -139,6 +143,7 @@ export type StopReason = 'stop' | 'length' | 'toolUse' | 'error' | 'aborted' | '
 /** 一次推理的 token 使用与可选成本。 */
 export interface Usage {
   inputTokens: number;
+  /** Everything the model produced, its reasoning included, whichever way the wire reports it. */
   outputTokens: number;
   totalTokens: number;
   /** Provider-confirmed service speed for this request. */
@@ -159,7 +164,7 @@ export interface Usage {
    * Omitted when the provider reported no cache telemetry.
    */
   cacheMissTokens?: number;
-  /** Provider 上报的 reasoning tokens；未提供时缺省。 */
+  /** Provider 上报的 reasoning tokens，`outputTokens` 的一部分；未提供时缺省。 */
   reasoningTokens?: number;
   /** 可选成本信息（单位：美元）。 */
   cost?: {
@@ -185,6 +190,12 @@ export interface Context {
   messages: Message[];
   /** 可用工具集合。 */
   tools?: ToolDefinition[];
+  /**
+   * Set when this request's tool list differs from one the running loop sent before: the index in `messages` just
+   * after the last reply produced under an earlier tool list. A wire that checks replayed reasoning against the tools
+   * it was produced with stops replaying the reasoning of those replies.
+   */
+  toolSetChangedAt?: number;
 }
 
 // =====================================================================
@@ -418,7 +429,6 @@ export interface StreamOptions {
   capabilityProbe?: boolean;
   temperature?: number;
   maxTokens?: number;
-  topP?: number;
   reasoning?: ResolvedReasoningSelection;
   /** 路由能力解析出的 reasoning 可见性；summary-events 时请求 provider 侧摘要 thinking。 */
   reasoningVisibility?: ReasoningVisibility;

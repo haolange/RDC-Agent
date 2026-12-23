@@ -1,3 +1,4 @@
+import { AppError } from '@shared/errors/appError';
 /**
  * Pure rules of the Task registry: settlement results, terminal states, id lists, the
  * descendant tree, and inherited / validated execution budgets.
@@ -14,11 +15,12 @@ import type {
 } from './TaskContracts';
 
 export function validateResult(result: TaskCompletionResult, status: string): void {
-  if (!result.summary.trim()) throw new Error('Execution result summary is required.');
+  if (!result.summary.trim()) throw new AppError('TASK_ARGUMENT_INVALID', 'Execution result summary is required.');
   if (Boolean(result.resultRef) !== Boolean(result.resultHash))
-    throw new Error('Execution result reference and hash must be provided together.');
+    throw new AppError('TASK_ARGUMENT_INVALID', 'Execution result reference and hash must be provided together.');
   const expected = status === 'failed' || status === 'interrupted' ? 'blocked' : status;
-  if (result.disposition !== expected) throw new Error(`${status} execution requires ${expected} disposition.`);
+  if (result.disposition !== expected)
+    throw new AppError('TASK_ARGUMENT_INVALID', `${status} execution requires ${expected} disposition.`);
 }
 export function sameSettlement(execution: TaskExecutionRecord, options: SettleTaskExecutionOptions): boolean {
   return execution.status === options.status && JSON.stringify(execution.result) === JSON.stringify(options.result);
@@ -104,32 +106,39 @@ export function validateBudget(budget: TaskExecutionRecord['budget'], requireRem
   const nonNegative = ['toolCalls', 'subagents', 'childDepth'] as const;
   const optionalNonNegative = ['maxToolCalls', 'maxSubagents', 'maxChildDepth'] as const;
   for (const key of nonNegative)
-    if (!Number.isFinite(budget[key]) || budget[key] < 0) throw new Error(`Invalid task execution budget: ${key}.`);
+    if (!Number.isFinite(budget[key]) || budget[key] < 0)
+      throw new AppError('TASK_ARGUMENT_INVALID', `Invalid task execution budget: ${key}.`);
   for (const key of optionalNonNegative)
     if (budget[key] !== undefined && (!Number.isFinite(budget[key]) || budget[key]! < 0))
-      throw new Error(`Invalid task execution budget: ${key}.`);
+      throw new AppError('TASK_ARGUMENT_INVALID', `Invalid task execution budget: ${key}.`);
   if (budget.maxToolCalls !== undefined && budget.toolCalls > budget.maxToolCalls)
-    throw new Error(
+    throw new AppError(
+      'TASK_STATE_INVALID',
       `Task execution tool-call budget is already exhausted: consumed ${budget.toolCalls} of ${budget.maxToolCalls}.`,
     );
   if (budget.maxSubagents !== undefined && budget.subagents > budget.maxSubagents)
-    throw new Error(
+    throw new AppError(
+      'TASK_STATE_INVALID',
       `Task execution subagent budget is already exhausted: started ${budget.subagents} of ${budget.maxSubagents}.`,
     );
   if (budget.maxChildDepth !== undefined && budget.childDepth > budget.maxChildDepth)
-    throw new Error(
+    throw new AppError(
+      'TASK_STATE_INVALID',
       `Task execution child-depth budget is exceeded: depth ${budget.childDepth} of at most ${budget.maxChildDepth}.`,
     );
   if (
     !Number.isFinite(budget.startedAt) ||
     (budget.deadlineAt !== undefined && (!Number.isFinite(budget.deadlineAt) || budget.deadlineAt < 0))
   )
-    throw new Error('Task execution deadline is invalid.');
+    throw new AppError('TASK_ARGUMENT_INVALID', 'Task execution deadline is invalid.');
   // A running execution may report its final usage after its deadline. The
   // deadline still bars starting a new execution, but must not prevent the
   // expired execution from recording consumption and settling its result.
   if (requireRemainingTime && budget.deadlineAt !== undefined && budget.deadlineAt <= Date.now())
-    throw new Error(`Task execution deadline is expired: it ended at ${new Date(budget.deadlineAt).toISOString()}.`);
+    throw new AppError(
+      'TASK_STATE_INVALID',
+      `Task execution deadline is expired: it ended at ${new Date(budget.deadlineAt).toISOString()}.`,
+    );
 }
 
 export function validateRootBudget(budget: TaskRootBudgetRecord): void {
@@ -143,10 +152,11 @@ export function validateRootBudget(budget: TaskRootBudgetRecord): void {
     budget.startedAt,
     budget.updatedAt,
   ];
-  if (values.some((value) => !Number.isFinite(value) || value < 0)) throw new Error('Invalid root Task budget.');
+  if (values.some((value) => !Number.isFinite(value) || value < 0))
+    throw new AppError('TASK_ARGUMENT_INVALID', 'Invalid root Task budget.');
   const exhausted = rootBudgetExhaustion(budget);
   if (budget.toolCalls > budget.maxToolCalls || budget.subagents > budget.maxSubagents) {
-    throw new Error(exhausted ?? 'Root Task budget is exhausted.');
+    throw new AppError('TASK_STATE_INVALID', exhausted ?? 'Root Task budget is exhausted.');
   }
 }
 

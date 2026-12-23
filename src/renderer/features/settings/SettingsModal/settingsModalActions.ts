@@ -52,7 +52,7 @@ export function createSettingsModalActions({
   adoptView,
   rebaseAgentDrafts,
 }: SettingsModalActionsOptions) {
-  /** Settings main committed outside autosave (import, override deletion, trust) become the store's view and the Agent drafts. */
+  /** Settings main committed outside autosave (import, trust) become the store's view and the Agent drafts. */
   const adoptAgentSettings = (view: SettingsView) => {
     adoptView(view);
     rebaseAgentDrafts(view.agents.definitions);
@@ -161,13 +161,6 @@ export function createSettingsModalActions({
     await patchSettings(ops);
   };
 
-  const previewAgentOverrideFile = (sourcePath: string) =>
-    window.electronAPI.settings.previewAgentOverrideFile(sourcePath);
-
-  const handleDeleteAgentOverrideFile = async (request: AgentOverrideFileRequest): Promise<void> => {
-    adoptAgentSettings(await window.electronAPI.settings.deleteAgentOverrideFile(request));
-  };
-
   const previewProjectAgentTrust = (sourcePath: string) =>
     window.electronAPI.settings.previewProjectAgentTrust(sourcePath);
 
@@ -217,8 +210,6 @@ export function createSettingsModalActions({
     handleSaveAgentManifests,
     handleImportAgentManifest,
     handleAgentModelOps,
-    previewAgentOverrideFile,
-    handleDeleteAgentOverrideFile,
     previewProjectAgentTrust,
     handleTrustProjectAgent,
     loadAgentBuiltinComparison,

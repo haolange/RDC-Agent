@@ -14,23 +14,25 @@ export interface OpenSignedExperiment {
  * current record, or one still designed or running. The child ran them and holds their readings, so it closes them
  * before it returns; left open, the replay change surfaces only when the parent writes its report.
  */
-export function openSignedExperiments(
+export async function openSignedExperiments(
   childSessionId: string,
   ownerSessionId: string,
   sources: { service: InvestigationArtifactService; receipts: RdcExecutionReceipts } = {
     service: investigationArtifactService,
     receipts: rdcExecutionReceipts,
   },
-): OpenSignedExperiment[] {
+): Promise<OpenSignedExperiment[]> {
   const signed = new Set(
     delegatedOutputRefs(childSessionId, RECEIPT_URI_PREFIX).map(
       ({ uri, hash }) => sources.receipts.read(ownerSessionId, { uri, expectedHash: `sha256:${hash}` }).experimentId,
     ),
   );
+  if (!signed.size) return [];
+  const snapshot = await sources.service.snapshot(ownerSessionId);
   return [...signed].flatMap((experimentId): OpenSignedExperiment[] => {
-    const entry = sources.service.currentRecordVersion(ownerSessionId, 'experiment', experimentId);
+    const entry = snapshot.currentRecordVersion('experiment', experimentId);
     if (!entry) return [{ experimentId, status: null }];
-    const { status } = sources.service.readRecord(ownerSessionId, entry.artifactId).record as ExperimentRecord;
+    const { status } = snapshot.record(entry.artifactId).record as ExperimentRecord;
     return status === 'designed' || status === 'running' ? [{ experimentId, status }] : [];
   });
 }

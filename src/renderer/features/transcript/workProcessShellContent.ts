@@ -46,8 +46,8 @@ export function presentShellContent(input: ToolContentInput): UnwrappedToolConte
 
 /** Interpreted code: the code as the command and the body, its output as preview lines. */
 export function presentInterpreterContent(input: ToolContentInput): UnwrappedToolContent {
-  const { details, argsRecord, contentText } = input;
-  const code = sanitizeContentText(stringifyPreview(argsRecord?.code ?? details?.code));
+  const { argsRecord, contentText } = input;
+  const code = sanitizeContentText(stringifyPreview(argsRecord?.code));
   const previewLines = filterEnvelopeLines(createDetailLines(contentText, SHELL_PREVIEW_MAX_LINES));
   return {
     previewKind: 'shell',

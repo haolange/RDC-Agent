@@ -11,7 +11,7 @@ vi.mock('../tasks', async (importOriginal) => ({
   getDelegatedTaskScope: () => null,
 }));
 vi.mock('./TraceProjectionRefreshService', () => ({ traceProjectionRefreshService: { schedule: vi.fn() } }));
-vi.mock('../../sessions/artifacts/SessionArtifactResolver', () => ({ sessionArtifactResolver: { read: vi.fn() } }));
+vi.mock('../../sessions/artifacts/SessionArtifactResolver', () => ({ sessionArtifactResolver: { load: vi.fn() } }));
 
 const policy = (toolCalls = 1, maxToolCalls = 100) => {
   const value = createPolicyBudgetState({ maxToolCalls, maxSubagents: 5, maxChildDepth: 3, maxWallTimeMs: 600_000 });

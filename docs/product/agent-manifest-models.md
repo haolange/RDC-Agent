@@ -12,13 +12,13 @@ Agent manifests 按 scope 解析，优先级 `builtin < user < project`，整资
 
 四个用户入口（`general` / `debugger` / `analyzer` / `optimizer`）+ 八个内部 builtin（`user-invocable: false`）：investigator、executor、researcher、reporter、verifier、structure-analyst、shader-analyst、pixel-analyst；user/project 可覆盖任一 builtin id 或新增合法自定义 id。旧的 custom-manifest fallback 已禁止；合法的自定义 id 按上述优先级解析（见 ARCHITECTURE 裁决 A）。保留 id 包括 ask/plan/edit、历史 S0 specialist id 与已退役的内部 id（generator、knowledge-scout、report-writer、pass-analyst、pipeline-analyst、resource-analyst）（见 `src/main/settings/settings-core/reservedAgentIds.ts`），禁止使用：剔出 effective snapshot 并诊断 `AGENT_ID_RESERVED_HISTORICAL`。运行时不写 user seed。设置中编辑内置 Agent 时采用 copy-on-write，向 User scope 保存整份声明；编辑 Project 覆写写回 Project scope。删除覆写后恢复下层声明。
 
-Agent ID 来自文件名 stem，不再从 frontmatter 读取 `id`。
+Agent ID 来自文件名 stem。
 
 ## Manifest 字段
 
 每个 manifest 使用 YAML frontmatter 加 Markdown instructions；完整示例见 `resources/agent-runtime/agents/debugger.agent.md`。
 
-支持的 frontmatter 字段：
+frontmatter 只接受下列字段。出现其他字段时整份判无效，诊断点名该文件与字段，按 `builtin < user < project` 回落下层：
 
 - `name`
 - `description`
@@ -36,12 +36,16 @@ Agent ID 来自文件名 stem，不再从 frontmatter 读取 `id`。
 - `skills`（强制全文 preload；空列表表示不预载，不等于不可发现）
 - `mcp-servers`
 - `handoffs`
+- `access-ceiling`、`completion-contract`（见下文）
+- `investigation-writes`（可写的调查记录种类，只能列调查记录注册表里的种类）
+- `max-turns`（正数）
+- `metadata`（对象，原样保留）
 
-已移除字段（禁止恢复）：`harness` 与 lean/standard 厚度档位。Skill 发现只有 Progressive Skill Index。
+Skill 发现只有 Progressive Skill Index。
 
-已移到 Settings 的字段：`model`、`reasoning-level`、handoff 的 `model`。声明任一字段的文件判无效（`AGENT_MANIFEST_FIELD_MOVED`），按 `builtin < user < project` 回落下层并显示点名该文件的诊断；不提供迁移或转换，用户自行从文件中去掉这些字段，或在 Agents 页对该诊断【删除覆盖】。handoff 的模型没有替代字段，目标 Agent 用自己的设置。
+模型与推理档位只在用户设置里（见「模型选择」），不是 manifest 字段；交接的目标 Agent 用自己的设置。
 
-`handoffs` support:
+`handoffs` 每项只接受下列字段，出现其他字段同样整份判无效：
 
 - `label`（基础名称；与 agent 共同构成声明交接身份）
 - `labelTranslations`（可选；仅支持 `zh-CN` / `en`，每项为非空、至多 200 字符的名称；声明时至少含一项，未知语言键拒绝）
@@ -69,9 +73,7 @@ Composer 和计划面板选择「按 Agent 配置」时，模型与推理档位�
 
 ## Tool Tokens
 
-Manifest 的工具名是 canonical token，以 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 与 `REJECTED_TOOL_TOKENS` 为准（`src/shared/constants/agentToolTokens.ts`）。Session 身份经 `runtimeContext` token 展开为 `runtime_context` 工具；RDC 只读查询用 `rdc_probe`。
-
-被拒绝的 token：`todo`、`search_codebase`、`bash`、`handoff`、`agent`、`agent_handoff` 以及旧的 RDC context token；分别改用 `task`、`glob`/`grep`、`shell`、声明交接按钮 / `subagent`、`runtimeContext`。禁止把 `agent` 静默映射到 `subagent`。
+Manifest 的工具名是 canonical token，以 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 为准（`src/shared/constants/agentToolTokens.ts`），每组工具只有一个 token；也可以直接写具体工具 id、`mcp__*` 或以 `*` 结尾的通配。其他名字诊断为未知 token，整份判无效。Session 身份经 `runtimeContext` token 展开为 `runtime_context` 工具；RDC 只读查询用 `rdcProbe`。
 
 Tasks 能力由 route 与冻结工具集决定，不是独立 profile：只读 route 仅注入 `task_list` / `task_get`；可写 route 仅在冻结工具集确实包含 mutation 工具时才宣称可写（`task_create` / `task_update` / `task_stop`）。text-only route 不接收 tool schemas，Prompt 不得模仿或反复搜索不可用的 Tasks 工具。`askUser` token 仍是用户询问工具。`debugger` / `analyzer` / `optimizer` 是 Mission Planning Orchestrator；`general` 是 Execution Orchestrator。Mission 为 plan-only（见裁决 J）；General 在 policy 允许时可使用 `shell` / `write` / `edit` / `runtimeContext`。ask/plan/edit **不是**现行 agent 身份。
 

@@ -4,7 +4,7 @@ import { AppError } from '@shared/errors/appError';
  * TurnPreparationService — prepareTurnContext (compaction / cache / effectivePlan freeze).
  */
 
-import { agentAccessCeiling, agentCompletionContract } from '@shared/types/agentManifest';
+import { agentAccessCeiling } from '@shared/types/agentManifest';
 import { charsToTokens } from '@shared/utils/tokens';
 import { resolveCompactionThresholdTokens, resolveEffectiveCompactionPercent } from '@shared/utils/contextBudget';
 import { nowMs } from '@shared/utils/id';
@@ -35,13 +35,8 @@ import { composeContext, summarizeComposition } from '../context/contextComposit
 import { agentSlotKey } from './AgentSlotRegistry';
 import { resolveExecutionScopeId } from './executionScope';
 import { combineActiveSkillAllowlists, isToolAllowedByFrozenAllowlist } from './RuntimeToolPolicy';
-import {
-  deferredToolFacts,
-  MISSION_EXECUTION_TOOL_NAMES,
-  partitionDeferredTools,
-  preactivateWorkflowTools,
-} from './deferredTools';
-import { createReviewRoutes } from './ReviewRoutes';
+import { deferredToolFacts, partitionDeferredTools, preactivateRequiredTools } from './deferredTools';
+import { assertClosingReviewRouteReady, createReviewRoutes, type ReviewTurnRoute } from './ReviewRoutes';
 import {
   countContinuationDecisions,
   type FrozenAttachmentManifestEntry,
@@ -49,6 +44,7 @@ import {
   type PreparedAgentTurnContext,
   type RuntimeToolResolver,
 } from './orchestratorTypes';
+import type { AgentModelSettings } from '@shared/types/settings';
 import type { PromptPlan } from '@shared/types/rdcRuntime';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { EffectiveAgentProfile } from '../../settings/agent-manifests/agentRuntimeTypes';
@@ -298,14 +294,9 @@ export class TurnPreparationService {
       const slotKey = agentSlotKey(executionScopeId, input.agentId);
       const toolSignature = this.deps.tools.createToolSignature(runtimeTools.definitions);
       const activatedDeferredTools = this.deps.deferredActivation.resolveActivatedSet(slotKey, toolSignature);
-      preactivateWorkflowTools(runtimeTools.definitions, activatedDeferredTools, [
-        ...preactivatedInvestigationTools(input.effectiveProfile, input.frozenDelegationCapsule),
-        ...(approvedExecutionOffer?.requiredToolIds ?? []),
-      ]);
-      const { injected, deferredMcp, deferredBuiltin } = partitionDeferredTools(
-        runtimeTools.definitions,
-        activatedDeferredTools,
-      );
+      const requiredToolIds = approvedExecutionOffer?.requiredToolIds ?? [];
+      preactivateRequiredTools(runtimeTools.definitions, activatedDeferredTools, requiredToolIds);
+      const { injected, deferred } = partitionDeferredTools(runtimeTools.definitions, activatedDeferredTools);
       const activeToolDefinitions = input.routeCapability.toolCallingMode === 'native-structured' ? injected : [];
       const toolTokens = charsToTokens(JSON.stringify(activeToolDefinitions).length);
       const fixedTokens = promptPlan.totalTokenEstimate + toolTokens;
@@ -327,7 +318,6 @@ export class TurnPreparationService {
       const computation = await turnPreparationWorkerPool.run(
         {
           messages,
-          modelId: input.requestPlan.effectiveModelId,
           messageBudget,
           imageTokenAdjustment: input.imageTokenAdjustment,
         },
@@ -351,7 +341,7 @@ export class TurnPreparationService {
       const breakdown = preparedBreakdown({
         promptPlan,
         activeTools: activeToolDefinitions,
-        deferredTools: [...deferredMcp, ...deferredBuiltin],
+        deferredTools: deferred,
         messages: compactedMessages,
         conversationTokens:
           computation.classification.summaryTokens +
@@ -482,7 +472,7 @@ export class TurnPreparationService {
           mcpConnectionErrors,
           mcpLease,
           credentialHandle: input.credentialHandle,
-          ...createReviewRoutes(turnSettings.agentModels, input, !!approvedExecution),
+          ...(await readyReviewRoutes(turnSettings.agentModels, input, !!approvedExecution)),
           promptCache,
           effectivePlan,
           approvedExecution,
@@ -496,15 +486,18 @@ export class TurnPreparationService {
 }
 
 /**
- * Mission evaluation closes its work in Investigation records, and a delegated child reads and writes the records
- * its capsule hands it. Both get the tools before the first request, so the tool list never changes mid-run and
- * the cached prefix survives the whole execution.
+ * The turn's review routes. An approved execution's own closing review must be able to run before the turn commits;
+ * a delegated child closes on its own contract and is not reviewed.
  */
-function preactivatedInvestigationTools(
-  profile: Parameters<typeof agentCompletionContract>[0],
-  capsule: import('./delegationCapsule').DelegationCapsule | undefined,
-): readonly string[] {
-  return agentCompletionContract(profile) === 'investigation-report' || capsule ? MISSION_EXECUTION_TOOL_NAMES : [];
+async function readyReviewRoutes(
+  agentModels: AgentModelSettings,
+  input: ReviewTurnRoute & { frozenDelegationCapsule?: unknown; signal?: AbortSignal },
+  approved: boolean,
+) {
+  const routes = createReviewRoutes(agentModels, input, approved);
+  if (routes.closingReview && !input.frozenDelegationCapsule)
+    await assertClosingReviewRouteReady(routes.closingReview, input.providerId, input.signal);
+  return routes;
 }
 
 /**

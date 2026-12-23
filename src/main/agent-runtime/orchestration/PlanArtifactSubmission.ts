@@ -20,6 +20,9 @@ import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/
 import { prepareInvestigationPlan } from '../../rdc/prepareInvestigationPlan';
 import { RequiredOutputsSchema, type RequiredOutput } from '../../sessions/run/investigationPlanContract';
 import { rdcSessionService } from '../../rdc/RdcSessionService';
+import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
+import { settingsService } from '../../settings/settings-core/SettingsService';
+import { toolFailureOf, toolResultMessage } from '../../runtime/toolFailure';
 import { listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import type { AgentRole } from '@shared/types/agent';
 import type { ToolCallContent, ToolResultMessage } from '../core/types';
@@ -59,17 +62,11 @@ export async function executePlanArtifact(call: PlanArtifactCall): Promise<ToolR
     const submission = readPlanSubmission(call);
     const turnHandle = await checkPlanningTurn(call, submission);
     const investigation = await freezePlanInvestigation(submission);
-    return await submitPlanForReview(call, submission, turnHandle, investigation);
+    const knowledge = planKnowledgeRetrieval(submission);
+    return await submitPlanForReview(call, submission, turnHandle, investigation, knowledge);
   } catch (error) {
-    return {
-      role: 'toolResult',
-      toolCallId: call.toolCall.id,
-      toolName: call.toolCall.name,
-      content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
-      isError: true,
-      details: error instanceof Error && error.name === 'AbortError' ? { reason: 'abort' } : undefined,
-      timestamp: Date.now(),
-    };
+    const cancelled = error instanceof Error && error.name === 'AbortError';
+    return toolResultMessage(call.toolCall, toolFailureOf(error, cancelled ? { reason: 'abort' } : undefined));
   }
 }
 
@@ -176,6 +173,40 @@ function planRequiredOutputs(
   return parsed.data;
 }
 
+/** The Agent a Mission hands knowledge and web retrieval to. */
+const KNOWLEDGE_RETRIEVAL_PROFILE_ID = 'researcher';
+
+/**
+ * An investigation plan states its knowledge retrieval for the person reviewing it. When the Mission can delegate to
+ * researcher, one researcher run must have ended in this session first; how it ended does not matter, so an empty or
+ * failed search never blocks planning, and the plan says so.
+ */
+function planKnowledgeRetrieval(submission: PlanSubmission): { heading: string; text: string } | null {
+  const { args, sessionId, runtimeContext } = submission;
+  const sourcePlan = runtimeContext.effectivePlan;
+  if (sourcePlan?.completionContract !== 'investigation-report') {
+    if (args.knowledgeRetrieval !== undefined)
+      throw new AppError('PLAN_INVESTIGATION_INVALID', 'knowledgeRetrieval requires an investigation plan.');
+    return null;
+  }
+  const text = typeof args.knowledgeRetrieval === 'string' ? args.knowledgeRetrieval.trim() : '';
+  if (!text)
+    throw new AppError(
+      'PLAN_KNOWLEDGE_RETRIEVAL_MISSING',
+      'an investigation plan states its knowledge retrieval in knowledgeRetrieval: what was searched (the knowledge base, and the web if researcher went there), what matched and how far it applies to this capture, or that nothing matched or the search failed.',
+    );
+  if (
+    sourcePlan.profileDelegates.includes(KNOWLEDGE_RETRIEVAL_PROFILE_ID) &&
+    !delegationTraceStore.endedDelegationProfiles(sessionId).has(KNOWLEDGE_RETRIEVAL_PROFILE_ID)
+  )
+    throw new AppError(
+      'PLAN_KNOWLEDGE_RETRIEVAL_MISSING',
+      'delegate the knowledge search to researcher and let it finish before submitting the plan; an empty or failed search counts once it has ended, and the plan says what happened.',
+    );
+  const heading = settingsService.snapshot().user.appearance.language === 'en' ? 'Knowledge' : '历史知识';
+  return { heading, text };
+}
+
 /** Freeze the investigation mission and the capture identities used for comparison and restoration. */
 async function freezePlanInvestigation(submission: PlanSubmission): Promise<PlanInvestigation> {
   const { args, sessionId, runtimeContext } = submission;
@@ -226,6 +257,7 @@ async function submitPlanForReview(
   submission: PlanSubmission,
   turnHandle: TurnHandle | null,
   investigation: PlanInvestigation,
+  knowledge: { heading: string; text: string } | null,
 ): Promise<ToolResultMessage> {
   const { toolCall, agentId } = call;
   const { runtimeContext, sessionId, title, summary, content, handoffOptions } = submission;
@@ -236,7 +268,7 @@ async function submitPlanForReview(
       handoff,
       investigation: investigation !== null,
     });
-  const markdown = composePlanMarkdown({ title, summary, content, investigation });
+  const markdown = composePlanMarkdown({ title, summary, content, investigation, knowledge });
   if (turnHandle) turnHandle.approvedPlan = null;
   call.onExecutionStart?.();
   const written = planArtifactWriter.writeLivePlan(sessionId, markdown);

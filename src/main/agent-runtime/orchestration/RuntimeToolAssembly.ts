@@ -14,6 +14,7 @@ import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTo
 import { createKnowledgeTools } from '../../knowledge/KnowledgeTools';
 import { createInvestigationTools } from '../../investigation/InvestigationTools';
 import { createPresentUiTool } from '../../investigation/surface/PresentUiTool';
+import { toolFailure } from '../../runtime/toolFailure';
 import { expandCanonicalToolToken, isToolAllowedByFrozenAllowlist, normalizeToolName } from './RuntimeToolPolicy';
 import { createRdcProbeTool } from './RdcProbeTool';
 import { createTaskRuntimeTools as assembleTaskRuntimeTools } from './TaskRuntimeTools';
@@ -103,6 +104,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       verificationTarget?: unknown;
       deliverables?: unknown;
       requiredOutputs?: unknown;
+      knowledgeRetrieval?: string;
     },
     { sessionId: string | null }
   > {
@@ -110,7 +112,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       name: 'plan_artifact',
       label: 'Submit Plan for Review',
       description:
-        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle any direct Task this turn started with its actual result first; approval ends the planning turn. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action, and the executing Agent creates the Tasks the plan needs.',
+        'Submit the current session plan for in-loop human review. Title, a 1-4 item summary, and Markdown content are required. Settle any direct Task this turn started with its actual result first; approval ends the planning turn. The runtime writes session://plans/plan.md and pauses until the user approves or rejects. Approval freezes the plan; the user clicks a declared continue action, and the executing Agent creates the Tasks the plan needs. The plan lives here, not in the final answer.',
       parameters: {
         type: 'object',
         required: ['title', 'summary', 'content'],
@@ -123,7 +125,11 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             maxItems: 4,
             description: 'One to four concise summary lines. Do not put the full plan here.',
           },
-          content: { type: 'string', description: 'Markdown plan body. Use ## headings for sections.' },
+          content: {
+            type: 'string',
+            description:
+              'Markdown plan body for the person reviewing it. Use ## headings for sections. The title, summary and body name passes, textures, draws and event numbers; session:// URIs, record, Task and call IDs, UUIDs and long hex hashes are refused there and go in requiredOutputs, captureScope or a final "## Execution references" section. The host appends the investigation execution contract; do not write it.',
+          },
           captureScope: {
             type: 'object',
             additionalProperties: false,
@@ -149,12 +155,19 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
             description:
               'What an investigation plan hands over beside its report. List visual_report when the user asks for a visual report; the user settings may add it. The investigation cannot complete without each approved deliverable.',
           },
+          knowledgeRetrieval: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 4000,
+            description:
+              'Required for an investigation plan, after a researcher run has ended: what was searched (the knowledge base, and the web if researcher went there), which cases matched and how far each applies to this capture, and how that sets the first check. Say so when nothing matched or the search failed. Written for the person reviewing the plan; the host shows it as its own section.',
+          },
           requiredOutputs: {
             type: 'array',
             minItems: 1,
             maxItems: 32,
             description:
-              'Required for an investigation plan: what the investigation owes, frozen with the approval. One entry per verifiable answer to the user. Whichever Tasks General creates during execution fill these keys in a completed result; completed requires every key. kind text: the value is the answer itself. kind evidence: the value lists the IDs of the current Claim, Evidence or Experiment records that support it.',
+              'Required for an investigation plan: what the investigation owes, frozen with the approval. One entry per verifiable answer to the user. Whichever Tasks General creates during execution fill these keys in a completed result; completed requires every key. kind text: the value is the answer itself. kind evidence: the value lists the IDs of the current Claim, Evidence or Experiment records that support it. Keys are distinct.',
             items: {
               type: 'object',
               additionalProperties: false,
@@ -184,16 +197,11 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
         interaction: 'plan-review',
       },
       async execute() {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: 'plan_artifact must be executed by the conversation plan review bridge.',
-            },
-          ],
-          isError: true,
-          details: { sessionId: sessionId ?? null },
-        };
+        return toolFailure(
+          'TOOL_CONTEXT_MISSING',
+          'plan_artifact must be executed by the conversation plan review bridge.',
+          { sessionId: sessionId ?? null },
+        );
       },
     };
   }

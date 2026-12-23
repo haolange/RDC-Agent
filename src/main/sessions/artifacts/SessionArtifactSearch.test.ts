@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { StorageIo } from '../../runtime/StorageIo';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { SessionArtifactResolver } from './SessionArtifactResolver';
 import { resetSessionArtifactQuotaLedger } from './SessionArtifactQuota';
 import { formatArtifactSearchReport } from './SessionArtifactTextSearch';
@@ -36,7 +37,7 @@ describe('multi-literal, multi-file artifact search', () => {
       return uri;
     });
     const files = uris.map((uri) => {
-      const read = resolver.read('owner', uri, { search: ['alpha', 'resolved_event_id'] });
+      const read = readArtifactPage(resolver, 'owner', uri, { search: ['alpha', 'resolved_event_id'] });
       return { uri, hash: read.hash, notes: [], groups: read.searchGroups ?? [] };
     });
     expect(files.map((file) => file.groups.map((group) => group.totalMatches))).toEqual([
@@ -59,7 +60,7 @@ describe('multi-literal, multi-file artifact search', () => {
       uri,
       Array.from({ length: 30 }, (_, index) => `hit ${index} ${'x'.repeat(100)}`).join('\n'),
     );
-    const read = resolver.read('owner', uri, { search: ['hit', 'xx'] });
+    const read = readArtifactPage(resolver, 'owner', uri, { search: ['hit', 'xx'] });
     const report = formatArtifactSearchReport(
       [{ uri, hash: read.hash, notes: [], groups: read.searchGroups ?? [] }],
       1700,
@@ -72,10 +73,10 @@ describe('multi-literal, multi-file artifact search', () => {
     const resolver = fixture();
     const uri = 'session://tool-outputs/ctx.txt';
     resolver.write('owner', uri, 'l1\nl2\nl3 needle\nl4\nl5\nl6');
-    const single = resolver.read('owner', uri, { search: 'needle', contextLines: 2 });
+    const single = readArtifactPage(resolver, 'owner', uri, { search: 'needle', contextLines: 2 });
     const body = JSON.parse(single.text ?? '') as { matches: Array<{ before: string[]; after: string[] }> };
     expect(body.matches[0]).toMatchObject({ before: ['l1', 'l2'], after: ['l4', 'l5'] });
-    const grouped = resolver.read('owner', uri, { search: ['needle', 'l6'], contextLines: 2 });
+    const grouped = readArtifactPage(resolver, 'owner', uri, { search: ['needle', 'l6'], contextLines: 2 });
     expect(grouped.searchGroups?.[0].matches[0]).toMatchObject({ before: ['l1', 'l2'], after: ['l4', 'l5'] });
     expect(grouped.searchGroups?.[1].matches[0]).toMatchObject({ before: ['l4', 'l5'], after: [] });
   });
@@ -84,10 +85,10 @@ describe('multi-literal, multi-file artifact search', () => {
     const resolver = fixture();
     const uri = 'session://tool-outputs/page.txt';
     resolver.write('owner', uri, 'a\na\na');
-    const first = resolver.read('owner', uri, { search: 'a', limit: 2 });
+    const first = readArtifactPage(resolver, 'owner', uri, { search: 'a', limit: 2 });
     expect(first.search).toMatchObject({ totalMatches: 3, returnedMatches: 2 });
     expect(first.next).toEqual({ offset: 3, column: 0 });
-    const second = resolver.read('owner', uri, { search: 'a', limit: 2, ...first.next });
+    const second = readArtifactPage(resolver, 'owner', uri, { search: 'a', limit: 2, ...first.next });
     expect(second.search).toMatchObject({ returnedMatches: 1 });
     expect(second.next).toBeUndefined();
   });
@@ -105,16 +106,19 @@ describe('search inside a multi-line string of a JSON view', () => {
     };
     resolver.write('owner', uri, JSON.stringify(envelope));
 
-    const flat = resolver.read('owner', uri, { decodeJson: true, search: 'OpStore %851' });
+    const flat = readArtifactPage(resolver, 'owner', uri, { decodeJson: true, search: 'OpStore %851' });
     expect(flat.multilineFields).toEqual([
       { pointer: '/content/0/text/result/data/disassembly', queries: ['OpStore %851'] },
     ]);
-    const grouped = resolver.read('owner', uri, { decodeJson: true, search: ['OpStore %851', 'OpReturn', 'absent'] });
+    const grouped = readArtifactPage(resolver, 'owner', uri, {
+      decodeJson: true,
+      search: ['OpStore %851', 'OpReturn', 'absent'],
+    });
     expect(grouped.multilineFields).toEqual([
       { pointer: '/content/0/text/result/data/disassembly', queries: ['OpStore %851', 'OpReturn'] },
     ]);
 
-    const lines = resolver.read('owner', uri, {
+    const lines = readArtifactPage(resolver, 'owner', uri, {
       decodeJson: true,
       textPointer: '/content/0/text/result/data/disassembly',
       search: ['OpStore %851'],

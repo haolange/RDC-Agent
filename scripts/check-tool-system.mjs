@@ -36,9 +36,8 @@ function walkSourceFiles(dir, out = []) {
 function main() {
   const {
     BUILTIN_AGENT_TOOL_IDS,
-    BUILTIN_AGENT_TOOL_TIERS,
     CANONICAL_TOOL_TOKEN_EXPANSIONS,
-    REJECTED_TOOL_TOKENS,
+    diagnoseManifestToolTokens,
   } = require('../src/shared/constants/agentToolTokens.ts');
   const { AGENT_WORKBENCH_TOOL_CATALOG } = require('../src/shared/constants/agentWorkbenchCatalog.ts');
   const {
@@ -109,28 +108,13 @@ function main() {
     Array.isArray(CANONICAL_TOOL_TOKEN_EXPANSIONS.task) && CANONICAL_TOOL_TOKEN_EXPANSIONS.task.includes('task_stop'),
     'CANONICAL_TOOL_TOKEN_EXPANSIONS.task must include task_stop',
   );
-  assert(REJECTED_TOOL_TOKENS.todo, 'REJECTED_TOOL_TOKENS must include todo');
-  assert(REJECTED_TOOL_TOKENS.search_codebase, 'REJECTED_TOOL_TOKENS must include search_codebase');
-  assert(REJECTED_TOOL_TOKENS.bash, 'REJECTED_TOOL_TOKENS must include bash');
+  assert(
+    diagnoseManifestToolTokens(['bash', 'todo']).length === 2,
+    'tokens outside the canonical table, tool ids, mcp__* and wildcards must be diagnosed as unknown',
+  );
   assert(BUILTIN_AGENT_TOOL_IDS.includes('shell'), 'BUILTIN_AGENT_TOOL_IDS must include shell');
   assert(!BUILTIN_AGENT_TOOL_IDS.includes('bash'), 'BUILTIN_AGENT_TOOL_IDS must not include bash');
 
-  // Core/extended tool tiering contracts.
-  for (const id of BUILTIN_AGENT_TOOL_IDS) {
-    assert(
-      BUILTIN_AGENT_TOOL_TIERS[id] === 'core' || BUILTIN_AGENT_TOOL_TIERS[id] === 'extended',
-      `BUILTIN_AGENT_TOOL_TIERS must classify ${id} as core or extended`,
-    );
-  }
-  assert(
-    Object.keys(BUILTIN_AGENT_TOOL_TIERS).length === BUILTIN_AGENT_TOOL_IDS.length,
-    'BUILTIN_AGENT_TOOL_TIERS must not contain unknown tool ids',
-  );
-  assert(BUILTIN_AGENT_TOOL_TIERS.tool_search === 'core', 'tool_search must stay core (discovery entry)');
-  assert(BUILTIN_AGENT_TOOL_TIERS.skills === 'core', 'skills must stay core (Progressive Skill discovery)');
-  assert(BUILTIN_AGENT_TOOL_TIERS.skill_read === 'core', 'skill_read must stay core (Progressive Skill load)');
-  assert(BUILTIN_AGENT_TOOL_TIERS.read_file === 'core', 'read_file must stay core');
-  assert(BUILTIN_AGENT_TOOL_TIERS.artifact_read === 'core', 'artifact_read must stay core');
   assert(
     Array.isArray(CANONICAL_TOOL_TOKEN_EXPANSIONS.read) &&
       CANONICAL_TOOL_TOKEN_EXPANSIONS.read.includes('artifact_read') &&
@@ -138,9 +122,6 @@ function main() {
       CANONICAL_TOOL_TOKEN_EXPANSIONS.read.includes('read_image'),
     'CANONICAL_TOOL_TOKEN_EXPANSIONS.read must include read_file, read_image, artifact_read',
   );
-  for (const orphan of ['delete_file', 'move_file', 'copy_file', 'notebook_edit', 'memory_write', 'memory_delete']) {
-    assert(BUILTIN_AGENT_TOOL_TIERS[orphan] === 'extended', `${orphan} must be extended (discovered via tool_search)`);
-  }
   assert(
     Array.isArray(CANONICAL_TOOL_TOKEN_EXPANSIONS['file-manage']) &&
       ['delete_file', 'move_file', 'copy_file', 'notebook_edit'].every((id) =>
@@ -167,7 +148,6 @@ function main() {
   );
   for (const id of knowledgeTools) {
     assert(BUILTIN_AGENT_TOOL_IDS.includes(id), `BUILTIN_AGENT_TOOL_IDS must include ${id}`);
-    assert(BUILTIN_AGENT_TOOL_TIERS[id] === 'extended', `${id} must be extended/deferred`);
   }
   const investigationTools = ['investigation_read', 'investigation_write', 'investigation_list'];
   assert(
@@ -177,7 +157,6 @@ function main() {
   );
   for (const id of investigationTools) {
     assert(BUILTIN_AGENT_TOOL_IDS.includes(id), `BUILTIN_AGENT_TOOL_IDS must include ${id}`);
-    assert(BUILTIN_AGENT_TOOL_TIERS[id] === 'extended', `${id} must be extended/deferred`);
   }
   assert(
     !['knowledge_write', 'knowledge_promote', 'knowledge_update', 'knowledge_deprecate'].some((id) =>
@@ -198,6 +177,15 @@ function main() {
   assert(
     /export const MCP_TOOL_NAME_PREFIX\s*=\s*['"]mcp__['"]/.test(deferredTools),
     'deferredTools MCP_TOOL_NAME_PREFIX must be mcp__',
+  );
+  const { partitionDeferredTools } = require('../src/main/agent-runtime/orchestration/deferredTools.ts');
+  const builtinPartition = partitionDeferredTools(
+    BUILTIN_AGENT_TOOL_IDS.map((name) => ({ name })),
+    new Set(),
+  );
+  assert(
+    builtinPartition.deferred.length === 0 && builtinPartition.injected.length === BUILTIN_AGENT_TOOL_IDS.length,
+    'every builtin tool is sent from the first request; only mcp__* tools are deferred',
   );
   const mcpManager = fs.readFileSync(path.join(repoRoot, 'src/main/agent-runtime/agent/MCPManager.ts'), 'utf8');
   assert(

@@ -439,7 +439,7 @@ describe('EffectiveRuntimePlan', () => {
       agentId: 'general',
       projectRootPath: 'D:/Project',
       profile: { skills: [] },
-      toolAllowlist: ['read_file', 'runtime_context', 'rdc_probe', 'rdc', 'shell'],
+      toolAllowlist: ['read_file', 'runtime_context', 'rdc_probe', 'shell'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'offline' } },

@@ -68,7 +68,9 @@ import { deriveChildPolicyBudget, flushPolicyBudgetObservers } from './Delegatio
 import { DelegationConfigurationError } from './DelegationConfigurationError';
 import { createSubagentTools, type SubagentToolHost } from './SubagentTool';
 import { preloadReviewMaterial } from './ReviewMaterialPreload';
+import { isReviewDelegation } from './DelegationMaterials';
 import { observedDeclaration, type DelegationSourceFailure } from './SubagentResultEnvelope';
+import type { InvestigationSnapshot } from '../../investigation/InvestigationSnapshot';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
 import type { ActiveTurnLookup, AgentProfileTurnOptions } from './orchestratorTypes';
@@ -94,10 +96,10 @@ export interface SystemPromptSource {
  * delegation is refused by name. A tool image cited without the receipt that produced it brings that receipt; only an
  * image no receipt lists is refused, before anything is granted.
  */
-function grantedRefsWithClosure(
+async function grantedRefsWithClosure(
   parentSessionId: string,
   requestedRefs: string[],
-): { refs: string[]; note: string; notGranted: string[] } {
+): Promise<{ refs: string[]; note: string; notGranted: string[]; closed: boolean }> {
   const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
   const parentGrant = delegatedArtifactReferences(parentSessionId);
   const parentRefs = parentGrant ? new Set(parentGrant.map((ref) => ref.uri)) : null;
@@ -112,15 +114,14 @@ function grantedRefsWithClosure(
   let closure: ReviewEvidenceClosure;
   try {
     closure = reviewEvidenceClosure(
-      investigationArtifactService,
-      owner,
+      await investigationArtifactService.snapshot(owner),
       explicitRefs,
       (uri) => !parentRefs || parentRefs.has(uri),
       (uri) => toolReceiptImageRefs(sessionArtifactResolver, owner, uri).map((image) => image.uri),
     );
   } catch (error) {
     const reason = `Runtime evidence closure unavailable: ${error instanceof Error ? error.message : String(error)}. Only the explicitly granted references are readable.`;
-    return { refs: explicitRefs, note: `${receiptNote}${reason}\n`, notGranted: [reason] };
+    return { refs: explicitRefs, note: `${receiptNote}${reason}\n`, notGranted: [reason], closed: false };
   }
   if (closure.missing.length)
     throw new AppError(
@@ -135,7 +136,7 @@ function grantedRefsWithClosure(
         (notGranted.length ? ` Not granted: ${notGranted.join(', ')}.` : '') +
         '\n'
       : '';
-  return { refs: closure.refs, note: receiptNote + closureNote, notGranted };
+  return { refs: closure.refs, note: receiptNote + closureNote, notGranted, closed: true };
 }
 
 /**
@@ -151,9 +152,9 @@ async function writtenByEarlierExecutions(parentSessionId: string, taskId: strin
 }
 
 /** Whether a record URI is still the newest version of its record. */
-function isCurrentRecord(owner: string, uri: string): boolean {
-  const entry = investigationArtifactService.findRecordRef(owner, uri);
-  return entry !== null && investigationArtifactService.currentVersion(owner, entry).artifactId === entry.artifactId;
+function isCurrentRecord(snapshot: InvestigationSnapshot, uri: string): boolean {
+  const entry = snapshot.findRecordRef(uri);
+  return entry !== null && snapshot.currentVersion(entry).artifactId === entry.artifactId;
 }
 
 /** What a child was granted, and once released, the outputs it wrote while it ran. */
@@ -170,27 +171,31 @@ function emptyChildGrant(): ChildGrant {
 }
 
 /**
- * Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. An
- * independent review also gets the records its closing check requires, already read.
+ * Freezes what the child may read (with its evidence closure) and which investigation kinds its profile may write. A
+ * review also gets the records it judges, already read, and the lines their Claims cite.
  */
 async function grantChild(
   childSessionId: string,
   parentSessionId: string,
   capsule: DelegationCapsule,
-  writeKinds: readonly string[] | undefined,
+  target: { investigationWrites?: readonly string[]; skills: readonly string[] },
   ownedTask: TaskRecord | null,
 ): Promise<ChildGrant> {
-  const granted = grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
+  const granted = await grantedRefsWithClosure(parentSessionId, delegationCapsuleArtifactRefs(capsule));
   const owner = delegatedArtifactOwner(parentSessionId) ?? parentSessionId;
   const writtenBefore = ownedTask ? await writtenByEarlierExecutions(parentSessionId, ownedTask.id) : [];
+  const others = writtenBefore.filter((uri) => !granted.refs.includes(uri));
+  const records = others.length ? await investigationArtifactService.snapshot(owner) : null;
   const release = grantDelegatedArtifactAccess(
     childSessionId,
     parentSessionId,
     granted.refs,
-    writeKinds ?? [],
+    target.investigationWrites ?? [],
     undefined,
-    writtenBefore.filter((uri) => granted.refs.includes(uri) || isCurrentRecord(owner, uri)),
+    writtenBefore.filter((uri) => !records || granted.refs.includes(uri) || isCurrentRecord(records, uri)),
   );
+  const review =
+    !!ownedTask?.executionRequirements?.independentOfTaskIds.length || isReviewDelegation(capsule, target.skills);
   const outputs: string[] = [];
   return {
     release: () => {
@@ -199,12 +204,40 @@ async function grantChild(
     },
     note:
       granted.note +
-      (ownedTask?.executionRequirements?.independentOfTaskIds.length
-        ? preloadReviewMaterial(childSessionId, delegatedArtifactOwner(parentSessionId) ?? parentSessionId)
-        : ''),
+      // Without the closure the records themselves were unreadable, and the note says so.
+      (review && granted.closed ? await preloadReviewMaterial(childSessionId, owner) : ''),
     notGranted: granted.notGranted,
     outputs,
   };
+}
+
+/** One delegated run, as the subagent tool or the background service starts it. */
+export interface SubagentRunInput {
+  parentAgentId: AgentRole;
+  parentToolCallId: string;
+  targetProfile: AgentRole;
+  capsule: DelegationCapsule;
+  parentSessionId?: string | null;
+  parentOnEvent?: (event: AgentEvent) => void;
+  projectRootPath?: string | null;
+  projectId?: string | null;
+  parentTurn?: TurnHandle | null;
+  /** The delegating turn's frozen ceiling; the child runs with the stricter of it and its own. */
+  parentAccessCeiling: AgentAccessCeiling;
+  detached?: boolean;
+  policyBudget?: TurnHandle['policyBudget'];
+  restoredPolicyBudget?: TurnHandle['policyBudget'];
+  onPolicyBudget?: (budget: TurnHandle['policyBudget']) => void;
+  subagentBudget?: TurnHandle['subagentBudget'];
+  /** The root conversation's human messages, for the child's own auto-review. */
+  reviewUserMessages?: TurnHandle['reviewUserMessages'];
+  signal?: AbortSignal | null;
+  childSessionId?: string;
+  taskId?: string;
+  executionId?: string;
+  taskExecutionGeneration?: number;
+  beforeProviderRequestMessages?: AgentProfileTurnOptions['beforeProviderRequestMessages'];
+  onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
 }
 
 /** What one delegated run returns to the delegating tool. */
@@ -258,31 +291,7 @@ export class SubagentRunner implements SubagentToolHost {
     this.startBackground = starter;
   }
 
-  async runSubagent(input: {
-    parentAgentId: AgentRole;
-    parentToolCallId: string;
-    targetProfile: AgentRole;
-    capsule: DelegationCapsule;
-    parentSessionId?: string | null;
-    parentOnEvent?: (event: AgentEvent) => void;
-    projectRootPath?: string | null;
-    projectId?: string | null;
-    parentTurn?: TurnHandle | null;
-    /** The delegating turn's frozen ceiling; the child runs with the stricter of it and its own. */
-    parentAccessCeiling: AgentAccessCeiling;
-    detached?: boolean;
-    policyBudget?: TurnHandle['policyBudget'];
-    restoredPolicyBudget?: TurnHandle['policyBudget'];
-    onPolicyBudget?: (budget: TurnHandle['policyBudget']) => void;
-    subagentBudget?: TurnHandle['subagentBudget'];
-    signal?: AbortSignal | null;
-    childSessionId?: string;
-    taskId?: string;
-    executionId?: string;
-    taskExecutionGeneration?: number;
-    beforeProviderRequestMessages?: AgentProfileTurnOptions['beforeProviderRequestMessages'];
-    onProviderRequestCommitted?: AgentProfileTurnOptions['onProviderRequestCommitted'];
-  }): Promise<SubagentRunOutcome> {
+  async runSubagent(input: SubagentRunInput): Promise<SubagentRunOutcome> {
     const capsule = input.capsule;
     const rdcDelegation = resolveRdcDelegation(capsule.domainExtensions);
     const task = capsule.task;
@@ -362,7 +371,7 @@ export class SubagentRunner implements SubagentToolHost {
         throw new AppError('POLICY_LIMIT_EXCEEDED', `maxSubagents ${policyBudget.maxSubagents}.`);
       }
       const reserved = reserveDispatchBudget(policyBudget, { toolCalls: 0, subagents: 1 });
-      if (!reserved.ok) throw new AppError('POLICY_LIMIT_EXCEEDED', `${reserved.limit}.`);
+      if (!reserved.ok) throw new AppError('POLICY_LIMIT_EXCEEDED', reserved.reason);
       await flushPolicyBudgetObservers(policyBudget);
       consumeReservedSubagentSlot(policyBudget);
     }
@@ -476,8 +485,7 @@ export class SubagentRunner implements SubagentToolHost {
           : null;
       if (input.parentSessionId) {
         try {
-          const writes = definition.investigationWrites;
-          childGrant = await grantChild(subagentSessionId, input.parentSessionId, frozenCapsule, writes, ownedTask);
+          childGrant = await grantChild(subagentSessionId, input.parentSessionId, frozenCapsule, definition, ownedTask);
         } catch (error) {
           if (error instanceof SessionArtifactError) {
             sourceFailure = { code: error.code, message: error.message };
@@ -547,6 +555,7 @@ export class SubagentRunner implements SubagentToolHost {
             signal: childAbort.signal,
             policyBudget: childPolicyBudget,
             subagentBudget: childBudget,
+            reviewUserMessages: input.reviewUserMessages ?? undefined,
             // This is the resolved child Agent's frozen route, not a parent-supplied override.
             modelOverride: {
               providerId: definition.compiledRoute!.providerId,

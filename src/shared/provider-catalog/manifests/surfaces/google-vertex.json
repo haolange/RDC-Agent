@@ -113,7 +113,19 @@
       "adapterId": "google-vertex-gemini",
       "baseUrl": "https://${GOOGLE_VERTEX_LOCATION}-aiplatform.googleapis.com/v1/projects/${GOOGLE_VERTEX_PROJECT}/locations/${GOOGLE_VERTEX_LOCATION}/publishers/google",
       "default": true,
-      "protocolOwner": "google"
+      "protocolOwner": "google",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://docs.cloud.google.com/vertex-ai/generative-ai/docs/context-cache/context-cache-overview"
+        }
+      }
     },
     {
       "id": "OpenAICompatibleChatCompletions",

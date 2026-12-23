@@ -65,7 +65,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://ai-gateway.vercel.sh/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://vercel.com/docs/ai-gateway/models-and-providers/automatic-caching"
+        }
+      }
     }
   ],
   "discovery": {

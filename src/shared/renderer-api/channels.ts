@@ -148,8 +148,6 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'settings:importAgentManifest': 'high-impact',
   'settings:saveAgentDefinition': 'high-impact',
   'settings:getAgentDefinitionCommit': 'read',
-  'settings:previewAgentOverrideFile': 'read',
-  'settings:deleteAgentOverrideFile': 'high-impact',
   'settings:previewProjectAgentTrust': 'read',
   'settings:trustProjectAgent': 'high-impact',
   'settings:getAgentBuiltinComparison': 'read',

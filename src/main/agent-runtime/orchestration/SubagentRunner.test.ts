@@ -72,6 +72,18 @@ vi.mock('../../settings/agent-manifests/AgentManifestService', () => ({
         compiledRoute: { agentId: 'debugger', providerId: 'openai', modelId: 'gpt-5.6-sol' },
       },
       {
+        id: 'analyzer',
+        enabled: true,
+        instructions: 'Analyzer profile instructions',
+        tools: [],
+        skills: [],
+        mcpServers: [],
+        handoffs: [],
+        agents: ['general'],
+        completionContract: 'investigation-report',
+        compiledRoute: { agentId: 'analyzer', providerId: 'openai', modelId: 'gpt-5.6-sol' },
+      },
+      {
         id: 'general',
         enabled: true,
         instructions: 'General profile instructions',
@@ -207,7 +219,7 @@ describe('SubagentRunner', () => {
           // The parent is told what the Task was actually settled with.
           expect(toolResult.isError).toBe(true);
           expect(JSON.stringify(toolResult.content)).toContain('partial');
-        } else expect(toolResult.isError).toBe(state !== 'prepared');
+        } else expect(toolResult.isError === true).toBe(state !== 'prepared');
         const settled = { prepared: 'completed', 'missing-proof': 'partial' } as Record<string, string>;
         expect((await registry.getTask(task.id))?.status).toBe(settled[state] ?? 'blocked');
         const execution = (await registry.listExecutions(task.id))[0];
@@ -467,7 +479,7 @@ describe('SubagentRunner', () => {
         taskId: task.id,
         profile: 'general',
       } as unknown as Record<string, unknown>);
-      expect(result.details).toMatchObject({ errorCode: 'POLICY_LIMIT_EXCEEDED' });
+      expect(result.details).toMatchObject({ code: 'POLICY_LIMIT_EXCEEDED' });
       const [execution] = await registry.listExecutions(task.id);
       expect(execution).toMatchObject({
         status: 'blocked',
@@ -566,6 +578,30 @@ describe('SubagentRunner', () => {
     } as unknown as Record<string, unknown>);
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'sess-1', taskId: 'task-1' }));
     expect(result.details).toMatchObject({ executionId: 'execution-1', generation: 3, status: 'running' });
+  });
+
+  it("hands the root's own human-message source to foreground and background children", async () => {
+    const reviewUserMessages = () => ['Why is the hair white?'];
+    const received: unknown[] = [];
+    const runner = wireSubagentRunner({
+      sendProfileMessage: async (_agentId, _content, options) => {
+        received.push(options?.reviewUserMessages);
+        return 'done';
+      },
+      systemPromptForAgent: () => 'fallback',
+      getActiveTurn: () => Object.assign(delegatingTurn(), { reviewUserMessages }),
+    });
+    const start = vi.fn(async () => ({ id: 'execution-1', generation: 1 }) as never);
+    runner.setBackgroundStarter(start);
+    const [tool] = runner.createSubagentTools('debugger', 'sess-1');
+    await tool.execute('tc-fg', testCapsule({ task: 'explore' }) as unknown as Record<string, unknown>);
+    await tool.execute('tc-bg', {
+      ...testCapsule({ task: 'explore' }),
+      taskId: 'task-1',
+      mode: 'background',
+    } as unknown as Record<string, unknown>);
+    expect(received).toEqual([reviewUserMessages]);
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ reviewUserMessages }));
   });
 
   it('runs a Task-owned child with a fresh local Capsule ledger after parent consumption', async () => {
@@ -693,6 +729,31 @@ describe('SubagentRunner', () => {
     ).rejects.toThrow(
       /SUBAGENT_DELEGATE_DENIED.*ask is not an Agent this turn may delegate to\. It may delegate to: debugger, general\./,
     );
+  });
+
+  it('never delegates to a Mission, including a Mission that omits profile and would run as itself', async () => {
+    const runner = wireSubagentRunner({
+      sendProfileMessage: async () => 'child done',
+      systemPromptForAgent: () => 'fallback',
+      getActiveTurn: () =>
+        ({
+          ...delegatingTurn(),
+          runtimePlan: { profileDelegates: ['general', 'analyzer'], accessCeiling: 'full' },
+        }) as unknown as TurnHandle,
+    });
+    const [missionTool] = runner.createSubagentTools('analyzer', 'sess-1');
+    await expect(
+      missionTool.execute('tc-self', testCapsule({ task: 'plan more' }) as unknown as Record<string, unknown>),
+    ).rejects.toThrow(
+      /SUBAGENT_DELEGATE_DENIED.*analyzer is not an Agent this turn may delegate to\. It may delegate to: general\./,
+    );
+    const [generalTool] = runner.createSubagentTools('general', 'sess-1');
+    await expect(
+      generalTool.execute(
+        'tc-mission',
+        testCapsule({ task: 'plan more', profile: 'analyzer' }) as unknown as Record<string, unknown>,
+      ),
+    ).rejects.toThrow(/SUBAGENT_DELEGATE_DENIED.*It may delegate to: general\./);
   });
 
   it.each([{ model: 'openai:gpt-5.6-sol' }, { reasoningLevel: 'low' }])(

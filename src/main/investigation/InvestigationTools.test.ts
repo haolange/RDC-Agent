@@ -16,8 +16,8 @@ import { createInvestigationTools } from './InvestigationTools';
 describe('investigation_write', () => {
   it('tells a write of a multi-variable Experiment that its result is group localization', async () => {
     const { service, sessionId } = createInvestigationHarness();
-    writeDraft(service, 'world_state', baselineWorld('base'));
-    writeDraft(service, 'claim', hypothesisClaim('base'));
+    await writeDraft(service, 'world_state', baselineWorld('base'));
+    await writeDraft(service, 'claim', hypothesisClaim('base'));
     const write = createInvestigationTools(sessionId, { service }).find((tool) => tool.name === 'investigation_write')!;
     const designed = (experimentId: string, changedVariables: string[]) =>
       write.execute(experimentId, {
@@ -70,8 +70,8 @@ describe('investigation_write', () => {
 
     it('turns a rewrite of a record id, an artifactId or any older version into a new version of the head', async () => {
       const { service, sessionId, send, text, artifactOf } = setup();
-      writeDraft(service, 'world_state', baselineWorld('base'));
-      const first = writeDraft(service, 'claim', hypothesisClaim('base', 'claim-a'));
+      await writeDraft(service, 'world_state', baselineWorld('base'));
+      const first = await writeDraft(service, 'claim', hypothesisClaim('base', 'claim-a'));
       const revise = (statement: string, extras: Record<string, unknown> = {}) =>
         send('claim', { ...hypothesisClaim('base', 'claim-a'), statement }, extras);
 
@@ -84,7 +84,7 @@ describe('investigation_write', () => {
       expect(text(fourth)).toContain(`revised\tclaim-a\tsupersedes ${artifactOf(third)}`);
       expect(artifactOf(fourth)).not.toBe(artifactOf(third));
 
-      const versions = service.recordVersions(sessionId, 'claim', 'claim-a');
+      const versions = (await service.snapshot(sessionId)).recordVersions('claim', 'claim-a');
       expect(versions.map((entry) => entry.status)).toEqual(['superseded', 'superseded', 'superseded', 'draft']);
       expect(versions.at(-1)?.supersedes).toBe(artifactOf(third));
       // Naming the head itself by supersedes is the plain case: nothing was replaced on the writer's behalf.
@@ -94,8 +94,8 @@ describe('investigation_write', () => {
 
     it('accepts a record id, an artifactId or a content URI wherever a record is cited, pinning the current hash', async () => {
       const { service, sessionId, send, read, text, artifactOf } = setup();
-      const world = writeDraft(service, 'world_state', baselineWorld('base'));
-      const claim = writeDraft(service, 'claim', hypothesisClaim('base', 'claim-a'));
+      const world = await writeDraft(service, 'world_state', baselineWorld('base'));
+      const claim = await writeDraft(service, 'claim', hypothesisClaim('base', 'claim-a'));
       const revised = await send('claim', { ...hypothesisClaim('base', 'claim-a'), statement: 'Revised.' });
       const head = artifactOf(revised);
       const challenge = (id: string, ref: string, expectedHash?: string) =>
@@ -103,7 +103,7 @@ describe('investigation_write', () => {
           status: 'ready',
           sourceRefs: [{ artifactId: ref, ...(expectedHash ? { expectedHash } : {}) }],
         });
-      const headRead = service.readRecord(sessionId, head);
+      const headRead = (await service.snapshot(sessionId)).record(head);
       for (const [id, ref] of [
         ['ch-id', 'claim-a'],
         ['ch-uri', claim.contentUri],
@@ -167,7 +167,7 @@ describe('investigation_write', () => {
       const empty = await send('world_state', baselineWorld('base'), { mission: undefined });
       expect(empty.isError).toBe(true);
       expect(text(empty)).toContain('debugger | analyzer | optimizer');
-      writeDraft(service, 'world_state', baselineWorld('base'));
+      await writeDraft(service, 'world_state', baselineWorld('base'));
       // The records it references, and the one mission the session holds, give the answer; the result says so.
       const claim = await send('claim', observedClaim('base', 'claim-a', []), { mission: undefined });
       expect(claim.details).toMatchObject({ manifest: { mission: 'debugger' } });
@@ -182,13 +182,13 @@ describe('investigation_write', () => {
         { mission: undefined },
       );
       expect(text(analyzer)).toContain('filled\tmission\tanalyzer (from the record)');
-      writeDraft(service, 'world_state', baselineWorld('opt'), { mission: 'optimizer' });
+      await writeDraft(service, 'world_state', baselineWorld('opt'), { mission: 'optimizer' });
       const mixed = await send('world_state', baselineWorld('third'), { mission: undefined });
       expect(mixed.isError).toBe(true);
       expect(text(mixed)).toContain('span debugger and analyzer and optimizer');
 
       // A ready Challenge cites the versions its body names when the model gave no sources.
-      const target = service.currentRecordVersion('inv-session', 'claim', 'claim-a')!;
+      const target = (await service.snapshot('inv-session')).currentRecordVersion('claim', 'claim-a')!;
       const ready = await send('challenge', sampleChallenge({ targetId: 'claim-a' }), { status: 'ready' });
       expect(ready.isError).not.toBe(true);
       expect(ready.details).toMatchObject({
@@ -202,7 +202,7 @@ describe('investigation_write', () => {
 
       // A projection's source level comes from the source Claim; a value that contradicts it is refused.
       const source = observedClaim('base', 'claim-src', []);
-      writeDraft(service, 'claim', source);
+      await writeDraft(service, 'claim', source);
       const {
         sourceEpistemicStatus: _status,
         sourceVerificationLevel: _level,
@@ -220,7 +220,7 @@ describe('investigation_write', () => {
 
     it('records Evidence that names no claimIds, which a Claim reaches through its own evidenceIds', async () => {
       const { service, resolver, send } = setup();
-      writeDraft(service, 'world_state', baselineWorld('base'));
+      await writeDraft(service, 'world_state', baselineWorld('base'));
       const note = seedNote(resolver);
       const { claimIds: _omitted, ...evidence } = evidenceOf('base', note, 'ev-1');
       const written = await send('evidence', evidence);

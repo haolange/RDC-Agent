@@ -118,7 +118,6 @@ export class AgentSlotRegistry {
       systemPrompt: '',
       modelProvider: '',
       modelName: '',
-      temperature: 0.7,
     };
   }
 
@@ -229,7 +228,6 @@ export interface AgentConfig {
   systemPrompt: string;
   modelProvider: LlmProviderId;
   modelName: string;
-  temperature?: number;
 }
 
 export interface AgentState {

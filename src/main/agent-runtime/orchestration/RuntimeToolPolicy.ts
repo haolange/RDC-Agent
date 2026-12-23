@@ -1,6 +1,5 @@
 import { agentAccessCeiling, DEFAULT_AGENT_ACCESS_CEILING, type AgentAccessCeiling } from '@shared/types/agentManifest';
 import {
-  BUILTIN_AGENT_TOOL_ID_SET,
   CANONICAL_TOOL_TOKEN_EXPANSIONS,
   diagnoseManifestToolTokens,
   expandCanonicalToolToken,
@@ -41,7 +40,6 @@ const RUNTIME_TOOL_ALIASES: Record<string, string> = {
   turn_complete: 'turn_complete',
   askUser: 'ask_user',
   ask_user: 'ask_user',
-  'vscode/askQuestions': 'ask_user',
   subagent: 'subagent',
   memory: 'memory_read',
   memory_search: 'memory_search',
@@ -49,16 +47,13 @@ const RUNTIME_TOOL_ALIASES: Record<string, string> = {
   memory_write: 'memory_write',
   memory_delete: 'memory_delete',
   planArtifact: 'plan_artifact',
-  artifact: 'plan_artifact',
   plan_artifact: 'plan_artifact',
   output: 'output_register',
   output_register: 'output_register',
-  'vscode/memory': 'memory_read',
   skill: 'skills',
   skills: 'skills',
   skill_read: 'skill_read',
   mcp: 'mcp',
-  MCP: 'mcp',
   runtimeContext: 'runtime_context',
   runtime_context: 'runtime_context',
   rdcProbe: 'rdc_probe',
@@ -112,11 +107,6 @@ export function isToolAllowedByFrozenAllowlist(
   const expandedAllowlist = toolAllowlist.flatMap(expandToken);
   return matchesAllowlistPattern(normalizedToolName, expandedAllowlist);
 }
-
-export function isToolAllowedForAgent(toolName: string, agentId: AgentRole): boolean {
-  return isToolAllowedByFrozenAllowlist(toolName, agentId, resolveAgentToolAllowlist(agentId));
-}
-
 export function normalizeToolName(toolName: string): string {
   return RUNTIME_TOOL_ALIASES[toolName] ?? toolName;
 }
@@ -224,8 +214,4 @@ export function combineActiveSkillAllowlists(
     active = new Set([...active].filter((name) => narrowed.includes(name)));
   }
   return active ? Array.from(active) : null;
-}
-
-export function isBuiltinAgentToolId(toolName: string): boolean {
-  return BUILTIN_AGENT_TOOL_ID_SET.has(normalizeToolName(toolName));
 }

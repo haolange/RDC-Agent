@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInvestigationHarness, SESSION_ID } from '../../testing/investigationTestFixtures';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import {
   grantDelegatedArtifactAccess,
   resolveDelegatedArtifactRead,
@@ -12,8 +13,8 @@ const uri = 'session://tool-outputs/a.md';
 const hash = 'a'.repeat(64);
 describe('delegated artifact grants', () => {
   it('freezes root ownership/hash and refuses sibling or nested scope expansion', () => {
-    const read = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['read'];
-    const release = grantDelegatedArtifactAccess('child', 'root', [uri], [], { read });
+    const loadSync = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['loadSync'];
+    const release = grantDelegatedArtifactAccess('child', 'root', [uri], [], { loadSync });
     try {
       expect(() => assertDelegatedArtifactWrite('child', uri)).toThrow(/does not authorize/);
       grantDelegatedOutput('child', 'session://investigation/new.json', hash);
@@ -28,7 +29,7 @@ describe('delegated artifact grants', () => {
         expectedHash: hash,
       });
       expect(() =>
-        grantDelegatedArtifactAccess('grandchild', 'child', ['session://tool-outputs/sibling.md'], [], { read }),
+        grantDelegatedArtifactAccess('grandchild', 'child', ['session://tool-outputs/sibling.md'], [], { loadSync }),
       ).toThrow(/exceeds/);
     } finally {
       release();
@@ -36,9 +37,9 @@ describe('delegated artifact grants', () => {
     expect(resolveDelegatedArtifactRead('child', uri).sessionId).toBe('child');
   });
   it('propagates only verified child-created outputs to its immediate parent after release', () => {
-    const read = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['read'];
-    const releaseParent = grantDelegatedArtifactAccess('parent-child', 'root', [uri], [], { read });
-    const releaseNested = grantDelegatedArtifactAccess('nested', 'parent-child', [uri], [], { read });
+    const loadSync = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['loadSync'];
+    const releaseParent = grantDelegatedArtifactAccess('parent-child', 'root', [uri], [], { loadSync });
+    const releaseNested = grantDelegatedArtifactAccess('nested', 'parent-child', [uri], [], { loadSync });
     try {
       const output = 'session://investigation/nested-output.json';
       grantDelegatedOutput('nested', output, hash);
@@ -53,10 +54,10 @@ describe('delegated artifact grants', () => {
     }
   });
   it('does not publish partial grants when an input cannot be read', () => {
-    const read = vi.fn(() => {
+    const loadSync = vi.fn(() => {
       throw new Error('hash mismatch');
-    }) as unknown as SessionArtifactResolver['read'];
-    expect(() => grantDelegatedArtifactAccess('child', 'root', [uri], [], { read })).toThrow(/hash/);
+    }) as unknown as SessionArtifactResolver['loadSync'];
+    expect(() => grantDelegatedArtifactAccess('child', 'root', [uri], [], { loadSync })).toThrow(/hash/);
     expect(resolveDelegatedArtifactRead('child', uri).sessionId).toBe('child');
   });
   it('pins the same granted version with or without an explicit matching hash and rejects changed content', () => {
@@ -68,22 +69,22 @@ describe('delegated artifact grants', () => {
     try {
       const scope = resolveDelegatedArtifactRead('reviewer', granted.uri);
       expect(resolveDelegatedArtifactRead('reviewer', granted.uri, granted.hash)).toEqual(scope);
-      expect(resolver.read(scope.sessionId, granted.uri, { expectedHash: scope.expectedHash }).text).toBe(
+      expect(readArtifactPage(resolver, scope.sessionId, granted.uri, { expectedHash: scope.expectedHash }).text).toBe(
         '{"reading":1}',
       );
       resolver.write(SESSION_ID, granted.uri, '{"reading":2}', { mimeType: 'application/json' });
-      expect(() => resolver.read(scope.sessionId, granted.uri, { expectedHash: scope.expectedHash })).toThrow(
-        /ARTIFACT_HASH_MISMATCH/,
-      );
+      expect(() =>
+        readArtifactPage(resolver, scope.sessionId, granted.uri, { expectedHash: scope.expectedHash }),
+      ).toThrow(/ARTIFACT_HASH_MISMATCH/);
     } finally {
       release();
     }
   });
   it('lets a child replace the records an earlier run of its Task wrote, never beyond its parent', () => {
-    const read = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['read'];
+    const loadSync = vi.fn(() => ({ hash })) as unknown as SessionArtifactResolver['loadSync'];
     const inherited = 'session://investigation/records/earlier.json';
     const foreign = 'session://investigation/records/foreign.json';
-    const releaseParent = grantDelegatedArtifactAccess('task-parent', 'root', [uri], [], { read }, [inherited]);
+    const releaseParent = grantDelegatedArtifactAccess('task-parent', 'root', [uri], [], { loadSync }, [inherited]);
     try {
       // The earlier output is readable and replaceable, and listed with the investigation records the child wrote.
       expect(() => assertDelegatedArtifactWrite('task-parent', inherited)).not.toThrow();
@@ -92,7 +93,7 @@ describe('delegated artifact grants', () => {
         { uri: inherited, hash },
       ]);
       // A nested child inherits only what its parent holds.
-      const releaseNested = grantDelegatedArtifactAccess('task-nested', 'task-parent', [uri], [], { read }, [
+      const releaseNested = grantDelegatedArtifactAccess('task-nested', 'task-parent', [uri], [], { loadSync }, [
         inherited,
         foreign,
       ]);

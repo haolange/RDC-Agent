@@ -15,14 +15,33 @@ it('uses the remaining parent limits when no child budget is declared', () => {
   expect(child.wallStartedAt + child.maxWallTimeMs).toBe(parent.wallStartedAt + parent.maxWallTimeMs);
 });
 describe('delegated local budget with shared accounting', () => {
+  it('says how many calls are left on the tightest ledger, so a group cut to that number is admitted', () => {
+    const parent = root();
+    const child = deriveChildPolicyBudget(parent, { maxToolCalls: 5 });
+    parent.toolCalls = 97;
+    expect(reserveDispatchBudget(child, { toolCalls: 6, subagents: 0 })).toMatchObject({
+      limit: 'maxToolCalls',
+      reason: expect.stringContaining('3 of 100 tool calls left, this group needs 6. Send at most 3'),
+    });
+    expect(reserveDispatchBudget(child, { toolCalls: 3, subagents: 0 })).toEqual({ ok: true });
+    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toMatchObject({
+      reason: expect.stringContaining('all 100 tool calls are used. Give the result now'),
+    });
+  });
   it('enforces the child one-call ceiling without narrowing the parent', () => {
     const parent = root();
     const child = deriveChildPolicyBudget(parent, { maxToolCalls: 1, maxWallTimeMs: 1000, maxSubagents: 0 });
     expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toEqual({ ok: true });
-    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toEqual({ ok: false, limit: 'maxToolCalls' });
+    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toMatchObject({
+      ok: false,
+      limit: 'maxToolCalls',
+    });
     expect(parent.toolCalls).toBe(1);
     expect(parent.maxToolCalls).toBe(100);
-    expect(reserveDispatchBudget(child, { toolCalls: 0, subagents: 1 })).toEqual({ ok: false, limit: 'maxSubagents' });
+    expect(reserveDispatchBudget(child, { toolCalls: 0, subagents: 1 })).toMatchObject({
+      ok: false,
+      limit: 'maxSubagents',
+    });
     expect(parent.subagents).toBe(0);
   });
   it('reserves across siblings and nested children atomically without double charging prepaid slots', () => {
@@ -35,7 +54,10 @@ describe('delegated local budget with shared accounting', () => {
     expect(consumeReservedSubagentSlot(parent)).toBe(false);
     const nested = deriveChildPolicyBudget(a, { maxToolCalls: 1, maxWallTimeMs: 1000 });
     expect(reserveDispatchBudget(nested, { toolCalls: 1, subagents: 0 }).ok).toBe(true);
-    expect(reserveDispatchBudget(b, { toolCalls: 1, subagents: 0 })).toEqual({ ok: false, limit: 'maxToolCalls' });
+    expect(reserveDispatchBudget(b, { toolCalls: 1, subagents: 0 })).toMatchObject({
+      ok: false,
+      limit: 'maxToolCalls',
+    });
     expect(parent.toolCalls).toBe(2);
     expect(a.toolCalls).toBe(2);
     expect(b.toolCalls).toBe(0);
@@ -47,7 +69,10 @@ describe('delegated local budget with shared accounting', () => {
     parent.wallStartedAt -= 12000;
     const child = deriveChildPolicyBudget(parent, { maxToolCalls: 8, maxWallTimeMs: 30000 });
     expect(child.wallStartedAt + child.maxWallTimeMs).toBe(parent.wallStartedAt + parent.maxWallTimeMs);
-    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toEqual({ ok: false, limit: 'maxWallTimeMs' });
+    expect(reserveDispatchBudget(child, { toolCalls: 1, subagents: 0 })).toMatchObject({
+      ok: false,
+      limit: 'maxWallTimeMs',
+    });
   });
 });
 

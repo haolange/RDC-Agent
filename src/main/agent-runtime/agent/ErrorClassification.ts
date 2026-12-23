@@ -17,6 +17,15 @@ export type ErrorCategory =
   | 'stream_protocol'
   | 'unknown';
 
+/** Provider failures that may pass on their own: the same request can succeed a moment later. */
+export const TRANSIENT_CATEGORIES: ReadonlySet<ErrorCategory> = new Set([
+  'rate_limit',
+  'overloaded',
+  'network_error',
+  'server_error',
+  'empty_stream',
+]);
+
 /** One classification rule: the category it names and whether a failure's lowercased text and status belong to it. */
 interface TextRule {
   category: ErrorCategory;
@@ -31,7 +40,8 @@ const TEXT_RULES: readonly TextRule[] = [
   {
     category: 'prompt_too_long',
     matches: (raw) =>
-      includesAny(raw, ['context_length_exceeded', 'context length', 'maximum context length']) ||
+      includesAny(raw, ['context_length_exceeded', 'context length', 'exceeds the context window']) ||
+      raw.includes('input token count exceeds') ||
       (raw.includes('prompt') && raw.includes('long')) ||
       (raw.includes('input') && raw.includes('too') && raw.includes('long')),
   },

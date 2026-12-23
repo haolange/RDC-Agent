@@ -47,9 +47,10 @@ import {
   grantDelegatedOutput,
   resolveDelegatedArtifactRead,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
-import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
+import { InvestigationSnapshot } from '../../investigation/InvestigationSnapshot';
 import { REVIEW_CLOSURE_MAX_ADDED_REFS } from '../../investigation/reviewEvidenceClosure';
 import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { createPolicyBudgetState, createSubagentBudgetState, type TurnHandle } from './TurnCoordinator';
 import { createBackgroundSubagentService } from './BackgroundSubagentService';
 import type { AgentProfileTurnOptions } from './orchestratorTypes';
@@ -124,7 +125,7 @@ it.each(['wait', 'background'] as const)(
         });
       } else {
         expect(response.isError).toBe(true);
-        expect(response.details).toMatchObject({ errorCode: 'ARTIFACT_NOT_FOUND' });
+        expect(response.details).toMatchObject({ code: 'ARTIFACT_NOT_FOUND' });
         result = JSON.parse((response.content[0] as { text: string }).text);
       }
       expect(result).toMatchObject({
@@ -175,7 +176,7 @@ it('returns a tool image cited without its read to the parent with the way to co
       mode: 'wait',
     });
     expect(response.isError).toBe(true);
-    expect(response.details).toMatchObject({ errorCode: 'ARTIFACT_IMAGE_RECEIPT_MISSING' });
+    expect(response.details).toMatchObject({ code: 'ARTIFACT_IMAGE_RECEIPT_MISSING' });
     expect(JSON.parse((response.content[0] as { text: string }).text)).toMatchObject({
       error: 'ARTIFACT_IMAGE_RECEIPT_MISSING',
       summary: expect.stringContaining("Cite the read's Evidence ref"),
@@ -321,7 +322,9 @@ it.each([
           if (hasRaw) {
             const permitted = resolveDelegatedArtifactRead(child, raw.uri, raw.hash);
             expect(
-              sessionArtifactResolver.read(permitted.sessionId, raw.uri, { expectedHash: permitted.expectedHash }).text,
+              readArtifactPage(sessionArtifactResolver, permitted.sessionId, raw.uri, {
+                expectedHash: permitted.expectedHash,
+              }).text,
             ).toBe('{"samples":[3,5,7]}');
           } else {
             expect(() => resolveDelegatedArtifactRead(child, raw.uri, raw.hash)).toThrow('frozen delegation grant');
@@ -454,7 +457,7 @@ it('grants every delegation the evidence its granted records depend on', async (
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-closure-'));
   const originalUserData = process.env.RDC_AGENT_USER_DATA;
   process.env.RDC_AGENT_USER_DATA = root;
-  const readAll = vi.spyOn(investigationArtifactService, 'readGraphRecords');
+  const readAll = vi.spyOn(InvestigationSnapshot.prototype, 'graphRecords');
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);
@@ -505,26 +508,31 @@ it('grants every delegation the evidence its granted records depend on', async (
       systemPromptForAgent: () => 'Review',
       getActiveTurn: () => delegatingTurn(),
     });
-    await runner.createSubagentTools('general', sessionId)[0]!.execute('review-closure', {
-      goal: 'Review findings',
-      task: 'Review',
-      scope: 'fixture',
-      acceptedFacts: [],
-      hypotheses: [],
-      challengeRefs: [],
-      negativePaths: [],
-      inputArtifactRefs: [source.uri, claim.uri],
-      requiredSkillIds: [],
-      stopConditions: [],
-      outputRequirements: 'Review',
-      budget: {},
-      profile: 'general',
-      mode: 'wait',
-    } as never);
+    const delegate = (callId: string, requiredSkillIds: string[]) =>
+      runner.createSubagentTools('general', sessionId)[0]!.execute(callId, {
+        goal: 'Review findings',
+        task: 'Review',
+        scope: 'fixture',
+        acceptedFacts: [],
+        hypotheses: [],
+        challengeRefs: [],
+        negativePaths: [],
+        inputArtifactRefs: [source.uri, claim.uri],
+        requiredSkillIds,
+        stopConditions: [],
+        outputRequirements: 'Review',
+        budget: {},
+        profile: 'general',
+        mode: 'wait',
+      } as never);
+    await delegate('closure', []);
     expect(granted.map((ref) => ref.uri)).toEqual([source.uri, claim.uri, evidence.uri, raw.uri]);
-    expect(sendProfileMessage.mock.calls[0]![1]).toContain(
-      'Runtime evidence closure: 2 dependent record or raw artifact reference(s) were added',
-    );
+    // A review, by its method alone, also starts with the records it judges.
+    await delegate('review', ['skeptic-review']);
+    const [plain, review] = sendProfileMessage.mock.calls.map((sent) => sent[1]);
+    expect(plain).toContain('Runtime evidence closure: 2 dependent record or raw artifact reference(s) were added');
+    expect(plain).not.toContain('Review material');
+    expect(review).toContain('Review material, current versions, already counted as read (2)');
   } finally {
     readAll.mockRestore();
     if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
@@ -537,7 +545,7 @@ it('tells the parent which dependencies the grant left out', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-omitted-'));
   const originalUserData = process.env.RDC_AGENT_USER_DATA;
   process.env.RDC_AGENT_USER_DATA = root;
-  const readAll = vi.spyOn(investigationArtifactService, 'readGraphRecords');
+  const readAll = vi.spyOn(InvestigationSnapshot.prototype, 'graphRecords');
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);

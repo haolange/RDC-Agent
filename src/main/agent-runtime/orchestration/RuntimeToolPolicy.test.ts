@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import YAML from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { CANONICAL_TOOL_TOKEN_EXPANSIONS, REJECTED_TOOL_TOKENS } from '@shared/constants/agentToolTokens';
+import { CANONICAL_TOOL_TOKEN_EXPANSIONS } from '@shared/constants/agentToolTokens';
 import {
   combineActiveSkillAllowlists,
   diagnoseManifestToolTokens,
@@ -87,18 +87,10 @@ describe('RuntimeToolPolicy tool tokens', () => {
     expect(isToolAllowedByFrozenAllowlist('code_interpreter', 'optimizer', expanded)).toBe(false);
   });
 
-  it('diagnoses rejected todo and search_codebase tokens', () => {
-    const diagnostics = diagnoseManifestToolTokens(['todo', 'search_codebase', 'bash', 'task']);
-    expect(diagnostics.map((entry) => entry.token).sort()).toEqual(['bash', 'search_codebase', 'todo']);
-    expect(REJECTED_TOOL_TOKENS.todo).toMatch(/task/);
-    expect(REJECTED_TOOL_TOKENS.search_codebase).toMatch(/removed/);
-    expect(REJECTED_TOOL_TOKENS.bash).toMatch(/shell/);
-  });
-
-  it('rejects handoff and agent tokens without mapping them to a live tool', () => {
-    const diagnostics = diagnoseManifestToolTokens(['handoff', 'agent', 'agent_handoff', 'subagent']);
-    expect(diagnostics.map((entry) => entry.token).sort()).toEqual(['agent', 'agent_handoff', 'handoff']);
-    expect(expandCanonicalToolToken('handoff')).toEqual(['handoff']);
+  it('diagnoses every token that is not canonical, a tool id, mcp__* or a wildcard, without mapping it', () => {
+    const diagnostics = diagnoseManifestToolTokens(['bash', 'agent', 'todo', 'task', 'subagent', 'mcp__x', 'web*']);
+    expect(diagnostics.map((entry) => entry.token).sort()).toEqual(['agent', 'bash', 'todo']);
+    expect(diagnostics[0]!.message).toMatch(/Unknown tool token/);
     expect(expandCanonicalToolToken('agent')).toEqual(['agent']);
   });
 });

@@ -130,14 +130,38 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://bedrock-mantle.${AWS_REGION}.api.aws/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html"
+        }
+      }
     },
     {
       "id": "OpenAIResponses",
       "protocol": "OpenAIResponses",
       "adapterId": "openai-responses",
       "baseUrl": "https://bedrock-mantle.${AWS_REGION}.api.aws/openai/v1",
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html"
+        }
+      }
     }
   ],
   "discovery": {

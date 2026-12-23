@@ -26,7 +26,7 @@
 
 操作前自动审核的宿主超时、路由不可用或响应非法表示审核未完成：当前动作仍不执行，但不能投影成用户拒绝、科学实验失败或原生调用失败。沿现有审批事件保留宿主 `errorCode` 与 `reviewMethod`；模型理由文本不产生异常类别。取消优先保持取消语义，不自动重试或继承其它动作的批准。
 
-收尾复核未完成（`CLOSING_REVIEW_*`）同样不是退回：声明不生效，工具结果写明复核没能完成，从不算作通过。与操作前自动审核不同，它按以下规则重试：超时、无效或不完整的回复与暂时性 Provider 故障（限流、过载、网络、5xx、空流）由宿主在同一周期内自动重试，最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（不超过 `MAX_RETRY_AFTER_MS`），回合剩余时长不够下一次等待时提前结束，取消立即停止且不计次。一个周期用尽时宿主在同一次 `turn_complete` 内再跑一个周期；再次用尽，或遇到路由不可用、材料读不到这类重试无法改变的失败，本回合以该错误结束，调查成果保留，批准的计划保持开启。材料超出复核上下文（`CLOSING_REVIEW_CONTEXT_LIMIT`）是模型能改变的：首次告知声明太长、更短的声明可能通过，再次超限才结束本回合。
+收尾复核未完成（`CLOSING_REVIEW_*`）同样不是退回：声明不生效，工具结果写明复核没能完成，从不算作通过。与操作前自动审核不同，它按以下规则重试：超时、无效或不完整的回复与暂时性 Provider 故障（限流、过载、网络、5xx、空流）由宿主在同一周期内自动重试，最多 3 次（单次上限 90 秒），间隔 1、2 秒或 Provider 要求的等待（不超过 `MAX_RETRY_AFTER_MS`），回合剩余时长不够下一次等待时提前结束，取消立即停止且不计次。回复不合格后的重试附上不合格的原因，不重发同一份请求；没能完成时工具结果写明错误码和原因。一个周期用尽时宿主在同一次 `turn_complete` 内再跑一个周期；再次用尽，或遇到路由不可用、材料读不到这类重试无法改变的失败，本回合以该错误结束，调查成果保留，批准的计划保持开启。材料超出复核上下文（`CLOSING_REVIEW_CONTEXT_LIMIT`）是模型能改变的：首次告知声明太长、更短的声明可能通过，再次超限才结束本回合。
 
 ## 错误契约
 
@@ -35,6 +35,7 @@
 - **登记表**：`src/shared/errors/errorCodes.ts` 是封闭登记表，每个码写明分类（security / integrity / availability）与 params 的 zod schema（strict object，值为字符串或数字）；`AppError` 只接受登记过的码，新增失败就是在这里加一行并补中英文案。分类决定调用方的反应（本文三类）；params 是文案可插值的全部字段。开发与测试运行（`NODE_ENV=development` 或 Vitest）构造 `AppError` 时按 schema 校验 params，形状不符当场抛错。
 - **错误子类**：需要携带结构化字段的失败（Provider HTTP / 超时 / 流协议、RDC native 失败、adb、OAuth、工具权限、Agent 循环终止等）是 `AppError` 的子类，用登记码构造并保留 `cause` 与各自字段，所以 `errorCodeOf`、IPC 出口与 `humanizeError` 对它们一视同仁；不另写 `extends Error` 的错误类。
 - **消息形状**：`message` 保持 `CODE: detail`，日志、工具结果与诊断照旧可读；分支只看 `code`，不解析消息文本。catch 内重抛必须带 `{ cause }`，保留原始失败（ESLint `preserve-caught-error` 与错误契约规则执行；`new Error('CODE: …')` 写法被禁止）。
+- **工具结果**：失败的工具结果一定带登记码。失败只经 `toolFailure(code, text, details?)`（`src/main/runtime/toolFailure.ts`）产生，类型要求 `details.code`，缺码编译不过；抛出的 `AppError` 带自己的码；工具实现不抛普通 `Error`（ESLint 拒绝），取消用 `signal.throwIfAborted()`，归 `TOOL_CANCELLED`，中止原因带码时用它的码；系统异常由 `toolErrorCode` 归类：文件操作按 errno 归为 `FILE_NOT_FOUND`、`FILE_ALREADY_EXISTS`、`FILE_NOT_REGULAR` 或 `FILE_ACCESS_FAILED`，程序启动失败归 `PROCESS_START_FAILED`；只有第三方抛出的未知异常归 `TOOL_EXECUTION_FAILED`。宿主拒绝各有自己的码：不在冻结工具表 `TOOL_NOT_ALLOWED`、Skill 收窄 `SKILL_TOOL_DENIED`、用户拒绝 `USER_DENIED`、需要批准 `APPROVAL_REQUIRED`、编排者碰回放 `ORCHESTRATOR_REPLAY_DENIED`、执行前取消 `TOOL_CANCELLED`；权限策略与宿主规则的拒绝带决定自己的码（如 `FILE_WRITE_PROTECTED`、`ACCESS_CEILING_DENIED`），没有更具体的码才是 `TOOL_PERMISSION_DENIED`。工作轨迹、压缩事实、统计脚本与裁决回放只读 `details.code`，不从文本猜；没有码的旧会话记录归为无码。模型可达的 Task 工具链不抛裸 `Error`（ESLint 对 `src/main/agent-runtime/tasks` 执行）：状态规则、参数错误与找不到分别是 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，原说明保留为 detail，模型读到的指引不变。
 - **IPC 唯一出口**：`invokeRegistry.dispatch` 是桌面与 Browser QA 共同的出口。处理器失败时返回错误结果 `{ __rdcIpcError: { code, params, category, technical } }`：没有登记码的失败归 `INTERNAL_ERROR`，`technical` 经凭据脱敏；high-impact 通道的审计 outcome 记录同一个 `code`。成功值原样返回。处理器失败一律抛 `AppError(code, detail, { params })`，不 catch 后返回 `{ success: false, error }` 一类字符串结果（那样码会丢失）；成功时返回的就是数据本身。用户在主进程对话框里取消不是失败：返回 `null` 或 `{ cancelled: true }`。Browser QA 桥把错误结果作为 `{ success: false, error, appError }` 返回（`INTERNAL_ERROR` 为 500，其余 422）。
 - **renderer**：`createRendererApi` 在 renderer 自己的 realm 里把错误结果抛成 `RendererIpcError`（带 `code`、`params`、`category`、`channel`）。preload 只暴露按通道白名单检查的 `rdcIpc`，不在 preload 里抛错——context bridge 会剥掉自定义错误的属性。
 - **说人话**：`humanizeError(error, t, contextKey?)` 对带登记码的失败取 `errors.<CODE>` 文案并以其 params 插值；没有登记码的失败取调用方的情境文案，缺省为 `errors.INTERNAL_ERROR`。技术文本只经「复制详情」进剪贴板。每个登记码都有中英文案（`src/renderer/i18n/locales/*/errors.ts`）。`notify.failure` 发出的错误提示常驻到用户关闭，并带「复制详情」。门禁（`check:i18n`）：每个登记码都有中英文案，每个 `errors.*` 键都是登记码，文案里的占位符必须是该码 params schema 的必填字段。
@@ -103,11 +104,12 @@
 | Storage schema 损坏 | Integrity | 每次读报 `STORAGE_CORRUPT`，原件留在原处并旁存一份损坏副本（见「存储原语」） |
 | Storage 文件由其他格式写下（持久化格式不带版本号） | Integrity | 严格 schema 拒绝，报 `STORAGE_CORRUPT` 或 `STORAGE_SCHEMA` 并点名文件，原件保留；不迁移、不自动重建，也不提供转换工具。设置文件在启动时最先读取，提示删除整个数据目录与设置文件；数据目录外的知识库文件由用户按报错的文件名清理；用户编写的 `.agent.md` 声明已移走的字段时判无效并点名文件，由用户修改或删除 |
 | Settings 文件（`config.json`）损坏、无法读取或结构不合法（包括其他格式写下的文件） | Integrity（启动 fail-fast） | 启动时主进程按 `app.getLocale()` 的语言弹原生错误框（headless / Browser QA 写 stderr），说明数据格式已变更或文件损坏，写出要删除的整个数据目录（userData）与 `config.json` 的路径，说明重启后以默认设置重建，经正常资源释放后以非零状态退出，不留活锁；不转换、不修复、不改写原件。目录已不再列出的 provider 条目原样保留，不进运行时视图，记 `settings_provider_not_in_catalog` 设置诊断 |
-| Memory 跨进程锁超时 | Availability | `.memory.lock` / `.registry.lock` 记录 owner 的进程身份（pid 与 birth），活 owner 永不抢锁；身份证明已退出（pid 不存在或 birth 不同）的锁经独占回收标记串行回收，owner 记录或身份无法读取、回收标记无法安全确认失主时等待并超时，避免抢占正在初始化或新取得的锁；超时 `MEMORY_LOCK_TIMEOUT` / `PROJECT_REGISTRY_LOCK_TIMEOUT` |
+| 目录锁超时 | Availability | `.memory.lock`、知识库与调查事务的目录锁（`directoryFileLock.ts`，只有异步一套）记录 owner 的进程身份（pid 与 birth），活 owner 永不抢锁；身份证明已退出（pid 不存在或 birth 不同）的锁经独占回收标记串行回收，owner 记录或身份无法读取、回收标记无法安全确认失主时等待并超时，避免抢占正在初始化或新取得的锁；超时按属主报码，Memory 为 `MEMORY_LOCK_TIMEOUT`。项目注册表不设锁：用户数据目录由 `instance.lock` 限定为一个进程，注册表的读改写同步完成并原子替换 |
 | Session attachments.json | Integrity | 只读严格的 `{ attachments }`；纯数组、其他格式写下的文件、无法解析或结构不合法时读报 `STORAGE_CORRUPT`（旁存损坏副本，原件留在原处） |
 | Session shell-state.json | Integrity | 写入 `{ state: { cwd } }`；只存 cwd 不存 env；其他格式写下的文件、无法解析或结构不合法时读报 `STORAGE_CORRUPT`（旁存损坏副本，原件留在原处） |
 | 非法历史 `workTrace` → null | Integrity | 读边界丢弃 |
 | Context 无法装入 → `CONTEXT_CANNOT_FIT` | Integrity | hard degrade 后仍失败则报错 |
+| 自动压缩失败（`COMPACTION_*`、`CONTEXT_CANNOT_FIT`） | 随错误码 | 保留原始内容并结束本回合，`CONVERSATION_CONTEXT_COMPACTION_FAILED`；按 `AppError.code` 识别，不从文字猜，不得误报为模型请求失败；其中的暂时性 Provider 故障先按下文 ErrorRecovery 重试，耗尽后仍按 Provider 故障报告；内容超过压缩模型的窗口或输入上限时先分段压缩，只有单条消息或宿主状态自己就放不下才报 `COMPACTION_SOURCE_TOO_LARGE`，提示写明换窗口更大的模型或新建对话 |
 | 配置文件单文件 invalid + diagnostics | Integrity | 逐文件隔离，不拖垮列表 |
 | Provider stream buffer 超限 | Integrity | 8MiB fail-closed 截断会话步 |
 | 用户 Stop / abortAndJoin | Availability | join producers；丢弃迟到 event |
@@ -155,7 +157,7 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 | `rate_limit` / `network_error` / `server_error` | 均最多 **3** 次重试（`DEFAULT_MAX_RETRIES`），耗尽后 abort；`server_error` 为真实 HTTP 5xx。等待取 `max(指数退避, 服务端 Retry-After)`；服务端要求超过 **60s**（`MAX_RETRY_AFTER_MS`）时直接 abort 并写明要求的等待 |
 | `network_error`（`ProviderTimeoutError` 且 `afterContent`） | 不重试，直接 abort；`maxAttempts` 为 1 |
 | `overloaded` | HTTP **503/529**，或文案含 `at capacity` / `high demand` / `overloaded` / `service unavailable`；最多 **3** 次重试（`DEFAULT_MAX_RETRIES`）；连续 **3** 次（`OVERLOAD_SWITCH_THRESHOLD`）命中且存在不同的 fallback model 时 `switch_model` 并清零计数；无 fallback 则重试耗尽后 abort |
-| `prompt_too_long` | 先做一次 reactive compact；仍超长则 abort |
+| `prompt_too_long` | 先做一次 reactive compact；仍超长则 abort。压缩请求自己遇到它时把该段减半再发 |
 | `max_tokens` | 输出上限决策：先 reactive compact（未尝试时），再 `continue_prompt` 最多 **2** 次（`DEFAULT_MAX_RECOVERY_RETRIES`），耗尽后 abort |
 | `unknown` | 立即 abort |
 | `auth_error` | **401/403**；立即 abort |

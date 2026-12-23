@@ -38,6 +38,8 @@ const checksParams =
  */
 export class AppError extends Error {
   readonly params: ErrorParams;
+  /** The message without its code, for a caller that restates the failure. */
+  readonly detail: string;
 
   constructor(
     readonly code: ErrorCode,
@@ -47,6 +49,7 @@ export class AppError extends Error {
     super(detail ? `${code}: ${detail}` : code, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'AppError';
     this.params = options.params ?? {};
+    this.detail = detail ?? '';
     if (checksParams) errorParamsSchema(code).parse(this.params);
   }
 

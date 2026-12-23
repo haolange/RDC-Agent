@@ -590,7 +590,7 @@ describe('ConversationService work trace tool approvals', () => {
       taskSnapshot: {
         completed: 0,
         total: 1,
-        items: [{ taskId: 'task-a', title: 'One', status: 'pending', order: 0 }],
+        items: [{ taskId: 'task-a', title: 'One', status: 'pending', order: 0, number: 1 }],
       },
       toolCalls: [],
     });
@@ -608,7 +608,7 @@ describe('ConversationService work trace tool approvals', () => {
       taskSnapshot: {
         completed: 1,
         total: 1,
-        items: [{ taskId: 'task-a', title: 'One', status: 'completed', order: 0 }],
+        items: [{ taskId: 'task-a', title: 'One', status: 'completed', order: 0, number: 1 }],
       },
       toolCalls: [],
     });

@@ -8,7 +8,7 @@ import type {
   MissionCheckpoint,
 } from '@shared/types/renderdocInvestigation';
 import type { TurnCompletionInput } from '../agent-runtime/agent/TurnCompletionValidator';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 import type { InvestigationReadResult } from './investigationArtifactWrite';
 
 function hasFindings({ manifest, record }: InvestigationReadResult): boolean {
@@ -37,12 +37,11 @@ function hasFindings({ manifest, record }: InvestigationReadResult): boolean {
 
 /** An empty draft list requires a report; no results means the Agent can explain an early stop directly. */
 export function findPartialInvestigationResults(
-  service: InvestigationArtifactService,
-  sessionId: string,
+  snapshot: InvestigationSnapshot,
   mission: InvestigationMission,
   input: Pick<TurnCompletionInput, 'evidenceRefs' | 'investigationStartedAt'>,
 ): InvestigationReadResult[] | null {
-  const entries = service.list(sessionId);
+  const entries = snapshot.list();
   const drafts: InvestigationReadResult[] = [];
   let found = false;
   for (const entry of entries) {
@@ -53,7 +52,7 @@ export function findPartialInvestigationResults(
       (ref) => ref.uri === entry.contentUri && hashesEqual(ref.hash, entry.contentHash),
     );
     if (!inCycle && !cited) continue;
-    const result = service.readRecord(sessionId, entry.artifactId);
+    const result = snapshot.record(entry.artifactId);
     if (result.manifest.mission !== mission) continue;
     if (
       result.manifest.kind === 'report' &&
@@ -64,8 +63,6 @@ export function findPartialInvestigationResults(
     else found ||= hasFindings(result);
   }
   const needsReport =
-    found ||
-    drafts.length > 0 ||
-    service.hasSignedMeasurement(sessionId, input.investigationStartedAt, input.evidenceRefs ?? []);
+    found || drafts.length > 0 || snapshot.hasSignedMeasurement(input.investigationStartedAt, input.evidenceRefs ?? []);
   return needsReport ? drafts : null;
 }

@@ -11,6 +11,11 @@ export interface PromptCacheCompileInput {
   affinityScopeId?: string;
 }
 
+/** A scope whose tools include `subagent` may wait on delegated work between two of its requests. */
+function delegates(tools: readonly unknown[]): boolean {
+  return tools.some((tool) => (tool as { name?: unknown }).name === 'subagent');
+}
+
 /** A stable, opaque UUID-shaped key: the same scope always routes to the same cache. */
 function scopeAffinityKey(scopeId: string): string {
   const hex = hashScopedResource({ cacheAffinityScope: scopeId })
@@ -102,7 +107,8 @@ export class PromptCacheCompiler {
       mode: plan.mode,
       keyCarrier: plan.keyCarrier,
       breakpointCarrier: plan.breakpointCarrier,
-      ttl: plan.ttl,
+      // A parent waiting on a child often goes past the default TTL; the route's longer one keeps its prefix cached.
+      ttl: plan.delegatingTtl && delegates(input.tools) ? plan.delegatingTtl : plan.ttl,
       prefixFingerprint,
       ...(requestKey ? { requestKey } : {}),
       breakpoint,

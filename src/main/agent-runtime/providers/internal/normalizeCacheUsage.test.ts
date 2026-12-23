@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cacheHitRatePercent, finalizeProviderUsage, normalizeCacheUsage } from './normalizeCacheUsage';
+import {
+  cacheHitRatePercent,
+  finalizeProviderUsage,
+  normalizeCacheUsage,
+  splitAnthropicCacheWrite,
+} from './normalizeCacheUsage';
 
 describe('normalizeCacheUsage', () => {
   it('prefers native prompt_cache hit/miss over cacheRead', () => {
@@ -114,12 +119,61 @@ describe('finalizeProviderUsage', () => {
       cacheMissTokens: 20,
     });
   });
+
+  it('propagates cacheWriteLongTokens when present', () => {
+    const usage = finalizeProviderUsage({
+      inputTokens: 1000,
+      outputTokens: 200,
+      cacheReadTokens: 700,
+      cacheWriteTokens: 300,
+      cacheWriteLongTokens: 150,
+    });
+    expect(usage.cacheWriteLongTokens).toBe(150);
+    expect(usage.cacheWriteTokens).toBe(300);
+    expect(usage.cacheReadTokens).toBe(700);
+    expect(usage.cacheHitTokens).toBe(700);
+    expect(usage.cacheMissTokens).toBe(300);
+  });
+
+  it('omits cacheWriteLongTokens when absent', () => {
+    const usage = finalizeProviderUsage({
+      inputTokens: 500,
+      outputTokens: 100,
+      cacheWriteTokens: 50,
+    });
+    expect(usage.cacheWriteLongTokens).toBeUndefined();
+    expect(usage.cacheWriteTokens).toBe(50);
+  });
+});
+
+describe('splitAnthropicCacheWrite', () => {
+  it('returns only cacheWriteTokens when no long-lived write', () => {
+    const result = splitAnthropicCacheWrite(500, undefined);
+    expect(result).toEqual({ cacheWriteTokens: 500 });
+  });
+
+  it('returns only cacheWriteTokens when long-lived write is zero', () => {
+    const result = splitAnthropicCacheWrite(500, 0);
+    expect(result).toEqual({ cacheWriteTokens: 500 });
+  });
+
+  it('splits long-lived portion from total cache write', () => {
+    const result = splitAnthropicCacheWrite(500, 200);
+    expect(result).toEqual({ cacheWriteTokens: 500, cacheWriteLongTokens: 200 });
+  });
+
+  it('clamps long-lived write to total when it exceeds', () => {
+    const result = splitAnthropicCacheWrite(300, 999);
+    expect(result).toEqual({ cacheWriteTokens: 300, cacheWriteLongTokens: 300 });
+  });
 });
 
 describe('cacheHitRatePercent', () => {
   it('returns rounded percent and omits zero denominator', () => {
     expect(cacheHitRatePercent(80, 20)).toBe(80);
     expect(cacheHitRatePercent(1, 2)).toBe(33);
+    expect(cacheHitRatePercent(100, 0)).toBe(100);
+    expect(cacheHitRatePercent(0, 100)).toBe(0);
     expect(cacheHitRatePercent(0, 0)).toBeUndefined();
   });
 });

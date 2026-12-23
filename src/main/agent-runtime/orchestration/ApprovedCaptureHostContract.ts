@@ -19,14 +19,14 @@ export type RecoveryFacts = {
 /** What the approved capture controller asks of the main process: every capture fact and change goes through it. */
 export interface ApprovedCaptureHost {
   assertPlan(): void;
-  /** The earliest unresolved signed baseline of this session and project, if any. */
-  pendingRecord(): ReturnType<RdcLifecycleReceipts['pending']>;
+  /** The earliest unresolved signed baseline of this session and project, if any; `lease` keeps to that replay's. */
+  pendingRecord(lease?: { contextId: string; leaseVersion: number }): ReturnType<RdcLifecycleReceipts['pending']>;
   /** The owning lease when it is quarantined: only recovery may act on it. */
   quarantinedContext(): { contextId: string; leaseVersion: number } | null;
   /** The session's replay is quarantined or failed into the error phase. */
   sessionFaulted(): boolean;
-  /** Restores an unresolved baseline of any plan, or rebuilds a faulted replay, under this turn's lock. */
-  recoverSession(): Promise<void>;
+  /** Under this turn's lock: restores that unresolved baseline, or rebuilds the open faulted replay when it is null. */
+  recoverSession(baseline: InvestigationContentRef | null): Promise<void>;
   /** The owning lease is still the replay `binding` froze: its context, version, capture and replay session. */
   bindingCurrent(binding: RdcTurnBinding): boolean;
   prepareReceipts(): void;

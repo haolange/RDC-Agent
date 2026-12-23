@@ -88,6 +88,9 @@ export function createMultiSessionInvestigationHarness(ids: string[] = [SESSION_
   return { paths, resolver, service };
 }
 
+const readStoredJson = (resolver: SessionArtifactResolver, uri: string): unknown =>
+  JSON.parse(resolver.loadSync(SESSION_ID, uri).bytes.toString('utf8'));
+
 export function seedNote(resolver: SessionArtifactResolver, text = '{"note":true}') {
   const uri = formatSessionArtifactUri('investigation', 'seeds/note.json');
   const written = resolver.write(SESSION_ID, uri, `${text}\n`, { mimeType: 'application/json' });
@@ -350,7 +353,7 @@ export function writeDraft(
         executionEvidence: seedExecutionEvidence(receiptStores.get(service)!, SESSION_ID, experiment.experimentId),
       };
   }
-  return service.writeRecord(SESSION_ID, {
+  return service.writeRecord(SESSION_ID, () => ({
     kind,
     mission: extras.mission ?? 'debugger',
     title: extras.title ?? kind,
@@ -361,7 +364,7 @@ export function writeDraft(
     supersedes: extras.supersedes,
     sourceRefs: extras.sourceRefs,
     status: extras.status ?? 'draft',
-  });
+  }));
 }
 
 export function plantInvestigationRecord(
@@ -401,8 +404,7 @@ export function plantInvestigationRecord(
   );
   let artifacts: Array<Record<string, unknown>> = [];
   try {
-    const existing = resolver.read(SESSION_ID, indexUri);
-    const parsed = JSON.parse(existing.text ?? '{}') as { artifacts?: Array<Record<string, unknown>> };
+    const parsed = readStoredJson(resolver, indexUri) as { artifacts?: Array<Record<string, unknown>> };
     if (Array.isArray(parsed.artifacts)) artifacts = parsed.artifacts;
   } catch {
     artifacts = [];
@@ -443,7 +445,7 @@ export function replaceInvestigationRecordBody(
   });
   const contentHash = formatInvestigationContentHash(written.hash);
   overwriteInvestigationManifest(resolver, artifactId, { contentHash });
-  const index = JSON.parse(resolver.read(SESSION_ID, indexUri).text ?? '{}') as {
+  const index = readStoredJson(resolver, indexUri) as {
     artifacts: Array<Record<string, unknown>>;
   };
   resolver.write(
@@ -462,7 +464,7 @@ export function overwriteInvestigationManifest(
   patch: Record<string, unknown>,
 ): void {
   const manifestUri = formatSessionArtifactUri('investigation', `manifests/${artifactId}.json`);
-  const manifest = JSON.parse(resolver.read(SESSION_ID, manifestUri).text ?? '{}') as Record<string, unknown>;
+  const manifest = readStoredJson(resolver, manifestUri) as Record<string, unknown>;
   resolver.write(
     SESSION_ID,
     manifestUri,
@@ -477,7 +479,7 @@ export function overwriteInvestigationManifest(
 export function forceReadyEmptySourceRefs(resolver: SessionArtifactResolver, artifactId: string): void {
   const manifestUri = formatSessionArtifactUri('investigation', `manifests/${artifactId}.json`);
   const indexUri = formatSessionArtifactUri('investigation', 'index.json');
-  const manifest = JSON.parse(resolver.read(SESSION_ID, manifestUri).text ?? '{}') as Record<string, unknown>;
+  const manifest = readStoredJson(resolver, manifestUri) as Record<string, unknown>;
   resolver.write(
     SESSION_ID,
     manifestUri,
@@ -488,7 +490,7 @@ export function forceReadyEmptySourceRefs(resolver: SessionArtifactResolver, art
     }),
     { mimeType: 'application/json' },
   );
-  const index = JSON.parse(resolver.read(SESSION_ID, indexUri).text ?? '{}') as {
+  const index = readStoredJson(resolver, indexUri) as {
     artifacts: Array<Record<string, unknown>>;
   };
   resolver.write(
@@ -531,7 +533,7 @@ export function writeReadyReport(
   },
 ) {
   const sourceId = input.source.manifest.artifactId;
-  return service.writeRecord(SESSION_ID, {
+  return service.writeRecord(SESSION_ID, () => ({
     kind: 'report',
     mission: input.mission,
     title: `${input.mission} report`,
@@ -545,5 +547,5 @@ export function writeReadyReport(
     }),
     sourceRefs: [{ artifactId: sourceId, expectedHash: input.source.contentHash }],
     status: 'ready',
-  });
+  }));
 }

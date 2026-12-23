@@ -32,9 +32,9 @@ const plan: ConversationPlanReview = {
   handoffOptions: [],
 };
 const items = [
-  { taskId: 'inspect', title: '确认 capture 身份与事件范围', status: 'completed' as const, order: 0 },
-  { taskId: 'measure', title: '对候选瓶颈进行测量并保留来源证据', status: 'in_progress' as const, order: 1 },
-  { taskId: 'report', title: '整理结论与验证边界', status: 'pending' as const, order: 2 },
+  { taskId: 'inspect', title: '确认 capture 身份与事件范围', status: 'completed' as const, order: 0, number: 1 },
+  { taskId: 'measure', title: '对候选瓶颈进行测量并保留来源证据', status: 'in_progress' as const, order: 1, number: 2 },
+  { taskId: 'report', title: '整理结论与验证边界', status: 'pending' as const, order: 2, number: 3 },
 ];
 
 export function ComposerSample() {

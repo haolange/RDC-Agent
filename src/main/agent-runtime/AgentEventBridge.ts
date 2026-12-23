@@ -7,6 +7,7 @@ import { AppError } from '@shared/errors/appError';
 import { assertNever } from '@shared/utils/assertNever';
 import { generateEventId, nowMs } from '@shared/utils/id';
 import { isRdcProgressUpdate } from '../rdc/RdcOperationProgress';
+import { recordedFailureCode } from '../runtime/toolFailure';
 import { toSharedThinkingArtifact } from './reasoning/ReasoningArtifacts';
 import type {
   AgentEvent,
@@ -235,21 +236,24 @@ export function translateCoreToSharedAgentEvent(
   }
 }
 
+/** The refusals by policy: a tool outside the Agent's set, the active Skill's, or named in deniedTools. */
+const POLICY_DENIAL_CODES: ReadonlySet<string> = new Set(['TOOL_NOT_ALLOWED', 'SKILL_TOOL_DENIED', 'POLICY_DENIED']);
+
 /** A finished call is completed, denied by policy, or (when it reports that approval is required) an approval. */
 function translateToolExecutionEnd(
   event: Extract<AgentLoopEvent, { type: 'tool_execution_end' }>,
   context: AgentEventBridgeContext,
 ): AgentEvent {
   const sharedResult = toolResultToSharedResult(event.result, event.durationMs);
-  const approvalReason = getApprovalRequiredReason(event.result);
-  if (approvalReason) {
+  const failureCode = recordedFailureCode(event.result);
+  if (failureCode === 'APPROVAL_REQUIRED') {
     return buildSharedAgentEvent(
       'approval.requested',
       {
         approvalId: `approval-${event.toolCallId}`,
         title: `Approve ${event.toolName}`,
         status: 'pending',
-        reason: approvalReason,
+        reason: extractToolResultText(event.result),
         kind: 'tool',
         toolCallId: event.toolCallId,
         toolName: event.toolName,
@@ -257,11 +261,15 @@ function translateToolExecutionEnd(
       context,
     );
   }
-  const denialReason = getPolicyDenialReason(event.result);
-  if (denialReason) {
+  if (failureCode && POLICY_DENIAL_CODES.has(failureCode)) {
     return buildSharedAgentEvent(
       'tool.denied',
-      { toolCallId: event.toolCallId, toolName: event.toolName, reason: denialReason, result: sharedResult },
+      {
+        toolCallId: event.toolCallId,
+        toolName: event.toolName,
+        reason: extractToolResultText(event.result),
+        result: sharedResult,
+      },
       context,
     );
   }
@@ -369,18 +377,6 @@ function mapCoreStopReasonToShared(reason: StopReason): ConversationLoopStopReas
     default:
       return 'error';
   }
-}
-
-function getApprovalRequiredReason(result: ToolResultMessage): string | null {
-  if (!result.isError) return null;
-  const message = extractToolResultText(result);
-  return message.toLowerCase().includes('approval required') ? message : null;
-}
-
-function getPolicyDenialReason(result: ToolResultMessage): string | null {
-  if (!result.isError) return null;
-  const message = extractToolResultText(result);
-  return message.toLowerCase().includes('policy denied') ? message : null;
 }
 
 function extractToolResultText(result: ToolResultMessage): string {

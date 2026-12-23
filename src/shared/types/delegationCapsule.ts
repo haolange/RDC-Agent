@@ -49,6 +49,8 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
     requiredSkillIds: arraySchema,
     budget: {
       type: 'object',
+      description:
+        "Omit unless the user or the plan set a limit; the child then shares this turn's. A limit here is a hard stop: every child tool call counts, reading methods, records and artifacts and saving findings included. Only turn_complete is free.",
       additionalProperties: false,
       properties: {
         maxToolCalls: { type: 'integer', minimum: 1 },
@@ -73,7 +75,7 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
     profile: {
       ...stringSchema,
       description:
-        'Agent identity ID, e.g. general; omit to use the calling identity. Model and reasoning come from that Agent configuration.',
+        'Agent identity ID, e.g. general; omit to use the calling identity, which a Mission cannot do. Model and reasoning come from that Agent configuration.',
     },
   }),
   // The list fields are optional: omitted means empty.

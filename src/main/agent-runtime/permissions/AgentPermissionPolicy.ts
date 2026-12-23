@@ -2,6 +2,7 @@ import * as path from 'path';
 import { isToolWithinCeiling } from '@shared/constants/toolAccess';
 import { BUILTIN_AGENT_TOOL_ID_SET } from '@shared/constants/agentToolTokens';
 import { agentAccessCeiling, type AgentAccessCeiling } from '@shared/types/agentManifest';
+import { AppError } from '@shared/errors/appError';
 import { expandHomePath } from '../../platform/paths';
 import { defaultShellKind } from '../../platform/shell';
 import { toolMayRequireApproval } from '../agent/AgentTool';
@@ -15,6 +16,7 @@ import { matchShellFileToolBypass } from './shellFileToolBypass';
 import { matchesDeniedCommandPrefix, shellCommandRiskAnalyzer } from './ShellCommandRiskAnalyzer';
 import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from './PolicyCompiler';
 import { networkHostOf } from './NetworkHostGrants';
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { AgentPermissionMode, AgentPermissionSettings } from '@shared/types/settings';
 import type { CompiledPolicy, PolicyApprovalFloor } from './PolicyCompiler';
 import type { AgentTool, ToolExecutionContext } from '../agent/AgentTool';
@@ -33,6 +35,8 @@ export type AgentPermissionDecisionAction = 'allow' | 'ask_user' | 'auto_review'
 
 export interface AgentPermissionDecision {
   action: AgentPermissionDecisionAction;
+  /** The registered code a refusal carries. */
+  code?: ErrorCode;
   reason?: string;
   risk: 'low' | 'medium' | 'high';
   temporaryPathRoots: string[];
@@ -193,7 +197,7 @@ function classifyWriteTargets(
   writes: readonly string[],
   workspaceRoot: string | null,
   context?: ToolExecutionContext,
-): { denied: string } | { protectedTarget: boolean } {
+): { denied: AgentPermissionDecision } | { protectedTarget: boolean } {
   let protectedTarget = false;
   for (const target of writes) {
     let resolved = resolveToolTarget(target, workspaceRoot);
@@ -201,11 +205,16 @@ function classifyWriteTargets(
       try {
         resolved = safeResolvePath(target, workspaceRoot, context);
       } catch (error) {
-        return { denied: error instanceof Error ? error.message : String(error) };
+        return {
+          denied:
+            error instanceof AppError
+              ? denied(error.code, error.detail)
+              : denied('TOOL_PERMISSION_DENIED', error instanceof Error ? error.message : String(error)),
+        };
       }
     }
     const boundary = fileOperationBoundary(resolved);
-    if (boundary.readOnly) return { denied: `FILE_WRITE_PROTECTED: ${boundary.reason}` };
+    if (boundary.readOnly) return { denied: denied('FILE_WRITE_PROTECTED', boundary.reason) };
     protectedTarget ||= boundary.protected;
   }
   return { protectedTarget };
@@ -294,7 +303,7 @@ function classifyShellCommand(
   customRules: AgentPermissionSettings,
   workspaceRoot: string | null,
 ): AgentPermissionDecision {
-  if (!command) return denied('Shell command is empty.', 'medium');
+  if (!command) return denied('SHELL_INPUT_INVALID', 'Shell command is empty.');
   if (isCommandAllowedByRule(command, customRules)) {
     return { action: 'allow', risk: 'low', temporaryPathRoots: [] };
   }
@@ -314,8 +323,9 @@ function classifyShellCommand(
   return request(mode, `Shell command is not in the routine command set: ${command}`, 'medium');
 }
 
-function denied(reason: string, risk: AgentPermissionDecision['risk'] = 'high'): AgentPermissionDecision {
-  return { action: 'deny', reason, risk, temporaryPathRoots: [] };
+/** A refusal: the registered code that names it, and the sentence that says what to do instead. */
+function denied(code: ErrorCode, reason: string): AgentPermissionDecision {
+  return { action: 'deny', code, reason, risk: 'high', temporaryPathRoots: [] };
 }
 
 /** Decision strength lattice: allow < auto_review < ask_user < deny. */
@@ -350,7 +360,8 @@ function toolPolicyDenial(
   if (!policy) return;
   const transport = input.toolCall.name;
   for (const name of operation ? [transport, operation] : [transport]) {
-    if (isToolDeniedByPolicy(policy, name)) return { ...denied(`Policy deniedTools blocked ${name}.`), operation };
+    if (isToolDeniedByPolicy(policy, name))
+      return { ...denied('POLICY_DENIED', `Policy deniedTools blocked ${name}.`), operation };
   }
 }
 
@@ -415,8 +426,8 @@ export class AgentPermissionPolicyService {
     const ceiling = agentAccessCeiling({ accessCeiling: input.accessCeiling });
     if (!toolName.endsWith('*') && !isToolWithinCeiling(toolName, ceiling)) {
       return denied(
-        `ACCESS_CEILING_DENIED: tool "${input.toolCall.name}" exceeds the ${ceiling} ceiling. Full access cannot bypass.`,
-        'high',
+        'ACCESS_CEILING_DENIED',
+        `tool "${input.toolCall.name}" exceeds the ${ceiling} ceiling. Full access cannot bypass.`,
       );
     }
 
@@ -424,13 +435,13 @@ export class AgentPermissionPolicyService {
       !BUILTIN_AGENT_TOOL_ID_SET.has(toolName) &&
       !(toolName.startsWith('mcp__') && input.effectiveToolNames?.includes(input.toolCall.name))
     )
-      return denied(`Tool "${input.toolCall.name}" has no registered permission contract.`);
+      return denied('TOOL_PERMISSION_DENIED', `Tool "${input.toolCall.name}" has no registered permission contract.`);
 
     // Tool behaviour comes from the tool's declared spec, never from its name.
     const { spec } = input.tool;
     if (spec.capture?.nativeOperation?.(input.toolCall.arguments)) {
       if (!rdcShellBaseline)
-        return denied('RDC_PERMISSION_UNREGISTERED: shell.rdc has no registered operation policy.', 'high');
+        return denied('RDC_PERMISSION_UNREGISTERED', 'shell.rdc has no registered operation policy.');
       return applyPolicyFloor(
         input,
         rdcShellBaseline(input, mode, ceiling, (operation) => toolPolicyDenial(input, operation)),
@@ -441,7 +452,7 @@ export class AgentPermissionPolicyService {
     const blocked = toolPolicyDenial(input, replayAction ?? observed);
     if (blocked) return blocked;
     if (replayAction) {
-      if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED: replay lifecycle requires a full access ceiling.');
+      if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED', 'replay lifecycle requires a full access ceiling.');
       return applyPolicyFloor(
         input,
         {
@@ -461,10 +472,10 @@ export class AgentPermissionPolicyService {
       const command = extractStringArg(input.toolCall, spec.shellCommand);
       const hardDeny = matchShellHardDeny(command, resolveShellKind());
       if (hardDeny) {
-        return denied(`Shell command hard-denied (matched "${hardDeny}").`, 'high');
+        return denied('TOOL_PERMISSION_DENIED', `Shell command hard-denied (matched "${hardDeny}").`);
       }
       const bypass = matchShellFileToolBypass(command, resolveShellKind(), input.effectiveToolNames ?? []);
-      if (bypass) return denied(bypass);
+      if (bypass) return denied(bypass.code, bypass.reason);
     }
 
     const baseline = this.evaluateBaseline(input, permissions, mode, workspaceRoot);
@@ -482,7 +493,7 @@ export class AgentPermissionPolicyService {
   ): AgentPermissionDecision {
     const { reads, writes } = effectTargets(input.tool, input.toolCall);
     const writeClass = classifyWriteTargets(writes, workspaceRoot, input.executionContext);
-    if ('denied' in writeClass) return denied(writeClass.denied);
+    if ('denied' in writeClass) return writeClass.denied;
     if (mode === 'full-access') {
       return writeClass.protectedTarget
         ? {
@@ -507,7 +518,7 @@ export class AgentPermissionPolicyService {
           };
     const commandArgument = input.tool.spec.shellCommand;
     if (commandArgument && isCommandDeniedByRule(extractStringArg(input.toolCall, commandArgument), customRules)) {
-      return denied('Custom policy denied this command prefix (word-boundary match).');
+      return denied('POLICY_DENIED', 'Custom policy denied this command prefix (word-boundary match).');
     }
 
     const configuredWritableRoots = customRules.writableRoots.map(resolveConfiguredRoot);

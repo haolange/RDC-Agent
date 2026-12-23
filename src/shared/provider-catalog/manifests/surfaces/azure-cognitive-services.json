@@ -74,7 +74,19 @@
       "adapterId": "azure-openai-chat",
       "baseUrl": "https://${AZURE_COGNITIVE_SERVICES_RESOURCE_NAME}.openai.azure.com/openai/deployments/${AZURE_DEPLOYMENT_NAME}",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/prompt-caching"
+        }
+      }
     }
   ],
   "discovery": {

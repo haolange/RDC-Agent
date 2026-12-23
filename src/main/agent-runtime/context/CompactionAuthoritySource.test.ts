@@ -4,7 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { investigationMethodCapsule, investigationMethodCases } from '../../testing/fixtures/investigationMethodCases';
-const io = vi.hoisted(() => ({ write: vi.fn(), read: vi.fn(), resolve: vi.fn(), list: vi.fn((): string[] => []) }));
+const io = vi.hoisted(() => {
+  const loadSync = vi.fn();
+  return {
+    write: vi.fn(),
+    loadSync,
+    load: async (...args: unknown[]) => loadSync(...args),
+    resolve: vi.fn(),
+    list: vi.fn((): string[] => []),
+  };
+});
 const authority = vi.hoisted(() => ({
   tasks: [] as unknown[],
   executions: [] as unknown[],
@@ -25,7 +34,9 @@ vi.mock('../tasks/sessionTaskStore', () => ({
 }));
 vi.mock('../../investigation/InvestigationArtifactService', () => ({
   investigationArtifactService: {
-    readGraphRecords: () => authority.investigation.map((item) => ({ ...item, manifest: item.manifest })),
+    snapshot: async () => ({
+      graphRecords: () => authority.investigation.map((item) => ({ ...item, manifest: item.manifest })),
+    }),
   },
 }));
 import { registerDelegatedTaskScope } from '../tasks/DelegatedTaskScopes';
@@ -48,7 +59,7 @@ beforeEach(() => {
   // No receipted tool image exists unless a test writes one.
   io.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'rdc-absent-artifact') });
   io.write.mockReturnValue({ hash: 'a'.repeat(64) });
-  io.read.mockReturnValue({ hash: 'a'.repeat(64) });
+  io.loadSync.mockReturnValue({ hash: 'a'.repeat(64) });
 });
 describe('authoritative compaction checkpoint', () => {
   it.each(['只读调查。', '最多替换两次。', '调查画面异常。'])(
@@ -61,14 +72,14 @@ describe('authoritative compaction checkpoint', () => {
           toolName: 'shell',
           toolCallId: 'inspect',
           timestamp: 2,
-          isError: false,
+          isError: false as const,
           content: [{ type: 'text' as const, text: 'sample value 0.4' }],
         },
       ];
       const ref = await saveCompactionAuthoritySource('session', messages);
       const envelope = JSON.parse(io.write.mock.calls.at(-1)![2] as string);
       expect(JSON.parse(envelope.chunks.join('')).journalMessages).toEqual(messages);
-      expect(() => verifyCompactionAuthoritySource('session', ref)).not.toThrow();
+      await expect(verifyCompactionAuthoritySource('session', ref)).resolves.toBeUndefined();
     },
   );
   it('archives competing synthetic cases and conditional negatives as recoverable source material', async () => {
@@ -82,8 +93,8 @@ describe('authoritative compaction checkpoint', () => {
     expect(recovered.capsule.hypotheses).toHaveLength(2);
     expect(recovered.capsule.negativePaths[0].recheckWhen).toBe('capture or transfer settings change');
     expect(recovered.capsule.stopConditions[0]).toContain('replay identity is unverified');
-    expect(() => verifyCompactionAuthoritySource('session', saved)).not.toThrow();
-    expect(io.read).toHaveBeenCalledWith('session', saved.uri, { expectedHash: saved.hash, limit: 1 });
+    await expect(verifyCompactionAuthoritySource('session', saved)).resolves.toBeUndefined();
+    expect(io.loadSync).toHaveBeenCalledWith('session', saved.uri, { expectedHash: saved.hash });
   });
 
   it('preserves critical long-message tails and writes bounded lines that can be paged', async () => {
@@ -95,17 +106,18 @@ describe('authoritative compaction checkpoint', () => {
     const chunks = JSON.parse(content).chunks as string[];
     expect(JSON.parse(chunks.join('')).journalMessages[0].content).toBe(text);
     expect(serializeHandoffSourceTranscript(messages)).toContain('critical-tail');
-    expect(() => verifyCompactionAuthoritySource('session', saved)).not.toThrow();
+    await expect(verifyCompactionAuthoritySource('session', saved)).resolves.toBeUndefined();
   });
   it('fails closed on failed save or failed hash verification', async () => {
     io.write.mockImplementationOnce(() => {
       throw new Error('disk full');
     });
     await expect(saveCompactionAuthoritySource('session', [])).rejects.toThrow(/disk full/);
-    io.read.mockImplementationOnce(() => {
+    const saved = await saveCompactionAuthoritySource('session', []);
+    io.loadSync.mockImplementationOnce(() => {
       throw new Error('hash mismatch');
     });
-    await expect(saveCompactionAuthoritySource('session', [])).rejects.toThrow(/hash mismatch/);
+    await expect(verifyCompactionAuthoritySource('session', saved)).rejects.toThrow(/hash mismatch/);
   });
   it("returns only the delegated execution's granted references for compaction", async () => {
     const child = 'owner::subagent::scope';
@@ -361,12 +373,13 @@ it('recovers a split source only after checking each current part hash', async (
       return { hash: crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex') };
     });
     io.resolve.mockImplementation((_owner, uri: string) => ({ absolutePath: paths.get(uri) }));
-    io.read.mockImplementation((_owner, uri: string, options?: { expectedHash?: string }) => {
+    io.loadSync.mockImplementation((_owner, uri: string, options?: { expectedHash?: string }) => {
       const target = paths.get(uri);
       if (!target) throw new Error('missing source');
-      const hash = crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex');
+      const bytes = fs.readFileSync(target);
+      const hash = crypto.createHash('sha256').update(bytes).digest('hex');
       if (options?.expectedHash && options.expectedHash !== hash) throw new Error('hash mismatch');
-      return { hash };
+      return { hash, bytes };
     });
     const messages = Array.from({ length: 1500 }, (_, index) => ({
       role: 'user' as const,
@@ -375,7 +388,7 @@ it('recovers a split source only after checking each current part hash', async (
     }));
     const saved = await saveCompactionAuthoritySource('session', messages);
     expect(saved.parts.length).toBeGreaterThan(1);
-    expect(readCompactionAuthorityJournal('session', saved.uri, saved.hash)).toEqual(
+    expect(await readCompactionAuthorityJournal('session', saved.uri, saved.hash)).toEqual(
       projectCompactionJournalMessages('session', messages),
     );
     io.list.mockReturnValue([saved.uri]);
@@ -383,7 +396,12 @@ it('recovers a split source only after checking each current part hash', async (
       ...messages,
       { role: 'user' as const, content: 'Only the new tail belongs in this source', timestamp: 1501 },
     ];
+    const files = (uris: Array<{ uri: string }>) => uris.map(({ uri }) => uri).sort();
+    const filesRead = () => io.loadSync.mock.calls.map((call) => call[1] as string).sort();
+    io.loadSync.mockClear();
     const next = await saveCompactionAuthoritySource('session', nextMessages);
+    // The earlier segment is read once: for the hash it is linked by and for the messages it holds.
+    expect(filesRead()).toEqual(files([saved, ...saved.parts]));
     expect(next.journalPrefix).toEqual({ uri: saved.uri, hash: saved.hash, count: messages.length });
     expect(next.parts).toEqual([]);
     const nextEnvelope = JSON.parse(fs.readFileSync(paths.get(next.uri)!, 'utf8')) as { chunks: string[] };
@@ -393,15 +411,17 @@ it('recovers a split source only after checking each current part hash', async (
     };
     expect(nextSource.journalPrefix.count).toBe(messages.length);
     expect(nextSource.journalMessages).toHaveLength(1);
-    expect(readCompactionAuthorityJournal('session', next.uri, next.hash)).toEqual(
+    expect(await readCompactionAuthorityJournal('session', next.uri, next.hash)).toEqual(
       projectCompactionJournalMessages('session', nextMessages),
     );
-    expect(() => verifyCompactionAuthoritySource('session', next)).not.toThrow();
+    io.loadSync.mockClear();
+    await expect(verifyCompactionAuthoritySource('session', next)).resolves.toBeUndefined();
+    expect(filesRead()).toEqual(files([next, saved, ...saved.parts]));
     const tamperedPart = paths.get(saved.parts[0].uri)!;
     fs.appendFileSync(tamperedPart, 'changed');
-    expect(() => readCompactionAuthorityJournal('session', saved.uri, saved.hash)).toThrow('hash mismatch');
-    expect(() => readCompactionAuthorityJournal('session', next.uri, next.hash)).toThrow('hash mismatch');
-    expect(() => verifyCompactionAuthoritySource('session', next)).toThrow('hash mismatch');
+    await expect(readCompactionAuthorityJournal('session', saved.uri, saved.hash)).rejects.toThrow('hash mismatch');
+    await expect(readCompactionAuthorityJournal('session', next.uri, next.hash)).rejects.toThrow('hash mismatch');
+    await expect(verifyCompactionAuthoritySource('session', next)).rejects.toThrow('hash mismatch');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -421,11 +441,11 @@ it('indexes media by canonical #N across chained checkpoints and reads one origi
     io.resolve.mockImplementation((_owner, uri: string) => ({
       absolutePath: paths.get(uri) ?? path.join(directory, 'absent'),
     }));
-    io.read.mockImplementation((_owner, uri: string, options?: { expectedHash?: string }) => {
+    io.loadSync.mockImplementation((_owner, uri: string, options?: { expectedHash?: string }) => {
       const target = paths.get(uri);
       if (!target) throw new Error('missing source');
       if (options?.expectedHash && options.expectedHash !== sha(target)) throw new Error('hash mismatch');
-      return { hash: sha(target) };
+      return { hash: sha(target), bytes: fs.readFileSync(target) };
     });
     const first = [
       { role: 'user' as const, content: 'Find why the hair turns white.', timestamp: 1 },
@@ -446,37 +466,25 @@ it('indexes media by canonical #N across chained checkpoints and reads one origi
     expect(next.journalPrefix?.count).toBe(2);
     const media = (JSON.parse(next.context) as { media: Array<{ messageIndex: number; uri: string }> }).media;
     expect(media).toEqual([expect.objectContaining({ messageIndex: 2, blockIndex: 0 })]);
-    const read = readArchivedJournalMessage('session', next.uri, next.hash, 2);
+    const read = await readArchivedJournalMessage('session', next.uri, next.hash, 2);
     expect(read).toMatchObject({ index: 2, total: 3, truncated: false });
     expect(JSON.stringify(read.message)).toContain(`Image: ${media[0]!.uri} sha256:`);
-    expect(readArchivedJournalMessage('session', next.uri, `sha256:${next.hash}`, 0).message).toEqual(first[0]);
-    expect(() => readArchivedJournalMessage('session', next.uri, next.hash, 3)).toThrow('#0..#2');
-    expect(() => readArchivedJournalMessage('session', next.uri, undefined, 0)).toThrow('expectedHash');
+    expect((await readArchivedJournalMessage('session', next.uri, `sha256:${next.hash}`, 0)).message).toEqual(first[0]);
+    await expect(readArchivedJournalMessage('session', next.uri, next.hash, 3)).rejects.toThrow('#0..#2');
+    await expect(readArchivedJournalMessage('session', next.uri, undefined, 0)).rejects.toThrow('expectedHash');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 
-it('rejects an archived source whose journal is not the projection this module wrote', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-compaction-source-'));
-  try {
-    const target = path.join(directory, 'source.json');
-    fs.writeFileSync(
-      target,
-      JSON.stringify({
-        encoding: 'json-chunks',
-        chunks: [JSON.stringify({ journalMessages: 'not a journal', media: [] })],
-      }),
-    );
-    io.resolve.mockReturnValue({ absolutePath: target });
-    expect(() =>
-      readCompactionAuthorityJournal(
-        'session',
-        'session://tool-outputs/compaction-authority/source.json',
-        'a'.repeat(64),
-      ),
-    ).toThrow(expect.objectContaining({ code: 'CONTEXT_WINDOW_INVALID' }));
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
+it('rejects an archived source whose journal is not the projection this module wrote', async () => {
+  const chunks = [JSON.stringify({ journalMessages: 'not a journal', media: [] })];
+  io.loadSync.mockReturnValue({
+    hash: 'a'.repeat(64),
+    bytes: Buffer.from(JSON.stringify({ encoding: 'json-chunks', chunks })),
+  });
+  const uri = 'session://tool-outputs/compaction-authority/source.json';
+  await expect(readCompactionAuthorityJournal('session', uri, 'a'.repeat(64))).rejects.toMatchObject({
+    code: 'CONTEXT_WINDOW_INVALID',
+  });
 });

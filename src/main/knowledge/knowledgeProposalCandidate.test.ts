@@ -21,11 +21,11 @@ afterEach(() => {
   for (const directory of ownedDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
-function proposalSession() {
+async function proposalSession() {
   const { service, resolver, sessionId, sessionPath } = createInvestigationHarness('rdc-proposal-candidate-');
   ownedDirectories.push(sessionPath);
-  writeDraft(service, 'world_state', baselineWorld('distill-world'));
-  const claim = writeDraft(service, 'claim', observedClaim('distill-world', 'distill-claim'));
+  await writeDraft(service, 'world_state', baselineWorld('distill-world'));
+  const claim = await writeDraft(service, 'claim', observedClaim('distill-world', 'distill-claim'));
   const sourceRefs = [{ uri: claim.contentUri, expectedHash: claim.contentHash }];
   const item = {
     type: 'pattern',
@@ -35,7 +35,7 @@ function proposalSession() {
     verification: { level: 'observed', note: 'Observed in replay.' },
     sourceRefs,
   };
-  const proposal = service.writeRecord(sessionId, {
+  const proposal = await service.writeRecord(sessionId, () => ({
     kind: 'knowledge_proposal',
     mission: 'debugger',
     title: 'Distilled knowledge',
@@ -67,7 +67,7 @@ function proposalSession() {
         },
       ],
     },
-  });
+  }));
   const storeRoot = mkdtempSync(path.join(tmpdir(), 'rdc-proposal-store-'));
   ownedDirectories.push(storeRoot);
   const candidates = createDisposableCandidateService(storeRoot);
@@ -84,7 +84,7 @@ function proposalSession() {
 
 describe('knowledge_candidate_create', () => {
   it('builds Candidates from the proposal record and skips an item whose related card changed since it was compared', async () => {
-    const { create, candidates, proposal, sessionId } = proposalSession();
+    const { create, candidates, proposal, sessionId } = await proposalSession();
     const result = await create.execute(
       'from-proposal',
       {
@@ -117,7 +117,7 @@ describe('knowledge_candidate_create', () => {
   });
 
   it('fails the whole request for an item the proposal does not have or a record that is not a proposal', async () => {
-    const { create, candidates, proposal, claim, sessionId } = proposalSession();
+    const { create, candidates, proposal, claim, sessionId } = await proposalSession();
     const outOfRange = await create.execute(
       'out-of-range',
       {
@@ -145,7 +145,7 @@ describe('knowledge_candidate_create', () => {
   });
 
   it('rejects an invalid scope before writing and keeps stated cards with non-Latin titles apart', async () => {
-    const { create, candidates, sessionId } = proposalSession();
+    const { create, candidates, sessionId } = await proposalSession();
     const stated = (title: string, scope: unknown) =>
       create.execute(
         title,

@@ -6,9 +6,7 @@ export interface PromptTokenAnchorDeps {
   estimateMessages: (messages: AgentMessage[]) => number;
   /** Estimates converted LLM `Message[]` tokens via the runtime tokenizer. */
   estimateLlmMessages: (messages: Message[]) => number;
-  /** Converts durable `AgentMessage[]` into the LLM message array so trailing ephemeral blocks can be sliced cleanly. */
-  convertToLlm: (messages: AgentMessage[]) => Message[];
-  /** Current local estimate of fixed prompt overhead (system prompt + permission reserve + active tool schemas). */
+  /** Current local estimate of fixed prompt overhead (system prompt + active tool schemas). */
   estimateOverhead: () => number;
 }
 
@@ -22,26 +20,21 @@ interface AnchoredWindowState {
 interface PendingAnchoredRequest {
   requestId: string;
   window: AgentMessage[];
-  ephemeralTokens: number;
   overhead: number;
-}
-
-interface LastTransformState {
-  window: AgentMessage[];
-  convertedCount: number;
 }
 
 const PREFIX_HISTORY_MAX = 64;
 
 /**
  * Anchors prompt token prediction directly to the provider's latest reported `inputTokens`
- * for the active durable window, adding only local estimates for appended tail messages,
- * trailing ephemeral instructions, and dynamic tool-schema deltas.
+ * for the window a request sent, adding only local estimates for messages appended since and
+ * dynamic tool-schema deltas.
  */
 export class PromptTokenAnchor {
   private anchor: AnchoredWindowState | undefined;
   private pendingRequest: PendingAnchoredRequest | undefined;
-  private lastTransform: LastTransformState | undefined;
+  /** The window the last `transformContext` produced; a request sends exactly this window. */
+  private lastWindow: AgentMessage[] | undefined;
   private readonly prefixHistory: AnchoredWindowState[] = [];
   private readonly messageHashes = new WeakMap<AgentMessage, string>();
 
@@ -124,55 +117,36 @@ export class PromptTokenAnchor {
     return Math.max(0, total - prefixAtStart);
   }
 
-  /** Records the durable window produced by `transformContext` and its post-`convertToLlm` message count. */
+  /** Records the window produced by `transformContext`. */
   recordTransformResult(window: AgentMessage[]): void {
-    const snapshot = [...window];
-    this.lastTransform = {
-      window: snapshot,
-      convertedCount: this.deps.convertToLlm(snapshot).length,
-    };
+    this.lastWindow = [...window];
   }
 
   /**
-   * Predicts total prompt tokens for `llmMessages` (after `convertToLlm` and any appended
-   * ephemeral instruction) using the active durable window anchor when available.
+   * Predicts total prompt tokens for the request built from `llmMessages` (the converted last window), anchored to the
+   * provider's last report when one covers a prefix of it.
    */
   predictForLlmMessages(llmMessages: Message[]): number {
-    const last = this.lastTransform;
-    if (!last) {
+    if (!this.lastWindow) {
       const messageTokens = llmMessages.length > 0 ? this.deps.estimateLlmMessages(llmMessages) : 0;
       return this.deps.estimateOverhead() + messageTokens;
     }
-    const convertedCount = Math.min(last.convertedCount, llmMessages.length);
-    const ephemeralTail = llmMessages.slice(convertedCount);
-    const ephemeralTokens = ephemeralTail.length > 0 ? this.deps.estimateLlmMessages(ephemeralTail) : 0;
-    return this.predictWindowPromptTokens(last.window) + ephemeralTokens;
+    return this.predictWindowPromptTokens(this.lastWindow);
   }
 
-  /** Snapshots the durable window and trailing ephemeral estimate for a committed request before sending. */
-  recordCommittedRequest(requestId: string, requestMessages: Message[]): void {
-    const last = this.lastTransform;
-    if (!last) return;
-    const convertedCount = Math.min(last.convertedCount, requestMessages.length);
-    const ephemeralTail = requestMessages.slice(convertedCount);
-    this.pendingRequest = {
-      requestId,
-      window: last.window,
-      ephemeralTokens: ephemeralTail.length > 0 ? this.deps.estimateLlmMessages(ephemeralTail) : 0,
-      overhead: this.deps.estimateOverhead(),
-    };
+  /** Snapshots the window a committed request sends, before sending it. */
+  recordCommittedRequest(requestId: string): void {
+    if (!this.lastWindow) return;
+    this.pendingRequest = { requestId, window: this.lastWindow, overhead: this.deps.estimateOverhead() };
   }
 
-  /**
-   * Anchors future predictions to the provider's reported `inputTokens` after subtracting
-   * trailing non-durable ephemeral tokens. Ignores non-positive reports without corrupting state.
-   */
+  /** Anchors future predictions to the provider's reported `inputTokens`. Ignores non-positive reports. */
   observeResponseUsage(requestId: string, reportedInputTokens: number): void {
     const pending = this.pendingRequest;
     if (!pending || pending.requestId !== requestId) return;
     this.pendingRequest = undefined;
     if (!Number.isFinite(reportedInputTokens) || reportedInputTokens <= 0) return;
-    this.setAnchor(pending.window, Math.max(0, reportedInputTokens - pending.ephemeralTokens), pending.overhead);
+    this.setAnchor(pending.window, reportedInputTokens, pending.overhead);
   }
 
   /**

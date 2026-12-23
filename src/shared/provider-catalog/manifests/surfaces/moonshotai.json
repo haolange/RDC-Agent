@@ -70,14 +70,38 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://api.moonshot.ai/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "five-minutes",
+          "evidence": "https://platform.kimi.ai/docs/guide/context-caching.md"
+        }
+      }
     },
     {
       "id": "AnthropicMessages",
       "protocol": "AnthropicMessages",
       "adapterId": "anthropic-messages",
       "baseUrl": "https://api.moonshot.ai/anthropic/v1",
-      "protocolOwner": "anthropic"
+      "protocolOwner": "anthropic",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "five-minutes",
+          "evidence": "https://platform.kimi.ai/docs/guide/context-caching.md"
+        }
+      }
     }
   ],
   "discovery": {

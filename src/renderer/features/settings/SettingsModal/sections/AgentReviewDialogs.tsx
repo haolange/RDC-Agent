@@ -1,5 +1,4 @@
 import { AgentBuiltinDiffDialog } from './AgentBuiltinDiffDialog';
-import { AgentOverrideDeleteDialog } from './AgentOverrideDeleteDialog';
 import { ProjectAgentTrustDialog } from './ProjectAgentTrustDialog';
 import type { useAgentModelControls } from './useAgentModelControls';
 
@@ -20,13 +19,6 @@ export function AgentReviewDialogs({
             models.closeBuiltinDiff();
             onRestore();
           }}
-        />
-      ) : null}
-      {models.overrideDelete ? (
-        <AgentOverrideDeleteDialog
-          target={models.overrideDelete}
-          onConfirm={models.confirmOverrideDelete}
-          onClose={models.closeOverrideDelete}
         />
       ) : null}
       {models.trustReview ? (

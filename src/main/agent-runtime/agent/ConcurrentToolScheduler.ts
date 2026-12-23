@@ -16,6 +16,8 @@ export interface ConcurrentDispatchReservation {
 export interface ConcurrentDispatchReservationFailure {
   ok: false;
   limit: string;
+  /** The refusal as the model reads it: the limit, what is left and what to do. */
+  reason: string;
 }
 
 export type ConcurrentDispatchReserveResult = ConcurrentDispatchReservation | ConcurrentDispatchReservationFailure;
@@ -25,7 +27,7 @@ export interface ConcurrentToolSchedulerInput<TCall, TResult> {
   isSafe: (call: TCall, index: number) => boolean;
   reserve: (group: readonly TCall[]) => ConcurrentDispatchReserveResult;
   executeOne: (call: TCall, index: number) => Promise<TResult>;
-  createBudgetFailure: (call: TCall, index: number, limit: string) => TResult;
+  createBudgetFailure: (call: TCall, index: number, refusal: ConcurrentDispatchReservationFailure) => TResult;
   createNotStarted: (call: TCall, index: number, reason: string) => TResult;
   /** A failed result whose call may have changed state; later state-changing calls are then held back. */
   blocksLaterCalls?: (call: TCall, index: number, result: TResult) => boolean;
@@ -82,7 +84,7 @@ export async function executeConcurrentToolGroups<TCall, TResult>(
 
     const reservation = input.reserve(runnable.map((index) => input.calls[index]));
     if (!reservation.ok) {
-      fill(runnable, (call, index) => input.createBudgetFailure(call, index, reservation.limit));
+      fill(runnable, (call, index) => input.createBudgetFailure(call, index, reservation));
       stopReason = `policy limit ${reservation.limit} reached`;
       continue;
     }

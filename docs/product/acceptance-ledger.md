@@ -1,5 +1,84 @@
 # Acceptance Ledger
 
+## 2026-12-23：WhiteHair 跨 Provider 续测（S1、S3、S4）
+
+- 提交：`7509c2e29`（RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`，darwin，Auto-review，阈值 80%。未点恢复原位置，General 临时从 ChatGPT Account Sol high 切到 Google AI Studio Gemini 4 Hydrogen，结束后恢复按智能体配置及 Max。
+- 证据：`.local/I1222/S/WhiteHair-S.zip`、`.local/I1222/S/result.json`、`.local/I1222/S/resource-diff.json`。
+- S1 通过，首个主链请求实报输入 299,936 token，新增压缩 0 次。S3 通过，General 自行读取事件 3029，未出现 `RDC_RECOVERY_SCOPE_INVALID`。S4 未触发，`task_get` 调用 0 次。
+- 单独移除 EID 1248 片元着色器 %493 的 RelaxedPrecision 后发丝变暗，回滚复原，同路径空对照无变化。缺独立全精度或美术预期参照，未证实底层机制。Verifier 复审后按现状交付（partial），正式收尾复核 0 轮，设备断连 0 次。
+- 新回合耗时 41 分 36.958 秒，175 份请求快照中 174 份有用量，实报输入 25,344,303、输出 139,124 token。
+
+## 2026-12-23：WhiteHair 按智能体配置续测（ChatGPT OAuth Sol high，Max 开）
+
+- 提交：`75ef792b1`（与 `1ea591cef` 仅两份文档不同，RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`、darwin、Auto-review，General 继承 GPT-6.2 Sol high，无会话覆盖。
+- 证据：`.local/I1222/G-Sol-Max/WhiteHair-G.zip`、`.local/I1222/G-Sol-Max/result.json`、`.local/I1222/G-Sol-Max/resource-diff.json`。
+- 新压缩偏差验收通过。离线 16 行保持一致，新增 1 次完成，卡片 781,672 → 132,416 token，下一次主链实报输入 129,078，偏差 +2.59%。
+- 阈值从 80% 调至 50%，打开 Max，发送一次「继续」。结束后恢复 80%，保留 Max 和会话。耗时 27 分 12.785 秒，150 次请求，输入 13,323,084、输出 66,016 token，预算拒绝 0 次。
+- EID 1248 写入发丝亮色，原始字节重算仅提供候选参照，未完成可逆实验。深度历史查询报 `RemoteServerConnectionLost (26)`，恢复报 `RDC_RECOVERY_SCOPE_INVALID`。General 以 blocked 收尾，未确认根因，正式复核 0 轮。
+
+## 2026-12-23：WhiteHair 按智能体配置续测（ChatGPT OAuth Sol high）
+
+- 提交：`16caca444`（与 `1ea591cef` 仅两份文档不同，RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`、darwin、Auto-review。取消 Luna 覆盖，General 继承 GPT-6.2 Sol high，Max 关。
+- 证据：`.local/I1222/G-Sol/WhiteHair-G.zip`、`.local/I1222/G-Sol/result.json`、`.local/I1222/G-Sol/resource-diff.json`。
+- 新压缩偏差验收未通过。离线 14 行，续测新增两行 error，卡片压缩前 781,564 和 781,618 token，均无压缩后估值、后续主链实报或偏差。H11、H12 保持阻塞。
+- 阈值从 80% 调至 50%，发送「继续」，首次失败后重试一次，两次均报 `COMPACTION_SOURCE_TOO_LARGE: original evidence exceeds the safe compaction budget.`。第二次失败停下，阈值恢复至 80%，会话覆盖为空。
+- 共 12.918 秒，新增模型请求快照、用量记录、预算拒绝和复核裁决均为 0。未产生新结论、依据、独立参照或可逆实验。会话与备份保留。
+
+## 2026-12-23：WhiteHair 压缩预估补验（ChatGPT OAuth）
+
+- 提交：`199f08f06`（与 `1ea591cef` 仅两份文档不同，RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`、darwin、Auto-review、ChatGPT Account Luna medium，Max 关。
+- 证据：`.local/I1222/G-OAuth/WhiteHair-G.zip`、`.local/I1222/G-OAuth/result.json`、`.local/I1222/G-OAuth/resource-diff.json`。
+- 新压缩偏差验收未通过。离线表 12 行，续测新增两行 error，卡片压缩前 781,420、781,474，均无压缩后估值、后续主链实报和偏差。H11、H12 保持阻塞。
+- 两次均报 `COMPACTION_SOURCE_TOO_LARGE: original evidence exceeds the safe compaction budget.`。阈值 80% 调至 50%，发「继续」，首次失败后仅重试一次，第二次失败停下并恢复 80%，保留 OAuth 配置。
+- 两回合共 13.196 秒，新增请求快照、用量记录、预算拒绝、正式复核均为 0。无新增结论、依据、独立参照或可逆实验。会话及备份保留。
+
+## 2026-12-23：WhiteHair 压缩预估补验（G）
+
+- 提交：`1ea591cef`（RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`，Android darwin、Auto-review、OpenAI API Luna medium、Max 关。
+- 证据：`.local/I1222/G/WhiteHair-G.zip`、`.local/I1222/G/result.json`、`.local/I1222/G/resource-diff.json`（本机）。
+- 启动前离线统计 F，800 次请求、12 行压缩对照。G 共 801 次请求，12 行与 F 一致。新增压缩 0 次，偏差判定未触发，H11、H12 保持阻塞。
+- 将阈值从 80% 调到 50%，仅发一次「继续」。Luna 返回 `credit_balance_exhausted`（You have no credits remaining.），按约定停下，未换模型或重试。阈值恢复 80%，配置文件与备份一致。
+- 新增 1 回合耗时 4.423 秒，1 次请求无 token 实报，预算拒绝 0 次，正式复核 0 次，无新增结论、依据、独立参照或可逆实验。会话与备份保留。
+
+## 2026-12-22：交接单 F，WhiteHair 原会话真实规模压缩
+
+- 提交：`21232f404`（RDC-Tool `8fe58f7`）。Android、Auto-review、OpenAI API Luna medium、Max 关，续测 `sess_214766bedcac`。
+- 证据：`.local/I1222/H11/WhiteHair-F.zip`、`.local/I1222/H11/handoff.txt`、`.local/I1222/H11/verification.json`、`.local/I1222/H11/delta.json`（本机）。
+- 第 1、2 项通过。两次压缩均完成，无回合因压缩中断。首次交接的 15 处引用对应 14 个文件，全部存在。第 3 项未通过，卡片 240,606 → 84,439，下一请求实报输入 25,606，预估高出 229.76%。
+- 预算拒绝 0 次，其中 investigation_write 0 次。4 次 Verifier 委派均未填 budget，无首次填写原话。SUBAGENT_FAILED 0 次。压缩后未重做已结算任务的现场取样，主链仅两次恢复回放。
+- 5×5 区域在 EID 1242 全零、1248 全正。Verifier 接受本次读数，旧回放叠加图单列。未确认目标发丝及发白根因，无独立正常值参照或可逆实验。
+- partial 预检通过，正式裁决 0 次。Luna 额度耗尽，人工切 Terra、Sol 各说一次「继续」，均报无余额，选择器已切回 Luna。未调阈值。
+- 新增 3 回合共 1,102.803 秒，92 次请求中 88 次有用量，输入 9,074,670、输出 113,300 token。会话及备份保留，用户资源新增 16、修改 1、删除 0，未还原。
+
+## 2026-12-22：交接单 I，WhiteHair Android 原会话续测
+
+- 提交：`c60aaffa2`（RDC-Tool `8fe58f7`）。`sess_214766bedcac`，OpenAI API Luna 1.2M medium、Max 关，自动审查 Luna high，6.1 Sol 不可用，复核改用 6.2 Sol medium，子代理 Terra medium。
+- 证据：`.local/I1222/resume/WhiteHair.zip`、`.local/I1222/resume/delta.json`、`.local/I1222/resume/continue.log`、`.local/I1222/resume/resource-diff.json`。
+- 三项通过。三次 partial 均获裁决，无 CLOSING_REVIEW_INVALID。新增工具失败 82 次（含预算拒绝 45 次），UNCODED、TOOL_EXECUTION_FAILED 均 0 次。只读 WorldState 7 条均 baseline、valid。
+- 首次退回要求读顶点缓冲、核对采样与暗点并独立复审。再次退回要求跳过不支持的像素历史，比对早期写入前后亮暗区域和绘制覆盖。第三次接受部分交付。
+- 原图从 EID 1242 黑色到 1248 出现亮暗发丝，叠加图覆盖头发，未证实片元写入和发白原因。无独立正常值参照、Experiment 或 A-B-A。5 条就绪 Claim 中 3 条有引用。
+- 派 Executor、Shader Analyst、Reporter、Verifier，未派 Investigator。Verifier 读 24 次，同对象单次委派最多 2 次，合计最多 4 次。计算打印未被拒。主线程阻塞和 Closing checklist timing 日志均 0 条。
+- 人工仅发「继续」，7 次压缩输出达上限中断后续跑，新增 8 回合共 6182.722 秒、662 请求，输入 38,716,076、输出 487,341 token。保留会话与副本，用户资源新增 22、改动 2、删除 0，未还原。
+
+## 2026-12-22：交接单 I，WhiteHair Android 单例复测
+
+- 提交：`db9650848`（RDC-Tool `8fe58f7`）。副本会话 `sess_214766bedcac`，BlackHair 按用户要求暂缓。
+- 证据：`.local/I1222/session-WhiteHair.json`、`.local/I1222/cache-WhiteHair.json`、`.local/I1222/replay-WhiteHair.json`、`.local/I1222/gate.json`、`.local/I1222/duplicate.log`、`.local/I1222/white.log`、`.local/I1222/resource-diff.json`（本机）。
+- 新增、改名、切换及重启选中生效，第二实例被拒。未登录 Grok 4.7 时批准即报 `CLOSING_REVIEW_ROUTE_UNAVAILABLE`。正式申报 partial，Terra 复核 1 轮、6 次请求，`CLOSING_REVIEW_INVALID`，无裁决。
+- 仅委派 Executor 两次、Researcher 一次，5 次工具失败均有码，拒绝 0。计划有历史知识，WorldState 0 条，纯计算命令未触发。Closing checklist timing 和主线程阻塞告警均为 0。
+- 只定位到候选亮点，未定因。独立参照、实验设计、Claim 与 Verifier 读取均无。规划查知识库，未查网页。439.716 秒，46 次请求，输入 1,068,914、输出 19,634 token。
+- 人工选择 darwin、WhiteHair、Luna medium 和自动审查，批准原计划。复核从不可用的 Grok、验证不稳定的 Hydrogen 换到 Terra，结束后改为 Sol，未重跑。临时项目与会话已删，用户资源仅比对。
+
+## 2026-12-21：WhiteHair 上下文采集（五次运行）
+
+- 提交：`a1b137385`
+- 证据：`.local/context-collection-2026-12-21/WhiteHair-context.zip`、`.local/context-collection-2026-12-21/report.md`（本机）
+- 本地 agent 扮演用户，Android 与 WhiteHair.rdc，数据副本。A：GPT-6 Luna 同会话依次 Debug、Analyze、Optimize；B、B2：同上，压缩阈值 50%；C、D：Gemini 4 Hydrogen、经 GitHub Copilot 的 Grok 4.7，只跑规划前半。共 323 次请求。
+- 压缩 0 次，主链输入峰值 5–6.7 万 token。缓存命中：GPT 91–93%，Gemini 66%，Grok 50%；间隔 5 分钟以上的未命中 0 次。
+- 8 次收尾全部 `CLOSING_REVIEW_ROUTE_UNAVAILABLE`（复核模型 grok-account 在副本里不可用），三个 GPT 运行都以 partial 结束、根因未定。GPT 三次规划没有委派 researcher，17 次执行期委派全部给 Executor；A 没有写调查记录，B、B2 的 WorldState 全是 unknown。
+- Gemini 运行里 Debugger 省略 profile，子 debugger 连续 7 次收尾被拒；`task_update` 在 A、B 各有 3 次无码失败。29 次失败调用用当前代码重判全部不变。
+- 人工介入：无，本地 agent 按脚本操作；测试会话事后已删除，不能作回归基线。后续见收敛文档 10.1 的 K 表与交接单 I。
+
 ## 2026-12-12：Composer 跟随 Agent 与计划跨模型执行
 
 - 提交：`3e1eea79a40ff0817d6a54cdcde45ace3d089e45`（本轮工作区修改的基线）

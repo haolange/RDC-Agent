@@ -196,8 +196,6 @@ export const ConversationGetDelegationContentArgsSchema = z.tuple([
 ]);
 export const ConversationClearHistoryArgsSchema = SessionIdArgsSchema;
 export const ConversationUndoLastTurnArgsSchema = SessionIdArgsSchema;
-export const ConversationCompactHistoryArgsSchema = SessionIdArgsSchema;
-
 export const ConversationGetToolImagePreviewArgsSchema = z.tuple([
   z
     .object({

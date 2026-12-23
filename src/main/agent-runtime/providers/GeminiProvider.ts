@@ -106,6 +106,7 @@ const GEMINI_USAGE_FIELDS: UsageFieldMap<NonNullable<GeminiStreamChunk['usageMet
   inputTokens: (usage) => usage.promptTokenCount,
   outputTokens: (usage) => usage.candidatesTokenCount,
   totalTokens: (usage) => usage.totalTokenCount,
+  reasoningTokens: (usage) => usage.thoughtsTokenCount,
 };
 
 export interface GeminiProviderOptions {
@@ -164,7 +165,6 @@ export class GeminiProvider implements ProviderStrategy {
 
     const generationConfig: Record<string, unknown> = {};
     if (typeof options.temperature === 'number') generationConfig.temperature = options.temperature;
-    if (typeof options.topP === 'number') generationConfig.topP = options.topP;
     if (typeof options.maxTokens === 'number') generationConfig.maxOutputTokens = options.maxTokens;
     applyGeminiReasoning(generationConfig, options.reasoning, reasoningVisibilityRequest(options));
     if (Object.keys(generationConfig).length > 0) body.generationConfig = generationConfig;

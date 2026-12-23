@@ -60,7 +60,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://api.deepinfra.com/v1/openai",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "none",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://deepinfra.com/blog/prompt-cache-retention"
+        }
+      }
     }
   ],
   "discovery": {

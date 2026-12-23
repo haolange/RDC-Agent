@@ -29,7 +29,7 @@ describe('frozen execution limit facts', () => {
       expect(plan.systemPrompt).toContain('not a remaining balance or a tool-call budget');
       expect(plan.systemPrompt).toContain('compaction must be accounted for separately');
       expect(plan.systemPrompt).toContain('safety stop, not a planning budget');
-      expect(plan.systemPrompt).toContain('through task_get');
+      expect(plan.systemPrompt).toContain('announces the remaining tool calls');
     },
   );
 

@@ -30,6 +30,7 @@ import { observedRdcProcessIdentity } from './RdcProcessIdentity';
 import { rdcLifecycleReceipts, sameRdcLifecyclePosition, type RdcLifecyclePoint } from './RdcLifecycleReceipts';
 import { withRdcHostRuntimeEnv } from './withRdcHostRuntimeEnv';
 import type { SessionScope } from '@shared/types/session';
+import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { RdcCliInvokerSettings } from '@shared/types/settings';
 import type { ReplayDeviceEntry } from '@shared/types/device';
 import type { RdcTurnBinding } from './RdcTurnBindings';
@@ -72,8 +73,13 @@ export function captureRecoveryStatus(scope: SessionScope): CaptureRecoveryStatu
   };
 }
 
-/** Who recovers a session's replay: a person from Capture, or the owning turn before its model starts. */
-export type CaptureRecoveryAuthority = { kind: 'user'; bindingGeneration: number } | { kind: 'turn'; turnId: string };
+/**
+ * Who recovers a session's replay: a person from Capture, who is offered the earliest unresolved entry, or the owning
+ * turn before its model starts, which names the entry it answers for, or null to rebuild the replay that is open.
+ */
+export type CaptureRecoveryAuthority =
+  | { kind: 'user'; bindingGeneration: number }
+  | { kind: 'turn'; turnId: string; baseline: InvestigationContentRef | null };
 
 /** The replay needs a rebuild: its lease is quarantined, or an opened capture failed into the error phase. */
 export function sessionCaptureFaulted(scope: SessionScope): boolean {
@@ -94,7 +100,13 @@ export async function recoverSessionCapture(
   authority: CaptureRecoveryAuthority,
 ): Promise<CaptureReplayState> {
   authorize(scope);
-  const pending = rdcLifecycleReceipts.pending(scope.sessionId, scope.projectId);
+  const findPending = () =>
+    rdcLifecycleReceipts.pending(
+      scope.sessionId,
+      scope.projectId,
+      (_baseline, ref) => authority.kind === 'user' || ref.uri === authority.baseline?.uri,
+    );
+  const pending = findPending();
   if (!pending && !sessionCaptureFaulted(scope)) throw new AppError('RDC_RECOVERY_NOT_REQUIRED');
   const owner = authority.kind === 'turn' ? authority.turnId : `capture-restore-${randomUUID()}`;
   if (authority.kind === 'user') {
@@ -108,8 +120,7 @@ export async function recoverSessionCapture(
     const guard = () => {
       authorize(scope);
       if (!ownsRdcInteractionLock(scope.sessionId, owner)) throw new AppError('RDC_RECOVERY_OWNER_INVALID');
-      const latest = rdcLifecycleReceipts.pending(scope.sessionId, scope.projectId);
-      if (JSON.stringify(latest?.ref ?? null) !== JSON.stringify(pending?.ref ?? null))
+      if (JSON.stringify(findPending()?.ref ?? null) !== JSON.stringify(pending?.ref ?? null))
         throw new AppError('RDC_RECOVERY_RECORD_CHANGED');
     };
     guard();

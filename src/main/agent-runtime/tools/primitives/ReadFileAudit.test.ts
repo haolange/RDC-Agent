@@ -193,7 +193,7 @@ describe('hash-bound read_file audit', () => {
     controller.abort();
     await expect(
       audit({ path: 'b.bin', mode: 'audit', expectedHash: hash(Buffer.from([255, 254])) }, context, controller.signal),
-    ).rejects.toThrow(/Abort/);
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('resolves both inputs through existing workspace containment', async () => {

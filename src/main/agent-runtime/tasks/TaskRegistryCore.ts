@@ -79,7 +79,8 @@ export class TaskRegistryCore {
       if (currentHash)
         return { uri, hash: currentHash, note: `resultRef ${ref} is not a current result URI; it resolved to ${uri}.` };
     }
-    throw new Error(
+    throw new AppError(
+      'TASK_STATE_INVALID',
       candidates.length > 1
         ? `The result reference ${ref} names several current session results: ${candidates.join(', ')}. Settle with the exact session:// URI of the one this Task delivers.`
         : 'The result reference names no current session result. Settle with the exact session:// URI the result was saved under.',
@@ -186,7 +187,10 @@ export class TaskRegistryCore {
   async assertDependenciesCompleted(id: string): Promise<void> {
     const blockers = await this.dependencyBlockers(id);
     if (blockers.length)
-      throw new Error(`Task dependencies are not completed with verified results: ${blockers.join('; ')}.`);
+      throw new AppError(
+        'TASK_STATE_INVALID',
+        `Task dependencies are not completed with verified results: ${blockers.join('; ')}.`,
+      );
   }
   async getUnblockedTasks(completedId: string): Promise<TaskRecord[]> {
     const candidates = (await this.listTasks()).filter(
@@ -205,12 +209,15 @@ export class TaskRegistryCore {
   }
   protected async assertCancelledContinuation(task: TaskRecord, options: StartTaskExecutionOptions): Promise<void> {
     if (task.status !== 'cancelled' || options.mode !== 'direct' || options.parentExecutionId) {
-      throw new Error('Only the owning direct turn can explicitly resume a cancelled Task.');
+      throw new AppError('TASK_STATE_INVALID', 'Only the owning direct turn can explicitly resume a cancelled Task.');
     }
     const current = task.currentExecutionId ? await this.store.loadExecution(task.currentExecutionId) : null;
     const priorTurn = current?.frozenPlanRef ?? task.creationTurnRef;
     if (!priorTurn?.trim() || !options.frozenPlanRef?.trim() || priorTurn.trim() === options.frozenPlanRef.trim()) {
-      throw new Error('Cancelled Task continuation requires a later turn with a frozen execution identity.');
+      throw new AppError(
+        'TASK_STATE_INVALID',
+        'Cancelled Task continuation requires a later turn with a frozen execution identity.',
+      );
     }
     const tree = [task, ...collectDescendants(task.id, await this.store.listTasks())];
     for (const member of tree) {
@@ -218,7 +225,10 @@ export class TaskRegistryCore {
         CANCELLING_TASK_TREES.has(member.id) ||
         (await this.store.listExecutions(member.id)).some((execution) => !isTerminalExecutionStatus(execution.status))
       ) {
-        throw new Error('Cancelled Task continuation must wait for every owned producer to join.');
+        throw new AppError(
+          'TASK_STATE_INVALID',
+          'Cancelled Task continuation must wait for every owned producer to join.',
+        );
       }
     }
   }
@@ -395,7 +405,7 @@ export class TaskRegistryCore {
       task.currentExecutionId !== execution.id ||
       execution.taskRevision !== task.revision
     )
-      throw new Error('Stale task execution generation or revision.');
+      throw new AppError('TASK_STATE_INVALID', 'Stale task execution generation or revision.');
   }
   protected async updateLinks(
     task: TaskRecord,
@@ -404,7 +414,8 @@ export class TaskRegistryCore {
     const changed = new Map<string, TaskRecord>();
     for (const id of dedupeIds(updates.removeBlockedBy ?? [])) {
       if (!task.blockedBy.includes(id))
-        throw new Error(
+        throw new AppError(
+          'TASK_STATE_INVALID',
           `Task ${task.id} is not blocked by ${id}; its blockedBy is ${task.blockedBy.length ? task.blockedBy.join(', ') : 'empty'}.`,
         );
       task.blockedBy = task.blockedBy.filter((entry) => entry !== id);
@@ -431,11 +442,11 @@ export class TaskRegistryCore {
       await this.assertNoDependencyCycle(id, [task.id]);
       const downstream = await this.requireTask(id);
       if (isTerminalTaskStatus(downstream.status))
-        throw new Error(`Cannot revise dependency graph for terminal task: ${downstream.id}`);
+        throw new AppError('TASK_STATE_INVALID', `Cannot revise dependency graph for terminal task: ${downstream.id}`);
       if (downstream.currentExecutionId) {
         const active = await this.store.loadExecution(downstream.currentExecutionId);
         if (active && !isTerminalExecutionStatus(active.status))
-          throw new Error(`Cannot revise dependency graph for active task: ${downstream.id}`);
+          throw new AppError('TASK_STATE_INVALID', `Cannot revise dependency graph for active task: ${downstream.id}`);
       }
       if (appendUnique(task.blocks, [id]).length && !downstream.blockedBy.includes(task.id)) {
         downstream.blockedBy.push(task.id);
@@ -447,12 +458,14 @@ export class TaskRegistryCore {
     return [...changed.values()];
   }
   protected async assertDependenciesExist(ids: string[]): Promise<void> {
-    for (const id of ids) if (!(await this.store.loadTask(id))) throw new Error(`Task dependency not found: ${id}`);
+    for (const id of ids)
+      if (!(await this.store.loadTask(id))) throw new AppError('TASK_NOT_FOUND', `Task dependency not found: ${id}`);
   }
   protected async assertNoDependencyCycle(taskId: string, dependencies: string[]): Promise<void> {
     for (const dependency of dependencies) {
-      if (dependency === taskId) throw new Error('Task cannot depend on itself.');
-      if (await this.dependsOn(dependency, taskId)) throw new Error('Task dependency cycle detected.');
+      if (dependency === taskId) throw new AppError('TASK_STATE_INVALID', 'Task cannot depend on itself.');
+      if (await this.dependsOn(dependency, taskId))
+        throw new AppError('TASK_STATE_INVALID', 'Task dependency cycle detected.');
     }
   }
   protected async dependsOn(from: string, target: string): Promise<boolean> {
@@ -470,12 +483,12 @@ export class TaskRegistryCore {
   }
   protected async requireTask(id: string): Promise<TaskRecord> {
     const task = await this.store.loadTask(id);
-    if (!task) throw new Error(`Task not found: ${id}`);
+    if (!task) throw new AppError('TASK_NOT_FOUND', `Task not found: ${id}`);
     return task;
   }
   protected async requireExecution(id: string): Promise<TaskExecutionRecord> {
     const value = await this.store.loadExecution(id);
-    if (!value) throw new Error(`Task execution not found: ${id}`);
+    if (!value) throw new AppError('TASK_NOT_FOUND', `Task execution not found: ${id}`);
     return value;
   }
   protected async hasCancellingAncestor(taskId: string): Promise<boolean> {

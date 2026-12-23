@@ -69455,21 +69455,24 @@
             "title": "列出工作区文件",
             "status": "pending",
             "displayState": "pending",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632918455_84638966",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632918456_aadd4311",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -69659,21 +69662,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632918455_84638966",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632918456_aadd4311",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -69700,21 +69706,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632918455_84638966",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632918456_aadd4311",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -69854,21 +69863,24 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632918455_84638966",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632918456_aadd4311",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -69895,7 +69907,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632918455_84638966",
@@ -69903,14 +69916,16 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632918456_aadd4311",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -69937,7 +69952,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632918455_84638966",
@@ -69945,7 +69961,8 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632918456_aadd4311",
@@ -69953,7 +69970,8 @@
             "status": "blocked",
             "displayState": "blocked",
             "statusReason": "等待 capture 导入后才能整理结论。",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -79741,21 +79759,24 @@
             "title": "列出工作区文件",
             "status": "pending",
             "displayState": "pending",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632976633_d27eff28",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632976634_cc32bdec",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -79945,21 +79966,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632976633_d27eff28",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632976634_cc32bdec",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -79986,21 +80010,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632976633_d27eff28",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632976634_cc32bdec",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -80140,21 +80167,24 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632976633_d27eff28",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632976634_cc32bdec",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -80181,7 +80211,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632976633_d27eff28",
@@ -80189,14 +80220,16 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632976634_cc32bdec",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -80223,7 +80256,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632976633_d27eff28",
@@ -80231,7 +80265,8 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632976634_cc32bdec",
@@ -80239,7 +80274,8 @@
             "status": "blocked",
             "displayState": "blocked",
             "statusReason": "等待 capture 导入后才能整理结论。",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -86607,21 +86643,24 @@
             "title": "列出工作区文件",
             "status": "pending",
             "displayState": "pending",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632394826_3aa2f0d5",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632394827_07470d16",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -86811,21 +86850,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632394826_3aa2f0d5",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632394827_07470d16",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -86852,21 +86894,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632394826_3aa2f0d5",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632394827_07470d16",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -87006,21 +87051,24 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632394826_3aa2f0d5",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632394827_07470d16",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -87047,7 +87095,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632394826_3aa2f0d5",
@@ -87055,14 +87104,16 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632394827_07470d16",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -87089,7 +87140,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632394826_3aa2f0d5",
@@ -87097,7 +87149,8 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632394827_07470d16",
@@ -87105,7 +87158,8 @@
             "status": "blocked",
             "displayState": "blocked",
             "statusReason": "等待 capture 导入后才能整理结论。",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -103080,21 +103134,24 @@
             "title": "列出工作区文件",
             "status": "pending",
             "displayState": "pending",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632337931_be203377",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632337932_67e6875f",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -103284,21 +103341,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632337931_be203377",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632337932_67e6875f",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -103325,21 +103385,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632337931_be203377",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632337932_67e6875f",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -103479,21 +103542,24 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632337931_be203377",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632337932_67e6875f",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -103520,7 +103586,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632337931_be203377",
@@ -103528,14 +103595,16 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632337932_67e6875f",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -103562,7 +103631,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632337931_be203377",
@@ -103570,7 +103640,8 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632337932_67e6875f",
@@ -103578,7 +103649,8 @@
             "status": "blocked",
             "displayState": "blocked",
             "statusReason": "等待 capture 导入后才能整理结论。",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -372179,21 +372251,24 @@
             "title": "列出工作区文件",
             "status": "pending",
             "displayState": "pending",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796633095795_9297df9c",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796633095796_0a30a1c9",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -372383,21 +372458,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796633095795_9297df9c",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796633095796_0a30a1c9",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -372424,21 +372502,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796633095795_9297df9c",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796633095796_0a30a1c9",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -372578,21 +372659,24 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796633095795_9297df9c",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796633095796_0a30a1c9",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -372619,7 +372703,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796633095795_9297df9c",
@@ -372627,14 +372712,16 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796633095796_0a30a1c9",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -372661,7 +372748,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796633095795_9297df9c",
@@ -372669,7 +372757,8 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796633095796_0a30a1c9",
@@ -372677,7 +372766,8 @@
             "status": "blocked",
             "displayState": "blocked",
             "statusReason": "等待 capture 导入后才能整理结论。",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -463607,21 +463697,24 @@
             "title": "列出工作区文件",
             "status": "pending",
             "displayState": "pending",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632452015_0e2ff424",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632452016_dcdaa2cb",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -463811,21 +463904,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632452015_0e2ff424",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632452016_dcdaa2cb",
             "title": "整理结论",
             "status": "pending",
             "displayState": "pending",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -463852,21 +463948,24 @@
             "title": "列出工作区文件",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632452015_0e2ff424",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632452016_dcdaa2cb",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -464006,21 +464105,24 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632452015_0e2ff424",
             "title": "确认 capture 是否已导入",
             "status": "pending",
             "displayState": "pending",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632452016_dcdaa2cb",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -464047,7 +464149,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632452015_0e2ff424",
@@ -464055,14 +464158,16 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632452016_dcdaa2cb",
             "title": "整理结论",
             "status": "in_progress",
             "displayState": "in_progress",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },
@@ -464089,7 +464194,8 @@
             "title": "列出工作区文件",
             "status": "completed",
             "displayState": "completed",
-            "order": 0
+            "order": 0,
+            "number": 1
            },
            {
             "taskId": "task_1796632452015_0e2ff424",
@@ -464097,7 +464203,8 @@
             "status": "cancelled",
             "displayState": "cancelled",
             "statusReason": "工作区里没有 capture，这一项不再需要。",
-            "order": 1
+            "order": 1,
+            "number": 2
            },
            {
             "taskId": "task_1796632452016_dcdaa2cb",
@@ -464105,7 +464212,8 @@
             "status": "blocked",
             "displayState": "blocked",
             "statusReason": "等待 capture 导入后才能整理结论。",
-            "order": 2
+            "order": 2,
+            "number": 3
            }
           ]
          },

@@ -1,5 +1,5 @@
 /**
- * ExecutionStatusTail — what an approved execution's provider requests carry in their request-local tail.
+ * ExecutionStatusTail — what an approved execution's provider requests carry in their request tail.
  *
  * - `<runtime_execution_status>`: facts about the work in hand — Tasks in progress, outputs the approved plan requires
  *   that no completed Task fills yet, whether the capture is at its signed entry position, causal conclusions no
@@ -8,18 +8,19 @@
  *   four and eight times, the next request offers one choice: settle it, or name the reading that would change the
  *   answer and continue.
  *
- * Neither blocks a tool nor enters the conversation, so the cached prefix is untouched. A fact that cannot be read is
- * said as such in the tail; the request itself goes ahead.
+ * Neither blocks a tool; each is said once, when it is new, and stays in the history after it. A fact that cannot be
+ * read is said as such in the tail; the request itself goes ahead.
  */
 
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { collectInvestigationStatusFacts, statusRecordEntries } from '../../investigation/investigationStatusFacts';
-import { composeRequestTail } from '../agent/RequestTail';
+import { composeRequestTail, toolBudgetInstruction } from '../agent/RequestTail';
 import { TaskRegistry, taskStoreForExecutionScope } from '../tasks';
 import { requiredOutputFills } from '../tasks/taskDeliverables';
 import { isTerminalExecutionStatus } from '../tasks/taskRegistryRules';
+import { tightestToolLedger, toolCallsLeft } from './DelegationBudget';
 import type { TaskExecutionRecord, TaskRecord } from '../tasks';
-import type { TurnHandle } from './TurnCoordinator';
+import type { PolicyBudgetState, TurnHandle } from './TurnCoordinator';
 
 const LISTED_ITEMS = 4;
 const SUBJECT_CHARS = 60;
@@ -111,13 +112,14 @@ export function createExecutionStatusTail(input: {
   /** Recounted only when the counted records or the Verifier reviews change. */
   const investigationLines = async (): Promise<string[]> => {
     try {
-      const { artifacts, storeDegraded } = investigationArtifactService.listForProjection(sessionId);
+      const snapshot = await investigationArtifactService.snapshot(sessionId);
+      const { artifacts, storeDegraded } = snapshot.projection();
       if (storeDegraded) return ['Investigation counts unavailable: the investigation store could not be read.'];
       const entries = statusRecordEntries(artifacts);
       const reviews = await registry.independentReviewReads(input.independentReviewProfileId);
       const key = JSON.stringify([entries.map((entry) => [entry.artifactId, entry.contentHash]), reviews]);
       if (investigationCache?.key === key) return investigationCache.lines;
-      const facts = collectInvestigationStatusFacts(investigationArtifactService, sessionId, entries, reviews);
+      const facts = collectInvestigationStatusFacts(snapshot, entries, reviews);
       const lines = [
         `Causal or counterfactual Claims no completed Verifier review has read in their current version: ${facts.unreviewedCausalClaims}.`,
         `Open Challenges: ${facts.openChallenges}.`,
@@ -151,5 +153,17 @@ export function createExecutionStatusTail(input: {
     const changed = status !== lastStatus;
     lastStatus = status;
     return composeRequestTail([changed ? status : undefined, ...checkpoints]);
+  };
+}
+
+/** The request status of any turn: its execution status, if it has one, and the tool-call balance near the limit. */
+export function withToolBudget(
+  policyBudget: PolicyBudgetState,
+  executionStatus?: () => Promise<string | undefined>,
+): () => Promise<string | undefined> {
+  return async () => {
+    const status = await executionStatus?.();
+    const ledger = tightestToolLedger(policyBudget);
+    return composeRequestTail([status, toolBudgetInstruction(toolCallsLeft(ledger), ledger.maxToolCalls)]);
   };
 }

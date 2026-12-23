@@ -1,10 +1,9 @@
-import * as fs from 'fs';
 import { z } from 'zod';
-import { FileIdentityMemo } from '../../runtime/fileIdentityMemo';
+import { FileIdentityMemo, type CheckedFile } from '../../runtime/fileIdentityMemo';
 import { decodeArtifactJson } from './SessionArtifactJsonInspection';
 import { SessionArtifactError, isSessionArtifactizedEnvelope } from './sessionArtifactContract';
 import type { StoredToolImageRef } from './sessionArtifactContract';
-import type { SessionArtifactResolver } from './SessionArtifactResolver';
+import type { SessionArtifactLoad, SessionArtifactResolver } from './SessionArtifactResolver';
 
 /** An image block as a tool-result receipt stores it: the content-addressed file and its pixels' identity. */
 export const StoredToolImageRefSchema = z.object({
@@ -38,21 +37,34 @@ export function toolReceiptImageRefs(
   uri: string,
 ): Array<{ uri: string; hash: string }> {
   if (!TOOL_RECEIPT_URI.test(uri)) return [];
-  let listed = receiptImageLists.get(resolver);
-  if (!listed) receiptImageLists.set(resolver, (listed = new FileIdentityMemo()));
-  return listed.get(`${owner}\n${uri}`, () => {
-    resolver.read(owner, uri, { limit: 1 });
-    const filePath = resolver.resolve(owner, uri).absolutePath;
-    const { value } = decodeArtifactJson(fs.readFileSync(filePath), []);
-    if (!isSessionArtifactizedEnvelope(value)) return { filePath, value: [] };
-    const blocks: unknown[] = [...(Array.isArray(value.content) ? value.content : []), ...(value.evidenceImages ?? [])];
-    return {
-      filePath,
-      value: blocks.flatMap((block) => {
-        const image = StoredToolImageRefSchema.safeParse(block);
-        return image.success ? [{ uri: image.data.ref, hash: image.data.hash }] : [];
-      }),
-    };
+  return receiptMemo(resolver).get(`${owner}\n${uri}`, () => receiptImages(resolver.loadSync(owner, uri)));
+}
+
+/** Reads a receipt's image list off the event loop, so `toolReceiptImageRefs` answers from memory. */
+export async function warmToolReceiptImageRefs(
+  resolver: SessionArtifactResolver,
+  owner: string,
+  uri: string,
+): Promise<void> {
+  if (!TOOL_RECEIPT_URI.test(uri)) return;
+  await receiptMemo(resolver).warm(`${owner}\n${uri}`, async () => receiptImages(await resolver.load(owner, uri)));
+}
+
+type ListedImage = { uri: string; hash: string };
+
+const receiptImages = ({ absolutePath, identity, bytes }: SessionArtifactLoad): CheckedFile<ListedImage[]> => ({
+  filePath: absolutePath,
+  identity,
+  value: listedImages(bytes),
+});
+
+function listedImages(bytes: Buffer): ListedImage[] {
+  const { value } = decodeArtifactJson(bytes, []);
+  if (!isSessionArtifactizedEnvelope(value)) return [];
+  const blocks: unknown[] = [...(Array.isArray(value.content) ? value.content : []), ...(value.evidenceImages ?? [])];
+  return blocks.flatMap((block) => {
+    const image = StoredToolImageRefSchema.safeParse(block);
+    return image.success ? [{ uri: image.data.ref, hash: image.data.hash }] : [];
   });
 }
 
@@ -61,6 +73,12 @@ const receiptImageLists = new WeakMap<
   SessionArtifactResolver,
   FileIdentityMemo<Array<{ uri: string; hash: string }>>
 >();
+
+function receiptMemo(resolver: SessionArtifactResolver) {
+  let listed = receiptImageLists.get(resolver);
+  if (!listed) receiptImageLists.set(resolver, (listed = new FileIdentityMemo()));
+  return listed;
+}
 
 /**
  * A tool image is cited through the receipt that produced it: the receipt carries the call's provenance and brings a
@@ -139,5 +157,5 @@ export function missingImageReceipts(
   const receipts = new Set(
     images.flatMap((uri) => (listed.has(uri) || !listedBy.has(uri) ? [] : [listedBy.get(uri)!])),
   );
-  return [...receipts].map((uri) => ({ uri, hash: resolver.read(owner, uri, { limit: 1 }).hash }));
+  return [...receipts].map((uri) => ({ uri, hash: resolver.loadSync(owner, uri).hash }));
 }

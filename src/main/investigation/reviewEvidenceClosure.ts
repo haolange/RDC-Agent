@@ -1,14 +1,17 @@
+import { citationLabel, claimsOf } from './claimCitations';
 import { experimentWorldStateIds } from './investigationInvariants';
 import type {
   ChallengeRecord,
+  ClaimCitation,
   ClaimRecord,
   ClaimSet,
   EvidencePack,
   EvidenceRecord,
   ExperimentRecord,
+  InvestigationRecord,
   InvestigationReport,
 } from '@shared/types/renderdocInvestigation';
-import type { InvestigationArtifactService } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 export const REVIEW_CLOSURE_MAX_ADDED_REFS = 64;
 
@@ -39,7 +42,7 @@ interface GraphIndex {
 }
 
 /** The owner's active records, indexed by the ids other records use to reference them. */
-function indexGraph(service: InvestigationArtifactService, ownerSessionId: string): GraphIndex {
+function indexGraph(snapshot: InvestigationSnapshot): GraphIndex {
   const byId: GraphIndex = {
     nodes: new Map<string, Node>(),
     claim: new Map<string, string[]>(),
@@ -51,7 +54,7 @@ function indexGraph(service: InvestigationArtifactService, ownerSessionId: strin
     openChallengesFor: new Map<string, string[]>(),
   };
   const push = <K>(map: Map<K, string[]>, key: K, uri: string) => map.set(key, [...(map.get(key) ?? []), uri]);
-  for (const read of service.readGraphRecords(ownerSessionId)) {
+  for (const read of snapshot.graphRecords()) {
     if (read.manifest.status !== 'ready' && read.manifest.status !== 'draft') continue;
     const { contentUri: uri, record } = read;
     byId.nodes.set(uri, { uri, kind: read.manifest.kind, record });
@@ -93,13 +96,12 @@ function indexGraph(service: InvestigationArtifactService, ownerSessionId: strin
  * verification. Required material outside the parent's grant is reported in `missing`.
  */
 export function reviewEvidenceClosure(
-  service: InvestigationArtifactService,
-  ownerSessionId: string,
+  snapshot: InvestigationSnapshot,
   granted: readonly string[],
   canGrant: (uri: string) => boolean = () => true,
   expand: (uri: string) => readonly string[] = () => [],
 ): ReviewEvidenceClosure {
-  const byId = indexGraph(service, ownerSessionId);
+  const byId = indexGraph(snapshot);
   const nodes = byId.nodes;
   const result: string[] = [...new Set(granted)];
   const state = new Map<string, 'granted' | 'limit' | 'outside'>(result.map((uri) => [uri, 'granted']));
@@ -223,17 +225,20 @@ export function reviewEvidenceClosure(
 /** The record kinds a closing check requires a reviewer to have read, plus the Challenges it may settle. */
 const REVIEW_RECORD_KINDS = new Set(['experiment', 'claim', 'claim_set', 'evidence', 'evidence_pack', 'challenge']);
 
+/** What a review reads first: the records it must read, and the raw lines the Claims among them cite. */
+export interface ReviewMaterial {
+  uris: string[];
+  citations: ClaimCitation[];
+}
+
 /**
  * Of the granted refs, what an independent review must read for the closing check: the Experiments with their signed
  * execution receipts, the Claims and Evidence, and the open Challenges, in that order. Tool outputs and images the
- * records cite are left for the reviewer to read as needed; the closing check does not require them.
+ * records cite are left for the reviewer to read as needed; the closing check does not require them. The lines a Claim
+ * cites come with it, each once.
  */
-export function reviewRequiredMaterial(
-  service: InvestigationArtifactService,
-  ownerSessionId: string,
-  granted: readonly string[],
-): string[] {
-  const nodes = indexGraph(service, ownerSessionId).nodes;
+export function reviewRequiredMaterial(snapshot: InvestigationSnapshot, granted: readonly string[]): ReviewMaterial {
+  const nodes = indexGraph(snapshot).nodes;
   const grantedSet = new Set(granted);
   const records = granted.filter((uri) => REVIEW_RECORD_KINDS.has(nodes.get(uri)?.kind ?? ''));
   const rank = (uri: string) =>
@@ -246,5 +251,12 @@ export function reviewRequiredMaterial(
     for (const ref of Object.values((node.record as ExperimentRecord).executionEvidence ?? {}))
       if (grantedSet.has(ref.uri) && !ordered.includes(ref.uri)) ordered.push(ref.uri);
   }
-  return ordered;
+  const citations = new Map<string, ClaimCitation>();
+  for (const uri of ordered) {
+    const node = nodes.get(uri);
+    if (node?.kind !== 'claim' && node?.kind !== 'claim_set') continue;
+    for (const claim of claimsOf(node.kind, node.record as InvestigationRecord))
+      for (const citation of claim.citations ?? []) citations.set(citationLabel(citation), citation);
+  }
+  return { uris: ordered, citations: [...citations.values()] };
 }

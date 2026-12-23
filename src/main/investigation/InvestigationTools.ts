@@ -12,12 +12,18 @@ import {
   grantDelegatedOutput,
   assertDelegatedRecordKind,
 } from '../sessions/artifacts/DelegatedArtifactAccess';
+import { toolFailure } from '../runtime/toolFailure';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { InvestigationError, toInvestigationError } from './investigationErrors';
 import { getInvestigationRecordJsonSchema } from './investigationRecordSchemas';
 import { RECORD_ID_POLICIES, VISUAL_REPORT_EXAMPLE } from './investigationWriteGuides';
+import { replayHostFacts, withHostWorldStateFacts } from './worldStateHostFacts';
 import { recordKeyOf } from './investigationRecordKeys';
-import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
+import {
+  investigationArtifactService,
+  type InvestigationArtifactService,
+  type InvestigationWriteResult,
+} from './InvestigationArtifactService';
 import {
   admitDelegatedSources,
   delegateLimits,
@@ -27,15 +33,8 @@ import {
   writeAsDelegate,
 } from './investigationDelegatedWrite';
 import { prepareWrite, type RequestedWrite } from './investigationWritePreparation';
+import type { RdcLeaseIdentity } from '../rdc/RdcTurnBindings';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
-
-export const INVESTIGATION_TOOL_IDS = [
-  'investigation_schema',
-  'investigation_read',
-  'investigation_write',
-  'investigation_list',
-] as const;
-
 export interface InvestigationToolDependencies {
   service: InvestigationArtifactService;
   /** The mission this turn works under (approved plan or planning Mission, inherited by delegated children). */
@@ -46,8 +45,8 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function textResult<TDetails>(text: string, details: TDetails, isError = false): AgentToolResult<TDetails> {
-  return { content: [{ type: 'text', text }], isError, details };
+function textResult<TDetails>(text: string, details: TDetails): AgentToolResult<TDetails> {
+  return { content: [{ type: 'text', text }], isError: false, details };
 }
 
 /**
@@ -63,16 +62,11 @@ function groupLocalizationNote(record: InvestigationRecord): string {
 
 function errorResult(error: unknown): AgentToolResult<Record<string, unknown>> {
   const mapped = toInvestigationError(error);
-  return textResult(
-    mapped.message,
-    {
-      ok: false,
-      code: mapped.code,
-      invariantId: mapped.invariantId,
-      details: mapped.details,
-    },
-    true,
-  );
+  return toolFailure(mapped.code, mapped.message, {
+    ok: false,
+    invariantId: mapped.invariantId,
+    details: mapped.details,
+  });
 }
 
 function parseWriteStatus(value: unknown): 'draft' | 'ready' {
@@ -116,7 +110,7 @@ function createInvestigationSchemaTool(): AgentTool {
     name: 'investigation_schema',
     label: 'Read Investigation Schema',
     description:
-      'Read the authoritative rdc.investigation input shape for one kind. This does not read records; use tool_search to activate investigation_read or investigation_list for existing records, or investigation_write to save one.',
+      'Read the authoritative rdc.investigation input shape for one kind. This does not read records: investigation_read and investigation_list read existing records, and investigation_write saves one.',
     parameters: {
       type: 'object',
       required: ['kind'],
@@ -141,7 +135,7 @@ function createInvestigationSchemaTool(): AgentTool {
         );
       const recordSchema = getInvestigationRecordJsonSchema(entry.recordType);
       const nextStep =
-        'Schema only. To retrieve an existing record, use tool_search query=investigation_read; to enumerate records, use tool_search query=investigation_list; to save a record, use tool_search query=investigation_write. Repeating this call does not retrieve record content.';
+        'Schema only. investigation_read retrieves an existing record, investigation_list enumerates records and investigation_write saves one. Repeating this call does not retrieve record content.';
       const recordIdPolicy = RECORD_ID_POLICIES[entry.kind];
       const example = entry.kind === 'visual_report' ? VISUAL_REPORT_EXAMPLE : undefined;
       const body = { kind: entry.kind, recordType: entry.recordType, nextStep, recordIdPolicy, example };
@@ -191,20 +185,21 @@ function createInvestigationReadTool(
           return errorResult(new InvestigationError('INVESTIGATION_SCHEMA_INVALID', 'artifactId is required'));
         const expectedHash = asString(args.expectedHash) || undefined;
         const owner = delegatedArtifactOwner(sessionId);
+        const snapshot = await deps.service.snapshot(owner ?? sessionId);
         const entry = owner
-          ? grantedVersion(deps.service, owner, sessionId!, artifactId, expectedHash)
-          : deps.service.resolveRecordRef(sessionId, artifactId, expectedHash);
+          ? grantedVersion(snapshot, sessionId!, artifactId, expectedHash)
+          : snapshot.resolveRecordRef(artifactId, expectedHash);
         const scope = sessionId
           ? resolveDelegatedArtifactRead(sessionId, entry.contentUri, expectedHash)
           : { sessionId, expectedHash };
-        const result = deps.service.readRecord(scope.sessionId, entry.artifactId, scope.expectedHash);
+        const result = snapshot.record(entry.artifactId, scope.expectedHash);
         if (sessionId) recordDelegatedContentRead(sessionId, result.contentUri, result.contentHash);
         const experiment = result.manifest.kind === 'experiment' ? (result.record as ExperimentRecord) : undefined;
         const signedCalls =
           scope.sessionId === sessionId &&
           sessionId &&
           (experiment?.status === 'designed' || experiment?.status === 'running')
-            ? deps.service.signedExperimentCalls(sessionId, new Set([experiment.experimentId]))
+            ? snapshot.signedExperimentCalls(new Set([experiment.experimentId]))
             : undefined;
         const metadata = {
           artifactId: entry.artifactId,
@@ -258,34 +253,42 @@ function requestedWrite(args: Record<string, unknown>): RequestedWrite {
 }
 
 /** Prepares the write for its writer (filling and replacing what the program holds), checks it, and writes it. */
-function writeInvestigationRecord(
+async function writeInvestigationRecord(
   service: InvestigationArtifactService,
   sessionId: string | null | undefined,
   args: Record<string, unknown>,
   turnMission: InvestigationMission | null,
-): { result: ReturnType<InvestigationArtifactService['writeRecord']>; notes: string[] } {
+  replay: RdcLeaseIdentity | null,
+): Promise<{ result: InvestigationWriteResult; notes: string[] }> {
   let requested = requestedWrite(args);
+  const host =
+    requested.kind === 'world_state' && replay
+      ? withHostWorldStateFacts(requested.record, replayHostFacts(replay))
+      : null;
+  if (host) requested = { ...requested, record: host.record };
   const owner = delegatedArtifactOwner(sessionId);
   if (!sessionId?.trim())
     throw new InvestigationError('INVESTIGATION_SESSION_DENIED', 'an owning session is required.');
+  const notes = [...(host?.notes ?? [])];
   if (!owner) {
-    const prepared = prepareWrite(service, sessionId, requested, null, turnMission);
-    return { result: service.writeRecord(sessionId, prepared.input), notes: prepared.notes };
+    const result = await service.writeRecord(sessionId, (snapshot) => {
+      const prepared = prepareWrite(snapshot, requested, null, turnMission);
+      notes.push(...prepared.notes);
+      return prepared.input;
+    });
+    return { result, notes };
   }
   assertDelegatedRecordKind(sessionId, requested.kind);
-  const settled = settleDelegatedChallenge(service, owner, sessionId, requested);
-  if (settled) requested = settled;
-  const prepared = prepareWrite(
-    service,
-    owner,
-    requested,
-    delegateLimits(service, owner, sessionId, settled !== null),
-    turnMission,
-  );
-  admitDelegatedSources(service, owner, sessionId, prepared.input);
-  const result = writeAsDelegate(service, owner, sessionId, prepared.input);
+  const result = await writeAsDelegate(service, owner, sessionId, (snapshot) => {
+    const settled = settleDelegatedChallenge(snapshot, sessionId, requested);
+    const limits = delegateLimits(snapshot, sessionId, settled !== null);
+    const prepared = prepareWrite(snapshot, settled ?? requested, limits, turnMission);
+    admitDelegatedSources(snapshot, sessionId, prepared.input);
+    notes.push(...prepared.notes, ...(settled ? [SETTLED_CHALLENGE_NOTE.trim()] : []));
+    return prepared.input;
+  });
   grantDelegatedOutput(sessionId, result.contentUri, result.contentHash);
-  return { result, notes: settled ? [...prepared.notes, SETTLED_CHALLENGE_NOTE.trim()] : prepared.notes };
+  return { result, notes };
 }
 
 function createInvestigationWriteTool(
@@ -353,9 +356,15 @@ function createInvestigationWriteTool(
       category: 'system',
       requiresApproval: false,
     },
-    async execute(_id, args) {
+    async execute(_id, args, _signal, _onUpdate, context) {
       try {
-        const { result, notes } = writeInvestigationRecord(deps.service, sessionId, args, deps.turnMission?.() ?? null);
+        const { result, notes } = await writeInvestigationRecord(
+          deps.service,
+          sessionId,
+          args,
+          deps.turnMission?.() ?? null,
+          context?.rdcBinding?.identity ?? null,
+        );
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         const resolved = (result.echo ?? []).map(
           (line) => `\nresolved\t${line.path}\t${line.label}\t${line.value}\t${line.source}`,
@@ -409,21 +418,17 @@ function createInvestigationListTool(
         const owner = delegatedArtifactOwner(sessionId);
         const kind = parseListFilter(args.kind, 'kind');
         const status = parseListFilter(args.status, 'status');
-        const items = deps.service
-          .list(owner ?? sessionId, {
-            kind,
-            status,
-          })
-          .filter((item) => {
-            if (!owner || !sessionId) return true;
-            const result = deps.service.readRecord(owner, item.artifactId);
-            try {
-              resolveDelegatedArtifactRead(sessionId, result.contentUri, result.contentHash);
-              return true;
-            } catch {
-              return false;
-            }
-          });
+        const snapshot = await deps.service.snapshot(owner ?? sessionId);
+        const items = snapshot.list({ kind, status }).filter((item) => {
+          if (!owner || !sessionId) return true;
+          const result = snapshot.record(item.artifactId);
+          try {
+            resolveDelegatedArtifactRead(sessionId, result.contentUri, result.contentHash);
+            return true;
+          } catch {
+            return false;
+          }
+        });
         const lines = items.map((item) =>
           JSON.stringify({
             artifactId: item.artifactId,

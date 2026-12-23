@@ -59,6 +59,6 @@ describe('globTool', () => {
         projectId: null,
         sessionId: null,
       }),
-    ).rejects.toThrow(/Aborted/);
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

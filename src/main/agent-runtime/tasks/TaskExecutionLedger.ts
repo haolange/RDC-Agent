@@ -1,3 +1,4 @@
+import { AppError } from '@shared/errors/appError';
 import {
   type TaskExecutionMessage,
   type TaskExecutionRecord,
@@ -30,14 +31,15 @@ export class TaskExecutionLedger extends TaskRegistryCore {
       const execution = await this.requireExecution(id);
       const task = await this.requireTask(execution.taskId);
       this.assertCurrent(task, execution, input.expectedGeneration);
-      if (isTerminalExecutionStatus(execution.status)) throw new Error('Settled execution budget cannot be changed.');
+      if (isTerminalExecutionStatus(execution.status))
+        throw new AppError('TASK_STATE_INVALID', 'Settled execution budget cannot be changed.');
       const next = { ...execution.budget };
       for (const key of ['toolCalls', 'subagents', 'childDepth'] as const) {
         const value = input[key];
         if (value === undefined) continue;
         const previous = next[key];
         if (!Number.isFinite(value) || value < previous)
-          throw new Error(`Execution budget counter must be finite and monotonic: ${key}.`);
+          throw new AppError('TASK_ARGUMENT_INVALID', `Execution budget counter must be finite and monotonic: ${key}.`);
         next[key] = value;
       }
       for (const key of ['maxToolCalls', 'maxSubagents', 'maxChildDepth', 'deadlineAt'] as const) {
@@ -45,7 +47,7 @@ export class TaskExecutionLedger extends TaskRegistryCore {
         if (value === undefined) continue;
         const previous = next[key];
         if (!Number.isFinite(value) || value < 0 || (previous !== undefined && value > previous)) {
-          throw new Error(`Execution budget ceiling may only be narrowed: ${key}.`);
+          throw new AppError('TASK_STATE_INVALID', `Execution budget ceiling may only be narrowed: ${key}.`);
         }
         next[key] = value;
       }
@@ -70,7 +72,7 @@ export class TaskExecutionLedger extends TaskRegistryCore {
       const execution = await this.requireExecution(id);
       const task = await this.requireTask(execution.taskId);
       this.assertCurrent(task, execution, input.expectedGeneration);
-      if (!input.body.trim()) throw new Error('Message body is required.');
+      if (!input.body.trim()) throw new AppError('TASK_ARGUMENT_INVALID', 'Message body is required.');
       const existing = await this.store.listMessages(id);
       const sequence = (existing.at(-1)?.sequence ?? 0) + 1;
       const message = {
@@ -109,13 +111,16 @@ export class TaskExecutionLedger extends TaskRegistryCore {
       const cursorKey = input.direction === 'to_child' ? 'childMessageAckSequence' : 'parentMessageAckSequence';
       const cursor = execution[cursorKey];
       if (!Number.isInteger(input.throughSequence) || input.throughSequence < cursor)
-        throw new Error('Message acknowledgement cursor must be monotonic.');
+        throw new AppError('TASK_STATE_INVALID', 'Message acknowledgement cursor must be monotonic.');
       if (input.throughSequence === cursor) return execution;
       const messages = await this.store.listMessages(id, cursor);
       if (
         !messages.some((message) => message.direction === input.direction && message.sequence === input.throughSequence)
       )
-        throw new Error('Message acknowledgement must reference a delivered message in the requested direction.');
+        throw new AppError(
+          'TASK_STATE_INVALID',
+          'Message acknowledgement must reference a delivered message in the requested direction.',
+        );
       execution[cursorKey] = input.throughSequence;
       execution.updatedAt = Date.now();
       await this.store.saveExecution(execution);
@@ -130,9 +135,10 @@ export class TaskExecutionLedger extends TaskRegistryCore {
       const execution = await this.requireExecution(id);
       const task = await this.requireTask(execution.taskId);
       this.assertCurrent(task, execution, input.expectedGeneration);
-      if (!input.frozenPlanRef.trim()) throw new Error('Frozen plan reference is required.');
+      if (!input.frozenPlanRef.trim())
+        throw new AppError('TASK_ARGUMENT_INVALID', 'Frozen plan reference is required.');
       if (execution.frozenPlanRef && execution.frozenPlanRef !== input.frozenPlanRef)
-        throw new Error('Execution frozen plan reference is already bound.');
+        throw new AppError('TASK_STATE_INVALID', 'Execution frozen plan reference is already bound.');
       if (execution.frozenPlanRef === input.frozenPlanRef) return execution;
       execution.frozenPlanRef = input.frozenPlanRef;
       execution.updatedAt = Date.now();

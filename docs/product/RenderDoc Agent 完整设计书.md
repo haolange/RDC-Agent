@@ -59,6 +59,7 @@
 - 领域字段不写入通用的 Task、Agent Profile 或会话消息；调查记录只引用 Task ID。
 - RenderDoc 能力经外部的 RDC-Tool CLI 提供。模型按需发现操作，不把整份目录展开成工具定义。
 - 回放、租约、身份与回执的合同见 `docs/architecture/rdc-runtime.md`。
+- 第 6 章的 Memory 落在现有记录上，没有单独的 Iteration Memory 记录：已排除的假设及理由由 Claim 的裁决与 Checkpoint 的 rejected 承载，失败路径及重试条件写在压缩摘要里，委派时由 Capsule 的 `negativePaths` 传给子 Agent。6.7「读取时机」中 Compact 之后的一行，由每次请求重述的获批计划段与压缩时宿主直接写入的未决工作（开放 Challenge、Unresolved Frontier）满足。Token 构成与缓存归因由上下文面板和 `scripts/request-cache-profile.mjs` 提供。
 - 第 14 章的三种交付：终答就地交付，其中独占一段的报告链接在聊天里展开成结果卡；Developer Report 是从调查记录生成的技术报告 zip（`src/main/reports/developerReport/`）；Executive Visual Report 是第十种调查记录 `visual_report`，只存绑定，由主进程解析，在调查记录阅读面板的第二页显示并导出 PDF。合同见 `ARCHITECTURE.md` 裁决 E 与「交付物」。
 
 ## 0.3 不做
@@ -1305,7 +1306,7 @@ Challenge 类型包括：
 
 ## 6.7 Mission Checkpoint
 
-声明 `completed`、`budget_paused`，进入 Mission Loop，或 Context Compact 之前，必须写 Mission Checkpoint。
+声明 `completed`、`budget_paused`，或进入 Mission Loop 之前，必须写 Mission Checkpoint。Context Compact 由宿主在上下文将满时自动触发，届时宿主直接读取调查记录，不要求事先写 Checkpoint。
 
 最低内容：
 
@@ -1377,7 +1378,7 @@ Context 只保留：
 
 ### Level 2：Task / Episode Compact
 
-一个 Task 完成后，将大量 Action 压缩为：
+由子执行隔离实现，不在主链中途折叠。现场查询与分析在子执行自己的 Context 里完成，父级只收到结果和引用；原始轨迹留在子执行里，按引用读回。一个 Task 交回父级的内容包括：
 
 ```text
 Task Outcome
@@ -1389,6 +1390,8 @@ State Side Effects
 Follow-up Recommendations
 ```
 
+主链上不在每个 Task 结算时重写历史：重写会让其后的缓存前缀全部失效，代价高于省下的 Token。主链只在占用达到阈值时按 Level 3 压缩。
+
 ### Level 3：Mission Compact
 
 用于：
@@ -1398,16 +1401,16 @@ Follow-up Recommendations
 - Main Agent Context 即将耗尽；
 - 跨 Session 恢复。
 
-Mission Compact 不应重复压缩已经失真的 Summary，而应从：
+Mission Compact 的权威部分不经摘要转述。每次压缩都从存储重新读取：
 
 - Tasks；
 - Accepted Claims；
 - Evidence；
 - Experiment；
 - Challenges；
-- Artifact Manifest；
+- Artifact Manifest。
 
-重新生成。
+其中 Task 状态、capture 身份、开放 Challenge 与 Unresolved Frontier 由宿主直接写入压缩后的上下文。叙述性摘要在上一份的基础上更新；原始消息归档可按编号读回，摘要与原文不一致时以原文为准。
 
 ---
 
@@ -1452,7 +1455,7 @@ RenderDoc Agent 比 Coding Agent 更容易出现 State Pollution。
 
 > 它在哪一个世界状态下成立？
 
-Context Compiler 在选择信息时必须同时判断：
+选择进入 Context 的信息时，同时判断：
 
 \[
 ContextUtility =
@@ -1466,6 +1469,8 @@ Freshness
 \]
 
 旧 Patch 状态下产生的 Timing 不能被当作 Baseline。
+
+WorldState 的 `kind` 与 `validity` 以宿主事实为准。宿主按当前回放的签名回执判断有没有未撤销的干预：没有、且回执都可读时，只读观察记为 baseline、valid；本回放里有过干预且都已撤销时记为 restored_baseline。模型写 `unknown` 的这两项由宿主按事实填上，写入结果注明；与事实矛盾的声明被拒绝并给出宿主状态。回执读不到时保持 `unknown`。
 
 ---
 
@@ -1514,7 +1519,7 @@ Image
 
 ## 6.13 Context Engineering 的质量指标
 
-系统应持续测量：
+评估长任务时关注以下指标。目前没有运行时统计，靠回放请求快照与调查记录人工核对：
 
 - Critical Information Omission Rate；
 - Stale Context Rate；
@@ -2265,7 +2270,7 @@ Knowledge Pack 不能只返回支持当前 Hypothesis 的内容。
 
 处于 draft 的历史卡不能继承其验证资格，但仍可提供检查方法。条件未知先核对，已证伪才排除。历史的 Event ID、Resource ID 或 Shader ID 不能套到当前 Capture。
 
-检索次数不固定：规划前可从症状和对象检索，执行中发现新计算或异常值后可再次检索；材料足以选择下一项检查，或继续检索的价值低于直接取证时停止。零命中不是失败：换 Knowledge Type 继续找，或依据领域知识和当前观察提出可检验的解释。Tool 失败与零命中分别报告。
+规划时至少检索一次：Mission 委派 researcher 按症状和对象查知识库，知识库没有同症状、同平台的案例时由 researcher 自行补网页检索；计划的「历史知识」一节写明查了什么、命中什么、适用程度，以及它怎样决定第一步检查，没命中或检索失败也如实写。执行中发现新计算或异常值后可再次检索；材料足以选择下一项检查，或继续检索的价值低于直接取证时停止。零命中不是失败：换 Knowledge Type 继续找，或依据领域知识和当前观察提出可检验的解释。Tool 失败与零命中分别报告。
 
 规划阶段使用 Knowledge 的目标，是选出能减少不确定性的第一步，而不是比较谁调用了搜索工具。三种 Mission 的产出不同：Debugger 得到可区分的假设，Analyzer 得到可识别的结构，Optimizer 得到可验证的优化实验。
 
@@ -2774,7 +2779,9 @@ First Bad Event 是写入目标区域的 Event 中，最早一个使被观察量
 - First Bad Event 已定位；
 - Root Cause 给出回放内成立的原因与作用范围，其余层次按 7.4 标记；
 - 现有材料中能改变该归因的竞争解释已区分；
-- 至少一个 Counterfactual 使所问症状随预测改变，撤销后按同一条件复测回到 baseline；
+- 被认定出错的值或运算与一个独立参照不符。独立指参照不出自被怀疑的那次运算，来源见 `renderdoc-execution` 的「交付标准」；
+- 怀疑的是运算精度时，只把这一步改成全精度、算式与输入都不变的变体就是参照，不要求另取一份；
+- 至少一个 Counterfactual 把该值换成参照值，使所问症状随预测改变，撤销后按同一条件复测回到 baseline；
 - Scope 明确；
 - Verifier 读过当前版本的原始证据，没有开放的 Challenge。
 
@@ -2784,7 +2791,8 @@ First Bad Event 是写入目标区域的 Event 中，最早一个使被观察量
 
 - 已定位错误范围，有强 Hypothesis，但 Backend 不支持充分的 Counterfactual；
 - 或现有 Evidence 仍无法区分会改变答案的机制；
-- 或锚点仍是"仅候选"。
+- 或锚点仍是"仅候选"；
+- 或只有离群值、减掉一项或换成诊断值后的变化，这些只算定位，下一步写明该取哪种参照。
 
 逐项给出未决工作和恢复条件（见 5.7）。
 

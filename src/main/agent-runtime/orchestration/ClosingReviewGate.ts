@@ -1,6 +1,6 @@
 import { AppError } from '@shared/errors/appError';
 import { charsToTokens } from '@shared/utils/tokens';
-import { verdictInputBudget } from '../prompt/VerdictRequest';
+import { VERDICT_CORRECTION_MAX_CHARS, verdictInputBudget } from '../prompt/VerdictRequest';
 import {
   buildClosingReviewMaterials,
   closingProgressKey,
@@ -21,6 +21,7 @@ import {
   CLOSING_REVIEW_MAX_TOKENS,
   CLOSING_REVIEW_RULES,
   ClosingReviewCycleError,
+  closingReviewCorrection,
   type ClosingReviewVerdict,
 } from './ClosingReviewRuntime';
 import type { ClosingReviewDetails } from '@shared/types/closingReview';
@@ -90,6 +91,8 @@ export type ClosingReviewRunner = (input: {
   route: ReadyReviewRoute;
   agreement: ClosingAgreement;
   materials: ClosingReviewMaterials;
+  /** Why the previous cycle's last reply was refused. */
+  correction?: string;
   signal: AbortSignal;
 }) => Promise<ClosingReviewVerdict>;
 
@@ -166,7 +169,7 @@ const CONTEXT_LIMIT_CODE = 'CLOSING_REVIEW_CONTEXT_LIMIT';
 
 function unavailableText(disposition: Disposition, failure: AppError, attempts: number, final: boolean): string {
   if (final)
-    return `Turn completion not accepted: ${disposition}. The closing review could not finish (${failure.code}, ${attempts} attempt(s)); this is not a rejection. The turn stops now; the approved plan stays open and the work is kept.`;
+    return `Turn completion not accepted: ${disposition}. The closing review could not finish after ${attempts} attempt(s) (${failure.message}); this is not a rejection. The turn stops now; the approved plan stays open and the work is kept.`;
   return `Turn completion not accepted: ${disposition}. The closing review could not read this declaration: its materials do not fit the review's context (${failure.code}); this is not a rejection and the declaration is not in effect. A shorter declaration may pass: shorten result.summary, the unresolved items and the evidenceRefs, then call turn_complete again. If it fails again, the turn stops with the approved plan open.`;
 }
 
@@ -294,6 +297,7 @@ interface ReviewContext {
   sources: ClosingReviewSources;
   readAgreement: (messages: readonly string[]) => ClosingAgreement;
   previous: ReadonlyArray<PreviousClosingVerdict & { key: string }>;
+  correction?: string;
 }
 
 /** One review of materials for this work state; cancellation propagates, a spent or final cycle is reported. */
@@ -310,7 +314,7 @@ async function reviewOnce(
     declaration.disposition === 'completed' ? [] : ((await subject.previewCompletedGaps?.(declaration)) ?? []);
   const budgetTokens =
     verdictInputBudget(route.requestPlan, CLOSING_REVIEW_INPUT_CAP_TOKENS, CLOSING_REVIEW_MAX_TOKENS) -
-    charsToTokens(CLOSING_REVIEW_RULES.length + agreement.content.length);
+    charsToTokens(CLOSING_REVIEW_RULES.length + agreement.content.length + VERDICT_CORRECTION_MAX_CHARS);
   const materials = buildClosingReviewMaterials({
     subject,
     agreement,
@@ -319,9 +323,9 @@ async function reviewOnce(
     completedGaps,
     previousVerdicts: context.previous.map(({ key: _key, ...rest }) => rest),
     budgetTokens,
-    sources: context.sources,
   });
-  return context.runReview({ route, agreement, materials, signal });
+  const { correction } = context;
+  return context.runReview({ route, agreement, materials, ...(correction ? { correction } : {}), signal });
 }
 
 async function requireClosingRoute(loadRoute: ReviewRouteLoader, signal: AbortSignal): Promise<ReadyReviewRoute> {
@@ -453,10 +457,16 @@ export function createClosingReviewGate(input: {
       const cached = cache.get(key);
       if (cached) return apply(declaration, key, cached, true, progress);
       let verdict: ClosingReviewVerdict | undefined;
+      let correction: string | undefined;
       // A review cycle that spent its retries without a verdict is run once more here, not handed back to the model.
       for (let cycle = 0; !verdict; cycle += 1) {
         try {
-          verdict = await reviewOnce({ ...input, sources, readAgreement, previous }, declaration, index, signal);
+          verdict = await reviewOnce(
+            { ...input, sources, readAgreement, previous, correction },
+            declaration,
+            index,
+            signal,
+          );
         } catch (error) {
           if (!stillCurrent()) throw new AppError('CLOSING_REVIEW_CANCELLED', 'turn cancelled.', { cause: error });
           const cycleError = error instanceof ClosingReviewCycleError ? error : null;
@@ -467,7 +477,10 @@ export function createClosingReviewGate(input: {
             failedCycles += 1;
             return unavailable(declaration, failure, cycleError?.attempts ?? 0, toolCallId, final);
           }
-          if (cycleError?.exhausted && cycle === 0) continue;
+          if (cycleError?.exhausted && cycle === 0) {
+            correction = closingReviewCorrection(failure);
+            continue;
+          }
           return unavailable(declaration, failure, cycleError?.attempts ?? 0, toolCallId, true);
         }
       }

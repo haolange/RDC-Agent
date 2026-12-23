@@ -11,11 +11,9 @@ import { resolveTurnOutputTokens } from '@shared/utils/contextBudget';
 import { Agent } from '../agent/Agent';
 import { ErrorRecovery } from '../agent/ErrorRecovery';
 import { resolveAgentMaxTurns } from '../agent/ExecutionLimits';
-import { convertAgentMessagesToLlm } from '../agent/ContextManager';
 import { createExecutionContextManager } from '../context/ExecutionContextWindow';
 import { PromptTokenAnchor } from '../context/PromptTokenAnchor';
 import { resolveAgentRouteCapability } from '../capabilities/RouteCapabilityResolver';
-import { RUNTIME_PERMISSION_TOKEN_RESERVE } from '../permissions/RuntimePermissionContext';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { mainThreadHealth } from '../../runtime/mainThreadHealth';
 import { requestEnvelopeBuilder, requestSnapshotStore } from '../prompt';
@@ -26,13 +24,13 @@ import { configuredRuntimeProvider, encodeAgentModel } from '../providers/Config
 import { resolveEffectiveModel } from '../../settings/provider-catalog/EffectiveModelResolver';
 import { recordResponseReceipt } from '../../settings/provider-catalog/ObservedModelEvidence';
 import { settingsService } from '../../settings/settings-core/SettingsService';
-import { deferredToolFacts, isDeferredToolName } from './deferredTools';
+import { tokenizerService } from '../core/TokenizerService';
+import { deferredToolFacts, isMcpPrefixedToolName } from './deferredTools';
 import { agentSlotKey, type AgentSlot, type AgentSlotRegistry, type CommittedSlotRequest } from './AgentSlotRegistry';
 import { requireExecutionScopeId } from './executionScope';
 import { turnCoordinator } from './TurnCoordinator';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
 import type { AgentMessage, AssistantMessage, Message, StreamOptions, ToolDefinition, Usage } from '../core/types';
-import type { TokenizerService } from '../core/TokenizerService';
 import type { AgentLoopConfig, ToolExecutor } from '../agent/AgentLoop';
 import type { PromptPlan, RequestCompositionFacts } from '@shared/types/rdcRuntime';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
@@ -72,7 +70,6 @@ function completedRequestUsage(usage: Usage) {
 export interface AgentSlotFactoryDeps {
   slots: AgentSlotRegistry;
   deferredActivation: DeferredToolActivationTracker;
-  tokenizerService: TokenizerService;
   tools: Pick<RuntimeToolResolver, 'createToolSignature'>;
 }
 
@@ -131,7 +128,7 @@ function requestCompositionFacts(
   const sentNames = new Set(sent.map((tool) => tool.name));
   return {
     deferredTools: deferredToolFacts(
-      available.filter((tool) => isDeferredToolName(tool.name) && !sentNames.has(tool.name)),
+      available.filter((tool) => isMcpPrefixedToolName(tool.name) && !sentNames.has(tool.name)),
     ),
     delegates: [...delegates],
   };
@@ -171,12 +168,8 @@ function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
     controls: {
       temperature: input.requestOptions.temperature,
       maxTokens: input.requestOptions.maxTokens,
-      topP: input.requestOptions.topP,
       reasoningSelection: input.requestOptions.reasoning?.selection,
       contextDiagnostic: input.contextDiagnostic,
-      runtimePermissionContext: input.requestContext.systemPromptSegments?.find(
-        (segment) => segment.id === 'runtime:permission',
-      ),
       runtimePlanFingerprint: input.resolveRuntimeFingerprint?.(),
     },
     reasoning: input.reasoningContract,
@@ -192,7 +185,7 @@ function buildAndWriteSlotRequestSnapshot(input: SlotRequestCaptureInput) {
     composition: input.compositionFacts,
   });
   requestSnapshotStore.write(snapshot);
-  input.promptAnchor.recordCommittedRequest(snapshot.id, input.requestContext.messages);
+  input.promptAnchor.recordCommittedRequest(snapshot.id);
   return snapshot;
 }
 
@@ -260,17 +253,13 @@ function createSlotContextRuntime(input: {
   requestCompactionThreshold: number;
   resolvedContextTokenLimit: number;
   promptPlan: PromptPlan;
-  tokenizerService: TokenizerService;
   getTools: () => ToolDefinition[];
 }) {
   const promptOverheadTokens = (): number =>
-    input.promptPlan.totalTokenEstimate +
-    RUNTIME_PERMISSION_TOKEN_RESERVE +
-    charsToTokens(JSON.stringify(input.getTools()).length);
+    input.promptPlan.totalTokenEstimate + charsToTokens(JSON.stringify(input.getTools()).length);
   const promptAnchor = new PromptTokenAnchor({
     estimateMessages: (messages) => contextManager.estimateTokens(messages),
-    estimateLlmMessages: (messages) => input.tokenizerService.countMessagesTokens(messages, input.modelId),
-    convertToLlm: convertAgentMessagesToLlm,
+    estimateLlmMessages: (messages) => tokenizerService.countMessagesTokens(messages),
     estimateOverhead: promptOverheadTokens,
   });
   const routeProvider = settingsService.providerConnections.get(input.providerId);
@@ -286,11 +275,7 @@ function createSlotContextRuntime(input: {
     adoptOccupancy: (window, occupancy) => promptAnchor.adoptWindow(window, occupancy),
     readCaptureFacts: () =>
       turnCoordinator.getActive(input.executionScopeId)?.captureControl?.captureIdentitySnapshot() ?? null,
-    config: {
-      modelId: input.modelId,
-      contextTokenLimit: input.resolvedContextTokenLimit,
-      tokenizer: input.tokenizerService,
-    },
+    config: { contextTokenLimit: input.resolvedContextTokenLimit },
   });
   return { routeProvider, promptOverheadTokens, promptAnchor, contextManager };
 }
@@ -385,7 +370,6 @@ export function createOrReuseAgentSlot(deps: AgentSlotFactoryDeps, request: Agen
     requestCompactionThreshold,
     resolvedContextTokenLimit,
     promptPlan,
-    tokenizerService: deps.tokenizerService,
     getTools: () => activeTools(),
   });
   const reasoningContract = (

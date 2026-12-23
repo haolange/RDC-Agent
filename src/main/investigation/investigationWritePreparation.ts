@@ -18,7 +18,8 @@ import { experimentWorldStateIds } from './investigationInvariants';
 import { resolveInvestigationKind } from './investigationKindRegistry';
 import { parseInvestigationRecord } from './investigationRecordSchemas';
 import { artifactIdFromContentUri, recordKeyOf, type InvestigationIndexEntry } from './investigationRecordKeys';
-import type { InvestigationArtifactService, InvestigationWriteInput } from './InvestigationArtifactService';
+import type { InvestigationWriteInput } from './InvestigationArtifactService';
+import type { InvestigationSnapshot } from './InvestigationSnapshot';
 
 /**
  * Fills what the program already holds into an `investigation_write`, so the model restates nothing it only copies
@@ -47,8 +48,7 @@ export interface PreparedWrite {
 }
 
 interface Context {
-  service: InvestigationArtifactService;
-  session: string;
+  snapshot: InvestigationSnapshot;
   delegate: DelegateLimits | null;
   /** The mission this turn works under: the approved plan's, or the planning Mission's; a delegated child inherits it. */
   turnMission: InvestigationMission | null;
@@ -66,13 +66,12 @@ function text(value: unknown): string | undefined {
 }
 
 export function prepareWrite(
-  service: InvestigationArtifactService,
-  session: string,
+  snapshot: InvestigationSnapshot,
   requested: RequestedWrite,
   delegate: DelegateLimits | null,
   turnMission: InvestigationMission | null,
 ): PreparedWrite {
-  const ctx: Context = { service, session, delegate, turnMission, notes: [] };
+  const ctx: Context = { snapshot, delegate, turnMission, notes: [] };
   let input = { ...requested, mission: requested.mission as InvestigationMission };
   input = { ...input, record: fillCompactProvenance(ctx, input.kind, input.record) };
   input = {
@@ -136,9 +135,9 @@ function fillCompactProvenance(ctx: Context, kind: string, record: unknown): unk
 }
 
 function currentClaim(ctx: Context, claimId: string): Pick<ClaimRecord, 'epistemic' | 'verification'> | undefined {
-  const entry = ctx.service.currentRecordVersion(ctx.session, 'claim', claimId);
+  const entry = ctx.snapshot.currentRecordVersion('claim', claimId);
   if (!entry) return undefined;
-  const { record } = ctx.service.readRecord(ctx.session, entry.artifactId);
+  const { record } = ctx.snapshot.record(entry.artifactId);
   return entry.kind === 'claim_set'
     ? (record as ClaimSet).items.find((item) => item.claimId === claimId)
     : (record as ClaimRecord);
@@ -151,14 +150,13 @@ function resolveSourceRefs(
 ): InvestigationWriteInput['sourceRefs'] {
   return refs?.map((ref, index) => {
     const pinned = ref.expectedHash || undefined;
-    const found = ctx.service.findRecordRef(ctx.session, ref.artifactId, pinned);
+    const found = ctx.snapshot.findRecordRef(ref.artifactId, pinned);
     if (!found)
       throw new InvestigationError(
         'INVESTIGATION_REF_UNRESOLVED',
         `sourceRefs[${index}] ${ref.artifactId} names no investigation record in this session; cite a record id, an artifactId or a content URI that investigation_list shows`,
       );
-    const entry =
-      pinned && hashesEqual(found.contentHash, pinned) ? found : ctx.service.currentVersion(ctx.session, found);
+    const entry = pinned && hashesEqual(found.contentHash, pinned) ? found : ctx.snapshot.currentVersion(found);
     if (!pinned)
       ctx.notes.push(`filled\tsourceRefs[${index}].expectedHash\t${entry.contentHash} (current ${entry.artifactId})`);
     return { artifactId: entry.artifactId, expectedHash: pinned ?? entry.contentHash };
@@ -168,7 +166,7 @@ function resolveSourceRefs(
 /** worldStateId names the WorldState by id, artifactId or content URI; the manifest keeps the id. */
 function resolveWorldState(ctx: Context, input: InvestigationWriteInput): string | undefined {
   if (!input.worldStateId) return undefined;
-  const entry = ctx.service.indexEntry(ctx.session, artifactIdFromContentUri(input.worldStateId) ?? input.worldStateId);
+  const entry = ctx.snapshot.indexEntry(artifactIdFromContentUri(input.worldStateId) ?? input.worldStateId);
   return entry?.kind === 'world_state' ? entry.recordKey : input.worldStateId;
 }
 
@@ -180,17 +178,16 @@ function resolveWorldState(ctx: Context, input: InvestigationWriteInput): string
  */
 function reviseExisting(ctx: Context, input: InvestigationWriteInput): InvestigationWriteInput {
   const named =
-    input.supersedes ??
-    (input.artifactId && ctx.service.indexEntry(ctx.session, input.artifactId) ? input.artifactId : undefined);
+    input.supersedes ?? (input.artifactId && ctx.snapshot.indexEntry(input.artifactId) ? input.artifactId : undefined);
   let head: InvestigationIndexEntry | undefined;
   if (named) {
-    const found = ctx.service.findRecordRef(ctx.session, named);
+    const found = ctx.snapshot.findRecordRef(named);
     if (!found)
       throw new InvestigationError(
         'INVESTIGATION_REF_UNRESOLVED',
         `supersedes ${named} names no investigation record in this session; name the record id, an artifactId or a content URI that investigation_list shows`,
       );
-    head = ctx.service.currentVersion(ctx.session, found);
+    head = ctx.snapshot.currentVersion(found);
     if (ctx.delegate && !ctx.delegate.mayRevise(head, input)) throw ctx.delegate.refusal(head);
   } else {
     head = holderOfRecordId(ctx, input);
@@ -212,9 +209,7 @@ function holderOfRecordId(ctx: Context, input: InvestigationWriteInput): Investi
   if (!entry || !isRaw(input.record)) return undefined;
   const key = recordKeyOf(entry.kind, input.record as unknown as InvestigationRecord);
   if (typeof key !== 'string' || !key) return undefined;
-  return ctx.service
-    .recordVersions(ctx.session, entry.kind, key)
-    .findLast((version) => version.status !== 'superseded');
+  return ctx.snapshot.recordVersions(entry.kind, key).findLast((version) => version.status !== 'superseded');
 }
 
 /** The current versions of the records a body names by id, in the order it names them. */
@@ -225,10 +220,7 @@ function referencedEntries(
 ): InvestigationIndexEntry[] {
   const found = new Map<string, InvestigationIndexEntry>();
   for (const { space, id } of bodyReferences(kind, record)) {
-    const entry =
-      space === 'artifact'
-        ? ctx.service.indexEntry(ctx.session, id)
-        : ctx.service.currentRecordVersion(ctx.session, space, id);
+    const entry = space === 'artifact' ? ctx.snapshot.indexEntry(id) : ctx.snapshot.currentRecordVersion(space, id);
     if (entry) found.set(entry.artifactId, entry);
   }
   return [...found.values()];
@@ -320,7 +312,7 @@ function deriveMission(
   parsed: InvestigationRecord | null,
   bodyRefs: InvestigationIndexEntry[],
 ): InvestigationMission {
-  const manifests = ctx.service.listManifests(ctx.session);
+  const manifests = ctx.snapshot.manifests();
   const missionsOf = (entries: Iterable<InvestigationIndexEntry | { artifactId: string }>) =>
     new Set([...entries].flatMap((entry) => manifests.get(entry.artifactId)?.mission ?? []));
   const own = parsed && 'mission' in parsed ? parsed.mission : undefined;

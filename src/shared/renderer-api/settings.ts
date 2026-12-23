@@ -66,8 +66,6 @@ export function createSettingsApi(transport: RendererApiTransport): SettingsApi 
     importAgentManifest: (filePath) => transport.invoke('settings:importAgentManifest', filePath),
     saveAgentDefinition: (request) => transport.invoke('settings:saveAgentDefinition', request),
     getAgentDefinitionCommit: (query) => transport.invoke('settings:getAgentDefinitionCommit', query),
-    previewAgentOverrideFile: (sourcePath) => transport.invoke('settings:previewAgentOverrideFile', sourcePath),
-    deleteAgentOverrideFile: (request) => transport.invoke('settings:deleteAgentOverrideFile', request),
     previewProjectAgentTrust: (sourcePath) => transport.invoke('settings:previewProjectAgentTrust', sourcePath),
     trustProjectAgent: (request) => transport.invoke('settings:trustProjectAgent', request),
     getAgentBuiltinComparison: (query) => transport.invoke('settings:getAgentBuiltinComparison', query),

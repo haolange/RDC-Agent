@@ -76,7 +76,6 @@ export class AiSdkStreamingProvider implements ProviderStrategy {
         tools: toAiSdkTools(context),
         maxOutputTokens: options.maxTokens ?? model.maxTokens,
         temperature: options.temperature,
-        topP: options.topP,
         providerOptions: this.resolveProviderOptions?.(options),
         abortSignal: signal,
         maxRetries: 0,

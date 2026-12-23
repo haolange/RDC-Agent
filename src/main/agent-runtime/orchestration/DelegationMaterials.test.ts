@@ -102,17 +102,17 @@ const reviewRequest = (extra: Record<string, unknown> = {}) => ({
 });
 
 /** A causal Claim on a recorded experiment, whose five signed receipts the fixture writes. */
-function seedCausalClaim() {
+async function seedCausalClaim() {
   const { resolver, service } = createInvestigationHarness();
   harness.service = service;
   harness.resolver = resolver;
   const note = seedNote(resolver);
-  const baseline = writeDraft(service, 'world_state', baselineWorld('ws-a'));
-  writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
-  writeDraft(service, 'world_state', baselineWorld('ws-c'));
-  const hypothesis = writeDraft(service, 'claim', hypothesisClaim('ws-a'));
-  writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
-  writeDraft(
+  const baseline = await writeDraft(service, 'world_state', baselineWorld('ws-a'));
+  await writeDraft(service, 'world_state', exclusiveWorld('ws-b'));
+  await writeDraft(service, 'world_state', baselineWorld('ws-c'));
+  const hypothesis = await writeDraft(service, 'claim', hypothesisClaim('ws-a'));
+  await writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'ev-verify'));
+  await writeDraft(
     service,
     'experiment',
     recordedExperiment({
@@ -123,14 +123,14 @@ function seedCausalClaim() {
       verifyEvidenceIds: ['ev-verify'],
     }),
   );
-  writeDraft(service, 'claim', {
+  await writeDraft(service, 'claim', {
     ...hypothesisClaim('ws-a', 'claim-causal'),
     claimKind: 'causal_conclusion',
     experimentId: 'exp-1',
     epistemic: 'derived',
     verification: 'replay_counterfactual',
   });
-  const receipts = service.createLookup(SESSION_ID).getExperiment('exp-1')!.executionEvidence!;
+  const receipts = (await service.snapshot(SESSION_ID)).lookup().getExperiment('exp-1')!.executionEvidence!;
   return { resolver, receipts, baseline, service };
 }
 
@@ -148,9 +148,9 @@ afterEach(() => {
 
 describe('delegation by subject', () => {
   it('hands a review the open Challenges against its source Task to settle', async () => {
-    const { service } = seedCausalClaim();
-    const claim = service.resolveRecordRef(SESSION_ID, 'claim-causal');
-    const challenge = writeDraft(service, 'challenge', sampleChallenge({ targetId: 'claim-causal' }));
+    const { service } = await seedCausalClaim();
+    const claim = (await service.snapshot(SESSION_ID)).resolveRecordRef('claim-causal');
+    const challenge = await writeDraft(service, 'challenge', sampleChallenge({ targetId: 'claim-causal' }));
     const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
     const source = await registry.createTask('Conclude the cause');
     const review = await registry.createTask('Review the cause', {
@@ -193,7 +193,7 @@ describe('delegation by subject', () => {
   });
 
   it("grants a review named only by its Claim ID with the experiment's five signed receipts", async () => {
-    const { receipts } = seedCausalClaim();
+    const { receipts } = await seedCausalClaim();
     let childInput = '';
     const runner = wireSubagentRunner({
       sendProfileMessage: async (_agent, content) => {
@@ -210,7 +210,7 @@ describe('delegation by subject', () => {
   });
 
   it('refuses a review whose receipts are incomplete, naming the gap, before any execution exists', async () => {
-    const { resolver, receipts } = seedCausalClaim();
+    const { resolver, receipts } = await seedCausalClaim();
     fs.rmSync(resolver.resolve(SESSION_ID, receipts.variant.uri).absolutePath);
     const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
     const task = await registry.createTask('Review the causal conclusion');
@@ -229,8 +229,11 @@ describe('delegation by subject', () => {
   });
 
   it("grants a subject named by its record's artifact ID", async () => {
-    const { receipts, service } = seedCausalClaim();
-    const claimArtifactId = service.currentRecordVersion(SESSION_ID, 'claim', 'claim-causal')!.artifactId;
+    const { receipts, service } = await seedCausalClaim();
+    const claimArtifactId = (await service.snapshot(SESSION_ID)).currentRecordVersion(
+      'claim',
+      'claim-causal',
+    )!.artifactId;
     let childInput = '';
     const runner = wireSubagentRunner({
       sendProfileMessage: async (_agent, content) => {
@@ -246,8 +249,8 @@ describe('delegation by subject', () => {
   });
 
   it('grants the artifact of a record that is no subject as an input and tells the parent', async () => {
-    const { service, baseline } = seedCausalClaim();
-    const claimSet = writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-a', 'claim-set-1')] });
+    const { service, baseline } = await seedCausalClaim();
+    const claimSet = await writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-a', 'claim-set-1')] });
     const capsule = await admitDelegationSubjects({
       ownerSessionId: SESSION_ID,
       taskId: '',
@@ -270,8 +273,8 @@ describe('delegation by subject', () => {
   });
 
   it('grants the result of a Task subject that has no evidence deliverable', async () => {
-    const { service } = seedCausalClaim();
-    const claimSet = writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-a', 'claim-set-2')] });
+    const { service } = await seedCausalClaim();
+    const claimSet = await writeDraft(service, 'claim_set', { items: [hypothesisClaim('ws-a', 'claim-set-2')] });
     const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
     const task = await registry.createTask('Collect claims');
     const execution = await registry.startExecution(task.id, { mode: 'direct' });
@@ -298,10 +301,10 @@ describe('delegation by subject', () => {
   });
 
   it('refuses an ID carried by two current records, listing the content URI of each', async () => {
-    const { resolver, service } = seedCausalClaim();
+    const { resolver, service } = await seedCausalClaim();
     const note = seedNote(resolver);
-    const claim = writeDraft(service, 'claim', hypothesisClaim('ws-a', 'shared-id'));
-    const evidence = writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'shared-id'));
+    const claim = await writeDraft(service, 'claim', hypothesisClaim('ws-a', 'shared-id'));
+    const evidence = await writeDraft(service, 'evidence', evidenceOf('ws-c', note, 'shared-id'));
     const refusal = admitDelegationSubjects({
       ownerSessionId: SESSION_ID,
       taskId: '',
@@ -315,7 +318,7 @@ describe('delegation by subject', () => {
   });
 
   it('refuses a review Task whose source Task has not settled, before any execution exists', async () => {
-    seedCausalClaim();
+    await seedCausalClaim();
     const registry = new TaskRegistry(createSessionTaskStore(SESSION_ID));
     const source = await registry.createTask('Produce findings');
     const review = await registry.createTask('Review findings', {

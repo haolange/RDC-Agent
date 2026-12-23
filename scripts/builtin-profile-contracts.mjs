@@ -115,7 +115,6 @@ const MISSION_REQUIRED_TOOLS = [
   // Declares partial or blocked planning and the report written when the user returns.
   'turn_complete',
   'planArtifact',
-  'tool_search',
   'investigation',
 ];
 
@@ -168,9 +167,6 @@ export function assertParsedHandoffs(handoffs, label) {
     if (handoff.send !== undefined) {
       assert(typeof handoff.send === 'boolean', `${label} handoffs[${index}].send must be a boolean.`);
     }
-    if (handoff.showContinueOn !== undefined) {
-      assert(false, `${label} handoffs[${index}].showContinueOn was removed; declare surface.`);
-    }
     if (handoff.surface !== undefined) {
       assert(
         ['turn-end', 'plan-gate', 'hidden'].includes(handoff.surface),
@@ -212,6 +208,11 @@ export function assertParsedProfileContracts(id, definition) {
   );
   assert(definition.target === 'rdc-agent', `${id} target must be rdc-agent`);
   assertIncludesNone(tools, FORBIDDEN_TOOL_TOKENS, `${id} tools`);
+  // Builtin tools are sent from the first request; tool_search only finds the MCP tools a profile can reach.
+  assert(
+    !tools.includes('tool_search') || tools.some((token) => token === 'mcp' || token.startsWith('mcp__')),
+    `${id} declares tool_search but can reach no MCP tool for it to find`,
+  );
   assertParsedHandoffs(handoffs, id);
 
   if (id === 'executor') {
@@ -265,7 +266,10 @@ export function assertParsedProfileContracts(id, definition) {
     assertIncludesAll(tools, GENERAL_REQUIRED_TOOLS, 'General tools');
     assert(skills.includes('execution-orchestrator'), 'General must arm execution-orchestrator');
     assert(definition.maxTurns === undefined, 'General must not impose a default max-turns ceiling');
-    assertIncludesAll(agents, ['debugger', 'analyzer', 'optimizer'], 'General agents');
+    assert(
+      !agents.some((agent) => ['debugger', 'analyzer', 'optimizer'].includes(agent)),
+      'General agents must not list a Mission: a Mission plans and closes on its report contract, never as a delegated child',
+    );
     assert(handoffs.length === 0, 'General handoffs must be empty');
     assert(definition.accessCeiling === undefined, 'General omits access-ceiling and therefore keeps the full ceiling');
     assert(

@@ -217,7 +217,7 @@ export class AnthropicProvider implements ProviderStrategy {
   }
 
   private buildRequestBody(model: Model, context: Context, options: StreamOptions): Record<string, unknown> {
-    const { system, messages } = toAnthropicMessages(context, options.requestPlan, options.promptCache, this.surface);
+    const { system, messages } = toAnthropicMessages(context, options.requestPlan, options.promptCache);
     const body: Record<string, unknown> = {
       model: model.id,
       messages,
@@ -226,7 +226,6 @@ export class AnthropicProvider implements ProviderStrategy {
     };
     if (system) body.system = system;
     if (
-      this.surface === 'anthropic' &&
       options.promptCache?.enabled &&
       options.promptCache.breakpointCarrier === 'anthropic-cache-control' &&
       (options.promptCache.breakpoint === 'automatic' || options.promptCache.breakpoint === 'automatic-and-explicit')
@@ -234,7 +233,6 @@ export class AnthropicProvider implements ProviderStrategy {
       body.cache_control = anthropicCacheControl(options.promptCache.ttl);
     }
     if (typeof options.temperature === 'number') body.temperature = options.temperature;
-    if (typeof options.topP === 'number') body.top_p = options.topP;
     applyReasoningToAnthropicLikeBody(body, options.reasoning, reasoningVisibilityRequest(options));
     if (context.tools && context.tools.length > 0) {
       body.tools = context.tools.map(toAnthropicTool);
@@ -469,7 +467,6 @@ function toAnthropicMessages(
   context: Context,
   requestPlan: RequestPlan,
   promptCache?: StreamOptions['promptCache'],
-  surface: 'anthropic' | 'vertex' = 'anthropic',
 ): {
   system?: string | AnthropicSystemBlock[];
   messages: AnthropicMessage[];
@@ -489,7 +486,12 @@ function toAnthropicMessages(
       messages.push({ role: 'user', content: toolResultBlocks });
       continue;
     }
-    messages.push(...convertMessage(message, requestPlan).filter((converted) => converted.content.length > 0));
+    // Anthropic checks replayed thinking against the tools it was produced with; a reply from before a tool list
+    // change has left the tool loop its thinking belongs to (the earliest run of blocks may be dropped, never a middle one).
+    const underCurrentTools = index >= (context.toolSetChangedAt ?? 0);
+    messages.push(
+      ...convertMessage(message, requestPlan, underCurrentTools).filter((converted) => converted.content.length > 0),
+    );
   }
 
   const prompt = partitionSystemPrompt(context);
@@ -497,12 +499,6 @@ function toAnthropicMessages(
     promptCache?.enabled === true &&
     promptCache.breakpointCarrier === 'anthropic-cache-control' &&
     (promptCache.breakpoint === 'explicit' || promptCache.breakpoint === 'automatic-and-explicit');
-  if (explicitBreakpoint && surface !== 'anthropic') {
-    throw new AppError(
-      'PROMPT_CACHE_SURFACE_UNSUPPORTED',
-      'explicit Anthropic cache blocks are not enabled for this surface manifest.',
-    );
-  }
   if (explicitBreakpoint) {
     if (!prompt.stableText) {
       throw new AppError(
@@ -526,7 +522,7 @@ function toAnthropicMessages(
   };
 }
 
-function convertMessage(message: Message, requestPlan: RequestPlan): AnthropicMessage[] {
+function convertMessage(message: Message, requestPlan: RequestPlan, underCurrentTools: boolean): AnthropicMessage[] {
   if (message.role === 'user') {
     if (typeof message.content === 'string') {
       const text = message.content.trim();
@@ -556,7 +552,7 @@ function convertMessage(message: Message, requestPlan: RequestPlan): AnthropicMe
           block.text,
           block.continuation,
           requestPlan,
-          message.content.some((candidate) => candidate.type === 'toolCall'),
+          underCurrentTools && message.content.some((candidate) => candidate.type === 'toolCall'),
         );
         if (replayBlock) blocks.push(replayBlock);
       } else if (block.type === 'toolCall') {

@@ -1,4 +1,4 @@
-import { isHexColor, normalizeHexColor } from './color';
+import { normalizeHexColor } from './color';
 import { createDefaultChromeThemes, followCurrentRdcDefault, getPresetChrome, isThemePresetId } from './presets';
 import type {
   ChromeThemesConfig,
@@ -66,10 +66,4 @@ export function sanitizeChromeThemes(candidate: unknown, fallback?: ChromeThemes
     light: sanitizeThemeChrome(record.light, 'light', defaults.light),
     dark: sanitizeThemeChrome(record.dark, 'dark', defaults.dark),
   };
-}
-
-export function assertHexOrNull(value: unknown): string | null {
-  if (value === null) return null;
-  if (typeof value === 'string' && isHexColor(value)) return value.toLowerCase();
-  return null;
 }

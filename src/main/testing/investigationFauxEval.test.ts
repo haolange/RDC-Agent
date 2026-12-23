@@ -9,6 +9,7 @@ import { createInvestigationTools } from '../investigation/InvestigationTools';
 import { clearRdcContextLeases, setRdcRuntimeContextForSession } from '../rdc/RdcRuntimeContextRegistry';
 import { freezeRdcTurnBinding } from '../rdc/RdcTurnBindings';
 import { applyTerminalAppend, prepareTerminalAppend } from '../sessions/store/ConversationTerminalAppend';
+import { toolResultMessage } from '../runtime/toolFailure';
 import { createInvestigationHarness, sampleReportContract } from './investigationTestFixtures';
 import { createTestRequestPlan } from './createTestRequestPlan';
 import type { AgentTool } from '../agent-runtime/agent/AgentTool';
@@ -340,14 +341,7 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
           pinBelowThreshold: tool.spec.presentation?.pinEvidence?.(call.arguments, executed) === true,
         });
         if (result.isError === true) failures.push(`${call.name}: ${JSON.stringify(result.content)}`);
-        return {
-          role: 'toolResult',
-          toolCallId: call.id,
-          toolName: call.name,
-          ...result,
-          isError: result.isError === true,
-          timestamp: Date.now(),
-        };
+        return toolResultMessage(call, result);
       },
     },
   );
@@ -408,7 +402,7 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     'rdc_probe',
     ...Array.from({ length: 6 }, () => 'investigation_write'),
   ]);
-  expect(harness.service.list(SESSION_ID).map((item) => item.kind)).toEqual(
+  expect((await harness.service.snapshot(SESSION_ID)).list().map((item) => item.kind)).toEqual(
     expect.arrayContaining(['world_state', 'evidence', 'claim', 'report']),
   );
   const out = process.env.RDC_EVAL_FAUX_OUT;

@@ -307,21 +307,6 @@ function agentDefinitionChannels(context: WorkbenchIpcContext): IpcChannelTable 
       });
       return settingsService.getAgentDefinitionCommit(query);
     },
-    'settings:previewAgentOverrideFile': async (_event, ...rawArgs: unknown[]) => {
-      const [sourcePath] = parseIpcArgs(SettingsAgentSourcePathArgsSchema, rawArgs, {
-        label: 'settings:previewAgentOverrideFile',
-        maxBytes: 8 * 1024,
-      });
-      return settingsService.previewAgentOverrideFile(sourcePath);
-    },
-    'settings:deleteAgentOverrideFile': async (_event, ...rawArgs: unknown[]) => {
-      const [request] = parseIpcArgs(SettingsAgentOverrideFileArgsSchema, rawArgs, {
-        label: 'settings:deleteAgentOverrideFile',
-        maxBytes: 8 * 1024,
-      });
-      await settingsService.deleteAgentOverrideFile(request);
-      return settingsService.settingsView();
-    },
     'settings:previewProjectAgentTrust': async (_event, ...rawArgs: unknown[]) => {
       const [sourcePath] = parseIpcArgs(SettingsAgentSourcePathArgsSchema, rawArgs, {
         label: 'settings:previewProjectAgentTrust',

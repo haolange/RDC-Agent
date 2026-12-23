@@ -190,24 +190,21 @@ async function runInvestigation(onRequest?: AgentLoopConfig['onRequest']): Promi
   return requests;
 }
 
-it('keeps every request a byte-identical extension of the previous one up to its request-local tail', async () => {
+it('keeps every request a byte-identical extension of the previous one, request tails included', async () => {
   const requests = await runInvestigation();
   expect(requests.length).toBeGreaterThanOrEqual(5);
   const sequences = requests.map((request) => canonicalItems(request, promptCache));
-  const isTail = (item: string) =>
-    item.includes('runtime_turn_budget') ||
-    item.includes('runtime_execution_status') ||
-    item.includes('Approved check is still open.');
   for (let index = 1; index < sequences.length; index += 1) {
     const previous = sequences[index - 1];
-    const stable = isTail(previous.at(-1)!) ? previous.slice(0, -1) : previous;
-    expect(sequences[index].slice(0, stable.length).join('\u0000')).toBe(stable.join('\u0000'));
+    expect(sequences[index].slice(0, previous.length).join('\u0000')).toBe(previous.join('\u0000'));
   }
   expect(sequences[3].at(-1)).toContain('Approved check is still open.');
   expect(sequences[0].at(-1)).toContain('<runtime_execution_status>');
   expect(sequences[2].at(-1)).toContain('Tasks in progress: 2.');
-  for (const sequence of sequences)
-    expect(sequence.slice(0, -1).some((item) => item.includes('runtime_execution_status'))).toBe(false);
+  // Each status is sent once, when it is new, and stays where it was sent.
+  const last = sequences.at(-1)!;
+  expect(last.filter((item) => item.includes('Tasks in progress: 0.'))).toHaveLength(1);
+  expect(last.filter((item) => item.includes('Tasks in progress: 2.'))).toHaveLength(1);
   expect(new Set(requests.map((request) => request.systemPrompt)).size).toBe(1);
 
   const body = responses.buildRequestBody(model, requests[0], { requestPlan, promptCache }) as {

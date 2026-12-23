@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { charsToTokens } from '@shared/utils/tokens';
-import { extractFirstErrorCodeToken } from '@shared/utils/errorCodeToken';
 import { CLOSING_REVIEW_ACTION_KINDS, CLOSING_REVIEW_VERDICTS } from '@shared/types/closingReview';
+import { recordedFailureCode } from '../../runtime/toolFailure';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskRecord } from '../tasks/TaskContracts';
+import type { OpenInvestigationWork } from '../../investigation/openInvestigationWork';
 
 /** Maximum token budget reserved for host-injected compaction facts. */
-export const HOST_FACTS_MAX_TOKENS = 2000;
+export const HOST_FACTS_MAX_TOKENS = 3000;
 const FAILURE_ENTRIES_LIMIT = 20;
 
 export interface CompactionCaptureHostFacts {
@@ -23,6 +24,8 @@ export interface CompactionCaptureHostFacts {
 
 export interface BuildCompactionHostFactsInput {
   tasks: readonly TaskRecord[];
+  /** The checks the investigation recorded as still owed; a summary must not be what keeps them. */
+  openWork?: OpenInvestigationWork | null;
   capture: CompactionCaptureHostFacts | null;
   journalMessages: readonly AgentMessage[];
   estimateTokens?: (text: string) => number;
@@ -67,21 +70,13 @@ function truncateSingleLine(text: string, maxChars: number): string {
   return `${single.slice(0, Math.max(0, maxChars - 3))}...`;
 }
 
-function readToolResultText(message: ToolResultMessage): string {
-  return message.content
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text)
-    .join('\n');
-}
-
 function extractToolFailure(message: ToolResultMessage): { code: string; exit: string } | null {
   const parsed = ToolResultDetailsRecoverySchema.safeParse(message.details);
   if (parsed.success && parsed.data.runtimeRecovery.status === 'blocked') {
     return { code: parsed.data.runtimeRecovery.code, exit: parsed.data.runtimeRecovery.exit };
   }
-  if (!message.isError) return null;
-  const token = extractFirstErrorCodeToken(readToolResultText(message));
-  return { code: token ?? 'UNCODED', exit: '-' };
+  const code = recordedFailureCode(message);
+  return code === null ? null : { code, exit: '-' };
 }
 
 function isToolResultMessage(message: AgentMessage): message is ToolResultMessage {
@@ -151,6 +146,22 @@ function formatCaptureLine(capture: CompactionCaptureHostFacts | null): string |
   return `Capture: context=${capture.contextId ?? 'none'} | replay=${capture.replaySessionId ?? 'none'} | input=${capture.inputId ?? 'none'} | signedEntry=${capture.signedEntryInputId ?? 'none'} | signedEntryMatch=${capture.matchesSignedEntry ? 'yes' : 'no'} | readiness=${capture.readiness.state} | exit=${exitText}${restore}`;
 }
 
+function formatOpenWorkLines(openWork: OpenInvestigationWork | null | undefined): string[] {
+  if (!openWork) return [];
+  const lines = ['Open investigation work (records, read with investigation_read):'];
+  if (openWork.frontier)
+    lines.push(
+      `- Next check (checkpoint ${openWork.frontier.checkpointId}): ${truncateSingleLine(openWork.frontier.text, 2000)}`,
+    );
+  for (const challenge of openWork.challenges)
+    lines.push(
+      `- Challenge ${challenge.challengeId} | on ${challenge.target} | ${truncateSingleLine(challenge.followUp, 300)}`,
+    );
+  if (openWork.omittedChallenges > 0)
+    lines.push(`- ${openWork.omittedChallenges} more open Challenges; investigation_list kind=challenge lists them`);
+  return lines;
+}
+
 function formatFailureLine(failure: FailureAggregate): string {
   return `- ${failure.toolName} | ${failure.code} | exit=${failure.exit} | count=${failure.count} | refs=#${failure.firstIndex}..#${failure.lastIndex}`;
 }
@@ -160,12 +171,14 @@ function renderHostFactsSections(input: {
   omittedTasks: number;
   captureLine: string | null;
   closingReviewLine: string | null;
+  openWorkLines: string[];
   failureLines: string[];
   omittedFailures: number;
 }): string {
   if (
     input.captureLine === null &&
     input.closingReviewLine === null &&
+    input.openWorkLines.length === 0 &&
     input.taskLines.length === 0 &&
     input.omittedTasks === 0 &&
     input.failureLines.length === 0 &&
@@ -176,6 +189,7 @@ function renderHostFactsSections(input: {
   const lines = ['[Host facts; authoritative state]'];
   if (input.captureLine !== null) lines.push(input.captureLine);
   if (input.closingReviewLine !== null) lines.push(input.closingReviewLine);
+  lines.push(...input.openWorkLines);
   if (input.taskLines.length || input.omittedTasks > 0) {
     const suffix = input.omittedTasks > 0 ? ` (${input.omittedTasks} older omitted; query task_list)` : '';
     lines.push(`Tasks${suffix}:`, ...input.taskLines);
@@ -188,8 +202,9 @@ function renderHostFactsSections(input: {
 }
 
 /**
- * Formats host-owned authoritative task, capture identity, the last owed closing review, and deduped journal failure facts
- * for direct injection into the resumption window, bypassing LLM summarization.
+ * Formats host-owned authoritative task, capture identity, the last owed closing review, the investigation's open work
+ * and deduped journal failure facts for direct injection into the resumption window, bypassing LLM summarization.
+ * Capture, closing review and open work are never trimmed; over budget, older tasks go first, then older failures.
  */
 export function buildCompactionHostFacts(input: BuildCompactionHostFactsInput): string {
   const countTokens = input.estimateTokens ?? ((text: string) => charsToTokens(text.length));
@@ -204,6 +219,7 @@ export function buildCompactionHostFacts(input: BuildCompactionHostFactsInput): 
   let omittedFailures = 0;
   const captureLine = formatCaptureLine(input.capture);
   const closingReviewLine = formatClosingReviewLine(input.journalMessages);
+  const openWorkLines = formatOpenWorkLines(input.openWork);
 
   const render = (): string =>
     renderHostFactsSections({
@@ -211,6 +227,7 @@ export function buildCompactionHostFacts(input: BuildCompactionHostFactsInput): 
       omittedTasks,
       captureLine,
       closingReviewLine,
+      openWorkLines,
       failureLines,
       omittedFailures,
     });

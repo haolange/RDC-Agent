@@ -1,5 +1,4 @@
 import {
-  type ArtifactSourceRef,
   type ChallengeRecord,
   type ClaimRecord,
   type ClaimSet,
@@ -7,17 +6,22 @@ import {
   type EvidenceRecord,
   type ExperimentRecord,
   type InvestigationArtifactKind,
+  type InvestigationContentRef,
   type InvestigationMission,
   type InvestigationRecord,
   type InvestigationReport,
   type KnowledgeProposal,
 } from '@shared/types/renderdocInvestigation';
-import { FileIdentityMemo } from '../runtime/fileIdentityMemo';
+import { FileIdentityMemo, type CheckedFile } from '../runtime/fileIdentityMemo';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
-import { assertImageRefsReceipted } from '../sessions/artifacts/ToolReceiptImages';
+import {
+  assertImageRefsReceipted,
+  isToolImageUri,
+  warmToolReceiptImageRefs,
+} from '../sessions/artifacts/ToolReceiptImages';
 import { experimentWorldStateIds, isCausalOrCounterfactualClaim } from './investigationInvariants';
 import { InvestigationError } from './investigationErrors';
-import { hashesEqual } from './investigationHash';
+import { eachAtOnce } from './investigationFiles';
 import {
   assertChallengeRecordRefs,
   assertCheckpointRecordRefs,
@@ -35,38 +39,34 @@ import {
 } from './investigationInvariants';
 import { inferWorldStateId, isWorldStateBoundKind } from './investigationRecordKeys';
 import { worldStateBindError, worldStateResolvable } from './investigationArtifactWrite';
-import type { InvestigationMutationReader } from './investigationArtifactMutations';
-import type { InvestigationIndexDocument, InvestigationIndexEntry } from './investigationRecordKeys';
-import type { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
-import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import type { SessionArtifactLoad, SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 
-function sourceHashMismatch(artifactId: string, currentHash: string): InvestigationError {
-  return new InvestigationError(
-    'INVESTIGATION_HASH_MISMATCH',
-    `source ${artifactId} hash mismatch: expectedHash is not the hash of that version (${currentHash}); omit expectedHash to cite it as it is`,
-    { invariantId: 'S-CTX-01' },
+const contentKey = (sessionId: string, uri: string, expected: string) => `${sessionId}\n${uri}\n${expected}`;
+
+const checkedType = ({ absolutePath, identity, mimeType }: SessionArtifactLoad): CheckedFile<string> => ({
+  filePath: absolutePath,
+  identity,
+  value: mimeType,
+});
+
+/** The raw artifacts a record cites by hash, one list per Evidence or proposal item. */
+function citedArtifacts(record: InvestigationRecord): InvestigationContentRef[][] {
+  const items = 'artifactRefs' in record ? [record] : 'items' in record ? record.items : [];
+  return items.flatMap((item) =>
+    'artifactRefs' in item ? [item.artifactRefs] : 'sourceRefs' in item ? [item.sourceRefs] : [],
   );
-}
-
-/** What record checks read from the owning service: the resolver, receipts and the verified index. */
-export interface InvestigationRecordCheckHost {
-  resolver: SessionArtifactResolver;
-  receiptStore: RdcExecutionReceipts;
-  findIndexEntry: (sessionId: string, artifactId: string) => InvestigationIndexEntry | undefined;
-  readIndex: (sessionId: string) => InvestigationIndexDocument;
-  recordReader: (sessionId: string) => InvestigationMutationReader;
 }
 
 /**
  * InvestigationRecordChecks — semantic invariants of one Investigation record against the session's
- * records: evidence sources and content refs, signed execution evidence, RDC isolation and stale
+ * records and the raw artifacts it cites: evidence sources and content refs, RDC isolation and stale
  * evidence, and the WorldState a record binds to.
  */
 export class InvestigationRecordChecks {
   /** Content references already matched to their hash, kept while the file keeps its identity. */
   private readonly contentChecks = new FileIdentityMemo<string>();
 
-  constructor(private readonly host: InvestigationRecordCheckHost) {}
+  constructor(private readonly resolver: SessionArtifactResolver) {}
 
   assertRecordInvariants(
     sessionId: string,
@@ -150,36 +150,37 @@ export class InvestigationRecordChecks {
     }
   }
 
-  assertSourceRef(sessionId: string, source: ArtifactSourceRef): void {
-    const entry = this.host.findIndexEntry(sessionId, source.artifactId);
-    if (!entry) {
-      throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', `source artifact ${source.artifactId}`, {
-        invariantId: 'S-CTX-01',
-      });
-    }
-    try {
-      const read = this.host.resolver.read(sessionId, entry.contentUri, {
-        expectedHash: source.expectedHash.replace(/^sha256:/i, ''),
-      });
-      if (!hashesEqual(source.expectedHash, read.hash) || !hashesEqual(source.expectedHash, entry.contentHash)) {
-        throw sourceHashMismatch(source.artifactId, entry.contentHash);
+  /**
+   * Checks the raw artifacts stored records cite off the event loop, each once, so the records' invariants are then
+   * judged from memory. True when one of them is not what it was at the last check.
+   */
+  async warm(sessionId: string, records: readonly InvestigationRecord[]): Promise<boolean> {
+    const cited = new Map<string, { uri: string; expected: string }>();
+    const receipts = new Set<string>();
+    for (const refs of records.flatMap(citedArtifacts)) {
+      for (const { uri, expectedHash } of refs) {
+        const expected = expectedHash.replace(/^sha256:/i, '');
+        cited.set(contentKey(sessionId, uri, expected), { uri, expected });
       }
-    } catch (error) {
-      if (error instanceof InvestigationError) throw error;
-      if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_HASH_MISMATCH')
-        throw sourceHashMismatch(source.artifactId, entry.contentHash);
-      const message = error instanceof SessionArtifactError || error instanceof Error ? error.message : String(error);
-      throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', message, { invariantId: 'S-CTX-01' });
+      if (refs.some(({ uri }) => isToolImageUri(uri))) for (const { uri } of refs) receipts.add(uri);
     }
+    const changed: string[] = [];
+    await eachAtOnce([...cited], async ([key, { uri, expected }]) => {
+      const moved = await this.contentChecks.warm(key, async () =>
+        checkedType(await this.resolver.load(sessionId, uri, { expectedHash: expected })),
+      );
+      if (moved) changed.push(uri);
+    });
+    await eachAtOnce([...receipts], (uri) => warmToolReceiptImageRefs(this.resolver, sessionId, uri));
+    return changed.length > 0;
   }
 
   assertContentRef(sessionId: string, uri: string, expectedHash: string): string {
     const expected = expectedHash.replace(/^sha256:/i, '');
     try {
-      return this.contentChecks.get(`${sessionId}\n${uri}\n${expected}`, () => ({
-        value: this.host.resolver.read(sessionId, uri, { expectedHash: expected }).mimeType,
-        filePath: this.host.resolver.resolve(sessionId, uri).absolutePath,
-      }));
+      return this.contentChecks.get(contentKey(sessionId, uri, expected), () =>
+        checkedType(this.resolver.loadSync(sessionId, uri, { expectedHash: expected })),
+      );
     } catch (error) {
       if (error instanceof InvestigationError) throw error;
       if (error instanceof SessionArtifactError && error.code === 'ARTIFACT_HASH_MISMATCH') {
@@ -203,7 +204,7 @@ export class InvestigationRecordChecks {
       this.assertContentRef(sessionId, ref.uri, ref.expectedHash);
     }
     assertImageRefsReceipted(
-      this.host.resolver,
+      this.resolver,
       sessionId,
       evidence.artifactRefs.map((ref) => ref.uri),
     );

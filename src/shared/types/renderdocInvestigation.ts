@@ -272,6 +272,14 @@ interface ClaimDecision {
   challengeId?: string;
 }
 
+/** Lines of a raw artifact a Claim rests on, numbered as artifact_read shows them; its Evidence pins the hash. */
+export interface ClaimCitation {
+  uri: string;
+  textPointer?: string;
+  lineStart: number;
+  lineEnd: number;
+}
+
 export interface ClaimRecord {
   claimId: string;
   claimKind: ClaimKind;
@@ -284,6 +292,7 @@ export interface ClaimRecord {
   declaresCounterfactual: boolean;
   /** EvidenceRecord.evidenceId values the claim rests on; required (at least one) for a non-projected observed claim. */
   evidenceIds?: string[];
+  citations?: ClaimCitation[];
   supports?: string[];
   contradicts?: string[];
   scope: InvestigationClaimScope;

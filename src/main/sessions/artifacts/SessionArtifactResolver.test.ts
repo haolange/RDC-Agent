@@ -1,9 +1,10 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { directoryLinkType } from '../../platform/paths';
 import { StorageIo } from '../../runtime/StorageIo';
+import { readArtifactPage } from '../../testing/readArtifactPage';
 import { SessionArtifactError } from './sessionArtifactContract';
 import { SessionArtifactResolver } from './SessionArtifactResolver';
 import { resetSessionArtifactQuotaLedger } from './SessionArtifactQuota';
@@ -78,7 +79,9 @@ describe('SessionArtifactResolver', () => {
       for (let index = 0; index < 1024; index++) fs.writeFileSync(path.join(outputRoot, `history-${index}.json`), '{}');
       const resolver = createResolver({ [a.sessionId]: a.sessionPath });
       const current = resolver.write(a.sessionId, 'session://tool-outputs/current.json', '{}');
-      expect(resolver.read(a.sessionId, current.uri, { expectedHash: current.hash }).hash).toBe(current.hash);
+      expect(readArtifactPage(resolver, a.sessionId, current.uri, { expectedHash: current.hash }).hash).toBe(
+        current.hash,
+      );
       for (let index = 1025; index < 2048; index++)
         fs.writeFileSync(path.join(outputRoot, `history-${index}.json`), '{}');
       expect(() => resolver.write(a.sessionId, 'session://tool-outputs/overflow.json', '{}')).toThrow(
@@ -98,15 +101,22 @@ describe('SessionArtifactResolver', () => {
     );
     const saved = resolver.write(a.sessionId, 'session://tool-outputs/original.png', png, { mimeType: 'image/png' });
     expect(() =>
-      resolver.read(a.sessionId, saved.uri, { expectedHash: saved.hash, includeImageData: true, textPointer: '' }),
+      readArtifactPage(resolver, a.sessionId, saved.uri, {
+        expectedHash: saved.hash,
+        includeImageData: true,
+        textPointer: '',
+      }),
     ).toThrow('Omit it for images or plain text');
-    const corrected = resolver.read(a.sessionId, saved.uri, { expectedHash: saved.hash, includeImageData: true });
+    const corrected = readArtifactPage(resolver, a.sessionId, saved.uri, {
+      expectedHash: saved.hash,
+      includeImageData: true,
+    });
     expect(corrected.mimeType).toBe('image/png');
     expect(corrected.hash).toBe(saved.hash);
     expect(Buffer.from(corrected.imageData!, 'base64')).toEqual(png);
     expect(corrected.textView).toBeUndefined();
     expect(() =>
-      resolver.read(a.sessionId, saved.uri, { expectedHash: '0'.repeat(64), includeImageData: true }),
+      readArtifactPage(resolver, a.sessionId, saved.uri, { expectedHash: '0'.repeat(64), includeImageData: true }),
     ).toThrow('ARTIFACT_HASH_MISMATCH');
   });
 
@@ -117,24 +127,24 @@ describe('SessionArtifactResolver', () => {
     const uri = 'session://tool-outputs/data.json';
     const saved = resolver.write(a.sessionId, uri, JSON.stringify({ body: '{"events":[{"id":1}]}' }));
     resolver.write(b.sessionId, uri, '{"private":true}');
-    const raw = resolver.read(a.sessionId, uri, {});
+    const raw = readArtifactPage(resolver, a.sessionId, uri, {});
     expect(raw.text).toBe('{"body":"{\\"events\\":[{\\"id\\":1}]}"}');
     expect(raw.textView).toBeUndefined();
-    const shown = resolver.read(a.sessionId, uri, { decodeJson: true });
+    const shown = readArtifactPage(resolver, a.sessionId, uri, { decodeJson: true });
     expect(shown.hash).toBe(saved.hash);
     expect(shown.text).toBe(JSON.stringify({ body: { events: [{ id: 1 }] } }, null, 2));
     expect(shown.textView?.layers[0].sha256).toBe(saved.hash);
-    const short = resolver.read(a.sessionId, uri, { decodeJson: true, maxBytes: 8 });
+    const short = readArtifactPage(resolver, a.sessionId, uri, { decodeJson: true, maxBytes: 8 });
     expect(short.truncated).toBe(true);
     expect(short.next).toBeDefined();
-    expect(() => resolver.read(b.sessionId, uri, { expectedHash: saved.hash, decodeJson: true })).toThrow(
+    expect(() => readArtifactPage(resolver, b.sessionId, uri, { expectedHash: saved.hash, decodeJson: true })).toThrow(
       'ARTIFACT_HASH_MISMATCH',
     );
     const text = resolver.write(a.sessionId, 'session://tool-outputs/data.txt', '{}');
-    expect(() => resolver.read(a.sessionId, text.uri, { expectedHash: text.hash, textPointer: '' })).toThrow(
-      'ARTIFACT_MIME_DENIED',
-    );
-    expect(resolver.read(a.sessionId, text.uri, { decodeJson: true }).text).toBe('{}');
+    expect(() =>
+      readArtifactPage(resolver, a.sessionId, text.uri, { expectedHash: text.hash, textPointer: '' }),
+    ).toThrow('ARTIFACT_MIME_DENIED');
+    expect(readArtifactPage(resolver, a.sessionId, text.uri, { decodeJson: true }).text).toBe('{}');
   });
 
   it('names the current sha256 when expectedHash does not match, and does not require one for a pointer', () => {
@@ -142,9 +152,9 @@ describe('SessionArtifactResolver', () => {
     const resolver = createResolver({ [a.sessionId]: a.sessionPath });
     const saved = resolver.write(a.sessionId, 'session://tool-outputs/data.json', '{"value":"x"}');
     expect(() =>
-      resolver.read(a.sessionId, saved.uri, { expectedHash: '0'.repeat(64), textPointer: '/value' }),
+      readArtifactPage(resolver, a.sessionId, saved.uri, { expectedHash: '0'.repeat(64), textPointer: '/value' }),
     ).toThrow(saved.hash);
-    expect(resolver.read(a.sessionId, saved.uri, { textPointer: '/value' }).text).toBe('x');
+    expect(readArtifactPage(resolver, a.sessionId, saved.uri, { textPointer: '/value' }).text).toBe('x');
   });
 
   it('writes atomically, hashes, and reads back a JSON artifact', () => {
@@ -162,9 +172,24 @@ describe('SessionArtifactResolver', () => {
       .readdirSync(path.join(a.sessionPath, 'session-artifacts', 'tool-outputs'))
       .filter((name) => name.endsWith('.tmp'));
     expect(leftovers).toEqual([]);
-    const read = resolver.read(a.sessionId, 'session://tool-outputs/call-1.json', { expectedHash: written.hash });
+    const read = readArtifactPage(resolver, a.sessionId, 'session://tool-outputs/call-1.json', {
+      expectedHash: written.hash,
+    });
     expect(read.text).toBe('{"ok":true}');
     expect(read.hash).toBe(written.hash);
+  });
+
+  it('fails a write whose committed file does not hold the bytes it was given', () => {
+    const a = makeSession('drift');
+    const resolver = createResolver({ [a.sessionId]: a.sessionPath });
+    const commit = resolver as unknown as { atomicRename(from: string, to: string): void };
+    vi.spyOn(commit, 'atomicRename').mockImplementation((from, to) => {
+      fs.renameSync(from, to);
+      fs.appendFileSync(to, ' ');
+    });
+    expect(() => resolver.write(a.sessionId, 'session://tool-outputs/x.json', '{"x":1}')).toThrow(
+      expect.objectContaining({ code: 'ARTIFACT_WRITE_FAILED' }),
+    );
   });
 
   it('rejects .., absolute paths, and unknown categories', () => {
@@ -186,11 +211,21 @@ describe('SessionArtifactResolver', () => {
     const b = makeSession('sess-b');
     const resolver = createResolver({ [a.sessionId]: a.sessionPath, [b.sessionId]: b.sessionPath });
     resolver.write(a.sessionId, 'session://tool-outputs/secret.json', '{"from":"a"}');
-    expect(() => resolver.read(null, 'session://tool-outputs/secret.json')).toThrow(/ARTIFACT_SESSION_DENIED/);
-    expect(() => resolver.read('missing', 'session://tool-outputs/secret.json')).toThrow(/ARTIFACT_SESSION_DENIED/);
-    expect(() => resolver.read(b.sessionId, 'session://tool-outputs/secret.json')).toThrow(/ARTIFACT_NOT_FOUND/);
+    expect(() => readArtifactPage(resolver, null, 'session://tool-outputs/secret.json')).toThrow(
+      /ARTIFACT_SESSION_DENIED/,
+    );
+    expect(() => readArtifactPage(resolver, 'missing', 'session://tool-outputs/secret.json')).toThrow(
+      /ARTIFACT_SESSION_DENIED/,
+    );
+    expect(() => readArtifactPage(resolver, b.sessionId, 'session://tool-outputs/secret.json')).toThrow(
+      /ARTIFACT_NOT_FOUND/,
+    );
     expect(() =>
-      resolver.read(b.sessionId, 'session://tool-outputs/../sess-a/session-artifacts/tool-outputs/secret.json'),
+      readArtifactPage(
+        resolver,
+        b.sessionId,
+        'session://tool-outputs/../sess-a/session-artifacts/tool-outputs/secret.json',
+      ),
     ).toThrow(/ARTIFACT_PATH_ESCAPE/);
   });
 
@@ -205,7 +240,7 @@ describe('SessionArtifactResolver', () => {
     const planted = path.join(categoryRoot, 'planted.json');
     fs.linkSync(source, planted);
     expect(fs.lstatSync(planted).nlink).toBeGreaterThan(1);
-    expect(() => resolver.read(a.sessionId, 'session://tool-outputs/planted.json')).toThrow(
+    expect(() => readArtifactPage(resolver, a.sessionId, 'session://tool-outputs/planted.json')).toThrow(
       /ARTIFACT_HARDLINK_REJECTED/,
     );
     expect(() => resolver.write(a.sessionId, 'session://tool-outputs/planted.json', '{"overwrite":true}')).toThrow(
@@ -227,7 +262,40 @@ describe('SessionArtifactResolver', () => {
     } catch {
       return;
     }
-    expect(() => resolver.read(a.sessionId, 'session://tool-outputs/linked.json')).toThrow(/ARTIFACT_SYMLINK_REJECTED/);
+    expect(() => readArtifactPage(resolver, a.sessionId, 'session://tool-outputs/linked.json')).toThrow(
+      /ARTIFACT_SYMLINK_REJECTED/,
+    );
+  });
+
+  it('refuses the same broken files with the same code whether the bytes are awaited or read in one step', async () => {
+    const a = makeSession('parity');
+    const resolver = createResolver({ [a.sessionId]: a.sessionPath }, { maxFileBytes: 64 });
+    const written = resolver.write(a.sessionId, 'session://tool-outputs/whole.json', '{"whole":true}');
+    const file = (name: string) => path.join(a.sessionPath, 'session-artifacts', 'tool-outputs', name);
+    fs.linkSync(file('whole.json'), file('hard.json'));
+    fs.writeFileSync(file('large.json'), JSON.stringify('x'.repeat(100)));
+    fs.writeFileSync(file('kept.json'), '{"kept":true}');
+    const broken: Array<[name: string, code: string, expectedHash?: string]> = [
+      ['absent.json', 'ARTIFACT_NOT_FOUND'],
+      ['hard.json', 'ARTIFACT_HARDLINK_REJECTED'],
+      ['large.json', 'ARTIFACT_TOO_LARGE'],
+      ['kept.json', 'ARTIFACT_HASH_MISMATCH', written.hash],
+    ];
+    try {
+      fs.symlinkSync(file('kept.json'), file('soft.json'));
+      broken.push(['soft.json', 'ARTIFACT_SYMLINK_REJECTED']);
+    } catch {
+      // The host may not let a test create links; the other files still compare both reads.
+    }
+    for (const [name, code, expectedHash] of broken) {
+      const uri = `session://tool-outputs/${name}`;
+      await expect(resolver.load(a.sessionId, uri, { expectedHash }), name).rejects.toMatchObject({ code });
+      expect(() => resolver.loadSync(a.sessionId, uri, { expectedHash }), name).toThrow(
+        expect.objectContaining({ code }),
+      );
+    }
+    const uri = 'session://tool-outputs/kept.json';
+    expect(await resolver.load(a.sessionId, uri)).toEqual(resolver.loadSync(a.sessionId, uri));
   });
 
   it('enforces file size, session quota, and tool-outputs file count', () => {
@@ -281,17 +349,21 @@ describe('SessionArtifactResolver', () => {
     const resolver = createResolver({ [a.sessionId]: a.sessionPath });
     const written = resolver.write(a.sessionId, 'session://tool-outputs/hashed.json', '{"n":1}');
     expect(() =>
-      resolver.read(a.sessionId, 'session://tool-outputs/hashed.json', {
+      readArtifactPage(resolver, a.sessionId, 'session://tool-outputs/hashed.json', {
         expectedHash: '0'.repeat(64),
       }),
     ).toThrow(/ARTIFACT_HASH_MISMATCH/);
     expect(() =>
-      resolver.read(a.sessionId, written.uri, {
+      readArtifactPage(resolver, a.sessionId, written.uri, {
         expectedHash: `sha256:${'0'.repeat(64)}`,
       }),
     ).toThrow(/ARTIFACT_HASH_MISMATCH/);
-    expect(resolver.read(a.sessionId, written.uri, { expectedHash: written.hash }).text).toContain('"n":1');
-    expect(resolver.read(a.sessionId, written.uri, { expectedHash: `sha256:${written.hash}` }).text).toContain('"n":1');
+    expect(readArtifactPage(resolver, a.sessionId, written.uri, { expectedHash: written.hash }).text).toContain(
+      '"n":1',
+    );
+    expect(
+      readArtifactPage(resolver, a.sessionId, written.uri, { expectedHash: `sha256:${written.hash}` }).text,
+    ).toContain('"n":1');
   });
 
   it('reserves plans and investigation categories without requiring content writers', () => {
@@ -300,7 +372,7 @@ describe('SessionArtifactResolver', () => {
     const parsed = resolver.parse('session://plans/future.md');
     expect(parsed.category).toBe('plans');
     expect(resolver.parse('session://investigation/world.json').category).toBe('investigation');
-    expect(() => resolver.read(a.sessionId, 'session://plans/future.md')).toThrow(/ARTIFACT_NOT_FOUND/);
+    expect(() => readArtifactPage(resolver, a.sessionId, 'session://plans/future.md')).toThrow(/ARTIFACT_NOT_FOUND/);
   });
 
   it('lets at most one of two concurrent 60% writes commit', async () => {
@@ -502,7 +574,7 @@ describe('SessionArtifactResolver', () => {
     } catch {
       return;
     }
-    expect(() => resolver.read(a.sessionId, 'session://tool-outputs/escaped/secret.json')).toThrow(
+    expect(() => readArtifactPage(resolver, a.sessionId, 'session://tool-outputs/escaped/secret.json')).toThrow(
       /ARTIFACT_SYMLINK_REJECTED|ARTIFACT_PATH_ESCAPE/,
     );
     expect(() => resolver.write(a.sessionId, 'session://tool-outputs/escaped/planted.json', '{"x":1}')).toThrow(
@@ -554,7 +626,7 @@ it('preserves original image bytes beyond the text-artifact limit and retains qu
   Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(original);
   const uri = 'session://tool-outputs/original.png';
   const saved = resolver.write(a.sessionId, uri, original, { mimeType: 'image/png' });
-  const restored = resolver.read(a.sessionId, uri, { expectedHash: saved.hash, includeImageData: true });
+  const restored = readArtifactPage(resolver, a.sessionId, uri, { expectedHash: saved.hash, includeImageData: true });
   expect(Buffer.from(restored.imageData!, 'base64').equals(original)).toBe(true);
   const limited = createResolver({ [a.sessionId]: a.sessionPath }, { maxSessionBytes: 4 * 1024 * 1024 });
   expect(() => limited.write(a.sessionId, 'session://tool-outputs/another.png', original)).toThrow(
@@ -579,7 +651,7 @@ it('reconstructs long Unicode lines using bounded hash-bound cursors without los
   let restored = '';
   let pages = 0;
   for (;;) {
-    const result = resolver.read(a.sessionId, written.uri, {
+    const result = readArtifactPage(resolver, a.sessionId, written.uri, {
       ...cursor,
       expectedHash: written.hash,
       maxBytes: 1024,

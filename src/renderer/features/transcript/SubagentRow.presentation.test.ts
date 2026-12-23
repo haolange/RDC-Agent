@@ -304,7 +304,7 @@ it('shows why a delegation was refused before its child received the task, not a
       ok: false,
       data: {
         content: [{ type: 'text', text: 'cite the read' }],
-        details: { errorCode: 'ARTIFACT_IMAGE_RECEIPT_MISSING' },
+        details: { code: 'ARTIFACT_IMAGE_RECEIPT_MISSING' },
       },
     }),
   };

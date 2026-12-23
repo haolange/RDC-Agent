@@ -67,7 +67,19 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://api.together.ai/v1",
       "default": true,
-      "protocolOwner": "openai"
+      "protocolOwner": "openai",
+      "contractOverrides": {
+        "cache": {
+          "mode": "implicit-prefix",
+          "keyCarrier": "prompt-cache-key",
+          "breakpointCarrier": "provider-managed",
+          "telemetry": [
+            "cached-input-tokens"
+          ],
+          "ttl": "provider-managed",
+          "evidence": "https://docs.together.ai/docs/inference/chat/prompt-caching"
+        }
+      }
     }
   ],
   "discovery": {

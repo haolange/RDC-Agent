@@ -59,6 +59,14 @@ export function policyBudgetChain(local: PolicyBudgetState): PolicyBudgetState[]
   return chain;
 }
 
+export const toolCallsLeft = (budget: PolicyBudgetState): number => Math.max(0, budget.maxToolCalls - budget.toolCalls);
+
+/** The ledger with the fewest tool calls left: the one that refuses first. */
+export const tightestToolLedger = (local: PolicyBudgetState): PolicyBudgetState =>
+  policyBudgetChain(local).reduce((tightest, budget) =>
+    toolCallsLeft(budget) < toolCallsLeft(tightest) ? budget : tightest,
+  );
+
 interface DurableBudgetObserver {
   persist: (snapshot: PolicyBudgetState) => Promise<void>;
   pending: Promise<void>;

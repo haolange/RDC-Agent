@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { generateEventId } from '@shared/utils/id';
 import { DELEGATION_CAPSULE_JSON_SCHEMA } from '@shared/types/delegationCapsule';
 import { AppError } from '@shared/errors/appError';
+import { agentManifestService } from '../../settings/agent-manifests/AgentManifestService';
+import { appPathService } from '../../runtime/AppPathService';
 import { delegationCapsuleArtifactRefs } from '../prompt/DelegationCapsuleCompiler';
 import {
   TaskRegistry,
@@ -11,6 +13,7 @@ import {
   type TaskExecutionRecord,
   getDelegatedTaskScope,
 } from '../tasks';
+import { toolFailure } from '../../runtime/toolFailure';
 import { freezeDelegationCapsule, parseDelegationCapsule } from './delegationCapsule';
 import { admitDelegationSubjects, delegationAdmissionNotes } from './DelegationMaterials';
 import { projectSubagentResult } from './SubagentResultEnvelope';
@@ -21,11 +24,12 @@ import {
   persistAndNormalizeSubagentOutcome,
   settleSubagentTaskExecution,
 } from './TaskSubagentExecution';
+import type { DelegationSourceFailure } from './SubagentResultEnvelope';
 import type { DelegationCapsule } from './delegationCapsule';
 import type { TurnHandle } from './TurnCoordinator';
 import type { ActiveTurnLookup } from './orchestratorTypes';
 import type { BackgroundSubagentStart } from './BackgroundSubagentService';
-import type { AgentTool } from '../agent/AgentTool';
+import type { AgentTool, AgentToolResult } from '../agent/AgentTool';
 import type { AgentRole } from '@shared/types/agent';
 import type { SubagentRunner } from './SubagentRunner';
 
@@ -91,13 +95,27 @@ async function settleWaitedExecution(
   });
 }
 
-/** A delegation failed when the child did not complete, or completed work the Task could not take as completed. */
-const delegationFailed = (result: { status: string }, produced: TaskCompletionResult, settled: TaskCompletionResult) =>
-  result.status !== 'complete' || settled.disposition !== produced.disposition;
+/**
+ * The Agents this turn may delegate to: itself and its frozen delegates, never a Mission. A Mission plans and closes
+ * on its report contract, which a delegated child can neither write nor meet.
+ */
+function delegationTargets(
+  parent: string,
+  delegates: readonly string[] = [],
+  projectRootPath: string | null = null,
+): string[] {
+  const missions = new Set(
+    agentManifestService
+      .getEffectiveProfiles(appPathService.getRuntimePaths(), projectRootPath ?? undefined)
+      .filter((profile) => profile.completionContract === 'investigation-report')
+      .map((profile) => profile.id),
+  );
+  return [parent, ...delegates.filter((id) => id !== parent)].filter((id) => !missions.has(id));
+}
 
 /** A refused delegation target, with the Agents this turn can delegate to instead. */
-const delegateDeniedText = (target: string, parent: string, delegates: readonly string[]) =>
-  `${target} is not an Agent this turn may delegate to. It may delegate to: ${[parent, ...delegates.filter((id) => id !== parent)].join(', ')}. Work that needs another Agent goes to one of these, or into the plan for the phase that has that Agent.`;
+const delegateDeniedText = (target: string, allowed: readonly string[]) =>
+  `${target} is not an Agent this turn may delegate to. It may delegate to: ${allowed.join(', ')}. Work that needs another Agent goes to one of these, or into the plan for the phase that has that Agent.`;
 
 const backgroundStartedText = (executionId: string, capsule: DelegationCapsule, notes: readonly string[]) =>
   [`Background subagent started: ${executionId}`, ...notes, ...delegationAdmissionNotes(capsule)].join('\n');
@@ -169,15 +187,31 @@ function backgroundRequirementDenial(
   return null;
 }
 
-/** A refused delegation reference keeps its own code, so the parent can tell a correctable source from a child failure. */
-function delegationErrorCode(
-  result: { status: string; sourceFailure?: { code: string } },
-  envelopeError: string | undefined,
-): string | undefined {
-  if (envelopeError === 'POLICY_LIMIT_EXCEEDED: maxWallTimeMs') return 'POLICY_LIMIT_EXCEEDED';
-  if (result.status === 'cancelled') return 'SUBAGENT_CANCELLED';
-  if (result.status === 'failed') return result.sourceFailure?.code ?? 'SUBAGENT_FAILED';
-  return undefined;
+interface DelegationDetails {
+  subagentId: string;
+  profile: string;
+  status: string;
+  executionId?: string;
+  generation?: number;
+}
+
+/**
+ * A finished delegation as the parent reads it. It failed when the child did not complete, or completed work the Task
+ * could not take as completed; a refused delegation reference keeps its own code, so the parent can tell a correctable
+ * source from a child failure.
+ */
+function delegationResult(
+  text: string,
+  details: DelegationDetails,
+  outcome: { sourceFailure?: DelegationSourceFailure; produced: TaskCompletionResult; settled: TaskCompletionResult },
+): AgentToolResult<DelegationDetails> {
+  const { sourceFailure, produced, settled } = outcome;
+  if (details.status === 'complete' && settled.disposition === produced.disposition)
+    return { content: [{ type: 'text', text }], details };
+  if (settled.error === 'POLICY_LIMIT_EXCEEDED: maxWallTimeMs')
+    return toolFailure('POLICY_LIMIT_EXCEEDED', text, details);
+  const code = details.status === 'cancelled' ? 'SUBAGENT_CANCELLED' : (sourceFailure?.code ?? 'SUBAGENT_FAILED');
+  return toolFailure(code, text, details);
 }
 
 const collectsUnder = (id: string, rootTaskId: string, tasks: readonly { id: string; parentTaskId?: string }[]) => {
@@ -205,6 +239,15 @@ async function assertDescendantTask(ownerSessionId: string, rootTaskId: string, 
   );
 }
 
+/** What a child takes from the delegating turn besides its ceiling and budgets: project, event sink and user intent. */
+function inheritedFromTurn(turn: TurnHandle) {
+  return {
+    projectId: turn.eventSink?.projectId ?? null,
+    parentOnEvent: turn.eventSink?.onEvent,
+    reviewUserMessages: turn.reviewUserMessages,
+  };
+}
+
 export function createSubagentTools(
   host: SubagentToolHost,
   parentAgentId: AgentRole,
@@ -213,14 +256,11 @@ export function createSubagentTools(
 ): AgentTool[] {
   const { activeTurns, startBackground } = host;
   const capturedTurn = turnHandle ?? activeTurns.getActiveTurn(sessionId);
-  const runSubagentTool: AgentTool<
-    Record<string, unknown>,
-    { subagentId: string; profile: string; status: string; executionId?: string; generation?: number }
-  > = {
+  const runSubagentTool: AgentTool<Record<string, unknown>, DelegationDetails> = {
     name: 'subagent',
     label: 'Subagent',
     description:
-      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Task with a required profile and methods supplies them when the Capsule omits profile or requiredSkillIds (the result says so); naming a different profile is refused. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
+      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Mission (Debugger, Analyzer, Optimizer) is never a target, so a Mission always names the Agent it delegates to. A Task with a required profile and methods supplies them when the Capsule omits profile or requiredSkillIds (the result says so); naming a different profile is refused. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
     parameters: {
       ...DELEGATION_CAPSULE_JSON_SCHEMA,
       properties: {
@@ -258,16 +298,11 @@ export function createSubagentTools(
         capsule = parseDelegationCapsule(capsuleArgs);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        return {
-          content: [{ type: 'text', text: message }],
-          isError: true,
-          details: {
-            subagentId: '',
-            errorCode: 'DELEGATION_CAPSULE_INVALID',
-            profile: parentAgentId,
-            status: 'failed',
-          },
-        };
+        return toolFailure('DELEGATION_CAPSULE_INVALID', message, {
+          subagentId: '',
+          profile: parentAgentId,
+          status: 'failed',
+        });
       }
       const turn = capturedTurn ?? activeTurns.getActiveTurn(sessionId);
       const resolvedSessionId = sessionId ?? turn?.eventSink?.sessionId ?? null;
@@ -277,14 +312,6 @@ export function createSubagentTools(
       capsule = defaults.capsule;
       const notes = defaults.notes;
       const targetProfile = (capsule.profile?.trim() || parentAgentId) as AgentRole;
-      const delegates = turn?.runtimePlan?.profileDelegates ?? [];
-      const authorized =
-        delegates.length === 0
-          ? targetProfile === parentAgentId
-          : targetProfile === parentAgentId || delegates.includes(targetProfile);
-      if (!authorized) {
-        throw new AppError('SUBAGENT_DELEGATE_DENIED', delegateDeniedText(targetProfile, parentAgentId, delegates));
-      }
       const parentAccessCeiling = turn?.runtimePlan?.accessCeiling;
       if (!parentAccessCeiling) {
         throw new AppError(
@@ -292,10 +319,14 @@ export function createSubagentTools(
           "delegation needs the delegating turn's frozen runtime plan.",
         );
       }
+      const projectRootPath = turn.eventSink?.projectRootPath ?? null;
+      const allowed = delegationTargets(parentAgentId, turn.runtimePlan?.profileDelegates, projectRootPath);
+      if (!allowed.includes(targetProfile)) {
+        throw new AppError('SUBAGENT_DELEGATE_DENIED', delegateDeniedText(targetProfile, allowed));
+      }
       const effectiveParentExecutionId = delegationParentExecutionId(inheritedScope, parentExecutionId, notes);
       if (taskId && inheritedScope)
         await assertDescendantTask(inheritedScope.ownerSessionId, inheritedScope.rootTaskId, taskId);
-      const projectRootPath = turn.eventSink?.projectRootPath ?? null;
       capsule = await admitDelegationSubjects({ ownerSessionId, taskId, capsule, targetProfile, projectRootPath });
       if (mode === 'background') {
         const denial = backgroundRequirementDenial(taskId, ownerSessionId, startBackground !== undefined);
@@ -311,10 +342,9 @@ export function createSubagentTools(
           targetProfile,
           capsule,
           projectRootPath,
-          projectId: turn.eventSink?.projectId ?? null,
           policyBudget: turn.policyBudget,
           subagentBudget: turn.subagentBudget,
-          parentOnEvent: turn.eventSink?.onEvent,
+          ...inheritedFromTurn(turn),
         });
         return {
           content: [{ type: 'text', text: backgroundStartedText(execution.id, capsule, notes) }],
@@ -387,10 +417,9 @@ export function createSubagentTools(
           targetProfile,
           capsule,
           parentSessionId: sessionId ?? null,
-          parentOnEvent: turn.eventSink?.onEvent,
           projectRootPath,
-          projectId: turn.eventSink?.projectId ?? null,
           parentTurn: turn,
+          ...inheritedFromTurn(turn),
           taskId: taskId || undefined,
           executionId: execution?.id,
           taskExecutionGeneration: execution?.generation,
@@ -431,18 +460,17 @@ export function createSubagentTools(
         unregisterOwner?.();
         sourceSignal.removeEventListener('abort', forwardAbort);
       }
-      return {
-        content: [{ type: 'text', text: subagentResultText(envelope, result, capsule, notes) }],
-        isError: delegationFailed(result, produced, envelope),
-        details: {
+      return delegationResult(
+        subagentResultText(envelope, result, capsule, notes),
+        {
           subagentId: result.subagentId,
           profile: targetProfile,
           status: result.status,
           executionId: execution?.id,
           generation: execution?.generation,
-          errorCode: delegationErrorCode(result, envelope.error),
         },
-      };
+        { sourceFailure: result.sourceFailure, produced, settled: envelope },
+      );
     },
   };
 
