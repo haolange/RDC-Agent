@@ -28,7 +28,7 @@ Debugger 记录首次异常、可区分的解释与可恢复的因果实验。
 
 形状：一条合格的 Experiment，加一条 `causal_conclusion`（或 `declaresCounterfactual: true`）的 Claim。
 
-1. 先取参照，再改值：为怀疑出错的值或运算取一个独立参照（来源见 $renderdoc-execution「交付标准」），比较后把不符写成 Evidence，变体取参照的值。取不到参照时结论写成定位，下一步写明取哪种参照。
+1. 先取参照，再改值：为怀疑出错的值或运算取一个独立参照（来源见 $renderdoc-execution「交付标准」），比较后把不符写成 Evidence，变体取参照的值。怀疑的是精度时，参照按该节由全精度变体给出，取完基线直接做实验，再写这条 Evidence。取不到参照时结论写成定位，下一步写明取哪种参照。
 2. 围绕 `hypothesisClaimId` 在 `changedVariables` 记录实际改变的变量、目标与对照。同时改变多个变量是分组定位：结果记为观察，不写因果 Claim、不委派 Verifier，继续缩到单个变量。正常输出也受影响时，交代副作用。
 3. 在同一回放对齐基线、干预、变体、撤销和恢复五份签名回执。按所问结果比较原始图像或读数。已有证据指向并行改动、重装配或采样差异时，选能分辨它的现场记录或对照。
 4. 撤销并按原条件复测后，执行者按 $artifact-provenance 把实验写成 `recorded` 或 `rolled_back`。`result.accepted` 表示是否达到原假说的预期或实验验收条件；`result.summary` 写实际变化。
