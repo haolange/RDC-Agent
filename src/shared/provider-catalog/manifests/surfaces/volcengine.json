@@ -34,6 +34,14 @@
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "volcengine"
+    },
+    {
+      "id": "provider-docs:volcengine:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://www.volcengine.com/docs/82379/1330310",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "volcengine"
     }
   ],
   "defaultFactSourceId": "rdc-agent:volcengine:0",
@@ -531,12 +539,250 @@
         "toolCalling": "provider-docs:volcengine:2026-12-07",
         "visionInput": "provider-docs:volcengine:2026-12-07"
       }
+    },
+    {
+      "modelId": "doubao-seed-2-2-turbo-261215",
+      "label": "Doubao Seed 2.2 Turbo",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1048576,
+          "maxOutputTokens": 262144,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1048576
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultState": "unknown",
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:volcengine:2026-12-23"
+    },
+    {
+      "modelId": "coze-2-2-turbo-261215",
+      "label": "Coze 2.2 Turbo",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1048576,
+          "maxOutputTokens": 262144,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1048576
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultState": "unknown",
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:volcengine:2026-12-23"
+    },
+    {
+      "modelId": "deepseek-v4-1-flash-261214",
+      "label": "DeepSeek V4.1 Flash 1214",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1048576,
+          "maxOutputTokens": 393216,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1048576
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultState": "unknown",
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:volcengine:2026-12-23"
+    },
+    {
+      "modelId": "deepseek-v4-1-flash-economy-261214",
+      "label": "DeepSeek V4.1 Flash Economy 1214",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1048576,
+          "maxOutputTokens": 393216,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1048576
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultState": "unknown",
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:volcengine:2026-12-23"
     }
   ],
   "protocolOverrides": [],
   "recommendedModels": [
-    "doubao-seed-2-1-pro-260915",
+    "doubao-seed-2-2-turbo-261215",
     "glm-5-4-261123",
+    "deepseek-v4-1-flash-261214",
+    "doubao-seed-2-1-pro-260915",
     "kimi-k3-1-pro-261024"
   ],
   "docsUrl": "https://www.volcengine.com/docs/82379/1928262",

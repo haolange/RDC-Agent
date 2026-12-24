@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "novita-ai",
       "surface": "novita-ai"
+    },
+    {
+      "id": "provider-docs:novita-ai:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://api.novita.ai/openai/v1/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "novita-ai"
     }
   ],
   "defaultFactSourceId": "rdc-agent:novita-ai:0",
@@ -105,8 +113,9 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "deepseek/deepseek-r1",
-    "meta-llama/llama-3.3-70b-instruct"
+    "qwen/qwen4-max",
+    "moonshotai/kimi-k3.1-pro",
+    "deepseek/deepseek-v4.1-flash-1214"
   ],
   "docsUrl": "https://novita.ai/docs/api-reference/model-apis-llm-list-models"
 }

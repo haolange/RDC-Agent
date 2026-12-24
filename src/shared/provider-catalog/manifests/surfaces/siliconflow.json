@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "siliconflow",
       "surface": "siliconflow"
+    },
+    {
+      "id": "provider-docs:siliconflow:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://www.siliconflow.cn/models/deepseek-ai%2FDeepSeek-V4.1-Flash",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "siliconflow"
     }
   ],
   "defaultFactSourceId": "rdc-agent:siliconflow:0",
@@ -78,8 +86,8 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "Qwen/Qwen3-32B",
-    "deepseek-ai/DeepSeek-V3"
+    "deepseek-ai/DeepSeek-V4.1-Flash",
+    "Qwen/Qwen3-32B"
   ],
   "docsUrl": "https://siliconflow.cn/"
 }

@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "synthetic",
       "surface": "synthetic"
+    },
+    {
+      "id": "provider-docs:synthetic:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://api.synthetic.new/openai/v1/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "synthetic"
     }
   ],
   "defaultFactSourceId": "rdc-agent:synthetic:0",
@@ -91,8 +99,10 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "syn:large:text",
-    "syn:large:vision"
+    "syn:large:vision",
+    "hf:moonshotai/Kimi-K3.1-Pro",
+    "hf:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "syn:large:text"
   ],
   "docsUrl": "https://dev.synthetic.new/docs/openai/models"
 }

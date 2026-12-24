@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "chutes",
       "surface": "chutes"
+    },
+    {
+      "id": "provider-docs:chutes:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://llm.chutes.ai/v1/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "chutes"
     }
   ],
   "defaultFactSourceId": "rdc-agent:chutes:0",
@@ -104,7 +112,9 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "Qwen/Qwen3-32B-TEE",
+    "Qwen/Qwen4-Max",
+    "Qwen/Qwen4-35B-A3B-TEE",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-TEE",
     "google/gemma-4-31B-turbo-TEE"
   ],
   "docsUrl": "https://chutes.ai/docs/"

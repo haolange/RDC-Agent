@@ -84,6 +84,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "deepseek",
       "surface": "deepseek"
+    },
+    {
+      "id": "provider-docs:deepseek:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://api-docs.deepseek.com/quick_start/pricing/ ; https://api-docs.deepseek.com/news/news261214/",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "deepseek"
     }
   ],
   "defaultFactSourceId": "provider-docs:deepseek:2026-09-10",
@@ -275,7 +283,7 @@
   "models": [
     {
       "modelId": "deepseek-flash",
-      "label": "DeepSeek V4.1 Flash",
+      "label": "DeepSeek V4.1 Flash 1214",
       "aliases": [],
       "availability": "available",
       "contextTiers": [
@@ -390,12 +398,13 @@
       "factSourceId": "provider-docs:deepseek:2026-09-10",
       "fieldFactSourceIds": {
         "executionBindings": "provider-docs:deepseek:2026-09-22",
-        "cost": "provider-docs:deepseek:2026-11-24",
+        "cost": "provider-docs:deepseek:2026-12-23",
         "contextTiers": "provider-docs:deepseek:2026-11-24",
         "toolCalling": "provider-docs:deepseek:2026-11-24",
         "visionInput": "provider-docs:deepseek:2026-11-24",
         "structuredOutput": "provider-docs:deepseek:2026-11-24",
-        "routeOptions": "provider-docs:deepseek:2026-11-24"
+        "routeOptions": "provider-docs:deepseek:2026-11-24",
+        "label": "provider-docs:deepseek:2026-12-23"
       }
     }
   ],

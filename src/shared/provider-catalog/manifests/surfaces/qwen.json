@@ -44,6 +44,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "alibaba-cn",
       "surface": "qwen"
+    },
+    {
+      "id": "provider-docs:qwen:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://help.aliyun.com/zh/model-studio/qwen4-35b-a3b ; https://help.aliyun.com/zh/model-studio/qwen3-8-max ; https://help.aliyun.com/zh/model-studio/deep-thinking/",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "qwen"
     }
   ],
   "defaultFactSourceId": "rdc-agent:qwen:0",
@@ -354,13 +362,136 @@
         "toolCalling": "provider-docs:qwen:2026-12-07",
         "visionInput": "provider-docs:qwen:2026-12-07"
       }
+    },
+    {
+      "modelId": "qwen4-35b-a3b",
+      "label": "Qwen4-35B-A3B",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 983000,
+          "maxOutputTokens": 131072,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "toggle",
+          "supportsOff": true,
+          "levels": [],
+          "defaultSelection": "on",
+          "wireProfile": {
+            "kind": "openai-compatible",
+            "on": "medium",
+            "onMode": "enable-thinking-true",
+            "offMode": "enable-thinking-false"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:qwen:2026-12-23"
+    },
+    {
+      "modelId": "qwen3.8-max",
+      "label": "Qwen3.8 Max",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 983616,
+          "maxOutputTokens": 131072,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "toggle",
+          "supportsOff": true,
+          "levels": [],
+          "defaultSelection": "on",
+          "wireProfile": {
+            "kind": "openai-compatible",
+            "on": "medium",
+            "onMode": "enable-thinking-true",
+            "offMode": "enable-thinking-false"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:qwen:2026-12-23"
     }
   ],
   "protocolOverrides": [],
   "recommendedModels": [
     "qwen4-max",
-    "qwen3.7-plus",
-    "qwen3.8-flash"
+    "qwen3.8-flash",
+    "qwen4-35b-a3b",
+    "qwen3.7-plus"
   ],
   "docsUrl": "https://dashscope.console.aliyun.com/apiKey",
   "retiredModelIds": [

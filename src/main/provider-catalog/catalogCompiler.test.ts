@@ -274,12 +274,12 @@ describe('Provider Catalog compiler', () => {
     expect(() => compileProviderCatalog(foreignWire)).toThrow(/first-party direct.*protocol owner/u);
   });
 
-  it('keeps all six official Kimi model ids behind credential-scoped discovery', () => {
+  it('keeps all seven official Kimi model ids behind credential-scoped discovery', () => {
     const catalog = compileProviderCatalog(input());
     const surface = catalog.surfaces.get('kimi-coding-plan')?.surface;
     expect(catalog.index.surfaces.find((entry) => entry.id === 'kimi-coding-plan')).toMatchObject({
       discoveryAuthority: 'authoritative-list',
-      modelCount: 5,
+      modelCount: 6,
     });
     expect(surface?.discovery).toMatchObject({
       authority: 'authoritative-list',
@@ -292,6 +292,7 @@ describe('Provider Catalog compiler', () => {
       'k3',
       'k3-256k',
       'kimi-for-coding-highspeed',
+      'k3.2-flash',
     ]);
     expect(
       surface?.models
@@ -543,6 +544,16 @@ describe('Provider Catalog compiler', () => {
 
     verify('chatgpt-account', [
       [
+        'gpt-6.3-astra',
+        272_000,
+        'selectable',
+        'selectable',
+        'levels',
+        false,
+        ['low', 'medium', 'high', 'xhigh', 'max'],
+        'low',
+      ],
+      [
         'gpt-6.2-astra',
         272_000,
         'selectable',
@@ -642,16 +653,6 @@ describe('Provider Catalog compiler', () => {
 
     verify('github-copilot', [
       [
-        'claude-fable-5',
-        1_000_000,
-        'fixed',
-        'unsupported',
-        'levels',
-        false,
-        ['low', 'medium', 'high', 'xhigh', 'max'],
-        'medium',
-      ],
-      [
         'gpt-5.6-luna',
         256_000,
         'selectable',
@@ -684,7 +685,20 @@ describe('Provider Catalog compiler', () => {
         'kimi-k2.7-code',
       ]),
     );
-    for (const modelId of ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'claude-sonnet-5', 'kimi-k3']) {
+    for (const modelId of [
+      'gpt-6.2-astra',
+      'gpt-6.2-sol',
+      'gpt-6.1-terra',
+      'claude-sonnet-5',
+      'kimi-k3.1-pro',
+      'gpt-6.3-astra',
+      'claude-opus-5.6',
+      'claude-sonnet-5.6',
+      'gemini-helium',
+      'mai-code-2',
+      'mai-code-2-flash',
+      'claude-haiku-4.5',
+    ]) {
       expect(copilot?.models.find((model) => model.modelId === modelId)).toMatchObject({
         availability: 'unknown',
         presencePolicy: 'account-entitled',
@@ -693,7 +707,15 @@ describe('Provider Catalog compiler', () => {
       });
     }
     expect(copilot?.models.find((model) => model.modelId === 'claude-opus-4.6')).toBeUndefined();
-    for (const modelId of ['claude-opus-4.8', 'claude-opus-4.8-fast', 'claude-sonnet-4.6']) {
+    for (const modelId of [
+      'claude-opus-4.8',
+      'claude-opus-4.8-fast',
+      'claude-sonnet-4.6',
+      'kimi-k3',
+      'claude-fable-5',
+      'gemini-3.8-flash',
+      'grok-4.6',
+    ]) {
       expect(copilot?.models.some((model) => model.modelId === modelId)).toBe(false);
       expect(copilot?.retiredModelIds).toContain(modelId);
     }
@@ -1052,6 +1074,29 @@ describe('Provider Catalog compiler', () => {
     const leaked = clone(input());
     mutableSurface(leaked, 'openai').embeddings = { protocol: 'OpenAICompatibleEmbeddings' };
     expect(() => compileProviderCatalog(leaked)).toThrow();
+  });
+
+  it('keeps GitHub Models retired independently of Copilot', () => {
+    const catalog = compileProviderCatalog(input());
+    expect(catalog.surfaces.get('github-models')?.surface.availability.state).toBe('unavailable');
+    expect(catalog.surfaces.get('github-copilot')?.surface.availability.state).toBe('unknown');
+  });
+
+  it('recommends current families while retaining older selectable models', () => {
+    const catalog = compileProviderCatalog(input());
+    for (const id of ['openai', 'openai-us', 'openai-eu', 'chatgpt-account']) {
+      const surface = catalog.surfaces.get(id)!.surface;
+      expect(surface.recommendedModels.slice(0, 3)).toEqual(['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6-luna']);
+      expect(surface.models.find((model) => model.modelId === 'gpt-6.2-astra')?.selection.pickerVisibility).toBe(
+        'primary',
+      );
+    }
+    for (const id of ['minimax-global', 'minimax-cn']) {
+      const hasHighspeed = (key: string) =>
+        catalog.surfaces.get(key)!.surface.models.some((model) => model.modelId === 'MiniMax-M4-Highspeed');
+      expect(hasHighspeed(id)).toBe(true);
+      expect(hasHighspeed(id + '-coding-plan')).toBe(false);
+    }
   });
 
   it('contains no hard unavailable or TODO placeholder in the stable compiled catalog', () => {

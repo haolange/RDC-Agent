@@ -69,6 +69,14 @@
       "surface": "kimi-coding-plan",
       "accountScope": "current-account-only",
       "surfaceBuild": "Explicit HTTP 403 permission_error with named model and current subscription denial; not a global structural capability change."
+    },
+    {
+      "id": "provider-docs:kimi-coding-plan:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://www.kimi.com/code/docs/en/kimi-code/models.html",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "kimi-coding-plan"
     }
   ],
   "defaultFactSourceId": "rdc-agent:kimi-coding-plan:0",
@@ -249,18 +257,18 @@
             "high",
             "max"
           ],
-          "defaultState": "known",
-          "defaultSelection": "max",
+          "defaultSelection": "high",
           "wireProfile": {
             "kind": "anthropic",
-            "on": "max",
+            "on": "high",
             "levels": {
               "low": "low",
               "high": "high",
               "max": "max"
             },
             "onMode": "enabled"
-          }
+          },
+          "defaultState": "known"
         }
       },
       "executionBindings": [
@@ -337,7 +345,8 @@
         ]
       },
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:kimi-coding-plan:tools-2026-08-23"
+        "toolCalling": "provider-docs:kimi-coding-plan:tools-2026-08-23",
+        "controls.reasoning": "provider-docs:kimi-coding-plan:2026-12-23"
       }
     },
     {
@@ -428,18 +437,18 @@
             "high",
             "max"
           ],
-          "defaultState": "known",
-          "defaultSelection": "max",
+          "defaultSelection": "high",
           "wireProfile": {
             "kind": "anthropic",
-            "on": "max",
+            "on": "high",
             "levels": {
               "low": "low",
               "high": "high",
               "max": "max"
             },
             "onMode": "enabled"
-          }
+          },
+          "defaultState": "known"
         }
       },
       "executionBindings": [
@@ -516,7 +525,8 @@
         ]
       },
       "fieldFactSourceIds": {
-        "toolCalling": "provider-docs:kimi-coding-plan:tools-2026-08-23"
+        "toolCalling": "provider-docs:kimi-coding-plan:tools-2026-08-23",
+        "controls.reasoning": "provider-docs:kimi-coding-plan:2026-12-23"
       }
     },
     {
@@ -1123,6 +1133,145 @@
       "fieldFactSourceIds": {
         "toolCalling": "provider-docs:kimi-coding-plan:tools-2026-08-23"
       }
+    },
+    {
+      "modelId": "k3.2-flash",
+      "label": "Kimi K3.2 Flash",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1048576,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown",
+          "maxTotalTokens": 1048576
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "AnthropicMessages",
+        "baseUrl": "https://api.kimi.com/coding",
+        "source": "catalog"
+      },
+      "routeOptions": [
+        {
+          "id": "AnthropicMessages",
+          "route": {
+            "protocol": "AnthropicMessages",
+            "baseUrl": "https://api.kimi.com/coding",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "moonshot-ai",
+          "protocolOwner": "anthropic"
+        },
+        {
+          "id": "OpenAICompatibleChatCompletions",
+          "route": {
+            "protocol": "OpenAICompatibleChatCompletions",
+            "baseUrl": "https://api.kimi.com/coding/v1",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "moonshot-ai",
+          "protocolOwner": "openai"
+        }
+      ],
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "fixed",
+          "fixedValue": true,
+          "tierId": "default",
+          "entitlement": "granted"
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "defaultSelection": "high",
+          "wireProfile": {
+            "kind": "anthropic",
+            "on": "high",
+            "levels": {
+              "low": "low",
+              "high": "high",
+              "max": "max"
+            },
+            "onMode": "enabled"
+          },
+          "defaultState": "known"
+        }
+      },
+      "factSourceId": "provider-docs:kimi-coding-plan:2026-12-23",
+      "liveProjection": {
+        "context": {
+          "observedTierId": "default",
+          "entitlementAuthority": "catalog-observation"
+        },
+        "reasoning": {
+          "offPolicy": "forbidden",
+          "wireProfiles": {
+            "AnthropicMessages": {
+              "kind": "anthropic",
+              "on": "high",
+              "levels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              },
+              "onMode": "enabled"
+            },
+            "OpenAICompatibleChatCompletions": {
+              "kind": "openai-compatible",
+              "on": "high",
+              "levels": {
+                "minimal": "minimal",
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              },
+              "onMode": "thinking-enabled"
+            }
+          }
+        },
+        "capabilities": [
+          "toolCalling",
+          "visionInput",
+          "structuredOutput"
+        ]
+      },
+      "fieldFactSourceIds": {
+        "toolCalling": "provider-docs:kimi-coding-plan:tools-2026-08-23"
+      }
     }
   ],
   "protocolOverrides": [
@@ -1238,10 +1387,101 @@
         }
       },
       "factSourceId": "rdc-agent:kimi-coding-plan:0"
+    },
+    {
+      "modelId": "k3.2-flash",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "high",
+              "max"
+            ],
+            "defaultState": "known",
+            "defaultSelection": "high",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "high",
+              "levels": {
+                "low": "low",
+                "high": "high",
+                "max": "max"
+              },
+              "onMode": "thinking-enabled"
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:kimi-coding-plan:2026-12-23"
+    },
+    {
+      "modelId": "k3.1-pro",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "high",
+              "max"
+            ],
+            "defaultState": "known",
+            "defaultSelection": "high",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "high",
+              "levels": {
+                "low": "low",
+                "high": "high",
+                "max": "max"
+              },
+              "onMode": "thinking-enabled"
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:kimi-coding-plan:2026-12-23"
+    },
+    {
+      "modelId": "k3.1-pro-highspeed",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "high",
+              "max"
+            ],
+            "defaultState": "known",
+            "defaultSelection": "high",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "high",
+              "levels": {
+                "low": "low",
+                "high": "high",
+                "max": "max"
+              },
+              "onMode": "thinking-enabled"
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:kimi-coding-plan:2026-12-23"
     }
   ],
   "recommendedModels": [
     "k3.1-pro",
+    "k3.2-flash",
     "k3.1-pro-highspeed",
     "kimi-for-coding"
   ],

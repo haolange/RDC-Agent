@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "fireworks-ai",
       "surface": "fireworks-ai"
+    },
+    {
+      "id": "provider-docs:fireworks-ai:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1214",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "fireworks-ai"
     }
   ],
   "defaultFactSourceId": "rdc-agent:fireworks-ai:0",
@@ -111,7 +119,7 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "accounts/fireworks/models/deepseek-v4-pro"
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
   ],
   "docsUrl": "https://docs.fireworks.ai/getting-started/quickstart"
 }

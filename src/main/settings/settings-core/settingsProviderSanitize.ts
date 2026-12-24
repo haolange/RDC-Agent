@@ -270,7 +270,9 @@ export function resolveProviderModels(providerId: string, persistedModels: unkno
       .some((key) => observedKeys.has(key));
   });
   const dynamicAllowed =
-    ownership !== 'app-managed' && authority !== 'candidate-validation' && authority !== 'entitlement-overlay';
+    (ownership !== 'app-managed' || catalogMetadata.length === 0) &&
+    authority !== 'candidate-validation' &&
+    authority !== 'entitlement-overlay';
   const dynamicModels = dynamicAllowed
     ? sanitized.filter((model) => {
         if (!isAdmittedDiscoveredModel({ id: model.id })) return false;

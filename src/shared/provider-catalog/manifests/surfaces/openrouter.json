@@ -38,6 +38,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "openrouter",
       "surface": "openrouter"
+    },
+    {
+      "id": "provider-docs:openrouter:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://openrouter.ai/api/v1/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "openrouter"
     }
   ],
   "defaultFactSourceId": "rdc-agent:openrouter:0",
@@ -283,9 +291,11 @@
   ],
   "protocolOverrides": [],
   "recommendedModels": [
-    "anthropic/claude-haiku-latest",
-    "anthropic/claude-sonnet-4.5",
-    "openai/gpt-5.2"
+    "openai/gpt-6.3-astra",
+    "anthropic/claude-sonnet-5.6",
+    "google/gemini-helium",
+    "anthropic/claude-opus-5.6",
+    "anthropic/claude-haiku-5.5"
   ],
   "docsUrl": "https://openrouter.ai/keys"
 }

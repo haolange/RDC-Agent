@@ -378,6 +378,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
       expect.objectContaining({ modelId: 'k3', availability: 'unavailable' }),
       expect.objectContaining({ modelId: 'k3-256k', availability: 'unavailable' }),
       expect.objectContaining({ modelId: 'kimi-for-coding-highspeed', availability: 'unavailable' }),
+      expect.objectContaining({ modelId: 'k3.2-flash', availability: 'unavailable' }),
     ]);
     const request = { ...buildEffectiveCatalogRequest(kimi) };
     request.discovery = { source: 'discovery', observedAt: '2026-07-17T00:00:00.000Z', models: discovery };
@@ -672,7 +673,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
     await loadProviderSurface('github-copilot');
     const copilot = provider('github-copilot', 'OpenAICompatibleChatCompletions');
     copilot.models = [
-      { id: 'claude-fable-5', label: 'Claude Fable 5', enabled: true, preferredRouteOptionId: 'AnthropicMessages' },
+      { id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', enabled: true, preferredRouteOptionId: 'AnthropicMessages' },
     ];
     const request = buildEffectiveCatalogRequest(copilot);
     const merged = mergeEffectiveCatalog({
@@ -682,7 +683,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
         observedAt: '2026-12-08T00:00:00.000Z',
         models: [
           {
-            modelId: 'claude-fable-5',
+            modelId: 'gpt-5.6-luna',
             availability: 'available',
             preferredRouteOptionId: 'AnthropicMessages',
             routeOptions: [
@@ -700,11 +701,11 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
         ],
       },
     });
-    const fable = merged.find((model) => model.modelId === 'claude-fable-5');
-    expect(fable?.route.protocol).toBe('AnthropicMessages');
-    expect(fable?.route.contracts?.reasoning.carrier).not.toBe('unknown');
-    expect(fable?.route.contracts?.protocolDialect).toBe('AnthropicMessages');
-    expect(fable?.controls.reasoning.wireProfile.kind).toBe('anthropic');
+    const luna = merged.find((model) => model.modelId === 'gpt-5.6-luna');
+    expect(luna?.route.protocol).toBe('AnthropicMessages');
+    expect(luna?.route.contracts?.reasoning.carrier).not.toBe('unknown');
+    expect(luna?.route.contracts?.protocolDialect).toBe('AnthropicMessages');
+    expect(luna?.controls.reasoning.wireProfile.kind).toBe('anthropic');
   });
 
   it('applies entitlement context limits onto empty catalog shells for 1M fixed Copilot models', async () => {

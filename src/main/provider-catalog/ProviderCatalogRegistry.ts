@@ -293,7 +293,7 @@ export function createProviderEntryFromCatalog(id: string): LlmProviderEntry {
     baseUrl: route.baseUrl,
     baseUrlEditable: surface.baseUrlEditable,
     models,
-    recommendedModels: models.length > 0 ? models.map((model) => model.id) : [...surface.recommendedModels],
+    recommendedModels: [...surface.recommendedModels],
     docsUrl: surface.docsUrl,
     status: unavailableReason ? 'unavailable' : 'unconfigured',
     ...(surface.accountAuth

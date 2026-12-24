@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "302ai",
       "surface": "302ai"
+    },
+    {
+      "id": "provider-docs:302ai:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://dash-cn.302.ai/docs/updates-2026",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "302ai"
     }
   ],
   "defaultFactSourceId": "rdc-agent:302ai:0",
@@ -78,8 +86,9 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "gpt-4o",
-    "claude-3-7-sonnet"
+    "gpt-6.3-astra",
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
   ],
   "docsUrl": "https://302.ai/"
 }

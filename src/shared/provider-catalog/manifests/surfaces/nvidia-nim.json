@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "nvidia",
       "surface": "nvidia-nim"
+    },
+    {
+      "id": "provider-docs:nvidia-nim:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://integrate.api.nvidia.com/v1/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "nvidia-nim"
     }
   ],
   "defaultFactSourceId": "rdc-agent:nvidia-nim:0",
@@ -94,8 +102,9 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "deepseek-ai/deepseek-v4-pro",
-    "nvidia/nemotron-3-super-120b-a12b"
+    "moonshotai/kimi-k3.1-pro",
+    "qwen/qwen4-35b-a3b",
+    "minimaxai/minimax-m3.1-flash"
   ],
   "docsUrl": "https://docs.api.nvidia.com/nim/reference/llm-apis"
 }

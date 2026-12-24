@@ -39,6 +39,14 @@
       "refreshedAt": "2026-11-24",
       "surface": "google-vertex",
       "accountScope": "public-api"
+    },
+    {
+      "id": "provider-docs:google-vertex:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://aistudio.google.com/docs/models/gemini-helium ; https://aistudio.google.com/docs/thinking ; https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "google-vertex"
     }
   ],
   "defaultFactSourceId": "models.dev:google-vertex:0",
@@ -356,12 +364,87 @@
         }
       },
       "factSourceId": "provider-docs:google-vertex:gemini4-2026-11-24"
+    },
+    {
+      "modelId": "gemini-helium",
+      "label": "Gemini Helium",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1048576,
+          "maxOutputTokens": 65536,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1048576
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "discovered",
+      "route": {
+        "protocol": "GoogleVertexGemini",
+        "baseUrl": "https://${GOOGLE_VERTEX_LOCATION}-aiplatform.googleapis.com/v1/projects/${GOOGLE_VERTEX_PROJECT}/locations/${GOOGLE_VERTEX_LOCATION}/publishers/google",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "fixed",
+          "fixedValue": true,
+          "tierId": "default",
+          "entitlement": "granted"
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "defaultSelection": "high",
+          "wireProfile": {
+            "kind": "gemini-thinking-level",
+            "on": "high",
+            "levels": {
+              "minimal": "minimal",
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh"
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:google-vertex:2026-12-23"
     }
   ],
   "protocolOverrides": [],
   "recommendedModels": [
     "gemini-4-carbon",
     "gemini-4-neon",
+    "gemini-helium",
     "gemini-4-hydrogen"
   ],
   "docsUrl": "https://cloud.google.com/vertex-ai/generative-ai/docs/models"

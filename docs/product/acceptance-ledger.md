@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-24：WhiteHair 新会话调查
+
+- 提交：`b45de29d7`（工作区含未提交的 Provider 改动）。
+- 证据：本地：`corepack pnpm run start:human`；调查报告和实验回执保存在本机 RDC-Agent 会话中。
+- Android darwin 回放 WhiteHair.rdc；EID 1248 的场景色已出现浅色发束。删除局部灯 RGB 的 `%493` RelaxedPrecision 源汇编标记后，采样发束变暗，空替换不变，撤销后恢复。
+- 编译产物的单语义项差异与设备实际计算精度尚未证实，局部灯 RGB 路径为嫌疑而非已确认根因。回放恢复到 EID 3029，替换列表为空。
+- 人工选择设备和抓帧、批准计划，并要求当前核验后按已有证据收尾。
+
 ## 2026-12-23：WhiteHair 跨 Provider 续测（S1、S3、S4）
 
 - 提交：`7509c2e29`（RDC-Tool `8fe58f7`）。原会话 `sess_214766bedcac`，darwin，Auto-review，阈值 80%。未点恢复原位置，General 临时从 ChatGPT Account Sol high 切到 Google AI Studio Gemini 4 Hydrogen，结束后恢复按智能体配置及 Max。

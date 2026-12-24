@@ -134,6 +134,15 @@
       "refreshedAt": "2026-11-24",
       "surface": "chatgpt-account",
       "accountScope": "account-policy"
+    },
+    {
+      "id": "provider-docs:chatgpt-account:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://developers.openai.com/codex/models ; https://learn.chatgpt.com/docs/pricing ; https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "chatgpt-account",
+      "accountScope": "account-policy"
     }
   ],
   "defaultFactSourceId": "rdc-agent:chatgpt-account:0",
@@ -1176,6 +1185,122 @@
         "controls": "rdc-agent:chatgpt-account:gpt56-long-context",
         "visionInput": "rdc-agent:chatgpt-account:review-20260922"
       }
+    },
+    {
+      "modelId": "gpt-6.3-astra",
+      "label": "GPT-6.3 Astra",
+      "aliases": [],
+      "availability": "unknown",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Codex service limit",
+          "maxPromptTokens": 272000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 272000
+        },
+        {
+          "id": "max",
+          "label": "Max mode",
+          "maxPromptTokens": 872000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "unknown",
+          "maxTotalTokens": 872000
+        }
+      ],
+      "defaultBudgetTokens": 272000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "account-entitled",
+      "route": {
+        "protocol": "OpenAIResponses",
+        "baseUrl": "https://chatgpt.com/backend-api/codex",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "selectable",
+          "defaultValue": false,
+          "entitlement": "granted",
+          "label": "Fast"
+        },
+        "maxContext": {
+          "state": "selectable",
+          "defaultValue": false,
+          "tierId": "max",
+          "entitlement": "unknown"
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultSelection": "low",
+          "wireProfile": {
+            "kind": "openai-responses",
+            "on": "low",
+            "levels": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            }
+          }
+        }
+      },
+      "executionBindings": [
+        {
+          "id": "route:chatgpt-codex-parameter-policy",
+          "when": {},
+          "actions": [
+            {
+              "kind": "request-patch",
+              "patch": {
+                "max_output_tokens": null
+              }
+            }
+          ],
+          "entitlement": "granted"
+        },
+        {
+          "id": "fast:activation",
+          "when": {
+            "fast": true
+          },
+          "actions": [
+            {
+              "kind": "request-patch",
+              "patch": {
+                "max_output_tokens": null,
+                "service_tier": "priority"
+              }
+            }
+          ],
+          "entitlement": "granted"
+        }
+      ],
+      "factSourceId": "provider-docs:chatgpt-account:2026-12-23"
     }
   ],
   "retiredModelIds": [
@@ -1185,13 +1310,14 @@
   ],
   "protocolOverrides": [],
   "recommendedModels": [
-    "gpt-6.2-astra",
+    "gpt-6.3-astra",
     "gpt-6.2-sol",
-    "gpt-6.1-sol",
+    "gpt-6-luna",
     "gpt-6.1-terra",
+    "gpt-6.2-astra",
+    "gpt-6.1-sol",
     "gpt-6-astra",
     "gpt-6-sol",
-    "gpt-6-luna",
     "gpt-5.6-luna"
   ],
   "docsUrl": "https://chatgpt.com/"

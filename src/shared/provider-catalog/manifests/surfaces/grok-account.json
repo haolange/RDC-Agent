@@ -100,6 +100,14 @@
       "refreshedAt": "2026-10-25",
       "surface": "grok-account",
       "accountScope": "subscription-protocol"
+    },
+    {
+      "id": "provider-docs:grok-account:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.x.ai/developers/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "grok-account"
     }
   ],
   "defaultFactSourceId": "user-observation:grok-account:2026-07-14",
@@ -1092,13 +1100,13 @@
   ],
   "protocolOverrides": [],
   "recommendedModels": [
+    "grok-4.7",
+    "grok-4.6",
+    "grok-4.5",
     "grok-4.20-0309-non-reasoning",
     "grok-4.20-0309-reasoning",
     "grok-4.20-multi-agent-0309",
     "grok-4.3",
-    "grok-4.5",
-    "grok-4.7",
-    "grok-4.6",
     "grok-build-0.1"
   ],
   "docsUrl": "https://grok.com/"

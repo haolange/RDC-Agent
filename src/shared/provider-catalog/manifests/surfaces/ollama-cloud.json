@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "ollama-cloud",
       "surface": "ollama-cloud"
+    },
+    {
+      "id": "provider-docs:ollama-cloud:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://ollama.com/api/tags",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "ollama-cloud"
     }
   ],
   "defaultFactSourceId": "rdc-agent:ollama-cloud:0",
@@ -91,9 +99,10 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "deepseek-v4.1-flash",
-    "minimax-m3",
-    "qwen3.5:397b"
+    "glm-5.4",
+    "kimi-k3.1-pro",
+    "deepseek-v4.1-flash:1214",
+    "minimax-m3.1-flash"
   ],
   "docsUrl": "https://docs.ollama.com/cloud"
 }

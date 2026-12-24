@@ -29,6 +29,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "subconscious",
       "surface": "subconscious"
+    },
+    {
+      "id": "provider-docs:subconscious:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.subconscious.dev",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "subconscious"
     }
   ],
   "defaultFactSourceId": "models.dev:subconscious:0",
@@ -73,8 +81,8 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "subconscious/glm-5.2",
-    "subconscious/tim-qwen3.6-27b"
+    "subconscious/deepseek-v4.1-flash-1017",
+    "subconscious/inkling-2-small"
   ],
   "docsUrl": "https://docs.subconscious.dev"
 }

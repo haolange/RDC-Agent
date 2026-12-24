@@ -64,6 +64,14 @@
       "observedAt": "2026-09-22",
       "refreshedAt": "2026-09-22T00:00:00+08:00",
       "surface": "minimax-global"
+    },
+    {
+      "id": "provider-docs:minimax-global:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://platform.minimax.io/docs/guides/models-intro ; https://platform.minimax.io/docs/guides/pricing-paygo ; https://platform.minimax.io/docs/guides/text-models-matrix ; https://platform.minimax.io/docs/api-reference/text-anthropic-api ; https://platform.minimax.io/docs/api-reference/text-openai-api",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "minimax-global"
     }
   ],
   "defaultFactSourceId": "rdc-agent:minimax-global:0",
@@ -267,7 +275,9 @@
           "activation": {
             "kind": "implicit"
           },
-          "entitlement": "granted"
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 256000
         }
       ],
       "defaultBudgetTokens": 256000,
@@ -323,20 +333,42 @@
           "defaultValue": false
         },
         "reasoning": {
-          "kind": "unknown",
+          "kind": "levels",
           "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "defaultState": "unknown",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultSelection": "max",
           "wireProfile": {
-            "kind": "none"
+            "kind": "anthropic",
+            "on": "max",
+            "levels": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            },
+            "onMode": "adaptive"
           }
         }
       },
       "factSourceId": "provider-docs:minimax-global:2026-12-07",
       "fieldFactSourceIds": {
         "toolCalling": "provider-docs:minimax-global:2026-12-07",
-        "visionInput": "provider-docs:minimax-global:2026-12-07"
+        "visionInput": "provider-docs:minimax-global:2026-12-07",
+        "cost": "provider-docs:minimax-global:2026-12-23",
+        "controls.reasoning": "provider-docs:minimax-global:2026-12-23",
+        "contextTiers": "provider-docs:minimax-global:2026-12-23"
+      },
+      "cost": {
+        "input": 0.8,
+        "output": 3.1,
+        "cacheRead": 0.05
       }
     },
     {
@@ -352,7 +384,9 @@
           "activation": {
             "kind": "implicit"
           },
-          "entitlement": "granted"
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 512000
         }
       ],
       "defaultBudgetTokens": 256000,
@@ -408,27 +442,374 @@
           "defaultValue": false
         },
         "reasoning": {
-          "kind": "unknown",
+          "kind": "levels",
           "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "defaultState": "unknown",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultSelection": "max",
           "wireProfile": {
-            "kind": "none"
+            "kind": "anthropic",
+            "on": "max",
+            "levels": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            },
+            "onMode": "adaptive"
           }
         }
       },
       "factSourceId": "provider-docs:minimax-global:2026-12-07",
       "fieldFactSourceIds": {
         "toolCalling": "provider-docs:minimax-global:2026-12-07",
-        "visionInput": "provider-docs:minimax-global:2026-12-07"
+        "visionInput": "provider-docs:minimax-global:2026-12-07",
+        "controls.reasoning": "provider-docs:minimax-global:2026-12-23",
+        "contextTiers": "provider-docs:minimax-global:2026-12-23"
       }
+    },
+    {
+      "modelId": "MiniMax-M4-Highspeed",
+      "label": "MiniMax M4 Highspeed",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1000000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 256000
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "AnthropicMessages",
+        "baseUrl": "https://api.minimax.io/anthropic/v1",
+        "source": "catalog"
+      },
+      "routeOptions": [
+        {
+          "id": "AnthropicMessages",
+          "route": {
+            "protocol": "AnthropicMessages",
+            "baseUrl": "https://api.minimax.io/anthropic/v1",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "minimax",
+          "protocolOwner": "anthropic"
+        },
+        {
+          "id": "OpenAICompatibleChatCompletions",
+          "route": {
+            "protocol": "OpenAICompatibleChatCompletions",
+            "baseUrl": "https://api.minimax.io/v1",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "minimax",
+          "protocolOwner": "openai"
+        }
+      ],
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": false,
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultSelection": "max",
+          "wireProfile": {
+            "kind": "anthropic",
+            "on": "max",
+            "levels": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            },
+            "onMode": "adaptive"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-global:2026-12-23",
+      "cost": {
+        "input": 1.6,
+        "output": 6.2,
+        "cacheRead": 0.1
+      }
+    },
+    {
+      "modelId": "DeepSeek-Flash",
+      "label": "DeepSeek V4.1 Flash 1214",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1000000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 384000
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "unknown"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "AnthropicMessages",
+        "baseUrl": "https://api.minimax.io/anthropic/v1",
+        "source": "catalog"
+      },
+      "routeOptions": [
+        {
+          "id": "AnthropicMessages",
+          "route": {
+            "protocol": "AnthropicMessages",
+            "baseUrl": "https://api.minimax.io/anthropic/v1",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "minimax",
+          "protocolOwner": "anthropic"
+        },
+        {
+          "id": "OpenAICompatibleChatCompletions",
+          "route": {
+            "protocol": "OpenAICompatibleChatCompletions",
+            "baseUrl": "https://api.minimax.io/v1",
+            "source": "catalog"
+          },
+          "availability": "available",
+          "endpointOwner": "minimax",
+          "protocolOwner": "openai"
+        }
+      ],
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unknown",
+          "defaultValue": false
+        },
+        "reasoning": {
+          "kind": "levels",
+          "supportsOff": true,
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultSelection": "high",
+          "wireProfile": {
+            "kind": "anthropic",
+            "on": "high",
+            "levels": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            },
+            "onMode": "adaptive",
+            "offMode": "disabled"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-global:2026-12-23"
     }
   ],
-  "protocolOverrides": [],
+  "protocolOverrides": [
+    {
+      "modelId": "MiniMax-M4",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultSelection": "max",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "max",
+              "levels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              }
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-global:2026-12-23"
+    },
+    {
+      "modelId": "MiniMax-M3.1-Flash",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultSelection": "max",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "max",
+              "levels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              }
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-global:2026-12-23"
+    },
+    {
+      "modelId": "MiniMax-M4-Highspeed",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultSelection": "max",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "max",
+              "levels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              }
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-global:2026-12-23"
+    },
+    {
+      "modelId": "DeepSeek-Flash",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": true,
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultSelection": "high",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "high",
+              "levels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              },
+              "offMode": "reasoning-none"
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-global:2026-12-23"
+    }
+  ],
   "recommendedModels": [
     "MiniMax-M4",
     "MiniMax-M3.1-Flash",
+    "MiniMax-M4-Highspeed",
     "MiniMax-M3"
   ],
   "docsUrl": "https://platform.minimax.io/",

@@ -64,6 +64,14 @@
       "observedAt": "2026-09-22",
       "refreshedAt": "2026-09-22T00:00:00+08:00",
       "surface": "minimax-cn-coding-plan"
+    },
+    {
+      "id": "provider-docs:minimax-cn-coding-plan:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://platform.minimax.cn/docs/guides/text-models-matrix ; https://platform.minimax.cn/docs/api-reference/text-anthropic-api ; https://platform.minimax.cn/docs/api-reference/text-openai-api",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "minimax-cn-coding-plan"
     }
   ],
   "defaultFactSourceId": "rdc-agent:minimax-cn-coding-plan:0",
@@ -173,7 +181,9 @@
           "activation": {
             "kind": "implicit"
           },
-          "entitlement": "granted"
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 256000
         }
       ],
       "defaultBudgetTokens": 256000,
@@ -229,20 +239,36 @@
           "defaultValue": false
         },
         "reasoning": {
-          "kind": "unknown",
+          "kind": "levels",
           "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "defaultState": "unknown",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultSelection": "max",
           "wireProfile": {
-            "kind": "none"
+            "kind": "anthropic",
+            "on": "max",
+            "levels": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            },
+            "onMode": "adaptive"
           }
         }
       },
       "factSourceId": "provider-docs:minimax-cn-coding-plan:2026-12-07",
       "fieldFactSourceIds": {
         "toolCalling": "provider-docs:minimax-cn-coding-plan:2026-12-07",
-        "visionInput": "provider-docs:minimax-cn-coding-plan:2026-12-07"
+        "visionInput": "provider-docs:minimax-cn-coding-plan:2026-12-07",
+        "controls.reasoning": "provider-docs:minimax-cn-coding-plan:2026-12-23",
+        "contextTiers": "provider-docs:minimax-cn-coding-plan:2026-12-23"
       }
     },
     {
@@ -258,7 +284,9 @@
           "activation": {
             "kind": "implicit"
           },
-          "entitlement": "granted"
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 512000
         }
       ],
       "defaultBudgetTokens": 256000,
@@ -314,24 +342,105 @@
           "defaultValue": false
         },
         "reasoning": {
-          "kind": "unknown",
+          "kind": "levels",
           "supportsOff": false,
-          "levels": [],
-          "defaultSelection": "off",
-          "defaultState": "unknown",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultSelection": "max",
           "wireProfile": {
-            "kind": "none"
+            "kind": "anthropic",
+            "on": "max",
+            "levels": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high",
+              "xhigh": "xhigh",
+              "max": "max"
+            },
+            "onMode": "adaptive"
           }
         }
       },
       "factSourceId": "provider-docs:minimax-cn-coding-plan:2026-12-07",
       "fieldFactSourceIds": {
         "toolCalling": "provider-docs:minimax-cn-coding-plan:2026-12-07",
-        "visionInput": "provider-docs:minimax-cn-coding-plan:2026-12-07"
+        "visionInput": "provider-docs:minimax-cn-coding-plan:2026-12-07",
+        "controls.reasoning": "provider-docs:minimax-cn-coding-plan:2026-12-23",
+        "contextTiers": "provider-docs:minimax-cn-coding-plan:2026-12-23"
       }
     }
   ],
-  "protocolOverrides": [],
+  "protocolOverrides": [
+    {
+      "modelId": "MiniMax-M4",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultSelection": "max",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "max",
+              "levels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              }
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-cn-coding-plan:2026-12-23"
+    },
+    {
+      "modelId": "MiniMax-M3.1-Flash",
+      "protocol": "OpenAICompatibleChatCompletions",
+      "patch": {
+        "controls": {
+          "reasoning": {
+            "kind": "levels",
+            "supportsOff": false,
+            "levels": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultSelection": "max",
+            "wireProfile": {
+              "kind": "openai-compatible",
+              "on": "max",
+              "levels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+              }
+            }
+          }
+        }
+      },
+      "factSourceId": "provider-docs:minimax-cn-coding-plan:2026-12-23"
+    }
+  ],
   "recommendedModels": [
     "MiniMax-M4",
     "MiniMax-M3.1-Flash"

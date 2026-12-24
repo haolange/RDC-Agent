@@ -13,7 +13,8 @@
   "label": "GitHub Models",
   "status": "beta",
   "availability": {
-    "state": "unknown"
+    "state": "unavailable",
+    "reason": "GitHub Models retired on July 30, 2026."
   },
   "category": "compatible-access",
   "surfaceKind": "compatible-api",
@@ -36,9 +37,17 @@
       "refreshedAt": "2026-07-15",
       "identityId": "github-models",
       "surface": "github-models"
+    },
+    {
+      "id": "provider-docs:github-models:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.github.com/en/rest/models/catalog",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "github-models"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:github-models:0",
+  "defaultFactSourceId": "provider-docs:github-models:2026-12-23",
   "connectionSchema": {
     "fields": [
       {

@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "togetherai",
       "surface": "together-ai"
+    },
+    {
+      "id": "provider-docs:together-ai:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.together.ai/docs/serverless-models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "together-ai"
     }
   ],
   "defaultFactSourceId": "rdc-agent:together-ai:0",
@@ -106,8 +114,8 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "openai/gpt-oss-120b",
-    "meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8"
+    "moonshotai/Kimi-K3.1-Pro",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   "docsUrl": "https://docs.together.ai/docs/inference/openai-compatibility"
 }

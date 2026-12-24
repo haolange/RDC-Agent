@@ -185,7 +185,8 @@ function writeSession(root) {
 }
 
 function writeSnapshot(root, { scope, turnId, callIndex, messages, usage }) {
-  const scopeDir = path.join(root, scope);
+  // RequestSnapshotStore keeps the original session ID in the manifest only.
+  const scopeDir = path.join(root, scope.replace(/[^a-zA-Z0-9._-]/g, '-'));
   const turnDir = path.join(scopeDir, turnId);
   fs.mkdirSync(path.join(scopeDir, '.blobs'), { recursive: true });
   fs.mkdirSync(turnDir, { recursive: true });

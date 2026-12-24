@@ -1,7 +1,6 @@
 import { authSchemaResolvesAmbientCredentials } from '@shared/provider-catalog/implementationRegistry';
 import {
   getProviderAuthSchemaId,
-  getProviderCatalogOwnership,
   getProviderDefaultBaseUrl,
   getProviderRouteHeaders,
   loadProviderSurface,
@@ -57,7 +56,7 @@ import {
 } from './DeclarativeCatalogDiscovery';
 import type { CatalogModelContribution } from './effectiveCatalogTypes';
 import type { ProviderSurfaceDefinition } from './providerCatalogTypes';
-import type { LlmProviderCatalogOwnership, LlmProviderEntry, LlmProviderModel } from '@shared/types/settings';
+import type { LlmProviderEntry, LlmProviderModel } from '@shared/types/settings';
 
 type ManifestProjectedCatalogParser = (payload: unknown, surface: ProviderSurfaceDefinition) => ParsedLiveCatalog;
 
@@ -271,7 +270,6 @@ async function discoverGoogleAiStudioModels(
   providerId: string,
   apiKey: string,
   baseUrl: string,
-  catalogOwnership: LlmProviderCatalogOwnership,
   managedModels: LlmProviderModel[],
 ): Promise<LlmProviderModel[]> {
   const payload = await getJson(appendPath(baseUrl, '/models'), {
@@ -279,11 +277,23 @@ async function discoverGoogleAiStudioModels(
     headers: { 'x-goog-api-key': apiKey },
   });
   const discoveredModels = requireModels(parseModelsPayload('google-ai-studio', payload));
-  return catalogOwnership !== 'user-managed'
+  return managedModels.length > 0
     ? mergeManagedModelAvailability(managedModels, discoveredModels, {
         aliasesByModelId: buildManagedAliasIndex(providerId),
       })
     : discoveredModels;
+}
+
+function discoveryCandidates(provider: LlmProviderEntry, definition: ProviderSurfaceDefinition) {
+  if (definition.catalogOwnership === 'user-managed') {
+    return { managedModels: [], candidateModelIds: provider.recommendedModels };
+  }
+  // A managed surface can obtain its entire list from discovery without any static rows.
+  if (definition.models.length === 0) {
+    return { managedModels: [], candidateModelIds: definition.recommendedModels };
+  }
+  const managedModels = requireManagedModels(provider.id);
+  return { managedModels, candidateModelIds: managedModels.map((model) => model.id) };
 }
 
 export async function discoverProviderModels(
@@ -296,14 +306,13 @@ export async function discoverProviderModels(
     throw new ProviderConnectionError('Account providers must be tested through the account login flow.');
   }
   const definition = await loadProviderSurface(provider.id);
-  const catalogOwnership = getProviderCatalogOwnership(provider.id);
-  const managedModels = catalogOwnership !== 'user-managed' ? requireManagedModels(provider.id) : [];
   if (provider.unavailableReason) {
     throw new ProviderConnectionError(provider.unavailableReason);
   }
   if (!definition) {
     throw providerConnectionError('not-in-catalog', 'The provider is not in the built-in catalog.');
   }
+  const { managedModels, candidateModelIds } = discoveryCandidates(provider, definition);
   const authSchemaId = getProviderAuthSchemaId(provider.id);
   const hasCredentialResolver = authSchemaResolvesAmbientCredentials(authSchemaId);
   const apiKey =
@@ -318,7 +327,7 @@ export async function discoverProviderModels(
 
   const strategy = resolveDiscoveryStrategy(provider.protocol, definition.discovery.strategy);
   if (!strategy) {
-    if (catalogOwnership !== 'user-managed') {
+    if (managedModels.length > 0) {
       return { models: managedModels };
     }
     throw providerConnectionError('discovery-missing', 'The provider has no model discovery configuration.');
@@ -381,8 +390,6 @@ export async function discoverProviderModels(
     }
     return { models: managedModels };
   }
-  const candidateModelIds =
-    catalogOwnership !== 'user-managed' ? managedModels.map((model) => model.id) : provider.recommendedModels;
   const manifestProjectedParser = MANIFEST_PROJECTED_CATALOG_PARSERS[strategy];
   if (manifestProjectedParser) {
     const headers =
@@ -485,7 +492,7 @@ export async function discoverProviderModels(
     const authoritative = definition.discovery.authority === 'authoritative-list';
     return {
       models:
-        catalogOwnership !== 'user-managed' && !authoritative
+        managedModels.length > 0 && !authoritative
           ? mergeManagedModelAvailability(managedModels, discoveredModels, {
               aliasesByModelId: buildManagedAliasIndex(provider.id),
             })
@@ -516,7 +523,7 @@ export async function discoverProviderModels(
   }
   if (strategy === 'google-ai-studio') {
     return {
-      models: await discoverGoogleAiStudioModels(provider.id, apiKey, baseUrl, catalogOwnership, managedModels),
+      models: await discoverGoogleAiStudioModels(provider.id, apiKey, baseUrl, managedModels),
     };
   }
   const headers = createDiscoveryHeaders(provider, apiKey, connectionValues);
@@ -531,7 +538,7 @@ export async function discoverProviderModels(
   const discoveredModels = requireModels(parseModelsPayload(strategy, payload));
   return {
     models:
-      catalogOwnership !== 'user-managed'
+      managedModels.length > 0
         ? mergeManagedModelAvailability(managedModels, discoveredModels, {
             aliasesByModelId: buildManagedAliasIndex(provider.id),
           })

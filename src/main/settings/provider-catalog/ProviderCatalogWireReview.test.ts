@@ -137,22 +137,52 @@ describe('reviewed provider catalog request paths', () => {
     expect(wire(fast.plan).service_tier).toBe('priority');
   });
 
-  it.each(['openai', 'openai-us', 'openai-eu'])('uses GPT-6.2 Responses with Fast on %s', (surfaceId) => {
-    const model = effective(surfaceId, 'gpt-6.2-astra');
-    expect(model.route.protocol).toBe('OpenAIResponses');
-    expect(model.contextTiers[0]).toMatchObject({
-      maxPromptTokens: 922_000,
-      maxOutputTokens: 128_000,
-      maxTotalTokens: 1_050_000,
+  for (const modelId of ['gpt-6.2-astra', 'gpt-6.3-astra']) {
+    it.each(['openai', 'openai-us', 'openai-eu'])(modelId + ' uses Responses with Fast on %s', (surfaceId) => {
+      const model = effective(surfaceId, modelId);
+      expect(model.route.protocol).toBe('OpenAIResponses');
+      expect(model.contextTiers[0]).toMatchObject({
+        maxPromptTokens: 922_000,
+        maxOutputTokens: 128_000,
+        maxTotalTokens: 1_050_000,
+      });
+      const result = planModelRequest({ model, controls: { reasoningLevel: 'xhigh', fastModel: true } });
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error(result.message);
+      expect(wire(result.plan)).toMatchObject({
+        model: modelId,
+        reasoning: { effort: 'xhigh' },
+        service_tier: 'fast',
+      });
     });
-    const result = planModelRequest({ model, controls: { reasoningLevel: 'xhigh', fastModel: true } });
-    expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error(result.message);
-    expect(wire(result.plan)).toMatchObject({
-      model: 'gpt-6.2-astra',
-      reasoning: { effort: 'xhigh' },
-      service_tier: 'fast',
+  }
+
+  for (const providerId of ['anthropic', 'claude-account', 'google-vertex-anthropic', 'opencode-zen']) {
+    it.each(['claude-opus-5-6', 'claude-sonnet-5-6'])(
+      providerId + ' keeps adaptive reasoning and channel-specific Fast for %s',
+      (modelId) => {
+        const result = planModelRequest({ model: effective(providerId, modelId), controls: { fastModel: true } });
+        if (!result.ok) throw new Error(result.message);
+        const body = wire(result.plan);
+        expect(body).toMatchObject({
+          model: modelId,
+          thinking: { type: 'adaptive' },
+          output_config: { effort: 'medium' },
+        });
+        expect(body.speed).toBe(
+          providerId === 'google-vertex-anthropic' && modelId === 'claude-opus-5-6' ? 'fast' : undefined,
+        );
+      },
+    );
+  }
+
+  it.each(['google-ai-studio', 'google-vertex'])('exposes Helium thinking levels on %s', (id) => {
+    const model = effective(id, 'gemini-helium');
+    expect(model.controls.reasoning).toMatchObject({
+      levels: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+      defaultSelection: 'high',
     });
+    expect(model.contextTiers[0]).toMatchObject({ maxTotalTokens: 1048576, maxOutputTokens: 65536 });
   });
 
   it('binds Claude Opus 5.5 Fast to Anthropic API only', () => {
@@ -212,11 +242,29 @@ describe('reviewed provider catalog request paths', () => {
     expect(planModelRequest({ model }).ok).toBe(false);
   });
 
+  it.each(['minimax-cn', 'minimax-global', 'minimax-cn-coding-plan', 'minimax-global-coding-plan'])(
+    '%s uses adaptive M4 reasoning on Messages and reasoning_effort on Chat Completions',
+    (id) => {
+      for (const protocol of ['AnthropicMessages', 'OpenAICompatibleChatCompletions'] as const) {
+        const model = effective(id, 'MiniMax-M4', protocol);
+        expect(model.controls.reasoning).toMatchObject({ supportsOff: false, defaultSelection: 'max' });
+        const result = planModelRequest({ model, controls: { reasoningLevel: 'xhigh' } });
+        if (!result.ok) throw new Error(result.message);
+        const body = wire(result.plan);
+        if (protocol === 'AnthropicMessages') {
+          expect(body).toMatchObject({ thinking: { type: 'adaptive' }, output_config: { effort: 'xhigh' } });
+          expect(body).not.toHaveProperty('reasoning_effort');
+        } else {
+          expect(body.reasoning_effort).toBe('xhigh');
+          expect(body).not.toHaveProperty('thinking');
+        }
+      }
+    },
+  );
+
   for (const [surfaceId, modelId] of [
     ['minimax-cn', 'MiniMax-M3'],
     ['minimax-global', 'MiniMax-M3'],
-    ['minimax-cn-coding-plan', 'MiniMax-M4'],
-    ['minimax-global-coding-plan', 'MiniMax-M4'],
   ] as const) {
     it(`${surfaceId} leaves unresolved ${modelId} reasoning to the provider on both routes`, () => {
       for (const protocol of ['AnthropicMessages', 'OpenAICompatibleChatCompletions'] as const) {

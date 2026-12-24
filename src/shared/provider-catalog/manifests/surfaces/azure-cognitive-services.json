@@ -29,6 +29,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "azure-cognitive-services",
       "surface": "azure-cognitive-services"
+    },
+    {
+      "id": "provider-docs:azure-cognitive-services:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "azure-cognitive-services"
     }
   ],
   "defaultFactSourceId": "models.dev:azure-cognitive-services:0",
@@ -99,9 +107,9 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "o3",
-    "gpt-5.2-chat",
-    "deepseek-r1-0528"
+    "gpt-6.3-astra",
+    "gpt-6.2-sol",
+    "gpt-6-luna"
   ],
   "docsUrl": "https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/models"
 }

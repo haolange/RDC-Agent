@@ -53,6 +53,14 @@
       "refreshedAt": "2026-10-25",
       "surface": "mistral",
       "accountScope": "surface-specific"
+    },
+    {
+      "id": "provider-docs:mistral:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://docs.mistral.ai/models/mistral-5-flash ; https://docs.mistral.ai/models/mistral-5-nano ; https://mistral.ai/news/mistral-5/",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "mistral"
     }
   ],
   "defaultFactSourceId": "rdc-agent:mistral:0",
@@ -279,6 +287,134 @@
         }
       },
       "factSourceId": "rdc-agent:mistral:0"
+    },
+    {
+      "modelId": "mistral-5-flash",
+      "label": "Mistral 5 Flash",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1000000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 256000
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.mistral.ai/v1",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultState": "unknown",
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:mistral:2026-12-23",
+      "cost": {
+        "input": 0.21,
+        "output": 0.6,
+        "cacheRead": 0.025
+      }
+    },
+    {
+      "modelId": "mistral-5-nano",
+      "label": "Mistral 5 Nano",
+      "aliases": [],
+      "availability": "available",
+      "contextTiers": [
+        {
+          "id": "default",
+          "label": "Default",
+          "maxPromptTokens": 1000000,
+          "activation": {
+            "kind": "implicit"
+          },
+          "entitlement": "granted",
+          "maxTotalTokens": 1000000,
+          "maxOutputTokens": 256000
+        }
+      ],
+      "defaultBudgetTokens": 256000,
+      "toolCalling": {
+        "state": "supported"
+      },
+      "visionInput": {
+        "state": "supported"
+      },
+      "structuredOutput": {
+        "state": "supported"
+      },
+      "selection": {
+        "pickerVisibility": "primary"
+      },
+      "presencePolicy": "maintained",
+      "route": {
+        "protocol": "OpenAICompatibleChatCompletions",
+        "baseUrl": "https://api.mistral.ai/v1",
+        "source": "catalog"
+      },
+      "controls": {
+        "fast": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "maxContext": {
+          "state": "unsupported",
+          "fixedValue": false
+        },
+        "reasoning": {
+          "kind": "unknown",
+          "supportsOff": false,
+          "levels": [],
+          "defaultState": "unknown",
+          "defaultSelection": "off",
+          "wireProfile": {
+            "kind": "none"
+          }
+        }
+      },
+      "factSourceId": "provider-docs:mistral:2026-12-23",
+      "cost": {
+        "input": 0.105,
+        "output": 0.3,
+        "cacheRead": 0.0125
+      }
     }
   ],
   "protocolOverrides": [],

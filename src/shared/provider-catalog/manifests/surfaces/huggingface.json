@@ -36,6 +36,14 @@
       "refreshedAt": "2026-07-15",
       "identityId": "huggingface",
       "surface": "huggingface"
+    },
+    {
+      "id": "provider-docs:huggingface:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://router.huggingface.co/v1/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "huggingface"
     }
   ],
   "defaultFactSourceId": "rdc-agent:huggingface:0",
@@ -78,8 +86,9 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "openai/gpt-oss-120b",
-    "Qwen/Qwen3-Coder-480B-A35B-Instruct"
+    "moonshotai/Kimi-K3.1-Pro",
+    "Qwen/Qwen4-35B-A3B",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   "docsUrl": "https://huggingface.co/settings/tokens"
 }

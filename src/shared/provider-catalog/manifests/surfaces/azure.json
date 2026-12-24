@@ -37,6 +37,14 @@
       "observedAt": "2026-09-22",
       "refreshedAt": "2026-09-22",
       "surface": "azure"
+    },
+    {
+      "id": "provider-docs:azure:2026-12-23",
+      "sourceKind": "provider-docs",
+      "sourceRevision": "https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/models",
+      "observedAt": "2026-12-23",
+      "refreshedAt": "2026-12-23",
+      "surface": "azure"
     }
   ],
   "defaultFactSourceId": "models.dev:azure:0",
@@ -107,9 +115,9 @@
   "models": [],
   "protocolOverrides": [],
   "recommendedModels": [
-    "gpt-5.5",
-    "gpt-5.4",
-    "gpt-5.2-codex"
+    "gpt-6.3-astra",
+    "gpt-6.2-sol",
+    "gpt-6-luna"
   ],
   "docsUrl": "https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/models"
 }
