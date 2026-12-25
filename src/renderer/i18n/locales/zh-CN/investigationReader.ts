@@ -95,7 +95,7 @@ export const zhInvestigationReader = {
   'investigationReader.phaseState.invalid': '无效',
   'investigationReader.phaseStrip': '实验回执',
   'investigationReader.experimentIncomplete': '实验不完整：不是每一步都有能核验的回执。',
-  'investigationReader.experimentRunning': '实验进行中：每一步的回执签好后在这里点亮。',
+  'investigationReader.experimentRunning': '实验进行中',
   'investigationReader.receiptsUnreadable': '本会话有 {count} 份回执读不到。',
   'investigationReader.compareTitle': '前后对比',
   'investigationReader.evidenceImages': '证据图',

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatTokenCount } from '@shared/utils/tokens';
+import { Reveal } from '../../ui/Reveal';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { useI18n } from '../../i18n';
 import { withLanguage } from '../../i18n/messages';
@@ -11,7 +12,7 @@ import { Chevron } from '../../ui/Chevron';
 import { Icon } from '../../ui/Icon';
 import { InlineError } from '../../ui/InlineError';
 import { PlainButton } from '../../ui/PlainButton';
-import { CATEGORY_ABOUT_KEYS, CATEGORY_COUNT_KEYS, CATEGORY_ICONS } from './contextCategories';
+import { CATEGORY_COUNT_KEYS, CATEGORY_ICONS } from './contextCategories';
 import { contextNodeLabel, contextNodeNote, keepsToolNames } from './contextNodeLabel';
 import { useContextAgentName, useToolLabel } from './contextPanelHost';
 import type { IconName } from '../../ui/Icon';
@@ -107,25 +108,33 @@ function RowFigures({ node }: { node: ContextNode }) {
   );
 }
 
-/** What an opened row shows: a category's one sentence, then its items; an item's text. */
+/** What an opened row shows: its items or the requested text. */
 function RowBody({ node, context, labelTools }: { node: ContextNode; context: ExplorerContext; labelTools: boolean }) {
   const { t } = useI18n();
-  if (!node.children) return <FullText node={node} context={context} />;
+
   return (
     <>
-      {node.kind === 'category' ? (
+      {node.kind === 'category' && node.category === 'subagents' && context.delegates.length > 0 ? (
         <p className="context-explorer-about">
-          {node.category === 'subagents' && context.delegates.length
-            ? t('contextComposition.about.subagentsWith', { agents: context.delegates.join(t('chat.listSeparator')) })
-            : t(CATEGORY_ABOUT_KEYS[node.category])}
+          {t('contextComposition.about.subagentsWith', { agents: context.delegates.join(t('chat.listSeparator')) })}
         </p>
       ) : null}
+      {node.kind === 'category' && node.category === 'deferred_tools' ? (
+        <p className="context-explorer-about">{t('contextComposition.about.deferred_tools')}</p>
+      ) : null}
       {node.preview ? <FullText node={node} context={context} /> : null}
-      <ul className="context-explorer-children">
-        {node.children.map((child) => (
-          <ExplorerRow key={child.id} node={child} context={context} labelTools={labelTools && !keepsToolNames(node)} />
-        ))}
-      </ul>
+      {node.children?.length ? (
+        <ul className="context-explorer-children">
+          {node.children.map((child) => (
+            <ExplorerRow
+              key={child.id}
+              node={child}
+              context={context}
+              labelTools={labelTools && !keepsToolNames(node)}
+            />
+          ))}
+        </ul>
+      ) : null}
     </>
   );
 }
@@ -142,7 +151,11 @@ function ExplorerRow({
   const { t, language } = useI18n();
   const toolLabel = useToolLabel();
   const isCategory = node.kind === 'category';
-  const openable = Boolean(node.children?.length) || Boolean(node.preview) || isCategory;
+  const openable =
+    Boolean(node.children?.length) ||
+    Boolean(node.preview) ||
+    (isCategory &&
+      (node.category === 'deferred_tools' || (node.category === 'subagents' && context.delegates.length > 0)));
   const open = openable && context.expanded.has(node.id);
   const icon = isCategory ? CATEGORY_ICONS[node.category] : ITEM_ICONS[node.kind];
   const note = contextNodeNote(node, withLanguage(t, language));
@@ -189,18 +202,18 @@ function ExplorerRow({
       ) : (
         <div className={className}>{cells}</div>
       )}
-      {open ? (
+      <Reveal open={open}>
         <div className="context-explorer-body">
           <RowBody node={node} context={context} labelTools={labelTools} />
         </div>
-      ) : null}
+      </Reveal>
     </li>
   );
 }
 
 /**
- * What one request carried, as a tree: each category a quiet row with its share, opening onto a sentence about it
- * and its items, items onto their text. Names are the ones a person knows: tools as the transcript names them, skills,
+ * What one request carried, as a tree: each category a quiet row with its share, opening onto its items.
+ * Items open onto their text. Names are the ones a person knows: tools as the transcript names them, skills,
  * instruction files, MCP servers; the full text of an item is read only when asked for.
  */
 export function ContextExplorer({

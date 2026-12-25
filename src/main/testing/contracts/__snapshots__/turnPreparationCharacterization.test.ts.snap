@@ -85,7 +85,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "a5b09c518a513eea982af21af7a0babc5b3506f07ad9737ad6199600279bf6e0",
+      "sourceHash": "73b9d75f7f5f4c5706c19cfe0189ac8ac8e051e59c646aec2c19f02b13c47e88",
     },
     "profileSkills": [
       "investigation-planning",
@@ -97,6 +97,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -135,6 +136,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -258,7 +260,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "a5b09c518a513eea982af21af7a0babc5b3506f07ad9737ad6199600279bf6e0",
+      "sourceHash": "73b9d75f7f5f4c5706c19cfe0189ac8ac8e051e59c646aec2c19f02b13c47e88",
     },
     "profileSkills": [
       "investigation-planning",
@@ -270,6 +272,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -308,6 +311,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -431,7 +435,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "a5b09c518a513eea982af21af7a0babc5b3506f07ad9737ad6199600279bf6e0",
+      "sourceHash": "73b9d75f7f5f4c5706c19cfe0189ac8ac8e051e59c646aec2c19f02b13c47e88",
     },
     "profileSkills": [
       "investigation-planning",
@@ -443,6 +447,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -481,6 +486,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -604,7 +610,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "a5b09c518a513eea982af21af7a0babc5b3506f07ad9737ad6199600279bf6e0",
+      "sourceHash": "73b9d75f7f5f4c5706c19cfe0189ac8ac8e051e59c646aec2c19f02b13c47e88",
     },
     "profileSkills": [
       "investigation-planning",
@@ -616,6 +622,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -654,6 +661,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -781,7 +789,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "a5b09c518a513eea982af21af7a0babc5b3506f07ad9737ad6199600279bf6e0",
+      "sourceHash": "73b9d75f7f5f4c5706c19cfe0189ac8ac8e051e59c646aec2c19f02b13c47e88",
     },
     "profileSkills": [
       "investigation-planning",
@@ -793,6 +801,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -830,6 +839,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
   },
   "promptSegments": [
@@ -952,7 +962,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "49058ca7ee8be43fdbc70492b03fd18eacae44a37595686d48573b3d26e4be1b",
+      "sourceHash": "4a600e37ff42896cc28c57af89ced741a7dbfe7ae7b8b69e493da61572885ccb",
     },
     "profileSkills": [
       "investigation-planning",
@@ -964,6 +974,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -1002,6 +1013,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -1125,7 +1137,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "49058ca7ee8be43fdbc70492b03fd18eacae44a37595686d48573b3d26e4be1b",
+      "sourceHash": "4a600e37ff42896cc28c57af89ced741a7dbfe7ae7b8b69e493da61572885ccb",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1137,6 +1149,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -1175,6 +1188,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -1298,7 +1312,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "49058ca7ee8be43fdbc70492b03fd18eacae44a37595686d48573b3d26e4be1b",
+      "sourceHash": "4a600e37ff42896cc28c57af89ced741a7dbfe7ae7b8b69e493da61572885ccb",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1310,6 +1324,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -1348,6 +1363,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -1471,7 +1487,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "49058ca7ee8be43fdbc70492b03fd18eacae44a37595686d48573b3d26e4be1b",
+      "sourceHash": "4a600e37ff42896cc28c57af89ced741a7dbfe7ae7b8b69e493da61572885ccb",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1483,6 +1499,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -1521,6 +1538,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -1648,7 +1666,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "49058ca7ee8be43fdbc70492b03fd18eacae44a37595686d48573b3d26e4be1b",
+      "sourceHash": "4a600e37ff42896cc28c57af89ced741a7dbfe7ae7b8b69e493da61572885ccb",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1660,6 +1678,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -1697,6 +1716,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
   },
   "promptSegments": [
@@ -2962,7 +2982,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "457e0bd2d04e11f2c14bf6e58f1ee22336fa0c95b1ee55f0338ce2f24fd3500a",
+      "sourceHash": "1c3e0b2d279d5b946bcb7335234ac7c6de9ca3da3b3ef24d03f9bb44503b456d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -2974,6 +2994,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -3012,6 +3033,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -3135,7 +3157,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "457e0bd2d04e11f2c14bf6e58f1ee22336fa0c95b1ee55f0338ce2f24fd3500a",
+      "sourceHash": "1c3e0b2d279d5b946bcb7335234ac7c6de9ca3da3b3ef24d03f9bb44503b456d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3147,6 +3169,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -3185,6 +3208,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -3308,7 +3332,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "457e0bd2d04e11f2c14bf6e58f1ee22336fa0c95b1ee55f0338ce2f24fd3500a",
+      "sourceHash": "1c3e0b2d279d5b946bcb7335234ac7c6de9ca3da3b3ef24d03f9bb44503b456d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3320,6 +3344,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -3358,6 +3383,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -3481,7 +3507,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "457e0bd2d04e11f2c14bf6e58f1ee22336fa0c95b1ee55f0338ce2f24fd3500a",
+      "sourceHash": "1c3e0b2d279d5b946bcb7335234ac7c6de9ca3da3b3ef24d03f9bb44503b456d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3493,6 +3519,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -3531,6 +3558,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
       "subagent",
     ],
   },
@@ -3658,7 +3686,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "457e0bd2d04e11f2c14bf6e58f1ee22336fa0c95b1ee55f0338ce2f24fd3500a",
+      "sourceHash": "1c3e0b2d279d5b946bcb7335234ac7c6de9ca3da3b3ef24d03f9bb44503b456d",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3670,6 +3698,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
+      "present_ui",
       "read_file",
       "read_image",
       "artifact_read",
@@ -3707,6 +3736,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "investigation_read",
       "investigation_write",
       "investigation_list",
+      "present_ui",
     ],
   },
   "promptSegments": [

@@ -1638,6 +1638,21 @@
    {
     "ref": "fb4b4de8810f1ac85ef3c490"
    }
+  ],
+  "session:readWorkspace": [
+   {
+    "result": {
+     "workspace": null,
+     "attachments": []
+    },
+    "repeatLast": true
+   }
+  ],
+  "session:saveWorkspace": [
+   {
+    "result": null,
+    "repeatLast": true
+   }
   ]
  },
  "l3Ignore": {

@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import { Reveal } from '../../ui/Reveal';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../i18n';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
@@ -17,6 +18,7 @@ export const SupersededAnswerCard: React.FC<{ text: string }> = ({ text }) => {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const bodyId = useId();
+  const toggle = React.useRef<HTMLButtonElement>(null);
   // Measured again whenever the excerpt remounts, after the card folds.
   const { previewRef, overflowing } = usePlanPreviewOverflow(expanded ? '' : text);
   const title = t('chat.supersededAnswerTitle');
@@ -32,6 +34,7 @@ export const SupersededAnswerCard: React.FC<{ text: string }> = ({ text }) => {
       }}
     >
       <PlainButton
+        ref={toggle}
         className="plan-reply-card__toggle"
         aria-expanded={expanded}
         aria-controls={bodyId}
@@ -48,19 +51,30 @@ export const SupersededAnswerCard: React.FC<{ text: string }> = ({ text }) => {
           </span>
         </span>
       </PlainButton>
-      <div id={bodyId} className="plan-reply-card__body">
-        {expanded ? (
-          <>
+      <div id={bodyId}>
+        <Reveal
+          open={expanded}
+          preview={
+            <div ref={previewRef} className={cn('plan-card__preview', overflowing && 'is-overflowing')}>
+              <MessageMarkdown content={text} deferHeavyPlugins interactive={false} />
+            </div>
+          }
+        >
+          <div className="plan-reply-card__body">
             <MessageMarkdown content={text} />
-            <Button variant="ghost" size="sm" className="plan-reply-card__fold" onClick={() => setExpanded(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="plan-reply-card__fold"
+              onClick={() => {
+                toggle.current?.focus();
+                setExpanded(false);
+              }}
+            >
               {t('chat.supersededAnswerCollapse')}
             </Button>
-          </>
-        ) : (
-          <div ref={previewRef} className={cn('plan-card__preview', overflowing && 'is-overflowing')}>
-            <MessageMarkdown content={text} deferHeavyPlugins interactive={false} />
           </div>
-        )}
+        </Reveal>
       </div>
     </section>
   );

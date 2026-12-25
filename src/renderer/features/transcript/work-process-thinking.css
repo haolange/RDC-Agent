@@ -172,3 +172,8 @@
 .work-process-thinking-state[open] .work-process-row-caret {
   transform: rotate(90deg);
 }
+
+/* Reveal owns the exit. Keep the native details slot visible until its contents unmount. */
+.work-process-thinking-state::details-content {
+  content-visibility: visible;
+}

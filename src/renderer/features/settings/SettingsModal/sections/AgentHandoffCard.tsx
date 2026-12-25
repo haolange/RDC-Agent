@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Reveal } from '../../../../ui/Reveal';
 import { Checkbox } from '../../../../ui/Checkbox';
 import { Icon } from '../../../../ui/Icon';
 import { Chevron } from '../../../../ui/Chevron';
@@ -130,155 +131,167 @@ export const AgentHandoffCard: React.FC<AgentHandoffCardProps> = ({
         </div>
       </div>
 
-      <div id={bodyId} className="settings-handoff-card-body" hidden={!expanded}>
-        <SettingsField label={t('settings.agentHandoffLabel')} htmlFor={`settings-handoff-label-${index}`} layout="row">
-          <Input
-            id={`settings-handoff-label-${index}`}
-            ref={labelRef}
-            value={handoff.label}
-            placeholder={t('settings.agentHandoffLabelPlaceholder')}
-            aria-invalid={visible('label').length > 0}
-            aria-describedby={visible('label').length > 0 ? errorId('label') : undefined}
-            onBlur={() => setTouched((current) => ({ ...current, label: true }))}
-            onChange={(event) => patch({ label: event.currentTarget.value })}
-          />
-          {renderErrors('label')}
-        </SettingsField>
+      <Reveal open={expanded}>
+        {(shownBody) => (
+          <div id={bodyId} className="settings-handoff-card-body" hidden={!shownBody}>
+            <SettingsField
+              label={t('settings.agentHandoffLabel')}
+              htmlFor={`settings-handoff-label-${index}`}
+              layout="row"
+            >
+              <Input
+                id={`settings-handoff-label-${index}`}
+                ref={labelRef}
+                value={handoff.label}
+                placeholder={t('settings.agentHandoffLabelPlaceholder')}
+                aria-invalid={visible('label').length > 0}
+                aria-describedby={visible('label').length > 0 ? errorId('label') : undefined}
+                onBlur={() => setTouched((current) => ({ ...current, label: true }))}
+                onChange={(event) => patch({ label: event.currentTarget.value })}
+              />
+              {renderErrors('label')}
+            </SettingsField>
 
-        {(['zh-CN', 'en'] as const).map((language) => (
-          <SettingsField
-            key={language}
-            label={t(language === 'zh-CN' ? 'settings.agentHandoffLabelChinese' : 'settings.agentHandoffLabelEnglish')}
-            htmlFor={`settings-handoff-label-${language}-${index}`}
-            layout="row"
-          >
-            <Input
-              id={`settings-handoff-label-${language}-${index}`}
-              value={handoff.labelTranslations?.[language] ?? ''}
-              placeholder={t('settings.agentHandoffLabelTranslationPlaceholder')}
-              maxLength={200}
-              aria-invalid={visible('labelTranslations').length > 0}
-              aria-describedby={visible('labelTranslations').length > 0 ? errorId('labelTranslations') : undefined}
-              onChange={(event) => {
-                const translations = { ...handoff.labelTranslations };
-                const value = event.currentTarget.value;
-                if (value.trim()) translations[language] = value;
-                else delete translations[language];
-                patch({ labelTranslations: Object.keys(translations).length ? translations : undefined });
-              }}
-            />
-          </SettingsField>
-        ))}
-        {renderErrors('labelTranslations')}
+            {(['zh-CN', 'en'] as const).map((language) => (
+              <SettingsField
+                key={language}
+                label={t(
+                  language === 'zh-CN' ? 'settings.agentHandoffLabelChinese' : 'settings.agentHandoffLabelEnglish',
+                )}
+                htmlFor={`settings-handoff-label-${language}-${index}`}
+                layout="row"
+              >
+                <Input
+                  id={`settings-handoff-label-${language}-${index}`}
+                  value={handoff.labelTranslations?.[language] ?? ''}
+                  placeholder={t('settings.agentHandoffLabelTranslationPlaceholder')}
+                  maxLength={200}
+                  aria-invalid={visible('labelTranslations').length > 0}
+                  aria-describedby={visible('labelTranslations').length > 0 ? errorId('labelTranslations') : undefined}
+                  onChange={(event) => {
+                    const translations = { ...handoff.labelTranslations };
+                    const value = event.currentTarget.value;
+                    if (value.trim()) translations[language] = value;
+                    else delete translations[language];
+                    patch({ labelTranslations: Object.keys(translations).length ? translations : undefined });
+                  }}
+                />
+              </SettingsField>
+            ))}
+            {renderErrors('labelTranslations')}
 
-        <SettingsField label={t('settings.agentHandoffTarget')} layout="row">
-          <Select
-            dataTestId={`settings-agent-handoff-target-${index}`}
-            ariaLabel={t('settings.agentHandoffTarget')}
-            value={handoff.agent}
-            placeholder={t('settings.agentHandoffTargetPlaceholder')}
-            onChange={(value) => {
-              setTouched((current) => ({ ...current, agent: true }));
-              patch({ agent: value });
-            }}
-            options={[
-              ...(staleTarget
-                ? [{ value: handoff.agent, label: `${handoff.agent} ${t('settings.resourceEnumUnsupported')}` }]
-                : []),
-              ...targets.map((agent) => ({ value: agent.id, label: agent.name })),
-            ]}
-          />
-          {renderErrors('agent')}
-        </SettingsField>
+            <SettingsField label={t('settings.agentHandoffTarget')} layout="row">
+              <Select
+                dataTestId={`settings-agent-handoff-target-${index}`}
+                ariaLabel={t('settings.agentHandoffTarget')}
+                value={handoff.agent}
+                placeholder={t('settings.agentHandoffTargetPlaceholder')}
+                onChange={(value) => {
+                  setTouched((current) => ({ ...current, agent: true }));
+                  patch({ agent: value });
+                }}
+                options={[
+                  ...(staleTarget
+                    ? [{ value: handoff.agent, label: `${handoff.agent} ${t('settings.resourceEnumUnsupported')}` }]
+                    : []),
+                  ...targets.map((agent) => ({ value: agent.id, label: agent.name })),
+                ]}
+              />
+              {renderErrors('agent')}
+            </SettingsField>
 
-        <SettingsField label={t('settings.agentHandoffPrompt')} layout="row" className="settings-handoff-prompt">
-          <Textarea
-            sizing="content"
-            value={handoff.prompt}
-            placeholder={t('settings.agentHandoffPromptPlaceholder')}
-            aria-invalid={visible('prompt').length > 0}
-            aria-describedby={visible('prompt').length > 0 ? errorId('prompt') : undefined}
-            onBlur={() => setTouched((current) => ({ ...current, prompt: true }))}
-            onChange={(event) => patch({ prompt: event.currentTarget.value })}
-          />
-          {renderErrors('prompt')}
-        </SettingsField>
+            <SettingsField label={t('settings.agentHandoffPrompt')} layout="row" className="settings-handoff-prompt">
+              <Textarea
+                sizing="content"
+                value={handoff.prompt}
+                placeholder={t('settings.agentHandoffPromptPlaceholder')}
+                aria-invalid={visible('prompt').length > 0}
+                aria-describedby={visible('prompt').length > 0 ? errorId('prompt') : undefined}
+                onBlur={() => setTouched((current) => ({ ...current, prompt: true }))}
+                onChange={(event) => patch({ prompt: event.currentTarget.value })}
+              />
+              {renderErrors('prompt')}
+            </SettingsField>
 
-        {(['zh-CN', 'en'] as const).map((language) => (
-          <SettingsField
-            key={language}
-            label={t(
-              language === 'zh-CN' ? 'settings.agentHandoffPromptChinese' : 'settings.agentHandoffPromptEnglish',
-            )}
-            htmlFor={`settings-handoff-prompt-${language}-${index}`}
-            layout="row"
-            className="settings-handoff-prompt"
-          >
-            <Textarea
-              id={`settings-handoff-prompt-${language}-${index}`}
-              sizing="content"
-              value={handoff.promptTranslations?.[language] ?? ''}
-              placeholder={t('settings.agentHandoffPromptTranslationPlaceholder')}
-              maxLength={4000}
-              aria-invalid={visible('promptTranslations').length > 0}
-              aria-describedby={visible('promptTranslations').length > 0 ? errorId('promptTranslations') : undefined}
-              onChange={(event) => {
-                const translations = { ...handoff.promptTranslations };
-                const value = event.currentTarget.value;
-                if (value.trim()) translations[language] = value;
-                else delete translations[language];
-                patch({ promptTranslations: Object.keys(translations).length ? translations : undefined });
-              }}
-            />
-          </SettingsField>
-        ))}
-        {renderErrors('promptTranslations')}
+            {(['zh-CN', 'en'] as const).map((language) => (
+              <SettingsField
+                key={language}
+                label={t(
+                  language === 'zh-CN' ? 'settings.agentHandoffPromptChinese' : 'settings.agentHandoffPromptEnglish',
+                )}
+                htmlFor={`settings-handoff-prompt-${language}-${index}`}
+                layout="row"
+                className="settings-handoff-prompt"
+              >
+                <Textarea
+                  id={`settings-handoff-prompt-${language}-${index}`}
+                  sizing="content"
+                  value={handoff.promptTranslations?.[language] ?? ''}
+                  placeholder={t('settings.agentHandoffPromptTranslationPlaceholder')}
+                  maxLength={4000}
+                  aria-invalid={visible('promptTranslations').length > 0}
+                  aria-describedby={
+                    visible('promptTranslations').length > 0 ? errorId('promptTranslations') : undefined
+                  }
+                  onChange={(event) => {
+                    const translations = { ...handoff.promptTranslations };
+                    const value = event.currentTarget.value;
+                    if (value.trim()) translations[language] = value;
+                    else delete translations[language];
+                    patch({ promptTranslations: Object.keys(translations).length ? translations : undefined });
+                  }}
+                />
+              </SettingsField>
+            ))}
+            {renderErrors('promptTranslations')}
 
-        <SettingsField label={t('settings.agentHandoffSend')} layout="row">
-          <Checkbox
-            checked={handoff.send === true}
-            onCheckedChange={(checked) => patch({ send: checked || undefined })}
-            label={t('settings.agentHandoffSendHelp')}
-          />
-        </SettingsField>
-        <SettingsField label={t('settings.agentHandoffSurface')} layout="row">
-          <Select
-            dataTestId="settings-agent-handoff-surface"
-            ariaLabel={t('settings.agentHandoffSurface')}
-            value={handoff.surface ?? 'turn-end'}
-            onChange={(surface) =>
-              patch({ surface: surface === 'turn-end' ? undefined : (surface as 'plan-gate' | 'hidden') })
-            }
-            options={[
-              { value: 'turn-end', label: t('settings.agentHandoffSurfaceTurnEnd') },
-              { value: 'plan-gate', label: t('settings.agentHandoffSurfacePlanGate') },
-              { value: 'hidden', label: t('settings.agentHandoffSurfaceHidden') },
-            ]}
-          />
-        </SettingsField>
-        <SettingsField label={t('settings.agentHandoffRequiredTools')} layout="stack">
-          <Textarea
-            sizing="content"
-            value={(handoff.requiredToolIds ?? []).join('\n')}
-            placeholder={t('settings.agentHandoffRequiredToolsHelp')}
-            onChange={(event) => {
-              const requiredToolIds = event.currentTarget.value
-                .split(/\r?\n/)
-                .map((id) => id.trim())
-                .filter(Boolean);
-              patch({ requiredToolIds: requiredToolIds.length > 0 ? requiredToolIds : undefined });
-            }}
-          />
-        </SettingsField>
-        <SettingsField label={t('settings.agentHandoffRequiredSkills')} layout="stack">
-          <AgentSkillPicker
-            skills={skills}
-            targetAgentId={handoff.agent}
-            value={handoff.requiredSkillIds ?? []}
-            onChange={(requiredSkillIds) => patch({ requiredSkillIds })}
-          />
-        </SettingsField>
-      </div>
+            <SettingsField label={t('settings.agentHandoffSend')} layout="row">
+              <Checkbox
+                checked={handoff.send === true}
+                onCheckedChange={(checked) => patch({ send: checked || undefined })}
+                label={t('settings.agentHandoffSendHelp')}
+              />
+            </SettingsField>
+            <SettingsField label={t('settings.agentHandoffSurface')} layout="row">
+              <Select
+                dataTestId="settings-agent-handoff-surface"
+                ariaLabel={t('settings.agentHandoffSurface')}
+                value={handoff.surface ?? 'turn-end'}
+                onChange={(surface) =>
+                  patch({ surface: surface === 'turn-end' ? undefined : (surface as 'plan-gate' | 'hidden') })
+                }
+                options={[
+                  { value: 'turn-end', label: t('settings.agentHandoffSurfaceTurnEnd') },
+                  { value: 'plan-gate', label: t('settings.agentHandoffSurfacePlanGate') },
+                  { value: 'hidden', label: t('settings.agentHandoffSurfaceHidden') },
+                ]}
+              />
+            </SettingsField>
+            <SettingsField label={t('settings.agentHandoffRequiredTools')} layout="stack">
+              <Textarea
+                sizing="content"
+                value={(handoff.requiredToolIds ?? []).join('\n')}
+                placeholder={t('settings.agentHandoffRequiredToolsHelp')}
+                onChange={(event) => {
+                  const requiredToolIds = event.currentTarget.value
+                    .split(/\r?\n/)
+                    .map((id) => id.trim())
+                    .filter(Boolean);
+                  patch({ requiredToolIds: requiredToolIds.length > 0 ? requiredToolIds : undefined });
+                }}
+              />
+            </SettingsField>
+            <SettingsField label={t('settings.agentHandoffRequiredSkills')} layout="stack">
+              <AgentSkillPicker
+                skills={skills}
+                targetAgentId={handoff.agent}
+                value={handoff.requiredSkillIds ?? []}
+                onChange={(requiredSkillIds) => patch({ requiredSkillIds })}
+              />
+            </SettingsField>
+          </div>
+        )}
+      </Reveal>
     </article>
   );
 };

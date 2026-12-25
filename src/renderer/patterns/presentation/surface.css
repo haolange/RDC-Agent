@@ -19,6 +19,16 @@
   min-width: 0;
 }
 
+.surface-columns-grid > .presentation-block:has(> .presentation-block-content > .presentation-metric) {
+  align-self: stretch;
+  display: grid;
+}
+.surface-columns-grid > .presentation-block > .presentation-block-content:has(> .presentation-metric) {
+  display: grid;
+}
+.surface-columns-grid .presentation-metric {
+  align-content: start;
+}
 .surface-columns-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

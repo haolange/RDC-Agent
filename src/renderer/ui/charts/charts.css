@@ -67,6 +67,7 @@
 }
 
 .ui-chart-crosshair {
+  stroke-dasharray: 4 3;
   stroke: var(--token-dataviz-axis);
   stroke-width: 1;
   shape-rendering: crispEdges;
@@ -78,6 +79,7 @@
 }
 
 .ui-chart-grid {
+  stroke-dasharray: 3 4;
   stroke: var(--token-dataviz-grid);
   stroke-width: 1;
   shape-rendering: crispEdges;
@@ -115,9 +117,20 @@
 }
 
 .ui-chart-hit {
+  cursor: crosshair;
+  transition: fill var(--motion-disclosure);
   fill: transparent;
 }
 
+.ui-chart-column:hover .ui-chart-hit {
+  fill: color-mix(in srgb, var(--token-accent-primary) 6%, transparent);
+}
+.ui-chart-bar {
+  transition: opacity var(--motion-disclosure);
+}
+.ui-chart-svg:has(.ui-chart-bar:is(:hover, :focus-visible)) .ui-chart-bar:not(:hover, :focus-visible) {
+  opacity: 0.52;
+}
 .ui-chart-legend {
   display: flex;
   flex-wrap: wrap;

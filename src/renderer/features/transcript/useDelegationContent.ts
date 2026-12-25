@@ -19,7 +19,7 @@ export function useDelegationContent(input: {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState(false);
   const generation = React.useRef(0);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     generation.current += 1;
     setText('');
     setOffset(0);
@@ -33,6 +33,7 @@ export function useDelegationContent(input: {
     input.generation,
     input.kind,
     input.stepId,
+    input.open,
   ]);
   const load = React.useCallback(async () => {
     if (!api || !input.sessionId || !input.childSessionId || !input.available || offset === null || loading) return;
@@ -75,6 +76,8 @@ export function useDelegationContent(input: {
     if (input.open && input.available && offset === 0 && !loading && !error) void load();
   }, [input.open, input.available, offset, loading, error, load]);
   return {
+    pending:
+      input.open && input.available && !!input.childSessionId && !!api && !!input.sessionId && offset === 0 && !error,
     text,
     hasMore: offset !== null && offset > 0,
     loading,

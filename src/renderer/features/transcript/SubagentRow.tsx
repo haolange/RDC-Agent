@@ -1,6 +1,9 @@
 import React from 'react';
+import { Reveal } from '../../ui/Reveal';
+import { PlainButton } from '../../ui/PlainButton';
 import { ModeGlyph } from '../../ui/ModeGlyph';
 import { useI18n } from '../../i18n';
+import { useDelegationContent } from './useDelegationContent';
 import { getRowStatusLabel } from './workProcessStatus';
 import { useSubagentDisclosure } from './useSubagentDisclosure';
 import { useSubagentRow } from './useSubagentRow';
@@ -18,6 +21,18 @@ export const SubagentRow: React.FC<{ row: SubagentWorkRow; sessionId?: string | 
   const contentId = React.useId();
   const state = useSubagentRow(row, sessionId, expanded && workOpen, workOpen);
   const { status, active, headerLoading, definition, mode } = state;
+  const header = state.header;
+  const task = useDelegationContent({
+    sessionId,
+    parentToolCallId: row.id,
+    childSessionId: header?.childSessionId,
+    executionId: header?.executionId,
+    generation: header?.generation,
+    kind: 'task',
+    open: expanded,
+    available: !!header?.taskAvailable,
+  });
+  const pending = expanded && (headerLoading || task.pending);
   const statusKey = subagentStatusLabelKey(status);
   const progressDots = (
     <SubagentProgressDots state={active ? 'active' : status === 'complete' ? 'complete' : 'stopped'} />
@@ -43,12 +58,36 @@ export const SubagentRow: React.FC<{ row: SubagentWorkRow; sessionId?: string | 
               {statusKey ? t(statusKey) : getRowStatusLabel('running', t)}
             </span>
           }
-          preview={expanded ? undefined : <FadingPreview text={state.task} />}
-          trailingPreview={expanded ? undefined : progressDots}
         />
-        {expanded ? (
-          <SubagentRowBody id={contentId} row={row} sessionId={sessionId} state={state} disclosure={disclosure} />
-        ) : null}
+        <Reveal
+          open={expanded && !pending}
+          preview={
+            <PlainButton
+              className="work-card-preview"
+              tabIndex={-1}
+              onClick={(event) => {
+                event.currentTarget
+                  .closest('.work-process-subagent')
+                  ?.querySelector<HTMLButtonElement>('.work-card-trigger')
+                  ?.focus({ preventScroll: true });
+                openCard(active);
+              }}
+              aria-busy={pending}
+            >
+              <FadingPreview text={state.task} />
+              <span className="work-card-preview-trailing">{progressDots}</span>
+            </PlainButton>
+          }
+        >
+          <SubagentRowBody
+            id={contentId}
+            task={task}
+            row={row}
+            sessionId={sessionId}
+            state={state}
+            disclosure={disclosure}
+          />
+        </Reveal>
       </div>
     </li>
   );

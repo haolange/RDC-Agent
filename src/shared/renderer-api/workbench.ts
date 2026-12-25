@@ -38,6 +38,8 @@ export function createSessionApi(transport: RendererApiTransport): SessionApi {
   return {
     list: (projectId) => transport.invoke('session:list', projectId),
     create: (projectId, title) => transport.invoke('session:create', projectId, title),
+    readWorkspace: (id) => transport.invoke('session:readWorkspace', id),
+    saveWorkspace: (id, value) => transport.invoke('session:saveWorkspace', id, value),
     rename: (id, title) => transport.invoke('session:rename', id, title),
     remove: (id) => transport.invoke('session:remove', id),
     open: (id) => transport.invoke('session:open', id),

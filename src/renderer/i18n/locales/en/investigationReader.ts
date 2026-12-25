@@ -98,7 +98,7 @@ export const enInvestigationReader = {
   'investigationReader.phaseState.invalid': 'does not verify',
   'investigationReader.phaseStrip': 'Experiment receipts',
   'investigationReader.experimentIncomplete': 'Experiment incomplete: not every step has a receipt that verifies.',
-  'investigationReader.experimentRunning': 'Experiment in progress: steps light up as their receipts are signed.',
+  'investigationReader.experimentRunning': 'Experiment in progress',
   'investigationReader.receiptsUnreadable': '{count} receipts of this session could not be read.',
   'investigationReader.compareTitle': 'Before and after',
   'investigationReader.evidenceImages': 'Evidence images',

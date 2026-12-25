@@ -35,7 +35,7 @@ export const enTerminal = {
   'terminal.emptySession': 'No activity is available for the current session yet.',
   'terminal.emptySessionHint': 'Select a session to inspect its activity, or switch to App Runtime.',
   'terminal.emptyRun': 'No activity is available for the current run yet.',
-  'terminal.emptyRunHint': 'Start or select a run before using Current Run scope.',
+  'terminal.emptyRunHint': 'Start or select a run.',
   'terminal.emptyAllSessions': 'No runtime activity is available yet.',
   'terminal.metaSession': 'Session',
   'terminal.metaRun': 'Run',

@@ -39,3 +39,21 @@
 .ui-details[open] > summary {
   margin-bottom: var(--space-2);
 }
+
+/* Native summaries keep their keyboard and focus behavior through both directions. */
+.ui-details::details-content,
+.work-process-disclosure::details-content {
+  interpolate-size: allow-keywords;
+  block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    block-size var(--motion-disclosure),
+    opacity var(--motion-disclosure),
+    content-visibility var(--motion-disclosure) allow-discrete;
+}
+.ui-details[open]::details-content,
+.work-process-disclosure[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}

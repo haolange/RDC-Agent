@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Reveal } from '../../../../ui/Reveal';
 import { Button } from '../../../../ui/Button';
 import { useI18n } from '../../../../i18n';
 import { Chevron } from '../../../../ui/Chevron';
@@ -81,11 +82,11 @@ function EvidenceItem({ record }: { record: CaseRecord }) {
             {t('knowledgeCenter.case.sourceDetails')}
             <Chevron direction="down" open={open} />
           </Button>
-          {open ? (
+          <Reveal open={open}>
             <div id={detailsId} className="knowledge-evidence-details">
               <Facts record={source} />
             </div>
-          ) : null}
+          </Reveal>
         </>
       ) : null}
     </li>

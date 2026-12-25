@@ -773,6 +773,21 @@
      "hash": "11ad06d8cec0265c31d28733742aaf143c31cdde1128c4debad400d41faf092d"
     }
    }
+  ],
+  "session:readWorkspace": [
+   {
+    "result": {
+     "workspace": null,
+     "attachments": []
+    },
+    "repeatLast": true
+   }
+  ],
+  "session:saveWorkspace": [
+   {
+    "result": null,
+    "repeatLast": true
+   }
   ]
  }
 }

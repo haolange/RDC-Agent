@@ -72,6 +72,9 @@ export const mergeAgentRuntimePatch = (
 ): AgentRuntimeSettings => ({
   permissions: mergeIn(current.permissions, value.permissions),
   context: mergeIn(current.context, value.context),
+  ...(value.intelligentUi || current.intelligentUi
+    ? { intelligentUi: value.intelligentUi ?? current.intelligentUi }
+    : {}),
   ...(current.deliverables || value.deliverables
     ? { deliverables: { ...current.deliverables, ...value.deliverables } }
     : {}),

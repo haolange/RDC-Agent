@@ -43,6 +43,7 @@ import {
   type PreparedAgentRuntime,
   type PreparedAgentTurnContext,
   type RuntimeToolResolver,
+  type ResolvedRuntimeTools,
 } from './orchestratorTypes';
 import type { AgentModelSettings } from '@shared/types/settings';
 import type { PromptPlan } from '@shared/types/rdcRuntime';
@@ -154,45 +155,74 @@ function preparedBreakdown(input: {
   ];
 }
 
+interface TurnPreparationInput {
+  requestId: string;
+  credentialHandle: string;
+  turnId: string;
+  agentId: AgentRole;
+  content: UserMessage['content'];
+  frozenUserContent?: UserMessage['content'];
+  attachmentManifest?: FrozenAttachmentManifestEntry[];
+  inlineTokenBudget?: number;
+  imageTokenAdjustment: number;
+  providerId: string;
+  selectedModelId: string;
+  effectiveModel: EffectiveModel;
+  routeCapability: AgentRouteCapability;
+  requestPlan: RequestPlan;
+  turnControls: ConversationTurnControls;
+  promptPlan: PromptPlan;
+  effectiveProfile: EffectiveAgentProfile;
+  effectiveProfileIds: string[];
+  /** Profiles other agents may hand work to; the profile's declared delegates are limited to these. */
+  delegableProfileIds?: string[];
+  toolAllowlist: string[];
+  projectRootPath: string | null;
+  projectId: string | null;
+  sessionId: string | null;
+  /** The scope whose RDC lease binds this turn; an isolated child prepares without history but runs on its lease. */
+  rdcLeaseSessionId?: string | null;
+  visibleTurnIds: string[];
+  activeBranchId?: string | null;
+  signal?: AbortSignal;
+  excludeRdcLeaseTools?: boolean;
+  frozenDelegationCapsule?: import('./delegationCapsule').DelegationCapsule;
+  subagentDepth?: number;
+  inheritedMaxChildDepth?: number;
+  excludeSubagent?: boolean;
+}
+
 export class TurnPreparationService {
   constructor(private readonly deps: TurnPreparationServiceDeps) {}
 
-  async prepareTurnContext(input: {
-    requestId: string;
-    credentialHandle: string;
-    turnId: string;
-    agentId: AgentRole;
-    content: UserMessage['content'];
-    frozenUserContent?: UserMessage['content'];
-    attachmentManifest?: FrozenAttachmentManifestEntry[];
-    inlineTokenBudget?: number;
-    imageTokenAdjustment: number;
-    providerId: string;
-    selectedModelId: string;
-    effectiveModel: EffectiveModel;
-    routeCapability: AgentRouteCapability;
-    requestPlan: RequestPlan;
-    turnControls: ConversationTurnControls;
-    promptPlan: PromptPlan;
-    effectiveProfile: EffectiveAgentProfile;
-    effectiveProfileIds: string[];
-    /** Profiles other agents may hand work to; the profile's declared delegates are limited to these. */
-    delegableProfileIds?: string[];
-    toolAllowlist: string[];
-    projectRootPath: string | null;
-    projectId: string | null;
-    sessionId: string | null;
-    /** The scope whose RDC lease binds this turn; an isolated child prepares without history but runs on its lease. */
-    rdcLeaseSessionId?: string | null;
-    visibleTurnIds: string[];
-    activeBranchId?: string | null;
-    signal?: AbortSignal;
-    excludeRdcLeaseTools?: boolean;
-    frozenDelegationCapsule?: import('./delegationCapsule').DelegationCapsule;
-    subagentDepth?: number;
-    inheritedMaxChildDepth?: number;
-    excludeSubagent?: boolean;
-  }): Promise<PreparedAgentTurnContext> {
+  private selectTools(
+    runtimeTools: ResolvedRuntimeTools,
+    slotKey: string,
+    intelligentUi: NonNullable<PreparedAgentRuntime['intelligentUi']> = 'auto',
+    requiredToolIds: readonly string[],
+  ) {
+    if (intelligentUi === 'off') {
+      runtimeTools.toolMap.delete('present_ui');
+      runtimeTools.definitions = runtimeTools.definitions.filter((t) => t.name !== 'present_ui');
+    } else if (intelligentUi === 'required') {
+      runtimeTools.definitions = runtimeTools.definitions.map((tool) =>
+        tool.name === 'present_ui'
+          ? { ...tool, description: 'Required for your final answer. ' + tool.description }
+          : tool,
+      );
+    }
+    const signature = this.deps.tools.createToolSignature(runtimeTools.definitions);
+    const activatedDeferredTools = this.deps.deferredActivation.resolveActivatedSet(slotKey, signature);
+    if (intelligentUi === 'required' && runtimeTools.toolMap.has('present_ui'))
+      activatedDeferredTools.add('present_ui');
+    preactivateRequiredTools(runtimeTools.definitions, activatedDeferredTools, requiredToolIds);
+    return {
+      intelligentUi,
+      activatedDeferredTools,
+      ...partitionDeferredTools(runtimeTools.definitions, activatedDeferredTools),
+    };
+  }
+  async prepareTurnContext(input: TurnPreparationInput): Promise<PreparedAgentTurnContext> {
     const throwIfCancelled = () => {
       if (input.signal?.aborted) throw new AppError('REQUEST_CANCELLED', 'request preparation was cancelled.');
     };
@@ -217,18 +247,17 @@ export class TurnPreparationService {
     );
     const approvedExecution = freezeApprovedExecution(input.sessionId, input.agentId, promptPlan);
     const approvedExecutionOffer = approvedExecution?.offer ?? null;
-    const profile = {
-      ...input.effectiveProfile,
-      skills: [
-        ...new Set([
-          ...input.effectiveProfile.skills,
-          ...promptPlan.segments
-            .filter((segment) => segment.kind === 'preloaded-skill')
-            .map((segment) => segment.id.slice('skill:'.length)),
-          ...(approvedExecutionOffer?.requiredSkillIds ?? []),
-        ]),
-      ],
-    };
+    const preloadedSkillIds = promptPlan.segments
+      .filter((segment) => segment.kind === 'preloaded-skill')
+      .map((segment) => segment.id.slice('skill:'.length));
+    const skills = [
+      ...new Set([
+        ...input.effectiveProfile.skills,
+        ...preloadedSkillIds,
+        ...(approvedExecutionOffer?.requiredSkillIds ?? []),
+      ]),
+    ];
+    const profile = { ...input.effectiveProfile, skills };
     const resolvedSkills = resolveSkillIntersection(
       profile.skills,
       input.toolAllowlist,
@@ -238,9 +267,7 @@ export class TurnPreparationService {
     );
     const skillIntersection = resolvedSkills.intersection;
     assertExecutionOfferSkillCompatibility({
-      preloadedSkillIds: promptPlan.segments
-        .filter((segment) => segment.kind === 'preloaded-skill')
-        .map((segment) => segment.id.slice('skill:'.length)),
+      preloadedSkillIds,
       sessionId: input.sessionId,
       agentId: input.agentId,
       tools: input.toolAllowlist,
@@ -291,12 +318,12 @@ export class TurnPreparationService {
         { excludeRdcLeaseTools, excludeSubagent, accessCeiling: agentAccessCeiling(profile) },
       );
       const executionScopeId = resolveExecutionScopeId(input.sessionId);
-      const slotKey = agentSlotKey(executionScopeId, input.agentId);
-      const toolSignature = this.deps.tools.createToolSignature(runtimeTools.definitions);
-      const activatedDeferredTools = this.deps.deferredActivation.resolveActivatedSet(slotKey, toolSignature);
-      const requiredToolIds = approvedExecutionOffer?.requiredToolIds ?? [];
-      preactivateRequiredTools(runtimeTools.definitions, activatedDeferredTools, requiredToolIds);
-      const { injected, deferred } = partitionDeferredTools(runtimeTools.definitions, activatedDeferredTools);
+      const { intelligentUi, activatedDeferredTools, injected, deferred } = this.selectTools(
+        runtimeTools,
+        agentSlotKey(executionScopeId, input.agentId),
+        turnSettings.agentRuntime.intelligentUi,
+        approvedExecutionOffer?.requiredToolIds ?? [],
+      );
       const activeToolDefinitions = input.routeCapability.toolCallingMode === 'native-structured' ? injected : [];
       const toolTokens = charsToTokens(JSON.stringify(activeToolDefinitions).length);
       const fixedTokens = promptPlan.totalTokenEstimate + toolTokens;
@@ -466,6 +493,7 @@ export class TurnPreparationService {
         runtime: {
           promptPlan,
           runtimeTools,
+          intelligentUi,
           activeToolDefinitions,
           routeCapability: input.routeCapability,
           requestPlan: input.requestPlan,

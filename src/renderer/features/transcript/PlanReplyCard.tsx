@@ -1,4 +1,6 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useRef } from 'react';
+import { Reveal } from '../../ui/Reveal';
+import { useWorkspaceValue } from '../../hooks/useWorkspaceValue';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../i18n';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
@@ -23,12 +25,11 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
   sessionId,
 }) => {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useWorkspaceValue<boolean>('plan:' + plan.hash, false);
+
   const toggleRef = useRef<HTMLButtonElement>(null);
   const bodyId = useId();
   const preview = planPreview(plan);
-  // Measured again whenever the excerpt remounts, after the card folds.
-  const { previewRef, overflowing } = usePlanPreviewOverflow(expanded ? '' : preview);
   // The full text is read only once the person opens the card, and again for a new revision.
   const document = usePlanDocument(plan, expanded ? sessionId : null);
   const request =
@@ -41,6 +42,8 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
           uri: plan.uri,
           expectedHash: plan.hash,
         };
+  const ready = expanded && !document.loading;
+  const { previewRef, overflowing } = usePlanPreviewOverflow(ready ? '' : preview);
   const commands = usePlanDocumentCommands(request, document.markdown, document.loading);
 
   return (
@@ -62,8 +65,9 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
           className="plan-reply-card__toggle"
           aria-expanded={expanded}
           aria-controls={bodyId}
+          data-tooltip={ready ? undefined : plan.title}
           aria-label={`${t('chat.planReplyKind')} · ${plan.title}`}
-          onClick={() => setExpanded((open) => !open)}
+          onClick={() => setExpanded(!expanded)}
         >
           <span className="plan-card__head">
             <span className="plan-card__kind">
@@ -75,16 +79,10 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
               <Chevron open={expanded} size={12} />
             </span>
           </span>
-          {/* Opened, the plan's own heading leads; repeating the title above it would say it twice. */}
-          {expanded ? null : (
-            <span className="plan-card__title" data-tooltip={plan.title}>
-              {plan.title}
-            </span>
-          )}
         </PlainButton>
-        {expanded ? <div className="plan-reply-card__actions">{commands.buttons}</div> : null}
+        {ready ? <div className="plan-reply-card__actions">{commands.buttons}</div> : null}
       </div>
-      {expanded && (commands.notice || commands.failure) ? (
+      {ready && (commands.notice || commands.failure) ? (
         <div className="plan-reply-card__action-status">
           {commands.notice ? (
             <p className="plan-document-actions__notice" role="status">
@@ -94,9 +92,19 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
           {commands.failure ? <FailureAlert reason={commands.failure} contextKey="app.error.actionFailed" /> : null}
         </div>
       ) : null}
-      <div id={bodyId} className="plan-reply-card__body">
-        {expanded ? (
-          <>
+      <div id={bodyId} aria-busy={document.loading}>
+        <Reveal
+          open={ready}
+          preview={
+            <div className="plan-reply-card__excerpt">
+              <span className="plan-card__title">{plan.title}</span>
+              <div ref={previewRef} className={cn('plan-card__preview', overflowing && 'is-overflowing')}>
+                <MessageMarkdown content={preview} deferHeavyPlugins interactive={false} />
+              </div>
+            </div>
+          }
+        >
+          <div className="plan-reply-card__body">
             {document.error ? <FailureAlert reason={document.error} contextKey="app.error.actionFailed" /> : null}
             <PlanDocumentBody document={document} />
             <Button
@@ -111,12 +119,8 @@ export const PlanReplyCard: React.FC<{ plan: ConversationPlanReview; sessionId: 
               {t('chat.planReplyCollapse')}
               <Chevron direction="up" size={12} />
             </Button>
-          </>
-        ) : (
-          <div ref={previewRef} className={cn('plan-card__preview', overflowing && 'is-overflowing')}>
-            <MessageMarkdown content={preview} deferHeavyPlugins interactive={false} />
           </div>
-        )}
+        </Reveal>
       </div>
     </section>
   );

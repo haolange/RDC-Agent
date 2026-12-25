@@ -1,12 +1,14 @@
 /* An interface an answer composed, in the transcript's card shell across the answer's width. */
-.markdown-body .chat-surface {
+.markdown-body .chat-surface,
+.chat-surface {
+  position: relative;
   display: grid;
   min-width: 0;
   margin: var(--space-3) 0;
   padding: var(--space-4);
   border: var(--transcript-card-border);
   border-radius: var(--transcript-card-radius);
-  background: var(--token-bg-raised);
+  background: color-mix(in srgb, var(--token-bg-raised) 38%, var(--token-bg-panel));
   color: var(--token-text-primary);
 }
 
@@ -37,4 +39,16 @@
 
 .chat-surface.is-entering > .surface-stack > :nth-child(n + 5) {
   animation-delay: calc(var(--duration-fast) * 2);
+}
+
+.chat-surface-open {
+  justify-self: end;
+}
+.chat-surface:has(> .presentation-block > .presentation-block-content > .simulation-block) > .chat-surface-open {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+}
+.chat-surface:has(> .chat-surface-open) > .presentation-block > .presentation-block-content > .simulation-block header {
+  padding-inline-end: var(--control-height-md);
 }

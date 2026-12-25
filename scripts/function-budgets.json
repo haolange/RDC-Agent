@@ -32,7 +32,7 @@
       "complexity": 52
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 318
+      "lines": 283
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 215
@@ -167,7 +167,7 @@
       "complexity": 44
     },
     "src/renderer/features/transcript/WorkProcessRowParts.tsx": {
-      "complexity": 57
+      "complexity": 56
     },
     "src/renderer/features/transcript/workProcessToolContentShared.ts": {
       "complexity": 45

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Reveal } from '../../ui/Reveal';
 import { useI18n } from '../../i18n';
 import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
 import { Button } from '../../ui/Button';
@@ -181,7 +182,7 @@ export const ToolRow: React.FC<{
             <p className="work-process-tool-approval-attention">{approvalAttention}</p>
           ) : null}
 
-          {expanded ? (
+          <Reveal open={expanded}>
             <div className="work-process-tool-card-expand">
               {hasApproval ? <ToolApprovalCallout approval={row.approval!} /> : null}
               {row.planReview ? <PlanReadAction plan={row.planReview} /> : null}
@@ -206,7 +207,7 @@ export const ToolRow: React.FC<{
                   <CopyDiagnosticsButton facts={diagnostics} testId="work-process-tool-diagnostics" />
                 ) : null)}
             </div>
-          ) : null}
+          </Reveal>
         </div>
       </div>
     </li>

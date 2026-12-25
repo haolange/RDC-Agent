@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TASK_STATUS_REASONS } from '@shared/constants/taskStatusReasons';
 import { enControl } from '../../i18n/locales/en/control';
 import { zhControl } from '../../i18n/locales/zh-CN/control';
+import { ContextPanelProvider } from '../../patterns/context-panel/ContextPanelProvider';
 import { SessionRightRail } from './SessionRightRail';
 import type { ConversationMessage } from '@shared/types/conversation';
 
@@ -245,13 +246,22 @@ describe('session rail projection composition', () => {
     }
   });
 
-  it('shows interjections only while their conversation turn is active', () => {
+  it('offers controls only for the active session and retains settled receipts', () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     const host = document.createElement('div');
     const root = createRoot(host);
-    const render = () => act(() => root.render(createElement(SessionRightRail)));
+    const render = () =>
+      act(() =>
+        root.render(
+          createElement(ContextPanelProvider, {
+            toolLabel: () => 'Read file',
+            children: createElement(SessionRightRail),
+          }),
+        ),
+      );
     const message: ConversationMessage = {
       id: 'assistant',
+      agentId: 'general',
       sessionId: 'session',
       projectId: 'project',
       turnId: 'turn',
@@ -269,8 +279,16 @@ describe('session rail projection composition', () => {
             title: 'User input',
             status: 'pending',
             summary: 'Check the shadow pass too.',
-            startedAt: 2,
+            startedAt: new Date(2026, 0, 1, 16, 52).getTime(),
             toolCalls: [],
+          },
+          {
+            id: 'loop',
+            kind: 'llm_turn',
+            title: 'LLM turn',
+            status: 'running',
+            startedAt: 1,
+            toolCalls: [{ id: 'call', toolName: 'artifact_read', status: 'running', startedAt: 1 }],
           },
         ],
       },
@@ -284,9 +302,27 @@ describe('session rail projection composition', () => {
       render();
       expect(host.textContent).toContain('Check the shadow pass too.');
       expect(host.querySelector('textarea')).not.toBeNull();
+      expect(host.querySelector('.turn-steering-form')?.nextElementSibling).toBeNull();
+      expect(host.textContent).toContain('chat.steeringPending');
+      expect(host.querySelector('.turn-steering-panel time')?.textContent).toBe('16:52');
+      expect(host.querySelector('.steering-status')?.textContent).toContain('General');
+      expect(host.querySelector('.steering-activity')?.textContent).toBe('Read file');
+      message.workTrace!.blocks[1]!.toolCalls[0]!.status = 'complete';
+      render();
+      expect(host.querySelector('.steering-activity')).toBeNull();
+      expect(host.querySelector('.turn-steering-panel dl')).toBeNull();
       state.conversationMessages = [{ ...message, status: 'complete' }];
       render();
       expect(host.textContent).not.toContain('Check the shadow pass too.');
+      message.workTrace!.blocks[0]!.status = 'complete';
+      render();
+      expect(host.textContent).toContain('Check the shadow pass too.');
+      expect(host.textContent).toContain('chat.steeringDelivered');
+      expect(host.textContent).not.toContain('control.rightRail.steering.empty');
+      expect(host.querySelector('.turn-steering-panel')?.lastElementChild?.tagName).toBe('OL');
+      message.workTrace!.blocks[0]!.status = 'cancelled';
+      render();
+      expect(host.textContent).toContain('chat.steeringFailed');
       expect(host.querySelector('textarea')).toBeNull();
     } finally {
       act(() => root.unmount());

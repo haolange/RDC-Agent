@@ -78,7 +78,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const status = deriveToolStatus(call, parsedResult);
   // A failure's own text belongs in the caption below the header and the copied receipt.
   const unwrapped =
-    suppressApprovalPreview || call.error || toolName === 'turn_complete'
+    suppressApprovalPreview || call.error || toolName === 'turn_complete' || toolName === 'present_ui'
       ? emptyUnwrappedContent()
       : unwrapToolContentLayer(call.toolName, parsedResult, call.resultPreview, call.argsPreview, t);
   const previewLines = unwrapped.previewLines;
@@ -109,6 +109,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
     family: getToolFamily(call.toolName),
     toolName: call.toolName,
     target:
+      (toolName === 'present_ui' ? surfaceTarget(call.argsPreview, t) : '') ||
       (normalizeToolName(call.toolName) === 'artifact_read' ? artifactObject(call.argsPreview, t) : '') ||
       getToolTarget(call.toolName, call.argsPreview),
     duration: formatDurationMs(t.language, call.executionStartedAt, call.completedAt),
@@ -368,6 +369,13 @@ const artifactObject = (argsPreview: string | undefined, t: Translator): string 
 
 /** A display target is a name or a scalar argument. Containers stay with the tool diagnostics. */
 const targetText = (value: unknown): string => (typeof value === 'object' ? '' : stringifyPreview(value));
+
+function surfaceTarget(args: string | undefined, t: Translator) {
+  const components = readNestedValue(toRecord(parsePreview(args)) ?? {}, ['surface', 'components']);
+  const titles = Array.isArray(components) ? components.map((value) => toRecord(value)?.title) : [];
+  const title = titles.find((value) => typeof value === 'string' && value.trim());
+  return typeof title === 'string' ? compactText(title, 120) : components ? t('chat.workspaceChat') : '';
+}
 
 const getToolTarget = (toolName: string, argsPreview?: string): string => {
   const mcpTarget = formatMcpTarget(toolName);

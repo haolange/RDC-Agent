@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { Reveal } from '../../../ui/Reveal';
 import { useI18n } from '../../../i18n';
 import { Chevron } from '../../../ui/Chevron';
 import { PlainButton } from '../../../ui/PlainButton';
@@ -89,7 +90,7 @@ export const ProjectGroup: React.FC<ProjectGroupProps> = ({
         </div>
       </div>
 
-      {isExpanded && (
+      <Reveal open={isExpanded}>
         <div className="project-sessions-panel">
           <SessionList
             project={project}
@@ -103,7 +104,7 @@ export const ProjectGroup: React.FC<ProjectGroupProps> = ({
             onToggleShowAll={onToggleShowAll}
           />
         </div>
-      )}
+      </Reveal>
     </section>
   );
 };

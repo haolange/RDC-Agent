@@ -104,7 +104,7 @@ describe('builtin profile contracts', () => {
     const root = copyBuiltinRuntime();
     const analyzerPath = path.join(root, 'resources', 'agent-runtime', 'agents', 'analyzer.agent.md');
     const source = readFileSync(analyzerPath, 'utf8');
-    const mutated = source.replace('tools: [read, search,', 'tools: [read, search, knowledge,');
+    const mutated = source.replace('read, search,', 'read, search, knowledge,');
     expect(mutated).not.toBe(source);
     writeFileSync(analyzerPath, mutated, 'utf8');
     expect(() => assertBuiltinProfileContracts(root)).toThrow(/analyzer tools must not include knowledge/);

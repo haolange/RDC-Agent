@@ -1,5 +1,6 @@
 import React, { useId, useRef } from 'react';
 import { TASK_INTERRUPTED_REASONS, TASK_STATUS_REASONS } from '@shared/constants/taskStatusReasons';
+import { Reveal } from '../../ui/Reveal';
 import { useI18n } from '../../i18n';
 import { TaskStatusMarker } from '../../ui/TaskStatusMarker';
 import { PlainButton } from '../../ui/PlainButton';
@@ -47,7 +48,7 @@ export const TaskSnapshotCard: React.FC<{ row: Snapshot }> = ({ row }) => {
               </span>
             }
           />
-          {expanded ? (
+          <Reveal open={expanded}>
             <ul
               id={listId}
               className="work-process-task-snapshot-list"
@@ -57,7 +58,7 @@ export const TaskSnapshotCard: React.FC<{ row: Snapshot }> = ({ row }) => {
                 <SnapshotTask key={item.taskId} row={row} item={item} tasks={tasks} />
               ))}
             </ul>
-          ) : null}
+          </Reveal>
         </div>
       </div>
     </li>
@@ -145,7 +146,7 @@ function SnapshotTask({
       ) : (
         <div className="work-process-task-snapshot-row">{summary}</div>
       )}
-      {expanded && (
+      <Reveal open={expanded}>
         <div id={detailsId} className="work-process-task-snapshot-details">
           {item.statusReason ? (
             <p className="work-process-task-snapshot-reason">{reasonText(item.statusReason)}</p>
@@ -166,7 +167,7 @@ function SnapshotTask({
             ),
           )}
         </div>
-      )}
+      </Reveal>
     </li>
   );
 }

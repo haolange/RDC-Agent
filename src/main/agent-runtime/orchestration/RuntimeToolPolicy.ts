@@ -121,6 +121,7 @@ const SKILL_NARROWING_EXEMPT_TOOLS = new Set([
   'skill_read',
   'ask_user',
   'tool_search',
+  'present_ui',
   'turn_complete',
   'subagent_report',
   'task_create',

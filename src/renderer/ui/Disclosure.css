@@ -77,12 +77,4 @@
 
 .ui-disclosure-body {
   min-width: 0;
-  animation: ui-disclosure-in var(--motion-disclosure);
-}
-
-@keyframes ui-disclosure-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(var(--space-1) * -1));
-  }
 }

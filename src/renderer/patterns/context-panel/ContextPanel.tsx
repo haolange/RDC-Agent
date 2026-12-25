@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useWorkspace } from '../../lib/workspace';
 import { useI18n } from '../../i18n';
 import { liveFocusTarget } from '../../lib/liveFocusTarget';
 import { Button } from '../../ui/Button';
@@ -11,6 +12,7 @@ import { ContextCompositionPage } from './ContextCompositionPage';
 import { ContextOverviewPage, type ContextOverviewProps } from './ContextOverviewPage';
 import { ContextTurnsPage } from './ContextTurnsPage';
 import { useUsageReportData } from './useUsageReportData';
+import type { WorkspaceTab } from '@shared/types/sessionWorkspace';
 import type { TranslationKey } from '../../i18n/messages';
 import type { ContextRequestRef } from '@shared/types/contextComposition';
 import type { ContextCategoryId } from '@shared/types/session';
@@ -52,8 +54,18 @@ function focusOrigin(dialog: Element | null | undefined, origin: string | null):
  * The panel's pages. Switching sessions goes back to the overview; a new `turnsRequest` opens the turn-by-turn page
  * straight over it, as an answer's action asks.
  */
-function usePanelStack(sessionId: string | null, turnsRequest: number) {
-  const [stack, setStack] = useState<readonly PanelPage[]>(ROOT);
+type StoredPages = Extract<WorkspaceTab, { kind: 'context' }>['pages'];
+function toStored(stack: readonly PanelPage[]): StoredPages {
+  return stack.map((page) => {
+    if (page.kind === 'overview') return page;
+    const { sessionId: _owner, ...rest } = page;
+    return rest;
+  });
+}
+function usePanelStack(sessionId: string | null, turnsRequest: number, initial?: StoredPages) {
+  const [stack, setStack] = useState<readonly PanelPage[]>(() =>
+    initial && sessionId ? initial.map((page) => (page.kind === 'overview' ? page : { ...page, sessionId })) : ROOT,
+  );
   const [seen, setSeen] = useState({ sessionId, turnsRequest });
   if (seen.sessionId !== sessionId || seen.turnsRequest !== turnsRequest) {
     const turns = seen.turnsRequest !== turnsRequest && sessionId !== null;
@@ -89,6 +101,7 @@ function usePanelStack(sessionId: string | null, turnsRequest: number) {
 }
 
 export interface ContextPanelProps extends ContextOverviewProps {
+  initialPages?: StoredPages;
   open: boolean;
   onClose: () => void;
   /** The session whose requests the composition and turn-by-turn pages read; without one only the overview opens. */
@@ -109,10 +122,20 @@ export function ContextPanel({
   sessionId,
   detailsSaveError,
   turnsRequest,
+  initialPages,
   ...overview
 }: ContextPanelProps) {
   const { t } = useI18n();
-  const { stack, intent, push, pop, showRequest, reset } = usePanelStack(sessionId, turnsRequest);
+  const { stack, intent, push, pop, showRequest, reset } = usePanelStack(sessionId, turnsRequest, initialPages);
+  const workspace = useWorkspace();
+  const embedded = Boolean(initialPages);
+  useEffect(() => {
+    if (embedded) workspace?.update({ kind: 'context', pages: toStored(stack) });
+  }, [stack, workspace, embedded]);
+  const promote = (pages: StoredPages) => {
+    workspace?.open({ kind: 'context', pages });
+    onClose();
+  };
   const [expanded, setExpanded] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -126,7 +149,7 @@ export function ContextPanel({
     const wanted = intent.current;
     intent.current = null;
     if (!wanted) return;
-    const dialog = titleRef.current?.closest('[role="dialog"]');
+    const dialog = titleRef.current?.closest('[role="dialog"],[role="region"]');
     if (wanted.to === 'origin' && focusOrigin(dialog, wanted.origin)) return;
     titleRef.current?.focus({ preventScroll: true });
   }, [intent, stack]);
@@ -184,6 +207,17 @@ export function ContextPanel({
         >
           {t('contextComposition.openTurns')}
         </Button>
+      ) : null}
+      {workspace && !embedded ? (
+        <IconButton
+          size="sm"
+          data-testid="context-panel-open-tab"
+          label={t('chat.workspaceOpen')}
+          data-tooltip={t('chat.workspaceOpen')}
+          onClick={() => promote(toStored(stack))}
+        >
+          <Icon name="external" size={14} />
+        </IconButton>
       ) : null}
       <IconButton
         size="sm"

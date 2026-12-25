@@ -4,7 +4,7 @@ import { RightRailEmptyVisual } from './RightRailEmptyVisuals';
 
 export type RightRailEmptyKind = 'tasks' | 'artifacts' | 'outputs' | 'context' | 'capture';
 
-/** An empty card: the outline of the rows it will hold, then one sentence on what will appear there. */
+/** An empty card: the outline of the rows it will hold, then a short status or the next action. */
 export const RightRailEmptyState: React.FC<{ kind: RightRailEmptyKind; copy: string }> = ({ kind, copy }) => (
   <EmptyState
     variant="page"

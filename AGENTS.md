@@ -244,7 +244,8 @@ Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture / Interject �
 - **Token**：引用语义 token（`--token-*`），不直接用 primitive token，不写字面颜色；字号只用四个排版角色 `var(--type-title|reading|body|meta-size)`，间距、圆角、控件高度分别用 `var(--space-*)`、`var(--radius-*)`、`var(--control-height-*)`。门禁：`pnpm run check:design-tokens`。
 - **信息克制**：默认画面只放动词加对象的标题、状态、耗时与主要动作。
   - ID、哈希、`session://`、协议、状态码、字节数与原始枚举不上任何界面，只经「⋯ › 复制诊断信息」或错误旁的「复制详情」进剪贴板（`patterns/CopyDiagnostics`），不做「诊断」折叠块。
-  - 需要解释的用次级正文写在标签下；悬停提示（`data-tooltip`，`ui/TooltipHost`）只补充信息或显示被截断的全文，不用原生 `title`。
+  - 新增说明、计数或折叠区前，先指出它改变哪项判断或操作。删除只解释内部流程、预告下一步刷新或复述控件作用的内容，不转移到悬停提示或「更多」。保留风险、估算口径、失败与恢复动作。悬停提示（`data-tooltip`，`ui/TooltipHost`）用于辨认操作或补全截断内容，不用原生 `title`。
+  - 同一组件核对主回复、子回复、独立阅读及历史重开等实际入口。检查空闲、进行中和结束后是否重复提示。修改只涉及展示时保留原始产物、计算和回执契约，同步清理中英文文案及无用样式。
   - 视觉原则见 `DESIGN.md`，审美契约见 `docs/ui/design-system.md`。
 - **图标与动效**：图标只来自 `ui/Icon`（展开箭头用 `ui/Chevron`），不内联 SVG、不用文字当图标；一条 transition 只写一条缓动，进场必有退场。门禁：`pnpm run check:ui-contract`。
 - **按钮**：动作按钮用 `<Button>`（`.button` + variant）；外观属于领域的行、导航项与窗口按钮用 `ui/PlainButton`，`src/renderer/ui/` 之外不写原生 `<button>`（`check:ui-contract` 的 `bare-button`）。

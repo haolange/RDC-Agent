@@ -436,6 +436,7 @@ export class AgentTurnRunner {
         accessCeiling: preparedRuntime.effectivePlan.accessCeiling,
       },
     );
+    if (preparedRuntime.intelligentUi === 'off') liveRuntimeTools.toolMap.delete('present_ui');
     // Preparation freezes the schemas sent to the provider before a staged
     // conversation session has a durable run. Rebuild tool instances here so
     // their closures receive the committed session/run ownership, while keeping

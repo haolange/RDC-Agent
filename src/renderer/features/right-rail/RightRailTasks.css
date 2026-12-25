@@ -44,7 +44,11 @@
   --track-inset: var(--space-2);
 }
 
-:is(.right-rail-task-row, .right-rail-ghost.is-tasks .right-rail-ghost-row):not(:last-child)::after {
+.right-rail-tasks > li:empty {
+  display: none;
+}
+.right-rail-tasks > li:has(~ li[aria-hidden='false']) .right-rail-task-row::after,
+.right-rail-ghost.is-tasks .right-rail-ghost-row:not(:last-child)::after {
   content: '';
   position: absolute;
   z-index: 1;

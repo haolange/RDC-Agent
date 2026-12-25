@@ -794,6 +794,21 @@
      }
     }
    }
+  ],
+  "session:readWorkspace": [
+   {
+    "result": {
+     "workspace": null,
+     "attachments": []
+    },
+    "repeatLast": true
+   }
+  ],
+  "session:saveWorkspace": [
+   {
+    "result": null,
+    "repeatLast": true
+   }
   ]
  }
 }

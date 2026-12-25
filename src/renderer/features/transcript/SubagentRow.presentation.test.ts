@@ -132,6 +132,7 @@ vi.mock('./useDelegationContent', () => ({
           : '',
     hasMore: false,
     loading: state.taskLoading,
+    pending: state.taskLoading,
     error: state.taskError,
     loadMore: async () => {},
     retry: () => {},
@@ -180,11 +181,9 @@ it('presents the frozen task once in each card state and unmounts the preview on
     renderToStaticMarkup(inWorkProcess({ row, sessionId: 's1' })),
     'text/html',
   );
-  expect(loading.querySelector('.work-card-preview')).toBeNull();
-  expect(loading.querySelector('.work-process-subagent-task [role="status"]')?.getAttribute('aria-label')).toBe(
-    'chat.subagentLoading',
-  );
-  expect(loading.body.textContent).not.toContain(task);
+  expect(loading.querySelector('.work-card-preview')?.getAttribute('aria-busy')).toBe('true');
+  expect(loading.querySelector('.work-card-preview')?.textContent).toContain(task);
+  expect(loading.querySelector('.work-process-subagent-task')).toBeNull();
 
   state.taskLoading = false;
   state.taskError = true;
@@ -202,11 +201,9 @@ it('presents the frozen task once in each card state and unmounts the preview on
     renderToStaticMarkup(inWorkProcess({ row, sessionId: 's1' })),
     'text/html',
   );
-  expect(pending.querySelector('.work-card-preview')).toBeNull();
-  expect(pending.querySelector('.work-process-subagent-task [role="status"]')?.getAttribute('aria-label')).toBe(
-    'chat.subagentLoading',
-  );
-  expect(pending.body.textContent).not.toContain(task);
+  expect(pending.querySelector('.work-card-preview')?.getAttribute('aria-busy')).toBe('true');
+  expect(pending.querySelector('.work-card-preview')?.textContent).toContain(task);
+  expect(pending.querySelector('.work-process-subagent-task')).toBeNull();
   expect(pending.body.textContent).not.toContain('chat.subagentNoActions');
   expect(pending.body.textContent).not.toContain('chat.subagentNoFinal');
   state.headerLoading = false;

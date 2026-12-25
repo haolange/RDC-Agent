@@ -17,23 +17,24 @@ vi.mock('./usePlanReviewActions', () => ({
   usePlanReviewActions: () => ({ readPlan, copyPlan, saveToProject, exportPlan }),
 }));
 
+const plan = {
+  planId: 'p',
+  revision: 2,
+  uri: 'session://plans/plan.md',
+  hash: 'h',
+  title: 'Find the stripe',
+  summary: ['Read the shadow pass'],
+  sections: [],
+  handoffOptions: [],
+  status: 'approved',
+} as ConversationPlanReview;
+
 it('opens the approved plan in place with its verified text, and folds it again', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const { PlanReplyCard } = await import('./PlanReplyCard');
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const plan = {
-    planId: 'p',
-    revision: 2,
-    uri: 'session://plans/plan.md',
-    hash: 'h',
-    title: 'Find the stripe',
-    summary: ['Read the shadow pass'],
-    sections: [],
-    handoffOptions: [],
-    status: 'approved',
-  } as ConversationPlanReview;
   const toggle = () => host.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
   try {
     await act(async () => root.render(createElement(PlanReplyCard, { plan, sessionId: 's' })));
@@ -50,7 +51,7 @@ it('opens the approved plan in place with its verified text, and folds it again'
       expectedHash: 'h',
     });
     expect(host.textContent).toContain('Read the shadow pass before and after.');
-    expect(host.querySelector('[data-testid="plan-appendix"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('Execution references');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
     const fold = host.querySelector<HTMLButtonElement>('.plan-reply-card__fold')!;
@@ -72,17 +73,6 @@ it('keeps document actions off the folded card, and copying the opened plan leav
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const plan = {
-    planId: 'p',
-    revision: 2,
-    uri: 'session://plans/plan.md',
-    hash: 'h',
-    title: 'Find the stripe',
-    summary: ['Read the shadow pass'],
-    sections: [],
-    handoffOptions: [],
-    status: 'approved',
-  } as ConversationPlanReview;
   const action = (label: string) => host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
   try {
     await act(async () => root.render(createElement(PlanReplyCard, { plan, sessionId: 's' })));
@@ -103,6 +93,38 @@ it('keeps document actions off the folded card, and copying the opened plan leav
   } finally {
     await act(async () => root.unmount());
     host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps the excerpt during a read and ignores a response after folding', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const { PlanReplyCard } = await import('./PlanReplyCard');
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  let finish!: (value: { markdown: string }) => void;
+  readPlan.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  try {
+    await act(async () => root.render(createElement(PlanReplyCard, { plan, sessionId: 'late' })));
+    const toggle = host.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    const preview = host.querySelector('.plan-card__preview');
+    expect(preview).not.toBeNull();
+    await act(async () => toggle.click());
+    expect(host.querySelector('.plan-card__preview')).toBe(preview);
+    expect(host.querySelector('.plan-document')).toBeNull();
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+    await act(async () => toggle.click());
+    await act(async () => finish({ markdown: planMarkdown }));
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('.plan-card__preview')).toBe(preview);
+    expect(host.querySelector('.plan-document')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
     vi.unstubAllGlobals();
   }
 });

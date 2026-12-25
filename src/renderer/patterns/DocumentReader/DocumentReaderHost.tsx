@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useWorkspace } from '../../lib/workspace';
 import { useI18n } from '../../i18n';
 import { readConversationDocument } from '../../hooks/conversationPreview';
 import { useAsyncValue } from '../../lib/useAsyncValue';
@@ -16,7 +17,7 @@ const NO_SOURCES: never[] = [];
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1) || path;
 const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
-function DocumentReaderSheet({
+export function DocumentReaderSheet({
   open,
   request,
   onClose,
@@ -81,12 +82,20 @@ export function DocumentReaderHost({ children }: { children: ReactNode }) {
   const [readerOpen, setReaderOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const currentSessionId = useProjectStore((state) => state.currentSessionId);
-  const open = useCallback((next: DocumentRequest) => {
-    // A link followed inside the reader keeps the first link as the place focus returns to.
-    if (!opener.current) opener.current = next.trigger;
-    setRequest({ sessionId: next.sessionId, path: next.path });
-    setReaderOpen(true);
-  }, []);
+  const workspace = useWorkspace();
+  const open = useCallback(
+    (next: DocumentRequest) => {
+      if (workspace && next.sessionId === workspace.sessionId) {
+        workspace.open({ kind: 'document', path: next.path });
+        return;
+      }
+      // A link followed inside the reader keeps the first link as the place focus returns to.
+      if (!opener.current) opener.current = next.trigger;
+      setRequest({ sessionId: next.sessionId, path: next.path });
+      setReaderOpen(true);
+    },
+    [workspace],
+  );
   const close = useCallback(() => {
     const trigger = opener.current;
     opener.current = null;

@@ -1,7 +1,9 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
+import { writeFileAtomic, parseJsonWith, readValidatedSync } from '../runtime/atomicFile';
 import { appPathService } from '../runtime/AppPathService';
 import {
   MAX_ATTACHMENT_BYTES_PER_FILE,
@@ -20,6 +22,7 @@ import type {
 
 export interface StagedAttachmentRecord {
   descriptor: ComposerAttachmentDescriptor;
+  draftPath?: string;
   bytesPath: string;
   previewPath?: string;
   previewMimeType?: string;
@@ -149,6 +152,78 @@ export class AttachmentStagingService {
     return descriptors;
   }
 
+  /** Keep only validated, session-owned bytes. A restored draft never reopens a source path from disk. */
+  async retainDrafts(sessionPath: string, scope: string, attachments: ComposerAttachmentDescriptor[]) {
+    for (const item of attachments) {
+      const record = this.getByPreviewId(item.stagingId, scope);
+      if (!record || item.error) continue;
+      const file = path.join(sessionPath, 'draft-attachment-' + item.stagingId + '.json');
+      const bytes = await fs.promises.readFile(assertInsideRoot(this.stagingRoot(), record.bytesPath));
+      await writeFileAtomic(
+        file,
+        JSON.stringify({
+          fileName: item.fileName,
+          mimeType: item.mimeType,
+          scope,
+          sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+          bytes: bytes.toString('base64'),
+        }),
+      );
+      record.draftPath = file;
+    }
+  }
+  async restoreDrafts(sessionPath: string, scope: string): Promise<ComposerAttachmentDescriptor[]> {
+    const files = (await fs.promises.readdir(sessionPath)).filter((name) =>
+      /^draft-attachment-[0-9a-f]{32}\.json$/u.test(name),
+    );
+    if (files.length > MAX_STAGED_ITEMS) throw new AppError('ATTACHMENT_LIMIT_EXCEEDED');
+    const restored: ComposerAttachmentDescriptor[] = [];
+    for (const file of files) {
+      const id = file.slice('draft-attachment-'.length, -5);
+      const existing = this.getByPreviewId(id, scope);
+      if (existing) {
+        restored.push(existing.descriptor);
+        continue;
+      }
+      const draftPath = path.join(sessionPath, file);
+      const raw = readValidatedSync(
+        assertInsideRoot(sessionPath, draftPath),
+        parseJsonWith((value) =>
+          z
+            .strictObject({
+              fileName: z.string().max(240),
+              mimeType: z.string().max(256),
+              scope: z.literal(scope),
+              sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+              bytes: z.string().max(Math.ceil(MAX_ATTACHMENT_BYTES_PER_FILE / 3) * 4),
+            })
+            .parse(value),
+        ),
+      );
+      if (!raw) continue;
+      const bytes = Buffer.from(raw.bytes, 'base64');
+      if (crypto.createHash('sha256').update(bytes).digest('hex') !== raw.sha256 || this.records.has(id))
+        throw new AppError('ATTACHMENT_INVALID', file);
+      if (this.records.size >= MAX_STAGED_ITEMS) throw new AppError('ATTACHMENT_LIMIT_EXCEEDED');
+      const descriptor = await this.stageOne(
+        { fileName: raw.fileName, mimeType: raw.mimeType, bytesBase64: raw.bytes },
+        scope,
+        id,
+      );
+      const record = this.records.get(id);
+      if (!record) throw new AppError('ATTACHMENT_INVALID', file);
+      record.draftPath = draftPath;
+      restored.push(descriptor);
+    }
+    return restored;
+  }
+  async releaseDrafts(ids: readonly string[]) {
+    for (const id of ids) {
+      const file = this.records.get(id)?.draftPath;
+      if (file) await fs.promises.rm(file, { force: true });
+    }
+    return this.release(ids);
+  }
   release(stagingIds: readonly string[]): string[] {
     const released: string[] = [];
     for (const stagingId of stagingIds) {
@@ -196,7 +271,7 @@ export class AttachmentStagingService {
   private sweepExpired(): void {
     const now = Date.now();
     for (const [stagingId, record] of this.records) {
-      if (now - record.createdAt > STAGING_TTL_MS) this.removeRecord(stagingId);
+      if (!record.draftPath && now - record.createdAt > STAGING_TTL_MS) this.removeRecord(stagingId);
     }
   }
 
@@ -217,8 +292,8 @@ export class AttachmentStagingService {
   private async stageOne(
     item: ConversationAttachmentStageItem,
     composerScopeKey: string,
+    stagingId = crypto.randomBytes(16).toString('hex'),
   ): Promise<ComposerAttachmentDescriptor> {
-    const stagingId = crypto.randomBytes(16).toString('hex');
     let fileName: string;
     try {
       fileName = sanitizeFileName(isPathItem(item) ? item.fileName || path.basename(item.sourcePath) : item.fileName);

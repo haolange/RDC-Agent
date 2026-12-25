@@ -18,6 +18,8 @@ export interface SurfaceActionItem {
 
 /** Where components are drawn. Images resolve through the session that owns them. */
 export interface PresentationSurface {
+  identity?: string;
+  pageTitle?: string;
   sessionId: string;
   mode: PresentationMode;
   /**

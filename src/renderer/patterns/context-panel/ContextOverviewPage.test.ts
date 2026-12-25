@@ -118,7 +118,8 @@ describe('ContextOverviewPage phase authority', () => {
       }),
     );
     expect(html).toContain('contextBreakdown.windowPending');
-    expect(html).toContain('contextBreakdown.windowPendingNote');
+    expect(html).toContain('~943.1k');
+    expect(html).not.toContain('contextBreakdown.windowPendingNote');
     expect(html).toContain('data-phase="unavailable"');
     expect(html).not.toContain('contextBreakdown.used');
     expect(html).not.toContain('contextBreakdown.turnOutput');

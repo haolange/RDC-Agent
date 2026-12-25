@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useWorkspace } from '../../lib/workspace';
 import { liveFocusTarget } from '../../lib/liveFocusTarget';
 import { useProjectStore } from '../../stores/projectStore';
 import { InvestigationReaderContext, type InvestigationReaderRequest } from './investigationReaderContext';
@@ -13,10 +14,25 @@ export function InvestigationReaderHost({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<InvestigationReaderRequest | null>(null);
   const [readerOpen, setReaderOpen] = useState(false);
   const currentSessionId = useProjectStore((state) => state.currentSessionId);
-  const open = useCallback((next: InvestigationReaderRequest) => {
-    setRequest(next);
-    setReaderOpen(true);
-  }, []);
+  const workspace = useWorkspace();
+  const open = useCallback(
+    (next: InvestigationReaderRequest) => {
+      if (workspace && workspace.sessionId === next.sessionId) {
+        workspace.open({
+          kind: 'record',
+          artifactId: next.artifactId,
+          contentHash: next.contentHash,
+          title: next.known?.title ?? '',
+          page: next.page ?? 'review',
+        });
+        return;
+      }
+
+      setRequest(next);
+      setReaderOpen(true);
+    },
+    [workspace],
+  );
   const close = useCallback(() => setReaderOpen(false), []);
   const drop = useCallback(() => setRequest(null), []);
   useEffect(() => {

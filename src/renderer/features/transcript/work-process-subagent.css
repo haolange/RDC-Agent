@@ -64,6 +64,22 @@
 .work-process-subagent-status.is-blocked::before {
   background: var(--token-status-warning);
 }
+.work-process-subagent > .ui-reveal > .ui-reveal-layer > .work-card-preview {
+  width: 100%;
+  border: 0;
+  padding-top: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--type-body-size);
+  text-align: start;
+  color: var(--token-text-secondary);
+  cursor: pointer;
+}
+.work-card-preview[aria-busy='true'],
+.work-disclosure-header[aria-busy='true'] .work-disclosure-preview {
+  opacity: 0.72;
+  transition: opacity var(--transition-slow);
+}
 .work-card-preview-trailing {
   inline-size: min(20cqi, calc(var(--space-16) - var(--space-1)));
   block-size: calc(1lh + var(--space-1));
@@ -286,6 +302,12 @@
   white-space: nowrap;
   color: var(--token-text-secondary);
 }
+.work-disclosure-header .work-disclosure-preview[data-state='open'] {
+  animation: overlay-fade-in var(--motion-disclosure);
+}
+.work-disclosure-header .work-disclosure-preview[data-state='closing'] {
+  animation: overlay-fade-out var(--transition-fast) forwards;
+}
 .work-disclosure-preview.is-clipped {
   mask-image: linear-gradient(to right, var(--token-text-primary) 0%, var(--token-text-primary) 88%, transparent 100%);
 }
@@ -308,12 +330,12 @@
 .work-disclosure.variant-section > .work-disclosure-header .work-row-title {
   font-weight: var(--font-medium);
 }
-.work-disclosure.variant-section > .work-disclosure-body {
+.work-disclosure.variant-section > .ui-reveal > .ui-reveal-layer > .work-disclosure-body {
   padding: var(--space-1) var(--space-3) var(--space-3);
 }
 /* The child process keeps its own turn track, which hangs left of its steps: the start inset is the main Working
  * body's rail-side inset, so the track and its nodes stay inside the card instead of landing on its border. */
-.work-disclosure.variant-section > .work-process-subagent-process-body {
+.work-disclosure.variant-section > .ui-reveal > .ui-reveal-layer > .work-process-subagent-process-body {
   padding: var(--space-1) var(--space-3) var(--space-2) calc(var(--space-3) + var(--space-5));
 }
 
@@ -331,7 +353,7 @@
 .work-disclosure.variant-fold > .work-disclosure-header > .work-row-title {
   flex: 0 0 var(--subagent-field-label);
 }
-.work-disclosure.variant-fold > .work-disclosure-body {
+.work-disclosure.variant-fold > .ui-reveal > .ui-reveal-layer > .work-disclosure-body {
   padding: 0 0 var(--space-2) calc(var(--subagent-field-label) + var(--subagent-field-gap));
 }
 
@@ -348,7 +370,7 @@
   color: inherit;
   font-weight: var(--font-normal);
 }
-.work-disclosure.variant-inline > .work-disclosure-body {
+.work-disclosure.variant-inline > .ui-reveal > .ui-reveal-layer > .work-disclosure-body {
   padding: var(--space-2) 0 var(--space-3);
   border: 0;
 }

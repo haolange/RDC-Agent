@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import { useWorkspaceValue } from '../../hooks/useWorkspaceValue';
 import { cn } from '../../lib/cn';
 import { Disclosure } from '../../ui/Disclosure';
 import { Tabs } from '../../ui/Tabs';
@@ -10,7 +11,12 @@ type RenderChild = (id: string) => ReactNode;
 
 /** One child at a time; which one is the reader's choice and stays with this view of the surface. */
 function SurfaceTabs({ view, renderChild }: { view: Extract<LayoutView, { type: 'tabs' }>; renderChild: RenderChild }) {
-  const [selected, setSelected] = useState(view.tabs[0]!.child);
+  const { identity } = usePresentationSurface();
+  const [choice, setSelected] = useWorkspaceValue(
+    identity ? identity + JSON.stringify(view.tabs) : null,
+    view.tabs[0]!.child,
+  );
+  const selected = view.tabs.some((t) => t.child === choice) ? choice : view.tabs[0]!.child;
   return (
     <Tabs
       className="surface-tabs"
@@ -31,7 +37,11 @@ function SurfaceCollapsible({
   view: Extract<LayoutView, { type: 'collapsible' }>;
   renderChild: RenderChild;
 }) {
-  const [open, setOpen] = useState(view.open);
+  const { identity } = usePresentationSurface();
+  const [open, setOpen] = useWorkspaceValue(
+    identity ? identity + JSON.stringify([view.title, ...view.children]) : null,
+    view.open,
+  );
   return (
     <Disclosure
       className="surface-collapsible"

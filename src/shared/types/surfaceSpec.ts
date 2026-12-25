@@ -142,6 +142,7 @@ export interface TextValue {
 }
 
 export type ContentComponent =
+  | (import('../utils/simulation').Simulation & { inputs?: Record<string, ValueExpr> })
   | { type: 'heading'; text: string }
   | { type: 'text'; markdown: string; values?: Record<string, TextValue> }
   /** `claimId` adds that claim's verification level as the callout's badge. */
@@ -183,8 +184,8 @@ export interface SurfaceSpec {
 }
 
 export const SURFACE_LIMITS = {
-  components: { chat: 24, canvas: 60 },
-  depth: { chat: 4, canvas: 6 },
+  components: { chat: 48, canvas: 60 },
+  depth: { chat: 6, canvas: 6 },
   children: 12,
   tabs: 6,
   badges: 8,

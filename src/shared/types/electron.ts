@@ -554,6 +554,11 @@ export interface ElectronAPI {
   session: {
     list: (projectId?: string) => Promise<{ sessions: SessionRecordSnapshot[] }>;
     create: (projectId: string, title?: string) => Promise<{ session: SessionRecordSnapshot }>;
+    readWorkspace: (id: string) => Promise<{
+      workspace: import('./sessionWorkspace').SessionWorkspace | null;
+      attachments: import('./conversation').ComposerAttachmentDescriptor[];
+    }>;
+    saveWorkspace: (id: string, workspace: import('./sessionWorkspace').SessionWorkspace) => Promise<void>;
     rename: (id: string, title: string) => Promise<{ session: SessionRecordSnapshot }>;
     remove: (id: string) => Promise<{ nextSession: SessionRecordSnapshot | null; nextRun: RunSummary | null }>;
     /** Makes the session current and returns what its surfaces show. */

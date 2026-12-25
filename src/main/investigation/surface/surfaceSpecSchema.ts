@@ -160,7 +160,35 @@ const LAYOUT = [
 
 const textValue = z.object({ value: valueExpr, format: format.optional() }).strict();
 
+const variable = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,31}$/u);
+const scalar = z.number().min(-1e12).max(1e12);
 const CONTENT = [
+  component(
+    'simulation',
+    {
+      title,
+      controls: z
+        .array(
+          z.strictObject({
+            name: variable,
+            label: title,
+            min: scalar,
+            max: scalar,
+            step: z.number().positive(),
+            initial: scalar,
+          }),
+        )
+        .min(1)
+        .max(6),
+      inputs: z.record(variable, valueExpr).optional(),
+      series: z
+        .array(z.strictObject({ label: title, expression: text(384), unit: text(24).optional() }))
+        .min(1)
+        .max(4),
+    },
+    'Local what-if model. Sweep the first control on the horizontal axis. Inputs bind measured values. Expressions use arithmetic, parentheses, min, max, abs, clamp, sqrt, log, exp, floor, ceil, round, sin, cos or pow.',
+  ),
+
   component('heading', { text: title }),
   component(
     'text',
@@ -383,22 +411,11 @@ const INVESTIGATION = [
 
 const ALL = [...LAYOUT, ...CONTENT, ...INVESTIGATION];
 
-/** Components a chat answer leaves out: wide figures and page structure belong in a Canvas report. */
-const NOT_IN_CHAT: ReadonlySet<SurfaceComponentType> = new Set([
-  'heading',
-  'diagram',
-  'experiment',
-  'passGraph',
-  'resourceLifetime',
-  'shaderDiff',
-  'captureAlignment',
-]);
-
 const typeOf = (schema: (typeof ALL)[number]): SurfaceComponentType => schema.shape.type.value;
 
 /** The component types a surface of this kind may hold. */
-export function surfaceComponentTypes(kind: ComposedSurfaceKind): SurfaceComponentType[] {
-  return ALL.map(typeOf).filter((type) => kind === 'canvas' || !NOT_IN_CHAT.has(type));
+export function surfaceComponentTypes(_kind: ComposedSurfaceKind): SurfaceComponentType[] {
+  return ALL.map(typeOf);
 }
 
 function componentSchema(kind: ComposedSurfaceKind) {
@@ -425,6 +442,23 @@ export function surfaceSchema(kind: ComposedSurfaceKind): ZodType<SurfaceSpec> {
     })
     .strict()
     .superRefine((spec, context) => {
+      for (const node of spec.components) {
+        if (node.type !== 'simulation') continue;
+        const names = new Set(Object.keys(node.inputs ?? {}));
+        if (names.size > 12) context.addIssue({ code: 'custom', message: 'at most 12 simulation inputs' });
+        for (const c of node.controls) {
+          if (
+            names.has(c.name) ||
+            c.min >= c.max ||
+            c.initial < c.min ||
+            c.initial > c.max ||
+            c.step > c.max - c.min ||
+            (c.max - c.min) / c.step > 100000
+          )
+            context.addIssue({ code: 'custom', message: 'invalid or duplicate control ' + c.name });
+          names.add(c.name);
+        }
+      }
       for (const message of surfaceTreeIssues(spec, LIMITS.depth[kind])) context.addIssue({ code: 'custom', message });
     });
   return schema;

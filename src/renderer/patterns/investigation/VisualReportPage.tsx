@@ -21,7 +21,7 @@ export function VisualReportPage({
 }) {
   const surface = useVisualReportSurface(sessionId, 'page');
   return (
-    <PresentationSurfaceContext.Provider value={surface}>
+    <PresentationSurfaceContext.Provider value={{ ...surface, identity: view.contentHash }}>
       <VisualReportDocument view={view} showTitle={view.title !== readerTitle} />
     </PresentationSurfaceContext.Provider>
   );

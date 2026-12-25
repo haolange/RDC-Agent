@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import { WORK_PROCESS_LOCATE_TASK_EVENT, type WorkProcessTaskLocationRequest } from '../../lib/workProcessTaskLocation';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { useModelDisplayLabel } from '../../hooks/useModelDisplayLabel';
+import { Reveal } from '../../ui/Reveal';
 import { Chevron } from '../../ui/Chevron';
 import { TaskStatusMarker } from '../../ui/TaskStatusMarker';
 import { PlainButton } from '../../ui/PlainButton';
@@ -54,7 +55,7 @@ const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, 
     wait.number === undefined ? [] : [t('chat.taskNumbered', { number: wait.number })],
   );
   return (
-    <li className={`right-rail-task-row status-${task.displayState}`}>
+    <div className={`right-rail-task-row status-${task.displayState}`}>
       <PlainButton
         onClick={() => focusWorkProcessTask(task.id)}
         aria-label={`${name} ${task.title} · ${stateLabel} · ${locateLabel}`}
@@ -66,7 +67,7 @@ const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, 
           {waiting ? t('chat.taskWaiting') : stateLabel}
         </span>
       </PlainButton>
-    </li>
+    </div>
   );
 };
 
@@ -76,7 +77,6 @@ export const RightRailTaskList: React.FC<{ tasks: TaskRailItem[]; locateLabel: s
     const [showCompleted, setShowCompleted] = useState(false);
     const done = tasks.filter((task) => task.status === 'completed').length;
     const foldable = tasks.length > FOLD_COMPLETED_AFTER && done >= 2;
-    const visible = foldable && !showCompleted ? tasks.filter((task) => task.status !== 'completed') : tasks;
     return (
       <>
         {foldable ? (
@@ -94,9 +94,16 @@ export const RightRailTaskList: React.FC<{ tasks: TaskRailItem[]; locateLabel: s
           </PlainButton>
         ) : null}
         <ol className="right-rail-tasks">
-          {visible.map((task) => (
-            <TaskRow key={task.id} task={task} locateLabel={locateLabel} />
-          ))}
+          {tasks.map((task) => {
+            const visible = !foldable || showCompleted || task.status !== 'completed';
+            return (
+              <li key={task.id} aria-hidden={!visible}>
+                <Reveal open={visible}>
+                  <TaskRow task={task} locateLabel={locateLabel} />
+                </Reveal>
+              </li>
+            );
+          })}
         </ol>
       </>
     );

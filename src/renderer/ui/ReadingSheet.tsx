@@ -1,7 +1,8 @@
-import { useId, useRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { useContext, useEffect, useId, useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { ReadingInTab } from '../lib/workspace';
 import { cn } from '../lib/cn';
-import { isStackedOverlayLayer, useOverlayLayer } from '../lib/overlayStack';
+import { isTopOverlayLayer, isStackedOverlayLayer, useOverlayLayer } from '../lib/overlayStack';
 import { useModalFocus } from '../lib/useModalFocus';
 import { useReadingPanelGeometry } from '../lib/useReadingPanelGeometry';
 import { useReadingSheetHeight } from '../lib/useReadingSheetHeight';
@@ -72,7 +73,34 @@ export function ReadingSheet({
   const titleId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
   const geometry = useReadingPanelGeometry();
-  const shown = open && (geometry.ready || !geometry.anchored);
+  const tab = useContext(ReadingInTab);
+  useEffect(() => {
+    if (!tab || !open) return;
+    // The originating chat control becomes hidden. Keep focus on the tab strip if it was used instead.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body && isTopOverlayLayer(null)) {
+        sheetRef.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tab, open]);
+  useEffect(() => {
+    if (!tab || !open) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented || !isTopOverlayLayer(null)) return;
+      if (
+        size !== 'expanded' &&
+        !sheetRef.current?.contains(document.activeElement) &&
+        document.activeElement !== document.body
+      )
+        return;
+      event.preventDefault();
+      (onEscape ?? onClose)();
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [tab, open, onEscape, onClose, size]);
+  const shown = !tab && open && (geometry.ready || !geometry.anchored);
   const { layerId } = useOverlayLayer(shown, 'layout');
   // Opened over another overlay (a dialog's list), the sheet rises to that overlay's level so what Escape and focus
   // treat as the top layer is also the one on top.
@@ -84,8 +112,51 @@ export function ReadingSheet({
   const animated = presence.mounted && geometry.ready && animateHeight && !expanded;
   useReadingSheetHeight(animated, sheetRef, contentRef, Boolean(status));
 
-  if (typeof document === 'undefined' || !presence.mounted) return null;
+  if (typeof document === 'undefined' || (!tab && !presence.mounted)) return null;
 
+  const body = (
+    <div
+      ref={sheetRef}
+      className={cn('ui-reading-sheet', animated && 'is-height-animated', expanded && 'is-expanded', className)}
+      role={tab ? 'region' : 'dialog'}
+      aria-modal={tab ? undefined : true}
+      aria-labelledby={titleId}
+      aria-busy="false"
+      tabIndex={-1}
+      data-testid={dataTestId}
+    >
+      <header className={cn('ui-reading-sheet-header', back && 'has-back')}>
+        {back ? (
+          <IconButton className="ui-reading-sheet-back" label={back.label} size="sm" onClick={back.onClick}>
+            <Chevron direction="left" size={16} />
+          </IconButton>
+        ) : null}
+        <div className="ui-reading-sheet-heading">
+          <h2 id={titleId} ref={titleRef} className="ui-reading-sheet-title" tabIndex={-1}>
+            {title}
+          </h2>
+          {meta ? <div className="ui-reading-sheet-meta">{meta}</div> : null}
+        </div>
+        <div className="ui-reading-sheet-actions">
+          {actions}
+          <IconButton label={closeLabel} size="sm" onClick={onClose}>
+            <Icon name="close" size={16} />
+          </IconButton>
+        </div>
+      </header>
+      {status ? <div className="ui-reading-sheet-status">{status}</div> : null}
+      <div className="ui-reading-sheet-body" ref={bodyRef}>
+        {animated ? (
+          <div className="ui-reading-sheet-content" ref={contentRef}>
+            {children}
+          </div>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
+  );
+  if (tab) return body;
   return createPortal(
     <div
       className={cn('ui-reading-sheet-overlay', !geometry.anchored && 'is-viewport', stacked && 'is-stacked')}
@@ -95,46 +166,7 @@ export function ReadingSheet({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
-        ref={sheetRef}
-        className={cn('ui-reading-sheet', animated && 'is-height-animated', expanded && 'is-expanded', className)}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-busy="false"
-        tabIndex={-1}
-        data-testid={dataTestId}
-      >
-        <header className={cn('ui-reading-sheet-header', back && 'has-back')}>
-          {back ? (
-            <IconButton className="ui-reading-sheet-back" label={back.label} size="sm" onClick={back.onClick}>
-              <Chevron direction="left" size={16} />
-            </IconButton>
-          ) : null}
-          <div className="ui-reading-sheet-heading">
-            <h2 id={titleId} ref={titleRef} className="ui-reading-sheet-title" tabIndex={-1}>
-              {title}
-            </h2>
-            {meta ? <div className="ui-reading-sheet-meta">{meta}</div> : null}
-          </div>
-          <div className="ui-reading-sheet-actions">
-            {actions}
-            <IconButton label={closeLabel} size="sm" onClick={onClose}>
-              <Icon name="close" size={16} />
-            </IconButton>
-          </div>
-        </header>
-        {status ? <div className="ui-reading-sheet-status">{status}</div> : null}
-        <div className="ui-reading-sheet-body" ref={bodyRef}>
-          {animated ? (
-            <div className="ui-reading-sheet-content" ref={contentRef}>
-              {children}
-            </div>
-          ) : (
-            children
-          )}
-        </div>
-      </div>
+      {body}
     </div>,
     document.body,
   );

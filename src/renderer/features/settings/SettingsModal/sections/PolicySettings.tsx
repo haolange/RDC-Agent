@@ -38,6 +38,8 @@ export const PolicySettings: React.FC<{
   const { t } = useI18n();
   const percent = useAppSettingsStore((state) => state.settings.agentRuntime.context.compactionThresholdPercent);
   const setCompactionThresholdPercent = useAppSettingsStore((state) => state.setCompactionThresholdPercent);
+  const uiPolicy = useAppSettingsStore((state) => state.settings.agentRuntime.intelligentUi ?? 'auto');
+  const patch = useAppSettingsStore((state) => state.patchSettings);
   const visualReportPolicy = useAppSettingsStore((state) =>
     deliverablePolicy(state.settings.agentRuntime, 'visual_report'),
   );
@@ -96,6 +98,18 @@ export const PolicySettings: React.FC<{
               value: String(option),
               label: t('settings.compactionThresholdPercent', { percent: option }),
             }))}
+          />
+        </SettingsField>
+        <SettingsField label={t('chat.uiPolicy')} layout="row" search="intelligent-ui" testId="settings-intelligent-ui">
+          <Tabs
+            variant="segmented"
+            label={t('chat.uiPolicy')}
+            value={uiPolicy}
+            tabs={(['off', 'auto', 'required'] as const).map((id) => ({ id, label: t(`chat.uiMode.${id}`) }))}
+            onChange={(id) => {
+              if (id === 'off' || id === 'auto' || id === 'required')
+                void patch([{ op: 'agentRuntime', value: { intelligentUi: id } }]);
+            }}
           />
         </SettingsField>
         <SettingsField

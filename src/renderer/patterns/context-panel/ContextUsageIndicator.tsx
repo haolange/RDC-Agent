@@ -1,4 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
+import React, { useContext, useCallback, useState } from 'react';
+import { ReadingInTab, useWorkspace, WorkspacePane } from '../../lib/workspace';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { useI18n } from '../../i18n';
 import { useProjectStore } from '../../stores/projectStore';
 import { PlainButton } from '../../ui/PlainButton';
@@ -106,6 +109,11 @@ export const ContextUsageIndicator: React.FC<{
     setLocalOpen(false);
   }, [menu]);
   const sessionId = useProjectStore((state) => state.currentSessionId);
+  const workspace = useWorkspace();
+  const pane = useContext(WorkspacePane);
+  const contextTab = useWorkspaceStore((s) =>
+    s.current?.value.active === 'context' ? s.current.value.tabs.find((t) => t.kind === 'context') : undefined,
+  );
   // An answer's "turn by turn" action opens this panel straight on that page.
   const [turnsRequest, setTurnsRequest] = useState(0);
   const openTurns = useCallback(() => {
@@ -168,6 +176,30 @@ export const ContextUsageIndicator: React.FC<{
           <span className="composer-usage-value-number">{valueText}</span>
         </span>
       </PlainButton>
+      {workspace && pane && contextTab
+        ? createPortal(
+            <ReadingInTab.Provider value>
+              <ContextPanel
+                key={workspace.sessionId}
+                open
+                sessionId={workspace.sessionId}
+                turnsRequest={0}
+                initialPages={contextTab.pages}
+                prepared={showPrepared ? prepared : null}
+                phase={phase}
+                usage={usage}
+                selectedProfile={selectedProfile}
+                stale={stale}
+                estimated={previewActive}
+                detailsExpanded={detailsExpanded}
+                detailsSaveError={detailsSaveError}
+                onDetailsExpandedChange={onDetailsExpandedChange}
+                onClose={workspace.close}
+              />
+            </ReadingInTab.Provider>,
+            pane,
+          )
+        : null}
       <ContextPanel
         open={open}
         sessionId={sessionId}

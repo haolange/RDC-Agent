@@ -1,9 +1,10 @@
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useContext, useState, type ReactNode, type RefObject } from 'react';
 import {
   investigationRecordLink,
   type InvestigationReadIpcResult,
   type InvestigationReport,
 } from '@shared/types/renderdocInvestigation';
+import { ReadingInTab, useWorkspace } from '../../lib/workspace';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { errorDetail } from '../../lib/errorDetail';
@@ -174,7 +175,10 @@ export function InvestigationReaderSheet({
   const [expanded, setExpanded] = useState(false);
   const { sessionId, artifactId, contentHash, known = {} } = request;
   // The host remounts the sheet for each record and page asked for, so the opener's page is only the first one.
-  const [page, setPage] = useState<ReaderPage>(request.page ?? 'review');
+  const [localPage, setPage] = useState<ReaderPage>(request.page ?? 'review');
+  const tab = useContext(ReadingInTab);
+  const workspace = useWorkspace();
+  const page = tab ? (request.page ?? 'review') : localPage;
   const { result, status, manifest, kind } = useReaderRecord(request);
   const kindLabel = kind ? t(`control.rightRail.artifacts.kind.${kind}` as TranslationKey) : undefined;
   const title = manifest?.title || known.title || kindLabel || t('investigationReader.title');
@@ -251,7 +255,16 @@ export function InvestigationReaderSheet({
           </span>
         ) : null}
         {isReadable(result) && report ? (
-          <ReportPages sessionId={sessionId} result={result} readerTitle={title} page={page} onPage={setPage} />
+          <ReportPages
+            sessionId={sessionId}
+            result={result}
+            readerTitle={title}
+            page={page}
+            onPage={(next) => {
+              if (tab) workspace?.update({ kind: 'record', artifactId, contentHash, page: next, title });
+              else setPage(next);
+            }}
+          />
         ) : isReadable(result) ? (
           <InvestigationRecordBody sessionId={sessionId} result={result} readerTitle={title} />
         ) : null}

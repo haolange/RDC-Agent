@@ -176,6 +176,7 @@ const agentRuntimePatch = z
       })
       .strict()
       .optional(),
+    intelligentUi: z.enum(['off', 'auto', 'required']).optional(),
     deliverables: z.partialRecord(z.enum(INVESTIGATION_DELIVERABLES), z.enum(DELIVERABLE_POLICIES)).optional(),
   })
   .strict();

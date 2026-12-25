@@ -1,5 +1,8 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { APP_RESIZE_HANDLE_WIDTH } from '@shared/constants/layout';
+import { WorkspaceContext, WorkspacePane } from '../lib/workspace';
+import { useWorkspaceStore } from '../stores/workspaceStore';
+import { useProjectStore } from '../stores/projectStore';
 import { PlanReaderHost } from '../features/transcript/PlanReaderHost';
 import { toolDisplayName } from '../features/transcript/workProcessToolCatalog';
 import { DocumentReaderHost } from '../patterns/DocumentReader/DocumentReaderHost';
@@ -14,6 +17,8 @@ import { Composer } from '../features/composer/Composer';
 import { useDynStyle } from '../lib/useDynStyle';
 import { isDockedResizeHandleVisible, ResizeHandle } from '../shell/ResizeHandle';
 import { useI18n } from '../i18n';
+import { WorkspaceTabs, WorkspaceReader } from './WorkspaceTabs';
+import { useReadingPosition } from './useReadingPosition';
 import { VisualReportPrintHost } from './print/VisualReportPrintHost';
 import { WorkbenchPanelDrawer } from './WorkbenchPanelDrawer';
 import { SidebarFooter } from './SidebarFooter';
@@ -82,6 +87,13 @@ export function WorkbenchShell({
   const { t } = useI18n();
   // The context panel names tools as the transcript does; the transcript feature owns those names.
   const toolLabel = useCallback((toolName: string) => toolDisplayName(toolName, t), [t]);
+  const current = useProjectStore((s) => s.currentSessionId);
+  const actions = useWorkspaceStore((s) => (s.current?.sessionId === current ? s.current.actions : null));
+  const reading = useWorkspaceStore((s) =>
+    Boolean(s.current && s.current.sessionId === current && s.current.value.active !== 'chat'),
+  );
+  const [pane, setPane] = useState<HTMLDivElement | null>(null);
+  useReadingPosition(pane);
   const workArea = useRef<HTMLElement>(null);
   const [composerShell, setComposerShell] = useState<HTMLDivElement | null>(null);
   const readingLayout = useMemo(
@@ -145,99 +157,109 @@ export function WorkbenchShell({
 
   return (
     <WorkbenchReadingLayoutContext.Provider value={readingLayout}>
-      <ContextPanelProvider toolLabel={toolLabel}>
-        <PlanReaderHost>
-          <DocumentReaderHost>
-            {/* Outside the document reader, which has no Composer to send from, and around the record reader. */}
-            <ComposerRequestContext.Provider value={composer.composerRequest}>
-              <VisualReportPrintHost>
-                <InvestigationReaderHost>
-                  <div
-                    ref={appBodyRef}
-                    className={`app-body ${isResizing ? 'is-resizing' : ''} ${isLeftDrawerMode ? 'has-left-drawer' : ''}${columnsAnimating ? ' is-animating-columns' : ''}`}
-                    {...shellDynStyle}
-                    onTransitionEnd={(event) => {
-                      if (event.target === event.currentTarget && event.propertyName === 'grid-template-columns')
-                        onColumnsSettled();
-                    }}
-                  >
-                    <aside
-                      className={`app-sidebar-left ${effectiveLeftCollapsed ? 'collapsed' : ''}`}
-                      data-testid="app-sidebar-left"
-                    >
-                      {!isLeftDrawerMode ? sidebarContent : null}
-                    </aside>
+      <WorkspaceContext.Provider value={actions}>
+        <WorkspacePane.Provider value={pane}>
+          <ContextPanelProvider toolLabel={toolLabel}>
+            <PlanReaderHost>
+              <DocumentReaderHost>
+                {/* Outside the document reader, which has no Composer to send from, and around the record reader. */}
+                <ComposerRequestContext.Provider value={composer.composerRequest}>
+                  <VisualReportPrintHost>
+                    <InvestigationReaderHost>
+                      <div
+                        ref={appBodyRef}
+                        className={`app-body ${isResizing ? 'is-resizing' : ''} ${isLeftDrawerMode ? 'has-left-drawer' : ''}${columnsAnimating ? ' is-animating-columns' : ''}`}
+                        {...shellDynStyle}
+                        onTransitionEnd={(event) => {
+                          if (event.target === event.currentTarget && event.propertyName === 'grid-template-columns')
+                            onColumnsSettled();
+                        }}
+                      >
+                        <aside
+                          className={`app-sidebar-left ${effectiveLeftCollapsed ? 'collapsed' : ''}`}
+                          data-testid="app-sidebar-left"
+                        >
+                          {!isLeftDrawerMode ? sidebarContent : null}
+                        </aside>
 
-                    {showLeftResizeHandle ? (
-                      <ResizeHandle side="left" onDragStart={onStartDrag('left', resolvedWidths.left)} />
-                    ) : (
-                      <div aria-hidden="true" />
-                    )}
-
-                    <main ref={workArea} className={`app-main ${isTerminalOpen ? 'terminal-open' : ''}`}>
-                      <div className="main-content">
-                        <div className="main-page-shell">{mainPage}</div>
-                      </div>
-                      {showMainPromptBar && (
-                        <div className="main-input-bar">
-                          <Composer composer={composer} shellRef={setComposerShell} />
-                        </div>
-                      )}
-                      <TerminalDrawer />
-                    </main>
-
-                    {showDockedRightRail && (
-                      <>
-                        {showRightResizeHandle ? (
-                          <ResizeHandle side="right" onDragStart={onStartDrag('right', resolvedWidths.right)} />
+                        {showLeftResizeHandle ? (
+                          <ResizeHandle side="left" onDragStart={onStartDrag('left', resolvedWidths.left)} />
                         ) : (
                           <div aria-hidden="true" />
                         )}
 
-                        <aside
-                          className={`app-sidebar-right ${effectiveRightCollapsed ? 'collapsed' : ''}`}
-                          data-testid="app-sidebar-right"
-                        >
-                          <div
-                            className={`right-panel-body ${effectiveRightCollapsed ? 'collapsed' : ''}`}
-                            data-testid="right-rail-scroll"
+                        <main ref={workArea} className={`app-main ${isTerminalOpen ? 'terminal-open' : ''}`}>
+                          {actions ? <WorkspaceTabs actions={actions} /> : null}
+                          <div className="workspace-page" hidden={!reading} ref={setPane}>
+                            {reading && actions ? <WorkspaceReader actions={actions} /> : null}
+                          </div>
+                          <div className="workspace-chat" hidden={reading}>
+                            <div className="main-content">
+                              <div className="main-page-shell">{mainPage}</div>
+                            </div>
+                            {showMainPromptBar && (
+                              <div className="main-input-bar">
+                                <Composer composer={composer} shellRef={setComposerShell} />
+                              </div>
+                            )}
+                          </div>
+                          <TerminalDrawer />
+                        </main>
+
+                        {showDockedRightRail && (
+                          <>
+                            {showRightResizeHandle ? (
+                              <ResizeHandle side="right" onDragStart={onStartDrag('right', resolvedWidths.right)} />
+                            ) : (
+                              <div aria-hidden="true" />
+                            )}
+
+                            <aside
+                              className={`app-sidebar-right ${effectiveRightCollapsed ? 'collapsed' : ''}`}
+                              data-testid="app-sidebar-right"
+                            >
+                              <div
+                                className={`right-panel-body ${effectiveRightCollapsed ? 'collapsed' : ''}`}
+                                data-testid="right-rail-scroll"
+                              >
+                                <RightRail />
+                              </div>
+                            </aside>
+                          </>
+                        )}
+                        {isLeftDrawerMode ? (
+                          <WorkbenchPanelDrawer
+                            data-testid="left-navigation-drawer"
+                            keepMounted
+                            side="left"
+                            title={t('sidebar.projects')}
+                            closeLabel={t('app.closePanel')}
+                            open={isLeftDrawerOpen}
+                            onClose={onCloseLeftDrawer}
+                          >
+                            {sidebarContent}
+                          </WorkbenchPanelDrawer>
+                        ) : null}
+                        {isRightRailVisible && isRightRailDrawerMode ? (
+                          <WorkbenchPanelDrawer
+                            data-testid="right-rail-drawer"
+                            title={t('app.inspector')}
+                            closeLabel={t('app.closePanel')}
+                            open={isRightRailDrawerOpen}
+                            onClose={onCloseRightRailDrawer}
                           >
                             <RightRail />
-                          </div>
-                        </aside>
-                      </>
-                    )}
-                    {isLeftDrawerMode ? (
-                      <WorkbenchPanelDrawer
-                        data-testid="left-navigation-drawer"
-                        keepMounted
-                        side="left"
-                        title={t('sidebar.projects')}
-                        closeLabel={t('app.closePanel')}
-                        open={isLeftDrawerOpen}
-                        onClose={onCloseLeftDrawer}
-                      >
-                        {sidebarContent}
-                      </WorkbenchPanelDrawer>
-                    ) : null}
-                    {isRightRailVisible && isRightRailDrawerMode ? (
-                      <WorkbenchPanelDrawer
-                        data-testid="right-rail-drawer"
-                        title={t('app.inspector')}
-                        closeLabel={t('app.closePanel')}
-                        open={isRightRailDrawerOpen}
-                        onClose={onCloseRightRailDrawer}
-                      >
-                        <RightRail />
-                      </WorkbenchPanelDrawer>
-                    ) : null}
-                  </div>
-                </InvestigationReaderHost>
-              </VisualReportPrintHost>
-            </ComposerRequestContext.Provider>
-          </DocumentReaderHost>
-        </PlanReaderHost>
-      </ContextPanelProvider>
+                          </WorkbenchPanelDrawer>
+                        ) : null}
+                      </div>
+                    </InvestigationReaderHost>
+                  </VisualReportPrintHost>
+                </ComposerRequestContext.Provider>
+              </DocumentReaderHost>
+            </PlanReaderHost>
+          </ContextPanelProvider>
+        </WorkspacePane.Provider>
+      </WorkspaceContext.Provider>
     </WorkbenchReadingLayoutContext.Provider>
   );
 }

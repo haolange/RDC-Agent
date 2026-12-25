@@ -362,6 +362,7 @@ export interface AgentRuntimeSettings {
   permissions: AgentPermissionSettings;
   context: AgentRuntimeContextSettings;
   /** Standing deliverable choices; a deliverable left out is `auto`. */
+  intelligentUi?: 'off' | 'auto' | 'required';
   deliverables?: Partial<Record<InvestigationDeliverable, DeliverablePolicy>>;
 }
 
@@ -683,6 +684,7 @@ export type SettingsPatchOp =
       value: Partial<{
         permissions: Partial<AgentPermissionSettings>;
         context: Partial<AgentRuntimeContextSettings>;
+        intelligentUi: NonNullable<AgentRuntimeSettings['intelligentUi']>;
         deliverables: NonNullable<AgentRuntimeSettings['deliverables']>;
       }>;
     }

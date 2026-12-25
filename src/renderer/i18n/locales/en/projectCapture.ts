@@ -14,7 +14,7 @@ export const enProjectCapture = {
   'projectCapture.import': 'Import .rdc',
   'projectCapture.importing': 'Importing…',
   'projectCapture.refreshing': 'Refreshing…',
-  'projectCapture.empty': 'Imported .rdc files appear here.',
+  'projectCapture.empty': 'No captures yet',
   'projectCapture.sessionExpired': 'Session expired. Refresh to reconnect.',
   'projectCapture.remove': 'Delete capture',
   'projectCapture.removeFailed': 'Deletion is incomplete. Refresh and retry.',

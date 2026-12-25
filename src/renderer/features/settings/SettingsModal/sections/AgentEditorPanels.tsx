@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { diagnoseManifestToolTokens } from '@shared/constants/agentToolTokens';
+import { Reveal } from '../../../../ui/Reveal';
 import { Button } from '../../../../ui/Button';
 import { Icon, type IconName } from '../../../../ui/Icon';
 import { Chevron } from '../../../../ui/Chevron';
@@ -132,11 +133,11 @@ export function AgentEditorPanels({
               </span>
               <Chevron open={open} className="settings-agent-panel-caret" />
             </Button>
-            {open ? (
+            <Reveal open={open}>
               <div id={`settings-agent-panel-body-${id}`} className="settings-agent-panel-body">
                 {renderPanelBody(id)}
               </div>
-            ) : null}
+            </Reveal>
           </section>
         );
       })}

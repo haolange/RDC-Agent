@@ -1,6 +1,10 @@
+import path from 'node:path';
+import { z } from 'zod';
 import { dialog, ipcMain } from 'electron';
+import { sessionWorkspaceSchema } from '@shared/types/sessionWorkspace';
 import { AppError } from '@shared/errors/appError';
 import { DEFAULT_AGENT_ID } from '@shared/types/agent';
+import { readValidatedSync, parseJsonWith, writeFileAtomicLatest } from '../runtime/atomicFile';
 import { createSessionWithHooks, removeSessionWithHooks } from '../rdc/sessionLifecycle';
 import { conversationService } from '../conversation/ConversationService';
 import { applyDeclaredHandoff } from '../agent-runtime/interactions/applyDeclaredHandoff';
@@ -35,7 +39,7 @@ import {
   SessionSetModelOverrideArgsSchema,
 } from './validation/projectSessionSchemas';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
-import { parseIpcArgs } from './validation/IpcPayloadGuard';
+import { ipcId, parseIpcArgs } from './validation/IpcPayloadGuard';
 import { requireActiveSessionOwner } from './sessionOwnerGate';
 import { SessionModelLanes } from './sessionModelLanes';
 import { registerProjectInputLifecycleHandlers } from './projectInputLifecycleHandlers';
@@ -191,9 +195,36 @@ function projectInputChannels(context: WorkbenchIpcContext): IpcChannelTable {
 }
 
 /** Session lifecycle: listing, creating, renaming and removing sessions of a project. */
+function workspacePath(id: string) {
+  const session = sessionRecordStore.readSession(id);
+  if (!session) throw new AppError('SESSION_NOT_FOUND', id);
+  return path.join(session.sessionPath, 'workspace.json');
+}
 function sessionLifecycleChannels(context: WorkbenchIpcContext): IpcChannelTable {
   const { state } = context;
   return {
+    'session:readWorkspace': async (_event, ...args: unknown[]) => {
+      const [id] = parseIpcArgs(SessionIdOnlyArgsSchema, args, { label: 'session:readWorkspace', maxBytes: 4096 });
+      requireActiveSessionOwner(state, id);
+      const file = workspacePath(id);
+      const workspace = readValidatedSync(
+        file,
+        parseJsonWith((value) => sessionWorkspaceSchema.parse(value)),
+      );
+      const attachments = await attachmentStagingService.restoreDrafts(
+        path.dirname(file),
+        state.currentProjectId + ':' + id,
+      );
+      return { workspace, attachments };
+    },
+    'session:saveWorkspace': async (_event, ...args: unknown[]) => {
+      const [id, value] = parseIpcArgs(z.tuple([ipcId(128, 'sessionId'), sessionWorkspaceSchema]), args, {
+        label: 'session:saveWorkspace',
+        maxBytes: 4 * 1024 * 1024,
+      });
+      requireActiveSessionOwner(state, id);
+      writeFileAtomicLatest(workspacePath(id), JSON.stringify(value));
+    },
     'session:list': async (_event, ...rawArgs: unknown[]) => {
       const [projectId] = parseIpcArgs(SessionListArgsSchema, rawArgs, {
         label: 'session:list',

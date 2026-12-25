@@ -33,19 +33,6 @@ export const CATEGORY_COUNT_KEYS: Partial<Record<ContextUsageBreakdownId, Transl
   deferred_tools: 'contextBreakdown.count.items',
 };
 
-/** One sentence under an opened category: what it is and what the person can do about it. */
-export const CATEGORY_ABOUT_KEYS: Record<ContextCategoryId, TranslationKey> = {
-  system_prompt: 'contextComposition.about.system_prompt',
-  instructions: 'contextComposition.about.instructions',
-  skills: 'contextComposition.about.skills',
-  runtime_context: 'contextComposition.about.runtime_context',
-  tools: 'contextComposition.about.tools',
-  mcp_tools: 'contextComposition.about.mcp_tools',
-  subagents: 'contextComposition.about.subagents',
-  conversation: 'contextComposition.about.conversation',
-  deferred_tools: 'contextComposition.about.deferred_tools',
-};
-
 export const CATEGORY_ICONS: Record<ContextCategoryId, IconName> = {
   system_prompt: 'file-text',
   instructions: 'book',

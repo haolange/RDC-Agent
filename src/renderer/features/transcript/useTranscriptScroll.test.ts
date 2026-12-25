@@ -25,8 +25,12 @@ it('follows streaming and resized content, respects a reader scrolling away, and
   document.body.append(host);
   const root = createRoot(host);
   function Probe({ activity }: { activity: number }) {
-    const { scrollContainerRef, handleScroll } = useTranscriptScroll(3, activity);
-    return createElement('div', { ref: scrollContainerRef, onScroll: handleScroll }, createElement('ol'));
+    const { scrollContainerRef, handleScroll, handleClickCapture } = useTranscriptScroll(3, activity);
+    return createElement(
+      'div',
+      { ref: scrollContainerRef, onScroll: handleScroll, onClickCapture: handleClickCapture },
+      createElement('button', { 'aria-expanded': false }),
+    );
   }
   try {
     await act(async () => root.render(createElement(Probe, { activity: 1 })));
@@ -39,6 +43,13 @@ it('follows streaming and resized content, respects a reader scrolling away, and
     await act(async () => root.render(createElement(Probe, { activity: 2 })));
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 2000, behavior: 'auto' });
     scrollTo.mockClear();
+    container.scrollTop = 1400;
+    await act(async () => container.querySelector('button')!.click());
+    Object.defineProperty(container, 'scrollHeight', { value: 2600 });
+    resize([], {} as ResizeObserver);
+    expect(scrollTo).not.toHaveBeenCalled();
+    Object.defineProperty(container, 'scrollHeight', { value: 2000 });
+    resize([], {} as ResizeObserver);
     container.scrollTop = 600;
     await act(async () => container.dispatchEvent(new Event('scroll')));
     await act(async () => root.render(createElement(Probe, { activity: 3 })));

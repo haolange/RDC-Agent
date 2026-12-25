@@ -1,6 +1,16 @@
 import { useCallback, useLayoutEffect, useRef, type MutableRefObject } from 'react';
+import { useWorkspace } from '../../lib/workspace';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
 
 const STICKY_SCROLL_THRESHOLD = 96;
+
+/** A deliberate reveal is reading, even if it starts at the last pixel of the thread. */
+export function opensTranscriptDetail(target: EventTarget | null) {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('details:not([open]) > summary, .work-process-subagent .work-card-preview')) return true;
+  const control = target.closest('button, a, input, summary');
+  return control ? control.matches('[aria-expanded="false"]') : !!target.closest('.plan-reply-card:not(.is-expanded)');
+}
 
 interface LaidOut {
   scrollHeight: number;
@@ -27,15 +37,39 @@ export function useTranscriptScroll(messageCount: number, activityAt: number | u
   const shouldStickToBottom = useRef(true);
   const scrolledSinceSettled = useRef(false);
   const laidOut = useRef<LaidOut>({ scrollHeight: 0, clientHeight: 0 });
+  const workspace = useWorkspace();
+  const ready = useWorkspaceStore((s) => s.current?.loaded);
+  const reading = useWorkspaceStore((s) => Boolean(s.current && s.current.value.active !== 'chat'));
+  const restored = useRef<string>();
+  useLayoutEffect(() => {
+    const element = scrollContainerRef.current;
+    if (!workspace || !ready || !element || isEmpty || reading || restored.current === workspace.sessionId) return;
+    restored.current = workspace.sessionId;
+    const top = useWorkspaceStore.getState().current?.value.views.scroll;
+    shouldStickToBottom.current = typeof top !== 'number' || top < 0;
+    if (typeof top === 'number' && top >= 0) {
+      element.scrollTop = top;
+      readLayout(element, laidOut);
+    }
+  }, [workspace, ready, reading, isEmpty]);
   const settleScroll = useCallback((container: HTMLDivElement) => {
     if (!scrolledSinceSettled.current) return;
     scrolledSinceSettled.current = false;
     shouldStickToBottom.current =
       laidOut.current.scrollHeight - container.scrollTop - laidOut.current.clientHeight < STICKY_SCROLL_THRESHOLD;
   }, []);
+  const readingDetail = useRef(false);
+  const handleClickCapture = useCallback((event: React.MouseEvent) => {
+    if (!opensTranscriptDetail(event.target)) return;
+    readingDetail.current = true;
+  }, []);
   const followContent = useCallback(() => {
     const container = scrollContainerRef.current;
-    if (!container) return;
+    if (!container || container.closest('[hidden]')) return;
+    if (readingDetail.current) {
+      readingDetail.current = false;
+      scrolledSinceSettled.current = true;
+    }
     settleScroll(container);
     if (shouldStickToBottom.current) {
       container.scrollTo({ top: readLayout(container, laidOut), behavior: 'auto' });
@@ -44,14 +78,22 @@ export function useTranscriptScroll(messageCount: number, activityAt: number | u
   /** Resize observations arrive after layout, so their reads are free; they keep the laid-out height current. */
   const followResize = useCallback(() => {
     const container = scrollContainerRef.current;
-    if (!container) return;
+    if (!container || container.closest('[hidden]')) return;
     settleScroll(container);
     const scrollHeight = readLayout(container, laidOut);
-    if (shouldStickToBottom.current) container.scrollTo({ top: scrollHeight, behavior: 'auto' });
+    if (!readingDetail.current && shouldStickToBottom.current)
+      container.scrollTo({ top: scrollHeight, behavior: 'auto' });
   }, [settleScroll]);
   const handleScroll = useCallback(() => {
+    readingDetail.current = false;
     scrolledSinceSettled.current = true;
-  }, []);
+    const el = scrollContainerRef.current;
+    if (!workspace || !ready || reading || !el || restored.current !== workspace.sessionId) return;
+    const distance = laidOut.current.scrollHeight - el.scrollTop - laidOut.current.clientHeight;
+    const top = distance < STICKY_SCROLL_THRESHOLD ? -1 : Math.round(el.scrollTop);
+    if (top !== -1 || useWorkspaceStore.getState().current?.value.views.scroll !== undefined)
+      workspace.view('scroll', top);
+  }, [workspace, ready, reading]);
 
   useLayoutEffect(followContent, [followContent, messageCount, activityAt]);
   useLayoutEffect(() => {
@@ -99,5 +141,5 @@ export function useTranscriptScroll(messageCount: number, activityAt: number | u
     };
   }, [followResize, isEmpty]);
 
-  return { scrollContainerRef, handleScroll };
+  return { scrollContainerRef, handleScroll, handleClickCapture };
 }

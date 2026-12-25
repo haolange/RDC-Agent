@@ -1,10 +1,13 @@
 import React from 'react';
+import { usePresence } from '../../ui/usePresence';
+import { Reveal } from '../../ui/Reveal';
 import { Chevron } from '../../ui/Chevron';
 import { PlainButton } from '../../ui/PlainButton';
 import { WorkRowTitle } from './WorkRowTitle';
 
-export const FadingPreview: React.FC<{ text: string }> = ({ text }) => {
+export const FadingPreview: React.FC<{ text: string; hidden?: boolean }> = ({ text, hidden }) => {
   const ref = React.useRef<HTMLSpanElement>(null);
+  const presence = usePresence(!hidden, ref);
   const [clipped, setClipped] = React.useState(false);
   React.useLayoutEffect(() => {
     const element = ref.current;
@@ -14,9 +17,15 @@ export const FadingPreview: React.FC<{ text: string }> = ({ text }) => {
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [text]);
+  }, [text, presence.mounted]);
+  if (!presence.mounted) return null;
   return (
-    <span ref={ref} className={`work-disclosure-preview${clipped ? ' is-clipped' : ''}`}>
+    <span
+      ref={ref}
+      data-state={presence.state}
+      aria-hidden={hidden || undefined}
+      className={`work-disclosure-preview${clipped ? ' is-clipped' : ''}`}
+    >
       {text}
     </span>
   );
@@ -30,14 +39,30 @@ export const WorkDisclosure: React.FC<{
   children: React.ReactNode;
   meta?: string;
   disabled?: boolean;
+  pending?: boolean;
   variant?: 'section' | 'fold' | 'inline';
   bodyClassName?: string;
-}> = ({ title, preview = '', open, onToggle, children, meta, disabled, variant = 'section', bodyClassName }) => {
+}> = ({
+  title,
+  preview = '',
+  open,
+  onToggle,
+  children,
+  meta,
+  disabled,
+  pending,
+  variant = 'section',
+  bodyClassName,
+}) => {
   const contentId = React.useId();
   const heading = (
     <>
       {disabled ? <span className="work-disclosure-label">{title}</span> : <WorkRowTitle text={title} wrap />}
-      {!open || disabled ? <FadingPreview text={preview} /> : <span className="work-disclosure-meta">{meta}</span>}
+      {meta && open && !pending && !disabled ? (
+        <span className="work-disclosure-meta">{meta}</span>
+      ) : (
+        <FadingPreview text={preview} hidden={open && !pending && !disabled} />
+      )}
       {!disabled ? <Chevron open={open} size={12} className="work-process-row-caret" /> : null}
     </>
   );
@@ -52,17 +77,18 @@ export const WorkDisclosure: React.FC<{
         <PlainButton
           className="work-disclosure-header"
           aria-expanded={open}
+          aria-busy={pending || undefined}
           aria-controls={contentId}
           onClick={onToggle}
         >
           {heading}
         </PlainButton>
       )}
-      {open && !disabled ? (
+      <Reveal open={open && !disabled && !pending}>
         <div id={contentId} className={`work-disclosure-body${bodyClassName ? ` ${bodyClassName}` : ''}`}>
           {children}
         </div>
-      ) : null}
+      </Reveal>
     </section>
   );
 };

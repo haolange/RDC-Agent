@@ -125,7 +125,6 @@
 .project-stack-item {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
 }
 
 .project-list,

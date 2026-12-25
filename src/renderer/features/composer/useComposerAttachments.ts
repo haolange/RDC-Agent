@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { AppError, errorCodeOf } from '@shared/errors/appError';
 import { buildComposerSessionScopeKey } from '../../lib/composerSessionScope';
 import { isBrowserAppSession } from '../../platform/browserSession';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { notify } from '../../stores/notificationStore';
 import { COMPOSER_MAX_ATTACHMENT_COUNT } from './attachmentRejectCopy';
 import { descriptorToDraft, filesToStageItems } from './composerAttachmentIngest';
@@ -37,6 +38,9 @@ export function useComposerAttachments(options: {
     () => buildComposerSessionScopeKey(currentProject?.projectId, currentSession?.sessionId),
     [currentProject?.projectId, currentSession?.sessionId],
   );
+  const drafts = useWorkspaceStore((s) =>
+    s.current && s.current.sessionId === currentSession?.sessionId ? s.current.attachments : undefined,
+  );
   const previousScopeRef = useRef(attachmentScopeKey);
   const pendingAttachments = useMemo(
     () => pendingAttachmentsByScope[attachmentScopeKey] ?? EMPTY_PENDING_ATTACHMENTS,
@@ -61,13 +65,20 @@ export function useComposerAttachments(options: {
   );
 
   useEffect(() => {
+    if (!drafts?.length) return;
+    setPendingAttachments((current) => [
+      ...current,
+      ...drafts.filter((d) => !current.some((p) => p.stagingId === d.stagingId)).map(descriptorToDraft),
+    ]);
+  }, [drafts, setPendingAttachments]);
+  useEffect(() => {
     if (previousScopeRef.current === attachmentScopeKey) return;
     const previous = previousScopeRef.current;
     previousScopeRef.current = attachmentScopeKey;
     setPendingAttachmentsByScope((current) => {
       const leftovers = current[previous] ?? [];
       const released = stagingIdsOf(leftovers);
-      if (released.length > 0) {
+      if (released.length > 0 && previous.endsWith(':no-session')) {
         void window.electronAPI.conversation.releaseAttachments({ stagingIds: released });
       }
       if (!current[previous]) return current;

@@ -4,6 +4,7 @@ import {
   type SurfaceNodeView,
   type SurfaceView,
 } from '@shared/types/surface';
+import { sampleSimulation } from '@shared/utils/simulation';
 import { BindingError } from './evidencePointer';
 import { closureClaim, closureImage } from './bindingClosure';
 import { resolveInvestigationBlock } from './surfaceInvestigationBlocks';
@@ -142,6 +143,27 @@ function actions(pass: Pass, component: ContentOf<'actions'>): NodeView {
 
 function content(pass: Pass, path: string, component: SurfaceComponent): NodeView {
   switch (component.type) {
+    case 'simulation': {
+      const inputs = Object.fromEntries(
+        Object.entries(component.inputs ?? {}).map(([name, expr]) => [name, boundValue(pass, path, name, expr)]),
+      );
+      const values = Object.fromEntries([
+        ...Object.entries(inputs).map(([name, item]) => [name, item.value] as const),
+        ...component.controls.map((c) => [c.name, c.initial] as const),
+      ]);
+      try {
+        sampleSimulation({ simulation: component, values });
+      } catch (error) {
+        throw new BindingError(error instanceof Error ? error.message : 'invalid expression');
+      }
+      return {
+        type: 'simulation',
+        title: component.title,
+        controls: component.controls,
+        series: component.series,
+        inputs,
+      };
+    }
     case 'heading':
       return { type: 'heading', text: component.text };
     case 'badges':

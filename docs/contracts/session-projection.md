@@ -10,6 +10,7 @@
 - 跨项目选择项目根而不选会话时，先缓存并清空旧 session 的 transcript、运行态、右栏与 Composer 上下文，再投影目标项目；此时 `currentSession=null` 不代表旧 turn 又成为前台。旧 turn 的流事件及最终返回留在所属 session cache，不能重新选择旧项目或会话。仅从当前所选项目的无会话 Composer 发出的首轮结果可以建立前台新 session。
 - Sidebar 每个项目节点只投影 `session.projectId` 与该节点一致的会话；乐观切换期间旧项目的 session 列表不能暂挂到新项目标题下。
 - Main `session:open` / `session:create` 更新权威 current；不 abort 其它 session 的 active turn（多 session 并行是契约意图，见 `concurrencyContract`）。
+  - `session:readWorkspace` 与 `session:saveWorkspace` 仅接受当前会话。主进程按会话目录定位 workspace.json，严格验证标签、活动页、两种草稿和视图状态，合并高频原子写。附件草稿单独绑定项目、会话与内容摘要。工作空间独立于历史消息与会话 revision。切换时丢弃前一个读取的迟到响应，加载中的操作在读回值上重放；损坏时显示错误，保留原件并阻止覆盖。
   - `session:open` 一次返回会话、当前 run、run 列表与 history，不带右栏投影：正文一到就撤骨架屏，不等右栏。renderer 打开期间以 `historyLoadingSessionId` 标记该会话，加载完成记为 `surfaceSessionId`；唯一的 `useSessionSurfaceBootstrap` 按 session id 订阅，见到任一标记只补拉 workflow 状态、不重复拉取 history，会话记录（Agent、模型、标题）变化不触发重拉；切换会话时通过 `sessionLifecycle` 切换到目标会话 slice。
   - 右栏投影只有一个读取入口：会话成为当前会话时 `loadSessionTrace`（`src/renderer/stores/sessionTraceLoad.ts`）读一次 `trace:getProjection`，之后靠 `trace:projectionChanged` 推送。无论经哪条路径成为当前会话（会话打开器、启动恢复、首条消息新建会话），`useSessionSurfaceBootstrap` 都先把 `workflowStore` 激活到该会话，投影才有显示它的 slice。同一会话的读取与推送共用一条 revision lane，读取在途时到达的推送更新，读取的应答随之作废。`workflowStore` 会话 slice 的 `traceLoad` 记录 `loading` / `ready` / `failed`：首个投影到达前右栏各标签显示行形占位，读取失败显示失败与重试；已持有投影时，后续读取失败在投影上方提示，投影保留。
   - 同项目新建会话只发 create、open 与会话列表三个请求，跨项目才走项目选择与项目级设置重载。
@@ -137,7 +138,7 @@ interface ActiveTurnContext {
 
 ## Right Rail scoped payloads
 
-插话页从当前会话的会话事件与历史投影读取根 turn 的 `user_steering` 记录。发送用 `conversation:steerTurn`，由主进程核对当前活动会话和 turn。进入下一次模型请求后更新原记录的投递状态，主转录只在 Working 内显示插话卡。回合终态只清空右栏实时视图，历史仍随该回合回读。
+插话页从当前会话的会话事件与历史投影读取根 turn 的 `user_steering` 记录。发送用 `conversation:steerTurn`，由主进程核对当前活动会话和 turn。进入下一次模型请求后更新原记录的投递状态，主转录只在 Working 内显示插话卡。右栏只取当前会话最近的助手消息。回合终态移除输入与实时进度，保留该轮已结算的插话原文、时间和送达状态。没有结算记录时显示空态，不借用上一轮的回执。历史仍随所属回合回读。
 
 Right Rail 的任务资源与 Capture 状态以完整的 `{ projectId, sessionId, payload }` envelope 限定作用域。`context:get`、`capture:getOpenedState`、replay apply 与 close 请求必须显式给出 scope，无 owner scope 时返回 `null`。`context:changed`、`capture:openedStateChanged` 与会话 capture 状态更新使用同一 envelope。Renderer 按 owner session 缓存后台 payload；只有 Active Session 会 hydrate Context 资源与常驻的 Capture 区域，其他 session 的迟到事件不能覆盖这两处。
 

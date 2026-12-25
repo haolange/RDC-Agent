@@ -1,47 +1,28 @@
 import React from 'react';
+import { MarkdownSourceProvider } from '../../patterns/Markdown/markdownSources';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
 import { useI18n } from '../../i18n';
 import { Skeleton } from '../../ui/Skeleton';
 import { PlainButton } from '../../ui/PlainButton';
 import { DelegationTaskDocument } from './DelegationTaskDocument';
-import { useDelegationContent } from './useDelegationContent';
+import type { useDelegationContent } from './useDelegationContent';
 
 /** A delegation's task capsule or final reply, read page by page from the child session. */
 export function DelegationBody({
   sessionId,
-  parentToolCallId,
-  childSessionId,
-  executionId,
-  generation,
   kind,
-  open,
-  available,
+  content,
   taskDisclosure,
 }: {
   sessionId?: string | null;
-  parentToolCallId: string;
-  childSessionId?: string;
-  executionId?: string;
-  generation?: number;
   kind: 'task' | 'final';
-  open: boolean;
-  available: boolean;
+  content: ReturnType<typeof useDelegationContent>;
   taskDisclosure?: Pick<
     React.ComponentProps<typeof DelegationTaskDocument>,
     'factsOpen' | 'constraintsOpen' | 'toggle'
   >;
 }) {
   const { t } = useI18n();
-  const content = useDelegationContent({
-    sessionId,
-    parentToolCallId,
-    kind,
-    open,
-    available,
-    childSessionId,
-    executionId,
-    generation,
-  });
   return (
     <>
       {content.text ? (
@@ -49,7 +30,9 @@ export function DelegationBody({
           !content.hasMore && taskDisclosure && <DelegationTaskDocument text={content.text} {...taskDisclosure} />
         ) : (
           <div className="work-process-subagent-final">
-            <MessageMarkdown content={content.text} deferHeavyPlugins={content.hasMore} />
+            <MarkdownSourceProvider sources={[]} sessionId={sessionId}>
+              <MessageMarkdown content={content.text} deferHeavyPlugins={content.hasMore} />
+            </MarkdownSourceProvider>
           </div>
         )
       ) : null}

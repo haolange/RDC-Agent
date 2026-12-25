@@ -1,4 +1,5 @@
 import React from 'react';
+import { Reveal } from '../../../../ui/Reveal';
 import { Switch } from '../../../../ui/Switch';
 import { Button } from '../../../../ui/Button';
 import { resolveProviderModelAvailabilityBadge } from '../providerModelAvailabilityBadge';
@@ -113,7 +114,7 @@ export const ProviderConnectModelRow: React.FC<ProviderConnectModelRowProps> = (
           <Chevron direction="down" open={expanded} />
         </Button>
       </div>
-      {expanded ? (
+      <Reveal open={expanded}>
         <ProviderModelCapabilitySummary
           provider={provider}
           model={model}
@@ -123,7 +124,7 @@ export const ProviderConnectModelRow: React.FC<ProviderConnectModelRowProps> = (
           loadFailed={loadFailed}
           onModelChange={(patch) => onModelChange(model.id, patch)}
         />
-      ) : null}
+      </Reveal>
     </div>
   );
 };

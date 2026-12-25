@@ -1,6 +1,7 @@
 import React from 'react';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
 import { ActiveSignalText } from '../../ui/ActiveSignalText';
+import { Reveal } from '../../ui/Reveal';
 import { Icon } from '../../ui/Icon';
 import { Chevron } from '../../ui/Chevron';
 import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
@@ -41,11 +42,11 @@ export const WorkProcessThinking: React.FC<{ row: ThinkingRow }> = ({ row }) => 
         <WorkRowTitle text={row.label}>{signal}</WorkRowTitle>
         <Chevron size={12} className="work-process-row-caret" />
       </summary>
-      {open ? (
+      <Reveal open={open}>
         <div className="work-process-thinking-preview">
           <MessageMarkdown content={row.preview} deferHeavyPlugins={active} preserveSource />
         </div>
-      ) : null}
+      </Reveal>
     </details>
   );
 };

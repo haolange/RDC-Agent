@@ -103,7 +103,7 @@ type OverviewModel = ReturnType<typeof overviewModel>;
 const formatKnownTokens = (value: number | null | undefined, projected = false): string =>
   typeof value === 'number' ? `${projected ? '~' : ''}${formatTokenCount(value)}` : METER_UNAVAILABLE;
 
-/** The share used, the bar of what fills the window with the compaction mark, and the note while the window is open. */
+/** The share used, the bar of what fills the window with the compaction mark, and the source of the estimate. */
 function OverviewHero({
   model,
   barEntries,
@@ -163,7 +163,6 @@ function OverviewHero({
           </span>
         ) : null}
       </div>
-      {awaitingWindow && <p className="context-breakdown-window-note">{t('contextBreakdown.windowPendingNote')}</p>}
     </div>
   );
 }

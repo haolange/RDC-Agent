@@ -52,8 +52,7 @@
   min-width: 0;
 }
 
-/* Nothing yet: the outline of the rows to come across the card, then one sentence, left-aligned like Claude's
- * "Steps will show as the task unfolds." */
+/* Align a single status or next action with the section title. */
 .right-rail-empty-state.ui-empty-state.is-page {
   align-items: stretch;
   justify-content: flex-start;

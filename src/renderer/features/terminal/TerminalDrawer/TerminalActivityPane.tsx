@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Reveal } from '../../../ui/Reveal';
 import { useI18n } from '../../../i18n';
 import { useDynStyle } from '../../../lib/useDynStyle';
 import { Button } from '../../../ui/Button';
@@ -155,7 +156,7 @@ const TerminalLogEntry: React.FC<TerminalLogEntryProps> = ({ entry, isExpanded, 
         <span className="runtime-terminal-entry-summary">{entry.summary}</span>
       </PlainButton>
 
-      {isExpanded && (
+      <Reveal open={isExpanded}>
         <div className="runtime-terminal-entry-details">
           {entry.detail && <div className="runtime-terminal-entry-detail">{entry.detail}</div>}
           <div className="runtime-terminal-entry-meta">
@@ -179,7 +180,7 @@ const TerminalLogEntry: React.FC<TerminalLogEntryProps> = ({ entry, isExpanded, 
             </Button>
           </div>
         </div>
-      )}
+      </Reveal>
     </article>
   );
 };

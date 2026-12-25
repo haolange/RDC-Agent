@@ -243,7 +243,7 @@ it('keeps original fields reachable while hiding secondary groups initially and 
     document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold > .work-disclosure-header'),
   ).toHaveLength(2);
   expect(
-    document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold > .work-disclosure-body'),
+    document.querySelectorAll('.work-delegation-document > .work-disclosure.variant-fold .work-disclosure-body'),
   ).toHaveLength(2);
 });
 

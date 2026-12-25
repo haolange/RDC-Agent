@@ -16,6 +16,7 @@ enabled: true
 investigation-writes:
   - challenge
 tools:
+  - present_ui
   - artifact_read
   - skill
   - turn_complete

@@ -32,6 +32,23 @@ describe('AttachmentStagingService', () => {
     service.clearAll();
   });
 
+  it('restores draft bytes after staging was cleared and removes only the released draft', async () => {
+    const session = fs.mkdtempSync(path.join(tempRoot, 'draft-'));
+    const scope = 'project:session';
+    const sourcePath = path.join(tempRoot, 'temporary.txt');
+    fs.writeFileSync(sourcePath, 'unsent');
+    const staged = await service.stage([{ sourcePath, fileName: 'temporary.txt' }], scope);
+    await service.retainDrafts(session, scope, staged);
+    fs.unlinkSync(sourcePath);
+    service.clearAll();
+    const restored = await service.restoreDrafts(session, scope);
+    expect(restored).toHaveLength(1);
+    expect(fs.readFileSync(restored[0]!.sourcePath, 'utf8')).toBe('unsent');
+    expect(await service.restoreDrafts(session, scope)).toEqual(restored);
+    await service.releaseDrafts(restored.map((item) => item.stagingId));
+    expect(await service.restoreDrafts(session, scope)).toEqual([]);
+  });
+
   it('stages a path-based text file with real size and text layer', async () => {
     const sourcePath = path.join(tempRoot, 'notes.md');
     fs.writeFileSync(sourcePath, '# hello\n');

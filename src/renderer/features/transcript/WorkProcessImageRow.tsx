@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Reveal } from '../../ui/Reveal';
 import { useI18n } from '../../i18n';
 import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
 import { useProjectStore } from '../../stores/projectStore';
@@ -74,7 +75,7 @@ export function WorkProcessImageRow({
               </Button>
             ) : null}
           </div>
-          {expanded ? (
+          <Reveal open={expanded}>
             <div id={detailsId} className="work-process-image-details">
               <div ref={extra} tabIndex={-1} className="work-process-image-additional">
                 <WorkProcessImageThumbs
@@ -112,7 +113,7 @@ export function WorkProcessImageRow({
                 </Button>
               ) : null}
             </div>
-          ) : null}
+          </Reveal>
         </div>
       </div>
     </li>

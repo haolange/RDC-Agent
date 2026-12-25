@@ -75,8 +75,7 @@
 .work-process-track .work-process-step.is-appear {
   animation: none;
 }
-.work-process-output[hidden],
-.work-process.is-collapsed > .work-process-body {
+.work-process-output[hidden] {
   display: none;
 }
 

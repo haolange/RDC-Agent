@@ -46,6 +46,7 @@ export interface ValueCell {
 }
 
 export type SurfaceNodeView =
+  | (import('../utils/simulation').Simulation & { inputs: Record<string, ResolvedValue> })
   | { type: 'stack'; children: string[] }
   | { type: 'row'; children: string[] }
   | { type: 'grid'; columns: 2 | 3 | 4; children: string[] }
@@ -86,6 +87,7 @@ export const SURFACE_NODE_TYPES = [
   'card',
   'tabs',
   'collapsible',
+  'simulation',
   'heading',
   'text',
   'callout',

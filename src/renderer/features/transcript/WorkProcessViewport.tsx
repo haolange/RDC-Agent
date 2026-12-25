@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import { Chevron } from '../../ui/Chevron';
 import { assignDynStyles, clearDynStyles } from '../../lib/useDynStyle';
 import { PlainButton } from '../../ui/PlainButton';
+import { opensTranscriptDetail } from './useTranscriptScroll';
 
 /** A gap this small at the bottom still counts as "at the latest". */
 const BOTTOM_SLACK = 24;
@@ -115,6 +116,11 @@ export const WorkProcessViewport: React.FC<{ following: boolean; children: React
       measureGutter();
       readLayout(scroller);
       if (stick.current) scrollToLatest(true);
+      else if (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > BOTTOM_SLACK) setPaused(true);
+      else if (!content.querySelector('.ui-reveal.is-transitioning, [aria-busy="true"]')) {
+        stick.current = true;
+        setPaused(false);
+      }
     });
     observer.observe(content);
     observer.observe(scroller);
@@ -141,7 +147,20 @@ export const WorkProcessViewport: React.FC<{ following: boolean; children: React
     <div
       className={`work-process-viewport${following ? ' is-following' : ''}${following && hiddenAbove ? ' has-hidden-above' : ''}`}
     >
-      <div ref={scrollerRef} className="work-process-viewport-scroller" onScroll={onScroll}>
+      <div
+        ref={scrollerRef}
+        className="work-process-viewport-scroller"
+        onScroll={onScroll}
+        onClickCapture={(event) => {
+          if (!following || !opensTranscriptDetail(event.target)) return;
+          window.cancelAnimationFrame(animating.current);
+          animating.current = 0;
+          window.cancelAnimationFrame(scrollRead.current);
+          scrollRead.current = 0;
+          stick.current = false;
+          setPaused(laidOut.current.scrollHeight > laidOut.current.clientHeight);
+        }}
+      >
         <div ref={contentRef}>{children}</div>
       </div>
       {following && paused ? (

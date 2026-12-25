@@ -1,0 +1,29 @@
+.ui-reveal {
+  position: relative;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.ui-reveal-layer:not([hidden]) {
+  display: flow-root;
+  min-width: 0;
+}
+.ui-reveal-layer[aria-hidden='true'] {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  interactivity: inert;
+  pointer-events: none;
+}
+
+/* Both masks move the same distance (the preview height), even on a document several screens tall.
+ * Their feathered edges meet at zero opacity so two lines of text never print over one another. */
+.ui-reveal.is-transitioning:has(> .ui-reveal-preview) > .ui-reveal-layer {
+  mask-size: 100% calc(200% + var(--space-10));
+  mask-repeat: no-repeat;
+  mask-position: center 100%;
+  mask-image: linear-gradient(to bottom, transparent 50%, black calc(50% + var(--space-4)));
+}
+.ui-reveal.is-transitioning:has(> .ui-reveal-preview) > .ui-reveal-preview {
+  mask-position: center 0%;
+  mask-image: linear-gradient(to bottom, black calc(50% - var(--space-4)), transparent 50%);
+}

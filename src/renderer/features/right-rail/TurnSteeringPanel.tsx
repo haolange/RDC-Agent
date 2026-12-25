@@ -1,95 +1,223 @@
-import { useState } from 'react';
+import { useRef, useState, useLayoutEffect } from 'react';
+import { formatClockTime } from '../../lib/formatTime';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
+import { useToolLabel, useContextAgentName } from '../../patterns/context-panel/contextPanelHost';
+import { Icon } from '../../ui/Icon';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { useI18n } from '../../i18n';
 import { FailureAlert } from '../../patterns/FailureAlert';
 import { useConversationStore } from '../../stores/conversationStore';
+import { EmptyState } from '../../ui/EmptyState';
 import { Button } from '../../ui/Button';
 import { Textarea } from '../../ui/Textarea';
-import type { ConversationMessage } from '@shared/types/conversation';
+import type { ConversationMessage, ConversationWorkBlock } from '@shared/types/conversation';
 import './turn-steering-panel.css';
 
 export function TurnSteeringPanel({ sessionId }: { sessionId: string | null }) {
   const { t } = useI18n();
-  const active = useConversationStore((state) =>
-    state.conversationMessages.findLast(
-      (message) =>
-        message.sessionId === sessionId &&
-        message.role === 'assistant' &&
-        (message.status === 'draft' || message.status === 'streaming'),
-    ),
+  const latest = useConversationStore((state) =>
+    state.conversationMessages.findLast((m) => m.sessionId === sessionId && m.role === 'assistant'),
   );
-  if (!sessionId || !active) {
-    // No turn to steer: the outline of the input that opens while the agent works, then what it is for.
+  const active = latest?.status === 'streaming' || latest?.status === 'draft';
+  if (!sessionId || !latest || !active) {
+    const settled = latest?.workTrace?.blocks.filter((b) => b.kind === 'user_steering' && b.status !== 'pending') ?? [];
+    if (latest && settled.length)
+      return (
+        <div className="turn-steering-panel">
+          <div className="steering-status">
+            <Icon name="background-message" size={16} />
+            <strong>{t('chat.steeringComplete')}</strong>
+          </div>
+          <Receipts records={settled} />
+        </div>
+      );
     return (
-      <div className="turn-steering-idle-state">
-        <span className="turn-steering-ghost" aria-hidden="true">
-          <span className="turn-steering-ghost-field" />
-          <span className="turn-steering-ghost-send" />
-        </span>
-        <p className="turn-steering-idle">{t('control.rightRail.steering.empty')}</p>
-      </div>
+      <EmptyState
+        variant="page"
+        className="right-rail-empty-state"
+        title={t('control.rightRail.steering.empty')}
+        visual={
+          <div className="steering-mark" aria-hidden="true">
+            <Icon name="background-message" size={20} />
+          </div>
+        }
+      />
     );
   }
-  return <ActiveTurnInput key={active.turnId} sessionId={sessionId} message={active} />;
+  return <ActiveTurnInput key={latest.turnId} sessionId={sessionId} message={latest} />;
+}
+
+function Receipts({ records }: { records: ConversationWorkBlock[] }) {
+  const { t, language } = useI18n();
+  const list = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const el = list.current!;
+    el.scrollTop = el.scrollHeight;
+  }, [records.length]);
+  return (
+    <ol ref={list} className="turn-steering-records" aria-label={t('control.rightRail.steering.title')}>
+      {records.map((r) => {
+        const delivered = r.status === 'complete',
+          pending = r.status === 'pending';
+        return (
+          <li key={r.id} className={delivered ? 'is-delivered' : pending ? 'is-pending' : 'is-failed'}>
+            <span role="status">
+              <Icon name={delivered ? 'check' : pending ? 'background-message' : 'warning'} size={14} />
+              {t(delivered ? 'chat.steeringDelivered' : pending ? 'chat.steeringPending' : 'chat.steeringFailed')}
+              <time dateTime={new Date(r.startedAt).toISOString()}>{formatClockTime(language, r.startedAt)}</time>
+            </span>
+            <p>{r.summary}</p>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 function ActiveTurnInput({ sessionId, message }: { sessionId: string; message: ConversationMessage }) {
   const api = useElectronApi();
   const { t } = useI18n();
-  const [value, setValue] = useState('');
+  const agent = useContextAgentName()(message.agentId ?? null);
+  const toolLabel = useToolLabel();
+  const live = message.workTrace?.blocks
+    .filter((block) => block.kind === 'llm_turn')
+    .flatMap((block) => block.toolCalls)
+    .findLast((call) => call.status === 'running' || call.status === 'pending');
+  const stored = useWorkspaceStore((s) => (s.current?.sessionId === sessionId ? s.current.value.steering : undefined));
+  const [local, setLocal] = useState('');
+  const value = stored ?? local;
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const busy = useRef(false);
+  function write(content: string, expected?: string) {
+    const current = useWorkspaceStore.getState().current;
+    if (current?.sessionId === sessionId)
+      current.change((v) => (expected !== undefined && v.steering !== expected ? v : { ...v, steering: content }));
+    else setLocal((old) => (expected !== undefined && old !== expected ? old : content));
+  }
+  const tasks = message.workTrace?.blocks.findLast((b) => b.taskSnapshot)?.taskSnapshot;
+  const task = tasks?.items.find((item) => (item.displayState ?? item.status) === 'in_progress');
+  const [include, setInclude] = useState<string | null>(null);
+  const linked = tasks?.items.find((item) => item.taskId === include);
+  const content = [linked ? t('chat.steeringTask', { n: linked.number, title: linked.title }) : '', value.trim()]
+    .filter(Boolean)
+    .join('\n');
+
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<{ reason: unknown } | null>(null);
   const label = t('control.rightRail.steering.input');
   const records = message.workTrace?.blocks.filter((block) => block.kind === 'user_steering') ?? [];
 
   const send = async (content: string) => {
-    if (!api) return;
+    if (!api || busy.current || !value.trim() || content.length > 16000) return;
+    busy.current = true;
     setSending(true);
     setFailure(null);
     try {
       await api.conversation.steerTurn({ sessionId, turnId: message.turnId, content });
-      setValue((current) => (current.trim() === content ? '' : current));
+      write('', value);
+      setInclude(null);
+      editor.current?.focus({ preventScroll: true });
     } catch (reason) {
       setFailure({ reason });
     } finally {
+      busy.current = false;
       setSending(false);
     }
   };
 
   return (
     <div className="turn-steering-panel">
-      {records.length > 0 ? (
-        <ol className="turn-steering-records" aria-label={t('control.rightRail.steering.title')}>
-          {records.map((record) => (
-            <li key={record.id}>
-              <p>{record.summary}</p>
-              <span role="status">
-                {t(record.status === 'complete' ? 'chat.workSteeringDelivered' : 'chat.workSteeringAccepted')}
-              </span>
-            </li>
+      <div className="steering-live">
+        <div className="steering-status">
+          <span className="steering-beacon" />
+          <strong>
+            {agent && <span>{agent}</span>}
+            {t('chat.workProcessHeadlineRunning')}
+          </strong>
+          {tasks ? (
+            <span>
+              {tasks.completed} / {tasks.total}
+            </span>
+          ) : null}
+        </div>
+        {task || live ? (
+          <div className="steering-activity">
+            {task && <p>{task.title}</p>}
+            {live && <div className="steering-activity-label">{toolLabel(live.toolName)}</div>}
+          </div>
+        ) : null}
+      </div>
+      {records.length > 0 ? <Receipts records={records} /> : null}
+      <div className="steering-compose">
+        <div className="steering-intents">
+          {(['focus', 'check'] as const).map((intent) => (
+            <Button
+              key={intent}
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                const prefix = t(intent === 'focus' ? 'chat.steeringFocusDraft' : 'chat.steeringCheckDraft');
+                write((value ? value + '\n' : '') + prefix);
+                editor.current?.focus({ preventScroll: true });
+              }}
+              disabled={sending || value.length > 15900}
+            >
+              <Icon name={intent === 'focus' ? 'capture' : 'check'} size={14} />
+              {t(intent === 'focus' ? 'chat.steeringFocus' : 'chat.steeringCheck')}
+            </Button>
           ))}
-        </ol>
-      ) : null}
-      <form
-        className="turn-steering-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!sending && value.trim()) void send(value.trim());
-        }}
-      >
-        <Textarea
-          aria-label={label}
-          placeholder={label}
-          value={value}
-          minRows={2}
-          maxRows={6}
-          maxLength={16_000}
-          onChange={(event) => setValue(event.target.value)}
-        />
-        <Button type="submit" size="sm" disabled={!api || !value.trim() || sending} aria-busy={sending}>
-          {t('control.rightRail.steering.send')}
-        </Button>
-      </form>
+        </div>
+        <form
+          className="turn-steering-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!sending && value.trim()) void send(content);
+          }}
+        >
+          {task || linked ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="steering-target"
+              aria-pressed={Boolean(linked)}
+              onClick={() => setInclude(linked ? null : task!.taskId)}
+            >
+              <Icon name={linked ? 'close' : 'plus'} size={14} />
+              {t('chat.steeringLink', { n: (linked ?? task)!.number })}
+            </Button>
+          ) : null}
+          <Textarea
+            ref={editor}
+            chrome="plain"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send(content);
+              }
+            }}
+            aria-label={label}
+            placeholder={label}
+            value={value}
+            minRows={2}
+            maxRows={6}
+            maxLength={16_000}
+            onChange={(event) => write(event.target.value)}
+          />
+          <div className="steering-foot">
+            <span>{content.length > 15000 ? content.length + ' / 16000' : 'Ctrl + Enter'}</span>
+            <Button
+              type="submit"
+              size="sm"
+              loading={sending}
+              disabled={!api || !value.trim() || sending || content.length > 16000}
+              aria-busy={sending}
+            >
+              <Icon name="arrow-up" size={14} />
+              {t('control.rightRail.steering.send')}
+            </Button>
+          </div>
+        </form>
+      </div>
       {failure ? <FailureAlert contextKey="control.rightRail.steering.failed" reason={failure.reason} /> : null}
     </div>
   );

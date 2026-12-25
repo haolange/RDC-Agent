@@ -399,6 +399,17 @@ export function createTerminalResponseGuard(
     }
     const planningFeedback = missionPlanningFeedback();
     if (planningFeedback) return planningFeedback;
+    if (
+      preparedRuntime.intelligentUi === 'required' &&
+      preparedRuntime.activeToolDefinitions.some((tool) => tool.name === 'present_ui')
+    ) {
+      const text = message.content
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('');
+      if (!containsAnswerSurface(text, turnHandle.answerSurfaces))
+        return '# Interactive answer required\nUse present_ui for a useful part of your answer. Include the successful [Interface] link on its own paragraph outside code, with a concise answer. Use the actual result, choices, or a worked example. Do not fabricate evidence. Keep all completion obligations.';
+    }
     const goalClosure =
       turnHandle.requiresApprovedGoalClosure &&
       !(
@@ -448,4 +459,15 @@ export function createTerminalResponseGuard(
       });
     });
   };
+}
+
+export function containsAnswerSurface(text: string, links: ReadonlySet<string>) {
+  const paragraphs = text
+    .replace(/\r/g, '')
+    .replace(/^(?:```|~~~)[\s\S]*?(?:^(?:```|~~~)|$(?![\s\S]))/gm, '')
+    .split(/\n[ \t]*\n/u);
+  return paragraphs.some((p) => {
+    const match = /^\[Interface\]\(([^\s)]+)\)$/u.exec(p.trim());
+    return Boolean(match && links.has(match[1]!));
+  });
 }

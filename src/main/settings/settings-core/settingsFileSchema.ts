@@ -127,6 +127,7 @@ const AgentRuntimeSchema: z.ZodType<AgentRuntimeSettings> = z
       })
       .strict(),
     context: z.object({ compactionThresholdPercent: finite }).strict(),
+    intelligentUi: z.enum(['off', 'auto', 'required']).optional(),
     deliverables: z.partialRecord(z.enum(INVESTIGATION_DELIVERABLES), z.enum(DELIVERABLE_POLICIES)).optional(),
   })
   .strict();

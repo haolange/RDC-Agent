@@ -132,7 +132,7 @@
   padding: var(--space-2) 0 0;
 }
 
-.work-process > .work-process-body {
+.work-process > .ui-reveal > .ui-reveal-layer > .work-process-body {
   /* Reserve the same inset on both sides, including the hanging timeline on the left. */
   margin-inline: clamp(var(--space-5), 4%, calc(var(--space-3) + var(--space-5)));
 }

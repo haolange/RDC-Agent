@@ -276,6 +276,7 @@ export interface AbortAndJoinOptions {
 }
 
 export class TurnHandle {
+  readonly answerSurfaces = new Set<string>();
   readonly sessionKey: string;
   readonly turnId: string;
   /** The owning workflow run. Tool-side outputs must never escape this run. */

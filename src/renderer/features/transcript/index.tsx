@@ -16,7 +16,10 @@ import '../../patterns/Markdown/markdown-code.css';
 export const AgentChat: React.FC<{ mode: AgentMode }> = ({ mode }) => {
   const messageCount = useConversationStore(selectConversationMessageCount);
   const latestMessageActivityAt = useConversationStore(selectLatestMessageActivityAt);
-  const { scrollContainerRef, handleScroll } = useTranscriptScroll(messageCount, latestMessageActivityAt);
+  const { scrollContainerRef, handleScroll, handleClickCapture } = useTranscriptScroll(
+    messageCount,
+    latestMessageActivityAt,
+  );
   const isEmpty = messageCount === 0;
 
   return (
@@ -28,6 +31,7 @@ export const AgentChat: React.FC<{ mode: AgentMode }> = ({ mode }) => {
         className={`chat-messages scrollbar-thin ${isEmpty ? 'chat-messages-empty' : ''}`}
         data-testid="chat-messages"
         onScroll={handleScroll}
+        onClickCapture={handleClickCapture}
       >
         <ConversationThread mode={mode} />
       </div>

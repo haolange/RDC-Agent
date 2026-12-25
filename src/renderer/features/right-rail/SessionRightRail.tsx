@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useWorkspaceValue } from '../../hooks/useWorkspaceValue';
 import { useI18n } from '../../i18n';
 import { FailureAlert } from '../../patterns/FailureAlert';
 import { useProjectStore } from '../../stores/projectStore';
@@ -41,7 +42,7 @@ const RailSection: React.FC<{
  */
 export const SessionRightRail: React.FC = () => {
   const { t } = useI18n();
-  const [tab, setTab] = useState<RailTab>('tasks');
+  const [tab, setTab] = useWorkspaceValue<RailTab>('rail', 'tasks');
   const sessionId = useProjectStore((state) => state.currentSessionId);
   const presentation = useWorkflowStore((state) => state.tracePresentation);
   const traceLoad = useWorkflowStore((state) => state.traceLoad);

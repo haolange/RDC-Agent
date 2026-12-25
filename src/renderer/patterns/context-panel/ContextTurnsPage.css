@@ -73,10 +73,12 @@
 
 .usage-turn-bar {
   min-width: 0;
+  transition: opacity var(--motion-disclosure);
 }
 
 .usage-turn.is-open .usage-turn-bar {
-  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .usage-turn-detail {
@@ -149,10 +151,6 @@
 
   .usage-turn-bar {
     grid-column: 2 / -1;
-  }
-
-  .usage-turn.is-open .usage-turn-bar {
-    display: none;
   }
 }
 

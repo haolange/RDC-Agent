@@ -9,6 +9,7 @@ vi.mock('./DirectTaskTurnLifecycle', async (importOriginal) => ({
 import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import {
+  containsAnswerSurface,
   createApprovedGoalClosingCheck,
   createCaptureRestorationFeedback,
   installCompletionReadinessGaps,
@@ -19,6 +20,7 @@ import { CLOSING_PAUSE_INSTRUCTION } from './ClosingReviewGate';
 import { renderRestorationNotice } from './ReplayInterventionRestoration';
 import { CompletionChecklistError, collectCompletionGaps, type CompletionGap } from './TurnCompletionChecklist';
 import { createTurnCompletionTool } from './TurnControlTools';
+
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
 import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
 import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
@@ -412,4 +414,14 @@ describe('capture restoration guard exits (R2)', () => {
     await expect(paused).rejects.toThrow('[capture_restore] RDC_RESTORE_UNCONFIRMED');
     expect(named).toEqual([['capture_restore'], ['capture_restore'], ['capture_restore']]);
   });
+});
+
+it('requires a standalone, non-code answer link from this turn', () => {
+  const link = 'session://surfaces/0123456789abcdef.json#sha256:' + 'a'.repeat(64);
+  const line = '[Interface](' + link + ')';
+  const links = new Set([link]);
+  expect(containsAnswerSurface('Result\n\n' + line, links)).toBe(true);
+  expect(containsAnswerSurface('Inline ' + line, links)).toBe(false);
+  expect(containsAnswerSurface('~~~md\n\n' + line + '\n\n~~~', links)).toBe(false);
+  expect(containsAnswerSurface(line, new Set())).toBe(false);
 });

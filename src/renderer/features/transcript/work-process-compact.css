@@ -1,11 +1,14 @@
 /* The child process uses the same step lines and rail as the parent. Density only tightens the opened container;
  * it must not create a second tool presentation. */
-.work-process-tool-card.is-compact:not(.is-background-wait) > .work-process-tool-card-expand {
+.work-process-tool-card.is-compact:not(.is-background-wait)
+  > .ui-reveal
+  > .ui-reveal-layer
+  > .work-process-tool-card-expand {
   padding: var(--space-2);
 }
 
 /* background_wait is a runtime event: its line opens straight into what it waited for, without a container. */
-.work-process-tool-card.is-background-wait > .work-process-tool-card-expand {
+.work-process-tool-card.is-background-wait > .ui-reveal > .ui-reveal-layer > .work-process-tool-card-expand {
   margin-top: var(--space-1);
   padding: 0;
   border: 0;

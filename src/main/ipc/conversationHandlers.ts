@@ -286,14 +286,24 @@ function attachmentChannels(state: WorkbenchIpcState): IpcChannelTable {
         label: 'conversation:stageAttachments',
         maxBytes: 96 * 1024 * 1024,
       });
-      return { attachments: await attachmentStagingService.stage(request.items, request.composerScopeKey) };
+      const current = state.currentSessionId ? sessionRecordStore.readSession(state.currentSessionId) : null;
+      const attachments = await attachmentStagingService.stage(request.items, request.composerScopeKey);
+      if (current && request.composerScopeKey === current.projectId + ':' + current.sessionId) {
+        try {
+          await attachmentStagingService.retainDrafts(current.sessionPath, request.composerScopeKey, attachments);
+        } catch (error) {
+          await attachmentStagingService.releaseDrafts(attachments.map((a) => a.stagingId));
+          throw error;
+        }
+      }
+      return { attachments };
     },
     'conversation:releaseAttachments': async (_event, ...rawArgs: unknown[]) => {
       const [request] = parseIpcArgs(ConversationReleaseAttachmentsArgsSchema, rawArgs, {
         label: 'conversation:releaseAttachments',
         maxBytes: 8 * 1024,
       });
-      return { released: attachmentStagingService.release(request.stagingIds) };
+      return { released: await attachmentStagingService.releaseDrafts(request.stagingIds) };
     },
     'conversation:getAttachmentPreview': async (_event, ...rawArgs: unknown[]) => {
       try {

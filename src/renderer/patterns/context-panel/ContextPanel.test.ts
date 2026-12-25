@@ -268,6 +268,7 @@ it('opens a category from the overview onto its items, and going back returns fo
     (label) => label.textContent,
   );
   expect(names).toEqual(['contextBreakdown.category.tools', 'Run command', 'Read file']);
+  expect(page().querySelector('[data-node-id="tools"] .context-explorer-body')?.firstElementChild?.tagName).toBe('UL');
   expect(page().textContent).not.toContain('artifact_read');
   expect(page().querySelector('.context-composition-facts')?.textContent).toContain('General');
 
@@ -277,7 +278,7 @@ it('opens a category from the overview onto its items, and going back returns fo
   expect(document.activeElement).toBe(legendRow('tools'));
 });
 
-it('says a request stored whole by an earlier version cannot be shown and where to clear it, not to retry', async () => {
+it('shows an unavailable breakdown for an older request without suggesting a retry', async () => {
   data.getContextComposition.mockReset().mockRejectedValue(new Error('STORAGE_SCHEMA: 001-request-2.json'));
   await render();
   await press(indicator());

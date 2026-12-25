@@ -6,7 +6,7 @@
 import { ownsReplayLifecycle, type AgentAccessCeiling } from '@shared/types/agentManifest';
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
 import { INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
-import { isSubagentScopeId } from '@shared/utils/executionScope';
+
 import { toolToDefinition } from '../agent/AgentTool';
 import { toolValidator } from '../core/ToolValidator';
 import { createToolSearchTool, getPrimitiveTools } from '../tools';
@@ -227,7 +227,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
         turnMission: () => turnHandle?.subagentBudget.investigationMission ?? null,
       }),
       // A subagent's answer reaches its parent, never the person, so it has no answer to show an interface in.
-      ...(sessionId && isSubagentScopeId(sessionId) ? [] : [createPresentUiTool(sessionId)]),
+      createPresentUiTool(sessionId, turnHandle?.answerSurfaces),
       ...this.deps.subagentTools.createSubagentTools(agentId, sessionId, turnHandle),
       ...(this.deps.backgroundTools?.createTools(agentId, sessionId, turnHandle) ?? []),
     ];

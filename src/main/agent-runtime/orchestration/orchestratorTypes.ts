@@ -147,6 +147,7 @@ export interface RuntimeToolResolver {
 }
 
 export interface PreparedAgentRuntime {
+  intelligentUi?: 'off' | 'auto' | 'required';
   /** Canonical prompt finalized before estimation, cache compilation and runtime fingerprinting. */
   promptPlan: PromptPlan;
   runtimeTools: ResolvedRuntimeTools;

@@ -53,13 +53,6 @@
   animation: none;
 }
 
-.context-breakdown-window-note {
-  margin: 0;
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-}
-
 .context-breakdown-scale {
   display: flex;
   flex-direction: column;

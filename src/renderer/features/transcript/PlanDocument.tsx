@@ -2,11 +2,9 @@ import React, { useMemo } from 'react';
 import { splitPlanAppendix } from '@shared/utils/planAppendix';
 import { useI18n } from '../../i18n';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
-import { Details } from '../../ui/Details';
 import { Skeleton } from '../../ui/Skeleton';
 import { useAsyncValue } from '../../lib/useAsyncValue';
 import { usePlanReviewActions } from './usePlanReviewActions';
-import { planAppendixMarkdown } from './planPreview';
 import type { ConversationPlanReview } from '@shared/types/planReview';
 import './plan-document.css';
 
@@ -44,7 +42,7 @@ export function usePlanDocument(plan: ConversationPlanReview, sessionId: string 
   };
 }
 
-/** The plan as a person reads it: the body and the folded execution appendix. */
+/** The plan as a person reads it: only the body, keeping execution data in the original artifact. */
 export const PlanDocumentBody: React.FC<{ document: PlanDocument }> = ({ document }) => {
   const { t } = useI18n();
   return (
@@ -54,19 +52,7 @@ export const PlanDocumentBody: React.FC<{ document: PlanDocument }> = ({ documen
           <Skeleton shape="line" count={5} />
         </div>
       ) : document.markdown ? (
-        <>
-          <MessageMarkdown content={document.parts.body} />
-          {document.parts.appendix ? (
-            <Details
-              variant="inline"
-              className="plan-document__appendix"
-              data-testid="plan-appendix"
-              summary={t('chat.planReviewExecutionReferences')}
-            >
-              <MessageMarkdown content={planAppendixMarkdown(document.parts.appendix)} />
-            </Details>
-          ) : null}
-        </>
+        <MessageMarkdown content={document.parts.body} />
       ) : null}
     </div>
   );

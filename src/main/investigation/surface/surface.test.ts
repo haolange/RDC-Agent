@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { subagentScopeId } from '@shared/utils/executionScope';
 import { parseSurfaceLink } from '@shared/types/surface';
+import { grantDelegatedArtifactAccess } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { RdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
 import {
   baselineWorld,
@@ -650,6 +652,47 @@ const rejection = async (write: () => Promise<unknown>): Promise<readonly string
 const gpuResult = { from: 'toolOutput', toolOutput: RESULT_URI, pointer: '/result/frame/gpu_ms' } as const;
 
 describe('chat surfaces', () => {
+  it('restricts delegated bindings and keeps a child answer readable after its grant closes', async () => {
+    const { resolver, deps } = await setup();
+    const child = subagentScopeId(SESSION_ID, 'demo');
+    const spec = chat([{ id: 'gpu', type: 'stat', label: 'GPU', value: gpuResult }]);
+    const empty = grantDelegatedArtifactAccess(child, SESSION_ID, [], [], resolver);
+    try {
+      await expect(writeChatSurface(child, spec, deps)).rejects.toThrow(ChatSurfaceRejected);
+    } finally {
+      empty();
+    }
+    const release = grantDelegatedArtifactAccess(child, SESSION_ID, [RESULT_URI], [], resolver);
+    const { link } = await writeChatSurface(child, spec, deps).finally(release);
+    expect(await readChatSurface(SESSION_ID, link, deps)).toMatchObject({
+      ok: true,
+      surface: { nodes: { gpu: { value: { value: 4.25 } } } },
+    });
+    await expect(writeChatSurface(child, spec, deps)).rejects.toThrow();
+  });
+  it('pins the measured input of a what-if model and rejects property access', async () => {
+    const { deps } = await setup();
+    const model = {
+      id: 'sim',
+      type: 'simulation',
+      title: 'Example',
+      inputs: { base: gpuResult },
+      controls: [{ name: 'scale', min: 0.5, max: 2, step: 0.1, initial: 1, label: 'Scale' }],
+      series: [{ label: 'Estimate', expression: 'base * scale ** 2' }],
+    } as const;
+    const { link } = await writeChatSurface(SESSION_ID, { root: 'sim', components: [model] }, deps);
+    expect(await readChatSurface(SESSION_ID, link, deps)).toMatchObject({
+      ok: true,
+      surface: { nodes: { sim: { inputs: { base: { value: 4.25 } } } } },
+    });
+    await expect(
+      writeChatSurface(
+        SESSION_ID,
+        { root: 'sim', components: [{ ...model, series: [{ label: 'bad', expression: 'base.constructor' }] }] },
+        deps,
+      ),
+    ).rejects.toThrow(ChatSurfaceRejected);
+  });
   it('round-trips a workspace usage action in a chat surface', async () => {
     const { deps } = await setup();
     const usage = {
@@ -663,25 +706,24 @@ describe('chat surfaces', () => {
     expect(read.surface.nodes.usage).toEqual({ type: 'actions', items: usage.items });
   });
 
-  it('rejects every component outside the chat catalog in one pass', async () => {
+  it('renders diagrams and headings in answers and still refuses an unknown component', async () => {
     const { deps } = await setup();
-    const problems = await rejection(
-      async () =>
-        await writeChatSurface(
-          SESSION_ID,
-          chat([
-            { id: 'flow', type: 'diagram', title: 'Flow', mermaid: 'graph TD; a-->b' },
-            { id: 'title', type: 'heading', text: 'Title' },
-          ]),
-          deps,
-        ),
+    const { link } = await writeChatSurface(
+      SESSION_ID,
+      chat([
+        { id: 'flow', type: 'diagram', title: 'Flow', mermaid: 'graph TD; a-->b' },
+        { id: 'title', type: 'heading', text: 'Title' },
+      ]),
+      deps,
     );
-    expect(problems).toEqual([
-      expect.stringMatching(/^components\/1\/type: a chat surface holds these component types: .*stat/),
-      expect.stringMatching(/^components\/2\/type: a chat surface holds/),
-    ]);
+    expect(await readChatSurface(SESSION_ID, link, deps)).toMatchObject({
+      ok: true,
+      surface: { nodes: { flow: { type: 'diagram' }, title: { text: 'Title' } } },
+    });
+    await expect(
+      writeChatSurface(SESSION_ID, { root: 'x', components: [{ id: 'x', type: 'iframe' }] }, deps),
+    ).rejects.toThrow(ChatSurfaceRejected);
   });
-
   it('reports every binding that does not resolve and stores nothing', async () => {
     const { deps, resolver } = await setup();
     const problems = await rejection(

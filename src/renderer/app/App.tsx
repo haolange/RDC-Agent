@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { DebuggerPage } from '../features/transcript/DebuggerPage';
 import { UserMenu } from '../shell/UserMenu';
 import { TitleBar } from '../shell/TitleBar';
@@ -8,6 +8,9 @@ import { useComposer } from '../features/composer/useComposer';
 import { AppShell } from '../shell/AppShell';
 import { WindowControls } from '../shell/TitleBar/WindowControls';
 import { useLayoutStore } from '../stores/layoutStore';
+import { attachWorkspace } from '../stores/workspaceStore';
+import { useElectronApi } from '../hooks/useElectronApi';
+import { notify as workspaceNotice } from '../stores/notificationStore';
 import { useProjectStore } from '../stores/projectStore';
 import { useCurrentSessionView } from '../stores/sessionRecordStore';
 import { useSessionStore } from '../stores/sessionStore';
@@ -99,6 +102,12 @@ const WorkbenchApp: React.FC = () => {
     void toggleLeftSidebar();
   }, [layout, toggleLeftSidebar]);
 
+  const workspaceId = useProjectStore((state) => state.currentSessionId);
+  const workspaceApi = useElectronApi()?.session;
+  useLayoutEffect(() => {
+    if (workspaceId && workspaceApi?.readWorkspace)
+      return attachWorkspace(workspaceId, workspaceApi, (e) => workspaceNotice.failure(e, t, 'chat.workspaceFailed'));
+  }, [workspaceId, workspaceApi, t]);
   const composer = useComposer({
     effectiveLeftCollapsed: layout.effectiveLeftCollapsed,
     leftToggleDisabled: layout.leftToggleDisabled,

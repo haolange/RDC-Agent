@@ -47,7 +47,7 @@ const actions = {
 };
 vi.mock('./usePlanReviewActions', () => ({ usePlanReviewActions: () => actions }));
 
-it('shows the reader-facing body and keeps the execution appendix collapsed', async () => {
+it('shows the reader-facing body and omits the execution appendix', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const { PlanReviewPanel } = await import('./PlanReviewPanel');
   const host = document.createElement('div');
@@ -71,15 +71,11 @@ it('shows the reader-facing body and keeps the execution appendix collapsed', as
     );
     await act(async () => undefined);
     const panel = document.querySelector('[data-testid="plan-review-panel"]')!;
-    const [body, references] = [...panel.querySelectorAll('[data-markdown]')].map((node) => node.textContent ?? '');
+    const [body] = [...panel.querySelectorAll('[data-markdown]')].map((node) => node.textContent ?? '');
     expect(body).toContain('先读阴影 pass 前后的同一区域读数');
     expect(body).not.toContain('shadow-before.json');
-    const appendix = panel.querySelector<HTMLDetailsElement>('[data-testid="plan-appendix"]')!;
-    expect(appendix.open).toBe(false);
-    expect(appendix.querySelector('summary')?.textContent).toBe('chat.planReviewExecutionReferences');
-    expect(references).toContain('shadow-before.json');
-    expect(references).toContain('### Investigation execution contract');
-    expect(references).not.toContain('Execution references');
+    expect(panel.textContent).not.toContain('shadow-before.json');
+    expect(panel.textContent).not.toContain('Investigation execution contract');
     for (const label of ['chat.planReviewExport', 'chat.planReviewSave', 'chat.planReviewCopy']) {
       expect(panel.querySelector(`[aria-label="${label}"]`)?.getAttribute('data-tooltip')).toBe(label);
     }

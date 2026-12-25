@@ -28,6 +28,7 @@ const SHIPPED_ENTRIES = [
   'src/main/workers/turnPreparationWorker.ts',
   'src/preload/index.ts',
   'src/renderer/main.tsx',
+  'src/renderer/patterns/presentation/simulation.worker.ts',
   'src/renderer/platform/devStyles.ts',
 ];
 const TOOLING_CONFIGS = ['electron.vite.config.ts', 'vite.renderer.config.ts', 'vitest.config.ts'];

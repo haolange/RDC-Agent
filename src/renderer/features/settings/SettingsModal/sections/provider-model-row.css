@@ -1,10 +1,14 @@
 /* Model rows sit in the list's container: a hairline between rows; an opened row lifts a step. */
 .settings-model-row {
   display: grid;
-  gap: var(--space-2);
+
   padding: var(--space-3) var(--space-4);
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
+}
+
+.settings-model-row > .ui-reveal > .ui-reveal-layer {
+  padding-block-start: var(--space-2);
 }
 
 .settings-model-row + .settings-model-row {

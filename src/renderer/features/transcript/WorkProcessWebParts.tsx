@@ -1,4 +1,5 @@
 import React from 'react';
+import { Reveal } from '../../ui/Reveal';
 import { useI18n } from '../../i18n';
 import { formatBytes } from '../../lib/formatBytes';
 import { FaviconImage } from '../../patterns/FaviconImage';
@@ -161,11 +162,11 @@ export const ReadGroupRow: React.FC<{
               <WebPillStrip pages={row.pages} />
             </div>
           )}
-          {expanded ? (
+          <Reveal open={expanded}>
             <div className="work-process-tool-card-expand">
               <ol className="work-process-steps work-process-web-group-members">{row.members.map(renderMember)}</ol>
             </div>
-          ) : null}
+          </Reveal>
         </div>
       </div>
     </li>

@@ -9,6 +9,7 @@ import { ScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { useNestedWorkProcessContent, type WorkProcessContentProps } from './workProcessContentContext';
 import { SubagentCallDetails } from './SubagentCallDetails';
 import { DelegationDiagnostics } from './DelegationDiagnostics';
+import { useDelegationContent } from './useDelegationContent';
 import { DelegationBody } from './DelegationBody';
 import { WorkDisclosure } from './WorkDisclosure';
 import { subagentResultErrorCode, subagentTraceRetriable, type SubagentWorkRow } from './subagentRowModel';
@@ -25,12 +26,14 @@ function NestedWorkProcess(props: WorkProcessContentProps) {
 
 export function SubagentRowBody({
   id,
+  task,
   row,
   sessionId,
   state,
   disclosure,
 }: {
   id: string;
+  task: ReturnType<typeof useDelegationContent>;
   row: SubagentWorkRow;
   sessionId?: string | null;
   state: SubagentRowState;
@@ -40,7 +43,7 @@ export function SubagentRowBody({
   const openAgentSettings = useSettingsNavigationStore((store) => store.openAgent);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const { page, loading, headerLoading, hasEarlier, loadEarlier, retry, header, status } = state;
-  const { expanded, workOpen, finalOpen, factsOpen, constraintsOpen, toggle } = disclosure;
+  const { workOpen, finalOpen, factsOpen, constraintsOpen, toggle } = disclosure;
   const delegation = {
     sessionId,
     parentToolCallId: row.id,
@@ -48,6 +51,12 @@ export function SubagentRowBody({
     executionId: header?.executionId,
     generation: header?.generation,
   };
+  const finalContent = useDelegationContent({
+    ...delegation,
+    kind: 'final',
+    open: finalOpen && !state.finalShownInProcess,
+    available: state.finalAvailable,
+  });
   // Earlier steps load above what the reader sees; the transcript keeps its reading position.
   const loadEarlierWithAnchor = React.useCallback(async () => {
     const scroller = bodyRef.current?.closest('.chat-messages') as HTMLElement | null;
@@ -102,19 +111,8 @@ export function SubagentRowBody({
         </InlineError>
       ) : null}
       <div className="work-process-subagent-task" aria-label={t('chat.subagentTask')}>
-        {headerLoading ? (
-          <span role="status" aria-label={t('chat.subagentLoading')}>
-            <Skeleton shape="line" inline />
-          </span>
-        ) : null}
         {!headerLoading && !header && row.task ? <p className="work-process-subagent-task-text">{row.task}</p> : null}
-        <DelegationBody
-          {...delegation}
-          kind="task"
-          taskDisclosure={{ factsOpen, constraintsOpen, toggle }}
-          open={expanded}
-          available={!!header?.taskAvailable}
-        />
+        <DelegationBody content={task} kind="task" taskDisclosure={{ factsOpen, constraintsOpen, toggle }} />
         {!headerLoading && header?.taskUnavailableReason ? (
           <span className="work-process-subagent-note">{t('chat.subagentContentUnavailable')}</span>
         ) : null}
@@ -123,6 +121,7 @@ export function SubagentRowBody({
         title={t('chat.subagentProcess')}
         preview={state.processPreview}
         open={workOpen}
+        pending={(loading || headerLoading) && !page.steps.length && !page.error}
         onToggle={() => toggle('workOpen')}
         bodyClassName="work-process-subagent-process-body"
       >
@@ -160,13 +159,14 @@ export function SubagentRowBody({
         title={t('chat.subagentFinal')}
         preview={state.finalPreview}
         open={finalOpen}
+        pending={finalContent.pending}
         onToggle={() => toggle('finalOpen')}
         disabled={!state.finalAvailable}
       >
         {state.finalShownInProcess ? (
           <span className="work-process-subagent-note">{t('chat.subagentFinalShownAbove')}</span>
         ) : (
-          <DelegationBody {...delegation} kind="final" open={finalOpen} available={state.finalAvailable} />
+          <DelegationBody sessionId={sessionId} kind="final" content={finalContent} />
         )}
       </WorkDisclosure>
       <div className="work-process-subagent-details">

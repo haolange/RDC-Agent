@@ -184,6 +184,8 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
 
   'session:list': 'read',
   'session:create': 'mutation',
+  'session:readWorkspace': 'read',
+  'session:saveWorkspace': 'mutation',
   'session:rename': 'mutation',
   'session:remove': 'mutation',
   'session:open': 'mutation',

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { Reveal } from './Reveal';
 import './Disclosure.css';
 import { Chevron } from './Chevron';
 
@@ -50,11 +51,11 @@ export function Disclosure({
         </button>
         {trailing ? <div className="ui-disclosure-trailing">{trailing}</div> : null}
       </div>
-      {open ? (
+      <Reveal open={open}>
         <div id={bodyId} className={cn('ui-disclosure-body', bodyClassName)}>
           {children}
         </div>
-      ) : null}
+      </Reveal>
     </div>
   );
 }

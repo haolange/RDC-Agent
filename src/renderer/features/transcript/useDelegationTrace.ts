@@ -339,7 +339,7 @@ export function useDelegationTrace(
 
   return {
     page,
-    loading,
+    loading: loading || (historyOpen && !!page.header && earliest === null && !page.error),
     headerLoading,
     hasEarlier: earliest !== null && earliest > 0,
     loadEarlier,

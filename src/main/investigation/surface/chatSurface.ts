@@ -3,8 +3,13 @@ import { ZodError } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
 import { formatSurfaceLink, parseSurfaceLink } from '@shared/types/surface';
+import { isSubagentScopeId } from '@shared/utils/executionScope';
 import { rdcExecutionReceipts, type RdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
-import { delegatedArtifactOwner } from '../../sessions/artifacts/DelegatedArtifactAccess';
+import {
+  grantDelegatedOutput,
+  delegatedArtifactOwner,
+  delegatedArtifactReferences,
+} from '../../sessions/artifacts/DelegatedArtifactAccess';
 import {
   sessionArtifactResolver,
   type SessionArtifactResolver,
@@ -45,9 +50,13 @@ export class ChatSurfaceRejected extends Error {
 
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-async function closureOf(deps: ChatSurfaceDeps, sessionId: string): Promise<BindingClosure> {
+async function closureOf(
+  deps: ChatSurfaceDeps,
+  sessionId: string,
+  grant?: ReadonlyMap<string, string>,
+): Promise<BindingClosure> {
   const snapshot = await deps.service.snapshot(sessionId);
-  return sessionClosure(
+  const all = sessionClosure(
     sessionId,
     {
       resolver: deps.resolver,
@@ -56,6 +65,20 @@ async function closureOf(deps: ChatSurfaceDeps, sessionId: string): Promise<Bind
     },
     snapshot.lookup(),
   );
+  if (!grant) return all;
+  const permits = (kind: 'evidence' | 'experiment' | 'world_state' | 'claim', id: string) => {
+    const entry = snapshot.currentRecordVersion(kind, id);
+    return Boolean(entry && grant.get(entry.contentUri) === bareInvestigationHash(entry.contentHash));
+  };
+  return {
+    ...all,
+    owner: 'the delegation',
+    claim: (id) => (permits('claim', id) ? all.claim(id) : null),
+    evidence: (id) => (permits('evidence', id) ? all.evidence(id) : null),
+    experiment: (id) => (permits('experiment', id) ? all.experiment(id) : null),
+    worldState: (id) => (permits('world_state', id) ? all.worldState(id) : null),
+    imageHash: (uri) => (grant.has(uri) && grant.get(uri) === all.imageHash(uri) ? grant.get(uri) : undefined),
+  };
 }
 
 /** Each Zod issue as its path and message; a union reports the branch that came closest. */
@@ -77,17 +100,22 @@ async function pinToolOutputs(value: unknown, hashOf: (uri: string) => Promise<s
   if (!value || typeof value !== 'object') return value;
   const pinned: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) pinned[key] = await pinToolOutputs(item, hashOf);
-  if (typeof pinned.toolOutput === 'string' && pinned.expectedHash === undefined) {
+  if (typeof pinned.toolOutput === 'string') {
     const hash = await hashOf(pinned.toolOutput);
-    if (hash) pinned.expectedHash = `sha256:${hash}`;
+    if (hash && pinned.expectedHash === undefined) pinned.expectedHash = `sha256:${hash}`;
   }
   return pinned;
 }
 
-async function toolOutputHash(deps: ChatSurfaceDeps, sessionId: string, uri: string): Promise<string | null> {
+async function toolOutputHash(
+  deps: ChatSurfaceDeps,
+  sessionId: string,
+  uri: string,
+  expectedHash?: string,
+): Promise<string | null> {
   try {
     if (parseSessionArtifactUri(uri).category !== 'tool-outputs') return null;
-    return (await deps.resolver.load(sessionId, uri)).fileHash;
+    return (await deps.resolver.load(sessionId, uri, { expectedHash })).fileHash;
   } catch {
     // A URI that does not read stays unpinned; the component that binds it names the failure.
     return null;
@@ -104,21 +132,35 @@ export async function writeChatSurface(
   input: unknown,
   deps: ChatSurfaceDeps = DEFAULT_DEPS,
 ): Promise<{ link: string; echo: SurfaceResolution['echo'] }> {
-  if (delegatedArtifactOwner(sessionId))
-    throw new AppError('INVESTIGATION_SESSION_DENIED', 'a chat surface belongs to the conversation’s own answer');
+  const owner = delegatedArtifactOwner(sessionId);
+  if (!owner && isSubagentScopeId(sessionId)) throw new AppError('INVESTIGATION_SESSION_DENIED');
+  const target = owner ?? sessionId;
+  const refs = delegatedArtifactReferences(sessionId);
+  const grant = refs ? new Map(refs.map((r) => [r.uri, bareInvestigationHash(r.hash)])) : undefined;
   const parsed = CHAT_SURFACE.safeParse(input);
   if (!parsed.success) throw new ChatSurfaceRejected(issueLines(parsed.error.issues));
   const spec: SurfaceSpec = CHAT_SURFACE.parse(
-    await pinToolOutputs(parsed.data, (uri) => toolOutputHash(deps, sessionId, uri)),
+    await pinToolOutputs(parsed.data, async (uri) => {
+      if (grant && !grant.has(uri)) throw new ChatSurfaceRejected(['tool result is outside this delegation']);
+      const hash = await toolOutputHash(deps, target, uri, grant?.get(uri));
+      if (grant && !hash) throw new ChatSurfaceRejected(['tool result no longer matches the delegation']);
+      return hash;
+    }),
   );
-  const { failures, echo } = resolveSurface('chat', spec, { closure: await closureOf(deps, sessionId), report: null });
+  const { failures, echo } = resolveSurface('chat', spec, {
+    closure: await closureOf(deps, target, grant),
+    report: null,
+  });
   if (failures.length) throw new ChatSurfaceRejected(failures);
   const bytes = Buffer.from(JSON.stringify(spec), 'utf8');
   const hash = sha256(bytes);
   const name = hash.slice(0, 16);
-  deps.resolver.write(sessionId, formatSessionArtifactUri('surfaces', `${name}.json`), bytes, {
+  if (owner && delegatedArtifactOwner(sessionId) !== owner) throw new AppError('INVESTIGATION_SESSION_DENIED');
+  const uri = formatSessionArtifactUri('surfaces', `${name}.json`);
+  deps.resolver.write(target, uri, bytes, {
     mimeType: 'application/json',
   });
+  if (owner) grantDelegatedOutput(sessionId, uri, hash);
   return { link: formatSurfaceLink(name, `sha256:${hash}`), echo };
 }
 

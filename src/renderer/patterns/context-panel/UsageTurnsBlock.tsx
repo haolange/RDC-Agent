@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import { formatTokenCount } from '@shared/utils/tokens';
+import { Reveal } from '../../ui/Reveal';
+import { useWorkspaceValue } from '../../hooks/useWorkspaceValue';
 import { useI18n } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { formatClockTime } from '../../lib/formatTime';
@@ -148,7 +150,7 @@ const lastOwnRequest = (group: UsageGroup): ContextRequestRef | null =>
 /** One turn as a row that opens onto the context of its last request and its calls. */
 function GroupRow({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest: OpenRequest }) {
   const { t, language } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useWorkspaceValue<boolean>(`usage.turn.${group.key}`, false);
   const [linkedId, setLinkedId] = useState<ContextUsageBreakdownId | null>(null);
   const detailId = useId();
   const bar = contextBar(group, t);
@@ -159,7 +161,7 @@ function GroupRow({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest: 
         className="usage-turn-head"
         aria-expanded={open}
         aria-controls={detailId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
       >
         <Chevron open={open} />
         <span className="usage-turn-title">
@@ -184,7 +186,7 @@ function GroupRow({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest: 
           ) : null}
         </span>
       </PlainButton>
-      {open ? (
+      <Reveal open={open}>
         <div id={detailId} className="usage-turn-detail">
           {bar ? (
             <section className="usage-turn-section">
@@ -220,7 +222,7 @@ function GroupRow({ group, onOpenRequest }: { group: UsageGroup; onOpenRequest: 
           {/* The table's own header names the calls: a title above it would be a line with one word on it. */}
           <CallTable group={group} onOpenRequest={onOpenRequest} />
         </div>
-      ) : null}
+      </Reveal>
     </li>
   );
 }

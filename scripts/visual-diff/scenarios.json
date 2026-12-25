@@ -283,6 +283,63 @@
  },
  "scenarios": [
   {
+   "id": "session-workspace",
+   "setup": [
+    {
+     "preset": "project"
+    },
+    {
+     "waitFor": ".project-item .session-item-icon-button"
+    },
+    {
+     "click": true,
+     "selector": ".project-item .session-item-icon-button",
+     "waitMs": 500
+    },
+    {
+     "click": true,
+     "testId": "sidebar-project-new-session",
+     "waitMs": 1800
+    },
+    {
+     "reload": true,
+     "waitMs": 2400
+    }
+   ],
+   "steps": [
+    {
+     "waitFor": ".composer-textarea"
+    },
+    {
+     "type": "Workspace draft",
+     "selector": ".composer-textarea",
+     "waitMs": 500
+    },
+    {
+     "click": true,
+     "testId": "composer-usage-indicator",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "testId": "context-panel-open-composition",
+     "waitMs": 600
+    },
+    {
+     "click": true,
+     "testId": "context-panel-open-tab",
+     "waitMs": 600
+    },
+    {
+     "waitFor": ".workspace-strip"
+    },
+    {
+     "waitFor": ".context-panel .ui-empty-state-title"
+    }
+   ],
+   "settleMs": 1000
+  },
+  {
    "id": "welcome",
    "steps": [],
    "settleMs": 1200

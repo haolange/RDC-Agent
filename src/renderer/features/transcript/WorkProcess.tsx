@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useI18n } from '../../i18n';
 import { withLanguage } from '../../i18n/messages';
 import { ActiveSignalText } from '../../ui/ActiveSignalText';
+import { Reveal } from '../../ui/Reveal';
 import { Chevron } from '../../ui/Chevron';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { PlainButton } from '../../ui/PlainButton';
@@ -47,7 +48,7 @@ const WorkProcessBody: React.FC<WorkProcessProps> = ({ trace, sessionId, answer,
   // Waiting on the person is not work: the header stops its signal, but the window keeps following the plan card.
   const running = inProgress && !awaitsPlanReview(trace);
   const showAll = useAppSettingsStore((state) => state.settings.appearance.workProcessExpansion) === 'all';
-  const [expanded, toggle] = useScopedWorkDisclosure(
+  const [expanded, toggle, manual] = useScopedWorkDisclosure(
     'root',
     inProgress || showAll || trace.status === 'error' || trace.status === 'stopped' || presentation.failureCount > 0,
   );
@@ -127,9 +128,14 @@ const WorkProcessBody: React.FC<WorkProcessProps> = ({ trace, sessionId, answer,
         <Chevron open={expanded} size={12} className="work-process-caret" />
       </PlainButton>
 
-      <WorkProcessFoldProvider value={!expanded}>
-        <WorkProcessContent presentation={presentation} sessionId={sessionId} active={inProgress} />
-      </WorkProcessFoldProvider>
+      {/* Completion replaces Working with the answer in one commit; a retained copy would push the thread twice. */}
+      <Reveal open={expanded} animate={manual}>
+        {(visible) => (
+          <WorkProcessFoldProvider value={!visible}>
+            <WorkProcessContent presentation={presentation} sessionId={sessionId} active={inProgress} />
+          </WorkProcessFoldProvider>
+        )}
+      </Reveal>
     </section>
   );
 };

@@ -551,7 +551,7 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 - **打开与读写**：服务只有两个入口。`snapshot` 打开会话的不可变快照：本进程按会话排队，取目录锁，先做事务恢复，再异步读取索引、manifest 与正文并按 hash 校验，打开时一次完成 supersede 修复与 ready→stale 刷新（有变更即在同一把锁内提交并重载）；之后的查询（记录、版本、引用解析、记录图、投影、lookup）都在内存里完成。`writeRecord` 在同一排队与锁内基于新打开的快照校验后提交，提交同步落盘。一次收尾检查、一次工具调用、一次 IPC 读取各打开一份快照，快照不跨写入持有。
 - **读取**：renderer 读取正文的唯一通道是 `investigation:read`；投影携带完整 `contentHash`。图像经 `conversation:resolveMedia` 带记录登记的 `expectedHash` 读取，字节已变则返回 `MEDIA_HASH_MISMATCH`，界面显示「证据不可读」。
 - **视觉报告（`visual_report` / `VisualReport`）**：一版 ready 报告的 Canvas surface，记录里只有绑定，没有数值。正文是一棵组件树：`surface.components` 平铺，各带 `id`，`root` 指向根，布局组件（stack、row、grid、card、tabs、collapsible）按 `children` 或 `tabs[].child` 引用子组件；组件目录、canvas 白名单与限额在 `src/main/investigation/surface/surfaceSpecSchema.ts`，`surfaceTreeIssues` 一次报全树的缺陷（root 或子组件不存在、组件被引用不止一次、不可达或成环、深过 6 层、`text` 的 `{name}` 占位与 `values` 不一致）。`highlights` 列出至多 3 个 stat / imageCompare / chart 组件，供结果卡显示。它不是记录图的节点（Kind Registry 的 `graph: false`）：索引校验、列表、记录图与读修复都不解析它的正文，只有读这一条时才解析；正文不合当前 schema 时只有这一条读出点名它的 `INVESTIGATION_SCHEMA_INVALID`，其余记录、完成门与技术报告照常。数字绑定闭包内已收口实验的测量（五份回执已验签、某相某统计量，可按 Draw 与 counter 收窄，派生只一层：差、比、百分比变化）或证据引用的工具结果（结果 JSON 文本加 RFC 6901 指针）；表格与图表行同样取自证据指针；图像须是闭包内实验或证据登记过的图，按 hash 绑定。`src/main/investigation/surface/resolveSurface.ts` 是唯一的解析器：写入模式一次报全所有失败的组件（`components/<id>: reason`）并把解析出的值逐行回显给模型，读取模式逐组件解析，失败的组件标「不可读」而其余照常。被引工具结果字节已变时整份视觉报告不可读（`S-CTX-01`）；证据被新版本取代只让引用它的组件不可读。读取另算 `reportCurrent`：绑定的报告版本是否仍是会话当前版本。动作是闭集：`ask` 带一句追问，由工作台 Composer 作为下一条用户消息发出；`exportDeveloperReport` 由主进程解析成绑定的报告版本。除通用组件外另有调查组件，同样只存绑定：论断、实验（取闭包内的记录与主进程派生的 figure）、像素证据（图像区域加读数行）、Pass 图（节点与边各引一条闭包内论断或证据，主进程按被引记录定线型：观察所得的论断或证据为实线，重建或推断为虚线）、资源生命周期（证据指针指向的使用行，事件 id 加读写标志；父对象自称 `truncated` / `partial` 时标「不完整」）、GPU 耗时（已收口实验的测量或带时间格式的行，按耗时降序）、Shader 差异（两处证据指针指向的文本，须不同）、跨 capture 对齐（每列一个 world state，每格论断的 world state 须属于该列的 capture）、像素采样（每格一个证据指针，指向 `[r, g, b]` 或 `[r, g, b, a]` 数组，与该行首格相同标「不变」）、证据链（闭包内的论断与证据，按论证顺序）。
-- **聊天界面（chat surface）**：General 用 `present_ui` 在终答里放一个小界面，组件树与视觉报告同一格式，按 chat 白名单校验：不含 heading、diagram、experiment、passGraph、resourceLifetime、shaderDiff、captureAlignment，至多 24 个组件、嵌套 4 层，动作只有 `ask`。绑定闭包是会话当前的全部记录、本会话工具回执列出的图像和会话自己的工具结果：组件可直接写 `toolOutput`（`session://tool-outputs/...`）加 JSON 指针，主进程写入时补上该结果当时字节的 `expectedHash`；视觉报告的闭包拒绝这种绑定，只经它引用的 Evidence 取工具结果。写入一次报全 schema 与绑定的全部失败并回显解析出的值，通过后把规范化的 spec 按内容寻址写成 `session://surfaces/<sha256 前 16 位>.json`，返回带 `#sha256:<64 hex>` 的链接，模型把链接单独成段写进终答（`src/main/investigation/surface/chatSurface.ts`）。子代理的答复只回到父代理，不提供这个工具；委派 scope 调用时返回 `INVESTIGATION_SESSION_DENIED`。读取时重新解析：字节已变则整份不显示，某条记录不再可绑定只让对应组件不可读。
+- **聊天界面（chat surface）**：主、子 Agent 均可用 `present_ui` 为本轮终答组合界面。共享视觉报告组件并支持参数模拟，聊天上限 48 个组件、6 层，动作限 `ask` 与 `openUsageReport`。模拟只接受有界数值表达式，由 Worker 采样，不执行模型代码，不生成实测回执。主子回复和独立阅读共用展示组件。绑定输入、格式枚举和表达式只用于解析与计算。界面标明模拟，呈现参数、结果和单位。绑定闭包是会话当前的全部记录、本会话工具回执列出的图像和会话自己的工具结果：组件可直接写 `toolOutput`（`session://tool-outputs/...`）加 JSON 指针，主进程写入时补上该结果当时字节的 `expectedHash`；视觉报告的闭包拒绝这种绑定，只经它引用的 Evidence 取工具结果。写入一次报全 schema 与绑定的全部失败并回显解析出的值，通过后把规范化的 spec 按内容寻址写成 `session://surfaces/<sha256 前 16 位>.json`，返回带 `#sha256:<64 hex>` 的链接，模型把链接单独成段写进终答（`src/main/investigation/surface/chatSurface.ts`）。子 Agent 只可绑定委派授权的记录、图像与工具结果，界面归属父会话，写前复核授权归属并将新产物授予当前委派。已失效的委派返回 `INVESTIGATION_SESSION_DENIED`。读取时重新解析：字节已变则整份不显示，某条记录不再可绑定只让对应组件不可读。
 - **写入时的图像证据**：新写入的 Experiment 的 `visualValidation.before / after / diff` 必须是本会话被某份工具回执列出的图像 URI（`experimentVisualValidation.ts`，与 `assertExecutionEvidence` 同在写入事务里）；读取不过这道检查，旧记录照常可读。
 - **方法与 Hook**：Agent 在 `.agent.md` 声明的默认 Skill 随准备实际预装，其他方法按需加载。三条 Mission 方法与 `skeptic-review` / `report-composition` / `execution-orchestrator` / `debugger-coordinator` / `investigation-planning` Skill 对接宿主领域校验与 Delegation Capsule 纪律；默认不再附带内置子进程 Hook（用户或项目仍可声明自定义 Hook）。
 - **完成合同**：见裁决 L。
@@ -703,7 +703,7 @@ Right Rail 有两个按选择对象区分的表面：
 
 Session 六卡：
 
-插话（Interject）取当前会话正在运行的根回合，通过会话事件显示已接收的实际用户输入。输入原话随根回合的 WorkTrace 落盘；右栏结算后归空，历史在同一 Working 中可查。投递沿下一次模型请求，Agent 的回应沿主对话呈现。
+插话（Interject）取当前会话正在运行的根回合，通过会话事件显示已接收的实际用户输入。输入原话随根回合的 WorkTrace 落盘。主进程在下一次模型请求中投递，界面依据记录区分等待送达、已送达与未送达。回合结束时收起输入与实时活动，保留该轮已结算的插话。没有回执时显示空态。历史随所属 Working 回读，回复沿主对话呈现。
 
 - **Tasks** 消费 canonical `taskProjection`，是单一规范列表（`RightPanelViewModel.tasks: TaskRailItem[]`）。
   - 按创建序排列，已完成项就地保留，与 transcript 同序同态；每行是会话内 Task 编号的节点（节点的填充就是状态）加标题，节点间竖线串成进度轴；进行中一行加底色与半粗，完成与取消划线；执行事实只在悬停与详情呈现。
@@ -740,7 +740,7 @@ main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组
 
 General 为默认通用工作身份。核心正文只负责可信上下文、授权、持续执行、Skill 发现与收口；领域名称可留在能力目录。renderdoc-investigation 按调查目标选择 Mission，普通术语问答不强制路由。
 
-Mission 共用 investigation-planning 的计划结构，按规模填写。正文写给用户读，执行引用放进 `plan_artifact` 的结构化字段或正文末尾的 `## Execution references`；标题、摘要与正文里的内部引用由 `plan_artifact` 以 `PLAN_BODY_INTERNAL_REFERENCE` 拒绝。Knowledge 相似性仅是检查线索。
+Mission 共用 investigation-planning 的计划结构，按规模填写。正文写给用户读，执行引用放进 `plan_artifact` 的结构化字段或正文末尾的 `## Execution references`；标题、摘要与正文里的内部引用由 `plan_artifact` 以 `PLAN_BODY_INTERNAL_REFERENCE` 拒绝。计划预览、原位展开和阅读浮层只呈现正文，执行仍使用完整的原始计划。Knowledge 相似性仅是检查线索。
 
 独立审查结论、父级记录更新与最终接受是不同责任：通过现有 Task 与 Investigation 版本化交付，不建立额外的结算状态机。工具正文投影已存的版本关系，而不扩展读取授权。审批的主进程来源/故障元数据仅解释结果，不改变授权或领域证明。
 

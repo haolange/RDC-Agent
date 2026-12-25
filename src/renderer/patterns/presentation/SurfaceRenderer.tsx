@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { InlineError } from '../../ui/InlineError';
 import { MarkdownMermaid } from '../Markdown/MarkdownMermaid';
+import { SimulationBlock } from './SimulationBlock';
 import { BlockFrame } from './BlockFrame';
 import { ChartBlock } from './ChartBlock';
 import { ImageBlock, ImageCompareBlock } from './ImageBlocks';
@@ -50,6 +51,12 @@ function SurfaceActions({ items }: { items: Extract<LeafView, { type: 'actions' 
 function SurfaceLeaf({ path, view }: { path: string; view: LeafView }) {
   const { t } = useI18n();
   switch (view.type) {
+    case 'simulation':
+      return (
+        <BlockFrame path={path}>
+          <SimulationBlock model={view} path={path} />
+        </BlockFrame>
+      );
     case 'heading':
       return <SurfaceHeading view={view} />;
     case 'badges':

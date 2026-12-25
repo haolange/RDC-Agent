@@ -1,4 +1,3 @@
-import { PLAN_EXECUTION_REFERENCES_HEADING } from '@shared/utils/planAppendix';
 import type { ConversationPlanReview } from '@shared/types/planReview';
 
 /** A bounded projection excerpt, never a replacement for verified plan.read. */
@@ -20,11 +19,4 @@ export function planPreview(plan: ConversationPlanReview): string {
     .map((line) => '- ' + line.trim())
     .join('\n');
   return [bullets, ...sections].filter(Boolean).join('\n\n').slice(0, 4000);
-}
-
-/** Appendix as shown inside its disclosure: the disclosure names it, so its own heading is dropped and contract headings sit one level down. */
-export function planAppendixMarkdown(appendix: string): string {
-  return appendix
-    .replace(new RegExp(`^${PLAN_EXECUTION_REFERENCES_HEADING}[ \\t]*\\n*`), '')
-    .replace(/^##(?=[ \t])/gm, '###');
 }

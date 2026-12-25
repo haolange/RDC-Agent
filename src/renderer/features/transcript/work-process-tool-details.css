@@ -9,8 +9,8 @@
 }
 
 /* The opened step: one hairline container hanging from the title, like a Settings group. */
-.work-process-tool-card > .work-process-tool-card-expand,
-.work-process-tool-card > .work-process-image-details {
+.work-process-tool-card > .ui-reveal > .ui-reveal-layer > .work-process-tool-card-expand,
+.work-process-tool-card > .ui-reveal > .ui-reveal-layer > .work-process-image-details {
   margin: var(--space-1) 0 var(--space-2) var(--work-row-indent);
   padding: var(--space-3) var(--space-4);
   border: var(--transcript-card-border);
@@ -28,21 +28,30 @@
 /* Copying the step's diagnostics (the shared icon button) is a corner action of the container, not a line of its own.
  * A delegated step's receipt reader is a labelled button and stays the container's last row, aligned to its end. A step
  * whose only detail is its diagnostics opens to that action alone, without an empty container around it. */
-.work-process-tool-card > .work-process-tool-card-expand:has(> .ui-copy-button:last-child) {
+.work-process-tool-card
+  > .ui-reveal
+  > .ui-reveal-layer
+  > .work-process-tool-card-expand:has(> .ui-copy-button:last-child) {
   position: relative;
   min-height: calc(var(--control-height-sm) + var(--space-4));
   padding-right: var(--space-10);
 }
-.work-process-tool-card > .work-process-tool-card-expand > .ui-copy-button:last-child {
+.work-process-tool-card > .ui-reveal > .ui-reveal-layer > .work-process-tool-card-expand > .ui-copy-button:last-child {
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
   margin: 0;
 }
-.work-process-tool-card > .work-process-tool-card-expand > .work-process-delegation-diagnostics:last-child {
+.work-process-tool-card
+  > .ui-reveal
+  > .ui-reveal-layer
+  > .work-process-tool-card-expand
+  > .work-process-delegation-diagnostics:last-child {
   align-self: flex-end;
 }
 .work-process-tool-card
+  > .ui-reveal
+  > .ui-reveal-layer
   > .work-process-tool-card-expand:has(> :is(.ui-copy-button, .work-process-delegation-diagnostics):only-child) {
   min-height: 0;
   margin-block: 0 var(--space-1);
@@ -51,6 +60,8 @@
   background: transparent;
 }
 .work-process-tool-card
+  > .ui-reveal
+  > .ui-reveal-layer
   > .work-process-tool-card-expand
   > :is(.ui-copy-button, .work-process-delegation-diagnostics):only-child {
   position: static;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Reveal } from '../../ui/Reveal';
 import { useI18n } from '../../i18n';
 import { humanizeError } from '../../i18n/humanizeError';
 import { ActiveSignalText } from '../../ui/ActiveSignalText';
@@ -37,7 +38,7 @@ export const SummaryRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'summar
               if (hasDetails) toggle();
             }}
           />
-          {expanded && hasDetails ? (
+          <Reveal open={expanded && hasDetails}>
             <div className="work-process-tool-card-expand work-process-summary-body" data-locate>
               {row.plainText ? (
                 <p className="work-process-row-pre">{row.detailLines.join('\n')}</p>
@@ -45,7 +46,7 @@ export const SummaryRow: React.FC<{ row: Extract<WorkProcessRow, { type: 'summar
                 <MessageMarkdown content={row.detailLines.join('\n\n')} deferHeavyPlugins interactive={false} />
               )}
             </div>
-          ) : null}
+          </Reveal>
         </div>
       </div>
     </li>
@@ -83,12 +84,12 @@ const HookDiagnosticCard: React.FC<{
             onClick={toggle}
             preview={!expanded && row.severity !== 'info' ? row.message : undefined}
           />
-          {expanded ? (
+          <Reveal open={expanded}>
             <div className="work-process-tool-card-expand">
               <p className="work-process-orphan-hook-message">{row.message}</p>
               {row.detailLines.length ? <pre className="work-process-row-pre">{row.detailLines.join('\n')}</pre> : null}
             </div>
-          ) : null}
+          </Reveal>
         </div>
       </div>
     </li>

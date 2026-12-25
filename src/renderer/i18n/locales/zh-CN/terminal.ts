@@ -35,7 +35,7 @@ export const zhTerminal = {
   'terminal.emptySession': '当前会话暂无运行输出。',
   'terminal.emptySessionHint': '请选择会话查看运行输出，或切换到应用级范围。',
   'terminal.emptyRun': '当前运行暂无活动。',
-  'terminal.emptyRunHint': '开始或选择一次运行后，这里显示它的活动。',
+  'terminal.emptyRunHint': '请开始或选择一次运行。',
   'terminal.emptyAllSessions': '暂无运行活动。',
   'terminal.metaSession': '会话',
   'terminal.metaRun': '运行',

@@ -16,7 +16,7 @@ enabled: true
 investigation-writes:
   - report
   - visual_report
-tools: [artifact_read, skill, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list, investigation_write]
+tools: [present_ui, artifact_read, skill, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list, investigation_write]
 skills:
   - report-composition
   - artifact-provenance
