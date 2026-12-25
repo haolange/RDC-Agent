@@ -1,13 +1,9 @@
 import React from 'react';
-import { resolveAgentDisplay } from '@shared/constants/agents';
-import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useI18n, type TranslationKey } from '../../i18n';
-import { useDynStyle } from '../../lib/useDynStyle';
 import { ModeGlyph } from '../../ui/ModeGlyph';
 import { SetupChecklist } from '../SetupChecklist';
 import type { WorkbenchSetupStep } from '../../hooks/useWorkbenchSetup';
-import type { AgentManifestDefinition } from '@shared/types/agentManifest';
 import type { AgentMode } from '@shared/types/layout';
 import './EmptyWorkbenchPrompt.css';
 
@@ -41,21 +37,12 @@ const HERO_COPY: Record<EmptyVariant, { title: TranslationKey; subtitle: Transla
 
 const EmptyToolCard: React.FC<{
   toolMode: FocusMode;
-  agentDefinitions: AgentManifestDefinition[];
-}> = ({ toolMode, agentDefinitions }) => {
+}> = ({ toolMode }) => {
   const { t } = useI18n();
-  const dynStyle = useDynStyle({
-    '--empty-card-accent': resolveAgentDisplay(toolMode, agentDefinitions).accent,
-  });
-
   return (
-    <article
-      className={`empty-workbench-tool-card mode-${toolMode}`}
-      data-testid={`empty-workbench-tool-${toolMode}`}
-      {...dynStyle}
-    >
+    <article className={`empty-workbench-tool-card mode-${toolMode}`} data-testid={`empty-workbench-tool-${toolMode}`}>
       <span className="empty-workbench-tool-core" aria-hidden="true">
-        <ModeGlyph mode={toolMode} className="empty-workbench-tool-icon" size={22} strokeWidth={1.75} />
+        <ModeGlyph mode={toolMode} className="empty-workbench-tool-icon" size={16} strokeWidth={1.5} />
       </span>
       <span className="empty-workbench-tool-copy">
         <span className="empty-workbench-tool-title">{t(`mode.${toolMode}`)}</span>
@@ -68,7 +55,6 @@ const EmptyToolCard: React.FC<{
 export const EmptyWorkbenchPrompt: React.FC<EmptyWorkbenchPromptProps> = ({ mode, setup }) => {
   const { t } = useI18n();
   const currentProject = useProjectStore((state) => state.currentProject);
-  const agentDefinitions = useAppSettingsStore((state) => state.settings.agents.definitions);
 
   const variant: EmptyVariant = currentProject ? 'session-empty' : 'no-project';
   const setupPending = setup.some((step) => !step.done);
@@ -94,7 +80,7 @@ export const EmptyWorkbenchPrompt: React.FC<EmptyWorkbenchPromptProps> = ({ mode
         ) : (
           <div className="empty-workbench-tool-grid" aria-label={t('emptyWorkbench.toolsLabel')}>
             {FOCUS_MODES.map((toolMode: FocusMode) => (
-              <EmptyToolCard key={toolMode} toolMode={toolMode} agentDefinitions={agentDefinitions} />
+              <EmptyToolCard key={toolMode} toolMode={toolMode} />
             ))}
           </div>
         )}

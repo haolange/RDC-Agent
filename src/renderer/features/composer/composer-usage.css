@@ -7,7 +7,7 @@
   gap: var(--space-1);
   flex: 0 0 auto;
   /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   border: 1px solid transparent;
   background: transparent;
   color: var(--token-text-secondary);

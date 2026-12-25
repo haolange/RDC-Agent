@@ -8,40 +8,17 @@ import { AppError } from '@shared/errors/appError';
 import { isErrorCode } from '@shared/errors/errorCodes';
 import { humanizeError } from '../../i18n/humanizeError';
 import { formatToolApprovalReason } from '../../lib/toolApprovalText';
+import { workToolTarget } from './workToolTarget';
 import { type WorkProcessRow, type WorkProcessToolApproval, type WorkProcessRowStatus } from './workProcessTypes';
-import {
-  normalizeToolName,
-  getToolDisplay,
-  getToolFamily,
-  toolDisplayName,
-  formatMcpTarget,
-} from './workProcessToolCatalog';
+import { normalizeToolName, getToolDisplay, getToolFamily, toolDisplayName } from './workProcessToolCatalog';
 import { createUserInputRow, createPlanReviewShellRow, createPlanReviewRow } from './workProcessDecisionRows';
-import {
-  parsePreview,
-  toRecord,
-  readNestedString,
-  isJsonLike,
-  readNestedValue,
-  stringifyPreview,
-  isRawPayloadPreview,
-  isInternalAddress,
-} from './workProcessContentText';
+import { parsePreview, toRecord, readNestedString, isJsonLike, readNestedValue } from './workProcessContentText';
 import { unwrapToolContentLayer } from './workProcessToolContent';
 import { emptyUnwrappedContent } from './workProcessToolContentShared';
 import { extractWebToolPresentation } from './workProcessWebPresentation';
 import { formatDurationMs, normalizeWorkProcessText, compactText } from './workProcessFormat';
 import { getToolOutcome, toolOutcomeVerb } from './workProcessOutcome';
 import type { LocalizedTranslator, Translator } from '../../i18n/messages';
-
-// prettier-ignore
-const TARGET_KEYS = [
-  'uri', 'ref', 'path', 'title', 'file', 'filePath', 'filepath', 'target', 'pattern', 'query', 'code', 'key',
-  'skill_id', 'skillId', 'url', 'spaceId', 'cardId', 'relativePath', 'command', 'cmd', 'cwd', 'glob', 'include',
-  'input', 'subject', 'taskId', 'name', 'agent', 'source', 'destination', 'dest', 'from', 'to',
-];
-
-const RAW_PAYLOAD_TARGET_KEYS = new Set(['content', 'text', 'body', 'payload']);
 
 /**
  * A settled call's row is derived from the call alone; streaming keeps unchanged calls as the same objects, so their
@@ -73,18 +50,29 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const approval = createToolApprovalPresentation(call.approval, t);
   const rawResult = call.error || call.resultPreview;
   const parsedResult = parsePreview(rawResult);
+  // A delegated permission receipt describes admission, not the child's execution result.
+  const ruleReceipt =
+    call.approval?.status === 'approved' &&
+    call.approval.reviewMethod === 'rule' &&
+    rawResult?.startsWith('RULE_APPROVED:');
+  const restore = toolName === 'rdc_probe' && toRecord(parsePreview(call.argsPreview))?.action === 'capture_restore';
   // The approval card states what is asked; the refusal the call returned meanwhile adds nothing to it.
   const suppressApprovalPreview = Boolean(approval) && isApprovalRequiredResult(parsedResult);
   const status = deriveToolStatus(call, parsedResult);
   // A failure's own text belongs in the caption below the header and the copied receipt.
   const unwrapped =
-    suppressApprovalPreview || call.error || toolName === 'turn_complete' || toolName === 'present_ui'
+    suppressApprovalPreview ||
+    ruleReceipt ||
+    restore ||
+    call.error ||
+    toolName === 'turn_complete' ||
+    toolName === 'present_ui'
       ? emptyUnwrappedContent()
       : unwrapToolContentLayer(call.toolName, parsedResult, call.resultPreview, call.argsPreview, t);
   const previewLines = unwrapped.previewLines;
   const webPresentation = extractWebToolPresentation(call.toolName, parsedResult, call.argsPreview, status);
   // A failed read or search already says so in its title and on its pill; the HTTP reason stays in the raw receipt.
-  const diagnosticCaption =
+  const failure =
     status === 'error' && !webPresentation.webPages && !webPresentation.webQuery
       ? extractDiagnosticCaption(
           parsePreview(call.resultPreview) ?? parsedResult,
@@ -93,6 +81,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
         ) || undefined
       : undefined;
 
+  const diagnosticCaption = toolFailureCaption(toolName, failure, t);
   const outcome = status === 'complete' ? getToolOutcome(toolName, parsedResult, call.argsPreview) : undefined;
   const diagnostics = [
     { label: t('chat.workProcessArgs'), value: call.argsPreview },
@@ -102,16 +91,17 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
     type: 'tool',
     id: call.id,
     status,
-    verb: toolOutcomeVerb(outcome, t) ?? getToolVerb(call.toolName, status, call.approval, t),
+    verb: ruleReceipt
+      ? t('chat.workProcessRuleApproved')
+      : restore && status === 'complete'
+        ? t('chat.replayRestored')
+        : (toolOutcomeVerb(outcome, t) ?? getToolVerb(call.toolName, status, call.approval, t)),
     category: t(display.category),
     icon: display.icon,
     groupKind: display.groupKind,
     family: getToolFamily(call.toolName),
     toolName: call.toolName,
-    target:
-      (toolName === 'present_ui' ? surfaceTarget(call.argsPreview, t) : '') ||
-      (normalizeToolName(call.toolName) === 'artifact_read' ? artifactObject(call.argsPreview, t) : '') ||
-      getToolTarget(call.toolName, call.argsPreview),
+    target: ruleReceipt || restore ? '' : workToolTarget(toolName, call.argsPreview, t),
     duration: formatDurationMs(t.language, call.executionStartedAt, call.completedAt),
     startedAt: call.executionStartedAt,
     completedAt: call.completedAt,
@@ -147,6 +137,14 @@ const runtimeRecoveryLine = (
     tone: 'warning',
   };
 };
+
+function toolFailureCaption(tool: string, failure: string | undefined, t: Translator) {
+  if (tool === 'task_update' && failure?.startsWith('Completed Task definitions cannot change.'))
+    return t('chat.taskDefinitionLocked');
+  if (tool === 'present_ui' && failure?.startsWith('surface rejected:'))
+    return humanizeError(new AppError('CHAT_SURFACE_REJECTED'), t);
+  return failure;
+}
 
 /** Prefer a short human-readable failure line over the full tool JSON envelope. */
 export const extractDiagnosticCaption = (parsedResult: unknown, raw?: string, previewLines: string[] = []): string => {
@@ -356,50 +354,4 @@ const resultIndicatesFailure = (parsedResult: unknown): boolean => {
   if (record.ok === false) return true;
   const status = String(record.status ?? readNestedValue(record, ['data', 'status']) ?? '').toLowerCase();
   return status === 'error' || status === 'failed';
-};
-
-const ARTIFACT_KINDS = ['tool-outputs', 'plans', 'investigation', 'surfaces', 'outputs'] as const;
-
-/** A stored artifact is named by the kind of record it is; its address and hash stay in the raw receipt. */
-const artifactObject = (argsPreview: string | undefined, t: Translator): string => {
-  const kind = /session:\/\/([a-z-]+)\//u.exec(argsPreview ?? '')?.[1];
-  const known = ARTIFACT_KINDS.find((candidate) => candidate === kind);
-  return known ? t(`chat.artifactObject.${known}`) : '';
-};
-
-/** A display target is a name or a scalar argument. Containers stay with the tool diagnostics. */
-const targetText = (value: unknown): string => (typeof value === 'object' ? '' : stringifyPreview(value));
-
-function surfaceTarget(args: string | undefined, t: Translator) {
-  const components = readNestedValue(toRecord(parsePreview(args)) ?? {}, ['surface', 'components']);
-  const titles = Array.isArray(components) ? components.map((value) => toRecord(value)?.title) : [];
-  const title = titles.find((value) => typeof value === 'string' && value.trim());
-  return typeof title === 'string' ? compactText(title, 120) : components ? t('chat.workspaceChat') : '';
-}
-
-const getToolTarget = (toolName: string, argsPreview?: string): string => {
-  const mcpTarget = formatMcpTarget(toolName);
-  const parsed = parsePreview(argsPreview);
-  const record = toRecord(parsed);
-  if (!record) {
-    const text = targetText(parsed);
-    if (mcpTarget) return mcpTarget;
-    return isJsonLike(text) || isRawPayloadPreview(text) ? '' : compactText(text, 180);
-  }
-
-  const source = targetText(record.source ?? record.from);
-  const destination = targetText(record.destination ?? record.dest ?? record.to);
-  if (source && destination) return compactText(`${source} -> ${destination}`, 180);
-  if (mcpTarget) return mcpTarget;
-
-  for (const key of TARGET_KEYS) {
-    const text = targetText(record[key]);
-    if (text) return isInternalAddress(text) ? '' : compactText(text, 180);
-  }
-
-  const fallback = Object.entries(record)
-    .filter(([key]) => !RAW_PAYLOAD_TARGET_KEYS.has(key))
-    .map(([, value]) => targetText(value))
-    .find((text) => text.length > 0 && text.length < 160);
-  return fallback ? compactText(fallback, 180) : '';
 };

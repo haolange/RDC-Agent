@@ -21,7 +21,7 @@
   max-width: 100%;
   /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
   padding: 0 var(--space-3);
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   border: 1px solid transparent;
   background: transparent;
   color: var(--token-text-primary);

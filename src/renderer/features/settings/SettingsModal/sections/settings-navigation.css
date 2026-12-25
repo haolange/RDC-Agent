@@ -42,18 +42,18 @@
 .settings-center-nav-divider {
   display: block;
   height: 1px;
-  margin: var(--space-3) var(--space-3);
+  margin: var(--space-2) var(--space-3);
   background: var(--token-border-subtle);
 }
 
 .settings-center-nav-item {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--control-height-lg);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-lg);
+  border-radius: var(--control-radius);
   background: transparent;
   color: var(--token-text-secondary);
   text-align: left;
@@ -75,7 +75,7 @@
   opacity: 0.86;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

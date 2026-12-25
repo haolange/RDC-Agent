@@ -54,17 +54,10 @@
 }
 
 .work-process-rail-marker.is-running {
-  background: var(--token-status-info);
-  box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--token-status-info) 16%, transparent);
-}
-
-.work-process-rail-marker.is-running::after {
-  content: '';
-  position: absolute;
-  inset: calc(var(--space-0-5) * -1);
-  border-radius: var(--radius-full);
-  border: 1px solid color-mix(in srgb, var(--token-status-info) 38%, transparent);
-  animation: work-process-rail-pulse 1.5s ease-out infinite;
+  border-radius: var(--space-0-5);
+  background: var(--token-text-link);
+  height: var(--space-3);
+  width: var(--space-0-5);
 }
 
 .work-process-track > .work-process-narrative-stream,
@@ -77,10 +70,4 @@
 }
 .work-process-output[hidden] {
   display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .work-process-rail-marker.is-running::after {
-    animation: none;
-  }
 }

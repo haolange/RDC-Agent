@@ -20,7 +20,7 @@
   /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
   padding: 0 var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   background: transparent;
   color: var(--token-text-primary);
   cursor: pointer;

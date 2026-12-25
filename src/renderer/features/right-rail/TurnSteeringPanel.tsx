@@ -204,7 +204,13 @@ function ActiveTurnInput({ sessionId, message }: { sessionId: string; message: C
             onChange={(event) => write(event.target.value)}
           />
           <div className="steering-foot">
-            <span>{content.length > 15000 ? content.length + ' / 16000' : 'Ctrl + Enter'}</span>
+            <span>
+              {content.length > 15000
+                ? content.length + ' / 16000'
+                : t('control.rightRail.steering.shortcut')
+                    .split('+')
+                    .map((key) => <kbd key={key}>{key}</kbd>)}
+            </span>
             <Button
               type="submit"
               size="sm"

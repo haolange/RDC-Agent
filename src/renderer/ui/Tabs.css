@@ -21,7 +21,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--space-1) + var(--space-0-5));
+  gap: var(--space-2);
   min-height: var(--control-height-md);
   padding: 0 var(--space-3);
   border: 0;
@@ -132,7 +132,7 @@
   align-self: flex-start;
   gap: 0;
   padding: var(--space-0-5);
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--radius-md);
   background: var(--control-fill);
 }
 
@@ -145,11 +145,9 @@
 
 .ui-tabs.is-segmented .ui-tabs-indicator,
 .ui-tabs.is-segmented .ui-tabs-list:not(.is-measured) .ui-tabs-tab.is-selected {
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--control-thumb);
-  box-shadow:
-    var(--token-elevation-1),
-    inset 0 0 0 1px var(--ui-tabs-accent, transparent);
+  box-shadow: inset 0 0 0 1px var(--ui-tabs-accent, transparent);
 }
 
 .ui-tabs.is-segmented .ui-tabs-indicator {

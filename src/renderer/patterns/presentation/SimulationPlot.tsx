@@ -87,7 +87,7 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
   frame.lines.forEach((line, index) => {
     const color = ink(palette[index]!);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.25;
+    ctx.lineWidth = index === 0 ? 2.5 : 1.75;
     ctx.beginPath();
     line.forEach((n, i) => ctx.lineTo(left + ((right - left) * i) / (line.length - 1), y.at(n)));
     ctx.stroke();
@@ -99,13 +99,13 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
       gradient.addColorStop(0, color);
       gradient.addColorStop(1, 'transparent');
       ctx.fillStyle = gradient;
-      ctx.globalAlpha = frame.lines.length === 1 ? 0.32 : 0.18;
+      ctx.globalAlpha = frame.lines.length === 1 ? 0.16 : 0.08;
       ctx.fill();
       ctx.globalAlpha = 1;
     }
   });
   ctx.lineWidth = 1;
-  ctx.strokeStyle = ink('--token-text-secondary');
+  ctx.strokeStyle = ink('--token-text-link');
   ctx.setLineDash([3, 4]);
   stroke(cursor, 8, cursor, bottom + 4);
   ctx.setLineDash([]);
@@ -116,10 +116,7 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
       ctx.fill();
     };
     ctx.fillStyle = ink(palette[i]!);
-    ctx.globalAlpha = 0.22;
-    dot(10);
-    ctx.globalAlpha = 1;
-    dot(frame.values.length === 1 ? 5 : 4);
+    dot(i === 0 ? 5 : 4);
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = ink('--token-bg-panel');
     ctx.stroke();

@@ -20,7 +20,7 @@
   /* Proportions of the reference settings windows (Claude, Grok, Antigravity): a compact window whose page
    * column is filled by its content, never a wide canvas with a narrow strip in the middle. */
   --settings-sidebar-width: 216px;
-  --settings-nav-icon-size: calc(var(--space-4) + var(--space-0-5));
+  --settings-nav-icon-size: var(--space-4);
   --settings-panel-inset: var(--space-8);
   --settings-card-bg: var(--token-bg-raised);
   --settings-card-bg-hover: color-mix(in srgb, var(--token-text-primary) 4%, var(--settings-card-bg));

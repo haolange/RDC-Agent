@@ -119,8 +119,7 @@
   color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
   line-height: var(--type-meta-line);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
+
   white-space: nowrap;
 }
 

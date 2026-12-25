@@ -32,7 +32,7 @@
   min-height: var(--control-height-md);
   padding: 0 var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--control-radius-pill);
+  border-radius: var(--control-radius);
   background: var(--control-fill);
 }
 

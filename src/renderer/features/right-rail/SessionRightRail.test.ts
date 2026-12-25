@@ -88,14 +88,23 @@ describe('session rail projection composition', () => {
         'Custom',
       ]);
       expect(host.querySelectorAll('.right-rail-task-row .task-status-marker')).toHaveLength(3);
-      expect(zhControl['control.rightRail.tasks.reason.parentTurnStopped']).toBe('主回合停止，所属执行已结束。');
-      expect(zhControl['control.rightRail.tasks.reason.createdTurnStopped']).toBe(
-        '创建此任务的回合已停止，任务尚未开始。',
-      );
-      expect(enControl['control.rightRail.tasks.reason.parentTurnStopped']).toBe(TASK_STATUS_REASONS.parentTurnStopped);
-      expect(enControl['control.rightRail.tasks.reason.createdTurnStopped']).toBe(
-        TASK_STATUS_REASONS.createdTurnStopped,
-      );
+      for (const [key, zh, en] of [
+        [
+          'control.rightRail.tasks.reason.parentTurnStopped',
+          '主回合已停止，任务执行已结束。',
+          'The parent turn stopped and its tasks finished running.',
+        ],
+        [
+          'control.rightRail.tasks.reason.createdTurnStopped',
+          '回合已停止，任务尚未开始。',
+          'The turn stopped before this task could start.',
+        ],
+      ] as const) {
+        expect(zhControl[key]).toBe(zh);
+        expect(enControl[key]).toBe(en);
+        expect(host.textContent).not.toContain(zh);
+        expect(host.textContent).not.toContain(en);
+      }
     } finally {
       act(() => root.unmount());
       state.tracePresentation = null;

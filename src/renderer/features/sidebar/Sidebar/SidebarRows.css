@@ -4,7 +4,7 @@
   gap: 0;
   width: 100%;
   min-height: var(--control-height-md);
-  padding: var(--space-1) var(--space-1);
+  padding: var(--space-1);
   border-radius: var(--radius-md);
   background: transparent;
   color: inherit;
@@ -59,7 +59,7 @@
   padding-block-start: var(--space-1);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
   /* No tree line: the indent alone puts session titles on the project title's text edge. */
   margin-left: var(--space-4);
   padding-left: 0;
@@ -218,27 +218,10 @@
   }
 }
 
-/* A reply in flight: one small accent dot that breathes; still under reduced motion. */
+/* A reply in flight: one static accent dot. */
 .session-item-running {
   width: calc(var(--space-1) * 1.5);
   height: calc(var(--space-1) * 1.5);
   border-radius: var(--radius-full);
   background: var(--token-accent-primary);
-  animation: session-running-breathe 1.6s var(--ease-standard) infinite;
-}
-
-@keyframes session-running-breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .session-item-running {
-    animation: none;
-  }
 }

@@ -155,20 +155,18 @@ export function SubagentRowBody({
           disclosureScope={`${sessionId ?? ''}\u0000${row.id}`}
         />
       </WorkDisclosure>
-      <WorkDisclosure
-        title={t('chat.subagentFinal')}
-        preview={state.finalPreview}
-        open={finalOpen}
-        pending={finalContent.pending}
-        onToggle={() => toggle('finalOpen')}
-        disabled={!state.finalAvailable}
-      >
-        {state.finalShownInProcess ? (
-          <span className="work-process-subagent-note">{t('chat.subagentFinalShownAbove')}</span>
-        ) : (
+      {!state.finalShownInProcess && (
+        <WorkDisclosure
+          title={t('chat.subagentFinal')}
+          preview={state.finalPreview}
+          open={finalOpen}
+          pending={finalContent.pending}
+          onToggle={() => toggle('finalOpen')}
+          disabled={!state.finalAvailable}
+        >
           <DelegationBody sessionId={sessionId} kind="final" content={finalContent} />
-        )}
-      </WorkDisclosure>
+        </WorkDisclosure>
+      )}
       <div className="work-process-subagent-details">
         <ScopedWorkDisclosure scope={`${sessionId ?? ''}:${row.id}:details`}>
           <SubagentCallDetails

@@ -5,10 +5,10 @@
   display: grid;
   min-width: 0;
   margin: var(--space-3) 0;
-  padding: var(--space-4);
+  padding: clamp(var(--space-3), 4%, var(--space-5));
   border: var(--transcript-card-border);
   border-radius: var(--transcript-card-radius);
-  background: color-mix(in srgb, var(--token-bg-raised) 38%, var(--token-bg-panel));
+  background: var(--token-bg-panel);
   color: var(--token-text-primary);
 }
 
@@ -16,31 +16,9 @@
   margin: var(--space-3) 0;
 }
 
-/*
- * On first appearance the surface's top-level components rise in one after another; a surface a remounted row shows
- * again stands still. Reduced motion zeroes the durations, so the delays vanish with them.
- */
-.chat-surface.is-entering > .surface-stack > *,
-.chat-surface.is-entering > :not(.surface-stack) {
-  animation: rise-in-4px var(--duration-base) var(--ease-decelerate) both;
+.chat-surface.is-entering {
+  animation: rise-in-4px var(--transition-base) both;
 }
-
-.chat-surface.is-entering > .surface-stack > :nth-child(2) {
-  animation-delay: calc(var(--duration-fast) / 2);
-}
-
-.chat-surface.is-entering > .surface-stack > :nth-child(3) {
-  animation-delay: var(--duration-fast);
-}
-
-.chat-surface.is-entering > .surface-stack > :nth-child(4) {
-  animation-delay: calc(var(--duration-fast) * 1.5);
-}
-
-.chat-surface.is-entering > .surface-stack > :nth-child(n + 5) {
-  animation-delay: calc(var(--duration-fast) * 2);
-}
-
 .chat-surface-open {
   justify-self: end;
 }

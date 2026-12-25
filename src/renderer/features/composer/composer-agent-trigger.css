@@ -9,8 +9,8 @@
   height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   padding: 0 var(--space-3);
-  /* Footer controls are ghost chips: no outline or fill at rest, one shared pill shape; hover gives the surface. */
-  border-radius: var(--control-radius-pill);
+  /* Footer controls are ghost chips: no outline or fill at rest, one shared control shape; hover gives the surface. */
+  border-radius: var(--control-radius);
   border: 1px solid transparent;
   background: transparent;
   color: var(--token-text-primary);
@@ -23,8 +23,8 @@
 .composer-agent-pill:hover,
 .composer-agent-pill.is-open,
 .composer-agent-pill:focus-visible {
-  border-color: color-mix(in srgb, var(--composer-mode-accent) 24%, var(--token-border-strong));
-  background: color-mix(in srgb, var(--composer-mode-accent) 8%, var(--token-interactive-hover));
+  border-color: var(--token-border-muted);
+  background: var(--token-interactive-hover);
 }
 
 .composer-agent-pill-icon {

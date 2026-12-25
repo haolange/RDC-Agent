@@ -17,27 +17,21 @@
 .setup-checklist-steps {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Steps are soft tiles. The current one is named by its accent step number and its one solid action, not by a
- * glowing frame on top. */
 .setup-checklist-step {
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  background: var(--surface-group);
+  padding-block: var(--space-4);
+  border-block-start: 1px solid var(--token-border-muted);
 }
-
-.setup-checklist-step[data-state='pending'] {
-  opacity: 0.78;
+.setup-checklist-step[data-state='pending'] .setup-checklist-step-title {
+  color: var(--token-text-secondary);
 }
-
 .setup-checklist-index {
   display: flex;
   flex: 0 0 auto;
@@ -59,12 +53,6 @@
   color: var(--btn-primary-text);
 }
 
-.setup-checklist-step[data-state='done'] .setup-checklist-index {
-  border-color: transparent;
-  background: var(--token-status-success);
-  color: var(--token-text-on-accent);
-}
-
 .setup-checklist-copy {
   display: flex;
   flex: 1;
@@ -78,7 +66,7 @@
   color: var(--token-text-primary);
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
-  font-weight: var(--font-normal);
+  font-weight: var(--font-medium);
 }
 
 .setup-checklist-step-body {

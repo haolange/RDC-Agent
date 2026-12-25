@@ -28,6 +28,7 @@ body,
 
 body {
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: var(--type-body-size);
   line-height: var(--leading-normal);
   color: var(--token-text-primary);
@@ -39,6 +40,13 @@ body {
 
 :root[lang^='zh'] body {
   line-break: strict;
+  font-synthesis: weight;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 button,

@@ -54,15 +54,6 @@
   }
 }
 
-@keyframes active-signal-shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: -100% 0;
-  }
-}
-
 /* Paired enter / exit for every overlay. An overlay plays the enter keyframe while open and the exit keyframe
    while `data-state="closing"`; ui/usePresence unmounts it on the exit's animationend. */
 @keyframes overlay-fade-in {
@@ -115,7 +106,7 @@
 .animate-spin {
   animation: spin 1s linear infinite;
 }
-/* Active runtime signal text — left-to-right energy shimmer on live phrases */
+/* Active runtime signal text — solid ink remains legible throughout */
 .active-signal-text {
   --active-signal-highlight: var(--token-text-primary);
   color: inherit;
@@ -135,17 +126,6 @@
 
 .active-signal-text.is-active {
   display: inline-block;
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--active-signal-highlight) 36%, transparent) 0%,
-    var(--active-signal-highlight) 46%,
-    color-mix(in srgb, var(--active-signal-highlight) 36%, transparent) 100%
-  );
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: active-signal-shimmer 1.6s linear infinite;
+  color: var(--active-signal-highlight);
+  transition: color var(--transition-fast);
 }

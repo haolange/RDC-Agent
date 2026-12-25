@@ -59,7 +59,7 @@
 
 - Settings 八页逐页检查，特别是列表/编辑器在断点前后的滚动所有权、固定动作区和低高度窗口。
 - 深浅主题、三档字号、中英文按代表性与极端组合检查。实际宽度溢出使用 OverflowFade，悬停提示只在截断时出现，正文/错误合理换行。
-- ActiveSignalText、Composer 绕光、Max 特殊滑条分别检查。Max 保持 Composer 专属控制器与绘制模块；不引入全局停播或第二套动画实现。
+- ActiveSignalText、Composer 运行线、Max 特殊滑条分别检查。Max 保持 Composer 专属控制器与绘制模块；不引入全局停播或第二套动画实现。
 - 活文档、Browser、模型、原生 Electron/DPI 是独立证据。原生最大化/恢复必须实际操作，截图尺寸不替代设备证据。
 
 ## 验证命令

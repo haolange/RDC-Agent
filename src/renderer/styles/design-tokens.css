@@ -118,7 +118,7 @@
   --radius-none: 0;
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 10px;
+  --radius-lg: 12px;
   --radius-xl: 14px;
   --radius-2xl: 18px;
   --radius-full: 9999px;
@@ -137,11 +137,11 @@
   --type-title-size: 18px;
   --type-title-line: 26px;
   --type-reading-size: 15px;
-  --type-reading-line: 26px;
+  --type-reading-line: 24px;
   --type-body-size: 14px;
   --type-body-line: 22px;
   --type-meta-size: 12px;
-  --type-meta-line: 18px;
+  --type-meta-line: 20px;
 
   /* Weights: 400 for text, 500 for controls and list titles, 600 only for titles and section headings.
    * CJK system faces (Microsoft YaHei UI, PingFang SC) have no 500 cut, so medium keeps Chinese at regular and
@@ -164,8 +164,8 @@
   /* Shadows — macOS-style layered soft elevation (ambient + key light) */
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.1), 0 1px 1px rgb(0 0 0 / 0.06);
   --shadow-md: 0 2px 4px rgb(0 0 0 / 0.1), 0 8px 20px rgb(0 0 0 / 0.16);
-  --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.12), 0 18px 38px rgb(0 0 0 / 0.22);
-  --shadow-xl: 0 8px 16px rgb(0 0 0 / 0.16), 0 32px 64px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.16);
+  --shadow-xl: 0 8px 16px rgb(0 0 0 / 0.08), 0 16px 40px rgb(0 0 0 / 0.18);
   --shadow-panel: 0 2px 6px rgb(0 0 0 / 0.1), 0 14px 30px rgb(0 0 0 / 0.18);
   --shadow-panel-hover: 0 4px 10px rgb(0 0 0 / 0.14), 0 18px 36px rgb(0 0 0 / 0.22);
   --shadow-glow: 0 0 0 1px rgb(var(--color-accent-500) / 0.12);
@@ -181,10 +181,10 @@
   --color-on-danger: 255 255 255;
 
   /* Tracking */
-  --tracking-tight: -0.02em;
-  --tracking-heading: -0.011em;
+  --tracking-tight: 0;
+  --tracking-heading: 0;
   --tracking-normal: 0;
-  --tracking-wide: 0.04em;
+  --tracking-wide: 0;
 
   /* Motion */
   --duration-fast: 120ms;
@@ -216,11 +216,11 @@
   --z-tooltip: 975;
 
   /* Easing */
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
-  --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-decelerate: var(--ease-standard);
+  --ease-accelerate: var(--ease-standard);
   /* Entrances and state changes the eye should follow: fast start, long settle. */
-  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: var(--ease-standard);
 
   /* Purposeful motion only: disclosure, selection indicators, overlays. Reduced motion zeroes them. */
   --motion-disclosure: var(--duration-base) var(--ease-emphasized);
@@ -236,7 +236,7 @@
   --animation-shake: 0.5s;
 
   /* Semantic Border Radius */
-  --radius-card: var(--radius-lg); /* 10px - card */
+  --radius-card: var(--radius-lg); /* 12px - card */
   --radius-button: var(--radius-md); /* 8px - button */
   --radius-input: var(--radius-md); /* 8px - input */
   --radius-sheet: var(--radius-2xl); /* 18px - sheets and dialogs */
@@ -328,8 +328,8 @@
   /* Light elevation: cooler, softer shadows + a crisp white top edge */
   --shadow-sm: 0 1px 2px rgb(20 30 44 / 0.08), 0 1px 1px rgb(20 30 44 / 0.04);
   --shadow-md: 0 2px 4px rgb(20 30 44 / 0.06), 0 8px 20px rgb(20 30 44 / 0.1);
-  --shadow-lg: 0 4px 8px rgb(20 30 44 / 0.08), 0 18px 38px rgb(20 30 44 / 0.12);
-  --shadow-xl: 0 8px 16px rgb(20 30 44 / 0.1), 0 32px 64px rgb(20 30 44 / 0.16);
+  --shadow-lg: 0 4px 8px rgb(20 30 44 / 0.03), 0 8px 24px rgb(20 30 44 / 0.06);
+  --shadow-xl: 0 8px 16px rgb(20 30 44 / 0.04), 0 12px 32px rgb(20 30 44 / 0.08);
   --shadow-panel: 0 2px 6px rgb(20 30 44 / 0.06), 0 14px 30px rgb(20 30 44 / 0.1);
   --shadow-panel-hover: 0 4px 10px rgb(20 30 44 / 0.1), 0 18px 36px rgb(20 30 44 / 0.14);
   --highlight-edge: inset 0 1px 0 rgb(255 255 255 / 0.85);
@@ -378,7 +378,7 @@
   --type-body-size: 13px;
   --type-body-line: 20px;
   --type-meta-size: 12px;
-  --type-meta-line: 18px;
+  --type-meta-line: 20px;
 }
 
 :root[data-font-scale='large'] {
@@ -416,7 +416,7 @@
   /* ── Interactive element states ── */
   --token-interactive-rest: transparent;
   --token-interactive-hover: rgb(var(--color-bg-3));
-  --token-interactive-active: color-mix(in srgb, var(--token-text-primary) 12%, transparent);
+  --token-interactive-active: color-mix(in srgb, var(--token-text-primary) 10%, transparent);
   --token-interactive-focus: rgb(var(--color-accent-500) / 0.16);
 
   /* ── Borders ── */
@@ -540,7 +540,7 @@
   /* The one container for settings groups and managed objects (Antigravity / Grok): a hairline frame with the
    * faintest lift, rounded like the window. Rows inside are divided by hairlines. */
   --container-fill: color-mix(in srgb, var(--token-text-primary) 2%, transparent);
-  --container-border: var(--token-border-default);
+  --container-border: color-mix(in srgb, var(--token-text-primary) 10%, transparent);
   --container-radius: var(--radius-xl);
   --transcript-card-surface: var(--container-fill);
   --transcript-card-shadow: var(--shadow-panel-hover);
@@ -596,8 +596,8 @@
   --btn-padding-sm: 0 var(--space-3);
   --btn-padding-md: 0 var(--space-4);
   --btn-padding-lg: 0 var(--space-5);
-  /* Actions and pickers are pills (Antigravity / Grok); text inputs stay rounded rectangles. */
-  --btn-radius: var(--control-radius-pill);
+  /* Actions, pickers and fields share one edge profile. */
+  --btn-radius: var(--radius-button);
   --btn-font-size: var(--type-body-size);
   --btn-font-weight: var(--font-medium);
   /* The primary action is the ink inverted (white on dark, near-black on light), as in Grok: one quiet, certain
@@ -650,7 +650,7 @@
 
   /* ── Component: Badge ── */
   --badge-height: 20px;
-  --badge-radius: var(--radius-full);
+  --badge-radius: var(--radius-sm);
   --badge-font-size: var(--type-meta-size);
   --badge-font-weight: var(--font-medium);
 

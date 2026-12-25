@@ -88,7 +88,6 @@
   flex: 0 0 var(--space-2);
   border-radius: var(--radius-full);
   background: var(--token-status-success);
-  animation: composer-agent-running-pulse 1.8s ease-in-out infinite;
 }
 
 .composer-agent-menu-item-check {

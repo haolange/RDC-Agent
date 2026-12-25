@@ -191,11 +191,9 @@
   align-items: center;
   min-height: var(--space-4);
   padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   font-size: var(--type-meta-size);
   font-weight: var(--font-semibold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
 }
 
 .conversation-message-streaming-tag {

@@ -4,11 +4,11 @@
 
 ## 运行态
 
-- 顶层标题「工作中 / Working」+ Active Signal clipped-gradient 能量扫光（`active-signal-shimmer`，1.6s / 200% / 36% wash，循环整格平铺）。
+- 顶层标题「工作中 / Working」+ Active Signal 运行色。
 - 还没有可见内容时只有这一行标题与时钟（不可点、无箭头）；结束时仍为空的回合不留「工作过程」。
 - loop thinking 运行态默认展开（summary/raw/unknown 与 final-answer/收束 thinking 同一生命周期）。
 - Active Signal「正在思考 / Thinking」。
-- 每个有可见内容的模型段落各有一个活动节点；纯工具段也有节点。执行中的工具标题扫光，审批等待、失败、取消和完成后停止。
+- 每个有可见内容的模型段落各有一个活动节点；纯工具段也有节点。执行中的工具标题使用运行色，审批等待、失败、取消和完成后停止。
 - `.work-process-label.status-running` **不得**设置 `color`（仅 `--active-signal-highlight`）；运行标签 shimmer 依赖 `color: transparent` + `background-clip: text`，任何后续规则覆盖 `color` 都会冻结为透明。
 - `.work-process-label` 与 collapsed / header hover 只能给 `:not(.is-active)` 设 `color`；`.active-signal-text.is-active` 用 `inline-block`。
 
@@ -56,10 +56,10 @@
 
 ## Active Signal 与 Composer 核心动效
 
-- 动画名 `active-signal-shimmer`；`.active-signal-text.is-active` 为 clipped-gradient 能量扫光（`1.6s linear`、`background-size: 200%`、`repeat-x`、36% wash 两端对齐，无关键帧停顿）。
-- Active Signal 与 Composer 绕光不受系统偏好影响；子代理点阵、靠近高亮、跟随视窗与进出场遵循 `prefers-reduced-motion`。
+- 标题文字保持实色，输入框上沿的细线只在开始时展开一次。
+- Composer 运行线、子代理点阵、靠近高亮、跟随视窗与进出场遵循 `prefers-reduced-motion`。
 - 光标靠近高亮只在工具卡、子代理卡、计划卡与 Composer 外框上出现，指针设备专用，离开后 120ms 淡出。
-- Composer 真实 busy 状态下锥形渐变以 2.85s 角度匀速旋转，在四角自然伸缩，固定圆角遮罩不旋转；停止后光层消失。用实际回合检查，不用临时 class 模拟验收。
+- Composer 在回合开始时沿上边缘展开一条细线，随后保持静止，停止后消失。用实际回合检查，不用临时 class 模拟验收。
 - 门禁：`ActiveSignalText.test.ts` + `check:work-process` 扫描 `.work-process-label.status-running` 不得含 `color:`。
 
 ## Web 族

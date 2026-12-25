@@ -17,7 +17,7 @@
 .turn-steering-records span {
   color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
-  line-height: var(--type-reading-line);
+  line-height: var(--type-body-line);
 }
 .turn-steering-panel,
 .steering-live,
@@ -57,7 +57,6 @@
   height: var(--space-2);
   border-radius: var(--radius-full);
   background: var(--token-status-success);
-  box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--token-status-success) 12%, transparent);
 }
 .turn-steering-records {
   margin: 0;
@@ -67,9 +66,8 @@
   overflow: auto;
 }
 .turn-steering-records li {
-  padding: var(--space-3);
-  background: var(--token-surface-sunken);
-  border-radius: var(--radius-md);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--token-border-muted);
   display: grid;
   gap: var(--space-1);
 }
@@ -105,7 +103,7 @@
   background: transparent;
   color: var(--token-text-primary);
   font: inherit;
-  line-height: var(--type-reading-line);
+  line-height: var(--type-body-line);
   border: 0;
   resize: none;
   width: 100%;
@@ -120,22 +118,17 @@
 }
 
 .steering-status {
-  color: var(--token-status-success);
+  color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
-  padding-inline-start: var(--space-1);
 }
 .steering-status > span:last-child {
   color: var(--token-text-secondary);
 }
 .steering-activity {
   min-width: 0;
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  background: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--token-accent-primary) 9%, var(--token-bg-raised)),
-    var(--token-bg-raised)
-  );
+  margin-inline-start: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--token-border-default);
   display: grid;
   gap: var(--space-2);
 }
@@ -193,8 +186,8 @@
   background: var(--token-interactive-active);
 }
 .steering-foot .button:not(:disabled) {
-  background: var(--token-accent-primary);
-  color: var(--token-bg-app);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 .steering-foot .button:not(:disabled):is(:hover, :focus-visible) {
   background: var(--btn-primary-bg-hover);
@@ -204,16 +197,11 @@
 .turn-steering-form .ui-textarea::placeholder {
   color: var(--token-text-secondary);
 }
-.steering-beacon {
-  animation: steering-pulse 2s ease-in-out infinite;
-}
-@keyframes steering-pulse {
-  50% {
-    box-shadow: 0 0 0 var(--space-2) transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .steering-beacon {
-    animation: none;
-  }
+
+.steering-foot kbd {
+  padding-inline: var(--space-1);
+  border: 1px solid var(--token-border-default);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  line-height: var(--type-meta-line);
 }

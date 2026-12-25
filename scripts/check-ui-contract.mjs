@@ -282,8 +282,6 @@ function focusSameAsHover() {
   return findings;
 }
 
-/** The two preserved assets whose motion is the running state itself; everything else stops under reduced motion. */
-const ALWAYS_MOVING = new Set(['active-signal-shimmer', 'composerEnergyOrbit']);
 const REDUCED_MOTION = /prefers-reduced-motion:\s*reduce/;
 const normalizeSelector = (selector) =>
   selector
@@ -305,11 +303,6 @@ function reducedMotion() {
         (property === 'animation' || property === 'animation-iteration-count') && /\binfinite\b/.test(value),
     );
     if (!infinite) continue;
-    const name = readDeclarations(rule.body)
-      .find(([property]) => property === 'animation' || property === 'animation-name')?.[1]
-      .split(/\s+/)
-      .find((token) => ALWAYS_MOVING.has(token));
-    if (name) continue;
     for (const selector of rule.selectors) {
       if (!stopped.has(normalizeSelector(selector))) findings.push(`${rule.file}:${rule.line} ${selector}`);
     }
@@ -483,8 +476,11 @@ function preservedAssets() {
     .map(read)
     .join('\n');
   const checks = [
-    ['Active Signal shimmer keyframes', /@keyframes\s+active-signal-shimmer\b/.test(css)],
-    ['Composer energy orbit keyframes', /@keyframes\s+composerEnergyOrbit\b/.test(css)],
+    [
+      'Active Signal stays legible',
+      /\.active-signal-text\.is-active\s*\{[^}]*color:\s*var\(--active-signal-highlight\)/.test(css),
+    ],
+    ['Composer turn-start indicator', /@keyframes\s+composer-start\b/.test(css)],
     ['Max particle field', fs.existsSync(path.join(rendererRoot, 'features/composer/EffortMaxField.tsx'))],
     [
       'Subagent progress dots animation',

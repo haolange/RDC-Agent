@@ -102,3 +102,67 @@ it.each(['en', 'zh-CN'] as const)(
     expect(stopped.approval.message).toBe('PERMISSION_MODE_CHANGED');
   },
 );
+
+it('keeps delegated rule receipts and replay payloads in diagnostics without printing them as results', () => {
+  const t = localizedTranslator('zh-CN');
+  const receipt = 'RULE_APPROVED: Read the frozen RDC catalog.';
+  const call = { id: 'read', startedAt: 1, status: 'complete' } as const;
+  const approval = createToolRowForPresentation(
+    {
+      ...call,
+      toolName: 'rdc_tool.tools.describe',
+      argsPreview: 'Child execution execution_123',
+      resultPreview: receipt,
+      approval: {
+        approvalId: 'review',
+        status: 'approved',
+        reviewMethod: 'rule',
+        reviewer: 'auto_review',
+        reason: receipt,
+      },
+    },
+    t,
+  );
+  expect(approval).toMatchObject({
+    verb: '规则检查通过',
+    target: '',
+    previewLines: [],
+    diagnostics: expect.arrayContaining([expect.objectContaining({ value: receipt })]),
+  });
+  const raw = '{"action":"capture_restore","receipt":{"uri":"session://tool-output"}}';
+  const restored = createToolRowForPresentation(
+    { ...call, toolName: 'rdc_probe', argsPreview: '{"action":"capture_restore"}', resultPreview: raw },
+    t,
+  );
+  expect(restored).toMatchObject({
+    verb: '已恢复回放位置',
+    target: '',
+    previewLines: [],
+    diagnostics: expect.arrayContaining([expect.objectContaining({ value: raw })]),
+  });
+});
+
+it('explains a locked task without runtime instructions', () => {
+  const error =
+    'TASK_STATE_INVALID: Completed Task definitions cannot change. To continue the same goal, start another execution.';
+  const row = createToolRowForPresentation(
+    { id: 'locked', toolName: 'task_update', startedAt: 1, status: 'error', error },
+    localizedTranslator('zh-CN'),
+  );
+  expect(row).toMatchObject({
+    diagnosticCaption: '已完成的任务不能修改，请重新执行。',
+    diagnostics: expect.arrayContaining([expect.objectContaining({ value: error })]),
+  });
+});
+
+it('keeps component validation instructions out of the answer timeline', () => {
+  const error = 'surface rejected: root: a component id is lowercase letters, digits and hyphens';
+  const row = createToolRowForPresentation(
+    { id: 'surface', toolName: 'present_ui', startedAt: 1, status: 'error', error },
+    localizedTranslator('zh-CN'),
+  );
+  expect(row).toMatchObject({
+    diagnosticCaption: translate('zh-CN', 'errors.CHAT_SURFACE_REJECTED'),
+    diagnostics: expect.arrayContaining([expect.objectContaining({ value: error })]),
+  });
+});

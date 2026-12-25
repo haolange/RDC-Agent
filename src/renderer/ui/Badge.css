@@ -7,7 +7,7 @@
   min-height: calc(var(--type-meta-line) + var(--space-0-5) * 2);
   padding: 0 var(--space-2);
   border: 1px solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   color: var(--ui-badge-color);
   font-size: var(--type-meta-size);
   font-weight: var(--font-normal);

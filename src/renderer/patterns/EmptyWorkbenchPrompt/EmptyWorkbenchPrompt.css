@@ -17,23 +17,23 @@
   z-index: var(--z-local-1);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-10);
-  width: min(680px, calc(100% - var(--space-16)));
+  align-items: flex-start;
+  gap: var(--space-6);
+  width: min(36rem, calc(100% - var(--space-16)));
   padding: var(--space-8) 0;
-  text-align: center;
+  text-align: start;
 }
 
 .empty-workbench-heading {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
+  align-items: flex-start;
+  gap: var(--space-2);
 }
 
 .empty-workbench-title {
   margin: 0;
-  max-width: 20ch;
+  max-width: 100%;
   color: var(--token-text-primary);
   font-size: var(--type-title-size);
   font-weight: var(--font-semibold);
@@ -44,7 +44,7 @@
 
 .empty-workbench-subtitle {
   margin: 0;
-  max-width: 44ch;
+  max-width: 100%;
   color: var(--token-text-secondary);
   font-size: var(--type-body-size);
   line-height: var(--leading-relaxed);
@@ -52,67 +52,35 @@
 }
 
 .empty-workbench-tool-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
   width: 100%;
+  border-block: 1px solid var(--token-border-muted);
 }
-
 .empty-workbench-tool-card {
-  --empty-card-accent: var(--composer-mode-accent);
-  position: relative;
   display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  overflow: hidden;
-  padding: var(--space-4);
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-lg);
-  background: var(--token-bg-raised);
-  text-align: left;
-  transition:
-    border-color var(--transition-fast),
-    background var(--transition-fast);
-}
-
-.empty-workbench-tool-card:hover,
-.empty-workbench-tool-card:focus-visible {
-  border-color: var(--token-border-strong);
-  background: var(--token-interactive-hover);
-}
-
-.empty-workbench-tool-card:focus-visible {
-  outline: none;
-  border-color: var(--token-border-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--token-border-focus) 16%, transparent);
-}
-
-.empty-workbench-tool-core {
-  display: inline-flex;
-  width: 40px;
-  height: 40px;
   align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  border: 1px solid var(--token-border-subtle);
-  border-radius: var(--radius-md);
-  color: var(--empty-card-accent);
-  background: var(--token-surface-sunken);
+  gap: var(--space-3);
+  padding-block: var(--space-4);
 }
-
+.empty-workbench-tool-card + .empty-workbench-tool-card {
+  border-top: 1px solid var(--token-border-muted);
+}
+.empty-workbench-tool-core {
+  display: flex;
+  color: var(--token-text-secondary);
+}
 .empty-workbench-tool-icon {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
 }
 
 .empty-workbench-tool-copy {
-  display: flex;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(7rem, 32%) 1fr;
+  gap: var(--space-2);
   min-width: 0;
-  flex-direction: column;
-  gap: var(--space-1);
+  overflow-wrap: anywhere;
 }
 
 .empty-workbench-tool-title {
@@ -128,44 +96,12 @@
   line-height: var(--leading-relaxed);
 }
 
-.empty-workbench-content[data-variant='no-project'] {
-  gap: calc(var(--space-10) + var(--space-1));
-}
-
-.empty-workbench-content[data-variant='no-project'] .empty-workbench-title {
-  font-size: var(--type-title-size);
-}
-
-.empty-workbench-content[data-variant='session-empty'] {
-  gap: var(--space-8);
-}
-
-.empty-workbench-content[data-variant='session-empty'] .empty-workbench-title {
-  font-size: var(--type-title-size);
-}
-
-.app-main.terminal-open .empty-workbench-content {
-  gap: calc(var(--space-8) - var(--space-1));
-}
-
-.app-main.terminal-open .empty-workbench-content[data-variant='no-project'] .empty-workbench-title {
-  font-size: var(--type-title-size);
-}
-
-@container empty-workbench (max-width: 560px) {
-  .empty-workbench-tool-grid {
-    grid-template-columns: minmax(0, 1fr);
-    width: min(100%, 360px);
-    margin: 0 auto;
-  }
-
-  .empty-workbench-tool-card {
-    flex-direction: row;
-    align-items: center;
-    text-align: left;
-  }
-
+@container empty-workbench (max-width: 420px) {
   .empty-workbench-tool-copy {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+  .empty-workbench-tool-card {
     align-items: flex-start;
   }
 }

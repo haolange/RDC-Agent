@@ -209,7 +209,7 @@ it('presents the frozen task once in each card state and unmounts the preview on
   state.headerLoading = false;
 });
 
-it('shows a child final once while preserving both disclosure controls', () => {
+it('offers a separate child final only when the process does not already show it', () => {
   state.expanded = true;
   state.workOpen = true;
   state.finalOpen = true;
@@ -220,14 +220,14 @@ it('shows a child final once while preserving both disclosure controls', () => {
       'text/html',
     );
     expect(open.body.textContent?.split('Final child reply')).toHaveLength(2);
-    expect(open.body.textContent).toContain('chat.subagentFinalShownAbove');
+    expect(open.body.textContent).not.toContain('chat.subagentFinal');
     state.workOpen = false;
     const folded = new DOMParser().parseFromString(
       renderToStaticMarkup(inWorkProcess({ row, sessionId: 's1' })),
       'text/html',
     );
     expect(folded.body.textContent?.split('Final child reply')).toHaveLength(2);
-    expect(folded.body.textContent).not.toContain('chat.subagentFinalShownAbove');
+    expect(folded.body.textContent).toContain('chat.subagentFinal');
   } finally {
     state.expanded = false;
     state.workOpen = false;
