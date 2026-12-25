@@ -25,29 +25,24 @@
 .work-process-tool-card-expand > .work-process-tool-card-detail:first-child {
   padding-top: 0;
 }
-/* Copying the step's diagnostics (the shared icon button) is a corner action of the container, not a line of its own.
- * A delegated step's receipt reader is a labelled button and stays the container's last row, aligned to its end. A step
- * whose only detail is its diagnostics opens to that action alone, without an empty container around it. */
+/* Shared corner action for ordinary and delegated receipts. */
 .work-process-tool-card
   > .ui-reveal
   > .ui-reveal-layer
-  > .work-process-tool-card-expand:has(> .ui-copy-button:last-child) {
+  > .work-process-tool-card-expand:has(> :is(.ui-copy-button, .work-process-delegation-diagnostics):last-child) {
   position: relative;
   min-height: calc(var(--control-height-sm) + var(--space-4));
   padding-right: var(--space-10);
-}
-.work-process-tool-card > .ui-reveal > .ui-reveal-layer > .work-process-tool-card-expand > .ui-copy-button:last-child {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  margin: 0;
 }
 .work-process-tool-card
   > .ui-reveal
   > .ui-reveal-layer
   > .work-process-tool-card-expand
-  > .work-process-delegation-diagnostics:last-child {
-  align-self: flex-end;
+  > :is(.ui-copy-button, .work-process-delegation-diagnostics):last-child {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  margin: 0;
 }
 .work-process-tool-card
   > .ui-reveal
@@ -166,9 +161,8 @@
 
 .work-process-tool-diagnostic {
   display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-1);
   width: fit-content;
   max-width: 100%;
   margin: 0;
@@ -176,15 +170,15 @@
   border: 0;
   background: transparent;
   color: var(--token-text-secondary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
   text-align: left;
   cursor: pointer;
 }
 
 .work-process-tool-diagnostic:hover,
 .work-process-tool-diagnostic.is-open {
-  color: var(--token-text-secondary);
+  color: var(--token-text-link);
 }
 
 .work-process-tool-diagnostic:focus-visible {
@@ -197,12 +191,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The way into the failure's detail reads like the app's other links: link ink at medium weight, no underline. */
-.work-process-tool-diagnostic-action {
+.work-process-tool-diagnostic .ui-chevron {
   flex-shrink: 0;
-  color: var(--token-text-link);
-  font-size: var(--type-meta-size);
-  font-weight: var(--font-medium);
 }
 
 /* The host's recovery of an isolated replay: one sentence, quiet when rebuilt, a warning when it needs someone. */

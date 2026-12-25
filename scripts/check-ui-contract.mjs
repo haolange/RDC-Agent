@@ -480,7 +480,10 @@ function preservedAssets() {
       'Active Signal stays legible',
       /\.active-signal-text\.is-active\s*\{[^}]*color:\s*var\(--active-signal-highlight\)/.test(css),
     ],
-    ['Composer turn-start indicator', /@keyframes\s+composer-start\b/.test(css)],
+    [
+      'Composer running border',
+      /\.composer-shell\.is-running\s*\{[^}]*border-color:[^;]*var\(--composer-mode-accent\)/.test(css),
+    ],
     ['Max particle field', fs.existsSync(path.join(rendererRoot, 'features/composer/EffortMaxField.tsx'))],
     [
       'Subagent progress dots animation',

@@ -19,19 +19,22 @@ import type {
 
 function ArtifactRows({
   rows,
+  focusIndex,
   select,
 }: {
   rows: InvestigationArtifactRow[];
+  focusIndex?: number;
   select: (row: InvestigationArtifactRow) => void;
 }) {
   const { t } = useI18n();
   return (
     <div className="right-rail-investigation-list">
-      {rows.map((row) => {
+      {rows.map((row, index) => {
         const title = row.title || t(`control.rightRail.artifacts.kind.${row.kind}`);
         return (
           <Button
             key={row.artifactId}
+            autoFocus={index === focusIndex}
             variant="ghost"
             className="right-rail-compact-row"
             data-tooltip={title}
@@ -73,6 +76,7 @@ function ScopedArtifactList({
       refocusSelector: `.right-rail-investigation-list [data-artifact-id="${CSS.escape(row.artifactId)}"]`,
     });
   const [page, setPage] = useState<InvestigationListPage | null>(null);
+  const [focusIndex, setFocusIndex] = useState<number>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -123,6 +127,7 @@ function ScopedArtifactList({
           className="right-rail-browse-all"
           onClick={() => {
             setPage(null);
+            setFocusIndex(undefined);
             setCursor(undefined);
             setAll(true);
           }}
@@ -137,7 +142,7 @@ function ScopedArtifactList({
         onClose={() => setAll(false)}
         dataTestId="investigation-list"
       >
-        {page && <ArtifactRows rows={page.rows} select={select} />}
+        {page && <ArtifactRows rows={page.rows} focusIndex={focusIndex} select={select} />}
         {loading && (
           <div role="status" aria-label={t('control.rightRail.browse.loading')}>
             <Skeleton shape="row" count={4} />
@@ -153,7 +158,14 @@ function ScopedArtifactList({
         )}
         {!loading && !error && page?.rows.length === 0 && <p>{t('control.rightRail.artifacts.empty')}</p>}
         {!loading && !error && page?.nextCursor && (
-          <Button variant="ghost" size="sm" onClick={() => setCursor(page.nextCursor)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setFocusIndex(page.rows.length);
+              setCursor(page.nextCursor);
+            }}
+          >
             {t('control.rightRail.browse.more')}
           </Button>
         )}

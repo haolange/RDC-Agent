@@ -153,3 +153,27 @@
   color: var(--token-text-secondary);
   background: transparent;
 }
+
+.composer-model-effort-popup {
+  animation: composer-panel-in var(--motion-overlay);
+}
+
+.composer-model-effort-menu[data-popup='closing'] .composer-model-effort-popup {
+  pointer-events: none;
+  interactivity: inert;
+  animation: composer-panel-out var(--motion-overlay) forwards;
+}
+
+/* Keep the horizontal correction and measured slider width unchanged. */
+@keyframes composer-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-2);
+  }
+}
+@keyframes composer-panel-out {
+  to {
+    opacity: 0;
+    translate: 0 var(--space-1);
+  }
+}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { usePresence } from '../../ui/usePresence';
 import { agentDescription } from '../../lib/agentDescription';
 import { Icon } from '../../ui/Icon';
 import { ModeGlyph } from '../../ui/ModeGlyph';
@@ -20,6 +21,7 @@ export const ComposerAgentMenu: React.FC = () => {
   const selectedAgentCapability = agentDescription(selectedAgentDefinition, language);
   const menu = useComposerMenu('agent');
   const popupRef = useRef<HTMLDivElement>(null);
+  const presence = usePresence(menu.open, popupRef);
   const setRootRef = useCallback(
     (node: HTMLDivElement | null) => {
       menu.setRoot(node);
@@ -99,8 +101,14 @@ export const ComposerAgentMenu: React.FC = () => {
           <Chevron direction="down" size={12} />
         </span>
       </Pill>
-      {menu.open ? (
-        <div ref={popupRef} className="composer-agent-menu-popup" role="menu" onKeyDown={handleMenuKeyDown}>
+      {presence.mounted ? (
+        <div
+          ref={popupRef}
+          data-state={presence.state}
+          className="composer-agent-menu-popup"
+          role="menu"
+          onKeyDown={handleMenuKeyDown}
+        >
           {userInvocableAgents.map((agent) => {
             const agentMode: AgentMode = agent.id;
             const description = agentDescription(agent, language);

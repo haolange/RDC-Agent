@@ -4,7 +4,6 @@
 .composer-shell {
   --composer-mode-accent: var(--token-accent-primary);
   --composer-shell-radius: var(--radius-lg);
-  --composer-energy-stroke: 2px;
   container-type: inline-size;
   container-name: composer;
   position: relative;
@@ -27,7 +26,7 @@
 }
 
 /* Focus takes the Agent's hue at half strength: the composer is focused most of the time, so a full accent ring
- * would be the loudest line on screen. Send, Effort and the activity line keep the full accent. */
+ * would be the loudest line on screen. Send and Effort keep the full accent. */
 .composer-shell:focus-within,
 .composer-shell:has([aria-expanded='true']) {
   border-color: color-mix(in srgb, var(--composer-mode-accent) 55%, var(--token-border-default));

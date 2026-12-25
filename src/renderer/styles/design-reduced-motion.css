@@ -20,7 +20,6 @@
   :root .ui-skeleton,
   :root .task-status-marker-arc,
   :root .loading-bar::after,
-  :root .composer-energy-sweep,
   :root .work-process-subagent-dots.is-active > span,
   :root .conversation-streaming-cursor,
   :root .is-trace-flash {

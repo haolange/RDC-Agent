@@ -229,7 +229,7 @@ export function ContextOverviewPage({
         triggerLabel={
           detailsExpanded ? t('contextBreakdown.detailsCollapseAria') : t('contextBreakdown.detailsExpandAria')
         }
-        summary={t('contextBreakdown.breakdownLabel')}
+        summary={null}
       >
         <ContextRunMeterBand
           usage={model.showUsage ? usage : null}

@@ -31,7 +31,7 @@ const readLayout = (container: HTMLDivElement, laidOut: MutableRefObject<LaidOut
  * decision (a commit or a resize) settles it first, measured against the content height the reader saw: the height
  * from the last layout read, so content added since then does not count as the reader leaving the bottom.
  */
-export function useTranscriptScroll(messageCount: number, activityAt: number | undefined) {
+export function useTranscriptScroll(messageCount: number, activityAt: number | undefined, sendingRequest?: string) {
   const isEmpty = messageCount === 0;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const shouldStickToBottom = useRef(true);
@@ -55,14 +55,37 @@ export function useTranscriptScroll(messageCount: number, activityAt: number | u
   const settleScroll = useCallback((container: HTMLDivElement) => {
     if (!scrolledSinceSettled.current) return;
     scrolledSinceSettled.current = false;
+    const top = container.scrollTop;
+    const wasNearBottom = laidOut.current.scrollHeight - top - laidOut.current.clientHeight < STICKY_SCROLL_THRESHOLD;
+    // When the Composer shrinks Chromium clamps scrollTop to the new maximum before ResizeObserver runs.
+    // That upward move is still at the end, even if it crossed the threshold in the previous layout.
     shouldStickToBottom.current =
-      laidOut.current.scrollHeight - container.scrollTop - laidOut.current.clientHeight < STICKY_SCROLL_THRESHOLD;
+      wasNearBottom ||
+      (shouldStickToBottom.current && container.scrollHeight - top - container.clientHeight < STICKY_SCROLL_THRESHOLD);
   }, []);
   const readingDetail = useRef(false);
   const handleClickCapture = useCallback((event: React.MouseEvent) => {
     if (!opensTranscriptDetail(event.target)) return;
     readingDetail.current = true;
   }, []);
+  // Sending a new user/assistant pair resumes following. Reopening an existing stream keeps the saved position.
+  const previous = useRef({ count: messageCount, session: workspace?.sessionId, sendingRequest });
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { count: messageCount, session: workspace?.sessionId, sendingRequest };
+    if (
+      !reading &&
+      sendingRequest &&
+      sendingRequest !== last.sendingRequest &&
+      last.session === workspace?.sessionId &&
+      last.count > 0 &&
+      messageCount === last.count + 2
+    ) {
+      readingDetail.current = false;
+      scrolledSinceSettled.current = false;
+      shouldStickToBottom.current = true;
+    }
+  }, [messageCount, reading, sendingRequest, workspace?.sessionId]);
   const followContent = useCallback(() => {
     const container = scrollContainerRef.current;
     if (!container || container.closest('[hidden]')) return;

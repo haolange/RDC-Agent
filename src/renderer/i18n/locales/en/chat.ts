@@ -107,6 +107,8 @@ export const enChat = {
   'chat.workProcessRawResult': 'Return value',
   'chat.workProcessHookDiagnostics': 'Hook output',
   'chat.workProcessHookWarning': 'Warning',
+  'chat.replayBindingChanged': 'The replay was rebuilt or replaced. The previous connection is no longer valid.',
+  'chat.toolArgumentsInvalid': 'The arguments do not match the tool requirements.',
   'chat.workProcessShowDiagnostic': 'Show details',
   'chat.workProcessHideDiagnostic': 'Hide details',
   'chat.workProcessHeadlineStopped': 'Stopped',

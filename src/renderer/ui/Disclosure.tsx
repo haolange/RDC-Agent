@@ -7,7 +7,7 @@ import { Chevron } from './Chevron';
 export interface DisclosureProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Content of the trigger row; the chevron is drawn by the component. */
+  /** Use null for a chevron-only trigger with an accessible triggerLabel. */
   summary: ReactNode;
   /** Accessible name when the visible summary is not descriptive on its own. */
   triggerLabel?: string;
@@ -46,8 +46,13 @@ export function Disclosure({
           aria-label={triggerLabel}
           onClick={() => onOpenChange(!open)}
         >
-          <Chevron open={open} size={12} className="ui-disclosure-chevron" />
-          <span className="ui-disclosure-summary">{summary}</span>
+          <Chevron
+            direction={summary === null ? 'down' : 'right'}
+            open={open}
+            size={summary === null ? 20 : 12}
+            className="ui-disclosure-chevron"
+          />
+          {summary !== null && <span className="ui-disclosure-summary">{summary}</span>}
         </button>
         {trailing ? <div className="ui-disclosure-trailing">{trailing}</div> : null}
       </div>

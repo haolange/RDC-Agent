@@ -15,7 +15,7 @@ Composer 保留产品专属输入、附件、Agent 配置与运行态视觉；�
 
 `composer-chrome.css` 按原顺序导入 shell、editor、toolbar、usage、Agent/model 控件、运行状态与窄宽样式；`composer-effort.css` 导入 permission、模型面板、Effort track/thumb、用户提问和 viewport 规则，审批和提问面板外壳归 `composer-pending-requests.css`。文件按职责命名，入口顺序是 cascade 合同，不按文件名排序。
 
-`composer-motion.css` 保持独立且唯一：2.85 秒角度渐变光环、accent 和分层辉光不因组件拆分改变。Max timeline、退出交接与 Canvas field 继续由现有控制器驱动；关闭和卸载释放观察器、监听器和排队帧。附件、Markdown、计划审阅继续使用专属样式。
+运行边框取当前 Agent 色。模型面板和 Agent 菜单通过 `usePresence` 保留退场画面，关闭时停止交互。Max timeline、退出交接与 Canvas field 继续由现有控制器驱动；关闭和卸载释放观察器、监听器和排队帧。附件、Markdown、计划审阅继续使用专属样式。
 
 ## 验证
 

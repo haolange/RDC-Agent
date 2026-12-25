@@ -21,11 +21,17 @@ export function snapControl(axis: SimulationControl, value: number) {
 interface PlotProps {
   frame: SimulationFrame;
   axis: SimulationControl;
+  groups: [string, number[]][];
+  unit: string;
   value: number;
   onChange?: (value: number) => void;
 }
 
-function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame, axis, value }: PlotProps) {
+function paint(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  { frame, axis, value, groups, unit }: PlotProps,
+) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
   const scale = Math.min(3, window.devicePixelRatio);
@@ -36,8 +42,21 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
   const ink = (token: string) => style.getPropertyValue(token).trim();
   ctx.font = style.fontSize + ' ' + style.fontFamily;
   const bottom = h - 30;
-  const y = linearScale([...frame.lines.flat(), ...frame.values], [bottom, 11], 5);
-  const left = Math.min(w / 3, Math.max(...y.ticks.map((t) => ctx.measureText(ticks.format(t)).width)) + 14);
+  // Reserve the same label gutter for every unit so the sweep cursor stays aligned.
+  const scales = groups.map(([, ids]) =>
+    linearScale(
+      ids.flatMap((i) => [...frame.lines[i]!, frame.values[i]!]),
+      [bottom, 11],
+      5,
+    ),
+  );
+  const lane = groups.findIndex(([key]) => key === unit);
+  const indices = groups[lane]![1];
+  const y = scales[lane]!;
+  const left = Math.min(
+    w / 3,
+    Math.max(...scales.flatMap((s) => s.ticks.map((t) => ctx.measureText(ticks.format(t)).width))) + 14,
+  );
   const right = Math.max(left + 1, w - 12);
   const span = axis.max - axis.min;
   const x = (n: number) => left + ((right - left) * (n - axis.min)) / span;
@@ -84,8 +103,9 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
   ctx.setLineDash([]);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  frame.lines.forEach((line, index) => {
-    const color = ink(palette[index]!);
+  indices.forEach((series, index) => {
+    const line = frame.lines[series]!;
+    const color = ink(palette[series]!);
     ctx.strokeStyle = color;
     ctx.lineWidth = index === 0 ? 2.5 : 1.75;
     ctx.beginPath();
@@ -99,7 +119,7 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
       gradient.addColorStop(0, color);
       gradient.addColorStop(1, 'transparent');
       ctx.fillStyle = gradient;
-      ctx.globalAlpha = frame.lines.length === 1 ? 0.16 : 0.08;
+      ctx.globalAlpha = indices.length === 1 ? 0.16 : 0.08;
       ctx.fill();
       ctx.globalAlpha = 1;
     }
@@ -109,13 +129,14 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
   ctx.setLineDash([3, 4]);
   stroke(cursor, 8, cursor, bottom + 4);
   ctx.setLineDash([]);
-  frame.values.forEach((n, i) => {
+  indices.forEach((series, i) => {
+    const n = frame.values[series]!;
     const dot = (r: number) => {
       ctx.beginPath();
       ctx.arc(cursor, y.at(n), r, 0, Math.PI * 2);
       ctx.fill();
     };
-    ctx.fillStyle = ink(palette[i]!);
+    ctx.fillStyle = ink(palette[series]!);
     dot(i === 0 ? 5 : 4);
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = ink('--token-bg-panel');
@@ -130,7 +151,7 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { frame
   return (px: number) => snapControl(axis, axis.min + (span * (px - left)) / (right - left));
 }
 
-export function SimulationPlot({ frame, axis, value, onChange }: PlotProps) {
+export function SimulationPlot({ frame, axis, value, groups, unit, onChange }: PlotProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const map = useRef<((px: number) => number) | null>(null);
   useLayoutEffect(() => {
@@ -138,7 +159,8 @@ export function SimulationPlot({ frame, axis, value, onChange }: PlotProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const draw = () => {
-      if (canvas.clientWidth && canvas.clientHeight) map.current = paint(canvas, ctx, { frame, axis, value });
+      if (canvas.clientWidth && canvas.clientHeight)
+        map.current = paint(canvas, ctx, { frame, axis, value, groups, unit });
     };
     draw();
     const resize = new ResizeObserver(draw);
@@ -149,13 +171,13 @@ export function SimulationPlot({ frame, axis, value, onChange }: PlotProps) {
       resize.disconnect();
       theme.disconnect();
     };
-  }, [frame, axis, value]);
+  }, [frame, axis, value, groups, unit]);
   const pick = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (map.current && onChange) onChange(map.current(e.clientX - e.currentTarget.getBoundingClientRect().left));
   };
   return (
     <canvas
-      aria-label={axis.label}
+      aria-label={[axis.label, unit].filter(Boolean).join(' · ')}
       role="img"
       ref={ref}
       onPointerDown={(e) => {

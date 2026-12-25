@@ -89,14 +89,23 @@
   margin-inline-start: var(--space-1);
   letter-spacing: normal;
 }
-.simulation-plot {
+.simulation-plot .simulation-chart {
   height: clamp(12rem, 38cqi, 20rem);
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  position: relative;
 }
-.simulation-plot canvas {
+.simulation-lane {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--type-meta-size);
+  color: var(--token-text-secondary);
+}
+.simulation-lane .simulation-chart {
+  height: clamp(9rem, 26cqi, 14rem);
+}
+.simulation-chart {
+  position: relative;
+  min-width: 0;
+}
+.simulation-chart canvas {
   font-size: var(--type-meta-size);
   font-family: var(--font-mono);
   width: 100%;

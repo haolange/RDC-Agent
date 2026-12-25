@@ -56,10 +56,6 @@
   transition: transform var(--motion-disclosure);
 }
 
-.ui-disclosure-trigger.is-expanded .ui-disclosure-chevron {
-  transform: rotate(90deg);
-}
-
 .ui-disclosure-summary {
   display: flex;
   flex: 1 1 auto;

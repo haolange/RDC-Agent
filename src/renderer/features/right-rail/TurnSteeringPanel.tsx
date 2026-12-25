@@ -1,4 +1,6 @@
 import { useRef, useState, useLayoutEffect } from 'react';
+import { isAutomaticToolApproval } from '@shared/utils/toolApproval';
+import { isPendingUserInput } from '../../lib/isPendingUserInput';
 import { formatClockTime } from '../../lib/formatTime';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { useToolLabel, useContextAgentName } from '../../patterns/context-panel/contextPanelHost';
@@ -77,12 +79,20 @@ function Receipts({ records }: { records: ConversationWorkBlock[] }) {
 function ActiveTurnInput({ sessionId, message }: { sessionId: string; message: ConversationMessage }) {
   const api = useElectronApi();
   const { t } = useI18n();
-  const agent = useContextAgentName()(message.agentId ?? null);
+  const agentName = useContextAgentName();
+  const agent = agentName(message.agentId ?? null);
   const toolLabel = useToolLabel();
-  const live = message.workTrace?.blocks
-    .filter((block) => block.kind === 'llm_turn')
-    .flatMap((block) => block.toolCalls)
-    .findLast((call) => call.status === 'running' || call.status === 'pending');
+  const live =
+    message.workTrace?.blocks
+      .flatMap((block) => block.toolCalls)
+      .filter((call) => call.status === 'running' || call.status === 'pending') ?? [];
+  const status = live.some(({ approval }) => approval?.status === 'pending' && !isAutomaticToolApproval(approval))
+    ? 'chat.workProcessApprovalPending'
+    : live.some(isPendingUserInput)
+      ? 'chat.workProcessUserAnswerPending'
+      : 'chat.workProcessHeadlineRunning';
+  const delegates = live.filter((call) => call.delegation);
+  const tool = live.findLast((call) => !call.delegation && !isPendingUserInput(call));
   const stored = useWorkspaceStore((s) => (s.current?.sessionId === sessionId ? s.current.value.steering : undefined));
   const [local, setLocal] = useState('');
   const value = stored ?? local;
@@ -132,7 +142,7 @@ function ActiveTurnInput({ sessionId, message }: { sessionId: string; message: C
           <span className="steering-beacon" />
           <strong>
             {agent && <span>{agent}</span>}
-            {t('chat.workProcessHeadlineRunning')}
+            {t(status)}
           </strong>
           {tasks ? (
             <span>
@@ -140,10 +150,25 @@ function ActiveTurnInput({ sessionId, message }: { sessionId: string; message: C
             </span>
           ) : null}
         </div>
-        {task || live ? (
+        {task || live.length ? (
           <div className="steering-activity">
             {task && <p>{task.title}</p>}
-            {live && <div className="steering-activity-label">{toolLabel(live.toolName)}</div>}
+            {delegates.map((call) => {
+              const { profile, task: assignment } = call.delegation!;
+              return (
+                <div key={call.id} className="steering-delegate">
+                  <div>
+                    <Icon name="background-message" size={14} />
+                    <strong>{agentName(profile) ?? toolLabel(call.toolName)}</strong>
+                    <span>
+                      {t(call.status === 'pending' ? 'chat.subagentQueued' : 'chat.workProcessStatusRunning')}
+                    </span>
+                  </div>
+                  {assignment && <p>{assignment.trim().split(/(?<=[。！？])|(?<=\.)\s+|\n/, 1)[0]}</p>}
+                </div>
+              );
+            })}
+            {tool && <div className="steering-activity-label">{toolLabel(tool.toolName)}</div>}
           </div>
         ) : null}
       </div>

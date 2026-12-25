@@ -28,7 +28,7 @@
 
 ### 组件与样式归属
 
-`ui` 提供受控基础控件与容器，`patterns` 提供跨产品面组合，`features` 拥有专属交互与状态协调。独特视觉同样组件化，但 Composer 光环、Effort 与 Capture 操作不提升为无真实消费者的通用框架。Pattern 读取投影、通过 props 回调表达写入意图；实际 store action 由 feature 或 app 持有。
+`ui` 提供受控基础控件与容器，`patterns` 提供跨产品面组合，`features` 拥有专属交互与状态协调。独特视觉同样组件化，但 Composer 运行边框、Effort 与 Capture 操作不提升为无真实消费者的通用框架。Pattern 读取投影、通过 props 回调表达写入意图；实际 store action 由 feature 或 app 持有。
 
 专属 CSS 与组件就近维护，按 shell、输入、工具栏、内容与动效等稳定职责命名；不要按行数切成数字文件。迁移保持级联顺序、选择器优先级、变量作用域与容器查询，删除被替代文件和引用。共享弹层统一复用 TaskDialog、overlay stack 和 focus 管理；图片等特殊内容用专属内容布局保留展示空间。视觉调整必须针对明确缺陷，与结构迁移分开记录。
 
@@ -88,7 +88,9 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 | 次级正文的数量 | 一个区块至多一句次级正文，放在区块标题下；其余补充进 `data-tooltip`；行尾不挂灰字 |
 | 对齐 | 标签左对齐，数值右对齐并用等宽数字，同一列基线对齐 |
 
-**保留资产**：Working 步骤的信息分层（标题行「图标 · 标题 · 结果摘要 · 状态 · 耗时 · 箭头」、标题下的内容层、展开详情、原始回执层；2026-12 起按用户要求从每步一卡改为一回合一卡、卡内步骤成行，见「Transcript 卡壳」）、「已思考 · 时长」、Active 运行文字、Composer 运行线、Max 粒子、子代理点阵、Working 行的悬停定位、Working 回合轨道（每回合的节点与连续竖线，比只列步骤的 harness 多出的「回合」层次）与 Composer 聚焦边框的 Agent 色相。减法不碰它们，只清理其中露出的调试字段；`check:ui-contract` 为每项保留一条回归检查。
+工具的次级详情用紧邻标题的箭头展开，不另铺通栏分隔线。单条缺口只在有补充信息时提供详情。子代理的实际发送内容与复制诊断图标共用一行。默认只显示可读的失败原因，完整回执留给复制操作。
+
+**保留资产**：Working 步骤的信息分层（标题行「图标 · 标题 · 结果摘要 · 状态 · 耗时 · 箭头」、标题下的内容层、展开详情、原始回执层；2026-12 起按用户要求从每步一卡改为一回合一卡、卡内步骤成行，见「Transcript 卡壳」）、「已思考 · 时长」、Active 运行文字、Composer 运行边框、Max 粒子、子代理点阵、Working 行的悬停定位、Working 回合轨道（每回合的节点与连续竖线，比只列步骤的 harness 多出的「回合」层次）与 Composer 聚焦边框的 Agent 色相。减法不碰它们，只清理其中露出的调试字段；`check:ui-contract` 为每项保留一条回归检查。
 
 ## 刻度（唯一真值：`src/renderer/styles/design-tokens.css`）
 
@@ -237,7 +239,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 - 表格（`patterns/presentation` 的表格块、逐轮用量调用表）：最左列与最右列靠外一侧不留内边距，表格文字与上方标题同一条边线；数字列的单元格与表头一起右对齐。
 - `--token-dataviz-*` 只给图表的标记（柱、线、点、图例色块）着色，规则见「数据可视化」；文字永远用文字色，强调色与状态色不进图表序列。
 - 不得引入非 `design-tokens.css` / `compileThemeChrome` 定义的新颜色；需要新颜色时先在 `--token-*` 或 chrome 编译层添加并说明用途。
-- Composer 顶部的细线取 `--composer-mode-accent`。回合开始时 `composer-start` 从左展开一次，运行期间保持静止，停止后卸载。开启减少动效时直接显示整条线。
+- Composer 的运行边框用 `--composer-mode-accent` 与默认边框混色。开始与停止只过渡边框颜色，聚焦时保留焦点反馈。
 
 ## 数据可视化
 
@@ -605,7 +607,7 @@ pnpm run typecheck
 | 语义 token / 禁 primitive、hex、px 与 em 字号、px 间距圆角、`!important`、字面量 blur；行高与字距走刻度；断点表外的 media 宽度；没有定义的 `var()` 引用 | `check:design-tokens` | 0 |
 | 层依赖、feature 横向、组件直调 IPC、退役目录、global feature 选择器、`is-*` 状态类 | `check:renderer-structure` | 0 |
 | Appearance 双体系、Select 实色、`ColorField`、组件消费者索引 | `check:appearance` | — |
-| Composer 运行线、Active Signal | `check:work-process`（单次展开、静态文字） | — |
+| Composer 运行边框、Active Signal | `check:work-process`（单次展开、静态文字） | — |
 | 右栏五标签单轨 | `check:right-rail` | — |
 | i18n 双语 key 一致、中英同值仅限白名单专有名词（按加载后的语言包判断，单双引号的 key 都算）；renderer `.ts` / `.tsx` 不写中文字符串、JSX 文字、可读属性里的字面文案与英文句子（Error 消息、`throw`、`console`、与外部消息的比较，以及 `message` / `detail` / `error` / `reason` 诊断字段只进「复制详情」，不算文案） | `check:i18n` | 0 |
 | 无效过渡（一条 transition 两条缓动）、图标只来自 `ui/Icon`、组件不内联 SVG 或文字图标、不把 `String(error)` / `error.message` 直接上屏、无 class 的 `role="alert"` 文字元素（role 写在任何位置都算）、组件 CSS 无字面颜色、保留资产回归；`:hover` 配键盘焦点、焦点与悬停可区分、无限动画有减少动效规则、平滑滚动经 `lib/motion`、提示可用键盘到达；选中不画指示条（`selection-bar`）、按钮不用强调色描边（`accent-outline-button`）、feature 不重画按钮面（`local-button-face`） | `check:ui-contract` | 0（另有其他改动持有的文件里的待修项，按文件计数，只降不升） |

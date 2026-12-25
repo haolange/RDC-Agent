@@ -349,43 +349,50 @@
   padding: 0 0 var(--space-2) calc(var(--subagent-field-label) + var(--subagent-field-gap));
 }
 
-/* Tool outcomes open in place, without a row frame. */
-.work-disclosure.variant-inline > .work-disclosure-header {
-  min-height: var(--control-height-lg);
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--token-text-secondary);
-}
-.work-disclosure.variant-inline > .work-disclosure-header .work-disclosure-label {
-  color: inherit;
-  font-weight: var(--font-normal);
-}
-.work-disclosure.variant-inline > .ui-reveal > .ui-reveal-layer > .work-disclosure-body {
-  padding: var(--space-2) 0 var(--space-3);
+/* Secondary details keep the chevron by their label. */
+.work-disclosure.variant-inline {
   border: 0;
 }
-
-/* What was sent is the last section row; the diagnostics copy sits in the card's corner below it. */
+.work-disclosure.variant-inline > .work-disclosure-header {
+  --work-row-title-tone: currentColor;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--control-height-sm);
+  gap: var(--space-1);
+  padding: 0;
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+}
+.work-disclosure.variant-inline > .work-disclosure-header:is(:hover, :focus-visible) {
+  color: var(--token-text-primary);
+}
+.work-disclosure.variant-inline > .ui-reveal > .ui-reveal-layer > .work-disclosure-body {
+  padding: var(--space-1) 0 var(--space-2);
+}
 .work-process-subagent-details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   min-width: 0;
-  border-top: 1px solid var(--token-border-card);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
 }
 .work-process-subagent-details:empty {
   display: none;
 }
 .work-process-subagent-details > .work-disclosure {
-  border-top: 0;
+  grid-area: 1/1/2/-1;
+}
+.work-process-subagent-details .work-disclosure-header {
+  max-width: calc(100% - var(--space-10));
 }
 .work-process-subagent-details > :is(.work-process-delegation-diagnostics, .work-process-subagent-identifiers-copy) {
+  grid-area: 1/2;
   justify-self: end;
-  margin: 0 var(--space-2) var(--space-2);
+  position: relative;
 }
 .work-process-subagent-details
-  > :is(.work-process-delegation-diagnostics, .work-process-subagent-identifiers-copy):first-child {
-  margin-top: var(--space-2);
+  > :not(.work-disclosure, .work-process-delegation-diagnostics, .work-process-subagent-identifiers-copy) {
+  grid-column: 1/-1;
 }
 .work-process-subagent-sent-prompt {
   margin: 0;

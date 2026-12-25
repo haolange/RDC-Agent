@@ -1,4 +1,5 @@
 import React from 'react';
+import { Chevron } from '../../ui/Chevron';
 import { Reveal } from '../../ui/Reveal';
 import { useI18n } from '../../i18n';
 import { CopyDiagnosticsButton } from '../../patterns/CopyDiagnostics';
@@ -158,15 +159,11 @@ export const ToolRow: React.FC<{
               className={`work-process-tool-diagnostic${expanded ? ' is-open' : ''}`}
               data-testid="work-process-tool-diagnostic"
               aria-expanded={expanded}
-              data-tooltip={t('chat.workProcessShowDiagnostic')}
+              data-tooltip={t(expanded ? 'chat.workProcessHideDiagnostic' : 'chat.workProcessShowDiagnostic')}
               onClick={toggleExpanded}
             >
               <span className="work-process-tool-diagnostic-text">{diagnosticCaption}</span>
-              {canExpand ? (
-                <span className="work-process-tool-diagnostic-action">
-                  {expanded ? t('chat.workProcessHideDiagnostic') : t('chat.workProcessShowDiagnostic')}
-                </span>
-              ) : null}
+              {canExpand ? <Chevron open={expanded} size={12} /> : null}
             </PlainButton>
           ) : null}
 

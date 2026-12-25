@@ -23,14 +23,27 @@ const ResourceMark: React.FC<{ resource: TaskContextResource }> = ({ resource })
   <Icon name={RESOURCE_ICONS[resource.kind]} size={14} />
 );
 
-const ResourceRow: React.FC<{ resource: TaskContextResource; select: (resource: TaskContextResource) => void }> = ({
-  resource,
-  select,
-}) => {
+function generatedFile(label: string) {
+  const name = label.replace(/^[a-f0-9]{24}-/i, '');
+  if (/^call_(?:[a-f0-9]{19,20}|[a-f0-9]{32})\.json(?:$|[，。])/i.test(name)) return 'tool';
+  if (/^image-[a-f0-9]{8,}\.png$/i.test(name)) return 'image';
+  if (/^subagent-(?:subagent-|execution_)[\da-f_-]{12,}\.json$/i.test(name)) return 'agent';
+  if (/^invart-[\da-f-]{12,}\.json$/i.test(name)) return 'artifact';
+  if (/^rdc-receipt-[\da-f-]{36}\.json$/i.test(name)) return 'receipt';
+  if (/^rdc-lifecycle-[\da-f-]{36}\.json$/i.test(name)) return 'replay';
+  return null;
+}
+
+const ResourceRow: React.FC<{
+  autoFocus: boolean;
+  resource: TaskContextResource;
+  select: (resource: TaskContextResource) => void;
+}> = ({ resource, autoFocus, select }) => {
   const { t } = useI18n();
   const kind = t(`control.rightRail.context.kind.${resource.kind}`);
   return (
     <Button
+      autoFocus={autoFocus}
       variant="ghost"
       className="right-rail-compact-row"
       data-tooltip={`${kind} · ${resource.label}`}
@@ -65,11 +78,21 @@ function ScopedContext({ task }: { task: TaskContextPanelViewModel }) {
       setError(false);
     }
   };
-  const rows = (resources: TaskContextResource[]) =>
-    resources.map((resource) => <ResourceRow key={resource.id} resource={resource} select={select} />);
+  const rows = (limit: number, focusIndex?: number) =>
+    task.resources.slice(0, limit).map((resource, index) => {
+      const file = resource.kind === 'file' && generatedFile(resource.label);
+      const display = file
+        ? {
+            ...resource,
+            label: t(`control.rightRail.context.generated.${file}`, { count: index + 1 }),
+            summary: undefined,
+          }
+        : resource;
+      return <ResourceRow key={resource.id} autoFocus={index === focusIndex} resource={display} select={select} />;
+    });
   return (
     <div className="right-rail-context" aria-label={t('control.rightRail.context.resources')}>
-      {rows(task.resources.slice(0, 5))}
+      {rows(5)}
       {task.resources.length > 5 && (
         <Button
           variant="ghost"
@@ -90,7 +113,7 @@ function ScopedContext({ task }: { task: TaskContextPanelViewModel }) {
         onClose={() => setAll(false)}
         dataTestId="context-list"
       >
-        {rows(task.resources.slice(0, visible))}
+        {rows(visible, visible - 50 || undefined)}
         {visible < task.resources.length && (
           <Button variant="ghost" size="sm" onClick={() => setVisible((value) => value + 50)}>
             {t('control.rightRail.browse.more')}

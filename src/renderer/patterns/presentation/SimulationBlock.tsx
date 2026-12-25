@@ -118,6 +118,16 @@ export function SimulationBlock({ model, path }: { model: Model; path: string })
       ? t('chat.simPoints', { value })
       : t('chat.simDelta', { value: value + (unit ? ' ' + unit : '') });
   };
+  const groups = useMemo(() => {
+    const units = new Map<string, number[]>();
+    model.series.forEach(({ unit }, index) => {
+      const key = unit?.trim() ?? '';
+      const indices = units.get(key) ?? [];
+      indices.push(index);
+      units.set(key, indices);
+    });
+    return Array.from(units);
+  }, [model.series]);
   const current = (sample?.input ?? input).values[axis.name]!;
   return (
     <div className="simulation-block" aria-busy={sample?.input !== input}>
@@ -144,18 +154,27 @@ export function SimulationBlock({ model, path }: { model: Model; path: string })
           </div>
         ))}
       </div>
-      <div className="simulation-plot">
-        {frame ? (
-          <SimulationPlot
-            frame={frame}
-            axis={axis}
-            value={current}
-            onChange={print ? undefined : (n) => change(axis.name, n)}
-          />
-        ) : frame === null ? (
-          <p role="status">{t('chat.simInvalid')}</p>
-        ) : null}
-      </div>
+      {frame === null ? (
+        <p role="status">{t('chat.simInvalid')}</p>
+      ) : (
+        groups.map(([unit, indices]) => (
+          <div key={unit} className={groups.length > 1 ? 'simulation-lane' : 'simulation-plot'}>
+            {groups.length > 1 && <span>{unit || indices.map((i) => model.series[i]!.label).join(' · ')}</span>}
+            <div className="simulation-chart">
+              {frame && (
+                <SimulationPlot
+                  unit={unit}
+                  groups={groups}
+                  frame={frame}
+                  axis={axis}
+                  value={current}
+                  onChange={print ? undefined : (n) => change(axis.name, n)}
+                />
+              )}
+            </div>
+          </div>
+        ))
+      )}
       <div className="simulation-controls">
         {model.controls.map((c) => (
           <div className="simulation-control" key={c.name}>

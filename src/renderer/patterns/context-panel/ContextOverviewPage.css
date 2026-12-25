@@ -106,28 +106,14 @@
   z-index: var(--z-local-1);
 }
 
-/* Breakdown categories, run totals, and cost wait behind the shared Disclosure so collapsed state stays compact. */
+/* Center the focus ring on the chevron. */
 .context-breakdown-disclosure {
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--token-border-subtle);
+  margin-block-start: calc(-1 * var(--space-3));
 }
-
-/* The composition fold is a row of the page like the budget rows above it: its name on the content's left edge, its
- * chevron at the right end, no fill of its own; the name brightens under the pointer. */
 .context-breakdown-details-toggle.ui-disclosure-trigger {
-  flex-direction: row-reverse;
-  justify-content: space-between;
-  min-height: var(--control-height-md);
-  margin-inline-start: 0;
+  flex: 0 0 var(--space-12);
+  justify-content: center;
+  min-height: var(--space-6);
+  margin: 0 auto;
   padding: 0;
-  color: var(--token-text-primary);
-  font-size: var(--type-body-size);
-  font-weight: var(--font-medium);
-  line-height: var(--type-body-line);
-}
-.context-breakdown-details-toggle.ui-disclosure-trigger:hover {
-  background: transparent;
-}
-.context-breakdown-details-toggle .ui-disclosure-chevron {
-  color: var(--token-text-secondary);
 }

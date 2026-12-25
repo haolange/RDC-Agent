@@ -141,3 +141,10 @@ it('names an interface whose bytes changed instead of showing it', async () => {
   expect(surfaces()).toHaveLength(0);
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('presentation.surfaceChanged');
 });
+
+it('hides a truncated surface destination without resolving a partial hash', async () => {
+  await render('[Bandwidth](' + linkNamed('e').slice(0, -8) + '?');
+  expect(document.body.textContent).toContain('presentation.surfaceUnreadable');
+  expect(document.body.textContent).not.toContain('session://');
+  expect(data.readSurface).not.toHaveBeenCalled();
+});

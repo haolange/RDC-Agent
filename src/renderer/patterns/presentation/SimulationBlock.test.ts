@@ -20,7 +20,11 @@ it('uses bound inputs without exposing the expression or variable names in the a
             title: 'Frame budget',
             controls: [{ name: 'ratio', label: 'Scale', min: 1, max: 4, initial: 2, step: 1 }],
             inputs: { fixedCost: { value: 8, format: 'milliseconds' } },
-            series: [{ label: 'Total', unit: 'ms', expression: 'fixedCost + ratio ** 2' }],
+            series: [
+              { label: 'Total', unit: 'ms', expression: 'fixedCost + ratio ** 2' },
+              { label: 'Rate', unit: 'FPS', expression: '1000 / (fixedCost + ratio ** 2)' },
+              { label: 'Budget', unit: 'ms', expression: '16.67' },
+            ],
           },
         }),
       ),
@@ -30,7 +34,12 @@ it('uses bound inputs without exposing the expression or variable names in the a
     expect(doc.body.textContent).toContain('Scale');
     expect(doc.body.textContent).not.toContain('fixedCost');
     expect(doc.querySelector('details,summary,code')).toBeNull();
-    if (mode === 'print') expect(doc.body.textContent).toContain('12ms');
-    else expect(doc.querySelector('input[type=number]')?.getAttribute('aria-label')).toBe('Scale');
+    if (mode === 'print') {
+      expect(doc.body.textContent).toContain('12ms');
+      expect(Array.from(doc.querySelectorAll('canvas'), (c) => c.getAttribute('aria-label'))).toEqual([
+        'Scale · ms',
+        'Scale · FPS',
+      ]);
+    } else expect(doc.querySelector('input[type=number]')?.getAttribute('aria-label')).toBe('Scale');
   }
 });

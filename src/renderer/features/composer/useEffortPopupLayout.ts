@@ -50,7 +50,7 @@ export function useEffortPopupLayout(options: {
     syncPopupPosition();
     window.addEventListener('resize', syncPopupPosition);
     return () => window.removeEventListener('resize', syncPopupPosition);
-  }, [menuRef, open, popupRef]);
+  }, [menuRef, open, popupRef, trackObserveKey]);
 
   useLayoutEffect(() => {
     cancelSettleFrame();

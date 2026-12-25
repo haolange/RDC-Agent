@@ -117,6 +117,24 @@ it('opens the exact report linked in a reply through the session reader and refu
   await act(async () => root.render(answer('new-session')));
   expect(document.querySelector('[data-testid="investigation-reader"]')).toBeNull();
 });
+it('names generated context files without changing ordinary filenames or open targets', async () => {
+  const path = '/actual/call_0123456789abcdef0123456789abcdef.json';
+  const task = {
+    projectId: 'project',
+    sessionId: 'session',
+    resources: [
+      { id: 'a', kind: 'file', label: path.slice(8), path },
+      { id: 'b', kind: 'file', label: 'call_notes.json' },
+    ],
+  } as TaskContextPanelViewModel;
+  await act(async () => root.render(createElement(RightRailContext, { task })));
+  expect(host.textContent).toContain('control.rightRail.context.generated.tool:1');
+  expect(host.textContent).toContain('call_notes.json');
+  expect(host.innerHTML).not.toContain('0123456789abcdef');
+  await click(host.querySelector('.right-rail-compact-row'));
+  expect(data.open).toHaveBeenCalledWith(path);
+});
+
 it.each([0, 5, 6])('shows only five artifact rows and a functional overflow entry for %i total', async (total) => {
   await act(async () =>
     root.render(
@@ -160,6 +178,7 @@ it('pages beyond fifty, opens nested reader, copies full ID and closes only the 
   expect(list.querySelectorAll('.right-rail-compact-row')).toHaveLength(50);
   await click(named(list, 'control.rightRail.browse.more'));
   expect(list.querySelectorAll('.right-rail-compact-row')).toHaveLength(57);
+  expect(document.activeElement).toBe(list.querySelectorAll('.right-rail-compact-row')[50]);
   expect(data.list.mock.calls[1][0].cursor.artifactId).toBe('artifact-49');
   await click(list.querySelector('.right-rail-compact-row'));
   const reader = document.querySelector('[data-testid="investigation-reader"]')!;
@@ -219,6 +238,7 @@ it('bounds context, mounts fifty at a time, opens a real path and provides reado
   expect(list.querySelectorAll('.right-rail-compact-row')).toHaveLength(50);
   await click(named(list, 'control.rightRail.browse.more'));
   expect(list.querySelectorAll('.right-rail-compact-row')).toHaveLength(57);
+  expect(document.activeElement).toBe(list.querySelectorAll('.right-rail-compact-row')[50]);
   await click(list.querySelectorAll('.right-rail-compact-row')[56]);
   expect(document.body.textContent).not.toContain('resource-56');
   expect(document.body.textContent).toContain('Full resource summary');
@@ -226,6 +246,24 @@ it('bounds context, mounts fifty at a time, opens a real path and provides reado
   expect(data.copy).toHaveBeenCalledWith('ID: resource-56');
   await act(async () => root.render(createElement(RightRailContext, { task: { ...task, sessionId: 'next' } })));
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it('names generated context files without changing ordinary filenames or open targets', async () => {
+  const path = '/actual/call_0123456789abcdef0123456789abcdef.json';
+  const task = {
+    projectId: 'project',
+    sessionId: 'session',
+    resources: [
+      { id: 'a', kind: 'file', label: path.slice(8), path },
+      { id: 'b', kind: 'file', label: 'call_notes.json' },
+    ],
+  } as TaskContextPanelViewModel;
+  await act(async () => root.render(createElement(RightRailContext, { task })));
+  expect(host.textContent).toContain('control.rightRail.context.generated.tool:1');
+  expect(host.textContent).toContain('call_notes.json');
+  expect(host.innerHTML).not.toContain('0123456789abcdef');
+  await click(host.querySelector('.right-rail-compact-row'));
+  expect(data.open).toHaveBeenCalledWith(path);
 });
 
 it.each([0, 5, 6])('keeps context overflow discoverable at boundary %i', async (total) => {

@@ -58,7 +58,7 @@ export const WorkDisclosure: React.FC<{
   const heading = (
     <>
       {disabled ? <span className="work-disclosure-label">{title}</span> : <WorkRowTitle text={title} wrap />}
-      {meta && open && !pending && !disabled ? (
+      {!meta && !preview ? null : meta && open && !pending && !disabled ? (
         <span className="work-disclosure-meta">{meta}</span>
       ) : (
         <FadingPreview text={preview} hidden={open && !pending && !disabled} />

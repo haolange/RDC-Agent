@@ -84,6 +84,7 @@ function resolveEffortCopy(input: {
 
 export function useComposerEffortControl(options: {
   open: boolean;
+  view: string;
   disabled: boolean;
   menuRef: RefObject<HTMLDivElement | null>;
   popupRef: RefObject<HTMLDivElement | null>;
@@ -166,6 +167,7 @@ export function useComposerEffortControl(options: {
     t,
   });
   const trackObserveKey = [
+    options.view,
     capabilityStateLabel ?? '',
     reasoningLockedDisabled ? '1' : '0',
     hasAdjustableReasoning ? '1' : '0',

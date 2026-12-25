@@ -1380,8 +1380,17 @@ describe('buildWorkProcessPresentation', () => {
     expect(tool?.type === 'tool' ? tool.diagnosticCaption : '').not.toMatch(/^\s*\{/);
   });
 
-  it('says a runtime rejection once, as its reason, and keeps the coded text in the raw receipt', () => {
-    const error = 'TOOL_SCHEMA_VIOLATION: [plan_artifact] args.summary: 数组元素数不得大于 4（实际: 5）';
+  it.each([
+    [
+      'TOOL_SCHEMA_VIOLATION: [plan_artifact] args.summary: 数组元素数不得大于 4（实际: 5）',
+      '数组元素数不得大于 4（实际: 5）',
+    ],
+    ['TOOL_SCHEMA_VIOLATION: [plan_artifact] args: oneOf 要求恰好匹配一个 schema', '调用参数不符合工具要求。'],
+    [
+      'RDC_BINDING_INVALID: the replay this turn was bound to has been rebuilt or replaced, so this call cannot use the old binding.',
+      '本轮回放已重建或更换，原连接已失效。',
+    ],
+  ])('shows a concise reason and retains the raw receipt for %s', (error, caption) => {
     const presentation = buildWorkProcessPresentation(
       {
         status: 'error',
@@ -1415,11 +1424,9 @@ describe('buildWorkProcessPresentation', () => {
     const tool = flattenWorkRows(presentation.rows).find((row) => row.type === 'tool');
     if (tool?.type !== 'tool') throw new Error('expected a tool row');
     expect(tool.verb).toBe('提交计划');
-    expect(tool.diagnosticCaption).toBe('数组元素数不得大于 4（实际: 5）');
+    expect(tool.diagnosticCaption).toBe(caption);
     expect(tool.previewLines).toEqual([]);
-    expect(tool.diagnostics).toContainEqual(
-      expect.objectContaining({ value: expect.stringContaining('TOOL_SCHEMA_VIOLATION') }),
-    );
+    expect(tool.diagnostics).toContainEqual(expect.objectContaining({ value: expect.stringContaining(error) }));
   });
 
   it('folds answer-only follow-up thinking into a quiet section and omits Reply boundaries', () => {

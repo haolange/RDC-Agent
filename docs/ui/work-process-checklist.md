@@ -57,7 +57,7 @@
 ## Active Signal 与 Composer 核心动效
 
 - 标题文字保持实色，输入框上沿的细线只在开始时展开一次。
-- Composer 运行线、子代理点阵、靠近高亮、跟随视窗与进出场遵循 `prefers-reduced-motion`。
+- Composer 运行边框、子代理点阵、靠近高亮、跟随视窗与进出场遵循 `prefers-reduced-motion`。
 - 光标靠近高亮只在工具卡、子代理卡、计划卡与 Composer 外框上出现，指针设备专用，离开后 120ms 淡出。
 - Composer 在回合开始时沿上边缘展开一条细线，随后保持静止，停止后消失。用实际回合检查，不用临时 class 模拟验收。
 - 门禁：`ActiveSignalText.test.ts` + `check:work-process` 扫描 `.work-process-label.status-running` 不得含 `color:`。

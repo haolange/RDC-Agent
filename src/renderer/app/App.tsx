@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useStat
 import { DebuggerPage } from '../features/transcript/DebuggerPage';
 import { UserMenu } from '../shell/UserMenu';
 import { TitleBar } from '../shell/TitleBar';
-import { KnowledgeCenterModal } from '../features/knowledge/KnowledgeCenterModal';
 import { ComposerTurnControlsProvider } from '../features/composer/ComposerTurnControlsContext';
 import { useComposer } from '../features/composer/useComposer';
 import { AppShell } from '../shell/AppShell';
@@ -32,20 +31,17 @@ import { AppProviders } from './AppProviders';
 import { NotificationToast } from './NotificationToast';
 import { CommandPaletteController } from './CommandPaletteController';
 
+const KnowledgeCenterModal = lazy(() => import('../features/knowledge/KnowledgeCenterModal'));
 const SettingsModal = lazy(() =>
   import('../features/settings/SettingsModal').then((module) => ({ default: module.SettingsModal })),
 );
 
-function SettingsOverlay(props: React.ComponentProps<typeof SettingsModal>) {
+function DeferredOverlay({ open, children }: { open: boolean; children: React.ReactNode }) {
   const [visited, setVisited] = useState(false);
   useEffect(() => {
-    if (props.open) setVisited(true);
-  }, [props.open]);
-  return props.open || visited ? (
-    <Suspense fallback={null}>
-      <SettingsModal {...props} />
-    </Suspense>
-  ) : null;
+    if (open) setVisited(true);
+  }, [open]);
+  return open || visited ? <Suspense fallback={null}>{children}</Suspense> : null;
 }
 
 const WorkbenchApp: React.FC = () => {
@@ -264,9 +260,13 @@ const WorkbenchApp: React.FC = () => {
               }}
             />
 
-            <SettingsOverlay open={settingsModalOpen} settings={settings} onClose={closeSettingsModal} />
+            <DeferredOverlay open={settingsModalOpen}>
+              <SettingsModal open={settingsModalOpen} settings={settings} onClose={closeSettingsModal} />
+            </DeferredOverlay>
 
-            <KnowledgeCenterModal open={knowledgeCenterOpen} onClose={() => setKnowledgeCenterOpen(false)} />
+            <DeferredOverlay open={knowledgeCenterOpen}>
+              <KnowledgeCenterModal open={knowledgeCenterOpen} onClose={() => setKnowledgeCenterOpen(false)} />
+            </DeferredOverlay>
 
             <CommandPaletteController
               onExecute={(cmd) => {

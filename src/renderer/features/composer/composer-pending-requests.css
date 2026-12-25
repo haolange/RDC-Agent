@@ -1,4 +1,3 @@
-/* Holds the height of a request the running turn just answered, so its next request takes the same place. */
 .composer-frame {
   display: flex;
   flex-direction: column;
@@ -6,6 +5,10 @@
   width: 100%;
   min-width: 0;
   min-height: var(--composer-request-reserve);
+}
+
+.composer-frame:has(> .composer-shell.is-running) {
+  transition: min-height var(--motion-disclosure);
 }
 
 .composer-shell-user-input,

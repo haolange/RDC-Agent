@@ -15,10 +15,21 @@ import '../../patterns/Markdown/markdown-code.css';
 
 export const AgentChat: React.FC<{ mode: AgentMode }> = ({ mode }) => {
   const messageCount = useConversationStore(selectConversationMessageCount);
+  const sendingRequest = useConversationStore(({ conversationMessages }) => {
+    const last = conversationMessages.at(-1);
+    const user = conversationMessages.at(-2);
+    return last?.role === 'assistant' &&
+      last.status === 'streaming' &&
+      user?.role === 'user' &&
+      user.requestId === last.requestId
+      ? last.requestId
+      : undefined;
+  });
   const latestMessageActivityAt = useConversationStore(selectLatestMessageActivityAt);
   const { scrollContainerRef, handleScroll, handleClickCapture } = useTranscriptScroll(
     messageCount,
     latestMessageActivityAt,
+    sendingRequest,
   );
   const isEmpty = messageCount === 0;
 

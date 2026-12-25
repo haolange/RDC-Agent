@@ -97,7 +97,11 @@ const CompletionOutcomeSummary: React.FC<{ outcome: CompletionOutcome; scopeKey:
       {gapsHidden ? (
         <WorkDisclosure
           variant="inline"
-          title={t('chat.toolOutcomeAllGaps', { count: items.length })}
+          title={
+            items.length === 1
+              ? t(gapsOpen ? 'chat.workProcessHideDiagnostic' : 'chat.workProcessShowDiagnostic')
+              : t('chat.toolOutcomeAllGaps', { count: items.length })
+          }
           open={gapsOpen}
           onToggle={toggleGaps}
         >

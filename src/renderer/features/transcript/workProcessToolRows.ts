@@ -139,6 +139,9 @@ const runtimeRecoveryLine = (
 };
 
 function toolFailureCaption(tool: string, failure: string | undefined, t: Translator) {
+  if (failure?.startsWith('the replay this turn was bound to has been rebuilt or replaced'))
+    return t('chat.replayBindingChanged');
+  if (failure?.startsWith('args: oneOf ')) return t('chat.toolArgumentsInvalid');
   if (tool === 'task_update' && failure?.startsWith('Completed Task definitions cannot change.'))
     return t('chat.taskDefinitionLocked');
   if (tool === 'present_ui' && failure?.startsWith('surface rejected:'))

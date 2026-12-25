@@ -106,6 +106,8 @@ export const zhChat = {
   'chat.workProcessRawResult': '返回值',
   'chat.workProcessHookDiagnostics': '钩子输出',
   'chat.workProcessHookWarning': '警告',
+  'chat.replayBindingChanged': '本轮回放已重建或更换，原连接已失效。',
+  'chat.toolArgumentsInvalid': '调用参数不符合工具要求。',
   'chat.workProcessShowDiagnostic': '查看详情',
   'chat.workProcessHideDiagnostic': '收起详情',
   'chat.workProcessHeadlineStopped': '已停止',

@@ -1,3 +1,4 @@
+import { isPendingUserInput } from '../../lib/isPendingUserInput';
 import type {
   ConversationAskUserAnswer,
   ConversationAskUserOption,
@@ -21,8 +22,6 @@ export interface UserInputAnswerDraft {
 }
 
 export type UserInputAnswerDrafts = Record<string, UserInputAnswerDraft>;
-
-const normalizeToolName = (toolName: string): string => toolName.trim().toLowerCase().replace(/[.-]/g, '_');
 
 export const readAskUserQuestions = (call: ConversationToolCall): ConversationAskUserQuestion[] =>
   call.userInputQuestions?.map((question) => ({
@@ -48,9 +47,7 @@ export const findPendingUserInput = (messages: ConversationMessage[]): PendingUs
   for (const message of assistantMessages) {
     for (const block of message.workTrace?.blocks ?? []) {
       for (const call of block.toolCalls) {
-        if (normalizeToolName(call.toolName) !== 'ask_user') continue;
-        if (call.status !== 'pending' && call.status !== 'running') continue;
-        if (call.resultPreview) continue;
+        if (!isPendingUserInput(call)) continue;
 
         return {
           sessionId: message.sessionId,

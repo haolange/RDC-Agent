@@ -18,7 +18,6 @@ export const zhContextBreakdown = {
   'contextBreakdown.runTotals': '本次运行累计',
   'contextBreakdown.lastRunTotals': '上次运行累计',
   'contextBreakdown.detailsLabel': '详细用量',
-  'contextBreakdown.breakdownLabel': '上下文构成',
   'contextBreakdown.detailsExpandAria': '展开上下文明细',
   'contextBreakdown.detailsCollapseAria': '收起上下文明细',
   'contextBreakdown.detailsSaveFailed': '未能保存详细用量的展开偏好。',

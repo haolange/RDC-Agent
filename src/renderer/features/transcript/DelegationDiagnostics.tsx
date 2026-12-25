@@ -3,9 +3,7 @@ import { useElectronApi } from '../../hooks/useElectronApi';
 import { useI18n } from '../../i18n';
 import { useCopyText } from '../../lib/clipboard';
 import { formatDiagnostics, type DiagnosticFact } from '../../patterns/CopyDiagnostics';
-import { Button } from '../../ui/Button';
-import { useCopyFeedback } from '../../ui/CopyButton';
-import { Icon } from '../../ui/Icon';
+import { CopyButton } from '../../ui/CopyButton';
 import { InlineError } from '../../ui/InlineError';
 import type { DelegationContentRequest } from '@shared/types/delegationTrace';
 
@@ -30,7 +28,7 @@ export function DelegationDiagnostics({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => () => reading.current?.abort(), []);
-  const { copied, copy } = useCopyFeedback(async () => {
+  const copy = async () => {
     if (!api || reading.current) return false;
     const request = new AbortController();
     const isActive = () => !request.signal.aborted;
@@ -60,13 +58,10 @@ export function DelegationDiagnostics({
       reading.current = null;
       if (isActive()) setBusy(false);
     }
-  });
+  };
   return (
     <div className="work-process-delegation-diagnostics">
-      <Button variant="ghost" size="sm" loading={busy} onClick={() => void copy()}>
-        {busy ? null : <Icon name={copied ? 'check' : 'copy'} size={14} />}
-        {t(copied ? 'app.copied' : 'app.copyDiagnostics')}
-      </Button>
+      <CopyButton label={t('app.copyDiagnostics')} copiedLabel={t('app.copied')} disabled={busy} onCopy={copy} />
       {error ? <InlineError>{t('chat.subagentDiagnosticsUnavailable')}</InlineError> : null}
     </div>
   );

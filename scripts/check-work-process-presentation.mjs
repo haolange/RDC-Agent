@@ -13,7 +13,7 @@ const assert = (condition, message) => {
 
 // The state stays visible when the motion is over or disabled.
 const activeSignal = read('src/renderer/styles/design-motion.css');
-const composer = read('src/renderer/features/composer/composer-motion.css');
+const composer = read('src/renderer/features/composer/composer-running-state.css');
 const subagent = read('src/renderer/features/transcript/work-process-subagent.css');
 assert(
   /\.active-signal-text\.is-active\s*\{[^}]*color:\s*var\(--active-signal-highlight\)/.test(activeSignal) &&
@@ -21,10 +21,8 @@ assert(
   'Active phrases must use solid text, including when motion is disabled',
 );
 assert(
-  /\.composer-energy-sweep\s*\{[^}]*background:\s*var\(--composer-mode-accent\)[^}]*animation:\s*composer-start var\(--transition-slow\)/.test(
-    composer,
-  ) && /@keyframes composer-start\s*\{[^@]*scaleX\(0\)[^@]*scaleX\(1\)/.test(composer),
-  'Starting a turn must reveal a solid agent-coloured rule',
+  /\.composer-shell\.is-running\s*\{[^}]*border-color:[^;]*var\(--composer-mode-accent\)/.test(composer),
+  'Running turns must retain the agent colour on the composer border',
 );
 assert(!/drop-shadow|conic-gradient|infinite/.test(composer), 'The composer must settle without an orbit or glow');
 assert(

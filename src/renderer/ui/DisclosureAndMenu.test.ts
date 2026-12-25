@@ -3,6 +3,7 @@ import { act, createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { popOverlayLayer, pushOverlayLayer } from '../lib/overlayStack';
+import { Disclosure } from './Disclosure';
 import { Details } from './Details';
 import { ContextMenu } from './ContextMenu';
 
@@ -95,4 +96,28 @@ it('navigates enabled context actions, reserves Escape for the top layer, and re
   await key('Escape');
   expect(document.querySelector('[role="menu"]')).toBeNull();
   expect(document.activeElement).toBe(trigger);
+});
+
+it('keeps an icon-only disclosure named, focused and connected to the revealed details', async () => {
+  function Usage() {
+    const [open, setOpen] = useState(false);
+    return createElement(Disclosure, {
+      open,
+      onOpenChange: setOpen,
+      summary: null,
+      triggerLabel: open ? 'Hide details' : 'Show details',
+      children: 'Tokens',
+    });
+  }
+  await act(async () => root.render(createElement(Usage)));
+  const trigger = host.querySelector('button')!;
+  trigger.focus();
+  expect(trigger.textContent).toBe('');
+  expect(trigger.getAttribute('aria-label')).toBe('Show details');
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  await act(async () => trigger.click());
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute('aria-label')).toBe('Hide details');
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  expect(document.getElementById(trigger.getAttribute('aria-controls')!)?.textContent).toBe('Tokens');
 });

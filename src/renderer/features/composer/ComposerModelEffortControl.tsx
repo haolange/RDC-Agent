@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePresence } from '../../ui/usePresence';
 import { useI18n } from '../../i18n';
 import { Icon } from '../../ui/Icon';
 import { Pill } from '../../ui/Pill';
@@ -92,6 +93,7 @@ export const ComposerModelEffortControl: React.FC<{
   }, []);
   const effort = useComposerEffortControl({
     open,
+    view,
     disabled,
     menuRef,
     popupRef,
@@ -129,7 +131,7 @@ export const ComposerModelEffortControl: React.FC<{
     unavailableText: t('composer.model.unavailable'),
     preparingText: t('composer.model.preparing'),
   });
-  const activeView = view;
+  const presence = usePresence(open, popupRef);
 
   const assignMenuRoot = useCallback(
     (node: HTMLDivElement | null) => {
@@ -146,8 +148,8 @@ export const ComposerModelEffortControl: React.FC<{
   );
 
   useEffect(() => {
-    if (!open) setView(nextComposerModelEffortView('menu-closed'));
-  }, [open]);
+    if (!presence.mounted) setView(nextComposerModelEffortView('menu-closed'));
+  }, [presence.mounted]);
 
   useEffect(() => {
     const previous = previousViewRef.current;
@@ -173,7 +175,7 @@ export const ComposerModelEffortControl: React.FC<{
   });
 
   return (
-    <div ref={assignMenuRoot} className="composer-model-effort-menu">
+    <div ref={assignMenuRoot} className="composer-model-effort-menu" data-popup={presence.state}>
       <Pill
         ref={assignMenuTrigger}
         className={`composer-model-effort-pill ${open ? 'is-open' : ''}${hasChoice ? ' is-override' : ''}${effort.selectedLevel === 'max' ? ' is-level-max' : ''}`}
@@ -207,7 +209,7 @@ export const ComposerModelEffortControl: React.FC<{
         </span>
       </Pill>
 
-      {open && activeView === 'effort' ? (
+      {presence.mounted && view === 'effort' ? (
         <ComposerModelEffortPanel
           popupRef={popupRef}
           popupShiftPx={effort.popupShift}
@@ -258,7 +260,7 @@ export const ComposerModelEffortControl: React.FC<{
         />
       ) : null}
 
-      {open && activeView === 'models' ? (
+      {presence.mounted && view === 'models' ? (
         <ComposerModelPickerPanel
           agentId={agentId}
           currentSession={currentSession}

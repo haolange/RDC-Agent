@@ -126,7 +126,7 @@ it('copies paged diagnostics only on request and lets a reader open the sent pro
     );
     expect(read).not.toHaveBeenCalled();
     const diagnostics = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === 'app.copyDiagnostics',
+      (button) => button.getAttribute('aria-label') === 'app.copyDiagnostics',
     );
     await act(async () => diagnostics!.click());
     expect(read.mock.calls.map(([request]) => [request.kind, request.offset])).toEqual([
@@ -136,8 +136,7 @@ it('copies paged diagnostics only on request and lets a reader open the sent pro
     expect(copy).toHaveBeenCalledWith(expect.stringContaining('chat.subagentInvocation: {"task":"Inspect"}'));
     expect(copy).toHaveBeenCalledWith(expect.stringContaining('execution-long-identifier'));
     expect(host.textContent).not.toMatch(/execution-long-identifier|\{"task"/u);
-    // What was sent is a section row of the card, like the work process and the final reply, not a box of its own.
-    expect(host.querySelector('.work-disclosure')?.classList.contains('variant-section')).toBe(true);
+    expect(host.querySelector('.work-disclosure')?.classList.contains('variant-inline')).toBe(true);
     await act(async () => host.querySelector<HTMLButtonElement>('.work-disclosure-header')!.click());
     expect(host.querySelector('.work-disclosure-body')?.textContent).toContain('Investigate the actual workspace.');
     expect(read.mock.calls.map(([request]) => request.kind)).toEqual(['invocation', 'invocation', 'sent_prompt']);

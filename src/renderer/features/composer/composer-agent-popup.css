@@ -1,4 +1,11 @@
+.composer-agent-menu-popup[data-state='closing'] {
+  interactivity: inert;
+  animation: popover-out var(--motion-overlay) forwards;
+}
+
 .composer-agent-menu-popup {
+  --popover-enter-offset: var(--space-1);
+  animation: popover-in var(--motion-overlay);
   position: absolute;
   left: 0;
   bottom: calc(100% + var(--space-2));

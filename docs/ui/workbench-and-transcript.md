@@ -196,9 +196,9 @@ Active Signal 用稳定的文字颜色标示 running、pending 或 streaming 主
 
 工程边界：`Composer` 编排，`ComposerEditor` 与 `ComposerFooter` 只获得所需字段和动作，草稿与发送仍由 `useComposer` 协调。待处理请求通过纯选择器、订阅 hook 和展示组件分离；会话切换重置菜单与 Effort 生命周期。普通输入的 Enter 在 IME composition 或兼容 keyCode 229 期间不触发发送，Shift+Enter 继续换行。
 
-Composer、Transcript 与右栏样式按组件职责就近维护，入口导入顺序属于 cascade 合同。Composer 当前光环的角度渐变、2.85 秒周期、分层辉光和 accent 联动保持单一路径；右栏仍固定 Tasks / Artifacts / Outputs / Context / Capture / Interject 六个标签，不因壳组件收敛减少内容。Context 展开值与持久化动作归 Composer owner，pattern 仅接收值和回调。Material 编辑与查看共用 TaskDialog 的叠层和焦点机制，保留各自图片区域、48rem/70rem 空间与非 backdrop 关闭语义。
+Composer、Transcript 与右栏样式按组件职责就近维护，入口导入顺序属于 cascade 合同。Composer 运行态仅在边框上保留 Agent 色。模型面板打开、进入列表与返回时轻移淡入，关闭时原页淡出，退出期间不可操作。横向避让与滑条测量独立于动效；右栏仍固定 Tasks / Artifacts / Outputs / Context / Capture / Interject 六个标签，不因壳组件收敛减少内容。Context 展开值与持久化动作归 Composer owner，pattern 仅接收值和回调。Material 编辑与查看共用 TaskDialog 的叠层和焦点机制，保留各自图片区域、48rem/70rem 空间与非 backdrop 关闭语义。
 
-Transcript 内容解析与轨迹呈现分离，滚动跟随使用统一生产条件，不检测 `navigator.webdriver`。读者在底部附近时跟随新内容和已渲染消息尺寸变化；离底后保留阅读位置。虚拟列表对未挂载消息使用初始估算，对已挂载消息用 ResizeObserver 实测高度计算占位与定位；定位帧、尺寸观察与切片监听在替换或卸载时释放。
+Transcript 内容解析与轨迹呈现分离，滚动跟随使用统一生产条件，不检测 `navigator.webdriver`。读者在底部附近时跟随新内容和已渲染消息尺寸变化；离底后保留阅读位置。本人在当前对话发送新消息时重新跟随，恢复历史会话时沿用保存的位置。虚拟列表对未挂载消息使用初始估算，对已挂载消息用 ResizeObserver 实测高度计算占位与定位；定位帧、尺寸观察与切片监听在替换或卸载时释放。
 
 普通输入与 Markdown 共用外壳书写区：空内容最小高度 72px，随内容增高，上限 180px，超出后在书写区内滚动。高度只由 `COMPOSER_PROMPT_MIN_HEIGHT` / `COMPOSER_PROMPT_MAX_HEIGHT` 定义，通过动态样式表共享给 CSS；Markdown 使用实测 padding，随布局、字号和内容变化重新测量，卸载释放观察器和动态样式。普通输入不使用表单 Textarea 的灰底、边框和圆角，背景透出 `composer-shell`。底栏工具条与书写区同一面板，不另做底色。
 
@@ -231,7 +231,7 @@ Transcript 内容解析与轨迹呈现分离，滚动跟随使用统一生产条
 底栏弹窗（Agent / Permission / model-effort / Usage）走单一互斥注册表：任意时刻只开一个；Escape 关闭并把焦点还给 trigger；点空白关闭。
 
 - 待处理请求（审批、提问、计划门）出现或结束时只关闭底栏弹窗，不重挂 Composer；切换会话才重新开始。
-- 请求被回答后，只要提出它的回合仍在运行，Composer 保留该请求面板的高度，同一回合的下一个请求原位替换；回合结束时才回落一次。
+- 请求被回答后，Composer 立即释放面板占位。回合继续时，输入框平滑回落到自身高度，消息区随之扩展。
 - Composer 外环在壳内 `:focus-within` **或** 底栏弹层 `aria-expanded="true"` 时保持，不按点击几何脉冲检测。
 
 Edit-and-resend 使用 Composer 当前 agent + 当前对话模型，编辑框上方显示「将使用：{Agent 名} · {模型显示名}」（模型名来自目录显示名，不拼服务商 ID）。

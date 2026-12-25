@@ -18,7 +18,6 @@ export const enContextBreakdown = {
   'contextBreakdown.runTotals': 'Run totals',
   'contextBreakdown.lastRunTotals': 'Last run totals',
   'contextBreakdown.detailsLabel': 'Usage details',
-  'contextBreakdown.breakdownLabel': 'Context breakdown',
   'contextBreakdown.detailsExpandAria': 'Show context breakdown details',
   'contextBreakdown.detailsCollapseAria': 'Hide context breakdown details',
   'contextBreakdown.detailsSaveFailed': 'Could not save your usage details preference.',

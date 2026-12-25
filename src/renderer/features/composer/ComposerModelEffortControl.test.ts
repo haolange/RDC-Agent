@@ -246,3 +246,19 @@ it('does not deliver an old save failure into the next session or plan revision'
   expect(host.querySelector<HTMLButtonElement>('[data-testid="composer-model-effort-pill"]')!.disabled).toBe(false);
   expect(host.querySelector('[data-testid="composer-model-search"]')).toBeNull();
 });
+
+it('keeps the model list mounted and inactive until the popup finishes closing', async () => {
+  await render();
+  const trigger = '[data-testid="composer-model-effort-pill"]';
+  await click(trigger);
+  await click('[data-testid="open-models"]');
+  const list = host.querySelector<HTMLElement>('[data-testid="composer-model-popup"]')!;
+  list.style.animationName = 'composer-panel-out';
+  await click(trigger);
+  expect(host.querySelector(trigger)?.getAttribute('aria-expanded')).toBe('false');
+  expect(list.closest('[data-popup="closing"]')).not.toBeNull();
+  await act(async () => {
+    list.dispatchEvent(new Event('animationend'));
+  });
+  expect(host.contains(list)).toBe(false);
+});

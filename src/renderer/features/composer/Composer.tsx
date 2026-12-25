@@ -98,7 +98,7 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
     },
     [shellRef],
   );
-  const requestReserve = useComposerRequestReserve(pendingRequest, requestShell);
+  const requestReserve = useComposerRequestReserve(requestShell);
   const requestReserveStyle = useDynStyle({ '--composer-request-reserve': `${requestReserve}px` });
   const handoffPhase = composer.handoff.phase;
   const transitionLabel =
@@ -146,11 +146,6 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
               onDrop={attachmentDrop.handleDrop}
               onPaste={attachmentDrop.handlePaste}
             >
-              {isComposerBusy ? (
-                <span className="composer-energy" aria-hidden="true">
-                  <span className="composer-energy-sweep" />
-                </span>
-              ) : null}
               <ComposerAttachIngest
                 fileInputRef={fileInputRef}
                 isDropActive={isDropActive}

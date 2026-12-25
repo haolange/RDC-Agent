@@ -25,7 +25,11 @@ it('follows streaming and resized content, respects a reader scrolling away, and
   document.body.append(host);
   const root = createRoot(host);
   function Probe({ activity }: { activity: number }) {
-    const { scrollContainerRef, handleScroll, handleClickCapture } = useTranscriptScroll(3, activity);
+    const { scrollContainerRef, handleScroll, handleClickCapture } = useTranscriptScroll(
+      activity >= 4 ? 5 : 3,
+      activity,
+      activity >= 4 ? 'new' : undefined,
+    );
     return createElement(
       'div',
       { ref: scrollContainerRef, onScroll: handleScroll, onClickCapture: handleClickCapture },
@@ -37,7 +41,7 @@ it('follows streaming and resized content, respects a reader scrolling away, and
     const container = host.firstElementChild as HTMLElement;
     Object.defineProperties(container, {
       scrollHeight: { configurable: true, value: 2000 },
-      clientHeight: { value: 600 },
+      clientHeight: { configurable: true, value: 600 },
     });
     scrollTo.mockClear();
     await act(async () => root.render(createElement(Probe, { activity: 2 })));
@@ -60,6 +64,21 @@ it('follows streaming and resized content, respects a reader scrolling away, and
     Object.defineProperty(container, 'scrollHeight', { value: 2500 });
     resize([], {} as ResizeObserver);
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 2500, behavior: 'auto' });
+    // Dismissing the question grows the viewport and clamps the scroll position before the resize arrives.
+    Object.defineProperty(container, 'clientHeight', { value: 820 });
+    container.scrollTop = 1680;
+    await act(async () => container.dispatchEvent(new Event('scroll')));
+    scrollTo.mockClear();
+    resize([], {} as ResizeObserver);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 2500, behavior: 'auto' });
+    container.scrollTop = 200;
+    await act(async () => container.dispatchEvent(new Event('scroll')));
+    scrollTo.mockClear();
+    await act(async () => root.render(createElement(Probe, { activity: 4 })));
+    expect(scrollTo).toHaveBeenCalledOnce();
+    await act(async () => container.dispatchEvent(new Event('scroll')));
+    await act(async () => root.render(createElement(Probe, { activity: 5 })));
+    expect(scrollTo).toHaveBeenCalledOnce();
   } finally {
     await act(async () => root.unmount());
     expect(disconnect).toHaveBeenCalledTimes(1);

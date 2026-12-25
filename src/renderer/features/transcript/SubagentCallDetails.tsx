@@ -36,7 +36,13 @@ function SentPrompt({
     available: header?.sentPromptAvailable === true,
   });
   return (
-    <WorkDisclosure title={t('chat.subagentSentPrompt')} open={open} pending={content.pending} onToggle={toggle}>
+    <WorkDisclosure
+      variant="inline"
+      title={t('chat.subagentSentPrompt')}
+      open={open}
+      pending={content.pending}
+      onToggle={toggle}
+    >
       {content.text ? <pre className="work-process-subagent-sent-prompt">{content.text}</pre> : null}
       {content.loading ? (
         <span role="status" aria-label={t('chat.subagentLoading')}>
@@ -87,7 +93,7 @@ export function SubagentCallDetails({
       ) : null}
       {header && sessionId && receipts.length > 0 ? (
         <DelegationDiagnostics
-          key={`${sessionId}:${header.childSessionId}:${header.executionId}:${header.generation}`}
+          key={`diagnostics:${sessionId}:${header.childSessionId}:${header.executionId}:${header.generation}`}
           location={{
             sessionId,
             parentToolCallId,
