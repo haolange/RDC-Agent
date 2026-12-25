@@ -28,6 +28,9 @@ const promoteSectionHeading = (line: string): string => {
 };
 
 const transformNonFencedLine = (line: string): string => {
+  // CommonMark will not close emphasis after punctuation followed immediately by a Han character.
+  // Move just the closing punctuation outside a leading bold label, leaving code and prose untouched.
+  line = line.replace(/^(\s*\*\*[^*\x60\n]+)([：。，！？；])\*\*(?=\p{Script=Han})/u, '$1**$2');
   const pseudoMatch = line.match(PSEUDO_BULLET_PATTERN);
   if (pseudoMatch) {
     const indent = pseudoMatch[1] ?? '';

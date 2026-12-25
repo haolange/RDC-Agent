@@ -1,5 +1,6 @@
+import { isToolImageUri, toolImageUriHash } from '@shared/types/sessionArtifact';
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
-import { isToolImageUri, toolImageUriHash, toolReceiptImageRefs } from '../../sessions/artifacts/ToolReceiptImages';
+import { toolReceiptImageRefs } from '../../sessions/artifacts/ToolReceiptImages';
 import type { EvidenceFigure, FigureImage, MeasuredPhase } from '@shared/types/investigationFigures';
 import type { EvidenceRecord, ExperimentRecord } from '@shared/types/renderdocInvestigation';
 import type { SessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';

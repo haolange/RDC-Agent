@@ -14,7 +14,12 @@ export function planPreview(plan: ConversationPlanReview): string {
   const sectionLines = new Set(
     sections.flatMap((section) => section.split('\n').map((line) => line.replace(/^\s*[-*+]\s+/, '').trim())),
   );
-  return [...summary.filter((line) => !sectionLines.has(line.trim())), ...sections].join('\n\n').slice(0, 4000);
+  // Match the list in composePlanMarkdown so folding only clips the excerpt.
+  const bullets = summary
+    .filter((line) => !sectionLines.has(line.trim()))
+    .map((line) => '- ' + line.trim())
+    .join('\n');
+  return [bullets, ...sections].filter(Boolean).join('\n\n').slice(0, 4000);
 }
 
 /** Appendix as shown inside its disclosure: the disclosure names it, so its own heading is dropped and contract headings sit one level down. */

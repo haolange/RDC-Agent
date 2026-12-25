@@ -147,3 +147,13 @@ it('shows a plan-executing handoff as a plain user message and keeps it out of e
   expect(referenced).not.toContain('Find the draw');
   expect(referenced).not.toContain('session://');
 });
+
+it('shows a visual report request by title without rewriting the version sent to the agent', () => {
+  const content =
+    '为[角色 \\[A\\]](session://investigation/records/report-1.json#sha256:' + 'a'.repeat(64) + ')生成视觉报告。';
+  const message = { ...base, role: 'user' as const, content };
+  const html = renderToStaticMarkup(createElement(MessageBubble, { message }));
+  expect(html).toContain('为角色 [A]生成视觉报告。');
+  expect(html).not.toContain('session://');
+  expect(message.content).toBe(content);
+});

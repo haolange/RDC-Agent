@@ -57,11 +57,14 @@ const TaskRow: React.FC<{ task: TaskRailItem; locateLabel: string }> = ({ task, 
     <li className={`right-rail-task-row status-${task.displayState}`}>
       <PlainButton
         onClick={() => focusWorkProcessTask(task.id)}
-        aria-label={`${name} ${task.title} · ${locateLabel}`}
+        aria-label={`${name} ${task.title} · ${stateLabel} · ${locateLabel}`}
         data-tooltip={[`${name} ${task.title}`, stateLabel, ...waitingOn, ...facts].join(' · ')}
       >
         <TaskStatusMarker status={task.displayState} label={stateLabel} number={task.number} />
         <span className="right-rail-task-title">{task.title}</span>
+        <span className="right-rail-task-state" aria-hidden="true">
+          {waiting ? t('chat.taskWaiting') : stateLabel}
+        </span>
       </PlainButton>
     </li>
   );

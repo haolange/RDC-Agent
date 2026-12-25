@@ -1,5 +1,6 @@
 import { createContext, type ReactNode } from 'react';
 import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
+import { toolImageUriHash } from '@shared/types/sessionArtifact';
 import { parseSurfaceLink } from '@shared/types/surface';
 
 /** Minimal hast shapes a paragraph's node carries; react-markdown keeps its own typings internal. */
@@ -51,7 +52,42 @@ export function loneSurfaceLink(node: unknown): { href: string; label: string } 
  * Whether paragraphs here may become record cards: a finished, interactive answer. It travels by context rather than
  * through the component map, so the end of a stream re-renders paragraphs in place instead of remounting every block.
  */
-export const MarkdownCardScope = createContext(false);
+export const MarkdownCardScope = createContext<readonly AnswerPair[] | null>(null);
+
+type AnswerImage = { label: string; uri: string; expectedHash: string };
+export type AnswerPair = { before: AnswerImage; after: AnswerImage };
+
+function answerImage(label: string, uri: string): AnswerImage | null {
+  const hash = toolImageUriHash(uri);
+  return hash && label && !label.includes('session://') ? { label, uri, expectedHash: 'sha256:' + hash } : null;
+}
+
+/** Only an entire paragraph of two named, content-addressed images. Prose and code stay Markdown. */
+export function answerImagePair(source: string): AnswerPair | null {
+  const match =
+    /^ {0,3}!?\[([^\]\[\n]+)\]\(([^()\s]+)\)(?:[ \t]*[·|][ \t]*|\s+)!?\[([^\]\[\n]+)\]\(([^()\s]+)\)\s*$/u.exec(source);
+  if (!match) return null;
+  const before = answerImage(match[1].trim(), match[2]);
+  const after = answerImage(match[3].trim(), match[4]);
+  return before && after && before.uri !== after.uri ? { before, after } : null;
+}
+
+/**
+ * The host appends a versioned record paragraph. A trailing, unversioned caption pointing to that
+ * same record would render as dead text directly above it. Keep the longer label on the verified
+ * link, never infer a destination from an unversioned link alone.
+ */
+export function combineRecordCaptions(blocks: { source: string }[]): void {
+  for (let i = 1; i < blocks.length; i++) {
+    const link = /^\[([^\[\]\n]+)\]\((session:\/\/investigation\/records\/[^\s()]+)\)$/u.exec(blocks[i].source.trim());
+    if (!link || !parseInvestigationRecordLink(link[2])) continue;
+    const previous = blocks[i - 1];
+    const caption = /(?<=[。.!！?？])[ \t]*\[([^\[\]\n]+)\]\(([^\s()]+)\)\s*$/u.exec(previous.source);
+    if (!caption || !caption[1].endsWith(link[1]) || caption[2] !== link[2].split('#')[0]) continue;
+    previous.source = previous.source.slice(0, caption.index);
+    blocks[i].source = '[' + caption[1] + '](' + link[2] + ')';
+  }
+}
 
 /**
  * Source offset through which paragraphs may become chat surfaces. This preserves the timing when references make

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { hasPlanReviewInteraction } from '@shared/conversation/planReviewPresentation';
 import { MessageMarkdown } from '../../patterns/Markdown/MessageMarkdown';
 import { MarkdownSourceProvider } from '../../patterns/Markdown/markdownSources';
@@ -71,6 +72,16 @@ const MessageMetaBar: React.FC<{
   );
 };
 
+/** A plain-text bubble keeps the label of a versioned record. Edit, resend and copy retain the source. */
+function plainUserText(content: string): string {
+  if (!content.includes('](session://investigation/records/')) return content;
+  return content.replace(
+    /\[((?:\\[\\\[\]]|[^\[\]\\\n])+)\]\((session:\/\/investigation\/records\/[^\s()]+)\)/gu,
+    (source: string, label: string, href: string) =>
+      parseInvestigationRecordLink(href) ? label.replace(/\\([\\\[\]])/gu, '$1') : source,
+  );
+}
+
 const UserBubble: React.FC<{ message: ConversationMessage }> = ({ message }) => {
   const { language } = useI18n();
   const time = formatClockTime(language, message.createdAt);
@@ -107,7 +118,7 @@ const UserBubble: React.FC<{ message: ConversationMessage }> = ({ message }) => 
                 {composerMarkdown || surfacePrompt ? (
                   <MessageMarkdown content={message.content} interactive={!surfacePrompt} />
                 ) : (
-                  <span className="conversation-bubble-text">{message.content}</span>
+                  <span className="conversation-bubble-text">{plainUserText(message.content)}</span>
                 )}
               </div>
               {/* A handoff that executes or revises a reviewed plan is bound to it; a rewrite could not carry that. */}

@@ -12,6 +12,58 @@ import { createReplayApplyQueue } from './replayApplyQueue';
 import { applyReplayEvent, type CaptureScope } from './capturePanelActions';
 import type { CaptureReplayApplyRequest, CaptureReplayState } from '@shared/types/captureReplay';
 
+function ReplayTarget({
+  state,
+  eventId,
+  applying,
+  disabled,
+  select,
+}: {
+  state: CaptureReplayState | null;
+  eventId: number | null | undefined;
+  applying: boolean;
+  disabled: boolean;
+  select: (id: number, flush: boolean, target: CaptureReplayApplyRequest['target']) => void;
+}) {
+  const { t } = useI18n();
+  if (!state) return null;
+  const imagePending = Boolean(state.image && state.imageEventId !== state.appliedEventId);
+  const { imageEventId } = state;
+  const showingPrevious = imageEventId != null && imageEventId !== eventId;
+  const targets = state.targets;
+  const targetLabel = (target: (typeof targets)[number]) =>
+    target.outputSlot === null
+      ? t('control.replay.final')
+      : t('control.replay.colorTarget', { slot: target.outputSlot });
+
+  return (
+    (targets.length > 1 || applying || imagePending || showingPrevious) && (
+      <div className="capture-image-toolbar">
+        {targets.length > 1 ? (
+          <Select
+            dataTestId="capture-color-target"
+            ariaLabel={t('control.replay.color')}
+            value={state.target?.textureId ?? ''}
+            disabled={disabled || state.appliedEventId == null || applying}
+            options={targets.map((target) => ({ value: target.textureId, label: targetLabel(target) }))}
+            onChange={(textureId) => state.appliedEventId != null && select(state.appliedEventId, true, { textureId })}
+          />
+        ) : null}
+        {showingPrevious && (
+          <span className="capture-workspace-eid">{t('control.replay.shownEvent', { id: imageEventId })}</span>
+        )}
+        {(applying || imagePending) &&
+          (!showingPrevious || state.appliedEventId !== state.imageEventId) &&
+          state.appliedEventId != null && (
+            <span className="capture-image-applied-eid">
+              {t('control.replay.appliedEvent', { id: state.appliedEventId })}
+            </span>
+          )}
+      </div>
+    )
+  );
+}
+
 export function CaptureReplayControls({
   scope,
   state,
@@ -69,12 +121,6 @@ export function CaptureReplayControls({
     requested !== null ||
     state?.phase === 'applying' ||
     (state?.requestedEventId != null && state.requestedEventId !== state.appliedEventId);
-  const imagePending = Boolean(state?.image && state.imageEventId !== state.appliedEventId);
-  const targets = state?.targets ?? [];
-  const targetLabel = (target: (typeof targets)[number]) =>
-    target.outputSlot === null
-      ? t('control.replay.final')
-      : t('control.replay.colorTarget', { slot: target.outputSlot });
 
   return (
     <div
@@ -83,29 +129,7 @@ export function CaptureReplayControls({
       aria-label={t('control.replay.controls')}
       aria-disabled={disabled}
     >
-      <div className="capture-image-toolbar">
-        {targets.length > 1 ? (
-          <Select
-            dataTestId="capture-color-target"
-            ariaLabel={t('control.replay.color')}
-            value={state?.target?.textureId ?? ''}
-            disabled={disabled || state?.appliedEventId == null || applying}
-            options={targets.map((target) => ({ value: target.textureId, label: targetLabel(target) }))}
-            onChange={(textureId) => state?.appliedEventId != null && select(state.appliedEventId, true, { textureId })}
-          />
-        ) : (
-          <span className="capture-image-target-label">
-            {targets[0]
-              ? targetLabel(targets[0])
-              : t(state?.isFinalOutput ? 'control.replay.final' : 'control.replay.event')}
-          </span>
-        )}
-        {(applying || imagePending) && state?.appliedEventId != null && (
-          <span className="capture-image-applied-eid">
-            {t('control.replay.appliedEvent', { id: state.appliedEventId })}
-          </span>
-        )}
-      </div>
+      <ReplayTarget state={state} eventId={eventId} applying={applying} disabled={disabled} select={select} />
       <div className="capture-event-controls">
         <IconButton
           size="sm"
@@ -125,13 +149,19 @@ export function CaptureReplayControls({
             inputMode="numeric"
             onChange={(event) => setDraft(event.target.value)}
             onBlur={() => {
-              const value = Number(draft);
+              const value = /^\d+$/.test(draft.trim()) ? Number(draft) : NaN;
               if (events.some((event) => event.eventId === value)) {
                 if (value !== eventId) select(value, true);
+                else setDraft(String(eventId));
               } else setDraft(String(eventId ?? ''));
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !isImeComposing(event)) event.currentTarget.blur();
+              if (isImeComposing(event)) return;
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                setDraft(String(eventId ?? ''));
+              }
+              if (event.key === 'Enter') event.currentTarget.blur();
             }}
           />
         </label>

@@ -16,7 +16,7 @@ import { useDeveloperReportExport } from './useFileExport';
 import { useGenerateVisualReport } from './useGenerateVisualReport';
 import { useInvestigationResultCard } from './useInvestigationResultCard';
 import type { CardHeadline, ResultCardModel } from './resultCardModel';
-import type { FigureImage } from '@shared/types/investigationFigures';
+import type { AnswerPair } from '../Markdown/markdownRecordLink';
 import './InvestigationResultCard.css';
 
 export interface ResultCardLink {
@@ -25,13 +25,22 @@ export interface ResultCardLink {
   label: string;
 }
 
-function CardCompare({ sessionId, before, after }: { sessionId: string; before: FigureImage; after: FigureImage }) {
+function CardCompare({
+  sessionId,
+  before,
+  after,
+  diff,
+  restored,
+}: { sessionId: string } & NonNullable<ResultCardModel['compare']>) {
   const { t } = useI18n();
   const beforeSide = usePresentationImage(sessionId, before, t('investigationReader.phase.baseline'));
   const afterSide = usePresentationImage(sessionId, after, t('investigationReader.phase.variant'));
+  const diffSide = usePresentationImage(sessionId, diff, t('app.imageCompare.diff'));
+  const restoredSide = usePresentationImage(sessionId, restored, t('app.imageCompare.restored'));
   return (
     <ImageCompare
-      variant="thumbnail"
+      diff={diff ? diffSide : undefined}
+      restored={restored ? restoredSide : undefined}
       className="investigation-result-card-compare"
       title={t('investigationReader.compareTitle')}
       before={beforeSide}
@@ -63,7 +72,7 @@ function CardHeadlineLine({ headline }: { headline: CardHeadline }) {
   );
 }
 
-/** The visual report's highlights in the card: headline numbers, an image pair as thumbnails, a chart; no actions. */
+/** The visual report's highlights in the card: headline numbers, interactive image comparisons, a chart; no actions. */
 function CardHighlights({ sessionId, visual }: { sessionId: string; visual: NonNullable<ResultCardModel['visual']> }) {
   const surface = useMemo<PresentationSurface>(() => ({ sessionId, mode: 'card' }), [sessionId]);
   return (
@@ -130,12 +139,16 @@ function ReadyCard({
     >
       <div className="investigation-result-card-title">{model.title || link.label}</div>
       {highlighted ? <CardHighlights sessionId={sessionId} visual={highlighted} /> : null}
-      {!highlighted && model.compare ? (
-        <CardCompare sessionId={sessionId} before={model.compare.before} after={model.compare.after} />
-      ) : null}
+      {!highlighted && model.compare ? <CardCompare sessionId={sessionId} {...model.compare} /> : null}
       {!highlighted && model.headline ? <CardHeadlineLine headline={model.headline} /> : null}
       <div className="investigation-result-card-actions">
-        <Button size="sm" aria-haspopup="dialog" data-record-open={link.href} onClick={() => open('review')}>
+        <Button
+          size="sm"
+          variant="primary"
+          aria-haspopup="dialog"
+          data-record-open={link.href}
+          onClick={() => open('review')}
+        >
           {t('investigationReader.card.openReport')}
         </Button>
         {model.visual ? (
@@ -157,6 +170,7 @@ function ReadyCard({
             disabled={exporter.busy}
             onClick={() => void exporter.run()}
           >
+            <Icon name="download" size={14} />
             {t('investigationReader.exportDeveloperReport')}
           </Button>
         ) : null}
@@ -169,6 +183,7 @@ function ReadyCard({
             disabled={Boolean(generate.unavailable) || generate.sending}
             onClick={() => void generate.run()}
           >
+            <Icon name="spark" size={14} />
             {t('investigationReader.card.generateVisualReport')}
           </Button>
         ) : null}
@@ -195,10 +210,12 @@ export function InvestigationResultCard({
   link,
   sessionId,
   fallback,
+  comparisons,
 }: {
   link: ResultCardLink;
   sessionId: string;
   fallback: ReactNode;
+  comparisons: readonly AnswerPair[];
 }) {
   const openRecord = useInvestigationReader();
   const state = useInvestigationResultCard({
@@ -223,5 +240,22 @@ export function InvestigationResultCard({
       // A remounted transcript row replaces the card; focus returns to whichever card opens this version then.
       refocusSelector: `button[${page === 'visual' ? 'data-record-open-visual' : 'data-record-open'}="${CSS.escape(link.href)}"]`,
     });
-  return <ReadyCard link={link} sessionId={sessionId} model={state.model} open={open} />;
+  const { compare } = state.model;
+  const alreadyShown =
+    compare &&
+    !compare.diff &&
+    !compare.restored &&
+    comparisons.some(
+      (pair) =>
+        pair.before.expectedHash === compare.before.expectedHash &&
+        pair.after.expectedHash === compare.after.expectedHash,
+    );
+  return (
+    <ReadyCard
+      link={link}
+      sessionId={sessionId}
+      model={alreadyShown ? { ...state.model, compare: null } : state.model}
+      open={open}
+    />
+  );
 }

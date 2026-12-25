@@ -6,9 +6,11 @@ import './OverflowFade.css';
 export interface OverflowFadeProps {
   text: string;
   className?: string;
+  /** Use for static labels only. Inside a control, the control already owns focus. */
+  focusOnOverflow?: boolean;
 }
 
-export function OverflowFade({ text, className }: OverflowFadeProps) {
+export function OverflowFade({ text, className, focusOnOverflow }: OverflowFadeProps) {
   const textRef = useRef<HTMLSpanElement>(null);
   const [overflowing, setOverflowing] = useState(false);
 
@@ -41,6 +43,7 @@ export function OverflowFade({ text, className }: OverflowFadeProps) {
     <span
       ref={textRef}
       className={cn('ui-overflow-fade', overflowing && 'is-overflowing', className)}
+      tabIndex={focusOnOverflow && overflowing ? 0 : undefined}
       data-tooltip={overflowing ? text : undefined}
     >
       {text}

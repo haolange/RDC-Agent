@@ -118,6 +118,13 @@
   accent-color: var(--token-accent-primary);
 }
 
+.markdown-body :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
 .markdown-body code {
   padding: var(--space-0-5) var(--space-1);
   border-radius: var(--radius-sm);

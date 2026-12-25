@@ -200,6 +200,28 @@ describe('populated session rail', () => {
       act(() => root.unmount());
     }
   });
+  it('keeps the local default actionable without asking for another device when no preparation has started', () => {
+    state.replay = {
+      ...replay(),
+      phase: 'closed',
+      inputId: null,
+      contextId: null,
+      replayDeviceId: null,
+      preparation: { phase: 'idle', targetDeviceId: null, issue: null },
+    };
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    try {
+      act(() => root.render(createElement(SessionRightRail)));
+      openRailTab(host, 4);
+      expect(host.textContent).not.toContain('device.prepare.idle');
+      expect(
+        [...host.querySelectorAll('button')].find((button) => button.textContent === 'control.captureOpen')?.disabled,
+      ).toBe(false);
+    } finally {
+      act(() => root.unmount());
+    }
+  });
   it('blocks Open and target switching while installation is unknown but preserves explicit verification', async () => {
     state.replay = {
       ...replay(),

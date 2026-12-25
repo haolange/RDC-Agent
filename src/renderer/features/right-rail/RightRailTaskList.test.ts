@@ -51,7 +51,7 @@ it('names delegated and background executions on hover and folds finished work i
     task(4, 'in_progress', {
       execution: { mode: 'direct', status: 'running', agentId: 'general', model: { providerId: 'p', modelId: 'm' } },
     }),
-    task(5, 'pending'),
+    task(5, 'pending', { waitingOn: [{ taskId: 'task-3', number: 3, title: 'Task 3', reason: 'unfinished' }] }),
     task(6, 'blocked', { displayState: 'failed' }),
   ];
   try {
@@ -66,8 +66,11 @@ it('names delegated and background executions on hover and folds finished work i
     expect(hover(1)).toBe('chat.taskNumbered:{"number":4} Task 4 · chat.workProcessTaskStatus.in_progress');
     // The row shows the numbered node and the title; who ran it and on which model stay in the hover text.
     const firstRow = host.querySelector('.right-rail-task-row')?.textContent ?? '';
-    // The node is the Task's number, the number the agent and the transcript use; its state is the node's own.
-    expect(firstRow).toBe('3Task 3');
+    expect(firstRow).toBe('3Task 3chat.workProcessTaskStatus.in_progress');
+    expect(host.querySelector('.status-pending .right-rail-task-state')?.textContent).toBe('chat.taskWaiting');
+    expect(host.querySelector('.status-failed .right-rail-task-state')?.textContent).toBe(
+      'chat.workProcessTaskStatus.failed',
+    );
     expect(host.querySelector('.right-rail-task-row .task-status-marker-number')?.textContent).toBe('3');
     expect(host.querySelector('.right-rail-task-row .task-status-marker')?.className).toContain('is-in-progress');
     expect(host.querySelector('.right-rail-task-row .task-status-marker')?.getAttribute('aria-label')).toBe(
@@ -78,6 +81,9 @@ it('names delegated and background executions on hover and folds finished work i
     );
     await act(async () => host.querySelector<HTMLButtonElement>('.right-rail-task-fold')!.click());
     expect(titles()).toHaveLength(7);
+    expect(host.querySelector('.status-completed .right-rail-task-state')?.textContent).toBe(
+      'chat.workProcessTaskStatus.completed',
+    );
   } finally {
     await act(async () => root.unmount());
     host.remove();

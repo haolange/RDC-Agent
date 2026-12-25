@@ -70,7 +70,7 @@ describe('OverflowFade', () => {
     let root: Root;
     await act(async () => {
       root = createRoot(container);
-      root.render(createElement(OverflowFade, { text: 'Complete model name' }));
+      root.render(createElement(OverflowFade, { text: 'Complete model name', focusOnOverflow: true }));
     });
     const text = container.querySelector<HTMLElement>('.ui-overflow-fade')!;
     Object.defineProperties(text, {
@@ -83,6 +83,7 @@ describe('OverflowFade', () => {
     expect(text.classList.contains('is-overflowing')).toBe(true);
     expect(text.textContent).toBe('Complete model name');
     expect(text.dataset.tooltip).toBe('Complete model name');
+    expect(text.tabIndex).toBe(0);
 
     Object.defineProperty(text, 'scrollWidth', { configurable: true, value: 60 });
     await act(async () => {
@@ -90,6 +91,7 @@ describe('OverflowFade', () => {
     });
     expect(text.classList.contains('is-overflowing')).toBe(false);
     expect(text.dataset.tooltip).toBeUndefined();
+    expect(text.hasAttribute('tabindex')).toBe(false);
 
     Object.defineProperty(text, 'scrollWidth', { configurable: true, value: 140 });
     await act(async () => {

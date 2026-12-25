@@ -110,24 +110,30 @@ export const WebPageList: React.FC<{ pages: readonly WorkProcessWebPage[]; meta?
  * Consecutive reads as one card: "读取了 N 个网页", one pill per page, the whole span as its duration. Expanded, each
  * read is its own header-only card whose details and raw receipt open one level further down.
  */
-export const WebGroupRow: React.FC<{
-  row: Extract<WorkProcessRow, { type: 'webGroup' }>;
+export const ReadGroupRow: React.FC<{
+  row: Extract<WorkProcessRow, { type: 'webGroup' | 'artifactGroup' }>;
   renderMember: (member: ToolRowModel) => React.ReactNode;
 }> = ({ row, renderMember }) => {
   const { t } = useI18n();
-  const [expanded, toggle] = useScopedWorkDisclosure(`web-group-${row.id}`, false);
-  const headline = webGroupHeadline(row, t);
+  const [expanded, toggle] = useScopedWorkDisclosure(`read-group-${row.id}`, false);
+  const web = row.type === 'webGroup';
+  const headline = web
+    ? webGroupHeadline(row, t)
+    : t('chat.workProcessArtifactReads', {
+        count: row.members.length,
+        object: row.members[0].target || row.members[0].category,
+      });
   return (
     <li
-      className={`work-process-step is-appear status-${row.status} kind-tool family-web`}
-      data-testid="work-process-web-group"
+      className={`work-process-step is-appear status-${row.status} kind-tool family-${web ? 'web' : 'generic'}`}
+      data-testid={web ? 'work-process-web-group' : 'work-process-artifact-group'}
     >
       <WorkProcessRailIcon row={row} />
       <div className="work-process-step-content">
         <div
           className={`work-process-tool-card status-${row.status}${expanded ? ' is-expanded' : ''} is-expandable`}
           data-testid="work-process-tool-card"
-          data-family="web"
+          data-family={web ? 'web' : 'generic'}
           data-locate
         >
           <WorkCardHeader
@@ -138,16 +144,23 @@ export const WebGroupRow: React.FC<{
             expanded={expanded}
             title={headline}
             duration={row.duration}
-            icon={<Icon name="web-fetch" className="work-process-icon work-process-tool-card-icon" />}
+            icon={
+              <Icon
+                name={web ? 'web-fetch' : row.members[0].icon}
+                className="work-process-icon work-process-tool-card-icon"
+              />
+            }
             titleContent={
               <ActiveSignalText active={isTrackActivity(row)} tone="info">
                 {headline}
               </ActiveSignalText>
             }
           />
-          <div className="work-process-tool-card-body family-web">
-            <WebPillStrip pages={row.pages} />
-          </div>
+          {web && (
+            <div className="work-process-tool-card-body family-web">
+              <WebPillStrip pages={row.pages} />
+            </div>
+          )}
           {expanded ? (
             <div className="work-process-tool-card-expand">
               <ol className="work-process-steps work-process-web-group-members">{row.members.map(renderMember)}</ol>

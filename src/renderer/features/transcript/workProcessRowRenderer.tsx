@@ -6,7 +6,7 @@ import { WorkProcessSectionRow } from './WorkProcessSectionRow';
 import { WorkProcessImageRow } from './WorkProcessImageRow';
 import { WorkProcessOutputRow } from './WorkProcessOutputRow';
 import { WorkProcessThinkingRow } from './WorkProcessThinking';
-import { WebGroupRow } from './WorkProcessWebParts';
+import { ReadGroupRow } from './WorkProcessWebParts';
 import type { WorkProcessRow } from './workProcessTypes';
 
 export function createWorkProcessRowRenderer(
@@ -22,9 +22,9 @@ export function createWorkProcessRowRenderer(
     if (row.type === 'tool')
       return <ToolRow key={row.id} row={row} diagnosticsAction={renderToolDiagnostics?.(row)} density={density} />;
     // Each member of a read group keeps its own card, receipt included, behind the group's disclosure.
-    if (row.type === 'webGroup') {
+    if (row.type === 'webGroup' || row.type === 'artifactGroup') {
       return (
-        <WebGroupRow
+        <ReadGroupRow
           key={row.id}
           row={row}
           renderMember={(member) => (

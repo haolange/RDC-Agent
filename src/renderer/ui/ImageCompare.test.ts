@@ -20,11 +20,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const render = () =>
+const render = (variant: 'knowledge' | 'full' = 'full') =>
   act(async () =>
     root.render(
       createElement(ImageCompare, {
         title: 'Hair',
+        variant,
         before: { label: 'Baseline', src: 'blob:before' },
         after: { label: 'Variant', src: 'blob:after' },
       }),
@@ -62,4 +63,27 @@ it('drops the wipe for side by side, and says why, once the two images decode at
   expect(host.querySelector('[role="slider"]')).toBeNull();
   expect(host.querySelectorAll('.ui-image-compare-cell')).toHaveLength(2);
   expect(host.querySelector('.ui-image-compare-note')).not.toBeNull();
+});
+
+it('aligns a one-column knowledge crop and preserves the wipe through a side-by-side inspection', async () => {
+  await render('knowledge');
+  const [before, after] = host.querySelectorAll('img');
+  await loadAt(before!, 708, 1261);
+  await loadAt(after!, 709, 1261);
+  const divider = () => host.querySelector<HTMLElement>('[role=slider]');
+  await act(async () => divider()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+  const tabs = host.querySelectorAll<HTMLButtonElement>('[role=tab]');
+  await act(async () => tabs[1]!.click());
+  expect(divider()).toBeNull();
+  expect(host.querySelectorAll('.ui-image-compare-cell')).toHaveLength(2);
+  await act(async () => tabs[0]!.click());
+  expect(divider()?.getAttribute('aria-valuenow')).toBe('52');
+});
+
+it('never crops one pixel of a measured comparison', async () => {
+  await render();
+  const [before, after] = host.querySelectorAll('img');
+  await loadAt(before!, 708, 1261);
+  await loadAt(after!, 709, 1261);
+  expect(host.querySelector('[role=slider]')).toBeNull();
 });

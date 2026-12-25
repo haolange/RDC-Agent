@@ -168,14 +168,14 @@ it('updates an already mounted historical tool without losing disclosure or focu
       host.querySelector<HTMLButtonElement>('.work-process-header')!.click();
     });
     const trigger = host.querySelector<HTMLButtonElement>('.work-card-trigger')!;
-    expect(trigger.textContent).toContain('已读取产物');
+    expect(trigger.textContent).toContain('已读取中文文件.txt');
     await act(async () => {
       trigger.focus();
       trigger.click();
     });
     for (const [language, title] of [
-      ['en', 'Read artifact'],
-      ['zh-CN', '已读取产物'],
+      ['en', 'Read 中文文件.txt'],
+      ['zh-CN', '已读取中文文件.txt'],
     ] as const) {
       await switchTo(language);
       expect(host.querySelector('.work-card-trigger')).toBe(trigger);

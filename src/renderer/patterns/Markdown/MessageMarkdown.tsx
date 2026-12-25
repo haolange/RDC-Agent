@@ -2,18 +2,28 @@ import React, { useMemo } from 'react';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { isSessionArtifactUri } from '@shared/types/sessionArtifact';
+import { isSessionArtifactUri, isToolImageUri } from '@shared/types/sessionArtifact';
 import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { parseSurfaceLink } from '@shared/types/surface';
 import { useI18n } from '../../i18n';
 import { Icon, type IconName } from '../../ui/Icon';
+import { ImageCompare } from '../../ui/ImageCompare';
+import { usePresentationImage } from '../presentation/usePresentationImage';
 import { normalizeAssistantMarkdown } from './normalizeAssistantMarkdown';
 import { splitMarkdownBlocks } from './markdownBlocks';
 import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { MarkdownMermaid } from './MarkdownMermaid';
 import { MarkdownLink } from './MarkdownLink';
 import { MarkdownParagraph } from './MarkdownParagraph';
-import { MarkdownCardScope, MarkdownNestedRenderer, MarkdownSurfaceScope } from './markdownRecordLink';
+import { useMarkdownSourceScope } from './markdownSources';
+import {
+  type AnswerPair,
+  answerImagePair,
+  combineRecordCaptions,
+  MarkdownCardScope,
+  MarkdownNestedRenderer,
+  MarkdownSurfaceScope,
+} from './markdownRecordLink';
 import { MarkdownGallery, MarkdownMedia } from './MarkdownMedia';
 import { flattenMarkdownText } from './markdownText';
 import { useMarkdownEnhancers } from './markdownEnhancers';
@@ -63,7 +73,7 @@ const CALLOUT_ICONS: Record<CalloutKind, IconName> = {
 const urlTransform: NonNullable<Options['urlTransform']> = (url, key) =>
   /^[a-z]:[\\/]/i.test(url) ||
   (key === 'src' && isSessionArtifactUri(url)) ||
-  (key === 'href' && (parseInvestigationRecordLink(url) || parseSurfaceLink(url)))
+  (key === 'href' && (parseInvestigationRecordLink(url) || parseSurfaceLink(url) || isToolImageUri(url)))
     ? url
     : defaultUrlTransform(url);
 
@@ -144,6 +154,20 @@ function createMarkdownComponents(
   };
 }
 
+function AnswerComparison({ sessionId, pair }: { sessionId: string; pair: AnswerPair }) {
+  const { t } = useI18n();
+  const before = usePresentationImage(sessionId, pair.before, pair.before.label);
+  const after = usePresentationImage(sessionId, pair.after, pair.after.label);
+  return (
+    <ImageCompare
+      className="answer-comparison"
+      before={before}
+      after={after}
+      title={t('investigationReader.compareTitle')}
+    />
+  );
+}
+
 interface MarkdownBlockProps {
   source: string;
   remarkPlugins: NonNullable<Options['remarkPlugins']>;
@@ -191,9 +215,25 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
 }) => {
   const { t } = useI18n();
   // A block keeps the same identity on completion, including disclosures, Mermaid and media state.
-  const blocks = useMemo(
-    () => splitMarkdownBlocks(preserveSource ? content : normalizeAssistantMarkdown(content)),
-    [content, preserveSource],
+  const { sessionId } = useMarkdownSourceScope();
+  const cards = interactive && !deferHeavyPlugins && !renderLink;
+  const blocks = useMemo(() => {
+    const result = splitMarkdownBlocks(preserveSource ? content : normalizeAssistantMarkdown(content));
+    if (cards && sessionId && !preserveSource) combineRecordCaptions(result);
+    return result;
+  }, [content, preserveSource, cards, sessionId]);
+  const comparisons = useMemo(
+    () =>
+      blocks.map(({ source, completeThrough }) =>
+        sessionId &&
+        interactive &&
+        !renderLink &&
+        !renderImage &&
+        (!deferHeavyPlugins || completeThrough >= source.length)
+          ? answerImagePair(source)
+          : null,
+      ),
+    [blocks, sessionId, interactive, renderLink, renderImage, deferHeavyPlugins],
   );
   const components = useMemo(
     () => createMarkdownComponents(renderImage, renderLink, interactive),
@@ -215,31 +255,33 @@ const MessageMarkdownInner: React.FC<MessageMarkdownProps> = ({
     [t],
   );
 
-  // Only a finished answer whose links open in this app's readers turns lone record links into cards.
-  const cards = interactive && !deferHeavyPlugins && !renderLink;
   // A chat surface shows as soon as its block is complete: once the answer ends, or another block follows it.
   const surfaces = interactive && !renderLink;
 
   return (
     <div className="markdown-body">
       <MarkdownNestedRenderer.Provider value={renderNestedMarkdown}>
-        <MarkdownCardScope.Provider value={cards}>
+        <MarkdownCardScope.Provider value={cards ? comparisons.filter((pair) => pair !== null) : null}>
           <MarkdownGallery>
-            {blocks.map(({ source, completeThrough }, index) => (
-              <MarkdownSurfaceScope.Provider
-                // Newly streamed definitions may join the reference-bearing tail, keeping the independent prefix.
-                key={index}
-                value={surfaces ? (deferHeavyPlugins ? completeThrough : Number.POSITIVE_INFINITY) : 0}
-              >
-                <MarkdownBlock
-                  source={source}
-                  remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
-                  rehypePlugins={rehypePlugins}
-                  components={components}
-                  remarkRehypeOptions={remarkRehypeOptions}
-                />
-              </MarkdownSurfaceScope.Provider>
-            ))}
+            {blocks.map(({ source, completeThrough }, index) =>
+              comparisons[index] && sessionId ? (
+                <AnswerComparison key={index} sessionId={sessionId} pair={comparisons[index]} />
+              ) : (
+                <MarkdownSurfaceScope.Provider
+                  // Newly streamed definitions may join the reference-bearing tail, keeping the independent prefix.
+                  key={index}
+                  value={surfaces ? (deferHeavyPlugins ? completeThrough : Number.POSITIVE_INFINITY) : 0}
+                >
+                  <MarkdownBlock
+                    source={source}
+                    remarkPlugins={deferHeavyPlugins ? STREAMING_REMARK_PLUGINS : FULL_REMARK_PLUGINS}
+                    rehypePlugins={rehypePlugins}
+                    components={components}
+                    remarkRehypeOptions={remarkRehypeOptions}
+                  />
+                </MarkdownSurfaceScope.Provider>
+              ),
+            )}
           </MarkdownGallery>
         </MarkdownCardScope.Provider>
       </MarkdownNestedRenderer.Provider>

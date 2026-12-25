@@ -1,27 +1,24 @@
 .ui-image-compare {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  width: 100%;
   gap: var(--space-3);
   min-width: 0;
-  --ui-image-compare-max-height: 32rem;
-}
-
-.ui-image-compare.is-thumbnail {
-  --ui-image-compare-max-height: 7rem;
-  gap: 0;
+  --ui-image-compare-max-height: min(48dvh, 32rem);
 }
 
 /* The wipe: the stage hugs the image, the second render is clipped to the right of the divider. */
 .ui-image-compare-slider {
-  position: relative;
-  max-width: 100%;
+  width: min(100%, calc(var(--ui-image-compare-max-height) * var(--compare-ratio, 1.6)));
+  min-width: 0;
 }
 
 .ui-image-compare-stage {
   position: relative;
-  display: inline-block;
-  max-width: 100%;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--compare-ratio, auto);
   overflow: hidden;
   border-radius: var(--radius-card);
   box-shadow: inset 0 0 0 1px var(--token-border-subtle);
@@ -52,24 +49,47 @@
   max-height: none;
 }
 
-.ui-image-compare-tag {
-  position: absolute;
-  top: var(--space-2);
-  padding: var(--space-0-5) var(--space-2);
+.ui-image-compare-stage > .ui-image-compare-image {
+  width: 100%;
+}
+
+.ui-image-compare[data-edge-crop] .ui-image-compare-stage .ui-image-compare-image {
+  width: auto;
+  height: 100%;
+  max-width: none;
+  object-position: left;
+}
+
+.ui-image-compare-labels {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.ui-image-compare-labels .ui-image-compare-caption {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--token-bg-overlay) 86%, transparent);
+  background: transparent;
+  text-align: start;
+  cursor: zoom-in;
+  overflow-wrap: anywhere;
+}
+.ui-image-compare-labels .ui-image-compare-caption:last-child {
+  text-align: end;
+}
+.ui-image-compare-labels .ui-image-compare-caption:hover,
+.ui-image-compare-labels .ui-image-compare-caption:focus-visible {
   color: var(--token-text-primary);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
-  pointer-events: none;
 }
-
-.ui-image-compare-tag.is-before {
-  left: var(--space-2);
-}
-
-.ui-image-compare-tag.is-after {
-  right: var(--space-2);
+.ui-image-compare-labels .ui-image-compare-caption:focus-visible {
+  outline: 2px solid var(--token-border-focus);
 }
 
 .ui-image-compare-divider {
@@ -92,8 +112,8 @@
   bottom: 0;
   left: calc(50% - 1px);
   width: 2px;
-  background: var(--token-bg-overlay);
-  box-shadow: 0 0 0 1px var(--token-border-strong);
+  background: var(--token-control-knob);
+  box-shadow: 0 0 0 1px var(--token-control-knob-border);
 }
 
 .ui-image-compare-handle {
@@ -120,13 +140,6 @@
     0 0 0 2px var(--token-border-focus);
 }
 
-.ui-image-compare-expand {
-  position: absolute;
-  right: var(--space-2);
-  bottom: var(--space-2);
-  background: color-mix(in srgb, var(--token-bg-overlay) 86%, transparent);
-}
-
 /* Side by side: each image keeps its own aspect; on a narrow sheet they stack. */
 .ui-image-compare-side {
   display: grid;
@@ -135,9 +148,12 @@
   width: 100%;
 }
 
-.ui-image-compare.is-thumbnail .ui-image-compare-side {
+.ui-image-compare[data-portrait] .ui-image-compare-side {
+  max-width: calc(var(--ui-image-compare-max-height) * var(--compare-ratio) * 2 + var(--space-3));
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+}
+.ui-image-compare-side:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ui-image-compare-cell {
@@ -165,8 +181,8 @@
 
 .ui-image-compare-open:hover:not(:disabled),
 .ui-image-compare-open:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--token-border-focus);
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .ui-image-compare-open:disabled {
@@ -175,17 +191,14 @@
 
 .ui-image-compare-caption {
   color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  overflow-wrap: anywhere;
 }
 
 .ui-image-compare-loading {
   width: 100%;
   min-height: var(--space-24);
-}
-
-.ui-image-compare.is-thumbnail .ui-image-compare-loading {
-  min-height: var(--space-16);
 }
 
 .ui-image-compare-failure {

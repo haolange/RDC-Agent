@@ -85,23 +85,15 @@ export function ImageBlock({ view }: { view: ImageView }) {
 export function ImageCompareBlock({ view }: { view: ImageCompareView }) {
   const { t } = useI18n();
   const { sessionId, mode } = usePresentationSurface();
-  const thumbnail = mode === 'card';
+  const inCard = mode === 'card';
   const before = usePresentationImage(sessionId, view.before, t('presentation.before'));
   const after = usePresentationImage(sessionId, view.after, t('presentation.after'));
   const diff = usePresentationImage(sessionId, view.diff, t('app.imageCompare.diff'));
   return (
     <figure className="presentation-figure">
-      {thumbnail ? null : <div className="presentation-block-title">{view.title}</div>}
-      <ImageCompare
-        title={view.title}
-        variant={thumbnail ? 'thumbnail' : 'full'}
-        before={before}
-        after={after}
-        diff={view.diff ? diff : undefined}
-      />
-      {view.caption && !thumbnail ? (
-        <figcaption className="presentation-block-caption">{view.caption}</figcaption>
-      ) : null}
+      {inCard ? null : <div className="presentation-block-title">{view.title}</div>}
+      <ImageCompare title={view.title} before={before} after={after} diff={view.diff ? diff : undefined} />
+      {view.caption && !inCard ? <figcaption className="presentation-block-caption">{view.caption}</figcaption> : null}
     </figure>
   );
 }

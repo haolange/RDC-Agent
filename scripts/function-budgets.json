@@ -143,10 +143,7 @@
       "params": 9
     },
     "src/renderer/features/right-rail/CapturePanel.tsx": {
-      "complexity": 70
-    },
-    "src/renderer/features/right-rail/CaptureReplayControls.tsx": {
-      "complexity": 45
+      "complexity": 69
     },
     "src/renderer/features/settings/SettingsModal/sections/ProviderAccountOAuthPanel.tsx": {
       "complexity": 47

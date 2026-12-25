@@ -16,18 +16,12 @@
   white-space: nowrap;
 }
 
-/* Each Task is one row on the card header's grid: the state mark in the header icon's column, the Task's number
- * (the same "任务 3" the rail and the agent use) on the header title's edge, then the title. Rows keep one rhythm; a
- * reason or prerequisite is the title's second line and does not change the gap between Tasks. */
 .work-process-task-snapshot-list {
   --task-number-width: 1ch;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
-  /* The header's side padding and the rows' rhythm: half a gap above the first row, so the header sits one row-step
-   * above it, and a little more below the last for the card's foot. */
-  padding: var(--space-1) var(--space-3) var(--space-2);
+  padding: 0 var(--space-1) var(--space-1);
   list-style: none;
 }
 .work-process-task-snapshot-list[data-number-digits='2'] {
@@ -37,11 +31,53 @@
   --task-number-width: 3ch;
 }
 
-.work-process-task-snapshot-item {
+.work-process-task-snapshot-row {
   display: grid;
-  grid-template-columns: var(--transcript-card-icon-size) var(--task-number-width) minmax(0, 1fr);
+  grid-template-columns: var(--transcript-card-icon-size) var(--task-number-width) minmax(0, 1fr) auto var(--space-3);
   align-items: start;
   column-gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--token-text-secondary);
+  text-align: start;
+  font: inherit;
+  border-radius: var(--radius-sm);
+}
+
+button.work-process-task-snapshot-row {
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+button.work-process-task-snapshot-row:hover,
+button.work-process-task-snapshot-row:focus-visible,
+button.work-process-task-snapshot-row[aria-expanded='true'] {
+  background: var(--token-interactive-hover);
+}
+
+button.work-process-task-snapshot-row:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+.work-process-task-snapshot-row > .ui-chevron {
+  margin-block-start: calc((var(--type-reading-line) - var(--space-3)) / 2);
+}
+.work-process-task-snapshot-state {
+  font-size: var(--type-meta-size);
+  font-weight: var(--font-normal);
+  line-height: var(--type-reading-line);
+  white-space: nowrap;
+}
+.task-in_progress .work-process-task-snapshot-state {
+  color: var(--token-text-link);
+}
+.task-blocked .work-process-task-snapshot-state {
+  color: var(--token-status-warning);
+}
+.task-failed .work-process-task-snapshot-state {
+  color: var(--token-status-error);
 }
 
 /* The mark sits centred in the header icon's column, level with the title's first line. */
@@ -66,12 +102,21 @@
   text-align: right;
 }
 
-.work-process-task-snapshot-copy {
+.work-process-task-snapshot-details {
+  padding: var(--space-1) var(--space-2) var(--space-2)
+    calc(var(--transcript-card-icon-size) + var(--task-number-width) + 3 * var(--space-2));
+  gap: var(--space-1);
   display: flex;
+  align-items: flex-start;
   min-width: 0;
   flex-direction: column;
 }
 
+.work-process-task-snapshot-title:focus-within {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset-inset);
+  border-radius: var(--radius-sm);
+}
 .work-process-task-snapshot-title {
   min-width: 0;
   color: var(--token-text-primary);
@@ -101,7 +146,7 @@
   border-radius: var(--radius-sm);
 }
 
-/* The second line: a reason, or what the Task waits for (in the waiting colour), aligned with the title. */
+/* Only expanded rows show the reason and prerequisites. */
 .work-process-task-snapshot-reason,
 .work-process-task-snapshot-wait {
   margin: 0;
@@ -111,7 +156,31 @@
   overflow-wrap: anywhere;
 }
 
-.work-process-task-snapshot-item.task-blocked .work-process-task-snapshot-reason,
 .work-process-task-snapshot-wait {
-  color: var(--token-status-warning);
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  max-width: 100%;
+  text-align: start;
+  color: var(--token-text-secondary);
+}
+
+button.work-process-task-snapshot-wait {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+button.work-process-task-snapshot-wait:hover,
+button.work-process-task-snapshot-wait:focus-visible {
+  color: var(--token-text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+button.work-process-task-snapshot-wait:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+}
+.work-process-task-snapshot-item:focus-visible {
+  background: var(--token-interactive-hover);
 }

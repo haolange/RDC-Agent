@@ -5,6 +5,7 @@ export function countWorkActions(rows: readonly WorkProcessRow[]): number {
   return rows.reduce((total, row) => {
     if (row.type === 'section') return total + countWorkActions(row.visibleSteps);
     if (row.type === 'tool') return total + (row.imageCalls?.length ?? 1);
+    if (row.type === 'artifactGroup') return total + row.members.length;
     if (row.type === 'thinking' || row.type === 'output' || row.type === 'summary' || row.type === 'diagnostic')
       return total;
     return total + 1;

@@ -4,7 +4,6 @@ import { useDynStyle } from '../lib/useDynStyle';
 import { useUiLabels } from '../lib/useUiLabels';
 import { Chevron } from './Chevron';
 import { Icon } from './Icon';
-import { IconButton } from './IconButton';
 import { ImageViewer, type ImageViewerItem } from './ImageViewer';
 import { PlainButton } from './PlainButton';
 import { Skeleton } from './Skeleton';
@@ -36,8 +35,8 @@ export interface ImageCompareProps {
   restored?: ImageCompareSide;
   /** Names the pair in the image viewer, e.g.「头发修复前后」. */
   title: string;
-  /** `thumbnail` shows the two images small and side by side with no controls; a click opens the viewer. */
-  variant?: 'full' | 'thumbnail';
+  /** Only knowledge illustrations can tolerate a one-column difference. */
+  variant?: 'full' | 'knowledge';
   className?: string;
 }
 
@@ -92,13 +91,14 @@ function CompareSideBySide({ sides, onOpen, onSize, openLabel }: SideBySideProps
 interface SliderProps {
   before: ImageCompareSide;
   after: ImageCompareSide;
-  onOpen: () => void;
+  onOpen: (index: number) => void;
+  position: number;
+  setPosition: (value: number) => void;
   onSize: (index: number, size: ImageSize) => void;
 }
 
-function CompareSlider({ before, after, onOpen, onSize }: SliderProps) {
+function CompareSlider({ before, after, onOpen, onSize, position, setPosition }: SliderProps) {
   const labels = useUiLabels().imageCompare;
-  const [position, setPosition] = useState(50);
   const stageRef = useRef<HTMLDivElement>(null);
   const positionStyle = useDynStyle({ '--ui-image-compare-position': `${position}%` });
   const ready = Boolean(before.src && after.src);
@@ -123,6 +123,7 @@ function CompareSlider({ before, after, onOpen, onSize }: SliderProps) {
         {...positionStyle}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
+          event.currentTarget.querySelector<HTMLElement>('[role="slider"]')?.focus({ preventScroll: true });
           event.currentTarget.setPointerCapture(event.pointerId);
           moveTo(event);
         }}
@@ -134,8 +135,6 @@ function CompareSlider({ before, after, onOpen, onSize }: SliderProps) {
         <div className="ui-image-compare-overlay">
           <CompareFrame side={after} onSize={(size) => onSize(1, size)} />
         </div>
-        <span className="ui-image-compare-tag is-before">{before.label}</span>
-        <span className="ui-image-compare-tag is-after">{after.label}</span>
         <div
           className="ui-image-compare-divider"
           role="slider"
@@ -153,9 +152,20 @@ function CompareSlider({ before, after, onOpen, onSize }: SliderProps) {
           </span>
         </div>
       </div>
-      <IconButton className="ui-image-compare-expand" size="sm" label={labels.open(before.label)} onClick={onOpen}>
-        <Icon name="expand" size={14} />
-      </IconButton>
+      <div className="ui-image-compare-labels">
+        {[before, after].map((side, index) => (
+          <PlainButton
+            key={index}
+            className="ui-image-compare-caption"
+            aria-label={labels.open(side.label)}
+            aria-haspopup="dialog"
+            onClick={() => onOpen(index)}
+          >
+            <span>{side.label}</span>
+            <Icon name="expand" size={14} />
+          </PlainButton>
+        ))}
+      </div>
     </div>
   );
 }
@@ -167,10 +177,31 @@ function CompareSlider({ before, after, onOpen, onSize }: SliderProps) {
 export function ImageCompare({ before, after, diff, restored, title, variant = 'full', className }: ImageCompareProps) {
   const labels = useUiLabels().imageCompare;
   const [sizes, setSizes] = useState<readonly (ImageSize | undefined)[]>([]);
+  const [position, setPosition] = useState(50);
   const [chosenMode, setChosenMode] = useState<ImageCompareMode>('slider');
-  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerIndex, setIndex] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const setViewerIndex = (index: number) => {
+    setIndex(index);
+    setViewerOpen(true);
+  };
 
-  const sizesMatch = imageSizesMatch(sizes[0], sizes[1]);
+  const [first, second] = sizes;
+  // A one-column crop in a knowledge illustration can share the left edge at the same scale.
+  // Measured figures and answer evidence always require exact dimensions.
+  const edgeCrop =
+    variant === 'knowledge' &&
+    first &&
+    second &&
+    first.height === second.height &&
+    Math.abs(first.width - second.width) === 1;
+  const sizesMatch = edgeCrop || imageSizesMatch(first, second);
+  const portrait = first && second && first.height > first.width && second.height > second.width;
+  const geometry = useDynStyle(
+    first
+      ? { '--compare-ratio': String((edgeCrop ? Math.min(first.width, second.width) : first.width) / first.height) }
+      : {},
+  );
   const modes = availableCompareModes({ sizesMatch, hasDiff: Boolean(diff), hasRestored: Boolean(restored) });
   const mode = modes.includes(chosenMode) ? chosenMode : 'side';
   const viewerSides = [before, after, ...(diff ? [diff] : []), ...(restored ? [restored] : [])];
@@ -196,50 +227,57 @@ export function ImageCompare({ before, after, diff, restored, title, variant = '
   };
 
   return (
-    <div className={cn('ui-image-compare', variant === 'thumbnail' && 'is-thumbnail', className)}>
-      {variant === 'thumbnail' ? (
-        <CompareSideBySide sides={[before, after]} onOpen={(index) => setViewerIndex(index)} openLabel={labels.open} />
-      ) : (
-        <>
-          {modes.length > 1 && (
-            <Tabs
-              variant="segmented"
-              label={labels.mode}
-              value={mode}
-              onChange={(id) => setChosenMode(id as ImageCompareMode)}
-              tabs={modes.map((id) => ({ id, label: modeLabel[id] }))}
-            />
-          )}
-          {mode === 'slider' && (
-            <CompareSlider before={before} after={after} onOpen={() => setViewerIndex(0)} onSize={recordSize} />
-          )}
-          {mode === 'side' && (
-            <CompareSideBySide
-              sides={[before, after]}
-              onOpen={(index) => setViewerIndex(index)}
-              onSize={recordSize}
-              openLabel={labels.open}
-            />
-          )}
-          {mode === 'diff' && diff && (
-            <CompareSideBySide sides={[diff]} onOpen={() => openSide(diff)} openLabel={labels.open} />
-          )}
-          {mode === 'restored' && restored && (
-            <CompareSideBySide
-              sides={[before, restored]}
-              onOpen={(index) => openSide(index === 0 ? before : restored)}
-              openLabel={labels.open}
-            />
-          )}
-          {sizesMatch === false && <p className="ui-image-compare-note">{labels.sizeMismatch}</p>}
-        </>
+    <div
+      className={cn('ui-image-compare', className)}
+      data-layout={mode}
+      data-portrait={portrait || undefined}
+      data-edge-crop={edgeCrop || undefined}
+      {...geometry}
+    >
+      {modes.length > 1 && (
+        <Tabs
+          variant="segmented"
+          label={labels.mode}
+          value={mode}
+          onChange={(id) => setChosenMode(id as ImageCompareMode)}
+          tabs={modes.map((id) => ({ id, label: modeLabel[id] }))}
+        />
       )}
+      {mode === 'slider' && (
+        <CompareSlider
+          before={before}
+          after={after}
+          onOpen={setViewerIndex}
+          onSize={recordSize}
+          position={position}
+          setPosition={setPosition}
+        />
+      )}
+      {mode === 'side' && (
+        <CompareSideBySide
+          sides={[before, after]}
+          onOpen={(index) => setViewerIndex(index)}
+          onSize={recordSize}
+          openLabel={labels.open}
+        />
+      )}
+      {mode === 'diff' && diff && (
+        <CompareSideBySide sides={[diff]} onOpen={() => openSide(diff)} openLabel={labels.open} />
+      )}
+      {mode === 'restored' && restored && (
+        <CompareSideBySide
+          sides={[before, restored]}
+          onOpen={(index) => openSide(index === 0 ? before : restored)}
+          openLabel={labels.open}
+        />
+      )}
+      {mode === 'side' && sizesMatch === false && <p className="ui-image-compare-note">{labels.sizeMismatch}</p>}
       <ImageViewer
-        open={viewerIndex !== null}
+        open={viewerOpen}
         items={viewerItems}
-        index={viewerIndex ?? 0}
+        index={viewerIndex}
         onIndexChange={setViewerIndex}
-        onClose={() => setViewerIndex(null)}
+        onClose={() => setViewerOpen(false)}
       />
     </div>
   );

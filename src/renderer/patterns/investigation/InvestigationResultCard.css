@@ -2,14 +2,15 @@
 .markdown-body .investigation-result-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  width: min(36rem, 100%);
+  gap: var(--space-3);
+  width: 100%;
+  box-sizing: border-box;
   min-width: 0;
   margin: var(--space-2) 0;
   padding: var(--transcript-card-padding);
   border: var(--transcript-card-border);
   border-radius: var(--transcript-card-radius);
-  background: var(--token-bg-raised);
+  background: var(--transcript-card-surface);
   color: var(--token-text-primary);
 }
 
@@ -27,14 +28,14 @@
   align-items: center;
   gap: var(--space-1);
   color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
 }
 
 .investigation-result-card-title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: var(--type-body-size);
+  font-size: var(--type-title-size);
   font-weight: var(--font-semibold);
   line-height: var(--leading-normal);
   overflow-wrap: anywhere;
@@ -76,11 +77,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding-top: var(--space-1);
+  align-items: center;
+  border-top: 1px solid var(--token-border-muted);
+  padding-top: var(--space-3);
 }
 
 .investigation-result-card-note {
   color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.investigation-result-card-actions > :first-child {
+  margin-inline-end: auto;
+}
+.markdown-body .answer-comparison {
+  margin-block: var(--space-4);
+}
+.investigation-result-card-headline {
+  padding: var(--space-3);
+  background: var(--token-bg-raised);
+  border-radius: var(--radius-md);
+}
+.investigation-result-card-headline-values {
+  margin-inline-start: auto;
+  font-size: var(--type-title-size);
 }

@@ -1,4 +1,5 @@
-import { isToolImageUri, sessionReceiptImages } from '../sessions/artifacts/ToolReceiptImages';
+import { isToolImageUri } from '@shared/types/sessionArtifact';
+import { sessionReceiptImages } from '../sessions/artifacts/ToolReceiptImages';
 import { InvestigationError } from './investigationErrors';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';

@@ -1,7 +1,7 @@
 import { isTaskLifecycleTool, loopTextItems, loopThinkingItems } from '@shared/conversation/loopItems';
 import { formatDurationMs } from './workProcessFormat';
 import { groupImageRows } from './groupImageRows';
-import { groupWebRows } from './groupWebRows';
+import { groupReadRows } from './groupReadRows';
 import type { ConversationToolCall, ConversationWorkBlock } from '@shared/types/conversation';
 import type { AppLanguage } from '@shared/types/settings';
 import type { LoopPresentationUnit, StandalonePresentationUnit } from './workProcessUnits';
@@ -198,11 +198,11 @@ function groupSectionSteps(steps: (WorkProcessRow | null)[], language: AppLangua
   for (const row of steps) {
     if (row) run.push(row);
     else {
-      output.push(...groupImageRows(groupWebRows(run, language)));
+      output.push(...groupImageRows(groupReadRows(run, language)));
       run = [];
     }
   }
-  return output.concat(groupImageRows(groupWebRows(run, language)));
+  return output.concat(groupImageRows(groupReadRows(run, language)));
 }
 
 /**

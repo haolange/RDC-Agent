@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { useI18n } from '../../i18n';
+import { PlainButton } from '../../ui/PlainButton';
+import { ImageViewer } from '../../ui/ImageViewer';
 import { Button } from '../../ui/Button';
 import { CaptureReplayControls } from './CaptureReplayControls';
 import { useCapturePreview } from './useCapturePreview';
@@ -35,6 +38,11 @@ function ScopedCaptureWorkspace({ scope, state, disabled, receive }: CaptureWork
   const phaseBusy = Boolean(
     state && ['validating', 'connecting', 'transferring', 'opening', 'loading_image', 'closing'].includes(state.phase),
   );
+  const [viewing, setViewing] = useState<string | null>(null);
+  const imageLabel =
+    state?.imageEventId != null
+      ? t('control.replay.eventNumber', { id: state.imageEventId })
+      : t('control.replay.event');
   const busy = preview.loading || phaseBusy;
   const lockReason =
     lock === 'agent_running'
@@ -49,32 +57,36 @@ function ScopedCaptureWorkspace({ scope, state, disabled, receive }: CaptureWork
       ? 'control.replay.controlAgent'
       : lock
         ? 'control.replay.controlLocked'
-        : live
-          ? 'control.replay.controlHuman'
-          : 'control.replay.controlClosed';
+        : 'control.replay.controlHuman';
   return (
     <div className="capture-replay-content" aria-label={t('control.replay.workspace')}>
-      <div
-        className="capture-workspace-toolbar"
-        role="status"
-        tabIndex={lock ? 0 : undefined}
-        data-tooltip={lock ? t(lockReason) : undefined}
-      >
-        <span className={`capture-workspace-owner${lock ? ' is-locked' : ''}`}>{t(ownership)}</span>
-        {live && state?.imageEventId != null && (
-          <span className="capture-workspace-eid">{t('control.replay.eventNumber', { id: state.imageEventId })}</span>
-        )}
-      </div>
+      {(lock || live) && (
+        <div
+          className="capture-workspace-toolbar"
+          role="status"
+          tabIndex={lock ? 0 : undefined}
+          data-tooltip={lock ? t(lockReason) : undefined}
+        >
+          <span className={`capture-workspace-owner${lock ? ' is-locked' : ''}`}>{t(ownership)}</span>
+          {live && state?.targets.length === 1 && state.targets[0] && (
+            <span className="capture-image-target-label">
+              {state.targets[0].outputSlot === null
+                ? t('control.replay.final')
+                : t('control.replay.colorTarget', { slot: state.targets[0].outputSlot })}
+            </span>
+          )}
+        </div>
+      )}
       <div className="capture-replay-image" aria-busy={busy}>
         {preview.url ? (
-          <img
-            src={preview.url}
-            alt={
-              state?.imageEventId != null
-                ? t('control.replay.eventNumber', { id: state.imageEventId })
-                : t('control.replay.event')
-            }
-          />
+          <PlainButton
+            className="capture-preview-open"
+            aria-haspopup="dialog"
+            aria-label={t('app.imageCompare.open', { title: imageLabel })}
+            onClick={() => setViewing(preview.url)}
+          >
+            <img src={preview.url} alt={imageLabel} />
+          </PlainButton>
         ) : (
           <span>
             {preview.error
@@ -86,6 +98,15 @@ function ScopedCaptureWorkspace({ scope, state, disabled, receive }: CaptureWork
         )}
         {preview.url && busy && <span className="capture-image-state">{t('control.replay.imageLoading')}</span>}
       </div>
+      {preview.url && (
+        <ImageViewer
+          open={viewing === preview.url}
+          items={[{ src: preview.url, title: imageLabel }]}
+          index={0}
+          onIndexChange={() => undefined}
+          onClose={() => setViewing(null)}
+        />
+      )}
       {preview.error && (
         <div className="capture-replay-feedback is-error" role="alert">
           <span>{t('control.replay.imageReadFailed')}</span>

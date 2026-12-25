@@ -1,3 +1,4 @@
+import { isToolImageUri } from '@shared/types/sessionArtifact';
 import {
   type ChallengeRecord,
   type ClaimRecord,
@@ -14,11 +15,7 @@ import {
 } from '@shared/types/renderdocInvestigation';
 import { FileIdentityMemo, type CheckedFile } from '../runtime/fileIdentityMemo';
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
-import {
-  assertImageRefsReceipted,
-  isToolImageUri,
-  warmToolReceiptImageRefs,
-} from '../sessions/artifacts/ToolReceiptImages';
+import { assertImageRefsReceipted, warmToolReceiptImageRefs } from '../sessions/artifacts/ToolReceiptImages';
 import { experimentWorldStateIds, isCausalOrCounterfactualClaim } from './investigationInvariants';
 import { InvestigationError } from './investigationErrors';
 import { eachAtOnce } from './investigationFiles';

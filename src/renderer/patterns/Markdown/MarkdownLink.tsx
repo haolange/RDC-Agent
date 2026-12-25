@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toolImageUriHash } from '@shared/types/sessionArtifact';
 import { normalizeWebUrl, webHostname } from '@shared/utils/webUrl';
 import { parseInvestigationRecordLink } from '@shared/types/renderdocInvestigation';
 import { parseSurfaceLink } from '@shared/types/surface';
@@ -54,7 +55,8 @@ const DocumentLinkChip: React.FC<{ path: string; sessionId: string; label: strin
 const ImageLinkChip: React.FC<{ path: string; sessionId: string; label: string }> = ({ path, sessionId, label }) => {
   const [viewing, setViewing] = useState(false);
   const [requested, setRequested] = useState(false);
-  const { media } = useMarkdownMedia(requested ? path : undefined, sessionId);
+  const hash = toolImageUriHash(path);
+  const { media } = useMarkdownMedia(requested ? path : undefined, sessionId, hash ? 'sha256:' + hash : undefined);
   if (requested && media.status === 'unavailable') return <span>{label}</span>;
   const ready = media.status === 'ready' && media.kind === 'image';
   return (
@@ -62,7 +64,7 @@ const ImageLinkChip: React.FC<{ path: string; sessionId: string; label: string }
       <PlainButton
         className="markdown-local-chip"
         aria-haspopup="dialog"
-        data-tooltip={displayLocalPath(path)}
+        data-tooltip={hash ? undefined : displayLocalPath(path)}
         onClick={() => {
           setRequested(true);
           setViewing(true);
@@ -116,6 +118,12 @@ const RecordLinkChip: React.FC<{
 export const MarkdownLink: React.FC<AnchorProps> = ({ href, children, node: _node, ...rest }) => {
   const { sources, sessionId, documentPath } = useMarkdownSourceScope();
   if (!href) return <span>{children}</span>;
+  if (toolImageUriHash(href)) {
+    const label = flattenMarkdownText(children);
+    return sessionId && label && label !== href ? (
+      <ImageLinkChip key={href} path={href} sessionId={sessionId} label={label} />
+    ) : null;
+  }
   const record = parseInvestigationRecordLink(href);
   if (record) {
     if (!sessionId) return <span>{children}</span>;

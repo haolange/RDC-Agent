@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isToolImageUri } from '@shared/types/sessionArtifact';
 import { FileIdentityMemo, type CheckedFile } from '../../runtime/fileIdentityMemo';
 import { decodeArtifactJson } from './SessionArtifactJsonInspection';
 import { SessionArtifactError, isSessionArtifactizedEnvelope } from './sessionArtifactContract';
@@ -15,17 +16,7 @@ export const StoredToolImageRefSchema = z.object({
 }) satisfies z.ZodType<StoredToolImageRef>;
 
 const TOOL_RECEIPT_URI = /^session:\/\/tool-outputs\/[^/]+\.json$/u;
-const TOOL_IMAGE_URI = /^session:\/\/tool-outputs\/(?:[a-f0-9]{24}-)?image-([a-f0-9]{64})\.[a-z]+$/u;
 const RDC_RECEIPT_URI = /^session:\/\/tool-outputs\/rdc-receipt-/u;
-
-export function isToolImageUri(uri: string): boolean {
-  return TOOL_IMAGE_URI.test(uri);
-}
-
-/** The SHA-256 a content-addressed tool image's file name carries; null for anything that is not a tool image. */
-export function toolImageUriHash(uri: string): string | null {
-  return TOOL_IMAGE_URI.exec(uri)?.[1] ?? null;
-}
 
 /**
  * The images a tool-result receipt lists: those the model saw and any evidence pixels kept beside them, such as a
@@ -90,7 +81,7 @@ export function assertImageRefsReceipted(
   owner: string,
   refs: readonly string[],
 ): void {
-  const images = refs.filter((uri) => TOOL_IMAGE_URI.test(uri));
+  const images = refs.filter(isToolImageUri);
   if (!images.length) return;
   const listed = new Set(refs.flatMap((uri) => toolReceiptImageRefs(resolver, owner, uri).map((image) => image.uri)));
   const unlisted = images.filter((uri) => !listed.has(uri));
@@ -150,7 +141,7 @@ export function missingImageReceipts(
   owner: string,
   refs: readonly string[],
 ): Array<{ uri: string; hash: string }> {
-  const images = refs.filter((uri) => TOOL_IMAGE_URI.test(uri));
+  const images = refs.filter(isToolImageUri);
   if (!images.length) return [];
   const listed = new Set(refs.flatMap((uri) => toolReceiptImageRefs(resolver, owner, uri).map((image) => image.uri)));
   const { listedBy } = scanReceiptImages(resolver, owner);

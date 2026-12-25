@@ -1059,7 +1059,7 @@ describe('buildWorkProcessPresentation', () => {
     expect(rowsOfType(presentation.rows, 'thinking').map((row) => row.label)).toEqual(['已思考']);
   });
 
-  it('keeps adjacent tool calls in individual cards with their own identities', () => {
+  it('keeps individual identities and receipts inside the repeated artifact reads disclosure', () => {
     const toolCallIds = ['lookup', 'first-result', 'second-result'];
     const presentation = buildWorkProcessPresentation(
       {
@@ -1092,8 +1092,10 @@ describe('buildWorkProcessPresentation', () => {
 
     const section = presentation.rows.find((row) => row.type === 'section');
     const visibleSteps = section?.type === 'section' ? section.visibleSteps : [];
-    expect(visibleSteps.map((row) => row.id)).toEqual(toolCallIds);
-    expect(visibleSteps).toMatchObject(
+    expect(visibleSteps.map((row) => row.type)).toEqual(['tool', 'artifactGroup']);
+    const calls = visibleSteps.flatMap((row) => (row.type === 'artifactGroup' ? row.members : [row]));
+    expect(calls.map((row) => row.id)).toEqual(toolCallIds);
+    expect(calls).toMatchObject(
       toolCallIds.map((id, index) => ({
         type: 'tool',
         id,

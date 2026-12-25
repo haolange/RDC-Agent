@@ -13,7 +13,7 @@ it('keeps Markdown content without repeating the plan title or leaking its URI',
     ],
   } as ConversationPlanReview;
   const preview = planPreview(plan);
-  expect(preview).toBe('**Goal**\n\nText\n\n### Inputs\n\n- A\n- B');
+  expect(preview).toBe('- **Goal**\n\nText\n\n### Inputs\n\n- A\n- B');
   expect(preview).not.toContain('session://');
 });
 it('bounds large excerpts and allows genuinely short cards', () => {
@@ -28,6 +28,6 @@ it('does not repeat a summary already present verbatim in the canonical Markdown
     summary: ['Keep scope', 'Independent summary'],
     sections: [{ heading: 'Plan', body: '# Plan\n\n- Keep scope\n\nOriginal content' }],
   } as ConversationPlanReview;
-  expect(planPreview(plan)).toBe('Independent summary\n\n- Keep scope\n\nOriginal content');
+  expect(planPreview(plan)).toBe('- Independent summary\n\n- Keep scope\n\nOriginal content');
   expect(plan.sections[0].body).toBe('# Plan\n\n- Keep scope\n\nOriginal content');
 });

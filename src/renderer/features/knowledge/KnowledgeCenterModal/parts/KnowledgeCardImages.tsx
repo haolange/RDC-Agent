@@ -37,6 +37,7 @@ function KnowledgeImagePairCompare({
   };
   return (
     <ImageCompare
+      variant="knowledge"
       className="knowledge-card-images-compare"
       title={title || t('knowledgeCenter.imageBefore')}
       before={before}

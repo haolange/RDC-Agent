@@ -97,6 +97,20 @@ afterEach(() => {
 });
 
 describe('one event replay track', () => {
+  it('discards a typed event on Escape before losing focus', async () => {
+    await render();
+    expect(host.textContent).not.toContain('control.replay.shownEvent');
+    await act(async () => {
+      input().focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), '21');
+      input().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(input().value).toBe('21');
+    await act(async () => input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(input().value).toBe('42');
+    await act(async () => input().blur());
+    expect(applyReplayEvent).not.toHaveBeenCalled();
+  });
   it('does not replay when tabbing through an unchanged event input or slider', async () => {
     await render();
     await act(async () => {

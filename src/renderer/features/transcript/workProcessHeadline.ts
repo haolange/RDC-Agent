@@ -47,7 +47,10 @@ export function toolHeadline(row: ToolRowModel, t: Translator): string {
   if (row.planReview || row.approval?.status === 'pending' || row.imageCalls) return row.verb;
   const target = row.target.trim();
   if (!target) return row.verb;
-  if (name === 'artifact_read') return t('chat.toolHeadlineObject', { verb: row.verb, object: target });
+  if (name === 'artifact_read') {
+    if (isRunning(row.status)) return t('chat.artifactReadRunning', { object: target });
+    return row.status === 'complete' ? t('chat.artifactReadComplete', { object: target }) : row.verb;
+  }
   if (row.family === 'file') return `${row.verb} ${shorten(fileName(target))}`;
   if (row.family === 'search') return t('chat.toolHeadlineQuoted', { verb: row.verb, object: shorten(target) });
   return row.verb;

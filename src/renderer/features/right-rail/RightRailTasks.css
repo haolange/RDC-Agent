@@ -59,9 +59,9 @@
 
 .right-rail-task-row > button {
   display: grid;
-  grid-template-columns: var(--list-mark-size) minmax(0, 1fr);
-  align-items: start;
-  column-gap: var(--space-3);
+  grid-template-columns: var(--list-mark-size) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
   width: 100%;
   min-width: 0;
   padding: var(--space-2);
@@ -83,19 +83,30 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* Two lines of title: enough to tell steps apart without truncating them to a fragment. */
 .right-rail-task-title {
-  display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  color: var(--token-text-primary);
-  font-size: var(--type-reading-size);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
   font-weight: var(--font-medium);
-  line-height: var(--type-reading-line);
-  overflow-wrap: anywhere;
-  /* The first line sits level with the node. */
-  padding-top: calc((var(--list-mark-size) - var(--type-reading-line)) / 2);
+}
+
+.right-rail-task-state {
+  color: var(--token-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-line);
+  white-space: nowrap;
+}
+.status-in_progress .right-rail-task-state {
+  color: var(--token-text-link);
+}
+.status-blocked .right-rail-task-state {
+  color: var(--token-status-warning);
+}
+.status-failed .right-rail-task-state {
+  color: var(--token-status-error);
 }
 
 /* The step under way is the highlighted one. */
@@ -109,10 +120,12 @@
   font-weight: var(--font-semibold);
 }
 
-/* Done and cancelled steps recede and are struck through; the node tells them apart. */
+/* Completed titles remain legible. Only cancelled tasks are struck through. */
 .right-rail-task-row:is(.status-completed, .status-cancelled) .right-rail-task-title {
   color: var(--token-text-secondary);
   font-weight: var(--font-normal);
+}
+.right-rail-task-row.status-cancelled .right-rail-task-title {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--token-text-secondary) 60%, transparent);
 }

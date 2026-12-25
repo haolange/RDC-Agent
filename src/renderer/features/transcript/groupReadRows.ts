@@ -5,8 +5,20 @@ import type { AppLanguage } from '@shared/types/settings';
 type ToolRow = Extract<WorkProcessRow, { type: 'tool' }>;
 type WebGroupRow = Extract<WorkProcessRow, { type: 'webGroup' }>;
 
-const isRead = (row: WorkProcessRow): row is ToolRow =>
-  row.type === 'tool' && row.toolName === 'web_fetch' && !row.approval;
+function isRead(row: WorkProcessRow): row is ToolRow {
+  if (row.type !== 'tool' || row.approval) return false;
+  if (row.toolName === 'web_fetch') return true;
+  return (
+    row.toolName === 'artifact_read' &&
+    row.status === 'complete' &&
+    !row.hookDiagnostics?.length &&
+    !row.recovery &&
+    !row.outcome &&
+    !row.imagePreviews?.length &&
+    !row.bodyText &&
+    !row.pathChip
+  );
+}
 
 function groupStatus(members: ToolRow[]): WorkProcessRowStatus {
   if (members.some((member) => member.status === 'running' || member.status === 'pending')) return 'running';
@@ -35,20 +47,37 @@ export function webGroup(members: ToolRow[], language: AppLanguage): WebGroupRow
 }
 
 /**
- * Presentation only: adjacent web reads inside one step become one card. Any other row between them (thinking,
+ * Presentation only: adjacent page reads or repeated artifact reads inside one step become one card. Any other row between them (thinking,
  * commentary, another tool) ends the run, and every member keeps its own receipt.
  */
-export function groupWebRows(rows: WorkProcessRow[], language: AppLanguage): WorkProcessRow[] {
+export function groupReadRows(rows: WorkProcessRow[], language: AppLanguage): WorkProcessRow[] {
   const output: WorkProcessRow[] = [];
   let reads: ToolRow[] = [];
   const flush = () => {
     if (reads.length === 1) output.push(reads[0]);
-    else if (reads.length > 1) output.push(webGroup(reads, language));
+    else if (reads.length > 1) {
+      if (reads[0].toolName === 'web_fetch') output.push(webGroup(reads, language));
+      else
+        output.push({
+          type: 'artifactGroup',
+          id: 'artifact-group-' + reads[0].id,
+          status: 'complete',
+          members: reads,
+          duration: groupDuration(reads, language),
+        });
+    }
     reads = [];
   };
   for (const row of rows) {
-    if (isRead(row)) reads.push(row);
-    else {
+    if (isRead(row)) {
+      const prior = reads[0];
+      if (
+        prior &&
+        (prior.toolName !== row.toolName || (row.toolName === 'artifact_read' && prior.target !== row.target))
+      )
+        flush();
+      reads.push(row);
+    } else {
       flush();
       output.push(row);
     }

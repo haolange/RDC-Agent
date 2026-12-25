@@ -295,15 +295,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Before and after are the hero of a case: compact side-by-side strip so chapters stay above the fold. */
+/* Wide portrait cases keep the evidence beside the chapters it illustrates. */
+@container knowledge-detail (min-width: 48rem) {
+  .knowledge-center-document:has(> .knowledge-card-images > [data-portrait][data-layout='slider']:only-child):has(
+      > .knowledge-inspector
+    ) {
+    display: grid;
+    grid-template-columns: minmax(16rem, 38%) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+  .knowledge-center-document > .knowledge-case-claim {
+    grid-column: 1 / -1;
+  }
+  .knowledge-center-document:has(> .knowledge-inspector)
+    > .knowledge-card-images:has(> [data-portrait][data-layout='slider']:only-child) {
+    position: sticky;
+    top: var(--space-3);
+  }
+}
+
 .knowledge-card-images {
   display: grid;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
-.knowledge-card-images-compare {
+.knowledge-card-images .knowledge-card-images-compare {
   width: 100%;
-  --ui-image-compare-max-height: min(28vh, 240px);
+  --ui-image-compare-max-height: min(50dvh, 34rem);
 }
 .knowledge-card-image {
   display: flex;

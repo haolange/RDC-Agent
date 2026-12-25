@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import { NATIVE_IMAGE_MIME_TYPES } from '../runtime/attachmentClassify';
-import { readAttachmentFilePreviewDataUrl } from '../runtime/attachmentPreview';
+import { resizeAttachmentThumbnail, toDataUrl } from '../runtime/attachmentPreview';
 import { resolveWithinRoot } from './knowledgeFs';
 import { isSafeKnowledgeImageRelative, knowledgeImageMime } from './knowledgeImages';
 import type { KnowledgeSpace } from '@shared/types/knowledge';
@@ -24,10 +24,9 @@ export async function readKnowledgeImagePreview(input: {
   }
   try {
     const absolute = await resolveWithinRoot(space.rootPath, input.relativePath);
-    await fs.stat(absolute);
-    const dataUrl = readAttachmentFilePreviewDataUrl(absolute, mimeType);
-    if (!dataUrl) return { dataUrl: null, error: KNOWLEDGE_IMAGE_MISSING };
-    return { dataUrl };
+    // The same pixels feed both the comparison and its viewer. Keep detail beyond a file thumbnail.
+    const preview = resizeAttachmentThumbnail(await fs.readFile(absolute), mimeType, 1600);
+    return { dataUrl: toDataUrl(preview.data, preview.mimeType) };
   } catch {
     return { dataUrl: null, error: KNOWLEDGE_IMAGE_MISSING };
   }

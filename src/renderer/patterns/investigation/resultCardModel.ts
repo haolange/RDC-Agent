@@ -26,7 +26,7 @@ export interface ResultCardModel {
   /** How many of the report's claims reached each verification level, strongest last as the levels are ordered. */
   verification: VerificationTally[];
   /** The first experiment, in the report's order, whose figure pairs a before and an after image. */
-  compare: { before: FigureImage; after: FigureImage } | null;
+  compare: { before: FigureImage; after: FigureImage; diff?: FigureImage; restored?: FigureImage } | null;
   /** The first experiment, in the report's order, whose measurement reduces to one baseline and one variant figure. */
   headline: CardHeadline | null;
   /**
@@ -50,8 +50,8 @@ export function resultCardModel(result: InvestigationReadIpcResult): ResultCardM
   let headline: CardHeadline | null = null;
   for (const figure of ordered) {
     if (!compare) {
-      const { before, after } = experimentImageSet(figure.images);
-      if (before && after) compare = { before, after };
+      const { before, after, diff, restored } = experimentImageSet(figure.images);
+      if (before && after) compare = { before, after, diff, restored };
     }
     const measurement = figure.measurement;
     if (!headline && measurement && measurement.method !== 'counters') {

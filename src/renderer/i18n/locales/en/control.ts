@@ -27,6 +27,9 @@ export const enControl = {
   'control.rightRail.tasks.background': 'Background',
   'control.rightRail.tasks.showCompleted': 'Show {count} completed',
   'control.rightRail.tasks.hideCompleted': 'Hide {count} completed',
+  'control.rightRail.tasks.reason.revalidate': 'Recheck the completion criteria before finishing this task.',
+  'control.rightRail.tasks.reason.review':
+    'The independent review could not be verified. Check the review result again.',
   'control.rightRail.tasks.reason.parentTurnStopped': 'Parent turn stopped after its producers joined.',
   'control.rightRail.tasks.reason.createdTurnStopped': 'Creating turn stopped before this Task started.',
   'control.rightRail.tasks.reason.interrupted':
@@ -99,7 +102,7 @@ export const enControl = {
   'control.replay.controlHuman': 'Manual control',
   'control.replay.controlAgent': 'Agent in control',
   'control.replay.controlLocked': 'Replay controls locked',
-  'control.replay.controlClosed': 'Open a capture to enable replay',
+  'control.replay.shownEvent': 'Showing event {id}',
   'control.replay.workspace': 'Capture replay and observations',
   'control.replay.controls': 'Replay controls',
   'control.replay.imageReadFailed': 'Image could not be read',

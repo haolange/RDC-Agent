@@ -1,5 +1,4 @@
 .ui-slider {
-  --ui-slider-percent: 0%;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -9,8 +8,8 @@
 }
 
 .ui-slider-track {
-  position: relative;
-  width: 100%;
+  position: absolute;
+  inset-inline: calc(var(--space-4) / 2);
   height: var(--space-1);
   border-radius: var(--radius-full);
   background: var(--token-border-default);
@@ -21,7 +20,7 @@
 .ui-slider-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  width: var(--ui-slider-percent);
+  width: var(--ui-slider-percent, 0%);
   border-radius: var(--radius-full);
   background: var(--token-accent-primary);
 }
@@ -30,6 +29,8 @@
   position: relative;
   z-index: var(--z-local-1);
   width: 100%;
+  min-width: 0;
+  padding: 0;
   height: 100%;
   margin: 0;
   background: transparent;
@@ -74,8 +75,10 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-.ui-slider.is-disabled,
-.ui-slider-input:disabled {
+.ui-slider.is-disabled {
   opacity: 0.48;
+}
+
+.ui-slider-input:disabled {
   cursor: not-allowed;
 }

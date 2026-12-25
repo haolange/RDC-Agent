@@ -23,6 +23,14 @@ export function MarkdownParagraph({ node, children, ...rest }: ParagraphProps) {
   if (surface && sessionId) return <ChatSurface key={surface.href} sessionId={sessionId} link={surface.href} />;
   const paragraph = <p {...rest}>{children}</p>;
   const link = cards && sessionId ? loneRecordLink(node) : null;
-  if (!link || !sessionId) return paragraph;
-  return <InvestigationResultCard key={link.href} link={link} sessionId={sessionId} fallback={paragraph} />;
+  if (!cards || !link || !sessionId) return paragraph;
+  return (
+    <InvestigationResultCard
+      key={link.href}
+      link={link}
+      sessionId={sessionId}
+      fallback={paragraph}
+      comparisons={cards}
+    />
+  );
 }

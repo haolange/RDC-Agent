@@ -32,6 +32,14 @@ import type { CaptureScope } from './capturePanelActions';
 import type { RdcContextPanelViewModel, TaskContextPanelViewModel } from '@shared/types/trace';
 import './CaptureReplay.css';
 
+function visiblePreparation(
+  preparation: import('@shared/types/device').SessionDevicePreparation | undefined,
+  targetDeviceId: string,
+) {
+  if (!preparation || (preparation.phase === 'idle' && targetDeviceId === 'local' && !preparation.issue)) return null;
+  return preparation;
+}
+
 function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: RdcContextPanelViewModel }) {
   const { t, language } = useI18n();
   const { state, selection, error: connectionError, actionFailure, reload, receive } = useCaptureReplay(scope);
@@ -92,7 +100,6 @@ function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: 
     originalRecovery &&
     (originalRecovery.inputId !== selectedInput?.inputId || originalRecovery.deviceId !== targetDeviceId);
 
-  // The rail tab already names this panel; the status chip leads instead of a second title.
   return (
     <div className="capture-replay-panel" aria-label={t('control.rightRail.capture.controls')}>
       <div className="capture-replay-status-row">
@@ -100,51 +107,15 @@ function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: 
           label={t(captureStatusLabelKey({ pending, partial, phase: state?.phase }))}
           tone={statusTone}
         />
-        <CopyDiagnosticsButton
-          className="capture-replay-copy-diagnostics"
-          testId="capture-replay-copy-diagnostics"
-          facts={[
-            { label: t('control.replay.contextId'), value: state?.contextId },
-            { label: t('control.replay.deviceId'), value: actualDeviceId },
-            { label: t('control.replay.inputPath'), value: selectedInput?.filePath },
-          ]}
-        />
-      </div>
-      <div className="capture-replay-controls-card">
-        <div className="capture-replay-file-row">
-          <Select
-            dataTestId="right-rail-capture-input"
-            ariaLabel={t('control.rightRail.capture.title')}
-            value={selectedInput?.inputId ?? ''}
-            tooltip={
-              selectedInput
-                ? `${selectedInput.fileName} · ${formatBytes(selectedInput.sizeBytes, language)}`
-                : undefined
-            }
-            options={capture.availableCaptures.map((input) => ({ value: input.inputId, label: input.fileName }))}
-            disabled={disabled}
-            onChange={(inputId) => setDraft({ ...chosen, inputId })}
-          />
-        </div>
-        <div className="capture-replay-device-row">
-          <Select
-            dataTestId="right-rail-replay-device"
-            ariaLabel={t('control.sessionContextDevice')}
-            value={targetDeviceId}
-            disabled={deviceDisabled}
-            options={[
-              ...devices.map((device) => ({
-                value: device.id,
-                label: device.type === 'local' ? t('device.local') : device.label,
-                disabled: device.type === 'android' && device.adbState !== 'device',
-              })),
-              ...(devices.some((device) => device.id === targetDeviceId)
-                ? []
-                : [{ value: targetDeviceId, label: deviceLabel(targetDeviceId), disabled: true }]),
+        <div className="capture-replay-actions">
+          <CopyDiagnosticsButton
+            className="capture-replay-copy-diagnostics"
+            testId="capture-replay-copy-diagnostics"
+            facts={[
+              { label: t('control.replay.contextId'), value: state?.contextId },
+              { label: t('control.replay.deviceId'), value: actualDeviceId },
+              { label: t('control.replay.inputPath'), value: selectedInput?.filePath },
             ]}
-            onChange={(deviceId) => {
-              void useSessionDeviceStore.getState().prepare(scope, deviceId);
-            }}
           />
           <IconButton
             size="sm"
@@ -164,6 +135,46 @@ function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: 
           >
             {t(pending ? 'control.replay.switch' : open ? 'control.replay.close' : 'control.captureOpen')}
           </Button>
+        </div>
+      </div>
+      <div className="capture-replay-controls-card">
+        <div className="capture-replay-selector">
+          <span>{t('control.rightRail.capture.title')}</span>
+          <Select
+            dataTestId="right-rail-capture-input"
+            ariaLabel={t('control.rightRail.capture.title')}
+            value={selectedInput?.inputId ?? ''}
+            tooltip={
+              selectedInput
+                ? `${selectedInput.fileName} · ${formatBytes(selectedInput.sizeBytes, language)}`
+                : undefined
+            }
+            options={capture.availableCaptures.map((input) => ({ value: input.inputId, label: input.fileName }))}
+            disabled={disabled}
+            onChange={(inputId) => setDraft({ ...chosen, inputId })}
+          />
+        </div>
+        <div className="capture-replay-selector">
+          <span>{t('control.sessionContextDevice')}</span>
+          <Select
+            dataTestId="right-rail-replay-device"
+            ariaLabel={t('control.sessionContextDevice')}
+            value={targetDeviceId}
+            disabled={deviceDisabled}
+            options={[
+              ...devices.map((device) => ({
+                value: device.id,
+                label: device.type === 'local' ? t('device.local') : device.label,
+                disabled: device.type === 'android' && device.adbState !== 'device',
+              })),
+              ...(devices.some((device) => device.id === targetDeviceId)
+                ? []
+                : [{ value: targetDeviceId, label: deviceLabel(targetDeviceId), disabled: true }]),
+            ]}
+            onChange={(deviceId) => {
+              void useSessionDeviceStore.getState().prepare(scope, deviceId);
+            }}
+          />
         </div>
       </div>
       {pending && (
@@ -200,7 +211,7 @@ function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: 
         }}
       />
       <DevicePreparationStatus
-        preparation={state?.preparation ?? null}
+        preparation={visiblePreparation(state?.preparation, targetDeviceId)}
         issue={actionFailure?.issue}
         hasCapture={open}
         disabled={locked}

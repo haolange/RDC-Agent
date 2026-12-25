@@ -10,7 +10,8 @@ import { InvestigationReaderContext, type InvestigationReaderRequest } from './i
 import type { SessionTracePresentation } from '@shared/types/trace';
 import type { ClaimRecord, InvestigationReadIpcResult } from '@shared/types/renderdocInvestigation';
 
-const data = vi.hoisted(() => ({ read: vi.fn() }));
+const data = vi.hoisted(() => ({ read: vi.fn(), media: vi.fn() }));
+vi.mock('../../hooks/conversationPreview', () => ({ resolveConversationMedia: data.media }));
 vi.mock('../../hooks/useElectronApi', () => {
   const api = { investigation: { read: data.read, exportDeveloperReport: vi.fn() } };
   return { useElectronApi: () => api };
@@ -98,6 +99,7 @@ beforeEach(() => {
   useWorkflowStore.getState().reset();
   opened.length = 0;
   data.read.mockReset();
+  data.media.mockReset();
 });
 
 afterEach(() => {
@@ -211,6 +213,7 @@ it('refreshes only for a visual report bound to the exact report version, keepin
   expect(data.read).toHaveBeenCalledTimes(readsBefore + 1);
   expect(document.querySelector('.investigation-result-card-headline')).not.toBeNull();
 
+  data.media.mockResolvedValue({ dataUrl: 'data:image/png;base64,AA==', kind: 'image' });
   const visualReport = {
     artifactId: 'visual-1',
     contentHash: hashOf('c'),
@@ -218,12 +221,18 @@ it('refreshes only for a visual report bound to the exact report version, keepin
     mission: 'optimizer' as const,
     report: { artifactId: 'report-1', expectedHash: hashOf('a') },
     reportCurrent: true,
-    highlights: ['frame'],
+    highlights: ['frame', 'comparison'],
     surface: {
       kind: 'canvas' as const,
       root: 'page',
       nodes: {
-        page: { type: 'stack' as const, children: ['frame', 'why'] },
+        page: { type: 'stack' as const, children: ['frame', 'comparison', 'why'] },
+        comparison: {
+          type: 'imageCompare' as const,
+          title: 'Before and after',
+          before: { uri: 'session://tool-outputs/image-' + 'a'.repeat(64) + '.png', expectedHash: hashOf('a') },
+          after: { uri: 'session://tool-outputs/image-' + 'b'.repeat(64) + '.png', expectedHash: hashOf('b') },
+        },
         frame: {
           type: 'stat' as const,
           label: 'Median frame time',
@@ -239,6 +248,7 @@ it('refreshes only for a visual report bound to the exact report version, keepin
   // Only the highlights stand in the card; the rest of the tree is the visual report's.
   expect(card.querySelector('.investigation-result-card-highlights')?.textContent).toContain('Median frame time');
   expect(card.textContent).not.toContain('Why the shadow pass shrank');
+  expect(card.querySelector('.investigation-result-card-highlights [role=slider]')).not.toBeNull();
   expect(card.querySelector('.investigation-result-card-headline')).toBeNull();
 
   await act(async () => buttonNamed('investigationReader.card.openVisualReport')!.click());
@@ -288,4 +298,36 @@ it('keeps user decisions about unchecked work out of result-card verification co
   const badges = [...(card?.querySelectorAll('.ui-badge') ?? [])].map((badge) => badge.textContent);
   expect(badges).toHaveLength(3);
   expect(badges.filter((label) => label?.includes('investigationReader.card.verificationCount'))).toHaveLength(2);
+});
+
+it('turns a completed image paragraph into one stable, hash-bound comparison while streaming', async () => {
+  const uri = (letter: string) => 'session://tool-outputs/image-' + letter.repeat(64) + '.png';
+  const pair = '[Before](' + uri('c') + ') · [After](' + uri('d') + ')';
+  data.media.mockResolvedValue({ dataUrl: 'data:image/png;base64,AA==', kind: 'image' });
+  await render(pair, { streaming: true });
+  expect(data.media).not.toHaveBeenCalled();
+  const answer = pair + '\n\n**建议先验证这处修法：**让局部光保持精度。';
+  await render(answer, { streaming: true });
+  expect(data.media).toHaveBeenCalledTimes(2);
+  for (const letter of ['c', 'd'])
+    expect(data.media).toHaveBeenCalledWith({ sessionId: 'session-a', src: uri(letter), expectedHash: hashOf(letter) });
+  const slider = document.querySelector('.answer-comparison [role=slider]');
+  expect(slider).not.toBeNull();
+  await render(answer);
+  expect(document.querySelector('.answer-comparison [role=slider]')).toBe(slider);
+  expect(document.querySelector('strong')?.textContent).toContain('建议先验证这处修法');
+  expect(document.body.textContent).not.toContain('**');
+  await render('See ' + pair);
+  expect(document.querySelector('.answer-comparison')).toBeNull();
+  expect(data.media).toHaveBeenCalledTimes(2);
+});
+
+it('uses the following pinned record for a repeated trailing caption and never merges different records', async () => {
+  data.read.mockResolvedValue(reportRead);
+  const sentence = '已恢复。[完整调查报告](' + REPORT.split('#')[0] + ')';
+  await render(sentence + '\n\n[调查报告](' + REPORT + ')');
+  expect(document.querySelector('.markdown-body > p')?.textContent).toBe('已恢复。');
+  expect(document.querySelectorAll('.investigation-result-card')).toHaveLength(1);
+  await render(sentence + '\n\n[调查报告](' + EXPERIMENT + ')');
+  expect(document.querySelector('.markdown-body > p')?.textContent).toBe('已恢复。完整调查报告');
 });

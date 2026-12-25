@@ -1,5 +1,5 @@
 import { normalizeWebUrl } from '@shared/utils/webUrl';
-import { webGroup } from './groupWebRows';
+import { webGroup } from './groupReadRows';
 import type { WorkProcessRow } from './workProcessTypes';
 import type { AppLanguage } from '@shared/types/settings';
 

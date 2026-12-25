@@ -58,17 +58,19 @@ it('shows event type, completion count and distinct state icons without a fake d
   expect(document.querySelector('.task-pending .task-status-marker')?.getAttribute('aria-label')).toBe(
     'chat.taskWaitingDependencies',
   );
-  // Prerequisites and reasons read without expanding anything.
-  expect(document.querySelector('details')).toBeNull();
-  expect(document.querySelector('.task-pending .work-process-task-snapshot-wait')?.textContent).toBe(
-    'chat.taskDependency.unfinished: Upstream',
+  expect(document.querySelector('.task-pending .work-process-task-snapshot-state')?.textContent).toBe(
+    'chat.taskWaiting',
   );
+  expect(document.querySelector('.task-pending button')?.getAttribute('aria-expanded')).toBe('false');
+  expect(document.querySelector('.task-completed .work-process-task-snapshot-state')?.textContent).toBe(
+    'chat.workProcessTaskStatus.completed',
+  );
+  expect(document.querySelector('.task-completed button')).toBeNull();
+  expect(document.querySelector('.work-process-task-snapshot-wait')).toBeNull();
   expect(document.querySelectorAll('.task-blocked')).toHaveLength(1);
-  expect(document.querySelector('.task-blocked .work-row-title')?.textContent).toBe('Blocked');
+  expect(document.querySelector('.task-blocked .work-process-task-snapshot-title')?.textContent).toBe('Blocked');
   expect(document.querySelector('.task-completed .work-process-task-snapshot-wait')).toBeNull();
-  expect(document.querySelector('.task-blocked .work-process-task-snapshot-reason')?.textContent).toBe(
-    'Waiting for input',
-  );
+  expect(document.body.textContent).not.toContain('Waiting for input');
   expect(document.querySelector('[data-work-process-task-id="current"]')?.getAttribute('tabindex')).toBe('-1');
   const older = renderToStaticMarkup(createElement(TaskSnapshotCard, { row: snapshot('old') }));
   expect(older).toContain('chat.workProcessTaskSnapshotList');
@@ -212,7 +214,7 @@ it('locates the latest matching history card after windowing has unmounted it', 
   }
 });
 
-it('numbers each task and names the task a prerequisite wait is for', () => {
+it('numbers each task without spelling out prerequisites in the compact list', () => {
   const row = snapshot('numbered', 'updated');
   const items = row.items.map((item, index) => ({ ...item, number: index + 3 }));
   items[0] = { ...items[0], waitingOn: [{ taskId: 'done', title: 'Done', reason: 'unfinished' }] };
@@ -227,10 +229,7 @@ it('numbers each task and names the task a prerequisite wait is for', () => {
     '6',
     '7',
   ]);
-  // The wait names the prerequisite by the number it carries in this snapshot (Done is task 5).
-  expect(document.querySelector('.work-process-task-snapshot-wait')?.textContent).toBe(
-    'chat.taskDependency.unfinishedNumbered: Done',
-  );
+  expect(document.body.textContent).not.toContain('chat.taskDependency');
   // A snapshot from before numbers existed falls back to creation position.
   const legacy = new DOMParser().parseFromString(
     renderToStaticMarkup(createElement(TaskSnapshotCard, { row: snapshot('legacy', 'updated') })),
@@ -243,4 +242,41 @@ it('numbers each task and names the task a prerequisite wait is for', () => {
     '4',
     '5',
   ]);
+});
+
+it('explains a revalidation failure and follows a dependency inside the same snapshot', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const row = snapshot('review');
+  row.items[0] = { ...row.items[0], waitingOn: [{ taskId: 'current', title: 'Current', reason: 'unfinished' }] };
+  row.items[3] = {
+    ...row.items[3],
+    statusReason:
+      'Completion requires revalidation: TASK_EXECUTION_REQUIREMENTS: The independent review result reference is unavailable, changed or cannot be verified.',
+  };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(TaskSnapshotCard, { row })));
+    const blocked = host.querySelector<HTMLButtonElement>('.task-blocked button')!;
+    const waiting = host.querySelector<HTMLButtonElement>('.task-pending button')!;
+    expect(host.textContent).not.toContain('control.rightRail.tasks.reason.review');
+    await act(async () => blocked.click());
+    expect(blocked.getAttribute('aria-expanded')).toBe('true');
+    expect(host.textContent).toContain('control.rightRail.tasks.reason.review');
+    expect(waiting.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => blocked.click());
+    expect(host.querySelector('.work-process-task-snapshot-reason')).toBeNull();
+    await act(async () => waiting.click());
+    expect(host.querySelector('.work-process-task-snapshot-wait')?.textContent).toBe(
+      'chat.taskDependency.unfinishedNumbered: Current',
+    );
+    expect(host.textContent).not.toContain('TASK_EXECUTION_REQUIREMENTS');
+    await act(async () => host.querySelector<HTMLButtonElement>('button.work-process-task-snapshot-wait')!.click());
+    expect(document.activeElement).toBe(host.querySelector('[data-work-process-task-id="current"]'));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
 });

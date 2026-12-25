@@ -74,9 +74,9 @@
 
 .plan-card__title {
   margin-block: 0;
-  font-size: var(--type-reading-size);
+  font-size: var(--type-title-size);
   font-weight: var(--font-semibold);
-  line-height: var(--type-reading-line);
+  line-height: var(--type-title-line);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -88,10 +88,10 @@
   max-height: min(4lh, 24dvh);
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: var(--type-body-size);
-  color: var(--token-text-secondary);
+  font-size: var(--type-reading-size);
+  color: var(--token-text-primary);
   font-weight: var(--font-normal);
-  line-height: var(--leading-normal);
+  line-height: var(--type-reading-line);
 }
 
 .plan-card__preview.is-overflowing {
@@ -105,8 +105,10 @@
   );
 }
 
-.plan-card__preview .markdown-body {
-  font-size: inherit;
+.plan-card__preview .markdown-body,
+.plan-reply-card__body .plan-document > .markdown-body {
+  font-size: var(--type-reading-size);
+  line-height: var(--type-reading-line);
 }
 .plan-card__preview .markdown-body > :first-child {
   margin-top: 0;
@@ -163,9 +165,16 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-}
-.plan-reply-card__body {
   padding-inline-start: var(--plan-card-indent);
+}
+.plan-reply-card__body .plan-document > .markdown-body > h1:first-child {
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  font-weight: var(--font-semibold);
+}
+
+.plan-reply-card__body .plan-document > .markdown-body > :first-child {
+  margin-block-start: 0;
 }
 .plan-reply-card__body > .plan-card__preview {
   margin-inline-start: 0;

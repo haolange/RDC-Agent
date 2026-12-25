@@ -148,6 +148,13 @@ export type WorkProcessRow =
       duration: string;
     }
   | {
+      type: 'artifactGroup';
+      id: string;
+      status: 'complete';
+      members: Extract<WorkProcessRow, { type: 'tool' }>[];
+      duration: string;
+    }
+  | {
       type: 'taskSnapshot';
       id: string;
       status: WorkProcessRowStatus;

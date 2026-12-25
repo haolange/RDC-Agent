@@ -133,8 +133,8 @@
 }
 
 .work-process > .work-process-body {
-  /* Indented only on the rail side: the right edge runs with the reply, user bubble and Composer. */
-  margin-inline: calc(var(--space-3) + var(--space-5)) 0;
+  /* Reserve the same inset on both sides, including the hanging timeline on the left. */
+  margin-inline: clamp(var(--space-5), 4%, calc(var(--space-3) + var(--space-5)));
 }
 
 .work-process-body.is-embedded {
@@ -196,9 +196,8 @@
  * at its first line; thinking and narration stay outside as the turn's opening. Each row paints its slice of the card
  * on a pseudo-element behind it and the first and last of a run close it. Every gap stays padding, never margin:
  * windowing measures border boxes, and a margin would put the follow-latest window off its last line. A windowing
- * spacer counts as part of a run. A child process is already inside its subagent's container and keeps plain lines:
- * the scope stops at a compact body, since the parent's body is an ancestor of the child's rows too. */
-@scope (.work-process-body:not(.is-compact)) to (.work-process-body.is-compact) {
+ * spacer counts as part of a run. Each embedded agent owns its own turn cards. */
+@scope (.work-process-body) {
   :is(.work-process-narrative-stream, .work-process-section-list) > :is(.kind-tool, .kind-summary, .kind-diagnostic) {
     --work-card-gap: 0px;
     isolation: isolate;
