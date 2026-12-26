@@ -1,172 +1,82 @@
 <div align="center">
 
-<img src="docs/media/rdc-agent-hero.png" alt="RDC-Agent GPU debugging workbench" width="100%" />
-
 # RDC-Agent
 
-### 把一帧 GPU 问题，变成一条可追溯的答案链
+**面向图形开发者的 AI 桌面工作台**
 
-RenderDoc `.rdc` capture × AI Agent workbench × RDC 原生诊断
+在同一个工作区里阅读项目代码、分析 RenderDoc 抓帧、对比渲染结果。
 
-[English](./README.en.md) · [工程架构](./ARCHITECTURE.md) · [UI/UX 设计](./DESIGN.md) · [问题反馈](https://github.com/haolange/RDC-Agent/issues)
+[**下载 Windows 预发布版**](https://github.com/haolange/RDC-Agent/releases) · [快速开始](#快速开始) · [English](./README.en.md) · [反馈问题](https://github.com/haolange/RDC-Agent/issues)
 
 </div>
 
-## 不是“会聊天的工具”，而是能把图形问题推进下去的工作台
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/workbench-dark.jpg">
+  <img src="docs/media/workbench-light.jpg" width="100%" alt="RDC-Agent 工作台，左侧管理项目和会话，中间并排查看画面，右侧跟踪任务">
+</picture>
 
-RDC-Agent 是一个面向 Windows 的 Electron 桌面应用：把日常 Agent 协作、RenderDoc capture 调查和 RDC 原生操作放进同一个可审计的工作区。
+<sub>工作台界面 · 示例会话 · [查看 AI 生成的角色对比图](docs/media/hair-shading.jpg)</sub>
 
-你可以从一句“这一帧为什么不对？”开始，逐步完成：
+## 从项目代码到一帧画面
 
-1. 打开项目与 `.rdc` capture，固定当前 capture / replay / context 身份；
-2. 让 Agent 读取代码、运行命令、检查 RDC 上下文，并把过程投影成可读的 Work Process；
-3. 按需进入 Debugger、Analyzer 或 Optimizer 方法面；
-4. 将观察、证据、结论和下一步动作留在同一个 session，而不是散落在终端、截图和聊天记录里。
+RDC-Agent 是一款桌面应用。打开项目，就能和 Agent 一起读代码、查找 Shader、规划修改。导入 `.rdc` 后，你可以在同一个会话里追问某个像素是怎么画出来的，把回放结果和项目里的实现对照起来。
 
-## RDC-Agent 不等于 LLM + Skill + Tool
+### 让 Agent 带着项目背景工作
 
-当前可见的 RenderDoc Agent 集成，常见形态仍是：把 Replay API 包成 MCP 工具，补一层 Skill，再让 LLM 自己选择 tool call。这解决了“模型能不能调用 RenderDoc”的问题，却没有自动解决“调查是否稳定、证据是否充分、结论是否可信”。
+每个项目都有自己的会话、抓帧和知识库。切回昨天的会话，之前的任务、图片和报告还在。常用的排查方法可以写成 Skill，团队的渲染约定可以放进项目知识库，下一次调查时直接查阅。
 
-RDC-Agent 的最小产品单元不是一次 tool call，而是一条有状态、有任务、有上下文、有证据约束的调查闭环：
+### 你决定调查方向和执行范围
 
-```text
-Problem
-  ↓
-Hypothesis
-  ↓
-Inspection
-  ↓
-Experiment
-  ↓
-Evidence
-  ↓
-Conclusion
-```
+日常开发直接使用 **General**。需要深入一帧时，选 **Debugger** 定位画面异常、**Analyzer** 梳理渲染流程，或用 **Optimizer** 评估性能开销。审阅计划后，点击 **执行计划**，General 会在当前会话里接手。
 
-这条链由四个系统共同托住：
+右侧可以查看正在进行的任务和当前抓帧。想知道 Agent 为什么得出某个判断，展开对话里的工作过程，就能看到它读取了哪些文件、调用了哪些工具，以及工具返回的结果。
 
-- **Tasks system** 管的是下一步要验证什么、哪些补证仍未完成、什么条件才能收口；它不是把调查阶段写死成一张流程图。
-- **Context in app** 把当前 session 的 capture / replay / context、任务、Artifacts、Outputs、Context 和 Capture 投影到同一工作区，减少“模型记得但系统没有”的漂移。
-- **Investigation schema** 把 World State、Evidence、Claim、Experiment、Challenge、Checkpoint 和 Report 变成可引用的 session artifacts；观察、推断、派生结论和未知状态不能随意升格。
-- **Knowledge Engine** 以 markdown-first 的六条 retrieval lane 连接 Identity / Path、Scope / Metadata、Lexical、Structural、Relation / Graph、Temporal / Version，让经验与历史案例可以被检索，但不会用一个不可解释的 embedding 分数替代证据。调查收敛后，Researcher 把可复用的部分写成知识提炼建议；用户点「创建知识候选」，它才进入知识中心等待审核。
+### 在报告里看清差异
 
-所以，RDC-Agent 追求的不是“再多几个 GPU 工具”，而是让 Agent 在调查过程中知道：当前对象是谁、已知事实是什么、竞争假设是什么、下一步实验如何回滚、哪条结论仍然只是推断。
+拖动分隔线检查同一位置的细节，或切换到并排视图观察整幅画面。打开报告，可以从结论回看证据、实验和未解决的问题。需要和同事讨论时，可以导出技术报告。
 
-这也解释了几个有意的产品边界：MCP 不是 RDC-Agent 的运行时权威；RDC 的可编程 CLI / JSON contract 才是 Agent、脚本、测试和人共同使用的操作面。remote / Android 回放属于显式的 runtime capability，不会因为本地 PNG 成功就静默假装远端成功；工具集合按 catalog 发现、描述和裁剪，而不是把一张无法治理的全量工具表塞给模型。工具少而事实完整、身份明确、失败诚实，比按钮数量更重要。
+## 快速开始
 
-## 一份调查，一份回指证据的报告
+1. **安装应用。** 从 [Releases](https://github.com/haolange/RDC-Agent/releases) 下载 Windows 安装包 `*-setup.exe`，或完整解压 ZIP 后运行 `RdcAgent.exe`。发行包无需 Node.js 或 pnpm。
+2. **连接模型，添加项目。** 按首页清单配置模型服务和模型，选择项目目录。现在就能用 **General** 阅读代码、搜索 Shader 或规划修改。标题栏的「?」可以重新打开清单。
+3. **连接 RenderDoc 回放工具。** 下载 [RDC-Tool 自包含包](https://github.com/haolange/RDC-Tool/releases) 并解压。在 **Settings → Tools** 检测安装或选择包含 CLI 和 Python 的 `rdc-tool` 根目录，验证并应用。无需另装 Python。
+4. **导入抓帧。** 在 Capture 面板导入 `.rdc`，或将文件放入 `<project-root>/.rdc-agent/inputs/`。选择与抓帧匹配的回放环境。调查 Android 问题时，先确认目标设备能回放这份抓帧。
 
-最终结果不应只是一段聊天终答。调查的 Report 是调查记录的一部分，在右栏 Artifacts 里按文档阅读：
+> [!IMPORTANT]
+> 当前源码版本为 **0.6.0-rc.12 未签名预发布版**。可下载版本以 Releases 为准。请核对 SHA-256。若 Windows 提示未知发布者或组织策略阻止运行，请保留安全防护。
 
-- 依次是目标、计划、证据与发现、Claim（结论与根因）、实验与验证、审查与未解问题、结论；
-- 每条 Claim 带一个验证等级，有裁决时另标裁决；
-- 记录标识只经「复制诊断信息」进入剪贴板，不出现在正文里。
+## 开发与文档
 
-Report 由 Reporter 从合格的 Claim 与 Evidence 整理而成，不升级它们的资格，也不隐藏局限；每个关键判断都回指可解引用的 Claim、Evidence 和验证状态，所以可读性不会跑在可信度前面。
+<details>
+<summary>从源码运行 · Windows / Linux x64</summary>
 
-![RDC-Agent workbench preview](docs/media/rdc-agent-workbench-preview.png)
+使用 Node.js `>=22.13.0` 和 pnpm `11.7.0`。Linux 保存模型服务密钥需要已解锁的 GNOME Keyring 或 KWallet。详见[宿主平台说明](./docs/architecture/host-platform.md)。
 
-> 上图是公开展示版工作台预览：布局来自真实内置 Browser QA 的 `/app` 工作台，项目名、capture 名称、历史对话和模型信息已替换为中性占位内容。它展示产品结构，不把演示文字冒充成运行结果。
-
-## 三个入口，覆盖一次图形调查的主要节奏
-
-| 入口 | 你会得到什么 |
-| --- | --- |
-| **Debugger** | 从异常现象回到事件、资源、Pipeline 和 Shader，先定位“哪里不对”。 |
-| **Analyzer** | 串联跨 capture、跨事件和跨证据的线索，形成可以复查的调查材料。 |
-| **Optimizer** | 在真实干预、可回滚的前提下比较代价与收益，排出优化顺序。 |
-
-这三者不是三个孤立的聊天人格：它们共享同一个 Agent loop、项目资源边界、权限模型和 session 证据链。普通工程协作仍然由 General 处理；RenderDoc 专项工作按需交接到对应方法面。
-
-## 事实上的能力边界
-
-- **Capture 工作流**：管理项目内 `.rdc` 输入，打开、切换和诊断 capture；RDC / RenderDoc 能力来自用户配置的外部 RDC-Tool CLI。
-- **Agent 工作流**：支持阅读、规划、编辑、搜索、Shell、工具调用、handoff、memory 和 subagent 编排；执行权限由主进程和冻结的运行计划控制。官方 Agent、Skill 与 Hook 随应用打包在 `resources/agent-runtime`，不复制到用户空间。
-- **可审计资源**：用户资源位于 `~/.rdc-agent`，项目资源位于 `<project-root>/.rdc-agent`；Agent、Skill、MCP、Hook、Policy、Knowledge 和显式 Memory 有清晰的 scope。
-- **真实运行过程**：Work Process 展示实际执行过程和 provider reasoning 语义；不伪造隐藏思维链，也不把模型自报当成证据。
-- **设备与回放**：本地回放与 Android 设备路径由 RDC / RenderDoc 环境决定；“已连接”不等于每一种 capture 都能在每一台 GPU 上成功 replay。
-
-当前发布面是 **Windows-only**；源码可在 Windows 与 Linux（x64）上运行（宿主差异见 [`docs/architecture/host-platform.md`](docs/architecture/host-platform.md)）。RDC-Agent 不捆绑你的 `.rdc` 文件、Provider 密钥或 RenderDoc 安装；你需要自行配置 RDC-Tool CLI、Provider / Model，以及对应的设备环境。
-
-## 为什么它适合严肃的图形调试
-
-- **上下文不漂移**：capture、replay、context 和 session 身份在 turn 开始时冻结，避免调查中途悄悄换对象。
-- **权限不靠提示词**：Skill 提供方法知识，不能自行扩大工具权限；Shell、RDC、IPC 和 Secret 边界由主进程控制。
-- **失败可解释**：安全拒绝、完整性降级和可恢复错误分开表达，失败不会被空结果或固定成功值掩盖。
-- **结果可复查**：调查材料、capture 证据和运行记录都有明确的来源与边界，便于复盘和交接。
-
-## 5 分钟开始
-
-发行包用户：安装 `*-setup.exe`，或完整解压 Windows zip 后运行 `RdcAgent.exe`（保留同目录资源）。不需要 Node.js/pnpm。
-
-首次启动不弹引导对话框：空工作台列出仍缺的准备项（RDC 工具、模型服务、项目），每项直达对应设置，全部完成后清单消失；标题栏的「?」随时重开这份清单。自行配置 Provider/Model 和项目即可使用 General，未配置 RDC 不影响 General。
-
-当前源码版本 **0.6.0-rc.12 按未签名预发布通道交付**；可下载版本以 [Releases](https://github.com/haolange/RDC-Agent/releases) 为准。Windows 可能提示未知发布者，受管理电脑可能阻止运行。仅从本仓库 Releases 下载并核对 SHA-256；不要关闭安全防护。稳定正式版仍保留签名要求。
-
-RDC 调查另从 [RDC-Tool Releases](https://github.com/haolange/RDC-Tool/releases) 下载自包含 zip，解压后在 Settings → Tools 检测安装或选择目录，再验证并应用：
-
-- 选择包含捆绑 Python 与 CLI 的 `rdc-tool` 根目录，而不是 Python 可执行文件；不需要另装 Python，装入 PATH 是可选的。
-- 检测只看已配置的位置，Windows 另看默认安装目录 `%LOCALAPPDATA%/Programs/rdc-tool`；Linux 上选择解压后的根目录。
-- 通用 Code Interpreter 是单独的可选配置。
-
-以下命令只供源码开发：
-
-环境要求：Windows 或 Linux（x64）、Node.js `>=22.13.0`、pnpm `11.7.0`，以及已安装并可由 Settings 配置的 RDC-Tool CLI。Linux 保存 Provider 密钥需要已解锁的系统钥匙环（GNOME Keyring 或 KWallet）。
-
-```powershell
+```sh
 pnpm install
 pnpm run dev
 ```
 
-真实 Browser QA（用于开发和界面验收）：
+浏览器验收可用 `pnpm run start:agent-browser`。常用检查和构建命令如下。
 
-```powershell
-pnpm run start:agent-browser
-```
-
-常用工程验证：
-
-```powershell
+```sh
 pnpm run typecheck
 pnpm test
 pnpm run check:gates
 pnpm run build
 ```
 
-然后在应用中：
+</details>
 
-1. 添加一个 Project；
-2. 将 `.rdc` 放入 `<project-root>/.rdc-agent/inputs/`，或从 Capture 面板导入；
-3. 配置 RDC-Tool CLI 与 Provider / Model；
-4. 从 General 开始描述目标，需要图形调查时再进入 Debugger、Analyzer 或 Optimizer。
+<details>
+<summary>回放环境与兼容性</summary>
 
-## 公开仓库说明
+RDC-Agent 0.6.x 的已验证组合包括 RDC-Tool 1.1.2 与 RenderDoc 1.45。Windows 自动检测会检查已配置的位置和 `%LOCALAPPDATA%/Programs/rdc-tool`。Linux 请手动选择解压目录。无需配置 PATH 或 Code Interpreter。
 
-这是一个仍在快速收敛中的工程项目。README 展示已经落地的产品边界与真实验证过的工作流；各平台、Provider、GPU、Android 与发布的真实验证记录及未验证边界见 [Acceptance Ledger](./docs/product/acceptance-ledger.md)。不具备对应环境的验证，不会在这里被包装成“全平台保证”。
+抓帧兼容性取决于 RenderDoc、GPU 和驱动。查看[回放环境说明](./docs/architecture/rdc-runtime.md)了解设备配置。
 
-欢迎提交 issue、改进文档或针对具体 capture 的可复现问题。请不要在 issue 中上传私有 `.rdc`、Provider 密钥、用户数据或包含敏感路径的日志。
+</details>
 
-## 文档入口
+[文档索引](./docs/README.md) · [产品设计](<docs/product/RenderDoc Agent 完整设计书.md>) · [工程架构](./ARCHITECTURE.md) · [权限与运行时](./docs/contracts/runtime-kernel.md) · [界面设计](./DESIGN.md) · [License](./LICENSE)
 
-- [文档索引](./docs/README.md)
-- [产品与架构裁决](./ARCHITECTURE.md)
-- [RenderDoc Agent 完整设计书](<docs/product/RenderDoc Agent 完整设计书.md>)
-- [运行时与权限契约](./docs/contracts/runtime-kernel.md)
-- [RDC 运行时](./docs/architecture/rdc-runtime.md)
-- [Workbench / Transcript / Composer](./docs/ui/workbench-and-transcript.md)
-- [UI Design System](./docs/ui/design-system.md)
-- [验收记录](./docs/product/acceptance-ledger.md)
-
-## RenderDoc 运行时基线
-
-当前组装并验证的基线是 **RenderDoc 1.45**。RDC-Tool 不追随上游的每个小版本：新的运行时只有在对应的运行时打包、catalog 检查、测试与发布门禁全部通过后才成为基线。RenderDoc 1.44 及更早的官方 GUI 版本不是单独的组装目标。请使用与捆绑运行时匹配的回放路径；capture 格式兼容性以上游 RenderDoc 为准。
-
-RDC-Agent **0.6.x** 已对照 RDC-Tool **1.1.2**（当前稳定版）与 RenderDoc **1.45** 运行时验证。授权操作的是 catalog 定义与指纹，不是包版本号。本地 PNG 导出不能证明 Android 设备已呈现。
-
-## 安全地报告问题
-
-不要上传私有 capture、Provider 密钥或含本机绝对路径的完整日志。日志先脱敏，再使用安装或缺陷报告模板。
-
-## License
-
-See [LICENSE](./LICENSE).
+[提交问题](https://github.com/haolange/RDC-Agent/issues)时，请附上复现步骤、预期结果和实际表现。请勿上传私有抓帧、密钥、用户数据或含敏感路径的日志。
