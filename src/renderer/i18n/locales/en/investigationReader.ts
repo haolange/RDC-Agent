@@ -28,8 +28,6 @@ export const enInvestigationReader = {
   'investigationReader.report.scope': 'Scope',
   'investigationReader.report.missingRecords': '{count} records can no longer be read; only the rest is shown here.',
   'investigationReader.report.sharedMechanism': 'Shared mechanism',
-  'investigationReader.report.claim': 'Claim',
-  'investigationReader.report.claimVerification': 'Verification and verdict',
   'investigationReader.report.claimDifferences': 'What differs',
   'investigationReader.report.experimentIntervention': 'Intervention',
   'investigationReader.report.experimentChanged': 'Variables changed',

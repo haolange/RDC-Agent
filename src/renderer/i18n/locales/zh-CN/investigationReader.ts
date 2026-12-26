@@ -28,8 +28,6 @@ export const zhInvestigationReader = {
   'investigationReader.report.scope': '适用范围',
   'investigationReader.report.missingRecords': '有 {count} 条记录已读不到，这里只显示能读到的部分。',
   'investigationReader.report.sharedMechanism': '共同机制',
-  'investigationReader.report.claim': '论断',
-  'investigationReader.report.claimVerification': '验证与裁决',
   'investigationReader.report.claimDifferences': '不同之处',
   'investigationReader.report.experimentIntervention': '干预',
   'investigationReader.report.experimentChanged': '改变的变量',

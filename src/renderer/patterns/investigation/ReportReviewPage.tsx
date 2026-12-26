@@ -4,7 +4,7 @@ import { EvidenceImages } from './EvidenceImages';
 import { ExperimentFigureView } from './ExperimentFigure';
 import { figureHasContent } from './experimentFigureModel';
 import { reportScope } from './investigationReportModel';
-import { ClaimComparison, SingleClaim } from './ReportClaims';
+import { ReportClaims } from './ReportClaims';
 import type {
   ExperimentRecord,
   InvestigationReport,
@@ -147,8 +147,7 @@ export const ReportReviewPage: React.FC<{
       </ReportSection>
       <ReportSection title={t(debuggerMission ? `${prefix}.claims` : `${prefix}.claimsGeneral`)}>
         <MissingRecords count={resolved.missing.claims} />
-        {claims.length === 1 ? <SingleClaim claim={claims[0]!} /> : null}
-        {claims.length > 1 ? <ClaimComparison claims={claims} /> : null}
+        {claims.length > 0 ? <ReportClaims claims={claims} /> : null}
         {claims.length === 0 && !resolved.missing.claims ? <p>{missing}</p> : null}
       </ReportSection>
       <ReportSection title={t(debuggerMission ? `${prefix}.experiment` : `${prefix}.experimentGeneral`)}>

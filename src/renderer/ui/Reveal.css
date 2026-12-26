@@ -15,10 +15,11 @@
   pointer-events: none;
 }
 
-/* Keep the full text still behind the moving edge. The preview only supplies the folded height. */
-.ui-reveal.is-transitioning > .ui-reveal-preview {
-  visibility: hidden;
+/* The finish event can precede React retiring the outgoing layer by a frame. */
+.ui-reveal.is-transitioning {
+  overflow: clip;
+  isolation: isolate;
 }
 .ui-reveal.is-transitioning > .ui-reveal-preview + .ui-reveal-layer {
-  opacity: 1;
+  mix-blend-mode: plus-lighter;
 }

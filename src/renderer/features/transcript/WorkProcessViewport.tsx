@@ -143,6 +143,16 @@ export const WorkProcessViewport: React.FC<{ following: boolean; children: React
     if (!scrollRead.current) scrollRead.current = window.requestAnimationFrame(readScroll);
   };
 
+  const pauseForDetail = (event: React.MouseEvent | React.KeyboardEvent) => {
+    if (!following || !opensTranscriptDetail(event)) return;
+    window.cancelAnimationFrame(animating.current);
+    animating.current = 0;
+    window.cancelAnimationFrame(scrollRead.current);
+    scrollRead.current = 0;
+    stick.current = false;
+    setPaused(laidOut.current.scrollHeight > laidOut.current.clientHeight);
+  };
+
   return (
     <div
       className={`work-process-viewport${following ? ' is-following' : ''}${following && hiddenAbove ? ' has-hidden-above' : ''}`}
@@ -151,15 +161,8 @@ export const WorkProcessViewport: React.FC<{ following: boolean; children: React
         ref={scrollerRef}
         className="work-process-viewport-scroller"
         onScroll={onScroll}
-        onClickCapture={(event) => {
-          if (!following || !opensTranscriptDetail(event.target)) return;
-          window.cancelAnimationFrame(animating.current);
-          animating.current = 0;
-          window.cancelAnimationFrame(scrollRead.current);
-          scrollRead.current = 0;
-          stick.current = false;
-          setPaused(laidOut.current.scrollHeight > laidOut.current.clientHeight);
-        }}
+        onClickCapture={pauseForDetail}
+        onKeyDownCapture={pauseForDetail}
       >
         <div ref={contentRef}>{children}</div>
       </div>

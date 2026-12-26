@@ -375,17 +375,23 @@ it('reads a report as one shared mechanism, a comparison and its experiments, wi
   await click(host.querySelector('.right-rail-compact-row'));
   const reader = document.querySelector('[data-testid="investigation-reader"]')!;
   const report = reader.querySelector('.investigation-report')!;
-  // The mechanism every claim states alike reads once; the table keeps only what sets each claim apart.
   expect(report.textContent?.match(/Depth compare without slope bias/g)).toHaveLength(1);
-  const [claims, experiments] = [...report.querySelectorAll('table')];
-  expect([...claims!.querySelectorAll('tbody tr')].map((tr) => tr.textContent)).toEqual([
-    expect.stringContaining('Black front strands'),
-    expect.stringContaining('Banded back strands'),
+  const claims = [...report.querySelectorAll('.investigation-report-claim')];
+  expect(claims.map((item) => item.querySelector('p')?.textContent)).toEqual([
+    'Front strands go black',
+    'Back strands band',
   ]);
-  expect(claims!.textContent).not.toContain('Shadow sampler bias');
+  expect(claims.map((item) => item.querySelector('dd')?.textContent)).toEqual([
+    'Black front strands',
+    'Banded back strands',
+  ]);
+  for (const item of claims) {
+    expect(item.querySelector('.investigation-report-claim-tags')?.textContent).toBeTruthy();
+    expect(item.textContent).not.toContain('Shadow sampler bias');
+  }
   expect(report.textContent).toContain('HairForward · HairDeferred');
   expect(report.querySelector('[role="note"]')?.textContent).toBe('investigationReader.report.missingRecords:1');
-  expect(experiments!.querySelector('tbody tr')?.textContent).toContain('Strands lit again');
+  expect(report.querySelector('table tbody tr')?.textContent).toContain('Strands lit again');
   expect(report.textContent).not.toMatch(/claim-a|exp-1|ev-hair/);
   // The record and the report it holds leave through the header's one menu.
   await copyReaderDiagnostics(reader);

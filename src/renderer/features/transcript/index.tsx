@@ -26,7 +26,7 @@ export const AgentChat: React.FC<{ mode: AgentMode }> = ({ mode }) => {
       : undefined;
   });
   const latestMessageActivityAt = useConversationStore(selectLatestMessageActivityAt);
-  const { scrollContainerRef, handleScroll, handleClickCapture } = useTranscriptScroll(
+  const { scrollContainerRef, handleScroll, handleDetailCapture } = useTranscriptScroll(
     messageCount,
     latestMessageActivityAt,
     sendingRequest,
@@ -42,7 +42,8 @@ export const AgentChat: React.FC<{ mode: AgentMode }> = ({ mode }) => {
         className={`chat-messages scrollbar-thin ${isEmpty ? 'chat-messages-empty' : ''}`}
         data-testid="chat-messages"
         onScroll={handleScroll}
-        onClickCapture={handleClickCapture}
+        onClickCapture={handleDetailCapture}
+        onKeyDownCapture={handleDetailCapture}
       >
         <ConversationThread mode={mode} />
       </div>

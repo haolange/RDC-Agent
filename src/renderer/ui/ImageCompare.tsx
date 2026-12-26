@@ -1,6 +1,6 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { cn } from '../lib/cn';
-import { useDynStyle } from '../lib/useDynStyle';
+import { assignDynStyle, clearDynStyle, useDynStyle } from '../lib/useDynStyle';
 import { useUiLabels } from '../lib/useUiLabels';
 import { Chevron } from './Chevron';
 import { Icon } from './Icon';
@@ -204,6 +204,17 @@ export function ImageCompare({ before, after, diff, restored, title, variant = '
   );
   const modes = availableCompareModes({ sizesMatch, hasDiff: Boolean(diff), hasRestored: Boolean(restored) });
   const mode = modes.includes(chosenMode) ? chosenMode : 'side';
+  const container = useRef<HTMLDivElement>(null);
+  const switchMode = (id: string) => {
+    if (mode === id) return;
+    // Chromium can clamp an ancestor's scroll position between removing one view and laying out the next.
+    const box = container.current!;
+    assignDynStyle(box, { 'min-height': box.getBoundingClientRect().height + 'px' });
+    setChosenMode(id as ImageCompareMode);
+  };
+  useLayoutEffect(() => {
+    clearDynStyle(container.current!);
+  }, [mode]);
   const viewerSides = [before, after, ...(diff ? [diff] : []), ...(restored ? [restored] : [])];
   const viewerItems: ImageViewerItem[] = viewerSides.map((side) => ({
     src: side.src,
@@ -228,6 +239,7 @@ export function ImageCompare({ before, after, diff, restored, title, variant = '
 
   return (
     <div
+      ref={container}
       className={cn('ui-image-compare', className)}
       data-layout={mode}
       data-portrait={portrait || undefined}
@@ -239,7 +251,7 @@ export function ImageCompare({ before, after, diff, restored, title, variant = '
           variant="segmented"
           label={labels.mode}
           value={mode}
-          onChange={(id) => setChosenMode(id as ImageCompareMode)}
+          onChange={switchMode}
           tabs={modes.map((id) => ({ id, label: modeLabel[id] }))}
         />
       )}

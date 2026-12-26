@@ -55,9 +55,11 @@ export function Reveal({ open, preview, children, animate = true }: RevealProps)
     }
     const from = running.length ? box.getBoundingClientRect().height : (outgoing?.getBoundingClientRect().height ?? 0);
     const to = incoming?.getBoundingClientRect().height ?? 0;
-    const opacity = (el: HTMLElement | null, initial: number) =>
-      el && running.length ? Number(getComputedStyle(el).opacity) : initial;
     const swapping = body.current && excerpt.current;
+    // A preview opens by clipping alone. Only sample opacity when reversing an actual fade.
+    const fading = running.length > 1;
+    const opacity = (el: HTMLElement | null, initial: number) =>
+      el && fading ? Number(getComputedStyle(el).opacity) : initial;
     const enter = opacity(incoming, 0);
     const leave = opacity(outgoing, 1);
     stop();
@@ -71,24 +73,19 @@ export function Reveal({ open, preview, children, animate = true }: RevealProps)
       return;
     }
     setSettled(null);
-    if (!swapping) {
-      if (incoming)
-        running.push(incoming.animate([{ opacity: enter }, { opacity: 1 }], { duration, easing, fill: 'forwards' }));
-      if (outgoing)
-        running.push(outgoing.animate([{ opacity: leave }, { opacity: 0 }], { duration, easing, fill: 'forwards' }));
+    if (!swapping || !open || fading) {
+      // Hand off to the excerpt as the moving edge settles. Keep identical text at full brightness.
+      const delay = swapping && !fading ? duration / 2 : 0;
+      const timing: KeyframeAnimationOptions = { delay, duration: duration - delay, easing, fill: 'both' };
+      if (incoming) running.push(incoming.animate([{ opacity: enter }, { opacity: 1 }], timing));
+      if (outgoing) running.push(outgoing.animate([{ opacity: leave }, { opacity: 0 }], timing));
     }
     // A late Markdown layout or a resize can still change the destination while it opens.
     // Observe only the natural layer, never our own animated box or a settled streaming list.
     let target = to;
     let resize: Animation;
     const play = (height: number, ms: number) => {
-      resize = box.animate(
-        [
-          { height: height + 'px', overflow: 'clip' },
-          { height: target + 'px', overflow: 'clip' },
-        ],
-        { duration: ms, easing },
-      );
+      resize = box.animate([{ height: height + 'px' }, { height: target + 'px' }], { duration: ms, easing });
       running.push(resize);
       resize.onfinish = () => {
         observer?.disconnect();

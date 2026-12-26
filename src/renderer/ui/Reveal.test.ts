@@ -46,7 +46,8 @@ it('retains the outgoing layer, reverses at its current height and retires only 
     expect(first.cancel).toHaveBeenCalled();
     expect(first.onfinish).toBeNull();
     expect(host.querySelector('[aria-hidden="true"]')?.textContent).toBe('verified body');
-    expect(animations).toHaveLength(2);
+    expect(animations[1]!.frames.map((f) => f.opacity)).toEqual([0, 1]);
+    expect(animations[2]!.frames.map((f) => f.opacity)).toEqual([1, 0]);
     const reverse = animations.at(-1)!;
     expect(reverse.frames.map((f) => f.height)).toEqual(['72px', '40px']);
     await act(async () => reverse.onfinish?.());

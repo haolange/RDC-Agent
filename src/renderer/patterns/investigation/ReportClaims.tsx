@@ -6,7 +6,7 @@ import type { ClaimRecord } from '@shared/types/renderdocInvestigation';
 
 const prefix = 'investigationReader.report' as const;
 
-export const RootCauseList: React.FC<{ lines: readonly RootCauseLine[] }> = ({ lines }) => {
+const RootCauseList: React.FC<{ lines: readonly RootCauseLine[] }> = ({ lines }) => {
   const { t } = useI18n();
   return (
     <dl className="investigation-report-pairs">
@@ -30,26 +30,7 @@ const ClaimBadges: React.FC<{ claim: ClaimRecord }> = ({ claim }) => {
   );
 };
 
-/** One claim reads as itself: the statement, how far it is verified, and its root cause in full. */
-export const SingleClaim: React.FC<{ claim: ClaimRecord }> = ({ claim }) => {
-  const { t } = useI18n();
-  const cause = compareRootCauses([claim]).distinct.get(claim.claimId) ?? [];
-  return (
-    <div className="investigation-report-claim">
-      <p>{claim.statement}</p>
-      <ClaimBadges claim={claim} />
-      {cause.length ? (
-        <>
-          <h4>{t(`${prefix}.rootCause`)}</h4>
-          <RootCauseList lines={cause} />
-        </>
-      ) : null}
-    </div>
-  );
-};
-
-/** Several claims share one mechanism, written once; the table compares only what differs between them. */
-export const ClaimComparison: React.FC<{ claims: readonly ClaimRecord[] }> = ({ claims }) => {
+export const ReportClaims: React.FC<{ claims: readonly ClaimRecord[] }> = ({ claims }) => {
   const { t } = useI18n();
   const { shared, distinct } = compareRootCauses(claims);
   return (
@@ -60,31 +41,21 @@ export const ClaimComparison: React.FC<{ claims: readonly ClaimRecord[] }> = ({ 
           <RootCauseList lines={shared} />
         </>
       ) : null}
-      <div className="investigation-report-table-frame">
-        <table className="investigation-report-table">
-          <thead>
-            <tr>
-              <th scope="col">{t(`${prefix}.claim`)}</th>
-              <th scope="col">{t(`${prefix}.claimVerification`)}</th>
-              <th scope="col">{t(`${prefix}.claimDifferences`)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {claims.map((claim) => {
-              const differences = distinct.get(claim.claimId) ?? [];
-              return (
-                <tr key={claim.claimId}>
-                  <td>{claim.statement}</td>
-                  <td>
-                    <ClaimBadges claim={claim} />
-                  </td>
-                  <td>{differences.length ? <RootCauseList lines={differences} /> : null}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {claims.map((claim) => {
+        const cause = distinct.get(claim.claimId)!;
+        return (
+          <div key={claim.claimId} className="investigation-report-claim">
+            <p>{claim.statement}</p>
+            <ClaimBadges claim={claim} />
+            {cause.length ? (
+              <>
+                <h4>{t(claims.length === 1 ? `${prefix}.rootCause` : `${prefix}.claimDifferences`)}</h4>
+                <RootCauseList lines={cause} />
+              </>
+            ) : null}
+          </div>
+        );
+      })}
     </>
   );
 };

@@ -8,7 +8,7 @@ import { ImageBlock } from '../../presentation/ImageBlocks';
 import { usePresentationSurface } from '../../presentation/presentationSurface';
 import { TableBlock } from '../../presentation/TableBlock';
 import { ExperimentFigureView } from '../ExperimentFigure';
-import { SingleClaim } from '../ReportClaims';
+import { ReportClaims } from '../ReportClaims';
 import { EvidenceChainBlock, PixelSamplesBlock } from './EvidenceBlocks';
 import { PassGraphBlock } from './PassGraphBlock';
 import { ResourceLifetimeBlock } from './ResourceLifetimeBlock';
@@ -105,7 +105,7 @@ export function InvestigationBlock({ view }: { view: InvestigationBlockView }) {
   const { sessionId } = usePresentationSurface();
   switch (view.type) {
     case 'claim':
-      return <SingleClaim claim={view.claim} />;
+      return <ReportClaims claims={[view.claim]} />;
     case 'experiment':
       return (
         <div className="presentation-figure">

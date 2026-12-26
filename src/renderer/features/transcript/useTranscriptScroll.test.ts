@@ -25,15 +25,21 @@ it('follows streaming and resized content, respects a reader scrolling away, and
   document.body.append(host);
   const root = createRoot(host);
   function Probe({ activity }: { activity: number }) {
-    const { scrollContainerRef, handleScroll, handleClickCapture } = useTranscriptScroll(
+    const { scrollContainerRef, handleScroll, handleDetailCapture } = useTranscriptScroll(
       activity >= 4 ? 5 : 3,
       activity,
       activity >= 4 ? 'new' : undefined,
     );
     return createElement(
       'div',
-      { ref: scrollContainerRef, onScroll: handleScroll, onClickCapture: handleClickCapture },
+      {
+        ref: scrollContainerRef,
+        onScroll: handleScroll,
+        onClickCapture: handleDetailCapture,
+        onKeyDownCapture: handleDetailCapture,
+      },
       createElement('button', { 'aria-expanded': false }),
+      createElement('button', { role: 'tab', 'aria-selected': false }, createElement('span')),
     );
   }
   try {
@@ -48,6 +54,19 @@ it('follows streaming and resized content, respects a reader scrolling away, and
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 2000, behavior: 'auto' });
     scrollTo.mockClear();
     container.scrollTop = 1400;
+    const label = container.querySelector('span')!;
+    await act(async () => label.click());
+    Object.defineProperty(container, 'scrollHeight', { value: 2180 });
+    resize([], {} as ResizeObserver);
+    expect(scrollTo).not.toHaveBeenCalled();
+    container.scrollTop = 1580;
+    await act(async () => container.dispatchEvent(new Event('scroll')));
+    await act(async () => label.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
+    Object.defineProperty(container, 'scrollHeight', { value: 2000 });
+    resize([], {} as ResizeObserver);
+    expect(scrollTo).not.toHaveBeenCalled();
+    container.scrollTop = 1400;
+    await act(async () => container.dispatchEvent(new Event('scroll')));
     await act(async () => container.querySelector('button')!.click());
     Object.defineProperty(container, 'scrollHeight', { value: 2600 });
     resize([], {} as ResizeObserver);

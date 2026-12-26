@@ -5,8 +5,13 @@ import { useWorkspaceStore } from '../../stores/workspaceStore';
 const STICKY_SCROLL_THRESHOLD = 96;
 
 /** A deliberate reveal is reading, even if it starts at the last pixel of the thread. */
-export function opensTranscriptDetail(target: EventTarget | null) {
+export function opensTranscriptDetail(event: React.MouseEvent | React.KeyboardEvent) {
+  const { target } = event;
   if (!(target instanceof Element)) return false;
+  if ('key' in event) {
+    return ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) && !!target.closest('[role="tab"]');
+  }
+  if (target.closest('[role="tab"][aria-selected="false"]')) return true;
   if (target.closest('details:not([open]) > summary, .work-process-subagent .work-card-preview')) return true;
   const control = target.closest('button, a, input, summary');
   return control ? control.matches('[aria-expanded="false"]') : !!target.closest('.plan-reply-card:not(.is-expanded)');
@@ -64,8 +69,8 @@ export function useTranscriptScroll(messageCount: number, activityAt: number | u
       (shouldStickToBottom.current && container.scrollHeight - top - container.clientHeight < STICKY_SCROLL_THRESHOLD);
   }, []);
   const readingDetail = useRef(false);
-  const handleClickCapture = useCallback((event: React.MouseEvent) => {
-    if (!opensTranscriptDetail(event.target)) return;
+  const handleDetailCapture = useCallback((event: React.MouseEvent | React.KeyboardEvent) => {
+    if (!opensTranscriptDetail(event)) return;
     readingDetail.current = true;
   }, []);
   // Sending a new user/assistant pair resumes following. Reopening an existing stream keeps the saved position.
@@ -164,5 +169,5 @@ export function useTranscriptScroll(messageCount: number, activityAt: number | u
     };
   }, [followResize, isEmpty]);
 
-  return { scrollContainerRef, handleScroll, handleClickCapture };
+  return { scrollContainerRef, handleScroll, handleDetailCapture };
 }
